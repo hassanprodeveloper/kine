@@ -1,13 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { app, BrowserWindow, net, protocol } from 'electron';
+import { app, BrowserWindow, protocol } from 'electron';
 import {
   APP_HOST,
   APP_SCHEME,
   applySecurityHandlers,
-  CSP,
-  resolveAppFile,
+  serveAppRequest,
 } from './security';
 import { resolveUserDataDir } from './user-data';
 
@@ -26,19 +24,7 @@ const rendererRoot = path.join(import.meta.dirname, '../renderer');
 const devUrl = !app.isPackaged ? process.env['ELECTRON_RENDERER_URL'] : undefined;
 
 function registerAppProtocol(): void {
-  protocol.handle(APP_SCHEME, async (request) => {
-    const file = resolveAppFile(rendererRoot, request.url);
-    if (file === null) return new Response('Not found', { status: 404 });
-    try {
-      const res = await net.fetch(pathToFileURL(file).toString());
-      if (!res.ok) return new Response('Not found', { status: 404 });
-      const headers = new Headers(res.headers);
-      headers.set('Content-Security-Policy', CSP);
-      return new Response(res.body, { status: 200, headers });
-    } catch {
-      return new Response('Not found', { status: 404 });
-    }
-  });
+  protocol.handle(APP_SCHEME, (request) => serveAppRequest(rendererRoot, request.url));
 }
 
 function createWindow(): void {

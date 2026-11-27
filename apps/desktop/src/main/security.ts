@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { WebContents } from 'electron';
 
@@ -58,6 +59,43 @@ export function resolveAppFile(root: string, url: string): string | null {
   const back = path.relative(root, file);
   if (back === '' || back === '..' || back.startsWith('..' + path.sep) || path.isAbsolute(back)) return null;
   return file;
+}
+
+const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.map': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ico': 'image/x-icon',
+};
+
+/** Content-Type for a file name (Q-F-33); unknown extensions are octet-stream. */
+export function mimeFor(file: string): string {
+  return MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
+}
+
+/** Serve an app:// request from `root` via node:fs (Q-F-33); no file: URLs. */
+export async function serveAppRequest(root: string, url: string): Promise<Response> {
+  const notFound = (): Response => new Response('Not found', { status: 404 });
+  const file = resolveAppFile(root, url);
+  if (file === null) return notFound();
+  try {
+    const body = await readFile(file);
+    return new Response(body, {
+      status: 200,
+      headers: { 'Content-Type': mimeFor(file), 'Content-Security-Policy': CSP },
+    });
+  } catch {
+    return notFound();
+  }
 }
 
 /** 12 §3: window-open denied, navigation blocked off-origin, permissions denied. */

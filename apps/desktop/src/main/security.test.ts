@@ -1,7 +1,18 @@
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { WebContents } from 'electron';
-import { APP_ORIGIN, applySecurityHandlers, isAppOrigin, resolveAppFile, windowOpenHandler } from './security';
+import {
+  APP_ORIGIN,
+  applySecurityHandlers,
+  CSP,
+  isAppOrigin,
+  mimeFor,
+  resolveAppFile,
+  serveAppRequest,
+  windowOpenHandler,
+} from './security';
 
 describe('isAppOrigin', () => {
   it('accepts the app origin', () => {
@@ -61,6 +72,59 @@ describe('applySecurityHandlers', () => {
       prevented = false;
       handlers.get(name)!({ url: 'app://kine/index.html', preventDefault: () => (prevented = true) });
       expect(prevented).toBe(false);
+    }
+  });
+});
+
+describe('mimeFor', () => {
+  it('maps the extensions electron-vite emits', () => {
+    const table: Record<string, string> = {
+      'a.html': 'text/html; charset=utf-8',
+      'a.js': 'text/javascript; charset=utf-8',
+      'a.mjs': 'text/javascript; charset=utf-8',
+      'a.css': 'text/css; charset=utf-8',
+      'a.json': 'application/json; charset=utf-8',
+      'a.map': 'application/json; charset=utf-8',
+      'a.svg': 'image/svg+xml',
+      'a.png': 'image/png',
+      'a.jpg': 'image/jpeg',
+      'a.webp': 'image/webp',
+      'a.woff': 'font/woff',
+      'a.woff2': 'font/woff2',
+      'a.ico': 'image/x-icon',
+      'A.JS': 'text/javascript; charset=utf-8',
+    };
+    for (const [f, t] of Object.entries(table)) expect(mimeFor(f)).toBe(t);
+  });
+  it('falls back to octet-stream', () => {
+    expect(mimeFor('a.xyz')).toBe('application/octet-stream');
+    expect(mimeFor('noext')).toBe('application/octet-stream');
+  });
+});
+
+describe('serveAppRequest', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kine-app-'));
+  fs.mkdirSync(path.join(root, 'assets'));
+  fs.writeFileSync(path.join(root, 'index.html'), '<html></html>');
+  fs.writeFileSync(path.join(root, 'assets', 'a.js'), 'console.log(1)');
+  fs.mkdirSync(path.join(root, 'dir'));
+
+  it('serves a file with content type and the exact CSP header', async () => {
+    const res = await serveAppRequest(root, 'app://kine/assets/a.js');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toBe('text/javascript; charset=utf-8');
+    expect(res.headers.get('Content-Security-Policy')).toBe(CSP);
+    expect(await res.text()).toBe('console.log(1)');
+  });
+  it('serves / as index.html', async () => {
+    const res = await serveAppRequest(root, 'app://kine/');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toBe('text/html; charset=utf-8');
+  });
+  it('404s for missing files, directories, escapes and foreign hosts', async () => {
+    for (const u of ['app://kine/nope.js', 'app://kine/dir', 'app://kine/..%2f..%2fetc/hosts', 'app://other/index.html']) {
+      const res = await serveAppRequest(root, u);
+      expect(res.status).toBe(404);
     }
   });
 });
