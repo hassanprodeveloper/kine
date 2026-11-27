@@ -1,0 +1,137 @@
+# 14 — Testing
+
+## 1. Pyramid
+
+| Layer | Tool | Scope | Runs |
+|---|---|---|---|
+| Unit | vitest | `@kine/core` domain, `@kine/schema` | every PR (ubuntu) |
+| Contract | vitest + undici `MockAgent` + recorded fixtures | one suite per provider adapter, per model | every PR |
+| Integration | vitest | engine with real SQLite (temp dir), fake `claude`, real ffmpeg | every PR (mac + win) |
+| e2e | Playwright Electron | desktop app per slice scenario | every PR (mac + win) |
+| Perf | Playwright + CDP on seeded 2-hour project | budgets from [13](13-ui.md#10-performance-budgets-checked-in-ci-14) | PR label `perf` + nightly |
+| Soak | Playwright, 8 h | memory, leaks | nightly |
+
+## 2. Unit (core)
+
+| Area | Tests |
+|---|---|
+| State machines ([04](04-state-machines.md)) | Exhaustive transition table per machine (every state × event → expected state or error); fast-check property tests: no path reaches `ready` without `generating` (async) or `submitting` (sync); approved takes never mutate; recovery mapping is total |
+| Node-first | Double command → one node; crash between insert and work → `interrupted` on open |
+| Prompt formatter | Golden output per model for a fixed ShotSpec set; truncation priority respects `promptMaxChars`; reference token syntax per model |
+| Manifest rules DSL | Each rule type; every shipped manifest passes zod + self-consistency (defaults satisfy rules) |
+| Pre-flight | Each rule (ref counts, duration, missing character ref, unlocked look, missing identity, mutually exclusive modes, chain gate, prompt length) |
+| Limiter / backoff | Concurrency per provider×model; RPM token bucket; `Retry-After` honored; jitter bounds |
+| Adaptive interval | Fake clock: interval schedule across expected-finish phases; stops on terminal |
+| Reconcile heuristics | Unknown submit: exact match (Kling `external_task_id`), single window candidate → auto-match, multiple → ask user |
+| Events | seq monotonic; replay after N; compaction → `stream.reset`; volatile events never persisted; frame batching ≤ 250 ms |
+| Commands | Idempotent replay via `command_log` returns same result, emits nothing |
+| Migrations | Fixture DB at every previous schema version → migrate → zod-validate all JSON columns; backup file created |
+| Storage | Atomic write, `.part` resume, path containment (no escape from project root) |
+
+## 3. Schema tests
+
+- zod round-trip for every entity, command, query, event.
+- `z.toJSONSchema` output for every LLM step schema is accepted by `claude --json-schema` (snapshot + one integration run with fake CLI validating JSON Schema draft).
+- Command/event catalogue snapshot test: breaking changes require a version note.
+
+## 4. Contract tests (per adapter)
+
+| Item | Decision |
+|---|---|
+| Transport mock | undici `MockAgent`; no network in CI |
+| Fixtures | `packages/core/test/fixtures/<provider>/<model>/<scenario>.json` (request + response pairs) |
+| Recorder | `KINE_RECORD=1 pnpm test:contract --provider byteplus` with a real key, run manually by a maintainer; writes fixtures after redaction |
+| Redaction | Keys, `Authorization`, signatures, result URLs → `<URL>`, base64 payloads → `<B64:sha256>`, task IDs stable-hashed; recorder fails if any known secret pattern survives |
+| Scenarios (each model where applicable) | submit ok · status transitions (queued→running→succeeded) · success result + usage · each mapped error code ([09](09-offline-errors.md)) · 429 with `Retry-After` · content rejection · auth invalid · quota · expired/lost URL · list/reconcile · cancel queued · draft → final (Seedance 2.5) |
+| Request goldens | For each model manifest + representative params, the built request body must equal a golden JSON (catches param mix-ups between models, DL-07) |
+| Freshness | Fixtures carry `recordedAt`; CI warns when > 90 days old |
+
+## 5. Claude runner tests
+
+Fake `claude` executable (`tooling/fake-claude`, Node script; `.cmd` shim on Windows) selected by `cli.setPath` in tests. Emits recorded outputs by scenario env var:
+
+| Scenario | Expected engine behavior |
+|---|---|
+| success with `structured_output` | run ok, zod-validated |
+| invalid then valid | one retry, success |
+| invalid twice | node `failed` with output attached |
+| `Not logged in` | LLM paused, `cli.status` signed_out |
+| usage limit with reset time | LLM paused with `resetAt` |
+| process crash / SIGKILL | node `interrupted` |
+| hang past timeout | killed, node `interrupted` |
+| argv assertions | flags exactly as [08](08-claude-cli.md); no secrets in argv/env additions |
+
+## 6. Media tests
+
+- ffmpeg on tiny generated media (`-f lavfi -i testsrc2=size=640x360:rate=24 -t 2`), incl. ProRes 422/HQ encode and ProRes MOV decode → H.264 proxy (hardware encoder on mac/win runners; fallback path forced via flag).
+- Poster and frame-sample extraction timestamps.
+- EDL / FCPXML output validated against golden files (FCPXML additionally against DTD where available).
+- `app-media://` handler: full GET, `Range: bytes=0-`, mid-range, suffix range, 416, 404 unknown id, 403 path escape.
+
+## 7. e2e (Playwright Electron)
+
+| Item | Decision |
+|---|---|
+| Launch | `_electron.launch({ args: [appPath], env })` from `playwright`; experimental, Electron ≥ v21. https://playwright.dev/docs/api/class-electron |
+| Build | Test build with `EnableNodeCliInspectArguments` fuse **on** (launch times out if off, same page); release build keeps it off ([15](15-build-release.md)) |
+| Fakes | Local fake provider HTTP server (base-URL override honored **only** when `KINE_TEST_MODE=1` compiled into test build) + fake `claude` |
+| Isolation | Fresh `userData` and projects root per test |
+
+| Scenario | Slice |
+|---|---|
+| Onboarding: CLI states (signed in / out / missing), key test valid/invalid | 1 |
+| Thin path: paste script → scenes → one shot → Seedance 2.5 → take downloaded → proxy plays | 1 |
+| Double "Continue" → single node | 1 |
+| Offline: drop fake server → banner, no failures → restore → syncing, completes | 1 |
+| Crash recovery: kill engine mid-generating → relaunch → reconciles and downloads | 1 |
+| Unknown submit: response dropped after send → "Needs check" → match/resubmit | 1 |
+| Sheets generate + lock + identity registration (fake asset library) | 2 |
+| Shot split + prompts + batch drafts + finalize | 3 |
+| Import ProRes MOV → proxy; export MP4/ProRes + EDL/FCPXML | 4 |
+| Voice ref attached as audio reference | 5 |
+| Strict chaining gate + last-frame chaining | 6 |
+| Skills: rewrite vs append raw; versions recorded on take | 7 |
+| Idea → synopsis → script | 8 |
+| Each additional provider thin path | 9 |
+| Window close → tray keeps job running → completes | 1 |
+
+## 8. Seeded 2-hour perf project
+
+`tooling/seed` generates a deterministic project (fixed PRNG seed):
+
+| Entity | Count |
+|---|---|
+| scenes | 120 |
+| shots | 1,500 |
+| takes | 4,500 |
+| attempts | ~9,000 |
+| subjects / looks | 60 / 150 |
+| media | shared tiny placeholder video/image files hard-linked/copied per asset + per-asset posters (64 px) |
+
+| Perf test | Measure | Gate |
+|---|---|---|
+| Pan/zoom | CDP tracing FPS during scripted pan/zoom on a 500-node canvas | p95 frame ≤ 16.7 ms |
+| Single update | React Profiler commit count for one `attempt.updated` | exactly 1 card component |
+| Frame apply | 100 simulated in-flight jobs emitting updates; time `applyFrame` for 200 ids | ≤ 4 ms |
+| Input latency | Typing in form while 100 jobs update | < 50 ms |
+| Open project | Launch → root canvas interactive | < 1.5 s |
+| Scene open / overlay | Timings | < 300 ms / < 150 ms |
+| Soak (nightly) | Renderer + engine memory after 8 h of simulated jobs | renderer < 1.5 GB, no monotonic growth in engine timers/listeners |
+
+## 9. CI gating & policy
+
+| Rule | Decision |
+|---|---|
+| Required on PR | lint, typecheck, unit, contract, integration, e2e (mac + win) |
+| Perf | Required on PRs labelled `perf` and on `main` nightly; regression > 10% vs baseline fails |
+| Flakes | A test that fails then passes on retry is tagged and tracked; > 2 flakes/week → quarantined with an issue; quarantine max 14 days |
+| Coverage | `core/src/domain` ≥ 85% lines; `core` overall ≥ 75%; adapters: every manifest has request golden + every mapped error |
+| Determinism | Fake clock in core tests; no real timers or network |
+
+## Open items
+
+| # | Item |
+|---|---|
+| T-1 | Whether hardware H.264 encoders are available on GitHub-hosted Windows runners (else proxy tests use fallback encoder). |
+| T-2 | FCPXML DTD source/version for validation. |
+| T-3 | Maintainer cadence for re-recording provider fixtures (costs real credits). |
