@@ -1,8 +1,10 @@
 // S2.5: draft frame review (`draft.review`, 08 §7/§10): Claude Read()s 4 frames + 1 sheet from the cwd, returns the review schema.
-// Usage: node spikes/cli/review.ts [--dry-run] [--bin <abs path>] [--run <n>]
+// Usage: node spikes/cli/review.ts [--dry-run] [--bin <abs path>] [--run <n>] [--jpeg]
+// --jpeg: frames converted to JPEG with macOS `sips` (Phase 1 gate for 10 §5 JPEG review frames); sheet stays PNG.
 // Q-S-17: live runs are skipped by the owner; this script has not been run live. Budget if run later: <= 3 runs (Q-S-8).
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, normalize, resolve } from 'node:path';
 import { childEnv, outDir, redactEvent, roundCost } from './lib.ts';
@@ -72,11 +74,11 @@ export const SHOT_SPEC = [
 ].join('\n');
 export const INSTRUCTION = 'You review draft frames of one shot against its ShotSpec and the locked character sheet. Use the Read tool to look at every image file listed in the message, then return only the structured review. verdict: pass if nothing is wrong, warn for minor issues, fail for a clear continuity break. Each issue has a type, a severity and a short note; set frame to the frame file name (e.g. f65) when the issue is in one frame.\n';
 
-export function buildPrompt(): string {
+export function buildPrompt(frames: string[] = FRAME_PATHS): string {
   return [
     SHOT_SPEC, '',
     'Draft frames (sampled at 10/35/65/90 % of the take), paths relative to the working directory:',
-    ...FRAME_PATHS.map((p) => `- ${p}`), '',
+    ...frames.map((p) => `- ${p}`), '',
     'Locked character sheet (fox):', `- ${SHEET_PATH}`, '',
     'Read all five images, compare the frames to the sheet and the ShotSpec, and return the review.',
   ].join('\n');
@@ -98,6 +100,17 @@ export function checkReads(events: Ev[], cwd: string, expected: string[]): { ok:
   const reads = new Set(readCalls(events).map((r) => normalize(isAbsolute(r) ? r : resolve(cwd, r))));
   const missing = expected.filter((p) => !reads.has(normalize(join(cwd, p))));
   return { ok: missing.length === 0, missing };
+}
+
+/** Convert the four frame PNGs to JPEG with macOS `sips` (`-s format jpeg <in> --out <out>`, `sips --help`), delete the PNGs, return the JPEG paths. */
+export function toJpeg(dir: string): string[] {
+  return FRAME_PATHS.map((png) => {
+    const jpg = png.replace(/\.png$/, '.jpg');
+    const r = spawnSync('sips', ['-s', 'format', 'jpeg', join(dir, png), '--out', join(dir, jpg)], { encoding: 'utf8' });
+    if (r.status !== 0) throw new Error(`sips failed for ${png}: ${r.stderr}`);
+    rmSync(join(dir, png));
+    return jpg;
+  });
 }
 
 export function writeImages(dir: string): void {
@@ -140,27 +153,31 @@ async function main() {
   const run = Number(arg('--run') ?? 1);
   if (!Number.isInteger(run) || run < 1 || run > 3) throw new Error('--run must be 1..3 (Q-S-8 budget <= 3)');
   const raw = outDir('cli');
-  const runId = `s2-5-r${run}-${randomUUID().slice(0, 8)}`;
+  const jpeg = argv.includes('--jpeg');
+  const runId = `s2-5-${jpeg ? 'jpeg-' : ''}r${run}-${randomUUID().slice(0, 8)}`;
   const dir = join(raw, 'projects', runId);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'system.md'), INSTRUCTION);
   writeImages(dir);
-  const r = await runClaude({ bin, args: mkArgs(dir), stdin: stdinLine(shape, prompt), env: childEnv(runId), cwd: dir, timeoutMs: REVIEW_TIMEOUT_MS });
+  const frames = jpeg ? toJpeg(dir) : FRAME_PATHS;
+  const runPrompt = buildPrompt(frames);
+  const r = await runClaude({ bin, args: mkArgs(dir), stdin: stdinLine(shape, runPrompt), env: childEnv(runId), cwd: dir, timeoutMs: REVIEW_TIMEOUT_MS });
   const rawDir = join(raw, 'review'); mkdirSync(rawDir, { recursive: true });
-  writeFileSync(join(rawDir, `run${run}.raw.json`), JSON.stringify(r, null, 2));
+  const tag = `${jpeg ? 'jpeg-' : ''}run${run}`;
+  writeFileSync(join(rawDir, `${tag}.raw.json`), JSON.stringify(r, null, 2));
   const res = r.result; const so = res?.structured_output;
   const v = so === undefined ? { valid: false, errors: ['no structured_output'] } : validateReview(so);
-  const reads = checkReads(r.events, dir, [...FRAME_PATHS, SHEET_PATH]);
+  const reads = checkReads(r.events, dir, [...frames, SHEET_PATH]);
   const out = v.valid ? (so as { verdict: string; issues: { type: string; frame?: string }[] }) : undefined;
   const flagged = out?.issues.some((i) => i.type === 'outfit' || (i.frame ?? '').includes('f65')) ?? false;
   const summary = {
-    run, exitCode: r.exitCode, timedOut: r.timedOut, elapsedMs: r.elapsedMs, subtype: res?.subtype, isError: res?.is_error, numTurns: res?.num_turns, maxTurns: REVIEW_MAX_TURNS,
+    run, format: jpeg ? 'jpeg' : 'png', exitCode: r.exitCode, timedOut: r.timedOut, elapsedMs: r.elapsedMs, subtype: res?.subtype, isError: res?.is_error, numTurns: res?.num_turns, maxTurns: REVIEW_MAX_TURNS,
     total_cost_usd: roundCost(res?.total_cost_usd), schemaValid: v.valid, schemaErrors: v.errors.slice(0, 10),
     readsOk: reads.ok, missingReads: reads.missing, verdict: out?.verdict, issueCount: out?.issues.length, offColourFrameFlagged: flagged, output: so,
   };
   const outFix = join(FIX, 'review'); mkdirSync(outFix, { recursive: true });
-  writeFileSync(join(outFix, `run${run}.json`), JSON.stringify(redactEvent(summary, { home, spikeOut: raw }), null, 2) + '\n');
-  console.log(`review run ${run}: valid=${v.valid} reads5=${reads.ok} verdict=${summary.verdict} flagged=${flagged} elapsed=${(r.elapsedMs / 1000).toFixed(1)}s turns=${summary.numTurns}/${REVIEW_MAX_TURNS} exit=${r.exitCode}`);
+  writeFileSync(join(outFix, `${tag}.json`), JSON.stringify(redactEvent(summary, { home, spikeOut: raw }), null, 2) + '\n');
+  console.log(`review ${tag}: valid=${v.valid} reads5=${reads.ok} verdict=${summary.verdict} flagged=${flagged} elapsed=${(r.elapsedMs / 1000).toFixed(1)}s turns=${summary.numTurns}/${REVIEW_MAX_TURNS} exit=${r.exitCode}`);
 }
 
 if (import.meta.main) await main();
