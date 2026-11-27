@@ -7,6 +7,7 @@ import {
   redact, rememberId, buildSeedanceCreate, buildFinalize, buildListQuery, buildSeedreamBody,
   createLedger, findProblems, scanDir, assertClean, saveFixture, env, outDir,
   attempt, isHttps, saveFixtureSafe, download,
+  seedreamSize, classifySeedreamSize, seedreamRefs, SEEDREAM_MAX_REFS, pngDimensions, extractSeedreamImages, classifyRefsProbe, usageKeys,
   FINALIZE_RESEND_LIST, buildSeedResendProbe, pickDraftFields, draftValidityDays, classifySubmit, isHardPollError, MAX_HARD_POLL_ERRORS,
 } from './lib.ts';
 
@@ -253,4 +254,84 @@ test('isHardPollError: 401/403/404 only; bail threshold is 5', () => {
   for (const s of [401, 403, 404]) assert.equal(isHardPollError(s), true);
   for (const s of [200, 429, 500]) assert.equal(isHardPollError(s), false);
   assert.equal(MAX_HARD_POLL_ERRORS, 5);
+});
+
+// ---------- S1.7 Seedream ----------
+const png = (w: number, h: number) => {
+  const b = Buffer.alloc(33);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
+  b.writeUInt32BE(13, 8); b.write('IHDR', 12, 'ascii'); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20);
+  return b;
+};
+test('seedreamSize: tier XOR WxH, never both', () => {
+  assert.equal(seedreamSize({ tier: '2K' }), '2K');
+  assert.equal(seedreamSize({ width: 1280, height: 720 }), '1280x720');
+  assert.throws(() => seedreamSize({ tier: '2K', width: 1280, height: 720 }), /either/);
+  assert.throws(() => seedreamSize({}), /either/);
+  assert.throws(() => seedreamSize({ width: 1280 }), /width and height/);
+});
+test('classifySeedreamSize (5.5): tiers 1K/1.5K/2K, pixels 921,600..8,294,400, ratio 1/16..16', () => {
+  assert.deepEqual(classifySeedreamSize('1K'), { kind: 'tier' });
+  assert.deepEqual(classifySeedreamSize('1280x720'), { kind: 'pixels', pixels: 921_600 });
+  assert.equal(classifySeedreamSize('1279x720'), null); // below documented minimum
+  assert.equal(classifySeedreamSize('4K'), null); // 4K is a 5.0 lite tier
+  assert.equal(classifySeedreamSize('2K 1280x720'), null);
+  assert.equal(classifySeedreamSize('9000x1000'), null); // ratio ok (9:1) but 9,000,000 px > 8,294,400 max
+  assert.equal(classifySeedreamSize('100x16000'), null); // ratio 1/160
+});
+test('buildSeedreamBody: validates size, image string or array, response_format, watermark always false', () => {
+  assert.throws(() => buildSeedreamBody({ prompt: 'p', size: '1279x720' }), /size/);
+  assert.equal(buildSeedreamBody({ prompt: 'p', size: '1280x720' }).size, '1280x720');
+  assert.equal(buildSeedreamBody({ prompt: 'p', size: '1K', image: 'u' }).image, 'u');
+  assert.deepEqual(buildSeedreamBody({ prompt: 'p', size: '1K', image: ['a', 'b'] }).image, ['a', 'b']);
+  assert.equal('image' in buildSeedreamBody({ prompt: 'p', size: '1K' }), false);
+  for (const rf of [undefined, 'url', 'b64_json'] as const) {
+    const b = buildSeedreamBody({ prompt: 'p', size: '1K', responseFormat: rf });
+    assert.equal(b.watermark, false);
+    assert.equal(b.response_format, rf ?? 'url');
+  }
+  // the 11-refs probe is a valid body: only the refs count is off-limit
+  assert.equal(buildSeedreamBody({ prompt: 'p', size: '1K', image: Array(11).fill('u') }).image?.length, 11);
+});
+test('seedreamRefs: n copies; 10 is the 5.5 limit, the probe sends 11', () => {
+  assert.equal(SEEDREAM_MAX_REFS, 10);
+  assert.deepEqual(seedreamRefs('u', 3), ['u', 'u', 'u']);
+  assert.equal(seedreamRefs('u', SEEDREAM_MAX_REFS + 1).length, 11);
+  assert.throws(() => seedreamRefs('u', 0));
+});
+test('pngDimensions: reads IHDR; null on anything else', () => {
+  assert.deepEqual(pngDimensions(png(1280, 720)), { width: 1280, height: 720 });
+  assert.equal(pngDimensions(Buffer.from('not a png at all, not a png at all')), null);
+  assert.equal(pngDimensions(png(1, 1).subarray(0, 20)), null);
+  const bad = png(5, 5); bad.write('XXXX', 12, 'ascii');
+  assert.equal(pngDimensions(bad), null);
+});
+test('extractSeedreamImages: url / b64 presence and per-image errors', () => {
+  const r = extractSeedreamImages({ data: [{ url: 'https://x/a.png', size: '1024x1024' }, { b64_json: 'QUJD' }, { error: { code: 'X', message: 'm' } }] });
+  assert.deepEqual(r.map((i) => [i.hasUrl, i.hasB64, i.error]), [[true, false, null], [false, true, null], [false, false, 'X']]);
+  assert.deepEqual(extractSeedreamImages(null), []);
+  assert.deepEqual(extractSeedreamImages({ data: 'nope' }), []);
+});
+test('classifyRefsProbe: tri-state; true only for 4xx InvalidParameter*', () => {
+  assert.equal(classifyRefsProbe(400, { error: { code: 'InvalidParameter.TooManyImages' } }), true);
+  assert.equal(classifyRefsProbe(400, { error: { code: 'InvalidParameter' } }), true);
+  assert.equal(classifyRefsProbe(200, { data: [{ url: 'https://x' }] }), false);
+  assert.equal(classifyRefsProbe(401, { error: { code: 'AuthenticationError' } }), null);
+  assert.equal(classifyRefsProbe(400, { error: { code: 'OtherError' } }), null);
+  assert.equal(classifyRefsProbe(500, null), null);
+  assert.equal(classifyRefsProbe(200, { data: [] }), null);
+});
+test('usageKeys: sorted raw key list, null when absent', () => {
+  assert.deepEqual(usageKeys({ usage: { total_tokens: 1, generated_images: 1, output_tokens: 1 } }), ['generated_images', 'output_tokens', 'total_tokens']);
+  assert.equal(usageKeys({}), null);
+  assert.equal(usageKeys(null), null);
+});
+test('ledger: S1.7 allows 4 Seedream images; a rejected probe frees its slot', () => {
+  const f = join(tmp(), 'l.json');
+  const l = createLedger(() => f);
+  for (let i = 0; i < 3; i++) l.record(l.allocate({ task: 'S1.7', kind: 'seedream', purpose: `c${i}`, params: {} }), { status: 'submitted' });
+  l.record(l.allocate({ task: 'S1.7', kind: 'seedream', purpose: 'probe', params: {} }), { status: 'rejected' });
+  l.record(l.allocate({ task: 'S1.7', kind: 'seedream', purpose: 'refs10', params: {} }), { status: 'submitted' });
+  assert.throws(() => l.allocate({ task: 'S1.7', kind: 'seedream', purpose: 'x', params: {} }), /exhausted/);
+  assert.equal(l.counts().seedream, 4);
 });
