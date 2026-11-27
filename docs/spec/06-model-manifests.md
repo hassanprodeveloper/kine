@@ -33,6 +33,10 @@ V1 ships **24 models: 11 image and 13 video** (DL-03). The PRD listed 25; the ch
 
 Concurrency column: the default the app uses. For BytePlus, the user picks the account tier (individual 3 / enterprise 10) in Settings → Providers. For Kling, the limit depends on the resource pack: the user sets it, it defaults to 5, and the limiter lowers it on code 1303 (DL-08). Image models: 4 parallel sync calls (UNVERIFIED for tiers; the user can lower it).
 
+Ruling 2026-11-28 (06 vs 07 conflict, slice-9 Q-9-3): the **default** concurrency comes from [07](07-generation-tracker.md) §5 (OpenAI 3, Gemini 3, Kling 3, MiniMax 10, Seedream 4 UNVERIFIED, Seedance by tier); the **maximum** is the documented one (MiniMax 30, Seedream 16); where the docs say the limit depends on the account, max is null with `dependsOnAccount: true`. The concurrency numbers in the table above are superseded where they differ.
+
+Visibility (DL-36, human decision 2026-11-28): a model ships only when every required manifest fact is confirmed from official provider docs (or a recorded contract fixture); a model with an unconfirmable required fact is hidden; an unconfirmed optional capability (e.g. `seed`) ships off. Facts observed in the owner's production integration (2026-11-28, private codebase) count as evidence of working behaviour but are labelled as such.
+
 ## 2. Image models
 
 ### 2.1 OpenAI GPT Image (4 manifests)
@@ -75,6 +79,8 @@ Source: https://docs.byteplus.com/en/docs/modelark/image-generation-api · https
 
 Rules: `SD-1` refs ≤ 10 (lite: 14 and in+out ≤15); `SD-2` no seed. Synchronous call. 500 IPM (`ModelAccountIpmRateLimitExceeded`). Prompt max length is not documented; the docs only recommend about 300 Chinese characters or 600 English words (docs 2026-11-27, not exercised, `docs/research/2026-11-27/Q-S-4.md` §4), so the 2,000-char soft cap stays UNVERIFIED until a contract test. `seed` is not mentioned in the Seedream request body (docs 2026-11-27, not exercised, same source).
 
+Seedream 5.5 facts added 2026-11-28 (`docs/research/2026-11-28/Q-2-24.md`): reference images up to 30 MB each ("Size: Up to 30 MB"), formats jpeg, png, webp, bmp, tiff, gif, heic, heif; aspect 1/16–16, each side >14 px, total pixels 196–36,000,000; ≤10 refs (https://docs.byteplus.com/docs/en/modelark/image-generation-api.md). "Max IPM of 500"; "Actual limits depend on platform load and the invocation method." (https://docs.byteplus.com/docs/en/modelark/model-list.md). UNVERIFIED, in `unverified[]`: lifecycle status (manifest `ga`), `refs.requestMaxBytes` (null), concurrency 4, account dependence (`dependsOnAccount: true`). Layer decomposition caps (not used in V1): 5.5 1 base + ≤99 layers. Observed in the owner's production integration (2026-11-28): `response_format:"url"`, refs in `image` (string or array), 5.5 sends `size` as exact width×height and no `seed`.
+
 ### 2.3 Google Gemini image (3 manifests)
 
 Source: https://aistudio.google.com/docs/models · https://aistudio.google.com/docs/image-generation · https://aistudio.google.com/api-reference/generate-content · https://aistudio.google.com/docs/deprecations
@@ -114,17 +120,26 @@ Rules:
 
 | ID | Rule | Severity | Models |
 |---|---|---|---|
-| SE-1 | Modes `first_frame`, `first_last`, `references` are mutually exclusive | block | all |
-| SE-2 | 2.5: frame modes require `ratio = adaptive` | block | 2.5, 2.5-flash |
+| SE-1 | Modes `first_frame`, `first_last`, `references` are mutually exclusive. **Frames win (DL-34):** when a start frame exists, auto-attached look refs are dropped (the user may switch the card to `references` mode) | set (auto-attached refs) / block (user-chosen refs in both modes) | all |
+| SE-2 | 2.5: frame modes require `ratio = adaptive` → Kine **sets** `ratio=adaptive` with a note (DL-34; was a block) | set | 2.5, 2.5-flash |
 | SE-3 | `draft = true` requires `resolution = 480p`; finalize requires `1080p`/`4k`; finalize must not resend prompt/refs/seed/duration/ratio/generate_audio/`omni_reference_task_type` | block | 2.5 |
 | SE-4 | Audio refs require ≥1 image or video ref | block | 2.0 series |
 | SE-5 | Video refs: each 2–30 s, total ≤30 s (2.5); 2–15 s, total ≤15 s (2.0); ≤200 MB; URL or `asset://` only | block | all |
 | SE-6 | Audio refs: wav/mp3 ≤15 MB, each 2–30 s (2.5) / 2–15 s (2.0), totals as video | block | all |
-| SE-7 | 4K → limiter concurrency 1, RPM 15 | set | 2.0 |
+| SE-7 | 4K → limiter concurrency 1, RPM 15 (own slot pool, `limits.byResolution`) | set | 2.5 (model-list row for `dreamina-seedance-2-5-260628`, docs 2026-11-28, `docs/research/2026-11-28/Q-1-5.md`); 2.0 UNVERIFIED (re-check at slice-9 GATE-R) |
 | SE-8 | Image refs: ratio 0.4–2.5, sides 300–6000 px, <30 MB, body ≤64 MB (engine downsizes) | set/block | all |
-| SE-9 | Character without identity → PF-ID-1 | warn | all |
+| SE-9 | Character without identity → its ref is omitted (DL-05) + PF-ID-1 | warn | all |
 
 Custom form: `seedance-omni-refs` shows tagged reference slots (images/videos/audios with counters per model) and the token preview "Image 1…". Result fields: `content.video_url` (24 h; 2.5: ≤100 downloads), `content.last_frame_url`, `usage.completion_tokens`/`total_tokens` (shown raw, DL-17).
+
+Seedance 2.5 facts added 2026-11-28 (`docs/research/2026-11-28/Q-1-5.md`, Q-5-4.md; https://docs.byteplus.com/docs/en/modelark/create-video-generation-task-api.md, https://docs.byteplus.com/docs/en/modelark/model-list.md, https://docs.byteplus.com/docs/en/modelark/seedance-2-5-prompt-guide.md):
+- Lifecycle label: none on the model list → manifest `status: 'ga'`, listed in `unverified[]`; `shutdownDate: null`.
+- Prompt: no hard limit; "Recommended prompt length: no more than 500 Chinese characters or 1,000 English words." → `prompt.maxChars` = **6000** as a Kine soft cap (≈1,000 English words), in `unverified[]`.
+- Negative prompt: no `negative_prompt` param; the guide puts exclusions in the prompt text → `negativePrompt: 'inline'`.
+- Rate limits (model list): Individual 180 RPM / 3 concurrent, Enterprise 600 RPM / 10; 4K 15 RPM / 1; over RPM → 429; at the concurrency limit tasks queue; no queued-task cap stated (UNVERIFIED).
+- Audio refs (SE-6): wav|mp3, ≤15 MB each, request body ≤64 MB; 2.5: ≤10 clips, 2–30 s each, ≤30 s total; 2.5-flash: ≤5 clips (durations UNVERIFIED); 2.0: ≤3 clips, 2–15 s, ≤15 s total; base64 `data:audio/<fmt>;base64,…` accepted; 2.5 accepts audio without images.
+
+Observed in the owner's production integration (2026-11-28, private codebase; evidence of working requests, not a Kine fixture): endpoint `POST /api/v3/contents/generations/tasks`, `GET …/tasks/{id}`; content items `{type:'image_url'|'video_url'|'audio_url', <type>:{url}, role}` with roles `first_frame`, `last_frame`, `reference_image`, `reference_video`, `reference_audio`; `omni_reference_task_type` on the 2.5 family when references are used; `duration:-1` = smart duration; terminal statuses `succeeded` / `failed` / `cancelled` / `expired`, video at `content.video_url`; errors `{error:{code,message}}` incl. `Input*SensitiveContentDetected[.PolicyViolation|.PrivacyInformation]`, `Output*SensitiveContentDetected` (random per attempt), `InvalidParameter.TaskTypeMismatch|TaskTypeConstraint`, `QuotaExceeded` (queue busy or account quota); no `seed` sent; `return_last_frame` and usage fields never used there (Kine's use of `return_last_frame` stays docs-only, UNVERIFIED).
 
 | Manifest | Durations | Resolutions | Refs | Draft | Limits |
 |---|---|---|---|---|---|
@@ -206,7 +221,7 @@ Rules: `MM-1` frame roles and reference roles are mutually exclusive (block); `M
 
 | # | Item | Confirmed by |
 |---|---|---|
-| M-1 | Seedance 2.x `seed` support (P-5); prompt max length for Seedance/Seedream | Spike S1. Partial (docs 2026-11-27, not exercised, Q-S-4 §2, §4): recommendations only, about 500 Chinese chars or 1,000 English words (Seedance), about 300 Chinese chars or 600 English words (Seedream); no hard maximum documented; `seed` on 2.x stays UNVERIFIED (S1 NOT RUN 2026-11-27 (DL-26, PL-4): run `node spikes/byteplus/seedance.ts seed-check`) |
+| M-1 | Seedance 2.x `seed` support (P-5); prompt max length for Seedance/Seedream | Spike S1. Partial (docs 2026-11-27, not exercised, Q-S-4 §2, §4): recommendations only, about 500 Chinese chars or 1,000 English words (Seedance), about 300 Chinese chars or 600 English words (Seedream); no hard maximum documented; `seed` on 2.x stays UNVERIFIED (S1 NOT RUN 2026-11-27 (DL-26, PL-4): run `node spikes/byteplus/seedance.ts seed-check`) 2026-11-28: Seedance `prompt.maxChars` = 6000 Kine soft cap (unverified[]); `seed` stays off (DL-36; not sent in the owner's production integration). |
 | M-2 | Seedance queued-task cap value | Spike S1 (load test with 15 submits). UNVERIFIED; none of tasks S1.1–S1.7 (`docs/plans/slice-S.md`) tests the queued-task cap; S1 NOT RUN 2026-11-27 (DL-26, PL-4) |
 | M-3 | Kling 4.0 / 4.0-flash: endpoints (incl. omni), param paths, ref limits, prompt limit, audio param | Slice 9 contract test |
 | M-4 | Kling 3.0-turbo: elements and I2V audio | Slice 9 contract test |

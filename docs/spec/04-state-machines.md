@@ -60,7 +60,8 @@ The **card badge** = state of the card's current take's latest attempt.
 stateDiagram-v2
   [*] --> waiting
   waiting --> submitting: limiter slot + preflight ok
-  waiting --> paused: offline / provider paused / disk full / blocked_chain
+  waiting --> paused: offline / provider paused / disk full
+  note right of waiting: blocked_chain keeps the attempt in waiting with pause_reason='blocked_chain' (§8)
   paused --> waiting: cause cleared
   submitting --> generating: provider accepted (job id saved)
   submitting --> ready: sync provider returned image (→ downloading if URL)
@@ -95,7 +96,8 @@ stateDiagram-v2
 Rules:
 
 - **Polling pauses but state stays**: offline while `generating` → attempt stays `generating`; UI shows "waiting for connection" from `connectivity` state, not a new attempt state (PRD "generating, status paused").
-- **Auto-retry** (≤3, backoff) only for `transient`/`rate_limit` error classes ([09](09-offline-errors.md)); each auto-retry is a new attempt row with `trigger='auto_retry'`.
+- **Auto-retry** (≤3, backoff) only for `transient`/`rate_limit` error classes ([09](09-offline-errors.md)); each auto-retry is a new attempt row with `trigger='auto_retry'`. A create call that may have reached the provider (5xx, 2xx without id, network error after send) goes to `unknown` instead and is never auto-retried (DL-29).
+- **Imported takes** (slice 4): `take.model_id`/`provider` are NULL, the output asset has `origin='imported'`, the take is `ready` with **no attempt rows**; the card badge falls back to `take.status` when a take has no attempt.
 - **Manual retry unlimited**: `attempt.retry` creates a new attempt on the **same take** (`asIs`) or a **new take** when changes are submitted (keeps provenance clean).
 - **Editing while generating** creates a new take; the running attempt finishes (PRD edge case).
 - **Delete card with running job**: cancel at provider if `queued` and provider supports it (BytePlus/MiniMax queued only; Kling none); otherwise let it finish and discard result (asset marked `deleted`).
@@ -188,7 +190,7 @@ Autopilot sub-state (`scene.autopilot_json.stage`): `split → prompts → draft
 | Flag | `shot.chain_prev = true` → this shot's start frame = last frame of the previous shot's approved final take. |
 | Gate | All cards of a chained shot (keyframes, video) stay `waiting` with `pause_reason='blocked_chain'` until previous shot is `approved`. |
 | Frame source | `return_last_frame` where supported (Seedance: `content.last_frame_url`, https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api); otherwise ffmpeg extracts the last frame from the original. Stored as asset role `keyframe`. |
-| Stale chain | If the previous shot's selected take changes after this shot generated, this shot gets a `stale_chain` warning; user re-generates or dismisses. |
+| Stale chain | If the previous shot's selected take changes after this shot generated, this shot gets a `stale_chain` warning; user re-generates or dismisses. Stored as `shot.stale_chain_at` (set on that change; cleared on regenerate or `shot.dismissStaleChain`). |
 | Model check | Chaining requires manifest `frames.first = true`; preflight blocks otherwise. |
 
 ## 9. Undo / redo

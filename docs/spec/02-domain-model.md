@@ -42,7 +42,7 @@ erDiagram
 | id | TEXT PK | also in `app.db.projects` |
 | name, slug | TEXT | slug fixed at creation (folder name) |
 | schema_version | INTEGER | mirrors drizzle migration count |
-| settings_json | TEXT | `ProjectSettings`: default image/video model, aspect, resolution, duration, draft default, per-provider concurrency override, autoDraftReview (DL-10) |
+| settings_json | TEXT | `ProjectSettings`: default image/video model, aspect, resolution, duration, draft default, per-provider concurrency override, `timelineFps` (24\|25\|30, default 24; EDL/FCPXML), `dialogueLanguage` (default `English`; Seedance dialogue language clause), autoDraftReview (DL-10) |
 | style_json | TEXT | style block: lens, lighting, palette, filmLook, freeText |
 | script_locked_version_id | TEXT NULL | set on script approval |
 | paused_reason | TEXT NULL | for home screen |
@@ -130,11 +130,12 @@ UNIQUE(look_id, provider, kind)
 | spec_json | TEXT | `ShotSpec` ([05](05-provider-layer.md#5-shotspec)) |
 | prompt_override | TEXT NULL | user-edited final prompt |
 | chain_prev | INTEGER (bool) | DL-09 strict chaining |
+| stale_chain_at | INTEGER NULL | set when the previous shot's selected take changes after this shot generated; cleared on regenerate or `shot.dismissStaleChain` ([04](04-state-machines.md) §8). Added by B.00 |
 | status | TEXT | see [04](04-state-machines.md#5-shot) |
 | approved_at | INTEGER NULL | set when a final take is approved |
 
 `shot_look(shot_id, subject_id, look_id, PK(shot_id, subject_id))` — which look each character/prop/location uses.
-`dialogue_line(id, scene_id, shot_id NULL, speaker_subject_id, order_key, text, parenthetical)`.
+`dialogue_line(id, scene_id, shot_id NULL, speaker_subject_id → subject, order_key, text, parenthetical)` — created with `subject` (slice 2); every speaker is a character subject. Records what extraction produced; after a scene is split, `ShotSpec.dialogue` is the source of truth (DL-33).
 
 ### node (canvas)
 | Column | Type | Notes |
@@ -172,7 +173,7 @@ UNIQUE(kind, shot_id), UNIQUE(kind, look_id) where not deleted.
 | variant_index | INTEGER | DL-16 |
 | kind | TEXT | `draft` \| `final` \| `standard` |
 | parent_take_id | TEXT NULL | final → its draft |
-| model_id, provider | TEXT | |
+| model_id, provider | TEXT NULL | NULL = imported take (output asset `origin='imported'`, no attempts; [04](04-state-machines.md)) |
 | request_json | TEXT | full `GenerationRequest` snapshot: formatted prompt, prompt before rewrite, ShotSpec, refs (with roles & asset IDs/identity IDs), settings, skills (name@version+sha), seed if supported |
 | status | TEXT | mirrors current attempt state ([04](04-state-machines.md)) |
 | output_asset_id | TEXT NULL | |
@@ -240,10 +241,10 @@ UNIQUE(kind, shot_id), UNIQUE(kind, look_id) where not deleted.
 | `film_context_rev` | id, rel_path (`context/history/NNN.md`), source (`llm`\|`user`), created_at | film.md history |
 | `lesson` | id, take_id, text, status (`proposed`\|`approved`\|`dismissed`) | Lessons → film.md only when approved |
 | `skill_use` | id, owner_type (`take`\|`llm_run`), owner_id, skill_name, scope, version, sha256, mode (`rewrite`\|`append`\|`system`) | Provenance |
-| `project_skill_version` | name, version, sha256, rel_path, created_at | Project-scope skill history ([11](11-skills.md)) |
+| `project_skill_version` | name, version, sha256, rel_path, created_at, renamed_from NULL; PK(name, version) | Project-scope skill history ([11](11-skills.md)); `renamed_from` set on the first version under a new name |
 | `event` | seq INTEGER PK AUTOINCREMENT, ts, type, entity_id, payload_json, command_id NULL | Resumable stream ([03](03-api-contract.md)) |
 | `command_log` | command_id PK, client_id, type, received_at, result_json | Idempotent command replay (kept 7 days) |
-| `export_job` | id, kind (`clips`\|`edl`\|`fcpxml`), params_json, state, progress, out_rel_path | Export progress |
+| `export_job` | id, kind (`clips`\|`edl`\|`fcpxml`), params_json, state (`queued`\|`running`\|`done`\|`failed`\|`cancelled`), progress (0–100), out_rel_path (always inside `exports/`, DL-35), error_json NULL, created_at, updated_at, finished_at NULL | Export progress (persisted `export.updated`) |
 | `kv` | key PK, value_json | small project flags |
 
 ## 4. `app.db` tables
@@ -253,8 +254,8 @@ UNIQUE(kind, shot_id), UNIQUE(kind, look_id) where not deleted.
 | `projects` | id, name, abs_path, last_opened_at, thumbnail_rel, progress_json (approved/total cached), paused_reason, missing (bool) | Home screen |
 | `credentials` | provider, kind (`api_key` \| `access_key` \| `secret_key`), ciphertext BLOB, last4, status (`untested`\|`valid`\|`invalid`\|`quota`), tested_at, PK(provider, kind) | `safeStorage` ciphertext only ([12](12-security.md)) |
 | `settings` | key PK, value_json | app defaults, projects root, storage limits, CLI path override |
-| `provider_settings` | provider, concurrency, account_tier, enabled | DL-08 |
-| `skill_version` | name, version, sha256, rel_path, created_at | App-scope skill history |
+| `provider_settings` | provider, family (e.g. `seedance`, `seedream`), concurrency, account_tier, enabled; PK(provider, family) | DL-08 (one documented maximum per family) |
+| `skill_version` | name, version, sha256, rel_path, created_at, renamed_from NULL; PK(name, version) | App-scope skill history |
 | `event` / `command_log` | as project | app stream (keys, CLI status, connectivity, registry) |
 
 ## 5. Indexes
@@ -273,6 +274,7 @@ UNIQUE(kind, shot_id), UNIQUE(kind, look_id) where not deleted.
 | event | PK seq (implicit) | replay |
 | llm_run | `(node_id, started_at)` | node detail |
 | identity | UNIQUE `(look_id, provider, kind)` | auto-attach |
+| skill_use | `(owner_type, owner_id)` | take/run provenance |
 
 ## 6. Scale assumptions (2-hour film)
 

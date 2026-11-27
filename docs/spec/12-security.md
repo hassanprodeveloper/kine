@@ -11,7 +11,7 @@ Baseline: Electron security checklist https://www.electronjs.org/docs/latest/tut
 | Project files | Path traversal via `app-media://`, imports, zips | IDs only; resolved paths must be inside project root; zip-slip checks |
 | Renderer | XSS from script text / provider error messages / skill Markdown | strict CSP, sandbox, Markdown rendered with HTML disabled, no `dangerouslySetInnerHTML` |
 | User machine | Claude writing/executing | CLI tools limited to Read/Glob/Grep, `--disallowedTools` for write/exec/web/MCP, `dontAsk`, `--safe-mode` |
-| User's Claude account | Silent switch to pay-as-you-go via a stray shell `ANTHROPIC_API_KEY` | Stripped from the child env by default ([08 §3](08-llm-backends.md#3-environment)) |
+| User's Claude account | Silent switch to pay-as-you-go via a stray shell `ANTHROPIC_API_KEY` | Every auth-overriding variable is stripped from the child env, always (DL-28, [08 §3](08-llm-backends.md#3-environment)) |
 | User machine | Shell injection via ffmpeg/CLI args | `spawn` with arg arrays, never `shell: true` |
 | Update channel | Malicious update | signed builds, electron-updater verifies signatures ([15](15-build-release.md)) |
 | Privacy | Data sent somewhere unexpected | no telemetry, crash uploads off; honest disclosure (§8) |
@@ -43,9 +43,9 @@ Baseline: Electron security checklist https://www.electronjs.org/docs/latest/tut
 | `allowRunningInsecureContent` | false |
 | Remote content | none; renderer loads only bundled files from the custom **`app://`** scheme (DL-25): `protocol.registerSchemesAsPrivileged` (before `ready`, once; `standard`, `secure`, `supportFetchAPI`) + `protocol.handle('app', …)` serving files from the app bundle with path-escape rejection; the app origin is `app://<host>` (host fixed by task 1.05). Never `loadFile`/`file:`. Dev server only in dev builds (`ELECTRON_RENDERER_URL`). Sources: https://www.electronjs.org/docs/latest/api/protocol · https://www.electronjs.org/docs/latest/tutorial/security (avoid `file://`, use custom protocols) |
 | Preload surface | `window.kine.post / onMessage / onPortReset` only ([03](03-api-contract.md#6-typed-ipc-bridge-desktop-transport)) |
-| New windows | `setWindowOpenHandler(() => ({action:'deny'}))`; links go through `shell.openExternal` with allowlist: `https:` only, hosts in a fixed list (provider consoles, Anthropic docs, GitHub) |
+| New windows | `setWindowOpenHandler(() => ({action:'deny'}))`; links go through `shell.openExternal(url)` (returns `Promise<void>`) with an allowlist: `https:` only and **exact hosts** that the UI actually links to (provider consoles/docs, Claude Code docs, GitHub), one constant list in main; anything else is dropped and logged (ruling 2026-11-28, PLAN PL-6). https://www.electronjs.org/docs/latest/api/shell |
 | Navigation | `will-navigate` / `will-redirect` → `preventDefault` unless same app origin |
-| Permissions | `session.setPermissionRequestHandler`: deny all; allow `media` with `mediaTypes=['audio']` from app origin (voice recording, slice 5) |
+| Permissions | Deny all, except microphone for voice recording (slice 5): `session.setPermissionRequestHandler((webContents, permission, callback, details) => …)` allows only `permission === 'media'` with `details.mediaTypes` exactly `['audio']`, `details.securityOrigin` = the `app://kine` origin and `details.isMainFrame`; `session.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => …)` allows only `'media'` with `details.mediaType === 'audio'` from that origin (whether getUserMedia needs the check handler is UNVERIFIED, so both are installed). macOS: `systemPreferences.getMediaAccessStatus('microphone')` (`not-determined`\|`granted`\|`denied`\|`restricted`\|`unknown`) and `systemPreferences.askForMediaAccess('microphone')` → `Promise<boolean>` (no prompt once denied); `NSMicrophoneUsageDescription` via electron-builder `mac.extendInfo`. The `com.apple.security.device.audio-input` entitlement applies to hardened-runtime apps; V1 builds have hardened runtime off (DL-30), so it is not required. Windows: only the global "Let desktop apps access your microphone" setting; prompt behaviour UNVERIFIED. Sources (docs 2026-11-28, `docs/research/2026-11-28/Q-5-1.md`): https://www.electronjs.org/docs/latest/api/session · https://www.electronjs.org/docs/latest/api/structures/media-access-permission-request · https://www.electronjs.org/docs/latest/api/system-preferences · https://www.electron.build/docs/mac/ · https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.device.audio-input |
 | Port handoff | main hands the engine `MessagePort` only to windows whose `webContents.getURL()` is the app origin; validate `event.senderFrame` on every `ipcMain` handler |
 | Markdown | `react-markdown` with raw HTML disabled; provider messages rendered as text |
 
@@ -62,7 +62,7 @@ base-uri 'none'; form-action 'none'
 
 ## 4. Fuses
 
-Flipped at package time with `@electron/fuses` (https://www.electronjs.org/docs/latest/tutorial/fuses).
+Flipped at package time by electron-builder v26 `electronFuses` (before signing; https://www.electron.build/v26/docs/tutorials/adding-electron-fuses) — see [15](15-build-release.md) §2 (https://www.electronjs.org/docs/latest/tutorial/fuses). Distribution is ad-hoc signed / unsigned without notarization (DL-30): integrity rests on the ASAR integrity fuse and the published SHA-256 sums, not on an OS-verified signature.
 
 | Fuse | Release | Note |
 |---|---|---|
@@ -92,7 +92,7 @@ CI asserts fuses with `npx @electron/fuses read --app <path>`.
 
 | Child | Rules |
 |---|---|
-| `claude` | `--tools "Read,Glob,Grep"` or `""`, `--disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Task,mcp__*"`, `--permission-mode dontAsk`, `--safe-mode --strict-mcp-config` (unless the user opts in to their config), cwd = project root, prompt via stdin (stream-json), `ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN` stripped, no secrets in prompt ([08](08-llm-backends.md#4-invocation)) |
+| `claude` | `--tools "Read,Glob,Grep"` or `""`, `--disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Task,mcp__*"`, `--permission-mode dontAsk`, `--safe-mode --strict-mcp-config` (unless the user opts in to their config), cwd = project root, prompt via stdin (stream-json), all auth-overriding env vars stripped (DL-28: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_PROFILE`/federation, `CLAUDE_CODE_USE_BEDROCK/_VERTEX/_FOUNDRY`), no secrets in prompt ([08](08-llm-backends.md#4-invocation)) |
 | `ffmpeg` / `ffprobe` | bundled binary path only; `spawn(bin, argsArray)`; input/output paths resolved and checked inside project root or temp |
 | Terminal for login | runs only the fixed command `claude` |
 

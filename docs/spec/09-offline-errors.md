@@ -99,10 +99,17 @@ No error popups for network loss. Home screen shows each project's `paused_reaso
 | `llm_invalid_output` | llm | 1 retry (PRD) | 1 | — | node `failed` | "Claude returned invalid output" | Retry |
 | `llm_failed` | llm | no | 0 | — | node `failed` | backend message | Retry |
 | `llm_capability_missing` | llm | no | 0 | — | step unavailable (node keeps prior state) | "Not supported by <backend>" (e.g. no vision) | switch backend / skip step |
+| `llm_timeout` | llm | no (manual Retry) | 0 | — | node `failed` | "Claude took too long" | Retry |
+| `llm_credit` | llm | no | 0 | LLM | node `paused` | "Claude credit balance too low" | top up → Recheck |
+| `llm_incompatible` | llm | no | 0 | LLM | node `failed`; `llm.status=outdated` | "Claude Code version not supported" | update CLI → Recheck |
 | `locked` | domain | no | 0 | — | command rejected | "Locked: <what>" | — |
 | `preflight_failed` | domain | no | 0 | — | `failed` (no cost) | list of issues | fix → Retry |
 | `dependency_blocked` | domain | when dependency clears | — | — | `waiting` (`blocked_chain`) | "Blocked by SH02 (needs approved final)" | approve previous shot |
 | `internal` | bug | no | 0 | — | `failed` | "Unexpected error" (+ log id) | Retry / report |
+
+Submits (DL-29, human decision 2026-11-28): for a **create** call, `provider_error` / `provider_overloaded` / `timeout` after the request was sent, and a 2xx without a task id, are **not** auto-retried: the attempt becomes `unknown` (`submit_unconfirmed`) and is reconciled via the provider list or confirmed by the user. A definitive 4xx is a rejection (no task, not billed). Polls and downloads keep the auto-retry counts above. `llm_timeout`, `llm_credit`, `llm_incompatible` added 2026-11-28 to match 08 §Errors (they were listed in 08 but missing here).
+
+Retirement: a model past its documented shutdown date, MiniMax error 2069, or a model missing from the provider's model list maps to `model_unavailable` ("retired"); `model_not_enabled` stays for account-activation errors.
 
 ### Provider code mapping (excerpt; full map lives in each adapter, contract-tested)
 
@@ -182,5 +189,5 @@ Gemini legacy `generateContent` may still return gRPC-style `RESOURCE_EXHAUSTED`
 | # | Item |
 |---|---|
 | E-1 | Signed-out VERIFIED 2026-11-27 on CLI 2.1.330 (`docs/spikes/S2.md` S2.2; fixtures `auth-status-signed-out.json`, `ping-signed-out.json`): `claude -p` exits 1 and prints a JSON `result` with `is_error:true`, `subtype:"success"`, `result` `Not logged in · Please run /login`, `terminal_reason:"api_error"`; `claude auth status` exits 1, `loggedIn:false`. Map on `is_error`/exit/marker text, not `subtype` (see [08](08-llm-backends.md) §6). Still UNVERIFIED, NOT OBSERVED: usage-limit and credit-balance output, expired-login markers (`authentication_failed`, `OAuth session expired`) and their exit codes. |
-| E-2 | BytePlus `QuotaExceeded` message strings for each of its 3 meanings — record fixtures in S1. |
+| E-2 | BytePlus `QuotaExceeded` message strings for each of its meanings: slice 2 contract test, or opportunistic capture during the pre-release live checks (DL-32; `seedance.ts` fixtures keep the redacted error body). The owner's production integration (observed 2026-11-28) handles `QuotaExceeded` with two meanings (queue busy vs account quota); interim mapping: a message containing `queue` (case-insensitive) → `rate_limited`, otherwise `quota_exhausted` (slice-1 ruling Q-1-43). |
 | E-3 | Probe hosts must not count as "usage"; confirm `HEAD /` is accepted (any status) for each provider host. |

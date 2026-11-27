@@ -49,6 +49,7 @@ Decisions:
 - **Renderer ↔ engine direct**: main creates `MessageChannelMain`, sends one port to the engine and one to the renderer (`webContents.postMessage`). Main is not on the hot path. https://www.electronjs.org/docs/latest/tutorial/message-ports
 - **Main ↔ engine "host RPC"** over `parentPort` for: `secrets.get`, `notify`, `media.resolve` (reverse direction), `dialog.*`, `shell.trashItem`, `net.isOnline` hints, `powerMonitor` suspend/resume.
 - Custom protocols are not available inside utilityProcess (https://www.electronjs.org/docs/latest/api/net), so `app-media://` lives in main and asks the engine for `assetId → absolute path` (LRU cache 10k entries, invalidated by `asset.*` events).
+- Electron 45 API facts for the engine bridge (docs 2026-11-28, `docs/research/2026-11-28/Q-1-3.md`): `utilityProcess.fork(modulePath[, args][, options])` (options incl. `env`, `execArgv`, `cwd`, `stdio`, `serviceName`, `allowLoadingUnsignedLibraries`; events `spawn`, `exit` (code), `message`, experimental `error` followed by `exit`; `postMessage(message, [transfer])`, `kill()`, `pid`) https://www.electronjs.org/docs/latest/api/utility-process ; child side `process.parentPort` (`message` event with `data`/`ports`, `postMessage(message)`) https://www.electronjs.org/docs/latest/api/parent-port ; `MessageChannelMain`/`MessagePortMain` (`start()`, `postMessage`, `close()`), port to a window via `webContents.postMessage(channel, message, [ports])`, preload `ipcRenderer.on(ch, e => e.ports)` then `window.postMessage(…, '*', event.ports)` to the main world https://www.electronjs.org/docs/latest/tutorial/message-ports (contextBridge with ports: UNVERIFIED); electron-vite bundles the engine entry via `import enginePath from './engine?modulePath'` https://electron-vite.org/guide/dev ; "The single instance lock is scoped to the application's user data directory", so parallel e2e runs with different `KINE_USER_DATA` get separate locks https://www.electronjs.org/docs/latest/api/app . `safeStorage` sync methods are deprecated ("removed in Electron 46"); Kine uses `isAsyncEncryptionAvailable` / `encryptStringAsync` / `decryptStringAsync` → `{shouldReEncrypt, result}` (availability in 45 specifically UNVERIFIED → unit + e2e in task 1.10) https://www.electronjs.org/docs/latest/api/safe-storage .
 - Engine crash: supervisor restarts it (max 3 in 60 s, then error screen). Renderer resubscribes with `afterSeq` and catches up ([03](03-api-contract.md#5-resumable-stream)).
 - **Single instance**: `app.requestSingleInstanceLock()`; one window per open project; opening an already-open project focuses its window.
 
@@ -77,7 +78,7 @@ kine/
           registry.ts     LlmBackend registry + selection
           backends/
             claude-cli/   V1 backend (only one built)
-            <future>/     anthropic-api, codex-cli, openai-compatible, local
+            <future>/     codex-cli, openai-compatible, local; anthropic-api is out of V1 (DL-28)
         media/            ffmpeg, proxies, frames, export, edl/fcpxml
         storage/          paths, atomic writes, download, cleanup, sidecars
         skills/
@@ -97,7 +98,7 @@ kine/
 | Package | Depends on | Forbidden imports (lint-enforced via `eslint no-restricted-imports` + `dependency-cruiser` in CI) |
 |---|---|---|
 | `@kine/schema` | `zod` only | node:*, electron, react |
-| `@kine/core` | `@kine/schema`, `better-sqlite3`, `drizzle-orm`, `undici`, `ulid`, `pino` | electron, react, anything under `apps/` |
+| `@kine/core` | `@kine/schema`, `better-sqlite3`, `drizzle-orm`, `undici`, `ulid`, `pino`, `yaml`, `yauzl`, `yazl` (skills, slice 7; added 2026-11-28) | electron, react, anything under `apps/` |
 | `apps/desktop` | both | renderer may import only `@kine/schema` (never `@kine/core`) |
 
 Toolchain decisions:
@@ -112,6 +113,8 @@ Toolchain decisions:
 | zod | v4 (`z.toJSONSchema` used for Claude `--json-schema`) | version pinned at scaffold |
 | HTTP | `undici` (fetch + `MockAgent` for contract tests) | — |
 | IDs | ULID strings | sortable, generated client- or engine-side |
+| Dependency pins (Phase 1 research, 2026-11-28) | Pinned at the wave-prep commit that adds them, latest stable within the spec major published ≥14 days earlier (`minimumReleaseAge`). Candidates recorded 2026-11-28: better-sqlite3 13.1.1, drizzle-orm 0.45.4, drizzle-kit 0.31.11, undici 8.12.4, ulid 3.0.2, pino 10.4.0, fast-check 4.10.2, zustand 5.1.0, @tanstack/react-virtual 3.14.26, electron-builder 26.18.1, @electron/fuses 2.1.3, @electron/rebuild 4.2.1 (`docs/research/2026-11-28/Q-1-1.md`); @xyflow/react: the spec's v13 has no release ≥14 days old on 2026-11-28 (13.0.0 published 2026-11-16, eligible from 2026-11-30) → re-check at wave prep; yaml 2.9.1, yauzl 3.4.0, yazl 3.3.1 (+ `@types/yauzl` 3.4.0, `@types/yazl` 3.3.1), @codemirror/view 6.43.15, @codemirror/state 6.7.6, @codemirror/lang-markdown 6.5.2, react-markdown 10.1.0 (no `rehype-raw`), diff 9.0.0 (`docs/research/2026-11-28/Q-7-5.md`). | npm registry / api.deps.dev |
+| turbo env | Strict env mode is the default: tasks see only vars declared in `env`/`globalEnv`; use `passThroughEnv`/`globalPassThroughEnv` for runtime-only vars such as `KINE_USER_DATA`, `KINE_TEST_MODE` | https://turborepo.dev/docs/crafting-your-repository/using-environment-variables |
 
 ## 3. Core boundaries (ports)
 

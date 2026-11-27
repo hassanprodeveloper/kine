@@ -70,6 +70,12 @@ Event = { seq: number, ts: number, type: EventType, entityId: string, data: unkn
 | `download.progress` | assetId, bytesDone, bytesTotal | volatile |
 | `llm.progress` | runId, phase | volatile |
 | `export.progress` | exportId, pct | volatile |
+| `idea.upserted` | idea row fields (changed only) | ✓ |
+| `export.updated` | exportId, state, progress, out_rel_path, error | ✓ |
+| `lesson.upserted` | lesson row fields (status `proposed`\|`approved`\|`dismissed`) | ✓ |
+| `catalog.updated` (app) | per-model health (`ok`\|`retired`, successor) | ✓ |
+
+Events added 2026-11-28 (Phase 1 rulings): `idea.upserted`, `export.updated`, `lesson.upserted`, `catalog.updated`, following the `<entity>.upserted` pattern.
 
 ## 3. Commands (V1 catalogue)
 
@@ -80,21 +86,21 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 | `app` | `settings.update`, `onboarding.complete` |
 | `llm` | `llm.detect {backend}`, `llm.test {backend}`, `llm.openLogin {backend}`, `llm.setPath {backend, path}`, `llm.setDefault {backend}`, `llm.updateSettings {backend, settings}` |
 | `provider` | `provider.saveKey`, `provider.testKey`, `provider.removeKey`, `provider.updateSettings`, `provider.resume` |
-| `project` | `project.create`, `project.open`, `project.close`, `project.rename`, `project.trash`, `project.import`, `project.exportFolder`, `project.relocate`, `project.resume` |
+| `project` | `project.create`, `project.open`, `project.close`, `project.rename`, `project.trash`, `project.import`, `project.exportFolder`, `project.relocate`, `project.resume`, `project.updateSettings {projectId, patch}` (e.g. autoDraftReview, DL-10; timelineFps; dialogueLanguage) |
 | `idea` | `idea.update`, `idea.expand`, `idea.skip` |
 | `script` | `script.paste`, `script.generate`, `script.edit`, `script.approve` |
 | `subject` | `subject.create`, `subject.update`, `subject.delete`, `look.create`, `look.update`, `look.lock`, `look.registerIdentity`, `look.setVoiceRef` |
 | `sheet` | `sheet.upload`, `sheet.generate` (→ card.generate) |
 | `style` | `style.update`, `scene.styleOverride` |
-| `scene` | `scene.create`, `scene.update`, `scene.delete`, `scene.reorder`, `scenes.approve`, `scene.createVideos` (node-first → shots node), `scene.resume`, `autopilot.start`, `autopilot.pause` |
-| `shot` | `shot.split` (LLM), `shot.writePrompts` (LLM), `shot.create`, `shot.update`, `shot.delete`, `shot.reorder`, `shot.setLook`, `shot.setChain`, `shot.preflight`, `shot.check` (Claude pre-flight) |
+| `scene` | `scene.create`, `scene.update`, `scene.delete`, `scene.reorder`, `scenes.approve`, `scene.createVideos` (node-first → shots node), `scene.resume`, `scene.generateDrafts {sceneId}`, `scene.finalizeApproved {sceneId, resolution}`, `autopilot.start`, `autopilot.pause` |
+| `shot` | `shot.split` (LLM), `shot.writePrompts` (LLM), `shot.create`, `shot.update`, `shot.delete`, `shot.reorder`, `shot.setLook`, `shot.setChain`, `shot.dismissStaleChain {shotId}`, `shot.preflight`, `shot.check` (Claude pre-flight) |
 | `card` | `card.generate` (new take(s); `variants`), `card.cancel`, `card.delete` |
 | `take` | `take.select`, `take.approve`, `take.reject {reason}`, `take.reroll`, `take.finalize {resolution}`, `take.delete`, `take.review` (Claude draft review), `take.useLastFrameAsNextStart` |
 | `attempt` | `attempt.retry {asIs:true}` / `attempt.retry {changes}`, `attempt.confirmUnknown {action:'match'\|'resubmit'\|'abandon', providerJobId?}` |
 | `media` | `media.import {kind, role, target}`, `media.reveal {assetId}` |
-| `export` | `export.takes {scope, format}`, `export.timeline {format:'edl'\|'fcpxml'}`, `export.cancel` |
-| `storage` | `storage.scan`, `storage.deleteUnselectedTakes {scope}`, `storage.purgeProxies` |
-| `skills` | `skill.create`, `skill.update`, `skill.rename`, `skill.duplicate`, `skill.delete`, `skill.import`, `skill.export`, `skill.setDefault` |
+| `export` | `export.takes {scope, format}`, `export.timeline {format:'edl'\|'fcpxml'}`, `export.cancel` — output always under `exports/<timestamp>_<scope>/` (DL-35) |
+| `storage` | `storage.scan`, `storage.deleteUnselectedTakes {scope}`, `storage.purgeProxies`, `storage.resolveOrphans {items:[{relPath, action:'trash'\|'adopt'}]}` |
+| `skills` | `skill.create`, `skill.update`, `skill.rename`, `skill.duplicate`, `skill.delete`, `skill.import`, `skill.export`, `skill.setDefault`, `skill.select {projectId, nodeId, stepId, skills: string[]\|null}` (explicit picker selection; null = back to defaults), `skill.rewritePrompt {projectId, cardId, modelId, skills}` → `{runId}` (Rewrite-with-Claude preview) |
 | `context` | `filmContext.update`, `lesson.approve`, `lesson.dismiss` |
 | `canvas` | `node.update {id, x, y}` (debounced 300 ms, undoable) |
 | `history` | `undo`, `redo` (canvas + prompt edits; engine-side stacks per project session) |
@@ -105,13 +111,15 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 |---|---|
 | `app.snapshot` | settings, provider statuses (last4 only), CLI status, connectivity, `lastSeq` |
 | `projects.list` | registry rows |
-| `project.snapshot` | project, nodes (root canvas), subjects, looks, identities, scenes, style, `lastSeq` |
+| `project.snapshot` | project, nodes (root canvas), idea, subjects, looks, identities, scenes, style, lessons, `lastSeq` |
 | `scene.snapshot {sceneId}` | shots, shot_looks, dialogue, cards, takes (no request_json), assets (meta) |
-| `take.detail {takeId}` | full request snapshot, attempts with errors, usage, skill uses, file location (display path only) |
-| `catalog.models` | all manifests (+ availability per saved key) |
+| `take.detail {takeId}` | full request snapshot, attempts with errors, usage, skill uses, file location (display path only), `contentRewrite` (latest `content.rewrite` proposal, if any) |
+| `sheet.promptPreview {lookId}` | `{prompt, modelId}` — editable default sheet prompt (template lives in core) |
+| `spend.summary {scope: project\|scene, id}` | provider-reported usage totals (DL-17) |
+| `catalog.models` | all **visible** manifests (DL-36) + availability per saved key + health (`ok`\|`retired`, successor) |
 | `catalog.modelForm {modelId, context}` | resolved form schema for a card (defaults applied) |
 | `storage.usage` | bytes by category |
-| `skills.list` / `skill.get` | |
+| `skills.list` / `skill.get` | `skills.list` also returns `defaults` and `selections`; `skill.get {…, version?}` returns `versions[]`, version content and `starterContent` |
 | `llm.run {id}` | step, prompts (no secrets), output |
 
 ## 5. Resumable stream
@@ -154,8 +162,8 @@ Snapshot + subscribe race: engine handles `query` and `subscribe` on one seriali
 | Resolution | main → engine `media.resolve(projectId, assetId, variant)` → absolute path + mime, LRU cached; asset must be `ready` and path inside project root. |
 | Range | Handler parses `Range`, returns `206` + `Content-Range`, `Accept-Ranges: bytes`, `Content-Length` via `fs.createReadStream({start,end})`; `416` when unsatisfiable. Confirmed on Electron 45.5.0 (Chromium 156) macOS Intel, 2026-11-27, 2.07 GiB MP4 ([S3.4](../spikes/S3.md#s34-app-media-range-playback)): `bytes=0-`, `bytes=a-b`, `bytes=-n` -> `206` with `Content-Range: bytes <s>-<e>/<size>`; unsatisfiable start -> `416` with `Content-Range: bytes */<size>`; no `Range` -> `200` with `Accept-Ranges: bytes`. Every ranged `<video>` request got `206` (0 wrong); seek p95 65.5 to 97.8 ms over 3 runs of 20 seeks (warm page cache; cold disk and Windows NOT RUN). Required: `protocol.handle` has no built-in range support (open issue https://github.com/electron/electron/issues/38749). |
 | Caching | `Cache-Control: private, max-age=31536000, immutable` (asset files never change in place; new file = new ID). |
-| Errors | 404 unknown/not ready; 403 outside project root; never leak paths in bodies. Verified 2026-11-27 ([S3.4](../spikes/S3.md#s34-app-media-range-playback)): unknown project/asset, missing file and directory -> 404; symlink escaping the root and `../` -> 403; ids are looked up by own key, so `constructor`, `__proto__`, `toString` must be plain 404 (a prototype lookup threw before the fix); error bodies are fixed strings. The S3.4 spike also sent `Cache-Control: no-store` on errors; that is a proposal (PLAN PL-10), not part of this contract yet. |
-| CSP interplay | A `<video src="app-media://...">` on a page served from `app://` under the [12 §3](12-security.md) CSP loads, plays and seeks; `media-src 'self' app-media: blob:` suffices, no CORS header needed. `fetch('app-media://...')` from that page is blocked by `connect-src 'self'` (`TypeError: Failed to fetch`, request never reaches the handler). Whether the renderer may `fetch()` is open (S3.md proposed deltas). |
+| Errors | 404 unknown/not ready; 403 outside project root; never leak paths in bodies. Verified 2026-11-27 ([S3.4](../spikes/S3.md#s34-app-media-range-playback)): unknown project/asset, missing file and directory -> 404; symlink escaping the root and `../` -> 403; ids are looked up by own key, so `constructor`, `__proto__`, `toString` must be plain 404 (a prototype lookup threw before the fix); error bodies are fixed strings. Error responses (404/403/416) carry `Cache-Control: no-store` (adopted 2026-11-28, slice-1 ruling P10-i; S3.4 behaviour). |
+| CSP interplay | A `<video src="app-media://...">` on a page served from `app://` under the [12 §3](12-security.md) CSP loads, plays and seeks; `media-src 'self' app-media: blob:` suffices, no CORS header needed. `fetch('app-media://...')` from that page is blocked by `connect-src 'self'` (`TypeError: Failed to fetch`, request never reaches the handler). Whether the renderer may `fetch()` is open (S3.md proposed deltas). Ruling 2026-11-28 (P10-o): the V1 renderer uses `app-media://` only from `<video>`/`<img>` elements and never `fetch()`es it; CSP unchanged. |
 | V2 | Same IDs served over HTTPS with range by the V2 transport. |
 
 ## 8. Error shape

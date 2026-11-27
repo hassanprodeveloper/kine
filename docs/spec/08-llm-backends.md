@@ -79,7 +79,7 @@ LlmResult = { output: unknown /* validated by runner */, text?: string, session?
 |---|---|
 | Default backend | `app.db.settings.llm.default` = `claude-cli` (only registered backend in V1). |
 | Per-step override | Field `llm.stepOverrides` reserved in schema; hidden in V1 UI. |
-| Settings | Per backend namespace `llm.<id>.*`, form rendered from `settingsSchema`. claude-cli: path, model, effort, inheritUserConfig, inheritAuthEnv, configDir (§3–§4). |
+| Settings | Per backend namespace `llm.<id>.*`, form rendered from `settingsSchema`. claude-cli: path, model, effort, inheritUserConfig, configDir (§3–§4). No `inheritAuthEnv` (DL-28). |
 | Credentials | API-key backends (future) store keys in the SecretVault as `credentials(provider='llm:<id>')`, same rules as media provider keys ([12](12-security.md)). claude-cli stores none. |
 | Onboarding | Step 2 is "AI writing assistant": a card per registered backend. V1 shows one card, **Claude Code CLI — uses your Claude subscription (recommended)**. |
 | Status event | `llm.status` carries `backend` ([03](03-api-contract.md)). |
@@ -90,7 +90,7 @@ LlmResult = { output: unknown /* validated by runner */, text?: string, session?
 | Backend | Auth | Purpose | Status |
 |---|---|---|---|
 | `claude-cli` | User's Claude subscription via their own CLI | Creators' budgets: flat plan, no per-token API bill | **V1 — the only backend built** |
-| `anthropic-api` | API key (vault) | Optional for users who prefer API billing. In V1 an API-key user can already run through their CLI with `inheritAuthEnv` (§3). | Designed, post-V1 |
+| `anthropic-api` | API key (vault) | Optional for users who prefer API billing. **Out of V1** (DL-28): no API-key route in V1, not even through the CLI. | Designed, post-V1 |
 | `codex-cli` | User's own Codex CLI login | Same subscription-through-CLI model, other vendor | Post-V1; flags UNVERIFIED |
 | `openai-compatible` | API key + base URL | OpenAI, Gemini, OpenRouter, self-hosted gateways | Post-V1 |
 | `local` | none | Models on the user's own hardware (Ollama, LM Studio, llama.cpp); private/offline | Post-V1; vision and structured output depend on the model |
@@ -109,9 +109,9 @@ LlmResult = { output: unknown /* validated by runner */, text?: string, session?
 
 # Claude Code CLI backend (`claude-cli`, V1 default)
 
-Kine runs the user's **own, unmodified** `claude` CLI exactly as they installed and signed it in (DL-01, DL-21). Kine has no Anthropic login, no API-key field in V1, never adds auth env vars (it strips inherited `ANTHROPIC_API_KEY` / `ANTHROPIC_AUTH_TOKEN` by default, §3), never reads credential files, session files or keychain entries. Code: `core/src/llm/backends/claude-cli/`.
+Kine runs the user's **own, unmodified** `claude` CLI exactly as they installed and signed it in (DL-01, DL-21). Kine has no Anthropic login, no API-key field in V1, never stores, reads or adds any token (it strips every inherited auth-overriding env var, §3, DL-28), never reads credential files, session files or keychain entries. Code: `core/src/llm/backends/claude-cli/`.
 
-Capabilities declared: `structuredOutput: native-schema` (`--json-schema`), `vision: true` (Read tool on images), `fileAccess: tool-read`, `sessions: true`, `streaming: true`, effort levels `low…max`, `usage: cost-estimate` (CLI's client-side `total_cost_usd`).
+Capabilities declared: `structuredOutput: native-schema` (`--json-schema`), `vision: true` (Read tool on images: PNG, JPEG, GIF, WebP returned "as visual content", large images downscaled, files >128 MB refused, https://code.claude.com/docs/en/tools-reference, docs 2026-11-28; vision limits ≤8000×8000 px, ≤10 MB per image, https://platform.claude.com/docs/en/build-with-claude/vision, `docs/research/2026-11-28/Q-3-3.md`), `fileAccess: tool-read`, `sessions: true`, `streaming: true`, effort levels `low…max`, `usage: cost-estimate` (CLI's client-side `total_cost_usd`).
 
 Sources (checked 2026-11-27, local CLI `2.1.330`):
 CLI reference https://code.claude.com/docs/en/cli-reference.md · Headless https://code.claude.com/docs/en/headless.md · Permissions https://code.claude.com/docs/en/permissions.md · Auth https://code.claude.com/docs/en/authentication.md · Errors https://code.claude.com/docs/en/errors.md · Setup https://code.claude.com/docs/en/setup.md · Tools https://code.claude.com/docs/en/tools-reference.md
@@ -134,6 +134,7 @@ Then `claude --version` → parse `^(\d+\.\d+\.\d+)`. Result cached in `app.db.s
 | Minimum | **2.1.330** (set 2026-11-27, `docs/spikes/S2.md`). Basis: the only version tested; S2.1 (detect, `--help`), S2.2 (`auth status`, signed-in and signed-out ping), S2.3 (the §4 flag set incl. `--json-schema` + stream-json, write denial, key stripping) and S2.4 (13 extraction runs) passed on it. S2.5 (image review) and S2.7 (`--resume`, `-p` with `CLAUDE_CONFIG_DIR`) were **NOT RUN** (owner skipped live runs, Q-S-17), so the minimum is provisional: a later run on 2.1.330 that fails there raises it or changes the spec. Anything older than 2.1.330 is **UNVERIFIED** (never run); documented notes only: `auth status` `configDirectory` 2.1.268+, `loginExpiresAt` 2.1.318+, `-p` defaults to Manual mode from 2.1.302, `--json-schema` invalid-schema handling 2.1.205. Below minimum → status `outdated`, LLM steps off, "Update Claude Code" hint. |
 | Per-flag introduction versions | **UNVERIFIED** for `--safe-mode`, `--json-schema`, `--tools` (only "present in 2.1.330" is verified: 14 of the 15 §4 flags are listed in `claude --help` 2.1.330, the 15th `--max-turns` is accepted though unlisted; `docs/spikes/S2.md` S2.1/S2.3, fixtures `help-2.1.330.txt`, `missing-flags-2.1.330.json`). Known: `--restricted` 2.1.248+, `--permission-prompts` 2.1.259+, `auth status` `configDirectory` 2.1.268+, `loginExpiresAt` 2.1.318+, `--effort ultracode` 2.1.203+ (https://code.claude.com/docs/en/cli-reference.md, `docs/research/2026-11-27/Q-S-6.md`). |
 | Capability probe | On each detect, run `claude --help` once and check the flag list contains every flag in §4; missing flag → `outdated`. **Measured 2026-11-27 (S2.1, S2.2, S2.3):** `--max-turns` is absent from `claude --help` 2.1.330 yet accepted (runs with `--max-turns 1` and `3` exit 0), `--append-system-prompt-file` appears only as the shorthand `--append-system-prompt[-file]`, `--disallowedTools` as `--disallowedTools, --disallowed-tools`. How the probe treats such flags is a proposal for the parent (`docs/spikes/S2.md` "Proposed spec deltas (parent)"), not decided here. |
+| Probe rules (P10-e, parent ruling 2026-11-28) | Parse `claude --help` expanding `--x[-file]` shorthands (`--append-system-prompt[-file]` ⇒ both names) and comma aliases (`--disallowedTools, --disallowed-tools`); `--max-turns` is **excluded** from the help check (accepted on 2.1.330, absent from help); below the 2.1.330 minimum → `outdated` regardless. `--bare` (headless docs) is a watch item only: no heuristic; a failing Test ping surfaces the raw `result`/stderr text. |
 
 ## 2. Auth check (no credential reads)
 
@@ -171,8 +172,9 @@ Install commands (https://code.claude.com/docs/en/setup.md):
 | Rule | Decision |
 |---|---|
 | Base env | The user's environment (resolved login-shell env on macOS), minus the stripped variables below. Kine never **adds** `ANTHROPIC_*` / `CLAUDE_CODE_*` auth variables. |
-| Strip API-key auth (default) | Remove `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` from the child env. Both rank above subscription login, and in `-p` an `ANTHROPIC_API_KEY` is always used when present (https://code.claude.com/docs/en/authentication.md), so a stray shell key would silently move the user to pay-as-you-go. Kine does not use API keys (Q1 answer). |
-| Opt-out | Settings → Claude CLI → Advanced: "Use Anthropic credentials from my shell environment" (`claude.inheritAuthEnv`, default off). For users whose only auth is an env key. |
+| Strip auth overrides (always, DL-28) | Remove from the child env: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_PROFILE` and federation variables, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`. These rank above (or replace) the CLI's own signed-in login (https://code.claude.com/docs/en/authentication.md, `docs/research/2026-11-27/Q-S-6.md`); in `-p` an `ANTHROPIC_API_KEY` is always used when present, so a stray shell key would silently move the user to pay-as-you-go. Kine uses only the CLI's own login. |
+| No opt-out (DL-28) | The former `claude.inheritAuthEnv` setting is removed in V1; the Anthropic API path is out of V1. |
+| Self-check | The Test ping reads `system/init.apiKeySource`; any value other than `none` fails the ping with "Claude CLI is using an API key, not your subscription login" (field seen in S2.3 `strip-key.json`). |
 | Same env everywhere | `auth status`, the Test ping and every step run with the **same** computed env, so the status shown matches what steps use. |
 | Config dir | Default: the CLI's own default config dir (the user's existing login, no extra prompt — DL-01). Kine does **not** create per-account config dirs. Advanced setting `claude.configDir` (default empty) passes `CLAUDE_CONFIG_DIR` through for users who keep several Claude logins; Kine never reads that folder. `auth status` reports `configDirectory` (https://code.claude.com/docs/en/cli-reference.md); the env var is documented and the macOS Keychain entry is keyed to that directory (https://code.claude.com/docs/en/authentication.md, `docs/research/2026-11-27/Q-S-6.md`). VERIFIED 2026-11-27 (S2.2): `auth status` under an empty `CLAUDE_CONFIG_DIR` reports signed out with `configDirectory` = that dir (a different dir is a different login). Passthrough into a `-p` run: **UNVERIFIED, NOT RUN** (S2.7, Q-S-17). |
 | Kine-only vars | `KINE_RUN_ID` (log correlation) only. |
@@ -250,18 +252,22 @@ Validation: zod schema (same source as `--json-schema`, via `z.toJSONSchema`). M
 | Signed out | exit ≠ 0 / `result` contains `Not logged in` | `llm.status=signed_out`; pause all LLM nodes (`paused`, `llm_signed_out`); generation of written prompts continues |
 | Login expired | `authentication_failed` / `OAuth session expired` | same as signed out |
 | Usage limit | `You've hit your (session\|weekly\|Opus\|Sonnet) limit · resets <time>` | parse reset time → `llm.status=limited, resetAt`; LLM nodes `paused` until reset or Recheck |
-| Credit balance | `Credit balance is too low` | `paused`, `llm_credit` (API-key users) |
+| Credit balance | `Credit balance is too low` | `paused`, `llm_credit` (should not occur in V1: API-key auth is stripped, DL-28; kept as a mapping) |
 | Rate limit 429 | CLI retries itself (`Retrying in Ns`) | none; final failure → `failed`, retryable |
 | Network loss mid-run | process error + connectivity monitor offline | node `interrupted` ("Interrupted: connection lost"); **never auto-retried** (PRD) |
 | Invalid flag | stderr before run | `llm_incompatible` → status `outdated` |
 | Timeout | per-step timer | SIGTERM → `failed`, `llm_timeout`, retryable |
+
+Detection keying (P10-g, parent ruling 2026-11-28): (1) find the `result` event by `type`, not position; (2) never key on `subtype` (signed-out has `subtype:"success"`); (3) text = `result` (success arm) or `errors[]` joined (`error_*` subtypes); (4) marker texts first (rows above); (5) otherwise `is_error:true` or exit ≠ 0 → `llm_failed` (retryable) with the text kept in `error_json`; (6) exit 143 or Kine's timer → `llm_timeout`.
 
 Exit codes, measured 2026-11-27 on 2.1.330 (S2.2, S2.3; `fixtures/auth-status-signed-out.json`, `ping-signed-out.json`, `strip-key.json`): signed out → `claude -p` exits **1** with one JSON `result` on stdout (`is_error:true`, `subtype:"success"`, `result` `Not logged in · Please run /login`, `terminal_reason:"api_error"`, `total_cost_usd` 0, stderr empty); `claude auth status` exits 1 with `loggedIn:false`, `authMethod:"none"`; an invalid API key also exits 1 with `is_error:true` (`Invalid API key · Fix external API key`). Success exits 0. The markers `authentication_failed` / `OAuth session expired` (expired login), the usage-limit and credit texts, and exit codes for timeout and invalid flag are **UNVERIFIED, NOT OBSERVED** (an expired login is not simulable without touching credentials). Documented: SIGTERM → exit 143 (https://code.claude.com/docs/en/headless.md).
 
 | Process rule | Decision |
 |---|---|
 | Concurrency | 2 concurrent `claude` processes (setting 1–4); FIFO per project, script order |
-| Timeouts | text steps 180 s; extract/split 300 s; image review 240 s (tunable after S2) |
+| Timeouts | text steps 180 s; `script.write` **900 s** (DL-27); extract **per chunk** and split 300 s; image review 240 s |
+| Long scripts (DL-27) | `script.extract` pre-splits the script deterministically on scene headings (`INT.`/`EXT.`) into chunks of at most **25 scenes**; scripts up to ~30 scenes stay one call. Chunks run through the queue above in script order. Merge in code: scenes concatenated and renumbered by order; subjects de-duplicated by case-insensitive name, `firstSceneNumber` = minimum; `missing[]` **recomputed in code** from null fields, never taken from the model. Basis: S2.4 (~7 s per scene, 754 s p50 for 120 scenes). Cross-chunk merging: verified by unit tests, no live chunked run yet. |
+| `script.write` length (DL-27) | One call, no target-length cap; the instruction asks for about one page per minute of target length. |
 | Cancel / quit | SIGTERM, 5 s grace, SIGKILL; Windows `taskkill /pid <pid> /T /F` (tree) |
 | Orphans | PIDs recorded on `llm_run`; on engine start, kill any recorded live PIDs, mark runs `interrupted` |
 
@@ -269,7 +275,7 @@ Exit codes, measured 2026-11-27 on 2.1.330 (S2.2, S2.3; `fixtures/auth-status-si
 
 Step definitions declare `requires.files` / `requires.vision`; the **Tools** and **Effort** columns below are the `claude-cli` mapping (`--tools`, `--effort`). Other backends map the same requirements their own way.
 
-Every step starts a **fresh session** (`--session-id`); only the invalid-output retry resumes. This keeps the "assembled, not dumped" context rule (§9). Effort defaults are starting points. Measured 2026-11-27 (S2.4, 13 runs, denominators 5/5, 5/5, 3/5 of the planned 15; runs 4–5 at 120 min NOT RUN): `script.extract` at `--tools ""`, max turns 3, effort `high` returned a valid object first try in 13/13 runs with no invented names, locations or attributes; `num_turns` 2; latency about 36 s / 212 s / 755 s for 5 / 30 / 120 scenes (about 7 s per scene); `missing[]` was inconsistent with the null fields in 1 of 13 runs (see S2.md for the chunking and `missing[]` proposals, not applied). Other steps: not measured.
+Every step starts a **fresh session** (`--session-id`); only the invalid-output retry resumes. This keeps the "assembled, not dumped" context rule (§9). Effort defaults are starting points. Measured 2026-11-27 (S2.4, 13 runs, denominators 5/5, 5/5, 3/5 of the planned 15; runs 4–5 at 120 min NOT RUN): `script.extract` at `--tools ""`, max turns 3, effort `high` returned a valid object first try in 13/13 runs with no invented names, locations or attributes; `num_turns` 2; latency about 36 s / 212 s / 755 s for 5 / 30 / 120 scenes (about 7 s per scene); `missing[]` was inconsistent with the null fields in 1 of 13 runs; chunking and code-computed `missing[]` adopted by DL-27 (§6). Other steps: not measured.
 
 | Step | Trigger | Tools | Max turns | Effort | Output (summary) |
 |---|---|---|---|---|---|
@@ -290,7 +296,7 @@ Every step starts a **fresh session** (`--session-id`); only the invalid-output 
 
 | Object | Fields | Missing rule |
 |---|---|---|
-| scene | `number, slugline, summary, characters[], location, estDurationSec, dialogue[{speaker, text, parenthetical}]` | unknown → `null`; `missing: string[]` lists null fields |
+| scene | `number, slugline, summary, characters[], location, estDurationSec, dialogue[{speaker, text, parenthetical}]` | unknown → `null`; `missing: string[]` lists null fields, computed by Kine in code (DL-27) |
 | subject | `kind, name, role, ageRange, look, personality, voiceDescription, firstSceneNumber` | same; instruction: "never invent; null if not in script" |
 
 Example — `scene.splitShots` (`--json-schema`):
@@ -400,6 +406,6 @@ sequenceDiagram
 | C-5 | `--max-turns`: `--json-schema` consumes one turn (`StructuredOutput` call): `num_turns` 2 for a text step, 3 with one `Read` (S2.3, S2.4). Max 3 sufficed for extract in 13/13. Image review (max 6) NOT RUN (S2.5). |
 | C-6 | `--json-schema` + stream-json together VERIFIED (S2.3), `--effort` documented, stream fixture recorded (`fixtures/stream/schema-stream.ndjson`). **Still UNVERIFIED, NOT RUN (Q-S-17):** `--resume` after a print-mode run, `CLAUDE_CONFIG_DIR` passthrough in a `-p` run. The `json` fallback is not needed. |
 | C-7 | Kine MCP server (`--mcp-config` + `--permission-prompt-tool`) for agentic steps — post-V1. |
-| C-9 | When to build the `anthropic-api` backend (optional API-key path). V1: not built; users with an API key run through their own CLI. |
+| C-9 | When to build the `anthropic-api` backend (optional API-key path). V1: out of scope (DL-28); no API-key route in V1. |
 | C-10 | `codex-cli` / `local` backends: verify their headless flags, structured output and vision support before building (post-V1). |
 | C-8 | Persisted CLI sessions accumulate under the user's config dir for the project cwd; decide whether Kine offers a "clear Kine sessions" action (would need a CLI command, never file access). |

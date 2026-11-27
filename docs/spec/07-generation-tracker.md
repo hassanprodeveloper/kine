@@ -48,7 +48,7 @@ Sync jobs: request runs in-process under the limiter with a 180 s client timeout
 
 ## 3. Adaptive poll interval
 
-`expected` = expected generation time for (model, resolution, duration bucket): starts from manifest `latency.p50Sec`, then replaced by local EWMA (α = 0.3) of observed `submitted_at → provider succeeded`, stored in `app.db` `kv` per bucket. Duration buckets: ≤5 s, ≤10 s, ≤15 s, >15 s.
+`expected` = expected generation time for (model, resolution, duration bucket): starts from manifest `latency.p50Sec`, then replaced by local EWMA (α = 0.3) of observed `submitted_at → provider succeeded`, stored in `app.db` `settings` under key `tracker.latencyEwma` (one JSON map per model × bucket; app.db has no `kv` table, 02 §4). Duration buckets: ≤5 s, ≤10 s, ≤15 s, >15 s.
 
 | Phase (elapsed since `submitted_at`) | Interval |
 |---|---|
@@ -85,12 +85,14 @@ Slots per provider × model; plus a provider-level RPM token bucket for creates.
 | Provider / model | Default slots | Max user can set | Creation rate | Notes / source |
 |---|---|---|---|---|
 | Seedance 2.x (all) | account tier: Individual **3**, Enterprise **10** (user picks tier in Settings) | tier value | RPM 180 / 600 | Over concurrency, BytePlus **queues** rather than rejects, but has a queued-task cap (number UNVERIFIED; `QuotaExceeded` message) → Kine never exceeds slots. https://docs.byteplus.com/en/docs/modelark/model-list · https://docs.byteplus.com/en/docs/modelark/video-generation-tutorial |
-| Seedance 2.0 @ 4K | **1** | 1 | 15 RPM | same |
-| Seedream (all) | 4 | 16 | 500 images/min | https://docs.byteplus.com/en/docs/modelark/model-list |
+| Seedance 2.5 @ 4K | **1** | 1 | 15 RPM | Model list row for `dreamina-seedance-2-5-260628` (Individual 180 RPM / 3, Enterprise 600 / 10; 4K 15 RPM / 1), https://docs.byteplus.com/docs/en/modelark/model-list.md, docs 2026-11-28 (`docs/research/2026-11-28/Q-1-5.md`). The 2.0 @ 4K scope is UNVERIFIED (re-check at slice 9 GATE-R). |
+| Seedream (all) | 4 (UNVERIFIED: not backed by the 5.x pages, `docs/research/2026-11-28/Q-2-24.md`) | 16 | 500 images/min ("Max IPM of 500") | https://docs.byteplus.com/en/docs/modelark/model-list ; account dependence UNVERIFIED → `dependsOnAccount: true` |
 | Kling (all) | 3 | user-set (depends on resource pack) | — (no QPS limit) | On `1303` the slot count for that model is lowered by 1 (min 1) for the session and the attempt goes back to `waiting` with backoff. https://kling.ai/document-api/api/get-started/concurrency-rules |
 | MiniMax H3 family | 10 | 30 (in-flight cap) | 300 RPM | https://platform.minimax.io/docs/guides/rate-limits |
 | OpenAI images | 3 | tier IPM-derived | IPM per tier (e.g. Build 20) | https://developers.openai.com/api/docs/models/gpt-image-2.5-sunburst |
 | Gemini images | 3 | user-set | not published per model (UNVERIFIED) | https://aistudio.google.com/docs/rate-limits |
+
+Concurrency settings are per **(provider, family)** (`provider_settings`, 02 §4): BytePlus has separate `seedance` and `seedream` rows, so DL-08's documented maximum holds for each family.
 
 A slot is held from `submitting` until the provider reports terminal (or sync response returns). Download/media work does not hold a slot.
 
@@ -109,7 +111,7 @@ A slot is held from `submitting` until the provider reports terminal (or sync re
 | Formula | Full jitter: `delay = random(0, min(60 s, 2 s × 2^n))`, n = auto-retry index |
 | Retry-After | If the provider sends `Retry-After` (or Kling/MiniMax rate-limit hints), use `max(header, formula)` |
 | Rate limited (`rate_limited`) | Not counted against the 3 auto retries; attempt returns to `waiting` with `next_retry_at`; unlimited while rate-limited, capped at 60 s each |
-| Transient (`timeout` before send, `provider_error` 5xx, `provider_overloaded`) | ≤ 3 auto retries (new attempt rows, `trigger='auto_retry'`), then `failed` |
+| Transient (`timeout` before send, `provider_overloaded` with a definitive response, poll-time `provider_error`) | ≤ 3 auto retries (new attempt rows, `trigger='auto_retry'`), then `failed`. A **create** that got a 5xx or a 2xx without an id is `unknown`, not retried (DL-29). |
 | Never auto-retried | content, auth, quota, invalid_request, submit_unconfirmed, preflight ([09](09-offline-errors.md#error-taxonomy)) |
 
 ## 8. Idempotent submit
@@ -125,13 +127,15 @@ sequenceDiagram
     T->>DB: job.provider_job_id, attempt=generating
   else failed BEFORE request bytes sent (ENOTFOUND, ECONNREFUSED, EAI_AGAIN, offline gate)
     T->>DB: attempt=waiting (safe: provider never saw it)
-  else failed AFTER send (timeout, ECONNRESET, socket hang up, 5xx without body, app crash)
+  else failed AFTER send (timeout, ECONNRESET, socket hang up, any 5xx, 2xx without task id, app crash)
     T->>DB: attempt=unknown, error submit_unconfirmed
     T->>T: Reconciler
-  else 4xx with provider error
-    T->>DB: attempt=failed (classified)
+  else definitive 4xx with provider error
+    T->>DB: attempt=failed (classified; no task, not billed)
   end
 ```
+
+Rule (DL-29, human decision 2026-11-28): a create call is **never auto-retried** after the request may have reached the provider; `unknown` is resolved only by the reconciler or the user. Which undici errors mean "not sent" is not stated in the undici docs (`docs/research/2026-11-28/Q-1-15-Q-1-16.md`: only `ConnectTimeoutError` clearly precedes request bytes) → contract test in the submitter (slice 1), default "maybe sent".
 
 Detection of "sent": undici request lifecycle — a connection error raised before the request body is written (connect phase) is "not sent"; anything after the socket wrote the request is "maybe sent".
 
@@ -162,7 +166,7 @@ User prompt (`attempt.confirmUnknown`): shows submit time, params, candidates (t
 | Retries | `download_failed` auto-retried with backoff (up to 5) while the URL is valid; provider job id always kept |
 | Fresh URL | Before each retry after a failure, re-query status for a fresh URL (MiniMax URLs are time-limited, TTL UNVERIFIED) |
 | Expiry → lost | BytePlus `video_url` valid **24 h**, Seedance 2.5 URLs max **100 downloads** (Kine caps itself at 10 tries per URL); Kling results kept **30 days**; MiniMax re-query until task falls out of the 7-day window. Expired → attempt `lost`, take offers Regenerate. https://docs.byteplus.com/en/docs/modelark/get-video-generation-task-api · https://kling.ai/document-api/api/video/3-0-omni/video-omni · https://platform.minimax.io/docs/api-reference/video-generation-v2-query |
-| Sync images | `b64_json` decoded straight to `.part` → same commit path; Seedream uses `response_format=url` only if b64 not supported (decide in adapter); its URL is valid 24 h |
+| Sync images | `b64_json` decoded straight to `.part` → same commit path; Seedream uses `response_format=url` (06 default; ruling 2026-11-28, also what the owner's production integration sends, observed 2026-11-28) and downloads the URL (valid 24 h) through the same atomic path |
 | Seedance last frame | When `return_last_frame` was requested, `content.last_frame_url` downloaded as asset role `keyframe` (24 h validity) |
 | URLs | Kept in memory only (never DB, events or logs) |
 

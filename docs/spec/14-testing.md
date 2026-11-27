@@ -9,7 +9,7 @@
 | Integration | vitest | engine with real SQLite (temp dir), fake `claude`, real ffmpeg | every PR (mac + win) |
 | e2e | Playwright Electron | desktop app per slice scenario | every PR (mac + win) |
 | Perf | Playwright + CDP on seeded 2-hour project | budgets from [13](13-ui.md#10-performance-budgets-checked-in-ci-14) | PR label `perf` + nightly |
-| Soak | Playwright, 8 h | memory, leaks | nightly |
+| Soak | Playwright, 8 h | memory, leaks | nightly on a self-hosted macOS runner (DL-37); 30-min variant on hosted runners |
 
 ## 2. Unit (core)
 
@@ -65,7 +65,7 @@ Fake `claude` executable (`tooling/fake-claude`, Node script; `.cmd` shim on Win
 | process crash / SIGKILL | node `interrupted` |
 | hang past timeout | killed, node `interrupted` |
 | argv assertions | flags exactly as [08](08-llm-backends.md); no secrets in argv/env additions |
-| env assertions | `ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN` absent by default, present only with `claude.inheritAuthEnv`; `CLAUDE_CONFIG_DIR` only when set |
+| env assertions | every DL-28 variable (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_PROFILE`/federation, `CLAUDE_CODE_USE_BEDROCK/_VERTEX/_FOUNDRY`) always absent (no opt-in); `CLAUDE_CONFIG_DIR` only when set |
 | user-config opt-in | `--safe-mode`/`--strict-mcp-config` absent only when `claude.inheritUserConfig` is on |
 
 ## 6. Media tests
@@ -89,9 +89,10 @@ Fake `claude` executable (`tooling/fake-claude`, Node script; `.cmd` shim on Win
 | Onboarding: CLI states (signed in / out / missing), key test valid/invalid | 1 |
 | Thin path: paste script → scenes → one shot → Seedance 2.5 → take downloaded → proxy plays | 1 |
 | Double "Continue" → single node | 1 |
-| Offline: drop fake server → banner, no failures → restore → syncing, completes | 1 |
+| Offline: drop fake server → banner, no failures → restore → syncing, completes | 3 (connectivity monitor is task 3.10; slice 1's e2e only asserts no failures while the fake server is down; ruling 2026-11-28) |
 | Crash recovery: kill engine mid-generating → relaunch → reconciles and downloads | 1 |
-| Unknown submit: response dropped after send → "Needs check" → match/resubmit | 1 |
+| Unknown submit: response dropped after send → "Needs check" → resubmit/abandon | 1 |
+| Unknown submit: list reconcile → auto-match or user match | 3 |
 | Sheets generate + lock + identity registration (fake asset library) | 2 |
 | Shot split + prompts + batch drafts + finalize | 3 |
 | Import ProRes MOV → proxy; export MP4/ProRes + EDL/FCPXML | 4 |
@@ -140,5 +141,5 @@ Fake `claude` executable (`tooling/fake-claude`, Node script; `.cmd` shim on Win
 | # | Item |
 |---|---|
 | T-1 | Whether hardware H.264 encoders are available on GitHub-hosted Windows runners (else proxy tests use fallback encoder). |
-| T-2 | FCPXML DTD source/version for validation. |
+| T-2 | Resolved 2026-11-28: FCPXML 1.10 DTD (Apple, no redistribution license) is **not committed**; validation runs only when `KINE_FCPXML_DTD=<local path>` is set, else reported NOT RUN. |
 | T-3 | Maintainer cadence for re-recording provider fixtures (costs real credits). |
