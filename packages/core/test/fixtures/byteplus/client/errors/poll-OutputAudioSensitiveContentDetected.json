@@ -1,0 +1,26 @@
+{
+  "source": "production-observed 2026-11-28",
+  "scenario": "poll-OutputAudioSensitiveContentDetected",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "GET",
+    "path": "/contents/generations/tasks/cgt-placeholder-task"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "cgt-placeholder-task",
+      "status": "failed",
+      "error": {
+        "code": "OutputAudioSensitiveContentDetected",
+        "message": "The output audio may contain sensitive information. Request id: 0217000000000000000000000000000000000000abc"
+      }
+    }
+  },
+  "expect": {
+    "code": "content_rejected",
+    "providerCode": "OutputAudioSensitiveContentDetected",
+    "message": "The output audio may contain sensitive information."
+  },
+  "note": "Q-1-52: arrives asynchronously at poll time; task body shape and HTTP 200 synthetic; code production-observed"
+}

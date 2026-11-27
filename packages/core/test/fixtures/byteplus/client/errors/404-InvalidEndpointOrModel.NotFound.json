@@ -1,0 +1,25 @@
+{
+  "source": "production-observed 2026-11-28",
+  "scenario": "404-InvalidEndpointOrModel.NotFound",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "POST",
+    "path": "/contents/generations/tasks"
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "error": {
+        "code": "InvalidEndpointOrModel.NotFound",
+        "message": "The model or endpoint does not exist. Request id: 0217000000000000000000000000000000000000abc"
+      },
+      "request_id": "0217000000000000000000000000000000000000abc"
+    }
+  },
+  "expect": {
+    "code": "model_not_enabled",
+    "providerCode": "InvalidEndpointOrModel.NotFound",
+    "message": "The model or endpoint does not exist."
+  },
+  "note": "status/message synthetic; code production-observed"
+}

@@ -1,0 +1,24 @@
+{
+  "source": "docs, UNVERIFIED",
+  "scenario": "429-RequestBurstTooFast",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "POST",
+    "path": "/contents/generations/tasks"
+  },
+  "response": {
+    "status": 429,
+    "body": {
+      "error": {
+        "code": "RequestBurstTooFast",
+        "message": "Requests are arriving too fast. Request id: 0217000000000000000000000000000000000000abc"
+      },
+      "request_id": "0217000000000000000000000000000000000000abc"
+    }
+  },
+  "expect": {
+    "code": "rate_limited",
+    "providerCode": "RequestBurstTooFast",
+    "message": "Requests are arriving too fast."
+  }
+}

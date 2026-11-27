@@ -1,0 +1,24 @@
+{
+  "source": "docs, UNVERIFIED",
+  "scenario": "403-AccessDenied",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "POST",
+    "path": "/contents/generations/tasks"
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "AccessDenied",
+        "message": "Access is denied. Request id: 0217000000000000000000000000000000000000abc"
+      },
+      "request_id": "0217000000000000000000000000000000000000abc"
+    }
+  },
+  "expect": {
+    "code": "permission_denied",
+    "providerCode": "AccessDenied",
+    "message": "Access is denied."
+  }
+}

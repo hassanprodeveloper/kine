@@ -1,0 +1,25 @@
+{
+  "source": "production-observed 2026-11-28",
+  "scenario": "400-InputImageSensitiveContentDetected.PrivacyInformation",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "POST",
+    "path": "/contents/generations/tasks"
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": {
+        "code": "InputImageSensitiveContentDetected.PrivacyInformation",
+        "message": "The input image may contain real person information. Request id: 0217000000000000000000000000000000000000abc"
+      },
+      "request_id": "0217000000000000000000000000000000000000abc"
+    }
+  },
+  "expect": {
+    "code": "real_person_detected",
+    "providerCode": "InputImageSensitiveContentDetected.PrivacyInformation",
+    "message": "The input image may contain real person information."
+  },
+  "note": "status/message synthetic; code production-observed"
+}

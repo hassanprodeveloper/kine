@@ -1,0 +1,25 @@
+{
+  "source": "production-observed 2026-11-28",
+  "scenario": "400-InvalidParameter.TaskTypeMismatch",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "POST",
+    "path": "/contents/generations/tasks"
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": {
+        "code": "InvalidParameter.TaskTypeMismatch",
+        "message": "Task type mismatch. Request id: 0217000000000000000000000000000000000000abc"
+      },
+      "request_id": "0217000000000000000000000000000000000000abc"
+    }
+  },
+  "expect": {
+    "code": "invalid_request",
+    "providerCode": "InvalidParameter.TaskTypeMismatch",
+    "message": "Task type mismatch."
+  },
+  "note": "status/message synthetic; code production-observed"
+}

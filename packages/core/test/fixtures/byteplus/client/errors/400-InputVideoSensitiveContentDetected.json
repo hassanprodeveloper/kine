@@ -1,0 +1,25 @@
+{
+  "source": "production-observed 2026-11-28",
+  "scenario": "400-InputVideoSensitiveContentDetected",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "POST",
+    "path": "/contents/generations/tasks"
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": {
+        "code": "InputVideoSensitiveContentDetected",
+        "message": "The input video may contain sensitive information. Request id: 0217000000000000000000000000000000000000abc"
+      },
+      "request_id": "0217000000000000000000000000000000000000abc"
+    }
+  },
+  "expect": {
+    "code": "content_rejected",
+    "providerCode": "InputVideoSensitiveContentDetected",
+    "message": "The input video may contain sensitive information."
+  },
+  "note": "status/message synthetic; code production-observed"
+}

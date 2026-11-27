@@ -1,0 +1,25 @@
+{
+  "source": "production-observed 2026-11-28",
+  "scenario": "400-InvalidImageURL",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "POST",
+    "path": "/contents/generations/tasks"
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": {
+        "code": "InvalidImageURL",
+        "message": "The image URL cannot be fetched. Request id: 0217000000000000000000000000000000000000abc"
+      },
+      "request_id": "0217000000000000000000000000000000000000abc"
+    }
+  },
+  "expect": {
+    "code": "invalid_request",
+    "providerCode": "InvalidImageURL",
+    "message": "The image URL cannot be fetched."
+  },
+  "note": "status/message synthetic; code production-observed"
+}
