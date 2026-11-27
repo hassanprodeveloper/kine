@@ -130,6 +130,9 @@ Rulings and sourced answers (binding for every task):
 - Q-F-31 [B] (raised by review of Task 1.01) `pnpm-workspace.yaml` carries `minimumReleaseAgeExclude` for `eslint@10.16.0` and `@eslint/config-array@0.23.7`.
   → Accepted: the Q-F-1 exact pins are newer than pnpm 12's minimum-release-age gate; excluding exactly those two versions keeps the gate for everything else. Source: parent ruling 2026-11-27. Applies to: all. Cost if wrong: two freshly released packages bypass the supply-chain delay; remove the entries once they age past the gate.
 
+- Q-F-32 [B] (raised by review of Task 1.05) Q-F-29 says "compare `.origin` with `app://kine`", but WHATWG URL gives `.origin === 'null'` for non-special schemes such as `app:`.
+  → `isAppOrigin` compares `protocol === 'app:'` and `host === 'kine'`; `.origin` is used only for the http(s) dev-server URL. Task 1.06's port check reuses `isAppOrigin`, never `.origin`. Source: parent ruling 2026-11-27 (review of 1.05). Applies to: 1.05, 1.06. Cost if wrong: one helper change.
+
 ## Tasks
 
 ### Task 1.01 — Monorepo scaffold
