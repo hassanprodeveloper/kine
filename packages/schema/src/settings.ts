@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { LlmStatusSchema } from "./events/llm";
 
 /** app.db `settings` keys (Q-1-17, Q-1-18, Q-1-27; 08 §1/§3/§4; 13 §2 step 4). No `inheritAuthEnv` (DL-28). */
 export const ClaudeCliSettingsSchema = z.object({
@@ -10,18 +11,8 @@ export const ClaudeCliSettingsSchema = z.object({
 });
 export type ClaudeCliSettings = z.infer<typeof ClaudeCliSettingsSchema>;
 
-/** Cached backend detection result (08 §1 "Result cached in app.db.settings"). */
-export const LlmStatusCacheSchema = z
-  .object({
-    backend: z.string(),
-    installed: z.boolean(),
-    version: z.string().nullable().optional(),
-    auth: z.enum(["signed_in", "signed_out", "limited", "not_required"]),
-    authMethod: z.string().nullable().optional(),
-    resetAt: z.number().nullable().optional(),
-    isDefault: z.boolean(),
-  })
-  .nullable();
+/** Cached backend detection result (08 §1 "Result cached in app.db.settings") = the 03 §2 `llm.status` payload (Q-1-64, Q-1-73). */
+export const LlmStatusCacheSchema = LlmStatusSchema.nullable();
 
 export const DefaultsSchema = z.object({
   imageModel: z.string().nullable().default(null),
