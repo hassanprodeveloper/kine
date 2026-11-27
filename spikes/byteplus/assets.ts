@@ -1,5 +1,6 @@
 // S1.5 throwaway spike: BytePlus asset library with AK/SK (signed CreateAssetGroup / CreateAsset / GetAsset -> Active, asset:// in Seedance).
-// Usage: node spikes/byteplus/assets.ts <test-access|register|use> [--dry-run]
+// Usage: node spikes/byteplus/assets.ts <test-access|register|use|trusted-output> [--dry-run]
+// trusted-output (S1.6, G-4 option c): needs only the API key (no AK/SK): Seedance 480p/4 s with the S1.7 fox PNG as a base64 data URI reference_image.
 // Without KINE_SPIKE_BYTEPLUS_ACCESS_KEY/_SECRET_KEY the live run prints NOT RUN and exits 0 (DL-26, Q-S-1, Q-S-5).
 // Secrets only from env; signatures and Authorization headers are never printed (redactedHeaders).
 //
@@ -15,6 +16,7 @@ import {
 } from './lib.ts';
 
 const TASK = 'S1.5';
+const TASK_TRUSTED = 'S1.6';
 export const NOT_RUN_AKSK = 'NOT RUN: AK/SK not set';
 // UNVERIFIED (ark-mcp, Q-S-5)
 export const ASSET_HOST = 'ark.ap-southeast-1.byteplusapi.com';
@@ -105,6 +107,31 @@ export function buildSeedanceAssetUse(assetId: string) {
   });
 }
 
+// S1.6 (G-4 option c, 05-provider-layer.md:336): "trusted output" = an unedited Seedream 5.x output of the same account, sent to Seedance as a
+// base64 data URI instead of a registered asset. Official claim (search summary, not exercised): accepted within 30 days
+// (https://docs.byteplus.com/en/docs/modelark/seedance-portrait-asset-guide). Probe: does Seedance 480p / 4 s accept it with role reference_image?
+export function buildTrustedOutputBody(dataUri: string) {
+  if (!dataUri.startsWith('data:image/')) throw new Error('trusted-output reference must be a base64 data URI (data:image/<format>;base64,...)');
+  return buildSeedanceCreate({
+    prompt: 'The cartoon fox from Image 1 walks slowly through a sunlit forest clearing, gentle camera push-in, no other people',
+    resolution: '480p', duration: 4, images: [{ url: dataUri, role: 'reference_image' }],
+  });
+}
+// accepted = 2xx with a task id; real_person_detected = 400 Input*SensitiveContentDetected.PrivacyInformation (05-provider-layer.md:88);
+// rejected_other = any other 4xx; inconclusive = 5xx / no id / network (may have billed, ledger counts it as unknown).
+export function classifyTrustedOutput(httpStatus: number, body: any): 'accepted' | 'real_person_detected' | 'rejected_other' | 'inconclusive' { // spike: untyped provider JSON
+  if (httpStatus >= 200 && httpStatus < 300) return typeof body?.id === 'string' ? 'accepted' : 'inconclusive';
+  if (httpStatus >= 400 && httpStatus < 500) {
+    const code = body?.error?.code;
+    return typeof code === 'string' && /^Input.*SensitiveContentDetected\.PrivacyInformation$/.test(code) ? 'real_person_detected' : 'rejected_other';
+  }
+  return 'inconclusive';
+}
+// Q-S-15: a re-run of `register` reuses the saved group (same project) instead of creating a new one.
+export function reusableGroupId(st: { groupId?: string; project?: string }, project: string): string | null {
+  return st.groupId && st.project === project ? st.groupId : null;
+}
+
 // ---------- signed HTTP ----------
 const resultOf = (b: any) => b?.Result ?? null; // spike: untyped provider JSON; Result envelope UNVERIFIED (ark-mcp, Q-S-5)
 async function assetCall(action: AssetAction, p: Parameters<typeof buildAssetRequest>[1], project = DEFAULT_PROJECT, timeoutMs = 60_000): Promise<Resp> {
@@ -158,6 +185,13 @@ function dryRun(cmd: string) {
       step4_poll: { ...view('GetAsset', { Id: '<ASSET_ID>' }), everyMs: 5000, giveUpAfterMin: 10, stopOn: ['Active', 'Failed'] },
       record: ['HTTP + error shape per call', 'Active latency', 'ProjectName behaviour (default accepted? GetAsset with another ProjectName)'],
     });
+  } else if (cmd === 'trusted-output') {
+    show({
+      note: 'G-4 option (c); API key only (no AK/SK). Live: reads $KINE_SPIKE_OUT/byteplus/S1.7/A-1K.png (S1.7 output A) and sends it as a data URI.',
+      ledger: { task: TASK_TRUSTED, kind: 'seedance', allocation: 1 }, request: 'POST /contents/generations/tasks',
+      body: buildTrustedOutputBody('data:image/png;base64,<S1.7_A-1K_PNG_BASE64>'),
+      record: ['accepted or rejected (HTTP, code)', 'real_person_detected = 400 Input*SensitiveContentDetected.PrivacyInformation', 'output on success'],
+    });
   } else if (cmd === 'use') {
     show({ ledger: { task: TASK, kind: 'seedance', allocation: 1 }, request: 'POST /contents/generations/tasks', body: buildSeedanceAssetUse('<ASSET_ID>'), record: ['accepted or rejected (HTTP, code)', 'output on success'] });
   }
@@ -174,11 +208,15 @@ async function testAccess() {
 
 async function register() {
   const st = loadState();
-  const g = await assetCall('CreateAssetGroup', { Name: 'kine-spike-S1.5' });
-  saveFixtureSafe('assets-create-group.json', summary('CreateAssetGroup', g), { hashKeys: ['Id', 'GroupId'] });
-  const gid = resultOf(g.body)?.Id;
-  if (g.status < 200 || g.status >= 300 || typeof gid !== 'string') { show(summary('CreateAssetGroup', g)); console.log('stopped: CreateAssetGroup failed (error shape recorded)'); return; }
-  rememberId(gid); st.groupId = gid; st.project = DEFAULT_PROJECT; saveState(st);
+  let gid = reusableGroupId(st, DEFAULT_PROJECT); // Q-S-15: reuse the saved group on re-runs
+  if (gid) console.log('register: reusing saved asset group');
+  else {
+    const g = await assetCall('CreateAssetGroup', { Name: 'kine-spike-S1.5' });
+    saveFixtureSafe('assets-create-group.json', summary('CreateAssetGroup', g), { hashKeys: ['Id', 'GroupId'] });
+    const created = resultOf(g.body)?.Id;
+    if (g.status < 200 || g.status >= 300 || typeof created !== 'string') { show(summary('CreateAssetGroup', g)); console.log('stopped: CreateAssetGroup failed (error shape recorded)'); return; }
+    gid = created; rememberId(gid); st.groupId = gid; st.project = DEFAULT_PROJECT; saveState(st);
+  }
 
   // fresh Seedream sheet only after the group exists, so a rights failure above costs nothing
   const body = buildSeedreamBody({ prompt: 'Original 3D cartoon fox character turnaround sheet, front, side and back views, flat neutral background', size: '1K', responseFormat: 'url' });
@@ -248,16 +286,53 @@ async function use() {
   } else console.log('stopped: no terminal status in time');
 }
 
+async function trustedOutput() {
+  const png = join(outDir(), 'S1.7', 'A-1K.png');
+  if (!existsSync(png)) { console.log(`stopped: ${png} missing; run \`node spikes/byteplus/seedream.ts matrix\` (S1.7 output A) first`); return; }
+  const body = buildTrustedOutputBody(`data:image/png;base64,${readFileSync(png).toString('base64')}`);
+  const id = ledger.allocate({ task: TASK_TRUSTED, kind: 'seedance', purpose: 'trusted-output data-URI reference_image acceptance', params: { resolution: '480p', duration: 4 } });
+  const sent = await attempt(() => request('POST', '/contents/generations/tasks', body));
+  if (!sent.ok) { ledger.record(id, { status: 'unknown' }); console.log(`stopped: request error (counted as unknown): ${sent.error}`); return; }
+  const r = sent.value;
+  const tid = r.body?.id;
+  ledger.record(id, { status: classifySubmit(r.status, typeof tid === 'string'), ...(typeof tid === 'string' ? { providerId: tid } : {}) });
+  const verdict = classifyTrustedOutput(r.status, r.body);
+  saveFixtureSafe('trusted-output-submit.json', { http: r.status, verdict, error: r.body?.error ?? null, body: r.body, headers: r.headers });
+  console.log(`trusted-output: ${verdict} (HTTP ${r.status}, code ${r.body?.error?.code ?? 'n/a'})`);
+  if (verdict !== 'accepted') return;
+  rememberId(tid);
+  const t0 = Date.now(); let hard = 0; let final: Resp | null = null;
+  while (Date.now() - t0 < 30 * 60_000) {
+    await sleep(10_000);
+    const p = await attempt(() => request('GET', `/contents/generations/tasks/${tid}`));
+    if (!p.ok) continue;
+    if (isHardPollError(p.value.status) && ++hard >= 5) break;
+    if (['succeeded', 'failed', 'cancelled', 'expired'].includes(p.value.body?.status)) { final = p.value; break; }
+  }
+  if (final) {
+    saveFixtureSafe('trusted-output-final.json', { http: final.status, body: final.body });
+    console.log(`task ${final.body?.status}${final.body?.error?.code ? ` (${final.body.error.code})` : ''}`);
+    const v = final.body?.content?.video_url;
+    if (final.body?.status === 'succeeded' && isHttps(v)) {
+      mkdirSync(join(outDir(), TASK_TRUSTED), { recursive: true });
+      await attempt(() => download(v, join(outDir(), TASK_TRUSTED, 'trusted-output.mp4')));
+    }
+  } else console.log('stopped: no terminal status in time');
+}
+
 async function main() {
   const [cmd, ...flags] = process.argv.slice(2);
-  if (!['test-access', 'register', 'use'].includes(cmd ?? '')) {
-    console.error('usage: node spikes/byteplus/assets.ts <test-access|register|use> [--dry-run]');
+  if (!['test-access', 'register', 'use', 'trusted-output'].includes(cmd ?? '')) {
+    console.error('usage: node spikes/byteplus/assets.ts <test-access|register|use|trusted-output> [--dry-run]');
     process.exit(2);
   }
   if (flags.includes('--dry-run')) dryRun(cmd);
   else {
     const e = env();
-    if (!e.accessKey || !e.secretKey) console.log(NOT_RUN_AKSK);
+    if (cmd === 'trusted-output') { // API key only, no AK/SK
+      if (!e.apiKey) console.log('NOT RUN: KINE_SPIKE_BYTEPLUS_API_KEY unset');
+      else { try { await trustedOutput(); } catch (err) { console.error(redact(String((err as Error).message ?? err))); process.exit(1); } }
+    } else if (!e.accessKey || !e.secretKey) console.log(NOT_RUN_AKSK);
     else if (cmd !== 'test-access' && !e.apiKey) console.log('NOT RUN: KINE_SPIKE_BYTEPLUS_API_KEY unset');
     else {
       try { await ({ 'test-access': testAccess, register, use } as Record<string, () => Promise<void>>)[cmd](); }

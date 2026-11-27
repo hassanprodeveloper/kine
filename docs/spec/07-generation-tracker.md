@@ -146,6 +146,8 @@ Never resubmitted blindly (PRD: avoid paying twice).
 | MiniMax H3 | `GET /v2/query/video_generation?filter.model=…` (last 7 days), same time-window + params heuristic | Same as BytePlus | https://platform.minimax.io/docs/api-reference/video-generation-v2-list |
 | Seedream, OpenAI, Gemini (sync) | Not possible (no job id, no list) | Always ask | — |
 
+Facts for the BytePlus row (docs 2026-11-27, not exercised; https://docs.byteplus.com/docs/en/modelark/list-video-generation-tasks-api.md · https://docs.byteplus.com/docs/en/modelark/get-video-generation-task-api.md · `docs/research/2026-11-27/Q-S-4.md` §2, §3): the list has **no time filter** and no client-reference field, so the `created_at` window is applied client-side after paging (`page_num`, `page_size` ≤500); items carry `created_at` (unix seconds), `resolution`, `ratio`, `duration` (`frames` on 1.0), `draft`, `draft_task_id`, `seed`, `usage`, `status`, `error`; plain task IDs and draft IDs created before 2026-10-28 10:00 (UTC+8) are valid 7 days, newer draft IDs 14 days, so a submit older than that cannot be reconciled from the list. The heuristic was implemented and unit-tested in `spikes/byteplus/reconcile.ts` (S1.3; synthetic items only, live run NOT RUN).
+
 User prompt (`attempt.confirmUnknown`): shows submit time, params, candidates (thumbnail when the candidate already succeeded). Actions: **Match** (pick candidate) · **Resubmit** (new attempt; warns "may be charged twice") · **Abandon** (`failed`).
 
 ## 9. Downloads
@@ -203,8 +205,8 @@ Attempt becomes `ready` when the original is committed; proxy/poster arrive late
 
 | # | Item |
 |---|---|
-| T-1 | BytePlus queued-task cap value (UNVERIFIED) — measure in spike S1. |
+| T-1 | BytePlus queued-task cap value (UNVERIFIED) — measure in spike S1. S1 NOT RUN 2026-11-27 (DL-26, PL-4); none of tasks S1.1–S1.7 (`docs/plans/slice-S.md`) tests the queued-task cap. |
 | T-2 | MiniMax list max `page_size` and result URL TTL (UNVERIFIED). |
 | T-3 | Kling behaviour when resubmitting an existing `external_task_id` (UNVERIFIED) — contract test in slice 9. |
-| T-4 | Initial `latency.p50Sec` per model — seed from spikes, refined by EWMA. |
-| T-5 | Whether BytePlus list items expose enough params (`resolution`, `ratio`, `duration`, `draft`) for reconcile matching — verify in S1. |
+| T-4 | Initial `latency.p50Sec` per model — seed from spikes, refined by EWMA. S1 NOT RUN 2026-11-27 (DL-26, PL-4): run `node spikes/byteplus/seedance.ts roundtrip` and `node spikes/byteplus/seedream.ts matrix`. |
+| T-5 | Whether BytePlus list items expose enough params (`resolution`, `ratio`, `duration`, `draft`) for reconcile matching — verify in S1. Documented: yes, all four fields are listed on list items (docs 2026-11-27, not exercised, `docs/research/2026-11-27/Q-S-4.md` §3); live item shape UNVERIFIED, S1 NOT RUN 2026-11-27 (DL-26, PL-4): run `node spikes/byteplus/reconcile.ts lost-submit && node spikes/byteplus/reconcile.ts evaluate-all`. |

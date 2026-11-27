@@ -69,11 +69,11 @@ Source: https://docs.byteplus.com/en/docs/modelark/image-generation-api · https
 | `size` | enum per model (1K/1.5K/2K or 2K/3K/4K) or custom WxH | `size` | 2K (5.5, 5.0 pro, flash); 2048x2048 lite → project aspect | custom pixel range per model (table §1) |
 | `output_format` | png, jpeg | `output_format` | png | |
 | `watermark` | bool | `watermark` | **false** (API default true) | sheets must be clean |
-| `response_format` | fixed `url` | `response_format` | url | URL needed for identity registration ([05 §8](05-provider-layer.md#8-identity-registration)); downloaded at once |
-| `background` | auto/opaque/transparent (UNVERIFIED enum) | `background` | opaque | 5.5, 5.0 pro, flash only |
+| `response_format` | fixed `url` (Kine's choice; the API allows `url` or `b64_json`, default `url`, docs 2026-11-27, not exercised, `docs/research/2026-11-27/Q-S-4.md` §4, https://docs.byteplus.com/docs/en/modelark/image-generation-api.md) | `response_format` | url | URL needed for identity registration ([05 §8](05-provider-layer.md#8-identity-registration)); downloaded at once |
+| `background` | auto/opaque/transparent (enum documented, docs 2026-11-27, not exercised, same source; API default `auto` on 5.5, `opaque` on 5.0 pro/flash; Kine's default `opaque` is its own choice) | `background` | opaque | 5.5, 5.0 pro, flash only |
 | `sequential` | disabled/auto + max_images ≤15 | `sequential_image_generation` | disabled | lite only; V1 keeps it disabled (variants use `n` takes) |
 
-Rules: `SD-1` refs ≤ 10 (lite: 14 and in+out ≤15); `SD-2` no seed. Synchronous call. 500 IPM (`ModelAccountIpmRateLimitExceeded`). Prompt max length is not documented (UNVERIFIED; 2,000 chars soft cap until a contract test).
+Rules: `SD-1` refs ≤ 10 (lite: 14 and in+out ≤15); `SD-2` no seed. Synchronous call. 500 IPM (`ModelAccountIpmRateLimitExceeded`). Prompt max length is not documented; the docs only recommend about 300 Chinese characters or 600 English words (docs 2026-11-27, not exercised, `docs/research/2026-11-27/Q-S-4.md` §4), so the 2,000-char soft cap stays UNVERIFIED until a contract test. `seed` is not mentioned in the Seedream request body (docs 2026-11-27, not exercised, same source).
 
 ### 2.3 Google Gemini image (3 manifests)
 
@@ -101,14 +101,14 @@ Common params (shown only where the model supports them):
 | `ratio` | 21:9, 16:9, 4:3, 1:1, 3:4, 9:16, adaptive | `ratio` | project aspect | all |
 | `duration` | int range or `auto` (-1) | `duration` | shot duration | all |
 | `generate_audio` | bool | `generate_audio` | true | all |
-| `return_last_frame` | fixed true | `return_last_frame` | true | all (feeds chaining) |
+| `return_last_frame` | fixed true (the API default is **false**, so Kine sends `true` explicitly; docs 2026-11-27, not exercised, `docs/research/2026-11-27/Q-S-4.md` §2, https://docs.byteplus.com/docs/en/modelark/create-video-generation-task-api.md) | `return_last_frame` | true | all (feeds chaining) |
 | `watermark` | fixed false | `watermark` | false | all |
 | `output_format` | mp4, mov | `output_format` | mp4 | 2.5 series only |
 | `draft` | bool (hidden; set by take kind) | `draft` | true when project draft default and model = 2.5 | 2.5 only |
 | `omni_reference_task_type` | auto, reference (edit/extend not in V1) | `omni_reference_task_type` | auto | 2.5 series |
 | `execution_expires_after` | int 3600–259200 | same | 172800 | all (advanced) |
 
-Not exposed: `seed` (P-5; `seed.supported=false` until S1 proves 2.x honours it), `camera_fixed` (1.0 only), `service_tier=flex` (not on 2.x), `callback_url` (no public URL).
+Not exposed: `seed` (P-5; `seed.supported=false` until S1 proves 2.x honours it; the docs document `seed` for Seedance 1.0 pro / pro fast only, docs 2026-11-27, not exercised; S1.4 NOT RUN 2026-11-27 (DL-26, PL-4): run `node spikes/byteplus/seedance.ts seed-check`), `camera_fixed` (1.0 only), `service_tier=flex` (not on 2.x), `callback_url` (no public URL).
 
 Rules:
 
@@ -116,7 +116,7 @@ Rules:
 |---|---|---|---|
 | SE-1 | Modes `first_frame`, `first_last`, `references` are mutually exclusive | block | all |
 | SE-2 | 2.5: frame modes require `ratio = adaptive` | block | 2.5, 2.5-flash |
-| SE-3 | `draft = true` requires `resolution = 480p`; finalize requires `1080p`/`4k`; finalize must not resend prompt/refs/seed/duration/ratio/generate_audio | block | 2.5 |
+| SE-3 | `draft = true` requires `resolution = 480p`; finalize requires `1080p`/`4k`; finalize must not resend prompt/refs/seed/duration/ratio/generate_audio/`omni_reference_task_type` | block | 2.5 |
 | SE-4 | Audio refs require ≥1 image or video ref | block | 2.0 series |
 | SE-5 | Video refs: each 2–30 s, total ≤30 s (2.5); 2–15 s, total ≤15 s (2.0); ≤200 MB; URL or `asset://` only | block | all |
 | SE-6 | Audio refs: wav/mp3 ≤15 MB, each 2–30 s (2.5) / 2–15 s (2.0), totals as video | block | all |
@@ -128,7 +128,7 @@ Custom form: `seedance-omni-refs` shows tagged reference slots (images/videos/au
 
 | Manifest | Durations | Resolutions | Refs | Draft | Limits |
 |---|---|---|---|---|---|
-| `seedance-2.5` | 4–30 / auto | 480p, 720p, 1080p (10-bit), 4k (10-bit) | 30/10/10; audio-only allowed | native: 480p → 1080p/4k; draft task ID valid 14 days | RPM 180/600; conc 3/10 |
+| `seedance-2.5` | 4–30 / auto | 480p, 720p, 1080p (10-bit), 4k (10-bit) | 30/10/10; audio-only allowed | native: 480p → 1080p/4k; draft task ID valid 14 days (7 days for drafts created before 2026-10-28 10:00 UTC+8; docs 2026-11-27, not exercised, `docs/research/2026-11-27/Q-S-4.md` §2) | RPM 180/600; conc 3/10 |
 | `seedance-2.5-flash` | 4–30 / auto | 480p, 720p | 10/5/5 | none | same |
 | `seedance-2.0` | 4–15 / auto | 480p, 720p, 1080p, 4k | 9/3/3 | none | same; 4K: RPM 15, conc 1 |
 | `seedance-2.0-fast` | 4–15 / auto | 480p, 720p | 9/3/3 | none | same |
@@ -206,12 +206,12 @@ Rules: `MM-1` frame roles and reference roles are mutually exclusive (block); `M
 
 | # | Item | Confirmed by |
 |---|---|---|
-| M-1 | Seedance 2.x `seed` support (P-5); prompt max length for Seedance/Seedream | Spike S1 |
-| M-2 | Seedance queued-task cap value | Spike S1 (load test with 15 submits) |
+| M-1 | Seedance 2.x `seed` support (P-5); prompt max length for Seedance/Seedream | Spike S1. Partial (docs 2026-11-27, not exercised, Q-S-4 §2, §4): recommendations only, about 500 Chinese chars or 1,000 English words (Seedance), about 300 Chinese chars or 600 English words (Seedream); no hard maximum documented; `seed` on 2.x stays UNVERIFIED (S1 NOT RUN 2026-11-27 (DL-26, PL-4): run `node spikes/byteplus/seedance.ts seed-check`) |
+| M-2 | Seedance queued-task cap value | Spike S1 (load test with 15 submits). UNVERIFIED; none of tasks S1.1–S1.7 (`docs/plans/slice-S.md`) tests the queued-task cap; S1 NOT RUN 2026-11-27 (DL-26, PL-4) |
 | M-3 | Kling 4.0 / 4.0-flash: endpoints (incl. omni), param paths, ref limits, prompt limit, audio param | Slice 9 contract test |
 | M-4 | Kling 3.0-turbo: elements and I2V audio | Slice 9 contract test |
 | M-5 | MiniMax H3-Max RPM/in-flight (assumed same as the V2 row); result URL TTL; list `page_size` max | Slice 9 contract test |
 | M-6 | OpenAI 2.6 `xhigh`/`max` quality; per-tier IPM for 2.6 and 2.5-flare | Slice 9 contract test |
 | M-7 | Gemini `seed` determinism, `thinkingLevel` field path, per-tier IPM, inline size cap | Slice 9 contract test |
-| M-8 | Seedream `background` enum and prompt limit | Slice 2 contract test |
-| M-9 | All latency seeds (§4) | Spikes + contract runs |
+| M-8 | Seedream `background` enum and prompt limit | Slice 2 contract test. Enum answered on paper (docs 2026-11-27, not exercised, Q-S-4 §4): `auto`/`transparent`/`opaque`; prompt limit is a recommendation only (see M-1) |
+| M-9 | All latency seeds (§4) | Spikes + contract runs. S1 NOT RUN 2026-11-27 (DL-26, PL-4): latencies are recorded by `node spikes/byteplus/seedance.ts roundtrip` and `node spikes/byteplus/seedream.ts matrix` |

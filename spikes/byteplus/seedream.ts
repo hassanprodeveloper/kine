@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   NOT_RUN_MSG, attempt, buildSeedreamBody, classifyRefsProbe, classifySubmit, download, env, extractSeedreamImages, isHttps,
-  ledger, outDir, pngDimensions, redact, request, saveFixtureSafe, seedreamRefs, SEEDREAM_MAX_REFS, usageKeys, type Resp,
+  ledger, outDir, pngDimensions, redact, refsEvidence, refsSource, request, saveFixtureSafe, seedreamRefs, SEEDREAM_MAX_REFS, usageKeys, type Resp,
 } from './lib.ts';
 
 const TASK = 'S1.7';
@@ -116,7 +116,7 @@ async function matrix() {
   const dir = join(outDir(), TASK);
   mkdirSync(dir, { recursive: true });
   const manifestFile = join(dir, 'manifest.json');
-  const manifest: { entries: ManifestEntry[]; refsLimit?: { sent: number; http: number | null; enforced: boolean | null; code: string | null } } =
+  const manifest: { entries: ManifestEntry[]; refsLimit?: { sent: number; http: number | null; enforced: boolean | null; code: string | null; source: 'url' | 'data-uri'; strength: 'normal' | 'weaker' | 'none' } } =
     existsSync(manifestFile) ? JSON.parse(readFileSync(manifestFile, 'utf8')) : { entries: [] };
   const save = () => writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + '\n');
   const done = (l: string) => manifest.entries.some((e) => e.label === l && e.http !== null);
@@ -139,10 +139,13 @@ async function matrix() {
   if (!done('P')) try {
     const out = await run(dir, stepProbe(ref));
     push(out.entry);
-    manifest.refsLimit = { sent: SEEDREAM_MAX_REFS + 1, http: out.resp?.status ?? null, enforced: out.resp ? classifyRefsProbe(out.resp.status, out.resp.body) : null,
-      code: out.resp?.body?.error?.code ?? null };
+    // S1.7 review carry (Q-S-15): a data-URI probe is weaker evidence (a rejection may come from request size, not the 10-ref limit)
+    const source = refsSource(ref);
+    const verdict = out.resp ? classifyRefsProbe(out.resp.status, out.resp.body) : null;
+    manifest.refsLimit = { sent: SEEDREAM_MAX_REFS + 1, http: out.resp?.status ?? null, enforced: verdict,
+      code: out.resp?.body?.error?.code ?? null, source, strength: refsEvidence(source, verdict).strength };
     save();
-    console.log(`P (11 refs): HTTP ${out.resp?.status ?? 'error'}, limit enforced=${manifest.refsLimit.enforced}`);
+    console.log(`P (11 refs): HTTP ${out.resp?.status ?? 'error'}, limit enforced=${manifest.refsLimit.enforced} (ref source ${manifest.refsLimit.source}, evidence ${manifest.refsLimit.strength})`);
   } catch (e) { console.log(`P skipped: ${redact(String((e as Error).message))}`); }
   if (!done('D')) {
     try {

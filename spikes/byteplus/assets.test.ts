@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, createHmac } from 'node:crypto';
 import {
-  ASSET_HOST, ASSET_VERSION, buildAssetRequest, buildSeedanceAssetUse, classifyAssetStatus, findErrorFields, redactedHeaders, sign,
+  ASSET_HOST, ASSET_VERSION, buildAssetRequest, buildSeedanceAssetUse, buildTrustedOutputBody, classifyAssetStatus, classifyTrustedOutput, findErrorFields, redactedHeaders, reusableGroupId, sign,
 } from './assets.ts';
 import { classifyRefsProbe, redact, refsEvidence, refsSource } from './lib.ts';
 
@@ -128,4 +128,33 @@ test('refsEvidence: data-URI probe is weaker, inconclusive stays inconclusive', 
   assert.deepEqual(refsEvidence('data-uri', true), { verdict: true, strength: 'weaker' });
   assert.deepEqual(refsEvidence('data-uri', null), { verdict: null, strength: 'none' });
   assert.equal(classifyRefsProbe(400, { error: { code: 'InvalidParameter.X' } }), true);
+});
+
+// S1.6: trusted-output probe body and verdict; group reuse (Q-S-15).
+test('buildTrustedOutputBody: 480p / 4 s, one base64 data-URI image, role reference_image, return_last_frame explicit', () => {
+  const b = buildTrustedOutputBody('data:image/png;base64,AAAA');
+  assert.equal(b.resolution, '480p');
+  assert.equal(b.duration, 4);
+  assert.equal(b.return_last_frame, true);
+  const img = b.content.find((c) => c.type === 'image_url') as { image_url: { url: string }; role: string };
+  assert.equal(img.image_url.url, 'data:image/png;base64,AAAA');
+  assert.equal(img.role, 'reference_image');
+  assert.equal(b.content.filter((c) => c.type === 'image_url').length, 1);
+});
+test('buildTrustedOutputBody rejects a non data-URI input', () => {
+  assert.throws(() => buildTrustedOutputBody('https://example.invalid/a.png'), /data URI/);
+});
+test('classifyTrustedOutput: accepted / real_person_detected / other 4xx / unknown', () => {
+  assert.equal(classifyTrustedOutput(200, { id: 'cgt-1' }), 'accepted');
+  assert.equal(classifyTrustedOutput(400, { error: { code: 'InputImageSensitiveContentDetected.PrivacyInformation' } }), 'real_person_detected');
+  assert.equal(classifyTrustedOutput(400, { error: { code: 'InputTextSensitiveContentDetected.PrivacyInformation' } }), 'real_person_detected');
+  assert.equal(classifyTrustedOutput(400, { error: { code: 'InputImageSensitiveContentDetected.PolicyViolation' } }), 'rejected_other');
+  assert.equal(classifyTrustedOutput(400, { error: { code: 'InvalidParameter.X' } }), 'rejected_other');
+  assert.equal(classifyTrustedOutput(500, null), 'inconclusive');
+  assert.equal(classifyTrustedOutput(200, {}), 'inconclusive');
+});
+test('reusableGroupId reuses a saved group only for the same project', () => {
+  assert.equal(reusableGroupId({ groupId: 'g1', project: 'default' }, 'default'), 'g1');
+  assert.equal(reusableGroupId({ groupId: 'g1', project: 'other' }, 'default'), null);
+  assert.equal(reusableGroupId({}, 'default'), null);
 });
