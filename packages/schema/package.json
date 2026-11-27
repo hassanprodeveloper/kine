@@ -3,11 +3,18 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
     "lint": "eslint . && cd ../.. && depcruise packages/schema/src --config .dependency-cruiser.cjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --passWithNoTests"
   },
-  "devDependencies": { "@kine/eslint-config": "workspace:*" }
+  "devDependencies": {
+    "@kine/eslint-config": "workspace:*"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
 }
