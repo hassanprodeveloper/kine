@@ -462,3 +462,4 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-14 | Tray/menu-bar keep-alive e2e (DL-18 vs 14 §7): no slice-1 row builds the tray; assign when the tray task is planned (slice 3 notifications or slice 9). |
 | PL-15 | libvpx/VP9 proxy for ProRes imports on machines without HW encode — revisit in slice 4 if GATE-WIN-MEDIA keeps "play original" (DL-31). |
 | PL-16 | Slice 9 GATE-R risks: production Kling uses JWT AK/SK (spec 05 says Bearer new API); production Gemini uses DL-02-dropped preview IDs — non-preview IDs hidden unless officially GA (DL-36). |
+| PL-17 | From 1.06: engine 4th crash in 60 s shows `dialog.showErrorBox`, not the 01 §1 error screen; engine transport keeps one active port (latest window wins). Revisit with the tray/multi-window work (PL-14). |
