@@ -152,7 +152,7 @@ Onboarding (CLI check, BytePlus key, default models) → new project → paste s
 | 1.32 | Minimal detail overlay | `desk/renderer/overlay/*` | Large player, prompt, model, timing, provider job id, Reveal | Playwright | `feat(desktop): add take detail overlay` |
 | 1.33 | Errors + Retry + restart resume | `core/tracker/recover.ts`, `core/providers/byteplus/errors.ts` | Card failed with reason; Retry new attempt; relaunch resumes polling; submitting→unknown (manual confirm) | unit + e2e kill engine mid-job | `feat: retry failed generations and resume after restart` |
 | 1.34 | Seeded perf project + perf CI (baseline) | `tooling/seed/*`, `apps/desktop/e2e/perf/*` | 2-hour seed generated; 500-node canvas pan FPS & single-card re-render measured; budgets from [13](13-ui.md) enforced as warnings | CI perf job | `test(perf): add seeded two-hour project and canvas budget` |
-| 1.35 | Package + sign + notarize in CI | `apps/desktop/electron-builder.yml`, `.github/workflows/release.yml` | Signed/notarized mac dmg+zip, signed win NSIS (skipped when secrets absent) | CI artifacts | `build: package signed desktop builds` |
+| 1.35 | Package desktop builds and publish to GitHub Releases (DL-30) | `apps/desktop/electron-builder.yml`, `.github/workflows/release.yml` | mac dmg+zip ad-hoc signed, hardened runtime off, not notarized; unsigned win NSIS; bundled ffmpeg `bin/`+`lib/` runs from the packaged app (GATE-PACKAGED); `resources/` shipped and `directories.buildResources` = `apps/desktop/build` (PL-9); fuses flipped; release.yml publishes to GitHub Releases | CI artifacts | `build: package desktop builds for github releases` |
 | 1.36 | Thin-path e2e + flag flip | `apps/desktop/e2e/thin-path.spec.ts` | Full path with fake provider + fake claude on mac & win | e2e | `test(e2e): cover thin path end to end` |
 
 **Waves** (parallel within a wave, max 3 builders; [parallel-work](../process/parallel-work.md)). `kine-slice-plan` verifies disjoint **Owns** per wave.
@@ -172,6 +172,16 @@ Onboarding (CLI check, BytePlus key, default models) → new project → paste s
 | 11 | 1.36 | Slice e2e |
 
 Critical chain: 1.01 → 1.04 → 1.17 → 1.19 → 1.20 → 1.22 → 1.23 → 1.24 → 1.31 → 1.36.
+
+**Phase 1 refinements (2026-11-28).** `docs/plans/slice-1.md` is authoritative for task sections and waves 3–11. Splits: 1.08 → 1.08a/1.08b, 1.15 → 1.15a/1.15b. New rows (Files, acceptance and tests in the plan):
+
+| ID | Goal | Files | Acceptance | Test | Commit |
+|---|---|---|---|---|---|
+| 1.08b | App stream wiring, command replay, app.snapshot | see plan | see plan | unit | `feat(core): serve app stream and snapshot` |
+| 1.15a | Provider key test + settings commands | see plan | see plan | unit + contract | `feat(core): test provider keys and save settings` |
+| 1.22a | Chunked scene extraction (DL-27, PL-2) | see plan | ≤25 scenes per call; subjects merged and `missing[]` computed in code | unit + fake claude | `feat(core): extract long scripts in chunks` |
+| 1.29b | Proxy fallback when no hardware encoder (DL-31; branch set by GATE-WIN-MEDIA) | see plan | VP9 if present and ≥~1× realtime, else no proxy, play original | integration | `feat(core): add proxy fallback for missing hardware encoders` |
+| 1.37 | Guard + boundary hardening, CI fixes (PL-8, PL-5, red CI); first commit of slice 1 | `scripts/guard.sh`, `.github/workflows/ci.yml`, boundary tests | G1 catches side-effect imports; depcruise fixture tests for schema/renderer; boundary test no longer times out on CI; CI runs `.githooks/commit-msg` over pushed commits | CI | `ci: harden import guards and fix boundary test timeout` |
 
 ## Slice 2 — Characters and identity
 
@@ -202,6 +212,12 @@ Critical chain: 1.01 → 1.04 → 1.17 → 1.19 → 1.20 → 1.22 → 1.23 → 1
 | 3 | 2.08, 2.09, 2.14 |  |
 | 4 | 2.12, 2.13 |  |
 | 5 | 2.15 | Slice e2e |
+
+**Phase 1 refinements (2026-11-28).** `docs/plans/slice-2.md` is authoritative for task sections and waves (2.12 → wave 3, 2.14 → wave 4). New row:
+
+| ID | Goal | Files | Acceptance | Test | Commit |
+|---|---|---|---|---|---|
+| 2.11a | Re-render sheet and lock as new look (G-4: stale or uploaded sheets) | see plan | `look.rerender` → derived look with fresh Seedream sheet; registration at lock | unit + Playwright | `feat: re-render sheets to register identity` |
 
 ## Slice 3 — Shot planning
 
@@ -240,6 +256,14 @@ Critical chain: 1.01 → 1.04 → 1.17 → 1.19 → 1.20 → 1.22 → 1.23 → 1
 | 4 | 3.16, 3.17, 3.21 |  |
 | 5 | 3.22 | Slice e2e |
 
+**Phase 1 refinements (2026-11-28).** `docs/plans/slice-3.md` is authoritative (new wave 0). Splits: 3.04 → 3.04a/3.04b, 3.20 → 3.20a/3.20b. New rows:
+
+| ID | Goal | Files | Acceptance | Test | Commit |
+|---|---|---|---|---|---|
+| 3.00a | Slice-3 API contracts (schemas) | see plan | see plan | unit | `feat(schema): add shot planning command contracts` |
+| 3.00b | Core and main seams for slice 3 | see plan | see plan | unit | `refactor(core): add pause gates and seams for shot planning` |
+| 3.00c | Renderer slots for slice 3 | see plan | see plan | vitest | `feat(desktop): add banner and toolbar slots for shot planning` |
+
 ## Group B — slices 4, 5, 6, 7, 8 (concurrent, DL-23)
 
 | Item | Decision |
@@ -255,18 +279,22 @@ Critical chain: 1.01 → 1.04 → 1.17 → 1.19 → 1.20 → 1.22 → 1.23 → 1
 | ID | Goal | Files | Acceptance | Test | Commit |
 |---|---|---|---|---|---|
 | B.00 | Group B schema in one migration | `core/**/schema*.ts`, `migrations/{app,project}/*` | Every table/column slices 4, 5, 6, 7, 8 need that does not exist yet (e.g. `export_job`, `dialogue_line` if absent, `skill_version`, `project_skill_version`, `skill_use`) added in one migration per DB; list derived by `kine-slice-plan` from [02](02-domain-model.md) | migration fixture test (previous version → migrate → zod-validate) | `feat(core): add group b schema` |
+| B.01a | Group B core/schema seams | `schema/manifest.ts`, `core/providers/byteplus/models/seedance-2-5.ts`, ProjectSettings + AppSettings zod, `core/domain/{refs,refs-voice,preflight,preflight-audio}.ts`, `core/providers/byteplus/{seedance,seedance-audio}.ts`, `core/skills/apply.ts`, `core/commands/card/generate.ts`, `schema/commands/card.ts` (cond.) | `refs.audio` in manifest schema + Seedance 2.5 values; `timelineFps`, `dialogueLanguage`, storage settings with defaults; flags an open map; stubs wired with no behaviour change (existing goldens unchanged); form-skill fields in `GenerationRequest` (cond.) | vitest schema + core, all contract goldens unchanged | `feat(core): add group b seams` |
+| B.01b | Group B desktop extension points | `desk/renderer/overlay/actions/*`, `desk/renderer/settings/<section>/index.tsx` registry, `desk/renderer/nodes/script/slots/*` + `ScriptNode.tsx`, host `dialog.*` RPC (cond.), `tooling/fake-provider/*` (cond.) | Overlay actions, settings sections and script slots discovered by convention; existing UI unchanged; file dialogs over host RPC (cond.); fake provider records request bodies, serves MP4 with audio (cond.) | vitest + Playwright smoke of existing overlay/settings/script e2e | `feat(desktop): add group b extension points` |
 
 **Combined waves** (B.00 lands on `main` first, before the five slice branches are cut; this table, not the per-slice wave tables, is the schedule inside Group B):
 
 | Wave | Slice 4 | Slice 5 | Slice 6 | Slice 7 | Slice 8 | Notes |
 |---|---|---|---|---|---|---|
-| G0 | — | — | — | — | — | B.00 alone |
+| G0 | — | — | — | — | — | B.00, B.01a, B.01b (3 slots; disjoint, no import between them; Q-GB-1) |
 | G1 | 4.01, 4.03, 4.04, 4.05, 4.07, 4.08 | 5.01, 5.02 | 6.01, 6.03 | 7.01 | 8.01 | 12 tasks; no DB-schema owner (B.00 did it) |
 | G2 | 4.02, 4.06 | 5.03, 5.04 | 6.04 | 7.02, 7.03, 7.04, 7.06, 7.07 | 8.02, 8.03 | 12 tasks; 6.02 deliberately held to G3 because it and 5.03 both edit the Seedance payload builder |
 | G3 | 4.09 (e2e) | 5.05 (e2e) | 6.02, 6.05 | 7.05 | 8.04 (e2e) | Slices 4, 5, 8 go to verification after G3 |
 | G4 | — | — | 6.06 (e2e) | 7.08 (e2e) | — | Slices 6, 7 to verification |
 
 Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.03 audio refs, 7.05 skills), detail overlay (4.02, 5.04), `core/domain/refs.ts` (5.03 in G2, 6.02 in G3), Seedance adapter payload (5.03 in G2, 6.02 in G3), `ShotCardNode` (6.01 in G1, 6.05 in G3), take commands (6.05 `take/useLastFrameAsNextStart` vs 4.02 import — separate verb files), scheduler (6.04 only), settings screens (7.02 skills manager vs 4.07 storage tool — separate folders).
+
+**Phase 1 refinements (2026-11-28).** `docs/plans/group-B.md` (227-row ownership matrix, every cell ≤1 task) and the five slice plans are authoritative for Group B waves and Owns. Splits: 5.01 → 5.01a/5.01b, 5.03 → 5.03a/5.03b, 7.02 → 7.02a/7.02b, 7.04 → 7.04a/7.04b, 7.05 → 7.05a/7.05b; new task 6.02p (slice 6). Moves: 5.01b → G2; 7.02b, 7.04b → G3. Combined waves: G0 3 tasks, G1 13, G2 14, G3 9, G4 2.
 
 ## Slice 4 — MOV and export
 
@@ -294,7 +322,7 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 
 | ID | Goal | Files | Acceptance | Test | Commit |
 |---|---|---|---|---|---|
-| 5.01 | Voice ref upload/record | `core/commands/subject/*`, `desk/renderer/sheets/VoiceRef.tsx` | WAV/MP3 2–15 s stored in `audio/voices/<character>/`; mic permission only for this | unit + Playwright | `feat: add character voice references` |
+| 5.01 | Voice ref upload/record | `core/commands/subject/*`, `desk/renderer/sheets/VoiceRef.tsx` | WAV/MP3/M4A/recording 2–15 s converted to WAV and stored as `sheets/characters/<subject>/<look>/voice_ref_vNN.wav` (10 §3); mic permission only for this | unit + Playwright | `feat: add character voice references` |
 | 5.02 | Dialogue lines per shot | `core/commands/shot/*` | Lines from extraction mapped to shots; editable | unit | `feat: attach dialogue lines to shots` |
 | 5.03 | Audio refs in requests | `core/domain/refs.ts`, seedance adapter | Speaking characters' refs attached within limits (2.5: ≤10, total ≤30 s) | contract golden | `feat: send voice references to native-audio models` |
 | 5.04 | Voice compare in overlay | overlay | A/B reference vs take audio; "voice" reject reason | Playwright | `feat(desktop): compare take voice with reference` |
@@ -320,6 +348,12 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | 6.06 | Slice e2e | `e2e/continuity.spec.ts` | | e2e | `test(e2e): cover keyframes and chaining` |
 
 **Waves** inside Group B: see the combined table in § Group B (6.02 runs in G3 there).
+
+**Phase 1 refinements (2026-11-28).** New row (plan `docs/plans/slice-6.md`):
+
+| ID | Goal | Files | Acceptance | Test | Commit |
+|---|---|---|---|---|---|
+| 6.02p | Seedance frame-role probe (spike, no spend; live run pre-release, DL-32) | `spikes/byteplus/frames.ts`, `docs/spikes/S1-frames.md` | dry-run bodies for first / first+last / 16:9 cases | node --test | `chore(spike): probe seedance first and last frame roles` |
 
 ## Slice 7 — Skills
 
@@ -373,7 +407,7 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | 9.07 | Kling elements identity + custom form | `kling/elements.ts`, `form/custom/KlingElements.tsx` | Element from panel crops; `@name` refs | contract + Playwright | `feat: register looks as kling elements` |
 | 9.08 | MiniMax client + 2 manifests | `core/providers/minimax/*` | V2 endpoints; reconcile heuristic | contract | `feat: add minimax h3 models` |
 | 9.09 | Model removed / deprecated detection | `core/catalog/health.ts` | Flags cards; offers replacement | unit | `feat: flag removed models and offer replacement` |
-| 9.10 | Auto-update | `desk/main/updater.ts` | GitHub provider; install on quit; never mid-download | manual + unit | `feat(desktop): add auto-update` |
+| 9.10 | Update check (DL-30) | split 9.10a/9.10b, see plan | Public GitHub Releases checked; "Update available" + download link; no silent install; beta channel includes prereleases | manual + unit | `feat: check for updates on github releases` |
 | 9.11 | Data-honesty copy + licenses screen | README, About | Third-party notices, ffmpeg source offer | review | `docs: add data use and license notices` |
 | 9.12 | Perf soak sign-off | perf CI nightly | 8 h soak within memory budget | perf | `test(perf): add soak test` |
 | 9.13 | Release checklist incl. G-1 legal review | `docs/release-checklist.md` | All open release blockers closed | review | `docs: add release checklist` |
@@ -385,6 +419,16 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | 1 | 9.01, 9.02, 9.03, 9.04, 9.05, 9.08, 9.09, 9.10, 9.11 | Widest wave: each provider is its own folder; manifests are one file per model |
 | 2 | 9.06, 9.12 |  |
 | 3 | 9.07, 9.13 |  |
+
+**Phase 1 refinements (2026-11-28).** `docs/plans/slice-9.md` is authoritative (4 waves). Splits: 9.03, 9.04, 9.08, 9.09, 9.10 → a/b. New rows:
+
+| ID | Goal | Files | Acceptance | Test | Commit |
+|---|---|---|---|---|---|
+| 9.00 | Manifest contract for slice 9: resolution-scoped limits, successor, DL-36 visibility | see plan | see plan | unit | `feat(core): add resolution-scoped limits, model successor and visibility checks to manifests` |
+| 9.14 | Slice e2e: each additional provider thin path (14 §7) | see plan | see plan | e2e | `test(e2e): cover additional provider thin paths` |
+| 9.15 | Skill picker on the `script.write` step | `desk/renderer/nodes/script/slots/ScriptGenerateSlot.tsx` | selection via `skill.select`; runs record `skill_use` (mode `system`) | unit + Playwright | `feat: add skill picker to script writing` |
+| 9.16 | `content.rewrite` after a content rejection (08 §7) | see plan | rewrite proposed, user accepts/edits, never auto-submitted | unit + Playwright | `feat: rewrite prompts after content rejection` |
+| 9.17 | `lesson.propose` from rejected takes (08 §7) | see plan | proposed lesson; Approve appends to film.md; Dismiss hides | unit + Playwright | `feat: propose film lessons from takes` |
 
 ## Open items
 
@@ -401,3 +445,20 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-9 | App icons (13 §13, owner request 2026-11-27): `apps/desktop/resources/icon.png` is resolved at runtime via `?asset` to `<app>/resources/icon.png`, not copied into `out/`; task 1.35 must ship `resources/` with the packaged app (electron-builder `files`/`extraResources`) and set `directories.buildResources` to `apps/desktop/build`. |
 | PL-10 | Spike decision queue for the Phase 1 human batch (proposals, none applied): S1 (07 unknown-submit rule, 09 E-2 wording), S2 (auth-overriding env vars beyond DL-01, `--bare` watch, probe handling of unlisted flags, `missing[]` in code, exit-code keying, extract timeout), S3 (`Cache-Control: no-store` on `app-media://` errors, HEVC bit depth, H.265 "same" bitrate/audio, `+faststart`, ffmpeg bundle layout `bin/`+`lib/`, signing option A vs B for 1.35, renderer `fetch()` of `app-media://`, BtbN pinning). Each item: `docs/spikes/S<n>.md` § Proposed spec deltas (parent). |
 | PL-11 | Live runs skipped in Phase 0, to re-run before the slice that depends on them: S1 all live runs (PL-4, key); S2.4 120-min runs 4–5, S2.5 image review, S2.7 `--resume` retry + `CLAUDE_CONFIG_DIR` in `-p` (Q-S-17, owner), expired-login markers (S2.2); Windows halves of S2.1/S3.2/S3.3 and the ffmpeg CI workflow (no Windows, no remote); S3.5 notarization (task 1.35, Apple credentials). Exact commands: each `docs/spikes/S<n>.md` § To run later / Deferred. |
+| | **Phase 1 accounting (2026-11-28)** — every PL item is assigned, gated or parked: |
+| PL-1 → | Slice 2: default lock-time registration from the fresh Seedream URL (production: CreateAsset needs a public URL, base64 refused); task 2.11a re-renders stale/uploaded sheets; trusted-output switch decided at the pre-release S1 run (DL-32), a DL-05 amendment if accepted (`docs/plans/slice-2.md`). |
+| PL-2 → | Task 1.22a (DL-27). |
+| PL-3 → | Task 1.29b + GATE-WIN-MEDIA (DL-31). ffmpeg.yml run 46059308952: encoders present (BtbN win64 `h264_mf`, `hevc_mf`, `prores_ks`, `libvpx-vp9`; mac arm64 `libvpx-vp9`), Windows timings NOT RUN (spike entry guard never matches Windows paths): fix guard, re-run before slice 1 media tasks. |
+| PL-4 → | DL-32: no key; gates become **pre-release** checks (PRE-RELEASE-S1 in slices 1–3, PG-6-1/PG-6-2, Q-5-7 audio probe, 6.02p frames probe, S1.2 4k finalize probe); builds use official docs + owner's production evidence with UNVERIFIED values in manifest `unverified[]`. |
+| PL-5 → | Task 1.37 (CI runs `.githooks/commit-msg` over pushed commits; 15 §7 reworded). |
+| PL-6 → | `shell.openExternal` https host allow-list: task 1.10 (Q-1-4, Q-1-29); `requestSingleInstanceLock` is scoped to userData (Electron docs, Q-1-3) so parallel `KINE_USER_DATA` runs are fine; audio `media` permission: task 5.01b. |
+| PL-7 → | Ruled in `docs/plans/slice-1.md` (dev-only CSP relaxation, never in packaged builds). |
+| PL-8 → | Task 1.37 (owns `scripts/guard.sh`). |
+| PL-9 → | Task 1.35 acceptance. |
+| PL-10 → | All spike deltas ruled (B, recorded in the owning plan) or decided by the human (DL-27…DL-35); none dropped. |
+| PL-11 → | S2.4/S2.5/S2.7/S2.2 → GATE-S2 before 1.21b/1.22/1.22a and S2.5 before 3.13; Windows S2.1/S3.2/S3.3 → GATE-WIN-MEDIA / GATE-PACKAGED before 1.29/1.35; S3.5 notarization dropped (DL-30); S1 live runs → pre-release (DL-32). |
+| PL-12 | Seedance finalize with `return_last_frame` untested (slice 6 uses ffmpeg capture); check at the pre-release S1.2 run. |
+| PL-13 | User-chosen export folder (DL-35, G-6) — post-V1. |
+| PL-14 | Tray/menu-bar keep-alive e2e (DL-18 vs 14 §7): no slice-1 row builds the tray; assign when the tray task is planned (slice 3 notifications or slice 9). |
+| PL-15 | libvpx/VP9 proxy for ProRes imports on machines without HW encode — revisit in slice 4 if GATE-WIN-MEDIA keeps "play original" (DL-31). |
+| PL-16 | Slice 9 GATE-R risks: production Kling uses JWT AK/SK (spec 05 says Bearer new API); production Gemini uses DL-02-dropped preview IDs — non-preview IDs hidden unless officially GA (DL-36). |

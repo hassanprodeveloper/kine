@@ -77,7 +77,7 @@ Verified per `docs/process/parallel-work.md`: dependencies in earlier waves; Own
 
 ## Answers & rulings
 
-Human decisions (class D, answered 2026-11-27; no OPEN questions remain):
+Human decisions (class D, answered 2026-11-27; no open questions remain):
 
 - Q-F-9 [D] (asked by Task 1.01) Spec 01 §2 said "pnpm 9 workspaces"; the machine has pnpm 12.11.2. Pin pnpm 12.11.2 or pnpm 9?
   → (a) pin `"packageManager": "pnpm@12.11.2"` in root `package.json`; build scripts via `allowBuilds`. Source: human 2026-11-27, DL-24; `docs/spec/01-architecture.md` §2 updated. Applies to: 1.01, 1.02.
