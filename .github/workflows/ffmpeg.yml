@@ -74,3 +74,41 @@ jobs:
             license-win-x64.txt
             encoders-win-x64.txt
             btbn
+
+  media-spike-windows:
+    # S3.2 Windows half (Q-S-r19): h264_mf proxy of a 1-min ProRes source. workflow_dispatch only.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Download BtbN lgpl-shared and verify SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASSET=ffmpeg-n9.0-latest-win64-lgpl-shared-9.0.zip
+          BASE=https://github.com/BtbN/FFmpeg-Builds/releases/download/latest
+          curl -fsSL -O "$BASE/$ASSET"
+          curl -fsSL -O "$BASE/checksums.sha256"
+          expected="$(grep -F "$ASSET" checksums.sha256 | awk '{print tolower($1)}')"
+          actual="$(sha256sum "$ASSET" | awk '{print $1}')"
+          [ -n "$expected" ] && [ "$expected" = "$actual" ]
+          unzip -q "$ASSET" -d btbn
+      - name: make-source and h264_mf proxy x3, then libvpx-vp9 if present
+        shell: bash
+        run: |
+          set -euo pipefail
+          export KINE_SPIKE_FFMPEG="$(cd "$(dirname "$(ls btbn/*/bin/ffmpeg.exe | head -1)")" && pwd -W)/ffmpeg.exe"
+          export KINE_SPIKE_FFPROBE="$(dirname "$KINE_SPIKE_FFMPEG")/ffprobe.exe"
+          export KINE_SPIKE_OUT="$RUNNER_TEMP/spike-out"
+          node spikes/media/proxy.ts make-source
+          node spikes/media/proxy.ts proxy --encoder h264_mf --platform win32 | tee proxy-h264_mf.json
+          node spikes/media/proxy.ts proxy --encoder libvpx-vp9 --platform win32 | tee proxy-libvpx-vp9.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: media-spike-windows
+          path: |
+            proxy-h264_mf.json
+            proxy-libvpx-vp9.json
