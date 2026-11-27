@@ -1,0 +1,203 @@
+# 04 — State machines, node-first rule, locking
+
+All transitions are pure functions in `core/src/domain/*` (`transition(state, event) → state | Error`), unit-tested exhaustively. Every transition is persisted in the same transaction as its event.
+
+## 1. Node state (canvas nodes)
+
+```mermaid
+stateDiagram-v2
+  [*] --> preparing: node created (node-first)
+  preparing --> working: work started (LLM run / first submit)
+  working --> ready: work done
+  working --> failed: error needing a decision
+  working --> interrupted: app quit / connection lost mid-LLM
+  working --> paused: CLI signed out / limit hit / provider paused
+  paused --> working: resume
+  failed --> working: Retry
+  interrupted --> working: Retry
+  ready --> working: Regenerate / more work
+  preparing --> interrupted: app quit before work started
+```
+
+| State | Meaning | UI |
+|---|---|---|
+| preparing | Node row exists, work not started | spinner "Preparing…" |
+| working | LLM run in flight or ≥1 card active | progress, partial results |
+| ready | Work finished; awaiting approval or approved | approval controls |
+| failed | Needs a user decision | red, error + Retry |
+| interrupted | Work stopped by quit/crash/connection loss; **never auto-retried for LLM** | "Interrupted: <reason>" + Retry |
+| paused | Waiting on user/provider/CLI (not an error) | amber, reason, Resume |
+
+`approval` is orthogonal: `none → approved → locked` (script, scenes list, looks).
+
+## 2. Node-first rule
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant E as Engine
+  U->>E: script.approve (cmd A)
+  E->>E: tx: INSERT node(scenes, idem_key='scenes:<scriptVersionId>', state=preparing)
+  E-->>U: result {nodeId}; event node.upserted
+  E->>E: start LLM extract → node working
+  U->>E: script.approve (cmd B, double click)
+  E->>E: UNIQUE(idem_key) hit → no insert
+  E-->>U: result {nodeId, existing:true} → UI focuses node
+```
+
+| Rule | Mechanism |
+|---|---|
+| Node before work | Handler commits the node row, then schedules work after commit. |
+| No duplicates | `node.idem_key` UNIQUE; keys: `idea`, `script`, `scenes:<scriptVersionId>`, `sheet:<subjectId>`, `style`, `shots:<sceneId>`. |
+| Cards before jobs | `card.generate` commits take + attempt(`waiting`) before the limiter may submit. |
+| Relaunch | On project open, `preparing`/`working` nodes whose LLM run has no live process → `interrupted`. Cards follow §3 recovery. |
+
+## 3. Attempt (card) state
+
+The **card badge** = state of the card's current take's latest attempt.
+
+```mermaid
+stateDiagram-v2
+  [*] --> waiting
+  waiting --> submitting: limiter slot + preflight ok
+  waiting --> paused: offline / provider paused / disk full / blocked_chain
+  paused --> waiting: cause cleared
+  submitting --> generating: provider accepted (job id saved)
+  submitting --> ready: sync provider returned image (→ downloading if URL)
+  submitting --> unknown: response lost after send
+  submitting --> failed: rejected (validation, content, auth…)
+  submitting --> waiting: transient before send / rate limit (backoff)
+  unknown --> generating: reconciled (match found)
+  unknown --> waiting: user confirms resubmit (new attempt)
+  unknown --> failed: user abandons
+  generating --> downloading: provider succeeded
+  generating --> failed: provider failed / expired
+  generating --> cancelled: card deleted (provider supports cancel)
+  downloading --> ready: file verified + moved
+  downloading --> lost: URL expired / download limit reached
+  downloading --> downloading: retry
+  failed --> [*]
+  ready --> [*]
+```
+
+| State | Badge (PRD) | Persisted fields that change |
+|---|---|---|
+| waiting | Waiting / "Blocked by SH02" / "Waiting for slot" | pause_reason null |
+| paused | Paused · reason | pause_reason |
+| submitting | Submitted | job.idem_key, submit_started_at |
+| unknown | Needs check | error_json (`submit_unconfirmed`) |
+| generating | Generating · elapsed (client computes from submitted_at) | provider_job_id, provider_status |
+| downloading | Downloading · % (volatile progress) | asset.state |
+| ready | Ready | output_asset_id, usage |
+| failed | Failed · one-line reason | error_json |
+| cancelled / lost | Cancelled / Lost (regenerate) | — |
+
+Rules:
+
+- **Polling pauses but state stays**: offline while `generating` → attempt stays `generating`; UI shows "waiting for connection" from `connectivity` state, not a new attempt state (PRD "generating, status paused").
+- **Auto-retry** (≤3, backoff) only for `transient`/`rate_limit` error classes ([09](09-offline-errors.md)); each auto-retry is a new attempt row with `trigger='auto_retry'`.
+- **Manual retry unlimited**: `attempt.retry` creates a new attempt on the **same take** (`asIs`) or a **new take** when changes are submitted (keeps provenance clean).
+- **Editing while generating** creates a new take; the running attempt finishes (PRD edge case).
+- **Delete card with running job**: cancel at provider if `queued` and provider supports it (BytePlus/MiniMax queued only; Kling none); otherwise let it finish and discard result (asset marked `deleted`).
+- **Approved/downloaded takes are never touched by resume.**
+
+### Recovery on project open
+
+| Persisted attempt state | Action |
+|---|---|
+| waiting / paused | Re-evaluate causes; enqueue in script order |
+| submitting, no provider_job_id | → `unknown`; run reconcile ([07](07-generation-tracker.md#unknown-submits)) |
+| generating | Poll immediately |
+| downloading | Re-check `.part`; resume or re-fetch URL via status call |
+| unknown | Reconcile again |
+
+## 4. Take lifecycle & draft → final
+
+```mermaid
+stateDiagram-v2
+  [*] --> active: created
+  active --> ready: attempt ready
+  active --> failed: last attempt failed (retry possible)
+  ready --> approved: take.approve
+  ready --> rejected: take.reject(reason)
+  approved --> finalizing: take.finalize (native-draft models only)
+  note right of finalizing: creates child take kind=final, parent_take_id=draft
+```
+
+| Model draft kind (manifest `draft.kind`) | Take kinds | Finalize |
+|---|---|---|
+| `native` (Seedance 2.5) | `draft` (480p) → `final` (1080p/4k) | Detail overlay "Finalize" → new take, request = `{draft_task_id, resolution}` only. Disabled when `job.provider_expires_at` passed (14 days); warning from day 12. https://docs.byteplus.com/en/docs/modelark/seedance-2-5 |
+| `none` | `standard` | N/A — the take is final |
+
+`take.reroll` = same request, new take; seed field omitted unless manifest `seed.supported`.
+
+## 5. Shot
+
+```mermaid
+stateDiagram-v2
+  [*] --> draft_spec: created (split or manual)
+  draft_spec --> ready_to_generate: spec + model valid (preflight rules pass)
+  ready_to_generate --> generating: any take active
+  generating --> in_review: a take ready, none approved
+  in_review --> generating: reroll / retry
+  in_review --> final_pending: draft approved (native draft model)
+  final_pending --> approved: final take approved
+  in_review --> approved: standard take approved
+  approved --> in_review: selected take un-approved / replaced
+  ready_to_generate --> blocked: chain_prev and previous shot not approved
+  blocked --> ready_to_generate: previous shot approved (final)
+```
+
+Shot `approved` ⇔ it has a selected take with `approved_at` and kind ∈ {`final`, `standard`}.
+
+## 6. Scene
+
+| Status | Condition |
+|---|---|
+| not_approved | `approved_at` null |
+| approved | approved, no shots node or no take started |
+| in_progress | ≥1 shot not approved and work started |
+| all_shots_approved | every shot approved |
+
+Autopilot sub-state (`scene.autopilot_json.stage`): `split → prompts → drafts → done`; each stage persisted on completion; resume continues at the first incomplete stage.
+
+## 7. Locking
+
+### Script lock
+| Phase | Allowed |
+|---|---|
+| Before approval | paste, generate, edit (each save = new `script_version`) |
+| `script.approve` | sets `project.script_locked_version_id`, node approval `locked`, creates scenes node (node-first) |
+| After approval | read-only; all `script.*` mutations rejected `locked`. Changing the story = future feature (DL-11) |
+
+### Look (sheet) lock
+| Rule | Mechanism |
+|---|---|
+| Lock | `look.lock` requires a selected ready sheet take; sets `locked_sheet_asset_id`, triggers identity registration ([05](05-provider-layer.md#identity-registration)) if enabled. |
+| Immutable while used | Locked look cannot change sheet/description if any `shot_look` references it. |
+| Change | "Edit" on a used locked look creates a new look (`derived_from_look_id`), unlocked; shots keep the old one until the user switches. |
+| Unlock | Allowed only when no shot references it. |
+
+### Scenes list lock
+`scenes.approve` approves the list; per-scene edits after approval allowed until the scene's shots node exists; afterwards slugline/summary edits allowed, character/location changes flagged on shots (preflight warns).
+
+## 8. Chaining (DL-09 strict)
+
+| Rule | Detail |
+|---|---|
+| Flag | `shot.chain_prev = true` → this shot's start frame = last frame of the previous shot's approved final take. |
+| Gate | All cards of a chained shot (keyframes, video) stay `waiting` with `pause_reason='blocked_chain'` until previous shot is `approved`. |
+| Frame source | `return_last_frame` where supported (Seedance: `content.last_frame_url`, https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api); otherwise ffmpeg extracts the last frame from the original. Stored as asset role `keyframe`. |
+| Stale chain | If the previous shot's selected take changes after this shot generated, this shot gets a `stale_chain` warning; user re-generates or dismisses. |
+| Model check | Chaining requires manifest `frames.first = true`; preflight blocks otherwise. |
+
+## 9. Undo / redo
+
+Engine-side per project session (not persisted, API-1). Covers: node move, scene/shot reorder, field edits (scene, shot spec, prompt override, subject fields, style). Not undoable: generations, approvals, locks, deletes of takes (they have explicit confirm).
+
+## Open items
+
+| # | Item |
+|---|---|
+| SM-1 | Should a rejected draft auto-trigger a Claude revision + reroll in autopilot? V1: no, user presses "Revise & reroll". |
+| SM-2 | Stale-chain auto-regeneration policy — V1 warns only. |
