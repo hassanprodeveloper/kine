@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
+import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 
 /** Every flag in 08-llm-backends.md §4 (the capability probe list). */
@@ -126,5 +127,43 @@ export function pingSummary(stdout: string): Record<string, unknown> {
   try { o = JSON.parse(stdout); } catch { return { parsed: false }; }
   if (!o || typeof o !== 'object' || Array.isArray(o)) return { parsed: false };
   const usage = o.usage && typeof o.usage === 'object' ? Object.keys(o.usage as object) : [];
-  return { parsed: true, keys: Object.keys(o), type: o.type, subtype: o.subtype, is_error: o.is_error, total_cost_usd: o.total_cost_usd, usageKeys: usage, markers: findMarkers(stdout) };
+  return { parsed: true, keys: Object.keys(o), type: o.type, subtype: o.subtype, is_error: o.is_error, total_cost_usd: roundCost(o.total_cost_usd), usageKeys: usage, markers: findMarkers(stdout) };
+}
+
+/** Fixtures never carry an exact cost: round to 2 decimals in code (DL-17: recorded, never computed on). */
+export function roundCost(v: unknown): number | undefined {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) / 100 : undefined;
+}
+
+const ID_KEYS = /^(session_id|sessionId|uuid|id|tool_use_id|parent_tool_use_id|request_id|requestId|message_id)$/;
+const COST_KEYS = /^(total_cost_usd|costUSD|cost_usd)$/;
+const IDENTITY_EVENT_KEY = /email|org|account|subscription|plan|loginExpiresAt/i;
+const stableId = (s: string) => `<ID:${createHash('sha256').update(s).digest('hex').slice(0, 8)}>`;
+
+/** S2.3: redact a stream-json event / result for a fixture. IDs hashed (stable), cost rounded, identity masked. */
+export function redactEvent(value: unknown, opts: { home?: string; spikeOut?: string } = {}): unknown {
+  const str = (t: string) => {
+    let out = t;
+    if (opts.spikeOut) out = out.split(opts.spikeOut).join('<SPIKE_OUT>');
+    const home = opts.home ?? homedir();
+    // Claude Code encodes project paths with '-' (e.g. scratchpad dirs): mask the encoded home too.
+    out = out.split(home.replace(/[/.]/g, '-')).join('<HOME-ENC>');
+    out = out.replace(/\/tmp\/cc-socks\/\d+\.sock/g, '<TMP>/cc-socks/<PID>.sock');
+    out = out.replace(/\/private\/tmp\/claude-\d+/g, '<TMP>/claude-<UID>');
+    out = out.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, (m) => stableId(m));
+    return redact(out, { home });
+  };
+  const walk = (v: unknown, key: string): unknown => {
+    if (Array.isArray(v)) return v.map((x) => walk(x, key));
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, k)]));
+    if (typeof v === 'number' && COST_KEYS.test(key)) return roundCost(v);
+    if (typeof v === 'string') {
+      if (ID_KEYS.test(key)) return stableId(v);
+      if (key === 'signature' && v.length > 40) return `<B64:${createHash('sha256').update(v).digest('hex').slice(0, 16)}>`;
+      if (IDENTITY_EVENT_KEY.test(key)) return '<REDACTED>';
+      return str(v);
+    }
+    return v;
+  };
+  return walk(value, '');
 }

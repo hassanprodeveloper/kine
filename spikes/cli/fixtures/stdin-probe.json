@@ -1,0 +1,48 @@
+{
+  "workingShape": "sdk",
+  "attempts": [
+    {
+      "shape": "sdk",
+      "line": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "<prompt>"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "accepted": true,
+      "stderr": "",
+      "exitCode": 0,
+      "timedOut": false,
+      "elapsedMs": 4336,
+      "eventCount": 9,
+      "eventTypes": [
+        "system/session_state_changed",
+        "system/init",
+        "assistant",
+        "rate_limit_event",
+        "user",
+        "assistant",
+        "user",
+        "result/success",
+        "system/session_state_changed"
+      ],
+      "resultSummary": {
+        "subtype": "success",
+        "is_error": false,
+        "num_turns": 3,
+        "terminal_reason": "completed",
+        "stop_reason": "tool_use",
+        "total_cost_usd": 0.05,
+        "has_structured_output": true,
+        "permission_denials": 0
+      }
+    }
+  ]
+}

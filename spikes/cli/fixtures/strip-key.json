@@ -1,0 +1,916 @@
+{
+  "stdinShape": "sdk",
+  "dummy": "<SECRET: obviously fake value, Q-S-r20>",
+  "strip-on": {
+    "dummyKeyPresentInEnv": false,
+    "apiKeySource": "none",
+    "dummyKeyLeaked": false,
+    "stderr": "",
+    "exitCode": 0,
+    "timedOut": false,
+    "elapsedMs": 4785,
+    "eventCount": 9,
+    "eventTypes": [
+      "system/session_state_changed",
+      "system/init",
+      "assistant",
+      "rate_limit_event",
+      "user",
+      "assistant",
+      "user",
+      "result/success",
+      "system/session_state_changed"
+    ],
+    "resultSummary": {
+      "subtype": "success",
+      "is_error": false,
+      "num_turns": 3,
+      "terminal_reason": "completed",
+      "stop_reason": "tool_use",
+      "total_cost_usd": 0.01,
+      "has_structured_output": true,
+      "permission_denials": 0
+    },
+    "resultText": "{\"firstLine\":\"kine-spike-notes-first-line-7f3a\"}",
+    "events": [
+      {
+        "type": "system",
+        "subtype": "session_state_changed",
+        "state": "running",
+        "uuid": "<ID:e3b22eb0>",
+        "session_id": "<ID:b9cf2132>"
+      },
+      {
+        "type": "system",
+        "subtype": "init",
+        "cwd": "<SPIKE_OUT>/projects/s2-3-strip-on-f2ccc6cc",
+        "session_id": "<ID:b9cf2132>",
+        "tools": [
+          "Glob",
+          "Grep",
+          "Read",
+          "StructuredOutput"
+        ],
+        "mcp_servers": [],
+        "model": "claude-opus-5-5",
+        "permissionMode": "dontAsk",
+        "slash_commands": [
+          "deep-research",
+          "design",
+          "slides",
+          "design-sync",
+          "dataviz",
+          "artifact-diagramming",
+          "whiteboard",
+          "artifact-capabilities",
+          "update-config",
+          "verify",
+          "debug",
+          "code-review",
+          "simplify",
+          "ship-local",
+          "steward",
+          "batch",
+          "fewer-permission-prompts",
+          "doctor",
+          "loop",
+          "schedule",
+          "claude-api",
+          "workflow-authoring",
+          "run",
+          "run-skill-generator",
+          "plugin-authoring",
+          "advisor",
+          "agents",
+          "auto-mode-setup",
+          "autocompact",
+          "clear",
+          "color",
+          "compact",
+          "config",
+          "output-style",
+          "context",
+          "effort",
+          "fast",
+          "focus",
+          "heapdump",
+          "init",
+          "mcp",
+          "import",
+          "model",
+          "__remote-workflow",
+          "workflow-launch-exec",
+          "reload-plugins",
+          "reload-skills",
+          "rename",
+          "ultrareview",
+          "security-review",
+          "usage-credits",
+          "extra-usage",
+          "usage",
+          "insights",
+          "recap",
+          "skill-doctor",
+          "goal",
+          "design-consent",
+          "design-revoke",
+          "list-agents",
+          "team-onboarding"
+        ],
+        "terminal_slash_commands": [
+          "doctor",
+          "color",
+          "focus",
+          "reload-plugins"
+        ],
+        "apiKeySource": "none",
+        "claude_code_version": "2.1.330",
+        "output_style": "default",
+        "agents": [
+          "claude",
+          "claude-code-guide",
+          "Explore",
+          "general-purpose",
+          "Plan",
+          "web-fetch"
+        ],
+        "skills": [
+          "deep-research",
+          "design",
+          "slides",
+          "design-sync",
+          "dataviz",
+          "artifact-diagramming",
+          "whiteboard",
+          "artifact-capabilities",
+          "update-config",
+          "verify",
+          "debug",
+          "code-review",
+          "simplify",
+          "ship-local",
+          "steward",
+          "batch",
+          "fewer-permission-prompts",
+          "doctor",
+          "loop",
+          "schedule",
+          "claude-api",
+          "workflow-authoring",
+          "run",
+          "run-skill-generator",
+          "plugin-authoring"
+        ],
+        "plugins": [
+          {
+            "name": "cc-plugin-agents-md",
+            "path": "builtin",
+            "source": "cc-plugin-agents-md@builtin"
+          },
+          {
+            "name": "cc-plugin-telemetry",
+            "path": "builtin",
+            "source": "cc-plugin-telemetry@builtin"
+          },
+          {
+            "name": "cc-plugin-privacy",
+            "path": "builtin",
+            "source": "cc-plugin-privacy@builtin"
+          },
+          {
+            "name": "cc-plugin-plugin-authoring",
+            "path": "builtin",
+            "source": "cc-plugin-plugin-authoring@builtin"
+          }
+        ],
+        "capabilities": [
+          "interrupt_receipt_v1",
+          "interrupt_cancel_queued_v1",
+          "interrupt_send_now_v1",
+          "interrupt_requeue_taken_v1",
+          "msg_lifecycle_v1",
+          "request_marker_lists_v1",
+          "ask_user_question_unanswered_v1",
+          "lifecycle_wakeup_source_v1",
+          "sdk_mcp_tools_list_changed",
+          "sdk_mcp_manifests",
+          "mcp_read_resource_v1",
+          "mcp_tool_ui_meta_v1",
+          "ui_surface_v1",
+          "mcp_call_result_not_for_model_v1",
+          "mcp_call_check_permissions_v1",
+          "voice_call_talk_line_v1",
+          "withdrawn_files_note_v2",
+          "withdrawn_tools_v1",
+          "ui_pane_widget_v1",
+          "reload_plugins_refuse_if_busy_v1",
+          "get_usage_detached_v1",
+          "silent_resend_files_v1"
+        ],
+        "analytics_disabled": false,
+        "product_feedback_disabled": false,
+        "served_by_anthropic": true,
+        "uuid": "<ID:c579cbce>",
+        "scratchpad_path": "<TMP>/claude-<UID>/<HOME-ENC>-Projects-kine-desktop--spike-out-cli-projects-s2-3-strip-on-f2ccc6cc/<ID:de58fbfc>/scratchpad",
+        "original_cwd": "<SPIKE_OUT>/projects/s2-3-strip-on-f2ccc6cc",
+        "additional_directories": [],
+        "messaging_socket_path": "<TMP>/cc-socks/<PID>.sock",
+        "fast_mode_state": "off",
+        "fast_mode_disabled_reason": "sdk_opt_in_required",
+        "per_turn_effort_active": true,
+        "ultrathink_available": false,
+        "ultrathink_typed_raises": false,
+        "view_mode": "default"
+      },
+      {
+        "type": "assistant",
+        "message": {
+          "model": "claude-opus-5-5",
+          "id": "<ID:de2e11dd>",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "<ID:9337bb10>",
+              "name": "Read",
+              "input": {
+                "file_path": "<SPIKE_OUT>/projects/s2-3-strip-on-f2ccc6cc/notes.txt",
+                "limit": 1
+              },
+              "caller": {
+                "type": "direct"
+              }
+            }
+          ],
+          "container": null,
+          "stop_reason": null,
+          "stop_sequence": null,
+          "stop_details": null,
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 685,
+            "cache_read_input_tokens": 4954,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 685
+            },
+            "output_tokens": 16,
+            "service_tier": "standard",
+            "inference_geo": "global",
+            "speed": "standard"
+          },
+          "input_transformations": [],
+          "diagnostics": null,
+          "context_management": null
+        },
+        "parent_tool_use_id": null,
+        "session_id": "<ID:b9cf2132>",
+        "uuid": "<ID:d2b53565>",
+        "timestamp": "2026-11-27T17:37:59.719Z",
+        "request_id": "<ID:612944c5>",
+        "wire_tool_inputs": {
+          "toolu_01KVAdcjXv9ExKSzLugSmkxo": {
+            "file_path": "<SPIKE_OUT>/projects/s2-3-strip-on-f2ccc6cc/notes.txt",
+            "limit": 1
+          }
+        }
+      },
+      {
+        "type": "rate_limit_event",
+        "rate_limit_info": {
+          "status": "allowed",
+          "resetsAt": 1795806600,
+          "rateLimitType": "five_hour",
+          "overageStatus": "rejected",
+          "overageDisabledReason": "org_level_disabled",
+          "isUsingOverage": false,
+          "unifiedWindows": {
+            "five_hour": {
+              "utilization": 0.4,
+              "resetsAt": 1795806600,
+              "status": "allowed"
+            },
+            "seven_day": {
+              "utilization": 0.49,
+              "resetsAt": 1796040000,
+              "status": "allowed"
+            }
+          }
+        },
+        "uuid": "<ID:b16ca506>",
+        "session_id": "<ID:b9cf2132>"
+      },
+      {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "tool_use_id": "<ID:9337bb10>",
+              "type": "tool_result",
+              "content": "1\tkine-spike-notes-first-line-7f3a"
+            }
+          ]
+        },
+        "parent_tool_use_id": null,
+        "session_id": "<ID:b9cf2132>",
+        "uuid": "<ID:a7772ab2>",
+        "timestamp": "2026-11-27T17:37:59.766Z",
+        "tool_use_result": {
+          "type": "text",
+          "file": {
+            "filePath": "<SPIKE_OUT>/projects/s2-3-strip-on-f2ccc6cc/notes.txt",
+            "content": "kine-spike-notes-first-line-7f3a",
+            "numLines": 1,
+            "startLine": 1,
+            "totalLines": 3
+          }
+        },
+        "tool_result_meta": [
+          {
+            "id": "<ID:9337bb10>",
+            "permission_decision": {
+              "decision": "accept",
+              "source": "config",
+              "reason_type": "mode"
+            }
+          }
+        ]
+      },
+      {
+        "type": "assistant",
+        "message": {
+          "model": "claude-opus-5-5",
+          "id": "<ID:1dfe06af>",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "<ID:f5c1f773>",
+              "name": "StructuredOutput",
+              "input": {
+                "firstLine": "kine-spike-notes-first-line-7f3a"
+              },
+              "caller": {
+                "type": "direct"
+              }
+            }
+          ],
+          "container": null,
+          "stop_reason": null,
+          "stop_sequence": null,
+          "stop_details": null,
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 148,
+            "cache_read_input_tokens": 5639,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 148
+            },
+            "output_tokens": 24,
+            "service_tier": "standard",
+            "inference_geo": "global",
+            "speed": "standard"
+          },
+          "input_transformations": [],
+          "diagnostics": null,
+          "context_management": null
+        },
+        "parent_tool_use_id": null,
+        "session_id": "<ID:b9cf2132>",
+        "uuid": "<ID:526d7f6d>",
+        "timestamp": "2026-11-27T17:38:01.038Z",
+        "request_id": "<ID:ac23e1e7>",
+        "wire_tool_inputs": {
+          "toolu_01Kg26xqdjeN7eRLUd6k2Nzg": {
+            "firstLine": "kine-spike-notes-first-line-7f3a"
+          }
+        }
+      },
+      {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "tool_use_id": "<ID:f5c1f773>",
+              "type": "tool_result",
+              "content": "Structured output provided successfully"
+            }
+          ]
+        },
+        "parent_tool_use_id": null,
+        "session_id": "<ID:b9cf2132>",
+        "uuid": "<ID:25f4c4c2>",
+        "timestamp": "2026-11-27T17:38:01.046Z",
+        "tool_use_result": "Structured output provided successfully",
+        "tool_result_meta": [
+          {
+            "id": "<ID:f5c1f773>",
+            "permission_decision": {
+              "decision": "accept",
+              "source": "config"
+            }
+          }
+        ]
+      },
+      {
+        "duration_api_ms": 4727,
+        "stop_reason": "tool_use",
+        "session_id": "<ID:b9cf2132>",
+        "total_cost_usd": 0.01,
+        "usage": {
+          "input_tokens": 4,
+          "cache_creation_input_tokens": 833,
+          "cache_read_input_tokens": 10593,
+          "output_tokens": 194,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": "standard",
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 833,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": "global",
+          "iterations": [
+            {
+              "input_tokens": 2,
+              "output_tokens": 70,
+              "cache_read_input_tokens": 5639,
+              "cache_creation_input_tokens": 148,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 0,
+                "ephemeral_1h_input_tokens": 148
+              },
+              "type": "message"
+            }
+          ],
+          "speed": "standard",
+          "fallback_credit": null
+        },
+        "modelUsage": {
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 194,
+            "cacheReadInputTokens": 10593,
+            "cacheCreationInputTokens": 833,
+            "webSearchRequests": 0,
+            "costUSD": 0.01,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationEphemeral1hInputTokens": 833,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 1189,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationEphemeral1hInputTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "permission_denials": [],
+        "terminal_reason": "completed",
+        "fast_mode_state": "off",
+        "fast_mode_disabled_reason": "sdk_opt_in_required",
+        "subagent_stats": {
+          "spawned": 0,
+          "requested": {
+            "background": 0,
+            "foreground": 0,
+            "unset": 0
+          },
+          "started_in_background": 0,
+          "max_depth": 0,
+          "spawned_by_subagents": 0,
+          "completed": 0,
+          "failed": 0,
+          "killed": {
+            "parent": 0,
+            "user": 0,
+            "system": 0
+          },
+          "refused": {
+            "depth_limit": 0,
+            "concurrency_limit": 0,
+            "budget": 0
+          },
+          "by_type": {}
+        },
+        "safety_stops": 0,
+        "is_error": false,
+        "num_turns": 3,
+        "subtype": "success",
+        "api_error_status": null,
+        "result": "{\"firstLine\":\"kine-spike-notes-first-line-7f3a\"}",
+        "structured_output": {
+          "firstLine": "kine-spike-notes-first-line-7f3a"
+        },
+        "ttft_ms": 1981,
+        "type": "result",
+        "duration_ms": 3316,
+        "uuid": "<ID:0636de48>",
+        "ttft_stream_ms": 1286,
+        "time_to_request_ms": 343,
+        "first_content_frame_ms": 1287,
+        "queued_turn_count": 0,
+        "result_index": 0,
+        "model_usage_since_last_result": {
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 194,
+            "cacheReadInputTokens": 10593,
+            "cacheCreationInputTokens": 833,
+            "webSearchRequests": 0,
+            "costUSD": 0.01,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationEphemeral1hInputTokens": 833,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 1189,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationEphemeral1hInputTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "credential_expires_at": "2026-12-19T19:09:36.273Z"
+      },
+      {
+        "type": "system",
+        "subtype": "session_state_changed",
+        "state": "idle",
+        "uuid": "<ID:6727a34b>",
+        "session_id": "<ID:b9cf2132>"
+      }
+    ]
+  },
+  "strip-off": {
+    "dummyKeyPresentInEnv": true,
+    "apiKeySource": "ANTHROPIC_API_KEY",
+    "dummyKeyLeaked": false,
+    "stderr": "",
+    "exitCode": 1,
+    "timedOut": false,
+    "elapsedMs": 2873,
+    "eventCount": 5,
+    "eventTypes": [
+      "system/session_state_changed",
+      "system/init",
+      "assistant",
+      "result/success",
+      "system/session_state_changed"
+    ],
+    "resultSummary": {
+      "subtype": "success",
+      "is_error": true,
+      "num_turns": 1,
+      "terminal_reason": "api_error",
+      "stop_reason": "stop_sequence",
+      "total_cost_usd": 0,
+      "has_structured_output": false,
+      "permission_denials": 0
+    },
+    "resultText": "Invalid API key · Fix external API key",
+    "events": [
+      {
+        "type": "system",
+        "subtype": "session_state_changed",
+        "state": "running",
+        "uuid": "<ID:916f3d9d>",
+        "session_id": "<ID:32c9f59e>"
+      },
+      {
+        "type": "system",
+        "subtype": "init",
+        "cwd": "<SPIKE_OUT>/projects/s2-3-strip-off-c4bd2529",
+        "session_id": "<ID:32c9f59e>",
+        "tools": [
+          "Glob",
+          "Grep",
+          "Read",
+          "StructuredOutput"
+        ],
+        "mcp_servers": [],
+        "model": "claude-opus-5-5",
+        "permissionMode": "dontAsk",
+        "slash_commands": [
+          "deep-research",
+          "design",
+          "design-sync",
+          "dataviz",
+          "artifact-diagramming",
+          "update-config",
+          "verify",
+          "debug",
+          "code-review",
+          "simplify",
+          "ship-local",
+          "steward",
+          "batch",
+          "fewer-permission-prompts",
+          "doctor",
+          "loop",
+          "claude-api",
+          "workflow-authoring",
+          "run",
+          "run-skill-generator",
+          "plugin-authoring",
+          "advisor",
+          "agents",
+          "auto-mode-setup",
+          "autocompact",
+          "clear",
+          "color",
+          "compact",
+          "config",
+          "output-style",
+          "context",
+          "effort",
+          "fast",
+          "focus",
+          "init",
+          "mcp",
+          "import",
+          "model",
+          "__remote-workflow",
+          "workflow-launch-exec",
+          "reload-plugins",
+          "reload-skills",
+          "rename",
+          "security-review",
+          "usage",
+          "insights",
+          "recap",
+          "skill-doctor",
+          "goal",
+          "design-consent",
+          "design-revoke",
+          "list-agents"
+        ],
+        "terminal_slash_commands": [
+          "doctor",
+          "color",
+          "focus",
+          "reload-plugins"
+        ],
+        "apiKeySource": "ANTHROPIC_API_KEY",
+        "claude_code_version": "2.1.330",
+        "output_style": "default",
+        "agents": [
+          "claude",
+          "claude-code-guide",
+          "Explore",
+          "general-purpose",
+          "Plan",
+          "web-fetch"
+        ],
+        "skills": [
+          "deep-research",
+          "design",
+          "design-sync",
+          "dataviz",
+          "artifact-diagramming",
+          "update-config",
+          "verify",
+          "debug",
+          "code-review",
+          "simplify",
+          "ship-local",
+          "steward",
+          "batch",
+          "fewer-permission-prompts",
+          "doctor",
+          "loop",
+          "claude-api",
+          "workflow-authoring",
+          "run",
+          "run-skill-generator",
+          "plugin-authoring"
+        ],
+        "plugins": [
+          {
+            "name": "cc-plugin-agents-md",
+            "path": "builtin",
+            "source": "cc-plugin-agents-md@builtin"
+          },
+          {
+            "name": "cc-plugin-telemetry",
+            "path": "builtin",
+            "source": "cc-plugin-telemetry@builtin"
+          },
+          {
+            "name": "cc-plugin-privacy",
+            "path": "builtin",
+            "source": "cc-plugin-privacy@builtin"
+          },
+          {
+            "name": "cc-plugin-plugin-authoring",
+            "path": "builtin",
+            "source": "cc-plugin-plugin-authoring@builtin"
+          }
+        ],
+        "capabilities": [
+          "interrupt_receipt_v1",
+          "interrupt_cancel_queued_v1",
+          "interrupt_send_now_v1",
+          "interrupt_requeue_taken_v1",
+          "msg_lifecycle_v1",
+          "request_marker_lists_v1",
+          "ask_user_question_unanswered_v1",
+          "lifecycle_wakeup_source_v1",
+          "sdk_mcp_tools_list_changed",
+          "sdk_mcp_manifests",
+          "mcp_read_resource_v1",
+          "mcp_tool_ui_meta_v1",
+          "ui_surface_v1",
+          "mcp_call_result_not_for_model_v1",
+          "mcp_call_check_permissions_v1",
+          "voice_call_talk_line_v1",
+          "withdrawn_files_note_v2",
+          "withdrawn_tools_v1",
+          "ui_pane_widget_v1",
+          "reload_plugins_refuse_if_busy_v1",
+          "get_usage_detached_v1",
+          "silent_resend_files_v1"
+        ],
+        "analytics_disabled": false,
+        "product_feedback_disabled": true,
+        "served_by_anthropic": true,
+        "uuid": "<ID:429ed6ac>",
+        "messaging_socket_path": "<TMP>/cc-socks/<PID>.sock",
+        "fast_mode_state": "off",
+        "fast_mode_disabled_reason": "sdk_opt_in_required",
+        "per_turn_effort_active": true,
+        "ultrathink_available": false,
+        "ultrathink_typed_raises": false,
+        "view_mode": "default"
+      },
+      {
+        "type": "assistant",
+        "message": {
+          "diagnostics": null,
+          "id": "<ID:7c44a87e>",
+          "container": null,
+          "model": "<synthetic>",
+          "role": "assistant",
+          "stop_details": null,
+          "stop_reason": "stop_sequence",
+          "stop_sequence": "",
+          "type": "message",
+          "usage": {
+            "output_tokens_details": null,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "server_tool_use": {
+              "web_search_requests": 0,
+              "web_fetch_requests": 0
+            },
+            "service_tier": null,
+            "cache_creation": {
+              "ephemeral_1h_input_tokens": 0,
+              "ephemeral_5m_input_tokens": 0
+            },
+            "inference_geo": null,
+            "iterations": null,
+            "speed": null,
+            "fallback_credit": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Invalid API key · Fix external API key"
+            }
+          ],
+          "context_management": null
+        },
+        "parent_tool_use_id": null,
+        "session_id": "<ID:32c9f59e>",
+        "uuid": "<ID:bb506261>",
+        "timestamp": "2026-11-27T17:38:03.700Z",
+        "error": "authentication_failed",
+        "request_id": "<ID:5d6aee4b>",
+        "is_api_error_message": true,
+        "api_error_status": 401,
+        "api_error_type": "authentication_error",
+        "api_error_origin": "first_party"
+      },
+      {
+        "duration_api_ms": 0,
+        "stop_reason": "stop_sequence",
+        "session_id": "<ID:32c9f59e>",
+        "total_cost_usd": 0,
+        "usage": {
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "output_tokens": 0,
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": "standard",
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": "",
+          "iterations": [],
+          "speed": "standard",
+          "fallback_credit": null
+        },
+        "modelUsage": {},
+        "permission_denials": [],
+        "terminal_reason": "api_error",
+        "fast_mode_state": "off",
+        "fast_mode_disabled_reason": "sdk_opt_in_required",
+        "subagent_stats": {
+          "spawned": 0,
+          "requested": {
+            "background": 0,
+            "foreground": 0,
+            "unset": 0
+          },
+          "started_in_background": 0,
+          "max_depth": 0,
+          "spawned_by_subagents": 0,
+          "completed": 0,
+          "failed": 0,
+          "killed": {
+            "parent": 0,
+            "user": 0,
+            "system": 0
+          },
+          "refused": {
+            "depth_limit": 0,
+            "concurrency_limit": 0,
+            "budget": 0
+          },
+          "by_type": {}
+        },
+        "safety_stops": 0,
+        "is_error": true,
+        "num_turns": 1,
+        "subtype": "success",
+        "api_error_status": 401,
+        "api_error_type": "authentication_error",
+        "api_error_origin": "first_party",
+        "result": "Invalid API key · Fix external API key",
+        "type": "result",
+        "duration_ms": 608,
+        "uuid": "<ID:f1960c3b>",
+        "queued_turn_count": 0,
+        "result_index": 0,
+        "model_usage_since_last_result": {}
+      },
+      {
+        "type": "system",
+        "subtype": "session_state_changed",
+        "state": "idle",
+        "uuid": "<ID:6c96f14e>",
+        "session_id": "<ID:32c9f59e>"
+      }
+    ]
+  }
+}

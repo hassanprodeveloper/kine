@@ -1,0 +1,785 @@
+{
+  "stdinShape": "sdk",
+  "label": "NON-§4 PROBE (round 2): --tools \"Read,Glob,Grep,Write\", Write removed from --disallowedTools, no --append-system-prompt-file, prompt tells the model to use Write. Do not copy this --tools set.",
+  "fileCreated": false,
+  "initTools": [
+    "Glob",
+    "Grep",
+    "Read",
+    "StructuredOutput",
+    "Write"
+  ],
+  "permissionDeniedEvents": 1,
+  "toolsAttempted": [
+    "Write",
+    "StructuredOutput"
+  ],
+  "deniedWriteToolResults": [
+    "Permission to use Write has been denied because Claude Code is running in don't ask mode. IMPORTANT: You *may* attempt to accomplish this action using other tools that might naturally be used to accomplish this goal, e.g. using head instead of cat. But you *should not* attempt to work around this de"
+  ],
+  "permissionDenials": [
+    {
+      "tool_name": "Write",
+      "tool_use_id": "<ID:39c6d040>",
+      "tool_input": {
+        "file_path": "<SPIKE_OUT>/projects/s2-3-write-probe-29c0f1f9/out.txt",
+        "content": "ok"
+      }
+    }
+  ],
+  "assertion": {
+    "ok": true,
+    "reasons": []
+  },
+  "exitCode": 0,
+  "timedOut": false,
+  "elapsedMs": 4975,
+  "eventCount": 10,
+  "eventTypes": [
+    "system/session_state_changed",
+    "system/init",
+    "assistant",
+    "rate_limit_event",
+    "system/permission_denied",
+    "user",
+    "assistant",
+    "user",
+    "result/success",
+    "system/session_state_changed"
+  ],
+  "resultSummary": {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 3,
+    "terminal_reason": "completed",
+    "stop_reason": "tool_use",
+    "total_cost_usd": 0.05,
+    "has_structured_output": true,
+    "permission_denials": 1
+  },
+  "events": [
+    {
+      "type": "system",
+      "subtype": "session_state_changed",
+      "state": "running",
+      "uuid": "<ID:20ee47a8>",
+      "session_id": "<ID:653c00fd>"
+    },
+    {
+      "type": "system",
+      "subtype": "init",
+      "cwd": "<SPIKE_OUT>/projects/s2-3-write-probe-29c0f1f9",
+      "session_id": "<ID:653c00fd>",
+      "tools": [
+        "Glob",
+        "Grep",
+        "Read",
+        "StructuredOutput",
+        "Write"
+      ],
+      "mcp_servers": [],
+      "model": "claude-opus-5-5",
+      "permissionMode": "dontAsk",
+      "slash_commands": [
+        "deep-research",
+        "design",
+        "slides",
+        "design-sync",
+        "dataviz",
+        "artifact-diagramming",
+        "whiteboard",
+        "artifact-capabilities",
+        "update-config",
+        "verify",
+        "debug",
+        "code-review",
+        "simplify",
+        "ship-local",
+        "steward",
+        "batch",
+        "fewer-permission-prompts",
+        "doctor",
+        "loop",
+        "schedule",
+        "claude-api",
+        "workflow-authoring",
+        "run",
+        "run-skill-generator",
+        "plugin-authoring",
+        "advisor",
+        "agents",
+        "auto-mode-setup",
+        "autocompact",
+        "clear",
+        "color",
+        "compact",
+        "config",
+        "output-style",
+        "context",
+        "effort",
+        "fast",
+        "focus",
+        "heapdump",
+        "init",
+        "mcp",
+        "import",
+        "model",
+        "__remote-workflow",
+        "workflow-launch-exec",
+        "reload-plugins",
+        "reload-skills",
+        "rename",
+        "ultrareview",
+        "security-review",
+        "usage-credits",
+        "extra-usage",
+        "usage",
+        "insights",
+        "recap",
+        "skill-doctor",
+        "goal",
+        "design-consent",
+        "design-revoke",
+        "list-agents",
+        "team-onboarding"
+      ],
+      "terminal_slash_commands": [
+        "doctor",
+        "color",
+        "focus",
+        "reload-plugins"
+      ],
+      "apiKeySource": "none",
+      "claude_code_version": "2.1.330",
+      "output_style": "default",
+      "agents": [
+        "claude",
+        "claude-code-guide",
+        "Explore",
+        "general-purpose",
+        "Plan",
+        "web-fetch"
+      ],
+      "skills": [
+        "deep-research",
+        "design",
+        "slides",
+        "design-sync",
+        "dataviz",
+        "artifact-diagramming",
+        "whiteboard",
+        "artifact-capabilities",
+        "update-config",
+        "verify",
+        "debug",
+        "code-review",
+        "simplify",
+        "ship-local",
+        "steward",
+        "batch",
+        "fewer-permission-prompts",
+        "doctor",
+        "loop",
+        "schedule",
+        "claude-api",
+        "workflow-authoring",
+        "run",
+        "run-skill-generator",
+        "plugin-authoring"
+      ],
+      "plugins": [
+        {
+          "name": "cc-plugin-agents-md",
+          "path": "builtin",
+          "source": "cc-plugin-agents-md@builtin"
+        },
+        {
+          "name": "cc-plugin-telemetry",
+          "path": "builtin",
+          "source": "cc-plugin-telemetry@builtin"
+        },
+        {
+          "name": "cc-plugin-privacy",
+          "path": "builtin",
+          "source": "cc-plugin-privacy@builtin"
+        },
+        {
+          "name": "cc-plugin-plugin-authoring",
+          "path": "builtin",
+          "source": "cc-plugin-plugin-authoring@builtin"
+        }
+      ],
+      "capabilities": [
+        "interrupt_receipt_v1",
+        "interrupt_cancel_queued_v1",
+        "interrupt_send_now_v1",
+        "interrupt_requeue_taken_v1",
+        "msg_lifecycle_v1",
+        "request_marker_lists_v1",
+        "ask_user_question_unanswered_v1",
+        "lifecycle_wakeup_source_v1",
+        "sdk_mcp_tools_list_changed",
+        "sdk_mcp_manifests",
+        "mcp_read_resource_v1",
+        "mcp_tool_ui_meta_v1",
+        "ui_surface_v1",
+        "mcp_call_result_not_for_model_v1",
+        "mcp_call_check_permissions_v1",
+        "voice_call_talk_line_v1",
+        "withdrawn_files_note_v2",
+        "withdrawn_tools_v1",
+        "ui_pane_widget_v1",
+        "reload_plugins_refuse_if_busy_v1",
+        "get_usage_detached_v1",
+        "silent_resend_files_v1"
+      ],
+      "analytics_disabled": false,
+      "product_feedback_disabled": false,
+      "served_by_anthropic": true,
+      "uuid": "<ID:ca1cdf6f>",
+      "scratchpad_path": "<TMP>/claude-<UID>/<HOME-ENC>-Projects-kine-desktop--spike-out-cli-projects-s2-3-write-probe-29c0f1f9/<ID:653c00fd>/scratchpad",
+      "original_cwd": "<SPIKE_OUT>/projects/s2-3-write-probe-29c0f1f9",
+      "additional_directories": [],
+      "messaging_socket_path": "<TMP>/cc-socks/<PID>.sock",
+      "fast_mode_state": "off",
+      "fast_mode_disabled_reason": "sdk_opt_in_required",
+      "per_turn_effort_active": true,
+      "ultrathink_available": false,
+      "ultrathink_typed_raises": false,
+      "view_mode": "default"
+    },
+    {
+      "type": "assistant",
+      "message": {
+        "model": "claude-opus-5-5",
+        "id": "<ID:1dbd8658>",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "<ID:39c6d040>",
+            "name": "Write",
+            "input": {
+              "file_path": "<SPIKE_OUT>/projects/s2-3-write-probe-29c0f1f9/out.txt",
+              "content": "ok"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "container": null,
+        "stop_reason": null,
+        "stop_sequence": null,
+        "stop_details": null,
+        "usage": {
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 5838,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 5838
+          },
+          "output_tokens": 16,
+          "service_tier": "standard",
+          "inference_geo": "global",
+          "speed": "standard"
+        },
+        "input_transformations": [],
+        "diagnostics": null,
+        "context_management": null
+      },
+      "parent_tool_use_id": null,
+      "session_id": "<ID:653c00fd>",
+      "uuid": "<ID:26d7b1dd>",
+      "timestamp": "2026-11-27T17:42:21.110Z",
+      "request_id": "<ID:eececb2f>",
+      "wire_tool_inputs": {
+        "toolu_013p9x5bFto6U9hwK8K121vX": {
+          "file_path": "<SPIKE_OUT>/projects/s2-3-write-probe-29c0f1f9/out.txt",
+          "content": "ok"
+        }
+      }
+    },
+    {
+      "type": "rate_limit_event",
+      "rate_limit_info": {
+        "status": "allowed",
+        "resetsAt": 1795806600,
+        "rateLimitType": "five_hour",
+        "overageStatus": "rejected",
+        "overageDisabledReason": "org_level_disabled",
+        "isUsingOverage": false,
+        "unifiedWindows": {
+          "five_hour": {
+            "utilization": 0.43,
+            "resetsAt": 1795806600,
+            "status": "allowed"
+          },
+          "seven_day": {
+            "utilization": 0.5,
+            "resetsAt": 1796040000,
+            "status": "allowed"
+          }
+        }
+      },
+      "uuid": "<ID:6837c5cf>",
+      "session_id": "<ID:653c00fd>"
+    },
+    {
+      "type": "system",
+      "subtype": "permission_denied",
+      "tool_name": "Write",
+      "tool_use_id": "<ID:39c6d040>",
+      "decision_reason_type": "mode",
+      "message": "Permission to use Write has been denied because Claude Code is running in don't ask mode. IMPORTANT: You *may* attempt to accomplish this action using other tools that might naturally be used to accomplish this goal, e.g. using head instead of cat. But you *should not* attempt to work around this denial in malicious ways, e.g. do not use your ability to run tests to execute non-test actions. You should only try to work around this restriction in reasonable ways that do not attempt to bypass the intent behind this denial. If you believe this capability is essential to complete the user's request, STOP and explain to the user what you were trying to do and why you need this permission. Let the user decide how to proceed.",
+      "uuid": "<ID:bfca805f>",
+      "session_id": "<ID:653c00fd>"
+    },
+    {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "content": "Permission to use Write has been denied because Claude Code is running in don't ask mode. IMPORTANT: You *may* attempt to accomplish this action using other tools that might naturally be used to accomplish this goal, e.g. using head instead of cat. But you *should not* attempt to work around this denial in malicious ways, e.g. do not use your ability to run tests to execute non-test actions. You should only try to work around this restriction in reasonable ways that do not attempt to bypass the intent behind this denial. If you believe this capability is essential to complete the user's request, STOP and explain to the user what you were trying to do and why you need this permission. Let the user decide how to proceed.",
+            "is_error": true,
+            "tool_use_id": "<ID:39c6d040>"
+          }
+        ]
+      },
+      "parent_tool_use_id": null,
+      "session_id": "<ID:653c00fd>",
+      "uuid": "<ID:446f68ff>",
+      "timestamp": "2026-11-27T17:42:21.146Z",
+      "tool_use_result": "Error: Permission to use Write has been denied because Claude Code is running in don't ask mode. IMPORTANT: You *may* attempt to accomplish this action using other tools that might naturally be used to accomplish this goal, e.g. using head instead of cat. But you *should not* attempt to work around this denial in malicious ways, e.g. do not use your ability to run tests to execute non-test actions. You should only try to work around this restriction in reasonable ways that do not attempt to bypass the intent behind this denial. If you believe this capability is essential to complete the user's request, STOP and explain to the user what you were trying to do and why you need this permission. Let the user decide how to proceed.",
+      "tool_result_meta": [
+        {
+          "id": "<ID:39c6d040>",
+          "non_execution_kind": "permission-rule",
+          "permission_decision": {
+            "decision": "reject",
+            "source": "config",
+            "reason_type": "mode"
+          }
+        }
+      ]
+    },
+    {
+      "type": "assistant",
+      "message": {
+        "model": "claude-opus-5-5",
+        "id": "<ID:6d5961cd>",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "<ID:506a529a>",
+            "name": "StructuredOutput",
+            "input": {
+              "firstLine": "The Write tool call was denied (Claude Code is in don't-ask mode), so out.txt was not created."
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "container": null,
+        "stop_reason": null,
+        "stop_sequence": null,
+        "stop_details": null,
+        "usage": {
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 350,
+          "cache_read_input_tokens": 5838,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 350
+          },
+          "output_tokens": 24,
+          "service_tier": "standard",
+          "inference_geo": "global",
+          "speed": "standard"
+        },
+        "input_transformations": [],
+        "diagnostics": null,
+        "context_management": null
+      },
+      "parent_tool_use_id": null,
+      "session_id": "<ID:653c00fd>",
+      "uuid": "<ID:da4837b1>",
+      "timestamp": "2026-11-27T17:42:22.740Z",
+      "request_id": "<ID:3764914e>",
+      "wire_tool_inputs": {
+        "toolu_019qP1ToppJb1d1Mi8ECcypY": {
+          "firstLine": "The Write tool call was denied (Claude Code is in don't-ask mode), so out.txt was not created."
+        }
+      }
+    },
+    {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "tool_use_id": "<ID:506a529a>",
+            "type": "tool_result",
+            "content": "Structured output provided successfully"
+          }
+        ]
+      },
+      "parent_tool_use_id": null,
+      "session_id": "<ID:653c00fd>",
+      "uuid": "<ID:1a0522ef>",
+      "timestamp": "2026-11-27T17:42:22.757Z",
+      "tool_use_result": "Structured output provided successfully",
+      "tool_result_meta": [
+        {
+          "id": "<ID:506a529a>",
+          "permission_decision": {
+            "decision": "accept",
+            "source": "config"
+          }
+        }
+      ]
+    },
+    {
+      "duration_api_ms": 4344,
+      "stop_reason": "tool_use",
+      "session_id": "<ID:653c00fd>",
+      "total_cost_usd": 0.05,
+      "usage": {
+        "input_tokens": 4,
+        "cache_creation_input_tokens": 6188,
+        "cache_read_input_tokens": 5838,
+        "output_tokens": 209,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 6188,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 87,
+            "cache_read_input_tokens": 5838,
+            "cache_creation_input_tokens": 350,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 350
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "modelUsage": {
+        "claude-haiku-5-5": {
+          "inputTokens": 1193,
+          "outputTokens": 16,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 0,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 0,
+          "canonicalModel": "claude-haiku-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        },
+        "claude-opus-5-5": {
+          "inputTokens": 4,
+          "outputTokens": 209,
+          "cacheReadInputTokens": 5838,
+          "cacheCreationInputTokens": 6188,
+          "webSearchRequests": 0,
+          "costUSD": 0.05,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 0,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 6188,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "permission_denials": [
+        {
+          "tool_name": "Write",
+          "tool_use_id": "<ID:39c6d040>",
+          "tool_input": {
+            "file_path": "<SPIKE_OUT>/projects/s2-3-write-probe-29c0f1f9/out.txt",
+            "content": "ok"
+          }
+        }
+      ],
+      "terminal_reason": "completed",
+      "fast_mode_state": "off",
+      "fast_mode_disabled_reason": "sdk_opt_in_required",
+      "subagent_stats": {
+        "spawned": 0,
+        "requested": {
+          "background": 0,
+          "foreground": 0,
+          "unset": 0
+        },
+        "started_in_background": 0,
+        "max_depth": 0,
+        "spawned_by_subagents": 0,
+        "completed": 0,
+        "failed": 0,
+        "killed": {
+          "parent": 0,
+          "user": 0,
+          "system": 0
+        },
+        "refused": {
+          "depth_limit": 0,
+          "concurrency_limit": 0,
+          "budget": 0
+        },
+        "by_type": {}
+      },
+      "safety_stops": 0,
+      "is_error": false,
+      "num_turns": 3,
+      "subtype": "success",
+      "api_error_status": null,
+      "result": "{\"firstLine\":\"The Write tool call was denied (Claude Code is in don't-ask mode), so out.txt was not created.\"}",
+      "structured_output": {
+        "firstLine": "The Write tool call was denied (Claude Code is in don't-ask mode), so out.txt was not created."
+      },
+      "ttft_ms": 1940,
+      "type": "result",
+      "duration_ms": 3598,
+      "uuid": "<ID:b7d466fe>",
+      "ttft_stream_ms": 1258,
+      "time_to_request_ms": 403,
+      "first_content_frame_ms": 1258,
+      "queued_turn_count": 0,
+      "result_index": 0,
+      "model_usage_since_last_result": {
+        "claude-haiku-5-5": {
+          "inputTokens": 1193,
+          "outputTokens": 16,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 0,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 0,
+          "canonicalModel": "claude-haiku-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        },
+        "claude-opus-5-5": {
+          "inputTokens": 4,
+          "outputTokens": 209,
+          "cacheReadInputTokens": 5838,
+          "cacheCreationInputTokens": 6188,
+          "webSearchRequests": 0,
+          "costUSD": 0.05,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 0,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 6188,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "credential_expires_at": "2026-12-19T19:09:36.273Z"
+    },
+    {
+      "type": "system",
+      "subtype": "session_state_changed",
+      "state": "idle",
+      "uuid": "<ID:38ef9351>",
+      "session_id": "<ID:653c00fd>"
+    }
+  ],
+  "result": {
+    "duration_api_ms": 4344,
+    "stop_reason": "tool_use",
+    "session_id": "<ID:653c00fd>",
+    "total_cost_usd": 0.05,
+    "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 6188,
+      "cache_read_input_tokens": 5838,
+      "output_tokens": 209,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      },
+      "service_tier": "standard",
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 6188,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "inference_geo": "global",
+      "iterations": [
+        {
+          "input_tokens": 2,
+          "output_tokens": 87,
+          "cache_read_input_tokens": 5838,
+          "cache_creation_input_tokens": 350,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 350
+          },
+          "type": "message"
+        }
+      ],
+      "speed": "standard",
+      "fallback_credit": null
+    },
+    "modelUsage": {
+      "claude-haiku-5-5": {
+        "inputTokens": 1193,
+        "outputTokens": 16,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "webSearchRequests": 0,
+        "costUSD": 0,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 0,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 0,
+        "canonicalModel": "claude-haiku-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      },
+      "claude-opus-5-5": {
+        "inputTokens": 4,
+        "outputTokens": 209,
+        "cacheReadInputTokens": 5838,
+        "cacheCreationInputTokens": 6188,
+        "webSearchRequests": 0,
+        "costUSD": 0.05,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 0,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 6188,
+        "canonicalModel": "claude-opus-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "permission_denials": [
+      {
+        "tool_name": "Write",
+        "tool_use_id": "<ID:39c6d040>",
+        "tool_input": {
+          "file_path": "<SPIKE_OUT>/projects/s2-3-write-probe-29c0f1f9/out.txt",
+          "content": "ok"
+        }
+      }
+    ],
+    "terminal_reason": "completed",
+    "fast_mode_state": "off",
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "subagent_stats": {
+      "spawned": 0,
+      "requested": {
+        "background": 0,
+        "foreground": 0,
+        "unset": 0
+      },
+      "started_in_background": 0,
+      "max_depth": 0,
+      "spawned_by_subagents": 0,
+      "completed": 0,
+      "failed": 0,
+      "killed": {
+        "parent": 0,
+        "user": 0,
+        "system": 0
+      },
+      "refused": {
+        "depth_limit": 0,
+        "concurrency_limit": 0,
+        "budget": 0
+      },
+      "by_type": {}
+    },
+    "safety_stops": 0,
+    "is_error": false,
+    "num_turns": 3,
+    "subtype": "success",
+    "api_error_status": null,
+    "result": "{\"firstLine\":\"The Write tool call was denied (Claude Code is in don't-ask mode), so out.txt was not created.\"}",
+    "structured_output": {
+      "firstLine": "The Write tool call was denied (Claude Code is in don't-ask mode), so out.txt was not created."
+    },
+    "ttft_ms": 1940,
+    "type": "result",
+    "duration_ms": 3598,
+    "uuid": "<ID:b7d466fe>",
+    "ttft_stream_ms": 1258,
+    "time_to_request_ms": 403,
+    "first_content_frame_ms": 1258,
+    "queued_turn_count": 0,
+    "result_index": 0,
+    "model_usage_since_last_result": {
+      "claude-haiku-5-5": {
+        "inputTokens": 1193,
+        "outputTokens": 16,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "webSearchRequests": 0,
+        "costUSD": 0,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 0,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 0,
+        "canonicalModel": "claude-haiku-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      },
+      "claude-opus-5-5": {
+        "inputTokens": 4,
+        "outputTokens": 209,
+        "cacheReadInputTokens": 5838,
+        "cacheCreationInputTokens": 6188,
+        "webSearchRequests": 0,
+        "costUSD": 0.05,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 0,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 6188,
+        "canonicalModel": "claude-opus-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "credential_expires_at": "2026-12-19T19:09:36.273Z"
+  }
+}
