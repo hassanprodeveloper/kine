@@ -27,6 +27,7 @@ Every row gets PASS / FAIL / NOT RUN with the command or `path:line` evidence.
 | V8 | Rulings | Every `Answers & rulings` entry is honoured in code; spec-changing answers have a DL entry |
 | V9 | Open items | Spec files touched by the slice have their Open items updated; parked ideas are in PLAN.md Open items |
 | V10 | Perf (slices 1, 3, 9) | Perf job from `docs/spec/14-testing.md` within budget |
+| V11 | Clean workspace | `git worktree list` shows no worktree of this unit; `git branch --list 'task/<NN>/*'` is empty |
 
 Report format: verdict line (`PASS` only if no FAIL; NOT RUN only with a stated reason accepted by the parent), the table, divergences, and a short "what a human should look at" list.
 
