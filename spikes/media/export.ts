@@ -1,6 +1,7 @@
 // S3.3: export encodes (10 §7). Usage:
 //   node spikes/media/export.ts --format <prores422|prores422hq|hevc> [--dry-run] [--platform win32] [--input f]
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { existsSync, renameSync, statSync, rmSync, mkdirSync } from 'node:fs';
 import { SPAWN_FLAGS, ffmpegPath, mediaDir, run, probe, encoderList, hasEncoder, notRunJson } from './lib.ts';
 
@@ -53,4 +54,4 @@ async function main(): Promise<void> {
     output: { file: outFinal, bytes: statSync(outFinal).size, vcodec: o.vcodec, profile: o.profile, pixFmt: o.pixFmt, acodec: o.acodec, sampleRate: o.sampleRate, width: o.width, height: o.height, fps: o.fps, durationSec: o.durationSec, bitRateKbps: Math.round((o.bitRate ?? 0) / 1000) } }, null, 2));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

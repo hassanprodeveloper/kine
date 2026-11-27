@@ -2,6 +2,7 @@
 //   node spikes/media/proxy.ts make-source
 //   node spikes/media/proxy.ts proxy --encoder <h264_videotoolbox|h264_mf|libvpx-vp9> [--dry-run] [--platform win32] [--runs 3] [--input f]
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { existsSync, mkdirSync, renameSync, statSync, rmSync } from 'node:fs';
 import { SPAWN_FLAGS, ffmpegPath, mediaDir, run, probe, topLevelAtoms, isFaststart, encoderList, parseProgress } from './lib.ts';
 import type { Probe } from './lib.ts';
@@ -93,7 +94,7 @@ async function proxyCmd(dry: boolean): Promise<void> {
   console.log(JSON.stringify({ encoder, results, output: { file: outFinal, bytes: statSync(outFinal).size, vcodec: o.vcodec, acodec: o.acodec, width: o.width, height: o.height, fps: o.fps, durationSec: o.durationSec, bitRateKbps: Math.round((o.bitRate ?? 0) / 1000), faststartMoovBeforeMdat: faststart, vp9Audio: encoder === 'libvpx-vp9' ? vp9Audio : undefined } }, null, 2));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const dry = process.argv.includes('--dry-run');
   const cmd = process.argv[2];
   if (cmd === 'make-source') await makeSource(dry);
