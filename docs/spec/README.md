@@ -1,0 +1,106 @@
+# Kine V1 — Technical Spec
+
+Status: Draft v1 · 2026-11-27 · Source: [`docs/PRD.md`](../PRD.md) (Draft v0.1)
+
+This spec turns the PRD into buildable decisions. Where it differs from the PRD, the **Decision log** below wins. No app code lives here.
+
+## Index
+
+| # | File | Covers |
+|---|---|---|
+| 01 | [01-architecture.md](01-architecture.md) | Processes, monorepo, package boundaries, V2 readiness |
+| 02 | [02-domain-model.md](02-domain-model.md) | Entities, SQLite schema (drizzle), indexes, migrations |
+| 03 | [03-api-contract.md](03-api-contract.md) | zod commands/queries/events, seq stream, IPC bridge, `app-media://` |
+| 04 | [04-state-machines.md](04-state-machines.md) | Node, card/attempt, take, shot, scene states; node-first; locking; chaining |
+| 05 | [05-provider-layer.md](05-provider-layer.md) | Provider clients, adapter interface, manifest schema, prompt formatter, pre-flight |
+| 06 | [06-model-manifests.md](06-model-manifests.md) | The 24 V1 model manifests, with sources |
+| 07 | [07-generation-tracker.md](07-generation-tracker.md) | Pollers, adaptive interval, batching, limiter, backoff, resume, unknown submits |
+| 08 | [08-claude-cli.md](08-claude-cli.md) | CLI detection, auth check, flags, per-step schemas, context assembly, draft review |
+| 09 | [09-offline-errors.md](09-offline-errors.md) | Connectivity, pause/resume, error taxonomy, retry UX |
+| 10 | [10-storage-media.md](10-storage-media.md) | Folder layout, naming, atomic download, sidecars, ffmpeg, MOV/ProRes, export, cleanup |
+| 11 | [11-skills.md](11-skills.md) | Agent Skills format, scopes, versioning, rewrite vs append-raw |
+| 12 | [12-security.md](12-security.md) | Keys, renderer isolation, CSP, fuses, logs, CLI sandboxing |
+| 13 | [13-ui.md](13-ui.md) | Screens, wizard, canvas nodes, form, overlay, store, React Flow rules, perf budgets |
+| 14 | [14-testing.md](14-testing.md) | Unit, contract fixtures, e2e, seeded 2-hour perf project |
+| 15 | [15-build-release.md](15-build-release.md) | electron-builder, signing, notarization, auto-update, CI |
+| — | [PLAN.md](PLAN.md) | Spikes, slices, atomic tasks, critical path |
+
+## Decision log (answers to PRD review, 2026-11-27)
+
+| ID | Topic | Decision | Replaces PRD text |
+|---|---|---|---|
+| DL-01 | Claude access | Kine runs the user's **existing, unmodified** `claude` CLI as installed and signed in on their machine. Kine has no login, no API key field for Anthropic, never injects auth env vars, never reads credentials. | — (confirms PRD) |
+| DL-02 | Deprecated models | No deprecated or shut-down model ships. Dropped: `gpt-image-2` (shutdown 2027-02-10), `gemini-3-pro-image-preview`, `gemini-3.1-flash-image-preview` (shut down 2026-06-25), all Kling 2.x (`kling-v2-6`, `kling-v2-5-turbo`, `kling-v2-1`), `seedance-1-5-pro-251215`. | V1 models table |
+| DL-03 | Model list | **24 models**: 11 image + 13 video (see [06](06-model-manifests.md)). Added: `gemini-3-pro-image`, `gemini-3.1-flash-image`, `gemini-nano-banana-2.1`, `kling-4.0`, `kling-4.0-flash`, `kling-3.0-turbo`. | "25 models" |
+| DL-04 | Draft → final | Draft mode only where the model has a native draft (Seedance 2.5 today). Final is produced from the **detail overlay** ("Finalize") and references the draft task. Other models generate directly (no draft). | "draft … then final with same seed" |
+| DL-05 | Character identity on Seedance | V1 supports **AI-generated characters only**. A locked look is registered in the BytePlus **private asset library** (needs ModelArk Advanced Creation Rights + Access Key/Secret Key); Seedance requests reference `asset://<id>`, never the sheet image/URL. Without asset-library access, the user picks another provider for shots with characters. | "Verify for Seedance: real actor + AI character" |
+| DL-06 | Real actors | Real-person verification is **out of V1** (console-only flow, no API). Kept in [Open items](#open-items-global) for later. | Real actor flow |
+| DL-07 | Per-model options | Every option, limit and rule is per model in its manifest. The form shows only that model's fields; no shared "generic" option is shown for a model that lacks it. | — |
+| DL-08 | Limits | The app follows each provider's documented limits (RPM, concurrency, refs, durations); user can lower, never raise above documented maximum unless provider docs say the limit depends on the account (then user sets it). | Risk 4 wording |
+| DL-09 | Chained shots | **Strict**: a chained shot cannot generate anything (keyframe, draft or final) until the previous shot has an approved **final** take. | — |
+| DL-10 | Claude usage | Automatic draft review: on in autopilot, off for manual drafts, per-project toggle. Pre-flight: rule checks always (free); Claude checks (film-context contradiction, content-filter risk) only in autopilot or on "Check". | Pre-flight "at no cost" |
+| DL-11 | Project duplicate | **Not in V1.** Approved script stays locked; changing the story after approval is a future feature (see open items). | "duplicate the project as a new version", home "duplicate" action |
+| DL-12 | Engine host | Headless engine runs in an Electron **utilityProcess**, not the main process; main keeps windows, keychain, protocol, OS integration. | "Main hosts the headless engine" |
+| DL-13 | State vocab | Node state machine and attempt (card) state machine are separate; badge is a projection. See [04](04-state-machines.md). | Three conflicting lists |
+| DL-14 | Final prompt | Deterministic adapter formatter is the default; Claude rewrite only when a skill is set to "Rewrite with Claude". | — |
+| DL-15 | Style & voices | Style block is a node in the Scenes-and-sheets stage; voice reference lives on the character (look) sheet. ElevenLabs is out of V1 (also removed from Settings → Providers). | Settings "then ElevenLabs" |
+| DL-16 | Variants | `n` variants = `n` takes, each with its own attempts. | — |
+| DL-17 | Spend | Show provider-reported usage units (tokens, images, seconds) and cost only when returned. Never estimate. | — |
+| DL-18 | Window close | Closing the last window keeps the engine running in tray/menu bar while jobs are in flight; Quit asks if jobs are in flight. | — |
+| DL-19 | Button name | "Create videos" everywhere. | "Generate videos" |
+| DL-20 | Skills on sheets | Skill picker arrives with slice 7; earlier slices have an editable prompt only. | — |
+
+## PRD issues found (all resolved above or in a file's open items)
+
+| Type | Issue | Resolved by |
+|---|---|---|
+| Contradiction | 3 different state lists (node / card / badge) | DL-13 |
+| Contradiction | "Create videos" vs "Generate videos" | DL-19 |
+| Contradiction | 4 canvas stages vs Style/Voices as numbered nodes | DL-15 |
+| Contradiction | Script locked vs version history `v001/v002` | Versions only before approval ([04](04-state-machines.md#script-lock)) |
+| Contradiction | ElevenLabs key in Settings vs out of V1; `Voice.providerVoiceId` | DL-15 |
+| Contradiction | Two final-prompt paths | DL-14 |
+| Contradiction | Skills on sheets (slice 2) vs skills slice 7 | DL-20 |
+| Contradiction | 500+ nodes perf target vs per-scene sub-canvases | Budget applies to busiest single canvas ([13](13-ui.md)) |
+| Contradiction | Main hosts engine vs UI speed first | DL-12 |
+| Contradiction | Recommended 10–20 s shots vs models capped at 10–15 s | `recommended = min(15, model.max)` ([08](08-claude-cli.md)) |
+| Docs conflict | Seedance draft "same seed"; real-person API; character library API | DL-04, DL-05, DL-06 |
+| Docs conflict | 4 dead/deprecated IDs, Kling 2.1 gone, Seedance 1.5 unlisted | DL-02, DL-03 |
+| Docs conflict | Providers "reject over limit" — BytePlus actually queues over concurrency | [07](07-generation-tracker.md) |
+| Gap | Chained shots vs draft/final | DL-09 |
+| Gap | Claude usage for review/pre-flight | DL-10 |
+| Gap | Variants, spend units, window close | DL-16..18 |
+| Gap | Undo scope, lock-file staleness, crash reports | [04](04-state-machines.md), [10](10-storage-media.md), [12](12-security.md) |
+
+## Verification legend
+
+- Facts about third-party APIs carry a source URL (checked 2026-11-27).
+- **UNVERIFIED** = not confirmed on an official page; must be proven in a spike or contract test before code relies on it.
+- Model IDs, limits and params live only in manifests ([06](06-model-manifests.md)); UI code never hard-codes them.
+
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| Node | A canvas node (Idea, Script, Scenes, Sheet, Style, Shots). Has a node state. |
+| Subject | A character, prop or location extracted from the script. |
+| Look | A variant of a subject (e.g. "suit", "injured"). PRD also says "variant". One locked sheet per look. |
+| Card | A generation slot on a node: sheet card (per look), keyframe card (start/end per shot), video card (per shot). |
+| Take | One intended output of a card (a settings snapshot). Draft, final or standard. |
+| Attempt | One submit try of a take. Failed tries are kept. |
+| Job | The provider-side task of an attempt (provider job ID, poll state). |
+| Asset | Any file the project owns (sheet, take, proxy, poster, frame, voice ref, import, export). Addressed by ID. |
+| Identity | A provider-side registration of a locked look (BytePlus asset ID, Kling element ID). |
+| Manifest | Data describing one model: capabilities, limits, params, rules. |
+| ShotSpec | Structured shot fields written by Claude; adapters format them into a model prompt. |
+| Engine | `packages/core` running headless in the utility process. |
+
+## Open items (global)
+
+| # | Item | Owner / when |
+|---|---|---|
+| G-1 | Anthropic terms: re-read Claude Code legal & compliance page ("third-party developers … route requests through … plan credentials") against Kine's model (user's own unmodified CLI) before public release. Quote: https://code.claude.com/docs/en/legal-and-compliance.md | Before v1.0 release |
+| G-2 | Real-person verification (console QR flow) — later version | Post-V1 |
+| G-3 | Project duplicate / story versions after script lock — future or community | Post-V1 |
+| G-4 | BytePlus asset library `CreateAsset` needs a public URL; Kine has none. Strategy decided in spike S1 ([05](05-provider-layer.md#identity-registration)) | Spike S1 |
+| G-5 | Built-in editor (v1.1–1.2, OpenCut) — not specified here | v1.1 |
