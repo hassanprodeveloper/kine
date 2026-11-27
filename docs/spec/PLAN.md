@@ -182,6 +182,7 @@ Critical chain: 1.01 → 1.04 → 1.17 → 1.19 → 1.20 → 1.22 → 1.23 → 1
 | 1.22a | Chunked scene extraction (DL-27, PL-2) | see plan | ≤25 scenes per call; subjects merged and `missing[]` computed in code | unit + fake claude | `feat(core): extract long scripts in chunks` |
 | 1.29b | Proxy fallback when no hardware encoder (DL-31; branch set by GATE-WIN-MEDIA) | see plan | VP9 if present and ≥~1× realtime, else no proxy, play original | integration | `feat(core): add proxy fallback for missing hardware encoders` |
 | 1.37 | Guard + boundary hardening, CI fixes (PL-8, PL-5, red CI); first commit of slice 1 | `scripts/guard.sh`, `.github/workflows/ci.yml`, boundary tests | G1 catches side-effect imports; depcruise fixture tests for schema/renderer; boundary test no longer times out on CI; CI runs `.githooks/commit-msg` over pushed commits | CI | `ci: harden import guards and fix boundary test timeout` |
+| 1.38 | Design tokens + UI primitives, dark only (DL-38) | `desk/renderer/styles/{tokens,base}.css`, `desk/renderer/ui/*`, `desk/renderer/App.tsx`, `scripts/guard.sh` (G10) | `color-scheme: dark`, no light/toggle code; every 13 §14.1 token defined once; primitives render; body bg `rgb(28, 29, 28)`; app-frame + empty-state screenshot; G10 passes | Playwright + guard | `feat(desktop): add dark design tokens and ui primitives` |
 
 ## Slice 2 — Characters and identity
 
