@@ -282,6 +282,14 @@ export function classifyRefsProbe(httpStatus: number, body: any): boolean | null
   }
   return null;
 }
+// Carried from S1.7 review: the refs probe may send A's URL (normal evidence) or A's PNG as a data URI (a much larger request;
+// a rejection could come from size rather than from the 10-ref limit), so a data-URI probe is recorded as weaker evidence.
+export type RefsSource = 'url' | 'data-uri';
+export const refsSource = (ref: string): RefsSource => (ref.startsWith('data:') ? 'data-uri' : 'url');
+export function refsEvidence(source: RefsSource, verdict: boolean | null): { verdict: boolean | null; strength: 'normal' | 'weaker' | 'none' } {
+  if (verdict === null) return { verdict, strength: 'none' };
+  return { verdict, strength: source === 'url' ? 'normal' : 'weaker' };
+}
 export function usageKeys(body: any): string[] | null { // spike: untyped provider JSON
   const u = body?.usage;
   return u && typeof u === 'object' ? Object.keys(u).sort() : null;
