@@ -120,7 +120,7 @@ Rules:
 
 | ID | Rule | Severity | Models |
 |---|---|---|---|
-| SE-1 | Modes `first_frame`, `first_last`, `references` are mutually exclusive. **Frames win (DL-34):** when a start frame exists, auto-attached look refs are dropped (the user may switch the card to `references` mode) | set (auto-attached refs) / block (user-chosen refs in both modes) | all |
+| SE-1 | Modes `first_frame`, `first_last`, `references` are mutually exclusive. **Frames win (DL-34):** when a start frame exists, auto-attached look refs **and voice (audio) refs** are dropped (frame and reference modes cannot be mixed; owner's production integration, observed 2026-11-28; Q-GB-23) — the user may switch the card to `references` mode | set (auto-attached refs) / block (user-chosen refs in both modes) | all |
 | SE-2 | 2.5: frame modes require `ratio = adaptive` → Kine **sets** `ratio=adaptive` with a note (DL-34; was a block) | set | 2.5, 2.5-flash |
 | SE-3 | `draft = true` requires `resolution = 480p`; finalize requires `1080p`/`4k`; finalize must not resend prompt/refs/seed/duration/ratio/generate_audio/`omni_reference_task_type` | block | 2.5 |
 | SE-4 | Audio refs require ≥1 image or video ref | block | 2.0 series |
