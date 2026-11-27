@@ -1,0 +1,304 @@
+# 02 — Domain model & SQLite schema
+
+## 1. Databases
+
+| DB | Location | Holds |
+|---|---|---|
+| `app.db` | `<userData>/app.db` | Project registry, app settings, encrypted provider credentials, app-scope skill versions, app event log |
+| `project.db` | `<project>/project.db` | Everything about one project. Source of truth for paths (relative to project root) |
+
+Pragmas (both): `journal_mode=WAL`, `foreign_keys=ON`, `synchronous=NORMAL`, `busy_timeout=5000`, `temp_store=MEMORY`. Single writer = engine. All multi-row changes in one transaction.
+
+IDs: ULID `TEXT PRIMARY KEY`. Timestamps: `INTEGER` ms epoch. JSON: `TEXT` validated by zod on read/write. Ordering: fractional-index `TEXT` (`order_key`) so reorder touches one row.
+
+## 2. Entity diagram
+
+```mermaid
+erDiagram
+  PROJECT ||--o{ SCRIPT_VERSION : has
+  PROJECT ||--o{ SUBJECT : has
+  SUBJECT ||--o{ LOOK : has
+  LOOK ||--o{ IDENTITY : "registered as"
+  PROJECT ||--o{ SCENE : has
+  SCENE ||--o{ SCENE_SUBJECT : features
+  SCENE ||--o{ SHOT : has
+  SHOT ||--o{ SHOT_LOOK : uses
+  SHOT ||--o{ DIALOGUE_LINE : has
+  NODE ||--o{ CARD : holds
+  CARD ||--o{ TAKE : has
+  TAKE ||--o{ ATTEMPT : has
+  ATTEMPT ||--o| JOB : "provider task"
+  TAKE }o--o| ASSET : output
+  LOOK }o--o| ASSET : "locked sheet"
+  NODE ||--o{ LLM_RUN : runs
+  PROJECT ||--o{ EVENT : logs
+```
+
+## 3. `project.db` tables
+
+### project (1 row)
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | also in `app.db.projects` |
+| name, slug | TEXT | slug fixed at creation (folder name) |
+| schema_version | INTEGER | mirrors drizzle migration count |
+| settings_json | TEXT | `ProjectSettings`: default image/video model, aspect, resolution, duration, draft default, per-provider concurrency override, autoDraftReview (DL-10) |
+| style_json | TEXT | style block: lens, lighting, palette, filmLook, freeText |
+| script_locked_version_id | TEXT NULL | set on script approval |
+| paused_reason | TEXT NULL | for home screen |
+| created_at, updated_at | INTEGER | |
+
+### idea
+| id | node_id | premise | genre | tone | target_length_min | audience | logline | synopsis | acts_json | updated_at |
+|---|---|---|---|---|---|---|---|---|---|---|
+
+### script_version
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | |
+| version | INTEGER UNIQUE | 1,2,3 → `script/v001.md` |
+| source | TEXT | `pasted` \| `generated` \| `edited` |
+| rel_path | TEXT | |
+| sha256 | TEXT | |
+| llm_run_id | TEXT NULL | |
+| created_at, approved_at | INTEGER | approved_at non-null on at most one row |
+
+### subject (character / prop / location)
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | |
+| kind | TEXT | `character` \| `prop` \| `location` |
+| name, slug | TEXT | slug fixed (folder) |
+| fields_json | TEXT | `{role, ageRange, look, personality, voiceDescription, …}`; each field `{value: string\|null, source: 'script'\|'user', missing: bool}` |
+| node_id | TEXT | sheet node |
+| deleted_at | INTEGER NULL | soft delete (blocked if used by a shot) |
+
+### look
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | |
+| subject_id | TEXT FK | |
+| name, slug | TEXT | "default", "suit", … |
+| description | TEXT | used in context assembly |
+| locked_sheet_asset_id | TEXT NULL FK asset | non-null = locked |
+| locked_at | INTEGER NULL | |
+| voice_ref_asset_id | TEXT NULL | characters only (slice 5) |
+| derived_from_look_id | TEXT NULL | "changing a locked look creates a new look" |
+| panel_crops_json | TEXT NULL | front/back/headshot crop boxes on the sheet (for Kling elements, Gemini refs) |
+
+### identity (provider-side registration of a locked look)
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | |
+| look_id | TEXT FK | |
+| provider | TEXT | `byteplus` \| `kling` |
+| kind | TEXT | `byteplus_asset` \| `kling_element` |
+| external_id | TEXT NULL | `asset-…` / element_id |
+| external_group_id | TEXT NULL | BytePlus asset group |
+| status | TEXT | `pending` \| `processing` \| `active` \| `failed` |
+| source_asset_id | TEXT | the image registered |
+| error_json | TEXT NULL | |
+| created_at, updated_at | INTEGER | |
+UNIQUE(look_id, provider, kind)
+
+### scene
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | |
+| order_key | TEXT | fractional index |
+| folder_name | TEXT UNIQUE | `S012_<slug>`, fixed at creation |
+| slugline, summary | TEXT NULL | null = missing, shown for user to fill |
+| location_subject_id | TEXT NULL | |
+| est_duration_sec | INTEGER NULL | |
+| style_override_json | TEXT NULL | |
+| approved_at | INTEGER NULL | |
+| shots_node_id | TEXT NULL | created by "Create videos" |
+| autopilot_json | TEXT NULL | `{stage: split\|prompts\|drafts\|done, status, updatedAt}` |
+
+`scene_subject(scene_id, subject_id, PK both)`.
+
+### shot
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | |
+| scene_id | TEXT FK | |
+| order_key | TEXT | |
+| folder_name | TEXT | `SH03`, fixed; UNIQUE(scene_id, folder_name) |
+| duration_sec | REAL | |
+| model_id | TEXT NULL | manifest id; null = project default |
+| settings_json | TEXT | per-model params (validated against that model's manifest) |
+| spec_json | TEXT | `ShotSpec` ([05](05-provider-layer.md#shotspec)) |
+| prompt_override | TEXT NULL | user-edited final prompt |
+| chain_prev | INTEGER (bool) | DL-09 strict chaining |
+| status | TEXT | see [04](04-state-machines.md#shot) |
+| approved_at | INTEGER NULL | set when a final take is approved |
+
+`shot_look(shot_id, subject_id, look_id, PK(shot_id, subject_id))` — which look each character/prop/location uses.
+`dialogue_line(id, scene_id, shot_id NULL, speaker_subject_id, order_key, text, parenthetical)`.
+
+### node (canvas)
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | |
+| type | TEXT | `idea`, `script`, `scenes`, `sheet`, `style`, `shots` |
+| canvas | TEXT | `root` or `scene:<sceneId>` |
+| ref_id | TEXT NULL | subject id / scene id |
+| idem_key | TEXT UNIQUE | node-first dedupe, e.g. `scenes:<scriptVersionId>`, `shots:<sceneId>` |
+| state | TEXT | `preparing` \| `working` \| `ready` \| `failed` \| `interrupted` \| `paused` |
+| state_reason_json | TEXT NULL | `{code, message, retryable}` |
+| approval | TEXT | `none` \| `approved` \| `locked` |
+| x, y | REAL | position |
+| created_at, updated_at | INTEGER | |
+
+### card
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | |
+| node_id | TEXT FK | |
+| kind | TEXT | `sheet` \| `keyframe_start` \| `keyframe_end` \| `shot_video` |
+| look_id / shot_id | TEXT NULL | exactly one set by kind |
+| selected_take_id | TEXT NULL | |
+| current_take_id | TEXT NULL | latest take (drives badge) |
+| take_count | INTEGER | denormalized |
+| deleted_at | INTEGER NULL | |
+UNIQUE(kind, shot_id), UNIQUE(kind, look_id) where not deleted.
+
+### take
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | |
+| card_id | TEXT FK | |
+| number | INTEGER | T01… per card; UNIQUE(card_id, number) |
+| variant_index | INTEGER | DL-16 |
+| kind | TEXT | `draft` \| `final` \| `standard` |
+| parent_take_id | TEXT NULL | final → its draft |
+| model_id, provider | TEXT | |
+| request_json | TEXT | full `GenerationRequest` snapshot: formatted prompt, prompt before rewrite, ShotSpec, refs (with roles & asset IDs/identity IDs), settings, skills (name@version+sha), seed if supported |
+| status | TEXT | mirrors current attempt state ([04](04-state-machines.md)) |
+| output_asset_id | TEXT NULL | |
+| review_json | TEXT NULL | Claude draft review result |
+| reject_reason | TEXT NULL | `face` \| `action` \| `camera` \| `lighting` \| `voice` \| `other` + note |
+| approved_at | INTEGER NULL | |
+| usage_json | TEXT NULL | provider-reported only (DL-17) |
+| created_at, finished_at | INTEGER | |
+| deleted_at | INTEGER NULL | |
+
+### attempt
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | |
+| take_id | TEXT FK | |
+| number | INTEGER | 1..n, UNIQUE(take_id, number) |
+| trigger | TEXT | `user` \| `auto_retry` \| `resume` |
+| state | TEXT | `waiting` \| `submitting` \| `generating` \| `downloading` \| `ready` \| `failed` \| `paused` \| `unknown` \| `cancelled` \| `lost` |
+| pause_reason | TEXT NULL | `offline` \| `provider_paused` \| `disk_full` \| `blocked_chain` \| `limiter` |
+| request_json | TEXT NULL | only if edited vs take (Submit with changes) |
+| error_json | TEXT NULL | normalized `KineError` + provider code/message |
+| auto_retry_count | INTEGER | ≤3 |
+| next_retry_at | INTEGER NULL | |
+| created_at, submitted_at, finished_at | INTEGER | |
+
+### job (provider task)
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | |
+| attempt_id | TEXT UNIQUE FK | one job per attempt |
+| provider, model_id | TEXT | |
+| idem_key | TEXT UNIQUE | ULID, written **before** HTTP submit; sent as `external_task_id` where supported (Kling) |
+| provider_job_id | TEXT NULL | null while submitting / unknown |
+| mode | TEXT | `async` \| `sync` |
+| provider_status | TEXT NULL | raw status string |
+| submit_started_at | INTEGER | reconcile window |
+| expected_done_at | INTEGER NULL | from duration model |
+| next_poll_at | INTEGER NULL | |
+| result_url_expires_at | INTEGER NULL | URL itself kept in memory only, never in events |
+| provider_expires_at | INTEGER NULL | e.g. draft task 14 days |
+| poll_count | INTEGER | |
+| terminal | INTEGER (bool) | |
+
+### asset
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | |
+| kind | TEXT | `image` \| `video` \| `audio` \| `text` |
+| role | TEXT | `sheet`, `keyframe`, `take`, `voice_ref`, `import`, `proxy`, `poster`, `frame_sample`, `export` |
+| rel_path | TEXT UNIQUE | relative to project root |
+| state | TEXT | `pending` \| `downloading` \| `ready` \| `failed` \| `lost` \| `deleted` |
+| origin | TEXT | `generated` \| `imported` \| `derived` |
+| parent_asset_id | TEXT NULL | proxy/poster/frame → original |
+| mime, codec, container | TEXT NULL | |
+| width, height, duration_ms, fps | NUMERIC NULL | |
+| size_bytes | INTEGER NULL | |
+| sha256 | TEXT NULL | |
+| bytes_done | INTEGER NULL | download progress |
+| created_at | INTEGER | |
+
+### Other project tables
+| Table | Columns (key) | Purpose |
+|---|---|---|
+| `llm_run` | id, node_id, step, status, input_hash, skills_json, cli_version, session_id, result_rel_path, error_json, cost_estimate_usd (CLI-reported estimate, labelled as such), started_at, finished_at, attempt | Every Claude call ([08](08-claude-cli.md)) |
+| `film_context_rev` | id, rel_path (`context/history/NNN.md`), source (`llm`\|`user`), created_at | film.md history |
+| `lesson` | id, take_id, text, status (`proposed`\|`approved`\|`dismissed`) | Lessons → film.md only when approved |
+| `skill_use` | id, owner_type (`take`\|`llm_run`), owner_id, skill_name, scope, version, sha256, mode (`rewrite`\|`append`\|`system`) | Provenance |
+| `project_skill_version` | name, version, sha256, rel_path, created_at | Project-scope skill history ([11](11-skills.md)) |
+| `event` | seq INTEGER PK AUTOINCREMENT, ts, type, entity_id, payload_json, command_id NULL | Resumable stream ([03](03-api-contract.md)) |
+| `command_log` | command_id PK, client_id, type, received_at, result_json | Idempotent command replay (kept 7 days) |
+| `export_job` | id, kind (`clips`\|`edl`\|`fcpxml`), params_json, state, progress, out_rel_path | Export progress |
+| `kv` | key PK, value_json | small project flags |
+
+## 4. `app.db` tables
+
+| Table | Columns | Notes |
+|---|---|---|
+| `projects` | id, name, abs_path, last_opened_at, thumbnail_rel, progress_json (approved/total cached), paused_reason, missing (bool) | Home screen |
+| `credentials` | provider, kind (`api_key` \| `access_key` \| `secret_key`), ciphertext BLOB, last4, status (`untested`\|`valid`\|`invalid`\|`quota`), tested_at, PK(provider, kind) | `safeStorage` ciphertext only ([12](12-security.md)) |
+| `settings` | key PK, value_json | app defaults, projects root, storage limits, CLI path override |
+| `provider_settings` | provider, concurrency, account_tier, enabled | DL-08 |
+| `skill_version` | name, version, sha256, rel_path, created_at | App-scope skill history |
+| `event` / `command_log` | as project | app stream (keys, CLI status, connectivity, registry) |
+
+## 5. Indexes
+
+| Table | Index | Serves |
+|---|---|---|
+| scene | `(order_key)` | ordered list |
+| shot | `(scene_id, order_key)` | shots canvas, resume order |
+| card | `(node_id)`, `(shot_id)`, `(look_id)` | node render, lookup |
+| take | `(card_id, number)`, `(card_id, created_at)` | take strip |
+| take | partial `(status) WHERE status NOT IN ('ready','failed','cancelled','lost')` | resume |
+| attempt | `(take_id, number)`; partial `(state) WHERE state IN ('waiting','submitting','generating','downloading','paused','unknown')` | tracker boot |
+| job | partial `(provider, next_poll_at) WHERE terminal=0` | pollers |
+| job | `(provider_job_id)` | reconcile |
+| asset | `(parent_asset_id, role)`, `(role, state)` | proxies, cleanup |
+| event | PK seq (implicit) | replay |
+| llm_run | `(node_id, started_at)` | node detail |
+| identity | UNIQUE `(look_id, provider, kind)` | auto-attach |
+
+## 6. Scale assumptions (2-hour film)
+
+| Entity | Count | Row size | Note |
+|---|---|---|---|
+| scenes | 60–120 | <2 KB | |
+| shots | 500–1,500 | ~4 KB (spec + settings) | |
+| takes | 1,500–4,500 | ~6 KB (request snapshot) | ≤30 MB total |
+| attempts | ~2× takes | <1 KB | |
+| assets | ~5× takes (orig, proxy, poster, frames, sidecar not tracked) | <0.5 KB | |
+| events | compacted to last 100k rows or 30 days | <0.5 KB | older → `stream.reset` |
+
+## 7. Migrations
+
+| Rule | Decision |
+|---|---|
+| Tooling | `drizzle-kit generate` produces SQL; shipped in `extraResources/migrations/{app,project}` (outside asar) and applied with `migrate(db, { migrationsFolder })` (sync). https://unpkg.com/drizzle-orm@0.45.4/better-sqlite3/migrator.d.ts |
+| When | `app.db` at engine start; `project.db` at project open, before any read |
+| Safety | Before migrating a project: `VACUUM INTO 'project.db.bak-v<from>'`; keep last 2 backups |
+| Forward-only | No down migrations. A project with `schema_version` newer than the app opens read-only with a banner "Update Kine" |
+| Data migrations | Plain TS functions run in the same transaction after SQL, keyed by migration tag |
+| Tests | Each migration has a fixture DB at previous version → migrate → zod-validate all JSON columns |
+
+## Open items
+
+| # | Item |
+|---|---|
+| D-1 | Event compaction thresholds (100k / 30 days) to be tuned with the seeded perf project. |
+| D-2 | Whether `request_json` snapshots should be content-addressed (dedupe identical refs lists) if DB > 100 MB in perf test. |
