@@ -8,3 +8,7 @@ coverage/
 .superpowers/
 # local Claude settings
 .claude/settings.local.json
+# git worktrees for parallel builders (docs/process/parallel-work.md)
+.worktrees/
+# isolated app data for parallel e2e runs
+.kine-test-data/

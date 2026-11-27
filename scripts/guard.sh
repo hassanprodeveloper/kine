@@ -54,11 +54,10 @@ rule G6 "possible hard-coded secret" \
 
 # G8 config protection (adapted from ECC config-protection, MIT): agents fix code, not the
 # checks. An existing lint/format/guard config may change only when the current slice plan
-# lists that path in a task's **Files:** line. Creating a new config is allowed.
+# lists that path in a task's **Files:**/**Owns:** line or a Waves-table wave-prep cell. Creating a new config is allowed.
 branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
-slice_id=$(printf '%s' "$branch" | sed -nE 's#^slice/0*([0-9A-Za-z]+)-.*#\1#p')
+slice_id=$(printf '%s' "$branch" | sed -nE 's#^slice/0*([0-9A-Za-z]+)-.*#\1#p; s#^task/0*([0-9A-Za-z]+)/.*#\1#p')
 plan=""; [ -n "$slice_id" ] && [ -f "docs/plans/slice-$slice_id.md" ] && plan="docs/plans/slice-$slice_id.md"
-[ "$branch" = "spikes" ] && [ -f docs/plans/spikes.md ] && plan="docs/plans/spikes.md"
 cfg_base=$(git merge-base HEAD main 2>/dev/null || git rev-list --max-parents=0 HEAD | tail -1)
 protected_re='(^|/)(\.eslintrc[^/]*|eslint\.config\.[cm]?[jt]s|\.prettierrc[^/]*|prettier\.config\.[cm]?js|biome\.jsonc?|\.markdownlint[^/]*|\.stylelintrc[^/]*|stylelint\.config\.[cm]?[jt]s|\.dependency-cruiser\.c?js)$|^tooling/eslint/|^scripts/guard\.sh$|^\.githooks/'
 g8=0
@@ -66,7 +65,7 @@ while IFS= read -r f; do
   [ -z "$f" ] && continue
   printf '%s' "$f" | grep -qE "$protected_re" || continue
   git cat-file -e "$cfg_base:$f" 2>/dev/null || continue          # new file → allowed
-  if [ -n "$plan" ] && grep -E '^\- \*\*Files:\*\*' "$plan" | grep -qF "$f"; then continue; fi
+  if [ -n "$plan" ] && grep -E '^- \*\*(Files|Owns):\*\*|^\| *[0-9]+ *\|' "$plan" | grep -qF "$f"; then continue; fi
   [ $g8 -eq 0 ] && echo "✗ G8: protected config changed without being listed in the slice plan's Files (${plan:-no plan for branch $branch}):"
   echo "    $f"; g8=1; fail=1
 done < <( { git diff --name-only "$cfg_base"...HEAD 2>/dev/null; git diff --name-only HEAD 2>/dev/null; } | sort -u)

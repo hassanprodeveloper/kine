@@ -1,0 +1,4 @@
+# Append-only barrel files (only `export … from` lines) merge by union so parallel
+# tasks adding exports never conflict. docs/process/parallel-work.md, DL-22.
+packages/*/src/index.ts merge=union
+packages/schema/src/*/index.ts merge=union
