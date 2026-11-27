@@ -1,0 +1,61 @@
+{
+  "command": "claude -p 'Reply with OK' --output-format json --tools '' --max-turns 1",
+  "exitCode": 1,
+  "signal": null,
+  "timedOut": false,
+  "elapsedMs": 2489,
+  "configDirIsEmptyTemp": true,
+  "summary": {
+    "parsed": true,
+    "keys": [
+      "duration_api_ms",
+      "stop_reason",
+      "session_id",
+      "total_cost_usd",
+      "usage",
+      "modelUsage",
+      "permission_denials",
+      "terminal_reason",
+      "fast_mode_state",
+      "fast_mode_disabled_reason",
+      "subagent_stats",
+      "safety_stops",
+      "is_error",
+      "num_turns",
+      "subtype",
+      "api_error_status",
+      "result",
+      "type",
+      "duration_ms",
+      "uuid",
+      "queued_turn_count",
+      "result_index"
+    ],
+    "type": "result",
+    "subtype": "success",
+    "is_error": true,
+    "total_cost_usd": 0,
+    "usageKeys": [
+      "output_tokens_details",
+      "input_tokens",
+      "cache_creation_input_tokens",
+      "cache_read_input_tokens",
+      "output_tokens",
+      "server_tool_use",
+      "service_tier",
+      "cache_creation",
+      "inference_geo",
+      "iterations",
+      "speed",
+      "fallback_credit"
+    ],
+    "markers": [
+      "Not logged in"
+    ]
+  },
+  "result": "Not logged in · Please run /login",
+  "stderr": "",
+  "markers": [
+    "Not logged in"
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "command": "claude auth status",
+  "exitCode": 1,
+  "signal": null,
+  "timedOut": false,
+  "elapsedMs": 271,
+  "configDirIsEmptyTemp": true,
+  "stdoutJson": {
+    "loggedIn": false,
+    "authMethod": "none",
+    "apiProvider": "firstParty",
+    "analyticsDisabled": false,
+    "projectsDirectory": "<SPIKE_OUT>/cli/signed-out-<TMP>/projects",
+    "configDirectory": "<SPIKE_OUT>/cli/signed-out-<TMP>",
+    "loginExpiresAt": null,
+    "consoleProfileSignInOffered": true
+  },
+  "fields": [
+    "loggedIn",
+    "authMethod",
+    "apiProvider",
+    "analyticsDisabled",
+    "projectsDirectory",
+    "configDirectory",
+    "loginExpiresAt",
+    "consoleProfileSignInOffered"
+  ],
+  "stderr": "",
+  "markers": []
+}

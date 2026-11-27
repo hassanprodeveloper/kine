@@ -57,6 +57,7 @@ export function inheritedClaudeVarNames(base: NodeJS.ProcessEnv = process.env): 
 export function redact(text: string, opts: { home?: string; secrets?: string[] } = {}): string {
   let out = text;
   for (const s of opts.secrets ?? []) if (s.length >= 4) out = out.split(s).join('<SECRET>');
+  out = out.replace(/\S*?\/\.spike-out\/cli\/signed-out-[A-Za-z0-9]+/g, '<SPIKE_OUT>/cli/signed-out-<TMP>');
   const home = opts.home ?? homedir();
   if (home && home !== '/') out = out.split(home).join('<HOME>');
   out = out.replace(/https?:\/\/[^\s)'"<>]+/g, '<URL>');
@@ -99,4 +100,31 @@ export function spawnCapture(
     child.stdin.on('error', () => {});
     child.stdin.end(opts.stdin ?? '');
   });
+}
+
+/** S2.2: identity-bearing keys in `auth status` JSON (e-mail, org, account/user IDs) are masked; the rest is kept. */
+const IDENTITY_KEY = /email|org|account|user|uuid|subscription|plan|loginExpiresAt|(^|_)id$|Id$/i;
+export function redactAuthStatus(value: unknown, opts: { home?: string } = {}): Record<string, unknown> {
+  const walk = (v: unknown, key: string): unknown => {
+    if (Array.isArray(v)) return v.map((x) => walk(x, key));
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, k)]));
+    if (typeof v === 'string') return IDENTITY_KEY.test(key) ? '<REDACTED>' : redact(v, opts);
+    return v;
+  };
+  return walk(value, '') as Record<string, unknown>;
+}
+
+/** 08 §6 signed-out markers found in a text. */
+export const SIGNED_OUT_MARKERS = ['Not logged in', 'authentication_failed', 'OAuth session expired'] as const;
+export function findMarkers(text: string): string[] {
+  return SIGNED_OUT_MARKERS.filter((m) => text.includes(m));
+}
+
+/** Shape of a `claude -p --output-format json` result: key names and scalar fields only. */
+export function pingSummary(stdout: string): Record<string, unknown> {
+  let o: Record<string, unknown>;
+  try { o = JSON.parse(stdout); } catch { return { parsed: false }; }
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return { parsed: false };
+  const usage = o.usage && typeof o.usage === 'object' ? Object.keys(o.usage as object) : [];
+  return { parsed: true, keys: Object.keys(o), type: o.type, subtype: o.subtype, is_error: o.is_error, total_cost_usd: o.total_cost_usd, usageKeys: usage, markers: findMarkers(stdout) };
 }
