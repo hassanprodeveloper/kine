@@ -7,6 +7,7 @@ import {
   applySecurityHandlers,
   serveAppRequest,
 } from './security';
+import icon from '../../resources/icon.png?asset';
 import { resolveUserDataDir } from './user-data';
 
 const userData = resolveUserDataDir(process.env);
@@ -31,6 +32,7 @@ function createWindow(): void {
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
+    icon,
     webPreferences: {
       preload: path.join(import.meta.dirname, '../preload/index.cjs'),
       contextIsolation: true,
@@ -46,6 +48,7 @@ function createWindow(): void {
 }
 
 void app.whenReady().then(() => {
+  if (process.platform === 'darwin' && !app.isPackaged) app.dock?.setIcon(icon);
   registerAppProtocol();
   createWindow();
 });

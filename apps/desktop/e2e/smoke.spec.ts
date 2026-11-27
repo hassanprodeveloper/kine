@@ -39,6 +39,16 @@ test('opens one window showing the placeholder at app://kine/index.html', async 
   expect(page.url()).toBe('app://kine/index.html');
 });
 
+test('logo image loads under the CSP and favicon is served', async () => {
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector<HTMLImageElement>('img[alt="Kine"]')?.naturalWidth ?? 0))
+    .toBeGreaterThan(0);
+  const favicon = await app.evaluate(async ({ net }) => (await net.fetch('app://kine/favicon.svg')).status);
+  expect(favicon).toBe(200);
+  const win = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
+  expect(win).toBe(1);
+});
+
 test('KINE_USER_DATA overrides userData', async () => {
   const p = await app.evaluate(({ app: a }) => a.getPath('userData'));
   expect(fs.realpathSync(p)).toBe(fs.realpathSync(dataDir));
