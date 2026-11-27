@@ -96,6 +96,23 @@ jobs:
           actual="$(sha256sum "$ASSET" | awk '{print $1}')"
           [ -n "$expected" ] && [ "$expected" = "$actual" ]
           unzip -q "$ASSET" -d btbn
+      - name: Encoder presence record (absent encoder is visible, not a silent pass)
+        shell: bash
+        run: |
+          set -euo pipefail
+          FF="$(ls btbn/*/bin/ffmpeg.exe | head -1)"
+          "$FF" -hide_banner -encoders > encoders.txt
+          {
+            echo '{'
+            first=1
+            for e in prores_ks h264_mf hevc_mf libvpx-vp9; do
+              if grep -Eq "[[:space:]]$e[[:space:]]" encoders.txt; then v=present; else v=ABSENT; fi
+              [ $first = 1 ] || echo ','
+              first=0
+              printf '  "%s": "%s"' "$e" "$v"
+            done
+            echo; echo '}'
+          } | tee encoders-present.json
       - name: make-source and h264_mf proxy x3, then libvpx-vp9 if present
         shell: bash
         run: |
@@ -106,9 +123,22 @@ jobs:
           node spikes/media/proxy.ts make-source
           node spikes/media/proxy.ts proxy --encoder h264_mf --platform win32 | tee proxy-h264_mf.json
           node spikes/media/proxy.ts proxy --encoder libvpx-vp9 --platform win32 | tee proxy-libvpx-vp9.json
+      - name: S3.3 export encodes (prores_ks 422/422 HQ, hevc_mf); failures recorded, step continues
+        shell: bash
+        run: |
+          export KINE_SPIKE_FFMPEG="$(cd "$(dirname "$(ls btbn/*/bin/ffmpeg.exe | head -1)")" && pwd -W)/ffmpeg.exe"
+          export KINE_SPIKE_FFPROBE="$(dirname "$KINE_SPIKE_FFMPEG")/ffprobe.exe"
+          export KINE_SPIKE_OUT="$RUNNER_TEMP/spike-out"
+          for f in prores422 prores422hq hevc; do
+            node spikes/media/export.ts --format $f --platform win32 | tee export-$f.json || true
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: media-spike-windows
           path: |
+            encoders-present.json
             proxy-h264_mf.json
             proxy-libvpx-vp9.json
+            export-prores422.json
+            export-prores422hq.json
+            export-hevc.json

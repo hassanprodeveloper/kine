@@ -104,4 +104,13 @@ export function encoderList(): string {
   return execFileSync(ffmpegPath(), ['-hide_banner', '-encoders'], { encoding: 'utf8' });
 }
 
+export function hasEncoder(name: string, list: string = encoderList()): boolean {
+  return new RegExp(`\\s${name}\\s`).test(list);
+}
+
+/** Machine-readable "did not run" record so an absent encoder never looks like a pass. */
+export function notRunJson(what: string, reason: string): string {
+  return JSON.stringify({ status: 'NOT RUN', what, reason });
+}
+
 export { existsSync };
