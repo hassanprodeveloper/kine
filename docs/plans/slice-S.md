@@ -201,6 +201,9 @@ Answers from the parent (2026-11-27; no question remains OPEN):
 - Q-S-15 [B] (raised by reviews of Tasks S1.5/S1.7) The refs-source evidence helpers (`refsSource`/`refsEvidence` in `lib.ts`, S1.5) are not wired into `seedream.ts`'s refs-probe manifest, and `seedream.ts` is not in S1.6's Owns.
   → Task S1.6 additionally owns `spikes/byteplus/seedream.ts` (S1 track is sequential, no clash) and wires `refsLimit.source`/`strength` there; it also makes `assets.ts register` reuse a saved `groupId` instead of creating a new group on every rerun. Source: parent ruling 2026-11-27. Applies to: S1.6. Cost if wrong: none (spike code).
 
+- Q-S-16 [D] (owner, during Task S2.4) Run the 120-minute script set?
+  → No. The owner asked to skip the 120-minute script (2026-11-27). Remaining 120-min runs are NOT RUN ("skipped by owner"); completed ones are kept as evidence; the ≥95 % metric is computed over completed runs with per-script denominators; the PL-2 chunking decision is provisional if no 120-min run completed. Source: human 2026-11-27. Applies to: S2.4, S2.6.
+
 ## Tasks
 
 ### Task S1.1 — Seedance 2.5 create/get/list/delete round trip with a real key
