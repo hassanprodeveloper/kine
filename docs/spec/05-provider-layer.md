@@ -69,7 +69,7 @@ Decision: Gemini uses `generateContent`. Google describes it as "legacy" but "fu
 | `result_expired` | expired | never | card (take `lost`) |
 | `download_failed` | transient | auto | card |
 | `disk_full` | disk | after space is freed | app |
-| `cli_signed_out` / `cli_limit` / `cli_invalid_output` | llm | see [08](08-claude-cli.md) | LLM steps |
+| `llm_signed_out` / `llm_limit` / `llm_invalid_output` | llm | see [08](08-llm-backends.md) | LLM steps |
 | `locked` / `preflight_failed` | app | never | card |
 
 ### Provider code → ErrorCode
@@ -242,7 +242,7 @@ Rules are evaluated in `validate()` and live in the form, so the user sees a vio
 
 ## 5. ShotSpec
 
-Claude writes the structured shot fields ([08](08-claude-cli.md)); the user can edit them. Stored in `shot.spec_json`.
+Claude writes the structured shot fields ([08](08-llm-backends.md)); the user can edit them. Stored in `shot.spec_json`.
 
 ```ts
 ShotSpec = z.object({
@@ -364,7 +364,7 @@ Runs on `shot.preflight` (each time the form changes, debounced) and again just 
 | PF-DRAFT | `take.finalize` on a model with `draft.kind = none`, or the draft is past its `ttlDays` | block |
 | PF-DISK | Free disk > max(2 GB, expected output × 3) | block |
 
-Claude checks (DL-10) run only in autopilot or when the user presses **Check** (`shot.check`): film-context contradictions and content-filter risk. They return warnings with a suggested rewrite and never block ([08](08-claude-cli.md)).
+Claude checks (DL-10) run only in autopilot or when the user presses **Check** (`shot.check`): film-context contradictions and content-filter risk. They return warnings with a suggested rewrite and never block ([08](08-llm-backends.md)).
 
 ## 10. Draft → final
 

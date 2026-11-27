@@ -236,7 +236,7 @@ UNIQUE(kind, shot_id), UNIQUE(kind, look_id) where not deleted.
 ### Other project tables
 | Table | Columns (key) | Purpose |
 |---|---|---|
-| `llm_run` | id, node_id, step, status, input_hash, skills_json, cli_version, session_id, result_rel_path, error_json, cost_estimate_usd (CLI-reported estimate, labelled as such), started_at, finished_at, attempt | Every Claude call ([08](08-claude-cli.md)) |
+| `llm_run` | id, node_id, step, backend (`claude-cli`, …), backend_version, model, status, input_hash, skills_json, session_id, result_rel_path, error_json, cost_estimate_usd (CLI-reported estimate, labelled as such), started_at, finished_at, attempt | Every LLM call, any backend ([08](08-llm-backends.md)) |
 | `film_context_rev` | id, rel_path (`context/history/NNN.md`), source (`llm`\|`user`), created_at | film.md history |
 | `lesson` | id, take_id, text, status (`proposed`\|`approved`\|`dismissed`) | Lessons → film.md only when approved |
 | `skill_use` | id, owner_type (`take`\|`llm_run`), owner_id, skill_name, scope, version, sha256, mode (`rewrite`\|`append`\|`system`) | Provenance |

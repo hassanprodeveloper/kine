@@ -70,7 +70,13 @@ kine/
         domain/           pure rules: state machines, locking, chaining, preflight
         providers/        <provider>/client.ts, <provider>/models/*.ts, adapters
         tracker/          pollers, limiter, backoff, reconcile
-        llm/              claude runner, steps, context assembly
+        llm/              backend-agnostic LLM layer ([08](08-llm-backends.md))
+          steps/          step definitions (schemas, instructions, context builders)
+          runner.ts       llm_run, retries, validation, node states
+          registry.ts     LlmBackend registry + selection
+          backends/
+            claude-cli/   V1 backend (only one built)
+            <future>/     anthropic-api, codex-cli, openai-compatible, local
         media/            ffmpeg, proxies, frames, export, edl/fcpxml
         storage/          paths, atomic writes, download, cleanup, sidecars
         skills/
@@ -115,7 +121,7 @@ Toolchain decisions:
 | `Notifier.notify(event)` | host RPC → `new Notification()` | Also push to paired devices |
 | `Clock`, `Timers` | Node | fake in tests |
 | `Http` | undici | — |
-| `ProcessRunner` | `child_process.spawn` (claude, ffmpeg, ffprobe) | — |
+| `ProcessRunner` | `child_process.spawn` (LLM CLIs such as `claude`, ffmpeg, ffprobe) | — |
 | `FileSystem` | `node:fs` | — |
 | `Paths` | `{ userData, projectsRoot, resources, temp }` from main at fork | — |
 | `Transport` | MessagePort server | WebSocket server (V2) |

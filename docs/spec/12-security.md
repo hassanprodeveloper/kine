@@ -7,11 +7,11 @@ Baseline: Electron security checklist https://www.electronjs.org/docs/latest/tut
 | Asset | Threat | Mitigation |
 |---|---|---|
 | Provider keys, BytePlus AK/SK | Leak via renderer, logs, crash dumps, project files | safeStorage ciphertext in `app.db` only; decrypt in main; engine memory only; redaction (§5) |
-| Claude account | Kine reading/reusing credentials | Kine only runs the CLI; never opens credential files/keychain ([08](08-claude-cli.md)) |
+| Claude account | Kine reading/reusing credentials | Kine only runs the CLI; never opens credential files/keychain ([08](08-llm-backends.md)) |
 | Project files | Path traversal via `app-media://`, imports, zips | IDs only; resolved paths must be inside project root; zip-slip checks |
 | Renderer | XSS from script text / provider error messages / skill Markdown | strict CSP, sandbox, Markdown rendered with HTML disabled, no `dangerouslySetInnerHTML` |
 | User machine | Claude writing/executing | CLI tools limited to Read/Glob/Grep, `--disallowedTools` for write/exec/web/MCP, `dontAsk`, `--safe-mode` |
-| User's Claude account | Silent switch to pay-as-you-go via a stray shell `ANTHROPIC_API_KEY` | Stripped from the child env by default ([08 §3](08-claude-cli.md#3-environment)) |
+| User's Claude account | Silent switch to pay-as-you-go via a stray shell `ANTHROPIC_API_KEY` | Stripped from the child env by default ([08 §3](08-llm-backends.md#3-environment)) |
 | User machine | Shell injection via ffmpeg/CLI args | `spawn` with arg arrays, never `shell: true` |
 | Update channel | Malicious update | signed builds, electron-updater verifies signatures ([15](15-build-release.md)) |
 | Privacy | Data sent somewhere unexpected | no telemetry, crash uploads off; honest disclosure (§8) |
@@ -22,6 +22,7 @@ Baseline: Electron security checklist https://www.electronjs.org/docs/latest/tut
 |---|---|---|
 | API | **Async** `safeStorage.encryptStringAsync` / `decryptStringAsync` / `isAsyncEncryptionAvailable` (sync API is deprecated and removed in Electron 46) | https://www.electronjs.org/docs/latest/api/safe-storage |
 | Storage | Ciphertext `BLOB` in `app.db.credentials` (provider, kind); safeStorage stores nothing itself | same |
+| LLM backends | `claude-cli` (V1) stores no credentials. Future API-key backends store keys as `credentials(provider='llm:<id>')` under the same rules ([08](08-llm-backends.md#llm-backend-layer)) | — |
 | Kinds | `api_key` per provider (BytePlus, Kling, MiniMax, OpenAI, Google); BytePlus `access_key` + `secret_key` (asset library, DL-05) | — |
 | macOS | key protected by Keychain; signed app avoids re-prompts after updates | same |
 | Windows | DPAPI: protected from other users, **not from other apps running as the same user** — stated in onboarding and README | same |
@@ -91,7 +92,7 @@ CI asserts fuses with `npx @electron/fuses read --app <path>`.
 
 | Child | Rules |
 |---|---|
-| `claude` | `--tools "Read,Glob,Grep"` or `""`, `--disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Task,mcp__*"`, `--permission-mode dontAsk`, `--safe-mode --strict-mcp-config` (unless the user opts in to their config), cwd = project root, prompt via stdin (stream-json), `ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN` stripped, no secrets in prompt ([08](08-claude-cli.md#4-invocation)) |
+| `claude` | `--tools "Read,Glob,Grep"` or `""`, `--disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Task,mcp__*"`, `--permission-mode dontAsk`, `--safe-mode --strict-mcp-config` (unless the user opts in to their config), cwd = project root, prompt via stdin (stream-json), `ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN` stripped, no secrets in prompt ([08](08-llm-backends.md#4-invocation)) |
 | `ffmpeg` / `ffprobe` | bundled binary path only; `spawn(bin, argsArray)`; input/output paths resolved and checked inside project root or temp |
 | Terminal for login | runs only the fixed command `claude` |
 

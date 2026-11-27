@@ -42,7 +42,7 @@ A single failed request never switches the app offline (PRD).
 | Device offline | §1 | all submits, polls, downloads, Claude calls | browsing, review of downloaded takes, editing prompts/sheets, skills, export of local media | automatic after stable 5 s |
 | Provider unreachable | §1 per target | that provider's submits/polls/downloads | everything else | automatic |
 | Provider paused | `quota_exhausted`, `auth_invalid`, `permission_denied`, BytePlus `SetLimitExceeded` | that provider's new submits (`pause_reason='provider_paused'`) | polls + downloads of jobs already running (they may still finish) | user presses **Resume** → key re-tested → continue with next waiting card |
-| CLI | `cli_signed_out`, `cli_limit` | LLM steps (nodes `paused`) | generation of already-written prompts | user signs in → Recheck; limit: auto at parsed reset time, or Resume |
+| CLI | `llm_signed_out`, `llm_limit` | LLM steps (nodes `paused`) | generation of already-written prompts | user signs in → Recheck; limit: auto at parsed reset time, or Resume |
 | Disk | free space < 2 GB, or < 2 × expected size of next download | downloads + submits (`pause_reason='disk_full'`) | running provider jobs (picked up later) | after space freed (re-check every 30 s) or Resume; cleanup tool opens |
 
 ### LLM runs
@@ -93,11 +93,12 @@ No error popups for network loss. Home screen shows each project's `paused_reaso
 | `result_expired` | lost | no | 0 | — | `lost` | "Result link expired" | Regenerate |
 | `download_failed` | transient | yes | 5 | — | `downloading` | "Download failed — retrying" | Retry |
 | `disk_full` | resource | resumes | ∞ | app (downloads+submits) | `paused` (`disk_full`) | "Disk full" | free space / cleanup |
-| `cli_not_installed` | cli | no | 0 | LLM | node `failed` | "Claude Code not found" | install → Recheck |
-| `cli_signed_out` | cli | no | 0 | LLM | node `paused` | "Claude Code signed out" | sign in → Recheck |
-| `cli_limit` | cli | at reset time | — | LLM | node `paused` | "Claude usage limit · resets <time>" | wait / Resume |
-| `cli_invalid_output` | cli | 1 retry (PRD) | 1 | — | node `failed` | "Claude returned invalid output" | Retry |
-| `cli_failed` | cli | no | 0 | — | node `failed` | CLI message | Retry |
+| `llm_not_installed` | llm | no | 0 | LLM | node `failed` | "Claude Code not found" | install → Recheck |
+| `llm_signed_out` | llm | no | 0 | LLM | node `paused` | "Claude Code signed out" | sign in → Recheck |
+| `llm_limit` | llm | at reset time | — | LLM | node `paused` | "Claude usage limit · resets <time>" | wait / Resume |
+| `llm_invalid_output` | llm | 1 retry (PRD) | 1 | — | node `failed` | "Claude returned invalid output" | Retry |
+| `llm_failed` | llm | no | 0 | — | node `failed` | backend message | Retry |
+| `llm_capability_missing` | llm | no | 0 | — | step unavailable (node keeps prior state) | "Not supported by <backend>" (e.g. no vision) | switch backend / skip step |
 | `locked` | domain | no | 0 | — | command rejected | "Locked: <what>" | — |
 | `preflight_failed` | domain | no | 0 | — | `failed` (no cost) | list of issues | fix → Retry |
 | `dependency_blocked` | domain | when dependency clears | — | — | `waiting` (`blocked_chain`) | "Blocked by SH02 (needs approved final)" | approve previous shot |
@@ -161,7 +162,7 @@ Gemini legacy `generateContent` may still return gRPC-style `RESOURCE_EXHAUSTED`
 | Download failed | download_failed, result_expired |
 | Offline | network_unreachable |
 | Disk full | disk_full |
-| Claude Code CLI signed out / over limit | cli_signed_out, cli_limit |
+| Claude Code CLI signed out / over limit | llm_signed_out, llm_limit |
 | App quit or crash | recovery table ([07](07-generation-tracker.md#11-resume-after-restart)) |
 
 ## 4. Retry UX

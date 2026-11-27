@@ -15,7 +15,7 @@ This spec turns the PRD into buildable decisions. Where it differs from the PRD,
 | 05 | [05-provider-layer.md](05-provider-layer.md) | Provider clients, adapter interface, manifest schema, prompt formatter, pre-flight |
 | 06 | [06-model-manifests.md](06-model-manifests.md) | The 24 V1 model manifests, with sources |
 | 07 | [07-generation-tracker.md](07-generation-tracker.md) | Pollers, adaptive interval, batching, limiter, backoff, resume, unknown submits |
-| 08 | [08-claude-cli.md](08-claude-cli.md) | CLI detection, auth check, flags, per-step schemas, context assembly, draft review |
+| 08 | [08-llm-backends.md](08-llm-backends.md) | Pluggable LLM backend layer; Claude Code CLI backend (V1): detection, auth check, flags; per-step schemas, context assembly, draft review |
 | 09 | [09-offline-errors.md](09-offline-errors.md) | Connectivity, pause/resume, error taxonomy, retry UX |
 | 10 | [10-storage-media.md](10-storage-media.md) | Folder layout, naming, atomic download, sidecars, ffmpeg, MOV/ProRes, export, cleanup |
 | 11 | [11-skills.md](11-skills.md) | Agent Skills format, scopes, versioning, rewrite vs append-raw |
@@ -29,7 +29,7 @@ This spec turns the PRD into buildable decisions. Where it differs from the PRD,
 
 | ID | Topic | Decision | Replaces PRD text |
 |---|---|---|---|
-| DL-01 | Claude access | Kine runs the user's **existing, unmodified** `claude` CLI as installed and signed in on their machine. Kine has no login, no API key field for Anthropic, never injects auth env vars, never reads credentials. By default it strips inherited `ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN` and ignores the user's CLAUDE.md, skills, hooks and MCP servers (both opt-in). Invocation: stream-json in/out, Kine-generated session IDs, `--resume` only for the invalid-output retry ([08](08-claude-cli.md)). | — (confirms PRD) |
+| DL-01 | Claude access | Kine runs the user's **existing, unmodified** `claude` CLI as installed and signed in on their machine. Kine has no login, no API key field for Anthropic, never injects auth env vars, never reads credentials. By default it strips inherited `ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN` and ignores the user's CLAUDE.md, skills, hooks and MCP servers (both opt-in). Invocation: stream-json in/out, Kine-generated session IDs, `--resume` only for the invalid-output retry ([08](08-llm-backends.md)). | — (confirms PRD) |
 | DL-02 | Deprecated models | No deprecated or shut-down model ships. Dropped: `gpt-image-2` (shutdown 2027-02-10), `gemini-3-pro-image-preview`, `gemini-3.1-flash-image-preview` (shut down 2026-06-25), all Kling 2.x (`kling-v2-6`, `kling-v2-5-turbo`, `kling-v2-1`), `seedance-1-5-pro-251215`. | V1 models table |
 | DL-03 | Model list | **24 models**: 11 image + 13 video (see [06](06-model-manifests.md)). Added: `gemini-3-pro-image`, `gemini-3.1-flash-image`, `gemini-nano-banana-2.1`, `kling-4.0`, `kling-4.0-flash`, `kling-3.0-turbo`. | "25 models" |
 | DL-04 | Draft → final | Draft mode only where the model has a native draft (Seedance 2.5 today). Final is produced from the **detail overlay** ("Finalize") and references the draft task. Other models generate directly (no draft). | "draft … then final with same seed" |
@@ -49,6 +49,7 @@ This spec turns the PRD into buildable decisions. Where it differs from the PRD,
 | DL-18 | Window close | Closing the last window keeps the engine running in tray/menu bar while jobs are in flight; Quit asks if jobs are in flight. | — |
 | DL-19 | Button name | "Create videos" everywhere. | "Generate videos" |
 | DL-20 | Skills on sheets | Skill picker arrives with slice 7; earlier slices have an editable prompt only. | — |
+| DL-21 | LLM backends | LLM work runs through a **pluggable backend layer** ([08](08-llm-backends.md)). V1 builds one backend, `claude-cli`: the creator's own Claude **subscription** via their CLI, chosen for creators' budgets (flat plan, no per-token API bill). Anthropic API key, Codex CLI, OpenAI-compatible APIs and local models are designed-for backends added later without changing steps, canvas, schema or engine. In V1, API-key users can still run through their own CLI (`inheritAuthEnv`). | PRD "user's own Claude Code CLI" (generalized) |
 
 ## PRD issues found (all resolved above or in a file's open items)
 
@@ -63,7 +64,7 @@ This spec turns the PRD into buildable decisions. Where it differs from the PRD,
 | Contradiction | Skills on sheets (slice 2) vs skills slice 7 | DL-20 |
 | Contradiction | 500+ nodes perf target vs per-scene sub-canvases | Budget applies to busiest single canvas ([13](13-ui.md)) |
 | Contradiction | Main hosts engine vs UI speed first | DL-12 |
-| Contradiction | Recommended 10–20 s shots vs models capped at 10–15 s | `recommended = min(15, model.max)` ([08](08-claude-cli.md)) |
+| Contradiction | Recommended 10–20 s shots vs models capped at 10–15 s | `recommended = min(15, model.max)` ([08](08-llm-backends.md)) |
 | Docs conflict | Seedance draft "same seed"; real-person API; character library API | DL-04, DL-05, DL-06 |
 | Docs conflict | 4 dead/deprecated IDs, Kling 2.1 gone, Seedance 1.5 unlisted | DL-02, DL-03 |
 | Docs conflict | Providers "reject over limit" — BytePlus actually queues over concurrency | [07](07-generation-tracker.md) |
@@ -94,6 +95,7 @@ This spec turns the PRD into buildable decisions. Where it differs from the PRD,
 | Manifest | Data describing one model: capabilities, limits, params, rules. |
 | ShotSpec | Structured shot fields written by Claude; adapters format them into a model prompt. |
 | Engine | `packages/core` running headless in the utility process. |
+| LLM backend | A plug-in that runs LLM steps (`claude-cli` in V1; API, other CLIs or local models later). |
 
 ## Open items (global)
 

@@ -46,20 +46,25 @@
 | Request goldens | For each model manifest + representative params, the built request body must equal a golden JSON (catches param mix-ups between models, DL-07) |
 | Freshness | Fixtures carry `recordedAt`; CI warns when > 90 days old |
 
-## 5. Claude runner tests
+## 5. LLM layer tests
 
-Fake `claude` executable (`tooling/fake-claude`, Node script; `.cmd` shim on Windows) selected by `cli.setPath` in tests. Speaks stream-json (reads one user message on stdin, emits recorded NDJSON events from S2.7 fixtures) and honours `--session-id` / `--resume`. Emits recorded outputs by scenario env var:
+**Backend conformance suite** (`core/llm/backends/__conformance__`): every backend runs the same scenarios against a fake transport (fake CLI or fake HTTP): success with structured output, invalid→valid retry (via `continue` or fresh run per `capabilities.sessions`), auth missing, usage limit with reset, timeout, cancel, capability missing (`vision=false` step rejected with `llm_capability_missing`). The step runner is tested once against a `FakeBackend` (in-memory) so steps never depend on a real backend. A new backend is mergeable only when the suite passes.
+
+### `claude-cli` backend
+
+
+Fake `claude` executable (`tooling/fake-claude`, Node script; `.cmd` shim on Windows) selected by `llm.setPath` in tests. Speaks stream-json (reads one user message on stdin, emits recorded NDJSON events from S2.7 fixtures) and honours `--session-id` / `--resume`. Emits recorded outputs by scenario env var:
 
 | Scenario | Expected engine behavior |
 |---|---|
 | success with `structured_output` | run ok, zod-validated |
 | invalid then valid | one retry via `--resume <same session-id>`, success |
 | invalid twice | node `failed` with output attached |
-| `Not logged in` | LLM paused, `cli.status` signed_out |
+| `Not logged in` | LLM paused, `llm.status` signed_out |
 | usage limit with reset time | LLM paused with `resetAt` |
 | process crash / SIGKILL | node `interrupted` |
 | hang past timeout | killed, node `interrupted` |
-| argv assertions | flags exactly as [08](08-claude-cli.md); no secrets in argv/env additions |
+| argv assertions | flags exactly as [08](08-llm-backends.md); no secrets in argv/env additions |
 | env assertions | `ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN` absent by default, present only with `claude.inheritAuthEnv`; `CLAUDE_CONFIG_DIR` only when set |
 | user-config opt-in | `--safe-mode`/`--strict-mcp-config` absent only when `claude.inheritUserConfig` is on |
 

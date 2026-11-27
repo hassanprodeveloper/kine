@@ -65,7 +65,7 @@ Event = { seq: number, ts: number, type: EventType, entityId: string, data: unkn
 | `autopilot.updated` | scene id, stage, status | ✓ |
 | `provider.status` (app) | provider, state (`ok`\|`paused`), reason | ✓ |
 | `connectivity.changed` (app) | device online, per-target reachability | ✓ |
-| `cli.status` (app) | installed, version, auth (`signed_in`\|`signed_out`\|`limited`), resetAt | ✓ |
+| `llm.status` (app) | backend, installed, version, auth (`signed_in`\|`signed_out`\|`limited`\|`not_required`), authMethod, resetAt, isDefault | ✓ |
 | `notification.raised` | kind (`drafts_ready`, `export_done`, `paused`), title, body, target | ✓ |
 | `download.progress` | assetId, bytesDone, bytesTotal | volatile |
 | `llm.progress` | runId, phase | volatile |
@@ -78,7 +78,7 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 | Namespace | Commands |
 |---|---|
 | `app` | `settings.update`, `onboarding.complete` |
-| `cli` | `cli.detect`, `cli.test`, `cli.openLoginTerminal`, `cli.setPath` |
+| `llm` | `llm.detect {backend}`, `llm.test {backend}`, `llm.openLogin {backend}`, `llm.setPath {backend, path}`, `llm.setDefault {backend}`, `llm.updateSettings {backend, settings}` |
 | `provider` | `provider.saveKey`, `provider.testKey`, `provider.removeKey`, `provider.updateSettings`, `provider.resume` |
 | `project` | `project.create`, `project.open`, `project.close`, `project.rename`, `project.trash`, `project.import`, `project.exportFolder`, `project.relocate`, `project.resume` |
 | `idea` | `idea.update`, `idea.expand`, `idea.skip` |

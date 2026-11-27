@@ -39,7 +39,7 @@ flowchart LR
 
 | Slice | Hard dependencies (spec) | Unblocks |
 |---|---|---|
-| 1 | S1, S2, S3; [01](01-architecture.md)–[04](04-state-machines.md), [07](07-generation-tracker.md), [08](08-claude-cli.md), [10](10-storage-media.md) | everything |
+| 1 | S1, S2, S3; [01](01-architecture.md)–[04](04-state-machines.md), [07](07-generation-tracker.md), [08](08-llm-backends.md), [10](10-storage-media.md) | everything |
 | 2 | 1; identity strategy from S1 ([05](05-provider-layer.md#8-identity-registration)) | 3 |
 | 3 | 2 (auto-attached refs), [05](05-provider-layer.md), [09](09-offline-errors.md) | 5, 6, 7, 9 |
 | 4 | 1 (ffmpeg, assets) | 9 |
@@ -71,11 +71,11 @@ flowchart LR
 |---|---|---|---|---|---|
 | S2.1 | Find `claude` from a GUI-launched Electron app (mac + win) | `spikes/cli/detect.ts` | Resolves via login shell & known paths on both OS, ≤5 s | Manual on both OS | `chore(spike): resolve claude cli path from gui app` |
 | S2.2 | Auth status & failure outputs | `spikes/cli/auth.ts`, `docs/spikes/S2.md` | `claude auth status` JSON/exit codes for signed-in/out captured; `-p` output when signed out captured (fixtures) | Manual | `chore(spike): capture cli auth and error outputs` |
-| S2.3 | Flag combo works | `spikes/cli/run.ts` | Flag set from [08 §4](08-claude-cli.md#4-invocation) (stream-json in/out, `--session-id`, `--json-schema`, `--tools`, `--disallowedTools`, `dontAsk`, `--safe-mode --strict-mcp-config`, `--effort`, `--append-system-prompt-file`) returns `structured_output`; write attempt denied; stripped `ANTHROPIC_API_KEY` keeps subscription auth | Manual | `chore(spike): validate headless flag combination` |
+| S2.3 | Flag combo works | `spikes/cli/run.ts` | Flag set from [08 §4](08-llm-backends.md#4-invocation) (stream-json in/out, `--session-id`, `--json-schema`, `--tools`, `--disallowedTools`, `dontAsk`, `--safe-mode --strict-mcp-config`, `--effort`, `--append-system-prompt-file`) returns `structured_output`; write attempt denied; stripped `ANTHROPIC_API_KEY` keeps subscription auth | Manual | `chore(spike): validate headless flag combination` |
 | S2.4 | Scene extraction reliability | `spikes/cli/extract.ts`, 3 sample scripts | 5 runs × 3 scripts (5 min, 30 min, 120 min): ≥95 % schema-valid first try; no invented fields; latency recorded; chunking decision for long scripts | Manual | `chore(spike): measure scene extraction reliability` |
 | S2.5 | Image review via Read | `spikes/cli/review.ts` | Claude reads 4 frames + sheet from cwd; returns review schema | Manual | `chore(spike): test draft frame review` |
 | S2.7 | Stream, resume, config dir | `spikes/cli/stream.ts` | stream-json + `--json-schema` together OK (else fall back to `json`); `--resume <id>` retry turn works after a print run; `CLAUDE_CONFIG_DIR` passthrough works; stream event fixtures recorded | Manual | `chore(spike): verify stream-json sessions and resume` |
-| S2.6 | Set minimum CLI version | `docs/spikes/S2.md` | Min version stated in [08](08-claude-cli.md) | — | `docs(spike): set minimum claude cli version` |
+| S2.6 | Set minimum CLI version | `docs/spikes/S2.md` | Min version stated in [08](08-llm-backends.md) | — | `docs(spike): set minimum claude cli version` |
 
 ### S3 — ffmpeg & media protocol (3 days)
 
@@ -105,8 +105,8 @@ Onboarding (CLI check, BytePlus key, default models) → new project → paste s
 | 1.08 | Event log, seq, frames, replay | `core/events/*`, `schema/events.ts` | Events persisted with seq; frames ≤250 ms; `subscribe(afterSeq)` replays; `stream.reset` on compaction | unit (fake clock) | `feat(core): add resumable event stream` |
 | 1.09 | Renderer store + applyFrame | `desk/renderer/store/*` | One `set()` per frame; `app.snapshot` loaded | vitest store tests | `feat(desktop): add normalized store with frame apply` |
 | 1.10 | Host RPC + SecretVault | `desk/main/host-rpc.ts`, `desk/main/secret-vault.ts`, `core/host/*` | `safeStorage` async encrypt/decrypt; engine gets key via RPC; renderer cannot | unit (mock safeStorage) + e2e asserts no key in renderer | `feat(desktop): add secret vault over host rpc` |
-| 1.11 | CLI detection | `core/llm/detect.ts`, `schema/commands/cli.ts` | `cli.detect` finds binary + version (login-shell PATH, known paths, override) | unit with fake fs/process | `feat(core): detect claude cli` |
-| 1.12 | CLI auth check & test | `core/llm/auth.ts` | `cli.status` event: signed_in / signed_out / not_installed; never reads credential files | unit with fake `claude` script | `feat(core): check claude cli auth status` |
+| 1.11 | `LlmBackend` interface + registry; claude-cli `detect` | `core/llm/backend.ts`, `core/llm/registry.ts`, `core/llm/backends/claude-cli/detect.ts`, `schema/commands/llm.ts` | `llm.detect` finds binary + version (login-shell PATH, known paths, override) | unit with fake fs/process | `feat(core): add llm backend interface and detect claude cli` |
+| 1.12 | CLI auth check & test (claude-cli backend `checkAuth`/`test`) | `core/llm/backends/claude-cli/auth.ts` | `llm.status` event: signed_in / signed_out / not_installed; never reads credential files | unit with fake `claude` script | `feat(core): check claude cli auth status` |
 | 1.13 | Wizard: welcome + CLI step | `desk/renderer/onboarding/*` | Detected/signed-out/not-installed states; open-terminal button; Recheck; Skip | Playwright w/ fake claude | `feat(desktop): add onboarding cli step` |
 | 1.14 | BytePlus client + test key | `core/providers/byteplus/client.ts`, `errors.ts`, fixtures | `GET /api/v3/models` test; error mapper for 401/403/429 | contract tests (MockAgent) | `feat(core): add byteplus client with key test` |
 | 1.15 | Wizard: providers/models/storage/done | `desk/renderer/onboarding/*`, `core/app/settings.ts` | Key saved (last4 shown), Test; default models from unlocked manifests; projects folder + free space | Playwright | `feat(desktop): complete onboarding wizard` |
@@ -115,7 +115,8 @@ Onboarding (CLI check, BytePlus key, default models) → new project → paste s
 | 1.18 | Home screen | `desk/renderer/home/*` | List/create/open/rename/trash | Playwright | `feat(desktop): add projects home screen` |
 | 1.19 | Root canvas + node-first infra | `core/domain/node.ts`, `desk/renderer/canvas/*` | Nodes from DB; idem_key dedupe; positions persist | unit (dedupe) + Playwright | `feat(desktop): add root canvas with node-first creation` |
 | 1.20 | Script node: paste + approve/lock | `core/commands/script.ts`, `desk/renderer/nodes/ScriptNode.tsx` | `script/v001.md` written atomically; approve locks; edits rejected after | unit + Playwright | `feat: paste and approve script` |
-| 1.21 | Claude runner | `core/llm/runner.ts`, `core/llm/result.ts` | Spawns with flag set + env rules from [08](08-claude-cli.md) (strip API-key env, session UUID); parses stream-json; zod validate; retry once via `--resume`; `llm_run` rows; run folder with `events.ndjson` | unit with fake claude (ok, invalid→ok, signed out) | `feat(core): run claude cli steps with schema validation` |
+| 1.21 | Backend-agnostic step runner | `core/llm/runner.ts`, `core/llm/steps/`, `core/llm/backends/fake/` | Capability matching per [08](08-llm-backends.md#llm-backend-layer); runner does llm_run rows, zod validation, retry once, node states; no vendor code outside `backends/` (dep-cruiser rule) | unit with `FakeBackend` | `feat(core): run llm steps through backend interface` |
+| 1.21b | `claude-cli` backend | `core/llm/backends/claude-cli/*` | Flag set + env rules from [08](08-llm-backends.md) (strip API-key env, session UUID, stream-json); `continue` via `--resume`; passes conformance suite | conformance suite with fake claude (ok, invalid→ok, signed out, limit, timeout) | `feat(core): add claude code cli backend` |
 | 1.22 | `script.extract` (scenes) → scenes node | `core/llm/steps/script-extract.ts`, `schema/llm/script-extract.ts` | Approve → scenes node (preparing→working→ready); missing fields flagged; `context/film.md` v1 written | unit + fake claude | `feat: extract scenes from approved script` |
 | 1.23 | Scenes node UI | `desk/renderer/nodes/ScenesNode.tsx` | Edit/add/remove/reorder (fractional keys), approve; virtualized list | Playwright | `feat(desktop): edit and approve scene list` |
 | 1.24 | Create videos → shots sub-canvas | `core/commands/scene.ts`, `desk/renderer/canvas/SceneCanvas.tsx` | Shots node per scene (node-first); manual shot with prompt + duration | Playwright | `feat: open scene shots canvas with manual shot` |
@@ -158,7 +159,7 @@ Onboarding (CLI check, BytePlus key, default models) → new project → paste s
 |---|---|---|---|---|---|
 | 3.01 | ShotSpec schema + formatter (Seedance) | `schema/shotspec.ts`, `core/providers/format/*` | Deterministic prompt within maxChars; priority truncation; ref tokens | unit golden | `feat(core): format shot specs into model prompts` |
 | 3.02 | `scene.splitShots` step | `core/llm/steps/split-shots.ts` | Durations ≤ model max; recommended ≤15 s | unit fake claude | `feat: split scenes into shots with claude` |
-| 3.03 | `shot.writePrompts` step | `core/llm/steps/write-prompts.ts`, `core/llm/context.ts` | Per-call context assembly per [08](08-claude-cli.md); ShotSpec per shot | unit | `feat: write structured shot prompts` |
+| 3.03 | `shot.writePrompts` step | `core/llm/steps/write-prompts.ts`, `core/llm/context.ts` | Per-call context assembly per [08](08-llm-backends.md); ShotSpec per shot | unit | `feat: write structured shot prompts` |
 | 3.04 | Generation form from manifest | `desk/renderer/form/*` | Fields only from that model's params; rules errors inline; prefill order | vitest + Playwright | `feat(desktop): render generation form from manifest` |
 | 3.05 | Native draft + Finalize | `core/commands/take.ts`, `seedance.ts` | Draft 480p; Finalize in overlay (1080p/4k), expiry warning day 12, disabled after 14 | contract + unit | `feat: finalize seedance drafts from overlay` |
 | 3.06 | Takes history, select, approve, reject reasons | `core/commands/take.ts`, overlay | Take strip, arrow keys, compare side-by-side | Playwright | `feat: manage takes with approve and reject reasons` |

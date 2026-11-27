@@ -45,7 +45,7 @@ metadata:
 | App | `<userData>/skills/<name>/SKILL.md` | every project |
 | Project | `<project>/skills/<name>/SKILL.md` | that project; **overrides app skill with the same name** |
 
-Kine reads skills itself and injects their text: into `--append-system-prompt-file` for LLM steps, or into the prompt (rewrite/append). They are **not** loaded as Claude Code skills (the CLI runs with `--safe-mode`, [08](08-claude-cli.md#4-invocation)).
+Kine reads skills itself and injects their text: into `--append-system-prompt-file` for LLM steps, or into the prompt (rewrite/append). They are **not** loaded as Claude Code skills (the CLI runs with `--safe-mode`, [08](08-llm-backends.md#4-invocation)).
 
 ## 3. Versioning
 
