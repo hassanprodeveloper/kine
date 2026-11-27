@@ -1,0 +1,121 @@
+# 12 — Security
+
+Baseline: Electron security checklist https://www.electronjs.org/docs/latest/tutorial/security
+
+## 1. Threat model
+
+| Asset | Threat | Mitigation |
+|---|---|---|
+| Provider keys, BytePlus AK/SK | Leak via renderer, logs, crash dumps, project files | safeStorage ciphertext in `app.db` only; decrypt in main; engine memory only; redaction (§5) |
+| Claude account | Kine reading/reusing credentials | Kine only runs the CLI; never opens credential files/keychain ([08](08-claude-cli.md)) |
+| Project files | Path traversal via `app-media://`, imports, zips | IDs only; resolved paths must be inside project root; zip-slip checks |
+| Renderer | XSS from script text / provider error messages / skill Markdown | strict CSP, sandbox, Markdown rendered with HTML disabled, no `dangerouslySetInnerHTML` |
+| User machine | Claude writing/executing | CLI tools limited to Read/Glob/Grep, `dontAsk`, `--safe-mode` |
+| User machine | Shell injection via ffmpeg/CLI args | `spawn` with arg arrays, never `shell: true` |
+| Update channel | Malicious update | signed builds, electron-updater verifies signatures ([15](15-build-release.md)) |
+| Privacy | Data sent somewhere unexpected | no telemetry, crash uploads off; honest disclosure (§8) |
+
+## 2. Keys
+
+| Rule | Decision | Source |
+|---|---|---|
+| API | **Async** `safeStorage.encryptStringAsync` / `decryptStringAsync` / `isAsyncEncryptionAvailable` (sync API is deprecated and removed in Electron 46) | https://www.electronjs.org/docs/latest/api/safe-storage |
+| Storage | Ciphertext `BLOB` in `app.db.credentials` (provider, kind); safeStorage stores nothing itself | same |
+| Kinds | `api_key` per provider (BytePlus, Kling, MiniMax, OpenAI, Google); BytePlus `access_key` + `secret_key` (asset library, DL-05) | — |
+| macOS | key protected by Keychain; signed app avoids re-prompts after updates | same |
+| Windows | DPAPI: protected from other users, **not from other apps running as the same user** — stated in onboarding and README | same |
+| Unavailable | `isAsyncEncryptionAvailable()` false → refuse to save keys (no plaintext fallback) | — |
+| Flow | engine → host RPC `secrets.get(provider, kind)` → main decrypts → value over `parentPort` → engine in-memory cache per session; cleared on `provider.removeKey` | — |
+| Renderer | never receives a key; sees `last4`, `status`, `tested_at` only | — |
+| Re-encrypt | `decryptStringAsync` returns `shouldReEncrypt` → re-encrypt and store | same |
+| Never written to | project folders, sidecars, events, logs, crash reports, `context/runs/` | — |
+
+## 3. Renderer isolation
+
+| Setting | Value |
+|---|---|
+| `contextIsolation` | true |
+| `sandbox` | true |
+| `nodeIntegration` / `nodeIntegrationInWorker` | false |
+| `webSecurity` | true |
+| `allowRunningInsecureContent` | false |
+| Remote content | none; renderer loads only bundled files (`app://` or `file` from asar in prod, dev server only in dev builds) |
+| Preload surface | `window.kine.post / onMessage / onPortReset` only ([03](03-api-contract.md#6-typed-ipc-bridge-desktop-transport)) |
+| New windows | `setWindowOpenHandler(() => ({action:'deny'}))`; links go through `shell.openExternal` with allowlist: `https:` only, hosts in a fixed list (provider consoles, Anthropic docs, GitHub) |
+| Navigation | `will-navigate` / `will-redirect` → `preventDefault` unless same app origin |
+| Permissions | `session.setPermissionRequestHandler`: deny all; allow `media` with `mediaTypes=['audio']` from app origin (voice recording, slice 5) |
+| Port handoff | main hands the engine `MessagePort` only to windows whose `webContents.getURL()` is the app origin; validate `event.senderFrame` on every `ipcMain` handler |
+| Markdown | `react-markdown` with raw HTML disabled; provider messages rendered as text |
+
+CSP (meta tag + response header in prod):
+
+```
+default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
+img-src 'self' app-media: data: blob:; media-src 'self' app-media: blob:;
+connect-src 'self'; font-src 'self'; object-src 'none'; frame-src 'none';
+base-uri 'none'; form-action 'none'
+```
+
+`style-src 'unsafe-inline'` is required by React Flow/inline style libs; scripts stay strict. `file:` is not allowed anywhere (V2-4).
+
+## 4. Fuses
+
+Flipped at package time with `@electron/fuses` (https://www.electronjs.org/docs/latest/tutorial/fuses).
+
+| Fuse | Release | Note |
+|---|---|---|
+| `RunAsNode` | off | utilityProcess replaces `fork` |
+| `EnableNodeOptionsEnvironmentVariable` | off | |
+| `EnableNodeCliInspectArguments` | off | Playwright launch needs it **on** → e2e runs against a separate test build with this fuse on (https://playwright.dev/docs/api/class-electron) |
+| `OnlyLoadAppFromAsar` | on | |
+| `EnableEmbeddedAsarIntegrityValidation` | on | macOS + Windows only |
+| `EnableCookieEncryption` | on | |
+| `GrantFileProtocolExtraPrivileges` | off | app uses `app-media://`, not `file:` |
+| `LoadBrowserProcessSpecificV8Snapshot` | off (default) | |
+
+CI asserts fuses with `npx @electron/fuses read --app <path>`.
+
+## 5. Logs and crash reports
+
+| Rule | Decision |
+|---|---|
+| Logger | `pino` in engine and main; files in `<userData>/logs/`, rotated 10 × 10 MB |
+| Redaction paths | `*.authorization`, `*.Authorization`, `*.apiKey`, `*.api_key`, `*.key`, `*.secret`, `*.token`, `*.accessKey`, `*.secretKey`, `headers.*`, `*.b64_json`, `*.image_url.url` |
+| Value scrubber | every decrypted secret registered in a scrubber set; any log string containing it is replaced with `***<last4>` |
+| Payloads | data URIs and base64 truncated to 64 chars; prompts logged at `debug` only, never with images; provider raw responses logged only with redaction and size cap 8 KB |
+| Crash reports | `crashReporter.start({ uploadToServer: false })` — minidumps local only; "Open crash folder" in Settings; nothing reaches us |
+| Telemetry | none |
+
+## 6. Process sandboxing
+
+| Child | Rules |
+|---|---|
+| `claude` | `--tools "Read,Glob,Grep"` or `""`, `--permission-mode dontAsk`, `--safe-mode`, cwd = project root, prompt via stdin, no secrets in prompt ([08](08-claude-cli.md#4-invocation)) |
+| `ffmpeg` / `ffprobe` | bundled binary path only; `spawn(bin, argsArray)`; input/output paths resolved and checked inside project root or temp |
+| Terminal for login | runs only the fixed command `claude` |
+
+## 7. File and import safety
+
+| Surface | Check |
+|---|---|
+| `app-media://` | asset ID lookup only; resolved path must be inside project root (`path.relative` not starting with `..`, no symlink escape via `fs.realpath`) |
+| Skill zip import | zip-slip, size and file-count caps ([11](11-skills.md#4-skill-manager-settings--skills)) |
+| Project import | open read-only first; validate `project.db` schema version and that every `rel_path` is relative and inside root; reject absolute paths |
+| Media import | copy into project (never reference external paths); probe with ffprobe before accepting |
+| Downloads | only from URLs returned by the provider API for that job; HTTPS required |
+
+## 8. Data honesty (onboarding + README text)
+
+| Destination | What is sent | When |
+|---|---|---|
+| Image/video providers (BytePlus, Kling, MiniMax, OpenAI, Google) | prompts, reference images/videos/audio, settings | each generation / identity registration |
+| Anthropic (through the user's own Claude Code CLI and their account) | script text, film context, shot specs, skills, sheet images and draft frames read by Claude | each LLM step |
+| Kine authors | **nothing** — no server, no telemetry, no crash uploads | never |
+
+## Open items
+
+| # | Item |
+|---|---|
+| SEC-1 | Confirm React Flow v13 works without `style-src 'unsafe-inline'` (would allow dropping it). |
+| SEC-2 | Linux is out of V1; if added, `safeStorage` `basic_text` backend must block key saving. |
+| SEC-3 | Windows same-user DPAPI exposure — consider an optional app passphrase later. |
