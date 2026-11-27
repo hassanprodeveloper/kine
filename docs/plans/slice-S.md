@@ -204,6 +204,9 @@ Answers from the parent (2026-11-27; no question remains OPEN):
 - Q-S-16 [D] (owner, during Task S2.4) Run the 120-minute script set?
   → No. The owner asked to skip the 120-minute script (2026-11-27). Remaining 120-min runs are NOT RUN ("skipped by owner"); completed ones are kept as evidence; the ≥95 % metric is computed over completed runs with per-script denominators; the PL-2 chunking decision is provisional if no 120-min run completed. Source: human 2026-11-27. Applies to: S2.4, S2.6.
 
+- Q-S-17 [D] (owner, during Task S2.4) Which live Claude CLI runs remain in Phase 0?
+  → None. The owner asked to skip all remaining live `claude -p` runs (2026-11-27; supersedes Q-S-16's scope). S2.4 keeps only runs already completed; S2.5 and S2.7 write their scripts, unit tests and `--dry-run` output (exact argv, stdin line, expected events) but every live run is NOT RUN ("skipped by owner, Q-S-17") with the exact command to run later; S2.6 sets the minimum CLI version from evidence already gathered (S2.1–S2.3 on 2.1.330) plus documented version notes, and lists the unexercised S2.5/S2.7 facts (image Read review, stream-json+`--json-schema` in a resumed turn, `--resume` retry, `CLAUDE_CONFIG_DIR` passthrough) as UNVERIFIED with a re-run task. Source: human 2026-11-27. Applies to: S2.4, S2.5, S2.7, S2.6.
+
 ## Tasks
 
 ### Task S1.1 — Seedance 2.5 create/get/list/delete round trip with a real key
