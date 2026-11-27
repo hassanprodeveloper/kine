@@ -1,0 +1,262 @@
+# Delivery plan — Kine V1
+
+Spikes first, then the PRD roadmap slices in order (1 → 9). Slice 10 (editor) is v1.1 and not planned here.
+
+## Rules
+
+| Rule | Detail |
+|---|---|
+| Vertical slices | Each slice ends with a working end-to-end feature in the desktop app. One slice at a time. |
+| Atomic tasks | Each task = one commit (Conventional Commits). `pnpm turbo run lint typecheck test build` green after every task; e2e green at slice end. |
+| Unfinished UI | Lands behind `settings.dev.flags.<flag>` until the slice's last task flips it on. Flags removed by the end of the slice. |
+| Definition of done (slice) | All tasks committed · slice e2e passes on macOS + Windows CI · open items of touched spec files updated · one Traject task logged. |
+| Task IDs | `S1.3` (spike), `1.07` (slice.task). Files are paths from repo root; `core/` = `packages/core/src/`, `schema/` = `packages/schema/src/`, `desk/` = `apps/desktop/src/`. |
+
+## Dependency graph & critical path
+
+```mermaid
+flowchart LR
+  S1[S1 BytePlus spike]:::crit --> SL1
+  S2[S2 Claude CLI spike]:::crit --> SL1
+  S3[S3 ffmpeg/protocol spike]:::crit --> SL1
+  SL1[1 Thin path]:::crit --> SL2[2 Characters & identity]:::crit
+  SL2 --> SL3[3 Shot planning]:::crit
+  SL1 --> SL4[4 MOV & export]
+  SL3 --> SL5[5 Voices]
+  SL3 --> SL6[6 Keyframes & continuity]:::crit
+  SL3 --> SL7[7 Skills]
+  SL1 --> SL8[8 Idea node]
+  SL6 --> SL9[9 More models + release hardening]:::crit
+  SL7 --> SL9
+  SL4 --> SL9
+  SL5 --> SL9
+  SL8 --> SL9
+  SL9 --> REL([v1.0 release]):::crit
+  classDef crit fill:#fde2e2,stroke:#c0392b,stroke-width:2px
+```
+
+**Critical path:** S1 ∥ S2 ∥ S3 → 1 → 2 → 3 → 6 → 9 → release. Slices 4, 5, 7, 8 have slack but are still built in roadmap order (one slice at a time); their dependencies above show what they need, not when they run.
+
+| Slice | Hard dependencies (spec) | Unblocks |
+|---|---|---|
+| 1 | S1, S2, S3; [01](01-architecture.md)–[04](04-state-machines.md), [07](07-generation-tracker.md), [08](08-claude-cli.md), [10](10-storage-media.md) | everything |
+| 2 | 1; identity strategy from S1 ([05](05-provider-layer.md#8-identity-registration)) | 3 |
+| 3 | 2 (auto-attached refs), [05](05-provider-layer.md), [09](09-offline-errors.md) | 5, 6, 7, 9 |
+| 4 | 1 (ffmpeg, assets) | 9 |
+| 5 | 3 (ShotSpec dialogue, Seedance 2.5 audio refs) | 9 |
+| 6 | 3 (draft/final, approvals) | 9 |
+| 7 | 3 (rewrite path in form) | 9 |
+| 8 | 1 (CLI runner) | 9 |
+| 9 | 3–8 (manifests/forms stable) | release |
+
+---
+
+## Spikes (timeboxed; output = `docs/spikes/<id>.md` with findings + recorded fixtures; throwaway code under `spikes/`, never imported by app)
+
+### S1 — BytePlus ModelArk (3 days)
+
+| ID | Goal | Files | Acceptance | Test | Commit |
+|---|---|---|---|---|---|
+| S1.1 | Seedance 2.5 create/get/list/delete round trip with a real key | `spikes/byteplus/seedance.ts`, `docs/spikes/S1.md` | Task reaches `succeeded`; video downloaded; statuses & `usage` recorded | Manual run; fixtures saved redacted to `spikes/byteplus/fixtures/` | `chore(spike): exercise seedance task lifecycle` |
+| S1.2 | Draft → final flow | same | Draft 480p → final 1080p via `draft_task`; resending seed errors as documented; `draft_task_id` + expiry fields captured | Manual | `chore(spike): verify seedance draft to final flow` |
+| S1.3 | Reconcile lost submit via list | same | Document list item fields; decide match heuristic (created_at window + params) works on 10 tasks | Manual script | `chore(spike): test seedance list reconciliation` |
+| S1.4 | Seed on 2.x honoured? | same | Two runs same seed compared (frame hash) → set manifest `seed.supported` | Manual | `chore(spike): check seed support on seedance 2.x` |
+| S1.5 | Asset library with AK/SK | `spikes/byteplus/assets.ts` | Signed `CreateAssetGroup`/`CreateAsset` (from Seedream output URL)/`GetAsset`→`Active`; `asset://` accepted by Seedance; error shape without Advanced Creation Rights recorded | Manual | `chore(spike): register ai character in asset library` |
+| S1.6 | Uploaded-sheet path (G-4) | same | Decide: (a) trusted-output route (unedited Seedream output, base64) accepted? (b) needs public URL? Result written into [05](05-provider-layer.md#8-identity-registration) open items | Manual | `docs(spike): record identity registration findings` |
+| S1.7 | Seedream sync generation | `spikes/byteplus/seedream.ts` | Sizes, `watermark:false`, b64 vs url, refs ≤10, `usage` fields confirmed | Manual | `chore(spike): exercise seedream generation` |
+
+### S2 — Claude Code CLI (2 days)
+
+| ID | Goal | Files | Acceptance | Test | Commit |
+|---|---|---|---|---|---|
+| S2.1 | Find `claude` from a GUI-launched Electron app (mac + win) | `spikes/cli/detect.ts` | Resolves via login shell & known paths on both OS, ≤5 s | Manual on both OS | `chore(spike): resolve claude cli path from gui app` |
+| S2.2 | Auth status & failure outputs | `spikes/cli/auth.ts`, `docs/spikes/S2.md` | `claude auth status` JSON/exit codes for signed-in/out captured; `-p` output when signed out captured (fixtures) | Manual | `chore(spike): capture cli auth and error outputs` |
+| S2.3 | Flag combo works | `spikes/cli/run.ts` | `-p --output-format json --json-schema --tools … --permission-mode dontAsk --safe-mode --no-session-persistence --append-system-prompt-file` returns `structured_output`; write attempt denied | Manual | `chore(spike): validate headless flag combination` |
+| S2.4 | Scene extraction reliability | `spikes/cli/extract.ts`, 3 sample scripts | 5 runs × 3 scripts (5 min, 30 min, 120 min): ≥95 % schema-valid first try; no invented fields; latency recorded; chunking decision for long scripts | Manual | `chore(spike): measure scene extraction reliability` |
+| S2.5 | Image review via Read | `spikes/cli/review.ts` | Claude reads 4 frames + sheet from cwd; returns review schema | Manual | `chore(spike): test draft frame review` |
+| S2.6 | Set minimum CLI version | `docs/spikes/S2.md` | Min version stated in [08](08-claude-cli.md) | — | `docs(spike): set minimum claude cli version` |
+
+### S3 — ffmpeg & media protocol (3 days)
+
+| ID | Goal | Files | Acceptance | Test | Commit |
+|---|---|---|---|---|---|
+| S3.1 | LGPL ffmpeg builds | `tooling/ffmpeg/build-mac.sh`, `.github/workflows/ffmpeg.yml` | mac arm64 + x64 LGPL (no gpl/nonfree) with videotoolbox, prores_ks, libvpx?; win BtbN `lgpl-shared`; `ffmpeg -buildconf` attached | CI job artifacts | `build(ffmpeg): add lgpl build workflow` |
+| S3.2 | ProRes MOV → H.264 proxy (HW) | `spikes/media/proxy.ts` | 1 min ProRes 422 HQ → proxy on mac (videotoolbox) & win (mf); timing recorded; fallback encoder decided | Manual both OS | `chore(spike): transcode prores to proxy` |
+| S3.3 | Export encodes | same | prores_ks 422/HQ MOV plays in QuickTime/Resolve; H.265 HW mp4 plays | Manual | `chore(spike): verify prores and hevc export` |
+| S3.4 | `app-media://` range playback | `spikes/protocol/` | `<video>` seeks instantly on a 2 GB file via 206 responses in Electron 45 | Manual | `chore(spike): stream media over custom protocol` |
+| S3.5 | Sign/notarize with bundled ffmpeg | `spikes/package/` | Notarized dmg with ffmpeg dylibs launches on clean mac | Manual | `chore(spike): notarize app with bundled ffmpeg` |
+
+---
+
+## Slice 1 — Thin path
+
+Onboarding (CLI check, BytePlus key, default models) → new project → paste script → `claude -p` extracts scenes → open one scene → one shot with a manual prompt → Seedance 2.5 → take downloaded → proxy plays on the canvas.
+
+| ID | Goal | Files | Acceptance | Test | Commit |
+|---|---|---|---|---|---|
+| 1.01 | Monorepo scaffold | `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json`, `tooling/eslint/` | `pnpm i && pnpm turbo run lint typecheck test build` green with empty packages | CI smoke | `chore: scaffold pnpm turbo monorepo` |
+| 1.02 | CI pipeline | `.github/workflows/ci.yml` | lint/typecheck/unit on ubuntu; build on macos-14 + windows | CI run | `ci: add lint typecheck test build workflow` |
+| 1.03 | Schema package base | `schema/envelope.ts`, `schema/errors.ts`, `schema/ids.ts` | Envelope + KineError zod types exported | vitest round-trip | `feat(schema): add envelope and error types` |
+| 1.04 | Core package base + boundaries | `core/index.ts`, `.dependency-cruiser.cjs` | Importing `electron` in core fails CI | dep-cruiser test | `feat(core): add engine entry and import boundaries` |
+| 1.05 | Electron shell, secure defaults | `desk/main/index.ts`, `desk/preload/index.ts`, `desk/renderer/main.tsx`, `apps/desktop/electron.vite.config.ts` | Window opens; contextIsolation/sandbox/CSP per [12](12-security.md); nav + window-open blocked | Playwright smoke launch | `feat(desktop): add secure electron shell` |
+| 1.06 | Engine utilityProcess + port broker | `desk/main/engine-supervisor.ts`, `desk/engine/index.ts`, `schema/client.ts` | Renderer `KineClient.query('app.ping')` answered by engine; restart on crash | e2e ping; unit for client correlation | `feat(desktop): host engine in utility process` |
+| 1.07 | app.db + migrations runner | `core/app/db.ts`, `core/app/schema.ts`, `migrations/app/0000_*.sql` | Engine creates/migrates app.db at start | unit with temp dir | `feat(core): add app database and migrations` |
+| 1.08 | Event log, seq, frames, replay | `core/events/*`, `schema/events.ts` | Events persisted with seq; frames ≤250 ms; `subscribe(afterSeq)` replays; `stream.reset` on compaction | unit (fake clock) | `feat(core): add resumable event stream` |
+| 1.09 | Renderer store + applyFrame | `desk/renderer/store/*` | One `set()` per frame; `app.snapshot` loaded | vitest store tests | `feat(desktop): add normalized store with frame apply` |
+| 1.10 | Host RPC + SecretVault | `desk/main/host-rpc.ts`, `desk/main/secret-vault.ts`, `core/host/*` | `safeStorage` async encrypt/decrypt; engine gets key via RPC; renderer cannot | unit (mock safeStorage) + e2e asserts no key in renderer | `feat(desktop): add secret vault over host rpc` |
+| 1.11 | CLI detection | `core/llm/detect.ts`, `schema/commands/cli.ts` | `cli.detect` finds binary + version (login-shell PATH, known paths, override) | unit with fake fs/process | `feat(core): detect claude cli` |
+| 1.12 | CLI auth check & test | `core/llm/auth.ts` | `cli.status` event: signed_in / signed_out / not_installed; never reads credential files | unit with fake `claude` script | `feat(core): check claude cli auth status` |
+| 1.13 | Wizard: welcome + CLI step | `desk/renderer/onboarding/*` | Detected/signed-out/not-installed states; open-terminal button; Recheck; Skip | Playwright w/ fake claude | `feat(desktop): add onboarding cli step` |
+| 1.14 | BytePlus client + test key | `core/providers/byteplus/client.ts`, `errors.ts`, fixtures | `GET /api/v3/models` test; error mapper for 401/403/429 | contract tests (MockAgent) | `feat(core): add byteplus client with key test` |
+| 1.15 | Wizard: providers/models/storage/done | `desk/renderer/onboarding/*`, `core/app/settings.ts` | Key saved (last4 shown), Test; default models from unlocked manifests; projects folder + free space | Playwright | `feat(desktop): complete onboarding wizard` |
+| 1.16 | Manifest schema + Seedance 2.5 manifest | `schema/manifest.ts`, `core/providers/byteplus/models/seedance-2-5.ts`, `core/catalog.ts` | `catalog.models` returns it; rules DSL validates | unit | `feat(core): add model manifest schema and seedance 2.5` |
+| 1.17 | Project create/open + folder + lock | `core/project/*`, `migrations/project/0000_*.sql` | Folder tree created; `.kine/lock` heartbeat; second open blocked | unit + temp dirs | `feat(core): create and open projects with lock file` |
+| 1.18 | Home screen | `desk/renderer/home/*` | List/create/open/rename/trash | Playwright | `feat(desktop): add projects home screen` |
+| 1.19 | Root canvas + node-first infra | `core/domain/node.ts`, `desk/renderer/canvas/*` | Nodes from DB; idem_key dedupe; positions persist | unit (dedupe) + Playwright | `feat(desktop): add root canvas with node-first creation` |
+| 1.20 | Script node: paste + approve/lock | `core/commands/script.ts`, `desk/renderer/nodes/ScriptNode.tsx` | `script/v001.md` written atomically; approve locks; edits rejected after | unit + Playwright | `feat: paste and approve script` |
+| 1.21 | Claude runner | `core/llm/runner.ts`, `core/llm/result.ts` | Spawns with flag set from [08](08-claude-cli.md); parses result; zod validate; retry once; `llm_run` rows; run folder | unit with fake claude (ok, invalid→ok, signed out) | `feat(core): run claude cli steps with schema validation` |
+| 1.22 | `script.extract` (scenes) → scenes node | `core/llm/steps/script-extract.ts`, `schema/llm/script-extract.ts` | Approve → scenes node (preparing→working→ready); missing fields flagged; `context/film.md` v1 written | unit + fake claude | `feat: extract scenes from approved script` |
+| 1.23 | Scenes node UI | `desk/renderer/nodes/ScenesNode.tsx` | Edit/add/remove/reorder (fractional keys), approve; virtualized list | Playwright | `feat(desktop): edit and approve scene list` |
+| 1.24 | Create videos → shots sub-canvas | `core/commands/scene.ts`, `desk/renderer/canvas/SceneCanvas.tsx` | Shots node per scene (node-first); manual shot with prompt + duration | Playwright | `feat: open scene shots canvas with manual shot` |
+| 1.25 | card.generate → take/attempt/job | `core/commands/card.ts`, `core/domain/attempt.ts` | Rows committed before submit; attempt `waiting` | unit transitions | `feat(core): create takes and attempts for generation` |
+| 1.26 | Seedance adapter submit | `core/providers/byteplus/seedance.ts` | Payload golden JSON for text-only shot; job saved with idem_key before HTTP | contract tests | `feat(core): submit seedance 2.5 jobs` |
+| 1.27 | Limiter + BytePlus poller | `core/tracker/*` | Concurrency per account tier; adaptive interval; coalesced updates | unit fake clock | `feat(core): poll byteplus jobs adaptively` |
+| 1.28 | Atomic download | `core/storage/download.ts` | `.part` → verify → rename; asset ready; retry | unit with MockAgent | `feat(core): download results atomically` |
+| 1.29 | ffmpeg runner + proxy + poster | `core/media/ffmpeg.ts`, `core/media/proxy.ts`, `apps/desktop/resources/ffmpeg/*` | Proxy + poster for take; bounded queue | integration with lavfi test media | `feat(core): create proxies and posters` |
+| 1.30 | `app-media://` with Range | `desk/main/media-protocol.ts` | 206 seeks; 404/403 rules; no paths leaked | unit (handler) + e2e video seek | `feat(desktop): serve media by id with range support` |
+| 1.31 | Shot card UI | `desk/renderer/nodes/ShotCardNode.tsx` | Badge from attempt state; elapsed; poster; hover plays proxy muted; ≤4 players | Playwright | `feat(desktop): show shot card status and preview` |
+| 1.32 | Minimal detail overlay | `desk/renderer/overlay/*` | Large player, prompt, model, timing, provider job id, Reveal | Playwright | `feat(desktop): add take detail overlay` |
+| 1.33 | Errors + Retry + restart resume | `core/tracker/recover.ts`, `core/providers/byteplus/errors.ts` | Card failed with reason; Retry new attempt; relaunch resumes polling; submitting→unknown (manual confirm) | unit + e2e kill engine mid-job | `feat: retry failed generations and resume after restart` |
+| 1.34 | Seeded perf project + perf CI (baseline) | `tooling/seed/*`, `apps/desktop/e2e/perf/*` | 2-hour seed generated; 500-node canvas pan FPS & single-card re-render measured; budgets from [13](13-ui.md) enforced as warnings | CI perf job | `test(perf): add seeded two-hour project and canvas budget` |
+| 1.35 | Package + sign + notarize in CI | `apps/desktop/electron-builder.yml`, `.github/workflows/release.yml` | Signed/notarized mac dmg+zip, signed win NSIS (skipped when secrets absent) | CI artifacts | `build: package signed desktop builds` |
+| 1.36 | Thin-path e2e + flag flip | `apps/desktop/e2e/thin-path.spec.ts` | Full path with fake provider + fake claude on mac & win | e2e | `test(e2e): cover thin path end to end` |
+
+## Slice 2 — Characters and identity
+
+| ID | Goal | Files | Acceptance | Test | Commit |
+|---|---|---|---|---|---|
+| 2.01 | Extract subjects | `core/llm/steps/script-extract.ts`, `schema/llm/*` | Characters/props/locations with fields; missing flagged; nothing invented | unit fake claude | `feat: extract characters props and locations` |
+| 2.02 | Subjects & looks domain | `core/commands/subject.ts`, migration | CRUD subject/look; soft delete blocked when used | unit | `feat(core): add subjects and looks` |
+| 2.03 | Sheet nodes on canvas | `desk/renderer/nodes/SheetNode.tsx` | One node per subject; looks list; fields form | Playwright | `feat(desktop): show sheet nodes` |
+| 2.04 | Style node | `core/commands/style.ts`, `desk/renderer/nodes/StyleNode.tsx` | Style block saved; scene override; injected by formatter | unit formatter | `feat: add project style block` |
+| 2.05 | Seedream 5.5 adapter (sync) | `core/providers/byteplus/seedream.ts`, `models/seedream-5-5.ts` | Sync job path through limiter; b64/url saved atomically | contract tests | `feat(core): generate images with seedream 5.5` |
+| 2.06 | sheet.generate (three-view template) | `core/llm/templates/sheet.ts`, `core/commands/sheet.ts` | Character 3-view, prop multi-angle, location wide prompts; editable prompt | unit | `feat: generate character prop and location sheets` |
+| 2.07 | sheet.upload | `core/commands/sheet.ts` | File copied into `sheets/...`; asset + take | unit | `feat: upload existing sheet images` |
+| 2.08 | Lock look + derived look | `core/domain/lock.ts` | Lock rules per [04](04-state-machines.md#look-sheet-lock) | unit | `feat(core): lock looks and derive new looks` |
+| 2.09 | Panel crops | `core/media/crops.ts`, `desk/renderer/sheets/CropEditor.tsx` | Default thirds; user adjust; saved in `panel_crops_json` | unit | `feat: crop sheet panels` |
+| 2.10 | BytePlus AK/SK credential + signer | `core/providers/byteplus/signer.ts`, settings UI | Signed control-plane call works; keys in vault | contract tests (signature golden) | `feat(core): sign byteplus control plane requests` |
+| 2.11 | Identity registration | `core/providers/byteplus/assets.ts`, `core/commands/identity.ts` | "Register for Seedance" → group/asset → poll `Active` → `identity` row; failures surfaced | contract + unit | `feat: register locked looks in byteplus asset library` |
+| 2.12 | Auto-attach refs to shots | `core/domain/refs.ts`, `core/commands/shot.ts` | `shot_look` picks look; Seedance payload uses `asset://` for registered looks | contract golden | `feat: auto-attach locked looks to shots` |
+| 2.13 | Pre-flight rules v1 | `core/domain/preflight.ts` | Refs within limits; locked looks; identity-missing warning | unit | `feat(core): add rule-based preflight` |
+| 2.14 | film.md update after sheets | `core/llm/steps/film-context.ts` | Diff shown, saved with history | unit | `feat: update film context after sheet approval` |
+| 2.15 | Slice e2e | `apps/desktop/e2e/characters.spec.ts` | Extract → generate → lock → register → shot uses asset id | e2e | `test(e2e): cover characters and identity` |
+
+## Slice 3 — Shot planning
+
+| ID | Goal | Files | Acceptance | Test | Commit |
+|---|---|---|---|---|---|
+| 3.01 | ShotSpec schema + formatter (Seedance) | `schema/shotspec.ts`, `core/providers/format/*` | Deterministic prompt within maxChars; priority truncation; ref tokens | unit golden | `feat(core): format shot specs into model prompts` |
+| 3.02 | `scene.splitShots` step | `core/llm/steps/split-shots.ts` | Durations ≤ model max; recommended ≤15 s | unit fake claude | `feat: split scenes into shots with claude` |
+| 3.03 | `shot.writePrompts` step | `core/llm/steps/write-prompts.ts`, `core/llm/context.ts` | Per-call context assembly per [08](08-claude-cli.md); ShotSpec per shot | unit | `feat: write structured shot prompts` |
+| 3.04 | Generation form from manifest | `desk/renderer/form/*` | Fields only from that model's params; rules errors inline; prefill order | vitest + Playwright | `feat(desktop): render generation form from manifest` |
+| 3.05 | Native draft + Finalize | `core/commands/take.ts`, `seedance.ts` | Draft 480p; Finalize in overlay (1080p/4k), expiry warning day 12, disabled after 14 | contract + unit | `feat: finalize seedance drafts from overlay` |
+| 3.06 | Takes history, select, approve, reject reasons | `core/commands/take.ts`, overlay | Take strip, arrow keys, compare side-by-side | Playwright | `feat: manage takes with approve and reject reasons` |
+| 3.07 | Variants (n takes) | `core/commands/card.ts` | n=1..manifest max → n takes | unit | `feat(core): create one take per variant` |
+| 3.08 | Batch drafts per scene + script-order scheduler | `core/tracker/scheduler.ts` | Drafts for all cards; script order; limiter respected | unit fake clock | `feat: batch drafts per scene in script order` |
+| 3.09 | Provider concurrency settings | `core/app/provider-settings.ts`, Settings UI | Tier + concurrency ≤ documented max | unit | `feat: configure provider concurrency` |
+| 3.10 | Connectivity monitor + offline pause | `core/connectivity/*`, banner | Confirmed offline pauses polls/submits/downloads; resumes after stable 5 s | unit fake net + e2e | `feat: pause and resume on connectivity loss` |
+| 3.11 | Provider pause/resume (quota/auth) | `core/tracker/provider-state.ts` | Quota/auth pause that provider only; Resume re-tests key | unit | `feat: pause provider on quota or auth errors` |
+| 3.12 | Unknown-submit reconcile | `core/tracker/reconcile.ts` | Heuristic auto-match or user confirm UI | unit with list fixtures | `feat: reconcile unconfirmed submits` |
+| 3.13 | Frame samples + Claude draft review | `core/media/frames.ts`, `core/llm/steps/draft-review.ts` | Review on demand; auto only in autopilot (DL-10); flag on card | unit | `feat: review drafts with claude` |
+| 3.14 | Revise after reject | `core/llm/steps/revise.ts` | Reason → revised ShotSpec → reroll | unit | `feat: revise prompt from rejection reason` |
+| 3.15 | Claude pre-flight check | `core/llm/steps/preflight-check.ts` | "Check" button + autopilot only | unit | `feat: add claude preflight check` |
+| 3.16 | Scene autopilot | `core/autopilot.ts` | split → prompts → drafts, persisted stages, resume | unit + e2e | `feat: run scene autopilot` |
+| 3.17 | Resume buttons + home paused state | `core/commands/project.ts`, home UI | Project/scene Resume from first unfinished card | unit | `feat: resume project and scene work` |
+| 3.18 | Notifications as events | `core/events/notify.ts`, main notifier | "Drafts ready" OS notification | unit | `feat: notify when drafts are ready` |
+| 3.19 | Spend log | `core/spend.ts`, overlay, scene/project totals | Only provider-reported usage | unit | `feat: show provider-reported usage` |
+| 3.20 | Full detail overlay | overlay | All PRD fields/actions incl. errors, Retry as is / Submit with changes | Playwright | `feat(desktop): complete detail overlay` |
+| 3.21 | Perf budgets enforced | `apps/desktop/e2e/perf/*` | 100 in-flight simulated; budgets fail CI | perf CI | `test(perf): enforce generation tracking budgets` |
+| 3.22 | Slice e2e | `e2e/shot-planning.spec.ts` | Autopilot to drafts, finalize, approve; offline mid-run | e2e | `test(e2e): cover shot planning` |
+
+## Slice 4 — MOV and export
+
+| ID | Goal | Files | Acceptance | Test | Commit |
+|---|---|---|---|---|---|
+| 4.01 | Media import (MOV/ProRes/MP4/images) | `core/commands/media.ts`, `core/media/probe.ts` | Copied untouched; ffprobe meta; proxy | integration lavfi ProRes | `feat: import mov prores mp4 and images` |
+| 4.02 | Import as take or reference | same, UI | Import into a card as take, or as shot ref | unit | `feat: use imported media as takes or references` |
+| 4.03 | Export clips | `core/media/export.ts`, `export_job` | MP4 H.264/H.265 HW, MOV ProRes 422/HQ; `S{scene}_SH{shot}_T{take}` | integration | `feat: export selected takes` |
+| 4.04 | EDL export | `core/media/edl.ts` | CMX3600 imports in Resolve/Premiere (manual check list) | golden file | `feat: export edl timeline` |
+| 4.05 | FCPXML export | `core/media/fcpxml.ts` | Imports in Final Cut/Resolve | golden file + DTD validate | `feat: export fcpxml timeline` |
+| 4.06 | Export dialog + progress/cancel | renderer | Background progress, cancel | Playwright | `feat(desktop): add export dialog` |
+| 4.07 | Storage usage + cleanup | `core/storage/cleanup.ts`, Storage tool UI | Usage by category; delete unselected → OS trash; purge proxies | unit | `feat: add storage tool and cleanup` |
+| 4.08 | Disk-full pause | `core/storage/disk.ts` | Pause downloads/submits under threshold; resume | unit | `feat: pause work when disk is full` |
+| 4.09 | Slice e2e | `e2e/export.spec.ts` | Import ProRes, export ProRes + EDL | e2e | `test(e2e): cover import and export` |
+
+## Slice 5 — Voices
+
+| ID | Goal | Files | Acceptance | Test | Commit |
+|---|---|---|---|---|---|
+| 5.01 | Voice ref upload/record | `core/commands/subject.ts`, `desk/renderer/sheets/VoiceRef.tsx` | WAV/MP3 2–15 s stored in `audio/voices/<character>/`; mic permission only for this | unit + Playwright | `feat: add character voice references` |
+| 5.02 | Dialogue lines per shot | `core/commands/shot.ts` | Lines from extraction mapped to shots; editable | unit | `feat: attach dialogue lines to shots` |
+| 5.03 | Audio refs in requests | `core/domain/refs.ts`, seedance adapter | Speaking characters' refs attached within limits (2.5: ≤10, total ≤30 s) | contract golden | `feat: send voice references to native-audio models` |
+| 5.04 | Voice compare in overlay | overlay | A/B reference vs take audio; "voice" reject reason | Playwright | `feat(desktop): compare take voice with reference` |
+| 5.05 | Slice e2e | `e2e/voices.spec.ts` | | e2e | `test(e2e): cover voices` |
+
+## Slice 6 — Keyframes and continuity
+
+| ID | Goal | Files | Acceptance | Test | Commit |
+|---|---|---|---|---|---|
+| 6.01 | Keyframe cards (start/end) | `core/commands/card.ts`, `ShotCardNode` | Generate/approve start (and optional end) with image model | unit | `feat: generate shot keyframes` |
+| 6.02 | First/last frame roles | adapters | Seedance first/last frame payloads; rules (ratio adaptive) | contract golden | `feat: send keyframes as first and last frames` |
+| 6.03 | Last-frame capture | `core/media/frames.ts` | `return_last_frame` where supported else ffmpeg | unit | `feat: capture last frame of takes` |
+| 6.04 | Strict chaining | `core/domain/chain.ts`, scheduler | Blocked until previous final approved (DL-09) | unit | `feat: chain shots on approved finals` |
+| 6.05 | Use last frame as next start + stale chain | take commands, UI | Action + warning | unit + Playwright | `feat: reuse last frame and flag stale chains` |
+| 6.06 | Slice e2e | `e2e/continuity.spec.ts` | | e2e | `test(e2e): cover keyframes and chaining` |
+
+## Slice 7 — Skills
+
+| ID | Goal | Files | Acceptance | Test | Commit |
+|---|---|---|---|---|---|
+| 7.01 | Skill store + validation + versions | `core/skills/*` | Spec rules; app/project scope; `.history` versions | unit | `feat(core): store and version skills` |
+| 7.02 | Skill manager UI | `desk/renderer/settings/skills/*` | List/search/filter, editor + preview, frontmatter form | Playwright | `feat(desktop): add skill manager` |
+| 7.03 | Import/export | `core/skills/io.ts` | Folder/zip; zip-slip safe; caps | unit | `feat: import and export skills` |
+| 7.04 | Pickers on LLM steps | step UIs, runner | Appended to system prompt; `skill_use` rows | unit | `feat: apply skills to claude steps` |
+| 7.05 | Form skills: rewrite / append raw | form, `core/llm/steps/rewrite.ts` | Rewrite within maxChars, preview before submit; append only if fits; no CLI → append only | unit | `feat: apply skills in generation forms` |
+| 7.06 | Defaults per step/model/project | `core/skills/defaults.ts` | Resolution order applied | unit | `feat: set default skills` |
+| 7.07 | Starter skills | `apps/desktop/resources/skills/*` | 5 skills copied on first run | unit | `feat: ship starter skills` |
+| 7.08 | Slice e2e | `e2e/skills.spec.ts` | | e2e | `test(e2e): cover skills` |
+
+## Slice 8 — Idea node
+
+| ID | Goal | Files | Acceptance | Test | Commit |
+|---|---|---|---|---|---|
+| 8.01 | Idea node + `idea.expand` | `core/llm/steps/idea-expand.ts`, `IdeaNode.tsx` | Logline, synopsis, acts | unit | `feat: expand idea into synopsis` |
+| 8.02 | `script.write` | `core/llm/steps/script-write.ts` | Full script v001 from idea; inline edit; regenerate (new version) | unit | `feat: write script from idea` |
+| 8.03 | Skip to paste | Idea node | Skip opens Script in paste mode | Playwright | `feat: skip idea to paste script` |
+| 8.04 | Slice e2e | `e2e/idea.spec.ts` | | e2e | `test(e2e): cover idea to script` |
+
+## Slice 9 — More models + release hardening
+
+| ID | Goal | Files | Acceptance | Test | Commit |
+|---|---|---|---|---|---|
+| 9.01 | Remaining Seedance manifests (2.5 flash, 2.0, 2.0 fast, 2.0 mini) | `byteplus/models/*` | Per-model limits/rules incl. 4K concurrency 1 | unit + contract | `feat: add remaining seedance models` |
+| 9.02 | Remaining Seedream manifests (5.0 pro, 5.0 lite, 5.0 flash) | same | | contract | `feat: add remaining seedream models` |
+| 9.03 | OpenAI client + 4 manifests | `core/providers/openai/*` | generations/edits sync; no seed; moderation mapping | contract | `feat: add openai gpt image models` |
+| 9.04 | Gemini client + 3 manifests | `core/providers/google/*` | generateContent; imageConfig; safety mapping | contract | `feat: add gemini image models` |
+| 9.05 | Kling client + batch poller | `core/providers/kling/*` | API-key auth; `/tasks` batch; external_task_id reconcile | contract | `feat: add kling client` |
+| 9.06 | Kling 6 manifests | `kling/models/*` | | contract golden | `feat: add kling video models` |
+| 9.07 | Kling elements identity + custom form | `kling/elements.ts`, `form/custom/KlingElements.tsx` | Element from panel crops; `@name` refs | contract + Playwright | `feat: register looks as kling elements` |
+| 9.08 | MiniMax client + 2 manifests | `core/providers/minimax/*` | V2 endpoints; reconcile heuristic | contract | `feat: add minimax h3 models` |
+| 9.09 | Model removed / deprecated detection | `core/catalog/health.ts` | Flags cards; offers replacement | unit | `feat: flag removed models and offer replacement` |
+| 9.10 | Auto-update | `desk/main/updater.ts` | GitHub provider; install on quit; never mid-download | manual + unit | `feat(desktop): add auto-update` |
+| 9.11 | Data-honesty copy + licenses screen | README, About | Third-party notices, ffmpeg source offer | review | `docs: add data use and license notices` |
+| 9.12 | Perf soak sign-off | perf CI nightly | 8 h soak within memory budget | perf | `test(perf): add soak test` |
+| 9.13 | Release checklist incl. G-1 legal review | `docs/release-checklist.md` | All open release blockers closed | review | `docs: add release checklist` |
+
+## Open items
+
+| # | Item |
+|---|---|
+| PL-1 | Task estimates are not given; spikes are timeboxed only. Re-plan slice 2 after S1 (identity path may change tasks 2.10–2.12). |
+| PL-2 | If S2.4 shows long scripts need chunking, add a task in slice 1 (1.22a) before scenes UI. |
+| PL-3 | If S3.2 finds no usable HW encoder on some Windows machines, add a software fallback task (VP9 WebM proxies) to slice 1. |
