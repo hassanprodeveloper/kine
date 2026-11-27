@@ -127,6 +127,9 @@ Rulings and sourced answers (binding for every task):
 - Q-F-30 [B] (Task 1.01; parent fact: unit S adds `spikes/**`, `tooling/ffmpeg/**`) Exclusion of spike code → by construction: `pnpm-workspace.yaml` lists `packages/*`, `apps/*` and **`tooling/eslint`** explicitly (no `tooling/*` glob, so `tooling/ffmpeg` is never a workspace package; `spikes/**` is not matched); there is no root-level eslint/tsc/vitest run — every lint/typecheck/test runs per workspace package over its own dir; turbo only runs workspace packages; depcruise is given explicit `<pkg>/src` paths. Unit F adds no formatter (none in the spec). Cost if wrong: a spike file breaks `pnpm verify` → add a negation glob.
 - Q-F-28 [B] (Task 1.05) Module format of `apps/desktop` → `"type": "module"` (consistent with the other packages); main builds as ESM (Electron 28+, Q-F-2); preload is forced to a single CJS bundle via `build.rollupOptions.output.format: 'cjs'` + `build.externalizeDeps: false` in the `preload` section; main points `webPreferences.preload` at the file electron-vite actually emits in `out/preload/` (the e2e proves the preload loads, e.g. no preload error in the console). Cost if wrong: config tweak in one file.
 
+- Q-F-31 [B] (raised by review of Task 1.01) `pnpm-workspace.yaml` carries `minimumReleaseAgeExclude` for `eslint@10.16.0` and `@eslint/config-array@0.23.7`.
+  → Accepted: the Q-F-1 exact pins are newer than pnpm 12's minimum-release-age gate; excluding exactly those two versions keeps the gate for everything else. Source: parent ruling 2026-11-27. Applies to: all. Cost if wrong: two freshly released packages bypass the supply-chain delay; remove the entries once they age past the gate.
+
 ## Tasks
 
 ### Task 1.01 — Monorepo scaffold
