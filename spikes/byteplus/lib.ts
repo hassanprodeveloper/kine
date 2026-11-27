@@ -158,6 +158,38 @@ export function buildFinalize(draftId: string, resolution: '1080p' | '4k') {
   if (resolution !== '1080p' && resolution !== '4k') throw new Error('finalize resolution must be 1080p or 4k');
   return { model: SEEDANCE_MODEL, content: [{ type: 'draft_task', draft_task: { id: draftId } }], resolution };
 }
+// Fields the finalize request must NOT resend (docs: "An error occurs even if their values match"; Q-S-4 §2; 05-provider-layer.md:371).
+export const FINALIZE_RESEND_LIST = ['prompt', 'content.text', 'image_url', 'video_url', 'audio_url', 'duration', 'ratio', 'seed', 'generate_audio', 'omni_reference_task_type'] as const;
+// Q-S-r7: valid finalize body plus `seed` (42, Q-S-r8) - the probe expected to be rejected (InvalidParameter.* per 05-provider-layer.md:90).
+export function buildSeedResendProbe(draftId: string, seed = 42) {
+  return { ...buildFinalize(draftId, '1080p'), seed };
+}
+// Every key (any depth) whose name mentions draft or expir*, with its value; used to record draft/expiry fields of GET responses.
+export function pickDraftFields(body: unknown, prefix = ''): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return out;
+  for (const [k, v] of Object.entries(body as Record<string, unknown>)) {
+    const path = prefix ? `${prefix}.${k}` : k;
+    if (/draft|expir/i.test(k)) out[path] = v;
+    else if (v && typeof v === 'object' && !Array.isArray(v)) Object.assign(out, pickDraftFields(v, path));
+  }
+  return out;
+}
+// Docs-only (Q-S-4 §2, not exercised): drafts created at/after 2026-10-28 10:00 UTC+8 (= 02:00 UTC) are valid 14 d, earlier 7 d.
+export function draftValidityDays(createdAtUnixSec: number): 7 | 14 {
+  return createdAtUnixSec >= Date.UTC(2026, 9, 28, 2, 0, 0) / 1000 ? 14 : 7;
+}
+// Ledger status for a POST that may have created a billed task. Only a definitive 4xx is "rejected" (not counted);
+// 2xx without an id, 3xx, 5xx and anything else may still have billed -> "unknown" (counted).
+export function classifySubmit(httpStatus: number, hasId: boolean): 'submitted' | 'rejected' | 'unknown' {
+  if (httpStatus >= 200 && httpStatus < 300 && hasId) return 'submitted';
+  if (httpStatus >= 400 && httpStatus < 500) return 'rejected';
+  return 'unknown';
+}
+export const HARD_POLL_STATUSES = [401, 403, 404];
+export const MAX_HARD_POLL_ERRORS = 5;
+export function isHardPollError(httpStatus: number): boolean { return HARD_POLL_STATUSES.includes(httpStatus); }
+
 export type ListFilter = { taskIds?: string[]; model?: string; status?: string; pageNum?: number; pageSize?: number };
 export function buildListQuery(f: ListFilter): string {
   const inRange = (n: number, what: string) => {

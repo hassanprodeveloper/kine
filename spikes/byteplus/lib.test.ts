@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import {
   redact, rememberId, buildSeedanceCreate, buildFinalize, buildListQuery, buildSeedreamBody,
   createLedger, findProblems, scanDir, assertClean, saveFixture, env, outDir,
+  attempt, isHttps, saveFixtureSafe, download,
+  FINALIZE_RESEND_LIST, buildSeedResendProbe, pickDraftFields, draftValidityDays, classifySubmit, isHardPollError, MAX_HARD_POLL_ERRORS,
 } from './lib.ts';
 
 const KEY = 'test-secret-key-value-123';
@@ -165,7 +167,6 @@ test('env() reads the three vars; outDir honours KINE_SPIKE_OUT', () => {
   withKey(() => assert.equal(env().apiKey, KEY));
 });
 
-import { attempt, isHttps, saveFixtureSafe, download } from './lib.ts';
 test('attempt: never throws, returns redacted error; ok path returns value', async () => {
   withKey(() => {});
   const bad = await attempt(async () => { throw new Error(`boom ${KEY}`); });
@@ -195,4 +196,61 @@ test('saveFixtureSafe: failure is non-fatal and keeps raw copy', () => {
     assert.equal(r, null);
     assert.ok(existsSync(join(raw, 'x.json')));
   } finally { console.error = prev; }
+});
+
+// ---- S1.2 draft -> final ----
+test('buildFinalize omits every resend-list field (top level and content items)', () => {
+  const b = buildFinalize('d-1', '1080p') as Record<string, unknown>;
+  const flat = JSON.stringify(b);
+  for (const f of FINALIZE_RESEND_LIST) {
+    const key = f.split('.').pop()!;
+    assert.equal(key in b, false, `top-level ${f}`);
+    assert.equal(flat.includes(`"${key}"`), false, `anywhere ${f}`);
+  }
+  assert.deepEqual(Object.keys(b).sort(), ['content', 'model', 'resolution']);
+  assert.equal('draft' in b, false);
+  assert.equal(buildFinalize('d-1', '4k').resolution, '4k');
+});
+test('buildSeedResendProbe: finalize body plus seed 42 only', () => {
+  const p = buildSeedResendProbe('d-1');
+  assert.deepEqual(p, { ...buildFinalize('d-1', '1080p'), seed: 42 });
+});
+test('draft body: draft:true, 480p, duration 4, no draft_task item', () => {
+  const b = buildSeedanceCreate({ prompt: 'p', resolution: '480p', draft: true });
+  assert.equal(b.draft, true);
+  assert.equal(b.resolution, '480p');
+  assert.equal(b.duration, 4);
+});
+test('pickDraftFields: draft*/expir* keys at any depth', () => {
+  const r = pickDraftFields({ id: 'x', draft: true, draft_task_id: 'd', execution_expires_after: 3600, content: { video_url: 'u' }, nested: { draft_expires_at: 5 }, usage: { total_tokens: 1 } });
+  assert.deepEqual(r, { draft: true, draft_task_id: 'd', execution_expires_after: 3600, 'nested.draft_expires_at': 5 });
+});
+test('draftValidityDays: 14 d from 2026-10-28 10:00 UTC+8, else 7 d', () => {
+  const t = Date.UTC(2026, 9, 28, 2, 0, 0) / 1000;
+  assert.equal(draftValidityDays(t), 14);
+  assert.equal(draftValidityDays(t - 1), 7);
+});
+
+test('classifySubmit: only a definitive 4xx is rejected; 5xx/no-id/other is unknown (counted)', () => {
+  assert.equal(classifySubmit(200, true), 'submitted');
+  assert.equal(classifySubmit(400, false), 'rejected');
+  assert.equal(classifySubmit(429, false), 'rejected');
+  assert.equal(classifySubmit(500, false), 'unknown');
+  assert.equal(classifySubmit(503, true), 'unknown');
+  assert.equal(classifySubmit(200, false), 'unknown');
+  assert.equal(classifySubmit(302, false), 'unknown');
+});
+test('ledger: unknown submits stay counted, rejected do not', () => {
+  const f = join(mkdtempSync(join(tmpdir(), 'led-')), 'l.json');
+  const l = createLedger(() => f);
+  const a = l.allocate({ task: 'S1.2', kind: 'seedance', purpose: 'x', params: {} });
+  l.record(a, { status: 'unknown' });
+  const b = l.allocate({ task: 'S1.2', kind: 'seedance', purpose: 'y', params: {} });
+  l.record(b, { status: 'rejected' });
+  assert.equal(l.counts().seedance, 1);
+});
+test('isHardPollError: 401/403/404 only; bail threshold is 5', () => {
+  for (const s of [401, 403, 404]) assert.equal(isHardPollError(s), true);
+  for (const s of [200, 429, 500]) assert.equal(isHardPollError(s), false);
+  assert.equal(MAX_HARD_POLL_ERRORS, 5);
 });
