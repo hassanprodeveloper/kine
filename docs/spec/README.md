@@ -29,7 +29,7 @@ This spec turns the PRD into buildable decisions. Where it differs from the PRD,
 
 | ID | Topic | Decision | Replaces PRD text |
 |---|---|---|---|
-| DL-01 | Claude access | Kine runs the user's **existing, unmodified** `claude` CLI as installed and signed in on their machine. Kine has no login, no API key field for Anthropic, never injects auth env vars, never reads credentials. | — (confirms PRD) |
+| DL-01 | Claude access | Kine runs the user's **existing, unmodified** `claude` CLI as installed and signed in on their machine. Kine has no login, no API key field for Anthropic, never injects auth env vars, never reads credentials. By default it strips inherited `ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN` and ignores the user's CLAUDE.md, skills, hooks and MCP servers (both opt-in). Invocation: stream-json in/out, Kine-generated session IDs, `--resume` only for the invalid-output retry ([08](08-claude-cli.md)). | — (confirms PRD) |
 | DL-02 | Deprecated models | No deprecated or shut-down model ships. Dropped: `gpt-image-2` (shutdown 2027-02-10), `gemini-3-pro-image-preview`, `gemini-3.1-flash-image-preview` (shut down 2026-06-25), all Kling 2.x (`kling-v2-6`, `kling-v2-5-turbo`, `kling-v2-1`), `seedance-1-5-pro-251215`. | V1 models table |
 | DL-03 | Model list | **24 models**: 11 image + 13 video (see [06](06-model-manifests.md)). Added: `gemini-3-pro-image`, `gemini-3.1-flash-image`, `gemini-nano-banana-2.1`, `kling-4.0`, `kling-4.0-flash`, `kling-3.0-turbo`. | "25 models" |
 | DL-04 | Draft → final | Draft mode only where the model has a native draft (Seedance 2.5 today). Final is produced from the **detail overlay** ("Finalize") and references the draft task. Other models generate directly (no draft). | "draft … then final with same seed" |

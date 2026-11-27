@@ -48,18 +48,20 @@
 
 ## 5. Claude runner tests
 
-Fake `claude` executable (`tooling/fake-claude`, Node script; `.cmd` shim on Windows) selected by `cli.setPath` in tests. Emits recorded outputs by scenario env var:
+Fake `claude` executable (`tooling/fake-claude`, Node script; `.cmd` shim on Windows) selected by `cli.setPath` in tests. Speaks stream-json (reads one user message on stdin, emits recorded NDJSON events from S2.7 fixtures) and honours `--session-id` / `--resume`. Emits recorded outputs by scenario env var:
 
 | Scenario | Expected engine behavior |
 |---|---|
 | success with `structured_output` | run ok, zod-validated |
-| invalid then valid | one retry, success |
+| invalid then valid | one retry via `--resume <same session-id>`, success |
 | invalid twice | node `failed` with output attached |
 | `Not logged in` | LLM paused, `cli.status` signed_out |
 | usage limit with reset time | LLM paused with `resetAt` |
 | process crash / SIGKILL | node `interrupted` |
 | hang past timeout | killed, node `interrupted` |
 | argv assertions | flags exactly as [08](08-claude-cli.md); no secrets in argv/env additions |
+| env assertions | `ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN` absent by default, present only with `claude.inheritAuthEnv`; `CLAUDE_CONFIG_DIR` only when set |
+| user-config opt-in | `--safe-mode`/`--strict-mcp-config` absent only when `claude.inheritUserConfig` is on |
 
 ## 6. Media tests
 

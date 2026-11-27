@@ -10,7 +10,8 @@ Baseline: Electron security checklist https://www.electronjs.org/docs/latest/tut
 | Claude account | Kine reading/reusing credentials | Kine only runs the CLI; never opens credential files/keychain ([08](08-claude-cli.md)) |
 | Project files | Path traversal via `app-media://`, imports, zips | IDs only; resolved paths must be inside project root; zip-slip checks |
 | Renderer | XSS from script text / provider error messages / skill Markdown | strict CSP, sandbox, Markdown rendered with HTML disabled, no `dangerouslySetInnerHTML` |
-| User machine | Claude writing/executing | CLI tools limited to Read/Glob/Grep, `dontAsk`, `--safe-mode` |
+| User machine | Claude writing/executing | CLI tools limited to Read/Glob/Grep, `--disallowedTools` for write/exec/web/MCP, `dontAsk`, `--safe-mode` |
+| User's Claude account | Silent switch to pay-as-you-go via a stray shell `ANTHROPIC_API_KEY` | Stripped from the child env by default ([08 §3](08-claude-cli.md#3-environment)) |
 | User machine | Shell injection via ffmpeg/CLI args | `spawn` with arg arrays, never `shell: true` |
 | Update channel | Malicious update | signed builds, electron-updater verifies signatures ([15](15-build-release.md)) |
 | Privacy | Data sent somewhere unexpected | no telemetry, crash uploads off; honest disclosure (§8) |
@@ -90,7 +91,7 @@ CI asserts fuses with `npx @electron/fuses read --app <path>`.
 
 | Child | Rules |
 |---|---|
-| `claude` | `--tools "Read,Glob,Grep"` or `""`, `--permission-mode dontAsk`, `--safe-mode`, cwd = project root, prompt via stdin, no secrets in prompt ([08](08-claude-cli.md#4-invocation)) |
+| `claude` | `--tools "Read,Glob,Grep"` or `""`, `--disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Task,mcp__*"`, `--permission-mode dontAsk`, `--safe-mode --strict-mcp-config` (unless the user opts in to their config), cwd = project root, prompt via stdin (stream-json), `ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN` stripped, no secrets in prompt ([08](08-claude-cli.md#4-invocation)) |
 | `ffmpeg` / `ffprobe` | bundled binary path only; `spawn(bin, argsArray)`; input/output paths resolved and checked inside project root or temp |
 | Terminal for login | runs only the fixed command `claude` |
 
