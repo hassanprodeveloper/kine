@@ -49,7 +49,7 @@ Baseline: Electron security checklist https://www.electronjs.org/docs/latest/tut
 | Port handoff | main hands the engine `MessagePort` only to windows whose `webContents.getURL()` is the app origin; validate `event.senderFrame` on every `ipcMain` handler |
 | Markdown | `react-markdown` with raw HTML disabled; provider messages rendered as text |
 
-CSP (meta tag + response header in prod; the header is set on the `app://` `Response` from `protocol.handle` — header support on custom-scheme responses is UNVERIFIED in Electron docs and proven by task 1.05's e2e, meta tag is the fallback):
+CSP (meta tag + response header in prod; the header is set on the `app://` `Response` from `protocol.handle` — Electron docs do not state header support on custom-scheme responses; **verified 2026-11-27** by task 1.05's e2e that the `app://` Response carries the exact CSP header (read via main-process `net.fetch`). The test does not distinguish whether the header or the meta tag enforces it, so both stay):
 
 ```
 default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
