@@ -189,7 +189,7 @@ Autopilot sub-state (`scene.autopilot_json.stage`): `split → prompts → draft
 |---|---|
 | Flag | `shot.chain_prev = true` → this shot's start frame = last frame of the previous shot's approved final take. |
 | Gate | All cards of a chained shot (keyframes, video) stay `waiting` with `pause_reason='blocked_chain'` until previous shot is `approved`. |
-| Frame source | `return_last_frame` where supported (Seedance: `content.last_frame_url`, https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api); otherwise ffmpeg extracts the last frame from the original. Stored as asset role `keyframe`. |
+| Frame source | ffmpeg extracts the last frame from the original (primary, V1; stored as `SH{NN}/keyframes/last_T{NN}.png`, 10 §3). The provider frame (`return_last_frame` → Seedance `content.last_frame_url`, https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api) is optional and UNVERIFIED: not used in the owner's production integration (observed 2026-11-28). Stored as asset role `keyframe`. |
 | Stale chain | If the previous shot's selected take changes after this shot generated, this shot gets a `stale_chain` warning; user re-generates or dismisses. Stored as `shot.stale_chain_at` (set on that change; cleared on regenerate or `shot.dismissStaleChain`). |
 | Model check | Chaining requires manifest `frames.first = true`; preflight blocks otherwise. |
 

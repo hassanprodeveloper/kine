@@ -144,7 +144,7 @@ flowchart TD
   B -->|exit 0| C[signed_in · record authMethod, loginExpiresAt]
   B -->|exit 1| D[signed_out]
   C --> E{"Test pressed?"}
-  E -->|yes| F["claude -p 'Reply with OK' --output-format json --tools '' --max-turns 1"]
+  E -->|yes| F["claude -p 'Reply with OK' --output-format stream-json --verbose --tools '' --max-turns 1 (init.apiKeySource must be none, DL-28)"]
   F -->|result ok| G[green check]
   F -->|limit text| H[limited · resetAt]
   D --> I["llm.openLogin → user signs in via Anthropic's flow → Recheck"]

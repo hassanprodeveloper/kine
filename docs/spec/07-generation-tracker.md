@@ -167,7 +167,7 @@ User prompt (`attempt.confirmUnknown`): shows submit time, params, candidates (t
 | Fresh URL | Before each retry after a failure, re-query status for a fresh URL (MiniMax URLs are time-limited, TTL UNVERIFIED) |
 | Expiry → lost | BytePlus `video_url` valid **24 h**, Seedance 2.5 URLs max **100 downloads** (Kine caps itself at 10 tries per URL); Kling results kept **30 days**; MiniMax re-query until task falls out of the 7-day window. Expired → attempt `lost`, take offers Regenerate. https://docs.byteplus.com/en/docs/modelark/get-video-generation-task-api · https://kling.ai/document-api/api/video/3-0-omni/video-omni · https://platform.minimax.io/docs/api-reference/video-generation-v2-query |
 | Sync images | `b64_json` decoded straight to `.part` → same commit path; Seedream uses `response_format=url` (06 default; ruling 2026-11-28, also what the owner's production integration sends, observed 2026-11-28) and downloads the URL (valid 24 h) through the same atomic path |
-| Seedance last frame | When `return_last_frame` was requested, `content.last_frame_url` downloaded as asset role `keyframe` (24 h validity) |
+| Seedance last frame | Optional, UNVERIFIED (not used in the owner's production integration, observed 2026-11-28): when `return_last_frame` was requested, `content.last_frame_url` may be downloaded as asset role `keyframe` (24 h validity). V1 primary path is ffmpeg capture (04 §8). |
 | URLs | Kept in memory only (never DB, events or logs) |
 
 ## 10. Post-download media pipeline

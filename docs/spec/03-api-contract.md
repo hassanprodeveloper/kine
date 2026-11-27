@@ -65,6 +65,7 @@ Event = { seq: number, ts: number, type: EventType, entityId: string, data: unkn
 | `autopilot.updated` | scene id, stage, status | ✓ |
 | `provider.status` (app) | provider, state (`ok`\|`paused`), reason | ✓ |
 | `connectivity.changed` (app) | device online, per-target reachability | ✓ |
+| `app.updateAvailable` (app) | `{version, channel, releaseUrl}` from the public GitHub Releases check (DL-30, task 9.10) | ✓ |
 | `llm.status` (app) | backend, installed, version, auth (`signed_in`\|`signed_out`\|`limited`\|`not_required`), authMethod, resetAt, isDefault | ✓ |
 | `notification.raised` | kind (`drafts_ready`, `export_done`, `paused`), title, body, target | ✓ |
 | `download.progress` | assetId, bytesDone, bytesTotal | volatile |
@@ -89,7 +90,7 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 | `project` | `project.create`, `project.open`, `project.close`, `project.rename`, `project.trash`, `project.import`, `project.exportFolder`, `project.relocate`, `project.resume`, `project.updateSettings {projectId, patch}` (e.g. autoDraftReview, DL-10; timelineFps; dialogueLanguage) |
 | `idea` | `idea.update`, `idea.expand`, `idea.skip` |
 | `script` | `script.paste`, `script.generate`, `script.edit`, `script.approve` |
-| `subject` | `subject.create`, `subject.update`, `subject.delete`, `look.create`, `look.update`, `look.lock`, `look.registerIdentity`, `look.setVoiceRef` |
+| `subject` | `subject.create`, `subject.update`, `subject.delete`, `look.create`, `look.update`, `look.lock`, `look.registerIdentity`, `look.setVoiceRef`, `look.rerender {lookId}` (stale or uploaded character sheet → derived look with a fresh Seedream sheet, so it can be registered at lock; G-4, slice 2) |
 | `sheet` | `sheet.upload`, `sheet.generate` (→ card.generate) |
 | `style` | `style.update`, `scene.styleOverride` |
 | `scene` | `scene.create`, `scene.update`, `scene.delete`, `scene.reorder`, `scenes.approve`, `scene.createVideos` (node-first → shots node), `scene.resume`, `scene.generateDrafts {sceneId}`, `scene.finalizeApproved {sceneId, resolution}`, `autopilot.start`, `autopilot.pause` |
@@ -109,7 +110,7 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 
 | Query | Returns |
 |---|---|
-| `app.snapshot` | settings, provider statuses (last4 only), CLI status, connectivity, `lastSeq` |
+| `app.snapshot` | settings, provider statuses (last4 only), CLI status, connectivity, `update` (latest available release or null, DL-30), `lastSeq` |
 | `projects.list` | registry rows |
 | `project.snapshot` | project, nodes (root canvas), idea, subjects, looks, identities, scenes, style, lessons, `lastSeq` |
 | `scene.snapshot {sceneId}` | shots, shot_looks, dialogue, cards, takes (no request_json), assets (meta) |
