@@ -1,11 +1,36 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
-  "globalDependencies": ["tsconfig.base.json", ".dependency-cruiser.cjs"],
+  "globalDependencies": [
+    "tsconfig.base.json",
+    ".dependency-cruiser.cjs"
+  ],
   "tasks": {
-    "build": { "dependsOn": ["^build"], "outputs": ["dist/**", "out/**"] },
+    "build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "dist/**",
+        "out/**"
+      ],
+      "env": [
+        "KINE_TEST_MODE"
+      ]
+    },
     "lint": {},
     "typecheck": {},
     "test": {},
-    "e2e": { "dependsOn": ["build"], "cache": false }
-  }
+    "e2e": {
+      "dependsOn": [
+        "build"
+      ],
+      "cache": false
+    }
+  },
+  "globalPassThroughEnv": [
+    "KINE_USER_DATA",
+    "KINE_FFMPEG_DIR",
+    "KINE_DEV_FLAGS",
+    "KINE_FAKE_CLAUDE_SCENARIO"
+  ]
 }
