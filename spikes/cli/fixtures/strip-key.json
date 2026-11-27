@@ -280,20 +280,20 @@
         "type": "rate_limit_event",
         "rate_limit_info": {
           "status": "allowed",
-          "resetsAt": 1795806600,
+          "resetsAt": "<REDACTED>",
           "rateLimitType": "five_hour",
           "overageStatus": "rejected",
-          "overageDisabledReason": "org_level_disabled",
+          "overageDisabledReason": "<REDACTED>",
           "isUsingOverage": false,
           "unifiedWindows": {
             "five_hour": {
-              "utilization": 0.4,
-              "resetsAt": 1795806600,
+              "utilization": "<REDACTED>",
+              "resetsAt": "<REDACTED>",
               "status": "allowed"
             },
             "seven_day": {
-              "utilization": 0.49,
-              "resetsAt": 1796040000,
+              "utilization": "<REDACTED>",
+              "resetsAt": "<REDACTED>",
               "status": "allowed"
             }
           }
