@@ -105,7 +105,8 @@ Toolchain decisions:
 | Item | Decision | Source / note |
 |---|---|---|
 | Electron | 45.x (Node 24.22). Upgrade to 46 after stable (2027-01-05, tentative) | https://releases.electronjs.org/ · https://releases.electronjs.org/schedule |
-| Package manager / build | pnpm 9 workspaces + turbo; `electron-vite` bundles main/preload/engine/renderer | `electron-vite` choice UNVERIFIED for Electron 45 — confirm at scaffold |
+| Package manager / build | pnpm 12 workspaces (`packageManager: "pnpm@12.11.2"`, DL-24) + turbo; `electron-vite` bundles main/preload/engine/renderer. Dependency build scripts allowed via `allowBuilds` in `pnpm-workspace.yaml` (pnpm ≥11; `onlyBuiltDependencies` removed) | https://pnpm.io/settings · local `pnpm help install` (12.11.2). `electron-vite` 6.0.0 on Electron 45 UNVERIFIED in its docs (changelog names 42–44) — proven by task 1.05's build + Playwright launch (A-1) |
+| Pinned toolchain (scaffold, 2026-11-27) | turbo 2.11.13 · typescript 6.0.3 (typescript-eslint 8.74.0 requires `<6.1.0`; 7.x excluded) · eslint 10.16.0 · typescript-eslint 8.74.0 · vitest 5.1.2 · dependency-cruiser 18.9.0 · zod 4.6.7 · react/react-dom 19.3.1 · @types/node 24.19.4 · electron 45.5.0 · electron-vite 6.0.0 · vite 8.4.0 · @vitejs/plugin-react 6.3.0 · @playwright/test + playwright 1.65.1 | npm registry (`npm view`), recorded in `docs/research/2026-11-27/npm-versions.md` |
 | TypeScript | strict, project references, `moduleResolution: bundler` | — |
 | SQLite | `better-sqlite3` 13.x + `drizzle-orm` 0.45.x stable (not 1.0 RC); rebuild with `@electron/rebuild` | https://www.npmjs.com/package/better-sqlite3 · https://orm.drizzle.team/docs/get-started-sqlite · https://www.electronjs.org/docs/latest/tutorial/using-native-node-modules |
 | zod | v4 (`z.toJSONSchema` used for Claude `--json-schema`) | version pinned at scaffold |
@@ -168,6 +169,6 @@ sequenceDiagram
 
 | # | Item |
 |---|---|
-| A-1 | Confirm `electron-vite` (or plain Vite + esbuild) supports utilityProcess entry bundling on Electron 45 — scaffold task. |
+| A-1 | Confirm `electron-vite` 6.0.0 builds and launches on Electron 45 (task 1.05 smoke test) and bundles the utilityProcess entry (task 1.06; documented route: `import x from './engine?modulePath'`, https://electron-vite.org/guide/dev). Sandboxed preload must be a single CJS bundle (ESM preload unsupported with sandbox, https://www.electronjs.org/docs/latest/tutorial/esm). Failure → class D: plain Vite + esbuild. |
 | A-2 | Measure MessagePort throughput for snapshot payloads (>5 MB for 1,500 shots); if slow, page snapshots per scene. |
 | A-3 | Electron 46 upgrade (Node 26: `node:sqlite` `DatabaseSync` rename) — not needed for V1. |

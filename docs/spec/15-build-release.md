@@ -59,7 +59,7 @@ Source: https://www.electronjs.org/docs/latest/tutorial/fuses · https://playwri
 ```mermaid
 flowchart LR
   PR[pull_request] --> L[ubuntu: lint, typecheck, unit, contract]
-  PR --> M[macos-14 arm64: build test-app, integration, e2e]
+  PR --> M[macos-15 arm64: build test-app, integration, e2e]
   PR --> W[windows-latest: build test-app, integration, e2e]
   N[nightly] --> P[perf on seeded 2h project]
   N --> S[8h soak]
@@ -69,6 +69,8 @@ flowchart LR
 
 | Item | Decision |
 |---|---|
+| Runners | `ubuntu-latest` (x64), `macos-15` (arm64), `macos-15-intel` (x64), `windows-latest` (x64). `macos-14` is no longer listed (fact fix 2026-11-27). Source: https://docs.github.com/en/actions/reference/runners/github-hosted-runners (`docs/research/2026-11-27/Q-F-1-6-7-8.md`) |
+| Actions | `actions/checkout@v7`, `pnpm/action-setup@v6` (reads `packageManager`), then `actions/setup-node@v7` with `cache: 'pnpm'` (pnpm must be installed first). Sources: the actions' GitHub READMEs (`docs/research/2026-11-27/Q-F-1-6-7-8.md`) |
 | Caching | pnpm store, turbo remote cache off (local cache per job), ffmpeg build artifact keyed by version+flags |
 | Secrets | `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_API_KEY`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`, `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `GH_TOKEN` (release publish). No provider keys in CI |
 | Release | Draft GitHub release with artifacts + `latest*.yml` + SHA-256 sums; a maintainer publishes after smoke test |

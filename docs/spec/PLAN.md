@@ -105,7 +105,7 @@ flowchart LR
 | S3.2 | ProRes MOV → H.264 proxy (HW) | `spikes/media/proxy.ts` | 1 min ProRes 422 HQ → proxy on mac (videotoolbox) & win (mf); timing recorded; fallback encoder decided | Manual both OS | `chore(spike): transcode prores to proxy` |
 | S3.3 | Export encodes | same | prores_ks 422/HQ MOV plays in QuickTime/Resolve; H.265 HW mp4 plays | Manual | `chore(spike): verify prores and hevc export` |
 | S3.4 | `app-media://` range playback | `spikes/protocol/` | `<video>` seeks instantly on a 2 GB file via 206 responses in Electron 45 | Manual | `chore(spike): stream media over custom protocol` |
-| S3.5 | Sign/notarize with bundled ffmpeg | `spikes/package/` | Notarized dmg with ffmpeg dylibs launches on clean mac | Manual | `chore(spike): notarize app with bundled ffmpeg` |
+| S3.5 | Sign/notarize with bundled ffmpeg | `spikes/package/` | Notarized dmg with ffmpeg dylibs launches on clean mac. **Phase 0 scope (DL-26):** local ad-hoc hardened-runtime signing check only; notarization + clean-mac launch NOT RUN until task 1.35 has Apple credentials | Manual | `chore(spike): notarize app with bundled ffmpeg` |
 
 ---
 
@@ -118,7 +118,7 @@ Onboarding (CLI check, BytePlus key, default models) → new project → paste s
 | ID | Goal | Files | Acceptance | Test | Commit |
 |---|---|---|---|---|---|
 | 1.01 | Monorepo scaffold | `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json`, `tooling/eslint/` | `pnpm i && pnpm turbo run lint typecheck test build` green with empty packages; root `pnpm verify` = `turbo run lint typecheck test build && bash scripts/guard.sh`; `prepare` script runs `git config core.hooksPath .githooks` | CI smoke | `chore: scaffold pnpm turbo monorepo` |
-| 1.02 | CI pipeline | `.github/workflows/ci.yml` | `pnpm verify` (incl. `scripts/guard.sh`) on ubuntu; build on macos-14 + windows | CI run | `ci: add lint typecheck test build workflow` |
+| 1.02 | CI pipeline | `.github/workflows/ci.yml` | `pnpm verify` (incl. `scripts/guard.sh`) on ubuntu; build on macos-15 + windows | CI run | `ci: add lint typecheck test build workflow` |
 | 1.03 | Schema package base | `schema/envelope.ts`, `schema/errors.ts`, `schema/ids.ts` | Envelope + KineError zod types exported | vitest round-trip | `feat(schema): add envelope and error types` |
 | 1.04 | Core package base + boundaries | `core/index.ts`, `.dependency-cruiser.cjs` | Importing `electron` in core fails CI | dep-cruiser test | `feat(core): add engine entry and import boundaries` |
 | 1.05 | Electron shell, secure defaults | `desk/main/index.ts`, `desk/preload/index.ts`, `desk/renderer/main.tsx`, `apps/desktop/electron.vite.config.ts` | Window opens; `KINE_USER_DATA` overrides userData (DL-22); contextIsolation/sandbox/CSP per [12](12-security.md); nav + window-open blocked | Playwright smoke launch | `feat(desktop): add secure electron shell` |
@@ -393,3 +393,7 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-1 | Task estimates are not given; spikes are timeboxed only. Re-plan slice 2 after S1 (identity path may change tasks 2.10–2.12). |
 | PL-2 | If S2.4 shows long scripts need chunking, add a task in slice 1 (1.22a) before scenes UI. |
 | PL-3 | If S3.2 finds no usable HW encoder on some Windows machines, add a software fallback task (VP9 WebM proxies) to slice 1. |
+| PL-4 | S1 ran without a BytePlus key in Phase 0 (DL-26): scripts exist, runs NOT RUN. Before slice 1 tasks 1.14 and 1.16 start, the human sets `KINE_SPIKE_BYTEPLUS_API_KEY` and S1.1–S1.4 + S1.7 are re-run (follow-up commits on a short `slice/S-…` re-run branch using `docs/plans/slice-S.md`), within the Phase 0 spend caps (≤10 Seedance tasks, ≤10 Seedream images). |
+| PL-5 | Commitlint in CI (15 §7 says CI enforces Conventional Commits; task 1.02 only runs `pnpm verify`; locally `.githooks/commit-msg` enforces it). Parked from plan F (Q-F-17). |
+| PL-6 | From 1.05 (Q-F-25): `shell.openExternal` host allow-list (12 §3 names categories, not hosts); `requestSingleInstanceLock` compatible with parallel `KINE_USER_DATA` e2e runs; audio `media` permission (slice 5). |
+| PL-7 | `pnpm dev` (electron-vite HMR) under the strict CSP may need a dev-only CSP relaxation; not part of unit F acceptance (Q-F-26). |

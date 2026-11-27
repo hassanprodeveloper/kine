@@ -41,7 +41,7 @@ Baseline: Electron security checklist https://www.electronjs.org/docs/latest/tut
 | `nodeIntegration` / `nodeIntegrationInWorker` | false |
 | `webSecurity` | true |
 | `allowRunningInsecureContent` | false |
-| Remote content | none; renderer loads only bundled files (`app://` or `file` from asar in prod, dev server only in dev builds) |
+| Remote content | none; renderer loads only bundled files from the custom **`app://`** scheme (DL-25): `protocol.registerSchemesAsPrivileged` (before `ready`, once; `standard`, `secure`, `supportFetchAPI`) + `protocol.handle('app', …)` serving files from the app bundle with path-escape rejection; the app origin is `app://<host>` (host fixed by task 1.05). Never `loadFile`/`file:`. Dev server only in dev builds (`ELECTRON_RENDERER_URL`). Sources: https://www.electronjs.org/docs/latest/api/protocol · https://www.electronjs.org/docs/latest/tutorial/security (avoid `file://`, use custom protocols) |
 | Preload surface | `window.kine.post / onMessage / onPortReset` only ([03](03-api-contract.md#6-typed-ipc-bridge-desktop-transport)) |
 | New windows | `setWindowOpenHandler(() => ({action:'deny'}))`; links go through `shell.openExternal` with allowlist: `https:` only, hosts in a fixed list (provider consoles, Anthropic docs, GitHub) |
 | Navigation | `will-navigate` / `will-redirect` → `preventDefault` unless same app origin |
@@ -49,7 +49,7 @@ Baseline: Electron security checklist https://www.electronjs.org/docs/latest/tut
 | Port handoff | main hands the engine `MessagePort` only to windows whose `webContents.getURL()` is the app origin; validate `event.senderFrame` on every `ipcMain` handler |
 | Markdown | `react-markdown` with raw HTML disabled; provider messages rendered as text |
 
-CSP (meta tag + response header in prod):
+CSP (meta tag + response header in prod; the header is set on the `app://` `Response` from `protocol.handle` — header support on custom-scheme responses is UNVERIFIED in Electron docs and proven by task 1.05's e2e, meta tag is the fallback):
 
 ```
 default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
