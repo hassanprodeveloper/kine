@@ -181,6 +181,6 @@ Gemini legacy `generateContent` may still return gRPC-style `RESOURCE_EXHAUSTED`
 
 | # | Item |
 |---|---|
-| E-1 | Exact `-p` output for CLI signed-out / usage-limit (is_error, exit code) UNVERIFIED — capture in spike S2 and map. |
+| E-1 | Signed-out VERIFIED 2026-11-27 on CLI 2.1.330 (`docs/spikes/S2.md` S2.2; fixtures `auth-status-signed-out.json`, `ping-signed-out.json`): `claude -p` exits 1 and prints a JSON `result` with `is_error:true`, `subtype:"success"`, `result` `Not logged in · Please run /login`, `terminal_reason:"api_error"`; `claude auth status` exits 1, `loggedIn:false`. Map on `is_error`/exit/marker text, not `subtype` (see [08](08-llm-backends.md) §6). Still UNVERIFIED, NOT OBSERVED: usage-limit and credit-balance output, expired-login markers (`authentication_failed`, `OAuth session expired`) and their exit codes. |
 | E-2 | BytePlus `QuotaExceeded` message strings for each of its 3 meanings — record fixtures in S1. |
 | E-3 | Probe hosts must not count as "usage"; confirm `HEAD /` is accepted (any status) for each provider host. |

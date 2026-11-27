@@ -131,9 +131,9 @@ Then `claude --version` → parse `^(\d+\.\d+\.\d+)`. Result cached in `app.db.s
 
 | Version rule | Decision |
 |---|---|
-| Minimum | First version that passes spike S2 end-to-end (baseline: 2.1.330, tested locally). Below minimum → status `outdated`, LLM steps off, "Update Claude Code" hint. |
-| Per-flag introduction versions | **UNVERIFIED** for `--safe-mode`, `--json-schema`, `--tools`. Known: `--restricted` 2.1.248+, `--permission-prompts` 2.1.259+, `auth status` `loginExpiresAt` 2.1.318+ (https://code.claude.com/docs/en/cli-reference.md). |
-| Capability probe | On each detect, run `claude --help` once and check the flag list contains every flag in §4; missing flag → `outdated`. |
+| Minimum | **2.1.330** (set 2026-11-27, `docs/spikes/S2.md`). Basis: the only version tested; S2.1 (detect, `--help`), S2.2 (`auth status`, signed-in and signed-out ping), S2.3 (the §4 flag set incl. `--json-schema` + stream-json, write denial, key stripping) and S2.4 (13 extraction runs) passed on it. S2.5 (image review) and S2.7 (`--resume`, `-p` with `CLAUDE_CONFIG_DIR`) were **NOT RUN** (owner skipped live runs, Q-S-17), so the minimum is provisional: a later run on 2.1.330 that fails there raises it or changes the spec. Anything older than 2.1.330 is **UNVERIFIED** (never run); documented notes only: `auth status` `configDirectory` 2.1.268+, `loginExpiresAt` 2.1.318+, `-p` defaults to Manual mode from 2.1.302, `--json-schema` invalid-schema handling 2.1.205. Below minimum → status `outdated`, LLM steps off, "Update Claude Code" hint. |
+| Per-flag introduction versions | **UNVERIFIED** for `--safe-mode`, `--json-schema`, `--tools` (only "present in 2.1.330" is verified: 14 of the 15 §4 flags are listed in `claude --help` 2.1.330, the 15th `--max-turns` is accepted though unlisted; `docs/spikes/S2.md` S2.1/S2.3, fixtures `help-2.1.330.txt`, `missing-flags-2.1.330.json`). Known: `--restricted` 2.1.248+, `--permission-prompts` 2.1.259+, `auth status` `configDirectory` 2.1.268+, `loginExpiresAt` 2.1.318+, `--effort ultracode` 2.1.203+ (https://code.claude.com/docs/en/cli-reference.md, `docs/research/2026-11-27/Q-S-6.md`). |
+| Capability probe | On each detect, run `claude --help` once and check the flag list contains every flag in §4; missing flag → `outdated`. **Measured 2026-11-27 (S2.1, S2.2, S2.3):** `--max-turns` is absent from `claude --help` 2.1.330 yet accepted (runs with `--max-turns 1` and `3` exit 0), `--append-system-prompt-file` appears only as the shorthand `--append-system-prompt[-file]`, `--disallowedTools` as `--disallowedTools, --disallowed-tools`. How the probe treats such flags is a proposal for the parent (`docs/spikes/S2.md` "Proposed spec deltas (parent)"), not decided here. |
 
 ## 2. Auth check (no credential reads)
 
@@ -174,7 +174,7 @@ Install commands (https://code.claude.com/docs/en/setup.md):
 | Strip API-key auth (default) | Remove `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` from the child env. Both rank above subscription login, and in `-p` an `ANTHROPIC_API_KEY` is always used when present (https://code.claude.com/docs/en/authentication.md), so a stray shell key would silently move the user to pay-as-you-go. Kine does not use API keys (Q1 answer). |
 | Opt-out | Settings → Claude CLI → Advanced: "Use Anthropic credentials from my shell environment" (`claude.inheritAuthEnv`, default off). For users whose only auth is an env key. |
 | Same env everywhere | `auth status`, the Test ping and every step run with the **same** computed env, so the status shown matches what steps use. |
-| Config dir | Default: the CLI's own default config dir (the user's existing login, no extra prompt — DL-01). Kine does **not** create per-account config dirs. Advanced setting `claude.configDir` (default empty) passes `CLAUDE_CONFIG_DIR` through for users who keep several Claude logins; Kine never reads that folder. `auth status` reports `configDirectory` (https://code.claude.com/docs/en/cli-reference.md); the env var itself is UNVERIFIED in the docs read → spike S2.7. |
+| Config dir | Default: the CLI's own default config dir (the user's existing login, no extra prompt — DL-01). Kine does **not** create per-account config dirs. Advanced setting `claude.configDir` (default empty) passes `CLAUDE_CONFIG_DIR` through for users who keep several Claude logins; Kine never reads that folder. `auth status` reports `configDirectory` (https://code.claude.com/docs/en/cli-reference.md); the env var is documented and the macOS Keychain entry is keyed to that directory (https://code.claude.com/docs/en/authentication.md, `docs/research/2026-11-27/Q-S-6.md`). VERIFIED 2026-11-27 (S2.2): `auth status` under an empty `CLAUDE_CONFIG_DIR` reports signed out with `configDirectory` = that dir (a different dir is a different login). Passthrough into a `-p` run: **UNVERIFIED, NOT RUN** (S2.7, Q-S-17). |
 | Kine-only vars | `KINE_RUN_ID` (log correlation) only. |
 
 ## 4. Invocation
@@ -200,22 +200,24 @@ env = §3
 | `-p` / `--print` | Non-interactive run | https://code.claude.com/docs/en/headless.md |
 | `--input-format stream-json` | Prompt sent as a JSON user message on stdin (print mode only) | https://code.claude.com/docs/en/cli-reference.md · local help 2.1.330 |
 | `--output-format stream-json` + `--verbose` | NDJSON events on stdout: init (session, model, tools), assistant/tool events, final `result` message (same fields as `json` mode). Gives live progress (`llm.progress`, volatile), early auth/limit detection, and partial logs if the run is killed. `--verbose` is used with stream-json in the docs examples. | https://code.claude.com/docs/en/headless.md |
-| `--session-id <uuid>` | Kine generates the session UUID before spawn (must be a valid UUID, not a ULID), stores it on `llm_run.session_id` → known even if the process dies | local help 2.1.330 |
+| `--session-id <uuid>` | Kine generates the session UUID before spawn (must be a valid UUID, not a ULID), stores it on `llm_run.session_id` → known even if the process dies | local help 2.1.330 · https://code.claude.com/docs/en/cli-reference.md (documented) |
 | `--resume <session-id>` | Follow-up turn in the same session — used only for the **invalid-output retry** (§5), so the retry sends just the validation errors instead of re-sending context | https://code.claude.com/docs/en/headless.md |
-| `--json-schema` | Validated object in `structured_output` of the `result` message; `format` not enforced. Combination with stream-json: UNVERIFIED → S2.7 | https://code.claude.com/docs/en/cli-reference.md |
+| `--json-schema` | Validated object in `structured_output` of the `result` message; `format` not enforced. With `--output-format stream-json` it works: `structured_output` arrives in the `result` event, VERIFIED 2026-11-27 on 2.1.330 (S2.3 read-schema, 1 run, `fixtures/read-schema-events.json`; S2.4, 13 runs). Not verified: invalid-output behaviour, `error_max_structured_output_retries`, schema + stream-json in a resumed turn. The `json` fallback (C-6) is not needed. | https://code.claude.com/docs/en/cli-reference.md |
 | `--tools "Read,Glob,Grep"` / `--tools ""` | Restrict built-ins; Glob/Grep listed explicitly (not in macOS default set) | same |
 | `--disallowedTools` | Belt and braces: removes write/exec/web/agent tools and all MCP tools even if a default changes | same |
-| `--permission-mode dontAsk` | Anything that would prompt is denied; reads in working dirs still run | https://code.claude.com/docs/en/permissions.md |
+| `--permission-mode dontAsk` | Anything that would prompt is denied; reads in working dirs still run. VERIFIED 2026-11-27 (S2.3 write-denied probe 2.1.330): an available `Write` call is denied (`permission_denials` entry, tool_result "…running in don't ask mode", no file created), so `--tools`, `dontAsk` and `--disallowedTools` are independent barriers. With the §4 argv no write/exec tool is in `init.tools` (`Glob, Grep, Read, StructuredOutput`). Since 2.1.302 `-p` defaults to Manual mode, so the flag is required. | https://code.claude.com/docs/en/permissions.md · https://code.claude.com/docs/en/headless.md |
 | `--safe-mode` | Ignores the user's CLAUDE.md, skills, plugins, hooks, MCP servers, custom agents; auth/model/tools work normally | https://code.claude.com/docs/en/cli-reference.md |
 | `--strict-mcp-config` (no `--mcp-config`) | No MCP servers load (also covers a CLI without `--safe-mode`; "none given → none" INFERRED) | same |
-| `--max-turns` | Bound agent loop | same |
+| `--max-turns` | Bound agent loop. Accepted by 2.1.330 although absent from `--help` (S2.1–S2.3, VERIFIED 2026-11-27) | same |
 | `--append-system-prompt-file` | Step instructions + selected skills appended to the default system prompt | same |
 | `--model` | Optional user setting (alias or full name) | local help |
-| `--effort` | `low`\|`medium`\|`high`\|`xhigh`\|`max`; per-step default (§7), user override in Settings | local help 2.1.330 (docs page not checked → UNVERIFIED) |
+| `--effort` | `low`\|`medium`\|`high`\|`xhigh`\|`max`; per-step default (§7), user override in Settings. Documented, and the docs add `ultracode` (2.1.203+); available levels depend on the model. `low` (S2.3) and `high` (S2.4) accepted live on 2.1.330; `medium` and the others NOT RUN (S2.5 dry-run only) | local help 2.1.330 · https://code.claude.com/docs/en/cli-reference.md |
 
 **User config (opt-in):** Settings → Claude CLI → Advanced "Use my Claude Code config (CLAUDE.md, skills, hooks, MCP servers)" (`claude.inheritUserConfig`, default **off**). When on, `--safe-mode` and `--strict-mcp-config` are dropped; `--tools`, `--disallowedTools` and `dontAsk` stay, so Kine runs remain read-only.
 
 **Sessions:** sessions are persisted by the CLI under the user's config dir (no `--no-session-persistence`, so `--resume` works). They appear in `claude --resume` lists for the project folder. Kine never reads session files; it only passes IDs.
+
+**Watch item:** the headless docs say `--bare` will become the default for `-p` in a future release; that would block subscription login. Proposed handling (detecting it in the probe or Test ping) is in `docs/spikes/S2.md` "Proposed spec deltas (parent)", not applied.
 
 **Not used:** `--bare` (blocks subscription login), `--dangerously-skip-permissions`, `--add-dir` (cwd is the project), `--continue`, `--permission-prompt-tool` / `--mcp-config` with Kine's own MCP tools (see below).
 
@@ -225,19 +227,19 @@ env = §3
 
 ## 5. Result parsing
 
-Stream handling: read stdout line by line; each line is one JSON event. `init` → record model/tools; assistant/tool events → volatile `llm.progress` (phase only, no content to the renderer) and appended to `context/runs/<runId>/events.ndjson`; the final `type: "result"` event is parsed as below. Non-JSON lines → stderr log. Event shapes other than `result` are UNVERIFIED in detail → fixtures from S2.7.
+Stream handling: read stdout line by line; each line is one JSON event. `init` → record model/tools; assistant/tool events → volatile `llm.progress` (phase only, no content to the renderer) and appended to `context/runs/<runId>/events.ndjson`; the final `type: "result"` event is parsed as below. Non-JSON lines → stderr log. The `result` event is not guaranteed to be last: a further `system/session_state_changed` followed it in the recorded run, so find it by `type` (VERIFIED 2026-11-27, S2.3, `fixtures/read-schema-events.json`, `fixtures/stream/schema-stream.ndjson`). The first event is `type:"system", subtype:"init"` (tools incl. `StructuredOutput`, `session_id`, `apiKeySource`: `none` under subscription login, `ANTHROPIC_API_KEY` when an unstripped key is present). Other event shapes: one recorded sample (2.1.330); the resume-retry fixture is NOT RUN.
 
 | Field | Use | Status |
 |---|---|---|
 | `type` = `result` | sanity | VERIFIED |
-| `subtype` | `success`, `error_during_execution`, `error_max_budget_usd`, `error_max_structured_output_retries`; `error_max_turns` | VERIFIED / last UNVERIFIED |
-| `is_error` | error flag (can be true with `success`) | VERIFIED |
-| `result` | text (error message source) | VERIFIED |
+| `subtype` | `success`, `error_during_execution`, `error_max_budget_usd`, `error_max_structured_output_retries`, `error_max_turns` (documented, https://code.claude.com/docs/en/headless.md). Not observed locally (no error subtype seen). Observed: a signed-out run has `subtype:"success"` with `is_error:true` (S2.2) | VERIFIED (docs) / success only observed |
+| `is_error` | error flag (can be true with `success`: signed-out ping, 2026-11-27, S2.2) | VERIFIED |
+| `result` | text; success arm only (signed-out run: `Not logged in · Please run /login`). `error_*` subtypes carry no `result`: read `errors: string[]` (documented, `docs/research/2026-11-27/Q-S-6.md`; not seen locally) | VERIFIED / `errors[]` docs only |
 | `structured_output` | step payload; absent if invalid | VERIFIED |
 | `session_id` | stored on `llm_run` | VERIFIED |
 | `total_cost_usd` | stored as `cost_estimate_usd`, labelled "CLI estimate" (client-side, not billing) | VERIFIED |
 | `usage`, `modelUsage` | stored in run folder | VERIFIED |
-| `num_turns`, `duration_ms` | optional if present | UNVERIFIED |
+| `num_turns`, `duration_ms` | present on every success run seen (S2.2–S2.4); also `terminal_reason`, `stop_reason`, `permission_denials`. `num_turns` is 2 for a text step (one turn is the `StructuredOutput` call) and 3 for a one-`Read` step | VERIFIED 2026-11-27 |
 
 Validation: zod schema (same source as `--json-schema`, via `z.toJSONSchema`). Missing or invalid → **retry once** as a follow-up turn: `--resume <session-id>` with a user message containing only the zod issues ("Your previous output failed validation: …; return the corrected object"). If resume fails (session missing), fall back to a fresh run with the issues appended. Second failure → node `failed`, code `llm_invalid_output`.
 
@@ -254,7 +256,7 @@ Validation: zod schema (same source as `--json-schema`, via `z.toJSONSchema`). M
 | Invalid flag | stderr before run | `llm_incompatible` → status `outdated` |
 | Timeout | per-step timer | SIGTERM → `failed`, `llm_timeout`, retryable |
 
-Exact exit codes for these cases are UNVERIFIED (docs: "non-zero"); detection relies on result/stderr text, tested by fixtures in spike S2.
+Exit codes, measured 2026-11-27 on 2.1.330 (S2.2, S2.3; `fixtures/auth-status-signed-out.json`, `ping-signed-out.json`, `strip-key.json`): signed out → `claude -p` exits **1** with one JSON `result` on stdout (`is_error:true`, `subtype:"success"`, `result` `Not logged in · Please run /login`, `terminal_reason:"api_error"`, `total_cost_usd` 0, stderr empty); `claude auth status` exits 1 with `loggedIn:false`, `authMethod:"none"`; an invalid API key also exits 1 with `is_error:true` (`Invalid API key · Fix external API key`). Success exits 0. The markers `authentication_failed` / `OAuth session expired` (expired login), the usage-limit and credit texts, and exit codes for timeout and invalid flag are **UNVERIFIED, NOT OBSERVED** (an expired login is not simulable without touching credentials). Documented: SIGTERM → exit 143 (https://code.claude.com/docs/en/headless.md).
 
 | Process rule | Decision |
 |---|---|
@@ -267,7 +269,7 @@ Exact exit codes for these cases are UNVERIFIED (docs: "non-zero"); detection re
 
 Step definitions declare `requires.files` / `requires.vision`; the **Tools** and **Effort** columns below are the `claude-cli` mapping (`--tools`, `--effort`). Other backends map the same requirements their own way.
 
-Every step starts a **fresh session** (`--session-id`); only the invalid-output retry resumes. This keeps the "assembled, not dumped" context rule (§9). Effort defaults are starting points, tuned in S2.
+Every step starts a **fresh session** (`--session-id`); only the invalid-output retry resumes. This keeps the "assembled, not dumped" context rule (§9). Effort defaults are starting points. Measured 2026-11-27 (S2.4, 13 runs, denominators 5/5, 5/5, 3/5 of the planned 15; runs 4–5 at 120 min NOT RUN): `script.extract` at `--tools ""`, max turns 3, effort `high` returned a valid object first try in 13/13 runs with no invented names, locations or attributes; `num_turns` 2; latency about 36 s / 212 s / 755 s for 5 / 30 / 120 scenes (about 7 s per scene); `missing[]` was inconsistent with the null fields in 1 of 13 runs (see S2.md for the chunking and `missing[]` proposals, not applied). Other steps: not measured.
 
 | Step | Trigger | Tools | Max turns | Effort | Output (summary) |
 |---|---|---|---|---|---|
@@ -392,11 +394,11 @@ sequenceDiagram
 | # | Item |
 |---|---|
 | C-1 (G-1) | Re-read Anthropic's terms before public release: "Anthropic does not permit third-party developers to offer Claude.ai login into their own applications, or to route requests through Free, Pro, Max, or Ultra plan credentials on behalf of their users." and "Nor does it prevent an end user from signing in to the unmodified Claude Code binary with their own Claude subscription…" https://code.claude.com/docs/en/legal-and-compliance.md |
-| C-2 | Minimum CLI version and per-flag availability (`--safe-mode`, `--json-schema`) — spike S2. |
-| C-3 | Exit codes / `is_error` for signed-out and limit cases in `-p` — spike S2 fixtures. |
-| C-4 | Structured output reliability for `script.extract` on long scripts (2-hour); may need chunking by scene ranges — spike S2. |
-| C-5 | `--max-turns` values need tuning: `--json-schema` may consume a turn. |
-| C-6 | S2.7: confirm `--json-schema` + `--input-format/--output-format stream-json` together, `--resume` after a print-mode run, `--effort` in docs, `CLAUDE_CONFIG_DIR` passthrough, and record stream event fixtures. If stream-json + schema fails, fall back to `--output-format json` (no live progress). |
+| C-2 | Minimum CLI version **2.1.330** set 2026-11-27 (§1); per-flag introduction versions below 2.1.330 UNVERIFIED (one version installed). Re-check after the S2.5/S2.7 re-runs (S2.md "Deferred minors / to run later"). |
+| C-3 | Signed-out exit 1 / `is_error:true` VERIFIED 2026-11-27 (§6, S2.2). Still open: expired-login markers, usage-limit and credit texts, other exit codes. |
+| C-4 | `script.extract` 13/13 valid, 0 invention (S2.4; 120-min denominator 3, not 5, runs 4–5 NOT RUN). Latency, not validity, is the limit; chunking by scene ranges proposed to the parent (S2.md). |
+| C-5 | `--max-turns`: `--json-schema` consumes one turn (`StructuredOutput` call): `num_turns` 2 for a text step, 3 with one `Read` (S2.3, S2.4). Max 3 sufficed for extract in 13/13. Image review (max 6) NOT RUN (S2.5). |
+| C-6 | `--json-schema` + stream-json together VERIFIED (S2.3), `--effort` documented, stream fixture recorded (`fixtures/stream/schema-stream.ndjson`). **Still UNVERIFIED, NOT RUN (Q-S-17):** `--resume` after a print-mode run, `CLAUDE_CONFIG_DIR` passthrough in a `-p` run. The `json` fallback is not needed. |
 | C-7 | Kine MCP server (`--mcp-config` + `--permission-prompt-tool`) for agentic steps — post-V1. |
 | C-9 | When to build the `anthropic-api` backend (optional API-key path). V1: not built; users with an API key run through their own CLI. |
 | C-10 | `codex-cli` / `local` backends: verify their headless flags, structured output and vision support before building (post-V1). |
