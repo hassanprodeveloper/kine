@@ -15,10 +15,12 @@
   "dependencies": {
     "@kine/core": "workspace:*",
     "@kine/schema": "workspace:*",
+    "better-sqlite3": "13.1.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@electron/rebuild": "4.2.1",
     "@kine/eslint-config": "workspace:*",
     "@playwright/test": "1.65.1",
     "@types/react": "19.3.3",
