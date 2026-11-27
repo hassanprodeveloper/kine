@@ -1,0 +1,69 @@
+# Kine — agent rules
+
+Kine is an open-source Electron desktop AI film studio (script → shots → export). These rules apply to every coding agent working in this repo.
+
+## Sources of truth (in priority order)
+
+1. `docs/spec/README.md` **decision log** (DL-xx) — overrides everything below it.
+2. `docs/spec/*.md` — the technical spec. Each file ends with its own Open items.
+3. `docs/spec/PLAN.md` — the **task row** you are executing (goal, files, acceptance, test, commit).
+4. `docs/PRD.md` — product intent; consult when the spec is silent.
+5. The repo itself (`package.json` scripts, configs, code) — for anything the spec delegates to code.
+
+When two sources disagree, the higher one wins and you report the conflict. Code never silently decides a question the spec answers.
+
+## How work moves
+
+- Work happens one **task row** at a time, inside one **slice** at a time, in `PLAN.md` order. The parent runs `kine-slice-plan` → `kine-build-slice` → `kine-verify-slice`; every builder runs `kine-task`.
+- A slice is finished only after the `kine-verify-slice` skill produces a passing verification report.
+
+## Agent team
+
+The main session is the **parent** (Opus). It plans, answers, relays and dispatches; builders write the code. Overview: `docs/process/README.md`.
+
+| Step | Parent skill | Subagent (`.claude/agents/`) |
+|---|---|---|
+| Plan a slice: PLAN rows → grounded `docs/plans/slice-<N>.md`, questions settled up front | `kine-slice-plan` | `kine-researcher` (Sonnet) for missing external facts |
+| Build it, one task per builder, with per-task review | `kine-build-slice` | `kine-builder` (Sonnet), `kine-reviewer` (Sonnet) |
+| Verify, merge, log | `kine-verify-slice` | `kine-verifier` (Opus) |
+
+- **Questions flow up, answers flow down.** Builders ask in pre-flight, before code. The parent answers from the sources, rules on internal details, researches missing facts, and asks the human only product/architecture questions the sources cannot answer, batched. Every answer is recorded in the slice plan's `## Answers & rulings`, which every later dispatch receives. Protocol: `docs/process/question-protocol.md`.
+- Always dispatch with an explicit `subagent_type` from the table; the agent definition fixes the model.
+- Builders never spawn agents or browse the web; facts reach them only through the brief and the plan.
+
+## Superpowers in Kine
+
+The `superpowers` plugin is enabled for this project. Use its skills with these Kine bindings:
+
+| Superpowers skill | In Kine |
+|---|---|
+| `subagent-driven-development` | The execution engine inside `kine-build-slice`, with that skill's overrides |
+| `test-driven-development` | Required for `packages/core` and `packages/schema` logic |
+| `verification-before-completion` | Required before any "done" claim; evidence = command + output |
+| `systematic-debugging` | On any red you cannot explain |
+| `finishing-a-development-branch` | Only after `kine-verify-slice` PASS; merge locally, push only on the human's request |
+| `brainstorming` | Only for new ideas outside the spec; its outcome enters through `kine-spec-change` |
+| `writing-plans` | Replaced by `kine-slice-plan` (same `### Task <id>` heading format) |
+| `using-git-worktrees` | The slice branch `slice/<NN>-<name>` is the workspace; a worktree is optional |
+| `dispatching-parallel-agents` | Research and read-only investigation only; implementers run one at a time |
+- Every task ends in one Conventional Commit, with the build green (`pnpm verify` once it exists; until then the commands in the task row) and `bash scripts/guard.sh` passing. Commits carry no AI attribution; `.githooks/commit-msg` enforces both (`git config core.hooksPath .githooks`).
+- Ideas outside the current task row go to `PLAN.md` → Open items (the **parking lot**), then you continue the task as written.
+
+## Grounding (no invented facts)
+
+- Every external fact — provider endpoint, model ID, parameter, limit, error code, CLI flag, Electron/Node API — comes from the spec (with its source URL) or from an official doc you fetched in this session. Use the `kine-external-facts` skill whenever you touch provider adapters, model manifests, LLM backends, or platform APIs.
+- Model IDs, limits and params live only in manifests (`packages/core/src/providers/*/models/`). UI and engine read them from there.
+- Anything not confirmed stays marked **UNVERIFIED** in the spec and gets a contract test or spike task before code depends on it.
+- Statements about this codebase cite `path:line` you actually read. Results cite the command you ran and its outcome; a step you skipped is reported as "not run".
+
+## Changing the plan
+
+When the spec is wrong, incomplete, or blocks the task, use the `kine-spec-change` skill: propose, get the user's decision, update spec + decision log, then code. The **drift** test: could a reviewer reading only the spec predict what you built? If not, the spec changes first.
+
+## Fixed architecture (from the spec; changing any needs `kine-spec-change`)
+
+- `packages/schema` (zod contracts) · `packages/core` (headless engine, no `electron`/`react` imports) · `apps/desktop` (Electron shell + React renderer).
+- Engine runs in an Electron utilityProcess; renderer talks to it only through commands/queries/events over the typed bridge; media only via `app-media://<id>`.
+- LLM work goes through the pluggable `LlmBackend` layer; vendor-specific code lives only in `packages/core/src/llm/backends/<id>/`. V1 backend: `claude-cli` (the user's own subscription via their CLI).
+- Provider keys live in the OS-protected vault in the main process; never in the renderer, logs, project files or events.
+- Node-first rule: create and persist the node/card before starting its work.
