@@ -1,0 +1,27 @@
+// Engine composition without a shared edit point (DL-22, Q-1-21).
+// Providing modules augment EngineServices by declaration merging:
+//   declare module '../modules' { interface EngineServices { appDb: AppDb } }
+import type { HostPorts, Paths } from './host/ports';
+
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- augmented per providing module (Q-1-21)
+export interface EngineServices {}
+
+export interface EngineContext {
+  readonly paths: Paths;
+  readonly host: HostPorts;
+  readonly boot: { devFlags: string[]; testMode: boolean };
+  now(): number;
+  get<K extends keyof EngineServices>(k: K): EngineServices[K];
+  provide<K extends keyof EngineServices>(k: K, v: EngineServices[K]): void;
+  has(k: keyof EngineServices): boolean;
+}
+
+export interface EngineModule {
+  id: string;
+  dependsOn?: string[];
+  init(ctx: EngineContext): void | Promise<void>;
+  start?(ctx: EngineContext): void | Promise<void>;
+  stop?(ctx: EngineContext): void | Promise<void>;
+}
+
+export const defineModule = (m: EngineModule): EngineModule => m;

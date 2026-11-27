@@ -1,0 +1,61 @@
+// Host ports the engine depends on (01-architecture §3). Implemented by apps/desktop.
+export interface Paths {
+  readonly userData: string;
+  readonly projectsRoot: string;
+  readonly resources: string;
+  readonly temp: string;
+}
+
+export interface Clock {
+  now(): number;
+}
+
+export interface Timers {
+  setTimeout(cb: () => void, ms: number): unknown;
+  clearTimeout(handle: unknown): void;
+}
+
+export interface SpawnOptions {
+  cwd?: string;
+  env?: Record<string, string>;
+  stdin?: string;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  onStdout?(chunk: string): void;
+  onStderr?(chunk: string): void;
+}
+
+export interface SpawnResult {
+  code: number | null;
+  signal: string | null;
+  stdout: string;
+  stderr: string;
+  pid?: number;
+}
+
+export interface ProcessRunner {
+  spawn(file: string, args: string[], opts: SpawnOptions): Promise<SpawnResult>;
+}
+
+export type SecretKind = 'api_key' | 'access_key' | 'secret_key';
+
+export interface SecretStore {
+  get(provider: string, kind: SecretKind): Promise<string | null>;
+}
+
+export interface Notifier {
+  notify(e: unknown): void;
+}
+
+export interface Transport {
+  onMessage(cb: (m: unknown) => void): () => void;
+  post(m: unknown): void;
+  onReset(cb: () => void): () => void;
+}
+
+export interface HostPorts {
+  process: ProcessRunner;
+  clock: Clock;
+  timers: Timers;
+  transport?: Transport;
+}
