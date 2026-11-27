@@ -43,7 +43,7 @@ flowchart LR
 6. **Integrate** in plan order: in the task worktree `git rebase <slice-branch>` → on the slice branch `git merge --ff-only task/<NN>/<task>` → `pnpm verify`.
    - Rebase conflict outside a union barrel = the plan's ownership was wrong. Abort the rebase, resume that builder to rebase and resolve in its worktree, scoped re-review, retry.
    - `pnpm verify` red after a merge → resume the builder of the merged task with the failure; nothing else merges until green.
-7. **Clean up:** `git worktree remove` + delete merged task branches. Next wave.
+7. **Clean up per task, right after its merge is green:** `git worktree remove .worktrees/<NN>-<id>` + `git branch -d task/<NN>/<id>`. Worktrees are temporary: created just before the builder's dispatch, deleted as soon as its commit is on the slice branch. A wave is done when all its tasks are merged and their worktrees gone. The slice verifier checks none remain (V11).
 
 ## Builder rules in a worktree
 

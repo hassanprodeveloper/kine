@@ -6,17 +6,28 @@ Human-facing overview. The rules agents follow live in [`AGENTS.md`](../../AGENT
 
 | Role | Model | Defined in | Does | Never |
 |---|---|---|---|---|
-| **Parent** (orchestrator) | Opus 5.5 (main session, `.claude/settings.json` `model: opus`) | `AGENTS.md`, `kine-slice-plan`, `kine-build-slice`, `kine-verify-slice` | Expands a slice into a grounded plan, answers builder questions from the sources, asks the human only what the sources cannot answer, relays answers, dispatches builders/reviewers/verifier, merges verified slices | Write feature code itself |
+| **Parent** (orchestrator) | Opus 5.5 (main session, `.claude/settings.json` `model: opus`) | `AGENTS.md`, `kine-plan-all`, `kine-build-slice`, `kine-verify-slice` | Runs the phases, dispatches planners, answers builder questions from the sources, asks the human only what the sources cannot answer, relays answers, dispatches builders/reviewers/verifier, merges verified slices | Write feature code itself |
+| **Planner** | Opus 5.5 | `.claude/agents/kine-planner.md` + `kine-slice-plan` | Writes one unit's grounded plan, in parallel with other planners; returns open questions | Guess, commit, edit other files |
 | **Builder** | Sonnet 5.5 | `.claude/agents/kine-builder.md` + `kine-task` skill | One task: pre-flight questions → TDD → gates → one commit → report | Guess a fact, browse the web, spawn agents, edit the spec |
 | **Reviewer** | Sonnet 5.5 | `.claude/agents/kine-reviewer.md` | Per-task check: spec compliance + quality on the task diff | Edit code |
 | **Verifier** | Opus 5.5 | `.claude/agents/kine-verifier.md` + `kine-verify-slice` | Slice gate: runs everything, checks every acceptance criterion and drift, writes the report | Edit code |
 | **Researcher** | Sonnet 5.5 | `.claude/agents/kine-researcher.md` + `kine-external-facts` | Fetches official docs for a missing external fact, returns it with URLs | Decide anything |
 
+## Phases
+
+```mermaid
+flowchart LR
+  P0["Phase 0<br/>Foundation (1.01–1.05) ∥ Spikes S1–S3"] --> P1["Phase 1<br/>kine-planner per unit, in parallel<br/>one batched round of human questions"]
+  P1 --> P2["Phase 2<br/>1 → 2 → 3 → B.00 → Group B (4∥5∥6∥7∥8) → 9"]
+```
+
+Builders always work in a **temporary worktree**: created just before dispatch, deleted the moment its commit is merged into the unit branch.
+
 ## Flow per slice
 
 ```mermaid
 flowchart TD
-  H([Human: "build slice N"]) --> P1[Parent: kine-slice-plan<br/>PLAN.md rows + spec → docs/plans/slice-N.md<br/>exact values, spec refs, global constraints]
+  H([Phase 2: build unit N]) --> P1[Plan from Phase 1 (kine-planner)<br/>parent refreshes it against main<br/>on a new unit branch]
   P1 --> Q0{Open class-D questions?}
   Q0 -->|yes| ASK0[Ask human once, batched] --> P1
   Q0 -->|no| B[Parent: kine-build-slice<br/>superpowers subagent-driven-development, wave by wave]
@@ -50,8 +61,8 @@ flowchart TD
 
 ## Human touchpoints (kept minimal)
 
-1. Say which slice to build.
-2. Answer the batched questions the parent could not answer from the sources (usually once per slice, at planning time).
+1. Say "set up the project" (Phase 0) and "plan everything" (Phase 1), then which units to build.
+2. Answer the batched questions the parent could not answer from the sources (mostly one round in Phase 1).
 3. Read the slice report: verification result + "Rulings I made". Push/release when you choose.
 
 ## Files
@@ -59,6 +70,7 @@ flowchart TD
 | Path | Purpose |
 |---|---|
 | `docs/process/parallel-work.md` | Waves, ownership, worktrees, integration |
+| `.claude/skills/kine-plan-all` | Phases and parallel planning (parent) |
 | `docs/process/question-protocol.md` | How questions are classified, answered, escalated and relayed |
 | `docs/process/slice-plan-template.md` | Shape of `docs/plans/slice-<N>.md` |
 | `docs/plans/` | One executable plan per slice (committed) |

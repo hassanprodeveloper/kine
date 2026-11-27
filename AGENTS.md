@@ -14,7 +14,7 @@ When two sources disagree, the higher one wins and you report the conflict. Code
 
 ## How work moves
 
-- Work happens in **task rows** inside **slices**, in `PLAN.md` order: one slice at a time, except Group B (slices 4, 5, 6, 7, 8 concurrently, DL-23 — this project's exception to the global one-slice rule). The parent runs `kine-slice-plan` → `kine-build-slice` → `kine-verify-slice`; every builder runs `kine-task`.
+- Work happens in **task rows** inside **slices**, in `PLAN.md` order: one slice at a time, except Group B (slices 4, 5, 6, 7, 8 concurrently, DL-23 — this project's exception to the global one-slice rule). The parent runs the phases with `kine-plan-all` (Foundation ∥ spikes → all plans in parallel → build), then `kine-build-slice` → `kine-verify-slice` per unit; planners run `kine-slice-plan`, builders run `kine-task`.
 - A slice is finished only after the `kine-verify-slice` skill produces a passing verification report.
 
 ## Agent team
@@ -23,8 +23,8 @@ The main session is the **parent** (Opus). It plans, answers, relays and dispatc
 
 | Step | Parent skill | Subagent (`.claude/agents/`) |
 |---|---|---|
-| Plan a slice: PLAN rows → grounded `docs/plans/slice-<N>.md`, questions settled up front | `kine-slice-plan` | `kine-researcher` (Sonnet) for missing external facts |
-| Build it, one task per builder, with per-task review | `kine-build-slice` | `kine-builder` (Sonnet), `kine-reviewer` (Sonnet) |
+| Phases + plan every unit in parallel: PLAN rows → grounded `docs/plans/slice-<N>.md`, one batched round of human questions | `kine-plan-all` | `kine-planner` (Opus, runs `kine-slice-plan`), `kine-researcher` (Sonnet) for missing external facts |
+| Build a unit: refresh plan, parallel waves, one temporary worktree per builder (deleted after its merge), per-task review | `kine-build-slice` | `kine-builder` (Sonnet), `kine-reviewer` (Sonnet) |
 | Verify, merge, log | `kine-verify-slice` | `kine-verifier` (Opus) |
 
 - **Questions flow up, answers flow down.** Builders ask in pre-flight, before code. The parent answers from the sources, rules on internal details, researches missing facts, and asks the human only product/architecture questions the sources cannot answer, batched. Every answer is recorded in the slice plan's `## Answers & rulings`, which every later dispatch receives. Protocol: `docs/process/question-protocol.md`.
@@ -44,7 +44,7 @@ The `superpowers` plugin is enabled for this project. Use its skills with these 
 | `systematic-debugging` | On any red you cannot explain |
 | `finishing-a-development-branch` | Only after `kine-verify-slice` PASS; merge locally, push only on the human's request |
 | `brainstorming` | Only for new ideas outside the spec; its outcome enters through `kine-spec-change` |
-| `writing-plans` | Replaced by `kine-slice-plan` (same `### Task <id>` heading format) |
+| `writing-plans` | Replaced by `kine-plan-all` + `kine-slice-plan` (same `### Task <id>` heading format) |
 | `using-git-worktrees` | The slice branch `slice/<NN>-<name>` is the workspace; a worktree is optional |
 | `dispatching-parallel-agents` | Parallel builders within a wave (own worktree, disjoint owned files) per `docs/process/parallel-work.md`; parallel research and reviews |
 - Every task ends in one Conventional Commit, with the build green (`pnpm verify` once it exists; until then the commands in the task row) and `bash scripts/guard.sh` passing. Commits carry no AI attribution; `.githooks/commit-msg` enforces both (`git config core.hooksPath .githooks`).
