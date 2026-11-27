@@ -228,6 +228,12 @@ Human decisions (class D, 2026-11-28; spec edits by the parent as DL-27…DL-37,
 - Q-1-K4 [D] (K-4) → 1.37 is the **first commit of slice 1**: dispatched first in wave 3 (or landed by the parent before wave 3). Source: human 2026-11-28.
 - Q-1-K5 [D] (K-5) → Max parallel **3**. Source: human 2026-11-28.
 
+Phase 2 build rulings (parent, 2026-11-28):
+
+- Q-1-56 [B] (asked by Task 1.07) Where does the migrations folder come from, and how does the engine get `nativeBinding`? → Stub change (parent, wave-3): `Paths.migrations` (root holding `app/` + `project/`; repo `migrations/` in dev/test, `<resources>/migrations` packaged) and `EngineContext.boot.nativeBinding?: string` (Q-1-2; set by `desk/engine/index.ts`, owner 1.06 now, 1.10 supplies the built path). `app-db.module` uses `join(paths.migrations,'app')` and `boot.nativeBinding`. Applies to: 1.06, 1.07, 1.10, 1.17, 1.35. Cost if wrong: low.
+- Q-1-57 [B] (asked by Task 1.07) No throwable for `KineError`. → One shared class `KineErrorException extends Error { readonly kine: KineError }` in `packages/core/src/errors.ts` (+ `kineError(code, message, extra?)` helper); every core task throws it, none defines its own. Created by 1.07 (added to its Owns). Applies to: all core tasks. Cost if wrong: low.
+- Q-1-58 [B] (asked by Task 1.07) `AppSettings.defaults.*` shapes (13 §2 lists names only) → `imageModel`, `videoModel`, `aspect`, `resolution`: `string | null`; `duration`: `number | null`; `draft`: boolean; `llm.claude-cli` stored as one object key. Accepted as built. Cost if wrong: low (settings are zod-defaulted).
+
 Parent rulings on former open questions (2026-11-28):
 
 - Q-1-4 [B] (1.10, 1.13, 1.15b; PL-6) `shell.openExternal` allow-list = `https:` only, exact host match, only hosts the slice-1 UI links to, each taken from a spec URL: `code.claude.com` (08 sources, install docs), `claude.ai` (08 §2 install script URL), `docs.byteplus.com` (05/06 sources), `console.byteplus.com` only if a spec URL uses it (none in 05/06 today → omitted), `github.com`. Source: parent 2026-11-28. Cost if wrong: one list.

@@ -4,6 +4,8 @@ export interface Paths {
   readonly projectsRoot: string;
   readonly resources: string;
   readonly temp: string;
+  /** Root holding `app/` and `project/` migration folders: repo `migrations/` in dev/test, `<resources>/migrations` packaged (Q-1-39, Q-1-56). */
+  readonly migrations: string;
 }
 
 export interface Clock {
