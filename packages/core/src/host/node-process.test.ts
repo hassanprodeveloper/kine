@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import { NodeProcessRunner } from './node-process';
+
+const node = process.execPath;
+
+describe('NodeProcessRunner', () => {
+  it('passes args as an array with no shell', async () => {
+    const r = await new NodeProcessRunner().spawn(
+      node,
+      ['-e', 'process.stdout.write(JSON.stringify(process.argv.slice(1)))', 'a b', '$HOME', ';echo x', '"q"'],
+      {},
+    );
+    expect(r.code).toBe(0);
+    expect(JSON.parse(r.stdout)).toEqual(['a b', '$HOME', ';echo x', '"q"']);
+    expect(typeof r.pid).toBe('number');
+  });
+
+  it('captures stdout, stderr and the exit code, streaming chunks', async () => {
+    const out: string[] = [];
+    const r = await new NodeProcessRunner().spawn(
+      node,
+      ['-e', 'process.stdout.write("o");process.stderr.write("e");process.exit(3)'],
+      { onStdout: (c) => out.push(c) },
+    );
+    expect(r).toMatchObject({ code: 3, signal: null, stdout: 'o', stderr: 'e' });
+    expect(out.join('')).toBe('o');
+  });
+
+  it('writes stdin then closes it', async () => {
+    const r = await new NodeProcessRunner().spawn(
+      node,
+      ['-e', 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(s.toUpperCase()))'],
+      { stdin: 'hello' },
+    );
+    expect(r.stdout).toBe('HELLO');
+  });
+
+  it('uses opts.env as the whole child env and opts.cwd', async () => {
+    const r = await new NodeProcessRunner().spawn(
+      node,
+      ['-e', 'process.stdout.write(JSON.stringify([process.env.FOO??null,process.env.PATH??null,process.cwd()]))'],
+      { env: { FOO: 'bar' }, cwd: process.cwd() },
+    );
+    expect(JSON.parse(r.stdout)).toEqual(['bar', null, process.cwd()]);
+  });
+
+  it('inherits the process env when opts.env is unset', async () => {
+    process.env.KINE_NP_TEST = 'yes';
+    const r = await new NodeProcessRunner().spawn(node, ['-e', 'process.stdout.write(process.env.KINE_NP_TEST??"")'], {});
+    expect(r.stdout).toBe('yes');
+  });
+
+  it('timeout sends SIGTERM and resolves with the signal', async () => {
+    const t0 = Date.now();
+    const r = await new NodeProcessRunner().spawn(node, ['-e', 'setInterval(()=>{},1000)'], { timeoutMs: 200 });
+    expect(r.signal).toBe('SIGTERM');
+    expect(r.code).toBeNull();
+    expect(Date.now() - t0).toBeLessThan(4000);
+  });
+
+  it('escalates to SIGKILL after the grace period when SIGTERM is ignored', async () => {
+    const r = await new NodeProcessRunner({ killGraceMs: 300 }).spawn(
+      node,
+      ['-e', 'process.on("SIGTERM",()=>{});process.stdout.write("ready");setInterval(()=>{},1000)'],
+      { timeoutMs: 800 },
+    );
+    expect(r.signal).toBe('SIGKILL');
+  });
+
+  it('an abort signal kills the child', async () => {
+    const ac = new AbortController();
+    const p = new NodeProcessRunner().spawn(node, ['-e', 'setInterval(()=>{},1000)'], { signal: ac.signal });
+    setTimeout(() => ac.abort(), 150);
+    expect((await p).signal).toBe('SIGTERM');
+  });
+
+  it('accepts windowsVerbatimArguments (ignored off win32)', async () => {
+    const r = await new NodeProcessRunner().spawn(node, ['-e', 'process.stdout.write("ok")'], {
+      windowsVerbatimArguments: true,
+    });
+    expect(r.stdout).toBe('ok');
+  });
+
+  it('rejects when the binary does not exist', async () => {
+    await expect(new NodeProcessRunner().spawn('/no/such/binary-kine', [], {})).rejects.toThrow();
+  });
+});
