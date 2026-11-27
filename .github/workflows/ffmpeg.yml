@@ -1,0 +1,76 @@
+name: ffmpeg
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *" # nightly ffmpeg build cache refresh (15-build-release §5)
+
+jobs:
+  mac-arm64:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build tools
+        run: brew install nasm pkgconf
+      - name: Build LGPL FFmpeg
+        env:
+          KINE_SPIKE_OUT: ${{ runner.temp }}/spike-out
+        run: bash tooling/ffmpeg/build-mac.sh arm64
+      - name: LGPL check
+        run: bash tooling/ffmpeg/check-lgpl.sh "${{ runner.temp }}/spike-out/ffmpeg/darwin-arm64/bin/ffmpeg"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ffmpeg-darwin-arm64
+          path: ${{ runner.temp }}/spike-out/ffmpeg/darwin-arm64
+
+  mac-x64:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build tools
+        run: brew install nasm pkgconf
+      - name: Build LGPL FFmpeg
+        env:
+          KINE_SPIKE_OUT: ${{ runner.temp }}/spike-out
+        run: bash tooling/ffmpeg/build-mac.sh x86_64
+      - name: LGPL check
+        run: bash tooling/ffmpeg/check-lgpl.sh "${{ runner.temp }}/spike-out/ffmpeg/darwin-x64/bin/ffmpeg"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ffmpeg-darwin-x64
+          path: ${{ runner.temp }}/spike-out/ffmpeg/darwin-x64
+
+  win-x64:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download BtbN lgpl-shared and verify SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASSET=ffmpeg-n9.0-latest-win64-lgpl-shared-9.0.zip
+          BASE=https://github.com/BtbN/FFmpeg-Builds/releases/download/latest
+          curl -fsSL -O "$BASE/$ASSET"
+          curl -fsSL -O "$BASE/checksums.sha256"
+          expected="$(grep -F "$ASSET" checksums.sha256 | awk '{print tolower($1)}')"
+          actual="$(sha256sum "$ASSET" | awk '{print $1}')"
+          echo "expected=$expected actual=$actual"
+          [ -n "$expected" ] && [ "$expected" = "$actual" ]
+          unzip -q "$ASSET" -d btbn
+      - name: buildconf and LGPL check
+        shell: bash
+        run: |
+          set -euo pipefail
+          FF="$(ls -d btbn/*/bin/ffmpeg.exe | head -1)"
+          "$FF" -hide_banner -buildconf | tee buildconf-win-x64.txt
+          if grep -Eq -- '--enable-(gpl|nonfree)' buildconf-win-x64.txt; then echo "FAIL: gpl/nonfree"; exit 1; fi
+          if grep -q -- "--enable-version3" buildconf-win-x64.txt; then echo "WARN: --enable-version3 present"; fi
+          "$FF" -hide_banner -L | tee license-win-x64.txt
+          "$FF" -hide_banner -encoders > encoders-win-x64.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ffmpeg-win-x64
+          path: |
+            buildconf-win-x64.txt
+            license-win-x64.txt
+            encoders-win-x64.txt
+            btbn
