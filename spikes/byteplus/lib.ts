@@ -226,7 +226,7 @@ export function buildSeedreamBody(o: SeedreamOpts) {
 
 // ---------- spend ledger ----------
 type Kind = 'seedance' | 'seedream';
-type Entry = { id: number; task: string; kind: Kind; purpose: string; params: unknown; status: string; submittedAt: string; providerId?: string };
+export type Entry = { id: number; task: string; kind: Kind; purpose: string; params: unknown; status: string; submittedAt: string; providerId?: string };
 // Per-task allocation = plan "S1 spend budget" table; reserve (1 Seedance, 5 Seedream) is released only via KINE_SPIKE_RESERVE.
 const ALLOC: Record<string, Record<Kind, number>> = {
   'S1.1': { seedance: 2, seedream: 0 }, 'S1.2': { seedance: 2, seedream: 0 }, 'S1.3': { seedance: 1, seedream: 0 },
@@ -264,6 +264,8 @@ export function createLedger(file: () => string = () => join(outDir(), 'spend-le
       Object.assign(e, patch);
       save(l);
     },
+    // Read-only view (S1.3 evaluate-all): every entry, including rejected/unknown ones.
+    entries(): Entry[] { return load().entries; },
     counts(): Record<Kind, number> {
       const l = load();
       return { seedance: counted(l, (e) => e.kind === 'seedance'), seedream: counted(l, (e) => e.kind === 'seedream') };
