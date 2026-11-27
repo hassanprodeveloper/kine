@@ -1,0 +1,204 @@
+# 10 — Storage & media
+
+## 1. Folder layout
+
+```
+<ProjectsRoot>/<project-slug>/
+  project.db                      source of truth (paths relative to this folder)
+  project.db.bak-v<N>             pre-migration backups (last 2)
+  .kine/
+    lock                          open lock (§9)
+  context/
+    film.md                       film context (Claude + user)
+    history/                      001.md, 002.md … (film_context_rev)
+    runs/<llmRunId>/              prompt.md, system-append.md, output.json, stderr.log (no secrets)
+  script/                         v001.md, v002.md
+  skills/<skill-name>/SKILL.md    project-scope skills (+ .history/)
+  sheets/
+    characters/<subject>/<look>/  sheet_v01.png, voice_ref_v01.wav
+    props/<subject>/<look>/       sheet_v01.png
+    locations/<subject>/<look>/   sheet_v01.png
+  scenes/S012_<slug>/
+    SH03/keyframes/               start_v01.png, end_v01.png, frames/ (review samples)
+    SH03/takes/                   T02_draft_480p_seedance-2-5.mp4 (+ .json sidecar)
+  audio/
+    voices/<character>/
+    dialogue/S012/
+  imports/                        imported originals not tied to a card yet
+  proxies/                        regenerable (safe to delete)
+    <assetId>.mp4, <assetId>.jpg
+  exports/<timestamp>_<scope>/
+  tmp/                            .part files, scratch; cleaned on open
+```
+
+| Rule | Decision |
+|---|---|
+| Folders named once | Created at entity creation from slug/number; renames and reorders never move files (PRD). |
+| Paths in DB | Always relative to project root, forward slashes; resolved by `storage/paths.ts`. |
+| Portability | A project folder is complete: imports are copied in; nothing references outside the root. |
+| Proxies/posters/frames | Under `proxies/` (flat, by asset id) except review frames, which sit next to the shot (`keyframes/frames/`). |
+
+## 2. Slugs
+
+| Rule | Decision |
+|---|---|
+| Charset | ASCII lowercase `a-z0-9-`; transliterate (NFKD + strip diacritics), other chars → `-`, collapse repeats, trim `-` |
+| Length | max 40 chars; empty → `untitled` |
+| Reserved | Windows reserved names (`con`, `prn`, `aux`, `nul`, `com1`–`com9`, `lpt1`–`lpt9`) get suffix `-x` |
+| Collisions | append `-2`, `-3` within the same parent |
+| Path length | full absolute path must stay < 200 chars (Windows MAX_PATH margin); if the projects root is too deep, project creation warns and shortens slugs |
+| Case | Unique case-insensitively (macOS/Windows default FS) |
+
+## 3. Naming
+
+| Asset | Pattern | Example |
+|---|---|---|
+| Script version | `script/v{NNN}.md` | `script/v002.md` |
+| Sheet | `sheets/{kind}s/{subject}/{look}/sheet_v{NN}.{ext}` | `sheets/characters/ali/jacket/sheet_v03.png` |
+| Voice ref | `…/{look}/voice_ref_v{NN}.{ext}` | `voice_ref_v01.wav` |
+| Keyframe | `scenes/S{NNN}_{slug}/SH{NN}/keyframes/{start\|end}_v{NN}.png` | `start_v02.png` |
+| Take | `…/SH{NN}/takes/T{NN}_{draft\|final\|std}_{res}_{model-short}.{ext}` | `T02_draft_480p_seedance-2-5.mp4` |
+| Sidecar | same basename + `.json` | `T02_draft_480p_seedance-2-5.json` |
+| Proxy / poster | `proxies/{assetId}.mp4` / `.jpg` | |
+| Export clip | `S{scene}_SH{shot}_T{take}.{mp4\|mov}` (current order numbers, zero-padded 3/2/2) | `S012_SH03_T02.mov` |
+
+`model-short` = manifest `shortName` (e.g. `seedance-2-5`, `kling-3-0-omni`). Numbers in folder names are fixed at creation; export numbers use current order.
+
+## 4. Atomic writes & downloads
+
+| Kind | Method |
+|---|---|
+| Text (film.md, script, SKILL.md, sidecar, lock) | write `tmp/<name>.<rand>` → `fsync` → `rename` over target → `fsync(dir)` |
+| Downloads | `.part` → hash/size verify → `fsync` → `rename` ([07](07-generation-tracker.md#9-downloads)) |
+| Imports | copy to `.part` in the destination folder (same volume) → verify size + sha256 → rename |
+| ffmpeg outputs | ffmpeg writes `<target>.tmp.<ext>` → ffprobe check → rename |
+| Startup | delete `tmp/*` and stray `*.part` with no in-flight attempt |
+
+## 5. Proxies, posters, frames
+
+Bundled ffmpeg is an **LGPL** build ([§8](#8-ffmpeg-build--licensing)) — no libx264/libx265.
+
+| Output | Settings | Encoder |
+|---|---|---|
+| Video proxy | long edge 1280 px (960 if source ≤ 720p), source fps, ~3 Mbps, AAC 128 kbps stereo, `-movflags +faststart`, MP4 | `h264_videotoolbox` (macOS) / `h264_mf` (Windows) |
+| Proxy fallback | when HW encoder missing/fails: VP9 WebM via `libvpx-vp9` (BSD-licensed lib) — availability in our build **UNVERIFIED** → spike S3 | `libvpx-vp9` |
+| Poster | JPEG, frame at 1.0 s (or 0 if shorter), 640 px long edge, q≈4 | `mjpeg` |
+| Image thumbnail | JPEG 512 px long edge | `mjpeg` |
+| Review frame samples | 4 JPEGs at 10/35/65/90 % of duration, 1024 px long edge | `mjpeg` |
+| Last frame (chaining fallback) | PNG of last decodable frame (`-sseof -0.1 -update 1`) | `png` |
+
+Spawn rules: `spawn(ffmpegPath, argsArray, {shell:false})` only; inputs/outputs validated to be inside the project root; `-nostdin -hide_banner -loglevel error -progress pipe:1` for progress; kill on project close.
+
+## 6. Import (MOV / ProRes / MP4 / images)
+
+| Step | Detail |
+|---|---|
+| Accept | `.mov` (ProRes, H.264, H.265), `.mp4`, `.png`, `.jpg`, `.webp`, audio `.wav/.mp3/.m4a` (voice refs) |
+| Copy | original copied untouched into target folder (`imports/` or card folder); never re-encoded |
+| Probe | ffprobe → codec, dims, fps, duration, audio; reject undecodable |
+| Derive | proxy + poster (ProRes decode is native in libavcodec) |
+| Target | as reference (look/shot), or as a take on a card (`origin='imported'`) |
+
+## 7. Export
+
+| Format | Settings | Encoder |
+|---|---|---|
+| MP4 H.264 | source res, high bitrate (VBR ~20 Mbps @1080p, scaled), AAC 320k | `h264_videotoolbox` / `h264_mf` |
+| MP4 H.265 | same, `-tag:v hvc1` | `hevc_videotoolbox` / `hevc_mf` |
+| MOV ProRes 422 | `prores_ks -profile:v 2`, PCM s16le 48 kHz | `prores_ks` |
+| MOV ProRes 422 HQ | `prores_ks -profile:v 3`, PCM | `prores_ks` |
+| Passthrough | if selected take already matches target codec/container → stream copy |
+
+| Item | Decision |
+|---|---|
+| Scope | selected takes of: project, scene(s), or explicit selection |
+| Names | `S{scene}_SH{shot}_T{take}` ([§3](#3-naming)) |
+| Timeline | **EDL** (CMX3600, one video track, 24/25/30 fps from project setting, reel = clip name) and **FCPXML** (version **UNVERIFIED**: target the newest version accepted by both Final Cut Pro and DaVinci Resolve — confirm in slice 4) referencing exported clips by relative path, scenes as markers |
+| Progress | `export_job` rows + volatile `export.progress`; background, cancellable; renders scene by scene |
+| Location | `exports/<timestamp>_<scope>/` (or user-chosen folder via main dialog) |
+
+## 8. ffmpeg build & licensing
+
+| Fact | Source |
+|---|---|
+| LGPL build: no `--enable-gpl`, no `--enable-nonfree`; ship source + configure flags; attribute in About; dynamic linking | https://ffmpeg.org/legal.html |
+| x264/x265 are GPL-only → not in our build | https://github.com/FFmpeg/FFmpeg/blob/master/configure |
+| `prores_ks` is native LGPL code, available in LGPL builds | https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/proresenc_kostya.c |
+| `h264/hevc_videotoolbox` and `h264/hevc_mf` depend on OS frameworks, not gpl-gated | https://github.com/FFmpeg/FFmpeg/blob/master/configure |
+| Windows: BtbN `lgpl-shared` builds (win64) | https://github.com/BtbN/FFmpeg-Builds |
+| macOS: no official/known LGPL arm64 binary (evermeet.cx is GPL, Intel) → **build in CI** (arm64 + x64), cached by version | https://ffmpeg.org/download.html · https://evermeet.cx/ffmpeg/ |
+| Shipping the ffmpeg CLI as a separate executable and spawning it | legal reading UNVERIFIED (commonly accepted) — confirm in S3 |
+
+Binaries live in `resources/ffmpeg/<platform>-<arch>/` (ffmpeg, ffprobe, shared libs), plus `LICENSE.ffmpeg.txt`, source link and configure line.
+
+## 9. Lock file
+
+`.kine/lock` JSON: `{ appInstanceId, hostname, pid, openedAt, heartbeatAt, appVersion }`, heartbeat every 30 s (atomic write).
+
+| Situation on open | Action |
+|---|---|
+| No lock | create, open |
+| Lock by this app instance | open (re-entrant) |
+| Same host, pid not alive | stale → take over silently |
+| Same host, pid alive (another Kine instance) | block: "Open in another window" (single-instance lock normally prevents this) |
+| Other host, heartbeat < 10 min old | block: "Open on <hostname>" |
+| Other host, heartbeat ≥ 10 min old | ask: "Last opened on <hostname> at <time>. Open anyway?" |
+| Close | delete lock |
+
+## 10. Moved / missing projects
+
+| Situation | Behaviour |
+|---|---|
+| Registry path missing (moved, drive disconnected) | Home card shows "Missing", actions: **Locate…** (folder picker → validate `project.db` id matches → update `abs_path`) or **Remove from list** |
+| Drive disconnects while open | file ops fail → project enters read-only "disconnected" mode, tracker pauses downloads (`disk_full` path not used; banner "Project drive unavailable") |
+| Import project folder | `project.import`: pick folder → validate `project.db` (schema version ≤ app, zod-validate JSON columns sample, every `rel_path` relative and inside root) → migrate (with backup) → register |
+| Export project folder | `project.exportFolder`: copy whole folder (optionally excluding `proxies/` and `tmp/`), lock excluded |
+
+## 11. Cleanup & storage tools
+
+| Tool | Behaviour |
+|---|---|
+| Usage | `storage.usage` → bytes by category: originals (takes, sheets, keyframes), imports, proxies, posters/frames, exports, tmp, backups; per scene |
+| Delete unselected takes | scope project/scene; excludes selected, approved, and any take used as a chain source or reference; files moved to OS trash via main `shell.trashItem`; take/asset rows kept with `deleted_at` / `state='deleted'`; shows bytes to free before confirm |
+| Purge proxies | delete `proxies/*`; rows set `deleted`; regenerated lazily on hover/open |
+| Orphan scan | files under managed folders not referenced by any asset row → list with size; user trashes or adopts |
+| Clean tmp | on open + button |
+| Settings | projects root; warn threshold (default: free < 20 GB); pause threshold (free < 2 GB or < 2 × next expected download, [09](09-offline-errors.md#2-pause--resume-rules)); proxy resolution 960/1280 |
+| Disk check | `fs.statfs` on the project volume before each download/export and every 60 s while active |
+
+## 12. Sidecar JSON (per take)
+
+Written atomically next to the take file when the attempt becomes `ready`; rewritten on approve/select. Lets files make sense outside the app.
+
+```jsonc
+{
+  "kine": { "version": "1.0.0", "sidecar": 1 },
+  "projectId": "01J…", "projectName": "…",
+  "scene": { "number": 12, "folder": "S012_rooftop", "slugline": "EXT. ROOFTOP - NIGHT" },
+  "shot": { "number": 3, "folder": "SH03" },
+  "take": { "number": 2, "kind": "draft", "variant": 0, "selected": false, "approved": false, "parentTake": null },
+  "model": { "id": "dreamina-seedance-2-5-260628", "provider": "byteplus", "displayName": "Seedance 2.5" },
+  "providerJobId": "cgt-…",
+  "prompt": "…final prompt sent…",
+  "promptBeforeRewrite": "…",
+  "shotSpec": { /* structured fields */ },
+  "references": [ { "token": "[Image1]", "role": "reference_image", "subject": "Ali", "look": "jacket", "path": "../../../../sheets/characters/ali/jacket/sheet_v03.png", "identity": "asset://asset-…" } ],
+  "settings": { "resolution": "480p", "ratio": "16:9", "duration": 8, "generate_audio": true },
+  "seed": null,
+  "skills": [ { "name": "cinematographer", "version": 4, "sha256": "…", "mode": "rewrite" } ],
+  "usage": { "completion_tokens": 108900 },
+  "timing": { "submittedAt": "2026-…Z", "finishedAt": "2026-…Z" },
+  "file": { "sha256": "…", "bytes": 12345678, "codec": "h264", "width": 854, "height": 480, "durationSec": 8.0 }
+}
+```
+
+Never included: keys, provider URLs, raw provider responses, absolute paths.
+
+## Open items
+
+| # | Item |
+|---|---|
+| S-1 | libvpx availability and HW encoder presence on Windows VMs/CI (spike S3). |
+| S-2 | FCPXML target version (slice 4). |
+| S-3 | Legal confirmation of shipping the ffmpeg executable (S3). |
+| S-4 | Whether to use APFS clones / hardlinks for project export-folder (not needed in V1). |
