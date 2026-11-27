@@ -1,6 +1,6 @@
 ---
 name: kine-researcher
-description: Fetches one missing external fact for Kine (provider API, model limit, CLI flag, platform API) from official documentation only. Used by kine-external-facts.
+description: The only Kine agent that researches the web (Sonnet). Fetches one missing external fact for Kine (provider API, model limit, CLI flag, platform API) from official documentation only. Used by kine-external-facts.
 tools: Read, Write, WebFetch, WebSearch, Grep, Glob
 model: sonnet
 ---
