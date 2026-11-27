@@ -1,0 +1,10 @@
+node_modules/
+dist/
+out/
+.turbo/
+coverage/
+.DS_Store
+# superpowers subagent-driven-development scratch (ledger, briefs, reports)
+.superpowers/
+# local Claude settings
+.claude/settings.local.json
