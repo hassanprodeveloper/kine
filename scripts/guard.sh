@@ -26,8 +26,11 @@ rule() { # rule <id> <message> <pattern> <filter-regex-or-empty> <paths...>
 echo "Kine guards"
 
 # G1 core/schema are headless (01-architecture §2, V2-1)
+# Pattern covers `from '…'`, require(…), bare side-effect `import '…'` and dynamic `import(…)`.
+# packages/core/test/guard.test.ts reads this line: keep it a single-line assignment.
+G1_PATTERN="from ['\"](electron|react|react-dom)['\"/]|require\(['\"](electron|react)['\"]\)|import ['\"](electron|react|react-dom)['\"/]|import\(['\"](electron|react)"
 rule G1 "packages/core and packages/schema must not import electron or react" \
-  "from ['\"](electron|react|react-dom)['\"/]|require\(['\"](electron|react)['\"]\)" "" \
+  "$G1_PATTERN" "" \
   packages/core/src packages/schema/src
 
 # G2 renderer only talks through @kine/schema (01-architecture §2, V2-2)
@@ -65,7 +68,10 @@ while IFS= read -r f; do
   [ -z "$f" ] && continue
   printf '%s' "$f" | grep -qE "$protected_re" || continue
   git cat-file -e "$cfg_base:$f" 2>/dev/null || continue          # new file → allowed
-  if [ -n "$plan" ] && grep -E '^- \*\*(Files|Owns):\*\*|^\| *[0-9]+ *\|' "$plan" | grep -qF "$f"; then continue; fi
+  # (read the lines into a variable first: `grep -q` closing the pipe early would SIGPIPE the
+  # left grep and, under pipefail, make a listed path look unlisted.)
+  if [ -n "$plan" ] && [ -z "${plan_lines+x}" ]; then plan_lines=$(grep -E '^- \*\*(Files|Owns):\*\*|^\| *[0-9]+ *\|' "$plan" || true); fi
+  if [ -n "$plan" ] && grep -qF -- "$f" <<<"$plan_lines"; then continue; fi
   [ $g8 -eq 0 ] && echo "✗ G8: protected config changed without being listed in the slice plan's Files (${plan:-no plan for branch $branch}):"
   echo "    $f"; g8=1; fail=1
 done < <( { git diff --name-only "$cfg_base"...HEAD 2>/dev/null; git diff --name-only HEAD 2>/dev/null; } | sort -u)

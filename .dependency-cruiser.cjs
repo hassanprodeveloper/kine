@@ -4,6 +4,10 @@
 // Node built-ins (with or without the node: prefix) are dependencyTypes 'core'.
 const pkg = (names) => `(^|node_modules/)(${names})(/|$)`;
 
+// Fixtures live outside src so the tests can cruise them directly (Q-1-44).
+const SCHEMA_FROM = '^packages/schema/(src|test/fixtures/boundaries/)';
+const RENDERER_FROM = '^apps/desktop/(src/renderer|test/fixtures/boundaries/)';
+
 const forbidPkg = (name, comment, from, names) => [
   { name, comment, severity: 'error', from: { path: from }, to: { path: pkg(names) } },
   { name, comment, severity: 'error', from: { path: from }, to: { couldNotResolve: true, path: pkg(names) } },
@@ -24,29 +28,29 @@ module.exports = {
       name: 'schema-only-zod-no-node',
       comment: '@kine/schema may not import Node built-ins (01 §2)',
       severity: 'error',
-      from: { path: '^packages/schema/src' },
+      from: { path: SCHEMA_FROM },
       to: { dependencyTypes: ['core'] },
     },
-    ...forbidPkg('schema-only-zod-no-node', '@kine/schema may not import electron or react (01 §2)', '^packages/schema/src', 'electron|react|react-dom'),
+    ...forbidPkg('schema-only-zod-no-node', '@kine/schema may not import electron or react (01 §2)', SCHEMA_FROM, 'electron|react|react-dom'),
     {
       name: 'renderer-no-core',
       comment: 'renderer may import only @kine/schema, never @kine/core (01 §2)',
       severity: 'error',
-      from: { path: '^apps/desktop/src/renderer' },
+      from: { path: RENDERER_FROM },
       to: { path: '^packages/core/' },
     },
     {
       name: 'renderer-no-core',
       comment: 'renderer may import only @kine/schema, never @kine/core (01 §2)',
       severity: 'error',
-      from: { path: '^apps/desktop/src/renderer' },
+      from: { path: RENDERER_FROM },
       to: { couldNotResolve: true, path: '^@kine/core($|/)' },
     },
     {
       name: 'renderer-no-node',
       comment: 'renderer must not import Node built-ins (01 §2)',
       severity: 'error',
-      from: { path: '^apps/desktop/src/renderer' },
+      from: { path: RENDERER_FROM },
       to: { dependencyTypes: ['core'] },
     },
   ],
