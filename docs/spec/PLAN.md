@@ -7,7 +7,7 @@ Slice 10 (editor) is v1.1 and not planned here.
 | Phase | What | Who | Done when |
 |---|---|---|---|
 | **0 — Foundation ∥ Spikes** | Unit **F** = tasks 1.01–1.05 (✅ verified 2026-11-27, `docs/verification/slice-F.md`) (monorepo, CI, schema/core bases, secure Electron shell) and unit **S** = spikes S1–S3 (✅ verified 2026-11-28, `docs/verification/slice-S.md`; live runs NOT RUN per DL-26/Q-S-17, see PL-4, PL-11), built at the same time | 2 planners, then builders | Both verified and merged to `main` |
-| **1 — Plan everything** | One `kine-planner` per unit in parallel: `1` (1.06–1.36), `2`, `3`, `B` (B.00), `4`–`9`; then the Group B ownership matrix. One batched round of human questions | Parent + planners (`kine-plan-all`) | All plans committed on `main`, no OPEN questions |
+| **1 — Plan everything** | One `kine-planner` per unit in parallel: `1` (1.06–1.36), `2`, `3`, `B` (B.00), `4`–`9`; then the Group B ownership matrix (✅ planned 2026-11-28: `docs/plans/slice-1…9.md`, `slice-B.md`, `group-B.md`; decisions DL-27…DL-37). One batched round of human questions | Parent + planners (`kine-plan-all`) | All plans committed on `main`, no OPEN questions |
 | **2 — Build** | 1 → 2 → 3 → B.00 → **Group B (4 ∥ 5 ∥ 6 ∥ 7 ∥ 8, DL-23)** → 9; parallel waves inside each; each unit refreshes its plan first | Builders in temporary worktrees, reviewers, verifier | Each unit verified and merged |
 
 
