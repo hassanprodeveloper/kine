@@ -133,6 +133,11 @@ Rulings and sourced answers (binding for every task):
 - Q-F-32 [B] (raised by review of Task 1.05) Q-F-29 says "compare `.origin` with `app://kine`", but WHATWG URL gives `.origin === 'null'` for non-special schemes such as `app:`.
   → `isAppOrigin` compares `protocol === 'app:'` and `host === 'kine'`; `.origin` is used only for the http(s) dev-server URL. Task 1.06's port check reuses `isAppOrigin`, never `.origin`. Source: parent ruling 2026-11-27 (review of 1.05). Applies to: 1.05, 1.06. Cost if wrong: one helper change.
 
+- Q-F-33 [B] (raised by kine-verifier, slice-F D1) `apps/desktop/src/main/index.ts` serves `app://` files with `net.fetch(pathToFileURL(file))`, i.e. main builds `file:` URLs internally, against DL-25 "`loadFile`/`file:` are never used" and 12 §3 "`file:` is not allowed anywhere".
+  → Serve `app://` from disk with `node:fs/promises` (`readFile` or a stream) and an explicit `Content-Type` map for the extensions electron-vite emits (`.html`, `.js`, `.mjs`, `.css`, `.json`, `.map`, `.svg`, `.png`, `.jpg`, `.webp`, `.woff`, `.woff2`, `.ico`; unknown → `application/octet-stream`), keeping `resolveAppFile` containment, the CSP header and 404 rules; no `file:` URL anywhere in main. Fix commit `fix(desktop): serve app scheme without file urls`. Source: DL-25, parent ruling 2026-11-27. Applies to: 1.05, 1.06. Cost if wrong: a small MIME map to maintain.
+- Q-F-34 [B] (kine-verifier V8, slice-F D2) build/test tooling sat under `dependencies` in `apps/desktop/package.json`.
+  → Parent moved everything except `react`/`react-dom` to `devDependencies` (commit `chore(deps): move desktop build tooling to dev dependencies`). Source: Q-F-6. Cost if wrong: none at runtime (vite bundles); 1.35 packaging may revisit.
+
 ## Tasks
 
 ### Task 1.01 — Monorepo scaffold
