@@ -41,7 +41,9 @@ flowchart TD
 | Hallucinated APIs, IDs, limits | Builders have no web tools; every external value is in the plan with its source URL or comes back from the researcher and is written into the spec first (`kine-external-facts`). `scripts/guard.sh` fails on model IDs outside manifests. |
 | Drift from the spec | Plan tasks quote the spec section they implement; reviewer checks spec compliance per task; verifier runs the drift test per slice; spec changes go through `kine-spec-change` + decision log. |
 | Silent decisions | Every answer and ruling is recorded in the slice plan (`Answers & rulings`) and listed to the human at slice end. |
-| Architecture erosion | `scripts/guard.sh` (core has no electron/react, renderer never imports core, vendor LLM code only in `llm/backends/`, no `file://` in renderer, no secrets, no AI attribution) runs in `pnpm verify` and CI. |
+| Architecture erosion | `scripts/guard.sh` (core has no electron/react, renderer never imports core, vendor LLM code only in `llm/backends/`, no `file://` in renderer, no secrets, no `console.log` in shipped code, no AI attribution) runs in `pnpm verify` and CI. |
+| Weakening the checks to go green | `scripts/guard.sh` G8: lint/format configs, `scripts/guard.sh` and `.githooks/` may change only when the slice plan lists them in a task's Files. |
+| Shallow reviews on risky code | Full-tier tasks are reviewed against `docs/process/review-checklists.md` (TypeScript, React, Security; adapted from ECC, MIT). |
 | Bad commits | `.githooks/commit-msg` enforces Conventional Commits and blocks AI attribution. |
 | Lost progress after compaction | Superpowers ledger (`.superpowers/sdd/…/progress.md`) + one commit per task. |
 
@@ -59,5 +61,6 @@ flowchart TD
 | `docs/process/slice-plan-template.md` | Shape of `docs/plans/slice-<N>.md` |
 | `docs/plans/` | One executable plan per slice (committed) |
 | `docs/verification/` | One verification report per slice (committed) |
-| `scripts/guard.sh` | Architecture + grounding guards |
+| `docs/process/review-checklists.md` | Full-tier review checklists |
+| `scripts/guard.sh` | Architecture, grounding and config-protection guards |
 | `.githooks/commit-msg` | Commit message rules |

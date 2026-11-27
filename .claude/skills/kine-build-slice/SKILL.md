@@ -12,7 +12,7 @@ Run superpowers `subagent-driven-development` on the slice plan with the Kine ov
 | Superpowers default | Kine |
 |---|---|
 | Implementer = general-purpose + chosen model | `subagent_type: kine-builder` (Sonnet). Escalate a stuck task (BLOCKED twice, fix-loop rounds 4–5) to `model: opus`. |
-| Task reviewer | `subagent_type: kine-reviewer` (Sonnet). Plan says `Review: light` → spec compliance + guard result only; `full` → spec + quality template. |
+| Task reviewer | `subagent_type: kine-reviewer` (Sonnet). Plan says `Review: light` → spec compliance + guard result only; `full` → spec + quality template + `docs/process/review-checklists.md`. |
 | Final whole-branch review | Replaced by `kine-verify-slice` (Opus `kine-verifier`). |
 | "Rulings, not stalls" | Classes A–C: answer and continue. Class D (product, UX, scope, architecture, decision log, source conflict): ask the human, batched — [`docs/process/question-protocol.md`](../../../docs/process/question-protocol.md). |
 | Worktree required | Branch `slice/<NN>-…` created by `kine-slice-plan` is the isolated workspace; worktree optional. |
