@@ -6,7 +6,7 @@ Slice 10 (editor) is v1.1 and not planned here.
 
 | Phase | What | Who | Done when |
 |---|---|---|---|
-| **0 — Foundation ∥ Spikes** | Unit **F** = tasks 1.01–1.05 (monorepo, CI, schema/core bases, secure Electron shell) and unit **S** = spikes S1–S3, built at the same time | 2 planners, then builders | Both verified and merged to `main` |
+| **0 — Foundation ∥ Spikes** | Unit **F** = tasks 1.01–1.05 (✅ verified 2026-11-27, `docs/verification/slice-F.md`) (monorepo, CI, schema/core bases, secure Electron shell) and unit **S** = spikes S1–S3, built at the same time | 2 planners, then builders | Both verified and merged to `main` |
 | **1 — Plan everything** | One `kine-planner` per unit in parallel: `1` (1.06–1.36), `2`, `3`, `B` (B.00), `4`–`9`; then the Group B ownership matrix. One batched round of human questions | Parent + planners (`kine-plan-all`) | All plans committed on `main`, no OPEN questions |
 | **2 — Build** | 1 → 2 → 3 → B.00 → **Group B (4 ∥ 5 ∥ 6 ∥ 7 ∥ 8, DL-23)** → 9; parallel waves inside each; each unit refreshes its plan first | Builders in temporary worktrees, reviewers, verifier | Each unit verified and merged |
 
@@ -117,11 +117,11 @@ Onboarding (CLI check, BytePlus key, default models) → new project → paste s
 
 | ID | Goal | Files | Acceptance | Test | Commit |
 |---|---|---|---|---|---|
-| 1.01 | Monorepo scaffold | `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json`, `tooling/eslint/` | `pnpm i && pnpm turbo run lint typecheck test build` green with empty packages; root `pnpm verify` = `turbo run lint typecheck test build && bash scripts/guard.sh`; `prepare` script runs `git config core.hooksPath .githooks` | CI smoke | `chore: scaffold pnpm turbo monorepo` |
-| 1.02 | CI pipeline | `.github/workflows/ci.yml` | `pnpm verify` (incl. `scripts/guard.sh`) on ubuntu; build on macos-15 + windows | CI run | `ci: add lint typecheck test build workflow` |
-| 1.03 | Schema package base | `schema/envelope.ts`, `schema/errors.ts`, `schema/ids.ts` | Envelope + KineError zod types exported | vitest round-trip | `feat(schema): add envelope and error types` |
-| 1.04 | Core package base + boundaries | `core/index.ts`, `.dependency-cruiser.cjs` | Importing `electron` in core fails CI | dep-cruiser test | `feat(core): add engine entry and import boundaries` |
-| 1.05 | Electron shell, secure defaults | `desk/main/index.ts`, `desk/preload/index.ts`, `desk/renderer/main.tsx`, `apps/desktop/electron.vite.config.ts` | Window opens; `KINE_USER_DATA` overrides userData (DL-22); contextIsolation/sandbox/CSP per [12](12-security.md); nav + window-open blocked | Playwright smoke launch | `feat(desktop): add secure electron shell` |
+| 1.01 ✅ | Monorepo scaffold | `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json`, `tooling/eslint/` | `pnpm i && pnpm turbo run lint typecheck test build` green with empty packages; root `pnpm verify` = `turbo run lint typecheck test build && bash scripts/guard.sh`; `prepare` script runs `git config core.hooksPath .githooks` | CI smoke | `chore: scaffold pnpm turbo monorepo` |
+| 1.02 ✅ | CI pipeline | `.github/workflows/ci.yml` | `pnpm verify` (incl. `scripts/guard.sh`) on ubuntu; build on macos-15 + windows | CI run | `ci: add lint typecheck test build workflow` |
+| 1.03 ✅ | Schema package base | `schema/envelope.ts`, `schema/errors.ts`, `schema/ids.ts` | Envelope + KineError zod types exported | vitest round-trip | `feat(schema): add envelope and error types` |
+| 1.04 ✅ | Core package base + boundaries | `core/index.ts`, `.dependency-cruiser.cjs` | Importing `electron` in core fails CI | dep-cruiser test | `feat(core): add engine entry and import boundaries` |
+| 1.05 ✅ | Electron shell, secure defaults | `desk/main/index.ts`, `desk/preload/index.ts`, `desk/renderer/main.tsx`, `apps/desktop/electron.vite.config.ts` | Window opens; `KINE_USER_DATA` overrides userData (DL-22); contextIsolation/sandbox/CSP per [12](12-security.md); nav + window-open blocked | Playwright smoke launch | `feat(desktop): add secure electron shell` |
 | 1.06 | Engine utilityProcess + port broker | `desk/main/engine-supervisor.ts`, `desk/engine/index.ts`, `schema/client.ts` | Renderer `KineClient.query('app.ping')` answered by engine; restart on crash | e2e ping; unit for client correlation | `feat(desktop): host engine in utility process` |
 | 1.07 | app.db + migrations runner | `core/app/db.ts`, `core/app/schema.ts`, `migrations/app/0000_*.sql` | Engine creates/migrates app.db at start | unit with temp dir | `feat(core): add app database and migrations` |
 | 1.08 | Event log, seq, frames, replay | `core/events/*`, `schema/events.ts` | Events persisted with seq; frames ≤250 ms; `subscribe(afterSeq)` replays; `stream.reset` on compaction | unit (fake clock) | `feat(core): add resumable event stream` |
