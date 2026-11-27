@@ -1,6 +1,15 @@
 # Delivery plan — Kine V1
 
-Spikes first, then the PRD roadmap slices: 1 → 2 → 3 → **Group B (slices 4, 5, 6, 7, 8 concurrently, DL-23)** → 9. Slice 10 (editor) is v1.1 and not planned here.
+Slice 10 (editor) is v1.1 and not planned here.
+
+## Phases
+
+| Phase | What | Who | Done when |
+|---|---|---|---|
+| **0 — Foundation ∥ Spikes** | Unit **F** = tasks 1.01–1.05 (monorepo, CI, schema/core bases, secure Electron shell) and unit **S** = spikes S1–S3, built at the same time | 2 planners, then builders | Both verified and merged to `main` |
+| **1 — Plan everything** | One `kine-planner` per unit in parallel: `1` (1.06–1.36), `2`, `3`, `B` (B.00), `4`–`9`; then the Group B ownership matrix. One batched round of human questions | Parent + planners (`kine-plan-all`) | All plans committed on `main`, no OPEN questions |
+| **2 — Build** | 1 → 2 → 3 → B.00 → **Group B (4 ∥ 5 ∥ 6 ∥ 7 ∥ 8, DL-23)** → 9; parallel waves inside each; each unit refreshes its plan first | Builders in temporary worktrees, reviewers, verifier | Each unit verified and merged |
+
 
 ## Rules
 
@@ -11,7 +20,7 @@ Spikes first, then the PRD roadmap slices: 1 → 2 → 3 → **Group B (slices 4
 | Unfinished UI | Lands behind `settings.dev.flags.<flag>` until the slice's last task flips it on. Flags removed by the end of the slice. |
 | Definition of done (slice) | All tasks committed · `kine-verify-slice` report PASS in `docs/verification/slice-<N>.md` (gates, slice e2e on macOS + Windows CI, every acceptance line, drift, grounding) · open items of touched spec files updated · one Traject task logged. |
 | Parallelism | Tasks inside a slice run in **waves** (table under each slice): disjoint owned files, worktree per builder, integration one merge at a time in plan order. Slices stay sequential except Group B, which runs five slice branches at once on **combined waves** with cross-slice disjoint ownership. See `docs/process/parallel-work.md`. |
-| Agent workflow | Parent (Opus) plans with `kine-slice-plan`, builds with `kine-build-slice` (Sonnet `kine-builder` per task), verifies with `kine-verify-slice` (Opus `kine-verifier`). See `docs/process/README.md`. |
+| Agent workflow | Parent (Opus) runs the phases with `kine-plan-all`: Opus `kine-planner`s write plans in parallel; `kine-build-slice` runs Sonnet `kine-builder`s in temporary worktrees (deleted right after each merge); `kine-verify-slice` runs the Opus `kine-verifier`. See `docs/process/README.md`. |
 | Task IDs | `S1.3` (spike), `1.07` (slice.task). Files are paths from repo root; `core/` = `packages/core/src/`, `schema/` = `packages/schema/src/`, `desk/` = `apps/desktop/src/`. |
 
 ## Dependency graph & critical path
@@ -150,8 +159,8 @@ Onboarding (CLI check, BytePlus key, default models) → new project → paste s
 
 | Wave | Tasks | Notes |
 |---|---|---|
-| 1 | 1.01 | Scaffold; everything depends on it |
-| 2 | 1.02, 1.03, 1.04, 1.05 | Separate roots: CI, `packages/schema`, `packages/core`, `apps/desktop` |
+| 1 | 1.01 | **Phase 0, unit F** (plan `slice-F.md`): scaffold; everything depends on it |
+| 2 | 1.02, 1.03, 1.04, 1.05 | **Phase 0, unit F**: separate roots: CI, `packages/schema`, `packages/core`, `apps/desktop`. Unit `1` (plan `slice-1.md`) starts at wave 3 |
 | 3 | 1.06, 1.07, 1.08, 1.11, 1.14, 1.16, 1.29 | 1.07 owns app.db schema; core subfolders disjoint (`app/`, `events/`, `llm/`, `providers/byteplus/` client vs `models/`, `media/`) |
 | 4 | 1.09, 1.10, 1.12, 1.17 | **1.17 owns the whole slice-1 project.db schema** (nodes, script_version, scenes, shots, cards, takes, attempts, jobs, assets, llm_run, event) so later waves never touch migrations |
 | 5 | 1.13, 1.18, 1.19, 1.21, 1.25, 1.28, 1.30, 1.35 | Renderer areas disjoint (onboarding, home, canvas); 1.30 needs the assets table from 1.17; 1.35 packaging config only |
