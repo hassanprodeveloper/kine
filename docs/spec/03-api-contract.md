@@ -1,0 +1,172 @@
+# 03 — API contract
+
+One API for every client (V1 desktop renderer, V2 mobile). Defined once in `@kine/schema` with zod. Transport-agnostic.
+
+## 1. Message kinds
+
+| Kind | Direction | Purpose |
+|---|---|---|
+| `command` | client → engine | Mutates state. Idempotent by `commandId`. Produces events. |
+| `query` | client → engine | Reads a snapshot. No side effects. |
+| `subscribe` / `unsubscribe` | client → engine | Join a stream (`app` or `project:<id>`) from `afterSeq`. |
+| `result` | engine → client | Reply to a command/query (correlated by `id`). |
+| `frame` | engine → client | Batch of events for one stream (≤ every 250 ms). |
+
+```ts
+// packages/schema/src/envelope.ts (shape, not code to copy)
+Envelope =
+ | { kind:'command', id: ULID, clientId: string, stream:'app'|`project:${ULID}`, type: CommandType, payload: unknown, sentAt: number }
+ | { kind:'query',   id: ULID, clientId: string, stream, type: QueryType, payload }
+ | { kind:'subscribe', id: ULID, stream, afterSeq: number | null }
+ | { kind:'result', id: ULID, ok: true, data } | { kind:'result', id, ok:false, error: KineError }
+ | { kind:'frame', stream, fromSeq: number, toSeq: number, events: Event[] }
+ | { kind:'stream.reset', stream, reason:'compacted'|'schema' }   // client must re-query snapshot
+```
+
+Rules:
+
+- Engine validates every inbound envelope + payload with zod (renderer is untrusted). Invalid → `result{ok:false, error:{code:'invalid_request'}}`.
+- `commandId` replay: if already in `command_log`, return the stored result, emit nothing.
+- `clientId` is required; V1 has one client `local-desktop` with permission `*`. Handlers get `ctx = { client, commandId, now }` (V2-5).
+- Payload size cap 4 MB per message (script paste is the largest; scripts > 4 MB are rejected with a clear error).
+
+## 2. Events
+
+```ts
+Event = { seq: number, ts: number, type: EventType, entityId: string, data: unknown, causedBy?: ULID }
+```
+
+| Rule | Decision |
+|---|---|
+| Sequence | Per stream, monotonically increasing `seq` from the `event` table (AUTOINCREMENT). |
+| Persisted vs volatile | Entity changes are persisted (replayable). Pure progress ticks (`download.progress`, `llm.progress`) are **volatile**: sent in frames with `seq: 0`, never stored, never replayed. |
+| Granularity | Events carry the **changed fields** of one entity (patch), never the whole project. |
+| Batching | Engine collects events per stream; flushes a `frame` at most every 250 ms (or immediately for command-caused events of the caller, to keep UI responsive). |
+| Ordering | Within a frame, events are in seq order; renderer applies a frame in **one** store update. |
+| Provider raw data | Never in events (no URLs, no raw responses, no keys). |
+
+### Event catalogue
+
+| Type | Data (patch) | Persisted |
+|---|---|---|
+| `project.updated` | name, settings, style, paused_reason | ✓ |
+| `node.upserted` / `node.removed` | node row fields | ✓ |
+| `script.version.added` / `script.approved` | id, version, approved_at | ✓ |
+| `subject.upserted` / `subject.removed` | fields | ✓ |
+| `look.upserted` | fields incl. locked_sheet_asset_id | ✓ |
+| `identity.updated` | status, external_id (IDs are not secrets) | ✓ |
+| `scene.upserted` / `scene.removed` / `scene.reordered` | fields / order_key | ✓ |
+| `shot.upserted` / `shot.removed` / `shot.reordered` | fields | ✓ |
+| `card.upserted` | selected/current take, take_count | ✓ |
+| `take.upserted` | status, kind, output_asset_id, approved_at, review, usage | ✓ |
+| `attempt.updated` | state, pause_reason, error (normalized), submitted_at, finished_at | ✓ |
+| `asset.updated` | state, mime, dims, duration | ✓ |
+| `llm.run.updated` | step, status, error | ✓ |
+| `autopilot.updated` | scene id, stage, status | ✓ |
+| `provider.status` (app) | provider, state (`ok`\|`paused`), reason | ✓ |
+| `connectivity.changed` (app) | device online, per-target reachability | ✓ |
+| `cli.status` (app) | installed, version, auth (`signed_in`\|`signed_out`\|`limited`), resetAt | ✓ |
+| `notification.raised` | kind (`drafts_ready`, `export_done`, `paused`), title, body, target | ✓ |
+| `download.progress` | assetId, bytesDone, bytesTotal | volatile |
+| `llm.progress` | runId, phase | volatile |
+| `export.progress` | exportId, pct | volatile |
+
+## 3. Commands (V1 catalogue)
+
+Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/schema/src/commands/<namespace>.ts`.
+
+| Namespace | Commands |
+|---|---|
+| `app` | `settings.update`, `onboarding.complete` |
+| `cli` | `cli.detect`, `cli.test`, `cli.openLoginTerminal`, `cli.setPath` |
+| `provider` | `provider.saveKey`, `provider.testKey`, `provider.removeKey`, `provider.updateSettings`, `provider.resume` |
+| `project` | `project.create`, `project.open`, `project.close`, `project.rename`, `project.trash`, `project.import`, `project.exportFolder`, `project.relocate`, `project.resume` |
+| `idea` | `idea.update`, `idea.expand`, `idea.skip` |
+| `script` | `script.paste`, `script.generate`, `script.edit`, `script.approve` |
+| `subject` | `subject.create`, `subject.update`, `subject.delete`, `look.create`, `look.update`, `look.lock`, `look.registerIdentity`, `look.setVoiceRef` |
+| `sheet` | `sheet.upload`, `sheet.generate` (→ card.generate) |
+| `style` | `style.update`, `scene.styleOverride` |
+| `scene` | `scene.create`, `scene.update`, `scene.delete`, `scene.reorder`, `scenes.approve`, `scene.createVideos` (node-first → shots node), `scene.resume`, `autopilot.start`, `autopilot.pause` |
+| `shot` | `shot.split` (LLM), `shot.writePrompts` (LLM), `shot.create`, `shot.update`, `shot.delete`, `shot.reorder`, `shot.setLook`, `shot.setChain`, `shot.preflight`, `shot.check` (Claude pre-flight) |
+| `card` | `card.generate` (new take(s); `variants`), `card.cancel`, `card.delete` |
+| `take` | `take.select`, `take.approve`, `take.reject {reason}`, `take.reroll`, `take.finalize {resolution}`, `take.delete`, `take.review` (Claude draft review), `take.useLastFrameAsNextStart` |
+| `attempt` | `attempt.retry {asIs:true}` / `attempt.retry {changes}`, `attempt.confirmUnknown {action:'match'\|'resubmit'\|'abandon', providerJobId?}` |
+| `media` | `media.import {kind, role, target}`, `media.reveal {assetId}` |
+| `export` | `export.takes {scope, format}`, `export.timeline {format:'edl'\|'fcpxml'}`, `export.cancel` |
+| `storage` | `storage.scan`, `storage.deleteUnselectedTakes {scope}`, `storage.purgeProxies` |
+| `skills` | `skill.create`, `skill.update`, `skill.rename`, `skill.duplicate`, `skill.delete`, `skill.import`, `skill.export`, `skill.setDefault` |
+| `context` | `filmContext.update`, `lesson.approve`, `lesson.dismiss` |
+| `history` | `undo`, `redo` (canvas + prompt edits; engine-side stacks per project session) |
+
+## 4. Queries
+
+| Query | Returns |
+|---|---|
+| `app.snapshot` | settings, provider statuses (last4 only), CLI status, connectivity, `lastSeq` |
+| `projects.list` | registry rows |
+| `project.snapshot` | project, nodes (root canvas), subjects, looks, identities, scenes, style, `lastSeq` |
+| `scene.snapshot {sceneId}` | shots, shot_looks, dialogue, cards, takes (no request_json), assets (meta) |
+| `take.detail {takeId}` | full request snapshot, attempts with errors, usage, skill uses, file location (display path only) |
+| `catalog.models` | all manifests (+ availability per saved key) |
+| `catalog.modelForm {modelId, context}` | resolved form schema for a card (defaults applied) |
+| `storage.usage` | bytes by category |
+| `skills.list` / `skill.get` | |
+| `llm.run {id}` | step, prompts (no secrets), output |
+
+## 5. Resumable stream
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant E as Engine
+  C->>E: query project.snapshot
+  E-->>C: {…, lastSeq: 1200}
+  C->>E: subscribe project:X afterSeq=1200
+  E-->>C: frame 1201..1210
+  Note over C,E: transport drops (engine restart / V2 network)
+  C->>E: subscribe project:X afterSeq=1210
+  alt seq 1211 still in event table
+    E-->>C: frame 1211..N (replay), then live
+  else compacted
+    E-->>C: stream.reset → client re-queries snapshot
+  end
+```
+
+Snapshot + subscribe race: engine handles `query` and `subscribe` on one serialized queue, so `lastSeq` from a snapshot is exact.
+
+## 6. Typed IPC bridge (desktop transport)
+
+| Piece | Decision |
+|---|---|
+| Channel | `MessagePort` per window, renderer ↔ engine; main only brokers the port at window creation and after engine restart. |
+| Preload API | `window.kine = { post(envelope), onMessage(cb) → unsubscribe, onPortReset(cb) }` — no other surface. |
+| Client | `KineClient` in `@kine/schema/client`: `command(type, payload)` (typed by command map), `query`, `subscribe(stream, afterSeq, onFrame)`, auto-resubscribe on port reset, request timeout 30 s (commands that start long work return immediately with IDs). |
+| Serialization | Structured clone (no JSON stringify on the hot path). |
+| Sender check | Main only hands ports to windows whose URL is the app's own bundle ([12](12-security.md)). |
+
+## 7. `app-media://` protocol
+
+| Item | Decision |
+|---|---|
+| URL | `app-media://p/<projectId>/<assetId>[?v=proxy\|poster\|original]` (default `proxy` for video, `original` for images). |
+| Registration | `protocol.registerSchemesAsPrivileged([{scheme:'app-media', privileges:{standard:true, secure:true, stream:true, supportFetchAPI:true}}])` before `ready`; **no** `bypassCSP`. https://www.electronjs.org/docs/latest/api/protocol |
+| Resolution | main → engine `media.resolve(projectId, assetId, variant)` → absolute path + mime, LRU cached; asset must be `ready` and path inside project root. |
+| Range | Handler parses `Range`, returns `206` + `Content-Range`, `Accept-Ranges: bytes`, `Content-Length` via `fs.createReadStream({start,end})`; `416` when unsatisfiable. Required: `protocol.handle` has no built-in range support (open issue https://github.com/electron/electron/issues/38749). |
+| Caching | `Cache-Control: private, max-age=31536000, immutable` (asset files never change in place; new file = new ID). |
+| Errors | 404 unknown/not ready; 403 outside project root; never leak paths in bodies. |
+| V2 | Same IDs served over HTTPS with range by the V2 transport. |
+
+## 8. Error shape
+
+```ts
+KineError = { code: ErrorCode, message: string, retryable: boolean, scope?: 'card'|'provider'|'llm'|'app',
+              provider?: string, providerCode?: string, providerMessage?: string, attempt?: number, at: number }
+```
+`ErrorCode` taxonomy: [09](09-offline-errors.md#error-taxonomy).
+
+## Open items
+
+| # | Item |
+|---|---|
+| API-1 | Undo/redo scope is engine-side, per project session, not persisted (V1). Persisted undo deferred. |
+| API-2 | V2 auth: permissions per client (`review`, `generate`) — schema has a `permissions` field, V1 ignores it. |
