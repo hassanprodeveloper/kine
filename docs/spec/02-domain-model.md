@@ -127,10 +127,10 @@ UNIQUE(look_id, provider, kind)
 | duration_sec | REAL | |
 | model_id | TEXT NULL | manifest id; null = project default |
 | settings_json | TEXT | per-model params (validated against that model's manifest) |
-| spec_json | TEXT | `ShotSpec` ([05](05-provider-layer.md#shotspec)) |
+| spec_json | TEXT | `ShotSpec` ([05](05-provider-layer.md#5-shotspec)) |
 | prompt_override | TEXT NULL | user-edited final prompt |
 | chain_prev | INTEGER (bool) | DL-09 strict chaining |
-| status | TEXT | see [04](04-state-machines.md#shot) |
+| status | TEXT | see [04](04-state-machines.md#5-shot) |
 | approved_at | INTEGER NULL | set when a final take is approved |
 
 `shot_look(shot_id, subject_id, look_id, PK(shot_id, subject_id))` — which look each character/prop/location uses.
@@ -140,7 +140,7 @@ UNIQUE(look_id, provider, kind)
 | Column | Type | Notes |
 |---|---|---|
 | id | TEXT PK | |
-| type | TEXT | `idea`, `script`, `scenes`, `sheet`, `style`, `shots` |
+| type | TEXT | `idea`, `script`, `scenes`, `sheet`, `style`, `shots` (root entry per scene), `shot` (sub-canvas only, one per shot) |
 | canvas | TEXT | `root` or `scene:<sceneId>` |
 | ref_id | TEXT NULL | subject id / scene id |
 | idem_key | TEXT UNIQUE | node-first dedupe, e.g. `scenes:<scriptVersionId>`, `shots:<sceneId>` |

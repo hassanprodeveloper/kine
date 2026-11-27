@@ -102,5 +102,5 @@ This spec turns the PRD into buildable decisions. Where it differs from the PRD,
 | G-1 | Anthropic terms: re-read Claude Code legal & compliance page ("third-party developers … route requests through … plan credentials") against Kine's model (user's own unmodified CLI) before public release. Quote: https://code.claude.com/docs/en/legal-and-compliance.md | Before v1.0 release |
 | G-2 | Real-person verification (console QR flow) — later version | Post-V1 |
 | G-3 | Project duplicate / story versions after script lock — future or community | Post-V1 |
-| G-4 | BytePlus asset library `CreateAsset` needs a public URL; Kine has none. Strategy decided in spike S1 ([05](05-provider-layer.md#identity-registration)) | Spike S1 |
+| G-4 | BytePlus asset library `CreateAsset` needs a public URL; Kine has none. Strategy decided in spike S1 ([05](05-provider-layer.md#8-identity-registration)) | Spike S1 |
 | G-5 | Built-in editor (v1.1–1.2, OpenCut) — not specified here | v1.1 |

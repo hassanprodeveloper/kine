@@ -49,7 +49,7 @@ Decisions:
 - **Renderer ↔ engine direct**: main creates `MessageChannelMain`, sends one port to the engine and one to the renderer (`webContents.postMessage`). Main is not on the hot path. https://www.electronjs.org/docs/latest/tutorial/message-ports
 - **Main ↔ engine "host RPC"** over `parentPort` for: `secrets.get`, `notify`, `media.resolve` (reverse direction), `dialog.*`, `shell.trashItem`, `net.isOnline` hints, `powerMonitor` suspend/resume.
 - Custom protocols are not available inside utilityProcess (https://www.electronjs.org/docs/latest/api/net), so `app-media://` lives in main and asks the engine for `assetId → absolute path` (LRU cache 10k entries, invalidated by `asset.*` events).
-- Engine crash: supervisor restarts it (max 3 in 60 s, then error screen). Renderer resubscribes with `afterSeq` and catches up ([03](03-api-contract.md#resumable-stream)).
+- Engine crash: supervisor restarts it (max 3 in 60 s, then error screen). Renderer resubscribes with `afterSeq` and catches up ([03](03-api-contract.md#5-resumable-stream)).
 - **Single instance**: `app.requestSingleInstanceLock()`; one window per open project; opening an already-open project focuses its window.
 
 ## 2. Monorepo

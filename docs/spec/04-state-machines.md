@@ -48,7 +48,7 @@ sequenceDiagram
 | Rule | Mechanism |
 |---|---|
 | Node before work | Handler commits the node row, then schedules work after commit. |
-| No duplicates | `node.idem_key` UNIQUE; keys: `idea`, `script`, `scenes:<scriptVersionId>`, `sheet:<subjectId>`, `style`, `shots:<sceneId>`. |
+| No duplicates | `node.idem_key` UNIQUE; keys: `idea`, `script`, `scenes:<scriptVersionId>`, `sheet:<subjectId>`, `style`, `shots:<sceneId>`, `shot:<shotId>`. |
 | Cards before jobs | `card.generate` commits take + attempt(`waiting`) before the limiter may submit. |
 | Relaunch | On project open, `preparing`/`working` nodes whose LLM run has no live process → `interrupted`. Cards follow §3 recovery. |
 
@@ -173,7 +173,7 @@ Autopilot sub-state (`scene.autopilot_json.stage`): `split → prompts → draft
 ### Look (sheet) lock
 | Rule | Mechanism |
 |---|---|
-| Lock | `look.lock` requires a selected ready sheet take; sets `locked_sheet_asset_id`, triggers identity registration ([05](05-provider-layer.md#identity-registration)) if enabled. |
+| Lock | `look.lock` requires a selected ready sheet take; sets `locked_sheet_asset_id`, triggers identity registration ([05](05-provider-layer.md#8-identity-registration)) if enabled. |
 | Immutable while used | Locked look cannot change sheet/description if any `shot_look` references it. |
 | Change | "Edit" on a used locked look creates a new look (`derived_from_look_id`), unlocked; shots keep the old one until the user switches. |
 | Unlock | Allowed only when no shot references it. |

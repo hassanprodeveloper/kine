@@ -96,6 +96,7 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 | `storage` | `storage.scan`, `storage.deleteUnselectedTakes {scope}`, `storage.purgeProxies` |
 | `skills` | `skill.create`, `skill.update`, `skill.rename`, `skill.duplicate`, `skill.delete`, `skill.import`, `skill.export`, `skill.setDefault` |
 | `context` | `filmContext.update`, `lesson.approve`, `lesson.dismiss` |
+| `canvas` | `node.update {id, x, y}` (debounced 300 ms, undoable) |
 | `history` | `undo`, `redo` (canvas + prompt edits; engine-side stacks per project session) |
 
 ## 4. Queries
