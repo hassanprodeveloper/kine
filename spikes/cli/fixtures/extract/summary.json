@@ -1,0 +1,66 @@
+{
+  "overall": {
+    "runs": 13,
+    "validFirstTry": 13,
+    "validRate": 100
+  },
+  "byScript": {
+    "5": {
+      "runs": 5,
+      "validFirstTry": 5,
+      "validRate": 100,
+      "inventedNames": 0,
+      "inventedLocations": 0,
+      "inventedFields": 0,
+      "nonCanonicalNames": 0,
+      "missingMismatchRuns": 0,
+      "overTimeout300s": 0,
+      "timeouts1800s": 0,
+      "latencyMs": {
+        "p50": 35535,
+        "max": 36920,
+        "min": 34293
+      },
+      "sceneCountMatches": 5,
+      "maxOutputBytes": 9566
+    },
+    "30": {
+      "runs": 5,
+      "validFirstTry": 5,
+      "validRate": 100,
+      "inventedNames": 0,
+      "inventedLocations": 0,
+      "inventedFields": 0,
+      "nonCanonicalNames": 0,
+      "missingMismatchRuns": 0,
+      "overTimeout300s": 0,
+      "timeouts1800s": 0,
+      "latencyMs": {
+        "p50": 211980,
+        "max": 220326,
+        "min": 207095
+      },
+      "sceneCountMatches": 5,
+      "maxOutputBytes": 52480
+    },
+    "120": {
+      "runs": 3,
+      "validFirstTry": 3,
+      "validRate": 100,
+      "inventedNames": 0,
+      "inventedLocations": 0,
+      "inventedFields": 0,
+      "nonCanonicalNames": 0,
+      "missingMismatchRuns": 1,
+      "overTimeout300s": 3,
+      "timeouts1800s": 0,
+      "latencyMs": {
+        "p50": 754409,
+        "max": 805228,
+        "min": 713456
+      },
+      "sceneCountMatches": 3,
+      "maxOutputBytes": 202891
+    }
+  }
+}

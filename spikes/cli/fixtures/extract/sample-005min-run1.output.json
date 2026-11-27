@@ -1,0 +1,502 @@
+{
+  "scenes": [
+    {
+      "number": 1,
+      "slugline": "INT. READING ROOM - MORNING",
+      "summary": "Esme and Bex, the archive clerk, enter the reading room where a paper crane lies on a table. Esme checks the window and door, and the two argue over the schedule, the notice and the last boat before Bex tells her to check the lock again.",
+      "characters": [
+        "ESME UMBER",
+        "BEX YARROW"
+      ],
+      "location": "READING ROOM",
+      "estDurationSec": 65,
+      "dialogue": [
+        {
+          "speaker": "ESME UMBER",
+          "text": "There is a draft from somewhere it should not be.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "BEX YARROW",
+          "text": "Give me one reason to trust the schedule.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "ESME UMBER",
+          "text": "That is not what the notice said.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "BEX YARROW",
+          "text": "Give me one reason to trust the schedule.",
+          "parenthetical": "half laughing"
+        },
+        {
+          "speaker": "ESME UMBER",
+          "text": "The last boat leaves before the fog comes in.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "BEX YARROW",
+          "text": "Tell me what you heard, exactly.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "ESME UMBER",
+          "text": "We are running out of daylight.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "BEX YARROW",
+          "text": "There is a draft from somewhere it should not be.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "ESME UMBER",
+          "text": "That is not what the notice said.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "BEX YARROW",
+          "text": "Keep your voice down, the walls are thin.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "ESME UMBER",
+          "text": "I will not sign it until I have read every page.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "BEX YARROW",
+          "text": "Check the lock again.",
+          "parenthetical": "quietly"
+        }
+      ],
+      "missing": []
+    },
+    {
+      "number": 2,
+      "slugline": "INT. ARCHIVE ROOM - DUSK",
+      "summary": "Mina enters the lantern-lit archive room and finds an empty drawer. Mina and Bex argue about missing items, moved boxes and the tide.",
+      "characters": [
+        "MINA LUND",
+        "BEX YARROW"
+      ],
+      "location": "ARCHIVE ROOM",
+      "estDurationSec": 55,
+      "dialogue": [
+        {
+          "speaker": "MINA LUND",
+          "text": "Give me one reason to trust the schedule.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "BEX YARROW",
+          "text": "Tell me what you heard, exactly.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "MINA LUND",
+          "text": "It was here an hour ago.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "BEX YARROW",
+          "text": "You said the tide would turn by now.",
+          "parenthetical": "under their breath"
+        },
+        {
+          "speaker": "MINA LUND",
+          "text": "I counted twice. It does not add up.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "BEX YARROW",
+          "text": "Nobody asked you to wait.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "MINA LUND",
+          "text": "Somebody moved the boxes.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "BEX YARROW",
+          "text": "Give me one reason to trust the schedule.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "MINA LUND",
+          "text": "We should not have come back here.",
+          "parenthetical": "into the radio"
+        },
+        {
+          "speaker": "BEX YARROW",
+          "text": "Keep your voice down, the walls are thin.",
+          "parenthetical": "half laughing"
+        },
+        {
+          "speaker": "MINA LUND",
+          "text": "You said the tide would turn by now.",
+          "parenthetical": "under their breath"
+        }
+      ],
+      "missing": []
+    },
+    {
+      "number": 3,
+      "slugline": "INT. ARCHIVE ROOM - DAY",
+      "summary": "Halle joins Esme in the archive room as rain taps the glass and a distant bell sounds. They trade tense lines about coming back, the notice and the schedule.",
+      "characters": [
+        "HALLE ASHBY",
+        "ESME UMBER"
+      ],
+      "location": "ARCHIVE ROOM",
+      "estDurationSec": 55,
+      "dialogue": [
+        {
+          "speaker": "ESME UMBER",
+          "text": "We should not have come back here.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "HALLE ASHBY",
+          "text": "It was here an hour ago.",
+          "parenthetical": "tense"
+        },
+        {
+          "speaker": "ESME UMBER",
+          "text": "We should not have come back here.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "HALLE ASHBY",
+          "text": "Keep your voice down, the walls are thin.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "ESME UMBER",
+          "text": "The last boat leaves before the fog comes in.",
+          "parenthetical": "into the radio"
+        },
+        {
+          "speaker": "HALLE ASHBY",
+          "text": "Keep your voice down, the walls are thin.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "ESME UMBER",
+          "text": "That is not what the notice said.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "HALLE ASHBY",
+          "text": "That is not what the notice said.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "ESME UMBER",
+          "text": "Tell me what you heard, exactly.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "HALLE ASHBY",
+          "text": "Tell me what you heard, exactly.",
+          "parenthetical": "into the radio"
+        },
+        {
+          "speaker": "ESME UMBER",
+          "text": "There is a draft from somewhere it should not be.",
+          "parenthetical": "under their breath"
+        },
+        {
+          "speaker": "HALLE ASHBY",
+          "text": "Give me one reason to trust the schedule.",
+          "parenthetical": null
+        }
+      ],
+      "missing": []
+    },
+    {
+      "number": 4,
+      "slugline": "INT. NIGHT WARD - EVENING",
+      "summary": "In the lantern-lit night ward, Bex finds an empty drawer and waits for a flickering lamp to steady. Bex, Esme and Halle argue over miscounts, moved boxes, the last boat and the fading daylight.",
+      "characters": [
+        "BEX YARROW",
+        "ESME UMBER",
+        "HALLE ASHBY"
+      ],
+      "location": "NIGHT WARD",
+      "estDurationSec": 65,
+      "dialogue": [
+        {
+          "speaker": "BEX YARROW",
+          "text": "I counted twice. It does not add up.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "ESME UMBER",
+          "text": "There is a draft from somewhere it should not be.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "HALLE ASHBY",
+          "text": "Keep your voice down, the walls are thin.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "BEX YARROW",
+          "text": "Nobody asked you to wait.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "ESME UMBER",
+          "text": "Nobody asked you to wait.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "HALLE ASHBY",
+          "text": "We should not have come back here.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "BEX YARROW",
+          "text": "I counted twice. It does not add up.",
+          "parenthetical": "into the radio"
+        },
+        {
+          "speaker": "ESME UMBER",
+          "text": "Give me one reason to trust the schedule.",
+          "parenthetical": "half laughing"
+        },
+        {
+          "speaker": "HALLE ASHBY",
+          "text": "Somebody moved the boxes.",
+          "parenthetical": "under their breath"
+        },
+        {
+          "speaker": "BEX YARROW",
+          "text": "The last boat leaves before the fog comes in.",
+          "parenthetical": "without looking up"
+        },
+        {
+          "speaker": "ESME UMBER",
+          "text": "Check the lock again.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "HALLE ASHBY",
+          "text": "I counted twice. It does not add up.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "BEX YARROW",
+          "text": "We are running out of daylight.",
+          "parenthetical": "quietly"
+        },
+        {
+          "speaker": "ESME UMBER",
+          "text": "You said the tide would turn by now.",
+          "parenthetical": "without looking up"
+        }
+      ],
+      "missing": []
+    },
+    {
+      "number": 5,
+      "slugline": "EXT. READING ROOM - NIGHT",
+      "summary": "Outside the reading room at night, Mina spreads out a sheet of paper and studies a dust mark. Mina and Esme go back and forth about the draft, the notice and signing before the scene fades out.",
+      "characters": [
+        "MINA LUND",
+        "ESME UMBER"
+      ],
+      "location": "READING ROOM",
+      "estDurationSec": 55,
+      "dialogue": [
+        {
+          "speaker": "MINA LUND",
+          "text": "There is a draft from somewhere it should not be.",
+          "parenthetical": "under their breath"
+        },
+        {
+          "speaker": "ESME UMBER",
+          "text": "There is a draft from somewhere it should not be.",
+          "parenthetical": "half laughing"
+        },
+        {
+          "speaker": "MINA LUND",
+          "text": "That is not what the notice said.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "ESME UMBER",
+          "text": "There is a draft from somewhere it should not be.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "MINA LUND",
+          "text": "Give me one reason to trust the schedule.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "ESME UMBER",
+          "text": "I counted twice. It does not add up.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "MINA LUND",
+          "text": "I will not sign it until I have read every page.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "ESME UMBER",
+          "text": "That is not what the notice said.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "MINA LUND",
+          "text": "We should not have come back here.",
+          "parenthetical": "quietly"
+        },
+        {
+          "speaker": "ESME UMBER",
+          "text": "You said the tide would turn by now.",
+          "parenthetical": null
+        },
+        {
+          "speaker": "MINA LUND",
+          "text": "Nobody asked you to wait.",
+          "parenthetical": null
+        }
+      ],
+      "missing": []
+    }
+  ],
+  "subjects": [
+    {
+      "kind": "character",
+      "name": "ESME UMBER",
+      "role": null,
+      "ageRange": "41",
+      "look": null,
+      "personality": null,
+      "voiceDescription": "Bright and fast",
+      "firstSceneNumber": 1,
+      "missing": [
+        "role",
+        "look",
+        "personality"
+      ]
+    },
+    {
+      "kind": "character",
+      "name": "BEX YARROW",
+      "role": "Archive clerk",
+      "ageRange": "30",
+      "look": null,
+      "personality": "Relentlessly curious",
+      "voiceDescription": null,
+      "firstSceneNumber": 1,
+      "missing": [
+        "look",
+        "voiceDescription"
+      ]
+    },
+    {
+      "kind": "character",
+      "name": "MINA LUND",
+      "role": null,
+      "ageRange": null,
+      "look": "Wears a heavy canvas jacket",
+      "personality": null,
+      "voiceDescription": null,
+      "firstSceneNumber": 2,
+      "missing": [
+        "role",
+        "ageRange",
+        "personality",
+        "voiceDescription"
+      ]
+    },
+    {
+      "kind": "character",
+      "name": "HALLE ASHBY",
+      "role": null,
+      "ageRange": null,
+      "look": "Wears a pale linen suit",
+      "personality": "Solemn and exact",
+      "voiceDescription": null,
+      "firstSceneNumber": 3,
+      "missing": [
+        "role",
+        "ageRange",
+        "voiceDescription"
+      ]
+    },
+    {
+      "kind": "prop",
+      "name": "PAPER CRANE",
+      "role": null,
+      "ageRange": null,
+      "look": "Small and bright; lies on the nearest table",
+      "personality": null,
+      "voiceDescription": null,
+      "firstSceneNumber": 1,
+      "missing": [
+        "role",
+        "ageRange",
+        "personality",
+        "voiceDescription"
+      ]
+    },
+    {
+      "kind": "location",
+      "name": "READING ROOM",
+      "role": null,
+      "ageRange": null,
+      "look": null,
+      "personality": null,
+      "voiceDescription": null,
+      "firstSceneNumber": 1,
+      "missing": [
+        "role",
+        "ageRange",
+        "look",
+        "personality",
+        "voiceDescription"
+      ]
+    },
+    {
+      "kind": "location",
+      "name": "ARCHIVE ROOM",
+      "role": null,
+      "ageRange": null,
+      "look": "Bright with hanging lanterns; rain taps the glass",
+      "personality": null,
+      "voiceDescription": null,
+      "firstSceneNumber": 2,
+      "missing": [
+        "role",
+        "ageRange",
+        "personality",
+        "voiceDescription"
+      ]
+    },
+    {
+      "kind": "location",
+      "name": "NIGHT WARD",
+      "role": null,
+      "ageRange": null,
+      "look": "Bright with hanging lanterns",
+      "personality": null,
+      "voiceDescription": null,
+      "firstSceneNumber": 4,
+      "missing": [
+        "role",
+        "ageRange",
+        "personality",
+        "voiceDescription"
+      ]
+    }
+  ]
+}

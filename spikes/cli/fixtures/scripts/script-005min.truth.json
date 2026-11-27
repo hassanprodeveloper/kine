@@ -1,0 +1,155 @@
+{
+ "minutes": 5,
+ "seed": 1005,
+ "scenes": [
+  {
+   "number": 1,
+   "slugline": "INT. READING ROOM - MORNING",
+   "location": "Reading Room",
+   "characters": [
+    "Esme Umber",
+    "Bex Yarrow"
+   ],
+   "speakers": [
+    "Esme Umber",
+    "Bex Yarrow"
+   ]
+  },
+  {
+   "number": 2,
+   "slugline": "INT. ARCHIVE ROOM - DUSK",
+   "location": "Archive Room",
+   "characters": [
+    "Mina Lund",
+    "Bex Yarrow"
+   ],
+   "speakers": [
+    "Mina Lund",
+    "Bex Yarrow"
+   ]
+  },
+  {
+   "number": 3,
+   "slugline": "INT. ARCHIVE ROOM - DAY",
+   "location": "Archive Room",
+   "characters": [
+    "Esme Umber",
+    "Halle Ashby"
+   ],
+   "speakers": [
+    "Esme Umber",
+    "Halle Ashby"
+   ]
+  },
+  {
+   "number": 4,
+   "slugline": "INT. NIGHT WARD - EVENING",
+   "location": "Night Ward",
+   "characters": [
+    "Bex Yarrow",
+    "Esme Umber",
+    "Halle Ashby"
+   ],
+   "speakers": [
+    "Bex Yarrow",
+    "Esme Umber",
+    "Halle Ashby"
+   ]
+  },
+  {
+   "number": 5,
+   "slugline": "EXT. READING ROOM - NIGHT",
+   "location": "Reading Room",
+   "characters": [
+    "Mina Lund",
+    "Esme Umber"
+   ],
+   "speakers": [
+    "Mina Lund",
+    "Esme Umber"
+   ]
+  }
+ ],
+ "subjects": [
+  {
+   "kind": "character",
+   "name": "Bex Yarrow",
+   "role": "archive clerk",
+   "ageRange": "30",
+   "look": null,
+   "personality": "relentlessly curious",
+   "voiceDescription": null,
+   "firstSceneNumber": 1
+  },
+  {
+   "kind": "character",
+   "name": "Halle Ashby",
+   "role": null,
+   "ageRange": null,
+   "look": "a pale linen suit",
+   "personality": "solemn and exact",
+   "voiceDescription": null,
+   "firstSceneNumber": 3
+  },
+  {
+   "kind": "character",
+   "name": "Esme Umber",
+   "role": null,
+   "ageRange": "41",
+   "look": null,
+   "personality": null,
+   "voiceDescription": "bright and fast",
+   "firstSceneNumber": 1
+  },
+  {
+   "kind": "character",
+   "name": "Mina Lund",
+   "role": null,
+   "ageRange": null,
+   "look": "a heavy canvas jacket",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 2
+  },
+  {
+   "kind": "location",
+   "name": "Reading Room",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 1
+  },
+  {
+   "kind": "location",
+   "name": "Archive Room",
+   "role": null,
+   "ageRange": null,
+   "look": "bright with hanging lanterns",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 2
+  },
+  {
+   "kind": "location",
+   "name": "Night Ward",
+   "role": null,
+   "ageRange": null,
+   "look": "bright with hanging lanterns",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 4
+  },
+  {
+   "kind": "prop",
+   "name": "Paper Crane",
+   "role": null,
+   "ageRange": null,
+   "look": "small and bright",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 1
+  }
+ ]
+}

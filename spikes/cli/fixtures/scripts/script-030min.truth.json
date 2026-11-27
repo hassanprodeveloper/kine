@@ -1,0 +1,660 @@
+{
+ "minutes": 30,
+ "seed": 1030,
+ "scenes": [
+  {
+   "number": 1,
+   "slugline": "EXT. CHALK QUARRY - DUSK",
+   "location": "Chalk Quarry",
+   "characters": [
+    "Lior Sable",
+    "Nico Crane"
+   ],
+   "speakers": [
+    "Lior Sable",
+    "Nico Crane"
+   ]
+  },
+  {
+   "number": 2,
+   "slugline": "EXT. BRIDGE DECK - NIGHT",
+   "location": "Bridge Deck",
+   "characters": [
+    "Lior Sable",
+    "Gideon Easley",
+    "Zane Thorn"
+   ],
+   "speakers": [
+    "Lior Sable",
+    "Gideon Easley",
+    "Zane Thorn"
+   ]
+  },
+  {
+   "number": 3,
+   "slugline": "INT. BRIDGE DECK - DUSK",
+   "location": "Bridge Deck",
+   "characters": [
+    "Zane Thorn",
+    "Gideon Easley"
+   ],
+   "speakers": [
+    "Zane Thorn",
+    "Gideon Easley"
+   ]
+  },
+  {
+   "number": 4,
+   "slugline": "INT. GLASS WORKSHOP - EVENING",
+   "location": "Glass Workshop",
+   "characters": [
+    "Halle Mercer",
+    "Ilya Lund",
+    "Tamsin Wick"
+   ],
+   "speakers": [
+    "Halle Mercer",
+    "Ilya Lund",
+    "Tamsin Wick"
+   ]
+  },
+  {
+   "number": 5,
+   "slugline": "INT. GLASS WORKSHOP - EVENING",
+   "location": "Glass Workshop",
+   "characters": [
+    "Gideon Easley",
+    "Juno Birch"
+   ],
+   "speakers": [
+    "Gideon Easley",
+    "Juno Birch"
+   ]
+  },
+  {
+   "number": 6,
+   "slugline": "EXT. ICE HOUSE - NIGHT",
+   "location": "Ice House",
+   "characters": [
+    "Lior Sable",
+    "Pavel Harlow",
+    "Ilya Lund"
+   ],
+   "speakers": [
+    "Lior Sable",
+    "Pavel Harlow",
+    "Ilya Lund"
+   ]
+  },
+  {
+   "number": 7,
+   "slugline": "INT. ICE HOUSE - EVENING",
+   "location": "Ice House",
+   "characters": [
+    "Zane Thorn",
+    "Inigo Tane",
+    "Nico Crane"
+   ],
+   "speakers": [
+    "Zane Thorn",
+    "Inigo Tane",
+    "Nico Crane"
+   ]
+  },
+  {
+   "number": 8,
+   "slugline": "INT. SALT MARKET - DUSK",
+   "location": "Salt Market",
+   "characters": [
+    "Inigo Tane",
+    "Tamsin Wick",
+    "Nico Crane"
+   ],
+   "speakers": [
+    "Inigo Tane",
+    "Tamsin Wick",
+    "Nico Crane"
+   ]
+  },
+  {
+   "number": 9,
+   "slugline": "INT. SIGNAL TOWER - DUSK",
+   "location": "Signal Tower",
+   "characters": [
+    "Zane Thorn",
+    "Tamsin Wick"
+   ],
+   "speakers": [
+    "Zane Thorn",
+    "Tamsin Wick"
+   ]
+  },
+  {
+   "number": 10,
+   "slugline": "INT. CHALK QUARRY - EVENING",
+   "location": "Chalk Quarry",
+   "characters": [
+    "Pavel Harlow",
+    "Lior Sable",
+    "Zane Thorn"
+   ],
+   "speakers": [
+    "Pavel Harlow",
+    "Lior Sable",
+    "Zane Thorn"
+   ]
+  },
+  {
+   "number": 11,
+   "slugline": "INT. BRIDGE DECK - DUSK",
+   "location": "Bridge Deck",
+   "characters": [
+    "Tamsin Wick",
+    "Juno Birch",
+    "Inigo Tane"
+   ],
+   "speakers": [
+    "Tamsin Wick",
+    "Juno Birch",
+    "Inigo Tane"
+   ]
+  },
+  {
+   "number": 12,
+   "slugline": "EXT. FISH HALL - DAY",
+   "location": "Fish Hall",
+   "characters": [
+    "Inigo Tane",
+    "Tamsin Wick",
+    "Gideon Easley"
+   ],
+   "speakers": [
+    "Inigo Tane",
+    "Tamsin Wick",
+    "Gideon Easley"
+   ]
+  },
+  {
+   "number": 13,
+   "slugline": "INT. FISH HALL - EVENING",
+   "location": "Fish Hall",
+   "characters": [
+    "Nico Crane",
+    "Zane Thorn",
+    "Lior Sable"
+   ],
+   "speakers": [
+    "Nico Crane",
+    "Zane Thorn",
+    "Lior Sable"
+   ]
+  },
+  {
+   "number": 14,
+   "slugline": "INT. KITE FIELD - DAWN",
+   "location": "Kite Field",
+   "characters": [
+    "Elin Corwin",
+    "Nico Crane"
+   ],
+   "speakers": [
+    "Elin Corwin",
+    "Nico Crane"
+   ]
+  },
+  {
+   "number": 15,
+   "slugline": "EXT. ICE HOUSE - DAWN",
+   "location": "Ice House",
+   "characters": [
+    "Pavel Harlow",
+    "Juno Birch"
+   ],
+   "speakers": [
+    "Pavel Harlow",
+    "Juno Birch"
+   ]
+  },
+  {
+   "number": 16,
+   "slugline": "EXT. ICE HOUSE - DUSK",
+   "location": "Ice House",
+   "characters": [
+    "Ilya Lund",
+    "Juno Birch",
+    "Zane Thorn"
+   ],
+   "speakers": [
+    "Ilya Lund",
+    "Juno Birch",
+    "Zane Thorn"
+   ]
+  },
+  {
+   "number": 17,
+   "slugline": "INT. SIGNAL TOWER - MORNING",
+   "location": "Signal Tower",
+   "characters": [
+    "Ilya Lund",
+    "Pavel Harlow"
+   ],
+   "speakers": [
+    "Ilya Lund",
+    "Pavel Harlow"
+   ]
+  },
+  {
+   "number": 18,
+   "slugline": "INT. CHALK QUARRY - MORNING",
+   "location": "Chalk Quarry",
+   "characters": [
+    "Pavel Harlow",
+    "Gideon Easley"
+   ],
+   "speakers": [
+    "Pavel Harlow",
+    "Gideon Easley"
+   ]
+  },
+  {
+   "number": 19,
+   "slugline": "EXT. BOILER ROOM - DUSK",
+   "location": "Boiler Room",
+   "characters": [
+    "Zane Thorn",
+    "Lior Sable",
+    "Nico Crane"
+   ],
+   "speakers": [
+    "Zane Thorn",
+    "Lior Sable",
+    "Nico Crane"
+   ]
+  },
+  {
+   "number": 20,
+   "slugline": "INT. BOILER ROOM - NIGHT",
+   "location": "Boiler Room",
+   "characters": [
+    "Ilya Lund",
+    "Halle Mercer",
+    "Pavel Harlow"
+   ],
+   "speakers": [
+    "Ilya Lund",
+    "Halle Mercer",
+    "Pavel Harlow"
+   ]
+  },
+  {
+   "number": 21,
+   "slugline": "INT. FISH HALL - DUSK",
+   "location": "Fish Hall",
+   "characters": [
+    "Gideon Easley",
+    "Tamsin Wick",
+    "Juno Birch"
+   ],
+   "speakers": [
+    "Gideon Easley",
+    "Tamsin Wick",
+    "Juno Birch"
+   ]
+  },
+  {
+   "number": 22,
+   "slugline": "INT. GLASS WORKSHOP - MORNING",
+   "location": "Glass Workshop",
+   "characters": [
+    "Ilya Lund",
+    "Elin Corwin"
+   ],
+   "speakers": [
+    "Ilya Lund",
+    "Elin Corwin"
+   ]
+  },
+  {
+   "number": 23,
+   "slugline": "INT. GLASS WORKSHOP - DUSK",
+   "location": "Glass Workshop",
+   "characters": [
+    "Lior Sable",
+    "Nico Crane"
+   ],
+   "speakers": [
+    "Lior Sable",
+    "Nico Crane"
+   ]
+  },
+  {
+   "number": 24,
+   "slugline": "INT. KITE FIELD - DAY",
+   "location": "Kite Field",
+   "characters": [
+    "Gideon Easley",
+    "Juno Birch",
+    "Inigo Tane"
+   ],
+   "speakers": [
+    "Gideon Easley",
+    "Juno Birch",
+    "Inigo Tane"
+   ]
+  },
+  {
+   "number": 25,
+   "slugline": "INT. SALT MARKET - DAY",
+   "location": "Salt Market",
+   "characters": [
+    "Ilya Lund",
+    "Gideon Easley"
+   ],
+   "speakers": [
+    "Ilya Lund",
+    "Gideon Easley"
+   ]
+  },
+  {
+   "number": 26,
+   "slugline": "INT. SIGNAL TOWER - DAWN",
+   "location": "Signal Tower",
+   "characters": [
+    "Gideon Easley",
+    "Halle Mercer"
+   ],
+   "speakers": [
+    "Gideon Easley",
+    "Halle Mercer"
+   ]
+  },
+  {
+   "number": 27,
+   "slugline": "INT. CHALK QUARRY - NIGHT",
+   "location": "Chalk Quarry",
+   "characters": [
+    "Halle Mercer",
+    "Nico Crane"
+   ],
+   "speakers": [
+    "Halle Mercer",
+    "Nico Crane"
+   ]
+  },
+  {
+   "number": 28,
+   "slugline": "EXT. CHALK QUARRY - DAY",
+   "location": "Chalk Quarry",
+   "characters": [
+    "Lior Sable",
+    "Pavel Harlow"
+   ],
+   "speakers": [
+    "Lior Sable",
+    "Pavel Harlow"
+   ]
+  },
+  {
+   "number": 29,
+   "slugline": "INT. BOILER ROOM - EVENING",
+   "location": "Boiler Room",
+   "characters": [
+    "Zane Thorn",
+    "Halle Mercer",
+    "Ilya Lund"
+   ],
+   "speakers": [
+    "Zane Thorn",
+    "Halle Mercer",
+    "Ilya Lund"
+   ]
+  },
+  {
+   "number": 30,
+   "slugline": "INT. BRIDGE DECK - DAWN",
+   "location": "Bridge Deck",
+   "characters": [
+    "Gideon Easley",
+    "Inigo Tane",
+    "Halle Mercer"
+   ],
+   "speakers": [
+    "Gideon Easley",
+    "Inigo Tane",
+    "Halle Mercer"
+   ]
+  }
+ ],
+ "subjects": [
+  {
+   "kind": "character",
+   "name": "Juno Birch",
+   "role": null,
+   "ageRange": "62",
+   "look": "a wide straw hat and rolled sleeves",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 5
+  },
+  {
+   "kind": "character",
+   "name": "Pavel Harlow",
+   "role": "clock repairer",
+   "ageRange": "36",
+   "look": null,
+   "personality": "cheerful to the point of recklessness",
+   "voiceDescription": "bright and fast",
+   "firstSceneNumber": 6
+  },
+  {
+   "kind": "character",
+   "name": "Inigo Tane",
+   "role": "radio host",
+   "ageRange": "66",
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 7
+  },
+  {
+   "kind": "character",
+   "name": "Halle Mercer",
+   "role": null,
+   "ageRange": null,
+   "look": "a pale linen suit",
+   "personality": "cheerful to the point of recklessness",
+   "voiceDescription": "clear and carrying",
+   "firstSceneNumber": 4
+  },
+  {
+   "kind": "character",
+   "name": "Nico Crane",
+   "role": null,
+   "ageRange": null,
+   "look": "a wide straw hat and rolled sleeves",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 1
+  },
+  {
+   "kind": "character",
+   "name": "Elin Corwin",
+   "role": "glass blower",
+   "ageRange": null,
+   "look": "a workman's apron stained with oil",
+   "personality": "relentlessly curious",
+   "voiceDescription": "slow and deliberate",
+   "firstSceneNumber": 14
+  },
+  {
+   "kind": "character",
+   "name": "Ilya Lund",
+   "role": "lighthouse keeper",
+   "ageRange": null,
+   "look": "a patched yellow raincoat",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 4
+  },
+  {
+   "kind": "character",
+   "name": "Gideon Easley",
+   "role": "clock repairer",
+   "ageRange": null,
+   "look": "a heavy canvas jacket",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 2
+  },
+  {
+   "kind": "character",
+   "name": "Tamsin Wick",
+   "role": "kite maker",
+   "ageRange": null,
+   "look": "a workman's apron stained with oil",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 4
+  },
+  {
+   "kind": "character",
+   "name": "Zane Thorn",
+   "role": "orchard guard",
+   "ageRange": "49",
+   "look": null,
+   "personality": "patient and a little superstitious",
+   "voiceDescription": null,
+   "firstSceneNumber": 2
+  },
+  {
+   "kind": "character",
+   "name": "Lior Sable",
+   "role": "archive clerk",
+   "ageRange": "41",
+   "look": "a dark blue uniform with brass buttons",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 1
+  },
+  {
+   "kind": "location",
+   "name": "Chalk Quarry",
+   "role": null,
+   "ageRange": null,
+   "look": "bright with hanging lanterns",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 1
+  },
+  {
+   "kind": "location",
+   "name": "Boiler Room",
+   "role": null,
+   "ageRange": null,
+   "look": "open to the wind",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 19
+  },
+  {
+   "kind": "location",
+   "name": "Bridge Deck",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 2
+  },
+  {
+   "kind": "location",
+   "name": "Fish Hall",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 12
+  },
+  {
+   "kind": "location",
+   "name": "Glass Workshop",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 4
+  },
+  {
+   "kind": "location",
+   "name": "Kite Field",
+   "role": null,
+   "ageRange": null,
+   "look": "cold, with frost on the windows",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 14
+  },
+  {
+   "kind": "location",
+   "name": "Ice House",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 6
+  },
+  {
+   "kind": "location",
+   "name": "Salt Market",
+   "role": null,
+   "ageRange": null,
+   "look": "cold, with frost on the windows",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 8
+  },
+  {
+   "kind": "location",
+   "name": "Signal Tower",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 9
+  },
+  {
+   "kind": "prop",
+   "name": "Brass Compass",
+   "role": null,
+   "ageRange": null,
+   "look": "tarnished and heavy",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 1
+  },
+  {
+   "kind": "prop",
+   "name": "Blue Ledger",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 11
+  },
+  {
+   "kind": "prop",
+   "name": "Tin Whistle",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 21
+  }
+ ]
+}

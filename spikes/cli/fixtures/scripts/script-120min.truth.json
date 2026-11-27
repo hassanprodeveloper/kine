@@ -1,0 +1,2410 @@
+{
+ "minutes": 120,
+ "seed": 1120,
+ "scenes": [
+  {
+   "number": 1,
+   "slugline": "EXT. LAMP STREET - EVENING",
+   "location": "Lamp Street",
+   "characters": [
+    "Tamsin Wick",
+    "Zane Quaid",
+    "Ilya Falk"
+   ],
+   "speakers": [
+    "Tamsin Wick",
+    "Zane Quaid",
+    "Ilya Falk"
+   ]
+  },
+  {
+   "number": 2,
+   "slugline": "INT. ROPE WALK - NIGHT",
+   "location": "Rope Walk",
+   "characters": [
+    "Kestrel Marlow",
+    "Mara Brisk"
+   ],
+   "speakers": [
+    "Kestrel Marlow",
+    "Mara Brisk"
+   ]
+  },
+  {
+   "number": 3,
+   "slugline": "EXT. TRAM DEPOT - MORNING",
+   "location": "Tram Depot",
+   "characters": [
+    "Anouk Thorn",
+    "Oren Zell",
+    "Dov Nash"
+   ],
+   "speakers": [
+    "Anouk Thorn",
+    "Oren Zell",
+    "Dov Nash"
+   ]
+  },
+  {
+   "number": 4,
+   "slugline": "INT. ROOFTOP GARDEN - MORNING",
+   "location": "Rooftop Garden",
+   "characters": [
+    "Tamsin Wick",
+    "Quinn Birch"
+   ],
+   "speakers": [
+    "Tamsin Wick",
+    "Quinn Birch"
+   ]
+  },
+  {
+   "number": 5,
+   "slugline": "INT. ROOFTOP GARDEN - MORNING",
+   "location": "Rooftop Garden",
+   "characters": [
+    "Kestrel Marlow",
+    "Joss Kemp",
+    "Bram Dunmore"
+   ],
+   "speakers": [
+    "Kestrel Marlow",
+    "Joss Kemp",
+    "Bram Dunmore"
+   ]
+  },
+  {
+   "number": 6,
+   "slugline": "EXT. ORCHARD GATE - DUSK",
+   "location": "Orchard Gate",
+   "characters": [
+    "Mara Brisk",
+    "Gideon Tane"
+   ],
+   "speakers": [
+    "Mara Brisk",
+    "Gideon Tane"
+   ]
+  },
+  {
+   "number": 7,
+   "slugline": "INT. BOILER ROOM - NIGHT",
+   "location": "Boiler Room",
+   "characters": [
+    "Inigo Penhale",
+    "Pavel Harlow"
+   ],
+   "speakers": [
+    "Inigo Penhale",
+    "Pavel Harlow"
+   ]
+  },
+  {
+   "number": 8,
+   "slugline": "EXT. READING ROOM - EVENING",
+   "location": "Reading Room",
+   "characters": [
+    "Anouk Thorn",
+    "Calla Yarrow",
+    "Zane Quaid"
+   ],
+   "speakers": [
+    "Anouk Thorn",
+    "Calla Yarrow",
+    "Zane Quaid"
+   ]
+  },
+  {
+   "number": 9,
+   "slugline": "EXT. MAP SHOP - NIGHT",
+   "location": "Map Shop",
+   "characters": [
+    "Halle Lund",
+    "Xavi Isley"
+   ],
+   "speakers": [
+    "Halle Lund",
+    "Xavi Isley"
+   ]
+  },
+  {
+   "number": 10,
+   "slugline": "INT. ICE HOUSE - MORNING",
+   "location": "Ice House",
+   "characters": [
+    "Bex Holt",
+    "Soren Voss"
+   ],
+   "speakers": [
+    "Bex Holt",
+    "Soren Voss"
+   ]
+  },
+  {
+   "number": 11,
+   "slugline": "EXT. RADIO BOOTH - MORNING",
+   "location": "Radio Booth",
+   "characters": [
+    "Elin Umber",
+    "Quinn Birch"
+   ],
+   "speakers": [
+    "Elin Umber",
+    "Quinn Birch"
+   ]
+  },
+  {
+   "number": 12,
+   "slugline": "INT. GLASS WORKSHOP - NIGHT",
+   "location": "Glass Workshop",
+   "characters": [
+    "Quinn Birch",
+    "Fenn Flint",
+    "Soren Voss"
+   ],
+   "speakers": [
+    "Quinn Birch",
+    "Fenn Flint",
+    "Soren Voss"
+   ]
+  },
+  {
+   "number": 13,
+   "slugline": "EXT. CLOCK CELLAR - DAWN",
+   "location": "Clock Cellar",
+   "characters": [
+    "Fenn Flint",
+    "Cleo Pike"
+   ],
+   "speakers": [
+    "Fenn Flint",
+    "Cleo Pike"
+   ]
+  },
+  {
+   "number": 14,
+   "slugline": "INT. KITE FIELD - MORNING",
+   "location": "Kite Field",
+   "characters": [
+    "Gideon Tane",
+    "Tilda Corwin",
+    "Anouk Thorn"
+   ],
+   "speakers": [
+    "Gideon Tane",
+    "Tilda Corwin",
+    "Anouk Thorn"
+   ]
+  },
+  {
+   "number": 15,
+   "slugline": "EXT. KITE FIELD - DAY",
+   "location": "Kite Field",
+   "characters": [
+    "Zane Quaid",
+    "Quinn Birch",
+    "Xavi Isley"
+   ],
+   "speakers": [
+    "Zane Quaid",
+    "Quinn Birch",
+    "Xavi Isley"
+   ]
+  },
+  {
+   "number": 16,
+   "slugline": "INT. ARCHIVE ROOM - DAWN",
+   "location": "Archive Room",
+   "characters": [
+    "Dario Sable",
+    "Mina Ashby"
+   ],
+   "speakers": [
+    "Dario Sable",
+    "Mina Ashby"
+   ]
+  },
+  {
+   "number": 17,
+   "slugline": "EXT. BRIDGE DECK - NIGHT",
+   "location": "Bridge Deck",
+   "characters": [
+    "Elin Umber",
+    "Quinn Birch"
+   ],
+   "speakers": [
+    "Elin Umber",
+    "Quinn Birch"
+   ]
+  },
+  {
+   "number": 18,
+   "slugline": "EXT. TIDE POOL CABIN - DAWN",
+   "location": "Tide Pool Cabin",
+   "characters": [
+    "Juno Rook",
+    "Mina Ashby"
+   ],
+   "speakers": [
+    "Juno Rook",
+    "Mina Ashby"
+   ]
+  },
+  {
+   "number": 19,
+   "slugline": "INT. TIDE POOL CABIN - EVENING",
+   "location": "Tide Pool Cabin",
+   "characters": [
+    "Tilda Corwin",
+    "Odette Crane",
+    "Elin Umber"
+   ],
+   "speakers": [
+    "Tilda Corwin",
+    "Odette Crane",
+    "Elin Umber"
+   ]
+  },
+  {
+   "number": 20,
+   "slugline": "INT. SIGNAL TOWER - NIGHT",
+   "location": "Signal Tower",
+   "characters": [
+    "Nico Vance",
+    "Mara Brisk",
+    "Juno Rook"
+   ],
+   "speakers": [
+    "Nico Vance",
+    "Mara Brisk",
+    "Juno Rook"
+   ]
+  },
+  {
+   "number": 21,
+   "slugline": "INT. HARBOR OFFICE - EVENING",
+   "location": "Harbor Office",
+   "characters": [
+    "Dov Nash",
+    "Bram Dunmore"
+   ],
+   "speakers": [
+    "Dov Nash",
+    "Bram Dunmore"
+   ]
+  },
+  {
+   "number": 22,
+   "slugline": "EXT. CHALK QUARRY - EVENING",
+   "location": "Chalk Quarry",
+   "characters": [
+    "Dario Sable",
+    "Inigo Penhale",
+    "Bram Dunmore"
+   ],
+   "speakers": [
+    "Dario Sable",
+    "Inigo Penhale",
+    "Bram Dunmore"
+   ]
+  },
+  {
+   "number": 23,
+   "slugline": "INT. CHALK QUARRY - DAY",
+   "location": "Chalk Quarry",
+   "characters": [
+    "Tilda Corwin",
+    "Odette Crane",
+    "Tamsin Wick"
+   ],
+   "speakers": [
+    "Tilda Corwin",
+    "Odette Crane",
+    "Tamsin Wick"
+   ]
+  },
+  {
+   "number": 24,
+   "slugline": "EXT. STATION PLATFORM - DAY",
+   "location": "Station Platform",
+   "characters": [
+    "Esme Greaves",
+    "Juno Rook",
+    "Soren Voss"
+   ],
+   "speakers": [
+    "Esme Greaves",
+    "Juno Rook",
+    "Soren Voss"
+   ]
+  },
+  {
+   "number": 25,
+   "slugline": "EXT. FERRY DOCK - DAY",
+   "location": "Ferry Dock",
+   "characters": [
+    "Dov Nash",
+    "Zane Quaid",
+    "Esme Greaves"
+   ],
+   "speakers": [
+    "Dov Nash",
+    "Zane Quaid",
+    "Esme Greaves"
+   ]
+  },
+  {
+   "number": 26,
+   "slugline": "EXT. LAMP STREET - EVENING",
+   "location": "Lamp Street",
+   "characters": [
+    "Mina Ashby",
+    "Xavi Isley"
+   ],
+   "speakers": [
+    "Mina Ashby",
+    "Xavi Isley"
+   ]
+  },
+  {
+   "number": 27,
+   "slugline": "INT. TRAM DEPOT - EVENING",
+   "location": "Tram Depot",
+   "characters": [
+    "Soren Voss",
+    "Lior Easley"
+   ],
+   "speakers": [
+    "Soren Voss",
+    "Lior Easley"
+   ]
+  },
+  {
+   "number": 28,
+   "slugline": "EXT. TRAM DEPOT - DAY",
+   "location": "Tram Depot",
+   "characters": [
+    "Ulric Ellis",
+    "Juno Rook",
+    "Bex Holt"
+   ],
+   "speakers": [
+    "Ulric Ellis",
+    "Juno Rook",
+    "Bex Holt"
+   ]
+  },
+  {
+   "number": 29,
+   "slugline": "INT. FISH HALL - DUSK",
+   "location": "Fish Hall",
+   "characters": [
+    "Tilda Corwin",
+    "Dario Sable",
+    "Kestrel Marlow"
+   ],
+   "speakers": [
+    "Tilda Corwin",
+    "Dario Sable",
+    "Kestrel Marlow"
+   ]
+  },
+  {
+   "number": 30,
+   "slugline": "INT. ROOFTOP GARDEN - DUSK",
+   "location": "Rooftop Garden",
+   "characters": [
+    "Quinn Birch",
+    "Soren Voss"
+   ],
+   "speakers": [
+    "Quinn Birch",
+    "Soren Voss"
+   ]
+  },
+  {
+   "number": 31,
+   "slugline": "INT. BOILER ROOM - EVENING",
+   "location": "Boiler Room",
+   "characters": [
+    "Ilya Falk",
+    "Dario Sable",
+    "Esme Greaves"
+   ],
+   "speakers": [
+    "Ilya Falk",
+    "Dario Sable",
+    "Esme Greaves"
+   ]
+  },
+  {
+   "number": 32,
+   "slugline": "INT. BOILER ROOM - NIGHT",
+   "location": "Boiler Room",
+   "characters": [
+    "Lior Easley",
+    "Zane Quaid",
+    "Dov Nash"
+   ],
+   "speakers": [
+    "Lior Easley",
+    "Zane Quaid",
+    "Dov Nash"
+   ]
+  },
+  {
+   "number": 33,
+   "slugline": "EXT. BELL LOFT - DAWN",
+   "location": "Bell Loft",
+   "characters": [
+    "Fenn Flint",
+    "Gideon Tane"
+   ],
+   "speakers": [
+    "Fenn Flint",
+    "Gideon Tane"
+   ]
+  },
+  {
+   "number": 34,
+   "slugline": "INT. MAP SHOP - NIGHT",
+   "location": "Map Shop",
+   "characters": [
+    "Wren Orme",
+    "Elin Umber",
+    "Zane Quaid"
+   ],
+   "speakers": [
+    "Wren Orme",
+    "Elin Umber",
+    "Zane Quaid"
+   ]
+  },
+  {
+   "number": 35,
+   "slugline": "INT. MAP SHOP - DAY",
+   "location": "Map Shop",
+   "characters": [
+    "Odette Crane",
+    "Xavi Isley",
+    "Soren Voss"
+   ],
+   "speakers": [
+    "Odette Crane",
+    "Xavi Isley",
+    "Soren Voss"
+   ]
+  },
+  {
+   "number": 36,
+   "slugline": "INT. ICE HOUSE - MORNING",
+   "location": "Ice House",
+   "characters": [
+    "Nico Vance",
+    "Dario Sable"
+   ],
+   "speakers": [
+    "Nico Vance",
+    "Dario Sable"
+   ]
+  },
+  {
+   "number": 37,
+   "slugline": "INT. GLASS WORKSHOP - MORNING",
+   "location": "Glass Workshop",
+   "characters": [
+    "Kestrel Marlow",
+    "Nico Vance"
+   ],
+   "speakers": [
+    "Kestrel Marlow",
+    "Nico Vance"
+   ]
+  },
+  {
+   "number": 38,
+   "slugline": "INT. GLASS WORKSHOP - NIGHT",
+   "location": "Glass Workshop",
+   "characters": [
+    "Bram Dunmore",
+    "Mina Ashby"
+   ],
+   "speakers": [
+    "Bram Dunmore",
+    "Mina Ashby"
+   ]
+  },
+  {
+   "number": 39,
+   "slugline": "EXT. CLOCK CELLAR - DAWN",
+   "location": "Clock Cellar",
+   "characters": [
+    "Juno Rook",
+    "Ilya Falk",
+    "Joss Kemp"
+   ],
+   "speakers": [
+    "Juno Rook",
+    "Ilya Falk",
+    "Joss Kemp"
+   ]
+  },
+  {
+   "number": 40,
+   "slugline": "EXT. ARCHIVE ROOM - MORNING",
+   "location": "Archive Room",
+   "characters": [
+    "Oren Zell",
+    "Elin Umber",
+    "Pavel Harlow"
+   ],
+   "speakers": [
+    "Oren Zell",
+    "Elin Umber",
+    "Pavel Harlow"
+   ]
+  },
+  {
+   "number": 41,
+   "slugline": "INT. NIGHT WARD - DAWN",
+   "location": "Night Ward",
+   "characters": [
+    "Vera Drake",
+    "Odette Crane",
+    "Gideon Tane"
+   ],
+   "speakers": [
+    "Vera Drake",
+    "Odette Crane",
+    "Gideon Tane"
+   ]
+  },
+  {
+   "number": 42,
+   "slugline": "INT. NIGHT WARD - MORNING",
+   "location": "Night Ward",
+   "characters": [
+    "Elin Umber",
+    "Tilda Corwin",
+    "Mara Brisk"
+   ],
+   "speakers": [
+    "Elin Umber",
+    "Tilda Corwin",
+    "Mara Brisk"
+   ]
+  },
+  {
+   "number": 43,
+   "slugline": "INT. BRIDGE DECK - NIGHT",
+   "location": "Bridge Deck",
+   "characters": [
+    "Nico Vance",
+    "Xavi Isley",
+    "Tamsin Wick"
+   ],
+   "speakers": [
+    "Nico Vance",
+    "Xavi Isley",
+    "Tamsin Wick"
+   ]
+  },
+  {
+   "number": 44,
+   "slugline": "INT. SIGNAL TOWER - NIGHT",
+   "location": "Signal Tower",
+   "characters": [
+    "Elin Umber",
+    "Mina Ashby"
+   ],
+   "speakers": [
+    "Elin Umber",
+    "Mina Ashby"
+   ]
+  },
+  {
+   "number": 45,
+   "slugline": "EXT. SALT MARKET - DAY",
+   "location": "Salt Market",
+   "characters": [
+    "Oren Zell",
+    "Fenn Flint"
+   ],
+   "speakers": [
+    "Oren Zell",
+    "Fenn Flint"
+   ]
+  },
+  {
+   "number": 46,
+   "slugline": "INT. HARBOR OFFICE - DUSK",
+   "location": "Harbor Office",
+   "characters": [
+    "Ilya Falk",
+    "Calla Yarrow",
+    "Dov Nash"
+   ],
+   "speakers": [
+    "Ilya Falk",
+    "Calla Yarrow",
+    "Dov Nash"
+   ]
+  },
+  {
+   "number": 47,
+   "slugline": "EXT. HARBOR OFFICE - DUSK",
+   "location": "Harbor Office",
+   "characters": [
+    "Bex Holt",
+    "Mina Ashby",
+    "Juno Rook"
+   ],
+   "speakers": [
+    "Bex Holt",
+    "Mina Ashby",
+    "Juno Rook"
+   ]
+  },
+  {
+   "number": 48,
+   "slugline": "INT. CHALK QUARRY - NIGHT",
+   "location": "Chalk Quarry",
+   "characters": [
+    "Mina Ashby",
+    "Ulric Ellis",
+    "Inigo Penhale"
+   ],
+   "speakers": [
+    "Mina Ashby",
+    "Ulric Ellis",
+    "Inigo Penhale"
+   ]
+  },
+  {
+   "number": 49,
+   "slugline": "INT. FERRY DOCK - EVENING",
+   "location": "Ferry Dock",
+   "characters": [
+    "Oren Zell",
+    "Ulric Ellis",
+    "Fenn Flint"
+   ],
+   "speakers": [
+    "Oren Zell",
+    "Ulric Ellis",
+    "Fenn Flint"
+   ]
+  },
+  {
+   "number": 50,
+   "slugline": "INT. LAMP STREET - EVENING",
+   "location": "Lamp Street",
+   "characters": [
+    "Odette Crane",
+    "Joss Kemp"
+   ],
+   "speakers": [
+    "Odette Crane",
+    "Joss Kemp"
+   ]
+  },
+  {
+   "number": 51,
+   "slugline": "INT. LAMP STREET - DUSK",
+   "location": "Lamp Street",
+   "characters": [
+    "Calla Yarrow",
+    "Quinn Birch",
+    "Xavi Isley"
+   ],
+   "speakers": [
+    "Calla Yarrow",
+    "Quinn Birch",
+    "Xavi Isley"
+   ]
+  },
+  {
+   "number": 52,
+   "slugline": "INT. ROPE WALK - MORNING",
+   "location": "Rope Walk",
+   "characters": [
+    "Mara Brisk",
+    "Pavel Harlow",
+    "Mina Ashby"
+   ],
+   "speakers": [
+    "Mara Brisk",
+    "Pavel Harlow",
+    "Mina Ashby"
+   ]
+  },
+  {
+   "number": 53,
+   "slugline": "EXT. FISH HALL - DAY",
+   "location": "Fish Hall",
+   "characters": [
+    "Joss Kemp",
+    "Lior Easley",
+    "Gideon Tane"
+   ],
+   "speakers": [
+    "Joss Kemp",
+    "Lior Easley",
+    "Gideon Tane"
+   ]
+  },
+  {
+   "number": 54,
+   "slugline": "INT. ROOFTOP GARDEN - MORNING",
+   "location": "Rooftop Garden",
+   "characters": [
+    "Bram Dunmore",
+    "Inigo Penhale",
+    "Wren Orme"
+   ],
+   "speakers": [
+    "Bram Dunmore",
+    "Inigo Penhale",
+    "Wren Orme"
+   ]
+  },
+  {
+   "number": 55,
+   "slugline": "EXT. ROOFTOP GARDEN - DAY",
+   "location": "Rooftop Garden",
+   "characters": [
+    "Lior Easley",
+    "Xavi Isley",
+    "Tamsin Wick"
+   ],
+   "speakers": [
+    "Lior Easley",
+    "Xavi Isley",
+    "Tamsin Wick"
+   ]
+  },
+  {
+   "number": 56,
+   "slugline": "INT. ORCHARD GATE - NIGHT",
+   "location": "Orchard Gate",
+   "characters": [
+    "Oren Zell",
+    "Odette Crane"
+   ],
+   "speakers": [
+    "Oren Zell",
+    "Odette Crane"
+   ]
+  },
+  {
+   "number": 57,
+   "slugline": "INT. READING ROOM - DAWN",
+   "location": "Reading Room",
+   "characters": [
+    "Ilya Falk",
+    "Halle Lund",
+    "Xavi Isley"
+   ],
+   "speakers": [
+    "Ilya Falk",
+    "Halle Lund",
+    "Xavi Isley"
+   ]
+  },
+  {
+   "number": 58,
+   "slugline": "INT. BELL LOFT - EVENING",
+   "location": "Bell Loft",
+   "characters": [
+    "Odette Crane",
+    "Anouk Thorn",
+    "Joss Kemp"
+   ],
+   "speakers": [
+    "Odette Crane",
+    "Anouk Thorn",
+    "Joss Kemp"
+   ]
+  },
+  {
+   "number": 59,
+   "slugline": "INT. MAP SHOP - MORNING",
+   "location": "Map Shop",
+   "characters": [
+    "Fenn Flint",
+    "Juno Rook",
+    "Dario Sable"
+   ],
+   "speakers": [
+    "Fenn Flint",
+    "Juno Rook",
+    "Dario Sable"
+   ]
+  },
+  {
+   "number": 60,
+   "slugline": "INT. MAP SHOP - DUSK",
+   "location": "Map Shop",
+   "characters": [
+    "Dario Sable",
+    "Mina Ashby"
+   ],
+   "speakers": [
+    "Dario Sable",
+    "Mina Ashby"
+   ]
+  },
+  {
+   "number": 61,
+   "slugline": "INT. RADIO BOOTH - MORNING",
+   "location": "Radio Booth",
+   "characters": [
+    "Fenn Flint",
+    "Dario Sable",
+    "Inigo Penhale"
+   ],
+   "speakers": [
+    "Fenn Flint",
+    "Dario Sable",
+    "Inigo Penhale"
+   ]
+  },
+  {
+   "number": 62,
+   "slugline": "INT. GLASS WORKSHOP - MORNING",
+   "location": "Glass Workshop",
+   "characters": [
+    "Odette Crane",
+    "Calla Yarrow",
+    "Soren Voss"
+   ],
+   "speakers": [
+    "Odette Crane",
+    "Calla Yarrow",
+    "Soren Voss"
+   ]
+  },
+  {
+   "number": 63,
+   "slugline": "EXT. CLOCK CELLAR - DAWN",
+   "location": "Clock Cellar",
+   "characters": [
+    "Dov Nash",
+    "Joss Kemp"
+   ],
+   "speakers": [
+    "Dov Nash",
+    "Joss Kemp"
+   ]
+  },
+  {
+   "number": 64,
+   "slugline": "INT. KITE FIELD - EVENING",
+   "location": "Kite Field",
+   "characters": [
+    "Juno Rook",
+    "Odette Crane",
+    "Elin Umber"
+   ],
+   "speakers": [
+    "Juno Rook",
+    "Odette Crane",
+    "Elin Umber"
+   ]
+  },
+  {
+   "number": 65,
+   "slugline": "INT. KITE FIELD - DAWN",
+   "location": "Kite Field",
+   "characters": [
+    "Pavel Harlow",
+    "Oren Zell"
+   ],
+   "speakers": [
+    "Pavel Harlow",
+    "Oren Zell"
+   ]
+  },
+  {
+   "number": 66,
+   "slugline": "INT. ARCHIVE ROOM - DUSK",
+   "location": "Archive Room",
+   "characters": [
+    "Halle Lund",
+    "Tilda Corwin",
+    "Dario Sable"
+   ],
+   "speakers": [
+    "Halle Lund",
+    "Tilda Corwin",
+    "Dario Sable"
+   ]
+  },
+  {
+   "number": 67,
+   "slugline": "INT. NIGHT WARD - NIGHT",
+   "location": "Night Ward",
+   "characters": [
+    "Gideon Tane",
+    "Cleo Pike",
+    "Joss Kemp"
+   ],
+   "speakers": [
+    "Gideon Tane",
+    "Cleo Pike",
+    "Joss Kemp"
+   ]
+  },
+  {
+   "number": 68,
+   "slugline": "INT. BRIDGE DECK - DAWN",
+   "location": "Bridge Deck",
+   "characters": [
+    "Odette Crane",
+    "Xavi Isley"
+   ],
+   "speakers": [
+    "Odette Crane",
+    "Xavi Isley"
+   ]
+  },
+  {
+   "number": 69,
+   "slugline": "EXT. TIDE POOL CABIN - MORNING",
+   "location": "Tide Pool Cabin",
+   "characters": [
+    "Odette Crane",
+    "Wren Orme"
+   ],
+   "speakers": [
+    "Odette Crane",
+    "Wren Orme"
+   ]
+  },
+  {
+   "number": 70,
+   "slugline": "INT. SIGNAL TOWER - DUSK",
+   "location": "Signal Tower",
+   "characters": [
+    "Mina Ashby",
+    "Calla Yarrow",
+    "Mara Brisk"
+   ],
+   "speakers": [
+    "Mina Ashby",
+    "Calla Yarrow",
+    "Mara Brisk"
+   ]
+  },
+  {
+   "number": 71,
+   "slugline": "EXT. SALT MARKET - DUSK",
+   "location": "Salt Market",
+   "characters": [
+    "Halle Lund",
+    "Joss Kemp"
+   ],
+   "speakers": [
+    "Halle Lund",
+    "Joss Kemp"
+   ]
+  },
+  {
+   "number": 72,
+   "slugline": "EXT. HARBOR OFFICE - MORNING",
+   "location": "Harbor Office",
+   "characters": [
+    "Dario Sable",
+    "Ilya Falk",
+    "Juno Rook"
+   ],
+   "speakers": [
+    "Dario Sable",
+    "Ilya Falk",
+    "Juno Rook"
+   ]
+  },
+  {
+   "number": 73,
+   "slugline": "INT. STATION PLATFORM - DAWN",
+   "location": "Station Platform",
+   "characters": [
+    "Ilya Falk",
+    "Anouk Thorn",
+    "Mara Brisk"
+   ],
+   "speakers": [
+    "Ilya Falk",
+    "Anouk Thorn",
+    "Mara Brisk"
+   ]
+  },
+  {
+   "number": 74,
+   "slugline": "EXT. STATION PLATFORM - MORNING",
+   "location": "Station Platform",
+   "characters": [
+    "Juno Rook",
+    "Cleo Pike"
+   ],
+   "speakers": [
+    "Juno Rook",
+    "Cleo Pike"
+   ]
+  },
+  {
+   "number": 75,
+   "slugline": "INT. LAMP STREET - DAWN",
+   "location": "Lamp Street",
+   "characters": [
+    "Soren Voss",
+    "Bram Dunmore",
+    "Mina Ashby"
+   ],
+   "speakers": [
+    "Soren Voss",
+    "Bram Dunmore",
+    "Mina Ashby"
+   ]
+  },
+  {
+   "number": 76,
+   "slugline": "INT. LAMP STREET - MORNING",
+   "location": "Lamp Street",
+   "characters": [
+    "Dario Sable",
+    "Tilda Corwin",
+    "Elin Umber"
+   ],
+   "speakers": [
+    "Dario Sable",
+    "Tilda Corwin",
+    "Elin Umber"
+   ]
+  },
+  {
+   "number": 77,
+   "slugline": "INT. ROPE WALK - DAY",
+   "location": "Rope Walk",
+   "characters": [
+    "Fenn Flint",
+    "Oren Zell"
+   ],
+   "speakers": [
+    "Fenn Flint",
+    "Oren Zell"
+   ]
+  },
+  {
+   "number": 78,
+   "slugline": "EXT. FISH HALL - DAWN",
+   "location": "Fish Hall",
+   "characters": [
+    "Oren Zell",
+    "Xavi Isley",
+    "Dario Sable"
+   ],
+   "speakers": [
+    "Oren Zell",
+    "Xavi Isley",
+    "Dario Sable"
+   ]
+  },
+  {
+   "number": 79,
+   "slugline": "INT. ROOFTOP GARDEN - DUSK",
+   "location": "Rooftop Garden",
+   "characters": [
+    "Halle Lund",
+    "Elin Umber",
+    "Anouk Thorn"
+   ],
+   "speakers": [
+    "Halle Lund",
+    "Elin Umber",
+    "Anouk Thorn"
+   ]
+  },
+  {
+   "number": 80,
+   "slugline": "INT. ROOFTOP GARDEN - DAWN",
+   "location": "Rooftop Garden",
+   "characters": [
+    "Ulric Ellis",
+    "Oren Zell",
+    "Xavi Isley"
+   ],
+   "speakers": [
+    "Ulric Ellis",
+    "Oren Zell",
+    "Xavi Isley"
+   ]
+  },
+  {
+   "number": 81,
+   "slugline": "EXT. BOILER ROOM - DAWN",
+   "location": "Boiler Room",
+   "characters": [
+    "Lior Easley",
+    "Fenn Flint",
+    "Bex Holt"
+   ],
+   "speakers": [
+    "Lior Easley",
+    "Fenn Flint",
+    "Bex Holt"
+   ]
+  },
+  {
+   "number": 82,
+   "slugline": "INT. READING ROOM - EVENING",
+   "location": "Reading Room",
+   "characters": [
+    "Ulric Ellis",
+    "Lior Easley",
+    "Quinn Birch"
+   ],
+   "speakers": [
+    "Ulric Ellis",
+    "Lior Easley",
+    "Quinn Birch"
+   ]
+  },
+  {
+   "number": 83,
+   "slugline": "INT. READING ROOM - NIGHT",
+   "location": "Reading Room",
+   "characters": [
+    "Inigo Penhale",
+    "Elin Umber"
+   ],
+   "speakers": [
+    "Inigo Penhale",
+    "Elin Umber"
+   ]
+  },
+  {
+   "number": 84,
+   "slugline": "EXT. MAP SHOP - EVENING",
+   "location": "Map Shop",
+   "characters": [
+    "Kestrel Marlow",
+    "Anouk Thorn"
+   ],
+   "speakers": [
+    "Kestrel Marlow",
+    "Anouk Thorn"
+   ]
+  },
+  {
+   "number": 85,
+   "slugline": "INT. ICE HOUSE - DAY",
+   "location": "Ice House",
+   "characters": [
+    "Wren Orme",
+    "Fenn Flint"
+   ],
+   "speakers": [
+    "Wren Orme",
+    "Fenn Flint"
+   ]
+  },
+  {
+   "number": 86,
+   "slugline": "INT. ICE HOUSE - DAWN",
+   "location": "Ice House",
+   "characters": [
+    "Esme Greaves",
+    "Quinn Birch"
+   ],
+   "speakers": [
+    "Esme Greaves",
+    "Quinn Birch"
+   ]
+  },
+  {
+   "number": 87,
+   "slugline": "INT. RADIO BOOTH - DAWN",
+   "location": "Radio Booth",
+   "characters": [
+    "Tilda Corwin",
+    "Elin Umber",
+    "Halle Lund"
+   ],
+   "speakers": [
+    "Tilda Corwin",
+    "Elin Umber",
+    "Halle Lund"
+   ]
+  },
+  {
+   "number": 88,
+   "slugline": "EXT. CLOCK CELLAR - MORNING",
+   "location": "Clock Cellar",
+   "characters": [
+    "Ulric Ellis",
+    "Bram Dunmore",
+    "Joss Kemp"
+   ],
+   "speakers": [
+    "Ulric Ellis",
+    "Bram Dunmore",
+    "Joss Kemp"
+   ]
+  },
+  {
+   "number": 89,
+   "slugline": "INT. CLOCK CELLAR - DAY",
+   "location": "Clock Cellar",
+   "characters": [
+    "Cleo Pike",
+    "Tamsin Wick",
+    "Odette Crane"
+   ],
+   "speakers": [
+    "Cleo Pike",
+    "Tamsin Wick",
+    "Odette Crane"
+   ]
+  },
+  {
+   "number": 90,
+   "slugline": "EXT. ARCHIVE ROOM - DUSK",
+   "location": "Archive Room",
+   "characters": [
+    "Bram Dunmore",
+    "Zane Quaid",
+    "Oren Zell"
+   ],
+   "speakers": [
+    "Bram Dunmore",
+    "Zane Quaid",
+    "Oren Zell"
+   ]
+  },
+  {
+   "number": 91,
+   "slugline": "INT. NIGHT WARD - DUSK",
+   "location": "Night Ward",
+   "characters": [
+    "Calla Yarrow",
+    "Mara Brisk",
+    "Bex Holt"
+   ],
+   "speakers": [
+    "Calla Yarrow",
+    "Mara Brisk",
+    "Bex Holt"
+   ]
+  },
+  {
+   "number": 92,
+   "slugline": "INT. BRIDGE DECK - DAY",
+   "location": "Bridge Deck",
+   "characters": [
+    "Ulric Ellis",
+    "Calla Yarrow"
+   ],
+   "speakers": [
+    "Ulric Ellis",
+    "Calla Yarrow"
+   ]
+  },
+  {
+   "number": 93,
+   "slugline": "INT. TIDE POOL CABIN - DAY",
+   "location": "Tide Pool Cabin",
+   "characters": [
+    "Tamsin Wick",
+    "Nico Vance",
+    "Mara Brisk"
+   ],
+   "speakers": [
+    "Tamsin Wick",
+    "Nico Vance",
+    "Mara Brisk"
+   ]
+  },
+  {
+   "number": 94,
+   "slugline": "EXT. SIGNAL TOWER - NIGHT",
+   "location": "Signal Tower",
+   "characters": [
+    "Ilya Falk",
+    "Oren Zell"
+   ],
+   "speakers": [
+    "Ilya Falk",
+    "Oren Zell"
+   ]
+  },
+  {
+   "number": 95,
+   "slugline": "INT. SALT MARKET - MORNING",
+   "location": "Salt Market",
+   "characters": [
+    "Joss Kemp",
+    "Mina Ashby"
+   ],
+   "speakers": [
+    "Joss Kemp",
+    "Mina Ashby"
+   ]
+  },
+  {
+   "number": 96,
+   "slugline": "INT. HARBOR OFFICE - DAY",
+   "location": "Harbor Office",
+   "characters": [
+    "Gideon Tane",
+    "Wren Orme"
+   ],
+   "speakers": [
+    "Gideon Tane",
+    "Wren Orme"
+   ]
+  },
+  {
+   "number": 97,
+   "slugline": "EXT. CHALK QUARRY - DAY",
+   "location": "Chalk Quarry",
+   "characters": [
+    "Nico Vance",
+    "Mara Brisk"
+   ],
+   "speakers": [
+    "Nico Vance",
+    "Mara Brisk"
+   ]
+  },
+  {
+   "number": 98,
+   "slugline": "EXT. STATION PLATFORM - DAY",
+   "location": "Station Platform",
+   "characters": [
+    "Odette Crane",
+    "Joss Kemp",
+    "Ulric Ellis"
+   ],
+   "speakers": [
+    "Odette Crane",
+    "Joss Kemp",
+    "Ulric Ellis"
+   ]
+  },
+  {
+   "number": 99,
+   "slugline": "INT. STATION PLATFORM - DAWN",
+   "location": "Station Platform",
+   "characters": [
+    "Nico Vance",
+    "Tamsin Wick"
+   ],
+   "speakers": [
+    "Nico Vance",
+    "Tamsin Wick"
+   ]
+  },
+  {
+   "number": 100,
+   "slugline": "EXT. LAMP STREET - EVENING",
+   "location": "Lamp Street",
+   "characters": [
+    "Ilya Falk",
+    "Dario Sable",
+    "Dov Nash"
+   ],
+   "speakers": [
+    "Ilya Falk",
+    "Dario Sable",
+    "Dov Nash"
+   ]
+  },
+  {
+   "number": 101,
+   "slugline": "INT. ROPE WALK - MORNING",
+   "location": "Rope Walk",
+   "characters": [
+    "Halle Lund",
+    "Vera Drake",
+    "Gideon Tane"
+   ],
+   "speakers": [
+    "Halle Lund",
+    "Vera Drake",
+    "Gideon Tane"
+   ]
+  },
+  {
+   "number": 102,
+   "slugline": "INT. TRAM DEPOT - DUSK",
+   "location": "Tram Depot",
+   "characters": [
+    "Tamsin Wick",
+    "Zane Quaid",
+    "Inigo Penhale"
+   ],
+   "speakers": [
+    "Tamsin Wick",
+    "Zane Quaid",
+    "Inigo Penhale"
+   ]
+  },
+  {
+   "number": 103,
+   "slugline": "INT. TRAM DEPOT - DAWN",
+   "location": "Tram Depot",
+   "characters": [
+    "Tamsin Wick",
+    "Tilda Corwin"
+   ],
+   "speakers": [
+    "Tamsin Wick",
+    "Tilda Corwin"
+   ]
+  },
+  {
+   "number": 104,
+   "slugline": "INT. FISH HALL - DUSK",
+   "location": "Fish Hall",
+   "characters": [
+    "Calla Yarrow",
+    "Elin Umber"
+   ],
+   "speakers": [
+    "Calla Yarrow",
+    "Elin Umber"
+   ]
+  },
+  {
+   "number": 105,
+   "slugline": "EXT. ROOFTOP GARDEN - MORNING",
+   "location": "Rooftop Garden",
+   "characters": [
+    "Inigo Penhale",
+    "Xavi Isley",
+    "Bex Holt"
+   ],
+   "speakers": [
+    "Inigo Penhale",
+    "Xavi Isley",
+    "Bex Holt"
+   ]
+  },
+  {
+   "number": 106,
+   "slugline": "INT. ORCHARD GATE - MORNING",
+   "location": "Orchard Gate",
+   "characters": [
+    "Tilda Corwin",
+    "Kestrel Marlow"
+   ],
+   "speakers": [
+    "Tilda Corwin",
+    "Kestrel Marlow"
+   ]
+  },
+  {
+   "number": 107,
+   "slugline": "INT. READING ROOM - DAWN",
+   "location": "Reading Room",
+   "characters": [
+    "Bram Dunmore",
+    "Esme Greaves"
+   ],
+   "speakers": [
+    "Bram Dunmore",
+    "Esme Greaves"
+   ]
+  },
+  {
+   "number": 108,
+   "slugline": "INT. READING ROOM - EVENING",
+   "location": "Reading Room",
+   "characters": [
+    "Mina Ashby",
+    "Joss Kemp"
+   ],
+   "speakers": [
+    "Mina Ashby",
+    "Joss Kemp"
+   ]
+  },
+  {
+   "number": 109,
+   "slugline": "EXT. BELL LOFT - DUSK",
+   "location": "Bell Loft",
+   "characters": [
+    "Calla Yarrow",
+    "Elin Umber",
+    "Zane Quaid"
+   ],
+   "speakers": [
+    "Calla Yarrow",
+    "Elin Umber",
+    "Zane Quaid"
+   ]
+  },
+  {
+   "number": 110,
+   "slugline": "EXT. MAP SHOP - NIGHT",
+   "location": "Map Shop",
+   "characters": [
+    "Halle Lund",
+    "Fenn Flint",
+    "Juno Rook"
+   ],
+   "speakers": [
+    "Halle Lund",
+    "Fenn Flint",
+    "Juno Rook"
+   ]
+  },
+  {
+   "number": 111,
+   "slugline": "INT. ICE HOUSE - DUSK",
+   "location": "Ice House",
+   "characters": [
+    "Pavel Harlow",
+    "Dario Sable",
+    "Joss Kemp"
+   ],
+   "speakers": [
+    "Pavel Harlow",
+    "Dario Sable",
+    "Joss Kemp"
+   ]
+  },
+  {
+   "number": 112,
+   "slugline": "INT. GLASS WORKSHOP - DUSK",
+   "location": "Glass Workshop",
+   "characters": [
+    "Ulric Ellis",
+    "Tamsin Wick"
+   ],
+   "speakers": [
+    "Ulric Ellis",
+    "Tamsin Wick"
+   ]
+  },
+  {
+   "number": 113,
+   "slugline": "INT. CLOCK CELLAR - EVENING",
+   "location": "Clock Cellar",
+   "characters": [
+    "Pavel Harlow",
+    "Tilda Corwin"
+   ],
+   "speakers": [
+    "Pavel Harlow",
+    "Tilda Corwin"
+   ]
+  },
+  {
+   "number": 114,
+   "slugline": "INT. CLOCK CELLAR - NIGHT",
+   "location": "Clock Cellar",
+   "characters": [
+    "Vera Drake",
+    "Xavi Isley",
+    "Joss Kemp"
+   ],
+   "speakers": [
+    "Vera Drake",
+    "Xavi Isley",
+    "Joss Kemp"
+   ]
+  },
+  {
+   "number": 115,
+   "slugline": "INT. ARCHIVE ROOM - MORNING",
+   "location": "Archive Room",
+   "characters": [
+    "Quinn Birch",
+    "Xavi Isley"
+   ],
+   "speakers": [
+    "Quinn Birch",
+    "Xavi Isley"
+   ]
+  },
+  {
+   "number": 116,
+   "slugline": "EXT. NIGHT WARD - EVENING",
+   "location": "Night Ward",
+   "characters": [
+    "Fenn Flint",
+    "Zane Quaid",
+    "Bram Dunmore"
+   ],
+   "speakers": [
+    "Fenn Flint",
+    "Zane Quaid",
+    "Bram Dunmore"
+   ]
+  },
+  {
+   "number": 117,
+   "slugline": "EXT. BRIDGE DECK - DAY",
+   "location": "Bridge Deck",
+   "characters": [
+    "Soren Voss",
+    "Tamsin Wick",
+    "Nico Vance"
+   ],
+   "speakers": [
+    "Soren Voss",
+    "Tamsin Wick",
+    "Nico Vance"
+   ]
+  },
+  {
+   "number": 118,
+   "slugline": "INT. BRIDGE DECK - DAWN",
+   "location": "Bridge Deck",
+   "characters": [
+    "Kestrel Marlow",
+    "Tamsin Wick",
+    "Pavel Harlow"
+   ],
+   "speakers": [
+    "Kestrel Marlow",
+    "Tamsin Wick",
+    "Pavel Harlow"
+   ]
+  },
+  {
+   "number": 119,
+   "slugline": "INT. TIDE POOL CABIN - DAY",
+   "location": "Tide Pool Cabin",
+   "characters": [
+    "Ulric Ellis",
+    "Mara Brisk",
+    "Lior Easley"
+   ],
+   "speakers": [
+    "Ulric Ellis",
+    "Mara Brisk",
+    "Lior Easley"
+   ]
+  },
+  {
+   "number": 120,
+   "slugline": "INT. SALT MARKET - DAWN",
+   "location": "Salt Market",
+   "characters": [
+    "Ulric Ellis",
+    "Calla Yarrow",
+    "Nico Vance"
+   ],
+   "speakers": [
+    "Ulric Ellis",
+    "Calla Yarrow",
+    "Nico Vance"
+   ]
+  }
+ ],
+ "subjects": [
+  {
+   "kind": "character",
+   "name": "Oren Zell",
+   "role": "bell ringer",
+   "ageRange": "31",
+   "look": "a long grey scarf and round glasses",
+   "personality": "restless and quick to laugh",
+   "voiceDescription": "low and gravelly",
+   "firstSceneNumber": 3
+  },
+  {
+   "kind": "character",
+   "name": "Anouk Thorn",
+   "role": null,
+   "ageRange": "26",
+   "look": null,
+   "personality": null,
+   "voiceDescription": "clear and carrying",
+   "firstSceneNumber": 3
+  },
+  {
+   "kind": "character",
+   "name": "Dario Sable",
+   "role": "archive clerk",
+   "ageRange": "64",
+   "look": "a pale linen suit",
+   "personality": "guarded and dry-witted",
+   "voiceDescription": null,
+   "firstSceneNumber": 16
+  },
+  {
+   "kind": "character",
+   "name": "Gideon Tane",
+   "role": "bridge inspector",
+   "ageRange": "38",
+   "look": "a workman's apron stained with oil",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 6
+  },
+  {
+   "kind": "character",
+   "name": "Zane Quaid",
+   "role": null,
+   "ageRange": "73",
+   "look": "a red knitted cap",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 1
+  },
+  {
+   "kind": "character",
+   "name": "Ulric Ellis",
+   "role": "ferry mechanic",
+   "ageRange": "50",
+   "look": null,
+   "personality": null,
+   "voiceDescription": "bright and fast",
+   "firstSceneNumber": 28
+  },
+  {
+   "kind": "character",
+   "name": "Wren Orme",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 34
+  },
+  {
+   "kind": "character",
+   "name": "Esme Greaves",
+   "role": null,
+   "ageRange": null,
+   "look": "a wide straw hat and rolled sleeves",
+   "personality": "relentlessly curious",
+   "voiceDescription": null,
+   "firstSceneNumber": 24
+  },
+  {
+   "kind": "character",
+   "name": "Tilda Corwin",
+   "role": null,
+   "ageRange": "71",
+   "look": "a pale linen suit",
+   "personality": "patient and a little superstitious",
+   "voiceDescription": null,
+   "firstSceneNumber": 14
+  },
+  {
+   "kind": "character",
+   "name": "Odette Crane",
+   "role": "clock repairer",
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": "clear and carrying",
+   "firstSceneNumber": 19
+  },
+  {
+   "kind": "character",
+   "name": "Bex Holt",
+   "role": null,
+   "ageRange": "29",
+   "look": null,
+   "personality": null,
+   "voiceDescription": "hoarse, almost a whisper",
+   "firstSceneNumber": 10
+  },
+  {
+   "kind": "character",
+   "name": "Juno Rook",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": "slow and deliberate",
+   "firstSceneNumber": 18
+  },
+  {
+   "kind": "character",
+   "name": "Elin Umber",
+   "role": "night nurse",
+   "ageRange": null,
+   "look": "mismatched gloves",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 11
+  },
+  {
+   "kind": "character",
+   "name": "Fenn Flint",
+   "role": "clock repairer",
+   "ageRange": null,
+   "look": "a dark blue uniform with brass buttons",
+   "personality": "quietly stubborn",
+   "voiceDescription": null,
+   "firstSceneNumber": 12
+  },
+  {
+   "kind": "character",
+   "name": "Cleo Pike",
+   "role": "tram driver",
+   "ageRange": "48",
+   "look": "a dark blue uniform with brass buttons",
+   "personality": "warm but easily embarrassed",
+   "voiceDescription": "low and gravelly",
+   "firstSceneNumber": 13
+  },
+  {
+   "kind": "character",
+   "name": "Kestrel Marlow",
+   "role": "bell ringer",
+   "ageRange": "22",
+   "look": "a patched yellow raincoat",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 2
+  },
+  {
+   "kind": "character",
+   "name": "Pavel Harlow",
+   "role": "map seller",
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 7
+  },
+  {
+   "kind": "character",
+   "name": "Joss Kemp",
+   "role": null,
+   "ageRange": "68",
+   "look": null,
+   "personality": "guarded and dry-witted",
+   "voiceDescription": null,
+   "firstSceneNumber": 5
+  },
+  {
+   "kind": "character",
+   "name": "Mara Brisk",
+   "role": null,
+   "ageRange": "73",
+   "look": null,
+   "personality": "relentlessly curious",
+   "voiceDescription": "low and gravelly",
+   "firstSceneNumber": 2
+  },
+  {
+   "kind": "character",
+   "name": "Tamsin Wick",
+   "role": "ice cutter",
+   "ageRange": "54",
+   "look": "a patched yellow raincoat",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 1
+  },
+  {
+   "kind": "character",
+   "name": "Mina Ashby",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": "low and gravelly",
+   "firstSceneNumber": 16
+  },
+  {
+   "kind": "character",
+   "name": "Vera Drake",
+   "role": null,
+   "ageRange": null,
+   "look": "a heavy canvas jacket",
+   "personality": "warm but easily embarrassed",
+   "voiceDescription": "clear and carrying",
+   "firstSceneNumber": 41
+  },
+  {
+   "kind": "character",
+   "name": "Lior Easley",
+   "role": "ice cutter",
+   "ageRange": "45",
+   "look": "a faded green coat",
+   "personality": "solemn and exact",
+   "voiceDescription": "slow and deliberate",
+   "firstSceneNumber": 27
+  },
+  {
+   "kind": "character",
+   "name": "Bram Dunmore",
+   "role": "night nurse",
+   "ageRange": "22",
+   "look": "a long grey scarf and round glasses",
+   "personality": "quietly stubborn",
+   "voiceDescription": "clear and carrying",
+   "firstSceneNumber": 5
+  },
+  {
+   "kind": "character",
+   "name": "Xavi Isley",
+   "role": "glass blower",
+   "ageRange": "36",
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 9
+  },
+  {
+   "kind": "character",
+   "name": "Quinn Birch",
+   "role": null,
+   "ageRange": "20",
+   "look": "a red knitted cap",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 4
+  },
+  {
+   "kind": "character",
+   "name": "Inigo Penhale",
+   "role": "map seller",
+   "ageRange": "35",
+   "look": null,
+   "personality": null,
+   "voiceDescription": "soft with a slight stammer",
+   "firstSceneNumber": 7
+  },
+  {
+   "kind": "character",
+   "name": "Soren Voss",
+   "role": null,
+   "ageRange": "22",
+   "look": null,
+   "personality": "patient and a little superstitious",
+   "voiceDescription": null,
+   "firstSceneNumber": 10
+  },
+  {
+   "kind": "character",
+   "name": "Dov Nash",
+   "role": "radio host",
+   "ageRange": null,
+   "look": "a long grey scarf and round glasses",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 3
+  },
+  {
+   "kind": "character",
+   "name": "Nico Vance",
+   "role": "night nurse",
+   "ageRange": null,
+   "look": "a long grey scarf and round glasses",
+   "personality": "quietly stubborn",
+   "voiceDescription": null,
+   "firstSceneNumber": 20
+  },
+  {
+   "kind": "character",
+   "name": "Halle Lund",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": "clear and carrying",
+   "firstSceneNumber": 9
+  },
+  {
+   "kind": "character",
+   "name": "Calla Yarrow",
+   "role": "archive clerk",
+   "ageRange": "33",
+   "look": "a pale linen suit",
+   "personality": null,
+   "voiceDescription": "bright and fast",
+   "firstSceneNumber": 8
+  },
+  {
+   "kind": "character",
+   "name": "Ilya Falk",
+   "role": null,
+   "ageRange": "57",
+   "look": "a dark blue uniform with brass buttons",
+   "personality": "quietly stubborn",
+   "voiceDescription": null,
+   "firstSceneNumber": 1
+  },
+  {
+   "kind": "location",
+   "name": "Lamp Street",
+   "role": null,
+   "ageRange": null,
+   "look": "open to the wind",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 1
+  },
+  {
+   "kind": "location",
+   "name": "Rope Walk",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 2
+  },
+  {
+   "kind": "location",
+   "name": "Tram Depot",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 3
+  },
+  {
+   "kind": "location",
+   "name": "Fish Hall",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 29
+  },
+  {
+   "kind": "location",
+   "name": "Rooftop Garden",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 4
+  },
+  {
+   "kind": "location",
+   "name": "Orchard Gate",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 6
+  },
+  {
+   "kind": "location",
+   "name": "Boiler Room",
+   "role": null,
+   "ageRange": null,
+   "look": "narrow and lined with shelves",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 7
+  },
+  {
+   "kind": "location",
+   "name": "Reading Room",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 8
+  },
+  {
+   "kind": "location",
+   "name": "Bell Loft",
+   "role": null,
+   "ageRange": null,
+   "look": "low-ceilinged and smells of tar",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 33
+  },
+  {
+   "kind": "location",
+   "name": "Map Shop",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 9
+  },
+  {
+   "kind": "location",
+   "name": "Ice House",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 10
+  },
+  {
+   "kind": "location",
+   "name": "Radio Booth",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 11
+  },
+  {
+   "kind": "location",
+   "name": "Glass Workshop",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 12
+  },
+  {
+   "kind": "location",
+   "name": "Clock Cellar",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 13
+  },
+  {
+   "kind": "location",
+   "name": "Kite Field",
+   "role": null,
+   "ageRange": null,
+   "look": "cold, with frost on the windows",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 14
+  },
+  {
+   "kind": "location",
+   "name": "Archive Room",
+   "role": null,
+   "ageRange": null,
+   "look": "cold, with frost on the windows",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 16
+  },
+  {
+   "kind": "location",
+   "name": "Night Ward",
+   "role": null,
+   "ageRange": null,
+   "look": "narrow and lined with shelves",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 41
+  },
+  {
+   "kind": "location",
+   "name": "Bridge Deck",
+   "role": null,
+   "ageRange": null,
+   "look": "open to the wind",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 17
+  },
+  {
+   "kind": "location",
+   "name": "Tide Pool Cabin",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 18
+  },
+  {
+   "kind": "location",
+   "name": "Signal Tower",
+   "role": null,
+   "ageRange": null,
+   "look": "low-ceilinged and smells of tar",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 20
+  },
+  {
+   "kind": "location",
+   "name": "Salt Market",
+   "role": null,
+   "ageRange": null,
+   "look": "cluttered with crates",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 45
+  },
+  {
+   "kind": "location",
+   "name": "Harbor Office",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 21
+  },
+  {
+   "kind": "location",
+   "name": "Chalk Quarry",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 22
+  },
+  {
+   "kind": "location",
+   "name": "Station Platform",
+   "role": null,
+   "ageRange": null,
+   "look": "narrow and lined with shelves",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 24
+  },
+  {
+   "kind": "location",
+   "name": "Ferry Dock",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 25
+  },
+  {
+   "kind": "prop",
+   "name": "Blue Ledger",
+   "role": null,
+   "ageRange": null,
+   "look": "small and bright",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 1
+  },
+  {
+   "kind": "prop",
+   "name": "Folded Chart",
+   "role": null,
+   "ageRange": null,
+   "look": "scratched along one edge",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 11
+  },
+  {
+   "kind": "prop",
+   "name": "Wax Seal",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 21
+  },
+  {
+   "kind": "prop",
+   "name": "Cracked Lantern",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 31
+  },
+  {
+   "kind": "prop",
+   "name": "Silver Thimble",
+   "role": null,
+   "ageRange": null,
+   "look": "tarnished and heavy",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 41
+  },
+  {
+   "kind": "prop",
+   "name": "Rusted Key",
+   "role": null,
+   "ageRange": null,
+   "look": "small and bright",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 51
+  },
+  {
+   "kind": "prop",
+   "name": "Paper Crane",
+   "role": null,
+   "ageRange": null,
+   "look": "tarnished and heavy",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 61
+  },
+  {
+   "kind": "prop",
+   "name": "Tin Whistle",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 71
+  },
+  {
+   "kind": "prop",
+   "name": "Wooden Spool",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 81
+  },
+  {
+   "kind": "prop",
+   "name": "Old Barometer",
+   "role": null,
+   "ageRange": null,
+   "look": "small and bright",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 91
+  },
+  {
+   "kind": "prop",
+   "name": "Glass Float",
+   "role": null,
+   "ageRange": null,
+   "look": null,
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 101
+  },
+  {
+   "kind": "prop",
+   "name": "Brass Compass",
+   "role": null,
+   "ageRange": null,
+   "look": "scratched along one edge",
+   "personality": null,
+   "voiceDescription": null,
+   "firstSceneNumber": 111
+  }
+ ]
+}

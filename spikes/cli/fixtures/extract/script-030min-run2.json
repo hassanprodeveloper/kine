@@ -1,0 +1,39 @@
+{
+  "minutes": 30,
+  "run": 2,
+  "exitCode": 0,
+  "timedOut": false,
+  "elapsedMs": 214380,
+  "overTimeout300s": false,
+  "subtype": "success",
+  "isError": false,
+  "terminalReason": "completed",
+  "stopReason": "tool_use",
+  "numTurns": 2,
+  "durationMs": 213156,
+  "total_cost_usd": 0.77,
+  "usage": {
+    "input_tokens": 2,
+    "output_tokens": 33158,
+    "cache_creation_input_tokens": 13628,
+    "cache_read_input_tokens": 3032
+  },
+  "outputBytes": 52451,
+  "usageLimitHit": false,
+  "validFirstTry": true,
+  "schemaErrors": [],
+  "schemaErrorCount": 0,
+  "truthSceneCount": 30,
+  "truthSubjectCount": 23,
+  "sceneCount": 30,
+  "subjectCount": 23,
+  "dialogueLines": 395,
+  "missingEntries": 82,
+  "invented": {
+    "inventedNames": [],
+    "nonCanonicalNames": [],
+    "inventedLocations": [],
+    "inventedFields": [],
+    "missingMismatch": []
+  }
+}
