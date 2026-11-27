@@ -1,0 +1,75 @@
+import path from 'node:path';
+import type { WebContents } from 'electron';
+
+export const APP_SCHEME = 'app';
+export const APP_HOST = 'kine';
+export const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`;
+
+/** 12 §3 CSP, exact. Same value as the meta tag in src/renderer/index.html. */
+export const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' app-media: data: blob:",
+  "media-src 'self' app-media: blob:",
+  "connect-src 'self'",
+  "font-src 'self'",
+  "object-src 'none'",
+  "frame-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ');
+
+/** True for the app origin (Q-F-29), or the dev-server origin when one is supplied (dev builds only). */
+export function isAppOrigin(url: string, devUrl?: string): boolean {
+  try {
+    const u = new URL(url);
+    // Non-special schemes report origin 'null' in Node, so compare protocol + host.
+    if (u.protocol === `${APP_SCHEME}:` && u.host === APP_HOST) return true;
+    if (devUrl === undefined || devUrl === '') return false;
+    return u.origin === new URL(devUrl).origin;
+  } catch {
+    return false;
+  }
+}
+
+export function windowOpenHandler(): { action: 'deny' } {
+  return { action: 'deny' };
+}
+
+/** Map an app:// URL to a file under `root`; null on foreign host or path escape (Q-F-29). */
+export function resolveAppFile(root: string, url: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== `${APP_SCHEME}:` || parsed.host !== APP_HOST) return null;
+  let pathname: string;
+  try {
+    pathname = decodeURIComponent(parsed.pathname);
+  } catch {
+    return null;
+  }
+  if (pathname.includes('\0') || pathname.includes('\\')) return null;
+  const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+  const file = path.resolve(root, rel);
+  const back = path.relative(root, file);
+  if (back === '' || back === '..' || back.startsWith('..' + path.sep) || path.isAbsolute(back)) return null;
+  return file;
+}
+
+/** 12 §3: window-open denied, navigation blocked off-origin, permissions denied. */
+export function applySecurityHandlers(webContents: WebContents, devUrl?: string): void {
+  webContents.setWindowOpenHandler(windowOpenHandler);
+  const guard = (event: { url: string; preventDefault: () => void }): void => {
+    if (!isAppOrigin(event.url, devUrl)) event.preventDefault();
+  };
+  webContents.on('will-navigate', guard);
+  webContents.on('will-frame-navigate', guard);
+  webContents.on('will-redirect', guard);
+  webContents.session.setPermissionRequestHandler((_wc, _permission, callback) => {
+    callback(false);
+  });
+}
