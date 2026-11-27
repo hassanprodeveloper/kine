@@ -1,0 +1,13 @@
+{
+  "name": "@kine/core",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "lint": "eslint . && cd ../.. && depcruise packages/core/src --config .dependency-cruiser.cjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": { "@kine/eslint-config": "workspace:*" }
+}

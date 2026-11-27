@@ -1,0 +1,13 @@
+{
+  "name": "@kine/desktop",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint . && cd ../.. && depcruise apps/desktop/src --config .dependency-cruiser.cjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "build": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": { "@kine/eslint-config": "workspace:*" }
+}

@@ -14,3 +14,6 @@ coverage/
 .kine-test-data/
 # spike outputs (downloads, ffmpeg builds, spend ledger) — never committed (docs/plans/slice-S.md)
 .spike-out/
+test-results/
+playwright-report/
+*.tsbuildinfo

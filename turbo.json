@@ -1,0 +1,11 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "globalDependencies": ["tsconfig.base.json", ".dependency-cruiser.cjs"],
+  "tasks": {
+    "build": { "dependsOn": ["^build"], "outputs": ["dist/**", "out/**"] },
+    "lint": {},
+    "typecheck": {},
+    "test": {},
+    "e2e": { "dependsOn": ["build"], "cache": false }
+  }
+}

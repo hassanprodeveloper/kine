@@ -1,0 +1,18 @@
+{
+  "name": "kine",
+  "private": true,
+  "packageManager": "pnpm@12.11.2",
+  "scripts": {
+    "verify": "turbo run lint typecheck test build && bash scripts/guard.sh",
+    "prepare": "git config core.hooksPath .githooks"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "dependency-cruiser": "18.9.0",
+    "eslint": "10.16.0",
+    "turbo": "2.11.13",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}
