@@ -81,11 +81,13 @@ Bundled ffmpeg is an **LGPL** build ([§8](#8-ffmpeg-build--licensing)) — no l
 | Output | Settings | Encoder |
 |---|---|---|
 | Video proxy | long edge 1280 px (960 if source ≤ 720p), source fps, ~3 Mbps, AAC 128 kbps stereo, `-movflags +faststart`, MP4 | `h264_videotoolbox` (macOS) / `h264_mf` (Windows) |
-| Proxy fallback | when HW encoder missing/fails: VP9 WebM via `libvpx-vp9` (BSD-licensed lib) — availability in our build **UNVERIFIED** → spike S3 | `libvpx-vp9` |
+| Proxy fallback | when HW encoder missing/fails: VP9 WebM via `libvpx-vp9` (BSD-licensed lib) — availability in our build **UNVERIFIED**: the local macOS x64 build has no libvpx (no `pkg-config`), so `libvpx-vp9` was NOT RUN; the CI `mac-*` jobs build libvpx v1.17.0 but have not run (NOT RUN). Evidence: [S3.1](../spikes/S3.md#s31-lgpl-ffmpeg-builds), [S3.2](../spikes/S3.md#s32-prores-mov-to-h264-proxy-hardware-encoder) | `libvpx-vp9` |
 | Poster | JPEG, frame at 1.0 s (or 0 if shorter), 640 px long edge, q≈4 | `mjpeg` |
 | Image thumbnail | JPEG 512 px long edge | `mjpeg` |
 | Review frame samples | 4 JPEGs at 10/35/65/90 % of duration, 1024 px long edge | `mjpeg` |
 | Last frame (chaining fallback) | PNG of last decodable frame (`-sseof -0.1 -update 1`) | `png` |
+
+Measured 2026-11-27 (macOS 26.7.1 Intel x86_64, FFmpeg 9.1 LGPL build, `h264_videotoolbox`, 1 min ProRes 422 HQ 1080p24 source, 3 runs): 8.2 to 9.5 s wall, 6.3 to 7.4x realtime, output 1280x720 H.264+AAC, 3144 kbps, `moov` before `mdat` (faststart OK). The build used `--disable-x86asm`, so ProRes decode and scaling were software and may be slower than a normal build. Windows `h264_mf`: NOT RUN (no Windows machine). Source: [S3.2](../spikes/S3.md#s32-prores-mov-to-h264-proxy-hardware-encoder).
 
 Spawn rules: `spawn(ffmpegPath, argsArray, {shell:false})` only; inputs/outputs validated to be inside the project root; `-nostdin -hide_banner -loglevel error -progress pipe:1` for progress; kill on project close.
 
@@ -127,7 +129,10 @@ Spawn rules: `spawn(ffmpegPath, argsArray, {shell:false})` only; inputs/outputs 
 | `h264/hevc_videotoolbox` and `h264/hevc_mf` depend on OS frameworks, not gpl-gated | https://github.com/FFmpeg/FFmpeg/blob/master/configure |
 | Windows: BtbN `lgpl-shared` builds (win64) | https://github.com/BtbN/FFmpeg-Builds |
 | macOS: no official/known LGPL arm64 binary (evermeet.cx is GPL, Intel) → **build in CI** (arm64 + x64), cached by version | https://ffmpeg.org/download.html · https://evermeet.cx/ffmpeg/ |
-| Shipping the ffmpeg CLI as a separate executable and spawning it | legal reading UNVERIFIED (commonly accepted) — confirm in S3 |
+| Shipping the ffmpeg CLI as a separate executable and spawning it | legal reading UNVERIFIED (commonly accepted); a spike cannot decide it, stays open as S-3 |
+| Pinned macOS build inputs (2026-11-27): FFmpeg 9.1 (`https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz`, SHA-256 `1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433`) and libvpx v1.17.0 (`https://github.com/webmproject/libvpx/archive/refs/tags/v1.17.0.tar.gz`, SHA-256 `1020f184046187baa2985dbde38e0691f49c44088bca7a1842b0236c6081dc0a`). The FFmpeg `.asc` signature was not verified (no gpg locally). Configure line: `tooling/ffmpeg/build-mac.sh`; the local x64 `-buildconf` is recorded in [S3.1](../spikes/S3.md#s31-lgpl-ffmpeg-builds) | [S3.1](../spikes/S3.md#s31-lgpl-ffmpeg-builds) |
+| Local x64 build PASS (macOS 26.7.1 Intel, 202 s, `--no-asm`, no libvpx): `check-lgpl.sh` exit 0; `ffmpeg -L` prints LGPL; encoders `prores_ks`, `h264_videotoolbox`, `hevc_videotoolbox`, `aac` present; all libs `@rpath`, `LC_RPATH` `@loader_path/../lib` (relocatable). arm64 and CI runs: NOT RUN | [S3.1](../spikes/S3.md#s31-lgpl-ffmpeg-builds) |
+| Export encodes on macOS (2026-11-27, 1 min ProRes 422 HQ 1080p24 source): `prores_ks` profile 2 (`Standard`, `apcn`) and 3 (`HQ`, `apch`), and `hevc_videotoolbox -tag:v hvc1` MP4, are AVFoundation `isPlayable=true` and Quick Look produced thumbnails. DaVinci Resolve import and Windows `hevc_mf`: NOT RUN | [S3.3](../spikes/S3.md#s33-export-encodes-prores-422--422-hq-h265) |
 
 Binaries live in `resources/ffmpeg/<platform>-<arch>/` (ffmpeg, ffprobe, shared libs), plus `LICENSE.ffmpeg.txt`, source link and configure line.
 
@@ -198,7 +203,7 @@ Never included: keys, provider URLs, raw provider responses, absolute paths.
 
 | # | Item |
 |---|---|
-| S-1 | libvpx availability and HW encoder presence on Windows VMs/CI (spike S3). |
+| S-1 | libvpx availability and HW encoder presence on Windows VMs/CI (spike S3). Partial 2026-11-27: build side only. Local macOS x64 build has NO `libvpx-vp9` (no `pkg-config`); CI mac jobs expected to include it, NOT RUN. Windows `h264_mf` / `hevc_mf` / `prores_ks` presence in BtbN: NOT RUN (`encoders-present.json` from the CI job `media-spike-windows`). Remains open. |
 | S-2 | FCPXML target version (slice 4). |
 | S-3 | Legal confirmation of shipping the ffmpeg executable (S3). |
 | S-4 | Whether to use APFS clones / hardlinks for project export-folder (not needed in V1). |
