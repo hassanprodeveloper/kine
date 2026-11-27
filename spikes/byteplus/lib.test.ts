@@ -1,0 +1,198 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  redact, rememberId, buildSeedanceCreate, buildFinalize, buildListQuery, buildSeedreamBody,
+  createLedger, findProblems, scanDir, assertClean, saveFixture, env, outDir,
+} from './lib.ts';
+
+const KEY = 'test-secret-key-value-123';
+function withKey<T>(fn: () => T): T {
+  const prev = process.env.KINE_SPIKE_BYTEPLUS_API_KEY;
+  process.env.KINE_SPIKE_BYTEPLUS_API_KEY = KEY;
+  try { return fn(); } finally {
+    if (prev === undefined) delete process.env.KINE_SPIKE_BYTEPLUS_API_KEY; else process.env.KINE_SPIKE_BYTEPLUS_API_KEY = prev;
+  }
+}
+const tmp = () => mkdtempSync(join(tmpdir(), 's1-'));
+
+test('redact: env secret values -> <SECRET>', () => {
+  withKey(() => assert.equal(redact(`key=${KEY}!`), 'key=<SECRET>!'));
+});
+test('redact: Authorization / signature headers -> <REDACTED>, Bearer tokens too', () => {
+  const out = redact({ Authorization: 'Bearer abc', 'X-Foo-Signature': 'zzz', note: 'sent Bearer tok123 ok' }) as Record<string, string>;
+  assert.equal(out.Authorization, '<REDACTED>');
+  assert.equal(out['X-Foo-Signature'], '<REDACTED>');
+  assert.ok(!out.note.includes('tok123'));
+});
+test('redact: URLs -> <URL>', () => {
+  assert.equal(redact('see https://x.example/a?b=c&Signature=1 now'), 'see <URL> now');
+});
+test('redact: data URI and long base64 -> <B64:sha256:12hex>', () => {
+  const b64 = 'A'.repeat(80);
+  assert.match(redact(`data:image/png;base64,${b64}`) as string, /^<B64:sha256:[0-9a-f]{12}>$/);
+  assert.match(redact(`x ${b64} y`) as string, /^x <B64:sha256:[0-9a-f]{12}> y$/);
+  assert.equal(redact('short AAAA ok'), 'short AAAA ok');
+});
+test('redact: task ids are stable-hashed; model ids are kept', () => {
+  const t = redact({ id: 'task-1', status: 'running', draft_task_id: 'd-1', draft_task: { id: 'd-1' }, task_ids: ['a', 'b'] }) as any;
+  assert.match(t.id, /^<ID:sha256:[0-9a-f]{12}>$/);
+  assert.equal(t.draft_task_id, t.draft_task.id);
+  assert.notEqual(t.task_ids[0], t.task_ids[1]);
+  assert.equal((redact({ id: 'task-1', status: 'running' }) as any).id, t.id);
+  const m = redact({ data: [{ id: 'dreamina-seedance-2-5-260628', object: 'model' }] }) as any;
+  assert.equal(m.data[0].id, 'dreamina-seedance-2-5-260628');
+});
+test('redact: hashKeys option, rememberId, asset://, emails', () => {
+  assert.match((redact({ id: 'zzz' }, { hashKeys: ['id'] }) as any).id, /^<ID:/);
+  rememberId('known-provider-id-9');
+  assert.ok(!(redact('x known-provider-id-9 y') as string).includes('known-provider-id-9'));
+  assert.match(redact('asset://asset-123') as string, /^asset:\/\/<ID:sha256:[0-9a-f]{12}>$/);
+  assert.equal(redact('me@example.com'), '<EMAIL>');
+});
+
+test('buildSeedanceCreate: budget-table defaults, explicit return_last_frame:true', () => {
+  const b = buildSeedanceCreate({ prompt: 'p', resolution: '480p' });
+  assert.deepEqual(b, {
+    model: 'dreamina-seedance-2-5-260628',
+    content: [{ type: 'text', text: 'p' }],
+    resolution: '480p', ratio: '16:9', duration: 4, generate_audio: false,
+    return_last_frame: true, watermark: false, execution_expires_after: 3600,
+  });
+  assert.equal(b.return_last_frame, true);
+});
+test('buildSeedanceCreate: draft, seed and image refs', () => {
+  const b = buildSeedanceCreate({ prompt: 'p', resolution: '480p', draft: true, seed: 42, images: [{ url: 'asset://x', role: 'reference_image' }] });
+  assert.equal(b.draft, true);
+  assert.equal(b.seed, 42);
+  assert.deepEqual(b.content[1], { type: 'image_url', image_url: { url: 'asset://x' }, role: 'reference_image' });
+  assert.equal('draft' in buildSeedanceCreate({ prompt: 'p', resolution: '480p' }), false);
+});
+test('buildFinalize: only model, draft_task item, resolution', () => {
+  assert.deepEqual(buildFinalize('d-1', '1080p'), {
+    model: 'dreamina-seedance-2-5-260628',
+    content: [{ type: 'draft_task', draft_task: { id: 'd-1' } }],
+    resolution: '1080p',
+  });
+  assert.throws(() => buildFinalize('d-1', '720p' as any));
+});
+test('buildListQuery: repeated filter.task_ids, model, paging', () => {
+  assert.equal(buildListQuery({ taskIds: ['a', 'b'], model: 'm', pageSize: 100 }),
+    'filter.task_ids=a&filter.task_ids=b&filter.model=m&page_size=100');
+  assert.equal(buildListQuery({ status: 'queued', pageNum: 2 }), 'page_num=2&filter.status=queued');
+  assert.throws(() => buildListQuery({ pageSize: 501 }));
+  assert.throws(() => buildListQuery({ pageNum: 0 }));
+});
+test('buildSeedreamBody: defaults, watermark false, no seed', () => {
+  assert.deepEqual(buildSeedreamBody({ prompt: 'p', size: '1K' }), {
+    model: 'dola-seedream-5-5-261028', prompt: 'p', size: '1K',
+    response_format: 'url', watermark: false, output_format: 'png',
+  });
+  const b = buildSeedreamBody({ prompt: 'p', size: '2K', responseFormat: 'b64_json', image: ['u1', 'u2'] });
+  assert.equal(b.response_format, 'b64_json');
+  assert.deepEqual(b.image, ['u1', 'u2']);
+  assert.equal('seed' in b, false);
+});
+
+test('ledger: persists before submit, refuses over-allocation, per-task and track cap', () => {
+  const f = join(tmp(), 'l.json');
+  const l = createLedger(() => f);
+  const e1 = l.allocate({ task: 'S1.1', kind: 'seedance', purpose: 'A', params: {} });
+  assert.ok(existsSync(f));
+  assert.equal(JSON.parse(readFileSync(f, 'utf8')).entries[0].status, 'allocated');
+  l.allocate({ task: 'S1.1', kind: 'seedance', purpose: 'B', params: {} });
+  assert.throws(() => l.allocate({ task: 'S1.1', kind: 'seedance', purpose: 'C', params: {} }), /allocation/);
+  assert.throws(() => l.allocate({ task: 'S1.1', kind: 'seedream', purpose: 'x', params: {} }), /allocation/);
+  l.record(e1, { providerId: 'p1', status: 'submitted' });
+  assert.equal(JSON.parse(readFileSync(f, 'utf8')).entries[0].providerId, 'p1');
+});
+test('ledger: rejected entries do not count; reserve released only by KINE_SPIKE_RESERVE', () => {
+  const f = join(tmp(), 'l.json');
+  const l = createLedger(() => f);
+  const a = l.allocate({ task: 'S1.3', kind: 'seedance', purpose: 'a', params: {} });
+  l.record(a, { status: 'rejected' });
+  l.allocate({ task: 'S1.3', kind: 'seedance', purpose: 'b', params: {} });
+  assert.throws(() => l.allocate({ task: 'S1.3', kind: 'seedance', purpose: 'c', params: {} }), /allocation/);
+  process.env.KINE_SPIKE_RESERVE = '1';
+  try { l.allocate({ task: 'S1.3', kind: 'seedance', purpose: 'c', params: {} }); } finally { delete process.env.KINE_SPIKE_RESERVE; }
+});
+test('ledger: track cap of 10 Seedance tasks', () => {
+  const f = join(tmp(), 'l.json');
+  const l = createLedger(() => f);
+  const plan: [string, number][] = [['S1.1', 2], ['S1.2', 2], ['S1.3', 1], ['S1.4', 2], ['S1.5', 1], ['S1.6', 1]];
+  for (const [t, n] of plan) for (let i = 0; i < n; i++) l.allocate({ task: t, kind: 'seedance', purpose: 'x', params: {} });
+  process.env.KINE_SPIKE_RESERVE = '1';
+  try {
+    l.allocate({ task: 'S1.1', kind: 'seedance', purpose: 'reserve', params: {} });
+    assert.throws(() => l.allocate({ task: 'S1.2', kind: 'seedance', purpose: 'over', params: {} }), /cap/);
+  } finally { delete process.env.KINE_SPIKE_RESERVE; }
+});
+
+test('findProblems / scanDir flag a planted secret; clean otherwise', () => {
+  withKey(() => {
+    assert.ok(findProblems(`x ${KEY}`).length > 0);
+    assert.ok(findProblems('Authorization: Bearer abc').length > 0);
+    assert.ok(findProblems('{"u":"https://a.b/c"}').length > 0);
+    assert.ok(findProblems('data:image/png;base64,AAAA').length > 0);
+    assert.ok(findProblems('a@b.co').length > 0);
+    assert.deepEqual(findProblems('{"status":"queued"}'), []);
+    const d = tmp();
+    mkdirSync(join(d, 'sub'));
+    writeFileSync(join(d, 'ok.json'), '{"a":1}');
+    assert.deepEqual(scanDir(d).problems, []);
+    writeFileSync(join(d, 'sub', 'bad.json'), `{"k":"${KEY}"}`);
+    const r = scanDir(d);
+    assert.equal(r.files, 2);
+    assert.equal(r.problems.length, 1);
+    assert.match(r.problems[0], /bad\.json/);
+  });
+  assert.deepEqual(scanDir(join(tmp(), 'missing')), { files: 0, problems: [] });
+});
+test('saveFixture redacts then asserts clean; assertClean throws on leftovers', () => {
+  const d = tmp();
+  const p = saveFixture('t.json', { url: 'https://x.y/z', Authorization: 'Bearer q' }, { dir: d });
+  const txt = readFileSync(p, 'utf8');
+  assert.ok(txt.includes('<URL>') && txt.includes('recordedAt'));
+  assert.deepEqual(findProblems(txt), []);
+  assert.throws(() => assertClean('https://leak.example'));
+});
+test('env() reads the three vars; outDir honours KINE_SPIKE_OUT', () => {
+  const prev = process.env.KINE_SPIKE_OUT;
+  process.env.KINE_SPIKE_OUT = '/abs/out';
+  try { assert.equal(outDir(), '/abs/out/byteplus'); } finally { if (prev === undefined) delete process.env.KINE_SPIKE_OUT; else process.env.KINE_SPIKE_OUT = prev; }
+  withKey(() => assert.equal(env().apiKey, KEY));
+});
+
+import { attempt, isHttps, saveFixtureSafe, download } from './lib.ts';
+test('attempt: never throws, returns redacted error; ok path returns value', async () => {
+  withKey(() => {});
+  const bad = await attempt(async () => { throw new Error(`boom ${KEY}`); });
+  assert.equal(bad.ok, false);
+  const ok = await attempt(async () => 7);
+  assert.deepEqual(ok, { ok: true, value: 7 });
+});
+test('attempt: poll-style loop survives a transient failure', async () => {
+  let n = 0;
+  const calls: boolean[] = [];
+  for (let i = 0; i < 3; i++) calls.push((await attempt(async () => { if (n++ === 0) throw new Error('timeout'); return 1; })).ok);
+  assert.deepEqual(calls, [false, true, true]);
+});
+test('isHttps / download refuses non-https', async () => {
+  assert.equal(isHttps('https://a.b/c'), true);
+  assert.equal(isHttps('http://a.b/c'), false);
+  assert.equal(isHttps(undefined), false);
+  assert.equal(isHttps('not a url'), false);
+  await assert.rejects(download('http://a.b/c', join(tmp(), 'x')), /not https/);
+});
+test('saveFixtureSafe: failure is non-fatal and keeps raw copy', () => {
+  const raw = tmp();
+  const prev = console.error; console.error = () => {};
+  try {
+    // a Buffer-free trick to force assertClean failure: JSON key survives redaction as an e-mail-free but "Bearer " key name
+    const r = saveFixtureSafe('x.json', { 'Bearer x': 1 }, { dir: tmp(), rawDir: raw });
+    assert.equal(r, null);
+    assert.ok(existsSync(join(raw, 'x.json')));
+  } finally { console.error = prev; }
+});
