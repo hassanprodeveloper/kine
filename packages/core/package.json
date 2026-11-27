@@ -9,7 +9,8 @@
   "scripts": {
     "lint": "eslint . && cd ../.. && depcruise packages/core/src --config .dependency-cruiser.cjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "db:generate:app": "drizzle-kit generate --config drizzle.app.config.ts"
   },
   "devDependencies": {
     "@kine/eslint-config": "workspace:*",
