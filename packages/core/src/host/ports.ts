@@ -25,6 +25,8 @@ export interface SpawnOptions {
   signal?: AbortSignal;
   onStdout?(chunk: string): void;
   onStderr?(chunk: string): void;
+  /** win32 only: pass args to the child unquoted (Node `windowsVerbatimArguments`); used solely by the `cmd.exe /d /s /c` wrapper (Q-1-70). */
+  windowsVerbatimArguments?: boolean;
 }
 
 export interface SpawnResult {
