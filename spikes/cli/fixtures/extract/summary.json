@@ -1,7 +1,7 @@
 {
   "overall": {
-    "runs": 13,
-    "validFirstTry": 13,
+    "runs": 15,
+    "validFirstTry": 15,
     "validRate": 100
   },
   "byScript": {
@@ -44,23 +44,23 @@
       "maxOutputBytes": 52480
     },
     "120": {
-      "runs": 3,
-      "validFirstTry": 3,
+      "runs": 5,
+      "validFirstTry": 5,
       "validRate": 100,
       "inventedNames": 0,
       "inventedLocations": 0,
       "inventedFields": 0,
       "nonCanonicalNames": 0,
       "missingMismatchRuns": 1,
-      "overTimeout300s": 3,
+      "overTimeout300s": 5,
       "timeouts1800s": 0,
       "latencyMs": {
-        "p50": 754409,
+        "p50": 781667,
         "max": 805228,
         "min": 713456
       },
-      "sceneCountMatches": 3,
-      "maxOutputBytes": 202891
+      "sceneCountMatches": 5,
+      "maxOutputBytes": 203985
     }
   }
 }

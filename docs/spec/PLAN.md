@@ -463,3 +463,5 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-15 | libvpx/VP9 proxy for ProRes imports on machines without HW encode — revisit in slice 4 if GATE-WIN-MEDIA keeps "play original" (DL-31). |
 | PL-16 | Slice 9 GATE-R risks: production Kling uses JWT AK/SK (spec 05 says Bearer new API); production Gemini uses DL-02-dropped preview IDs — non-preview IDs hidden unless officially GA (DL-36). |
 | PL-17 | From 1.06: engine 4th crash in 60 s shows `dialog.showErrorBox`, not the 01 §1 error screen; engine transport keeps one active port (latest window wins). Revisit with the tray/multi-window work (PL-14). |
+| PL-18 | From GATE-WIN-MEDIA (run 46066541157): `hevc_mf` fails on `windows-latest` (no HW HEVC MFT); slice 4 H.265 export needs a software or "not available" path on machines without an HEVC MFT. |
+| PL-19 | Pre-release (human): replace the pinned BtbN dated autobuild (Q-1-69) with a Kine-hosted release asset of the same SHA-256 if BtbN pruning becomes a risk. |
