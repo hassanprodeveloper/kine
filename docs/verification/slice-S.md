@@ -83,3 +83,8 @@
    - Capability probe handling of the unlisted `--max-turns`.
 5. **Provisional minimum CLI 2.1.330.** S2.5 image review, `--resume` retry and the `-p` `CLAUDE_CONFIG_DIR` passthrough are unexercised (PL-11). Re-run them before slice 1 relies on them.
 6. **PL-4.** No BytePlus fact was exercised. Every S1 "fact" in 05/06/07 is docs-only, and slices 1 (1.14/1.16) and 2 (2.10–2.12) depend on the re-run.
+
+
+## Parent follow-ups (2026-11-28, before merge)
+
+Commit `docs(spike): address verification follow-ups`: D1 S1.md line corrected (rule is a proposal, not in 07); D2 03 §7 `Cache-Control: no-store` reworded as a spike proposal and added to PLAN PL-10; D3 05 §8 "decided in spike S1" → proposed in S1.6, decided after the PL-4 re-run; H1 CLI fixtures: rate-limit `utilization`, `resetsAt`, `overageDisabledReason` values masked (`<REDACTED>`; the `redact()` helper should mask them on the PL-11 re-run); H2 home path removed from `docs/plans/slice-S.md`. Re-checked: `node --test spikes/cli/*.test.ts` 48/48, `check-fixtures.ts` 0 violations, `bash scripts/guard.sh` PASS.
