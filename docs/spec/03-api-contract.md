@@ -84,7 +84,7 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 
 | Namespace | Commands |
 |---|---|
-| `app` | `settings.update`, `onboarding.complete` |
+| `app` | `settings.update`, `onboarding.complete`, `app.pickDirectory` → `{path\|null}` (engine → host RPC `dialog.openDirectory`; renderer never calls main directly) |
 | `llm` | `llm.detect {backend}`, `llm.test {backend}`, `llm.openLogin {backend}`, `llm.setPath {backend, path}`, `llm.setDefault {backend}`, `llm.updateSettings {backend, settings}` |
 | `provider` | `provider.saveKey`, `provider.testKey`, `provider.removeKey`, `provider.updateSettings`, `provider.resume` |
 | `project` | `project.create`, `project.open`, `project.close`, `project.rename`, `project.trash`, `project.import`, `project.exportFolder`, `project.relocate`, `project.resume`, `project.updateSettings {projectId, patch}` (e.g. autoDraftReview, DL-10; timelineFps; dialogueLanguage) |
@@ -120,6 +120,8 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 | `catalog.models` | all **visible** manifests (DL-36) + availability per saved key + health (`ok`\|`retired`, successor) |
 | `catalog.modelForm {modelId, context}` | resolved form schema for a card (defaults applied) |
 | `storage.usage` | bytes by category |
+| `storage.freeSpace {path}` | `{freeBytes}` (`fsPromises.statfs`: `bavail × bsize`, docs/research/2026-11-28/Q-4-7-Q-9-8.md) |
+| `app.ping` | `{ok:true}` — engine liveness (task 1.06) |
 | `skills.list` / `skill.get` | `skills.list` also returns `defaults` and `selections`; `skill.get {…, version?}` returns `versions[]`, version content and `starterContent` |
 | `llm.run {id}` | step, prompts (no secrets), output |
 
