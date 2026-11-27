@@ -9,7 +9,8 @@ Spikes first, then the PRD roadmap slices in order (1 → 9). Slice 10 (editor) 
 | Vertical slices | Each slice ends with a working end-to-end feature in the desktop app. One slice at a time. |
 | Atomic tasks | Each task = one commit (Conventional Commits). `pnpm turbo run lint typecheck test build` green after every task; e2e green at slice end. |
 | Unfinished UI | Lands behind `settings.dev.flags.<flag>` until the slice's last task flips it on. Flags removed by the end of the slice. |
-| Definition of done (slice) | All tasks committed · slice e2e passes on macOS + Windows CI · open items of touched spec files updated · one Traject task logged. |
+| Definition of done (slice) | All tasks committed · `kine-verify-slice` report PASS in `docs/verification/slice-<N>.md` (gates, slice e2e on macOS + Windows CI, every acceptance line, drift, grounding) · open items of touched spec files updated · one Traject task logged. |
+| Agent workflow | Parent (Opus) plans with `kine-slice-plan`, builds with `kine-build-slice` (Sonnet `kine-builder` per task), verifies with `kine-verify-slice` (Opus `kine-verifier`). See `docs/process/README.md`. |
 | Task IDs | `S1.3` (spike), `1.07` (slice.task). Files are paths from repo root; `core/` = `packages/core/src/`, `schema/` = `packages/schema/src/`, `desk/` = `apps/desktop/src/`. |
 
 ## Dependency graph & critical path
@@ -95,8 +96,8 @@ Onboarding (CLI check, BytePlus key, default models) → new project → paste s
 
 | ID | Goal | Files | Acceptance | Test | Commit |
 |---|---|---|---|---|---|
-| 1.01 | Monorepo scaffold | `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json`, `tooling/eslint/` | `pnpm i && pnpm turbo run lint typecheck test build` green with empty packages | CI smoke | `chore: scaffold pnpm turbo monorepo` |
-| 1.02 | CI pipeline | `.github/workflows/ci.yml` | lint/typecheck/unit on ubuntu; build on macos-14 + windows | CI run | `ci: add lint typecheck test build workflow` |
+| 1.01 | Monorepo scaffold | `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json`, `tooling/eslint/` | `pnpm i && pnpm turbo run lint typecheck test build` green with empty packages; root `pnpm verify` = `turbo run lint typecheck test build && bash scripts/guard.sh`; `prepare` script runs `git config core.hooksPath .githooks` | CI smoke | `chore: scaffold pnpm turbo monorepo` |
+| 1.02 | CI pipeline | `.github/workflows/ci.yml` | `pnpm verify` (incl. `scripts/guard.sh`) on ubuntu; build on macos-14 + windows | CI run | `ci: add lint typecheck test build workflow` |
 | 1.03 | Schema package base | `schema/envelope.ts`, `schema/errors.ts`, `schema/ids.ts` | Envelope + KineError zod types exported | vitest round-trip | `feat(schema): add envelope and error types` |
 | 1.04 | Core package base + boundaries | `core/index.ts`, `.dependency-cruiser.cjs` | Importing `electron` in core fails CI | dep-cruiser test | `feat(core): add engine entry and import boundaries` |
 | 1.05 | Electron shell, secure defaults | `desk/main/index.ts`, `desk/preload/index.ts`, `desk/renderer/main.tsx`, `apps/desktop/electron.vite.config.ts` | Window opens; contextIsolation/sandbox/CSP per [12](12-security.md); nav + window-open blocked | Playwright smoke launch | `feat(desktop): add secure electron shell` |
