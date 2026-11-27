@@ -5,7 +5,7 @@
      "### Task <id>" so superpowers' task-brief script can extract them. -->
 
 Spec: `docs/spec/README.md` (decision log) + files cited per task. PLAN rows: `docs/spec/PLAN.md` § Slice <N>.
-Branch: `slice/<NN>-<kebab-name>` · Base: `<sha>`
+Branch: `slice/<NN>-<kebab-name>` · Base: `<sha>` · Max parallel: 3
 
 ## Goal
 
@@ -18,6 +18,14 @@ Branch: `slice/<NN>-<kebab-name>` · Base: `<sha>`
 - Architecture rules from AGENTS.md "Fixed architecture"
 - <exact values shared by several tasks, with spec path + URL>
 
+## Waves
+
+<From PLAN.md's wave table, verified per docs/process/parallel-work.md.>
+
+| Wave | Tasks | Wave-prep (parent) | Notes |
+|---|---|---|---|
+| 1 | <ids> | <deps to add, contract stubs> | <DB-schema owner, if any> |
+
 ## Answers & rulings
 
 <Appended per docs/process/question-protocol.md. Binding for every task.>
@@ -29,7 +37,10 @@ Branch: `slice/<NN>-<kebab-name>` · Base: `<sha>`
 - **Implements:** `docs/spec/<file>.md` § <section> (quote the 1–5 lines that define the behaviour)
 - **Exact values:** <every ID, field name, flag, limit, error code, path the task needs, each with its source path/URL; "none" if none>
 - **Interfaces:** <types/functions/commands this task creates or consumes, with names from the spec>
-- **Files:** <from PLAN row, refined to real paths>
+- **Depends on:** <task ids that must be merged first, or "none">
+- **Owns:** <every file this task creates or edits, incl. tests; disjoint from wave-mates>
+- **Needs deps:** <packages the parent adds in wave prep, or "none">
+- **Files:** <from PLAN row, refined to real paths (same as Owns plus files only read)>
 - **Steps:** <2–6 bullets; TDD for core/schema logic: failing test first>
 - **Acceptance:** <from PLAN row, made checkable>
 - **Test:** <exact command(s) and what passing looks like>

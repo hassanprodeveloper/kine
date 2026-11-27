@@ -5,7 +5,7 @@ description: Parent step 1 for a Kine slice or spike group — expand PLAN.md ro
 
 # Kine slice plan (parent)
 
-Output: `docs/plans/slice-<N>.md` (spikes: `docs/plans/spikes.md`) in the shape of [`docs/process/slice-plan-template.md`](../../../docs/process/slice-plan-template.md), committed, with zero open questions. Done = every task in the PLAN.md slice has a section whose **Exact values** all carry a source, and no question is open.
+Output: `docs/plans/slice-<N>.md` (spikes: `docs/plans/slice-S.md` on branch `slice/S-spikes`) in the shape of [`docs/process/slice-plan-template.md`](../../../docs/process/slice-plan-template.md), committed, with zero open questions. Done = every task in the PLAN.md slice has a section whose **Exact values** all carry a source, every wave's **Owns** sets are disjoint, and no question is open.
 
 ## Steps
 
@@ -18,6 +18,7 @@ Output: `docs/plans/slice-<N>.md` (spikes: `docs/plans/spikes.md`) in the shape 
    - **Interfaces**: names from the spec (commands, events, tables, types). Note what earlier tasks provide.
    - Files, Steps (TDD for core/schema), checkable Acceptance, exact Test commands, Review tier (`full` for tracker, security, migrations, provider adapters, LLM backends, protocol, keys; else `light`), Commit line from PLAN.
    - PLAN row too big for one commit → split into `Task <id>a/b` and note it in Answers & rulings (class B).
-5. **Pre-answer questions.** For each task, list what a builder with only this section would have to ask. Answer each per [`docs/process/question-protocol.md`](../../../docs/process/question-protocol.md) and record it in `## Answers & rulings`. Class D → ask the human in one batch now.
-6. **Commit** the plan (and any spec changes from step 5): `docs(plan): plan slice <N> <name>`.
-7. Hand over to `kine-build-slice`.
+5. **Waves** ([`docs/process/parallel-work.md`](../../../docs/process/parallel-work.md)). Start from the slice's wave table in PLAN.md, then per task fill **Depends on**, **Owns** (every file it creates or edits) and **Needs deps**. Check each wave: dependencies merged in earlier waves, Owns pairwise disjoint, at most one DB-schema owner, no hot file owned by a task. Fix a clash by moving a task to a later wave, splitting it, or pulling a shared contract into an earlier task or the wave-prep list. Write the `## Waves` table.
+6. **Pre-answer questions.** For each task, list what a builder with only this section would have to ask. Answer each per [`docs/process/question-protocol.md`](../../../docs/process/question-protocol.md) and record it in `## Answers & rulings`. Class D → ask the human in one batch now.
+7. **Commit** the plan (and any spec changes from step 6): `docs(plan): plan slice <N> <name>`.
+8. Hand over to `kine-build-slice`.

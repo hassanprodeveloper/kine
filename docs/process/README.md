@@ -19,15 +19,15 @@ flowchart TD
   H([Human: "build slice N"]) --> P1[Parent: kine-slice-plan<br/>PLAN.md rows + spec → docs/plans/slice-N.md<br/>exact values, spec refs, global constraints]
   P1 --> Q0{Open class-D questions?}
   Q0 -->|yes| ASK0[Ask human once, batched] --> P1
-  Q0 -->|no| B[Parent: kine-build-slice<br/>superpowers subagent-driven-development]
-  B --> T[Dispatch kine-builder for next task]
+  Q0 -->|no| B[Parent: kine-build-slice<br/>superpowers subagent-driven-development, wave by wave]
+  B --> T[Dispatch kine-builders for the wave<br/>in parallel, one worktree each]
   T --> PF{Builder pre-flight:<br/>questions?}
   PF -->|NEEDS_CONTEXT| ANS[Parent answers per question protocol<br/>A sources · B ruling · C researcher · D human]
   ANS --> LOG[Record in plan 'Answers & rulings'<br/>spec change if needed] --> RES[Resume builder with answer] --> PF
   PF -->|none| IMPL[TDD → pnpm verify → 1 commit → report]
   IMPL --> R[kine-reviewer: spec + quality]
   R -->|findings| FIX[Fix loop: resume builder] --> R
-  R -->|clean| MORE{More tasks?}
+  R -->|clean| INT[Parent integrates in plan order<br/>rebase → ff → pnpm verify] --> MORE{More waves?}
   MORE -->|yes| T
   MORE -->|no| V[kine-verify-slice: kine-verifier (Opus)<br/>gates, e2e, acceptance, drift, grounding]
   V -->|FAIL| FW[One fix wave → re-verify] --> V
@@ -45,6 +45,7 @@ flowchart TD
 | Weakening the checks to go green | `scripts/guard.sh` G8: lint/format configs, `scripts/guard.sh` and `.githooks/` may change only when the slice plan lists them in a task's Files. |
 | Shallow reviews on risky code | Full-tier tasks are reviewed against `docs/process/review-checklists.md` (TypeScript, React, Security; adapted from ECC, MIT). |
 | Bad commits | `.githooks/commit-msg` enforces Conventional Commits and blocks AI attribution. |
+| Merge conflicts between parallel builders | Plan assigns disjoint **Owns** per wave; contracts and DB schema land in earlier waves; deps/configs added by the parent in wave-prep commits; one-file-per-command layout (DL-22); union-merged barrels (`.gitattributes`) |
 | Lost progress after compaction | Superpowers ledger (`.superpowers/sdd/…/progress.md`) + one commit per task. |
 
 ## Human touchpoints (kept minimal)
@@ -57,6 +58,7 @@ flowchart TD
 
 | Path | Purpose |
 |---|---|
+| `docs/process/parallel-work.md` | Waves, ownership, worktrees, integration |
 | `docs/process/question-protocol.md` | How questions are classified, answered, escalated and relayed |
 | `docs/process/slice-plan-template.md` | Shape of `docs/plans/slice-<N>.md` |
 | `docs/plans/` | One executable plan per slice (committed) |

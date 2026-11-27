@@ -17,6 +17,8 @@ You own one task. Done = its acceptance met, gates green, one commit, report wri
 
 ## 2. Build
 
+- Work only inside your assigned worktree path and only on your **Owns** files (plus their tests). A dependency, config change or file outside **Owns** → `NEEDS_CONTEXT` ([parallel-work](../../../docs/process/parallel-work.md)). App/e2e runs use `KINE_USER_DATA=<worktree>/.kine-test-data` and no fixed ports.
+
 - Core/schema logic: superpowers `test-driven-development` — failing test first, record the red output.
 - Stay inside the brief's **Files** and **Steps**. Something outside it looks necessary → question, not scope growth.
 - Values come only from the sources in step 1. External facts never come from memory: no endpoint, model ID, parameter, limit or flag unless the brief or spec states it.
@@ -29,7 +31,7 @@ Run the brief's **Test** commands, then `pnpm verify` (until it exists: the lint
 
 ## 4. Commit
 
-One commit, message exactly the brief's **Commit** line (Conventional Commits; no AI attribution, the `commit-msg` hook rejects it). Stage only the files you changed.
+One commit on your task branch, message exactly the brief's **Commit** line (Conventional Commits; no AI attribution, the `commit-msg` hook rejects it). Stage only the files you changed.
 
 ## 5. Report
 

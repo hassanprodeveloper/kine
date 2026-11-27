@@ -30,6 +30,7 @@ The main session is the **parent** (Opus). It plans, answers, relays and dispatc
 - **Questions flow up, answers flow down.** Builders ask in pre-flight, before code. The parent answers from the sources, rules on internal details, researches missing facts, and asks the human only product/architecture questions the sources cannot answer, batched. Every answer is recorded in the slice plan's `## Answers & rulings`, which every later dispatch receives. Protocol: `docs/process/question-protocol.md`.
 - Always dispatch with an explicit `subagent_type` from the table; the agent definition fixes the model.
 - Builders never spawn agents or browse the web; facts reach them only through the brief and the plan.
+- **Parallel by design.** Each slice runs in waves from `PLAN.md`: builders work in parallel in their own worktrees on disjoint owned files; the parent integrates one task at a time and keeps the slice branch green (`docs/process/parallel-work.md`).
 
 ## Superpowers in Kine
 
@@ -45,7 +46,7 @@ The `superpowers` plugin is enabled for this project. Use its skills with these 
 | `brainstorming` | Only for new ideas outside the spec; its outcome enters through `kine-spec-change` |
 | `writing-plans` | Replaced by `kine-slice-plan` (same `### Task <id>` heading format) |
 | `using-git-worktrees` | The slice branch `slice/<NN>-<name>` is the workspace; a worktree is optional |
-| `dispatching-parallel-agents` | Research and read-only investigation only; implementers run one at a time |
+| `dispatching-parallel-agents` | Parallel builders within a wave (own worktree, disjoint owned files) per `docs/process/parallel-work.md`; parallel research and reviews |
 - Every task ends in one Conventional Commit, with the build green (`pnpm verify` once it exists; until then the commands in the task row) and `bash scripts/guard.sh` passing. Commits carry no AI attribution; `.githooks/commit-msg` enforces both (`git config core.hooksPath .githooks`).
 - Ideas outside the current task row go to `PLAN.md` → Open items (the **parking lot**), then you continue the task as written.
 
