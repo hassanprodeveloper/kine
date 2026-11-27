@@ -1,6 +1,6 @@
 ---
 name: kine-slice-plan
-description: Parent step 1 for a Kine slice or spike group — expand PLAN.md rows into a grounded, executable docs/plans/slice-<N>.md and settle every question before code. Use when asked to plan, start or build a slice.
+description: Parent step 1 for a Kine slice, spike group or concurrent slice group (Group B) — expand PLAN.md rows into a grounded, executable docs/plans/slice-<N>.md and settle every question before code. Use when asked to plan, start or build a slice.
 ---
 
 # Kine slice plan (parent)
@@ -22,3 +22,7 @@ Output: `docs/plans/slice-<N>.md` (spikes: `docs/plans/slice-S.md` on branch `sl
 6. **Pre-answer questions.** For each task, list what a builder with only this section would have to ask. Answer each per [`docs/process/question-protocol.md`](../../../docs/process/question-protocol.md) and record it in `## Answers & rulings`. Class D → ask the human in one batch now.
 7. **Commit** the plan (and any spec changes from step 6): `docs(plan): plan slice <N> <name>`.
 8. Hand over to `kine-build-slice`.
+
+## Group B (slices 4, 5, 7, 8 together, DL-23)
+
+Plan B.00 first (steps 2–7 for that one task: plan `docs/plans/slice-B.md`, branch `slice/B-schema`, merged to `main` by the normal build/verify flow). Then cut the four slice branches from `main` and run steps 2–6 per slice. Then write `docs/plans/group-B.md`: the combined waves from PLAN.md § Group B and an **ownership matrix** (rows = files, columns = combined waves, cells = owning task). Done additionally requires every matrix cell to hold at most one task. Commit each slice plan on its own branch and `group-B.md` on `main` (`docs(plan): plan group b`).

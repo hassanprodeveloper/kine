@@ -31,6 +31,10 @@ Run superpowers `subagent-driven-development` on the slice plan with the Kine ov
 
 An answer that matters to later tasks lives in `## Answers & rulings`; every later dispatch points there, so builders, reviewers and the verifier all receive it.
 
+## Group B
+
+Run `docs/plans/group-B.md`'s combined waves instead of one slice's waves: each step above applies across all four slices at once (one dispatch round, one questions round, `Max parallel` group-wide). Each task's worktree is cut from, and integrates into, its own slice branch. A slice whose last task integrates goes to `kine-verify-slice` immediately while the others continue.
+
 ## End
 
 All tasks complete → `kine-verify-slice`.

@@ -34,7 +34,7 @@ Report format: verdict line (`PASS` only if no FAIL; NOT RUN only with a stated 
 
 - **FAIL** → one fix wave: a single `kine-builder` dispatch with the complete FAIL list (its own commits), then re-run the verifier on the failing checks only. Still FAIL → ask the human, with the report path.
 - **PASS** →
-  1. superpowers `finishing-a-development-branch`: merge `slice/<NN>-…` into `main` locally (fast-forward or merge commit); push only when the human asks.
+  1. superpowers `finishing-a-development-branch`: merge `slice/<NN>-…` into `main` locally (fast-forward or merge commit); push only when the human asks. Group B slice: first rebase onto the current `main`, re-run `pnpm verify` + this slice's e2e, then fast-forward; a conflict goes back to the slice's builder, then a scoped re-verify.
   2. Mark the slice done in `docs/spec/PLAN.md` (`✅ verified <date>, docs/verification/slice-<N>.md`). Commit `docs(plan): mark slice <N> verified`.
   3. `traject-save-task`: one task for the slice, drafted from the commits and report (global CLAUDE.md).
   4. Final message to the human: verdict, report path, every `Ruling:` and class-B/C answer made on their behalf with cost-if-wrong, and anything NOT RUN.
