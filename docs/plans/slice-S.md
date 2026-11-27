@@ -193,6 +193,11 @@ Answers from the parent (2026-11-27; no question remains OPEN):
 - Q-S-12 [A] Wave-1 prep and cross-unit globs.
   → `.spike-out/` is already in `.gitignore` on `main` and `core.hooksPath` is already `.githooks`: removed from wave-1 prep. Unit F's globs exclude `spikes/**` and `tooling/ffmpeg/**`. `PLAN.md` and `README.md` stay parent-owned. Source: parent 2026-11-27. Applies to: all.
 
+- Q-S-13 [B] (raised by review of Task S2.1) Task S2.1 step text said `childEnv()` strips "four classes" of vars, contradicting Q-S-r11/Q-S-6.
+  → Fixed the step text: strip exactly `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` (DL-01). Source: Q-S-6. Applies to: all S2 tasks. Cost if wrong: none (text now matches the binding ruling).
+- Q-S-14 [A] (finding of Task S2.1) `--max-turns` (08 §4) is absent from `claude --help` 2.1.330, so the 08 §1 capability probe would mark 2.1.330 `outdated`.
+  → S2.3 must run the §4 flag set with `--max-turns` and record whether it is accepted as a hidden flag; S2.6 proposes the spec delta (probe handling of unlisted flags) for the parent's kine-spec-change. Source: docs/spikes/S2.md, fixture `missing-flags-2.1.330.json`. Applies to: S2.3, S2.6.
+
 ## Tasks
 
 ### Task S1.1 — Seedance 2.5 create/get/list/delete round trip with a real key
@@ -342,7 +347,7 @@ Answers from the parent (2026-11-27; no question remains OPEN):
 - **Owns:** `spikes/cli/lib.ts`, `spikes/cli/lib.test.ts`, `spikes/cli/detect.ts`, `spikes/cli/check-fixtures.ts`, `spikes/cli/fixtures/**`, `docs/spikes/S2.md` (create; PLAN first lists it under S2.2, but S2.1 creates it so its findings have a home).
 - **Needs deps:** none.
 - **Steps:**
-  - Tests first: version regex; `--help` flag-set parser on a captured help text; `childEnv()` strips the four classes of vars; `redact()` home/e-mail rules.
+  - Tests first: version regex; `--help` flag-set parser on a captured help text; `childEnv()` strips exactly `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` (Q-S-r11, Q-S-6); `redact()` home/e-mail rules.
   - Run normally and under the simulated GUI env (Q-S-r10, via `env -i … node spikes/cli/detect.ts`), 5 times each → timing per source; record which step resolved it and whether the login shell printed noise before the path.
   - Save `claude --help` output (redacted) as `fixtures/help-2.1.330.txt` and the missing-flag result.
   - Windows path: code + `## S2.1 → To run later` command (`node spikes\cli\detect.ts` on Windows with Node 24); NOT RUN locally (Q-S-r19).
