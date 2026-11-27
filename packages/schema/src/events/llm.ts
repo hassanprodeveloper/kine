@@ -1,0 +1,39 @@
+import * as z from "zod";
+import { KineErrorSchema } from "../errors";
+import { defineEventSchemas } from "./map";
+
+/** 03 §2: step, status, error. */
+export const LlmRunUpdatedSchema = z.strictObject({
+  node_id: z.string().optional(),
+  step: z.string().optional(),
+  backend: z.string().optional(),
+  status: z.string().optional(),
+  error: KineErrorSchema.nullable().optional(),
+  started_at: z.number().optional(),
+  finished_at: z.number().nullable().optional(),
+});
+
+export const LLM_AUTH_METHODS = ["none", "claude.ai", "oauth_token", "api_key", "api_key_helper", "third_party"] as const;
+export const LLM_AUTH_STATES = ["signed_in", "signed_out", "limited", "not_required"] as const;
+
+/** 03 §2 `llm.status` (app): backend, installed, version, compatibility, missingFlags, auth, authMethod, resetAt, isDefault (08 §1). */
+export const LlmStatusSchema = z.strictObject({
+  backend: z.string(),
+  installed: z.boolean(),
+  version: z.string().nullable().optional(),
+  compatibility: z.enum(["ok", "outdated"]).optional(),
+  missingFlags: z.array(z.string()).optional(),
+  auth: z.enum(LLM_AUTH_STATES).optional(),
+  authMethod: z.enum(LLM_AUTH_METHODS).nullable().optional(),
+  resetAt: z.number().nullable().optional(),
+  isDefault: z.boolean().optional(),
+});
+export type LlmStatusEvent = z.infer<typeof LlmStatusSchema>;
+
+declare module "./map" {
+  interface EventMap {
+    "llm.run.updated": z.infer<typeof LlmRunUpdatedSchema>;
+    "llm.status": z.infer<typeof LlmStatusSchema>;
+  }
+}
+defineEventSchemas({ "llm.run.updated": LlmRunUpdatedSchema, "llm.status": LlmStatusSchema });

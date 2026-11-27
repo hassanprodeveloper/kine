@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { eventSchemas, isVolatileEventType, VOLATILE_EVENT_TYPES } from "./index";
+
+const samples: Record<string, unknown> = {
+  "project.updated": { name: "A", paused_reason: null, settings: { timelineFps: 24 } },
+  "node.upserted": { type: "script", state: "ready", approval: "none", x: 1, y: 2.5, state_reason: null },
+  "node.removed": {},
+  "script.version.added": { id: "s1", version: 1, approved_at: null },
+  "script.approved": { id: "s1", version: 1, approved_at: 10 },
+  "scene.upserted": { order_key: "a0", slugline: "INT. ROOM", summary: null },
+  "scene.removed": {},
+  "scene.reordered": { order_key: "a1" },
+  "shot.upserted": { scene_id: "x", duration_sec: 5, chain_prev: false, status: "draft_spec" },
+  "card.upserted": { kind: "shot_video", take_count: 2, selected_take_id: null },
+  "take.upserted": { kind: "draft", status: "downloading", usage: { tokens: 3 }, approved_at: null },
+  "attempt.updated": {
+    state: "failed",
+    error: { code: "timeout", message: "m", retryable: true, at: 1 },
+    pause_reason: null,
+  },
+  "asset.updated": { state: "ready", mime: "video/mp4", width: 1920, height: 1080, duration_ms: 5000 },
+  "llm.run.updated": { step: "script-extract", status: "done", error: null },
+  "llm.status": { backend: "claude-cli", installed: true, version: "2.1.0", compatibility: "outdated", missingFlags: ["--x"], auth: "signed_in", authMethod: "claude.ai", isDefault: true },
+  "provider.status": { provider: "byteplus", state: "paused", reason: "offline" },
+  "download.progress": { assetId: "a", bytesDone: 1, bytesTotal: 10 },
+  "llm.progress": { runId: "r", phase: "thinking" },
+  "export.progress": { exportId: "e", pct: 50 },
+};
+
+describe("event catalogue", () => {
+  it("has a schema for every slice-1 type", () => {
+    expect(Object.keys(eventSchemas).sort()).toEqual(Object.keys(samples).sort());
+  });
+
+  it.each(Object.entries(samples))("%s round-trips", (type, sample) => {
+    const parsed = eventSchemas[type]!.parse(sample);
+    expect(parsed).toEqual(sample);
+  });
+
+  it.each(Object.keys(samples))("%s rejects unknown fields (no passthrough, no raw provider data)", (type) => {
+    expect(eventSchemas[type]!.safeParse({ ...(samples[type] as object), url: "https://x" }).success).toBe(false);
+  });
+
+  it("rejects values outside the status enums", () => {
+    expect(eventSchemas["take.upserted"]!.safeParse({ status: "draft" }).success).toBe(false);
+    expect(eventSchemas["shot.upserted"]!.safeParse({ status: "ready" }).success).toBe(false);
+    expect(eventSchemas["llm.status"]!.safeParse({ backend: "b", installed: true, authMethod: "x" }).success).toBe(false);
+  });
+
+  it("flags exactly the volatile types", () => {
+    expect([...VOLATILE_EVENT_TYPES]).toEqual(["download.progress", "llm.progress", "export.progress"]);
+    expect(isVolatileEventType("llm.progress")).toBe(true);
+    expect(isVolatileEventType("node.upserted")).toBe(false);
+  });
+});
