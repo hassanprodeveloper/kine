@@ -1,8 +1,12 @@
 // S1.1/S1.2 throwaway spike: Seedance 2.5 create/get/list/delete round trip and draft -> final flow.
-// Usage: node spikes/byteplus/seedance.ts <models|roundtrip|delete-probe|draft-final> [--dry-run]
+// Usage: node spikes/byteplus/seedance.ts <models|roundtrip|delete-probe|draft-final|seed-check> [--dry-run]
+// seed-check (S1.4): two same-seed (42) 480p tasks back-to-back -> compare MP4 hash, last-frame hash, BMP mean abs diff (Q-S-r8).
 // draft-final: draft 480p -> seed-resend probe -> valid 1080p finalize (optional --resume-draft=<id>).
 // Without KINE_SPIKE_BYTEPLUS_API_KEY every live subcommand prints NOT RUN and exits 0 (DL-26, Q-S-1).
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { SEED_THRESHOLD, bmpMeanAbsDiff, classifySeedCreateError, seedVerdict } from './compare.ts';
 import {
   NOT_RUN_MSG, SEEDANCE_MODEL, SEEDREAM_MODEL, buildListQuery, buildSeedanceCreate, download, env, ledger, outDir,
   attempt, isHttps, redact, rememberId, request, saveFixture, saveFixtureSafe, type Resp,
@@ -73,10 +77,22 @@ function dryRun(cmd: string) {
       },
       docsOnlyDraftValidity: { createdOnOrAfter_2026_10_28_1000_UTC8: '14 d', earlier: '7 d', note: 'not exercised' },
     }), null, 2).replace(/<ID:sha256:[0-9a-f]{12}>/g, '<DRAFT_ID>'));
+  } else if (cmd === 'seed-check') {
+    const body = () => buildSeedanceCreate({ prompt: PROMPT, resolution: '480p', seed: 42 });
+    console.log(JSON.stringify(redact({
+      note: 'seed 42 is an integer in the documented range [-1, 2147483647]; docs document seed for Seedance 1.0 only, 2.x UNVERIFIED (Q-S-4)',
+      run1: { ledger: { task: 'S1.4', kind: 'seedance', purpose: 'seed run 1' }, submit: { request: 'POST /contents/generations/tasks', body: body() } },
+      run2: { ledger: { task: 'S1.4', kind: 'seedance', purpose: 'seed run 2' }, submit: 'identical body, sent seconds after run 1 (also the ambiguous case for S1.6 reconcile)' },
+      onRejection: 'record HTTP status/code/message, stop; verdict false only if a 4xx names seed, else null (inconclusive); run 1 id + --resume hint printed (run 2 not sent)',
+      poll: { everyMs: POLL_MS, giveUpAfterMin: 30, retriesTransientErrors: true },
+      download: ['content.video_url -> $KINE_SPIKE_OUT/byteplus/S1.4/run{1,2}.mp4', 'content.last_frame_url -> run{1,2}-last-frame.jpg'],
+      compare: ['SHA-256 of the MP4s', 'SHA-256 of the last frames', `sips -s format bmp, then bmpMeanAbsDiff; threshold ${SEED_THRESHOLD}/255`],
+      verdict: 'seed.supported = true only if last-frame hashes identical or diff <= 2/255; false if a 4xx create error names seed or both frames differ by > 2/255; otherwise null (inconclusive, re-run)',
+    }), null, 2));
   } else usage();
 }
 function usage(): never {
-  console.error('usage: node spikes/byteplus/seedance.ts <models|roundtrip|delete-probe|draft-final> [--dry-run] (roundtrip: --resume=<taskId>; draft-final: --resume-draft=<draftId>)');
+  console.error('usage: node spikes/byteplus/seedance.ts <models|roundtrip|delete-probe|draft-final|seed-check> [--dry-run] (seed-check: --resume=<idRun1>,<idRun2>; roundtrip: --resume=<taskId>; draft-final: --resume-draft=<draftId>)');
   process.exit(1);
 }
 
@@ -291,6 +307,71 @@ async function draftFinal(resumeDraft?: string) {
   show(report);
 }
 
+async function seedCheck(resume?: string) {
+  const T = 'S1.4';
+  const dir = join(outDir(), T);
+  const body = buildSeedanceCreate({ prompt: PROMPT, resolution: '480p', seed: 42 });
+  const runs: { id: string; started: number }[] = [];
+  if (resume) {
+    for (const id of resume.split(',').filter(Boolean)) { rememberId(id); runs.push({ id, started: Date.now() }); }
+    if (runs.length !== 2) { console.error('--resume needs exactly <idRun1>,<idRun2>'); process.exit(1); }
+  } else {
+    for (const n of [1, 2]) {
+      const s = await submit(`seed run ${n}: 480p seed 42`, body, T);
+      saveFixtureSafe(`seedance-seed-run${n}-create-response.json`, summarise(s.r), { hashKeys: ['id'] });
+      if (!s.id) {
+        const c = classifySeedCreateError({ httpStatus: s.r.status, hasId: false, code: s.r.body?.error?.code, message: s.r.body?.error?.message });
+        const out = { run: n, httpStatus: s.r.status, errorCode: s.r.body?.error?.code ?? null, errorMessage: s.r.body?.error?.message ?? null, submitClass: c.class, verdictSeedSupported: c.verdict, reason: c.reason };
+        saveFixtureSafe('seedance-seed-check-report.json', out);
+        console.error(`seed run ${n} create failed: HTTP ${s.r.status}; ${c.reason}`);
+        if (c.class === 'unknown') console.error('WARNING: a billed task may exist for this run; its ledger entry stays counted.');
+        if (runs.length) console.error(`run 1 was submitted and may still be billed: id (local only) ${runs[0].id}; poll it with: seedance.ts roundtrip --resume=${runs[0].id} ; or re-run seed-check.`);
+        show(out); process.exit(1);
+      }
+      runs.push({ id: s.id, started: s.startedAt });
+      console.log(`run ${n} id (local only; resume with --resume=<id1>,<id2>): ${s.id}`);
+    }
+  }
+  const results = [];
+  for (const [i, run] of runs.entries()) {
+    const n = i + 1;
+    const p = await pollToTerminal(run.id, run.started);
+    if (p.last) saveFixtureSafe(`seedance-seed-run${n}-state.json`, summarise(p.last));
+    const info: Record<string, unknown> = { run: n, statuses: p.statuses, finalStatus: p.last?.body?.status ?? null, usage: p.last?.body?.usage ?? null, error: p.last?.body?.error ?? null, seedEchoed: p.last?.body?.seed ?? null };
+    const v = p.last?.body?.content?.video_url;
+    const f = p.last?.body?.content?.last_frame_url;
+    if (p.last?.body?.status === 'succeeded') {
+      const dv = isHttps(v) ? await attempt(() => download(v, join(dir, `run${n}.mp4`))) : null;
+      const df = isHttps(f) ? await attempt(() => download(f, join(dir, `run${n}-last-frame.jpg`))) : null;
+      info.video = dv ? (dv.ok ? dv.value : `download failed: ${dv.error}`) : 'no https content.video_url';
+      info.lastFrame = df ? (df.ok ? df.value : `download failed: ${df.error}`) : 'no https content.last_frame_url';
+    }
+    results.push(info);
+  }
+  const sha = (r: Record<string, unknown>, k: string) => (typeof r[k] === 'object' && r[k] ? (r[k] as { sha256: string }).sha256 : null);
+  const videoHashEqual = sha(results[0], 'video') !== null && sha(results[0], 'video') === sha(results[1], 'video');
+  const frameHashEqual = sha(results[0], 'lastFrame') !== null && sha(results[0], 'lastFrame') === sha(results[1], 'lastFrame');
+  let meanAbsDiff: number | null = null;
+  let diffError: string | null = null;
+  try {
+    const bmps = [1, 2].map((n) => {
+      const out = join(dir, `run${n}-last-frame.bmp`);
+      execFileSync('sips', ['-s', 'format', 'bmp', join(dir, `run${n}-last-frame.jpg`), '--out', out], { stdio: 'pipe' });
+      return readFileSync(out);
+    });
+    meanAbsDiff = bmpMeanAbsDiff(bmps[0], bmps[1]);
+  } catch (e) { diffError = redact(String((e as Error).message ?? e)) as string; }
+  const succeeded = results.every((r) => r.finalStatus === 'succeeded');
+  const report = {
+    videoHashEqual, frameHashEqual, meanAbsDiff, thresholdOf255: SEED_THRESHOLD, diffError, runs: results,
+    verdictSeedSupported: succeeded ? seedVerdict({ frameHashEqual, meanAbsDiff }) : null,
+    note: !succeeded ? 'a run did not succeed; inconclusive, re-run needed' : meanAbsDiff === null && !frameHashEqual ? 'frames could not be compared (download/sips failed); inconclusive, re-run needed' : undefined,
+  };
+  saveFixtureSafe('seedance-seed-check-report.json', report);
+  console.log('done: fixtures written');
+  show(report);
+}
+
 async function deleteProbe() {
   const { r: created, id } = await submit('B: 480p, DELETE immediately', bodyB());
   saveFixtureSafe('seedance-b-create-response.json', summarise(created), { hashKeys: ['id'] });
@@ -303,7 +384,7 @@ async function deleteProbe() {
 }
 
 const [cmd, ...flags] = process.argv.slice(2);
-if (!cmd || !['models', 'roundtrip', 'delete-probe', 'draft-final'].includes(cmd)) usage();
+if (!cmd || !['models', 'roundtrip', 'delete-probe', 'draft-final', 'seed-check'].includes(cmd)) usage();
 if (flags.includes('--dry-run')) dryRun(cmd);
 else if (!env().apiKey) console.log(NOT_RUN_MSG);
 else {
@@ -311,6 +392,7 @@ else {
     const resume = flags.find((f) => f.startsWith('--resume='))?.slice('--resume='.length);
     if (cmd === 'models') await models();
     else if (cmd === 'roundtrip') await roundtrip(resume);
+    else if (cmd === 'seed-check') await seedCheck(flags.find((f) => f.startsWith('--resume='))?.slice('--resume='.length));
     else if (cmd === 'draft-final') await draftFinal(flags.find((f) => f.startsWith('--resume-draft='))?.slice('--resume-draft='.length));
     else await deleteProbe();
   } catch (e) {
