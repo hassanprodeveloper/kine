@@ -53,13 +53,13 @@ flowchart LR
 
 ## Concurrent slices (Group B, DL-23)
 
-Slices 4, 5, 7, 8 run at once after slice 3 (details and combined waves: `docs/spec/PLAN.md` § Group B).
+Slices 4, 5, 6, 7, 8 run at once after slice 3 (details and combined waves: `docs/spec/PLAN.md` § Group B).
 
 | Step | Rule |
 |---|---|
 | Plan | `kine-slice-plan` writes each slice plan plus `docs/plans/group-B.md`: combined waves, and an **ownership matrix** proving Owns are disjoint across every task of a combined wave. |
-| Schema | Task B.00 adds every group table in one migration per DB and merges to `main` before the four slice branches are cut. No task inside the group owns schema files. |
-| Run | Combined wave = the same-numbered waves of all four slices. One dispatch round, cap `Max parallel` (4) group-wide. Questions from all four slices are answered together; one human batch per combined wave at most. |
+| Schema | Task B.00 adds every group table in one migration per DB and merges to `main` before the five slice branches are cut. No task inside the group owns schema files. |
+| Run | Combined wave = one row of the Group B table in PLAN.md (it overrides the per-slice wave tables where they differ). One dispatch round, cap `Max parallel` (4) group-wide. Questions from all five slices are answered together; one human batch per combined wave at most. |
 | Integrate | Into each task's own slice branch, one merge at a time group-wide. |
 | Verify | Per slice, as soon as its last task integrates; the rest keep building. |
 | Merge | Into `main` in order of PASS: rebase onto `main` → `pnpm verify` + that slice's e2e → ff. |
@@ -67,5 +67,5 @@ Slices 4, 5, 7, 8 run at once after slice 3 (details and combined waves: `docs/s
 
 ## What stays sequential
 
-- Slices outside Group B (S → 1 → 2 → 3 → Group B → 6 → 9). The spikes S1–S3 are independent and run as one parallel wave.
+- Slices outside Group B (S → 1 → 2 → 3 → Group B → 9). The spikes S1–S3 are independent and run as one parallel wave.
 - Integration (always one merge at a time) and each slice's verification.

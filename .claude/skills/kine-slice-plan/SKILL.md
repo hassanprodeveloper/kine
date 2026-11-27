@@ -23,6 +23,6 @@ Output: `docs/plans/slice-<N>.md` (spikes: `docs/plans/slice-S.md` on branch `sl
 7. **Commit** the plan (and any spec changes from step 6): `docs(plan): plan slice <N> <name>`.
 8. Hand over to `kine-build-slice`.
 
-## Group B (slices 4, 5, 7, 8 together, DL-23)
+## Group B (slices 4, 5, 6, 7, 8 together, DL-23)
 
-Plan B.00 first (steps 2–7 for that one task: plan `docs/plans/slice-B.md`, branch `slice/B-schema`, merged to `main` by the normal build/verify flow). Then cut the four slice branches from `main` and run steps 2–6 per slice. Then write `docs/plans/group-B.md`: the combined waves from PLAN.md § Group B and an **ownership matrix** (rows = files, columns = combined waves, cells = owning task). Done additionally requires every matrix cell to hold at most one task. Commit each slice plan on its own branch and `group-B.md` on `main` (`docs(plan): plan group b`).
+Plan B.00 first (steps 2–7 for that one task: plan `docs/plans/slice-B.md`, branch `slice/B-schema`, merged to `main` by the normal build/verify flow). Then cut the five slice branches from `main` and run steps 2–6 per slice. Then write `docs/plans/group-B.md`: the combined waves from PLAN.md § Group B (authoritative over per-slice wave tables) and an **ownership matrix** (rows = files, columns = combined waves, cells = owning task). Done additionally requires every matrix cell to hold at most one task. Commit each slice plan on its own branch and `group-B.md` on `main` (`docs(plan): plan group b`).

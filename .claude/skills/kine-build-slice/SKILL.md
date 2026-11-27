@@ -33,7 +33,7 @@ An answer that matters to later tasks lives in `## Answers & rulings`; every lat
 
 ## Group B
 
-Run `docs/plans/group-B.md`'s combined waves instead of one slice's waves: each step above applies across all four slices at once (one dispatch round, one questions round, `Max parallel` group-wide). Each task's worktree is cut from, and integrates into, its own slice branch. A slice whose last task integrates goes to `kine-verify-slice` immediately while the others continue.
+Run `docs/plans/group-B.md`'s combined waves instead of one slice's waves: each step above applies across all Group B slices at once (one dispatch round, one questions round, `Max parallel` group-wide). Each task's worktree is cut from, and integrates into, its own slice branch. A slice whose last task integrates goes to `kine-verify-slice` immediately while the others continue.
 
 ## End
 

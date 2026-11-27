@@ -14,7 +14,7 @@ When two sources disagree, the higher one wins and you report the conflict. Code
 
 ## How work moves
 
-- Work happens in **task rows** inside **slices**, in `PLAN.md` order: one slice at a time, except Group B (slices 4, 5, 7, 8 concurrently, DL-23 — this project's exception to the global one-slice rule). The parent runs `kine-slice-plan` → `kine-build-slice` → `kine-verify-slice`; every builder runs `kine-task`.
+- Work happens in **task rows** inside **slices**, in `PLAN.md` order: one slice at a time, except Group B (slices 4, 5, 6, 7, 8 concurrently, DL-23 — this project's exception to the global one-slice rule). The parent runs `kine-slice-plan` → `kine-build-slice` → `kine-verify-slice`; every builder runs `kine-task`.
 - A slice is finished only after the `kine-verify-slice` skill produces a passing verification report.
 
 ## Agent team
