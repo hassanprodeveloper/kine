@@ -1,0 +1,35 @@
+{
+  "run": 1,
+  "format": "png",
+  "exitCode": 0,
+  "timedOut": false,
+  "elapsedMs": 9592,
+  "subtype": "success",
+  "isError": false,
+  "numTurns": 7,
+  "maxTurns": 6,
+  "total_cost_usd": 0.08,
+  "schemaValid": true,
+  "schemaErrors": [],
+  "readsOk": true,
+  "missingReads": [],
+  "verdict": "fail",
+  "issueCount": 2,
+  "offColourFrameFlagged": true,
+  "output": {
+    "verdict": "fail",
+    "issues": [
+      {
+        "type": "outfit",
+        "severity": "high",
+        "frame": "f65",
+        "note": "Jacket is blue, not the locked red jacket. It is red in f10, f35, f90 and on the sheet, so this is a continuity break."
+      },
+      {
+        "type": "face",
+        "severity": "low",
+        "note": "The character is a placeholder figure with a plain round head and no fox features. It matches the sheet, which is also a placeholder, so the frames are consistent but the face can't be checked as a fox."
+      }
+    ]
+  }
+}

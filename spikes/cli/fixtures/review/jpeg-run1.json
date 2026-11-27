@@ -1,0 +1,30 @@
+{
+  "run": 1,
+  "format": "jpeg",
+  "exitCode": 0,
+  "timedOut": false,
+  "elapsedMs": 9098,
+  "subtype": "success",
+  "isError": false,
+  "numTurns": 7,
+  "maxTurns": 6,
+  "total_cost_usd": 0.04,
+  "schemaValid": true,
+  "schemaErrors": [],
+  "readsOk": true,
+  "missingReads": [],
+  "verdict": "fail",
+  "issueCount": 1,
+  "offColourFrameFlagged": true,
+  "output": {
+    "verdict": "fail",
+    "issues": [
+      {
+        "type": "outfit",
+        "severity": "high",
+        "frame": "f65",
+        "note": "The jacket is blue in this frame. The character sheet and f10, f35 and f90 all show a red jacket, so this breaks continuity."
+      }
+    ]
+  }
+}
