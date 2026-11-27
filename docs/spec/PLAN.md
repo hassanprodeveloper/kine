@@ -1,16 +1,16 @@
 # Delivery plan — Kine V1
 
-Spikes first, then the PRD roadmap slices in order (1 → 9). Slice 10 (editor) is v1.1 and not planned here.
+Spikes first, then the PRD roadmap slices: 1 → 2 → 3 → **Group B (slices 4, 5, 7, 8 concurrently, DL-23)** → 6 → 9. Slice 10 (editor) is v1.1 and not planned here.
 
 ## Rules
 
 | Rule | Detail |
 |---|---|
-| Vertical slices | Each slice ends with a working end-to-end feature in the desktop app. One slice at a time. |
+| Vertical slices | Each slice ends with a working end-to-end feature in the desktop app. One slice at a time, except **Group B** (slices 4, 5, 7, 8 run concurrently, DL-23). |
 | Atomic tasks | Each task = one commit (Conventional Commits). `pnpm turbo run lint typecheck test build` green after every task; e2e green at slice end. |
 | Unfinished UI | Lands behind `settings.dev.flags.<flag>` until the slice's last task flips it on. Flags removed by the end of the slice. |
 | Definition of done (slice) | All tasks committed · `kine-verify-slice` report PASS in `docs/verification/slice-<N>.md` (gates, slice e2e on macOS + Windows CI, every acceptance line, drift, grounding) · open items of touched spec files updated · one Traject task logged. |
-| Parallelism | Tasks inside a slice run in **waves** (table under each slice): disjoint owned files, worktree per builder, integration one merge at a time in plan order. Slices themselves stay sequential. See `docs/process/parallel-work.md`. |
+| Parallelism | Tasks inside a slice run in **waves** (table under each slice): disjoint owned files, worktree per builder, integration one merge at a time in plan order. Slices stay sequential except Group B, which runs four slice branches at once on **combined waves** with cross-slice disjoint ownership. See `docs/process/parallel-work.md`. |
 | Agent workflow | Parent (Opus) plans with `kine-slice-plan`, builds with `kine-build-slice` (Sonnet `kine-builder` per task), verifies with `kine-verify-slice` (Opus `kine-verifier`). See `docs/process/README.md`. |
 | Task IDs | `S1.3` (spike), `1.07` (slice.task). Files are paths from repo root; `core/` = `packages/core/src/`, `schema/` = `packages/schema/src/`, `desk/` = `apps/desktop/src/`. |
 
@@ -34,10 +34,18 @@ flowchart LR
   SL5 --> SL9
   SL8 --> SL9
   SL9 --> REL([v1.0 release]):::crit
+  subgraph GB[Group B — concurrent after slice 3]
+    SL4
+    SL5
+    SL7
+    SL8
+  end
   classDef crit fill:#fde2e2,stroke:#c0392b,stroke-width:2px
 ```
 
-**Critical path:** S1 ∥ S2 ∥ S3 → 1 → 2 → 3 → 6 → 9 → release. Slices 4, 5, 7, 8 have slack but are still built in roadmap order (one slice at a time); their dependencies above show what they need, not when they run.
+**Critical path:** S1 ∥ S2 ∥ S3 → 1 → 2 → 3 → 6 → 9 → release.
+
+**Run order:** S → 1 → 2 → 3 → **Group B** (4 ∥ 5 ∥ 7 ∥ 8) → 6 → 9. Group B starts when slice 3 is verified, because 5 and 7 need it (4 and 8 need only slice 1). Each Group B slice keeps its own branch, plan, verification report and Traject entry.
 
 | Slice | Hard dependencies (spec) | Unblocks |
 |---|---|---|
@@ -221,6 +229,34 @@ Critical chain: 1.01 → 1.04 → 1.17 → 1.19 → 1.20 → 1.22 → 1.23 → 1
 | 3 | 3.08, 3.14, 3.15, 3.20 |  |
 | 4 | 3.16, 3.17, 3.21 |  |
 | 5 | 3.22 | Slice e2e |
+
+## Group B — slices 4, 5, 7, 8 (concurrent, DL-23)
+
+| Item | Decision |
+|---|---|
+| Start | After slice 3 is verified and merged. Four branches cut from that `main`: `slice/04-mov-export`, `slice/05-voices`, `slice/07-skills`, `slice/08-idea`. |
+| Plans | One plan per slice (`docs/plans/slice-4.md` …) plus `docs/plans/group-B.md` with the combined waves and the cross-slice ownership check. |
+| Ownership | **Owns** sets are disjoint across all tasks of a combined wave, not only within a slice. Group-wide DB changes are made once, by task B.00. |
+| Builders | Max parallel 4 across the group (plan header can lower it). |
+| Integration | Each task integrates into its own slice branch (rebase → ff → `pnpm verify`), one merge at a time group-wide. |
+| Verification | `kine-verify-slice` per slice as soon as that slice's tasks are done; the others keep building. |
+| Merge to main | In order of PASS: rebase the slice branch onto `main`, re-run `pnpm verify` + that slice's e2e, fast-forward. A conflict here = an ownership miss; the slice's builder resolves it, then a scoped re-verify. |
+
+| ID | Goal | Files | Acceptance | Test | Commit |
+|---|---|---|---|---|---|
+| B.00 | Group B schema in one migration | `core/**/schema*.ts`, `migrations/{app,project}/*` | Every table/column slices 4, 5, 7, 8 need that does not exist yet (e.g. `export_job`, `dialogue_line` if absent, `skill_version`, `project_skill_version`, `skill_use`) added in one migration per DB; list derived by `kine-slice-plan` from [02](02-domain-model.md) | migration fixture test (previous version → migrate → zod-validate) | `feat(core): add group b schema` |
+
+**Combined waves** (B.00 lands on `main` first, before the four slice branches are cut):
+
+| Wave | Slice 4 | Slice 5 | Slice 7 | Slice 8 | Notes |
+|---|---|---|---|---|---|
+| G0 | — | — | — | — | B.00 alone |
+| G1 | 4.01, 4.03, 4.04, 4.05, 4.07, 4.08 | 5.01, 5.02 | 7.01 | 8.01 | 10 tasks; no DB-schema owner (B.00 did it) |
+| G2 | 4.02, 4.06 | 5.03, 5.04 | 7.02, 7.03, 7.04, 7.06, 7.07 | 8.02, 8.03 | 11 tasks; overlay additions (5.04) and form additions (4.02) go through per-component files discovered by convention (DL-22) |
+| G3 | 4.09 (e2e) | 5.05 (e2e) | 7.05 | 8.04 (e2e) | Slices 4, 5, 8 go to verification after G3 |
+| G4 | — | — | 7.08 (e2e) | — | Slice 7 to verification |
+
+Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.03 audio refs, 7.05 skills), detail overlay (4.02, 5.04), `core/domain/refs.ts` (5.03 only), settings screens (7.02 skills manager vs 4.07 storage tool — separate folders), shared Seedance adapter (5.03 only).
 
 ## Slice 4 — MOV and export
 
