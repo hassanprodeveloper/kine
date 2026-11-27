@@ -50,6 +50,7 @@ This spec turns the PRD into buildable decisions. Where it differs from the PRD,
 | DL-19 | Button name | "Create videos" everywhere. | "Generate videos" |
 | DL-20 | Skills on sheets | Skill picker arrives with slice 7; earlier slices have an editable prompt only. | — |
 | DL-21 | LLM backends | LLM work runs through a **pluggable backend layer** ([08](08-llm-backends.md)). V1 builds one backend, `claude-cli`: the creator's own Claude **subscription** via their CLI, chosen for creators' budgets (flat plan, no per-token API bill). Anthropic API key, Codex CLI, OpenAI-compatible APIs and local models are designed-for backends added later without changing steps, canvas, schema or engine. In V1, API-key users can still run through their own CLI (`inheritAuthEnv`). | PRD "user's own Claude Code CLI" (generalized) |
+| DL-22 | Parallel-friendly layout | Code is laid out so tasks rarely share an edit point: one file per command handler (`core/commands/<namespace>/<verb>.ts`), query, LLM step, model manifest, canvas node component and migration owner; registries discover them by convention (generated index or `import.meta.glob`) instead of hand-edited central lists. Remaining barrel files hold only `export … from` lines and merge by union (`.gitattributes`). Dependencies and root configs are added by the parent in wave-prep commits. Apps honour `KINE_USER_DATA` for isolated parallel e2e runs. Process: `docs/process/parallel-work.md`. | 01 "one handler file per command namespace" |
 
 ## PRD issues found (all resolved above or in a file's open items)
 

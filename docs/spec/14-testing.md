@@ -82,7 +82,7 @@ Fake `claude` executable (`tooling/fake-claude`, Node script; `.cmd` shim on Win
 | Launch | `_electron.launch({ args: [appPath], env })` from `playwright`; experimental, Electron ≥ v21. https://playwright.dev/docs/api/class-electron |
 | Build | Test build with `EnableNodeCliInspectArguments` fuse **on** (launch times out if off, same page); release build keeps it off ([15](15-build-release.md)) |
 | Fakes | Local fake provider HTTP server (base-URL override honored **only** when `KINE_TEST_MODE=1` compiled into test build) + fake `claude` |
-| Isolation | Fresh `userData` and projects root per test |
+| Isolation | Fresh `userData` and projects root per test via `KINE_USER_DATA` (also what keeps parallel builder worktrees apart, DL-22); no fixed ports |
 
 | Scenario | Slice |
 |---|---|

@@ -65,7 +65,8 @@ kine/
       src/
         app/              app.db, registry, settings
         project/          open/close, lock, migrations
-        commands/         one handler file per command namespace
+        commands/         <namespace>/<verb>.ts — one file per command, auto-registered (DL-22)
+        queries/          <name>.ts — one file per query, auto-registered
         events/           event log, seq, batching
         domain/           pure rules: state machines, locking, chaining, preflight
         providers/        <provider>/client.ts, <provider>/models/*.ts, adapters
