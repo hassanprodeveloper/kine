@@ -7,3 +7,4 @@ export * from "./settings";
 export * from "./events";
 export * from "./manifest";
 export * from "./llm";
+export * from "./client";
