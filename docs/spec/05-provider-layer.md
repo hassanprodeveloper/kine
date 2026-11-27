@@ -191,6 +191,10 @@ ModelManifest = z.object({
     refs: z.object({ images: z.number(), videos: z.number(), audios: z.number(),
                      audio: z.object({ minSec: z.number(), maxSec: z.number(), totalMaxSec: z.number(),
                                        maxBytes: z.number(), formats: z.array(z.string()) }).optional(), // audio-ref limits (DL-07; added 2026-11-28)
+                     video: z.object({ minSec: z.number(), maxSec: z.number(), totalMaxSec: z.number(),
+                                       maxBytes: z.number() }).optional(),          // per-clip video-ref limits (06 SE-5; added 2026-11-28, Q-1-66)
+                     image: z.object({ minRatio: z.number(), maxRatio: z.number(), minSidePx: z.number(),
+                                       maxSidePx: z.number(), maxBytes: z.number().optional() }).optional(), // per-image limits (06 SE-8; Q-1-66)
                      elements: z.number(), total: z.number().nullable(),
                      imageMaxBytes: z.number(), requestMaxBytes: z.number().nullable(), // null = not documented (unverified[])
                      videoTransport: z.enum(['url_or_asset','data_uri','none']),
