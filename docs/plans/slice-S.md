@@ -198,6 +198,9 @@ Answers from the parent (2026-11-27; no question remains OPEN):
 - Q-S-14 [A] (finding of Task S2.1) `--max-turns` (08 §4) is absent from `claude --help` 2.1.330, so the 08 §1 capability probe would mark 2.1.330 `outdated`.
   → S2.3 must run the §4 flag set with `--max-turns` and record whether it is accepted as a hidden flag; S2.6 proposes the spec delta (probe handling of unlisted flags) for the parent's kine-spec-change. Source: docs/spikes/S2.md, fixture `missing-flags-2.1.330.json`. Applies to: S2.3, S2.6.
 
+- Q-S-15 [B] (raised by reviews of Tasks S1.5/S1.7) The refs-source evidence helpers (`refsSource`/`refsEvidence` in `lib.ts`, S1.5) are not wired into `seedream.ts`'s refs-probe manifest, and `seedream.ts` is not in S1.6's Owns.
+  → Task S1.6 additionally owns `spikes/byteplus/seedream.ts` (S1 track is sequential, no clash) and wires `refsLimit.source`/`strength` there; it also makes `assets.ts register` reuse a saved `groupId` instead of creating a new group on every rerun. Source: parent ruling 2026-11-27. Applies to: S1.6. Cost if wrong: none (spike code).
+
 ## Tasks
 
 ### Task S1.1 — Seedance 2.5 create/get/list/delete round trip with a real key
@@ -325,7 +328,7 @@ Answers from the parent (2026-11-27; no question remains OPEN):
 - **Exact values:** trusted-output route per `05-provider-layer.md:336` "(c) rely on the 'trusted output' route, where Seedance accepts unedited outputs of the same account's Seedance 2.x/Seedream 5.0 within 30 days" (https://docs.byteplus.com/en/docs/modelark/seedance-portrait-asset-guide); probe = Seedance 480p/4 s with the S1.7 cartoon-fox PNG as a base64 data URI image ref, role `reference_image` (Q-S-2: yes; 1 Seedance task at the PL-4 re-run, NOT RUN in Phase 0). Error to watch: 400 `Input*SensitiveContentDetected.PrivacyInformation` → `real_person_detected` (`05-provider-layer.md:88`).
 - **Interfaces:** `assets.ts trusted-output` subcommand; `reconcile.ts evaluate-all` (existing).
 - **Depends on:** S1.5.
-- **Owns:** `spikes/byteplus/assets.ts`, `spikes/byteplus/fixtures/**`, `docs/spikes/S1.md`, `docs/spec/05-provider-layer.md`, `docs/spec/06-model-manifests.md`, `docs/spec/07-generation-tracker.md`.
+- **Owns:** `spikes/byteplus/assets.ts`, `spikes/byteplus/fixtures/**`, `docs/spikes/S1.md`, `docs/spec/05-provider-layer.md`, `docs/spec/06-model-manifests.md`, `docs/spec/07-generation-tracker.md`. Also `spikes/byteplus/seedream.ts` (Q-S-15).
 - **Needs deps:** none.
 - **Steps:**
   - Write the `trusted-output` subcommand (dry-run body recorded); live probe NOT RUN in Phase 0 (budget line kept for the PL-4 re-run, Q-S-2). `reconcile.ts evaluate-all` is NOT RUN (no tasks exist); re-run command recorded.
