@@ -227,8 +227,12 @@ ParamSpec = { key: string; type: 'enum'|'int'|'number'|'bool'|'string';
               label: string; help?: string; default: unknown;
               options?: Array<{ value: string|number; label: string }>; min?: number; max?: number; step?: number;
               providerField: string;          // JSON path in payload, e.g. 'settings.resolution'
-              showWhen?: Cond; group?: 'basic'|'advanced'; projectDefaultKey?: string }
+              showWhen?: Cond; group?: 'basic'|'advanced'; projectDefaultKey?: string;
+              fixed?: boolean;                // 06 "fixed <value>": always sent as `default`, never shown or user-editable
+              hidden?: boolean }              // 06 "hidden": set by the engine (e.g. `draft` from take kind), never shown
 ```
+
+`fixed` and `hidden` params are not rendered by the form; `fixed` values are sent verbatim, `hidden` values come from the engine. Per-file reference limits (clip durations, byte sizes, pixel ranges: 06 SE-5/SE-6/SE-8) are numbers in `refs.*` and are enforced by the adapter's `validate()`; the rules DSL checks counts and params only. Advisory behaviour that is not a param check (06 SE-9 "character without identity → ref omitted + PF-ID-1") belongs to reference assembly and pre-flight (slice 2), not to `rules`.
 
 - The form renders **only** `manifest.params` (DL-07). Shared settings (aspect ratio, resolution, duration) appear only when the model declares them, and only with that model's options.
 - When a shot switches models, values the new model rejects are dropped. The form marks the dropped fields ("not supported by X") and never carries them over silently.
