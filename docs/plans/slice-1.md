@@ -5,7 +5,9 @@
      "### Task <id>" so superpowers' task-brief script can extract them. -->
 
 Spec: `docs/spec/README.md` (decision log) + files cited per task. PLAN rows: `docs/spec/PLAN.md` § Slice 1, rows 1.06–1.36 (`docs/spec/PLAN.md:125-156`) and waves 3–11 (`:158-172`). Rows 1.01–1.05 were unit **F** (`docs/plans/slice-F.md`, verified `docs/verification/slice-F.md`).
-Branch: `slice/01-thin-path` · Base: `9093a53311a5c106d0c5d4388a2cc99802154d7b` (`main` at planning) · Max parallel: 3 (K-5 answered)
+Branch: `slice/01-thin-path` · Base: `1bf8164` (`main` at Phase 2 start, 2026-11-28; planned at `9093a53`) · Max parallel: 3 (K-5 answered)
+
+**Refresh 2026-11-28 (parent, class B):** `main` gained only spike fixes and spec/plan docs since planning (`9093a53..1bf8164`); every Owns/Files path and Consumed contract re-checked against `main` (no slice-1 code existed; files to edit exist: `apps/desktop/src/main/{index,security,env.d}.ts`, `preload/index.ts`, `renderer/{App,main}.tsx`, `packages/{core,schema}/src/index.ts`, `packages/core/test/boundaries.test.ts`, `packages/core/vitest.config.ts`). GATE-S2: S2.5 and S2.7 **passed** 2026-11-28 (`17866f0`, `1bf8164`; `--resume` + unknown-session error VERIFIED, 08 C-6), so only S2.4 120-min runs 4–5 remain gated. GATE-WIN-MEDIA step (1) done in `1a124f7`. better-sqlite3: 13.2.0 not yet 14 days old at prep time (2026-11-27T20:50Z < 2026-11-28T09:20Z) → 13.1.1.
 Task branches / worktrees: `task/01/<id>` at `.worktrees/01-<id>` (`scripts/guard.sh:56-58` strips leading zeros, so G8 reads `docs/plans/slice-1.md`).
 
 ## Goal
