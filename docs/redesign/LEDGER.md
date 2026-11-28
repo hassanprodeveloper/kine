@@ -44,7 +44,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T10d | building (Sonnet) | B1 | | | 1 |
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
 | S2-T10b | done | B1 | V1 PASS | 20fbf27 | 1 |
-| S2-T16 | attempt 2 FAIL (pre-approval sluglines not bold, A-18); attempt 3 building (Sonnet, last allowed) | B3 | V3 FAIL | dc3d01e (wt) | 3 |
+| S2-T16 | done (attempt 3; live node region pending S2-T10c) | B3 | V4 PASS | 7d802ae, ec26435, e9f926b | 3 |
 | S2-T19 | verify FAIL (zoom region 4.07%: live fixture opens at 38%); fix building (Sonnet) | B3 | V2 FAIL | 9a876ec (wt) | 3 |
 | S3-T01 | done | B1 | V1 PASS | 60d302e | 1 |
 | S3-T05 | done | B1 | V1 PASS | 7850948 | 1 |
@@ -121,3 +121,5 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 **Amendment 3 APPROVED** (review 3: 0 blockers, 0 majors, 5 minors). Under the speed rule the planner applies the minors with no re-review. S2-T10c started.
 - 2026-11-29 Amendment 3 final: the planner applied the 5 minors (no re-review, speed rule). The plan and reviews are committed. S2-T10d (split app-launching specs and gate them behind `KINE_LIVE_APP=1`) started.
 - 2026-11-29 **Owner rule: "also skip the playwright tests in verifications".** No Playwright test specs run at all (no `pnpm behavior`, no `pnpm e2e`, no fixture specs) in verifiers or builders. Verification = code review + `pnpm verify` (lint, typecheck, vitest, build, guards) + design lints + visual diffs (`shot.mjs`/`diff.mjs`/`regions.sh`, kept because they are the only design-match check; drop them if the owner says so). Builders may still write or update specs so they typecheck.
+- 2026-11-29 **Owner rule: "also skip build in verification step".** Verifiers run `pnpm turbo run lint typecheck test && bash scripts/guard.sh` (lint includes the design lints) plus visual diffs and code review. No `pnpm verify` and no build in verification. Builders still run `pnpm verify`.
+- 2026-11-29 **Scope (owner):** "all these are only for this session only". The speed rules (no e2e, no Playwright specs, no build in verification, cached verify, batching, no re-review for minors) apply to this orchestration session only. They are not project policy; any later session starts from the plan's own gates.
