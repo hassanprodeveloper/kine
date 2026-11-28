@@ -76,7 +76,7 @@ The canvas and Home numbers equal the ones in `H/MIGRATION.md:237-238`. `scene-r
 | `canvas-app-view` | 1440×900 | 8.14 % (105480 px) | 0.40 % (5185 px) |
 | `scene-review` | 1440×1640 | 6.85 % (161691 px) | 3.29 % (77737 px) |
 
-Each live screen rendered with no console or page errors: 9 React Flow nodes (Script, Scenes, four Sheets, three Shots), no alert. The live numbers are high because the live canvas is not reworked yet (expected, PLAN.final S1-T03).
+Each live screen rendered with no console or page errors: 9 React Flow nodes (Script, Scenes, four Sheets, three Shots), no alert. The four Sheet nodes are in the DOM but fall outside the `canvas-full-pipeline` frame (`docs/redesign/verification/S1-T03.md:39`), which is part of the high number. The live numbers are high because the live canvas is not reworked yet (expected, PLAN.final S1-T03).
 
 ## Static region diffs (S1-T04)
 
