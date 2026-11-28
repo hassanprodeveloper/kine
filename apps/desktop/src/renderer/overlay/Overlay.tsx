@@ -1,0 +1,309 @@
+// Take detail overlay (13 §6, thin-path subset): the player (proxy ⇄ original), the final prompt, model, provider, settings, timing,
+// provider job id, the file's display path + Reveal, and the attempts history with errors. One data source: `take.detail`.
+// It is lazy-loaded (13 §8). No path, URL or key ever reaches here: media is `app-media://` by asset id (03 §7), Reveal is a command.
+import { useEffect, useRef, useState, type KeyboardEvent, type Ref } from 'react';
+import { FolderOpen, Loader, TriangleAlert, X } from 'lucide-react';
+import type { TakeDetailResult } from '@kine/schema';
+import { getKine } from '../kine';
+import { useKine } from '../store';
+import { Badge, Button, EmptyState, IconButton, SectionHeader, type BadgeTone } from '../ui';
+import styles from './Overlay.module.css';
+
+const ICON = { size: 16, strokeWidth: 1.5 } as const;
+
+export type Variant = 'proxy' | 'original';
+
+/** `app-media://p/<projectId>/<assetId>?v=<variant>` (03 §7). */
+export const mediaUrl = (projectId: string, assetId: string, variant: Variant): string => `app-media://p/${projectId}/${assetId}?v=${variant}`;
+
+/** `1.5 s`, `42 s`, `2 min 5 s`. */
+export function formatDuration(ms: number): string {
+  if (ms < 10_000) return `${(Math.max(ms, 0) / 1000).toFixed(1)} s`;
+  const s = Math.round(ms / 1000);
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
+}
+
+const stamp = (ms: number): string => new Date(ms).toLocaleString();
+
+/** Submitted = the last attempt that was submitted; finished = the take's; job id = the latest attempt that has one. */
+export function timingOf(d: Pick<TakeDetailResult, 'take' | 'attempts'>): { submittedAt: number | null; finishedAt: number | null; durationMs: number | null; providerJobId: string | null } {
+  const sent = [...d.attempts].reverse().find((a) => a.submittedAt !== null);
+  const submittedAt = sent?.submittedAt ?? null;
+  const finishedAt = d.take.finishedAt;
+  return {
+    submittedAt,
+    finishedAt,
+    durationMs: submittedAt !== null && finishedAt !== null ? finishedAt - submittedAt : null,
+    providerJobId: [...d.attempts].reverse().find((a) => a.providerJobId !== null)?.providerJobId ?? null,
+  };
+}
+
+export const toneForState = (state: string): BadgeTone =>
+  state === 'ready' ? 'success' : state === 'failed' || state === 'lost' ? 'danger' : state === 'paused' || state === 'unknown' ? 'warning' : state === 'cancelled' || state === 'waiting' ? 'neutral' : 'accent';
+
+const FOCUSABLE = 'button:not(:disabled), video[controls], [href], input:not(:disabled), [tabindex]:not([tabindex="-1"])';
+
+/** `aria-modal` focus trap: Tab and Shift+Tab cycle inside the dialog and never reach the canvas behind it. */
+export function trapTab(e: KeyboardEvent<HTMLElement>): void {
+  if (e.key !== 'Tab') return;
+  const items = [...e.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (first === undefined || last === undefined) {
+    e.preventDefault();
+    return;
+  }
+  const at = document.activeElement;
+  if (e.shiftKey && (at === first || at === e.currentTarget)) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && at === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
+export interface OverlayViewProps {
+  projectId: string;
+  detail: TakeDetailResult;
+  variant: Variant;
+  onVariant(v: Variant): void;
+  onClose(): void;
+  onReveal(): void;
+  revealBusy: boolean;
+  revealError: string | null;
+  /** Called by the player when its metadata is loaded (keeps the playhead across a proxy ⇄ original switch). */
+  videoRef?: Ref<HTMLVideoElement>;
+  onLoaded?(): void;
+}
+
+export function OverlayView({ projectId, detail, variant, onVariant, onClose, onReveal, revealBusy, revealError, videoRef, onLoaded }: OverlayViewProps) {
+  const { take, request, media, attempts } = detail;
+  const time = timingOf(detail);
+  const settings = Object.entries(request.settings);
+  return (
+    <div className={styles['backdrop']} role="dialog" aria-modal="true" aria-label={`Take ${take.number} detail`} data-testid="take-overlay" tabIndex={-1} onKeyDown={trapTab}>
+      <header className={styles['header']}>
+        <h2 className={styles['heading']}>{`Take ${take.number}`}</h2>
+        <Badge tone={toneForState(take.status)}>{take.status}</Badge>
+        <span className={styles['hint']}>Esc to close</span>
+        <IconButton icon={<X {...ICON} />} label="Close" onClick={onClose} />
+      </header>
+      <div className={styles['body']}>
+        <section className={styles['stage']} aria-label="Player">
+          <div className={styles['player']}>
+            {media === null ? (
+              <EmptyState icon={<TriangleAlert {...ICON} />} title="No video yet" subtitle={`This take is ${take.status}.`} />
+            ) : media.kind === 'image' ? (
+              <img className={styles['media']} key={variant} src={mediaUrl(projectId, media.assetId, variant)} alt={`Take ${take.number}`} />
+            ) : (
+              <video className={styles['media']} key={variant} ref={videoRef} src={mediaUrl(projectId, media.assetId, variant)} controls preload="metadata" onLoadedMetadata={onLoaded} data-variant={variant} aria-label={`Take ${take.number} player`} />
+            )}
+          </div>
+          {media !== null ? (
+            <div className={styles['variants']} role="group" aria-label="Playback source">
+              <Button aria-pressed={variant === 'proxy'} disabled={!media.hasProxy} onClick={() => onVariant('proxy')}>
+                Proxy
+              </Button>
+              <Button aria-pressed={variant === 'original'} onClick={() => onVariant('original')}>
+                Original
+              </Button>
+              <span className={styles['note']}>{media.hasProxy ? 'Proxy is the small preview copy; Original is the file as generated.' : 'No proxy for this take: Original plays.'}</span>
+            </div>
+          ) : null}
+        </section>
+
+        <aside className={styles['panel']} aria-label="Details">
+          <div className={styles['section']}>
+            <SectionHeader>Prompt</SectionHeader>
+            <pre className={styles['prompt']}>{request.prompt === '' ? 'No prompt' : request.prompt}</pre>
+          </div>
+
+          <div className={styles['section']}>
+            <SectionHeader>Model</SectionHeader>
+            <dl className={styles['facts']}>
+              <dt>Model</dt>
+              <dd>{take.modelId ?? 'Unknown'}</dd>
+              <dt>Provider</dt>
+              <dd>{take.provider ?? 'Unknown'}</dd>
+              <dt>Kind</dt>
+              <dd>{take.kind}</dd>
+              {request.durationSec !== null ? (
+                <>
+                  <dt>Length</dt>
+                  <dd>{`${request.durationSec} s`}</dd>
+                </>
+              ) : null}
+              {settings.map(([k, v]) => (
+                <Setting key={k} name={k} value={v} />
+              ))}
+            </dl>
+          </div>
+
+          <div className={styles['section']}>
+            <SectionHeader>Timing</SectionHeader>
+            <dl className={styles['facts']}>
+              <dt>Submitted</dt>
+              <dd>{time.submittedAt === null ? 'Not yet' : stamp(time.submittedAt)}</dd>
+              <dt>Finished</dt>
+              <dd>{time.finishedAt === null ? 'Not yet' : stamp(time.finishedAt)}</dd>
+              <dt>Duration</dt>
+              <dd>{time.durationMs === null ? 'Not yet' : formatDuration(time.durationMs)}</dd>
+              <dt>Job ID</dt>
+              <dd className={styles['mono']} data-testid="provider-job-id">
+                {time.providerJobId ?? 'Not assigned'}
+              </dd>
+              {detail.usage !== null
+                ? Object.entries(detail.usage).map(([k, v]) => <Setting key={`usage-${k}`} name={`Usage ${k}`} value={v} />)
+                : null}
+            </dl>
+          </div>
+
+          <div className={styles['section']}>
+            <SectionHeader>File</SectionHeader>
+            <div className={styles['location']}>
+              <span className={styles['mono']} data-testid="file-location">
+                {detail.file?.displayPath ?? 'Not saved yet'}
+              </span>
+              <Button disabled={media === null || revealBusy} onClick={onReveal}>
+                <FolderOpen {...ICON} />
+                Reveal
+              </Button>
+            </div>
+            {revealError !== null ? (
+              <div className={styles['alert']} role="alert">
+                <Badge tone="danger">{revealError}</Badge>
+              </div>
+            ) : null}
+          </div>
+
+          <div className={styles['section']}>
+            <SectionHeader>{`Attempts (${attempts.length})`}</SectionHeader>
+            <ol className={styles['attempts']} data-testid="attempts">
+              {attempts.map((a) => (
+                <li key={a.id} className={styles['attempt']} data-testid="attempt">
+                  <div className={styles['attemptHead']}>
+                    <span>{`Attempt ${a.number}`}</span>
+                    <Badge tone={toneForState(a.state)}>{a.state}</Badge>
+                    <span className={styles['attemptMeta']}>{a.trigger === 'user' ? 'by you' : a.trigger.replace('_', ' ')}</span>
+                  </div>
+                  <span className={styles['attemptMeta']}>{`Started ${stamp(a.createdAt)}`}</span>
+                  {a.error !== null ? (
+                    <span className={styles['error']} data-testid="attempt-error">{`${a.error.code}: ${a.error.message} (${stamp(a.error.at)})`}</span>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function Setting({ name, value }: { name: string; value: unknown }) {
+  return (
+    <>
+      <dt>{name}</dt>
+      <dd>{typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : JSON.stringify(value)}</dd>
+    </>
+  );
+}
+
+export interface OverlayProps {
+  projectId: string;
+  takeId: string;
+  onClose(): void;
+}
+
+/** The overlay of one take: loads `take.detail` and reloads when the take's attempts change on the project stream. */
+export default function Overlay({ projectId, takeId, onClose }: OverlayProps) {
+  // The take mirrors every attempt transition (status, finished_at, output), so a retry or a finished download refreshes the view
+  // without scanning the attempts map.
+  const live = useKine((s) => {
+    const take = s.entities['takes']?.[takeId] as { status?: string; finished_at?: number | null; output_asset_id?: string | null } | undefined;
+    return `${take?.status}|${take?.finished_at}|${take?.output_asset_id}`;
+  });
+  const [detail, setDetail] = useState<TakeDetailResult | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [variant, setVariant] = useState<Variant>('proxy');
+  const [revealBusy, setRevealBusy] = useState(false);
+  const [revealError, setRevealError] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const video = useRef<HTMLVideoElement | null>(null);
+  const resume = useRef(0);
+
+  useEffect(() => {
+    let active = true;
+    setLoadError(null);
+    getKine()
+      .query('take.detail', { takeId }, `project:${projectId}`)
+      .then((d) => active && setDetail(d))
+      .catch((err: unknown) => active && setLoadError(err instanceof Error ? err.message : String(err)));
+    return () => void (active = false);
+  }, [projectId, takeId, live, attempt]);
+
+  // Keyboard focus moves into the overlay and returns to where it was on close.
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    root.current?.querySelector<HTMLElement>('[data-testid="take-overlay"]')?.focus();
+    return () => before?.focus?.();
+  }, []);
+
+  const hasProxy = detail?.media?.hasProxy ?? false;
+  const shown: Variant = variant === 'proxy' && !hasProxy ? 'original' : variant;
+
+  const reveal = (): void => {
+    const assetId = detail?.media?.assetId;
+    if (assetId === undefined) return;
+    setRevealBusy(true);
+    setRevealError(null);
+    getKine()
+      .command('media.reveal', { assetId }, `project:${projectId}`)
+      .catch((err: unknown) => setRevealError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setRevealBusy(false));
+  };
+
+  return (
+    <div ref={root}>
+      {detail !== null ? (
+        <OverlayView
+          projectId={projectId}
+          detail={detail}
+          variant={shown}
+          onVariant={(v) => {
+            resume.current = video.current?.currentTime ?? 0;
+            setVariant(v);
+          }}
+          onClose={onClose}
+          onReveal={reveal}
+          revealBusy={revealBusy}
+          revealError={revealError}
+          videoRef={video}
+          onLoaded={() => {
+            if (video.current !== null && resume.current > 0) video.current.currentTime = resume.current;
+            resume.current = 0;
+          }}
+        />
+      ) : (
+        <div className={styles['backdrop']} role="dialog" aria-modal="true" aria-label="Take detail" data-testid="take-overlay" tabIndex={-1} onKeyDown={trapTab}>
+          <header className={styles['header']}>
+            <h2 className={styles['heading']}>Take</h2>
+            <IconButton icon={<X {...ICON} />} label="Close" onClick={onClose} />
+          </header>
+          {loadError !== null ? (
+            <div className={styles['problem']} role="alert">
+              <EmptyState icon={<TriangleAlert {...ICON} />} title="Couldn't load the take" subtitle={loadError} />
+              <Button onClick={() => setAttempt((n) => n + 1)}>Retry</Button>
+            </div>
+          ) : (
+            <div className={styles['problem']}>
+              <EmptyState icon={<Loader {...ICON} />} title="Loading the take" />
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

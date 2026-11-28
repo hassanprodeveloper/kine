@@ -6,3 +6,4 @@ export * from "./project";
 export * from "./storage";
 export * from "./script";
 export * from "./scene";
+export * from "./take";

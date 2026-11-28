@@ -1,4 +1,4 @@
-import type { Page } from 'playwright';
+import type { ElectronApplication, Page } from 'playwright';
 
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
@@ -66,3 +66,15 @@ export async function countPortResets(page: Page): Promise<() => Promise<number>
   });
   return () => page.evaluate(() => (window as unknown as { __resets?: number }).__resets ?? 0);
 }
+
+/** Replaces main's `shell.showItemInFolder` with a recorder (test builds), so an e2e never opens a file manager. */
+export async function stubReveal(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ shell }) => {
+    const g = globalThis as unknown as { __revealed: string[] };
+    g.__revealed = [];
+    shell.showItemInFolder = (p: string) => void g.__revealed.push(p);
+  });
+}
+
+/** The absolute paths main was asked to reveal since `stubReveal`. */
+export const revealed = (app: ElectronApplication): Promise<string[]> => app.evaluate(() => (globalThis as unknown as { __revealed: string[] }).__revealed);
