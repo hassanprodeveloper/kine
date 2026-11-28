@@ -310,6 +310,11 @@ Open (class C, for `kine-researcher`; recommended default lets the build start):
   4. **Q-2-28 clarification.** The project `kv` value for `byteplus.assetGroupId` is JSON `{id, projectName}`, and a group is reused only for the same ProjectName (05:337).
   5. **Minors.** The `takeToken` sleep timer is tracked and cleared on close. `Name` values `kine-<id>` are marked as Kine choices.
   Cost if wrong: low.
+- Q-2-76 [B] (2.07 review)
+  1. `MAX_SHEET_UPLOAD_BYTES = 64 MiB` is a Kine safety bound, not a provider fact, and stays as it is.
+  2. When ffprobe is missing (dev builds), validation falls back to the header sniff. That is acceptable because packaged builds bundle ffmpeg (`electron-builder.yml`, spec 10:138).
+  3. **2.15 adds an upload e2e.** It launches with `KINE_TEST_SHEET_UPLOAD_PATH` (test builds only) and runs `sheet.upload`. It asserts that the take is ready, the file sits in the sheet folder, the card shows the take, and no absolute path appears in any renderer-visible event. 2.15 owns that spec.
+  Cost if wrong: low.
 ## Tasks
 
 ### Task 2.01 — Extract subjects
