@@ -1,33 +1,46 @@
 // Shots node (13 §4): the root-canvas entry of one scene's shots canvas (`canvas = scene:<id>`). It holds no shots itself;
-// "Open shots" shows the scene canvas (13 §3). `data = { id }` only (13 §8).
+// "Open shots" shows the scene canvas (13 §3). `data = { id }` only (13 §8). Drawn with the design's k-node frame (Node.md):
+// header (film icon, title, state badge), body, footer. The design's k-node--shots strip lives on the per-scene canvas
+// here (MIGRATION.md §2, §6), so this node takes the default node width, not the 828 px strip width.
+// C7: below 40% zoom it renders its header only.
 import { memo } from 'react';
-import type { Node, NodeProps } from '@xyflow/react';
-import { Clapperboard } from 'lucide-react';
+import { useViewportStore, type Node, type NodeProps } from '@xyflow/react';
+import { Icon } from '../shell/icons';
 import { openScene, useEntity } from '../store';
-import { Badge, Button, Panel } from '../ui';
+import { Badge, Button } from '../ui';
+import { LOD_ZOOM } from '../cards/GenerationCard';
 import { toneForState } from '../canvas/nodeTypes';
-import styles from './ShotsNode.module.css';
-
-const ICON = { size: 16, strokeWidth: 1.5 } as const;
 
 export interface ShotsNodeViewProps {
   state: string | undefined;
   slugline: string | null;
+  /** Below 40% zoom: header only (C7). */
+  lod?: boolean;
   onOpen(): void;
 }
 
-export function ShotsNodeView({ state, slugline, onOpen }: ShotsNodeViewProps) {
+export function ShotsNodeView({ state, slugline, lod = false, onOpen }: ShotsNodeViewProps) {
   return (
-    <Panel className={styles['node']} data-testid="shots-node">
-      <div className={styles['head']}>
-        <div className={styles['title']}>Shots</div>
+    <div className="k-node" data-testid="shots-node" data-lod={lod ? '' : undefined}>
+      <div className="k-node__head">
+        <span style={{ color: 'var(--text-secondary)' }}>
+          <Icon name="film" size={16} />
+        </span>
+        <span className="k-node__title">Shots</span>
         <Badge tone={toneForState(state)}>{state ?? ''}</Badge>
       </div>
-      <div className={styles['hint']}>{slugline === null || slugline.trim() === '' ? 'Untitled scene' : slugline}</div>
-      <Button variant="primary" className="nodrag" onClick={onOpen}>
-        <Clapperboard {...ICON} /> Open shots
-      </Button>
-    </Panel>
+      {lod ? null : (
+        <>
+          <div className="k-node__body">{slugline === null || slugline.trim() === '' ? 'Untitled scene' : slugline}</div>
+          <div className="k-node__foot">
+            <span className="k-spacer" />
+            <Button variant="primary" className="k-btn--sm nodrag" onClick={onOpen}>
+              Open shots
+            </Button>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -38,5 +51,6 @@ export default memo(function ShotsNode({ data }: NodeProps<ShotsFlowNode>) {
   const state = useEntity<{ state?: string }, string | undefined>('nodes', id, (n) => n?.state);
   const sceneId = useEntity<{ ref_id?: string | null }, string | null>('nodes', id, (n) => n?.ref_id ?? null);
   const slugline = useEntity<{ slugline?: string | null }, string | null>('scenes', sceneId ?? '', (s) => s?.slugline ?? null);
-  return <ShotsNodeView state={state} slugline={slugline} onOpen={() => sceneId !== null && openScene(sceneId)} />;
+  const lod = useViewportStore((s) => s.transform[2] < LOD_ZOOM);
+  return <ShotsNodeView state={state} slugline={slugline} lod={lod} onOpen={() => sceneId !== null && openScene(sceneId)} />;
 });

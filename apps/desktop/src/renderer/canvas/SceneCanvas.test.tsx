@@ -61,5 +61,12 @@ describe('shot card', () => {
     const html = renderToStaticMarkup(<ShotsNodeView state="ready" slugline="INT. ROOM" onOpen={() => undefined} />);
     expect(html).toContain('Open shots');
     expect(html).toContain('INT. ROOM');
+    expect(html).toMatch(/^<div class="k-node" data-testid="shots-node"><div class="k-node__head">/);
+  });
+  it('renders the shots node header only below 40% zoom (C7)', () => {
+    const html = renderToStaticMarkup(<ShotsNodeView state="ready" slugline="INT. ROOM" lod onOpen={() => undefined} />);
+    expect(html).toContain('k-node__title');
+    expect(html).not.toContain('INT. ROOM');
+    expect(html).not.toContain('Open shots');
   });
 });
