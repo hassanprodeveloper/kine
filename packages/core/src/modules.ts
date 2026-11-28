@@ -2,6 +2,8 @@
 // Providing modules augment EngineServices by declaration merging:
 //   declare module '../modules' { interface EngineServices { appDb: AppDb } }
 import type { HostPorts, Paths } from './host/ports';
+// Parent-owned service declarations (services.d.ts) must be visible wherever EngineServices is (Q-1-83).
+import type {} from './services';
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- augmented per providing module (Q-1-21)
 export interface EngineServices {}

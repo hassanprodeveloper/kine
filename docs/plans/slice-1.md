@@ -277,6 +277,9 @@ Phase 2 build rulings (parent, 2026-11-28):
 
 - Q-1-82 [B] (review of 1.10) Standing gate: whichever task first adds an engine/main logger must wire the 12 §5 redaction (key scrubber) before it logs any envelope, RPC params or provider body; reviewers check it. Applies to: every later task adding logging. Cost if wrong: none.
 
+- Q-1-83 [B] (parent, after merging 1.10) `apps/desktop` typecheck could not see service keys declared in core module files (`commandJournals` in `app-stream.module.ts`), because desktop compiles `engine.ts` without them. → Service keys the engine itself reads live in parent-owned `packages/core/src/services.d.ts`, which `modules.ts` pulls in with `import type {} from './services'`; providing modules may still re-declare the same type. Cost if wrong: none.
+- Q-1-84 [B] (parent, flaky gate) `apps/desktop/src/renderer/store/apply-frame.test.ts` "budget: 200 changed ids" times a single cold run (35 ms vs 20 ms limit under full `verify` load). → 1.09's builder lands `test(desktop): stabilise frame apply budget test`: warm-up runs, then the median of ≥ 7 runs against the 4 ms budget × 5 margin; the measured number still reported. Cost if wrong: none.
+
 Parent rulings on former open questions (2026-11-28):
 
 - Q-1-4 [B] (1.10, 1.13, 1.15b; PL-6) `shell.openExternal` allow-list = `https:` only, exact host match, only hosts the slice-1 UI links to, each taken from a spec URL: `code.claude.com` (08 sources, install docs), `claude.ai` (08 §2 install script URL), `docs.byteplus.com` (05/06 sources), `console.byteplus.com` only if a spec URL uses it (none in 05/06 today → omitted), `github.com`. Source: parent 2026-11-28. Cost if wrong: one list.
