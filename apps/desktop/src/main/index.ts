@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, MessageChannelMain, protocol, safeStorage, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, dialog, MessageChannelMain, protocol, safeStorage, screen, shell, utilityProcess } from 'electron';
 import {
   APP_HOST,
   APP_SCHEME,
@@ -15,6 +15,7 @@ import { handleMediaRequest, MEDIA_SCHEME } from './media-protocol';
 import { SecretVault } from './secret-vault';
 import { installTestHooks } from './test-hooks';
 import { resolveUserDataDir } from './user-data';
+import { loadWindowState, MIN_WINDOW_SIZE, type WindowStateFs, WindowStateSaver, windowStateFile } from './window-state';
 
 const userData = resolveUserDataDir(process.env);
 if (userData !== null) {
@@ -98,10 +99,22 @@ const hostRpc = new HostRpcServer(
 );
 if (gotLock) hostRpc.start();
 
+const windowStateFs: WindowStateFs = {
+  readFile: (p) => fs.readFileSync(p, 'utf8'),
+  writeFile: (p, data) => fs.writeFileSync(p, data),
+  rename: (from, to) => fs.renameSync(from, to),
+};
+
 function createWindow(): void {
+  // G8: minimum 1100 by 700; size and position are remembered in userData (KINE_USER_DATA honoured above).
+  const stateFile = windowStateFile(app.getPath('userData'));
+  const bounds = loadWindowState(windowStateFs, stateFile, screen.getAllDisplays().map((d) => d.bounds));
   const win = new BrowserWindow({
-    width: 1280,
-    height: 800,
+    ...bounds,
+    minWidth: MIN_WINDOW_SIZE.width,
+    minHeight: MIN_WINDOW_SIZE.height,
+    // Design handoff: 44px title bar drawn by the renderer; 12px lights centred, 14px from the left.
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 16 } } : {}),
     icon,
     webPreferences: {
       preload: path.join(import.meta.dirname, '../preload/index.cjs'),
@@ -113,6 +126,10 @@ function createWindow(): void {
       allowRunningInsecureContent: false,
     },
   });
+  const saver = new WindowStateSaver(windowStateFs, stateFile, () => win.getNormalBounds());
+  win.on('resize', () => saver.schedule());
+  win.on('move', () => saver.schedule());
+  win.on('close', () => saver.flush());
   applySecurityHandlers(win.webContents, devUrl);
   // 03 §6: one port per window, only to the app's own origin; again after every (re)load.
   win.webContents.on('did-finish-load', () => {
