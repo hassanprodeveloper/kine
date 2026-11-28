@@ -14,6 +14,7 @@ import { HostRpcServer } from './host-rpc';
 import { handleMediaRequest, MEDIA_SCHEME } from './media-protocol';
 import { SecretVault } from './secret-vault';
 import { installTestHooks } from './test-hooks';
+import { shouldHideWindow } from './test-window';
 import { resolveUserDataDir } from './user-data';
 import { loadWindowState, MIN_WINDOW_SIZE, type WindowStateFs, WindowStateSaver, windowStateFile } from './window-state';
 
@@ -105,12 +106,17 @@ const windowStateFs: WindowStateFs = {
   rename: (from, to) => fs.renameSync(from, to),
 };
 
+// Test builds never show or focus the window; KINE_SHOW_WINDOW=1 opts back in. Release builds are unaffected.
+const hideWindow = shouldHideWindow(__KINE_TEST_MODE__, process.env);
+
 function createWindow(): void {
   // G8: minimum 1100 by 700; size and position are remembered in userData (KINE_USER_DATA honoured above).
   const stateFile = windowStateFile(app.getPath('userData'));
   const bounds = loadWindowState(windowStateFs, stateFile, screen.getAllDisplays().map((d) => d.bounds));
   const win = new BrowserWindow({
     ...bounds,
+    // Hidden test window still paints (paintWhenInitiallyHidden defaults to true); nothing calls show()/focus().
+    ...(hideWindow ? { show: false } : {}),
     minWidth: MIN_WINDOW_SIZE.width,
     minHeight: MIN_WINDOW_SIZE.height,
     // Design handoff: 44px title bar drawn by the renderer; 12px lights centred, 14px from the left.
@@ -140,7 +146,7 @@ function createWindow(): void {
 
 app.on('second-instance', () => {
   const win = BrowserWindow.getAllWindows()[0];
-  if (win === undefined) return;
+  if (win === undefined || hideWindow) return;
   if (win.isMinimized()) win.restore();
   win.focus();
 });
@@ -149,6 +155,11 @@ void app.whenReady().then(() => {
   // A second instance on the same userData must not start an engine (it would touch app.db): it only quits.
   if (!gotLock) return;
   if (process.platform === 'darwin' && !app.isPackaged) app.dock?.setIcon(icon);
+  if (hideWindow && process.platform === 'darwin') {
+    // No Dock icon and no app activation, so a test launch cannot take focus from the user.
+    app.setActivationPolicy('accessory');
+    app.dock?.hide();
+  }
   registerAppProtocol();
   registerMediaProtocol();
   supervisor.start();

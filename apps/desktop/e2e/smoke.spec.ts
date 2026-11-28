@@ -35,6 +35,9 @@ test.afterEach(async () => {
 
 test('opens one window showing first-run onboarding at app://kine/index.html', async () => {
   expect(app.windows().length).toBe(1);
+  // Hidden-test-window rule: test builds never show or focus the window.
+  const visible = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.isVisible()));
+  expect(visible).toEqual([false]);
   await expect(page.locator('h1')).toHaveText('Welcome to Kine');
   expect(page.url()).toBe('app://kine/index.html');
 });
