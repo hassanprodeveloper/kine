@@ -14,7 +14,7 @@ const project = {
   settings: ProjectSnapshotProjectSchema.shape.settings.parse({}),
   style: ProjectSnapshotProjectSchema.shape.style.parse({}),
 };
-const snap = (lastSeq: number, nodes = [node('n1', 5)]) => ({ project, lastSeq, nodes, scenes: [], subjects: [], looks: [], identities: [], cards: [], takes: [], attempts: [], shotsCards: {} });
+const snap = (lastSeq: number, nodes = [node('n1', 5)]) => ({ project, lastSeq, nodes, scenes: [], subjects: [], looks: [], identities: [], cards: [], takes: [], attempts: [], shots: [], shotsCards: {} });
 
 function fakeClient(snaps: unknown[]) {
   const subs: { afterSeq: number | null; onFrame: (f: Frame) => void; onReset?: () => void; off: ReturnType<typeof vi.fn> }[] = [];
@@ -42,6 +42,17 @@ describe('seedFromSnapshot', () => {
   it('keeps the shotsCards map (W22) as its own slice', () => {
     const e = seedFromSnapshot(parseSnapshot({ ...snap(1), shotsCards: { s1: ['c2', 'c1'] } }));
     expect(e['shotsCards']).toEqual({ s1: ['c2', 'c1'] });
+  });
+  it('keys the shots section and the shot cards into the shots and cards slices (S2-T04d)', () => {
+    const shot = {
+      id: 'h1', scene_id: 'sc', order_key: 'a', folder_name: 'SH01', duration_sec: 5, model_id: null, settings: {}, spec: {},
+      prompt_override: 'p', chain_prev: false, stale_chain_at: null, status: 'draft_spec', approved_at: null,
+    };
+    const card = { id: 'c1', node_id: 'sn', kind: 'shot_video', look_id: null, shot_id: 'h1', selected_take_id: null, current_take_id: null, take_count: 0 };
+    const e = seedFromSnapshot(parseSnapshot({ ...snap(1), shots: [shot], cards: [card] }));
+    expect(e['shots']).toEqual({ h1: shot });
+    expect(e['cards']).toEqual({ c1: card });
+    expect(() => parseSnapshot({ ...snap(1), shots: undefined })).toThrow();
   });
 });
 

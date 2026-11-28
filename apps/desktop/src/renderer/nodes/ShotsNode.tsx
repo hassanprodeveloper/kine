@@ -2,14 +2,12 @@
 // the scene's video cards in script order (`order_key`) and a k-vlink between cards (chain glyph when chained). Each card is
 // the app's GenerationCard (k-vcard). Header: scene number and name, shot count and duration, status. Footer: approved count.
 // `data = { id }` only (13 §8). The card ids come from the project snapshot's `shotsCards` (S2-T04a) and from live
-// `card.upserted` / `shot.upserted` patches; the scene's card, take and attempt rows load through `scene.snapshot` when the node
-// mounts (the project snapshot carries sheet cards only). C7: below 40% zoom the node renders its header only.
-import { memo, useEffect } from 'react';
+// `card.upserted` / `shot.upserted` patches; the shot, card, take and attempt rows come with the project snapshot (S2-T04d) and
+// its live patches, so the node sends no query. C7: below 40% zoom the node renders its header only.
+import { memo } from 'react';
 import type { Node, NodeProps } from '@xyflow/react';
 import { useShallow } from 'zustand/react/shallow';
-import type { SceneSnapshotResult } from '@kine/schema';
-import { getKine } from '../kine';
-import { kineStore, useEntity, useKine, type KineState } from '../store';
+import { useEntity, useKine, type KineState } from '../store';
 import { GenerationCard, useLowZoom } from '../cards/GenerationCard';
 import type { BadgeSpec } from '../canvas/design/Badge';
 import { ShotsNodeView, type ShotsStripItem } from '../canvas/design/ShotsNodeView';
@@ -124,26 +122,6 @@ export function selectShotsSummary(s: Pick<KineState, 'entities'>, shotsNodeId: 
   };
 }
 
-type Rows = { id: string }[];
-const merge = (into: Record<string, unknown> | undefined, rows: Rows): Record<string, unknown> => {
-  const out = { ...into };
-  for (const row of rows) out[row.id] = { ...(out[row.id] as object | undefined), ...row };
-  return out;
-};
-
-/** Seeds a `scene.snapshot` into the entity slices (patches that arrived meanwhile are kept, snapshot fields win). */
-export function seedScene(snap: SceneSnapshotResult): void {
-  kineStore.setState((s) => ({
-    entities: {
-      ...s.entities,
-      shots: merge(s.entities['shots'], snap.shots),
-      cards: merge(s.entities['cards'], snap.cards),
-      takes: merge(s.entities['takes'], snap.takes),
-      attempts: merge(s.entities['attempts'], snap.attempts),
-    },
-  }));
-}
-
 /** One card of the strip: the shot's id row, prompt and duration around its GenerationCard. */
 const ShotCard = memo(function ShotCard({ cardId, lod }: { cardId: string; lod: boolean }) {
   const shotId = useEntity<CardRow, string>('cards', cardId, (c) => c?.shot_id ?? '');
@@ -157,11 +135,7 @@ type ShotsFlowNode = Node<{ id: string }>;
 
 export default memo(function ShotsNode({ data, selected }: NodeProps<ShotsFlowNode>) {
   const id = data.id;
-  const projectId = useKine((s) => s.ui.projectId);
   const state = useEntity<{ state?: string }, string | undefined>('nodes', id, (n) => n?.state);
-  const sceneId = useEntity<{ ref_id?: string | null }, string | null>('nodes', id, (n) => n?.ref_id ?? null);
-  // A stream reset re-seeds the slices without the scene's card rows: the project row is new then, so load again.
-  const projectRow = useKine((s) => s.entities['project']);
   const key = useKine((s) => shotsCardKey(s, id));
   const { title, sub, summary, allApproved } = useKine(useShallow((s: KineState) => selectShotsSummary(s, id, key)));
   const chainKey = useKine((s) =>
@@ -173,17 +147,6 @@ export default memo(function ShotsNode({ data, selected }: NodeProps<ShotsFlowNo
       .join(''),
   );
   const lod = useLowZoom(); // a flow node always renders inside React Flow
-
-  useEffect(() => {
-    if (projectId === null || sceneId === null) return;
-    let live = true;
-    getKine()
-      .query('scene.snapshot', { sceneId }, `project:${projectId}`)
-      .then((snap) => live && seedScene(snap))
-      // No design for a load error: the strip keeps what the stream already holds and each card shows its own state.
-      .catch(() => undefined);
-    return () => void (live = false);
-  }, [projectId, sceneId, projectRow]);
 
   const ids = key === '' ? [] : key.split(',');
   const items: ShotsStripItem[] = ids.map((cardId, i) => ({ key: cardId, chained: chainKey[i] === '1', card: <ShotCard cardId={cardId} lod={lod} /> }));

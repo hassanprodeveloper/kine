@@ -23,4 +23,15 @@ describe("slice-2 snapshot sections (Q-2-41, Q-2-42)", () => {
     const shape = (projectSnapshotSchema() as unknown as { shape: Record<string, unknown> }).shape;
     for (const k of ["subjects", "looks", "identities", "cards", "takes", "attempts"]) expect(shape[k], k).toBeDefined();
   });
+  it("registers the shots section (S2-T04d) with the scene.snapshot shot row shape", () => {
+    const s = snapshotSectionSchemas["shots"];
+    expect(s).toBeDefined();
+    expect((projectSnapshotSchema() as unknown as { shape: Record<string, unknown> }).shape["shots"]).toBeDefined();
+    const shot = {
+      id: "h", scene_id: "sc", order_key: "a", folder_name: "SH01", duration_sec: 5, model_id: null, settings: {}, spec: {},
+      prompt_override: null, chain_prev: false, stale_chain_at: null, status: "draft_spec", approved_at: null,
+    };
+    expect(s!.safeParse([shot]).success).toBe(true);
+    expect(s!.safeParse([{ ...shot, chain_prev: 0 }]).success).toBe(false);
+  });
 });

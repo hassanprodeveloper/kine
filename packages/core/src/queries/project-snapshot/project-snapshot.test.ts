@@ -1,19 +1,22 @@
-// project.snapshot contributors of slice 2 (Q-2-41, Q-2-42): subjects, looks, identities and the sheet cards/takes/attempts.
+// project.snapshot contributors of slice 2 (Q-2-41, Q-2-42): subjects, looks, identities and the sheet cards/takes/attempts;
+// the shot rows and shot cards/takes/attempts of every scene (S2-T04d, W22).
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { snapshotSectionSchemas } from '@kine/schema';
+import { projectSnapshotSchema, snapshotSectionSchemas } from '@kine/schema';
 import { runMigrations } from '../../db/migrate';
 import { openSqlite, type SqliteDb } from '../../db/sqlite';
 import { createLook, createSubjectWithDefaultLook, userFields } from '../../domain/subjects';
 import type { ProjectDb } from '../../project/db';
-import { buildContributors } from '../project-snapshot';
+import { buildContributors, query as projectSnapshot } from '../project-snapshot';
+import { query as sceneSnapshot } from '../scene-snapshot';
 import { contributor as attempts } from './attempts';
 import { contributor as cards } from './cards';
 import { contributor as identities } from './identities';
 import { contributor as looks } from './looks';
 import { contributor as nodes } from './nodes';
+import { contributor as shots } from './shots';
 import { contributor as subjects } from './subjects';
 import { contributor as takes } from './takes';
 
@@ -67,7 +70,7 @@ describe('slice-2 snapshot contributors', () => {
     expect(read(attempts)).toEqual([expect.objectContaining({ id: 'at', take_id: 'tk', state: 'ready' })]);
   });
 
-  it('leave shot cards and soft-deleted takes out', () => {
+  it('leave soft-deleted sheet takes and shot cards without a shot row out', () => {
     const a = createSubjectWithDefaultLook(tx(), ctx, { kind: 'character', name: 'Ali', fields: userFields({}) });
     sqlite.exec(`INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('sn','shots','root','shots:s','ready','none',1,1);
       INSERT INTO card (id,node_id,kind,shot_id) VALUES ('shotcard','sn','shot_video','h');
@@ -83,5 +86,62 @@ describe('slice-2 snapshot contributors', () => {
     sqlite.prepare('UPDATE subject SET deleted_at = 1 WHERE id = ?').run(b.subjectId);
     expect((nodes.read(db) as { id: string }[]).map((n) => n.id)).toEqual([a.nodeId]);
     expect(sqlite.prepare('SELECT COUNT(*) AS c FROM node').get()).toEqual({ c: 2 });
+  });
+});
+
+describe('shot rows in the project snapshot (S2-T04d, W22)', () => {
+  // A fake handler context: the open project is this test database.
+  const qctx = () =>
+    ({ projectId: 'p', now: 10, engine: { get: () => ({ current: () => ({ db, events: { store: { lastSeq: () => 0 } } }) }) } }) as never;
+  const take = (id: string, card: string, n: number, at: number, deleted: number | null = null) =>
+    `INSERT INTO take (id,card_id,number,kind,request_json,status,created_at,deleted_at) VALUES ('${id}','${card}',${n},'draft','{"secret":"x"}','ready',${at},${deleted ?? 'NULL'});`;
+  const attempt = (id: string, takeId: string, at: number) =>
+    `INSERT INTO attempt (id,take_id,number,trigger,state,created_at) VALUES ('${id}','${takeId}',1,'user','ready',${at});`;
+  /** One sheet card, a scene with two shots (one soft-deleted card, one soft-deleted take) and a second scene with one shot. */
+  const seed = (): string => {
+    const a = createSubjectWithDefaultLook(tx(), ctx, { kind: 'character', name: 'Ali', fields: userFields({}) });
+    sqlite.exec(`INSERT INTO project (id,name,slug,schema_version,created_at,updated_at) VALUES ('p','P','p',1,1,1);
+      INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('sn','shots','root','shots:sc','ready','none',1,1);
+      INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('sn2','shots','root','shots:sc2','ready','none',1,1);
+      INSERT INTO scene (id,order_key,folder_name,shots_node_id) VALUES ('sc','a','S01','sn');
+      INSERT INTO scene (id,order_key,folder_name,shots_node_id) VALUES ('sc2','b','S02','sn2');
+      INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json,settings_json,chain_prev) VALUES ('h2','sc','b','SH02',10,'{"a":1}','{"r":"720p"}',1);
+      INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json,prompt_override) VALUES ('h1','sc','a','SH01',5,'{}','first');
+      INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES ('hx','sc2','a','SH01',4,'{}');
+      INSERT INTO card (id,node_id,kind,shot_id) VALUES ('c1','sn','shot_video','h1');
+      INSERT INTO card (id,node_id,kind,shot_id,deleted_at) VALUES ('cgone','sn','shot_video','h2',3);
+      INSERT INTO card (id,node_id,kind,shot_id) VALUES ('c2','sn','shot_video','h2');
+      INSERT INTO card (id,node_id,kind,shot_id) VALUES ('cx','sn2','shot_video','hx');
+      ${take('t1', 'c1', 1, 2)} ${take('tdel', 'c1', 2, 3, 4)} ${take('t2', 'c2', 1, 4)} ${take('tg', 'cgone', 1, 1)} ${take('tx', 'cx', 1, 1)}
+      ${attempt('a1', 't1', 2)} ${attempt('adel', 'tdel', 3)} ${attempt('ag', 'tg', 1)} ${attempt('ax', 'tx', 1)}
+      ${take('st', a.cardId, 1, 1)} ${attempt('sa', 'st', 1)}`);
+    return a.cardId;
+  };
+
+  it('has a registered section schema and is empty on a new project', () => {
+    expect(shots.key).toBe('shots');
+    expect(snapshotSectionSchemas['shots']).toBeDefined();
+    expect(shots.read(db)).toEqual([]);
+  });
+
+  it('holds exactly the rows scene.snapshot returns for each scene, after the unchanged sheet rows, and parses', async () => {
+    const sheetCardId = seed();
+    type Rows = Record<string, { id: string }[]>;
+    const snap = (await projectSnapshot.handle(qctx(), {})) as unknown as Rows;
+    expect(projectSnapshotSchema().safeParse(snap).success).toBe(true);
+    const scene = async (sceneId: string) => (await sceneSnapshot.handle(qctx(), { sceneId })) as unknown as Rows;
+    const [sc, sc2] = [await scene('sc'), await scene('sc2')];
+    const sheet: Record<string, string[]> = { shots: [], cards: [sheetCardId], takes: ['st'], attempts: ['sa'] };
+    for (const k of ['shots', 'cards', 'takes', 'attempts']) {
+      expect(snap[k]!.slice(0, sheet[k]!.length).map((r) => r.id), k).toEqual(sheet[k]);
+      expect(snap[k]!.slice(sheet[k]!.length), k).toEqual([...sc[k]!, ...sc2[k]!]);
+    }
+    expect(snap['shots']!.map((r) => r.id)).toEqual(['h1', 'h2', 'hx']);
+    expect(snap['shots']![1]).toMatchObject({ settings: { r: '720p' }, spec: { a: 1 }, chain_prev: true });
+    // The soft-deleted card is out; its take and attempt stay (as in scene.snapshot); the soft-deleted take and its attempt are out.
+    expect(snap['cards']!.map((r) => r.id)).toEqual([sheetCardId, 'c1', 'c2', 'cx']);
+    expect(snap['takes']!.map((r) => r.id)).toEqual(['st', 'tg', 't1', 't2', 'tx']);
+    expect(snap['attempts']!.map((r) => r.id)).toEqual(['sa', 'ag', 'a1', 'ax']);
+    expect(JSON.stringify(snap['takes'])).not.toContain('secret');
   });
 });

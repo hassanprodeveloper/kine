@@ -8,3 +8,4 @@ export * from "./cards";
 export * from "./takes";
 export * from "./attempts";
 export * from "./shots-cards";
+export * from "./shots";

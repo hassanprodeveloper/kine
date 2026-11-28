@@ -4,7 +4,7 @@ import { defineSnapshotSections } from "./map";
 
 declare module "./map" {
   interface ProjectSnapshotSections {
-    /** Sheet-card section of the root canvas (Q-2-42); scene cards keep loading through `scene.snapshot`. */
+    /** Sheet cards of the root canvas (Q-2-42), then the shot cards of every scene (S2-T04d, W22). */
     takes: z.output<typeof TakeSnapshotSchema>[];
   }
 }

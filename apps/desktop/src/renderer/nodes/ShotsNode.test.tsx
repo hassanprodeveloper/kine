@@ -1,10 +1,17 @@
 // Shots node on the root canvas (W22, S2-T04b): the strip of the scene's video cards in shot order.
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { ReactFlowProvider, type Node, type NodeProps } from '@xyflow/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ProjectSnapshotProjectSchema } from '@kine/schema';
+import type { KineClient } from '@kine/schema/client';
 import { GenerationCard } from '../cards/GenerationCard';
 import { ShotsNodeView } from '../canvas/design/ShotsNodeView';
 import { kineStore } from '../store';
-import { formatDuration, seedScene, selectShotsSummary, shotsCardKey } from './ShotsNode';
+import { connectProjectStream, parseSnapshot, seedFromSnapshot } from '../store/project-stream';
+import ShotsNode, { formatDuration, selectShotsSummary, shotsCardKey } from './ShotsNode';
+
+const query = vi.hoisted(() => vi.fn());
+vi.mock('../kine', () => ({ getKine: () => ({ query, command: vi.fn(), subscribe: vi.fn() }) }));
 
 const NODE = 'shots-1';
 const base = () => ({
@@ -47,11 +54,6 @@ describe('Shots node strip (W22)', () => {
     expect(formatDuration(0)).toBe('0:00');
   });
 
-  it('seeds a scene snapshot without dropping other rows', () => {
-    seedScene({ nodes: [], shots: [{ id: 'hz', scene_id: 'sc1' }], cards: [], takes: [], attempts: [] } as never);
-    expect(Object.keys(kineStore.getState().entities['shots']!).sort()).toEqual(['h0', 'h1', 'hx', 'hz']);
-  });
-
   it('renders the cards in order in the horizontally scrolling k-vstrip, a chain glyph before a chained card', () => {
     const ids = shotsCardKey(kineStore.getState(), NODE).split(',');
     const html = renderToStaticMarkup(
@@ -75,5 +77,82 @@ describe('Shots node strip (W22)', () => {
     const html = renderToStaticMarkup(<ShotsNodeView title="S02 · INT. ROOM" sub="0 shots · 0:00" badge={{ tone: 'neutral', icon: null, label: 'Ready' }} cards={[]} items={[]} summary="0 of 0 approved" lod />);
     expect(html).toContain('k-node__title');
     expect(html).not.toContain('k-vstrip');
+  });
+});
+
+// S2-T04d: the strip reads the shot, card, take and attempt rows that `seedFromSnapshot` fills from `project.snapshot`.
+describe('Shots node on a project-snapshot store (S2-T04d)', () => {
+  const PID = '01JZZZZZZZZZZZZZZZZZZZZZZZ';
+  const shot = (id: string, order: string, folder: string, prompt: string, sec: number) => ({
+    id, scene_id: 'sc1', order_key: order, folder_name: folder, duration_sec: sec, model_id: null, settings: {}, spec: {},
+    prompt_override: prompt, chain_prev: false, stale_chain_at: null, status: 'draft_spec', approved_at: null,
+  });
+  const card = (id: string, shotId: string, takeId: string | null) => ({
+    id, node_id: NODE, kind: 'shot_video', look_id: null, shot_id: shotId, selected_take_id: null, current_take_id: takeId, take_count: takeId === null ? 0 : 1,
+  });
+  const snapshot = (lastSeq: number) => ({
+    project: {
+      id: PID, name: 'P', slug: 'p', schema_version: 1, script_locked_version_id: null, paused_reason: null, created_at: 1, updated_at: 1,
+      settings: ProjectSnapshotProjectSchema.shape.settings.parse({}), style: ProjectSnapshotProjectSchema.shape.style.parse({}),
+    },
+    lastSeq,
+    nodes: [{ id: NODE, type: 'shots', canvas: 'root', ref_id: 'sc1', idem_key: 'shots:sc1', state: 'ready', state_reason: null, approval: 'none', x: 0, y: 0, created_at: 1, updated_at: 1 }],
+    scenes: [{ id: 'sc1', order_key: 'a', folder_name: 'S01', slugline: 'INT. ROOM', summary: null, location_subject_id: null, est_duration_sec: null, style_override: null, approved_at: null, shots_node_id: NODE, autopilot: null }],
+    subjects: [], looks: [], identities: [],
+    shots: [shot('h0', 'a', 'SH01', 'first prompt', 10), shot('h1', 'b', 'SH02', 'second prompt', 5)],
+    cards: [card('c0', 'h0', 't0'), card('c1', 'h1', null)],
+    takes: [{ id: 't0', card_id: 'c0', number: 1, variant_index: 0, kind: 'draft', parent_take_id: null, model_id: null, provider: null, status: 'ready', output_asset_id: null, approved_at: null, created_at: 1, finished_at: 2 }],
+    attempts: [{ id: 'a0', take_id: 't0', number: 1, trigger: 'user', state: 'ready', pause_reason: null, auto_retry_count: 0, next_retry_at: null, created_at: 1, submitted_at: 1, finished_at: 2 }],
+    shotsCards: { [NODE]: ['c0', 'c1'] },
+  });
+  /** Server rendering reads the store's initial state (as canvas.test.tsx does), so it mirrors the live store for one render. */
+  const render = (): string => {
+    const initial = kineStore.getInitialState().entities;
+    const saved = { ...initial };
+    Object.assign(initial, kineStore.getState().entities);
+    try {
+      return renderToStaticMarkup(
+        <ReactFlowProvider>
+          <ShotsNode {...({ id: NODE, data: { id: NODE }, selected: false } as unknown as NodeProps<Node<{ id: string }>>)} />
+        </ReactFlowProvider>,
+      );
+    } finally {
+      for (const k of Object.keys(initial)) delete initial[k];
+      Object.assign(initial, saved);
+    }
+  };
+  const expectStrip = (html: string): void => {
+    expect([...html.matchAll(/data-card-id="([^"]+)"/g)].map((m) => m[1])).toEqual(['c0', 'c1']);
+    expect([...html.matchAll(/<span class="k-vcard__id">([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(['SH01', 'SH02']);
+    expect([...html.matchAll(/<div class="k-vcard__prompt">([^<]+)<\/div>/g)].map((m) => m[1])).toEqual(['first prompt', 'second prompt']);
+    expect(html).toContain('<span class="k-pill k-pill--l">10 s</span>');
+    expect(html).toContain('2 shots · 0:15');
+  };
+  beforeEach(() => {
+    query.mockReset();
+    kineStore.setState({ entities: seedFromSnapshot(parseSnapshot(snapshot(1))) });
+  });
+
+  it('renders each card\'s folder, prompt and duration from the seeded store and sends no query', () => {
+    expectStrip(render());
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('shows the same cards after a stream.reset re-seed', async () => {
+    const resets: (() => void)[] = [];
+    const snaps = [snapshot(1), snapshot(9)];
+    const client = {
+      query: vi.fn(async () => snaps.shift()),
+      command: vi.fn(),
+      subscribe: (_s: string, _a: number | null, _f: unknown, onReset?: () => void) => (onReset && resets.push(onReset), () => undefined),
+    } as unknown as KineClient;
+    const conn = connectProjectStream(client, kineStore, PID);
+    await conn.ready;
+    expectStrip(render());
+    resets[0]!();
+    await vi.waitFor(() => expect(kineStore.getState().streams[`project:${PID}`]).toBe(9));
+    expectStrip(render());
+    expect(query).not.toHaveBeenCalled();
+    conn.dispose();
   });
 });
