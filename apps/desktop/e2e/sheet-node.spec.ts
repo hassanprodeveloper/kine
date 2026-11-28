@@ -119,6 +119,13 @@ test('sheet node: hidden while the flag is off; one node per subject, fields and
   await expect(node.locator('[data-missing="true"]')).toHaveCount(4);
   await expect(node.locator('[data-missing="false"]')).toHaveCount(1);
 
+  // W8 (S2-T03) stacks Sheet i at y = 150 + i * (SHEET_NODE_H + 24), SHEET_NODE_H being the approved node's height.
+  // Until S2-T17 replaces this body (fields form, look rows), the node is taller than that, so the next sheet covers
+  // Esme's lower half. Select Esme first, as a user would: React Flow raises the selected node above the others.
+  await node.getByText('Esme', { exact: true }).click();
+  await expect(page.locator('.react-flow__node-sheet.selected')).toHaveCount(1);
+  await expect(page.locator('.react-flow__node-sheet.selected').getByTestId('sheet-node')).toContainText('Esme');
+
   // Edit a field: the command round-trips and the mark goes away.
   await node.getByLabel('Age range').fill('late 20s');
   await node.getByRole('button', { name: 'Save fields' }).click();
