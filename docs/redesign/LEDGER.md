@@ -37,7 +37,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T04b | done | B1 | V1 PASS | c80234e | 1 |
 | S2-T04c | done | B2 | V2 PASS | 0271f3d | 2 |
 | S2-T04d | done | B1 | V1 PASS | ad590e8 | 1 |
-| S2-T04e | verifying (rerun, with hotfix) | B1 | V2 | 7fa6e14 (wt) | 1 |
+| S2-T04e | verify FAIL (parity test weakened: 4 mutants pass); fix building (Sonnet) | B2 (fix) | V2 FAIL | 7fa6e14 (wt) | 2 |
 | S2-T10 | verify FAIL: live title bar 2.58% (second project tab in the reference); plan gap, needs a mask ruling | B1 | V1 FAIL | 615f9ee (wt) | 1 |
 | S2-T10b | verifying (with the S2-T10 re-judge) | B1 | V1 | 4bbec14 (wt, on hotfix + 615f9ee) | 1 |
 | S2-T16 | verify FAIL (invented Open toggle; pre-approval preview changed; plan gap on live node crops); fix building (Sonnet) + amendment 3 | B2 (fix) | V2 FAIL | 16cc87b (wt) | 2 |
