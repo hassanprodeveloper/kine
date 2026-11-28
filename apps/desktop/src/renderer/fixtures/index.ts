@@ -9,6 +9,7 @@ export const FIXTURES: Record<string, () => Promise<{ default: ComponentType }>>
   'scene-approved': () => import('./ScenePanelFixture').then((m) => ({ default: m.SceneApproved })),
   'ui-dialog': () => import('../ui/fixtures/DialogFixture'),
   'home-a-history': () => import('./HomeAHistory'),
+  'home-a-empty': () => import('./HomeAEmpty'),
 };
 
 /** `?fixture=<name>` from the current URL, or null. */
