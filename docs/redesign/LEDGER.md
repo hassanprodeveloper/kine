@@ -40,7 +40,8 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T04e | done | B2 | V3 PASS | bf82999 | 2 |
 | S2-T05a | done | B1 | V1 PASS | 2c50fc0 | 1 |
 | S2-T05 | building (Sonnet; owner consent given) | B1 | | | 1 |
-| S2-T10c | building (Sonnet, amendment 3) | B1 | | | 1 |
+| S2-T10c | building (Sonnet, amendment 3; on top of S2-T19's region change) | B1 | | | 1 |
+| S2-T10d | building (Sonnet) | B1 | | | 1 |
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
 | S2-T10b | done | B1 | V1 PASS | 20fbf27 | 1 |
 | S2-T16 | attempt 2 FAIL (pre-approval sluglines not bold, A-18); attempt 3 building (Sonnet, last allowed) | B3 | V3 FAIL | dc3d01e (wt) | 3 |
@@ -118,3 +119,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 Grounding for S2-T05a: better-sqlite3 docs (https://github.com/WiseLibs/better-sqlite3/blob/master/docs/api.md, Properties): ".open -> boolean - Whether the database connection is currently open." (checked 2026-11-29, master branch). That it applies to v13.1.1 is UNVERIFIED (not checked against the v13 tag); the S2-T05a unit tests exercise the property directly against the installed v13.1.1.
 - 2026-11-29 S2-T05a verifier note: deleting `-wal`/`-shm` and the callers' `sqlite.open` guard are not test-pinned (mutations survive). Non-blocking; recorded for the S2 slice verifier.
 - 2026-11-29 **Amendment 3 APPROVED** (review 3: 0 blockers, 0 majors, 5 minors). Under the speed rule the planner applies the minors with no re-review. S2-T10c started.
+- 2026-11-29 Amendment 3 final: the planner applied the 5 minors (no re-review, speed rule). The plan and reviews are committed. S2-T10d (split app-launching specs and gate them behind `KINE_LIVE_APP=1`) started.
