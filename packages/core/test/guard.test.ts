@@ -37,14 +37,14 @@ describe('guard G10 pattern (scripts/guard.sh)', () => {
     expect(g10Hits('packages/core/test/fixtures/boundaries/raw-hex.tsx')).toContain('#ff00aa');
   });
 
-  it('excludes tokens.css (the only place colours are defined)', () => {
+  it('renderer styles hold no colour literal; colours live in the design tokens.css (DL-48)', () => {
     const r = spawnSync(
       'bash',
       ['-c', `grep -rnE --include='*.css' --exclude='tokens.css' -- '#[0-9a-fA-F]{3,8}\\b' apps/desktop/src/renderer/styles`],
       { cwd: repoRoot, encoding: 'utf8' },
     );
     expect(r.stdout).toBe('');
-    expect(g10Hits('apps/desktop/src/renderer/styles/tokens.css')).toContain('#1c1d1c');
+    expect(g10Hits('docs/kine-system-design-handoff/design/tokens/tokens.css')).toContain('#121212');
   });
 });
 
