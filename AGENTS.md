@@ -4,13 +4,16 @@ Kine is an open-source Electron desktop AI film studio (script → shots → exp
 
 ## Sources of truth (in priority order)
 
+0. **For UI, workflow and behavior:** `docs/kine-system-design-handoff/` (read-only), in this order: `design/reference/*.html` → `design/components/bundle.css` + `design/tokens/tokens.css` → `design/docs/behavior-and-motion.md` + `design/docs/workflow-requirements.md` → other handoff docs → PNGs (verification only). A DL that disagrees is amended through `kine-spec-change` (DL-49).
 1. `docs/spec/README.md` **decision log** (DL-xx) — overrides everything below it.
 2. `docs/spec/*.md` — the technical spec. Each file ends with its own Open items.
 3. `docs/spec/PLAN.md` — the **task row** you are executing (goal, files, acceptance, test, commit).
-4. `docs/PRD.md` — product intent; consult when the spec is silent.
+4. `docs/PRD.md` — product intent; consult when the spec is silent. For the canvas workflow the PRD defers to `docs/kine-system-design-handoff/design/docs/workflow-requirements.md`.
 5. The repo itself (`package.json` scripts, configs, code) — for anything the spec delegates to code.
 
 When two sources disagree, the higher one wins and you report the conflict. Code never silently decides a question the spec answers.
+
+The redesign runs from `docs/kine-system-design-handoff/PROMPT-2-canvas-and-home.md`, with its analysis, ledger and plan in `docs/redesign/` (`PLAN.final.md`).
 
 ## How work moves
 
@@ -48,7 +51,7 @@ The `superpowers` plugin is enabled for this project. Use its skills with these 
 | `writing-plans` | Replaced by `kine-plan-all` + `kine-slice-plan` (same `### Task <id>` heading format) |
 | `using-git-worktrees` | The slice branch `slice/<NN>-<name>` is the workspace; a worktree is optional |
 | `dispatching-parallel-agents` | Parallel builders within a wave (own worktree, disjoint owned files) per `docs/process/parallel-work.md`; parallel research and reviews |
-- Every task ends in one Conventional Commit, with the build green (`pnpm verify` once it exists; until then the commands in the task row) and `bash scripts/guard.sh` passing. Commits carry no AI attribution; `.githooks/commit-msg` enforces both (`git config core.hooksPath .githooks`).
+- Every task ends in one Conventional Commit, with the build green (`pnpm verify` once it exists; until then the commands in the task row) and `bash scripts/guard.sh` passing. UI tasks also pass `shot.mjs` + `diff.mjs` ≤ 2 %, `lint-tokens.mjs`, `lint-motion.mjs`, one behavior test per ID. Commits carry no AI attribution; `.githooks/commit-msg` enforces both (`git config core.hooksPath .githooks`).
 - Ideas outside the current task row go to `PLAN.md` → Open items (the **parking lot**), then you continue the task as written.
 
 ## Grounding (no invented facts)
