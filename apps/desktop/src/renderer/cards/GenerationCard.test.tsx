@@ -1,7 +1,7 @@
 import { shallow } from 'zustand/shallow';
 import { describe, expect, it } from 'vitest';
 import { applyFrame, createKineStore } from '../store';
-import { badgeFor, formatElapsed, latestAttemptId, selectCardView, toneForAttempt, type CardView } from './GenerationCard';
+import { badgeFor, formatElapsed, latestAttemptId, posterAssetId, selectCardView, toneForAttempt, type CardView } from './GenerationCard';
 
 const view = (over: Partial<CardView> = {}): CardView => ({
   projectId: 'p1', takeId: 't1', state: '', attemptId: 'a1', pauseReason: '', errorMessage: '', submittedAt: null,
@@ -117,5 +117,20 @@ describe('card view selection', () => {
     const c2 = selectCardView(store.getState(), 'c2');
     applyFrame(store, { stream: 'project:p1' as never, fromSeq: 0, toSeq: 0, events: [{ type: 'download.progress', entityId: 'as1', data: { assetId: 'as1', bytesDone: 1, bytesTotal: 2 } } as never] });
     expect(shallow(c2, selectCardView(store.getState(), 'c2'))).toBe(true);
+  });
+});
+
+describe('poster asset', () => {
+  it('is known only once ready: a pending poster 404s, so the img must be re-keyed by the ready event', () => {
+    const store = createKineStore();
+    const poster = (state: string) => ({ type: 'asset.updated', entityId: 'p1', data: { kind: 'image', role: 'poster', parent_asset_id: 'as1', state } }) as never;
+    applyFrame(store, { stream: 'project:p1' as never, fromSeq: 1, toSeq: 1, events: [poster('pending')] });
+    expect(posterAssetId(store.getState().entities['assets'], 'as1')).toBe('');
+    applyFrame(store, { stream: 'project:p1' as never, fromSeq: 2, toSeq: 2, events: [poster('ready')] });
+    expect(posterAssetId(store.getState().entities['assets'], 'as1')).toBe('p1');
+    applyFrame(store, { stream: 'project:p1' as never, fromSeq: 3, toSeq: 3, events: [poster('deleted')] });
+    expect(posterAssetId(store.getState().entities['assets'], 'as1')).toBe('');
+    expect(posterAssetId(undefined, 'as1')).toBe('');
+    expect(posterAssetId(store.getState().entities['assets'], '')).toBe('');
   });
 });

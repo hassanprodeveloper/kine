@@ -61,15 +61,18 @@ export function latestAttemptId(attempts: Record<string, unknown> | undefined, t
 
 const posterByParent = new WeakMap<object, Map<string, string>>();
 
-/** The derived poster asset of a video asset, by one index per `assets` map; '' while none is known. */
+/**
+ * The derived poster asset of a video asset, by one index per `assets` map; '' until a poster is `ready`. A `pending` poster
+ * row is announced first, but `app-media://` serves only ready assets (404 before), so only the ready event may re-key the img.
+ */
 export function posterAssetId(assets: Record<string, unknown> | undefined, parentId: string): string {
   if (assets === undefined || parentId === '') return '';
   let index = posterByParent.get(assets);
   if (index === undefined) {
     index = new Map();
     for (const [id, a] of Object.entries(assets)) {
-      const { role, parent_asset_id } = a as { role?: string; parent_asset_id?: string | null };
-      if (role === 'poster' && typeof parent_asset_id === 'string') index.set(parent_asset_id, id);
+      const { role, parent_asset_id, state } = a as { role?: string; parent_asset_id?: string | null; state?: string };
+      if (role === 'poster' && state === 'ready' && typeof parent_asset_id === 'string') index.set(parent_asset_id, id);
     }
     posterByParent.set(assets, index);
   }
@@ -224,6 +227,8 @@ export const GenerationCard = memo(function GenerationCard({ cardId }: { cardId:
     if (!playable) stop();
   }, [playable, stop]);
 
+  // Also run on a move inside the card: a pointer that was already resting here when the card became ready (it was not
+  // playable at its enter) still counts as hovering. Idempotent while a timer runs or the player is up.
   const onEnter = (): void => {
     if (!playable || timer.current !== null || playing) return;
     timer.current = setTimeout(() => {
@@ -274,11 +279,13 @@ export const GenerationCard = memo(function GenerationCard({ cardId }: { cardId:
     <div
       className={cls}
       data-testid="generation-card"
+      data-card-id={cardId}
       data-state={v.state === '' ? 'none' : v.state}
       tabIndex={0}
       role="group"
       aria-label="Shot video"
       onMouseEnter={onEnter}
+      onMouseMove={onEnter}
       onMouseLeave={stop}
       onDoubleClick={(e) => void (!inButton(e.target) && open())}
       onKeyDown={onKeyDown}

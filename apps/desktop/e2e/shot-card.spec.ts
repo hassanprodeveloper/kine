@@ -239,17 +239,26 @@ test('at most 4 players with 5 hovered cards, and one attempt update re-renders 
   await expect(cards).toHaveCount(5);
   await expect(cards.first()).toHaveAttribute('data-state', 'ready');
 
-  // One pointer cannot rest on five cards, so the enter events are dispatched without a leave in between.
-  for (let i = 0; i < 5; i++) {
-    await cards.nth(i).dispatchEvent('mouseover');
-    await page.waitForTimeout(300);
+  // The real pointer still rests where the last click left it, which can be over a seeded card and would hover it for real
+  // (root cause of a flake: that card then held the oldest slot). Park it over the sidebar first, and hold no video.
+  await page.mouse.move(1, 1);
+  await expect(page.locator('video')).toHaveCount(0);
+
+  // One pointer cannot rest on five cards, so the enter events are dispatched without a leave in between. Each card is
+  // waited for before the next is hovered, so the slot order is exactly 0..4.
+  const byId = (i: number) => page.locator(`[data-card-id="seed-c${i}"]`);
+  for (let i = 0; i < 4; i++) {
+    await byId(i).dispatchEvent('mouseover');
+    await expect(byId(i).locator('video')).toHaveCount(1);
   }
-  await expect(page.locator('[data-testid="generation-card"] video')).toHaveCount(4);
-  // The oldest hovered card (the first) lost its player.
-  await expect(cards.nth(0).locator('video')).toHaveCount(0);
-  await expect(cards.nth(4).locator('video')).toHaveCount(1);
+  await expect(page.locator('video')).toHaveCount(4);
+  await byId(4).dispatchEvent('mouseover');
+  await expect(byId(4).locator('video')).toHaveCount(1);
+  // Five hovered, four players: the least recently used one (the first hovered) lost its player.
+  await expect(byId(0).locator('video')).toHaveCount(0);
+  await expect(page.locator('video')).toHaveCount(4);
   await page.screenshot({ path: SHOT('shot-card-player-cap.png') });
-  for (let i = 0; i < 5; i++) await cards.nth(i).dispatchEvent('mouseout');
+  for (let i = 0; i < 5; i++) await byId(i).dispatchEvent('mouseout');
   await expect(page.locator('video')).toHaveCount(0);
 
   // One attempt update (as an `attempt.updated` patch lands: a new object for that id only).
@@ -302,4 +311,34 @@ test('Needs check: Resubmit asks to confirm ("This may charge twice"), Cancel ba
   await card.getByRole('button', { name: 'Abandon' }).click();
   await expect(card).toHaveAttribute('data-state', 'failed', { timeout: 15_000 });
   await expect(card.getByRole('button', { name: 'Retry' })).toBeVisible();
+});
+
+test('a card that turns ready under the resting pointer plays on the next pointer move (no fresh enter needed)', async () => {
+  await approvedProject();
+  await openSceneCanvas();
+  await seedReadyCards(1);
+  const card = page.locator('[data-card-id="seed-c0"]');
+  const setAttempt = (state: string) =>
+    page.evaluate((st) => {
+      type Store = { setState(f: (s: { entities: Record<string, Record<string, unknown>> }) => unknown): void };
+      (window as unknown as { __kineStore: Store }).__kineStore.setState((s) => ({
+        entities: { ...s.entities, attempts: { ...s.entities['attempts'], 'seed-at0': { ...(s.entities['attempts']!['seed-at0'] as object), state: st } } },
+      }));
+    }, state);
+  await setAttempt('generating');
+  await expect(card).toHaveAttribute('data-state', 'generating');
+
+  // The pointer rests on the card while it is still generating: a real enter, but nothing can play yet.
+  const box = (await card.boundingBox())!;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  await page.mouse.move(cx, cy);
+  await expect.poll(() => card.evaluate((e) => e.matches(':hover'))).toBe(true);
+  await setAttempt('ready');
+  await expect(card).toHaveAttribute('data-state', 'ready');
+  await expect(card.locator('video')).toHaveCount(0);
+
+  // Moving within the card (no leave, no enter) now starts the preview after the hover delay.
+  await page.mouse.move(cx + 4, cy + 4);
+  await expect(card.locator('video')).toHaveCount(1, { timeout: 5_000 });
 });
