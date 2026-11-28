@@ -1,6 +1,7 @@
 // `llm.setPath` (03 §3, Q-1-42, Q-1-103): store the override and announce it, then re-detect (core/llm/status.ts).
 import { LlmSetPathPayloadSchema, BackendStatusSchema } from '@kine/schema';
 import { defineCommand } from '../define';
+import { assertBackend } from './backend';
 
 export const command = defineCommand({
   type: 'llm.setPath',
@@ -8,6 +9,7 @@ export const command = defineCommand({
   result: BackendStatusSchema,
   stream: 'app',
   async handle(ctx, p) {
+    assertBackend(ctx, p.backend);
     const { engine } = ctx;
     const settings = engine.get('settings');
     const events = engine.get('appEvents');

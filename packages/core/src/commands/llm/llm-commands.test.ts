@@ -47,12 +47,12 @@ function rig(scenario: string, runner: ProcessRunner = new NodeProcessRunner({ k
   log.on('settings.updated', (e) => void updated.push(e.data));
   const svc = new LlmStatusService({ backend: () => registry.default(), settings: settings as never, events: () => log, tx: (fn) => fn(), now: () => 1 });
   const appDb = { sqlite: { transaction: (fn: () => unknown) => () => fn() } };
-  const engine = { get: (k: string) => ({ llmStatus: svc, appEvents: log, settings, appDb })[k as 'llmStatus'] } as unknown as EngineContext;
+  const engine = { get: (k: string) => ({ llmStatus: svc, llmRegistry: registry, appEvents: log, settings, appDb })[k as 'llmStatus'] } as unknown as EngineContext;
   const ctx = { client: { id: 'c', permissions: [] }, now: 1, engine } as HandlerCtx;
   return { ctx, events, store, updated };
 }
-const run = <T extends CommandDef>(def: T, ctx: HandlerCtx, payload: unknown): Promise<unknown> =>
-  Promise.resolve(def.handle(ctx, def.payload.parse(payload)));
+const run = async <T extends CommandDef>(def: T, ctx: HandlerCtx, payload: unknown): Promise<unknown> =>
+  def.handle(ctx, def.payload.parse(payload));
 
 describe('llm.* command handlers (Q-1-42)', () => {
   it('are discovered by convention', () => {
@@ -140,5 +140,34 @@ describe('llm.* command handlers (Q-1-42)', () => {
     await run(openLogin, ctx, {});
     expect(calls).toHaveLength(2);
     expect(existsSync(calls[1]!.args[2]!)).toBe(true);
+  });
+});
+
+describe('llm.* optional backend field (DL-40)', () => {
+  const cases = [
+    ['llm.detect', detect, {}],
+    ['llm.test', test, {}],
+    ['llm.openLogin', openLogin, {}],
+    ['llm.setPath', setPath, { path: FAKE }],
+  ] as const;
+
+  it.each(cases)('%s: a registered backend id behaves like the default', async (_n, def, extra) => {
+    const ok: ProcessRunner = { spawn: () => Promise.resolve({ code: 0, signal: null, stdout: '', stderr: '' }) };
+    rmSync(`${TMP}/claude-login-1.command`, { force: true }); // earlier openLogin tests leave their script
+    const { ctx } = rig('ok', def === openLogin ? ok : undefined, 'darwin');
+    await expect(run(def, ctx, { ...extra, backend: 'claude-cli' })).resolves.toBeDefined();
+  });
+
+  it.each(cases)('%s: an unregistered backend id -> invalid_request, no state touched', async (_n, def, extra) => {
+    const { ctx, events, store, updated } = rig('ok');
+    const before = JSON.stringify([...store]);
+    await expect(run(def, ctx, { ...extra, backend: 'nope' })).rejects.toMatchObject({ kine: { code: 'invalid_request' } });
+    expect(JSON.stringify([...store])).toBe(before);
+    expect(events).toHaveLength(0);
+    expect(updated).toHaveLength(0);
+  });
+
+  it.each(cases)('%s: an empty backend id fails payload validation', (_n, def, extra) => {
+    expect(def.payload.safeParse({ ...extra, backend: '' }).success).toBe(false);
   });
 });

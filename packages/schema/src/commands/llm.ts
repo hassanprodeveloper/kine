@@ -3,10 +3,12 @@ import { BackendStatusSchema } from "../llm";
 import { defineCommandSchemas } from "./map";
 
 /** Slice-1 llm commands (Q-1-42). `llm.setDefault` / `llm.updateSettings` are added when implemented. */
-export const LlmDetectPayloadSchema = z.object({});
-export const LlmTestPayloadSchema = z.object({});
-export const LlmOpenLoginPayloadSchema = z.object({});
-export const LlmSetPathPayloadSchema = z.object({ path: z.string().min(1) });
+/** DL-40: optional registered `LlmBackend` id; omitted = the default backend. */
+const backend = z.string().min(1).optional();
+export const LlmDetectPayloadSchema = z.object({ backend });
+export const LlmTestPayloadSchema = z.object({ backend });
+export const LlmOpenLoginPayloadSchema = z.object({ backend });
+export const LlmSetPathPayloadSchema = z.object({ backend, path: z.string().min(1) });
 export const LlmOpenLoginResultSchema = z.object({ opened: z.boolean() });
 
 declare module "./map" {
