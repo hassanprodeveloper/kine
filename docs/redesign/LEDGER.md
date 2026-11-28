@@ -42,7 +42,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
 | S2-T10b | done | B1 | V1 PASS | 20fbf27 | 1 |
 | S2-T16 | verify FAIL (invented Open toggle; pre-approval preview changed; plan gap on live node crops); fix building (Sonnet) + amendment 3 | B2 (fix) | V2 FAIL | 16cc87b (wt) | 2 |
-| S2-T19 | verifying (strict ruling asked: canvas.css vs the k-* override test; zoom box typed) | B2 | V1 | 9a876ec (wt) | 2 |
+| S2-T19 | verify FAIL (zoom region 4.07%: live fixture opens at 38%); fix building (Sonnet) | B3 | V2 FAIL | 9a876ec (wt) | 3 |
 | S3-T01 | done | B1 | V1 PASS | 60d302e | 1 |
 | S3-T05 | done | B1 | V1 PASS | 7850948 | 1 |
 | S3-T06 | done | B1 | V1 PASS | 76f44c7 | 1 |
@@ -110,3 +110,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 **Speed rules (owner asked why it is slow):** (1) small same-slice tasks with disjoint files (e.g. the S3 docs waves) go to one builder and one verifier per batch, still one commit per task; (2) a plan-amendment review with only minors counts as approved once the planner applies them, so re-review only for blockers or majors; (3) verifiers run `pnpm verify` with the turbo cache (packages the commit touched still rebuild and retest) instead of `TURBO_FORCE`; (4) at most ~4 agents run heavy test suites at once, to stop load-induced flakes and reruns. Review and verification per task and per slice stay.
 - 2026-11-29 S2-T10 and S2-T10b integrated (conflict in `13-ui.md` §7: kept the tip's `loaded` row and the incoming `ui` row) and merged as `6133dd6` and `20fbf27`. **Breach:** the integration builder ran the full behavior suite, which launched Electron twice. **Mandatory command from now on** (excludes the 8 spec files that launch the app: C1, C3, C4, M8, G6, C7-live, G8, H10): `cd apps/desktop && pnpm behavior $(grep -LE "live-app|launchApp|_electron|electron\.launch|out/main" tests/behavior/*.spec.ts)`. Never run `pnpm e2e` or a bare `pnpm behavior`.
 - 2026-11-29 The S2-T04e verifier launched Electron once before the rule message arrived (not counted). Every new brief carries the safe behavior command.
+- 2026-11-29 S2-T19 verifier: `canvas.css` is legitimate (no bundle rule copied, no k-* property changed; it is the A-12 marquee rule). The unspecified items are inert. FAIL only because the live fixture opens at 38% zoom. Fix: open live fixtures at zoom 1 (amendment 3 requirement) and measure `k-zoom` with the region script.
