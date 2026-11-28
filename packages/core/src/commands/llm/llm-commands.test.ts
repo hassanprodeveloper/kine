@@ -143,7 +143,7 @@ describe('llm.* command handlers (Q-1-42)', () => {
   });
 });
 
-describe('llm.* optional backend field (DL-40)', () => {
+describe('llm.* optional backend field (DL-47)', () => {
   const cases = [
     ['llm.detect', detect, {}],
     ['llm.test', test, {}],

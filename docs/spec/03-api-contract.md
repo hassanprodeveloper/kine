@@ -58,8 +58,9 @@ Event = { seq: number, ts: number, type: EventType, entityId: string, data: unkn
 | `scene.upserted` / `scene.removed` / `scene.reordered` | fields / order_key | ✓ |
 | `shot.upserted` / `shot.removed` / `shot.reordered` | fields | ✓ |
 | `card.upserted` | selected/current take, take_count | ✓ |
-| `take.upserted` | status, kind, output_asset_id, approved_at, review, usage | ✓ |
-| `attempt.updated` | state, pause_reason, error (normalized), submitted_at, finished_at | ✓ |
+| `take.upserted` | status, kind, output_asset_id, approved_at, review, usage, favorite (Studio) | ✓ |
+| `studio.updated` | Studio submission: enhanceState, enhanceNote, enhancedPrompt, deletedAt ([16 §8](16-studio.md#8-api-additions-03)) | ✓ |
+| `attempt.updated` | state, pause_reason, error (normalized), submitted_at, finished_at, providerStatus (provider's status string only, e.g. `queued`/`running`; never URLs or bodies — DL-45/16 §5) | ✓ |
 | `asset.updated` | state, mime, dims, duration | ✓ |
 | `llm.run.updated` | step, status, error | ✓ |
 | `autopilot.updated` | scene id, stage, status | ✓ |
@@ -86,7 +87,7 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 | Namespace | Commands |
 |---|---|
 | `app` | `settings.update`, `onboarding.complete`, `app.pickDirectory` → `{path\|null}` (engine → host RPC `dialog.openDirectory`; renderer never calls main directly) |
-| `llm` | `llm.detect {backend?}`, `llm.test {backend?}`, `llm.openLogin {backend?}`, `llm.setPath {backend?, path}` (omitted `backend` = the default backend; unregistered id → `invalid_request`, DL-40), `llm.setDefault {backend}`, `llm.updateSettings {backend, settings}` |
+| `llm` | `llm.detect {backend?}`, `llm.test {backend?}`, `llm.openLogin {backend?}`, `llm.setPath {backend?, path}` (omitted `backend` = the default backend; unregistered id → `invalid_request`, DL-47), `llm.setDefault {backend}`, `llm.updateSettings {backend, settings}` |
 | `provider` | `provider.saveKey`, `provider.testKey`, `provider.removeKey`, `provider.updateSettings`, `provider.resume` |
 | `project` | `project.create`, `project.open`, `project.close`, `project.rename`, `project.trash`, `project.import`, `project.exportFolder`, `project.relocate`, `project.resume`, `project.updateSettings {projectId, patch}` (e.g. autoDraftReview, DL-10; timelineFps; dialogueLanguage) |
 | `idea` | `idea.update`, `idea.expand`, `idea.skip` |
@@ -107,6 +108,7 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 | `context` | `filmContext.update`, `lesson.approve`, `lesson.dismiss` |
 | `canvas` | `node.update {id, x, y}` (debounced 300 ms, undoable), `node.retry {id}` (04 §1 `failed`/`interrupted` → `working`: re-runs the node's work via a per-type starter, Q-1-111) |
 | `history` | `undo`, `redo` (canvas + prompt edits; engine-side stacks per project session) |
+| `studio` (Phase 3, DL-40…46) | `studio.generate`, `studio.preflight`, `studio.attach`, `studio.favorite`, `studio.rerun`, `studio.delete`, `studio.download`; queries `studio.history`, `studio.item`, `studio.models`. Payloads: [16 §8](16-studio.md#8-api-additions-03). Studio stream = `project:<studioLibraryId>` |
 
 ## 4. Queries
 
@@ -124,7 +126,7 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 | `catalog.modelForm {modelId, context}` | resolved form schema for a card (defaults applied) |
 | `storage.usage` | bytes by category |
 | `storage.freeSpace {path}` | `{freeBytes}` (`fsPromises.statfs`: `bavail × bsize`, docs/research/2026-11-28/Q-4-7-Q-9-8.md) |
-| `app.ping` | `{pong:true, at}` (`at` = engine epoch ms) — engine liveness (task 1.06, DL-40) |
+| `app.ping` | `{pong:true, at}` (`at` = engine epoch ms) — engine liveness (task 1.06, DL-47) |
 | `skills.list` / `skill.get` | `skills.list` also returns `defaults` and `selections`; `skill.get {…, version?}` returns `versions[]`, version content and `starterContent` |
 | `llm.run {id}` | step, prompts (no secrets), output |
 

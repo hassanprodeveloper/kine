@@ -21,6 +21,8 @@ The planning sources this file refers to stay in place. Phase 2 resumes from the
 
 Every task commit is one Conventional Commit with no AI attribution. The only exceptions are the four parked WIP commits, which were committed with `--no-verify`.
 
+**Synced with `main` (2026-11-28).** `development` now also contains PR #1 (`docs/studio-home`): the Phase 3 Studio spec, `docs/spec/16-studio.md`, decisions DL-40…DL-46 and unit H in PLAN. The Phase 2 decision first numbered DL-40 (the optional llm `backend` field and the `app.ping` shape) was renumbered **DL-47** when the two branches were merged. In 13-ui §3 the Home row is now Studio, and the projects list moves to the sidebar, so the redesign should plan against both.
+
 ## 2. Done
 
 ### Phase 0, before Phase 2
@@ -28,7 +30,7 @@ Every task commit is one Conventional Commit with no AI attribution. The only ex
 - Unit S (spikes S1–S3): ✅ `docs/verification/slice-S.md`. Live BytePlus runs are NOT RUN (no key; DL-26, DL-32).
 
 ### Slice 1, thin path: ✅ verified 2026-11-28
-Report: `docs/verification/slice-1.md`. It passed after one fix wave (DL-40 plus the CI ffmpeg ordering fix).
+Report: `docs/verification/slice-1.md`. It passed after one fix wave (DL-47 plus the CI ffmpeg ordering fix).
 
 - **Engine:** a headless `@kine/core` engine in an Electron utilityProcess behind a MessagePort bridge (KineClient). It includes:
   - an event log, stream hub and command journal;
@@ -133,7 +135,7 @@ These are the decisions the owner should know about when rewriting the spec. Eve
 |---|---|---|
 | DL-38 (+ typography) | Dark-only UI, token table, Geist | Owner input |
 | DL-39 | Windows npm `claude.cmd`: detect and auth only; LLM steps need `claude.exe` | Step arguments can't pass safely through `cmd.exe` (Q-1-67/70) |
-| DL-40 | `backend` optional on llm commands; `app.ping` → `{pong, at}` | Spec/code drift found by slice-1 verification (V6) |
+| DL-47 | `backend` optional on llm commands; `app.ping` → `{pong, at}` | Spec/code drift found by slice-1 verification (V6) |
 | Q-1-116, Q-1-119 | Store owns `ui.sceneId` and `ui.overlayTakeId` navigation | Single navigation state, no per-component stores |
 | Q-1-117 / PL-28 | Windows CI runs only the media tests and e2e; the core unit suite is POSIX-only | Fakes use shell scripts and signals |
 | Q-1-120 | "Needs check" card offers Resubmit (with a "may charge twice" confirm) or Abandon | 09:92; DL-29 |

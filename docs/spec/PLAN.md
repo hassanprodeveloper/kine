@@ -9,6 +9,7 @@ Slice 10 (editor) is v1.1 and not planned here.
 | **0 — Foundation ∥ Spikes** | Unit **F** = tasks 1.01–1.05 (✅ verified 2026-11-27, `docs/verification/slice-F.md`) (monorepo, CI, schema/core bases, secure Electron shell) and unit **S** = spikes S1–S3 (✅ verified 2026-11-28, `docs/verification/slice-S.md`; live runs NOT RUN per DL-26/Q-S-17, see PL-4, PL-11), built at the same time | 2 planners, then builders | Both verified and merged to `main` |
 | **1 — Plan everything** | One `kine-planner` per unit in parallel: `1` (1.06–1.36), `2`, `3`, `B` (B.00), `4`–`9`; then the Group B ownership matrix (✅ planned 2026-11-28: `docs/plans/slice-1…9.md`, `slice-B.md`, `group-B.md`; decisions DL-27…DL-37). One batched round of human questions | Parent + planners (`kine-plan-all`) | All plans committed on `main`, no OPEN questions |
 | **2 — Build** | 1 → 2 → 3 → B.00 → **Group B (4 ∥ 5 ∥ 6 ∥ 7 ∥ 8, DL-23)** → 9; parallel waves inside each; each unit refreshes its plan first | Builders in temporary worktrees, reviewers, verifier | Each unit verified and merged |
+| **3 — Studio** | Unit **H** = Home Studio ([16-studio.md](16-studio.md), DL-40…DL-46): standalone image/video generation from Home with Claude enhancement and live history; projects move to the sidebar. Planned by one `kine-planner` (unit `H`), built and verified like any unit | Planner, builders, reviewers, verifier | `docs/verification/slice-H.md` PASS, merged |
 
 
 ## Rules
@@ -435,6 +436,38 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | 9.15 | Skill picker on the `script.write` step | `desk/renderer/nodes/script/slots/ScriptGenerateSlot.tsx` | selection via `skill.select`; runs record `skill_use` (mode `system`) | unit + Playwright | `feat: add skill picker to script writing` |
 | 9.16 | `content.rewrite` after a content rejection (08 §7) | see plan | rewrite proposed, user accepts/edits, never auto-submitted | unit + Playwright | `feat: rewrite prompts after content rejection` |
 | 9.17 | `lesson.propose` from rejected takes (08 §7) | see plan | proposed lesson; Approve appends to film.md; Dismiss hides | unit + Playwright | `feat: propose film lessons from takes` |
+
+## Phase 3 — Studio (unit H)
+
+Starts after Phase 2 (every unit through slice 9 verified, DL-46). Spec: [16-studio.md](16-studio.md). Plan file `docs/plans/slice-H.md`, branch `slice/H-studio`. Reuses the tracker, adapters, manifests, formatter, LLM runner, overlay and media pipeline built in Phase 2.
+
+| ID | Goal | Files | Acceptance | Test | Commit |
+|---|---|---|---|---|---|
+| H.01 | Studio schema | `migrations/app/*`, `migrations/project/*`, `core/app/schema.ts`, `core/project/schema.ts` | `app.db.projects.kind`; `studio_submission` + indexes; `take.favorite`; `node.type`/`card.kind` accept `studio` (16 §4) | migration fixture test (previous version → migrate → zod-validate) | `feat(core): add studio schema` |
+| H.02 | Schema contracts | `schema/commands/studio.ts`, `schema/queries/studio.ts`, `schema/events/studio.ts` | Every command/query/event in 16 §8 with zod payloads; `attempt.updated.providerStatus`, `take.upserted.favorite` | vitest round-trip | `feat(schema): add studio contracts` |
+| H.03 | Studio library bootstrap | `core/studio/library.ts` | `_studio/` created/opened at engine start, registry row `kind='studio'`, fixed `studio` node, lock; project commands and lists ignore it | unit (temp dirs) | `feat(core): open the studio library at startup` |
+| H.04 | Provider status passthrough | `core/tracker/*` (status emit) | `providerStatus` emitted on change for every provider; never URLs/bodies | unit + provider fixtures | `feat(core): emit provider status strings` |
+| H.05 | Enhancement step | `core/llm/steps/studio-enhance-prompt.ts`, `schema/llm/studio-enhance-prompt.ts` | 16 §7: capability card, maxChars, 60 s timeout, raw-prompt fallback with note for off/unusable/invalid/timeout/interrupted | conformance with fake backend | `feat: enhance studio prompts with claude` |
+| H.06 | Attachments | `core/commands/studio/attach.ts`, `core/studio/inputs.ts` | Copy into `_studio/inputs/`, probe dims, roles/counts validated against the manifest; studio image reusable as input | unit | `feat: attach images to studio prompts` |
+| H.07 | Generate + preflight | `core/commands/studio/generate.ts`, `core/commands/studio/preflight.ts` | Node-first tx (submission, card, n takes, attempts) before enhancement; hand-off to tracker; shared provider limiter; preflight rules from 05 §9 that apply without a shot | unit + e2e fake provider | `feat: submit studio generations` |
+| H.08 | History, item, models queries + favorite/rerun/delete/download | `core/queries/studio/*`, `core/commands/studio/{favorite,rerun,delete,download}.ts` | Cursor paging, filters All/Images/Videos/Favorites, usable-model list with resolved chip specs (DL-44), soft delete + OS trash + cancel rules | unit | `feat: query and manage studio history` |
+| H.09 | Sidebar projects | `desk/renderer/sidebar/*` | Projects list + New/Import + row menu (rename, export folder, trash, locate) per 16 §3.1; Home has no project grid; Studio library never listed | Playwright | `feat(desktop): list projects in the sidebar` |
+| H.10 | Prompt box | `desk/renderer/studio/PromptBox/*` | Type segment, usable-model dropdown, one chip per manifest option (+More), draft/variants chips, attach with roles, enhance toggle, live preflight, ⌘/Ctrl+Enter, cleared on submit, settings memory; empty state without usable models | vitest + Playwright | `feat(desktop): add studio prompt box` |
+| H.11 | History grid + live cards | `desk/renderer/studio/History/*` | Virtualized grid, filters, card status labels per 16 §5 (Enhancing → Queued at <Provider> → Rendering → Downloading → Ready …), favorite star, card menu | Playwright + store test (1 re-render per update) | `feat(desktop): show live studio history` |
+| H.12 | Overlay studio mode | `desk/renderer/overlay/studio/*` | 16 §3.4: prompts, options, attachments, status timeline, usage, job id, actions incl. Finalize, Retry as is / Submit with changes, ←/→ through filtered history | Playwright | `feat(desktop): add studio detail overlay` |
+| H.13 | Onboarding + launch | `desk/renderer/onboarding/steps/Done.tsx`, launch routing | Wizard Done lands on Home (Studio) with "Create a project" secondary; app launches on Home | Playwright | `feat(desktop): land on studio after onboarding` |
+| H.14 | Perf | `tooling/seed/*`, `apps/desktop/e2e/perf/studio.*` | `--studio 10000` seed; budgets of 16 §10 enforced | perf CI | `test(perf): add studio history budget` |
+| H.15 | Unit e2e | `apps/desktop/e2e/studio.spec.ts` | All 16 §11 e2e scenarios on macOS + Windows CI | e2e | `test(e2e): cover studio` |
+
+**Waves** (verified by the unit H planner per [parallel-work](../process/parallel-work.md); H.01 is the only DB-schema owner):
+
+| Wave | Tasks | Notes |
+|---|---|---|
+| 1 | H.01, H.02 | Contracts and schema first |
+| 2 | H.03, H.04, H.05, H.06, H.09 | Core areas disjoint; sidebar needs only existing `project.*` |
+| 3 | H.07, H.08, H.13 | |
+| 4 | H.10, H.11, H.12 | Renderer folders disjoint (`PromptBox/`, `History/`, `overlay/studio/`) |
+| 5 | H.14, H.15 | |
 
 ## Open items
 

@@ -30,3 +30,7 @@ Units: `1` (rest of slice 1), `2`, `3`, `B` (task B.00), `4`, `5`, `6`, `7`, `8`
 ## Phase 2 — Build
 
 Run the units in PLAN.md order with `kine-build-slice` (each starts with its refresh step) and `kine-verify-slice`: 1 → 2 → 3 → B.00 → Group B (4 ∥ 5 ∥ 6 ∥ 7 ∥ 8) → 9.
+
+## Phase 3 — Studio (unit H)
+
+After every Phase 2 unit is verified: dispatch one `kine-planner` for unit `H` (`docs/plans/slice-H.md`, PLAN.md § Phase 3, spec `docs/spec/16-studio.md`), handle its questions as in Phase 1, commit the plan, then `kine-build-slice` → `kine-verify-slice` on `slice/H-studio`.

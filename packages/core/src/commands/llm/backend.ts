@@ -1,4 +1,4 @@
-// DL-40: the optional `backend` field of the llm commands. Omitted = the default backend; an unregistered id is
+// DL-47: the optional `backend` field of the llm commands. Omitted = the default backend; an unregistered id is
 // `invalid_request` and the handler must call this before touching any state.
 import { kineError } from '../../errors';
 import type { HandlerCtx } from '../define';

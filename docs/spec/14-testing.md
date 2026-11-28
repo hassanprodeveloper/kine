@@ -136,6 +136,10 @@ Fake `claude` executable (`tooling/fake-claude`, Node script; `.cmd` shim on Win
 | Coverage | `core/src/domain` ≥ 85% lines; `core` overall ≥ 75%; adapters: every manifest has request golden + every mapped error |
 | Determinism | Fake clock in core tests; no real timers or network |
 
+## 10. Studio (Phase 3)
+
+Unit, contract, e2e and perf coverage for the Studio is listed in [16 §11](16-studio.md#11-tests-14); the seeded perf generator (§8) gains a `--studio 10000` option that fills a Studio library with history items.
+
 ## Open items
 
 | # | Item |
