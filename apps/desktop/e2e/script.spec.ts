@@ -7,7 +7,7 @@ import { testUlid, type ResultEnvelope } from './helpers/kine-page';
 function env(dataDir: string): Record<string, string> {
   const e = { ...process.env } as Record<string, string>;
   delete e['ELECTRON_RENDERER_URL'];
-  return { ...e, KINE_USER_DATA: dataDir, KINE_DEV_FLAGS: 'thinPath' };
+  return { ...e, KINE_USER_DATA: dataDir, KINE_DEV_FLAGS: 'thinPath', KINE_FAKE_CLAUDE_SCENARIO: 'ok' };
 }
 
 /** Posts a command or query through `window.kine` and resolves with its result envelope. */
@@ -75,6 +75,7 @@ test.afterEach(async () => {
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
+const FAKE_CLAUDE = path.resolve('../../tooling/fake-claude/claude.mjs');
 const SHOT = (name: string): string => path.resolve('test-results/ui', name);
 
 test('paste -> inline edit (new version) -> Approve locks the script and creates the scenes node', async () => {
@@ -82,6 +83,8 @@ test('paste -> inline edit (new version) -> Approve locks the script and creates
   const created = await call(page, 'command', 'project.create', { name: 'Script Film' });
   const projectId = (created.data as { id: string }).id;
   expect((await call(page, 'command', 'project.open', { id: projectId })).ok).toBe(true);
+  // Approve starts scene extraction (1.22): run it against the fake claude `ok` scenario.
+  expect((await call(page, 'command', 'llm.setPath', { path: FAKE_CLAUDE })).ok).toBe(true);
   await showProject(page, projectId);
   fs.mkdirSync(path.resolve('test-results/ui'), { recursive: true });
 
@@ -121,7 +124,13 @@ test('paste -> inline edit (new version) -> Approve locks the script and creates
 
   const nodes = await nodesOf(page, projectId);
   expect(nodes.find((n) => n.type === 'script')).toMatchObject({ approval: 'locked' });
-  expect(nodes.find((n) => n.type === 'scenes')).toMatchObject({ state: 'preparing', approval: 'none' });
+  const scenes = nodes.find((n) => n.type === 'scenes')!;
+  expect(scenes.approval).toBe('none');
+  // Created node-first (`preparing`), then extraction runs and the node settles `ready` (1.22, Q-1-115).
+  expect(['preparing', 'working', 'ready']).toContain(scenes.state);
+  await expect
+    .poll(async () => (await nodesOf(page, projectId)).find((n) => n.type === 'scenes')?.state, { timeout: 20000 })
+    .toBe('ready');
 
   const rejected = await call(page, 'command', 'script.paste', { text: 'late change' }, `project:${projectId}`);
   expect(rejected.ok).toBe(false);
