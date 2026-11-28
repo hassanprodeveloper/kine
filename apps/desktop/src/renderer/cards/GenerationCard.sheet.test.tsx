@@ -1,0 +1,38 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { applyFrame, createKineStore } from '../store';
+import { GenerationCard } from './GenerationCard';
+
+// SSR reads a zustand store's initial state, so `useKine` is pointed at a seeded store for this file.
+const seeded = vi.hoisted(() => ({ store: null as null | { getState(): unknown } }));
+vi.mock('../store', async (orig) => ({
+  ...(await orig<typeof import('../store')>()),
+  useKine: (sel: (s: unknown) => unknown) => sel(seeded.store!.getState()),
+}));
+
+const events = (e: object[]) => ({ stream: 'project:p1' as never, fromSeq: 1, toSeq: 1, events: e as never[] });
+
+describe('GenerationCard on a sheet card (Q-2-57)', () => {
+  const sheet = [
+    { type: 'card.upserted', entityId: 'sc1', data: { node_id: 'n1', kind: 'sheet', look_id: 'l1', current_take_id: 'st1', take_count: 1 } },
+    { type: 'take.upserted', entityId: 'st1', data: { card_id: 'sc1', status: 'ready', output_asset_id: 'as7' } },
+    { type: 'card.upserted', entityId: 'vc1', data: { node_id: 'n2', kind: 'shot_video', current_take_id: 'vt1', take_count: 1 } },
+    { type: 'take.upserted', entityId: 'vt1', data: { card_id: 'vc1', status: 'ready', output_asset_id: 'as8' } },
+  ];
+  const store = createKineStore();
+  store.setState((s) => ({ ui: { ...s.ui, projectId: 'p1' } }));
+  applyFrame(store, events(sheet));
+  seeded.store = store;
+
+  it('previews the take image through app-media with no variant', () => {
+    const html = renderToStaticMarkup(<GenerationCard cardId="sc1" />);
+    expect(html).toContain('src="app-media://p/p1/as7"');
+    expect(html).toContain('aria-label="Sheet"');
+  });
+
+  it('a shot card still asks for the poster variant', () => {
+    const html = renderToStaticMarkup(<GenerationCard cardId="vc1" />);
+    expect(html).toContain('aria-label="Shot video"');
+    expect(html).not.toContain('src="app-media://p/p1/as8"');
+  });
+});

@@ -1,10 +1,10 @@
 import { shallow } from 'zustand/shallow';
 import { describe, expect, it } from 'vitest';
 import { applyFrame, createKineStore } from '../store';
-import { badgeFor, formatElapsed, latestAttemptId, posterAssetId, selectCardView, toneForAttempt, type CardView } from './GenerationCard';
+import { imageUrl, badgeFor, formatElapsed, latestAttemptId, posterAssetId, selectCardView, toneForAttempt, type CardView } from './GenerationCard';
 
 const view = (over: Partial<CardView> = {}): CardView => ({
-  projectId: 'p1', takeId: 't1', state: '', attemptId: 'a1', pauseReason: '', errorMessage: '', submittedAt: null,
+  projectId: 'p1', kind: 'shot_video', lookId: '', takeId: 't1', state: '', attemptId: 'a1', pauseReason: '', errorMessage: '', submittedAt: null,
   assetId: '', posterId: '', takeCount: 1, selected: false, pct: null, ...over,
 });
 
@@ -132,5 +132,22 @@ describe('poster asset', () => {
     expect(posterAssetId(store.getState().entities['assets'], 'as1')).toBe('');
     expect(posterAssetId(undefined, 'as1')).toBe('');
     expect(posterAssetId(store.getState().entities['assets'], '')).toBe('');
+  });
+});
+
+describe('sheet card image preview (Q-2-57)', () => {
+  const sheetEvents = [
+    { type: 'card.upserted', entityId: 'sc1', data: { node_id: 'n1', kind: 'sheet', look_id: 'l1', current_take_id: 'st1', take_count: 1 } },
+    { type: 'take.upserted', entityId: 'st1', data: { card_id: 'sc1', status: 'ready', output_asset_id: 'as7' } },
+  ] as never[];
+
+  it('builds the preview URL without a ?v= variant', () => {
+    expect(imageUrl('p1', 'as7')).toBe('app-media://p/p1/as7');
+  });
+
+  it('reads the card kind and look id into the view', () => {
+    const store = createKineStore();
+    applyFrame(store, { stream: 'project:p1' as never, fromSeq: 1, toSeq: 1, events: sheetEvents });
+    expect(selectCardView(store.getState(), 'sc1')).toMatchObject({ kind: 'sheet', lookId: 'l1', assetId: 'as7', state: 'ready' });
   });
 });

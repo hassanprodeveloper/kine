@@ -21,6 +21,10 @@ const REASON_MAX = 80;
 /** Everything a card shows, as primitives only: `useShallow` then keeps the old object while none of them changed. */
 export interface CardView {
   projectId: string;
+  /** Card kind; a `sheet` card previews its take as an image (Q-2-57), the others as a video poster. */
+  kind: string;
+  /** `look_id` of a sheet card (its Regenerate goes through `sheet.generate`). */
+  lookId: string;
   takeId: string;
   /** Latest attempt of the current take; the take's own status when it has no attempt (imported takes, 04 §3). */
   state: string;
@@ -97,6 +101,8 @@ export function selectCardView(s: KineState, cardId: string): CardView {
   }
   return {
     projectId: s.ui.projectId ?? '',
+    kind: typeof card?.['kind'] === 'string' ? card['kind'] : '',
+    lookId: typeof card?.['look_id'] === 'string' ? card['look_id'] : '',
     takeId,
     state,
     attemptId,
@@ -187,6 +193,8 @@ function Elapsed({ since }: { since: number | null }) {
 }
 
 const mediaUrl = (projectId: string, assetId: string, variant: 'poster' | 'proxy'): string => `app-media://p/${projectId}/${assetId}?v=${variant}`;
+/** A sheet take is an image: no `?v=`, the engine picks the variant by kind (Q-1-92, Q-2-57). */
+export const imageUrl = (projectId: string, assetId: string): string => `app-media://p/${projectId}/${assetId}`;
 
 export const GenerationCard = memo(function GenerationCard({ cardId }: { cardId: string }) {
   const v = useKine(useShallow((s: KineState) => selectCardView(s, cardId)));
@@ -221,7 +229,8 @@ export const GenerationCard = memo(function GenerationCard({ cardId }: { cardId:
     playerPool.release(cardId);
   }, [cardId]);
 
-  const playable = v.state === 'ready' && v.assetId !== '';
+  const isSheet = v.kind === 'sheet';
+  const playable = !isSheet && v.state === 'ready' && v.assetId !== '';
   // A card that stops being playable (new take, retry) drops its player.
   useEffect(() => {
     if (!playable) stop();
@@ -241,7 +250,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId }: { cardId:
   // Retry, Regenerate and the Needs-check controls are buttons: their clicks and keys never open the overlay.
   const inButton = (t: EventTarget): boolean => t instanceof Element && t.closest('button') !== null;
   const open = (): void => {
-    if (v.takeId !== '') openOverlay(v.takeId);
+    if (v.takeId !== '' && !isSheet) openOverlay(v.takeId); // the detail overlay plays video takes
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
     if (e.key === 'Enter' && e.target === e.currentTarget && !inButton(e.target)) open();
@@ -261,7 +270,11 @@ export const GenerationCard = memo(function GenerationCard({ cardId }: { cardId:
   const stream = `project:${v.projectId}` as const;
   const act = (): void => {
     if (badge.action === 'retry') run(() => getKine().command('attempt.retry', { attemptId: v.attemptId, asIs: true }, stream));
-    else if (badge.action === 'regenerate') run(() => getKine().command('card.generate', { cardId }, stream));
+    else if (badge.action === 'regenerate') {
+      // `card.generate` rejects sheet cards (Q-2-45): their takes come from `sheet.generate`.
+      if (isSheet) run(() => getKine().command('sheet.generate', { lookId: v.lookId }, stream));
+      else run(() => getKine().command('card.generate', { cardId }, stream));
+    }
   };
   // Q-1-120: Needs check offers Resubmit (after an inline confirm, DL-29: it may bill twice) and Abandon.
   const resolve = (action: 'resubmit' | 'abandon'): void => {
@@ -283,7 +296,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId }: { cardId:
       data-state={v.state === '' ? 'none' : v.state}
       tabIndex={0}
       role="group"
-      aria-label="Shot video"
+      aria-label={isSheet ? 'Sheet' : 'Shot video'}
       onMouseEnter={onEnter}
       onMouseMove={onEnter}
       onMouseLeave={stop}
@@ -295,7 +308,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId }: { cardId:
           <img
             key={posterKey}
             className={styles['poster']}
-            src={mediaUrl(v.projectId, v.assetId, 'poster')}
+            src={isSheet ? imageUrl(v.projectId, v.assetId) : mediaUrl(v.projectId, v.assetId, 'poster')}
             alt=""
             draggable={false}
             onError={() => setBrokenPoster(posterKey)}

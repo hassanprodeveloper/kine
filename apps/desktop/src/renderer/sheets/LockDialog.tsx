@@ -1,0 +1,114 @@
+// Lock dialog (13 §4, 04 §7): pick the ready sheet take to lock (default: the card's current take) and, for a character
+// when BytePlus access is available (Q-2-5, Q-2-27), whether to register the identity for Seedance.
+import { useState } from 'react';
+import { getKine } from '../kine';
+import { Badge, Button } from '../ui';
+import { Dialog, dialogStyles as d } from './Dialog';
+import type { TakeOption } from './select';
+
+/** 05 §8: shown at registration. */
+export const REAL_PERSON_NOTICE = 'The portrait must not resemble a real person.';
+
+/** The registration checkbox is offered for character looks only, and only with valid BytePlus Access Key credentials. */
+export const showRegisterToggle = (kind: string, accessAvailable: boolean): boolean => kind === 'character' && accessAvailable;
+
+export interface LockDialogViewProps {
+  takes: TakeOption[];
+  takeId: string;
+  canRegister: boolean;
+  register: boolean;
+  busy: boolean;
+  error: string | null;
+  onTake(id: string): void;
+  onRegister(on: boolean): void;
+  onLock(): void;
+  onCancel(): void;
+}
+
+export function LockDialogView(p: LockDialogViewProps) {
+  return (
+    <>
+      <div className={d['body']}>
+        {p.takes.length === 0 ? (
+          <div>No ready sheet to lock yet. Generate or upload one first.</div>
+        ) : (
+          <label>
+            Take
+            <select className={d['select']} aria-label="Take" value={p.takeId} disabled={p.busy} onChange={(e) => p.onTake(e.target.value)}>
+              {p.takes.map((t) => (
+                <option key={t.id} value={t.id}>{`Take ${t.number}`}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {p.canRegister ? (
+          <>
+            <label className={d['check']}>
+              <input type="checkbox" checked={p.register} disabled={p.busy} onChange={(e) => p.onRegister(e.target.checked)} />
+              Register for Seedance
+            </label>
+            <div className={d['notice']}>{REAL_PERSON_NOTICE}</div>
+          </>
+        ) : null}
+        {p.error !== null ? (
+          <div role="alert">
+            <Badge tone="danger">{p.error}</Badge>
+          </div>
+        ) : null}
+      </div>
+      <div className={d['actions']}>
+        <Button variant="ghost" onClick={p.onCancel}>
+          Cancel
+        </Button>
+        <Button variant="primary" disabled={p.busy || p.takeId === ''} onClick={p.onLock}>
+          Lock
+        </Button>
+      </div>
+    </>
+  );
+}
+
+export interface LockDialogProps {
+  projectId: string;
+  lookId: string;
+  takes: TakeOption[];
+  currentTakeId: string;
+  canRegister: boolean;
+  onClose(): void;
+}
+
+export function LockDialog(p: LockDialogProps) {
+  const stream = `project:${p.projectId}` as const;
+  const initial = p.takes.find((t) => t.id === p.currentTakeId)?.id ?? p.takes[p.takes.length - 1]?.id ?? '';
+  const [takeId, setTakeId] = useState(initial);
+  const [register, setRegister] = useState(true); // Q-2-27: on by default when offered
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const lock = async (): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      await getKine().command('look.lock', { action: 'lock', lookId: p.lookId, takeId, ...(p.canRegister ? { registerIdentity: register } : {}) }, stream);
+      p.onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog title="Lock look" onClose={p.onClose}>
+      <LockDialogView
+        takes={p.takes}
+        takeId={takeId}
+        canRegister={p.canRegister}
+        register={register}
+        busy={busy}
+        error={error}
+        onTake={setTakeId}
+        onRegister={setRegister}
+        onLock={() => void lock()}
+        onCancel={p.onClose}
+      />
+    </Dialog>
+  );
+}
