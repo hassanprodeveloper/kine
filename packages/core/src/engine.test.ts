@@ -2,6 +2,7 @@ import { ulid } from 'ulid';
 import * as z from 'zod';
 import { describe, expect, it } from 'vitest';
 import { LOCAL_DESKTOP_CLIENT_ID, type Envelope } from '@kine/schema';
+import { kineError } from './errors';
 import { defineCommand } from './commands/define';
 import { createEngine } from './engine';
 import type { HostPorts, Transport } from './host/ports';
@@ -221,6 +222,38 @@ describe('createEngine', () => {
     expect(r2).toMatchObject({ ok: false, error: { code: 'locked', message: 'nope' } });
     expect(r3).toMatchObject({ ok: false, error: { code: 'internal' } });
     expect(JSON.stringify(r3)).not.toContain('secret detail');
+  });
+
+  it('maps a thrown KineErrorException to its code and hides details of unknown throws', async () => {
+    const locked = defineCommand({
+      type: 'test.locked',
+      payload: z.object({}),
+      result: z.object({}),
+      stream: 'app',
+      handle: () => {
+        throw kineError('locked', 'x', { retryable: true });
+      },
+    });
+    const leak = defineQuery({
+      type: 'test.leak',
+      payload: z.object({}),
+      result: z.object({}),
+      stream: 'app',
+      handle: () => {
+        throw new TypeError('db password=hunter2');
+      },
+    });
+    const e = await boot({ commands: [locked], queries: [leak] });
+    const a = { ...queryEnv('test.locked', {}), kind: 'command', sentAt: 1 };
+    const b = queryEnv('test.leak', {});
+    e.send(a);
+    e.send(b);
+    await e.tick();
+    const byId = (id: string) => e.results().find((r) => r.id === id);
+    expect(byId(a.id)).toMatchObject({ ok: false, error: { code: 'locked', message: 'x', retryable: true } });
+    const leaked = byId(b.id);
+    expect(leaked).toMatchObject({ ok: false, error: { code: 'internal', message: 'internal error' } });
+    expect(JSON.stringify(leaked)).not.toMatch(/hunter2|TypeError|at .*\.ts/);
   });
 
   it('gives handlers client, commandId, now and the project id', async () => {

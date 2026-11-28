@@ -6,10 +6,12 @@ import {
   ERROR_CODES,
   type ErrorCode,
   type KineError,
+  KineErrorSchema,
   LOCAL_DESKTOP_CLIENT_ID,
   type Stream,
 } from '@kine/schema';
 import type { CommandDef, HandlerCtx } from './commands/define';
+import { KineErrorException } from './errors';
 import { discoverCommands } from './commands/registry';
 import type { HostPorts, Paths } from './host/ports';
 import type { EngineContext, EngineModule, EngineServices } from './modules';
@@ -117,6 +119,10 @@ function isErrorCode(c: unknown): c is ErrorCode {
 }
 
 function toKineError(e: unknown, at: number): KineError {
+  if (e instanceof KineErrorException) {
+    const parsed = KineErrorSchema.safeParse(e.kine);
+    if (parsed.success) return parsed.data;
+  }
   if (typeof e === 'object' && e !== null) {
     const o = e as { code?: unknown; message?: unknown; retryable?: unknown };
     if (isErrorCode(o.code) && typeof o.message === 'string') {
