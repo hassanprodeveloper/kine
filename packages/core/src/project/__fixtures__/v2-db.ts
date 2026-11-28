@@ -44,8 +44,9 @@ export function buildV2Db(dir: string, opts: V2Options): string {
   runMigrations(db, v2);
   const at = opts.scriptAt ?? { x: 50, y: 60 };
   const locked = opts.script === 'locked' ? "'sv2'" : 'NULL';
-  const approved1 = opts.script === 'approved' ? '5' : 'NULL';
-  const approved2 = opts.script === 'locked' ? '5' : 'NULL';
+  // locked variant: sv1 is approved, sv2 is only locked, so "locked before approved" is observable.
+  const approved1 = opts.script === 'approved' || opts.script === 'locked' ? '5' : 'NULL';
+  const approved2 = 'NULL';
   db.exec(`
     INSERT INTO project (id,name,slug,schema_version,script_locked_version_id,created_at,updated_at) VALUES ('p','n','n',2,NULL,1,1);
     INSERT INTO script_version (id,version,source,rel_path,sha256,created_at,approved_at) VALUES ('sv1',1,'pasted','script/v1.md','h1',1,${approved1});
