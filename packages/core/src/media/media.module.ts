@@ -7,7 +7,7 @@ import { defineModule } from '../modules';
 import type { OpenProject } from '../project/service';
 import { FfmpegRunner, downloadProbe, ffmpegBinaries } from './ffmpeg';
 import { makePoster } from './poster';
-import { probeAndFillAsset, makeProxy, type MediaDeriveDeps } from './proxy';
+import { canMakeProxy, probeAndFillAsset, makeProxy, type MediaDeriveDeps } from './proxy';
 import { MediaQueue } from './queue';
 
 export interface MediaService {
@@ -70,8 +70,8 @@ export const mediaModule = defineModule({
     if (available) ctx.get('downloader').setProbe(downloadProbe(runner));
 
     const deps = (p: OpenProject): MediaDeriveDeps => ({ runner, project: p, clock: ctx.host.clock, platform });
-    const hasProxyEncoder = (): Promise<boolean> =>
-      runner.encoders().then((e) => e.has(platform === 'darwin' ? 'h264_videotoolbox' : platform === 'win32' ? 'h264_mf' : ''), () => false);
+    // Hardware H.264 or the VP9 fallback (Q-1-104): either one means a proxy can be made.
+    const hasProxyEncoder = (): Promise<boolean> => canMakeProxy(runner, platform).catch(() => false);
 
     const enqueueTake = async (p: OpenProject, assetId: string, need = { probe: true, poster: true, proxy: true }): Promise<void> => {
       if (!available) return;

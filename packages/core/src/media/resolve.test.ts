@@ -101,6 +101,18 @@ describe('media resolver', () => {
     expect(r.resolve(open.id, 'img', 'default')).toMatchObject({ mime: 'image/png' }); // extension fallback, original for images
   });
 
+  it('a failed or pending proxy falls back to the original (DL-31); a ready .webm proxy resolves as video/webm', () => {
+    addAsset({ id: 'w', rel: 'assets/w.mp4' });
+    addAsset({ id: 'wp', role: 'proxy', rel: 'proxies/w.mp4', parent: 'w', state: 'failed' });
+    for (const v of ['proxy', 'default']) expect(r.resolve(open.id, 'w', v)?.absPath, v).toMatch(/w\.mp4$/);
+    expect(r.resolve(open.id, 'w', 'proxy')?.absPath).not.toMatch(/proxies/);
+    open.tx((tx) => tx.sqlite.prepare("DELETE FROM asset WHERE id = 'wp'").run());
+    addAsset({ id: 'ww', role: 'proxy', rel: 'proxies/w.webm', parent: 'w', mime: null });
+    open.tx(() => open.events.emit([{ type: 'asset.updated', entityId: 'ww', data: { state: 'ready' } }]));
+    expect(r.resolve(open.id, 'w', 'proxy')).toMatchObject({ mime: 'video/webm' });
+    expect(r.resolve(open.id, 'w', 'default')?.absPath).toMatch(/w\.webm$/);
+  });
+
   it('403-class: traversal and symlink escape throw permission_denied', () => {
     addAsset({ id: 'tr', rel: '../outside.txt', write: false });
     writeFileSync(join(dir, 'outside.txt'), 'secret');

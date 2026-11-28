@@ -132,8 +132,8 @@ suite(`media integration (real ffmpeg: ${ffDir ?? 'unset'})`, () => {
     const off = project.events.on('asset.updated', (e) => events.push({ state: e.data.state, role: e.data.role }));
     const r = await makeProxy({ runner, project, clock: { now: () => 1 } }, src);
     off();
-    expect(r.status).toBe('ready');
-    if (r.status !== 'ready') return;
+    expect(r.status).toBe('made');
+    if (r.status !== 'made') return;
     const row = rowOf(r.assetId);
     expect(row).toMatchObject({ role: 'proxy', kind: 'video', origin: 'derived', parent_asset_id: src, state: 'ready', rel_path: `proxies/${src}.mp4` });
     const file = abs(row['rel_path'] as string);
@@ -151,8 +151,8 @@ suite(`media integration (real ffmpeg: ${ffDir ?? 'unset'})`, () => {
   it('proxy of a ProRes 422 HQ 1080p take is 1280x720 H.264', async () => {
     const src = addTake(sources['prores-1080.mov']!);
     const r = await makeProxy({ runner, project, clock: { now: () => 1 } }, src);
-    expect(r.status).toBe('ready');
-    if (r.status !== 'ready') return;
+    expect(r.status).toBe('made');
+    if (r.status !== 'made') return;
     const p = await runner.probe(abs(`proxies/${src}.mp4`));
     expect(p).toMatchObject({ vcodec: 'h264', width: 1280, height: 720 });
   }, 60_000);
@@ -160,7 +160,7 @@ suite(`media integration (real ffmpeg: ${ffDir ?? 'unset'})`, () => {
   it('proxy of a 720p-class ProRes take (short edge <= 720) is capped at 960 long edge', async () => {
     const src = addTake(sources['prores-720.mov']!);
     const r = await makeProxy({ runner, project, clock: { now: () => 1 } }, src);
-    expect(r.status).toBe('ready');
+    expect(r.status).toBe('made');
     const p = await runner.probe(abs(`proxies/${src}.mp4`));
     expect(p).toMatchObject({ vcodec: 'h264', width: 960, height: 540 });
   }, 60_000);
@@ -168,7 +168,7 @@ suite(`media integration (real ffmpeg: ${ffDir ?? 'unset'})`, () => {
   it('proxy of a ProRes 422 640x360 take keeps its size and stays H.264', async () => {
     const src = addTake(sources['prores-360.mov']!);
     const r = await makeProxy({ runner, project, clock: { now: () => 1 } }, src);
-    expect(r.status).toBe('ready');
+    expect(r.status).toBe('made');
     const p = await runner.probe(abs(`proxies/${src}.mp4`));
     expect(p).toMatchObject({ vcodec: 'h264', width: 640, height: 360 });
   }, 60_000);
@@ -190,13 +190,46 @@ suite(`media integration (real ffmpeg: ${ffDir ?? 'unset'})`, () => {
     expect(Number(rowOf(src)['duration_ms'])).toBeGreaterThan(1800);
   }, 60_000);
 
-  it('no hardware encoder in the build: no proxy and no row (DL-31)', async () => {
+  it('no hardware encoder and no libvpx-vp9 in the build: skipped_no_hw, no row (DL-31)', async () => {
     const src = addTake(sources['h264.mp4']!);
     const bare = Object.create(runner, { encoders: { value: async () => new Set<string>() } }) as FfmpegRunner;
     const r = await makeProxy({ runner: bare, project, clock: { now: () => 1 } }, src);
-    expect(r).toEqual({ status: 'skipped', reason: 'no_hw_encoder' });
-    expect(project.tx((tx) => tx.sqlite.prepare("SELECT COUNT(*) AS n FROM asset WHERE parent_asset_id = ?").get(src))).toEqual({ n: 0 });
+    expect(r).toEqual({ status: 'skipped_no_hw' });
+    expect(project.tx((tx) => tx.sqlite.prepare('SELECT COUNT(*) AS n FROM asset WHERE parent_asset_id = ?').get(src))).toEqual({ n: 0 });
   });
+
+  it('forced-missing hardware encoder (14 §6 flag): VP9 WebM when the build has libvpx-vp9, else no proxy', async () => {
+    const src = addTake(sources['prores-360.mov']!);
+    const enc = await runner.encoders();
+    const r = await makeProxy({ runner, project, clock: { now: () => 1 } }, src, { noHardware: true });
+    if (!enc.has('libvpx-vp9')) {
+      expect(r).toEqual({ status: 'skipped_no_hw' });
+      return;
+    }
+    expect(r.status).toBe('made_fallback');
+    const p = await runner.probe(abs(`proxies/${src}.webm`));
+    expect(p).toMatchObject({ vcodec: 'vp9', width: 640, height: 360, acodec: 'opus' });
+    expect(rowOf((r as { assetId: string }).assetId)).toMatchObject({ role: 'proxy', state: 'ready', mime: 'video/webm', rel_path: `proxies/${src}.webm` });
+    expect(existsSync(abs(`proxies/${src}.tmp.webm`))).toBe(false);
+  }, 120_000);
+
+  it('a failing hardware encode falls back to VP9 and leaves no failed row', async () => {
+    const enc = await runner.encoders();
+    const src = addTake(sources['prores-360.mov']!);
+    const hw = proxyEncoderFor(process.platform)!;
+    const flaky = Object.create(runner, {
+      renderAtomic: { value: (a: { args: string[] }) => (a.args.includes(hw) ? Promise.reject(new Error('encoder exited 1')) : runner.renderAtomic(a as never)) },
+    }) as FfmpegRunner;
+    const r = await makeProxy({ runner: flaky, project, clock: { now: () => 1 } }, src);
+    const rows = project.tx((tx) => tx.sqlite.prepare("SELECT rel_path, state FROM asset WHERE parent_asset_id = ? AND role = 'proxy'").all(src));
+    if (!enc.has('libvpx-vp9')) {
+      expect(r).toMatchObject({ status: 'skipped' }); // no VP9 in this build: the failed row stays, the original plays
+      expect(rows).toEqual([{ rel_path: `proxies/${src}.mp4`, state: 'failed' }]);
+      return;
+    }
+    expect(r.status).toBe('made_fallback');
+    expect(rows).toEqual([{ rel_path: `proxies/${src}.webm`, state: 'ready' }]);
+  }, 120_000);
 
   it('an undecodable original leaves a failed row and no tmp file', async () => {
     writeFileSync(abs('imports/broken.mp4'), 'not a video');
