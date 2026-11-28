@@ -63,14 +63,18 @@ describe('applyFrame', () => {
     expect(store.getState().streams[P]).toBeUndefined();
   });
 
-  it('budget: 200 changed ids', () => {
+  it('budget: 200 changed ids', async ({ annotate }) => {
     const store = createKineStore();
     const events = Array.from({ length: 200 }, (_, i) => ev('attempt.updated', `a${i}`, { state: 'generating' }));
-    applyFrame(store, frame(events.slice(0, 5), P)); // warm up
-    const t0 = performance.now();
-    applyFrame(store, frame(events, P));
-    const ms = performance.now() - t0;
-    console.log(`applyFrame 200 ids: ${ms.toFixed(2)} ms`);
-    expect(ms).toBeLessThan(4 * 5); // generous margin (report the number)
+    const run = (): number => {
+      const t0 = performance.now();
+      applyFrame(store, frame(events, P));
+      return performance.now() - t0;
+    };
+    for (let i = 0; i < 3; i++) run(); // warm up
+    const samples = Array.from({ length: 9 }, run).sort((x, y) => x - y);
+    const median = samples[Math.floor(samples.length / 2)] ?? Infinity;
+    await annotate(`applyFrame 200 ids: median ${median.toFixed(2)} ms of ${samples.length} runs`);
+    expect(median, `median ${median.toFixed(2)} ms`).toBeLessThan(4 * 5); // 13 section 10 budget 4 ms x 5 CI margin
   });
 });
