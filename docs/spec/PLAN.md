@@ -471,3 +471,4 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-21 | From 1.18: the home e2e trashes into the real OS Trash via `shell.trashItem` (leaves a folder in the developer's Trash; headless Linux needs a trash backend). Revisit if Linux CI e2e is added. |
 | PL-22 | LLM runner concurrency is fixed at 2 (DL-27); add an app setting (and Settings UI) if users need to change it. |
 | PL-23 | Engine diagnostics: modules (tracker, downloader, journal) keep local scrubbed error counters; add an `EngineContext.diagnose` / logger port with 12 §5 redaction (Q-1-82) and route them there. |
+| PL-24 | Release CI rebuilds FFmpeg from source per mac job (slow); add a cache step once the cache action version is researched (kine-researcher). |

@@ -325,6 +325,8 @@ Phase 2 build rulings (parent, 2026-11-28):
 
 - Q-1-108 [B] (asked by Task 1.21b; amends Q-1-103 (3)) A recorded orphan PID may have been reused by the OS. → Kill only after an identity check: posix `ps -p <pid> -o args=` (argv array, no shell) must contain the run's `--session-id` UUID (Kine generates it, 08 §4); win32: no kill (mark the run `interrupted` only; identity check UNVERIFIED there). Cost if wrong: an orphan `claude` may run until its own exit on Windows.
 
+- Q-1-109 [B] (review of 1.35) No `latest*.yml` in releases (15 §6 amended); better-sqlite3 ships as its N-API prebuild (15 §1 amended): unpack only `lib/` + the platform prebuild and skip `build-native.mjs` in packaging; drop hard-coded `publish.owner/repo` (CI creates the draft with `--repo $GITHUB_REPOSITORY`); `draft-release` also requires `github.event_name == 'push'`; packaged spec uses the `@electron/fuses` JS API (no shell), asserts `Signature=adhoc` and no hardened-runtime flag, and checks a window loaded. ffmpeg CI cache parked (PL-24). Cost if wrong: low.
+
 Parent rulings on former open questions (2026-11-28):
 
 - Q-1-4 [B] (1.10, 1.13, 1.15b; PL-6) `shell.openExternal` allow-list = `https:` only, exact host match, only hosts the slice-1 UI links to, each taken from a spec URL: `code.claude.com` (08 sources, install docs), `claude.ai` (08 §2 install script URL), `docs.byteplus.com` (05/06 sources), `console.byteplus.com` only if a spec URL uses it (none in 05/06 today → omitted), `github.com`. Source: parent 2026-11-28. Cost if wrong: one list.
