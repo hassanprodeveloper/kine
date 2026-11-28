@@ -60,3 +60,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-28 S2-T01 verifier note (non-blocking): the README "PRD issues" table still cites the old rows. Handed to S3 docs sync.
 - 2026-11-28 S1-T02: `C3-selection-edge` is flaky (30/30 on repeat), not caused by S1-T02. The extra `ToastHost.module.css` (placement only, tokens only) is accepted. Recorded for the S1 slice verifier.
 - 2026-11-28 S1-T03 verifier notes (non-blocking): the live seed shows no Sheet nodes (characters flag off) and `scene-review` live shows the canvas, not the open panel. Expected before S2 (S2-T17 removes the flag; S2-T10/T11 mount the panel).
+- 2026-11-28 S1 docs sync committed `0293238` (record in `docs/redesign/DOC-SYNC.md`). S1 slice verifier started. Owner questions raised by S1: Q13 (6 s toast), Q17 (no OS notification).
