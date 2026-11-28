@@ -14,15 +14,17 @@ import styles from './ShotCardNode.module.css';
 export { toneForAttempt };
 
 /** The k-vcard of a shot that has no card yet (no take): the design's "Not generated" card. */
-function NoCardYet({ folder, prompt, takeState }: { folder: string; prompt: string; takeState: string | undefined }) {
+function NoCardYet({ folder, prompt, takeState, lod }: { folder: string; prompt: string; takeState: string | undefined; lod: boolean }) {
   const b = badgeFor({ state: takeState ?? '', pauseReason: '', errorMessage: '', pct: null, selected: false, takeCount: 0 });
+  // C7: below 40% zoom the card is a flat block: no dashed empty outline, nothing drawn in the poster.
+  const modifier = lod && b.modifier === 'empty' ? null : b.modifier;
   return (
-    <div className={b.modifier === null ? 'k-vcard' : `k-vcard k-vcard--${b.modifier}`}>
+    <div className={modifier === null ? 'k-vcard' : `k-vcard k-vcard--${modifier}`}>
       <div className="k-poster">
         <span className="k-poster__tl">
           <StateBadge badge={b} />
         </span>
-        {b.modifier === 'empty' ? (
+        {!lod && b.modifier === 'empty' ? (
           <>
             <Icon name="image" size={20} />
             <span>No video yet</span>
@@ -73,6 +75,8 @@ export interface ShotCardViewProps {
   takeState?: string | undefined;
   /** The card's `GenerationCard` (k-vcard: badge, poster, hover preview); absent until the shot has a card. */
   generation?: ReactNode;
+  /** C7: below 40% zoom only the card is drawn, without the shot editor. */
+  lod?: boolean;
   busy: boolean;
   error: string | null;
   canGenerate: boolean;
@@ -85,7 +89,9 @@ export interface ShotCardViewProps {
 export function ShotCardView(p: ShotCardViewProps) {
   return (
     <div className={styles['node']} data-testid="shot-card">
-      {p.generation ?? <NoCardYet folder={p.folder} prompt={p.prompt} takeState={p.takeState} />}
+      {p.generation ?? <NoCardYet folder={p.folder} prompt={p.prompt} takeState={p.takeState} lod={p.lod === true} />}
+      {p.lod === true ? null : (
+        <>
       <label className="k-field nodrag nowheel">
         <span className="k-field__label">Prompt</span>
         <TextArea value={p.prompt} onChange={(e) => p.onPrompt(e.target.value)} />
@@ -108,6 +114,8 @@ export function ShotCardView(p: ShotCardViewProps) {
           Generate
         </Button>
       </div>
+        </>
+      )}
     </div>
   );
 }
@@ -162,6 +170,7 @@ export default memo(function ShotCardNode({ data, selected }: NodeProps<ShotFlow
       prompt={draft.prompt}
       duration={draft.duration}
       dirty={draft.prompt !== stored.prompt || draft.duration !== stored.duration}
+      lod={lod}
       generation={
         cardId === null ? undefined : (
           <GenerationCard

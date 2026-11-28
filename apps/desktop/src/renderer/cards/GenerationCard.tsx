@@ -363,7 +363,10 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
 
   const posterKey = `${v.assetId}:${v.posterId}`;
   const showPoster = !lod && v.assetId !== '' && v.state === 'ready' && brokenPoster !== posterKey;
-  const cls = ['k-vcard', badge.modifier === null ? '' : `k-vcard--${badge.modifier}`, canvasSelected ? 'k-vcard--selected' : ''].filter(Boolean).join(' ');
+  // C7: below 40% zoom a card is a flat block, so the dashed empty outline (costly to paint on hundreds of cards while
+  // panning) is dropped; failed and paused keep their state border.
+  const modifier = lod && badge.modifier === 'empty' ? null : badge.modifier;
+  const cls = ['k-vcard', modifier === null ? '' : `k-vcard--${modifier}`, canvasSelected ? 'k-vcard--selected' : ''].filter(Boolean).join(' ');
   const pills = !lod && WITH_PILLS.has(v.state);
   const line = badge.note !== null && badge.note.at !== 'poster' ? badge.note : null;
 
