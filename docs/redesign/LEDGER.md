@@ -34,7 +34,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T03 | done | B1 | V1 PASS | 49144ba | 1 |
 | S2-T03 fix | done | B2 | V2 PASS | 7c47381 | 2 |
 | S2-T04a | done | B1 | V1 PASS | e1e5d20 | 1 |
-| S2-T04b | verifying | B1 | V1 | f125eca (wt) | 1 |
+| S2-T04b | done | B1 | V1 PASS | c80234e | 1 |
 | S2-T04c | building (narrowed per amendment 1, before its review; on f125eca) | B2 (worktree) | | | 2 |
 | S2-T04d | building (per amendment 1 + review fixes relayed; on f125eca; merges after T04c) | B1 (worktree) | | | 1 |
 | S2-T10 | building (on unmerged f125eca, parallel with T04c) | B1 (worktree) | | | 1 |
