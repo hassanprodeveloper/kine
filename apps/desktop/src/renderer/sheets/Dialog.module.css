@@ -59,7 +59,7 @@
 .select {
   height: var(--size-control);
   padding: 0 var(--space-2);
-  font-family: var(--font-sans);
+  font-family:var(--font-sans);
   font-size: var(--text-body);
   color: var(--text-primary);
   background: var(--bg-input);

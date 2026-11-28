@@ -22,7 +22,7 @@
 }
 
 .keyMask {
-  font-family: var(--font-mono);
+  font-family:var(--font-mono);
   color: var(--text-primary);
 }
 
@@ -52,17 +52,11 @@
   background: var(--bg-input);
   border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-md);
-  font-family: inherit;
   font-size: var(--text-sm);
   line-height: var(--text-sm-lh);
   color: var(--text-primary);
 }
 
-.select:focus-visible {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 var(--space-1) var(--accent-glow);
-}
 
 .select:disabled {
   opacity: var(--opacity-disabled);
@@ -77,7 +71,7 @@
 }
 
 .path {
-  font-family: var(--font-mono);
+  font-family:var(--font-mono);
   color: var(--text-primary);
   overflow-wrap: anywhere;
 }

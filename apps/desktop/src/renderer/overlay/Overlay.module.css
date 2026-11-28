@@ -111,7 +111,7 @@
   background: var(--bg-input);
   border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-md);
-  font-family: var(--font-mono);
+  font-family:var(--font-mono);
   font-size: var(--text-xs);
   line-height: var(--text-xs-lh);
   white-space: pre-wrap;
@@ -141,7 +141,7 @@
 }
 
 .mono {
-  font-family: var(--font-mono);
+  font-family:var(--font-mono);
   font-size: var(--text-xs);
   line-height: var(--text-xs-lh);
 }

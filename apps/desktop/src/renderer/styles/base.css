@@ -1,33 +1,12 @@
-/* Reset and global defaults (13 §14.3). Dark only. */
-@font-face {
-  font-family: 'Geist';
-  src:
-    url('@fontsource-variable/geist/files/geist-latin-wght-normal.woff2') format('woff2-variations'),
-    url('@fontsource-variable/geist/files/geist-latin-wght-normal.woff2') format('woff2');
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
+/*
+ * App globals not covered by the design system's bundle.css (DL-48).
+ * bundle.css owns box-sizing, body font/colour/background, k-* focus rings and reduced motion.
+ */
 html,
 body,
 #root {
   height: 100%;
   margin: 0;
-}
-
-body {
-  background: var(--bg-app);
-  color: var(--text-primary);
-  font: var(--weight-regular) var(--text-body) / var(--text-body-lh) var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
 }
 
 h1,
@@ -39,50 +18,27 @@ p {
 
 button,
 input,
-textarea {
+textarea,
+select {
   font: inherit;
   color: inherit;
 }
 
+/* G5: the k-* focus ring, extended to focusable elements that carry no k-* class. */
 :focus-visible {
-  outline: var(--border-width) solid var(--accent);
-  outline-offset: var(--border-width);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 ::placeholder {
   color: var(--text-muted);
 }
 
-::selection {
-  background: var(--accent);
-  color: var(--on-accent);
+/* Native controls and scrollbars follow the active theme (G7). */
+[data-theme='dark'] {
+  color-scheme: dark;
 }
 
-::-webkit-scrollbar {
-  width: var(--size-scrollbar);
-  height: var(--size-scrollbar);
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: var(--bg-elevated);
-  border-radius: var(--radius-pill);
-  border: var(--size-scrollbar-gap) solid transparent;
-  background-clip: content-box;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.brand h1 {
-  font-size: var(--text-xl);
-  line-height: var(--text-xl-lh);
-  font-weight: var(--weight-semibold);
-  color: var(--text-strong);
+[data-theme='light'] {
+  color-scheme: light;
 }

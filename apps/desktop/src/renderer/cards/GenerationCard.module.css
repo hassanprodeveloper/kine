@@ -62,24 +62,7 @@
   color: var(--danger);
 }
 
-/* One pulse class on generating badges (13 §8); off while the viewport is dragged and under reduced motion (13 §11). */
+/* Generating badges: the custom pulse keyframe is removed (DL-48, motion M3: only k-spin and k-slide). */
 .pulse {
   display: inline-flex;
-  animation: pulse 1.6s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  50% {
-    opacity: 0.55;
-  }
-}
-
-:global(.react-flow:has(.react-flow__pane.dragging)) .pulse {
-  animation: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pulse {
-    animation: none;
-  }
 }

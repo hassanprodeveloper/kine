@@ -19,11 +19,6 @@
   border-radius: var(--radius-lg);
 }
 
-.textarea:focus-visible {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 var(--space-1) var(--accent-glow);
-}
 
 .textarea:disabled {
   opacity: var(--opacity-disabled);

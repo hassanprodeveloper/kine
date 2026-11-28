@@ -47,7 +47,7 @@
   background: var(--bg-input);
   border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  font-family: var(--font-sans);
+  font-family:var(--font-sans);
   font-size: var(--text-sm);
   line-height: var(--text-sm-lh);
   color: var(--text-primary);

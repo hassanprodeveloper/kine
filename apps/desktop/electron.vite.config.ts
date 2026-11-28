@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'electron-vite';
 import type { Plugin } from 'vite';
@@ -5,9 +6,12 @@ import type { Plugin } from 'vite';
 // Q-1-26: compile-time test flag, true only for KINE_TEST_MODE=1 builds (main + engine bundle).
 const testMode = process.env['KINE_TEST_MODE'] === '1';
 
+// DL-48: the read-only design handoff; the renderer imports its tokens.css and bundle.css once (main.tsx).
+export const DESIGN_DIR = fileURLToPath(new URL('../../docs/kine-system-design-handoff/design', import.meta.url));
+
 // Q-1-38 (PL-7): in `pnpm dev` only, relax the renderer CSP for HMR. The build and the app:// header
 // keep the exact 12 §3 string.
-function devCsp(): Plugin {
+export function devCsp(): Plugin {
   return {
     name: 'kine-dev-csp',
     apply: 'serve',
@@ -39,6 +43,7 @@ export default defineConfig({
   },
   renderer: {
     define: { __KINE_TEST_MODE__: JSON.stringify(testMode) },
+    resolve: { alias: { '@design': DESIGN_DIR } },
     plugins: [react(), devCsp()],
   },
 });

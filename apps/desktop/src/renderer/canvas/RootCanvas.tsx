@@ -1,7 +1,7 @@
 // Root canvas (13 §3, §8): renders the root nodes the store holds; nothing here knows which types exist (Q-1-48).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Background, BackgroundVariant, ReactFlow, useNodesState, type Node, type NodeChangeset } from '@xyflow/react';
-import '@xyflow/react/dist/style.css';
+import '@xyflow/react/dist/base.css';
 import { Network } from 'lucide-react';
 import { getKine } from '../kine';
 import { kineStore, useKine } from '../store';

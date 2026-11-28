@@ -2,7 +2,7 @@
 // The scene's rows load lazily through `scene.snapshot` when it opens (13 §7); live changes arrive on the project stream.
 import { useEffect, useMemo, useState } from 'react';
 import { Background, BackgroundVariant, ReactFlow, useNodesState, type Node } from '@xyflow/react';
-import '@xyflow/react/dist/style.css';
+import '@xyflow/react/dist/base.css';
 import { ArrowLeft, Clapperboard, Plus } from 'lucide-react';
 import type { SceneSnapshotResult } from '@kine/schema';
 import { getKine } from '../kine';
