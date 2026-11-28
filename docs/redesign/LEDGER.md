@@ -32,7 +32,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T01 | done | B1 | V1 PASS | 13c143c | 1 |
 | S2-T02 | done | B1 | V1 PASS | 3c0c9b9 | 1 |
 | S2-T03 | done | B1 | V1 PASS | 49144ba | 1 |
-| S2-T03 fix | building (regression: `sheet-node.spec.ts` fails since 49144ba) | B2 (worktree) | | | 2 |
+| S2-T03 fix | done | B2 | V2 PASS | 7c47381 | 2 |
 | S2-T04a | verifying | B1 | V1 | 0e89f6c (wt) | 1 |
 | S1-T03 | done | B1 | V1 PASS | 47d8f74 | 1 |
 | S1-T04 | done | B1 | V1 PASS | 533ec39 | 1 |
@@ -70,3 +70,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-28 S1 Traject log: entry `8ef0cf94-debe-4665-ac34-9a19bad76596` (not a duplicate).
 - 2026-11-28 S2-T03 verifier note: ruling Q-2-44 is not superseded (carried to S3 docs sync).
 - 2026-11-28 Regression found by the S2-T04a builder: `e2e/sheet-node.spec.ts` passed at the S1 gate and after S2-T02, but fails from S2-T03 (`49144ba`) on. The S2-T03 verifier ran `pnpm verify` but not e2e. S2-T03 is reopened as attempt 2 with a fix builder. From now on, every verifier brief for a task that touches node placement or the canvas also runs the full e2e suite.
+- 2026-11-29 S2-T03 fix PASS. `e2e/sheet-node.spec.ts` was edited outside S2-T03's Files list (accepted: all assertions kept, one title click plus two new assertions). **S2-T17 brief addition:** assert sheet nodes do not overlap, and drop the select-first step in `sheet-node.spec.ts`.
