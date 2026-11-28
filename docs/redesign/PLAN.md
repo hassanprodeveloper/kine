@@ -58,6 +58,8 @@ Out of scope:
 
 **Glyphs with no SCREEN-MAP key (ruling for every UI task, Q16).** `SCREEN-MAP.md` says to stop on an unlisted key. The plan answers that stop once here: a glyph listed in §8.1 Q16 is **not rendered** (no icon, no substitute, as the live code does today per `H/MIGRATION.md:221`). The region gate treats it by masking: S1-T04 records the box of every `svg.k-icon` inside each region, and a task may mask only boxes whose glyph is in the Q16 list, naming each masked box and its glyph in its verification file. The masked region must still be ≤ 2 %. The only other masks allowed are the Script node's "Duplicate as new version" footer button box while Q3 is open (S2-T16, S4-T22). The unknown video card needs no mask: its one control is the drawn refresh glyph (S2-T15, review 4 M1 and m1).
 
+**Second project tab (tab-strip mask, Q19, Build amendment 2).** Every reference with a title bar (`canvas-app-view`, `scene-review`, `scene-approve-confirm`, `scene-approved`, `home-a-history`, `home-a-empty`) draws two open projects: Home, then "Card Film", then "The Last Ferry" (active on the canvas and scene screens, inactive on Home). The app opens one project at a time (G6 partial, ANALYSIS §1.1 row 3, A3 G6, Q-1-89), so the live project tab sits in the slot the reference gives "Card Film". Ruling: on **live-seeded** runs of those six screens, every diff that touches the screen's **tab-strip box** masks it: the title-bar region, any other region that crosses it (for example `k-node--shots.0` on `canvas-app-view`, clipped to the region by `crop.mjs`) and every full-screen diff. The box is measured, never typed (§5): S2-T10b extends `measure-regions.mjs` to write `regions/<screen>.masks.txt` with one line `tabstrip <x> <y> <w> <h>`, the union of the boxes of every `.k-tab` after the first (Home) in the reference's tab strip, and `regions.sh -m <masks file>` adds that box to every region it runs. Gates read the box from that file. The box differs per screen because the brand cell does: `width:240px` on `canvas-app-view` and the three `scene-*` screens, `width:280px` on `home-a-history` and `home-a-empty` (the live `TitleBar` has the same `cellWidth` prop, `R/shell/TitleBar.tsx:32,40`). With `.k-tab` `min-width:170px` (`H/design/components/bundle.css:78`) the expected boxes are `410,0,340,44` (canvas and scene screens; the S2-T10 verifier measured the same box from the reference geometry, `docs/redesign/verification/S2-T10.md`, title-bar attribution) and `450,0,340,44` (Home). These numbers are only the expected values that S2-T10b's test asserts. On Home the active tab is Home (280-450), outside the box, so its accent underline stays gated. Static runs stay unmasked, because the static fixtures draw both tabs. The masked diff must still be ≤ 2 %, and the live tab strip is checked by behavior instead: the G6 live spec asserts the tabs `['Home', '<project>']`, Home without a close control, that closing the project tab goes Home, and (from S2-T10b) that the project tab carries `k-tab--active` and Home does not on the project screen, and the inverse on Home. On canvas and scene screens the live active tab sits inside the box, so the verifier's visual review checks its label, close glyph and accent underline. This rule covers every diff on those six screens: the "(tab-strip mask, §3, Q19)" notes on task rows are reminders only, and a row without one is not an exception. If the owner answers Q19 with multi-project tabs, the task that builds them removes this mask.
+
 ## 4. Slices and tasks
 
 ### S1 Foundation check
@@ -120,7 +122,7 @@ Exit: all S1 tasks pass; baseline numbers recorded; no change in any existing di
 
 Scope: data model and migration `0002`; the engine commands the live canvas uses; remove the Style node and the shots sub-canvas; the live Script, Scenes, Sheet and Shots nodes render the approved views; video cards; edges and ports; surface (toolbar, zoom); project screen layout; the live scene panel with per-scene approval; Generate videos with the Claude split.
 
-Exit: every S2 task verified; slice verifier runs all diffs (static and live-seeded) for canvas-full-pipeline regions Script, Scenes, Sheet, Shots, canvas-node-spec card-state and sheet regions, scene-approve-confirm and scene-approved full screen, scene-review all regions except "Edit with Claude"; both lints; every behavior spec so far; e2e compared with `baseline.md`.
+Exit: every S2 task verified; slice verifier runs all diffs (static and live-seeded) for canvas-full-pipeline regions Script, Scenes, Sheet, Shots, canvas-node-spec card-state and sheet regions, scene-approve-confirm and scene-approved full screen, scene-review all regions except "Edit with Claude" (the live-seeded runs of those three with the tab-strip mask, §3, Q19); both lints; every behavior spec so far; e2e compared with `baseline.md`.
 
 #### S2-T01 Supersede the conflicting decision-log rows and the source order
 - Goal: make the spec agree with the handoff before code depends on it (LEDGER authority decision). Uses the `kine-spec-change` mechanics; the owner instruction is PROMPT-2.
@@ -338,20 +340,31 @@ S2-T04 is split in five commits so the build and e2e stay green after each (revi
 - Refs: `REF/canvas-app-view.html`, `H/design/docs/app-shell.md`.
 - IDs: G6, M8.
 - Data/IPC: none.
-- Acceptance: live-seeded `canvas-app-view` regions title bar, status bar and panel frames ≤ 2 % (content of outline and inspector comes in S4). The Outline/Assets switch, Canvas/List switch and Share render as drawn and do nothing (U26, existing inert behavior from the fixture). G6 and M8 behavior specs pass on the live app. Standard and UI gates.
+- Acceptance: live-seeded `canvas-app-view` regions title bar (`0 0 1440 44`, measured with the tab-strip mask, §3, Q19: S2-T10 was judged on the verifier's box `410,0,340,44`, which S2-T10b's test proves equals the measured `regions/canvas-app-view.masks.txt`), status bar and panel frames ≤ 2 % (content of outline and inspector comes in S4). The Outline/Assets switch, Canvas/List switch and Share render as drawn and do nothing (U26, existing inert behavior from the fixture). G6 and M8 behavior specs pass on the live app. Standard and UI gates.
 - Docs: `docs/spec/13-ui.md` project screen section.
 - Parallel: S2-T06, S2-T07 (renderer vs core, disjoint).
+
+#### S2-T10b Measure the tab-strip mask (Build amendment 2)
+- Goal: write each title-bar screen's tab-strip box from the reference HTML, so live-seeded gates read it instead of a typed box (§3, Q19), and make the live tab strip's active state a behavior check.
+- Files: `apps/desktop/tests/visual/measure-regions.mjs`, `apps/desktop/tests/visual/measure-regions.test.mjs`, `apps/desktop/tests/visual/regions/{canvas-app-view,scene-review,scene-approve-confirm,scene-approved,home-a-history,home-a-empty}.masks.txt` (new), `apps/desktop/tests/visual/regions.sh` (`-m <masks file>`: appends each mask box to every region it runs; a full-screen diff runs as region `full 0 0 <vw> <vh>`), `apps/desktop/tests/visual/README.md`, `apps/desktop/tests/behavior/G6-home-tab-not-closable.spec.ts`.
+- Depends on: S1-T04, S2-T10.
+- Refs: the six reference HTML files with a title bar; `H/design/components/bundle.css:78` (`.k-tab`).
+- IDs: G6.
+- Data/IPC: none.
+- Acceptance: `node tests/visual/measure-regions.mjs` writes a masks file for exactly the six screens that have a `.k-tab` (none for `canvas-full-pipeline`, `canvas-node-spec`, `home-spec`), from selectors only. Test (`measure-regions.test.mjs`): the `canvas-app-view` box is `410 0 340 44` and the `home-a-history` box is `450 0 340 44` (±1 px); `regions.sh -m` changes the diff of a region that crosses the box only inside it, and leaves a region that does not cross it unchanged. The existing `regions/*.txt` and `*.icons.txt` files are unchanged. The G6 live spec also asserts `k-tab--active` on the project tab and not on Home on the project screen, and the inverse on Home; if the live title bar does not use that class, the builder stops (plan gap). The live-seeded `canvas-app-view` title bar re-run with `-m regions/canvas-app-view.masks.txt` is ≤ 2 % (percent recorded in the verification file). Standard gates; G6 behavior spec.
+- Docs: `apps/desktop/tests/visual/README.md` (`*.masks.txt` format, `-m`, and the tab-strip mask in the **Masks** paragraph's list of allowed masks).
+- Parallel: any S2 task that does not touch `apps/desktop/tests/visual/` or the G6 spec (none of the remaining S2 tasks does).
 
 S2-T11 is split in two commits (review M7): (a) the node rows and opening the panel, (b) the approve dialog and the removal of list approval.
 
 #### S2-T11a Live Scenes node rows; a row opens the scene panel
 - Goal: Scenes node rows per W16 (number, slugline, status from S2-T09's row status); clicking a row opens the live scene panel in the right slot (R1) with the W17 sections in order, read-only; the panel's Approve button is rendered as drawn and opens nothing until S2-T11b. The row keeps today's "Create videos" button and handler (`ScenesNode.tsx:444-449`) so the e2e flows keep working; S2-T14 replaces it with the drawn "Generate videos" row button.
 - Files: `R/nodes/ScenesNode.tsx` (renders `R/canvas/design/ScenesNodeView.tsx`; the inline edit form, add/delete/move-down controls, the "Approve list" button and the style-override editor leave the node, U24/U25), `R/nodes/ScenesNode.module.css` (removed), `R/nodes/ScenesNode.test.tsx` (the "Approve list" cases at `:88`, `:143-145`, `:163` replaced by row-status cases), `R/scenes/ScenePanelLive.tsx` (new; wires `R/scenes/design/ScenePanel.tsx` to `scene.detail`), `R/store/index.ts` (`ui.selection` kind `scene`), tests; behavior spec `R1-row-opens-panel.spec.ts` (new, live), M8 moved from fixture to live app (the fixture spec stays); e2e `scenes.spec.ts`.
-- Depends on: S2-T09, S2-T10.
+- Depends on: S2-T09, S2-T10, S2-T10b (tab-strip mask file).
 - Refs: `REF/canvas-full-pipeline.html` Scenes node, `REF/scene-review.html`, `canvas-nodes.md` Scene review panel.
 - IDs: W16, W17, R1, M8.
 - Data/IPC: none (`scene.detail` from S2-T08). `scenes.approve` still exists.
-- Acceptance: live-seeded canvas-full-pipeline "Scenes" region percent recorded (≤ 2 % is met in S2-T14, once the row button is the drawn one); live-seeded scene-review all regions except "Edit with Claude" ≤ 2 % (that section is not rendered until S4-T06). Footer "Add scene" calls the existing `scene.create`. R1 and M8 pass on the live app. e2e `scenes.spec.ts`: the UI steps for inline edit, delete, reorder and "Approve list" (`:100-151`) are replaced: edit/delete/reorder through their commands (the engine keeps them, U24) with the persisted values asserted after relaunch; "Approve list" through a `scenes.approve` command call with the node approval asserted; each replaced assertion is listed in the commit body. Standard and UI gates.
+- Acceptance: live-seeded canvas-full-pipeline "Scenes" region percent recorded (≤ 2 % is met in S2-T14, once the row button is the drawn one); live-seeded scene-review all regions except "Edit with Claude" ≤ 2 % (that section is not rendered until S4-T06; tab-strip mask, §3, Q19). Footer "Add scene" calls the existing `scene.create`. R1 and M8 pass on the live app. e2e `scenes.spec.ts`: the UI steps for inline edit, delete, reorder and "Approve list" (`:100-151`) are replaced: edit/delete/reorder through their commands (the engine keeps them, U24) with the persisted values asserted after relaunch; "Approve list" through a `scenes.approve` command call with the node approval asserted; each replaced assertion is listed in the commit body. Standard and UI gates.
 - Docs: `docs/spec/13-ui.md:81` (Scenes row text from A2), `R/nodes/ScenesNode.tsx:1` comment updated; `H/MIGRATION.md` is **not** touched here (S3-T08).
 - Parallel: none.
 
@@ -362,7 +375,7 @@ S2-T11 is split in two commits (review M7): (a) the node rows and opening the pa
 - Refs: `REF/scene-approve-confirm.html`, `REF/scene-approved.html`, `REF/scene-review.html` footer.
 - IDs: W19, R3, R4, R6, G1.
 - Data/IPC: `scenes.approve` removed (no caller left after this commit).
-- Acceptance: live-seeded scene-approve-confirm and scene-approved full screen ≤ 2 %. R3, R4, R6, G1 (approve dialog focus and return) pass on the live app. Unit test: no `scenes.approve` in the command map. e2e `scenes.spec.ts`: the `scenes.approve` call from S2-T11a is replaced by approving one scene through the panel dialog, asserting the lock note and that the approved scene's edit is refused (`locked`). Standard and UI gates.
+- Acceptance: live-seeded scene-approve-confirm and scene-approved full screen ≤ 2 % (tab-strip mask, §3, Q19). R3, R4, R6, G1 (approve dialog focus and return) pass on the live app. Unit test: no `scenes.approve` in the command map. e2e `scenes.spec.ts`: the `scenes.approve` call from S2-T11a is replaced by approving one scene through the panel dialog, asserting the lock note and that the approved scene's edit is refused (`locked`). Standard and UI gates.
 - Docs: `docs/spec/03-api-contract.md` (drop `scenes.approve`), `docs/spec/04-state-machines.md` §7 (list approval removed).
 - Parallel: none.
 
@@ -571,7 +584,7 @@ Order follows dependencies. Every UI task names its reference and runs the UI ga
 - Refs: `REF/scene-review.html`.
 - IDs: W18, R2, R4.
 - Data/IPC: none.
-- Acceptance: live-seeded scene-review **full screen** ≤ 2 %. R2 live spec passes. Standard and UI gates.
+- Acceptance: live-seeded scene-review **full screen** ≤ 2 % (tab-strip mask, §3, Q19). R2 live spec passes. Standard and UI gates.
 - Docs: none beyond S4-T05.
 - Parallel: S4-T04.
 
@@ -747,8 +760,8 @@ Order follows dependencies. Every UI task names its reference and runs the UI ga
 - Refs: all nine screens.
 - IDs: none new.
 - Data/IPC: none.
-- Acceptance: `pnpm --filter @kine/desktop visual` exits 0 with every canvas and scene screen ≤ 2 % full screen (live-seeded canvas-app-view and canvas-full-pipeline included), except the Script footer region while S4-T21 is blocked (stated in the script output). Standard gates.
-- Docs: README.
+- Acceptance: `pnpm --filter @kine/desktop visual` exits 0 with every canvas and scene screen ≤ 2 % full screen (live-seeded canvas-app-view and canvas-full-pipeline included), except the Script footer region while S4-T21 is blocked (stated in the script output). On live-seeded runs of the screens with a title bar, the script applies each screen's tab-strip mask from `regions/<screen>.masks.txt` (`regions.sh -m`, S2-T10b; §3, Q19) and prints the box; static runs are unmasked. Standard gates.
+- Docs: README (the `visual` command and that it applies the tab-strip mask on live-seeded runs; the **Masks** paragraph already lists that mask from S2-T10b).
 - Parallel: none.
 
 S4 exit: slice verifier runs `pnpm visual`, all behavior specs, e2e against the baseline.
@@ -903,7 +916,7 @@ S5-T11 is split in three commits (review M7). Each leaves Home usable: the parts
 - Refs: `REF/home-spec.html` reference tiles and counter, `REF/home-a-history.html`.
 - IDs: H4, H5, H6.
 - Data/IPC: none beyond S5-T03 (`studio.attach`, S5-T06).
-- Acceptance: home-spec reference tile regions ≤ 2 %; live-seeded home-a-history **full screen** ≤ 2 % (all of S5-T11 is now mounted). H4, H5, H6 pass on the live app. Standard and UI gates.
+- Acceptance: home-spec reference tile regions ≤ 2 %; live-seeded home-a-history **full screen** ≤ 2 % (all of S5-T11 is now mounted; tab-strip mask, §3, Q19). H4, H5, H6 pass on the live app. Standard and UI gates.
 - Docs: `docs/spec/16-studio.md` §3 references paragraph (roles and limits from manifests).
 - Parallel: none.
 
@@ -947,7 +960,7 @@ S5-T11 is split in three commits (review M7). Each leaves Home usable: the parts
 - Refs: `REF/home-a-empty.html`.
 - IDs: H16.
 - Data/IPC: none.
-- Acceptance: live-seeded home-a-empty full screen ≤ 2 %; H16 live spec. Per-filter empty states stay Unspecified (§8). Standard and UI gates.
+- Acceptance: live-seeded home-a-empty full screen ≤ 2 % (tab-strip mask, §3, Q19); H16 live spec. Per-filter empty states stay Unspecified (§8). Standard and UI gates.
 - Docs: S3-T05 already replaced the empty-state row of `docs/spec/16-studio.md` (A2 §3 row 18) with the H16 text; this task only checks it still matches the shipped copy and changes nothing if it does.
 - Parallel: none.
 
@@ -1009,7 +1022,7 @@ One task per provider, each its own commit, in this order, each blocked until it
 ## 5. Test strategy
 
 - **Fixtures.** Static fixtures (`R/fixtures/*`) stay the visual target. S1-T03 adds the live-seeded mode so the same reference PNGs check the live components. New fixture entries: `ui-toast` (S1-T02); seeds gain an idea node (S4-T14), Film/Editor (S4-T13), studio history (S5-T11a), empty studio (S5-T15). Region boxes are measured from the reference HTML (S1-T04), never typed.
-- **Behavior tests per ID.** One spec file per ID (existing 54 kept). New specs, by task: G3 (S1-T02); R1, M8 live (S2-T11a); R3/R4/R6/G1 live (S2-T11b); R5, C5, W20 (S2-T14); W24, C13 (S2-T15; H14 on canvas is a unit test plus `shot-card.spec.ts`, because `H14-unknown-card.spec.ts` is Home's file, moved to live in S5-T12); W13, G2 menu (S2-T17); C1/C4 live (S2-T19); R7 (S4-T02, S4-T04); R2 live (S4-T06); C11 waits (S4-T08); W24 approved (S4-T09); W21 (S4-T10); W7, W27 (S4-T13); W5 (S4-T14); C8 live (S4-T15); C9 live (S4-T16); C2, G10 (S4-T17); C10 (S4-T18); C6 (S4-T19); C12, G1 overlay (S4-T20); W6 (S4-T21, blocked); H12 live (S5-T11a); H1/H3 live, H7 (S5-T11b); H5/H6 live, H4 (S5-T11c); H8, H11/H13/H14/H15 live (S5-T12); H10 Home (S5-T13); H2 (S5-T14); H16 live (S5-T15); H9 (S5-T10); G4 live (S5-T09); G9, G10, G5 live (S6-T02); M3, M5 (S6-T03).
+- **Behavior tests per ID.** One spec file per ID (existing 54 kept). New specs, by task: G3 (S1-T02); G6 active tab (S2-T10b); R1, M8 live (S2-T11a); R3/R4/R6/G1 live (S2-T11b); R5, C5, W20 (S2-T14); W24, C13 (S2-T15; H14 on canvas is a unit test plus `shot-card.spec.ts`, because `H14-unknown-card.spec.ts` is Home's file, moved to live in S5-T12); W13, G2 menu (S2-T17); C1/C4 live (S2-T19); R7 (S4-T02, S4-T04); R2 live (S4-T06); C11 waits (S4-T08); W24 approved (S4-T09); W21 (S4-T10); W7, W27 (S4-T13); W5 (S4-T14); C8 live (S4-T15); C9 live (S4-T16); C2, G10 (S4-T17); C10 (S4-T18); C6 (S4-T19); C12, G1 overlay (S4-T20); W6 (S4-T21, blocked); H12 live (S5-T11a); H1/H3 live, H7 (S5-T11b); H5/H6 live, H4 (S5-T11c); H8, H11/H13/H14/H15 live (S5-T12); H10 Home (S5-T13); H2 (S5-T14); H16 live (S5-T15); H9 (S5-T10); G4 live (S5-T09); G9, G10, G5 live (S6-T02); M3, M5 (S6-T03).
 - **Unit tests.** Core logic test-first (TDD rule for `packages/core` and `packages/schema`): every new command, query, LLM step (with `tooling/fake-claude` scenarios `ok`, `invalid`, plus `crash`/`hang` where the runner is involved), the migration runner change (S2-T05a) and each migration (S2-T05, S5-T02), whose tests seed every child table of a rebuilt table and end with `PRAGMA foreign_key_check`.
 - **e2e.** Reworked in the task that changes the flow: `style-node` → `style-data` (S2-T02); `shots`, `shot-card`, `thin-path` (S2-T04b, approval step in S2-T12, the split's card and fake-claude `scene.splitShots` `.ndjson` fixtures in S2-T13, button name in S2-T14, card restyle with test ids kept in S2-T15); `sheet-node` also in S2-T15 (run unchanged) and S2-T17 (new node). `pnpm verify` does not run e2e (`package.json:6`), so every task that names an e2e spec runs it in its own verification; `scenes` (S2-T11a, S2-T11b); `thin-path` extended (S4-T10); `sheet-node` (S2-T06, S4-T01); `studio` new (S5-T21).
 - **Baseline protection.** S1-T01 records e2e and every static diff; each task's verifier re-runs the standard gates and its named diffs; slice verifiers run all diffs and behavior specs; from S4-T22 on, `pnpm visual` runs in every UI task's verification. The baseline lint warning is the only allowed warning. Unit counts may only grow, except where a task replaces a removed feature's tests in the same commit and lists them.
@@ -1090,6 +1103,7 @@ Safe default everywhere: leave today's behavior unchanged and build nothing new.
 | Q15 | W23/C11 "with a lock" vs the references (clock "Waiting" badge and a link glyph, no lock; `H/MIGRATION.md:199`) | Reference wins (DL-49 order): no lock glyph (A-16) | S4-T08 |
 | Q16 | Glyphs with no SCREEN-MAP key. In the references (`H/MIGRATION.md:131, 165, 175-176, 221`): mouse-pointer, hand, square-plus, corners (fit), minus (toolbar and zoom, S2-T19); map-pin, package, shield-check (sheet nodes, S2-T17); paperclip, scissors (Film and Video editor nodes and outline rows, S4-T13, S4-T15); arrow-down, pencil, lock-open (old Scenes and Sheet controls). In the code (`H/MIGRATION.md:48`): `Clapperboard`, `Pencil`, `Palette`, `Users`, `Terminal`, `ShieldCheck`, `Save`, `RotateCcw`, `Network`, `LockOpen`, `Inbox`, `House`, `ArrowLeft`, `ArrowDown`, `FolderOpen`, `Loader` (map says `Loader2`) | Not rendered (no icon, no substitute), as today (`H/MIGRATION.md:221`); icon-only buttons keep their `aria-label`; the region gate masks only these glyph boxes (§3). If the owner adds keys, a later task renders them and removes the masks | S2-T17, S2-T19, S2-T20, S4-T13, S4-T15 |
 | Q18 | Unknown canvas card: H14 "Retry first checks status; never resubmit blindly" (`states-and-feedback.md:11`, `canvas-nodes.md:36`). `REF/canvas-node-spec.html` draws one retry glyph on the unknown card (the failed card's refresh glyph) and its caption says "Check status before retrying", but no status check exists for a canvas attempt (an unknown submit has no confirmed provider job id; `C/tracker/recover.ts:4`; `attempt.confirmUnknown` offers only `match`, `resubmit`, `abandon`) | The drawn glyph renders as a `k-iconbtn` labelled "Resubmit" (existing string), the card's only control; it opens today's DL-29 inline confirm ("This may charge twice", Confirm, Abandon, Cancel); only Confirm resubmits; `match` stays engine-only; no status check on canvas cards and no control labelled "Retry" on the unknown card; no region mask. If the owner wants check-first on canvas, a later task reuses whatever status mechanism S5-T07 builds for Home and relabels the glyph | S2-T15 |
+| Q19 | Several open projects at once. `H/design/docs/app-shell.md:5` ("Each open project is a tab"), G6 ("every project is a closable tab") and every reference title bar (two project tabs, "Card Film" and "The Last Ferry") show more than one open project; the app opens one project at a time (store `ui.projectId`; ANALYSIS §1.1 row 3; A3 G6 partial; Q-1-89). Nothing designs how two open projects share the engine, the canvas state or the scene panel | One project at a time, as today; the live title bar shows Home and the open project; live-seeded diffs mask each screen's measured tab-strip box (`regions/<screen>.masks.txt`, S2-T10b; expected `410,0,340,44` on the canvas and scene screens, `450,0,340,44` on Home) (§3) | S2-T10, S2-T10b, S2-T11a, S2-T11b, S4-T06, S4-T22, S5-T11c, S5-T15, S6-T05 |
 | Q17 | Toast.md: "also fires as an OS notification when the window is in the background" | Not built (needs a main-process notification and a rule for which results notify; neither is designed) | S1-T02 |
 | — | C12 overlay layout | Today's structure, `k-takes` strip only | S4-T20 |
 | — | C10 Delete with confirmation (deletable nodes, dialog copy) | Not bound | S4-T18 |
@@ -1121,7 +1135,7 @@ Safe default everywhere: leave today's behavior unchanged and build nothing new.
 | A-14 | `H/MIGRATION.md` is a status file and is edited in S3-T08 | S3-T08 |
 | A-15 | The shot split's duration limit comes from the project default video model, else the app default, else the smallest max duration over all video manifests | S2-T13 |
 | A-16 | A chained card that waits shows the reference's clock "Waiting" badge and no lock glyph, and Generate is unavailable until the previous shot is approved; nothing is queued; Generate drafts skips waiting cards | S4-T08, S4-T10 |
-| A-17 | Region gates mask only Q16 glyph boxes and the Script "Duplicate" button while Q3 is open. The unknown video card is not masked: its single control is the drawn refresh glyph (review 4) | §3, S1-T04, S2-T15 |
+| A-17 | Region gates mask only Q16 glyph boxes, the Script "Duplicate" button while Q3 is open, and the measured tab-strip box (`regions/<screen>.masks.txt`) on live-seeded runs of the six screens with a title bar while Q19 is open (Build amendment 2). The unknown video card is not masked: its single control is the drawn refresh glyph (review 4) | §3, S1-T04, S2-T10b, S2-T15 |
 
 ## 9. Coverage
 
@@ -1198,7 +1212,7 @@ Every ID and screen appears in at least one task's acceptance.
 | G3 | S1-T02, S5-T14 |
 | G4 | S5-T09 |
 | G5 | S4-T18, S6-T02 |
-| G6 | S2-T10, S5-T11a, S6-T05 |
+| G6 | S2-T10, S2-T10b, S5-T11a, S6-T05 (one project at a time, Q19) |
 | G7 | S6-T01 |
 | G8 | S6-T05 |
 | G9 | S2-T06, S2-T13, S2-T15, S4-T02, S4-T19, S5-T12, S6-T02 |
@@ -1225,7 +1239,7 @@ Every ID and screen appears in at least one task's acceptance.
 | home-spec | S5-T11b, S5-T11c, S5-T12 |
 | home-b-history, home-b-empty | Excluded: HOME_VARIANT = A |
 
-IDs with no full task: none. Partly limited IDs: W6 (Q3), W23/C11 lock glyph (Q15), C10 Delete, C12 layout, M1 chip and C7 shadow (Q10), and every region that contains a Q16 glyph (masked); see §8.
+IDs with no full task: none. Partly limited IDs: W6 (Q3), W23/C11 lock glyph (Q15), C10 Delete, C12 layout, M1 chip and C7 shadow (Q10), every region that contains a Q16 glyph (masked), and G6 multi-project tabs (Q19; the tab-strip box is masked on live-seeded runs); see §8.
 
 ## 10. Review log
 
@@ -1289,3 +1303,17 @@ IDs with no full task: none. Partly limited IDs: W6 (Q3), W23/C11 lock glyph (Q1
 |---|---|---|
 | S2-T04c drops `scene.snapshot`, but the built Shots node still calls it for shots, shot cards, takes and attempts (`R/nodes/ShotsNode.tsx:181` at `f125eca`), the project snapshot carries sheet cards only (`C/queries/project-snapshot/cards.ts:4`), and S2-T04c says "no schema change" | Accepted (builder's proposal) | S2-T04c now only changes `shot.create`; `scene.snapshot` keeps working because it finds cards through `shot_id` (`C/queries/scene-snapshot.ts:30`). New S2-T04d: the project snapshot gains a `shots` section and its `cards`/`takes`/`attempts` sections carry the shot cards' rows (query-result schema, additive; no database change); `ShotsNode` reads them and sends no query. New S2-T04e: drop `scene.snapshot`. S2-T05a depends on S2-T04e. S2-T04b's Data/IPC line records what was built; S2-T13's reason for its database read no longer claims no query returns shot rows (the check is unchanged). Intro to S2-T04, §7 S2 rollback row and §9 W22 updated. The cycle 1 (M7, m2) and cycle 3 (m3) rows above are kept as written. |
 | Review of Build amendment 1 (`docs/redesign/reviews/plan-amendment-1-review.md`): MAJOR 1 S2-T04d misses `S/entities.test.ts`; MINOR 1 the soft-deleted shot card filter is stated two ways; MINOR 2 `13-ui.md:136` is a feature-branch line and the `loaded.scenes` field would be left undocumented as dead; MINOR 3 S2-T04e lists `C/queries/registry.ts` and its grep reaches build output | Accepted (all four) | MAJOR 1: `S/entities.test.ts` added to S2-T04d's Files (section list `:151`, snapshot object `:158`) and its acceptance. MINOR 1: parity with `scene.snapshot`, stated per section (cards `c.deleted_at IS NULL`; takes and attempts `t.deleted_at IS NULL` only), and the acceptance spells out that the soft-deleted card's takes and attempts are present. MINOR 2: the doc line cites the §7 `loaded` row by content and says the `loaded.scenes` slice is unused; the field stays. MINOR 3: `C/queries/registry.ts` replaced by "none (glob)"; the grep is scoped to `src` and `e2e` folders. |
+
+### Build amendment 2 (S2-T10 verifier FAIL, during S2; S2-T10 built as `615f9ee`)
+
+| Finding | Decision | Change in this plan |
+|---|---|---|
+| S2-T10 verifier (`docs/redesign/verification/S2-T10.md`, Ruling 1): the live-seeded `canvas-app-view` title bar is 2.58 % against 2 %. All of the excess is the reference's second project tab ("Card Film") and the active tab one slot to the right; with `410,0,340,44` masked the region is 0.61 %. The app opens one project at a time (G6, Q-1-89, ANALYSIS §1.1 row 3), and §3 allowed no mask for it, so the row asked for a number the plan rules out. The verifier also cited a §8 row on several open projects that the plan did not have | Accepted | §3 gains the tab-strip mask: on live-seeded runs of the six screens with a title bar, every diff touching `410,0,340,44` masks it; static runs stay unmasked; the live tab strip is covered by the G6 live spec and the visual review. The box's source (brand cell 240 px, `.k-tab` min-width 170 px, two project tabs) and reason are stated in §3. New §8.1 Q19 (multi-project tabs, which `app-shell.md:5`, G6 and the references draw but nothing else designs) with the safe default of one project at a time. S2-T10's acceptance names the title-bar box and its mask; S4-T06, S5-T11c and S5-T15 full-screen rows and S4-T22 (script and README) cite the mask; A-17 and §9 (G6 row, partly limited IDs) updated. No code change and no rebuild: S2-T10 is re-judged on the verifier's measured 0.61 %. The orchestrator records the ruling in the LEDGER and `docs/redesign/baseline.md` (verifier fix list item 1). |
+
+### Review of Build amendment 2 (`docs/redesign/reviews/plan-amendment-2-review.md`)
+
+| Finding | Decision | Change in this plan |
+|---|---|---|
+| MAJOR 1: the fixed box `410,0,340,44` is wrong on `home-a-history` and `home-a-empty`, whose brand cell is `width:280px` (tabs at 280-450, 450-620, 620-790): it would mask 40 px of the active Home tab and its accent underline and leave 750-790 unmasked. §3 states the 240 px source for all six screens; §5 says region boxes are measured, never typed | Accepted (the reviewer's preferred fix) | §3 now defines the box per screen as the union of every `.k-tab` after Home, measured by `measure-regions.mjs` into `regions/<screen>.masks.txt` and applied with `regions.sh -m`; it names both brand-cell widths (240 and 280, `R/shell/TitleBar.tsx:32,40`) and keeps `410,0,340,44` and `450,0,340,44` only as the expected values. New S2-T10b (measure script, masks files, `-m`, test asserting both boxes, README). S2-T11a depends on it. S2-T10's acceptance records that it was judged on the verifier's box, which S2-T10b's test proves equals the measured one (no rebuild). S4-T22, Q19, A-17 and §9 (G6 row, partly limited line) read the measured box. |
+| MINOR 1: the S2-T11a scene-review regions row, the S2-T11b full-screen row and the S2 exit line are on title-bar screens but do not cite the mask | Accepted (both fixes) | Those three rows now cite "(tab-strip mask, §3, Q19)", and §3 says the per-row notes are reminders only and a row without one is not an exception. |
+| MINOR 2 (optional): the live active tab inside the box is checked only by visual review; add a `k-tab--active` assertion to the G6 live spec | Accepted | S2-T10b's acceptance adds it (project tab active and Home not on the project screen, the inverse on Home; stop if the class is absent). §3 and §5 name it. The visual review still checks the label, close glyph and underline on canvas and scene screens. |
