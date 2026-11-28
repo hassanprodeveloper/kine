@@ -19,6 +19,7 @@ Human-facing overview. The rules agents follow live in [`AGENTS.md`](../../AGENT
 flowchart LR
   P0["Phase 0<br/>Foundation (1.01–1.05) ∥ Spikes S1–S3"] --> P1["Phase 1<br/>kine-planner per unit, in parallel<br/>one batched round of human questions"]
   P1 --> P2["Phase 2<br/>1 → 2 → 3 → B.00 → Group B (4∥5∥6∥7∥8) → 9"]
+  P2 --> P3["Phase 3<br/>Studio (unit H): Home prompt box + history"]
 ```
 
 Builders always work in a **temporary worktree**: created just before dispatch, deleted the moment its commit is merged into the unit branch.

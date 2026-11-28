@@ -23,6 +23,7 @@ This spec turns the PRD into buildable decisions. Where it differs from the PRD,
 | 13 | [13-ui.md](13-ui.md) | Screens, wizard, canvas nodes, form, overlay, store, React Flow rules, perf budgets |
 | 14 | [14-testing.md](14-testing.md) | Unit, contract fixtures, e2e, seeded 2-hour perf project |
 | 15 | [15-build-release.md](15-build-release.md) | electron-builder, signing, notarization, auto-update, CI |
+| 16 | [16-studio.md](16-studio.md) | Studio: Home prompt box for standalone image/video generation, Claude enhancement, live history, favorites (Phase 3) |
 | — | [PLAN.md](PLAN.md) | Spikes, slices, atomic tasks, critical path |
 
 ## Decision log (answers to PRD review, 2026-11-27)
@@ -66,6 +67,13 @@ This spec turns the PRD into buildable decisions. Where it differs from the PRD,
 | DL-35 | Export location | Exports always go to `<project>/exports/<timestamp>_<scope>/`; after a job the dialog offers **Reveal**. The user-chosen destination folder is parked (post-V1). Human decision 2026-11-28. | 10 §7 "or user-chosen folder via main dialog"; 13 Export dialog "destination" |
 | DL-36 | Model visibility | Every manifest fact must be confirmed from **official provider docs** (or a recorded contract fixture). A model with a required fact that cannot be confirmed is **hidden**; an unconfirmed optional capability (e.g. `seed`) ships **off**. Human decision 2026-11-28. | 06 "not enabled by default" (undefined) |
 | DL-37 | Soak test | The 8 h soak runs nightly on a **self-hosted macOS runner**; a 30-minute variant runs on GitHub-hosted runners (hosted jobs are capped at 6 h, https://docs.github.com/en/actions/reference/limits). Human decision 2026-11-28. | 14 / PLAN 9.12 "perf CI nightly" on hosted runners |
+| DL-40 | Home = Studio | The Home screen no longer lists projects. Projects are listed and managed only in the sidebar (open, new, import, rename, export folder, trash, locate). Home shows the Studio ([16](16-studio.md)). Owner request 2026-11-28. | 13 §3 Home row, 13 §1 screen map |
+| DL-41 | Studio library | Standalone (non-project) generations live in a built-in **Studio library** at `<projectsRoot>/_studio/`: same schema, migrations, engine, tracker, folder rules and `app-media://` as a project; registered in `app.db.projects` with `kind = 'studio'` and never shown as a project. Human decision 2026-11-28. | — |
+| DL-42 | Studio prompt enhancement | On Studio submit, Claude (default LLM backend) enhances the prompt automatically via step `studio.enhancePrompt` when the "Enhance with Claude" toggle is on (default on); no review step. Backend unavailable, failed, timed out or interrupted → the raw prompt is sent and the item shows why. Human decision 2026-11-28. | — |
+| DL-43 | Studio attachments | The Studio prompt box accepts image attachments (first/last frame, reference images) only in the roles and counts the selected model's manifest allows; studio images can be reused as inputs. Human decision 2026-11-28. | — |
+| DL-44 | Studio models and options | The model dropdown lists only **usable** models (provider key valid, visible per DL-36, not deprecated) for the chosen type. Each manifest option is one chip under the prompt box; options a model lacks are never shown; advanced ones under "More". Human decision 2026-11-28. | — |
+| DL-45 | Studio history | History filters: All · Images · Videos · Favorites. One history item per output (take); favorites mark a take. Item actions: re-run, edit & resubmit (fills the box only on this explicit action), download, reveal, delete, finalize (native draft), and all of them in the detail overlay. "Send to project" is not in scope. Human decision 2026-11-28. | — |
+| DL-46 | Studio timing | The Studio is built **after Phase 2**, as unit H in Phase 3. Human decision 2026-11-28. | PLAN Phases |
 
 ## PRD issues found (all resolved above or in a file's open items)
 

@@ -58,8 +58,9 @@ Event = { seq: number, ts: number, type: EventType, entityId: string, data: unkn
 | `scene.upserted` / `scene.removed` / `scene.reordered` | fields / order_key | ✓ |
 | `shot.upserted` / `shot.removed` / `shot.reordered` | fields | ✓ |
 | `card.upserted` | selected/current take, take_count | ✓ |
-| `take.upserted` | status, kind, output_asset_id, approved_at, review, usage | ✓ |
-| `attempt.updated` | state, pause_reason, error (normalized), submitted_at, finished_at | ✓ |
+| `take.upserted` | status, kind, output_asset_id, approved_at, review, usage, favorite (Studio) | ✓ |
+| `studio.updated` | Studio submission: enhanceState, enhanceNote, enhancedPrompt, deletedAt ([16 §8](16-studio.md#8-api-additions-03)) | ✓ |
+| `attempt.updated` | state, pause_reason, error (normalized), submitted_at, finished_at, providerStatus (provider's status string only, e.g. `queued`/`running`; never URLs or bodies — DL-45/16 §5) | ✓ |
 | `asset.updated` | state, mime, dims, duration | ✓ |
 | `llm.run.updated` | step, status, error | ✓ |
 | `autopilot.updated` | scene id, stage, status | ✓ |
@@ -105,6 +106,7 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 | `context` | `filmContext.update`, `lesson.approve`, `lesson.dismiss` |
 | `canvas` | `node.update {id, x, y}` (debounced 300 ms, undoable) |
 | `history` | `undo`, `redo` (canvas + prompt edits; engine-side stacks per project session) |
+| `studio` (Phase 3, DL-40…46) | `studio.generate`, `studio.preflight`, `studio.attach`, `studio.favorite`, `studio.rerun`, `studio.delete`, `studio.download`; queries `studio.history`, `studio.item`, `studio.models`. Payloads: [16 §8](16-studio.md#8-api-additions-03). Studio stream = `project:<studioLibraryId>` |
 
 ## 4. Queries
 
