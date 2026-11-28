@@ -41,7 +41,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T05a | building (Sonnet) | B1 | | | 1 |
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
 | S2-T10b | done | B1 | V1 PASS | 20fbf27 | 1 |
-| S2-T16 | verify FAIL (invented Open toggle; pre-approval preview changed; plan gap on live node crops); fix building (Sonnet) + amendment 3 | B2 (fix) | V2 FAIL | 16cc87b (wt) | 2 |
+| S2-T16 | verifying attempt 2 (live node region pending S2-T10c) | B2 | V3 | dc3d01e (wt) | 2 |
 | S2-T19 | verify FAIL (zoom region 4.07%: live fixture opens at 38%); fix building (Sonnet) | B3 | V2 FAIL | 9a876ec (wt) | 3 |
 | S3-T01 | done | B1 | V1 PASS | 60d302e | 1 |
 | S3-T05 | done | B1 | V1 PASS | 7850948 | 1 |
@@ -111,3 +111,5 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 S2-T10 and S2-T10b integrated (conflict in `13-ui.md` §7: kept the tip's `loaded` row and the incoming `ui` row) and merged as `6133dd6` and `20fbf27`. **Breach:** the integration builder ran the full behavior suite, which launched Electron twice. **Mandatory command from now on** (excludes the 8 spec files that launch the app: C1, C3, C4, M8, G6, C7-live, G8, H10): `cd apps/desktop && pnpm behavior $(grep -LE "live-app|launchApp|_electron|electron\.launch|out/main" tests/behavior/*.spec.ts)`. Never run `pnpm e2e` or a bare `pnpm behavior`.
 - 2026-11-29 The S2-T04e verifier launched Electron once before the rule message arrived (not counted). Every new brief carries the safe behavior command.
 - 2026-11-29 S2-T19 verifier: `canvas.css` is legitimate (no bundle rule copied, no k-* property changed; it is the A-12 marquee rule). The unspecified items are inert. FAIL only because the live fixture opens at 38% zoom. Fix: open live fixtures at zoom 1 (amendment 3 requirement) and measure `k-zoom` with the region script.
+- 2026-11-29 The S2-T16 fix builder launched Electron twice before the rule message arrived (not counted). Live-seeded fixture diffs are headless Chromium and are allowed.
+- 2026-11-29 **Process slip:** the orchestrator's `git commit -am` ledger commits (`aff1117`, `41ae47e`, `1051085`) swept in-progress amendment 3 plan edits onto the branch before approval. From now on ledger commits stage only `docs/redesign/LEDGER.md` and `docs/redesign/verification/`. Amendment 3 is under its third review; the approved state will be committed explicitly.
