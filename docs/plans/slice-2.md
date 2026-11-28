@@ -284,6 +284,11 @@ Open (class C, for `kine-researcher`; recommended default lets the build start):
 
   Cost if wrong: low.
 - Q-2-71 [A] (asked by Task 2.04) The `settings.update` payload is `{patch: {...}}`. The flag shorthand in Global constraints is corrected, and e2e turns flags on with `settings.update {patch: {"dev.flags": {"characters": true}}}`. Cost if wrong: none.
+- Q-2-72 [B] (2.04 review)
+  1. The style block formatter is accepted as built: the trailing-period rule, and an override with no non-blank field is stored as NULL and means "no override". The 3.01 golden test locks it.
+  2. `RootCanvas.tsx` `fitView` applies only on init, so nodes added while the canvas is mounted can land off-screen. An example is 2.01's sheet and style nodes at y=-560. 2.01 also owns `apps/desktop/src/renderer/canvas/RootCanvas.tsx` for one change: re-fit when the root node count grows (13 §3/§8 are silent; this is a UX fix with no spec change).
+  3. 2.01's extraction transaction calls `ensureStyleNode` (Q-2-16). The slice verifier checks it.
+  Cost if wrong: low.
 ## Tasks
 
 ### Task 2.01 — Extract subjects
