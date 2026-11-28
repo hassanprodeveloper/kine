@@ -172,7 +172,7 @@ test('wizard steps 3-6: key test, defaults, storage, first project, relaunch ski
   await shot('done');
   await page.locator('[data-action="create-blank"]').click();
   await expect(page.locator('[data-screen="onboarding"]')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Home' })).toBeVisible(); // project screen sidebar
+  await expect(page.getByRole('tab', { name: 'Home' })).toBeVisible(); // project screen title bar
   expect(fs.readdirSync(root).length).toBe(1);
 
   const snap = await kineQuery(page, 'app.snapshot', {});

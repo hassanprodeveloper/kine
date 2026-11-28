@@ -212,7 +212,7 @@ test('thin path: onboarding to a Ready take, hover preview and overlay, with the
   await expect(page.locator('[data-screen="onboarding"]')).toHaveCount(0);
 
   // --- Projects home: the new project is listed; open it. ---------------------------------------------------------------
-  await page.getByRole('button', { name: 'Home' }).click();
+  await page.getByRole('tab', { name: 'Home' }).click();
   await expect(page.locator('[data-screen="home"]')).toBeVisible();
   await page.getByRole('button', { name: 'Open My first film', exact: true }).click();
   const node = page.getByTestId('script-node');

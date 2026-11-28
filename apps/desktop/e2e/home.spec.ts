@@ -63,7 +63,7 @@ test.afterEach(async () => {
 });
 
 async function createProject(name: string): Promise<void> {
-  await page.getByRole('button', { name: 'New project' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill(name);
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByRole('button', { name: `Open ${name}`, exact: true })).toBeVisible();
