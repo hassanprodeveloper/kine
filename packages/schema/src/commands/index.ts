@@ -4,3 +4,4 @@ export * from "./project";
 export * from "./provider";
 export * from "./card";
 export * from "./app";
+export * from "./shell";
