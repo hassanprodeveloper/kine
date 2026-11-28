@@ -13,7 +13,7 @@ let db: InstanceType<typeof Database>;
 beforeEach(() => {
   db = new Database(':memory:');
   db.exec(SQL);
-  db.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n1','shot','root','k','ready','none',1,1)").run();
+  db.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n1','shots','root','k','ready','none',1,1)").run();
   db.prepare("INSERT INTO card (id,node_id,kind,take_count) VALUES ('c1','n1','shot_video',1)").run();
   db.prepare("INSERT INTO take (id,card_id,number,variant_index,kind,model_id,provider,request_json,status,created_at) VALUES ('t0','c1',1,0,'standard','m','p','{}','ready',1)").run();
 });

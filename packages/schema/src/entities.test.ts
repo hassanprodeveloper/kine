@@ -73,7 +73,7 @@ describe("row schemas", () => {
   it("scene: autopilot_json and style_override_json validated", () => {
     const scene = {
       id: "s", order_key: "a0", folder_name: "S001_x", slugline: null, summary: null, location_subject_id: null,
-      est_duration_sec: null, style_override_json: null, approved_at: null, shots_node_id: null, autopilot_json: null,
+      est_duration_sec: null, style_override_json: null, approved_at: null, shots_node_id: null, autopilot_json: null, script_version_id: null, text: null,
     };
     expect(SceneRowSchema.parse(scene).autopilot_json).toBeNull();
     const ok = '{"stage":"split","status":"running","updatedAt":5}';
@@ -210,7 +210,7 @@ describe("slice-2 row schemas (02 §3)", () => {
   });
 
   it("scene_subject, shot_look, dialogue_line", () => {
-    expect(SceneSubjectRowSchema.parse({ scene_id: "a", subject_id: "b" })).toEqual({ scene_id: "a", subject_id: "b" });
+    expect(SceneSubjectRowSchema.parse({ scene_id: "a", subject_id: "b", look_id: null })).toEqual({ scene_id: "a", subject_id: "b", look_id: null });
     expect(ShotLookRowSchema.parse({ shot_id: "a", subject_id: "b", look_id: "c" })).toEqual({ shot_id: "a", subject_id: "b", look_id: "c" });
     const line = { id: "d", scene_id: "a", shot_id: null, speaker_subject_id: "b", order_key: "a0", text: "Hi", parenthetical: null };
     expect(DialogueLineRowSchema.parse(line)).toEqual(line);

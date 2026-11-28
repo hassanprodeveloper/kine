@@ -113,6 +113,10 @@ export const scene = sqliteTable(
     approvedAt: integer('approved_at'),
     shotsNodeId: text('shots_node_id'),
     autopilotJson: text('autopilot_json'),
+    /** Script version the scene was cut from (migration 0002): set by code on every new scene. */
+    scriptVersionId: text('script_version_id').references(() => scriptVersion.id),
+    /** The scene's script text (written from S2-T07). */
+    text: text('text'),
   },
   (t) => [index('scene_order_idx').on(t.orderKey)],
 );
@@ -435,6 +439,8 @@ export const sceneSubject = sqliteTable(
     subjectId: text('subject_id')
       .notNull()
       .references(() => subject.id),
+    /** Look frozen when the scene is approved (migration 0002); NULL until then. */
+    lookId: text('look_id').references(() => look.id),
   },
   (t) => [primaryKey({ columns: [t.sceneId, t.subjectId] })],
 );

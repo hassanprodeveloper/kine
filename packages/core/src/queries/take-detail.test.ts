@@ -20,7 +20,7 @@ beforeEach(() => {
   db = new Database(':memory:');
   db.exec(SQL);
   db.prepare("INSERT INTO project (id,name,slug,schema_version,created_at,updated_at) VALUES ('p','Rooftop Film','rooftop',1,1,1)").run();
-  db.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n1','shot','scene:s1','k','ready','none',1,1)").run();
+  db.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n1','shots','scene:s1','k','ready','none',1,1)").run();
   db.prepare("INSERT INTO card (id,node_id,kind) VALUES ('c1','n1','shot_video')").run();
 });
 afterEach(() => db.close());

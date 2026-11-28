@@ -144,7 +144,7 @@ describe('project lifecycle over the engine', () => {
     open.tx((tx) => {
       const ins = tx.sqlite.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES (?,?,?,?,?,'none',1,1)");
       ins.run('n-root', 'scenes', 'root', 'scenes:v1', 'working');
-      ins.run('n-sub', 'shot', 'scene:s1', 'shot:h1', 'ready');
+      ins.run('n-sub', 'shots', 'scene:s1', 'shot:h1', 'ready');
       tx.sqlite.prepare("INSERT INTO scene (id,order_key,folder_name,slugline) VALUES ('s2','b','S002_b','INT. B'), ('s1','a','S001_a',NULL)").run();
     });
     await r.ok('command', 'project.close', { id: p.id });

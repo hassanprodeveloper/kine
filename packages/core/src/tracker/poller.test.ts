@@ -440,7 +440,7 @@ describe('tracker (in-engine)', () => {
 
     const cardIds: string[] = [];
     open.tx((tx) => {
-      tx.sqlite.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n1','shot','scene:s1','shot:x','ready','none',1,1)").run();
+      tx.sqlite.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n1','shots','scene:s1','shot:x','ready','none',1,1)").run();
       tx.sqlite.prepare("INSERT INTO scene (id,order_key,folder_name) VALUES ('s1','a','S012_rooftop')").run();
       for (let i = 0; i < (opts.cards ?? 1); i++) {
         const id = ulid();

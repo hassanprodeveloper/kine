@@ -3,6 +3,7 @@
 import { SceneCreatePayloadSchema, SceneCreateResultSchema } from '@kine/schema';
 import { ulid } from 'ulid';
 import { orderKeyBetween } from '../../domain/order-key';
+import { approvedScriptVersionId } from '../../domain/script-version';
 import { kineError } from '../../errors';
 import { sceneFolderName } from '../../llm/steps/script-extract';
 import { defineCommand } from '../define';
@@ -42,8 +43,8 @@ export const command = defineCommand({
       const est = input.estDurationSec ?? null;
       const id = ulid(ctx.now);
       tx.sqlite
-        .prepare('INSERT INTO scene (id, order_key, folder_name, slugline, summary, est_duration_sec) VALUES (?,?,?,?,?,?)')
-        .run(id, orderKey, folder, slugline, summary, est);
+        .prepare('INSERT INTO scene (id, order_key, folder_name, slugline, summary, est_duration_sec, script_version_id) VALUES (?,?,?,?,?,?,?)')
+        .run(id, orderKey, folder, slugline, summary, est, approvedScriptVersionId(tx.sqlite));
       open.events.emit(
         [{ type: 'scene.upserted', entityId: id, data: { order_key: orderKey, folder_name: folder, slugline, summary, location_subject_id: null, est_duration_sec: est } }],
         { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id },

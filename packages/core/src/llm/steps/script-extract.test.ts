@@ -128,7 +128,7 @@ describe('approve -> extraction (FakeBackend)', () => {
     open();
     const created: string[] = [];
     project.events.on('scene.upserted', (e) => void created.push(e.entityId));
-    const { scenesNodeId } = approveScript();
+    const { scenesNodeId, versionId } = approveScript();
     expect(nodeState(scenesNodeId).state).toBe('preparing'); // node-first: persisted before any work
     await listener.idle();
 
@@ -138,6 +138,7 @@ describe('approve -> extraction (FakeBackend)', () => {
     expect(rows.map((r) => r.folder_name)).toEqual(['S001_room-1-day', 'S002_room-2-day', 'S003_room-3-day']);
     expect(rows.map((r) => r.slugline)).toEqual(['INT. ROOM 1 - DAY', 'INT. ROOM 2 - DAY', 'INT. ROOM 3 - DAY']);
     expect(rows.map((r) => r.est_duration_sec)).toEqual([30, 30, 30]);
+    expect(rows.map((r) => r.script_version_id)).toEqual([versionId, versionId, versionId]); // S2-T05
     expect(rows.map((r) => r.order_key)).toEqual([...rows.map((r) => r.order_key as string)].sort());
     expect(created).toEqual(rows.map((r) => r.id));
     expect(q('SELECT id FROM dialogue_line')).toEqual([]); // the table exists since 0001 (2.02); 2.01 inserts the rows

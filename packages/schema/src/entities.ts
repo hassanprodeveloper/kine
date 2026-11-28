@@ -176,6 +176,8 @@ export const SceneRowSchema = z.strictObject({
   approved_at: ms.nullable(),
   shots_node_id: z.string().nullable(),
   autopilot_json: jsonColumn(AutopilotSchema).nullable(),
+  script_version_id: z.string().nullable(),
+  text: z.string().nullable(),
 });
 export type SceneRow = z.output<typeof SceneRowSchema>;
 
@@ -367,7 +369,7 @@ export const IdentityRowSchema = z.strictObject({
 });
 export type IdentityRow = z.output<typeof IdentityRowSchema>;
 
-export const SceneSubjectRowSchema = z.strictObject({ scene_id: id, subject_id: id });
+export const SceneSubjectRowSchema = z.strictObject({ scene_id: id, subject_id: id, look_id: z.string().nullable() });
 export type SceneSubjectRow = z.output<typeof SceneSubjectRowSchema>;
 
 export const ShotLookRowSchema = z.strictObject({ shot_id: id, subject_id: id, look_id: id });

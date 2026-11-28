@@ -47,10 +47,10 @@ describe('shotsCards snapshot contributor (W22)', () => {
       scene('sc1', 'a', 'sn1'), scene('sc2', 'b', 'sn2'),
       // scene 1: shots inserted out of order; c1 sits on a legacy `shot` node of canvas `scene:sc1`, c2 and c3 on the Shots node.
       shot('h3', 'sc1', 'c'), shot('h1', 'sc1', 'a'), shot('h2', 'sc1', 'b'),
-      node('legacy1', 'shot', 'scene:sc1'),
+      node('legacy1', 'shots', 'scene:sc1'),
       card('c3', 'sn1', 'h3'), card('c1', 'legacy1', 'h1'), card('c2', 'sn1', 'h2'),
       // scene 2: one card on a legacy shot node.
-      shot('h4', 'sc2', 'a'), node('legacy2', 'shot', 'scene:sc2'), card('c4', 'legacy2', 'h4'),
+      shot('h4', 'sc2', 'a'), node('legacy2', 'shots', 'scene:sc2'), card('c4', 'legacy2', 'h4'),
     ].join('\n'));
     expect(read()).toEqual({ sn1: ['c1', 'c2', 'c3'], sn2: ['c4'] });
   });
@@ -59,7 +59,7 @@ describe('shotsCards snapshot contributor (W22)', () => {
     sqlite.exec([
       node('sn1', 'shots', 'root'),
       scene('sc1', 'a', 'sn1'), scene('sc0', 'b', null),
-      shot('h0', 'sc0', 'a'), node('legacy0', 'shot', 'scene:sc0'), card('c0', 'legacy0', 'h0'),
+      shot('h0', 'sc0', 'a'), node('legacy0', 'shots', 'scene:sc0'), card('c0', 'legacy0', 'h0'),
       shot('h1', 'sc1', 'a'), card('gone', 'sn1', 'h1', 5),
       `INSERT INTO card (id,node_id,kind) VALUES ('sheet','sn1','sheet');`,
     ].join('\n'));

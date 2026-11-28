@@ -11,6 +11,7 @@ import {
 import { ulid } from 'ulid';
 import { buildFilmMarkdown, orderedScenes, writeFilmContext } from '../../context/film';
 import { orderKeysBetween } from '../../domain/order-key';
+import { approvedScriptVersionId } from '../../domain/script-version';
 import type { OpenProject } from '../../project/service';
 import { slugify } from '../../storage/slug';
 import type { RunStepCtx, StepRunResult, StepRunner } from '../runner';
@@ -55,12 +56,13 @@ export function persistExtraction(project: OpenProject, out: ScriptExtractOutput
   const keys = orderKeysBetween(null, null, scenes.length);
   const sceneIds: string[] = [];
   project.tx((tx) => {
-    const insert = tx.sqlite.prepare('INSERT INTO scene (id, order_key, folder_name, slugline, summary, est_duration_sec) VALUES (?,?,?,?,?,?)');
+    const versionId = approvedScriptVersionId(tx.sqlite);
+    const insert = tx.sqlite.prepare('INSERT INTO scene (id, order_key, folder_name, slugline, summary, est_duration_sec, script_version_id) VALUES (?,?,?,?,?,?,?)');
     scenes.forEach((s, i) => {
       const id = ulid(now);
       const est = s.estDurationSec === null ? null : Math.round(s.estDurationSec);
       const folder = sceneFolderName(i + 1, s);
-      insert.run(id, keys[i], folder, s.slugline, s.summary, est);
+      insert.run(id, keys[i], folder, s.slugline, s.summary, est, versionId);
       sceneIds.push(id);
       project.events.emit([
         {

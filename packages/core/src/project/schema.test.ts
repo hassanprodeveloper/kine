@@ -26,7 +26,7 @@ const expected: Record<string, string[]> = {
   project: ['id', 'name', 'slug', 'schema_version', 'settings_json', 'style_json', 'script_locked_version_id', 'paused_reason', 'created_at', 'updated_at'],
   node: ['id', 'type', 'canvas', 'ref_id', 'idem_key', 'state', 'state_reason_json', 'approval', 'x', 'y', 'created_at', 'updated_at'],
   script_version: ['id', 'version', 'source', 'rel_path', 'sha256', 'llm_run_id', 'created_at', 'approved_at'],
-  scene: ['id', 'order_key', 'folder_name', 'slugline', 'summary', 'location_subject_id', 'est_duration_sec', 'style_override_json', 'approved_at', 'shots_node_id', 'autopilot_json'],
+  scene: ['id', 'order_key', 'folder_name', 'slugline', 'summary', 'location_subject_id', 'est_duration_sec', 'style_override_json', 'approved_at', 'shots_node_id', 'autopilot_json', 'script_version_id', 'text'],
   shot: ['id', 'scene_id', 'order_key', 'folder_name', 'duration_sec', 'model_id', 'settings_json', 'spec_json', 'prompt_override', 'chain_prev', 'stale_chain_at', 'status', 'approved_at'],
   card: ['id', 'node_id', 'kind', 'look_id', 'shot_id', 'selected_take_id', 'current_take_id', 'take_count', 'deleted_at'],
   take: ['id', 'card_id', 'number', 'variant_index', 'kind', 'parent_take_id', 'model_id', 'provider', 'request_json', 'status', 'output_asset_id', 'review_json', 'reject_reason', 'approved_at', 'usage_json', 'created_at', 'finished_at', 'deleted_at'],
@@ -43,7 +43,7 @@ const expected: Record<string, string[]> = {
   subject: ['id', 'kind', 'name', 'slug', 'fields_json', 'node_id', 'deleted_at'],
   look: ['id', 'subject_id', 'name', 'slug', 'description', 'locked_sheet_asset_id', 'locked_at', 'voice_ref_asset_id', 'derived_from_look_id', 'panel_crops_json'],
   identity: ['id', 'look_id', 'provider', 'kind', 'external_id', 'external_group_id', 'status', 'source_asset_id', 'error_json', 'created_at', 'updated_at'],
-  scene_subject: ['scene_id', 'subject_id'],
+  scene_subject: ['scene_id', 'subject_id', 'look_id'],
   shot_look: ['shot_id', 'subject_id', 'look_id'],
   dialogue_line: ['id', 'scene_id', 'shot_id', 'speaker_subject_id', 'order_key', 'text', 'parenthetical'],
 };
@@ -175,8 +175,18 @@ describe('project migrations 0000 + 0001 (Q-1-17, R-P1)', () => {
     for (const m of sql.matchAll(/CREATE TABLE `(\w+)` \(([\s\S]*?)\n\);/g)) {
       declared[m[1]!] = [...m[2]!.matchAll(/^\t`(\w+)`/gm)].map((c) => c[1]!);
     }
+    // ALTER TABLE ... ADD columns (0002).
+    for (const m of sql.matchAll(/ALTER TABLE `(\w+)` ADD `(\w+)`/g)) declared[m[1]!]!.push(m[2]!);
+    // A rebuilt table is created as `__new_<name>` and renamed (0002 node).
+    for (const name of Object.keys(declared)) {
+      if (name.startsWith('__new_')) {
+        declared[name.slice('__new_'.length)] = declared[name]!;
+        delete declared[name];
+      }
+    }
     expect(declared).toEqual(expected);
-    const idx = [...sql.matchAll(/CREATE (?:UNIQUE )?INDEX `(\w+)`/g)].map((m) => m[1]).sort();
+    // A rebuild drops the table's indexes and creates them again: compare as a set.
+    const idx = [...new Set([...sql.matchAll(/CREATE (?:UNIQUE )?INDEX `(\w+)`/g)].map((m) => m[1]))].sort();
     const real = (db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND sql IS NOT NULL").all() as { name: string }[]).map((r) => r.name).sort();
     expect(idx).toEqual(real);
     // Regenerating with no diff is checked with `pnpm --filter @kine/core db:generate:project` (see the report).

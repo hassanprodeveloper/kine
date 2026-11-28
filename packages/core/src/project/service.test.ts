@@ -267,7 +267,7 @@ describe('interrupt-stale-nodes (04 §2 relaunch rule)', () => {
     const ins = db.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES (?,?,'root',?,?,'none',1,1)");
     ins.run('np', 'scenes', 'scenes:v1', 'preparing');
     ins.run('nw', 'script', 'script', 'working');
-    ins.run('nr', 'style', 'style', 'ready');
+    ins.run('nr', 'sheet', 'sheet', 'ready');
     ins.run('nf', 'idea', 'idea', 'failed');
     db.close();
 

@@ -120,6 +120,19 @@ describe('scene commands', () => {
     }
   });
 
+  it('create sets script_version_id to the locked script version, else the approved one, else NULL (S2-T05)', async () => {
+    const r = await boot();
+    const sql = r.open.db.sqlite;
+    const none = (await r.ok<{ id: string }>('scene.create', {})).id;
+    sql.prepare("INSERT INTO script_version (id,version,source,rel_path,sha256,created_at,approved_at) VALUES ('sv1',1,'pasted','script/v1.md','h',1,7)").run();
+    const approved = (await r.ok<{ id: string }>('scene.create', {})).id;
+    sql.prepare("INSERT INTO script_version (id,version,source,rel_path,sha256,created_at) VALUES ('sv2',2,'pasted','script/v2.md','h',2)").run();
+    sql.prepare("UPDATE project SET script_locked_version_id = 'sv2'").run();
+    const locked = (await r.ok<{ id: string }>('scene.create', {})).id;
+    const v = (id: string) => rows(r, 'SELECT script_version_id AS v FROM scene WHERE id = ?', id)[0]!['v'];
+    expect([v(none), v(approved), v(locked)]).toEqual([null, 'sv1', 'sv2']);
+  });
+
   it('create inserts at the end, the front and after a scene with one new row each', async () => {
     const r = await boot();
     const { ids } = seed(r, 2);

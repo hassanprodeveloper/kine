@@ -123,11 +123,10 @@ describe('style commands', () => {
     expect(JSON.parse(rows(r, 'SELECT style_json AS s FROM project')[0]!['s'] as string)).toEqual({ lighting: 'dusk' });
   });
 
-  it('project.snapshot leaves a legacy style node off the canvas', async () => {
+  it('the node table no longer accepts a style node (migration 0002)', async () => {
     const r = await boot();
-    r.open.db.sqlite
-      .prepare("INSERT INTO node (id, type, canvas, idem_key, state, x, y, created_at, updated_at) VALUES (?, 'style', 'root', 'style', 'ready', 0, -560, 1, 1)")
-      .run(ulid());
+    const ins = r.open.db.sqlite.prepare("INSERT INTO node (id, type, canvas, idem_key, state, x, y, created_at, updated_at) VALUES (?, 'style', 'root', 'style', 'ready', 0, -560, 1, 1)");
+    expect(() => ins.run(ulid())).toThrow(/CHECK/);
     const snap = await r.query<{ nodes: { type: string }[] }>('project.snapshot', {});
     expect(snap.nodes.some((n) => n.type === 'style')).toBe(false);
   });
