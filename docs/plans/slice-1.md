@@ -321,6 +321,8 @@ Phase 2 build rulings (parent, 2026-11-28):
 
 - Q-1-106 [B] (asked by Task 1.34; 13 §8) One `node.update` re-renders all 500 root nodes because `toFlowNodes` rebuilds `data` per store change. → 1.20 (current owner of `RootCanvas.tsx`, Q-1-99) keeps node `data` referentially stable (`{id}` objects cached per id; positions only change the moved node) and adds a render-count test (one update → one node re-render). Perf e2e (`e2e/perf/*`) is excluded from the default `e2e` run and runs via its own script/`perf.yml` (1.34 owns `playwright.config.ts` for that). Pan p95 18–20 ms vs 16.7 ms budget on Intel mac stays a warning in slice 1 (budgets enforced in 3.21). Cost if wrong: low.
 
+- Q-1-107 [B] (review of 1.27; 07 silent) Status-call 4xx: only a **404 on a single GET** (task not found) is fatal (`failed`, `provider_error`); 401/403/other 4xx and any list-call 4xx are retryable with the 07 §7 backoff until `expiresAt` (a key problem must not fail running, billed jobs; provider pause is 3.11). `unknown`/thrown-submit attempts **keep their slot** until reconciled or confirmed (07 §5) — release on terminal only; 1.33 implements the release on confirm/reconcile. `downloading` resume after a failed `succeeded` flush is 1.33's (Q-1-105). Cost if wrong: low.
+
 Parent rulings on former open questions (2026-11-28):
 
 - Q-1-4 [B] (1.10, 1.13, 1.15b; PL-6) `shell.openExternal` allow-list = `https:` only, exact host match, only hosts the slice-1 UI links to, each taken from a spec URL: `code.claude.com` (08 sources, install docs), `claude.ai` (08 §2 install script URL), `docs.byteplus.com` (05/06 sources), `console.byteplus.com` only if a spec URL uses it (none in 05/06 today → omitted), `github.com`. Source: parent 2026-11-28. Cost if wrong: one list.
