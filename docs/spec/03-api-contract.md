@@ -66,7 +66,7 @@ Event = { seq: number, ts: number, type: EventType, entityId: string, data: unkn
 | `provider.status` (app) | provider, state (`ok`\|`paused`), reason | ✓ |
 | `connectivity.changed` (app) | device online, per-target reachability | ✓ |
 | `app.updateAvailable` (app) | `{version, channel, releaseUrl}` from the public GitHub Releases check (DL-30, task 9.10) | ✓ |
-| `llm.status` (app) | backend, installed, version, compatibility (`ok`\|`outdated`, 08 §1 version rule and capability probe; `missingFlags[]` when outdated), auth (`signed_in`\|`signed_out`\|`limited`\|`not_required`), authMethod (08 §2 `auth status` values), resetAt, isDefault | ✓ |
+| `llm.status` (app) | backend, installed, version, compatibility (`ok`\|`outdated`, 08 §1 version rule and capability probe; `missingFlags[]` when outdated), auth (`signed_in`\|`signed_out`\|`limited`\|`not_required`), authMethod (08 §2 `auth status` values), loginExpiresAt + loginExpiresSoon (08 §2 expiry warning, < 10 days), resetAt, isDefault | ✓ |
 | `notification.raised` | kind (`drafts_ready`, `export_done`, `paused`), title, body, target | ✓ |
 | `download.progress` | assetId, bytesDone, bytesTotal | volatile |
 | `llm.progress` | runId, phase | volatile |
