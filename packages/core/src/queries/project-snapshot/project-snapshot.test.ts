@@ -129,11 +129,30 @@ describe('shot rows in the project snapshot (S2-T04d, W22)', () => {
     const snap = (await projectSnapshot.handle(qctx(), {})) as unknown as Rows;
     // The strict section schemas fix each row's shape (the event-patch shapes), so seeded and patched rows agree.
     expect(projectSnapshotSchema().safeParse(snap).success).toBe(true);
-    expect(snap['cards']![1]).toEqual({ id: 'c1', node_id: 'sn', kind: 'shot_video', look_id: null, shot_id: 'h1', selected_take_id: null, current_take_id: null, take_count: 0 });
-    expect(snap['takes']!.find((r) => r.id === 't1')).toMatchObject({ card_id: 'c1', number: 1, kind: 'draft', status: 'ready', created_at: 2 });
-    expect(snap['attempts']!.find((r) => r.id === 'a1')).toMatchObject({ take_id: 't1', number: 1, trigger: 'user', state: 'ready', created_at: 2 });
-    expect(snap['shots']!.map((r) => r.id)).toEqual(['h1', 'h2', 'hx']);
-    expect(snap['shots']![1]).toMatchObject({ settings: { r: '720p' }, spec: { a: 1 }, chain_prev: true });
+    // Every shot-section row, written out by hand (the sheet rows come first and are checked above).
+    const shotRow = (id: string, sceneId: string, order: string, folder: string, duration: number, over: Record<string, unknown>) => ({
+      id, scene_id: sceneId, order_key: order, folder_name: folder, duration_sec: duration, model_id: null, settings: {}, spec: {}, prompt_override: null,
+      chain_prev: false, stale_chain_at: null, status: 'draft_spec', approved_at: null, ...over,
+    });
+    expect(snap['shots']).toEqual([
+      shotRow('h1', 'sc', 'a', 'SH01', 5, { prompt_override: 'first' }),
+      shotRow('h2', 'sc', 'b', 'SH02', 10, { settings: { r: '720p' }, spec: { a: 1 }, chain_prev: true }),
+      shotRow('hx', 'sc2', 'a', 'SH01', 4, {}),
+    ]);
+    const cardRow = (id: string, nodeId: string, shotId: string) => ({
+      id, node_id: nodeId, kind: 'shot_video', look_id: null, shot_id: shotId, selected_take_id: null, current_take_id: null, take_count: 0,
+    });
+    expect(snap['cards']!.slice(1)).toEqual([cardRow('c1', 'sn', 'h1'), cardRow('c2', 'sn', 'h2'), cardRow('cx', 'sn2', 'hx')]);
+    const takeRow = (id: string, cardId: string, createdAt: number) => ({
+      id, card_id: cardId, number: 1, variant_index: 0, kind: 'draft', parent_take_id: null, model_id: null, provider: null, status: 'ready',
+      output_asset_id: null, approved_at: null, created_at: createdAt, finished_at: null,
+    });
+    expect(snap['takes']!.slice(1)).toEqual([takeRow('tg', 'cgone', 1), takeRow('t1', 'c1', 2), takeRow('t2', 'c2', 4), takeRow('tx', 'cx', 1)]);
+    const attemptRow = (id: string, takeId: string, createdAt: number) => ({
+      id, take_id: takeId, number: 1, trigger: 'user', state: 'ready', pause_reason: null, auto_retry_count: 0, next_retry_at: null,
+      created_at: createdAt, submitted_at: null, finished_at: null,
+    });
+    expect(snap['attempts']!.slice(1)).toEqual([attemptRow('ag', 'tg', 1), attemptRow('a1', 't1', 2), attemptRow('ax', 'tx', 1)]);
     // The soft-deleted card is out; its take and attempt stay; the soft-deleted take and its attempt are out.
     expect(snap['cards']!.map((r) => r.id)).toEqual([sheetCardId, 'c1', 'c2', 'cx']);
     expect(snap['takes']!.map((r) => r.id)).toEqual(['st', 'tg', 't1', 't2', 'tx']);
