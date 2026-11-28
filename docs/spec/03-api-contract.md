@@ -117,7 +117,7 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 | `project.snapshot` | project, nodes (root canvas), idea, subjects, looks, identities, scenes, style, lessons, `lastSeq` |
 | `scene.snapshot {sceneId}` | shots, shot_looks, dialogue, cards, takes (no request_json), assets (meta) |
 | `take.detail {takeId}` | full request snapshot, attempts with errors, usage, skill uses, file location (display path only), `contentRewrite` (latest `content.rewrite` proposal, if any) |
-| `script.versions {}` (project) | every `script_version` row `{id, version, source, sha256, createdAt, approvedAt, text}`; text read from `script/vNNN.md` inside the project root (Q-1-99) |
+| `script.versions {versionId?}` (project) | every `script_version` row `{id, version, source, sha256, createdAt, approvedAt, text?}`; `text` (read from `script/vNNN.md` inside the project root) only for the latest version, the approved version and the requested `versionId`, so one result stays under the 4 MB cap (Q-1-99, Q-1-102) |
 | `sheet.promptPreview {lookId}` | `{prompt, modelId}` — editable default sheet prompt (template lives in core) |
 | `spend.summary {scope: project\|scene, id}` | provider-reported usage totals (DL-17) |
 | `catalog.models` | all **visible** manifests (DL-36) + availability per saved key + health (`ok`\|`retired`, successor) |
