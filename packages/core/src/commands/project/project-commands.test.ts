@@ -1,0 +1,210 @@
+// project.create/open/close, projects.list and project.snapshot through the real engine (Task 1.17).
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { ulid } from 'ulid';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { commandSchemas, LOCAL_DESKTOP_CLIENT_ID, querySchemas, type Envelope } from '@kine/schema';
+import appDbModule from '../../app/app-db.module';
+import { createEngine, type Engine } from '../../engine';
+import type { HostPorts, Timers, Transport } from '../../host/ports';
+import { defineModule } from '../../modules';
+import { LOCK_REL } from '../../project/lock';
+import projectModule from '../../project/project.module';
+import type { ProjectService } from '../../project/service';
+import { discoverCommands } from '../registry';
+import { discoverQueries } from '../../queries/registry';
+
+type Result = Extract<Envelope, { kind: 'result' }>;
+type Frame = Extract<Envelope, { kind: 'frame' }>;
+
+interface Rig {
+  engine: Engine;
+  send(m: unknown): void;
+  sent: Envelope[];
+  projects: ProjectService;
+  runTimers(): void;
+  call(kind: 'command' | 'query', type: string, payload: unknown, stream?: string): Promise<Result>;
+  ok<T = unknown>(kind: 'command' | 'query', type: string, payload: unknown, stream?: string): Promise<T>;
+}
+
+const migrations = resolve(__dirname, '../../../../../migrations');
+let dir: string;
+const engines: Engine[] = [];
+beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'kine-cmd-'))));
+afterEach(async () => {
+  for (const e of engines.splice(0)) await e.stop();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+async function boot(): Promise<Rig> {
+  const listeners = new Set<(m: unknown) => void>();
+  const sent: Envelope[] = [];
+  const transport: Transport = {
+    onMessage: (cb) => (listeners.add(cb), () => listeners.delete(cb)),
+    post: (m) => void sent.push(m as Envelope),
+    onReset: () => () => undefined,
+  };
+  const pending: { cb: () => void }[] = [];
+  const timers: Timers = {
+    setTimeout: (cb) => {
+      const t = { cb };
+      pending.push(t);
+      return t;
+    },
+    clearTimeout: (h) => void pending.splice(pending.indexOf(h as (typeof pending)[number]) >>> 0, 1),
+  };
+  const host = { process: { spawn: () => Promise.reject(new Error('no')) }, clock: { now: () => 7777 }, timers, transport } as unknown as HostPorts;
+  let projects!: ProjectService;
+  const probe = defineModule({ id: 'probe', dependsOn: ['project'], init: (c) => void (projects = c.get('projects')) });
+  const engine = await createEngine({
+    paths: { userData: join(dir, 'ud'), projectsRoot: join(dir, 'projects'), resources: dir, temp: dir, migrations },
+    host,
+    boot: { devFlags: [], testMode: true },
+    modules: [appDbModule, projectModule, probe],
+  });
+  engines.push(engine);
+  const send = (m: unknown): void => listeners.forEach((cb) => cb(m));
+  const call: Rig['call'] = async (kind, type, payload, stream = 'app') => {
+    const id = ulid();
+    send({ kind, id, clientId: LOCAL_DESKTOP_CLIENT_ID, stream, type, payload, ...(kind === 'command' ? { sentAt: 1 } : {}) });
+    for (let i = 0; i < 50; i++) {
+      const r = sent.find((m): m is Result => m.kind === 'result' && m.id === id);
+      if (r) return r;
+      await new Promise((res) => setTimeout(res, 2));
+    }
+    throw new Error(`no result for ${type}`);
+  };
+  const ok: Rig['ok'] = async (kind, type, payload, stream) => {
+    const r = await call(kind, type, payload, stream);
+    if (!r.ok) throw new Error(`${type} failed: ${r.error.code} ${r.error.message}`);
+    return r.data as never;
+  };
+  return { engine, send, sent, projects, runTimers: () => pending.splice(0).forEach((t) => t.cb()), call, ok };
+}
+
+describe('contracts', () => {
+  it('registers project.create/open/close with schemas from @kine/schema', () => {
+    const cmds = discoverCommands();
+    for (const t of ['project.create', 'project.open', 'project.close']) {
+      expect(cmds.get(t)?.stream, t).toBe('app');
+      expect(commandSchemas[t], t).toBeDefined();
+    }
+    expect(discoverQueries().get('projects.list')?.stream).toBe('app');
+    expect(discoverQueries().get('project.snapshot')?.stream).toBe('project');
+    expect(querySchemas['project.snapshot']).toBeDefined();
+  });
+
+  it('does not register rename/trash here (handlers belong to 1.18)', () => {
+    expect(discoverCommands().has('project.rename')).toBe(false);
+    expect(discoverCommands().has('project.trash')).toBe(false);
+  });
+});
+
+describe('project lifecycle over the engine', () => {
+  it('create -> list -> open -> snapshot -> close', async () => {
+    const r = await boot();
+    const created = await r.ok<{ id: string; slug: string; absPath: string; warnings: string[] }>('command', 'project.create', { name: 'Test Film' });
+    expect(created).toMatchObject({ slug: 'test-film', warnings: [] });
+    expect(created.absPath).toBe(join(resolve(dir, 'projects'), 'test-film'));
+
+    const list = await r.ok<{ projects: { id: string; name: string; missing: boolean; lastOpenedAt: number | null }[] }>('query', 'projects.list', {});
+    expect(list.projects).toEqual([expect.objectContaining({ id: created.id, name: 'Test Film', missing: false, lastOpenedAt: null })]);
+
+    expect(await r.ok('command', 'project.open', { id: created.id })).toEqual({ id: created.id, readOnly: false });
+    expect(existsSync(join(created.absPath, LOCK_REL))).toBe(true);
+    const list2 = await r.ok<{ projects: { lastOpenedAt: number | null }[] }>('query', 'projects.list', {});
+    expect(list2.projects[0]!.lastOpenedAt).toBe(7777);
+
+    const snap = await r.ok<Record<string, unknown>>('query', 'project.snapshot', {}, `project:${created.id}`);
+    expect(snap).toMatchObject({ project: { id: created.id, name: 'Test Film', slug: 'test-film', schema_version: 1 }, lastSeq: 0, nodes: [], scenes: [] });
+
+    expect(await r.ok('command', 'project.close', { id: created.id })).toEqual({ id: created.id });
+    expect(existsSync(join(created.absPath, LOCK_REL))).toBe(false);
+    const after = await r.call('query', 'project.snapshot', {}, `project:${created.id}`);
+    expect(after).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
+  });
+
+  it('uses an explicit root, and rejects bad payloads', async () => {
+    const r = await boot();
+    const created = await r.ok<{ absPath: string }>('command', 'project.create', { name: 'Elsewhere', root: join(dir, 'other') });
+    expect(created.absPath).toBe(join(resolve(dir, 'other'), 'elsewhere'));
+    expect(await r.call('command', 'project.create', { name: '   ' })).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
+    expect(await r.call('command', 'project.open', { id: 'nope' })).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
+    expect(await r.call('command', 'project.open', { id: ulid() })).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
+  });
+
+  it('snapshot lists root nodes and scenes; interrupted nodes after reopen', async () => {
+    const r = await boot();
+    const p = await r.ok<{ id: string }>('command', 'project.create', { name: 'Snap' });
+    await r.ok('command', 'project.open', { id: p.id });
+    const open = r.projects.current(p.id)!;
+    open.tx((tx) => {
+      const ins = tx.sqlite.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES (?,?,?,?,?,'none',1,1)");
+      ins.run('n-root', 'scenes', 'root', 'scenes:v1', 'working');
+      ins.run('n-sub', 'shot', 'scene:s1', 'shot:h1', 'ready');
+      tx.sqlite.prepare("INSERT INTO scene (id,order_key,folder_name,slugline) VALUES ('s2','b','S002_b','INT. B'), ('s1','a','S001_a',NULL)").run();
+    });
+    await r.ok('command', 'project.close', { id: p.id });
+    await r.ok('command', 'project.open', { id: p.id });
+    const snap = await r.ok<{ lastSeq: number; nodes: { id: string; state: string; state_reason: { code: string } | null }[]; scenes: { id: string; slugline: string | null }[] }>('query', 'project.snapshot', {}, `project:${p.id}`);
+    expect(snap.nodes.map((n) => [n.id, n.state, n.state_reason?.code ?? null])).toEqual([['n-root', 'interrupted', 'interrupted']]);
+    expect(snap.scenes.map((s) => s.id)).toEqual(['s1', 's2']);
+    expect(snap.lastSeq).toBe(1);
+  });
+
+  it('a second engine (another app instance) cannot open a project the first holds; asks nothing', async () => {
+    const a = await boot();
+    const p = await a.ok<{ id: string }>('command', 'project.create', { name: 'Shared' });
+    await a.ok('command', 'project.open', { id: p.id });
+    const b = await boot();
+    const denied = await b.call('command', 'project.open', { id: p.id });
+    expect(denied).toMatchObject({ ok: false, error: { code: 'locked', message: 'Open in another window' } });
+    await a.ok('command', 'project.close', { id: p.id });
+    expect(await b.ok('command', 'project.open', { id: p.id })).toMatchObject({ id: p.id });
+  });
+
+  it('projects.list flags a project whose folder is gone', async () => {
+    const r = await boot();
+    const p = await r.ok<{ id: string; absPath: string }>('command', 'project.create', { name: 'Gone' });
+    rmSync(p.absPath, { recursive: true });
+    const list = await r.ok<{ projects: { id: string; missing: boolean }[] }>('query', 'projects.list', {});
+    expect(list.projects.find((x) => x.id === p.id)?.missing).toBe(true);
+  });
+
+  it('serves the project stream: subscribe, then live events arrive as frames', async () => {
+    const r = await boot();
+    const p = await r.ok<{ id: string }>('command', 'project.create', { name: 'Live' });
+    expect(await r.call('command', 'project.open', { id: p.id })).toMatchObject({ ok: true });
+    const stream = `project:${p.id}`;
+    const subId = ulid();
+    r.send({ kind: 'subscribe', id: subId, stream, afterSeq: 0 });
+    for (let i = 0; i < 20 && !r.sent.some((m) => m.kind === 'result' && m.id === subId); i++) await new Promise((res) => setTimeout(res, 2));
+    expect(r.sent.find((m) => m.kind === 'result' && m.id === subId)).toMatchObject({ ok: true });
+
+    const open = r.projects.current(p.id)!;
+    open.tx((tx) => {
+      tx.sqlite.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n','script','root','script','ready','none',1,1)").run();
+      open.events.emit([{ type: 'node.upserted', entityId: 'n', data: { type: 'script', state: 'ready' } }]);
+    });
+    r.runTimers();
+    const frames = r.sent.filter((m): m is Frame => m.kind === 'frame');
+    expect(frames).toHaveLength(1);
+    expect(frames[0]).toMatchObject({ stream, fromSeq: 1, toSeq: 1, events: [{ type: 'node.upserted', entityId: 'n', seq: 1 }] });
+
+    // Replay: a later subscriber from seq 0 gets the stored event.
+    const sub2 = ulid();
+    r.send({ kind: 'subscribe', id: sub2, stream, afterSeq: 0 });
+    await new Promise((res) => setTimeout(res, 10));
+    expect(r.sent.filter((m): m is Frame => m.kind === 'frame')).toHaveLength(2);
+  });
+
+  it('subscribing to a project that is not open is rejected', async () => {
+    const r = await boot();
+    const p = await r.ok<{ id: string }>('command', 'project.create', { name: 'Closed' });
+    const id = ulid();
+    r.send({ kind: 'subscribe', id, stream: `project:${p.id}`, afterSeq: null });
+    await new Promise((res) => setTimeout(res, 10));
+    expect(r.sent.find((m) => m.kind === 'result' && m.id === id)).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
+  });
+});

@@ -1,0 +1,174 @@
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { PROJECT_ROW_SCHEMAS } from '@kine/schema';
+import { runMigrations } from '../db/migrate';
+import { openSqlite, type SqliteDb } from '../db/sqlite';
+
+const folder = resolve(__dirname, '../../../../migrations/project');
+let dir: string;
+let db: SqliteDb;
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'kine-pschema-'));
+  db = openSqlite(join(dir, 'project.db'));
+  runMigrations(db, folder);
+});
+afterEach(() => {
+  db.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const columns = (t: string): string[] => (db.pragma(`table_info(${t})`) as { name: string }[]).map((c) => c.name);
+
+// 02 §3, in column order.
+const expected: Record<string, string[]> = {
+  project: ['id', 'name', 'slug', 'schema_version', 'settings_json', 'style_json', 'script_locked_version_id', 'paused_reason', 'created_at', 'updated_at'],
+  node: ['id', 'type', 'canvas', 'ref_id', 'idem_key', 'state', 'state_reason_json', 'approval', 'x', 'y', 'created_at', 'updated_at'],
+  script_version: ['id', 'version', 'source', 'rel_path', 'sha256', 'llm_run_id', 'created_at', 'approved_at'],
+  scene: ['id', 'order_key', 'folder_name', 'slugline', 'summary', 'location_subject_id', 'est_duration_sec', 'style_override_json', 'approved_at', 'shots_node_id', 'autopilot_json'],
+  shot: ['id', 'scene_id', 'order_key', 'folder_name', 'duration_sec', 'model_id', 'settings_json', 'spec_json', 'prompt_override', 'chain_prev', 'stale_chain_at', 'status', 'approved_at'],
+  card: ['id', 'node_id', 'kind', 'look_id', 'shot_id', 'selected_take_id', 'current_take_id', 'take_count', 'deleted_at'],
+  take: ['id', 'card_id', 'number', 'variant_index', 'kind', 'parent_take_id', 'model_id', 'provider', 'request_json', 'status', 'output_asset_id', 'review_json', 'reject_reason', 'approved_at', 'usage_json', 'created_at', 'finished_at', 'deleted_at'],
+  attempt: ['id', 'take_id', 'number', 'trigger', 'state', 'pause_reason', 'request_json', 'error_json', 'auto_retry_count', 'next_retry_at', 'created_at', 'submitted_at', 'finished_at'],
+  job: ['id', 'attempt_id', 'provider', 'model_id', 'idem_key', 'provider_job_id', 'mode', 'provider_status', 'submit_started_at', 'expected_done_at', 'next_poll_at', 'result_url_expires_at', 'provider_expires_at', 'poll_count', 'terminal'],
+  asset: ['id', 'kind', 'role', 'rel_path', 'state', 'origin', 'parent_asset_id', 'mime', 'codec', 'container', 'width', 'height', 'duration_ms', 'fps', 'size_bytes', 'sha256', 'bytes_done', 'created_at'],
+  llm_run: ['id', 'node_id', 'step', 'backend', 'backend_version', 'model', 'status', 'input_hash', 'skills_json', 'session_id', 'result_rel_path', 'error_json', 'cost_estimate_usd', 'started_at', 'finished_at', 'attempt'],
+  event: ['seq', 'ts', 'type', 'entity_id', 'payload_json', 'command_id'],
+  command_log: ['command_id', 'client_id', 'type', 'received_at', 'result_json'],
+  film_context_rev: ['id', 'rel_path', 'source', 'created_at'],
+  lesson: ['id', 'take_id', 'text', 'status'],
+  kv: ['key', 'value_json'],
+};
+
+describe('project migration 0000 (Q-1-17)', () => {
+  it('creates every slice-1 table with every column, and nothing else', () => {
+    for (const [t, cols] of Object.entries(expected)) expect(columns(t), t).toEqual(cols);
+    const names = (db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE '\\_\\_%' ESCAPE '\\' AND name <> 'sqlite_sequence'").all() as { name: string }[]).map((r) => r.name).sort();
+    expect(names).toEqual(Object.keys(expected).sort());
+  });
+
+  it('has a row schema per table', () => {
+    expect(Object.keys(PROJECT_ROW_SCHEMAS).sort()).toEqual(Object.keys(expected).sort());
+    for (const [t, schema] of Object.entries(PROJECT_ROW_SCHEMAS)) {
+      expect(Object.keys(schema.shape), t).toEqual(expected[t]);
+    }
+  });
+
+  it('does not create the later-slice tables (Q-1-17, Q-1-17a)', () => {
+    for (const t of ['dialogue_line', 'scene_subject', 'shot_look', 'subject', 'look', 'identity', 'idea', 'export_job', 'skill_use', 'project_skill_version']) {
+      expect(db.prepare('SELECT 1 FROM sqlite_master WHERE name = ?').get(t), t).toBeUndefined();
+    }
+  });
+
+  it('has every 02 §5 index for these tables', () => {
+    const idx = (db.prepare("SELECT name, sql FROM sqlite_master WHERE type='index' AND sql IS NOT NULL").all() as { name: string; sql: string }[]);
+    const has = (re: RegExp) => idx.some((i) => re.test(i.sql));
+    expect(has(/ON `scene` \(`order_key`\)/)).toBe(true);
+    expect(has(/ON `shot` \(`scene_id`,`order_key`\)/)).toBe(true);
+    expect(has(/ON `card` \(`node_id`\)/)).toBe(true);
+    expect(has(/ON `card` \(`shot_id`\)/)).toBe(true);
+    expect(has(/ON `card` \(`look_id`\)/)).toBe(true);
+    expect(has(/ON `take` \(`card_id`,`number`\)/)).toBe(true);
+    expect(has(/ON `take` \(`card_id`,`created_at`\)/)).toBe(true);
+    expect(has(/ON `take` \(`status`\) WHERE .*NOT IN \('ready','failed','cancelled','lost'\)/)).toBe(true);
+    expect(has(/ON `attempt` \(`take_id`,`number`\)/)).toBe(true);
+    expect(has(/ON `attempt` \(`state`\) WHERE .*'waiting','submitting','generating','downloading','paused','unknown'/)).toBe(true);
+    expect(has(/ON `job` \(`provider`,`next_poll_at`\) WHERE .*terminal.* = 0/)).toBe(true);
+    expect(has(/ON `job` \(`provider_job_id`\)/)).toBe(true);
+    expect(has(/ON `asset` \(`parent_asset_id`,`role`\)/)).toBe(true);
+    expect(has(/ON `asset` \(`role`,`state`\)/)).toBe(true);
+    expect(has(/ON `llm_run` \(`node_id`,`started_at`\)/)).toBe(true);
+  });
+
+  it('unique constraints: node.idem_key, scene.folder_name, shot(scene_id, folder_name), asset.rel_path, script_version.version', () => {
+    const now = 1;
+    db.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n1','script','root','script','ready','none',?,?)").run(now, now);
+    expect(() => db.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n2','script','root','script','ready','none',?,?)").run(now, now)).toThrow(/UNIQUE/);
+    db.prepare("INSERT INTO scene (id,order_key,folder_name) VALUES ('s1','a','S001_x')").run();
+    expect(() => db.prepare("INSERT INTO scene (id,order_key,folder_name) VALUES ('s2','b','S001_x')").run()).toThrow(/UNIQUE/);
+    db.prepare("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES ('h1','s1','a','SH01',5,'{}')").run();
+    expect(() => db.prepare("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES ('h2','s1','b','SH01',5,'{}')").run()).toThrow(/UNIQUE/);
+  });
+
+  it('script_version: approved_at is non-null on at most one row (02 §3)', () => {
+    const ins = db.prepare("INSERT INTO script_version (id,version,source,rel_path,sha256,created_at,approved_at) VALUES (?,?,'pasted','script/v001.md','x',1,?)");
+    ins.run('a', 1, 5);
+    ins.run('b', 2, null);
+    expect(() => ins.run('c', 3, 6)).toThrow(/UNIQUE/);
+  });
+
+  it('enum CHECK constraints reject unknown values', () => {
+    const bad = (sql: string) => expect(() => db.exec(sql), sql).toThrow(/CHECK/);
+    bad("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n','bogus','root','k','ready','none',1,1)");
+    bad("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n','script','root','k','done','none',1,1)");
+    bad("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n','script','root','k','ready','maybe',1,1)");
+    bad("INSERT INTO script_version (id,version,source,rel_path,sha256,created_at) VALUES ('a',1,'typed','p','x',1)");
+    bad("INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at) VALUES ('a','gif','take','p','ready','generated',1)");
+    bad("INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at) VALUES ('a','image','gif','p','ready','generated',1)");
+    bad("INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at) VALUES ('a','image','take','p','gone','generated',1)");
+    bad("INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at) VALUES ('a','image','take','p','ready','copied',1)");
+    bad("INSERT INTO lesson (id,text,status) VALUES ('l','t','maybe')");
+    bad("INSERT INTO film_context_rev (id,rel_path,source,created_at) VALUES ('f','p','bot',1)");
+  });
+
+  it('accepts the full value lists (asset roles incl. keyframe/voice_ref/import/export; pause reasons incl. disk_full/blocked_chain)', () => {
+    let n = 0;
+    for (const role of ['sheet', 'keyframe', 'take', 'voice_ref', 'import', 'proxy', 'poster', 'frame_sample', 'export']) {
+      db.prepare("INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at) VALUES (?,'image',?,?,'ready','generated',1)").run(`a${n}`, role, `p${n++}`);
+    }
+    db.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n','shots','root','k','ready','none',1,1)").run();
+    db.prepare("INSERT INTO card (id,node_id,kind) VALUES ('c','n','shot_video')").run();
+    db.prepare("INSERT INTO take (id,card_id,number,kind,request_json,status,created_at) VALUES ('t','c',1,'draft','{}','waiting',1)").run();
+    let i = 0;
+    for (const reason of ['offline', 'provider_paused', 'disk_full', 'blocked_chain', 'limiter']) {
+      db.prepare("INSERT INTO attempt (id,take_id,number,trigger,state,pause_reason,created_at) VALUES (?,'t',?,'user','paused',?,1)").run(`at${i}`, ++i, reason);
+    }
+    expect(() => db.prepare("INSERT INTO attempt (id,take_id,number,trigger,state,pause_reason,created_at) VALUES ('x','t',9,'user','paused','bogus',1)").run()).toThrow(/CHECK/);
+    expect(() => db.prepare("INSERT INTO attempt (id,take_id,number,trigger,state,auto_retry_count,created_at) VALUES ('y','t',10,'user','waiting',4,1)").run()).toThrow(/CHECK/);
+  });
+
+  it('take model_id and provider are nullable (imported take)', () => {
+    db.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n','shots','root','k','ready','none',1,1)").run();
+    db.prepare("INSERT INTO card (id,node_id,kind) VALUES ('c','n','shot_video')").run();
+    db.prepare("INSERT INTO take (id,card_id,number,kind,request_json,status,created_at) VALUES ('t','c',1,'standard','{}','ready',1)").run();
+    const row = db.prepare("SELECT model_id, provider FROM take WHERE id='t'").get();
+    expect(row).toEqual({ model_id: null, provider: null });
+  });
+
+  it('foreign keys are enforced (pragma foreign_keys=ON)', () => {
+    expect(() => db.prepare("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES ('h','nope','a','SH01',5,'{}')").run()).toThrow(/FOREIGN KEY/);
+    expect(() => db.prepare("INSERT INTO card (id,node_id,kind) VALUES ('c','nope','sheet')").run()).toThrow(/FOREIGN KEY/);
+  });
+
+  it('card: one live card per (kind, shot_id), deleted ones do not count', () => {
+    db.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n','shots','root','k','ready','none',1,1)").run();
+    const ins = db.prepare("INSERT INTO card (id,node_id,kind,shot_id,deleted_at) VALUES (?,'n','shot_video','h1',?)");
+    ins.run('c1', null);
+    expect(() => ins.run('c2', null)).toThrow(/UNIQUE/);
+    ins.run('c3', 5);
+  });
+
+  it('JSON columns written by the engine pass the row schemas (zod-validated on read)', () => {
+    db.prepare("INSERT INTO project (id,name,slug,schema_version,created_at,updated_at) VALUES ('p','n','n',1,1,1)").run();
+    const row = db.prepare('SELECT * FROM project').get();
+    const parsed = PROJECT_ROW_SCHEMAS.project.parse(row);
+    expect(parsed.settings_json).toEqual({});
+    db.prepare("UPDATE project SET settings_json = 'not json'").run();
+    expect(PROJECT_ROW_SCHEMAS.project.safeParse(db.prepare('SELECT * FROM project').get()).success).toBe(false);
+  });
+
+  it('the committed migration SQL declares exactly the tables, columns and indexes the database has', () => {
+    const file = readdirSync(folder).find((n) => /^0000_.*\.sql$/.test(n))!;
+    const sql = readFileSync(join(folder, file), 'utf8');
+    const declared: Record<string, string[]> = {};
+    for (const m of sql.matchAll(/CREATE TABLE `(\w+)` \(([\s\S]*?)\n\);/g)) {
+      declared[m[1]!] = [...m[2]!.matchAll(/^\t`(\w+)`/gm)].map((c) => c[1]!);
+    }
+    expect(declared).toEqual(expected);
+    const idx = [...sql.matchAll(/CREATE (?:UNIQUE )?INDEX `(\w+)`/g)].map((m) => m[1]).sort();
+    const real = (db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND sql IS NOT NULL").all() as { name: string }[]).map((r) => r.name).sort();
+    expect(idx).toEqual(real);
+    // Regenerating with no diff is checked with `pnpm --filter @kine/core db:generate:project` (see the report).
+  });
+});

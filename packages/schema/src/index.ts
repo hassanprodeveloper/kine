@@ -8,3 +8,5 @@ export * from "./events";
 export * from "./manifest";
 export * from "./llm";
 export * from "./client";
+export * from "./entities";
+export * from "./snapshot";

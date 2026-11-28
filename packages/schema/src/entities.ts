@@ -1,0 +1,348 @@
+// Row schemas for every `project.db` table created by migration 0000 (02 §3, Q-1-17).
+// A row schema describes one database row as better-sqlite3 returns it (column names as in 02);
+// every `*_json` column is validated on read: the output holds the parsed value.
+import * as z from "zod";
+import { KineErrorSchema } from "./errors";
+import { ATTEMPT_STATES, PAUSE_REASONS } from "./events/attempt";
+import { ASSET_STATES } from "./events/asset";
+import { NODE_APPROVALS, NODE_STATES, NODE_TYPES } from "./events/node";
+import { SHOT_STATES } from "./events/shot";
+
+// ---- helpers -------------------------------------------------------------------------------
+
+/** TEXT column holding JSON: parses and validates against `schema`; the output is the parsed value. */
+export const jsonColumn = <T extends z.ZodType>(schema: T) =>
+  z.string().transform((text, ctx): z.output<T> => {
+    let value: unknown;
+    try {
+      value = JSON.parse(text);
+    } catch {
+      ctx.addIssue({ code: "custom", message: "column is not valid JSON" });
+      return z.NEVER;
+    }
+    const r = schema.safeParse(value);
+    if (!r.success) {
+      ctx.addIssue({ code: "custom", message: `column failed validation: ${r.error.message}` });
+      return z.NEVER;
+    }
+    return r.data;
+  });
+
+/** SQLite stores booleans as 0/1 INTEGER. */
+export const sqlBool = z.union([z.boolean(), z.literal(0), z.literal(1)]).transform((v) => v === true || v === 1);
+
+const id = z.string().min(1);
+const ms = z.number().int();
+const JsonRecord = z.record(z.string(), z.unknown());
+
+// ---- enums (02 §3) -------------------------------------------------------------------------
+
+export const SCRIPT_SOURCES = ["pasted", "generated", "edited"] as const;
+export const CARD_KINDS = ["sheet", "keyframe_start", "keyframe_end", "shot_video"] as const;
+export const TAKE_KINDS = ["draft", "final", "standard"] as const;
+export const ATTEMPT_TRIGGERS = ["user", "auto_retry", "resume"] as const;
+export const JOB_MODES = ["async", "sync"] as const;
+export const ASSET_KINDS = ["image", "video", "audio", "text"] as const;
+export const ASSET_ROLES = [
+  "sheet",
+  "keyframe",
+  "take",
+  "voice_ref",
+  "import",
+  "proxy",
+  "poster",
+  "frame_sample",
+  "export",
+] as const;
+export const ASSET_ORIGINS = ["generated", "imported", "derived"] as const;
+export const FILM_CONTEXT_SOURCES = ["llm", "user"] as const;
+export const LESSON_STATUSES = ["proposed", "approved", "dismissed"] as const;
+
+// ---- JSON column shapes --------------------------------------------------------------------
+
+/** `project.settings_json` (02 §3). Slice 1 stores `{}`; B.01a tightens the known keys. */
+export const ProjectSettingsSchema = z.looseObject({
+  defaultImageModel: z.string().nullable().optional(),
+  defaultVideoModel: z.string().nullable().optional(),
+  aspect: z.string().nullable().optional(),
+  resolution: z.string().nullable().optional(),
+  duration: z.number().nullable().optional(),
+  draftDefault: z.boolean().optional(),
+  providerConcurrency: z.record(z.string(), z.number().int().positive()).optional(),
+  timelineFps: z.union([z.literal(24), z.literal(25), z.literal(30)]).optional(),
+  dialogueLanguage: z.string().optional(),
+  autoDraftReview: z.boolean().optional(),
+});
+export type ProjectSettings = z.output<typeof ProjectSettingsSchema>;
+
+/** `project.style_json`: lens, lighting, palette, filmLook, freeText. */
+export const ProjectStyleSchema = z.looseObject({
+  lens: z.string().nullable().optional(),
+  lighting: z.string().nullable().optional(),
+  palette: z.string().nullable().optional(),
+  filmLook: z.string().nullable().optional(),
+  freeText: z.string().nullable().optional(),
+});
+export type ProjectStyle = z.output<typeof ProjectStyleSchema>;
+
+/** `node.state_reason_json`: `{code, message, retryable}` (02 §3). */
+export const StateReasonSchema = z.strictObject({ code: z.string(), message: z.string(), retryable: z.boolean() });
+export type StateReason = z.output<typeof StateReasonSchema>;
+
+/** `scene.autopilot_json`: `{stage, status, updatedAt}`. */
+export const AutopilotSchema = z.strictObject({
+  stage: z.enum(["split", "prompts", "drafts", "done"]),
+  status: z.string(),
+  updatedAt: ms,
+});
+
+const SkillsJsonSchema = z.array(z.looseObject({}));
+
+// ---- table rows ----------------------------------------------------------------------------
+
+export const ProjectRowSchema = z.strictObject({
+  id,
+  name: z.string(),
+  slug: z.string(),
+  schema_version: z.number().int(),
+  settings_json: jsonColumn(ProjectSettingsSchema),
+  style_json: jsonColumn(ProjectStyleSchema),
+  script_locked_version_id: z.string().nullable(),
+  paused_reason: z.string().nullable(),
+  created_at: ms,
+  updated_at: ms,
+});
+export type ProjectRow = z.output<typeof ProjectRowSchema>;
+
+export const NodeRowSchema = z.strictObject({
+  id,
+  type: z.enum(NODE_TYPES),
+  canvas: z.string(),
+  ref_id: z.string().nullable(),
+  idem_key: z.string(),
+  state: z.enum(NODE_STATES),
+  state_reason_json: jsonColumn(StateReasonSchema).nullable(),
+  approval: z.enum(NODE_APPROVALS),
+  x: z.number(),
+  y: z.number(),
+  created_at: ms,
+  updated_at: ms,
+});
+export type NodeRow = z.output<typeof NodeRowSchema>;
+
+export const ScriptVersionRowSchema = z.strictObject({
+  id,
+  version: z.number().int().positive(),
+  source: z.enum(SCRIPT_SOURCES),
+  rel_path: z.string(),
+  sha256: z.string(),
+  llm_run_id: z.string().nullable(),
+  created_at: ms,
+  approved_at: ms.nullable(),
+});
+export type ScriptVersionRow = z.output<typeof ScriptVersionRowSchema>;
+
+export const SceneRowSchema = z.strictObject({
+  id,
+  order_key: z.string(),
+  folder_name: z.string(),
+  slugline: z.string().nullable(),
+  summary: z.string().nullable(),
+  location_subject_id: z.string().nullable(),
+  est_duration_sec: z.number().int().nullable(),
+  style_override_json: jsonColumn(JsonRecord).nullable(),
+  approved_at: ms.nullable(),
+  shots_node_id: z.string().nullable(),
+  autopilot_json: jsonColumn(AutopilotSchema).nullable(),
+});
+export type SceneRow = z.output<typeof SceneRowSchema>;
+
+export const ShotRowSchema = z.strictObject({
+  id,
+  scene_id: id,
+  order_key: z.string(),
+  folder_name: z.string(),
+  duration_sec: z.number(),
+  model_id: z.string().nullable(),
+  settings_json: jsonColumn(JsonRecord),
+  spec_json: jsonColumn(JsonRecord),
+  prompt_override: z.string().nullable(),
+  chain_prev: sqlBool,
+  stale_chain_at: ms.nullable(),
+  status: z.enum(SHOT_STATES),
+  approved_at: ms.nullable(),
+});
+export type ShotRow = z.output<typeof ShotRowSchema>;
+
+export const CardRowSchema = z.strictObject({
+  id,
+  node_id: id,
+  kind: z.enum(CARD_KINDS),
+  look_id: z.string().nullable(),
+  shot_id: z.string().nullable(),
+  selected_take_id: z.string().nullable(),
+  current_take_id: z.string().nullable(),
+  take_count: z.number().int(),
+  deleted_at: ms.nullable(),
+});
+export type CardRow = z.output<typeof CardRowSchema>;
+
+export const TakeRowSchema = z.strictObject({
+  id,
+  card_id: id,
+  number: z.number().int().positive(),
+  variant_index: z.number().int(),
+  kind: z.enum(TAKE_KINDS),
+  parent_take_id: z.string().nullable(),
+  /** null = imported take (Q-1-17). */
+  model_id: z.string().nullable(),
+  provider: z.string().nullable(),
+  request_json: jsonColumn(JsonRecord),
+  status: z.enum(ATTEMPT_STATES),
+  output_asset_id: z.string().nullable(),
+  review_json: jsonColumn(JsonRecord).nullable(),
+  reject_reason: z.string().nullable(),
+  approved_at: ms.nullable(),
+  usage_json: jsonColumn(JsonRecord).nullable(),
+  created_at: ms,
+  finished_at: ms.nullable(),
+  deleted_at: ms.nullable(),
+});
+export type TakeRow = z.output<typeof TakeRowSchema>;
+
+export const AttemptRowSchema = z.strictObject({
+  id,
+  take_id: id,
+  number: z.number().int().positive(),
+  trigger: z.enum(ATTEMPT_TRIGGERS),
+  state: z.enum(ATTEMPT_STATES),
+  pause_reason: z.enum(PAUSE_REASONS).nullable(),
+  request_json: jsonColumn(JsonRecord).nullable(),
+  error_json: jsonColumn(KineErrorSchema).nullable(),
+  auto_retry_count: z.number().int().min(0).max(3),
+  next_retry_at: ms.nullable(),
+  created_at: ms,
+  submitted_at: ms.nullable(),
+  finished_at: ms.nullable(),
+});
+export type AttemptRow = z.output<typeof AttemptRowSchema>;
+
+export const JobRowSchema = z.strictObject({
+  id,
+  attempt_id: id,
+  provider: z.string(),
+  model_id: z.string(),
+  idem_key: z.string(),
+  provider_job_id: z.string().nullable(),
+  mode: z.enum(JOB_MODES),
+  provider_status: z.string().nullable(),
+  submit_started_at: ms,
+  expected_done_at: ms.nullable(),
+  next_poll_at: ms.nullable(),
+  result_url_expires_at: ms.nullable(),
+  provider_expires_at: ms.nullable(),
+  poll_count: z.number().int(),
+  terminal: sqlBool,
+});
+export type JobRow = z.output<typeof JobRowSchema>;
+
+export const AssetRowSchema = z.strictObject({
+  id,
+  kind: z.enum(ASSET_KINDS),
+  role: z.enum(ASSET_ROLES),
+  rel_path: z.string(),
+  state: z.enum(ASSET_STATES),
+  origin: z.enum(ASSET_ORIGINS),
+  parent_asset_id: z.string().nullable(),
+  mime: z.string().nullable(),
+  codec: z.string().nullable(),
+  container: z.string().nullable(),
+  width: z.number().nullable(),
+  height: z.number().nullable(),
+  duration_ms: z.number().nullable(),
+  fps: z.number().nullable(),
+  size_bytes: z.number().int().nullable(),
+  sha256: z.string().nullable(),
+  bytes_done: z.number().int().nullable(),
+  created_at: ms,
+});
+export type AssetRow = z.output<typeof AssetRowSchema>;
+
+export const LlmRunRowSchema = z.strictObject({
+  id,
+  node_id: z.string().nullable(),
+  step: z.string(),
+  backend: z.string(),
+  backend_version: z.string().nullable(),
+  model: z.string().nullable(),
+  /** Value set is open item 02 D-3 (defined by 1.21): kept a string here. */
+  status: z.string(),
+  input_hash: z.string().nullable(),
+  skills_json: jsonColumn(SkillsJsonSchema).nullable(),
+  session_id: z.string().nullable(),
+  result_rel_path: z.string().nullable(),
+  error_json: jsonColumn(KineErrorSchema).nullable(),
+  cost_estimate_usd: z.number().nullable(),
+  started_at: ms,
+  finished_at: ms.nullable(),
+  attempt: z.number().int(),
+});
+export type LlmRunRow = z.output<typeof LlmRunRowSchema>;
+
+export const FilmContextRevRowSchema = z.strictObject({
+  id,
+  rel_path: z.string(),
+  source: z.enum(FILM_CONTEXT_SOURCES),
+  created_at: ms,
+});
+export type FilmContextRevRow = z.output<typeof FilmContextRevRowSchema>;
+
+export const LessonRowSchema = z.strictObject({
+  id,
+  take_id: z.string().nullable(),
+  text: z.string(),
+  status: z.enum(LESSON_STATUSES),
+});
+export type LessonRow = z.output<typeof LessonRowSchema>;
+
+export const EventRowSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  ts: ms,
+  type: z.string(),
+  entity_id: z.string().nullable(),
+  payload_json: z.string(),
+  command_id: z.string().nullable(),
+});
+export type EventRow = z.output<typeof EventRowSchema>;
+
+export const CommandLogRowSchema = z.strictObject({
+  command_id: id,
+  client_id: z.string(),
+  type: z.string(),
+  received_at: ms,
+  result_json: z.string().nullable(),
+});
+export type CommandLogRow = z.output<typeof CommandLogRowSchema>;
+
+export const KvRowSchema = z.strictObject({ key: z.string(), value_json: jsonColumn(z.unknown()) });
+export type KvRow = z.output<typeof KvRowSchema>;
+
+/** Table name -> row schema, in creation order (used by migration/contract tests). */
+export const PROJECT_ROW_SCHEMAS = {
+  project: ProjectRowSchema,
+  node: NodeRowSchema,
+  script_version: ScriptVersionRowSchema,
+  scene: SceneRowSchema,
+  shot: ShotRowSchema,
+  card: CardRowSchema,
+  take: TakeRowSchema,
+  attempt: AttemptRowSchema,
+  job: JobRowSchema,
+  asset: AssetRowSchema,
+  llm_run: LlmRunRowSchema,
+  event: EventRowSchema,
+  command_log: CommandLogRowSchema,
+  film_context_rev: FilmContextRevRowSchema,
+  lesson: LessonRowSchema,
+  kv: KvRowSchema,
+} as const;
