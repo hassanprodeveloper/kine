@@ -263,6 +263,19 @@ Open (class C, for `kine-researcher`; recommended default lets the build start):
   4. b64 images are probed with the existing ffprobe path after save, the same as URL downloads, so asset rows carry dimensions.
   5. The `classifySubmitFailure` message becomes media-neutral ("may have started this generation").
   Cost if wrong: low.
+- Q-2-69 [B] (2.02 review) A soft-deleted subject's sheet node. `node` has no tombstone column, and Q-2-13 keeps soft delete non-destructive, so no rows are deleted. Instead:
+  - `subject.delete` emits `node.removed {id}` for the subject's sheet node in the same transaction.
+  - The nodes snapshot contributor (`core/queries/project-snapshot/nodes.ts`, owned by 2.02 for this fix) leaves out `sheet` nodes whose subject has `deleted_at` set.
+  - Cards, takes and attempts stay hidden by the existing cards contributor filter.
+  - Every later consumer reads nodes through the snapshot/events, so none needs its own filter.
+
+  Also:
+  - `look.update` on a locked, in-use look blocks only `sheet`/`description` changes (04:179, Q-2-26). A name-only edit succeeds. The redundant `PanelCropsSchema.parse` is dropped.
+  - Cascade note for later tasks: `scene_subject`/`dialogue_line` cascade from `scene`, and `shot_look` from `shot`. A future `shot.delete` must emit its own child-removal events.
+  - 2.09's crops must stay within the `PanelCropsSchema` in-bounds rule (`x+w<=1`, `y+h<=1`, `w,h>0`).
+  - 2.01 integration: on the `script-extract.test.ts:143` conflict, keep 2.02's assertion.
+
+  Cost if wrong: low.
 ## Tasks
 
 ### Task 2.01 — Extract subjects
