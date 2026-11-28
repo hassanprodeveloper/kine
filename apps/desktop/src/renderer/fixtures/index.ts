@@ -4,6 +4,9 @@ import type { ComponentType } from 'react';
 
 export const FIXTURES: Record<string, () => Promise<{ default: ComponentType }>> = {
   'shell-home': () => import('./ShellHome'),
+  'scene-review': () => import('./ScenePanelFixture').then((m) => ({ default: m.SceneReview })),
+  'scene-approve-confirm': () => import('./ScenePanelFixture').then((m) => ({ default: m.SceneApproveConfirm })),
+  'scene-approved': () => import('./ScenePanelFixture').then((m) => ({ default: m.SceneApproved })),
 };
 
 /** `?fixture=<name>` from the current URL, or null. */
