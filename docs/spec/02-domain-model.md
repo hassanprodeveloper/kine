@@ -304,4 +304,4 @@ UNIQUE(kind, shot_id), UNIQUE(kind, look_id) where not deleted.
 |---|---|
 | D-1 | Event compaction thresholds (100k / 30 days) to be tuned with the seeded perf project. |
 | D-2 | Whether `request_json` snapshots should be content-addressed (dedupe identical refs lists) if DB > 100 MB in perf test. |
-| D-3 | `llm_run.status` values are not listed in 02/03/04/08; the step runner (task 1.21) defines the set from 08 (`running`, `succeeded`, `failed`, `interrupted`, `cancelled` as used in 08 §5–§6) and records it here. Until then events carry a string. |
+| D-3 | `llm_run.status` = `running \| succeeded \| failed \| interrupted \| cancelled` (task 1.21, Q-1-98); one row per backend call (the invalid-output retry is attempt 2). |

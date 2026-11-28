@@ -63,7 +63,7 @@ Fake `claude` executable (`tooling/fake-claude`, Node script; `.cmd` shim on Win
 | `Not logged in` | LLM paused, `llm.status` signed_out |
 | usage limit with reset time | LLM paused with `resetAt` |
 | process crash / SIGKILL | node `interrupted` |
-| hang past timeout | killed, node `interrupted` |
+| hang past timeout | killed, run `failed` with `llm_timeout`, node `failed` (retryable; 08 §6, 09 — Q-1-98) |
 | argv assertions | flags exactly as [08](08-llm-backends.md); no secrets in argv/env additions |
 | env assertions | every DL-28 variable (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_PROFILE`/federation, `CLAUDE_CODE_USE_BEDROCK/_VERTEX/_FOUNDRY`) always absent (no opt-in); `CLAUDE_CONFIG_DIR` only when set |
 | user-config opt-in | `--safe-mode`/`--strict-mcp-config` absent only when `claude.inheritUserConfig` is on |
