@@ -10,6 +10,7 @@ export const FIXTURES: Record<string, () => Promise<{ default: ComponentType }>>
   'ui-dialog': () => import('../ui/fixtures/DialogFixture'),
   'home-a-history': () => import('./HomeAHistory'),
   'home-a-empty': () => import('./HomeAEmpty'),
+  'canvas-full-pipeline': () => import('./CanvasFullPipeline'),
 };
 
 /** `?fixture=<name>` from the current URL, or null. */
