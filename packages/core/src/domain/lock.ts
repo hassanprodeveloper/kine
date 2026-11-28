@@ -50,6 +50,6 @@ export function canUnlock(use: LookUse): LockVerdict {
 
 /** Message for `sheet.generate`/`sheet.upload` on a locked look: unlock only helps while nothing uses it. */
 export function lockedSheetMessage(use: LookUse): string {
-  if (use.shots === 0 && use.scenes === 0) return 'Unlock or edit the look to create a new one';
+  if (use.shots === 0 && use.scenes === 0) return 'Unlock or edit the look to create a new one.';
   return `The look is locked and used by ${lockedUseMessage(use)}. Add a new variant to change the sheet.`;
 }

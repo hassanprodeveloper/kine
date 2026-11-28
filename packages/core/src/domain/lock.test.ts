@@ -40,7 +40,8 @@ describe('canUnlock (W14)', () => {
 
 describe('lockedSheetMessage', () => {
   it('suggests unlocking only when nothing uses the look, otherwise a new variant', () => {
-    expect(lockedSheetMessage({ shots: 0, scenes: 0 })).toBe('Unlock or edit the look to create a new one');
+    expect(lockedSheetMessage({ shots: 0, scenes: 0 })).toBe('Unlock or edit the look to create a new one.');
+    expect(lockedSheetMessage({ shots: 0, scenes: 1 })).toBe('The look is locked and used by 1 approved scene. Add a new variant to change the sheet.');
     expect(lockedSheetMessage({ shots: 1, scenes: 2 })).toBe('The look is locked and used by 1 shot and 2 approved scenes. Add a new variant to change the sheet.');
   });
 });

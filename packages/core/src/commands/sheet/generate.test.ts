@@ -164,7 +164,7 @@ describe('sheet.generate', () => {
     r.open.db.sqlite.prepare("UPDATE look SET locked_sheet_asset_id = 'a1', locked_at = 1").run();
     const res = await r.call('sheet.generate', { lookId: c.lookId });
     expect(code(res)).toBe('locked');
-    expect(!res.ok && res.error.message).toContain('Unlock or edit the look');
+    expect(!res.ok && res.error.message).toBe('Unlock or edit the look to create a new one.');
     expect(takes(r)).toEqual([]);
   });
 
@@ -181,6 +181,21 @@ describe('sheet.generate', () => {
     const res = await r.call('sheet.generate', { lookId: c.lookId });
     expect(code(res)).toBe('locked');
     expect(!res.ok && res.error.message).toBe('The look is locked and used by 1 shot. Add a new variant to change the sheet.');
+    expect(takes(r)).toEqual([]);
+  });
+
+  it('a locked look that only an approved scene uses names the scene and suggests a new variant', async () => {
+    const r = await boot();
+    setProject(r, 'settings_json', { defaultImageModel: 'seedream-5.5' });
+    const c = await createSubject(r, 'prop', 'Key');
+    const sql = r.open.db.sqlite;
+    sql.prepare("INSERT INTO asset (id,kind,role,rel_path,state,origin,mime,created_at) VALUES ('a1','image','sheet','sheets/props/key/default/sheet_v01.png','ready','generated','image/png',1)").run();
+    sql.prepare("UPDATE look SET locked_sheet_asset_id = 'a1', locked_at = 1").run();
+    sql.exec("INSERT INTO scene (id,order_key,folder_name,approved_at) VALUES ('sc','a0','S001_x',5)");
+    sql.prepare("INSERT INTO scene_subject (scene_id,subject_id,look_id) VALUES ('sc',?,?)").run(c.subjectId, c.lookId);
+    const res = await r.call('sheet.generate', { lookId: c.lookId });
+    expect(code(res)).toBe('locked');
+    expect(!res.ok && res.error.message).toBe('The look is locked and used by 1 approved scene. Add a new variant to change the sheet.');
     expect(takes(r)).toEqual([]);
   });
 });
