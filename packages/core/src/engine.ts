@@ -10,7 +10,9 @@ import {
   LOCAL_DESKTOP_CLIENT_ID,
   type Stream,
 } from '@kine/schema';
+import * as z from 'zod';
 import type { CommandDef, HandlerCtx } from './commands/define';
+import type { CommandJournal } from './events/command-journal';
 import { KineErrorException } from './errors';
 import { discoverCommands } from './commands/registry';
 import type { HostPorts, Paths } from './host/ports';
@@ -32,11 +34,24 @@ export interface EngineOptions {
   modules?: EngineModule[];
   /** Test override: replaces command/query discovery. */
   defs?: { commands: CommandDef[]; queries: QueryDef[] };
+  /** Called with where/what when a command-journal operation fails (never rethrown). */
+  onDiagnostic?: (where: string, err: unknown) => void;
+}
+
+export interface EngineDiagnostics {
+  /** Command-journal read/write/parse failures swallowed so the command result is still delivered. */
+  journalErrors: number;
 }
 
 export interface Engine {
+  readonly diagnostics: EngineDiagnostics;
   stop(): Promise<void>;
 }
+
+const OutcomeSchema = z.union([
+  z.object({ ok: z.literal(true), data: z.unknown() }),
+  z.object({ ok: z.literal(false), error: KineErrorSchema }),
+]);
 
 type ModuleFile = Record<string, unknown>;
 
@@ -201,6 +216,23 @@ export async function createEngine(opts: EngineOptions): Promise<Engine> {
     });
   };
 
+  type Outcome = { ok: true; data: unknown } | { ok: false; error: KineError };
+  const failure = (code: ErrorCode, message: string): Outcome => ({
+    ok: false,
+    error: { code, message, retryable: false, at: ctx.now() },
+  });
+  const inflight = new Map<string, Promise<Outcome>>();
+  // TODO(logger): route through the pino logger port once it exists; until then a counter + optional hook.
+  const diagnostics: EngineDiagnostics = { journalErrors: 0 };
+  const diagnose = (where: string, err: unknown): void => {
+    diagnostics.journalErrors++;
+    try {
+      opts.onDiagnostic?.(where, err);
+    } catch {
+      // a diagnostics hook must never break command handling
+    }
+  };
+
   async function runDef(
     def: CommandDef | QueryDef,
     env: Extract<Envelope, { kind: 'command' | 'query' }>,
@@ -211,28 +243,84 @@ export async function createEngine(opts: EngineOptions): Promise<Engine> {
       fail(env.id, 'invalid_request', `${env.type} expects a ${def.stream} stream`);
       return;
     }
-    const payload = def.payload.safeParse(env.payload);
-    if (!payload.success) {
-      fail(env.id, 'invalid_request', `invalid payload for ${env.type}`);
-      return;
-    }
-    const hctx: HandlerCtx = {
-      client: { id: env.clientId, permissions: LOCAL_CLIENT_PERMISSIONS },
-      ...(env.kind === 'command' ? { commandId: env.id } : {}),
-      now: ctx.now(),
-      engine: ctx,
-      ...(isProject ? { projectId: env.stream.slice('project:'.length) } : {}),
-    };
-    try {
-      const out = await def.handle(hctx, payload.data);
-      const result = def.result.safeParse(out);
-      if (!result.success) {
-        fail(env.id, 'internal', `invalid result from ${env.type}`);
+    const journal =
+      env.kind === 'command' && ctx.has('commandJournals')
+        ? ctx
+            .get('commandJournals')
+            .for(isProject ? 'project' : 'app', isProject ? env.stream.slice('project:'.length) : undefined)
+        : undefined;
+    const postOutcome = (o: Outcome): void =>
+      post(
+        o.ok
+          ? { kind: 'result', id: env.id, ok: true, data: o.data }
+          : { kind: 'result', id: env.id, ok: false, error: o.error },
+      );
+    // 03 §1 commandId replay: stored result first, then an in-flight duplicate, else run once.
+    if (journal !== undefined) {
+      let stored: ReturnType<CommandJournal['get']>;
+      try {
+        stored = journal.get(env.id);
+      } catch (e) {
+        diagnose('journal.get', e);
+        fail(env.id, 'internal', 'internal error');
         return;
       }
-      post({ kind: 'result', id: env.id, ok: true, data: result.data });
-    } catch (e) {
-      post({ kind: 'result', id: env.id, ok: false, error: toKineError(e, ctx.now()) });
+      // Replay only a row of the same command type and client; an invalid row is ignored (runs the handler).
+      if (stored !== null && stored.type === env.type && stored.clientId === env.clientId) {
+        const parsed = OutcomeSchema.safeParse(stored.result);
+        if (parsed.success) {
+          postOutcome(parsed.data as Outcome);
+          return;
+        }
+        diagnose('journal.result', parsed.error);
+      }
+      const running = inflight.get(env.id);
+      if (running !== undefined) {
+        postOutcome(await running);
+        return;
+      }
+    }
+    const run = (async (): Promise<Outcome> => {
+      const payload = def.payload.safeParse(env.payload);
+      if (!payload.success) return failure('invalid_request', `invalid payload for ${env.type}`);
+      const hctx: HandlerCtx = {
+        client: { id: env.clientId, permissions: LOCAL_CLIENT_PERMISSIONS },
+        ...(env.kind === 'command' ? { commandId: env.id } : {}),
+        now: ctx.now(),
+        engine: ctx,
+        ...(isProject ? { projectId: env.stream.slice('project:'.length) } : {}),
+      };
+      try {
+        const out = await def.handle(hctx, payload.data);
+        const result = def.result.safeParse(out);
+        if (!result.success) return failure('internal', `invalid result from ${env.type}`);
+        return { ok: true, data: result.data };
+      } catch (e) {
+        return { ok: false, error: toKineError(e, ctx.now()) };
+      }
+    })();
+    if (journal === undefined) {
+      postOutcome(await run);
+      return;
+    }
+    inflight.set(env.id, run);
+    try {
+      const outcome = await run;
+      try {
+        journal.put({
+          commandId: env.id,
+          clientId: env.clientId,
+          type: env.type,
+          receivedAt: ctx.now(),
+          result: outcome,
+        });
+      } catch (e) {
+        // A failed journal write must not fail the command; a retry may re-run it (Q-1-79).
+        diagnose('journal.put', e);
+      }
+      postOutcome(outcome);
+    } finally {
+      inflight.delete(env.id);
     }
   }
 
@@ -304,6 +392,7 @@ export async function createEngine(opts: EngineOptions): Promise<Engine> {
   const offReset = transport.onReset(dropSubscriptions);
 
   return {
+    diagnostics,
     async stop() {
       off();
       offReset();

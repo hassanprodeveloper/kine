@@ -5,6 +5,9 @@ import { LOCAL_DESKTOP_CLIENT_ID, type Envelope } from '@kine/schema';
 import { kineError } from './errors';
 import { defineCommand } from './commands/define';
 import { createEngine } from './engine';
+import { MemoryCommandJournal, type CommandJournal } from './events/command-journal';
+// Type-only: pulls in the `commandJournals` EngineServices declaration merge used by journalModule below.
+import type {} from './app/app-stream.module';
 import type { HostPorts, Transport } from './host/ports';
 import { defineModule, type EngineModule } from './modules';
 import { defineQuery } from './queries/define';
@@ -39,7 +42,7 @@ function memoryTransport(): {
 
 const paths = { userData: '/u', projectsRoot: '/p', resources: '/r', temp: '/t', migrations: '/m' };
 
-async function boot(opts: { modules?: EngineModule[]; commands?: unknown[]; queries?: unknown[] } = {}) {
+async function boot(opts: { modules?: EngineModule[]; commands?: unknown[]; queries?: unknown[]; onDiagnostic?: (w: string, e: unknown) => void } = {}) {
   const t = memoryTransport();
   const host = {
     process: { spawn: () => Promise.reject(new Error('no')) },
@@ -52,6 +55,7 @@ async function boot(opts: { modules?: EngineModule[]; commands?: unknown[]; quer
     host,
     boot: { devFlags: [], testMode: true },
     modules: opts.modules ?? [],
+    ...(opts.onDiagnostic ? { onDiagnostic: opts.onDiagnostic } : {}),
     ...(opts.commands || opts.queries
       ? { defs: { commands: (opts.commands ?? []) as never[], queries: (opts.queries ?? []) as never[] } }
       : {}),
@@ -379,5 +383,113 @@ describe('module discovery', () => {
     const ids = discoverModules().map((m) => m.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toContain('app-db');
+  });
+});
+
+describe('createEngine command replay (Q-1-79)', () => {
+  const ULIDX = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
+  const journalModule = (store: CommandJournal = new MemoryCommandJournal()): EngineModule =>
+    defineModule({
+      id: 'journals',
+      init(ctx) {
+        ctx.provide('commandJournals', { for: (s) => (s === 'app' ? store : undefined) });
+      },
+    });
+  const cmdEnv = (type: string, id: string) => ({
+    kind: 'command' as const,
+    id,
+    clientId: LOCAL_DESKTOP_CLIENT_ID,
+    stream: 'app' as const,
+    type,
+    payload: {},
+    sentAt: 1,
+  });
+  const counted = (fail = false) => {
+    const calls = { n: 0 };
+    const def = defineCommand({
+      type: 'x.do',
+      payload: z.object({}),
+      result: z.object({ n: z.number() }),
+      stream: 'app',
+      handle: async () => {
+        await new Promise((r) => setTimeout(r, 2));
+        calls.n++;
+        if (fail) throw kineError('invalid_request', 'bad');
+        return { n: calls.n };
+      },
+    });
+    return { calls, def };
+  };
+
+  it('runs the handler once for a repeated and a concurrent commandId, and replays errors', async () => {
+    for (const fail of [false, true]) {
+      const { calls, def } = counted(fail);
+      const e = await boot({ modules: [journalModule()], commands: [def] });
+      e.send(cmdEnv('x.do', ULIDX));
+      e.send(cmdEnv('x.do', ULIDX));
+      await new Promise((r) => setTimeout(r, 20));
+      e.send(cmdEnv('x.do', ULIDX));
+      await e.tick();
+      const r = e.results();
+      expect(r).toHaveLength(3);
+      expect(r[1]).toEqual(r[0]);
+      expect(r[2]).toEqual(r[0]);
+      expect(r[0]!.ok).toBe(!fail);
+      expect(calls.n).toBe(1);
+    }
+  });
+
+  it('does not dedupe without a registered journal', async () => {
+    const { calls, def } = counted();
+    const e = await boot({ commands: [def] });
+    e.send(cmdEnv('x.do', ULIDX));
+    await new Promise((r) => setTimeout(r, 10));
+    e.send(cmdEnv('x.do', ULIDX));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(calls.n).toBe(2);
+  });
+
+  it('still posts the result and counts a diagnostic when journal.put throws', async () => {
+    const { calls, def } = counted();
+    const base = new MemoryCommandJournal();
+    const seen: string[] = [];
+    const bad: CommandJournal = { ...base, get: (i) => base.get(i), put: () => { throw new Error('disk'); }, prune: (b) => base.prune(b) };
+    const e = await boot({ modules: [journalModule(bad)], commands: [def], onDiagnostic: (w) => seen.push(w) });
+    e.send(cmdEnv('x.do', ULIDX));
+    await new Promise((r) => setTimeout(r, 15));
+    expect(e.results()).toMatchObject([{ ok: true, data: { n: 1 } }]);
+    expect(calls.n).toBe(1);
+    expect(e.engine.diagnostics.journalErrors).toBe(1);
+    expect(seen).toEqual(['journal.put']);
+  });
+
+  it('ignores a malformed, other-type or other-client stored row and runs the handler', async () => {
+    const rows = [
+      { type: 'x.do', clientId: LOCAL_DESKTOP_CLIENT_ID, result: { nonsense: 1 } },
+      { type: 'x.other', clientId: LOCAL_DESKTOP_CLIENT_ID, result: { ok: true, data: { n: 99 } } },
+      { type: 'x.do', clientId: 'someone-else', result: { ok: true, data: { n: 99 } } },
+    ];
+    for (const row of rows) {
+      const { calls, def } = counted();
+      const j = new MemoryCommandJournal();
+      j.put({ commandId: ULIDX, receivedAt: 1, ...row });
+      const e = await boot({ modules: [journalModule(j)], commands: [def] });
+      e.send(cmdEnv('x.do', ULIDX));
+      await new Promise((r) => setTimeout(r, 15));
+      expect(calls.n).toBe(1);
+      expect(e.results()).toMatchObject([{ ok: true, data: { n: 1 } }]);
+    }
+  });
+
+  it('answers internal when journal.get throws', async () => {
+    const { calls, def } = counted();
+    const base = new MemoryCommandJournal();
+    const bad: CommandJournal = { get: () => { throw new Error('locked'); }, put: (x) => base.put(x), prune: (b) => base.prune(b) };
+    const e = await boot({ modules: [journalModule(bad)], commands: [def] });
+    e.send(cmdEnv('x.do', ULIDX));
+    await e.tick();
+    expect(e.results()).toMatchObject([{ ok: false, error: { code: 'internal' } }]);
+    expect(calls.n).toBe(0);
+    expect(e.engine.diagnostics.journalErrors).toBe(1);
   });
 });
