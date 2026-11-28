@@ -134,16 +134,38 @@ Found during the audit:
 - Window traffic-light cell on Windows (caption buttons on the right): no reference.
 - The project tab reference (`canvas-app-view.html`) replaces the 280px sidebar with a 240px Outline/Assets panel and a 240px title cell. `app-shell.md` says project tabs use the full sidebar. The reference wins; the Assets tab content is unspecified.
 
+Found while building the shell:
+
+- Sidebar search: no behavior is specified (filter projects? global search?). The field is rendered and inert.
+- Sidebar Skills and Providers destinations: no pages exist in the design or the app. They are rendered with no action.
+- Sidebar "Import project": the engine has no import command (blocked, not unspecified). Rendered disabled.
+- Sidebar Projects header chevron: collapse behavior is unspecified. Static.
+- Project tab "Share" button (`canvas-app-view.html`): no share feature exists. Not rendered.
+- Several open projects at once, and switching to Home without closing the project: the app opens one project at a time (store `ui.projectId`). The Home tab and a project tab's close both leave the project (existing behavior). Multi-project tabs need a store change.
+- Status bar copy for a provider key that is not valid (invalid, quota, untested): only "<Provider>: no key" exists in the reference. Such items show the name with a warning dot and no reason.
+- Status bar "free disk space" and "generations running": the store has no such data. Not shown.
+- Banner copy for provider paused, Claude Code signed out and disk full: none in the design. The slot exists (G4), but live sources are not wired; connectivity is `null` in the app snapshot until PLAN slice 3.
+- The old status-bar text "Loading projects" / "N projects" is gone: the design status bar has no such item.
+- Windows and Linux title-bar chrome (caption buttons on the right): no reference.
+- Menu and tooltip fade: allowed by M3, but `bundle.css` has no fade, and §6 leaves the duration unspecified. Not implemented.
+
+Conflicts in the handoff tooling (reported, not edited):
+
+- `scripts/lint-tokens.mjs`: `font-family\s*:\s*(?!var\()` and `box-shadow\s*:\s*(?!none|var\()` backtrack over the space, so `font-family: var(--font-mono)` and `box-shadow: none` are false positives. App CSS writes these declarations without the space after the colon.
+- `components/NavItem.md` says project rows use the folder icon and show approved/total; the reference shows the film icon and a percentage or "Done". The reference wins.
+- `components/Sidebar.md` lists settings and help pinned to the bottom; the reference sidebars don't show them. The reference wins.
+- `components/TitleTab.md` says the project-tab close is an IconButton; the reference draws a bare 13px x. It is built as the bare glyph with `role="button"`, `tabIndex`, `aria-label` and Enter/Space handling, to keep the reference footprint.
+
 Reference literals copied under D3 (`kine-allow: ref <file>`):
 
-- (filled in as screens land)
+- `shell/TitleBar.tsx`: app name `font: 600 14px/20px var(--font-sans)` (home-a-history.html; no type class is 600 at 14/20).
 
 ## 8. Progress
 
 | Slice | Status | Evidence |
 |---|---|---|
-| 0 | not started | |
-| 1 | not started | |
+| 0 | done | Commits 05c247c…f7c6575. `pnpm test` 286 pass; e2e `ui.spec`, `smoke.spec` pass; token lint clean (was 35); motion lint clean (was 1) |
+| 1 | in progress | Shell regions vs `home-a-empty.png`: title 0.83 %, sidebar 0.21 %, status 0.13 % (`tests/visual/regions.sh`). Behavior G4, G5, G6, G7 pass. G8 window in progress |
 | 2 | not started | |
 | 3 | not started | |
 | 4 | not started | |
