@@ -1,5 +1,7 @@
 # Slice 6 — Keyframes and continuity
 
+> **Superseded (redesign, DL-49).** This plan predates the approved design. The canonical workflow is `docs/kine-system-design-handoff/design/docs/workflow-requirements.md`; the work is planned in `docs/redesign/PLAN.final.md`. Do not execute tasks from this file as written. The scene shots canvas is superseded (W22). Keyframe cards are on hold: Unspecified (owner): U2/Q1.
+
 <!-- Created by kine-slice-plan from docs/spec/PLAN.md. Executed by kine-build-slice
      with superpowers:subagent-driven-development. Task headings must stay
      "### Task <id>" so superpowers' task-brief script can extract them. -->

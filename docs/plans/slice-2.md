@@ -1,5 +1,7 @@
 # Slice 2 — Characters and identity
 
+> **Superseded (redesign, DL-49).** This plan predates the approved design. The canonical workflow is `docs/kine-system-design-handoff/design/docs/workflow-requirements.md`; the work is planned in `docs/redesign/PLAN.final.md`. Do not execute tasks from this file as written. Superseded here: the Style node and `ensureStyleNode`, Task 2.04 (W1, DL-51: there is no Style node); the template sheet-prompt wording (W12: Claude writes the sheet prompt). Task 2.09 Panel crops / CropEditor is on hold: Unspecified (owner): U10/Q7.
+
 <!-- Created by kine-slice-plan from docs/spec/PLAN.md. Executed by kine-build-slice
      with superpowers:subagent-driven-development. Task headings must stay
      "### Task <id>" so superpowers' task-brief script can extract them. -->
@@ -20,7 +22,7 @@ Decision log (verbatim, `docs/spec/README.md`):
 - DL-07: Every option, limit and rule is per model in its manifest. The form shows only that model's fields; no shared "generic" option is shown for a model that lacks it.
 - DL-08: The app follows each provider's documented limits (RPM, concurrency, refs, durations); user can lower, never raise above documented maximum unless provider docs say the limit depends on the account (then user sets it).
 - DL-10: Automatic draft review: on in autopilot, off for manual drafts, per-project toggle. Pre-flight: rule checks always (free); Claude checks (film-context contradiction, content-filter risk) only in autopilot or on "Check".
-- DL-15: Style block is a node in the Scenes-and-sheets stage; voice reference lives on the character (look) sheet. ElevenLabs is out of V1 (also removed from Settings → Providers).
+- DL-15: *Amended by DL-51:* there is no Style node (style data stays in `project.style_json` / `scene.style_override_json`); voice reference lives on the character (look) sheet. ElevenLabs is out of V1 (also removed from Settings → Providers).
 - DL-16: `n` variants = `n` takes, each with its own attempts.
 - DL-17: Show provider-reported usage units (tokens, images, seconds) and cost only when returned. Never estimate.
 - DL-20: Skill picker arrives with slice 7; earlier slices have an editable prompt only.

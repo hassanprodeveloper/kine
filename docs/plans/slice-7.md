@@ -1,5 +1,7 @@
 # Slice 7 — Skills
 
+> **Superseded (redesign, DL-49).** This plan predates the approved design. The canonical workflow is `docs/kine-system-design-handoff/design/docs/workflow-requirements.md`; the work is planned in `docs/redesign/PLAN.final.md`. Do not execute tasks from this file as written. Skill pickers mounted on `canvas/SceneCanvas.tsx` are superseded (W22); re-target them to the new Shots node / sheet panel when re-planned (skill pickers: Unspecified (owner): U16).
+
 <!-- Created by kine-slice-plan from docs/spec/PLAN.md. Executed by kine-build-slice
      with superpowers:subagent-driven-development. Task headings must stay
      "### Task <id>" so superpowers' task-brief script can extract them. -->
