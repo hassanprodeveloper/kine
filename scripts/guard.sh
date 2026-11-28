@@ -81,6 +81,10 @@ rule G6 "possible hard-coded secret" \
 branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
 slice_id=$(printf '%s' "$branch" | sed -nE 's#^slice/0*([0-9A-Za-z]+)-.*#\1#p; s#^task/0*([0-9A-Za-z]+)/.*#\1#p')
 plan=""; [ -n "$slice_id" ] && [ -f "docs/plans/slice-$slice_id.md" ] && plan="docs/plans/slice-$slice_id.md"
+# Integration branches (`development`, `main`) and detached PR checkouts carry several units' work:
+# there a protected config may change when any slice plan lists it (each slice branch already
+# checked its own plan when the change was made).
+[ -z "$slice_id" ] && plan=$(ls docs/plans/slice-*.md 2>/dev/null | tr '\n' ' ')
 cfg_base=$(git merge-base HEAD main 2>/dev/null || git rev-list --max-parents=0 HEAD | tail -1)
 protected_re='(^|/)(\.eslintrc[^/]*|eslint\.config\.[cm]?[jt]s|\.prettierrc[^/]*|prettier\.config\.[cm]?js|biome\.jsonc?|\.markdownlint[^/]*|\.stylelintrc[^/]*|stylelint\.config\.[cm]?[jt]s|\.dependency-cruiser\.c?js)$|^tooling/eslint/|^scripts/guard\.sh$|^\.githooks/'
 g8=0
@@ -90,7 +94,8 @@ while IFS= read -r f; do
   git cat-file -e "$cfg_base:$f" 2>/dev/null || continue          # new file → allowed
   # (read the lines into a variable first: `grep -q` closing the pipe early would SIGPIPE the
   # left grep and, under pipefail, make a listed path look unlisted.)
-  if [ -n "$plan" ] && [ -z "${plan_lines+x}" ]; then plan_lines=$(grep -E '^- \*\*(Files|Owns):\*\*|^\| *[0-9]+ *\|' "$plan" || true); fi
+  # shellcheck disable=SC2086 # $plan may hold several plan paths on an integration branch
+  if [ -n "$plan" ] && [ -z "${plan_lines+x}" ]; then plan_lines=$(grep -hE '^- \*\*(Files|Owns):\*\*|^\| *[0-9]+ *\|' $plan || true); fi
   if [ -n "$plan" ] && grep -qF -- "$f" <<<"$plan_lines"; then continue; fi
   [ $g8 -eq 0 ] && echo "✗ G8: protected config changed without being listed in the slice plan's Files (${plan:-no plan for branch $branch}):"
   echo "    $f"; g8=1; fail=1
