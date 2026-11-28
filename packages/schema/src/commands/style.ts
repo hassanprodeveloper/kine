@@ -16,7 +16,8 @@ export type StyleBlockInput = z.input<typeof StyleBlockSchema>;
 
 /** `style.update {style}`: replaces the project style block. */
 export const StyleUpdatePayloadSchema = z.strictObject({ style: StyleBlockSchema });
-export const StyleUpdateResultSchema = z.strictObject({ nodeId: UlidSchema });
+/** No node is created or touched (W1: no Style node), so there is nothing to return. */
+export const StyleUpdateResultSchema = z.strictObject({});
 
 /** `scene.styleOverride {sceneId, style | null}`: `null` clears the override (the scene uses the project style). */
 export const SceneStyleOverridePayloadSchema = z.strictObject({ sceneId: UlidSchema, style: StyleBlockSchema.nullable() });

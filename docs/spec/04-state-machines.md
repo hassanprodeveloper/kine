@@ -48,7 +48,7 @@ sequenceDiagram
 | Rule | Mechanism |
 |---|---|
 | Node before work | Handler commits the node row, then schedules work after commit. |
-| No duplicates | `node.idem_key` UNIQUE; keys: `idea`, `script`, `scenes:<scriptVersionId>`, `sheet:<subjectId>`, `style`, `shots:<sceneId>`, `shot:<shotId>`. |
+| No duplicates | `node.idem_key` UNIQUE; keys: `idea`, `script`, `scenes:<scriptVersionId>`, `sheet:<subjectId>`, `shots:<sceneId>`, `shot:<shotId>`. |
 | Cards before jobs | `card.generate` commits take + attempt(`waiting`) before the limiter may submit. |
 | Relaunch | On project open, `preparing`/`working` nodes whose LLM run has no live process → `interrupted`. Cards follow §3 recovery. |
 

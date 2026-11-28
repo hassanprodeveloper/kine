@@ -1,14 +1,17 @@
 import { NodeRowSchema, type NodeSnapshot } from '@kine/schema';
 import type { SnapshotContributor } from '../project-snapshot';
 
-/** Nodes of the root canvas (Q-1-50); scene sub-canvases are served by `scene.snapshot`. */
+/**
+ * Nodes of the root canvas (Q-1-50); scene sub-canvases are served by `scene.snapshot`. A legacy `style` row
+ * (W1: no Style node) can stay in an older project's DB but never reaches the canvas.
+ */
 export const contributor: SnapshotContributor = {
   key: 'nodes',
   read(db): NodeSnapshot[] {
     // The sheet node of a soft-deleted subject stays in the DB but leaves the canvas (Q-2-69).
     const rows = db.sqlite
       .prepare(
-        `SELECT n.* FROM node n WHERE n.canvas = 'root'
+        `SELECT n.* FROM node n WHERE n.canvas = 'root' AND n.type <> 'style'
          AND NOT (n.type = 'sheet' AND EXISTS (SELECT 1 FROM subject s WHERE s.id = n.ref_id AND s.deleted_at IS NOT NULL))
          ORDER BY n.created_at, n.id`,
       )

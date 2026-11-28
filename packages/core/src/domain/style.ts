@@ -1,9 +1,6 @@
 // The project style block (DL-15, PRD :157-160) and its single prompt-injection function (Q-2-15, Q-2-23).
 // Sheet prompts (2.06) and shot prompts (3.01) both call `styleBlockText`; nothing else formats the block.
 import { ProjectStyleSchema } from '@kine/schema';
-import { ensureNode, type EnsureNodeCtx } from './node';
-import { STYLE_NODE_POS } from './layout';
-import type { ProjectTx } from '../project/hooks';
 
 /** The five fields of `project.style_json` / `scene.style_override_json` (02 §3). */
 export interface StyleBlock {
@@ -49,17 +46,4 @@ export function styleBlockText(project: StyleBlock | null, sceneOverride: StyleB
   const free = block['freeText'];
   if (fields.length === 0) return free === undefined ? null : `Style: ${free}`;
   return free === undefined ? `Style: ${fields.join('; ')}.` : `Style: ${fields.join('; ')}. ${free}`;
-}
-
-/** The root-canvas style node (idem `style`, 04 §2, Q-2-16): ready on creation, nothing to prepare. */
-export function ensureStyleNode(tx: ProjectTx, ctx: EnsureNodeCtx): { nodeId: string; existing: boolean } {
-  return ensureNode(tx, ctx, {
-    type: 'style',
-    canvas: 'root',
-    refId: null,
-    idemKey: 'style',
-    x: STYLE_NODE_POS.x,
-    y: STYLE_NODE_POS.y,
-    state: 'ready',
-  });
 }

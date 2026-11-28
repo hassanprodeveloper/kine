@@ -1,4 +1,4 @@
-// style.update and scene.styleOverride (Task 2.04): node-first style node, events, override save/clear.
+// style.update and scene.styleOverride (Task 2.04, S2-T02): style data without a node (W1), events, override save/clear.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -102,23 +102,34 @@ describe('style commands', () => {
     }
   });
 
-  it('style.update creates the style node first (ready, root, STYLE_NODE_POS) and saves the block', async () => {
+  it('after script.approve and style.update the project has no style node and style_json holds the update (W1)', async () => {
     const r = await boot();
-    const out = await r.ok<{ nodeId: string }>('style.update', { style: { lens: ' 35mm ', palette: '', freeText: 'Quiet' } });
-    const nodes = rows(r, "SELECT * FROM node WHERE type = 'style'");
-    expect(nodes).toHaveLength(1);
-    expect(nodes[0]).toMatchObject({ id: out.nodeId, canvas: 'root', idem_key: 'style', state: 'ready', x: 0, y: -560 });
+    const { versionId } = await r.ok<{ versionId: string }>('script.paste', { text: 'INT. ROOM - DAY' });
+    await r.ok('script.approve', { versionId });
+    const nodesBefore = rows(r, 'SELECT id FROM node ORDER BY id');
+    const out = await r.ok<Record<string, unknown>>('style.update', { style: { lens: ' 35mm ', palette: '', freeText: 'Quiet' } });
+    expect(out).toEqual({});
+    expect(rows(r, "SELECT id FROM node WHERE type = 'style'")).toHaveLength(0);
+    expect(rows(r, 'SELECT id FROM node ORDER BY id')).toEqual(nodesBefore);
     expect(JSON.parse(rows(r, 'SELECT style_json AS s FROM project')[0]!['s'] as string)).toEqual({ lens: '35mm', freeText: 'Quiet' });
+    expect(events(r, 'node.upserted').filter((d) => d.type === 'style')).toHaveLength(0);
   });
 
-  it('style.update twice keeps one node and replaces the block', async () => {
+  it('style.update twice replaces the block and writes no node', async () => {
     const r = await boot();
-    const a = await r.ok<{ nodeId: string }>('style.update', { style: { lens: '35mm' } });
-    const b = await r.ok<{ nodeId: string }>('style.update', { style: { lighting: 'dusk' } });
-    expect(b.nodeId).toBe(a.nodeId);
-    expect(rows(r, "SELECT id FROM node WHERE type = 'style'")).toHaveLength(1);
+    await r.ok('style.update', { style: { lens: '35mm' } });
+    await r.ok('style.update', { style: { lighting: 'dusk' } });
+    expect(rows(r, "SELECT id FROM node WHERE type = 'style'")).toHaveLength(0);
     expect(JSON.parse(rows(r, 'SELECT style_json AS s FROM project')[0]!['s'] as string)).toEqual({ lighting: 'dusk' });
-    expect(events(r, 'node.upserted').filter((d) => d.type === 'style')).toHaveLength(1);
+  });
+
+  it('project.snapshot leaves a legacy style node off the canvas', async () => {
+    const r = await boot();
+    r.open.db.sqlite
+      .prepare("INSERT INTO node (id, type, canvas, idem_key, state, x, y, created_at, updated_at) VALUES (?, 'style', 'root', 'style', 'ready', 0, -560, 1, 1)")
+      .run(ulid());
+    const snap = await r.query<{ nodes: { type: string }[] }>('project.snapshot', {});
+    expect(snap.nodes.some((n) => n.type === 'style')).toBe(false);
   });
 
   it('style.update emits project.updated {style}', async () => {

@@ -12,7 +12,7 @@ import { Badge } from '../canvas/design/Badge';
 import { NodeFrame } from '../canvas/design/NodeFrame';
 import { Icon } from '../shell/icons';
 import { CHARACTERS_FLAG, useDevFlag } from '../store/dev-flags';
-import { isStyleEmpty, StyleFields, toStyleDraft, type StyleDraft } from './StyleNode';
+import { isStyleEmpty, StyleFields, toStyleDraft, type StyleDraft } from './style-fields';
 import { APPROVED_BADGE, stateBadge, stateFrame } from './script/stateBadge';
 import styles from './ScenesNode.module.css';
 

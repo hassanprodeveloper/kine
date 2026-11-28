@@ -8,8 +8,6 @@ export const SHOTS_NODE_POS_X = SCENES_NODE_POS.x + 700;
 export const SHOTS_NODE_STEP_Y = 260;
 /** Shot nodes on a scene's shots canvas: one column per shot, in order (Q-1-116). */
 export const SHOT_NODE_STEP_X = 360;
-/** Style node on the root canvas, above the Script node (Q-2-44). */
-export const STYLE_NODE_POS = { x: 0, y: -560 } as const;
 /** Sheet nodes on the root canvas: one row above the pipeline, one column per subject (Q-2-44). */
 export const SHEET_NODE_POS_X0 = 600;
 export const SHEET_NODE_POS_Y = -560;
