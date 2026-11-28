@@ -1,11 +1,13 @@
 // Project screen (Q-1-37, 13 §3): the root canvas of the open project.
 import { Suspense, lazy, useEffect, useState } from 'react';
 import type { KineClient } from '@kine/schema/client';
-import { Home, TriangleAlert } from 'lucide-react';
 import { getKine } from '../kine';
 import { closeOverlay, closeProject, useKine } from '../store';
 import { useProjectStream } from '../store/project-stream';
-import { AppFrame, Badge, Button, EmptyState, NavRow } from '../ui';
+import { AppShell } from '../shell/AppShell';
+import { Icon } from '../shell/icons';
+import { liveStatusItems } from '../shell/live-status';
+import { Badge, Button, EmptyState } from '../ui';
 import { RootCanvas } from './RootCanvas';
 import { SceneCanvas } from './SceneCanvas';
 import styles from './ProjectScreen.module.css';
@@ -31,6 +33,8 @@ export default function ProjectScreen() {
   const name = useKine((s) => (projectId === null ? undefined : (s.entities['project']?.[projectId] as { name?: string } | undefined)?.name));
   const { error, retry } = useProjectStream(projectId);
   const [closeError, setCloseError] = useState<string | null>(null);
+  const llm = useKine((s) => s.app.llm);
+  const providers = useKine((s) => s.app.providers);
 
   // Esc closes the overlay (13 §6).
   useEffect(() => {
@@ -49,11 +53,11 @@ export default function ProjectScreen() {
 
   let body;
   if (projectId === null) {
-    body = <EmptyState icon={<Home size={16} strokeWidth={1.5} />} title="No project open" />;
+    body = <EmptyState icon={<Icon name="home" size={16} />} title="No project open" />;
   } else if (error !== null) {
     body = (
       <div className={styles['problem']} role="alert">
-        <EmptyState icon={<TriangleAlert size={16} strokeWidth={1.5} />} title="Couldn't load the project" subtitle={error.message} />
+        <EmptyState icon={<Icon name="alert" size={16} />} title="Couldn't load the project" subtitle={error.message} />
         <Button onClick={retry}>Retry</Button>
       </div>
     );
@@ -63,14 +67,19 @@ export default function ProjectScreen() {
 
   return (
     <>
-      <AppFrame
-        sidebar={
-          <NavRow icon={<Home size={16} strokeWidth={1.5} />} onClick={goHome}>
-            Home
-          </NavRow>
-        }
-        topBar={name ?? ''}
-        // The status bar's signals (connectivity, CLI, jobs) are wired in a later slice; nothing is shown until then.
+      <AppShell
+        titleBar={{
+          cellWidth: 240,
+          tabs: [
+            { id: 'home', label: 'Home', kind: 'home' },
+            ...(projectId === null ? [] : [{ id: projectId, label: name ?? '', kind: 'project' as const }]),
+          ],
+          activeId: projectId ?? 'home',
+          // One project is open at a time (Q-1-89): the Home tab and the project tab's close both leave the project.
+          onSelect: (id) => id === 'home' && goHome(),
+          onClose: goHome,
+        }}
+        status={{ items: liveStatusItems({ llm, providers }), right: [] }}
       >
         {closeError !== null ? (
           <div className={styles['alert']} role="alert">
@@ -78,7 +87,7 @@ export default function ProjectScreen() {
           </div>
         ) : null}
         {body}
-      </AppFrame>
+      </AppShell>
       {projectId !== null && overlayTakeId !== null ? (
         <Suspense fallback={null}>
           <Overlay key={overlayTakeId} projectId={projectId} takeId={overlayTakeId} onClose={closeOverlay} />

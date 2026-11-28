@@ -1,14 +1,16 @@
-import { FolderOpen, House, Plus } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { ProjectRegistryEntry } from '@kine/schema';
-import mark from '../assets/brand/kine-icon.svg';
 import { getKine } from '../kine';
-import { openProject } from '../store';
-import { AppFrame, Button, Input, NavRow, Panel, SectionHeader } from '../ui';
+import { openProject, useKine } from '../store';
+import { AppShell } from '../shell/AppShell';
+import { Icon } from '../shell/icons';
+import { liveStatusItems } from '../shell/live-status';
+import { projectMeta, Sidebar } from '../shell/Sidebar';
+import { Button, Input, Panel } from '../ui';
 import styles from './HomeScreen.module.css';
 import { isTakeOverQuestion, messageOf, ProjectsBody } from './ProjectList';
 
-const ICON = { size: 16, strokeWidth: 1.5 } as const;
+const HOME_TABS = [{ id: 'home', label: 'Home', kind: 'home' }] as const;
 
 export default function HomeScreen() {
   const [projects, setProjects] = useState<ProjectRegistryEntry[] | null>(null);
@@ -16,6 +18,8 @@ export default function HomeScreen() {
   const [takeOver, setTakeOver] = useState<{ id: string; question: string } | null>(null);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
+  const llm = useKine((s) => s.app.llm);
+  const providers = useKine((s) => s.app.providers);
 
   const refresh = useCallback(async (): Promise<void> => {
     try {
@@ -69,36 +73,26 @@ export default function HomeScreen() {
   };
 
   const list = projects ?? [];
-  const sidebar = (
-    <>
-      <div className={styles['brand']}>
-        <img src={mark} alt="" height={24} />
-        <span>Kine</span>
-      </div>
-      <NavRow icon={<House {...ICON} />} selected>
-        Home
-      </NavRow>
-      <SectionHeader>Projects</SectionHeader>
-      {list.map((p) => (
-        <NavRow key={p.id} icon={<FolderOpen {...ICON} />} onClick={() => void open(p.id)}>
-          {p.name}
-        </NavRow>
-      ))}
-    </>
-  );
 
   return (
-    <AppFrame
-      sidebar={sidebar}
-      topBar={<span className={styles['crumb']}>Home</span>}
-      statusBar={projects === null ? 'Loading projects' : `${list.length} ${list.length === 1 ? 'project' : 'projects'}`}
+    <AppShell
+      titleBar={{ cellWidth: 280, tabs: HOME_TABS, activeId: 'home', onSelect: () => undefined, onClose: () => undefined }}
+      left={
+        <Sidebar
+          active="home"
+          projects={list.map((p) => ({ id: p.id, name: p.name, meta: projectMeta(p.progress) }))}
+          onOpenProject={(id) => void open(id)}
+          onNewProject={() => setCreating(true)}
+        />
+      }
+      status={{ items: liveStatusItems({ llm, providers }), right: [] }}
     >
       <div className={styles['page']} data-screen="home">
         <div className={styles['head']}>
           <h1 className={styles['title']}>Projects</h1>
           {creating ? null : (
             <Button variant="primary" onClick={() => setCreating(true)}>
-              <Plus {...ICON} />
+              <Icon name="plus" size={16} />
               New project
             </Button>
           )}
@@ -146,6 +140,6 @@ export default function HomeScreen() {
           />
         </div>
       </div>
-    </AppFrame>
+    </AppShell>
   );
 }
