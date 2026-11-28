@@ -1,0 +1,5 @@
+{
+  "name": "@kine/seed-tooling",
+  "private": true,
+  "type": "module"
+}

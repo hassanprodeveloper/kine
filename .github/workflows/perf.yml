@@ -1,0 +1,52 @@
+name: perf
+
+# Perf baseline (14 §1, §8, §9; Task 1.34): on PRs labelled `perf` and nightly on the default branch.
+# Slice 1 records numbers and warns on 13 §10 overruns; it never fails on a budget (the gate arrives with 3.21).
+# The 8 h soak runs later on a self-hosted runner (DL-37), not here.
+on:
+  pull_request:
+    types: [labeled, synchronize, reopened]
+  schedule:
+    - cron: '43 2 * * *' # nightly, 02:43 UTC (an off-peak minute that is not on the hour)
+  workflow_dispatch:
+
+concurrency:
+  # A `labeled` event for another label gets its own group, so it cannot cancel a real perf run.
+  group: perf-${{ github.ref }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'perf') && github.run_id || 'run' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  canvas:
+    # Pull requests run only with the `perf` label; schedule and manual runs always run.
+    if: github.event_name != 'pull_request' || (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'perf')) || github.event.label.name == 'perf'
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Build (test build)
+        run: pnpm --filter @kine/desktop build
+        env:
+          KINE_TEST_MODE: '1'
+      - name: Seed determinism + canvas perf (warnings only)
+        run: pnpm --filter @kine/desktop e2e:perf
+      - name: Print the report
+        if: always()
+        run: cat apps/desktop/test-results/perf/report.json || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: perf-report
+          path: apps/desktop/test-results/perf/report.json
+          if-no-files-found: warn
