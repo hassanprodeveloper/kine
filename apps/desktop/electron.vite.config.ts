@@ -1,8 +1,26 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'electron-vite';
+import type { Plugin } from 'vite';
 
 // Q-1-26: compile-time test flag, true only for KINE_TEST_MODE=1 builds (main + engine bundle).
 const testMode = process.env['KINE_TEST_MODE'] === '1';
+
+// Q-1-38 (PL-7): in `pnpm dev` only, relax the renderer CSP for HMR. The build and the app:// header
+// keep the exact 12 §3 string.
+function devCsp(): Plugin {
+  return {
+    name: 'kine-dev-csp',
+    apply: 'serve',
+    transformIndexHtml(html, ctx) {
+      const cfg = ctx.server?.config.server;
+      const origin = ctx.server?.resolvedUrls?.local[0]?.replace(/\/$/, '') ?? `http://localhost:${cfg?.port ?? 5173}`;
+      const ws = origin.replace(/^http/, 'ws');
+      return html
+        .replace("script-src 'self'", "script-src 'self' 'unsafe-inline'")
+        .replace("connect-src 'self'", `connect-src 'self' ${origin} ${ws}`);
+    },
+  };
+}
 
 export default defineConfig({
   main: {
@@ -20,6 +38,6 @@ export default defineConfig({
     },
   },
   renderer: {
-    plugins: [react()],
+    plugins: [react(), devCsp()],
   },
 });
