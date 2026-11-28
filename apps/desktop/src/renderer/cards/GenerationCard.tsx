@@ -239,6 +239,16 @@ function Elapsed({ since }: { since: number | null }) {
   return <>{formatElapsed(since === null ? 0 : now - since)}</>;
 }
 
+/** The card's StatusBadge (k-badge, 12px icon as the canvas references draw it; a k-dot when the state has no glyph). */
+export function StateBadge({ badge }: { badge: Pick<BadgeSpec, 'tone' | 'icon' | 'spin' | 'text'> }) {
+  return (
+    <span className={BADGE_TONE[badge.tone]} data-testid="card-badge">
+      {badge.icon === null ? <span className="k-dot" aria-hidden="true" /> : <Icon name={badge.icon} size={12} className={badge.spin ? 'k-spin' : undefined} />}
+      {badge.text}
+    </span>
+  );
+}
+
 const mediaUrl = (projectId: string, assetId: string, variant: 'poster' | 'proxy'): string => `app-media://p/${projectId}/${assetId}?v=${variant}`;
 /** A sheet take is an image: no `?v=`, the engine picks the variant by kind (Q-1-92, Q-2-57). */
 export const imageUrl = (projectId: string, assetId: string): string => `app-media://p/${projectId}/${assetId}`;
@@ -381,10 +391,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
           <video className={styles['media']} src={mediaUrl(v.projectId, v.assetId, 'proxy')} muted loop autoPlay playsInline preload="none" />
         ) : null}
         <span className="k-poster__tl">
-          <span className={BADGE_TONE[badge.tone]} data-testid="card-badge">
-            {badge.icon === null ? <span className="k-dot" aria-hidden="true" /> : <Icon name={badge.icon} size={12} className={badge.spin ? 'k-spin' : undefined} />}
-            {badge.text}
-          </span>
+          <StateBadge badge={badge} />
         </span>
         {lod ? null : (
           <>

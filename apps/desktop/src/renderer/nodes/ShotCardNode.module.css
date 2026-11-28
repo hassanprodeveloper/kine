@@ -1,37 +1,8 @@
+/* The shot is its k-vcard (bundle.css) with the app's prompt and duration editor under it (no design; layout only). */
 .node {
-  width: calc(var(--size-sidebar) + var(--space-5));
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-}
-
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.title {
-  font-size: var(--text-sm);
-  line-height: var(--text-sm-lh);
-  font-weight: var(--weight-medium);
-  color: var(--text-primary);
-}
-
-.badges {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  font-size: var(--text-xs);
-  line-height: var(--text-xs-lh);
-  color: var(--text-secondary);
 }
 
 .actions {

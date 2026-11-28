@@ -1,18 +1,41 @@
 // Shot card node (13 §4, type `shot`): the thin-path shot card (Task 1.24): prompt and duration editor plus Generate,
 // which runs `card.generate` on the shot's `shot_video` card, plus its `GenerationCard` (Task 1.31: badge, poster, hover
-// preview). `data = { id }` only (13 §8).
+// preview). `data = { id }` only (13 §8). The card is the design's k-vcard (canvas-nodes.md "Video card"); the prompt and
+// duration editor under it has no design (MIGRATION.md §7) and is drawn with k-field / k-input / k-btn only.
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Node, NodeProps } from '@xyflow/react';
-import { Clapperboard, Save } from 'lucide-react';
 import { getKine } from '../kine';
+import { Icon } from '../shell/icons';
 import { useEntity, useKine } from '../store';
-import { Badge, Button, Input, Panel, TextArea } from '../ui';
-import { GenerationCard, toneForAttempt } from '../cards/GenerationCard';
+import { Badge, Button, Input, TextArea } from '../ui';
+import { GenerationCard, StateBadge, badgeFor, toneForAttempt } from '../cards/GenerationCard';
 import styles from './ShotCardNode.module.css';
 
-const ICON = { size: 16, strokeWidth: 1.5 } as const;
-
 export { toneForAttempt };
+
+/** The k-vcard of a shot that has no card yet (no take): the design's "Not generated" card. */
+function NoCardYet({ folder, prompt, takeState }: { folder: string; prompt: string; takeState: string | undefined }) {
+  const b = badgeFor({ state: takeState ?? '', pauseReason: '', errorMessage: '', pct: null, selected: false, takeCount: 0 });
+  return (
+    <div className={b.modifier === null ? 'k-vcard' : `k-vcard k-vcard--${b.modifier}`}>
+      <div className="k-poster">
+        <span className="k-poster__tl">
+          <StateBadge badge={b} />
+        </span>
+        {b.modifier === 'empty' ? (
+          <>
+            <Icon name="image" size={20} />
+            <span>No video yet</span>
+          </>
+        ) : null}
+      </div>
+      <div className="k-vcard__row">
+        <span className="k-vcard__id">{folder}</span>
+      </div>
+      <div className="k-vcard__prompt">{prompt}</div>
+    </div>
+  );
+}
 
 /** `""` is not a duration; anything else must be a positive number of seconds. */
 export function parseSeconds(text: string): number | 'invalid' {
@@ -46,9 +69,9 @@ export interface ShotCardViewProps {
   prompt: string;
   duration: string;
   dirty: boolean;
-  /** Status of the card's current take; shown as a plain badge only while there is no `generation` card. */
+  /** Status of the card's current take; drawn on the placeholder card only while there is no `generation` card. */
   takeState?: string | undefined;
-  /** The card's `GenerationCard` (status badge, poster, hover preview); absent until the shot has a card. */
+  /** The card's `GenerationCard` (k-vcard: badge, poster, hover preview); absent until the shot has a card. */
   generation?: ReactNode;
   busy: boolean;
   error: string | null;
@@ -61,22 +84,14 @@ export interface ShotCardViewProps {
 
 export function ShotCardView(p: ShotCardViewProps) {
   return (
-    <Panel className={styles['node']} data-testid="shot-card">
-      <div className={styles['head']}>
-        <div className={styles['title']}>{p.folder}</div>
-        {p.generation === undefined ? (
-          <div className={styles['badges']}>
-            <Badge tone={toneForAttempt(p.takeState)}>{p.takeState ?? 'No takes'}</Badge>
-          </div>
-        ) : null}
-      </div>
-      {p.generation}
-      <label className={`${styles['field']} nodrag nowheel`}>
-        Prompt
+    <div className={styles['node']} data-testid="shot-card">
+      {p.generation ?? <NoCardYet folder={p.folder} prompt={p.prompt} takeState={p.takeState} />}
+      <label className="k-field nodrag nowheel">
+        <span className="k-field__label">Prompt</span>
         <TextArea value={p.prompt} onChange={(e) => p.onPrompt(e.target.value)} />
       </label>
-      <label className={`${styles['field']} nodrag`}>
-        Duration (seconds)
+      <label className="k-field nodrag">
+        <span className="k-field__label">Duration (seconds)</span>
         <Input inputMode="decimal" value={p.duration} onChange={(e) => p.onDuration(e.target.value)} />
       </label>
       {p.error !== null ? (
@@ -85,14 +100,15 @@ export function ShotCardView(p: ShotCardViewProps) {
         </div>
       ) : null}
       <div className={`${styles['actions']} nodrag`}>
-        <Button disabled={!p.dirty || p.busy} onClick={p.onSave}>
-          <Save {...ICON} /> Save shot
+        <Button className="k-btn--sm" disabled={!p.dirty || p.busy} onClick={p.onSave}>
+          Save shot
         </Button>
-        <Button variant="primary" disabled={!p.canGenerate || p.dirty || p.busy} onClick={p.onGenerate}>
-          <Clapperboard {...ICON} /> Generate
+        <Button className="k-btn--sm" variant="primary" disabled={!p.canGenerate || p.dirty || p.busy} onClick={p.onGenerate}>
+          <Icon name="sparkle" size={15} />
+          Generate
         </Button>
       </div>
-    </Panel>
+    </div>
   );
 }
 
@@ -104,7 +120,7 @@ interface ShotRow {
 
 type ShotFlowNode = Node<{ id: string }>;
 
-export default memo(function ShotCardNode({ data }: NodeProps<ShotFlowNode>) {
+export default memo(function ShotCardNode({ data, selected }: NodeProps<ShotFlowNode>) {
   const nodeId = data.id;
   const projectId = useKine((s) => s.ui.projectId);
   const shotId = useEntity<{ ref_id?: string | null }, string>('nodes', nodeId, (n) => n?.ref_id ?? '');
@@ -145,7 +161,17 @@ export default memo(function ShotCardNode({ data }: NodeProps<ShotFlowNode>) {
       prompt={draft.prompt}
       duration={draft.duration}
       dirty={draft.prompt !== stored.prompt || draft.duration !== stored.duration}
-      generation={cardId === null ? undefined : <GenerationCard cardId={cardId} />}
+      generation={
+        cardId === null ? undefined : (
+          <GenerationCard
+            cardId={cardId}
+            shotId={shot?.folder_name ?? 'Shot'}
+            prompt={stored.prompt}
+            {...(shot?.duration_sec === undefined ? {} : { durationSec: shot.duration_sec })}
+            canvasSelected={selected}
+          />
+        )
+      }
       busy={busy}
       error={error}
       canGenerate={cardId !== null}

@@ -45,10 +45,17 @@ describe('shot card', () => {
   });
   const props = { folder: 'SH01', prompt: 'p', duration: '4', dirty: false, takeState: undefined, busy: false, error: null, canGenerate: true, onPrompt: () => undefined, onDuration: () => undefined, onSave: () => undefined, onGenerate: () => undefined };
   it('disables Save until edited and Generate while edited', () => {
-    expect(renderToStaticMarkup(<ShotCardView {...props} />)).toMatch(/<button[^>]*disabled=""[^>]*>[^<]*<svg[^>]*>.*?<\/svg> Save shot/s);
+    expect(renderToStaticMarkup(<ShotCardView {...props} />)).toMatch(/<button[^>]*disabled=""[^>]*>Save shot<\/button>/);
     const dirty = renderToStaticMarkup(<ShotCardView {...props} dirty />);
-    expect(dirty).not.toMatch(/disabled=""[^>]*>[^<]*<svg[^>]*>.*?<\/svg> Save shot/s);
-    expect(dirty).toMatch(/disabled=""[^>]*>[^<]*<svg[^>]*>.*?<\/svg> Generate/s);
+    expect(dirty).toMatch(/<button[^>]*>Save shot<\/button>/);
+    expect(dirty).not.toMatch(/<button[^>]*disabled=""[^>]*>Save shot<\/button>/);
+    expect(dirty).toMatch(/<button[^>]*disabled=""[^>]*><svg[^>]*>.*?<\/svg>Generate<\/button>/s);
+  });
+  it('draws a shot without a card yet as the design "Not generated" video card', () => {
+    const html = renderToStaticMarkup(<ShotCardView {...props} />);
+    expect(html).toContain('<div class="k-vcard k-vcard--empty">');
+    expect(html).toContain('<span class="k-vcard__id">SH01</span>');
+    expect(html).toMatch(/<span class="k-badge" data-testid="card-badge"><svg[^>]*>.*?<\/svg>Not generated<\/span>/s);
   });
   it('shows the shots node entry', () => {
     const html = renderToStaticMarkup(<ShotsNodeView state="ready" slugline="INT. ROOM" onOpen={() => undefined} />);
