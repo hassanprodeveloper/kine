@@ -9,7 +9,22 @@ name: release
 on:
   push:
     tags: ['v*']
+    # Q-1-112: packaging checks on slice pushes that touch packaging inputs (never a release).
+    branches: ['slice/**']
+    paths:
+      - apps/desktop/electron-builder.yml
+      - apps/desktop/scripts/**
+      - apps/desktop/e2e/packaged.spec.ts
+      - apps/desktop/package.json
+      - .github/workflows/release.yml
+      - tooling/ffmpeg/**
+  pull_request:
+    branches: [main]
   workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
