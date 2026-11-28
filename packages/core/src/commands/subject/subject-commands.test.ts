@@ -241,7 +241,7 @@ describe('subject and look commands', () => {
     expect(message(bad)).toMatch(/look/);
   });
 
-  it('look.update: a description edit on a used, locked look is `locked`, a name edit is not; crops stay editable (Q-2-3, Q-2-29)', async () => {
+  it('look.update: a description edit on a used, locked look derives a new look, a name edit does not; crops stay editable (Q-2-3, Q-2-29)', async () => {
     const r = await boot();
     const c = await createSubject(r, 'character', 'Ali');
     const sql = r.open.db.sqlite;
@@ -250,9 +250,9 @@ describe('subject and look commands', () => {
     // unused and locked: in place
     expect(await r.ok('look.update', { lookId: c.lookId, description: 'free edit' })).toEqual({ lookId: c.lookId, derived: false });
     useLook(r, c);
-    const res = await r.call('look.update', { lookId: c.lookId, description: 'changed' });
-    expect(code(res)).toBe('locked');
-    expect(message(res)).toMatch(/1 shot/);
+    const res = await r.ok<{ lookId: string; derived: boolean }>('look.update', { lookId: c.lookId, description: 'changed' });
+    expect(res.derived).toBe(true);
+    expect(res.lookId).not.toBe(c.lookId);
     expect(rows(r, 'SELECT description FROM look')[0]!['description']).toBe('free edit');
     const crops = { front: { x: 0, y: 0, w: 0.3, h: 1 }, back: { x: 0.3, y: 0, w: 0.3, h: 1 }, headshot: { x: 0.6, y: 0, w: 0.4, h: 1 } };
     expect(await r.ok('look.update', { lookId: c.lookId, panelCrops: crops })).toEqual({ lookId: c.lookId, derived: false });
