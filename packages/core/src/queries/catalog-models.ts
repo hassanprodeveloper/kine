@@ -7,5 +7,11 @@ export const query = defineQuery({
   payload: z.object({}),
   result: CatalogModelsResultSchema,
   stream: 'app',
-  handle: (ctx) => ({ models: ctx.engine.get('catalog').models() }),
+  handle: (ctx) => {
+    const catalog = ctx.engine.get('catalog');
+    return {
+      models: catalog.models(),
+      availability: catalog.availability(ctx.engine.get('credentials').list()),
+    };
+  },
 });

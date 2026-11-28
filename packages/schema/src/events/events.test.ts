@@ -21,6 +21,7 @@ const samples: Record<string, unknown> = {
   "asset.updated": { state: "ready", mime: "video/mp4", width: 1920, height: 1080, duration_ms: 5000 },
   "llm.run.updated": { step: "script-extract", status: "done", error: null },
   "llm.status": { backend: "claude-cli", installed: true, version: "2.1.0", compatibility: "outdated", missingFlags: ["--x"], auth: "signed_in", authMethod: "claude.ai", isDefault: true },
+  "settings.updated": { changes: { projectsRoot: "/p" } },
   "provider.status": { provider: "byteplus", state: "paused", reason: "offline" },
   "download.progress": { assetId: "a", bytesDone: 1, bytesTotal: 10 },
   "llm.progress": { runId: "r", phase: "thinking" },

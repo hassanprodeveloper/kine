@@ -19,10 +19,27 @@ describe('catalog', () => {
   it('catalog.models returns seedance-2.5 through the module and query', async () => {
     const engine = ctx();
     await catalogModule.init(engine);
+    engine.provide('credentials', { list: () => [] } as never);
     const out = await query.handle({ client: { id: 'c', permissions: [] }, now: 0, engine }, {});
     expect(out.models.map((m) => m.id)).toEqual(['seedance-2.5']);
     const contract = querySchemas['catalog.models'];
     expect(() => contract?.result.parse(out)).not.toThrow();
+  });
+  it('catalog.models availability flips when the key status changes', async () => {
+    const engine = ctx();
+    await catalogModule.init(engine);
+    let status: 'untested' | 'valid' | 'invalid' | 'quota' = 'untested';
+    engine.provide('credentials', {
+      list: () => [{ provider: 'byteplus', kind: 'api_key', last4: null, status, testedAt: null }],
+    } as never);
+    const run = () => query.handle({ client: { id: 'c', permissions: [] }, now: 0, engine }, {});
+    const flag = async () => (await run()).availability.find((a) => a.modelId === 'seedance-2.5')?.available;
+    expect(await flag()).toBe(false);
+    status = 'valid';
+    expect(await flag()).toBe(true);
+    status = 'quota';
+    expect(await flag()).toBe(false);
+    expect(() => querySchemas['catalog.models']?.result.parse(run())).not.toThrow();
   });
   it('rejects an invalid manifest at boot with a KineErrorException', () => {
     expect(() => createCatalog({ './x.ts': { manifest: { id: 'x' } } })).toThrowError(
@@ -50,5 +67,23 @@ describe('catalog', () => {
     expect(
       createCatalog({ './a.ts': { manifest: seedance } }).get('seedance-2.5')?.providerModelId,
     ).toBe(seedance.providerModelId);
+  });
+  it('availability flips with the provider key status (valid only)', () => {
+    const cat = createCatalog({ './a.ts': { manifest: seedance } });
+    const row = (status: 'untested' | 'valid' | 'invalid' | 'quota') => ({
+      provider: seedance.provider,
+      kind: 'api_key' as 'api_key' | 'secret_key',
+      status,
+    });
+    const avail = (rows: ReturnType<typeof row>[]) => cat.availability(rows).map((a) => [a.modelId, a.available]);
+    expect(avail([])).toEqual([['seedance-2.5', false]]);
+    expect(avail([row('untested')])).toEqual([['seedance-2.5', false]]);
+    expect(avail([row('invalid')])).toEqual([['seedance-2.5', false]]);
+    expect(avail([row('quota')])).toEqual([['seedance-2.5', false]]);
+    expect(avail([row('valid')])).toEqual([['seedance-2.5', true]]);
+    expect(avail([{ ...row('valid'), provider: 'openai' }])).toEqual([['seedance-2.5', false]]);
+    // every saved key of the provider must be valid: an extra untested key kind makes it unavailable
+    expect(avail([row('valid'), { ...row('untested'), kind: 'secret_key' as const }])).toEqual([['seedance-2.5', false]]);
+    expect(avail([row('valid'), { ...row('valid'), kind: 'secret_key' as const }])).toEqual([['seedance-2.5', true]]);
   });
 });

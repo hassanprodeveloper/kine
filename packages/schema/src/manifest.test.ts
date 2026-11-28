@@ -142,6 +142,6 @@ describe('catalog.models query schema', () => {
   it('is registered with a models result', () => {
     const def = querySchemas['catalog.models'];
     expect(def).toBeDefined();
-    expect(def?.result.parse({ models: [minimal] })).toBeTruthy();
+    expect(def?.result.parse({ models: [minimal], availability: [] })).toBeTruthy();
   });
 });

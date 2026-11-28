@@ -1,11 +1,21 @@
 // Model catalog: loads manifests by glob, validates at boot (05 §4.1, 14 §2).
 import { ModelManifestSchema, type ModelManifest } from '@kine/schema';
+import type { CredentialMeta } from './app/credentials';
 import { kineError } from './errors';
 import { defaultRequest, evaluateRules } from './providers/rules';
+
+/** Whether a model can be used now: its provider has saved keys and every one tested `valid` (13 §2 step 4). */
+export interface ModelAvailability {
+  modelId: string;
+  provider: string;
+  available: boolean;
+}
 
 export interface Catalog {
   models(): ModelManifest[];
   get(id: string): ModelManifest | undefined;
+  /** Availability per model from the saved keys' metadata (`CredentialsRepo.list()`). */
+  availability(credentials: ReadonlyArray<Pick<CredentialMeta, 'provider' | 'kind' | 'status'>>): ModelAvailability[];
 }
 
 /** Self-consistency: defaults satisfy the manifest's own block rules and sit inside their param bounds. */
@@ -49,5 +59,18 @@ export function createCatalog(modules: Record<string, unknown>): Catalog {
       throw kineError('internal', `inconsistent model manifest ${m.id}: ${problems.join('; ')}`);
     byId.set(m.id, m);
   }
-  return { models: () => [...byId.values()], get: (id) => byId.get(id) };
+  return {
+    models: () => [...byId.values()],
+    get: (id) => byId.get(id),
+    availability(credentials) {
+      return [...byId.values()].map((m) => {
+        const keys = credentials.filter((c) => c.provider === m.provider);
+        return {
+          modelId: m.id,
+          provider: m.provider,
+          available: keys.length > 0 && keys.every((c) => c.status === 'valid'),
+        };
+      });
+    },
+  };
 }
