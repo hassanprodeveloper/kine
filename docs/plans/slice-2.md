@@ -296,6 +296,13 @@ Open (class C, for `kine-researcher`; recommended default lets the build start):
   4. A **sync** attempt that goes `unknown` releases its limiter slot. There is no reconcile, and the request is finished from Kine's side. Async `unknown` keeps holding its slot (slice 1).
   5. `clearResultUrls(projectId)` is called on project close, or the comment claiming that cleanup is removed. 2.05 also owns the close hook line in `tracker.module.ts`.
   Cost if wrong: low.
+- Q-2-74 [B] (parent, integration of 2.05)
+  - **Cause.** `turbo.json` declared `test`/`typecheck` with no `dependsOn`, so a change in `@kine/schema` did not invalidate the `@kine/desktop` test cache. 2.02's gate therefore replayed a stale green while `apps/desktop/src/renderer/store/project-stream.test.ts` was red. Its fixture lacks the new required snapshot sections: subjects, looks, identities, cards, takes and attempts.
+  - **Fix.**
+    1. Parent commit: `typecheck` and `test` get `dependsOn: ["^typecheck"]`.
+    2. Follow-up `2.02-fix`, owner `project-stream.test.ts`: add the sections to the fixture.
+  - **Process.** From now on every integration gate runs `pnpm verify` with the fixed cache, and the slice verifier runs `pnpm turbo run lint typecheck test build --force`.
+  - Cost if wrong: none.
 ## Tasks
 
 ### Task 2.01 — Extract subjects
