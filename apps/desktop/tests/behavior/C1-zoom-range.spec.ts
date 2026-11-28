@@ -44,6 +44,30 @@ test('C1 wheel zoom stops at 400% and at 10%, and moves only the viewport transf
   expect(t.node).toBe('0s');
 });
 
+test('C1 the zoom pill steps the level, clicking the value resets it to 100%, Fit refits', async () => {
+  live = await launchApp();
+  const { page } = live;
+  await openNewProject(page, 'Pill Film');
+  await expect(page.locator('.react-flow__node[data-id]')).toHaveCount(1);
+  const value = page.getByRole('button', { name: 'Reset zoom to 100%' });
+  await expect.poll(() => viewportZoom(page)).toBeGreaterThan(0);
+  const fitted = await viewportZoom(page);
+
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect.poll(() => viewportZoom(page)).toBeGreaterThan(fitted);
+  await page.getByRole('button', { name: 'Zoom out' }).click();
+  await page.getByRole('button', { name: 'Zoom out' }).click();
+  await expect.poll(() => viewportZoom(page)).toBeLessThan(fitted);
+
+  // The level text follows the viewport; clicking it resets to exactly 100%.
+  await value.click();
+  await expect.poll(() => viewportZoom(page)).toBeCloseTo(1, 5);
+  await expect(value).toHaveText('100%');
+
+  await page.getByRole('button', { name: 'Fit to screen' }).click();
+  await expect.poll(() => viewportZoom(page)).toBeCloseTo(fitted, 5);
+});
+
 test('M4 nodes drop shadow-node while the canvas pans and get it back after', async () => {
   live = await launchApp();
   const { page } = live;

@@ -5,7 +5,7 @@ import { kineStore } from '../../store';
 import { nodeTypes } from '../nodeTypes';
 import { RootCanvas } from '../RootCanvas';
 import { deriveEdges, edgeClass, edgeTypes, isActiveEdge, KINE_EDGE } from './edges';
-import { CANVAS_FLOW_PROPS, MAX_ZOOM, MIN_ZOOM } from './flow';
+import { CANVAS_FLOW_PROPS, dragProps, MAX_ZOOM, MIN_ZOOM, RESET_ZOOM } from './flow';
 import { NodePorts, PORTS } from './ports';
 
 describe('canvas flow props (C1, C4)', () => {
@@ -19,10 +19,21 @@ describe('canvas flow props (C1, C4)', () => {
   });
 });
 
+describe('canvas tools (S2-T19)', () => {
+  it('Select drags the marquee, Hand pans with the left button', () => {
+    expect(dragProps('select')).toEqual({ selectionOnDrag: true, panOnDrag: false });
+    expect(dragProps('hand')).toEqual({ selectionOnDrag: false, panOnDrag: true });
+  });
+
+  it('the zoom value resets to 100% (C1)', () => {
+    expect(RESET_ZOOM).toBe(1);
+  });
+});
+
 describe('canvas surface', () => {
   it('the empty root canvas is a k-canvas surface', () => {
     kineStore.setState((s) => ({ entities: { ...s.entities, nodes: {} } }));
-    expect(renderToStaticMarkup(<RootCanvas projectId="p" />)).toMatch(/class="k-canvas [^"]+"/);
+    expect(renderToStaticMarkup(<RootCanvas projectId="p" />)).toMatch(/class="k-canvas"/);
   });
 });
 

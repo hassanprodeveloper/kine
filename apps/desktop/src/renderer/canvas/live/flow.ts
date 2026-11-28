@@ -22,3 +22,17 @@ export const CANVAS_FLOW_PROPS = {
   edgesFocusable: false,
   proOptions: { hideAttribution: true },
 } as const;
+
+/** The two drag modes of the canvas toolbar (CanvasToolbar.md: Select, Hand). */
+export type CanvasTool = 'select' | 'hand';
+
+/**
+ * Drag behavior per tool: Select draws the marquee on the empty canvas (C4), Hand pans with the left button.
+ * Space held still pans in both (C2).
+ */
+export function dragProps(tool: CanvasTool): { selectionOnDrag: boolean; panOnDrag: boolean } {
+  return tool === 'hand' ? { selectionOnDrag: false, panOnDrag: true } : { selectionOnDrag: true, panOnDrag: false };
+}
+
+/** C1: the level the zoom value button resets to. */
+export const RESET_ZOOM = 1;

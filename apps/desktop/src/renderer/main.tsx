@@ -4,6 +4,7 @@ import '@design/tokens/tokens.css';
 import '@design/components/bundle.css';
 import './styles/legacy-aliases.css';
 import './styles/base.css';
+import './styles/canvas.css';
 import { App } from './App';
 import { getKine } from './kine';
 import { connectStore, kineStore } from './store';

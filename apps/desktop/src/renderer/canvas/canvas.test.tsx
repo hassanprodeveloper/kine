@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { kineStore } from '../store';
 import { buildNodeTypes, FallbackNode, nodeTypeForFile, nodeTypes, toneForState } from './nodeTypes';
 import { leaveProject } from './ProjectScreen';
-import { createPositionCommitter, POSITION_DEBOUNCE_MS, RootCanvas, toFlowNodes } from './RootCanvas';
+import { createPositionCommitter, POSITION_DEBOUNCE_MS, RootCanvas, TOOLBAR_ITEMS, toFlowNodes } from './RootCanvas';
 
 const row = (id: string, x: number, y: number, canvas = 'root', type = 'script') => ({ id, type, canvas, x, y });
 
@@ -144,6 +144,20 @@ describe('leaveProject', () => {
     const err = await leaveProject({ command: vi.fn().mockRejectedValue(new Error('busy')) } as never, 'p1', home);
     expect(err?.message).toBe('busy');
     expect(home).not.toHaveBeenCalled();
+  });
+});
+
+describe('canvas toolbar (S2-T19)', () => {
+  it('lists the reference tools in order and draws no glyph for the keyless ones (Q16)', () => {
+    expect(TOOLBAR_ITEMS.map((t) => (t === 'sep' ? 'sep' : t.label))).toEqual(['Select', 'Hand', 'Add node', 'sep', 'Fit to screen', 'Redo']);
+    const tool = (label: string) => TOOLBAR_ITEMS.find((t) => t !== 'sep' && t.label === label);
+    for (const label of ['Select', 'Hand', 'Add node', 'Fit to screen']) expect(tool(label)).toMatchObject({ icon: null });
+    expect(tool('Redo')).toMatchObject({ icon: 'refresh' });
+  });
+
+  it('Select and Hand are the modes; Add node and Redo are not (they stay inert, U23)', () => {
+    const modes = TOOLBAR_ITEMS.filter((t) => t !== 'sep' && t.mode === true).map((t) => (t as { id: string }).id);
+    expect(modes).toEqual(['select', 'hand']);
   });
 });
 

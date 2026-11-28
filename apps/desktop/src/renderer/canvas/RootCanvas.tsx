@@ -1,17 +1,21 @@
 // Root canvas (13 §3, §8): renders the root nodes the store holds; nothing here knows which types exist (Q-1-48).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ReactFlow, useNodesState, type Edge, type Node, type NodeChangeset } from '@xyflow/react';
+import { ReactFlow, useNodesState, useReactFlow, useViewportStore, type Edge, type Node, type NodeChangeset } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
-import { Network } from 'lucide-react';
 import { getKine } from '../kine';
-import { ICON_STROKE } from '../shell/icons';
 import { kineStore, useKine } from '../store';
 import { Badge, EmptyState } from '../ui';
 import { deriveEdges, edgeTypes } from './live/edges';
-import { CANVAS_FLOW_PROPS } from './live/flow';
+import { CANVAS_FLOW_PROPS, FIT_VIEW_OPTIONS, RESET_ZOOM, dragProps, type CanvasTool as DragTool } from './live/flow';
 import { useMovingFlag } from './live/moving';
 import { nodeTypes } from './nodeTypes';
-import styles from './RootCanvas.module.css';
+import { CanvasToolbar, type CanvasToolbarItem } from './design/CanvasToolbar';
+import { ZoomControl } from './design/ZoomControl';
+
+const FILL = { position: 'relative', width: '100%', height: '100%' } as const;
+const ALERT = {
+  position: 'absolute', top: 'var(--space-3)', left: 'var(--space-3)', zIndex: 5, display: 'flex', alignItems: 'center', gap: 'var(--space-2)',
+} as const;
 
 /** 13 §8: position commits are debounced. */
 export const POSITION_DEBOUNCE_MS = 300;
@@ -98,10 +102,49 @@ export function clearOnSuccess<A, R>(send: (a: A) => Promise<R>, onOk: () => voi
     });
 }
 
+/**
+ * canvas-app-view.html toolbar, in order. Select and Hand switch the drag mode; Fit fits the view. "Add node" and
+ * Redo render as drawn and do nothing (U23: no engine undo, nodes are not added by hand). The glyphs of Select, Hand,
+ * Add node and Fit have no SCREEN-MAP key (Q16): no glyph. Redo draws the refresh glyph, as the reference does.
+ */
+export const TOOLBAR_ITEMS: readonly CanvasToolbarItem[] = [
+  { id: 'select', label: 'Select', icon: null, mode: true },
+  { id: 'hand', label: 'Hand', icon: null, mode: true },
+  { id: 'add-node', label: 'Add node', icon: null },
+  'sep',
+  { id: 'fit', label: 'Fit to screen', icon: null },
+  { id: 'redo', label: 'Redo', icon: 'refresh' },
+];
+
+/** The toolbar and the zoom pill, floating over the pane (they need the React Flow instance, so they sit inside it). */
+function CanvasControls({ tool, onTool }: { tool: DragTool; onTool(t: DragTool): void }) {
+  const flow = useReactFlow();
+  const zoom = useViewportStore((s) => s.transform[2]);
+  return (
+    <>
+      <CanvasToolbar
+        items={TOOLBAR_ITEMS}
+        activeId={tool}
+        onPress={(id) => {
+          if (id === 'select' || id === 'hand') onTool(id);
+          else if (id === 'fit') void flow.fitView(FIT_VIEW_OPTIONS);
+        }}
+      />
+      <ZoomControl
+        level={zoom}
+        onZoomOut={() => void flow.zoomOut({ duration: 0 })}
+        onZoomIn={() => void flow.zoomIn({ duration: 0 })}
+        onReset={() => void flow.zoomTo(RESET_ZOOM, { duration: 0 })}
+      />
+    </>
+  );
+}
+
 export function RootCanvas({ projectId }: { projectId: string }) {
   const stored = useKine((s) => s.entities['nodes']);
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(toFlowNodes(stored ?? {}));
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [tool, setTool] = useState<DragTool>('select');
   const moving = useMovingFlag<HTMLDivElement>();
   useEffect(() => {
     setNodes((prev) => toFlowNodes(stored ?? {}, prev));
@@ -148,21 +191,22 @@ export function RootCanvas({ projectId }: { projectId: string }) {
 
   if (nodes.length === 0) {
     return (
-      <div className={`k-canvas ${styles['canvas']}`}>
-        <EmptyState icon={<Network size={16} strokeWidth={ICON_STROKE} />} title="Nothing on the canvas yet" subtitle="Your project's nodes will appear here." />
+      <div className="k-canvas" style={FILL}>
+        {/* The old Network glyph has no SCREEN-MAP key (Q16): no glyph. */}
+        <EmptyState icon={null} title="Nothing on the canvas yet" subtitle="Your project's nodes will appear here." />
       </div>
     );
   }
   return (
-    <div ref={moving.ref} className={styles['canvas']} data-testid="root-canvas">
+    <div ref={moving.ref} style={FILL} data-testid="root-canvas">
       {saveError !== null ? (
-        <div className={styles['alert']} role="alert">
+        <div style={ALERT} role="alert">
           <Badge tone="danger">{`Couldn't save the position: ${saveError}`}</Badge>
         </div>
       ) : null}
       {/* CanvasSurface.md: the surface is k-canvas (canvas-bg + canvas-dot grid), not React Flow's <Background>. */}
       <ReactFlow
-        className={`k-canvas ${styles['flow']}`}
+        className="k-canvas"
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
@@ -171,7 +215,10 @@ export function RootCanvas({ projectId }: { projectId: string }) {
         onMoveStart={moving.onMoveStart}
         onMoveEnd={moving.onMoveEnd}
         {...CANVAS_FLOW_PROPS}
-      />
+        {...dragProps(tool)}
+      >
+        <CanvasControls tool={tool} onTool={setTool} />
+      </ReactFlow>
     </div>
   );
 }
