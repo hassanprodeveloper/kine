@@ -39,8 +39,10 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T04d | done | B1 | V1 PASS | ad590e8 | 1 |
 | S2-T04e | done | B2 | V3 PASS | bf82999 | 2 |
 | S2-T05a | done | B1 | V1 PASS | 2c50fc0 | 1 |
-| S2-T05 | attempt 1 FAIL (locked-before-approved backfill untested, mutant M5 survives); fix building (Sonnet) | B2 | V1 FAIL | 1c86c00 (wt) | 2 |
-| S2-T10c | verifying | B1 | V1 | c110958 (wt, on S2-T19 be10a48+1f5f298) | 1 |
+| S2-T05 | verifying attempt 2 | B2 | V2 | 1c86c00 + ef51f0a (wt) | 2 |
+| S2-T06 | building (Sonnet, on S2-T05 unmerged) | B1 | | | 1 |
+| S2-T07 | building (Sonnet, on S2-T05 unmerged; parallel with T06) | B1 | | | 1 |
+| S2-T10c | done | B1 | V1 PASS | 1b0cbd7 | 1 |
 | S2-T10d | done | B1 | V1 PASS | 8a11994 | 1 |
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
 | S2-T10b | done | B1 | V1 PASS | 20fbf27 | 1 |
@@ -125,3 +127,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 **Scope (owner):** "all these are only for this session only". The speed rules (no e2e, no Playwright specs, no build in verification, cached verify, batching, no re-review for minors) apply to this orchestration session only. They are not project policy; any later session starts from the plan's own gates.
 - 2026-11-29 S2-T19 attempt count: the first builder was stopped during the owner's window incident and never reached a verdict, so it does not count toward the 3-attempt limit (consistent with S1-T02 after the pause). The fix running now is the final judged attempt. If it fails, S2-T19 is blocked and S2-T18/S2-T20 wait.
 - 2026-11-29 S2-T05 verifier: the owner's `my-first-film/project.db` path no longer exists. A temp copy of `kine-db/test/project.db` migrated cleanly (empty `foreign_key_check`); originals unchanged.
+- 2026-11-29 S2-T10c PASS. **Plan gap (amendment 4):** on `canvas-app-view` and `scene-review` the live zoom-1 viewport puts Scenes and Shots outside the pane, and the reference clips those node boxes at the screen edge. No rule covers a per-screen live pan or partly shown nodes. This blocks the live node gates in S2-T13, S2-T14 and S2-T18 on those screens; a planner is ruling.
