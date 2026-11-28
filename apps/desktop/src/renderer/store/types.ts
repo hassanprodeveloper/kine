@@ -20,8 +20,9 @@ export interface KineState {
   /**
    * `projectId`: the open project (Q-1-89); set by `openProject`, cleared by `closeProject`.
    * `sceneId`: the open scene shots canvas (13 §3, Q-1-116); null = root canvas.
+   * `overlayTakeId`: the take shown in the detail overlay (13 §6, Q-1-119); null = closed.
    */
-  ui: { screen: Screen; projectId: string | null; sceneId: string | null };
+  ui: { screen: Screen; projectId: string | null; sceneId: string | null; overlayTakeId: string | null };
   app: AppSlice;
   /** Volatile progress ticks (seq 0), kept apart from entities (13 §7). */
   progress: Record<string, unknown>;
