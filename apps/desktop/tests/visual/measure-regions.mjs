@@ -37,6 +37,7 @@ export const REGION_CLASSES = [
   'k-inspector',
   'k-tree',
   'k-ctoolbar',
+  'k-zoom',
   'k-minimap',
   'k-composer',
   'k-hgrid',

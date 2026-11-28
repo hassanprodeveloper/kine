@@ -36,3 +36,17 @@ export function dragProps(tool: CanvasTool): { selectionOnDrag: boolean; panOnDr
 
 /** C1: the level the zoom value button resets to. */
 export const RESET_ZOOM = 1;
+
+/**
+ * Fixture-only opening view. `?fixture=<screen>&source=live` sets it so the seeded canvas opens at zoom 1 (the
+ * reference artboards are drawn at 100%; PLAN.final §3 live node rule 4). The real app never sets it and keeps
+ * its fit-to-content open.
+ */
+let openingViewport: { x: number; y: number; zoom: number } | null = null;
+export function setOpeningViewport(v: { x: number; y: number; zoom: number } | null): void {
+  openingViewport = v;
+}
+/** The opening-view props: the fixture viewport when set, else the fit-to-content open of `CANVAS_FLOW_PROPS`. */
+export function openingViewProps(): { fitView: boolean } | { fitView: false; defaultViewport: { x: number; y: number; zoom: number } } {
+  return openingViewport === null ? { fitView: true } : { fitView: false, defaultViewport: openingViewport };
+}

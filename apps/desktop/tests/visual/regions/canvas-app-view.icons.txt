@@ -66,3 +66,5 @@ k-ctoolbar.0 icon.1 634 826 18 18 glyph=28f8dd37
 k-ctoolbar.0 icon.2 664 826 18 18 glyph=e0c0984a
 k-ctoolbar.0 icon.3 709 826 18 18 glyph=7a60eb78
 k-ctoolbar.0 icon.4 739 826 18 18 glyph=17d73fe4
+k-zoom.0 icon.0 991 829 16 16 glyph=8245611f
+k-zoom.0 icon.1 1077 829 16 16 glyph=a7e63e8d

@@ -6,7 +6,7 @@ import { getKine } from '../kine';
 import { kineStore, useKine } from '../store';
 import { Badge, EmptyState } from '../ui';
 import { deriveEdges, edgeTypes } from './live/edges';
-import { CANVAS_FLOW_PROPS, FIT_VIEW_OPTIONS, RESET_ZOOM, dragProps, type CanvasTool as DragTool } from './live/flow';
+import { CANVAS_FLOW_PROPS, FIT_VIEW_OPTIONS, RESET_ZOOM, dragProps, openingViewProps, type CanvasTool as DragTool } from './live/flow';
 import { useMovingFlag } from './live/moving';
 import { nodeTypes } from './nodeTypes';
 import { CanvasToolbar, type CanvasToolbarItem } from './design/CanvasToolbar';
@@ -215,6 +215,7 @@ export function RootCanvas({ projectId }: { projectId: string }) {
         onMoveStart={moving.onMoveStart}
         onMoveEnd={moving.onMoveEnd}
         {...CANVAS_FLOW_PROPS}
+        {...openingViewProps()}
         {...dragProps(tool)}
       >
         <CanvasControls tool={tool} onTool={setTool} />

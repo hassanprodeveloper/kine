@@ -6,4 +6,5 @@ k-node--film.0 1204 0 236 276
 k-inspector.0 1120 44 320 828
 k-tree.0 12 128 215 510
 k-ctoolbar.0 592 814 177 42
+k-zoom.0 980 818 124 38
 k-minimap.0 256 744 176 112

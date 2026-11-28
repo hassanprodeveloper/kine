@@ -70,3 +70,5 @@ k-tree.0 icon.12 36 520 15 15 glyph=01312ad3
 k-tree.0 icon.13 36 552 15 15 glyph=01312ad3
 k-tree.0 icon.14 20 584 15 15 glyph=8576d9ed
 k-tree.0 icon.15 20 616 15 15 glyph=ebd2ac4e
+k-zoom.0 icon.0 891 1569 16 16 glyph=8245611f
+k-zoom.0 icon.1 977 1569 16 16 glyph=a7e63e8d
