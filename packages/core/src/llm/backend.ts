@@ -31,6 +31,8 @@ export interface LlmBackend {
   detect(): Promise<BackendStatus>;
   checkAuth(): Promise<BackendStatus>;
   test(): Promise<BackendStatus>;
+  /** Start the vendor's own sign-in flow for the user (08 §2 "Signed out"). */
+  openLogin(): Promise<void>;
   run(req: LlmRequest, ctx: LlmRunCtx): Promise<LlmResult>;
   continue?(session: string, message: string, ctx: LlmRunCtx): Promise<LlmResult>;
   mapError(err: unknown): KineError;

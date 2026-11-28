@@ -1,10 +1,13 @@
 import { defineModule } from '../modules';
 import { createClaudeCliBackend } from './backends/claude-cli';
 import { createLlmRegistry, type LlmRegistry } from './registry';
+import { LlmStatusService } from './status';
 
 declare module '../modules' {
   interface EngineServices {
     llmRegistry: LlmRegistry;
+    /** Detect/auth/test + `llm.status` cache and event (1.12). */
+    llmStatus: LlmStatusService;
   }
 }
 
@@ -17,10 +20,22 @@ export const llmModule = defineModule({
       createClaudeCliBackend({
         runner: ctx.host.process,
         getOverridePath: () => ctx.get('settings').get('llm.claude-cli').path,
+        getConfigDir: () => ctx.get('settings').get('llm.claude-cli').configDir,
+        tempDir: ctx.paths.temp,
         now: () => ctx.now(),
       }),
     );
     ctx.provide('llmRegistry', registry);
+    ctx.provide(
+      'llmStatus',
+      new LlmStatusService({
+        backend: () => registry.default(),
+        settings: ctx.get('settings'),
+        events: () => ctx.get('appEvents'), // lazy: provided by 1.08b's module
+        tx: (fn) => ctx.get('appDb').sqlite.transaction(fn)(),
+        now: () => ctx.now(),
+      }),
+    );
   },
 });
 

@@ -26,6 +26,10 @@ export const LlmStatusSchema = z.strictObject({
   auth: z.enum(LLM_AUTH_STATES).optional(),
   authMethod: z.enum(LLM_AUTH_METHODS).nullable().optional(),
   resetAt: z.number().nullable().optional(),
+  /** CLI-reported login expiry, epoch ms (Q-1-80). */
+  loginExpiresAt: z.number().optional(),
+  /** Login expires in under 10 days (08 §2; Q-1-80). */
+  loginExpiresSoon: z.boolean().optional(),
   isDefault: z.boolean().optional(),
 });
 export type LlmStatusEvent = z.infer<typeof LlmStatusSchema>;

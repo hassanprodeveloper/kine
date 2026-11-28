@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { KineErrorSchema } from "./errors";
+import { LLM_AUTH_METHODS, LLM_AUTH_STATES } from "./events/llm";
 
 /** 08 "Interface (spec, not code)". */
 export const LlmCapabilitiesSchema = z.object({
@@ -61,7 +62,15 @@ export const BackendStatusSchema = z.object({
   overrideIgnored: z.boolean().default(false),
   /** Spawn failure cause (e.g. `EACCES: ...`) when the binary was found but could not be run. */
   hint: z.string().optional(),
-  /** Set when `status` is `outdated` (a generic `llm_incompatible`). */
+  /** Set when `status` is `outdated` (a generic `llm_incompatible`) or a check/test failed. */
   error: KineErrorSchema.optional(),
+  /** `checkAuth()` / `test()` result (08 §1 interface: signed_in | signed_out | limited | not_required). */
+  auth: z.enum(LLM_AUTH_STATES).optional(),
+  /** The CLI's `auth status` `authMethod` (08 §2). */
+  authMethod: z.enum(LLM_AUTH_METHODS).nullable().optional(),
+  /** CLI-reported login expiry as printed (08 §2 stores it; format UNVERIFIED: ISO string or epoch ms). */
+  loginExpiresAt: z.union([z.string(), z.number()]).nullable().optional(),
+  /** Usage-limit reset (epoch ms) when `auth` is `limited`. */
+  resetAt: z.number().nullable().optional(),
 });
 export type BackendStatus = z.infer<typeof BackendStatusSchema>;

@@ -15,6 +15,7 @@ const fake = (id: string): LlmBackend => ({
   detect: () => Promise.reject(new Error('unused')),
   checkAuth: () => Promise.reject(new Error('unused')),
   test: () => Promise.reject(new Error('unused')),
+  openLogin: () => Promise.reject(new Error('unused')),
   run: () => Promise.reject(new Error('unused')),
   mapError: () => {
     throw new Error('unused');
@@ -77,10 +78,7 @@ describe('claude-cli backend object', () => {
     expect(c.effortLevels?.at(-1)).toBe('max');
     expect(LlmCapabilitiesSchema.safeParse(c).success).toBe(true);
   });
-  it('checkAuth/test/run reject with llm_capability_missing until 1.12/1.21b', async () => {
-    const b = mk();
-    for (const call of [() => b.checkAuth(), () => b.test(), () => b.run({} as never, {} as never)]) {
-      await expect(call()).rejects.toMatchObject({ kine: { code: 'llm_capability_missing' } });
-    }
+  it('run rejects with llm_capability_missing until 1.21b', async () => {
+    await expect(mk().run({} as never, {} as never)).rejects.toMatchObject({ kine: { code: 'llm_capability_missing' } });
   });
 });
