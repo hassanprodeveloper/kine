@@ -176,9 +176,9 @@ Autopilot sub-state (`scene.autopilot_json.stage`): `split → prompts → draft
 | Rule | Mechanism |
 |---|---|
 | Lock | `look.lock` requires a selected ready sheet take; sets `locked_sheet_asset_id`, triggers identity registration ([05](05-provider-layer.md#8-identity-registration)) if enabled. |
-| Immutable while used | Locked look cannot change sheet/description if any `shot_look` references it. |
+| Immutable while used | Locked look cannot change sheet/description if any `shot_look` references it or an approved scene froze it (`scene_subject.look_id`, W14). `sheet.generate`/`sheet.upload` already refuse every locked look; the refusal names the next step. |
 | Change | "Edit" on a used locked look creates a new look (`derived_from_look_id`), unlocked; shots keep the old one until the user switches. |
-| Unlock | Allowed only when no shot references it. |
+| Unlock | `look.lock {action:'unlock'}`; allowed only when no `shot_look` row and no approved scene (`scene.approved_at` set, `scene_subject.look_id` = the look) uses it. Otherwise `locked`, naming the shots and scenes and the next step (W14). Unlocking an unlocked look is a no-op. |
 
 ### Scenes list lock
 `scenes.approve` approves the list; per-scene edits after approval allowed until the scene's shots node exists; afterwards slugline/summary edits allowed, character/location changes flagged on shots (preflight warns).

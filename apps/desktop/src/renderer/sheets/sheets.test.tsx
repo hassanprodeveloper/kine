@@ -4,8 +4,9 @@ import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { applyFrame, createKineStore } from '../store';
 import { IdentityBadge } from './IdentityBadge';
-import { LockDialogView, REAL_PERSON_NOTICE, showRegisterToggle } from './LockDialog';
-import { LookListView } from './LookList';
+import { LookLockPayloadSchema } from '@kine/schema';
+import { LockDialogView, lockPayload, REAL_PERSON_NOTICE, showRegisterToggle } from './LockDialog';
+import { LookListView, unlockPayload } from './LookList';
 import { SheetGenerateDialogView } from './SheetGenerateDialog';
 import { diffSubject, missingKeys, SubjectFieldsForm, toFieldsDraft, type StoredFields } from './SubjectFieldsForm';
 import { lookIdsKey, readyTakes, registrationAvailable, selectLookView, sheetCardId, sheetCardState, sheetStatus, subjectIdForNode } from './select';
@@ -63,6 +64,16 @@ describe('lock dialog visibility rules', () => {
     const none = renderToStaticMarkup(<LockDialogView {...base} takes={[]} takeId="" />);
     expect(none).toContain('No ready sheet to lock yet');
     expect(none).toMatch(/<button[^>]*disabled[^>]*>Lock<\/button>/);
+  });
+});
+
+describe('look.lock payloads (S2-T06)', () => {
+  const L = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
+  const T = '01ARZ3NDEKTSV4RRFFQ69G5FAW';
+  it('lock and unlock payloads satisfy the declared look.lock schema', () => {
+    expect(LookLockPayloadSchema.parse(lockPayload(L, T, true, false))).toEqual({ action: 'lock', lookId: L, takeId: T, registerIdentity: false });
+    expect(lockPayload(L, T, false, true)).toEqual({ action: 'lock', lookId: L, takeId: T });
+    expect(LookLockPayloadSchema.parse(unlockPayload(L))).toEqual({ action: 'unlock', lookId: L });
   });
 });
 

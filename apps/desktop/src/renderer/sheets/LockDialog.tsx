@@ -68,6 +68,11 @@ export function LockDialogView(p: LockDialogViewProps) {
   );
 }
 
+/** The `look.lock` payload the dialog sends (03 §3, Q-2-27): identity registration is only offered when `canRegister`. */
+export function lockPayload(lookId: string, takeId: string, canRegister: boolean, register: boolean) {
+  return { action: 'lock' as const, lookId, takeId, ...(canRegister ? { registerIdentity: register } : {}) };
+}
+
 export interface LockDialogProps {
   projectId: string;
   lookId: string;
@@ -88,7 +93,7 @@ export function LockDialog(p: LockDialogProps) {
     setBusy(true);
     setError(null);
     try {
-      await getKine().command('look.lock', { action: 'lock', lookId: p.lookId, takeId, ...(p.canRegister ? { registerIdentity: register } : {}) }, stream);
+      await getKine().command('look.lock', lockPayload(p.lookId, takeId, p.canRegister, register), stream);
       p.onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

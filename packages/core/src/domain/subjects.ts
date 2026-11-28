@@ -151,6 +151,18 @@ export function linkSceneSubjects(tx: ProjectTx, _ctx: SubjectCtx, input: { scen
 export const subjectUsage = (tx: ProjectTx, subjectId: string): number =>
   (tx.sqlite.prepare('SELECT COUNT(*) AS c FROM shot_look WHERE subject_id = ?').get(subjectId) as { c: number }).c;
 
-/** Number of `shot_look` rows that use the look. */
-export const lookUsage = (tx: ProjectTx, lookId: string): number =>
-  (tx.sqlite.prepare('SELECT COUNT(*) AS c FROM shot_look WHERE look_id = ?').get(lookId) as { c: number }).c;
+/** What uses the look: `shot_look` rows, and approved scenes that froze it in `scene_subject.look_id` (W14, rule A-6). */
+export const lookUse = (tx: ProjectTx, lookId: string): { shots: number; scenes: number } => ({
+  shots: (tx.sqlite.prepare('SELECT COUNT(*) AS c FROM shot_look WHERE look_id = ?').get(lookId) as { c: number }).c,
+  scenes: (
+    tx.sqlite
+      .prepare('SELECT COUNT(*) AS c FROM scene_subject ss JOIN scene s ON s.id = ss.scene_id WHERE ss.look_id = ? AND s.approved_at IS NOT NULL')
+      .get(lookId) as { c: number }
+  ).c,
+});
+
+/** Total uses of the look (shots + approved scenes). */
+export const lookUsage = (tx: ProjectTx, lookId: string): number => {
+  const u = lookUse(tx, lookId);
+  return u.shots + u.scenes;
+};

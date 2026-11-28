@@ -44,6 +44,9 @@ export interface LookRowProps {
   chips?: ReactNode;
 }
 
+/** The `look.lock` payload the Unlock button sends (03 §3). */
+export const unlockPayload = (lookId: string) => ({ action: 'unlock' as const, lookId });
+
 export const LookRow = memo(function LookRow({ projectId, lookId, kind, selected = true, chips }: LookRowProps) {
   const v = useKine(useShallow((s) => selectLookView(s, lookId)));
   const cardState = useKine((s) => sheetCardState(s, lookId));
@@ -67,7 +70,7 @@ export const LookRow = memo(function LookRow({ projectId, lookId, kind, selected
       .finally(() => setBusy(false));
   };
   const upload = (): void => run(() => getKine().command('sheet.upload', { lookId }, stream));
-  const unlock = (): void => run(() => getKine().command('look.lock', { action: 'unlock', lookId }, stream));
+  const unlock = (): void => run(() => getKine().command('look.lock', unlockPayload(lookId), stream));
   const register = (): void => run(() => getKine().command('look.registerIdentity', { lookId }, stream));
   const openLock = (): void => {
     setLockTakes(readyTakes(kineStore.getState().entities['takes'], v.cardId));

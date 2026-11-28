@@ -2,7 +2,8 @@
 // Panel crops are not "sheet/description" (04 §7), so they stay editable on a locked look. A description edit
 // on a locked look that shots use is `locked` here (a name-only edit is fine, 04 §7, Q-2-26); Task 2.08 turns that case into a derived look (`derived: true`).
 import { LookUpdatePayloadSchema, LookUpdateResultSchema, type PanelCrops } from '@kine/schema';
-import { lookUsage } from '../../domain/subjects';
+import { lockedUseMessage } from '../../domain/lock';
+import { lookUse } from '../../domain/subjects';
 import { kineError } from '../../errors';
 import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
@@ -27,8 +28,8 @@ export const command = defineCommand({
         if (JSON.stringify(panelCrops) !== row.crops) patch.panel_crops = panelCrops;
       }
       if (row.locked !== null && patch.description !== undefined) {
-        const used = lookUsage(tx, lookId);
-        if (used > 0) throw kineError('locked', `The look is locked and used by ${used} ${used === 1 ? 'shot' : 'shots'}`, { at: ctx.now });
+        const use = lookUse(tx, lookId);
+        if (use.shots + use.scenes > 0) throw kineError('locked', `The look is locked and used by ${lockedUseMessage(use)}`, { at: ctx.now });
       }
       if (Object.keys(patch).length === 0) return { lookId, derived: false };
       tx.sqlite

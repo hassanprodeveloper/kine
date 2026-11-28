@@ -92,7 +92,7 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 | `project` | `project.create`, `project.open`, `project.close`, `project.rename`, `project.trash`, `project.import`, `project.exportFolder`, `project.relocate`, `project.resume`, `project.updateSettings {projectId, patch}` (e.g. autoDraftReview, DL-10; timelineFps; dialogueLanguage) |
 | `idea` | `idea.update`, `idea.expand`, `idea.skip` |
 | `script` | `script.paste`, `script.generate`, `script.edit`, `script.approve` |
-| `subject` | `subject.create`, `subject.update`, `subject.delete`, `look.create`, `look.update`, `look.lock`, `look.registerIdentity`, `look.setVoiceRef`, `look.rerender {lookId}` (stale or uploaded character sheet → derived look with a fresh Seedream sheet, so it can be registered at lock; G-4, slice 2) |
+| `subject` | `subject.create`, `subject.update`, `subject.delete`, `look.create`, `look.update`, `look.lock {action:'lock'|'unlock'}` (one command; unlock refused while a shot or an approved scene uses the look, W14), `look.registerIdentity`, `look.setVoiceRef`, `look.rerender {lookId}` (stale or uploaded character sheet → derived look with a fresh Seedream sheet, so it can be registered at lock; G-4, slice 2) |
 | `sheet` | `sheet.upload`, `sheet.generate` (→ card.generate) |
 | `style` | `style.update`, `scene.styleOverride` |
 | `scene` | `scene.create`, `scene.update`, `scene.delete`, `scene.reorder`, `scenes.approve`, `scene.createVideos` (node-first → shots node), `scene.resume`, `scene.generateDrafts {sceneId}`, `scene.finalizeApproved {sceneId, resolution}`, `autopilot.start`, `autopilot.pause` |

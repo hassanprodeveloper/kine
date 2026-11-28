@@ -8,7 +8,7 @@ import { openSqlite, type SqliteDb } from '../db/sqlite';
 import type { EmitInput } from '../events/log';
 import type { ProjectTx } from '../project/hooks';
 import { sheetNodePos } from './layout';
-import { createLook, createSubjectWithDefaultLook, linkSceneSubjects, lookUsage, subjectUsage, userFields } from './subjects';
+import { createLook, createSubjectWithDefaultLook, linkSceneSubjects, lookUse, lookUsage, subjectUsage, userFields } from './subjects';
 
 let dir: string;
 let db: SqliteDb;
@@ -105,6 +105,20 @@ describe('linkSceneSubjects and usage', () => {
     db.prepare('INSERT INTO shot_look (shot_id,subject_id,look_id) VALUES (?,?,?)').run('h1', s.subjectId, s.lookId);
     db.prepare('INSERT INTO shot_look (shot_id,subject_id,look_id) VALUES (?,?,?)').run('h2', s.subjectId, s.lookId);
     expect(subjectUsage(tx, s.subjectId)).toBe(2);
+    expect(lookUsage(tx, s.lookId)).toBe(2);
+  });
+  it('lookUse counts shot_look rows and approved scenes that froze the look; unapproved or other-look links do not count', () => {
+    const s = createSubjectWithDefaultLook(tx, ctx(), { kind: 'character', name: 'Ali', fields: fields() });
+    const other = createLook(tx, ctx(), { subjectId: s.subjectId, name: 'alt' });
+    db.exec(`INSERT INTO scene (id,order_key,folder_name,approved_at) VALUES ('a','a0','S001_a',5), ('b','a1','S002_b',5), ('c','a2','S003_c',NULL);
+      INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES ('h1','a','a0','SH01',5,'{}');`);
+    db.prepare('INSERT INTO shot_look (shot_id,subject_id,look_id) VALUES (?,?,?)').run('h1', s.subjectId, s.lookId);
+    const link = db.prepare('INSERT INTO scene_subject (scene_id,subject_id,look_id) VALUES (?,?,?)');
+    link.run('a', s.subjectId, s.lookId);
+    link.run('b', s.subjectId, other.lookId);
+    link.run('c', s.subjectId, s.lookId);
+    expect(lookUse(tx, s.lookId)).toEqual({ shots: 1, scenes: 1 });
+    expect(lookUse(tx, other.lookId)).toEqual({ shots: 0, scenes: 1 });
     expect(lookUsage(tx, s.lookId)).toBe(2);
   });
   it('rejects an unknown scene or subject naming it', () => {
