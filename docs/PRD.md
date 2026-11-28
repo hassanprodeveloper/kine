@@ -21,7 +21,7 @@ This is an open-source Electron desktop app, built as a portfolio project and no
 | LLM work | The user's own Claude Code CLI, launched by the app; no MCP server in V1 |
 | Providers | Multiple providers through per-model adapters: V1: BytePlus (Seedance, Seedream), Kling, MiniMax, Google Gemini (Nano Banana) and OpenAI (GPT Image), 25 models in total (see V1 models) |
 | Voices | V1 uses the video model's native audio, guided by a voice reference per character; ElevenLabs comes later |
-| Autonomy | The user approves the script and sheets; then each scene can run on autopilot (split, prompts, drafts), and drafts are reviewed before finals |
+| Autonomy | The user approves script, sheets and each scene; a video generates only when the user presses Generate or Generate drafts |
 | MOV | Import, preview and export, including ProRes |
 | Character verification | Both real actors (BytePlus real-person verification) and AI-generated characters |
 | Video editor | v1.1–1.2, built on OpenCut; V1 exports clips plus an EDL / FCPXML timeline |
@@ -99,15 +99,15 @@ Settings shows a setup checklist (CLI, each key, default models) with a pass/fai
 
 **Projects**
 
-- The home screen lists projects: name, thumbnail, last opened, and progress (approved shots / total).
-- Actions: create, open, duplicate, rename, move to trash, and import/export a project folder.
+- Home generates one image or video without a project; projects are listed in the sidebar.
+- Actions: create, open, rename, move to trash, and import/export a project folder.
 - Each project has its own folder, its own canvas and its own default settings, which override the app defaults.
 
 ## Canvas flow
 
-Each project's React Flow canvas has four stages: **Idea** (optional, skippable) → **Script** (auto-generated from the idea, or pasted) → **Scenes and sheets** → **Shots**. Each scene card has a **Create videos** button that opens that scene's own Shots node, holding one video card per shot.
+Pipeline: **Idea** (optional) → **Script** → **Sheets** + **Scenes** → one **Shots** node per scene → **Film** → **Video editor** (planned). The canonical workflow is [`workflow-requirements.md`](kine-system-design-handoff/design/docs/workflow-requirements.md); this document links to it and does not repeat it.
 
-The Scenes and sheets stage creates two kinds of node from the approved script at the same time: the scene list, and sheet nodes for every character, prop and location. Locked sheet variants and voices are attached automatically to every shot, so the creator never copies a reference by hand.
+The approved script creates two kinds of node at the same time: the scene list, and sheet nodes for every character, prop and location. Locked sheet variants and voices are attached automatically to every shot, so the creator never copies a reference by hand.
 
 ## Node requirements
 
@@ -132,7 +132,7 @@ Each node produces assets, and the user approves them before the next node unloc
 - **Coming from Idea:** Claude writes the full script; the user can edit it inline or regenerate it.
 - **Idea skipped:** a text area where the user pastes the script as plain text or Markdown. Other formats (Fountain, Final Draft, PDF) come in a later version.
 - On approval, Claude extracts scenes, characters, props and locations into structured data. Any detail Claude can't find in the script is left empty and marked for the user to fill in; nothing is invented.
-- **Locked after approval:** once the script is approved and scenes exist, it becomes read-only. To change the story, the user duplicates the project as a new version.
+- **Locked after approval:** once the script is approved and scenes exist, it becomes read-only. Changes go through **Duplicate as new version** on the Script node (W6). Whether that creates a new script version or a new project: Unspecified (owner): U27/Q3.
 
 ### 3. Sheets: characters, props, locations
 
@@ -147,17 +147,18 @@ Each node produces assets, and the user approves them before the next node unloc
 - **Location sheet:** one wide establishing image per location.
 - **Two ways to create any sheet:**
   - **Upload:** pick an existing image from disk. It's copied into the project's folder structure.
-  - **Generate with AI:** before pressing Generate, the user can add skills or custom rules and edit the prompt.
+  - **Generate with AI:** name, free-text description, any number of references, skills, model; Claude writes the sheet prompt, editable before **Generate sheet**.
 - The user reviews the sheet, regenerates if needed, then locks it. A locked sheet can't change while shots use it.
 - **Verify for Seedance** checkbox on each character look, with two flows:
   - **Real actor:** the app starts a BytePlus real-person verification. The actor completes it themselves (BytePlus login and QR code). The app polls for status and stores the verified asset ID.
   - **AI character:** the app registers the locked sheet in the BytePlus digital character library through the API, if one exists (spike first), and stores the asset ID.
 - Verified asset IDs are attached automatically to every Seedance shot that uses that look.
 
-### 4. Style block
+### 4. Style data (not a node)
 
 - One project-wide style block: lens, lighting, palette and film look, added automatically to every image and video prompt.
 - Can be overridden per scene (e.g. a flashback look).
+- There is no Style node on the canvas. The film look is shown in the scene review panel (W17). Where the style data is edited: Unspecified (owner): U25/Q2.
 
 ### 5. Voices
 
@@ -169,16 +170,16 @@ Each node produces assets, and the user approves them before the next node unloc
 ### 6. Scenes
 
 - One list node with every scene Claude extracted: number, slugline, summary, characters present, location, estimated duration. Fields Claude couldn't fill are left empty for the user.
-- The user can add, remove, edit and reorder scenes, then approves them.
-- After a scene is approved, its card shows a **Generate videos** button that opens that scene's Shots node.
+- Each scene is reviewed in the scene panel and approved on its own, with an irreversible confirmation.
+- After a scene is approved, its card shows a **Generate videos** button that creates the scene's Shots node (Preparing, then Claude splits the scene). A second press focuses it.
 - Per-scene status: not approved / approved / in progress / all shots approved.
 
 ### 7. Shots (one node per scene)
 
-- Opened from a scene card's **Create videos** button. Holds one video card per shot, in script order.
+- Created by **Generate videos** on an approved scene. Holds one video card per shot, in script order.
 - The LLM splits the scene into shots no longer than the selected model's max duration, with a recommended length of 10–20s.
 - Each video card has: an LLM-written prompt (editable), references auto-attached from the sheets (with the chosen look for each character), dialogue audio, duration, model and settings.
-- **Keyframe:** generate and approve a start frame (and optionally an end frame) before generating video.
+- **Keyframe:** Unspecified (owner): U2/Q1. The design has no keyframe UI; whether keyframes stay in V1, and where, is the owner's decision.
 - **Generation order:** cards run in script order. A card chained to the previous shot (its first frame is the previous shot's last frame) waits for that shot to be approved. Independent cards run in parallel, up to the provider's parallel-job limit.
 - Draft-to-final loop: a low-res draft (e.g. Seedance 2.5 480p), then approve, then render the final with the same seed and settings.
 - Every take is kept per card; one is marked as the selected take.
@@ -196,7 +197,7 @@ Every image or video generation, whether a sheet variant, keyframe or shot take,
 **Preview card (on the node)**
 
 - Thumbnail for images; poster frame for videos, playing muted from the proxy on hover.
-- Status badge: submitted, generating (with elapsed time), downloading, ready, failed.
+- States: preparing, not generated, waiting, submitting, generating (elapsed), downloading (percent), ready, approved, paused, failed, unknown.
 - Take count, and a marker on the selected take.
 
 **Detail overlay (on click)**
@@ -399,13 +400,13 @@ Claude, through the user's Claude Code CLI, writes every script, scene breakdown
    - nothing contradicts the film context
    - nothing is likely to trip the provider's content filter
 2. **Draft first:** the cheap draft mode, where the model has one, is the default.
-3. **Automatic draft review:** the app extracts a few frames from the draft. Claude compares them with the sheets and the prompt and flags face drift, wrong outfit, wrong action or camera. A draft that fails is flagged before anyone pays for the final.
+3. **Draft review:** runs when the user asks for it. The app extracts a few frames from the draft. Claude compares them with the sheets and the prompt and flags face drift, wrong outfit, wrong action or camera. A draft that fails is flagged before anyone pays for the final.
 4. **Reject with a reason:** when the user rejects a take, they pick a reason (face, action, camera, lighting, other). Claude uses it to revise the prompt for the re-roll.
 
 **Orchestration**
 
 - Claude drives the canvas step by step: idea → script → sheets and scenes → shot split → prompts → drafts. It stops at each approval gate.
-- **Scene autopilot:** one click has Claude split a scene, write every shot prompt and submit all drafts. The user then reviews the results.
+- Nothing generates automatically (W21).
 
 ## Error handling and resume
 
@@ -466,8 +467,7 @@ waiting → submitting → generating → downloading → ready, with three exit
 
 **Resume points**
 
-- A project-wide **Resume** button, and one per scene, continue from the first unfinished card in script order.
-- Scene autopilot saves its progress (split done, prompts done, drafts submitted) and picks up at the next unfinished step.
+- The engine continues already-submitted work from the first unfinished card in script order. Resume button placement: Unspecified (owner): U19.
 - The home screen shows each project's paused state and reason.
 
 **Other edge cases**
@@ -540,7 +540,7 @@ Everything runs in one Electron app. The main process owns jobs, files, keys and
 
 **Other requirements**
 
-- **Canvas structure:** the top level shows only the pipeline nodes; each scene's shots open on their own sub-canvas.
+- **Canvas structure:** the top level shows only the pipeline nodes; each scene has one Shots node on the project canvas with a horizontal strip of video cards.
 - **Storage tools:** disk use per project, and a one-click "delete unselected takes".
 - **Autosave and undo:** every edit is saved; undo/redo covers canvas and prompt edits.
 - **Notifications:** an OS notification when a batch of drafts is ready for review.
