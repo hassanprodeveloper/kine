@@ -86,6 +86,13 @@ const hostRpc = new HostRpcServer(
       const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
       return r.canceled ? null : (r.filePaths[0] ?? null);
     },
+    // Q-2-65: `{canceled, filePaths}`; a cancel or an empty list is "no file". Extensions carry no dots.
+    openFile: async (filters) => {
+      const win = BrowserWindow.getFocusedWindow();
+      const opts = { properties: ['openFile' as const], filters };
+      const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+      return r.canceled ? null : (r.filePaths[0] ?? null);
+    },
     warn: (m) => console.warn(m),
   },
 );

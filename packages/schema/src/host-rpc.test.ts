@@ -26,6 +26,7 @@ describe("host rpc schemas", () => {
   it("lists the Q-1-29 methods", () => {
     expect(Object.keys(mainRpcMethods).sort()).toEqual([
       "dialog.openDirectory",
+      "dialog.openFile",
       "secrets.decrypt",
       "secrets.encrypt",
       "shell.openExternal",
@@ -33,6 +34,21 @@ describe("host rpc schemas", () => {
       "shell.trashItem",
     ]);
     expect(Object.keys(engineRpcMethods)).toEqual(["media.resolve"]);
+  });
+});
+
+describe("dialog.openFile (Q-2-52)", () => {
+  const m = mainRpcMethods["dialog.openFile"];
+  const filters = [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp"] }];
+  it("takes filters without dots and answers a path or null", () => {
+    expect(m.params.safeParse({ filters }).success).toBe(true);
+    expect(m.params.safeParse({ filters: [{ name: "Images", extensions: [".png"] }] }).success).toBe(false);
+    expect(m.params.safeParse({ filters: [{ name: "Images", extensions: [] }] }).success).toBe(false);
+    expect(m.params.safeParse({ filters, extra: 1 }).success).toBe(false);
+    expect(m.params.safeParse({}).success).toBe(false);
+    expect(m.result.safeParse({ path: "/a/b.png" }).success).toBe(true);
+    expect(m.result.safeParse({ path: null }).success).toBe(true);
+    expect(m.result.safeParse({ path: "" }).success).toBe(false);
   });
 });
 

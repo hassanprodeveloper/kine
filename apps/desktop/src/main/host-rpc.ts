@@ -32,6 +32,8 @@ export interface HostRpcDeps {
     openExternal(url: string): Promise<void>;
   };
   openDirectory(): Promise<string | null>;
+  /** Native file picker (Q-2-65); null when the user cancels. */
+  openFile(filters: { name: string; extensions: string[] }[]): Promise<string | null>;
   warn?(message: string): void;
   now?(): number;
   /** Timeout for main -> engine calls (default 30 s). */
@@ -92,6 +94,7 @@ export function createMainHandlers(deps: HostRpcDeps): MainHandlers {
       return null;
     },
     'dialog.openDirectory': async () => ({ path: await deps.openDirectory() }),
+    'dialog.openFile': async ({ filters }) => ({ path: await deps.openFile(filters) }),
   };
 }
 

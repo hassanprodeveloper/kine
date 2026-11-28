@@ -14,6 +14,8 @@ export interface MediaService {
   /** `ready` when the bundled ffmpeg was found; otherwise why not (the engine keeps playing originals). */
   status(): { available: true } | { available: false; reason: string };
   enqueueTake(projectId: string, assetId: string): void;
+  /** Fills dims/mime of an image asset (imported sheets, 2.07); no poster, no proxy. */
+  enqueueProbe(projectId: string, assetId: string): void;
   /** Resolves when the queue is empty (tests). */
   idle(): Promise<void>;
 }
@@ -115,6 +117,10 @@ export const mediaModule = defineModule({
       enqueueTake(projectId, assetId) {
         const p = open.get(projectId);
         if (p) schedule(() => enqueueTake(p, assetId));
+      },
+      enqueueProbe(projectId, assetId) {
+        const p = open.get(projectId);
+        if (p) schedule(() => enqueueTake(p, assetId, { probe: true, poster: false, proxy: false }));
       },
       idle: async () => {
         await pending;

@@ -48,6 +48,20 @@ export const mainRpcMethods = {
     params: z.strictObject({}),
     result: z.strictObject({ path: z.string().min(1).nullable() }),
   },
+  // Q-2-52 / Q-2-65: the engine names the file types; the picked path is the only thing that comes back.
+  "dialog.openFile": {
+    params: z.strictObject({
+      filters: z
+        .array(
+          z.strictObject({
+            name: z.string().min(1),
+            extensions: z.array(z.string().regex(/^[A-Za-z0-9]+$/)).min(1),
+          }),
+        )
+        .min(1),
+    }),
+    result: z.strictObject({ path: z.string().min(1).nullable() }),
+  },
 } as const;
 export type MainRpcMethods = typeof mainRpcMethods;
 

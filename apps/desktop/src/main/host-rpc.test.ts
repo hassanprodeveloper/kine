@@ -17,6 +17,7 @@ function setup(over: Partial<HostRpcDeps> = {}) {
     },
     shell: { trashItem: vi.fn(async () => undefined), showItemInFolder: vi.fn(), openExternal: vi.fn(async () => undefined) },
     openDirectory: vi.fn(async () => '/chosen'),
+    openFile: vi.fn(async () => '/chosen/a.png'),
     warn: vi.fn(),
     now: () => 7,
     ...over,
@@ -94,6 +95,25 @@ describe('HostRpcServer (engine -> main)', () => {
     const t = setup({ openDirectory: async () => null });
     await t.send({ kind: 'rpc', id: 'a', method: 'dialog.openDirectory', params: {} });
     expect(t.sent[0]).toEqual({ kind: 'rpc.result', id: 'a', ok: true, data: { path: null } });
+  });
+});
+
+describe('dialog.openFile (Q-2-52, Q-2-65)', () => {
+  const filters = [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp'] }];
+  it('passes the filters to the dep and returns the path, or null on cancel', async () => {
+    const t = setup();
+    await t.send({ kind: 'rpc', id: 'a', method: 'dialog.openFile', params: { filters } });
+    expect(t.deps.openFile).toHaveBeenCalledWith(filters);
+    expect(t.sent[0]).toEqual({ kind: 'rpc.result', id: 'a', ok: true, data: { path: '/chosen/a.png' } });
+    const c = setup({ openFile: async () => null });
+    await c.send({ kind: 'rpc', id: 'b', method: 'dialog.openFile', params: { filters } });
+    expect(c.sent[0]).toEqual({ kind: 'rpc.result', id: 'b', ok: true, data: { path: null } });
+  });
+  it('rejects invalid params (dotted extension) without calling the dialog', async () => {
+    const t = setup();
+    await t.send({ kind: 'rpc', id: 'a', method: 'dialog.openFile', params: { filters: [{ name: 'x', extensions: ['.png'] }] } });
+    expect(t.deps.openFile).not.toHaveBeenCalled();
+    expect(t.sent[0]).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
   });
 });
 
