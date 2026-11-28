@@ -38,7 +38,8 @@ describe('ScriptNode view', () => {
     expect(out).toContain('Save script');
     expect(out).not.toContain('Approve');
     expect(out).not.toContain('script-lock');
-    expect(out).toContain('ready');
+    expect(out).toContain('Ready');
+    expect(out).toContain('k-node k-node--script');
   });
 
   it('with a version: plain-text preview, Approve and Edit', () => {
@@ -73,6 +74,20 @@ describe('ScriptNode view', () => {
     const out = html({ versions: [old], selectedId: old.id });
     expect(out).toContain('Loading…');
     expect(out).toMatch(/<button[^>]*disabled[^>]*>Edit<\/button>/);
+  });
+
+  it('below 40% zoom only the header renders (C7)', () => {
+    const out = html({ versions: [v(1, 'INT. ROOM')], lod: true });
+    expect(out).toContain('k-node__head');
+    expect(out).toContain('Script');
+    expect(out).not.toContain('k-node__body');
+    expect(out).not.toContain('k-node__foot');
+    expect(out).not.toContain('INT. ROOM');
+  });
+
+  it('selected adds the selected frame', () => {
+    expect(html({ selected: true })).toContain('k-node--selected');
+    expect(html({})).not.toContain('k-node--selected');
   });
 
   it('approved: lock icon, read-only text, no controls, no editor', () => {

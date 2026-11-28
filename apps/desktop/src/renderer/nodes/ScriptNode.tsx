@@ -1,13 +1,16 @@
 // Script node (13 §4, 04 §7): paste, version picker, inline editor, Approve. After approval it is read-only with a lock.
+// Design: k-node--script (canvas-nodes.md, reference/canvas-full-pipeline.html), header only below 40% zoom (C7).
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import type { Node, NodeProps } from '@xyflow/react';
+import { useViewportStore, type Node, type NodeProps } from '@xyflow/react';
 import type { ScriptVersionEntry } from '@kine/schema';
 import type { KineClient } from '@kine/schema/client';
-import { Lock } from 'lucide-react';
 import { getKine } from '../kine';
 import { kineStore, useEntity, useKine } from '../store';
-import { Badge, Button, Panel, TextArea } from '../ui';
-import { toneForState } from '../canvas/nodeTypes';
+import { Button, TextArea } from '../ui';
+import { Badge } from '../canvas/design/Badge';
+import { NodeFrame } from '../canvas/design/NodeFrame';
+import { Icon } from '../shell/icons';
+import { APPROVED_BADGE, stateBadge, stateFrame } from './script/stateBadge';
 import styles from './ScriptNode.module.css';
 
 /** 13 §8: the editor is a heavy panel, loaded on first use. */
@@ -24,6 +27,10 @@ export interface ScriptNodeViewProps {
   draft: string;
   busy: boolean;
   error: string | null;
+  /** React Flow selection: `k-node--selected`. */
+  selected?: boolean;
+  /** Below 40% zoom: the header only (C7). */
+  lod?: boolean;
   onSelect(id: string): void;
   onMode(mode: ScriptMode): void;
   onDraft(text: string): void;
@@ -40,8 +47,6 @@ export function isScriptLocked(approval: string | undefined, versions: readonly 
   return approval === 'locked' || versions.some((v) => v.approvedAt !== null);
 }
 
-const ICON = { size: 16, strokeWidth: 1.5 } as const;
-
 /** Presentation only; the container below owns the commands and the query. */
 export function ScriptNodeView(p: ScriptNodeViewProps) {
   const locked = isScriptLocked(p.approval, p.versions);
@@ -49,76 +54,96 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
   // Q-1-93: `ready` with no version is the empty "Paste" state, with no approval controls.
   const writing = !locked && (shown === undefined || p.mode !== 'view');
   const editing = p.mode === 'edit';
+  const frame = stateFrame(p.state);
   return (
-    <Panel className={styles['node']} data-testid="script-node">
-      <div className={styles['head']}>
-        <div className={styles['title']}>
-          Script
-          {locked ? <Lock {...ICON} className={styles['lock']} aria-label="Script locked" data-testid="script-lock" /> : null}
-        </div>
-        <div className={styles['badges']}>
-          {shown !== undefined ? <Badge>{`v${shown.version}`}</Badge> : null}
-          {locked ? <Badge tone="success">Approved</Badge> : <Badge tone={toneForState(p.state)}>{p.state ?? ''}</Badge>}
-        </div>
-      </div>
+    <div data-testid="script-node">
+      <NodeFrame
+        kind="script"
+        ports={{ in: true, out: true }}
+        icon="script"
+        title="Script"
+        {...(shown !== undefined ? { sub: `v${shown.version}` } : {})}
+        badge={locked ? APPROVED_BADGE : stateBadge(p.state)}
+        {...(frame !== undefined ? { frame } : {})}
+        selected={p.selected ?? false}
+        lod={p.lod ?? false}
+      >
+        <div className="k-node__body">
+          {!locked && p.versions.length > 1 ? (
+            <div className="k-seg" role="group" aria-label="Versions">
+              {p.versions.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  className={v.id === shown?.id ? 'k-seg__item k-seg__item--on' : 'k-seg__item'}
+                  aria-pressed={v.id === shown?.id}
+                  onClick={() => p.onSelect(v.id)}
+                >{`v${v.version}`}</button>
+              ))}
+            </div>
+          ) : null}
 
-      {!locked && p.versions.length > 1 ? (
-        <div className={styles['versions']} role="group" aria-label="Versions">
-          {p.versions.map((v) => (
-            <Button key={v.id} variant="ghost" aria-pressed={v.id === shown?.id} onClick={() => p.onSelect(v.id)}>{`v${v.version}`}</Button>
-          ))}
-        </div>
-      ) : null}
+          {writing && !editing ? (
+            <div className="nodrag nowheel">
+              <TextArea size="lg" aria-label="Paste script" placeholder="Paste your script here" value={p.draft} disabled={p.busy} onChange={(e) => p.onDraft(e.target.value)} />
+            </div>
+          ) : writing ? (
+            <div className="nodrag nowheel">
+              <Suspense fallback={<div className="k-node__line">Loading editor…</div>}>
+                <ScriptEditor value={p.draft} disabled={p.busy} onChange={p.onDraft} />
+              </Suspense>
+            </div>
+          ) : shown !== undefined ? (
+            // Plain text on purpose: the script is never rendered as HTML (12 §1).
+            <div className={`${styles['preview']} nodrag nowheel`}>
+              <div className="k-doc" data-testid="script-preview">
+                {shown.text ?? 'Loading…'}
+              </div>
+            </div>
+          ) : null}
 
-      {writing && !editing ? (
-        <div className="nodrag nowheel">
-          <TextArea size="lg" aria-label="Paste script" placeholder="Paste your script here" value={p.draft} disabled={p.busy} onChange={(e) => p.onDraft(e.target.value)} />
-        </div>
-      ) : writing ? (
-        <div className="nodrag nowheel">
-          <Suspense fallback={<div className={styles['hint']}>Loading editor…</div>}>
-            <ScriptEditor value={p.draft} disabled={p.busy} onChange={p.onDraft} />
-          </Suspense>
-        </div>
-      ) : shown !== undefined ? (
-        <pre className={`${styles['preview']} nodrag nowheel`} data-testid="script-preview">
-          {shown.text ?? 'Loading…'}
-        </pre>
-      ) : null}
+          {p.error !== null ? (
+            <div role="alert">
+              <Badge tone="danger" icon="alert" label={p.error} />
+            </div>
+          ) : null}
 
-      {p.error !== null ? (
-        <div role="alert">
-          <Badge tone="danger">{p.error}</Badge>
-        </div>
-      ) : null}
-
-      {locked ? (
-        <div className={styles['hint']}>Approved and locked. The script can no longer be edited.</div>
-      ) : writing ? (
-        <div className={styles['actions']}>
-          <Button variant="primary" disabled={p.busy || p.draft.trim() === ''} onClick={p.onSave}>
-            {editing ? 'Save as new version' : 'Save script'}
-          </Button>
-          {shown !== undefined ? (
-            <Button variant="ghost" disabled={p.busy} onClick={() => p.onMode('view')}>
-              Cancel
-            </Button>
+          {locked ? (
+            <div className="k-node__line">
+              <Icon name="lock" size={12} aria-label="Script locked" data-testid="script-lock" />
+              Approved and locked. The script can no longer be edited.
+            </div>
           ) : null}
         </div>
-      ) : (
-        <div className={styles['actions']}>
-          <Button variant="primary" disabled={p.busy} onClick={p.onApprove}>
-            Approve
-          </Button>
-          <Button disabled={p.busy || shown?.text === undefined} onClick={() => p.onMode('edit')}>
-            Edit
-          </Button>
-          <Button variant="ghost" disabled={p.busy} onClick={() => p.onMode('paste')}>
-            Paste new
-          </Button>
-        </div>
-      )}
-    </Panel>
+
+        {locked ? null : writing ? (
+          <div className="k-node__foot">
+            <span className="k-spacer" />
+            <Button variant="primary" className="k-btn--sm" disabled={p.busy || p.draft.trim() === ''} onClick={p.onSave}>
+              {editing ? 'Save as new version' : 'Save script'}
+            </Button>
+            {shown !== undefined ? (
+              <Button className="k-btn--sm" disabled={p.busy} onClick={() => p.onMode('view')}>
+                Cancel
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <div className="k-node__foot">
+            <span className="k-spacer" />
+            <Button variant="primary" className="k-btn--sm" disabled={p.busy} onClick={p.onApprove}>
+              Approve
+            </Button>
+            <Button className="k-btn--sm" disabled={p.busy || shown?.text === undefined} onClick={() => p.onMode('edit')}>
+              Edit
+            </Button>
+            <Button className="k-btn--sm" disabled={p.busy} onClick={() => p.onMode('paste')}>
+              Paste new
+            </Button>
+          </div>
+        )}
+      </NodeFrame>
+    </div>
   );
 }
 
@@ -176,8 +201,10 @@ export function createScriptSession(
 
 type ScriptFlowNode = Node<{ id: string }>;
 
-export default function ScriptNode({ data }: NodeProps<ScriptFlowNode>) {
+export default function ScriptNode({ data, selected }: NodeProps<ScriptFlowNode>) {
   const id = data.id;
+  // C7: below 40% zoom the node is its header only. (React Flow 13: `useViewportStore`, v12's `useStore`).
+  const lod = useViewportStore((s) => s.transform[2] < 0.4);
   const projectId = useKine((s) => s.ui.projectId);
   const state = useEntity<{ state?: string }, string | undefined>('nodes', id, (n) => n?.state);
   const approval = useEntity<{ approval?: string }, string | undefined>('nodes', id, (n) => n?.approval);
@@ -240,6 +267,8 @@ export default function ScriptNode({ data }: NodeProps<ScriptFlowNode>) {
       draft={draft}
       busy={busy}
       error={error ?? loadError}
+      selected={selected}
+      lod={lod}
       onSelect={select}
       onMode={changeMode}
       onDraft={setDraft}
