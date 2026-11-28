@@ -347,6 +347,7 @@ Phase 2 build rulings (parent, 2026-11-28):
   (2) "Blocked by SH02" needs the blocking shot's folder name, and no event carries it yet. Slice 1 shows "Blocked by the previous shot" or "Waiting for slot". Chains arrive in a later slice, which supplies the name.
   (3) `card.generate` needs `shot.model_id ?? defaults.videoModel`. Onboarding (ModelsStep) sets the default, and the e2e sets it with `settings.update`. Generating with no model resolved stays a refusal.
   Cost if wrong: low.
+- Q-1-121 [B] (parent, before wave 11, scope of the Q-1-27 flag removal by 1.36) 1.36 removes: the `thinPath` check in `App.tsx` (the screen router always renders; the 1.05 placeholder goes away); the `KINE_DEV_FLAGS` read in `apps/desktop/src/engine/index.ts`; the env merge in `packages/core/src/queries/app-snapshot.ts`; `flagOn`/`THIN_PATH_FLAG` in `renderer/store/app-snapshot.ts` (+ its test, and the re-export line in `store/index.ts`); every `KINE_DEV_FLAGS`/`thinPath` string in `apps/desktop/e2e/**`, `packages/core/src/**/*.test.ts` and `turbo.json` `globalPassThroughEnv`. It keeps the generic `boot.devFlags: string[]` and `settings.dev.flags`, which stay empty and are the mechanism for later slices' flags (PLAN rule). The 1.36 Owns line is extended to all of these files. `turbo.json` is a hot file: this single-task wave is its only editor. Cost if wrong: low.
 
 Parent rulings on former open questions (2026-11-28):
 
