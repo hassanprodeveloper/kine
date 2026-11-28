@@ -3,6 +3,30 @@
 # Output: ${KINE_FFMPEG_PREFIX:-$KINE_SPIKE_OUT/ffmpeg/darwin-<x64|arm64>} (relocatable: @rpath + @loader_path/../lib)
 set -euo pipefail
 
+# Relocatability check (Q-1-68): every Mach-O in bin/ and lib/ may link only @rpath/@loader_path/@executable_path,
+# /usr/lib and /System. Anything else (Homebrew /usr/local/opt, /opt/homebrew, X11) fails the build.
+# Usage: build-mac.sh --check <prefix>
+check_relocatable() {
+  local prefix="$1" bad=0 checked=0 f line out
+  [ -x "$prefix/bin/ffmpeg" ] || { echo "NOT CHECKED: $prefix/bin/ffmpeg is missing (wrong prefix?)" >&2; return 1; }
+  for f in "$prefix"/bin/* "$prefix"/lib/*.dylib; do
+    [ -f "$f" ] && [ ! -L "$f" ] || continue
+    file "$f" | grep -q 'Mach-O' || continue
+    out="$(otool -L "$f")" || { echo "otool failed on $f" >&2; return 1; }
+    checked=$((checked + 1))
+    while IFS= read -r line; do
+      case "$line" in
+        @rpath/*|@loader_path/*|@executable_path/*|/usr/lib/*|/System/*) ;;
+        *) echo "NOT RELOCATABLE: $f links $line" >&2; bad=1 ;;
+      esac
+    done < <(printf '%s\n' "$out" | tail -n +2 | awk '{print $1}')
+  done
+  [ "$checked" -gt 0 ] || { echo "NOT CHECKED: no Mach-O files found under $prefix/bin or $prefix/lib" >&2; return 1; }
+  [ "$bad" = 0 ] || return 1
+  echo "relocatable: $checked Mach-O files under $prefix/bin and $prefix/lib link only @rpath/@loader_path, /usr/lib, /System"
+}
+if [ "${1:-}" = "--check" ]; then check_relocatable "${2:?usage: $0 --check <prefix>}"; exit $?; fi
+
 FFMPEG_VERSION=9.1
 FFMPEG_URL="https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz"
 FFMPEG_SHA256=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
@@ -72,12 +96,22 @@ fi
 rm -rf "$WORK/ffmpeg"; mkdir -p "$WORK/ffmpeg"
 tar -xJf "$SRC/ffmpeg-${FFMPEG_VERSION}.tar.xz" -C "$WORK/ffmpeg" --strip-components=1
 rm -rf "$PREFIX"
+# Q-1-68: the CI runner has Homebrew libxcb/X11/xz installed and `configure` autodetects them, which makes the
+# bundle non-relocatable. `./configure --help` of the pinned FFmpeg 9.1 source says:
+#   --disable-autodetect     disable automatically detected external libraries [no]
+# so autodetection is turned off first, then the libraries we need (all in /usr/lib or /System) are enabled again:
+# zlib (libz in /usr/lib) and the VideoToolbox system framework (the proxy/export encoder; AudioToolbox is not
+# needed, the native `aac` encoder is used, Q-1-97 (6)). iconv is left off: `--enable-iconv` after `--disable-autodetect` failed to link on macOS
+# (undefined _iconv_open, no -liconv), and Kine needs no subtitle charset conversion. Explicit --enable-<lib> after --disable-autodetect is the documented pairing.
 CONFIGURE=(./configure --prefix="$PREFIX" --arch="$ARCH" --cc="clang -arch $ARCH"
-  --enable-shared --disable-static --enable-videotoolbox --disable-doc --disable-debug
+  --enable-shared --disable-static --disable-autodetect --enable-zlib
+  --enable-videotoolbox --disable-doc --disable-debug
   --install-name-dir=@rpath --extra-ldexeflags=-Wl,-rpath,@loader_path/../lib
   "${CONF_EXTRA[@]}")
 ( cd "$WORK/ffmpeg" && "${CONFIGURE[@]}" && make -j"$JOBS" && make install )
 END=$(date +%s)
+
+check_relocatable "$PREFIX"
 
 FF="$PREFIX/bin/ffmpeg"
 "$FF" -hide_banner -buildconf > "$PREFIX/buildconf.txt"

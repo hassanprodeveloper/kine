@@ -92,4 +92,16 @@ describe('NodeProcessRunner', () => {
   it('rejects when the binary does not exist', async () => {
     await expect(new NodeProcessRunner().spawn('/no/such/binary-kine', [], {})).rejects.toThrow();
   });
+
+  it('calls onSpawn once with the child pid, and ignores a throwing hook', async () => {
+    const pids: number[] = [];
+    const r = await new NodeProcessRunner().spawn(process.execPath, ['-e', '0'], { onSpawn: (pid) => void pids.push(pid) });
+    expect(pids).toEqual([r.pid]);
+    const r2 = await new NodeProcessRunner().spawn(process.execPath, ['-e', '0'], {
+      onSpawn: () => {
+        throw new Error('denied');
+      },
+    });
+    expect(r2.code).toBe(0);
+  });
 });

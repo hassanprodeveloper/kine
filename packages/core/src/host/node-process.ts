@@ -63,6 +63,13 @@ export class NodeProcessRunner implements ProcessRunner {
         stderr += c;
         opts.onStderr?.(c);
       });
+      if (child.pid !== undefined && opts.onSpawn) {
+        try {
+          opts.onSpawn(child.pid);
+        } catch {
+          // a failing hook (e.g. priority change denied) must not fail the spawn
+        }
+      }
       child.stdin.on('error', () => undefined); // child may exit before reading stdin
       child.on('error', (err) => {
         if (settled) return;
