@@ -9,3 +9,4 @@ export { Panel, type PanelProps } from './Panel';
 export { SectionHeader, type SectionHeaderProps } from './SectionHeader';
 export { TextArea, type TextAreaProps } from './TextArea';
 export { Tooltip, type TooltipProps } from './Tooltip';
+export { ICON } from './icon';
