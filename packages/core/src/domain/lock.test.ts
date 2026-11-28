@@ -1,6 +1,6 @@
 // Look lock rules (04 §7, W14): exhaustive over (locked?, usage, take state).
 import { describe, expect, it } from 'vitest';
-import { canLock, canUnlock, lockedUseMessage, type LockTake } from './lock';
+import { canLock, canUnlock, lockedSheetMessage, lockedUseMessage, type LockTake } from './lock';
 
 const take = (over: Partial<LockTake> = {}): LockTake => ({ status: 'ready', outputAssetId: 'as', cardLookId: 'L', deleted: false, ...over });
 const err = (r: ReturnType<typeof canLock>) => (r.ok ? undefined : r.error);
@@ -33,8 +33,15 @@ describe('canUnlock (W14)', () => {
   it('names the reason and the next step', () => {
     expect(err(canUnlock({ shots: 2, scenes: 0 }))?.message).toMatch(/2 shots.*another look/);
     expect(err(canUnlock({ shots: 1, scenes: 0 }))?.message).toMatch(/1 shot\b/);
-    expect(err(canUnlock({ shots: 0, scenes: 1 }))?.message).toMatch(/1 approved scene\b.*keep the look/);
-    expect(err(canUnlock({ shots: 1, scenes: 2 }))?.message).toMatch(/1 shot and 2 approved scenes/);
+    expect(err(canUnlock({ shots: 0, scenes: 1 }))?.message).toMatch(/1 approved scene\b.*add a new variant/);
+    expect(err(canUnlock({ shots: 1, scenes: 2 }))?.message).toMatch(/1 shot and 2 approved scenes.*add a new variant/);
+  });
+});
+
+describe('lockedSheetMessage', () => {
+  it('suggests unlocking only when nothing uses the look, otherwise a new variant', () => {
+    expect(lockedSheetMessage({ shots: 0, scenes: 0 })).toBe('Unlock or edit the look to create a new one');
+    expect(lockedSheetMessage({ shots: 1, scenes: 2 })).toBe('The look is locked and used by 1 shot and 2 approved scenes. Add a new variant to change the sheet.');
   });
 });
 

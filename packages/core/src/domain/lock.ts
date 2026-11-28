@@ -44,6 +44,12 @@ export function canLock(look: LockLook, take: LockTake | undefined): LockVerdict
 /** Unlock only when no shot and no approved scene uses the look (04 §7, W14). */
 export function canUnlock(use: LookUse): LockVerdict {
   if (use.shots === 0 && use.scenes === 0) return { ok: true };
-  const next = use.shots > 0 ? 'Switch the shots to another look first.' : 'Approved scenes keep the look they were approved with.';
+  const next = use.scenes > 0 ? 'Approved scenes keep their look, so add a new variant to change the sheet.' : 'Switch the shots to another look first.';
   return fail('locked', `The look is used by ${lockedUseMessage(use)}. ${next}`);
+}
+
+/** Message for `sheet.generate`/`sheet.upload` on a locked look: unlock only helps while nothing uses it. */
+export function lockedSheetMessage(use: LookUse): string {
+  if (use.shots === 0 && use.scenes === 0) return 'Unlock or edit the look to create a new one';
+  return `The look is locked and used by ${lockedUseMessage(use)}. Add a new variant to change the sheet.`;
 }

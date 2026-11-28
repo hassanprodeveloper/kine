@@ -205,12 +205,12 @@ describe('look.lock', () => {
     const sql = r.open.db.sqlite;
     sql.exec("INSERT INTO scene (id,order_key,folder_name) VALUES ('sc','a0','S001_x')");
     sql.prepare('INSERT INTO scene_subject (scene_id,subject_id,look_id) VALUES (?,?,?)').run('sc', c.subjectId, c.lookId);
-    // Not approved: a live link does not hold the lock.
     sql.exec("UPDATE scene SET approved_at = 9 WHERE id = 'sc'");
     const res = await r.call('look.lock', { action: 'unlock', lookId: c.lookId });
     expect(code(res)).toBe('locked');
-    expect(message(res)).toMatch(/1 approved scene/);
+    expect(message(res)).toMatch(/1 approved scene.*add a new variant/);
     expect(rows(r, 'SELECT locked_sheet_asset_id AS a FROM look')[0]).toEqual({ a: t.assetId });
+    // Not approved: a live link does not hold the lock.
     sql.exec("UPDATE scene SET approved_at = NULL WHERE id = 'sc'");
     expect(await r.ok('look.lock', { action: 'unlock', lookId: c.lookId })).toEqual({ lookId: c.lookId, locked: false });
   });

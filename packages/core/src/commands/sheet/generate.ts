@@ -2,6 +2,8 @@
 // attempt (`waiting`) and the events commit in one transaction; the committed `attempt.updated` starts the tracker as for
 // shots (Q-1-40) and Seedream's sync path finishes it (Q-2-47, 2.05). `n` is 1 per call (DL-16).
 import { SheetGeneratePayloadSchema, SheetGenerateResultSchema, SubjectFieldsSchema, type ModelManifest, type SubjectKind } from '@kine/schema';
+import { lockedSheetMessage } from '../../domain/lock';
+import { lookUse } from '../../domain/subjects';
 import { createTakes } from '../../domain/generate-takes';
 import { parseStyleBlock, styleBlockText } from '../../domain/style';
 import { kineError } from '../../errors';
@@ -87,7 +89,7 @@ export const command = defineCommand({
     const project = openUnlockedProject(ctx);
     return project.tx((tx) => {
       const look = loadLook(tx.sqlite, payload.lookId, ctx.now);
-      if (look.locked_sheet_asset_id !== null) throw kineError('locked', 'Unlock or edit the look to create a new one', { at: ctx.now });
+      if (look.locked_sheet_asset_id !== null) throw kineError('locked', lockedSheetMessage(lookUse(tx, payload.lookId)), { at: ctx.now });
       const card = tx.sqlite.prepare("SELECT id, take_count FROM card WHERE look_id = ? AND kind = 'sheet' AND deleted_at IS NULL").get(payload.lookId) as
         | { id: string; take_count: number }
         | undefined;

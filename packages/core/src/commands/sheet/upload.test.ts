@@ -263,6 +263,22 @@ describe('sheet.upload', () => {
     expect(r.rpcCalls).toEqual([]);
   });
 
+  it('a locked look that a shot uses names the shot and suggests a new variant', async () => {
+    const r = await boot();
+    const c = await prop(r);
+    const assetId = ulid();
+    const sql = r.open.db.sqlite;
+    sql.prepare("INSERT INTO asset (id, kind, role, rel_path, state, origin, created_at) VALUES (?, 'image', 'sheet', 'sheets/props/lamp/default/sheet_v09.png', 'ready', 'generated', 1)").run(assetId);
+    sql.prepare('UPDATE look SET locked_sheet_asset_id = ?, locked_at = 1 WHERE id = ?').run(assetId, c.lookId);
+    sql.exec("INSERT INTO scene (id,order_key,folder_name) VALUES ('sc','a0','S001_x')");
+    sql.prepare("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES ('sh', 'sc', 'a0', 'SH01', 5, '{}')").run();
+    sql.prepare("INSERT INTO shot_look (shot_id,subject_id,look_id) VALUES ('sh',?,?)").run(c.subjectId, c.lookId);
+    const res = await r.call('sheet.upload', { lookId: c.lookId });
+    expect(code(res)).toBe('locked');
+    expect(!res.ok && res.error.message).toBe('The look is locked and used by 1 shot. Add a new variant to change the sheet.');
+    expect(r.rpcCalls).toEqual([]);
+  });
+
   it('an unknown look is invalid_request', async () => {
     const r = await boot();
     expect(code(await r.call('sheet.upload', { lookId: ulid() }))).toBe('invalid_request');

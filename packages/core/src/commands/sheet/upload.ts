@@ -6,11 +6,14 @@ import { closeSync, constants, fsyncSync, mkdirSync, openSync, readSync, renameS
 import { extname, isAbsolute } from 'node:path';
 import { SheetUploadPayloadSchema, SheetUploadResultSchema, type SubjectKind } from '@kine/schema';
 import { ulid } from 'ulid';
+import { lockedSheetMessage } from '../../domain/lock';
+import { lookUse } from '../../domain/subjects';
 import { KineErrorException, kineError } from '../../errors';
 import type { ProbeInfo } from '../../storage/download';
 import { resolveInside } from '../../storage/paths';
 import { ensureSheetFolder, nextSheetVersion, sheetFolderRel, sheetRelPath } from '../../storage/sheet-path';
 import { defineCommand } from '../define';
+import type { ProjectTx } from '../../project/hooks';
 import { openUnlockedProject } from '../script/paste';
 
 /** 10 §6: `.png`, `.jpg`, `.webp`; `jpeg` is the same format as `jpg` and is stored as `jpg` (Q-2-14). */
@@ -58,15 +61,15 @@ export const command = defineCommand({
   async handle(ctx, { lookId }) {
     const open = openUnlockedProject(ctx);
     const bad = (message: string) => kineError('invalid_request', message, { at: ctx.now });
-    const lockedError = () => kineError('locked', 'Unlock or edit the look to create a new one', { at: ctx.now });
-    const readLook = (tx: { sqlite: typeof open.db.sqlite }): LookRow => {
+    const lockedError = (message: string) => kineError('locked', message, { at: ctx.now });
+    const readLook = (tx: ProjectTx): LookRow => {
       const row = tx.sqlite
         .prepare(
           'SELECT l.slug AS look_slug, s.slug AS subject_slug, s.kind AS kind, l.locked_sheet_asset_id AS locked FROM look l JOIN subject s ON s.id = l.subject_id WHERE l.id = ? AND s.deleted_at IS NULL',
         )
         .get(lookId) as LookRow | undefined;
       if (row === undefined) throw bad(`unknown look ${lookId}`);
-      if (row.locked !== null) throw lockedError(); // Q-2-19
+      if (row.locked !== null) throw lockedError(lockedSheetMessage(lookUse(tx, lookId))); // Q-2-19
       return row;
     };
     open.tx((tx) => void readLook(tx));
