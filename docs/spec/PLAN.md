@@ -9,7 +9,7 @@ Slice 10 (editor) is v1.1 and not planned here.
 | **0 — Foundation ∥ Spikes** | Unit **F** = tasks 1.01–1.05 (✅ verified 2026-11-27, `docs/verification/slice-F.md`) (monorepo, CI, schema/core bases, secure Electron shell) and unit **S** = spikes S1–S3 (✅ verified 2026-11-28, `docs/verification/slice-S.md`; live runs NOT RUN per DL-26/Q-S-17, see PL-4, PL-11), built at the same time | 2 planners, then builders | Both verified and merged to `main` |
 | **1 — Plan everything** | One `kine-planner` per unit in parallel: `1` (1.06–1.36), `2`, `3`, `B` (B.00), `4`–`9`; then the Group B ownership matrix (✅ planned 2026-11-28: `docs/plans/slice-1…9.md`, `slice-B.md`, `group-B.md`; decisions DL-27…DL-37). One batched round of human questions | Parent + planners (`kine-plan-all`) | All plans committed on `main`, no OPEN questions |
 | **2 — Build** | 1 → 2 → 3 → B.00 → **Group B (4 ∥ 5 ∥ 6 ∥ 7 ∥ 8, DL-23)** → 9; parallel waves inside each; each unit refreshes its plan first | Builders in temporary worktrees, reviewers, verifier | Each unit verified and merged |
-| **3 — Studio** | Unit **H** = Home Studio ([16-studio.md](16-studio.md), DL-40…DL-46): standalone image/video generation from Home with Claude enhancement and live history; projects move to the sidebar. Planned by one `kine-planner` (unit `H`), built and verified like any unit | Planner, builders, reviewers, verifier | `docs/verification/slice-H.md` PASS, merged |
+| **3 — Studio** | *Superseded by the redesign (DL-57): home generation is built as slice S5 of `docs/redesign/PLAN.final.md`, after the canvas rework and remaining canvas features.* Unit **H** = Home Studio ([16-studio.md](16-studio.md), DL-40…DL-46): standalone image/video generation from Home with Claude enhancement and live history; projects move to the sidebar. Planned by one `kine-planner` (unit `H`), built and verified like any unit | Planner, builders, reviewers, verifier | `docs/verification/slice-H.md` PASS, merged |
 
 
 ## Rules
@@ -143,15 +143,15 @@ Onboarding (CLI check, BytePlus key, default models) → new project → paste s
 | 1.21 | Backend-agnostic step runner | `core/llm/runner.ts`, `core/llm/steps/`, `core/llm/backends/fake/` | Capability matching per [08](08-llm-backends.md#llm-backend-layer); runner does llm_run rows, zod validation, retry once, node states; no vendor code outside `backends/` (dep-cruiser rule) | unit with `FakeBackend` | `feat(core): run llm steps through backend interface` |
 | 1.21b | `claude-cli` backend | `core/llm/backends/claude-cli/*` | Flag set + env rules from [08](08-llm-backends.md) (strip API-key env, session UUID, stream-json); `continue` via `--resume`; passes conformance suite | conformance suite with fake claude (ok, invalid→ok, signed out, limit, timeout) | `feat(core): add claude code cli backend` |
 | 1.22 | `script.extract` (scenes) → scenes node | `core/llm/steps/script-extract.ts`, `schema/llm/script-extract.ts` | Approve → scenes node (preparing→working→ready); missing fields flagged; `context/film.md` v1 written | unit + fake claude | `feat: extract scenes from approved script` |
-| 1.23 | Scenes node UI | `desk/renderer/nodes/ScenesNode.tsx` | Edit/add/remove/reorder (fractional keys), approve; virtualized list | Playwright | `feat(desktop): edit and approve scene list` |
-| 1.24 | Create videos → shots sub-canvas | `core/commands/scene/*`, `desk/renderer/canvas/SceneCanvas.tsx` | Shots node per scene (node-first); manual shot with prompt + duration | Playwright | `feat: open scene shots canvas with manual shot` |
+| 1.23 | Scenes node UI | `desk/renderer/nodes/ScenesNode.tsx` | *Superseded by `docs/redesign/PLAN.final.md` S2-T09, S2-T11a, S2-T11b: each scene is approved on its own in the scene review panel (W17–W19, DL-53); no list approval.* Edit/add/remove/reorder (fractional keys), approve; virtualized list | Playwright | `feat(desktop): edit and approve scene list` |
+| 1.24 | *Superseded by `docs/redesign/PLAN.final.md` S2-T04b, S2-T12, S2-T14: Generate videos → one Shots node per scene on the root canvas (W20, W22, DL-52, DL-55); no shots sub-canvas.* Create videos → shots sub-canvas | `core/commands/scene/*`, `desk/renderer/canvas/SceneCanvas.tsx` | Shots node per scene (node-first); manual shot with prompt + duration | Playwright | `feat: open scene shots canvas with manual shot` |
 | 1.25 | card.generate → take/attempt/job | `core/commands/card/*`, `core/domain/attempt.ts` | Rows committed before submit; attempt `waiting` | unit transitions | `feat(core): create takes and attempts for generation` |
 | 1.26 | Seedance adapter submit | `core/providers/byteplus/seedance.ts` | Payload golden JSON for text-only shot; job saved with idem_key before HTTP | contract tests | `feat(core): submit seedance 2.5 jobs` |
 | 1.27 | Limiter + BytePlus poller | `core/tracker/*` | Concurrency per account tier; adaptive interval; coalesced updates | unit fake clock | `feat(core): poll byteplus jobs adaptively` |
 | 1.28 | Atomic download | `core/storage/download.ts` | `.part` → verify → rename; asset ready; retry | unit with MockAgent | `feat(core): download results atomically` |
 | 1.29 | ffmpeg runner + proxy + poster | `core/media/ffmpeg.ts`, `core/media/proxy.ts`, `apps/desktop/resources/ffmpeg/*` | Proxy + poster for take; bounded queue | integration with lavfi test media | `feat(core): create proxies and posters` |
 | 1.30 | `app-media://` with Range | `desk/main/media-protocol.ts` | 206 seeks; 404/403 rules; no paths leaked | unit (handler) + e2e video seek | `feat(desktop): serve media by id with range support` |
-| 1.31 | Shot card UI | `desk/renderer/nodes/ShotCardNode.tsx` | Badge from attempt state; elapsed; poster; hover plays proxy muted; ≤4 players | Playwright | `feat(desktop): show shot card status and preview` |
+| 1.31 | *Superseded by `docs/redesign/PLAN.final.md` S2-T15: video card in the Shots strip (W22, W24).* Shot card UI | `desk/renderer/nodes/ShotCardNode.tsx` | Badge from attempt state; elapsed; poster; hover plays proxy muted; ≤4 players | Playwright | `feat(desktop): show shot card status and preview` |
 | 1.32 | Minimal detail overlay | `desk/renderer/overlay/*` | Large player, prompt, model, timing, provider job id, Reveal | Playwright | `feat(desktop): add take detail overlay` |
 | 1.33 | Errors + Retry + restart resume | `core/tracker/recover.ts`, `core/providers/byteplus/errors.ts` | Card failed with reason; Retry new attempt; relaunch resumes polling; submitting→unknown (manual confirm) | unit + e2e kill engine mid-job | `feat: retry failed generations and resume after restart` |
 | 1.34 | Seeded perf project + perf CI (baseline) | `tooling/seed/*`, `apps/desktop/e2e/perf/*` | 2-hour seed generated; 500-node canvas pan FPS & single-card re-render measured; budgets from [13](13-ui.md) enforced as warnings | CI perf job | `test(perf): add seeded two-hour project and canvas budget` |
@@ -197,12 +197,12 @@ Critical chain: 1.01 → 1.04 → 1.17 → 1.19 → 1.20 → 1.22 → 1.23 → 1
 | 2.01 | Extract subjects | `core/llm/steps/script-extract.ts`, `schema/llm/*` | Characters/props/locations with fields; missing flagged; nothing invented | unit fake claude | `feat: extract characters props and locations` |
 | 2.02 | Subjects & looks domain | `core/commands/subject/*`, migration | CRUD subject/look; soft delete blocked when used | unit | `feat(core): add subjects and looks` |
 | 2.03 | Sheet nodes on canvas | `desk/renderer/nodes/SheetNode.tsx` | One node per subject; looks list; fields form | Playwright | `feat(desktop): show sheet nodes` |
-| 2.04 | Style node | `core/commands/style/*`, `desk/renderer/nodes/StyleNode.tsx` | Style block saved; scene override; injected by formatter | unit formatter | `feat: add project style block` |
+| 2.04 | *Superseded by `docs/redesign/PLAN.final.md` S2-T02: there is no Style node (W1, DL-51); style data and commands kept, editing Unspecified (owner): U25/Q2.* Style node | `core/commands/style/*`, `desk/renderer/nodes/StyleNode.tsx` | Style block saved; scene override; injected by formatter | unit formatter | `feat: add project style block` |
 | 2.05 | Seedream 5.5 adapter (sync) | `core/providers/byteplus/seedream.ts`, `models/seedream-5-5.ts` | Sync job path through limiter; b64/url saved atomically | contract tests | `feat(core): generate images with seedream 5.5` |
-| 2.06 | sheet.generate (three-view template) | `core/llm/templates/sheet.ts`, `core/commands/sheet/*` | Character 3-view, prop multi-angle, location wide prompts; editable prompt | unit | `feat: generate character prop and location sheets` |
+| 2.06 | sheet.generate (three-view template) | `core/llm/templates/sheet.ts`, `core/commands/sheet/*` | Claude writes the sheet prompt from name, description, refs and skills; editable before Generate sheet (W12, DL-54; `docs/redesign/PLAN.final.md` S4-T03). | unit | `feat: generate character prop and location sheets` |
 | 2.07 | sheet.upload | `core/commands/sheet/*` | File copied into `sheets/...`; asset + take | unit | `feat: upload existing sheet images` |
 | 2.08 | Lock look + derived look | `core/domain/lock.ts` | Lock rules per [04](04-state-machines.md#look-sheet-lock) | unit | `feat(core): lock looks and derive new looks` |
-| 2.09 | Panel crops | `core/media/crops.ts`, `desk/renderer/sheets/CropEditor.tsx` | Default thirds; user adjust; saved in `panel_crops_json` | unit | `feat: crop sheet panels` |
+| 2.09 | Panel crops | `core/media/crops.ts`, `desk/renderer/sheets/CropEditor.tsx` | Default thirds; user adjust; saved in `panel_crops_json`. *Redesign: crops may stay engine-only for provider refs; a crop UI is not in the design (W10). Unspecified (owner): U10/Q7.* | unit | `feat: crop sheet panels` |
 | 2.10 | BytePlus AK/SK credential + signer | `core/providers/byteplus/signer.ts`, settings UI | Signed control-plane call works; keys in vault | contract tests (signature golden) | `feat(core): sign byteplus control plane requests` |
 | 2.11 | Identity registration | `core/providers/byteplus/assets.ts`, `core/commands/identity/*` | "Register for Seedance" → group/asset → poll `Active` → `identity` row; failures surfaced | contract + unit | `feat: register locked looks in byteplus asset library` |
 | 2.12 | Auto-attach refs to shots | `core/domain/refs.ts`, `core/commands/shot/*` | `shot_look` picks look; Seedance payload uses `asset://` for registered looks | contract golden | `feat: auto-attach locked looks to shots` |
@@ -242,16 +242,15 @@ Critical chain: 1.01 → 1.04 → 1.17 → 1.19 → 1.20 → 1.22 → 1.23 → 1
 | 3.10 | Connectivity monitor + offline pause | `core/connectivity/*`, banner | Confirmed offline pauses polls/submits/downloads; resumes after stable 5 s | unit fake net + e2e | `feat: pause and resume on connectivity loss` |
 | 3.11 | Provider pause/resume (quota/auth) | `core/tracker/provider-state.ts` | Quota/auth pause that provider only; Resume re-tests key | unit | `feat: pause provider on quota or auth errors` |
 | 3.12 | Unknown-submit reconcile | `core/tracker/reconcile.ts` | Heuristic auto-match or user confirm UI | unit with list fixtures | `feat: reconcile unconfirmed submits` |
-| 3.13 | Frame samples + Claude draft review | `core/media/frames.ts`, `core/llm/steps/draft-review.ts` | Review on demand; auto only in autopilot (DL-10); flag on card | unit | `feat: review drafts with claude` |
+| 3.13 | Frame samples + Claude draft review | `core/media/frames.ts`, `core/llm/steps/draft-review.ts` | Review on demand only (W21, DL-50); flag on card | unit | `feat: review drafts with claude` |
 | 3.14 | Revise after reject | `core/llm/steps/revise.ts` | Reason → revised ShotSpec → reroll | unit | `feat: revise prompt from rejection reason` |
-| 3.15 | Claude pre-flight check | `core/llm/steps/preflight-check.ts` | "Check" button + autopilot only | unit | `feat: add claude preflight check` |
-| 3.16 | Scene autopilot | `core/autopilot.ts` | split → prompts → drafts, persisted stages, resume | unit + e2e | `feat: run scene autopilot` |
-| 3.17 | Resume buttons + home paused state | `core/commands/project/*`, home UI | Project/scene Resume from first unfinished card | unit | `feat: resume project and scene work` |
+| 3.15 | Claude pre-flight check | `core/llm/steps/preflight-check.ts` | "Check" button, on demand only (W21, DL-50) | unit | `feat: add claude preflight check` |
+| 3.17 | Resume buttons + home paused state | `core/commands/project/*`, home UI | Project/scene Resume from first unfinished card. *Redesign: engine resume stays; UI placement Unspecified (owner): U19 (home is generation, DL-57).* | unit | `feat: resume project and scene work` |
 | 3.18 | Notifications as events | `core/events/notify.ts`, main notifier | "Drafts ready" OS notification | unit | `feat: notify when drafts are ready` |
 | 3.19 | Spend log | `core/spend.ts`, overlay, scene/project totals | Only provider-reported usage | unit | `feat: show provider-reported usage` |
 | 3.20 | Full detail overlay | overlay | All PRD fields/actions incl. errors, Retry as is / Submit with changes | Playwright | `feat(desktop): complete detail overlay` |
 | 3.21 | Perf budgets enforced | `apps/desktop/e2e/perf/*` | 100 in-flight simulated; budgets fail CI | perf CI | `test(perf): enforce generation tracking budgets` |
-| 3.22 | Slice e2e | `e2e/shot-planning.spec.ts` | Autopilot to drafts, finalize, approve; offline mid-run | e2e | `test(e2e): cover shot planning` |
+| 3.22 | Slice e2e | `e2e/shot-planning.spec.ts` | Generate drafts, finalize, approve; offline mid-run | e2e | `test(e2e): cover shot planning` |
 
 **Waves** (parallel within a wave, max 3 builders; [parallel-work](../process/parallel-work.md)). `kine-slice-plan` verifies disjoint **Owns** per wave.
 
@@ -260,7 +259,7 @@ Critical chain: 1.01 → 1.04 → 1.17 → 1.19 → 1.20 → 1.22 → 1.23 → 1
 | 1 | 3.01, 3.02, 3.04, 3.07, 3.09, 3.10, 3.18, 3.19 | 3.09 owns app.db `provider_settings` change; ShotSpec contract (3.01) lands here for wave 2 |
 | 2 | 3.03, 3.05, 3.06, 3.11, 3.12, 3.13 | 3.06 owns take strip/compare; overlay shell untouched until 3.20 |
 | 3 | 3.08, 3.14, 3.15, 3.20 |  |
-| 4 | 3.16, 3.17, 3.21 |  |
+| 4 | 3.17, 3.21 | 3.16 (scene autopilot) removed: no autopilot (W21, DL-50) |
 | 5 | 3.22 | Slice e2e |
 
 **Phase 1 refinements (2026-11-28).** `docs/plans/slice-3.md` is authoritative (new wave 0). Splits: 3.04 → 3.04a/3.04b, 3.20 → 3.20a/3.20b. New rows:
@@ -347,11 +346,11 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 
 | ID | Goal | Files | Acceptance | Test | Commit |
 |---|---|---|---|---|---|
-| 6.01 | Keyframe cards (start/end) | `core/commands/card/*`, `ShotCardNode` | Generate/approve start (and optional end) with image model | unit | `feat: generate shot keyframes` |
+| 6.01 | *Held by `docs/redesign/PLAN.final.md`: keyframes Unspecified (owner): U2/Q1.* Keyframe cards (start/end) | `core/commands/card/*`, `ShotCardNode` | Generate/approve start (and optional end) with image model | unit | `feat: generate shot keyframes` |
 | 6.02 | First/last frame roles | adapters | Seedance first/last frame payloads; rules (ratio adaptive) | contract golden | `feat: send keyframes as first and last frames` |
 | 6.03 | Last-frame capture | `core/media/frames.ts` | `return_last_frame` where supported else ffmpeg | unit | `feat: capture last frame of takes` |
 | 6.04 | Strict chaining | `core/domain/chain.ts`, scheduler | Blocked until previous final approved (DL-09) | unit | `feat: chain shots on approved finals` |
-| 6.05 | Use last frame as next start + stale chain | take commands, UI | Action + warning | unit + Playwright | `feat: reuse last frame and flag stale chains` |
+| 6.05 | *Held by `docs/redesign/PLAN.final.md`: Unspecified (owner): U3; chaining stays (6.04, W23).* Use last frame as next start + stale chain | take commands, UI | Action + warning | unit + Playwright | `feat: reuse last frame and flag stale chains` |
 | 6.06 | Slice e2e | `e2e/continuity.spec.ts` | | e2e | `test(e2e): cover keyframes and chaining` |
 
 **Waves** inside Group B: see the combined table in § Group B (6.02 runs in G3 there).
@@ -439,7 +438,7 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 
 ## Phase 3 — Studio (unit H)
 
-Starts after Phase 2 (every unit through slice 9 verified, DL-46). Spec: [16-studio.md](16-studio.md). Plan file `docs/plans/slice-H.md`, branch `slice/H-studio`. Reuses the tracker, adapters, manifests, formatter, LLM runner, overlay and media pipeline built in Phase 2.
+*Superseded by the redesign (DL-57): home generation is built as slice S5 of `docs/redesign/PLAN.final.md`, not after Phase 2.* Spec: [16-studio.md](16-studio.md). Plan file `docs/plans/slice-H.md`, branch `slice/H-studio`. Reuses the tracker, adapters, manifests, formatter, LLM runner, overlay and media pipeline built in Phase 2.
 
 | ID | Goal | Files | Acceptance | Test | Commit |
 |---|---|---|---|---|---|
@@ -510,7 +509,7 @@ Starts after Phase 2 (every unit through slice 9 verified, DL-46). Spec: [16-stu
 | PL-23 | Engine diagnostics: modules (tracker, downloader, journal) keep local scrubbed error counters; add an `EngineContext.diagnose` / logger port with 12 §5 redaction (Q-1-82) and route them there. |
 | PL-24 | Release CI rebuilds FFmpeg from source per mac job (slow); add a cache step once the cache action version is researched (kine-researcher). |
 | PL-25 | Release builds accept Chromium's `--remote-debugging-port` switch (fuses don't cover it; 12 §4 silent). Consider a main-process check rejecting `remote-debugging-*` switches in packaged builds (spec change). |
-| PL-26 | `scene.approved_at` (02) has no spec text saying what sets it; `scenes.approve` approves the node only (04 §7). Decide whether per-scene approval exists (spec change) — found in 1.23 review. |
+| PL-26 | `scene.approved_at` (02) has no spec text saying what sets it; `scenes.approve` approves the node only (04 §7). Decide whether per-scene approval exists (spec change) — found in 1.23 review. **Closed:** per-scene approval exists (W17–W19, DL-53), built by `docs/redesign/PLAN.final.md` S2-T09. |
 | PL-27 | Scene folder numbers: `scene.create` uses max(living)+1, so deleting the highest scene reuses its number while its folder may still exist on disk (10 §3). Track a high-water mark — found in 1.23 review. |
 | PL-28 | The `@kine/core` unit suite is POSIX-only (shell-script fake claude, POSIX signals, pid-lock tests). On Windows CI only the media integration tests and the Windows e2e run (Q-1-117). Port the fakes (node `.mjs`, platform-aware signal asserts) and add a Windows core-test job. |
 | PL-29 | Slice-1 offline e2e asserts only "no failure while the fake server is down, completion after restore"; the offline banner assertion is deferred to 3.22 (connectivity monitor 3.10) — 1.36 brief B ruling. |
