@@ -140,7 +140,7 @@ describe('approve -> extraction (FakeBackend)', () => {
     expect(rows.map((r) => r.est_duration_sec)).toEqual([30, 30, 30]);
     expect(rows.map((r) => r.order_key)).toEqual([...rows.map((r) => r.order_key as string)].sort());
     expect(created).toEqual(rows.map((r) => r.id));
-    expect(q("SELECT name FROM sqlite_master WHERE name = 'dialogue_line'")).toEqual([]); // Q-1-17a: 2.02 creates it
+    expect(q('SELECT id FROM dialogue_line')).toEqual([]); // the table exists since 0001 (2.02); 2.01 inserts the rows
 
     const film = readFileSync(join(project.root, 'context/film.md'), 'utf8');
     expect(film).toContain('S002 INT. ROOM 2 - DAY: Scene 2 happens.');

@@ -5,7 +5,14 @@ import type { SnapshotContributor } from '../project-snapshot';
 export const contributor: SnapshotContributor = {
   key: 'nodes',
   read(db): NodeSnapshot[] {
-    const rows = db.sqlite.prepare("SELECT * FROM node WHERE canvas = 'root' ORDER BY created_at, id").all();
+    // The sheet node of a soft-deleted subject stays in the DB but leaves the canvas (Q-2-69).
+    const rows = db.sqlite
+      .prepare(
+        `SELECT n.* FROM node n WHERE n.canvas = 'root'
+         AND NOT (n.type = 'sheet' AND EXISTS (SELECT 1 FROM subject s WHERE s.id = n.ref_id AND s.deleted_at IS NOT NULL))
+         ORDER BY n.created_at, n.id`,
+      )
+      .all();
     return rows.map((raw) => {
       const r = NodeRowSchema.parse(raw);
       return {

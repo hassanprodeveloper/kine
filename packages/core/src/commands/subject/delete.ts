@@ -1,0 +1,32 @@
+// subject.delete (03 §3, Q-2-13): soft delete. Rejected with `locked` ("Used by N shots") while any `shot_look` row
+// references the subject; otherwise sets `deleted_at` and emits `subject.removed` and `node.removed` for the sheet node (Q-2-69). Folders are never deleted (10 §1).
+import { SubjectDeletePayloadSchema, SubjectDeleteResultSchema } from '@kine/schema';
+import { subjectUsage } from '../../domain/subjects';
+import { kineError } from '../../errors';
+import { defineCommand } from '../define';
+import { openUnlockedProject } from '../script/paste';
+
+export const command = defineCommand({
+  type: 'subject.delete',
+  payload: SubjectDeletePayloadSchema,
+  result: SubjectDeleteResultSchema,
+  stream: 'project',
+  handle(ctx, { subjectId }) {
+    const open = openUnlockedProject(ctx);
+    return open.tx((tx) => {
+      const subject = tx.sqlite.prepare('SELECT node_id FROM subject WHERE id = ? AND deleted_at IS NULL').get(subjectId) as { node_id: string } | undefined;
+      if (subject === undefined) {
+        throw kineError('invalid_request', `unknown subject ${subjectId}`, { at: ctx.now });
+      }
+      const used = subjectUsage(tx, subjectId);
+      if (used > 0) throw kineError('locked', `Used by ${used} ${used === 1 ? 'shot' : 'shots'}`, { at: ctx.now });
+      tx.sqlite.prepare('UPDATE subject SET deleted_at = ? WHERE id = ?').run(ctx.now, subjectId);
+      // Soft delete deletes no rows; the sheet node leaves the canvas through `node.removed` (Q-2-69).
+      open.events.emit([{ type: 'subject.removed', entityId: subjectId, data: {} }, { type: 'node.removed', entityId: subject.node_id, data: {} }], {
+        ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
+        clientId: ctx.client.id,
+      });
+      return { subjectId };
+    });
+  },
+});

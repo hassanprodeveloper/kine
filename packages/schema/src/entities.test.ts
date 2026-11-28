@@ -8,6 +8,14 @@ import {
   PROJECT_ROW_SCHEMAS,
   ProjectRowSchema,
   SceneRowSchema,
+  SubjectRowSchema,
+  LookRowSchema,
+  IdentityRowSchema,
+  SceneSubjectRowSchema,
+  ShotLookRowSchema,
+  DialogueLineRowSchema,
+  SubjectFieldsSchema,
+  IDENTITY_STATUSES,
   ShotRowSchema,
   TakeRowSchema,
 } from "./entities";
@@ -36,10 +44,11 @@ describe("jsonColumn", () => {
 });
 
 describe("row schemas", () => {
-  it("covers exactly the Q-1-17 tables", () => {
+  it("covers exactly the Q-1-17 tables plus the six slice-2 tables (R-P1, Q-2-39)", () => {
     expect(Object.keys(PROJECT_ROW_SCHEMAS)).toEqual([
       "project", "node", "script_version", "scene", "shot", "card", "take", "attempt", "job", "asset",
       "llm_run", "event", "command_log", "film_context_rev", "lesson", "kv",
+      "subject", "look", "identity", "scene_subject", "shot_look", "dialogue_line",
     ]);
   });
 
@@ -139,14 +148,14 @@ describe("project contracts", () => {
     expect(querySchemas["project.snapshot"]).toBeDefined();
   });
   it("registers the nodes and scenes snapshot sections", () => {
-    expect(Object.keys(snapshotSectionSchemas).sort()).toEqual(["nodes", "scenes"]);
+    expect(Object.keys(snapshotSectionSchemas).sort()).toEqual(["attempts", "cards", "identities", "looks", "nodes", "scenes", "subjects", "takes"]);
   });
   it("project.snapshot result = base + sections, strict", () => {
     const project = {
       id: "p", name: "n", slug: "n", schema_version: 1, settings: {}, style: {},
       script_locked_version_id: null, paused_reason: null, created_at: 1, updated_at: 1,
     };
-    const ok = { project, lastSeq: 0, nodes: [], scenes: [] };
+    const ok = { project, lastSeq: 0, nodes: [], scenes: [], subjects: [], looks: [], identities: [], cards: [], takes: [], attempts: [] };
     expect(projectSnapshotSchema().safeParse(ok).success).toBe(true);
     expect(projectSnapshotSchema().safeParse({ ...ok, nodes: undefined }).success).toBe(false);
     expect(projectSnapshotSchema().safeParse({ ...ok, extra: 1 }).success).toBe(false);
@@ -156,5 +165,55 @@ describe("project contracts", () => {
     const p = commandSchemas["project.create"]!.payload;
     expect(p.safeParse({ name: "  Film  " }).data).toEqual({ name: "Film" });
     expect(p.safeParse({ name: "   " }).success).toBe(false);
+  });
+});
+
+describe("slice-2 row schemas (02 §3)", () => {
+  const field = { value: "Ali", source: "script", missing: false };
+  const subject = {
+    id: "s1", kind: "character", name: "Ali", slug: "ali", fields_json: JSON.stringify({ role: field }), node_id: "n1", deleted_at: null,
+  };
+  const look = {
+    id: "l1", subject_id: "s1", name: "default", slug: "default", description: "", locked_sheet_asset_id: null, locked_at: null,
+    voice_ref_asset_id: null, derived_from_look_id: null, panel_crops_json: null,
+  };
+  const identity = {
+    id: "i1", look_id: "l1", provider: "byteplus", kind: "byteplus_asset", external_id: null, external_group_id: null,
+    status: "pending", source_asset_id: "a1", error_json: null, created_at: 1, updated_at: 1,
+  };
+
+  it("subject: fields_json is {value, source, missing} per field", () => {
+    expect(SubjectRowSchema.parse(subject).fields_json["role"]).toEqual(field);
+    expect(SubjectRowSchema.parse({ ...subject, deleted_at: 5 }).deleted_at).toBe(5);
+    expect(SubjectRowSchema.safeParse({ ...subject, kind: "vehicle" }).success).toBe(false);
+    expect(SubjectRowSchema.safeParse({ ...subject, fields_json: '{"role":{"value":1,"source":"script","missing":false}}' }).success).toBe(false);
+    expect(SubjectRowSchema.safeParse({ ...subject, fields_json: '{"role":{"value":null,"source":"model","missing":true}}' }).success).toBe(false);
+    expect(SubjectFieldsSchema.safeParse({ role: { value: null, source: "script", missing: true } }).success).toBe(true);
+  });
+
+  it("look: panel_crops_json nullable and validated", () => {
+    expect(LookRowSchema.parse(look).panel_crops_json).toBeNull();
+    const crops = { front: { x: 0, y: 0, w: 0.33, h: 1 }, back: { x: 0.33, y: 0, w: 0.33, h: 1 }, headshot: { x: 0.66, y: 0, w: 0.34, h: 1 } };
+    expect(LookRowSchema.parse({ ...look, panel_crops_json: JSON.stringify(crops) }).panel_crops_json).toEqual(crops);
+    expect(LookRowSchema.safeParse({ ...look, panel_crops_json: '{"front":1}' }).success).toBe(false);
+    expect(Object.keys(LookRowSchema.shape)).toContain("voice_ref_asset_id");
+  });
+
+  it("identity: enums and error_json", () => {
+    expect(IDENTITY_STATUSES).toEqual(["pending", "processing", "active", "failed"]);
+    expect(IdentityRowSchema.parse(identity).status).toBe("pending");
+    expect(IdentityRowSchema.safeParse({ ...identity, provider: "runway" }).success).toBe(false);
+    expect(IdentityRowSchema.safeParse({ ...identity, kind: "kling_asset" }).success).toBe(false);
+    expect(IdentityRowSchema.safeParse({ ...identity, status: "done" }).success).toBe(false);
+    const err = '{"code":"timeout","message":"m","retryable":true,"at":1}';
+    expect(IdentityRowSchema.parse({ ...identity, error_json: err }).error_json?.code).toBe("timeout");
+  });
+
+  it("scene_subject, shot_look, dialogue_line", () => {
+    expect(SceneSubjectRowSchema.parse({ scene_id: "a", subject_id: "b" })).toEqual({ scene_id: "a", subject_id: "b" });
+    expect(ShotLookRowSchema.parse({ shot_id: "a", subject_id: "b", look_id: "c" })).toEqual({ shot_id: "a", subject_id: "b", look_id: "c" });
+    const line = { id: "d", scene_id: "a", shot_id: null, speaker_subject_id: "b", order_key: "a0", text: "Hi", parenthetical: null };
+    expect(DialogueLineRowSchema.parse(line)).toEqual(line);
+    expect(DialogueLineRowSchema.safeParse({ ...line, speaker_subject_id: null }).success).toBe(false);
   });
 });

@@ -12,3 +12,5 @@ export * from "./attempt";
 export * from "./scene";
 export * from "./shot";
 export * from "./media";
+export * from "./subject";
+export * from "./sheet";

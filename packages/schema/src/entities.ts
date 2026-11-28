@@ -1,4 +1,4 @@
-// Row schemas for every `project.db` table created by migration 0000 (02 §3, Q-1-17).
+// Row schemas for every `project.db` table created by migrations 0000 and 0001 (02 §3, Q-1-17, Q-2-39).
 // A row schema describes one database row as better-sqlite3 returns it (column names as in 02);
 // every `*_json` column is validated on read: the output holds the parsed value.
 import * as z from "zod";
@@ -7,6 +7,8 @@ import { ATTEMPT_STATES, PAUSE_REASONS } from "./events/attempt";
 import { ASSET_STATES } from "./events/asset";
 import { NODE_APPROVALS, NODE_STATES, NODE_TYPES } from "./events/node";
 import { SHOT_STATES } from "./events/shot";
+import { SUBJECT_KINDS } from "./llm/script-extract";
+import { PanelCropsSchema } from "./panel-crops";
 
 // ---- helpers -------------------------------------------------------------------------------
 
@@ -57,6 +59,14 @@ export const ASSET_ROLES = [
 export const ASSET_ORIGINS = ["generated", "imported", "derived"] as const;
 export const FILM_CONTEXT_SOURCES = ["llm", "user"] as const;
 export const LESSON_STATUSES = ["proposed", "approved", "dismissed"] as const;
+/** `subject.kind` (the value list is declared by the extraction contract). */
+export type SubjectKind = (typeof SUBJECT_KINDS)[number];
+/** `identity.provider` / `identity.kind` / `identity.status` (02 §3 identity). */
+export const IDENTITY_PROVIDERS = ["byteplus", "kling"] as const;
+export const IDENTITY_KINDS = ["byteplus_asset", "kling_element"] as const;
+export const IDENTITY_STATUSES = ["pending", "processing", "active", "failed"] as const;
+/** The text fields extraction fills for every subject kind (08 §7 "script.extract fields"). */
+export const SUBJECT_FIELD_KEYS = ["role", "ageRange", "look", "personality", "voiceDescription"] as const;
 
 // ---- JSON column shapes --------------------------------------------------------------------
 
@@ -95,6 +105,18 @@ export const AutopilotSchema = z.strictObject({
   status: z.string(),
   updatedAt: ms,
 });
+
+/** One subject field (02 §3 subject): `value` null = not in the script; `source` says who wrote it. */
+export const SubjectFieldSchema = z.strictObject({
+  value: z.string().nullable(),
+  source: z.enum(["script", "user"]),
+  missing: z.boolean(),
+});
+export type SubjectField = z.output<typeof SubjectFieldSchema>;
+
+/** `subject.fields_json`: `{role, ageRange, look, personality, voiceDescription, …}`, each a {@link SubjectFieldSchema}. */
+export const SubjectFieldsSchema = z.record(z.string(), SubjectFieldSchema);
+export type SubjectFields = z.output<typeof SubjectFieldsSchema>;
 
 const SkillsJsonSchema = z.array(z.looseObject({}));
 
@@ -305,6 +327,63 @@ export const LessonRowSchema = z.strictObject({
 });
 export type LessonRow = z.output<typeof LessonRowSchema>;
 
+export const SubjectRowSchema = z.strictObject({
+  id,
+  kind: z.enum(SUBJECT_KINDS),
+  name: z.string(),
+  slug: z.string(),
+  fields_json: jsonColumn(SubjectFieldsSchema),
+  node_id: id,
+  deleted_at: ms.nullable(),
+});
+export type SubjectRow = z.output<typeof SubjectRowSchema>;
+
+export const LookRowSchema = z.strictObject({
+  id,
+  subject_id: id,
+  name: z.string(),
+  slug: z.string(),
+  description: z.string(),
+  locked_sheet_asset_id: z.string().nullable(),
+  locked_at: ms.nullable(),
+  voice_ref_asset_id: z.string().nullable(),
+  derived_from_look_id: z.string().nullable(),
+  panel_crops_json: jsonColumn(PanelCropsSchema).nullable(),
+});
+export type LookRow = z.output<typeof LookRowSchema>;
+
+export const IdentityRowSchema = z.strictObject({
+  id,
+  look_id: id,
+  provider: z.enum(IDENTITY_PROVIDERS),
+  kind: z.enum(IDENTITY_KINDS),
+  external_id: z.string().nullable(),
+  external_group_id: z.string().nullable(),
+  status: z.enum(IDENTITY_STATUSES),
+  source_asset_id: id,
+  error_json: jsonColumn(KineErrorSchema).nullable(),
+  created_at: ms,
+  updated_at: ms,
+});
+export type IdentityRow = z.output<typeof IdentityRowSchema>;
+
+export const SceneSubjectRowSchema = z.strictObject({ scene_id: id, subject_id: id });
+export type SceneSubjectRow = z.output<typeof SceneSubjectRowSchema>;
+
+export const ShotLookRowSchema = z.strictObject({ shot_id: id, subject_id: id, look_id: id });
+export type ShotLookRow = z.output<typeof ShotLookRowSchema>;
+
+export const DialogueLineRowSchema = z.strictObject({
+  id,
+  scene_id: id,
+  shot_id: z.string().nullable(),
+  speaker_subject_id: id,
+  order_key: z.string(),
+  text: z.string(),
+  parenthetical: z.string().nullable(),
+});
+export type DialogueLineRow = z.output<typeof DialogueLineRowSchema>;
+
 export const EventRowSchema = z.strictObject({
   seq: z.number().int().positive(),
   ts: ms,
@@ -345,4 +424,11 @@ export const PROJECT_ROW_SCHEMAS = {
   film_context_rev: FilmContextRevRowSchema,
   lesson: LessonRowSchema,
   kv: KvRowSchema,
+  // Slice 2 (migration 0001, R-P1, R-P1a)
+  subject: SubjectRowSchema,
+  look: LookRowSchema,
+  identity: IdentityRowSchema,
+  scene_subject: SceneSubjectRowSchema,
+  shot_look: ShotLookRowSchema,
+  dialogue_line: DialogueLineRowSchema,
 } as const;

@@ -1,5 +1,5 @@
 // project.create/open/close, projects.list and project.snapshot through the real engine (Task 1.17).
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { ulid } from 'ulid';
@@ -29,6 +29,8 @@ interface Rig {
 }
 
 const migrations = resolve(__dirname, '../../../../../migrations');
+/** `schema_version` mirrors the migration count (02 §3, Q-2-43): read from the journal, never a literal. */
+const migrationCount = (JSON.parse(readFileSync(join(migrations, 'project', 'meta', '_journal.json'), 'utf8')) as { entries: unknown[] }).entries.length;
 let dir: string;
 const engines: Engine[] = [];
 beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'kine-cmd-'))));
@@ -117,7 +119,7 @@ describe('project lifecycle over the engine', () => {
     expect(list2.projects[0]!.lastOpenedAt).toBe(7777);
 
     const snap = await r.ok<Record<string, unknown>>('query', 'project.snapshot', {}, `project:${created.id}`);
-    expect(snap).toMatchObject({ project: { id: created.id, name: 'Test Film', slug: 'test-film', schema_version: 1 }, lastSeq: 1, nodes: [expect.objectContaining({ type: 'script', idem_key: 'script', state: 'ready', canvas: 'root' })], scenes: [] });
+    expect(snap).toMatchObject({ project: { id: created.id, name: 'Test Film', slug: 'test-film', schema_version: migrationCount }, lastSeq: 1, nodes: [expect.objectContaining({ type: 'script', idem_key: 'script', state: 'ready', canvas: 'root' })], scenes: [], subjects: [], looks: [], identities: [], cards: [], takes: [], attempts: [] });
 
     expect(await r.ok('command', 'project.close', { id: created.id })).toEqual({ id: created.id });
     expect(existsSync(join(created.absPath, LOCK_REL))).toBe(false);

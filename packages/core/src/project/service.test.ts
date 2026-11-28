@@ -15,6 +15,8 @@ import { LOCK_REL } from './lock';
 import { createProjectService, type ProjectService } from './service';
 
 const migrations = resolve(__dirname, '../../../../migrations');
+/** `schema_version` mirrors the migration count (02 §3, Q-2-43): read from the journal, never a literal. */
+const migrationCount = (JSON.parse(readFileSync(join(migrations, 'project', 'meta', '_journal.json'), 'utf8')) as { entries: unknown[] }).entries.length;
 let dir: string;
 let appDb: AppDb;
 let clock: number;
@@ -88,7 +90,7 @@ describe('create', () => {
     const db = openSqlite(join(p.absPath, 'project.db'));
     const row = db.prepare('SELECT * FROM project').get() as Record<string, unknown>;
     db.close();
-    expect(row).toMatchObject({ id: p.id, name: 'My Film', slug: 'my-film', schema_version: 1, settings_json: '{}', created_at: clock });
+    expect(row).toMatchObject({ id: p.id, name: 'My Film', slug: 'my-film', schema_version: migrationCount, settings_json: '{}', created_at: clock });
 
     const reg = appDb.sqlite.prepare('SELECT * FROM projects WHERE id = ?').get(p.id);
     expect(reg).toMatchObject({ id: p.id, name: 'My Film', abs_path: p.absPath, last_opened_at: null, missing: 0 });

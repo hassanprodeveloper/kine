@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -39,10 +39,17 @@ const expected: Record<string, string[]> = {
   film_context_rev: ['id', 'rel_path', 'source', 'created_at'],
   lesson: ['id', 'take_id', 'text', 'status'],
   kv: ['key', 'value_json'],
+  // Migration 0001 (slice 2, R-P1, R-P1a), 02 §3.
+  subject: ['id', 'kind', 'name', 'slug', 'fields_json', 'node_id', 'deleted_at'],
+  look: ['id', 'subject_id', 'name', 'slug', 'description', 'locked_sheet_asset_id', 'locked_at', 'voice_ref_asset_id', 'derived_from_look_id', 'panel_crops_json'],
+  identity: ['id', 'look_id', 'provider', 'kind', 'external_id', 'external_group_id', 'status', 'source_asset_id', 'error_json', 'created_at', 'updated_at'],
+  scene_subject: ['scene_id', 'subject_id'],
+  shot_look: ['shot_id', 'subject_id', 'look_id'],
+  dialogue_line: ['id', 'scene_id', 'shot_id', 'speaker_subject_id', 'order_key', 'text', 'parenthetical'],
 };
 
-describe('project migration 0000 (Q-1-17)', () => {
-  it('creates every slice-1 table with every column, and nothing else', () => {
+describe('project migrations 0000 + 0001 (Q-1-17, R-P1)', () => {
+  it('creates every table with every column, and nothing else', () => {
     for (const [t, cols] of Object.entries(expected)) expect(columns(t), t).toEqual(cols);
     const names = (db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE '\\_\\_%' ESCAPE '\\' AND name <> 'sqlite_sequence'").all() as { name: string }[]).map((r) => r.name).sort();
     expect(names).toEqual(Object.keys(expected).sort());
@@ -56,7 +63,7 @@ describe('project migration 0000 (Q-1-17)', () => {
   });
 
   it('does not create the later-slice tables (Q-1-17, Q-1-17a)', () => {
-    for (const t of ['dialogue_line', 'scene_subject', 'shot_look', 'subject', 'look', 'identity', 'idea', 'export_job', 'skill_use', 'project_skill_version']) {
+    for (const t of ['idea', 'export_job', 'skill_use', 'project_skill_version']) {
       expect(db.prepare('SELECT 1 FROM sqlite_master WHERE name = ?').get(t), t).toBeUndefined();
     }
   });
@@ -159,8 +166,11 @@ describe('project migration 0000 (Q-1-17)', () => {
   });
 
   it('the committed migration SQL declares exactly the tables, columns and indexes the database has', () => {
-    const file = readdirSync(folder).find((n) => /^0000_.*\.sql$/.test(n))!;
-    const sql = readFileSync(join(folder, file), 'utf8');
+    const sql = readdirSync(folder)
+      .filter((n) => /^\d{4}_.*\.sql$/.test(n))
+      .sort()
+      .map((n) => readFileSync(join(folder, n), 'utf8'))
+      .join('\n');
     const declared: Record<string, string[]> = {};
     for (const m of sql.matchAll(/CREATE TABLE `(\w+)` \(([\s\S]*?)\n\);/g)) {
       declared[m[1]!] = [...m[2]!.matchAll(/^\t`(\w+)`/gm)].map((c) => c[1]!);
@@ -170,5 +180,77 @@ describe('project migration 0000 (Q-1-17)', () => {
     const real = (db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND sql IS NOT NULL").all() as { name: string }[]).map((r) => r.name).sort();
     expect(idx).toEqual(real);
     // Regenerating with no diff is checked with `pnpm --filter @kine/core db:generate:project` (see the report).
+  });
+});
+
+describe('migration 0001 on a 0000 fixture database (02 §7, Q-2-43)', () => {
+  const journal = JSON.parse(readFileSync(join(folder, 'meta', '_journal.json'), 'utf8')) as { entries: { tag: string }[] };
+
+  it('keeps slice-1 rows, adds the six tables, and the new JSON columns validate', () => {
+    // A database at the previous version: the committed 0000 alone, with a slice-1 project in it.
+    const old = join(dir, 'migrations-v0');
+    mkdirSync(join(old, 'meta'), { recursive: true });
+    const first = journal.entries[0]!.tag;
+    copyFileSync(join(folder, `${first}.sql`), join(old, `${first}.sql`));
+    writeFileSync(join(old, 'meta', '_journal.json'), JSON.stringify({ ...journal, entries: [journal.entries[0]] }));
+    const file = join(dir, 'old.db');
+    const prev = openSqlite(file);
+    expect(runMigrations(prev, old)).toMatchObject({ from: 0, to: 1 });
+    prev.exec(`INSERT INTO project (id,name,slug,schema_version,created_at,updated_at) VALUES ('p','n','n',1,1,1);
+      INSERT INTO scene (id,order_key,folder_name) VALUES ('s1','a0','S001_x');
+      INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES ('h1','s1','a0','SH01',5,'{}');
+      INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n1','shots','root','shots:s1','ready','none',1,1);`);
+    expect(prev.prepare("SELECT 1 FROM sqlite_master WHERE name = 'subject'").get()).toBeUndefined();
+
+    expect(runMigrations(prev, folder, { backup: { file, keep: 2 } })).toMatchObject({ from: 1, to: journal.entries.length, readOnly: false });
+    expect(readdirSync(dir)).toContain('old.db.bak-v1');
+    expect(prev.prepare('SELECT COUNT(*) AS c FROM shot').get()).toEqual({ c: 1 });
+    for (const t of ['subject', 'look', 'identity', 'scene_subject', 'shot_look', 'dialogue_line']) {
+      expect(prev.prepare('SELECT 1 FROM sqlite_master WHERE name = ?').get(t), t).toBeDefined();
+    }
+
+    const crops = JSON.stringify({ front: { x: 0, y: 0, w: 0.3, h: 1 }, back: { x: 0.3, y: 0, w: 0.3, h: 1 }, headshot: { x: 0.6, y: 0, w: 0.4, h: 1 } });
+    const field = JSON.stringify({ role: { value: null, source: 'script', missing: true } });
+    prev.exec(`INSERT INTO subject (id,kind,name,slug,fields_json,node_id) VALUES ('u1','character','Ali','ali','${field}','n1');
+      INSERT INTO look (id,subject_id,name,slug,panel_crops_json) VALUES ('l1','u1','default','default','${crops}');
+      INSERT INTO identity (id,look_id,provider,kind,status,source_asset_id,error_json,created_at,updated_at)
+        VALUES ('i1','l1','byteplus','byteplus_asset','failed','a1','{"code":"timeout","message":"m","retryable":true,"at":1}',1,1);
+      INSERT INTO scene_subject (scene_id,subject_id) VALUES ('s1','u1');
+      INSERT INTO shot_look (shot_id,subject_id,look_id) VALUES ('h1','u1','l1');
+      INSERT INTO dialogue_line (id,scene_id,speaker_subject_id,order_key,text) VALUES ('d1','s1','u1','a0','Hi');`);
+    for (const t of ['subject', 'look', 'identity', 'scene_subject', 'shot_look', 'dialogue_line'] as const) {
+      const rows = prev.prepare(`SELECT * FROM ${t}`).all();
+      expect(rows, t).toHaveLength(1);
+      expect(() => PROJECT_ROW_SCHEMAS[t].parse(rows[0]), t).not.toThrow();
+    }
+    expect(PROJECT_ROW_SCHEMAS.look.parse(prev.prepare('SELECT * FROM look').get()).panel_crops_json?.headshot.w).toBe(0.4);
+    prev.close();
+  });
+
+  it('identity is unique per (look, provider, kind); enums and foreign keys are enforced', () => {
+    db.exec(`INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n','sheet','root','sheet:u','ready','none',1,1);
+      INSERT INTO subject (id,kind,name,slug,node_id) VALUES ('u','prop','Lamp','lamp','n');
+      INSERT INTO look (id,subject_id,name,slug) VALUES ('l','u','default','default');`);
+    const ins = (id: string, provider: string, kind: string) =>
+      db.prepare("INSERT INTO identity (id,look_id,provider,kind,status,source_asset_id,created_at,updated_at) VALUES (?,'l',?,?,'pending','a',1,1)").run(id, provider, kind);
+    ins('i1', 'byteplus', 'byteplus_asset');
+    expect(() => ins('i2', 'byteplus', 'byteplus_asset')).toThrow(/UNIQUE/);
+    ins('i3', 'kling', 'kling_element');
+    expect(() => ins('i4', 'runway', 'byteplus_asset')).toThrow(/CHECK/);
+    expect(() => db.prepare("INSERT INTO subject (id,kind,name,slug,node_id) VALUES ('x','vehicle','a','a','n')").run()).toThrow(/CHECK/);
+    expect(() => db.prepare("INSERT INTO look (id,subject_id,name,slug) VALUES ('y','nope','a','a')").run()).toThrow(/FOREIGN KEY/);
+    expect(() => db.prepare("INSERT INTO dialogue_line (id,scene_id,speaker_subject_id,order_key,text) VALUES ('d','nope','u','a','t')").run()).toThrow(/FOREIGN KEY/);
+    expect(() => db.prepare("INSERT INTO dialogue_line (id,scene_id,speaker_subject_id,order_key,text) VALUES ('d','s',NULL,'a','t')").run()).toThrow(/NOT NULL|FOREIGN KEY/);
+  });
+
+  it('deleting a scene removes its scene_subject and dialogue_line rows (scene.delete keeps working)', () => {
+    db.exec(`INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n','sheet','root','sheet:u','ready','none',1,1);
+      INSERT INTO subject (id,kind,name,slug,node_id) VALUES ('u','character','Ali','ali','n');
+      INSERT INTO scene (id,order_key,folder_name) VALUES ('s','a0','S001_x');
+      INSERT INTO scene_subject (scene_id,subject_id) VALUES ('s','u');
+      INSERT INTO dialogue_line (id,scene_id,speaker_subject_id,order_key,text) VALUES ('d','s','u','a0','Hi');`);
+    db.prepare("DELETE FROM scene WHERE id = 's'").run();
+    expect(db.prepare('SELECT COUNT(*) AS c FROM scene_subject').get()).toEqual({ c: 0 });
+    expect(db.prepare('SELECT COUNT(*) AS c FROM dialogue_line').get()).toEqual({ c: 0 });
   });
 });

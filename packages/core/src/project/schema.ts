@@ -1,13 +1,14 @@
 // project.db tables created by migration 0000 (02 §3 + §5, Q-1-17). This file is the only project.db
 // schema owner (R-P1): `drizzle-kit generate --config drizzle.project.config.ts` turns it into migrations/project.
-// Not created in slice 1: dialogue_line, scene_subject, shot_look, subject, look, identity (2.02), idea (8.01),
-// export_job, skill_use, project_skill_version (B.00).
+// Migration 0001 (slice 2, R-P1, R-P1a): subject, look, identity, scene_subject, shot_look, dialogue_line.
+// Not created yet: idea (8.01), export_job, skill_use, project_skill_version (B.00).
 import { sql, type SQL } from 'drizzle-orm';
 import {
   check,
   index,
   integer,
   numeric,
+  primaryKey,
   real,
   sqliteTable,
   text,
@@ -23,6 +24,9 @@ import {
   ATTEMPT_TRIGGERS,
   CARD_KINDS,
   FILM_CONTEXT_SOURCES,
+  IDENTITY_KINDS,
+  IDENTITY_PROVIDERS,
+  IDENTITY_STATUSES,
   JOB_MODES,
   LESSON_STATUSES,
   NODE_APPROVALS,
@@ -31,6 +35,7 @@ import {
   PAUSE_REASONS,
   SCRIPT_SOURCES,
   SHOT_STATES,
+  SUBJECT_KINDS,
   TAKE_KINDS,
 } from '@kine/schema';
 
@@ -358,4 +363,108 @@ export const lesson = sqliteTable(
 export const kv = sqliteTable('kv', {
   key: text('key').primaryKey(),
   valueJson: text('value_json').notNull(),
+});
+
+// ---- slice 2 (migration 0001) -------------------------------------------------------------------------------------
+
+export const subject = sqliteTable(
+  'subject',
+  {
+    id: text('id').primaryKey(),
+    kind: text('kind').notNull(),
+    name: text('name').notNull(),
+    /** Fixed at creation (folder name, 10 §1). */
+    slug: text('slug').notNull(),
+    fieldsJson: text('fields_json').notNull().default('{}'),
+    /** The subject's `sheet` node (Q-2-44). */
+    nodeId: text('node_id').notNull(),
+    /** Soft delete; blocked while a shot uses the subject (Q-2-13). */
+    deletedAt: integer('deleted_at'),
+  },
+  (t) => [oneOf('subject_kind_check', t.kind, SUBJECT_KINDS)],
+);
+
+export const look = sqliteTable('look', {
+  id: text('id').primaryKey(),
+  subjectId: text('subject_id')
+    .notNull()
+    .references(() => subject.id),
+  name: text('name').notNull(),
+  slug: text('slug').notNull(),
+  description: text('description').notNull().default(''),
+  /** Non-null = locked. */
+  lockedSheetAssetId: text('locked_sheet_asset_id').references(() => asset.id),
+  lockedAt: integer('locked_at'),
+  /** Characters only (slice 5). */
+  voiceRefAssetId: text('voice_ref_asset_id'),
+  derivedFromLookId: text('derived_from_look_id'),
+  panelCropsJson: text('panel_crops_json'),
+});
+
+export const identity = sqliteTable(
+  'identity',
+  {
+    id: text('id').primaryKey(),
+    lookId: text('look_id')
+      .notNull()
+      .references(() => look.id),
+    provider: text('provider').notNull(),
+    kind: text('kind').notNull(),
+    externalId: text('external_id'),
+    externalGroupId: text('external_group_id'),
+    status: text('status').notNull(),
+    sourceAssetId: text('source_asset_id').notNull(),
+    errorJson: text('error_json'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    oneOf('identity_provider_check', t.provider, IDENTITY_PROVIDERS),
+    oneOf('identity_kind_check', t.kind, IDENTITY_KINDS),
+    oneOf('identity_status_check', t.status, IDENTITY_STATUSES),
+    uniqueIndex('identity_look_provider_kind_uq').on(t.lookId, t.provider, t.kind),
+  ],
+);
+
+export const sceneSubject = sqliteTable(
+  'scene_subject',
+  {
+    sceneId: text('scene_id')
+      .notNull()
+      .references(() => scene.id, { onDelete: 'cascade' }),
+    subjectId: text('subject_id')
+      .notNull()
+      .references(() => subject.id),
+  },
+  (t) => [primaryKey({ columns: [t.sceneId, t.subjectId] })],
+);
+
+export const shotLook = sqliteTable(
+  'shot_look',
+  {
+    shotId: text('shot_id')
+      .notNull()
+      .references(() => shot.id, { onDelete: 'cascade' }),
+    subjectId: text('subject_id')
+      .notNull()
+      .references(() => subject.id),
+    lookId: text('look_id')
+      .notNull()
+      .references(() => look.id),
+  },
+  (t) => [primaryKey({ columns: [t.shotId, t.subjectId] })],
+);
+
+export const dialogueLine = sqliteTable('dialogue_line', {
+  id: text('id').primaryKey(),
+  sceneId: text('scene_id')
+    .notNull()
+    .references(() => scene.id, { onDelete: 'cascade' }),
+  shotId: text('shot_id').references(() => shot.id, { onDelete: 'cascade' }),
+  speakerSubjectId: text('speaker_subject_id')
+    .notNull()
+    .references(() => subject.id),
+  orderKey: text('order_key').notNull(),
+  text: text('text').notNull(),
+  parenthetical: text('parenthetical'),
 });
