@@ -35,6 +35,10 @@ export const AppSettingsSchemas = {
   "onboarding.completedAt": z.number().nullable().default(null),
   "dev.flags": z.record(z.string(), z.boolean()).default({}),
   "tracker.latencyEwma": LatencyEwmaSchema.default({}),
+  /** ModelArk project the asset library lives in; same on create and get (05 §8 "Scope"). Default UNVERIFIED (Q-2-67). */
+  "provider.byteplus.assetProjectName": z.string().min(1).default("default"),
+  /** `CreateAsset` rate tier: 3 / 120 / 300 per minute (R-P4, production-observed 2026-11-28; Q-2-67). */
+  "provider.byteplus.assetTier": z.enum(["entry", "advanced", "premium"]).default("entry"),
 } as const;
 
 export type AppSettingsKey = keyof typeof AppSettingsSchemas;

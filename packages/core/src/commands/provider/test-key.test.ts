@@ -5,6 +5,7 @@ import { errors, MockAgent } from 'undici';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openAppDb, type AppDb } from '../../app/db';
 import { createCredentialsRepo, type CredentialsRepo } from '../../app/credentials';
+import { createSettingsRepo } from '../../app/settings';
 import { KineErrorException } from '../../errors';
 import { EventLog } from '../../events/log';
 import { MemoryEventStore } from '../../events/memory-store';
@@ -39,6 +40,7 @@ function ctx(): Parameters<typeof command.handle>[0] {
     credentials: repo,
     appEvents: log,
     appDb: db,
+    settings: createSettingsRepo(db),
   };
   const engine = { get: (k: string) => services[k] } as unknown as EngineContext;
   return { client: { id: 'c', permissions: ['*'] }, commandId: 'cmd-1', now: NOW, engine };
@@ -148,6 +150,24 @@ describe('provider.testKey kind: access_key (Q-2-53)', () => {
     expect(repo.get('byteplus', 'secret_key')).toMatchObject({ status: 'valid', testedAt: NOW });
     expect(repo.get('byteplus', 'api_key')).toMatchObject({ status: 'untested', testedAt: null });
     expect(seen).toEqual([]);
+  });
+
+  it('tests access with the ProjectName app setting (default, then a changed value)', async () => {
+    const bodies: unknown[] = [];
+    const capture = () =>
+      control().reply(200, (o) => {
+        bodies.push(JSON.parse(String(o.body)));
+        return { Result: {} };
+      });
+    capture();
+    await command.handle(ctx(), access);
+    createSettingsRepo(db).set('provider.byteplus.assetProjectName', 'proj-z');
+    capture();
+    await command.handle(ctx(), access);
+    expect(bodies).toEqual([
+      { Filter: { GroupType: 'AIGC' }, ProjectName: 'default' },
+      { Filter: { GroupType: 'AIGC' }, ProjectName: 'proj-z' },
+    ]);
   });
 
   it('403 -> invalid with reason permission_denied on both rows', async () => {

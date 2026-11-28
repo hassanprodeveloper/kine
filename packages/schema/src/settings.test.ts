@@ -10,6 +10,14 @@ describe("AppSettings", () => {
     expect(s["tracker.latencyEwma"]).toEqual({});
     expect(s["onboarding.completedAt"]).toBeNull();
   });
+  it("defaults the BytePlus asset-library keys (Q-2-67)", () => {
+    const s = AppSettingsSchema.parse({});
+    expect(s["provider.byteplus.assetProjectName"]).toBe("default");
+    expect(s["provider.byteplus.assetTier"]).toBe("entry");
+    expect(AppSettingsSchemas["provider.byteplus.assetTier"].parse("premium")).toBe("premium");
+    expect(() => AppSettingsSchemas["provider.byteplus.assetTier"].parse("free")).toThrow();
+    expect(() => AppSettingsSchemas["provider.byteplus.assetProjectName"].parse("")).toThrow();
+  });
   it("has no inheritAuthEnv (DL-28)", () => {
     expect(Object.keys(ClaudeCliSettingsSchema.shape)).not.toContain("inheritAuthEnv");
   });

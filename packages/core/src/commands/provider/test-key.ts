@@ -76,7 +76,9 @@ async function testAccessKey(
   const { engine } = ctx;
   const noPair = () => repo.get(BYTEPLUS_PROVIDER, 'access_key') === null || repo.get(BYTEPLUS_PROVIDER, 'secret_key') === null;
   if (noPair()) throw kineError('auth_invalid', 'Save both the Access Key and the Secret Key first', scope);
-  const result = await engine.get('byteplusControlPlane').testAccess();
+  // ProjectName is the app setting, the same one registration uses (05 §8 "Scope", Q-2-75).
+  const projectName = engine.get('settings').get('provider.byteplus.assetProjectName');
+  const result = await engine.get('byteplusControlPlane').testAccess({ projectName });
   if (result.status === 'no_key') throw kineError('auth_invalid', 'Save both the Access Key and the Secret Key first', scope);
   const status = result.status;
   engine.get('appDb').sqlite.transaction(() => {
