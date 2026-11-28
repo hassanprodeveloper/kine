@@ -4,6 +4,8 @@
 // 1.33 adds the task routes and scenario controls. Point the app at it with
 // KINE_TEST_BYTEPLUS_BASE_URL=http://127.0.0.1:<port>/api/v3 (honoured only in KINE_TEST_MODE builds, Q-1-26).
 import http from 'node:http';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 // Valid keys: `test-valid`, and `test-valid-<anything>` (a key of 12+ characters is the only kind that has a last4, Q-1-76).
 export const VALID_KEY = 'test-valid';
@@ -43,7 +45,9 @@ export function createFakeProvider() {
 }
 
 // Run directly: listen on an OS-assigned port and announce it for the harness.
-if (import.meta.url === `file://${process.argv[1]}`) {
+// `file://${argv[1]}` is wrong on Windows (`file://D:\\...` vs `file:///D:/...`), so compare real file URLs.
+const isMain = process.argv[1] !== undefined && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+if (isMain) {
   const server = createFakeProvider();
   server.listen(0, '127.0.0.1', () => {
     const addr = server.address();

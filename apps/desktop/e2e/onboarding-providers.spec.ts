@@ -21,16 +21,20 @@ let dataDir: string;
 let root: string;
 
 test.beforeAll(async () => {
-  provider = spawn(process.execPath, [FAKE_PROVIDER], { stdio: ['ignore', 'pipe', 'inherit'] });
+  // process.execPath, not `node` by name (no PATH lookup, works on Windows). Output is forwarded so a start-up
+  // failure shows its cause in the test log.
+  provider = spawn(process.execPath, [FAKE_PROVIDER], { stdio: ['ignore', 'pipe', 'pipe'] });
+  provider.stderr?.on('data', (d: Buffer) => process.stderr.write(`[fake-provider] ${d.toString()}`));
   baseUrl = await new Promise<string>((resolve, reject) => {
     let buf = '';
     provider.stdout?.on('data', (d: Buffer) => {
+      process.stdout.write(`[fake-provider] ${d.toString()}`);
       buf += d.toString();
       const m = /LISTENING (\d+)/.exec(buf);
       if (m) resolve(`http://127.0.0.1:${m[1]}/api/v3`);
     });
-    provider.once('error', reject);
-    provider.once('exit', () => reject(new Error('fake provider exited early')));
+    provider.once('error', (e) => reject(new Error(`fake provider failed to spawn (${process.execPath} ${FAKE_PROVIDER}): ${e.message}`)));
+    provider.once('exit', (code, signal) => reject(new Error(`fake provider exited early (code ${String(code)}, signal ${String(signal)}); stdout so far: ${JSON.stringify(buf)}`)));
   });
 });
 
