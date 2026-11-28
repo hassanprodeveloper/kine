@@ -20,3 +20,9 @@
 .flow :global(.react-flow__handle) {
   transform: none;
 }
+
+/* M4 / 13 §10: the edge layer gets its own compositing layer, so a pan moves it instead of repainting every curve
+   (perf spec, 500 nodes: pan p95 ~100 ms -> ~34 ms). */
+.flow :global(.react-flow__edges) {
+  will-change: transform;
+}
