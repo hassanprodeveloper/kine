@@ -28,7 +28,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 
 | ID | Status | Builder | Verifier | Commit | Attempts |
 |---|---|---|---|---|---|
-| S1-T01 | verifying | B1 | V2 (rerun) | 5c60fa8 (branch `worktree-agent-a29dd919268229883`, not merged) | 1 |
+| S1-T01 | done | B1 | V2 PASS | 8f8a8ac | 1 |
 | S2-T01 | building (early, owner request; merge after S1 passes, first in S2) | B1 (worktree) | | | 1 |
 | S2-T02 | building (early, owner request; merge after S2-T01) | B1 (worktree) | | | 1 |
 | S1-T03 | building | B1 (worktree, parallel with S1-T02) | | | 1 |
