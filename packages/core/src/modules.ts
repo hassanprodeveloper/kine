@@ -10,7 +10,7 @@ export interface EngineContext {
   readonly paths: Paths;
   readonly host: HostPorts;
   /** nativeBinding: absolute path of better_sqlite3.node for unpackaged Electron runs (Q-1-2); undefined under Node/vitest and packaged builds. */
-  readonly boot: { devFlags: string[]; testMode: boolean; nativeBinding?: string };
+  readonly boot: { devFlags: string[]; testMode: boolean; nativeBinding?: string; /** app version for `.kine/lock` (10 §1; Q-1-77), from main's `app.getVersion()` */ appVersion?: string };
   now(): number;
   get<K extends keyof EngineServices>(k: K): EngineServices[K];
   provide<K extends keyof EngineServices>(k: K, v: EngineServices[K]): void;
