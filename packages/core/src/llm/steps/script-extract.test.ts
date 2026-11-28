@@ -140,6 +140,7 @@ describe('approve -> extraction (FakeBackend)', () => {
     expect(rows.map((r) => r.est_duration_sec)).toEqual([30, 30, 30]);
     expect(rows.map((r) => r.script_version_id)).toEqual([versionId, versionId, versionId]); // S2-T05
     expect(rows.map((r) => r.order_key)).toEqual([...rows.map((r) => r.order_key as string)].sort());
+    expect(rows.map((r) => r.text)).toEqual(['INT. ROOM 1 - DAY\nMara waits.', null, null]); // S2-T07: only scene 1's slugline is in the approved script
     expect(created).toEqual(rows.map((r) => r.id));
     expect(q('SELECT id FROM dialogue_line')).toEqual([]); // the table exists since 0001 (2.02); 2.01 inserts the rows
 

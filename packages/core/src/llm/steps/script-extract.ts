@@ -8,11 +8,15 @@ import {
   type ScriptExtractInput,
   type ScriptExtractOutput,
 } from '@kine/schema';
+import { readFileSync } from 'node:fs';
 import { ulid } from 'ulid';
 import { buildFilmMarkdown, orderedScenes, writeFilmContext } from '../../context/film';
 import { orderKeysBetween } from '../../domain/order-key';
+import { cutSceneTexts } from '../../domain/scene-text';
 import { approvedScriptVersionId } from '../../domain/script-version';
+import type { SqliteDb } from '../../db/sqlite';
 import type { OpenProject } from '../../project/service';
+import { resolveInside } from '../../storage/paths';
 import { slugify } from '../../storage/slug';
 import type { RunStepCtx, StepRunResult, StepRunner } from '../runner';
 import { defineStep, TIMEOUT_EXTRACT_MS } from './define';
@@ -46,6 +50,18 @@ export interface PersistedExtraction {
   subjectMissing: string[][];
 }
 
+/** The approved script's markdown, '' when there is no version or its file is unreadable (scene text then stays NULL). */
+function readScriptText(project: OpenProject, sqlite: SqliteDb, versionId: string | null): string {
+  if (versionId === null) return '';
+  const v = sqlite.prepare('SELECT rel_path FROM script_version WHERE id = ?').get(versionId) as { rel_path: string } | undefined;
+  if (v === undefined) return '';
+  try {
+    return readFileSync(resolveInside(project.root, v.rel_path), 'utf8');
+  } catch {
+    return '';
+  }
+}
+
 /**
  * Writes the scene rows (in order, fractional keys, fixed folders) and film.md v1 inside the caller's transaction
  * (nested calls join it). A scene's
@@ -57,12 +73,13 @@ export function persistExtraction(project: OpenProject, out: ScriptExtractOutput
   const sceneIds: string[] = [];
   project.tx((tx) => {
     const versionId = approvedScriptVersionId(tx.sqlite);
-    const insert = tx.sqlite.prepare('INSERT INTO scene (id, order_key, folder_name, slugline, summary, est_duration_sec, script_version_id) VALUES (?,?,?,?,?,?,?)');
+    const texts = cutSceneTexts(readScriptText(project, tx.sqlite, versionId), scenes.map((s) => s.slugline));
+    const insert = tx.sqlite.prepare('INSERT INTO scene (id, order_key, folder_name, slugline, summary, est_duration_sec, script_version_id, text) VALUES (?,?,?,?,?,?,?,?)');
     scenes.forEach((s, i) => {
       const id = ulid(now);
       const est = s.estDurationSec === null ? null : Math.round(s.estDurationSec);
       const folder = sceneFolderName(i + 1, s);
-      insert.run(id, keys[i], folder, s.slugline, s.summary, est, versionId);
+      insert.run(id, keys[i], folder, s.slugline, s.summary, est, versionId, texts[i]);
       sceneIds.push(id);
       project.events.emit([
         {
