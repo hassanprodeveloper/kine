@@ -45,7 +45,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
 | S2-T10b | done | B1 | V1 PASS | 20fbf27 | 1 |
 | S2-T16 | done (attempt 3; live node region pending S2-T10c) | B3 | V4 PASS | 7d802ae, ec26435, e9f926b | 3 |
-| S2-T19 | attempt 3 FAIL (edited app-launching C1/C4 specs; C4 fixture spec missing); final attempt building (Sonnet) | B4 | V3 FAIL | 1f5f298 (wt) | 3 judged + 1 stopped |
+| S2-T19 | done | B4 | V4 PASS | 5a5bcaf, 8092b9c, d229da9 | 3 judged |
 | S3-T01 | done | B1 | V1 PASS | 60d302e | 1 |
 | S3-T05 | done | B1 | V1 PASS | 7850948 | 1 |
 | S3-T06 | done | B1 | V1 PASS | 76f44c7 | 1 |
