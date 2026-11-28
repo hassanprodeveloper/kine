@@ -276,6 +276,13 @@ Open (class C, for `kine-researcher`; recommended default lets the build start):
   - 2.01 integration: on the `script-extract.test.ts:143` conflict, keep 2.02's assertion.
 
   Cost if wrong: low.
+- Q-2-70 [B] (2.10 review)
+  1. The AK/SK section gets a **Remove** control. It calls `provider.removeKey` for both `access_key` and `secret_key`, mirroring the slice-1 API-key row (`ProvidersStep.tsx` Trash2), because 12 §2 says keys are "cleared on `provider.removeKey`".
+  2. `provider.testKey` results gain an optional `reason: 'auth_invalid' | 'permission_denied'` (09 §9: 401 `AuthenticationError` → `auth_invalid`, 403 → `permission_denied`). The UI tells "check the keys" apart from "check Advanced Creation Rights". 03 lists commands without result shapes, so the spec does not change.
+  3. Key drafts are cleared only after the save succeeds.
+  4. The mismatched test name is fixed.
+
+  Cost if wrong: low.
 ## Tasks
 
 ### Task 2.01 — Extract subjects
