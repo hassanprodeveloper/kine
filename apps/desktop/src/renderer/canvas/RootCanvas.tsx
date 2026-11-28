@@ -20,15 +20,22 @@ interface StoreNode {
   y: number;
 }
 
-/** Root-canvas nodes from the `nodes` entity slice; `data = { id }` only (13 §8). */
+/**
+ * Root-canvas nodes from the `nodes` entity slice; `data = { id }` only (13 §8).
+ * A node whose type and position did not change keeps its previous object (and so its `data`): React Flow and the
+ * memoised node components then skip it, and one `node.update` re-renders one node, not every node (Q-1-106).
+ */
 export function toFlowNodes(entities: Record<string, unknown>, prev: readonly Node[] = []): Node[] {
-  const dragging = new Map(prev.filter((n) => n.dragging === true).map((n) => [n.id, n]));
-  return (Object.values(entities) as StoreNode[])
-    .filter((n) => n.canvas === 'root')
-    .sort((a, b) => a.id.localeCompare(b.id))
-    .map((n) => {
-      const live = dragging.get(n.id);
-      return { id: n.id, type: n.type, position: live ? live.position : { x: n.x, y: n.y }, data: { id: n.id }, ...(live ? { dragging: true } : {}) };
+  const before = new Map(prev.map((n) => [n.id, n]));
+  // The record key is the id: a node created by a `node.upserted` event carries only its patch fields.
+  return (Object.entries(entities) as [string, Omit<StoreNode, 'id'>][])
+    .filter(([, n]) => n.canvas === 'root')
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, n]) => {
+      const old = before.get(id);
+      if (old?.dragging === true) return old; // the live drag position wins over the store
+      if (old !== undefined && old.type === n.type && old.position.x === n.x && old.position.y === n.y) return old;
+      return { id, type: n.type, position: { x: n.x, y: n.y }, data: { id } };
     });
 }
 
@@ -78,6 +85,15 @@ export function createPositionCommitter(
   };
 }
 
+/** Wraps a send so `onOk` runs after it resolves; a rejection passes through untouched. */
+export function clearOnSuccess<A, R>(send: (a: A) => Promise<R>, onOk: () => void): (a: A) => Promise<R> {
+  return (a) =>
+    send(a).then((r) => {
+      onOk();
+      return r;
+    });
+}
+
 export function RootCanvas({ projectId }: { projectId: string }) {
   const stored = useKine((s) => s.entities['nodes']);
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(toFlowNodes(stored ?? {}));
@@ -89,7 +105,8 @@ export function RootCanvas({ projectId }: { projectId: string }) {
   const committer = useMemo(
     () =>
       createPositionCommitter(
-        ({ id, x, y }) => getKine().command('node.update', { id, x, y }, `project:${projectId}`),
+        // A later successful commit clears an earlier failure alert (a rejection still reaches `onError`).
+        clearOnSuccess(({ id, x, y }) => getKine().command('node.update', { id, x, y }, `project:${projectId}`), () => setSaveError(null)),
         undefined,
         POSITION_DEBOUNCE_MS,
         (err) => {

@@ -94,7 +94,8 @@ test('project opens on the root canvas with the Script node; a drag persists acr
 
   const box = (await node.first().boundingBox())!;
   const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
+  // Grab the node's top padding: its paste field in the middle is `nodrag` (1.20).
+  const cy = box.y + 6;
   await page.mouse.move(cx, cy);
   await page.mouse.down();
   await page.mouse.move(cx + 80, cy + 60, { steps: 8 });

@@ -1,11 +1,9 @@
 // Root `script` node (Q-1-48, R-P9): seeded on create and on open, idempotent through `idem_key = 'script'`.
 // It starts `ready` with approval `none`: it has no work to prepare, it waits for a pasted script, so the
 // relaunch rule (04 §2) must not turn it `interrupted`.
+import { SCRIPT_NODE_POS } from '../../domain/layout';
 import { ensureNode } from '../../domain/node';
 import { defineProjectHook } from '../hooks';
-
-/** Root canvas position of the Script node; Idea (slice 8) sits to its left. */
-export const SCRIPT_NODE_POS = { x: 0, y: 0 } as const;
 
 export const hook = defineProjectHook({
   id: 'script-node',

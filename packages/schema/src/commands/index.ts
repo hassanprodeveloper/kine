@@ -6,3 +6,4 @@ export * from "./card";
 export * from "./app";
 export * from "./shell";
 export * from "./canvas";
+export * from "./script";

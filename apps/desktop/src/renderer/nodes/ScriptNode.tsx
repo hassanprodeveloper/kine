@@ -1,0 +1,261 @@
+// Script node (13 §4, 04 §7): paste, version picker, inline editor, Approve. After approval it is read-only with a lock.
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import type { Node, NodeProps } from '@xyflow/react';
+import type { ScriptVersionEntry } from '@kine/schema';
+import type { KineClient } from '@kine/schema/client';
+import { Lock } from 'lucide-react';
+import { getKine } from '../kine';
+import { kineStore, useEntity, useKine } from '../store';
+import { Badge, Button, Panel, TextArea } from '../ui';
+import { toneForState } from '../canvas/nodeTypes';
+import styles from './ScriptNode.module.css';
+
+/** 13 §8: the editor is a heavy panel, loaded on first use. */
+const ScriptEditor = lazy(() => import('./script/ScriptEditor'));
+
+export type ScriptMode = 'view' | 'paste' | 'edit';
+
+export interface ScriptNodeViewProps {
+  state: string | undefined;
+  approval: string | undefined;
+  versions: readonly ScriptVersionEntry[];
+  selectedId: string | null;
+  mode: ScriptMode;
+  draft: string;
+  busy: boolean;
+  error: string | null;
+  onSelect(id: string): void;
+  onMode(mode: ScriptMode): void;
+  onDraft(text: string): void;
+  onSave(): void;
+  onApprove(): void;
+}
+
+/** The version shown: the approved one once locked, else the picked one, else the newest. */
+export function shownVersion(versions: readonly ScriptVersionEntry[], selectedId: string | null): ScriptVersionEntry | undefined {
+  return versions.find((v) => v.approvedAt !== null) ?? versions.find((v) => v.id === selectedId) ?? versions[versions.length - 1];
+}
+
+export function isScriptLocked(approval: string | undefined, versions: readonly ScriptVersionEntry[]): boolean {
+  return approval === 'locked' || versions.some((v) => v.approvedAt !== null);
+}
+
+const ICON = { size: 16, strokeWidth: 1.5 } as const;
+
+/** Presentation only; the container below owns the commands and the query. */
+export function ScriptNodeView(p: ScriptNodeViewProps) {
+  const locked = isScriptLocked(p.approval, p.versions);
+  const shown = shownVersion(p.versions, p.selectedId);
+  // Q-1-93: `ready` with no version is the empty "Paste" state, with no approval controls.
+  const writing = !locked && (shown === undefined || p.mode !== 'view');
+  const editing = p.mode === 'edit';
+  return (
+    <Panel className={styles['node']} data-testid="script-node">
+      <div className={styles['head']}>
+        <div className={styles['title']}>
+          Script
+          {locked ? <Lock {...ICON} className={styles['lock']} aria-label="Script locked" data-testid="script-lock" /> : null}
+        </div>
+        <div className={styles['badges']}>
+          {shown !== undefined ? <Badge>{`v${shown.version}`}</Badge> : null}
+          {locked ? <Badge tone="success">Approved</Badge> : <Badge tone={toneForState(p.state)}>{p.state ?? ''}</Badge>}
+        </div>
+      </div>
+
+      {!locked && p.versions.length > 1 ? (
+        <div className={styles['versions']} role="group" aria-label="Versions">
+          {p.versions.map((v) => (
+            <Button key={v.id} variant="ghost" aria-pressed={v.id === shown?.id} onClick={() => p.onSelect(v.id)}>{`v${v.version}`}</Button>
+          ))}
+        </div>
+      ) : null}
+
+      {writing && !editing ? (
+        <div className="nodrag nowheel">
+          <TextArea size="lg" aria-label="Paste script" placeholder="Paste your script here" value={p.draft} disabled={p.busy} onChange={(e) => p.onDraft(e.target.value)} />
+        </div>
+      ) : writing ? (
+        <div className="nodrag nowheel">
+          <Suspense fallback={<div className={styles['hint']}>Loading editor…</div>}>
+            <ScriptEditor value={p.draft} disabled={p.busy} onChange={p.onDraft} />
+          </Suspense>
+        </div>
+      ) : shown !== undefined ? (
+        <pre className={`${styles['preview']} nodrag nowheel`} data-testid="script-preview">
+          {shown.text ?? 'Loading…'}
+        </pre>
+      ) : null}
+
+      {p.error !== null ? (
+        <div role="alert">
+          <Badge tone="danger">{p.error}</Badge>
+        </div>
+      ) : null}
+
+      {locked ? (
+        <div className={styles['hint']}>Approved and locked. The script can no longer be edited.</div>
+      ) : writing ? (
+        <div className={styles['actions']}>
+          <Button variant="primary" disabled={p.busy || p.draft.trim() === ''} onClick={p.onSave}>
+            {editing ? 'Save as new version' : 'Save script'}
+          </Button>
+          {shown !== undefined ? (
+            <Button variant="ghost" disabled={p.busy} onClick={() => p.onMode('view')}>
+              Cancel
+            </Button>
+          ) : null}
+        </div>
+      ) : (
+        <div className={styles['actions']}>
+          <Button variant="primary" disabled={p.busy} onClick={p.onApprove}>
+            Approve
+          </Button>
+          <Button disabled={p.busy || shown?.text === undefined} onClick={() => p.onMode('edit')}>
+            Edit
+          </Button>
+          <Button variant="ghost" disabled={p.busy} onClick={() => p.onMode('paste')}>
+            Paste new
+          </Button>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+export interface ScriptSession {
+  reload(): Promise<void>;
+  /** Fetches one older version's text (Q-1-102); a version's text never changes, so it is fetched once. */
+  loadText(versionId: string): Promise<void>;
+  dispose(): void;
+}
+
+type ScriptQueryClient = Pick<KineClient, 'query' | 'subscribe'>;
+
+/**
+ * Keeps `script.versions` current for one project: loads it, reloads on every `script.*` event on the project
+ * stream (Q-1-99) and fetches the text of a version the picker selects (Q-1-102).
+ */
+export function createScriptSession(
+  client: ScriptQueryClient,
+  projectId: string,
+  fromSeq: number | null,
+  onChange: (versions: ScriptVersionEntry[], error: string | null) => void,
+): ScriptSession {
+  const stream = `project:${projectId}` as const;
+  const texts = new Map<string, string>();
+  let list: ScriptVersionEntry[] = [];
+  let live = true;
+  let token = 0;
+  const publish = (error: string | null): void => {
+    if (live) onChange(list.map((v) => (v.text === undefined && texts.has(v.id) ? { ...v, text: texts.get(v.id)! } : v)), error);
+  };
+  const fetchList = async (versionId?: string): Promise<void> => {
+    const mine = ++token;
+    try {
+      const out = await client.query('script.versions', versionId === undefined ? {} : { versionId }, stream);
+      if (mine !== token) return;
+      for (const v of out) if (v.text !== undefined) texts.set(v.id, v.text);
+      list = out;
+      publish(null);
+    } catch (err) {
+      if (mine === token) publish(err instanceof Error ? err.message : String(err));
+    }
+  };
+  const off = client.subscribe(stream, fromSeq, (f) => {
+    if (f.events.some((e) => e.type.startsWith('script.'))) void fetchList();
+  });
+  return {
+    reload: () => fetchList(),
+    loadText: (id) => (texts.has(id) ? Promise.resolve() : fetchList(id)),
+    dispose() {
+      live = false;
+      off();
+    },
+  };
+}
+
+type ScriptFlowNode = Node<{ id: string }>;
+
+export default function ScriptNode({ data }: NodeProps<ScriptFlowNode>) {
+  const id = data.id;
+  const projectId = useKine((s) => s.ui.projectId);
+  const state = useEntity<{ state?: string }, string | undefined>('nodes', id, (n) => n?.state);
+  const approval = useEntity<{ approval?: string }, string | undefined>('nodes', id, (n) => n?.approval);
+  const [versions, setVersions] = useState<ScriptVersionEntry[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mode, setMode] = useState<ScriptMode>('view');
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const session = useMemo(
+    () =>
+      projectId === null
+        ? null
+        : createScriptSession(getKine(), projectId, kineStore.getState().streams[`project:${projectId}`] ?? null, (v, e) => {
+            setVersions(v);
+            setLoadError(e);
+          }),
+    [projectId],
+  );
+  useEffect(() => {
+    if (session === null) return undefined;
+    void session.reload();
+    return () => session.dispose();
+  }, [session]);
+
+  const stream = `project:${projectId ?? ''}` as const;
+  const run = async (work: () => Promise<void>): Promise<void> => {
+    if (projectId === null || session === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+      await session.reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const shown = shownVersion(versions, selectedId);
+  const changeMode = (m: ScriptMode): void => {
+    setMode(m);
+    setError(null);
+    setDraft(m === 'edit' ? (shown?.text ?? '') : '');
+  };
+  const select = (versionId: string): void => {
+    setSelectedId(versionId);
+    void session?.loadText(versionId);
+  };
+
+  return (
+    <ScriptNodeView
+      state={state}
+      approval={approval}
+      versions={versions}
+      selectedId={selectedId}
+      mode={mode}
+      draft={draft}
+      busy={busy}
+      error={error ?? loadError}
+      onSelect={select}
+      onMode={changeMode}
+      onDraft={setDraft}
+      onSave={() =>
+        void run(async () => {
+          const out = await getKine().command(mode === 'edit' ? 'script.edit' : 'script.paste', { text: draft }, stream);
+          setSelectedId(out.versionId);
+          setDraft('');
+          setMode('view');
+        })
+      }
+      onApprove={() =>
+        void run(async () => {
+          if (shown !== undefined) await getKine().command('script.approve', { versionId: shown.id }, stream);
+        })
+      }
+    />
+  );
+}
