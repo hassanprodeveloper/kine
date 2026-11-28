@@ -1,0 +1,1262 @@
+# Redesign plan
+
+Planner, cycle 5, 2026-11-28 (revised from `docs/redesign/reviews/plan-review-1.md`, `plan-review-2.md`, `plan-review-3.md` and `plan-review-4.md`; every finding is answered in §10). Branch `feature/app-design-system-update` at `9cee78e`. HOME_VARIANT = A.
+Inputs: `docs/redesign/ANALYSIS.md` (with `A1-code.md`, `A2-docs.md`, `A3-gap.md`), `docs/redesign/LEDGER.md` (Decisions log), `docs/redesign/reviews/plan-review-1.md`, `docs/redesign/reviews/plan-review-2.md`, `docs/redesign/reviews/plan-review-3.md`, `docs/redesign/reviews/plan-review-4.md`, `docs/kine-system-design-handoff/` (read-only). Paths: `R/` = `apps/desktop/src/renderer/`, `C/` = `packages/core/src/`, `S/` = `packages/schema/src/`, `H/` = `docs/kine-system-design-handoff/`, `REF/` = `H/design/reference/`.
+
+## 1. Goal and scope
+
+Goal, in order:
+1. Rework the implemented canvas to the approved design and workflow (`H/design/docs/workflow-requirements.md`, `behavior-and-motion.md`, `canvas-nodes.md`, `REF/canvas-*.html`, `REF/scene-*.html`), including the data-model changes the workflow needs, with one tested forward migration.
+2. Sync every project doc with the design and the shipped code.
+3. Build the canvas features the design specifies that are not built yet, with the new design.
+4. Build Home generation, variant A only (`REF/home-a-*.html`, `REF/home-spec.html`, `H/design/docs/home-generation.md`).
+5. Polish: light theme, accessibility, motion and performance audit, full regression.
+
+Out of scope:
+- The Video editor (W7) beyond the static, disabled node.
+- Home variant B (`home-b-*.html`): not built, no task.
+- Everything in §8 Unspecified: left as it behaves today, listed for the owner.
+- Autopilot of any kind (W21, C13).
+
+## 2. Constraints carried from the LEDGER decisions log
+
+- PROMPT-2 and the handoff briefs override `AGENTS.md` where they conflict (LEDGER 2026-11-28, guideline conflicts). `AGENTS.md` rules that do not conflict still apply: grounding, one Conventional Commit per task, `bash scripts/guard.sh`, no AI attribution, the `kine-spec-change` mechanics for spec changes.
+- The handoff is the only design authority. The plan therefore **opens with a docs/DL task (S2-T01)** that supersedes the conflicting decision-log rows and the `AGENTS.md` source order before any code depends on them (LEDGER, "Authority conflict (A2)").
+- Builders get only their brief and task; questions come back in the builder's report and the orchestrator re-dispatches (LEDGER). Tasks below therefore state every ruling a builder needs.
+- Traject logging per slice is the orchestrator's delegated step after the slice verifier passes; no task here does it.
+- Owner questions Q1–Q9 block individual tasks only (LEDGER, Phase A). They appear in §8 with a safe default; the one task that cannot proceed without an answer is marked **BLOCKED**.
+
+### Rulings on process conflicts
+
+| Conflict | Ruling |
+|---|---|
+| Builder brief: commit subject `<task-id>: <title>`. `.githooks/commit-msg` rejects any subject that is not a Conventional Commit. | Subject is `<type>(<scope>): <task-id> <title>`, for example `feat(core): S2-T09 approve one scene`. Body lists the IDs satisfied. Both rules hold. |
+| `H/MIGRATION.md` sits inside the read-only handoff folder, but it is the earlier migration agent's status file (edited by commit `67cbd09`), not design authority. A2 §1.10 lists its rows as fixes. | S3-T08 adds a superseded banner and corrects the rows A2 lists. No other handoff file is edited. The owner may veto (listed in §8.3). |
+| PROMPT-2 puts the scene review panel, approval and the Shots node in "remaining features" (S4), but the live app already has list approval, Create videos and a shots sub-canvas. Replacing them in S4 would leave S2 and S3 with a half-old workflow. | S2 replaces the implemented flows end to end (per-scene approval in the live panel, Generate videos with the Claude split, the Shots strip on the root canvas). S4 holds only what has no implementation at all (Edit with Claude, chaining, Generate drafts, Finalize, take approval, Film, Editor, Idea, outline, minimap, inspector, keys, sheet side panels). |
+
+## 3. Shared conventions for every task
+
+**Standard gates (every task, run from the repo root):**
+- `pnpm verify` (turbo lint including `design:lint` = `lint-tokens.mjs` + `lint-motion.mjs`, typecheck, unit tests, build, then `bash scripts/guard.sh`). The baseline lint warning at `apps/desktop/src/main/media-protocol.ts:78` is the only accepted warning.
+- No test deleted, skipped or loosened unless the task names it and replaces it **in the same commit** with a test of the new behavior for the same flow. No threshold raised.
+
+**UI gates (every task that changes rendered UI):**
+- `pnpm --filter @kine/desktop fixtures` (port 5180), then `node H/scripts/shot.mjs "http://localhost:5180/?fixture=<name>[&source=live]" out/<name>.png <w> <h>` and `node H/scripts/diff.mjs REF/png/<name>.png out/<name>.png out/<name>.diff.png 2`. Region checks use `apps/desktop/tests/visual/regions.sh` with the region boxes from `apps/desktop/tests/visual/regions/<name>.txt` (created in S1-T04). Target: **≤ 2 %** on every named screen or region, both static (`?fixture=<name>`) and live-seeded (`&source=live`, S1-T03).
+- Screen sizes (SCREEN-MAP): canvas-app-view 1440×900, canvas-full-pipeline 3528×1560, canvas-node-spec 1480×2680, scene-review / scene-approve-confirm / scene-approved 1440×1640, home-a-history 1440×1480, home-a-empty 1440×900, home-spec 1480×2300.
+- Behavior tests: `KINE_TEST_MODE=1 pnpm --filter @kine/desktop build && pnpm --filter @kine/desktop behavior --grep "<ID>"`. One spec file per ID, named `apps/desktop/tests/behavior/<ID>-<slug>.spec.ts`. Live-app specs use `tests/behavior/live-app.ts` with throwaway `KINE_USER_DATA` and `tooling/fake-claude` scenarios.
+- Electron e2e, where named: `pnpm --filter @kine/desktop e2e -- <spec>` (or the repo's e2e script; S1-T01 records the exact command).
+
+**Rules every builder follows (from `H/agents/builder.md`, repeated where a task depends on them):** `k-*` classes and tokens only, copied from the named reference HTML; lucide icons through `R/shell/icons.tsx` with SCREEN-MAP keys; copy strings exactly as in the reference; nothing UNSPECIFIED is built; no data-model or IPC change outside the task's "Data/IPC" line.
+
+**Task format:** ID · title · goal · files · depends on · refs · IDs · data/IPC · acceptance · docs · parallel. "Parallel" names tasks it may run beside. A task is marked parallel with another only when (1) neither depends on the other, directly or through a chain, and (2) their file sets, including every file that mounts or registers the new code, are disjoint. Schema/migration tasks never run in parallel (one schema owner, `docs/process/parallel-work.md`; ANALYSIS R11). Files marked "(new)" do not exist yet; every other named file exists at `9cee78e`. Behavior spec files named in a task are new unless the task says "moved" or "extended".
+
+**Discovery and barrels (where new code must be registered).**
+- Found by glob, no list to edit: commands `C/commands/<ns>/<name>.ts` (`C/commands/registry.ts:20`, pattern `./*/*.ts`), LLM steps `C/llm/steps/<name>.ts` (`C/llm/steps/registry.ts`), node-work starters `C/node-work/<type>.ts` exporting `starter` (`C/node-work/registry.ts:22`).
+- Queries are found only at the top level: `C/queries/<name>.ts` exporting `query` (`C/queries/registry.ts`, pattern `./*.ts`). A new query is therefore always a top-level file such as `C/queries/scene-detail.ts`; helpers may sit in a folder of the same name (as `project-snapshot.ts` + `project-snapshot/`).
+- Barrels that need one `export *` line per new schema file: `S/commands/index.ts` (new `S/commands/<ns>.ts`), `S/queries/index.ts` (new `S/queries/<ns>.ts`), `S/events/index.ts` (new `S/events/<ns>.ts`), and `S/index.ts` for each new `S/llm/<name>.ts` (as `S/index.ts:14` does for `./llm/script-extract`). Each task that adds such a file lists its barrel.
+- A barrel line counts as a shared file under the parallel rule. Two parallel tasks that both add a barrel line state a merge order; the second merge keeps both lines and changes nothing else (an orchestrator merge step, not builder work).
+
+**Glyphs with no SCREEN-MAP key (ruling for every UI task, Q16).** `SCREEN-MAP.md` says to stop on an unlisted key. The plan answers that stop once here: a glyph listed in §8.1 Q16 is **not rendered** (no icon, no substitute, as the live code does today per `H/MIGRATION.md:221`). The region gate treats it by masking: S1-T04 records the box of every `svg.k-icon` inside each region, and a task may mask only boxes whose glyph is in the Q16 list, naming each masked box and its glyph in its verification file. The masked region must still be ≤ 2 %. The only other masks allowed are the Script node's "Duplicate as new version" footer button box while Q3 is open (S2-T16, S4-T22). The unknown video card needs no mask: its one control is the drawn refresh glyph (S2-T15, review 4 M1 and m1).
+
+## 4. Slices and tasks
+
+### S1 Foundation check
+
+Exists already, with evidence (ANALYSIS §1.1, A1 §1.9-1.10, §4): tokens and fonts (`R/main.tsx:3-6` imports `tokens.css`, `bundle.css`, `legacy-aliases.css`, `base.css`; Inter + JetBrains Mono), theme (`R/theme.ts`, G7 spec passes), the `?fixture=` route (`R/App.tsx:11-21`, `R/fixtures/index.ts`), shot/diff/lint scripts wired (`apps/desktop/package.json` `design:lint`, `fixtures`; `apps/desktop/tests/visual/README.md`), behavior harness (`playwright.behavior.config.ts`, 54 specs green, `tests/behavior/live-app.ts`). S1 adds only what is missing.
+
+Exit: all S1 tasks pass; baseline numbers recorded; no change in any existing diff number.
+
+#### S1-T01 Record the e2e and visual baseline
+- Goal: close the baseline gap: `pnpm e2e` was never run by A1 (ANALYSIS §4). Record e2e results and every current static fixture diff so later regressions are measurable.
+- Files: `docs/redesign/baseline.md` (new).
+- Depends on: none.
+- Refs: all nine variant-A/canvas/scene screens.
+- IDs: none (baseline).
+- Data/IPC: none.
+- Acceptance: `baseline.md` lists the exact e2e command, pass/fail/skip per spec at `9cee78e` (or the S1 start commit), and the static diff percent for each fixture in `R/fixtures/index.ts` against its PNG. Failures are recorded, not fixed. Standard gates.
+- Docs: this file only.
+- Parallel: S1-T02.
+
+#### S1-T02 Toast primitive
+- Goal: add the Toast the design needs for H2, following G3.
+- Files: `R/ui/Toast.tsx` (new), `R/ui/ToastHost.tsx` (new), `R/ui/index.ts`, `R/ui/Toast.test.tsx` (new), `R/shell/AppShell.tsx` (mount the host), `apps/desktop/tests/behavior/G3-toast-results-only.spec.ts`, `R/ui/fixtures/ToastFixture.tsx` + registry entry `ui-toast` in `R/fixtures/index.ts`.
+- Depends on: none.
+- Refs: `H/design/components/Toast.md`, `bundle.css` `k-toast`, `k-toast__title`, `k-toast__text` (no reference HTML draws a toast).
+- IDs: G3.
+- Data/IPC: none.
+- Acceptance: toast takes title, optional line, optional action; bottom-right; auto-dismiss after 6 s unless it has an action (Toast.md; the conflict with B&M §6, which calls the duration Unspecified, is owner question Q13 in §8.1, safe default 6 s); the OS notification when the window is in the background (Toast.md) is **not built** (Q17, §8.1); no error variant exists in the API (G3). Unit test covers dismiss timing and the action case. Behavior spec G3 asserts the toast API has no error/decision path and the rendered toast uses only `k-toast*` classes. No reference PNG exists, so no diff; `design:lint` clean.
+- Docs: `docs/spec/13-ui.md` primitives list gains Toast (one line).
+- Parallel: S1-T01, S1-T03.
+
+#### S1-T03 Live-seeded fixture mode
+- Goal: let `shot.mjs` render the **live** components (not only the presentational fixture views) so every UI task can diff the real code. `?fixture=<name>&source=live` mounts the live screen (`ProjectScreen`, later `HomeScreen`) on a store seeded from the fixture data, with a stub client that answers queries from the seed and records commands.
+- Files: `R/fixtures/live/seed.ts` (new), `R/fixtures/live/stub-client.ts` (new), `R/fixtures/live/LiveFixture.tsx` (new), `R/fixtures/FixtureRoot.tsx`, `R/fixtures/live/seed.test.ts` (new).
+- Depends on: none.
+- Refs: `REF/canvas-full-pipeline.html`, `REF/canvas-app-view.html`, `REF/scene-review.html` (data only; the seed reuses `R/fixtures/canvas-data.ts`, `canvas-app-view-data.ts`, `scene-data.ts`).
+- IDs: none (harness).
+- Data/IPC: none (stub lives only in dev/test builds, gated like `FixtureRoot`, `R/App.tsx:11`).
+- Acceptance: unit test parses each seed with the project-snapshot zod schema. `?fixture=canvas-full-pipeline&source=live` renders the current live `ProjectScreen` without errors; its diff percent today is recorded in `docs/redesign/baseline.md` (expected high: the live canvas is not reworked yet). Static fixture numbers unchanged. Release build contains no fixture chunk (guard passes).
+- Docs: `apps/desktop/tests/visual/README.md` documents `&source=live`.
+- Parallel: S1-T02.
+
+#### S1-T04 Region boxes per node and panel
+- Goal: give tasks that change one node a stable region diff before the whole screen matches.
+- Files: `apps/desktop/tests/visual/regions/{canvas-full-pipeline,canvas-app-view,canvas-node-spec,scene-review,scene-approved,scene-approve-confirm,home-a-history,home-a-empty,home-spec}.txt` (new), `apps/desktop/tests/visual/regions/*.icons.txt` (new), `apps/desktop/tests/visual/measure-regions.mjs` (new), `apps/desktop/tests/visual/regions.sh` and `crop.mjs` (optional mask boxes), `apps/desktop/tests/visual/measure-regions.test.mjs` (new), `docs/redesign/baseline.md`.
+- Depends on: S1-T01 (`baseline.md`), S1-T03.
+- Refs: the nine reference HTML files; `H/MIGRATION.md` ("Region rectangles were measured with the styles routed in").
+- IDs: none.
+- Data/IPC: none.
+- Acceptance:
+  - Styles routed in: the reference HTML links `ds/kine/tokens.css` and `ds/kine/components/bundle.css`, while the files are `REF/ds/tokens.css` and `REF/ds/components/bundle.css`. `measure-regions.mjs` opens each page with Playwright and routes every request for `ds/kine/<path>` to `REF/ds/<path>`, and fonts to `REF/ds/fonts/`. It **fails** (exit 1) if any stylesheet request fails or if `getComputedStyle(document.body).backgroundColor` is not the dark `--bg` value read from `REF/ds/tokens.css`, so an unstyled page can never write boxes.
+  - It writes the bounding boxes of each `k-node--*`, `k-detail`, `k-dialog`, `k-inspector`, `k-tree`, `k-ctoolbar`, `k-minimap`, `k-composer`, `k-hgrid` element (selectors only, no values typed by hand), named by selector plus index, and per region the boxes of every `svg.k-icon` inside it (`*.icons.txt`, used by the Q16 mask rule in §3).
+  - `regions.sh` and `crop.mjs` accept optional mask boxes per region; a masked box is filled with the same flat colour in both crops before `diff.mjs` runs. Test (`measure-regions.test.mjs`): a mask changes the diff only inside its box.
+  - Known-box check: for `canvas-node-spec`, the first `k-node--sheet` box written by the script equals the box of the same element measured in the static fixture `?fixture=canvas-node-spec` (same selector, ±1 px), asserted in `measure-regions.test.mjs`. This proves the reference was styled when measured.
+  - `regions.sh` runs every region against the static fixtures. The plan makes no claim that they already match (MIGRATION §8 gives full-screen numbers, not node regions). Each region's percent is recorded in `docs/redesign/baseline.md`. A static region above 2 % is recorded as `baseline > 2 %` and **does not block** S1; the task that names that region in its acceptance must bring it to ≤ 2 %, and every other task must not raise it.
+  - Standard gates.
+- Docs: `apps/desktop/tests/visual/README.md` (routing, masks, the baseline rule).
+- Parallel: none.
+
+### S2 Rework the implemented canvas
+
+Scope: data model and migration `0002`; the engine commands the live canvas uses; remove the Style node and the shots sub-canvas; the live Script, Scenes, Sheet and Shots nodes render the approved views; video cards; edges and ports; surface (toolbar, zoom); project screen layout; the live scene panel with per-scene approval; Generate videos with the Claude split.
+
+Exit: every S2 task verified; slice verifier runs all diffs (static and live-seeded) for canvas-full-pipeline regions Script, Scenes, Sheet, Shots, canvas-node-spec card-state and sheet regions, scene-approve-confirm and scene-approved full screen, scene-review all regions except "Edit with Claude"; both lints; every behavior spec so far; e2e compared with `baseline.md`.
+
+#### S2-T01 Supersede the conflicting decision-log rows and the source order
+- Goal: make the spec agree with the handoff before code depends on it (LEDGER authority decision). Uses the `kine-spec-change` mechanics; the owner instruction is PROMPT-2.
+- Files: `docs/spec/README.md` (decision log, glossary), `AGENTS.md` (sources of truth, verification line).
+- Depends on: none.
+- Refs: `workflow-requirements.md`, A2 §1.1, §1.12.
+- IDs: W1, W6, W12, W19, W20, W21, W22, W25 (doc statements).
+- Data/IPC: none.
+- Acceptance: new DL rows (next free numbers after DL-48) with "supersedes/amends" links on the old rows:
+  - DL-49 authority: handoff order (reference HTML → `bundle.css`/`tokens.css` → `behavior-and-motion.md` + `workflow-requirements.md` → other docs → PNG) sits above the decision log for UI, workflow and behavior; amends DL-48 "presentation-only" (data-model, IPC and logic change in planned, migration-tested tasks).
+  - DL-50 no autopilot, nothing generates automatically; amends DL-10 (review and pre-flight only on demand).
+  - DL-51 no Style node; style data stays in `project.style_json` / `scene.style_override_json`; film look shown in the scene panel; where style is edited is OPEN (Q2); amends DL-15 (voice half unchanged).
+  - DL-52 "Generate videos" everywhere; supersedes DL-19.
+  - DL-53 per-scene approval with irreversible confirmation (OPEN-2); Script read-only after approval, changes through Duplicate as new version, shape OPEN (Q3); amends DL-11.
+  - DL-54 Claude writes the sheet prompt (W12); supersedes DL-20.
+  - DL-55 one Shots node per scene on the root canvas; no sub-canvas.
+  - DL-56 draft 480p then final where the manifest declares a native draft; other models show Final; OPEN (Q4); amends DL-04 only by the label wording.
+  - DL-57 Home is built in this redesign (S5) to `home-generation.md`; amends DL-42 (name "Refine with Claude"), DL-43 (image, video and audio references), DL-45 (Favorites is a separate toggle), DL-46 (timing).
+  - Glossary rows "Node" and "Look" replaced with A2 §1.1 text.
+  - `AGENTS.md` sources of truth: a new item 0 for UI/workflow/behavior naming `H/` and its order; PRD item defers to `workflow-requirements.md`; a line "UI tasks also pass `shot.mjs` + `diff.mjs` ≤ 2 %, `lint-tokens.mjs`, `lint-motion.mjs`, one behavior test per ID"; a line pointing the redesign to `H/PROMPT-2-canvas-and-home.md` and `docs/redesign/`.
+  - `grep -n "DL-10\|DL-15\|DL-19\|DL-20" docs/spec/README.md` shows each old row marked amended/superseded. Standard gates.
+- Docs: as files.
+- Parallel: S2-T02 may be built beside it (disjoint files), but **S2-T01 merges first**; S2-T02 merges only after S2-T01 is on the slice branch (§2: the DL task lands before any code depends on it).
+
+#### S2-T02 Remove the Style node
+- Goal: W1 has no Style node. Remove the node and its creation; keep the style data and its commands (Q2 safe default).
+- Files: `C/domain/style.ts` (drop `ensureStyleNode` and its callers), `C/domain/layout.ts` (drop `STYLE_NODE_POS`), `C/commands/style/update.ts` (no node creation), `C/queries/project-snapshot/nodes.ts`, `R/nodes/StyleNode.tsx` (delete) + its CSS module, `R/store/dev-flags.ts` (drop the Style gate), `apps/desktop/e2e/style-node.spec.ts` (replaced), core tests for style.
+- Depends on: none.
+- Refs: `REF/canvas-full-pipeline.html` (no Style node).
+- IDs: W1.
+- Data/IPC: no schema change; `style.update` and `scene.styleOverride` keep their payloads and stop creating or touching a node.
+- Acceptance: unit test: after `script.approve` and `style.update`, the project has no node of type `style` and `project.style_json` holds the update. `style-node.spec.ts` is replaced by `apps/desktop/e2e/style-data.spec.ts` (new) covering the same command round trip without a node. `R/nodes/StyleNode.tsx` gone; `nodeTypes` has no `style`. Standard gates; static diffs unchanged.
+- Docs: `docs/spec/13-ui.md` (remove the `style` row, 13:83), `docs/spec/04-state-machines.md:51` (drop `style` key).
+- Parallel: S2-T01 (merge order: S2-T01 first).
+
+#### S2-T03 W8 layout constants
+- Goal: new nodes are placed at the W8 columns.
+- Files: `C/domain/layout.ts`, `C/domain/layout.test.ts`, the callers that place Script, Scenes, Sheet and Shots nodes: `C/commands/script/approve.ts`, `C/commands/scene/create-videos.ts`, and the sheet node placement in `C/domain/subjects.ts:121-126` (`SHEET_NODE_POS_X0 + SHEET_NODE_STEP_X * index`, `SHEET_NODE_POS_Y`); `apps/desktop/tests/visual/layout-constants.test.ts` (new).
+- Depends on: S2-T02, S1-T04.
+- Refs: `workflow-requirements.md` W8, `canvas-nodes.md` Layout rules, `REF/canvas-full-pipeline.html`.
+- IDs: W8.
+- Data/IPC: none (existing rows move in S2-T05).
+- Constants and their source: the column x values and the gaps are W8's numbers. Core cannot read rendered heights, so stacking uses two height constants in `C/domain/layout.ts`: `SHEET_NODE_H` and `SHOTS_NODE_H`. Their values are the heights of the first `k-node--sheet` and first `k-node--shots` boxes in `apps/desktop/tests/visual/regions/canvas-full-pipeline.txt` (written by S1-T04 from the reference), copied once with a comment naming that file and box. `layout-constants.test.ts` (desktop side, where the regions file lives) imports the core constants and asserts they equal those boxes, so a re-measure that changes a height fails the test instead of drifting. Stacking: Sheet *i* at y = 150 + *i* × (`SHEET_NODE_H` + 24); Shots node *i* (scene order) at y = *i* × (`SHOTS_NODE_H` + 62).
+- Acceptance: unit tests: Idea 0, Script 380, Sheets 800, Scenes 1160, Shots 1640, Film 2568, Video editor 3108; top row y = 0; the stacking formulas above; `layout-constants.test.ts` passes. Constants exported for Film and Editor (used in S4). Standard gates.
+- Docs: `docs/spec/13-ui.md` layout paragraph links W8 instead of old numbers.
+- Parallel: none.
+
+S2-T04 is split in three commits so the build and e2e stay green after each (review M7): (a) additive core grouping, (b) the renderer moves to the root canvas while the old command still runs, (c) the core stops creating `shot` nodes once nothing reads them.
+
+#### S2-T04a Project snapshot groups cards by the scene's Shots node
+- Goal: W22 data path, additive: the project snapshot returns, for every Shots node, its shot cards in `order_key` order, whether a card sits on a legacy `shot` node of canvas `scene:<id>` or directly on the Shots node. Nothing else changes.
+- Files: `C/queries/project-snapshot.ts` and `C/queries/project-snapshot/*` (grouping), `S/queries/project.ts` or the file that holds the project snapshot schema (the builder names it from `S/queries/`), core snapshot tests.
+- Depends on: S2-T03.
+- Refs: `REF/canvas-full-pipeline.html` Shots node, `canvas-nodes.md` Shots row.
+- IDs: W22.
+- Data/IPC: project snapshot gains `shotsCards: {[shotsNodeId]: cardId[]}` (additive; existing fields unchanged). Grouping rule: a card of kind `shot_video` belongs to `scene.shots_node_id` of its `shot.scene_id`.
+- Acceptance: unit tests: cards on legacy `shot` nodes and cards on the Shots node both appear under the right Shots node in order; a scene without a Shots node has no entry. `pnpm verify` and every e2e spec unchanged and green. Standard gates.
+- Docs: `docs/spec/03-api-contract.md` project snapshot shape.
+- Parallel: none.
+
+#### S2-T04b Shots strip on the root canvas; remove the sub-canvas UI
+- Goal: W22 UI: the Shots node on the root canvas renders its cards; the `scene:<id>` sub-canvas, its route and its shot nodes leave the renderer.
+- Files: `R/canvas/SceneCanvas.tsx` + test + CSS (delete), `R/nodes/ShotCardNode.tsx` + CSS (delete), `R/canvas/nodeTypes.ts` (drop `shot`), `R/nodes/ShotsNode.tsx` (renders `R/canvas/design/ShotsNodeView.tsx` with the existing `R/cards/GenerationCard.tsx` per card from `shotsCards`), `R/canvas/ProjectScreen.tsx` (no sub-canvas switch, `:65`), `R/store/index.ts` + `types.ts` (drop `sceneId`, `openScene`, `closeScene`), `R/nodes/ScenesNode.tsx` (the `onCreateVideos` handler at `:444-449` still calls `scene.createVideos` and no longer calls `openScene`; the Shots node simply appears on the root canvas, and pan-and-select on a second press comes in S2-T14), renderer tests; e2e `shots.spec.ts`, `shot-card.spec.ts`, `thin-path.spec.ts`.
+- Depends on: S2-T04a.
+- Refs: `REF/canvas-full-pipeline.html` Shots node.
+- IDs: W22, M4.
+- Data/IPC: none. `shot.create` still creates its `shot` node (removed in S2-T04c); the renderer no longer reads those nodes.
+- Acceptance: renderer unit test: Shots node renders cards in order in a horizontally scrolling strip. The three e2e specs drive the root canvas: shots are made with the `shot.create` command (the manual "Add shot" form has no design, U24) and the card is asserted inside the Shots node on the root canvas; the replaced assertions ("opens the shots canvas", "Back returns", the sub-canvas card) are listed in the commit body with their replacements. Behavior M4 (no node animation) still passes. canvas-full-pipeline "Shots" region percent recorded (target met in S2-T15). Standard gates.
+- Docs: `docs/spec/13-ui.md:21-25, 58, 84-85` (no scene shots canvas).
+- Parallel: none.
+
+#### S2-T04c `shot.create` attaches the card to the Shots node; drop `scene.snapshot`
+- Goal: W22 engine: no new `shot` node and no `scene:<id>` canvas is ever written.
+- Files: `C/commands/shot/create.ts` (`:95-100` no longer calls `ensureNode` for a `shot` node; the card's `node_id` = `scene.shots_node_id`, already required at `:78`), `C/commands/shot/update.ts`, `C/queries/scene-snapshot.ts` (delete), `C/queries/registry.ts`, `S/queries/*` (drop `scene.snapshot`), core shot/scene tests.
+- Depends on: S2-T04b (the last renderer reader of `scene.snapshot` and of `shot` nodes is gone).
+- Refs: `canvas-nodes.md` Shots row.
+- IDs: W22.
+- Data/IPC: `shot.create` stops creating a node; `scene.snapshot` query removed. No schema change (FK target is still `node`; legacy rows are migrated in S2-T05).
+- Acceptance: unit tests: `shot.create` writes no node and attaches its card to the Shots node; `scene.snapshot` is not in the query map; S2-T04a grouping tests still pass. e2e `shots.spec.ts`, `shot-card.spec.ts`, `thin-path.spec.ts` pass unchanged from S2-T04b. Standard gates.
+- Docs: `docs/spec/02-domain-model.md:144-145` (node types, canvas `root` only), `docs/spec/03-api-contract.md` (drop `scene.snapshot`).
+- Parallel: none.
+
+#### S2-T05a Migration runner: foreign keys off around `migrate()`, then a foreign-key check with automatic restore
+- Goal: make table rebuilds safe (review 1 B1), and make a failed foreign-key check leave the file exactly as it was before the open (review 2 M1). Today `openSqlite` turns on `foreign_keys = ON` (`C/db/sqlite.ts:11`), and drizzle's better-sqlite3 migrator runs all pending migrations inside one `BEGIN … COMMIT` (`drizzle-orm/sqlite-core/dialect.js:657`). SQLite ignores `PRAGMA foreign_keys` inside a transaction, so the `PRAGMA foreign_keys=OFF` that drizzle-kit writes into a rebuild does nothing, and `DROP TABLE` of a parent then either fails (`ON DELETE no action` children) or cascade-deletes children (`ON DELETE cascade`). No migration in the repo has rebuilt a table yet, so there is no precedent.
+- Files: `C/db/migrate.ts` (`runMigrations`, `:68-84`), `C/db/migrate.test.ts`, `C/project/db.ts` (`:43-46`) and `C/app/db.ts` (`:35-38`): both already close and rethrow; their `catch` changes to `if (sqlite.open) sqlite.close()` because `runMigrations` may have closed the handle itself (better-sqlite3 `Database#open`; the builder confirms the property in the better-sqlite3 API doc and cites it in the code).
+- Depends on: S2-T04c.
+- Refs: SQLite "foreign_keys" pragma (no-op inside a transaction) and the ALTER TABLE "making other kinds of table schema changes" procedure, both cited in `C/db/migrate.ts` with their URLs (sqlite.org/pragma.html#pragma_foreign_keys, sqlite.org/lang_altertable.html#otheralter); drizzle `dialect.js:657-675`.
+- IDs: none (safety for W1, W22 data).
+- Data/IPC: none.
+- Why a check alone is not enough (review 2 M1): drizzle commits inside `migrate()` (`dialect.js:657-671`), so a check that runs afterwards sees an already committed file. If the runner only threw, the next launch would find no pending migration (`migrate.ts:73-79`), skip the check and open the damaged file. The runner therefore restores the pre-migration file itself before it throws.
+- Mechanism (only when migrations are pending; step 0 is the existing backup at `:79-81`, written when `opts.backup` is given and `from > 0`):
+  1. Read the current `PRAGMA foreign_keys` value; set `PRAGMA foreign_keys = OFF` **outside** any transaction.
+  2. Run `migrate()` as today.
+  3. Run `PRAGMA foreign_key_check`. No rows: restore the pragma (step 4) and return as today.
+  4. Restore `PRAGMA foreign_keys` to the value read in step 1 (in a `finally`, guarded by `db.open`, so it also runs when `migrate()` throws).
+  5. On any violation row, with `opts.backup` given:
+     - `from > 0`: close the handle, copy `<file>.bak-v<from>` over `<file>`, delete `<file>-wal` and `<file>-shm` if present (they belong to the damaged file; the backup is a single `VACUUM INTO` file, `:44-47`), keep the backup file, then throw `kineError('internal', 'migration <from>→<to> left foreign key violations (<table, rowid, parent> …); the database was restored from <file>.bak-v<from>')`.
+     - `from = 0`: no backup exists, and no user data can exist, because no migration had run before this open. Close the handle, delete `<file>`, `<file>-wal` and `<file>-shm`, then throw the same error with "the new empty database was removed". The next open starts again from an empty file (and fails the same way until the migration is fixed).
+  6. Without `opts.backup` (unit tests only; both production callers pass it, `C/project/db.ts:36`, `C/app/db.ts:31-33`): throw the error and leave the file; the error says "not restored".
+- Result: a database whose migration fails the check is never left at the new version. Every later open re-runs the same migration from the restored version and fails the same way, so no damaged file is ever opened.
+- Acceptance: unit tests on temp files:
+  - a test migration folder whose second migration rebuilds a parent table (create `__new_p`, copy, `DROP TABLE p`, rename) with children of both kinds (`ON DELETE no action` and `ON DELETE cascade`) seeded: the migration succeeds, every child row survives (counts and ids), and `foreign_key_check` is empty;
+  - the same rebuild through a runner with the old behaviour fails or loses the cascade children (documents why the change exists);
+  - restore (`from = 1`, with `backup`): a database at migration 1 with seeded rows, then a pending migration 2 that leaves an orphan row. `runMigrations` throws the named error; the handle is closed; no `-wal`/`-shm` file is left; `bak-v1` still exists. Reopening the file with `openSqlite` shows one row in `__drizzle_migrations` and exactly the seeded rows (counts and ids), with `PRAGMA foreign_keys` = `1`. A second `runMigrations` on the reopened file throws the same error and leaves the same state.
+  - `from = 0`, with `backup`: a fresh file whose first migration leaves an orphan row. `runMigrations` throws, and the file and its `-wal`/`-shm` are gone.
+  - Without `backup`: throws, and the message says "not restored".
+  - Callers: `openProjectDb` and `openAppDb` on the restore case rethrow the named error without a second-close error.
+  - `foreign_keys` is `1` after a successful run; no-pending-migration runs do not touch the pragma.
+  - Existing `migrate.test.ts` cases pass. Standard gates.
+- Docs: `docs/spec/02-domain-model.md` §7 migrations: one paragraph on the runner's foreign-key handling and the automatic restore (`from > 0`) or removal (`from = 0`).
+- Parallel: none (schema owner).
+
+#### S2-T05 Migration `0002`: node set, scene and card links
+- Goal: the schema can express the workflow invariants (ANALYSIS §2). One forward migration, tested. Only the `node` table is rebuilt; every other change is `ALTER TABLE … ADD COLUMN`.
+- Files: `C/project/schema.ts`, `S/events/node.ts`, `S/entities.ts`, `migrations/project/0002_*.sql` (new) + `meta/*` (generated with `pnpm --filter @kine/core db:generate:project`, then the data steps added by hand), `C/project/migrate-0002.test.ts` (new), test fixture builder `C/project/__fixtures__/v2-db.ts` (new), `C/commands/scene/create.ts` and the extraction write in `C/node-work/scenes.ts` (set `script_version_id`, see below).
+- Depends on: S2-T05a, S2-T02, S2-T04c (no code creates `style` or `shot` nodes any more).
+- Refs: `workflow-requirements.md` Domain invariants; spec 16 §4 (studio node type); FK map read from `migrations/project/0000_wide_violations.sql` and `0001_certain_lila_cheney.sql` (only `card.node_id` references `node`, `0000:62`).
+- IDs: W1, W8, W17, W19, W22.
+- Data/IPC:
+  - `NODE_TYPES` = `idea, script, sheet, scenes, shots, film, editor, studio` (`studio` only on canvas `studio`, used by S5; adding it now avoids a second `node` rebuild; W1 conflict stated in A-4). `node` is rebuilt (create `__new_node`, copy, drop, rename) for the new CHECK. Safe because of S2-T05a: with foreign keys off, dropping `node` neither fails on `card.node_id` (`0000:62`, `no action`) nor cascades.
+  - Data steps, in this order, **before** the copy into `__new_node`:
+    1. Re-point cards: every card whose `node_id` is a `shot` node gets `node_id = scene.shots_node_id` of its `shot.scene_id`. Every such scene has a Shots node, because `shot.create` refuses a scene without one (`C/commands/shot/create.ts:78`).
+    2. The copy into `__new_node` excludes `type IN ('style','shot')` rows (all `scene:%` rows are `shot` nodes). `style` rows hold only a position; the data is in `project.style_json`.
+    3. Positions: Script node at the old default (0,0) → (380,0); Scenes node at (600,0) → (1160,0); Shots and Sheet nodes at their old computed defaults → the W8 slots of S2-T03; any node not at an old default keeps its position (A-13).
+  - `scene.script_version_id` TEXT **NULL** FK → `script_version.id`, added with `ALTER TABLE scene ADD COLUMN` (no `scene` rebuild: `scene_subject` and `dialogue_line` reference `scene` with `ON DELETE cascade`, `0001:9,52`, and `shot.scene_id` with `no action`, `0000:230`). "Set on every scene" is enforced in code: `scene.create` and the extraction write set it to the project's approved script version, with unit tests. Backfill: `project.script_locked_version_id`; if that is null, the `script_version` row with `approved_at IS NOT NULL` (at most one, `script_version_one_approved_uq`); if neither exists, the column stays `NULL` and `scene.detail` (S2-T08) returns `scriptVersionId: null`. The migration never aborts on this.
+  - `scene.approved_at` backfill (the column exists since `0000`): every scene with `shots_node_id IS NOT NULL` gets `approved_at = COALESCE(approved_at, <that Shots node's created_at>)`. This keeps the invariant "a Shots node exists only after its scene is approved".
+  - Behavior change for those scenes (review 2 m3), stated: today a scene with a Shots node refuses only `estDurationSec`; slugline and summary stay editable (`C/commands/scene/update.ts:18-22`). S2-T05 itself changes no command. From S2-T09 on, the approval guards refuse every edit of an approved scene, so these backfilled scenes become fully locked (slugline and summary too). That is what W19 asks for, and S2-T09's acceptance tests it on a backfilled scene.
+  - `scene_subject.look_id` freeze for backfilled scenes (review 2 m2), in the same data step, after `look_id` is added and after the `approved_at` backfill: for every `scene_subject` row whose scene was just backfilled approved and whose `look_id` is `NULL`, set `look_id` to the look S2-T09 would freeze (rule A-6): the subject's first locked look (`look.locked_sheet_asset_id IS NOT NULL`) in look order. `look` has no order column (`0001:33-46`), so look order is `ORDER BY look.id`: look ids are ULIDs (`C/domain/subjects.ts:73`), which sort by creation time. S2-T08 and S2-T09 use the same order. A subject with no locked look keeps `look_id = NULL`, as a live approval would. This makes the approved content immutable (`workflow-requirements.md:57`) and lets S2-T06's `lookUsage` count these scenes.
+  - Scenes approved only through the old list approval (`node.approval = 'approved'` on the Scenes node, `C/commands/scene/scenes-approve.ts:22`) and **without** a Shots node are **not** backfilled: per-scene approval is an irreversible confirmation (W19, OPEN-2) the user never gave for each scene. They show "Not approved" and stay editable, which is today's behaviour for them (editable until a Shots node exists). Listed for the owner as Q14 with this default. The real project on disk has no scenes (LEDGER baseline), so no real data is affected.
+  - `scene.text` TEXT NULL (written in S2-T07). `scene_subject.look_id` TEXT NULL FK → `look.id` (`ADD COLUMN`, no rebuild).
+  - `scene.autopilot_json` kept, unused (forward-only; dropping it needs a `scene` rebuild and gains nothing). `NODE_STATES` unchanged (`paused` stays, Q5).
+  - If drizzle-kit emits a rebuild for `scene` or `scene_subject`, the builder replaces it by hand with `ALTER TABLE … ADD COLUMN` and leaves the generated snapshot as is. Check: `grep -c "DROP TABLE" migrations/project/0002_*.sql` prints `1` and that statement is `DROP TABLE \`node\``.
+- Acceptance: `migrate-0002.test.ts`:
+  - Build (review 2 m4): `v2-db.ts` copies `0000`, `0001` and a journal cut to those two entries into a temp migrations folder, creates `<tmp>/project.db` with `openSqlite`, runs `runMigrations` on the temp folder (without backup), and seeds. The migration under test then runs through **`openProjectDb(<tmp>, { migrationsFolder: <real migrations/project> })`**, the production path. It passes `backup` (`C/project/db.ts:36`) and writes `schema_version` (`:38-40`). Asserting the backup and `schema_version` through `runMigrations` alone would not work.
+  - Seed: a Style node; a moved Script node; a default Scenes node; a scene **A** with a Shots node, two `shot` nodes on `scene:<A>`, shots, cards on those nodes, takes, attempts and jobs; a scene **B** with a Shots node and no shots; a scene **C** with no Shots node on a list-approved Scenes node; one row in **every** table that references a rebuilt or touched table: `card`, `take`, `attempt`, `job`, `shot`, `shot_look`, `scene_subject`, `dialogue_line`; for the look freeze: on scene A, a subject with an unlocked look and two locked looks, and a subject with no locked look; on scene C, a subject with a locked look;
+  - variants: `script_locked_version_id` set; null with an approved version; null with no approved version.
+  - After the open it asserts: `__drizzle_migrations` has 3 rows; `project.schema_version = 3`; the CHECK rejects `style` and `shot`; cards of scene A point at A's Shots node; no `scene:%` and no `style` rows; for each of `card`, `take`, `attempt`, `job`, `shot`, `shot_look`, `scene_subject`, `dialogue_line` the row count and the set of ids equal the seed; `node_idem_key_unique` and `node_canvas_idx` exist again; `PRAGMA foreign_key_check` returns no rows; positions as specified; `scene.script_version_id` per the three backfill variants; `approved_at` set on A and B, `NULL` on C; scene A's `scene_subject.look_id` = the first locked look by `look.id` for the first subject and `NULL` for the subject with no locked look; scene C's `look_id` stays `NULL` (not backfilled approved); `<tmp>/project.db.bak-v2` exists.
+  - Unit tests: `scene.create` and the extraction write set `script_version_id`.
+  - A second test copies the real project (`~/Projects/kine-db/my-first-film/project.db`) to a temp dir **if present** (skipped otherwise; the file is never committed), migrates the copy and runs `foreign_key_check`.
+  - Standard gates.
+- Docs: `docs/spec/02-domain-model.md` scene, node, scene_subject tables (A2 §1.3 rows 02:104-117, 02:116 noted unused, 02:144-148), migration list.
+- Parallel: none (schema owner). **Owner gate**: the orchestrator records owner consent before this commit lands, because the real project is rewritten (with a backup) the next time the owner opens the app (§6).
+
+#### S2-T06 `look.lock` and unlock
+- Goal: locking a variant works (today it fails at runtime, A1 §0.3). W14: a locked variant cannot change or unlock while used.
+- Files: `C/domain/lock.ts` (new), `C/commands/subject/look-lock.ts` (new), `C/commands/subject/look-unlock.ts` (new) (or one command with `locked: boolean` if `S/commands/subject.ts:79` already declares that shape), `C/domain/subjects.ts` (`lookUsage` counts `shot_look` **and** `scene_subject.look_id` of approved scenes), tests. Source: adapt `task/02/2.08` (`faf21ab`) by cherry-picking its lock files only; its derived-look part is not taken (U11).
+- Depends on: S2-T05.
+- Refs: `workflow-requirements.md` W14; `docs/spec/04-state-machines.md` look lock section.
+- IDs: W14.
+- Data/IPC: implements the declared `look.lock` command; no schema change.
+- Acceptance: unit tests: lock sets `look.locked_sheet_asset_id`; unlock and `sheet.generate`/`sheet.upload` on that look are refused while a shot or an approved scene uses it, with a G9-style message (names the reason and the next step); `R/sheets/LockDialog.tsx:91` and `LookList.tsx:70` calls now succeed (renderer unit test with a fake client). e2e `sheet-node.spec.ts` lock step passes. Standard gates.
+- Docs: `docs/spec/03-api-contract.md` `look.*` row, `docs/spec/04-state-machines.md` look lock.
+- Parallel: S2-T07 (disjoint core files).
+
+#### S2-T07 Scene text at extraction
+- Goal: W17 needs the scene text. Scenes extracted after script approval store their slice of the approved script.
+- Files: `C/node-work/scenes.ts`, a pure helper `C/domain/scene-text.ts` (new) + test, `tooling/fake-claude/fixtures/*` if a fixture needs a second scene.
+- Depends on: S2-T05.
+- Refs: W17.
+- IDs: W17.
+- Data/IPC: writes `scene.text` (`scene.script_version_id` is already written since S2-T05); no LLM schema change (ruling A-5: the text is cut from the approved script markdown between the scene's slugline and the next slugline, deterministic, no Claude call; listed in §8.2).
+- Acceptance: unit tests on the helper (first, middle, last scene; slugline missing → text `null`); scenes extracted in the fake-claude flow carry text and version id. Standard gates.
+- Note: S2-T05 also edits `C/node-work/scenes.ts`; S2-T07 runs after it, never beside it.
+- Docs: `docs/spec/02-domain-model.md` `scene.text` row.
+- Parallel: S2-T06.
+
+#### S2-T08 Scene detail query
+- Goal: one query returns everything the scene panel shows (W17).
+- Files: `S/queries/scene.ts` (`scene.detail`; the file exists and is already in `S/queries/index.ts`), `C/queries/scene-detail.ts` (new; the registered query, top level because queries are discovered only as `C/queries/*.ts`, §3), `C/queries/scene-detail/*` (new; helpers) + tests.
+- Depends on: S2-T07.
+- Refs: `REF/scene-review.html`, `REF/scene-approved.html`, `R/scenes/design/ScenePanel.tsx` props.
+- IDs: W17.
+- Data/IPC: new query `scene.detail {sceneId}` → number, name, status, `scriptVersionId` (nullable, S2-T05 backfill rule), slugline, estimated duration, character count, location (subject, variant name, locked image asset), summary, text, characters (subject, locked image asset, look used), props (subject, variant), film look (from `project.style_json` + `scene.style_override_json`, read-only), approved flag, `shotsNodeId`.
+- Acceptance: unit tests with a seeded project, including "look used" = `scene_subject.look_id` when set, else the subject's first locked look in look order (`ORDER BY look.id`; `look` has no order column, `0001:33-46`; ruling A-6), else `null`. Standard gates.
+- Docs: `docs/spec/03-api-contract.md` queries table.
+- Parallel: none.
+
+#### S2-T09 `scene.approve` per scene
+- Goal: approval belongs to one scene, is irreversible and starts nothing (W19, C13).
+- Files: `S/commands/scene.ts`, `C/commands/scene/approve.ts` (new) + test, guards in `C/commands/scene/{update,delete,reorder}.ts`, `C/commands/subject/*` (scene_subject edits), `C/domain/scene-status.ts` (new; row status), `C/commands/scene/scene-commands.test.ts` (any case that edits the slugline or summary of a scene with a Shots node is replaced by the `locked` refusal and listed in the commit body).
+- Depends on: S2-T08.
+- Refs: `REF/scene-approve-confirm.html` (copy), W19.
+- IDs: W19, W16, C13.
+- Data/IPC: new command `scene.approve {sceneId}`: writes `scene.approved_at`, freezes `scene_subject.look_id` to the look used (A-6, look order `ORDER BY look.id`, the same rule as the `0002` backfill); no unapprove (OPEN-2); `scenes.approve` stays until S2-T11b removes it.
+- Acceptance: unit tests: approve sets `approved_at` once (second call returns `already_approved`); after approval `scene.update` (slugline, summary and duration), `scene.delete`, `scene.reorder` of that scene and its `scene_subject` changes are refused (`locked`); the same refusals hold for a scene backfilled approved by `0002` (seeded through the S2-T05 fixture builder), which today could still change its slugline and summary (behavior change per W19, S2-T05 m3 note); no job, attempt or LLM run is created by approving (C13); row status derives Not approved / Approved / In progress / All approved per `docs/spec/04-state-machines.md` §6. Standard gates.
+- Docs: `docs/spec/04-state-machines.md:183-184` (Scene lock per A2 replacement), `docs/spec/03-api-contract.md:98`.
+- Parallel: none.
+
+#### S2-T10 Project screen layout host
+- Goal: the project page has the regions of `canvas-app-view.html`: title bar with the project tab, left Outline panel slot (240 px), canvas, right slot for the inspector or the 420 px scene panel, status bar.
+- Files: `R/canvas/ProjectScreen.tsx` + CSS module (removed in favor of `k-*`), `R/store/index.ts` (`ui.selection {kind: 'node'|'scene'|'card', id}`, `ui.rightPanel`), `R/canvas/ProjectScreen.test.tsx`.
+- Depends on: S2-T04b.
+- Refs: `REF/canvas-app-view.html`, `H/design/docs/app-shell.md`.
+- IDs: G6, M8.
+- Data/IPC: none.
+- Acceptance: live-seeded `canvas-app-view` regions title bar, status bar and panel frames ≤ 2 % (content of outline and inspector comes in S4). The Outline/Assets switch, Canvas/List switch and Share render as drawn and do nothing (U26, existing inert behavior from the fixture). G6 and M8 behavior specs pass on the live app. Standard and UI gates.
+- Docs: `docs/spec/13-ui.md` project screen section.
+- Parallel: S2-T06, S2-T07 (renderer vs core, disjoint).
+
+S2-T11 is split in two commits (review M7): (a) the node rows and opening the panel, (b) the approve dialog and the removal of list approval.
+
+#### S2-T11a Live Scenes node rows; a row opens the scene panel
+- Goal: Scenes node rows per W16 (number, slugline, status from S2-T09's row status); clicking a row opens the live scene panel in the right slot (R1) with the W17 sections in order, read-only; the panel's Approve button is rendered as drawn and opens nothing until S2-T11b. The row keeps today's "Create videos" button and handler (`ScenesNode.tsx:444-449`) so the e2e flows keep working; S2-T14 replaces it with the drawn "Generate videos" row button.
+- Files: `R/nodes/ScenesNode.tsx` (renders `R/canvas/design/ScenesNodeView.tsx`; the inline edit form, add/delete/move-down controls, the "Approve list" button and the style-override editor leave the node, U24/U25), `R/nodes/ScenesNode.module.css` (removed), `R/nodes/ScenesNode.test.tsx` (the "Approve list" cases at `:88`, `:143-145`, `:163` replaced by row-status cases), `R/scenes/ScenePanelLive.tsx` (new; wires `R/scenes/design/ScenePanel.tsx` to `scene.detail`), `R/store/index.ts` (`ui.selection` kind `scene`), tests; behavior spec `R1-row-opens-panel.spec.ts` (new, live), M8 moved from fixture to live app (the fixture spec stays); e2e `scenes.spec.ts`.
+- Depends on: S2-T09, S2-T10.
+- Refs: `REF/canvas-full-pipeline.html` Scenes node, `REF/scene-review.html`, `canvas-nodes.md` Scene review panel.
+- IDs: W16, W17, R1, M8.
+- Data/IPC: none (`scene.detail` from S2-T08). `scenes.approve` still exists.
+- Acceptance: live-seeded canvas-full-pipeline "Scenes" region percent recorded (≤ 2 % is met in S2-T14, once the row button is the drawn one); live-seeded scene-review all regions except "Edit with Claude" ≤ 2 % (that section is not rendered until S4-T06). Footer "Add scene" calls the existing `scene.create`. R1 and M8 pass on the live app. e2e `scenes.spec.ts`: the UI steps for inline edit, delete, reorder and "Approve list" (`:100-151`) are replaced: edit/delete/reorder through their commands (the engine keeps them, U24) with the persisted values asserted after relaunch; "Approve list" through a `scenes.approve` command call with the node approval asserted; each replaced assertion is listed in the commit body. Standard and UI gates.
+- Docs: `docs/spec/13-ui.md:81` (Scenes row text from A2), `R/nodes/ScenesNode.tsx:1` comment updated; `H/MIGRATION.md` is **not** touched here (S3-T08).
+- Parallel: none.
+
+#### S2-T11b Approve a scene from the panel; remove list approval
+- Goal: Approve in the panel opens the confirmation (R3) and calls `scene.approve`; after approval the lock note shows and Generate videos is unlocked (R4); before approval Generate videos is locked with the reason (R6). The old list approval leaves engine and UI.
+- Files: `R/scenes/ScenePanelLive.tsx`, `R/scenes/design/ApproveSceneDialog.tsx` (wiring only), `R/nodes/ScenesNode.tsx` (`:451` `onApprove` handler removed), `C/commands/scene/scenes-approve.ts` (delete) + its test, `S/commands/scene.ts` (drop `scenes.approve` payload/result), the command registry entry, tests; behavior specs R3, R4, R6, G1 (approve dialog) moved from fixture to live app (the fixture specs stay); e2e `scenes.spec.ts`.
+- Depends on: S2-T11a.
+- Refs: `REF/scene-approve-confirm.html`, `REF/scene-approved.html`, `REF/scene-review.html` footer.
+- IDs: W19, R3, R4, R6, G1.
+- Data/IPC: `scenes.approve` removed (no caller left after this commit).
+- Acceptance: live-seeded scene-approve-confirm and scene-approved full screen ≤ 2 %. R3, R4, R6, G1 (approve dialog focus and return) pass on the live app. Unit test: no `scenes.approve` in the command map. e2e `scenes.spec.ts`: the `scenes.approve` call from S2-T11a is replaced by approving one scene through the panel dialog, asserting the lock note and that the approved scene's edit is refused (`locked`). Standard and UI gates.
+- Docs: `docs/spec/03-api-contract.md` (drop `scenes.approve`), `docs/spec/04-state-machines.md` §7 (list approval removed).
+- Parallel: none.
+
+#### S2-T12 Generate videos: approval gate and rename
+- Goal: W20/R6 engine: `scene.generateVideos` refuses an unapproved scene and, on a second call, returns the existing node. The node's state and work do **not** change in this commit (review 2 M2): the Shots node is created in `ready` with no starter, exactly as `scene.createVideos` does today (`C/commands/scene/create-videos.ts:1-2, :25`, Q-1-93). `preparing` and the split come together in S2-T13, so no commit ever has a `preparing` node with nothing to move it on.
+- Files: `C/commands/scene/create-videos.ts` → `C/commands/scene/generate-videos.ts` (renamed), `S/commands/scene.ts`, `C/commands/scene/scene-commands.test.ts`; the renderer caller `R/nodes/ScenesNode.tsx:446` (`command('scene.createVideos', …)` → `command('scene.generateVideos', …)`, button label unchanged until S2-T14); e2e `thin-path.spec.ts`, `shots.spec.ts`, `shot-card.spec.ts`. No `C/node-work/shots.ts` yet (it comes in S2-T13). The command registry is a glob (§3), so the rename needs no registry edit.
+- Depends on: S2-T11b.
+- Refs: W20, W3, C5, C13.
+- IDs: W20, R6, C5, C13.
+- Data/IPC: command renamed `scene.createVideos` → `scene.generateVideos {sceneId}` → `{shotsNodeId, created: boolean}`. No alias is kept: the only caller is updated in this commit, so typecheck stays green. Node state at creation: `ready` (unchanged from today).
+- Acceptance: unit tests: unapproved → `not_approved`; approved → Shots node row exists in `ready`, linked to the scene, in the command's transaction; second call returns the same id with `created: false`; no job, attempt or LLM run is created (C13). `grep -rn "scene.createVideos" apps packages` prints nothing. The three e2e flows now press "Create videos" on a scene that was not approved, so each gains an approval step before it: `thin-path.spec.ts:239-240`, `shots.spec.ts:84-118` (both presses) and `shot-card.spec.ts` (the `approvedProject()` helper at `:97-110`, used at `:139, :239, :284, :322`) approve the first scene with a `scene.approve` command call (thin-path approves through the panel dialog, as a user would). Shots are still made with `shot.create` (S2-T04b), and no Claude call happens on the press, so card locators are unchanged. Replaced assertions are listed in the commit body; a new assertion in `shots.spec.ts` checks that pressing it on an unapproved scene creates no Shots node. Standard gates and the three e2e specs.
+- Docs: `docs/spec/03-api-contract.md:98`, `docs/spec/02-domain-model.md:115`.
+- Parallel: none.
+
+#### S2-T13 Claude splits the scene into shots
+- Goal: W20 "Preparing, then Claude splits the scene into shots", node-first: `scene.generateVideos` now creates the Shots node in `preparing` and starts the split; the split writes the shots and their cards.
+- Files: `S/llm/split-shots.ts` (new), `S/index.ts` (one `export *` line for it, §3), `C/llm/steps/split-shots.ts` (new) + test, `C/node-work/shots.ts` (new; exports `starter` for type `shots`, found by `C/node-work/registry.ts:22`, so `node.retry` works on a failed split), `C/commands/scene/generate-videos.ts` (create in `preparing`, then start the starter after the transaction, the way `C/commands/node/retry.ts:29-32` does), `tooling/fake-claude/fixtures/slice-1/scene.splitShots/ok.ndjson` (new), `invalid.ndjson` (new), `aliases.json` (new: `{"extract-5": "ok"}`), e2e `thin-path.spec.ts`, `shots.spec.ts`, `shot-card.spec.ts`.
+- Depends on: S2-T12.
+- Refs: `docs/spec/08-llm-backends.md:285` (`scene.splitShots` step), PLAN 3.02 acceptance (durations ≤ model max), W20, W21.
+- IDs: W20, W3, W21, C13, G9.
+- Data/IPC: new LLM step `scene.splitShots` on the `claude-cli` backend. fake-claude picks fixtures by step id (`tooling/fake-claude/claude.mjs:3-5`), so the fixture folder is named after the step id. Output per shot: order, duration, prompt text. Duration limit source (ruling A-15; no model is selected at split time): the video model is `project.settings_json.defaultVideoModel` (`S/entities.ts:76`), else the app default `defaults.videoModel` (`S/settings.ts:19`), else none; the limit is that model's manifest max duration; with no model, the limit is the smallest max duration over all `modality: video` manifests in the catalog, so any later model choice still fits. The step input carries the limit; the output schema enforces it and a longer shot is a validation failure (node `failed`, Retry). Writes `shot` rows the way `shot.create` does (`shot.prompt_override` = the prompt, `shot.duration_sec`, `spec_json` from `minimalShotSpec`, `C/commands/shot/create.ts:2, :14-16, :89`) and one `shot_video` card per shot on the Shots node (`not generated`); node → `ready`; on failure → `failed` with a G9 message and the node keeps any output (W4). Node state at creation changes from `ready` (S2-T12) to `preparing`.
+- e2e scenarios (review 2 M2). After this commit, every press runs the split through fake-claude:
+  - Fixture format (review 3 m1): the `claude-cli` backend runs with `--output-format stream-json` (`C/llm/backends/claude-cli/args.ts:21-22`), and fake-claude sets the `is_error` exit code only on the `.ndjson` path (`tooling/fake-claude/claude.mjs:68-78`; a `.json` fixture is printed as one line, `:80-87`). Both fixtures are therefore `.ndjson`, copied in shape from `slice-1/script.extract/ok.ndjson` (an `init` event, then a `result` event carrying the structured output). `invalid.ndjson` has the same events with a structured output that fails the step schema (a shot longer than the limit), so the node goes `failed`.
+  - `ok.ndjson` returns exactly **one** shot: order 1, duration 4 s, prompt "A paper crane lands on the table." (the values `shots.spec.ts:131-132` already asserts; 4 s must be ≤ the smallest video manifest max, which the builder checks). One shot keeps the single-card locators (`thin-path.spec.ts:246-248`, `shot-card.spec.ts:145-147, :290-291`) unambiguous.
+  - `shots.spec.ts` and `shot-card.spec.ts` run with the default scenario `ok` (no `KINE_FAKE_CLAUDE_SCENARIO`, `shot-card.spec.ts:87-90`, `shots.spec.ts:15-19`). `thin-path.spec.ts:174` runs `extract-5`, which `aliases.json` maps to `ok`, as `slice-1/script.extract/aliases.json` already does for extraction.
+  - The three specs stop calling `shot.create` for the first shot and use the split's card instead. Each waits for the Shots node to leave Preparing, then addresses the card as before. `shots.spec.ts:101` (`toHaveCount(0)` before the manual shot) becomes `toHaveCount(1)` after the split; the manual prompt/duration edit is replaced by a relaunch check (review 3 m3; the card's Prompt and Duration inputs left the UI in S2-T04b, U24, and no query returns shot rows after S2-T04c drops `scene.snapshot`): after `app.close()` the spec opens `<projectRoot>/project.db` read-only with `better-sqlite3`, as `recovery.spec.ts:20, :128` does, and asserts one `shot` row with `prompt_override = 'A paper crane lands on the table.'` and `duration_sec = 4`; after relaunch it asserts the Shots node shows exactly one card (`SH01`) in state `not generated`. This replaces `shots.spec.ts:131-132`.
+  - A flow that needs more cards (`shot-card.spec.ts:238-245`, `seedReadyCards(5)`) keeps its extra cards and counts the split's card too (6 cards). Cards are addressed by label (`SH01`…) or `data-state` instead of `.first()`.
+  - Every replaced assertion is listed in the commit body.
+- Acceptance: unit tests with the fake backend: ok → shots in order with durations within the manifest limit; the three limit sources (project default, app default, none → smallest max) each tested; the Shots node row exists in `preparing` before the LLM run starts (node-first); invalid output → node `failed`, retryable through `node.retry` (starter found by convention); nothing is submitted to a provider (C13). Step schema closed (`additionalProperties: false`) like `script-extract`. e2e `thin-path.spec.ts`, `shots.spec.ts`, `shot-card.spec.ts` pass (run in this task's verification, because `pnpm verify` does not run e2e, `package.json:6`). Standard gates.
+- Docs: `docs/spec/08-llm-backends.md:280-292` step table row updated (trigger "Generate videos"); `docs/spec/04-state-machines.md` Shots node starts `preparing` (was `ready`, Q-1-93).
+- Parallel: none (review 3 M2: S2-T15 now runs `shot-card.spec.ts` and may edit it, so the two file sets are not disjoint; S2-T13 merges first).
+
+#### S2-T14 Generate videos in the UI; Preparing Shots node; focus on second press
+- Goal: Generate videos is primary in the panel after approval and appears on the approved row without a Shots node; pressing it shows the new Shots node in Preparing ("Splitting scene", "Claude is splitting the scene into shots"); a second press pans to and selects the existing node.
+- Files: `R/scenes/ScenePanelLive.tsx`, `R/nodes/ScenesNode.tsx` (today's "Create videos" row button replaced by the drawn "Generate videos" row button, shown only on an approved row without a Shots node), `R/nodes/ShotsNode.tsx` (preparing state from the reference), `R/canvas/live/focus.ts` (new; pan to node), tests; behavior specs `R5-generate-videos-creates-shots-only.spec.ts`, `C5-second-press-focuses.spec.ts`, `W20-generate-videos.spec.ts`; e2e `thin-path.spec.ts`, `shots.spec.ts`, `shot-card.spec.ts` (button name "Create videos" → "Generate videos"; listed in the commit body).
+- Depends on: S2-T13.
+- Refs: `REF/scene-approved.html`, `REF/canvas-full-pipeline.html` (S03 Preparing Shots node, S04 row button).
+- IDs: W20, W3, C5, R5, C13.
+- Data/IPC: none beyond S2-T12 and S2-T13.
+- Acceptance: live-seeded canvas-full-pipeline regions "Scenes" and "Shots S03 (preparing)" ≤ 2 %. Behavior specs R5, C5, W20 pass on the live app with fake claude (R5 asserts no attempt is created). The three e2e specs pass. Standard and UI gates.
+- Docs: `docs/spec/13-ui.md` Scenes and Shots rows; PRD lines change in S3.
+- Parallel: none.
+
+#### S2-T15 Video card to the approved design
+- Goal: `GenerationCard` renders `R/canvas/design/VideoCard.tsx` for `shot_video` cards with every W24 state except reference avatars (S4-T07) and "approved" (S4-T09, needs take approval). Sheet takes are not changed here (review 3 m4, see Scope).
+- Scope (review 3 m4): the swap applies only when `v.kind === 'shot_video'`. The sheet branch (`isSheet`, `R/cards/GenerationCard.tsx:309, :352, :393`) keeps today's markup and the CSS module rules it uses, so the CSS module is reduced to the sheet rules, not removed; it is removed when no sheet caller is left (`R/sheets/LookList.tsx` mounts the card today), by S2-T17 if its one-image redraw stops mounting the card, else by S2-T20. `sheet-node.spec.ts` (`:116, :132` count `generation-card` in the Sheet node) runs unchanged in this task's acceptance.
+- Unknown state ruling (review 3 M1, review 4 M1 and m1; H14, DL-29). What the reference draws: `REF/canvas-node-spec.html` draws the unknown card (SH05, `k-vcard--unknown`) with the "Unknown" badge, the note "Submit not confirmed. Check status.", the avatars and, at the right of the bottom row, the same refresh glyph (`M20 11a8 8 0 1 0-2 6`, `M20 5v6h-6`) as the failed card; the glyph appears exactly twice in the file, on those two cards. The caption under it reads "Submit result not confirmed. Check status before retrying to avoid a double charge." So the design puts **one** retry affordance on the unknown card, and no other control. `R/canvas/design/VideoCard.tsx:145, :166-168` already renders that glyph for `failed` and `unknown`; on the live failed card the same glyph is the Retry `k-iconbtn` (`R/cards/GenerationCard.tsx:447-450`). What exists in code: no status check for a canvas attempt before S5 (an unknown submit has no confirmed provider job id; `C/tracker/recover.ts:4` says an unknown attempt is "resolved only by the user (3.12 adds auto-match)"); `attempt.confirmUnknown` (`S/commands/attempt.ts:19`, `C/commands/attempt/confirm-unknown.ts:1-4`) offers only `match` (needs a job id the user types; no design has that field), `resubmit` ("may be charged twice") and `abandon`. Ruling:
+  - **The drawn glyph is the unknown card's single entry point.** It renders in the bottom row exactly where the reference draws it, as a `k-iconbtn` wrapping `<Icon name="refresh" size={15} />` (the failed card's markup, `GenerationCard.tsx:447-450`), with `aria-label="Resubmit"`, an existing string (`GenerationCard.tsx:466`). The label is not "Retry", because this control does not check status first (Q18). The card renders no other action while the confirm is closed, so today's separate Resubmit/Abandon button row is removed and the closed card matches the reference box for box.
+  - Pressing the glyph sends no command. It opens today's DL-29 inline confirm (`data-testid="confirm-resubmit"`, `GenerationCard.tsx:356-362, :473-484`), restyled `k-btn--sm` only, with today's copy and buttons plus Abandon moved into it: "This may charge twice", **Confirm** (the only control that calls `attempt.confirmUnknown {action: 'resubmit'}`), **Abandon** (calls `{action: 'abandon'}`; the card goes `failed` with Retry) and **Cancel** (closes, sends nothing). While the confirm is open the glyph is hidden, as today's Resubmit button is (`!confirming`, `:463`), so exactly one control named "Resubmit" exists at any time. Copy is today's; no string and no action is invented. Moving Abandon into the confirm is the only layout change, and it is not drawn in the reference either way (the confirm is an opened state the reference does not show).
+  - `match` stays engine-only, as today (no UI calls it).
+  - The status check H14 asks for ("Retry first checks status") is not built on canvas; it is owner question Q18 (§8.1) with this default. H14 is met here only in its "never resubmit blindly" part: no submit without the Confirm press.
+  - Region gate (review 4 m1): no mask is needed for the unknown card. The closed card has the reference's rows and height, and the opened confirm is not a reference state, so it is not diffed. The §3 mask list no longer names this card (A-17).
+- Files: `R/cards/GenerationCard.tsx` (shot branch → `VideoCard`; sheet branch unchanged), `R/cards/GenerationCard.module.css` (reduced to the sheet rules), `R/cards/badge.ts` (new; state map), `R/cards/GenerationCard.test.tsx`; behavior specs `W24-video-card-states.spec.ts`, `C13-nothing-generates.spec.ts`; e2e `apps/desktop/e2e/shot-card.spec.ts` (run; edited only where a locator or a badge text must change, see Acceptance).
+- Depends on: S2-T04b; S2-T13 (file order: S2-T13 rewrites `shot-card.spec.ts`, so S2-T15 is built on S2-T13's version of the spec and merges after it; review 3 M2).
+- Refs: `REF/canvas-node-spec.html` "Video card: every state", `H/design/components/GenerationCard.md`, `states-and-feedback.md:11`, `canvas-nodes.md:36`, DL-29.
+- IDs: W24, W9, C7, C13, H10, H14 (no blind resubmit only; check-first part is Q18), G9.
+- Data/IPC: none. Quality label from the selected/current take kind: `draft` → "Draft 480p", `final`/`standard` → "Final". `cancelled` and `lost` attempt states keep their current rendering (no design, §8).
+- Test hooks kept (review 3 M2): `VideoCard` keeps `data-testid="generation-card"`, `card-badge`, `card-note` and `confirm-resubmit`, and the `data-state` and `data-card-id` attributes, so the locators in `shot-card.spec.ts:290-318`, `thin-path.spec.ts:246-264` and `overlay.spec.ts:118` still resolve. Where the reference's badge copy differs from today's text (for example the not-generated badge that `thin-path.spec.ts:249` reads), the spec assertion is changed to the reference copy and the change is listed in the commit body.
+- Acceptance:
+  - Static and live-seeded canvas-node-spec "video card states" region ≤ 2 % (avatars region excluded until S4-T07, approved card excluded until S4-T09; the unknown card is diffed unmasked per the ruling above): preparing, not generated (dashed, "No video yet", Generate), waiting, submitting ("Sending to provider"), generating (elapsed), downloading (percent), ready, paused ("Offline. Resumes when you reconnect."), failed (red border, error, Retry), unknown ("Unknown" badge, "Submit not confirmed. Check status.", the refresh glyph as the single control).
+  - Unit tests (`GenerationCard.test.tsx`): on a closed unknown card exactly one button exists, the refresh glyph with accessible name "Resubmit", and no button named "Abandon", "Retry" or "Confirm"; pressing the glyph sends no command and shows the confirm, and hides the glyph; Cancel closes it and sends nothing; Confirm sends exactly one `attempt.confirmUnknown {action: 'resubmit'}`; Abandon in the confirm sends `{action: 'abandon'}`; the glyph control never sends `attempt.retry`, `match` or `resubmit` (only Confirm sends `resubmit`), so no unknown-card control submits before Confirm (H14 "never resubmit blindly"). A failed card's glyph is still the `Retry` button. A sheet take still renders today's sheet markup.
+  - e2e: `shot-card.spec.ts` passes. The unknown flow at `:298-318` changes in three assertions, all listed in the commit body: `:300` `getByRole('button', { name: 'Resubmit' })` still resolves to exactly one control (the glyph); `:301` is replaced by an assertion that the card has no `Abandon` button while the confirm is closed and that the confirm contains `Abandon` after the glyph is pressed; before the Abandon step at `:316` the test presses the glyph and clicks `Abandon` inside `confirm-resubmit`. The badge, note, confirm text, Cancel, the double-click guard on `Resubmit` (`:313`) and Abandon → `failed` → `Retry` (`:316-318`) are kept as they are. `thin-path.spec.ts`, `overlay.spec.ts` and `sheet-node.spec.ts` pass. They are run in this task's verification because `pnpm verify` does not run e2e (`package.json:6`). Any other changed assertion is listed in the commit body.
+  - Below 40 % zoom no poster renders (C7 spec). H10 spec still passes. C13 spec: rendering, selecting and opening a card start nothing. Standard and UI gates.
+- Docs: `docs/spec/13-ui.md:89-101` badge table and `:156` (no pulse); the unknown row states the refresh glyph ("Resubmit") that opens the confirm with Confirm, Abandon and Cancel, and points to Q18.
+- Parallel: none (review 3 M2).
+
+#### S2-T16 Script node to the approved design
+- Goal: the live Script node renders `ScriptNodeView`: mono preview, counts (scenes, characters, locations), read-only note after approval, footer Open. "Duplicate as new version" is **not rendered** until Q3 is answered (S4-T21); the pre-approval paste/edit states keep today's controls restyled with `k-*` (their design is Unspecified, §8).
+- Files: `R/nodes/ScriptNode.tsx`, `R/nodes/script/*`, CSS module removed, tests.
+- Depends on: S2-T10.
+- Refs: `REF/canvas-full-pipeline.html` Script node, `canvas-nodes.md` Script row.
+- IDs: W6 (read-only part), W4, W9, C7.
+- Data/IPC: counts come from the project snapshot (scene and subject counts by kind); no new query.
+- Acceptance: live-seeded canvas-full-pipeline "Script" region ≤ 2 % with the footer button region excluded and the exclusion stated in the verification file. Open opens the existing read-only script view. Approved node is read-only (unit). C7 low-detail header only. Standard and UI gates.
+- Docs: `docs/spec/13-ui.md:80`.
+- Parallel: S2-T17, S2-T19.
+
+#### S2-T17 Sheet node to the approved design, without the dev flag
+- Goal: W10, W13, W14, W15: header (name, type, badge Locked / Generating / Ready / No sheet), one image of the selected variant, variant chips that switch the image, the dashed "+ Look" / "+ Variant" chip opening a menu with "Generate with AI" and "Upload sheet from this computer" (W13 menu), "No sheet yet" state with Upload and Generate with AI, "Verified for Seedance" and "Voice reference · m:ss" lines, "Used in N scenes" for props and locations. Until S4 the two choices open today's flows (`sheet.upload` and `SheetGenerateDialog`).
+- Files: `R/nodes/SheetNode.tsx`, `R/sheets/LookList.tsx` (chips + one image), `R/sheets/IdentityBadge.tsx` (restyle), `R/sheets/AddVariantMenu.tsx` (new), `R/sheets/SubjectFieldsForm.tsx` (no longer mounted in the node; file kept), `R/store/dev-flags.ts` (sheet gate removed), CSS modules removed, tests; behavior spec `W13-no-sheet-two-choices.spec.ts`, `G2-add-variant-menu.spec.ts`; e2e `apps/desktop/e2e/sheet-node.spec.ts` (the field assertions at `:117-126` and the look-row and `generation-card` counts at `:115-116, :131-132` follow the new node: the dev-flag step at `:105` goes, fields are no longer on the node, variants are chips; replaced assertions listed in the commit body; run in this task's verification). If the one-image redraw no longer mounts `GenerationCard` for sheet takes, this task also removes its sheet branch and `R/cards/GenerationCard.module.css` (S2-T15 scope).
+- Depends on: S2-T06, S2-T10, S2-T15 (file order: S2-T15 owns `R/cards/GenerationCard.tsx` first).
+- Refs: `REF/canvas-node-spec.html` sheet section and "+ Look / + Variant menu", `REF/canvas-full-pipeline.html` sheet nodes, `H/design/components/Menu.md`.
+- IDs: W10, W13, W14, W15, W4, W9, C7, G2.
+- Data/IPC: "Used in N scenes" from `scene_subject` counts in the snapshot (no new query).
+- Acceptance: static and live-seeded canvas-node-spec sheet regions (character, prop, location, three "No sheet" nodes, the menu) and canvas-full-pipeline sheet regions ≤ 2 %. G2 menu keyboard spec on the live menu. Lock from the node works (S2-T06). The subject fields form is not reachable from the node (U-fields, §8). Glyphs map-pin (location), package (prop) and shield-check ("Verified for Seedance") have no SCREEN-MAP key: not rendered, masked per §3 (Q16). Standard and UI gates.
+- Docs: `docs/spec/13-ui.md:82`.
+- Parallel: S2-T16, S2-T19.
+
+#### S2-T18 Edges and ports
+- Goal: edges Idea→Script→Scenes, Script→every Sheet, each Scenes row port→its Shots node, every Shots→Film, Film→Video editor dashed; ports on the header centre line 22 px from the top; Sheets not wired to Shots (W2).
+- Files: `R/canvas/live/edges.tsx`, `R/canvas/live/ports.tsx`, `R/canvas/live/live.test.tsx`; `R/canvas/nodeTypes.ts` (`withPorts` attaches one handle pair per node type, `:30-32`; the Scenes type needs one source handle per row, so `PORTS.scenes` becomes per-row and the handles are rendered by the row); `R/nodes/ScenesNode.tsx` and `R/canvas/design/ScenesNodeView.tsx` (a `k-handle` source per row, with the row's scene id as handle id); `R/canvas/RootCanvas.tsx` (consumes the derived edges, `:10, :111`).
+- Depends on: S2-T11b, S2-T14, S2-T19 (S2-T19 owns `RootCanvas.tsx` before this task).
+- Refs: `canvas-nodes.md` Layout rules, `REF/canvas-node-spec.html` edges note, `REF/canvas-full-pipeline.html`.
+- IDs: W2, W8, C3.
+- Data/IPC: none (edges are derived; Film/Editor edges activate when those nodes exist, S4-T13).
+- Acceptance: unit tests on the derived edge list for a seeded project (one per rule; each Scenes row edge leaves from that row's handle; no Sheet→Shots edge); C3 specs (selection edge) pass; live-seeded canvas-full-pipeline edge layer between Script, Scenes and Shots ≤ 2 % in the regions that contain them; Scenes region stays ≤ 2 % (S2-T14). Standard and UI gates.
+- Docs: `docs/spec/13-ui.md` canvas edges paragraph (per-row Scenes ports, no Sheet→Shots edge).
+- Parallel: none (shares `ScenesNode.tsx` with S2-T14 and `RootCanvas.tsx` with S2-T19).
+
+#### S2-T19 Canvas surface: toolbar, zoom control, marquee
+- Goal: mount `CanvasToolbar` and `ZoomControl` on the live canvas; Select and Hand tools switch the drag mode; fit view; clicking the zoom value resets to 100 % (C1); the marquee is dashed `brand-mark` (C4).
+- Files: `R/canvas/RootCanvas.tsx` (+ remove its CSS module and the direct `lucide-react` import at `:5`), `R/canvas/design/CanvasToolbar.tsx`, `R/canvas/design/ZoomControl.tsx` (props wired), `R/canvas/live/flow.ts`, `R/styles/canvas.css` (new; imported from `R/main.tsx` next to `base.css`; marquee rule on React Flow's selection element using only `var(--brand-mark)` and the bundle's dashed border token; ruling A-12), tests.
+- Depends on: S2-T10.
+- Refs: `REF/canvas-app-view.html` toolbar and zoom, `H/design/components/{CanvasToolbar,ZoomControl}.md`.
+- IDs: C1, C4, M4.
+- Data/IPC: none.
+- Acceptance: live-seeded canvas-app-view toolbar and zoom regions ≤ 2 %. C1 spec extended to the live click-to-reset; C4 spec checks the dashed `brand-mark` marquee on the live canvas; M4 passes. "Add node", undo and redo render as drawn and do nothing (U23, no engine undo; §8). The toolbar and zoom glyphs mouse-pointer (Select), hand (Hand), square-plus (Add node), corners (Fit) and minus (Zoom out) have no SCREEN-MAP key: the buttons render with their `aria-label` and no glyph, masked per §3 (Q16). Shortcut tooltips come in S4-T17. Standard and UI gates.
+- Docs: `docs/spec/13-ui.md` canvas surface paragraph.
+- Parallel: S2-T16, S2-T17.
+
+#### S2-T20 Remove leftovers
+- Goal: remove code with no design: `R/ui/Panel.tsx` and `FallbackNode` (if no caller is left; Idea gets a real renderer in S4-T14, so the fallback stays until then if needed), `R/ui/AppFrame.tsx`, `R/ui/Gallery.tsx` (only if `e2e/ui.spec.ts` no longer needs it), remaining canvas CSS modules listed in ANALYSIS §1.1 #9, direct `lucide-react` imports outside `R/shell/icons.tsx`.
+- Files: as named; `R/canvas/nodeTypes.ts`.
+- Depends on: S2-T11a to S2-T19.
+- Refs: SCREEN-MAP icons.
+- IDs: none new (cleanup).
+- Data/IPC: none.
+- Acceptance: `grep -rn "from 'lucide-react'" R/ | grep -v shell/icons.tsx` prints nothing under `R/canvas`, `R/nodes`, `R/cards`, `R/scenes`, `R/sheets`; no unused export (lint); every diff number from S2 unchanged. Code glyphs without a SCREEN-MAP key (the Q16 "code" list, for example `Network`, `Pencil`, `ArrowDown`, `LockOpen`) are removed with their components or left unrendered, never substituted; the remaining ones are reported in the verification file. Standard and UI gates.
+- Docs: none.
+- Parallel: none.
+
+### S3 Docs sweep
+
+Scope: every A2 §1 row not already fixed in S2, the 31 home differences (A2 §3), agent guidelines pointing at the handoff, `workflow-requirements.md` linked as canonical (never copied). The 6 handoff-internal conflicts (A2 §2) are reported, not edited. Must finish before S4.
+
+Each task: apply the A2 replacement text for its rows; where A2 says **Unspecified**, write "Unspecified (owner): <question id>" instead of choosing; verify by grep that the old statement is gone. Gates: standard (docs only, so `pnpm verify` stays green) plus the grep list in the commit body.
+
+| Task | Files | A2 rows | Parallel |
+|---|---|---|---|
+| S3-T01 `docs: S3-T01 align the PRD` | `docs/PRD.md` | §1.2 (17 rows); link `workflow-requirements.md` from the pipeline paragraph | T02–T07 |
+| S3-T02 `docs: S3-T02 align domain and state machines` | `docs/spec/02-domain-model.md`, `04-state-machines.md` | §1.3, §1.4 rows not done in S2 (keyframe kinds → "Unspecified (Q1)"; node `paused` → "Unspecified (Q5)"; look `source` → "derived from `asset.origin`") | T01, T03–T07 |
+| S3-T03 `docs: S3-T03 align api, llm, offline and architecture` | `docs/spec/03-api-contract.md`, `08-llm-backends.md`, `09-offline-errors.md`, `01-architecture.md` | §1.5, §1.6 (autopilot removed; `sheet.writePrompt`, `scene.edit` steps named as planned in S4) | T01, T02, T04–T07 |
+| S3-T04 `docs: S3-T04 align the ui spec` | `docs/spec/13-ui.md`, `14-testing.md:126` | §1.7 rows not done in S2; keys table gets C2/C10; Export entry point Film footer | T01–T03, T05–T07 |
+| S3-T05 `docs: S3-T05 align the studio spec with home A` | `docs/spec/16-studio.md`, `docs/spec/README.md` DL-42/43/45/46 cross-links | §3 rows 1–31 (Unspecified rows: 3 default, 12, 16, 17, 18 per-filter, 23 menu, 24 draft chip, 27, 28, 29 marked with §8 ids) | T01–T04, T06, T07 |
+| S3-T06 `docs: S3-T06 align the project plan` | `docs/spec/PLAN.md` | §1.8 (rows superseded with a pointer to `docs/redesign/PLAN.final.md`; PL-26 closed) | T01–T05, T07 |
+| S3-T07 `docs: S3-T07 mark superseded slice plans` | `docs/plans/slice-{1,2,3,5,6,7}.md`, `docs/plans/group-B.md`, `docs/plans/slice-B.md` | §1.9 (banner at top; DL-15 quote amended) | T01–T06 |
+| S3-T08 `docs: S3-T08 update status and migration notes` | `docs/PHASE-2-STATUS.md`, `H/MIGRATION.md` (banner + rows of A2 §1.10 only; ruling §2), remaining code comments of A2 §1.10 still present after S2 (grep). A2 says to remove the `S/entities.ts:102` comment "with the column", but the plan keeps `scene.autopilot_json` (S2-T05), so the comment is replaced with: "`scene.autopilot_json`: unused and never written (W21, DL-50: nothing generates automatically). Kept because migrations are forward-only." | §1.10 | after T01–T07 (touches code comments that S2 may have moved) |
+| S3-T09 `docs: S3-T09 point agent guidelines at the handoff` | `docs/process/README.md:22`, `docs/process/review-checklists.md:41-42`, `.claude/skills/kine-*/SKILL.md` and `.claude/agents/kine-*.md` (source-order lines only), `AGENTS.md` (anything S2-T01 left) | §1.11, §1.12 | after T08 |
+| S3-T10 `docs: S3-T10 record the docs sync` | `docs/redesign/DOC-SYNC.md` | Files changed, statements replaced, statements left (with reason), the 6 handoff conflicts of A2 §2 for the owner, the read-only handoff rows of A2 §1.12 (`H/AGENT-GUIDE.md:41`, `H/PROMPT.md:37,90`) reported for the owner and not edited, the untracked `docs/behavior-and-motion.md` (left; owner decides), a grep table proving no old statement remains ("Create videos", "autopilot", "sub-canvas", "Style node", "Approve list", "three images per character", "presentation-only") | last |
+
+S3 exit: the slice verifier re-runs the grep table and `pnpm verify`.
+
+### S4 Remaining canvas features
+
+Order follows dependencies. Every UI task names its reference and runs the UI gates.
+
+#### S4-T01 Subject extraction creates sheet nodes
+- Goal: sheet nodes appear live (W10): after script approval, characters, props and locations are extracted and one Sheet node per subject is created node-first at the W8 Sheets column.
+- Files: adapt `task/02/2.01` (`4bbdb7d`): `C/domain/extract-subjects.ts` (new), `C/llm/steps/script-extract.ts` (already returns `subjects`, `S/llm/script-extract.ts:36-52`), `C/commands/subject/create.ts`, tests. The `RootCanvas.tsx` part of that branch is not taken (the canvas changed in S2).
+- Depends on: S3 done.
+- Refs: W10, W2, `REF/canvas-full-pipeline.html` sheets column.
+- IDs: W10, W2, W3, W8.
+- Data/IPC: none new (uses `subject`, `look`, node type `sheet`).
+- Acceptance: unit tests with fake claude: subjects created once (idempotent on re-run), "nothing invented" (null fields stay null), nodes stacked at x 800 from y 150 with 24 px gaps; e2e `sheet-node.spec.ts` no longer creates subjects by command. Standard gates.
+- Docs: `docs/spec/PLAN.md` 2.01 row marked done by redesign.
+- Parallel: S4-T05.
+
+#### S4-T02 Upload a sheet as a named variant
+- Goal: W12 Upload path and its side panel ("Upload sheet": Name, Choose file, "PNG or JPG. One image holding every view.", Selected file with dimensions "· copied into the project folder", Cancel, Add).
+- Files: `S/commands/sheet.ts` (`sheet.upload {subjectId, name, path}`), `S/queries/sheet.ts` (`sheet.probeUpload {path}` → `{width, height, ok}`), `C/commands/sheet/upload.ts` (PNG/JPG only by magic bytes; webp refused), `C/queries/sheet-probe-upload.ts` (new; top level, §3), `R/sheets/UploadSheetPanel.tsx` (new), `R/sheets/AddVariantMenu.tsx` (Upload opens the panel), tests; behavior spec `R7-add-variant-two-paths.spec.ts` (upload half).
+- Depends on: S4-T01.
+- Refs: `REF/canvas-node-spec.html` "Upload sheet" panel.
+- IDs: W12, W14, R7, G1.
+- Data/IPC: payload changes from `{lookId}` to `{subjectId, name, path}`; the file path comes from the existing host `dialog.openFile` (`S/host-rpc.ts`) with PNG/JPG filters; the command creates a new `look` + imported asset + take.
+- Acceptance: canvas-node-spec "Upload sheet" region ≤ 2 % (static and live). Unit tests: PNG and JPG accepted, webp and a renamed non-image refused with a G9 message, file copied under the project folder, variant named. Panel focus behavior per G1. Standard and UI gates.
+- Docs: `docs/spec/03-api-contract.md:95`.
+- Parallel: S4-T05.
+
+#### S4-T03 Claude writes the sheet prompt
+- Goal: W12 Generate with AI engine: Claude writes the sheet prompt from name, description, reference images, skills; the node's locked variants are attached automatically; output per type (W11).
+- Files: `S/llm/sheet-write-prompt.ts` (new), `S/index.ts` (one `export *` line, §3), `C/llm/steps/sheet-write-prompt.ts` (new) + test, `S/commands/sheet.ts` (`sheet.writePrompt`, `sheet.generate {subjectId, name, description, referenceAssetIds, skillIds, modelId, prompt}`), `C/commands/sheet/generate.ts`, `C/llm/templates/sheet.ts` (kept only as the per-type output wording passed to Claude: character front without head, back with head, face; prop front, side, back, detail; location one wide 16:9), fake-claude fixtures.
+- Depends on: S4-T02.
+- Refs: W11, W12, OPEN-1 (four prop angles).
+- IDs: W11, W12, R7.
+- Data/IPC: new LLM step and the payload above; `sheet.generate` creates a new variant (look) node-first; the image model list comes from manifests with `modality: image`.
+- Acceptance: unit tests: the step input carries the auto-attached locked variants; output schema closed; location requests 16:9 per the model manifest params; generate refused on a locked look. Standard gates.
+- Docs: `docs/spec/08-llm-backends.md` step table (`sheet.writePrompt`).
+- Parallel: S4-T05. Shared file: both add one line to `S/index.ts` (review 2 m5). Merge order S4-T03, then S4-T05; the second merge keeps both lines (orchestrator merge step, §3). Core steps and commands are found by glob, and the fake-claude fixture folders differ (`sheet.writePrompt/`, `scene.edit/`).
+
+#### S4-T04 Generate with AI side panel
+- Goal: the side panel of `canvas-node-spec.html` ("New look · <name>" / "New variant · <name>": name, description, "Claude turns this into the sheet prompt. You can edit it before generating.", reference images with Add, Generation: Model, Skills, Output; Cancel, Generate sheet); the editable prompt appears after Claude writes it; replaces `SheetGenerateDialog`.
+- Files: `R/sheets/GenerateSheetPanel.tsx` (new), `R/sheets/SheetGenerateDialog.tsx` (delete), `R/sheets/AddVariantMenu.tsx`, tests; behavior spec R7 (generate half).
+- Depends on: S4-T03.
+- Refs: `REF/canvas-node-spec.html` three "Generate …" panels.
+- IDs: W12, R7, G1, M8.
+- Data/IPC: none beyond S4-T03. The Skills row shows the step's default skills read-only (picker U16, §8). Where the prompt editor sits after "Claude writes" is shown in the reference as the description field note only; the panel shows the written prompt in the same `k-input` field type the reference uses for the description (ruling A-9, listed).
+- Acceptance: three panel regions ≤ 2 % (static and live). R7 spec passes (both paths, one image per variant). Standard and UI gates.
+- Docs: `docs/spec/13-ui.md:82`.
+- Parallel: S4-T06.
+
+#### S4-T05 Edit with Claude engine with Undo
+- Goal: W18/R2 engine: a scene-scoped Claude edit that may change text, characters, looks and location before approval; each exchange stored; changed fields reported; Undo restores the previous values.
+- Files: `S/llm/scene-edit.ts` (new), `S/index.ts` (one `export *` line, §3), `C/llm/steps/scene-edit.ts` (new), `S/commands/scene.ts` (`scene.editWithClaude {sceneId, request}`, `scene.undoEdit {sceneId, editId}`), `C/commands/scene/{edit-with-claude,undo-edit}.ts` (new), storage of exchanges in the existing `llm_run` table plus `kv` or a JSON file under `scenes/<folder>/` (builder picks the existing mechanism the runner already uses for run logs, `C/llm/run-log.ts`), tests, fake-claude fixtures.
+- Depends on: S3 done.
+- Refs: W18, `REF/scene-review.html` Edit section.
+- IDs: W18, R2.
+- Data/IPC: two commands; refused after approval (`locked`).
+- Acceptance: unit tests: edit applies, returns changed field names; undo restores exactly; refused on an approved scene; no generation started. Standard gates.
+- Docs: `docs/spec/03-api-contract.md`, `08-llm-backends.md` (`scene.edit` step).
+- Parallel: S4-T01, S4-T02, S4-T03. With S4-T03 it shares the `S/index.ts` barrel line: S4-T03 merges first (§3). S4-T01 and S4-T02 add no barrel line (S4-T02 edits the existing `S/commands/sheet.ts` and `S/queries/sheet.ts`, which `S/commands/index.ts` and `S/queries/index.ts` already export) and share no other file with S4-T05.
+
+#### S4-T06 Edit with Claude in the scene panel
+- Goal: R2 live: request and reply stay in the panel, changed fields as chips, Undo; replaced by the lock note after approval.
+- Files: `R/scenes/ScenePanelLive.tsx`, `R/scenes/design/ScenePanel.tsx` (props only), tests; behavior spec R2 moved to the live app.
+- Depends on: S4-T05.
+- Refs: `REF/scene-review.html`.
+- IDs: W18, R2, R4.
+- Data/IPC: none.
+- Acceptance: live-seeded scene-review **full screen** ≤ 2 %. R2 live spec passes. Standard and UI gates.
+- Docs: none beyond S4-T05.
+- Parallel: S4-T04.
+
+#### S4-T07 Locked variants attach to cards; reference avatars
+- Goal: W2: at split time each shot gets the scene's looks used (characters, location, props) as `shot_look` rows; cards show lettered avatars and the quality label.
+- Files: `C/node-work/shots.ts`, `C/domain/shot-looks.ts` (new) + test, `R/canvas/design/VideoCard.tsx` props, `R/cards/GenerationCard.tsx`, tests.
+- Depends on: S4-T06.
+- Refs: `REF/canvas-node-spec.html` cards ("A M H"), `canvas-nodes.md` Video card.
+- IDs: W2, W24.
+- Data/IPC: writes `shot_look`; no schema change.
+- Acceptance: unit test: avatars equal the scene's frozen looks; canvas-node-spec card-states region now ≤ 2 % including avatars. Standard and UI gates.
+- Docs: `docs/spec/02-domain-model.md` shot_look note.
+- Parallel: none.
+
+#### S4-T08 Chained shots wait until the previous shot is approved
+- Goal: W23/C11: a card chained to the previous shot shows Waiting and "After SHnn is approved" until that shot is approved, and **Generate is unavailable** on it (disabled, nothing queued). After the previous shot is approved, the card shows Not generated with Generate pressable; it submits only when the user presses Generate (W21, C13). No attempt is ever created ahead of the press, so approving a shot never submits anything (review M3).
+- Files: `S/llm/split-shots.ts` (adds `chainPrev: boolean` per shot; ruling A-7), `C/llm/steps/split-shots.ts`, `C/domain/chain.ts` (new; pure "is waiting" rule: `shot.chain_prev` and the previous shot in order not approved), `C/commands/card/generate.ts` (refuses a waiting card with `chain_waiting`, G9 message naming the previous shot), `C/queries/project-snapshot/*` (card `waitingOn: shotLabel | null`), `R/cards/GenerationCard.tsx`, `R/cards/badge.ts`, `R/canvas/design/ShotsNodeView.tsx` (chain glyph between chained cards, SCREEN-MAP `link`), tests; behavior spec `C11-chained-card-waits.spec.ts`.
+- Depends on: S4-T07.
+- Refs: `REF/canvas-full-pipeline.html` S02 SH04, `REF/canvas-node-spec.html` Waiting card (SH02).
+- IDs: W23, C11, W22, W21.
+- Data/IPC: `shot.chain_prev` written by the split; snapshot field `waitingOn`; `card.generate` gains the `chain_waiting` refusal. The existing `blocked_chain` attempt state is **not** used by this flow (no attempt exists while waiting); it stays in the engine unchanged.
+- Lock glyph (review m4; ruling A-16): W23 and C11 say "with a lock", but the references draw no lock on a chained card: `canvas-full-pipeline.html` and `canvas-node-spec.html` show the clock "Waiting" badge and a link glyph between the cards (recorded in `H/MIGRATION.md:199`). Under the DL-49 order the reference HTML wins, so **no lock glyph is drawn**: the card shows exactly the reference's clock badge, "Waiting", "After SHnn is approved" and the link glyph. The lock wording is owner question Q15; if the owner wants a lock, a later task places it.
+- Acceptance: unit: the waiting rule (chained + previous not approved → waiting; previous approved → not waiting; first shot never waits); `card.generate` on a waiting card is refused and creates no take, attempt or job; after the previous shot is approved, the card is not waiting and still has no attempt until `card.generate` is called. C11 spec: Generate disabled while waiting, enabled after approval, and approving the previous shot creates no attempt. Live-seeded canvas-node-spec Waiting card region and canvas-full-pipeline S02 region ≤ 2 %. Standard and UI gates.
+- Docs: `docs/spec/04-state-machines.md` chain wait (waiting is a card display state with Generate unavailable, not an attempt state).
+- Parallel: none.
+
+#### S4-T09 Approve a take; selected take
+- Goal: approving a take selects it and approves the shot (canvas-node-spec "Approved: Selected take approved. Locked into the Film node."); the footer shows "n of m approved".
+- Files: `S/commands/take.ts` (new; `take.approve {takeId}`), `S/commands/index.ts` (one `export *` line, §3), `C/commands/take/approve.ts` (new) + test, `R/canvas/design/ShotsNodeView.tsx` footer count, `R/cards/*` approved state; behavior spec `W24-approved-card.spec.ts`.
+- Depends on: S4-T08.
+- Refs: `REF/canvas-node-spec.html` Approved card, `REF/canvas-full-pipeline.html` footers.
+- IDs: W24, W27, W22, W23.
+- Data/IPC: writes `card.selected_take_id`, `shot.approved_at`, `shot.status = 'approved'`. Reject with reasons, compare and un-approve are U5 (not built).
+- Acceptance: unit tests; approved card region ≤ 2 %; footer count region ≤ 2 %; after a take is approved, the next chained card stops waiting and its Generate becomes pressable, and no take, attempt or job is created by the approval (W23, W21, C13). Standard and UI gates.
+- Docs: `docs/spec/03-api-contract.md` take commands.
+- Parallel: none.
+
+#### S4-T10 Generate and Generate drafts
+- Goal: W21/W22/W25: Generate on a card and Generate drafts on the Shots node submit draft takes (480p) for not-generated cards in script order; only on press.
+- Files: `S/commands/shots.ts` (new; `shots.generateDrafts {shotsNodeId}`), `S/commands/index.ts` (one `export *` line, §3), `C/commands/shots/generate-drafts.ts` (new), `C/tracker/submitter.ts` and `C/tracker/limiter.ts` (existing; submit in script order with the limiter respected; there is no `scheduler.ts`), `C/commands/card/generate.ts` (draft kind where the manifest declares `draft`, else standard per DL-56), tests; behavior spec `W21-generate-drafts-only-on-press.spec.ts`.
+- Depends on: S4-T09.
+- Refs: `REF/canvas-full-pipeline.html` footer, W25, `S/manifest.ts:148-153`, `C/providers/byteplus/models/seedance-2-5.ts:48-50`.
+- IDs: W21, W22, W25, C13.
+- Data/IPC: one command.
+- Acceptance: unit tests with a fake clock (order, limiter, draft kind); W21 spec: opening, selecting or approving never submits; Generate drafts submits exactly the not-generated cards that are not waiting (S4-T08); waiting chained cards are skipped and stay without an attempt. e2e thin-path extended through Generate drafts with the fake provider. Standard and UI gates.
+- Docs: `docs/spec/04-state-machines.md` §4 draft.
+- Parallel: none.
+
+#### S4-T11 Finalize
+- Goal: W25: Finalize on the inspector and "Finalize approved" on the Shots node generate the final take for approved shots whose selected take is a draft; when the final take is ready it becomes the selected take and the shot stays approved (ruling A-8).
+- Files: `S/commands/take.ts` (`take.finalize {takeId}`; file from S4-T09), `S/commands/shots.ts` (`shots.finalizeApproved`; file from S4-T10), `C/commands/take/finalize.ts` (new), `C/commands/shots/finalize-approved.ts` (new), `C/providers/byteplus/seedance.ts` (finalize parameters per spec 06 §3.1 and PLAN 3.05; facts from the existing manifest only), tests.
+- Depends on: S4-T10.
+- Refs: W25, `docs/spec/06-model-manifests.md` draft section.
+- IDs: W25, W24, C13.
+- Data/IPC: two commands. The draft expiry warning (U7) is not built.
+- Acceptance: unit and contract tests with the fake provider; quality label flips to Final. Standard and UI gates.
+- Docs: `docs/spec/03-api-contract.md`.
+- Parallel: none.
+
+#### S4-T12 Inspector for the selected video card
+- Goal: the right panel shows the selected card (`canvas-app-view.html`): header "Sxx · SHyy" + state, Takes (T1, T2 chips, display only), Prompt, References (the frozen looks), Generation (Model, Quality, Duration, Seed), Approve take (S4-T09), Finalize (S4-T11). Re-roll and Compare render as drawn and do nothing (U5, §8).
+- Files: `R/canvas/InspectorLive.tsx` (new), `R/canvas/design/Inspector.tsx` (props), `R/canvas/ProjectScreen.tsx` (mounts it in the right slot from S2-T10), tests.
+- Depends on: S4-T11 (Approve take and Finalize exist).
+- Refs: `REF/canvas-app-view.html` inspector, `H/design/components/Inspector.md`.
+- IDs: W24, W25, W27, C3.
+- Data/IPC: reads `take.detail` (exists).
+- Acceptance: live-seeded canvas-app-view inspector region ≤ 2 %. Standard and UI gates.
+- Docs: `docs/spec/13-ui.md` inspector.
+- Parallel: S4-T13 (no dependency either way; disjoint files: T13 is core plus `FilmNode`, `EditorNode`, `nodeTypes.ts`, `edges.tsx`).
+
+#### S4-T13 Film node and the planned Video editor node
+- Goal: W26/W27/W7: the Film node lists one row per scene with 52×30 thumbnails of each shot's selected take in scene then shot order, header counts, note "Order: scene, then shot. Selected takes only.", footer Export clips and Export timeline; the Video editor node is dashed, no fill, "Planned · v1.1", disabled "Open editor". Both are ensured node-first, idempotently, whenever the project has at least one Shots node (ruling A-10, revised for review 2 m6), at the W8 columns; Shots→Film and Film→Editor (dashed) edges show. Two call sites, so projects that got their Shots nodes before this task (migrated or backfilled scenes, and the state the S2 e2e flows leave) get them too: every `scene.generateVideos` call (first or repeat), and a project open hook that runs on every open.
+- Files: `C/domain/film.ts` (new; derived rows, and `ensurePipelineEndNodes(tx)` = `ensureNode` with idem keys `film:root` and `editor:root`, no-op when the project has no Shots node) + test, `C/commands/scene/generate-videos.ts` (calls it on every call), `C/project/hooks/pipeline-end-nodes.ts` (new; `onOpen` calls it; found by the hooks glob, `C/project/service.ts:30-31`, and runs inside the open transaction like `hooks/script-node.ts`), `C/queries/project-snapshot/*`, `R/nodes/FilmNode.tsx` (new), `R/nodes/EditorNode.tsx` (new) (render `FilmNodeView`, `EditorNodeView`), `R/canvas/nodeTypes.ts` (ports for `film`, `editor`), `R/canvas/live/edges.tsx` (Shots→Film, Film→Editor dashed become live), `R/fixtures/live/seed.ts` (Film and Editor nodes), tests; behavior spec `W7-editor-disabled.spec.ts`, `W27-film-derived.spec.ts`.
+- Depends on: S4-T11 (selected takes come from take approval, S4-T09, and finalize, S4-T11).
+- Refs: `REF/canvas-full-pipeline.html` Film and Video editor nodes, `canvas-nodes.md`.
+- IDs: W1, W7, W26, W27, W8, C7.
+- Data/IPC: node types `film`, `editor` (allowed since 0002); no film table (W27). Export clips and Export timeline render as drawn and do nothing (export engine and dialog U15, §8).
+- Acceptance: live-seeded canvas-full-pipeline Film and Video editor regions ≤ 2 % (paperclip and scissors glyphs have no SCREEN-MAP key: masked per §3, Q16); unit: Film rows change only when a selected take changes; ensure (review 2 m6): a project with Shots nodes and no Film/Editor node (seeded as the S2 state) gets exactly one of each on open; a second open and a repeat `scene.generateVideos` (`created: false`) add none; a project with no Shots node gets neither; a read-only open (newer schema, `C/db/migrate.ts:76-77`) writes nothing (the service runs `onOpen` hooks only when the database is not read-only, `C/project/service.ts:205`); W7 spec: Open editor is disabled and focus skips nothing else. Standard and UI gates.
+- Docs: `docs/spec/02-domain-model.md` node list, `13-ui.md` (film, editor rows).
+- Parallel: S4-T12.
+
+#### S4-T14 Idea node renderer; Skip stays the default path
+- Goal: W1/W5: an `idea` node renders `IdeaNode` (logline, structure, chips, footer Edit, Regenerate) when one exists; a new project opens with Script in paste mode and no Idea node (that is Skip, today's behavior). How an Idea is created (input form) is U20 and not built; Edit and Regenerate render as drawn and do nothing.
+- Files: `R/nodes/IdeaNode.tsx` (new), `R/canvas/nodeTypes.ts` (FallbackNode removed if unused), `R/fixtures/live/seed.ts` (idea node), tests; behavior spec `W5-skip-to-script.spec.ts`.
+- Depends on: S4-T13 (file order only: both edit `nodeTypes.ts` and `seed.ts`; there is no logic dependency).
+- Refs: `REF/canvas-full-pipeline.html` Idea node.
+- IDs: W1, W5.
+- Data/IPC: none (no idea table; U20).
+- Acceptance: live-seeded Idea region ≤ 2 % (seed contains an idea node); W5 spec on the live app. Standard and UI gates.
+- Docs: `docs/spec/13-ui.md` node table, Idea row ("renders when present; creation Unspecified, U20; a new project starts at Script = Skip").
+- Parallel: S4-T15, S4-T16.
+
+#### S4-T15 Outline panel
+- Goal: C8: the 240 px Outline tree lists the pipeline (Idea, Script, Sheets groups, Scenes with scenes, Shots, Film, Video editor) from the live store; clicking a row pans the canvas to that node.
+- Files: `R/canvas/OutlineLive.tsx` (new), `R/canvas/design/OutlineTree.tsx` (props), `R/canvas/live/focus.ts`, `R/canvas/ProjectScreen.tsx` (mounts it in the left slot from S2-T10), tests; C8 spec moved to the live app.
+- Depends on: S4-T12 (file order: both edit `ProjectScreen.tsx`), S4-T13 (Film and Video editor rows exist in the seed).
+- Refs: `REF/canvas-app-view.html` Outline, `H/design/components/OutlineTree.md`.
+- IDs: C8.
+- Data/IPC: none. Assets tab stays inert (U26).
+- Acceptance: live-seeded outline region ≤ 2 % (paperclip and scissors row glyphs masked per §3, Q16); C8 live spec. Standard and UI gates.
+- Docs: `docs/spec/13-ui.md` project screen section, Outline paragraph (rows and click-to-pan, C8).
+- Parallel: S4-T14, S4-T16.
+
+#### S4-T16 Minimap
+- Goal: C9: the minimap shows live nodes with run/ok/bad marks (`k-minimap__node--*`) and the viewport; dragging pans; hidden below 1100 px window width.
+- Files: `R/canvas/MinimapLive.tsx` (new), `R/canvas/design/Minimap.tsx` (props), `R/canvas/RootCanvas.tsx` (mounts it over the canvas, where `canvas-app-view.html` draws it), tests; C9 spec moved to the live app.
+- Depends on: S4-T13 (Film and Video editor nodes appear in the minimap region); S2-T18 (last earlier owner of `RootCanvas.tsx`).
+- Refs: `REF/canvas-app-view.html`, `H/design/components/Minimap.md`.
+- IDs: C9.
+- Data/IPC: none.
+- Acceptance: live minimap region ≤ 2 %; C9 live spec. Standard and UI gates.
+- Docs: `docs/spec/13-ui.md` canvas surface paragraph, minimap line (marks, drag to pan, hidden below 1100 px).
+- Parallel: S4-T14, S4-T15.
+
+#### S4-T17 Canvas keys
+- Goal: C2: V select, H hand, ⇧1 fit, Space held to pan; Ctrl replaces ⌘ on Windows; keys shown in toolbar tooltips with `k-kbd`. ⌘K (Command) and N (add node) have no designed target (§8): not bound, not shown.
+- Files: `R/canvas/live/keys.ts` (new), `R/canvas/design/CanvasToolbar.tsx` (tooltips), `R/canvas/RootCanvas.tsx` (binds the keys), tests; behavior spec `C2-canvas-keys.spec.ts`.
+- Depends on: S4-T14, S4-T15, S4-T16 (all S4 mounts done; S4-T16 last edited `RootCanvas.tsx`).
+- Refs: `H/design/components/{CanvasToolbar,Kbd,Tooltip}.md`, `REF/canvas-app-view.html`.
+- IDs: C2, G10.
+- Data/IPC: none.
+- Acceptance: C2 spec (each bound key, Space hold, platform modifier); G10: tooltip text duplicates a visible label or the key only. Standard and UI gates.
+- Docs: `docs/spec/13-ui.md` keys table.
+- Parallel: none.
+
+#### S4-T18 Node keyboard
+- Goal: C10: nodes are focusable; Enter opens (Scenes row → panel, video card → overlay per C12, Script → Open); arrow keys move focus between connected nodes. Delete with confirmation has no designed dialog copy or deletable-node rule (§8): not bound.
+- Files: `R/canvas/live/node-focus.ts` (new), node components (`tabIndex`, handlers), tests; behavior spec `C10-node-keyboard.spec.ts`.
+- Depends on: S4-T17.
+- Refs: `H/design/docs/accessibility.md`, C10.
+- IDs: C10, G5.
+- Data/IPC: none.
+- Acceptance: C10 spec (focus, Enter, arrows along edges); G5 focus ring visible on nodes. Standard gates.
+- Docs: `docs/spec/13-ui.md` keys table.
+- Parallel: none.
+
+#### S4-T19 Retry on every failed or interrupted node
+- Goal: C6/W4: Script, Sheet, Scenes and Shots nodes in `failed` or `interrupted` keep their output and show Retry in the footer (red or amber border per `canvas-node-spec.html` node states), calling `node.retry`.
+- Files: `R/canvas/design/NodeFrame.tsx` (state frame already there), node components, tests; behavior spec `C6-node-retry.spec.ts`.
+- Depends on: S4-T18.
+- Refs: `REF/canvas-node-spec.html` "Node states".
+- IDs: C6, W4, G9.
+- Data/IPC: none (`node.retry` exists).
+- Acceptance: node-state regions ≤ 2 %; C6 spec on a failed Shots split (fake claude `invalid`). Standard and UI gates.
+- Docs: `docs/spec/13-ui.md` node states paragraph (failed/interrupted keep output and show Retry on every node type); `docs/spec/09-offline-errors.md` only if its retry row names fewer node types.
+- Parallel: none.
+
+#### S4-T20 Detail overlay from a video card
+- Goal: C12 to the extent designed: clicking a video card opens the existing detail overlay; its take list uses `k-takes`/`k-take` (`--selected` in `brand-mark`, take number, Draft or Final) with arrow keys and Esc (TakeStrip.md); focus returns to the card (G1). The overlay's overall layout has no reference (§8) and keeps today's structure, restyled to `k-*` classes only where a component doc names them.
+- Files: `R/overlay/Overlay.tsx` + CSS module, `R/overlay/TakeStrip.tsx` (new), tests; behavior spec `C12-card-opens-overlay.spec.ts`, `G1-overlay-focus-return.spec.ts`.
+- Depends on: S4-T19.
+- Refs: `H/design/components/TakeStrip.md`, C12.
+- IDs: C12, G1.
+- Data/IPC: none.
+- Acceptance: specs pass; `design:lint` clean; no diff target (no reference screen). Standard gates.
+- Docs: `docs/spec/13-ui.md` overlay row notes "layout Unspecified".
+- Parallel: none.
+
+#### S4-T21 Duplicate as new version (BLOCKED on Q3)
+- Goal: W6: the Script node footer "Duplicate as new version" creates a new editable version after approval.
+- Files, data/IPC: depend on Q3. If Q3 = new script version: migration `0004` replaces `script_version_one_approved_uq` with a current-version rule (`project.script_current_version_id`), a command `script.duplicate`, scenes of the new version get their own Scenes node (`scenes:<versionId>` idem key already exists). If Q3 = new project: a `project.duplicate` command and no schema change.
+- Depends on: S4-T20 and the owner's answer.
+- Refs: `REF/canvas-full-pipeline.html` Script footer.
+- IDs: W6.
+- Acceptance: the Script region diff without exclusions ≤ 2 %; migration test if a migration is needed; behavior spec `W6-duplicate-new-version.spec.ts`. Standard and UI gates.
+- Docs: DL-53 closed, `docs/spec/02`, `03`, `04`.
+- Parallel: none. If Q3 is still open when S4 ends, the task is reported blocked and S4 closes without it (it blocks no other task).
+
+#### S4-T22 Visual regression script
+- Goal: one command that runs every static and live-seeded diff and region check, so S5 and S6 can prove the canvas did not regress.
+- Files: `apps/desktop/tests/visual/all.sh` (new), `apps/desktop/package.json` (`visual` script), `apps/desktop/tests/visual/README.md`.
+- Depends on: S4-T20.
+- Refs: all nine screens.
+- IDs: none new.
+- Data/IPC: none.
+- Acceptance: `pnpm --filter @kine/desktop visual` exits 0 with every canvas and scene screen ≤ 2 % full screen (live-seeded canvas-app-view and canvas-full-pipeline included), except the Script footer region while S4-T21 is blocked (stated in the script output). Standard gates.
+- Docs: README.
+- Parallel: none.
+
+S4 exit: slice verifier runs `pnpm visual`, all behavior specs, e2e against the baseline.
+
+### S5 Home generation (variant A)
+
+Backend before UI. Facts about providers other than BytePlus come only from `docs/spec/05`, `06` with source URLs or from a `kine-researcher` fact file the orchestrator obtains **before** dispatching the task (builders do not browse); anything not confirmed is marked UNVERIFIED and gets a contract test.
+
+#### S5-T01 Manifest-driven composer options
+- Goal: H1–H3 on real manifests: per-model option specs (aspect, duration, resolution, audio, image count, size, seed) from `ModelManifestSchema.params`; model list per type from `catalog.models` (saved-key providers only); the fallback rule (H2) as pure logic.
+- Files: `S/queries/catalog.ts` (resolved option specs), `C/catalog/option-specs.ts` (new) + test, `C/queries/catalog-models.ts` (returns the specs), `R/home/studio/logic.ts` + `logic.test.ts` (read option specs instead of `types.ts` fixture models), `R/home/studio/types.ts`.
+- Depends on: S4 done.
+- Refs: `REF/home-spec.html` model menu and options per model, DL-07 (values from manifests).
+- IDs: H1, H2, H3.
+- Data/IPC: `catalog.models` result gains `optionSpecs` and `default` per option.
+- Acceptance: unit tests: type switch selects the first configured model of the new type (H1, tagged A); no model → `null` ("No model"); an unsupported value falls back to the default and reports which option changed (H2); grouping by provider, selected checked, Manage providers last (H3). Standard gates.
+- Docs: `docs/spec/16-studio.md` §3.2 (already aligned in S3; add the result shape).
+- Parallel: S5-T02.
+
+#### S5-T02 Studio schema migrations
+- Goal: storage for Home (spec 16 §4 as aligned in S3-T05).
+- Files: `C/app/schema.ts`, `migrations/app/0001_*.sql` (new) (`projects.kind TEXT NOT NULL DEFAULT 'project'`), `C/project/schema.ts`, `migrations/project/0003_*.sql` (new) (`studio_submission` + indexes, `take.favorite INTEGER NOT NULL DEFAULT 0` + partial index, `card.kind` CHECK adds `studio` via `card` rebuild), `S/entities.ts`, migration tests.
+- Depends on: S5-T01 (no file overlap; ordered to keep one schema owner).
+- Refs: spec 16 §4.
+- IDs: H11, H17.
+- Data/IPC: as listed; `studio_submission.refine` replaces `enhance` naming (S3-T05).
+- Rebuild mechanism: `card` is rebuilt for the new `card_kind_check` (`0000:52-63`). `take.card_id` references `card` with `ON DELETE no action` (`0000:255`), so the rebuild relies on S2-T05a (foreign keys off around `migrate()`, then `foreign_key_check`). The rebuild applies to **every** project on next open, not only the studio library. `take.favorite` and the app `projects.kind` column are `ALTER TABLE … ADD COLUMN` (no rebuild). Check: `grep -c "DROP TABLE" migrations/project/0003_*.sql` prints `1` (`card`), and `migrations/app/0001_*.sql` contains no `DROP TABLE`.
+- Acceptance:
+  - Project `0003` test from **v3**: built like S2-T05 (temp folder with `0000`–`0002` and a cut journal, `runMigrations` there, seed), then migrated through `openProjectDb` with the real folder (the path that passes `backup` and writes `schema_version`), seeding one row in every table that references `card` or its children: `card` (each existing kind), `take`, `attempt`, `job`, plus `shot`, `shot_look`, `node`: after migrate, for each of `card`, `take`, `attempt`, `job`, `shot`, `shot_look` the row count and the set of ids equal the seed, `take.favorite = 0` on every take, the CHECK accepts `studio` and still rejects an unknown kind, the five `card` indexes of `0000:65-69` exist again, `PRAGMA foreign_key_check` returns no rows, `__drizzle_migrations` has 4 rows, `project.schema_version = 4`, `project.db.bak-v3` exists.
+  - App `0001` test from **v1** (app.db already has `0000` applied, so `from = 1`, `C/db/migrate.ts:44-45`), migrated through `openAppDb` (it passes `backup`, `C/app/db.ts:31-33`): every `projects` row kept with `kind = 'project'`, `__drizzle_migrations` has 2 rows, backup `app.db.bak-v1` exists.
+  - The real app.db and project copy tests (skipped if absent, never committed), each followed by `foreign_key_check`.
+  - Standard gates.
+- Docs: `docs/spec/02-domain-model.md` migration list.
+- Parallel: none (schema owner). Owner gate as for S2-T05 (real app.db changes on next launch).
+
+#### S5-T03 Studio contracts
+- Goal: zod contracts for every studio command, query and event (spec 16 §8 aligned): `studio.generate`, `studio.attach`, `studio.favorite`, `studio.retry`, `studio.history {type: 'all'|'image'|'video', favorites: boolean, cursor?, limit}`, `studio.models`; events `studio.card.updated`.
+- Files: `S/commands/studio.ts` (new), `S/queries/studio.ts` (new), `S/events/studio.ts` (new), the barrels `S/commands/index.ts`, `S/queries/index.ts`, `S/events/index.ts` (one `export *` line each, §3), round-trip tests (new).
+- Depends on: S5-T02.
+- Refs: spec 16 §8, H12 (favorites is a separate boolean).
+- IDs: H12, H9.
+- Data/IPC: contracts only.
+- Acceptance: vitest round trips; card menu, re-run, delete and studio overlay commands are **not** added (Unspecified, §8). Standard gates.
+- Docs: `docs/spec/03-api-contract.md` studio rows.
+- Parallel: none.
+
+#### S5-T04 Studio library bootstrap
+- Goal: H17: `<projectsRoot>/_studio/` created and opened at engine start with registry row `kind = 'studio'` and one `studio` node on canvas `studio`; project lists and commands ignore it.
+- Files: `C/studio/library.ts` (new) + test, `C/queries/projects-list.ts` (filter `kind = 'project'`; there is no `C/app/projects.ts`).
+- Depends on: S5-T03.
+- Refs: spec 16 §4.
+- IDs: H17.
+- Data/IPC: none new.
+- Acceptance: unit tests with temp dirs; project list excludes the library. Standard gates.
+- Docs: none beyond S3.
+- Parallel: S5-T05, S5-T06.
+
+#### S5-T05 Refine with Claude step
+- Goal: H8 first phase: `studio.refinePrompt` LLM step; on failure, timeout or Claude unavailable the raw prompt is sent and the card says so (spec 16 §7 fallback). Default state of the toggle follows DL-42 (on, remembered) until the owner answers Q6.
+- Files: `S/llm/studio-refine-prompt.ts` (new), `S/index.ts` (one `export *` line, §3), `C/llm/steps/studio-refine-prompt.ts` (new) + test, fake-claude fixtures.
+- Depends on: S5-T03.
+- Refs: spec 16 §7, `REF/home-spec.html` "Refining prompt" / "Claude is rewriting your prompt".
+- IDs: H8.
+- Data/IPC: LLM step.
+- Acceptance: conformance tests with the fake backend for ok, timeout, invalid, unavailable. Standard gates.
+- Docs: `docs/spec/08-llm-backends.md` step table.
+- Parallel: S5-T04, S5-T06.
+
+#### S5-T06 Attach references
+- Goal: H4/H5 engine: `studio.attach` copies image, video and audio files into `_studio/inputs/`, probes them, and validates counts and roles (first frame, last frame, reference; first/last once each, only when the model supports them; none in Image mode) against the manifest.
+- Files: `C/commands/studio/attach.ts` (new), `C/studio/inputs.ts` (new), `C/studio/roles.ts` (new) + tests.
+- Depends on: S5-T03.
+- Refs: `REF/home-spec.html` reference tiles and counter, `S/manifest.ts` refs limits.
+- IDs: H4, H5.
+- Data/IPC: command from S5-T03.
+- Acceptance: unit tests for limits per type, role uniqueness (choosing again moves it), Image-mode refusal. Standard gates.
+- Docs: none beyond S3.
+- Parallel: S5-T04, S5-T05.
+
+#### S5-T07 Submit: node-first card, then refine, then provider
+- Goal: H7/H8: `studio.generate` writes submission, card, take and attempt in one transaction before any work, then refine (if on), then hands off to the tracker; prompt and references are not cleared by the engine.
+- Files: `C/commands/studio/generate.ts` (new), `C/studio/submit.ts` (new), tracker hand-off, tests.
+- Depends on: S5-T04, S5-T05, S5-T06.
+- Refs: spec 16 §6, H7, H8, H13, H14.
+- IDs: H7, H8, H13, H14, C13.
+- Data/IPC: command from S5-T03.
+- Acceptance: unit tests: rows exist before the refine run starts; lifecycle Refining prompt → Submitting → Waiting → Generating → Downloading → Ready with exits Failed, Paused, Unknown (display order per H8; engine order per spec 04 §3 is recorded in the test, A2 §3 row 5); content-filter failures are not auto-retried (H13, `C/providers/byteplus/errors.ts:45-53`); unknown checks status before any resubmit (H14). e2e with the fake provider. Standard gates.
+- Docs: none beyond S3.
+- Parallel: none.
+
+#### S5-T08 History query and favorites
+- Goal: H11/H12/H17: cursor-paged history newest first, type filter and a separate favorites flag, filtered count; `studio.favorite` toggles `take.favorite`.
+- Files: `C/queries/studio-history.ts` (new; top level, §3), `C/commands/studio/favorite.ts` (new), tests.
+- Depends on: S5-T07.
+- Refs: `REF/home-a-history.html` header ("History", "<n> generations · saved on this computer"), H12.
+- IDs: H11, H12, H17.
+- Data/IPC: from S5-T03. Page size: the existing limit ≤ 60 from spec 16 §8 (pagination UI and virtualization thresholds Unspecified, §8).
+- Acceptance: unit tests on filters combined, count, paging, favorite toggle. Standard gates.
+- Docs: none beyond S3.
+- Parallel: S5-T09.
+
+#### S5-T09 Connectivity monitor: offline pauses and resumes
+- Goal: H15/G4: confirmed offline pauses polls, submits and downloads with reason `offline` and resumes after connectivity is stable (PLAN 3.10 acceptance: stable 5 s); the app Banner gets its offline source.
+- Files: `C/connectivity/*` (new folder) + tests, `C/tracker/*` (pause/resume), `R/shell/live-status.ts` (banner source).
+- Depends on: S5-T07.
+- Refs: H15, G4, `docs/spec/09-offline-errors.md`.
+- IDs: H15, G4.
+- Data/IPC: event for connectivity state (in S5-T03 contracts if missing, added here with its test).
+- Acceptance: unit tests with a fake network and clock; G4 spec on the live app with a forced offline signal in test mode. Standard gates.
+- Docs: `docs/spec/09-offline-errors.md`.
+- Parallel: S5-T08.
+
+#### S5-T10 Studio stream to the renderer
+- Goal: H9: studio card updates coalesced to about 250 ms; only the affected card re-renders.
+- Files: `C/events/stream-hub.ts` (studio stream), `R/store/studio-stream.ts` (new), `R/store/entities/studio.ts` (new), tests.
+- Depends on: S5-T08.
+- Refs: H9, `H/design/docs/motion-and-performance.md` re-render budget.
+- IDs: H9.
+- Data/IPC: studio stream over the existing port.
+- Acceptance: store test counts renders (one card per update); behavior spec `H9-coalesced-updates.spec.ts`. Standard gates.
+- Docs: none.
+- Parallel: none.
+
+S5-T11 is split in three commits (review M7). Each leaves Home usable: the parts not yet mounted keep today's Home components.
+
+#### S5-T11a Home A layout: sidebar projects and the History grid
+- Goal: `HomeScreen` renders the Home A frame: sidebar projects (per the reference: percentage or "Done", film icon, "Import project", New project) and the History header and grid on `studio.history` with the type filter and the separate Favorites toggle (H12). The composer area still mounts today's composer.
+- Files: `R/home/HomeScreen.tsx`, `R/home/ProjectList.tsx` (removed from Home), `R/home/studio/{HomeA,HistoryHeader,HistoryGrid}.tsx` (data props), `R/home/studio/useStudio.ts` (new; history part), `R/fixtures/live/seed.ts` (studio history), tests; behavior spec H12 moved to the live app (fixture spec kept).
+- Depends on: S5-T10.
+- Refs: `REF/home-a-history.html`, `H/design/components/{Sidebar,SegmentedControl}.md`.
+- IDs: H12, G6.
+- Data/IPC: none beyond S5-T03.
+- Acceptance: live-seeded home-a-history sidebar, history header and grid regions ≤ 2 % (card internals are S5-T12; the grid region is measured on ready cards only). H12 and G6 specs pass on the live app. Standard and UI gates.
+- Docs: `docs/spec/16-studio.md` §3 references to the screens (layout).
+- Parallel: none.
+
+#### S5-T11b Composer: type switch, model menu, options, Refine, send
+- Goal: the live composer with the type switch (H1), model menu (H3), option chips on S5-T01's option specs (H2 logic, no toast yet), the Refine toggle and send (H7: the prompt and references stay after send).
+- Files: `R/home/studio/Composer.tsx` (data props), the model menu inside `R/home/studio/Composer.tsx` (there is no `ModelMenu.tsx` at `9cee78e`; a new file is allowed if the builder splits it out, marked new in the commit body), `R/home/studio/useStudio.ts` (composer part), `R/home/studio/HomeA.tsx` (mount), tests; behavior specs H1, H3 moved to the live app (fixture specs kept); new `H7-send-keeps-prompt.spec.ts`.
+- Depends on: S5-T11a.
+- Refs: `REF/home-spec.html` composer and model menu, `REF/home-a-history.html`, `H/design/components/{Composer,Menu,Chip}.md`.
+- IDs: H1, H3, H7, G2.
+- Data/IPC: none beyond S5-T03.
+- Acceptance: home-spec composer (without the references strip) and model menu regions ≤ 2 %. H1, H3, H7, G2 (model menu keyboard) pass on the live app. "Manage providers" keeps today's behavior (destination Unspecified, §8). Send is the button only (⌘Enter Unspecified, Q9). Standard and UI gates.
+- Docs: `docs/spec/16-studio.md` §3.2 composer paragraph points at `home-spec.html` (S3-T05 already aligned the text; this adds the screen reference).
+- Parallel: none.
+
+#### S5-T11c References strip: picker, drag-drop, roles, limit
+- Goal: the references strip of the composer (H4–H6): add through the host file picker (`dialog.openFile`, `S/host-rpc.ts:52`) and drag-drop, tiles with roles, the counter and the limit per type from the manifest.
+- Files: `R/home/studio/RefsStrip.tsx` (data props), `R/home/studio/Composer.tsx` (mount), `R/home/studio/useStudio.ts` (attach part), tests; behavior specs H5, H6 moved to the live app (fixture specs kept); new `H4-add-reference-limit.spec.ts`.
+- Depends on: S5-T11b.
+- Refs: `REF/home-spec.html` reference tiles and counter, `REF/home-a-history.html`.
+- IDs: H4, H5, H6.
+- Data/IPC: none beyond S5-T03 (`studio.attach`, S5-T06).
+- Acceptance: home-spec reference tile regions ≤ 2 %; live-seeded home-a-history **full screen** ≤ 2 % (all of S5-T11 is now mounted). H4, H5, H6 pass on the live app. Standard and UI gates.
+- Docs: `docs/spec/16-studio.md` §3 references paragraph (roles and limits from manifests).
+- Parallel: none.
+
+#### S5-T12 Live history cards
+- Goal: H8, H13, H14, H15 on cards: every state from `home-spec.html` with its copy; failed red border, reason, Retry; unknown "Submit not confirmed" with Retry that checks first; paused "Offline. Resumes when you reconnect."; star on ready cards only (H11); cards update in place.
+- Files: `R/home/studio/GenCard.tsx`, tests; behavior specs H8 (new `H8-card-lifecycle.spec.ts`), H11, H13, H14, H15 moved to live.
+- Depends on: S5-T11c.
+- Refs: `REF/home-spec.html` card states.
+- IDs: H8, H11, H13, H14, H15, G9.
+- Data/IPC: none.
+- Acceptance: home-spec card-states region ≤ 2 %; specs pass with the fake provider. Cancelled and Lost keep the engine states with no new card design (§8). Standard and UI gates.
+- Docs: `docs/spec/16-studio.md` §3 history card states (copy per `home-spec.html`; S3-T05 aligned the rows, this task adds the screen reference and the Cancelled/Lost "no design" note).
+- Parallel: none.
+
+#### S5-T13 Hover player on Home cards
+- Goal: H10: hovering a ready video card plays a muted proxy, capped by `R/cards/player-pool.ts`; leaving stops it.
+- Files: `R/home/studio/GenCard.tsx` (player part), `R/home/studio/useHoverPlayer.ts` (new), tests; behavior spec H10 extended to Home.
+- Depends on: S5-T12 (both edit `GenCard.tsx`).
+- Refs: H10.
+- IDs: H10.
+- Data/IPC: none.
+- Acceptance: H10 spec on Home (cap and stop). Standard gates.
+- Docs: `docs/spec/16-studio.md` §3 history card hover line (muted proxy, shared player cap, H10).
+- Parallel: none.
+
+#### S5-T14 Option fallback toast
+- Goal: H2: when a model change drops an unsupported value, it falls back to the default and a toast says so (G3: result only).
+- Files: `R/home/studio/Composer.tsx`, tests; behavior spec `H2-option-fallback-toast.spec.ts`.
+- Depends on: S5-T13, S1-T02.
+- Refs: H2, Toast.md.
+- IDs: H2, G3.
+- Data/IPC: none.
+- Acceptance: H2 spec; toast copy names the option and the new value using only words from the option labels (the exact sentence is not drawn; ruling A-11 listed). Standard gates.
+- Docs: `docs/spec/16-studio.md` §3.2 option fallback line (falls back to the default and a toast reports it, G3).
+- Parallel: none.
+
+#### S5-T15 Empty Home
+- Goal: H16: with no history, the "how it works" state (three steps, "Making a full film? New project") replaces the grid; New project calls `project.create`; the first submit swaps in the grid.
+- Files: `R/home/studio/HowItWorks.tsx`, `R/home/HomeScreen.tsx`, tests; H16 spec moved to live.
+- Depends on: S5-T14.
+- Refs: `REF/home-a-empty.html`.
+- IDs: H16.
+- Data/IPC: none.
+- Acceptance: live-seeded home-a-empty full screen ≤ 2 %; H16 live spec. Per-filter empty states stay Unspecified (§8). Standard and UI gates.
+- Docs: S3-T05 already replaced the empty-state row of `docs/spec/16-studio.md` (A2 §3 row 18) with the H16 text; this task only checks it still matches the shipped copy and changes nothing if it does.
+- Parallel: none.
+
+#### S5-T16 to S5-T20 Further provider adapters (research-gated)
+One task per provider, each its own commit, in this order, each blocked until its fact file exists and lists source URLs:
+
+| Task | Provider | Files | Source for facts |
+|---|---|---|---|
+| S5-T16 | Remaining Seedance and Seedream manifests (PLAN 9.01, 9.02) | `C/providers/byteplus/models/*` | spec 06 + BytePlus docs (research) |
+| S5-T17 | Kling client + manifests (PLAN 9.05, 9.06; Kling is listed in the reference model menu) | `C/providers/kling/*` | research |
+| S5-T18 | OpenAI image models (PLAN 9.03) | `C/providers/openai/*` | research |
+| S5-T19 | Gemini image models (PLAN 9.04) | `C/providers/google/*` | research |
+| S5-T20 | MiniMax video models (PLAN 9.08) | `C/providers/minimax/*` | research |
+
+- IDs: H1, H3 (more models in the menu).
+- Data/IPC: manifests and adapters only; model IDs, limits and params live only in manifests (guard).
+- Acceptance: contract tests against recorded fixtures; UNVERIFIED values each have a contract test; the model menu lists the new models only when a key is saved (H3 spec). Standard gates.
+- Docs: `docs/spec/05-provider-layer.md`, `06-model-manifests.md` with source URLs.
+- Parallel: with each other (disjoint provider folders), never with S5-T02.
+
+#### S5-T21 Studio e2e and performance budget
+- Goal: the spec 16 §11 e2e scenarios that are in the design (send, refine on/off, refine fallback, references and roles, filters and favorites, restart mid-generation resumes) and the 16 §10 history budget with a seeded library.
+- Files: `apps/desktop/e2e/studio.spec.ts`, `apps/desktop/e2e/perf/studio.perf.spec.ts`, `tooling/seed/*`.
+- Depends on: S5-T15.
+- IDs: H7, H8, H9, H12, H15, H17.
+- Acceptance: e2e and perf pass. Standard gates.
+- Docs: `docs/spec/14-testing.md`.
+- Parallel: S5-T16 to S5-T20.
+
+### S6 Polish
+
+#### S6-T01 Light theme
+- Goal: G7 and accessibility contrast in the light theme. No light reference PNGs exist, so this is a token-level and screenshot-review check.
+- Files: `apps/desktop/tests/visual/contrast.mjs` (new; reads `H/design/tokens/tokens.json` light values for the text/surface pairs named in `accessibility.md`), fixes in renderer files that hard-code a theme assumption.
+- IDs: G7.
+- Acceptance: every screen shot with `shot.mjs … light`, reviewed and listed in the verification file; contrast script passes (4.5:1 text, 3:1 marks); G7 spec. Standard gates.
+
+#### S6-T02 Accessibility and copy audit
+- Goal: G5 focus ring on every focusable element of every live screen; icon-only buttons have `aria-label`; G9 failure copy names provider, reason, next step; G10 tooltips carry nothing unique.
+- Files: affected components; behavior specs `G9-failure-copy.spec.ts`, `G10-tooltips-redundant.spec.ts`, G5 extended to live canvas and Home.
+- IDs: G5, G9, G10, G1.
+- Acceptance: specs pass; audit list in the verification file. Standard and UI gates (no diff may rise above 2 %).
+
+#### S6-T03 Motion audit
+- Goal: M1–M8 hold on the live app: M2/M4/M6/M7 specs re-run live; new `M3-allowed-animations.spec.ts` (only `k-slide`, `k-spin`, color/background, switch thumb; menu and tooltip fade are allowed, not required, and are not added); new `M5-reduced-motion.spec.ts`; M8 live. M1 chip case stays `test.fail` until the owner rules on R7 (§8).
+- IDs: M1, M2, M3, M4, M5, M6, M7, M8.
+- Acceptance: specs pass; `lint-motion.mjs` clean. Standard gates.
+
+#### S6-T04 Performance
+- Goal: C1 at 10 % zoom without the slowdown (MIGRATION.md:182-189), C7 shadows below 40 % (only with a solution inside the token/class rules; otherwise reported, R7), root-canvas budget with every Shots strip (ANALYSIS R10): `onlyRenderVisibleElements` on the root canvas, 13 §10 budgets moved to the root canvas in `apps/desktop/e2e/perf/canvas.perf.spec.ts`.
+- IDs: C1, C7, W9, M4, H9.
+- Acceptance: perf spec passes on the seeded 64-scene project (`apps/desktop/e2e/perf/seed.ts`); C1, C7 specs pass. Standard gates.
+
+#### S6-T05 Full regression
+- Goal: prove nothing regressed against S1.
+- Acceptance: `pnpm verify`; `pnpm --filter @kine/desktop visual` (all ≤ 2 %); every behavior spec (count ≥ 54 + new); full e2e compared with `docs/redesign/baseline.md` (no new failure); G6 and G8 specs explicitly in the run; results recorded in `docs/redesign/verification/S6.md` by the verifier. No code change unless a regression is found, then a new task.
+- IDs: G6, G8, and every ID as regression.
+
+## 5. Test strategy
+
+- **Fixtures.** Static fixtures (`R/fixtures/*`) stay the visual target. S1-T03 adds the live-seeded mode so the same reference PNGs check the live components. New fixture entries: `ui-toast` (S1-T02); seeds gain an idea node (S4-T14), Film/Editor (S4-T13), studio history (S5-T11a), empty studio (S5-T15). Region boxes are measured from the reference HTML (S1-T04), never typed.
+- **Behavior tests per ID.** One spec file per ID (existing 54 kept). New specs, by task: G3 (S1-T02); R1, M8 live (S2-T11a); R3/R4/R6/G1 live (S2-T11b); R5, C5, W20 (S2-T14); W24, C13 (S2-T15; H14 on canvas is a unit test plus `shot-card.spec.ts`, because `H14-unknown-card.spec.ts` is Home's file, moved to live in S5-T12); W13, G2 menu (S2-T17); C1/C4 live (S2-T19); R7 (S4-T02, S4-T04); R2 live (S4-T06); C11 waits (S4-T08); W24 approved (S4-T09); W21 (S4-T10); W7, W27 (S4-T13); W5 (S4-T14); C8 live (S4-T15); C9 live (S4-T16); C2, G10 (S4-T17); C10 (S4-T18); C6 (S4-T19); C12, G1 overlay (S4-T20); W6 (S4-T21, blocked); H12 live (S5-T11a); H1/H3 live, H7 (S5-T11b); H5/H6 live, H4 (S5-T11c); H8, H11/H13/H14/H15 live (S5-T12); H10 Home (S5-T13); H2 (S5-T14); H16 live (S5-T15); H9 (S5-T10); G4 live (S5-T09); G9, G10, G5 live (S6-T02); M3, M5 (S6-T03).
+- **Unit tests.** Core logic test-first (TDD rule for `packages/core` and `packages/schema`): every new command, query, LLM step (with `tooling/fake-claude` scenarios `ok`, `invalid`, plus `crash`/`hang` where the runner is involved), the migration runner change (S2-T05a) and each migration (S2-T05, S5-T02), whose tests seed every child table of a rebuilt table and end with `PRAGMA foreign_key_check`.
+- **e2e.** Reworked in the task that changes the flow: `style-node` → `style-data` (S2-T02); `shots`, `shot-card`, `thin-path` (S2-T04b, approval step in S2-T12, the split's card and fake-claude `scene.splitShots` `.ndjson` fixtures in S2-T13, button name in S2-T14, card restyle with test ids kept in S2-T15); `sheet-node` also in S2-T15 (run unchanged) and S2-T17 (new node). `pnpm verify` does not run e2e (`package.json:6`), so every task that names an e2e spec runs it in its own verification; `scenes` (S2-T11a, S2-T11b); `thin-path` extended (S4-T10); `sheet-node` (S2-T06, S4-T01); `studio` new (S5-T21).
+- **Baseline protection.** S1-T01 records e2e and every static diff; each task's verifier re-runs the standard gates and its named diffs; slice verifiers run all diffs and behavior specs; from S4-T22 on, `pnpm visual` runs in every UI task's verification. The baseline lint warning is the only allowed warning. Unit counts may only grow, except where a task replaces a removed feature's tests in the same commit and lists them.
+
+## 6. Migration
+
+- **Required** (ANALYSIS §2): real data exists (one project, schema v2, a locked script, no scenes, shots or cards; app.db with one project row).
+- **Rebuild mechanism (S2-T05a, before any rebuild).** `openSqlite` sets `foreign_keys = ON` (`C/db/sqlite.ts:11`) and drizzle runs all pending migrations in one transaction (`dialect.js:657`), where `PRAGMA foreign_keys` is a no-op. A rebuild's `DROP TABLE` would then fail on `no action` children or silently cascade-delete `cascade` children. `runMigrations` therefore turns foreign keys off outside the transaction, runs `migrate()`, runs `PRAGMA foreign_key_check` and restores the pragma. Because drizzle has already committed when the check runs, any violation makes the runner restore the file itself before throwing: it closes the handle, copies `<file>.bak-v<from>` back and removes `-wal`/`-shm` (`from > 0`), or removes the new empty file (`from = 0`, no user data). So a damaged file is never left at the new version for the next open to accept (review 2 M1). Only two tables are ever rebuilt: `node` (0002) and `card` (0003); `scene` is never rebuilt.
+- **`0002` (S2-T05)**, project.db v2 → v3: rebuild `node` (new type CHECK including `studio`), re-point cards, drop sub-canvas and Style node rows, move default positions to W8; `ADD COLUMN` for `scene.script_version_id` (nullable FK, set by code on every new scene, backfilled from the locked or approved version, else `NULL`), `scene.text`, `scene_subject.look_id`; backfill `scene.approved_at` for scenes that have a Shots node and freeze their `scene_subject.look_id` by rule A-6 (list-approved scenes without one stay not approved, Q14); those scenes become fully locked once S2-T09's guards land. `autopilot_json` and node `paused` kept.
+- **`0003` (S5-T02)**, project.db v3 → v4: `studio_submission`, `take.favorite` (`ADD COLUMN`), `card.kind` adds `studio` (`card` rebuild, every project). **app `0001`** (app.db v1 → v2; `0000` is already applied): `projects.kind` (`ADD COLUMN`), backup `app.db.bak-v1`.
+- **`0004` (S4-T21, only if Q3 = new script version)**: current-version rule replacing the one-approved index.
+- Each migration: generated with the repo's drizzle-kit script, data steps added by hand, a test from the previous version through the production open path (`openProjectDb` / `openAppDb`, which pass `backup` to the real `runMigrations` and write `schema_version`) with one seeded row in every table that references a rebuilt or altered table (row counts and ids preserved, `PRAGMA foreign_key_check` empty), a test on a temp copy of the owner's real database when it exists (never committed), and the migrator's automatic `project.db.bak-v<N>` backup (`C/db/migrate.ts`).
+- **Owner gates**: the orchestrator asks the owner before S2-T05 and S5-T02 land, because opening the app afterwards rewrites the real files (with backups). Builders and verifiers only ever use throwaway `KINE_USER_DATA` directories and temp copies.
+
+## 7. Risks and rollback
+
+| Slice | Risks | Mitigation | Rollback |
+|---|---|---|---|
+| S1 | Live-seeded mode drifts from the real store shape | Seeds validated by the snapshot zod schema (S1-T03 test) | `git revert` the task commit; nothing else depends on S1 except diffs |
+| S2 | Migration corrupts the one real project (ANALYSIS R1), or a table rebuild cascades or fails on foreign keys (review 1 B1), or a failed check leaves a damaged file that the next open accepts (review 2 M1) | S2-T05a runner (foreign keys off around `migrate()`, `foreign_key_check` after, automatic restore from `bak-v<from>` on any violation); only `node` rebuilt; every child table seeded in the test; tested on seeded v2 db and a temp copy; owner gate | A failed check restores the file automatically (no user step). For a migration that passed but is later found wrong: revert the code commit and restore `project.db.bak-v2` by hand (no UI exists for it; the orchestrator does it for the owner); a database already at v3 opens read-only in an older build, so restore before running a reverted build |
+| S2 | `look.lock` from parked 2.08 built for the old workflow (R2) | Cherry-pick lock files only; usage rule covers scene looks | Revert S2-T06; UI goes back to today's failing call (known baseline) |
+| S2 | Removing the sub-canvas breaks e2e and unit tests at once (R5) | Split in S2-T04a/b/c so each commit is green; tests replaced in the same commit with the replaced assertions listed | Revert S2-T04c, S2-T04b, S2-T04a in that order (before S2-T05 only; after `0002` the sub-canvas rows no longer exist, so revert S2-T05 first and restore the backup) |
+| S2 | Users lose controls that had no design: scene inline edit/delete/reorder, Style editor, shot editor, sheet fields form (U24, U25) | Listed in §8 for the owner; engine commands kept so restoring a UI later needs no data change | Revert the UI task only |
+| S2 | New Claude steps (split) have no prior schema (R8); the split changes what the e2e flows see (review 2 M2) | Closed schemas, fake-claude fixtures (`scene.splitShots/ok` with one shot, `aliases.json` for `extract-5`), failure → node failed + Retry; S2-T13 updates and runs the three e2e specs | Revert S2-T13: `scene.generateVideos` goes back to creating the node `ready` with no work (S2-T12). A Shots node left in `preparing` does not stay Preparing: on the next open the `interrupt-stale-nodes` hook turns it `interrupted` (`C/project/hooks/interrupt-stale-nodes.ts:9-16`), and `node.retry` then refuses it, because the reverted build has no `shots` starter ("a shots node has no work to retry", `C/commands/node/retry.ts:28-29`). Cards the split already wrote are kept. It matters only for test projects: the owner's one real project has no scenes (LEDGER baseline), so no real Shots node exists. For any such node the orchestrator resets it by hand (`UPDATE node SET state = 'ready', state_reason_json = NULL WHERE type = 'shots' AND state = 'interrupted'` on that project's `project.db`, app closed), which matches what S2-T12 creates |
+| S3 | Docs drift from code shipped in S2 | Docs tasks quote the merged code; S3-T10 grep table | Revert per doc commit |
+| S4 | Root canvas performance with every strip (R10) | LOD, `onlyRenderVisibleElements`, perf spec in S6-T04 (moved earlier if S4 verifier measures a regression) | Revert the offending UI task |
+| S4 | Chaining/approval semantics are assumptions (A-7, A-8, A-16) | Tagged A, listed for the owner; isolated commands; a waiting card cannot be queued, so no approval ever submits (W21) | Revert S4-T08/S4-T11 |
+| S5 | External provider facts (R9) | Research-gated tasks, UNVERIFIED + contract tests, BytePlus first | Each adapter is its own commit; revert it |
+| S5 | app.db and studio library migrations touch real files; `card` rebuild runs on every project | Same as S2 migration (S2-T05a runner, child tables seeded); owner gate | Restore `app.db.bak-v1` / `project.db.bak-v3` / library backups |
+| S6 | Light theme has no reference PNG | Contrast script plus reviewed screenshots; no invented values | Revert fixes |
+| All | Parallel tasks colliding (R11) | Parallel only where marked and file sets are disjoint; schema tasks always alone | Orchestrator merges in dependency order; revert the later merge |
+
+## 8. Unspecified and assumptions
+
+Safe default everywhere: leave today's behavior unchanged and build nothing new. "Limits" names the task whose acceptance is reduced.
+
+### 8.1 Unspecified (owner decision needed)
+
+| # | Item | Safe default in this plan | Limits |
+|---|---|---|---|
+| U1 | Scene autopilot | Not built; docs say "nothing generates automatically" (W21 is stated, so docs are not Unspecified) | none |
+| U2/Q1 | Keyframe cards; "Start and end frame are optional before generating" (node-spec note) | `CARD_KINDS` unchanged, no UI | S2-T15 |
+| U3 | Last frame as next start; stale-chain warning | Not built; chain created by the split (A-7) | S4-T08 |
+| U4 | Generation form on canvas cards | Not built; inspector shows values read-only except Approve take and Finalize | S4-T12 |
+| U5 | Reject with reasons, Compare, Re-roll, un-approve take | Rendered as drawn, inert | S4-T12 |
+| U6 | Several takes per generation | Not built | — |
+| U7 | Draft expiry warning | Not built | S4-T11 |
+| U8 | Claude draft review, pre-flight Check | Not built | — |
+| U9 | Rule pre-flight messages on cards | Not built | — |
+| U10/Q7 | Panel crop editor (`task/02/2.09`) | Branch not merged; column kept | — |
+| U11 | Derived look, re-render | Not built (2.08 derived part not taken) | S2-T06 |
+| U12 | Real-actor verification states | Existing identity flow restyled only | S2-T17 |
+| U13 | Voice upload/record, compare, dialogue lines | "Voice reference · m:ss" line shown when data exists; no upload | S2-T17 |
+| U14 | Import media as take or reference | Not built | — |
+| U15 | Export dialog, export engine, storage tool | Film footer buttons inert | S4-T13 |
+| U16 | Skill pickers | Skills shown read-only in the sheet panel | S4-T04 |
+| U17 | film.md update, lessons | Not built | — |
+| U18 | Spend log | Not built | — |
+| U19 | Resume buttons | Engine resume unchanged; no button | — |
+| U20 | Idea input form | No Idea creation; Idea renders only if present; Edit/Regenerate inert | S4-T14 |
+| U21 | Deprecated-model flag | Not built | — |
+| U22 | Kling elements form | Not built | S5-T17 |
+| U23 | Add, edit, delete sheet nodes by hand; toolbar "Add node" / N | Inert, N unbound | S2-T19, S4-T17 |
+| U24 | Manual scene edit, delete, reorder; manual shot editor | UI removed from the nodes (the design rows replace it); engine commands kept | S2-T04b, S2-T11a |
+| U25/Q2 | Style data editing | Data and commands kept; film look shown read-only in the panel; no editor | S2-T02 |
+| U26 | Assets tab, List view, Share | Rendered as drawn, inert | S2-T10, S4-T15 |
+| U27/Q3 | Duplicate as new version: new script version or new project | S4-T21 BLOCKED; button not rendered | S2-T16, S4-T22 |
+| Q4 | Draft for models without native draft | Draft only where the manifest declares it; others show Final (DL-56) | S4-T10 |
+| Q5 | Node `paused` state | Kept in engine and schema; rendered as today | S2-T05 |
+| Q6 | Refine default and memory | DL-42 (on, remembered) until amended | S5-T05 |
+| Q8 | OPEN-1 four prop angles; OPEN-2 no unapprove | Four angles; no unapprove | S4-T03, S2-T09 |
+| Q9 | ⌘Enter send; Home card menu; Home card click / studio overlay | Send by button only; no menu; click does nothing new | S5-T11b |
+| Q10 (R7) | `.k-chip` hover transition and the low-detail no-shadow class are missing from the read-only `bundle.css` | M1 chip case stays `test.fail`; C7 shadow stays; nothing overrides a `k-*` class | S6-T03, S6-T04 |
+| Q11 | Click on a video card: overlay (C12) or select + inspector (`canvas-app-view.html` shows a selected card with the inspector) | Click opens the overlay (C12, as today); the inspector follows selection made by marquee or keyboard focus | S4-T12, S4-T20 |
+| Q12 | Approved node badge: "Approved" (pipeline artboard, Script and Scenes headers) vs "Locked" (node-spec state table, W4) | Each node shows the badge its reference artboard draws (Script and Scenes "Approved"); no other change | S2-T16, S2-T11a |
+| Q13 | Toast duration: Toast.md 6 s vs B&M §6 Unspecified | 6 s | S1-T02 |
+| Q14 | Scenes approved only by the old list approval and without a Shots node: approve them per scene in `0002`, or leave them "Not approved" | Left "Not approved" and editable (as today until a Shots node exists); scenes with a Shots node are backfilled approved, their looks frozen (A-6), and they become fully locked from S2-T09 on (today only their duration is locked). The owner's real project has no scenes | S2-T05 |
+| Q15 | W23/C11 "with a lock" vs the references (clock "Waiting" badge and a link glyph, no lock; `H/MIGRATION.md:199`) | Reference wins (DL-49 order): no lock glyph (A-16) | S4-T08 |
+| Q16 | Glyphs with no SCREEN-MAP key. In the references (`H/MIGRATION.md:131, 165, 175-176, 221`): mouse-pointer, hand, square-plus, corners (fit), minus (toolbar and zoom, S2-T19); map-pin, package, shield-check (sheet nodes, S2-T17); paperclip, scissors (Film and Video editor nodes and outline rows, S4-T13, S4-T15); arrow-down, pencil, lock-open (old Scenes and Sheet controls). In the code (`H/MIGRATION.md:48`): `Clapperboard`, `Pencil`, `Palette`, `Users`, `Terminal`, `ShieldCheck`, `Save`, `RotateCcw`, `Network`, `LockOpen`, `Inbox`, `House`, `ArrowLeft`, `ArrowDown`, `FolderOpen`, `Loader` (map says `Loader2`) | Not rendered (no icon, no substitute), as today (`H/MIGRATION.md:221`); icon-only buttons keep their `aria-label`; the region gate masks only these glyph boxes (§3). If the owner adds keys, a later task renders them and removes the masks | S2-T17, S2-T19, S2-T20, S4-T13, S4-T15 |
+| Q18 | Unknown canvas card: H14 "Retry first checks status; never resubmit blindly" (`states-and-feedback.md:11`, `canvas-nodes.md:36`). `REF/canvas-node-spec.html` draws one retry glyph on the unknown card (the failed card's refresh glyph) and its caption says "Check status before retrying", but no status check exists for a canvas attempt (an unknown submit has no confirmed provider job id; `C/tracker/recover.ts:4`; `attempt.confirmUnknown` offers only `match`, `resubmit`, `abandon`) | The drawn glyph renders as a `k-iconbtn` labelled "Resubmit" (existing string), the card's only control; it opens today's DL-29 inline confirm ("This may charge twice", Confirm, Abandon, Cancel); only Confirm resubmits; `match` stays engine-only; no status check on canvas cards and no control labelled "Retry" on the unknown card; no region mask. If the owner wants check-first on canvas, a later task reuses whatever status mechanism S5-T07 builds for Home and relabels the glyph | S2-T15 |
+| Q17 | Toast.md: "also fires as an OS notification when the window is in the background" | Not built (needs a main-process notification and a rule for which results notify; neither is designed) | S1-T02 |
+| — | C12 overlay layout | Today's structure, `k-takes` strip only | S4-T20 |
+| — | C10 Delete with confirmation (deletable nodes, dialog copy) | Not bound | S4-T18 |
+| — | ⌘K command palette | Not bound | S4-T17 |
+| — | Toolbar undo/redo (no engine undo exists) | Inert | S2-T19 |
+| — | Sheet fields form placement | Not mounted on the node | S2-T17 |
+| — | Manage providers destination | Today's behavior | S5-T11b |
+| — | Home: per-filter empty states, More options menu, Use as input, provider status passthrough, Cancelled/Lost cards, reference wheel scroll and reorder, pagination thresholds, model search, undo for favorite/remove | Not built | S5-T11a–c, S5-T12, S5-T15 |
+| — | UIs for `look.rerender`, `shot.setLook`, `shot.preflight` | Declared commands stay unregistered | — |
+| — | Editor keys (J K L, I O, S) | Not built (W7) | — |
+
+### 8.2 Assumptions built as written (tag A, listed for the owner)
+
+| # | Assumption | Task |
+|---|---|---|
+| A-1 | H1 rule (source-tagged A) | S5-T01 |
+| A-2 | W27 Film stores nothing (source-tagged A) | S4-T13 |
+| A-3 | M8 instant panels (source-tagged A) | S2-T11a |
+| A-4 | `node.type` gains `studio` in `0002`. This goes against W1's "No other node types". Accepted because the `studio` node exists only on canvas `studio` inside the hidden `_studio` library (spec 16 §4, S5-T04) and never on a project's root canvas, so the project canvas still holds only W1's node set; adding it now avoids a second `node` rebuild in `0003`. The owner may veto: then S5-T02 adds it with its own `node` rebuild | S2-T05 |
+| A-5 | Scene text is cut from the approved script between sluglines | S2-T07 |
+| A-6 | "Look used" defaults to the subject's first locked look in look order (`ORDER BY look.id`, creation order; `look` has no order column); approval freezes it, and `0002` freezes it the same way for scenes it backfills approved | S2-T05, S2-T08, S2-T09 |
+| A-7 | The split decides `chain_prev` per shot | S4-T08 |
+| A-8 | Approving a take selects it; finalizing keeps the shot approved and selects the final take | S4-T09, S4-T11 |
+| A-9 | The written sheet prompt shows in the panel's description field type | S4-T04 |
+| A-10 | Film and Video editor nodes exist whenever the project has a Shots node: ensured idempotently on every `scene.generateVideos` call and on every project open | S4-T13 |
+| A-11 | H2 toast sentence built from option labels | S5-T14 |
+| A-12 | Marquee styled on React Flow's element with tokens only | S2-T19 |
+| A-13 | Migration moves only nodes at old default positions | S2-T05 |
+| A-14 | `H/MIGRATION.md` is a status file and is edited in S3-T08 | S3-T08 |
+| A-15 | The shot split's duration limit comes from the project default video model, else the app default, else the smallest max duration over all video manifests | S2-T13 |
+| A-16 | A chained card that waits shows the reference's clock "Waiting" badge and no lock glyph, and Generate is unavailable until the previous shot is approved; nothing is queued; Generate drafts skips waiting cards | S4-T08, S4-T10 |
+| A-17 | Region gates mask only Q16 glyph boxes and the Script "Duplicate" button while Q3 is open. The unknown video card is not masked: its single control is the drawn refresh glyph (review 4) | §3, S1-T04, S2-T15 |
+
+## 9. Coverage
+
+Every ID and screen appears in at least one task's acceptance.
+
+| ID | Tasks |
+|---|---|
+| W1 | S2-T02, S2-T05, S4-T13, S4-T14 |
+| W2 | S2-T18, S4-T01, S4-T07 |
+| W3 | S2-T12, S2-T13, S2-T14, S4-T01 |
+| W4 | S2-T16, S2-T17, S4-T19 |
+| W5 | S4-T14 |
+| W6 | S2-T16 (read-only), S4-T21 (blocked on Q3) |
+| W7 | S4-T13 |
+| W8 | S2-T03, S2-T05, S2-T18, S4-T01, S4-T13 |
+| W9 | S2-T15, S2-T16, S2-T17, S6-T04 |
+| W10 | S2-T17, S4-T01 |
+| W11 | S4-T03 |
+| W12 | S4-T02, S4-T03, S4-T04 |
+| W13 | S2-T17 |
+| W14 | S2-T06, S2-T17, S4-T02 |
+| W15 | S2-T17 |
+| W16 | S2-T09, S2-T11a |
+| W17 | S2-T07, S2-T08, S2-T11a |
+| W18 | S4-T05, S4-T06 |
+| W19 | S2-T05 (backfill), S2-T09, S2-T11b |
+| W20 | S2-T12, S2-T13, S2-T14 |
+| W21 | S2-T13, S4-T08, S4-T09, S4-T10 |
+| W22 | S2-T04a, S2-T04b, S2-T04c, S2-T05, S4-T08, S4-T09, S4-T10 |
+| W23 | S4-T08, S4-T09 (lock glyph per reference, Q15) |
+| W24 | S2-T15, S4-T07, S4-T09, S4-T11, S4-T12 |
+| W25 | S4-T10, S4-T11, S4-T12 |
+| W26 | S4-T13 |
+| W27 | S4-T09, S4-T12, S4-T13 |
+| H1 | S5-T01, S5-T11b, S5-T16–20 |
+| H2 | S5-T01, S5-T14 |
+| H3 | S5-T01, S5-T11b, S5-T16–20 |
+| H4 | S5-T06, S5-T11c |
+| H5 | S5-T06, S5-T11c |
+| H6 | S5-T11c |
+| H7 | S5-T07, S5-T11b, S5-T21 |
+| H8 | S5-T05, S5-T07, S5-T12, S5-T21 |
+| H9 | S5-T03, S5-T10, S5-T21, S6-T04 |
+| H10 | S2-T15 (canvas), S5-T13 |
+| H11 | S5-T02, S5-T08, S5-T12 |
+| H12 | S5-T03, S5-T08, S5-T11a, S5-T21 |
+| H13 | S5-T07, S5-T12 |
+| H14 | S2-T15 (canvas: no blind resubmit; the check-first part is Q18), S5-T07, S5-T12 |
+| H15 | S5-T09, S5-T12, S5-T21 |
+| H16 | S5-T15 |
+| H17 | S5-T02, S5-T04, S5-T08, S5-T21 |
+| C1 | S2-T19, S6-T04 |
+| C2 | S4-T17 |
+| C3 | S2-T18, S4-T12 |
+| C4 | S2-T19 |
+| C5 | S2-T12, S2-T14 |
+| C6 | S4-T19 |
+| C7 | S2-T15, S2-T16, S2-T17, S4-T13, S6-T04 (shadow part limited by Q10) |
+| C8 | S4-T15 |
+| C9 | S4-T16 |
+| C10 | S4-T18 (Delete not bound, §8) |
+| C11 | S4-T08 (lock glyph per reference, Q15) |
+| C12 | S4-T20 (layout Unspecified) |
+| C13 | S2-T09, S2-T12, S2-T13, S2-T14, S2-T15, S4-T08, S4-T09, S4-T10, S4-T11, S5-T07 |
+| R1 | S2-T11a |
+| R2 | S4-T05, S4-T06 |
+| R3 | S2-T11b |
+| R4 | S2-T11b, S4-T06 |
+| R5 | S2-T13, S2-T14 |
+| R6 | S2-T11b, S2-T12 |
+| R7 | S4-T02, S4-T03, S4-T04 |
+| G1 | S2-T11b, S4-T02, S4-T04, S4-T20, S6-T02 |
+| G2 | S2-T17, S5-T11b |
+| G3 | S1-T02, S5-T14 |
+| G4 | S5-T09 |
+| G5 | S4-T18, S6-T02 |
+| G6 | S2-T10, S5-T11a, S6-T05 |
+| G7 | S6-T01 |
+| G8 | S6-T05 |
+| G9 | S2-T06, S2-T13, S2-T15, S4-T02, S4-T19, S5-T12, S6-T02 |
+| G10 | S4-T17, S6-T02 |
+| M1 | S6-T03 (chip case limited by Q10) |
+| M2 | S6-T03 |
+| M3 | S6-T03 |
+| M4 | S2-T04b, S2-T19, S6-T03, S6-T04 |
+| M5 | S6-T03 |
+| M6 | S6-T03 |
+| M7 | S6-T03 |
+| M8 | S2-T10, S2-T11a, S4-T04, S6-T03 |
+
+| Screen | Tasks |
+|---|---|
+| canvas-app-view | S2-T10, S2-T19, S4-T12, S4-T15, S4-T16, S4-T22 |
+| canvas-full-pipeline | S2-T03 (layout constants), S2-T04b, S2-T11a, S2-T14, S2-T16, S2-T17, S2-T18, S4-T08, S4-T13, S4-T14, S4-T22 |
+| canvas-node-spec | S1-T04 (known-box check), S2-T15, S2-T17, S4-T02, S4-T04, S4-T07, S4-T08, S4-T09, S4-T19 |
+| scene-review | S2-T11a (without Edit section), S4-T06 |
+| scene-approve-confirm | S2-T11b |
+| scene-approved | S2-T11b, S2-T14 |
+| home-a-history | S5-T11a, S5-T11b, S5-T11c |
+| home-a-empty | S5-T15 |
+| home-spec | S5-T11b, S5-T11c, S5-T12 |
+| home-b-history, home-b-empty | Excluded: HOME_VARIANT = A |
+
+IDs with no full task: none. Partly limited IDs: W6 (Q3), W23/C11 lock glyph (Q15), C10 Delete, C12 layout, M1 chip and C7 shadow (Q10), and every region that contains a Q16 glyph (masked); see §8.
+
+## 10. Review log
+
+### Cycle 1 review (`docs/redesign/reviews/plan-review-1.md`, CHANGES REQUIRED): all 18 findings accepted
+
+| Finding | Decision | Change in this plan |
+|---|---|---|
+| B1 Table rebuilds inside drizzle's transaction fail or cascade-delete | Accepted | New S2-T05a: `runMigrations` sets `foreign_keys = OFF` outside the transaction, runs `migrate()`, runs `PRAGMA foreign_key_check` (named error, backup is the restore point), restores the pragma; tests cover `no action` and `cascade` children. (a) `scene` is no longer rebuilt: `scene.script_version_id` is a nullable FK `ADD COLUMN`, set on every new scene by `scene.create` and the extraction write, with unit tests; same for `scene_subject.look_id`. (b) `node` (S2-T05) and `card` (S5-T02) rebuilds name the S2-T05a mechanism; a `grep -c "DROP TABLE"` check pins which tables are rebuilt. (c) Both migration tests seed one row in every referencing table (`card`, `take`, `attempt`, `job`, `shot`, `shot_look`, `scene_subject`, `dialogue_line`) and assert counts, ids, recreated indexes and an empty `foreign_key_check`. §6 and §7 updated. |
+| M1 Data step drops approval and lock state | Accepted | S2-T05 backfills `scene.approved_at` for scenes with a Shots node (keeps the invariant and today's lock); list-approved scenes without a Shots node stay "Not approved" (owner question Q14, safe default); `script_version_id` backfill falls back to the approved version, else `NULL`, and never aborts. All cases are seeded in the test (scenes A, B, C and three version variants). |
+| M2 Build and e2e broken between S2-T12 and S2-T14 | Accepted | S2-T12 now updates the renderer caller `R/nodes/ScenesNode.tsx:446` (no alias) and adds the approval step to `thin-path`, `shots` and `shot-card` e2e with the replaced assertions named. S2-T11a keeps today's "Create videos" row button so the flows run until S2-T14, which swaps in the drawn "Generate videos" button and updates the e2e button names. |
+| M3 Approving a shot submits the chained shot (W21/C13) | Accepted | S4-T08 rewritten: Generate is unavailable on a waiting chained card (`chain_waiting` refusal), nothing is queued, `blocked_chain` is not used; after approval Generate becomes pressable and submits only on press. S4-T09 and S4-T10 acceptance updated; ruling A-16. |
+| M4 Dependency and parallel marks contradict; file sets overlap | Accepted | §3 defines "parallel" (no dependency chain, disjoint files including mount files). S4-T12 mounts in `ProjectScreen.tsx` and runs beside S4-T13 only; S4-T15 lists `ProjectScreen.tsx` and depends on S4-T12; S4-T16 lists `RootCanvas.tsx`; S4-T14 depends on S4-T13 for file order; S4-T14, T15, T16 are mutually parallel; S4-T17 waits for all three. S2-T18 lists `ScenesNode.tsx`, `ScenesNodeView.tsx`, `nodeTypes.ts`, `RootCanvas.tsx`, depends on S2-T19 and is no longer parallel; S2-T16, T17, T19 are parallel only with each other. |
+| M5 Regions measured on unstyled pages | Accepted | S1-T04 routes `ds/kine/*` to `REF/ds/*`, fails on a missing stylesheet or an unstyled body, checks one known box (`k-node--sheet` in canvas-node-spec) against the static fixture, and records any static region above 2 % in `baseline.md` without blocking. The "already match per MIGRATION §8" claim is removed. S2-T03 no longer reads heights from regions at run time (see m1). |
+| M6 Glyph list incomplete; affected tasks have no ruling | Accepted | Full list is owner question Q16 (reference and code glyphs, with `H/MIGRATION.md` lines). §3 states the default (not rendered, as today) and the gate (mask only Q16 glyph boxes recorded by S1-T04; region still ≤ 2 %). S2-T17, S2-T19, S2-T20, S4-T13 and S4-T15 name their glyphs. |
+| M7 Three oversized tasks | Accepted | S2-T04 → S2-T04a (additive snapshot grouping), S2-T04b (renderer and e2e), S2-T04c (`shot.create`, drop `scene.snapshot`); three commits so each stays green. S2-T11 → S2-T11a (rows, panel open, R1) and S2-T11b (dialog, `scenes.approve` removal, R3/R4/R6). S5-T11 → S5-T11a (sidebar, grid), S5-T11b (composer, model menu, options), S5-T11c (references). Coverage table updated. |
+| m1 S2-T03 wrong files; constants source | Accepted | Sheet placement is `C/domain/subjects.ts:121-126`. Height constants `SHEET_NODE_H`, `SHOTS_NODE_H` live in `C/domain/layout.ts`, copied once from the S1-T04 regions file, guarded by a desktop test that compares them to the measured boxes. |
+| m2 Wrong or missing paths | Accepted | S5-T04 uses `C/queries/projects-list.ts`; S2-T04c uses `C/queries/scene-snapshot.ts`; S4-T10 uses the existing `C/tracker/submitter.ts` and `limiter.ts`; `R/cards/badge.ts` and other new files are marked "(new)". |
+| m3 Wrong backup name and start version | Accepted | S5-T02 tests app `0001` from v1 and expects `app.db.bak-v1` (`C/db/migrate.ts:44-45`); §6 and §7 corrected. |
+| m4 Lock glyph conflicts with the reference | Accepted | Ruling A-16: the reference wins under DL-49, no lock glyph is drawn; the card shows the reference's clock badge and link glyph. Owner question Q15. |
+| m5 Toast reference and OS notification | Accepted | S1-T02 cites Q13 in §8.1; OS notification listed as not built (Q17). |
+| m6 "Docs: none" on behavior changes | Accepted | Doc sections named for S2-T18, S4-T14, S4-T15, S4-T16, S4-T19, S5-T12, S5-T13, S5-T14; S5-T15 states that S3-T05 already covers it and what to check. |
+| m7 S3 omissions | Accepted | S3-T10 reports A2 §1.12 read-only rows (`H/AGENT-GUIDE.md:41`, `H/PROMPT.md:37,90`). S3-T08 gives the replacement comment for `S/entities.ts:102`. |
+| m8 `studio` node type vs W1 | Accepted | A-4 states the conflict, why it is acceptable (only on the hidden library's `studio` canvas) and the veto path. |
+| m9 S2-T01 vs S2-T02 merge order | Accepted | S2-T01 merges first; S2-T02 may be built beside it but merges after. |
+| m10 Duration limit has no model source | Accepted | S2-T13 names the source: project default video model, else app default, else the smallest max over video manifests (A-15), with a test per source. |
+
+### Cycle 2 review (`docs/redesign/reviews/plan-review-2.md`, CHANGES REQUIRED): all 8 findings accepted
+
+| Finding | Decision | Change in this plan |
+|---|---|---|
+| M1 Post-commit foreign-key check does not stop the next open | Accepted | S2-T05a: on any violation `runMigrations` restores the file itself before throwing. With `from > 0` it closes the handle, copies `<file>.bak-v<from>` back and deletes `-wal`/`-shm`. With `from = 0` there is no backup and no user data, so it deletes the new file. Without `backup` (unit tests only) it throws "not restored". `C/project/db.ts` and `C/app/db.ts` close only if `sqlite.open`. New tests: reopening after the failure shows one migration row and the original rows, and a second open fails the same way. Also tested: the `from = 0` removal and the callers' rethrow. §6 and §7 updated; rollback no longer relies on a manual restore for a failed check. |
+| M2 The split breaks the e2e flows; S2-T12 interim state undefined | Accepted | S2-T12 now only gates on approval and renames. The Shots node is still created `ready` with no starter, as today (`create-videos.ts:25`, Q-1-93), so no commit has a `preparing` node with nothing to move it on. S2-T13 makes the node `preparing`, adds the `shots` starter (`C/node-work/shots.ts`, new, found by convention) and starts it. It also adds `tooling/fake-claude/fixtures/slice-1/scene.splitShots/{ok,invalid}.json` and an `aliases.json` mapping `extract-5` to `ok` (`claude.mjs:5, :35-43`). `ok` returns one shot with the prompt and duration the specs already assert. S2-T13 updates `thin-path`, `shots` and `shot-card` to use the split's card: cards addressed by label, counts include the split's card, replaced assertions listed. It runs the three specs in its acceptance. Coverage: R5 moves to S2-T13/T14, R6 is added to S2-T12, W3 is added to S2-T13. |
+| m1 "(new)" marking inconsistent; barrels missing | Accepted | Every file absent at `9cee78e` is marked "(new)". §3 says unmarked files exist and adds a "Discovery and barrels" rule. Queries are discovered only as top-level `C/queries/*.ts` (`C/queries/registry.ts`), so the query files are now `C/queries/scene-detail.ts` (S2-T08), `C/queries/sheet-probe-upload.ts` (S4-T02) and `C/queries/studio-history.ts` (S5-T08); under the cycle 2 paths they would never have been registered. Barrel lines are listed in S2-T13, S4-T03, S4-T05, S4-T09, S4-T10, S5-T03 and S5-T05. S5-T11b no longer names a `ModelMenu.tsx`, which does not exist. |
+| m2 Backfilled approved scenes get no frozen look | Accepted | The `0002` data step freezes `scene_subject.look_id` for backfilled scenes by rule A-6. Because `look` has no order column (`0001:33-46`), look order is defined as `ORDER BY look.id`, and S2-T08, S2-T09 and A-6 use the same order. The test seeds locked, unlocked and no-locked-look subjects. |
+| m3 Lock statement misdescribes today's code | Accepted | S2-T05 now states that today only `estDurationSec` is refused (`update.ts:18-22`). From S2-T09 on, backfilled scenes are fully locked, a W19 behavior change. S2-T09 tests the refusal on a backfilled scene and replaces any slugline or summary edit case. Q14 notes it. |
+| m4 `schema_version` and backup cannot come from `runMigrations` alone | Accepted | S2-T05 builds the v2 database in a temp folder with a cut journal, then migrates through `openProjectDb` and asserts the migration count, `schema_version = 3` and `bak-v2`. S5-T02 does the same through `openProjectDb` (v3 → v4) and `openAppDb` (`bak-v1`). §6 says so. |
+| m5 Parallel tasks share schema barrels | Accepted | §3 treats a barrel line as a shared file. Parallel tasks with one state a merge order, and the second merge keeps both lines. S4-T03 ∥ S4-T05 both add an `S/index.ts` line, so S4-T03 merges first. S4-T02 adds no barrel line, because it edits existing exported files, so S4-T02 ∥ S4-T05 stays disjoint. The reviewer's `S/index.ts:9` is `./llm` (`S/llm.ts`); step contracts are exported one line each, as `S/index.ts:14` does. |
+| m6 Film/Editor nodes missing for projects with earlier Shots nodes | Accepted | S4-T13 adds `ensurePipelineEndNodes` (idem keys `film:root`, `editor:root`, a no-op without a Shots node). It runs on every `scene.generateVideos` call and from a new open hook, `C/project/hooks/pipeline-end-nodes.ts` (hooks are globbed, `C/project/service.ts:30-31`, and skipped on read-only opens, `:205`). Tests cover the earlier-Shots-node project, idempotent repeats, no Shots node and read-only. A-10 is revised. |
+
+### Cycle 3 review (`docs/redesign/reviews/plan-review-3.md`, CHANGES REQUIRED): all 6 findings accepted
+
+| Finding | Decision | Change in this plan |
+|---|---|---|
+| M1 Unknown card's Retry has no safe action (H14, DL-29) | Accepted (premise corrected in cycle 4, M1 below) | S2-T15 now states the ruling. The reference draws no action on the unknown card, and no status check exists for a canvas attempt before S5 (`C/tracker/recover.ts:4`; `match` needs a job id the user types; `resubmit` may bill twice). So today's behavior is kept: Resubmit opens the inline DL-29 confirm and only Confirm calls `attempt.confirmUnknown {action: 'resubmit'}`; Abandon calls `abandon` and leads to failed + Retry; `match` stays engine-only; no Retry button is added. H14 is added to S2-T15's IDs for its "never resubmit blindly" part, with unit tests that no unknown-card control submits before Confirm and none calls `attempt.retry` or `match`. The check-first part is new owner question Q18; the kept action row is masked (§3, A-17). §9 H14 row and §5 updated. |
+| M2 S2-T15 breaks `shot-card.spec.ts`; parallel mark with S2-T13 invalid | Accepted | S2-T15 lists `apps/desktop/e2e/shot-card.spec.ts` in Files and runs it, with `thin-path`, `overlay` and `sheet-node`. `VideoCard` keeps `generation-card`, `card-badge`, `card-note`, `confirm-resubmit`, `data-state` and `data-card-id`, so the locators at `thin-path.spec.ts:249, :264`, `overlay.spec.ts:118` and `shot-card.spec.ts:290-318` resolve; with the M1 ruling the unknown-flow assertions at `:298-318` stay valid. Any badge copy changed to the reference is listed in the commit body. The S2-T13 ∥ S2-T15 mark is dropped both ways; S2-T15 depends on S2-T13 for file order and is built on S2-T13's version of the spec. |
+| m1 Fixture names `.json` | Accepted | S2-T13 fixtures are `scene.splitShots/ok.ndjson` and `invalid.ndjson`, copied in shape from `script.extract/ok.ndjson` (`init` event, then `result` with the structured output), with the reason (`args.ts:21-22`, `claude.mjs:68-87`). `invalid.ndjson` carries a schema-failing output. §5 updated. |
+| m2 S2-T13 rollback describes the leftover node wrongly | Accepted | §7 now says the node turns `interrupted` on the next open (`interrupt-stale-nodes.ts:9-16`) and `node.retry` refuses it without a `shots` starter (`retry.ts:28-29`); it affects only test projects (the real project has no scenes), and the orchestrator resets such a node to `ready` by hand. |
+| m3 "Persists across relaunch" has no target | Accepted | S2-T13 names the check: after `app.close()`, read `project.db` read-only with `better-sqlite3` (as `recovery.spec.ts:20, :128`) and assert one `shot` row with the prompt and `duration_sec = 4`; after relaunch, the Shots node shows one `SH01` card. S2-T13 also states the split writes `shot.prompt_override` and `duration_sec` as `shot.create` does (`create.ts:2, :89`). `project.snapshot` was not used because it carries no shot rows once S2-T04c drops `scene.snapshot`. |
+| m4 Whether sheet cards change in S2-T15 | Accepted | S2-T15 changes only `shot_video` cards; the sheet branch and its CSS rules stay, and `sheet-node.spec.ts` runs unchanged. While checking this, the planner found that S2-T17 removes the fields form and the dev flag that `sheet-node.spec.ts:105-132` relies on, without listing the spec: S2-T17 now lists and runs it, removes the sheet branch and CSS module if its redraw stops mounting the card, and depends on S2-T15 for file order. |
+
+### Cycle 4 review (`docs/redesign/reviews/plan-review-4.md`, CHANGES REQUIRED): both findings accepted
+
+| Finding | Decision | Change in this plan |
+|---|---|---|
+| M1 The reference draws a retry glyph on the unknown card; the plan said "no action" | Accepted | Premise corrected in S2-T15, Q18 and here: the reference draws the failed card's refresh glyph on the unknown card too (checked: two occurrences in `REF/canvas-node-spec.html`, failed and unknown), and `VideoCard.tsx:145, :166-168` renders it for both. Ruling (the reviewer's first option): the glyph is the unknown card's single entry point, a `k-iconbtn` with `aria-label="Resubmit"` (existing string, `GenerationCard.tsx:466`; not "Retry", since nothing checks status first), which opens today's DL-29 inline confirm with Confirm, Abandon and Cancel. Only Confirm resubmits; the glyph is hidden while the confirm is open, so one "Resubmit" control exists at a time. Unit tests now assert the glyph never sends `attempt.retry`, `match` or `resubmit`, and nothing resubmits before Confirm. `shot-card.spec.ts:298-318` checked under the ruling: `:300` still resolves to one control; `:301` and the Abandon step at `:316` change to go through the confirm, listed in the commit body; the rest is kept. Q18 and the `13-ui.md` doc line updated. |
+| m1 Masked action row has no source box and changes the card's height | Accepted | Removed by the M1 ruling: the closed unknown card has no extra row, so its rows and height match the reference and no mask is needed. The unknown-card mask is dropped from §3, A-17 and S2-T15's acceptance; the opened confirm is not a reference state and is not diffed. |

@@ -1,0 +1,48 @@
+# Redesign ledger
+
+Orchestrator: canvas rework, docs sync, remaining canvas features, home generation (`docs/kine-system-design-handoff/PROMPT-2-canvas-and-home.md`).
+HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
+
+## Phases
+
+| Phase | Status | Output |
+|---|---|---|
+| Preflight | done | handoff drop committed `9cee78e` |
+| A Analysis | done | `docs/redesign/ANALYSIS.md` |
+| B Plan loop | done (approved in cycle 5) | `docs/redesign/PLAN.final.md` |
+| C Implementation S1–S6 | running (S1) | |
+| Report | pending | `docs/redesign/REPORT.md` |
+
+## Baseline
+
+| Check | Result |
+|---|---|
+| Build | PASS (turbo build) |
+| Tests | PASS: schema 187, desktop 336, core 1320 (+13 skipped); behavior 54/54 (M1 chip `test.fail`); Electron e2e not run by A1 (52 pass / 8 env-skips at `67cbd09` in the previous run) |
+| Lints | PASS: 1 existing warning (`apps/desktop/src/main/media-protocol.ts:78`); token and motion lints clean; guards PASS |
+| Data migration needed | YES: project `0002` (rebuild `node`, scene/card links), app.db for Home in S5. One real project on disk (schema v2, locked script, no scenes) |
+| Doc conflicts | 158 (121 project docs, 6 inside the read-only handoff, 31 home plan) |
+| Unspecified items | 27 canvas features (U1–U27), 9 owner questions (Q1–Q9, includes OPEN-1/OPEN-2) |
+
+## Tasks
+
+| ID | Status | Builder | Verifier | Commit | Attempts |
+|---|---|---|---|---|---|
+
+## Decisions log
+
+- 2026-11-28 Preflight. The uncommitted handoff files (`agents/`, `workflow-requirements.md`, `PROMPT-2`, README) are the owner's new drop. They were committed as `9cee78e`. The stray untracked `docs/behavior-and-motion.md` predates this run and was left untouched.
+- 2026-11-28 Preflight. The earlier whole-app migration agent (same session, ended at `67cbd09`) has stopped. All its worktrees under `/Users/hassan/Projects/kine-desktop/.claude/worktrees/` are clean and idle, so no tree is shared.
+- 2026-11-28 Preflight. Already on `BRANCH` (it exists); no new branch created.
+- 2026-11-28 Guideline conflict. `AGENTS.md` routes work through `kine-plan-all` / `kine-build-slice` / `kine-verify-slice`, `docs/plans/slice-<N>.md` and the `kine-*` agents. This prompt uses its own briefs in `docs/kine-system-design-handoff/agents/` and outputs in `docs/redesign/`. This prompt wins. AGENTS.md rules that don't conflict still apply: spec and decision-log priority, grounding, one Conventional Commit per task, `scripts/guard.sh`, no AI attribution, the `kine-spec-change` path for spec changes.
+- 2026-11-28 Guideline conflict. The global CLAUDE.md asks for a Traject log per finished slice; this prompt limits what the orchestrator does itself. Each slice's log is delegated to a sub-agent after the slice verifier passes.
+- 2026-11-28 Guideline conflict. `AGENTS.md` says builders never spawn agents and the parent answers questions. This prompt's builders get only their brief and task, so questions come back in the builder's report and the orchestrator re-dispatches.
+- 2026-11-28 Authority conflict (A2). `AGENTS.md` ranks the decision log, including DL-48 "presentation-only" and the DL-10/15/19/42–46 workflow, above the handoff. This prompt makes the handoff the only design authority and allows data-model changes inside planned, migration-tested tasks. This prompt wins. The plan must open with a docs/DL task that supersedes the conflicting DL rows (through `kine-spec-change` mechanics, owner instruction = this prompt) before code depends on it.
+- 2026-11-28 Phase A. The harness refused the synthesizer's own write of `ANALYSIS.md` ("subagents should return findings as text"). The orchestrator saved its output verbatim (clerical; no analysis by the orchestrator).
+- 2026-11-28 Phase A. Owner questions Q1–Q9 block individual tasks, not whole slices, so there is no stop (§7). The planner treats them as Unspecified or A-tagged; they are reported at the end.
+- 2026-11-28 Plan cycle 1 written (77 tasks, S1–S6). The planner flags S2-T05 (project migration `0002`) and S5-T02 (`0003` plus app `0001`) as rewriting the owner's real project files when the app next opens. Per §7 the orchestrator asks the owner before either task runs. New owner questions Q10–Q13 are in PLAN.md.
+- 2026-11-28 Plan review 1: CHANGES REQUIRED (1 blocker: migration table rebuilds inside drizzle's transaction break foreign keys and cascade-delete child rows; 7 majors; 10 minors). Cycle 2 started.
+- 2026-11-28 Plan review 2: CHANGES REQUIRED (0 blockers, 2 majors: the post-commit FK check needs an automatic backup restore; the split step breaks the e2e flows without a fake-claude fixture; 6 minors). Cycle 3 started.
+- 2026-11-28 Plan review 3: CHANGES REQUIRED (0 blockers, 2 majors in S2-T15: Unknown-state Retry has no safe status-check path (H14, DL-29); `shot-card.spec.ts` not listed; 4 minors). Cycle 4 started.
+- 2026-11-28 Plan review 4: CHANGES REQUIRED (0 blockers, 1 major: the reference does draw a Retry glyph on the Unknown card, so S2-T15 needs a ruling on it; 1 minor). Cycle 5 (final) started.
+- 2026-11-28 Plan review 5: APPROVED (0 blockers, 0 majors, 1 minor: S2-T15 must say which `GenerationCard.module.css` classes (`.actions`, `.warn`, `.error`) stay or what replaces them). The plan is final after 5 cycles; `PLAN.final.md` copied. The minor is passed to the S2-T15 builder as part of its task.
