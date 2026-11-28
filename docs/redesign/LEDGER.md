@@ -45,7 +45,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
 | S2-T10b | done | B1 | V1 PASS | 20fbf27 | 1 |
 | S2-T16 | done (attempt 3; live node region pending S2-T10c) | B3 | V4 PASS | 7d802ae, ec26435, e9f926b | 3 |
-| S2-T19 | verify FAIL (zoom region 4.07%: live fixture opens at 38%); fix building (Sonnet) | B3 | V2 FAIL | 9a876ec (wt) | 3 |
+| S2-T19 | attempt 3 FAIL (edited app-launching C1/C4 specs; C4 fixture spec missing); final attempt building (Sonnet) | B4 | V3 FAIL | 1f5f298 (wt) | 3 judged + 1 stopped |
 | S3-T01 | done | B1 | V1 PASS | 60d302e | 1 |
 | S3-T05 | done | B1 | V1 PASS | 7850948 | 1 |
 | S3-T06 | done | B1 | V1 PASS | 76f44c7 | 1 |
@@ -123,3 +123,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 **Owner rule: "also skip the playwright tests in verifications".** No Playwright test specs run at all (no `pnpm behavior`, no `pnpm e2e`, no fixture specs) in verifiers or builders. Verification = code review + `pnpm verify` (lint, typecheck, vitest, build, guards) + design lints + visual diffs (`shot.mjs`/`diff.mjs`/`regions.sh`, kept because they are the only design-match check; drop them if the owner says so). Builders may still write or update specs so they typecheck.
 - 2026-11-29 **Owner rule: "also skip build in verification step".** Verifiers run `pnpm turbo run lint typecheck test && bash scripts/guard.sh` (lint includes the design lints) plus visual diffs and code review. No `pnpm verify` and no build in verification. Builders still run `pnpm verify`.
 - 2026-11-29 **Scope (owner):** "all these are only for this session only". The speed rules (no e2e, no Playwright specs, no build in verification, cached verify, batching, no re-review for minors) apply to this orchestration session only. They are not project policy; any later session starts from the plan's own gates.
+- 2026-11-29 S2-T19 attempt count: the first builder was stopped during the owner's window incident and never reached a verdict, so it does not count toward the 3-attempt limit (consistent with S1-T02 after the pause). The fix running now is the final judged attempt. If it fails, S2-T19 is blocked and S2-T18/S2-T20 wait.
