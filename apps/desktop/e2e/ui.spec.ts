@@ -85,14 +85,18 @@ test('Geist is bundled locally and the type scale renders at exact sizes', async
   await page.reload();
   await page.waitForLoadState('domcontentloaded');
   const r = await page.evaluate(async () => {
+    // fonts.ready can resolve before the face is requested (nothing in the gallery needs it yet under load): request it explicitly.
+    const faces = await document.fonts.load('13px Geist');
     await document.fonts.ready;
     const cs = getComputedStyle(document.body);
     return {
       family: cs.fontFamily, size: cs.fontSize, lh: cs.lineHeight, root: getComputedStyle(document.documentElement).fontSize,
       check: document.fonts.check('13px Geist'),
+      loaded: faces.length,
     };
   });
   expect(r.family.startsWith('Geist')).toBe(true);
+  expect(r.loaded).toBeGreaterThan(0);
   expect(r.check).toBe(true);
   expect(r.size).toBe('13px');
   expect(r.lh).toBe('20px');
