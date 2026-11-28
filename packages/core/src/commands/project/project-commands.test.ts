@@ -95,9 +95,9 @@ describe('contracts', () => {
     expect(querySchemas['project.snapshot']).toBeDefined();
   });
 
-  it('does not register rename/trash here (handlers belong to 1.18)', () => {
-    expect(discoverCommands().has('project.rename')).toBe(false);
-    expect(discoverCommands().has('project.trash')).toBe(false);
+  it('registers rename/trash (handlers added by 1.18)', () => {
+    expect(discoverCommands().has('project.rename')).toBe(true);
+    expect(discoverCommands().has('project.trash')).toBe(true);
   });
 });
 
