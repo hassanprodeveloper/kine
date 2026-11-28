@@ -38,7 +38,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S3-T01 | done | B1 | V1 PASS | 60d302e | 1 |
 | S3-T05 | building (early) | B1 (worktree) | | | 1 |
 | S3-T06 | building (early) | B1 (worktree) | | | 1 |
-| S3-T07 | building (early) | B1 (worktree) | | | 1 |
+| S3-T07 | done | B1 | V1 PASS | 6fd8c7b | 1 |
 | S1-T03 | done | B1 | V1 PASS | 47d8f74 | 1 |
 | S1-T04 | done | B1 | V1 PASS | 533ec39 | 1 |
 | S1-T02 | done | B2 | V1 PASS | 3881161 | 2 |
