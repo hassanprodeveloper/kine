@@ -17,8 +17,11 @@ export interface KineState {
   entities: EntityMap;
   streams: Record<string, number>;
   loaded: { scenes: string[] };
-  /** `projectId`: the open project (Q-1-89); set by `openProject`, cleared by `closeProject`. */
-  ui: { screen: Screen; projectId: string | null };
+  /**
+   * `projectId`: the open project (Q-1-89); set by `openProject`, cleared by `closeProject`.
+   * `sceneId`: the open scene shots canvas (13 §3, Q-1-116); null = root canvas.
+   */
+  ui: { screen: Screen; projectId: string | null; sceneId: string | null };
   app: AppSlice;
   /** Volatile progress ticks (seq 0), kept apart from entities (13 §7). */
   progress: Record<string, unknown>;
