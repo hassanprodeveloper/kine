@@ -189,6 +189,8 @@ Critical chain: 1.01 → 1.04 → 1.17 → 1.19 → 1.20 → 1.22 → 1.23 → 1
 
 ## Slice 2 — Characters and identity
 
+**⏸ Paused 2026-11-28 for the UI redesign** — waves 1–2 merged (2.02–2.07, 2.10, 2.11), not verified; 2.01/2.08/2.09 parked as WIP branches. Status and resume steps: `docs/PHASE-2-STATUS.md`.
+
 | ID | Goal | Files | Acceptance | Test | Commit |
 |---|---|---|---|---|---|
 | 2.01 | Extract subjects | `core/llm/steps/script-extract.ts`, `schema/llm/*` | Characters/props/locations with fields; missing flagged; nothing invented | unit fake claude | `feat: extract characters props and locations` |
