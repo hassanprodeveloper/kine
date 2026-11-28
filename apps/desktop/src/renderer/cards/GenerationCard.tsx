@@ -216,7 +216,7 @@ const BADGE_TONE: Record<BadgeTone, string> = {
   warning: 'k-badge k-badge--warning',
   danger: 'k-badge k-badge--danger',
 };
-/** Elapsed time and download percent in the poster: reference `font:500 13px/16px` mono has no exact type class (D3). */
+/** Elapsed time and download percent in the poster: the reference's 500-weight 13/16 mono has no exact type class (D3). */
 const POSTER_MONO = { font: '500 13px/16px var(--font-mono)', color: 'var(--text-secondary)' } as const; // kine-allow: ref canvas-node-spec.html
 
 /** Attempt state -> badge tone (13 §14.2). */
@@ -263,13 +263,19 @@ export interface GenerationCardProps {
   durationSec?: number;
   /** The flow node is selected on the canvas (`k-vcard--selected`). */
   canvasSelected?: boolean;
+  /** C7 level of detail from the flow node (`useLowZoom`): no poster image, video, play glyph or pills. */
+  lod?: boolean;
 }
 
-export const GenerationCard = memo(function GenerationCard({ cardId, shotId, prompt, durationSec, canvasSelected = false }: GenerationCardProps) {
+/**
+ * C7: true below 40% zoom. One boolean per caller, so a zoom change re-renders only when it crosses 40%. It reads the flow
+ * store, so call it only in a component that renders inside React Flow (a node), never in a component tests render alone.
+ */
+export const useLowZoom = (): boolean => useViewportStore((s) => s.transform[2] < LOD_ZOOM);
+
+export const GenerationCard = memo(function GenerationCard({ cardId, shotId, prompt, durationSec, canvasSelected = false, lod = false }: GenerationCardProps) {
   const v = useKine(useShallow((s: KineState) => selectCardView(s, cardId)));
   const badge = badgeFor(v);
-  // C7 level of detail: one boolean per card, so a zoom change re-renders a card only when it crosses 40%.
-  const lod = useViewportStore((s) => s.transform[2] < LOD_ZOOM);
 
   useEffect(() => {
     // Render counter for the e2e re-render budget (13 §10); compiled out of release builds.

@@ -8,7 +8,7 @@ import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
 import { useEntity, useKine } from '../store';
 import { Badge, Button, Input, TextArea } from '../ui';
-import { GenerationCard, StateBadge, badgeFor, toneForAttempt } from '../cards/GenerationCard';
+import { GenerationCard, StateBadge, badgeFor, toneForAttempt, useLowZoom } from '../cards/GenerationCard';
 import styles from './ShotCardNode.module.css';
 
 export { toneForAttempt };
@@ -126,6 +126,7 @@ export default memo(function ShotCardNode({ data, selected }: NodeProps<ShotFlow
   const shotId = useEntity<{ ref_id?: string | null }, string>('nodes', nodeId, (n) => n?.ref_id ?? '');
   const shot = useEntity<ShotRow, ShotRow | undefined>('shots', shotId);
   const cardId = useKine((s) => cardIdForNode(s.entities['cards'], nodeId));
+  const lod = useLowZoom(); // a flow node always renders inside React Flow
 
   const stored = { prompt: shot?.prompt_override ?? '', duration: String(shot?.duration_sec ?? '') };
   const [draft, setDraft] = useState(stored);
@@ -169,6 +170,7 @@ export default memo(function ShotCardNode({ data, selected }: NodeProps<ShotFlow
             prompt={stored.prompt}
             {...(shot?.duration_sec === undefined ? {} : { durationSec: shot.duration_sec })}
             canvasSelected={selected}
+            lod={lod}
           />
         )
       }

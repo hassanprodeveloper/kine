@@ -1,6 +1,4 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { ReactElement } from 'react';
-import { ReactFlowProvider } from '@xyflow/react';
 import { describe, expect, it, vi } from 'vitest';
 import { applyFrame, createKineStore } from '../store';
 import { GenerationCard } from './GenerationCard';
@@ -13,8 +11,8 @@ vi.mock('../store', async (orig) => ({
 }));
 
 const events = (e: object[]) => ({ stream: 'project:p1' as never, fromSeq: 1, toSeq: 1, events: e as never[] });
-// The card reads the flow zoom (C7 level of detail), so it renders inside a flow provider, as on the canvas.
-const render = (el: ReactElement): string => renderToStaticMarkup(<ReactFlowProvider>{el}</ReactFlowProvider>);
+// No flow provider: the card takes its level of detail as a prop, so it renders on its own.
+const render = renderToStaticMarkup;
 
 describe('GenerationCard on a sheet card (Q-2-57)', () => {
   const sheet = [
@@ -48,5 +46,13 @@ describe('GenerationCard on a sheet card (Q-2-57)', () => {
     expect(html).toContain('<span class="k-pill k-pill--r">1 take</span>');
     expect(html).toContain('<span class="k-vcard__id">SH01</span>');
     expect(html).toContain('<div class="k-vcard__prompt">A paper crane lands.</div>');
+  });
+
+  it('below 40% zoom draws no poster image, play glyph or pills, but keeps the badge (C7)', () => {
+    const html = render(<GenerationCard cardId="vc1" shotId="SH01" durationSec={4} lod />);
+    expect(html).not.toContain('<img');
+    expect(html).not.toContain('k-play');
+    expect(html).not.toContain('k-pill');
+    expect(html).toContain('data-testid="card-badge"');
   });
 });

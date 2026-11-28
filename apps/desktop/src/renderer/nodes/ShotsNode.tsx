@@ -4,11 +4,11 @@
 // here (MIGRATION.md §2, §6), so this node takes the default node width, not the 828 px strip width.
 // C7: below 40% zoom it renders its header only.
 import { memo } from 'react';
-import { useViewportStore, type Node, type NodeProps } from '@xyflow/react';
+import type { Node, NodeProps } from '@xyflow/react';
 import { Icon } from '../shell/icons';
 import { openScene, useEntity } from '../store';
 import { Badge, Button } from '../ui';
-import { LOD_ZOOM } from '../cards/GenerationCard';
+import { useLowZoom } from '../cards/GenerationCard';
 import { toneForState } from '../canvas/nodeTypes';
 
 export interface ShotsNodeViewProps {
@@ -51,6 +51,6 @@ export default memo(function ShotsNode({ data }: NodeProps<ShotsFlowNode>) {
   const state = useEntity<{ state?: string }, string | undefined>('nodes', id, (n) => n?.state);
   const sceneId = useEntity<{ ref_id?: string | null }, string | null>('nodes', id, (n) => n?.ref_id ?? null);
   const slugline = useEntity<{ slugline?: string | null }, string | null>('scenes', sceneId ?? '', (s) => s?.slugline ?? null);
-  const lod = useViewportStore((s) => s.transform[2] < LOD_ZOOM);
+  const lod = useLowZoom(); // a flow node always renders inside React Flow
   return <ShotsNodeView state={state} slugline={slugline} lod={lod} onOpen={() => sceneId !== null && openScene(sceneId)} />;
 });
