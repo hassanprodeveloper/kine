@@ -481,4 +481,4 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-29 | Slice-1 offline e2e asserts only "no failure while the fake server is down, completion after restore"; the offline banner assertion is deferred to 3.22 (connectivity monitor 3.10) — 1.36 brief B ruling. |
 | PL-30 | The Windows ffmpeg bundle ships `ffplay.exe`, which Kine never runs; drop it from `provision.sh` (size + LGPL notice surface) — slice-1 verification. |
 | PL-31 | Seedream 5.5 per-reference image limits (count, size, ratio) are not enforced in slice 2 (Q-2-68); add them to the manifest refs limits once verified live. |
-| PL-32 | Core tracker/llm-step tests time out at vitest's 5 s default under full-suite load (seen in slice-2 wave 1 reviews: `poller.test.ts`, `recover.test.ts`, llm steps). Raise per-file timeouts or reduce fake-timer waits. |
+| PL-32 | Core tracker/llm-step tests time out at vitest's 5 s default under full-suite load (seen in slice-2 wave 1 reviews: `poller.test.ts`, `recover.test.ts`, llm steps). Raise per-file timeouts or reduce fake-timer waits.; also `llm/backends/claude-cli/run.test.ts:185` (slice-2 2.05 review). |

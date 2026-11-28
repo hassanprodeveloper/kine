@@ -289,6 +289,13 @@ Open (class C, for `kine-researcher`; recommended default lets the build start):
   2. `RootCanvas.tsx` `fitView` applies only on init, so nodes added while the canvas is mounted can land off-screen. An example is 2.01's sheet and style nodes at y=-560. 2.01 also owns `apps/desktop/src/renderer/canvas/RootCanvas.tsx` for one change: re-fit when the root node count grows (13 §3/§8 are silent; this is a UX fix with no spec change).
   3. 2.01's extraction transaction calls `ensureStyleNode` (Q-2-16). The slice verifier checks it.
   Cost if wrong: low.
+- Q-2-73 [B] (2.05 review)
+  1. b64 images are decoded in chunks (07:203). Before any copy, `b64.length` is checked against a named cap, `MAX_B64_IMAGE_BYTES = 64 MiB` decoded. This is a Kine safety bound, not a provider fact. Over the cap → `download_failed`; nothing is written and the attempt fails.
+  2. `output_format` and `watermark` are added to the Seedream `unverified[]`, and the pinned contract test is updated.
+  3. If `saveB64ToAsset` fails before the write, the attempt fails at once (`download_failed`) and does not wait for the next restart.
+  4. A **sync** attempt that goes `unknown` releases its limiter slot. There is no reconcile, and the request is finished from Kine's side. Async `unknown` keeps holding its slot (slice 1).
+  5. `clearResultUrls(projectId)` is called on project close, or the comment claiming that cleanup is removed. 2.05 also owns the close hook line in `tracker.module.ts`.
+  Cost if wrong: low.
 ## Tasks
 
 ### Task 2.01 — Extract subjects
