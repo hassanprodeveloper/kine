@@ -40,6 +40,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T04e | done | B2 | V3 PASS | bf82999 | 2 |
 | S2-T05a | done | B1 | V1 PASS | 2c50fc0 | 1 |
 | S2-T05 | done | B2 | V2 PASS | 3ac5d26 ba81cf5 | 2 |
+| S2-T10e | building (Sonnet, amendment 4) | B1 | | | 1 |
 | S2-T06 | attempt 1 FAIL (refusal messages name no working next step, G9); fix building (Sonnet) | B2 | V1 FAIL | 3c673ee (wt) | 2 |
 | S2-T07 | attempt 1 FAIL (missing acceptance test + 2 surviving mutants); fix building (Sonnet) | B2 | V1 FAIL | e3bf7ca (wt) | 2 |
 | S2-T10c | done | B1 | V1 PASS | 1b0cbd7 | 1 |
@@ -129,3 +130,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 S2-T05 verifier: the owner's `my-first-film/project.db` path no longer exists. A temp copy of `kine-db/test/project.db` migrated cleanly (empty `foreign_key_check`); originals unchanged.
 - 2026-11-29 S2-T10c PASS. **Plan gap (amendment 4):** on `canvas-app-view` and `scene-review` the live zoom-1 viewport puts Scenes and Shots outside the pane, and the reference clips those node boxes at the screen edge. No rule covers a per-screen live pan or partly shown nodes. This blocks the live node gates in S2-T13, S2-T14 and S2-T18 on those screens; a planner is ruling.
 - 2026-11-29 **New copy for the owner (S2-T06, not in the design; A-tagged in the final report):** "The look is used by N shots and M approved scenes. Approved scenes keep their look, so add a new variant to change the sheet." / "The look is locked and used by N shots and M approved scenes. Add a new variant to change the sheet." When shots and scenes both block, only the new-variant step is given (switching shots would still leave unlock refused).
+- 2026-11-29 **Build amendment 4 APPROVED** (re-review 2: 0 blockers, 0 majors, 1 minor). Under the speed rule the minor goes into the S2-T10e builder brief instead of another planner round: on a framed screen a `hidden` line also fails `framing mismatch` when its clipped w or h differs from the reference by more than 1 px. The plan and reviews are committed. S2-T10e started.
