@@ -59,10 +59,18 @@ describe('NodeProcessRunner', () => {
   });
 
   it('escalates to SIGKILL after the grace period when SIGTERM is ignored', async () => {
-    const r = await new NodeProcessRunner({ killGraceMs: 300 }).spawn(
+    // Abort only once the child printed "ready" (its SIGTERM handler is installed); a fixed timeout raced startup.
+    const ac = new AbortController();
+    const r = await new NodeProcessRunner({ killGraceMs: 200 }).spawn(
       node,
       ['-e', 'process.on("SIGTERM",()=>{});process.stdout.write("ready");setInterval(()=>{},1000)'],
-      { timeoutMs: 800 },
+      {
+        signal: ac.signal,
+        timeoutMs: 20_000,
+        onStdout: (c) => {
+          if (c.includes('ready')) ac.abort();
+        },
+      },
     );
     expect(r.signal).toBe('SIGKILL');
   });
