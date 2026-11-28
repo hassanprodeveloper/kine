@@ -64,3 +64,5 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-28 S1 docs sync committed `0293238` (record in `docs/redesign/DOC-SYNC.md`). S1 slice verifier started. Owner questions raised by S1: Q13 (6 s toast), Q17 (no OS notification).
 - 2026-11-28 Ruling (S2-T02 verifier): `StyleUpdateResultSchema` is now `{}` (no Style node id to return). The new shared `R/nodes/style-fields.tsx` and the snapshot hiding legacy `style` rows are accepted.
 - 2026-11-28 **S1 slice PASS** (`docs/redesign/verification/S1.md`): behavior 56/56, e2e 52+8 skipped, all diffs equal to the baseline. S2-T01 then S2-T02 merged.
+- 2026-11-28 **Owner consent:** "Yes run migration, we only have test data and it is useless." Applies to S2-T05 (project `0002`) and S5-T02 (project `0003`, app `0001`). The owner gate in the plan is satisfied for both.
+- 2026-11-28 S1 Traject log: entry `8ef0cf94-debe-4665-ac34-9a19bad76596` (not a duplicate).
