@@ -30,7 +30,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 |---|---|---|---|---|---|
 | S1-T01 | done | B1 | V2 PASS | 8f8a8ac | 1 |
 | S2-T01 | verified PASS, merge held until S1 slice passes | B1 | V1 PASS | 4d7d77a (wt) | 1 |
-| S2-T02 | verifying (merge after S1 passes and S2-T01) | B1 | V1 | 7e212ea (wt) | 1 |
+| S2-T02 | verified PASS, merge held until S1 slice passes (after S2-T01) | B1 | V1 PASS | 7e212ea (wt) | 1 |
 | S1-T03 | done | B1 | V1 PASS | 47d8f74 | 1 |
 | S1-T04 | done | B1 | V1 PASS | 533ec39 | 1 |
 | S1-T02 | done | B2 | V1 PASS | 3881161 | 2 |
@@ -61,3 +61,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-28 S1-T02: `C3-selection-edge` is flaky (30/30 on repeat), not caused by S1-T02. The extra `ToastHost.module.css` (placement only, tokens only) is accepted. Recorded for the S1 slice verifier.
 - 2026-11-28 S1-T03 verifier notes (non-blocking): the live seed shows no Sheet nodes (characters flag off) and `scene-review` live shows the canvas, not the open panel. Expected before S2 (S2-T17 removes the flag; S2-T10/T11 mount the panel).
 - 2026-11-28 S1 docs sync committed `0293238` (record in `docs/redesign/DOC-SYNC.md`). S1 slice verifier started. Owner questions raised by S1: Q13 (6 s toast), Q17 (no OS notification).
+- 2026-11-28 Ruling (S2-T02 verifier): `StyleUpdateResultSchema` is now `{}` (no Style node id to return). The new shared `R/nodes/style-fields.tsx` and the snapshot hiding legacy `style` rows are accepted.
