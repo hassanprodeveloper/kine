@@ -21,6 +21,8 @@ export const llmModule = defineModule({
         runner: ctx.host.process,
         getOverridePath: () => ctx.get('settings').get('llm.claude-cli').path,
         getConfigDir: () => ctx.get('settings').get('llm.claude-cli').configDir,
+        // model, effort and inheritUserConfig reach the argv (08 §4, Q-1-103)
+        getSettings: () => ctx.get('settings').get('llm.claude-cli'),
         tempDir: ctx.paths.temp,
         now: () => ctx.now(),
       }),

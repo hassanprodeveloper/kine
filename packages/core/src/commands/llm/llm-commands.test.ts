@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
-import { BackendStatusSchema, LlmStatusSchema, type LlmStatusEvent } from '@kine/schema';
+import { BackendStatusSchema, LlmStatusSchema, eventSchemas, type LlmStatusEvent } from '@kine/schema';
 import { EventLog } from '../../events/log';
 import { MemoryEventStore } from '../../events/memory-store';
 import { NodeProcessRunner } from '../../host/node-process';
@@ -42,11 +42,14 @@ function rig(scenario: string, runner: ProcessRunner = new NodeProcessRunner({ k
   );
   const log = new EventLog(new MemoryEventStore(), { clock: { now: () => 7 } });
   const events: LlmStatusEvent[] = [];
+  const updated: unknown[] = [];
   log.on('llm.status', (e) => events.push(e.data));
+  log.on('settings.updated', (e) => void updated.push(e.data));
   const svc = new LlmStatusService({ backend: () => registry.default(), settings: settings as never, events: () => log, tx: (fn) => fn(), now: () => 1 });
-  const engine = { get: (k: string) => ({ llmStatus: svc, appEvents: log })[k as 'llmStatus'] } as unknown as EngineContext;
+  const appDb = { sqlite: { transaction: (fn: () => unknown) => () => fn() } };
+  const engine = { get: (k: string) => ({ llmStatus: svc, appEvents: log, settings, appDb })[k as 'llmStatus'] } as unknown as EngineContext;
   const ctx = { client: { id: 'c', permissions: [] }, now: 1, engine } as HandlerCtx;
-  return { ctx, events, store };
+  return { ctx, events, store, updated };
 }
 const run = <T extends CommandDef>(def: T, ctx: HandlerCtx, payload: unknown): Promise<unknown> =>
   Promise.resolve(def.handle(ctx, def.payload.parse(payload)));
@@ -102,10 +105,13 @@ describe('llm.* command handlers (Q-1-42)', () => {
   });
 
   it('llm.setPath: stores the path and re-detects', async () => {
-    const { ctx, store } = rig('ok');
+    const { ctx, store, updated } = rig('ok');
     store.set('llm.claude-cli', { path: '', model: '', effort: '', inheritUserConfig: false, configDir: '' });
     const r = BackendStatusSchema.parse(await run(setPath, ctx, { path: FAKE }));
     expect((store.get('llm.claude-cli') as { path: string }).path).toBe(FAKE);
+    // Q-1-103: one settings.updated with the whole new value, schema-valid
+    expect(updated).toEqual([{ changes: { 'llm.claude-cli': { path: FAKE, model: '', effort: '', inheritUserConfig: false, configDir: '' } } }]);
+    expect(eventSchemas['settings.updated']?.safeParse(updated[0]).success).toBe(true);
     expect(r).toMatchObject({ status: 'installed', source: 'override' });
     expect(setPath.payload.safeParse({ path: '' }).success).toBe(false);
   });

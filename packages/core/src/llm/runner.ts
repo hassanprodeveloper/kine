@@ -16,19 +16,24 @@
 //      Backend unavailable (registry throws llm_not_installed) -> node `paused` with that code, no run row (Q-1-98).
 //    An abort or the timer only decides the outcome when the rejection is generic (internal, network_unreachable,
 //    llm_failed, llm_timeout); a specific error (llm_signed_out, llm_limit, ...) keeps its own mapping.
+//  * `ctx.onPid(pid)`: a backend that starts a child process reports its pid; it is written to
+//    `context/runs/<runId>/pid` (removed when the run ends) and the orphan sweep on project open kills it (Q-1-103).
 //  * On abort the backend must stop its work and reject (kill the process, 08 §6 "Cancel / quit").
 //  * `requires.files` is not checked against capabilities: a backend with `fileAccess: 'inline-only'` inlines the
 //    attachments itself (08 "Capability matching"); steps always pass project-relative paths.
 import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Event, KineError, LlmCapabilities, LlmRequest, LlmResult } from '@kine/schema';
 import { ulid } from 'ulid';
 import { transitionNode, type NodeEvent, type NodeState } from '../domain/node';
 import { KineErrorException, kineError } from '../errors';
 import type { EmitInput } from '../events/log';
-import type { Clock, Timers } from '../host/ports';
+import { NodeProcessRunner } from '../host/node-process';
+import type { Clock, ProcessRunner, Timers } from '../host/ports';
 import type { OpenProject, ProjectService } from '../project/service';
 import type { LlmBackend, LlmProgress, LlmRunCtx } from './backend';
-import { RunLog } from './run-log';
+import { RunLog, runPidRelPath } from './run-log';
 import { outputJsonSchema, type AnyStep } from './steps/define';
 import type { StepRegistry } from './steps/registry';
 
@@ -71,8 +76,11 @@ export interface StepRunner {
   runStep<O = unknown>(ctx: RunStepCtx, req: RunStepRequest): Promise<StepRunResult<O>>;
   /** Aborts every in-flight run of the project (it is closing or closed). Their writes are skipped. */
   cancelProject(projectId: string): void;
-  /** Marks `running` rows left by a previous session `interrupted` (08 §6 "Orphans"). */
-  sweepOrphans(project: OpenProject): void;
+  /**
+   * Marks `running` rows left by a previous session `interrupted` (08 §6 "Orphans"), synchronously. The returned
+   * promise settles once leftover children were checked and killed (Q-1-108); it never rejects.
+   */
+  sweepOrphans(project: OpenProject): Promise<void>;
   /** Wires close -> cancel and open -> orphan sweep. Returns the detach function. */
   attach(projects: Pick<ProjectService, 'onOpened' | 'onClosed'>): () => void;
   dispose(): void;
@@ -88,6 +96,50 @@ export interface StepRunnerDeps {
   concurrency?(): number;
   newRunId?(): string;
   newSessionId?(): string;
+  /** Kills a leftover child of an orphaned run (Q-1-103), after the identity check. Default: `killOrphanPid`. Must tolerate a dead pid. */
+  killPid?(pid: number): void;
+  /** Runs the posix `ps` identity check (Q-1-108). Default: a `NodeProcessRunner`. */
+  process?: ProcessRunner;
+  platform?: NodeJS.Platform;
+}
+
+/**
+ * Orphan sweep kill (Q-1-103, 08 §6 "Orphans"), posix only: `process.kill`. A pid that is no longer alive is ignored.
+ * The pid file is removed when a run ends normally, so only a run that was cut off (crash, quit) leaves one behind.
+ * The caller has already proven the pid is still our `claude` (`isOurProcess`, Q-1-108).
+ */
+export function killOrphanPid(pid: number): void {
+  if (!Number.isInteger(pid) || pid <= 1) return;
+  try {
+    process.kill(pid, 0); // alive?
+    process.kill(pid, 'SIGKILL'); // its parent is gone and stdin is closed: nothing to wait for
+  } catch {
+    // already gone, or not ours to signal
+  }
+}
+
+/**
+ * Q-1-108: the OS may have reused the recorded pid, so it is killed only when `ps -p <pid> -o args=` (argv array,
+ * no shell) shows the run's `--session-id` UUID, which Kine generated (08 §4). Windows: never killed; the identity
+ * check there is UNVERIFIED, so the run is only marked interrupted and an orphan may live until its own exit.
+ */
+export async function isOurProcess(runner: ProcessRunner, pid: number, sessionId: string | null): Promise<boolean> {
+  if (sessionId === null || sessionId === '') return false;
+  try {
+    const r = await runner.spawn('ps', ['-p', String(pid), '-o', 'args='], { timeoutMs: 5000 });
+    return r.code === 0 && r.stdout.includes(sessionId);
+  } catch {
+    return false;
+  }
+}
+
+function readPid(root: string, runId: string): number | null {
+  try {
+    const n = Number(readFileSync(join(root, runPidRelPath(runId)), 'utf8').trim());
+    return Number.isInteger(n) && n > 1 ? n : null;
+  } catch {
+    return null;
+  }
 }
 
 const clampConcurrency = (n: number): number => Math.min(MAX_CONCURRENCY, Math.max(MIN_CONCURRENCY, Math.trunc(n)));
@@ -365,6 +417,7 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
       }, step.timeoutMs);
       const runCtx: LlmRunCtx = {
         signal: call.signal,
+        onPid: (pid: number) => log.pid(pid),
         onProgress: (p: LlmProgress) => {
           if (p.kind === 'stderr' && typeof p.text === 'string') log.stderr(p.text);
           else if (p.kind === 'event') {
@@ -464,16 +517,31 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
     }
   }
 
-  function sweepOrphans(project: OpenProject): void {
-    const rows = project.db.sqlite.prepare("SELECT id FROM llm_run WHERE status = 'running'").all() as { id: string }[];
-    if (rows.length === 0) return;
+  function sweepOrphans(project: OpenProject): Promise<void> {
+    // The session id was stored on the row before the child was spawned (08 §4), so it needs no second record.
+    const rows = project.db.sqlite.prepare("SELECT id, session_id FROM llm_run WHERE status = 'running'").all() as { id: string; session_id: string | null }[];
+    if (rows.length === 0) return Promise.resolve();
     const at = deps.clock.now();
     const error: KineError = { code: 'internal', message: 'Interrupted: Kine was closed before the run finished', retryable: true, scope: 'llm', at };
+    const kill = deps.killPid ?? killOrphanPid;
+    const platform = deps.platform ?? process.platform;
+    const pids = platform === 'win32' ? [] : rows.flatMap((r) => { const pid = readPid(project.root, r.id); return pid === null ? [] : [{ pid, session: r.session_id }]; });
     project.tx((tx) => {
       const upd = tx.sqlite.prepare("UPDATE llm_run SET status = 'interrupted', error_json = ?, finished_at = ? WHERE id = ?");
       for (const { id } of rows) upd.run(JSON.stringify(error), at, id);
       project.events.emit(rows.map(({ id }) => ({ type: 'llm.run.updated' as const, entityId: id, data: { status: 'interrupted', error, finished_at: at } })));
     });
+    if (pids.length === 0) return Promise.resolve();
+    const runner = deps.process ?? new NodeProcessRunner();
+    return Promise.all(
+      pids.map(async ({ pid, session }) => {
+        try {
+          if (await isOurProcess(runner, pid, session)) kill(pid);
+        } catch {
+          // best effort: the run is already marked interrupted
+        }
+      }),
+    ).then(() => undefined);
   }
 
   function cancelProject(projectId: string): void {
@@ -489,7 +557,7 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
     sweepOrphans,
     attach(projects) {
       const offClosed = projects.onClosed((id) => cancelProject(id));
-      const offOpened = projects.onOpened((p) => sweepOrphans(p));
+      const offOpened = projects.onOpened((p) => void sweepOrphans(p));
       detach = () => {
         offClosed();
         offOpened();

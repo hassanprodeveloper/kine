@@ -1,5 +1,5 @@
 // Step runner against the FakeBackend (14 §5): llm_run rows, validation + retry once, node states, concurrency, logs.
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import * as z from 'zod';
@@ -8,12 +8,12 @@ import { openAppDb, type AppDb } from '../app/db';
 import { kineError } from '../errors';
 import { ensureNode } from '../domain/node';
 import { StreamHub } from '../events/stream-hub';
-import type { Paths, Timers } from '../host/ports';
+import type { Paths, ProcessRunner, Timers } from '../host/ports';
 import { hook as interruptStale } from '../project/hooks/interrupt-stale-nodes';
 import { createProjectService, type OpenProject, type ProjectService } from '../project/service';
 import { createFakeBackend, fakeError, type FakeBackend, type FakeBackendOptions } from './backends/fake';
 import { RunLog, STDERR_MAX_BYTES } from './run-log';
-import { createStepRunner, LLM_RUN_STATUSES, type StepRunner, type StepRunResult } from './runner';
+import { createStepRunner, killOrphanPid, LLM_RUN_STATUSES, type StepRunner, type StepRunResult } from './runner';
 import { defineStep, outputJsonSchema, TIMEOUT_TEXT_MS, type AnyStep } from './steps/define';
 import { buildStepRegistry } from './steps/registry';
 
@@ -508,5 +508,99 @@ describe('step registry', () => {
     const a = echo();
     expect(buildStepRegistry({ './x.ts': {}, './a.ts': { step: a } }).list()).toHaveLength(1);
     expect(() => buildStepRegistry({ './a.ts': { step: a }, './b.ts': { step: echo() } })).toThrow('duplicate llm step id');
+  });
+});
+
+describe('orphan pids (Q-1-103)', () => {
+  it('ctx.onPid writes context/runs/<runId>/pid while the call runs and removes it when the run ends', async () => {
+    const gate = deferred();
+    const r = rig({ backend: { script: [{ kind: 'ok', output: good, wait: gate.promise }] } });
+    const inner = r.backend.run.bind(r.backend);
+    r.backend.run = (req, ctx) => {
+      ctx.onPid?.(4242);
+      return inner(req, ctx);
+    };
+    const id = node();
+    const p = run(r, id);
+    await flush();
+    const [row] = runs();
+    const file = join(project.root, 'context/runs', String(row!.id), 'pid');
+    expect(readFileSync(file, 'utf8')).toBe('4242');
+    gate.resolve();
+    await p;
+    expect(existsSync(file)).toBe(false);
+  });
+
+  const SESSION = '3f2b8c1e-9d4a-4e0b-8a57-1c6d2e9f0a11';
+  const orphanRun = (id: string, pid: string | null, session: string | null = SESSION): void => {
+    project.db.sqlite.prepare("INSERT INTO llm_run (id, step, backend, status, session_id, started_at, attempt) VALUES (?, 's', 'b', 'running', ?, 1, 1)").run(id, session);
+    if (pid === null) return;
+    mkdirSync(join(project.root, 'context/runs', id), { recursive: true });
+    writeFileSync(join(project.root, 'context/runs', id, 'pid'), pid);
+  };
+  const status = (id: string) => (project.db.sqlite.prepare('SELECT status FROM llm_run WHERE id = ?').get(id) as { status: string }).status;
+  /** `ps` stub: prints `psOut` and records the call. */
+  const psRunner = (psOut: string, code = 0) => {
+    const calls: { file: string; args: string[]; opts: unknown }[] = [];
+    const process: ProcessRunner = { spawn: (file, args, opts) => (calls.push({ file, args, opts }), Promise.resolve({ code, signal: null, stdout: psOut, stderr: '' })) };
+    return { process, calls };
+  };
+  const sweeper = (ps: ReturnType<typeof psRunner>, killed: number[], platform: NodeJS.Platform = 'linux', killPid: (pid: number) => void = (pid) => void killed.push(pid)) =>
+    createStepRunner({ backend: () => createFakeBackend(), steps: buildStepRegistry({}), clock: { now: () => now }, timers: realTimers, killPid, process: ps.process, platform });
+
+  it('kills a recorded pid only when ps shows the run session id (posix), after marking it interrupted', async () => {
+    const killed: number[] = [];
+    const ps = psRunner(`claude -p --session-id ${SESSION} --json-schema {}\n`);
+    orphanRun('o1', '9001\n');
+    orphanRun('o2', null);
+    orphanRun('o3', 'not a number');
+    const done = sweeper(ps, killed).sweepOrphans(project);
+    expect(['o1', 'o2', 'o3'].map(status)).toEqual(['interrupted', 'interrupted', 'interrupted']); // marked synchronously
+    await done;
+    expect(ps.calls).toEqual([{ file: 'ps', args: ['-p', '9001', '-o', 'args='], opts: expect.anything() }]);
+    expect(killed).toEqual([9001]);
+  });
+
+  it('a reused pid (ps shows another command or session) is not killed, the run is still interrupted', async () => {
+    const killed: number[] = [];
+    orphanRun('o5', '4242');
+    await sweeper(psRunner('/usr/bin/vim notes.txt\n'), killed).sweepOrphans(project);
+    expect(killed).toEqual([]);
+    expect(status('o5')).toBe('interrupted');
+    orphanRun('o6', '4243');
+    await sweeper(psRunner('claude -p --session-id 99999999-9999-4999-8999-999999999999\n'), killed).sweepOrphans(project);
+    orphanRun('o7', '4244');
+    await sweeper(psRunner(''  , 1), killed).sweepOrphans(project); // ps: no such process
+    orphanRun('o8', '4245', null); // no session recorded: cannot prove identity
+    await sweeper(psRunner(`claude --session-id ${SESSION}`), killed).sweepOrphans(project);
+    expect(killed).toEqual([]);
+    expect(['o6', 'o7', 'o8'].map(status)).toEqual(['interrupted', 'interrupted', 'interrupted']);
+  });
+
+  it('win32: never kills and never runs ps; the run is only marked interrupted (identity check UNVERIFIED)', async () => {
+    const killed: number[] = [];
+    const ps = psRunner(`claude --session-id ${SESSION}`);
+    orphanRun('o9', '5000');
+    await sweeper(ps, killed, 'win32').sweepOrphans(project);
+    expect(killed).toEqual([]);
+    expect(ps.calls).toEqual([]);
+    expect(status('o9')).toBe('interrupted');
+  });
+
+  it('a failing kill still leaves the run interrupted', async () => {
+    orphanRun('o4', '77');
+    await sweeper(psRunner(`claude --session-id ${SESSION}`), [], 'linux', () => { throw new Error('denied'); }).sweepOrphans(project);
+    expect(status('o4')).toBe('interrupted');
+  });
+
+  it('killOrphanPid terminates a real live child and ignores a dead or invalid pid', async () => {
+    const { spawn } = await import('node:child_process');
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+    const exited = new Promise<string | null>((res) => child.on('exit', (_c, sig) => res(sig)));
+    killOrphanPid(child.pid!);
+    await expect(exited).resolves.toBe('SIGKILL');
+    expect(() => killOrphanPid(child.pid!)).not.toThrow(); // already gone
+    expect(() => killOrphanPid(-5)).not.toThrow();
+    expect(() => killOrphanPid(1)).not.toThrow();
   });
 });

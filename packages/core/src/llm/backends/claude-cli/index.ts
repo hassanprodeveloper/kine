@@ -1,4 +1,5 @@
-// claude-cli backend (08 §1-§6). `run` lands with 1.21b.
+// claude-cli backend (08 §1-§6).
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
@@ -6,15 +7,19 @@ import {
   ClaudeCliSettingsSchema,
   type BackendStatus,
   type KineError,
+  type ClaudeCliSettings,
   type LlmCapabilities,
+  type LlmRequest,
 } from '@kine/schema';
 import { KineErrorException, kineError } from '../../../errors';
 import type { ProcessRunner } from '../../../host/ports';
-import type { LlmBackend } from '../../backend';
+import type { LlmBackend, LlmRunCtx } from '../../backend';
 import { checkClaudeAuth, testClaude, type ClaudeRunDeps } from './auth';
 import { BACKEND_ID, detectClaudeCli, type DetectDeps } from './detect';
 import { childEnv } from './env';
 import { openClaudeLogin } from './login';
+import { SessionMissing, mapClaudeError } from './map-error';
+import { NPM_SHIM_HINT, composePrompt, isBatchShim, runClaude, type ClaudeBinary, type RunDeps } from './run';
 
 export const CLAUDE_CLI_CAPABILITIES: LlmCapabilities = {
   structuredOutput: 'native-schema',
@@ -33,6 +38,8 @@ export interface ClaudeCliDeps {
   getOverridePath(): string;
   /** Current `llm.claude-cli.configDir` setting ('' = unset, the default). */
   getConfigDir?(): string;
+  /** Current `llm.claude-cli` settings: model, effort, inheritUserConfig (08 §4). Defaults apply when omitted. */
+  getSettings?(): Partial<ClaudeCliSettings>;
   /** Where the macOS login `.command` file goes (defaults to the OS temp dir). */
   tempDir?: string;
   now(): number;
@@ -44,8 +51,8 @@ export interface ClaudeCliDeps {
 
 const isFile = (p: string): boolean => statSync(p, { throwIfNoEntry: false })?.isFile() === true;
 
-const missing = (what: string): KineErrorException =>
-  kineError('llm_capability_missing', `claude-cli ${what} is not implemented yet`, { scope: 'llm' });
+/** Requests kept so `continue` can resend the same flags and schema, and fall back to a fresh run (08 §5). */
+const MAX_SESSIONS = 32;
 
 export function createClaudeCliBackend(deps: ClaudeCliDeps): LlmBackend {
   const detectDeps = (): DetectDeps => ({
@@ -68,7 +75,51 @@ export function createClaudeCliBackend(deps: ClaudeCliDeps): LlmBackend {
   });
   /** The last login `.command` file; Terminal reads it after `open` returns, so it is removed on the next call. */
   let lastLoginScript: string | null = null;
-  const detect = (): Promise<BackendStatus> => detectClaudeCli(detectDeps());
+  /** The binary of the last successful detect; steps reuse it instead of probing `--version`/`--help` per run. */
+  let known: (ClaudeBinary & { override: string }) | null = null;
+  const detect = async (): Promise<BackendStatus> => {
+    const status = await detectClaudeCli(detectDeps());
+    known = status.status === 'installed' && status.path !== null ? { path: status.path, version: status.version, override: deps.getOverridePath() } : null;
+    // DL-39 (Q-1-87): an npm shim stays detect/auth-only; say so where the user sees the status.
+    if (known !== null && platform() === 'win32' && isBatchShim(known.path) && status.hint === undefined) return { ...status, hint: NPM_SHIM_HINT };
+    return status;
+  };
+  const binary = async (): Promise<ClaudeBinary> => {
+    if (known !== null && known.override === deps.getOverridePath()) return known;
+    const status = await detect();
+    if (status.status === 'not_installed') throw kineError('llm_not_installed', 'Claude Code is not installed', { scope: 'llm', at: deps.now() });
+    if (status.status === 'outdated' || status.path === null) {
+      throw status.error !== undefined ? new KineErrorException(status.error) : kineError('llm_incompatible', 'Claude Code cannot be used', { scope: 'llm', at: deps.now() });
+    }
+    return { path: status.path, version: status.version };
+  };
+  const settings = (): ClaudeCliSettings => ({
+    ...ClaudeCliSettingsSchema.parse({}),
+    ...deps.getSettings?.(),
+    configDir: deps.getConfigDir?.() ?? deps.getSettings?.().configDir ?? '',
+  });
+  const run: RunDeps = {
+    runner: deps.runner,
+    platform: platform(),
+    now: deps.now,
+    env: deps.env ?? process.env,
+    tempDir: deps.tempDir ?? tmpdir(),
+    settings,
+    binary,
+  };
+  const sessions = new Map<string, LlmRequest>();
+  const remember = (req: LlmRequest): void => {
+    sessions.set(req.sessionId, req);
+    if (sessions.size > MAX_SESSIONS) {
+      const oldest = sessions.keys().next();
+      if (!oldest.done) sessions.delete(oldest.value);
+    }
+  };
+  /** A run that lost its binary (uninstalled since detect) must re-detect next time. */
+  const forgetOnMissing = (e: unknown): never => {
+    if ((e as { code?: unknown } | null)?.code === 'ENOENT') known = null;
+    throw e;
+  };
   return {
     id: BACKEND_ID,
     displayName: 'Claude Code',
@@ -102,11 +153,28 @@ export function createClaudeCliBackend(deps: ClaudeCliDeps): LlmBackend {
         lastLoginScript,
       );
     },
-    run: () => Promise.reject(missing('run')),
-    mapError(err: unknown): KineError {
-      if (err instanceof KineErrorException) return err.kine;
-      const message = err instanceof Error ? err.message : String(err);
-      return kineError('llm_failed', message, { scope: 'llm', at: deps.now() }).kine;
+    async run(req: LlmRequest, ctx: LlmRunCtx) {
+      remember(req);
+      // Kept after success for the one `continue` the runner may send; a failed run has no session worth resuming.
+      return runClaude(run, req, ctx).catch((e: unknown) => {
+        sessions.delete(req.sessionId);
+        return forgetOnMissing(e);
+      });
     },
+    /** Retry turn via `--resume`; an unknown session falls back to a fresh run with the issues appended (08 §5). */
+    async continue(session: string, message: string, ctx: LlmRunCtx) {
+      const req = sessions.get(session);
+      if (req === undefined) throw kineError('llm_failed', `unknown session ${session}`, { scope: 'llm', at: deps.now() });
+      // The retry is the last turn: the entry goes whatever the outcome.
+      sessions.delete(session);
+      try {
+        return await runClaude(run, req, ctx, { resume: session, prompt: message });
+      } catch (e) {
+        if (!(e instanceof SessionMissing)) return forgetOnMissing(e);
+      }
+      const fresh: LlmRequest = { ...req, sessionId: randomUUID(), user: `${composePrompt(req)}\n\n${message}` };
+      return runClaude(run, fresh, ctx, { prompt: fresh.user });
+    },
+    mapError: (err: unknown): KineError => mapClaudeError(err, deps.now),
   };
 }

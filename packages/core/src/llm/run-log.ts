@@ -1,6 +1,8 @@
 // Run log (08 §11): `context/runs/<runId>/{system.md, prompt.md, events.ndjson, output.json, stderr.txt}`.
 // Every file is written atomically (10 §4) and scrubbed (12); stderr is cut at 64 KB. Logging is diagnostics:
 // a failed write never fails the run.
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { writeTextAtomic } from '../storage/atomic';
 import { redactSecrets } from '../providers/http';
 
@@ -9,6 +11,7 @@ export const STDERR_MAX_BYTES = 64 * 1024;
 export const EVENTS_MAX_BYTES = 8 * 1024 * 1024;
 
 export const runLogDir = (runId: string): string => `context/runs/${runId}`;
+export const runPidRelPath = (runId: string): string => `${runLogDir(runId)}/pid`;
 export const runOutputRelPath = (runId: string): string => `${runLogDir(runId)}/output.json`;
 
 const scrub = (text: string): string => redactSecrets(text, []);
@@ -37,6 +40,11 @@ export class RunLog {
   writeInputs(system: string, prompt: string): void {
     this.write('system.md', system);
     this.write('prompt.md', prompt);
+  }
+
+  /** Records the child pid (Q-1-103); removed by `close()` once the run ended normally. */
+  pid(pid: number): void {
+    this.write('pid', String(pid));
   }
 
   event(e: unknown): void {
@@ -70,6 +78,11 @@ export class RunLog {
 
   /** Flushes the buffered stream log and stderr. */
   close(): void {
+    try {
+      rmSync(join(this.root, runPidRelPath(this.runId)), { force: true });
+    } catch {
+      // diagnostics only
+    }
     if (this.events.length > 0) this.write('events.ndjson', `${this.events.join('\n')}\n`);
     if (this.stderrText.length > 0) this.write('stderr.txt', this.stderrText);
   }

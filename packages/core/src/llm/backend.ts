@@ -18,6 +18,8 @@ export interface LlmProgress {
 export interface LlmRunCtx {
   signal: AbortSignal;
   onProgress(p: LlmProgress): void;
+  /** The backend started a child process: the runner records its pid so an orphan can be killed on next open (Q-1-103). */
+  onPid?(pid: number): void;
 }
 
 export interface LlmBackend {

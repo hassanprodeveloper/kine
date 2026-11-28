@@ -78,7 +78,9 @@ describe('claude-cli backend object', () => {
     expect(c.effortLevels?.at(-1)).toBe('max');
     expect(LlmCapabilitiesSchema.safeParse(c).success).toBe(true);
   });
-  it('run rejects with llm_capability_missing until 1.21b', async () => {
-    await expect(mk().run({} as never, {} as never)).rejects.toMatchObject({ kine: { code: 'llm_capability_missing' } });
+  it('implements run and continue (1.21b; behaviour in claude-cli/run.test.ts)', () => {
+    const b = mk();
+    expect(typeof b.run).toBe('function');
+    expect(typeof b.continue).toBe('function');
   });
 });
