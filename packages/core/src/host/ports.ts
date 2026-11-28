@@ -27,6 +27,8 @@ export interface SpawnOptions {
   onStderr?(chunk: string): void;
   /** win32 only: pass args to the child unquoted (Node `windowsVerbatimArguments`); used solely by the `cmd.exe /d /s /c` wrapper (Q-1-70). */
   windowsVerbatimArguments?: boolean;
+  /** Called once with the child pid right after spawn (e.g. to lower priority on Windows, 07 §10; Q-1-97). */
+  onSpawn?(pid: number): void;
 }
 
 export interface SpawnResult {
