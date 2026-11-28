@@ -41,7 +41,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T05a | done | B1 | V1 PASS | 2c50fc0 | 1 |
 | S2-T05 | verifying (migration 0002) | B1 | V1 | 1c86c00 (wt) | 1 |
 | S2-T10c | verifying | B1 | V1 | c110958 (wt, on S2-T19 be10a48+1f5f298) | 1 |
-| S2-T10d | verifying | B1 | V1 | cfec892 (wt) | 1 |
+| S2-T10d | done | B1 | V1 PASS | 8a11994 | 1 |
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
 | S2-T10b | done | B1 | V1 PASS | 20fbf27 | 1 |
 | S2-T16 | done (attempt 3; live node region pending S2-T10c) | B3 | V4 PASS | 7d802ae, ec26435, e9f926b | 3 |
