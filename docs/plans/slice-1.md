@@ -271,6 +271,8 @@ Phase 2 build rulings (parent, 2026-11-28):
 
 - Q-1-80 [B] (review of 1.12; 03 §2 vs 08 §2) `loginExpiresAt` and the < 10-day warning had no field in `llm.status`. → 03 §2 row amended (fact-free): optional `loginExpiresAt` (number, ms) and `loginExpiresSoon` (boolean); 1.12 adds them to `LlmStatusSchema` (`packages/schema/src/events/llm.ts`, added to 1.12's Owns) and caches/emits them. Env-strip key match is case-insensitive on win32. Cost if wrong: low.
 
+- Q-1-78 [C] (asked by Task 1.12; `docs/research/2026-11-28/Q-1-78.md`) "Federation variables" expanded from official docs → 08 §3 strip row now lists every name (delete, never blank; case-insensitive on Windows); DL-28's "every auth-overriding env var" is the decision, this is the sourced list. `apiKeyHelper` / active profile are not env vars → 08 C-11, ping backstop. Applies to: 1.12 (`STRIPPED_AUTH_ENV`), 1.21b. Cost if wrong: none (only removes overrides).
+
 Parent rulings on former open questions (2026-11-28):
 
 - Q-1-4 [B] (1.10, 1.13, 1.15b; PL-6) `shell.openExternal` allow-list = `https:` only, exact host match, only hosts the slice-1 UI links to, each taken from a spec URL: `code.claude.com` (08 sources, install docs), `claude.ai` (08 §2 install script URL), `docs.byteplus.com` (05/06 sources), `console.byteplus.com` only if a spec URL uses it (none in 05/06 today → omitted), `github.com`. Source: parent 2026-11-28. Cost if wrong: one list.
