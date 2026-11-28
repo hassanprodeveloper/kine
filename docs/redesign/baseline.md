@@ -1,0 +1,67 @@
+# Redesign baseline
+
+S1-T01 (`docs/redesign/PLAN.final.md`). Recorded 2026-11-28 at S1 start commit `e081b97` on `feature/app-design-system-update`. `git diff --name-only 9cee78e e081b97` lists only `docs/` files, so the code is the same as at `9cee78e`. Environment: macOS 26.7.1, Node v24.21.0, Playwright 1.65.1, no `ffmpeg` on PATH, `KINE_FFMPEG_DIR` and `KINE_PACKAGED_APP` unset.
+
+Failures are recorded here, not fixed. Later tasks compare their numbers with this file.
+
+## Electron e2e
+
+Exact command, run from the repo root (the CI form, `.github/workflows/ci.yml` runs `pnpm turbo run build e2e` with `KINE_TEST_MODE=1`):
+
+```
+KINE_TEST_MODE=1 pnpm --filter @kine/desktop build && pnpm --filter @kine/desktop e2e
+```
+
+`e2e` is `playwright test` with `apps/desktop/playwright.config.ts` (`testDir: ./e2e`, `e2e/perf/**` ignored, 1 worker). Result: build exit 0, e2e exit 0, **52 passed, 8 skipped, 0 failed** (4.9 min).
+
+| Spec | Passed | Skipped | Failed | Note |
+|---|---|---|---|---|
+| `e2e/canvas.spec.ts` | 1 | 0 | 0 | |
+| `e2e/engine.spec.ts` | 5 | 0 | 0 | |
+| `e2e/home.spec.ts` | 1 | 0 | 0 | |
+| `e2e/media.spec.ts` | 0 | 2 | 0 | skipped: `KINE_FFMPEG_DIR` is not set (`media.spec.ts:12`) |
+| `e2e/onboarding-cli.spec.ts` | 5 | 0 | 0 | |
+| `e2e/onboarding-providers.spec.ts` | 1 | 0 | 0 | |
+| `e2e/overlay.spec.ts` | 4 | 0 | 0 | |
+| `e2e/packaged.spec.ts` | 0 | 6 | 0 | skipped: `KINE_PACKAGED_APP` is not set (`packaged.spec.ts:14`); runs as `e2e:packaged` in `release.yml` |
+| `e2e/recovery.spec.ts` | 5 | 0 | 0 | |
+| `e2e/scenes.spec.ts` | 2 | 0 | 0 | |
+| `e2e/script.spec.ts` | 1 | 0 | 0 | |
+| `e2e/sheet-node.spec.ts` | 1 | 0 | 0 | |
+| `e2e/shot-card.spec.ts` | 4 | 0 | 0 | |
+| `e2e/shots.spec.ts` | 1 | 0 | 0 | |
+| `e2e/smoke.spec.ts` | 9 | 0 | 0 | |
+| `e2e/style-node.spec.ts` | 1 | 0 | 0 | |
+| `e2e/thin-path.spec.ts` | 1 | 0 | 0 | |
+| `e2e/ui.spec.ts` | 5 | 0 | 0 | |
+| `e2e/vault.spec.ts` | 5 | 0 | 0 | |
+
+Not run: `pnpm --filter @kine/desktop e2e:perf` (`e2e/perf/**`, separate config) and `e2e:packaged` (needs a packaged build).
+
+## Static fixture diffs
+
+Commands, from `apps/desktop` with the fixture server on its own port (`FIXTURE_PORT=5201 pnpm fixtures`; the default is 5180):
+
+```
+node ../../docs/kine-system-design-handoff/scripts/shot.mjs "http://localhost:5201/?fixture=<name>" out/<name>.png <w> <h>
+node ../../docs/kine-system-design-handoff/scripts/diff.mjs ../../docs/kine-system-design-handoff/design/reference/png/<name>.png out/<name>.png out/<name>.diff.png 2
+```
+
+One row per entry in `apps/desktop/src/renderer/fixtures/index.ts`. Sizes from `SCREEN-MAP` (PLAN.final §3).
+
+| Fixture | Size | Mismatch | Status |
+|---|---|---|---|
+| `canvas-app-view` | 1440×900 | 0.40 % (5185 px) | ≤ 2 % |
+| `canvas-full-pipeline` | 3528×1560 | 0.14 % (7666 px) | ≤ 2 % |
+| `canvas-node-spec` | 1480×2680 | 0.47 % (18815 px) | ≤ 2 % |
+| `scene-review` | 1440×1640 | 3.29 % (77737 px) | **baseline > 2 %** |
+| `scene-approve-confirm` | 1440×1640 | 0.64 % (15091 px) | ≤ 2 % |
+| `scene-approved` | 1440×1640 | 3.23 % (76274 px) | **baseline > 2 %** |
+| `home-a-history` | 1440×1480 | 0.27 % (5703 px) | ≤ 2 % |
+| `home-a-empty` | 1440×900 | 0.29 % (3781 px) | ≤ 2 % |
+| `shell-home` | n/a | not diffed | no reference PNG (used by behavior specs G4–G7) |
+| `ui-dialog` | n/a | not diffed | no reference PNG (used by behavior specs G1, M7) |
+
+The canvas and Home numbers equal the ones in `H/MIGRATION.md:237-238`. `scene-review` and `scene-approved` are above the 2 % target today; the tasks that name those screens must bring them to ≤ 2 %, and no other task may raise them.
+
+`home-spec` has a reference PNG but no fixture entry, so it has no number yet.
