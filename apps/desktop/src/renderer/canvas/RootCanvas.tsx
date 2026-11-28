@@ -1,11 +1,13 @@
 // Root canvas (13 §3, §8): renders the root nodes the store holds; nothing here knows which types exist (Q-1-48).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Background, BackgroundVariant, ReactFlow, useNodesState, type Node, type NodeChangeset } from '@xyflow/react';
+import { ReactFlow, useNodesState, type Node, type NodeChangeset } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
 import { Network } from 'lucide-react';
 import { getKine } from '../kine';
+import { ICON_STROKE } from '../shell/icons';
 import { kineStore, useKine } from '../store';
 import { Badge, EmptyState } from '../ui';
+import { CANVAS_FLOW_PROPS } from './live/flow';
 import { nodeTypes } from './nodeTypes';
 import styles from './RootCanvas.module.css';
 
@@ -140,8 +142,8 @@ export function RootCanvas({ projectId }: { projectId: string }) {
 
   if (nodes.length === 0) {
     return (
-      <div className={styles['canvas']}>
-        <EmptyState icon={<Network size={16} strokeWidth={1.5} />} title="Nothing on the canvas yet" subtitle="Your project's nodes will appear here." />
+      <div className={`k-canvas ${styles['canvas']}`}>
+        <EmptyState icon={<Network size={16} strokeWidth={ICON_STROKE} />} title="Nothing on the canvas yet" subtitle="Your project's nodes will appear here." />
       </div>
     );
   }
@@ -152,18 +154,8 @@ export function RootCanvas({ projectId }: { projectId: string }) {
           <Badge tone="danger">{`Couldn't save the position: ${saveError}`}</Badge>
         </div>
       ) : null}
-      <ReactFlow
-        className={styles['flow']}
-        nodes={nodes}
-        nodeTypes={nodeTypes}
-        onNodesChange={handleChanges}
-        nodesConnectable={false}
-        proOptions={{ hideAttribution: true }}
-        fitView
-        fitViewOptions={{ maxZoom: 1 }}
-      >
-        <Background variant={BackgroundVariant.Dots} gap={24} size={1} />
-      </ReactFlow>
+      {/* CanvasSurface.md: the surface is k-canvas (canvas-bg + canvas-dot grid), not React Flow's <Background>. */}
+      <ReactFlow className="k-canvas" nodes={nodes} nodeTypes={nodeTypes} onNodesChange={handleChanges} {...CANVAS_FLOW_PROPS} />
     </div>
   );
 }

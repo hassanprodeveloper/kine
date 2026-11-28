@@ -155,10 +155,13 @@ test('sheet node: hidden while the flag is off; one node per subject, fields and
   const box = (await node.boundingBox())!;
   if (box.x + box.width > vp.width || box.y < 0) {
     const from = empty;
+    // C4: a plain drag on the empty canvas draws the marquee; Space held pans (C2).
     await page.mouse.move(from.x, from.y);
+    await page.keyboard.down('Space');
     await page.mouse.down();
     await page.mouse.move(from.x - Math.max(0, box.x + box.width - vp.width + 40), from.y - Math.min(0, box.y), { steps: 5 });
     await page.mouse.up();
+    await page.keyboard.up('Space');
   }
   await page.mouse.move(0, 0);
   await page.screenshot({ path: SHOT('sheet-node.png') });

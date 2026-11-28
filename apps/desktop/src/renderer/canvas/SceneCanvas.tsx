@@ -1,14 +1,16 @@
 // Scene shots canvas (13 §3, §8): the `shot` nodes of one scene (`canvas = scene:<id>`), the add-shot form and Back.
 // The scene's rows load lazily through `scene.snapshot` when it opens (13 §7); live changes arrive on the project stream.
 import { useEffect, useMemo, useState } from 'react';
-import { Background, BackgroundVariant, ReactFlow, useNodesState, type Node } from '@xyflow/react';
+import { ReactFlow, useNodesState, type Node } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
-import { ArrowLeft, Clapperboard, Plus } from 'lucide-react';
+import { ArrowLeft, Clapperboard } from 'lucide-react';
 import type { SceneSnapshotResult } from '@kine/schema';
 import { getKine } from '../kine';
 import { closeScene, kineStore, useKine } from '../store';
+import { Icon, ICON_STROKE } from '../shell/icons';
 import { Badge, Button, EmptyState, Input, Panel, TextArea } from '../ui';
 import { parseSeconds } from '../nodes/ShotCardNode';
+import { CANVAS_FLOW_PROPS } from './live/flow';
 import { nodeTypes } from './nodeTypes';
 import styles from './SceneCanvas.module.css';
 
@@ -57,7 +59,7 @@ export function seedScene(snap: SceneSnapshotResult): void {
   }));
 }
 
-const ICON = { size: 16, strokeWidth: 1.5 } as const;
+const ICON = { size: 16, strokeWidth: ICON_STROKE } as const;
 const DEFAULT_PROMPT = '';
 
 export function SceneCanvas({ projectId, sceneId }: { projectId: string; sceneId: string }) {
@@ -105,25 +107,14 @@ export function SceneCanvas({ projectId, sceneId }: { projectId: string; sceneId
   const title = useMemo(() => (slugline === null || slugline.trim() === '' ? 'Untitled scene' : slugline), [slugline]);
 
   return (
-    <div className={styles['canvas']} data-testid="scene-canvas">
+    <div className={`k-canvas ${styles['canvas']}`} data-testid="scene-canvas">
       {nodes.length === 0 ? (
         <div className={styles['empty']}>
           <EmptyState icon={<Clapperboard {...ICON} />} title="No shots yet" subtitle="Add the first shot with a prompt and a duration." />
         </div>
       ) : (
-        <ReactFlow
-          className={styles['flow']}
-          nodes={nodes}
-          nodeTypes={nodeTypes}
-          onNodesChange={onNodesChange}
-          nodesConnectable={false}
-          onlyRenderVisibleElements
-          proOptions={{ hideAttribution: true }}
-          fitView
-          fitViewOptions={{ maxZoom: 1 }}
-        >
-          <Background variant={BackgroundVariant.Dots} gap={24} size={1} />
-        </ReactFlow>
+        // CanvasSurface.md: the surface is k-canvas, not React Flow's <Background>; 13 §8: visible-only on shots canvases.
+        <ReactFlow className="k-canvas" nodes={nodes} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onlyRenderVisibleElements {...CANVAS_FLOW_PROPS} />
       )}
       <Panel className={styles['panel']} data-testid="add-shot">
         <div className={styles['head']}>
@@ -146,7 +137,7 @@ export function SceneCanvas({ projectId, sceneId }: { projectId: string; sceneId
           </div>
         ) : null}
         <Button variant="primary" disabled={busy} onClick={add}>
-          <Plus {...ICON} /> Add shot
+          <Icon name="plus" size={16} /> Add shot
         </Button>
       </Panel>
     </div>

@@ -142,11 +142,14 @@ test('500-node root canvas: pan/zoom frame time, single-node re-render, open tim
   const traceDone = new Promise<void>((resolve) => cdp.once('Tracing.tracingComplete', () => resolve()));
   await cdp.send('Tracing.start', { categories: 'devtools.timeline,disabled-by-default-devtools.timeline.frame', transferMode: 'ReportEvents' });
   const panFrames = await frameTimes(page, async () => {
+    // C4: a plain drag on the empty canvas draws the marquee; Space held pans (C2).
+    await page.keyboard.down('Space');
     await page.mouse.down();
     for (let i = 0; i < 180; i++) {
       await page.mouse.move(x0 + 40 + 30 * Math.sin(i / 12), y0 + 30 + 20 * Math.cos(i / 9));
     }
     await page.mouse.up();
+    await page.keyboard.up('Space');
   });
   await cdp.send('Tracing.end');
   await traceDone;

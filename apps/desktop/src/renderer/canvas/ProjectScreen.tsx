@@ -81,12 +81,15 @@ export default function ProjectScreen() {
         }}
         status={{ items: liveStatusItems({ llm, providers }), right: [] }}
       >
-        {closeError !== null ? (
-          <div className={styles['alert']} role="alert">
-            <Badge tone="danger">{`Couldn't close the project: ${closeError}`}</Badge>
-          </div>
-        ) : null}
-        {body}
+        {/* The content area is a column: an alert row when present, then the canvas filling the rest. */}
+        <div className={styles['content']}>
+          {closeError !== null ? (
+            <div className={styles['alert']} role="alert">
+              <Badge tone="danger">{`Couldn't close the project: ${closeError}`}</Badge>
+            </div>
+          ) : null}
+          <div className={styles['body']}>{body}</div>
+        </div>
       </AppShell>
       {projectId !== null && overlayTakeId !== null ? (
         <Suspense fallback={null}>
