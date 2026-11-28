@@ -12,8 +12,9 @@ import { Button, TextArea } from '../ui';
 import { Badge } from '../canvas/design/Badge';
 import { NodeFrame } from '../canvas/design/NodeFrame';
 import { ScriptNodeView as ScriptNodeDesign } from '../canvas/design/ScriptNodeView';
-import { PREVIEW_LINES, previewRuns, scriptCounts } from './script/preview';
+import { previewRuns, scriptCounts } from './script/preview';
 import { APPROVED_BADGE, stateBadge, stateFrame } from './script/stateBadge';
+import styles from './ScriptNode.module.css';
 
 /** 13 §8: the editor is a heavy panel, loaded on first use. */
 const ScriptEditor = lazy(() => import('./script/ScriptEditor'));
@@ -31,9 +32,6 @@ export interface ScriptNodeViewProps {
   error: string | null;
   /** Approved node: "N scenes", "N characters", "N locations" from the project snapshot. */
   counts?: readonly string[];
-  /** Approved node: Open shows the whole approved script instead of the excerpt. */
-  open?: boolean;
-  onOpen?(): void;
   /** React Flow selection: `k-node--selected`. */
   selected?: boolean;
   /** Below 40% zoom: the header only (C7). */
@@ -63,20 +61,19 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
   const editing = p.mode === 'edit';
   const frame = stateFrame(p.state);
   if (locked) {
-    // Read-only (W6): no picker, editor or approval controls; Open toggles the excerpt and the whole approved text.
+    // Read-only (W6): no picker, editor or approval controls; Open is drawn and inert (its target is Unspecified).
     const text = shown?.text;
     return (
       <div data-testid="script-node">
         <ScriptNodeDesign
           badge={APPROVED_BADGE}
-          preview={text === undefined ? [{ text: 'Loading…' }] : previewRuns(text, p.open === true ? null : PREVIEW_LINES)}
+          preview={text === undefined ? [{ text: 'Loading…' }] : previewRuns(text)}
           counts={p.counts ?? []}
           locked
           duplicate={false}
-          open={p.open ?? false}
+          previewClass={`${styles['preview']} nodrag nowheel`}
           selected={p.selected ?? false}
           lod={p.lod ?? false}
-          {...(p.onOpen !== undefined ? { onOpen: p.onOpen } : {})}
         />
       </div>
     );
@@ -120,9 +117,11 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
               </Suspense>
             </div>
           ) : shown !== undefined ? (
-            // Plain text on purpose: the script is never rendered as HTML (12 §1). The same excerpt as the approved node.
-            <div className="k-doc" data-testid="script-preview">
-              {shown.text === undefined ? 'Loading…' : previewRuns(shown.text).map((r, i) => (r.strong === true ? <b key={i}>{r.text}</b> : r.text))}
+            // Plain text on purpose: the script is never rendered as HTML (12 §1). Whole text, bounded and scrolling.
+            <div className={`${styles['preview']} nodrag nowheel`}>
+              <div className="k-doc" data-testid="script-preview">
+                {shown.text ?? 'Loading…'}
+              </div>
             </div>
           ) : null}
 
@@ -233,7 +232,6 @@ export default function ScriptNode({ data, selected }: NodeProps<ScriptFlowNode>
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
   // Counts from the project snapshot (scene and subject rows); no new query.
   const sceneCount = useKine((s) => Object.keys(s.entities['scenes'] ?? {}).length);
   const subjects = useKine((s) => s.entities['subjects']);
@@ -291,8 +289,6 @@ export default function ScriptNode({ data, selected }: NodeProps<ScriptFlowNode>
       busy={busy}
       error={error ?? loadError}
       counts={counts}
-      open={open}
-      onOpen={() => setOpen((o) => !o)}
       selected={selected}
       lod={lod}
       onSelect={select}

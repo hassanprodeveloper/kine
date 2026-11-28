@@ -1,19 +1,16 @@
 // The Script node's mono preview (canvas-nodes.md "Mono preview", canvas-full-pipeline.html k-doc) and its counts.
 import type { ScriptRun } from '../../canvas/design/ScriptNodeView';
 
-/** The reference k-doc shows a seven-line excerpt (slugline, action, cue, dialogue); the node shows the same. */
-export const PREVIEW_LINES = 7;
-
 /** Sluglines and character cues are upper-case lines: they render bold, as the reference `<b>` runs. */
 function isStrong(line: string): boolean {
   const t = line.trim();
   return /\p{L}/u.test(t) && t === t.toUpperCase();
 }
 
-/** Splits the script text into runs; `maxLines` cuts the excerpt, `null` keeps every line (Open). */
-export function previewRuns(text: string, maxLines: number | null = PREVIEW_LINES): ScriptRun[] {
+/** Splits the whole script text into runs (every line kept); upper-case lines are strong. */
+export function previewRuns(text: string): ScriptRun[] {
   const all = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n');
-  const lines = maxLines === null ? all : all.slice(0, maxLines);
+  const lines = all;
   const runs: ScriptRun[] = [];
   const plain = (s: string): void => {
     const last = runs[runs.length - 1];

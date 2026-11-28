@@ -114,15 +114,30 @@ describe('ScriptNode view', () => {
     expect((out.match(/<button/g) ?? []).length).toBe(1);
   });
 
-  it('approved: the preview is the seven-line excerpt; Open shows the whole approved text', () => {
-    const text = Array.from({ length: 10 }, (_, i) => `line ${i + 1}`).join('\n');
-    const closed = html({ approval: 'locked', versions: [v(1, text, 10)] });
-    expect(closed).toContain('line 7');
-    expect(closed).not.toContain('line 8');
-    expect(closed).toContain('aria-expanded="false"');
-    const opened = html({ approval: 'locked', versions: [v(1, text, 10)], open: true });
-    expect(opened).toContain('line 10');
-    expect(opened).toContain('aria-expanded="true"');
+  const long = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join('\n');
+
+  it('a 30-line script renders in full, in the bounded scroll box, before and after approval', () => {
+    for (const approval of ['none', 'locked']) {
+      const out = html({ approval, versions: [v(1, long, approval === 'locked' ? 10 : null)] });
+      for (const n of [1, 7, 8, 30]) expect(out).toContain(`line ${n}`);
+      expect(out).toMatch(/class="[^"]*preview[^"]*nodrag nowheel"/);
+    }
+  });
+
+  it('approved: Open is drawn but inert (no handler, no aria-expanded)', () => {
+    const onApprove = vi.fn();
+    const onSave = vi.fn();
+    const el = ScriptNodeView({ ...base, approval: 'locked', versions: [v(1, 'a', 10)], onApprove, onSave });
+    const design = (el.props as { children: { props: Record<string, unknown> } }).children;
+    expect(design.props['duplicate']).toBe(false);
+    expect(design.props['locked']).toBe(true);
+    expect(design.props['onOpen']).toBeUndefined();
+    expect(design.props['onDuplicate']).toBeUndefined();
+    const out = html({ approval: 'locked', versions: [v(1, 'a', 10)] });
+    expect(out).toContain('>Open</button>');
+    expect(out).not.toContain('aria-expanded');
+    expect(onApprove).not.toHaveBeenCalled();
+    expect(onSave).not.toHaveBeenCalled();
   });
 
   it('approved below 40% zoom: header only (C7)', () => {
@@ -131,20 +146,6 @@ describe('ScriptNode view', () => {
     expect(out).not.toContain('k-node__body');
     expect(out).not.toContain('k-node__foot');
     expect(out).not.toContain('INT. ROOM');
-  });
-
-  it('Open calls onOpen; the approved node sends no command', () => {
-    const onOpen = vi.fn();
-    const onApprove = vi.fn();
-    const onSave = vi.fn();
-    const el = ScriptNodeView({ ...base, approval: 'locked', versions: [v(1, 'a', 10)], onOpen, onApprove, onSave });
-    const design = (el.props as { children: { props: { onOpen?: () => void; duplicate?: boolean; locked?: boolean } } }).children;
-    expect(design.props.duplicate).toBe(false);
-    expect(design.props.locked).toBe(true);
-    design.props.onOpen?.();
-    expect(onOpen).toHaveBeenCalledTimes(1);
-    expect(onApprove).not.toHaveBeenCalled();
-    expect(onSave).not.toHaveBeenCalled();
   });
 
   it('lock and shown-version rules', () => {

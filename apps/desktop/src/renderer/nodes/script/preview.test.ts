@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SCRIPT } from '../../fixtures/canvas-data';
-import { PREVIEW_LINES, previewRuns, scriptCounts } from './preview';
+import { previewRuns, scriptCounts } from './preview';
 
 describe('Script node preview', () => {
   it('reproduces the reference excerpt runs from its plain text', () => {
@@ -8,10 +8,9 @@ describe('Script node preview', () => {
     expect(previewRuns(text)).toEqual(SCRIPT.preview);
   });
 
-  it('keeps the first seven lines; null keeps every line', () => {
-    const text = Array.from({ length: 9 }, (_, i) => `a${i}`).join('\n');
-    expect(previewRuns(text).map((r) => r.text).join('').split('\n')).toHaveLength(PREVIEW_LINES);
-    expect(previewRuns(text, null).map((r) => r.text).join('')).toBe(text);
+  it('keeps every line (no excerpt)', () => {
+    const text = Array.from({ length: 30 }, (_, i) => `a${i}`).join('\n');
+    expect(previewRuns(text).map((r) => r.text).join('')).toBe(text);
   });
 
   it('bolds upper-case lines (sluglines, cues) only; CRLF and trailing newlines are normalised', () => {
