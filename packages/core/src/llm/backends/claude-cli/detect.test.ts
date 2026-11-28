@@ -307,3 +307,31 @@ describe('detectClaudeCli version and probe', () => {
     for (const c of runner.calls) expect(c.opts.env).toBeUndefined();
   });
 });
+
+describe('detectClaudeCli with a .mjs claude (Q-1-113)', () => {
+  const MJS = 'D:\\kine\\tooling\\fake-claude\\claude.mjs';
+  const base = { platform: 'win32' as const, overridePath: MJS, fileExists: (p: string) => p === MJS };
+  it('test build (scriptHost set): spawns node with the script first, no cmd.exe', async () => {
+    const runner = fakeRunner((c) => withCli(MIN_VERSION, help)({ ...c, args: c.args.slice(1) }));
+    const s = await detectClaudeCli(deps({ ...base, scriptHost: 'C:\\node.exe', runner }));
+    expect(s.status).toBe('installed');
+    expect(runner.calls.map((c) => [c.file, c.args])).toEqual([
+      ['C:\\node.exe', [MJS, '--version']],
+      ['C:\\node.exe', [MJS, '--help']],
+    ]);
+    expect(runner.calls[0]?.opts.env).toMatchObject({ ELECTRON_RUN_AS_NODE: '1' });
+  });
+  it('release build (no scriptHost): the .mjs is a normal file, spawned directly, and fails on win32 as today', async () => {
+    const runner = fakeRunner(() => undefined);
+    const failing: ProcessRunner = {
+      spawn: (file, args, opts) => {
+        runner.calls.push({ file, args, opts });
+        return Promise.reject(Object.assign(new Error('spawn UNKNOWN'), { code: 'UNKNOWN' }));
+      },
+    };
+    const s = await detectClaudeCli(deps({ ...base, runner: failing }));
+    expect(runner.calls[0]?.file).toBe(MJS);
+    expect(s.status).toBe('outdated');
+    expect(s.hint).toContain('UNKNOWN');
+  });
+});

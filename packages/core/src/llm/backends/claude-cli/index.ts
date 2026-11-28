@@ -47,6 +47,11 @@ export interface ClaudeCliDeps {
   home?: string;
   env?: Record<string, string | undefined>;
   fileExists?(path: string): boolean;
+  /**
+   * Test builds only (`boot.testMode`, Q-1-113): run a `.mjs`/`.js` claude stand-in with this node binary
+   * (no cmd.exe). Leave unset in release builds; a script path is then an ordinary file path.
+   */
+  scriptHost?: string;
 }
 
 const isFile = (p: string): boolean => statSync(p, { throwIfNoEntry: false })?.isFile() === true;
@@ -62,6 +67,7 @@ export function createClaudeCliBackend(deps: ClaudeCliDeps): LlmBackend {
     env: deps.env ?? process.env,
     overridePath: deps.getOverridePath(),
     fileExists: deps.fileExists ?? isFile,
+    ...(deps.scriptHost !== undefined ? { scriptHost: deps.scriptHost } : {}),
     now: deps.now,
   });
   const platform = (): NodeJS.Platform => deps.platform ?? process.platform;
@@ -71,6 +77,7 @@ export function createClaudeCliBackend(deps: ClaudeCliDeps): LlmBackend {
     platform: platform(),
     path,
     env: childEnv({ configDir: deps.getConfigDir?.() ?? '' }, deps.env ?? process.env, { platform: platform() }),
+    ...(deps.scriptHost !== undefined ? { scriptHost: deps.scriptHost } : {}),
     now: deps.now,
   });
   /** The last login `.command` file; Terminal reads it after `open` returns, so it is removed on the next call. */
@@ -104,6 +111,7 @@ export function createClaudeCliBackend(deps: ClaudeCliDeps): LlmBackend {
     now: deps.now,
     env: deps.env ?? process.env,
     tempDir: deps.tempDir ?? tmpdir(),
+    ...(deps.scriptHost !== undefined ? { scriptHost: deps.scriptHost } : {}),
     settings,
     binary,
   };

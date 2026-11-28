@@ -17,6 +17,8 @@ export interface ClaudeRunDeps {
   path: string;
   /** Result of `childEnv()`: replaces the whole child environment. */
   env: Record<string, string>;
+  /** Test builds only: node binary that runs a `.mjs`/`.js` claude stand-in (Q-1-113). */
+  scriptHost?: string;
   now(): number;
 }
 
@@ -44,9 +46,9 @@ async function run(
   opts: { stdin?: string; timeoutMs: number },
 ): Promise<{ ok: true; r: SpawnResult } | { ok: false; message: string }> {
   try {
-    const t = spawnTarget(d.platform, d.path, [...args]);
+    const t = spawnTarget(d.platform, d.path, [...args], d.scriptHost);
     const r = await d.runner.spawn(t.file, t.args, {
-      env: d.env,
+      env: t.env ? { ...d.env, ...t.env } : d.env,
       timeoutMs: opts.timeoutMs,
       ...(opts.stdin !== undefined ? { stdin: opts.stdin } : {}),
       ...(t.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),

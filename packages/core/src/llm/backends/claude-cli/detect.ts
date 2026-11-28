@@ -20,6 +20,8 @@ export interface DetectDeps {
   /** `llm.claude-cli.path` setting; empty string = unset. */
   overridePath: string;
   fileExists(path: string): boolean;
+  /** Test builds only: node binary that runs a `.mjs`/`.js` claude stand-in (Q-1-113). */
+  scriptHost?: string;
   now(): number;
 }
 
@@ -65,9 +67,14 @@ async function tryRun(
   args: string[],
   timeoutMs: number,
   windowsVerbatimArguments?: boolean,
+  env?: Record<string, string>,
 ): Promise<RunOutcome> {
   try {
-    const opts = windowsVerbatimArguments ? { timeoutMs, windowsVerbatimArguments } : { timeoutMs };
+    const opts = {
+      timeoutMs,
+      ...(windowsVerbatimArguments ? { windowsVerbatimArguments } : {}),
+      ...(env ? { env: { ...d.env, ...env } as Record<string, string> } : {}),
+    };
     return { ok: true, r: await d.runner.spawn(file, args, opts) };
   } catch (e) {
     const code = (e as { code?: unknown }).code;
@@ -79,8 +86,8 @@ async function tryRun(
 /** Run the found claude binary, wrapping Windows batch files via cmd.exe (Q-1-67). */
 function runClaude(d: DetectDeps, path: string, args: string[], timeoutMs: number): Promise<RunOutcome> {
   try {
-    const t = spawnTarget(d.platform, path, args);
-    return tryRun(d, t.file, t.args, timeoutMs, t.windowsVerbatimArguments);
+    const t = spawnTarget(d.platform, path, args, d.scriptHost);
+    return tryRun(d, t.file, t.args, timeoutMs, t.windowsVerbatimArguments, t.env);
   } catch (e) {
     // llm.detect never rejects: an unsafe path/arg becomes an `outdated` status with a hint.
     return Promise.resolve({ ok: false, error: e instanceof Error ? e.message : String(e) });

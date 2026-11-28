@@ -8,6 +8,7 @@ import type { LlmRunCtx } from '../../backend';
 import { buildArgs, userMessageLine } from './args';
 import { childEnv } from './env';
 import { classifyRun } from './map-error';
+import { spawnTarget } from './spawn-target';
 import { MalformedEvent, NdjsonSplitter, findResult, initInfo, phaseOf } from './stream';
 
 /** DL-39 hint: shown by detect and carried by the `llm_incompatible` that a step run on an npm shim fails with. */
@@ -29,6 +30,8 @@ export interface RunDeps {
   /** Base env before 08 §3 stripping. */
   env: Record<string, string | undefined>;
   tempDir: string;
+  /** Test builds only: node binary that runs a `.mjs`/`.js` claude stand-in (Q-1-113). */
+  scriptHost?: string;
   settings(): ClaudeCliSettings;
   /** The detected binary (cached by the backend); rejects with a coded error when claude is unusable. */
   binary(): Promise<ClaudeBinary>;
@@ -74,9 +77,10 @@ export async function runClaude(d: RunDeps, req: LlmRequest, ctx: LlmRunCtx, mod
         ctx.onProgress({ kind: 'event', event, ...(phase !== undefined ? { phase } : {}) });
       }
     };
-    const r = await d.runner.spawn(bin.path, args, {
+    const target = spawnTarget(d.platform, bin.path, args, d.scriptHost);
+    const r = await d.runner.spawn(target.file, target.args, {
       cwd: req.workingDir,
-      env: childEnv({ configDir: settings.configDir }, d.env, { runId: req.runId, platform: d.platform }),
+      env: { ...childEnv({ configDir: settings.configDir }, d.env, { runId: req.runId, platform: d.platform }), ...target.env },
       stdin: userMessageLine(mode.prompt ?? composePrompt(req)),
       timeoutMs: req.timeoutMs,
       signal: ctx.signal,

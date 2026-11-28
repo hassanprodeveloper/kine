@@ -8,15 +8,25 @@ const SAFE_ARG = /^[A-Za-z0-9._/=:-]+$/;
 const UNSAFE_PATH = /[&|<>^%!"();\r\n]/;
 const BATCH = /\.(cmd|bat)$/i;
 
+const SCRIPT = /\.(mjs|js)$/i;
+
 export interface SpawnTarget {
   file: string;
   args: string[];
+  /** Extra child env for the test-build script route (`ELECTRON_RUN_AS_NODE`, so Electron's own binary runs as node). */
+  env?: Record<string, string>;
   /** Set only for the cmd.exe wrapper (Q-1-70): the quoting below must reach cmd.exe untouched. */
   windowsVerbatimArguments?: boolean;
 }
 
 /** Resolve what to spawn for a claude binary path. Constant, trusted args only (detect/auth/probe calls). */
-export function spawnTarget(platform: NodeJS.Platform, file: string, args: string[]): SpawnTarget {
+export function spawnTarget(platform: NodeJS.Platform, file: string, args: string[], scriptHost?: string): SpawnTarget {
+  // Test builds only (`boot.testMode`, Q-1-113): a `.mjs`/`.js` stand-in for claude runs through node, so Windows e2e
+  // never depends on the `.cmd` shim DL-39 makes detect-only. `scriptHost` is undefined in release builds, so this
+  // route is never taken there and a script path is an ordinary file path (which win32 cannot spawn).
+  if (scriptHost !== undefined && SCRIPT.test(file)) {
+    return { file: scriptHost, args: [file, ...args], env: { ELECTRON_RUN_AS_NODE: '1' } };
+  }
   if (platform !== 'win32' || !BATCH.test(file)) return { file, args };
   if (!win32.isAbsolute(file) && !posix.isAbsolute(file)) {
     throw kineError('internal', `refusing to spawn a relative batch path: ${file}`, { scope: 'llm' });

@@ -5,7 +5,9 @@ import { expect, test } from '@playwright/test';
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright';
 import { kineQuery, testUlid, type ResultEnvelope } from './helpers/kine-page';
 
-const FAKE_CLAUDE = path.resolve('../../tooling/fake-claude/claude');
+// A `.mjs` path: test builds run it through node on every platform (Q-1-113), so Windows never needs the `.cmd` shim
+// (DL-39 makes that detect-only) or an extensionless POSIX script.
+const FAKE_CLAUDE = path.resolve('../../tooling/fake-claude/claude.mjs');
 const SHOTS = path.resolve('test-results/ui');
 
 let app: ElectronApplication | undefined;
@@ -111,24 +113,28 @@ test('signed in: green state, then auto-advances', async () => {
 });
 
 test('signed out: open-terminal issues llm.openLogin, Recheck re-runs llm.detect, Skip advances with LLM off', async () => {
-  test.skip(process.platform !== 'darwin', 'open-terminal stub relies on a PATH `open` shim (macOS)');
   const log = path.join(work, 'fake.log');
   // No real Terminal in CI: a PATH shim named `open` records its args instead (08 §2 spawns `open -a Terminal <file>`).
   const bin = path.join(work, 'bin');
   const openLog = path.join(work, 'open.log');
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'open'), `#!/bin/sh\necho "$@" >> "${openLog}"\n`, { mode: 0o755 });
+  const mac = process.platform === 'darwin';
   await launch({
     KINE_FAKE_CLAUDE_SCENARIO: 'signed-out',
     KINE_FAKE_CLAUDE_LOG: log,
-    PATH: `${bin}${path.delimiter}${process.env['PATH'] ?? ''}`,
+    ...(mac ? { PATH: `${bin}${path.delimiter}${process.env['PATH'] ?? ''}` } : {}),
   });
   // fake-claude has no `help/signed-out` fixture (Q-1-49 keys help by scenario), so --help/--version run as `ok`.
-  const wrapper = path.join(work, 'claude-signed-out');
+  const wrapper = path.join(work, 'claude-signed-out.mjs');
   fs.writeFileSync(
     wrapper,
-    `#!/bin/sh\ncase "$1" in --help|--version) KINE_FAKE_CLAUDE_SCENARIO=ok exec "${FAKE_CLAUDE}" "$@";; esac\nexec "${FAKE_CLAUDE}" "$@"\n`,
-    { mode: 0o755 },
+    `import { spawnSync } from 'node:child_process';
+const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1' };
+if (['--help', '--version'].includes(process.argv[2])) env.KINE_FAKE_CLAUDE_SCENARIO = 'ok';
+const r = spawnSync(process.execPath, [${JSON.stringify(FAKE_CLAUDE)}, ...process.argv.slice(2)], { env, stdio: 'inherit' });
+process.exit(r.status ?? 1);
+`,
   );
   expect((await kineCommand('llm.setPath', { path: wrapper })).ok).toBe(true);
   await enterCliStep();
@@ -136,8 +142,11 @@ test('signed out: open-terminal issues llm.openLogin, Recheck re-runs llm.detect
   await expect(page.getByRole('button', { name: 'Open terminal running claude' })).toBeVisible();
   await shot('cli-signed-out');
 
-  await page.getByRole('button', { name: 'Open terminal running claude' }).click();
-  await expect.poll(() => fs.existsSync(openLog) && fs.readFileSync(openLog, 'utf8')).toMatch(/-a Terminal .*claude-login-\d+\.command/);
+  // No real terminal in CI: macOS has a PATH `open` shim; elsewhere the click would open a real console window.
+  if (mac) {
+    await page.getByRole('button', { name: 'Open terminal running claude' }).click();
+    await expect.poll(() => fs.existsSync(openLog) && fs.readFileSync(openLog, 'utf8')).toMatch(/-a Terminal .*claude-login-\d+\.command/);
+  }
 
   const before = authCalls(log);
   await page.getByRole('button', { name: 'Recheck' }).click();
@@ -170,9 +179,8 @@ test('not installed: install commands + Copy + Recheck', async () => {
 });
 
 test('unsupported version: older claude shows the reason and Recheck', async () => {
-  const old = path.join(work, 'claude-old');
-  fs.writeFileSync(old, '#!/bin/sh\necho "2.0.0 (Claude Code)"\n', { mode: 0o755 });
-  test.skip(process.platform === 'win32', 'sh shim');
+  const old = path.join(work, 'claude-old.mjs');
+  fs.writeFileSync(old, "console.log('2.0.0 (Claude Code)');\n");
   await launch();
   expect((await kineCommand('llm.setPath', { path: old })).ok).toBe(true);
   await enterCliStep();
