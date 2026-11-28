@@ -105,7 +105,7 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 | `storage` | `storage.scan`, `storage.deleteUnselectedTakes {scope}`, `storage.purgeProxies`, `storage.resolveOrphans {items:[{relPath, action:'trash'\|'adopt'}]}` |
 | `skills` | `skill.create`, `skill.update`, `skill.rename`, `skill.duplicate`, `skill.delete`, `skill.import`, `skill.export`, `skill.setDefault`, `skill.select {projectId, nodeId, stepId, skills: string[]\|null}` (explicit picker selection; null = back to defaults), `skill.rewritePrompt {projectId, cardId, modelId, skills}` → `{runId}` (Rewrite-with-Claude preview) |
 | `context` | `filmContext.update`, `lesson.approve`, `lesson.dismiss` |
-| `canvas` | `node.update {id, x, y}` (debounced 300 ms, undoable) |
+| `canvas` | `node.update {id, x, y}` (debounced 300 ms, undoable), `node.retry {id}` (04 §1 `failed`/`interrupted` → `working`: re-runs the node's work via a per-type starter, Q-1-111) |
 | `history` | `undo`, `redo` (canvas + prompt edits; engine-side stacks per project session) |
 
 ## 4. Queries
