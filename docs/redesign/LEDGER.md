@@ -39,7 +39,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T04d | done | B1 | V1 PASS | ad590e8 | 1 |
 | S2-T04e | done | B2 | V3 PASS | bf82999 | 2 |
 | S2-T05a | done | B1 | V1 PASS | 2c50fc0 | 1 |
-| S2-T05 | verifying (migration 0002) | B1 | V1 | 1c86c00 (wt) | 1 |
+| S2-T05 | attempt 1 FAIL (locked-before-approved backfill untested, mutant M5 survives); fix building (Sonnet) | B2 | V1 FAIL | 1c86c00 (wt) | 2 |
 | S2-T10c | verifying | B1 | V1 | c110958 (wt, on S2-T19 be10a48+1f5f298) | 1 |
 | S2-T10d | done | B1 | V1 PASS | 8a11994 | 1 |
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
@@ -124,3 +124,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 **Owner rule: "also skip build in verification step".** Verifiers run `pnpm turbo run lint typecheck test && bash scripts/guard.sh` (lint includes the design lints) plus visual diffs and code review. No `pnpm verify` and no build in verification. Builders still run `pnpm verify`.
 - 2026-11-29 **Scope (owner):** "all these are only for this session only". The speed rules (no e2e, no Playwright specs, no build in verification, cached verify, batching, no re-review for minors) apply to this orchestration session only. They are not project policy; any later session starts from the plan's own gates.
 - 2026-11-29 S2-T19 attempt count: the first builder was stopped during the owner's window incident and never reached a verdict, so it does not count toward the 3-attempt limit (consistent with S1-T02 after the pause). The fix running now is the final judged attempt. If it fails, S2-T19 is blocked and S2-T18/S2-T20 wait.
+- 2026-11-29 S2-T05 verifier: the owner's `my-first-film/project.db` path no longer exists. A temp copy of `kine-db/test/project.db` migrated cleanly (empty `foreign_key_check`); originals unchanged.
