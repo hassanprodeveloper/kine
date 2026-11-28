@@ -15,6 +15,7 @@ import type { OpenProject } from '../../project/service';
 import { slugify } from '../../storage/slug';
 import type { RunStepCtx, StepRunResult, StepRunner } from '../runner';
 import { defineStep, TIMEOUT_EXTRACT_MS } from './define';
+import { mergeExtractResults, splitScriptIntoChunks } from './script-extract-chunks';
 
 export const SCRIPT_EXTRACT_STEP_ID = 'script.extract';
 
@@ -88,9 +89,16 @@ export const step = defineStep<ScriptExtractInput, ScriptExtractOutput>({
 });
 
 /**
- * Seam for 1.22a: the trigger calls this and persists whatever it resolves with. Today it is one backend call
- * (scripts up to about 30 scenes, DL-27); the chunked path replaces the body, not the callers.
+ * Up to ~30 scenes: one backend call. Longer: chunks of at most 25 scenes through the runner's queue, merged in code
+ * and persisted once with the node's `ready` (DL-27, Q-1-114).
  */
-export function extractScript(runner: Pick<StepRunner, 'runStep'>, ctx: RunStepCtx, req: { nodeId: string; text: string }): Promise<StepRunResult<ScriptExtractOutput>> {
-  return runner.runStep<ScriptExtractOutput>(ctx, { stepId: SCRIPT_EXTRACT_STEP_ID, nodeId: req.nodeId, input: { text: req.text } });
+export function extractScript(runner: Pick<StepRunner, 'runStep' | 'runChunks'>, ctx: RunStepCtx, req: { nodeId: string; text: string }): Promise<StepRunResult<ScriptExtractOutput>> {
+  const chunks = splitScriptIntoChunks(req.text);
+  if (chunks.length === 1) return runner.runStep<ScriptExtractOutput>(ctx, { stepId: SCRIPT_EXTRACT_STEP_ID, nodeId: req.nodeId, input: { text: req.text } });
+  return runner.runChunks<ScriptExtractInput, ScriptExtractOutput>(ctx, {
+    stepId: SCRIPT_EXTRACT_STEP_ID,
+    nodeId: req.nodeId,
+    inputs: chunks.map((text) => ({ text })),
+    merge: mergeExtractResults,
+  });
 }

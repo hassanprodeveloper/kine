@@ -5,7 +5,7 @@ import type { OpenProject } from '../project/service';
 
 export interface NodeWorkEnv {
   project: OpenProject;
-  runner: Pick<StepRunner, 'runStep'>;
+  runner: Pick<StepRunner, 'runStep' | 'runChunks'>;
   node: { id: string; type: string; idemKey: string };
   now(): number;
   commandId?: string;

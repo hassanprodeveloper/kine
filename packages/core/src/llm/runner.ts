@@ -64,16 +64,34 @@ export interface RunStepRequest {
   input: unknown;
 }
 
+/** `runChunks` (Q-1-114): one step run over several inputs for ONE node, merged and persisted once. */
+export interface RunChunksRequest<I = unknown, O = unknown> {
+  stepId: string;
+  nodeId: string;
+  /** One backend call per input, through the same FIFO queue as `runStep`. */
+  inputs: I[];
+  /** Combines the chunk outputs (in input order) into the one output `onSuccess` persists. */
+  merge(outputs: O[]): O;
+}
+
 export type StepRunOutcome = 'failed' | 'paused' | 'interrupted' | 'rejected';
 
 export type StepRunResult<O = unknown> =
-  | { ok: true; runId: string; output: O; attempts: number }
+  /** `runId` is absent for a chunked run (`runChunks`): it has one run per chunk. */
+  | { ok: true; runId?: string; output: O; attempts: number }
   /** `rejected`: the step is unavailable (capability missing); nothing was written. */
   | { ok: false; outcome: StepRunOutcome; error: KineError; runId?: string };
 
 export interface StepRunner {
   /** Never throws for run outcomes; throws `invalid_request` for an unknown step, bad input or unusable node. */
   runStep<O = unknown>(ctx: RunStepCtx, req: RunStepRequest): Promise<StepRunResult<O>>;
+  /**
+   * Chunked run (Q-1-114, DL-27): the node goes `working` once, the chunks run through the 2-process queue, and only
+   * when ALL succeed does `merge` + the step's `onSuccess` + node `ready` commit in one transaction. The first failed
+   * chunk fails the node (reason "chunk k/n: ..."); the others are aborted. On Retry a chunk that already has a
+   * succeeded run of the same node and `input_hash` is not run again: its `output.json` is reused.
+   */
+  runChunks<I = unknown, O = unknown>(ctx: RunStepCtx, req: RunChunksRequest<I, O>): Promise<StepRunResult<O>>;
   /** Aborts every in-flight run of the project (it is closing or closed). Their writes are skipped. */
   cancelProject(projectId: string): void;
   /**
@@ -263,18 +281,26 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
     });
   }
 
-  async function runStep<O>(ctx: RunStepCtx, req: RunStepRequest): Promise<StepRunResult<O>> {
-    const step: AnyStep = deps.steps.get(req.stepId);
-    const parsedInput = step.input.safeParse(req.input);
-    if (!parsedInput.success) {
-      throw kineError('invalid_request', `invalid input for step ${step.id}: ${issuesOf(parsedInput.error).join('; ')}`, { scope: 'llm', at: deps.clock.now() });
-    }
-    const input: unknown = parsedInput.data;
+  interface Work {
+    backend: LlmBackend;
+    caps: LlmCapabilities;
+    flight: Flight;
+    /** The node event that started this work (`work_started`, `retry`, `resumed`, `regenerate`). */
+    begin: NodeEvent;
+    /** Unregisters the flight and the caller-abort listener. */
+    release(): void;
+  }
+
+  /**
+   * Shared start of `runStep` and `runChunks`: node check, backend and capability check, node-first transition
+   * (04 §2) and the flight with its abort wiring. `early` = the work did not start (paused / rejected).
+   */
+  async function beginWork(ctx: RunStepCtx, step: AnyStep, nodeId: string): Promise<{ early: StepRunResult } | { work: Work }> {
     const { project } = ctx;
-    const node = project.db.sqlite.prepare('SELECT state FROM node WHERE id = ?').get(req.nodeId) as { state: NodeState } | undefined;
-    if (node === undefined) throw kineError('invalid_request', `unknown node ${req.nodeId}`, { scope: 'llm', at: deps.clock.now() });
+    const node = project.db.sqlite.prepare('SELECT state FROM node WHERE id = ?').get(nodeId) as { state: NodeState } | undefined;
+    if (node === undefined) throw kineError('invalid_request', `unknown node ${nodeId}`, { scope: 'llm', at: deps.clock.now() });
     const begin = startEvent[node.state];
-    if (begin === undefined) throw kineError('invalid_request', `node ${req.nodeId} is ${node.state}: it cannot start work`, { scope: 'llm', at: deps.clock.now() });
+    if (begin === undefined) throw kineError('invalid_request', `node ${nodeId} is ${node.state}: it cannot start work`, { scope: 'llm', at: deps.clock.now() });
 
     let backend: LlmBackend;
     try {
@@ -282,25 +308,72 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
     } catch (e) {
       const error = e instanceof KineErrorException ? e.kine : kineError('internal', String(e), { scope: 'llm', at: deps.clock.now() }).kine;
       // Q-1-98 (08 §1): nodes using an unavailable backend pause until the backend is back.
-      setNode(ctx, req.nodeId, begin, null);
-      setNode(ctx, req.nodeId, 'paused', { code: error.code, message: error.message, retryable: error.retryable });
-      return { ok: false, outcome: 'paused', error };
+      setNode(ctx, nodeId, begin, null);
+      setNode(ctx, nodeId, 'paused', { code: error.code, message: error.message, retryable: error.retryable });
+      return { early: { ok: false, outcome: 'paused', error } };
     }
     const caps = await backend.capabilities();
     if (step.requires.vision === true && !caps.vision) {
       const error: KineError = { code: 'llm_capability_missing', message: `Not supported by ${backend.displayName}`, retryable: false, scope: 'llm', at: deps.clock.now() };
-      return { ok: false, outcome: 'rejected', error };
+      return { early: { ok: false, outcome: 'rejected', error } };
     }
 
     // Node-first (04 §2): `working` is persisted before the call is queued.
-    setNode(ctx, req.nodeId, begin, null);
+    setNode(ctx, nodeId, begin, null);
     const flight: Flight = { controller: new AbortController(), closed: false };
     let set = flights.get(project.id);
     if (set === undefined) flights.set(project.id, (set = new Set()));
-    set.add(flight);
+    const bucket = set;
+    bucket.add(flight);
     const onCallerAbort = (): void => flight.controller.abort();
     if (ctx.signal?.aborted === true) flight.controller.abort();
     else ctx.signal?.addEventListener('abort', onCallerAbort, { once: true });
+    return {
+      work: {
+        backend,
+        caps,
+        flight,
+        begin,
+        release() {
+          ctx.signal?.removeEventListener('abort', onCallerAbort);
+          bucket.delete(flight);
+          if (bucket.size === 0) flights.delete(project.id);
+        },
+      },
+    };
+  }
+
+  /**
+   * The unexpected-throw handler (buildContext, postValidate, DB write): marks open `running` rows of the node
+   * `failed`. `onlyRuns` limits it to the failing chunk's own rows, so sibling chunks that are being aborted keep
+   * their `cancelled` status.
+   */
+  function failOpenRuns(ctx: RunStepCtx, flight: Flight, nodeId: string, error: KineError, onlyRuns?: ReadonlySet<string>): void {
+    if (flight.closed) return;
+    try {
+      const at = deps.clock.now();
+      write(ctx, (tx, emit) => {
+        const open = (tx.sqlite.prepare("SELECT id FROM llm_run WHERE node_id = ? AND status = 'running'").all(nodeId) as { id: string }[]).filter(({ id }) => onlyRuns === undefined || onlyRuns.has(id));
+        for (const { id } of open) {
+          tx.sqlite.prepare("UPDATE llm_run SET status = 'failed', error_json = ?, finished_at = ? WHERE id = ?").run(JSON.stringify(error), at, id);
+          emit([{ type: 'llm.run.updated', entityId: id, data: { status: 'failed', error, finished_at: at } }]);
+        }
+      });
+    } catch {
+      // the project is going away; the next open's orphan sweep reconciles
+    }
+  }
+
+  async function runStep<O>(ctx: RunStepCtx, req: RunStepRequest): Promise<StepRunResult<O>> {
+    const step: AnyStep = deps.steps.get(req.stepId);
+    const parsedInput = step.input.safeParse(req.input);
+    if (!parsedInput.success) {
+      throw kineError('invalid_request', `invalid input for step ${step.id}: ${issuesOf(parsedInput.error).join('; ')}`, { scope: 'llm', at: deps.clock.now() });
+    }
+    const input: unknown = parsedInput.data;
+    const began = await beginWork(ctx, step, req.nodeId);
+    if ('early' in began) return began.early as StepRunResult<O>;
+    const { backend, caps, flight, release: endFlight } = began.work;
 
     const finishNode = (t: Terminal): void => {
       if (flight.closed) return;
@@ -324,29 +397,14 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
       } catch (e) {
         // Unexpected throw (buildContext, postValidate, DB write): end the open run and the node, never leave `running`.
         const error: KineError = { code: 'internal', message: e instanceof Error ? e.message : String(e), retryable: false, scope: 'llm', at: deps.clock.now() };
-        if (!flight.closed) {
-          try {
-            const at = deps.clock.now();
-            write(ctx, (tx, emit) => {
-              const open = tx.sqlite.prepare("SELECT id FROM llm_run WHERE node_id = ? AND status = 'running'").all(req.nodeId) as { id: string }[];
-              for (const { id } of open) {
-                tx.sqlite.prepare("UPDATE llm_run SET status = 'failed', error_json = ?, finished_at = ? WHERE id = ?").run(JSON.stringify(error), at, id);
-                emit([{ type: 'llm.run.updated', entityId: id, data: { status: 'failed', error, finished_at: at } }]);
-              }
-            });
-          } catch {
-            // the project is going away; the next open's orphan sweep reconciles
-          }
-        }
+        failOpenRuns(ctx, flight, req.nodeId, error);
         finishNode({ run: 'failed', node: 'failed', outcome: 'failed', error, reason: { code: error.code, message: error.message, retryable: false } });
         return { ok: false, outcome: 'failed', error };
       } finally {
         release();
       }
     } finally {
-      ctx.signal?.removeEventListener('abort', onCallerAbort);
-      set.delete(flight);
-      if (set.size === 0) flights.delete(project.id);
+      endFlight();
     }
   }
 
@@ -359,6 +417,7 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
     caps: LlmCapabilities,
     flight: Flight,
     finishNode: (t: Terminal) => void,
+    chunk?: { index: number; total: number; /** Run ids this chunk opened. */ runs: Set<string> },
   ): Promise<StepRunResult<O>> {
     const { project } = ctx;
     const schema = outputJsonSchema(step);
@@ -394,6 +453,7 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
     for (;;) {
       if (flight.controller.signal.aborted) return abortedResult();
       const runId = newRunId();
+      chunk?.runs.add(runId);
       const startedAt = deps.clock.now();
       const prompt = continueWith?.message ?? user;
       const log = new RunLog(project.root, runId);
@@ -404,6 +464,8 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
           .run(runId, req.nodeId, step.id, backend.id, 'running', inputHash, continueWith?.session ?? sessionId, startedAt, attempt);
         emit([{ type: 'llm.run.updated', entityId: runId, data: { node_id: req.nodeId, step: step.id, backend: backend.id, status: 'running', error: null, started_at: startedAt, finished_at: null } }]);
       });
+
+      if (chunk !== undefined && live()) project.events.emitVolatile('llm.progress', runId, { runId, phase: `chunk ${chunk.index + 1}/${chunk.total}` });
 
       // One controller per call: cancel/close from the flight, or this call's own timer.
       const call = new AbortController();
@@ -422,7 +484,7 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
           if (p.kind === 'stderr' && typeof p.text === 'string') log.stderr(p.text);
           else if (p.kind === 'event') {
             if (p.event !== undefined) log.event(p.event);
-            if (typeof p.phase === 'string' && caps.streaming && live()) project.events.emitVolatile('llm.progress', runId, { runId, phase: p.phase });
+            if (chunk === undefined && typeof p.phase === 'string' && caps.streaming && live()) project.events.emitVolatile('llm.progress', runId, { runId, phase: p.phase });
           }
         },
       };
@@ -488,7 +550,10 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
         // One transaction: run row, the step's own writes (`onSuccess`, Q-1-111) and node -> ready commit together.
         // A throw rolls all of it back and reaches the unexpected-throw handler in runStep (run + node `failed`).
         // A closed project skips the writes: the next open reconciles and the user retries.
-        if (live()) {
+        if (chunk !== undefined) {
+          // Chunk of a `runChunks`: only the run row; the node and `onSuccess` belong to the merged commit.
+          closeRow('succeeded', { result, ...(relPath !== undefined ? { relPath } : {}) });
+        } else if (live()) {
           project.tx((tx) => {
             closeRow('succeeded', { result, ...(relPath !== undefined ? { relPath } : {}) });
             step.onSuccess?.(tx, parsed.data, { project, now: finishedAt, input });
@@ -522,6 +587,118 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
         user = `${context.user}\n\n${message}`;
         sessionId = newSessionId();
       }
+    }
+  }
+
+  /** Output of an earlier succeeded run of this node and step with the same input hash (Retry resumes, Q-1-114). */
+  function reusableOutput<O>(project: OpenProject, nodeId: string, step: AnyStep, inputHash: string): O | undefined {
+    const rows = project.db.sqlite
+      .prepare("SELECT result_rel_path AS rel FROM llm_run WHERE node_id = ? AND step = ? AND input_hash = ? AND status = 'succeeded' AND result_rel_path IS NOT NULL ORDER BY started_at DESC, id DESC")
+      .all(nodeId, step.id, inputHash) as { rel: string }[];
+    for (const { rel } of rows) {
+      try {
+        const parsed = step.output.safeParse(JSON.parse(readFileSync(join(project.root, rel), 'utf8')));
+        if (parsed.success) return parsed.data as O;
+      } catch {
+        // missing or unreadable log: run the chunk again
+      }
+    }
+    return undefined;
+  }
+
+  async function runChunks<I, O>(ctx: RunStepCtx, req: RunChunksRequest<I, O>): Promise<StepRunResult<O>> {
+    const step: AnyStep = deps.steps.get(req.stepId);
+    if (req.inputs.length === 0) throw kineError('invalid_request', 'runChunks needs at least one input', { scope: 'llm', at: deps.clock.now() });
+    const inputs: unknown[] = req.inputs.map((raw) => {
+      const parsed = step.input.safeParse(raw);
+      if (!parsed.success) throw kineError('invalid_request', `invalid input for step ${step.id}: ${issuesOf(parsed.error).join('; ')}`, { scope: 'llm', at: deps.clock.now() });
+      return parsed.data as unknown;
+    });
+    const began = await beginWork(ctx, step, req.nodeId);
+    if ('early' in began) return began.early as StepRunResult<O>;
+    const { project } = ctx;
+    const { backend, caps, flight, begin, release: endFlight } = began.work;
+    // Only a resume (Retry / unpause) may reuse finished chunks; a fresh start or a regenerate runs every chunk.
+    const resuming = begin === 'retry' || begin === 'resumed';
+
+    const total = inputs.length;
+    const outputs: (O | undefined)[] = new Array<O | undefined>(total).fill(undefined);
+    let first: { index: number; terminal: Terminal } | undefined;
+    const fail = (index: number, terminal: Terminal): void => {
+      if (first !== undefined) return;
+      first = { index, terminal };
+      flight.controller.abort(); // the other chunks stop; their outcomes are ignored
+    };
+
+    try {
+      await Promise.all(
+        inputs.map(async (input, index) => {
+          const hit = resuming ? reusableOutput<O>(project, req.nodeId, step, hashInput(input)) : undefined;
+          if (hit !== undefined) {
+            outputs[index] = hit;
+            return;
+          }
+          let release: () => void;
+          try {
+            release = await limiter.acquire(flight.controller.signal);
+          } catch {
+            fail(index, classify(kineError('internal', 'aborted').kine, 'abort', deps.clock.now()));
+            return;
+          }
+          const mine = new Set<string>();
+          try {
+            if (first !== undefined) return; // another chunk failed while this one queued
+            let own: Terminal | undefined;
+            const r = await execute<O>(ctx, { stepId: req.stepId, nodeId: req.nodeId, input }, step, input, backend, caps, flight, (t) => void (own = t), { index, total, runs: mine });
+            if (r.ok) outputs[index] = r.output;
+            else fail(index, own ?? classify(r.error, 'error', deps.clock.now()));
+          } catch (e) {
+            const error: KineError = { code: 'internal', message: e instanceof Error ? e.message : String(e), retryable: false, scope: 'llm', at: deps.clock.now() };
+            fail(index, { run: 'failed', node: 'failed', outcome: 'failed', error, reason: { code: error.code, message: error.message, retryable: false } });
+            failOpenRuns(ctx, flight, req.nodeId, error, mine);
+          } finally {
+            release();
+          }
+        }),
+      );
+
+      const finish = (t: Terminal): void => {
+        if (flight.closed) return;
+        try {
+          setNode(ctx, req.nodeId, t.node, t.reason);
+        } catch {
+          // the project went away under us; the next open reconciles
+        }
+      };
+      if (first !== undefined) {
+        const { index, terminal } = first as { index: number; terminal: Terminal };
+        // An abort (cancel, close) keeps its plain reason; a real failure names the chunk.
+        if (terminal.run === 'cancelled') {
+          finish(terminal);
+          return { ok: false, outcome: terminal.outcome, error: terminal.error };
+        }
+        const message = `Chunk ${index + 1}/${total}: ${terminal.error.message}`;
+        const error: KineError = { ...terminal.error, message };
+        finish({ ...terminal, error, reason: { ...terminal.reason, message } });
+        return { ok: false, outcome: terminal.outcome, error };
+      }
+      if (flight.closed) return { ok: false, outcome: 'interrupted', error: kineError('internal', 'Interrupted: cancelled', { scope: 'llm', at: deps.clock.now() }).kine };
+
+      // Every chunk succeeded: one transaction for the merged persistence and `ready` (Q-1-111).
+      try {
+        const merged = req.merge(outputs as O[]);
+        project.tx((tx) => {
+          step.onSuccess?.(tx, merged, { project, now: deps.clock.now(), input: inputs });
+          setNode(ctx, req.nodeId, 'done', null);
+        });
+        return { ok: true, output: merged, attempts: 1 };
+      } catch (e) {
+        const error: KineError = { code: 'internal', message: e instanceof Error ? e.message : String(e), retryable: false, scope: 'llm', at: deps.clock.now() };
+        finish({ run: 'failed', node: 'failed', outcome: 'failed', error, reason: { code: error.code, message: error.message, retryable: false } });
+        return { ok: false, outcome: 'failed', error };
+      }
+    } finally {
+      endFlight();
     }
   }
 
@@ -561,6 +738,7 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
 
   return {
     runStep,
+    runChunks,
     cancelProject,
     sweepOrphans,
     attach(projects) {

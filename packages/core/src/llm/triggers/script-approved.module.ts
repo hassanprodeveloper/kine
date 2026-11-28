@@ -10,7 +10,7 @@ import type { StepRunner } from '../runner';
 
 export interface ScriptApprovedDeps {
   projects: Pick<ProjectService, 'onOpened'>;
-  runner: Pick<StepRunner, 'runStep'>;
+  runner: Pick<StepRunner, 'runStep' | 'runChunks'>;
   now(): number;
   /** An unexpected failure of the trigger itself (never a run outcome: the runner already recorded those). */
   onError?(err: unknown): void;
