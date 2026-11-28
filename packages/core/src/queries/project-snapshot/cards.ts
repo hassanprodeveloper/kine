@@ -3,7 +3,7 @@ import type { SnapshotContributor } from '../project-snapshot';
 
 /**
  * Sheet cards (Q-2-42): `kind = 'sheet'`, not deleted, of subjects that are not soft-deleted. Then the shot cards of every
- * scene (S2-T04d, W22), with the filter of `scene.snapshot`: cards with a `shot_id`, not deleted; by scene, then card id.
+ * scene (S2-T04d, W22): cards with a `shot_id`, not deleted; by scene, then card id.
  */
 export const contributor: SnapshotContributor = {
   key: 'cards',

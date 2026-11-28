@@ -1,10 +1,10 @@
-// scene.createVideos, shot.create, shot.update and scene.snapshot (Task 1.24, 04 §2 node-first).
+// scene.createVideos, shot.create and shot.update (Task 1.24, 04 §2 node-first); no scene query is left (S2-T04e).
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { ulid } from 'ulid';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { commandSchemas, LOCAL_DESKTOP_CLIENT_ID, type Envelope, type ModelManifest } from '@kine/schema';
+import { commandSchemas, LOCAL_DESKTOP_CLIENT_ID, querySchemas, type Envelope, type ModelManifest } from '@kine/schema';
 import appDbModule from '../../app/app-db.module';
 import catalogModule from '../../catalog.module';
 import { catalogModules } from '../../catalog.module';
@@ -14,6 +14,7 @@ import type { HostPorts, Timers, Transport } from '../../host/ports';
 import { defineModule } from '../../modules';
 import projectModule from '../../project/project.module';
 import type { OpenProject, ProjectService } from '../../project/service';
+import { discoverQueries } from '../../queries/registry';
 import { discoverCommands } from '../registry';
 
 type Result = Extract<Envelope, { kind: 'result' }>;
@@ -224,42 +225,10 @@ describe('shot.update', () => {
   });
 });
 
-describe('scene.snapshot', () => {
-  it('returns a new shot, its card on the Shots node, its takes and attempts, and no nodes (W22)', async () => {
-    const r = await boot();
-    const [a, b] = r.scenes as [string, string];
-    await r.ok('scene.createVideos', { sceneId: a });
-    await r.ok('scene.createVideos', { sceneId: b });
-    const { shotId, cardId } = await r.ok<{ shotId: string; cardId: string }>('shot.create', { sceneId: a, prompt: 'A', durationSec: 5 });
-    await r.ok('shot.create', { sceneId: b, prompt: 'other scene', durationSec: 5 });
-    const shotsNodeA = rows(r, 'SELECT shots_node_id AS s FROM scene WHERE id = ?', a)[0]!['s'];
-    const snap = await r.query<{ nodes: unknown[]; shots: { id: string; spec: object }[]; cards: { id: string; node_id: string }[]; takes: unknown[]; attempts: unknown[] }>('scene.snapshot', { sceneId: a });
-    expect(snap.nodes).toEqual([]);
-    expect(snap.shots.map((s) => s.id)).toEqual([shotId]);
-    expect(snap.cards.map((c) => [c.id, c.node_id])).toEqual([[cardId, shotsNodeA]]);
-    expect(snap.takes).toEqual([]);
-    expect(snap.attempts).toEqual([]);
-    // A take and its attempt on the new card come back through the card's `shot_id`, not through a node.
-    const takeId = ulid();
-    const attemptId = ulid();
-    r.open.db.sqlite.prepare("INSERT INTO take (id, card_id, number, kind, request_json, status, created_at) VALUES (?,?,1,'standard','{}','waiting',1)").run(takeId, cardId);
-    r.open.db.sqlite.prepare("INSERT INTO attempt (id, take_id, number, trigger, state, created_at) VALUES (?,?,1,'user','waiting',1)").run(attemptId, takeId);
-    const again = await r.query<{ nodes: unknown[]; takes: { id: string; card_id: string }[]; attempts: { id: string; take_id: string }[] }>('scene.snapshot', { sceneId: a });
-    expect(again.nodes).toEqual([]);
-    expect(again.takes.map((t) => [t.id, t.card_id])).toEqual([[takeId, cardId]]);
-    expect(again.attempts.map((x) => [x.id, x.take_id])).toEqual([[attemptId, takeId]]);
-  });
-
-  it('rejects an unknown scene as invalid_request', async () => {
-    const r = await boot();
-    const res = await (async () => {
-      try {
-        await r.query('scene.snapshot', { sceneId: ulid() });
-        return 'ok';
-      } catch (e) {
-        return String(e);
-      }
-    })();
-    expect(res).toContain('invalid_request');
+describe('scene queries (S2-T04e, W22)', () => {
+  it('has no scene query in the engine registry or the query map: the sub-canvas read is gone', () => {
+    expect([...discoverQueries().keys()].filter((t) => t.startsWith('scene.'))).toEqual([]);
+    expect(Object.keys(querySchemas).filter((t) => t.startsWith('scene.'))).toEqual([]);
+    expect(discoverQueries().has('project.snapshot')).toBe(true);
   });
 });

@@ -2,7 +2,7 @@ import { NodeRowSchema, type NodeSnapshot } from '@kine/schema';
 import type { SnapshotContributor } from '../project-snapshot';
 
 /**
- * Nodes of the root canvas (Q-1-50); scene sub-canvases are served by `scene.snapshot`. A legacy `style` row
+ * Nodes of the root canvas (Q-1-50); there are no scene sub-canvases (W22). A legacy `style` row
  * (W1: no Style node) can stay in an older project's DB but never reaches the canvas.
  */
 export const contributor: SnapshotContributor = {

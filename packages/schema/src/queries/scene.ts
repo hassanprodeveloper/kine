@@ -1,14 +1,9 @@
 import * as z from "zod";
-import { UlidSchema } from "../ids";
-import { NodeSnapshotSchema } from "../snapshot/nodes";
 import { SHOT_STATES } from "../events/shot";
 import { ATTEMPT_STATES, PAUSE_REASONS } from "../events/attempt";
-import { defineQuerySchemas } from "./map";
 
-// `scene.snapshot {sceneId}` (03 §4): what the scene's shots canvas needs, in the shapes the event patches build
-// (so the renderer merges both the same way). Takes come without `request_json`.
-export const SceneSnapshotPayloadSchema = z.strictObject({ sceneId: UlidSchema });
-
+// Row shapes of a scene's shots and their cards, takes and attempts, as the event patches build them (so the renderer
+// merges both the same way); the project snapshot sections use them (S2-T04d, W22). Takes come without `request_json`.
 export const ShotSnapshotSchema = z.strictObject({
   id: z.string(),
   scene_id: z.string(),
@@ -62,20 +57,3 @@ export const AttemptSnapshotSchema = z.strictObject({
   submitted_at: z.number().nullable(),
   finished_at: z.number().nullable(),
 });
-
-export const SceneSnapshotResultSchema = z.strictObject({
-  nodes: z.array(NodeSnapshotSchema),
-  shots: z.array(ShotSnapshotSchema),
-  cards: z.array(CardSnapshotSchema),
-  takes: z.array(TakeSnapshotSchema),
-  attempts: z.array(AttemptSnapshotSchema),
-});
-export type SceneSnapshotResult = z.output<typeof SceneSnapshotResultSchema>;
-
-declare module "./map" {
-  interface QueryMap {
-    "scene.snapshot": { payload: z.input<typeof SceneSnapshotPayloadSchema>; result: z.output<typeof SceneSnapshotResultSchema> };
-  }
-}
-
-defineQuerySchemas({ "scene.snapshot": { payload: SceneSnapshotPayloadSchema, result: SceneSnapshotResultSchema } });

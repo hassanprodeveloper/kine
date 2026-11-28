@@ -23,7 +23,7 @@ describe("slice-2 snapshot sections (Q-2-41, Q-2-42)", () => {
     const shape = (projectSnapshotSchema() as unknown as { shape: Record<string, unknown> }).shape;
     for (const k of ["subjects", "looks", "identities", "cards", "takes", "attempts"]) expect(shape[k], k).toBeDefined();
   });
-  it("registers the shots section (S2-T04d) with the scene.snapshot shot row shape", () => {
+  it("registers the shots section (S2-T04d) with the ShotSnapshotSchema row shape", () => {
     const s = snapshotSectionSchemas["shots"];
     expect(s).toBeDefined();
     expect((projectSnapshotSchema() as unknown as { shape: Record<string, unknown> }).shape["shots"]).toBeDefined();

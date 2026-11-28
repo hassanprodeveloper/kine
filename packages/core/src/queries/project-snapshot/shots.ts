@@ -2,7 +2,7 @@ import type { SnapshotContributor } from '../project-snapshot';
 
 type Row = Record<string, unknown>;
 
-/** Every `shot` row (S2-T04d, W22), in the shape `scene.snapshot` returns (parsed `*_json`), by scene, then `order_key`, id. */
+/** Every `shot` row (S2-T04d, W22), in the `ShotSnapshotSchema` shape (parsed `*_json`), by scene, then `order_key`, id. */
 export const contributor: SnapshotContributor = {
   key: 'shots',
   read(db) {

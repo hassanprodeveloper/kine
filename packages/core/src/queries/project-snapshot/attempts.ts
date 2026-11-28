@@ -2,9 +2,8 @@ import { AttemptRowSchema } from '@kine/schema';
 import type { SnapshotContributor } from '../project-snapshot';
 
 /**
- * Attempts of the sheet cards' takes (Q-2-42); the error stays out, like `scene.snapshot`. Then the attempts of every scene's
- * shot-card takes (S2-T04d, W22), with the filter of `scene.snapshot`: take not deleted (the card's `deleted_at` is not
- * checked); by scene, then created, id.
+ * Attempts of the sheet cards' takes (Q-2-42); the error stays out. Then the attempts of every scene's shot-card takes
+ * (S2-T04d, W22): take not deleted (the card's `deleted_at` is not checked); by scene, then created, id.
  */
 export const contributor: SnapshotContributor = {
   key: 'attempts',

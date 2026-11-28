@@ -2,8 +2,8 @@ import { TakeRowSchema } from '@kine/schema';
 import type { SnapshotContributor } from '../project-snapshot';
 
 /**
- * Takes of the sheet cards, without `request_json` (Q-2-42). Then the takes of every scene's shot cards (S2-T04d, W22), with
- * the filter of `scene.snapshot`: take not deleted (the card's `deleted_at` is not checked); by scene, then created, id.
+ * Takes of the sheet cards, without `request_json` (Q-2-42). Then the takes of every scene's shot cards (S2-T04d, W22):
+ * take not deleted (the card's `deleted_at` is not checked); by scene, then created, id.
  */
 export const contributor: SnapshotContributor = {
   key: 'takes',

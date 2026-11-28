@@ -10,7 +10,6 @@ import { openSqlite, type SqliteDb } from '../../db/sqlite';
 import { createLook, createSubjectWithDefaultLook, userFields } from '../../domain/subjects';
 import type { ProjectDb } from '../../project/db';
 import { buildContributors, query as projectSnapshot } from '../project-snapshot';
-import { query as sceneSnapshot } from '../scene-snapshot';
 import { contributor as attempts } from './attempts';
 import { contributor as cards } from './cards';
 import { contributor as identities } from './identities';
@@ -124,21 +123,18 @@ describe('shot rows in the project snapshot (S2-T04d, W22)', () => {
     expect(shots.read(db)).toEqual([]);
   });
 
-  it('holds exactly the rows scene.snapshot returns for each scene, after the unchanged sheet rows, and parses', async () => {
+  it('holds the shot rows of every scene, after the unchanged sheet rows, and parses', async () => {
     const sheetCardId = seed();
-    type Rows = Record<string, { id: string }[]>;
+    type Rows = Record<string, ({ id: string } & Record<string, unknown>)[]>;
     const snap = (await projectSnapshot.handle(qctx(), {})) as unknown as Rows;
+    // The strict section schemas fix each row's shape (the event-patch shapes), so seeded and patched rows agree.
     expect(projectSnapshotSchema().safeParse(snap).success).toBe(true);
-    const scene = async (sceneId: string) => (await sceneSnapshot.handle(qctx(), { sceneId })) as unknown as Rows;
-    const [sc, sc2] = [await scene('sc'), await scene('sc2')];
-    const sheet: Record<string, string[]> = { shots: [], cards: [sheetCardId], takes: ['st'], attempts: ['sa'] };
-    for (const k of ['shots', 'cards', 'takes', 'attempts']) {
-      expect(snap[k]!.slice(0, sheet[k]!.length).map((r) => r.id), k).toEqual(sheet[k]);
-      expect(snap[k]!.slice(sheet[k]!.length), k).toEqual([...sc[k]!, ...sc2[k]!]);
-    }
+    expect(snap['cards']![1]).toEqual({ id: 'c1', node_id: 'sn', kind: 'shot_video', look_id: null, shot_id: 'h1', selected_take_id: null, current_take_id: null, take_count: 0 });
+    expect(snap['takes']!.find((r) => r.id === 't1')).toMatchObject({ card_id: 'c1', number: 1, kind: 'draft', status: 'ready', created_at: 2 });
+    expect(snap['attempts']!.find((r) => r.id === 'a1')).toMatchObject({ take_id: 't1', number: 1, trigger: 'user', state: 'ready', created_at: 2 });
     expect(snap['shots']!.map((r) => r.id)).toEqual(['h1', 'h2', 'hx']);
     expect(snap['shots']![1]).toMatchObject({ settings: { r: '720p' }, spec: { a: 1 }, chain_prev: true });
-    // The soft-deleted card is out; its take and attempt stay (as in scene.snapshot); the soft-deleted take and its attempt are out.
+    // The soft-deleted card is out; its take and attempt stay; the soft-deleted take and its attempt are out.
     expect(snap['cards']!.map((r) => r.id)).toEqual([sheetCardId, 'c1', 'c2', 'cx']);
     expect(snap['takes']!.map((r) => r.id)).toEqual(['st', 'tg', 't1', 't2', 'tx']);
     expect(snap['attempts']!.map((r) => r.id)).toEqual(['sa', 'ag', 'a1', 'ax']);
