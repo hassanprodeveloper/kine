@@ -17,22 +17,24 @@ const ev = (ts: number, type = 'node.upserted', commandId?: string) => ({
   ...(commandId ? { commandId } : {}),
 });
 
-const stores: [string, () => EventStore][] = [
-  ['memory', () => new MemoryEventStore()],
+type Run = <T>(fn: () => T) => T;
+const stores: [string, () => { store: EventStore; tx: Run }][] = [
+  ['memory', () => ({ store: new MemoryEventStore(), tx: (fn) => fn() })],
   [
     'sqlite',
     () => {
       const db = new Database(':memory:');
       db.exec(EVENT_DDL);
-      return new SqliteEventStore(db);
+      return { store: new SqliteEventStore(db), tx: (fn) => db.transaction(fn)() };
     },
   ],
 ];
 
 describe.each(stores)('EventStore (%s)', (_n, make) => {
   let s: EventStore;
+  let tx: Run;
   beforeEach(() => {
-    s = make();
+    ({ store: s, tx } = make());
   });
 
   it('assigns monotonic seqs and reads after a seq with causedBy', () => {
@@ -75,12 +77,15 @@ describe.each(stores)('EventStore (%s)', (_n, make) => {
 
   it('compactByPolicy keeps nothing beyond the last 100k rows', () => {
     const now = 1000;
-    for (let i = 0; i < COMPACT_KEEP_ROWS + 5; i += 5000) s.append(Array.from({ length: 5000 }, () => ev(now)));
+    // One transaction: per-row autocommit made this slow enough to hit the 5 s default under load (Q-1-74).
+    tx(() => {
+      for (let i = 0; i < COMPACT_KEEP_ROWS + 5; i += 5000) s.append(Array.from({ length: 5000 }, () => ev(now)));
+    });
     const total = s.lastSeq();
     compactByPolicy(s, now);
     expect(s.lastSeq() - s.minSeq()! + 1).toBeLessThanOrEqual(COMPACT_KEEP_ROWS);
     expect(total).toBeGreaterThan(COMPACT_KEEP_ROWS);
-  });
+  }, 30_000);
 });
 
 describe('SqliteEventStore transactions', () => {
