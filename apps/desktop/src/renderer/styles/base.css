@@ -42,3 +42,15 @@ select {
 [data-theme='light'] {
   color-scheme: light;
 }
+
+/* Title bar drag region (electron-implementation.md): controls inside it stay clickable. */
+[data-drag-region] {
+  -webkit-app-region: drag;
+}
+
+[data-drag-region] [role='tab'],
+[data-drag-region] [role='button'],
+[data-drag-region] button,
+[data-drag-region] input {
+  -webkit-app-region: no-drag;
+}

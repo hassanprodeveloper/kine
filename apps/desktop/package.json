@@ -7,7 +7,7 @@
   "scripts": {
     "lint": "eslint . && cd ../.. && depcruise apps/desktop/src --config .dependency-cruiser.cjs && cd apps/desktop && pnpm design:lint",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "test": "vitest run --passWithNoTests src test",
+    "test": "vitest run --passWithNoTests src test/",
     "build": "electron-vite build && node scripts/build-native.mjs",
     "build:package": "electron-vite build",
     "dev": "electron-vite dev",

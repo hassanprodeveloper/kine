@@ -2,7 +2,9 @@
 // Each entry renders one reference screen from static data that matches docs/kine-system-design-handoff/design/reference.
 import type { ComponentType } from 'react';
 
-export const FIXTURES: Record<string, () => Promise<{ default: ComponentType }>> = {};
+export const FIXTURES: Record<string, () => Promise<{ default: ComponentType }>> = {
+  'shell-home': () => import('./ShellHome'),
+};
 
 /** `?fixture=<name>` from the current URL, or null. */
 export function fixtureName(search: string): string | null {

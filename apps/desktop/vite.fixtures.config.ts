@@ -4,7 +4,8 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { DESIGN_DIR, devCsp } from './electron.vite.config';
 
-export const FIXTURE_PORT = 5180;
+// Parallel worktrees each pick their own port: FIXTURE_PORT=5181 pnpm fixtures.
+export const FIXTURE_PORT = Number(process.env['FIXTURE_PORT'] ?? 5180);
 
 export default defineConfig({
   root: 'src/renderer',

@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 // Behavior tests (DL-48): one spec per behavior-and-motion.md ID, named `<ID>-<what>.spec.ts`.
 // Fixture specs drive the real renderer components in Chromium against `pnpm fixtures`.
-const PORT = 5180;
+const PORT = Number(process.env['FIXTURE_PORT'] ?? 5180);
 
 export default defineConfig({
   testDir: './tests/behavior',

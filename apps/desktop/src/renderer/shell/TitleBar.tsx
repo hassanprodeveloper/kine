@@ -1,0 +1,90 @@
+// Title bar (app-shell.md, TitleTab.md; markup from reference/home-a-history.html and canvas-app-view.html).
+import type { KeyboardEvent, ReactNode } from 'react';
+import mark from '../assets/brand/kine-icon.svg';
+import { Icon } from './icons';
+
+export interface TabSpec {
+  id: string;
+  label: string;
+  /** Home is first and has no close control (G6); every project tab is closable. */
+  kind: 'home' | 'project';
+}
+
+export interface TitleBarProps {
+  /** Width of the sidebar's title cell: 280 on Home (layout-sidebar), 240 on a project tab (canvas-app-view.html). */
+  cellWidth: number;
+  tabs: readonly TabSpec[];
+  activeId: string;
+  onSelect(id: string): void;
+  onClose(id: string): void;
+  /** Right end of the bar (canvas-app-view.html: Share). */
+  right?: ReactNode;
+}
+
+const activate = (e: KeyboardEvent, fn: () => void): void => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    e.stopPropagation();
+    fn();
+  }
+};
+
+export function TitleBar({ cellWidth, tabs, activeId, onSelect, onClose, right }: TitleBarProps) {
+  return (
+    <div
+      data-drag-region=""
+      data-shell="titlebar"
+      style={{ height: 'var(--layout-titlebar)', flex: 'none', display: 'flex', background: 'var(--surface-sidebar)', borderBottom: '1px solid var(--border)' }}
+    >
+      <div
+        style={{ width: cellWidth, flex: 'none', display: 'flex', alignItems: 'center', gap: 8, padding: '0 14px', boxSizing: 'border-box', borderRight: '1px solid var(--border)' }}
+      >
+        {/* The OS draws the traffic lights here (titleBarStyle hiddenInset); these keep their reference footprint. */}
+        <span aria-hidden="true" style={{ width: 12, height: 12 }} />
+        <span aria-hidden="true" style={{ width: 12, height: 12 }} />
+        <span aria-hidden="true" style={{ width: 12, height: 12 }} />
+        <span
+          // kine-allow: ref home-a-history.html (600 14px/20px has no exact type class)
+          style={{ marginLeft: 10, display: 'flex', alignItems: 'center', gap: 8, font: '600 14px/20px var(--font-sans)' }}
+        >
+          <img src={mark} alt="" width={18} height={18} style={{ flex: 'none' }} />
+          Kine
+        </span>
+      </div>
+      <div style={{ display: 'flex', flex: 1, minWidth: 0 }} role="tablist">
+        {tabs.map((t) => {
+          const active = t.id === activeId;
+          return (
+            <div
+              key={t.id}
+              className={active ? 'k-tab k-tab--active' : 'k-tab'}
+              role="tab"
+              aria-selected={active}
+              tabIndex={0}
+              onClick={() => onSelect(t.id)}
+              onKeyDown={(e) => activate(e, () => onSelect(t.id))}
+            >
+              <Icon name={t.kind === 'home' ? 'home' : 'film'} size={14} />
+              <span className="k-tab__label">{t.label}</span>
+              {t.kind === 'project' ? (
+                <Icon
+                  name="x"
+                  size={13}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Close ${t.label}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onClose(t.id);
+                  }}
+                  onKeyDown={(e) => activate(e, () => onClose(t.id))}
+                />
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+      {right !== undefined ? <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px' }}>{right}</div> : null}
+    </div>
+  );
+}
