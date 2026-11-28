@@ -38,7 +38,8 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T04c | done | B2 | V2 PASS | 0271f3d | 2 |
 | S2-T04d | done | B1 | V1 PASS | ad590e8 | 1 |
 | S2-T04e | done | B2 | V3 PASS | bf82999 | 2 |
-| S2-T05a | building (Sonnet) | B1 | | | 1 |
+| S2-T05a | done | B1 | V1 PASS | 2c50fc0 | 1 |
+| S2-T05 | building (Sonnet; owner consent given) | B1 | | | 1 |
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
 | S2-T10b | done | B1 | V1 PASS | 20fbf27 | 1 |
 | S2-T16 | verifying attempt 2 (live node region pending S2-T10c) | B2 | V3 | dc3d01e (wt) | 2 |
@@ -114,3 +115,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 The S2-T16 fix builder launched Electron twice before the rule message arrived (not counted). Live-seeded fixture diffs are headless Chromium and are allowed.
 - 2026-11-29 **Process slip:** the orchestrator's `git commit -am` ledger commits (`aff1117`, `41ae47e`, `1051085`) swept in-progress amendment 3 plan edits onto the branch before approval. From now on ledger commits stage only `docs/redesign/LEDGER.md` and `docs/redesign/verification/`. Amendment 3 is under its third review; the approved state will be committed explicitly.
 - 2026-11-29 Grounding for S2-T05a: better-sqlite3 docs (https://github.com/WiseLibs/better-sqlite3/blob/master/docs/api.md, Properties): ".open -> boolean - Whether the database connection is currently open." (checked 2026-11-29, master branch). That it applies to v13.1.1 is UNVERIFIED (not checked against the v13 tag); the S2-T05a unit tests exercise the property directly against the installed v13.1.1.
+- 2026-11-29 S2-T05a verifier note: deleting `-wal`/`-shm` and the callers' `sqlite.open` guard are not test-pinned (mutations survive). Non-blocking; recorded for the S2 slice verifier.
