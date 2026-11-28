@@ -1,12 +1,20 @@
 import type { TextareaHTMLAttributes } from 'react';
-import styles from './TextArea.module.css';
+import { cx } from './cx';
 
 export interface TextAreaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'size'> {
-  /** `lg` = composer-style field (script paste, prompt), `--radius-lg`. */
+  /**
+   * Kept for API compatibility. The design has one textarea (`k-input--area`) and no size modifier,
+   * so `md` and `lg` render the same (reported as Unspecified).
+   */
   size?: 'md' | 'lg';
 }
 
-export function TextArea({ size = 'md', className, ...rest }: TextAreaProps) {
-  const cls = [styles['textarea'], styles[size], className].filter(Boolean).join(' ');
-  return <textarea className={cls} {...rest} />;
+export function TextArea({ className, ...props }: TextAreaProps) {
+  const { size, ...rest } = props;
+  void size; // no size modifier exists in the design
+  return (
+    <div className={cx('k-input k-input--area', rest.disabled === true && 'k-input--disabled', className)}>
+      <textarea {...rest} />
+    </div>
+  );
 }

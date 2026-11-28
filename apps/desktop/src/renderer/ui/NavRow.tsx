@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import styles from './NavRow.module.css';
+import { cx } from './cx';
 
 export interface NavRowProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
   icon?: ReactNode;
@@ -8,11 +8,10 @@ export interface NavRowProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
 }
 
 export function NavRow({ icon, selected = false, className, children, type = 'button', ...rest }: NavRowProps) {
-  const cls = [styles['row'], selected ? styles['selected'] : undefined, className].filter(Boolean).join(' ');
   return (
-    <button type={type} className={cls} aria-current={selected ? 'page' : undefined} {...rest}>
+    <button type={type} className={cx('k-nav', selected && 'k-nav--active', className)} aria-current={selected ? 'page' : undefined} {...rest}>
       {icon}
-      <span className={styles['label']}>{children}</span>
+      <span className="k-nav__label">{children}</span>
     </button>
   );
 }

@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
-import styles from './EmptyState.module.css';
 
 export interface EmptyStateProps {
-  /** A lucide icon element at 16 px / stroke 1.5. */
+  /** A lucide icon element (`ICON` props). */
   icon: ReactNode;
   title: string;
   subtitle?: string;
@@ -10,10 +9,10 @@ export interface EmptyStateProps {
 
 export function EmptyState({ icon, title, subtitle }: EmptyStateProps) {
   return (
-    <div className={styles['empty']}>
-      <div className={styles['circle']}>{icon}</div>
-      <h2 className={styles['title']}>{title}</h2>
-      {subtitle ? <p className={styles['subtitle']}>{subtitle}</p> : null}
+    <div className="k-empty">
+      <div className="k-empty__icon">{icon}</div>
+      <h2 className="k-empty__title">{title}</h2>
+      {subtitle ? <p className="k-empty__text">{subtitle}</p> : null}
     </div>
   );
 }

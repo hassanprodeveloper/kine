@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import styles from './SectionHeader.module.css';
 
 export interface SectionHeaderProps {
   children: ReactNode;
@@ -8,10 +7,13 @@ export interface SectionHeaderProps {
 }
 
 export function SectionHeader({ children, actions }: SectionHeaderProps) {
+  const title = <h3 className="k-overline">{children}</h3>;
+  if (!actions) return title;
+  // Layout only, no visual values: title left, actions right, as before the migration.
   return (
-    <div className={styles['header']}>
-      <h3 className={styles['title']}>{children}</h3>
-      {actions ? <div className={styles['actions']}>{actions}</div> : null}
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      {title}
+      <div style={{ display: 'flex', alignItems: 'center' }}>{actions}</div>
     </div>
   );
 }

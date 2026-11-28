@@ -1,9 +1,13 @@
 import type { InputHTMLAttributes } from 'react';
-import styles from './Input.module.css';
+import { cx } from './cx';
 
 export type InputProps = InputHTMLAttributes<HTMLInputElement>;
 
+/** TextField.md: the `k-input` wrapper draws the field and its focus ring; every other prop goes to the `<input>`. */
 export function Input({ className, ...rest }: InputProps) {
-  const cls = [styles['input'], className].filter(Boolean).join(' ');
-  return <input className={cls} {...rest} />;
+  return (
+    <div className={cx('k-input', rest.disabled === true && 'k-input--disabled', className)}>
+      <input {...rest} />
+    </div>
+  );
 }

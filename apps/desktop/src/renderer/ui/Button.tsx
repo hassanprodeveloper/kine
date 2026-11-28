@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes } from 'react';
-import styles from './Button.module.css';
+import { cx } from './cx';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost';
 
@@ -7,7 +7,13 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
 }
 
+// Button.md: ghost is the default k-btn with no modifier.
+const VARIANT: Record<ButtonVariant, string | undefined> = {
+  primary: 'k-btn--primary',
+  secondary: 'k-btn--secondary',
+  ghost: undefined,
+};
+
 export function Button({ variant = 'secondary', className, type = 'button', ...rest }: ButtonProps) {
-  const cls = [styles['button'], styles[variant], className].filter(Boolean).join(' ');
-  return <button type={type} className={cls} {...rest} />;
+  return <button type={type} className={cx('k-btn', VARIANT[variant], className)} {...rest} />;
 }

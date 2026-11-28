@@ -1,8 +1,8 @@
 import styles from './Gallery.module.css';
 import { Home, Inbox, Plus, Search, Settings } from 'lucide-react';
-import { AppFrame, Badge, Button, EmptyState, IconButton, Input, NavRow, Panel, SectionHeader, TextArea, Tooltip } from './index';
+import { AppFrame, Badge, Button, EmptyState, ICON, IconButton, Input, NavRow, Panel, SectionHeader, TextArea, Tooltip } from './index';
 
-const icon = { size: 16, strokeWidth: 1.5 } as const;
+const icon = ICON;
 
 /** Test-only primitive showcase, reachable at `#ui-gallery` (e2e/ui.spec.ts). */
 export default function Gallery() {
