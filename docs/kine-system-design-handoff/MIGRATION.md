@@ -187,6 +187,21 @@ Reference literals copied under D3 (`kine-allow: ref <file>`):
 - `scenes/design/ScenePanel.tsx`: asset names `500 13px/18px`; summary `400 13px/19px`; request bubble and reply card `borderRadius: 12` (no 12px radius token).
 - `fixtures/CanvasNodeSpec.tsx`: spec-sheet text `600 12px/16px`, `400 11px/15px`, `400 11px/14px`, `400 13px/22px`, `fontSize: 12`.
 - Fixture data (`fixtures/home-a-data.ts`, `fixtures/canvas-data.ts`): placeholder poster colours and the poster shade.
+- `canvas/design/Inspector.tsx`: take label `font: 500 10px/14px var(--font-mono)` (canvas-app-view.html; no type class).
+- `fixtures/CanvasAppView.tsx`: Canvas/List switch frame `border-radius: 11px` (canvas-app-view.html; no radius token is 11).
+- `fixtures/canvas-app-view-data.ts`: take placeholder colours `#3d3b30`, `#33404a` (canvas-app-view.html).
+
+Found while building the canvas app view (`?fixture=canvas-app-view`):
+
+- Glyphs with no SCREEN-MAP key, rendered as no icon: mouse-pointer (Select), hand (Hand), square-plus (Add node), corners (Fit to screen), minus (Zoom out), paperclip (Film outline row), scissors (Video editor outline row).
+- Toolbar tooltips and shortcut `k-kbd` (C2, CanvasToolbar.md): the reference shows no tooltip, so none is rendered. C2 key bindings not built.
+- The toolbar's last button is labelled "Redo" but draws the refresh glyph; undo is absent although CanvasToolbar.md says "undo/redo". Copied as drawn.
+- Zoom in/out step size: unspecified. Only the reset to 100% (C1) is wired in the fixture.
+- Outline row click (C8): where the panned-to node lands in the viewport is unspecified. The fixture records the request (`data-pan-to`) and selects the node.
+- Outline chevrons (expand/collapse of sheets and scenes): no behavior specified. Static.
+- Outline/Assets switch and the canvas Canvas/List switch: no behavior or content for Assets and List. Rendered inert.
+- Inspector buttons (Re-roll, Compare, Approve take, Finalize): no behavior in this reference. Rendered inert.
+- Minimap drag clamping at the canvas edges: unspecified. Not clamped.
 
 ## 8. Progress
 
@@ -195,7 +210,7 @@ Reference literals copied under D3 (`kine-allow: ref <file>`):
 | 0 | done | Commits 05c247c…f7c6575. `pnpm test` 286 pass; e2e `ui.spec`, `smoke.spec` pass; token lint clean (was 35); motion lint clean (was 1) |
 | 1 | done | Shell regions vs `home-a-empty.png`: title 0.83 %, sidebar 0.21 %, status 0.13 % (`tests/visual/regions.sh`). G4–G8 pass |
 | 2 | fixture UI done (D2) | `home-a-history` 0.27 %, `home-a-empty` 0.29 %. H1, H3, H5, H6, H11–H16 (fixture parts), G2, M7 pass; M1 chip expected-fail (bundle) |
-| 3 | in progress | `canvas-full-pipeline` 0.14 %, `canvas-node-spec` 0.47 %. C3, C7 (fixture), M4 pass. Live React Flow wiring in progress |
+| 3 | in progress | `canvas-full-pipeline` 0.14 %, `canvas-node-spec` 0.47 %, `canvas-app-view` 0.40 %. C8, C9 (fixture) pass. C3, C7 (fixture), M4 pass. Live React Flow wiring in progress |
 | 4 | fixture UI done | Regions (panel / title / status / dialog): review 0.35/0.93/0.12; confirm 0.09/0.56/0.00/0.71; approved 0.26/0.93/0.12. R2, R3, R4, R6, G1, M8 pass; R1, R5, R7 blocked |
 | 5 | in progress | `ui/*` primitives and dialogs on `k-*` with G1 and M7 passing; onboarding, overlay and settings have no design |
 | 6 | not started | |
