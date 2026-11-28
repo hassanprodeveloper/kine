@@ -129,10 +129,11 @@ describe('scene.createVideos', () => {
 });
 
 describe('shot.create', () => {
-  it('writes shot, node and card together with the minimal ShotSpec (Q-1-19)', async () => {
+  it('writes the shot and its card on the Shots node with the minimal ShotSpec (Q-1-19), and no node (W22)', async () => {
     const r = await boot();
     const sceneId = r.scenes[0]!;
     const { shotsNodeId } = await r.ok<{ shotsNodeId: string }>('scene.createVideos', { sceneId });
+    const nodesBefore = rows(r, 'SELECT id FROM node ORDER BY id');
     const out = await r.ok<{ shotId: string; nodeId: string; cardId: string }>('shot.create', { sceneId, prompt: 'A fox runs', durationSec: 4 });
     const shot = rows(r, 'SELECT * FROM shot')[0]!;
     expect(shot).toMatchObject({ id: out.shotId, scene_id: sceneId, folder_name: 'SH01', duration_sec: 4, model_id: null, prompt_override: 'A fox runs', status: 'ready_to_generate', settings_json: '{}' });
@@ -140,18 +141,28 @@ describe('shot.create', () => {
       subjectAction: 'A fox runs', shotSize: null, cameraAngle: null, cameraMovement: null, lens: null, lighting: null, mood: null,
       environment: null, dialogue: [], sound: null, durationSec: 4, references: [], continuityNotes: null, negative: null,
     });
-    expect(rows(r, "SELECT * FROM node WHERE type = 'shot'")[0]).toMatchObject({ id: out.nodeId, canvas: `scene:${sceneId}`, ref_id: out.shotId, idem_key: `shot:${out.shotId}`, state: 'ready', x: 0, y: 0 });
-    expect(rows(r, 'SELECT * FROM card')[0]).toMatchObject({ id: out.cardId, node_id: out.nodeId, kind: 'shot_video', shot_id: out.shotId, take_count: 0 });
-    expect(shotsNodeId).toBeTruthy();
-    // The second shot takes the next folder and the next column.
-    const second = await r.ok<{ nodeId: string }>('shot.create', { sceneId, prompt: 'It stops', durationSec: 6 });
+    // No node is written: no `shot` node and nothing on a `scene:<id>` canvas.
+    expect(rows(r, 'SELECT id FROM node ORDER BY id')).toEqual(nodesBefore);
+    expect(rows(r, "SELECT * FROM node WHERE type = 'shot' OR canvas <> 'root'")).toEqual([]);
+    expect(out.nodeId).toBe(shotsNodeId);
+    expect(rows(r, 'SELECT * FROM card')[0]).toMatchObject({ id: out.cardId, node_id: shotsNodeId, kind: 'shot_video', shot_id: out.shotId, take_count: 0 });
+    // The second shot takes the next folder; its card sits on the same Shots node.
+    const second = await r.ok<{ nodeId: string; cardId: string }>('shot.create', { sceneId, prompt: 'It stops', durationSec: 6 });
     expect(rows(r, 'SELECT folder_name FROM shot ORDER BY order_key').map((x) => x.folder_name)).toEqual(['SH01', 'SH02']);
-    expect(rows(r, 'SELECT x FROM node WHERE id = ?', second.nodeId)[0]).toEqual({ x: 360 });
-    // A removed node leaves a gap: the next shot goes right of the right-most one, not onto it.
-    r.open.db.sqlite.prepare("DELETE FROM card WHERE node_id = ?").run(rows(r, "SELECT id FROM node WHERE type = 'shot' AND x = 0")[0]!['id']);
-    r.open.db.sqlite.prepare("DELETE FROM node WHERE type = 'shot' AND x = 0").run();
-    const third = await r.ok<{ nodeId: string }>('shot.create', { sceneId, prompt: 'Again', durationSec: 5 });
-    expect(rows(r, 'SELECT x FROM node WHERE id = ?', third.nodeId)[0]).toEqual({ x: 720 });
+    expect(second.nodeId).toBe(shotsNodeId);
+    expect(rows(r, 'SELECT node_id FROM card WHERE id = ?', second.cardId)[0]).toEqual({ node_id: shotsNodeId });
+    expect(rows(r, 'SELECT id FROM node ORDER BY id')).toEqual(nodesBefore);
+  });
+
+  it('emits the shot and card upserts and no node event', async () => {
+    const r = await boot();
+    const sceneId = r.scenes[0]!;
+    const { shotsNodeId } = await r.ok<{ shotsNodeId: string }>('scene.createVideos', { sceneId });
+    const before = (rows(r, 'SELECT MAX(seq) AS m FROM event')[0]!['m'] as number) ?? 0;
+    const { shotId, cardId } = await r.ok<{ shotId: string; cardId: string }>('shot.create', { sceneId, prompt: 'A', durationSec: 4 });
+    const events = rows(r, 'SELECT type, entity_id, payload_json FROM event WHERE seq > ? ORDER BY seq', before);
+    expect(events.map((e) => [e['type'], e['entity_id']])).toEqual([['shot.upserted', shotId], ['card.upserted', cardId]]);
+    expect(JSON.parse(events[1]!['payload_json'] as string)).toMatchObject({ node_id: shotsNodeId, kind: 'shot_video', shot_id: shotId });
   });
 
   it('refuses a scene without a shots node, an out-of-range duration and a blank prompt', async () => {
@@ -214,19 +225,29 @@ describe('shot.update', () => {
 });
 
 describe('scene.snapshot', () => {
-  it('returns the scene canvas: nodes, shots, cards, takes and attempts', async () => {
+  it('returns a new shot, its card on the Shots node, its takes and attempts, and no nodes (W22)', async () => {
     const r = await boot();
     const [a, b] = r.scenes as [string, string];
     await r.ok('scene.createVideos', { sceneId: a });
     await r.ok('scene.createVideos', { sceneId: b });
     const { shotId, cardId } = await r.ok<{ shotId: string; cardId: string }>('shot.create', { sceneId: a, prompt: 'A', durationSec: 5 });
     await r.ok('shot.create', { sceneId: b, prompt: 'other scene', durationSec: 5 });
-    const snap = await r.query<{ nodes: { canvas: string; type: string }[]; shots: { id: string; spec: object }[]; cards: { id: string }[]; takes: unknown[]; attempts: unknown[] }>('scene.snapshot', { sceneId: a });
-    expect(snap.nodes.map((n) => [n.type, n.canvas])).toEqual([['shot', `scene:${a}`]]);
+    const shotsNodeA = rows(r, 'SELECT shots_node_id AS s FROM scene WHERE id = ?', a)[0]!['s'];
+    const snap = await r.query<{ nodes: unknown[]; shots: { id: string; spec: object }[]; cards: { id: string; node_id: string }[]; takes: unknown[]; attempts: unknown[] }>('scene.snapshot', { sceneId: a });
+    expect(snap.nodes).toEqual([]);
     expect(snap.shots.map((s) => s.id)).toEqual([shotId]);
-    expect(snap.cards.map((c) => c.id)).toEqual([cardId]);
+    expect(snap.cards.map((c) => [c.id, c.node_id])).toEqual([[cardId, shotsNodeA]]);
     expect(snap.takes).toEqual([]);
     expect(snap.attempts).toEqual([]);
+    // A take and its attempt on the new card come back through the card's `shot_id`, not through a node.
+    const takeId = ulid();
+    const attemptId = ulid();
+    r.open.db.sqlite.prepare("INSERT INTO take (id, card_id, number, kind, request_json, status, created_at) VALUES (?,?,1,'standard','{}','waiting',1)").run(takeId, cardId);
+    r.open.db.sqlite.prepare("INSERT INTO attempt (id, take_id, number, trigger, state, created_at) VALUES (?,?,1,'user','waiting',1)").run(attemptId, takeId);
+    const again = await r.query<{ nodes: unknown[]; takes: { id: string; card_id: string }[]; attempts: { id: string; take_id: string }[] }>('scene.snapshot', { sceneId: a });
+    expect(again.nodes).toEqual([]);
+    expect(again.takes.map((t) => [t.id, t.card_id])).toEqual([[takeId, cardId]]);
+    expect(again.attempts.map((x) => [x.id, x.take_id])).toEqual([[attemptId, takeId]]);
   });
 
   it('rejects an unknown scene as invalid_request', async () => {

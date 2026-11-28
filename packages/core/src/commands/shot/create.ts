@@ -1,9 +1,8 @@
-// shot.create (03 §3, 04 §2): one transaction writes the shot, its `shot` node and its `shot_video` card (cards before
-// jobs). Thin path (Q-1-19): the manual prompt is `shot.prompt_override`; `spec_json` holds a minimal valid ShotSpec.
+// shot.create (03 §3, 04 §2): one transaction writes the shot and its `shot_video` card on the scene's Shots node (cards
+// before jobs; W22: no `shot` node and no `scene:<id>` canvas). Thin path (Q-1-19): the manual prompt is
+// `shot.prompt_override`; `spec_json` holds a minimal valid ShotSpec.
 import { ShotCreatePayloadSchema, ShotCreateResultSchema, type ModelManifest } from '@kine/schema';
 import { ulid } from 'ulid';
-import { SHOT_NODE_STEP_X } from '../../domain/layout';
-import { ensureNode } from '../../domain/node';
 import { orderKeyBetween } from '../../domain/order-key';
 import { kineError } from '../../errors';
 import { defaultRequest, evaluateRules } from '../../providers/rules';
@@ -91,15 +90,8 @@ export const command = defineCommand({
       tx.sqlite
         .prepare('INSERT INTO shot (id, scene_id, order_key, folder_name, duration_sec, model_id, settings_json, spec_json, prompt_override, status) VALUES (?,?,?,?,?,NULL,?,?,?,?)')
         .run(shotId, sceneId, orderKey, folder, durationSec, '{}', JSON.stringify(spec), prompt, 'ready_to_generate');
-      // One column after the right-most shot node (a count would collide once a node is ever removed).
-      const last = (tx.sqlite.prepare("SELECT MAX(x) AS m FROM node WHERE type = 'shot' AND canvas = ?").get(`scene:${sceneId}`) as { m: number | null }).m;
-      const index = last === null ? 0 : Math.round(last / SHOT_NODE_STEP_X) + 1;
-      const node = ensureNode(
-        tx,
-        { now: ctx.now, emit: (inputs) => open.events.emit(inputs, emitCtx) },
-        { type: 'shot', canvas: `scene:${sceneId}`, refId: shotId, idemKey: `shot:${shotId}`, x: SHOT_NODE_STEP_X * index, y: 0, state: 'ready' },
-      );
-      tx.sqlite.prepare("INSERT INTO card (id, node_id, kind, shot_id) VALUES (?,?,'shot_video',?)").run(cardId, node.nodeId, shotId);
+      const shotsNodeId = scene.s;
+      tx.sqlite.prepare("INSERT INTO card (id, node_id, kind, shot_id) VALUES (?,?,'shot_video',?)").run(cardId, shotsNodeId, shotId);
       open.events.emit(
         [
           {
@@ -110,11 +102,11 @@ export const command = defineCommand({
               prompt_override: prompt, chain_prev: false, stale_chain_at: null, status: 'ready_to_generate', approved_at: null,
             },
           },
-          { type: 'card.upserted', entityId: cardId, data: { node_id: node.nodeId, kind: 'shot_video', look_id: null, shot_id: shotId, selected_take_id: null, current_take_id: null, take_count: 0 } },
+          { type: 'card.upserted', entityId: cardId, data: { node_id: shotsNodeId, kind: 'shot_video', look_id: null, shot_id: shotId, selected_take_id: null, current_take_id: null, take_count: 0 } },
         ],
         emitCtx,
       );
-      return { shotId, nodeId: node.nodeId, cardId };
+      return { shotId, nodeId: shotsNodeId, cardId };
     });
   },
 });

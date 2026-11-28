@@ -141,8 +141,8 @@ UNIQUE(look_id, provider, kind)
 | Column | Type | Notes |
 |---|---|---|
 | id | TEXT PK | |
-| type | TEXT | `studio` (Studio library only, 16 §4), `idea`, `script`, `scenes`, `sheet`, `style`, `shots` (root entry per scene), `shot` (sub-canvas only, one per shot) |
-| canvas | TEXT | `root` or `scene:<sceneId>` |
+| type | TEXT | `studio` (Studio library only, 16 §4), `idea`, `script`, `scenes`, `sheet`, `style`, `shots` (one per scene on the root canvas; its `shot_video` cards sit on it, W22). No code writes a `shot` node (S2-T04c); legacy `shot` rows on `scene:<sceneId>` canvases stay until the S2-T05 migration |
+| canvas | TEXT | `root` (every node written since S2-T04c); legacy rows may hold `scene:<sceneId>` until the S2-T05 migration |
 | ref_id | TEXT NULL | subject id / scene id |
 | idem_key | TEXT UNIQUE | node-first dedupe, e.g. `scenes:<scriptVersionId>`, `shots:<sceneId>` |
 | state | TEXT | `preparing` \| `working` \| `ready` \| `failed` \| `interrupted` \| `paused` |

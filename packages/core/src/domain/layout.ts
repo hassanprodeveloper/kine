@@ -42,6 +42,3 @@ export function sheetNodePos(index: number): { x: number; y: number } {
 export function shotsNodePos(index: number): { x: number; y: number } {
   return { x: SHOTS_NODE_X, y: TOP_ROW_Y + index * (SHOTS_NODE_H + SHOTS_NODE_GAP_Y) };
 }
-
-/** Shot nodes on a scene's shots canvas: one column per shot, in order (Q-1-116). Removed with that canvas (S2-T04c). */
-export const SHOT_NODE_STEP_X = 360;
