@@ -38,7 +38,7 @@ Severity → verdict: any **Critical** or **Important** → `Quality: changes`; 
 | Important | React Flow node reading the `nodes` array, `nodeTypes` defined inside a component, or node `data` holding more than IDs |
 | Important | Interactive `<div onClick>` instead of `<button>`; input without label; image without `alt` |
 | Minor | Long list (50+) not virtualized; heavy work in render without memo; inline object/function props to memoized children |
-| Important | Raw colour (hex/rgb/hsl), spacing or font-size literal in a component instead of a 13 §14 token (DL-38) |
+| Important | Raw colour (hex/rgb/hsl), spacing, `font-size` or `line-height` literal in a component instead of a 13 §14 token (DL-38, typography amendment); any font loaded from outside the app origin |
 | Important | New surface/border/text colour not in the 13 §14.1 token set; any light-theme / `prefers-color-scheme` / theme-toggle code (DL-38) |
 | Minor | Interactive element missing a hover, `:focus-visible` or disabled state (13 §14.2) |
 

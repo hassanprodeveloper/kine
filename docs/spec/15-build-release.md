@@ -91,7 +91,7 @@ flowchart LR
 | Item | Decision |
 |---|---|
 | App | MIT |
-| Third-party notices | Generated at build (`license-checker`-style script over production deps) into `licenses/THIRD_PARTY_NOTICES.txt`; shown in About |
+| Third-party notices | Generated at build (`license-checker`-style script over production deps) into `licenses/THIRD_PARTY_NOTICES.txt`; shown in About. Bundled fonts: Geist (`@fontsource-variable/geist`, SIL OFL 1.1) — its license text ships as `licenses/fonts/Geist-OFL.txt` (DL-38 typography amendment) |
 | Disallowed | GPL/AGPL deps in the shipped app (CI license check fails); Remotion not used (PRD) |
 
 ## Open items
