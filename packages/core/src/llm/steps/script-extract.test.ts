@@ -283,6 +283,24 @@ describe('approve -> extraction (FakeBackend)', () => {
   });
 });
 
+describe('approve -> extraction (unreadable script)', () => {
+  it('leaves every scene text NULL, keeps script_version_id, and the node ends ready', async () => {
+    const backend = backendWith({ kind: 'ok', output: out() });
+    boot(() => backend);
+    open();
+    const { scenesNodeId, versionId } = approveScript();
+    const rel = (q('SELECT rel_path AS p FROM script_version WHERE id = ?', versionId)[0] as { p: string }).p;
+    rmSync(join(project.root, rel)); // sync, before the listener's async work reaches persistExtraction
+    await listener.idle();
+    expect(errors).toEqual([]);
+    expect(nodeState(scenesNodeId)).toEqual({ state: 'ready', r: null });
+    const rows = scenes();
+    expect(rows).toHaveLength(3);
+    expect(rows.map((r) => r.text)).toEqual([null, null, null]);
+    expect(rows.map((r) => r.script_version_id)).toEqual([versionId, versionId, versionId]);
+  });
+});
+
 describe('approve -> extraction (claude-cli against fake claude)', () => {
   function cliBoot(scenarioEnv: Record<string, string>): { logFile: string } {
     const logFile = join(dir, 'calls.ndjson');
@@ -295,12 +313,16 @@ describe('approve -> extraction (claude-cli against fake claude)', () => {
   it.each(['ok', 'extract-5'])('scenario %s: the S2.4 5-scene output fills the scenes node; the zod JSON Schema reaches the CLI', async (scenario) => {
     const { logFile } = cliBoot({ KINE_FAKE_CLAUDE_SCENARIO: scenario });
     open();
-    const { scenesNodeId } = approveScript();
+    const slugs = ['INT. READING ROOM - MORNING', 'INT. ARCHIVE ROOM - DUSK', 'INT. ARCHIVE ROOM - DAY', 'INT. NIGHT WARD - EVENING', 'EXT. READING ROOM - NIGHT'];
+    const body = (i: number): string => `Action of scene ${i + 1}.`;
+    const { scenesNodeId, versionId } = approveScript(slugs.map((s, i) => `${s}\n${body(i)}\n`).join('\n'));
     await listener.idle();
     expect(errors).toEqual([]);
     expect(nodeState(scenesNodeId)).toEqual({ state: 'ready', r: null });
     const rows = scenes();
     expect(rows).toHaveLength(5);
+    expect(rows.map((r) => r.text)).toEqual(slugs.map((s, i) => `${s}\n${body(i)}`)); // S2-T07
+    expect(rows.map((r) => r.script_version_id)).toEqual(slugs.map(() => versionId));
     expect(rows[0]).toMatchObject({ folder_name: 'S001_reading-room-morning', slugline: 'INT. READING ROOM - MORNING', est_duration_sec: 65 });
     const call = readFileSync(logFile, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { argv: string[] }).find((c) => c.argv.some((a) => a.includes('script.extract')))!; // the one call carrying the step's schema
     // the argv element that parses as the schema object (no CLI flag names outside backends/, G3)

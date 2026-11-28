@@ -24,4 +24,9 @@ describe('cutSceneTexts', () => {
   it('is all null for an empty script', () => {
     expect(cutSceneTexts('', ['INT. A - DAY'])).toEqual([null]);
   });
+
+  it('maps a repeated slugline to successive occurrences', () => {
+    const script = ['INT. ROOM - DAY', 'First visit.', '', 'INT. ROOM - DAY', 'Second visit.', ''].join('\n');
+    expect(cutSceneTexts(script, ['INT. ROOM - DAY', 'INT. ROOM - DAY'])).toEqual(['INT. ROOM - DAY\nFirst visit.', 'INT. ROOM - DAY\nSecond visit.']);
+  });
 });
