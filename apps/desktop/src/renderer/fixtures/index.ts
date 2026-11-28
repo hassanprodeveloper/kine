@@ -8,6 +8,7 @@ export const FIXTURES: Record<string, () => Promise<{ default: ComponentType }>>
   'scene-approve-confirm': () => import('./ScenePanelFixture').then((m) => ({ default: m.SceneApproveConfirm })),
   'scene-approved': () => import('./ScenePanelFixture').then((m) => ({ default: m.SceneApproved })),
   'ui-dialog': () => import('../ui/fixtures/DialogFixture'),
+  'ui-toast': () => import('../ui/fixtures/ToastFixture'),
   'home-a-history': () => import('./HomeAHistory'),
   'home-a-empty': () => import('./HomeAEmpty'),
   'canvas-full-pipeline': () => import('./CanvasFullPipeline'),

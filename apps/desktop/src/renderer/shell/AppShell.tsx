@@ -1,5 +1,6 @@
 // The window: title bar, banner slot, left rail + content, status bar (app-shell.md; reference/*.html outer structure).
 import type { ReactNode } from 'react';
+import { ToastHost } from '../ui/ToastHost';
 import { BannerSlot, type BannerSpec } from './Banner';
 import { StatusBar, type StatusBarProps } from './StatusBar';
 import { TitleBar, type TitleBarProps } from './TitleBar';
@@ -24,6 +25,7 @@ export function AppShell({ titleBar, banners = [], left, status, children }: App
         </div>
         <StatusBar {...status} />
       </div>
+      <ToastHost />
     </div>
   );
 }
