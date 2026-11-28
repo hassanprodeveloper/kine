@@ -10,7 +10,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | Preflight | done | handoff drop committed `9cee78e` |
 | A Analysis | done | `docs/redesign/ANALYSIS.md` |
 | B Plan loop | done (approved in cycle 5) | `docs/redesign/PLAN.final.md` |
-| C Implementation S1–S6 | running (S1, resumed) | |
+| C Implementation S1–S6 | running (S1 tasks done; docs-sync + slice verify) | |
 | Report | pending | `docs/redesign/REPORT.md` |
 
 ## Baseline
@@ -30,9 +30,9 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 |---|---|---|---|---|---|
 | S1-T01 | done | B1 | V2 PASS | 8f8a8ac | 1 |
 | S2-T01 | verified PASS, merge held until S1 slice passes | B1 | V1 PASS | 4d7d77a (wt) | 1 |
-| S2-T02 | building (early, owner request; merge after S2-T01) | B1 (worktree) | | | 1 |
+| S2-T02 | verifying (merge after S1 passes and S2-T01) | B1 | V1 | 7e212ea (wt) | 1 |
 | S1-T03 | done | B1 | V1 PASS | 47d8f74 | 1 |
-| S1-T04 | building | B1 (worktree) | | | 1 |
+| S1-T04 | done | B1 | V1 PASS | 533ec39 | 1 |
 | S1-T02 | done | B2 | V1 PASS | 3881161 | 2 |
 
 ## Decisions log
