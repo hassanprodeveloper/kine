@@ -113,11 +113,47 @@ async function approvedProject(): Promise<string> {
   return projectId;
 }
 
-async function openSceneCanvas(): Promise<void> {
+/** Create videos on the first scene: its Shots node appears on the root canvas (W22). Returns the scene id. */
+async function createVideos(projectId: string): Promise<string> {
   const row = page.getByTestId('scene-row').first();
   await expect(row).toBeVisible({ timeout: 30_000 });
   await row.getByRole('button', { name: 'Create videos' }).click();
-  await expect(page.getByTestId('scene-canvas')).toBeVisible();
+  await expect(page.getByTestId('shots-node')).toHaveCount(1);
+  const snap = await call('project.snapshot', {}, `project:${projectId}`, 'query');
+  return (snap.data as { scenes: { id: string }[] }).scenes[0]!.id;
+}
+
+/** One shot made with `shot.create` (the manual form has no design, U24); its card in the Shots node. */
+async function oneShot(projectId: string): Promise<void> {
+  const sceneId = await createVideos(projectId);
+  const made = await call('shot.create', { sceneId, prompt: 'A paper crane lands on the table.', durationSec: 4 }, `project:${projectId}`);
+  expect(made.ok, JSON.stringify(made.error)).toBe(true);
+}
+
+/**
+ * Brings the new Shots node into view: the canvas fits its nodes when it mounts, and panning to a new Shots node is S2-T14,
+ * so the project view is shown again (the store keeps the project; nothing is closed).
+ */
+async function refit(): Promise<void> {
+  type Store = { getState(): { ui: { projectId: string | null } }; setState(f: (s: { ui: object }) => unknown): void };
+  const id = await page.evaluate(() => {
+    const store = (window as unknown as { __kineStore: Store }).__kineStore;
+    const current = store.getState().ui.projectId;
+    store.setState((s) => ({ ui: { ...s.ui, screen: 'home', projectId: null } }));
+    return current;
+  });
+  await expect(page.getByTestId('root-canvas')).toHaveCount(0);
+  await page.evaluate((pid) => {
+    const store = (window as unknown as { __kineStore: Store }).__kineStore;
+    store.setState((s) => ({ ui: { ...s.ui, screen: 'project', projectId: pid } }));
+  }, id);
+  await expect(page.getByTestId('shots-node')).toBeInViewport();
+}
+
+/** Generate on a card (`card.generate`, what the card's Generate runs). */
+async function generate(projectId: string): Promise<void> {
+  const cardId = await page.getByTestId('shots-node').getByTestId('generation-card').getAttribute('data-card-id');
+  expect((await call('card.generate', { cardId }, `project:${projectId}`)).ok).toBe(true);
 }
 
 test.beforeEach(async () => {
@@ -136,20 +172,15 @@ test.afterEach(async () => {
 });
 
 test('Generate: Failed with Retry, then Submitted, Generating with a ticking clock, Ready with a poster; hover plays the muted proxy', async () => {
-  await approvedProject();
-  await openSceneCanvas();
-  const canvas = page.getByTestId('scene-canvas');
-  await canvas.getByLabel('Prompt').fill('A paper crane lands on the table.');
-  await canvas.getByLabel('Duration (seconds)').fill('4');
-  await canvas.getByRole('button', { name: 'Add shot' }).click();
-  const shot = page.getByTestId('shot-card');
-  await expect(shot).toHaveCount(1);
-  const card = shot.getByTestId('generation-card');
+  const projectId = await approvedProject();
+  await oneShot(projectId);
+  const card = page.getByTestId('shots-node').getByTestId('generation-card');
+  await expect(card).toHaveCount(1);
   await expect(card.getByTestId('card-badge')).toHaveText('Not generated');
 
   // A definitive 401 on create: Failed with its reason and a Retry button.
   await scenario({ create: 'fail-401' });
-  await shot.getByRole('button', { name: 'Generate' }).click();
+  await generate(projectId);
   await expect(card).toHaveAttribute('data-state', 'failed', { timeout: 20_000 });
   await expect(card.getByTestId('card-badge')).toHaveText('Failed');
   await expect(card).toHaveClass(/\bk-vcard--failed\b/);
@@ -184,6 +215,8 @@ test('Generate: Failed with Retry, then Submitted, Generating with a ticking clo
   await page.screenshot({ path: SHOT('shot-card-ready.png') });
 
   // Hover for more than 250 ms: the muted proxy plays; leaving stops it.
+  await refit();
+  await expect(card).toHaveAttribute('data-state', 'ready');
   await expect(card.locator('video')).toHaveCount(0);
   await card.hover();
   const video = card.locator('video');
@@ -201,22 +234,19 @@ test('Generate: Failed with Retry, then Submitted, Generating with a ticking clo
   expect(overlay).not.toBeNull();
 });
 
-/** Five ready cards in the open scene canvas, written to the store the way event patches land (one new object per changed id). */
-async function seedReadyCards(n: number): Promise<string[]> {
-  return page.evaluate((count) => {
-    type Store = { getState(): { ui: { sceneId: string | null; projectId: string | null }; entities: Record<string, Record<string, unknown>> }; setState(f: (s: { entities: Record<string, Record<string, unknown>> }) => unknown): void };
+/** Ready cards in the scene's Shots node, written to the store the way event patches land (one new object per changed id). */
+async function seedReadyCards(scene: string, n: number): Promise<string[]> {
+  return page.evaluate(({ scene, count }) => {
+    type Store = { setState(f: (s: { entities: Record<string, Record<string, unknown>> }) => unknown): void };
     const store = (window as unknown as { __kineStore: Store }).__kineStore;
-    const scene = store.getState().ui.sceneId;
-    const nodes: Record<string, unknown> = {};
     const shots: Record<string, unknown> = {};
     const cards: Record<string, unknown> = {};
     const takes: Record<string, unknown> = {};
     const attempts: Record<string, unknown> = {};
     const ids: string[] = [];
     for (let i = 0; i < count; i++) {
-      nodes[`seed-n${i}`] = { id: `seed-n${i}`, type: 'shot', canvas: `scene:${scene}`, x: 360 * i, y: 0, ref_id: `seed-s${i}` };
-      shots[`seed-s${i}`] = { id: `seed-s${i}`, folder_name: `SH0${i + 1}`, prompt_override: 'p', duration_sec: 4 };
-      cards[`seed-c${i}`] = { id: `seed-c${i}`, node_id: `seed-n${i}`, kind: 'shot_video', current_take_id: `seed-t${i}`, selected_take_id: null, take_count: 1 };
+      shots[`seed-s${i}`] = { id: `seed-s${i}`, scene_id: scene, order_key: `z${i}`, folder_name: `SH0${i + 1}`, prompt_override: 'p', duration_sec: 4 };
+      cards[`seed-c${i}`] = { id: `seed-c${i}`, node_id: `seed-n${i}`, kind: 'shot_video', shot_id: `seed-s${i}`, current_take_id: `seed-t${i}`, selected_take_id: null, take_count: 1 };
       takes[`seed-t${i}`] = { id: `seed-t${i}`, card_id: `seed-c${i}`, status: 'ready', output_asset_id: `seed-a${i}` };
       attempts[`seed-at${i}`] = { id: `seed-at${i}`, take_id: `seed-t${i}`, number: 1, state: 'ready' };
       ids.push(`seed-c${i}`);
@@ -224,7 +254,6 @@ async function seedReadyCards(n: number): Promise<string[]> {
     store.setState((s) => ({
       entities: {
         ...s.entities,
-        nodes: { ...s.entities['nodes'], ...nodes },
         shots: { ...s.entities['shots'], ...shots },
         cards: { ...s.entities['cards'], ...cards },
         takes: { ...s.entities['takes'], ...takes },
@@ -232,13 +261,12 @@ async function seedReadyCards(n: number): Promise<string[]> {
       },
     }));
     return ids;
-  }, n);
+  }, { scene, count: n });
 }
 
 test('at most 4 players with 5 hovered cards, and one attempt update re-renders exactly one card', async () => {
-  await approvedProject();
-  await openSceneCanvas();
-  await seedReadyCards(5);
+  const projectId = await approvedProject();
+  await seedReadyCards(await createVideos(projectId), 5);
   const cards = page.getByTestId('generation-card');
   await expect(cards).toHaveCount(5);
   await expect(cards.first()).toHaveAttribute('data-state', 'ready');
@@ -281,19 +309,14 @@ test('at most 4 players with 5 hovered cards, and one attempt update re-renders 
 });
 
 test('Needs check: Resubmit asks to confirm ("This may charge twice"), Cancel backs out, Abandon ends the attempt Failed', async () => {
-  await approvedProject();
-  await openSceneCanvas();
-  const canvas = page.getByTestId('scene-canvas');
-  await canvas.getByLabel('Prompt').fill('A paper crane lands on the table.');
-  await canvas.getByLabel('Duration (seconds)').fill('4');
-  await canvas.getByRole('button', { name: 'Add shot' }).click();
-  const shot = page.getByTestId('shot-card');
-  const card = shot.getByTestId('generation-card');
+  const projectId = await approvedProject();
+  await oneShot(projectId);
+  const card = page.getByTestId('shots-node').getByTestId('generation-card');
   await expect(card).toBeVisible();
 
   // The create call may have reached the provider (socket dropped after send): the attempt is `unknown`, never auto-resubmitted (DL-29).
   await scenario({ create: 'drop-after-send' });
-  await shot.getByRole('button', { name: 'Generate' }).click();
+  await generate(projectId);
   await expect(card).toHaveAttribute('data-state', 'unknown', { timeout: 20_000 });
   await expect(card.getByTestId('card-badge')).toHaveText('Unknown');
   await expect(card.getByTestId('card-note')).toHaveText('Submit not confirmed. Check status.');
@@ -319,9 +342,10 @@ test('Needs check: Resubmit asks to confirm ("This may charge twice"), Cancel ba
 });
 
 test('a card that turns ready under the resting pointer plays on the next pointer move (no fresh enter needed)', async () => {
-  await approvedProject();
-  await openSceneCanvas();
-  await seedReadyCards(1);
+  const projectId = await approvedProject();
+  const scene = await createVideos(projectId);
+  await refit();
+  await seedReadyCards(scene, 1);
   const card = page.locator('[data-card-id="seed-c0"]');
   const setAttempt = (state: string) =>
     page.evaluate((st) => {

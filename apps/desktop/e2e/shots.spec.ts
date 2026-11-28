@@ -81,53 +81,68 @@ test.afterEach(async () => {
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
-test('Create videos opens the shots canvas; a manual shot (prompt, duration) persists across relaunch; Back returns', async () => {
+/** The first scene row's id: the project snapshot lists scenes in `order_key` order, as the Scenes node does. */
+async function firstSceneId(page: Page, projectId: string): Promise<string> {
+  const snap = await call(page, 'project.snapshot', {}, `project:${projectId}`, 'query');
+  return (snap.data as { scenes: { id: string }[] }).scenes[0]!.id;
+}
+
+// W22 (S2-T04b): the Shots node stands on the root canvas and holds the scene's video cards. Shots are made with the
+// `shot.create` command: the old manual "Add shot" form on the scene canvas has no design (U24).
+test('Create videos puts the Shots node on the root canvas; a shot (prompt, duration) shows as its card and persists across relaunch', async () => {
   let page = await launch();
   const projectId = await approvedProject(page);
+  const stream = `project:${projectId}`;
   const row = page.getByTestId('scene-row').first();
   await expect(row).toBeVisible({ timeout: 30_000 });
 
   await row.getByRole('button', { name: 'Create videos' }).click();
-  const canvas = page.getByTestId('scene-canvas');
-  await expect(canvas).toBeVisible();
-  await expect(canvas.getByText('No shots yet')).toBeVisible();
+  const shots = page.getByTestId('shots-node');
+  await expect(shots).toHaveCount(1);
+  await expect(page.getByTestId('root-canvas')).toBeVisible();
+  await expect(page.getByTestId('scene-canvas')).toHaveCount(0);
+  await expect(shots.getByTestId('generation-card')).toHaveCount(0);
   await page.screenshot({ path: SHOT('shots-empty.png') });
 
   // A duration outside the model's range is refused with a readable error and adds nothing.
-  await canvas.getByLabel('Prompt').fill('A paper crane lands on the table.');
-  await canvas.getByLabel('Duration (seconds)').fill('3');
-  await canvas.getByRole('button', { name: 'Add shot' }).click();
-  await expect(canvas.getByRole('alert')).toContainText('4 to 30');
-  await expect(page.getByTestId('shot-card')).toHaveCount(0);
-  await page.screenshot({ path: SHOT('shots-duration-error.png') });
+  const sceneId = await firstSceneId(page, projectId);
+  const refused = await call(page, 'shot.create', { sceneId, prompt: 'A paper crane lands on the table.', durationSec: 3 }, stream);
+  expect(refused.ok).toBe(false);
+  expect(JSON.stringify(refused.error)).toContain('4 to 30');
+  await expect(shots.getByTestId('generation-card')).toHaveCount(0);
 
-  await canvas.getByLabel('Duration (seconds)').fill('4');
-  await canvas.getByRole('button', { name: 'Add shot' }).click();
-  const card = page.getByTestId('shot-card');
+  expect((await call(page, 'shot.create', { sceneId, prompt: 'A paper crane lands on the table.', durationSec: 4 }, stream)).ok).toBe(true);
+  const card = shots.getByTestId('generation-card');
   await expect(card).toHaveCount(1);
   await expect(card).toContainText('SH01');
-  await expect(card.getByLabel('Prompt')).toHaveValue('A paper crane lands on the table.');
-  await expect(card.getByLabel('Duration (seconds)')).toHaveValue('4');
+  await expect(card).toContainText('A paper crane lands on the table.');
+  await expect(card.getByTestId('card-badge')).toHaveText('Not generated');
   await page.screenshot({ path: SHOT('shots-one-shot.png') });
 
-  // Back returns to the root canvas, where the scene's shots node now stands.
-  await canvas.getByRole('button', { name: 'Back' }).click();
-  await expect(page.getByTestId('scenes-node')).toBeVisible();
-  await expect(page.getByTestId('shots-node')).toHaveCount(1);
   // A second Create videos on the same scene reuses its node.
   await page.getByTestId('scene-row').first().getByRole('button', { name: 'Create videos' }).click();
-  await expect(page.getByTestId('shot-card')).toHaveCount(1);
-  await page.getByTestId('scene-canvas').getByRole('button', { name: 'Back' }).click();
-  const snap = await call(page, 'project.snapshot', {}, `project:${projectId}`, 'query');
+  await expect(page.getByTestId('shots-node')).toHaveCount(1);
+  await expect(page.getByTestId('generation-card')).toHaveCount(1);
+  const snap = await call(page, 'project.snapshot', {}, stream, 'query');
   expect((snap.data as { nodes: { type: string }[] }).nodes.filter((n) => n.type === 'shots')).toHaveLength(1);
 
-  // Relaunch keeps the shot.
+  // Relaunch keeps the shot: its card is back in the Shots node, with the stored prompt.
   await app!.close();
   page = await launch();
   expect((await call(page, 'project.open', { id: projectId })).ok).toBe(true);
   await showProject(page, projectId);
-  await page.getByTestId('shots-node').getByRole('button', { name: 'Open shots' }).click();
-  await expect(page.getByTestId('shot-card')).toHaveCount(1, { timeout: 15_000 });
-  await expect(page.getByTestId('shot-card').getByLabel('Prompt')).toHaveValue('A paper crane lands on the table.');
-  await expect(page.getByTestId('shot-card').getByLabel('Duration (seconds)')).toHaveValue('4');
+  const again = page.getByTestId('shots-node').getByTestId('generation-card');
+  await expect(again).toHaveCount(1, { timeout: 15_000 });
+  await expect(again).toContainText('SH01');
+  await expect(again).toContainText('A paper crane lands on the table.');
+  // The stored duration came back with the shot row the card reads.
+  const stored = () =>
+    page.evaluate((scene) => {
+      const store = (window as unknown as { __kineStore: { getState(): { entities: Record<string, Record<string, unknown>> } } }).__kineStore;
+      return Object.values(store.getState().entities['shots'] ?? {})
+        .map((h) => h as { scene_id?: string; duration_sec?: number; prompt_override?: string })
+        .filter((h) => h.scene_id === scene)
+        .map((h) => ({ duration_sec: h.duration_sec, prompt_override: h.prompt_override }));
+    }, sceneId);
+  await expect.poll(stored).toEqual([{ duration_sec: 4, prompt_override: 'A paper crane lands on the table.' }]);
 });

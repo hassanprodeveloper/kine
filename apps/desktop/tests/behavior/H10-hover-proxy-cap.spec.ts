@@ -68,17 +68,21 @@ test('H10 hovering five ready cards plays at most four muted proxies; leaving st
   const row = page.getByTestId('scene-row').first();
   await expect(row).toBeVisible({ timeout: 30_000 });
   await row.getByRole('button', { name: 'Create videos' }).click();
-  await expect(page.getByTestId('scene-canvas')).toBeVisible();
+  await expect(page.getByTestId('shots-node')).toHaveCount(1);
+  const sceneId = await page.evaluate(() => {
+    type Store = { getState(): { entities: Record<string, Record<string, unknown>> } };
+    const nodes = (window as unknown as { __kineStore: Store }).__kineStore.getState().entities['nodes'] ?? {};
+    return (Object.values(nodes).find((n) => (n as { type?: string }).type === 'shots') as { ref_id: string }).ref_id;
+  });
 
-  await page.evaluate(() => {
-    type Store = { getState(): { ui: { sceneId: string | null } }; setState(f: (s: { entities: Record<string, Record<string, unknown>> }) => unknown): void };
+  // Five ready cards in the scene's Shots node (W22), written the way event patches land.
+  await page.evaluate((scene) => {
+    type Store = { setState(f: (s: { entities: Record<string, Record<string, unknown>> }) => unknown): void };
     const store = (window as unknown as { __kineStore: Store }).__kineStore;
-    const scene = store.getState().ui.sceneId;
-    const add: Record<string, Record<string, unknown>> = { nodes: {}, shots: {}, cards: {}, takes: {}, attempts: {} };
+    const add: Record<string, Record<string, unknown>> = { shots: {}, cards: {}, takes: {}, attempts: {} };
     for (let i = 0; i < 5; i++) {
-      add['nodes']![`h-n${i}`] = { id: `h-n${i}`, type: 'shot', canvas: `scene:${scene}`, x: 200 * i, y: 0, ref_id: `h-s${i}` };
-      add['shots']![`h-s${i}`] = { id: `h-s${i}`, folder_name: `SH0${i + 1}`, prompt_override: 'p', duration_sec: 4 };
-      add['cards']![`h-c${i}`] = { id: `h-c${i}`, node_id: `h-n${i}`, kind: 'shot_video', current_take_id: `h-t${i}`, selected_take_id: null, take_count: 1 };
+      add['shots']![`h-s${i}`] = { id: `h-s${i}`, scene_id: scene, order_key: `z${i}`, folder_name: `SH0${i + 1}`, prompt_override: 'p', duration_sec: 4 };
+      add['cards']![`h-c${i}`] = { id: `h-c${i}`, node_id: `h-n${i}`, kind: 'shot_video', shot_id: `h-s${i}`, current_take_id: `h-t${i}`, selected_take_id: null, take_count: 1 };
       add['takes']![`h-t${i}`] = { id: `h-t${i}`, card_id: `h-c${i}`, status: 'ready', output_asset_id: `h-a${i}` };
       add['attempts']![`h-at${i}`] = { id: `h-at${i}`, take_id: `h-t${i}`, number: 1, state: 'ready' };
     }
@@ -87,7 +91,7 @@ test('H10 hovering five ready cards plays at most four muted proxies; leaving st
       for (const [k, rows] of Object.entries(add)) entities[k] = { ...entities[k], ...rows };
       return { entities };
     });
-  });
+  }, sceneId);
 
   const card = (i: number) => page.locator(`.k-vcard[data-card-id="h-c${i}"]`);
   await expect(card(4)).toHaveAttribute('data-state', 'ready');

@@ -89,7 +89,9 @@ test.beforeEach(async () => {
   db.pragma('busy_timeout = 5000');
   const request = { prompt: PROMPT, modelId: 'seedance-2.5', provider: 'byteplus', durationSec: 5, settings: { resolution: '720p', duration: 5, draft: false, referencePath: `${projectRoot}/refs/x.png`, callback: 'https://hooks.example.com/x' }, relPath: REL };
   db.prepare("INSERT INTO node (id,type,canvas,ref_id,idem_key,state,approval,created_at,updated_at) VALUES ('n1','shot',?,?,'shot:x','ready','none',1,1)").run(`scene:${ids.scene}`, ids.shot);
-  db.prepare("INSERT INTO scene (id,order_key,folder_name) VALUES (?,'a','S001_rooftop')").run(ids.scene);
+  // The scene's Shots node on the root canvas holds the card (W22); the card itself still sits on its legacy `shot` node.
+  db.prepare("INSERT INTO node (id,type,canvas,ref_id,idem_key,state,approval,created_at,updated_at) VALUES ('ns','shots','root',?,?,'ready','none',1,1)").run(ids.scene, `shots:${ids.scene}`);
+  db.prepare("INSERT INTO scene (id,order_key,folder_name,shots_node_id) VALUES (?,'a','S001_rooftop','ns')").run(ids.scene);
   db.prepare("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,model_id,settings_json,spec_json,prompt_override) VALUES (?,?,'a','SH01',5,'seedance-2.5','{}','{}',?)").run(ids.shot, ids.scene, PROMPT);
   db.prepare("INSERT INTO asset (id,kind,role,rel_path,state,origin,mime,created_at) VALUES (?,'video','take',?,'ready','generated','video/mp4',1)").run(ids.original, REL);
   db.prepare("INSERT INTO asset (id,kind,role,rel_path,state,origin,parent_asset_id,mime,created_at) VALUES (?,'video','proxy',?,'ready','derived',?,'video/mp4',2)").run(ids.proxy, PROXY_REL, ids.original);
@@ -112,10 +114,9 @@ test.afterEach(async () => {
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
-/** Shows the scene's shots canvas and returns its ready card (the seeded take is the card's current take, 1.31). */
+/** The ready card in the scene's Shots node on the root canvas (the seeded take is the card's current take, 1.31). */
 async function readyCard() {
-  await setUi({ sceneId: ids.scene });
-  const card = page.getByTestId('generation-card');
+  const card = page.getByTestId('shots-node').getByTestId('generation-card');
   await expect(card).toBeVisible();
   await expect(card).toHaveAttribute('data-state', 'ready');
   return card;

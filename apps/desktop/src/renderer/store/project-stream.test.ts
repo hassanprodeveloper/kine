@@ -39,6 +39,10 @@ describe('seedFromSnapshot', () => {
     expect(e['project']![PID]).toMatchObject({ id: PID, name: 'P' });
     expect(e['scenes']).toEqual({});
   });
+  it('keeps the shotsCards map (W22) as its own slice', () => {
+    const e = seedFromSnapshot(parseSnapshot({ ...snap(1), shotsCards: { s1: ['c2', 'c1'] } }));
+    expect(e['shotsCards']).toEqual({ s1: ['c2', 'c1'] });
+  });
 });
 
 describe('connectProjectStream', () => {

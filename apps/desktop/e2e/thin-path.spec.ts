@@ -1,6 +1,6 @@
 // Task 1.36: the slice-1 thin path end to end, driven through the UI (14 §7, PLAN "Full path with fake provider + fake claude").
 // Onboarding (fake claude signed in, key `test-valid`) -> projects home -> paste script -> Approve (double click -> one scenes node)
-// -> scenes extracted by fake claude `extract-5` -> Create videos -> manual shot -> Generate -> Ready with a poster -> hover plays the
+// -> scenes extracted by fake claude `extract-5` -> Create videos (Shots node on the root canvas) -> a shot (`shot.create`) -> Generate -> Ready with a poster -> hover plays the
 // proxy -> Enter opens the overlay. The provider is dropped while the take generates: nothing fails, and it completes after restore.
 // The offline banner is slice 3 (3.10 / 3.22) and the tray is not in slice 1 (B rulings). Crash recovery and unknown submit are
 // covered by recovery.spec.ts (1.33). Needs a KINE_TEST_MODE=1 build (base-URL override, `__kineStore`; Q-1-26).
@@ -133,6 +133,26 @@ async function command(type: string, payload: unknown, stream = 'app'): Promise<
   );
 }
 
+/**
+ * Brings the new Shots node into view: the canvas fits its nodes when it mounts, and panning to a new Shots node is S2-T14,
+ * so the project view is shown again (the store keeps the project; nothing is closed).
+ */
+async function refit(): Promise<void> {
+  type Store = { getState(): { ui: { projectId: string | null } }; setState(f: (s: { ui: object }) => unknown): void };
+  const id = await page.evaluate(() => {
+    const store = (window as unknown as { __kineStore: Store }).__kineStore;
+    const current = store.getState().ui.projectId;
+    store.setState((s) => ({ ui: { ...s.ui, screen: 'home', projectId: null } }));
+    return current;
+  });
+  await expect(page.getByTestId('root-canvas')).toHaveCount(0);
+  await page.evaluate((pid) => {
+    const store = (window as unknown as { __kineStore: Store }).__kineStore;
+    store.setState((s) => ({ ui: { ...s.ui, screen: 'project', projectId: pid } }));
+  }, id);
+  await expect(page.getByTestId('shots-node')).toBeInViewport();
+}
+
 async function query(type: string, stream: string): Promise<ResultEnvelope> {
   const id = testUlid();
   return page.evaluate(
@@ -236,20 +256,18 @@ test('thin path: onboarding to a Ready take, hover preview and overlay, with the
   await expect(scenesNode.getByTestId('scene-row')).toHaveCount(5);
   expect(await scenesNodes()).toBe(1);
 
-  // --- Create videos -> shots canvas -> a manual shot. -------------------------------------------------------------------------
+  // --- Create videos -> the Shots node on the root canvas -> a shot (W22; the manual form has no design, U24). ---------------
   await scenesNode.getByTestId('scene-row').first().getByRole('button', { name: 'Create videos' }).click();
-  const canvas = page.getByTestId('scene-canvas');
-  await expect(canvas).toBeVisible();
-  await canvas.getByLabel('Prompt').fill('A paper crane lands on the table.');
-  await canvas.getByLabel('Duration (seconds)').fill('4');
-  await canvas.getByRole('button', { name: 'Add shot' }).click();
-  const shot = page.getByTestId('shot-card');
-  await expect(shot).toHaveCount(1);
-  const card = shot.getByTestId('generation-card');
+  const shots = page.getByTestId('shots-node');
+  await expect(shots).toHaveCount(1);
+  const sceneId = ((await query('project.snapshot', stream)).data as { scenes: { id: string }[] }).scenes[0]!.id;
+  expect((await command('shot.create', { sceneId, prompt: 'A paper crane lands on the table.', durationSec: 4 }, stream)).ok).toBe(true);
+  const card = shots.getByTestId('generation-card');
+  await expect(card).toHaveCount(1);
   await expect(card.getByTestId('card-badge')).toHaveText('Not generated');
 
   // --- Generate against the fake provider; drop it once the job exists. -------------------------------------------------------
-  await shot.getByRole('button', { name: 'Generate' }).click();
+  expect((await command('card.generate', { cardId: await card.getAttribute('data-card-id') }, stream)).ok).toBe(true);
   await expect(card).toHaveAttribute('data-state', 'generating', { timeout: 20_000 });
   dropProvider();
   // Kine's first poll (~30 s) now reaches a dead server: wait until it has tried, then check nothing failed.
@@ -271,6 +289,8 @@ test('thin path: onboarding to a Ready take, hover preview and overlay, with the
   }
 
   // --- Hover plays the proxy. The pointer is parked first (e2e lesson from 1.31), then moved onto the card. -------------------
+  await refit();
+  await expect(card).toHaveAttribute('data-state', 'ready');
   await page.mouse.move(1, 1);
   await expect(card.locator('video')).toHaveCount(0);
   await card.hover();

@@ -1,6 +1,6 @@
 // Shots node (canvas-nodes.md): one per scene, a k-vstrip of video cards in script order with a k-vlink
 // between cards (link glyph when the card is chained to the previous shot). Footer: approved count, actions.
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Icon } from '../../shell/icons';
 import type { BadgeSpec } from './Badge';
 import { NodeFrame, type NodeViewProps } from './NodeFrame';
@@ -9,6 +9,14 @@ import { VideoCard, type VideoCardProps } from './VideoCard';
 export interface ShotCardSpec extends VideoCardProps {
   /** Chained to the previous shot: the link before this card shows the chain glyph. */
   chained?: boolean;
+}
+
+/** One live card in the strip: the app's own k-vcard (GenerationCard) in place of a fixture VideoCard. */
+export interface ShotsStripItem {
+  key: string;
+  /** Chained to the previous shot: the link before this card shows the chain glyph. */
+  chained?: boolean;
+  card: ReactNode;
 }
 
 export interface ShotsActions {
@@ -25,23 +33,28 @@ export interface ShotsNodeViewProps extends NodeViewProps {
   sub: string;
   badge: BadgeSpec;
   cards: readonly ShotCardSpec[];
+  /** Live cards; when given they fill the strip instead of `cards`. */
+  items?: readonly ShotsStripItem[];
   /** "8 of 8 approved". */
   summary: string;
   /** Absent while the scene is being split (no buttons). */
   actions?: ShotsActions;
   onGenerateDrafts?(): void;
   onFinalize?(): void;
+  /** Node.md: failed red border, interrupted amber border. */
+  frame?: 'failed' | 'interrupted';
 }
 
-export function ShotsNodeView({ title, sub, badge, cards, summary, actions, onGenerateDrafts, onFinalize, ...view }: ShotsNodeViewProps) {
+export function ShotsNodeView({ title, sub, badge, cards, items, summary, actions, onGenerateDrafts, onFinalize, frame, ...view }: ShotsNodeViewProps) {
+  const strip: readonly ShotsStripItem[] = items ?? cards.map(({ chained, ...card }) => ({ key: card.shotId, chained: chained === true, card: <VideoCard {...card} /> }));
   return (
-    <NodeFrame {...view} kind="shots" ports={{ in: true, out: true }} icon="film" title={title} sub={sub} badge={badge}>
+    <NodeFrame {...view} {...(frame === undefined ? {} : { frame })} kind="shots" ports={{ in: true, out: true }} icon="film" title={title} sub={sub} badge={badge}>
       <div style={{ flex: 1 }}>
-        <div className="k-vstrip">
-          {cards.map(({ chained, ...card }, i) => (
-            <Fragment key={card.shotId}>
+        <div className="k-vstrip" data-testid="shots-strip">
+          {strip.map(({ key, chained, card }, i) => (
+            <Fragment key={key}>
               {i > 0 && <span className="k-vlink">{chained === true && <Icon name="link" size={13} />}</span>}
-              <VideoCard {...card} />
+              {card}
             </Fragment>
           ))}
         </div>

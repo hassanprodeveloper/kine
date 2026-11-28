@@ -15,7 +15,7 @@ function install(name: string): boolean {
   w.kine = port;
   // Behavior specs read the recorded commands here.
   w.__kineFixtureCommands = port.commands;
-  kineStore.setState((s) => ({ ui: { ...s.ui, screen: 'project', projectId: LIVE_PROJECT_ID, sceneId: null, overlayTakeId: null } }));
+  kineStore.setState((s) => ({ ui: { ...s.ui, screen: 'project', projectId: LIVE_PROJECT_ID, overlayTakeId: null } }));
   return true;
 }
 

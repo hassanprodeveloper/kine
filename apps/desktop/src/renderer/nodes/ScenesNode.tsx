@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useViewportStore, type Node, type NodeProps } from '@xyflow/react';
 import { getKine } from '../kine';
-import { openScene, useEntity, useKine } from '../store';
+import { useEntity, useKine } from '../store';
 import { Button, IconButton, Input, TextArea } from '../ui';
 import { Badge } from '../canvas/design/Badge';
 import { NodeFrame } from '../canvas/design/NodeFrame';
@@ -441,12 +441,8 @@ export default function ScenesNode({ data, selected }: NodeProps<ScenesFlowNode>
           if (draft?.id === sceneId) setDraft(null);
         })
       }
-      onCreateVideos={(sceneId) =>
-        void run(async () => {
-          await command('scene.createVideos', { sceneId }, stream);
-          openScene(sceneId);
-        })
-      }
+      // The scene's Shots node appears on the root canvas (W22); pan-and-select on a second press is S2-T14.
+      onCreateVideos={(sceneId) => void run(async () => void (await command('scene.createVideos', { sceneId }, stream)))}
       onMove={(sceneId, after) => void run(async () => void (await command('scene.reorder', { id: sceneId, after }, stream)))}
       onApprove={() => void run(async () => void (await command('scenes.approve', { id }, stream)))}
       onRetry={() => void run(async () => void (await command('node.retry', { id }, stream)))}

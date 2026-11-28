@@ -30,12 +30,16 @@ function fakeTimers() {
 }
 
 describe('nodeTypes (Q-1-36, Q-1-46)', () => {
-  it('maps file names to node types, with ShotCardNode -> shot', () => {
+  it('maps file names to node types', () => {
     expect(nodeTypeForFile('../nodes/ScriptNode.tsx')).toBe('script');
     expect(nodeTypeForFile('../nodes/ScenesNode.tsx')).toBe('scenes');
     expect(nodeTypeForFile('../nodes/ShotsNode.tsx')).toBe('shots');
-    expect(nodeTypeForFile('../nodes/ShotCardNode.tsx')).toBe('shot');
     expect(nodeTypeForFile('../nodes/helper.tsx')).toBeUndefined();
+  });
+
+  it('has no `shot` type: shot cards live in the Shots node strip (W22)', () => {
+    expect(nodeTypes).not.toHaveProperty('shot');
+    expect(nodeTypes).toHaveProperty('shots');
   });
 
   it('builds from files and rejects duplicates', () => {

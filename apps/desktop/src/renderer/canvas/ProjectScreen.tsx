@@ -9,10 +9,9 @@ import { Icon } from '../shell/icons';
 import { liveStatusItems } from '../shell/live-status';
 import { Badge, Button, EmptyState } from '../ui';
 import { RootCanvas } from './RootCanvas';
-import { SceneCanvas } from './SceneCanvas';
 import styles from './ProjectScreen.module.css';
 
-// The detail overlay is lazy-loaded (13 §8); the shot card opens it through the store (Q-1-119).
+// The detail overlay is lazy-loaded (13 §8); a shot's video card opens it through the store (Q-1-119).
 const Overlay = lazy(() => import('../overlay/Overlay'));
 
 /** Leaves the project: the engine closes it first; on failure the screen stays and the error is returned. */
@@ -28,7 +27,6 @@ export async function leaveProject(client: Pick<KineClient, 'command'>, projectI
 
 export default function ProjectScreen() {
   const projectId = useKine((s) => s.ui.projectId);
-  const sceneId = useKine((s) => s.ui.sceneId);
   const overlayTakeId = useKine((s) => s.ui.overlayTakeId);
   const name = useKine((s) => (projectId === null ? undefined : (s.entities['project']?.[projectId] as { name?: string } | undefined)?.name));
   const { error, retry } = useProjectStream(projectId);
@@ -62,7 +60,7 @@ export default function ProjectScreen() {
       </div>
     );
   } else {
-    body = sceneId === null ? <RootCanvas projectId={projectId} /> : <SceneCanvas projectId={projectId} sceneId={sceneId} />;
+    body = <RootCanvas projectId={projectId} />;
   }
 
   return (

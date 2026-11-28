@@ -8,15 +8,10 @@ import { PORTS, withPorts } from './live/ports';
 
 type NodeFile = { default?: ComponentType<NodeProps> };
 
-/** File names whose type is not `lowerFirst(<Name>Node)` (13 §4: `ShotCardNode` renders type `shot`). */
-const EXPLICIT: Record<string, string> = { ShotCardNode: 'shot' };
-
 /** `../nodes/ScriptNode.tsx` -> `script`. */
 export function nodeTypeForFile(path: string): string | undefined {
   const base = /([^/]+)\.tsx$/.exec(path)?.[1];
   if (!base?.endsWith('Node')) return undefined;
-  const explicit = EXPLICIT[base];
-  if (explicit !== undefined) return explicit;
   const name = base.slice(0, -'Node'.length);
   return name === '' ? undefined : name.charAt(0).toLowerCase() + name.slice(1);
 }
