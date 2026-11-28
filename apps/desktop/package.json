@@ -9,8 +9,12 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run --passWithNoTests src test",
     "build": "electron-vite build && node scripts/build-native.mjs",
+    "build:package": "electron-vite build",
     "dev": "electron-vite dev",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "package:mac": "CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg zip --${KINE_MAC_ARCH:-x64} --publish never",
+    "package:win": "electron-builder --win nsis --x64 --publish never",
+    "e2e:packaged": "playwright test e2e/packaged.spec.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.0",
