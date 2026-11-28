@@ -42,7 +42,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T05 | done | B2 | V2 PASS | 3ac5d26 ba81cf5 | 2 |
 | S2-T10e | building (Sonnet, amendment 4) | B1 | | | 1 |
 | S2-T06 | attempt 2 FAIL (scene-only message untested); attempt 3 building (Sonnet, last) | B3 | V2 FAIL | 045f940 (wt) | 3 |
-| S2-T07 | verifying attempt 2 | B2 | V2 | c55b6b8 (wt) | 2 |
+| S2-T07 | done | B2 | V2 PASS | 33d598e, 7a229b8 | 2 |
 | S2-T10c | done | B1 | V1 PASS | 1b0cbd7 | 1 |
 | S2-T10d | done | B1 | V1 PASS | 8a11994 | 1 |
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
