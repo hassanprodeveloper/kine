@@ -64,4 +64,19 @@ describe('mapBytePlusError fixtures', () => {
     expect(JSON.stringify(e)).not.toContain(key);
     expect(JSON.stringify(e)).not.toContain('tok.en');
   });
+
+  // Task 1.33 / DL-29 / Q-1-52: errors that arrive on a *poll* (HTTP 200 task body) decide auto-retry via `retryable` + code.
+  it.each([
+    'OutputVideoSensitiveContentDetected',
+    'OutputVideoSensitiveContentDetected.PolicyViolation',
+    'OutputAudioSensitiveContentDetected',
+  ])('poll-time %s is content_rejected and never retryable', (code) => {
+    const e = mapBytePlusError(200, { error: { code, message: 'blocked' } }, 'after_send', 5);
+    expect(e).toMatchObject({ code: 'content_rejected', retryable: false, providerCode: code });
+  });
+
+  it('a poll-time failure with an unmapped code is a retryable provider_error (07 §7 auto-retry class)', () => {
+    expect(mapBytePlusError(200, { error: { code: 'InternalServiceError', message: 'oops' } }, 'after_send')).toMatchObject({ code: 'provider_error', retryable: true });
+    expect(mapBytePlusError(200, { error: { code: 'ServerOverloaded', message: 'busy' } }, 'after_send')).toMatchObject({ code: 'provider_overloaded', retryable: true });
+  });
 });

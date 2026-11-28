@@ -77,6 +77,13 @@ export interface Tracker {
    * reconciler or the user's confirm decides; 1.33 calls this then. Idempotent.
    */
   release(attemptId: string): void;
+  /**
+   * Re-holds the slot of an `unknown` attempt after a restart (07 §5, Q-1-107; the tracker only holds slots it acquired).
+   * Idempotent; false when the attempt, its take request or its model has no limits.
+   */
+  hold(projectId: string, attemptId: string): boolean;
+  /** Puts a `generating` attempt (e.g. one just matched by `attempt.confirmUnknown`) on the wheel, due now, holding its slot. */
+  track(projectId: string, attemptId: string): boolean;
   /** Offline / provider paused (07 §3): the wheel and the queue make no calls. */
   pause(): void;
   resume(): void;
@@ -482,6 +489,34 @@ export function createTracker(deps: TrackerDeps): Tracker {
     return true;
   }
 
+  /** The limiter spec of an attempt's model + resolution, or undefined when it cannot be derived. */
+  function specOf(pt: ProjectTracker, attemptId: string): ReturnType<ProviderLimits> | undefined {
+    const row = pt.project.db.sqlite.prepare(ATTEMPT_SQL).get(attemptId) as AttemptRow | undefined;
+    if (row === undefined || row.model_id === null) return undefined;
+    const facts = requestFacts(row.request_json);
+    const manifest = deps.catalog.get(row.model_id);
+    return facts !== undefined && manifest !== undefined ? limits(manifest, facts.resolution) : undefined;
+  }
+
+  function holdSlot(pt: ProjectTracker, attemptId: string): boolean {
+    if (holds.has(attemptId)) return true;
+    const spec = specOf(pt, attemptId);
+    if (spec === undefined) return false;
+    limiter.hold(spec.slotKey);
+    holds.set(attemptId, { pt, slotKey: spec.slotKey });
+    return true;
+  }
+
+  function track(pt: ProjectTracker, attemptId: string): boolean {
+    if (pt.closed || jobs.has(`${pt.project.id}:${attemptId}`)) return false;
+    holdSlot(pt, attemptId);
+    pt.known.add(attemptId);
+    if (trackJob(pt, attemptId, true)) return true;
+    pt.known.delete(attemptId);
+    releaseHold(attemptId);
+    return false;
+  }
+
   // ------------------------------------------------------------------------------------------------ projects
   function attach(project: OpenProject): void {
     if (projects.has(project.id) || project.readOnly) return;
@@ -563,6 +598,14 @@ export function createTracker(deps: TrackerDeps): Tracker {
       if (pt !== undefined) enqueue(pt, attemptId);
     },
     release: releaseHold,
+    hold(projectId, attemptId) {
+      const pt = projects.get(projectId);
+      return pt !== undefined && !pt.closed && holdSlot(pt, attemptId);
+    },
+    track(projectId, attemptId) {
+      const pt = projects.get(projectId);
+      return pt !== undefined && track(pt, attemptId);
+    },
     pause() {
       paused = true;
       poller.pause();
