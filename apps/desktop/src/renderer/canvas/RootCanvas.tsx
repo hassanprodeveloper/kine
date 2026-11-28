@@ -9,6 +9,9 @@ import { Badge, EmptyState } from '../ui';
 import { nodeTypes } from './nodeTypes';
 import styles from './RootCanvas.module.css';
 
+/** Lower than React Flow's 0.5 so a row of many sheet nodes still fits in view (Q-2-72). */
+export const MIN_ZOOM = 0.1;
+
 /** 13 §8: position commits are debounced. */
 export const POSITION_DEBOUNCE_MS = 300;
 
@@ -119,6 +122,16 @@ export function RootCanvas({ projectId }: { projectId: string }) {
   );
   useEffect(() => committer.flush, [committer]);
 
+  // `fitView` only applies when React Flow initialises, so nodes that arrive later (the sheet and style nodes at y=-560
+  // after an extraction, Q-2-72) would sit off-screen: remount the flow, which fits again, whenever the root node count
+  // grows. Removing or moving nodes never re-fits.
+  const [fitRound, setFitRound] = useState(0);
+  const count = useRef(nodes.length);
+  useEffect(() => {
+    if (nodes.length > count.current && count.current > 0) setFitRound((r) => r + 1);
+    count.current = nodes.length;
+  }, [nodes.length]);
+
   const latest = useRef(nodes);
   useEffect(() => {
     latest.current = nodes;
@@ -153,6 +166,8 @@ export function RootCanvas({ projectId }: { projectId: string }) {
         </div>
       ) : null}
       <ReactFlow
+        key={fitRound}
+        minZoom={MIN_ZOOM}
         className={styles['flow']}
         nodes={nodes}
         nodeTypes={nodeTypes}

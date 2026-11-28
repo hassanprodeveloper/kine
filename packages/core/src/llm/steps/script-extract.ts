@@ -10,7 +10,9 @@ import {
 } from '@kine/schema';
 import { ulid } from 'ulid';
 import { buildFilmMarkdown, orderedScenes, writeFilmContext } from '../../context/film';
+import { extractSubjects, persistSubjects } from '../../domain/extract-subjects';
 import { orderKeysBetween } from '../../domain/order-key';
+import { ensureStyleNode } from '../../domain/style';
 import type { OpenProject } from '../../project/service';
 import { slugify } from '../../storage/slug';
 import type { RunStepCtx, StepRunResult, StepRunner } from '../runner';
@@ -46,7 +48,8 @@ export interface PersistedExtraction {
 }
 
 /**
- * Writes the scene rows (in order, fractional keys, fixed folders) and film.md v1 inside the caller's transaction
+ * Writes the scene rows (in order, fractional keys, fixed folders), the subjects with their sheet nodes, scene links and
+ * dialogue lines, the style node, and film.md v1 inside the caller's transaction
  * (nested calls join it). A scene's
  * null fields stay NULL columns (02: "null = missing"); `missing[]` is derived here, never taken from the model.
  */
@@ -70,6 +73,8 @@ export function persistExtraction(project: OpenProject, out: ScriptExtractOutput
         },
       ]);
     });
+    persistSubjects(tx, { now, emit: (i) => project.events.emit(i) }, extractSubjects(out), scenes.map((scene, i) => ({ id: sceneIds[i]!, scene })));
+    ensureStyleNode(tx, { now, emit: (i) => project.events.emit(i) });
     writeFilmContext(project, buildFilmMarkdown(out), 'llm', now);
   });
   return { sceneIds, sceneMissing: scenes.map(sceneMissing), subjectMissing: out.subjects.map(subjectMissing) };
