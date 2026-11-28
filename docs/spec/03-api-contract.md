@@ -63,6 +63,7 @@ Event = { seq: number, ts: number, type: EventType, entityId: string, data: unkn
 | `asset.updated` | state, mime, dims, duration | ✓ |
 | `llm.run.updated` | step, status, error | ✓ |
 | `autopilot.updated` | scene id, stage, status | ✓ |
+| `settings.updated` (app) | changed keys with their new values (`settings.update`, `onboarding.complete`, `llm.setPath`); never `llm.status`/`tracker.latencyEwma` (own events) | ✓ |
 | `provider.status` (app) | provider, state (`ok`\|`paused`), reason | ✓ |
 | `connectivity.changed` (app) | device online, per-target reachability | ✓ |
 | `app.updateAvailable` (app) | `{version, channel, releaseUrl}` from the public GitHub Releases check (DL-30, task 9.10) | ✓ |
