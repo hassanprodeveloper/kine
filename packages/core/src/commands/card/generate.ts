@@ -2,8 +2,8 @@
 // first attempt (`waiting`), updates the card and stages take.upserted / attempt.updated / card.upserted; the tracker
 // reacts to the committed `attempt.updated` (Q-1-40). The job row is written later, in the submit transaction (07 §8).
 import { CardGeneratePayloadSchema, CardGenerateResultSchema } from '@kine/schema';
-import { ulid } from 'ulid';
 import { kineError } from '../../errors';
+import { createTakes } from '../../domain/generate-takes';
 import { takeRelPath, type TakeKind } from '../../domain/take';
 import { defineCommand } from '../define';
 
@@ -56,38 +56,19 @@ export const command = defineCommand({
       if (manifest.params.some((p) => p.key === 'draft')) settings.draft = kind === 'draft';
       const resolution = String(settings.resolution);
 
-      const max = tx.sqlite.prepare('SELECT COALESCE(MAX(number), 0) AS m FROM take WHERE card_id = ?').get(card.id) as { m: number };
-      const now = ctx.now;
-      const takeIds: string[] = [];
-      const insertTake = tx.sqlite.prepare(
-        'INSERT INTO take (id, card_id, number, variant_index, kind, model_id, provider, request_json, status, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
-      );
-      const insertAttempt = tx.sqlite.prepare(
-        "INSERT INTO attempt (id, take_id, number, trigger, state, created_at) VALUES (?,?,1,'user','waiting',?)",
-      );
       const emitCtx = { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id };
-      for (let i = 0; i < n; i++) {
-        const number = max.m + 1 + i;
-        const takeId = ulid(now);
-        const attemptId = ulid(now);
-        const relPath = takeRelPath({ sceneFolder: shot.scene_folder, shotFolder: shot.folder_name, number, kind, resolution, modelId: manifest.id });
-        const request = { prompt: shot.prompt_override, modelId: manifest.id, provider: manifest.provider, durationSec: shot.duration_sec, settings, relPath };
-        insertTake.run(takeId, card.id, number, i, kind, manifest.id, manifest.provider, JSON.stringify(request), 'waiting', now);
-        insertAttempt.run(attemptId, takeId, now);
-        takeIds.push(takeId);
-        project.events.emit(
-          [
-            { type: 'take.upserted', entityId: takeId, data: { card_id: card.id, number, variant_index: i, kind, parent_take_id: null, model_id: manifest.id, provider: manifest.provider, status: 'waiting', output_asset_id: null, created_at: now, finished_at: null } },
-            { type: 'attempt.updated', entityId: attemptId, data: { take_id: takeId, number: 1, trigger: 'user', state: 'waiting', pause_reason: null, error: null, auto_retry_count: 0, next_retry_at: null, created_at: now, submitted_at: null, finished_at: null } },
-          ],
-          emitCtx,
-        );
-      }
-      const current = takeIds[takeIds.length - 1]!;
-      const takeCount = card.take_count + n;
-      tx.sqlite.prepare('UPDATE card SET current_take_id = ?, take_count = ? WHERE id = ?').run(current, takeCount, card.id);
-      project.events.emit([{ type: 'card.upserted', entityId: card.id, data: { current_take_id: current, take_count: takeCount } }], emitCtx);
-      return { takeIds };
+      return createTakes(tx, project, emitCtx, {
+        card,
+        n,
+        kind,
+        modelId: manifest.id,
+        provider: manifest.provider,
+        now: ctx.now,
+        requestFor: (number) => {
+          const relPath = takeRelPath({ sceneFolder: shot.scene_folder, shotFolder: shot.folder_name, number, kind, resolution, modelId: manifest.id });
+          return { prompt: shot.prompt_override, modelId: manifest.id, provider: manifest.provider, durationSec: shot.duration_sec, settings, relPath };
+        },
+      });
     });
   },
 });

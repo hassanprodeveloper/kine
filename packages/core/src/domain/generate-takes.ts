@@ -1,0 +1,53 @@
+// Shared take creation (Q-2-45): the take + first attempt (`waiting`) rows, their events and the card update, inside the
+// caller's transaction. `card.generate` (shots) and `sheet.generate` (sheets) both call it; the tracker reacts to the
+// committed `attempt.updated` (Q-1-40). The job row is written later, in the submit transaction (07 §8).
+import { ulid } from 'ulid';
+import type { EmitContext } from '../events/log';
+import type { ProjectTx } from '../project/hooks';
+import type { OpenProject } from '../project/service';
+import type { TakeKind } from './take';
+
+export interface CreateTakesInput {
+  card: { id: string; take_count: number };
+  n: number;
+  kind: TakeKind;
+  modelId: string;
+  provider: string;
+  now: number;
+  /** The `request_json` object of take `number` (variant `variantIndex`). */
+  requestFor(number: number, variantIndex: number): unknown;
+}
+
+export function createTakes(
+  tx: ProjectTx,
+  project: Pick<OpenProject, 'events'>,
+  emitCtx: EmitContext,
+  { card, n, kind, modelId, provider, now, requestFor }: CreateTakesInput,
+): { takeIds: string[] } {
+  const max = tx.sqlite.prepare('SELECT COALESCE(MAX(number), 0) AS m FROM take WHERE card_id = ?').get(card.id) as { m: number };
+  const takeIds: string[] = [];
+  const insertTake = tx.sqlite.prepare(
+    'INSERT INTO take (id, card_id, number, variant_index, kind, model_id, provider, request_json, status, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+  );
+  const insertAttempt = tx.sqlite.prepare("INSERT INTO attempt (id, take_id, number, trigger, state, created_at) VALUES (?,?,1,'user','waiting',?)");
+  for (let i = 0; i < n; i++) {
+    const number = max.m + 1 + i;
+    const takeId = ulid(now);
+    const attemptId = ulid(now);
+    insertTake.run(takeId, card.id, number, i, kind, modelId, provider, JSON.stringify(requestFor(number, i)), 'waiting', now);
+    insertAttempt.run(attemptId, takeId, now);
+    takeIds.push(takeId);
+    project.events.emit(
+      [
+        { type: 'take.upserted', entityId: takeId, data: { card_id: card.id, number, variant_index: i, kind, parent_take_id: null, model_id: modelId, provider, status: 'waiting', output_asset_id: null, created_at: now, finished_at: null } },
+        { type: 'attempt.updated', entityId: attemptId, data: { take_id: takeId, number: 1, trigger: 'user', state: 'waiting', pause_reason: null, error: null, auto_retry_count: 0, next_retry_at: null, created_at: now, submitted_at: null, finished_at: null } },
+      ],
+      emitCtx,
+    );
+  }
+  const current = takeIds[takeIds.length - 1]!;
+  const takeCount = card.take_count + n;
+  tx.sqlite.prepare('UPDATE card SET current_take_id = ?, take_count = ? WHERE id = ?').run(current, takeCount, card.id);
+  project.events.emit([{ type: 'card.upserted', entityId: card.id, data: { current_take_id: current, take_count: takeCount } }], emitCtx);
+  return { takeIds };
+}
