@@ -84,14 +84,16 @@ describe('node ports', () => {
       shots: { in: true, out: true },
     });
   });
-  it('render as k-handle in and out handles', () => {
+  it('render invisible edge anchors on the header line; the visible k-handle is the node frame\'s own', () => {
     const html = renderToStaticMarkup(
       <ReactFlowProvider>
         <NodePorts ports={{ in: true, out: true }} />
       </ReactFlowProvider>,
     );
-    expect(html).toMatch(/class="[^"]*k-handle k-handle--in[^"]*"/);
-    expect(html).toMatch(/class="[^"]*k-handle k-handle--out[^"]*"/);
+    expect(html).toContain('data-port="in"');
+    expect(html).toContain('data-port="out"');
+    expect(html).not.toContain('k-handle');
+    expect(html).toMatch(/top:22px[^"]*opacity:0/);
   });
   it('wrap the node types that have ports, and leave the fallback bare', () => {
     expect(nodeTypes['script']?.displayName).toMatch(/^Ported\(/);

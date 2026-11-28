@@ -20,12 +20,18 @@ export const PORTS: Readonly<Record<string, Ports>> = {
   shots: { in: true, out: true },
 };
 
-/** The two handles of a node; not connectable (the pipeline draws the edges, 13 §8 `nodesConnectable` off). */
+/**
+ * Edge anchors on the header centre line, 22 px from the node top (canvas-nodes.md "Layout rules").
+ * The visible port is the node's own `k-handle` inside `.k-node` (canvas/design/NodeFrame); these React Flow handles
+ * are invisible so a port is never drawn twice. Not connectable (13 §8 `nodesConnectable` off).
+ */
+const ANCHOR = { top: 22, opacity: 0, border: 0, minWidth: 0, minHeight: 0, width: 1, height: 1 } as const;
+
 export function NodePorts({ ports }: { ports: Ports }) {
   return (
     <>
-      {ports.in ? <Handle type="target" position={Position.Left} isConnectable={false} className="k-handle k-handle--in" /> : null}
-      {ports.out ? <Handle type="source" position={Position.Right} isConnectable={false} className="k-handle k-handle--out" /> : null}
+      {ports.in ? <Handle type="target" position={Position.Left} isConnectable={false} style={ANCHOR} data-port="in" /> : null}
+      {ports.out ? <Handle type="source" position={Position.Right} isConnectable={false} style={ANCHOR} data-port="out" /> : null}
     </>
   );
 }
