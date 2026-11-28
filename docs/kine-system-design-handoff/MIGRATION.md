@@ -164,6 +164,30 @@ Found while building Home A, the scene panel, the primitives and the canvas comp
 - Sheet generate dialog: the real-person notice lost its warning colour (no warning text class for dialogs). `k-sel` and `k-check` are used on native controls in ways the reference does not show.
 - Unmapped icons in rendered output (nothing drawn): map-pin (location sheets), package (prop sheets), shield-check ("Verified for Seedance"), paperclip (Film node), scissors (Video editor node).
 
+Found while wiring the live canvas, nodes and cards:
+
+- Edges: the engine stores none. They are derived from the pipeline in `canvas-nodes.md` (Idea → Script → Scenes and each Sheet; newest Scenes → each Shots). The Style node gets no edges (no design).
+- C3 conflict: `canvas-nodes.md` says an edge touching a selected node is active; `behavior-and-motion.md` (higher) says leaving. Leaving is built.
+- C4 marquee: drag on empty canvas now selects, and Space held pans. `bundle.css` has no React Flow selection style, so the marquee uses React Flow's default dotted box, not dashed `brand-mark`.
+- Ports: the visible `k-handle` is drawn by the node frame on the 22 px header line. React Flow handles are invisible anchors.
+- Initial `fitView` runs once on mount, so a node created later (e.g. a new sheet) can sit under the title bar until the next fit. This is existing behavior.
+- Script node: the paste/edit editor, version picker (`k-seg`), lock note and busy states have no design (kept, restyled). The Duplicate-as-new-version and Open buttons and the counts chips are not rendered (no feature or data).
+- Scenes node: list approval stays (§6); the row status shows "Has shots" / "No shots"; "Create videos" keeps its wording. Move down and Edit scene are text buttons (arrow-down and pencil have no key). Rows show S01 numbering.
+- Sheet node: the fields form sits above the image. The add-variant menu (Generate with AI / Upload) is not built; the live flow is a name field plus the dashed chip. "Generate" now reads "Generate with AI". Identity Pending, Registering and Failed have no design. lock-open (Unlock) has no key.
+- Shot cards: the badge words follow the design (Submitting, Unknown, Not generated, Generating, Downloading, Failed, Paused, Ready, Waiting); Cancelled and Lost keep the app words. The reference draws Ready grey, but `StatusBadge.md` says green (green used). The reference uses info for Unknown, `states-and-feedback.md` says alert (info used). Elapsed time keeps `00:42`. No reference avatars or quality label (no data). The shot editor under each card has no design. The root Shots node uses the default width, not 828 px (the per-scene canvas stays).
+- Toolbar (`canvas-app-view.html`): the last button is labelled Redo with a refresh glyph and there is no Undo. Zoom step size, outline landing position and minimap clamping are unspecified. Inspector buttons and the Assets/List switches are inert.
+
+Performance (`pnpm e2e:perf`, 500-node seed; budgets are warnings in 13 §10):
+
+| Metric | Before (c549a5e, min zoom 0.5) | Now (min zoom 0.1, C1) |
+|---|---|---|
+| Open | 920 ms | 627–882 ms |
+| Pan rAF p95 | 18.6 ms | 34.8–35.0 ms |
+| Zoom rAF p95 | 18.6 ms | 49.9–66.7 ms |
+| Renders per update | 1 | 1 |
+
+The cost comes from C1's 10 % floor: the first fit (zoom ≈ 0.18) shows every node. With min zoom set back to 0.5, zoom p95 measured 18.4 ms. Cards and nodes render as flat blocks below 40 % (C7); this brought zoom down from 183 ms and pan from 52 ms. Zoom spikes are the 40 % crossing, which re-mounts 378 shot editors. Open item: pan still repaints. Making the React Flow viewport its own compositor layer did not help (tried and reverted).
+
 Conflicts in the handoff tooling (reported, not edited):
 
 - `scripts/lint-tokens.mjs`: `font-family\s*:\s*(?!var\()` and `box-shadow\s*:\s*(?!none|var\()` backtrack over the space, so `font-family: var(--font-mono)` and `box-shadow: none` are false positives. App CSS writes these declarations without the space after the colon.
@@ -186,6 +210,7 @@ Reference literals copied under D3 (`kine-allow: ref <file>`):
 - `home/studio/HowItWorks.tsx`: step titles `font: 600 14px/20px`.
 - `scenes/design/ScenePanel.tsx`: asset names `500 13px/18px`; summary `400 13px/19px`; request bubble and reply card `borderRadius: 12` (no 12px radius token).
 - `fixtures/CanvasNodeSpec.tsx`: spec-sheet text `600 12px/16px`, `400 11px/15px`, `400 11px/14px`, `400 13px/22px`, `fontSize: 12`.
+- `cards/GenerationCard.tsx` (`POSTER_MONO`): `500 13px/16px var(--font-mono)` (canvas-node-spec.html).
 - Fixture data (`fixtures/home-a-data.ts`, `fixtures/canvas-data.ts`): placeholder poster colours and the poster shade.
 - `canvas/design/Inspector.tsx`: take label `font: 500 10px/14px var(--font-mono)` (canvas-app-view.html; no type class).
 - `fixtures/CanvasAppView.tsx`: Canvas/List switch frame `border-radius: 11px` (canvas-app-view.html; no radius token is 11).
@@ -210,7 +235,7 @@ Found while building the canvas app view (`?fixture=canvas-app-view`):
 | 0 | done | Commits 05c247c…f7c6575. `pnpm test` 286 pass; e2e `ui.spec`, `smoke.spec` pass; token lint clean (was 35); motion lint clean (was 1) |
 | 1 | done | Shell regions vs `home-a-empty.png`: title 0.83 %, sidebar 0.21 %, status 0.13 % (`tests/visual/regions.sh`). G4–G8 pass |
 | 2 | fixture UI done (D2) | `home-a-history` 0.27 %, `home-a-empty` 0.29 %. H1, H3, H5, H6, H11–H16 (fixture parts), G2, M7 pass; M1 chip expected-fail (bundle) |
-| 3 | in progress | `canvas-full-pipeline` 0.14 %, `canvas-node-spec` 0.47 %, `canvas-app-view` 0.40 %. C8, C9 (fixture) pass. C3, C7 (fixture), M4 pass. Live React Flow wiring in progress |
+| 3 | done (fixtures + live restyle) | `canvas-full-pipeline` 0.14 %, `canvas-node-spec` 0.47 %, `canvas-app-view` 0.40 %. C1, C3, C4, C7 (live), C8, C9 (fixture), M4 pass. C2, C10 not built; C5, C6, C13 engine-side; C11 conflict; perf open (above) |
 | 4 | fixture UI done | Regions (panel / title / status / dialog): review 0.35/0.93/0.12; confirm 0.09/0.56/0.00/0.71; approved 0.26/0.93/0.12. R2, R3, R4, R6, G1, M8 pass; R1, R5, R7 blocked |
-| 5 | in progress | `ui/*` primitives and dialogs on `k-*` with G1 and M7 passing; onboarding, overlay and settings have no design |
-| 6 | not started | |
+| 5 | partial | `ui/*` primitives and dialogs on `k-*`; G1, M7 pass. Onboarding, overlay, settings, Providers and Skills pages have no design (unchanged CSS Modules over the legacy aliases) |
+| 6 | partial | Light theme renders from tokens (no light reference PNG to diff); accessibility G1, G5 pass; motion lint clean; perf open. `styles/legacy-aliases.css` stays while unmigrated modules read it |
