@@ -480,3 +480,4 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-28 | The `@kine/core` unit suite is POSIX-only (shell-script fake claude, POSIX signals, pid-lock tests). On Windows CI only the media integration tests and the Windows e2e run (Q-1-117). Port the fakes (node `.mjs`, platform-aware signal asserts) and add a Windows core-test job. |
 | PL-29 | Slice-1 offline e2e asserts only "no failure while the fake server is down, completion after restore"; the offline banner assertion is deferred to 3.22 (connectivity monitor 3.10) — 1.36 brief B ruling. |
 | PL-30 | The Windows ffmpeg bundle ships `ffplay.exe`, which Kine never runs; drop it from `provision.sh` (size + LGPL notice surface) — slice-1 verification. |
+| PL-31 | Seedream 5.5 per-reference image limits (count, size, ratio) are not enforced in slice 2 (Q-2-68); add them to the manifest refs limits once verified live. |

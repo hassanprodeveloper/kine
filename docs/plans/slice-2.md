@@ -256,6 +256,13 @@ Open (class C, for `kine-researcher`; recommended default lets the build start):
 - Q-2-65 [C] (`docs/research/2026-11-28/Q-2-65-Q-2-66.md`, https://www.electronjs.org/docs/latest/api/dialog) → `dialog.openFile` in main calls `dialog.showOpenDialog(win, {properties:['openFile'], filters:[{name:'Images', extensions:['png','jpg','jpeg','webp']}]})`, with extensions written without dots. It resolves `{canceled, filePaths}`, and `canceled` or an empty `filePaths` → `{canceled:true}`. The page names no version, so the Electron 45 match is UNVERIFIED; 2.07's e2e uses the test-build stand-in, and the engine re-checks the extension and probes the file anyway. Cost if wrong: low.
 - Q-2-66 [C] (same research file) → the data-URI encoding worker is bundled with the electron-vite `?modulePath` import, documented as "recommended" at /guide/dev (the page shows v5.0.0, so v6 is UNVERIFIED), and started with Node `new Worker(path)`. Whether `worker_threads` runs inside an Electron `utilityProcess` is UNVERIFIED, so 2.12 adds an engine-level test (desktop e2e: encode a fixture through the engine in a `KINE_TEST_MODE` build) proving the worker starts. If the worker cannot start, 2.12 stops with NEEDS_CONTEXT and does not fall back silently (an in-process fallback changes 05 §7 → spec change). Cost if wrong: one task re-plan.
 
+- Q-2-68 [B] (asked by Task 2.05)
+  1. `catalog.models` now lists `seedream-5.5`, so the image-model select in onboarding is enabled. 2.05 owns `apps/desktop/e2e/onboarding-providers.spec.ts` for this one change: it expects value `seedream-5.5` with option text `Seedream 5.5`, and fixes any later step that assumed the select was disabled.
+  2. Recovery for sync providers (04 §3 "Recovery on project open" + 04:78 `downloading --> lost`). A **sync** attempt left in `downloading` has no status call to re-fetch its URL, so it goes to `lost` (Regenerate). A sync attempt left in `submitting` → `unknown` per the existing row; the user resolves it with Resubmit or Abandon, since sync providers have no list to reconcile against. 2.05 owns `core/tracker/recover.ts` for this branch and adds tests.
+  3. The Seedream custom-size limits stay constants in `seedream.ts`, listed in `unverified[]`, and are enforced in the adapter's own validation. Per-reference limits are parked (PL-31).
+  4. b64 images are probed with the existing ffprobe path after save, the same as URL downloads, so asset rows carry dimensions.
+  5. The `classifySubmitFailure` message becomes media-neutral ("may have started this generation").
+  Cost if wrong: low.
 ## Tasks
 
 ### Task 2.01 — Extract subjects
