@@ -2,7 +2,7 @@
 // Fake `claude` CLI for tests (14 §5, Q-1-34, Q-1-49). Not a workspace package.
 // Output is chosen by argv, then by the step id (`title` of --json-schema), from
 //   fixtures/<slice>/<name>/<scenario>.{json,ndjson,txt}   (first slice folder holding <name> wins)
-// scenario = $KINE_FAKE_CLAUDE_SCENARIO (default "ok"). $KINE_FAKE_CLAUDE_LOG: append {argv, cwd, envNames, stdin} per call.
+// scenario = $KINE_FAKE_CLAUDE_SCENARIO (default "ok"); <name>/aliases.json maps a scenario onto another scenario's file. $KINE_FAKE_CLAUDE_LOG: append {argv, cwd, envNames, stdin} per call.
 // argv-keyed calls (--help, auth status) fall back to the "ok" fixture when the scenario has none (Q-1-91).
 // Stream runs (1.21b): `--session-id <id>` records the session under $KINE_FAKE_CLAUDE_STATE (default <tmp>/kine-fake-claude);
 // `--resume <id>` of an unknown session prints the recorded CLI error (08 C-6, exit 1) and resume turns read
@@ -31,6 +31,15 @@ function findFixture(name, scen = scenario) {
     for (const ext of ['json', 'ndjson', 'txt']) {
       const p = join(root, slice, name, `${scen}.${ext}`);
       if (existsSync(p)) return { path: p, ext };
+    }
+    // <name>/aliases.json {"<scenario>": "<scenario>"}: a scenario that reuses another one's file (no duplicated data).
+    const aliasFile = join(root, slice, name, 'aliases.json');
+    if (existsSync(aliasFile)) {
+      const target = JSON.parse(readFileSync(aliasFile, 'utf8'))[scen];
+      if (typeof target === 'string' && target !== scen) {
+        const f = findFixture(name, target);
+        if (f) return f;
+      }
     }
   }
   return null;

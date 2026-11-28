@@ -485,8 +485,16 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
       const post: string[] = parsed.success ? (step.postValidate?.(parsed.data, input) ?? []) : [];
       const issues = parsed.success ? post : issuesOf(parsed.error);
       if (parsed.success && issues.length === 0) {
-        closeRow('succeeded', { result, ...(relPath !== undefined ? { relPath } : {}) });
-        if (!flight.closed) setNode(ctx, req.nodeId, 'done', null);
+        // One transaction: run row, the step's own writes (`onSuccess`, Q-1-111) and node -> ready commit together.
+        // A throw rolls all of it back and reaches the unexpected-throw handler in runStep (run + node `failed`).
+        // A closed project skips the writes: the next open reconciles and the user retries.
+        if (live()) {
+          project.tx((tx) => {
+            closeRow('succeeded', { result, ...(relPath !== undefined ? { relPath } : {}) });
+            step.onSuccess?.(tx, parsed.data, { project, now: finishedAt, input });
+            setNode(ctx, req.nodeId, 'done', null);
+          });
+        } else log.close();
         return { ok: true, runId, output: parsed.data as O, attempts: attempt };
       }
 

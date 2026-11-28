@@ -604,3 +604,51 @@ describe('orphan pids (Q-1-103)', () => {
     expect(() => killOrphanPid(1)).not.toThrow();
   });
 });
+
+describe('step onSuccess hook (Q-1-111)', () => {
+  const withHook = (onSuccess: NonNullable<AnyStep['onSuccess']>): AnyStep => echo({ onSuccess });
+  const kv = () => project.db.sqlite.prepare("SELECT value_json AS v FROM kv WHERE key = 'hooked'").all() as { v: string }[];
+
+  it('runs in the transaction that marks the run succeeded and the node ready', async () => {
+    const seen: { node: string; run: string }[] = [];
+    const r = rig({
+      step: withHook((tx, output, env) => {
+        tx.sqlite.prepare("INSERT INTO kv (key, value_json) VALUES ('hooked', ?)").run(JSON.stringify(output));
+        seen.push({
+          node: (tx.sqlite.prepare('SELECT state FROM node').all() as { state: string }[]).map((x) => x.state).join(','),
+          run: (tx.sqlite.prepare('SELECT status FROM llm_run').get() as { status: string }).status,
+        });
+        expect(env.input).toEqual({ text: 'hi' });
+        expect(env.now).toBe(now);
+      }),
+      backend: { script: [{ kind: 'ok', output: good }] },
+    });
+    const id = node();
+    const readyWhenHookRows: number[] = [];
+    project.events.on('node.upserted', (e) => void (e.data.state === 'ready' && readyWhenHookRows.push(kv().length)));
+    const got = await run(r, id);
+    expect(got).toMatchObject({ ok: true });
+    expect(seen).toEqual([{ node: 'working', run: 'succeeded' }]); // inside: run already marked, node not yet ready
+    expect(nodeRow(id).state).toBe('ready');
+    expect(readyWhenHookRows).toEqual([1]); // the data was committed when `ready` was announced
+  });
+
+  it('a throwing hook rolls everything back: run failed, node failed, no partial writes, no ready event', async () => {
+    const r = rig({
+      step: withHook((tx) => {
+        tx.sqlite.prepare("INSERT INTO kv (key, value_json) VALUES ('hooked', '1')").run();
+        throw new Error('disk full');
+      }),
+      backend: { script: [{ kind: 'ok', output: good }] },
+    });
+    const id = node();
+    const states: unknown[] = [];
+    project.events.on('node.upserted', (e) => void states.push(e.data.state));
+    const got = await run(r, id);
+    expect(got).toMatchObject({ ok: false, outcome: 'failed', error: { code: 'internal', message: 'disk full' } });
+    expect(nodeRow(id).state).toBe('failed');
+    expect(runs()).toMatchObject([{ status: 'failed' }]);
+    expect(kv()).toEqual([]);
+    expect(states).not.toContain('ready');
+  });
+});

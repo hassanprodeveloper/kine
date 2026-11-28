@@ -2,6 +2,8 @@
 // builder, requirements and hints; it never knows which backend runs it and contains no CLI flags or vendor names.
 import * as z from 'zod';
 import type { LlmRequest } from '@kine/schema';
+import type { ProjectTx } from '../../project/hooks';
+import type { OpenProject } from '../../project/service';
 
 /** Per-step timeouts (08 §6 "Process rules"). */
 export const TIMEOUT_TEXT_MS = 180_000;
@@ -28,6 +30,13 @@ export interface StepContext {
   attachments?: LlmRequest['attachments'];
 }
 
+export interface StepSuccessEnv<I> {
+  project: OpenProject;
+  /** Runner clock, ms epoch. */
+  now: number;
+  input: I;
+}
+
 export interface StepDef<I, O> {
   /** e.g. `script.extract`; becomes the output JSON Schema `title` (Q-1-49). */
   id: string;
@@ -44,6 +53,12 @@ export interface StepDef<I, O> {
   timeoutMs?: number;
   /** Extra checks on a schema-valid output. Returns issue texts; empty = ok. Issues trigger the same retry as zod issues. */
   postValidate?(output: O, input: I): string[];
+  /**
+   * Persists a validated output (Q-1-111). Runs inside the one transaction that marks the `llm_run` succeeded and
+   * moves the node to `ready`, so the data and `ready` commit together. Events go through `env.project.events.emit`
+   * (staged in this transaction). A throw rolls everything back and ends the run `failed` (node `failed`).
+   */
+  onSuccess?(tx: ProjectTx, output: O, env: StepSuccessEnv<I>): void;
 }
 
 export interface Step<I, O> extends StepDef<I, O> {

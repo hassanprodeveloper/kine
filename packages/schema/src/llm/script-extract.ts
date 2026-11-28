@@ -1,0 +1,63 @@
+// `script.extract` contract (08 §7 "script.extract fields", S2.4 VERIFIED schema style): every object closed
+// (`additionalProperties: false`), unknown values `null` (`type: ["string", "null"]`), "never invent".
+// `missing[]` is computed in code from the null fields (P10-f, DL-27); a model-supplied `missing` is tolerated
+// (the S2.4 recordings carry one) but never read.
+import * as z from "zod";
+
+export const ScriptExtractInputSchema = z.strictObject({
+  /** The approved script text. */
+  text: z.string(),
+});
+export type ScriptExtractInput = z.infer<typeof ScriptExtractInputSchema>;
+
+const nullableString = z.string().nullable();
+
+export const ExtractedDialogueSchema = z.strictObject({
+  speaker: z.string(),
+  text: z.string(),
+  parenthetical: nullableString,
+});
+
+export const ExtractedSceneSchema = z.strictObject({
+  number: z.number().int(),
+  slugline: nullableString,
+  summary: nullableString,
+  characters: z.array(z.string()),
+  location: nullableString,
+  estDurationSec: z.number().nullable(),
+  dialogue: z.array(ExtractedDialogueSchema),
+  /** Ignored: Kine recomputes it (`sceneMissing`). */
+  missing: z.array(z.string()).optional(),
+});
+export type ExtractedScene = z.infer<typeof ExtractedSceneSchema>;
+
+export const SUBJECT_KINDS = ["character", "prop", "location"] as const;
+
+export const ExtractedSubjectSchema = z.strictObject({
+  kind: z.enum(SUBJECT_KINDS),
+  name: z.string(),
+  role: nullableString,
+  ageRange: nullableString,
+  look: nullableString,
+  personality: nullableString,
+  voiceDescription: nullableString,
+  firstSceneNumber: z.number().int(),
+  /** Ignored: Kine recomputes it (`subjectMissing`). */
+  missing: z.array(z.string()).optional(),
+});
+export type ExtractedSubject = z.infer<typeof ExtractedSubjectSchema>;
+
+export const ScriptExtractOutputSchema = z.strictObject({
+  scenes: z.array(ExtractedSceneSchema),
+  subjects: z.array(ExtractedSubjectSchema),
+});
+export type ScriptExtractOutput = z.infer<typeof ScriptExtractOutputSchema>;
+
+const SCENE_NULLABLE = ["slugline", "summary", "location", "estDurationSec"] as const;
+const SUBJECT_NULLABLE = ["role", "ageRange", "look", "personality", "voiceDescription"] as const;
+
+/** Names of the scene fields that are `null`, in schema order (computed, never taken from the model). */
+export const sceneMissing = (s: ExtractedScene): string[] => SCENE_NULLABLE.filter((f) => s[f] === null);
+
+/** Names of the subject fields that are `null`, in schema order (computed, never taken from the model). */
+export const subjectMissing = (s: ExtractedSubject): string[] => SUBJECT_NULLABLE.filter((f) => s[f] === null);
