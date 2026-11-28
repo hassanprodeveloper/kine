@@ -7,6 +7,8 @@ import { createPortal } from 'react-dom';
 export interface DialogProps {
   title: string;
   onClose(): void;
+  /** Width from the reference when it differs from `.k-dialog`'s (scene-approve-confirm.html: 460). */
+  width?: number;
   children: ReactNode;
 }
 
@@ -19,7 +21,7 @@ function focusables(root: HTMLElement): HTMLElement[] {
   );
 }
 
-export function Dialog({ title, onClose, children }: DialogProps) {
+export function Dialog({ title, onClose, width, children }: DialogProps) {
   const titleId = useId();
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
@@ -61,7 +63,7 @@ export function Dialog({ title, onClose, children }: DialogProps) {
 
   return createPortal(
     <div className="k-scrim" style={{ position: 'fixed', inset: 0, zIndex: 'var(--z-modal)' }}>
-      <div ref={ref} className="k-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
+      <div ref={ref} className="k-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} style={width === undefined ? undefined : { width }}>
         <h2 className="k-dialog__title" id={titleId}>
           {title}
         </h2>
