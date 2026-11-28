@@ -116,3 +116,66 @@ test('known box: first k-node--sheet in canvas-node-spec matches the static fixt
     await server.close();
   }
 });
+
+const MASKED = ['canvas-app-view', 'scene-review', 'scene-approve-confirm', 'scene-approved', 'home-a-history', 'home-a-empty'];
+
+test('masks files exist for exactly the six screens with a .k-tab and match the reference (S2-T10b)', async () => {
+  for (const s of Object.keys(SCREENS)) {
+    const file = path.join(REGIONS_DIR, `${s}.masks.txt`);
+    if (!MASKED.includes(s)) {
+      assert.ok(!fs.existsSync(file), `${s} has no tab strip, so no masks file`);
+      continue;
+    }
+    const written = fs.readFileSync(file, 'utf8');
+    const { tabstrip } = await measure(s, { browser, withMask: true });
+    assert.equal(written, `tabstrip ${tabstrip.join(' ')}\n`, `${s}.masks.txt is current with the reference`);
+  }
+});
+
+test('tab-strip box: canvas-app-view 410 0 340 44, home-a-history 450 0 340 44 (±1 px)', () => {
+  const read = (s) => fs.readFileSync(path.join(REGIONS_DIR, `${s}.masks.txt`), 'utf8').trim().split(' ');
+  const near = (s, want) => {
+    const [name, ...box] = read(s);
+    assert.equal(name, 'tabstrip');
+    box.map(Number).forEach((v, i) => assert.ok(Math.abs(v - want[i]) <= 1, `${s}: ${box} vs ${want}`));
+  };
+  near('canvas-app-view', [410, 0, 340, 44]);
+  near('home-a-history', [450, 0, 340, 44]);
+});
+
+test('regions.sh -m changes a crossing region only inside the box and leaves another region unchanged', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kine-regions-'));
+  const grey = [40, 40, 40, 255];
+  const white = [240, 240, 240, 255];
+  // Patch A (30..39) lies inside the mask box, patch B (60..69) outside it, both in region "cross";
+  // patch C (140..149) lies in region "apart", which the box does not touch.
+  const patch = (x, y) =>
+    (x >= 30 && x < 40 && y >= 30 && y < 40) || (x >= 60 && x < 70 && y >= 60 && y < 70) || (x >= 140 && x < 150 && y >= 40 && y < 50);
+  fs.writeFileSync(path.join(dir, 'ref.png'), PNG.sync.write(png(200, 100, () => grey)));
+  fs.writeFileSync(path.join(dir, 'act.png'), PNG.sync.write(png(200, 100, (x, y) => (patch(x, y) ? white : grey))));
+  fs.writeFileSync(path.join(dir, 'm.masks.txt'), 'tabstrip 28 28 14 14\n');
+  const regions = ['cross 20 20 60 60', 'apart 120 20 60 60'];
+  const run = (tag, extra) => {
+    try {
+      execFileSync('bash', [path.join(HERE, 'regions.sh'), path.join(dir, 'ref.png'), path.join(dir, 'act.png'), tag, ...extra, ...regions], { cwd: dir, stdio: 'pipe' });
+    } catch {
+      // exit 1 above 2 %; the pixels are what this test checks.
+    }
+    const out = (n) => mismatches(path.join(dir, 'out/visual', `${tag}-${n}.diff.png`));
+    return { cross: out('cross'), apart: out('apart') };
+  };
+  const plain = run('plain', []);
+  const masked = run('masked', ['-m', path.join(dir, 'm.masks.txt')]);
+  const inMask = (k) => {
+    const [x, y] = k.split(',').map(Number);
+    return x >= 8 && x < 22 && y >= 8 && y < 22;
+  };
+  assert.ok([...plain.cross].some(inMask), 'unmasked crossing region sees patch A');
+  assert.ok(![...masked.cross].some(inMask), 'masked crossing region has no mismatch inside the box');
+  const outside = (s) => [...s].filter((k) => !inMask(k)).sort();
+  assert.deepEqual(outside(masked.cross), outside(plain.cross), 'outside the box the crossing region is unchanged');
+  assert.ok(outside(plain.cross).length > 0, 'patch B still differs');
+  assert.ok(plain.apart.size > 0, 'patch C differs in the other region');
+  assert.deepEqual([...masked.apart].sort(), [...plain.apart].sort(), 'a region that does not cross the box is unchanged');
+  fs.rmSync(dir, { recursive: true, force: true });
+});

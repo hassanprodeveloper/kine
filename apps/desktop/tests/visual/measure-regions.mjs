@@ -4,7 +4,8 @@
 // routed there. Exits 1 if a stylesheet fails to load or the page background is not the dark `--bg` from
 // `REF/ds/tokens.css`, so an unstyled page never writes boxes.
 // Writes regions/<screen>.txt (`<name> <x> <y> <w> <h>`, the regions.sh argument form) and
-// regions/<screen>.icons.txt (`<region> icon.<i> <x> <y> <w> <h> glyph=<hash>`, every svg.k-icon inside the region).
+// regions/<screen>.icons.txt (`<region> icon.<i> <x> <y> <w> <h> glyph=<hash>`, every svg.k-icon inside the region) and,
+// for screens with a tab strip, regions/<screen>.masks.txt (`tabstrip <x> <y> <w> <h>`: union of the `.k-tab` boxes after the first).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -86,6 +87,18 @@ function collect(classes) {
   return regions;
 }
 
+/** Union box of every `.k-tab` after the first (Home) in the title bar's tab strip; null when the page has no tab strip. Runs in the browser. */
+function collectTabstrip() {
+  const first = document.querySelector('.k-tab');
+  if (!first) return null;
+  const rest = [...first.parentElement.querySelectorAll('.k-tab')].slice(1);
+  if (!rest.length) return null;
+  const rects = rest.map((el) => el.getBoundingClientRect());
+  const x0 = Math.min(...rects.map((r) => r.left)), y0 = Math.min(...rects.map((r) => r.top));
+  const x1 = Math.max(...rects.map((r) => r.right)), y1 = Math.max(...rects.map((r) => r.bottom));
+  return [Math.round(x0), Math.round(y0), Math.round(x1 - x0), Math.round(y1 - y0)];
+}
+
 /** Clips a box to the viewport; null when nothing is left. */
 function clip([x, y, w, h], vw, vh) {
   const x0 = Math.max(0, x), y0 = Math.max(0, y);
@@ -97,7 +110,7 @@ function clip([x, y, w, h], vw, vh) {
  * Measures one reference screen. Throws if a stylesheet fails or the page is not styled.
  * `dsDir` overrides where `ds/kine/*` is routed (tests use it to prove an unstyled page fails).
  */
-export async function measure(screen, { dsDir = path.join(REF_DIR, 'ds'), browser } = {}) {
+export async function measure(screen, { dsDir = path.join(REF_DIR, 'ds'), browser, withMask = false } = {}) {
   const size = SCREENS[screen];
   if (!size) throw new Error(`unknown screen ${screen}`);
   const [vw, vh] = size;
@@ -142,11 +155,18 @@ export async function measure(screen, { dsDir = path.join(REF_DIR, 'ds'), browse
         .filter((ic) => ic.box);
       regions.push({ name: r.name, box, icons });
     }
+    const tab = await page.evaluate(collectTabstrip);
     await page.close();
+    if (withMask) return { regions, tabstrip: tab && clip(tab, vw, vh) };
     return regions;
   } finally {
     if (own) await b.close();
   }
+}
+
+/** `tabstrip <x> <y> <w> <h>`, the box the live-seeded gates mask (PLAN.final §3, Q19). */
+export function formatMasks(tabstrip) {
+  return `tabstrip ${tabstrip.join(' ')}\n`;
 }
 
 export function formatRegions(regions) {
@@ -163,7 +183,10 @@ async function main(argv) {
   const browser = await chromium.launch();
   try {
     for (const s of screens) {
-      const regions = await measure(s, { browser });
+      const { regions, tabstrip } = await measure(s, { browser, withMask: true });
+      const maskFile = path.join(REGIONS_DIR, `${s}.masks.txt`);
+      if (tabstrip) fs.writeFileSync(maskFile, formatMasks(tabstrip));
+      else fs.rmSync(maskFile, { force: true });
       fs.writeFileSync(path.join(REGIONS_DIR, `${s}.txt`), formatRegions(regions));
       fs.writeFileSync(path.join(REGIONS_DIR, `${s}.icons.txt`), formatIcons(regions));
       console.log(`${s}: ${regions.length} regions, ${regions.reduce((n, r) => n + r.icons.length, 0)} icons`);

@@ -44,17 +44,25 @@ is not the dark `--bg` read from `ds/tokens.css`, so an unstyled page never writ
 ```
 node tests/visual/measure-regions.mjs [<screen>...]
 bash tests/visual/regions.sh <ref.png> out/<screen>.png <screen> -f tests/visual/regions/<screen>.txt
+bash tests/visual/regions.sh <ref.png> out/<screen>.png <screen> -m tests/visual/regions/<screen>.masks.txt -f tests/visual/regions/<screen>.txt
 ```
+
+`-m <masks file>` (before `-f` or the region arguments) adds the box of every line of the masks file to every region
+the call runs, as a mask box (below). A full-screen diff runs as the region `"full 0 0 <vw> <vh>"`.
 
 **Masks.** A region may carry mask boxes after its box, in page coordinates as `x,y,w,h`
 (`"k-node--sheet.0 48 725 280 310 63,738,16,16"`, on the command line or on its line in a `-f` file). `crop.mjs` fills
 the part of each mask inside the crop with one flat colour in both crops before `diff.mjs` runs. Only the masks the
-plan allows may be used (PLAN.final §3: Q16 glyph boxes from `*.icons.txt`, and the Q3 footer button), each named with
+plan allows may be used (PLAN.final §3: Q16 glyph boxes from `*.icons.txt`, the Q3 footer button, and, on live-seeded
+runs of the six screens with a title bar, the tab-strip box from `regions/<screen>.masks.txt` via `-m` while Q19 is
+open; static runs stay unmasked), each named with
 its glyph in the task's verification file; the masked region must still be ≤ 2 %.
 
 **Baseline rule.** `docs/redesign/baseline.md` records every static region's percent. A region above 2 % is
 `baseline > 2 %`: the task that names that region must bring it to ≤ 2 %, and no other task may raise it.
 
 **Test.** `FIXTURE_PORT=<port> node --test tests/visual/measure-regions.test.mjs` (from `apps/desktop`; it starts its
-own fixture server on that port): a mask changes the diff only inside its box, an unstyled page fails, and the first
+own fixture server on that port): the masks files are current and the tab-strip boxes are `410 0 340 44`
+(`canvas-app-view`) and `450 0 340 44` (`home-a-history`) (±1 px), `regions.sh -m` changes a crossing region only inside
+the box and leaves another region unchanged, a mask changes the diff only inside its box, an unstyled page fails, and the first
 `k-node--sheet` box of `canvas-node-spec` equals the same element in `?fixture=canvas-node-spec` (±1 px).
