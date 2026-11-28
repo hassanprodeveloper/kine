@@ -40,7 +40,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T04e | verifying (rerun, with hotfix) | B1 | V2 | 7fa6e14 (wt) | 1 |
 | S2-T10 | verify FAIL: live title bar 2.58% (second project tab in the reference); plan gap, needs a mask ruling | B1 | V1 FAIL | 615f9ee (wt) | 1 |
 | S2-T10b | verifying (with the S2-T10 re-judge) | B1 | V1 | 4bbec14 (wt, on hotfix + 615f9ee) | 1 |
-| S2-T16 | verifying (rerun, with hotfix) | B1 | V2 | 16cc87b (wt) | 1 |
+| S2-T16 | verify FAIL (invented Open toggle; pre-approval preview changed; plan gap on live node crops); fix building (Sonnet) + amendment 3 | B2 (fix) | V2 FAIL | 16cc87b (wt) | 2 |
 | S2-T19 | building (Sonnet, on 615f9ee + hotfix) | B2 | | | 2 |
 | S3-T01 | done | B1 | V1 PASS | 60d302e | 1 |
 | S3-T05 | done | B1 | V1 PASS | 7850948 | 1 |
@@ -101,3 +101,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 Owner asked to speed up. The stopped verifications (S2-T04c, S2-T04e, S2-T16) and builders (S2-T19, new S2-T10b, both on Sonnet) restarted without waiting for the hotfix verifier. Every agent cherry-picks `fc86dbf` before launching Electron and runs Electron one run at a time.
 - 2026-11-29 **Hotfix PASS and merged as `0a580ec`** (test-build windows hidden, unfocused, Dock-less; release bundle hard-codes the hide path off). Every branch tip from now on contains it.
 - 2026-11-29 S2-T04c verifier nit: `13-ui.md:83` is stale; handed to S2 docs sync. `onboarding-cli.spec:115` failed once under load and passed alone (flake list).
+- 2026-11-29 S2-T16 FAIL. Fix builder (Sonnet): Open becomes inert (no invented toggle), and today's full pre-approval preview is restored. Build amendment 3 (planner) covers how live-seeded node regions are cropped, Open as a §8 Unspecified row, the preview ruling, and `13-ui.md:80`.
