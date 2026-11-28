@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { getKine } from '../kine';
 import { Badge, Button, TextArea } from '../ui';
-import { Dialog, dialogStyles as d } from './Dialog';
+import { Dialog } from './Dialog';
 
 export interface SheetGenerateDialogViewProps {
   prompt: string;
@@ -18,7 +18,7 @@ export interface SheetGenerateDialogViewProps {
 export function SheetGenerateDialogView(p: SheetGenerateDialogViewProps) {
   return (
     <>
-      <div className={d['body']}>
+      <div className="k-dialog__text">
         {p.modelId !== '' ? <div>{`Model: ${p.modelId}`}</div> : null}
         <TextArea size="lg" aria-label="Sheet prompt" value={p.prompt} disabled={p.loading || p.busy} onChange={(e) => p.onPrompt(e.target.value)} />
         {p.error !== null ? (
@@ -27,8 +27,8 @@ export function SheetGenerateDialogView(p: SheetGenerateDialogViewProps) {
           </div>
         ) : null}
       </div>
-      <div className={d['actions']}>
-        <Button variant="ghost" onClick={p.onCancel}>
+      <div className="k-dialog__actions">
+        <Button variant="secondary" onClick={p.onCancel}>
           Cancel
         </Button>
         <Button variant="primary" disabled={p.loading || p.busy || p.prompt.trim() === ''} onClick={p.onGenerate}>

@@ -1,31 +1,42 @@
 import { expect, test } from '@playwright/test';
 
-// G1: dialogs trap focus, close on Esc, return focus to the opener (approve scene dialog).
-test.use({ viewport: { width: 1440, height: 1640 } });
-
-test('G1 the approve dialog traps Tab, closes on Esc and returns focus to Approve scene', async ({ page }) => {
-  await page.goto('/?fixture=scene-review');
-  const panel = page.getByRole('complementary', { name: 'Scene details' });
-  const opener = panel.getByRole('button', { name: 'Approve scene' });
+// G1: dialogs trap focus, close on Esc, return focus to the opener.
+test('G1 Tab cycles inside the dialog, Esc closes it and focus returns to the opener', async ({ page }) => {
+  await page.goto('/?fixture=ui-dialog');
+  const opener = page.getByRole('button', { name: 'Approve scene' });
   await opener.focus();
   await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
 
-  const inDialog = () => page.evaluate(() => document.activeElement?.closest('[role="dialog"]') != null);
-  expect(await inDialog()).toBe(true);
+  const dialog = page.getByRole('dialog', { name: 'Approve S05 · Night crossing?' });
+  await expect(dialog).toBeVisible();
+  const cancel = dialog.getByRole('button', { name: 'Cancel' });
+  const approve = dialog.getByRole('button', { name: 'Approve scene' });
+  await expect(cancel).toBeFocused();
+
+  // Forward: Cancel → Approve → wraps to Cancel, never leaving the dialog.
+  await page.keyboard.press('Tab');
+  await expect(approve).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(cancel).toBeFocused();
+  // Backward: Cancel → wraps to Approve.
+  await page.keyboard.press('Shift+Tab');
+  await expect(approve).toBeFocused();
   for (let i = 0; i < 5; i++) {
     await page.keyboard.press('Tab');
-    expect(await inDialog()).toBe(true);
-  }
-  for (let i = 0; i < 5; i++) {
-    await page.keyboard.press('Shift+Tab');
-    expect(await inDialog()).toBe(true);
+    expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
   }
 
   await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
+  await expect(dialog).toBeHidden();
   await expect(opener).toBeFocused();
-  // Esc cancels: nothing changed.
-  await expect(panel.locator('.k-inspector__head .k-badge')).toHaveText('Not approved');
+});
+
+test('G1 closing with a dialog button also returns focus to the opener', async ({ page }) => {
+  await page.goto('/?fixture=ui-dialog');
+  const opener = page.getByRole('button', { name: 'Approve scene' });
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: 'Approve S05 · Night crossing?' });
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
 });

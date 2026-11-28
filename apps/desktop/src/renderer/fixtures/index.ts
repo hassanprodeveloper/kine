@@ -7,6 +7,7 @@ export const FIXTURES: Record<string, () => Promise<{ default: ComponentType }>>
   'scene-review': () => import('./ScenePanelFixture').then((m) => ({ default: m.SceneReview })),
   'scene-approve-confirm': () => import('./ScenePanelFixture').then((m) => ({ default: m.SceneApproveConfirm })),
   'scene-approved': () => import('./ScenePanelFixture').then((m) => ({ default: m.SceneApproved })),
+  'ui-dialog': () => import('../ui/fixtures/DialogFixture'),
 };
 
 /** `?fixture=<name>` from the current URL, or null. */

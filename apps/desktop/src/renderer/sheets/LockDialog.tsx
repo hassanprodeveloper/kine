@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { getKine } from '../kine';
 import { Badge, Button } from '../ui';
-import { Dialog, dialogStyles as d } from './Dialog';
+import { Dialog } from './Dialog';
 import type { TakeOption } from './select';
 
 /** 05 §8: shown at registration. */
@@ -28,13 +28,13 @@ export interface LockDialogViewProps {
 export function LockDialogView(p: LockDialogViewProps) {
   return (
     <>
-      <div className={d['body']}>
+      <div className="k-dialog__text">
         {p.takes.length === 0 ? (
           <div>No ready sheet to lock yet. Generate or upload one first.</div>
         ) : (
-          <label>
+          <label className="k-field">
             Take
-            <select className={d['select']} aria-label="Take" value={p.takeId} disabled={p.busy} onChange={(e) => p.onTake(e.target.value)}>
+            <select className="k-sel" aria-label="Take" value={p.takeId} disabled={p.busy} onChange={(e) => p.onTake(e.target.value)}>
               {p.takes.map((t) => (
                 <option key={t.id} value={t.id}>{`Take ${t.number}`}</option>
               ))}
@@ -43,11 +43,11 @@ export function LockDialogView(p: LockDialogViewProps) {
         )}
         {p.canRegister ? (
           <>
-            <label className={d['check']}>
+            <label className="k-check">
               <input type="checkbox" checked={p.register} disabled={p.busy} onChange={(e) => p.onRegister(e.target.checked)} />
               Register for Seedance
             </label>
-            <div className={d['notice']}>{REAL_PERSON_NOTICE}</div>
+            <div className="k-field__help">{REAL_PERSON_NOTICE}</div>
           </>
         ) : null}
         {p.error !== null ? (
@@ -56,8 +56,8 @@ export function LockDialogView(p: LockDialogViewProps) {
           </div>
         ) : null}
       </div>
-      <div className={d['actions']}>
-        <Button variant="ghost" onClick={p.onCancel}>
+      <div className="k-dialog__actions">
+        <Button variant="secondary" onClick={p.onCancel}>
           Cancel
         </Button>
         <Button variant="primary" disabled={p.busy || p.takeId === ''} onClick={p.onLock}>
