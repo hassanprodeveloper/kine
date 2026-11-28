@@ -1,13 +1,15 @@
 // Scenes node (13 §4, 04 §7): the virtualized scene list with edit, add, delete, reorder and Approve list. Order is a
 // fractional key the engine computes (02 §1); this view only names the neighbour a scene goes behind.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { Node, NodeProps } from '@xyflow/react';
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Palette, Pencil, Plus, Trash2 } from 'lucide-react';
 import { getKine } from '../kine';
 import { openScene, useEntity, useKine } from '../store';
-import { Badge, Button, IconButton, Input, Panel, TextArea } from '../ui';
+import { Badge, Button, ICON, IconButton, Input, Panel, TextArea } from '../ui';
 import { toneForState } from '../canvas/nodeTypes';
+import { CHARACTERS_FLAG, useDevFlag } from '../store/dev-flags';
+import { isStyleEmpty, StyleFields, toStyleDraft, type StyleDraft } from './StyleNode';
 import styles from './ScenesNode.module.css';
 
 export interface SceneRow {
@@ -74,7 +76,6 @@ export function parseDuration(text: string): number | null | 'invalid' {
 /** 13 §8 estimate; rows are measured after render. */
 const ROW_ESTIMATE = 112;
 const LIST_HEIGHT = 340;
-const ICON = { size: 16, strokeWidth: 1.5 } as const;
 
 export interface ScenesNodeViewProps {
   state: string | undefined;
@@ -86,6 +87,8 @@ export interface ScenesNodeViewProps {
   error: string | null;
   /** Creates the scene's shots node and opens its canvas; the button stays disabled while no handler is passed. */
   onCreateVideos?: (id: string) => void;
+  /** Slot under a scene row's summary for the per-scene style override (2.04); each slot reads its own scene. */
+  renderStyleOverride?: (sceneId: string) => ReactNode;
   onAdd(after: string | null | undefined): void;
   onEdit(id: string): void;
   onDraft(draft: SceneDraft): void;
@@ -152,6 +155,7 @@ function SceneRowView({ p, scene, index }: RowProps) {
                 Create videos
               </Button>
             </div>
+            {p.renderStyleOverride?.(scene.id)}
           </>
         )}
       </div>
@@ -258,6 +262,67 @@ export function ScenesNodeView(p: ScenesNodeViewProps) {
   );
 }
 
+/**
+ * The per-scene "Style override" entry (DL-15, Q-2-2): behind the unfinished-UI flag; reads only its own scene's
+ * `style_override`, so one `scene.upserted` re-renders one row (Q-1-106).
+ */
+export function SceneStyleOverride({ sceneId }: { sceneId: string }) {
+  const on = useDevFlag(CHARACTERS_FLAG);
+  const projectId = useKine((s) => s.ui.projectId);
+  const override = useEntity<{ style_override?: unknown }, unknown>('scenes', sceneId, (s) => s?.style_override);
+  const [draft, setDraft] = useState<StyleDraft | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!on) return null;
+  const active = override !== null && override !== undefined && !isStyleEmpty(override);
+  const send = async (style: StyleDraft | null): Promise<void> => {
+    if (projectId === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await getKine().command('scene.styleOverride', { sceneId, style }, `project:${projectId}`);
+      setDraft(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (draft === null) {
+    return (
+      <div className={styles['meta']} data-testid="style-override">
+        <Button variant="ghost" onClick={() => setDraft(toStyleDraft(override))}>
+          <Palette {...ICON} />
+          Style override
+        </Button>
+        {active ? <Badge tone="accent">Overrides project style</Badge> : null}
+      </div>
+    );
+  }
+  return (
+    <div className={styles['form']} data-testid="style-override">
+      <div className={styles['hint']}>Replaces the project style for this scene.</div>
+      {error !== null ? (
+        <div role="alert">
+          <Badge tone="danger">{error}</Badge>
+        </div>
+      ) : null}
+      <StyleFields draft={draft} disabled={busy} onChange={setDraft} />
+      <div className={styles['actions']}>
+        <Button variant="primary" disabled={busy} onClick={() => void send(draft)}>
+          Save override
+        </Button>
+        <Button variant="ghost" disabled={busy || !active} onClick={() => void send(null)}>
+          Clear override
+        </Button>
+        <Button variant="ghost" disabled={busy} onClick={() => setDraft(null)}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 type ScenesFlowNode = Node<{ id: string }>;
 
 const toDraft = (s: SceneRow): SceneDraft => ({ id: s.id, slugline: s.slugline ?? '', summary: s.summary ?? '', est: s.est_duration_sec === null ? '' : String(s.est_duration_sec) });
@@ -300,6 +365,7 @@ export default function ScenesNode({ data }: NodeProps<ScenesFlowNode>) {
       draft={draft}
       busy={busy}
       error={error}
+      renderStyleOverride={(sceneId) => <SceneStyleOverride sceneId={sceneId} />}
       onAdd={(after) =>
         void run(async () => {
           const out = await command('scene.create', after === undefined ? {} : { after }, stream);

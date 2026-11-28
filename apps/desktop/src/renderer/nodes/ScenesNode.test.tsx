@@ -1,7 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
-import { moveTarget, missingFields, parseDuration, ScenesNodeView, sortedScenes, type SceneRow, type ScenesNodeViewProps } from './ScenesNode';
+import { describe, expect, it, vi } from 'vitest';
+import { moveTarget, missingFields, parseDuration, SceneStyleOverride, ScenesNodeView, sortedScenes, type SceneRow, type ScenesNodeViewProps } from './ScenesNode';
 import { nodeTypeForFile } from '../canvas/nodeTypes';
+
+// SSR reads the store's initial state: the flag and the scene's override are stubbed at their hooks.
+const stub = vi.hoisted(() => ({ on: false, override: undefined as unknown }));
+vi.mock('../store/dev-flags', () => ({ CHARACTERS_FLAG: 'characters', useDevFlag: () => stub.on }));
+vi.mock('../store', async (orig) => ({ ...(await orig<typeof import('../store')>()), useEntity: () => stub.override }));
 
 const scene = (n: number, over: Partial<SceneRow> = {}): SceneRow => ({
   id: `s${String(n).padStart(4, '0')}`,
@@ -147,5 +152,33 @@ describe('ScenesNode view', () => {
   it('plain text only (12 §1)', () => {
     const out = html({ scenes: [scene(1, { summary: '<img src=x onerror=alert(1)>' })] });
     expect(out).not.toContain('<img');
+  });
+});
+
+describe('ScenesNode style override entry (2.04)', () => {
+  const entry = () => <SceneStyleOverride sceneId="s0001" />;
+
+  it('the view renders the slot per row and nothing without it', () => {
+    const rows = [scene(1), scene(2)];
+    expect(html({ scenes: rows })).not.toContain('slot-');
+    const out = html({ scenes: rows, renderStyleOverride: (id) => <i>{`slot-${id}`}</i> });
+    for (const r of rows) expect(out).toContain(`slot-${r.id}`);
+  });
+
+  it('flag off: no override entry', () => {
+    stub.on = false;
+    expect(renderToStaticMarkup(entry())).toBe('');
+  });
+
+  it('flag on: the Style override entry shows; a set override is marked', () => {
+    stub.on = true;
+    stub.override = null;
+    expect(renderToStaticMarkup(entry())).toContain('Style override');
+    expect(renderToStaticMarkup(entry())).not.toContain('Overrides project style');
+    stub.override = { lens: '85mm' };
+    expect(renderToStaticMarkup(entry())).toContain('Overrides project style');
+    stub.override = { lens: ' ' };
+    expect(renderToStaticMarkup(entry())).not.toContain('Overrides project style');
+    stub.on = false;
   });
 });
