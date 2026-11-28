@@ -12,7 +12,7 @@ export function createKineStore(): StoreApi<KineState> {
     entities: initialEntities(),
     streams: {},
     loaded: { scenes: [] },
-    ui: { screen: 'home' },
+    ui: { screen: 'home', projectId: null },
     app: initialApp(),
     progress: {},
   }));
@@ -31,4 +31,13 @@ export function useEntity<T = unknown, R = T | undefined>(
 
 export function useKine<R>(selector: (s: KineState) => R): R {
   return useStore(kineStore, selector);
+}
+
+/** Open-project navigation (Q-1-89, parent stub). The project stream itself is loaded by the canvas (1.19). */
+export function openProject(projectId: string, store: StoreApi<KineState> = kineStore): void {
+  store.setState((s) => ({ ui: { ...s.ui, screen: 'project', projectId } }));
+}
+
+export function closeProject(store: StoreApi<KineState> = kineStore): void {
+  store.setState((s) => ({ ui: { ...s.ui, screen: 'home', projectId: null } }));
 }

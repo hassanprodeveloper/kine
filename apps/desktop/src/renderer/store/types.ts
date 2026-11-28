@@ -17,7 +17,8 @@ export interface KineState {
   entities: EntityMap;
   streams: Record<string, number>;
   loaded: { scenes: string[] };
-  ui: { screen: Screen };
+  /** `projectId`: the open project (Q-1-89); set by `openProject`, cleared by `closeProject`. */
+  ui: { screen: Screen; projectId: string | null };
   app: AppSlice;
   /** Volatile progress ticks (seq 0), kept apart from entities (13 §7). */
   progress: Record<string, unknown>;
