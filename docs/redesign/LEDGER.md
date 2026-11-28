@@ -35,8 +35,8 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T03 fix | done | B2 | V2 PASS | 7c47381 | 2 |
 | S2-T04a | done | B1 | V1 PASS | e1e5d20 | 1 |
 | S2-T04b | done | B1 | V1 PASS | c80234e | 1 |
-| S2-T04c | verifying (rerun, with hotfix) | B2 | V2 | 96db545 (wt) | 2 |
-| S2-T04d | verified PASS (stacked on 96db545); merge after S2-T04c | B1 | V1 PASS | 848c1a0 (wt) | 1 |
+| S2-T04c | done | B2 | V2 PASS | 0271f3d | 2 |
+| S2-T04d | done | B1 | V1 PASS | ad590e8 | 1 |
 | S2-T04e | verifying (rerun, with hotfix) | B1 | V2 | 7fa6e14 (wt) | 1 |
 | S2-T10 | verify FAIL: live title bar 2.58% (second project tab in the reference); plan gap, needs a mask ruling | B1 | V1 FAIL | 615f9ee (wt) | 1 |
 | S2-T10b | verifying (with the S2-T10 re-judge) | B1 | V1 | 4bbec14 (wt, on hotfix + 615f9ee) | 1 |
@@ -100,3 +100,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 **Build amendment 2 APPROVED** (re-review 2). Live-only tab-strip mask, measured per screen by new task S2-T10b; S2-T11a depends on S2-T10b; owner question Q19 (several open projects). S2-T10 needs no rebuild: S2-T10b re-runs its title-bar diff with the mask. **S2-T10b brief additions** (re-review minors): on Home the check is "Home is active and is the only tab"; the old fixed-box row in §10 is superseded by the review row.
 - 2026-11-29 Owner asked to speed up. The stopped verifications (S2-T04c, S2-T04e, S2-T16) and builders (S2-T19, new S2-T10b, both on Sonnet) restarted without waiting for the hotfix verifier. Every agent cherry-picks `fc86dbf` before launching Electron and runs Electron one run at a time.
 - 2026-11-29 **Hotfix PASS and merged as `0a580ec`** (test-build windows hidden, unfocused, Dock-less; release bundle hard-codes the hide path off). Every branch tip from now on contains it.
+- 2026-11-29 S2-T04c verifier nit: `13-ui.md:83` is stale; handed to S2 docs sync. `onboarding-cli.spec:115` failed once under load and passed alone (flake list).
