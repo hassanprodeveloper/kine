@@ -1,0 +1,246 @@
+// scene.create|update|delete|reorder and scenes.approve (Task 1.23): fractional keys, fixed folders, 04 §7 lock rules.
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { ulid } from 'ulid';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { commandSchemas, LOCAL_DESKTOP_CLIENT_ID, type Envelope } from '@kine/schema';
+import appDbModule from '../../app/app-db.module';
+import catalogModule from '../../catalog.module';
+import { createEngine, type Engine } from '../../engine';
+import type { HostPorts, Timers, Transport } from '../../host/ports';
+import { defineModule } from '../../modules';
+import projectModule from '../../project/project.module';
+import type { OpenProject, ProjectService } from '../../project/service';
+import { orderKeysBetween } from '../../domain/order-key';
+import { discoverCommands } from '../registry';
+
+type Result = Extract<Envelope, { kind: 'result' }>;
+const migrations = resolve(__dirname, '../../../../../migrations');
+let dir: string;
+const engines: Engine[] = [];
+beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'kine-scene-'))));
+afterEach(async () => {
+  for (const e of engines.splice(0)) await e.stop();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+interface Rig {
+  projectId: string;
+  open: OpenProject;
+  call(type: string, payload: unknown): Promise<Result>;
+  ok<T>(type: string, payload: unknown): Promise<T>;
+  query<T>(type: string, payload: unknown): Promise<T>;
+}
+
+async function boot(name = 'Gen'): Promise<Rig> {
+  const listeners = new Set<(m: unknown) => void>();
+  const sent: Envelope[] = [];
+  const transport: Transport = {
+    onMessage: (cb) => (listeners.add(cb), () => listeners.delete(cb)),
+    post: (m) => void sent.push(m as Envelope),
+    onReset: () => () => undefined,
+  };
+  const timers: Timers = { setTimeout: () => ({}), clearTimeout: () => undefined };
+  const host = { process: { spawn: () => Promise.reject(new Error('no')) }, clock: { now: () => 5000 }, timers, transport } as unknown as HostPorts;
+  let projects!: ProjectService;
+  const probe = defineModule({ id: 'probe', dependsOn: ['project'], init: (c) => void (projects = c.get('projects')) });
+  const engine = await createEngine({
+    paths: { userData: join(dir, 'ud'), projectsRoot: join(dir, 'projects'), resources: dir, temp: dir, migrations },
+    host,
+    boot: { devFlags: [], testMode: true },
+    modules: [appDbModule, catalogModule, projectModule, probe],
+  });
+  engines.push(engine);
+  const send = (m: unknown): void => listeners.forEach((cb) => cb(m));
+  const call = async (kind: 'command' | 'query', type: string, payload: unknown, stream: string): Promise<Result> => {
+    const id = ulid();
+    send({ kind, id, clientId: LOCAL_DESKTOP_CLIENT_ID, stream, type, payload, ...(kind === 'command' ? { sentAt: 1 } : {}) });
+    for (let i = 0; i < 100; i++) {
+      const r = sent.find((m): m is Result => m.kind === 'result' && m.id === id);
+      if (r) return r;
+      await new Promise((res) => setTimeout(res, 2));
+    }
+    throw new Error(`no result for ${type}`);
+  };
+  const created = (await call('command', 'project.create', { name }, 'app') as Extract<Result, { ok: true }>).data as { id: string };
+  await call('command', 'project.open', { id: created.id }, 'app');
+  const open = projects.current(created.id)!;
+  const stream = `project:${created.id}`;
+  return {
+    projectId: created.id,
+    open,
+    call: (type, payload) => call('command', type, payload, stream),
+    async query<T>(type: string, payload: unknown) {
+      const r = await call('query', type, payload, stream);
+      if (!r.ok) throw new Error(`${type} failed: ${r.error.code}`);
+      return r.data as T;
+    },
+    async ok<T>(type: string, payload: unknown) {
+      const r = await call('command', type, payload, stream);
+      if (!r.ok) throw new Error(`${type} failed: ${r.error.code} ${r.error.message}`);
+      return r.data as T;
+    },
+  };
+}
+
+
+const rows = (r: Rig, sql: string, ...args: unknown[]) => r.open.db.sqlite.prepare(sql).all(...args) as Record<string, unknown>[];
+const code = (r: Result) => (r.ok ? 'ok' : r.error.code);
+
+/** A ready scenes node with `n` scenes written the way extraction writes them (fractional keys, fixed folders). */
+function seed(r: Rig, n: number, opts: { approval?: string; state?: string } = {}): { nodeId: string; ids: string[] } {
+  const sql = r.open.db.sqlite;
+  const nodeId = ulid();
+  sql
+    .prepare(
+      `INSERT INTO node (id, type, canvas, ref_id, idem_key, state, approval, x, y, created_at, updated_at)
+       VALUES (?, 'scenes', 'root', NULL, 'scenes:seed', ?, ?, 600, 0, 1, 1)`,
+    )
+    .run(nodeId, opts.state ?? 'ready', opts.approval ?? 'none');
+  const keys = orderKeysBetween(null, null, n);
+  const ids: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const id = ulid();
+    ids.push(id);
+    sql
+      .prepare('INSERT INTO scene (id, order_key, folder_name, slugline, summary, est_duration_sec) VALUES (?,?,?,?,?,?)')
+      .run(id, keys[i], `S${String(i + 1).padStart(3, '0')}_room`, `INT. ROOM ${i + 1}`, `Summary ${i + 1}`, 30);
+  }
+  return { nodeId, ids };
+}
+const order = (r: Rig): string[] => rows(r, 'SELECT id FROM scene ORDER BY order_key').map((x) => x['id'] as string);
+const eventTypes = (r: Rig): string[] => rows(r, 'SELECT type FROM event ORDER BY seq').map((x) => x['type'] as string);
+
+describe('scene commands', () => {
+  it('are registered on the project stream with schemas', () => {
+    for (const t of ['scene.create', 'scene.update', 'scene.delete', 'scene.reorder', 'scenes.approve']) {
+      expect(discoverCommands().get(t)?.stream).toBe('project');
+      expect(commandSchemas[t]).toBeDefined();
+    }
+  });
+
+  it('create inserts at the end, the front and after a scene with one new row each', async () => {
+    const r = await boot();
+    const { ids } = seed(r, 2);
+    const before = rows(r, 'SELECT id, order_key FROM scene');
+    const end = (await r.ok<{ id: string }>('scene.create', { slugline: 'EXT. YARD' })).id;
+    const front = (await r.ok<{ id: string }>('scene.create', { after: null })).id;
+    const mid = (await r.ok<{ id: string }>('scene.create', { after: ids[0] })).id;
+    expect(order(r)).toEqual([front, ids[0], mid, ids[1], end]);
+    // The old rows' keys never change (02 §1: an insert writes one row).
+    for (const b of before) expect(rows(r, 'SELECT order_key FROM scene WHERE id = ?', b['id'])[0]!['order_key']).toBe(b['order_key']);
+    const row = rows(r, 'SELECT * FROM scene WHERE id = ?', front)[0]!;
+    expect(row).toMatchObject({ slugline: null, summary: null, est_duration_sec: null, shots_node_id: null });
+    expect(eventTypes(r).filter((t) => t === 'scene.upserted')).toHaveLength(3);
+  });
+
+  it('create gives each scene a unique fixed folder name', async () => {
+    const r = await boot();
+    seed(r, 2);
+    const a = (await r.ok<{ id: string }>('scene.create', { slugline: 'INT. KITCHEN - DAY' })).id;
+    const b = (await r.ok<{ id: string }>('scene.create', {})).id;
+    const folder = (id: string) => rows(r, 'SELECT folder_name FROM scene WHERE id = ?', id)[0]!['folder_name'];
+    expect(folder(a)).toBe('S003_kitchen-day');
+    expect(folder(b)).toBe('S004_scene');
+    await r.ok('scene.delete', { id: a });
+    const c = (await r.ok<{ id: string }>('scene.create', {})).id;
+    expect(folder(c)).toBe('S005_scene');
+  });
+
+  it('create and update reject an unknown neighbour or id', async () => {
+    const r = await boot();
+    seed(r, 1);
+    expect(code(await r.call('scene.create', { after: ulid() }))).toBe('invalid_request');
+    expect(code(await r.call('scene.update', { id: ulid(), slugline: 'x' }))).toBe('invalid_request');
+    expect(code(await r.call('scene.delete', { id: ulid() }))).toBe('invalid_request');
+    expect(code(await r.call('scene.reorder', { id: ulid(), after: null }))).toBe('invalid_request');
+  });
+
+  it('update changes only the given fields, blank text becomes missing, the folder stays', async () => {
+    const r = await boot();
+    const { ids } = seed(r, 1);
+    await r.ok('scene.update', { id: ids[0], slugline: 'INT. NEW PLACE', estDurationSec: 90 });
+    expect(rows(r, 'SELECT * FROM scene')[0]).toMatchObject({ slugline: 'INT. NEW PLACE', summary: 'Summary 1', est_duration_sec: 90, folder_name: 'S001_room' });
+    await r.ok('scene.update', { id: ids[0], summary: '   ', estDurationSec: null });
+    expect(rows(r, 'SELECT * FROM scene')[0]).toMatchObject({ slugline: 'INT. NEW PLACE', summary: null, est_duration_sec: null, folder_name: 'S001_room' });
+    const upserts = rows(r, "SELECT payload_json FROM event WHERE type = 'scene.upserted'").map((e) => JSON.parse(e['payload_json'] as string));
+    expect(upserts.at(-1)).toEqual({ summary: null, est_duration_sec: null });
+  });
+
+  it('after the shots node exists only slugline and summary change (04 §7)', async () => {
+    const r = await boot();
+    const { ids } = seed(r, 1);
+    r.open.db.sqlite.prepare('UPDATE scene SET shots_node_id = ? WHERE id = ?').run(ulid(), ids[0]);
+    expect(code(await r.call('scene.update', { id: ids[0], estDurationSec: 5 }))).toBe('locked');
+    expect(rows(r, 'SELECT est_duration_sec FROM scene')[0]!['est_duration_sec']).toBe(30);
+    await r.ok('scene.update', { id: ids[0], slugline: 'INT. RENAMED', summary: 'New summary' });
+    expect(rows(r, 'SELECT slugline, folder_name FROM scene')[0]).toEqual({ slugline: 'INT. RENAMED', folder_name: 'S001_room' });
+    expect(code(await r.call('scene.delete', { id: ids[0] }))).toBe('locked');
+    expect(rows(r, 'SELECT id FROM scene')).toHaveLength(1);
+  });
+
+  it('delete removes the row and announces it', async () => {
+    const r = await boot();
+    const { ids } = seed(r, 3);
+    await r.ok('scene.delete', { id: ids[1] });
+    expect(order(r)).toEqual([ids[0], ids[2]]);
+    expect(eventTypes(r)).toContain('scene.removed');
+  });
+
+  it('reorder writes one row, keeps the folder and announces the new key', async () => {
+    const r = await boot();
+    const { ids } = seed(r, 4);
+    const before = new Map(rows(r, 'SELECT id, order_key, folder_name FROM scene').map((x) => [x['id'] as string, x]));
+    const out = await r.ok<{ orderKey: string }>('scene.reorder', { id: ids[0], after: ids[2] });
+    expect(order(r)).toEqual([ids[1], ids[2], ids[0], ids[3]]);
+    for (const row of rows(r, 'SELECT id, order_key, folder_name FROM scene')) {
+      const old = before.get(row['id'] as string)!;
+      expect(row['folder_name']).toBe(old['folder_name']);
+      if (row['id'] !== ids[0]) expect(row['order_key']).toBe(old['order_key']);
+      else expect(row['order_key']).toBe(out.orderKey);
+    }
+    await r.ok('scene.reorder', { id: ids[3], after: null });
+    expect(order(r)[0]).toBe(ids[3]);
+    await r.ok('scene.reorder', { id: ids[3], after: ids[0] });
+    expect(order(r)).toEqual([ids[1], ids[2], ids[0], ids[3]]);
+    const last = rows(r, "SELECT payload_json FROM event WHERE type = 'scene.reordered'").map((e) => JSON.parse(e['payload_json'] as string));
+    expect(last).toHaveLength(3);
+    expect(last.at(-1)).toEqual({ order_key: rows(r, 'SELECT order_key FROM scene WHERE id = ?', ids[3])[0]!['order_key'] });
+  });
+
+  it('reorder after itself, or onto its own place, is a no-op that answers its key', async () => {
+    const r = await boot();
+    const { ids } = seed(r, 3);
+    const key = rows(r, 'SELECT order_key FROM scene WHERE id = ?', ids[1])[0]!['order_key'];
+    expect((await r.ok<{ orderKey: string }>('scene.reorder', { id: ids[1], after: ids[1] })).orderKey).toBe(key);
+    expect((await r.ok<{ orderKey: string }>('scene.reorder', { id: ids[1], after: ids[0] })).orderKey).toBe(key);
+    expect(order(r)).toEqual(ids);
+    expect(eventTypes(r)).not.toContain('scene.reordered');
+  });
+
+  it('scenes.approve approves the node once, then answers existing', async () => {
+    const r = await boot();
+    const { nodeId } = seed(r, 2);
+    expect(await r.ok('scenes.approve', { id: nodeId })).toEqual({ id: nodeId, existing: false });
+    expect(rows(r, 'SELECT approval FROM node WHERE id = ?', nodeId)[0]!['approval']).toBe('approved');
+    expect(await r.ok('scenes.approve', { id: nodeId })).toEqual({ id: nodeId, existing: true });
+    expect(rows(r, "SELECT payload_json FROM event WHERE type = 'node.upserted' AND entity_id = ?", nodeId)).toHaveLength(1);
+  });
+
+  it('scenes.approve needs a ready scenes node', async () => {
+    const r = await boot();
+    const { nodeId } = seed(r, 1, { state: 'failed' });
+    expect(code(await r.call('scenes.approve', { id: nodeId }))).toBe('invalid_request');
+    expect(code(await r.call('scenes.approve', { id: ulid() }))).toBe('invalid_request');
+  });
+
+  it('a scene can still be edited after the list is approved, until its shots node exists', async () => {
+    const r = await boot();
+    const { nodeId, ids } = seed(r, 2);
+    await r.ok('scenes.approve', { id: nodeId });
+    await r.ok('scene.update', { id: ids[0], estDurationSec: 12 });
+    await r.ok('scene.reorder', { id: ids[1], after: null });
+    expect(order(r)).toEqual([ids[1], ids[0]]);
+  });
+});

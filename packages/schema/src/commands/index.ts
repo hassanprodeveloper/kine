@@ -9,3 +9,4 @@ export * from "./canvas";
 export * from "./script";
 export * from "./node";
 export * from "./attempt";
+export * from "./scene";

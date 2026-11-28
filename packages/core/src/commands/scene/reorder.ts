@@ -1,0 +1,41 @@
+// scene.reorder (03 §3, 02 §1 "Ordering"): moves one scene behind `after` (`null` = the front) by writing a single new
+// fractional `order_key`; no other row changes. A move onto the scene's own place changes and announces nothing.
+import { SceneReorderPayloadSchema, SceneReorderResultSchema } from '@kine/schema';
+import { orderKeyBetween } from '../../domain/order-key';
+import { kineError } from '../../errors';
+import { defineCommand } from '../define';
+import { openUnlockedProject } from '../script/paste';
+
+export const command = defineCommand({
+  type: 'scene.reorder',
+  payload: SceneReorderPayloadSchema,
+  result: SceneReorderResultSchema,
+  stream: 'project',
+  handle(ctx, { id, after }) {
+    const open = openUnlockedProject(ctx);
+    return open.tx((tx) => {
+      const all = tx.sqlite.prepare('SELECT id, order_key AS k FROM scene ORDER BY order_key, id').all() as { id: string; k: string }[];
+      const me = all.find((s) => s.id === id);
+      if (me === undefined) throw kineError('invalid_request', `unknown scene ${id}`, { at: ctx.now });
+      if (after === id) return { id, orderKey: me.k };
+      const others = all.filter((s) => s.id !== id);
+      let lo: string | null = null;
+      let hi: string | null = others[0]?.k ?? null;
+      if (after !== null) {
+        const at = others.findIndex((s) => s.id === after);
+        if (at < 0) throw kineError('invalid_request', `unknown scene ${after}`, { at: ctx.now });
+        lo = others[at]!.k;
+        hi = others[at + 1]?.k ?? null;
+      }
+      // Already between its new neighbours: the order is right, keep the key.
+      if ((lo === null || lo < me.k) && (hi === null || me.k < hi)) return { id, orderKey: me.k };
+      const orderKey = orderKeyBetween(lo, hi);
+      tx.sqlite.prepare('UPDATE scene SET order_key = ? WHERE id = ?').run(orderKey, id);
+      open.events.emit([{ type: 'scene.reordered', entityId: id, data: { order_key: orderKey } }], {
+        ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
+        clientId: ctx.client.id,
+      });
+      return { id, orderKey };
+    });
+  },
+});

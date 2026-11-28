@@ -1,0 +1,26 @@
+// scene.delete (03 §3, 04 §7): a scene whose shots node exists is `locked` (its work hangs off that node).
+import { SceneDeletePayloadSchema, SceneDeleteResultSchema } from '@kine/schema';
+import { kineError } from '../../errors';
+import { defineCommand } from '../define';
+import { openUnlockedProject } from '../script/paste';
+
+export const command = defineCommand({
+  type: 'scene.delete',
+  payload: SceneDeletePayloadSchema,
+  result: SceneDeleteResultSchema,
+  stream: 'project',
+  handle(ctx, { id }) {
+    const open = openUnlockedProject(ctx);
+    return open.tx((tx) => {
+      const row = tx.sqlite.prepare('SELECT shots_node_id AS s FROM scene WHERE id = ?').get(id) as { s: string | null } | undefined;
+      if (row === undefined) throw kineError('invalid_request', `unknown scene ${id}`, { at: ctx.now });
+      if (row.s !== null) throw kineError('locked', 'the scene has a shots node and cannot be deleted', { at: ctx.now });
+      tx.sqlite.prepare('DELETE FROM scene WHERE id = ?').run(id);
+      open.events.emit([{ type: 'scene.removed', entityId: id, data: {} }], {
+        ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
+        clientId: ctx.client.id,
+      });
+      return { id };
+    });
+  },
+});
