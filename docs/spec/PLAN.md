@@ -473,3 +473,5 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-23 | Engine diagnostics: modules (tracker, downloader, journal) keep local scrubbed error counters; add an `EngineContext.diagnose` / logger port with 12 §5 redaction (Q-1-82) and route them there. |
 | PL-24 | Release CI rebuilds FFmpeg from source per mac job (slow); add a cache step once the cache action version is researched (kine-researcher). |
 | PL-25 | Release builds accept Chromium's `--remote-debugging-port` switch (fuses don't cover it; 12 §4 silent). Consider a main-process check rejecting `remote-debugging-*` switches in packaged builds (spec change). |
+| PL-26 | `scene.approved_at` (02) has no spec text saying what sets it; `scenes.approve` approves the node only (04 §7). Decide whether per-scene approval exists (spec change) — found in 1.23 review. |
+| PL-27 | Scene folder numbers: `scene.create` uses max(living)+1, so deleting the highest scene reuses its number while its folder may still exist on disk (10 §3). Track a high-water mark — found in 1.23 review. |
