@@ -323,6 +323,8 @@ Phase 2 build rulings (parent, 2026-11-28):
 
 - Q-1-107 [B] (review of 1.27; 07 silent) Status-call 4xx: only a **404 on a single GET** (task not found) is fatal (`failed`, `provider_error`); 401/403/other 4xx and any list-call 4xx are retryable with the 07 §7 backoff until `expiresAt` (a key problem must not fail running, billed jobs; provider pause is 3.11). `unknown`/thrown-submit attempts **keep their slot** until reconciled or confirmed (07 §5) — release on terminal only; 1.33 implements the release on confirm/reconcile. `downloading` resume after a failed `succeeded` flush is 1.33's (Q-1-105). Cost if wrong: low.
 
+- Q-1-108 [B] (asked by Task 1.21b; amends Q-1-103 (3)) A recorded orphan PID may have been reused by the OS. → Kill only after an identity check: posix `ps -p <pid> -o args=` (argv array, no shell) must contain the run's `--session-id` UUID (Kine generates it, 08 §4); win32: no kill (mark the run `interrupted` only; identity check UNVERIFIED there). Cost if wrong: an orphan `claude` may run until its own exit on Windows.
+
 Parent rulings on former open questions (2026-11-28):
 
 - Q-1-4 [B] (1.10, 1.13, 1.15b; PL-6) `shell.openExternal` allow-list = `https:` only, exact host match, only hosts the slice-1 UI links to, each taken from a spec URL: `code.claude.com` (08 sources, install docs), `claude.ai` (08 §2 install script URL), `docs.byteplus.com` (05/06 sources), `console.byteplus.com` only if a spec URL uses it (none in 05/06 today → omitted), `github.com`. Source: parent 2026-11-28. Cost if wrong: one list.
