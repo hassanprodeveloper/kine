@@ -1,0 +1,5 @@
+{
+  "source": "docs, UNVERIFIED (the rights-missing error code is not stated anywhere readable, 05 §8; code assumed)",
+  "status": 403,
+  "body": { "error": { "code": "AccessDenied", "message": "Advanced Creation Rights are required." } }
+}

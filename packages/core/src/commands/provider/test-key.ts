@@ -1,7 +1,8 @@
 import { ProviderTestKeyPayloadSchema, ProviderTestKeyResultSchema } from '@kine/schema';
 import { kineError } from '../../errors';
 import { BYTEPLUS_PROVIDER } from '../../providers/byteplus/errors';
-import { defineCommand } from '../define';
+import { defineCommand, type HandlerCtx } from '../define';
+import type { CredentialsRepo } from '../../app/credentials';
 
 // 13 §2 step 3: a free `GET /models` with the saved key. Key stays inside the vault + client; the result and
 // the `provider.status` event carry only status/reason (Q-1-28).
@@ -15,6 +16,7 @@ export const command = defineCommand({
     const scope = { scope: 'provider' as const, provider: p.provider, at: ctx.now };
     if (p.provider !== BYTEPLUS_PROVIDER) throw kineError('invalid_request', `Unknown provider "${p.provider}"`, scope);
     const repo = engine.get('credentials');
+    if (p.kind === 'access_key') return testAccessKey(ctx, repo, scope);
     if (repo.get(p.provider, 'api_key') === null) throw kineError('auth_invalid', 'No API key is saved for this provider', scope);
 
     const client = engine.get('byteplus');
@@ -60,3 +62,28 @@ export const command = defineCommand({
     return { status, testedAt: ctx.now };
   },
 });
+
+/**
+ * Q-2-53: the AK/SK pair is tested against the asset-library control plane (`ListAssetGroups`), not the data plane.
+ * A 401/403 is a result (`invalid` + `reason`), not an error, so the UI can show it; the status is written to both rows.
+ * No `provider.status` event: that one tracks the data-plane key (the renderer reads these rows from `app.snapshot`).
+ */
+async function testAccessKey(
+  ctx: HandlerCtx,
+  repo: CredentialsRepo,
+  scope: { scope: 'provider'; provider: string; at: number },
+): Promise<{ status: 'valid' | 'invalid'; testedAt: number; reason?: 'auth_invalid' | 'permission_denied' }> {
+  const { engine } = ctx;
+  const noPair = () => repo.get(BYTEPLUS_PROVIDER, 'access_key') === null || repo.get(BYTEPLUS_PROVIDER, 'secret_key') === null;
+  if (noPair()) throw kineError('auth_invalid', 'Save both the Access Key and the Secret Key first', scope);
+  const result = await engine.get('byteplusControlPlane').testAccess();
+  if (result.status === 'no_key') throw kineError('auth_invalid', 'Save both the Access Key and the Secret Key first', scope);
+  const status = result.status;
+  engine.get('appDb').sqlite.transaction(() => {
+    // A key may have been removed while the request was in flight: do not record a status for a pair that is gone.
+    if (noPair()) throw kineError('invalid_request', 'No key saved', scope);
+    repo.setStatus(BYTEPLUS_PROVIDER, 'access_key', status, ctx.now);
+    repo.setStatus(BYTEPLUS_PROVIDER, 'secret_key', status, ctx.now);
+  })();
+  return result.status === 'invalid' ? { status, testedAt: ctx.now, reason: result.code } : { status, testedAt: ctx.now };
+}

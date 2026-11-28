@@ -1,10 +1,11 @@
 // Wizard step 3: providers and API keys (13 §2, 12 §2). Paste a key, Test it, see only the last 4.
 import type { KineClient } from '@kine/schema/client';
 import { Check, KeyRound, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { getKine } from '../kine';
 import { useKine } from '../store';
 import { Badge, Button, Input, Panel, type BadgeTone } from '../ui';
+import { BytePlusAssetLibrary } from './BytePlusAssetLibrary';
 import { detectPlatform, type CliPlatform } from './CliStep';
 import styles from './OnboardingScreen.module.css';
 import wizard from './WizardSteps.module.css';
@@ -41,6 +42,8 @@ export interface ProvidersStepViewProps {
   platform: CliPlatform;
   /** Whether LLM steps are on (step 2 not skipped); carried on the root as `data-llm`. */
   llmEnabled?: boolean;
+  /** Optional section under the BytePlus row (the asset library, 13 §2 step 3). */
+  assetLibrary?: ReactNode;
   onDraft?(v: string): void;
   onTest?(): void;
   onRemove?(): void;
@@ -97,6 +100,7 @@ export function ProvidersStepView(p: ProvidersStepViewProps) {
               </p>
             ) : null}
           </div>
+          {p.assetLibrary}
         </div>
         {COMING_LATER.map((name) => (
           <div key={name} className={`${wizard['providerRow']} ${wizard['disabled']}`} data-provider={name.toLowerCase()} aria-disabled="true">
@@ -207,6 +211,7 @@ export function ProvidersStep({ client, platform, llmEnabled, onDone }: Provider
       error={error}
       platform={platform ?? detectPlatform()}
       {...(llmEnabled !== undefined ? { llmEnabled } : {})}
+      assetLibrary={<BytePlusAssetLibrary client={c} />}
       onDraft={setDraft}
       onTest={() => void test()}
       onRemove={() => void remove()}

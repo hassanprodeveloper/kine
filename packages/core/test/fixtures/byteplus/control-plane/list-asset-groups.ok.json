@@ -1,0 +1,5 @@
+{
+  "source": "docs, UNVERIFIED (response envelope not observed; the client only checks for a 2xx)",
+  "status": 200,
+  "body": { "Result": {} }
+}

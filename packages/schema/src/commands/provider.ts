@@ -13,8 +13,17 @@ export const ProviderSaveKeyPayloadSchema = z.strictObject({
 /** Never echoes the key: `last4` only, null for keys shorter than 12 characters (Q-1-76). */
 export const ProviderSaveKeyResultSchema = z.strictObject({ last4: z.string().nullable(), status: z.literal("untested") });
 
-export const ProviderTestKeyPayloadSchema = z.strictObject({ provider: z.string().min(1) });
-export const ProviderTestKeyResultSchema = z.strictObject({ status: CredentialStatusSchema, testedAt: z.number() });
+/** `kind` omitted = `api_key` (slice-1 callers unchanged); `access_key` tests the AK/SK pair against the asset-library control plane (Q-2-53). */
+export const ProviderTestKeyPayloadSchema = z.strictObject({
+  provider: z.string().min(1),
+  kind: z.enum(["api_key", "access_key"]).optional(),
+});
+/** `reason` (access_key tests only, Q-2-70): 401 -> `auth_invalid`, 403 -> `permission_denied` (09 §9). */
+export const ProviderTestKeyResultSchema = z.strictObject({
+  status: CredentialStatusSchema,
+  testedAt: z.number(),
+  reason: z.enum(["auth_invalid", "permission_denied"]).optional(),
+});
 
 export const ProviderRemoveKeyPayloadSchema = z.strictObject({ provider: z.string().min(1), kind: SecretKindSchema });
 export const ProviderRemoveKeyResultSchema = z.strictObject({});

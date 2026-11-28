@@ -10,9 +10,12 @@ import { EventLog } from '../../events/log';
 import { MemoryEventStore } from '../../events/memory-store';
 import type { EngineContext } from '../../modules';
 import { createBytePlusClient } from '../../providers/byteplus/client';
+import { createControlPlaneClient } from '../../providers/byteplus/control-plane';
 import { command } from './test-key';
 
 const KEY = 'placeholder-key-do-not-leak-1234';
+const AK = 'AK-placeholder-0001';
+const SK = 'SK-placeholder-0002';
 const NOW = 1_700_000_000_000;
 
 let dir: string;
@@ -29,6 +32,10 @@ function ctx(): Parameters<typeof command.handle>[0] {
   });
   const services: Record<string, unknown> = {
     byteplus: client,
+    byteplusControlPlane: createControlPlaneClient({
+      secrets: { get: async (p, k) => (repo.get(p, k) === null ? null : k === 'access_key' ? AK : SK) },
+      dispatcher: agent,
+    }),
     credentials: repo,
     appEvents: log,
     appDb: db,
@@ -123,5 +130,71 @@ describe('provider.testKey', () => {
       kine: { code: 'invalid_request', message: 'No key saved' },
     });
     expect(seen).toEqual([]);
+  });
+});
+
+describe('provider.testKey kind: access_key (Q-2-53)', () => {
+  const control = () => agent.get('https://ark.ap-southeast-1.byteplusapi.com').intercept({ path: /^\/\?Action=ListAssetGroups&Version=2024-01-01$/, method: 'POST' });
+  const access = { provider: 'byteplus', kind: 'access_key' as const };
+  beforeEach(() => {
+    repo.save('byteplus', 'access_key', Buffer.from('a'), 'ak01');
+    repo.save('byteplus', 'secret_key', Buffer.from('s'), 'sk02');
+  });
+
+  it('2xx -> valid, status + tested_at stored on both rows, api_key row untouched, no provider.status event', async () => {
+    control().reply(200, { Result: {} });
+    expect(await command.handle(ctx(), access)).toEqual({ status: 'valid', testedAt: NOW });
+    expect(repo.get('byteplus', 'access_key')).toMatchObject({ status: 'valid', testedAt: NOW });
+    expect(repo.get('byteplus', 'secret_key')).toMatchObject({ status: 'valid', testedAt: NOW });
+    expect(repo.get('byteplus', 'api_key')).toMatchObject({ status: 'untested', testedAt: null });
+    expect(seen).toEqual([]);
+  });
+
+  it('403 -> invalid with reason permission_denied on both rows', async () => {
+    control().reply(403, { error: { code: 'AccessDenied', message: 'm' } });
+    expect(await command.handle(ctx(), access)).toEqual({ status: 'invalid', testedAt: NOW, reason: 'permission_denied' });
+    expect(repo.get('byteplus', 'access_key')?.status).toBe('invalid');
+    expect(repo.get('byteplus', 'secret_key')?.status).toBe('invalid');
+  });
+
+  it('401 -> invalid with reason auth_invalid', async () => {
+    control().reply(401, { error: { code: 'AuthenticationError', message: 'm' } });
+    expect(await command.handle(ctx(), access)).toMatchObject({ status: 'invalid', reason: 'auth_invalid' });
+  });
+
+  it('either key missing -> auth_invalid without any request', async () => {
+    repo.remove('byteplus', 'secret_key');
+    await expect(command.handle(ctx(), access)).rejects.toMatchObject({ kine: { code: 'auth_invalid' } });
+    repo.save('byteplus', 'secret_key', Buffer.from('s'), 'sk02');
+    repo.remove('byteplus', 'access_key');
+    await expect(command.handle(ctx(), access)).rejects.toMatchObject({ kine: { code: 'auth_invalid' } });
+  });
+
+  it('transport and server failures throw and leave the status untouched', async () => {
+    control().reply(500, { error: { code: 'InternalError', message: 'm' } });
+    await expect(command.handle(ctx(), access)).rejects.toMatchObject({ kine: { code: 'provider_error' } });
+    control().replyWithError(new errors.ConnectTimeoutError());
+    await expect(command.handle(ctx(), access)).rejects.toMatchObject({ kine: { code: 'timeout' } });
+    expect(repo.get('byteplus', 'access_key')).toMatchObject({ status: 'untested', testedAt: null });
+  });
+
+  it('a key removed while the test is in flight -> invalid_request, nothing stored', async () => {
+    control().reply(200, () => {
+      repo.remove('byteplus', 'secret_key');
+      return { Result: {} };
+    });
+    await expect(command.handle(ctx(), access)).rejects.toMatchObject({ kine: { code: 'invalid_request' } });
+    expect(repo.get('byteplus', 'access_key')?.status).toBe('untested');
+  });
+
+  it('never leaks AK/SK into results, events or stored rows', async () => {
+    control().reply(200, { Result: {} });
+    const out = await command.handle(ctx(), access);
+    expect(JSON.stringify([out, seen, repo.list()])).not.toMatch(/placeholder/);
+  });
+
+  it('kind api_key and an omitted kind behave as before', async () => {
+    models().reply(200, { data: [] });
+    expect((await command.handle(ctx(), { provider: 'byteplus', kind: 'api_key' })).status).toBe('valid');
   });
 });
