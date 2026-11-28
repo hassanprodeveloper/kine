@@ -26,13 +26,44 @@ function Ghost({ index }: { index: number }) {
   );
 }
 
+/** Every node, edge and stage label of the pipeline at 100% canvas coordinates (shared with canvas-app-view). */
+export function PipelineNodes({ selected, lod }: { selected: NodeId | null; lod: boolean }) {
+  const view = (id: NodeId) => ({ id, position: POS[id], selected: id === selected, lod });
+  return (
+    <>
+      <EdgeLayer width={3600} height={1500}>
+        {EDGES.map((e) => (
+          <Edge key={e.id} id={e.id} from={e.from} to={e.to} active={e.active === true || e.source === selected} dashed={e.dashed === true} />
+        ))}
+      </EdgeLayer>
+      <IdeaNode {...view('idea')} {...IDEA} />
+      <ScriptNodeView {...view('script')} {...SCRIPT} />
+      {SHEETS.map(({ key, ...s }) => (
+        <SheetNodeView key={key} {...view(key)} {...s} />
+      ))}
+      <Ghost index={0} />
+      <ScenesNodeView {...view('scenes')} {...SCENES} />
+      {SHOTS.map(({ key, ...s }) => (
+        <ShotsNodeView key={key} {...view(key)} {...s} />
+      ))}
+      <Ghost index={1} />
+      <FilmNodeView {...view('film')} {...FILM} />
+      <EditorNodeView {...view('editor')} />
+      {STAGES.map((s) => (
+        <StageLabel key={s.label} x={s.x} y={s.y}>
+          {s.label}
+        </StageLabel>
+      ))}
+    </>
+  );
+}
+
 export default function CanvasFullPipeline() {
   const params = new URLSearchParams(window.location.search);
   const zoomParam = Number(params.get('zoom') ?? '1');
   const zoom = Number.isFinite(zoomParam) && zoomParam > 0 ? zoomParam : 1;
   const lod = zoom < LOD_ZOOM;
   const selected = params.get('selected') as NodeId | null;
-  const view = (id: NodeId) => ({ id, position: POS[id], selected: id === selected, lod });
   return (
     <div
       data-theme="dark"
@@ -43,29 +74,7 @@ export default function CanvasFullPipeline() {
           data-viewport=""
           style={{ position: 'absolute', left: 60, top: 80, ...(zoom === 1 ? {} : { transform: `scale(${zoom})`, transformOrigin: '0 0' }) }}
         >
-          <EdgeLayer width={3600} height={1500}>
-            {EDGES.map((e) => (
-              <Edge key={e.id} id={e.id} from={e.from} to={e.to} active={e.active === true || e.source === selected} dashed={e.dashed === true} />
-            ))}
-          </EdgeLayer>
-          <IdeaNode {...view('idea')} {...IDEA} />
-          <ScriptNodeView {...view('script')} {...SCRIPT} />
-          {SHEETS.map(({ key, ...s }) => (
-            <SheetNodeView key={key} {...view(key)} {...s} />
-          ))}
-          <Ghost index={0} />
-          <ScenesNodeView {...view('scenes')} {...SCENES} />
-          {SHOTS.map(({ key, ...s }) => (
-            <ShotsNodeView key={key} {...view(key)} {...s} />
-          ))}
-          <Ghost index={1} />
-          <FilmNodeView {...view('film')} {...FILM} />
-          <EditorNodeView {...view('editor')} />
-          {STAGES.map((s) => (
-            <StageLabel key={s.label} x={s.x} y={s.y}>
-              {s.label}
-            </StageLabel>
-          ))}
+          <PipelineNodes selected={selected} lod={lod} />
         </div>
       </div>
     </div>

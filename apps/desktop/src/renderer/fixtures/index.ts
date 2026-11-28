@@ -12,6 +12,7 @@ export const FIXTURES: Record<string, () => Promise<{ default: ComponentType }>>
   'home-a-empty': () => import('./HomeAEmpty'),
   'canvas-full-pipeline': () => import('./CanvasFullPipeline'),
   'canvas-node-spec': () => import('./CanvasNodeSpec'),
+  'canvas-app-view': () => import('./CanvasAppView'),
 };
 
 /** `?fixture=<name>` from the current URL, or null. */
