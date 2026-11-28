@@ -77,7 +77,10 @@ jobs:
       - name: ffmpeg integration tests
         if: ${{ hashFiles('tooling/ffmpeg/provision.sh') != '' }}
         env:
-          KINE_FFMPEG_DIR: ${{ github.workspace }}/apps/desktop/resources/ffmpeg/${{ matrix.platform }}
+          WORKSPACE: ${{ github.workspace }}
         run: |
+          # provision.sh reads KINE_FFMPEG_DIR as the *source* bundle: keep it unset here (mac builds
+          # from source, win downloads the pinned zip), then point the tests at the provisioned dir.
+          unset KINE_FFMPEG_DIR
           bash tooling/ffmpeg/provision.sh ${{ matrix.platform }}
-          pnpm --filter @kine/core test
+          KINE_FFMPEG_DIR="$WORKSPACE/apps/desktop/resources/ffmpeg/${{ matrix.platform }}" pnpm --filter @kine/core test
