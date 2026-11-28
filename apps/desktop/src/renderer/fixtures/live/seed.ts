@@ -4,11 +4,14 @@
 import type { ProjectSnapshot, ScriptVersionEntry } from '@kine/schema';
 import { POS, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
 import { SCENE_REVIEW } from '../scene-data';
+import type { Selection } from '../../store';
 
 export interface LiveSeed {
   snapshot: ProjectSnapshot;
   /** The `script.versions` answer. */
   scriptVersions: ScriptVersionEntry[];
+  /** The project screen's selection at start (it opens the matching right slot). */
+  selection?: Selection;
 }
 
 const T = 1_700_000_000_000;
@@ -125,7 +128,8 @@ if (SHOTS.length !== SHOT_KEYS.length) throw new Error('live seed: SHOTS and SHO
 /** Seeds by fixture name; the scene seed puts the scene-review scene (S05) into the Scenes node. */
 export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'canvas-full-pipeline': { snapshot: pipelineSnapshot('The Last Ferry'), scriptVersions },
-  'canvas-app-view': { snapshot: pipelineSnapshot('The Last Ferry'), scriptVersions },
+  // The reference selects a shot in S02, so the inspector frame is open (its content comes in S4).
+  'canvas-app-view': { snapshot: pipelineSnapshot('The Last Ferry'), scriptVersions, selection: { kind: 'node', id: ulid(41) } },
   'scene-review': {
     snapshot: pipelineSnapshot('The Last Ferry', { index: 4, slugline: SCENE_REVIEW.slugline, summary: SCENE_REVIEW.summary }),
     scriptVersions,

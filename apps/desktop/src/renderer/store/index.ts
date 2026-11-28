@@ -1,18 +1,18 @@
 import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { applyFrame, applyReset, initialApp, initialEntities } from './apply-frame';
-import type { KineState } from './types';
+import type { KineState, RightPanel, Selection } from './types';
 
 export { applyFrame, applyReset };
 export { connectStore, loadAppSnapshot, screenFor } from './app-snapshot';
-export type { KineState, Screen } from './types';
+export type { KineState, RightPanel, Screen, Selection } from './types';
 
 export function createKineStore(): StoreApi<KineState> {
   return createStore<KineState>(() => ({
     entities: initialEntities(),
     streams: {},
     loaded: { scenes: [] },
-    ui: { screen: 'home', projectId: null, overlayTakeId: null },
+    ui: { screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null },
     app: initialApp(),
     progress: {},
   }));
@@ -35,11 +35,11 @@ export function useKine<R>(selector: (s: KineState) => R): R {
 
 /** Open-project navigation (Q-1-89, parent stub). The project stream itself is loaded by the canvas (1.19). */
 export function openProject(projectId: string, store: StoreApi<KineState> = kineStore): void {
-  store.setState((s) => ({ ui: { ...s.ui, screen: 'project', projectId, overlayTakeId: null } }));
+  store.setState((s) => ({ ui: { ...s.ui, screen: 'project', projectId, overlayTakeId: null, selection: null, rightPanel: null } }));
 }
 
 export function closeProject(store: StoreApi<KineState> = kineStore): void {
-  store.setState((s) => ({ ui: { ...s.ui, screen: 'home', projectId: null, overlayTakeId: null } }));
+  store.setState((s) => ({ ui: { ...s.ui, screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null } }));
 }
 
 /** Detail overlay (13 §6, Q-1-119, parent stub): the shot card opens it for its current take; Esc closes. */
@@ -49,4 +49,15 @@ export function openOverlay(takeId: string, store: StoreApi<KineState> = kineSto
 
 export function closeOverlay(store: StoreApi<KineState> = kineStore): void {
   store.setState((s) => ({ ui: { ...s.ui, overlayTakeId: null } }));
+}
+
+/** The right slot a selection opens: a scene opens the scene panel, a node or card the inspector (canvas-nodes.md). */
+export function rightPanelFor(selection: Selection | null): RightPanel {
+  if (selection === null) return null;
+  return selection.kind === 'scene' ? 'scene' : 'inspector';
+}
+
+/** Selects a node, scene or card on the project screen (null clears) and sets the right slot to match. */
+export function select(selection: Selection | null, store: StoreApi<KineState> = kineStore): void {
+  store.setState((s) => ({ ui: { ...s.ui, selection, rightPanel: rightPanelFor(selection) } }));
 }

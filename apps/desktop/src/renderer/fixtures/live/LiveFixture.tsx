@@ -1,6 +1,6 @@
 // `?fixture=<name>&source=live`: the live ProjectScreen on the store, fed by a stub port that answers from the seed.
 import { lazy, Suspense, useLayoutEffect, useState } from 'react';
-import { kineStore } from '../../store';
+import { kineStore, rightPanelFor } from '../../store';
 import { LIVE_PROJECT_ID, LIVE_SEEDS } from './seed';
 import { createStubPort, type StubPort } from './stub-client';
 
@@ -15,7 +15,10 @@ function install(name: string): boolean {
   w.kine = port;
   // Behavior specs read the recorded commands here.
   w.__kineFixtureCommands = port.commands;
-  kineStore.setState((s) => ({ ui: { ...s.ui, screen: 'project', projectId: LIVE_PROJECT_ID, overlayTakeId: null } }));
+  const selection = seed.selection ?? null;
+  kineStore.setState((s) => ({
+    ui: { ...s.ui, screen: 'project', projectId: LIVE_PROJECT_ID, overlayTakeId: null, selection, rightPanel: rightPanelFor(selection) },
+  }));
   return true;
 }
 

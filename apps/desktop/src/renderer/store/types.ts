@@ -1,6 +1,15 @@
 import type { AppSettings, AppSnapshot, Event, LlmStatusEvent, Stream } from '@kine/schema';
 
 export type Screen = 'onboarding' | 'home' | 'project';
+
+/** What is selected on the project screen: a canvas node, a scene (Scenes node row) or a card. */
+export interface Selection {
+  kind: 'node' | 'scene' | 'card';
+  id: string;
+}
+
+/** The project screen's right slot (canvas-app-view.html): the inspector, the 420 px scene panel, or nothing. */
+export type RightPanel = 'inspector' | 'scene' | null;
 export type EntityMap = Record<string, Record<string, unknown>>;
 
 export interface AppSlice {
@@ -20,8 +29,16 @@ export interface KineState {
   /**
    * `projectId`: the open project (Q-1-89); set by `openProject`, cleared by `closeProject`.
    * `overlayTakeId`: the take shown in the detail overlay (13 §6, Q-1-119); null = closed.
+   * `selection`: the selected node, scene or card on the project screen; null = nothing selected.
+   * `rightPanel`: what the project screen's right slot shows, set together with `selection` (`select`).
    */
-  ui: { screen: Screen; projectId: string | null; overlayTakeId: string | null };
+  ui: {
+    screen: Screen;
+    projectId: string | null;
+    overlayTakeId: string | null;
+    selection: Selection | null;
+    rightPanel: RightPanel;
+  };
   app: AppSlice;
   /** Volatile progress ticks (seq 0), kept apart from entities (13 §7). */
   progress: Record<string, unknown>;

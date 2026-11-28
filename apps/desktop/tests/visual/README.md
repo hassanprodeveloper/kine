@@ -18,7 +18,7 @@ task can diff the real code. The store is seeded from the fixture data (`src/ren
 `canvas-data.ts` and `scene-data.ts`) through a stub port installed as `window.kine` (`fixtures/live/stub-client.ts`):
 it answers `project.snapshot` and `script.versions` from the seed, answers any other query with an error, records every
 command in `window.__kineFixtureCommands` and acknowledges it with `null`, and sends no frames. Seeded names:
-`canvas-full-pipeline`, `canvas-app-view`, `scene-review`; any other name lists them. Like `?fixture=`, it exists only
+`canvas-full-pipeline`, `canvas-app-view`, `scene-review`; any other name lists them. A seed may carry a start selection (`canvas-app-view` selects the S02 Shots node, so the inspector frame is open as in the reference). Like `?fixture=`, it exists only
 in dev and test builds (`App.tsx` gates `FixtureRoot`).
 
 ```

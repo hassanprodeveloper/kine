@@ -10,10 +10,13 @@ test.afterEach(async () => {
   live = undefined;
 });
 
-/** A point on the bare pane, away from the one Script node (a node body would take the wheel). */
+/**
+ * A point on the bare pane, away from the one Script node (a node body would take the wheel) and below the drawn
+ * Canvas/List switch at the pane's top-left (canvas-app-view.html, left 16 top 16, ~46 px tall; S2-T10).
+ */
 async function emptyPoint(page: Page): Promise<{ x: number; y: number }> {
   const flow = (await page.locator('.react-flow').boundingBox())!;
-  return { x: flow.x + 24, y: flow.y + 24 };
+  return { x: flow.x + 24, y: flow.y + 88 };
 }
 
 test('C1 wheel zoom stops at 400% and at 10%, and moves only the viewport transform', async () => {
