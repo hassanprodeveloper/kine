@@ -40,8 +40,8 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T04e | done | B2 | V3 PASS | bf82999 | 2 |
 | S2-T05a | done | B1 | V1 PASS | 2c50fc0 | 1 |
 | S2-T05 | done | B2 | V2 PASS | 3ac5d26 ba81cf5 | 2 |
-| S2-T06 | building (Sonnet, on S2-T05 unmerged) | B1 | | | 1 |
-| S2-T07 | building (Sonnet, on S2-T05 unmerged; parallel with T06) | B1 | | | 1 |
+| S2-T06 | attempt 1 FAIL (refusal messages name no working next step, G9); fix building (Sonnet) | B2 | V1 FAIL | 3c673ee (wt) | 2 |
+| S2-T07 | verifying | B1 | V1 | e3bf7ca (wt) | 1 |
 | S2-T10c | done | B1 | V1 PASS | 1b0cbd7 | 1 |
 | S2-T10d | done | B1 | V1 PASS | 8a11994 | 1 |
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
