@@ -39,7 +39,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T04d | done | B1 | V1 PASS | ad590e8 | 1 |
 | S2-T04e | done | B2 | V3 PASS | bf82999 | 2 |
 | S2-T05a | done | B1 | V1 PASS | 2c50fc0 | 1 |
-| S2-T05 | verifying attempt 2 | B2 | V2 | 1c86c00 + ef51f0a (wt) | 2 |
+| S2-T05 | done | B2 | V2 PASS | 3ac5d26 ba81cf5 | 2 |
 | S2-T06 | building (Sonnet, on S2-T05 unmerged) | B1 | | | 1 |
 | S2-T07 | building (Sonnet, on S2-T05 unmerged; parallel with T06) | B1 | | | 1 |
 | S2-T10c | done | B1 | V1 PASS | 1b0cbd7 | 1 |
