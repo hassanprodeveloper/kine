@@ -113,6 +113,8 @@ flowchart LR
 
 ## Slice 1 — Thin path
 
+**✅ verified 2026-11-28** (`docs/verification/slice-1.md`; PASS after fix wave 1). NOT RUN: PRE-RELEASE-S1 (no BytePlus key), Mac VP9 timing, Gatekeeper first launch, `pnpm dev` CSP launch, perf.yml in CI.
+
 Onboarding (CLI check, BytePlus key, default models) → new project → paste script → `claude -p` extracts scenes → open one scene → one shot with a manual prompt → Seedance 2.5 → take downloaded → proxy plays on the canvas.
 
 | ID | Goal | Files | Acceptance | Test | Commit |
