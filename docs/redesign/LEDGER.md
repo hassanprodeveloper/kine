@@ -40,10 +40,10 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T04e | done | B2 | V3 PASS | bf82999 | 2 |
 | S2-T05a | done | B1 | V1 PASS | 2c50fc0 | 1 |
 | S2-T05 | done | B2 | V2 PASS | 3ac5d26 ba81cf5 | 2 |
-| S2-T10e | verifying | B1 | V1 | 9885a19 (wt) | 1 |
+| S2-T10e | built, verification paused (restart verifier) | B1 | | 9885a19 (wt) | 1 |
 | S2-T06 | done | B3 | V3 PASS | 98f0091, 0f859a2, a8a8137 | 3 |
 | S2-T07 | done | B2 | V2 PASS | 33d598e, 7a229b8 | 2 |
-| S2-T08 | building (Sonnet) | B1 | | | 1 |
+| S2-T08 | paused (builder stopped by owner pause; restart) | | | | 0 |
 | S2-T10c | done | B1 | V1 PASS | 1b0cbd7 | 1 |
 | S2-T10d | done | B1 | V1 PASS | 8a11994 | 1 |
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
@@ -133,3 +133,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 **New copy for the owner (S2-T06, not in the design; A-tagged in the final report):** "The look is used by N shots and M approved scenes. Approved scenes keep their look, so add a new variant to change the sheet." / "The look is locked and used by N shots and M approved scenes. Add a new variant to change the sheet." When shots and scenes both block, only the new-variant step is given (switching shots would still leave unlock refused).
 - 2026-11-29 **Build amendment 4 APPROVED** (re-review 2: 0 blockers, 0 majors, 1 minor). Under the speed rule the minor goes into the S2-T10e builder brief instead of another planner round: on a framed screen a `hidden` line also fails `framing mismatch` when its clipped w or h differs from the reference by more than 1 px. The plan and reviews are committed. S2-T10e started.
 - 2026-11-29 S2-T06 attempt 3 PASS and merged. New copy for the A-tagged list: shots-only unlock refusal "The look is used by N shots. Switch the shots to another look first." Follow-ups noted by the verifier: `look-update.ts` locked message has no next step (belongs to S2-T17/U11); `docs/plans/slice-2.md:194` quotes the old hint without the final period (for S2 docs-sync).
+- 2026-11-29 Owner paused the work. S2-T08 builder and S2-T10e verifier stopped; neither counts as an attempt.
