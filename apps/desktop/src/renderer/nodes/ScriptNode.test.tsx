@@ -124,6 +124,14 @@ describe('ScriptNode view', () => {
     }
   });
 
+  it('before approval, sluglines and cues are bold and the whole text is present (A-18)', () => {
+    const text = `INT. DECK - DAWN\nMARA\n${long}`;
+    const out = html({ approval: 'none', versions: [v(1, text)] });
+    expect(out).toContain('<b>INT. DECK - DAWN</b>');
+    expect(out).toContain('<b>MARA</b>');
+    expect(out).toContain('line 30');
+  });
+
   it('approved: Open is drawn but inert (no handler, no aria-expanded)', () => {
     const onApprove = vi.fn();
     const onSave = vi.fn();

@@ -117,10 +117,10 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
               </Suspense>
             </div>
           ) : shown !== undefined ? (
-            // Plain text on purpose: the script is never rendered as HTML (12 §1). Whole text, bounded and scrolling.
+            // Never HTML (12 §1): React text plus <b> runs for sluglines and cues (A-18). Whole text, bounded and scrolling.
             <div className={`${styles['preview']} nodrag nowheel`}>
               <div className="k-doc" data-testid="script-preview">
-                {shown.text ?? 'Loading…'}
+                {shown.text === undefined ? 'Loading…' : previewRuns(shown.text).map((r, i) => (r.strong === true ? <b key={i}>{r.text}</b> : r.text))}
               </div>
             </div>
           ) : null}
