@@ -36,7 +36,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T04a | done | B1 | V1 PASS | e1e5d20 | 1 |
 | S2-T04b | done | B1 | V1 PASS | c80234e | 1 |
 | S2-T04c | verifying | B2 | V1 | 96db545 (wt) | 2 |
-| S2-T04d | verifying (stacked on 96db545) | B1 | V1 | 848c1a0 (wt) | 1 |
+| S2-T04d | verified PASS (stacked on 96db545); merge after S2-T04c | B1 | V1 PASS | 848c1a0 (wt) | 1 |
 | S2-T04e | building (on 96db545+848c1a0, ahead of both verifications) | B1 (worktree) | | | 1 |
 | S2-T10 | verifying (live title bar 2.58% — ruling asked) | B1 | V1 | 615f9ee (wt) | 1 |
 | S2-T16 | building (on unmerged 615f9ee) | B1 (worktree) | | | 1 |
