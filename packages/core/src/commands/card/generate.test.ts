@@ -1,0 +1,191 @@
+// card.generate: take + attempt committed in one tx before any submit hook fires (Task 1.25, 04 §2).
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { ulid } from 'ulid';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { commandSchemas, LOCAL_DESKTOP_CLIENT_ID, type Envelope } from '@kine/schema';
+import appDbModule from '../../app/app-db.module';
+import catalogModule from '../../catalog.module';
+import { createEngine, type Engine } from '../../engine';
+import type { HostPorts, Timers, Transport } from '../../host/ports';
+import { defineModule } from '../../modules';
+import projectModule from '../../project/project.module';
+import type { OpenProject, ProjectService } from '../../project/service';
+import { discoverCommands } from '../registry';
+
+type Result = Extract<Envelope, { kind: 'result' }>;
+const migrations = resolve(__dirname, '../../../../../migrations');
+let dir: string;
+const engines: Engine[] = [];
+beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'kine-gen-'))));
+afterEach(async () => {
+  for (const e of engines.splice(0)) await e.stop();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+interface Rig {
+  projectId: string;
+  open: OpenProject;
+  call(type: string, payload: unknown): Promise<Result>;
+  ok<T>(type: string, payload: unknown): Promise<T>;
+  seed(over?: { modelId?: string | null; settings?: object; prompt?: string | null; duration?: number }): { cardId: string; shotId: string };
+}
+
+async function boot(name = 'Gen'): Promise<Rig> {
+  const listeners = new Set<(m: unknown) => void>();
+  const sent: Envelope[] = [];
+  const transport: Transport = {
+    onMessage: (cb) => (listeners.add(cb), () => listeners.delete(cb)),
+    post: (m) => void sent.push(m as Envelope),
+    onReset: () => () => undefined,
+  };
+  const timers: Timers = { setTimeout: () => ({}), clearTimeout: () => undefined };
+  const host = { process: { spawn: () => Promise.reject(new Error('no')) }, clock: { now: () => 5000 }, timers, transport } as unknown as HostPorts;
+  let projects!: ProjectService;
+  const probe = defineModule({ id: 'probe', dependsOn: ['project'], init: (c) => void (projects = c.get('projects')) });
+  const engine = await createEngine({
+    paths: { userData: join(dir, 'ud'), projectsRoot: join(dir, 'projects'), resources: dir, temp: dir, migrations },
+    host,
+    boot: { devFlags: [], testMode: true },
+    modules: [appDbModule, catalogModule, projectModule, probe],
+  });
+  engines.push(engine);
+  const send = (m: unknown): void => listeners.forEach((cb) => cb(m));
+  const call = async (kind: 'command', type: string, payload: unknown, stream: string): Promise<Result> => {
+    const id = ulid();
+    send({ kind, id, clientId: LOCAL_DESKTOP_CLIENT_ID, stream, type, payload, sentAt: 1 });
+    for (let i = 0; i < 100; i++) {
+      const r = sent.find((m): m is Result => m.kind === 'result' && m.id === id);
+      if (r) return r;
+      await new Promise((res) => setTimeout(res, 2));
+    }
+    throw new Error(`no result for ${type}`);
+  };
+  const created = (await call('command', 'project.create', { name }, 'app') as Extract<Result, { ok: true }>).data as { id: string };
+  await call('command', 'project.open', { id: created.id }, 'app');
+  const open = projects.current(created.id)!;
+  const stream = `project:${created.id}`;
+  return {
+    projectId: created.id,
+    open,
+    call: (type, payload) => call('command', type, payload, stream),
+    async ok<T>(type: string, payload: unknown) {
+      const r = await call('command', type, payload, stream);
+      if (!r.ok) throw new Error(`${type} failed: ${r.error.code} ${r.error.message}`);
+      return r.data as T;
+    },
+    seed(over = {}) {
+      const ids = { cardId: ulid(), shotId: ulid() };
+      open.tx((tx) => {
+        tx.sqlite.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n1','shot','scene:s1','shot:x','ready','none',1,1)").run();
+        tx.sqlite.prepare("INSERT INTO scene (id,order_key,folder_name) VALUES ('s1','a','S012_rooftop')").run();
+        tx.sqlite
+          .prepare('INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,model_id,settings_json,spec_json,prompt_override) VALUES (?,?,?,?,?,?,?,?,?)')
+          .run(ids.shotId, 's1', 'a', 'SH03', over.duration ?? 5, over.modelId === undefined ? 'seedance-2.5' : over.modelId, JSON.stringify(over.settings ?? {}), '{}', over.prompt === undefined ? 'A fox runs' : over.prompt);
+        tx.sqlite.prepare("INSERT INTO card (id,node_id,kind,shot_id) VALUES (?,'n1','shot_video',?)").run(ids.cardId, ids.shotId);
+      });
+      return ids;
+    },
+  };
+}
+
+const rows = (r: Rig, sql: string, ...args: unknown[]) => r.open.db.sqlite.prepare(sql).all(...args) as Record<string, unknown>[];
+
+describe('card.generate', () => {
+  it('is registered on the project stream with schemas', () => {
+    expect(discoverCommands().get('card.generate')?.stream).toBe('project');
+    expect(commandSchemas['card.generate']).toBeDefined();
+  });
+
+  it('creates take T01 + attempt 1 (waiting) and updates the card', async () => {
+    const r = await boot();
+    const { cardId } = r.seed({ settings: { resolution: '1080p' } });
+    const { takeIds } = await r.ok<{ takeIds: string[] }>('card.generate', { cardId });
+    expect(takeIds).toHaveLength(1);
+    const take = rows(r, 'SELECT * FROM take')[0]!;
+    expect(take).toMatchObject({ id: takeIds[0], card_id: cardId, number: 1, variant_index: 0, kind: 'standard', model_id: 'seedance-2.5', provider: 'byteplus', status: 'waiting', created_at: 5000 });
+    expect(JSON.parse(take.request_json as string)).toMatchObject({
+      prompt: 'A fox runs',
+      modelId: 'seedance-2.5',
+      provider: 'byteplus',
+      durationSec: 5,
+      settings: { resolution: '1080p' },
+      relPath: 'scenes/S012_rooftop/SH03/takes/T01_std_1080p_seedance-2-5.mp4',
+    });
+    expect(rows(r, 'SELECT * FROM attempt')).toEqual([
+      expect.objectContaining({ take_id: takeIds[0], number: 1, trigger: 'user', state: 'waiting', pause_reason: null, auto_retry_count: 0, created_at: 5000 }),
+    ]);
+    expect(rows(r, 'SELECT * FROM job')).toEqual([]); // the job row belongs to the submit transaction (07 §8)
+    expect(rows(r, 'SELECT * FROM card')[0]).toMatchObject({ current_take_id: takeIds[0], take_count: 1 });
+  });
+
+  it('numbers later takes T02… per card and uses the manifest default resolution', async () => {
+    const r = await boot();
+    const { cardId } = r.seed();
+    await r.ok('card.generate', { cardId });
+    const { takeIds } = await r.ok<{ takeIds: string[] }>('card.generate', { cardId });
+    const t2 = rows(r, 'SELECT * FROM take WHERE id = ?', takeIds[0])[0]!;
+    expect(t2.number).toBe(2);
+    expect(JSON.parse(t2.request_json as string).relPath).toBe('scenes/S012_rooftop/SH03/takes/T02_std_720p_seedance-2-5.mp4');
+    expect(rows(r, 'SELECT take_count FROM card')[0]!.take_count).toBe(2);
+  });
+
+  it('uses a draft take when draft is on for a native-draft model', async () => {
+    const r = await boot();
+    const { cardId } = r.seed({ settings: { draft: true, resolution: '480p' } });
+    await r.ok('card.generate', { cardId });
+    expect(rows(r, 'SELECT kind, request_json FROM take')[0]).toMatchObject({ kind: 'draft' });
+    expect(JSON.parse(rows(r, 'SELECT request_json FROM take')[0]!.request_json as string).relPath).toContain('T01_draft_480p_');
+  });
+
+  it('emits take.upserted, attempt.updated and card.upserted in one transaction', async () => {
+    const r = await boot();
+    const { cardId } = r.seed();
+    const before = r.open.events.store.lastSeq();
+    const { takeIds } = await r.ok<{ takeIds: string[] }>('card.generate', { cardId });
+    const evs = r.open.events.store.readAfter(before, 50);
+    expect(evs.map((e) => e.type)).toEqual(['take.upserted', 'attempt.updated', 'card.upserted']);
+    expect(evs[0]).toMatchObject({ entityId: takeIds[0], data: { card_id: cardId, number: 1, kind: 'standard', status: 'waiting', model_id: 'seedance-2.5', provider: 'byteplus' } });
+    expect(evs[1]).toMatchObject({ data: { take_id: takeIds[0], number: 1, trigger: 'user', state: 'waiting' } });
+    expect(evs[2]).toMatchObject({ entityId: cardId, data: { current_take_id: takeIds[0], take_count: 1 } });
+  });
+
+  it('a submit listener sees the committed take and attempt rows', async () => {
+    const r = await boot();
+    const { cardId } = r.seed();
+    const seen: { takes: number; attempts: number; state: unknown }[] = [];
+    r.open.events.on('attempt.updated', (e) => {
+      const a = r.open.db.sqlite.prepare('SELECT state FROM attempt WHERE take_id = ?').get(e.data.take_id) as { state: string } | undefined;
+      seen.push({
+        takes: (r.open.db.sqlite.prepare('SELECT COUNT(*) c FROM take').get() as { c: number }).c,
+        attempts: (r.open.db.sqlite.prepare('SELECT COUNT(*) c FROM attempt').get() as { c: number }).c,
+        state: a?.state,
+      });
+    });
+    await r.ok('card.generate', { cardId });
+    expect(seen).toEqual([{ takes: 1, attempts: 1, state: 'waiting' }]);
+  });
+
+  it('rolls back everything when the card is invalid', async () => {
+    const r = await boot();
+    expect(await r.call('card.generate', { cardId: ulid() })).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
+    expect(rows(r, 'SELECT * FROM take')).toEqual([]);
+  });
+
+  it('rejects variants above the model maximum (DL-16: video max 1)', async () => {
+    const r = await boot();
+    const { cardId } = r.seed();
+    expect(await r.call('card.generate', { cardId, variants: 2 })).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
+    expect(rows(r, 'SELECT * FROM take')).toEqual([]);
+  });
+
+  it('rejects a shot without a prompt or without a known model', async () => {
+    const r = await boot();
+    const a = r.seed({ prompt: null });
+    expect(await r.call('card.generate', { cardId: a.cardId })).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
+    const r2 = await boot();
+    const b = r2.seed({ modelId: 'nope-1' });
+    expect(await r2.call('card.generate', { cardId: b.cardId })).toMatchObject({ ok: false, error: { code: 'model_unavailable' } });
+  });
+});
