@@ -4,6 +4,7 @@ import { kineStore, rightPanelFor } from '../../store';
 import { setOpeningViewport } from '../../canvas/live/flow';
 import { LIVE_PROJECT_ID, LIVE_SEEDS } from './seed';
 import { createStubPort, type StubPort } from './stub-client';
+import { openingViewFor } from './view';
 
 const ProjectScreen = lazy(() => import('../../canvas/ProjectScreen'));
 
@@ -11,8 +12,9 @@ const ProjectScreen = lazy(() => import('../../canvas/ProjectScreen'));
 function install(name: string): boolean {
   const seed = LIVE_SEEDS[name];
   if (seed === undefined) return false;
-  // Zoom 1 like the reference artboards (the node layer sits at 60,80 there); the real app still fits to content.
-  setOpeningViewport({ x: 60, y: 80, zoom: 1 });
+  // Zoom 1 like the reference artboards, at the reference's own pan (tests/visual/regions/<name>.view.txt, S2-T10e; 60,80 when
+  // the screen has no view file); the real app still fits to content.
+  setOpeningViewport({ ...openingViewFor(name), zoom: 1 });
   const port = createStubPort(seed);
   const w = window as unknown as { kine: StubPort; __kineFixtureCommands?: StubPort['commands'] };
   w.kine = port;

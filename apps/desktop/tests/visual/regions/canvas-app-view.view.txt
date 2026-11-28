@@ -1,0 +1,5 @@
+view -1604 -150
+pane 240 44 880 828
+over k-ctoolbar 592 814 177 42
+over k-zoom 980 818 124 38
+over k-minimap 256 744 176 112

@@ -40,6 +40,12 @@ is not the dark `--bg` read from `ds/tokens.css`, so an unstyled page never writ
   SCREEN-MAP viewport (boxes wholly outside it are not written).
 - `regions/<screen>.icons.txt`: one line `<region> icon.<i> <x> <y> <w> <h> glyph=<hash>` per `svg.k-icon` inside each
   region (page coordinates; `glyph` is a short hash of the SVG markup, equal for equal glyphs).
+- `regions/<screen>.view.txt` (only `canvas-full-pipeline`, `canvas-app-view`, `scene-review`, `scene-approve-confirm`,
+  `scene-approved`, the screens whose `.k-canvas` has an absolutely positioned first child; PLAN.final §3 rule 7, S2-T10e):
+  `view <x> <y>` (node layer origin minus `.k-canvas` origin, the opening pan at zoom 1), `pane <x> <y> <w> <h>` (the
+  `.k-canvas` box) and one `over <class> <x> <y> <w> <h>` per over-pane element that overlaps the pane with positive area
+  (an edge shared with the pane is no overlap). `LiveFixture.tsx` opens each screen at its file's `view` through
+  `src/renderer/fixtures/live/view.ts` (`import.meta.glob` with `?raw`); a screen with no file opens at `60,80`.
 
 ```
 node tests/visual/measure-regions.mjs [<screen>...]
@@ -86,6 +92,20 @@ with no crop and no percent; a region without a line is cut at the reference box
 (Q16 glyphs, the Script footer button) move with it, shifted by `dx dy` in the live crop. The `-m` tab-strip box stays
 in page coordinates and is also applied at its place in the other crop (`-dx -dy` in the reference crop, `+dx +dy` in the
 live crop), so both crops carry the flat colour on the same pixels. Static runs and runs without `-l` are unchanged.
+
+**Framed screens (rule 7).** A screen whose view file's `pane` is not the whole artboard (`canvas-app-view` and the three
+scene screens) is framed, and `--live` classifies each node line by the reference box `R` against the pane:
+
+- full: `<name> <x> <y> <w> <h> <dx> <dy>`, where `x y w h` is the raw live box clipped to the screenshot;
+- partial: the same, then `vis <V_live> <V_ref>`; `regions.sh -l` cuts the reference at `V_ref` and the shot at `V_live`
+  (widths or heights more than 1 px apart: `size mismatch`; an empty `V_live`: `off screen`);
+- hidden (the reference shows none of it): `<name> hidden <x> <y> <w> <h> <dx> <dy>`, printed `hidden` with no crop.
+
+The flag `framing` is set, and the region fails with `framing mismatch` (no crop, never masked), on any full, partial or
+hidden line whose offset is over 1 px in x or y, whose clipped box is empty, on a hidden line whose clipped width or height
+differs from the reference by more than 1 px, and on a hidden node with any part inside the live pane. After the node lines
+the file holds one `overmask <x> <y> <w> <h>` per over-pane box (reference and live) that overlaps a pane; `regions.sh -l`
+masks them in both crops of a partial region. `regions.sh -l <file that does not exist>` exits 2 and names the path.
 
 **Baseline rule.** `docs/redesign/baseline.md` records every static region's percent. A region above 2 % is
 `baseline > 2 %`: the task that names that region must bring it to ≤ 2 %, and no other task may raise it.

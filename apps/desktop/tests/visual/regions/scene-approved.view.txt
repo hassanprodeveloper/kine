@@ -1,0 +1,4 @@
+view -1100 60
+pane 240 44 780 1568
+over k-zoom 880 1558 124 38
+over k-minimap 256 1484 176 112
