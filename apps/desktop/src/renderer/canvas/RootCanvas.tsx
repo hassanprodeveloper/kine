@@ -1,13 +1,15 @@
 // Root canvas (13 §3, §8): renders the root nodes the store holds; nothing here knows which types exist (Q-1-48).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ReactFlow, useNodesState, type Node, type NodeChangeset } from '@xyflow/react';
+import { ReactFlow, useNodesState, type Edge, type Node, type NodeChangeset } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
 import { Network } from 'lucide-react';
 import { getKine } from '../kine';
 import { ICON_STROKE } from '../shell/icons';
 import { kineStore, useKine } from '../store';
 import { Badge, EmptyState } from '../ui';
+import { deriveEdges, edgeTypes } from './live/edges';
 import { CANVAS_FLOW_PROPS } from './live/flow';
+import { useMovingFlag } from './live/moving';
 import { nodeTypes } from './nodeTypes';
 import styles from './RootCanvas.module.css';
 
@@ -100,9 +102,13 @@ export function RootCanvas({ projectId }: { projectId: string }) {
   const stored = useKine((s) => s.entities['nodes']);
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(toFlowNodes(stored ?? {}));
   const [saveError, setSaveError] = useState<string | null>(null);
+  const moving = useMovingFlag<HTMLDivElement>();
   useEffect(() => {
     setNodes((prev) => toFlowNodes(stored ?? {}, prev));
   }, [stored, setNodes]);
+  // Pipeline edges (canvas-nodes.md); the same array while the edge set is unchanged.
+  const edgesRef = useRef<Edge[]>([]);
+  const edges = useMemo(() => (edgesRef.current = deriveEdges(stored ?? {}, edgesRef.current)), [stored]);
 
   const committer = useMemo(
     () =>
@@ -148,14 +154,24 @@ export function RootCanvas({ projectId }: { projectId: string }) {
     );
   }
   return (
-    <div className={styles['canvas']} data-testid="root-canvas">
+    <div ref={moving.ref} className={styles['canvas']} data-testid="root-canvas">
       {saveError !== null ? (
         <div className={styles['alert']} role="alert">
           <Badge tone="danger">{`Couldn't save the position: ${saveError}`}</Badge>
         </div>
       ) : null}
       {/* CanvasSurface.md: the surface is k-canvas (canvas-bg + canvas-dot grid), not React Flow's <Background>. */}
-      <ReactFlow className="k-canvas" nodes={nodes} nodeTypes={nodeTypes} onNodesChange={handleChanges} {...CANVAS_FLOW_PROPS} />
+      <ReactFlow
+        className={`k-canvas ${styles['flow']}`}
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        onNodesChange={handleChanges}
+        onMoveStart={moving.onMoveStart}
+        onMoveEnd={moving.onMoveEnd}
+        {...CANVAS_FLOW_PROPS}
+      />
     </div>
   );
 }

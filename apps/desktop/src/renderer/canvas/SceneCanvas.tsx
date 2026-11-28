@@ -11,6 +11,7 @@ import { Icon, ICON_STROKE } from '../shell/icons';
 import { Badge, Button, EmptyState, Input, Panel, TextArea } from '../ui';
 import { parseSeconds } from '../nodes/ShotCardNode';
 import { CANVAS_FLOW_PROPS } from './live/flow';
+import { useMovingFlag } from './live/moving';
 import { nodeTypes } from './nodeTypes';
 import styles from './SceneCanvas.module.css';
 
@@ -69,6 +70,7 @@ export function SceneCanvas({ projectId, sceneId }: { projectId: string; sceneId
   const projectRow = useKine((s) => s.entities['project']);
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(toSceneNodes(stored ?? {}, sceneId));
   const [loadError, setLoadError] = useState<string | null>(null);
+  const moving = useMovingFlag<HTMLDivElement>();
   const [prompt, setPrompt] = useState(DEFAULT_PROMPT);
   const [duration, setDuration] = useState('');
   const [busy, setBusy] = useState(false);
@@ -107,14 +109,23 @@ export function SceneCanvas({ projectId, sceneId }: { projectId: string; sceneId
   const title = useMemo(() => (slugline === null || slugline.trim() === '' ? 'Untitled scene' : slugline), [slugline]);
 
   return (
-    <div className={`k-canvas ${styles['canvas']}`} data-testid="scene-canvas">
+    <div ref={moving.ref} className={`k-canvas ${styles['canvas']}`} data-testid="scene-canvas">
       {nodes.length === 0 ? (
         <div className={styles['empty']}>
           <EmptyState icon={<Clapperboard {...ICON} />} title="No shots yet" subtitle="Add the first shot with a prompt and a duration." />
         </div>
       ) : (
         // CanvasSurface.md: the surface is k-canvas, not React Flow's <Background>; 13 §8: visible-only on shots canvases.
-        <ReactFlow className="k-canvas" nodes={nodes} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onlyRenderVisibleElements {...CANVAS_FLOW_PROPS} />
+        <ReactFlow
+          className="k-canvas"
+          nodes={nodes}
+          nodeTypes={nodeTypes}
+          onNodesChange={onNodesChange}
+          onMoveStart={moving.onMoveStart}
+          onMoveEnd={moving.onMoveEnd}
+          onlyRenderVisibleElements
+          {...CANVAS_FLOW_PROPS}
+        />
       )}
       <Panel className={styles['panel']} data-testid="add-shot">
         <div className={styles['head']}>

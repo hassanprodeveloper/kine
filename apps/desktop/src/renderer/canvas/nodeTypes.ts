@@ -4,6 +4,7 @@ import { createElement, memo, type ComponentType } from 'react';
 import type { NodeProps } from '@xyflow/react';
 import { useEntity } from '../store';
 import { Badge, Panel, type BadgeTone } from '../ui';
+import { PORTS, withPorts } from './live/ports';
 
 type NodeFile = { default?: ComponentType<NodeProps> };
 
@@ -26,7 +27,9 @@ export function buildNodeTypes(files: Record<string, NodeFile>): Record<string, 
     const type = nodeTypeForFile(path);
     if (type === undefined || mod.default === undefined) continue;
     if (type in out) throw new Error(`duplicate node type "${type}" (${path})`);
-    out[type] = mod.default;
+    // A type with ports (canvas-nodes.md) gets its k-handle in/out handles here, once, so the edges can attach.
+    const ports = PORTS[type];
+    out[type] = ports === undefined ? mod.default : withPorts(mod.default, ports);
   }
   return out;
 }
