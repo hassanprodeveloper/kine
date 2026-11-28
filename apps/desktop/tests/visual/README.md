@@ -58,11 +58,41 @@ runs of the six screens with a title bar, the tab-strip box from `regions/<scree
 open; static runs stay unmasked), each named with
 its glyph in the task's verification file; the masked region must still be ≤ 2 %.
 
+**Live node box (`--live`, `-l`).** The reference draws the canvas at a fixed origin; the live screen draws the same
+flow positions through the app chrome and the React Flow viewport transform, so cropping both images at the reference
+box measures the offset, not the node (PLAN.final §3 "Live node regions"). With the fixture server running:
+
+```
+FIXTURE_PORT=5180 node tests/visual/measure-regions.mjs --live <screen>     # writes out/visual/<screen>.live.txt
+bash tests/visual/regions.sh <ref.png> out/<screen>.live.png <screen> -l out/visual/<screen>.live.txt -f tests/visual/regions/<screen>.txt
+```
+
+`--live` opens `?fixture=<screen>&source=live` at the SCREEN-MAP size and writes `out/visual/<screen>.live.txt`, one
+line per region whose live element is inside `.react-flow__viewport` (every `k-node--*`), measured from the DOM and never
+typed: `<name> <x> <y> <w> <h> <dx> <dy>`, where `dx dy` is the live origin minus the reference origin, with the flag
+`off` appended when the box is not fully inside the screenshot and the `.react-flow` pane or touches an element drawn over
+the pane (`.k-statusbar`, `k-detail`, `k-dialog`, `k-inspector`, `k-tree`, `k-ctoolbar`, `k-zoom`, `k-minimap`,
+`k-composer`, `k-hgrid`). A region with no live element gets `<name> not-rendered`. Regions outside the viewport get no
+line. The file is generated on every run and never committed. `--live` exits 1 if the viewport scale is not 1, the page
+does not render, or a selector has live elements and their count differs from the reference count. Exception:
+on `canvas-node-spec` (a specimen page whose node-state specimens have no live counterpart) a selector with N live
+elements gets lines for its first N reference indices and `not-rendered` for the rest; only N above the reference count
+exits 1.
+
+`regions.sh -l <live file>` cuts the reference at the reference box and the live shot at the live box, with the
+reference's width and height. A box whose width or height differs by more than 1 px fails with `size mismatch`; `off`
+fails with `off screen` (a plan gap, never fixed by moving the viewport); `not-rendered` prints `<name> not rendered`
+with no crop and no percent; a region without a line is cut at the reference box in both images. The region's own masks
+(Q16 glyphs, the Script footer button) move with it, shifted by `dx dy` in the live crop. The `-m` tab-strip box stays
+in page coordinates and is also applied at its place in the other crop (`-dx -dy` in the reference crop, `+dx +dy` in the
+live crop), so both crops carry the flat colour on the same pixels. Static runs and runs without `-l` are unchanged.
+
 **Baseline rule.** `docs/redesign/baseline.md` records every static region's percent. A region above 2 % is
 `baseline > 2 %`: the task that names that region must bring it to ≤ 2 %, and no other task may raise it.
 
-**Test.** `FIXTURE_PORT=<port> node --test tests/visual/measure-regions.test.mjs` (from `apps/desktop`; it starts its
-own fixture server on that port): the masks files are current and the tab-strip boxes are `410 0 340 44`
+**Test.** `FIXTURE_PORT=<port> node --test tests/visual/*.test.mjs` (from `apps/desktop`; it starts its own fixture
+servers on that port and the next one; the live-box tests cover `--live`, the count rule, `off`, and `regions.sh -l` on
+synthetic images): the masks files are current and the tab-strip boxes are `410 0 340 44`
 (`canvas-app-view`) and `450 0 340 44` (`home-a-history`) (±1 px), `regions.sh -m` changes a crossing region only inside
 the box and leaves another region unchanged, a mask changes the diff only inside its box, an unstyled page fails, and the first
 `k-node--sheet` box of `canvas-node-spec` equals the same element in `?fixture=canvas-node-spec` (±1 px).
