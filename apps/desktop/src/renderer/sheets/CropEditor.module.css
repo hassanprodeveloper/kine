@@ -1,0 +1,60 @@
+.stage {
+  position: relative;
+  align-self: center;
+  max-width: 100%;
+  touch-action: none;
+  user-select: none;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.image {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  pointer-events: none;
+}
+
+.box {
+  position: absolute;
+  box-sizing: border-box;
+  cursor: move;
+  border: calc(var(--border-width) * 2) solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.front {
+  border-color: var(--accent);
+}
+
+.back {
+  border-color: var(--success);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+}
+
+.headshot {
+  border-color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+}
+
+.label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 var(--space-1);
+  font-size: var(--text-2xs);
+  line-height: var(--text-2xs-lh);
+  color: var(--text-strong);
+  background: var(--bg-app);
+}
+
+.handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: var(--space-3);
+  height: var(--space-3);
+  cursor: nwse-resize;
+  background: var(--text-strong);
+}

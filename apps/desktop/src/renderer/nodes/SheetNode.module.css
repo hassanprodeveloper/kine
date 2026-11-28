@@ -21,3 +21,9 @@
   font-weight: var(--weight-medium);
   color: var(--text-primary);
 }
+
+.crops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

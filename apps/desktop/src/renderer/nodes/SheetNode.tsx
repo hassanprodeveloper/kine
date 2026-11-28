@@ -4,14 +4,17 @@
 import { memo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { NodeProps } from '@xyflow/react';
-import { Users } from 'lucide-react';
+import { defaultPanelCrops, PanelCropsSchema, type PanelCrops } from '@kine/schema';
+import { Crop, Users } from 'lucide-react';
 import { getKine } from '../kine';
 import { useKine, type KineState } from '../store';
 import { CHARACTERS_FLAG, useDevFlag } from '../store/dev-flags';
-import { Badge, ICON, Panel } from '../ui';
+import { Badge, Button, ICON, Panel } from '../ui';
+import { CropEditor } from '../sheets/CropEditor';
 import { LookList } from '../sheets/LookList';
 import { SubjectFieldsForm, type StoredFields, type SubjectPatch } from '../sheets/SubjectFieldsForm';
-import { subjectIdForNode } from '../sheets/select';
+import { lookIdsKey, selectLookView, subjectIdForNode } from '../sheets/select';
+import { imageUrl } from '../cards/GenerationCard';
 import styles from './SheetNode.module.css';
 
 interface SubjectView {
@@ -25,6 +28,56 @@ const selectSubject = (subjectId: string) => (s: KineState): SubjectView => {
   const sub = s.entities['subjects']?.[subjectId] as { kind?: string; name?: string; fields?: StoredFields } | undefined;
   return { kind: sub?.kind ?? '', name: sub?.name ?? '', fields: sub?.fields };
 };
+
+interface CropSource {
+  name: string;
+  assetId: string;
+  crops: unknown;
+}
+
+/** The look's name, the sheet image to crop (locked sheet, else the current take's output) and its stored crops. */
+export const selectCropSource = (lookId: string) => (s: KineState): string => {
+  const look = s.entities['looks']?.[lookId] as { name?: string; locked_sheet_asset_id?: string | null; panel_crops?: unknown } | undefined;
+  const v = selectLookView(s, lookId);
+  const take = s.entities['takes']?.[v.currentTakeId] as { status?: string; output_asset_id?: string | null } | undefined;
+  const current = take?.status === 'ready' && typeof take.output_asset_id === 'string' ? take.output_asset_id : '';
+  const src: CropSource = { name: look?.name ?? '', assetId: v.lockedAssetId !== '' ? v.lockedAssetId : current, crops: look?.panel_crops ?? null };
+  return JSON.stringify(src);
+};
+
+/** Saved crops, or the default thirds for a look without (or with unreadable) crops (Q-2-29). */
+export const cropsInEffect = (stored: unknown): PanelCrops => {
+  const r = PanelCropsSchema.safeParse(stored);
+  return r.success ? r.data : defaultPanelCrops();
+};
+
+/** "Crops" action of one look that has a sheet image; opens the crop editor. Allowed on locked looks (Q-2-29). */
+function LookCrops({ projectId, lookId }: { projectId: string; lookId: string }) {
+  const raw = useKine(selectCropSource(lookId));
+  const [open, setOpen] = useState(false);
+  const src = JSON.parse(raw) as CropSource;
+  if (src.assetId === '') return null;
+  return (
+    <>
+      <Button className="nodrag" data-testid="crops-open" data-look-id={lookId} onClick={() => setOpen(true)}>
+        <Crop {...ICON} /> {`Crops: ${src.name}`}
+      </Button>
+      {open ? <CropEditor projectId={projectId} lookId={lookId} imageUrl={imageUrl(projectId, src.assetId)} initial={cropsInEffect(src.crops)} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+function SheetCrops({ projectId, subjectId }: { projectId: string; subjectId: string }) {
+  const key = useKine((s) => lookIdsKey(s, subjectId));
+  if (key === '') return null;
+  return (
+    <div className={styles['crops']}>
+      {key.split(',').map((id) => (
+        <LookCrops key={id} projectId={projectId} lookId={id} />
+      ))}
+    </div>
+  );
+}
 
 function SheetBody({ subjectId }: { subjectId: string }) {
   const projectId = useKine((s) => s.ui.projectId);
@@ -56,6 +109,7 @@ function SheetBody({ subjectId }: { subjectId: string }) {
       </div>
       <SubjectFieldsForm kind={sub.kind} name={sub.name} fields={sub.fields} busy={busy} error={error} onSave={save} />
       <LookList projectId={projectId} subjectId={subjectId} kind={sub.kind} />
+      <SheetCrops projectId={projectId} subjectId={subjectId} />
     </Panel>
   );
 }
