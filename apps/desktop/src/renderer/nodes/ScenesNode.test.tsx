@@ -112,9 +112,32 @@ describe('ScenesNode view', () => {
   it('the first scene cannot move up and the last cannot move down', () => {
     const out = html({ scenes: [scene(1), scene(2)] });
     const up = [...out.matchAll(/<button[^>]*aria-label="Move up"[^>]*>/g)].map((m) => m[0].includes('disabled'));
-    const down = [...out.matchAll(/<button[^>]*aria-label="Move down"[^>]*>/g)].map((m) => m[0].includes('disabled'));
+    const down = [...out.matchAll(/<button[^>]*>Move down<\/button>/g)].map((m) => m[0].includes('disabled'));
     expect(up).toEqual([true, false]);
     expect(down).toEqual([false, true]);
+  });
+
+  it('below 40% zoom only the header renders (C7)', () => {
+    const out = html({ scenes: [scene(1)], lod: true });
+    expect(out).toContain('k-node k-node--scenes');
+    expect(out).toContain('k-node__head');
+    expect(out).toContain('Scenes');
+    expect(out).not.toContain('scene-row');
+    expect(out).not.toContain('k-node__foot');
+    expect(out).not.toContain('INT. ROOM 1');
+  });
+
+  it('rows are k-srow rows; a row with shots carries a port; selected adds the frame', () => {
+    const out = html({ scenes: [scene(1), scene(2, { shots_node_id: 'n1' })], selected: true });
+    expect(out.match(/class="k-srow"/g)).toHaveLength(2);
+    expect(out.match(/class="k-port"/g)).toHaveLength(1);
+    expect(out).toContain('S01');
+    expect(out).toContain('k-node--selected');
+  });
+
+  it('failed and interrupted frames', () => {
+    expect(html({ state: 'failed' })).toContain('k-node--failed');
+    expect(html({ state: 'interrupted' })).toContain('k-node--interrupted');
   });
 
   it('approved: no Approve list, a status note instead', () => {

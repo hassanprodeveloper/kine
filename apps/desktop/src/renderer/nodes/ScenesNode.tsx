@@ -1,15 +1,19 @@
 // Scenes node (13 §4, 04 §7): the virtualized scene list with edit, add, delete, reorder and Approve list. Order is a
 // fractional key the engine computes (02 §1); this view only names the neighbour a scene goes behind.
+// Design: k-node--scenes with k-srow rows (canvas-nodes.md, reference/canvas-full-pipeline.html), header only below
+// 40% zoom (C7). The app approves the list, not each scene (MIGRATION.md §6).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import type { Node, NodeProps } from '@xyflow/react';
-import { ArrowDown, ArrowUp, Palette, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useViewportStore, type Node, type NodeProps } from '@xyflow/react';
 import { getKine } from '../kine';
 import { openScene, useEntity, useKine } from '../store';
-import { Badge, Button, ICON, IconButton, Input, Panel, TextArea } from '../ui';
-import { toneForState } from '../canvas/nodeTypes';
+import { Button, IconButton, Input, TextArea } from '../ui';
+import { Badge } from '../canvas/design/Badge';
+import { NodeFrame } from '../canvas/design/NodeFrame';
+import { Icon } from '../shell/icons';
 import { CHARACTERS_FLAG, useDevFlag } from '../store/dev-flags';
 import { isStyleEmpty, StyleFields, toStyleDraft, type StyleDraft } from './StyleNode';
+import { APPROVED_BADGE, stateBadge, stateFrame } from './script/stateBadge';
 import styles from './ScenesNode.module.css';
 
 export interface SceneRow {
@@ -85,6 +89,10 @@ export interface ScenesNodeViewProps {
   draft: SceneDraft | null;
   busy: boolean;
   error: string | null;
+  /** React Flow selection: `k-node--selected`. */
+  selected?: boolean;
+  /** Below 40% zoom: the header only (C7). */
+  lod?: boolean;
   /** Creates the scene's shots node and opens its canvas; the button stays disabled while no handler is passed. */
   onCreateVideos?: (id: string) => void;
   /** Slot under a scene row's summary for the per-scene style override (2.04); each slot reads its own scene. */
@@ -104,6 +112,9 @@ function Missing({ children }: { children: string }) {
   return <span className={styles['missing']}>{children}</span>;
 }
 
+/** "S01", as the reference numbers its rows. */
+const sceneNo = (index: number): string => `S${String(index + 1).padStart(2, '0')}`;
+
 interface RowProps {
   p: ScenesNodeViewProps;
   scene: SceneRow;
@@ -118,58 +129,64 @@ function SceneRowView({ p, scene, index }: RowProps) {
   const down = moveTarget(p.scenes, index, 1);
   return (
     <>
-      <div className={styles['number']}>{index + 1}</div>
-      <div className={styles['body']}>
-        {editing !== null ? (
-          <div className={`${styles['form']} nodrag nowheel`}>
-            <label className={styles['field']}>
-              Slugline
-              <Input value={editing.slugline} onChange={(e) => p.onDraft({ ...editing, slugline: e.target.value })} />
-            </label>
-            <label className={styles['field']}>
-              Summary
-              <TextArea value={editing.summary} onChange={(e) => p.onDraft({ ...editing, summary: e.target.value })} />
-            </label>
-            <label className={styles['field']}>
-              Estimated duration (seconds)
-              <Input inputMode="numeric" disabled={hasShots} value={editing.est} onChange={(e) => p.onDraft({ ...editing, est: e.target.value })} />
-            </label>
-            <div className={styles['actions']}>
-              <Button variant="primary" disabled={p.busy} onClick={p.onSave}>
-                Save scene
-              </Button>
-              <Button variant="ghost" disabled={p.busy} onClick={p.onCancel}>
-                Cancel
-              </Button>
+      {editing !== null ? (
+        <div className={`${styles['form']} nodrag nowheel`}>
+          <label className="k-field">
+            <span className="k-field__label">Slugline</span>
+            <Input value={editing.slugline} onChange={(e) => p.onDraft({ ...editing, slugline: e.target.value })} />
+          </label>
+          <label className="k-field">
+            <span className="k-field__label">Summary</span>
+            <TextArea value={editing.summary} onChange={(e) => p.onDraft({ ...editing, summary: e.target.value })} />
+          </label>
+          <label className="k-field">
+            <span className="k-field__label">Estimated duration (seconds)</span>
+            <Input inputMode="numeric" disabled={hasShots} value={editing.est} onChange={(e) => p.onDraft({ ...editing, est: e.target.value })} />
+          </label>
+          <div className={styles['actions']}>
+            <Button variant="primary" className="k-btn--sm" disabled={p.busy} onClick={p.onSave}>
+              Save scene
+            </Button>
+            <Button className="k-btn--sm" disabled={p.busy} onClick={p.onCancel}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="k-srow">
+          <span className="k-srow__no">{sceneNo(index)}</span>
+          <div className="k-srow__main">
+            <div className="k-srow__title">{blank(scene.slugline) ? <Missing>Missing slugline</Missing> : scene.slugline}</div>
+            <div className="k-srow__meta">
+              {scene.est_duration_sec === null ? <Missing>Missing duration</Missing> : `${scene.est_duration_sec} s`}
+              {' · '}
+              {blank(scene.summary) ? <Missing>Missing summary</Missing> : scene.summary}
             </div>
           </div>
-        ) : (
-          <>
-            <div className={styles['slugline']}>{blank(scene.slugline) ? <Missing>Missing slugline</Missing> : scene.slugline}</div>
-            <div className={styles['summary']}>{blank(scene.summary) ? <Missing>Missing summary</Missing> : scene.summary}</div>
-            <div className={styles['meta']}>
-              {scene.est_duration_sec === null ? <Missing>Missing duration</Missing> : <span>{`${scene.est_duration_sec} s`}</span>}
-              <Badge tone={hasShots ? 'accent' : 'neutral'}>{hasShots ? 'Has shots' : 'No shots'}</Badge>
-              {missing.length > 0 ? <Badge tone="warning">{`${missing.length} missing`}</Badge> : null}
-              <Button variant="ghost" disabled={p.onCreateVideos === undefined || p.busy} onClick={() => p.onCreateVideos?.(scene.id)}>
-                Create videos
-              </Button>
-            </div>
-            {p.renderStyleOverride?.(scene.id)}
-          </>
-        )}
-      </div>
-      <div className={styles['rowTools']}>
-        <div className={styles['toolRow']}>
-          <IconButton label="Move up" icon={<ArrowUp {...ICON} />} disabled={p.busy || up === undefined} onClick={() => up && p.onMove(scene.id, up.after)} />
-          <IconButton label="Move down" icon={<ArrowDown {...ICON} />} disabled={p.busy || down === undefined} onClick={() => down && p.onMove(scene.id, down.after)} />
+          <Badge tone={hasShots ? 'brand' : 'neutral'} icon={null} label={hasShots ? 'Has shots' : 'No shots'} />
+          {hasShots ? <span className="k-port" /> : null}
         </div>
-        <div className={styles['toolRow']}>
-          <IconButton label="Edit scene" icon={<Pencil {...ICON} />} disabled={p.busy || editing !== null} onClick={() => p.onEdit(scene.id)} />
-          <IconButton label="Add scene below" icon={<Plus {...ICON} />} disabled={p.busy} onClick={() => p.onAdd(scene.id)} />
-          <IconButton label="Delete scene" icon={<Trash2 {...ICON} />} disabled={p.busy || hasShots} onClick={() => p.onDelete(scene.id)} />
+      )}
+      <div className={`${styles['tools']} nodrag`}>
+        {editing === null && missing.length > 0 ? <Badge tone="warning" icon={null} label={`${missing.length} missing`} /> : null}
+        {editing === null ? (
+          <Button className="k-btn--sm" disabled={p.onCreateVideos === undefined || p.busy} onClick={() => p.onCreateVideos?.(scene.id)}>
+            Create videos
+          </Button>
+        ) : null}
+        <div className={styles['rowTools']}>
+          <IconButton label="Move up" icon={<Icon name="arrowup" size={16} />} disabled={p.busy || up === undefined} onClick={() => up && p.onMove(scene.id, up.after)} />
+          <Button className="k-btn--sm" disabled={p.busy || down === undefined} onClick={() => down && p.onMove(scene.id, down.after)}>
+            Move down
+          </Button>
+          <Button className="k-btn--sm" disabled={p.busy || editing !== null} onClick={() => p.onEdit(scene.id)}>
+            Edit scene
+          </Button>
+          <IconButton label="Add scene below" icon={<Icon name="plus" size={16} />} disabled={p.busy} onClick={() => p.onAdd(scene.id)} />
+          <IconButton label="Delete scene" icon={<Icon name="trash" size={16} />} disabled={p.busy || hasShots} onClick={() => p.onDelete(scene.id)} />
         </div>
       </div>
+      {editing === null ? p.renderStyleOverride?.(scene.id) : null}
     </>
   );
 }
@@ -196,69 +213,94 @@ export function ScenesNodeView(p: ScenesNodeViewProps) {
   const failed = p.state === 'failed' || p.state === 'interrupted';
   const approved = p.approval === 'approved' || p.approval === 'locked';
   const canEdit = p.state === 'ready';
+  const frame = stateFrame(p.state);
+  const count = <span className="k-node__sub">{`${p.scenes.length} scenes`}</span>;
 
   return (
-    <Panel className={styles['node']} data-testid="scenes-node">
-      <div className={styles['head']}>
-        <div className={styles['title']}>Scenes</div>
-        <div className={styles['badges']}>
-          <Badge>{`${p.scenes.length} scenes`}</Badge>
-          {approved ? <Badge tone="success">Approved</Badge> : <Badge tone={toneForState(p.state)}>{p.state ?? ''}</Badge>}
-        </div>
-      </div>
-
-      {working ? <div className={styles['hint']}>Extracting scenes from the script…</div> : null}
-      {failed ? (
-        <div role="alert" className={styles['actions']}>
-          <Badge tone={toneForState(p.state)}>{p.state === 'interrupted' ? `Interrupted: ${p.stateReason ?? 'work stopped'}` : (p.stateReason ?? 'Failed')}</Badge>
-          <Button variant="primary" disabled={p.busy} onClick={p.onRetry}>
-            Retry
-          </Button>
-        </div>
-      ) : null}
-      {p.error !== null ? (
-        <div role="alert">
-          <Badge tone="danger">{p.error}</Badge>
-        </div>
-      ) : null}
-
-      {canEdit ? (
-        <>
-          {p.scenes.length === 0 ? <div className={styles['hint']}>No scenes yet. Add the first one.</div> : null}
-          <div ref={scroller} className={`${styles['list']} nodrag nowheel`} data-testid="scenes-list" hidden={p.scenes.length === 0}>
-            <div className={styles['spacer']} style={{ height: virtual.getTotalSize() }}>
-              {virtual.getVirtualItems().map((item) => {
-                const scene = p.scenes[item.index]!;
-                return (
-                  <div
-                    key={item.key}
-                    ref={virtual.measureElement}
-                    data-index={item.index}
-                    data-testid="scene-row"
-                    className={styles['row']}
-                    style={{ transform: `translateY(${item.start}px)` }}
-                  >
-                    <SceneRowView p={p} scene={scene} index={item.index} />
-                  </div>
-                );
-              })}
-            </div>
+    <div data-testid="scenes-node">
+      <NodeFrame
+        kind="scenes"
+        ports={{ in: true }}
+        icon="film"
+        title="Scenes"
+        badge={approved ? APPROVED_BADGE : stateBadge(p.state)}
+        {...(frame !== undefined ? { frame } : {})}
+        selected={p.selected ?? false}
+        lod={p.lod ?? false}
+      >
+        {working || failed || p.error !== null || (canEdit && p.scenes.length === 0) ? (
+          <div className="k-node__body">
+            {working ? <div className="k-node__line">Extracting scenes from the script…</div> : null}
+            {failed ? (
+              <div role="alert" className="k-node__line">
+                {p.state === 'interrupted' ? `Interrupted: ${p.stateReason ?? 'work stopped'}` : (p.stateReason ?? 'Failed')}
+              </div>
+            ) : null}
+            {p.error !== null ? (
+              <div role="alert">
+                <Badge tone="danger" icon="alert" label={p.error} />
+              </div>
+            ) : null}
+            {canEdit && p.scenes.length === 0 ? <div className="k-node__line">No scenes yet. Add the first one.</div> : null}
           </div>
-          <div className={styles['actions']}>
-            <Button disabled={p.busy} onClick={() => p.onAdd(undefined)}>
-              Add scene
+        ) : null}
+
+        {failed ? (
+          <div className="k-node__foot">
+            {count}
+            <span className="k-spacer" />
+            <Button variant="primary" className="k-btn--sm" disabled={p.busy} onClick={p.onRetry}>
+              Retry
             </Button>
-            {!approved ? (
-              <Button variant="primary" disabled={p.busy || p.scenes.length === 0} onClick={p.onApprove}>
-                Approve list
-              </Button>
-            ) : (
-              <span className={styles['hint']}>List approved. Scenes stay editable until their shots exist.</span>
-            )}
           </div>
-        </>
-      ) : null}
-    </Panel>
+        ) : null}
+
+        {canEdit ? (
+          <>
+            <div ref={scroller} className={`${styles['list']} nodrag nowheel`} data-testid="scenes-list" hidden={p.scenes.length === 0}>
+              <div className={styles['spacer']} style={{ height: virtual.getTotalSize() }}>
+                {virtual.getVirtualItems().map((item) => {
+                  const scene = p.scenes[item.index]!;
+                  return (
+                    <div
+                      key={item.key}
+                      ref={virtual.measureElement}
+                      data-index={item.index}
+                      data-testid="scene-row"
+                      className={styles['row']}
+                      style={{ transform: `translateY(${item.start}px)` }}
+                    >
+                      <SceneRowView p={p} scene={scene} index={item.index} />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            {approved ? (
+              <div className="k-node__body">
+                <div className="k-node__line">
+                  <Icon name="lock" size={12} />
+                  List approved. Scenes stay editable until their shots exist.
+                </div>
+              </div>
+            ) : null}
+            <div className="k-node__foot">
+              {count}
+              <span className="k-spacer" />
+              <Button className="k-btn--sm" disabled={p.busy} onClick={() => p.onAdd(undefined)}>
+                <Icon name="plus" size={15} />
+                Add scene
+              </Button>
+              {!approved ? (
+                <Button variant="primary" className="k-btn--sm" disabled={p.busy || p.scenes.length === 0} onClick={p.onApprove}>
+                  Approve list
+                </Button>
+              ) : null}
+            </div>
+          </>
+        ) : null}
+      </NodeFrame>
+    </div>
   );
 }
 
@@ -290,32 +332,31 @@ export function SceneStyleOverride({ sceneId }: { sceneId: string }) {
   };
   if (draft === null) {
     return (
-      <div className={styles['meta']} data-testid="style-override">
-        <Button variant="ghost" onClick={() => setDraft(toStyleDraft(override))}>
-          <Palette {...ICON} />
+      <div className={`${styles['tools']} nodrag`} data-testid="style-override">
+        <Button className="k-btn--sm" onClick={() => setDraft(toStyleDraft(override))}>
           Style override
         </Button>
-        {active ? <Badge tone="accent">Overrides project style</Badge> : null}
+        {active ? <Badge tone="brand" icon={null} label="Overrides project style" /> : null}
       </div>
     );
   }
   return (
-    <div className={styles['form']} data-testid="style-override">
-      <div className={styles['hint']}>Replaces the project style for this scene.</div>
+    <div className={`${styles['form']} nodrag nowheel`} data-testid="style-override">
+      <div className="k-node__line">Replaces the project style for this scene.</div>
       {error !== null ? (
         <div role="alert">
-          <Badge tone="danger">{error}</Badge>
+          <Badge tone="danger" icon="alert" label={error} />
         </div>
       ) : null}
       <StyleFields draft={draft} disabled={busy} onChange={setDraft} />
       <div className={styles['actions']}>
-        <Button variant="primary" disabled={busy} onClick={() => void send(draft)}>
+        <Button variant="primary" className="k-btn--sm" disabled={busy} onClick={() => void send(draft)}>
           Save override
         </Button>
-        <Button variant="ghost" disabled={busy || !active} onClick={() => void send(null)}>
+        <Button className="k-btn--sm" disabled={busy || !active} onClick={() => void send(null)}>
           Clear override
         </Button>
-        <Button variant="ghost" disabled={busy} onClick={() => setDraft(null)}>
+        <Button className="k-btn--sm" disabled={busy} onClick={() => setDraft(null)}>
           Cancel
         </Button>
       </div>
@@ -327,8 +368,10 @@ type ScenesFlowNode = Node<{ id: string }>;
 
 const toDraft = (s: SceneRow): SceneDraft => ({ id: s.id, slugline: s.slugline ?? '', summary: s.summary ?? '', est: s.est_duration_sec === null ? '' : String(s.est_duration_sec) });
 
-export default function ScenesNode({ data }: NodeProps<ScenesFlowNode>) {
+export default function ScenesNode({ data, selected }: NodeProps<ScenesFlowNode>) {
   const id = data.id;
+  // C7: below 40% zoom the node is its header only. (React Flow 13: `useViewportStore`, v12's `useStore`).
+  const lod = useViewportStore((s) => s.transform[2] < 0.4);
   const projectId = useKine((s) => s.ui.projectId);
   const state = useEntity<{ state?: string }, string | undefined>('nodes', id, (n) => n?.state);
   const stateReason = useEntity<{ state_reason?: string | null }, string | null | undefined>('nodes', id, (n) => n?.state_reason);
@@ -365,6 +408,8 @@ export default function ScenesNode({ data }: NodeProps<ScenesFlowNode>) {
       draft={draft}
       busy={busy}
       error={error}
+      selected={selected}
+      lod={lod}
       renderStyleOverride={(sceneId) => <SceneStyleOverride sceneId={sceneId} />}
       onAdd={(after) =>
         void run(async () => {

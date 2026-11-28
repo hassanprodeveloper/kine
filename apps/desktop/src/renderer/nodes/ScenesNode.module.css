@@ -1,49 +1,13 @@
-.node {
-  width: calc(var(--size-sidebar) * 2);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
+/*
+ * Layout the design does not cover. The k-srow, badges, buttons and fields come from bundle.css; what stays here is
+ * the virtualized scroller (13 §8) and the live row's extra lines (edit form, row tools, style override), which the
+ * reference 52px k-srow has no room for. Horizontal padding follows k-srow (14px).
+ */
 
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.title {
-  font-size: var(--text-sm);
-  line-height: var(--text-sm-lh);
-  font-weight: var(--weight-medium);
-  color: var(--text-primary);
-}
-
-.badges {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.hint {
-  font-size: var(--text-xs);
-  line-height: var(--text-xs-lh);
-  color: var(--text-secondary);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-/* The virtualized list (13 §8): a fixed-height scroller; rows are absolutely placed inside the sized spacer. */
+/* The virtualized list: a fixed-height scroller (the old 340px); rows are absolutely placed inside the sized spacer. */
 .list {
-  height: calc(var(--size-row) * 10);
+  height: 340px;
   overflow: auto;
-  border: var(--border-width) solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--bg-input);
 }
 
 .spacer {
@@ -56,80 +20,39 @@
   top: 0;
   left: 0;
   width: 100%;
-  display: flex;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border-bottom: var(--border-width) solid var(--divider);
-  font-size: var(--text-body);
-  line-height: var(--text-body-lh);
-  color: var(--text-primary);
+  border-bottom: 1px solid var(--border);
 }
 
-.number {
-  flex: none;
-  width: var(--size-control);
-  font-weight: var(--weight-medium);
-  color: var(--text-secondary);
-}
-
-.body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.slugline {
-  font-size: var(--text-sm);
-  line-height: var(--text-sm-lh);
-  font-weight: var(--weight-medium);
-  color: var(--text-strong);
-  overflow-wrap: anywhere;
-}
-
-.summary {
-  color: var(--text-primary);
-  overflow-wrap: anywhere;
-}
-
-.meta {
+/* The line under a k-srow: missing-field badge, Create videos and the reorder/edit/add/delete tools. */
+.tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  color: var(--text-secondary);
-}
-
-/* An empty field the user still has to fill (02: null = missing; 13 §4). */
-.missing {
-  color: var(--warning);
+  padding: var(--space-2) 14px;
 }
 
 .rowTools {
-  flex: none;
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--space-1);
-}
-
-.toolRow {
-  display: flex;
-  gap: var(--space-1);
+  margin-left: auto;
 }
 
 .form {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  padding: var(--space-3) 14px;
 }
 
-.field {
+.actions {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  font-size: var(--text-xs);
-  line-height: var(--text-xs-lh);
-  color: var(--text-secondary);
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* An empty field the user still has to fill (02: null = missing; 13 §4). */
+.missing {
+  color: var(--warning-text);
 }
