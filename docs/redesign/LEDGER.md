@@ -35,9 +35,12 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T03 fix | done | B2 | V2 PASS | 7c47381 | 2 |
 | S2-T04a | done | B1 | V1 PASS | e1e5d20 | 1 |
 | S2-T04b | done | B1 | V1 PASS | c80234e | 1 |
-| S2-T04c | building (narrowed per amendment 1, before its review; on f125eca) | B2 (worktree) | | | 2 |
-| S2-T04d | building (per amendment 1 + review fixes relayed; on f125eca; merges after T04c) | B1 (worktree) | | | 1 |
-| S2-T10 | building (on unmerged f125eca, parallel with T04c) | B1 (worktree) | | | 1 |
+| S2-T04c | verifying | B2 | V1 | 96db545 (wt) | 2 |
+| S2-T04d | verifying (stacked on 96db545) | B1 | V1 | 848c1a0 (wt) | 1 |
+| S2-T04e | building (on 96db545+848c1a0, ahead of both verifications) | B1 (worktree) | | | 1 |
+| S2-T10 | verifying (live title bar 2.58% — ruling asked) | B1 | V1 | 615f9ee (wt) | 1 |
+| S2-T16 | building (on unmerged 615f9ee) | B1 (worktree) | | | 1 |
+| S2-T19 | building (on unmerged 615f9ee, parallel with T16) | B1 (worktree) | | | 1 |
 | S3-T01 | done | B1 | V1 PASS | 60d302e | 1 |
 | S3-T05 | done | B1 | V1 PASS | 7850948 | 1 |
 | S3-T06 | done | B1 | V1 PASS | 76f44c7 | 1 |
