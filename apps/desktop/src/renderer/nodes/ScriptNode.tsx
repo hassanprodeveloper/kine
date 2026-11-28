@@ -1,5 +1,7 @@
-// Script node (13 §4, 04 §7): paste, version picker, inline editor, Approve. After approval it is read-only with a lock.
-// Design: k-node--script (canvas-nodes.md, reference/canvas-full-pipeline.html), header only below 40% zoom (C7).
+// Script node (13 §4, 04 §7): paste, version picker, inline editor, Approve. After approval it renders the design
+// ScriptNodeView (canvas-nodes.md, reference/canvas-full-pipeline.html): mono preview, counts, read-only note, Open.
+// "Duplicate as new version" is not rendered until Q3 is answered (S4-T21). Header only below 40% zoom (C7).
+// The pre-approval paste, picker and edit states have no design (Unspecified): today's controls, k-* only.
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useViewportStore, type Node, type NodeProps } from '@xyflow/react';
 import type { ScriptVersionEntry } from '@kine/schema';
@@ -9,9 +11,9 @@ import { kineStore, useEntity, useKine } from '../store';
 import { Button, TextArea } from '../ui';
 import { Badge } from '../canvas/design/Badge';
 import { NodeFrame } from '../canvas/design/NodeFrame';
-import { Icon } from '../shell/icons';
+import { ScriptNodeView as ScriptNodeDesign } from '../canvas/design/ScriptNodeView';
+import { PREVIEW_LINES, previewRuns, scriptCounts } from './script/preview';
 import { APPROVED_BADGE, stateBadge, stateFrame } from './script/stateBadge';
-import styles from './ScriptNode.module.css';
 
 /** 13 §8: the editor is a heavy panel, loaded on first use. */
 const ScriptEditor = lazy(() => import('./script/ScriptEditor'));
@@ -27,6 +29,11 @@ export interface ScriptNodeViewProps {
   draft: string;
   busy: boolean;
   error: string | null;
+  /** Approved node: "N scenes", "N characters", "N locations" from the project snapshot. */
+  counts?: readonly string[];
+  /** Approved node: Open shows the whole approved script instead of the excerpt. */
+  open?: boolean;
+  onOpen?(): void;
   /** React Flow selection: `k-node--selected`. */
   selected?: boolean;
   /** Below 40% zoom: the header only (C7). */
@@ -52,9 +59,28 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
   const locked = isScriptLocked(p.approval, p.versions);
   const shown = shownVersion(p.versions, p.selectedId);
   // Q-1-93: `ready` with no version is the empty "Paste" state, with no approval controls.
-  const writing = !locked && (shown === undefined || p.mode !== 'view');
+  const writing = shown === undefined || p.mode !== 'view';
   const editing = p.mode === 'edit';
   const frame = stateFrame(p.state);
+  if (locked) {
+    // Read-only (W6): no picker, editor or approval controls; Open toggles the excerpt and the whole approved text.
+    const text = shown?.text;
+    return (
+      <div data-testid="script-node">
+        <ScriptNodeDesign
+          badge={APPROVED_BADGE}
+          preview={text === undefined ? [{ text: 'Loading…' }] : previewRuns(text, p.open === true ? null : PREVIEW_LINES)}
+          counts={p.counts ?? []}
+          locked
+          duplicate={false}
+          open={p.open ?? false}
+          selected={p.selected ?? false}
+          lod={p.lod ?? false}
+          {...(p.onOpen !== undefined ? { onOpen: p.onOpen } : {})}
+        />
+      </div>
+    );
+  }
   return (
     <div data-testid="script-node">
       <NodeFrame
@@ -63,13 +89,13 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
         icon="script"
         title="Script"
         {...(shown !== undefined ? { sub: `v${shown.version}` } : {})}
-        badge={locked ? APPROVED_BADGE : stateBadge(p.state)}
+        badge={stateBadge(p.state)}
         {...(frame !== undefined ? { frame } : {})}
         selected={p.selected ?? false}
         lod={p.lod ?? false}
       >
         <div className="k-node__body">
-          {!locked && p.versions.length > 1 ? (
+          {p.versions.length > 1 ? (
             <div className="k-seg" role="group" aria-label="Versions">
               {p.versions.map((v) => (
                 <button
@@ -94,11 +120,9 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
               </Suspense>
             </div>
           ) : shown !== undefined ? (
-            // Plain text on purpose: the script is never rendered as HTML (12 §1).
-            <div className={`${styles['preview']} nodrag nowheel`}>
-              <div className="k-doc" data-testid="script-preview">
-                {shown.text ?? 'Loading…'}
-              </div>
+            // Plain text on purpose: the script is never rendered as HTML (12 §1). The same excerpt as the approved node.
+            <div className="k-doc" data-testid="script-preview">
+              {shown.text === undefined ? 'Loading…' : previewRuns(shown.text).map((r, i) => (r.strong === true ? <b key={i}>{r.text}</b> : r.text))}
             </div>
           ) : null}
 
@@ -108,15 +132,9 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
             </div>
           ) : null}
 
-          {locked ? (
-            <div className="k-node__line">
-              <Icon name="lock" size={12} aria-label="Script locked" data-testid="script-lock" />
-              Approved and locked. The script can no longer be edited.
-            </div>
-          ) : null}
         </div>
 
-        {locked ? null : writing ? (
+        {writing ? (
           <div className="k-node__foot">
             <span className="k-spacer" />
             <Button variant="primary" className="k-btn--sm" disabled={p.busy || p.draft.trim() === ''} onClick={p.onSave}>
@@ -215,6 +233,11 @@ export default function ScriptNode({ data, selected }: NodeProps<ScriptFlowNode>
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  // Counts from the project snapshot (scene and subject rows); no new query.
+  const sceneCount = useKine((s) => Object.keys(s.entities['scenes'] ?? {}).length);
+  const subjects = useKine((s) => s.entities['subjects']);
+  const counts = useMemo(() => scriptCounts(sceneCount, Object.values(subjects ?? {}) as { kind?: string }[]), [sceneCount, subjects]);
 
   const session = useMemo(
     () =>
@@ -267,6 +290,9 @@ export default function ScriptNode({ data, selected }: NodeProps<ScriptFlowNode>
       draft={draft}
       busy={busy}
       error={error ?? loadError}
+      counts={counts}
+      open={open}
+      onOpen={() => setOpen((o) => !o)}
       selected={selected}
       lod={lod}
       onSelect={select}

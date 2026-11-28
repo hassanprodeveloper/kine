@@ -16,15 +16,22 @@ export interface ScriptNodeViewProps extends NodeViewProps {
   counts: readonly string[];
   /** Approved: shows the read-only note. */
   locked: boolean;
+  /** False hides "Duplicate as new version" (the live node while Q3 is open, S4-T21). Default true, as drawn. */
+  duplicate?: boolean;
+  /** The live node's Open state (the full script is shown); sets `aria-expanded` on Open. */
+  open?: boolean;
   onDuplicate?(): void;
   onOpen?(): void;
 }
 
-export function ScriptNodeView({ badge, preview, counts, locked, onDuplicate, onOpen, ...view }: ScriptNodeViewProps) {
+export function ScriptNodeView({ badge, preview, counts, locked, duplicate = true, open, onDuplicate, onOpen, ...view }: ScriptNodeViewProps) {
   return (
     <NodeFrame {...view} kind="script" ports={{ in: true, out: true }} icon="script" title="Script" badge={badge}>
       <div className="k-node__body">
-        <div className="k-doc">{preview.map((r, i) => (r.strong === true ? <b key={i}>{r.text}</b> : r.text))}</div>
+        {/* Plain text on purpose: the script is never rendered as HTML (12 §1). */}
+        <div className="k-doc" data-testid="script-preview">
+          {preview.map((r, i) => (r.strong === true ? <b key={i}>{r.text}</b> : r.text))}
+        </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {counts.map((c) => (
             <span className="k-mini" key={c}>
@@ -34,17 +41,21 @@ export function ScriptNodeView({ badge, preview, counts, locked, onDuplicate, on
         </div>
         {locked && (
           <div className="k-node__line">
-            <Icon name="lock" size={12} />
+            <Icon name="lock" size={12} aria-label="Script locked" data-testid="script-lock" />
             Read-only after approval. Duplicate to change the story.
           </div>
         )}
       </div>
       <div className="k-node__foot">
         <span className="k-spacer" />
-        <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={onDuplicate}>
-          Duplicate as new version
-        </button>{' '}
-        <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={onOpen}>
+        {duplicate && (
+          <>
+            <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={onDuplicate}>
+              Duplicate as new version
+            </button>{' '}
+          </>
+        )}
+        <button className="k-btn k-btn--secondary k-btn--sm" type="button" aria-expanded={open} onClick={onOpen}>
           Open
         </button>
       </div>

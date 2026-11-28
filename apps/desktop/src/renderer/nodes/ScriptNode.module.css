@@ -1,6 +1,0 @@
-/* Layout the design does not cover: the live preview holds the whole script, so it scrolls inside the node
-   instead of growing it (the reference k-doc shows a fixed excerpt). The 240px cap is the old preview height. */
-.preview {
-  max-height: 240px;
-  overflow: auto;
-}

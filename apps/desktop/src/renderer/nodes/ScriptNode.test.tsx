@@ -100,6 +100,53 @@ describe('ScriptNode view', () => {
     expect(out).not.toContain('Edit</button>');
   });
 
+  it('approved: the design view with counts, the read-only note and Open only (no Duplicate while Q3 is open)', () => {
+    const out = html({ approval: 'locked', versions: [v(1, 'INT. DECK - DAWN\nAli waits.', 10)], counts: ['2 scenes', '1 character', '1 location'] });
+    expect(out).toContain('k-node k-node--script');
+    expect(out).toContain('<div class="k-doc" data-testid="script-preview"><b>INT. DECK - DAWN</b>\nAli waits.</div>');
+    for (const c of ['2 scenes', '1 character', '1 location']) expect(out).toContain(`<span class="k-mini">${c}</span>`);
+    expect(out).toContain('Read-only after approval. Duplicate to change the story.');
+    expect(out).toContain('Approved');
+    expect(out).toContain('>Open</button>');
+    expect(out).not.toContain('Duplicate as new version');
+    expect(out).not.toContain('k-seg');
+    expect(out).not.toContain('k-node__sub');
+    expect((out.match(/<button/g) ?? []).length).toBe(1);
+  });
+
+  it('approved: the preview is the seven-line excerpt; Open shows the whole approved text', () => {
+    const text = Array.from({ length: 10 }, (_, i) => `line ${i + 1}`).join('\n');
+    const closed = html({ approval: 'locked', versions: [v(1, text, 10)] });
+    expect(closed).toContain('line 7');
+    expect(closed).not.toContain('line 8');
+    expect(closed).toContain('aria-expanded="false"');
+    const opened = html({ approval: 'locked', versions: [v(1, text, 10)], open: true });
+    expect(opened).toContain('line 10');
+    expect(opened).toContain('aria-expanded="true"');
+  });
+
+  it('approved below 40% zoom: header only (C7)', () => {
+    const out = html({ approval: 'locked', versions: [v(1, 'INT. ROOM', 10)], lod: true });
+    expect(out).toContain('k-node__head');
+    expect(out).not.toContain('k-node__body');
+    expect(out).not.toContain('k-node__foot');
+    expect(out).not.toContain('INT. ROOM');
+  });
+
+  it('Open calls onOpen; the approved node sends no command', () => {
+    const onOpen = vi.fn();
+    const onApprove = vi.fn();
+    const onSave = vi.fn();
+    const el = ScriptNodeView({ ...base, approval: 'locked', versions: [v(1, 'a', 10)], onOpen, onApprove, onSave });
+    const design = (el.props as { children: { props: { onOpen?: () => void; duplicate?: boolean; locked?: boolean } } }).children;
+    expect(design.props.duplicate).toBe(false);
+    expect(design.props.locked).toBe(true);
+    design.props.onOpen?.();
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onApprove).not.toHaveBeenCalled();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it('lock and shown-version rules', () => {
     expect(isScriptLocked('none', [v(1, 'a')])).toBe(false);
     expect(isScriptLocked('locked', [])).toBe(true);
