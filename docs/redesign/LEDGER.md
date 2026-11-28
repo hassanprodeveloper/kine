@@ -35,12 +35,12 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T03 fix | done | B2 | V2 PASS | 7c47381 | 2 |
 | S2-T04a | done | B1 | V1 PASS | e1e5d20 | 1 |
 | S2-T04b | done | B1 | V1 PASS | c80234e | 1 |
-| S2-T04c | verifying | B2 | V1 | 96db545 (wt) | 2 |
+| S2-T04c | verify stopped (owner blocked by test windows); re-run after the hotfix | B2 | V1 (stopped) | 96db545 (wt) | 2 |
 | S2-T04d | verified PASS (stacked on 96db545); merge after S2-T04c | B1 | V1 PASS | 848c1a0 (wt) | 1 |
-| S2-T04e | building (on 96db545+848c1a0, ahead of both verifications) | B1 (worktree) | | | 1 |
-| S2-T10 | verifying (live title bar 2.58% — ruling asked) | B1 | V1 | 615f9ee (wt) | 1 |
-| S2-T16 | building (on unmerged 615f9ee) | B1 (worktree) | | | 1 |
-| S2-T19 | building (on unmerged 615f9ee, parallel with T16) | B1 (worktree) | | | 1 |
+| S2-T04e | verify stopped; re-run after the hotfix | B1 | V1 (stopped) | 7fa6e14 (wt) | 1 |
+| S2-T10 | verify FAIL: live title bar 2.58% (second project tab in the reference); plan gap, needs a mask ruling | B1 | V1 FAIL | 615f9ee (wt) | 1 |
+| S2-T16 | verify stopped; re-run after the hotfix | B1 | V1 (stopped) | 16cc87b (wt) | 1 |
+| S2-T19 | builder stopped (behavior 61 passed, e2e not done; uncommitted); restart on Sonnet after the hotfix | B1 (stopped) | | | 1 |
 | S3-T01 | done | B1 | V1 PASS | 60d302e | 1 |
 | S3-T05 | done | B1 | V1 PASS | 7850948 | 1 |
 | S3-T06 | done | B1 | V1 PASS | 76f44c7 | 1 |
@@ -93,3 +93,5 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 Amendment 1 review: CHANGES REQUIRED (major: S2-T04d omits `packages/schema/src/entities.test.ts`, which pins the snapshot sections; 3 minors). Planner revising; the reviewer then re-checks.
 - 2026-11-29 **Build amendment 1 APPROVED** (re-review 2: 0 blockers, 0 majors; 1 new minor: S2-T04d must also remove the `SceneSnapshotResult` type import at `R/nodes/ShotsNode.tsx:10` and the header comment at `:5`, and widen its grep to `SceneSnapshot`). The minor was relayed to the S2-T04d builder as part of its task. PLAN.final.md and PLAN.md are updated (S2-T04c split into c/d/e; S2-T05a now depends on S2-T04e).
 - 2026-11-29 **Owner rule: builders always use Sonnet 5.5** (`model: sonnet` on every builder dispatch from now on; matches `AGENTS.md` kine-builder). Verifiers, planners, reviewers and docs-sync keep the default model. The running builders S2-T04e, S2-T16 and S2-T19 were started before the rule and are left to finish.
+- 2026-11-29 **Owner blocked:** parallel Electron e2e/behavior runs kept opening and focusing the app window. All 5 agents were stopped (S2-T04c, S2-T10, S2-T04e and S2-T16 verifiers; S2-T19 builder). No test processes left. A hotfix builder (Sonnet) is making test-build windows hidden, unfocused and Dock-less (`__KINE_TEST_MODE__` only; `KINE_SHOW_WINDOW=1` opts back in). Electron specs pause until it lands.
+- 2026-11-29 S2-T10 verifier FAIL: the live title bar is 2.58% because the reference draws a second project tab and the app opens one project at a time (G6, Q-1-89). Masking 410,0,340,44 gives 0.61%. This is a plan gap: masks need a planner/reviewer ruling, not the orchestrator.
