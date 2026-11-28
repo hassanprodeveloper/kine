@@ -5,7 +5,7 @@ import { kineStore } from '../../store';
 import { nodeTypes } from '../nodeTypes';
 import { RootCanvas } from '../RootCanvas';
 import { deriveEdges, edgeClass, edgeTypes, isActiveEdge, KINE_EDGE } from './edges';
-import { CANVAS_FLOW_PROPS, dragProps, MAX_ZOOM, MIN_ZOOM, RESET_ZOOM } from './flow';
+import { CANVAS_FLOW_PROPS, dragProps, MAX_ZOOM, MIN_ZOOM, openingViewProps, RESET_ZOOM, setOpeningViewport } from './flow';
 import { NodePorts, PORTS } from './ports';
 
 describe('canvas flow props (C1, C4)', () => {
@@ -27,6 +27,14 @@ describe('canvas tools (S2-T19)', () => {
 
   it('the zoom value resets to 100% (C1)', () => {
     expect(RESET_ZOOM).toBe(1);
+  });
+
+  it('the real app fits to content; only a fixture viewport overrides the opening view', () => {
+    expect(openingViewProps()).toEqual({ fitView: true });
+    setOpeningViewport({ x: 60, y: 80, zoom: 1 });
+    expect(openingViewProps()).toEqual({ fitView: false, defaultViewport: { x: 60, y: 80, zoom: 1 } });
+    setOpeningViewport(null);
+    expect(openingViewProps()).toEqual({ fitView: true });
   });
 });
 
