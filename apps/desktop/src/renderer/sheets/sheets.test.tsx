@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { shallow } from 'zustand/shallow';
+import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { applyFrame, createKineStore } from '../store';
 import { IdentityBadge } from './IdentityBadge';
@@ -7,7 +8,7 @@ import { LockDialogView, REAL_PERSON_NOTICE, showRegisterToggle } from './LockDi
 import { LookListView } from './LookList';
 import { SheetGenerateDialogView } from './SheetGenerateDialog';
 import { diffSubject, missingKeys, SubjectFieldsForm, toFieldsDraft, type StoredFields } from './SubjectFieldsForm';
-import { lookIdsKey, readyTakes, registrationAvailable, selectLookView, sheetCardId, subjectIdForNode } from './select';
+import { lookIdsKey, readyTakes, registrationAvailable, selectLookView, sheetCardId, sheetCardState, sheetStatus, subjectIdForNode } from './select';
 
 const f = (value: string | null, missing = value === null) => ({ value, source: 'script', missing });
 const fields: StoredFields = { role: f('lead'), ageRange: f(null), look: f('red jacket'), personality: f(null), voiceDescription: f('') };
@@ -68,7 +69,8 @@ describe('lock dialog visibility rules', () => {
 describe('other views', () => {
   it('identity badge: nothing without an identity; failure shows its message', () => {
     expect(renderToStaticMarkup(<IdentityBadge status="" error="" />)).toBe('');
-    expect(renderToStaticMarkup(<IdentityBadge status="active" error="" />)).toContain('Registered');
+    expect(renderToStaticMarkup(<IdentityBadge status="active" error="" />)).toContain('Verified for Seedance');
+    expect(renderToStaticMarkup(<IdentityBadge status="processing" error="" />)).toContain('Seedance identity: Registering');
     expect(renderToStaticMarkup(<IdentityBadge status="failed" error="Sheet link expired" />)).toContain('Sheet link expired');
   });
 
@@ -80,10 +82,37 @@ describe('other views', () => {
     expect(renderToStaticMarkup(<SheetGenerateDialogView {...p} prompt=" " />)).toMatch(/<button[^>]*disabled[^>]*>Generate<\/button>/);
   });
 
-  it('look list: Add look needs a name', () => {
-    const p = { lookIds: ['l1'], adding: '', busy: false, error: null, onAdding: noop, onAdd: noop, renderRow: (id: string) => <i>{id}</i> };
-    expect(renderToStaticMarkup(<LookListView {...p} />)).toMatch(/<button[^>]*disabled[^>]*>.*Add look<\/button>/);
-    expect(renderToStaticMarkup(<LookListView {...p} adding="jacket" />)).not.toMatch(/<button[^>]*disabled[^>]*>.*Add look<\/button>/);
+  const list = { lookIds: ['l1'], adding: '', busy: false, error: null, onAdding: noop, onAdd: noop, renderRow: (id: string, _shown: boolean, chips: ReactNode) => <i>{id}{chips}</i> };
+  const addChip = (disabled: boolean) => new RegExp(`<span class="k-mini k-mini--add"[^>]*aria-disabled="${disabled}" aria-label="Add look">\\+ Look</span>`);
+
+  it('look list: Add look (the dashed + Look chip) needs a name', () => {
+    expect(renderToStaticMarkup(<LookListView {...list} />)).toMatch(addChip(true));
+    expect(renderToStaticMarkup(<LookListView {...list} adding="jacket" />)).toMatch(addChip(false));
+  });
+
+  it('look list: locations and props add a + Variant', () => {
+    expect(renderToStaticMarkup(<LookListView {...list} kind="prop" />)).toMatch(/<span class="k-mini k-mini--add"[^>]*>\+ Variant<\/span>/);
+  });
+
+  it('look list: one chip per look; only the selected look gets the chips, the first by default', () => {
+    const renderRow = (id: string, shown: boolean, chips: ReactNode) => (
+      <b data-row={id} data-shown={String(shown)}>
+        {chips}
+      </b>
+    );
+    const renderChip = (id: string, on: boolean) => <u data-chip={id} data-on={String(on)} />;
+    const first = renderToStaticMarkup(<LookListView {...list} lookIds={['l1', 'l2']} renderRow={renderRow} renderChip={renderChip} />);
+    expect(first).toMatch(/<b data-row="l1" data-shown="true"><div[^>]*><u data-chip="l1" data-on="true"><\/u><u data-chip="l2" data-on="false"><\/u>/);
+    expect(first).toContain('<b data-row="l2" data-shown="false"></b>');
+    const second = renderToStaticMarkup(<LookListView {...list} lookIds={['l1', 'l2']} selected="l2" renderRow={renderRow} renderChip={renderChip} />);
+    expect(second).toContain('<b data-row="l1" data-shown="false"></b>');
+    expect(second).toMatch(/<u data-chip="l2" data-on="true">/);
+    // An unknown selection (a deleted look) falls back to the first.
+    expect(renderToStaticMarkup(<LookListView {...list} lookIds={['l1', 'l2']} selected="gone" renderRow={renderRow} renderChip={renderChip} />)).toContain('data-row="l1" data-shown="true"');
+  });
+
+  it('look list: no looks yet still offers the add chip', () => {
+    expect(renderToStaticMarkup(<LookListView {...list} lookIds={[]} />)).toMatch(addChip(true));
   });
 });
 
@@ -130,6 +159,19 @@ describe('store selectors', () => {
     applyFrame(store, frame(2, [ev('identity.updated', 'i1', { look_id: 'l1', provider: 'byteplus', status: 'failed', error: { code: 'x', message: 'nope' } })]));
     expect(selectLookView(store.getState(), 'l1')).toMatchObject({ identityStatus: 'failed', identityError: 'nope' });
     expect(shallow(l2, selectLookView(store.getState(), 'l2'))).toBe(true);
+  });
+
+  it('sheet header status: Locked, Generating, Ready, else No sheet', () => {
+    const store = seeded();
+    // l1: current take t1 is ready; l2: no take yet.
+    expect([sheetCardState(store.getState(), 'l1'), sheetCardState(store.getState(), 'l2')]).toEqual(['ready', '']);
+    expect([sheetStatus(store.getState(), 'l1'), sheetStatus(store.getState(), 'l2'), sheetStatus(store.getState(), '')]).toEqual(['ready', 'none', 'none']);
+    applyFrame(store, frame(2, [ev('take.upserted', 't2', { card_id: 'c2', number: 1, status: 'generating', output_asset_id: null }), ev('card.upserted', 'c2', { current_take_id: 't2' })]));
+    expect(sheetStatus(store.getState(), 'l2')).toBe('generating');
+    applyFrame(store, frame(3, [ev('attempt.updated', 'a1', { take_id: 't2', number: 1, state: 'failed' })]));
+    expect(sheetStatus(store.getState(), 'l2')).toBe('none');
+    applyFrame(store, frame(4, [ev('look.upserted', 'l1', { locked_at: 9 })]));
+    expect(sheetStatus(store.getState(), 'l1')).toBe('locked');
   });
 
   it('registration is available only with a valid BytePlus access key', () => {

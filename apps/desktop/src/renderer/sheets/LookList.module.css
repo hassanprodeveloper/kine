@@ -1,51 +1,8 @@
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
+/*
+ * The list and the shown row add no box of their own: their children (well, actions, chips, notes) sit directly in the
+ * `k-node__body` column and take its gap, as in reference/canvas-full-pipeline.html.
+ */
+.list,
 .row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.name {
-  font-size: var(--text-body);
-  line-height: var(--text-body-lh);
-  font-weight: var(--weight-medium);
-  color: var(--text-primary);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.notice {
-  font-size: var(--text-xs);
-  line-height: var(--text-xs-lh);
-  color: var(--text-secondary);
-}
-
-.add {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.add input {
-  flex: 1;
-  min-width: 0;
-}
-
-.add button {
-  white-space: nowrap;
+  display: contents;
 }

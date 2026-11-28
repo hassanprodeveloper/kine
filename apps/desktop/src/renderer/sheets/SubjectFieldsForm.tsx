@@ -1,5 +1,7 @@
 // Subject fields form (13 §4 `sheet`): the fields extraction fills, missing ones marked, edits go to `subject.update`
 // with `source: 'user'` set by the engine (Q-2-10: `missing` is computed there, never sent).
+// The design has no fields form on the sheet node (MIGRATION.md §7): it is drawn with `k-field` (TextField.md), the
+// missing mark is a warning `k-badge`, and Save fields is a small primary `k-btn`.
 import { useState } from 'react';
 import { Badge, Button, Input, TextArea } from '../ui';
 import styles from './SubjectFieldsForm.module.css';
@@ -73,16 +75,16 @@ export function SubjectFieldsForm(p: SubjectFieldsFormProps) {
   const missing = new Set<string>(missingKeys(p.fields));
   return (
     <div className={`${styles['form']} nodrag nowheel`} data-testid="subject-fields">
-      <label className={styles['field']}>
-        Name
+      <label className="k-field">
+        <span className="k-field__label">Name</span>
         <Input value={current.name} disabled={p.busy} onChange={(e) => setDraft({ ...current, name: e.target.value })} />
       </label>
       {FIELD_KEYS.map((k) => {
         const isMissing = missing.has(k);
         return (
-          <label key={k} className={`${styles['field']} ${isMissing ? styles['missing'] : ''}`} data-missing={isMissing ? 'true' : 'false'}>
+          <label key={k} className="k-field" data-missing={isMissing ? 'true' : 'false'}>
             <span className={styles['label']}>
-              {FIELD_LABELS[k]}
+              <span className="k-field__label">{FIELD_LABELS[k]}</span>
               {isMissing ? <Badge tone="warning">Missing</Badge> : null}
             </span>
             {k === 'personality' || k === 'voiceDescription' ? (
@@ -101,6 +103,7 @@ export function SubjectFieldsForm(p: SubjectFieldsFormProps) {
       <div className={styles['actions']}>
         <Button
           variant="primary"
+          className="k-btn--sm"
           disabled={p.busy || patch === null}
           onClick={() => {
             if (patch === null) return;

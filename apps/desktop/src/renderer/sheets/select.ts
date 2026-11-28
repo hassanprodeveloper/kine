@@ -1,5 +1,6 @@
 // Field-level selectors for the sheet node (13 §4, Q-1-106): every view is primitives only, so `useShallow` keeps the old
 // object while none of them changed and one `look.upserted` re-renders exactly that look's row.
+import { selectCardView } from '../cards/GenerationCard';
 import type { KineState } from '../store/types';
 
 interface Entity {
@@ -103,4 +104,26 @@ export function readyTakes(takes: Record<string, unknown> | undefined, cardId: s
 /** "Register for Seedance" needs saved, valid BytePlus Access Key credentials (Q-2-5, Q-2-53). */
 export function registrationAvailable(s: KineState): boolean {
   return s.app.providers.some((p) => p.provider === 'byteplus' && p.kind === 'access_key' && p.status === 'valid');
+}
+
+// Presentation helpers of the sheet node design (canvas-nodes.md "Sheets": header badge Locked, Generating, Ready, No sheet).
+
+/** State of a look's sheet card (its current take's latest attempt, as the card shows it); '' while it has no take. */
+export function sheetCardState(s: KineState, lookId: string): string {
+  const cardId = sheetCardId(s, lookId);
+  return cardId === '' ? '' : selectCardView(s, cardId).state;
+}
+
+export type SheetStatus = 'locked' | 'generating' | 'ready' | 'none';
+
+/**
+ * Header badge of a sheet node, from its selected look. Card states the design gives no badge (waiting, paused, failed,
+ * needs check, cancelled, lost) show "No sheet"; the card in the well keeps their detail and actions (MIGRATION.md §7).
+ */
+export function sheetStatus(s: KineState, lookId: string): SheetStatus {
+  if (lookId === '') return 'none';
+  if (typeof (s.entities['looks']?.[lookId] as Entity | undefined)?.['locked_at'] === 'number') return 'locked';
+  const state = sheetCardState(s, lookId);
+  if (state === 'submitting' || state === 'generating' || state === 'downloading') return 'generating';
+  return state === 'ready' ? 'ready' : 'none';
 }
