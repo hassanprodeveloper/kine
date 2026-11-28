@@ -77,3 +77,95 @@ The canvas and Home numbers equal the ones in `H/MIGRATION.md:237-238`. `scene-r
 | `scene-review` | 1440×1640 | 6.85 % (161691 px) | 3.29 % (77737 px) |
 
 Each live screen rendered with no console or page errors: 9 React Flow nodes (Script, Scenes, four Sheets, three Shots), no alert. The live numbers are high because the live canvas is not reworked yet (expected, PLAN.final S1-T03).
+
+## Static region diffs (S1-T04)
+
+Region boxes come from the reference HTML with the design styles routed in (`apps/desktop/tests/visual/measure-regions.mjs`, written to `apps/desktop/tests/visual/regions/<screen>.txt`; icon boxes per region in `<screen>.icons.txt`). Commands, from `apps/desktop`, fixture server `FIXTURE_PORT=5204`, after the static shot above:
+
+```
+node tests/visual/measure-regions.mjs
+bash tests/visual/regions.sh ../../docs/kine-system-design-handoff/design/reference/png/<name>.png out/<name>.png <name> -f tests/visual/regions/<name>.txt
+```
+
+No masks applied. The full-screen numbers measured in the same run equal the static table above. A region above 2 % is `baseline > 2 %`: it does not block S1; the task that names that region must bring it to ≤ 2 %, and no other task may raise it. Regions wholly outside the viewport are not written (the viewport clips the canvas-app-view and scene canvases).
+
+| Screen | Region | Mismatch | Status |
+|---|---|---|---|
+| `canvas-full-pipeline` | `k-node--idea.0` | 0.88 % (742 px) | ≤ 2 % |
+| `canvas-full-pipeline` | `k-node--script.0` | 0.35 % (399 px) | ≤ 2 % |
+| `canvas-full-pipeline` | `k-node--sheet.0` | 0.75 % (648 px) | ≤ 2 % |
+| `canvas-full-pipeline` | `k-node--sheet.1` | 0.15 % (103 px) | ≤ 2 % |
+| `canvas-full-pipeline` | `k-node--sheet.2` | 0.57 % (480 px) | ≤ 2 % |
+| `canvas-full-pipeline` | `k-node--sheet.3` | 0.70 % (515 px) | ≤ 2 % |
+| `canvas-full-pipeline` | `k-node--scenes.0` | 0.59 % (954 px) | ≤ 2 % |
+| `canvas-full-pipeline` | `k-node--shots.0` | 0.36 % (953 px) | ≤ 2 % |
+| `canvas-full-pipeline` | `k-node--shots.1` | 0.38 % (997 px) | ≤ 2 % |
+| `canvas-full-pipeline` | `k-node--shots.2` | 0.09 % (245 px) | ≤ 2 % |
+| `canvas-full-pipeline` | `k-node--film.0` | 0.41 % (682 px) | ≤ 2 % |
+| `canvas-full-pipeline` | `k-node--editor.0` | 1.13 % (750 px) | ≤ 2 % |
+| `canvas-full-pipeline` | `k-node--planned.0` | 1.13 % (750 px) | ≤ 2 % |
+| `canvas-app-view` | `k-node--scenes.0` | 1.51 % (802 px) | ≤ 2 % |
+| `canvas-app-view` | `k-node--shots.0` | 0.43 % (769 px) | ≤ 2 % |
+| `canvas-app-view` | `k-node--shots.1` | 0.38 % (997 px) | ≤ 2 % |
+| `canvas-app-view` | `k-node--shots.2` | 0.21 % (416 px) | ≤ 2 % |
+| `canvas-app-view` | `k-node--film.0` | 0.23 % (147 px) | ≤ 2 % |
+| `canvas-app-view` | `k-inspector.0` | 0.37 % (986 px) | ≤ 2 % |
+| `canvas-app-view` | `k-tree.0` | 1.34 % (1472 px) | ≤ 2 % |
+| `canvas-app-view` | `k-ctoolbar.0` | 2.87 % (213 px) | **baseline > 2 %** |
+| `canvas-app-view` | `k-minimap.0` | 0.00 % (0 px) | ≤ 2 % |
+| `canvas-node-spec` | `k-node--sheet.0` | 0.74 % (639 px) | ≤ 2 % |
+| `canvas-node-spec` | `k-node--sheet.1` | 0.69 % (505 px) | ≤ 2 % |
+| `canvas-node-spec` | `k-node--sheet.2` | 0.57 % (481 px) | ≤ 2 % |
+| `canvas-node-spec` | `k-node--sheet.3` | 0.39 % (288 px) | ≤ 2 % |
+| `canvas-node-spec` | `k-node--sheet.4` | 0.73 % (547 px) | ≤ 2 % |
+| `canvas-node-spec` | `k-node--sheet.5` | 0.73 % (542 px) | ≤ 2 % |
+| `canvas-node-spec` | `k-node--sheet.6` | 0.36 % (94 px) | ≤ 2 % |
+| `canvas-node-spec` | `k-node--sheet.7` | 0.34 % (89 px) | ≤ 2 % |
+| `canvas-node-spec` | `k-node--sheet.8` | 0.38 % (98 px) | ≤ 2 % |
+| `canvas-node-spec` | `k-node--sheet.9` | 0.47 % (122 px) | ≤ 2 % |
+| `canvas-node-spec` | `k-node--sheet.10` | 0.54 % (141 px) | ≤ 2 % |
+| `canvas-node-spec` | `k-node--sheet.11` | 0.55 % (142 px) | ≤ 2 % |
+| `canvas-node-spec` | `k-node--sheet.12` | 0.36 % (95 px) | ≤ 2 % |
+| `canvas-node-spec` | `k-node--failed.0` | 0.47 % (122 px) | ≤ 2 % |
+| `canvas-node-spec` | `k-node--interrupted.0` | 0.54 % (141 px) | ≤ 2 % |
+| `canvas-node-spec` | `k-node--planned.0` | 0.36 % (95 px) | ≤ 2 % |
+| `scene-review` | `k-node--sheet.0` | 2.18 % (1488 px) | **baseline > 2 %** |
+| `scene-review` | `k-node--sheet.1` | 0.50 % (275 px) | ≤ 2 % |
+| `scene-review` | `k-node--sheet.2` | 0.00 % (0 px) | ≤ 2 % |
+| `scene-review` | `k-node--sheet.3` | 0.00 % (0 px) | ≤ 2 % |
+| `scene-review` | `k-node--scenes.0` | 16.51 % (26501 px) | **baseline > 2 %** |
+| `scene-review` | `k-node--shots.0` | 6.64 % (14021 px) | **baseline > 2 %** |
+| `scene-review` | `k-node--shots.1` | 5.44 % (11489 px) | **baseline > 2 %** |
+| `scene-review` | `k-node--shots.2` | 3.69 % (7803 px) | **baseline > 2 %** |
+| `scene-review` | `k-detail.0` | 0.35 % (2286 px) | ≤ 2 % |
+| `scene-review` | `k-tree.0` | 2.31 % (2536 px) | **baseline > 2 %** |
+| `scene-review` | `k-minimap.0` | 19.76 % (3895 px) | **baseline > 2 %** |
+| `scene-approved` | `k-node--sheet.0` | 2.18 % (1488 px) | **baseline > 2 %** |
+| `scene-approved` | `k-node--sheet.1` | 0.50 % (275 px) | ≤ 2 % |
+| `scene-approved` | `k-node--sheet.2` | 0.00 % (0 px) | ≤ 2 % |
+| `scene-approved` | `k-node--sheet.3` | 0.00 % (0 px) | ≤ 2 % |
+| `scene-approved` | `k-node--scenes.0` | 15.95 % (25609 px) | **baseline > 2 %** |
+| `scene-approved` | `k-node--shots.0` | 6.63 % (14001 px) | **baseline > 2 %** |
+| `scene-approved` | `k-node--shots.1` | 5.44 % (11489 px) | **baseline > 2 %** |
+| `scene-approved` | `k-node--shots.2` | 3.49 % (7364 px) | **baseline > 2 %** |
+| `scene-approved` | `k-detail.0` | 0.26 % (1715 px) | ≤ 2 % |
+| `scene-approved` | `k-tree.0` | 2.31 % (2536 px) | **baseline > 2 %** |
+| `scene-approved` | `k-minimap.0` | 19.76 % (3895 px) | **baseline > 2 %** |
+| `scene-approve-confirm` | `k-node--sheet.0` | 1.91 % (1304 px) | ≤ 2 % |
+| `scene-approve-confirm` | `k-node--sheet.1` | 0.39 % (212 px) | ≤ 2 % |
+| `scene-approve-confirm` | `k-node--sheet.2` | 0.00 % (0 px) | ≤ 2 % |
+| `scene-approve-confirm` | `k-node--sheet.3` | 0.00 % (0 px) | ≤ 2 % |
+| `scene-approve-confirm` | `k-node--scenes.0` | 2.45 % (3932 px) | **baseline > 2 %** |
+| `scene-approve-confirm` | `k-node--shots.0` | 0.77 % (1632 px) | ≤ 2 % |
+| `scene-approve-confirm` | `k-node--shots.1` | 0.97 % (2044 px) | ≤ 2 % |
+| `scene-approve-confirm` | `k-node--shots.2` | 0.41 % (870 px) | ≤ 2 % |
+| `scene-approve-confirm` | `k-detail.0` | 0.09 % (591 px) | ≤ 2 % |
+| `scene-approve-confirm` | `k-dialog.0` | 0.71 % (711 px) | ≤ 2 % |
+| `scene-approve-confirm` | `k-tree.0` | 1.96 % (2151 px) | ≤ 2 % |
+| `scene-approve-confirm` | `k-minimap.0` | 12.52 % (2468 px) | **baseline > 2 %** |
+| `home-a-history` | `k-composer.0` | 0.56 % (1403 px) | ≤ 2 % |
+| `home-a-history` | `k-hgrid.0` | 0.41 % (2700 px) | ≤ 2 % |
+| `home-a-empty` | `k-composer.0` | 0.41 % (1023 px) | ≤ 2 % |
+| `home-spec` | `k-hgrid.0` | not diffed | no static fixture (see above) |
+
+`measure-regions.test.mjs` (`FIXTURE_PORT=5204 node --test tests/visual/measure-regions.test.mjs`): 3 passed (mask changes the diff only inside its box; an unstyled page fails; known box `canvas-node-spec` `k-node--sheet.0` = `48 725 280 310` in the reference and in the static fixture, ±1 px).

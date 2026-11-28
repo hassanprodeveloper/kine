@@ -27,3 +27,34 @@ node ../../docs/kine-system-design-handoff/scripts/diff.mjs ../../docs/kine-syst
 ```
 
 The live numbers start high (the live canvas is not reworked yet); `docs/redesign/baseline.md` records them.
+
+## Region boxes (`regions/`)
+
+`measure-regions.mjs` opens each reference HTML in Playwright with the styles routed in: the reference links
+`ds/kine/<path>`, the files sit at `design/reference/ds/<path>`, so every `ds/kine/<path>` request (fonts included) is
+served from there and any other external request is blocked. It exits 1 if a stylesheet fails or the body background
+is not the dark `--bg` read from `ds/tokens.css`, so an unstyled page never writes boxes. For each screen it writes:
+
+- `regions/<screen>.txt`: one line `<name> <x> <y> <w> <h>` per `k-node--*`, `k-detail`, `k-dialog`, `k-inspector`,
+  `k-tree`, `k-ctoolbar`, `k-minimap`, `k-composer`, `k-hgrid` element, named `<class>.<index>`, clipped to the
+  SCREEN-MAP viewport (boxes wholly outside it are not written).
+- `regions/<screen>.icons.txt`: one line `<region> icon.<i> <x> <y> <w> <h> glyph=<hash>` per `svg.k-icon` inside each
+  region (page coordinates; `glyph` is a short hash of the SVG markup, equal for equal glyphs).
+
+```
+node tests/visual/measure-regions.mjs [<screen>...]
+bash tests/visual/regions.sh <ref.png> out/<screen>.png <screen> -f tests/visual/regions/<screen>.txt
+```
+
+**Masks.** A region may carry mask boxes after its box, in page coordinates as `x,y,w,h`
+(`"k-node--sheet.0 48 725 280 310 63,738,16,16"`, on the command line or on its line in a `-f` file). `crop.mjs` fills
+the part of each mask inside the crop with one flat colour in both crops before `diff.mjs` runs. Only the masks the
+plan allows may be used (PLAN.final §3: Q16 glyph boxes from `*.icons.txt`, and the Q3 footer button), each named with
+its glyph in the task's verification file; the masked region must still be ≤ 2 %.
+
+**Baseline rule.** `docs/redesign/baseline.md` records every static region's percent. A region above 2 % is
+`baseline > 2 %`: the task that names that region must bring it to ≤ 2 %, and no other task may raise it.
+
+**Test.** `FIXTURE_PORT=<port> node --test tests/visual/measure-regions.test.mjs` (from `apps/desktop`; it starts its
+own fixture server on that port): a mask changes the diff only inside its box, an unstyled page fails, and the first
+`k-node--sheet` box of `canvas-node-spec` equals the same element in `?fixture=canvas-node-spec` (±1 px).

@@ -1,0 +1,11 @@
+k-node--sheet.0 0 254 220 310
+k-node--sheet.1 0 588 220 250
+k-node--sheet.2 0 862 220 300
+k-node--sheet.3 0 1186 220 262
+k-node--scenes.0 300 104 360 446
+k-node--shots.0 780 104 660 320
+k-node--shots.1 780 486 660 320
+k-node--shots.2 780 868 660 320
+k-detail.0 1020 44 420 1568
+k-tree.0 12 128 215 510
+k-minimap.0 256 1484 176 112
