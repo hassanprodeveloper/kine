@@ -275,6 +275,8 @@ Phase 2 build rulings (parent, 2026-11-28):
 
 - Q-1-81 [B] (review of 1.38; DL-38 owner text) (1) The `#ui-gallery` showcase must not ship: gate it on a compile-time `__KINE_TEST_MODE__` define extended to the **renderer** (Q-1-26), so the lazy chunk is eliminated in release builds; `apps/desktop/electron.vite.config.ts` added to 1.38's Owns (only the renderer `define`). (2) 13 §14.1 amended: `--on-accent #FFFFFF` (owner: "white text"); derived tokens allowed only in `tokens.css` as sizes/opacities/etc. or `color-mix()` of §14.1 colours. (3) Sidebar brand = `kine-icon.svg` mark + name in `--text-strong` (dark wordmark unreadable on `--bg-sidebar`). Cost if wrong: low.
 
+- Q-1-82 [B] (review of 1.10) Standing gate: whichever task first adds an engine/main logger must wire the 12 §5 redaction (key scrubber) before it logs any envelope, RPC params or provider body; reviewers check it. Applies to: every later task adding logging. Cost if wrong: none.
+
 Parent rulings on former open questions (2026-11-28):
 
 - Q-1-4 [B] (1.10, 1.13, 1.15b; PL-6) `shell.openExternal` allow-list = `https:` only, exact host match, only hosts the slice-1 UI links to, each taken from a spec URL: `code.claude.com` (08 sources, install docs), `claude.ai` (08 §2 install script URL), `docs.byteplus.com` (05/06 sources), `console.byteplus.com` only if a spec URL uses it (none in 05/06 today → omitted), `github.com`. Source: parent 2026-11-28. Cost if wrong: one list.
