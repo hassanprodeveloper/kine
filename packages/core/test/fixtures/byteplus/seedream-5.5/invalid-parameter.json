@@ -1,0 +1,25 @@
+{
+  "source": "production-observed 2026-11-28",
+  "scenario": "invalid-parameter",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "POST",
+    "path": "/images/generations"
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": {
+        "code": "InvalidParameter",
+        "message": "A parameter is invalid. Request id: 0217000000000000000000000000000000000000abc"
+      },
+      "request_id": "0217000000000000000000000000000000000000abc"
+    }
+  },
+  "expect": {
+    "code": "invalid_request",
+    "providerCode": "InvalidParameter",
+    "message": "A parameter is invalid."
+  },
+  "note": "code production-observed on the shared BytePlus mapper (client/errors fixtures); status/message synthetic; the Seedream path is the only difference"
+}

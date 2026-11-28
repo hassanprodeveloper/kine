@@ -1,0 +1,28 @@
+{
+  "source": "docs, UNVERIFIED",
+  "scenario": "rate-limited",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "POST",
+    "path": "/images/generations"
+  },
+  "response": {
+    "status": 429,
+    "body": {
+      "error": {
+        "code": "ModelAccountIpmRateLimitExceeded",
+        "message": "The account IPM rate limit for this model was exceeded. Request id: 0217000000000000000000000000000000000000abc"
+      },
+      "request_id": "0217000000000000000000000000000000000000abc"
+    },
+    "headers": {
+      "retry-after": "3"
+    }
+  },
+  "expect": {
+    "code": "rate_limited",
+    "providerCode": "ModelAccountIpmRateLimitExceeded",
+    "message": "The account IPM rate limit for this model was exceeded."
+  },
+  "note": "code named in 06 \u00a72.2 (500 IPM); message and Retry-After synthetic; mapped by /RateLimitExceeded/ (errors.ts)"
+}

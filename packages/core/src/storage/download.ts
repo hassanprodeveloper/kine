@@ -479,6 +479,8 @@ export interface Downloader {
   abortProject(projectId: string): void;
   /** 1.29 installs the real ffprobe check here; until then downloads run without a media check. */
   setProbe(probe: Probe | undefined): void;
+  /** The installed media check, so other commit paths (sync b64 images, 2.05) run the same probe. */
+  probe(): Probe | undefined;
   inFlight(projectId: string): number;
 }
 
@@ -524,6 +526,7 @@ export function createDownloader(opts: DownloaderOptions = {}): Downloader {
     setProbe(p) {
       probe = p;
     },
+    probe: () => probe,
     inFlight: (id) => lanes.get(id)?.running ?? 0,
   };
 }

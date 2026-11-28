@@ -1,0 +1,25 @@
+{
+  "source": "production-observed 2026-11-28",
+  "scenario": "sensitive-content",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "POST",
+    "path": "/images/generations"
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": {
+        "code": "InputTextSensitiveContentDetected",
+        "message": "The input text may contain sensitive information. Request id: 0217000000000000000000000000000000000000abc"
+      },
+      "request_id": "0217000000000000000000000000000000000000abc"
+    }
+  },
+  "expect": {
+    "code": "content_rejected",
+    "providerCode": "InputTextSensitiveContentDetected",
+    "message": "The input text may contain sensitive information."
+  },
+  "note": "code production-observed on the shared mapper; whether Seedream image calls return this exact code is docs-only, UNVERIFIED"
+}

@@ -139,12 +139,13 @@ test('wizard steps 3-6: key test, defaults, storage, first project, relaunch ski
   await expect(page.getByTestId('key-mask')).toHaveText('••••1234');
   await page.getByRole('button', { name: 'Continue' }).click();
 
-  // Step 4: only Seedance 2.5 and only its manifest fields, with their defaults.
+  // Step 4: Seedance 2.5 as the video model (+ Seedream 5.5 as the image model, 2.05) and only its manifest fields, with their defaults.
   const step4 = page.locator('[data-step="models"]');
   await expect(step4).toBeVisible();
   await expect(page.getByLabel('Video model')).toHaveValue('seedance-2.5');
   await expect(page.getByLabel('Video model').locator('option')).toHaveText(['Seedance 2.5']);
-  await expect(page.getByLabel('Image model')).toBeDisabled();
+  await expect(page.getByLabel('Image model')).toHaveValue('seedream-5.5');
+  await expect(page.getByLabel('Image model').locator('option')).toHaveText(['Seedream 5.5']);
   await expect(page.locator('[data-testid="model-params"]')).toHaveAttribute('data-model', 'seedance-2.5');
   await expect(page.getByLabel('Aspect ratio')).toHaveValue('16:9');
   await expect(page.getByLabel('Resolution', { exact: true })).toHaveValue('720p');

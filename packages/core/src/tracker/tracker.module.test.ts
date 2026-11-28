@@ -1,9 +1,10 @@
 // Tracker.hold / Tracker.track (Task 1.33, Q-1-110): re-hold an unknown attempt's slot, put a matched job on the wheel.
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { MockAgent } from 'undici';
 import { ulid } from 'ulid';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LOCAL_DESKTOP_CLIENT_ID, type Envelope } from '@kine/schema';
 import appDbModule from '../app/app-db.module';
 import catalogModule from '../catalog.module';
@@ -13,9 +14,14 @@ import { defineModule } from '../modules';
 import projectModule from '../project/project.module';
 import type { OpenProject, ProjectService } from '../project/service';
 import { manifest } from '../providers/byteplus/models/seedance-2-5';
+import { manifest as seedream } from '../providers/byteplus/models/seedream-5-5';
+import { createBytePlusClient } from '../providers/byteplus/client';
+import { createSeedanceAdapter } from '../providers/byteplus/seedance';
+import { createSeedreamAdapter } from '../providers/byteplus/seedream';
 import type { ModelAdapter } from '../providers/types';
 import { createDownloader } from '../storage/download';
-import { createTracker, type Tracker } from './tracker.module';
+import { clearResultUrls, getResultUrl } from './result-urls';
+import { createTracker, type Tracker, type TrackerDeps } from './tracker.module';
 
 type Result = Extract<Envelope, { kind: 'result' }>;
 const migrations = resolve(__dirname, '../../../../migrations');
@@ -25,12 +31,13 @@ const engines: Engine[] = [];
 const trackers: Tracker[] = [];
 beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'kine-trk-'))));
 afterEach(async () => {
+  clearResultUrls();
   for (const t of trackers.splice(0)) t.stop();
   for (const e of engines.splice(0)) await e.stop();
   rmSync(dir, { recursive: true, force: true });
 });
 
-async function rig() {
+async function rig(over: Partial<TrackerDeps> = {}) {
   const listeners = new Set<(m: unknown) => void>();
   const sent: Envelope[] = [];
   const transport: Transport = { onMessage: (cb) => (listeners.add(cb), () => listeners.delete(cb)), post: (m) => void sent.push(m as Envelope), onReset: () => () => undefined };
@@ -72,10 +79,11 @@ async function rig() {
     random: () => 0.5,
     timers,
     projects,
-    catalog: { get: (id) => (id === manifest.id ? manifest : undefined) },
+    catalog: { get: (id) => [manifest, seedream].find((m) => m.id === id) },
     adapterFor: () => ({ getStatus: async () => new Map() }) as unknown as ModelAdapter,
     settings: { get: () => ({}) as never, set: () => undefined },
     downloader: createDownloader(),
+    ...over,
   });
   trackers.push(tracker);
   tracker.attach(open);
@@ -136,5 +144,204 @@ describe('Tracker.track', () => {
     expect(r.tracker.track(ulid(), ulid())).toBe(false);
     expect(r.tracker.stats()).toMatchObject({ polling: 0 });
     expect(r.tracker.stats().slotsInUse(SLOT)).toBe(0);
+  });
+});
+
+// ---- sync arm (Task 2.05, Q-2-47) ----
+const SD_SLOT = 'byteplus|seedream-5.5';
+const IMAGES = { path: '/api/v3/images/generations', method: 'POST' as const };
+const RESULT = 'https://result.example.invalid';
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const fxBody = (name: string): { response: { body: object } } => JSON.parse(readFileSync(join(__dirname, '../../test/fixtures/byteplus/seedream-5.5', `${name}.json`), 'utf8')) as { response: { body: object } };
+const urlBody = (n: number) => ({ ...(fxBody('submit-ok-url').response.body as { data: object[] }), data: [{ url: `${RESULT}/seedream/placeholder-${n}.png`, size: '2560x1440' }] });
+
+async function syncRig(clock: { t: number } = { t: 1_000_000 }, extra: Partial<TrackerDeps> = {}) {
+  const agent = new MockAgent();
+  agent.disableNetConnect();
+  const secrets = { get: async () => 'placeholder-key' };
+  const adapter = createSeedreamAdapter(seedream, createBytePlusClient({ secrets, dispatcher: agent }), { now: () => clock.t, secrets });
+  const r = await rig({ now: () => clock.t, adapterFor: (id) => (id === seedream.id ? adapter : undefined), downloadDispatcher: agent, ...extra });
+  let n = 100;
+  const seedSync = (o: { relPath?: string; assetRole?: string | null } = {}) => {
+    const takeId = ulid();
+    const attemptId = ulid();
+    n++;
+    const settings = { ...Object.fromEntries(seedream.params.map((p) => [p.key, p.default])), size: '2560x1440' };
+    const request = { prompt: 'Character sheet of Ali', modelId: seedream.id, provider: 'byteplus', settings, relPath: o.relPath ?? `sheets/characters/ali/look-${n}/sheet_v01.png`, ...(o.assetRole === null ? {} : { assetRole: o.assetRole ?? 'sheet' }) };
+    r.open.tx((tx) => {
+      tx.sqlite.prepare("INSERT INTO take (id,card_id,number,variant_index,kind,model_id,provider,request_json,status,created_at) VALUES (?,'c1',?,0,'standard','seedream-5.5','byteplus',?,'waiting',?)").run(takeId, n, JSON.stringify(request), clock.t);
+      tx.sqlite.prepare("INSERT INTO attempt (id,take_id,number,trigger,state,created_at) VALUES (?,?,1,'user','waiting',?)").run(attemptId, takeId, clock.t);
+    });
+    return { attemptId, takeId, relPath: request.relPath };
+  };
+  const row = (sql: string, ...a: unknown[]) => r.open.db.sqlite.prepare(sql).get(...a) as Record<string, unknown> | undefined;
+  const settled = async (attemptId: string, state = 'ready') => {
+    for (let i = 0; i < 400 && row('SELECT state FROM attempt WHERE id = ?', attemptId)?.state !== state; i++) await new Promise((res) => setTimeout(res, 5));
+    expect(row('SELECT state FROM attempt WHERE id = ?', attemptId)?.state).toBe(state);
+  };
+  return { ...r, agent, pool: agent.get('https://ark.ap-southeast.bytepluses.com'), cdn: agent.get(RESULT), seedSync, row, settled, clock };
+}
+
+describe('Tracker sync arm (Seedream)', () => {
+  it('url result: sheet take reaches ready under its sheet path, role from request_json.assetRole, slot held only during the call', async () => {
+    const r = await syncRig();
+    const a = r.seedSync();
+    let slotDuringCall = -1;
+    let slotDuringDownload = -1;
+    r.pool.intercept(IMAGES).reply(200, () => ((slotDuringCall = r.tracker.stats().slotsInUse(SD_SLOT)), urlBody(1)));
+    r.cdn.intercept({ path: '/seedream/placeholder-1.png', method: 'GET' }).reply(200, () => ((slotDuringDownload = r.tracker.stats().slotsInUse(SD_SLOT)), PNG), { headers: { 'content-length': String(PNG.length) } });
+    r.tracker.enqueue(r.open.id, a.attemptId);
+    await r.settled(a.attemptId);
+
+    expect(slotDuringCall).toBe(1);
+    expect(slotDuringDownload).toBe(0);
+    expect(r.tracker.stats().slotsInUse(SD_SLOT)).toBe(0);
+    const take = r.row('SELECT * FROM take WHERE id = ?', a.takeId)!;
+    expect(take).toMatchObject({ status: 'ready' });
+    const asset = r.row('SELECT * FROM asset WHERE id = ?', take['output_asset_id'])!;
+    expect(asset).toMatchObject({ role: 'sheet', kind: 'image', rel_path: a.relPath, state: 'ready', origin: 'generated' });
+    expect(readFileSync(join(r.open.root, a.relPath)).equals(PNG)).toBe(true);
+    expect(existsSync(join(r.open.root, `${a.relPath}.part`))).toBe(false);
+    expect(r.row('SELECT * FROM job WHERE attempt_id = ?', a.attemptId)).toMatchObject({ mode: 'sync', terminal: 1, provider_job_id: null });
+    expect(JSON.parse(String(take['usage_json']))).toMatchObject({ generated_images: 1 });
+    // the URL is remembered in memory (Q-2-25) and nowhere else
+    expect(getResultUrl(String(asset['id']), r.clock.t)).toBe(`${RESULT}/seedream/placeholder-1.png`);
+    const dump = JSON.stringify([r.row('SELECT * FROM job'), r.row('SELECT * FROM attempt'), r.row('SELECT * FROM take'), r.row('SELECT * FROM asset')]);
+    expect(dump).not.toContain('result.example.invalid');
+  });
+
+  it('b64 result: committed through .part to the sheet path; no URL is remembered', async () => {
+    const r = await syncRig();
+    const a = r.seedSync();
+    r.pool.intercept(IMAGES).reply(200, fxBody('submit-ok-b64').response.body);
+    r.tracker.enqueue(r.open.id, a.attemptId);
+    await r.settled(a.attemptId);
+    const take = r.row('SELECT * FROM take WHERE id = ?', a.takeId)!;
+    expect(take['status']).toBe('ready');
+    expect(r.row('SELECT * FROM asset WHERE id = ?', take['output_asset_id'])).toMatchObject({ role: 'sheet', state: 'ready', mime: 'image/png' });
+    expect(readFileSync(join(r.open.root, a.relPath)).equals(PNG)).toBe(true);
+    expect(getResultUrl(String(take['output_asset_id']), r.clock.t)).toBeNull();
+    expect(r.tracker.stats().slotsInUse(SD_SLOT)).toBe(0);
+  });
+
+  it('b64 result runs the downloader probe (ffprobe path) and stores the image size', async () => {
+    const dl = createDownloader();
+    dl.setProbe(async () => ({ width: 2560, height: 1440 }));
+    const r = await syncRig({ t: 1_000_000 }, { downloader: dl });
+    const a = r.seedSync();
+    r.pool.intercept(IMAGES).reply(200, fxBody('submit-ok-b64').response.body);
+    r.tracker.enqueue(r.open.id, a.attemptId);
+    await r.settled(a.attemptId);
+    expect(r.row('SELECT width, height FROM asset WHERE rel_path = ?', a.relPath)).toEqual({ width: 2560, height: 1440 });
+  });
+
+  it("role defaults to 'take' when request_json has no assetRole", async () => {
+    const r = await syncRig();
+    const a = r.seedSync({ assetRole: null, relPath: 'scenes/S001_a/SH01/takes/T01_std_2K_seedream-5-5.png' });
+    r.pool.intercept(IMAGES).reply(200, urlBody(2));
+    r.cdn.intercept({ path: '/seedream/placeholder-2.png', method: 'GET' }).reply(200, PNG, { headers: { 'content-length': String(PNG.length) } });
+    r.tracker.enqueue(r.open.id, a.attemptId);
+    await r.settled(a.attemptId);
+    expect(r.row('SELECT role FROM asset WHERE rel_path = ?', a.relPath)).toEqual({ role: 'take' });
+  });
+
+  it('an unknown assetRole is not a valid saved request: nothing is submitted', async () => {
+    const r = await syncRig();
+    const a = r.seedSync({ assetRole: 'bogus' });
+    r.tracker.enqueue(r.open.id, a.attemptId);
+    expect(r.tracker.stats().queued).toBe(0);
+    expect(r.tracker.stats().errors).toBe(1);
+    expect(r.row('SELECT state FROM attempt WHERE id = ?', a.attemptId)).toEqual({ state: 'waiting' });
+  });
+
+  it('5 concurrent sheet jobs: 4 in flight, the 5th starts when a slot frees; all reach ready', async () => {
+    const clock = { t: 1_000_000 };
+    const r = await syncRig(clock);
+    const attempts = [1, 2, 3, 4, 5].map(() => r.seedSync());
+    let started = 0;
+    let startedAtFifth = -1;
+    const peak: number[] = [];
+    for (let i = 1; i <= 5; i++) {
+      r.pool.intercept(IMAGES).reply(200, () => {
+        started++;
+        peak.push(r.tracker.stats().slotsInUse(SD_SLOT));
+        if (started === 5) startedAtFifth = r.tracker.stats().slotsInUse(SD_SLOT);
+        clock.t += 1000; // lets the IPM bucket refill between calls
+        return urlBody(10 + started);
+      }).delay(40);
+    }
+    for (let i = 1; i <= 5; i++) r.cdn.intercept({ path: new RegExp(`/seedream/placeholder-1[1-5]\\.png`), method: 'GET' }).reply(200, PNG, { headers: { 'content-length': String(PNG.length) } });
+    for (const a of attempts) r.tracker.enqueue(r.open.id, a.attemptId);
+    await new Promise((res) => setTimeout(res, 15));
+    expect(r.tracker.stats().slotsInUse(SD_SLOT)).toBe(4);
+    expect(started).toBeLessThanOrEqual(4);
+    for (const a of attempts) await r.settled(a.attemptId);
+    expect(started).toBe(5);
+    expect(Math.max(...peak)).toBeLessThanOrEqual(4);
+    expect(startedAtFifth).toBeLessThanOrEqual(4);
+    expect(r.tracker.stats().slotsInUse(SD_SLOT)).toBe(0);
+  });
+
+  it('a sync attempt that ends unknown releases its slot (no reconcile, Q-2-73)', async () => {
+    const r = await syncRig();
+    const a = r.seedSync();
+    r.pool.intercept(IMAGES).reply(200, () => {
+      return { data: [] }; // answered without an image: maybe billed, unknown
+    });
+    r.tracker.enqueue(r.open.id, a.attemptId);
+    await r.settled(a.attemptId, 'unknown');
+    await vi.waitFor(() => expect(r.tracker.stats().slotsInUse(SD_SLOT)).toBe(0));
+    r.tracker.release(a.attemptId); // idempotent
+    expect(r.tracker.stats().slotsInUse(SD_SLOT)).toBe(0);
+  });
+
+  it('a timeout after send also ends unknown with the slot released', async () => {
+    const r = await syncRig();
+    const a = r.seedSync();
+    r.pool.intercept(IMAGES).replyWithError(Object.assign(new Error('headers timeout'), { code: 'UND_ERR_HEADERS_TIMEOUT' }));
+    r.tracker.enqueue(r.open.id, a.attemptId);
+    await r.settled(a.attemptId, 'unknown');
+    await vi.waitFor(() => expect(r.tracker.stats().slotsInUse(SD_SLOT)).toBe(0));
+  });
+
+  it('an async attempt that ends unknown keeps holding its slot (slice 1)', async () => {
+    const agent = new MockAgent();
+    agent.disableNetConnect();
+    const secrets = { get: async () => 'placeholder-key' };
+    const seedance = createSeedanceAdapter(manifest, createBytePlusClient({ secrets, dispatcher: agent }), { now: () => 1_000_000, secrets });
+    const r = await rig({ adapterFor: (id) => (id === manifest.id ? seedance : undefined) });
+    r.open.tx((tx) => {
+      const request = { prompt: 'A fox runs', durationSec: 5, settings: { ...Object.fromEntries(manifest.params.map((p) => [p.key, p.default])), duration: 5 }, relPath: 'scenes/S012_rooftop/SH03/takes/T90.mp4' };
+      tx.sqlite.prepare("INSERT INTO take (id,card_id,number,variant_index,kind,model_id,provider,request_json,status,created_at) VALUES ('t90','c1',90,0,'standard','seedance-2.5','byteplus',?,'waiting',1)").run(JSON.stringify(request));
+      tx.sqlite.prepare("INSERT INTO attempt (id,take_id,number,trigger,state,created_at) VALUES ('a90','t90',1,'user','waiting',1)").run();
+    });
+    agent.get('https://ark.ap-southeast.bytepluses.com').intercept({ path: '/api/v3/contents/generations/tasks', method: 'POST' }).reply(200, { model: 'x' }); // no task id: unknown
+    r.tracker.enqueue(r.open.id, 'a90');
+    for (let i = 0; i < 400 && (r.open.db.sqlite.prepare("SELECT state FROM attempt WHERE id='a90'").get() as { state: string }).state !== 'unknown'; i++) await new Promise((res) => setTimeout(res, 5));
+    expect((r.open.db.sqlite.prepare("SELECT state FROM attempt WHERE id='a90'").get() as { state: string }).state).toBe('unknown');
+    expect(r.tracker.stats().slotsInUse(SLOT)).toBe(1);
+  });
+
+  it('closing the project forgets its remembered result URLs (Q-2-73)', async () => {
+    const r = await syncRig();
+    const a = r.seedSync();
+    r.pool.intercept(IMAGES).reply(200, urlBody(3));
+    r.cdn.intercept({ path: '/seedream/placeholder-3.png', method: 'GET' }).reply(200, PNG, { headers: { 'content-length': String(PNG.length) } });
+    r.tracker.enqueue(r.open.id, a.attemptId);
+    await r.settled(a.attemptId);
+    const assetId = String(r.row('SELECT output_asset_id FROM take WHERE id = ?', a.takeId)!['output_asset_id']);
+    await vi.waitFor(() => expect(getResultUrl(assetId, r.clock.t)).not.toBeNull());
+    r.tracker.detach(r.open.id);
+    expect(getResultUrl(assetId, r.clock.t)).toBeNull();
+  });
+
+  it('a provider rejection frees the slot and fails the take', async () => {
+    const r = await syncRig();
+    const a = r.seedSync();
+    r.pool.intercept(IMAGES).reply(400, { error: { code: 'InvalidParameter', message: 'bad' } });
+    r.tracker.enqueue(r.open.id, a.attemptId);
+    await r.settled(a.attemptId, 'failed');
+    expect(r.tracker.stats().slotsInUse(SD_SLOT)).toBe(0);
+    expect(r.row('SELECT status FROM take WHERE id = ?', a.takeId)).toEqual({ status: 'failed' });
   });
 });

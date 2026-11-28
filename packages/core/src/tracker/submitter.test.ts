@@ -2,6 +2,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { errors, MockAgent } from 'undici';
 import { ulid } from 'ulid';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -16,7 +17,10 @@ import projectModule from '../project/project.module';
 import type { OpenProject, ProjectService } from '../project/service';
 import { createBytePlusClient } from '../providers/byteplus/client';
 import { manifest } from '../providers/byteplus/models/seedance-2-5';
+import { manifest as seedream } from '../providers/byteplus/models/seedream-5-5';
 import { createSeedanceAdapter } from '../providers/byteplus/seedance';
+import { createSeedreamAdapter } from '../providers/byteplus/seedream';
+import type { ModelAdapter } from '../providers/types';
 import { submitAttempt, type SubmitContext } from './submitter';
 
 type Result = Extract<Envelope, { kind: 'result' }>;
@@ -156,7 +160,7 @@ describe('submitAttempt', () => {
     const r = await boot();
     r.pool.intercept(CREATE).replyWithError(new errors.SocketError('other side closed'));
     const out = await submitAttempt(r.ctx, r.attemptId);
-    expect(out).toMatchObject({ state: 'unknown', error: { code: 'submit_unconfirmed', retryable: false } });
+    expect(out).toMatchObject({ state: 'unknown', error: { code: 'submit_unconfirmed', retryable: false, message: 'Submit not confirmed: the provider may have started this generation' } });
     expect(r.rows('SELECT provider_job_id, terminal FROM job')).toEqual([{ provider_job_id: null, terminal: 0 }]);
     const a = r.rows('SELECT state, error_json, finished_at FROM attempt')[0]!;
     expect(a.state).toBe('unknown');
@@ -267,5 +271,115 @@ describe('submitAttempt', () => {
     const e = await submitAttempt(r.ctx, r.attemptId).catch((x: unknown) => x);
     expect((e as KineErrorException).kine.code).toBe('invalid_request');
     expect(r.rows('SELECT * FROM job')).toHaveLength(1);
+  });
+});
+
+// ---- sync arm (Task 2.05, Q-2-47): a `completed` result from a sync adapter ----
+const IMAGES = { path: '/api/v3/images/generations', method: 'POST' as const };
+const fxSd = (name: string): { response: { status: number; headers?: Record<string, string>; body: object } } =>
+  JSON.parse(readFileSync(join(__dirname, '../../test/fixtures/byteplus/seedream-5.5', `${name}.json`), 'utf8')) as { response: { status: number; headers?: Record<string, string>; body: object } };
+const SHEET_REL = 'sheets/characters/ali/default/sheet_v01.png';
+
+/** A sheet-shaped take (request_json per 2.06: prompt, settings, relPath, assetRole) on the Seedream manifest. */
+async function bootSync(): Promise<Rig> {
+  const r = await boot();
+  const agent = new MockAgent();
+  agent.disableNetConnect();
+  const secrets: SecretStore = { get: async () => 'placeholder-key' };
+  const adapter = createSeedreamAdapter(seedream, createBytePlusClient({ secrets, dispatcher: agent }), { now: () => NOW, secrets });
+  r.open.tx((tx) => {
+    const settings = Object.fromEntries(seedream.params.map((p) => [p.key, p.default]));
+    const request = { prompt: 'Character sheet of Ali', modelId: seedream.id, provider: 'byteplus', settings: { ...settings, size: '2560x1440' }, relPath: SHEET_REL, assetRole: 'sheet' };
+    tx.sqlite.prepare("UPDATE take SET model_id = ?, provider = 'byteplus', request_json = ?").run(seedream.id, JSON.stringify(request));
+  });
+  return { ...r, pool: agent.get('https://ark.ap-southeast.bytepluses.com'), ctx: { ...r.ctx, adapterFor: (id) => (id === seedream.id ? adapter : undefined) } };
+}
+
+describe('submitAttempt sync arm', () => {
+  it('url result: job mode sync saved before the call; attempt -> downloading (sync_url), job terminal, result returned, URL only in memory', async () => {
+    const r = await bootSync();
+    let atRequest: { job: Record<string, unknown>[]; attempt: string; body: unknown } | undefined;
+    r.pool.intercept(IMAGES).reply(200, (o) => {
+      atRequest = { job: r.rows('SELECT * FROM job'), attempt: r.rows('SELECT state FROM attempt')[0]!.state as string, body: JSON.parse(String(o.body)) };
+      return fxSd('submit-ok-url').response.body;
+    });
+    const out = await submitAttempt(r.ctx, r.attemptId);
+    expect(atRequest!.attempt).toBe('submitting');
+    expect(atRequest!.job[0]).toMatchObject({ mode: 'sync', provider: 'byteplus', model_id: 'seedream-5.5', provider_job_id: null, terminal: 0, submit_started_at: NOW });
+    expect(atRequest!.body).toMatchObject({ model: 'dola-seedream-5-5-261028', prompt: 'Character sheet of Ali', size: '2560x1440', response_format: 'url' });
+    expect(out).toMatchObject({ state: 'completed', result: { outputs: [{ url: expect.stringMatching(/^https:/), mime: 'image/png' }], usage: { generated_images: 1 } } });
+    expect(r.rows('SELECT * FROM job')[0]).toMatchObject({ mode: 'sync', terminal: 1, provider_job_id: null, result_url_expires_at: NOW + 86_400_000 });
+    expect(r.rows('SELECT * FROM attempt')[0]).toMatchObject({ state: 'downloading', submitted_at: NOW, finished_at: null, error_json: null });
+    expect(r.rows('SELECT status, usage_json FROM take')[0]).toEqual({ status: 'downloading', usage_json: JSON.stringify({ generated_images: 1, output_tokens: 14400, total_tokens: 14400 }) });
+    expect(r.events.map((e) => (e.data as { state?: string }).state)).toEqual(['submitting', 'downloading']);
+    // the result URL is in no row and no event
+    const all = JSON.stringify([r.rows('SELECT * FROM job'), r.rows('SELECT * FROM attempt'), r.rows('SELECT * FROM take'), r.events]);
+    expect(all).not.toContain('result.example.invalid');
+  });
+
+  it('b64 result: the attempt stays submitting until the file is committed; job terminal; result returned', async () => {
+    const r = await bootSync();
+    r.pool.intercept(IMAGES).reply(200, fxSd('submit-ok-b64').response.body);
+    const out = await submitAttempt(r.ctx, r.attemptId);
+    expect(out).toMatchObject({ state: 'completed', result: { outputs: [{ b64: expect.stringMatching(/^iVBOR/), mime: 'image/png' }] } });
+    expect(r.rows('SELECT mode, terminal, result_url_expires_at FROM job')).toEqual([{ mode: 'sync', terminal: 1, result_url_expires_at: null }]);
+    expect(r.rows('SELECT state, submitted_at, finished_at FROM attempt')[0]).toEqual({ state: 'submitting', submitted_at: NOW, finished_at: null });
+    expect(r.rows('SELECT status FROM take')[0]!.status).toBe('submitting');
+    expect(JSON.stringify(r.events)).not.toContain('iVBOR');
+  });
+
+  it('timeout after send -> unknown (no reconcile): job kept non-terminal, exactly one request', async () => {
+    const r = await bootSync();
+    r.pool.intercept(IMAGES).replyWithError(new errors.HeadersTimeoutError());
+    const out = await submitAttempt(r.ctx, r.attemptId); // a second request would throw: no interceptor is left
+    expect(out).toMatchObject({ state: 'unknown', error: { code: 'submit_unconfirmed' } });
+    expect(r.rows('SELECT mode, terminal, provider_job_id FROM job')).toEqual([{ mode: 'sync', terminal: 0, provider_job_id: null }]);
+    expect(r.rows('SELECT state FROM attempt')[0]!.state).toBe('unknown');
+  });
+
+  it('2xx without an image -> unknown (maybe billed, DL-29)', async () => {
+    const r = await bootSync();
+    r.pool.intercept(IMAGES).reply(200, { data: [] });
+    expect(await submitAttempt(r.ctx, r.attemptId)).toMatchObject({ state: 'unknown', error: { code: 'submit_unconfirmed' } });
+    expect(r.rows('SELECT terminal FROM job')).toEqual([{ terminal: 0 }]);
+  });
+
+  it.each([
+    ['invalid-parameter', 'failed', 'invalid_request'],
+    ['sensitive-content', 'failed', 'content_rejected'],
+    ['auth-invalid', 'failed', 'auth_invalid'],
+  ])('%s fixture -> %s / %s (DL-29 classification unchanged for sync)', async (name, state, code) => {
+    const r = await bootSync();
+    const f = fxSd(name).response;
+    r.pool.intercept(IMAGES).reply(f.status, f.body);
+    expect(await submitAttempt(r.ctx, r.attemptId)).toMatchObject({ state, error: { code } });
+    expect(r.rows('SELECT terminal FROM job')).toEqual([{ terminal: 1 }]);
+  });
+
+  it('rate-limited fixture -> waiting with Retry-After, job removed (nothing created)', async () => {
+    const r = await bootSync();
+    const f = fxSd('rate-limited').response;
+    r.pool.intercept(IMAGES).reply(f.status, f.body, { headers: f.headers ?? {} });
+    expect(await submitAttempt(r.ctx, r.attemptId)).toMatchObject({ state: 'waiting', nextRetryAt: NOW + 3000, error: { code: 'rate_limited' } });
+    expect(r.rows('SELECT * FROM job')).toEqual([]);
+  });
+
+  it('a pre-flight block (bad size) fails the attempt before any job or HTTP call', async () => {
+    const r = await bootSync();
+    r.open.tx((tx) => {
+      const t = tx.sqlite.prepare('SELECT request_json FROM take').get() as { request_json: string };
+      const j = JSON.parse(t.request_json) as { settings: Record<string, unknown> };
+      j.settings['size'] = '10x10';
+      tx.sqlite.prepare('UPDATE take SET request_json = ?').run(JSON.stringify(j));
+    });
+    expect(await submitAttempt(r.ctx, r.attemptId)).toMatchObject({ state: 'failed', error: { code: 'invalid_request' } });
+    expect(r.rows('SELECT * FROM job')).toEqual([]);
+  });
+
+  it('an async adapter that returns completed is still treated as unconfirmed (slice-1 behaviour kept)', async () => {
+    const r = await boot();
+    const base = r.ctx.adapterFor(manifest.id)!;
+    const odd: ModelAdapter = Object.create(base, { submit: { value: async () => ({ kind: 'completed', result: { outputs: [{ url: 'https://x.invalid/a', mime: 'x' }] } }) } }) as ModelAdapter;
+    expect(await submitAttempt({ ...r.ctx, adapterFor: () => odd }, r.attemptId)).toMatchObject({ state: 'unknown' });
   });
 });

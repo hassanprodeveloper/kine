@@ -5,6 +5,7 @@ import type { ModelManifest } from '@kine/schema';
 import type { ModelAdapter } from '../types';
 import { createBytePlusClient, type BytePlusClient } from './client';
 import { createSeedanceAdapter } from './seedance';
+import { createSeedreamAdapter } from './seedream';
 
 /** Adapter per manifest id for the BytePlus models whose family has an adapter (05 §3: one class per family). */
 export interface ByteplusAdapters {
@@ -13,6 +14,7 @@ export interface ByteplusAdapters {
 
 const FAMILIES: Record<string, (m: ModelManifest, c: BytePlusClient, secrets: SecretStore) => ModelAdapter> = {
   seedance: (m, c, secrets) => createSeedanceAdapter(m, c, { secrets }),
+  seedream: (m, c, secrets) => createSeedreamAdapter(m, c, { secrets }),
 };
 
 /** Lazy: adapters are created on first use and cached, so module init order does not matter. */

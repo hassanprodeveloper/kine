@@ -1,0 +1,19 @@
+{
+  "source": "production-observed 2026-11-28",
+  "scenario": "create-sheet.request",
+  "recordedAt": "2026-11-28",
+  "note": "Production-observed (owner production integration, 2026-11-28): the endpoint, response_format url, size as an exact WxH, no seed, background opaque/transparent/auto. output_format and watermark are docs-only, UNVERIFIED (06 §2.2). Sheet size 2560x1440 is Q-2-17; custom WxH acceptance is live check G2-A.",
+  "request": {
+    "method": "POST",
+    "path": "/images/generations",
+    "body": {
+      "model": "dola-seedream-5-5-261028",
+      "prompt": "Character sheet of Ali, three views",
+      "size": "2560x1440",
+      "response_format": "url",
+      "watermark": false,
+      "output_format": "png",
+      "background": "opaque"
+    }
+  }
+}

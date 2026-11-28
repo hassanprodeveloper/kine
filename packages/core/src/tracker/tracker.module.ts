@@ -11,13 +11,15 @@ import { kineError } from '../errors';
 import type { Timers } from '../host/ports';
 import { defineModule } from '../modules';
 import type { OpenProject, ProjectService } from '../project/service';
-import type { ModelAdapter, ProviderStatus } from '../providers/types';
-import type { Downloader } from '../storage/download';
+import type { ModelAdapter, ProviderResult, ProviderStatus } from '../providers/types';
+import type { AssetRole, Downloader } from '../storage/download';
+import { saveB64ToAsset } from '../storage/save-b64';
 import { backoffDelayMs } from './backoff';
 import { createDirtyFlusher, type DirtyFlusher } from './flusher';
 import { durationBucket, expectedSec, jitter, latencyKey, nextPollDelayMs, seedLatencySec, updateEwma } from './interval';
 import { createLimiter, manifestLimits, type ProviderLimits } from './limiter';
 import { createPoller, type PollEntry } from './poller';
+import { clearResultUrls, rememberResultUrl } from './result-urls';
 import { submitAttempt } from './submitter';
 
 declare module '../modules' {
@@ -49,7 +51,7 @@ export interface TrackerDeps {
   /** From `ctx.get('byteplusAdapters').for` (Q-1-100). */
   adapterFor(modelId: string): ModelAdapter | undefined;
   settings: Pick<SettingsRepo, 'get' | 'set'>;
-  downloader: Pick<Downloader, 'download'>;
+  downloader: Pick<Downloader, 'download'> & Partial<Pick<Downloader, 'probe'>>;
   limits?: ProviderLimits;
   /** Test seam: HTTP dispatcher for result downloads. */
   downloadDispatcher?: Dispatcher;
@@ -133,16 +135,22 @@ interface AttemptRow {
 const ATTEMPT_SQL = `SELECT a.id, a.state, a.pause_reason, a.next_retry_at, a.submitted_at, t.created_at AS take_created, t.model_id, t.request_json
   FROM attempt a JOIN take t ON t.id = a.take_id WHERE a.id = ?`;
 
+// Image takes (Seedream sheets) have no duration or resolution: they key the limiter on the model alone (Q-2-47).
 const RequestSchema = z.object({
-  durationSec: z.number(),
-  settings: z.object({ resolution: z.string() }).catchall(z.unknown()),
+  durationSec: z.number().optional(),
+  settings: z.object({ resolution: z.string().optional() }).catchall(z.unknown()),
   relPath: z.string().optional(),
+  assetRole: z.string().optional(),
 });
 interface RequestFacts {
   resolution: string;
   durationSec: number;
   relPath: string | undefined;
+  /** `request_json.assetRole ?? 'take'` (Q-2-47). */
+  role: AssetRole;
 }
+
+const ASSET_ROLES = new Set<string>(['sheet', 'keyframe', 'take', 'voice_ref', 'import', 'proxy', 'poster', 'frame_sample', 'export'] satisfies AssetRole[]);
 
 /** The take's saved request (written by `card.generate`); `undefined` when it is not valid - never guessed. */
 function requestFacts(json: string): RequestFacts | undefined {
@@ -153,7 +161,10 @@ function requestFacts(json: string): RequestFacts | undefined {
     return undefined;
   }
   const r = RequestSchema.safeParse(raw);
-  return r.success ? { resolution: r.data.settings.resolution, durationSec: r.data.durationSec, relPath: r.data.relPath } : undefined;
+  if (!r.success) return undefined;
+  const role = r.data.assetRole ?? 'take';
+  if (!ASSET_ROLES.has(role)) return undefined;
+  return { resolution: r.data.settings.resolution ?? '', durationSec: r.data.durationSec ?? 0, relPath: r.data.relPath, role: role as AssetRole };
 }
 
 /** Strips URLs: diagnostics never carry result or API URLs (07 §9 "URLs kept in memory only"). */
@@ -294,6 +305,14 @@ export function createTracker(deps: TrackerDeps): Tracker {
       pt.known.delete(q.attemptId);
       return;
     }
+    if (outcome.state === 'completed') {
+      // Sync result (Q-2-47): the call returned, so the limiter slot is free; downloading / saving does not hold one (07 §5).
+      pt.waits.delete(q.attemptId);
+      pt.known.delete(q.attemptId);
+      releaseHold(q.attemptId);
+      if (!pt.closed && outcome.result !== undefined) finishSync(pt, q, outcome.result);
+      return;
+    }
     if (outcome.state === 'generating') {
       pt.waits.delete(q.attemptId);
       if (pt.closed || !trackJob(pt, q.attemptId)) {
@@ -303,7 +322,10 @@ export function createTracker(deps: TrackerDeps): Tracker {
       return;
     }
     if (outcome.state === 'unknown') {
-      pt.known.delete(q.attemptId); // slot kept: the reconciler (1.33) calls release() when it resolves
+      pt.known.delete(q.attemptId);
+      // Async: the slot stays held until the reconciler (1.33) calls release(). Sync: there is no reconcile and the request is
+      // finished from Kine's side, so the slot is freed now (Q-2-73).
+      if (deps.adapterFor(q.modelId ?? '')?.mode === 'sync') releaseHold(q.attemptId);
       return;
     }
     releaseHold(q.attemptId); // waiting / failed: nothing is running at the provider
@@ -319,6 +341,34 @@ export function createTracker(deps: TrackerDeps): Tracker {
       return;
     }
     pt.known.delete(q.attemptId);
+  }
+
+  /** Hands a sync result to the downloader (URL) or the atomic b64 writer; both commit through `.part` -> rename (07 §9). */
+  function finishSync(pt: ProjectTracker, q: Queued, result: ProviderResult): void {
+    const row = pt.project.db.sqlite.prepare(ATTEMPT_SQL).get(q.attemptId) as AttemptRow | undefined;
+    const facts = row !== undefined ? requestFacts(row.request_json) : undefined;
+    const out = result.outputs[0];
+    if (facts?.relPath === undefined || out === undefined) {
+      report('download', kineError('internal', `take of attempt ${q.attemptId} has no relPath or result`));
+      return;
+    }
+    const { relPath, role } = facts;
+    if (out.url !== undefined) {
+      const url = out.url;
+      deps.downloader
+        .download(
+          { project: pt.project, now: deps.now, ...(deps.downloadDispatcher ? { dispatcher: deps.downloadDispatcher } : {}) },
+          { attemptId: q.attemptId, url, relPath, role, completesAttempt: true, ...(result.urlExpiresAt !== undefined ? { urlExpiresAt: result.urlExpiresAt } : {}) },
+        )
+        // The URL stays in memory for identity registration (Q-2-25); dropped at expiry, project close (detach) or restart.
+        .then((r) => {
+          if (result.urlExpiresAt !== undefined) rememberResultUrl(r.assetId, url, result.urlExpiresAt, deps.now(), pt.project.id);
+        })
+        .catch((e: unknown) => report('download', e));
+    } else if (out.b64 !== undefined) {
+      // Same commit path as a URL download, including the ffprobe check the downloader holds (Q-2-68).
+      saveB64ToAsset({ project: pt.project, now: deps.now, probe: deps.downloader.probe?.() }, { attemptId: q.attemptId, b64: out.b64, relPath, role, mime: out.mime }).catch((e: unknown) => report('download', e));
+    }
   }
 
   function enqueue(pt: ProjectTracker, attemptId: string): void {
@@ -418,15 +468,16 @@ export function createTracker(deps: TrackerDeps): Tracker {
     pt.flusher.flush(); // the downloader needs the attempt in `downloading` before it starts
     if (pt.flusher.pending() > 0) return; // the write failed and is being retried; the download is picked up on resume
     const row = pt.project.db.sqlite.prepare(ATTEMPT_SQL).get(meta.attemptId) as AttemptRow | undefined;
-    const relPath = row !== undefined ? requestFacts(row.request_json)?.relPath : undefined;
-    if (relPath === undefined) {
+    const saved = row !== undefined ? requestFacts(row.request_json) : undefined;
+    const relPath = saved?.relPath;
+    if (saved === undefined || relPath === undefined) {
       report('download', kineError('internal', `take of attempt ${meta.attemptId} has no relPath`));
       return;
     }
     deps.downloader
       .download(
         { project: pt.project, now: deps.now, ...(deps.downloadDispatcher ? { dispatcher: deps.downloadDispatcher } : {}), refreshUrl: (id) => refreshUrl(pt, meta.modelId, id) },
-        { attemptId: meta.attemptId, url, relPath, role: 'take', ...(result.urlExpiresAt !== undefined ? { urlExpiresAt: result.urlExpiresAt } : {}) },
+        { attemptId: meta.attemptId, url, relPath, role: saved.role, ...(result.urlExpiresAt !== undefined ? { urlExpiresAt: result.urlExpiresAt } : {}) },
       )
       .catch((e: unknown) => report('download', e));
   }
@@ -578,6 +629,7 @@ export function createTracker(deps: TrackerDeps): Tracker {
     const pt = projects.get(projectId);
     if (pt === undefined) return;
     pt.closed = true;
+    clearResultUrls(projectId);
     pt.off();
     pt.flusher.dispose();
     poller.removeWhere((e) => e.key.startsWith(`${projectId}:`));

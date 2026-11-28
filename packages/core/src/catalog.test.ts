@@ -21,7 +21,7 @@ describe('catalog', () => {
     await catalogModule.init(engine);
     engine.provide('credentials', { list: () => [] } as never);
     const out = await query.handle({ client: { id: 'c', permissions: [] }, now: 0, engine }, {});
-    expect(out.models.map((m) => m.id)).toEqual(['seedance-2.5']);
+    expect(out.models.map((m) => m.id)).toEqual(['seedance-2.5', 'seedream-5.5']);
     const contract = querySchemas['catalog.models'];
     expect(() => contract?.result.parse(out)).not.toThrow();
   });

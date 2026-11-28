@@ -65,7 +65,7 @@ async function boot() {
   });
   let n = 0;
   /** A take with one attempt in `state`; `job` adds the job row (`providerJobId` null = the tx1/tx2 crash window). */
-  const seed = (state: AttemptState, o: { job?: { providerJobId: string | null; terminal?: boolean }; error?: object; count?: number; trigger?: string } = {}) => {
+  const seed = (state: AttemptState, o: { job?: { providerJobId: string | null; terminal?: boolean; mode?: 'async' | 'sync' }; error?: object; count?: number; trigger?: string } = {}) => {
     const takeId = ulid();
     const attemptId = ulid();
     n++;
@@ -78,7 +78,7 @@ async function boot() {
       if (o.job) {
         tx.sqlite
           .prepare('INSERT INTO job (id,attempt_id,provider,model_id,idem_key,mode,submit_started_at,provider_job_id,terminal) VALUES (?,?,?,?,?,?,?,?,?)')
-          .run(ulid(), attemptId, 'byteplus', 'seedance-2.5', ulid(), 'async', 400, o.job.providerJobId, o.job.terminal ? 1 : 0);
+          .run(ulid(), attemptId, 'byteplus', 'seedance-2.5', ulid(), o.job.mode ?? 'async', 400, o.job.providerJobId, o.job.terminal ? 1 : 0);
       }
     });
     return { takeId, attemptId };
@@ -185,6 +185,29 @@ describe('recoverProject', () => {
     expect(b.rows('SELECT state, error_json FROM attempt WHERE id = ?', attemptId)[0]).toMatchObject({ state: 'lost' });
     expect(JSON.parse(b.rows('SELECT error_json FROM attempt WHERE id = ?', attemptId)[0]!.error_json as string).code).toBe('result_expired');
     expect(b.rows('SELECT status FROM take WHERE id = ?', takeId)[0]!.status).toBe('lost');
+  });
+
+  it('a sync downloading attempt (no provider job id, no status call) goes lost with result_expired', async () => {
+    const b = await boot();
+    const { attemptId, takeId } = b.seed('downloading', { job: { providerJobId: null, terminal: true, mode: 'sync' } });
+    const r = rig();
+    await recoverProject(r.ctx(b.open));
+    expect(r.download).not.toHaveBeenCalled();
+    expect(r.errors).toEqual([]);
+    expect(b.rows('SELECT state FROM attempt WHERE id = ?', attemptId)[0]!.state).toBe('lost');
+    expect(JSON.parse(b.rows('SELECT error_json FROM attempt WHERE id = ?', attemptId)[0]!.error_json as string).code).toBe('result_expired');
+    expect(b.rows('SELECT status FROM take WHERE id = ?', takeId)[0]!.status).toBe('lost');
+  });
+
+  it('a sync submitting attempt goes unknown (no reconcile) and keeps its slot held', async () => {
+    const b = await boot();
+    const { attemptId, takeId } = b.seed('submitting', { job: { providerJobId: null, mode: 'sync' } });
+    const r = rig();
+    await recoverProject(r.ctx(b.open));
+    expect(b.rows('SELECT state FROM attempt WHERE id = ?', attemptId)[0]!.state).toBe('unknown');
+    expect(JSON.parse(b.rows('SELECT error_json FROM attempt WHERE id = ?', attemptId)[0]!.error_json as string)).toMatchObject({ code: 'submit_unconfirmed', message: expect.stringContaining('may have started this generation') });
+    expect(b.rows('SELECT status FROM take WHERE id = ?', takeId)[0]!.status).toBe('unknown');
+    expect(r.tracker.hold).toHaveBeenCalledWith(b.open.id, attemptId);
   });
 
   it('a failed status call leaves the attempt downloading and reports without throwing', async () => {

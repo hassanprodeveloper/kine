@@ -1,0 +1,25 @@
+{
+  "source": "docs, UNVERIFIED",
+  "scenario": "auth-invalid",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "POST",
+    "path": "/images/generations"
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": {
+        "code": "AuthenticationError",
+        "message": "The API key in the request is missing or invalid. Request id: 0217000000000000000000000000000000000000abc"
+      },
+      "request_id": "0217000000000000000000000000000000000000abc"
+    }
+  },
+  "expect": {
+    "code": "auth_invalid",
+    "providerCode": "AuthenticationError",
+    "message": "The API key in the request is missing or invalid."
+  },
+  "note": "shared BytePlus error shape; status/message synthetic"
+}

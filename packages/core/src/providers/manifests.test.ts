@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { checkManifestConsistency } from '../catalog';
 import { catalogModules } from '../catalog.module';
 import { manifest as seedance } from './byteplus/models/seedance-2-5';
+import { manifest as seedream } from './byteplus/models/seedream-5-5';
 
 const shipped = Object.entries(catalogModules).map(
   ([path, mod]) =>
@@ -92,5 +93,17 @@ describe('seedance-2.5 (06 §1 row 12, §3.1)', () => {
       'SE-6',
       'SE-8',
     ]);
+  });
+});
+
+describe('seedream-5.5 (06 §1 row 5, §2.2; Q-2-24, Q-2-63)', () => {
+  it('ships in the catalog glob next to seedance-2.5', () => {
+    expect(shipped.map(([, m]) => (m as { id: string }).id).sort()).toEqual(['seedance-2.5', 'seedream-5.5']);
+  });
+  it('its param defaults satisfy its own rules (14 §2)', () => {
+    expect(checkManifestConsistency(ModelManifestSchema.parse(seedream))).toEqual([]);
+  });
+  it('lists every unconfirmed value in unverified[] (DL-32)', () => {
+    expect(seedream.unverified).toEqual(expect.arrayContaining(['status', 'limits.concurrencyDefault', 'limits.concurrencyMax', 'limits.dependsOnAccount', 'capabilities.refs.requestMaxBytes', 'capabilities.prompt.maxChars', 'latency']));
   });
 });

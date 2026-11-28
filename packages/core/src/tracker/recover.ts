@@ -150,7 +150,7 @@ export async function recoverProject(ctx: RecoverContext): Promise<void> {
 /** submitting -> unknown in one transaction (04 §3: no `provider_job_id` was ever saved, so the provider may or may not have the task). */
 function markUnknown(ctx: RecoverContext, r: Row): void {
   const now = ctx.now();
-  const error: KineError = kineError('submit_unconfirmed', 'Submit not confirmed: Kine closed before the provider answered, so it may have started this video', {
+  const error: KineError = kineError('submit_unconfirmed', 'Submit not confirmed: Kine closed before the provider answered, so it may have started this generation', {
     retryable: false,
     scope: 'card',
     at: now,
@@ -181,8 +181,13 @@ export async function freshResultUrl(adapter: ModelAdapter, providerJobId: strin
 async function resumeDownload(ctx: RecoverContext, r: Row): Promise<void> {
   const { sqlite } = ctx.project.db;
   const row = sqlite
-    .prepare('SELECT j.provider_job_id, t.model_id, t.request_json FROM attempt a JOIN job j ON j.attempt_id = a.id JOIN take t ON t.id = a.take_id WHERE a.id = ?')
-    .get(r.id) as { provider_job_id: string | null; model_id: string | null; request_json: string } | undefined;
+    .prepare('SELECT j.provider_job_id, j.mode, t.model_id, t.request_json FROM attempt a JOIN job j ON j.attempt_id = a.id JOIN take t ON t.id = a.take_id WHERE a.id = ?')
+    .get(r.id) as { provider_job_id: string | null; mode: string; model_id: string | null; request_json: string } | undefined;
+  if (row?.mode === 'sync') {
+    // Sync jobs (Seedream): no status call can return the result again and the URL lived in memory only, so the take offers Regenerate (04 §3, Q-2-68).
+    markLost(ctx, r);
+    return;
+  }
   if (row === undefined || row.provider_job_id === null || row.model_id === null) throw kineError('internal', `downloading attempt ${r.id} has no provider job`);
   const adapter = ctx.adapterFor(row.model_id);
   if (adapter === undefined) throw kineError('model_unavailable', `no adapter for ${row.model_id}`);

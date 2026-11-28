@@ -7,6 +7,10 @@
 //     429 (rate limited, nothing created)         -> waiting    with next_retry_at (Retry-After)
 //     definitive 4xx                              -> failed     (classified, not billed)
 //     5xx, 2xx without id, error after send       -> unknown    (`submit_unconfirmed`; reconcile or user decides)
+//   Sync adapters (Seedream, Q-2-47) answer with `completed` instead of a task id:
+//     URL result                                  -> downloading (`sync_url`); the tracker downloads it
+//     b64 result                                  -> stays submitting until `saveB64ToAsset` commits (`sync_ready`)
+//     (both: job.terminal = 1; a crash or timeout before the answer is `unknown`, no reconcile, 07 §8)
 import type { KineError } from '@kine/schema';
 import { ulid } from 'ulid';
 import * as z from 'zod';
@@ -14,7 +18,7 @@ import { transitionAttempt, type AttemptEvent, type AttemptState } from '../doma
 import { KineErrorException, kineError } from '../errors';
 import type { OpenProject } from '../project/service';
 import { metaOf } from '../providers/http';
-import type { GenerationRequest, ModelAdapter, ProviderPayload } from '../providers/types';
+import type { GenerationRequest, ModelAdapter, ProviderPayload, ProviderResult } from '../providers/types';
 
 export interface SubmitContext {
   project: Pick<OpenProject, 'tx' | 'events'>;
@@ -27,9 +31,11 @@ export interface SubmitContext {
 }
 
 export interface SubmitOutcome {
-  state: 'generating' | 'waiting' | 'unknown' | 'failed';
+  state: 'generating' | 'waiting' | 'unknown' | 'failed' | 'completed';
   error?: KineError;
   providerJobId?: string;
+  /** Set for `completed` (sync adapters): the image, as a URL or base64. In memory only; never stored or emitted. */
+  result?: ProviderResult;
   /** Set when a rate limit asks the attempt to wait. */
   nextRetryAt?: number;
 }
@@ -66,7 +72,7 @@ type Failure =
 export function classifySubmitFailure(e: unknown, now: number, provider: string): Failure {
   const unconfirmed = (cause?: KineError): Failure => ({
     kind: 'unknown',
-    error: kineError('submit_unconfirmed', 'Submit not confirmed: the provider may have started this video', {
+    error: kineError('submit_unconfirmed', 'Submit not confirmed: the provider may have started this generation', {
       retryable: false,
       scope: 'card',
       provider,
@@ -91,6 +97,8 @@ export function classifySubmitFailure(e: unknown, now: number, provider: string)
   if (status !== undefined && status >= 400 && status < 500) return { kind: 'rejected', error: kine };
   return unconfirmed(kine); // 5xx, or a transport error after the request may have been written
 }
+
+const hasImage = (r: ProviderResult): boolean => r.outputs[0] !== undefined && (r.outputs[0].url !== undefined || r.outputs[0].b64 !== undefined);
 
 export async function submitAttempt(ctx: SubmitContext, attemptId: string): Promise<SubmitOutcome> {
   const newId = ctx.newId ?? (() => ulid(ctx.now()));
@@ -151,11 +159,13 @@ export async function submitAttempt(ctx: SubmitContext, attemptId: string): Prom
 
   // ---- HTTP create: no retry of any kind (DL-29) ----
   let accepted: { providerJobId: string; expiresAt?: number } | undefined;
+  let completed: ProviderResult | undefined;
   let failure: Failure | undefined;
   try {
     const res = await prep.adapter.submit(prep.payload, { idemKey: prep.idemKey, signal: ctx.signal ?? new AbortController().signal });
     if (res.kind === 'accepted') accepted = res;
-    else failure = classifySubmitFailure(undefined, ctx.now(), prep.provider); // a sync result cannot come from this async adapter
+    else if (prep.adapter.mode === 'sync' && hasImage(res.result)) completed = res.result;
+    else failure = classifySubmitFailure(undefined, ctx.now(), prep.provider); // an async adapter cannot answer synchronously; an empty answer may still be billed
   } catch (e) {
     failure = classifySubmitFailure(e, ctx.now(), prep.provider);
   }
@@ -163,11 +173,13 @@ export async function submitAttempt(ctx: SubmitContext, attemptId: string): Prom
   // ---- tx 2: record the outcome ----
   return ctx.project.tx((tx): SubmitOutcome => {
     const now = ctx.now();
-    const patch = (state: AttemptState, extra: { error?: KineError | null; nextRetryAt?: number | null; submittedAt?: number; finishedAt?: number }) => {
+    const patch = (state: AttemptState, extra: { error?: KineError | null; nextRetryAt?: number | null; submittedAt?: number; finishedAt?: number; usage?: Record<string, number> }) => {
       tx.sqlite
         .prepare('UPDATE attempt SET state = ?, pause_reason = NULL, error_json = ?, next_retry_at = ?, submitted_at = COALESCE(?, submitted_at), finished_at = ? WHERE id = ?')
         .run(state, extra.error ? JSON.stringify(extra.error) : null, extra.nextRetryAt ?? null, extra.submittedAt ?? null, extra.finishedAt ?? null, attemptId);
-      tx.sqlite.prepare('UPDATE take SET status = ?, finished_at = ? WHERE id = ?').run(state, extra.finishedAt ?? null, prep.takeId);
+      tx.sqlite
+        .prepare('UPDATE take SET status = ?, finished_at = ?, usage_json = COALESCE(?, usage_json) WHERE id = ?')
+        .run(state, extra.finishedAt ?? null, extra.usage ? JSON.stringify(extra.usage) : null, prep.takeId);
       events.emit([
         {
           type: 'attempt.updated',
@@ -181,7 +193,7 @@ export async function submitAttempt(ctx: SubmitContext, attemptId: string): Prom
             finished_at: extra.finishedAt ?? null,
           },
         },
-        { type: 'take.upserted', entityId: prep.takeId, data: { status: state, finished_at: extra.finishedAt ?? null } },
+        { type: 'take.upserted', entityId: prep.takeId, data: { status: state, finished_at: extra.finishedAt ?? null, ...(extra.usage ? { usage: extra.usage } : {}) } },
       ]);
     };
 
@@ -192,6 +204,24 @@ export async function submitAttempt(ctx: SubmitContext, attemptId: string): Prom
         .run(accepted.providerJobId, accepted.expiresAt ?? null, prep.jobId);
       patch('generating', { submittedAt: now });
       return { state: 'generating', providerJobId: accepted.providerJobId };
+    }
+    if (completed !== undefined) {
+      // Sync answer (Q-2-47): the provider reported the image, so the job is terminal; a URL goes to `downloading`,
+      // a b64 stays `submitting` until the file commit (`sync_ready`, saveB64ToAsset).
+      const first = completed.outputs[0]!;
+      tx.sqlite.prepare('UPDATE job SET terminal = 1, result_url_expires_at = ? WHERE id = ?').run(first.url !== undefined ? (completed.urlExpiresAt ?? null) : null, prep.jobId);
+      if (first.url !== undefined) {
+        step('submitting', { type: 'sync_url' });
+        patch('downloading', { submittedAt: now, ...(completed.usage ? { usage: completed.usage } : {}) });
+      } else {
+        tx.sqlite.prepare('UPDATE attempt SET submitted_at = ? WHERE id = ?').run(now, attemptId);
+        if (completed.usage) tx.sqlite.prepare('UPDATE take SET usage_json = ? WHERE id = ?').run(JSON.stringify(completed.usage), prep.takeId);
+        events.emit([
+          { type: 'attempt.updated', entityId: attemptId, data: { submitted_at: now } },
+          ...(completed.usage ? [{ type: 'take.upserted' as const, entityId: prep.takeId, data: { usage: completed.usage } }] : []),
+        ]);
+      }
+      return { state: 'completed', result: completed };
     }
     const f = failure ?? classifySubmitFailure(undefined, now, prep.provider); // defensive: no outcome means maybe sent
     if (f.kind === 'waiting') {

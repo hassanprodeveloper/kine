@@ -1,0 +1,26 @@
+{
+  "source": "production-observed 2026-11-28",
+  "scenario": "submit-ok-b64",
+  "recordedAt": "2026-11-28",
+  "note": "owner production integration, 2026-11-28: b64_json is handled when a response carries it; the payload is a 1x1 PNG, values synthetic. Kine sends response_format url (Q-2-1), so this shape is the fallback.",
+  "request": {
+    "method": "POST",
+    "path": "/images/generations"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "model": "dola-seedream-5-5-261028",
+      "created": 1795000000,
+      "data": [
+        {
+          "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+          "size": "1x1"
+        }
+      ],
+      "usage": {
+        "generated_images": 1
+      }
+    }
+  }
+}
