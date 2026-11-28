@@ -35,7 +35,8 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T03 fix | done | B2 | V2 PASS | 7c47381 | 2 |
 | S2-T04a | done | B1 | V1 PASS | e1e5d20 | 1 |
 | S2-T04b | verifying | B1 | V1 | f125eca (wt) | 1 |
-| S2-T04c | stopped: plan gap (needs a project-snapshot/IPC change the row forbids); plan amendment in progress | B1 (no commit) | | | 1 |
+| S2-T04c | building (narrowed per amendment 1, before its review; on f125eca) | B2 (worktree) | | | 2 |
+| S2-T04d | building (per amendment 1 + review fixes relayed; on f125eca; merges after T04c) | B1 (worktree) | | | 1 |
 | S2-T10 | building (on unmerged f125eca, parallel with T04c) | B1 (worktree) | | | 1 |
 | S3-T01 | done | B1 | V1 PASS | 60d302e | 1 |
 | S3-T05 | done | B1 | V1 PASS | 7850948 | 1 |
@@ -84,3 +85,6 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 Speed: S2-T04c and S2-T10 started on the unmerged S2-T04b commit `f125eca` while it is verified. If S2-T04b fails, both are rebased onto its fix before their own verification. Plan gap from the S2-T04b builder: the project snapshot carries no shot cards, takes, attempts or shot rows. The S2-T04c builder is told to add them before dropping `scene.snapshot`, or to stop if that is out of scope.
 - 2026-11-29 Plan gap (S2-T04c builder stopped before code): `ShotsNode.tsx:181` still reads `scene.snapshot`, and the project snapshot has no shot data. A targeted plan amendment (Planner, then an independent Reviewer) is splitting S2-T04c. The orchestrator does not edit the plan.
 - 2026-11-29 Session restart: the S2-T04b verifier, the S2-T10 builder and the amendment-1 reviewer died with the previous process. All three were restarted; S2-T10's partial uncommitted worktree was discarded (fresh builder). Amendment-1 plan edits stay uncommitted until the reviewer approves.
+- 2026-11-29 Speed: the narrowed S2-T04c (`shot.create` only, core files) started while amendment 1 is reviewed. Its files are disjoint from S2-T10. If the review changes S2-T04c, it is rebuilt.
+- 2026-11-29 Amendment 1 review: CHANGES REQUIRED (1 major: `entities.test.ts` missing from S2-T04d Files; 3 minors). A planner revision is running. The findings were relayed to the already-running S2-T04d builder.
+- 2026-11-29 Amendment 1 review: CHANGES REQUIRED (major: S2-T04d omits `packages/schema/src/entities.test.ts`, which pins the snapshot sections; 3 minors). Planner revising; the reviewer then re-checks.
