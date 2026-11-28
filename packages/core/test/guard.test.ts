@@ -47,3 +47,25 @@ describe('guard G10 pattern (scripts/guard.sh)', () => {
     expect(g10Hits('apps/desktop/src/renderer/styles/tokens.css')).toContain('#1c1d1c');
   });
 });
+
+// G10 (type): literal font sizes / line heights in the renderer (13 §14.1). Input piped on stdin.
+function g10TypeHits(css: string): string {
+  const script = `eval "$(grep -E '^G10_TYPE_PATTERN=' scripts/guard.sh)"; test -n "$G10_TYPE_PATTERN" && grep -nE -- "$G10_TYPE_PATTERN"`;
+  return spawnSync('bash', ['-c', script], { cwd: repoRoot, encoding: 'utf8', input: css }).stdout;
+}
+
+describe('guard G10 type pattern (scripts/guard.sh)', () => {
+  it('hits literal font-size, line-height and font shorthand sizes', () => {
+    expect(g10TypeHits('.a { font-size: 13px; }')).toContain('font-size: 13px');
+    expect(g10TypeHits('.a { line-height: 1.4; }')).toContain('line-height: 1.4');
+    expect(g10TypeHits('.a { font: 500 14px/20px sans-serif; }')).toContain('font: 500 14px/20px');
+  });
+
+  it('hits a stale var(--font-size-*) reference', () => {
+    expect(g10TypeHits('.a { font-size: var(--font-size-14); }')).toContain('var(--font-size-14)');
+  });
+
+  it('passes token-based declarations', () => {
+    expect(g10TypeHits('.a { font-size: var(--text-sm); line-height: var(--text-sm-lh); font: inherit; }')).toBe('');
+  });
+});

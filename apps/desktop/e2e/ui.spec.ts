@@ -14,9 +14,19 @@ const EXPECTED: Record<string, string> = {
   '--warning': '#E0A84F', '--danger': '#E5574F', '--on-accent': '#FFFFFF',
   '--radius-sm': '6px', '--radius-md': '8px', '--radius-lg': '12px', '--radius-pill': '999px',
   '--space-1': '4px', '--space-2': '8px', '--space-3': '12px', '--space-4': '16px', '--space-5': '24px', '--space-6': '32px',
-  '--font-sans': '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
-  '--font-mono': 'ui-monospace, "SF Mono", Menlo, Consolas, monospace',
+  '--font-sans': '"Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+  '--font-mono': '"SF Mono", SFMono-Regular, ui-monospace, "Cascadia Code", Menlo, Consolas, "Liberation Mono", monospace',
+  '--text-3xs': '10px', '--text-3xs-lh': '14px', '--text-2xs': '11px', '--text-2xs-lh': '16px',
+  '--text-xs': '12px', '--text-xs-lh': '16px', '--text-body': '13px', '--text-body-lh': '20px',
+  '--text-sm': '14px', '--text-sm-lh': '20px', '--text-md': '16px', '--text-md-lh': '24px',
+  '--text-lg': '18px', '--text-lg-lh': '28px', '--text-xl': '20px', '--text-xl-lh': '28px',
+  '--text-2xl': '24px', '--text-2xl-lh': '32px',
+  '--weight-regular': '400', '--weight-medium': '500', '--weight-semibold': '600',
 };
+const SCALE: Array<[string, number, number]> = [
+  ['3xs', 10, 14], ['2xs', 11, 16], ['xs', 12, 16], ['body', 13, 20], ['sm', 14, 20],
+  ['md', 16, 24], ['lg', 18, 28], ['xl', 20, 28], ['2xl', 24, 32],
+];
 
 function cleanEnv(): Record<string, string> {
   const env = { ...process.env } as Record<string, string>;
@@ -49,6 +59,62 @@ test('every 13 §14.1 token is defined exactly once with its spec value', () => 
     expect(norm(got), t).toBe(norm(value));
   }
   expect(TOKENS).not.toMatch(/prefers-color-scheme/);
+  const walk = (d: string): string[] =>
+    fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => {
+      const f = path.join(d, e.name);
+      return e.isDirectory() ? walk(f) : [f];
+    });
+  for (const f of walk(path.resolve('src/renderer'))) {
+    if (/\.(ts|tsx|css)$/.test(f)) expect(fs.readFileSync(f, 'utf8'), f).not.toContain('--font-size-');
+  }
+});
+
+test('Geist is bundled locally and the type scale renders at exact sizes', async () => {
+  const offOrigin: string[] = [];
+  const origin = new URL(page.url()).origin;
+  page.on('request', (r) => {
+    if (r.url().startsWith('data:')) return;
+    if (new URL(r.url()).origin !== origin) offOrigin.push(r.url());
+  });
+  await page.reload();
+  await page.waitForLoadState('domcontentloaded');
+  const r = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const cs = getComputedStyle(document.body);
+    return {
+      family: cs.fontFamily, size: cs.fontSize, lh: cs.lineHeight, root: getComputedStyle(document.documentElement).fontSize,
+      check: document.fonts.check('13px Geist'),
+    };
+  });
+  expect(r.family.startsWith('Geist')).toBe(true);
+  expect(r.check).toBe(true);
+  expect(r.size).toBe('13px');
+  expect(r.lh).toBe('20px');
+  expect(r.root).toBe('16px');
+  const scale = await page.evaluate((rows) => {
+    return rows.map(([name]) => {
+      const el = document.createElement('span');
+      el.style.fontSize = `var(--text-${name})`;
+      el.style.lineHeight = `var(--text-${name}-lh)`;
+      document.body.appendChild(el);
+      const cs = getComputedStyle(el);
+      const out = [name, cs.fontSize, cs.lineHeight];
+      el.remove();
+      return out;
+    });
+  }, SCALE);
+  for (const [i, [name, px, lh]] of SCALE.entries()) expect(scale[i], name).toEqual([name, `${px}px`, `${lh}px`]);
+  await page.evaluate(() => {
+    location.hash = '#ui-gallery';
+    location.reload();
+  });
+  await page.waitForSelector('[data-ui="gallery"]');
+  const input = await page.locator('[data-ui="input"]').evaluate((e) => {
+    const cs = getComputedStyle(e);
+    return [cs.fontSize, cs.lineHeight];
+  });
+  expect(input).toEqual(['14px', '20px']);
+  expect(offOrigin).toEqual([]);
 });
 
 test('dark scheme: body background, color-scheme, no light-theme handling', async () => {

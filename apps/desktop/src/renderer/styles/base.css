@@ -1,4 +1,14 @@
 /* Reset and global defaults (13 §14.3). Dark only. */
+@font-face {
+  font-family: 'Geist';
+  src:
+    url('@fontsource-variable/geist/files/geist-latin-wght-normal.woff2') format('woff2-variations'),
+    url('@fontsource-variable/geist/files/geist-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 *,
 *::before,
 *::after {
@@ -15,10 +25,9 @@ body,
 body {
   background: var(--bg-app);
   color: var(--text-primary);
-  font-family: var(--font-sans);
-  font-size: var(--font-size-13);
-  line-height: var(--line-height);
+  font: var(--weight-regular) var(--text-body) / var(--text-body-lh) var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 h1,
@@ -72,7 +81,8 @@ textarea {
 }
 
 .brand h1 {
-  font-size: var(--font-size-20);
+  font-size: var(--text-xl);
+  line-height: var(--text-xl-lh);
   font-weight: var(--weight-semibold);
   color: var(--text-strong);
 }

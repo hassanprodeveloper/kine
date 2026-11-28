@@ -21,12 +21,14 @@
 }
 
 .title {
-  font-size: var(--font-size-16);
+  font-size: var(--text-md);
+  line-height: var(--text-md-lh);
   font-weight: var(--weight-medium);
   color: var(--text-primary);
 }
 
 .subtitle {
-  font-size: var(--font-size-13);
+  font-size: var(--text-body);
+  line-height: var(--text-body-lh);
   color: var(--text-muted);
 }

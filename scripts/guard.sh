@@ -60,6 +60,16 @@ else
   echo "  ok  G10"
 fi
 
+# G10 (type): no literal font-size / line-height (or font: shorthand with a literal size) in the
+# renderer; sizes live in styles/tokens.css as --text-* tokens (13 §14.1). Single-line assignment.
+G10_TYPE_PATTERN='var\(--font-size-|(font-size|line-height)[[:space:]]*:[[:space:]]*[0-9.]|font[[:space:]]*:[[:space:]]*([a-z0-9]+[[:space:]]+)*[0-9.]+(px|rem|em|pt)'
+g10t_hits=$(grep -rnE --include='*.ts' --include='*.tsx' --include='*.css' "${EXCL[@]}" --exclude='tokens.css' --exclude='*.svg' -- "$G10_TYPE_PATTERN" apps/desktop/src/renderer 2>/dev/null || true)
+if [ -n "$g10t_hits" ]; then
+  echo "✗ G10: literal font-size/line-height in renderer (use --text-* tokens, 13 §14.1)"; printf '%s\n' "$g10t_hits" | head -20 | sed 's/^/    /'; fail=1
+else
+  echo "  ok  G10 type"
+fi
+
 # G6 no secrets in source (12-security)
 rule G6 "possible hard-coded secret" \
   "(sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|(api[_-]?key|secret[_-]?key|access[_-]?key)['\"]?[[:space:]]*[:=][[:space:]]*['\"][A-Za-z0-9_\-]{20,}['\"])" \
