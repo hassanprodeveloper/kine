@@ -14,7 +14,7 @@ const project = {
   settings: ProjectSnapshotProjectSchema.shape.settings.parse({}),
   style: ProjectSnapshotProjectSchema.shape.style.parse({}),
 };
-const snap = (lastSeq: number, nodes = [node('n1', 5)]) => ({ project, lastSeq, nodes, scenes: [] });
+const snap = (lastSeq: number, nodes = [node('n1', 5)]) => ({ project, lastSeq, nodes, scenes: [], subjects: [], looks: [], identities: [], cards: [], takes: [], attempts: [] });
 
 function fakeClient(snaps: unknown[]) {
   const subs: { afterSeq: number | null; onFrame: (f: Frame) => void; onReset?: () => void; off: ReturnType<typeof vi.fn> }[] = [];
