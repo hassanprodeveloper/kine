@@ -110,7 +110,9 @@ function pipelineSnapshot(name: string, sceneOverride?: { index: number; sluglin
     })),
   );
 
-  return { project: project(name), lastSeq: 0, nodes, scenes, subjects, looks, identities: [], cards: [], takes: [], attempts: [] };
+  // No shot cards are seeded: every scene with a Shots node gets an empty entry, as `project.snapshot` returns (S2-T04a).
+  const shotsCards = Object.fromEntries(scenes.flatMap((s) => (s.shots_node_id === null ? [] : [[s.shots_node_id, [] as string[]]])));
+  return { project: project(name), lastSeq: 0, nodes, scenes, subjects, looks, identities: [], cards: [], takes: [], attempts: [], shotsCards };
 }
 
 const scriptVersions: ScriptVersionEntry[] = [
