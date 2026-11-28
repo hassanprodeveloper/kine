@@ -1,0 +1,62 @@
+// Stub engine port for live-seeded fixtures (dev and test builds only): it stands where the preload's `window.kine`
+// would, answers queries from the seed, records every command and acknowledges it with `null`, and sends no frames.
+import type { ClientPort } from '@kine/schema/client';
+import type { LiveSeed } from './seed';
+
+export interface RecordedCommand {
+  type: string;
+  payload: unknown;
+  stream: string;
+}
+
+export interface StubPort extends ClientPort {
+  /** Every command the live screen sent, in order. */
+  readonly commands: RecordedCommand[];
+}
+
+type Request = { kind: string; id: string; type?: string; payload?: unknown; stream?: string };
+
+/** The seed's answer for a query, or undefined when the seed has none. */
+export function answerQuery(seed: LiveSeed, type: string): unknown {
+  if (type === 'project.snapshot') return seed.snapshot;
+  if (type === 'script.versions') return seed.scriptVersions;
+  return undefined;
+}
+
+export function createStubPort(seed: LiveSeed): StubPort {
+  const listeners = new Set<(m: unknown) => void>();
+  const commands: RecordedCommand[] = [];
+  const reply = (m: unknown): void => {
+    // Asynchronous like the real port: the client has registered the request before its answer arrives.
+    queueMicrotask(() => {
+      for (const cb of [...listeners]) cb(m);
+    });
+  };
+  return {
+    commands,
+    post(raw) {
+      const m = raw as Request;
+      if (m.kind === 'command') {
+        commands.push({ type: m.type ?? '', payload: m.payload, stream: m.stream ?? 'app' });
+        reply({ kind: 'result', id: m.id, ok: true, data: null });
+      } else if (m.kind === 'query') {
+        const data = answerQuery(seed, m.type ?? '');
+        reply(
+          data === undefined
+            ? { kind: 'result', id: m.id, ok: false, error: { code: 'internal', message: `fixture stub: no seed for ${m.type ?? ''}`, retryable: false, at: 0 } }
+            : { kind: 'result', id: m.id, ok: true, data },
+        );
+      }
+      // subscribe / unsubscribe: the seed is static, so no frames follow.
+    },
+    onMessage(cb) {
+      listeners.add(cb);
+      return () => {
+        listeners.delete(cb);
+      };
+    },
+    onPortReset() {
+      return () => undefined;
+    },
+  };
+}

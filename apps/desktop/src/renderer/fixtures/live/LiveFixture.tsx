@@ -1,0 +1,41 @@
+// `?fixture=<name>&source=live`: the live ProjectScreen on the store, fed by a stub port that answers from the seed.
+import { lazy, Suspense, useLayoutEffect, useState } from 'react';
+import { kineStore } from '../../store';
+import { LIVE_PROJECT_ID, LIVE_SEEDS } from './seed';
+import { createStubPort, type StubPort } from './stub-client';
+
+const ProjectScreen = lazy(() => import('../../canvas/ProjectScreen'));
+
+/** Installs the stub port as `window.kine` (before the first `getKine()`) and opens the seeded project. */
+function install(name: string): boolean {
+  const seed = LIVE_SEEDS[name];
+  if (seed === undefined) return false;
+  const port = createStubPort(seed);
+  const w = window as unknown as { kine: StubPort; __kineFixtureCommands?: StubPort['commands'] };
+  w.kine = port;
+  // Behavior specs read the recorded commands here.
+  w.__kineFixtureCommands = port.commands;
+  kineStore.setState((s) => ({ ui: { ...s.ui, screen: 'project', projectId: LIVE_PROJECT_ID, sceneId: null, overlayTakeId: null } }));
+  return true;
+}
+
+export default function LiveFixture({ name }: { name: string }) {
+  // Installed after the first render commits (the store must not change while App renders), before any paint.
+  const [ok, setOk] = useState<boolean | null>(null);
+  useLayoutEffect(() => setOk(install(name)), [name]);
+  if (ok === null) return null;
+  if (!ok) {
+    return (
+      <ul data-fixture="unknown">
+        {Object.keys(LIVE_SEEDS).map((n) => (
+          <li key={n}>{n}</li>
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <Suspense fallback={null}>
+      <ProjectScreen />
+    </Suspense>
+  );
+}

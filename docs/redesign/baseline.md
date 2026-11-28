@@ -65,3 +65,15 @@ One row per entry in `apps/desktop/src/renderer/fixtures/index.ts`. Sizes from `
 The canvas and Home numbers equal the ones in `H/MIGRATION.md:237-238`. `scene-review` and `scene-approved` are above the 2 % target today; the tasks that name those screens must bring them to ≤ 2 %, and no other task may raise them.
 
 `home-spec` has a reference PNG but no fixture entry, so it has no number yet.
+
+## Live-seeded fixture diffs (S1-T03)
+
+`?fixture=<name>&source=live` mounts the live `ProjectScreen` on a store seeded from the fixture data (`apps/desktop/tests/visual/README.md`). Same shot and diff commands with `&source=live` added to the URL, fixture server `FIXTURE_PORT=5203`. The static numbers measured in the same run equal the table above (S1-T03 leaves them unchanged).
+
+| Fixture | Size | Live-seeded mismatch | Static (same run) |
+|---|---|---|---|
+| `canvas-full-pipeline` | 3528×1560 | 5.46 % (300457 px) | 0.14 % (7666 px) |
+| `canvas-app-view` | 1440×900 | 8.14 % (105480 px) | 0.40 % (5185 px) |
+| `scene-review` | 1440×1640 | 6.85 % (161691 px) | 3.29 % (77737 px) |
+
+Each live screen rendered with no console or page errors: 9 React Flow nodes (Script, Scenes, four Sheets, three Shots), no alert. The live numbers are high because the live canvas is not reworked yet (expected, PLAN.final S1-T03).
