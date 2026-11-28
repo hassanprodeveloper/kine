@@ -30,7 +30,6 @@
   "globalPassThroughEnv": [
     "KINE_USER_DATA",
     "KINE_FFMPEG_DIR",
-    "KINE_DEV_FLAGS",
     "KINE_FAKE_CLAUDE_SCENARIO"
   ]
 }

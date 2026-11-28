@@ -60,7 +60,7 @@ const setUi = (patch: Record<string, unknown>): Promise<void> =>
 async function launch(): Promise<void> {
   const env = { ...process.env } as Record<string, string>;
   delete env['ELECTRON_RENDERER_URL'];
-  app = await electron.launch({ args: ['out/main/index.js'], env: { ...env, KINE_USER_DATA: dataDir, KINE_DEV_FLAGS: 'thinPath' } });
+  app = await electron.launch({ args: ['out/main/index.js'], env: { ...env, KINE_USER_DATA: dataDir } });
   page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');
   await page.waitForFunction(() => (window as unknown as { __kineStore?: Store }).__kineStore?.getState().app.loaded === true);

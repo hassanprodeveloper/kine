@@ -103,7 +103,7 @@ async function launch(): Promise<void> {
   delete env['ELECTRON_RENDERER_URL'];
   app = await electron.launch({
     args: ['out/main/index.js'],
-    env: { ...env, KINE_USER_DATA: dataDir, KINE_DEV_FLAGS: 'thinPath', KINE_TEST_BYTEPLUS_BASE_URL: baseUrl, NODE_EXTRA_CA_CERTS: caFile },
+    env: { ...env, KINE_USER_DATA: dataDir, KINE_TEST_BYTEPLUS_BASE_URL: baseUrl, NODE_EXTRA_CA_CERTS: caFile },
   });
   page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');

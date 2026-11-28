@@ -25,7 +25,7 @@ it('returns defaults, round-trips, and all() is zod-valid', () => {
   s.set('llm.claude-cli', { path: '/x/claude', model: 'm', effort: 'high', inheritUserConfig: true, configDir: '' });
   expect(s.get('llm.claude-cli').path).toBe('/x/claude');
   s.set('tracker.latencyEwma', { 'm|720p|le5': 12.5 });
-  s.set('dev.flags', { thinPath: true });
+  s.set('dev.flags', { exampleFlag: true });
   expect(s.get('tracker.latencyEwma')).toEqual({ 'm|720p|le5': 12.5 });
   expect(() => AppSettingsSchema.parse(s.all())).not.toThrow();
   s.set('onboarding.completedAt', 5);

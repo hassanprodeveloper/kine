@@ -7,7 +7,7 @@ import { testUlid, type ResultEnvelope } from './helpers/kine-page';
 function env(dataDir: string): Record<string, string> {
   const e = { ...process.env } as Record<string, string>;
   delete e['ELECTRON_RENDERER_URL'];
-  return { ...e, KINE_USER_DATA: dataDir, KINE_DEV_FLAGS: 'thinPath' };
+  return { ...e, KINE_USER_DATA: dataDir };
 }
 
 /** Posts a command or query through `window.kine` and resolves with its result envelope. */

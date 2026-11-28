@@ -66,12 +66,12 @@ describe('settings.update', () => {
   it('applies a patch, deep-merging object settings, and returns the settings', async () => {
     settings.set('defaults', { ...settings.get('defaults'), imageModel: 'img-1', draft: true });
     const p = settingsUpdate.payload.parse({
-      patch: { projectsRoot: '/p', defaults: { videoModel: 'seedance-2.5' }, 'dev.flags': { thinPath: true } },
+      patch: { projectsRoot: '/p', defaults: { videoModel: 'seedance-2.5' }, 'dev.flags': { exampleFlag: true } },
     });
     const out = await settingsUpdate.handle(ctx(), p);
     expect(settings.get('projectsRoot')).toBe('/p');
     expect(settings.get('defaults')).toMatchObject({ imageModel: 'img-1', draft: true, videoModel: 'seedance-2.5' });
-    expect(settings.get('dev.flags')).toEqual({ thinPath: true });
+    expect(settings.get('dev.flags')).toEqual({ exampleFlag: true });
     expect(out.settings.projectsRoot).toBe('/p');
     expect(settingsUpdate.result.safeParse(out).success).toBe(true);
   });

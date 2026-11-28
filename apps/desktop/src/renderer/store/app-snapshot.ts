@@ -4,16 +4,9 @@ import type { StoreApi } from 'zustand/vanilla';
 import { applyFrame, applyReset } from './apply-frame';
 import type { KineState, Screen } from './types';
 
-export const THIN_PATH_FLAG = 'thinPath';
-
 /** Q-1-37: first run (onboarding never completed) -> onboarding, else home. */
 export function screenFor(settings: AppSnapshot['settings']): Screen {
   return settings['onboarding.completedAt'] == null ? 'onboarding' : 'home';
-}
-
-/** Q-1-27: effective flags arrive merged in `settings['dev.flags']`. */
-export function flagOn(state: KineState, flag: string): boolean {
-  return state.app.settings?.['dev.flags'][flag] === true;
 }
 
 export async function loadAppSnapshot(client: KineClient, store: StoreApi<KineState>): Promise<AppSnapshot> {

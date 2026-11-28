@@ -43,6 +43,12 @@ test.beforeEach(async () => {
   app = await electron.launch({ args: ['out/main/index.js'], env: { ...cleanEnv(), KINE_USER_DATA: dataDir } });
   page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');
+  // The app itself starts on onboarding now (no placeholder): these checks run against the test-only gallery (same frame, tokens, fonts).
+  await page.evaluate(() => {
+    location.hash = '#ui-gallery';
+    location.reload();
+  });
+  await page.waitForSelector('[data-ui="gallery"]');
 });
 
 test.afterEach(async () => {
@@ -118,7 +124,7 @@ test('Geist is bundled locally and the type scale renders at exact sizes', async
 });
 
 test('dark scheme: body background, color-scheme, no light-theme handling', async () => {
-  await expect(page.locator('h1')).toHaveText('Kine');
+  await expect(page.locator('[data-ui="gallery"]')).toBeVisible();
   const r = await page.evaluate(() => ({
     bg: getComputedStyle(document.body).backgroundColor,
     scheme: getComputedStyle(document.documentElement).colorScheme,

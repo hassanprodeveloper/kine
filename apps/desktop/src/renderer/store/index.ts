@@ -4,7 +4,7 @@ import { applyFrame, applyReset, initialApp, initialEntities } from './apply-fra
 import type { KineState } from './types';
 
 export { applyFrame, applyReset };
-export { connectStore, loadAppSnapshot, flagOn, screenFor, THIN_PATH_FLAG } from './app-snapshot';
+export { connectStore, loadAppSnapshot, screenFor } from './app-snapshot';
 export type { KineState, Screen } from './types';
 
 export function createKineStore(): StoreApi<KineState> {

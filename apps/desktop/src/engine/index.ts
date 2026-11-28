@@ -44,10 +44,6 @@ function nativeBinding(packaged: boolean): string | undefined {
 function start(init: InitMessage): void {
   if (started) return;
   started = true;
-  const devFlags = (process.env['KINE_DEV_FLAGS'] ?? '')
-    .split(',')
-    .map((f) => f.trim())
-    .filter((f) => f !== '');
   const binding = nativeBinding(init.packaged);
   void createEngine({
     paths: init.paths,
@@ -61,7 +57,7 @@ function start(init: InitMessage): void {
       transport,
       hostChannel,
     },
-    boot: { devFlags, testMode: __KINE_TEST_MODE__, ...(init.appVersion !== undefined ? { appVersion: init.appVersion } : {}), ...(binding !== undefined ? { nativeBinding: binding } : {}) },
+    boot: { devFlags: [], testMode: __KINE_TEST_MODE__, ...(init.appVersion !== undefined ? { appVersion: init.appVersion } : {}), ...(binding !== undefined ? { nativeBinding: binding } : {}) },
   }).catch((e: unknown) => {
     // Fatal at boot: exit non-zero so the supervisor's restart policy applies.
     process.stderr.write(`engine failed to start: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}\n`);

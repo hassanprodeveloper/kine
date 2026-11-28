@@ -10,9 +10,6 @@ export const query = defineQuery({
   handle: (ctx) => {
     const { engine } = ctx;
     const settings = engine.get('settings').all();
-    // Q-1-27: effective dev flags = stored ∪ boot (KINE_DEV_FLAGS).
-    const flags = { ...settings['dev.flags'] };
-    for (const f of engine.boot.devFlags) flags[f] = true;
     // Metadata columns only: ciphertext is never selected (12 §2).
     const rows = engine
       .get('appDb')
@@ -26,7 +23,7 @@ export const query = defineQuery({
       .from(credentials)
       .all();
     return {
-      settings: { ...settings, 'dev.flags': flags },
+      settings,
       // Q-1-76a: a short key stores last4 = ''.
       providers: rows.map((r) => ({ ...r, last4: r.last4 === '' ? null : r.last4 })),
       llm: settings['llm.status'],

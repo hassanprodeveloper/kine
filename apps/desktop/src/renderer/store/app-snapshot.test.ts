@@ -1,7 +1,7 @@
 import { AppSettingsSchema, type AppSnapshot } from '@kine/schema';
 import type { Frame, KineClient } from '@kine/schema/client';
 import { describe, expect, it } from 'vitest';
-import { connectStore, flagOn, loadAppSnapshot, screenFor } from './app-snapshot';
+import { connectStore, loadAppSnapshot, screenFor } from './app-snapshot';
 import { createKineStore } from './index';
 
 const snapshot = (over: Partial<AppSnapshot['settings']> = {}): AppSnapshot => ({
@@ -43,19 +43,14 @@ describe('loadAppSnapshot', () => {
     expect(s.ui.screen).toBe('onboarding');
   });
 
-  it('routes to home once onboarding completed; flag read from merged dev.flags', async () => {
+  it('routes to home once onboarding completed', async () => {
     const store = createKineStore();
-    const { client } = fakeClient([snapshot({ 'onboarding.completedAt': 1, 'dev.flags': { thinPath: true } })]);
+    const { client } = fakeClient([snapshot({ 'onboarding.completedAt': 1 })]);
     await loadAppSnapshot(client, store);
     expect(store.getState().ui.screen).toBe('home');
-    expect(flagOn(store.getState(), 'thinPath')).toBe(true);
   });
 
-  it('flag off by default', async () => {
-    const store = createKineStore();
-    expect(flagOn(store.getState(), 'thinPath')).toBe(false);
-    await loadAppSnapshot(fakeClient([snapshot()]).client, store);
-    expect(flagOn(store.getState(), 'thinPath')).toBe(false);
+  it('routes a first run to onboarding', () => {
     expect(screenFor(snapshot().settings)).toBe('onboarding');
   });
 });

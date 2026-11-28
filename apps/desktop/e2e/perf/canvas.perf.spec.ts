@@ -72,7 +72,7 @@ const HOOK_SCRIPT = `
 async function launch(): Promise<Page> {
   const env = { ...process.env } as Record<string, string>;
   delete env['ELECTRON_RENDERER_URL'];
-  app = await electron.launch({ args: ['out/main/index.js'], env: { ...env, KINE_USER_DATA: dataDir, KINE_DEV_FLAGS: 'thinPath' } });
+  app = await electron.launch({ args: ['out/main/index.js'], env: { ...env, KINE_USER_DATA: dataDir } });
   await app.context().addInitScript(HOOK_SCRIPT);
   const page = await app.firstWindow();
   await page.reload(); // the hook must exist before React loads

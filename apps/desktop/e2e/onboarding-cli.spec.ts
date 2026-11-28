@@ -18,7 +18,7 @@ let work: string;
 function launchEnv(extra: Record<string, string>): Record<string, string> {
   const env = { ...process.env } as Record<string, string>;
   delete env['ELECTRON_RENDERER_URL'];
-  return { ...env, KINE_USER_DATA: dataDir, KINE_DEV_FLAGS: 'thinPath', ...extra };
+  return { ...env, KINE_USER_DATA: dataDir, ...extra };
 }
 
 async function launch(extra: Record<string, string> = {}): Promise<void> {

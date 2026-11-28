@@ -9,7 +9,7 @@ const DUMMY = 'dummy-key-ZZ9f3c1a77e5b2d0';
 function env(dataDir: string): Record<string, string> {
   const e = { ...process.env } as Record<string, string>;
   delete e['ELECTRON_RENDERER_URL'];
-  return { ...e, KINE_USER_DATA: dataDir, KINE_DEV_FLAGS: 'thinPath' };
+  return { ...e, KINE_USER_DATA: dataDir };
 }
 
 async function send(page: Page, kind: 'command' | 'query', type: string, payload: unknown): Promise<ResultEnvelope> {

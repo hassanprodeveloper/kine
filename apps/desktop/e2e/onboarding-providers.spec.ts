@@ -66,7 +66,6 @@ async function launch(): Promise<void> {
     env: {
       ...env,
       KINE_USER_DATA: dataDir,
-      KINE_DEV_FLAGS: 'thinPath',
       KINE_FAKE_CLAUDE_SCENARIO: 'ok',
       KINE_TEST_BYTEPLUS_BASE_URL: baseUrl,
       KINE_TEST_PROJECTS_ROOT: root,

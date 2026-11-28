@@ -70,7 +70,7 @@ async function boot(dir = mkdtempSync(join(tmpdir(), 'kine-appstream-'))) {
   const engine = await createEngine({
     paths: { userData: dir, projectsRoot: dir, resources: dir, temp: dir, migrations: resolve(__dirname, '../../../../migrations') },
     host,
-    boot: { devFlags: ['thinPath'], testMode: true },
+    boot: { devFlags: [], testMode: true },
     modules: [appDbModule, appStreamModule],
     defs: { commands: [act, fail], queries: [snapshotQuery] },
   });
@@ -186,7 +186,7 @@ async function snap(t: Awaited<ReturnType<typeof boot>>) {
 }
 
 describe('app.snapshot', () => {
-  it('lists provider metadata only, maps empty last4 to null, merges dev flags', async () => {
+  it('lists provider metadata only, maps empty last4 to null, returns empty dev flags', async () => {
     const t = await boot();
     const { openAppDb } = await import('./db');
     await t.engine.stop();
@@ -210,7 +210,7 @@ describe('app.snapshot', () => {
         { provider: 'short', kind: 'api_key', last4: null, status: 'untested', testedAt: null },
       ]),
     );
-    expect(d.settings['dev.flags']).toEqual({ thinPath: true });
+    expect(d.settings['dev.flags']).toEqual({});
     expect(d.llm).toBeNull();
     expect(d.connectivity).toBeNull();
   });

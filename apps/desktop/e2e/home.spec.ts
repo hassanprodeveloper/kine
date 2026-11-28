@@ -9,7 +9,7 @@ const SHOTS = path.resolve('test-results/ui');
 function env(dataDir: string): Record<string, string> {
   const e = { ...process.env } as Record<string, string>;
   delete e['ELECTRON_RENDERER_URL'];
-  return { ...e, KINE_USER_DATA: dataDir, KINE_DEV_FLAGS: 'thinPath' };
+  return { ...e, KINE_USER_DATA: dataDir };
 }
 
 async function send(page: Page, type: string, payload: unknown): Promise<ResultEnvelope> {
