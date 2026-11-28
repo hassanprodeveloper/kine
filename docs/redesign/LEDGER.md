@@ -35,7 +35,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T03 fix | done | B2 | V2 PASS | 7c47381 | 2 |
 | S2-T04a | done | B1 | V1 PASS | e1e5d20 | 1 |
 | S2-T04b | verifying | B1 | V1 | f125eca (wt) | 1 |
-| S2-T04c | building (on unmerged f125eca) | B1 (worktree) | | | 1 |
+| S2-T04c | stopped: plan gap (needs a project-snapshot/IPC change the row forbids); plan amendment in progress | B1 (no commit) | | | 1 |
 | S2-T10 | building (on unmerged f125eca, parallel with T04c) | B1 (worktree) | | | 1 |
 | S3-T01 | done | B1 | V1 PASS | 60d302e | 1 |
 | S3-T05 | done | B1 | V1 PASS | 7850948 | 1 |
@@ -82,3 +82,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 S3-T01 note: `PRD.md:471` and `:604` are still stale but outside A2 §1.2. Handed to S3-T10 (DOC-SYNC record) for the grep sweep.
 - 2026-11-29 S3-T05 notes: the old "enhance" wording in spec 02/03/08 is handed to S3-T02/T03. The builder flagged A2 §3 row 5 (history display order versus engine order) for the owner; it goes in the final report.
 - 2026-11-29 Speed: S2-T04c and S2-T10 started on the unmerged S2-T04b commit `f125eca` while it is verified. If S2-T04b fails, both are rebased onto its fix before their own verification. Plan gap from the S2-T04b builder: the project snapshot carries no shot cards, takes, attempts or shot rows. The S2-T04c builder is told to add them before dropping `scene.snapshot`, or to stop if that is out of scope.
+- 2026-11-29 Plan gap (S2-T04c builder stopped before code): `ShotsNode.tsx:181` still reads `scene.snapshot`, and the project snapshot has no shot data. A targeted plan amendment (Planner, then an independent Reviewer) is splitting S2-T04c. The orchestrator does not edit the plan.
