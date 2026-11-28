@@ -95,7 +95,7 @@ Values the re-run must confirm (each marked UNVERIFIED in code until then unless
 
 Production-observed already (owner production integration, 2026-11-28; Q-1-52): base URL + Bearer auth, create `POST …/contents/generations/tasks`, get `GET …/tasks/{id}`, task id field `id ?? task_id`, terminal statuses `succeeded`/`failed`/`cancelled`/`expired`, `content.video_url`, error body `{error:{code,message}, request_id}`, the error codes listed in Q-1-52. Still UNVERIFIED until this check: `GET /models` as key test and its item shape, list endpoint and its item fields, cancel/delete, `return_last_frame` / `content.last_frame_url`, `usage` keys, latency, `seed` on 2.x, draft TTL fields, `execution_expires_after`.
 
-### GATE-S2 — S2 live re-runs (PL-11, Q-S-17)
+### GATE-S2 — S2 live re-runs (PL-11, Q-S-17) — **CLEARED 2026-11-28** (S2.5/S2.7 passed; S2.4 runs 4–5 skipped by the human, Q-1-86)
 Before: **1.21b, 1.22** (and 1.22a). Prerequisites: `claude` at `~/.local/bin/claude` (or `--bin <abs path>`), signed in; `KINE_SPIKE_OUT=<abs path>` (`docs/spikes/S2.md:31-41`).
 ```
 node spikes/cli/extract.ts --script 120 --runs 2 --from 4 && node spikes/cli/extract.ts --report        # S2.4 runs 4–5 → 1.22/1.22a, PL-2
@@ -279,6 +279,10 @@ Phase 2 build rulings (parent, 2026-11-28):
 
 - Q-1-83 [B] (parent, after merging 1.10) `apps/desktop` typecheck could not see service keys declared in core module files (`commandJournals` in `app-stream.module.ts`), because desktop compiles `engine.ts` without them. → Service keys the engine itself reads live in parent-owned `packages/core/src/services.d.ts`, which `modules.ts` pulls in with `import type {} from './services'`; providing modules may still re-declare the same type. Cost if wrong: none.
 - Q-1-84 [B] (parent, flaky gate) `apps/desktop/src/renderer/store/apply-frame.test.ts` "budget: 200 changed ids" times a single cold run (35 ms vs 20 ms limit under full `verify` load). → 1.09's builder lands `test(desktop): stabilise frame apply budget test`: warm-up runs, then the median of ≥ 7 runs against the 4 ms budget × 5 margin; the measured number still reported. Cost if wrong: none.
+
+- Q-1-85 [D] (human 2026-11-28) React Flow pin: **exempt `@xyflow/react@13.0.0`** from the 14-day age rule (published 2026-11-16) — `minimumReleaseAgeExclude` entry + exact pin in wave-5 prep. Spec (13: v13) unchanged.
+- Q-1-86 [D] (human 2026-11-28) **GATE-S2: skip** the S2.4 120-min runs 4–5; recorded NOT RUN. 1.22/1.22a rely on DL-27 chunking and the existing S2.4 evidence (13/13 valid incl. 3/3 at 120 min). S2.5/S2.7 already passed (`17866f0`). GATE-S2 is cleared for 1.21b, 1.22, 1.22a.
+- Q-1-87 [D] (human 2026-11-28, closes the Q-1-67 class-D question) **DL-39**: an npm `.cmd`/`.bat` claude on Windows is detect/auth only; LLM steps require `claude.exe`. 1.21b: `run()` on a `.cmd` path fails fast with `llm_incompatible` and the DL-39 hint (no spawn); detect sets the hint. Applies to: 1.21b, 1.13 (show the hint). Cost if wrong: Windows npm users must install the native build.
 
 Parent rulings on former open questions (2026-11-28):
 

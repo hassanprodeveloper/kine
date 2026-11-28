@@ -125,7 +125,7 @@ GUI apps on macOS do not inherit the shell `PATH`, so a plain `spawn('claude')` 
 | 1 | User override (`llm.setPath`, `app.db.settings.cliPath`) | absolute path | absolute path |
 | 2 | Login shell | `$SHELL -ilc 'command -v claude'` (timeout 5 s, stdout last line) | — |
 | 3 | `where` | — | `where.exe claude` |
-| 4 | Known locations | `~/.local/bin/claude`, `/opt/homebrew/bin/claude`, `/usr/local/bin/claude`, `$(npm prefix -g)/bin/claude` | `%USERPROFILE%\.local\bin\claude.exe`, `%APPDATA%\npm\claude.cmd` |
+| 4 | Known locations | `~/.local/bin/claude`, `/opt/homebrew/bin/claude`, `/usr/local/bin/claude`, `$(npm prefix -g)/bin/claude` | `%USERPROFILE%\.local\bin\claude.exe`, `%APPDATA%\npm\claude.cmd` (detect + auth only; LLM steps need `claude.exe`, DL-39) |
 
 Then `claude --version` → parse `^(\d+\.\d+\.\d+)`. Result cached in `app.db.settings` and emitted as `llm.status` (app stream).
 
