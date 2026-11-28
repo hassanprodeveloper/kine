@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
@@ -79,6 +79,53 @@ export function runMigrations(
   if (opts.backup && from > 0 && journal.count > from) {
     backupDb(db, { ...opts.backup, version: from });
   }
-  migrate(drizzle(db), { migrationsFolder: folder });
-  return { from, to: appliedHashes(db).length, readOnly: false };
+  if (journal.count === from) return { from, to: from, readOnly: false };
+  // SQLite ignores `PRAGMA foreign_keys` inside a transaction and drizzle runs all pending
+  // migrations in one (dialect.js:657), so it is switched off here, outside, for table rebuilds
+  // (sqlite.org/pragma.html#pragma_foreign_keys, sqlite.org/lang_altertable.html#otheralter).
+  const fkWas = db.pragma('foreign_keys', { simple: true }) as number;
+  db.pragma('foreign_keys = OFF');
+  let violations: ForeignKeyViolation[] = [];
+  try {
+    migrate(drizzle(db), { migrationsFolder: folder });
+    violations = db.pragma('foreign_key_check') as ForeignKeyViolation[];
+  } finally {
+    if (db.open) db.pragma(`foreign_keys = ${fkWas ? 'ON' : 'OFF'}`);
+  }
+  const to = appliedHashes(db).length;
+  if (violations.length > 0) failForeignKeyCheck(db, violations, from, to, opts.backup);
+  return { from, to, readOnly: false };
+}
+
+interface ForeignKeyViolation {
+  table: string;
+  rowid: number | null;
+  parent: string;
+}
+
+/**
+ * drizzle has already committed, so a violation would be accepted by the next open (no pending
+ * migration, no check). Restore the pre-migration file before throwing (from > 0), or remove the
+ * new empty file (from = 0, no user data can exist).
+ */
+function failForeignKeyCheck(
+  db: SqliteDb,
+  violations: ForeignKeyViolation[],
+  from: number,
+  to: number,
+  backup: BackupOptions | undefined,
+): never {
+  const what = violations.map((v) => `${v.table}, ${v.rowid ?? 'null'}, ${v.parent}`).join('; ');
+  const head = `migration ${from}→${to} left foreign key violations (${what})`;
+  if (!backup) throw kineError('internal', `${head}; the database was not restored`);
+  const { file } = backup;
+  db.close();
+  const sidecars = [`${file}-wal`, `${file}-shm`];
+  if (from > 0) {
+    copyFileSync(`${file}.bak-v${from}`, file);
+    for (const s of sidecars) rmSync(s, { force: true });
+    throw kineError('internal', `${head}; the database was restored from ${file}.bak-v${from}`);
+  }
+  for (const s of [file, ...sidecars]) rmSync(s, { force: true });
+  throw kineError('internal', `${head}; the new empty database was removed`);
 }

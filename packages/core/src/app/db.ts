@@ -33,7 +33,8 @@ export function openAppDb(paths: Paths, opts: OpenAppDbOptions = {}): AppDb {
     }));
     if (readOnly) sqlite.pragma('query_only = ON');
   } catch (e) {
-    sqlite.close();
+    // runMigrations may have closed the handle itself (better-sqlite3 `Database#open`).
+    if (sqlite.open) sqlite.close();
     throw e;
   }
   return { file, readOnly, sqlite, orm: drizzle(sqlite, { schema }), close: () => sqlite.close() };

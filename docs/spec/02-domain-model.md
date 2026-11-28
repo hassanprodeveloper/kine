@@ -301,6 +301,7 @@ One row per Studio submit: prompt, enhancement state, options, attachments. Colu
 | Forward-only | No down migrations. A project with `schema_version` newer than the app opens read-only with a banner "Update Kine" |
 | Data migrations | Plain TS functions run in the same transaction after SQL, keyed by migration tag |
 | Tests | Each migration has a fixture DB at previous version → migrate → zod-validate all JSON columns |
+| Foreign keys | `openSqlite` sets `foreign_keys = ON`, and drizzle runs all pending migrations in one transaction where `PRAGMA foreign_keys` is a no-op, so a table rebuild's `DROP TABLE` would fail on `no action` children or cascade-delete `cascade` children. `runMigrations` therefore sets `foreign_keys = OFF` outside the transaction, runs `migrate()`, runs `PRAGMA foreign_key_check` and restores the pragma (https://www.sqlite.org/pragma.html#pragma_foreign_keys, https://www.sqlite.org/lang_altertable.html#otheralter). drizzle has already committed when the check runs, so on any violation the runner restores the file itself before throwing: with `from > 0` it closes the handle, copies `<file>.bak-v<from>` back and deletes `-wal`/`-shm`; with `from = 0` (no user data) it closes the handle and deletes the new file. Without a `backup` option (unit tests only) it throws "not restored". |
 
 ## Open items
 

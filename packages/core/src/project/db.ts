@@ -41,7 +41,8 @@ export function openProjectDb(root: string, opts: OpenProjectDbOptions): Project
     }
     return { file, readOnly, schemaVersion: to, sqlite, orm: drizzle(sqlite, { schema }), close: () => sqlite.close() };
   } catch (e) {
-    sqlite.close();
+    // runMigrations may have closed the handle itself (better-sqlite3 `Database#open`).
+    if (sqlite.open) sqlite.close();
     throw e;
   }
 }
