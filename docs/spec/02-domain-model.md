@@ -141,7 +141,7 @@ UNIQUE(look_id, provider, kind)
 | Column | Type | Notes |
 |---|---|---|
 | id | TEXT PK | |
-| type | TEXT | `idea`, `script`, `scenes`, `sheet`, `style`, `shots` (root entry per scene), `shot` (sub-canvas only, one per shot) |
+| type | TEXT | `studio` (Studio library only, 16 §4), `idea`, `script`, `scenes`, `sheet`, `style`, `shots` (root entry per scene), `shot` (sub-canvas only, one per shot) |
 | canvas | TEXT | `root` or `scene:<sceneId>` |
 | ref_id | TEXT NULL | subject id / scene id |
 | idem_key | TEXT UNIQUE | node-first dedupe, e.g. `scenes:<scriptVersionId>`, `shots:<sceneId>` |
@@ -156,7 +156,7 @@ UNIQUE(look_id, provider, kind)
 |---|---|---|
 | id | TEXT PK | |
 | node_id | TEXT FK | |
-| kind | TEXT | `sheet` \| `keyframe_start` \| `keyframe_end` \| `shot_video` |
+| kind | TEXT | `sheet` \| `keyframe_start` \| `keyframe_end` \| `shot_video` \| `studio` (Studio library, 16 §4; look_id/shot_id null) |
 | look_id / shot_id | TEXT NULL | exactly one set by kind |
 | selected_take_id | TEXT NULL | |
 | current_take_id | TEXT NULL | latest take (drives badge) |
@@ -181,6 +181,7 @@ UNIQUE(kind, shot_id), UNIQUE(kind, look_id) where not deleted.
 | reject_reason | TEXT NULL | `face` \| `action` \| `camera` \| `lighting` \| `voice` \| `other` + note |
 | approved_at | INTEGER NULL | |
 | usage_json | TEXT NULL | provider-reported only (DL-17) |
+| favorite | INTEGER (bool) | default 0; set by the Studio (DL-45) |
 | created_at, finished_at | INTEGER | |
 | deleted_at | INTEGER NULL | |
 
@@ -234,6 +235,9 @@ UNIQUE(kind, shot_id), UNIQUE(kind, look_id) where not deleted.
 | bytes_done | INTEGER NULL | download progress |
 | created_at | INTEGER | |
 
+### studio_submission (Studio library only, DL-41)
+One row per Studio submit: prompt, enhancement state, options, attachments. Columns and indexes: [16 §4](16-studio.md#4-data-studio-library-dl-41). Lives in the Studio library's `project.db`; projects never write it (the table exists in every project.db because the schema is shared).
+
 ### Other project tables
 | Table | Columns (key) | Purpose |
 |---|---|---|
@@ -251,7 +255,7 @@ UNIQUE(kind, shot_id), UNIQUE(kind, look_id) where not deleted.
 
 | Table | Columns | Notes |
 |---|---|---|
-| `projects` | id, name, abs_path, last_opened_at, thumbnail_rel, progress_json (approved/total cached), paused_reason, missing (bool) | Home screen |
+| `projects` | id, kind (`project` \| `studio`, default `project`; one `studio` row — DL-41), name, abs_path, last_opened_at, thumbnail_rel, progress_json (approved/total cached), paused_reason, missing (bool) | Home screen |
 | `credentials` | provider, kind (`api_key` \| `access_key` \| `secret_key`), ciphertext BLOB, last4, status (`untested`\|`valid`\|`invalid`\|`quota`), tested_at, PK(provider, kind) | `safeStorage` ciphertext only ([12](12-security.md)) |
 | `settings` | key PK, value_json | app defaults, projects root, storage limits, CLI path override |
 | `provider_settings` | provider, family (e.g. `seedance`, `seedream`), concurrency, account_tier, enabled; PK(provider, family) | DL-08 (one documented maximum per family) |
