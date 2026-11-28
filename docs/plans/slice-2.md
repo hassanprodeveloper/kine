@@ -303,6 +303,13 @@ Open (class C, for `kine-researcher`; recommended default lets the build start):
     2. Follow-up `2.02-fix`, owner `project-stream.test.ts`: add the sections to the fixture.
   - **Process.** From now on every integration gate runs `pnpm verify` with the fixed cache, and the slice verifier runs `pnpm turbo run lint typecheck test build --force`.
   - Cost if wrong: none.
+- Q-2-75 [B] (2.11 review)
+  1. **DL-29 for identity creates.** A `CreateAsset` 5xx, a network error after send, or a 2xx without an id is never retried. It is stored `failed` with the wording "BytePlus may have created the portrait; check the asset library before registering again", and any known `external_id` is kept. Re-registering a `failed` row never nulls a known `external_id` silently. Add a test: one call on a 503, with that wording.
+  2. **Poll errors.** These are not swallowed. The identity module gets the same scrubbed-diagnostics pattern as the 1.33 tracker (an `onError` wired to the module's diagnostics plus counters, no raw provider text). After 5 consecutive `GetAsset` errors the row fails with that error instead of waiting out the 10-minute timeout.
+  3. **`test-key.ts`.** 2.11 also owns `core/commands/provider/test-key.ts` for one change: `testAccess({projectName})` reads `provider.byteplus.assetProjectName`. A test covers it.
+  4. **Q-2-28 clarification.** The project `kv` value for `byteplus.assetGroupId` is JSON `{id, projectName}`, and a group is reused only for the same ProjectName (05:337).
+  5. **Minors.** The `takeToken` sleep timer is tracked and cleared on close. `Name` values `kine-<id>` are marked as Kine choices.
+  Cost if wrong: low.
 ## Tasks
 
 ### Task 2.01 — Extract subjects
