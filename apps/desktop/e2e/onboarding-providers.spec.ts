@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test';
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright';
 import { kineQuery, testUlid, type ResultEnvelope } from './helpers/kine-page';
 
-const FAKE_CLAUDE = path.resolve('../../tooling/fake-claude/claude');
+const FAKE_CLAUDE = path.resolve('../../tooling/fake-claude/claude.mjs');
 const FAKE_PROVIDER = path.resolve('../../tooling/fake-provider/server.mjs');
 const SHOTS = path.resolve('test-results/ui');
 const VALID_KEY = 'test-valid-abcd1234';
