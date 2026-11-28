@@ -476,3 +476,5 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-26 | `scene.approved_at` (02) has no spec text saying what sets it; `scenes.approve` approves the node only (04 §7). Decide whether per-scene approval exists (spec change) — found in 1.23 review. |
 | PL-27 | Scene folder numbers: `scene.create` uses max(living)+1, so deleting the highest scene reuses its number while its folder may still exist on disk (10 §3). Track a high-water mark — found in 1.23 review. |
 | PL-28 | The `@kine/core` unit suite is POSIX-only (shell-script fake claude, POSIX signals, pid-lock tests). On Windows CI only the media integration tests and the Windows e2e run (Q-1-117). Port the fakes (node `.mjs`, platform-aware signal asserts) and add a Windows core-test job. |
+| PL-29 | Slice-1 offline e2e asserts only "no failure while the fake server is down, completion after restore"; the offline banner assertion is deferred to 3.22 (connectivity monitor 3.10) — 1.36 brief B ruling. |
+| PL-30 | The Windows ffmpeg bundle ships `ffplay.exe`, which Kine never runs; drop it from `provision.sh` (size + LGPL notice surface) — slice-1 verification. |
