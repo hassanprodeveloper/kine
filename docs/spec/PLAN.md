@@ -482,3 +482,5 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-30 | The Windows ffmpeg bundle ships `ffplay.exe`, which Kine never runs; drop it from `provision.sh` (size + LGPL notice surface) — slice-1 verification. |
 | PL-31 | Seedream 5.5 per-reference image limits (count, size, ratio) are not enforced in slice 2 (Q-2-68); add them to the manifest refs limits once verified live. |
 | PL-32 | Core tracker/llm-step tests time out at vitest's 5 s default under full-suite load (seen in slice-2 wave 1 reviews: `poller.test.ts`, `recover.test.ts`, llm steps). Raise per-file timeouts or reduce fake-timer waits.; also `llm/backends/claude-cli/run.test.ts:185` (slice-2 2.05 review). |
+| PL-33 | `queries/sheet-prompt-preview.ts` imports helpers from `commands/sheet/generate.ts`; move `loadLook`/`defaultSheetPrompt`/`resolveSheetModel` into `domain/sheet-prompt.ts` (2.06 review). |
+| PL-34 | Sheet UI polish (2.03 review): disable Regenerate on a locked look's sheet card; Lock dialog's ready-take list is a one-time snapshot; `Dialog` has no focus trap; Register identity shows an engine error instead of hiding without BytePlus access. |
