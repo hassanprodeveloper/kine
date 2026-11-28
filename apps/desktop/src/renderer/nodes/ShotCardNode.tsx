@@ -1,34 +1,18 @@
 // Shot card node (13 §4, type `shot`): the thin-path shot card (Task 1.24): prompt and duration editor plus Generate,
-// which runs `card.generate` on the shot's `shot_video` card. `data = { id }` only (13 §8).
-import { memo, useEffect, useRef, useState } from 'react';
+// which runs `card.generate` on the shot's `shot_video` card, plus its `GenerationCard` (Task 1.31: badge, poster, hover
+// preview). `data = { id }` only (13 §8).
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Node, NodeProps } from '@xyflow/react';
 import { Clapperboard, Save } from 'lucide-react';
 import { getKine } from '../kine';
 import { useEntity, useKine } from '../store';
-import { Badge, Button, Input, Panel, TextArea, type BadgeTone } from '../ui';
+import { Badge, Button, Input, Panel, TextArea } from '../ui';
+import { GenerationCard, toneForAttempt } from '../cards/GenerationCard';
 import styles from './ShotCardNode.module.css';
 
 const ICON = { size: 16, strokeWidth: 1.5 } as const;
 
-/** Attempt state (04 §3) -> badge tone (13 §14.2). */
-export function toneForAttempt(state: string | undefined): BadgeTone {
-  switch (state) {
-    case 'ready':
-      return 'success';
-    case 'failed':
-    case 'lost':
-      return 'danger';
-    case 'paused':
-    case 'unknown':
-      return 'warning';
-    case 'submitting':
-    case 'generating':
-    case 'downloading':
-      return 'accent';
-    default:
-      return 'neutral';
-  }
-}
+export { toneForAttempt };
 
 /** `""` is not a duration; anything else must be a positive number of seconds. */
 export function parseSeconds(text: string): number | 'invalid' {
@@ -62,8 +46,10 @@ export interface ShotCardViewProps {
   prompt: string;
   duration: string;
   dirty: boolean;
-  /** Status of the card's current take, when it has one. */
-  takeState: string | undefined;
+  /** Status of the card's current take; shown as a plain badge only while there is no `generation` card. */
+  takeState?: string | undefined;
+  /** The card's `GenerationCard` (status badge, poster, hover preview); absent until the shot has a card. */
+  generation?: ReactNode;
   busy: boolean;
   error: string | null;
   canGenerate: boolean;
@@ -78,10 +64,13 @@ export function ShotCardView(p: ShotCardViewProps) {
     <Panel className={styles['node']} data-testid="shot-card">
       <div className={styles['head']}>
         <div className={styles['title']}>{p.folder}</div>
-        <div className={styles['badges']}>
-          <Badge tone={toneForAttempt(p.takeState)}>{p.takeState ?? 'No takes'}</Badge>
-        </div>
+        {p.generation === undefined ? (
+          <div className={styles['badges']}>
+            <Badge tone={toneForAttempt(p.takeState)}>{p.takeState ?? 'No takes'}</Badge>
+          </div>
+        ) : null}
       </div>
+      {p.generation}
       <label className={`${styles['field']} nodrag nowheel`}>
         Prompt
         <TextArea value={p.prompt} onChange={(e) => p.onPrompt(e.target.value)} />
@@ -121,8 +110,6 @@ export default memo(function ShotCardNode({ data }: NodeProps<ShotFlowNode>) {
   const shotId = useEntity<{ ref_id?: string | null }, string>('nodes', nodeId, (n) => n?.ref_id ?? '');
   const shot = useEntity<ShotRow, ShotRow | undefined>('shots', shotId);
   const cardId = useKine((s) => cardIdForNode(s.entities['cards'], nodeId));
-  const takeId = useEntity<{ current_take_id?: string | null }, string>('cards', cardId ?? '', (c) => c?.current_take_id ?? '');
-  const takeState = useEntity<{ status?: string }, string | undefined>('takes', takeId, (t) => t?.status);
 
   const stored = { prompt: shot?.prompt_override ?? '', duration: String(shot?.duration_sec ?? '') };
   const [draft, setDraft] = useState(stored);
@@ -158,7 +145,7 @@ export default memo(function ShotCardNode({ data }: NodeProps<ShotFlowNode>) {
       prompt={draft.prompt}
       duration={draft.duration}
       dirty={draft.prompt !== stored.prompt || draft.duration !== stored.duration}
-      takeState={takeState === '' ? undefined : takeState}
+      generation={cardId === null ? undefined : <GenerationCard cardId={cardId} />}
       busy={busy}
       error={error}
       canGenerate={cardId !== null}

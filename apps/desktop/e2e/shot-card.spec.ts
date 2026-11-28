@@ -1,0 +1,305 @@
+// Task 1.31: the shot card against the local fake provider (14 §7) and the fake `claude`. Needs a KINE_TEST_MODE=1 build
+// (base-URL override, `__kineStore`, render counter). A fresh submit is first polled after ~30 s (07 §3): the long test waits for it.
+// The poster needs the bundled ffmpeg (`tooling/ffmpeg/provision.sh`); without it that one assertion is skipped visibly.
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { expect, test } from '@playwright/test';
+import { _electron as electron, type ElectronApplication, type Page } from 'playwright';
+import { testUlid, type ResultEnvelope } from './helpers/kine-page';
+
+const FAKE_PROVIDER = path.resolve('../../tooling/fake-provider/server.mjs');
+const FAKE_CLAUDE = path.resolve('../../tooling/fake-claude/claude.mjs');
+const FFMPEG = path.resolve('resources/ffmpeg', `${process.platform}-${process.arch}`, 'bin', process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
+const SHOT = (name: string): string => path.resolve('test-results/ui', name);
+const SCRIPT = 'INT. READING ROOM - MORNING\nEsme and Bex find a paper crane on the table.\n\nINT. ARCHIVE ROOM - DUSK\nMina finds an empty drawer.\n';
+const KEY = 'test-valid-abcd1234';
+
+test.setTimeout(150_000);
+
+let provider: ChildProcess;
+let tlsDir: string;
+let caFile: string;
+let baseUrl: string;
+let origin: string;
+let app: ElectronApplication | undefined;
+let page: Page;
+let dataDir: string;
+
+test.beforeAll(async () => {
+  tlsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kine-fake-tls-'));
+  const key = path.join(tlsDir, 'key.pem');
+  caFile = path.join(tlsDir, 'cert.pem');
+  const ssl = spawnSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', caFile, '-days', '2', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1'], { encoding: 'utf8' });
+  if (ssl.status !== 0) throw new Error(`openssl failed: ${ssl.stderr}`);
+  provider = spawn(process.execPath, [FAKE_PROVIDER], {
+    stdio: ['ignore', 'pipe', 'inherit'],
+    env: { ...process.env, KINE_FAKE_PROVIDER_TASK_MS: '2000', KINE_FAKE_PROVIDER_TLS_KEY: key, KINE_FAKE_PROVIDER_TLS_CERT: caFile },
+  });
+  baseUrl = await new Promise<string>((resolve, reject) => {
+    let buf = '';
+    provider.stdout?.on('data', (d: Buffer) => {
+      buf += d.toString();
+      const m = /LISTENING (\d+)/.exec(buf);
+      if (m && buf.includes('LISTENING_TLS')) resolve(`http://127.0.0.1:${m[1]}/api/v3`);
+    });
+    provider.once('error', reject);
+    provider.once('exit', () => reject(new Error('fake provider exited early')));
+  });
+  origin = new URL(baseUrl).origin;
+});
+
+test.afterAll(() => {
+  provider.removeAllListeners('exit');
+  provider.kill();
+  fs.rmSync(tlsDir, { recursive: true, force: true });
+});
+
+async function scenario(s: { create?: string; poll?: string }): Promise<void> {
+  await fetch(`${origin}/__scenario`, { method: 'POST', body: JSON.stringify(s) });
+}
+
+async function call(type: string, payload: unknown, stream = 'app', kind: 'command' | 'query' = 'command'): Promise<ResultEnvelope> {
+  const id = testUlid();
+  return page.evaluate(
+    ({ id, kind, type, payload, stream }) =>
+      new Promise<ResultEnvelope>((resolve, reject) => {
+        const w = window as unknown as { kine: { post(m: unknown): void; onMessage(cb: (m: unknown) => void): () => void } };
+        const timer = setTimeout(() => reject(new Error(`no result for ${type}`)), 15_000);
+        const off = w.kine.onMessage((m) => {
+          const r = m as ResultEnvelope;
+          if (r.kind === 'result' && r.id === id) {
+            clearTimeout(timer);
+            off();
+            resolve(r);
+          }
+        });
+        w.kine.post({ kind, id, clientId: 'local-desktop', stream, type, payload, ...(kind === 'command' ? { sentAt: Date.now() } : {}) });
+      }),
+    { id, kind, type, payload, stream },
+  );
+}
+
+async function launch(): Promise<void> {
+  const env = { ...process.env } as Record<string, string>;
+  delete env['ELECTRON_RENDERER_URL'];
+  app = await electron.launch({
+    args: ['out/main/index.js'],
+    env: { ...env, KINE_USER_DATA: dataDir, KINE_DEV_FLAGS: 'thinPath', KINE_TEST_BYTEPLUS_BASE_URL: baseUrl, NODE_EXTRA_CA_CERTS: caFile },
+  });
+  page = await app.firstWindow();
+  await page.waitForLoadState('domcontentloaded');
+  await page.waitForFunction(() => (window as unknown as { __kineStore?: { getState(): { app: { loaded: boolean } } } }).__kineStore?.getState().app.loaded === true);
+}
+
+/** An approved project (fake `claude` extracts the scenes), a valid BytePlus key and a default video model; the project screen shown. */
+async function approvedProject(): Promise<string> {
+  expect((await call('llm.setPath', { path: FAKE_CLAUDE })).ok).toBe(true);
+  expect((await call('provider.saveKey', { provider: 'byteplus', kind: 'api_key', value: KEY })).ok).toBe(true);
+  expect((await call('settings.update', { patch: { defaults: { videoModel: 'seedance-2.5' } } })).ok).toBe(true);
+  const created = await call('project.create', { name: 'Card Film', root: path.join(dataDir, 'projects') });
+  expect(created.ok, JSON.stringify(created.error)).toBe(true);
+  const projectId = (created.data as { id: string }).id;
+  expect((await call('project.open', { id: projectId })).ok).toBe(true);
+  const stream = `project:${projectId}`;
+  const pasted = await call('script.paste', { text: SCRIPT }, stream);
+  expect(pasted.ok).toBe(true);
+  expect((await call('script.approve', { versionId: (pasted.data as { versionId: string }).versionId }, stream)).ok).toBe(true);
+  await page.evaluate((id) => {
+    const store = (window as unknown as { __kineStore: { setState(f: (s: { ui: object }) => unknown): void } }).__kineStore;
+    store.setState((s) => ({ ui: { ...s.ui, screen: 'project', projectId: id } }));
+  }, projectId);
+  return projectId;
+}
+
+async function openSceneCanvas(): Promise<void> {
+  const row = page.getByTestId('scene-row').first();
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  await row.getByRole('button', { name: 'Create videos' }).click();
+  await expect(page.getByTestId('scene-canvas')).toBeVisible();
+}
+
+test.beforeEach(async () => {
+  const base = path.resolve('.kine-test-data');
+  fs.mkdirSync(base, { recursive: true });
+  dataDir = fs.mkdtempSync(path.join(base, 'card-'));
+  fs.mkdirSync(path.resolve('test-results/ui'), { recursive: true });
+  await scenario({ create: 'ok', poll: 'ok' });
+  await launch();
+});
+
+test.afterEach(async () => {
+  await app?.close().catch(() => undefined);
+  app = undefined;
+  fs.rmSync(dataDir, { recursive: true, force: true });
+});
+
+test('Generate: Failed with Retry, then Submitted, Generating with a ticking clock, Ready with a poster; hover plays the muted proxy', async () => {
+  await approvedProject();
+  await openSceneCanvas();
+  const canvas = page.getByTestId('scene-canvas');
+  await canvas.getByLabel('Prompt').fill('A paper crane lands on the table.');
+  await canvas.getByLabel('Duration (seconds)').fill('4');
+  await canvas.getByRole('button', { name: 'Add shot' }).click();
+  const shot = page.getByTestId('shot-card');
+  await expect(shot).toHaveCount(1);
+  const card = shot.getByTestId('generation-card');
+  await expect(card.getByTestId('card-badge')).toHaveText('No takes');
+
+  // A definitive 401 on create: Failed with its reason and a Retry button.
+  await scenario({ create: 'fail-401' });
+  await shot.getByRole('button', { name: 'Generate' }).click();
+  await expect(card).toHaveAttribute('data-state', 'failed', { timeout: 20_000 });
+  await expect(card.getByTestId('card-badge')).toContainText('Failed · ');
+  await expect(card.getByRole('button', { name: 'Retry' })).toBeVisible();
+  await page.screenshot({ path: SHOT('shot-card-failed.png') });
+
+  // Retry as is, with the provider fixed: the attempt moves on to Generating with a ticking clock, then Ready.
+  await scenario({ create: 'ok' });
+  await card.getByRole('button', { name: 'Retry' }).click();
+  await expect(card).toHaveAttribute('data-state', /^(submitting|generating)$/, { timeout: 20_000 });
+  await expect(card.getByTestId('card-badge')).toHaveText(/^(Submitted|Generating · \d\d:\d\d)$/);
+  await expect(card).toHaveAttribute('data-state', 'generating', { timeout: 20_000 });
+  const tick = async (): Promise<string> => (await card.getByTestId('card-badge').textContent()) ?? '';
+  const first = await tick();
+  expect(first).toMatch(/^Generating · 00:0\d$/);
+  await expect.poll(tick, { timeout: 5_000 }).not.toBe(first);
+  await page.screenshot({ path: SHOT('shot-card-generating.png') });
+
+  await expect(card).toHaveAttribute('data-state', 'ready', { timeout: 90_000 });
+  await expect(card.getByTestId('card-badge')).toHaveText('Ready');
+  if (fs.existsSync(FFMPEG)) {
+    const poster = card.locator('img');
+    await expect(poster).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => poster.evaluate((i: HTMLImageElement) => i.naturalWidth), { timeout: 15_000 }).toBeGreaterThan(0);
+    expect(await poster.getAttribute('src')).toMatch(/^app-media:\/\/p\/[^/]+\/[^/?]+\?v=poster$/);
+  } else {
+    test.info().annotations.push({ type: 'skipped', description: `poster assertion: ${FFMPEG} not provisioned` });
+  }
+  await page.screenshot({ path: SHOT('shot-card-ready.png') });
+
+  // Hover for more than 250 ms: the muted proxy plays; leaving stops it.
+  await expect(card.locator('video')).toHaveCount(0);
+  await card.hover();
+  const video = card.locator('video');
+  await expect(video).toHaveCount(1, { timeout: 5_000 });
+  expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(true);
+  expect(await video.getAttribute('preload')).toBe('none');
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0), { timeout: 10_000 }).toBe(true);
+  await page.screenshot({ path: SHOT('shot-card-hover.png') });
+  await page.mouse.move(0, 0);
+  await expect(video).toHaveCount(0);
+
+  // Double-click opens the overlay for the current take (Q-1-119; 1.32 renders it).
+  await card.dblclick();
+  const overlay = await page.evaluate(() => (window as unknown as { __kineStore: { getState(): { ui: { overlayTakeId: string | null } } } }).__kineStore.getState().ui.overlayTakeId);
+  expect(overlay).not.toBeNull();
+});
+
+/** Five ready cards in the open scene canvas, written to the store the way event patches land (one new object per changed id). */
+async function seedReadyCards(n: number): Promise<string[]> {
+  return page.evaluate((count) => {
+    type Store = { getState(): { ui: { sceneId: string | null; projectId: string | null }; entities: Record<string, Record<string, unknown>> }; setState(f: (s: { entities: Record<string, Record<string, unknown>> }) => unknown): void };
+    const store = (window as unknown as { __kineStore: Store }).__kineStore;
+    const scene = store.getState().ui.sceneId;
+    const nodes: Record<string, unknown> = {};
+    const shots: Record<string, unknown> = {};
+    const cards: Record<string, unknown> = {};
+    const takes: Record<string, unknown> = {};
+    const attempts: Record<string, unknown> = {};
+    const ids: string[] = [];
+    for (let i = 0; i < count; i++) {
+      nodes[`seed-n${i}`] = { id: `seed-n${i}`, type: 'shot', canvas: `scene:${scene}`, x: 360 * i, y: 0, ref_id: `seed-s${i}` };
+      shots[`seed-s${i}`] = { id: `seed-s${i}`, folder_name: `SH0${i + 1}`, prompt_override: 'p', duration_sec: 4 };
+      cards[`seed-c${i}`] = { id: `seed-c${i}`, node_id: `seed-n${i}`, kind: 'shot_video', current_take_id: `seed-t${i}`, selected_take_id: null, take_count: 1 };
+      takes[`seed-t${i}`] = { id: `seed-t${i}`, card_id: `seed-c${i}`, status: 'ready', output_asset_id: `seed-a${i}` };
+      attempts[`seed-at${i}`] = { id: `seed-at${i}`, take_id: `seed-t${i}`, number: 1, state: 'ready' };
+      ids.push(`seed-c${i}`);
+    }
+    store.setState((s) => ({
+      entities: {
+        ...s.entities,
+        nodes: { ...s.entities['nodes'], ...nodes },
+        shots: { ...s.entities['shots'], ...shots },
+        cards: { ...s.entities['cards'], ...cards },
+        takes: { ...s.entities['takes'], ...takes },
+        attempts: { ...s.entities['attempts'], ...attempts },
+      },
+    }));
+    return ids;
+  }, n);
+}
+
+test('at most 4 players with 5 hovered cards, and one attempt update re-renders exactly one card', async () => {
+  await approvedProject();
+  await openSceneCanvas();
+  await seedReadyCards(5);
+  const cards = page.getByTestId('generation-card');
+  await expect(cards).toHaveCount(5);
+  await expect(cards.first()).toHaveAttribute('data-state', 'ready');
+
+  // One pointer cannot rest on five cards, so the enter events are dispatched without a leave in between.
+  for (let i = 0; i < 5; i++) {
+    await cards.nth(i).dispatchEvent('mouseover');
+    await page.waitForTimeout(300);
+  }
+  await expect(page.locator('[data-testid="generation-card"] video')).toHaveCount(4);
+  // The oldest hovered card (the first) lost its player.
+  await expect(cards.nth(0).locator('video')).toHaveCount(0);
+  await expect(cards.nth(4).locator('video')).toHaveCount(1);
+  await page.screenshot({ path: SHOT('shot-card-player-cap.png') });
+  for (let i = 0; i < 5; i++) await cards.nth(i).dispatchEvent('mouseout');
+  await expect(page.locator('video')).toHaveCount(0);
+
+  // One attempt update (as an `attempt.updated` patch lands: a new object for that id only).
+  const counts = () => page.evaluate(() => ({ ...((globalThis as { __kineRenders?: Record<string, number> }).__kineRenders ?? {}) }));
+  const before = await counts();
+  await page.evaluate(() => {
+    type Store = { setState(f: (s: { entities: Record<string, Record<string, unknown>> }) => unknown): void };
+    (window as unknown as { __kineStore: Store }).__kineStore.setState((s) => ({
+      entities: { ...s.entities, attempts: { ...s.entities['attempts'], 'seed-at2': { ...(s.entities['attempts']!['seed-at2'] as object), state: 'generating', submitted_at: Date.now() } } },
+    }));
+  });
+  await expect(cards.nth(2)).toHaveAttribute('data-state', 'generating');
+  const after = await counts();
+  const delta = Object.fromEntries(Object.keys({ ...before, ...after }).map((k) => [k, (after[k] ?? 0) - (before[k] ?? 0)]).filter(([, d]) => d !== 0));
+  expect(delta).toEqual({ 'seed-c2': 1 });
+});
+
+test('Needs check: Resubmit asks to confirm ("This may charge twice"), Cancel backs out, Abandon ends the attempt Failed', async () => {
+  await approvedProject();
+  await openSceneCanvas();
+  const canvas = page.getByTestId('scene-canvas');
+  await canvas.getByLabel('Prompt').fill('A paper crane lands on the table.');
+  await canvas.getByLabel('Duration (seconds)').fill('4');
+  await canvas.getByRole('button', { name: 'Add shot' }).click();
+  const shot = page.getByTestId('shot-card');
+  const card = shot.getByTestId('generation-card');
+  await expect(card).toBeVisible();
+
+  // The create call may have reached the provider (socket dropped after send): the attempt is `unknown`, never auto-resubmitted (DL-29).
+  await scenario({ create: 'drop-after-send' });
+  await shot.getByRole('button', { name: 'Generate' }).click();
+  await expect(card).toHaveAttribute('data-state', 'unknown', { timeout: 20_000 });
+  await expect(card.getByTestId('card-badge')).toHaveText('Needs check');
+  await expect(card.getByRole('button', { name: 'Resubmit' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Abandon' })).toBeVisible();
+  await page.screenshot({ path: SHOT('shot-card-needs-check.png') });
+
+  await card.getByRole('button', { name: 'Resubmit' }).click();
+  const confirm = card.getByTestId('confirm-resubmit');
+  await expect(confirm).toContainText('This may charge twice');
+  await page.screenshot({ path: SHOT('shot-card-confirm-resubmit.png') });
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(card).toHaveAttribute('data-state', 'unknown');
+
+  // Buttons never open the overlay.
+  await card.getByRole('button', { name: 'Resubmit' }).dispatchEvent('dblclick');
+  expect(await page.evaluate(() => (window as unknown as { __kineStore: { getState(): { ui: { overlayTakeId: string | null } } } }).__kineStore.getState().ui.overlayTakeId)).toBeNull();
+
+  await card.getByRole('button', { name: 'Abandon' }).click();
+  await expect(card).toHaveAttribute('data-state', 'failed', { timeout: 15_000 });
+  await expect(card.getByRole('button', { name: 'Retry' })).toBeVisible();
+});
