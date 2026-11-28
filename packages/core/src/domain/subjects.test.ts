@@ -7,7 +7,7 @@ import { runMigrations } from '../db/migrate';
 import { openSqlite, type SqliteDb } from '../db/sqlite';
 import type { EmitInput } from '../events/log';
 import type { ProjectTx } from '../project/hooks';
-import { SHEET_NODE_POS_X0, SHEET_NODE_POS_Y, SHEET_NODE_STEP_X } from './layout';
+import { sheetNodePos } from './layout';
 import { createLook, createSubjectWithDefaultLook, linkSceneSubjects, lookUsage, subjectUsage, userFields } from './subjects';
 
 let dir: string;
@@ -35,7 +35,7 @@ describe('createSubjectWithDefaultLook (Q-2-12, Q-2-44)', () => {
     const r = createSubjectWithDefaultLook(tx, ctx(), { kind: 'character', name: 'Ali', fields: fields() });
     expect(types()).toEqual(['node.upserted', 'subject.upserted', 'look.upserted', 'card.upserted']);
     const node = db.prepare('SELECT * FROM node').get() as Record<string, unknown>;
-    expect(node).toMatchObject({ id: r.nodeId, type: 'sheet', canvas: 'root', ref_id: r.subjectId, idem_key: `sheet:${r.subjectId}`, state: 'ready', x: SHEET_NODE_POS_X0, y: SHEET_NODE_POS_Y });
+    expect(node).toMatchObject({ id: r.nodeId, type: 'sheet', canvas: 'root', ref_id: r.subjectId, idem_key: `sheet:${r.subjectId}`, state: 'ready', ...sheetNodePos(0) });
     const subject = SubjectRowSchema.parse(db.prepare('SELECT * FROM subject').get());
     expect(subject).toMatchObject({ id: r.subjectId, kind: 'character', name: 'Ali', slug: 'ali', node_id: r.nodeId, deleted_at: null });
     expect(subject.fields_json['role']).toEqual({ value: 'lead', source: 'user', missing: false });
@@ -45,11 +45,11 @@ describe('createSubjectWithDefaultLook (Q-2-12, Q-2-44)', () => {
     expect(r.sheetFolder).toBe('sheets/characters/ali/default');
   });
 
-  it('puts each new sheet node one column to the right (Q-2-44)', () => {
+  it('stacks each new sheet node below the previous one in the Sheets column (W8)', () => {
     createSubjectWithDefaultLook(tx, ctx(), { kind: 'character', name: 'Ali', fields: fields() });
     createSubjectWithDefaultLook(tx, ctx(), { kind: 'prop', name: 'Lamp', fields: fields() });
-    const xs = (db.prepare("SELECT x FROM node WHERE type='sheet' ORDER BY created_at, rowid").all() as { x: number }[]).map((r) => r.x);
-    expect(xs).toEqual([SHEET_NODE_POS_X0, SHEET_NODE_POS_X0 + SHEET_NODE_STEP_X]);
+    const pos = db.prepare("SELECT x, y FROM node WHERE type='sheet' ORDER BY created_at, rowid").all() as { x: number; y: number }[];
+    expect(pos).toEqual([sheetNodePos(0), sheetNodePos(1)]);
   });
 
   it('slugs are unique per kind, case-insensitively, soft-deleted subjects included', () => {

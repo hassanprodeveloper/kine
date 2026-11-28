@@ -117,7 +117,7 @@ describe('scene.createVideos', () => {
     expect(b).toEqual({ shotsNodeId: a.shotsNodeId, existing: true });
     expect(rows(r, "SELECT * FROM node WHERE type = 'shots'")).toHaveLength(1);
     expect(rows(r, "SELECT * FROM node WHERE type = 'shots'")[0]).toMatchObject({
-      id: a.shotsNodeId, canvas: 'root', ref_id: r.scenes[1], idem_key: `shots:${r.scenes[1]}`, state: 'ready', approval: 'none', x: 1300, y: 260,
+      id: a.shotsNodeId, canvas: 'root', ref_id: r.scenes[1], idem_key: `shots:${r.scenes[1]}`, state: 'ready', approval: 'none', x: 1640, y: 382,
     });
     expect(rows(r, 'SELECT shots_node_id FROM scene WHERE id = ?', r.scenes[1])[0]).toEqual({ shots_node_id: a.shotsNodeId });
   });

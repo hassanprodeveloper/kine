@@ -7,7 +7,7 @@ import type { EmitInput } from '../events/log';
 import type { ProjectTx } from '../project/hooks';
 import { sheetFolderRel } from '../storage/sheet-path';
 import { slugify, uniqueSlug } from '../storage/slug';
-import { SHEET_NODE_POS_X0, SHEET_NODE_POS_Y, SHEET_NODE_STEP_X } from './layout';
+import { sheetNodePos } from './layout';
 import { ensureNode } from './node';
 
 export interface SubjectCtx {
@@ -122,8 +122,7 @@ export function createSubjectWithDefaultLook(
     canvas: 'root',
     refId: subjectId,
     idemKey: `sheet:${subjectId}`,
-    x: SHEET_NODE_POS_X0 + SHEET_NODE_STEP_X * index,
-    y: SHEET_NODE_POS_Y,
+    ...sheetNodePos(index),
     state: 'ready',
   });
   tx.sqlite

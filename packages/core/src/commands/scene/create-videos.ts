@@ -1,7 +1,7 @@
 // scene.createVideos (03 §3, 04 §2): node-first. Inserts the scene's `shots:<sceneId>` node on the root canvas (no work
 // to prepare, so it starts `ready`, Q-1-93) and links the scene to it; a repeat answers `existing: true` and emits nothing.
 import { SceneCreateVideosPayloadSchema, SceneCreateVideosResultSchema } from '@kine/schema';
-import { SHOTS_NODE_POS_X, SHOTS_NODE_STEP_Y } from '../../domain/layout';
+import { shotsNodePos } from '../../domain/layout';
 import { ensureNode } from '../../domain/node';
 import { kineError } from '../../errors';
 import { defineCommand } from '../define';
@@ -22,7 +22,7 @@ export const command = defineCommand({
       const node = ensureNode(
         tx,
         { now: ctx.now, emit: (inputs) => open.events.emit(inputs, emitCtx) },
-        { type: 'shots', canvas: 'root', refId: sceneId, idemKey: `shots:${sceneId}`, x: SHOTS_NODE_POS_X, y: SHOTS_NODE_STEP_Y * index, state: 'ready' },
+        { type: 'shots', canvas: 'root', refId: sceneId, idemKey: `shots:${sceneId}`, ...shotsNodePos(index), state: 'ready' },
       );
       if (!node.existing) {
         tx.sqlite.prepare('UPDATE scene SET shots_node_id = ? WHERE id = ?').run(node.nodeId, sceneId);
