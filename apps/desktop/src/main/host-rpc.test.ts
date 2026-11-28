@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { HostRpcServer, type HostRpcChannel, type HostRpcDeps } from './host-rpc';
+import { HostRpcCallError, HostRpcServer, type HostRpcChannel, type HostRpcDeps } from './host-rpc';
 import { SecretVaultError } from './secret-vault';
 
 function setup(over: Partial<HostRpcDeps> = {}) {
@@ -122,5 +122,15 @@ describe('HostRpcServer (main -> engine)', () => {
     await t.deliver({ kind: 'rpc.result', id: t.sent[0].id, ok: false, error: { code: 'internal', message: 'bad', retryable: false, at: 1 } });
     await assertion;
     await expect(t.server.call('media.resolve', { projectId: 'p', assetId: 'a', variant: 'orig' })).rejects.toThrow(/timed out/);
+  });
+
+  it('rejects with a typed error carrying the code of the engine error', async () => {
+    const t = setup();
+    const p = t.server.call('media.resolve', { projectId: 'p', assetId: 'a', variant: 'orig' });
+    const caught = p.catch((e: unknown) => e);
+    await t.deliver({ kind: 'rpc.result', id: t.sent[0].id, ok: false, error: { code: 'permission_denied', message: 'media.resolve failed', retryable: false, at: 1 } });
+    const err = await caught;
+    expect(err).toBeInstanceOf(HostRpcCallError);
+    expect(err).toMatchObject({ name: 'HostRpcCallError', code: 'permission_denied' });
   });
 });

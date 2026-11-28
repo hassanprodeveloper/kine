@@ -5,6 +5,7 @@ import {
   HostRpcMessageSchema,
   mainRpcMethods,
   type EngineRpcMethods,
+  type ErrorCode,
   type MainRpcMethods,
 } from '@kine/schema';
 import type * as z from 'zod';
@@ -68,7 +69,7 @@ export function createHostRpcClient(channel: HostRpcChannel, opts: HostRpcClient
     // main -> engine request
     const reply = (ok: boolean, payload: { data?: unknown; error?: unknown }): void =>
       post({ kind: 'rpc.result', id: msg.id, ok, ...payload });
-    const fail = (code: 'invalid_request' | 'internal', message: string): void =>
+    const fail = (code: ErrorCode, message: string): void =>
       reply(false, { error: { code, message, retryable: false, at: now() } });
     const spec = (engineRpcMethods as Record<string, { params: z.ZodType; result: z.ZodType }>)[msg.method];
     const fn = handlers.get(msg.method);
@@ -83,7 +84,8 @@ export function createHostRpcClient(channel: HostRpcChannel, opts: HostRpcClient
           if (r.success) reply(true, { data: r.data });
           else fail('internal', `invalid result from ${msg.method}`);
         },
-        () => fail('internal', `${msg.method} failed`),
+        // Only the code of a KineErrorException travels (e.g. `permission_denied`); never its message.
+        (e: unknown) => fail(e instanceof KineErrorException ? e.kine.code : 'internal', `${msg.method} failed`),
       );
   });
 

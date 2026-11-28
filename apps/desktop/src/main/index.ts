@@ -11,6 +11,7 @@ import enginePath from '../engine/index?modulePath';
 import icon from '../../resources/icon.png?asset';
 import { brokerPort, EngineSupervisor, PORT_LOST_CHANNEL } from './engine-supervisor';
 import { HostRpcServer } from './host-rpc';
+import { handleMediaRequest, MEDIA_SCHEME } from './media-protocol';
 import { SecretVault } from './secret-vault';
 import { installTestHooks } from './test-hooks';
 import { resolveUserDataDir } from './user-data';
@@ -29,6 +30,8 @@ if (!gotLock) app.quit(); // all further setup below is gated on gotLock
 app.enableSandbox();
 protocol.registerSchemesAsPrivileged([
   { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  // 03 §7: no bypassCSP; `stream` for <video> range playback.
+  { scheme: MEDIA_SCHEME, privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } },
 ]);
 
 const rendererRoot = path.join(import.meta.dirname, '../renderer');
@@ -36,6 +39,13 @@ const devUrl = !app.isPackaged ? process.env['ELECTRON_RENDERER_URL'] : undefine
 
 function registerAppProtocol(): void {
   protocol.handle(APP_SCHEME, (request) => serveAppRequest(rendererRoot, request.url));
+}
+
+function registerMediaProtocol(): void {
+  // Asset id -> path is the engine's job (Q-1-29); the URL never names a path.
+  protocol.handle(MEDIA_SCHEME, (request) =>
+    handleMediaRequest(request, { resolve: (projectId, assetId, variant) => hostRpc.call('media.resolve', { projectId, assetId, variant }) }),
+  );
 }
 
 const supervisor = new EngineSupervisor({
@@ -116,6 +126,7 @@ void app.whenReady().then(() => {
   if (!gotLock) return;
   if (process.platform === 'darwin' && !app.isPackaged) app.dock?.setIcon(icon);
   registerAppProtocol();
+  registerMediaProtocol();
   supervisor.start();
   supervisor.onDown(() => {
     hostRpc.engineDown();

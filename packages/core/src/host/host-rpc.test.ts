@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { kineError } from '../errors';
 import { createHostRpcClient, type HostRpcChannel } from './host-rpc';
 
 function pair() {
@@ -87,5 +88,23 @@ describe('HostRpcClient', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(p.toMain[1]).toMatchObject({ id: 'r2', ok: false, error: { code: 'invalid_request' } });
     expect(p.toMain[2]).toMatchObject({ id: 'r3', ok: false, error: { code: 'invalid_request' } });
+  });
+
+  it('forwards the code of a thrown KineErrorException with a fixed message, never the detail', async () => {
+    const p = pair();
+    const c = createHostRpcClient(p.channel);
+    c.handle('media.resolve', () => {
+      throw kineError('permission_denied', '/secret/abs/path escapes root');
+    });
+    p.deliver({ kind: 'rpc', id: 'r1', method: 'media.resolve', params: { projectId: 'p', assetId: 'a', variant: 'proxy' } });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(p.toMain[0]).toMatchObject({ id: 'r1', ok: false, error: { code: 'permission_denied', message: 'media.resolve failed' } });
+    expect(JSON.stringify(p.toMain[0])).not.toContain('/secret');
+    c.handle('media.resolve', () => {
+      throw new Error('boom /secret');
+    });
+    p.deliver({ kind: 'rpc', id: 'r2', method: 'media.resolve', params: { projectId: 'p', assetId: 'a', variant: 'proxy' } });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(p.toMain[1]).toMatchObject({ id: 'r2', ok: false, error: { code: 'internal', message: 'media.resolve failed' } });
   });
 });

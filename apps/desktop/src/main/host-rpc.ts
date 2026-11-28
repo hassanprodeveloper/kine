@@ -44,6 +44,17 @@ type MainHandlers = {
   ) => Promise<Parsed<MainRpcMethods[M]['result']>>;
 };
 
+/** Rejection of a main -> engine call whose engine side answered with an error; carries its code only. */
+export class HostRpcCallError extends Error {
+  constructor(
+    readonly code: ErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'HostRpcCallError';
+  }
+}
+
 class RpcFailure extends Error {
   constructor(
     readonly code: ErrorCode,
@@ -165,7 +176,7 @@ export class HostRpcServer {
       this.pending.delete(msg.id);
       clearTimeout(p.timer);
       if (msg.ok) p.resolve(msg.data);
-      else p.reject(new Error(msg.error.message));
+      else p.reject(new HostRpcCallError(msg.error.code, msg.error.message));
       return;
     }
     const reply = (r: { ok: true; data: unknown } | { ok: false; error: KineError }): void =>
