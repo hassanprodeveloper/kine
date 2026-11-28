@@ -6,7 +6,7 @@ class FakeChild implements EngineChild {
   readonly pid = FakeChild.seq++;
   readonly messages: { message: unknown; transfer?: unknown[] }[] = [];
   killed = false;
-  private exitCb: ((code: number) => void) | undefined;
+  private readonly cbs = new Map<string, (arg: never) => void>();
   postMessage(message: unknown, transfer?: unknown[]): void {
     this.messages.push({ message, ...(transfer ? { transfer } : {}) });
   }
@@ -14,11 +14,16 @@ class FakeChild implements EngineChild {
     this.killed = true;
     return true;
   }
-  on(_e: 'exit', cb: (code: number) => void): void {
-    this.exitCb = cb;
+  on(e: 'exit', cb: (code: number) => void): void;
+  on(e: 'message', cb: (message: unknown) => void): void;
+  on(e: 'exit' | 'message', cb: (arg: never) => void): void {
+    this.cbs.set(e, cb);
   }
   crash(): void {
-    this.exitCb?.(1);
+    (this.cbs.get('exit') as ((code: number) => void) | undefined)?.(1);
+  }
+  emit(message: unknown): void {
+    (this.cbs.get('message') as ((m: unknown) => void) | undefined)?.(message);
   }
 }
 
@@ -36,6 +41,35 @@ function setup(clock = { t: 0 }) {
   });
   return { sup, children, clock };
 }
+
+describe('EngineSupervisor message relay', () => {
+  it('relays engine messages to listeners and post() reaches the current engine', () => {
+    const { sup, children } = setup();
+    const got: unknown[] = [];
+    sup.onMessage((m) => got.push(m));
+    sup.start();
+    children[0]!.emit({ kind: 'rpc', id: '1' });
+    expect(got).toEqual([{ kind: 'rpc', id: '1' }]);
+    sup.post({ kind: 'rpc.result' });
+    expect(children[0]!.messages.at(-1)!.message).toEqual({ kind: 'rpc.result' });
+  });
+
+  it('drops messages from a superseded child and post() while down', () => {
+    const { sup, children } = setup();
+    const got: unknown[] = [];
+    sup.onMessage((m) => got.push(m));
+    sup.start();
+    const old = children[0]!;
+    old.crash(); // restarts: children[1] is current
+    old.emit('stale');
+    children[1]!.emit('fresh');
+    expect(got).toEqual(['fresh']);
+    sup.stop();
+    const before = children[1]!.messages.length;
+    sup.post('x');
+    expect(children[1]!.messages).toHaveLength(before);
+  });
+});
 
 describe('EngineSupervisor', () => {
   it('forks on start and sends the init message first', () => {

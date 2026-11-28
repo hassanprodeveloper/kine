@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, MessageChannelMain, protocol, utilityProcess } from 'electron';
+import { app, BrowserWindow, dialog, MessageChannelMain, protocol, safeStorage, shell, utilityProcess } from 'electron';
 import {
   APP_HOST,
   APP_SCHEME,
@@ -10,6 +10,8 @@ import {
 import enginePath from '../engine/index?modulePath';
 import icon from '../../resources/icon.png?asset';
 import { brokerPort, EngineSupervisor, PORT_LOST_CHANNEL } from './engine-supervisor';
+import { HostRpcServer } from './host-rpc';
+import { SecretVault } from './secret-vault';
 import { installTestHooks } from './test-hooks';
 import { resolveUserDataDir } from './user-data';
 
@@ -18,6 +20,11 @@ if (userData !== null) {
   fs.mkdirSync(userData, { recursive: true });
   app.setPath('userData', userData);
 }
+
+// PL-6 / Q-1-3: the lock is scoped to the userData directory (set above), so parallel runs with
+// different KINE_USER_DATA do not block each other.
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) app.quit(); // all further setup below is gated on gotLock
 
 app.enableSandbox();
 protocol.registerSchemesAsPrivileged([
@@ -36,6 +43,7 @@ const supervisor = new EngineSupervisor({
   initMessage: () => ({
     type: 'init',
     packaged: app.isPackaged,
+    appVersion: app.getVersion(),
     paths: {
       userData: app.getPath('userData'),
       projectsRoot: path.join(app.getPath('userData'), 'projects'),
@@ -51,6 +59,27 @@ const supervisor = new EngineSupervisor({
 });
 
 if (__KINE_TEST_MODE__) installTestHooks(supervisor);
+
+// Host RPC (Q-1-29): the engine reaches safeStorage, shell and dialogs only through this server.
+const hostRpc = new HostRpcServer(
+  { post: (m) => supervisor.post(m), onMessage: (cb) => supervisor.onMessage(cb) },
+  {
+    vault: new SecretVault(safeStorage),
+    shell: {
+      trashItem: (p) => shell.trashItem(p),
+      showItemInFolder: (p) => shell.showItemInFolder(p),
+      openExternal: (u) => shell.openExternal(u),
+    },
+    openDirectory: async () => {
+      const win = BrowserWindow.getFocusedWindow();
+      const opts = { properties: ['openDirectory' as const, 'createDirectory' as const] };
+      const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+      return r.canceled ? null : (r.filePaths[0] ?? null);
+    },
+    warn: (m) => console.warn(m),
+  },
+);
+if (gotLock) hostRpc.start();
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -75,11 +104,21 @@ function createWindow(): void {
   void win.loadURL(devUrl ?? `${APP_SCHEME}://${APP_HOST}/index.html`);
 }
 
+app.on('second-instance', () => {
+  const win = BrowserWindow.getAllWindows()[0];
+  if (win === undefined) return;
+  if (win.isMinimized()) win.restore();
+  win.focus();
+});
+
 void app.whenReady().then(() => {
+  // A second instance on the same userData must not start an engine (it would touch app.db): it only quits.
+  if (!gotLock) return;
   if (process.platform === 'darwin' && !app.isPackaged) app.dock?.setIcon(icon);
   registerAppProtocol();
   supervisor.start();
   supervisor.onDown(() => {
+    hostRpc.engineDown();
     for (const w of BrowserWindow.getAllWindows()) {
       if (!w.isDestroyed()) w.webContents.send(PORT_LOST_CHANNEL);
     }

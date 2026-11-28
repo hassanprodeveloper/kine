@@ -6,3 +6,5 @@ export * from './events/command-journal';
 export * from './events/log';
 export * from './events/stream-hub';
 export * from './engine';
+export * from './host/node-process';
+export * from './host/host-rpc';

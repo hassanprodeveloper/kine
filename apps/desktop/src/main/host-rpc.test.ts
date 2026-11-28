@@ -1,0 +1,126 @@
+import { describe, expect, it, vi } from 'vitest';
+import { HostRpcServer, type HostRpcChannel, type HostRpcDeps } from './host-rpc';
+import { SecretVaultError } from './secret-vault';
+
+function setup(over: Partial<HostRpcDeps> = {}) {
+  type Sent = Record<string, unknown> & { id: string };
+  const sent: Sent[] = [];
+  const listeners = new Set<(m: unknown) => void>();
+  const channel: HostRpcChannel = {
+    post: (m) => void sent.push(m as Sent),
+    onMessage: (cb) => (listeners.add(cb), () => listeners.delete(cb)),
+  };
+  const deps: HostRpcDeps = {
+    vault: {
+      encrypt: vi.fn(async (p: string) => ({ ciphertextB64: Buffer.from(p).toString('base64') })),
+      decrypt: vi.fn(async (c: string) => ({ plaintext: Buffer.from(c, 'base64').toString(), shouldReEncrypt: false })),
+    },
+    shell: { trashItem: vi.fn(async () => undefined), showItemInFolder: vi.fn(), openExternal: vi.fn(async () => undefined) },
+    openDirectory: vi.fn(async () => '/chosen'),
+    warn: vi.fn(),
+    now: () => 7,
+    ...over,
+  };
+  const server = new HostRpcServer(channel, deps);
+  server.start();
+  const send = async (m: unknown) => {
+    listeners.forEach((cb) => cb(m));
+    await new Promise((r) => setTimeout(r, 0));
+  };
+  return { server, sent, deps, send, deliver: send };
+}
+
+describe('HostRpcServer (engine -> main)', () => {
+  it('answers secrets.encrypt / decrypt round trip', async () => {
+    const t = setup();
+    await t.send({ kind: 'rpc', id: 'a', method: 'secrets.encrypt', params: { plaintext: 'k' } });
+    expect(t.sent[0]).toEqual({ kind: 'rpc.result', id: 'a', ok: true, data: { ciphertextB64: 'aw==' } });
+    await t.send({ kind: 'rpc', id: 'b', method: 'secrets.decrypt', params: { ciphertextB64: 'aw==' } });
+    expect(t.sent[1]).toEqual({ kind: 'rpc.result', id: 'b', ok: true, data: { plaintext: 'k', shouldReEncrypt: false } });
+  });
+
+  it('rejects zod-invalid messages (no reply) and invalid params (invalid_request, no echo)', async () => {
+    const t = setup();
+    await t.send({ kind: 'rpc', id: '', method: 'secrets.encrypt' });
+    await t.send('junk');
+    expect(t.sent).toHaveLength(0);
+    await t.send({ kind: 'rpc', id: 'c', method: 'secrets.encrypt', params: { plaintext: '', extra: 'TOPSECRET' } });
+    expect(t.sent[0]).toMatchObject({ id: 'c', ok: false, error: { code: 'invalid_request' } });
+    expect(JSON.stringify(t.sent)).not.toContain('TOPSECRET');
+    await t.send({ kind: 'rpc', id: 'd', method: 'nope', params: {} });
+    expect(t.sent[1]).toMatchObject({ id: 'd', ok: false, error: { code: 'invalid_request' } });
+  });
+
+  it('forwards a vault failure with its fixed message; other errors are opaque', async () => {
+    const t = setup({
+      vault: {
+        encrypt: async () => Promise.reject(new SecretVaultError('Secure storage is not available on this system')),
+        decrypt: async () => Promise.reject(new Error('leak: SECRET123')),
+      },
+    });
+    await t.send({ kind: 'rpc', id: 'a', method: 'secrets.encrypt', params: { plaintext: 'k' } });
+    expect(t.sent[0]).toMatchObject({ ok: false, error: { code: 'internal', message: 'Secure storage is not available on this system' } });
+    await t.send({ kind: 'rpc', id: 'b', method: 'secrets.decrypt', params: { ciphertextB64: 'aw==' } });
+    expect(t.sent[1]).toMatchObject({ ok: false, error: { message: 'secrets.decrypt failed' } });
+    expect(JSON.stringify(t.sent)).not.toContain('SECRET123');
+  });
+
+  it('shell.* require absolute paths; openExternal enforces the allow-list', async () => {
+    const t = setup();
+    await t.send({ kind: 'rpc', id: 'a', method: 'shell.trashItem', params: { absPath: 'relative/x' } });
+    expect(t.sent[0]).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
+    expect(t.deps.shell.trashItem).not.toHaveBeenCalled();
+    await t.send({ kind: 'rpc', id: 'b', method: 'shell.trashItem', params: { absPath: '/abs/x' } });
+    expect(t.sent[1]).toMatchObject({ ok: true, data: null });
+    await t.send({ kind: 'rpc', id: 'c', method: 'shell.showItemInFolder', params: { absPath: '/abs/x' } });
+    expect(t.deps.shell.showItemInFolder).toHaveBeenCalledWith('/abs/x');
+    await t.send({ kind: 'rpc', id: 'd', method: 'shell.openExternal', params: { url: 'http://github.com' } });
+    expect(t.sent[3]).toMatchObject({ ok: false, error: { code: 'permission_denied' } });
+    await t.send({ kind: 'rpc', id: 'e', method: 'shell.openExternal', params: { url: 'https://github.com/x' } });
+    expect(t.sent[4]).toMatchObject({ ok: true });
+    expect(t.deps.shell.openExternal).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects paths containing a .. segment', async () => {
+    const t = setup();
+    await t.send({ kind: 'rpc', id: 'a', method: 'shell.trashItem', params: { absPath: '/abs/../etc/x' } });
+    expect(t.sent[0]).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
+    await t.send({ kind: 'rpc', id: 'b', method: 'shell.trashItem', params: { absPath: '/abs/..x/y' } });
+    expect(t.sent[1]).toMatchObject({ ok: true });
+    expect(t.deps.shell.trashItem).toHaveBeenCalledTimes(1);
+  });
+
+  it('dialog.openDirectory returns the path or null', async () => {
+    const t = setup({ openDirectory: async () => null });
+    await t.send({ kind: 'rpc', id: 'a', method: 'dialog.openDirectory', params: {} });
+    expect(t.sent[0]).toEqual({ kind: 'rpc.result', id: 'a', ok: true, data: { path: null } });
+  });
+});
+
+describe('HostRpcServer (main -> engine)', () => {
+  it('calls media.resolve and resolves with the validated result', async () => {
+    const t = setup();
+    const p = t.server.call('media.resolve', { projectId: 'p', assetId: 'a', variant: 'orig' });
+    expect(t.sent[0]).toMatchObject({ kind: 'rpc', method: 'media.resolve', params: { projectId: 'p', assetId: 'a', variant: 'orig' } });
+    await t.deliver({ kind: 'rpc.result', id: t.sent[0].id, ok: true, data: { absPath: '/p/a', mime: 'video/mp4' } });
+    await expect(p).resolves.toEqual({ absPath: '/p/a', mime: 'video/mp4' });
+  });
+
+  it('rejects in-flight calls when the engine goes down', async () => {
+    const t = setup();
+    const p = t.server.call('media.resolve', { projectId: 'p', assetId: 'a', variant: 'orig' });
+    const assertion = expect(p).rejects.toThrow('engine exited');
+    t.server.engineDown();
+    await assertion;
+  });
+
+
+  it('rejects on an error result and on timeout', async () => {
+    const t = setup({ timeoutMs: 5 });
+    const p = t.server.call('media.resolve', { projectId: 'p', assetId: 'a', variant: 'orig' });
+    const assertion = expect(p).rejects.toThrow('bad');
+    await t.deliver({ kind: 'rpc.result', id: t.sent[0].id, ok: false, error: { code: 'internal', message: 'bad', retryable: false, at: 1 } });
+    await assertion;
+    await expect(t.server.call('media.resolve', { projectId: 'p', assetId: 'a', variant: 'orig' })).rejects.toThrow(/timed out/);
+  });
+});

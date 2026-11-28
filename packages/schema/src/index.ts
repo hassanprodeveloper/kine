@@ -10,3 +10,4 @@ export * from "./llm";
 export * from "./client";
 export * from "./entities";
 export * from "./snapshot";
+export * from "./host-rpc";

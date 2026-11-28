@@ -1,0 +1,195 @@
+// Main side of the host RPC (Q-1-28, Q-1-29, 01 §1): serves engine -> main requests (secrets, shell,
+// dialog) and can call engine-registered methods (`media.resolve`). Every message and every params
+// object is zod-validated; error replies never echo params (they may hold a key).
+import path from 'node:path';
+import {
+  engineRpcMethods,
+  HostRpcMessageSchema,
+  mainRpcMethods,
+  type EngineRpcMethods,
+  type ErrorCode,
+  type KineError,
+  type MainRpcMethods,
+} from '@kine/schema';
+
+interface SchemaLike {
+  safeParse(v: unknown): { success: true; data: unknown } | { success: false };
+}
+type Parsed<S> = S extends { parse(v: unknown): infer O } ? O : never;
+import { openExternalChecked } from './external-links';
+import { SecretVaultError, type SecretVault } from './secret-vault';
+
+export interface HostRpcChannel {
+  post(m: unknown): void;
+  onMessage(cb: (m: unknown) => void): () => void;
+}
+
+export interface HostRpcDeps {
+  vault: Pick<SecretVault, 'encrypt' | 'decrypt'>;
+  shell: {
+    trashItem(absPath: string): Promise<void>;
+    showItemInFolder(absPath: string): void;
+    openExternal(url: string): Promise<void>;
+  };
+  openDirectory(): Promise<string | null>;
+  warn?(message: string): void;
+  now?(): number;
+  /** Timeout for main -> engine calls (default 30 s). */
+  timeoutMs?: number;
+}
+
+type MainHandlers = {
+  [M in keyof MainRpcMethods]: (
+    params: Parsed<MainRpcMethods[M]['params']>,
+  ) => Promise<Parsed<MainRpcMethods[M]['result']>>;
+};
+
+class RpcFailure extends Error {
+  constructor(
+    readonly code: ErrorCode,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function requireAbsolute(p: string): void {
+  if (!path.isAbsolute(p)) throw new RpcFailure('invalid_request', 'path must be absolute');
+  if (p.split(/[\\/]+/).includes('..')) throw new RpcFailure('invalid_request', 'path must not contain ..');
+}
+
+export function createMainHandlers(deps: HostRpcDeps): MainHandlers {
+  return {
+    'secrets.encrypt': ({ plaintext }) => deps.vault.encrypt(plaintext),
+    'secrets.decrypt': ({ ciphertextB64 }) => deps.vault.decrypt(ciphertextB64),
+    'shell.trashItem': async ({ absPath }) => {
+      requireAbsolute(absPath);
+      await deps.shell.trashItem(absPath);
+      return null;
+    },
+    'shell.showItemInFolder': async ({ absPath }) => {
+      requireAbsolute(absPath);
+      deps.shell.showItemInFolder(absPath);
+      return null;
+    },
+    'shell.openExternal': async ({ url }) => {
+      const opened = await openExternalChecked(url, {
+        openExternal: (u) => deps.shell.openExternal(u),
+        ...(deps.warn !== undefined ? { warn: deps.warn } : {}),
+      });
+      if (!opened) throw new RpcFailure('permission_denied', 'url is not on the external link allow-list');
+      return null;
+    },
+    'dialog.openDirectory': async () => ({ path: await deps.openDirectory() }),
+  };
+}
+
+export class HostRpcServer {
+  private readonly handlers: MainHandlers;
+  private readonly now: () => number;
+  private readonly timeoutMs: number;
+  private readonly pending = new Map<string, { resolve(v: unknown): void; reject(e: unknown): void; timer: ReturnType<typeof setTimeout> }>();
+  private seq = 0;
+  private off: (() => void) | null = null;
+
+  constructor(
+    private readonly channel: HostRpcChannel,
+    deps: HostRpcDeps,
+  ) {
+    this.handlers = createMainHandlers(deps);
+    this.now = deps.now ?? Date.now;
+    this.timeoutMs = deps.timeoutMs ?? 30_000;
+  }
+
+  start(): void {
+    this.off ??= this.channel.onMessage((raw) => this.onMessage(raw));
+  }
+
+  stop(): void {
+    this.off?.();
+    this.off = null;
+    this.rejectPending('host rpc stopped');
+  }
+
+  /** The engine exited: its in-flight main -> engine calls will never be answered. */
+  engineDown(): void {
+    this.rejectPending('engine exited');
+  }
+
+  private rejectPending(reason: string): void {
+    for (const [id, p] of this.pending) {
+      clearTimeout(p.timer);
+      p.reject(new Error(reason));
+      this.pending.delete(id);
+    }
+  }
+
+  /** main -> engine call (`media.resolve`, Q-1-29). */
+  call<M extends keyof EngineRpcMethods>(
+    method: M,
+    params: Parsed<EngineRpcMethods[M]['params']>,
+  ): Promise<Parsed<EngineRpcMethods[M]['result']>> {
+    const spec = engineRpcMethods[method] as { params: SchemaLike; result: SchemaLike };
+    const p = spec.params.safeParse(params);
+    if (!p.success) return Promise.reject(new Error(`invalid params for ${method}`));
+    const id = `m${++this.seq}`;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`${method} timed out`));
+      }, this.timeoutMs);
+      this.pending.set(id, {
+        timer,
+        reject,
+        resolve: (data) => {
+          const r = spec.result.safeParse(data);
+          if (r.success) resolve(r.data);
+          else reject(new Error(`invalid result from ${method}`));
+        },
+      });
+      this.channel.post({ kind: 'rpc', id, method, params: p.data });
+    }) as never;
+  }
+
+  private error(code: ErrorCode, message: string): KineError {
+    return { code, message, retryable: false, at: this.now() };
+  }
+
+  private onMessage(raw: unknown): void {
+    const parsed = HostRpcMessageSchema.safeParse(raw);
+    if (!parsed.success) return; // zod-invalid: dropped, nothing echoed
+    const msg = parsed.data;
+    if (msg.kind === 'rpc.result') {
+      const p = this.pending.get(msg.id);
+      if (p === undefined) return;
+      this.pending.delete(msg.id);
+      clearTimeout(p.timer);
+      if (msg.ok) p.resolve(msg.data);
+      else p.reject(new Error(msg.error.message));
+      return;
+    }
+    const reply = (r: { ok: true; data: unknown } | { ok: false; error: KineError }): void =>
+      this.channel.post({ kind: 'rpc.result', id: msg.id, ...r });
+    const fail = (code: ErrorCode, message: string): void => reply({ ok: false, error: this.error(code, message) });
+
+    if (!Object.hasOwn(mainRpcMethods, msg.method)) return fail('invalid_request', `unknown method ${msg.method}`);
+    const method = msg.method as keyof MainRpcMethods;
+    const spec = mainRpcMethods[method] as { params: SchemaLike; result: SchemaLike };
+    const params = spec.params.safeParse(msg.params);
+    if (!params.success) return fail('invalid_request', `invalid params for ${method}`);
+    const handler = this.handlers[method] as (p: unknown) => Promise<unknown>;
+    void handler(params.data).then(
+      (data) => {
+        const r = spec.result.safeParse(data);
+        if (r.success) reply({ ok: true, data: r.data });
+        else fail('internal', `invalid result from ${method}`);
+      },
+      (e: unknown) => {
+        // Only our own fixed messages are forwarded; anything else is an opaque internal error.
+        if (e instanceof RpcFailure) fail(e.code, e.message);
+        else if (e instanceof SecretVaultError) fail('internal', e.message);
+        else fail('internal', `${method} failed`);
+      },
+    );
+  }
+}

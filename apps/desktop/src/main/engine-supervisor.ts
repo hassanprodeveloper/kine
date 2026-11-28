@@ -8,6 +8,8 @@ export interface EngineChild {
   postMessage(message: unknown, transfer?: unknown[]): void;
   kill(): boolean;
   on(event: 'exit', listener: (code: number) => void): unknown;
+  /** The engine's `parentPort.postMessage` (host RPC, Q-1-29). */
+  on(event: 'message', listener: (message: unknown) => void): unknown;
 }
 
 /** Subset of Electron's MessageChannelMain. */
@@ -35,6 +37,7 @@ export class EngineSupervisor<P = unknown> {
   private readonly restartListeners = new Set<() => void>();
   private readonly fatalListeners = new Set<() => void>();
   private readonly downListeners = new Set<() => void>();
+  private readonly messageListeners = new Set<(m: unknown) => void>();
   private readonly now: () => number;
   private readonly maxRestarts: number;
   private readonly windowMs: number;
@@ -64,6 +67,17 @@ export class EngineSupervisor<P = unknown> {
   /** Kills the current engine; the exit handler restarts it (test hook, Q-1-25). */
   kill(): void {
     this.child?.kill();
+  }
+
+  /** Messages the engine posts to main over its parentPort (host RPC, Q-1-29). */
+  onMessage(cb: (m: unknown) => void): () => void {
+    this.messageListeners.add(cb);
+    return () => this.messageListeners.delete(cb);
+  }
+
+  /** Posts a plain message to the current engine; dropped while it is down. */
+  post(message: unknown): void {
+    this.child?.postMessage(message);
   }
 
   /** Called after each automatic restart, once the new engine is up (re-broker ports here). */
@@ -96,6 +110,10 @@ export class EngineSupervisor<P = unknown> {
     const child = this.deps.fork();
     this.child = child;
     child.postMessage(this.deps.initMessage());
+    child.on('message', (m) => {
+      if (this.child !== child) return;
+      for (const cb of [...this.messageListeners]) cb(m);
+    });
     child.on('exit', () => {
       if (this.child !== child) return; // superseded or stopped
       this.child = null;

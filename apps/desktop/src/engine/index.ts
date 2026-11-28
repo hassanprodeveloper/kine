@@ -1,14 +1,14 @@
 // utilityProcess entry (DL-12): receives Paths from main, then the MessagePort(s) main brokers,
 // and runs @kine/core. No electron imports at runtime (core stays headless; this is the host adapter).
-import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createEngine } from '@kine/core';
+import { createEngine, NodeProcessRunner, type HostRpcChannel } from '@kine/core';
 import { createPortTransport, type EnginePort } from './transport';
 
 interface InitMessage {
   type: 'init';
   packaged: boolean;
+  appVersion?: string;
   paths: { userData: string; projectsRoot: string; resources: string; temp: string; migrations: string };
 }
 
@@ -19,6 +19,17 @@ interface ParentMessage {
 
 const parentPort = process.parentPort;
 const transport = createPortTransport();
+
+// Host RPC channel (Q-1-29): engine <-> main over parentPort. Main posts `{kind:'rpc'|'rpc.result'}`
+// objects; init/port messages keep their `type` discriminator.
+const rpcListeners = new Set<(m: unknown) => void>();
+const hostChannel: HostRpcChannel = {
+  post: (m) => parentPort.postMessage(m),
+  onMessage(cb) {
+    rpcListeners.add(cb);
+    return () => rpcListeners.delete(cb);
+  },
+};
 
 let started = false;
 
@@ -41,43 +52,16 @@ function start(init: InitMessage): void {
   void createEngine({
     paths: init.paths,
     host: {
-      process: {
-        spawn: (file, args, opts) =>
-          new Promise((resolve, reject) => {
-            const child = spawn(file, args, {
-              ...(opts.cwd !== undefined ? { cwd: opts.cwd } : {}),
-              ...(opts.env !== undefined ? { env: opts.env } : {}),
-              ...(opts.signal !== undefined ? { signal: opts.signal } : {}),
-              ...(opts.timeoutMs !== undefined ? { timeout: opts.timeoutMs } : {}),
-            });
-            let stdout = '';
-            let stderr = '';
-            child.stdout.setEncoding('utf8');
-            child.stderr.setEncoding('utf8');
-            child.stdout.on('data', (c: string) => {
-              stdout += c;
-              opts.onStdout?.(c);
-            });
-            child.stderr.on('data', (c: string) => {
-              stderr += c;
-              opts.onStderr?.(c);
-            });
-            child.on('error', reject);
-            child.on('close', (code, signal) =>
-              resolve({ code, signal, stdout, stderr, ...(child.pid !== undefined ? { pid: child.pid } : {}) }),
-            );
-            if (opts.stdin !== undefined) child.stdin.end(opts.stdin);
-            else child.stdin.end();
-          }),
-      },
+      process: new NodeProcessRunner(),
       clock: { now: () => Date.now() },
       timers: {
         setTimeout: (cb, ms) => setTimeout(cb, ms),
         clearTimeout: (h) => clearTimeout(h as NodeJS.Timeout),
       },
       transport,
+      hostChannel,
     },
-    boot: { devFlags, testMode: __KINE_TEST_MODE__, ...(binding !== undefined ? { nativeBinding: binding } : {}) },
+    boot: { devFlags, testMode: __KINE_TEST_MODE__, ...(init.appVersion !== undefined ? { appVersion: init.appVersion } : {}), ...(binding !== undefined ? { nativeBinding: binding } : {}) },
   }).catch((e: unknown) => {
     // Fatal at boot: exit non-zero so the supervisor's restart policy applies.
     process.stderr.write(`engine failed to start: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}\n`);
@@ -89,4 +73,7 @@ parentPort.on('message', (e: ParentMessage) => {
   const d = e.data as { type?: string } | null;
   if (d?.type === 'init') start(d as InitMessage);
   else if (d?.type === 'port' && e.ports[0] !== undefined) transport.attach(e.ports[0]);
+  else if (typeof (e.data as { kind?: unknown } | null)?.kind === 'string') {
+    for (const cb of [...rpcListeners]) cb(e.data);
+  }
 });
