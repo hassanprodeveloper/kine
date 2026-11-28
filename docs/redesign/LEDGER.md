@@ -41,7 +41,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T10 | verified PASS (re-judged under amendment 2: title bar 0.61%); integrating (conflict in 13-ui.md) | B1 | V2 PASS | 615f9ee (wt) | 1 |
 | S2-T10b | verified PASS; integrating with S2-T10 | B1 | V1 PASS | 4bbec14 (wt) | 1 |
 | S2-T16 | verify FAIL (invented Open toggle; pre-approval preview changed; plan gap on live node crops); fix building (Sonnet) + amendment 3 | B2 (fix) | V2 FAIL | 16cc87b (wt) | 2 |
-| S2-T19 | building (Sonnet, on 615f9ee + hotfix) | B2 | | | 2 |
+| S2-T19 | verifying (strict ruling asked: canvas.css vs the k-* override test; zoom box typed) | B2 | V1 | 9a876ec (wt) | 2 |
 | S3-T01 | done | B1 | V1 PASS | 60d302e | 1 |
 | S3-T05 | done | B1 | V1 PASS | 7850948 | 1 |
 | S3-T06 | done | B1 | V1 PASS | 76f44c7 | 1 |
@@ -103,3 +103,5 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 S2-T04c verifier nit: `13-ui.md:83` is stale; handed to S2 docs sync. `onboarding-cli.spec:115` failed once under load and passed alone (flake list).
 - 2026-11-29 S2-T16 FAIL. Fix builder (Sonnet): Open becomes inert (no invented toggle), and today's full pre-approval preview is restored. Build amendment 3 (planner) covers how live-seeded node regions are cropped, Open as a §8 Unspecified row, the preview ruling, and `13-ui.md:80`.
 - 2026-11-29 S2-T10 and S2-T10b PASS. Cherry-picking S2-T10 conflicts in `docs/spec/13-ui.md` with S2-T04c/d. A Sonnet integration builder applies both onto the tip, keeps both sides and re-runs the gates; the orchestrator does not resolve conflicts itself. `shot-card.spec.ts:174` failed once under load and passed 3/3 alone (flake list).
+- 2026-11-29 **Owner rule (app still flashed with the hotfix):** "if it's possible to test the app in headless mode then keep on testing else skip e2e and keeps on building." From now on: NO agent launches Electron. Electron e2e (`apps/desktop/e2e`) and live-app behavior specs (those that launch `out/main/index.js`) are skipped and reported "not run (owner rule)". Fixture behavior specs (headless Chromium) and all non-Electron gates still run. One Sonnet agent tries a background-only Electron for tests (`LSUIElement`); it is allowed one short probe. If proven, e2e is re-enabled with it. All 4 app-launching agents were stopped (S2-T19 verifier, S2-T10/T10b integration builder, S2-T16 and S2-T04e fix builders) and are restarted under the rule.
+- 2026-11-29 Amendment 3 review: CHANGES REQUIRED (3 majors: the count check breaks the first run; no rule for a live box off screen; PLAN.md not mirrored; 4 minors). Planner revision started.

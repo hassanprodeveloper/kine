@@ -60,6 +60,15 @@ Out of scope:
 
 **Second project tab (tab-strip mask, Q19, Build amendment 2).** Every reference with a title bar (`canvas-app-view`, `scene-review`, `scene-approve-confirm`, `scene-approved`, `home-a-history`, `home-a-empty`) draws two open projects: Home, then "Card Film", then "The Last Ferry" (active on the canvas and scene screens, inactive on Home). The app opens one project at a time (G6 partial, ANALYSIS §1.1 row 3, A3 G6, Q-1-89), so the live project tab sits in the slot the reference gives "Card Film". Ruling: on **live-seeded** runs of those six screens, every diff that touches the screen's **tab-strip box** masks it: the title-bar region, any other region that crosses it (for example `k-node--shots.0` on `canvas-app-view`, clipped to the region by `crop.mjs`) and every full-screen diff. The box is measured, never typed (§5): S2-T10b extends `measure-regions.mjs` to write `regions/<screen>.masks.txt` with one line `tabstrip <x> <y> <w> <h>`, the union of the boxes of every `.k-tab` after the first (Home) in the reference's tab strip, and `regions.sh -m <masks file>` adds that box to every region it runs. Gates read the box from that file. The box differs per screen because the brand cell does: `width:240px` on `canvas-app-view` and the three `scene-*` screens, `width:280px` on `home-a-history` and `home-a-empty` (the live `TitleBar` has the same `cellWidth` prop, `R/shell/TitleBar.tsx:32,40`). With `.k-tab` `min-width:170px` (`H/design/components/bundle.css:78`) the expected boxes are `410,0,340,44` (canvas and scene screens; the S2-T10 verifier measured the same box from the reference geometry, `docs/redesign/verification/S2-T10.md`, title-bar attribution) and `450,0,340,44` (Home). These numbers are only the expected values that S2-T10b's test asserts. On Home the active tab is Home (280-450), outside the box, so its accent underline stays gated. Static runs stay unmasked, because the static fixtures draw both tabs. The masked diff must still be ≤ 2 %, and the live tab strip is checked by behavior instead: the G6 live spec asserts the tabs `['Home', '<project>']`, Home without a close control, that closing the project tab goes Home, and (from S2-T10b) that the project tab carries `k-tab--active` and Home does not on the project screen, and the inverse on Home. On canvas and scene screens the live active tab sits inside the box, so the verifier's visual review checks its label, close glyph and accent underline. This rule covers every diff on those six screens: the "(tab-strip mask, §3, Q19)" notes on task rows are reminders only, and a row without one is not an exception. If the owner answers Q19 with multi-project tabs, the task that builds them removes this mask.
 
+**Live node regions (live node box, Build amendment 3).** The reference artboards draw the canvas at a fixed origin: in `REF/canvas-full-pipeline.html` the node layer sits at `left:60px;top:80px`, so the Script node at flow x 380 is at page `440,80` (`regions/canvas-full-pipeline.txt:2`). The live screen draws the same flow positions through the app chrome and the React Flow viewport transform: the S2-T16 verifier measured `matrix(1,0,0,1,220,305)` and the live Script node at `840,349` (`docs/redesign/verification/S2-T16.md`). Cropping both images at the reference box therefore measures the offset, not the node (Script: 6.34 % masked at `440,80`, 0.84 % at the live box). Ruling: on **live-seeded** runs, a region whose live element sits inside `.react-flow__viewport` (every `k-node--*` region and anything inside a node) is cut from the reference at its reference box (`regions/<screen>.txt`) and from the live shot at the **live box** of the same selector and index. The live box is measured from the live DOM, never typed: S2-T10c adds `measure-regions.mjs --live <screen>`, which opens `?fixture=<screen>&source=live` at the SCREEN-MAP size and writes `out/visual/<screen>.live.txt` (`<name> <x> <y> <w> <h> <dx> <dy>`, one line per such region, `dx dy` = live origin − reference origin; generated on every run, never committed), and `regions.sh -l <live file>` reads it. Regions whose element is outside the viewport (title bar, `k-detail`, `k-dialog`, `k-inspector`, `k-tree`, `k-ctoolbar`, `k-minimap`, `k-composer`, `k-hgrid`) and every static run keep the same box in both images, as before. Rules:
+1. The live crop has the reference box's width and height, at the live box's origin. A live box whose width or height differs from the reference by more than 1 px fails that region with `size mismatch` (a real node difference, not an offset).
+2. Masks that belong to the region's content (Q16 glyph boxes from `*.icons.txt`, the Script "Duplicate as new version" box) move with it: in the live crop they are shifted by `(dx, dy)`.
+3. Screen-fixed masks (the tab-strip box, `*.masks.txt`) stay in page coordinates. Where a moved region crosses one, the box is masked in each crop at its own place and also at its place in the other crop (shifted by `−(dx, dy)` in the reference crop and by `+(dx, dy)` in the live crop), so both crops carry the flat colour on the same pixels.
+4. `--live` exits 1 if the viewport scale is not 1, if a selector's live element count differs from the reference count, or if the page does not render. A region whose live elements come in another order than the reference fails its diff; the builder stops and reports it (plan gap) and never reorders boxes by hand.
+5. Every region's `dx dy` is copied to the verification file. A node whose offset differs from the screen's other nodes by more than 1 px is reported there as a W8 layout finding (layout is gated by the S2-T03 and S2-T18 unit tests), not as a region-gate failure.
+
+Full-screen live-seeded diffs are not moved. `canvas-full-pipeline` has no app chrome in the reference (no title bar, §3 tab-strip paragraph), so its live-seeded full-screen percent is recorded only (S4-T22); its live node regions carry the gate. This rule covers every live-seeded region on every screen once S2-T10c is merged; the "(live node box, §3)" notes on task rows are reminders only, and a row without one is not an exception.
+
 ## 4. Slices and tasks
 
 ### S1 Foundation check
@@ -122,7 +131,7 @@ Exit: all S1 tasks pass; baseline numbers recorded; no change in any existing di
 
 Scope: data model and migration `0002`; the engine commands the live canvas uses; remove the Style node and the shots sub-canvas; the live Script, Scenes, Sheet and Shots nodes render the approved views; video cards; edges and ports; surface (toolbar, zoom); project screen layout; the live scene panel with per-scene approval; Generate videos with the Claude split.
 
-Exit: every S2 task verified; slice verifier runs all diffs (static and live-seeded) for canvas-full-pipeline regions Script, Scenes, Sheet, Shots, canvas-node-spec card-state and sheet regions, scene-approve-confirm and scene-approved full screen, scene-review all regions except "Edit with Claude" (the live-seeded runs of those three with the tab-strip mask, §3, Q19); both lints; every behavior spec so far; e2e compared with `baseline.md`.
+Exit: every S2 task verified; slice verifier runs all diffs (static and live-seeded) for canvas-full-pipeline regions Script, Scenes, Sheet, Shots, canvas-node-spec card-state and sheet regions, scene-approve-confirm and scene-approved full screen, scene-review all regions except "Edit with Claude" (the live-seeded runs of those three with the tab-strip mask, §3, Q19; live-seeded node regions at the live node box, §3, S2-T10c); both lints; every behavior spec so far; e2e compared with `baseline.md`.
 
 #### S2-T01 Supersede the conflicting decision-log rows and the source order
 - Goal: make the spec agree with the handoff before code depends on it (LEDGER authority decision). Uses the `kine-spec-change` mechanics; the owner instruction is PROMPT-2.
@@ -355,6 +364,32 @@ S2-T04 is split in five commits so the build and e2e stay green after each (revi
 - Docs: `apps/desktop/tests/visual/README.md` (`*.masks.txt` format, `-m`, and the tab-strip mask in the **Masks** paragraph's list of allowed masks).
 - Parallel: any S2 task that does not touch `apps/desktop/tests/visual/` or the G6 spec (none of the remaining S2 tasks does).
 
+#### S2-T10c Measure live node boxes (Build amendment 3)
+- Goal: crop live-seeded node regions at the live node's box, measured from the live DOM (§3 "Live node regions"), so a node gate measures the node and not the live viewport's offset.
+- Files: `apps/desktop/tests/visual/measure-regions.mjs` (`--live <screen>`), `apps/desktop/tests/visual/regions.sh` (`-l <live file>`), `apps/desktop/tests/visual/crop.mjs` (only if the shifted masks need it), `apps/desktop/tests/visual/measure-regions.test.mjs`, `apps/desktop/tests/visual/README.md`.
+- Depends on: S1-T04, S2-T10b (same files; built on its version).
+- Refs: `REF/canvas-full-pipeline.html` (node layer origin `left:60px;top:80px`); `docs/redesign/verification/S2-T16.md` (the live Script box `840,349` and the viewport transform).
+- IDs: none (harness).
+- Data/IPC: none.
+- Acceptance:
+  - With the fixture server running, `node tests/visual/measure-regions.mjs --live canvas-full-pipeline` writes `out/visual/canvas-full-pipeline.live.txt` in the §3 format, one line per region whose live element is inside `.react-flow__viewport`, from selectors only. Regions outside it get no line.
+  - Tests in `measure-regions.test.mjs`, starting their own fixture server as the S1-T04 known-box test does:
+    - Every written box equals `getBoundingClientRect()` of the same selector and index on the live page (±1 px).
+    - Every `dx dy` equals the live origin minus the reference origin.
+    - A viewport scale other than 1 makes `--live` exit 1, and so does a selector whose live element count differs from the reference count.
+  - Tests on synthetic images, no app:
+    - Take a live image that is the reference translated by `(dx, dy)`. With `regions.sh -l`, a region that has a live line gives 0 %. The same region at the reference box gives more than 2 %.
+    - A content mask shifted with the region changes the diff only inside the shifted box.
+    - A tab-strip mask that crosses a moved region gives equal pixels in the masked area of both crops (§3 rule 3).
+    - A live box 2 px taller than the reference fails with `size mismatch`.
+    - A region with no live line is cut at the reference box in both images.
+    - Without `-l`, every output is the same as today.
+  - The committed `regions/*.txt`, `*.icons.txt` and `*.masks.txt` files are unchanged.
+  - Recorded in the verification file, no gate here (the node tasks own the gates): every live-seeded `canvas-full-pipeline` region run with `-l`, its percent and its `dx dy`.
+  - Standard gates.
+- Docs: `apps/desktop/tests/visual/README.md`: `--live`, the `.live.txt` format, `-l`, the moved and screen-fixed mask rules, that live files are generated per run, and the live node box in the **Masks** and region paragraphs.
+- Parallel: the S2-T16 fix, S2-T17 and S2-T19 (none touches `apps/desktop/tests/visual/`); their live node gates are judged after S2-T10c merges.
+
 S2-T11 is split in two commits (review M7): (a) the node rows and opening the panel, (b) the approve dialog and the removal of list approval.
 
 #### S2-T11a Live Scenes node rows; a row opens the scene panel
@@ -364,7 +399,7 @@ S2-T11 is split in two commits (review M7): (a) the node rows and opening the pa
 - Refs: `REF/canvas-full-pipeline.html` Scenes node, `REF/scene-review.html`, `canvas-nodes.md` Scene review panel.
 - IDs: W16, W17, R1, M8.
 - Data/IPC: none (`scene.detail` from S2-T08). `scenes.approve` still exists.
-- Acceptance: live-seeded canvas-full-pipeline "Scenes" region percent recorded (≤ 2 % is met in S2-T14, once the row button is the drawn one); live-seeded scene-review all regions except "Edit with Claude" ≤ 2 % (that section is not rendered until S4-T06; tab-strip mask, §3, Q19). Footer "Add scene" calls the existing `scene.create`. R1 and M8 pass on the live app. e2e `scenes.spec.ts`: the UI steps for inline edit, delete, reorder and "Approve list" (`:100-151`) are replaced: edit/delete/reorder through their commands (the engine keeps them, U24) with the persisted values asserted after relaunch; "Approve list" through a `scenes.approve` command call with the node approval asserted; each replaced assertion is listed in the commit body. Standard and UI gates.
+- Acceptance: live-seeded canvas-full-pipeline "Scenes" region percent recorded (at the live node box once S2-T10c is merged, §3; before that at the reference box, marked as such; ≤ 2 % is met in S2-T14, once the row button is the drawn one); live-seeded scene-review all regions except "Edit with Claude" ≤ 2 % (that section is not rendered until S4-T06; tab-strip mask, §3, Q19). Footer "Add scene" calls the existing `scene.create`. R1 and M8 pass on the live app. e2e `scenes.spec.ts`: the UI steps for inline edit, delete, reorder and "Approve list" (`:100-151`) are replaced: edit/delete/reorder through their commands (the engine keeps them, U24) with the persisted values asserted after relaunch; "Approve list" through a `scenes.approve` command call with the node approval asserted; each replaced assertion is listed in the commit body. Standard and UI gates.
 - Docs: `docs/spec/13-ui.md:81` (Scenes row text from A2), `R/nodes/ScenesNode.tsx:1` comment updated; `H/MIGRATION.md` is **not** touched here (S3-T08).
 - Parallel: none.
 
@@ -411,11 +446,11 @@ S2-T11 is split in two commits (review M7): (a) the node rows and opening the pa
 #### S2-T14 Generate videos in the UI; Preparing Shots node; focus on second press
 - Goal: Generate videos is primary in the panel after approval and appears on the approved row without a Shots node; pressing it shows the new Shots node in Preparing ("Splitting scene", "Claude is splitting the scene into shots"); a second press pans to and selects the existing node.
 - Files: `R/scenes/ScenePanelLive.tsx`, `R/nodes/ScenesNode.tsx` (today's "Create videos" row button replaced by the drawn "Generate videos" row button, shown only on an approved row without a Shots node), `R/nodes/ShotsNode.tsx` (preparing state from the reference), `R/canvas/live/focus.ts` (new; pan to node), tests; behavior specs `R5-generate-videos-creates-shots-only.spec.ts`, `C5-second-press-focuses.spec.ts`, `W20-generate-videos.spec.ts`; e2e `thin-path.spec.ts`, `shots.spec.ts`, `shot-card.spec.ts` (button name "Create videos" → "Generate videos"; listed in the commit body).
-- Depends on: S2-T13.
+- Depends on: S2-T13, S2-T10c (live node box).
 - Refs: `REF/scene-approved.html`, `REF/canvas-full-pipeline.html` (S03 Preparing Shots node, S04 row button).
 - IDs: W20, W3, C5, R5, C13.
 - Data/IPC: none beyond S2-T12 and S2-T13.
-- Acceptance: live-seeded canvas-full-pipeline regions "Scenes" and "Shots S03 (preparing)" ≤ 2 %. Behavior specs R5, C5, W20 pass on the live app with fake claude (R5 asserts no attempt is created). The three e2e specs pass. Standard and UI gates.
+- Acceptance: live-seeded canvas-full-pipeline regions "Scenes" and "Shots S03 (preparing)" ≤ 2 % (live node box, §3). Behavior specs R5, C5, W20 pass on the live app with fake claude (R5 asserts no attempt is created). The three e2e specs pass. Standard and UI gates.
 - Docs: `docs/spec/13-ui.md` Scenes and Shots rows; PRD lines change in S3.
 - Parallel: none.
 
@@ -429,13 +464,13 @@ S2-T11 is split in two commits (review M7): (a) the node rows and opening the pa
   - The status check H14 asks for ("Retry first checks status") is not built on canvas; it is owner question Q18 (§8.1) with this default. H14 is met here only in its "never resubmit blindly" part: no submit without the Confirm press.
   - Region gate (review 4 m1): no mask is needed for the unknown card. The closed card has the reference's rows and height, and the opened confirm is not a reference state, so it is not diffed. The §3 mask list no longer names this card (A-17).
 - Files: `R/cards/GenerationCard.tsx` (shot branch → `VideoCard`; sheet branch unchanged), `R/cards/GenerationCard.module.css` (reduced to the sheet rules), `R/cards/badge.ts` (new; state map), `R/cards/GenerationCard.test.tsx`; behavior specs `W24-video-card-states.spec.ts`, `C13-nothing-generates.spec.ts`; e2e `apps/desktop/e2e/shot-card.spec.ts` (run; edited only where a locator or a badge text must change, see Acceptance).
-- Depends on: S2-T04b; S2-T13 (file order: S2-T13 rewrites `shot-card.spec.ts`, so S2-T15 is built on S2-T13's version of the spec and merges after it; review 3 M2).
+- Depends on: S2-T04b; S2-T13 (file order: S2-T13 rewrites `shot-card.spec.ts`, so S2-T15 is built on S2-T13's version of the spec and merges after it; review 3 M2); S2-T10c (live node box).
 - Refs: `REF/canvas-node-spec.html` "Video card: every state", `H/design/components/GenerationCard.md`, `states-and-feedback.md:11`, `canvas-nodes.md:36`, DL-29.
 - IDs: W24, W9, C7, C13, H10, H14 (no blind resubmit only; check-first part is Q18), G9.
 - Data/IPC: none. Quality label from the selected/current take kind: `draft` → "Draft 480p", `final`/`standard` → "Final". `cancelled` and `lost` attempt states keep their current rendering (no design, §8).
 - Test hooks kept (review 3 M2): `VideoCard` keeps `data-testid="generation-card"`, `card-badge`, `card-note` and `confirm-resubmit`, and the `data-state` and `data-card-id` attributes, so the locators in `shot-card.spec.ts:290-318`, `thin-path.spec.ts:246-264` and `overlay.spec.ts:118` still resolve. Where the reference's badge copy differs from today's text (for example the not-generated badge that `thin-path.spec.ts:249` reads), the spec assertion is changed to the reference copy and the change is listed in the commit body.
 - Acceptance:
-  - Static and live-seeded canvas-node-spec "video card states" region ≤ 2 % (avatars region excluded until S4-T07, approved card excluded until S4-T09; the unknown card is diffed unmasked per the ruling above): preparing, not generated (dashed, "No video yet", Generate), waiting, submitting ("Sending to provider"), generating (elapsed), downloading (percent), ready, paused ("Offline. Resumes when you reconnect."), failed (red border, error, Retry), unknown ("Unknown" badge, "Submit not confirmed. Check status.", the refresh glyph as the single control).
+  - Static and live-seeded canvas-node-spec "video card states" region ≤ 2 % (live-seeded at the live node box, §3; avatars region excluded until S4-T07, approved card excluded until S4-T09; the unknown card is diffed unmasked per the ruling above): preparing, not generated (dashed, "No video yet", Generate), waiting, submitting ("Sending to provider"), generating (elapsed), downloading (percent), ready, paused ("Offline. Resumes when you reconnect."), failed (red border, error, Retry), unknown ("Unknown" badge, "Submit not confirmed. Check status.", the refresh glyph as the single control).
   - Unit tests (`GenerationCard.test.tsx`): on a closed unknown card exactly one button exists, the refresh glyph with accessible name "Resubmit", and no button named "Abandon", "Retry" or "Confirm"; pressing the glyph sends no command and shows the confirm, and hides the glyph; Cancel closes it and sends nothing; Confirm sends exactly one `attempt.confirmUnknown {action: 'resubmit'}`; Abandon in the confirm sends `{action: 'abandon'}`; the glyph control never sends `attempt.retry`, `match` or `resubmit` (only Confirm sends `resubmit`), so no unknown-card control submits before Confirm (H14 "never resubmit blindly"). A failed card's glyph is still the `Retry` button. A sheet take still renders today's sheet markup.
   - e2e: `shot-card.spec.ts` passes. The unknown flow at `:298-318` changes in three assertions, all listed in the commit body: `:300` `getByRole('button', { name: 'Resubmit' })` still resolves to exactly one control (the glyph); `:301` is replaced by an assertion that the card has no `Abandon` button while the confirm is closed and that the confirm contains `Abandon` after the glyph is pressed; before the Abandon step at `:316` the test presses the glyph and clicks `Abandon` inside `confirm-resubmit`. The badge, note, confirm text, Cancel, the double-click guard on `Resubmit` (`:313`) and Abandon → `failed` → `Retry` (`:316-318`) are kept as they are. `thin-path.spec.ts`, `overlay.spec.ts` and `sheet-node.spec.ts` pass. They are run in this task's verification because `pnpm verify` does not run e2e (`package.json:6`). Any other changed assertion is listed in the commit body.
   - Below 40 % zoom no poster renders (C7 spec). H10 spec still passes. C13 spec: rendering, selecting and opening a card start nothing. Standard and UI gates.
@@ -443,24 +478,37 @@ S2-T11 is split in two commits (review M7): (a) the node rows and opening the pa
 - Parallel: none (review 3 M2).
 
 #### S2-T16 Script node to the approved design
-- Goal: the live Script node renders `ScriptNodeView`: mono preview, counts (scenes, characters, locations), read-only note after approval, footer Open. "Duplicate as new version" is **not rendered** until Q3 is answered (S4-T21); the pre-approval paste/edit states keep today's controls restyled with `k-*` (their design is Unspecified, §8).
-- Files: `R/nodes/ScriptNode.tsx`, `R/nodes/script/*`, CSS module removed, tests.
-- Depends on: S2-T10.
+- Goal: the live Script node renders `ScriptNodeView`: mono preview, counts (scenes, characters, locations), read-only note after approval, footer Open drawn and inert (U28). "Duplicate as new version" is **not rendered** until Q3 is answered (S4-T21). The pre-approval paste/edit states keep today's controls restyled with `k-*` (their design is Unspecified, §8).
+- Open and preview ruling (Build amendment 3; S2-T16 verifier rulings 1 and 2, `docs/redesign/verification/S2-T16.md`):
+  - **Open is inert.** No source defines what Open does. `REF/canvas-full-pipeline.html:19` draws a plain `<button>Open</button>`, `canvas-nodes.md:23` only names it, and W6, `behavior-and-motion.md` and `workflow-requirements.md` say nothing about it. The earlier text of this row ("Open opens the existing read-only script view") named a view that does not exist apart from the node: before this task the only read-only view was the approved node's own full-text preview (`R/nodes/ScriptNode.tsx` at `615f9ee`), which is already on screen. So Open renders as drawn (`k-btn k-btn--secondary k-btn--sm`, label "Open") with no handler: pressing it sends no command and changes nothing. No excerpt/full toggle, no `aria-expanded`, no `open` prop on `ScriptNodeView`. What Open should do is owner question U28 (§8.1).
+  - **Preview: today's behavior, before and after approval.** The preview always shows the whole text of the shown version, never an excerpt, in today's bounded scroll box (§1, §8: leave Unspecified behavior as it is). `R/nodes/ScriptNode.module.css` stays, reduced to its existing rule `.preview { max-height: 240px; overflow: auto; }` and its comment, and the wrapper keeps `nodrag nowheel` as today. The cap cannot move to a `k-*` class: `.k-doc` has `overflow:hidden` and no height limit (`H/design/components/bundle.css:237`), and no bundle class gives a capped scroll box. `ScriptNodeView` gets one optional prop, the wrapper class. When it is absent the view renders no wrapper, so the static fixture is unchanged. The live node passes `styles.preview`. Upper-case lines (sluglines and cues) render as `<b>` runs over the whole text, as the reference draws them (A-18). The 7-line seed script fits under the cap, so the region is not affected.
+  - S2-T20 does not remove `ScriptNode.module.css`: it holds a layout rule the design does not cover.
+- Files: `R/nodes/ScriptNode.tsx`, `R/nodes/script/*`, `R/nodes/ScriptNode.module.css` (kept, `.preview` only), `R/canvas/design/ScriptNodeView.tsx` (optional `duplicate`, default true, as drawn; the optional preview wrapper class; the test hooks `data-testid="script-preview"` and `"script-lock"` and the lock `aria-label` carried over from the old live node), tests.
+- Depends on: S2-T10, S2-T10c (live node box).
 - Refs: `REF/canvas-full-pipeline.html` Script node, `canvas-nodes.md` Script row.
 - IDs: W6 (read-only part), W4, W9, C7.
 - Data/IPC: counts come from the project snapshot (scene and subject counts by kind); no new query.
-- Acceptance: live-seeded canvas-full-pipeline "Script" region ≤ 2 % with the footer button region excluded and the exclusion stated in the verification file. Open opens the existing read-only script view. Approved node is read-only (unit). C7 low-detail header only. Standard and UI gates.
-- Docs: `docs/spec/13-ui.md:80`.
+- Acceptance:
+  - Live-seeded canvas-full-pipeline "Script" region ≤ 2 % at the live node box (§3, S2-T10c, `regions.sh -l`), with the footer "Duplicate as new version" box masked and moved with the node. The verification file states the mask and the measured `dx dy`. The static Script region is not raised above `baseline.md`.
+  - Unit tests in `ScriptNode.test.tsx`:
+    - The approved node is read-only.
+    - Open is one button with no `aria-expanded`. Pressing it sends no command and leaves the preview's text and the node's markup unchanged.
+    - With a 30-line text the preview holds every line, both before and after approval, inside a wrapper that carries the `.preview` class and `nodrag` and `nowheel`.
+    - Before approval the version picker, "Save script", Edit, "Paste new" and Approve behave as today.
+  - C7 low-detail header only.
+  - e2e `script.spec.ts` and `thin-path.spec.ts` pass. They run in this task's verification, because `pnpm verify` does not run e2e.
+  - Standard and UI gates.
+- Docs: `docs/spec/13-ui.md:80` follows the code. The row must say: the preview is the shown version's whole text in a scroll box capped at 240 px, before and after approval; the approved node is read-only with the lock note; Open is drawn and does nothing (U28); "Duplicate as new version" is not rendered until Q3 (S4-T21). It must not describe an excerpt or a toggle. Before approval the actions are Paste ("Save script"), "Paste new", Edit and Approve. The row's old "Generate" action is dropped, because no Script generate control exists in the node (`R/nodes/ScriptNode.tsx` at `615f9ee`).
 - Parallel: S2-T17, S2-T19.
 
 #### S2-T17 Sheet node to the approved design, without the dev flag
 - Goal: W10, W13, W14, W15: header (name, type, badge Locked / Generating / Ready / No sheet), one image of the selected variant, variant chips that switch the image, the dashed "+ Look" / "+ Variant" chip opening a menu with "Generate with AI" and "Upload sheet from this computer" (W13 menu), "No sheet yet" state with Upload and Generate with AI, "Verified for Seedance" and "Voice reference · m:ss" lines, "Used in N scenes" for props and locations. Until S4 the two choices open today's flows (`sheet.upload` and `SheetGenerateDialog`).
 - Files: `R/nodes/SheetNode.tsx`, `R/sheets/LookList.tsx` (chips + one image), `R/sheets/IdentityBadge.tsx` (restyle), `R/sheets/AddVariantMenu.tsx` (new), `R/sheets/SubjectFieldsForm.tsx` (no longer mounted in the node; file kept), `R/store/dev-flags.ts` (sheet gate removed), CSS modules removed, tests; behavior spec `W13-no-sheet-two-choices.spec.ts`, `G2-add-variant-menu.spec.ts`; e2e `apps/desktop/e2e/sheet-node.spec.ts` (the field assertions at `:117-126` and the look-row and `generation-card` counts at `:115-116, :131-132` follow the new node: the dev-flag step at `:105` goes, fields are no longer on the node, variants are chips; replaced assertions listed in the commit body; run in this task's verification). If the one-image redraw no longer mounts `GenerationCard` for sheet takes, this task also removes its sheet branch and `R/cards/GenerationCard.module.css` (S2-T15 scope).
-- Depends on: S2-T06, S2-T10, S2-T15 (file order: S2-T15 owns `R/cards/GenerationCard.tsx` first).
+- Depends on: S2-T06, S2-T10, S2-T15 (file order: S2-T15 owns `R/cards/GenerationCard.tsx` first), S2-T10c (live node box).
 - Refs: `REF/canvas-node-spec.html` sheet section and "+ Look / + Variant menu", `REF/canvas-full-pipeline.html` sheet nodes, `H/design/components/Menu.md`.
 - IDs: W10, W13, W14, W15, W4, W9, C7, G2.
 - Data/IPC: "Used in N scenes" from `scene_subject` counts in the snapshot (no new query).
-- Acceptance: static and live-seeded canvas-node-spec sheet regions (character, prop, location, three "No sheet" nodes, the menu) and canvas-full-pipeline sheet regions ≤ 2 %. G2 menu keyboard spec on the live menu. Lock from the node works (S2-T06). The subject fields form is not reachable from the node (U-fields, §8). Glyphs map-pin (location), package (prop) and shield-check ("Verified for Seedance") have no SCREEN-MAP key: not rendered, masked per §3 (Q16). Standard and UI gates.
+- Acceptance: static and live-seeded canvas-node-spec sheet regions (character, prop, location, three "No sheet" nodes, the menu) and canvas-full-pipeline sheet regions ≤ 2 % (live-seeded at the live node box, §3). G2 menu keyboard spec on the live menu. Lock from the node works (S2-T06). The subject fields form is not reachable from the node (U-fields, §8). Glyphs map-pin (location), package (prop) and shield-check ("Verified for Seedance") have no SCREEN-MAP key: not rendered, masked per §3 (Q16). Standard and UI gates.
 - Docs: `docs/spec/13-ui.md:82`.
 - Parallel: S2-T16, S2-T19.
 
@@ -471,7 +519,7 @@ S2-T11 is split in two commits (review M7): (a) the node rows and opening the pa
 - Refs: `canvas-nodes.md` Layout rules, `REF/canvas-node-spec.html` edges note, `REF/canvas-full-pipeline.html`.
 - IDs: W2, W8, C3.
 - Data/IPC: none (edges are derived; Film/Editor edges activate when those nodes exist, S4-T13).
-- Acceptance: unit tests on the derived edge list for a seeded project (one per rule; each Scenes row edge leaves from that row's handle; no Sheet→Shots edge); C3 specs (selection edge) pass; live-seeded canvas-full-pipeline edge layer between Script, Scenes and Shots ≤ 2 % in the regions that contain them; Scenes region stays ≤ 2 % (S2-T14). Standard and UI gates.
+- Acceptance: unit tests on the derived edge list for a seeded project (one per rule; each Scenes row edge leaves from that row's handle; no Sheet→Shots edge); C3 specs (selection edge) pass; live-seeded canvas-full-pipeline edge layer between Script, Scenes and Shots ≤ 2 % in the regions that contain them (live node box, §3); Scenes region stays ≤ 2 % (S2-T14). Standard and UI gates.
 - Docs: `docs/spec/13-ui.md` canvas edges paragraph (per-row Scenes ports, no Sheet→Shots edge).
 - Parallel: none (shares `ScenesNode.tsx` with S2-T14 and `RootCanvas.tsx` with S2-T19).
 
@@ -487,7 +535,7 @@ S2-T11 is split in two commits (review M7): (a) the node rows and opening the pa
 - Parallel: S2-T16, S2-T17.
 
 #### S2-T20 Remove leftovers
-- Goal: remove code with no design: `R/ui/Panel.tsx` and `FallbackNode` (if no caller is left; Idea gets a real renderer in S4-T14, so the fallback stays until then if needed), `R/ui/AppFrame.tsx`, `R/ui/Gallery.tsx` (only if `e2e/ui.spec.ts` no longer needs it), remaining canvas CSS modules listed in ANALYSIS §1.1 #9, direct `lucide-react` imports outside `R/shell/icons.tsx`.
+- Goal: remove code with no design: `R/ui/Panel.tsx` and `FallbackNode` (if no caller is left; Idea gets a real renderer in S4-T14, so the fallback stays until then if needed), `R/ui/AppFrame.tsx`, `R/ui/Gallery.tsx` (only if `e2e/ui.spec.ts` no longer needs it), remaining canvas CSS modules listed in ANALYSIS §1.1 #9 except `R/nodes/ScriptNode.module.css` (kept by S2-T16, Build amendment 3), direct `lucide-react` imports outside `R/shell/icons.tsx`.
 - Files: as named; `R/canvas/nodeTypes.ts`.
 - Depends on: S2-T11a to S2-T19.
 - Refs: SCREEN-MAP icons.
@@ -662,7 +710,7 @@ Order follows dependencies. Every UI task names its reference and runs the UI ga
 - Refs: `REF/canvas-full-pipeline.html` Film and Video editor nodes, `canvas-nodes.md`.
 - IDs: W1, W7, W26, W27, W8, C7.
 - Data/IPC: node types `film`, `editor` (allowed since 0002); no film table (W27). Export clips and Export timeline render as drawn and do nothing (export engine and dialog U15, §8).
-- Acceptance: live-seeded canvas-full-pipeline Film and Video editor regions ≤ 2 % (paperclip and scissors glyphs have no SCREEN-MAP key: masked per §3, Q16); unit: Film rows change only when a selected take changes; ensure (review 2 m6): a project with Shots nodes and no Film/Editor node (seeded as the S2 state) gets exactly one of each on open; a second open and a repeat `scene.generateVideos` (`created: false`) add none; a project with no Shots node gets neither; a read-only open (newer schema, `C/db/migrate.ts:76-77`) writes nothing (the service runs `onOpen` hooks only when the database is not read-only, `C/project/service.ts:205`); W7 spec: Open editor is disabled and focus skips nothing else. Standard and UI gates.
+- Acceptance: live-seeded canvas-full-pipeline Film and Video editor regions ≤ 2 % (live node box, §3; paperclip and scissors glyphs have no SCREEN-MAP key: masked per §3, Q16); unit: Film rows change only when a selected take changes; ensure (review 2 m6): a project with Shots nodes and no Film/Editor node (seeded as the S2 state) gets exactly one of each on open; a second open and a repeat `scene.generateVideos` (`created: false`) add none; a project with no Shots node gets neither; a read-only open (newer schema, `C/db/migrate.ts:76-77`) writes nothing (the service runs `onOpen` hooks only when the database is not read-only, `C/project/service.ts:205`); W7 spec: Open editor is disabled and focus skips nothing else. Standard and UI gates.
 - Docs: `docs/spec/02-domain-model.md` node list, `13-ui.md` (film, editor rows).
 - Parallel: S4-T12.
 
@@ -673,7 +721,7 @@ Order follows dependencies. Every UI task names its reference and runs the UI ga
 - Refs: `REF/canvas-full-pipeline.html` Idea node.
 - IDs: W1, W5.
 - Data/IPC: none (no idea table; U20).
-- Acceptance: live-seeded Idea region ≤ 2 % (seed contains an idea node); W5 spec on the live app. Standard and UI gates.
+- Acceptance: live-seeded Idea region ≤ 2 % (live node box, §3; seed contains an idea node); W5 spec on the live app. Standard and UI gates.
 - Docs: `docs/spec/13-ui.md` node table, Idea row ("renders when present; creation Unspecified, U20; a new project starts at Script = Skip").
 - Parallel: S4-T15, S4-T16.
 
@@ -760,7 +808,7 @@ Order follows dependencies. Every UI task names its reference and runs the UI ga
 - Refs: all nine screens.
 - IDs: none new.
 - Data/IPC: none.
-- Acceptance: `pnpm --filter @kine/desktop visual` exits 0 with every canvas and scene screen ≤ 2 % full screen (live-seeded canvas-app-view and canvas-full-pipeline included), except the Script footer region while S4-T21 is blocked (stated in the script output). On live-seeded runs of the screens with a title bar, the script applies each screen's tab-strip mask from `regions/<screen>.masks.txt` (`regions.sh -m`, S2-T10b; §3, Q19) and prints the box; static runs are unmasked. Standard gates.
+- Acceptance: `pnpm --filter @kine/desktop visual` exits 0 with every canvas and scene screen ≤ 2 % full screen (live-seeded canvas-app-view included), except the Script footer region while S4-T21 is blocked (stated in the script output). On live-seeded runs the script first writes each screen's live node boxes (`measure-regions.mjs --live`, S2-T10c) and runs every region with `regions.sh -l` (§3, live node box); every live-seeded `canvas-full-pipeline` region is ≤ 2 %, and its live-seeded full-screen percent is printed and not gated, because the reference artboard has no app chrome (§3, Build amendment 3). On live-seeded runs of the screens with a title bar, the script applies each screen's tab-strip mask from `regions/<screen>.masks.txt` (`regions.sh -m`, S2-T10b; §3, Q19) and prints the box; static runs are unmasked. Standard gates.
 - Docs: README (the `visual` command and that it applies the tab-strip mask on live-seeded runs; the **Masks** paragraph already lists that mask from S2-T10b).
 - Parallel: none.
 
@@ -1021,7 +1069,7 @@ One task per provider, each its own commit, in this order, each blocked until it
 
 ## 5. Test strategy
 
-- **Fixtures.** Static fixtures (`R/fixtures/*`) stay the visual target. S1-T03 adds the live-seeded mode so the same reference PNGs check the live components. New fixture entries: `ui-toast` (S1-T02); seeds gain an idea node (S4-T14), Film/Editor (S4-T13), studio history (S5-T11a), empty studio (S5-T15). Region boxes are measured from the reference HTML (S1-T04), never typed.
+- **Fixtures.** Static fixtures (`R/fixtures/*`) stay the visual target. S1-T03 adds the live-seeded mode so the same reference PNGs check the live components. New fixture entries: `ui-toast` (S1-T02); seeds gain an idea node (S4-T14), Film/Editor (S4-T13), studio history (S5-T11a), empty studio (S5-T15). Region boxes are measured from the reference HTML (S1-T04), and live node boxes from the live DOM (S2-T10c), never typed.
 - **Behavior tests per ID.** One spec file per ID (existing 54 kept). New specs, by task: G3 (S1-T02); G6 active tab (S2-T10b); R1, M8 live (S2-T11a); R3/R4/R6/G1 live (S2-T11b); R5, C5, W20 (S2-T14); W24, C13 (S2-T15; H14 on canvas is a unit test plus `shot-card.spec.ts`, because `H14-unknown-card.spec.ts` is Home's file, moved to live in S5-T12); W13, G2 menu (S2-T17); C1/C4 live (S2-T19); R7 (S4-T02, S4-T04); R2 live (S4-T06); C11 waits (S4-T08); W24 approved (S4-T09); W21 (S4-T10); W7, W27 (S4-T13); W5 (S4-T14); C8 live (S4-T15); C9 live (S4-T16); C2, G10 (S4-T17); C10 (S4-T18); C6 (S4-T19); C12, G1 overlay (S4-T20); W6 (S4-T21, blocked); H12 live (S5-T11a); H1/H3 live, H7 (S5-T11b); H5/H6 live, H4 (S5-T11c); H8, H11/H13/H14/H15 live (S5-T12); H10 Home (S5-T13); H2 (S5-T14); H16 live (S5-T15); H9 (S5-T10); G4 live (S5-T09); G9, G10, G5 live (S6-T02); M3, M5 (S6-T03).
 - **Unit tests.** Core logic test-first (TDD rule for `packages/core` and `packages/schema`): every new command, query, LLM step (with `tooling/fake-claude` scenarios `ok`, `invalid`, plus `crash`/`hang` where the runner is involved), the migration runner change (S2-T05a) and each migration (S2-T05, S5-T02), whose tests seed every child table of a rebuilt table and end with `PRAGMA foreign_key_check`.
 - **e2e.** Reworked in the task that changes the flow: `style-node` → `style-data` (S2-T02); `shots`, `shot-card`, `thin-path` (S2-T04b, approval step in S2-T12, the split's card and fake-claude `scene.splitShots` `.ndjson` fixtures in S2-T13, button name in S2-T14, card restyle with test ids kept in S2-T15); `sheet-node` also in S2-T15 (run unchanged) and S2-T17 (new node). `pnpm verify` does not run e2e (`package.json:6`), so every task that names an e2e spec runs it in its own verification; `scenes` (S2-T11a, S2-T11b); `thin-path` extended (S4-T10); `sheet-node` (S2-T06, S4-T01); `studio` new (S5-T21).
@@ -1090,6 +1138,7 @@ Safe default everywhere: leave today's behavior unchanged and build nothing new.
 | U25/Q2 | Style data editing | Data and commands kept; film look shown read-only in the panel; no editor | S2-T02 |
 | U26 | Assets tab, List view, Share | Rendered as drawn, inert | S2-T10, S4-T15 |
 | U27/Q3 | Duplicate as new version: new script version or new project | S4-T21 BLOCKED; button not rendered | S2-T16, S4-T22 |
+| U28 | Script node "Open": what it opens. `REF/canvas-full-pipeline.html:19` draws an inert Open and `canvas-nodes.md:23` only names it. No source defines a read-only script view, and the only existing one is the node's own whole-text preview (Build amendment 3, S2-T16 verifier ruling 1) | Open is rendered as drawn and does nothing (no command, no toggle) | S2-T16 |
 | Q4 | Draft for models without native draft | Draft only where the manifest declares it; others show Final (DL-56) | S4-T10 |
 | Q5 | Node `paused` state | Kept in engine and schema; rendered as today | S2-T05 |
 | Q6 | Refine default and memory | DL-42 (on, remembered) until amended | S5-T05 |
@@ -1135,7 +1184,8 @@ Safe default everywhere: leave today's behavior unchanged and build nothing new.
 | A-14 | `H/MIGRATION.md` is a status file and is edited in S3-T08 | S3-T08 |
 | A-15 | The shot split's duration limit comes from the project default video model, else the app default, else the smallest max duration over all video manifests | S2-T13 |
 | A-16 | A chained card that waits shows the reference's clock "Waiting" badge and no lock glyph, and Generate is unavailable until the previous shot is approved; nothing is queued; Generate drafts skips waiting cards | S4-T08, S4-T10 |
-| A-17 | Region gates mask only Q16 glyph boxes, the Script "Duplicate" button while Q3 is open, and the measured tab-strip box (`regions/<screen>.masks.txt`) on live-seeded runs of the six screens with a title bar while Q19 is open (Build amendment 2). The unknown video card is not masked: its single control is the drawn refresh glyph (review 4) | §3, S1-T04, S2-T10b, S2-T15 |
+| A-17 | Region gates mask only Q16 glyph boxes, the Script "Duplicate" button while Q3 is open, and the measured tab-strip box (`regions/<screen>.masks.txt`) on live-seeded runs of the six screens with a title bar while Q19 is open (Build amendment 2). The unknown video card is not masked: its single control is the drawn refresh glyph (review 4). On live-seeded runs a node region's content masks move with the live node box, and the tab-strip box stays in page coordinates (Build amendment 3) | §3, S1-T04, S2-T10b, S2-T10c, S2-T15 |
+| A-18 | The Script preview bolds upper-case lines (sluglines and cues) as `<b>` runs, as the reference `k-doc` draws them, over the whole text in today's 240 px scroll box, before and after approval | S2-T16 |
 
 ## 9. Coverage
 
@@ -1148,7 +1198,7 @@ Every ID and screen appears in at least one task's acceptance.
 | W3 | S2-T12, S2-T13, S2-T14, S4-T01 |
 | W4 | S2-T16, S2-T17, S4-T19 |
 | W5 | S4-T14 |
-| W6 | S2-T16 (read-only), S4-T21 (blocked on Q3) |
+| W6 | S2-T16 (read-only; Open inert, U28), S4-T21 (blocked on Q3) |
 | W7 | S4-T13 |
 | W8 | S2-T03, S2-T05, S2-T18, S4-T01, S4-T13 |
 | W9 | S2-T15, S2-T16, S2-T17, S6-T04 |
@@ -1239,7 +1289,7 @@ Every ID and screen appears in at least one task's acceptance.
 | home-spec | S5-T11b, S5-T11c, S5-T12 |
 | home-b-history, home-b-empty | Excluded: HOME_VARIANT = A |
 
-IDs with no full task: none. Partly limited IDs: W6 (Q3), W23/C11 lock glyph (Q15), C10 Delete, C12 layout, M1 chip and C7 shadow (Q10), every region that contains a Q16 glyph (masked), and G6 multi-project tabs (Q19; the tab-strip box is masked on live-seeded runs); see §8.
+IDs with no full task: none. Partly limited IDs: W6 (Q3; Script Open inert, U28), W23/C11 lock glyph (Q15), C10 Delete, C12 layout, M1 chip and C7 shadow (Q10), every region that contains a Q16 glyph (masked), and G6 multi-project tabs (Q19; the tab-strip box is masked on live-seeded runs); see §8.
 
 ## 10. Review log
 
@@ -1317,3 +1367,13 @@ IDs with no full task: none. Partly limited IDs: W6 (Q3), W23/C11 lock glyph (Q1
 | MAJOR 1: the fixed box `410,0,340,44` is wrong on `home-a-history` and `home-a-empty`, whose brand cell is `width:280px` (tabs at 280-450, 450-620, 620-790): it would mask 40 px of the active Home tab and its accent underline and leave 750-790 unmasked. §3 states the 240 px source for all six screens; §5 says region boxes are measured, never typed | Accepted (the reviewer's preferred fix) | §3 now defines the box per screen as the union of every `.k-tab` after Home, measured by `measure-regions.mjs` into `regions/<screen>.masks.txt` and applied with `regions.sh -m`; it names both brand-cell widths (240 and 280, `R/shell/TitleBar.tsx:32,40`) and keeps `410,0,340,44` and `450,0,340,44` only as the expected values. New S2-T10b (measure script, masks files, `-m`, test asserting both boxes, README). S2-T11a depends on it. S2-T10's acceptance records that it was judged on the verifier's box, which S2-T10b's test proves equals the measured one (no rebuild). S4-T22, Q19, A-17 and §9 (G6 row, partly limited line) read the measured box. |
 | MINOR 1: the S2-T11a scene-review regions row, the S2-T11b full-screen row and the S2 exit line are on title-bar screens but do not cite the mask | Accepted (both fixes) | Those three rows now cite "(tab-strip mask, §3, Q19)", and §3 says the per-row notes are reminders only and a row without one is not an exception. |
 | MINOR 2 (optional): the live active tab inside the box is checked only by visual review; add a `k-tab--active` assertion to the G6 live spec | Accepted | S2-T10b's acceptance adds it (project tab active and Home not on the project screen, the inverse on Home; stop if the class is absent). §3 and §5 name it. The visual review still checks the label, close glyph and underline on canvas and scene screens. |
+
+### Build amendment 3 (S2-T16 verifier FAIL, during S2; S2-T16 built as `16cc87b`)
+
+| Finding | Decision | Change in this plan |
+|---|---|---|
+| S2-T16 verifier (`docs/redesign/verification/S2-T16.md`, ruling 2): the live-seeded Script region is 6.34 % masked at the reference box `440,80,340,334` and 0.84 % at the live node's own box `840,349`. The excess is the live viewport's offset (app chrome plus the React Flow transform `matrix(1,0,0,1,220,305)`), not node content. S1-T04, `regions.sh` and `tests/visual/README.md` define one box for both images, no source defines an own-box crop, and no S2 task aligns the live viewport with the artboard. The S2-T04b verifier hit the same offset on the Shots regions | Accepted | §3 gains "Live node regions": on live-seeded runs, a region whose live element is inside `.react-flow__viewport` is cut from the live shot at the live box of the same selector and index. New task S2-T10c measures that box from the live DOM (`measure-regions.mjs --live`, `out/visual/<screen>.live.txt`, generated per run) and `regions.sh -l` reads it. Tests cover the measured box, the shifted crop, the moved content masks, the screen-fixed tab-strip mask, `size mismatch`, viewport scale, element counts, and that runs without `-l` are unchanged. Width and height still come from the reference. Content masks (Q16 glyphs, Duplicate) move with the node, and the tab-strip box stays in page coordinates. Each node's offset is recorded as a W8 check. S2-T14, S2-T15, S2-T16 and S2-T17 depend on S2-T10c. S2-T11a, S2-T18, S4-T13, S4-T14, the S2 exit line and S4-T22 cite the rule, and §5 and A-17 name it. In S4-T22 the live-seeded `canvas-full-pipeline` full-screen percent is now recorded only, because the reference has no app chrome; its live node regions carry the gate |
+| S2-T16 verifier ruling 1: Open was built as an excerpt/full toggle with `aria-expanded`. The only definition of Open was this plan's "opens the existing read-only script view", and no such view exists apart from the node's own preview | Accepted | S2-T16: Open is drawn and inert (no handler, no `aria-expanded`, no `open` prop). New §8.1 row U28 asks the owner what Open does. §9 W6 and the partly-limited line note it |
+| S2-T16 verifier ruling 1 (pre-approval excerpt) and fix 2: the pre-approval preview became a 7-line excerpt, which changed today's behavior. The row's "CSS module removed" conflicts with the 240 px cap in `ScriptNode.module.css` `.preview` | Accepted | Ruling: today's preview is kept before and after approval: the whole text in the bounded scroll box with `nodrag nowheel`. `ScriptNode.module.css` stays with only its `.preview { max-height: 240px; overflow: auto; }` rule, because `.k-doc` has `overflow:hidden` and no cap (`bundle.css:237`) and no bundle class gives a capped scroll box. `ScriptNodeView` takes an optional wrapper class, so the static fixture is unchanged. The bold upper-case runs are kept over the whole text (A-18). S2-T20 no longer removes this module. Unit tests cover a 30-line text in both states and the wrapper classes |
+| S2-T16 verifier fix 4: `docs/spec/13-ui.md:80` describes the toggle and the excerpt | Accepted | S2-T16's Docs line names what the row must say: the whole text in a 240 px scroll box in both states, read-only with the lock note, Open drawn and inert (U28), Duplicate not rendered until Q3. It must mention no excerpt and no toggle. The stale "Generate" action is dropped |
+| S2-T16 verifier ruling 3: the edit to `R/canvas/design/ScriptNodeView.tsx` outside the file list | Accepted in part (as the verifier ruled) | The file is now in S2-T16's Files, with `duplicate` (default true) and the preview wrapper class. The `open` prop and `aria-expanded` are removed with the toggle |
