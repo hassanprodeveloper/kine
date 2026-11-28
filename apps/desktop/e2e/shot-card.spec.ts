@@ -328,17 +328,26 @@ test('a card that turns ready under the resting pointer plays on the next pointe
   await setAttempt('generating');
   await expect(card).toHaveAttribute('data-state', 'generating');
 
-  // The pointer rests on the card while it is still generating: a real enter, but nothing can play yet.
-  const box = (await card.boundingBox())!;
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
-  await page.mouse.move(cx, cy);
-  await expect.poll(() => card.evaluate((e) => e.matches(':hover'))).toBe(true);
+  // The pointer rests on the card while it is still generating: a real enter, but nothing can play yet. The card is not at
+  // its final place when it first renders (flow `fitView` moves it ~20 ms later; measured: (305,85) -> (645,202)), so the
+  // pointer is re-aimed at the card's current centre on every poll until the card really is under it.
+  const centre = async (): Promise<{ x: number; y: number }> => {
+    const box = (await card.boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  await expect
+    .poll(async () => {
+      const { x, y } = await centre();
+      await page.mouse.move(x, y);
+      return card.evaluate((e) => e.matches(':hover'));
+    })
+    .toBe(true);
   await setAttempt('ready');
   await expect(card).toHaveAttribute('data-state', 'ready');
   await expect(card.locator('video')).toHaveCount(0);
 
   // Moving within the card (no leave, no enter) now starts the preview after the hover delay.
-  await page.mouse.move(cx + 4, cy + 4);
+  const now = await centre();
+  await page.mouse.move(now.x + 4, now.y + 4);
   await expect(card.locator('video')).toHaveCount(1, { timeout: 5_000 });
 });
