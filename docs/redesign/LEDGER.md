@@ -32,7 +32,8 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T01 | done | B1 | V1 PASS | 13c143c | 1 |
 | S2-T02 | done | B1 | V1 PASS | 3c0c9b9 | 1 |
 | S2-T03 | done | B1 | V1 PASS | 49144ba | 1 |
-| S2-T04a | building | B1 (worktree) | | | 1 |
+| S2-T03 fix | building (regression: `sheet-node.spec.ts` fails since 49144ba) | B2 (worktree) | | | 2 |
+| S2-T04a | verifying | B1 | V1 | 0e89f6c (wt) | 1 |
 | S1-T03 | done | B1 | V1 PASS | 47d8f74 | 1 |
 | S1-T04 | done | B1 | V1 PASS | 533ec39 | 1 |
 | S1-T02 | done | B2 | V1 PASS | 3881161 | 2 |
@@ -68,3 +69,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-28 **Owner consent:** "Yes run migration, we only have test data and it is useless." Applies to S2-T05 (project `0002`) and S5-T02 (project `0003`, app `0001`). The owner gate in the plan is satisfied for both.
 - 2026-11-28 S1 Traject log: entry `8ef0cf94-debe-4665-ac34-9a19bad76596` (not a duplicate).
 - 2026-11-28 S2-T03 verifier note: ruling Q-2-44 is not superseded (carried to S3 docs sync).
+- 2026-11-28 Regression found by the S2-T04a builder: `e2e/sheet-node.spec.ts` passed at the S1 gate and after S2-T02, but fails from S2-T03 (`49144ba`) on. The S2-T03 verifier ran `pnpm verify` but not e2e. S2-T03 is reopened as attempt 2 with a fix builder. From now on, every verifier brief for a task that touches node placement or the canvas also runs the full e2e suite.
