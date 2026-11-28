@@ -38,6 +38,7 @@ export default defineConfig({
     },
   },
   renderer: {
+    define: { __KINE_TEST_MODE__: JSON.stringify(testMode) },
     plugins: [react(), devCsp()],
   },
 });

@@ -1,0 +1,21 @@
+.input {
+  width: 100%;
+  height: var(--size-control);
+  padding: 0 var(--space-3);
+  background: var(--bg-input);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-14);
+  color: var(--text-primary);
+}
+
+.input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 var(--space-1) var(--accent-glow);
+}
+
+.input:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}

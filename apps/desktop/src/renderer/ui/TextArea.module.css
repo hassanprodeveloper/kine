@@ -1,0 +1,30 @@
+.textarea {
+  width: 100%;
+  padding: var(--space-3);
+  background: var(--bg-input);
+  border: var(--border-width) solid var(--border-subtle);
+  font-size: var(--font-size-14);
+  color: var(--text-primary);
+  resize: vertical;
+}
+
+.md {
+  min-height: var(--size-textarea-md);
+  border-radius: var(--radius-md);
+}
+
+.lg {
+  min-height: var(--size-textarea-lg);
+  border-radius: var(--radius-lg);
+}
+
+.textarea:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 var(--space-1) var(--accent-glow);
+}
+
+.textarea:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
