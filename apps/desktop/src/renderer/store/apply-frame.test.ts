@@ -55,6 +55,20 @@ describe('applyFrame', () => {
     expect(store.getState().app.llm).toEqual({ backend: 'claude-cli', installed: true });
   });
 
+  it('applies app-stream settings.updated changes onto app.settings (Q-1-95)', () => {
+    const store = createKineStore();
+    const settings = { projectsRoot: null, 'onboarding.completedAt': null, defaults: { videoModel: null, draft: false } } as never;
+    store.setState({ app: { ...store.getState().app, settings } });
+    applyFrame(store, frame([ev('settings.updated', 'settings', { changes: { projectsRoot: '/tmp/p', defaults: { videoModel: 'seedance-2.5', draft: true } } })]));
+    expect(store.getState().app.settings).toMatchObject({ projectsRoot: '/tmp/p', 'onboarding.completedAt': null, defaults: { videoModel: 'seedance-2.5', draft: true } });
+  });
+
+  it('ignores settings.updated before the app snapshot has loaded settings', () => {
+    const store = createKineStore();
+    applyFrame(store, frame([ev('settings.updated', 'settings', { changes: { projectsRoot: '/tmp/p' } })]));
+    expect(store.getState().app.settings).toBeNull();
+  });
+
   it('stream.reset clears that stream and drops its seq', () => {
     const store = createKineStore();
     applyFrame(store, frame([ev('node.upserted', 'n1', { x: 1 })], P));

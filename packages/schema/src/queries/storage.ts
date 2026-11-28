@@ -4,8 +4,9 @@ import { defineQuerySchemas } from "./map";
 
 /** Absolute path: a POSIX root or a Windows drive/UNC path (the schema package may not use node:path). */
 const ABSOLUTE = /^(\/|[A-Za-z]:[\\/]|\\\\)/;
+/** `path` omitted = measure the effective projects root (`settings.projectsRoot ?? paths.projectsRoot`, Q-1-101). */
 export const StorageFreeSpacePayloadSchema = z.strictObject({
-  path: z.string().min(1).regex(ABSOLUTE, "path must be absolute"),
+  path: z.string().min(1).regex(ABSOLUTE, "path must be absolute").optional(),
 });
 export const StorageFreeSpaceResultSchema = z.strictObject({ freeBytes: z.number().nonnegative() });
 

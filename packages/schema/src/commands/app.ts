@@ -41,6 +41,13 @@ export const SettingsUpdateResultSchema = z.strictObject({ settings: AppSettings
 export const OnboardingCompletePayloadSchema = z.strictObject({});
 export const OnboardingCompleteResultSchema = z.strictObject({ completedAt: z.number() });
 
+/**
+ * `app.pickDirectory` (Q-1-29, Q-1-31): the renderer cannot reach main, so the engine asks the host to open the native
+ * folder dialog (host RPC `dialog.openDirectory`). `path` is null when the user cancels.
+ */
+export const AppPickDirectoryPayloadSchema = z.strictObject({});
+export const AppPickDirectoryResultSchema = z.strictObject({ path: z.string().min(1).nullable() });
+
 declare module "./map" {
   interface CommandMap {
     "settings.update": {
@@ -51,10 +58,15 @@ declare module "./map" {
       payload: z.input<typeof OnboardingCompletePayloadSchema>;
       result: z.output<typeof OnboardingCompleteResultSchema>;
     };
+    "app.pickDirectory": {
+      payload: z.input<typeof AppPickDirectoryPayloadSchema>;
+      result: z.output<typeof AppPickDirectoryResultSchema>;
+    };
   }
 }
 
 defineCommandSchemas({
   "settings.update": { payload: SettingsUpdatePayloadSchema, result: SettingsUpdateResultSchema },
   "onboarding.complete": { payload: OnboardingCompletePayloadSchema, result: OnboardingCompleteResultSchema },
+  "app.pickDirectory": { payload: AppPickDirectoryPayloadSchema, result: AppPickDirectoryResultSchema },
 });
