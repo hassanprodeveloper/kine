@@ -1,0 +1,615 @@
+// Tracker module (Task 1.27, 07): schedules `waiting` attempts under the limiter, submits them (1.26), polls BytePlus
+// jobs adaptively, coalesces tracker writes (250 ms, one tx + one frame) and hands succeeded results to the downloader (1.28).
+// Coupling to other modules is by committed events (Q-1-40): this listens to `attempt.updated` `waiting`.
+import type { Dispatcher } from 'undici';
+import type { KineError } from '@kine/schema';
+import * as z from 'zod';
+import type { SettingsRepo } from '../app/settings';
+import type { Catalog } from '../catalog';
+import { transitionAttempt, type AttemptState } from '../domain/attempt';
+import { kineError } from '../errors';
+import type { Timers } from '../host/ports';
+import { defineModule } from '../modules';
+import type { OpenProject, ProjectService } from '../project/service';
+import type { ModelAdapter, ProviderStatus } from '../providers/types';
+import type { Downloader } from '../storage/download';
+import { backoffDelayMs } from './backoff';
+import { createDirtyFlusher, type DirtyFlusher } from './flusher';
+import { durationBucket, expectedSec, jitter, latencyKey, nextPollDelayMs, seedLatencySec, updateEwma } from './interval';
+import { createLimiter, manifestLimits, type ProviderLimits } from './limiter';
+import { createPoller, type PollEntry } from './poller';
+import { submitAttempt } from './submitter';
+
+declare module '../modules' {
+  interface EngineServices {
+    tracker: Tracker;
+  }
+}
+
+/** What the flusher applies for one attempt in a single transaction (07 §4). */
+interface Patch {
+  providerStatus?: string;
+  pollCount?: number;
+  nextPollAt?: number;
+  resultUrlExpiresAt?: number | null;
+  terminal?: boolean;
+  transition?: 'succeeded' | 'fail';
+  error?: KineError | null;
+  finishedAt?: number | null;
+  usage?: Record<string, number>;
+  nextRetryAt?: number | null;
+}
+
+export interface TrackerDeps {
+  now(): number;
+  random(): number;
+  timers: Timers;
+  projects: Pick<ProjectService, 'onOpened' | 'onClosed'>;
+  catalog: Pick<Catalog, 'get'>;
+  /** From `ctx.get('byteplusAdapters').for` (Q-1-100). */
+  adapterFor(modelId: string): ModelAdapter | undefined;
+  settings: Pick<SettingsRepo, 'get' | 'set'>;
+  downloader: Pick<Downloader, 'download'>;
+  limits?: ProviderLimits;
+  /** Test seam: HTTP dispatcher for result downloads. */
+  downloadDispatcher?: Dispatcher;
+  /** Diagnostics hook (the engine's `diagnose` pattern); receives the raw error, the tracker also keeps a scrubbed copy. */
+  onError?(where: string, e: unknown): void;
+}
+
+export interface TrackerStats {
+  queued: number;
+  /** Diagnostics seen (scrubbed, no URLs): count and the last `where: message`. */
+  errors: number;
+  lastError: string | undefined;
+  polling: number;
+  slotsInUse(slotKey: string): number;
+}
+
+export interface Tracker {
+  /** Starts tracking a project (also called for every project the service opens). */
+  attach(project: OpenProject): void;
+  detach(projectId: string): void;
+  /** Schedules a `waiting` attempt (normally triggered by its `attempt.updated` event). */
+  enqueue(projectId: string, attemptId: string): void;
+  /**
+   * Frees the limiter slot an attempt holds. `unknown` and thrown submits keep their slot (07 §5) until the
+   * reconciler or the user's confirm decides; 1.33 calls this then. Idempotent.
+   */
+  release(attemptId: string): void;
+  /** Offline / provider paused (07 §3): the wheel and the queue make no calls. */
+  pause(): void;
+  resume(): void;
+  stats(): TrackerStats;
+  stop(): void;
+}
+
+interface Queued {
+  attemptId: string;
+  modelId: string | null;
+  resolution: string;
+  createdAt: number;
+  notBefore: number;
+}
+
+interface ProjectTracker {
+  project: OpenProject;
+  flusher: DirtyFlusher<Patch>;
+  queue: Queued[];
+  /** Attempts this tracker owns right now: queued, submitting or on the wheel. */
+  known: Set<string>;
+  waits: Map<string, number>;
+  off: () => void;
+  closed: boolean;
+}
+
+interface JobMeta {
+  pt: ProjectTracker;
+  attemptId: string;
+  modelId: string;
+  resolution: string;
+  durationSec: number;
+  submittedAt: number;
+}
+
+interface AttemptRow {
+  id: string;
+  state: AttemptState;
+  pause_reason: string | null;
+  next_retry_at: number | null;
+  submitted_at: number | null;
+  take_created: number;
+  model_id: string | null;
+  request_json: string;
+}
+
+const ATTEMPT_SQL = `SELECT a.id, a.state, a.pause_reason, a.next_retry_at, a.submitted_at, t.created_at AS take_created, t.model_id, t.request_json
+  FROM attempt a JOIN take t ON t.id = a.take_id WHERE a.id = ?`;
+
+const RequestSchema = z.object({
+  durationSec: z.number(),
+  settings: z.object({ resolution: z.string() }).catchall(z.unknown()),
+  relPath: z.string().optional(),
+});
+interface RequestFacts {
+  resolution: string;
+  durationSec: number;
+  relPath: string | undefined;
+}
+
+/** The take's saved request (written by `card.generate`); `undefined` when it is not valid - never guessed. */
+function requestFacts(json: string): RequestFacts | undefined {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json);
+  } catch {
+    return undefined;
+  }
+  const r = RequestSchema.safeParse(raw);
+  return r.success ? { resolution: r.data.settings.resolution, durationSec: r.data.durationSec, relPath: r.data.relPath } : undefined;
+}
+
+/** Strips URLs: diagnostics never carry result or API URLs (07 §9 "URLs kept in memory only"). */
+const scrub = (e: unknown): string => (e instanceof Error ? e.message : String(e)).replace(/https?:\/\/\S+/gi, '<url>').slice(0, 300);
+
+export function createTracker(deps: TrackerDeps): Tracker {
+  const limits = deps.limits ?? manifestLimits;
+  const limiter = createLimiter({ now: deps.now });
+  const projects = new Map<string, ProjectTracker>();
+  const jobs = new Map<string, JobMeta>();
+  /** Slots held per attempt from acquire until terminal / release(): `unknown` and thrown submits keep theirs (07 §5). */
+  const holds = new Map<string, { pt: ProjectTracker; slotKey: string }>();
+  const diag: { errors: number; last: string | undefined } = { errors: 0, last: undefined };
+  const report = (where: string, e: unknown) => {
+    diag.errors++;
+    diag.last = `${where}: ${scrub(e)}`;
+    try {
+      deps.onError?.(where, e);
+    } catch {
+      // a diagnostics hook must never break the tracker
+    }
+  };
+  const releaseHold = (attemptId: string) => {
+    const h = holds.get(attemptId);
+    if (h === undefined) return;
+    holds.delete(attemptId);
+    limiter.release(h.slotKey);
+    schedulePump();
+  };
+  let paused = false;
+  let pumpQueued = false;
+  let pumpTimer: unknown;
+  let pumpTimerArmed = false;
+
+  const errorFor = (modelId: string, code: 'provider_error' | 'timeout', message: string): KineError =>
+    kineError(code, message, { retryable: false, scope: 'card', provider: deps.catalog.get(modelId)?.provider ?? 'byteplus', at: deps.now() }).kine;
+
+  // ------------------------------------------------------------------------------------------------ flusher apply
+  function applyBatch(project: OpenProject, batch: ReadonlyMap<string, Patch>): void {
+    project.tx((tx) => {
+      for (const [attemptId, p] of batch) {
+        const sets: string[] = [];
+        const args: unknown[] = [];
+        const add = (col: string, v: unknown) => {
+          sets.push(`${col} = ?`);
+          args.push(v);
+        };
+        if (p.providerStatus !== undefined) add('provider_status', p.providerStatus);
+        if (p.pollCount !== undefined) add('poll_count', p.pollCount);
+        if (p.nextPollAt !== undefined) add('next_poll_at', p.nextPollAt);
+        if (p.resultUrlExpiresAt !== undefined) add('result_url_expires_at', p.resultUrlExpiresAt);
+        if (p.terminal !== undefined) add('terminal', p.terminal ? 1 : 0);
+        if (sets.length > 0) tx.sqlite.prepare(`UPDATE job SET ${sets.join(', ')} WHERE attempt_id = ?`).run(...args, attemptId);
+
+        if (p.nextRetryAt !== undefined) {
+          tx.sqlite.prepare('UPDATE attempt SET next_retry_at = ? WHERE id = ?').run(p.nextRetryAt, attemptId);
+          project.events.emit([{ type: 'attempt.updated', entityId: attemptId, data: { next_retry_at: p.nextRetryAt } }]);
+        }
+        if (p.transition !== undefined) {
+          const row = tx.sqlite.prepare('SELECT state, take_id FROM attempt WHERE id = ?').get(attemptId) as { state: AttemptState; take_id: string } | undefined;
+          if (row === undefined) continue;
+          const next = transitionAttempt(row.state, { type: p.transition });
+          if (next === null) {
+            report('transition', kineError('internal', `attempt ${attemptId}: ${p.transition} not allowed from ${row.state}`));
+            continue;
+          }
+          const finished = next.state === 'downloading' ? null : (p.finishedAt ?? deps.now());
+          tx.sqlite
+            .prepare('UPDATE attempt SET state = ?, pause_reason = NULL, error_json = ?, finished_at = ? WHERE id = ?')
+            .run(next.state, p.error ? JSON.stringify(p.error) : null, finished, attemptId);
+          tx.sqlite
+            .prepare('UPDATE take SET status = ?, finished_at = ?, usage_json = COALESCE(?, usage_json) WHERE id = ?')
+            .run(next.state, finished, p.usage ? JSON.stringify(p.usage) : null, row.take_id);
+          project.events.emit([
+            { type: 'attempt.updated', entityId: attemptId, data: { state: next.state, pause_reason: null, error: p.error ?? null, finished_at: finished } },
+            { type: 'take.upserted', entityId: row.take_id, data: { status: next.state, finished_at: finished, ...(p.usage ? { usage: p.usage } : {}) } },
+          ]);
+        }
+      }
+    });
+  }
+
+  // ------------------------------------------------------------------------------------------------ scheduling
+  const schedulePump = () => {
+    if (pumpQueued) return;
+    pumpQueued = true;
+    void Promise.resolve().then(() => {
+      pumpQueued = false;
+      pump();
+    });
+  };
+
+  function pump(): void {
+    if (paused) return;
+    if (pumpTimerArmed) {
+      deps.timers.clearTimeout(pumpTimer);
+      pumpTimerArmed = false;
+    }
+    const t = deps.now();
+    let wake = Number.POSITIVE_INFINITY;
+    for (const pt of projects.values()) {
+      for (const q of [...pt.queue]) {
+        if (q.notBefore > t) {
+          wake = Math.min(wake, q.notBefore);
+          continue;
+        }
+        const manifest = q.modelId !== null ? deps.catalog.get(q.modelId) : undefined;
+        // An unknown model has no limits; the submitter fails it with `model_unavailable`.
+        const spec = manifest !== undefined ? limits(manifest, q.resolution) : undefined;
+        if (spec !== undefined) {
+          const got = limiter.tryAcquire(spec);
+          if (!got.ok) {
+            if (got.reason === 'rpm') wake = Math.min(wake, t + got.retryInMs);
+            continue;
+          }
+          holds.set(q.attemptId, { pt, slotKey: spec.slotKey });
+        }
+        pt.queue.splice(pt.queue.indexOf(q), 1);
+        void run(pt, q);
+      }
+    }
+    if (Number.isFinite(wake)) {
+      pumpTimerArmed = true;
+      pumpTimer = deps.timers.setTimeout(() => {
+        pumpTimerArmed = false;
+        pump();
+      }, Math.max(0, wake - t));
+    }
+  }
+
+  async function run(pt: ProjectTracker, q: Queued): Promise<void> {
+    let outcome;
+    try {
+      outcome = await submitAttempt({ project: pt.project, adapterFor: deps.adapterFor, now: deps.now }, q.attemptId);
+    } catch (e) {
+      // DL-29: a create is never retried; the slot stays held until the reconciler / user resolves it (Q-1-107).
+      report('submit', e);
+      pt.known.delete(q.attemptId);
+      return;
+    }
+    if (outcome.state === 'generating') {
+      pt.waits.delete(q.attemptId);
+      if (pt.closed || !trackJob(pt, q.attemptId)) {
+        pt.known.delete(q.attemptId);
+        releaseHold(q.attemptId);
+      }
+      return;
+    }
+    if (outcome.state === 'unknown') {
+      pt.known.delete(q.attemptId); // slot kept: the reconciler (1.33) calls release() when it resolves
+      return;
+    }
+    releaseHold(q.attemptId); // waiting / failed: nothing is running at the provider
+    if (outcome.state === 'waiting' && !pt.closed) {
+      // 429 / not sent: jittered backoff, Retry-After wins when larger (07 §7); rate limits are never given up on.
+      const n = pt.waits.get(q.attemptId) ?? 0;
+      pt.waits.set(q.attemptId, n + 1);
+      const retryAfterMs = outcome.nextRetryAt !== undefined ? Math.max(0, outcome.nextRetryAt - deps.now()) : undefined;
+      const notBefore = deps.now() + backoffDelayMs({ n, random: deps.random, ...(retryAfterMs !== undefined ? { retryAfterMs } : {}) });
+      pt.flusher.patch(q.attemptId, { nextRetryAt: notBefore });
+      pt.queue.push({ ...q, notBefore });
+      schedulePump();
+      return;
+    }
+    pt.known.delete(q.attemptId);
+  }
+
+  function enqueue(pt: ProjectTracker, attemptId: string): void {
+    if (pt.closed || pt.known.has(attemptId)) return;
+    const row = pt.project.db.sqlite.prepare(ATTEMPT_SQL).get(attemptId) as AttemptRow | undefined;
+    if (row === undefined || row.state !== 'waiting' || row.pause_reason !== null) return;
+    const facts = requestFacts(row.request_json);
+    if (facts === undefined) {
+      report('enqueue', kineError('invalid_request', `take of attempt ${attemptId} has no valid saved request`));
+      return;
+    }
+    const q: Queued = { attemptId, modelId: row.model_id, resolution: facts.resolution, createdAt: row.take_created, notBefore: row.next_retry_at ?? 0 };
+    // FIFO by take created_at (3.08 replaces this ordering with script order).
+    let i = pt.queue.length;
+    while (i > 0 && pt.queue[i - 1]!.createdAt > q.createdAt) i--;
+    pt.queue.splice(i, 0, q);
+    pt.known.add(attemptId);
+    schedulePump();
+  }
+
+  // ------------------------------------------------------------------------------------------------ polling
+  const poller = createPoller({
+    now: deps.now,
+    random: deps.random,
+    timers: deps.timers,
+    adapterFor: deps.adapterFor,
+    onError: (e) => report('poller', e),
+    onPoll(entry, status) {
+      const meta = jobs.get(entry.key);
+      meta?.pt.flusher.patch(meta.attemptId, { providerStatus: status.raw, pollCount: entry.pollCount, nextPollAt: entry.nextPollAt });
+    },
+    onTerminal(entry, status) {
+      const meta = jobs.get(entry.key);
+      if (meta === undefined) return;
+      jobs.delete(entry.key);
+      try {
+        if (status.state === 'succeeded') succeed(meta, entry, status);
+        else fail(meta, status.raw, failureOf(meta.modelId, status));
+      } catch (e) {
+        report('terminal', e);
+      }
+    },
+    onTimeout(entry) {
+      const meta = jobs.get(entry.key);
+      if (meta === undefined) return;
+      jobs.delete(entry.key);
+      fail(meta, 'timeout', errorFor(meta.modelId, 'timeout', 'The provider did not finish before the execution limit'));
+    },
+    onFatal(entry) {
+      // Only a 404 on a single GET reaches here (Q-1-107): the provider no longer has the task.
+      const meta = jobs.get(entry.key);
+      if (meta === undefined) return;
+      jobs.delete(entry.key);
+      fail(meta, 'not_found', errorFor(meta.modelId, 'provider_error', 'The provider no longer has this task'));
+    },
+  });
+
+  /** failed -> the provider's mapped error; expired / cancelled -> `provider_error`, never auto-retried (05:93). */
+  function failureOf(modelId: string, s: ProviderStatus): KineError {
+    if (s.state === 'failed') return s.error ?? errorFor(modelId, 'provider_error', 'The provider reported the task as failed');
+    if (s.state === 'expired') return errorFor(modelId, 'provider_error', 'The provider reports this task as expired');
+    return errorFor(modelId, 'provider_error', 'The provider cancelled this task');
+  }
+
+  function finish(meta: JobMeta): void {
+    releaseHold(meta.attemptId);
+    meta.pt.known.delete(meta.attemptId);
+  }
+
+  function fail(meta: JobMeta, providerStatus: string, error: KineError): void {
+    finish(meta);
+    if (meta.pt.closed) return;
+    meta.pt.flusher.patch(meta.attemptId, { providerStatus, terminal: true, transition: 'fail', error, finishedAt: deps.now() });
+  }
+
+  function succeed(meta: JobMeta, entry: PollEntry, status: ProviderStatus): void {
+    finish(meta);
+    const { pt } = meta;
+    if (pt.closed) return;
+    const adapter = deps.adapterFor(meta.modelId);
+    const result = adapter?.extractResult(status);
+    const url = result?.outputs.find((o) => o.url !== undefined)?.url;
+    if (result === undefined || url === undefined) {
+      pt.flusher.patch(meta.attemptId, { providerStatus: status.raw, terminal: true, transition: 'fail', error: errorFor(meta.modelId, 'provider_error', 'The provider returned no result file'), finishedAt: deps.now() });
+      return;
+    }
+    recordLatency(meta);
+    pt.flusher.patch(meta.attemptId, {
+      providerStatus: status.raw,
+      pollCount: entry.pollCount,
+      terminal: true,
+      transition: 'succeeded',
+      error: null,
+      resultUrlExpiresAt: result.urlExpiresAt ?? null,
+      ...(result.usage !== undefined ? { usage: result.usage } : {}),
+    });
+    pt.flusher.flush(); // the downloader needs the attempt in `downloading` before it starts
+    if (pt.flusher.pending() > 0) return; // the write failed and is being retried; the download is picked up on resume
+    const row = pt.project.db.sqlite.prepare(ATTEMPT_SQL).get(meta.attemptId) as AttemptRow | undefined;
+    const relPath = row !== undefined ? requestFacts(row.request_json)?.relPath : undefined;
+    if (relPath === undefined) {
+      report('download', kineError('internal', `take of attempt ${meta.attemptId} has no relPath`));
+      return;
+    }
+    deps.downloader
+      .download(
+        { project: pt.project, now: deps.now, ...(deps.downloadDispatcher ? { dispatcher: deps.downloadDispatcher } : {}), refreshUrl: (id) => refreshUrl(pt, meta.modelId, id) },
+        { attemptId: meta.attemptId, url, relPath, role: 'take', ...(result.urlExpiresAt !== undefined ? { urlExpiresAt: result.urlExpiresAt } : {}) },
+      )
+      .catch((e: unknown) => report('download', e));
+  }
+
+  /** Q-1-94: re-GET the task for a fresh `content.video_url`; `'expired'` when the provider no longer has the result. */
+  async function refreshUrl(pt: ProjectTracker, modelId: string, attemptId: string): Promise<string | 'expired' | undefined> {
+    const job = pt.project.db.sqlite.prepare('SELECT provider_job_id FROM job WHERE attempt_id = ?').get(attemptId) as { provider_job_id: string | null } | undefined;
+    const adapter = deps.adapterFor(modelId);
+    if (job?.provider_job_id == null || adapter === undefined) return undefined;
+    const status = (await adapter.getStatus([job.provider_job_id])).get(job.provider_job_id);
+    if (status === undefined) return undefined;
+    if (status.state === 'expired') return 'expired';
+    if (status.state !== 'succeeded') return undefined;
+    return adapter.extractResult(status).outputs.find((o) => o.url !== undefined)?.url;
+  }
+
+  /** EWMA alpha 0.3 of observed `submitted_at -> succeeded`, in `settings['tracker.latencyEwma']` (Q-1-18). */
+  function recordLatency(meta: JobMeta): void {
+    const manifest = deps.catalog.get(meta.modelId);
+    if (manifest === undefined) return;
+    const key = latencyKey(meta.modelId, meta.resolution, durationBucket(meta.durationSec));
+    const stored = deps.settings.get('tracker.latencyEwma');
+    const prev = stored[key] ?? seedLatencySec(manifest, meta.resolution, meta.durationSec);
+    deps.settings.set('tracker.latencyEwma', { ...stored, [key]: updateEwma(prev, (deps.now() - meta.submittedAt) / 1000) });
+  }
+
+  /** Puts a `generating` job on the wheel. Returns false when its row is incomplete. */
+  function trackJob(pt: ProjectTracker, attemptId: string, resumed = false): boolean {
+    const row = pt.project.db.sqlite
+      .prepare(
+        `SELECT a.submitted_at, j.provider_job_id, j.provider_expires_at, j.model_id, j.next_poll_at, t.request_json
+         FROM attempt a JOIN job j ON j.attempt_id = a.id JOIN take t ON t.id = a.take_id WHERE a.id = ?`,
+      )
+      .get(attemptId) as { submitted_at: number | null; provider_job_id: string | null; provider_expires_at: number | null; model_id: string; next_poll_at: number | null; request_json: string } | undefined;
+    const manifest = row !== undefined ? deps.catalog.get(row.model_id) : undefined;
+    if (row === undefined || row.provider_job_id === null || row.submitted_at === null || manifest === undefined) return false;
+    const facts = requestFacts(row.request_json);
+    if (facts === undefined) {
+      report('track', kineError('invalid_request', `take of attempt ${attemptId} has no valid saved request`));
+      return false;
+    }
+    const { resolution, durationSec } = facts;
+    const expectedMs = expectedSec(manifest, deps.settings.get('tracker.latencyEwma'), resolution, durationSec) * 1000;
+    const t = deps.now();
+    const key = `${pt.project.id}:${attemptId}`;
+    const first = t + jitter(nextPollDelayMs({ elapsedMs: t - row.submitted_at, expectedMs, queued: false }), deps.random);
+    jobs.set(key, { pt, attemptId, modelId: row.model_id, resolution, durationSec, submittedAt: row.submitted_at });
+    poller.add({
+      key,
+      modelId: row.model_id,
+      providerJobId: row.provider_job_id,
+      submittedAt: row.submitted_at,
+      expectedMs,
+      ...(row.provider_expires_at !== null ? { expiresAt: row.provider_expires_at } : {}),
+      nextPollAt: resumed ? t : first,
+      pollCount: 0,
+      failures: 0,
+      queued: false,
+    });
+    return true;
+  }
+
+  // ------------------------------------------------------------------------------------------------ projects
+  function attach(project: OpenProject): void {
+    if (projects.has(project.id) || project.readOnly) return;
+    const flusher = createDirtyFlusher<Patch>({ timers: deps.timers, apply: (batch) => applyBatch(project, batch), onError: (e) => report('flush', e) });
+    const pt: ProjectTracker = {
+      project,
+      flusher,
+      queue: [],
+      known: new Set(),
+      waits: new Map(),
+      off: project.events.on('attempt.updated', (e) => {
+        if (e.data.state === 'waiting') enqueue(pt, e.entityId);
+      }),
+      closed: false,
+    };
+    projects.set(project.id, pt);
+
+    // Resume (07 §11): waiting attempts are scheduled; generating jobs go back on the wheel, due now.
+    const sqlite = project.db.sqlite;
+    try {
+      for (const r of sqlite.prepare("SELECT id FROM attempt WHERE state = 'waiting' ORDER BY created_at").all() as { id: string }[]) enqueue(pt, r.id);
+    } catch (e) {
+      report('resume.waiting', e);
+    }
+    let live: { id: string; model_id: string }[] = [];
+    try {
+      live = sqlite
+        .prepare("SELECT a.id, j.model_id FROM attempt a JOIN job j ON j.attempt_id = a.id WHERE a.state = 'generating' AND j.terminal = 0 AND j.provider_job_id IS NOT NULL")
+        .all() as { id: string; model_id: string }[];
+    } catch (e) {
+      report('resume.generating', e);
+    }
+    for (const r of live) {
+      try {
+        const take = sqlite.prepare('SELECT request_json FROM take WHERE id = (SELECT take_id FROM attempt WHERE id = ?)').get(r.id) as { request_json: string } | undefined;
+        const facts = take !== undefined ? requestFacts(take.request_json) : undefined;
+        const manifest = deps.catalog.get(r.model_id);
+        if (facts === undefined) {
+          report('resume', kineError('invalid_request', `take of attempt ${r.id} has no valid saved request`));
+          continue;
+        }
+        const spec = manifest !== undefined ? limits(manifest, facts.resolution) : undefined;
+        if (spec !== undefined) {
+          limiter.hold(spec.slotKey);
+          holds.set(r.id, { pt, slotKey: spec.slotKey });
+        }
+        pt.known.add(r.id);
+        if (!trackJob(pt, r.id, true)) {
+          pt.known.delete(r.id);
+          releaseHold(r.id);
+        }
+      } catch (e) {
+        report('resume', e);
+      }
+    }
+  }
+
+  function detach(projectId: string): void {
+    const pt = projects.get(projectId);
+    if (pt === undefined) return;
+    pt.closed = true;
+    pt.off();
+    pt.flusher.dispose();
+    poller.removeWhere((e) => e.key.startsWith(`${projectId}:`));
+    for (const [k, m] of jobs) if (m.pt === pt) jobs.delete(k);
+    for (const [id, h] of [...holds]) if (h.pt === pt) releaseHold(id);
+    projects.delete(projectId);
+    schedulePump();
+  }
+
+  deps.projects.onOpened(attach);
+  deps.projects.onClosed(detach);
+
+  return {
+    attach,
+    detach,
+    enqueue(projectId, attemptId) {
+      const pt = projects.get(projectId);
+      if (pt !== undefined) enqueue(pt, attemptId);
+    },
+    release: releaseHold,
+    pause() {
+      paused = true;
+      poller.pause();
+      if (pumpTimerArmed) deps.timers.clearTimeout(pumpTimer);
+      pumpTimerArmed = false;
+    },
+    resume() {
+      paused = false;
+      poller.resume();
+      schedulePump();
+    },
+    stats: () => ({
+      queued: [...projects.values()].reduce((n, pt) => n + pt.queue.length, 0),
+      errors: diag.errors,
+      lastError: diag.last,
+      polling: poller.size(),
+      slotsInUse: (k) => limiter.inUse(k),
+    }),
+    stop() {
+      for (const id of [...projects.keys()]) detach(id);
+      poller.stop();
+      if (pumpTimerArmed) deps.timers.clearTimeout(pumpTimer);
+      pumpTimerArmed = false;
+    },
+  };
+}
+
+export const trackerModule = defineModule({
+  id: 'tracker',
+  dependsOn: ['project', 'app-db', 'catalog', 'byteplus', 'downloader'],
+  init(ctx) {
+    const adapters = ctx.get('byteplusAdapters');
+    const tracker = createTracker({
+      now: () => ctx.now(),
+      random: Math.random,
+      timers: ctx.host.timers,
+      projects: ctx.get('projects'),
+      catalog: ctx.get('catalog'),
+      adapterFor: (id) => adapters.for(id),
+      settings: ctx.get('settings'),
+      downloader: ctx.get('downloader'),
+    });
+    ctx.provide('tracker', tracker);
+  },
+  stop(ctx) {
+    if (ctx.has('tracker')) ctx.get('tracker').stop();
+  },
+});
+
+export default trackerModule;
