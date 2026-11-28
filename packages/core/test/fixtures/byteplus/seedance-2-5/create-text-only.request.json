@@ -1,0 +1,21 @@
+{
+  "source": "docs, UNVERIFIED",
+  "scenario": "create-text-only.request",
+  "recordedAt": "2026-11-28",
+  "note": "Production-observed (Q-1-52): the endpoint, the content item shape, `omni_reference_task_type` only with references and the duration -1 sentinel. Every other param (resolution, ratio, duration value, generate_audio, watermark, return_last_frame, execution_expires_after) is docs-only, UNVERIFIED until PRE-RELEASE-S1 (06 §3.1). seed is never sent; draft and output_format are omitted at their defaults.",
+  "request": {
+    "method": "POST",
+    "path": "/contents/generations/tasks",
+    "body": {
+      "model": "dreamina-seedance-2-5-260628",
+      "content": [{ "type": "text", "text": "A fox runs across a rooftop at dusk" }],
+      "resolution": "720p",
+      "ratio": "16:9",
+      "duration": 5,
+      "generate_audio": true,
+      "return_last_frame": true,
+      "watermark": false,
+      "execution_expires_after": 172800
+    }
+  }
+}

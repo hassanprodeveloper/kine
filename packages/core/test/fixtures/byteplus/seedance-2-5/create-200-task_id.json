@@ -1,0 +1,7 @@
+{
+  "source": "production-observed 2026-11-28",
+  "scenario": "create-200-task_id",
+  "recordedAt": "2026-11-28",
+  "note": "`id ?? task_id` (Q-1-52); the value is synthetic",
+  "response": { "status": 200, "body": { "task_id": "cgt-20261128-placeholder-2" } }
+}

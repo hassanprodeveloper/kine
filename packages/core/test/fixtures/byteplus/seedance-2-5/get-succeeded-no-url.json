@@ -1,0 +1,7 @@
+{
+  "source": "production-observed 2026-11-28",
+  "scenario": "get-succeeded-no-url",
+  "recordedAt": "2026-11-28",
+  "note": "a success without content.video_url is kept as still processing (Q-1-52); body synthetic",
+  "response": { "status": 200, "body": { "id": "cgt-20261128-placeholder-1", "status": "succeeded", "content": {} } }
+}

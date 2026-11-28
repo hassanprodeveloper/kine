@@ -1,0 +1,7 @@
+{
+  "source": "docs, UNVERIFIED",
+  "scenario": "create-200-no-id",
+  "recordedAt": "2026-11-28",
+  "note": "synthetic body: a 2xx carrying neither `id` nor `task_id` (DL-29: unknown, never retried)",
+  "response": { "status": 200, "body": { "model": "placeholder" } }
+}

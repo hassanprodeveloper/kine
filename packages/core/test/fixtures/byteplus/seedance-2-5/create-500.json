@@ -1,0 +1,7 @@
+{
+  "source": "docs, UNVERIFIED",
+  "scenario": "create-500",
+  "recordedAt": "2026-11-28",
+  "note": "synthetic 5xx; any 5xx on a create is `unknown` submit_unconfirmed (DL-29)",
+  "response": { "status": 500, "body": { "error": { "code": "InternalServiceError", "message": "internal error" }, "request_id": "placeholder-req-1" } }
+}

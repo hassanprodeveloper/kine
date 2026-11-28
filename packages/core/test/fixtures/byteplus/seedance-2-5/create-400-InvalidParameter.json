@@ -1,0 +1,8 @@
+{
+  "source": "production-observed 2026-11-28",
+  "scenario": "create-400-InvalidParameter",
+  "recordedAt": "2026-11-28",
+  "note": "code production-observed; status and message synthetic",
+  "response": { "status": 400, "body": { "error": { "code": "InvalidParameter", "message": "The parameter `duration` is invalid." }, "request_id": "placeholder-req-2" } },
+  "expect": { "code": "invalid_request" }
+}

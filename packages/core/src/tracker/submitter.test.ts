@@ -1,0 +1,271 @@
+// submitAttempt (Task 1.26): job saved with idem_key before HTTP, DL-29 create classification, never auto-retried.
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { errors, MockAgent } from 'undici';
+import { ulid } from 'ulid';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { LOCAL_DESKTOP_CLIENT_ID, type Envelope, type Event } from '@kine/schema';
+import appDbModule from '../app/app-db.module';
+import catalogModule from '../catalog.module';
+import { createEngine, type Engine } from '../engine';
+import { KineErrorException } from '../errors';
+import type { HostPorts, SecretStore, Timers, Transport } from '../host/ports';
+import { defineModule } from '../modules';
+import projectModule from '../project/project.module';
+import type { OpenProject, ProjectService } from '../project/service';
+import { createBytePlusClient } from '../providers/byteplus/client';
+import { manifest } from '../providers/byteplus/models/seedance-2-5';
+import { createSeedanceAdapter } from '../providers/byteplus/seedance';
+import { submitAttempt, type SubmitContext } from './submitter';
+
+type Result = Extract<Envelope, { kind: 'result' }>;
+const migrations = resolve(__dirname, '../../../../migrations');
+const NOW = 7000;
+const CREATE = { path: '/api/v3/contents/generations/tasks', method: 'POST' as const };
+let dir: string;
+const engines: Engine[] = [];
+beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'kine-sub-'))));
+afterEach(async () => {
+  for (const e of engines.splice(0)) await e.stop();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+interface Rig {
+  open: OpenProject;
+  attemptId: string;
+  takeId: string;
+  pool: ReturnType<MockAgent['get']>;
+  ctx: SubmitContext;
+  events: Event[];
+  rows(sql: string, ...a: unknown[]): Record<string, unknown>[];
+}
+
+async function boot(opts: { key?: string | null; settings?: object } = {}): Promise<Rig> {
+  const listeners = new Set<(m: unknown) => void>();
+  const sent: Envelope[] = [];
+  const transport: Transport = { onMessage: (cb) => (listeners.add(cb), () => listeners.delete(cb)), post: (m) => void sent.push(m as Envelope), onReset: () => () => undefined };
+  const timers: Timers = { setTimeout: () => ({}), clearTimeout: () => undefined };
+  const host = { process: { spawn: () => Promise.reject(new Error('no')) }, clock: { now: () => 5000 }, timers, transport } as unknown as HostPorts;
+  let projects!: ProjectService;
+  const probe = defineModule({ id: 'probe', dependsOn: ['project'], init: (c) => void (projects = c.get('projects')) });
+  const engine = await createEngine({
+    paths: { userData: join(dir, 'ud'), projectsRoot: join(dir, 'projects'), resources: dir, temp: dir, migrations },
+    host,
+    boot: { devFlags: [], testMode: true },
+    modules: [appDbModule, catalogModule, projectModule, probe],
+  });
+  engines.push(engine);
+  const call = async (type: string, payload: unknown, stream: string): Promise<Result> => {
+    const id = ulid();
+    listeners.forEach((cb) => cb({ kind: 'command', id, clientId: LOCAL_DESKTOP_CLIENT_ID, stream, type, payload, sentAt: 1 }));
+    for (let i = 0; i < 100; i++) {
+      const r = sent.find((m): m is Result => m.kind === 'result' && m.id === id);
+      if (r) return r;
+      await new Promise((res) => setTimeout(res, 2));
+    }
+    throw new Error(`no result for ${type}`);
+  };
+  const created = ((await call('project.create', { name: 'Sub' }, 'app')) as Extract<Result, { ok: true }>).data as { id: string };
+  await call('project.open', { id: created.id }, 'app');
+  const open = projects.current(created.id)!;
+  const ids = { cardId: ulid(), shotId: ulid() };
+  open.tx((tx) => {
+    tx.sqlite.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n1','shot','scene:s1','shot:x','ready','none',1,1)").run();
+    tx.sqlite.prepare("INSERT INTO scene (id,order_key,folder_name) VALUES ('s1','a','S012_rooftop')").run();
+    tx.sqlite
+      .prepare('INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,model_id,settings_json,spec_json,prompt_override) VALUES (?,?,?,?,?,?,?,?,?)')
+      .run(ids.shotId, 's1', 'a', 'SH03', 5, 'seedance-2.5', JSON.stringify(opts.settings ?? {}), '{}', 'A fox runs across a rooftop at dusk');
+    tx.sqlite.prepare("INSERT INTO card (id,node_id,kind,shot_id) VALUES (?,'n1','shot_video',?)").run(ids.cardId, ids.shotId);
+  });
+  const gen = (await call('card.generate', { cardId: ids.cardId }, `project:${created.id}`)) as Extract<Result, { ok: true }>;
+  expect(gen.ok).toBe(true);
+  const rows = (sql: string, ...a: unknown[]) => open.db.sqlite.prepare(sql).all(...a) as Record<string, unknown>[];
+  const agent = new MockAgent();
+  agent.disableNetConnect();
+  const secrets: SecretStore = { get: async () => (opts.key === undefined ? 'placeholder-key' : opts.key) };
+  const adapter = createSeedanceAdapter(manifest, createBytePlusClient({ secrets, dispatcher: agent }), { now: () => NOW, secrets });
+  const events: Event[] = [];
+  open.events.on('attempt.updated', (e) => void events.push(e));
+  return {
+    open,
+    attemptId: rows('SELECT id FROM attempt')[0]!.id as string,
+    takeId: rows('SELECT id FROM take')[0]!.id as string,
+    pool: agent.get('https://ark.ap-southeast.bytepluses.com'),
+    ctx: { project: open, adapterFor: (id) => (id === manifest.id ? adapter : undefined), now: () => NOW },
+    events,
+    rows,
+  };
+}
+
+const ok200 = { id: 'cgt-placeholder-1' };
+
+describe('submitAttempt', () => {
+  it('saves the job (idem_key ULID, submit_started_at) with attempt submitting BEFORE the HTTP call; 2xx id -> generating', async () => {
+    const r = await boot();
+    let atRequest: { job: Record<string, unknown>[]; attempt: string; take: string; body: unknown } | undefined;
+    r.pool.intercept(CREATE).reply(200, (o) => {
+      atRequest = {
+        job: r.rows('SELECT * FROM job'),
+        attempt: r.rows('SELECT state FROM attempt')[0]!.state as string,
+        take: r.rows('SELECT status FROM take')[0]!.status as string,
+        body: JSON.parse(String(o.body)),
+      };
+      return ok200;
+    });
+    const out = await submitAttempt(r.ctx, r.attemptId);
+    expect(out).toMatchObject({ state: 'generating', providerJobId: 'cgt-placeholder-1' });
+
+    expect(atRequest!.attempt).toBe('submitting');
+    expect(atRequest!.take).toBe('submitting');
+    expect(atRequest!.job).toHaveLength(1);
+    expect(atRequest!.job[0]).toMatchObject({ attempt_id: r.attemptId, provider: 'byteplus', model_id: 'seedance-2.5', mode: 'async', provider_job_id: null, submit_started_at: NOW, terminal: 0 });
+    expect(atRequest!.job[0]!.idem_key).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+    expect(atRequest!.body).toEqual({
+      model: 'dreamina-seedance-2-5-260628',
+      content: [{ type: 'text', text: 'A fox runs across a rooftop at dusk' }],
+      resolution: '720p',
+      ratio: '16:9',
+      duration: 5,
+      generate_audio: true,
+      return_last_frame: true,
+      watermark: false,
+      execution_expires_after: 172800,
+    });
+
+    expect(r.rows('SELECT * FROM job')[0]).toMatchObject({ provider_job_id: 'cgt-placeholder-1', provider_expires_at: NOW + 172_800_000, terminal: 0 });
+    expect(r.rows('SELECT * FROM attempt')[0]).toMatchObject({ state: 'generating', submitted_at: NOW, error_json: null });
+    expect(r.rows('SELECT status FROM take')[0]!.status).toBe('generating');
+    expect(r.events.map((e) => (e.data as { state?: string }).state)).toEqual(['submitting', 'generating']);
+  });
+
+  it('connect error (before send) -> waiting, job removed so the attempt can submit again', async () => {
+    const r = await boot();
+    r.pool.intercept(CREATE).replyWithError(Object.assign(new Error('refused'), { code: 'ECONNREFUSED' }));
+    const out = await submitAttempt(r.ctx, r.attemptId);
+    expect(out.state).toBe('waiting');
+    expect(r.rows('SELECT * FROM job')).toEqual([]);
+    expect(r.rows('SELECT state, error_json FROM attempt')[0]).toEqual({ state: 'waiting', error_json: null });
+    expect(r.rows('SELECT status FROM take')[0]!.status).toBe('waiting');
+    // and a second submit works with a fresh idem_key
+    r.pool.intercept(CREATE).reply(200, ok200);
+    expect((await submitAttempt(r.ctx, r.attemptId)).state).toBe('generating');
+  });
+
+  it('socket reset after the request was written -> unknown submit_unconfirmed, job kept without provider id', async () => {
+    const r = await boot();
+    r.pool.intercept(CREATE).replyWithError(new errors.SocketError('other side closed'));
+    const out = await submitAttempt(r.ctx, r.attemptId);
+    expect(out).toMatchObject({ state: 'unknown', error: { code: 'submit_unconfirmed', retryable: false } });
+    expect(r.rows('SELECT provider_job_id, terminal FROM job')).toEqual([{ provider_job_id: null, terminal: 0 }]);
+    const a = r.rows('SELECT state, error_json, finished_at FROM attempt')[0]!;
+    expect(a.state).toBe('unknown');
+    expect(JSON.parse(a.error_json as string)).toMatchObject({ code: 'submit_unconfirmed' });
+    expect(a.finished_at).toBeNull();
+    expect(r.rows('SELECT status FROM take')[0]!.status).toBe('unknown');
+  });
+
+  it('header timeout after send -> unknown, not waiting', async () => {
+    const r = await boot();
+    r.pool.intercept(CREATE).replyWithError(new errors.HeadersTimeoutError());
+    expect((await submitAttempt(r.ctx, r.attemptId)).state).toBe('unknown');
+  });
+
+  it('definitive 4xx -> failed with the mapped error; job terminal; not billed', async () => {
+    const r = await boot();
+    r.pool.intercept(CREATE).reply(400, { error: { code: 'InputTextSensitiveContentDetected', message: 'Blocked. Request id: abc123' }, request_id: 'abc123' });
+    const out = await submitAttempt(r.ctx, r.attemptId);
+    expect(out).toMatchObject({ state: 'failed', error: { code: 'content_rejected', providerCode: 'InputTextSensitiveContentDetected' } });
+    const a = r.rows('SELECT state, error_json, finished_at FROM attempt')[0]!;
+    expect(a).toMatchObject({ state: 'failed', finished_at: NOW });
+    expect(JSON.parse(a.error_json as string).code).toBe('content_rejected');
+    expect(r.rows('SELECT terminal FROM job')).toEqual([{ terminal: 1 }]);
+    expect(r.rows('SELECT status, finished_at FROM take')[0]).toEqual({ status: 'failed', finished_at: NOW });
+  });
+
+  it('the API key never reaches error_json or events after a failed create', async () => {
+    const r = await boot();
+    r.pool.intercept(CREATE).reply(400, { error: { code: 'InvalidParameter', message: 'rejected key placeholder-key here' } });
+    await submitAttempt(r.ctx, r.attemptId);
+    expect(JSON.stringify(r.rows('SELECT error_json FROM attempt'))).not.toContain('placeholder-key');
+    expect(JSON.stringify(r.events)).not.toContain('placeholder-key');
+    expect(JSON.stringify(r.rows('SELECT error_json FROM attempt'))).toContain('<REDACTED>');
+  });
+
+  it('5xx -> unknown and exactly one request (a create is never auto-retried)', async () => {
+    const r = await boot();
+    let calls = 0;
+    r.pool.intercept(CREATE).reply(503, () => (calls++, { error: { code: 'ServerOverloaded', message: 'busy' } }));
+    const out = await submitAttempt(r.ctx, r.attemptId);
+    expect(out).toMatchObject({ state: 'unknown', error: { code: 'submit_unconfirmed', providerCode: 'ServerOverloaded' } });
+    expect(calls).toBe(1);
+    expect(r.rows('SELECT state FROM attempt')[0]!.state).toBe('unknown');
+  });
+
+  it('2xx without id -> unknown', async () => {
+    const r = await boot();
+    r.pool.intercept(CREATE).reply(200, { model: 'x' });
+    const out = await submitAttempt(r.ctx, r.attemptId);
+    expect(out).toMatchObject({ state: 'unknown', error: { code: 'submit_unconfirmed' } });
+    expect(r.rows('SELECT provider_job_id FROM job')).toEqual([{ provider_job_id: null }]);
+  });
+
+  it('429 -> waiting with next_retry_at from Retry-After, job removed', async () => {
+    const r = await boot();
+    r.pool.intercept(CREATE).reply(429, {}, { headers: { 'retry-after': '7' } });
+    const out = await submitAttempt(r.ctx, r.attemptId);
+    expect(out).toMatchObject({ state: 'waiting', nextRetryAt: NOW + 7000, error: { code: 'rate_limited' } });
+    expect(r.rows('SELECT state, next_retry_at FROM attempt')[0]).toEqual({ state: 'waiting', next_retry_at: NOW + 7000 });
+    expect(r.rows('SELECT * FROM job')).toEqual([]);
+  });
+
+  it('no saved key (never sent) -> failed auth_invalid', async () => {
+    const r = await boot({ key: null });
+    const out = await submitAttempt(r.ctx, r.attemptId);
+    expect(out).toMatchObject({ state: 'failed', error: { code: 'auth_invalid' } });
+  });
+
+  it('invalid settings (unknown resolution) -> failed invalid_request before any job or HTTP call', async () => {
+    const r = await boot({ settings: { resolution: '999p' } });
+    const out = await submitAttempt(r.ctx, r.attemptId); // MockAgent has no interceptor: an HTTP call would throw
+    expect(out).toMatchObject({ state: 'failed', error: { code: 'invalid_request' } });
+    expect(r.rows('SELECT * FROM job')).toEqual([]);
+    expect(r.rows('SELECT state FROM attempt')[0]!.state).toBe('failed');
+    expect(r.rows('SELECT status FROM take')[0]!.status).toBe('failed');
+  });
+
+  it('missing resolution in the saved request -> failed invalid_request', async () => {
+    const r = await boot();
+    r.open.tx((tx) => {
+      const t = tx.sqlite.prepare('SELECT request_json FROM take').get() as { request_json: string };
+      const j = JSON.parse(t.request_json) as { settings: Record<string, unknown> };
+      delete j.settings['resolution'];
+      tx.sqlite.prepare('UPDATE take SET request_json = ?').run(JSON.stringify(j));
+    });
+    expect((await submitAttempt(r.ctx, r.attemptId)).error?.code).toBe('invalid_request');
+  });
+
+  it('unparseable request_json -> failed invalid_request', async () => {
+    const r = await boot();
+    r.open.tx((tx) => void tx.sqlite.prepare("UPDATE take SET request_json = '{not json'").run());
+    const out = await submitAttempt(r.ctx, r.attemptId);
+    expect(out).toMatchObject({ state: 'failed', error: { code: 'invalid_request' } });
+    expect(r.rows('SELECT * FROM job')).toEqual([]);
+  });
+
+  it('a model without a registered adapter -> failed model_unavailable', async () => {
+    const r = await boot();
+    const out = await submitAttempt({ ...r.ctx, adapterFor: () => undefined }, r.attemptId);
+    expect(out).toMatchObject({ state: 'failed', error: { code: 'model_unavailable' } });
+  });
+
+  it('refuses unknown attempts and attempts that are not waiting', async () => {
+    const r = await boot();
+    await expect(submitAttempt(r.ctx, 'nope')).rejects.toBeInstanceOf(KineErrorException);
+    r.pool.intercept(CREATE).reply(200, ok200);
+    await submitAttempt(r.ctx, r.attemptId);
+    const e = await submitAttempt(r.ctx, r.attemptId).catch((x: unknown) => x);
+    expect((e as KineErrorException).kine.code).toBe('invalid_request');
+    expect(r.rows('SELECT * FROM job')).toHaveLength(1);
+  });
+});
