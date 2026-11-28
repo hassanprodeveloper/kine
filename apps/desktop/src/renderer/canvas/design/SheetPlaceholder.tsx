@@ -2,13 +2,14 @@
 // character front / back / face, location wide establishing, prop front / side / back / detail.
 import type { SheetKind } from './SheetNodeView';
 
-export function SheetPlaceholder({ kind }: { kind: SheetKind }) {
+/** `size` scales the character image (the Upload panel's selected-file preview draws it at 96 × 48). */
+export function SheetPlaceholder({ kind, size }: { kind: SheetKind; size?: { width: number; height: number } }) {
   const frame = { background: 'var(--surface-inset)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', overflow: 'hidden', width: 250 } as const;
   const fill = { fill: 'var(--surface-hover)' } as const;
   if (kind === 'character') {
     return (
       <div style={frame}>
-        <svg viewBox="0 0 250 124" width="250" height="124" aria-hidden="true" style={{ display: 'block' }}>
+        <svg viewBox="0 0 250 124" width={size?.width ?? 250} height={size?.height ?? 124} aria-hidden="true" style={{ display: 'block' }}>
           <g style={fill}>
             <rect x="27" y="22" width="36" height="58" rx="10" />
             <rect x="29" y="82" width="14" height="36" rx="5" />

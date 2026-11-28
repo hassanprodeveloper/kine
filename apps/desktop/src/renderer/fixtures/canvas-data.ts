@@ -9,6 +9,7 @@ import type { ScenesNodeViewProps } from '../canvas/design/ScenesNodeView';
 import type { ScriptNodeViewProps } from '../canvas/design/ScriptNodeView';
 import type { SheetNodeViewProps } from '../canvas/design/SheetNodeView';
 import type { ShotCardSpec, ShotsNodeViewProps } from '../canvas/design/ShotsNodeView';
+import type { VideoCardProps } from '../canvas/design/VideoCard';
 
 const READY: BadgeSpec = { tone: 'success', icon: 'check', label: 'Ready' };
 const APPROVED: BadgeSpec = { tone: 'success', icon: 'lock', label: 'Approved' };
@@ -281,4 +282,79 @@ export const STAGES: ReadonlyArray<{ x: number; y: number; label: string }> = [
 export const GHOSTS: ReadonlyArray<{ x: number; y: number; width: number; label: string }> = [
   { x: 800, y: 1368, width: 280, label: '+ 12 more sheets' },
   { x: 1640, y: 1146, width: 828, label: 'S04 to S64 · 61 more scenes. Shots nodes appear when you press Generate videos.' },
+];
+
+// reference/canvas-node-spec.html
+
+const NO_SHEET: BadgeSpec = { tone: 'neutral', icon: 'loader', label: 'No sheet' };
+
+type Captioned<T> = T & { caption: string; text: string };
+
+/** Empty sheets: both creation paths in the node. */
+export const EMPTY_SHEETS: ReadonlyArray<Captioned<Omit<SheetNodeViewProps, 'position'>>> = [
+  { sheetKind: 'character', name: 'Nadia', badge: NO_SHEET, media: { type: 'none' }, variants: [], lines: [], caption: 'Empty character', text: 'Both creation paths are in the node.' },
+  { sheetKind: 'prop', name: 'Lantern', badge: NO_SHEET, media: { type: 'none' }, variants: [], lines: [], caption: 'Empty prop', text: 'Same two paths.' },
+  { sheetKind: 'location', name: 'Customs', badge: NO_SHEET, media: { type: 'none' }, variants: [], lines: [], caption: 'Empty location', text: 'Same two paths.' },
+];
+
+/** Reference image tiles of the Generate panels. */
+export const PANEL_REFS = [
+  '#2d3f3a', // kine-allow: ref canvas-node-spec.html placeholder
+  '#2b3440', // kine-allow: ref canvas-node-spec.html placeholder
+] as const;
+
+export const NODE_STATES: ReadonlyArray<{ title: string; badge: BadgeSpec; frame?: 'failed' | 'interrupted' | 'planned'; text: string }> = [
+  { title: 'Preparing', badge: { tone: 'neutral', icon: 'loader', label: 'Preparing' }, text: 'Node exists and is saved. Work has not started.' },
+  { title: 'Working', badge: { tone: 'brand', icon: 'loader', label: 'Working' }, text: 'Claude or a provider is running. Progress shows in the body.' },
+  { title: 'Ready', badge: { tone: 'success', icon: 'check', label: 'Ready' }, text: 'Output is there and waiting for your approval.' },
+  { title: 'Failed', badge: { tone: 'danger', icon: 'alert', label: 'Failed' }, frame: 'failed', text: 'Red border. Error names the provider and the next step. Retry is in the footer.' },
+  { title: 'Interrupted', badge: { tone: 'warning', icon: 'alert', label: 'Interrupted' }, frame: 'interrupted', text: 'App quit or connection lost mid-step. Amber border. Retry is in the footer.' },
+  { title: 'Approved / locked', badge: { tone: 'success', icon: 'lock', label: 'Locked' }, text: 'Read-only. Upstream change requires a new project version.' },
+  { title: 'Planned', badge: { tone: 'neutral', icon: 'clock', label: 'Planned · v1.1' }, frame: 'planned', text: 'Dashed, no fill, controls disabled. Design placeholder only.' },
+];
+
+const DRAFT = { avatars: AVATARS, quality: 'Draft 480p' } as const;
+
+/** Video card: every state, with its caption. */
+export const CARD_STATES: ReadonlyArray<Captioned<{ card: VideoCardProps }>> = [
+  { card: { state: 'preparing', shotId: 'SH01' }, caption: 'Preparing', text: 'Card is created before its job is submitted.' },
+  { card: { state: 'empty', shotId: 'SH01', prompt: 'Wide on the ferry deck at dawn.', ...DRAFT }, caption: 'Not generated', text: 'Dashed. Start and end frame are optional before generating.' },
+  { card: { state: 'waiting', shotId: 'SH02', prompt: 'Close on Mara at the gangway.', waitingFor: 'After SH03 is approved', ...DRAFT }, caption: 'Waiting', text: 'Chained to the previous shot. Starts after it is approved.' },
+  { card: { state: 'submitting', shotId: 'SH03', prompt: 'Over-shoulder on Ali.', progress: 15, ...DRAFT }, caption: 'Submitting', text: 'Request is on its way to the provider.' },
+  {
+    card: { state: 'generating', shotId: 'SH03', prompt: 'Over-shoulder on Ali.', elapsed: '0:42', progress: 40, duration: '12 s', takes: '1 take', ...DRAFT },
+    caption: 'Generating',
+    text: 'Elapsed time. Bar is the provider estimate when it reports one.',
+  },
+  {
+    card: { state: 'downloading', shotId: 'SH03', prompt: 'Over-shoulder on Ali.', progress: 64, duration: '12 s', takes: '1 take', ...DRAFT },
+    caption: 'Downloading',
+    text: 'Percent of the file received.',
+  },
+  {
+    card: { state: 'ready', shotId: 'SH04', prompt: 'Medium, Ali turns from the rail.', poster: poster(POSTER.d), duration: '12 s', takes: '2 takes', ...DRAFT },
+    caption: 'Ready',
+    text: 'Draft or final take is available. Plays muted on hover.',
+  },
+  {
+    card: { state: 'approved', shotId: 'SH04', prompt: 'Medium, Ali turns from the rail.', poster: poster(POSTER.d), duration: '12 s', takes: '3 takes', avatars: AVATARS, quality: 'Final' },
+    caption: 'Approved',
+    text: 'Selected take approved. Locked into the Film node.',
+  },
+  {
+    card: { state: 'paused', shotId: 'SH05', message: 'Offline. Resumes when you reconnect.', poster: poster(POSTER.e), duration: '12 s', takes: '2 takes', ...DRAFT },
+    caption: 'Paused',
+    text: 'Offline or waiting on a provider. Not an error. Resumes alone.',
+  },
+  {
+    card: { state: 'failed', shotId: 'SH05', message: 'Content filter rejected the prompt.', poster: poster(POSTER.f), duration: '12 s', takes: '1 take', avatars: AVATARS },
+    caption: 'Failed',
+    text: 'Needs a decision. Retry as is, or edit and regenerate.',
+  },
+  { card: { state: 'unknown', shotId: 'SH05', message: 'Submit not confirmed. Check status.', avatars: AVATARS }, caption: 'Unknown', text: 'Submit result not confirmed. Check status before retrying to avoid a double charge.' },
+  {
+    card: { state: 'ready', shotId: 'SH02', selected: true, prompt: 'Close on Mara at the gangway.', poster: poster(POSTER.g), duration: '12 s', takes: '2 takes', ...DRAFT },
+    caption: 'Selected',
+    text: '2px brand-mark outline. Opens its inspector.',
+  },
 ];

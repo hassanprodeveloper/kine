@@ -11,7 +11,9 @@ export type SheetMedia =
   /** The reference placeholder image of the sheet type. */
   | { type: 'placeholder' }
   /** Sheet image being generated: label in the well, progress in percent. */
-  | { type: 'generating'; label: string; progress: number };
+  | { type: 'generating'; label: string; progress: number }
+  /** No sheet yet: both creation paths (Upload, Generate with AI) in place of the image. */
+  | { type: 'none' };
 
 export interface SheetLine {
   /** SCREEN-MAP key; null draws no glyph (the reference glyph has no key). */
@@ -27,6 +29,8 @@ export interface SheetNodeViewProps extends NodeViewProps {
   media: SheetMedia;
   variants: ReadonlyArray<{ label: string; selected?: boolean }>;
   lines: readonly SheetLine[];
+  onUpload?(): void;
+  onGenerateWithAi?(): void;
 }
 
 // Header glyphs: character = user; location (map-pin) and prop (package) have no SCREEN-MAP key.
@@ -36,8 +40,31 @@ const KIND: Record<SheetKind, { icon: IconKey | null; sub: string; note: string;
   prop: { icon: null, sub: 'Prop', note: 'One image: front, side, back, detail', add: '+ Variant' },
 };
 
-export function SheetNodeView({ sheetKind, name, badge, media, variants, lines, ...view }: SheetNodeViewProps) {
+export function SheetNodeView(props: SheetNodeViewProps) {
+  const { sheetKind, name, badge, media, variants, lines, onUpload, onGenerateWithAi, ...view } = props;
   const k = KIND[sheetKind];
+  if (media.type === 'none') {
+    return (
+      <NodeFrame {...view} kind="sheet" ports={{ in: true }} icon={k.icon} title={name} sub={k.sub} badge={badge}>
+        <div className="k-node__body">
+          <div className="k-well k-well--empty" style={{ height: 124 }}>
+            No sheet yet
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={onUpload}>
+              <Icon name="upload" size={15} />
+              Upload
+            </button>
+            <button className="k-btn k-btn--outline k-btn--sm" type="button" onClick={onGenerateWithAi}>
+              <Icon name="sparkle" size={15} />
+              Generate with AI
+            </button>
+          </div>
+          <div className="k-node__line">One image per variant.</div>
+        </div>
+      </NodeFrame>
+    );
+  }
   return (
     <NodeFrame {...view} kind="sheet" ports={{ in: true }} icon={k.icon} title={name} sub={k.sub} badge={badge}>
       <div className="k-node__body">
