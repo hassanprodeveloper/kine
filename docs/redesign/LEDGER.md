@@ -38,8 +38,8 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T04c | done | B2 | V2 PASS | 0271f3d | 2 |
 | S2-T04d | done | B1 | V1 PASS | ad590e8 | 1 |
 | S2-T04e | verify FAIL (parity test weakened: 4 mutants pass); fix building (Sonnet) | B2 (fix) | V2 FAIL | 7fa6e14 (wt) | 2 |
-| S2-T10 | verified PASS (re-judged under amendment 2: title bar 0.61%); integrating (conflict in 13-ui.md) | B1 | V2 PASS | 615f9ee (wt) | 1 |
-| S2-T10b | verified PASS; integrating with S2-T10 | B1 | V1 PASS | 4bbec14 (wt) | 1 |
+| S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
+| S2-T10b | done | B1 | V1 PASS | 20fbf27 | 1 |
 | S2-T16 | verify FAIL (invented Open toggle; pre-approval preview changed; plan gap on live node crops); fix building (Sonnet) + amendment 3 | B2 (fix) | V2 FAIL | 16cc87b (wt) | 2 |
 | S2-T19 | verifying (strict ruling asked: canvas.css vs the k-* override test; zoom box typed) | B2 | V1 | 9a876ec (wt) | 2 |
 | S3-T01 | done | B1 | V1 PASS | 60d302e | 1 |
@@ -107,3 +107,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 Amendment 3 review: CHANGES REQUIRED (3 majors: the count check breaks the first run; no rule for a live box off screen; PLAN.md not mirrored; 4 minors). Planner revision started.
 - 2026-11-29 **Owner rule: "skip e2e and build the product faster (code review and verification will be kept)".** Electron e2e and live-app behavior specs are skipped entirely for the rest of the run (no deferred batch). The background-only Electron agent was stopped. Builders and verifiers still run `pnpm verify` (lint, typecheck, unit, build, guards), both design lints, fixture behavior specs (headless Chromium) and the visual diffs (headless Chromium). Per-task verification and slice verification stay. Builders skip the test-mode Electron build unless a fixture needs it.
 - 2026-11-29 **Speed rules (owner asked why it is slow):** (1) small same-slice tasks with disjoint files (e.g. the S3 docs waves) go to one builder and one verifier per batch, still one commit per task; (2) a plan-amendment review with only minors counts as approved once the planner applies them, so re-review only for blockers or majors; (3) verifiers run `pnpm verify` with the turbo cache (packages the commit touched still rebuild and retest) instead of `TURBO_FORCE`; (4) at most ~4 agents run heavy test suites at once, to stop load-induced flakes and reruns. Review and verification per task and per slice stay.
+- 2026-11-29 S2-T10 and S2-T10b integrated (conflict in `13-ui.md` §7: kept the tip's `loaded` row and the incoming `ui` row) and merged as `6133dd6` and `20fbf27`. **Breach:** the integration builder ran the full behavior suite, which launched Electron twice. **Mandatory command from now on** (excludes the 8 spec files that launch the app: C1, C3, C4, M8, G6, C7-live, G8, H10): `cd apps/desktop && pnpm behavior $(grep -LE "live-app|launchApp|_electron|electron\.launch|out/main" tests/behavior/*.spec.ts)`. Never run `pnpm e2e` or a bare `pnpm behavior`.
