@@ -40,9 +40,10 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T04e | done | B2 | V3 PASS | bf82999 | 2 |
 | S2-T05a | done | B1 | V1 PASS | 2c50fc0 | 1 |
 | S2-T05 | building (Sonnet; owner consent given) | B1 | | | 1 |
+| S2-T10c | building (Sonnet, amendment 3) | B1 | | | 1 |
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
 | S2-T10b | done | B1 | V1 PASS | 20fbf27 | 1 |
-| S2-T16 | verifying attempt 2 (live node region pending S2-T10c) | B2 | V3 | dc3d01e (wt) | 2 |
+| S2-T16 | attempt 2 FAIL (pre-approval sluglines not bold, A-18); attempt 3 building (Sonnet, last allowed) | B3 | V3 FAIL | dc3d01e (wt) | 3 |
 | S2-T19 | verify FAIL (zoom region 4.07%: live fixture opens at 38%); fix building (Sonnet) | B3 | V2 FAIL | 9a876ec (wt) | 3 |
 | S3-T01 | done | B1 | V1 PASS | 60d302e | 1 |
 | S3-T05 | done | B1 | V1 PASS | 7850948 | 1 |
@@ -116,3 +117,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 **Process slip:** the orchestrator's `git commit -am` ledger commits (`aff1117`, `41ae47e`, `1051085`) swept in-progress amendment 3 plan edits onto the branch before approval. From now on ledger commits stage only `docs/redesign/LEDGER.md` and `docs/redesign/verification/`. Amendment 3 is under its third review; the approved state will be committed explicitly.
 - 2026-11-29 Grounding for S2-T05a: better-sqlite3 docs (https://github.com/WiseLibs/better-sqlite3/blob/master/docs/api.md, Properties): ".open -> boolean - Whether the database connection is currently open." (checked 2026-11-29, master branch). That it applies to v13.1.1 is UNVERIFIED (not checked against the v13 tag); the S2-T05a unit tests exercise the property directly against the installed v13.1.1.
 - 2026-11-29 S2-T05a verifier note: deleting `-wal`/`-shm` and the callers' `sqlite.open` guard are not test-pinned (mutations survive). Non-blocking; recorded for the S2 slice verifier.
+- 2026-11-29 **Amendment 3 APPROVED** (review 3: 0 blockers, 0 majors, 5 minors). Under the speed rule the planner applies the minors with no re-review. S2-T10c started.
