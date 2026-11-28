@@ -3,7 +3,7 @@ import { AppSettingsSchemas, LlmStatusSchema, type BackendStatus, type LlmStatus
 import { EventLog } from '../events/log';
 import { MemoryEventStore } from '../events/memory-store';
 import type { LlmBackend } from './backend';
-import { LlmStatusService, toLlmStatus } from './status';
+import { LlmStatusService, loginExpiresSoon, toLlmStatus } from './status';
 
 const NOW = Date.parse('2026-12-01T00:00:00Z');
 const bs = (o: Partial<BackendStatus> = {}): BackendStatus => ({
@@ -170,5 +170,17 @@ describe('LlmStatusService', () => {
     t.set(bs({ auth: 'signed_in' }));
     await t.svc.test();
     expect(t.svc.current()?.loginExpiresAt).toBe(Date.parse('2026-12-05T00:00:00Z'));
+  });
+});
+
+describe('loginExpiresSoon', () => {
+  it('< 10 days (08 §2)', () => {
+    const now = Date.parse('2026-12-01T00:00:00Z');
+    expect(loginExpiresSoon('2026-12-05T00:00:00Z', now)).toBe(true);
+    expect(loginExpiresSoon('2026-12-20T00:00:00Z', now)).toBe(false);
+    expect(loginExpiresSoon(now + 86_400_000, now)).toBe(true);
+    expect(loginExpiresSoon(null, now)).toBe(false);
+    expect(loginExpiresSoon('<REDACTED>', now)).toBe(false);
+    expect(loginExpiresSoon(undefined, now)).toBe(false);
   });
 });

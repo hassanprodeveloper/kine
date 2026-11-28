@@ -22,7 +22,6 @@ export interface ClaudeRunDeps {
 
 const AUTH_TIMEOUT_MS = 15_000;
 const PING_TIMEOUT_MS = 60_000;
-const EXPIRY_WARN_DAYS = 10;
 
 export const PING_MESSAGE = 'Reply with OK';
 /** 08 §2 / Q-1-53: constant args only (`--tools ""` is an empty arg; see the .cmd note in testClaude). */
@@ -85,13 +84,6 @@ export async function checkClaudeAuth(d: ClaudeRunDeps, base: BackendStatus): Pr
   const next: BackendStatus = { ...base, auth: r.code === 0 ? 'signed_in' : 'signed_out', authMethod: method };
   if (typeof expires === 'string' || typeof expires === 'number' || expires === null) next.loginExpiresAt = expires;
   return next;
-}
-
-/** 08 §2: warn in Settings when the login expires in under 10 days. Unparseable values never warn. */
-export function loginExpiresSoon(loginExpiresAt: string | number | null | undefined, now: number): boolean {
-  if (loginExpiresAt === null || loginExpiresAt === undefined) return false;
-  const at = typeof loginExpiresAt === 'number' ? loginExpiresAt : Date.parse(loginExpiresAt);
-  return Number.isFinite(at) && at - now < EXPIRY_WARN_DAYS * 86_400_000;
 }
 
 /**

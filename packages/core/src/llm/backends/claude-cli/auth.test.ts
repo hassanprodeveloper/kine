@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendStatus } from '@kine/schema';
 import { NodeProcessRunner } from '../../../host/node-process';
 import type { ProcessRunner, SpawnOptions, SpawnResult } from '../../../host/ports';
-import { LIMIT_RE, checkClaudeAuth, loginExpiresSoon, parseResetAt, testClaude, type ClaudeRunDeps } from './auth';
+import { LIMIT_RE, checkClaudeAuth, parseResetAt, testClaude, type ClaudeRunDeps } from './auth';
 import { childEnv } from './env';
 
 // Spy on fs reads: Kine must never open files under the user's Claude config dir (08 §2, 08 credentials rule).
@@ -276,16 +276,6 @@ describe('testClaude (Q-1-53, DL-28)', () => {
 });
 
 describe('helpers', () => {
-  it('loginExpiresSoon: < 10 days (08 §2)', () => {
-    const now = Date.parse('2026-12-01T00:00:00Z');
-    expect(loginExpiresSoon('2026-12-05T00:00:00Z', now)).toBe(true);
-    expect(loginExpiresSoon('2026-12-20T00:00:00Z', now)).toBe(false);
-    expect(loginExpiresSoon(now + 86_400_000, now)).toBe(true);
-    expect(loginExpiresSoon(null, now)).toBe(false);
-    expect(loginExpiresSoon('<REDACTED>', now)).toBe(false);
-    expect(loginExpiresSoon(undefined, now)).toBe(false);
-  });
-
   it('LIMIT_RE matches the 08 §6 usage-limit text', () => {
     expect(LIMIT_RE.test("You've hit your weekly limit · resets Mon 9am")).toBe(true);
     expect(LIMIT_RE.test('You\'ve hit your Opus limit · resets 3pm')).toBe(true);

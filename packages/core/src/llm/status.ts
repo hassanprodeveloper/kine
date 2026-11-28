@@ -1,7 +1,6 @@
 // LlmStatusService: runs backend checks, caches the result in app.db settings (`llm.status`) and emits the
 // `llm.status` app event when it changes (08 §1, 03 §2). One shape for cache, event and snapshot (Q-1-73).
 import { LlmStatusSchema, type BackendStatus, type LlmStatusEvent } from '@kine/schema';
-import { loginExpiresSoon } from './backends/claude-cli/auth';
 import type { SettingsRepo } from '../app/settings';
 import type { EventLog } from '../events/log';
 import type { LlmBackend } from './backend';
@@ -14,6 +13,15 @@ export interface LlmStatusDeps {
   /** Runs `fn` inside the app.db transaction that also holds the event rows. */
   tx<T>(fn: () => T): T;
   now(): number;
+}
+
+const EXPIRY_WARN_DAYS = 10;
+
+/** 08 §2: warn in Settings when the login expires in under 10 days. Unparseable values never warn. */
+export function loginExpiresSoon(loginExpiresAt: string | number | null | undefined, now: number): boolean {
+  if (loginExpiresAt === null || loginExpiresAt === undefined) return false;
+  const at = typeof loginExpiresAt === 'number' ? loginExpiresAt : Date.parse(loginExpiresAt);
+  return Number.isFinite(at) && at - now < EXPIRY_WARN_DAYS * 86_400_000;
 }
 
 /** Key-order independent JSON (settings.get re-emits keys in zod schema order). */
