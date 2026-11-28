@@ -99,6 +99,7 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 | `take` | `take.select`, `take.approve`, `take.reject {reason}`, `take.reroll`, `take.finalize {resolution}`, `take.delete`, `take.review` (Claude draft review), `take.useLastFrameAsNextStart` |
 | `attempt` | `attempt.retry {asIs:true}` / `attempt.retry {changes}`, `attempt.confirmUnknown {action:'match'\|'resubmit'\|'abandon', providerJobId?}` |
 | `media` | `media.import {kind, role, target}`, `media.reveal {assetId}` |
+| `shell` | `shell.openUrl {url}` (engine → host RPC `shell.openExternal`; main allows only the https host list of 12 §3 / Q-1-4) |
 | `export` | `export.takes {scope, format}`, `export.timeline {format:'edl'\|'fcpxml'}`, `export.cancel` — output always under `exports/<timestamp>_<scope>/` (DL-35) |
 | `storage` | `storage.scan`, `storage.deleteUnselectedTakes {scope}`, `storage.purgeProxies`, `storage.resolveOrphans {items:[{relPath, action:'trash'\|'adopt'}]}` |
 | `skills` | `skill.create`, `skill.update`, `skill.rename`, `skill.duplicate`, `skill.delete`, `skill.import`, `skill.export`, `skill.setDefault`, `skill.select {projectId, nodeId, stepId, skills: string[]\|null}` (explicit picker selection; null = back to defaults), `skill.rewritePrompt {projectId, cardId, modelId, skills}` → `{runId}` (Rewrite-with-Claude preview) |
