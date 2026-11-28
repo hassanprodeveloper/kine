@@ -149,6 +149,21 @@ Found while building the shell:
 - Windows and Linux title-bar chrome (caption buttons on the right): no reference.
 - Menu and tooltip fade: allowed by M3, but `bundle.css` has no fade, and §6 leaves the duration unspecified. Not implemented.
 
+Found while building Home A, the scene panel, the primitives and the canvas components:
+
+- Menu placement, outside-click close and initial focus are not specified. The menus open under their trigger, close on Esc, on a selection or on clicking the trigger again, and open with focus on the checked item.
+- Model chip with no configured model: the dot state is not specified (none drawn). "1 generation" singular is not specified.
+- Approve dialog initial focus: not specified. Focus goes to Cancel, the first button and the safe action.
+- Scene panel Send, Undo, Close and Generate videos: no engine (§6). Inert in fixtures.
+- The R6 reason sits under the button row in the reference rather than beside it. The test checks that it sits directly below and is linked with `aria-describedby`.
+- Tooltip placement and show/hide: `k-tooltip` only draws the tooltip. The existing placement logic is kept (no delay, no fade).
+- TextArea size: `k-input--area` has one 72px height, so `size="lg"` (script paste and edit, sheet prompt) now renders 72px.
+- SectionHeader with actions: no `k-*` class lays it out. It uses a plain flex wrapper.
+- EmptyState: `k-empty` does not fill its container, so the old full-height centering is gone.
+- Dialog sizing: the old 90vh max-height with scrolling is gone. A tall body may overflow.
+- Sheet generate dialog: the real-person notice lost its warning colour (no warning text class for dialogs). `k-sel` and `k-check` are used on native controls in ways the reference does not show.
+- Unmapped icons in rendered output (nothing drawn): map-pin (location sheets), package (prop sheets), shield-check ("Verified for Seedance"), paperclip (Film node), scissors (Video editor node).
+
 Conflicts in the handoff tooling (reported, not edited):
 
 - `scripts/lint-tokens.mjs`: `font-family\s*:\s*(?!var\()` and `box-shadow\s*:\s*(?!none|var\()` backtrack over the space, so `font-family: var(--font-mono)` and `box-shadow: none` are false positives. App CSS writes these declarations without the space after the colon.
@@ -156,18 +171,31 @@ Conflicts in the handoff tooling (reported, not edited):
 - `components/Sidebar.md` lists settings and help pinned to the bottom; the reference sidebars don't show them. The reference wins.
 - `components/TitleTab.md` says the project-tab close is an IconButton; the reference draws a bare 13px x. It is built as the bare glyph with `role="button"`, `tabIndex`, `aria-label` and Enter/Space handling, to keep the reference footprint.
 
+- `behavior-and-motion.md` M1 says chip hover is a 120 ms ease-out transition, but `bundle.css` gives `.k-chip` no transition. Fixing it would mean overriding `bundle.css`, so it is not done. `tests/behavior/M1-hover-transition.spec.ts` marks the chip case `test.fail` with this reason; the `k-btn` case passes.
+- C11 ("chained shot card shows a lock") vs the references: `canvas-full-pipeline.html` and `canvas-node-spec.html` draw no lock on a chained card. They show a clock "Waiting" badge and a link glyph between cards. The reference wins, so no lock is drawn. The owner should decide.
+- C7 asks for "no shadow" below 40% zoom, but `bundle.css` has no low-detail node class. Removing `--shadow-node` would need an inline override of `.k-node`, so the shadow stays.
+- `scene-approve-confirm.html` sets `width:460px` inline on `.k-dialog` (the class says 440). This is copied as the reference's own inline style through the shared Dialog's `width` prop.
+- Guard G10 (no colour literal in the renderer outside `fixtures/`) has no escape hatch. The poster shade `rgba(0,0,0,.28)` from the references is therefore fixture data and reaches components as a prop or `var(--poster-shade)`.
+- `home-spec.html`'s model menu lists Kling, while the shell status says "Kling: no key". The two references disagree about H3 ("only providers with a saved key").
+- `README.md` (handoff) says to run `shot.mjs` per screen. The reference HTML links `ds/kine/*.css`, but the files sit at `ds/*`, so the reference HTML does not render standalone. Region rectangles were measured with the styles routed in.
+
 Reference literals copied under D3 (`kine-allow: ref <file>`):
 
 - `shell/TitleBar.tsx`: app name `font: 600 14px/20px var(--font-sans)` (home-a-history.html; no type class is 600 at 14/20).
+- `home/studio/GenCard.tsx` and `canvas/design/VideoCard.tsx`: elapsed time and percent `font: 500 13px/16px var(--font-mono)`.
+- `home/studio/HowItWorks.tsx`: step titles `font: 600 14px/20px`.
+- `scenes/design/ScenePanel.tsx`: asset names `500 13px/18px`; summary `400 13px/19px`; request bubble and reply card `borderRadius: 12` (no 12px radius token).
+- `fixtures/CanvasNodeSpec.tsx`: spec-sheet text `600 12px/16px`, `400 11px/15px`, `400 11px/14px`, `400 13px/22px`, `fontSize: 12`.
+- Fixture data (`fixtures/home-a-data.ts`, `fixtures/canvas-data.ts`): placeholder poster colours and the poster shade.
 
 ## 8. Progress
 
 | Slice | Status | Evidence |
 |---|---|---|
 | 0 | done | Commits 05c247c…f7c6575. `pnpm test` 286 pass; e2e `ui.spec`, `smoke.spec` pass; token lint clean (was 35); motion lint clean (was 1) |
-| 1 | in progress | Shell regions vs `home-a-empty.png`: title 0.83 %, sidebar 0.21 %, status 0.13 % (`tests/visual/regions.sh`). Behavior G4, G5, G6, G7 pass. G8 window in progress |
-| 2 | not started | |
-| 3 | not started | |
-| 4 | not started | |
-| 5 | not started | |
+| 1 | done | Shell regions vs `home-a-empty.png`: title 0.83 %, sidebar 0.21 %, status 0.13 % (`tests/visual/regions.sh`). G4–G8 pass |
+| 2 | fixture UI done (D2) | `home-a-history` 0.27 %, `home-a-empty` 0.29 %. H1, H3, H5, H6, H11–H16 (fixture parts), G2, M7 pass; M1 chip expected-fail (bundle) |
+| 3 | in progress | `canvas-full-pipeline` 0.14 %, `canvas-node-spec` 0.47 %. C3, C7 (fixture), M4 pass. Live React Flow wiring in progress |
+| 4 | fixture UI done | Regions (panel / title / status / dialog): review 0.35/0.93/0.12; confirm 0.09/0.56/0.00/0.71; approved 0.26/0.93/0.12. R2, R3, R4, R6, G1, M8 pass; R1, R5, R7 blocked |
+| 5 | in progress | `ui/*` primitives and dialogs on `k-*` with G1 and M7 passing; onboarding, overlay and settings have no design |
 | 6 | not started | |
