@@ -31,8 +31,8 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S1-T01 | done | B1 | V2 PASS | 8f8a8ac | 1 |
 | S2-T01 | verified PASS, merge held until S1 slice passes | B1 | V1 PASS | 4d7d77a (wt) | 1 |
 | S2-T02 | building (early, owner request; merge after S2-T01) | B1 (worktree) | | | 1 |
-| S1-T03 | building | B1 (worktree, parallel with S1-T02) | | | 1 |
-| S1-T02 | verifying | B2 | V1 | 309f91f (wt) | 2 |
+| S1-T03 | verifying | B1 | V1 | ea5229b (wt) | 1 |
+| S1-T02 | done | B2 | V1 PASS | 3881161 | 2 |
 
 ## Decisions log
 
@@ -57,3 +57,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-28 Owner asked for 5 parallel agents with no conflicts. S2-T01 (docs only) and S2-T02 (Style node removal) were started early. Both have no unmet dependency and their file sets are disjoint from S1-T01/T02/T03. They merge only after S1's slice verifier passes, S2-T01 first, so the slice gate still holds for what lands on `BRANCH`. Fixture ports: one per agent; no agent may pkill another's server.
 - 2026-11-28 Parallel cap. Every other open task depends on an unfinished task (S1-T04 on T03; S2-T03 on S1-T04; S2-T05+ on the S2-T04 chain; S3–S5 on earlier slices), so free slots go to verifiers. No more builders can start without breaking a dependency.
 - 2026-11-28 S2-T01 verifier note (non-blocking): the README "PRD issues" table still cites the old rows. Handed to S3 docs sync.
+- 2026-11-28 S1-T02: `C3-selection-edge` is flaky (30/30 on repeat), not caused by S1-T02. The extra `ToastHost.module.css` (placement only, tokens only) is accepted. Recorded for the S1 slice verifier.
