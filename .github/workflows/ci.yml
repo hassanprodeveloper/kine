@@ -70,19 +70,22 @@ jobs:
           node-version: 24
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
+      # Provision ffmpeg first so the e2e media and poster assertions run instead of skipping (1.42, D3).
+      - name: Provision ffmpeg
+        if: ${{ hashFiles('tooling/ffmpeg/provision.sh') != '' }}
+        run: |
+          # provision.sh reads KINE_FFMPEG_DIR as the *source* bundle: keep it unset here (mac builds
+          # from source, win downloads the pinned zip).
+          unset KINE_FFMPEG_DIR
+          bash tooling/ffmpeg/provision.sh ${{ matrix.platform }}
       - run: pnpm turbo run build e2e
         env:
           KINE_TEST_MODE: '1'
-      # Added by 1.37 ahead of 1.29: only runs once tooling/ffmpeg/provision.sh exists (Q-1-41).
+          KINE_FFMPEG_DIR: ${{ github.workspace }}/apps/desktop/resources/ffmpeg/${{ matrix.platform }}
       - name: ffmpeg integration tests
         if: ${{ hashFiles('tooling/ffmpeg/provision.sh') != '' }}
         env:
-          WORKSPACE: ${{ github.workspace }}
-        run: |
-          # provision.sh reads KINE_FFMPEG_DIR as the *source* bundle: keep it unset here (mac builds
-          # from source, win downloads the pinned zip), then point the tests at the provisioned dir.
-          # Only the media tests run here (Q-1-117): the rest of the core suite uses POSIX fakes and is not
-          # meant for Windows (parked as PL-28).
-          unset KINE_FFMPEG_DIR
-          bash tooling/ffmpeg/provision.sh ${{ matrix.platform }}
-          KINE_FFMPEG_DIR="$WORKSPACE/apps/desktop/resources/ffmpeg/${{ matrix.platform }}" pnpm --filter @kine/core exec vitest run test/media.integration.test.ts src/media
+          KINE_FFMPEG_DIR: ${{ github.workspace }}/apps/desktop/resources/ffmpeg/${{ matrix.platform }}
+        # Only the media tests run here (Q-1-117): the rest of the core suite uses POSIX fakes and is not
+        # meant for Windows (parked as PL-28).
+        run: pnpm --filter @kine/core exec vitest run test/media.integration.test.ts src/media
