@@ -470,3 +470,4 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-20 | PRE-RELEASE-S1 add: record what the BytePlus `content.video_url` returns after expiry (HTTP status / redirect), to replace the Q-1-94 refresh-on-403/404/410 heuristic with the documented signal. |
 | PL-21 | From 1.18: the home e2e trashes into the real OS Trash via `shell.trashItem` (leaves a folder in the developer's Trash; headless Linux needs a trash backend). Revisit if Linux CI e2e is added. |
 | PL-22 | LLM runner concurrency is fixed at 2 (DL-27); add an app setting (and Settings UI) if users need to change it. |
+| PL-23 | Engine diagnostics: modules (tracker, downloader, journal) keep local scrubbed error counters; add an `EngineContext.diagnose` / logger port with 12 §5 redaction (Q-1-82) and route them there. |
