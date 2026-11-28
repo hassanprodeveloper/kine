@@ -117,7 +117,7 @@ describe('project lifecycle over the engine', () => {
     expect(list2.projects[0]!.lastOpenedAt).toBe(7777);
 
     const snap = await r.ok<Record<string, unknown>>('query', 'project.snapshot', {}, `project:${created.id}`);
-    expect(snap).toMatchObject({ project: { id: created.id, name: 'Test Film', slug: 'test-film', schema_version: 1 }, lastSeq: 0, nodes: [], scenes: [] });
+    expect(snap).toMatchObject({ project: { id: created.id, name: 'Test Film', slug: 'test-film', schema_version: 1 }, lastSeq: 1, nodes: [expect.objectContaining({ type: 'script', idem_key: 'script', state: 'ready', canvas: 'root' })], scenes: [] });
 
     expect(await r.ok('command', 'project.close', { id: created.id })).toEqual({ id: created.id });
     expect(existsSync(join(created.absPath, LOCK_REL))).toBe(false);
@@ -148,9 +148,9 @@ describe('project lifecycle over the engine', () => {
     await r.ok('command', 'project.close', { id: p.id });
     await r.ok('command', 'project.open', { id: p.id });
     const snap = await r.ok<{ lastSeq: number; nodes: { id: string; state: string; state_reason: { code: string } | null }[]; scenes: { id: string; slugline: string | null }[] }>('query', 'project.snapshot', {}, `project:${p.id}`);
-    expect(snap.nodes.map((n) => [n.id, n.state, n.state_reason?.code ?? null])).toEqual([['n-root', 'interrupted', 'interrupted']]);
+    expect(snap.nodes.map((n) => [n.id, n.state, n.state_reason?.code ?? null])).toEqual([['n-root', 'interrupted', 'interrupted'], [expect.any(String), 'ready', null]]);
     expect(snap.scenes.map((s) => s.id)).toEqual(['s1', 's2']);
-    expect(snap.lastSeq).toBe(1);
+    expect(snap.lastSeq).toBe(2);
   });
 
   it('a second engine (another app instance) cannot open a project the first holds; asks nothing', async () => {
@@ -178,19 +178,19 @@ describe('project lifecycle over the engine', () => {
     expect(await r.call('command', 'project.open', { id: p.id })).toMatchObject({ ok: true });
     const stream = `project:${p.id}`;
     const subId = ulid();
-    r.send({ kind: 'subscribe', id: subId, stream, afterSeq: 0 });
+    r.send({ kind: 'subscribe', id: subId, stream, afterSeq: 1 });
     for (let i = 0; i < 20 && !r.sent.some((m) => m.kind === 'result' && m.id === subId); i++) await new Promise((res) => setTimeout(res, 2));
     expect(r.sent.find((m) => m.kind === 'result' && m.id === subId)).toMatchObject({ ok: true });
 
     const open = r.projects.current(p.id)!;
     open.tx((tx) => {
-      tx.sqlite.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n','script','root','script','ready','none',1,1)").run();
-      open.events.emit([{ type: 'node.upserted', entityId: 'n', data: { type: 'script', state: 'ready' } }]);
+      tx.sqlite.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n','shots','root','shots:x','ready','none',1,1)").run();
+      open.events.emit([{ type: 'node.upserted', entityId: 'n', data: { type: 'shots', state: 'ready' } }]);
     });
     r.runTimers();
     const frames = r.sent.filter((m): m is Frame => m.kind === 'frame');
     expect(frames).toHaveLength(1);
-    expect(frames[0]).toMatchObject({ stream, fromSeq: 1, toSeq: 1, events: [{ type: 'node.upserted', entityId: 'n', seq: 1 }] });
+    expect(frames[0]).toMatchObject({ stream, fromSeq: 2, toSeq: 2, events: [{ type: 'node.upserted', entityId: 'n', seq: 2 }] });
 
     // Replay: a later subscriber from seq 0 gets the stored event.
     const sub2 = ulid();

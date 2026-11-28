@@ -1,0 +1,151 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import type { NodeProps } from '@xyflow/react';
+import { createElement } from 'react';
+import { kineStore } from '../store';
+import { buildNodeTypes, FallbackNode, nodeTypeForFile, nodeTypes, toneForState } from './nodeTypes';
+import { leaveProject } from './ProjectScreen';
+import { createPositionCommitter, POSITION_DEBOUNCE_MS, RootCanvas, toFlowNodes } from './RootCanvas';
+
+const row = (id: string, x: number, y: number, canvas = 'root', type = 'script') => ({ id, type, canvas, x, y });
+
+function fakeTimers() {
+  let now = 0;
+  const q: { at: number; cb: () => void; live: boolean }[] = [];
+  return {
+    setTimeout: (cb: () => void, ms: number) => {
+      const t = { at: now + ms, cb, live: true };
+      q.push(t);
+      return t;
+    },
+    clearTimeout: (h: unknown) => void ((h as { live: boolean }).live = false),
+    advance(ms: number) {
+      now += ms;
+      for (const t of q) if (t.live && t.at <= now) {
+          t.live = false;
+          t.cb();
+        }
+    },
+  };
+}
+
+describe('nodeTypes (Q-1-36, Q-1-46)', () => {
+  it('maps file names to node types, with ShotCardNode -> shot', () => {
+    expect(nodeTypeForFile('../nodes/ScriptNode.tsx')).toBe('script');
+    expect(nodeTypeForFile('../nodes/ScenesNode.tsx')).toBe('scenes');
+    expect(nodeTypeForFile('../nodes/ShotsNode.tsx')).toBe('shots');
+    expect(nodeTypeForFile('../nodes/ShotCardNode.tsx')).toBe('shot');
+    expect(nodeTypeForFile('../nodes/helper.tsx')).toBeUndefined();
+  });
+
+  it('builds from files and rejects duplicates', () => {
+    const C = () => null;
+    expect(Object.keys(buildNodeTypes({ '../nodes/ScriptNode.tsx': { default: C }, '../nodes/x.tsx': { default: C } }))).toEqual(['script']);
+    expect(() => buildNodeTypes({ '../nodes/ScriptNode.tsx': { default: C }, '../other/ScriptNode.tsx': { default: C } })).toThrow(/duplicate/);
+  });
+
+  it('resolves a type without a component to the fallback node, which renders its store row', () => {
+    const resolved = nodeTypes['not-built-yet'] ?? nodeTypes['default'];
+    expect(resolved).toBe(FallbackNode);
+    // Server rendering reads the store's initial state, so seed that (restored below).
+    const initialNodes = kineStore.getInitialState().entities['nodes']!;
+    initialNodes['n1'] = { id: 'n1', type: 'script', canvas: 'root', state: 'ready', x: 0, y: 0 };
+    const html = renderToStaticMarkup(createElement(resolved!, { data: { id: 'n1' } } as unknown as NodeProps));
+    delete initialNodes['n1'];
+    expect(html).toContain('script');
+    expect(html).toContain('ready');
+  });
+
+  it('maps node states to badge tones (Q-1-93)', () => {
+    expect(toneForState('ready')).toBe('success');
+    expect(toneForState('working')).toBe('accent');
+    expect(toneForState('failed')).toBe('danger');
+    expect(toneForState('paused')).toBe('warning');
+    expect(toneForState('interrupted')).toBe('warning');
+    expect(toneForState('preparing')).toBe('neutral');
+    expect(toneForState(undefined)).toBe('neutral');
+  });
+});
+
+describe('toFlowNodes', () => {
+  it('turns root nodes from the store into flow nodes with data = { id } only', () => {
+    const nodes = toFlowNodes({ a: row('a', 1, 2), b: row('b', 3, 4, 'scene:s1', 'shot') });
+    expect(nodes).toEqual([{ id: 'a', type: 'script', position: { x: 1, y: 2 }, data: { id: 'a' } }]);
+  });
+
+  it('keeps the live position of a node being dragged', () => {
+    const prev = [{ id: 'a', position: { x: 50, y: 60 }, data: { id: 'a' }, dragging: true }];
+    expect(toFlowNodes({ a: row('a', 1, 2) }, prev)[0]!.position).toEqual({ x: 50, y: 60 });
+  });
+});
+
+describe('createPositionCommitter (13 §8: 300 ms)', () => {
+  it('sends one node.update with the last position after the window', () => {
+    const t = fakeTimers();
+    const send = vi.fn();
+    const c = createPositionCommitter(send, t);
+    c.schedule('a', 1, 1);
+    t.advance(100);
+    c.schedule('a', 2, 2);
+    t.advance(POSITION_DEBOUNCE_MS - 1);
+    expect(send).not.toHaveBeenCalled();
+    t.advance(1);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith({ id: 'a', x: 2, y: 2 });
+    t.advance(1000);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('debounces each node separately and flush sends what is waiting', () => {
+    const t = fakeTimers();
+    const send = vi.fn();
+    const c = createPositionCommitter(send, t);
+    c.schedule('a', 1, 1);
+    c.schedule('b', 2, 2);
+    c.flush();
+    expect(send.mock.calls.map((x) => (x[0] as { id: string }).id).sort()).toEqual(['a', 'b']);
+    t.advance(1000);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a failed node.update is surfaced', () => {
+  it('reports the error with the move so the node can be reverted', async () => {
+    const t = fakeTimers();
+    const onError = vi.fn();
+    const c = createPositionCommitter(() => Promise.reject(new Error('locked')), t, POSITION_DEBOUNCE_MS, onError);
+    c.schedule('a', 7, 8);
+    t.advance(POSITION_DEBOUNCE_MS);
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: 'locked' }), { id: 'a', x: 7, y: 8 }));
+  });
+
+  it('re-deriving from the store puts the node back at its stored position', () => {
+    const stored = { a: row('a', 1, 2) };
+    const moved = [{ id: 'a', position: { x: 99, y: 99 }, data: { id: 'a' } }];
+    expect(toFlowNodes(stored, moved)[0]!.position).toEqual({ x: 1, y: 2 });
+  });
+});
+
+describe('leaveProject', () => {
+  it('closes the project then goes home', async () => {
+    const command = vi.fn().mockResolvedValue({});
+    const home = vi.fn();
+    expect(await leaveProject({ command } as never, 'p1', home)).toBeNull();
+    expect(command).toHaveBeenCalledWith('project.close', { id: 'p1' });
+    expect(home).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays on the screen and returns the error when project.close fails', async () => {
+    const home = vi.fn();
+    const err = await leaveProject({ command: vi.fn().mockRejectedValue(new Error('busy')) } as never, 'p1', home);
+    expect(err?.message).toBe('busy');
+    expect(home).not.toHaveBeenCalled();
+  });
+});
+
+describe('RootCanvas', () => {
+  it('shows the EmptyState when the store holds no root nodes', () => {
+    kineStore.setState((s) => ({ entities: { ...s.entities, nodes: {} } }));
+    expect(renderToStaticMarkup(<RootCanvas projectId="p" />)).toContain('Nothing on the canvas yet');
+  });
+});
