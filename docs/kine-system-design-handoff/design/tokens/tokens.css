@@ -1,0 +1,125 @@
+/* Kine Design System — generated from tokens.json */
+:root, [data-theme="dark"] {
+  --bg: #121212;
+  --surface-sidebar: #1a1a1a;
+  --surface-card: #1c1c1c;
+  --surface-field: #262626;
+  --surface-hover: #2d2d2d;
+  --surface-inset: #171717;
+  --canvas-bg: #0f0f0f;
+  --canvas-dot: #2e2e2e;
+  --border: #2a2a2a;
+  --border-strong: #3a3a3a;
+  --border-control: #6b6b6b;
+  --text: #ececec;
+  --text-secondary: #b4b4b4;
+  --text-muted: #9a9a9a;
+  --text-disabled: #6e6e6e;
+  --brand: #5c2dfb;
+  --brand-mark: #8f6cff;
+  --brand-hover: #6f46ff;
+  --on-brand: #ffffff;
+  --brand-text: #a58bff;
+  --brand-subtle: #241a4d;
+  --focus-ring: #a58bff;
+  --success: #3fb950;
+  --success-text: #5fd07a;
+  --success-subtle: #17301e;
+  --warning: #f0b35a;
+  --warning-text: #f0b35a;
+  --warning-subtle: #3a2e17;
+  --danger: #ff6b6b;
+  --danger-text: #ff8a8a;
+  --danger-subtle: #3a1b1b;
+  --scrim: #000000b3;
+  --shadow-node: 0 1px 2px rgba(0,0,0,0.4);
+  --shadow-popover: 0 8px 24px rgba(0,0,0,0.5);
+  --shadow-modal: 0 24px 64px rgba(0,0,0,0.6);
+}
+[data-theme="light"] {
+  --bg: #faf9f7;
+  --surface-sidebar: #f2f0ed;
+  --surface-card: #ffffff;
+  --surface-field: #eceae6;
+  --surface-hover: #e3e0db;
+  --surface-inset: #f5f3f0;
+  --canvas-bg: #efede9;
+  --canvas-dot: #cfccc5;
+  --border: #dddad4;
+  --border-strong: #c9c5be;
+  --border-control: #86827a;
+  --text: #17171a;
+  --text-secondary: #4a4a52;
+  --text-muted: #5f5f66;
+  --text-disabled: #9b9892;
+  --brand: #5c2dfb;
+  --brand-mark: #5c2dfb;
+  --brand-hover: #4a1fe0;
+  --on-brand: #ffffff;
+  --brand-text: #5c2dfb;
+  --brand-subtle: #eee9ff;
+  --focus-ring: #5c2dfb;
+  --success: #17722f;
+  --success-text: #17722f;
+  --success-subtle: #e3f4e7;
+  --warning: #b26b00;
+  --warning-text: #8a5300;
+  --warning-subtle: #fcf0d9;
+  --danger: #c62828;
+  --danger-text: #b3261e;
+  --danger-subtle: #fde8e7;
+  --scrim: #1a1a1a66;
+  --shadow-node: 0 1px 2px rgba(23,23,26,0.08);
+  --shadow-popover: 0 8px 24px rgba(23,23,26,0.14);
+  --shadow-modal: 0 24px 64px rgba(23,23,26,0.22);
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --control-sm: 28px;
+  --control-md: 32px;
+  --control-lg: 38px;
+  --layout-titlebar: 44px;
+  --layout-sidebar: 280px;
+  --layout-inspector: 320px;
+  --layout-statusbar: 28px;
+  --layout-composer: 820px;
+  --node-width: 320px;
+  --node-width-sm: 264px;
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-full: 9999px;
+  --z-canvas-ui: 10;
+  --z-panel: 20;
+  --z-popover: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@font-face { font-family: "Inter"; src: url("fonts/Inter-latin-variable.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono-latin-variable.woff2") format("woff2"); font-weight: 100 800; font-style: normal; font-display: swap; }
+.display { font-family: var(--font-sans); font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -0.01em; }
+.title-lg { font-family: var(--font-sans); font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
+.title { font-family: var(--font-sans); font-size: 18px; line-height: 24px; font-weight: 600; }
+.heading { font-family: var(--font-sans); font-size: 15px; line-height: 22px; font-weight: 600; }
+.body-lg { font-family: var(--font-sans); font-size: 15px; line-height: 22px; font-weight: 400; }
+.body { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 400; }
+.body-strong { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 500; }
+.body-sm { font-family: var(--font-sans); font-size: 13px; line-height: 18px; font-weight: 400; }
+.label { font-family: var(--font-sans); font-size: 13px; line-height: 16px; font-weight: 500; }
+.caption { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 400; }
+.overline { font-family: var(--font-sans); font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.08em; }
+.code { font-family: var(--font-mono); font-size: 13px; line-height: 20px; font-weight: 400; }
+.code-sm { font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-weight: 400; }
