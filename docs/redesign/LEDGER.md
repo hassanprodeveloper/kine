@@ -29,7 +29,10 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | ID | Status | Builder | Verifier | Commit | Attempts |
 |---|---|---|---|---|---|
 | S1-T01 | verifying | B1 | V2 (rerun) | 5c60fa8 (branch `worktree-agent-a29dd919268229883`, not merged) | 1 |
-| S1-T02 | building | B2 (fresh; B1 stopped by the pause, its worktree discarded) | | | 2 |
+| S2-T01 | building (early, owner request; merge after S1 passes, first in S2) | B1 (worktree) | | | 1 |
+| S2-T02 | building (early, owner request; merge after S2-T01) | B1 (worktree) | | | 1 |
+| S1-T03 | building | B1 (worktree, parallel with S1-T02) | | | 1 |
+| S1-T02 | verifying | B2 | V1 | 309f91f (wt) | 2 |
 
 ## Decisions log
 
@@ -50,3 +53,5 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-28 Plan review 5: APPROVED (0 blockers, 0 majors, 1 minor: S2-T15 must say which `GenerationCard.module.css` classes (`.actions`, `.warn`, `.error`) stay or what replaces them). The plan is final after 5 cycles; `PLAN.final.md` copied. The minor is passed to the S2-T15 builder as part of its task.
 - 2026-11-28 **Paused by the owner.** The S1-T02 builder and the S1-T01 verifier were stopped. Nothing from Phase C is merged into `feature/app-design-system-update` (tip `e081b97` plus ledger edits). To resume: re-run the S1-T01 verifier on `5c60fa8`, and restart S1-T02 with a fresh builder. The stopped builder's worktree (`agent-a63a0079ac5827d0d`) holds partial, uncommitted work; discard it.
 - 2026-11-28 **Resumed by the owner.** S1-T01 verifier re-run; S1-T02 restarted with a fresh builder. The pause-stopped attempt counts as attempt 1 (no verdict).
+- 2026-11-28 Owner asked to speed up: S1-T03 started in parallel with S1-T02 (plan marks them parallel). From now on every plan-marked parallel task is dispatched at once, and each verifier starts as soon as its builder reports.
+- 2026-11-28 Owner asked for 5 parallel agents with no conflicts. S2-T01 (docs only) and S2-T02 (Style node removal) were started early. Both have no unmet dependency and their file sets are disjoint from S1-T01/T02/T03. They merge only after S1's slice verifier passes, S2-T01 first, so the slice gate still holds for what lands on `BRANCH`. Fixture ports: one per agent; no agent may pkill another's server.
