@@ -10,7 +10,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | Preflight | done | handoff drop committed `9cee78e` |
 | A Analysis | done | `docs/redesign/ANALYSIS.md` |
 | B Plan loop | done (approved in cycle 5) | `docs/redesign/PLAN.final.md` |
-| C Implementation S1–S6 | running (S1) | |
+| C Implementation S1–S6 | **PAUSED by owner** (during S1) | |
 | Report | pending | `docs/redesign/REPORT.md` |
 
 ## Baseline
@@ -28,6 +28,8 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 
 | ID | Status | Builder | Verifier | Commit | Attempts |
 |---|---|---|---|---|---|
+| S1-T01 | paused: built, verification stopped before a result | B1 | V1 (stopped) | 5c60fa8 (branch `worktree-agent-a29dd919268229883`, not merged) | 1 |
+| S1-T02 | paused: builder stopped mid-task (uncommitted work in its worktree) | B1 (stopped) | | | 1 |
 
 ## Decisions log
 
@@ -46,3 +48,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-28 Plan review 3: CHANGES REQUIRED (0 blockers, 2 majors in S2-T15: Unknown-state Retry has no safe status-check path (H14, DL-29); `shot-card.spec.ts` not listed; 4 minors). Cycle 4 started.
 - 2026-11-28 Plan review 4: CHANGES REQUIRED (0 blockers, 1 major: the reference does draw a Retry glyph on the Unknown card, so S2-T15 needs a ruling on it; 1 minor). Cycle 5 (final) started.
 - 2026-11-28 Plan review 5: APPROVED (0 blockers, 0 majors, 1 minor: S2-T15 must say which `GenerationCard.module.css` classes (`.actions`, `.warn`, `.error`) stay or what replaces them). The plan is final after 5 cycles; `PLAN.final.md` copied. The minor is passed to the S2-T15 builder as part of its task.
+- 2026-11-28 **Paused by the owner.** The S1-T02 builder and the S1-T01 verifier were stopped. Nothing from Phase C is merged into `feature/app-design-system-update` (tip `e081b97` plus ledger edits). To resume: re-run the S1-T01 verifier on `5c60fa8`, and restart S1-T02 with a fresh builder. The stopped builder's worktree (`agent-a63a0079ac5827d0d`) holds partial, uncommitted work; discard it.
