@@ -5,7 +5,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import type { Node, NodeProps } from '@xyflow/react';
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react';
 import { getKine } from '../kine';
-import { useEntity, useKine } from '../store';
+import { openScene, useEntity, useKine } from '../store';
 import { Badge, Button, IconButton, Input, Panel, TextArea } from '../ui';
 import { toneForState } from '../canvas/nodeTypes';
 import styles from './ScenesNode.module.css';
@@ -84,7 +84,7 @@ export interface ScenesNodeViewProps {
   draft: SceneDraft | null;
   busy: boolean;
   error: string | null;
-  /** `scene.createVideos` lands with 1.24; the button stays disabled until the container passes a handler. */
+  /** Creates the scene's shots node and opens its canvas; the button stays disabled while no handler is passed. */
   onCreateVideos?: (id: string) => void;
   onAdd(after: string | null | undefined): void;
   onEdit(id: string): void;
@@ -328,6 +328,12 @@ export default function ScenesNode({ data }: NodeProps<ScenesFlowNode>) {
         void run(async () => {
           await command('scene.delete', { id: sceneId }, stream);
           if (draft?.id === sceneId) setDraft(null);
+        })
+      }
+      onCreateVideos={(sceneId) =>
+        void run(async () => {
+          await command('scene.createVideos', { sceneId }, stream);
+          openScene(sceneId);
         })
       }
       onMove={(sceneId, after) => void run(async () => void (await command('scene.reorder', { id: sceneId, after }, stream)))}

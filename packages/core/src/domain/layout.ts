@@ -3,3 +3,8 @@
 export const SCRIPT_NODE_POS = { x: 0, y: 0 } as const;
 /** Scenes node, to the right of the Script node. */
 export const SCENES_NODE_POS = { x: 600, y: 0 } as const;
+/** Shots node of a scene on the root canvas (Q-1-116): right of the Scenes node, one row per scene. */
+export const SHOTS_NODE_POS_X = SCENES_NODE_POS.x + 700;
+export const SHOTS_NODE_STEP_Y = 260;
+/** Shot nodes on a scene's shots canvas: one column per shot, in order (Q-1-116). */
+export const SHOT_NODE_STEP_X = 360;

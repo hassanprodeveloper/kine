@@ -10,3 +10,4 @@ export * from "./script";
 export * from "./node";
 export * from "./attempt";
 export * from "./scene";
+export * from "./shot";

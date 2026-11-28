@@ -35,12 +35,17 @@ export const SceneReorderResultSchema = z.strictObject({ id: UlidSchema, orderKe
 export const ScenesApprovePayloadSchema = z.strictObject({ id: UlidSchema });
 export const ScenesApproveResultSchema = z.strictObject({ id: UlidSchema, existing: z.boolean() });
 
+/** `scene.createVideos {sceneId}` (03 §3): node-first, one `shots:<sceneId>` node per scene; a repeat answers `existing: true`. */
+export const SceneCreateVideosPayloadSchema = z.strictObject({ sceneId: UlidSchema });
+export const SceneCreateVideosResultSchema = z.strictObject({ shotsNodeId: UlidSchema, existing: z.boolean() });
+
 declare module "./map" {
   interface CommandMap {
     "scene.create": { payload: z.input<typeof SceneCreatePayloadSchema>; result: z.output<typeof SceneCreateResultSchema> };
     "scene.update": { payload: z.input<typeof SceneUpdatePayloadSchema>; result: z.output<typeof SceneUpdateResultSchema> };
     "scene.delete": { payload: z.input<typeof SceneDeletePayloadSchema>; result: z.output<typeof SceneDeleteResultSchema> };
     "scene.reorder": { payload: z.input<typeof SceneReorderPayloadSchema>; result: z.output<typeof SceneReorderResultSchema> };
+    "scene.createVideos": { payload: z.input<typeof SceneCreateVideosPayloadSchema>; result: z.output<typeof SceneCreateVideosResultSchema> };
     "scenes.approve": { payload: z.input<typeof ScenesApprovePayloadSchema>; result: z.output<typeof ScenesApproveResultSchema> };
   }
 }
@@ -50,5 +55,6 @@ defineCommandSchemas({
   "scene.update": { payload: SceneUpdatePayloadSchema, result: SceneUpdateResultSchema },
   "scene.delete": { payload: SceneDeletePayloadSchema, result: SceneDeleteResultSchema },
   "scene.reorder": { payload: SceneReorderPayloadSchema, result: SceneReorderResultSchema },
+  "scene.createVideos": { payload: SceneCreateVideosPayloadSchema, result: SceneCreateVideosResultSchema },
   "scenes.approve": { payload: ScenesApprovePayloadSchema, result: ScenesApproveResultSchema },
 });

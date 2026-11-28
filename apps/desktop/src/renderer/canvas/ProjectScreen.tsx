@@ -7,6 +7,7 @@ import { closeProject, useKine } from '../store';
 import { useProjectStream } from '../store/project-stream';
 import { AppFrame, Badge, Button, EmptyState, NavRow } from '../ui';
 import { RootCanvas } from './RootCanvas';
+import { SceneCanvas } from './SceneCanvas';
 import styles from './ProjectScreen.module.css';
 
 /** Leaves the project: the engine closes it first; on failure the screen stays and the error is returned. */
@@ -22,6 +23,7 @@ export async function leaveProject(client: Pick<KineClient, 'command'>, projectI
 
 export default function ProjectScreen() {
   const projectId = useKine((s) => s.ui.projectId);
+  const sceneId = useKine((s) => s.ui.sceneId);
   const name = useKine((s) => (projectId === null ? undefined : (s.entities['project']?.[projectId] as { name?: string } | undefined)?.name));
   const { error, retry } = useProjectStream(projectId);
   const [closeError, setCloseError] = useState<string | null>(null);
@@ -42,7 +44,7 @@ export default function ProjectScreen() {
       </div>
     );
   } else {
-    body = <RootCanvas projectId={projectId} />;
+    body = sceneId === null ? <RootCanvas projectId={projectId} /> : <SceneCanvas projectId={projectId} sceneId={sceneId} />;
   }
 
   return (
