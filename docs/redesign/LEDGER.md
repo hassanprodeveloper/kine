@@ -36,7 +36,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T04a | done | B1 | V1 PASS | e1e5d20 | 1 |
 | S2-T04b | building | B1 (worktree) | | | 1 |
 | S3-T01 | done | B1 | V1 PASS | 60d302e | 1 |
-| S3-T05 | building (early) | B1 (worktree) | | | 1 |
+| S3-T05 | done | B1 | V1 PASS | 7850948 | 1 |
 | S3-T06 | done | B1 | V1 PASS | 76f44c7 | 1 |
 | S3-T07 | done | B1 | V1 PASS | 6fd8c7b | 1 |
 | S1-T03 | done | B1 | V1 PASS | 47d8f74 | 1 |
@@ -78,3 +78,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 S2-T03 fix PASS. `e2e/sheet-node.spec.ts` was edited outside S2-T03's Files list (accepted: all assertions kept, one title click plus two new assertions). **S2-T17 brief addition:** assert sheet nodes do not overlap, and drop the select-first step in `sheet-node.spec.ts`.
 - 2026-11-29 Owner asked to speed up again. Only S2-T04b is unblocked in S2. S3-T01, T05, T06 and T07 started early: their files (`docs/PRD.md`, `docs/spec/16-studio.md` + `docs/spec/README.md` cross-links, `docs/spec/PLAN.md`, `docs/plans/*`) are never touched by any remaining S2 task (checked by grep of the S2 section). The S3 table marks them parallel with each other. S3-T02, T03, T04, T08 and T09 wait, because S2 tasks edit `02`, `04`, `08` and `13` and code comments. S3 still finishes before S4 (§5). Fan-out after S2-T04b: S2-T04c ∥ S2-T10; after S2-T10: S2-T16 ∥ S2-T19; after S2-T05: S2-T06 ∥ S2-T07.
 - 2026-11-29 S3-T01 note: `PRD.md:471` and `:604` are still stale but outside A2 §1.2. Handed to S3-T10 (DOC-SYNC record) for the grep sweep.
+- 2026-11-29 S3-T05 notes: the old "enhance" wording in spec 02/03/08 is handed to S3-T02/T03. The builder flagged A2 §3 row 5 (history display order versus engine order) for the owner; it goes in the final report.
