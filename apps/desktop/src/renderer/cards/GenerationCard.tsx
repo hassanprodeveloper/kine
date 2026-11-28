@@ -1,19 +1,22 @@
 // Generation card (13 §4, §7, §9): the status badge of a card's current take (a projection of its latest attempt, 04 §3),
 // the poster, and the muted proxy preview on hover. A plain memoized component `GenerationCard {cardId}`, not a flow node.
 // It reads its own fields with one shallow-compared selector, so one attempt update re-renders exactly this card (13 §10).
+// Drawn as the design's video card, k-vcard (canvas-nodes.md "Video card", reference/canvas-node-spec.html, DL-48).
 import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { useViewportStore } from '@xyflow/react';
 import { useShallow } from 'zustand/react/shallow';
-import { Film, RotateCcw, X } from 'lucide-react';
 import { getKine } from '../kine';
+import { Icon, type IconKey } from '../shell/icons';
 import { openOverlay, useKine, type KineState } from '../store';
 import { subscribeTicker, tickerStore } from '../store/ticker';
-import { Badge, Button, type BadgeTone } from '../ui';
+import { Button, type BadgeTone } from '../ui';
 import { playerPool } from './player-pool';
 import styles from './GenerationCard.module.css';
 
 declare const __KINE_TEST_MODE__: boolean;
 
-const ICON = { size: 16, strokeWidth: 1.5 } as const;
+/** C7: below this zoom the card draws no poster image, video or thumbnail. */
+export const LOD_ZOOM = 0.4;
 /** 13 §9: the proxy starts after the pointer has rested on the card this long. */
 export const HOVER_DELAY_MS = 250;
 const REASON_MAX = 80;
@@ -125,52 +128,96 @@ const PAUSE_TEXT: Record<string, string> = {
   limiter: 'Waiting for slot',
 };
 
+/** reference/canvas-node-spec.html, unknown card: the warning line under the shot id. */
+const UNKNOWN_TEXT = 'Submit not confirmed. Check status.';
+
 const oneLine = (text: string): string => {
   const t = text.replace(/\s+/g, ' ').trim();
   return t.length > REASON_MAX ? `${t.slice(0, REASON_MAX - 1)}…` : t;
 };
 
-export interface BadgeSpec {
-  tone: BadgeTone;
-  /** Text before the elapsed time when `elapsed` is set. */
+/** Where a state's extra line sits on the k-vcard: centred in the poster, the warning line, or the error line. */
+export interface CardNote {
+  at: 'poster' | 'warn' | 'err';
   text: string;
-  /** Generating: ` · mm:ss` follows, from the shared ticker. */
-  elapsed: boolean;
-  pulse: boolean;
-  action: 'retry' | 'regenerate' | 'resolve' | null;
-  failed: boolean;
 }
 
-/** The 13 §4 badge table: attempt state -> text, tone and action. */
+export interface BadgeSpec {
+  /** StatusBadge tone; the ui tone `accent` is the design's brand tone (StatusBadge.md). */
+  tone: BadgeTone;
+  /** The badge word. */
+  text: string;
+  /** SCREEN-MAP icon in the badge; null draws a `k-dot` (a state with no design glyph). */
+  icon: IconKey | null;
+  /** The `k-vcard--<state>` modifier the reference carries; null for a state the design does not draw. */
+  modifier: string | null;
+  /** Generating: the shared ticker's mm:ss sits in the poster. */
+  elapsed: boolean;
+  /** Generating: the loader turns with `k-spin` (M3); it replaced the removed pulse keyframe. */
+  spin: boolean;
+  action: 'retry' | 'regenerate' | 'resolve' | null;
+  failed: boolean;
+  note: CardNote | null;
+}
+
+/** The 13 §4 badge table, in the design's words: attempt state -> word, tone, icon, card modifier, extra line, action. */
 export function badgeFor(v: Pick<CardView, 'state' | 'pauseReason' | 'errorMessage' | 'pct' | 'selected' | 'takeCount'>): BadgeSpec {
-  const base = { elapsed: false, pulse: false, action: null, failed: false } as const;
+  const base = { elapsed: false, spin: false, action: null, failed: false, note: null } as const;
   switch (v.state) {
     case 'waiting': {
-      const text = v.pauseReason === 'blocked_chain' || v.pauseReason === 'limiter' ? (PAUSE_TEXT[v.pauseReason] ?? 'Waiting') : 'Waiting';
-      return { ...base, tone: 'neutral', text };
+      const why = v.pauseReason === 'blocked_chain' || v.pauseReason === 'limiter' ? PAUSE_TEXT[v.pauseReason] : undefined;
+      return { ...base, tone: 'neutral', text: 'Waiting', icon: 'clock', modifier: 'waiting', note: why === undefined ? null : { at: 'poster', text: why } };
     }
-    case 'paused':
-      return { ...base, tone: 'warning', text: `Paused · ${PAUSE_TEXT[v.pauseReason] ?? 'Paused'}` };
+    case 'paused': {
+      const why = PAUSE_TEXT[v.pauseReason];
+      return { ...base, tone: 'warning', text: 'Paused', icon: 'pause', modifier: 'paused', note: why === undefined ? null : { at: 'warn', text: why } };
+    }
     case 'submitting':
-      return { ...base, tone: 'accent', text: 'Submitted' };
+      return { ...base, tone: 'accent', text: 'Submitting', icon: 'loader', modifier: 'submitting', note: { at: 'poster', text: 'Sending to provider' } };
     case 'unknown':
-      return { ...base, tone: 'warning', text: 'Needs check', action: 'resolve' };
+      return { ...base, tone: 'warning', text: 'Unknown', icon: 'info', modifier: 'unknown', action: 'resolve', note: { at: 'warn', text: UNKNOWN_TEXT } };
     case 'generating':
-      return { ...base, tone: 'accent', text: 'Generating', elapsed: true, pulse: true };
+      return { ...base, tone: 'accent', text: 'Generating', icon: 'loader', modifier: 'generating', elapsed: true, spin: true };
     case 'downloading':
-      return { ...base, tone: 'accent', text: v.pct === null ? 'Downloading' : `Downloading · ${v.pct}%` };
+      return { ...base, tone: 'accent', text: 'Downloading', icon: 'download', modifier: 'downloading' };
     case 'ready':
-      return { ...base, tone: 'success', text: `Ready${v.selected ? ' ★' : ''}${v.takeCount > 1 ? ` · ${v.takeCount} takes` : ''}` };
+      return { ...base, tone: 'success', text: `Ready${v.selected ? ' ★' : ''}`, icon: 'check', modifier: 'ready' };
     case 'failed':
-      return { ...base, tone: 'danger', text: v.errorMessage === '' ? 'Failed' : `Failed · ${oneLine(v.errorMessage)}`, action: 'retry', failed: true };
+      return {
+        ...base,
+        tone: 'danger',
+        text: 'Failed',
+        icon: 'alert',
+        modifier: 'failed',
+        action: 'retry',
+        failed: true,
+        note: v.errorMessage === '' ? null : { at: 'err', text: oneLine(v.errorMessage) },
+      };
     case 'cancelled':
-      return { ...base, tone: 'neutral', text: 'Cancelled', action: 'regenerate' };
+      return { ...base, tone: 'neutral', text: 'Cancelled', icon: null, modifier: null, action: 'regenerate' };
     case 'lost':
-      return { ...base, tone: 'neutral', text: 'Lost', action: 'regenerate' };
+      return { ...base, tone: 'neutral', text: 'Lost', icon: null, modifier: null, action: 'regenerate' };
     default:
-      return { ...base, tone: 'neutral', text: 'No takes' };
+      return { ...base, tone: 'neutral', text: 'Not generated', icon: 'plus', modifier: 'empty' };
   }
 }
+
+/** The take-count pill, "1 take" / "3 takes" (canvas-node-spec.html). */
+export const takesLabel = (n: number): string => `${n} ${n === 1 ? 'take' : 'takes'}`;
+
+/** States whose poster carries the duration and take-count pills (canvas-node-spec.html). */
+const WITH_PILLS: ReadonlySet<string> = new Set(['generating', 'downloading', 'ready', 'paused', 'failed']);
+/** States with the progress bar under the poster; indeterminate while the total is unknown (ProgressBar.md). */
+const WITH_PROGRESS: ReadonlySet<string> = new Set(['submitting', 'generating', 'downloading']);
+const BADGE_TONE: Record<BadgeTone, string> = {
+  neutral: 'k-badge',
+  accent: 'k-badge k-badge--brand',
+  success: 'k-badge k-badge--success',
+  warning: 'k-badge k-badge--warning',
+  danger: 'k-badge k-badge--danger',
+};
+/** Elapsed time and download percent in the poster: reference `font:500 13px/16px` mono has no exact type class (D3). */
+const POSTER_MONO = { font: '500 13px/16px var(--font-mono)', color: 'var(--text-secondary)' } as const; // kine-allow: ref canvas-node-spec.html
 
 /** Attempt state -> badge tone (13 §14.2). */
 export const toneForAttempt = (state: string | undefined): BadgeTone => badgeFor({ state: state ?? '', pauseReason: '', errorMessage: '', pct: null, selected: false, takeCount: 0 }).tone;
@@ -196,9 +243,23 @@ const mediaUrl = (projectId: string, assetId: string, variant: 'poster' | 'proxy
 /** A sheet take is an image: no `?v=`, the engine picks the variant by kind (Q-1-92, Q-2-57). */
 export const imageUrl = (projectId: string, assetId: string): string => `app-media://p/${projectId}/${assetId}`;
 
-export const GenerationCard = memo(function GenerationCard({ cardId }: { cardId: string }) {
+export interface GenerationCardProps {
+  cardId: string;
+  /** Shot id row, "SH01" (the shot's folder name); absent on a sheet card. */
+  shotId?: string;
+  /** The stored shot prompt for the two-line prompt row; absent on a sheet card. */
+  prompt?: string;
+  /** Stored shot duration in seconds for the duration pill. */
+  durationSec?: number;
+  /** The flow node is selected on the canvas (`k-vcard--selected`). */
+  canvasSelected?: boolean;
+}
+
+export const GenerationCard = memo(function GenerationCard({ cardId, shotId, prompt, durationSec, canvasSelected = false }: GenerationCardProps) {
   const v = useKine(useShallow((s: KineState) => selectCardView(s, cardId)));
   const badge = badgeFor(v);
+  // C7 level of detail: one boolean per card, so a zoom change re-renders a card only when it crosses 40%.
+  const lod = useViewportStore((s) => s.transform[2] < LOD_ZOOM);
 
   useEffect(() => {
     // Render counter for the e2e re-render budget (13 §10); compiled out of release builds.
@@ -230,7 +291,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId }: { cardId:
   }, [cardId]);
 
   const isSheet = v.kind === 'sheet';
-  const playable = !isSheet && v.state === 'ready' && v.assetId !== '';
+  const playable = !isSheet && !lod && v.state === 'ready' && v.assetId !== '';
   // A card that stops being playable (new take, retry) drops its player.
   useEffect(() => {
     if (!playable) stop();
@@ -285,8 +346,10 @@ export const GenerationCard = memo(function GenerationCard({ cardId }: { cardId:
   useEffect(() => setConfirming(false), [v.state, v.attemptId]);
 
   const posterKey = `${v.assetId}:${v.posterId}`;
-  const showPoster = v.assetId !== '' && v.state === 'ready' && brokenPoster !== posterKey;
-  const cls = [styles['card'], badge.failed ? styles['failed'] : ''].filter(Boolean).join(' ');
+  const showPoster = !lod && v.assetId !== '' && v.state === 'ready' && brokenPoster !== posterKey;
+  const cls = ['k-vcard', badge.modifier === null ? '' : `k-vcard--${badge.modifier}`, canvasSelected ? 'k-vcard--selected' : ''].filter(Boolean).join(' ');
+  const pills = !lod && WITH_PILLS.has(v.state);
+  const line = badge.note !== null && badge.note.at !== 'poster' ? badge.note : null;
 
   return (
     <div
@@ -303,66 +366,107 @@ export const GenerationCard = memo(function GenerationCard({ cardId }: { cardId:
       onDoubleClick={(e) => void (!inButton(e.target) && open())}
       onKeyDown={onKeyDown}
     >
-      <div className={styles['stage']}>
+      <div className="k-poster">
         {showPoster ? (
           <img
             key={posterKey}
-            className={styles['poster']}
+            className={styles['media']}
             src={isSheet ? imageUrl(v.projectId, v.assetId) : mediaUrl(v.projectId, v.assetId, 'poster')}
             alt=""
             draggable={false}
             onError={() => setBrokenPoster(posterKey)}
           />
-        ) : (
-          <div className={styles['placeholder']}>
-            <Film {...ICON} />
-          </div>
-        )}
-        {playing ? (
-          <video className={styles['video']} src={mediaUrl(v.projectId, v.assetId, 'proxy')} muted loop autoPlay playsInline preload="none" />
         ) : null}
-      </div>
-      <div className={`${styles['row']} nodrag`}>
-        <span className={badge.pulse ? styles['pulse'] : undefined} data-testid="card-badge">
-          <Badge tone={badge.tone}>
+        {playing ? (
+          <video className={styles['media']} src={mediaUrl(v.projectId, v.assetId, 'proxy')} muted loop autoPlay playsInline preload="none" />
+        ) : null}
+        <span className="k-poster__tl">
+          <span className={BADGE_TONE[badge.tone]} data-testid="card-badge">
+            {badge.icon === null ? <span className="k-dot" aria-hidden="true" /> : <Icon name={badge.icon} size={12} className={badge.spin ? 'k-spin' : undefined} />}
             {badge.text}
-            {badge.elapsed ? (
+          </span>
+        </span>
+        {lod ? null : (
+          <>
+            {badge.modifier === 'empty' ? (
               <>
-                {' · '}
-                <Elapsed since={v.submittedAt} />
+                <Icon name="image" size={20} />
+                <span>No video yet</span>
               </>
             ) : null}
-          </Badge>
-        </span>
-        {badge.action === 'retry' || badge.action === 'regenerate' ? (
-          <Button disabled={busy} onClick={act}>
-            <RotateCcw {...ICON} /> {badge.action === 'retry' ? 'Retry' : 'Regenerate'}
-          </Button>
-        ) : null}
-        {badge.action === 'resolve' && !confirming ? (
-          <>
-            <Button disabled={busy} onClick={() => setConfirming(true)}>
-              <RotateCcw {...ICON} /> Resubmit
-            </Button>
-            <Button variant="ghost" disabled={busy} onClick={() => resolve('abandon')}>
-              <X {...ICON} /> Abandon
-            </Button>
+            {badge.note?.at === 'poster' ? <span data-testid="card-note">{badge.note.text}</span> : null}
+            {badge.elapsed ? (
+              <span style={POSTER_MONO} data-testid="card-elapsed">
+                <Elapsed since={v.submittedAt} />
+              </span>
+            ) : null}
+            {v.state === 'downloading' && v.pct !== null ? <span style={POSTER_MONO}>{`${v.pct}%`}</span> : null}
+            {v.state === 'ready' && !isSheet && !playing ? (
+              <span className="k-play" style={{ position: 'relative' }}>
+                <Icon name="play" size={14} />
+              </span>
+            ) : null}
           </>
-        ) : null}
+        )}
+        {pills && durationSec !== undefined ? <span className="k-pill k-pill--l">{`${durationSec} s`}</span> : null}
+        {pills && v.takeCount > 0 ? <span className="k-pill k-pill--r">{takesLabel(v.takeCount)}</span> : null}
       </div>
+      {WITH_PROGRESS.has(v.state) ? (
+        <div className={v.state === 'downloading' && v.pct !== null ? 'k-progress' : 'k-progress k-progress--indeterminate'}>
+          <div className="k-progress__fill" style={v.state === 'downloading' && v.pct !== null ? { width: `${v.pct}%` } : undefined} />
+        </div>
+      ) : null}
+      {shotId !== undefined ? (
+        <div className="k-vcard__row">
+          <span className="k-vcard__id">{shotId}</span>
+        </div>
+      ) : null}
+      {line !== null ? (
+        <div className={line.at === 'err' ? 'k-vcard__err' : 'k-vcard__warn'} data-testid="card-note">
+          {line.text}
+        </div>
+      ) : prompt !== undefined ? (
+        <div className="k-vcard__prompt">{prompt}</div>
+      ) : null}
+      {badge.action === 'retry' ? (
+        <div className="k-vcard__row nodrag">
+          <span style={{ marginLeft: 'auto', color: 'var(--text-secondary)' }}>
+            <button className="k-iconbtn" type="button" aria-label="Retry" disabled={busy} onClick={act}>
+              <Icon name="refresh" size={15} />
+            </button>
+          </span>
+        </div>
+      ) : null}
+      {badge.action === 'regenerate' ? (
+        <div className={`${styles['actions']} nodrag`}>
+          <Button className="k-btn--sm" disabled={busy} onClick={act}>
+            Regenerate
+          </Button>
+        </div>
+      ) : null}
+      {badge.action === 'resolve' && !confirming ? (
+        <div className={`${styles['actions']} nodrag`}>
+          <Button className="k-btn--sm" disabled={busy} onClick={() => setConfirming(true)}>
+            Resubmit
+          </Button>
+          <Button className="k-btn--sm" variant="ghost" disabled={busy} onClick={() => resolve('abandon')}>
+            Abandon
+          </Button>
+        </div>
+      ) : null}
       {badge.action === 'resolve' && confirming ? (
-        <div className={`${styles['row']} nodrag`} data-testid="confirm-resubmit">
-          <span className={styles['warn']}>This may charge twice</span>
-          <Button variant="primary" disabled={busy} onClick={() => resolve('resubmit')}>
+        <div className={`${styles['actions']} nodrag`} data-testid="confirm-resubmit">
+          <span className={`caption ${styles['warn']}`}>This may charge twice</span>
+          <Button className="k-btn--sm" variant="primary" disabled={busy} onClick={() => resolve('resubmit')}>
             Confirm
           </Button>
-          <Button variant="ghost" onClick={() => setConfirming(false)}>
+          <Button className="k-btn--sm" variant="ghost" onClick={() => setConfirming(false)}>
             Cancel
           </Button>
         </div>
       ) : null}
       {error !== null ? (
-        <div className={styles['error']} role="alert">
+        <div className={`caption ${styles['error']}`} role="alert">
           {error}
         </div>
       ) : null}

@@ -246,7 +246,7 @@ test('thin path: onboarding to a Ready take, hover preview and overlay, with the
   const shot = page.getByTestId('shot-card');
   await expect(shot).toHaveCount(1);
   const card = shot.getByTestId('generation-card');
-  await expect(card.getByTestId('card-badge')).toHaveText('No takes');
+  await expect(card.getByTestId('card-badge')).toHaveText('Not generated');
 
   // --- Generate against the fake provider; drop it once the job exists. -------------------------------------------------------
   await shot.getByRole('button', { name: 'Generate' }).click();

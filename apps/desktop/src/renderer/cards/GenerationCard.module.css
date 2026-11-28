@@ -1,32 +1,7 @@
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  background: var(--bg-app);
-  border: var(--border-width) solid var(--border-subtle);
-  border-radius: var(--radius-md);
-}
+/* The card itself is k-vcard (bundle.css). This file only places the app's media and controls inside it. */
 
-.card:focus-visible {
-  outline: var(--border-width) solid var(--accent);
-  outline-offset: var(--border-width);
-}
-
-.failed {
-  border-color: var(--danger);
-}
-
-.stage {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  background: var(--bg-input);
-  border-radius: var(--radius-sm);
-}
-
-.poster,
-.video {
+/* Poster image and hover proxy fill the k-poster well, under the badge and pills (drawn after them in the DOM). */
+.media {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -34,16 +9,8 @@
   object-fit: cover;
 }
 
-.placeholder {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-}
-
-.row {
+/* App-only controls (Regenerate, Resubmit / Abandon, the resubmit confirm): no reference draws them. */
+.actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -51,18 +18,9 @@
 }
 
 .warn {
-  font-size: var(--text-xs);
-  line-height: var(--text-xs-lh);
-  color: var(--warning);
+  color: var(--warning-text);
 }
 
 .error {
-  font-size: var(--text-xs);
-  line-height: var(--text-xs-lh);
-  color: var(--danger);
-}
-
-/* Generating badges: the custom pulse keyframe is removed (DL-48, motion M3: only k-spin and k-slide). */
-.pulse {
-  display: inline-flex;
+  color: var(--danger-text);
 }

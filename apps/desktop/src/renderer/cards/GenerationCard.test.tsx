@@ -1,7 +1,7 @@
 import { shallow } from 'zustand/shallow';
 import { describe, expect, it } from 'vitest';
 import { applyFrame, createKineStore } from '../store';
-import { imageUrl, badgeFor, formatElapsed, latestAttemptId, posterAssetId, selectCardView, toneForAttempt, type CardView } from './GenerationCard';
+import { imageUrl, badgeFor, formatElapsed, latestAttemptId, posterAssetId, selectCardView, takesLabel, toneForAttempt, type CardNote, type CardView } from './GenerationCard';
 
 const view = (over: Partial<CardView> = {}): CardView => ({
   projectId: 'p1', kind: 'shot_video', lookId: '', takeId: 't1', state: '', attemptId: 'a1', pauseReason: '', errorMessage: '', submittedAt: null,
@@ -9,42 +9,48 @@ const view = (over: Partial<CardView> = {}): CardView => ({
 });
 
 describe('badgeFor (13 §4 table)', () => {
-  it('maps every attempt state to its text, tone and action', () => {
-    const rows: [Partial<CardView>, string, string, string | null][] = [
-      [{ state: 'waiting' }, 'Waiting', 'neutral', null],
-      [{ state: 'waiting', pauseReason: 'limiter' }, 'Waiting for slot', 'neutral', null],
-      [{ state: 'waiting', pauseReason: 'blocked_chain' }, 'Blocked by the previous shot', 'neutral', null],
-      [{ state: 'paused', pauseReason: 'offline' }, 'Paused · Waiting for connection', 'warning', null],
-      [{ state: 'paused', pauseReason: 'disk_full' }, 'Paused · Disk full', 'warning', null],
-      [{ state: 'submitting' }, 'Submitted', 'accent', null],
-      [{ state: 'unknown' }, 'Needs check', 'warning', 'resolve'],
-      [{ state: 'generating' }, 'Generating', 'accent', null],
-      [{ state: 'downloading', pct: 42 }, 'Downloading · 42%', 'accent', null],
-      [{ state: 'downloading' }, 'Downloading', 'accent', null],
-      [{ state: 'ready' }, 'Ready', 'success', null],
-      [{ state: 'ready', selected: true, takeCount: 3 }, 'Ready ★ · 3 takes', 'success', null],
-      [{ state: 'failed', errorMessage: 'The key was rejected' }, 'Failed · The key was rejected', 'danger', 'retry'],
-      [{ state: 'failed' }, 'Failed', 'danger', 'retry'],
-      [{ state: 'cancelled' }, 'Cancelled', 'neutral', 'regenerate'],
-      [{ state: 'lost' }, 'Lost', 'neutral', 'regenerate'],
-      [{ state: '' }, 'No takes', 'neutral', null],
+  it('maps every attempt state to its word, tone, icon, card modifier, extra line and action', () => {
+    type Row = [Partial<CardView>, string, string, string | null, string | null, CardNote | null, string | null];
+    const rows: Row[] = [
+      [{ state: 'waiting' }, 'Waiting', 'neutral', 'clock', 'waiting', null, null],
+      [{ state: 'waiting', pauseReason: 'limiter' }, 'Waiting', 'neutral', 'clock', 'waiting', { at: 'poster', text: 'Waiting for slot' }, null],
+      [{ state: 'waiting', pauseReason: 'blocked_chain' }, 'Waiting', 'neutral', 'clock', 'waiting', { at: 'poster', text: 'Blocked by the previous shot' }, null],
+      [{ state: 'paused', pauseReason: 'offline' }, 'Paused', 'warning', 'pause', 'paused', { at: 'warn', text: 'Waiting for connection' }, null],
+      [{ state: 'paused', pauseReason: 'disk_full' }, 'Paused', 'warning', 'pause', 'paused', { at: 'warn', text: 'Disk full' }, null],
+      [{ state: 'submitting' }, 'Submitting', 'accent', 'loader', 'submitting', { at: 'poster', text: 'Sending to provider' }, null],
+      [{ state: 'unknown' }, 'Unknown', 'warning', 'info', 'unknown', { at: 'warn', text: 'Submit not confirmed. Check status.' }, 'resolve'],
+      [{ state: 'generating' }, 'Generating', 'accent', 'loader', 'generating', null, null],
+      [{ state: 'downloading', pct: 42 }, 'Downloading', 'accent', 'download', 'downloading', null, null],
+      [{ state: 'downloading' }, 'Downloading', 'accent', 'download', 'downloading', null, null],
+      [{ state: 'ready' }, 'Ready', 'success', 'check', 'ready', null, null],
+      [{ state: 'ready', selected: true, takeCount: 3 }, 'Ready ★', 'success', 'check', 'ready', null, null],
+      [{ state: 'failed', errorMessage: 'The key was rejected' }, 'Failed', 'danger', 'alert', 'failed', { at: 'err', text: 'The key was rejected' }, 'retry'],
+      [{ state: 'failed' }, 'Failed', 'danger', 'alert', 'failed', null, 'retry'],
+      [{ state: 'cancelled' }, 'Cancelled', 'neutral', null, null, null, 'regenerate'],
+      [{ state: 'lost' }, 'Lost', 'neutral', null, null, null, 'regenerate'],
+      [{ state: '' }, 'Not generated', 'neutral', 'plus', 'empty', null, null],
     ];
-    for (const [over, text, tone, action] of rows) {
+    for (const [over, text, tone, icon, modifier, note, action] of rows) {
       const b = badgeFor(view(over));
-      expect([b.text, b.tone, b.action], JSON.stringify(over)).toEqual([text, tone, action]);
+      expect([b.text, b.tone, b.icon, b.modifier, b.note, b.action], JSON.stringify(over)).toEqual([text, tone, icon, modifier, note, action]);
     }
   });
 
-  it('only generating shows the elapsed time and pulses; only failed gets the red border', () => {
-    expect(badgeFor(view({ state: 'generating' }))).toMatchObject({ elapsed: true, pulse: true, failed: false });
-    expect(badgeFor(view({ state: 'failed' }))).toMatchObject({ elapsed: false, pulse: false, failed: true });
-    expect(badgeFor(view({ state: 'ready' }))).toMatchObject({ elapsed: false, pulse: false, failed: false });
+  it('only generating shows the elapsed time and spins its loader; only failed gets the red border', () => {
+    expect(badgeFor(view({ state: 'generating' }))).toMatchObject({ elapsed: true, spin: true, failed: false });
+    expect(badgeFor(view({ state: 'failed' }))).toMatchObject({ elapsed: false, spin: false, failed: true });
+    expect(badgeFor(view({ state: 'ready' }))).toMatchObject({ elapsed: false, spin: false, failed: false });
+    expect(badgeFor(view({ state: 'submitting' }))).toMatchObject({ elapsed: false, spin: false, failed: false });
   });
 
   it('keeps a failure reason to one short line', () => {
     const b = badgeFor(view({ state: 'failed', errorMessage: `first line\nsecond ${'x'.repeat(200)}` }));
-    expect(b.text).not.toContain('\n');
-    expect(b.text.length).toBeLessThanOrEqual('Failed · '.length + 80);
+    expect(b.note?.text).not.toContain('\n');
+    expect(b.note?.text.length).toBeLessThanOrEqual(80);
+  });
+
+  it('labels the take-count pill', () => {
+    expect([takesLabel(1), takesLabel(2)]).toEqual(['1 take', '2 takes']);
   });
 
   it('exposes the tone for a bare state', () => {

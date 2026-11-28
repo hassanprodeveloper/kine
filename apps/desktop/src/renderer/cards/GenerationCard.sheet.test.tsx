@@ -1,4 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
+import type { ReactElement } from 'react';
+import { ReactFlowProvider } from '@xyflow/react';
 import { describe, expect, it, vi } from 'vitest';
 import { applyFrame, createKineStore } from '../store';
 import { GenerationCard } from './GenerationCard';
@@ -11,6 +13,8 @@ vi.mock('../store', async (orig) => ({
 }));
 
 const events = (e: object[]) => ({ stream: 'project:p1' as never, fromSeq: 1, toSeq: 1, events: e as never[] });
+// The card reads the flow zoom (C7 level of detail), so it renders inside a flow provider, as on the canvas.
+const render = (el: ReactElement): string => renderToStaticMarkup(<ReactFlowProvider>{el}</ReactFlowProvider>);
 
 describe('GenerationCard on a sheet card (Q-2-57)', () => {
   const sheet = [
@@ -25,14 +29,24 @@ describe('GenerationCard on a sheet card (Q-2-57)', () => {
   seeded.store = store;
 
   it('previews the take image through app-media with no variant', () => {
-    const html = renderToStaticMarkup(<GenerationCard cardId="sc1" />);
+    const html = render(<GenerationCard cardId="sc1" />);
     expect(html).toContain('src="app-media://p/p1/as7"');
     expect(html).toContain('aria-label="Sheet"');
   });
 
   it('a shot card still asks for the poster variant', () => {
-    const html = renderToStaticMarkup(<GenerationCard cardId="vc1" />);
+    const html = render(<GenerationCard cardId="vc1" />);
     expect(html).toContain('aria-label="Shot video"');
     expect(html).not.toContain('src="app-media://p/p1/as8"');
+  });
+
+  it('a shot card is the design video card: badge in the poster, pills, shot id and prompt', () => {
+    const html = render(<GenerationCard cardId="vc1" shotId="SH01" prompt="A paper crane lands." durationSec={4} />);
+    expect(html).toMatch(/<div class="k-vcard k-vcard--ready" data-testid="generation-card"/);
+    expect(html).toMatch(/<div class="k-poster">.*<span class="k-poster__tl"><span class="k-badge k-badge--success" data-testid="card-badge"><svg[^>]*class="[^"]*k-icon/);
+    expect(html).toContain('<span class="k-pill k-pill--l">4 s</span>');
+    expect(html).toContain('<span class="k-pill k-pill--r">1 take</span>');
+    expect(html).toContain('<span class="k-vcard__id">SH01</span>');
+    expect(html).toContain('<div class="k-vcard__prompt">A paper crane lands.</div>');
   });
 });

@@ -145,13 +145,15 @@ test('Generate: Failed with Retry, then Submitted, Generating with a ticking clo
   const shot = page.getByTestId('shot-card');
   await expect(shot).toHaveCount(1);
   const card = shot.getByTestId('generation-card');
-  await expect(card.getByTestId('card-badge')).toHaveText('No takes');
+  await expect(card.getByTestId('card-badge')).toHaveText('Not generated');
 
   // A definitive 401 on create: Failed with its reason and a Retry button.
   await scenario({ create: 'fail-401' });
   await shot.getByRole('button', { name: 'Generate' }).click();
   await expect(card).toHaveAttribute('data-state', 'failed', { timeout: 20_000 });
-  await expect(card.getByTestId('card-badge')).toContainText('Failed · ');
+  await expect(card.getByTestId('card-badge')).toHaveText('Failed');
+  await expect(card).toHaveClass(/\bk-vcard--failed\b/);
+  await expect(card.getByTestId('card-note')).toHaveText(/\S/); // the one-line provider reason
   await expect(card.getByRole('button', { name: 'Retry' })).toBeVisible();
   await page.screenshot({ path: SHOT('shot-card-failed.png') });
 
@@ -159,11 +161,13 @@ test('Generate: Failed with Retry, then Submitted, Generating with a ticking clo
   await scenario({ create: 'ok' });
   await card.getByRole('button', { name: 'Retry' }).click();
   await expect(card).toHaveAttribute('data-state', /^(submitting|generating)$/, { timeout: 20_000 });
-  await expect(card.getByTestId('card-badge')).toHaveText(/^(Submitted|Generating · \d\d:\d\d)$/);
+  await expect(card.getByTestId('card-badge')).toHaveText(/^(Submitting|Generating)$/);
   await expect(card).toHaveAttribute('data-state', 'generating', { timeout: 20_000 });
-  const tick = async (): Promise<string> => (await card.getByTestId('card-badge').textContent()) ?? '';
+  await expect(card.getByTestId('card-badge')).toHaveText('Generating');
+  await expect(card.getByTestId('card-badge').locator('svg.k-spin')).toHaveCount(1); // the turning loader replaced the pulse
+  const tick = async (): Promise<string> => (await card.getByTestId('card-elapsed').textContent()) ?? '';
   const first = await tick();
-  expect(first).toMatch(/^Generating · 00:0\d$/);
+  expect(first).toMatch(/^00:0\d$/);
   await expect.poll(tick, { timeout: 5_000 }).not.toBe(first);
   await page.screenshot({ path: SHOT('shot-card-generating.png') });
 
@@ -291,7 +295,8 @@ test('Needs check: Resubmit asks to confirm ("This may charge twice"), Cancel ba
   await scenario({ create: 'drop-after-send' });
   await shot.getByRole('button', { name: 'Generate' }).click();
   await expect(card).toHaveAttribute('data-state', 'unknown', { timeout: 20_000 });
-  await expect(card.getByTestId('card-badge')).toHaveText('Needs check');
+  await expect(card.getByTestId('card-badge')).toHaveText('Unknown');
+  await expect(card.getByTestId('card-note')).toHaveText('Submit not confirmed. Check status.');
   await expect(card.getByRole('button', { name: 'Resubmit' })).toBeVisible();
   await expect(card.getByRole('button', { name: 'Abandon' })).toBeVisible();
   await page.screenshot({ path: SHOT('shot-card-needs-check.png') });
