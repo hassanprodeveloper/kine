@@ -226,9 +226,9 @@ describe('shot.update', () => {
 });
 
 describe('scene queries (S2-T04e, W22)', () => {
-  it('has no scene query in the engine registry or the query map: the sub-canvas read is gone', () => {
-    expect([...discoverQueries().keys()].filter((t) => t.startsWith('scene.'))).toEqual([]);
-    expect(Object.keys(querySchemas).filter((t) => t.startsWith('scene.'))).toEqual([]);
+  it('has no sub-canvas scene query in the engine registry or the query map: only scene.detail (S2-T08) remains', () => {
+    expect([...discoverQueries().keys()].filter((t) => t.startsWith('scene.'))).toEqual(['scene.detail']);
+    expect(Object.keys(querySchemas).filter((t) => t.startsWith('scene.'))).toEqual(['scene.detail']);
     expect(discoverQueries().has('project.snapshot')).toBe(true);
   });
 });

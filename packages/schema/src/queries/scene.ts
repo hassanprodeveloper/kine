@@ -1,4 +1,6 @@
 import * as z from "zod";
+import { UlidSchema } from "../ids";
+import { defineQuerySchemas } from "./map";
 import { SHOT_STATES } from "../events/shot";
 import { ATTEMPT_STATES, PAUSE_REASONS } from "../events/attempt";
 
@@ -56,4 +58,70 @@ export const AttemptSnapshotSchema = z.strictObject({
   created_at: z.number(),
   submitted_at: z.number().nullable(),
   finished_at: z.number().nullable(),
+});
+
+// `scene.detail {sceneId}` (03 §4, W17): everything the scene panel shows, from project.db only. Media is addressed by
+// asset id (`app-media://`); nothing here is a URL, a path or a key.
+export const SceneDetailPayloadSchema = z.strictObject({ sceneId: UlidSchema });
+
+export const SCENE_ROW_STATUSES = ["not_approved", "approved", "in_progress", "all_shots_approved"] as const;
+
+/** The look a scene uses for a subject: `scene_subject.look_id` once frozen, else the first locked look (A-6), else null. */
+export const SceneLookUsedSchema = z.strictObject({
+  lookId: z.string(),
+  /** The variant name shown on the `k-mini--on` chip. */
+  name: z.string(),
+  /** The look's locked sheet image; null when the look used is not locked. */
+  lockedAssetId: z.string().nullable(),
+});
+
+export const SceneSubjectUseSchema = z.strictObject({
+  subjectId: z.string(),
+  name: z.string(),
+  lookUsed: SceneLookUsedSchema.nullable(),
+});
+
+export const SceneDetailResultSchema = z.strictObject({
+  id: z.string(),
+  /** The number in the folder name (`S05`), fixed at creation; the 1-based position when the folder has none. */
+  number: z.number().int(),
+  /** The scene's slugline (a scene has no separate name column); null when missing. */
+  name: z.string().nullable(),
+  status: z.enum(SCENE_ROW_STATUSES),
+  /** The script version the scene was cut from; null when none could be found (migration 0002 backfill rule). */
+  scriptVersionId: z.string().nullable(),
+  slugline: z.string().nullable(),
+  estDurationSec: z.number().nullable(),
+  characterCount: z.number().int(),
+  location: SceneSubjectUseSchema.nullable(),
+  summary: z.string().nullable(),
+  text: z.string().nullable(),
+  characters: z.array(SceneSubjectUseSchema),
+  props: z.array(SceneSubjectUseSchema),
+  /** Read-only: the scene override replaces the project style when it has at least one field (Q-2-2). */
+  filmLook: z.strictObject({
+    overridden: z.boolean(),
+    lens: z.string().nullable(),
+    lighting: z.string().nullable(),
+    palette: z.string().nullable(),
+    filmLook: z.string().nullable(),
+    freeText: z.string().nullable(),
+  }),
+  approved: z.boolean(),
+  shotsNodeId: z.string().nullable(),
+});
+export type SceneDetailResult = z.output<typeof SceneDetailResultSchema>;
+export type SceneSubjectUse = z.output<typeof SceneSubjectUseSchema>;
+
+declare module "./map" {
+  interface QueryMap {
+    "scene.detail": {
+      payload: z.input<typeof SceneDetailPayloadSchema>;
+      result: z.output<typeof SceneDetailResultSchema>;
+    };
+  }
+}
+
+defineQuerySchemas({
+  "scene.detail": { payload: SceneDetailPayloadSchema, result: SceneDetailResultSchema },
 });
