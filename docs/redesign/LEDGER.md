@@ -45,7 +45,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T07 | done | B2 | V2 PASS | 33d598e, 7a229b8 | 2 |
 | S2-T08 | done | B1 | V1 PASS | 2ff2f35 | 1 |
 | S2-T09 | done | B2 | V2 PASS | ac34305, f4fecfe | 2 |
-| S2-T11a | building (Sonnet, restarted, speculative on S2-T09) | B1 | | | 1 |
+| S2-T11a | verifying (builder: live k-detail 7.63 %, Scenes 2.87 %, concerns) | B1 | V1 | cff620b (wt) | 1 |
 | S2-T10c | done | B1 | V1 PASS | 1b0cbd7 | 1 |
 | S2-T10d | done | B1 | V1 PASS | 8a11994 | 1 |
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
