@@ -183,6 +183,19 @@ describe('scene commands', () => {
     expect(upserts.at(-1)).toEqual({ summary: null, est_duration_sec: null });
   });
 
+  it('an unapproved scene with a shots node locks only the duration and the delete; slugline and summary still change (04 §7)', async () => {
+    const r = await boot();
+    const { ids } = seed(r, 1);
+    r.open.db.sqlite.prepare('UPDATE scene SET shots_node_id = ? WHERE id = ?').run(ulid(), ids[0]);
+    expect(rows(r, 'SELECT approved_at FROM scene')[0]!['approved_at']).toBeNull();
+    expect(code(await r.call('scene.update', { id: ids[0], estDurationSec: 5 }))).toBe('locked');
+    expect(rows(r, 'SELECT est_duration_sec FROM scene')[0]!['est_duration_sec']).toBe(30);
+    await r.ok('scene.update', { id: ids[0], slugline: 'INT. RENAMED', summary: 'New summary' });
+    expect(rows(r, 'SELECT slugline, folder_name FROM scene')[0]).toEqual({ slugline: 'INT. RENAMED', folder_name: 'S001_room' });
+    expect(code(await r.call('scene.delete', { id: ids[0] }))).toBe('locked');
+    expect(rows(r, 'SELECT id FROM scene')).toHaveLength(1);
+  });
+
   it('a scene with a shots node refuses every edit, slugline and summary included (W19, S2-T09)', async () => {
     const r = await boot();
     const { ids } = seed(r, 1);
