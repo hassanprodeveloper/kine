@@ -44,8 +44,8 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T06 | done | B3 | V3 PASS | 98f0091, 0f859a2, a8a8137 | 3 |
 | S2-T07 | done | B2 | V2 PASS | 33d598e, 7a229b8 | 2 |
 | S2-T08 | done | B1 | V1 PASS | 2ff2f35 | 1 |
-| S2-T09 | attempt 1 FAIL (shots-node guards on unapproved scene untested); attempt 2 verifying (8ba2c5c) | B2 | V2 | 70ad062, 8ba2c5c (wt) | 2 |
-| S2-T11a | building (Sonnet, speculative on S2-T09 70ad062) | B1 | | | 1 |
+| S2-T09 | attempt 1 FAIL (shots-node guards on unapproved scene untested); attempt 2 built, verification paused (restart verifier) | B2 | | 70ad062, 8ba2c5c (wt) | 2 |
+| S2-T11a | paused (builder stopped; restart) | | | | 0 |
 | S2-T10c | done | B1 | V1 PASS | 1b0cbd7 | 1 |
 | S2-T10d | done | B1 | V1 PASS | 8a11994 | 1 |
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
@@ -140,3 +140,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 S2-T08 PASS and merged. A-tagged: scene number falls back to 1-based position; subject order from `scene_subject`; "work started" = a take exists. Unspecified U29: scene name. The table has no name column, while the reference panel heads the scene with a title ("S05 · Night crossing") separate from the slugline. The builder used the slugline. Parked for the owner and the S2 docs-sync; S2-T09 must reuse `scene-detail/status.ts`. Docs-sync: the `03-api-contract.md` row needs the number fallback and the `overridden` flag; the Q-2-2 citation should point to `05-provider-layer.md:297`.
 - 2026-11-29 S2-T10e PASS and merged. Follow-up (non-blocking): one surviving mutant. A node in the pane that overlaps an over-pane box (minimap, toolbar, zoom pill or dialog) should be `partial`, but no test checks this. Add a `classifyFramed` assertion in S2-T11a or the S2 docs-sync. Live node sizes (Scenes 498 vs 446, Shots 114 vs 320) are for S2-T11a/b.
 - 2026-11-29 S2-T09 attempt 1 FAIL: the replaced test left the duration and delete guards untested for an unapproved scene with a shots node (mutants survived). Accepted calls: `already_approved` as a result field, the backfill test approach, and the `look_id IS NULL` freeze. Unspecified U30 for the owner: should `subject.delete`, `subject.update` and `scene.styleOverride` be refused for subjects or scenes in an approved scene? Nothing says so, and they are not guarded.
+- 2026-11-29 Owner paused again. The S2-T09 attempt 2 verifier and the S2-T11a builder were stopped. Neither counts as an attempt.
