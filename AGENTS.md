@@ -33,7 +33,7 @@ The main session is the **parent** (Opus). It plans, answers, relays and dispatc
 - **Questions flow up, answers flow down.** Builders ask in pre-flight, before code. The parent answers from the sources, rules on internal details, researches missing facts, and asks the human only product/architecture questions the sources cannot answer, batched. Every answer is recorded in the slice plan's `## Answers & rulings`, which every later dispatch receives. Protocol: `docs/process/question-protocol.md`.
 - Always dispatch with an explicit `subagent_type` from the table; the agent definition fixes the model.
 - Builders never spawn agents or browse the web; facts reach them only through the brief and the plan.
-- **Web research is Sonnet's job.** Only `kine-researcher` (Sonnet 5.5) fetches or searches the web, via `kine-external-facts`; the Opus parent, planners and verifier dispatch it instead of researching themselves.
+- **Web research is Sonnet's job.** Only `kine-researcher` (Sonnet) fetches or searches the web, via `kine-external-facts`; the Opus parent, planners and verifier dispatch it instead of researching themselves.
 - **Parallel by design.** Each slice runs in waves from `PLAN.md`: builders work in parallel in their own worktrees on disjoint owned files; the parent integrates one task at a time and keeps the slice branch green (`docs/process/parallel-work.md`).
 
 ## Superpowers in Kine
