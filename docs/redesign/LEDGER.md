@@ -144,3 +144,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 Owner said continue. S2-T09 attempt 2 verifier and S2-T11a builder restarted.
 - 2026-11-29 S2-T09 attempt 2 PASS and merged (ac34305, f4fecfe). Still open for the owner: U30 (guarding subject and style commands on approved scenes); the `scene_subject.look_id` freeze emits no event (noted for the S2 slice verifier).
 - 2026-11-29 Owner paused a third time. The S2-T11a verifier was stopped before its live region runs; this does not count as an attempt.
+- 2026-11-29 Owner handed development over to an Antigravity agent. Handover prompt: `docs/redesign/HANDOVER.md`. This orchestrator stops here.
