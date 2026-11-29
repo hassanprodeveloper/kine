@@ -51,12 +51,12 @@ The `superpowers` plugin is enabled for this project. Use its skills with these 
 | `writing-plans` | Replaced by `kine-plan-all` + `kine-slice-plan` (same `### Task <id>` heading format) |
 | `using-git-worktrees` | The slice branch `slice/<NN>-<name>` is the workspace; a worktree is optional |
 | `dispatching-parallel-agents` | Parallel builders within a wave (own worktree, disjoint owned files) per `docs/process/parallel-work.md`; parallel research and reviews |
-- Every task ends in one Conventional Commit, with the build green (`pnpm verify` once it exists; until then the commands in the task row) and `bash scripts/guard.sh` passing. UI tasks also pass `shot.mjs` + `diff.mjs` ≤ 2 %, `lint-tokens.mjs`, `lint-motion.mjs`, one behavior test per ID. Commits carry no AI attribution; `.githooks/commit-msg` enforces both (`git config core.hooksPath .githooks`).
+- Every task ends in one Conventional Commit, with the build green (`pnpm verify` once it exists; until then the commands in the task row) and `bash scripts/guard.sh` passing. UI tasks also pass `shot.mjs` + `diff.mjs` ≤ 2 %, `lint-tokens.mjs`, `lint-motion.mjs` (all in `docs/kine-system-design-handoff/scripts/`), one behavior test per ID. Commits carry no AI attribution; `.githooks/commit-msg` enforces both (`git config core.hooksPath .githooks`).
 - Ideas outside the current task row go to `PLAN.md` → Open items (the **parking lot**), then you continue the task as written.
 
 ## Grounding (no invented facts)
 
-- Every external fact — provider endpoint, model ID, parameter, limit, error code, CLI flag, Electron/Node API — comes from the spec (with its source URL) or from an official doc you fetched in this session. Use the `kine-external-facts` skill whenever you touch provider adapters, model manifests, LLM backends, or platform APIs.
+- Every external fact — provider endpoint, model ID, parameter, limit, error code, CLI flag, Electron/Node API — comes from the spec (with its source URL) or from an official doc `kine-researcher` fetched in this session. Use the `kine-external-facts` skill whenever you touch provider adapters, model manifests, LLM backends, or platform APIs.
 - Model IDs, limits and params live only in manifests (`packages/core/src/providers/*/models/`). UI and engine read them from there.
 - Anything not confirmed stays marked **UNVERIFIED** in the spec and gets a contract test or spike task before code depends on it.
 - Statements about this codebase cite `path:line` you actually read. Results cite the command you ran and its outcome; a step you skipped is reported as "not run".
