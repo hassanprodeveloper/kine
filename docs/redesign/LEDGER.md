@@ -44,7 +44,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T06 | done | B3 | V3 PASS | 98f0091, 0f859a2, a8a8137 | 3 |
 | S2-T07 | done | B2 | V2 PASS | 33d598e, 7a229b8 | 2 |
 | S2-T08 | done | B1 | V1 PASS | 2ff2f35 | 1 |
-| S2-T09 | attempt 1 FAIL (shots-node guards on unapproved scene untested); attempt 2 verifying (restarted) | B2 | V2 | 70ad062, 8ba2c5c (wt) | 2 |
+| S2-T09 | done | B2 | V2 PASS | ac34305, f4fecfe | 2 |
 | S2-T11a | building (Sonnet, restarted, speculative on S2-T09) | B1 | | | 1 |
 | S2-T10c | done | B1 | V1 PASS | 1b0cbd7 | 1 |
 | S2-T10d | done | B1 | V1 PASS | 8a11994 | 1 |
@@ -142,3 +142,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 S2-T09 attempt 1 FAIL: the replaced test left the duration and delete guards untested for an unapproved scene with a shots node (mutants survived). Accepted calls: `already_approved` as a result field, the backfill test approach, and the `look_id IS NULL` freeze. Unspecified U30 for the owner: should `subject.delete`, `subject.update` and `scene.styleOverride` be refused for subjects or scenes in an approved scene? Nothing says so, and they are not guarded.
 - 2026-11-29 Owner paused again. The S2-T09 attempt 2 verifier and the S2-T11a builder were stopped. Neither counts as an attempt.
 - 2026-11-29 Owner said continue. S2-T09 attempt 2 verifier and S2-T11a builder restarted.
+- 2026-11-29 S2-T09 attempt 2 PASS and merged (ac34305, f4fecfe). Still open for the owner: U30 (guarding subject and style commands on approved scenes); the `scene_subject.look_id` freeze emits no event (noted for the S2 slice verifier).
