@@ -27,11 +27,11 @@ You own one task. Done = its acceptance met, gates green, one commit, report wri
 
 ## 3. Gates (all green before committing)
 
-Run the brief's **Test** commands, then `pnpm verify` (until it exists: the lint/typecheck/test/build commands the brief lists) and `bash scripts/guard.sh`. Copy each command and its final output lines into the report. Use superpowers `verification-before-completion`: a claim without command output is not done.
+Run the brief's **Test** commands, then `pnpm verify` and `bash scripts/guard.sh`. Copy each command and its final output lines into the report. Use superpowers `verification-before-completion`: a claim without command output is not done.
 
 ## 4. Commit
 
-One commit on your task branch, message exactly the brief's **Commit** line (Conventional Commits; no AI attribution, the `commit-msg` hook rejects it). Stage only the files you changed.
+One commit on your task branch, message exactly the brief's **Commit** line (the `commit-msg` hook enforces the format). Stage only the files you changed.
 
 ## 5. Report
 
