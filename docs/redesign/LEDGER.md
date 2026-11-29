@@ -45,7 +45,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T07 | done | B2 | V2 PASS | 33d598e, 7a229b8 | 2 |
 | S2-T08 | done | B1 | V1 PASS | 2ff2f35 | 1 |
 | S2-T09 | done | B2 | V2 PASS | ac34305, f4fecfe | 2 |
-| S2-T11a | verifying (builder: live k-detail 7.63 %, Scenes 2.87 %, concerns) | B1 | V1 | cff620b (wt) | 1 |
+| S2-T11a | built, verification paused (restart verifier; builder: live k-detail 7.63 %, Scenes 2.87 %) | B1 | | cff620b (wt) | 1 |
 | S2-T10c | done | B1 | V1 PASS | 1b0cbd7 | 1 |
 | S2-T10d | done | B1 | V1 PASS | 8a11994 | 1 |
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
@@ -143,3 +143,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 Owner paused again. The S2-T09 attempt 2 verifier and the S2-T11a builder were stopped. Neither counts as an attempt.
 - 2026-11-29 Owner said continue. S2-T09 attempt 2 verifier and S2-T11a builder restarted.
 - 2026-11-29 S2-T09 attempt 2 PASS and merged (ac34305, f4fecfe). Still open for the owner: U30 (guarding subject and style commands on approved scenes); the `scene_subject.look_id` freeze emits no event (noted for the S2 slice verifier).
+- 2026-11-29 Owner paused a third time. The S2-T11a verifier was stopped before its live region runs; this does not count as an attempt.
