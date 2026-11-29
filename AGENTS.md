@@ -17,42 +17,19 @@ The redesign runs from `docs/kine-system-design-handoff/PROMPT-2-canvas-and-home
 
 ## How work moves
 
-- Work happens in **task rows** inside **slices**, in `PLAN.md` order: one slice at a time, except Group B (slices 4, 5, 6, 7, 8 concurrently, DL-23 — this project's exception to the global one-slice rule). The parent runs the phases with `kine-plan-all` (Foundation ∥ spikes → all plans in parallel → build), then `kine-build-slice` → `kine-verify-slice` per unit; planners run `kine-slice-plan`, builders run `kine-task`.
+- Work happens in **task rows** inside **slices**, in `PLAN.md` order: one slice at a time, except Group B (slices 4, 5, 6, 7, 8 concurrently, DL-23 — this project's exception to the global one-slice rule) and Foundation ∥ spikes (Phase 0). The parent runs the phases with `kine-plan-all` (Foundation ∥ spikes → all plans in parallel → build), then `kine-build-slice` → `kine-verify-slice` per unit; planners run `kine-slice-plan`, builders run `kine-task`.
 - A slice is finished only after the `kine-verify-slice` skill produces a passing verification report.
 
 ## Agent team
 
-The main session is the **parent** (Opus). It plans, answers, relays and dispatches; builders write the code. Overview: `docs/process/README.md`.
+The main session is the **parent** (Opus): it plans, answers, relays and dispatches; builders write the code. Roles, models, phases and per-slice flow: `docs/process/README.md`. Each subagent in `.claude/agents/` loads exactly one `kine-*` skill; parent skills are `kine-plan-all`, `kine-build-slice`, `kine-verify-slice`.
 
-| Step | Parent skill | Subagent (`.claude/agents/`) |
-|---|---|---|
-| Phases + plan every unit in parallel: PLAN rows → grounded `docs/plans/slice-<N>.md`, one batched round of human questions | `kine-plan-all` | `kine-planner` (Opus, runs `kine-slice-plan`), `kine-researcher` (Sonnet) for missing external facts |
-| Build a unit: refresh plan, parallel waves, one temporary worktree per builder (deleted after its merge), per-task review | `kine-build-slice` | `kine-builder` (Sonnet), `kine-reviewer` (Sonnet) |
-| Verify, merge, log | `kine-verify-slice` | `kine-verifier` (Opus) |
-
-- **Questions flow up, answers flow down.** Builders ask in pre-flight, before code. The parent answers from the sources, rules on internal details, researches missing facts, and asks the human only product/architecture questions the sources cannot answer, batched. Every answer is recorded in the slice plan's `## Answers & rulings`, which every later dispatch receives. Protocol: `docs/process/question-protocol.md`.
-- Always dispatch with an explicit `subagent_type` from the table; the agent definition fixes the model.
-- Builders never spawn agents or browse the web; facts reach them only through the brief and the plan.
-- **Web research is Sonnet's job.** Only `kine-researcher` (Sonnet) fetches or searches the web, via `kine-external-facts`; the Opus parent, planners and verifier dispatch it instead of researching themselves.
-- **Parallel by design.** Each slice runs in waves from `PLAN.md`: builders work in parallel in their own worktrees on disjoint owned files; the parent integrates one task at a time and keeps the slice branch green (`docs/process/parallel-work.md`).
-
-## Superpowers in Kine
-
-The `superpowers` plugin is enabled for this project. Use its skills with these Kine bindings:
-
-| Superpowers skill | In Kine |
-|---|---|
-| `subagent-driven-development` | The execution engine inside `kine-build-slice`, with that skill's overrides |
-| `test-driven-development` | Required for `packages/core` and `packages/schema` logic |
-| `verification-before-completion` | Required before any "done" claim; evidence = command + output |
-| `systematic-debugging` | On any red you cannot explain |
-| `finishing-a-development-branch` | Only after `kine-verify-slice` PASS; merge locally, push only on the human's request |
-| `brainstorming` | Only for new ideas outside the spec; its outcome enters through `kine-spec-change` |
-| `writing-plans` | Replaced by `kine-plan-all` + `kine-slice-plan` (same `### Task <id>` heading format) |
-| `using-git-worktrees` | The slice branch `slice/<NN>-<name>` is the workspace; a worktree is optional |
-| `dispatching-parallel-agents` | Parallel builders within a wave (own worktree, disjoint owned files) per `docs/process/parallel-work.md`; parallel research and reviews |
-- Every task ends in one Conventional Commit, with the build green (`pnpm verify` once it exists; until then the commands in the task row) and `bash scripts/guard.sh` passing. UI tasks also pass `shot.mjs` + `diff.mjs` ≤ 2 %, `lint-tokens.mjs`, `lint-motion.mjs` (all in `docs/kine-system-design-handoff/scripts/`), one behavior test per ID. Commits carry no AI attribution; `.githooks/commit-msg` enforces both (`git config core.hooksPath .githooks`).
-- Ideas outside the current task row go to `PLAN.md` → Open items (the **parking lot**), then you continue the task as written.
+- **Questions flow up, answers flow down.** Builders ask in pre-flight, before code. Protocol, classes and recording: `docs/process/question-protocol.md`.
+- Always dispatch with an explicit `subagent_type`; the agent definition fixes the model and tools. Builders never spawn agents; only `kine-researcher` uses the web, via `kine-external-facts`.
+- Builders run in parallel within a wave, each in its own worktree on disjoint owned files (`docs/process/parallel-work.md`).
+- Superpowers (`superpowers` plugin): `test-driven-development` is required for `packages/core` and `packages/schema` logic; `verification-before-completion` before any "done" claim (command + output); `brainstorming` only for ideas outside the spec, entering through `kine-spec-change`; `writing-plans` is replaced by `kine-plan-all` + `kine-slice-plan`. Push only on the human's request.
+- Every task ends in one Conventional Commit with `pnpm verify` and `bash scripts/guard.sh` green. UI tasks also pass `shot.mjs` + `diff.mjs` ≤ 2 %, `lint-tokens.mjs`, `lint-motion.mjs` (`docs/kine-system-design-handoff/scripts/`) and one behavior test per ID. Run `git config core.hooksPath .githooks` once; the hook rejects bad subjects and AI attribution.
+- Ideas outside the current task row go to `PLAN.md` → Open items (the **parking lot**); continue the task as written.
 
 ## Grounding (no invented facts)
 
