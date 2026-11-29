@@ -40,7 +40,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T04e | done | B2 | V3 PASS | bf82999 | 2 |
 | S2-T05a | done | B1 | V1 PASS | 2c50fc0 | 1 |
 | S2-T05 | done | B2 | V2 PASS | 3ac5d26 ba81cf5 | 2 |
-| S2-T10e | verifying (restarted after pause) | B1 | V1 | 9885a19 (wt) | 1 |
+| S2-T10e | done | B1 | V1 PASS | 27a5d80 | 1 |
 | S2-T06 | done | B3 | V3 PASS | 98f0091, 0f859a2, a8a8137 | 3 |
 | S2-T07 | done | B2 | V2 PASS | 33d598e, 7a229b8 | 2 |
 | S2-T08 | done | B1 | V1 PASS | 2ff2f35 | 1 |
@@ -137,3 +137,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 Owner paused the work. S2-T08 builder and S2-T10e verifier stopped; neither counts as an attempt.
 - 2026-11-29 Owner resumed. S2-T10e verifier and S2-T08 builder restarted.
 - 2026-11-29 S2-T08 PASS and merged. A-tagged: scene number falls back to 1-based position; subject order from `scene_subject`; "work started" = a take exists. Unspecified U29: scene name. The table has no name column, while the reference panel heads the scene with a title ("S05 · Night crossing") separate from the slugline. The builder used the slugline. Parked for the owner and the S2 docs-sync; S2-T09 must reuse `scene-detail/status.ts`. Docs-sync: the `03-api-contract.md` row needs the number fallback and the `overridden` flag; the Q-2-2 citation should point to `05-provider-layer.md:297`.
+- 2026-11-29 S2-T10e PASS and merged. Follow-up (non-blocking): one surviving mutant. A node in the pane that overlaps an over-pane box (minimap, toolbar, zoom pill or dialog) should be `partial`, but no test checks this. Add a `classifyFramed` assertion in S2-T11a or the S2 docs-sync. Live node sizes (Scenes 498 vs 446, Shots 114 vs 320) are for S2-T11a/b.
