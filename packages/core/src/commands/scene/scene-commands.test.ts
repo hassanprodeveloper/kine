@@ -14,6 +14,8 @@ import projectModule from '../../project/project.module';
 import type { OpenProject, ProjectService } from '../../project/service';
 import { orderKeysBetween } from '../../domain/order-key';
 import { discoverCommands } from '../registry';
+import { buildV2Db, REAL_PROJECT_MIGRATIONS } from '../../project/__fixtures__/v2-db';
+import { openProjectDb } from '../../project/db';
 
 type Result = Extract<Envelope, { kind: 'result' }>;
 const migrations = resolve(__dirname, '../../../../../migrations');
@@ -114,7 +116,7 @@ const eventTypes = (r: Rig): string[] => rows(r, 'SELECT type FROM event ORDER B
 
 describe('scene commands', () => {
   it('are registered on the project stream with schemas', () => {
-    for (const t of ['scene.create', 'scene.update', 'scene.delete', 'scene.reorder', 'scenes.approve']) {
+    for (const t of ['scene.create', 'scene.update', 'scene.delete', 'scene.reorder', 'scenes.approve', 'scene.approve']) {
       expect(discoverCommands().get(t)?.stream).toBe('project');
       expect(commandSchemas[t]).toBeDefined();
     }
@@ -181,14 +183,13 @@ describe('scene commands', () => {
     expect(upserts.at(-1)).toEqual({ summary: null, est_duration_sec: null });
   });
 
-  it('after the shots node exists only slugline and summary change (04 §7)', async () => {
+  it('a scene with a shots node refuses every edit, slugline and summary included (W19, S2-T09)', async () => {
     const r = await boot();
     const { ids } = seed(r, 1);
-    r.open.db.sqlite.prepare('UPDATE scene SET shots_node_id = ? WHERE id = ?').run(ulid(), ids[0]);
+    r.open.db.sqlite.prepare('UPDATE scene SET shots_node_id = ?, approved_at = 5 WHERE id = ?').run(ulid(), ids[0]);
     expect(code(await r.call('scene.update', { id: ids[0], estDurationSec: 5 }))).toBe('locked');
-    expect(rows(r, 'SELECT est_duration_sec FROM scene')[0]!['est_duration_sec']).toBe(30);
-    await r.ok('scene.update', { id: ids[0], slugline: 'INT. RENAMED', summary: 'New summary' });
-    expect(rows(r, 'SELECT slugline, folder_name FROM scene')[0]).toEqual({ slugline: 'INT. RENAMED', folder_name: 'S001_room' });
+    expect(code(await r.call('scene.update', { id: ids[0], slugline: 'INT. RENAMED', summary: 'New summary' }))).toBe('locked');
+    expect(rows(r, 'SELECT slugline, summary, est_duration_sec FROM scene')[0]).toEqual({ slugline: 'INT. ROOM 1', summary: 'Summary 1', est_duration_sec: 30 });
     expect(code(await r.call('scene.delete', { id: ids[0] }))).toBe('locked');
     expect(rows(r, 'SELECT id FROM scene')).toHaveLength(1);
   });
@@ -255,5 +256,87 @@ describe('scene commands', () => {
     await r.ok('scene.update', { id: ids[0], estDurationSec: 12 });
     await r.ok('scene.reorder', { id: ids[1], after: null });
     expect(order(r)).toEqual([ids[1], ids[0]]);
+  });
+
+  describe('scene.approve (W19, C13, A-6)', () => {
+    /** Two subjects: u1 has an unlocked look, then two locked looks (look order = id order); u2 has no locked look. */
+    function seedSubjects(r: Rig, sceneId: string): void {
+      const sql = r.open.db.sqlite;
+      sql.exec(`
+        INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at) VALUES ('as1','image','sheet','a/1.png','ready','generated',1), ('as2','image','sheet','a/2.png','ready','generated',1);
+        INSERT INTO node (id,type,canvas,idem_key,state,created_at,updated_at) VALUES ('ns1','sheet','root','sheet:u1','ready',1,1), ('ns2','sheet','root','sheet:u2','ready',1,1);
+        INSERT INTO subject (id,kind,name,slug,node_id) VALUES ('u1','character','One','one','ns1'), ('u2','character','Two','two','ns2');
+        INSERT INTO look (id,subject_id,name,slug,locked_sheet_asset_id) VALUES
+          ('look-1','u1','plain','plain',NULL), ('look-3','u1','third','third','as2'), ('look-2','u1','second','second','as1'), ('look-4','u2','only','only',NULL);`);
+      sql.prepare('INSERT INTO scene_subject (scene_id,subject_id) VALUES (?,?), (?,?)').run(sceneId, 'u1', sceneId, 'u2');
+    }
+    const count = (r: Rig, t: string): number => (rows(r, `SELECT COUNT(*) AS c FROM ${t}`)[0]!['c'] as number);
+
+    it('sets approved_at once, freezes the look used, and starts nothing', async () => {
+      const r = await boot();
+      const { ids } = seed(r, 2);
+      seedSubjects(r, ids[0]!);
+      const before = { job: count(r, 'job'), attempt: count(r, 'attempt'), take: count(r, 'take'), run: count(r, 'llm_run') };
+      expect(await r.ok('scene.approve', { sceneId: ids[0] })).toEqual({ id: ids[0], outcome: 'approved' });
+      expect(rows(r, 'SELECT id, approved_at FROM scene ORDER BY order_key')).toEqual([
+        { id: ids[0], approved_at: 5000 },
+        { id: ids[1], approved_at: null },
+      ]);
+      expect(rows(r, 'SELECT subject_id, look_id FROM scene_subject ORDER BY subject_id')).toEqual([
+        { subject_id: 'u1', look_id: 'look-2' },
+        { subject_id: 'u2', look_id: null },
+      ]);
+      expect(rows(r, "SELECT payload_json FROM event WHERE type = 'scene.upserted' AND entity_id = ?", ids[0]).map((e) => JSON.parse(e['payload_json'] as string))).toEqual([{ approved_at: 5000 }]);
+      expect({ job: count(r, 'job'), attempt: count(r, 'attempt'), take: count(r, 'take'), run: count(r, 'llm_run') }).toEqual(before);
+      // a second call changes nothing and announces nothing
+      expect(await r.ok('scene.approve', { sceneId: ids[0] })).toEqual({ id: ids[0], outcome: 'already_approved' });
+      expect(rows(r, "SELECT 1 FROM event WHERE type = 'scene.upserted' AND entity_id = ?", ids[0])).toHaveLength(1);
+      expect((await r.query<{ status: string; approved: boolean }>('scene.detail', { sceneId: ids[0] })).status).toBe('approved');
+    });
+
+    it('answers invalid_request for an unknown scene', async () => {
+      const r = await boot();
+      expect(code(await r.call('scene.approve', { sceneId: ulid() }))).toBe('invalid_request');
+    });
+
+    it('refuses update, delete, reorder of the approved scene, and leaves the others editable', async () => {
+      const r = await boot();
+      const { ids } = seed(r, 3);
+      await r.ok('scene.approve', { sceneId: ids[1] });
+      for (const patch of [{ slugline: 'INT. X' }, { summary: 'x' }, { estDurationSec: 9 }]) {
+        expect(code(await r.call('scene.update', { id: ids[1], ...patch }))).toBe('locked');
+      }
+      expect(code(await r.call('scene.delete', { id: ids[1] }))).toBe('locked');
+      expect(code(await r.call('scene.reorder', { id: ids[1], after: null }))).toBe('locked');
+      expect(rows(r, 'SELECT slugline, summary, est_duration_sec FROM scene WHERE id = ?', ids[1])[0]).toEqual({ slugline: 'INT. ROOM 2', summary: 'Summary 2', est_duration_sec: 30 });
+      expect(order(r)).toEqual(ids);
+      await r.ok('scene.update', { id: ids[0], slugline: 'INT. OK' });
+      await r.ok('scene.reorder', { id: ids[2], after: null });
+      expect(order(r)).toEqual([ids[2], ids[0], ids[1]]);
+    });
+
+    it('a scene backfilled approved by migration 0002 refuses the same edits, slugline and summary included', async () => {
+      const r = await boot();
+      const v2 = mkdtempSync(join(tmpdir(), 'kine-v2-'));
+      let approvedAt: number | null;
+      try {
+        buildV2Db(v2, { script: 'locked' });
+        const p = openProjectDb(v2, { migrationsFolder: REAL_PROJECT_MIGRATIONS });
+        try {
+          approvedAt = (p.sqlite.prepare("SELECT approved_at AS a FROM scene WHERE id = 'A'").get() as { a: number | null }).a;
+        } finally {
+          p.close();
+        }
+      } finally {
+        rmSync(v2, { recursive: true, force: true });
+      }
+      expect(approvedAt).not.toBeNull();
+      const { ids } = seed(r, 1);
+      r.open.db.sqlite.prepare('UPDATE scene SET approved_at = ? WHERE id = ?').run(approvedAt, ids[0]);
+      expect(code(await r.call('scene.update', { id: ids[0], slugline: 'INT. NEW' }))).toBe('locked');
+      expect(code(await r.call('scene.update', { id: ids[0], summary: 'new' }))).toBe('locked');
+      expect(code(await r.call('scene.delete', { id: ids[0] }))).toBe('locked');
+      expect(code(await r.call('scene.reorder', { id: ids[0], after: null }))).toBe('locked');
+    });
   });
 });

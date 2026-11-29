@@ -121,6 +121,12 @@ describe('linkSceneSubjects and usage', () => {
     expect(lookUse(tx, other.lookId)).toEqual({ shots: 0, scenes: 1 });
     expect(lookUsage(tx, s.lookId)).toBe(2);
   });
+  it('refuses to link subjects to an approved scene (locked, W19)', () => {
+    const s = createSubjectWithDefaultLook(tx, ctx(), { kind: 'character', name: 'Ali', fields: fields() });
+    db.exec("INSERT INTO scene (id,order_key,folder_name,approved_at) VALUES ('ap','a0','S001_x',5)");
+    expect(() => linkSceneSubjects(tx, ctx(), { sceneId: 'ap', subjectIds: [s.subjectId] })).toThrow(/approved/);
+    expect(db.prepare('SELECT COUNT(*) AS c FROM scene_subject').get()).toEqual({ c: 0 });
+  });
   it('rejects an unknown scene or subject naming it', () => {
     expect(() => linkSceneSubjects(tx, ctx(), { sceneId: 'nope', subjectIds: [] })).toThrow(/unknown scene nope/);
     db.exec("INSERT INTO scene (id,order_key,folder_name) VALUES ('sc','a0','S001_x')");

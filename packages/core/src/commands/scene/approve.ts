@@ -1,0 +1,35 @@
+// scene.approve (W19, C13, A-6): approval belongs to one scene and is irreversible (OPEN-2, no unapprove). Writes
+// `scene.approved_at` and freezes each `scene_subject.look_id` to the look used. It starts no job, attempt or LLM run.
+// A repeat answers `already_approved` and changes and announces nothing.
+import { SceneApprovePayloadSchema, SceneApproveResultSchema } from '@kine/schema';
+import { kineError } from '../../errors';
+import { lookUsed } from '../../queries/scene-detail/look-used';
+import { defineCommand } from '../define';
+import { openUnlockedProject } from '../script/paste';
+
+export const command = defineCommand({
+  type: 'scene.approve',
+  payload: SceneApprovePayloadSchema,
+  result: SceneApproveResultSchema,
+  stream: 'project',
+  handle(ctx, { sceneId }) {
+    const open = openUnlockedProject(ctx);
+    return open.tx((tx) => {
+      const scene = tx.sqlite.prepare('SELECT approved_at AS a FROM scene WHERE id = ?').get(sceneId) as { a: number | null } | undefined;
+      if (scene === undefined) throw kineError('invalid_request', `unknown scene ${sceneId}`, { at: ctx.now });
+      if (scene.a !== null) return { id: sceneId, outcome: 'already_approved' as const };
+      const subjects = tx.sqlite.prepare('SELECT subject_id AS s FROM scene_subject WHERE scene_id = ? AND look_id IS NULL').all(sceneId) as { s: string }[];
+      const freeze = tx.sqlite.prepare('UPDATE scene_subject SET look_id = ? WHERE scene_id = ? AND subject_id = ?');
+      for (const { s } of subjects) {
+        const used = lookUsed(tx.sqlite, s, null);
+        if (used !== null) freeze.run(used.lookId, sceneId, s);
+      }
+      tx.sqlite.prepare('UPDATE scene SET approved_at = ? WHERE id = ?').run(ctx.now, sceneId);
+      open.events.emit([{ type: 'scene.upserted', entityId: sceneId, data: { approved_at: ctx.now } }], {
+        ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
+        clientId: ctx.client.id,
+      });
+      return { id: sceneId, outcome: 'approved' as const };
+    });
+  },
+});

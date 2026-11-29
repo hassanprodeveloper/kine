@@ -133,11 +133,11 @@ export function createSubjectWithDefaultLook(
   return { subjectId, nodeId, ...look };
 }
 
-/** Links a scene to the subjects in it (`scene_subject`); returns how many links are new. */
+/** Links a scene to the subjects in it (`scene_subject`); returns how many links are new. An approved scene is `locked` (W19). */
 export function linkSceneSubjects(tx: ProjectTx, _ctx: SubjectCtx, input: { sceneId: string; subjectIds: readonly string[] }): number {
-  if (tx.sqlite.prepare('SELECT 1 FROM scene WHERE id = ?').get(input.sceneId) === undefined) {
-    throw kineError('invalid_request', `unknown scene ${input.sceneId}`);
-  }
+  const scene = tx.sqlite.prepare('SELECT approved_at AS a FROM scene WHERE id = ?').get(input.sceneId) as { a: number | null } | undefined;
+  if (scene === undefined) throw kineError('invalid_request', `unknown scene ${input.sceneId}`);
+  if (scene.a !== null) throw kineError('locked', 'the scene is approved: its subjects cannot change');
   const insert = tx.sqlite.prepare('INSERT OR IGNORE INTO scene_subject (scene_id, subject_id) VALUES (?, ?)');
   let added = 0;
   for (const subjectId of new Set(input.subjectIds)) {

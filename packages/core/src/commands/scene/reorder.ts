@@ -17,6 +17,8 @@ export const command = defineCommand({
       const all = tx.sqlite.prepare('SELECT id, order_key AS k FROM scene ORDER BY order_key, id').all() as { id: string; k: string }[];
       const me = all.find((s) => s.id === id);
       if (me === undefined) throw kineError('invalid_request', `unknown scene ${id}`, { at: ctx.now });
+      const approved = tx.sqlite.prepare('SELECT approved_at AS a FROM scene WHERE id = ?').get(id) as { a: number | null };
+      if (approved.a !== null) throw kineError('locked', 'the scene is approved and cannot be moved', { at: ctx.now });
       if (after === id) return { id, orderKey: me.k };
       const others = all.filter((s) => s.id !== id);
       let lo: string | null = null;

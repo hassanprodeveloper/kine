@@ -35,6 +35,10 @@ export const SceneReorderResultSchema = z.strictObject({ id: UlidSchema, orderKe
 export const ScenesApprovePayloadSchema = z.strictObject({ id: UlidSchema });
 export const ScenesApproveResultSchema = z.strictObject({ id: UlidSchema, existing: z.boolean() });
 
+/** `scene.approve {sceneId}` (W19): irreversible, starts nothing. A repeat answers `already_approved` and changes nothing. */
+export const SceneApprovePayloadSchema = z.strictObject({ sceneId: UlidSchema });
+export const SceneApproveResultSchema = z.strictObject({ id: UlidSchema, outcome: z.enum(["approved", "already_approved"]) });
+
 /** `scene.createVideos {sceneId}` (03 §3): node-first, one `shots:<sceneId>` node per scene; a repeat answers `existing: true`. */
 export const SceneCreateVideosPayloadSchema = z.strictObject({ sceneId: UlidSchema });
 export const SceneCreateVideosResultSchema = z.strictObject({ shotsNodeId: UlidSchema, existing: z.boolean() });
@@ -46,6 +50,7 @@ declare module "./map" {
     "scene.delete": { payload: z.input<typeof SceneDeletePayloadSchema>; result: z.output<typeof SceneDeleteResultSchema> };
     "scene.reorder": { payload: z.input<typeof SceneReorderPayloadSchema>; result: z.output<typeof SceneReorderResultSchema> };
     "scene.createVideos": { payload: z.input<typeof SceneCreateVideosPayloadSchema>; result: z.output<typeof SceneCreateVideosResultSchema> };
+    "scene.approve": { payload: z.input<typeof SceneApprovePayloadSchema>; result: z.output<typeof SceneApproveResultSchema> };
     "scenes.approve": { payload: z.input<typeof ScenesApprovePayloadSchema>; result: z.output<typeof ScenesApproveResultSchema> };
   }
 }
@@ -56,5 +61,6 @@ defineCommandSchemas({
   "scene.delete": { payload: SceneDeletePayloadSchema, result: SceneDeleteResultSchema },
   "scene.reorder": { payload: SceneReorderPayloadSchema, result: SceneReorderResultSchema },
   "scene.createVideos": { payload: SceneCreateVideosPayloadSchema, result: SceneCreateVideosResultSchema },
+  "scene.approve": { payload: SceneApprovePayloadSchema, result: SceneApproveResultSchema },
   "scenes.approve": { payload: ScenesApprovePayloadSchema, result: ScenesApproveResultSchema },
 });
