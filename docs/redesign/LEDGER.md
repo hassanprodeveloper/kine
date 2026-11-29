@@ -43,7 +43,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T10e | verifying (restarted after pause) | B1 | V1 | 9885a19 (wt) | 1 |
 | S2-T06 | done | B3 | V3 PASS | 98f0091, 0f859a2, a8a8137 | 3 |
 | S2-T07 | done | B2 | V2 PASS | 33d598e, 7a229b8 | 2 |
-| S2-T08 | verifying | B1 | V1 | cdcea84 (wt) | 1 |
+| S2-T08 | done | B1 | V1 PASS | 2ff2f35 | 1 |
 | S2-T10c | done | B1 | V1 PASS | 1b0cbd7 | 1 |
 | S2-T10d | done | B1 | V1 PASS | 8a11994 | 1 |
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
@@ -135,3 +135,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 S2-T06 attempt 3 PASS and merged. New copy for the A-tagged list: shots-only unlock refusal "The look is used by N shots. Switch the shots to another look first." Follow-ups noted by the verifier: `look-update.ts` locked message has no next step (belongs to S2-T17/U11); `docs/plans/slice-2.md:194` quotes the old hint without the final period (for S2 docs-sync).
 - 2026-11-29 Owner paused the work. S2-T08 builder and S2-T10e verifier stopped; neither counts as an attempt.
 - 2026-11-29 Owner resumed. S2-T10e verifier and S2-T08 builder restarted.
+- 2026-11-29 S2-T08 PASS and merged. A-tagged: scene number falls back to 1-based position; subject order from `scene_subject`; "work started" = a take exists. Unspecified U29: scene name. The table has no name column, while the reference panel heads the scene with a title ("S05 · Night crossing") separate from the slugline. The builder used the slugline. Parked for the owner and the S2 docs-sync; S2-T09 must reuse `scene-detail/status.ts`. Docs-sync: the `03-api-contract.md` row needs the number fallback and the `overridden` flag; the Q-2-2 citation should point to `05-provider-layer.md:297`.
