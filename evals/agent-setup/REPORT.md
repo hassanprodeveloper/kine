@@ -1,6 +1,6 @@
 # Agent setup audit report
 
-Branch `chore/agent-setup-audit`, 2026-11-30. Audit only: **no agent, skill, rule or permission was changed**, because the rules require every structural change to be proven against the eval set and the baseline has not been run (`baseline.md`). Everything below is a finding or a proposal.
+Branch `chore/agent-setup-audit`, 2026-11-30. The findings below were first reported as proposals. On the owner's instruction (2026-11-30) the safe ones were then applied, **without the eval re-runs the directive requires** (the baseline was never run, see `baseline.md`). The two changes that lower independent checking or change the whole planning flow (A1, A4) were not applied. See "Applied" at the end.
 
 ## 1. Summary
 
@@ -41,7 +41,7 @@ Action values: *none* = reported only; *needs approval* = proposed, not applied.
 | E1 | `kine-task/SKILL.md:10-26`, `kine-build-slice/SKILL.md:22-37` | Skills are step-by-step procedures. Most is project process the model cannot infer (waves, ledger, worktree lifecycle). Pre-flight (`kine-task:10-16`) is a procedure for older models; a Goal / Constraints / Done-when brief might do. | text | needs approval: trial a shortened `kine-task` against the eval set |
 | E2 | `.claude/` | No example-copying prompts found. | read all agent and skill files | none |
 | F1 | `kine-task/SKILL.md:28-30`, `kine-verify-slice/SKILL.md:18-30`, `scripts/guard.sh` | Strong: each task has a Test, gates, `guard.sh`, V1-V11 with evidence, UI screenshot diff ≤ 2 % per AGENTS.md. Gap: no check for the agent setup itself until this folder (`tasks.md`). | files cited | fixed: added `evals/agent-setup/tasks.md` (commit `802719d`) |
-| G1 | `kine-plan-all/SKILL.md:20`, `kine-build-slice/SKILL.md:20,43`, `docs/plans/slice-2.md:10` | Fan-out is bounded: planners one per unit, builders capped by `Max parallel` (default 3), with a verified gate between waves. Group B runs five slices at once, so up to 15 builders in flight group-wide; its cap is "group-wide" (`:43`) but its value was not checked. | text | needs approval: confirm the Group B cap |
+| G1 | `kine-plan-all/SKILL.md:20`, `kine-build-slice/SKILL.md:20,43`, `docs/plans/slice-2.md:10` | Fan-out is bounded: planners one per unit, builders capped by `Max parallel` (default 3), with a verified gate between waves. Group B runs five slices at once but is capped at 4 builders group-wide (`docs/plans/group-B.md:11`). The earlier "up to 15" estimate in the first draft of this report was wrong. | text | none (cap confirmed) |
 
 ## 3. Surviving sub-agents
 
@@ -77,3 +77,18 @@ Re-run this directive when a new model ships, when `.claude/agents/` or `.claude
 ## Not run
 
 `/context`, `/doctor`, `/usage`, `/skill-doctor` (interactive commands, unavailable here); all ten evals, twice each; usage and cost figures for any task.
+
+## Applied (2026-11-30)
+
+Originals of every changed file are in `.claude/_archive/2026-11-30/`; restore by copying back or `git revert <commit>`.
+
+| ID | Change | Commit subject |
+|---|---|---|
+| D1 | `permissions.deny`: `.env`, `.env.*`, `rm -rf`, force push. `ask`: `git push`, `git reset --hard` (push stays possible on the human's request) | `chore(claude): add deny and ask rules for irreversible actions` |
+| B1, B3, B4, B2 (`:20`, `:54`) | `AGENTS.md` 74 → 51 lines; agent and Superpowers tables replaced by pointers; Foundation ∥ spikes added to the concurrency exception; `pnpm verify` hedge removed | `docs(agents): trim AGENTS.md …` |
+| B2, C2 | `kine-task`: stale hedge and duplicate attribution rule removed | `docs(skills): drop stale pnpm verify hedge …` |
+| A6, A7, B2 | Builder and planner skill allowlist line; builder ownership line; parent confirms reviewer findings before a fix loop; pinned model versions dropped from `docs/process/README.md` | `docs(process): restrict builder and planner skills …` (four edits in one commit, not one each) |
+
+Not applied: **A1** (just-in-time planning trial) and **A4** (skip the reviewer on light tasks). Both need the eval baseline first, and A4 removes an independent check. The `kine-task` shortening (E1) and the double "builders never browse the web" sentence in `kine-external-facts` were also left.
+
+Checks run after the changes: `bash scripts/guard.sh` (see below). `pnpm verify` was not run: only docs, skills and settings changed. No evals were run.
