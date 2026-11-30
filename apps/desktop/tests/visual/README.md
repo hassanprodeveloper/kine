@@ -36,7 +36,7 @@ served from there and any other external request is blocked. It exits 1 if a sty
 is not the dark `--bg` read from `ds/kine/tokens.css`, so an unstyled page never writes boxes. For each screen it writes:
 
 - `regions/<screen>.txt`: one line `<name> <x> <y> <w> <h>` per `k-node--*`, `k-detail`, `k-dialog`, `k-inspector`,
-  `k-tree`, `k-ctoolbar`, `k-minimap`, `k-composer`, `k-hgrid` element, named `<class>.<index>`, clipped to the
+  `k-tree`, `k-ctoolbar`, `k-minimap`, `k-composer`, `k-hgrid` element (and, on the eleven S6 screens, the classes below), named `<class>.<index>`, clipped to the
   SCREEN-MAP viewport (boxes wholly outside it are not written).
 - `regions/<screen>.icons.txt`: one line `<region> icon.<i> <x> <y> <w> <h> glyph=<hash>` per `svg.k-icon` inside each
   region (page coordinates; `glyph` is a short hash of the SVG markup, equal for equal glyphs).
@@ -157,6 +157,22 @@ FIXTURE_PORT=<port> node tests/visual/measure-regions.mjs --live scene-review
 bash tests/visual/regions.sh <ref.png> out/scene-review.live.png scene-review -m tests/visual/regions/scene-review.masks.txt \
   -l out/visual/scene-review.live.txt -k tests/visual/regions/scene-review.livemasks.txt -f tests/visual/regions/scene-review.txt
 ```
+
+**Setup, Providers and Skills screens (S6-T03, Build amendment 6).** Eleven more screens are measured from the reference DOM, at the
+SCREEN-MAP sizes: `setup-a1-welcome`, `setup-a2-claude-code`, `setup-a4-storage`, `setup-a5-ready`, `providers-list`,
+`providers-empty`, `providers-add-dialog`, `skills-list-editor` (1440 x 900), `setup-a3-providers` (1440 x 1080),
+`setup-spec` (1480 x 1500), `providers-skills-spec` (1480 x 1780). On these screens only, the region classes `k-steps`,
+`k-fact`, `k-sidebar`, `k-banner`, `k-statusbar`, `k-empty`, `k-progress` are written after the usual ones (`S6_REGION_CLASSES`;
+the other nine screens' files are unchanged byte for byte). Part selectors, written after the region lines like the scene parts:
+`setup-row` (`.k-setup`; `setup-a2`..`a5`, `setup-spec`, `providers-list`, `skills-list-editor`, `providers-skills-spec`),
+`step` (`.k-step`; `setup-a2`..`a5`, `setup-spec`), `model-row` (`.k-model`; `providers-list`) and `section`
+(`.k-inspector .k-section, .k-detail .k-section`; `providers-list`, `skills-list-editor`). They have no region name, no
+framed canvas and no live masks or view files: a gate on these screens is a full-screen or region or part diff at the reference
+box (`regions.sh -f`), and `--live` node boxes do not apply. `regions/<screen>.masks.txt` (`tabstrip <x> <y> <w> <h>`, the union of
+the project tabs after the first) exists for the four screens that draw tabs (`providers-list`, `providers-empty`,
+`providers-add-dialog`, `skills-list-editor`) and is applied with `-m` on live-seeded runs (PLAN.final §3, Q19, S6 rule 7); the
+setup screens have no tabs. Static percents of these screens are recorded in `docs/redesign/baseline.md` (S6 section) when their
+static views exist.
 
 **Baseline rule.** `docs/redesign/baseline.md` records every static region's percent. A region above 2 % is
 `baseline > 2 %`: the task that names that region must bring it to ≤ 2 %, and no other task may raise it.

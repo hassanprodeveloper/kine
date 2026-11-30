@@ -1,0 +1,9 @@
+k-detail.0 1020 44 420 828
+k-sidebar.0 0 44 280 828
+k-statusbar.0 0 872 1440 28
+setup-row.0 328 228 644 100
+setup-row.1 328 340 644 100
+setup-row.2 328 452 644 100
+setup-row.3 328 564 644 100
+setup-row.4 328 676 644 100
+section.0 1021 95 419 445

@@ -15,6 +15,10 @@ import {
   LIVE_MASKS,
   PART_SELECTORS,
   REGIONS_DIR,
+  REGION_CLASSES,
+  REF_DIR,
+  S6_REGION_CLASSES,
+  S6_SCREENS,
   SCREENS,
   classifyFramed,
   formatLiveMasks,
@@ -27,6 +31,7 @@ import {
   openReference,
   partsFor,
   readRegions,
+  regionClassesFor,
   visiblePart,
 } from './measure-regions.mjs';
 
@@ -141,9 +146,9 @@ test('known box: first k-node--sheet in canvas-node-spec matches the static fixt
   }
 });
 
-const MASKED = ['canvas-app-view', 'scene-review', 'scene-approve-confirm', 'scene-approved', 'home-a-history', 'home-a-empty'];
+const MASKED = ['canvas-app-view', 'scene-review', 'scene-approve-confirm', 'scene-approved', 'home-a-history', 'home-a-empty', 'providers-list', 'providers-empty', 'providers-add-dialog', 'skills-list-editor'];
 
-test('masks files exist for exactly the six screens with a .k-tab and match the reference (S2-T10b)', async () => {
+test('masks files exist for exactly the ten screens with a .k-tab and match the reference (S2-T10b, S6-T03)', async () => {
   for (const s of Object.keys(SCREENS)) {
     const file = path.join(REGIONS_DIR, `${s}.masks.txt`);
     if (!MASKED.includes(s)) {
@@ -687,7 +692,8 @@ async function probe(screen, fn, arg) {
 }
 
 test('part selectors: the fixed list per screen, and the regions files hold exactly the measured region and part lines', async () => {
-  assert.deepEqual(Object.keys(PART_SELECTORS), ['scenes-head', 'scenes-row', 'scenes-foot', 'detail-head', 'detail-section', 'detail-foot', 'dialog-part']);
+  const SCENE_PARTS = ['scenes-head', 'scenes-row', 'scenes-foot', 'detail-head', 'detail-section', 'detail-foot', 'dialog-part'];
+  assert.deepEqual(Object.keys(PART_SELECTORS), [...SCENE_PARTS, 'setup-row', 'step', 'model-row', 'section']);
   for (const s of Object.keys(SCREENS)) {
     const { regions, parts } = await measure(s, { browser, withMask: true });
     assert.equal(fs.readFileSync(path.join(REGIONS_DIR, `${s}.txt`), 'utf8'), formatRegions(regions, parts), `${s}.txt is current`);
@@ -700,7 +706,7 @@ test('part selectors: the fixed list per screen, and the regions files hold exac
   for (const s of ['canvas-node-spec', 'home-a-history', 'home-a-empty', 'home-spec']) assert.deepEqual(partsFor(s), [], s);
   assert.deepEqual(partsFor('canvas-full-pipeline'), ['scenes-head', 'scenes-row', 'scenes-foot']);
   assert.deepEqual(partsFor('scene-review'), ['scenes-head', 'scenes-row', 'scenes-foot', 'detail-head', 'detail-section', 'detail-foot']);
-  assert.deepEqual(partsFor('scene-approve-confirm'), Object.keys(PART_SELECTORS));
+  assert.deepEqual(partsFor('scene-approve-confirm'), SCENE_PARTS);
 });
 
 test('parts on the references: counts, scenes-row.6 "58 more scenes", detail-section.5 "Edit with Claude", detail-foot.0 "Approve scene", dialog-part.0 is the dialog title', async () => {
@@ -1143,4 +1149,97 @@ test('regions.sh -k: a mask moves with a partial region', () => {
   const withK = t.run('wp', ['-l', l, '-k', k, 'p 20 20 100 80']);
   assert.equal(withK.code, 0, withK.out);
   fs.rmSync(t.dir, { recursive: true, force: true });
+});
+
+// ---- S6-T03: the eleven variant-A setup, Providers and Skills screens (PLAN.final S6-T03, Build amendment 6) ----
+
+const S6_SIZES = {
+  'setup-a1-welcome': [1440, 900],
+  'setup-a2-claude-code': [1440, 900],
+  'setup-a3-providers': [1440, 1080],
+  'setup-a4-storage': [1440, 900],
+  'setup-a5-ready': [1440, 900],
+  'setup-spec': [1480, 1500],
+  'providers-list': [1440, 900],
+  'providers-empty': [1440, 900],
+  'providers-add-dialog': [1440, 900],
+  'skills-list-editor': [1440, 900],
+  'providers-skills-spec': [1480, 1780],
+};
+const TAB_SCREENS = ['providers-list', 'providers-empty', 'providers-add-dialog', 'skills-list-editor'];
+
+test('S6 screens: the eleven SCREEN-MAP sizes, the extra region classes on them only, and the old screens unchanged', () => {
+  assert.deepEqual([...S6_SCREENS].sort(), Object.keys(S6_SIZES).sort());
+  for (const [s, size] of Object.entries(S6_SIZES)) assert.deepEqual(SCREENS[s], size, s);
+  assert.equal(Object.keys(SCREENS).length, 9 + 11);
+  assert.deepEqual(S6_REGION_CLASSES, ['k-steps', 'k-fact', 'k-sidebar', 'k-banner', 'k-statusbar', 'k-empty', 'k-progress']);
+  for (const s of S6_SCREENS) assert.deepEqual(regionClassesFor(s), [...REGION_CLASSES, ...S6_REGION_CLASSES], s);
+  for (const s of Object.keys(SCREENS).filter((n) => !S6_SCREENS.includes(n))) assert.deepEqual(regionClassesFor(s), REGION_CLASSES, s);
+  assert.deepEqual(PART_SELECTORS['setup-row'].sel, '.k-setup');
+  assert.deepEqual(PART_SELECTORS.step.sel, '.k-step');
+  assert.deepEqual(PART_SELECTORS['model-row'].sel, '.k-model');
+  assert.deepEqual(PART_SELECTORS.section.sel, '.k-inspector .k-section, .k-detail .k-section');
+});
+
+test('S6 screens: the regions files are current with the reference and hold only that screen\'s region classes and parts', async () => {
+  for (const s of S6_SCREENS) {
+    const { regions, parts } = await measure(s, { browser, withMask: true });
+    assert.equal(fs.readFileSync(path.join(REGIONS_DIR, `${s}.txt`), 'utf8'), formatRegions(regions, parts), `${s}.txt is current`);
+    assert.ok(regions.every((r) => regionClassesFor(s).includes(r.name.replace(/\.\d+$/, ''))), s);
+    assert.ok(!fs.existsSync(path.join(REGIONS_DIR, `${s}.view.txt`)), `${s} has no view file`);
+    assert.ok(!fs.existsSync(path.join(REGIONS_DIR, `${s}.livemasks.txt`)), `${s} has no live masks file`);
+  }
+});
+
+test('S6 parts: a part is listed for a screen exactly where its selector matches elements, and counts equal the HTML (never typed)', async () => {
+  for (const s of S6_SCREENS) {
+    const html = fs.readFileSync(path.join(REF_DIR, `${s}.html`), 'utf8');
+    const domCounts = await probe(s, (sels) => Object.fromEntries(Object.entries(sels).map(([n, q]) => [n, document.querySelectorAll(q).length])), Object.fromEntries(['setup-row', 'step', 'model-row', 'section'].map((n) => [n, PART_SELECTORS[n].sel])));
+    for (const n of ['setup-row', 'step', 'model-row', 'section']) {
+      assert.equal(partsFor(s).includes(n), domCounts[n] > 0, `${s}: ${n} listed iff it matches`);
+      const written = readRegions(s).filter((r) => r.cls === n).length;
+      assert.equal(written, domCounts[n], `${s}: ${n} lines equal DOM elements`);
+    }
+    // The class attribute count in the HTML source is the same number (a `k-setup--sel` element still carries `k-setup`).
+    const inHtml = (cls) => [...html.matchAll(/class="([^"]*)"/g)].filter((m) => m[1].split(/\s+/).includes(cls)).length;
+    assert.equal(readRegions(s).filter((r) => r.cls === 'setup-row').length, inHtml('k-setup'), `${s}: setup-row count`);
+    assert.equal(readRegions(s).filter((r) => r.cls === 'step').length, inHtml('k-step'), `${s}: step count`);
+    assert.equal(readRegions(s).filter((r) => r.cls === 'model-row').length, inHtml('k-model'), `${s}: model-row count`);
+  }
+  // The row's named check: setup-a3-providers has three `.k-setup` elements, so three setup-row parts.
+  assert.equal(readRegions('setup-a3-providers').filter((r) => r.cls === 'setup-row').length, 3);
+  assert.equal(readRegions('setup-a3-providers').filter((r) => r.cls === 'step').length, 4);
+});
+
+test('S6 regions: each extra region class is written once per element, and k-progress / k-fact / k-empty appear where the reference draws them', async () => {
+  for (const s of S6_SCREENS) {
+    const counts = await probe(s, (cls) => Object.fromEntries(cls.map((c) => [c, document.querySelectorAll(`.${c}`).length])), S6_REGION_CLASSES);
+    for (const c of S6_REGION_CLASSES) {
+      const written = readRegions(s).filter((r) => r.cls === c).length;
+      assert.equal(written, counts[c], `${s}: ${c}`);
+    }
+  }
+  assert.equal(readRegions('setup-a1-welcome').filter((r) => r.cls === 'k-fact').length, 3);
+  assert.equal(readRegions('setup-a4-storage').filter((r) => r.cls === 'k-progress').length, 1);
+  assert.equal(readRegions('providers-empty').filter((r) => r.cls === 'k-empty').length, 1);
+});
+
+test('S6 tab-strip masks: exactly the four screens that draw project tabs, each the union of the tabs after the first (the setup screens have none)', async () => {
+  for (const s of S6_SCREENS) {
+    const file = path.join(REGIONS_DIR, `${s}.masks.txt`);
+    if (!TAB_SCREENS.includes(s)) {
+      assert.ok(!fs.existsSync(file), `${s} has no tab strip`);
+      continue;
+    }
+    const rects = await probe(s, () => [...document.querySelectorAll('.k-tab')].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }));
+    assert.equal(rects.length, 3, `${s}: first tab plus two project tabs`);
+    const rest = rects.slice(1);
+    const x0 = Math.min(...rest.map((r) => r[0])), y0 = Math.min(...rest.map((r) => r[1]));
+    const x1 = Math.max(...rest.map((r) => r[2])), y1 = Math.max(...rest.map((r) => r[3]));
+    const want = [x0, y0, x1 - x0, y1 - y0].map(Math.round);
+    const got = fs.readFileSync(file, 'utf8').trim().split(' ');
+    assert.equal(got[0], 'tabstrip');
+    got.slice(1).map(Number).forEach((v, i) => assert.ok(Math.abs(v - want[i]) <= 1, `${s}: ${got} vs ${want}`));
+    assert.ok(Number(got[1]) >= rects[0][2] - 1, `${s}: the mask starts after the first tab`);
+  }
 });

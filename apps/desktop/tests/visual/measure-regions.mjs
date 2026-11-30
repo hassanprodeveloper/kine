@@ -52,7 +52,34 @@ export const SCREENS = {
   'home-a-history': [1440, 1480],
   'home-a-empty': [1440, 900],
   'home-spec': [1480, 2300],
+  // S6-T03: the eleven variant-A setup, Providers and Skills screens (SCREEN-MAP sizes).
+  'setup-a1-welcome': [1440, 900],
+  'setup-a2-claude-code': [1440, 900],
+  'setup-a3-providers': [1440, 1080],
+  'setup-a4-storage': [1440, 900],
+  'setup-a5-ready': [1440, 900],
+  'setup-spec': [1480, 1500],
+  'providers-list': [1440, 900],
+  'providers-empty': [1440, 900],
+  'providers-add-dialog': [1440, 900],
+  'skills-list-editor': [1440, 900],
+  'providers-skills-spec': [1480, 1780],
 };
+
+/** The eleven S6 screens (Build amendment 6). They add `S6_REGION_CLASSES` and the S6 parts; the other screens' files never change. */
+export const S6_SCREENS = [
+  'setup-a1-welcome',
+  'setup-a2-claude-code',
+  'setup-a3-providers',
+  'setup-a4-storage',
+  'setup-a5-ready',
+  'setup-spec',
+  'providers-list',
+  'providers-empty',
+  'providers-add-dialog',
+  'skills-list-editor',
+  'providers-skills-spec',
+];
 
 /** Region selectors (PLAN.final S1-T04). `k-node--*` expands to every `k-node--<x>` class present on the page. */
 export const REGION_CLASSES = [
@@ -67,6 +94,12 @@ export const REGION_CLASSES = [
   'k-composer',
   'k-hgrid',
 ];
+
+/** Extra region selectors on the S6 screens only (after `REGION_CLASSES`, so the old screens' region files stay as they were). */
+export const S6_REGION_CLASSES = ['k-steps', 'k-fact', 'k-sidebar', 'k-banner', 'k-statusbar', 'k-empty', 'k-progress'];
+
+/** The region selectors of a screen, in the order they are written. */
+export const regionClassesFor = (screen) => (S6_SCREENS.includes(screen) ? [...REGION_CLASSES, ...S6_REGION_CLASSES] : REGION_CLASSES);
 
 const SCENES_SCREENS = ['canvas-full-pipeline', 'canvas-app-view', 'scene-review', 'scene-approve-confirm', 'scene-approved'];
 const SCENE_SCREENS = ['scene-review', 'scene-approve-confirm', 'scene-approved'];
@@ -84,6 +117,11 @@ export const PART_SELECTORS = {
   'detail-section': { sel: '.k-detail .k-section', region: 'k-detail.0', inPane: false, screens: SCENE_SCREENS },
   'detail-foot': { sel: '.k-detail > :last-child', region: 'k-detail.0', inPane: false, screens: SCENE_SCREENS },
   'dialog-part': { sel: '.k-dialog > *', region: 'k-dialog.0', inPane: false, screens: ['scene-approve-confirm'] },
+  // S6-T03 (no region: these screens have no framed canvas and no live node boxes; the parts are cut at their reference boxes).
+  'setup-row': { sel: '.k-setup', region: null, inPane: false, screens: ['setup-a2-claude-code', 'setup-a3-providers', 'setup-a4-storage', 'setup-a5-ready', 'setup-spec', 'providers-list', 'skills-list-editor', 'providers-skills-spec'] },
+  step: { sel: '.k-step', region: null, inPane: false, screens: ['setup-a2-claude-code', 'setup-a3-providers', 'setup-a4-storage', 'setup-a5-ready', 'setup-spec'] },
+  'model-row': { sel: '.k-model', region: null, inPane: false, screens: ['providers-list'] },
+  section: { sel: '.k-inspector .k-section, .k-detail .k-section', region: null, inPane: false, screens: ['providers-list', 'skills-list-editor'] },
 };
 
 /** The part names of a screen, in the order they are written. */
@@ -261,7 +299,7 @@ export async function measure(screen, { dsDir = DS_DIR, browser, withMask = fals
   const b = browser ?? (await chromium.launch());
   try {
     const page = await openReference(screen, b, dsDir);
-    const raw = await page.evaluate(collect, REGION_CLASSES);
+    const raw = await page.evaluate(collect, regionClassesFor(screen));
     const regions = [];
     for (const r of raw) {
       const box = clip(r.box, vw, vh);

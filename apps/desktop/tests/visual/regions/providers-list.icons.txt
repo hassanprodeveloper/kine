@@ -1,0 +1,14 @@
+k-inspector.0 icon.0 1137 94 17 17 glyph=3c733fd1
+k-inspector.0 icon.1 1343 99 12 12 glyph=9a21e194
+k-inspector.0 icon.2 1148 253 16 16 glyph=17d73fe4
+k-sidebar.0 icon.0 25 105 16 16 glyph=13b615d3
+k-sidebar.0 icon.1 24 162 17 17 glyph=565f8028
+k-sidebar.0 icon.2 24 204 17 17 glyph=1c4fe54a
+k-sidebar.0 icon.3 24 246 17 17 glyph=3c733fd1
+k-sidebar.0 icon.4 24 308 14 14 glyph=0190cfbe
+k-sidebar.0 icon.5 207 307 16 16 glyph=5c24316a
+k-sidebar.0 icon.6 241 307 16 16 glyph=a7e63e8d
+k-sidebar.0 icon.7 24 347 17 17 glyph=a056a5cd
+k-sidebar.0 icon.8 24 389 17 17 glyph=a056a5cd
+k-sidebar.0 icon.9 24 431 17 17 glyph=a056a5cd
+k-banner.0 icon.0 16 54 15 15 glyph=31d8cf78

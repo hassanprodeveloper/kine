@@ -257,3 +257,9 @@ These are static numbers, recorded. On the three scene screens the parts are gat
 | `scene-approved` | `detail-foot.0` | 0.62 % (261 px) | ≤ 2 % |
 
 Above 2 % on the two canvas screens: `canvas-app-view` `scenes-row.1` (3.87 %) and `scenes-row.5` (2.15 %). Every `canvas-full-pipeline` part is ≤ 2 %. The `canvas-app-view` Scenes node is hidden (its box lies left of the viewport), so these parts are recorded there, with the cause not analysed here.
+
+## S6 screens: regions and parts (S6-T03)
+
+Build amendment 6. `measure-regions.mjs` writes `regions/<screen>.txt`, `.icons.txt` and (four screens with a tab strip) `.masks.txt` for the eleven variant-A setup, Providers and Skills screens, measured from the reference DOM. Measured counts (regions, parts): `setup-a1-welcome` 3 k-fact; `setup-a2-claude-code` 2 regions, 6 parts; `setup-a3-providers` 1 region (`k-steps`), 7 parts (4 `step`, 3 `setup-row`); `setup-a4-storage` 2 regions, 5 parts; `setup-a5-ready` 1 region, 7 parts; `setup-spec` 1 region, 9 parts; `providers-list` 4 regions, 9 parts; `providers-empty` 3 regions; `providers-add-dialog` 4 regions; `skills-list-editor` 3 regions, 6 parts; `providers-skills-spec` 1 region (`k-dialog`), 8 parts. Tab-strip masks: `providers-list`, `providers-empty`, `providers-add-dialog`, `skills-list-editor` (`tabstrip 450 0 340 44` on `providers-list`).
+
+Static region and part percents of these screens: **not run.** No static fixture view of any of the eleven screens exists yet (`R/fixtures/s6/index.ts` `S6_FIXTURES` is empty); each screen's row (S6-T10 to S6-T18) adds its static view and records its percents here. Nothing is above 2 % by default: there is no number to compare.
