@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: tests/visual/regions.sh <reference.png> <actual.png> <tag> "<name> <x> <y> <w> <h> [<mx>,<my>,<mw>,<mh>...]"...
 #        tests/visual/regions.sh <reference.png> <actual.png> <tag> -f tests/visual/regions/<screen>.txt
-#        tests/visual/regions.sh <reference.png> <actual.png> <tag> [-m <masks file>] [-l <live file>] (-f <file> | "<region>"...)
+#        tests/visual/regions.sh <reference.png> <actual.png> <tag> [-m <masks file>] [-l <live file>] [-k <live masks file>] (-f <file> | "<region>"...)
 # -m <masks file>: every `<name> <x> <y> <w> <h>` line of the file is added as a mask box to every region run
 # (live-seeded runs of the screens with a title bar, tab-strip mask, PLAN.final §3 Q19). A full-screen diff is the
 # region "full 0 0 <vw> <vh>".
@@ -20,6 +20,14 @@
 # at the visible part V_ref in the reference and V_live in the actual shot (sizes more than 1 px apart: `size mismatch`).
 # Every `overmask <x> <y> <w> <h>` line of the file is masked in both crops of a partial region, at its own place and
 # shifted like a -m box.
+# A region whose parts are not rendered has a separate line
+# `shrink <name> <h>` in the live file; the size check of that region compares the live height with the reference height
+# minus <h> (PLAN.final §3 rule 8, S2-T10f). Only the size check changes: the crop keeps the reference width and height.
+# -k <live masks file>: regions/<screen>.livemasks.txt (`<region-or-part> <kind> <x> <y> <w> <h>`, kinds count, u29, u31).
+# On a live run (-l) every line whose name equals the region's name is added to that region's own content masks, so it
+# moves with the live box like the region's other content masks (shifted by dx dy in the actual crop). Without -l the
+# file is read for its existence only and nothing is masked: static runs stay unmasked. A -k file that does not exist
+# exits 2 and names the path.
 # Crops each region from both images and runs the handoff diff.mjs on it (threshold 2). Optional mask boxes (page
 # coordinates, from regions/<screen>.icons.txt) are filled with one flat colour in both crops first; a line in a -f
 # file may carry masks the same way. Exit 1 if any region is above 2 %.
@@ -27,8 +35,11 @@ set -u
 H="$(cd "$(dirname "$0")/../../../.." && pwd)/docs/kine-system-design-handoff/scripts"
 ref=$1; act=$2; tag=$3; shift 3; rc=0
 regions=(); fixed=""; live=""
-while [ "${1:-}" = "-m" ] || [ "${1:-}" = "-l" ]; do
-  if [ "$1" = "-m" ]; then
+kfile=""
+while [ "${1:-}" = "-m" ] || [ "${1:-}" = "-l" ] || [ "${1:-}" = "-k" ]; do
+  if [ "$1" = "-k" ]; then
+    kfile=$2
+  elif [ "$1" = "-m" ]; then
     while read -r _ mx my mw mh || [ -n "${mx:-}" ]; do
       [ -n "${mx:-}" ] && fixed="$fixed $mx,$my,$mw,$mh"
     done < "$2"
@@ -39,6 +50,10 @@ while [ "${1:-}" = "-m" ] || [ "${1:-}" = "-l" ]; do
 done
 if [ -n "$live" ] && [ ! -f "$live" ]; then
   printf 'regions.sh: live file not found: %s\n' "$live" >&2
+  exit 2
+fi
+if [ -n "$kfile" ] && [ ! -f "$kfile" ]; then
+  printf 'regions.sh: live masks file not found: %s\n' "$kfile" >&2
   exit 2
 fi
 overmasks=""
@@ -69,6 +84,11 @@ for r in "${regions[@]}"; do
   # The box lists are space-separated; word splitting is intended.
   # shellcheck disable=SC2086
   if [ -n "$live" ]; then
+    if [ -n "$kfile" ]; then
+      content="$content$(awk -v n="$n" '$1 == n { printf " %s,%s,%s,%s", $3, $4, $5, $6 }' "$kfile")"
+      content="${content# }"
+      [ -n "$content" ] && refm="$content$fixed" && actm="$content$fixed"
+    fi
     line=$(awk -v n="$n" '$1 == n { print; exit }' "$live")
     if [ -n "$line" ]; then
       read -r -a tok <<<"$line"
@@ -108,8 +128,10 @@ for r in "${regions[@]}"; do
         refm="$content$fixed$overmasks$(shift_boxes -1 "$dx" "$dy" $fixed $overmasks)"
         actm="$(shift_boxes 1 "$dx" "$dy" $content)$fixed$overmasks$(shift_boxes 1 "$dx" "$dy" $fixed $overmasks)"
       else
-        if [ "$((lw > w ? lw - w : w - lw))" -gt 1 ] || [ "$((lh > h ? lh - h : h - lh))" -gt 1 ]; then
-          printf '%s %s: size mismatch (live %sx%s, reference %sx%s)\n' "$tag" "$n" "$lw" "$lh" "$w" "$h"; rc=1
+        sh=$(awk -v n="$n" '$1 == "shrink" && $2 == n { print $3; exit }' "$live")
+        eh=$((h - ${sh:-0}))
+        if [ "$((lw > w ? lw - w : w - lw))" -gt 1 ] || [ "$((lh > eh ? lh - eh : eh - lh))" -gt 1 ]; then
+          printf '%s %s: size mismatch (live %sx%s, reference %sx%s)\n' "$tag" "$n" "$lw" "$lh" "$w" "$eh"; rc=1
           continue
         fi
         ax=$lx; ay=$ly

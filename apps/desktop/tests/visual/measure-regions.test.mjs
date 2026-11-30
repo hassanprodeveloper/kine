@@ -10,7 +10,25 @@ import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
-import { DS_DIR, REGIONS_DIR, SCREENS, classifyFramed, formatView, isOff, matchCounts, measure, measureLive, readRegions } from './measure-regions.mjs';
+import {
+  DS_DIR,
+  LIVE_MASKS,
+  PART_SELECTORS,
+  REGIONS_DIR,
+  SCREENS,
+  classifyFramed,
+  formatLiveMasks,
+  formatRegions,
+  formatView,
+  isOff,
+  matchCounts,
+  measure,
+  measureLive,
+  openReference,
+  partsFor,
+  readRegions,
+  visiblePart,
+} from './measure-regions.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DESKTOP = path.resolve(HERE, '../..');
@@ -231,7 +249,7 @@ test('live boxes equal getBoundingClientRect of the same selector and index, dx 
   );
   await page.close();
   let checked = 0;
-  for (const l of lines.filter((x) => !x.includes('not-rendered'))) {
+  for (const l of lines.filter((x) => x.startsWith('k-node--') && !x.includes('not-rendered'))) {
     const { name, nums } = parse(l);
     const [cls, i] = name.split('.');
     const want = rects[cls][Number(i)];
@@ -472,11 +490,17 @@ test('classifyFramed: full, partial, hidden, framing, the hidden w/h rule and th
 
 // Sets the live node boxes to the reference's own sizes (the nodes are not final yet, S2-T11b and later), so the framing
 // is what the test measures.
+// The live Scenes node has no "58 more scenes" row (U31, rule 8), so it is as tall as the reference minus that part.
+const refBox = (screen, name) => readRegions(screen).find((r) => r.name === name).box;
+const SCENES_H = refBox('scene-review', 'k-node--scenes.0')[3] - refBox('scene-review', 'scenes-row.6')[3];
 const matchSizes = (page) =>
-  page.evaluate(() => {
-    for (const el of document.querySelectorAll('.k-node--scenes')) el.style.height = '446px';
+  page.evaluate((scenesH) => {
+    for (const el of document.querySelectorAll('.k-node--scenes')) el.style.height = `${scenesH}px`;
     for (const el of document.querySelectorAll('.k-node--shots')) el.style.height = '320px';
-  });
+  }, SCENES_H);
+// Node region lines only: the part lines of the current live Scenes node (not yet reworked) are measured by their own tests.
+const nodeLines = (lines) => lines.filter((l) => l.startsWith('k-node--'));
+const nodeNames = (names) => names.filter((n) => n.startsWith('k-node--'));
 const panBy = (dx, dy, base) => async (page) => {
   await matchSizes(page);
   await page.evaluate(
@@ -492,12 +516,13 @@ test('--live canvas-full-pipeline writes the lines of S2-T10c: every region full
   await startLive();
   const { lines, errors } = await live('canvas-full-pipeline');
   assert.deepEqual(errors, []);
-  for (const l of lines.filter((x) => !x.includes('not-rendered'))) {
+  for (const l of nodeLines(lines).filter((x) => !x.includes('not-rendered'))) {
     const t = body(l);
     assert.equal(t.length, 7, l);
     assert.deepEqual(t.slice(5), ['240', '44'], l);
   }
-  assert.ok(!lines.some((l) => /overmask|hidden|vis|framing/.test(l)));
+  assert.ok(!lines.some((l) => /overmask|hidden|vis/.test(l)));
+  assert.ok(!nodeLines(lines).some((l) => /framing/.test(l)));
 });
 
 test('--live canvas-app-view: 0 0 on every node line, hidden Scenes, partial Shots S01 and S03, full S02, Film not rendered, overmasks', async () => {
@@ -505,7 +530,10 @@ test('--live canvas-app-view: 0 0 on every node line, hidden Scenes, partial Sho
   const { lines, errors, framing, hidden, off } = await live('canvas-app-view', matchSizes);
   assert.deepEqual(errors, []);
   const get = (n) => lines.find((l) => l.startsWith(`${n} `));
-  assert.equal(get('k-node--scenes.0'), 'k-node--scenes.0 hidden 0 0 156 340 0 0');
+  // The live Scenes node is 36 px shorter (no "58 more scenes" row): its clipped height is 304 against 340, and that is
+  // no framing mismatch because the size check subtracts the not-rendered part (rule 8).
+  assert.equal(get('k-node--scenes.0'), 'k-node--scenes.0 hidden 0 0 156 304 0 0');
+  assert.ok(lines.includes('shrink k-node--scenes.0 36'), lines.join('\n'));
   assert.equal(get('k-node--shots.0'), 'k-node--shots.0 276 0 828 214 0 0 vis 276 44 828 170 276 44 828 170');
   assert.equal(get('k-node--shots.1'), 'k-node--shots.1 276 276 828 320 0 0');
   assert.equal(get('k-node--shots.2'), 'k-node--shots.2 276 658 828 242 0 0 vis 276 658 828 214 276 658 828 214');
@@ -515,9 +543,9 @@ test('--live canvas-app-view: 0 0 on every node line, hidden Scenes, partial Sho
     const o = t[1] === 'hidden' ? 2 : 1;
     assert.deepEqual(t.slice(o + 4, o + 6), ['0', '0'], l);
   }
-  assert.deepEqual(framing, []);
-  assert.deepEqual(off, []);
-  assert.deepEqual(hidden, ['k-node--scenes.0']);
+  assert.deepEqual(nodeNames(framing), []);
+  assert.deepEqual(nodeNames(off), []);
+  assert.deepEqual(nodeNames(hidden), ['k-node--scenes.0']);
   const masks = lines.filter((l) => l.startsWith('overmask '));
   for (const want of ['592 814 177 42', '980 818 124 38', '256 744 176 112']) assert.ok(masks.includes(`overmask ${want}`), want);
   assert.ok(!masks.some((m) => m.includes('1120 44')), 'k-inspector shares only the pane edge');
@@ -528,11 +556,11 @@ test('--live scene-review: 0 0 on every node line and a full Scenes line', async
   const { lines, errors, framing } = await live('scene-review', matchSizes);
   assert.deepEqual(errors, []);
   const scenes = lines.find((l) => l.startsWith('k-node--scenes.0 '));
-  assert.equal(scenes, 'k-node--scenes.0 300 104 360 446 0 0');
+  assert.equal(scenes, `k-node--scenes.0 300 104 360 ${SCENES_H} 0 0`);
   for (const l of lines.filter((x) => /^k-node/.test(x) && !x.includes('not-rendered'))) assert.deepEqual(body(l).slice(5, 7), ['0', '0'], l);
   // V_ref is the 240 px part left of the panel. V_live runs to 1440 until the seed opens the panel (S2-T11a): recorded, not a failure here.
   for (const n of [0, 1, 2]) assert.match(lines.find((l) => l.startsWith(`k-node--shots.${n} `)), / vis 780 \d+ \d+ 320 780 \d+ 240 320$/);
-  assert.deepEqual(framing, []);
+  assert.deepEqual(nodeNames(framing), []);
   assert.ok(!lines.some((l) => l.startsWith('overmask ') && l.includes('1020 44')), 'k-detail shares only the pane edge');
 });
 
@@ -555,7 +583,7 @@ test('framing: a 2 px pan flags a full, a partial and a hidden line from the off
   // A pan toward the clipped edge moves the hidden node only inside its clip: its box grows or shrinks by 2 px (w), so the
   // w/h rule of review 2 is what flags it, with dx dy still 0 0.
   const left = await live('canvas-app-view', panBy(-2, 0, [-1604, -150]));
-  assert.equal(left.lines.find((l) => l.startsWith('k-node--scenes.0 ')), 'k-node--scenes.0 hidden 0 0 154 340 0 0 framing');
+  assert.equal(left.lines.find((l) => l.startsWith('k-node--scenes.0 ')), 'k-node--scenes.0 hidden 0 0 154 304 0 0 framing');
 });
 
 // regions.sh -l on a framed screen, synthetic images, no app.
@@ -635,5 +663,456 @@ test('regions.sh -l with a file that does not exist exits 2, names the path and 
   assert.equal(code, 2);
   assert.ok(err.includes(missing), err);
   assert.ok(!fs.existsSync(path.join(t.dir, 'out/visual/m-r.ref.png')));
+  fs.rmSync(t.dir, { recursive: true, force: true });
+});
+
+// ---- S2-T10f: part regions and live-only masks (PLAN.final §3 rule 8, Build amendment 5) ----
+
+const FIVE = ['canvas-full-pipeline', 'canvas-app-view', 'scene-review', 'scene-approve-confirm', 'scene-approved'];
+const THREE = ['scene-review', 'scene-approve-confirm', 'scene-approved'];
+const partNames = (screen) => {
+  const names = readRegions(screen).map((r) => r.name);
+  return names.filter((n) => PART_SELECTORS[n.replace(/\.\d+$/, '')]);
+};
+const nameOf = (n) => n.replace(/\.\d+$/, '');
+
+/** Reads the reference page of a screen through `fn` (runs in the browser). */
+async function probe(screen, fn, arg) {
+  const page = await openReference(screen, browser);
+  try {
+    return await page.evaluate(fn, arg);
+  } finally {
+    await page.close();
+  }
+}
+
+test('part selectors: the fixed list per screen, and the regions files hold exactly the measured region and part lines', async () => {
+  assert.deepEqual(Object.keys(PART_SELECTORS), ['scenes-head', 'scenes-row', 'scenes-foot', 'detail-head', 'detail-section', 'detail-foot', 'dialog-part']);
+  for (const s of Object.keys(SCREENS)) {
+    const { regions, parts } = await measure(s, { browser, withMask: true });
+    assert.equal(fs.readFileSync(path.join(REGIONS_DIR, `${s}.txt`), 'utf8'), formatRegions(regions, parts), `${s}.txt is current`);
+    // Part lines come after every region line, and a screen without a part list gets none.
+    const names = readRegions(s).map((r) => r.name);
+    const firstPart = names.findIndex((n) => PART_SELECTORS[nameOf(n)]);
+    if (firstPart >= 0) assert.ok(names.slice(firstPart).every((n) => PART_SELECTORS[nameOf(n)]), `${s}: parts last`);
+    assert.ok(parts.every((p) => partsFor(s).includes(nameOf(p.name))), `${s}: only the screen's part selectors are written`);
+  }
+  for (const s of ['canvas-node-spec', 'home-a-history', 'home-a-empty', 'home-spec']) assert.deepEqual(partsFor(s), [], s);
+  assert.deepEqual(partsFor('canvas-full-pipeline'), ['scenes-head', 'scenes-row', 'scenes-foot']);
+  assert.deepEqual(partsFor('scene-review'), ['scenes-head', 'scenes-row', 'scenes-foot', 'detail-head', 'detail-section', 'detail-foot']);
+  assert.deepEqual(partsFor('scene-approve-confirm'), Object.keys(PART_SELECTORS));
+});
+
+test('parts on the references: counts, scenes-row.6 "58 more scenes", detail-section.5 "Edit with Claude", detail-foot.0 "Approve scene", dialog-part.0 is the dialog title', async () => {
+  for (const s of FIVE) {
+    const counts = await probe(s, (sel) => Object.fromEntries(Object.entries(sel).map(([n, q]) => [n, document.querySelectorAll(q).length])), Object.fromEntries(Object.entries(PART_SELECTORS).map(([n, p]) => [n, p.sel])));
+    assert.equal(counts['scenes-row'], 7, `${s}: seven scene rows`);
+    assert.equal(counts['scenes-head'], 1, s);
+    assert.equal(counts['scenes-foot'], 1, s);
+    if (THREE.includes(s)) {
+      assert.equal(counts['detail-head'], 1, s);
+      assert.equal(counts['detail-section'], 6, `${s}: six panel sections`);
+      assert.equal(counts['detail-foot'], 1, s);
+    }
+  }
+  const txt = (screen, sel, i) => probe(screen, ([q, k]) => document.querySelectorAll(q)[k]?.textContent ?? null, [sel, i]);
+  assert.match(await txt('scene-review', PART_SELECTORS['scenes-row'].sel, 6), /58 more scenes/);
+  const overline = (screen) => probe(screen, (q) => document.querySelectorAll(q)[5].querySelector('.k-overline')?.textContent ?? null, PART_SELECTORS['detail-section'].sel);
+  assert.equal(await overline('scene-review'), 'Edit with Claude');
+  assert.equal(await overline('scene-approve-confirm'), 'Edit with Claude');
+  assert.match(await txt('scene-review', PART_SELECTORS['detail-foot'].sel, 0), /Approve scene/);
+  const dialog0 = await probe('scene-approve-confirm', (q) => document.querySelector(q)?.classList.contains('k-dialog__title') ?? false, PART_SELECTORS['dialog-part'].sel);
+  assert.equal(dialog0, true);
+  // The part names written for the three scene screens.
+  for (const s of THREE) {
+    const names = partNames(s);
+    for (const n of ['scenes-head.0', 'detail-head.0', 'detail-foot.0', ...[0, 1, 2, 3, 4, 5, 6].map((i) => `scenes-row.${i}`), ...[0, 1, 2, 3, 4, 5].map((i) => `detail-section.${i}`)]) assert.ok(names.includes(n), `${s} ${n}`);
+  }
+  assert.ok(partNames('scene-approve-confirm').includes('dialog-part.0'));
+  assert.ok(!partNames('scene-review').some((n) => n.startsWith('dialog-part')));
+  // canvas-full-pipeline holds the whole Scenes node. canvas-app-view shows it clipped: the head and row 0 lie above the viewport (no line).
+  assert.deepEqual(partNames('canvas-full-pipeline').map(nameOf).filter((n, i, a) => a.indexOf(n) === i), ['scenes-head', 'scenes-row', 'scenes-foot']);
+  assert.ok(partNames('canvas-app-view').includes('scenes-row.6'));
+});
+
+/** Boxes of the elements the mask kinds select in the reference, from an independent query. */
+const maskTexts = (screen) =>
+  probe(screen, () => {
+    const out = {};
+    const box = (el) => {
+      const r = el.getBoundingClientRect();
+      return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(' ');
+    };
+    out.scenesFoot = [...document.querySelectorAll('.k-node--scenes > .k-node__foot > .k-node__sub')].map((e) => [box(e), e.textContent]);
+    const shots = [...document.querySelectorAll('.k-node--shots')];
+    out.shots = shots.map((n) => [...n.querySelectorAll(':scope > .k-node__head > .k-node__sub, :scope > .k-node__foot > .k-node__sub')].map((e) => [box(e), e.textContent]));
+    const rows = [...document.querySelectorAll('.k-node--scenes .k-srow')];
+    const sel = rows.findIndex((r) => r.classList.contains('k-srow--selected'));
+    out.selected = sel < 0 ? null : [sel, box(rows[sel].querySelector('.k-srow__title'))];
+    out.ghosts = [...document.querySelectorAll('.k-ghost')].map((e) => [box(e), e.textContent]);
+    return out;
+  });
+const lm = (screen) => fs.readFileSync(path.join(REGIONS_DIR, `${screen}.livemasks.txt`), 'utf8').split('\n').filter(Boolean).map((l) => {
+  const [region, kind, ...n] = l.split(' ');
+  return { region, kind, box: n.join(' ') };
+});
+
+test('livemasks files are current with the reference and exist for exactly the five screens with a Scenes node', async () => {
+  for (const s of Object.keys(SCREENS)) {
+    const file = path.join(REGIONS_DIR, `${s}.livemasks.txt`);
+    if (!FIVE.includes(s)) {
+      assert.ok(!fs.existsSync(file), `${s} has no live masks file`);
+      continue;
+    }
+    const { livemasks } = await measure(s, { browser, withMask: true });
+    assert.equal(fs.readFileSync(file, 'utf8'), formatLiveMasks(livemasks), `${s}.livemasks.txt is current`);
+    assert.ok(lm(s).every((m) => ['count', 'u29', 'u31'].includes(m.kind)), s);
+  }
+  assert.deepEqual(LIVE_MASKS.map((m) => m.kind), ['count', 'count', 'u29', 'u31']);
+});
+
+test('count masks: the Scenes footer and the S01 and S02 head and footer texts, on canvas-full-pipeline, the three scene screens and canvas-app-view', async () => {
+  for (const s of FIVE) {
+    const t = await maskTexts(s);
+    const masks = lm(s).filter((m) => m.kind === 'count');
+    const boxes = new Set(masks.map((m) => m.box));
+    // Scenes footer "64 scenes · 1 of 64 all approved": a count line on scenes-foot.0 and k-node--scenes.0 wherever its box is drawn.
+    const [fb, ft] = t.scenesFoot[0];
+    assert.match(ft, /^64 scenes · 1 of 64 all approved$/, s);
+    if (s === 'canvas-app-view') {
+      // The Scenes node is left of the viewport there: the footer text is not drawn, so it is not masked.
+      assert.ok(!masks.some((m) => m.region === 'scenes-foot.0'), s);
+    } else {
+      for (const r of ['scenes-foot.0', 'k-node--scenes.0']) assert.ok(masks.some((m) => m.region === r && m.box === fb), `${s} ${r}`);
+    }
+    // S01 and S02 head and footer texts; S03's "Splitting scene" and its footer are not counts and never masked.
+    assert.match(t.shots[0].map((x) => x[1]).join('|'), /^\d+ shots · [\d:]+\|\d+ of \d+ approved$/, s);
+    assert.match(t.shots[1].map((x) => x[1]).join('|'), /^\d+ shots · [\d:]+\|\d+ of \d+ approved$/, s);
+    for (const [b] of t.shots[2]) assert.ok(!boxes.has(b), `${s}: S03 text ${b} is not masked`);
+    // Every written count box is one of the independently measured boxes (clipped to the viewport on the way out).
+    const [vw, vh] = SCREENS[s];
+    const drawn = [fb, ...t.shots[0].map((x) => x[0]), ...t.shots[1].map((x) => x[0])].map((b) => b.split(' ').map(Number));
+    for (const m of masks) {
+      const b = m.box.split(' ').map(Number);
+      assert.ok(drawn.some((d) => b[0] >= d[0] && b[1] >= d[1] && b[0] + b[2] <= d[0] + d[2] && b[1] + b[3] <= d[1] + d[3] && d[0] < vw && d[1] < vh), `${s}: ${m.region} ${m.box}`);
+    }
+  }
+  const pipeline = lm('canvas-full-pipeline').filter((m) => m.kind === 'count');
+  for (const r of ['k-node--shots.0', 'k-node--shots.1']) assert.ok(pipeline.filter((m) => m.region === r).length >= 2, `${r}: head and footer`);
+  assert.ok(!pipeline.some((m) => m.region === 'k-node--shots.2'));
+  // Where a Shots text is drawn on a scene screen or canvas-app-view, a node region holds it.
+  for (const s of ['scene-review', 'scene-approve-confirm', 'scene-approved', 'canvas-app-view']) {
+    const masks = lm(s).filter((m) => m.kind === 'count');
+    assert.ok(masks.some((m) => m.region === 'k-node--shots.0') || s === 'canvas-app-view', s);
+    assert.ok(masks.some((m) => m.region === 'k-node--shots.1'), s);
+  }
+  // No count line names an over-pane region or part (a text under the panel is not drawn).
+  for (const s of THREE) assert.ok(!lm(s).some((m) => /^(k-detail|k-dialog|detail-|dialog-)/.test(m.region)), s);
+});
+
+test('u29 masks: the selected Scenes row title on the three scene screens, none on canvas-full-pipeline or canvas-app-view', async () => {
+  for (const s of FIVE) {
+    const t = await maskTexts(s);
+    const u29 = lm(s).filter((m) => m.kind === 'u29');
+    if (!THREE.includes(s)) {
+      assert.equal(t.selected, null, `${s} draws no selected row`);
+      assert.deepEqual(u29, [], s);
+      continue;
+    }
+    const [row, box] = t.selected;
+    assert.deepEqual(u29.map((m) => m.region).sort(), ['full', 'k-node--scenes.0', `scenes-row.${row}`].sort(), s);
+    assert.ok(u29.every((m) => m.box === box), s);
+  }
+  assert.equal((await maskTexts('scene-review')).selected[0], 4);
+  assert.equal((await maskTexts('scene-approve-confirm')).selected[0], 4);
+  assert.equal((await maskTexts('scene-approved')).selected[0], 3);
+});
+
+test('u31 masks: the scenes ghost row where it is drawn; none on canvas-app-view (it lies below the viewport)', async () => {
+  for (const s of FIVE) {
+    const t = await maskTexts(s);
+    const ghost = t.ghosts.find(([, text]) => / more scenes\./.test(text));
+    assert.ok(ghost, `${s} draws the scenes ghost`);
+    assert.equal(t.ghosts.length, 2, `${s} also draws the "more sheets" ghost, which is not masked`);
+    const u31 = lm(s).filter((m) => m.kind === 'u31');
+    if (s === 'canvas-app-view') {
+      const [, y] = ghost[0].split(' ').map(Number);
+      assert.ok(y >= SCREENS[s][1], 'the ghost row starts below the 900 px viewport');
+      assert.deepEqual(u31, []);
+      continue;
+    }
+    assert.equal(u31.length, 1, s);
+    assert.equal(u31[0].region, 'full');
+    // On a scene screen the part under the panel is cut away: the mask is the visible part of the ghost row.
+    const g = ghost[0].split(' ').map(Number);
+    const m = u31[0].box.split(' ').map(Number);
+    assert.deepEqual(m.slice(0, 2), g.slice(0, 2), s);
+    if (THREE.includes(s)) assert.ok(m[0] + m[2] <= 1020, `${s}: the mask stops at the panel`);
+    else assert.deepEqual(m, g, s);
+  }
+});
+
+test('visiblePart: an over box spanning the box height or width cuts it, a corner or a middle cut leaves it whole', () => {
+  assert.deepEqual(visiblePart([780, 1250, 660, 44], [[1020, 44, 420, 1568]]), [780, 1250, 240, 44]);
+  assert.equal(visiblePart([1408, 120, 32, 16], [[1020, 44, 420, 1568]]), null);
+  assert.deepEqual(visiblePart([100, 100, 50, 50], [[0, 0, 300, 120]]), [100, 120, 50, 30]);
+  assert.deepEqual(visiblePart([100, 100, 50, 50], [[120, 120, 100, 100]]), [100, 100, 50, 50], 'a corner overlap is not a cut');
+  assert.deepEqual(visiblePart([100, 100, 50, 50], [[120, 0, 10, 300]]), [100, 100, 50, 50], 'a middle bar is not a cut');
+  assert.deepEqual(visiblePart([100, 100, 50, 50], [[300, 300, 10, 10]]), [100, 100, 50, 50]);
+});
+
+test('count rule for parts: fewer live than reference elements gives the first N and not-rendered for the rest, more is an error', () => {
+  assert.deepEqual(matchCounts('canvas-full-pipeline', 'scenes-row', 7, 6, true), { measure: 6 });
+  assert.deepEqual(matchCounts('scene-review', 'detail-section', 6, 0, true), { measure: 0 });
+  assert.equal(matchCounts('scene-review', 'detail-section', 6, 6, true).measure, 6);
+  assert.ok(matchCounts('scene-review', 'scenes-row', 7, 8, true).error);
+  // A region selector keeps rule 4: fewer live is an error off the spec sheet.
+  assert.ok(matchCounts('scene-review', 'k-node--shots', 3, 2).error);
+});
+
+test('--live parts: the Scenes parts of the live node, not-rendered scenes-row.6, a shrink line, exit clean', async () => {
+  await startLive();
+  const { lines, errors, notRendered } = await live('canvas-full-pipeline');
+  assert.deepEqual(errors, []);
+  const names = lines.map((l) => l.split(' ')[0]);
+  for (const n of ['scenes-head.0', 'scenes-row.0', 'scenes-row.5', 'scenes-foot.0']) assert.ok(names.includes(n), n);
+  assert.ok(lines.includes('scenes-row.6 not-rendered'));
+  assert.ok(notRendered.includes('scenes-row.6'));
+  const rowBox = refBox('canvas-full-pipeline', 'scenes-row.6');
+  assert.ok(lines.includes(`shrink k-node--scenes.0 ${rowBox[3]}`), lines.join('\n'));
+  // The part lines follow the node lines in the reference file's order and never name a region of another screen.
+  const order = readRegions('canvas-full-pipeline').map((r) => r.name);
+  const seen = names.filter((n) => order.includes(n));
+  assert.deepEqual(seen, order.filter((n) => seen.includes(n)));
+});
+
+test('--live parts: more live elements than the reference is an error', async () => {
+  await startLive();
+  const { errors } = await live('canvas-full-pipeline', (page) =>
+    page.evaluate(() => {
+      const row = document.querySelector('.k-node--scenes .k-srow');
+      for (let i = 0; i < 3; i++) row.parentElement.appendChild(row.cloneNode(true));
+    }),
+  );
+  assert.ok(errors.some((e) => /scenes-row: \d+ live elements, 7 in the reference/.test(e)), errors.join('; '));
+});
+
+test('--live parts: fewer live rows write not-rendered for the remaining indices and exit clean', async () => {
+  await startLive();
+  const { lines, errors } = await live('canvas-full-pipeline', (page) =>
+    page.evaluate(() => {
+      const rows = [...document.querySelectorAll('.k-node--scenes .k-srow')];
+      rows.slice(3).forEach((r) => r.remove());
+    }),
+  );
+  assert.deepEqual(errors, []);
+  for (const n of [3, 4, 5, 6]) assert.ok(lines.includes(`scenes-row.${n} not-rendered`), `row ${n}`);
+  for (const n of [0, 1, 2]) assert.ok(lines.some((l) => l.startsWith(`scenes-row.${n} `) && !l.includes('not-rendered')), `row ${n}`);
+  const want = [3, 4, 5, 6].reduce((h, n) => h + refBox('canvas-full-pipeline', `scenes-row.${n}`)[3], 0);
+  assert.ok(lines.includes(`shrink k-node--scenes.0 ${want}`), lines.join('\n'));
+});
+
+test('--live parts: a part of the panel or the dialog is measured outside the pane, with a live box and dx dy and no class', async () => {
+  await startLive();
+  // No panel in the page (a live seed may open it, S2-T11a): the region and every part are not rendered.
+  const noPanel = async (page) => {
+    await matchSizes(page);
+    await page.evaluate(() => document.querySelectorAll('.k-detail').forEach((el) => el.remove()));
+  };
+  const { lines, errors } = await live('scene-review', noPanel);
+  assert.deepEqual(errors, []);
+  for (const n of ['k-detail.0', 'detail-head.0', 'detail-foot.0', 'detail-section.0', 'detail-section.5']) assert.ok(lines.includes(`${n} not-rendered`), n);
+  // Inject a live panel whose heading is 22 px taller than the reference's: its parts get boxes and dx dy, never `off` or `framing`.
+  const heading = refBox('scene-review', 'detail-head.0');
+  const painted = await live('scene-review', async (page) => {
+    await noPanel(page);
+    await page.evaluate(
+      ([x, y, w, h, extra]) => {
+        const mk = (cls, top, height) => {
+          const el = document.createElement('div');
+          el.className = cls;
+          Object.assign(el.style, { position: 'absolute', left: `${x}px`, top: `${top}px`, width: `${w}px`, height: `${height}px` });
+          return el;
+        };
+        const panel = mk('k-detail', y, 1568);
+        const head = document.createElement('div');
+        head.className = 'k-inspector__head';
+        head.style.height = `${h + extra}px`;
+        panel.appendChild(head);
+        const sec = document.createElement('div');
+        sec.className = 'k-section';
+        sec.style.height = '157px';
+        panel.appendChild(sec);
+        document.body.appendChild(panel);
+      },
+      [refBox('scene-review', 'k-detail.0')[0], 44, refBox('scene-review', 'k-detail.0')[2], heading[3], 22],
+    );
+  });
+  const get = (n) => painted.lines.find((l) => l.startsWith(`${n} `));
+  assert.ok(get('detail-head.0'), painted.lines.join('\n'));
+  assert.ok(get('detail-section.0'));
+  assert.ok(!/ off| framing| vis /.test(get('detail-section.0')), get('detail-section.0'));
+  // The section sits 22 px lower than in the reference: dy is that offset, dx 0 (a wrapped heading moves what is below it).
+  const sec = refBox('scene-review', 'detail-section.0');
+  const t = get('detail-section.0').split(' ').map((v, i) => (i ? Number(v) : v));
+  assert.equal(t[5], 0, 'dx');
+  assert.equal(t[6], 22, 'dy is the 22 px the heading grew by');
+  assert.equal(t[2] - sec[1], 22);
+  assert.ok(painted.lines.includes('detail-section.1 not-rendered'));
+  assert.ok(!painted.off.some((n) => /^(k-detail|detail-)/.test(n)));
+  assert.ok(painted.lines.some((l) => l.startsWith('k-detail.0 ') && !l.includes('not-rendered')), 'the region k-detail.0 has a live box too');
+});
+
+// ---- img check (review of Build amendment 5, MINOR 8) ----
+
+const GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+test('--live exits with an error for an img in a measured region that is not complete, and not for a loaded one or one outside', async () => {
+  await startLive();
+  const addImg = (src, inside, decode) => (page) =>
+    page.evaluate(
+      async ([src, inside, decode]) => {
+        const img = document.createElement('img');
+        img.src = src;
+        (inside ? document.querySelector('.k-node--script') : document.body).appendChild(img);
+        if (decode) await img.decode();
+      },
+      [src, inside, decode],
+    );
+  const bad = await live('canvas-full-pipeline', addImg('data:image/png;base64,AAAA', true, false));
+  assert.ok(bad.errors.some((e) => /img not loaded.*k-node--script/.test(e)), bad.errors.join('; '));
+  const missing = await live('canvas-full-pipeline', addImg('http://localhost:1/none.png', true, false));
+  assert.ok(missing.errors.some((e) => /img not loaded/.test(e)), missing.errors.join('; '));
+  const good = await live('canvas-full-pipeline', addImg(GIF, true, true));
+  assert.deepEqual(good.errors, []);
+  const outside = await live('canvas-full-pipeline', addImg('data:image/png;base64,AAAA', false, false));
+  assert.deepEqual(outside.errors, [], 'an img outside every measured region is not checked');
+});
+
+// ---- classifyFramed: a node in the pane under an over-pane box is partial (S2-T10e verifier follow-up) ----
+
+test('classifyFramed: a node inside the pane that overlaps a minimap, toolbar, zoom pill or dialog box is partial, not full', () => {
+  const read = (screen) => fs.readFileSync(path.join(REGIONS_DIR, `${screen}.view.txt`), 'utf8').trim().split('\n').map((l) => l.split(' '));
+  const cases = [];
+  for (const screen of ['canvas-app-view', 'scene-review', 'scene-approve-confirm']) {
+    const rows = read(screen);
+    const P = rows.find((r) => r[0] === 'pane').slice(1).map(Number);
+    const over = rows.filter((r) => r[0] === 'over').map((r) => ({ cls: r[1], box: r.slice(2).map(Number) }));
+    for (const o of over) cases.push({ screen, P, over, o });
+  }
+  assert.deepEqual([...new Set(cases.map((c) => c.o.cls))].sort(), ['k-ctoolbar', 'k-dialog', 'k-minimap', 'k-zoom']);
+  for (const { screen, P, over, o } of cases) {
+    const size = SCREENS[screen];
+    const ov = o.box;
+    // A node box fully inside the pane whose top-left corner lies inside the over box.
+    const R = [Math.max(ov[0], P[0]) + 2, Math.max(ov[1], P[1]) + 2, 8, 8];
+    assert.ok(R[0] + R[2] <= P[0] + P[2] && R[1] + R[3] <= P[1] + P[3], `${screen} ${o.cls}: R is inside the pane`);
+    const out = classifyFramed(R, R, size, P, over.map((x) => x.box), P, over.map((x) => x.box));
+    assert.match(out.text, / vis /, `${screen} ${o.cls}: ${out.text}`);
+    assert.equal(out.framing, false);
+    // The same box away from every over box is full.
+    const clear = [P[0] + 1, P[1] + 1, 8, 8];
+    if (!over.some((x) => x.box[0] < clear[0] + 8 && clear[0] < x.box[0] + x.box[2] && x.box[1] < clear[1] + 8 && clear[1] < x.box[1] + x.box[3]))
+      assert.doesNotMatch(classifyFramed(clear, clear, size, P, over.map((x) => x.box), P, over.map((x) => x.box)).text, / vis /);
+  }
+});
+
+test('classifyFramed: the hidden size check subtracts the heights of the not-rendered parts', () => {
+  const size = [1440, 900];
+  const P = [240, 44, 880, 828];
+  const over = [[256, 744, 176, 112]];
+  const R = [0, 0, 156, 340];
+  const L = [-204, -106, 360, 410];
+  const cut = classifyFramed(R, L, size, P, over, P, over, 36);
+  assert.equal(cut.text, 'hidden 0 0 156 304 0 0');
+  assert.equal(cut.hidden, true);
+  assert.equal(cut.framing, false);
+  // Without the subtraction the same box is a framing mismatch, and so is a height 2 px off the reduced reference.
+  assert.equal(classifyFramed(R, L, size, P, over, P, over).framing, true);
+  assert.equal(classifyFramed(R, [-204, -106, 360, 412], size, P, over, P, over, 36).framing, true);
+  assert.equal(classifyFramed(R, [-204, -106, 360, 411], size, P, over, P, over, 36).framing, false);
+});
+
+// ---- regions.sh: shrink, parts at the live box, -k ----
+
+test('regions.sh -l: a region with a shrink line is size-checked against the reference height minus it, and cropped at the reference size', () => {
+  const t = setup();
+  t.write('act.png', t.actImg(30, 20));
+  const l = path.join(t.dir, 'l.txt');
+  fs.writeFileSync(l, 'r 50 40 60 14 30 20\nshrink r 36\n');
+  const res = t.run('sh', ['-l', l, 'r 20 20 60 50']);
+  assert.equal(res.code, 0, res.out);
+  assert.match(res.out, /sh r: mismatch 0\.00%/);
+  // Without the shrink line the same live box is a size mismatch, and a wrong shrink (2 px off) is one too.
+  fs.writeFileSync(l, 'r 50 40 60 14 30 20\n');
+  assert.match(t.run('sh2', ['-l', l, 'r 20 20 60 50']).out, /size mismatch/);
+  fs.writeFileSync(l, 'r 50 40 60 14 30 20\nshrink r 34\n');
+  assert.match(t.run('sh3', ['-l', l, 'r 20 20 60 50']).out, /size mismatch/);
+  fs.rmSync(t.dir, { recursive: true, force: true });
+});
+
+test('regions.sh -l: a panel part below a heading 22 px taller live is cropped at its live box (0 % on a translated copy)', () => {
+  const t = setup();
+  t.write('act.png', t.actImg(0, 22));
+  const l = path.join(t.dir, 'l.txt');
+  fs.writeFileSync(l, 'detail-section.1 20 42 60 50 0 22\n');
+  const at = t.run('p', ['-l', l, 'detail-section.1 20 20 60 50']);
+  assert.equal(at.code, 0, at.out);
+  assert.match(at.out, /p detail-section\.1: mismatch 0\.00%/);
+  assert.equal(t.run('q', ['detail-section.1 20 20 60 50']).code, 1, 'at the reference box the 22 px shift is a failure');
+  fs.rmSync(t.dir, { recursive: true, force: true });
+});
+
+test('regions.sh -k: a live mask moves with the region, is not applied without -l or to another region, and a missing file exits 2', () => {
+  const t = setup();
+  // The patch is at reference page (30..39, 30..39) and drawn at (60..69, 50..59) in the live image.
+  const patch = (x, y) => (x >= 60 && x < 70 && y >= 50 && y < 60 ? [255, 255, 255, 255] : null);
+  t.write('act.png', t.actImg(30, 20, patch));
+  const l = path.join(t.dir, 'l.txt');
+  fs.writeFileSync(l, 'r 50 40 60 50 30 20\n');
+  const k = path.join(t.dir, 'k.txt');
+  fs.writeFileSync(k, 'r u29 28 28 14 14\nother count 0 0 300 200\n');
+  const none = t.run('none', ['-l', l, 'r 20 20 60 50']);
+  assert.equal(none.code, 1, 'the patch fails without a mask');
+  const masked = t.run('masked', ['-l', l, '-k', k, 'r 20 20 60 50']);
+  assert.equal(masked.code, 0, masked.out);
+  assert.match(masked.out, /masked r: mismatch 0\.00%/);
+  // A line for another region name does not apply.
+  fs.writeFileSync(k, 'other count 28 28 14 14\n');
+  assert.equal(t.run('other', ['-l', l, '-k', k, 'r 20 20 60 50']).code, 1);
+  // Without -l the file is read for its existence only: the same pixels differ as in a run with no -k at all.
+  fs.writeFileSync(k, 'r u29 28 28 14 14\n');
+  const a = t.run('plain', ['r 20 20 60 50']);
+  const b = t.run('static', ['-k', k, 'r 20 20 60 50']);
+  assert.equal(a.code, b.code);
+  assert.deepEqual([...mismatches(path.join(t.dir, 'out/visual/static-r.diff.png'))].sort(), [...mismatches(path.join(t.dir, 'out/visual/plain-r.diff.png'))].sort());
+  // A missing file: exit 2, the path in the message, nothing cropped.
+  const missing = path.join(t.dir, 'nope.livemasks.txt');
+  let code = 0;
+  let err = '';
+  try {
+    execFileSync('bash', [path.join(HERE, 'regions.sh'), path.join(t.dir, 'ref.png'), path.join(t.dir, 'act.png'), 'mk', '-k', missing, 'r 20 20 60 50'], { cwd: t.dir, stdio: 'pipe' });
+  } catch (e) {
+    code = e.status;
+    err = e.stderr.toString();
+  }
+  assert.equal(code, 2);
+  assert.ok(err.includes(missing), err);
+  assert.ok(!fs.existsSync(path.join(t.dir, 'out/visual/mk-r.ref.png')));
+  fs.rmSync(t.dir, { recursive: true, force: true });
+});
+
+test('regions.sh -k: a mask moves with a partial region', () => {
+  const t = setup();
+  const patch = (x, y) => (x >= 90 && x < 100 && y >= 70 && y < 80 ? [255, 255, 255, 255] : null);
+  t.write('act.png', t.actImg(30, 20, patch));
+  const l = path.join(t.dir, 'l.txt');
+  // A partial line: V_ref 50 40 60 50 and V_live 80 60 60 50; the mask is in reference coordinates (60..69, 50..59 -> live 90..99, 70..79... shifted by 30 20).
+  fs.writeFileSync(l, 'p 50 40 100 80 30 20 vis 80 60 60 50 50 40 60 50\n');
+  const k = path.join(t.dir, 'k.txt');
+  fs.writeFileSync(k, 'p count 60 50 10 10\n');
+  assert.equal(t.run('np', ['-l', l, 'p 20 20 100 80']).code, 1);
+  const withK = t.run('wp', ['-l', l, '-k', k, 'p 20 20 100 80']);
+  assert.equal(withK.code, 0, withK.out);
   fs.rmSync(t.dir, { recursive: true, force: true });
 });

@@ -169,3 +169,91 @@ No masks applied. The full-screen numbers measured in the same run equal the sta
 | `home-spec` | `k-hgrid.0` | not diffed | no static fixture (see above) |
 
 `measure-regions.test.mjs` (`FIXTURE_PORT=5204 node --test tests/visual/measure-regions.test.mjs`): 3 passed (mask changes the diff only inside its box; an unstyled page fails; known box `canvas-node-spec` `k-node--sheet.0` = `48 725 280 310` in the reference and in the static fixture, ±1 px).
+
+## Static part diffs (S2-T10f)
+
+PLAN.final §3 rule 8, Build amendment 5. S2-T10f at `b61ddb0` plus its commit. `measure-regions.mjs` writes the part lines (`scenes-*`, `detail-*`, `dialog-part.*`) after the region lines of `regions/<screen>.txt`. Commands, from `apps/desktop`, fixture server `FIXTURE_PORT=5322 pnpm fixtures`, static shots with `shot.mjs` at the SCREEN-MAP size, no masks, no `-l`:
+
+```
+node tests/visual/measure-regions.mjs
+node ../../docs/kine-system-design-handoff/scripts/shot.mjs "http://localhost:5322/?fixture=<name>" out/<name>.png <w> <h>
+bash tests/visual/regions.sh ../../docs/kine-system-design-handoff/design/reference/png/<name>.png out/<name>.png <name> -f tests/visual/regions/<name>.txt
+```
+
+These are static numbers, recorded. On the three scene screens the parts are gated on live-seeded runs only (rule 8, review M3): the static `ScenePanelFixture.tsx` draws the panel over an empty canvas, so the Scenes parts there (a different node frame, and the selected row on `scene-review` and `scene-approved`) are above 2 % and the S1-T04 "bring the static region to ≤ 2 %" rule does not apply to them. `canvas-app-view` has no `scenes-head.0` and `scenes-row.0` line (wholly above the viewport). The region lines of the same run are the S1-T04 rows above.
+
+| Screen | Part | Mismatch | Status |
+|---|---|---|---|
+| `canvas-full-pipeline` | `scenes-head.0` | 0.91 % (153 px) | ≤ 2 % |
+| `canvas-full-pipeline` | `scenes-row.0` | 0.46 % (85 px) | ≤ 2 % |
+| `canvas-full-pipeline` | `scenes-row.1` | 0.44 % (81 px) | ≤ 2 % |
+| `canvas-full-pipeline` | `scenes-row.2` | 0.47 % (88 px) | ≤ 2 % |
+| `canvas-full-pipeline` | `scenes-row.3` | 1.10 % (204 px) | ≤ 2 % |
+| `canvas-full-pipeline` | `scenes-row.4` | 0.56 % (105 px) | ≤ 2 % |
+| `canvas-full-pipeline` | `scenes-row.5` | 0.55 % (103 px) | ≤ 2 % |
+| `canvas-full-pipeline` | `scenes-row.6` | 0.20 % (26 px) | ≤ 2 % |
+| `canvas-full-pipeline` | `scenes-foot.0` | 0.62 % (109 px) | ≤ 2 % |
+| `canvas-app-view` | `scenes-row.1` | 3.87 % (276 px) | **> 2 %** |
+| `canvas-app-view` | `scenes-row.2` | 0.29 % (23 px) | ≤ 2 % |
+| `canvas-app-view` | `scenes-row.3` | 1.05 % (85 px) | ≤ 2 % |
+| `canvas-app-view` | `scenes-row.4` | 0.89 % (72 px) | ≤ 2 % |
+| `canvas-app-view` | `scenes-row.5` | 2.15 % (173 px) | **> 2 %** |
+| `canvas-app-view` | `scenes-row.6` | 1.59 % (89 px) | ≤ 2 % |
+| `canvas-app-view` | `scenes-foot.0` | 1.15 % (87 px) | ≤ 2 % |
+| `scene-review` | `scenes-head.0` | 11.23 % (1890 px) | **> 2 %** |
+| `scene-review` | `scenes-row.0` | 13.63 % (2538 px) | **> 2 %** |
+| `scene-review` | `scenes-row.1` | 12.73 % (2369 px) | **> 2 %** |
+| `scene-review` | `scenes-row.2` | 11.68 % (2174 px) | **> 2 %** |
+| `scene-review` | `scenes-row.3` | 4.03 % (750 px) | **> 2 %** |
+| `scene-review` | `scenes-row.4` | 82.91 % (15434 px) | **> 2 %** |
+| `scene-review` | `scenes-row.5` | 3.74 % (697 px) | **> 2 %** |
+| `scene-review` | `scenes-row.6` | 1.26 % (162 px) | ≤ 2 % |
+| `scene-review` | `scenes-foot.0` | 2.75 % (482 px) | **> 2 %** |
+| `scene-review` | `detail-head.0` | 0.62 % (147 px) | ≤ 2 % |
+| `scene-review` | `detail-section.0` | 0.84 % (552 px) | ≤ 2 % |
+| `scene-review` | `detail-section.1` | 0.03 % (20 px) | ≤ 2 % |
+| `scene-review` | `detail-section.2` | 0.25 % (324 px) | ≤ 2 % |
+| `scene-review` | `detail-section.3` | 0.23 % (208 px) | ≤ 2 % |
+| `scene-review` | `detail-section.4` | 0.28 % (97 px) | ≤ 2 % |
+| `scene-review` | `detail-section.5` | 0.42 % (692 px) | ≤ 2 % |
+| `scene-review` | `detail-foot.0` | 0.69 % (246 px) | ≤ 2 % |
+| `scene-approve-confirm` | `scenes-head.0` | 1.91 % (321 px) | ≤ 2 % |
+| `scene-approve-confirm` | `scenes-row.0` | 2.97 % (553 px) | **> 2 %** |
+| `scene-approve-confirm` | `scenes-row.1` | 2.81 % (524 px) | **> 2 %** |
+| `scene-approve-confirm` | `scenes-row.2` | 2.42 % (451 px) | **> 2 %** |
+| `scene-approve-confirm` | `scenes-row.3` | 2.98 % (555 px) | **> 2 %** |
+| `scene-approve-confirm` | `scenes-row.4` | 3.12 % (580 px) | **> 2 %** |
+| `scene-approve-confirm` | `scenes-row.5` | 2.59 % (483 px) | **> 2 %** |
+| `scene-approve-confirm` | `scenes-row.6` | 0.82 % (106 px) | ≤ 2 % |
+| `scene-approve-confirm` | `scenes-foot.0` | 2.05 % (359 px) | **> 2 %** |
+| `scene-approve-confirm` | `detail-head.0` | 0.18 % (42 px) | ≤ 2 % |
+| `scene-approve-confirm` | `detail-section.0` | 0.16 % (107 px) | ≤ 2 % |
+| `scene-approve-confirm` | `detail-section.1` | 0.00 % (0 px) | ≤ 2 % |
+| `scene-approve-confirm` | `detail-section.2` | 0.10 % (129 px) | ≤ 2 % |
+| `scene-approve-confirm` | `detail-section.3` | 0.11 % (98 px) | ≤ 2 % |
+| `scene-approve-confirm` | `detail-section.4` | 0.09 % (33 px) | ≤ 2 % |
+| `scene-approve-confirm` | `detail-section.5` | 0.08 % (129 px) | ≤ 2 % |
+| `scene-approve-confirm` | `detail-foot.0` | 0.15 % (53 px) | ≤ 2 % |
+| `scene-approve-confirm` | `dialog-part.0` | 0.12 % (14 px) | ≤ 2 % |
+| `scene-approve-confirm` | `dialog-part.1` | 0.51 % (128 px) | ≤ 2 % |
+| `scene-approve-confirm` | `dialog-part.2` | 1.17 % (78 px) | ≤ 2 % |
+| `scene-approve-confirm` | `dialog-part.3` | 1.92 % (257 px) | ≤ 2 % |
+| `scene-approved` | `scenes-head.0` | 11.23 % (1890 px) | **> 2 %** |
+| `scene-approved` | `scenes-row.0` | 13.63 % (2538 px) | **> 2 %** |
+| `scene-approved` | `scenes-row.1` | 12.73 % (2369 px) | **> 2 %** |
+| `scene-approved` | `scenes-row.2` | 11.68 % (2174 px) | **> 2 %** |
+| `scene-approved` | `scenes-row.3` | 77.97 % (14515 px) | **> 2 %** |
+| `scene-approved` | `scenes-row.4` | 4.17 % (777 px) | **> 2 %** |
+| `scene-approved` | `scenes-row.5` | 3.74 % (697 px) | **> 2 %** |
+| `scene-approved` | `scenes-row.6` | 1.26 % (162 px) | ≤ 2 % |
+| `scene-approved` | `scenes-foot.0` | 2.75 % (482 px) | **> 2 %** |
+| `scene-approved` | `detail-head.0` | 0.70 % (167 px) | ≤ 2 % |
+| `scene-approved` | `detail-section.0` | 0.82 % (537 px) | ≤ 2 % |
+| `scene-approved` | `detail-section.1` | 0.02 % (15 px) | ≤ 2 % |
+| `scene-approved` | `detail-section.2` | 0.25 % (324 px) | ≤ 2 % |
+| `scene-approved` | `detail-section.3` | 0.23 % (208 px) | ≤ 2 % |
+| `scene-approved` | `detail-section.4` | 0.28 % (97 px) | ≤ 2 % |
+| `scene-approved` | `detail-section.5` | 0.29 % (106 px) | ≤ 2 % |
+| `scene-approved` | `detail-foot.0` | 0.62 % (261 px) | ≤ 2 % |
+
+Above 2 % on the two canvas screens: `canvas-app-view` `scenes-row.1` (3.87 %) and `scenes-row.5` (2.15 %). Every `canvas-full-pipeline` part is ≤ 2 %. The `canvas-app-view` Scenes node is hidden (its box lies left of the viewport), so these parts are recorded there, with the cause not analysed here.

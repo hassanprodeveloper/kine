@@ -1,0 +1,12 @@
+full count 1235 493 181 16
+k-node--scenes.0 count 1235 493 181 16
+scenes-foot.0 count 1235 493 181 16
+full count 2328 96 75 16
+k-node--shots.0 count 2328 96 75 16
+full count 1715 367 90 16
+k-node--shots.0 count 1715 367 90 16
+full count 2337 478 72 16
+k-node--shots.1 count 2337 478 72 16
+full count 1715 755 88 16
+k-node--shots.1 count 1715 755 88 16
+full u31 1700 1226 828 44

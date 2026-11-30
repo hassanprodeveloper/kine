@@ -107,6 +107,55 @@ differs from the reference by more than 1 px, and on a hidden node with any part
 the file holds one `overmask <x> <y> <w> <h>` per over-pane box (reference and live) that overlaps a pane; `regions.sh -l`
 masks them in both crops of a partial region. `regions.sh -l <file that does not exist>` exits 2 and names the path.
 
+**Parts and live-only masks (PLAN.final §3 rule 8, Build amendment 5, S2-T10f).** Some reference content cannot be matched
+by a live seed without inventing design or data (the "58 more scenes" row and the "64 scenes · 1 of 64 all approved" footer,
+U31; the scene name, U29; "Edit with Claude" until S4-T06), and a whole-region diff would then hide every other difference.
+So those regions are cut into measured **parts**, each gated or excepted by name.
+
+- `measure-regions.mjs` appends, after the region lines of `regions/<screen>.txt`, one line `<part>.<i> <x> <y> <w> <h>` per
+  element of the fixed `PART_SELECTORS` list, named in DOM order (`<i>` is the DOM index; a part wholly outside the
+  viewport gets no line, as for a region): `scenes-head` (`.k-node--scenes > .k-node__head`), `scenes-row`
+  (`.k-node--scenes .k-srow`, seven on every reference; `scenes-row.6` is "58 more scenes"), `scenes-foot`
+  (`.k-node--scenes > .k-node__foot`) on the five screens with a Scenes node; `detail-head` (`.k-detail >
+  .k-inspector__head`), `detail-section` (`.k-detail .k-section`, six on each; `detail-section.5` is "Edit with Claude" on
+  `scene-review` and `scene-approve-confirm`) and `detail-foot` (`.k-detail > :last-child`) on the three scene screens;
+  `dialog-part` (`.k-dialog > *`, `dialog-part.0` is the `k-dialog__title`) on `scene-approve-confirm`. On
+  `canvas-app-view` the Scenes node is clipped by the viewport, so `scenes-head.0` and `scenes-row.0` have no line there.
+  Region lines are unchanged; the part lines come after them.
+- `--live` treats a part like a region. A part inside `.react-flow__viewport` gets its live box and its full, partial or
+  hidden class like a node (`<name> <x> <y> <w> <h> <dx> <dy>`, §3 rule 7). A part of `k-detail` or `k-dialog`, and those
+  regions themselves, get a live box and `dx dy` only (they lie outside the pane: no `off`, no class). **First-N rule:** a
+  part selector with N live elements gets lines for its first N reference indices and `<name> not-rendered` for the rest;
+  `--live` exits 1 only if N exceeds the reference count. A region whose parts are `not-rendered` gets one line `shrink
+  <region> <h>` (the summed reference heights of those parts); the size check of that region (`regions.sh -l` for a full
+  region, the hidden-line width and height check of `--live`) compares against the reference size minus `<h>`, so the
+  missing 36 px "58 more scenes" row is no `size mismatch` and no `framing mismatch` on `canvas-app-view`'s hidden
+  Scenes line. A region that has parts is gated whole only when none of its parts is `not-rendered` or excepted;
+  otherwise its whole percent is recorded and its parts carry the gate.
+- `--live` also exits 1 if an `img` inside a measured region (or part) is not `complete` with `naturalWidth > 0`: the live
+  fixture decodes its seeded media before mounting, so an unloaded image would have an undefined box.
+- `regions/<screen>.livemasks.txt` (the five screens with a Scenes node), one line `<region-or-part> <kind> <x> <y> <w> <h>`
+  per mask box and per region or part whose box contains it (clipped to the viewport), plus one `full` line for the full
+  screen diff. Kinds: `count` (a `.k-node__sub` that counts items the reference does not draw: the Scenes footer, and the
+  Shots S01 and S02 head and footer texts, never S03's), `u29` (the `.k-srow__title` of the selected Scenes row, on the
+  three scene screens) and `u31` (the `.k-ghost` that reads "... more scenes. Shots nodes appear when you press Generate
+  videos."). A box is node-layer text, so `k-detail`, `k-dialog` and their parts never get a line for it, and the `full`
+  line holds only the part of the box that no over-pane element covers (`visiblePart`). A box that lies outside the
+  viewport, or wholly under the panel, has no `full` line: `canvas-app-view` has no Scenes footer `count` and no `u31` line
+  (the Scenes node lies left of, and the ghost row below, the 1440 x 900 viewport).
+- `regions.sh -k <livemasks file>` (with `-l`): every line whose name equals the region's name is added to that region's own
+  content masks, so it moves with the live box like the other content masks (shifted by `dx dy` in the live crop; the
+  region's `vis` and `overmask` handling is unchanged). Without `-l` the file is checked for existence only and nothing is
+  masked: static runs stay unmasked. A missing file exits 2 and names the path. `-k` is always the live-only mask file; the
+  tab-strip and Q16 masks stay `-m` and the `*.icons.txt` boxes.
+
+```
+node tests/visual/measure-regions.mjs scene-review     # regions + parts, masks, view, livemasks
+FIXTURE_PORT=<port> node tests/visual/measure-regions.mjs --live scene-review
+bash tests/visual/regions.sh <ref.png> out/scene-review.live.png scene-review -m tests/visual/regions/scene-review.masks.txt \
+  -l out/visual/scene-review.live.txt -k tests/visual/regions/scene-review.livemasks.txt -f tests/visual/regions/scene-review.txt
+```
+
 **Baseline rule.** `docs/redesign/baseline.md` records every static region's percent. A region above 2 % is
 `baseline > 2 %`: the task that names that region must bring it to ≤ 2 %, and no other task may raise it.
 
@@ -116,3 +165,6 @@ synthetic images): the masks files are current and the tab-strip boxes are `410 
 (`canvas-app-view`) and `450 0 340 44` (`home-a-history`) (±1 px), `regions.sh -m` changes a crossing region only inside
 the box and leaves another region unchanged, a mask changes the diff only inside its box, an unstyled page fails, and the first
 `k-node--sheet` box of `canvas-node-spec` equals the same element in `?fixture=canvas-node-spec` (±1 px).
+The part and live-mask tests (S2-T10f) check that the regions and livemasks files are current with the reference, the part texts
+("58 more scenes", "Edit with Claude", "Approve scene", the dialog title), the `count`, `u29` and `u31` lines per screen, the first-N
+rule, `shrink`, the `img` check, `classifyFramed` for a node under a minimap, toolbar, zoom pill or dialog box, and `regions.sh -k`.

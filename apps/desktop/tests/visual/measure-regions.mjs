@@ -11,12 +11,23 @@
 // regions/<screen>.view.txt: `view <x> <y>` (node layer origin minus `.k-canvas` origin), `pane <x> <y> <w> <h>` (the
 // `.k-canvas` box) and one `over <class> <x> <y> <w> <h>` per over-pane element that overlaps the pane with positive area.
 //
+// Parts and live-only masks (PLAN.final §3 rule 8, S2-T10f): the static run also appends one `<part>.<i> <x> <y> <w> <h>`
+// line per element of the fixed selector list PART_SELECTORS (below) to regions/<screen>.txt, and writes
+// regions/<screen>.livemasks.txt: `<region-or-part> <kind> <x> <y> <w> <h>` for the kinds `count`, `u29` and `u31`,
+// one line for the region `full` and for every region or part of the screen that the box overlaps. Applied by
+// `regions.sh -k` on live runs only.
+//
 // Usage: FIXTURE_PORT=5180 node tests/visual/measure-regions.mjs --live <screen>
 // Live node boxes (PLAN.final §3 "Live node regions", S2-T10c): opens `?fixture=<screen>&source=live` on the running
 // fixture server at the SCREEN-MAP size and writes out/visual/<screen>.live.txt, generated per run and never committed:
 // `<name> <x> <y> <w> <h> <dx> <dy> [off]` per region whose live element is inside `.react-flow__viewport` (`dx dy` =
 // live origin - reference origin), `<name> not-rendered` per region with no live element. Exits 1 if the viewport
-// scale is not 1, the page does not render, or a selector's live count differs from the reference count.
+// scale is not 1, the page does not render, or a selector's live count differs from the reference count, or an `img`
+// inside a measured region is not `complete` with `naturalWidth > 0` (rule 8). A part selector with N live elements
+// (N below the reference count) gets lines for its first N indices and `not-rendered` for the rest; the parts of
+// `k-detail` and `k-dialog` (outside the pane) get a live box and `dx dy` like a node but no `off`, class or framing.
+// A region whose parts are `not-rendered` gets one `shrink <region> <h>` line (the summed reference heights of those
+// parts), which `regions.sh -l` and the hidden-line size check subtract from the reference size.
 // On a framed screen (view file whose pane is not the whole artboard, §3 rule 7) the lines are classified full,
 // partial (`... vis <V_live> <V_ref>`) or hidden (`<name> hidden <x> <y> <w> <h> <dx> <dy>`), carry the flags `off` and
 // `framing`, and the file ends with one `overmask <x> <y> <w> <h>` line per over-pane box that overlaps a pane.
@@ -55,6 +66,39 @@ export const REGION_CLASSES = [
   'k-minimap',
   'k-composer',
   'k-hgrid',
+];
+
+const SCENES_SCREENS = ['canvas-full-pipeline', 'canvas-app-view', 'scene-review', 'scene-approve-confirm', 'scene-approved'];
+const SCENE_SCREENS = ['scene-review', 'scene-approve-confirm', 'scene-approved'];
+
+/**
+ * Part selectors (PLAN.final §3 rule 8, S2-T10f): the fixed list, per screen. A part is named `<part>.<i>` in DOM order.
+ * `region` is the region the part belongs to (its size check subtracts the `not-rendered` parts); `inPane` says the part
+ * lies inside `.react-flow__viewport` (framed and classified like a node) or outside the pane (`k-detail`, `k-dialog`).
+ */
+export const PART_SELECTORS = {
+  'scenes-head': { sel: '.k-node--scenes > .k-node__head', region: 'k-node--scenes.0', inPane: true, screens: SCENES_SCREENS },
+  'scenes-row': { sel: '.k-node--scenes .k-srow', region: 'k-node--scenes.0', inPane: true, screens: SCENES_SCREENS },
+  'scenes-foot': { sel: '.k-node--scenes > .k-node__foot', region: 'k-node--scenes.0', inPane: true, screens: SCENES_SCREENS },
+  'detail-head': { sel: '.k-detail > .k-inspector__head', region: 'k-detail.0', inPane: false, screens: SCENE_SCREENS },
+  'detail-section': { sel: '.k-detail .k-section', region: 'k-detail.0', inPane: false, screens: SCENE_SCREENS },
+  'detail-foot': { sel: '.k-detail > :last-child', region: 'k-detail.0', inPane: false, screens: SCENE_SCREENS },
+  'dialog-part': { sel: '.k-dialog > *', region: 'k-dialog.0', inPane: false, screens: ['scene-approve-confirm'] },
+};
+
+/** The part names of a screen, in the order they are written. */
+export const partsFor = (screen) => Object.keys(PART_SELECTORS).filter((n) => PART_SELECTORS[n].screens.includes(screen));
+
+/**
+ * Live-only mask boxes (rule 8). `sel` is matched inside the elements of `nodes` (or the whole page); `first` keeps the
+ * first N of those; `match` keeps the elements whose text contains it (the scenes ghost, not the "more sheets" one). `count`: a `.k-node__sub` that counts items the reference does not draw (the Scenes footer; the S01
+ * and S02 Shots head and footer texts, not S03's). `u29`: the selected Scenes row's title. `u31`: the scenes ghost row.
+ */
+export const LIVE_MASKS = [
+  { kind: 'count', nodes: '.k-node--scenes', sel: ':scope > .k-node__foot > .k-node__sub', screens: SCENES_SCREENS },
+  { kind: 'count', nodes: '.k-node--shots', first: 2, sel: ':scope > .k-node__head > .k-node__sub, :scope > .k-node__foot > .k-node__sub', screens: SCENES_SCREENS },
+  { kind: 'u29', nodes: '.k-node--scenes', sel: '.k-srow--selected .k-srow__title', screens: SCENE_SCREENS },
+  { kind: 'u31', sel: '.k-ghost', match: ' more scenes.', screens: SCENES_SCREENS },
 ];
 
 /** Where the reference's `ds/kine/<path>` URLs resolve on disk. */
@@ -104,6 +148,27 @@ function collect(classes) {
   return regions;
 }
 
+/** Boxes of the part selectors in the page. Runs in the browser. */
+function collectParts(parts) {
+  const round = (r) => [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)];
+  return parts.map(([name, sel]) => ({ name, boxes: [...document.querySelectorAll(sel)].map((el) => round(el.getBoundingClientRect())) }));
+}
+
+/** Boxes of the live-only mask elements (LIVE_MASKS) and of every over-pane element. Runs in the browser. */
+function collectMasks({ specs, over }) {
+  const round = (r) => [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)];
+  const found = [];
+  for (const m of specs) {
+    const roots = m.nodes ? [...document.querySelectorAll(m.nodes)].slice(0, m.first ?? Infinity) : [document];
+    for (const n of roots)
+      for (const el of n.querySelectorAll(m.sel)) {
+        if (m.match && !(el.textContent ?? '').includes(m.match)) continue;
+        found.push({ kind: m.kind, box: round(el.getBoundingClientRect()) });
+      }
+  }
+  return { found, over: over.flatMap((sel) => [...document.querySelectorAll(sel)].map((el) => round(el.getBoundingClientRect()))) };
+}
+
 /** Union box of every `.k-tab` after the first (Home) in the title bar's tab strip; null when the page has no tab strip. Runs in the browser. */
 function collectTabstrip() {
   const first = document.querySelector('.k-tab');
@@ -138,8 +203,55 @@ function clip([x, y, w, h], vw, vh) {
 }
 
 /**
+ * Opens a reference page with the design styles routed in, on a viewport of the screen's size. Throws if a stylesheet
+ * fails or the page is not styled. The caller closes the page. Tests probe the reference DOM through it.
+ */
+export async function openReference(screen, b, dsDir = DS_DIR) {
+  const size = SCREENS[screen];
+  if (!size) throw new Error(`unknown screen ${screen}`);
+  const [vw, vh] = size;
+  const page = await b.newPage({ viewport: { width: vw, height: vh }, deviceScaleFactor: 1 });
+  const failures = [];
+  await page.route(`${ORIGIN}/**`, async (route) => {
+    const file = fileFor(new URL(route.request().url()).pathname, dsDir);
+    if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: 'not found' });
+    return route.fulfill({
+      status: 200,
+      contentType: TYPES[path.extname(file)] ?? 'application/octet-stream',
+      body: fs.readFileSync(file),
+    });
+  });
+  await page.route((u) => !u.href.startsWith(ORIGIN), (route) => {
+    failures.push(`blocked ${route.request().url()}`);
+    return route.abort();
+  });
+  page.on('requestfailed', (r) => {
+    if (r.resourceType() === 'stylesheet') failures.push(`stylesheet failed ${r.url()}`);
+  });
+  page.on('response', (r) => {
+    if (r.request().resourceType() === 'stylesheet' && r.status() !== 200)
+      failures.push(`stylesheet ${r.status()} ${r.url()}`);
+  });
+  await page.goto(`${ORIGIN}/${screen}.html`, { waitUntil: 'networkidle' });
+  await page.evaluate(() => document.fonts.ready);
+  if (failures.length) {
+    await page.close();
+    throw new Error(`${screen}: ${failures.join('; ')}`);
+  }
+  const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const want = darkBg(dsDir);
+  if (bg !== want) {
+    await page.close();
+    throw new Error(`${screen}: body background ${bg}, expected dark --bg ${want}: page not styled`);
+  }
+  return page;
+}
+
+/**
  * Measures one reference screen. Throws if a stylesheet fails or the page is not styled.
  * `dsDir` overrides where `ds/kine/*` is routed (tests use it to prove an unstyled page fails).
+ * With `withMask` the result is `{ regions, tabstrip, view, parts, livemasks }`: `parts` are `{ name, box }` for the
+ * screen's part selectors (rule 8), `livemasks` are `{ region, kind, box }` (`region` is `full` or a region or part name).
  */
 export async function measure(screen, { dsDir = DS_DIR, browser, withMask = false } = {}) {
   const size = SCREENS[screen];
@@ -148,34 +260,7 @@ export async function measure(screen, { dsDir = DS_DIR, browser, withMask = fals
   const own = !browser;
   const b = browser ?? (await chromium.launch());
   try {
-    const page = await b.newPage({ viewport: { width: vw, height: vh }, deviceScaleFactor: 1 });
-    const failures = [];
-    await page.route(`${ORIGIN}/**`, async (route) => {
-      const file = fileFor(new URL(route.request().url()).pathname, dsDir);
-      if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: 'not found' });
-      return route.fulfill({
-        status: 200,
-        contentType: TYPES[path.extname(file)] ?? 'application/octet-stream',
-        body: fs.readFileSync(file),
-      });
-    });
-    await page.route((u) => !u.href.startsWith(ORIGIN), (route) => {
-      failures.push(`blocked ${route.request().url()}`);
-      return route.abort();
-    });
-    page.on('requestfailed', (r) => {
-      if (r.resourceType() === 'stylesheet') failures.push(`stylesheet failed ${r.url()}`);
-    });
-    page.on('response', (r) => {
-      if (r.request().resourceType() === 'stylesheet' && r.status() !== 200)
-        failures.push(`stylesheet ${r.status()} ${r.url()}`);
-    });
-    await page.goto(`${ORIGIN}/${screen}.html`, { waitUntil: 'networkidle' });
-    await page.evaluate(() => document.fonts.ready);
-    if (failures.length) throw new Error(`${screen}: ${failures.join('; ')}`);
-    const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    const want = darkBg(dsDir);
-    if (bg !== want) throw new Error(`${screen}: body background ${bg}, expected dark --bg ${want}: page not styled`);
+    const page = await openReference(screen, b, dsDir);
     const raw = await page.evaluate(collect, REGION_CLASSES);
     const regions = [];
     for (const r of raw) {
@@ -188,14 +273,37 @@ export async function measure(screen, { dsDir = DS_DIR, browser, withMask = fals
     }
     const tab = await page.evaluate(collectTabstrip);
     const rawView = await page.evaluate(collectView, OVER_PANE);
+    const rawParts = await page.evaluate(collectParts, partsFor(screen).map((n) => [n, PART_SELECTORS[n].sel]));
+    const rawMasks = await page.evaluate(collectMasks, { specs: LIVE_MASKS.filter((m) => m.screens.includes(screen)), over: OVER_PANE });
+    const overBoxes = rawMasks.over.map((o) => clip(o, vw, vh)).filter(Boolean);
     await page.close();
     const viewInfo = rawView && {
       view: rawView.view,
       pane: rawView.pane,
       over: rawView.over.filter((o) => intersects(o.box, rawView.pane)),
     };
-    if (withMask) return { regions, tabstrip: tab && clip(tab, vw, vh), view: viewInfo };
-    return regions;
+    if (!withMask) return regions;
+    // A part wholly outside the viewport is not written (as for a region); the index stays the DOM index.
+    const parts = rawParts.flatMap((p) =>
+      p.boxes.flatMap((box, i) => {
+        const c = clip(box, vw, vh);
+        return c ? [{ name: `${p.name}.${i}`, box: c }] : [];
+      }),
+    );
+    // A mask line for each region or part whose box contains the mask box (a mask box is node-layer text, so the regions and
+    // parts that sit over the pane, `k-detail` and `k-dialog` and their parts among them, never get one), and one for
+    // `full`: the part of the box that no over-pane element covers (a text under the panel or the dialog is not drawn,
+    // and masking it would mask that element's own pixels). A box wholly covered gets no `full` line.
+    const owners = [...regions, ...parts].filter((o) => !isOverPane(o.name));
+    const livemasks = [];
+    for (const m of rawMasks.found) {
+      const box = clip(m.box, vw, vh);
+      if (!box) continue;
+      const seen = visiblePart(box, overBoxes);
+      if (seen) livemasks.push({ region: 'full', kind: m.kind, box: seen });
+      for (const o of owners) if (contains(o.box, box)) livemasks.push({ region: o.name, kind: m.kind, box });
+    }
+    return { regions, tabstrip: tab && clip(tab, vw, vh), view: viewInfo, parts, livemasks };
   } finally {
     if (own) await b.close();
   }
@@ -225,8 +333,14 @@ export function readView(screen, dir = REGIONS_DIR) {
   return out;
 }
 
-export function formatRegions(regions) {
-  return regions.map((r) => `${r.name} ${r.box.join(' ')}\n`).join('');
+/** The regions file body: the region lines, then the part lines (`<part>.<i> <x> <y> <w> <h>`, rule 8). */
+export function formatRegions(regions, parts = []) {
+  return [...regions, ...parts].map((r) => `${r.name} ${r.box.join(' ')}\n`).join('');
+}
+
+/** The live masks file body: `<region-or-part> <kind> <x> <y> <w> <h>`; `full` is the full-screen region. */
+export function formatLiveMasks(livemasks) {
+  return livemasks.map((m) => `${m.region} ${m.kind} ${m.box.join(' ')}\n`).join('');
 }
 
 export function formatIcons(regions) {
@@ -255,15 +369,45 @@ export function readRegions(screen, dir = REGIONS_DIR) {
 /**
  * Count rule (§3 rule 4). Returns `{ measure, error }`: `measure` is how many reference indices (from 0) get a live box,
  * the rest are `not-rendered`. No live element: all not rendered. Otherwise the counts must match; on `canvas-node-spec`
- * fewer live than reference elements is allowed (spec-sheet exception), more is not.
+ * fewer live than reference elements is allowed (spec-sheet exception), more is not. A part selector (`firstN`, rule 8)
+ * takes the same exception on every screen: N live elements get the first N reference indices.
  */
-export function matchCounts(screen, cls, refCount, liveCount) {
+export function matchCounts(screen, cls, refCount, liveCount, firstN = false) {
   if (liveCount === 0) return { measure: 0 };
   if (liveCount === refCount) return { measure: liveCount };
-  if (screen === 'canvas-node-spec' && liveCount < refCount) return { measure: liveCount };
+  if ((screen === 'canvas-node-spec' || firstN) && liveCount < refCount) return { measure: liveCount };
   return { measure: 0, error: `${cls}: ${liveCount} live elements, ${refCount} in the reference` };
 }
 
+/** Whether a region or part name belongs to an element drawn over the pane (OVER_PANE, or a part of the panel or dialog). */
+const isOverPane = (name) => {
+  const cls = name.replace(/\.\d+$/, '');
+  return OVER_PANE.includes(`.${cls}`) || (!!PART_SELECTORS[cls] && !PART_SELECTORS[cls].inPane);
+};
+
+/**
+ * The part of `box` that no over-pane box covers, as one rectangle: an over box that spans the box's full height (or
+ * width) cuts it from the side it overlaps; one that cuts the middle or only a corner leaves the box whole. Null when
+ * nothing is left.
+ */
+export function visiblePart(box, overs) {
+  let [x0, y0, x1, y1] = [box[0], box[1], box[0] + box[2], box[1] + box[3]];
+  for (const o of overs) {
+    const [ox0, oy0, ox1, oy1] = [o[0], o[1], o[0] + o[2], o[1] + o[3]];
+    if (ox0 >= x1 || ox1 <= x0 || oy0 >= y1 || oy1 <= y0) continue;
+    if (oy0 <= y0 && oy1 >= y1) {
+      if (ox0 <= x0) x0 = Math.max(x0, ox1);
+      else if (ox1 >= x1) x1 = Math.min(x1, ox0);
+    } else if (ox0 <= x0 && ox1 >= x1) {
+      if (oy0 <= y0) y0 = Math.max(y0, oy1);
+      else if (oy1 >= y1) y1 = Math.min(y1, oy0);
+    }
+    if (x1 <= x0 || y1 <= y0) return null;
+  }
+  return [x0, y0, x1 - x0, y1 - y0];
+}
+
+const contains = (a, b) => b[0] >= a[0] && b[1] >= a[1] && b[0] + b[2] <= a[0] + a[2] && b[1] + b[3] <= a[1] + a[3];
 const intersects = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
 
 /** §3 rule 6: the box lies inside the screenshot and the pane and touches no over-pane element. */
@@ -275,7 +419,7 @@ export function isOff(box, [vw, vh], pane, over) {
 }
 
 /** Reads the live boxes in the page. Runs in the browser. */
-function collectLive({ classes, over }) {
+function collectLive({ items, over }) {
   const round = (r) => [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)];
   const vp = document.querySelector('.react-flow__viewport');
   const pane = document.querySelector('.react-flow');
@@ -290,8 +434,18 @@ function collectLive({ classes, over }) {
     pane: pane ? round(pane.getBoundingClientRect()) : null,
     over: over.flatMap((sel) => [...document.querySelectorAll(sel)].map((el) => round(el.getBoundingClientRect()))).filter((b) => b[2] > 0 && b[3] > 0),
     classes: Object.fromEntries(
-      classes.map((c) => [c, [...document.querySelectorAll(`.${CSS.escape(c)}`)].map((el) => ({ box: round(el.getBoundingClientRect()), inViewport: !!vp && vp.contains(el) }))]),
+      items.map(([c, sel]) => [c, [...document.querySelectorAll(sel ?? `.${CSS.escape(c)}`)].map((el) => ({ box: round(el.getBoundingClientRect()), inViewport: !!vp && vp.contains(el) }))]),
     ),
+    // An `img` inside a measured element that is not `complete` with `naturalWidth > 0` (rule 8, review MINOR 8).
+    badImgs: [
+      ...new Set(
+        items.flatMap(([c, sel]) =>
+          [...document.querySelectorAll(sel ?? `.${CSS.escape(c)}`)].flatMap((el) =>
+            [...el.querySelectorAll('img')].filter((img) => !(img.complete && img.naturalWidth > 0)).map((img) => `${c}: ${(img.getAttribute('src') ?? '').slice(0, 60)}`),
+          ),
+        ),
+      ),
+    ],
   };
 }
 
@@ -318,17 +472,60 @@ export async function measureLive(screen, { port = Number(process.env['FIXTURE_P
     await page.waitForSelector('.react-flow__node', { timeout: 5000 }).catch(() => {});
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     if (prepare) await prepare(page);
-    const classes = [...new Set(refs.map((r) => r.cls))];
-    const live = await page.evaluate(collectLive, { classes, over: OVER_PANE });
+    const partClasses = [...new Set(refs.filter((r) => PART_SELECTORS[r.cls]).map((r) => r.cls))];
+    const classes = [...new Set(refs.filter((r) => !PART_SELECTORS[r.cls]).map((r) => r.cls))];
+    const items = [...classes.map((c) => [c, null]), ...partClasses.map((c) => [c, PART_SELECTORS[c].sel])];
+    const live = await page.evaluate(collectLive, { items, over: OVER_PANE });
     await page.close();
     const errors = [];
     if (!live.scale) errors.push(`${screen}: the live page does not render (no .react-flow__viewport)`);
     else if (Math.abs(live.scale[0] - 1) > 1e-6 || Math.abs(live.scale[1] - 1) > 1e-6) errors.push(`${screen}: viewport scale ${live.scale.join(' ')}, expected 1`);
+    for (const bad of live.badImgs) errors.push(`${screen}: img not loaded (complete with naturalWidth > 0 required) in ${bad}`);
     const lines = [], notRendered = [], off = [], framing = [], hidden = [];
     const refOver = framed ? viewFile.over.map((o) => o.box) : [];
+    // Heights of the not-rendered parts, per region (rule 8): the size checks compare against the reference size minus them.
+    const shrink = new Map();
+    const measureOne = (r, el, { inPane = true, shrinkH = 0 } = {}) => {
+      if (!inPane) {
+        const [x, y, w, h] = el.box;
+        lines.push(`${r.name} ${x} ${y} ${w} ${h} ${x - r.box[0]} ${y - r.box[1]}`);
+        return;
+      }
+      if (!framed) {
+        const [x, y, w, h] = el.box;
+        const isOffScreen = isOff(el.box, size, live.pane, live.over);
+        if (isOffScreen) off.push(r.name);
+        lines.push(`${r.name} ${x} ${y} ${w} ${h} ${x - r.box[0]} ${y - r.box[1]}${isOffScreen ? ' off' : ''}`);
+        return;
+      }
+      const out = classifyFramed(r.box, el.box, size, viewFile.pane, refOver, live.pane, live.over, shrinkH);
+      lines.push(`${r.name} ${out.text}`);
+      if (out.off) off.push(r.name);
+      if (out.framing) framing.push(r.name);
+      if (out.hidden) hidden.push(r.name);
+    };
+    for (const cls of partClasses) {
+      const { region, inPane } = PART_SELECTORS[cls];
+      const els = live.classes[cls];
+      const mine = refs.filter((r) => r.cls === cls);
+      const { measure, error } = matchCounts(screen, cls, Math.max(...mine.map((r) => r.index)) + 1, els.length, true);
+      if (error) errors.push(`${screen}: ${error}`);
+      for (const r of mine) {
+        const el = r.index < measure ? els[r.index] : null;
+        if (!el) {
+          lines.push(`${r.name} not-rendered`);
+          notRendered.push(r.name);
+          shrink.set(region, (shrink.get(region) ?? 0) + r.box[3]);
+          continue;
+        }
+        measureOne(r, el, { inPane });
+      }
+    }
     for (const cls of classes) {
       const els = live.classes[cls];
-      const inNode = cls.startsWith('k-node--') || (els.length > 0 && els.every((e) => e.inViewport));
+      // The `k-detail` and `k-dialog` regions of a screen with parts get a live box too (outside the pane, rule 8).
+      const panel = partClasses.some((c) => PART_SELECTORS[c].region === `${cls}.0` && !PART_SELECTORS[c].inPane);
+      const inNode = cls.startsWith('k-node--') || panel || (els.length > 0 && els.every((e) => e.inViewport));
       if (!inNode) continue;
       const mine = refs.filter((r) => r.cls === cls);
       const { measure, error } = matchCounts(screen, cls, mine.length, els.length);
@@ -340,23 +537,16 @@ export async function measureLive(screen, { port = Number(process.env['FIXTURE_P
           notRendered.push(r.name);
           continue;
         }
-        if (!framed) {
-          const [x, y, w, h] = el.box;
-          const isOffScreen = isOff(el.box, size, live.pane, live.over);
-          if (isOffScreen) off.push(r.name);
-          lines.push(`${r.name} ${x} ${y} ${w} ${h} ${x - r.box[0]} ${y - r.box[1]}${isOffScreen ? ' off' : ''}`);
-          continue;
-        }
-        const out = classifyFramed(r.box, el.box, size, viewFile.pane, refOver, live.pane, live.over);
-        lines.push(`${r.name} ${out.text}`);
-        if (out.off) off.push(r.name);
-        if (out.framing) framing.push(r.name);
-        if (out.hidden) hidden.push(r.name);
+        measureOne(r, el, { inPane: !panel, shrinkH: shrink.get(r.name) ?? 0 });
       }
     }
     // Keep the reference file's order.
     const order = new Map(refs.map((r, i) => [r.name, i]));
     lines.sort((a, b2) => order.get(a.split(' ')[0]) - order.get(b2.split(' ')[0]));
+    // `shrink <region> <h>` for a region with a live line and not-rendered parts (rule 8); regions.sh -l subtracts it.
+    const hasBox = (n) => lines.some((l) => l.startsWith(`${n} `) && !l.startsWith(`${n} not-rendered`));
+    const shrinkLines = [...shrink].filter(([n, h]) => h > 0 && hasBox(n)).map(([n, h]) => `shrink ${n} ${h}`);
+    lines.push(...shrinkLines);
     if (framed) {
       const seen = new Set();
       for (const o of [...refOver, ...live.over.filter((o) => live.pane && overlap(o, live.pane))]) {
@@ -381,9 +571,10 @@ function overlap(a, b) {
 
 /**
  * §3 rule 7 on a framed screen. `R` reference box, `L` raw live box, `P` reference pane, `refOver` reference over boxes,
- * `livePane` / `liveOver` from the live page. Returns the line text (after the name) and the flags.
+ * `livePane` / `liveOver` from the live page. `shrinkH` is the summed height of the region's `not-rendered` parts (rule 8),
+ * subtracted from the reference height in the hidden size check. Returns the line text (after the name) and the flags.
  */
-export function classifyFramed(R, L, size, P, refOver, livePane, liveOver) {
+export function classifyFramed(R, L, size, P, refOver, livePane, liveOver, shrinkH = 0) {
   const [vw, vh] = size;
   const cl = clip(L, vw, vh);
   const dx = cl ? cl[0] - R[0] : 0;
@@ -397,7 +588,7 @@ export function classifyFramed(R, L, size, P, refOver, livePane, liveOver) {
   if (!vref) {
     // Hidden: the reference shows nothing of the node. Any part of the live box inside the live pane is a framing mismatch,
     // and so is a clip(L) more than 1 px wider or taller than R (review 2 of Build amendment 4).
-    if (cl && (Math.abs(cl[2] - R[2]) > 1 || Math.abs(cl[3] - R[3]) > 1)) framing = true;
+    if (cl && (Math.abs(cl[2] - R[2]) > 1 || Math.abs(cl[3] - (R[3] - shrinkH)) > 1)) framing = true;
     if (livePane && overlap(L, livePane)) framing = true;
     return { text: `hidden ${nums}${framing ? ' framing' : ''}`, framing, hidden: !framing, off: false };
   }
@@ -417,7 +608,7 @@ async function live(screen) {
   for (const l of lines) console.log(l.includes('not-rendered') ? `${l.split(' ')[0]} not rendered` : l);
   if (off.length) console.log(`off screen: ${off.join(', ')}`);
   if (framing.length) console.log(`framing mismatch: ${framing.join(', ')}`);
-  const boxes = lines.filter((l) => !l.startsWith('overmask')).length - notRendered.length;
+  const boxes = lines.filter((l) => !/^(overmask|shrink) /.test(l)).length - notRendered.length;
   console.log(`${screen}: ${boxes} live boxes, ${notRendered.length} not rendered, ${hidden.length} hidden, ${off.length} off screen, ${framing.length} framing mismatch`);
   if (errors.length) {
     for (const e of errors) console.error(e);
@@ -435,16 +626,19 @@ async function main(argv) {
   const browser = await chromium.launch();
   try {
     for (const s of screens) {
-      const { regions, tabstrip, view } = await measure(s, { browser, withMask: true });
+      const { regions, tabstrip, view, parts, livemasks } = await measure(s, { browser, withMask: true });
       const viewFile = path.join(REGIONS_DIR, `${s}.view.txt`);
       if (view && VIEW_SCREENS.includes(s)) fs.writeFileSync(viewFile, formatView(view));
       else fs.rmSync(viewFile, { force: true });
       const maskFile = path.join(REGIONS_DIR, `${s}.masks.txt`);
       if (tabstrip) fs.writeFileSync(maskFile, formatMasks(tabstrip));
       else fs.rmSync(maskFile, { force: true });
-      fs.writeFileSync(path.join(REGIONS_DIR, `${s}.txt`), formatRegions(regions));
+      fs.writeFileSync(path.join(REGIONS_DIR, `${s}.txt`), formatRegions(regions, parts));
+      const liveMaskFile = path.join(REGIONS_DIR, `${s}.livemasks.txt`);
+      if (livemasks.length) fs.writeFileSync(liveMaskFile, formatLiveMasks(livemasks));
+      else fs.rmSync(liveMaskFile, { force: true });
       fs.writeFileSync(path.join(REGIONS_DIR, `${s}.icons.txt`), formatIcons(regions));
-      console.log(`${s}: ${regions.length} regions, ${regions.reduce((n, r) => n + r.icons.length, 0)} icons`);
+      console.log(`${s}: ${regions.length} regions, ${parts.length} parts, ${livemasks.length} live masks, ${regions.reduce((n, r) => n + r.icons.length, 0)} icons`);
     }
   } finally {
     await browser.close();

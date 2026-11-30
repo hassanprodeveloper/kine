@@ -11,3 +11,12 @@ k-node--shots.2 1700 844 828 320
 k-node--film.0 2628 80 440 382
 k-node--editor.0 3168 80 300 222
 k-node--planned.0 3168 80 300 222
+scenes-head.0 1221 81 358 47
+scenes-row.0 1221 128 358 52
+scenes-row.1 1221 180 358 52
+scenes-row.2 1221 232 358 52
+scenes-row.3 1221 284 358 52
+scenes-row.4 1221 336 358 52
+scenes-row.5 1221 388 358 52
+scenes-row.6 1221 440 358 36
+scenes-foot.0 1221 476 358 49
