@@ -2,6 +2,8 @@
 
 Status file for the migration of `apps/desktop` to the approved design handoff. Decision: **DL-48** (`docs/spec/README.md`). Home variant: **A**.
 
+> **Superseded in part (2026-12-01).** This file is the audit of the first migration. Where it conflicts with `design/docs/workflow-requirements.md` or `PROMPT-2-canvas-and-home.md`, those win; the plan is `docs/redesign/PLAN.final.md`. Rows marked "Superseded" below say so.
+
 This is the only file the migration writes inside `docs/kine-system-design-handoff/`. Everything else in the folder is read-only.
 
 ## 1. Owner decisions (2026-11-28)
@@ -21,13 +23,13 @@ This is the only file the migration writes inside `docs/kine-system-design-hando
 | `home/ProjectList.tsx` (rename, trash, create form) | Sidebar Projects rows (`k-nav` + `k-nav__meta`) | Row menu (rename, trash), inline create form, take-over prompt: **no design exists** |
 | `canvas/ProjectScreen.tsx` | `canvas-app-view.html` (shell + Outline + canvas + inspector) | |
 | `canvas/RootCanvas.tsx` | `canvas-app-view.html` `k-canvas`; `CanvasSurface.md`, `CanvasToolbar.md`, `ZoomControl.md`, `Minimap.md` | Toolbar, zoom control, minimap don't exist yet |
-| `canvas/SceneCanvas.tsx` (separate scene shots canvas) | `k-node--shots` on the root canvas (`canvas-full-pipeline.html`) | **Conflict:** the reference puts Shots nodes on the root canvas. `canvas-and-nodes.md` describes a per-scene sub-canvas. The app uses the sub-canvas. Moving it is a data-flow change: not done (§6) |
+| `canvas/SceneCanvas.tsx` (separate scene shots canvas) | `k-node--shots` on the root canvas (`canvas-full-pipeline.html`) | **Conflict:** the reference puts Shots nodes on the root canvas. `canvas-and-nodes.md` describes a per-scene sub-canvas. Superseded by W22: Shots nodes move to the root canvas (redesign plan). |
 | `nodes/ScriptNode.tsx` + `script/ScriptEditor.tsx` | `k-node--script` | Editor and paste mode: no design for the editing state |
-| `nodes/ScenesNode.tsx` | `k-node--scenes` + `k-srow` | App approves the **list**; design approves **each scene** (R3). See §6 |
+| `nodes/ScenesNode.tsx` | `k-node--scenes` + `k-srow` | Superseded: per-scene approval is required (W19). |
 | `nodes/SheetNode.tsx`, `sheets/LookList.tsx`, `sheets/IdentityBadge.tsx` | `k-node--sheet`, `k-mini`, `k-well` | |
 | `sheets/SheetGenerateDialog.tsx`, `sheets/SubjectFieldsForm.tsx` | R7 "Generate with AI" side panel (text only in `canvas-nodes.md`) | **No reference HTML** for the panel |
 | `sheets/LockDialog.tsx`, `sheets/Dialog.tsx` | `k-dialog` + `k-scrim` (`Dialog.md`, `scene-approve-confirm.html`) | |
-| `nodes/StyleNode.tsx` | none | **No design exists** (the design has "Film look" inside the scene panel, no Style node) |
+| `nodes/StyleNode.tsx` | none | Not in the approved workflow (W1); remove. The design has "Film look" inside the scene panel. |
 | `nodes/ShotsNode.tsx`, `nodes/ShotCardNode.tsx`, `cards/GenerationCard.tsx` | `k-vcard`, `k-vstrip` (`canvas-node-spec.html`); `GenerationCard.md` | |
 | `cards/player-pool.ts` | H10 / video cap | Behavior kept |
 | `overlay/Overlay.tsx` | C12 detail overlay; `Inspector.md`, `TakeStrip.md` | **No reference HTML** for the overlay layout |
@@ -106,7 +108,7 @@ Each slice ends with fixture diffs (`shot.mjs` + `diff.mjs`, threshold 2), both 
 
 ## 6. Blocked by missing backend or data-flow changes
 
-The prompt forbids changing IPC, stores, persisted formats and business logic. These rows need that, so they are built as UI only (fixture), or not at all:
+Superseded by PROMPT-2: data-model, IPC and logic changes happen in planned tasks with a tested migration. The first migration was built under the older rule, so these rows were built as UI only (fixture), or not at all:
 
 - **H1–H17** (Home Studio): no `studio.*` commands, queries or events (unit H, PLAN Phase 3). UI is built against fixtures (D2).
 - **R1–R7**: the engine has list-level approval (`scenes.approve`), not per-scene approval. It has no scene-scoped Edit with Claude, no "Generate videos" that creates a Shots node from a scene, and no variant "Upload sheet" path.
@@ -166,15 +168,15 @@ Found while building Home A, the scene panel, the primitives and the canvas comp
 
 Found while wiring the live canvas, nodes and cards:
 
-- Edges: the engine stores none. They are derived from the pipeline in `canvas-nodes.md` (Idea → Script → Scenes and each Sheet; newest Scenes → each Shots). The Style node gets no edges (no design).
+- Edges: the engine stores none. They are derived from the pipeline in `canvas-nodes.md` (Idea → Script → Scenes and each Sheet; newest Scenes → each Shots). The Style node is removed (W1).
 - C3 conflict: `canvas-nodes.md` says an edge touching a selected node is active; `behavior-and-motion.md` (higher) says leaving. Leaving is built.
 - C4 marquee: drag on empty canvas now selects, and Space held pans. `bundle.css` has no React Flow selection style, so the marquee uses React Flow's default dotted box, not dashed `brand-mark`.
 - Ports: the visible `k-handle` is drawn by the node frame on the 22 px header line. React Flow handles are invisible anchors.
 - Initial `fitView` runs once on mount, so a node created later (e.g. a new sheet) can sit under the title bar until the next fit. This is existing behavior.
-- Script node: the paste/edit editor, version picker (`k-seg`), lock note and busy states have no design (kept, restyled). The Duplicate-as-new-version and Open buttons and the counts chips are not rendered (no feature or data).
-- Scenes node: list approval stays (§6); the row status shows "Has shots" / "No shots"; "Create videos" keeps its wording. Move down and Edit scene are text buttons (arrow-down and pencil have no key). Rows show S01 numbering.
-- Sheet node: the fields form sits above the image. The add-variant menu (Generate with AI / Upload) is not built; the live flow is a name field plus the dashed chip. "Generate" now reads "Generate with AI". Identity Pending, Registering and Failed have no design. lock-open (Unlock) has no key.
-- Shot cards: the badge words follow the design (Submitting, Unknown, Not generated, Generating, Downloading, Failed, Paused, Ready, Waiting); Cancelled and Lost keep the app words. The reference draws Ready grey, but `StatusBadge.md` says green (green used). The reference uses info for Unknown, `states-and-feedback.md` says alert (info used). Elapsed time keeps `00:42`. No reference avatars or quality label (no data). The shot editor under each card has no design. The root Shots node uses the default width, not 828 px (the per-scene canvas stays).
+- Script node: the paste/edit editor, version picker (`k-seg`), lock note and busy states have no design (kept, restyled). The Duplicate-as-new-version and Open buttons and the counts chips: required by W6; built in the redesign.
+- Scenes node: per-scene approval (W19); the row status shows "Has shots" / "No shots"; the button reads Generate videos (W20). Move down and Edit scene are text buttons (arrow-down and pencil have no key). Rows show S01 numbering.
+- Sheet node: the fields form sits above the image. The add-variant menu (Generate with AI / Upload): required by W12-W13; built in the redesign. The first-migration live flow is a name field plus the dashed chip. "Generate" now reads "Generate with AI". Identity Pending, Registering and Failed have no design. lock-open (Unlock) has no key.
+- Shot cards: the badge words follow the design (Submitting, Unknown, Not generated, Generating, Downloading, Failed, Paused, Ready, Waiting); Cancelled and Lost keep the app words. The reference draws Ready grey, but `StatusBadge.md` says green (green used). The reference uses info for Unknown, `states-and-feedback.md` says alert (info used). Elapsed time keeps `00:42`. Reference avatars and quality label: required (W2, W24). The shot editor under each card has no design. The root Shots node uses the default width, not 828 px (the per-scene canvas stays).
 - Toolbar (`canvas-app-view.html`): the last button is labelled Redo with a refresh glyph and there is no Undo. Zoom step size, outline landing position and minimap clamping are unspecified. Inspector buttons and the Assets/List switches are inert.
 
 Performance (`pnpm e2e:perf`, 500-node seed; budgets are warnings in 13 §10):
@@ -196,7 +198,7 @@ Conflicts in the handoff tooling (reported, not edited):
 - `components/TitleTab.md` says the project-tab close is an IconButton; the reference draws a bare 13px x. It is built as the bare glyph with `role="button"`, `tabIndex`, `aria-label` and Enter/Space handling, to keep the reference footprint.
 
 - `behavior-and-motion.md` M1 says chip hover is a 120 ms ease-out transition, but `bundle.css` gives `.k-chip` no transition. Fixing it would mean overriding `bundle.css`, so it is not done. `tests/behavior/M1-hover-transition.spec.ts` marks the chip case `test.fail` with this reason; the `k-btn` case passes.
-- C11 ("chained shot card shows a lock") vs the references: `canvas-full-pipeline.html` and `canvas-node-spec.html` draw no lock on a chained card. They show a clock "Waiting" badge and a link glyph between cards. The reference wins, so no lock is drawn. The owner should decide.
+- C11 ("chained shot card shows a lock") vs the references: `canvas-full-pipeline.html` and `canvas-node-spec.html` draw no lock on a chained card. They show a clock "Waiting" badge and a link glyph between cards. Decided by W23: waiting badge with a lock (the Lock icon key exists in SCREEN-MAP).
 - C7 asks for "no shadow" below 40% zoom, but `bundle.css` has no low-detail node class. Removing `--shadow-node` would need an inline override of `.k-node`, so the shadow stays.
 - `scene-approve-confirm.html` sets `width:460px` inline on `.k-dialog` (the class says 440). This is copied as the reference's own inline style through the shared Dialog's `width` prop.
 - Guard G10 (no colour literal in the renderer outside `fixtures/`) has no escape hatch. The poster shade `rgba(0,0,0,.28)` from the references is therefore fixture data and reaches components as a prop or `var(--poster-shade)`.

@@ -49,7 +49,7 @@ Report: `docs/verification/slice-1.md`. It passed after one fix wave (DL-47 plus
   - recovery of unknown submits.
 - **Media:** an ffmpeg proxy/poster queue with VP9 fallback (DL-31), and `app-media://` with Range support.
 - **UI (to be replaced by the redesign):**
-  - dark tokens (DL-38) and bundled Geist;
+  - dark tokens (DL-38, replaced by DL-48) and bundled Geist;
   - onboarding wizard, projects home and React Flow root canvas;
   - script editor and approve, scenes list, scene shots canvas;
   - shot card (badge, ticker, poster, 4-player hover pool) and take detail overlay.
@@ -104,18 +104,15 @@ Phase 2 is done when every unit is verified and merged, CI is green on mac and W
 
 ## 4. Impact of the redesign
 
-**Unaffected, and kept as is:**
-- `packages/schema`: contracts, events, snapshots, errors.
-- `packages/core`: the engine, LLM, providers, tracker, media, storage and every command and query.
-- Migrations, the host RPC and vault, packaging and CI.
+**Kept:** the host RPC and vault, packaging and CI, the store and the transport. Core commands, queries and migrations change where `workflow-requirements.md` requires (see `docs/redesign/ANALYSIS.md`).
 
-The renderer talks to them only through KineClient commands, queries and events, so a new UI can reuse them unchanged.
+The renderer talks to the engine only through KineClient commands, queries and events.
 
 **To be replaced or revised:**
 - **Renderer UI:** everything in `apps/desktop/src/renderer/` except the store and transport.
   - `ui/*` primitives: AppFrame, Badge, Button, EmptyState, Gallery, IconButton, Input, NavRow, Panel, SectionHeader, TextArea, Tooltip.
   - Styles: `styles/tokens.css` and `base.css`.
-  - Screens: `onboarding/*`, `home/*`, `canvas/{ProjectScreen,RootCanvas,SceneCanvas}.tsx`, `nodes/*` (Script, Scenes, Sheet, Style, Shots, ShotCard), `cards/GenerationCard.tsx`, `overlay/Overlay.tsx` and `sheets/*`.
+  - Screens: `onboarding/*`, `home/*`, `canvas/{ProjectScreen,RootCanvas,SceneCanvas}.tsx`, `nodes/*` (Script, Scenes, Sheet, Style, Shots, ShotCard; Style and ShotCard are removed or rebuilt, not restyled), `cards/GenerationCard.tsx`, `overlay/Overlay.tsx` and `sheets/*`.
   - Keep the store (`store/*`), `main.tsx` wiring and `project-stream`. Their rules still hold: field selectors and one-update-one-render (Q-1-106).
 - **Spec and decisions:**
   - `docs/spec/13-ui.md` (screens, §4 nodes, §14 visual design).

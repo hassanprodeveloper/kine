@@ -99,7 +99,7 @@ export type ProjectStyle = z.output<typeof ProjectStyleSchema>;
 export const StateReasonSchema = z.strictObject({ code: z.string(), message: z.string(), retryable: z.boolean() });
 export type StateReason = z.output<typeof StateReasonSchema>;
 
-/** `scene.autopilot_json`: `{stage, status, updatedAt}`. */
+/** `scene.autopilot_json`: unused and never written (W21, DL-50: nothing generates automatically). Kept because migrations are forward-only. */
 export const AutopilotSchema = z.strictObject({
   stage: z.enum(["split", "prompts", "drafts", "done"]),
   status: z.string(),
