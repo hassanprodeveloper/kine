@@ -1,7 +1,7 @@
 import { shallow } from 'zustand/shallow';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { applyFrame, createKineStore } from '../store';
-import { imageUrl, badgeFor, formatElapsed, latestAttemptId, posterAssetId, selectCardView, takesLabel, toneForAttempt, type CardNote, type CardView } from './GenerationCard';
+import { imageUrl, mediaUrl, setMediaResolver, badgeFor, formatElapsed, latestAttemptId, posterAssetId, selectCardView, takesLabel, toneForAttempt, type CardNote, type CardView } from './GenerationCard';
 
 const view = (over: Partial<CardView> = {}): CardView => ({
   projectId: 'p1', kind: 'shot_video', lookId: '', takeId: 't1', state: '', attemptId: 'a1', pauseReason: '', errorMessage: '', submittedAt: null,
@@ -138,6 +138,29 @@ describe('poster asset', () => {
     expect(posterAssetId(store.getState().entities['assets'], 'as1')).toBe('');
     expect(posterAssetId(undefined, 'as1')).toBe('');
     expect(posterAssetId(store.getState().entities['assets'], '')).toBe('');
+  });
+});
+
+describe('media resolver hook (S2-T11a, PLAN §3 rule 8)', () => {
+  afterEach(() => setMediaResolver(null));
+
+  it("without an override both URL paths are today's app-media:// URLs", () => {
+    expect(imageUrl('p1', 'a1')).toBe('app-media://p/p1/a1');
+    expect(mediaUrl('p1', 'a1', 'poster')).toBe('app-media://p/p1/a1?v=poster');
+    expect(mediaUrl('p1', 'a1', 'proxy')).toBe('app-media://p/p1/a1?v=proxy');
+  });
+
+  it("imageUrl and the poster mediaUrl return the override's URL; the proxy variant never does", () => {
+    setMediaResolver((_p, assetId, kind) => (assetId === 'a1' ? `data:${kind}` : null));
+    expect(imageUrl('p1', 'a1')).toBe('data:image');
+    expect(mediaUrl('p1', 'a1', 'poster')).toBe('data:poster');
+    expect(mediaUrl('p1', 'a1', 'proxy')).toBe('app-media://p/p1/a1?v=proxy');
+  });
+
+  it("an asset the override does not know keeps today's URL", () => {
+    setMediaResolver(() => null);
+    expect(imageUrl('p1', 'a2')).toBe('app-media://p/p1/a2');
+    expect(mediaUrl('p1', 'a2', 'poster')).toBe('app-media://p/p1/a2?v=poster');
   });
 });
 

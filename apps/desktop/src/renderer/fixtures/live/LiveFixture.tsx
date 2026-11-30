@@ -2,6 +2,7 @@
 import { lazy, Suspense, useLayoutEffect, useState } from 'react';
 import { kineStore, rightPanelFor } from '../../store';
 import { setOpeningViewport } from '../../canvas/live/flow';
+import { installMedia } from './media';
 import { LIVE_PROJECT_ID, LIVE_SEEDS } from './seed';
 import { createStubPort, type StubPort } from './stub-client';
 import { openingViewFor } from './view';
@@ -30,7 +31,14 @@ function install(name: string): boolean {
 export default function LiveFixture({ name }: { name: string }) {
   // Installed after the first render commits (the store must not change while App renders), before any paint.
   const [ok, setOk] = useState<boolean | null>(null);
-  useLayoutEffect(() => setOk(install(name)), [name]);
+  useLayoutEffect(() => {
+    // The seeded placeholder media are decoded and the resolver is installed before the screen mounts (PLAN §3 rule 8).
+    let live = true;
+    void installMedia(LIVE_SEEDS[name]?.media).then(() => live && setOk(install(name)));
+    return () => {
+      live = false;
+    };
+  }, [name]);
   if (ok === null) return null;
   if (!ok) {
     return (

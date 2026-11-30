@@ -1,6 +1,9 @@
 import { ProjectSnapshotResultSchema, SceneDetailResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
 import { createKineClient } from '@kine/schema/client';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { countAllApproved, ScenesNodeView, sortedScenes } from '../../nodes/ScenesNode';
 import { parseSnapshot, seedFromSnapshot } from '../../store/project-stream';
 import { rightPanelFor } from '../../store';
 import { LIVE_PROJECT_ID, LIVE_SEEDS } from './seed';
@@ -38,6 +41,38 @@ describe('scene-review seed (S2-T11a)', () => {
     expect(scene?.slugline).toBe('EXT. OPEN WATER - NIGHT');
     expect(seed.sceneDetails?.[scene!.id]).toMatchObject({ number: 5, approved: false, characterCount: 3 });
     expect(rightPanelFor(seed.selection ?? null)).toBe('scene');
+  });
+
+  it('every asset id the panel shows has a media entry (the five locked sheets, PLAN §3 rule 8)', () => {
+    const seed = LIVE_SEEDS['scene-review']!;
+    const d = seed.sceneDetails![seed.selection!.id]!;
+    const shown = [...d.characters, ...(d.location === null ? [] : [d.location]), ...d.props].map((u) => u.lookUsed?.lockedAssetId);
+    expect(shown).toHaveLength(5);
+    expect(new Set(shown).size).toBe(5);
+    for (const id of shown) expect(seed.media?.[id as string]).toMatchObject({ kind: 'sheet' });
+    expect(Object.keys(seed.media ?? {})).toHaveLength(5);
+  });
+
+  it('the live Scenes footer string for the seed (the `count` mask\'s replacement, U31)', () => {
+    const seed = LIVE_SEEDS['scene-review']!;
+    const entities = seedFromSnapshot(parseSnapshot(seed.snapshot));
+    const scenes = sortedScenes(entities['scenes']);
+    expect(scenes).toHaveLength(6);
+    const out = renderToStaticMarkup(
+      createElement(ScenesNodeView, {
+        state: 'ready',
+        stateReason: null,
+        approval: 'none',
+        scenes,
+        allApprovedCount: countAllApproved(scenes, entities['shots']),
+        busy: false,
+        error: null,
+        onRow: () => undefined,
+        onAdd: () => undefined,
+        onRetry: () => undefined,
+      }),
+    );
+    expect(out).toContain('6 scenes · 0 of 6 all approved');
   });
 
   it('the other seeds open no scene panel', () => {

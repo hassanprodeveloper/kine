@@ -249,9 +249,21 @@ export function StateBadge({ badge }: { badge: Pick<BadgeSpec, 'tone' | 'icon' |
   );
 }
 
-const mediaUrl = (projectId: string, assetId: string, variant: 'poster' | 'proxy'): string => `app-media://p/${projectId}/${assetId}?v=${variant}`;
+/**
+ * The media resolver hook (S2-T11a, PLAN §3 rule 8): the live fixture installs one, because headless Chromium cannot load
+ * `app-media://`. `imageUrl` and the poster variant of `mediaUrl` both consult it; `null` (or no hook) keeps today's URL.
+ * Only `R/fixtures/` calls the setter (a grep check in the S2-T11a acceptance); release builds never mount the fixture.
+ */
+export type MediaResolver = (projectId: string, assetId: string, kind: 'image' | 'poster') => string | null;
+let mediaResolver: MediaResolver | null = null;
+export function setMediaResolver(next: MediaResolver | null): void {
+  mediaResolver = next;
+}
+
+export const mediaUrl = (projectId: string, assetId: string, variant: 'poster' | 'proxy'): string =>
+  (variant === 'poster' ? mediaResolver?.(projectId, assetId, 'poster') : null) ?? `app-media://p/${projectId}/${assetId}?v=${variant}`;
 /** A sheet take is an image: no `?v=`, the engine picks the variant by kind (Q-1-92, Q-2-57). */
-export const imageUrl = (projectId: string, assetId: string): string => `app-media://p/${projectId}/${assetId}`;
+export const imageUrl = (projectId: string, assetId: string): string => mediaResolver?.(projectId, assetId, 'image') ?? `app-media://p/${projectId}/${assetId}`;
 
 export interface GenerationCardProps {
   cardId: string;

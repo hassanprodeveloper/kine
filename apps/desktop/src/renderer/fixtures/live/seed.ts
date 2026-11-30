@@ -5,6 +5,7 @@ import type { ProjectSnapshot, SceneDetailResult, ScriptVersionEntry } from '@ki
 import { POS, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
 import { SCENE_REVIEW, type SceneAssetData } from '../scene-data';
 import type { Selection } from '../../store';
+import type { SeedMedia } from './media';
 
 export interface LiveSeed {
   snapshot: ProjectSnapshot;
@@ -14,6 +15,8 @@ export interface LiveSeed {
   selection?: Selection;
   /** The `scene.detail` answers by scene id (S2-T11a): the Scenes rows and the scene panel read them. */
   sceneDetails?: Record<string, SceneDetailResult>;
+  /** Placeholder media by asset id (PLAN §3 rule 8): the live fixture serves these instead of `app-media://`. */
+  media?: SeedMedia;
 }
 
 const T = 1_700_000_000_000;
@@ -191,8 +194,24 @@ const pipelineSeed = (selection?: Selection, review?: { index: number }): LiveSe
     'The Last Ferry',
     review === undefined ? undefined : { index: review.index, slugline: SCENE_REVIEW.slugline, summary: SCENE_REVIEW.summary },
   );
-  return { snapshot, scriptVersions, sceneDetails: sceneDetails(snapshot, review), ...(selection !== undefined ? { selection } : {}) };
+  const details = sceneDetails(snapshot, review);
+  const media = review === undefined ? undefined : reviewMedia(details[snapshot.scenes[review.index]!.id]!);
+  return { snapshot, scriptVersions, sceneDetails: details, ...(media !== undefined ? { media } : {}), ...(selection !== undefined ? { selection } : {}) };
 };
+
+/**
+ * The placeholder of every locked sheet the scene-review panel shows (five: three characters, the location, one prop),
+ * by the asset id its look uses, from the reference placeholders (scene-data.ts). PLAN §3 rule 8.
+ */
+function reviewMedia(detail: SceneDetailResult): SeedMedia {
+  const looks = [...detail.characters.map((c) => c.lookUsed), detail.location?.lookUsed ?? null, ...detail.props.map((p) => p.lookUsed)];
+  const images = [...SCENE_REVIEW.characters, ...SCENE_REVIEW.locationAndProps].map((a) => a.image);
+  const media: SeedMedia = {};
+  looks.forEach((look, n) => {
+    if (look?.lockedAssetId != null) media[look.lockedAssetId] = { kind: 'sheet', image: images[n]! };
+  });
+  return media;
+}
 
 /** Seeds by fixture name; the scene seed puts the scene-review scene (S05) into the Scenes node and selects it. */
 export const LIVE_SEEDS: Record<string, LiveSeed> = {
