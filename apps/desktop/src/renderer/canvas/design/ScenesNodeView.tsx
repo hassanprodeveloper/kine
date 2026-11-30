@@ -16,6 +16,8 @@ export interface SceneRowSpec {
   status: BadgeSpec | 'generate';
   /** The row has a Shots node and so an out port. */
   port: boolean;
+  /** The scene whose panel is open: `k-srow--selected` (reference S05). */
+  selected?: boolean;
 }
 
 export interface ScenesNodeViewProps extends NodeViewProps {
@@ -44,7 +46,7 @@ interface SceneRowProps {
 /** One `k-srow` of the Scenes node. */
 export function SceneRow({ row: r, generateLabel = 'Generate videos', onRow, onGenerateVideos }: SceneRowProps) {
   return (
-    <div className="k-srow" data-scene={r.id} onClick={() => onRow?.(r.id)}>
+    <div className={r.selected === true ? 'k-srow k-srow--selected' : 'k-srow'} data-scene={r.id} onClick={() => onRow?.(r.id)}>
       <span className="k-srow__no">{r.no}</span>
       <div className="k-srow__main">
         <div className="k-srow__title">{r.title}</div>

@@ -5,6 +5,7 @@ import type { SceneDetailResult, SceneSubjectUse } from '@kine/schema';
 import { imageUrl } from '../cards/GenerationCard';
 import { getKine } from '../kine';
 import { select, useKine } from '../store';
+import { previewRuns } from '../nodes/script/preview';
 import { ScenePanel, type SceneAsset, type SceneTextRun } from './design/ScenePanel';
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
@@ -58,11 +59,9 @@ function asset(projectId: string, subject: SceneSubjectUse, sub: string): SceneA
     sub,
     look: look?.name ?? '',
     locked: locked !== null,
-    // `app-media://` serves only ready assets; a look with no locked sheet draws the empty thumbnail frame.
+    // `app-media://` serves only ready assets; a look with no locked sheet draws the bare thumbnail frame (nothing sized, U-list).
     image:
-      locked === null ? (
-        <div style={{ height: 84 }} />
-      ) : (
+      locked === null ? null : (
         <img src={imageUrl(projectId, locked)} alt="" width={150} style={{ display: 'block', width: 150, height: 'auto' }} />
       ),
   };
@@ -91,7 +90,8 @@ export function sceneHeading(d: SceneDetailResult): string {
 
 export function ScenePanelBody({ detail, projectId }: { detail: SceneDetailResult; projectId: string }) {
   const [draft, setDraft] = useState('');
-  const sceneText = useMemo<SceneTextRun[]>(() => [{ text: detail.text ?? '' }], [detail.text]);
+  // A-18 extended to the scene panel: upper-case lines (slugline, cues) are bold runs, as the reference `k-doc` draws them.
+  const sceneText = useMemo<SceneTextRun[]>(() => previewRuns(detail.text ?? '').map((r) => ({ text: r.text, ...(r.strong === true ? { bold: true } : {}) })), [detail.text]);
   return (
     <ScenePanel
       heading={sceneHeading(detail)}

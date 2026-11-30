@@ -89,6 +89,7 @@ interface RowsProps {
 }
 
 function LiveRow({ scene, index, onRow, onCreateVideos }: { scene: SceneRowData; index: number } & Omit<RowsProps, 'scenes'>) {
+  const selected = useKine((s) => s.ui.selection?.kind === 'scene' && s.ui.selection.id === scene.id);
   const detail = useSceneDetail(scene.id);
   const shotsNodeId = detail === null ? scene.shots_node_id : detail.shotsNodeId;
   const spec: SceneRowSpec = {
@@ -98,6 +99,7 @@ function LiveRow({ scene, index, onRow, onCreateVideos }: { scene: SceneRowData;
     meta: rowMeta(detail, scene),
     status: rowStatus(detail?.status ?? null, scene, shotsNodeId),
     port: shotsNodeId !== null,
+    selected,
   };
   return <SceneRow row={spec} generateLabel="Create videos" onRow={onRow} {...(onCreateVideos !== undefined ? { onGenerateVideos: onCreateVideos } : {})} />;
 }

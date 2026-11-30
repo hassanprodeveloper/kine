@@ -90,3 +90,13 @@ describe('scene detail key', () => {
     expect(sceneDetailKey(e({ takes: { t: {} } }), 'a')).not.toBe(base);
   });
 });
+
+describe('scene text (A-18 extended to the scene panel)', () => {
+  it('bolds the slugline and character cue lines as <b> runs, leaves action lines plain', () => {
+    const out = html(detail({ text: 'EXT. OPEN WATER - NIGHT\n\nThe engine coughs.\n\nMARA\nWe are late.' }));
+    expect(out).toContain('<b>EXT. OPEN WATER - NIGHT</b>');
+    expect(out).toContain('<b>MARA</b>');
+    expect(out).not.toContain('<b>The engine coughs.');
+    expect(out).not.toContain('<b>We are late.');
+  });
+});
