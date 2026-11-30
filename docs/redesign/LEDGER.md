@@ -45,7 +45,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T07 | done | B2 | V2 PASS | 33d598e, 7a229b8 | 2 |
 | S2-T08 | done | B1 | V1 PASS | 2ff2f35 | 1 |
 | S2-T09 | done | B2 | V2 PASS | ac34305, f4fecfe | 2 |
-| S2-T11a | rebuilding (cff620b unreachable on this machine; fresh builder B2) | B2 | | | 1 |
+| S2-T11a | attempt 1 FAIL (3 builder fixes + plan gaps); fix builder and amendment 5 planner running | B2 | V1 FAIL | c8fb34c | 1 |
 | S2-T10c | done | B1 | V1 PASS | 1b0cbd7 | 1 |
 | S2-T10d | done | B1 | V1 PASS | 8a11994 | 1 |
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
@@ -146,3 +146,5 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 Owner paused a third time. The S2-T11a verifier was stopped before its live region runs; this does not count as an attempt.
 - 2026-11-29 Owner handed development over to an Antigravity agent. Handover prompt: `docs/redesign/HANDOVER.md`. This orchestrator stops here.
 - 2026-11-30 New orchestrator resumed on `/Users/hassanprodeveloper/Projects/kine` (tip `51c36b4`, which contains `5f459ed` plus 9 agent-setup docs commits). The S2-T11a commit `cff620b` and its worktree exist only on the previous machine (not in this repo, not on origin). Ruling: rebuild S2-T11a from its row with a fresh builder; attempt 1 had no verdict, so this is still attempt 1. The previous builder's findings (HANDOVER §2) are passed to the new builder as context.
+- 2026-11-30 Speed: 5 kine-researchers gathered S5-T16..T20 provider facts into scratchpad fact files (BytePlus, Kling, OpenAI, Gemini, MiniMax). Flags for S5: Kling limits differ from spec 05 (image size, prompt length, `element_description`, model ID naming); MiniMax `prompt_expansion_mode` default `balanced` vs spec `disabled`; Gemini image guide documents only `/v1beta/interactions` while spec uses `generateContent` (ruling needed at S5-T19); OpenAI guide vs API reference disagree on 2.6 quality levels.
+- 2026-11-30 S2-T11a attempt 1 (`c8fb34c`) FAIL: builder defects (no `k-srow--selected`, row-press test missing (2 surviving mutants), plain instead of bold sluglines/cues) and plan gaps (Scenes long-list height, Shots cards unseeded, Edit-with-Claude has no box, U29 not in §8.1, `app-media://` thumbnails in fixtures, k-tree/k-minimap baseline > 2 %). Fix builder and a Build amendment 5 planner run in parallel; the out-of-list files were judged justified.
