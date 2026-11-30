@@ -1,5 +1,6 @@
 import { ProviderTestKeyPayloadSchema, ProviderTestKeyResultSchema } from '@kine/schema';
 import { kineError } from '../../errors';
+import { discoverKeyTests } from '../../providers/key-tests';
 import { BYTEPLUS_PROVIDER } from '../../providers/byteplus/errors';
 import { defineCommand, type HandlerCtx } from '../define';
 import type { CredentialsRepo } from '../../app/credentials';
@@ -14,14 +15,17 @@ export const command = defineCommand({
   async handle(ctx, p) {
     const { engine } = ctx;
     const scope = { scope: 'provider' as const, provider: p.provider, at: ctx.now };
-    if (p.provider !== BYTEPLUS_PROVIDER) throw kineError('invalid_request', `Unknown provider "${p.provider}"`, scope);
+    const keyTest = discoverKeyTests().get(p.provider);
+    if (keyTest === undefined) throw kineError('invalid_request', `Unknown provider "${p.provider}"`, scope);
     const repo = engine.get('credentials');
-    if (p.kind === 'access_key') return testAccessKey(ctx, repo, scope);
+    // The AK/SK asset-library test is BytePlus-only (Q-2-53).
+    if (p.kind === 'access_key') {
+      if (p.provider !== BYTEPLUS_PROVIDER) throw kineError('invalid_request', `Unknown provider "${p.provider}"`, scope);
+      return testAccessKey(ctx, repo, scope);
+    }
     if (repo.get(p.provider, 'api_key') === null) throw kineError('auth_invalid', 'No API key is saved for this provider', scope);
 
-    const client = engine.get('byteplus');
-    client.clearKeyCache(); // the saved key may have been replaced since the client cached it
-    const result = await client.testKey();
+    const result = await keyTest(engine);
     switch (result) {
       case 'no_key':
         throw kineError('auth_invalid', 'No API key is saved for this provider', scope);

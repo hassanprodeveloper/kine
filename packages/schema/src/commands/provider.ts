@@ -25,6 +25,14 @@ export const ProviderTestKeyResultSchema = z.strictObject({
   reason: z.enum(["auth_invalid", "permission_denied"]).optional(),
 });
 
+/** S6-T04: tests the pasted key before saving it; saved only when `valid` or `quota`. The key is in the payload only. */
+export const ProviderTestAndSavePayloadSchema = z.strictObject({ provider: z.string().min(1), value: z.string().min(1) });
+export const ProviderTestAndSaveResultSchema = z.strictObject({
+  status: z.enum(["valid", "quota"]),
+  last4: z.string().nullable(),
+  testedAt: z.number(),
+});
+
 export const ProviderRemoveKeyPayloadSchema = z.strictObject({ provider: z.string().min(1), kind: SecretKindSchema });
 export const ProviderRemoveKeyResultSchema = z.strictObject({});
 
@@ -38,6 +46,10 @@ declare module "./map" {
       payload: z.input<typeof ProviderTestKeyPayloadSchema>;
       result: z.output<typeof ProviderTestKeyResultSchema>;
     };
+    "provider.testAndSave": {
+      payload: z.input<typeof ProviderTestAndSavePayloadSchema>;
+      result: z.output<typeof ProviderTestAndSaveResultSchema>;
+    };
     "provider.removeKey": {
       payload: z.input<typeof ProviderRemoveKeyPayloadSchema>;
       result: z.output<typeof ProviderRemoveKeyResultSchema>;
@@ -48,5 +60,6 @@ declare module "./map" {
 defineCommandSchemas({
   "provider.saveKey": { payload: ProviderSaveKeyPayloadSchema, result: ProviderSaveKeyResultSchema },
   "provider.testKey": { payload: ProviderTestKeyPayloadSchema, result: ProviderTestKeyResultSchema },
+  "provider.testAndSave": { payload: ProviderTestAndSavePayloadSchema, result: ProviderTestAndSaveResultSchema },
   "provider.removeKey": { payload: ProviderRemoveKeyPayloadSchema, result: ProviderRemoveKeyResultSchema },
 });
