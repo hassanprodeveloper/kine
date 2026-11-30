@@ -36,7 +36,6 @@ export const command = defineCommand({
     const status = result; // 'valid' | 'quota'
     const { last4 } = await engine.get('secretVault').save(p.provider, 'api_key', p.value);
     discoverAfterSaves().get(p.provider)?.(engine); // only after the save succeeded
-    discoverAfterSaves().get(p.provider)?.(engine); // only after the save succeeded
     const repo = engine.get('credentials');
     const events = engine.get('appEvents');
     events.transaction(

@@ -101,7 +101,8 @@ describe('provider.list query', () => {
     const SENTINEL = 'sk-sentinel-key-do-not-leak-0000';
     const services: Record<string, unknown> = {
       catalog,
-      credentials: { list: () => [{ provider: 'byteplus', kind: 'api_key', last4: '0000', status: 'valid', testedAt: 7 }] },
+      // the stub's rows carry the key as an extra field: a row spread into the output would leak it
+      credentials: { list: () => [{ provider: 'byteplus', kind: 'api_key', last4: '0000', status: 'valid', testedAt: 7, ciphertext: SENTINEL, value: SENTINEL }] },
       projects: { current: (id: string) => (id === 'p1' ? { db: { sqlite: open[0]!.sqlite } } : id === 'p2' ? { db: { sqlite: open[1]!.sqlite } } : undefined) },
       appDb: { orm: { select: () => ({ from: () => ({ all: () => [{ id: 'p1' }, { id: 'p2' }, { id: 'p3-closed' }] }) }) } },
     };

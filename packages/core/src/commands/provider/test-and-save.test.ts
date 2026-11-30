@@ -82,6 +82,56 @@ const untouched = () => {
   expect(seen).toEqual([]);
 };
 
+describe('provider.testAndSave afterSave hook', () => {
+  function spied(saveImpl?: () => Promise<{ last4: string | null }>) {
+    const order: string[] = [];
+    const real = createBytePlusClient({ secrets: { get: async () => OLD }, dispatcher: agent });
+    const client = { ...real, clearKeyCache: () => void order.push('clear') };
+    const services = {
+      byteplus: client,
+      credentials: repo,
+      appEvents: log,
+      appDb: db,
+      secretVault: { save: async () => (order.push('save'), saveImpl ? saveImpl() : { last4: 'ABCD' }) },
+    };
+    const engine = { get: (k: string) => (services as Record<string, unknown>)[k] } as unknown as EngineContext;
+    return { order, handle: () => Promise.resolve(command.handle({ ...ctx(), engine }, { provider: 'byteplus', value: KEY })) };
+  }
+
+  it('on success the client key cache is cleared exactly once, after the save', async () => {
+    const s = spied();
+    models().reply(200, { data: [] });
+    await s.handle();
+    expect(s.order).toEqual(['save', 'clear']);
+  });
+
+  it('quota also saves, then clears once', async () => {
+    const s = spied();
+    models().reply(403, { error: { code: 'AccountOverdueError', message: 'm' } });
+    await s.handle();
+    expect(s.order).toEqual(['save', 'clear']);
+  });
+
+  it.each([
+    ['invalid', () => models().reply(401, { error: { code: 'AuthenticationError', message: 'm' } })],
+    ['forbidden', () => models().reply(403, { error: { code: 'AccessDenied', message: 'm' } })],
+    ['rate_limited', () => models().reply(429, {})],
+    ['unreachable', () => models().replyWithError(new errors.ConnectTimeoutError())],
+  ])('%s: nothing is saved and the cache is not cleared', async (_n, arm) => {
+    const s = spied();
+    arm();
+    await expect(s.handle()).rejects.toBeDefined();
+    expect(s.order).toEqual([]);
+  });
+
+  it('a failing vault save does not clear the cache', async () => {
+    const s = spied(() => Promise.reject(new Error('vault unavailable')));
+    models().reply(200, { data: [] });
+    await expect(s.handle()).rejects.toThrow('vault unavailable');
+    expect(s.order).toEqual(['save']);
+  });
+});
+
 describe('provider.testAndSave client key cache', () => {
   it('after a valid save, the next client request sends the new key, not the cached old one', async () => {
     let stored = OLD; // what the vault store would return

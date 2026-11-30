@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildKeyTests, discoverKeyTests, type KeyTest } from './key-tests';
+import { buildAfterSaves, buildKeyTests, discoverAfterSaves, discoverKeyTests, type KeyTest } from './key-tests';
 import { providerName } from './names';
 
 const fake: KeyTest = async () => 'valid';
@@ -18,6 +18,23 @@ describe('buildKeyTests (pure, takes the glob map)', () => {
       './google/nested/key-test.ts': { keyTest: fake },
     });
     expect(m.size).toBe(0);
+  });
+});
+
+describe('buildAfterSaves', () => {
+  const hook = () => undefined;
+  it('keys each exported afterSave by its provider folder; ignores other files and files without it', () => {
+    const m = buildAfterSaves({
+      './byteplus/key-test.ts': { keyTest: fake, afterSave: hook },
+      './kling/key-test.ts': { keyTest: fake },
+      './openai/models.ts': { afterSave: hook },
+      './google/nested/key-test.ts': { afterSave: hook },
+    });
+    expect([...m.keys()]).toEqual(['byteplus']);
+    expect(m.get('byteplus')).toBe(hook);
+  });
+  it('the real discovery has the BytePlus hook', () => {
+    expect([...discoverAfterSaves().keys()]).toEqual(['byteplus']);
   });
 });
 
