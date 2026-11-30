@@ -130,7 +130,9 @@ So those regions are cut into measured **parts**, each gated or excepted by name
   <region> <h>` (the summed reference heights of those parts); the size check of that region (`regions.sh -l` for a full
   region, the hidden-line width and height check of `--live`) compares against the reference size minus `<h>`, so the
   missing 36 px "58 more scenes" row is no `size mismatch` and no `framing mismatch` on `canvas-app-view`'s hidden
-  Scenes line. A region that has parts is gated whole only when none of its parts is `not-rendered` or excepted;
+  Scenes line. A part below a `not-rendered` part of its region sits that much higher live (the footer, 36 px): its framing
+  check compares `dy` plus the summed heights of the not-rendered parts above it, so it is no `framing mismatch`; the
+  printed `dy` stays raw and `regions.sh -l` crops at the live box. A region that has parts is gated whole only when none of its parts is `not-rendered` or excepted;
   otherwise its whole percent is recorded and its parts carry the gate.
 - `--live` also exits 1 if an `img` inside a measured region (or part) is not `complete` with `naturalWidth > 0`: the live
   fixture decodes its seeded media before mounting, so an unloaded image would have an undefined box.

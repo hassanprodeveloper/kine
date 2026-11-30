@@ -485,7 +485,7 @@ export async function measureLive(screen, { port = Number(process.env['FIXTURE_P
     const refOver = framed ? viewFile.over.map((o) => o.box) : [];
     // Heights of the not-rendered parts, per region (rule 8): the size checks compare against the reference size minus them.
     const shrink = new Map();
-    const measureOne = (r, el, { inPane = true, shrinkH = 0 } = {}) => {
+    const measureOne = (r, el, { inPane = true, shrinkH = 0, shiftY = 0 } = {}) => {
       if (!inPane) {
         const [x, y, w, h] = el.box;
         lines.push(`${r.name} ${x} ${y} ${w} ${h} ${x - r.box[0]} ${y - r.box[1]}`);
@@ -498,12 +498,21 @@ export async function measureLive(screen, { port = Number(process.env['FIXTURE_P
         lines.push(`${r.name} ${x} ${y} ${w} ${h} ${x - r.box[0]} ${y - r.box[1]}${isOffScreen ? ' off' : ''}`);
         return;
       }
-      const out = classifyFramed(r.box, el.box, size, viewFile.pane, refOver, live.pane, live.over, shrinkH);
+      const out = classifyFramed(r.box, el.box, size, viewFile.pane, refOver, live.pane, live.over, shrinkH, shiftY);
       lines.push(`${r.name} ${out.text}`);
       if (out.off) off.push(r.name);
       if (out.framing) framing.push(r.name);
       if (out.hidden) hidden.push(r.name);
     };
+    // Reference boxes of the not-rendered parts, per region: a part below one sits that much higher live, which is not a framing
+    // mismatch (rule 8: the same subtraction as the size checks, applied to the offset; `shiftY` of `classifyFramed`).
+    const missing = new Map();
+    for (const cls of partClasses) {
+      const { region } = PART_SELECTORS[cls];
+      const n = live.classes[cls].length;
+      for (const r of refs.filter((q) => q.cls === cls && q.index >= n)) missing.set(region, [...(missing.get(region) ?? []), r.box]);
+    }
+    const shiftFor = (region, box) => (missing.get(region) ?? []).filter((m) => m[1] < box[1]).reduce((a, m) => a + m[3], 0);
     for (const cls of partClasses) {
       const { region, inPane } = PART_SELECTORS[cls];
       const els = live.classes[cls];
@@ -518,7 +527,7 @@ export async function measureLive(screen, { port = Number(process.env['FIXTURE_P
           shrink.set(region, (shrink.get(region) ?? 0) + r.box[3]);
           continue;
         }
-        measureOne(r, el, { inPane });
+        measureOne(r, el, { inPane, shiftY: shiftFor(region, r.box) });
       }
     }
     for (const cls of classes) {
@@ -572,9 +581,10 @@ function overlap(a, b) {
 /**
  * §3 rule 7 on a framed screen. `R` reference box, `L` raw live box, `P` reference pane, `refOver` reference over boxes,
  * `livePane` / `liveOver` from the live page. `shrinkH` is the summed height of the region's `not-rendered` parts (rule 8),
- * subtracted from the reference height in the hidden size check. Returns the line text (after the name) and the flags.
+ * subtracted from the reference height in the hidden size check. `shiftY` is the summed height of the not-rendered parts above
+ * this part in its region: it sits that much higher live, so the framing check compares `dy + shiftY` (the printed `dy` stays raw). Returns the line text (after the name) and the flags.
  */
-export function classifyFramed(R, L, size, P, refOver, livePane, liveOver, shrinkH = 0) {
+export function classifyFramed(R, L, size, P, refOver, livePane, liveOver, shrinkH = 0, shiftY = 0) {
   const [vw, vh] = size;
   const cl = clip(L, vw, vh);
   const dx = cl ? cl[0] - R[0] : 0;
@@ -583,7 +593,7 @@ export function classifyFramed(R, L, size, P, refOver, livePane, liveOver, shrin
   const vref = overlap(R, P);
   const full = !!vref && vref.every((v, i) => v === R[i]) && !refOver.some((o) => overlap(R, o));
   // |dx| or |dy| over 1 px, or an empty clip(L), fails the region with `framing mismatch`.
-  let framing = !cl || Math.abs(dx) > 1 || Math.abs(dy) > 1;
+  let framing = !cl || Math.abs(dx) > 1 || Math.abs(dy + shiftY) > 1;
   const nums = `${box.join(' ')} ${dx} ${dy}`;
   if (!vref) {
     // Hidden: the reference shows nothing of the node. Any part of the live box inside the live pane is a framing mismatch,

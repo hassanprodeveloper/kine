@@ -1033,6 +1033,34 @@ test('classifyFramed: the hidden size check subtracts the heights of the not-ren
   assert.equal(classifyFramed(R, [-204, -106, 360, 411], size, P, over, P, over, 36).framing, false);
 });
 
+test('classifyFramed: a part below a not-rendered part sits higher by its height and is not a framing mismatch (shiftY)', () => {
+  const size = [1440, 1640];
+  const P = [240, 44, 1200, 1596];
+  const R = [300, 464, 360, 49];
+  const high = [300, 428, 360, 49];
+  const ok = classifyFramed(R, high, size, P, [], P, [], 0, 36);
+  assert.equal(ok.framing, false);
+  assert.equal(ok.text, '300 428 360 49 0 -36', 'the printed dy stays raw so regions.sh crops at the live box');
+  // Without the shift, with a wrong shift (2 px off), and for a part that did not move, it is a framing mismatch.
+  assert.equal(classifyFramed(R, high, size, P, [], P, []).framing, true);
+  assert.equal(classifyFramed(R, high, size, P, [], P, [], 0, 34).framing, true);
+  assert.equal(classifyFramed(R, R, size, P, [], P, [], 0, 36).framing, true);
+});
+
+test('--live parts: the footer below a not-rendered row is not a framing mismatch on a framed screen', async () => {
+  await startLive();
+  const { lines, framing, errors } = await live('scene-review', async (page) => {
+    await page.evaluate(() => {
+      [...document.querySelectorAll('.k-node--scenes .k-srow')].slice(6).forEach((r) => r.remove());
+    });
+  });
+  assert.deepEqual(errors, []);
+  assert.ok(lines.includes('scenes-row.6 not-rendered'), lines.join('\n'));
+  const foot = lines.find((l) => l.startsWith('scenes-foot.0 '));
+  assert.ok(foot && !foot.endsWith('framing') && / -36( |$)/.test(foot), foot);
+  assert.ok(!framing.includes('scenes-foot.0'));
+});
+
 // ---- regions.sh: shrink, parts at the live box, -k ----
 
 test('regions.sh -l: a region with a shrink line is size-checked against the reference height minus it, and cropped at the reference size', () => {
