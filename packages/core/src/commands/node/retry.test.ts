@@ -168,9 +168,10 @@ describe('node.retry preflight errors', () => {
 });
 
 describe('node-work discovery', () => {
-  it('finds the scenes starter by convention; duplicates are rejected', () => {
+  it('finds the scenes and shots starters by convention; duplicates are rejected', () => {
     expect(discoverNodeWork().get('scenes')?.type).toBe('scenes');
-    expect(discoverNodeWork().get('shots')).toBeUndefined();
+    expect(discoverNodeWork().get('shots')?.type).toBe('shots');
+    expect(discoverNodeWork().get('sheet')).toBeUndefined();
     const w = { type: 't', prepare: () => () => Promise.resolve() };
     expect(() => buildNodeWorkRegistry({ './a.ts': { starter: w }, './b.ts': { starter: w } })).toThrow(/duplicate/);
   });

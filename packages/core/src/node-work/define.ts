@@ -1,5 +1,6 @@
 // Per-node-type work starters (Q-1-111): `node.retry` and the approval triggers start a node's work through
 // `core/node-work/<type>.ts`, found by convention (DL-22; see registry.ts). A starter exports `starter = defineNodeWork({...})`.
+import type { Catalog } from '../catalog';
 import type { StepRunner } from '../llm/runner';
 import type { OpenProject } from '../project/service';
 
@@ -7,6 +8,8 @@ export interface NodeWorkEnv {
   project: OpenProject;
   runner: Pick<StepRunner, 'runStep' | 'runChunks'>;
   node: { id: string; type: string; idemKey: string };
+  /** Video models for the shot split's duration limit (A-15). Absent where no starter needs them. */
+  models?(): { catalog: Pick<Catalog, 'get' | 'models'>; appDefaultVideoModel: string | null };
   now(): number;
   commandId?: string;
   clientId?: string;

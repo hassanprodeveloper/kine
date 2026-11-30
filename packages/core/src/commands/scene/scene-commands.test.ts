@@ -298,7 +298,7 @@ describe('scene commands', () => {
       expect(code(await r.call('scene.generateVideos', { sceneId: ulid() }))).toBe('invalid_request');
     });
 
-    it('creates the Shots node ready and linked, starts no work, and answers created: false on a repeat', async () => {
+    it('creates the Shots node preparing and linked, starts no job (no LLM runner here), and answers created: false on a repeat', async () => {
       const r = await boot();
       const { ids } = seed(r, 2);
       await r.ok('scene.approve', { sceneId: ids[1] });
@@ -306,7 +306,7 @@ describe('scene commands', () => {
       const a = await r.ok<{ shotsNodeId: string; created: boolean }>('scene.generateVideos', { sceneId: ids[1] });
       expect(a.created).toBe(true);
       expect(rows(r, "SELECT * FROM node WHERE type = 'shots'")).toEqual([
-        expect.objectContaining({ id: a.shotsNodeId, canvas: 'root', ref_id: ids[1], idem_key: `shots:${ids[1]}`, state: 'ready', approval: 'none' }),
+        expect.objectContaining({ id: a.shotsNodeId, canvas: 'root', ref_id: ids[1], idem_key: `shots:${ids[1]}`, state: 'preparing', approval: 'none' }),
       ]);
       expect(rows(r, 'SELECT shots_node_id FROM scene WHERE id = ?', ids[1])[0]).toEqual({ shots_node_id: a.shotsNodeId });
       const events = eventTypes(r).length;

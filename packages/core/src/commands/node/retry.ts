@@ -33,6 +33,7 @@ export const command = defineCommand({
       project: open,
       runner: ctx.engine.get('llmRunner'),
       node: { id: node.id, type: node.type, idemKey: node.idemKey },
+      models: () => ({ catalog: ctx.engine.get('catalog'), appDefaultVideoModel: ctx.engine.get('settings').get('defaults').videoModel }),
       now: () => ctx.engine.now(),
       ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
       clientId: ctx.client.id,
