@@ -10,7 +10,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | Preflight | done | handoff drop committed `9cee78e` |
 | A Analysis | done | `docs/redesign/ANALYSIS.md` |
 | B Plan loop | done (approved in cycle 5) | `docs/redesign/PLAN.final.md` |
-| C Implementation S1–S7 | S1 PASS; S2 all tasks done, slice verification running; S3 all tasks done, slice close pending (lean workflow from 2026-12-01, DL-65) | |
+| C Implementation S1–S7 | S1 PASS; S2 PASS (owner sign-off pending); S3 PASS; next S4 (lean workflow, DL-65) | `verification/S2.md`, `verification/S3.md` |
 | Report | pending | `docs/redesign/REPORT.md` |
 
 ## Baseline
