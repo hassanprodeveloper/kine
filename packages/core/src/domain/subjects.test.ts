@@ -8,7 +8,7 @@ import { openSqlite, type SqliteDb } from '../db/sqlite';
 import type { EmitInput } from '../events/log';
 import type { ProjectTx } from '../project/hooks';
 import { sheetNodePos } from './layout';
-import { createLook, createSubjectWithDefaultLook, linkSceneSubjects, lookUse, lookUsage, subjectUsage, userFields } from './subjects';
+import { createLook, createSubjectWithDefaultLook, linkSceneSubjects, lookUse, subjectUsage, userFields } from './subjects';
 
 let dir: string;
 let db: SqliteDb;
@@ -101,11 +101,11 @@ describe('linkSceneSubjects and usage', () => {
     expect(linkSceneSubjects(tx, ctx(), { sceneId: 'sc', subjectIds: [s.subjectId] })).toBe(0);
     expect(db.prepare('SELECT COUNT(*) AS c FROM scene_subject').get()).toEqual({ c: 1 });
     expect(subjectUsage(tx, s.subjectId)).toBe(0);
-    expect(lookUsage(tx, s.lookId)).toBe(0);
+    expect(lookUse(tx, s.lookId)).toEqual({ shots: 0, scenes: 0 });
     db.prepare('INSERT INTO shot_look (shot_id,subject_id,look_id) VALUES (?,?,?)').run('h1', s.subjectId, s.lookId);
     db.prepare('INSERT INTO shot_look (shot_id,subject_id,look_id) VALUES (?,?,?)').run('h2', s.subjectId, s.lookId);
     expect(subjectUsage(tx, s.subjectId)).toBe(2);
-    expect(lookUsage(tx, s.lookId)).toBe(2);
+    expect(lookUse(tx, s.lookId)).toEqual({ shots: 2, scenes: 0 });
   });
   it('lookUse counts shot_look rows and approved scenes that froze the look; unapproved or other-look links do not count', () => {
     const s = createSubjectWithDefaultLook(tx, ctx(), { kind: 'character', name: 'Ali', fields: fields() });
@@ -119,7 +119,6 @@ describe('linkSceneSubjects and usage', () => {
     link.run('c', s.subjectId, s.lookId);
     expect(lookUse(tx, s.lookId)).toEqual({ shots: 1, scenes: 1 });
     expect(lookUse(tx, other.lookId)).toEqual({ shots: 0, scenes: 1 });
-    expect(lookUsage(tx, s.lookId)).toBe(2);
   });
   it('refuses to link subjects to an approved scene (locked, W19)', () => {
     const s = createSubjectWithDefaultLook(tx, ctx(), { kind: 'character', name: 'Ali', fields: fields() });
