@@ -50,7 +50,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S6-T02 | done | B3 | V3 PASS | 97c8924 2059f02 358f19d  | 3 |
 | S6-T04 | built fccde36, verifying | B1 | | fccde36 | 1 |
 | S6-T08 | done | B1 | V1 PASS | f9f5176 | 1 |
-| S2-T11a | rebased on S2-T10f (0efee7f, 9bca4b3, d2fd632); live gate: detail-section.2/.3 light placeholders, scenes-foot.0 framing; fix builder running | B5 | V1 FAIL | c8fb34c, 96fc97d, 90a9bca | 1 |
+| S2-T11a | done | B5 | V2 PASS | 3c55df4 92bbc38 bcfbd27 b369b7f 1760c3a | 2 |
 | S2-T10c | done | B1 | V1 PASS | 1b0cbd7 | 1 |
 | S2-T10d | done | B1 | V1 PASS | 8a11994 | 1 |
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
@@ -162,3 +162,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-30 S2-T10f PASS and merged as `4d58a9b`. Plan-text notes: canvas-app-view has no Scenes-footer count, u31, scenes-head/row.0 lines (outside the artboard; row text 'all five screens' cannot hold there); rule 8's size subtraction does not suit the fixed-height `k-detail.0` (prints size mismatch; recorded only in S2-T11a) — both for S2 docs-sync / slice verifier.
 - 2026-11-30 S6-T08 PASS and merged as `f9f5176`. Core suite timeouts under heavy parallel load (load avg ~16) seen by several agents; each failing file passes alone (flake rule).
 - 2026-11-30 S6-T02 PASS on attempt 3 and merged (97c8924 2059f02 358f19d ). For S6-T20: line-level C-3 greps and the 13-ui.md:27,:31 mermaid lines.
+- 2026-11-30 S2-T11a PASS on attempt 2 and merged (3c55df4 92bbc38 bcfbd27 b369b7f 1760c3a ), with S2-T10f follow-up `d987fee` (framing offset subtracts the measured heights of not-rendered parts above a part; a reading of rule 8, which names only size checks; a 20 px shift is still caught). Queued for S2 docs-sync: A-18 extended to the scene panel (§8.2); rule 8 wording for the framing offset. Recorded: scene-review full screen 2.09 % masked (Shots/tree/minimap, later tasks), static k-zoom.0 7.85 % with no baseline row.
