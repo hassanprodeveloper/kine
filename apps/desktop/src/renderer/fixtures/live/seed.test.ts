@@ -175,7 +175,8 @@ describe('shot card seed (S2-T15)', () => {
     expect(got.map((g) => [g.sub, g.summary])).toEqual([
       ['5 shots · 1:00', '5 of 5 approved'],
       ['5 shots · 0:36', '1 of 5 approved'],
-      ['3 shots · 0:00', '0 of 3 approved'],
+      // S03 is preparing: the reference draws "Splitting scene" and "Claude is splitting the scene into shots" (SHOTS s03).
+      ['Splitting scene', 'Claude is splitting the scene into shots'],
     ]);
   });
 
