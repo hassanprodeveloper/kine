@@ -50,7 +50,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S6-T02 | done | B3 | V3 PASS | 97c8924 2059f02 358f19d  | 3 |
 | S6-T03 | done | B1 | V1 PASS | 67844d9 | 1 |
 | S6-T04 | done | B3 | V3 PASS | c1d402d e86bf7e 4888a61 | 3 |
-| S6-T10 | attempts 1–2 FAIL (test gaps); attempt-3 commits b36655e, e15f224, df4180e (wt agent-a465bb8517da07a3d) built, verification paused (restart attempt-3 verifier) | B3 | V2 FAIL | b36655e, e15f224, df4180e | 2 |
+| S6-T10 | done | B3 | R PASS (kine-reviewer, attempt 3) | e73b152 ea5c244 2e61606 c5d50ad | 3 |
 | S6-T08 | done | B1 | V1 PASS | f9f5176 | 1 |
 | S2-T11a | done | B5 | V2 PASS | 3c55df4 92bbc38 bcfbd27 b369b7f 1760c3a | 2 |
 | S2-T11b | done | B1 | V1 PASS | 912e7f2 | 1 |
