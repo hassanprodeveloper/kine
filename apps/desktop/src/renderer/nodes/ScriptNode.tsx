@@ -3,7 +3,8 @@
 // "Duplicate as new version" is not rendered until Q3 is answered (S4-T21). Header only below 40% zoom (C7).
 // The pre-approval paste, picker and edit states have no design (Unspecified): today's controls, k-* only.
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { useViewportStore, type Node, type NodeProps } from '@xyflow/react';
+import { type Node, type NodeProps } from '@xyflow/react';
+import { useLowDetail } from '../canvas/live/lod';
 import type { ScriptVersionEntry } from '@kine/schema';
 import type { KineClient } from '@kine/schema/client';
 import { getKine } from '../kine';
@@ -108,7 +109,7 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
 
           {writing && !editing ? (
             <div className="nodrag nowheel">
-              <TextArea size="lg" aria-label="Paste script" placeholder="Paste your script here" value={p.draft} disabled={p.busy} onChange={(e) => p.onDraft(e.target.value)} />
+              <TextArea aria-label="Paste script" placeholder="Paste your script here" value={p.draft} disabled={p.busy} onChange={(e) => p.onDraft(e.target.value)} />
             </div>
           ) : writing ? (
             <div className="nodrag nowheel">
@@ -220,8 +221,8 @@ type ScriptFlowNode = Node<{ id: string }>;
 
 export default function ScriptNode({ data, selected }: NodeProps<ScriptFlowNode>) {
   const id = data.id;
-  // C7: below 40% zoom the node is its header only. (React Flow 13: `useViewportStore`, v12's `useStore`).
-  const lod = useViewportStore((s) => s.transform[2] < 0.4);
+  // C7: below 40% zoom the node is its header only.
+  const lod = useLowDetail();
   const projectId = useKine((s) => s.ui.projectId);
   const state = useEntity<{ state?: string }, string | undefined>('nodes', id, (n) => n?.state);
   const approval = useEntity<{ approval?: string }, string | undefined>('nodes', id, (n) => n?.approval);

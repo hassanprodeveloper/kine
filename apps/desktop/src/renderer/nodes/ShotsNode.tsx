@@ -8,7 +8,8 @@ import { memo } from 'react';
 import type { Node, NodeProps } from '@xyflow/react';
 import { useShallow } from 'zustand/react/shallow';
 import { useEntity, useKine, type KineState } from '../store';
-import { GenerationCard, useLowZoom } from '../cards/GenerationCard';
+import { useLowDetail } from '../canvas/live/lod';
+import { GenerationCard } from '../cards/GenerationCard';
 import type { BadgeSpec } from '../canvas/design/Badge';
 import { ShotsNodeView, type ShotsStripItem } from '../canvas/design/ShotsNodeView';
 import { stateBadge, stateFrame } from './script/stateBadge';
@@ -82,6 +83,9 @@ export function shotsCardKey(s: Pick<KineState, 'entities'>, shotsNodeId: string
   return rows.map((r) => r.id).join(',');
 }
 
+/** The card ids of a `shotsCardKey` string ('' = none). */
+const cardIdsOf = (key: string): string[] => (key === '' ? [] : key.split(','));
+
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /** "1:32" from seconds. */
@@ -105,7 +109,7 @@ export function selectShotsSummary(s: Pick<KineState, 'entities'>, shotsNodeId: 
   const slugline = index < 0 ? null : scenes[index]!.slugline;
   const name = slugline === null || slugline.trim() === '' ? 'Untitled scene' : slugline;
   const title = index < 0 ? name : `S${String(index + 1).padStart(2, '0')} · ${name}`;
-  const ids = key === '' ? [] : key.split(',');
+  const ids = cardIdsOf(key);
   let seconds = 0;
   let approved = 0;
   for (const id of ids) {
@@ -139,16 +143,16 @@ export default memo(function ShotsNode({ data, selected }: NodeProps<ShotsFlowNo
   const key = useKine((s) => shotsCardKey(s, id));
   const { title, sub, summary, allApproved } = useKine(useShallow((s: KineState) => selectShotsSummary(s, id, key)));
   const chainKey = useKine((s) =>
-    (key === '' ? [] : key.split(','))
+    cardIdsOf(key)
       .map((c) => {
         const shotId = (s.entities['cards']?.[c] as CardRow | undefined)?.shot_id ?? '';
         return (s.entities['shots']?.[shotId] as ShotRow | undefined)?.chain_prev === true ? '1' : '0';
       })
       .join(''),
   );
-  const lod = useLowZoom(); // a flow node always renders inside React Flow
+  const lod = useLowDetail(); // a flow node always renders inside React Flow
 
-  const ids = key === '' ? [] : key.split(',');
+  const ids = cardIdsOf(key);
   const items: ShotsStripItem[] = ids.map((cardId, i) => ({ key: cardId, chained: chainKey[i] === '1', card: <ShotCard cardId={cardId} lod={lod} /> }));
   const frame = stateFrame(state);
   return (

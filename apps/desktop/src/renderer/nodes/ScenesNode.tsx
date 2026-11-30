@@ -5,7 +5,8 @@
 // 40% zoom (C7). Until S2-T14 the row button of an approved scene without a Shots node is today's "Create videos".
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useViewportStore, type Node, type NodeProps } from '@xyflow/react';
+import { type Node, type NodeProps } from '@xyflow/react';
+import { useLowDetail } from '../canvas/live/lod';
 import type { SceneDetailResult } from '@kine/schema';
 import { getKine } from '../kine';
 import { select, useEntity, useKine } from '../store';
@@ -228,8 +229,8 @@ type ScenesFlowNode = Node<{ id: string }>;
 
 export default function ScenesNode({ data, selected }: NodeProps<ScenesFlowNode>) {
   const id = data.id;
-  // C7: below 40% zoom the node is its header only. (React Flow 13: `useViewportStore`, v12's `useStore`).
-  const lod = useViewportStore((s) => s.transform[2] < 0.4);
+  // C7: below 40% zoom the node is its header only.
+  const lod = useLowDetail();
   const projectId = useKine((s) => s.ui.projectId);
   const state = useEntity<{ state?: string }, string | undefined>('nodes', id, (n) => n?.state);
   const stateReason = useEntity<{ state_reason?: string | null }, string | null | undefined>('nodes', id, (n) => n?.state_reason);

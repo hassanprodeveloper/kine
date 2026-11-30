@@ -1,6 +1,7 @@
 // Fixture `canvas-full-pipeline`: reference/canvas-full-pipeline.html (3528×1560), every node type wired in order.
 // Test inputs: `&zoom=0.3` scales the canvas and switches nodes to level of detail below 40% (C7);
 // `&selected=<node id>` selects a node and marks the edges leaving it active (C3).
+import { LOD_ZOOM } from '../canvas/live/lod';
 import { Edge, EdgeLayer } from '../canvas/design/Edge';
 import { EditorNodeView } from '../canvas/design/EditorNodeView';
 import { FilmNodeView } from '../canvas/design/FilmNodeView';
@@ -11,9 +12,6 @@ import { SheetNodeView } from '../canvas/design/SheetNodeView';
 import { ShotsNodeView } from '../canvas/design/ShotsNodeView';
 import { StageLabel } from '../canvas/design/StageLabel';
 import { EDGES, FILM, GHOSTS, IDEA, POS, SCENES, SCRIPT, SHEETS, SHOTS, STAGES, type NodeId } from './canvas-data';
-
-/** Level of detail below 40% zoom (canvas-nodes.md, C7). */
-export const LOD_ZOOM = 0.4;
 
 /** Overflow note, k-ghost ("+ 12 more sheets"). */
 function Ghost({ index }: { index: number }) {

@@ -7,7 +7,8 @@
 // live canvas's first fit leaves the node's lower part in view. C7: header only below 40% zoom.
 import { memo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { useViewportStore, type NodeProps } from '@xyflow/react';
+import { type NodeProps } from '@xyflow/react';
+import { useLowDetail } from '../canvas/live/lod';
 import { getKine } from '../kine';
 import { useKine, type KineState } from '../store';
 import { CHARACTERS_FLAG, useDevFlag } from '../store/dev-flags';
@@ -48,7 +49,7 @@ const BADGE: Record<SheetStatus, BadgeSpec> = {
 function SheetBody({ subjectId, selected }: { subjectId: string; selected: boolean }) {
   const projectId = useKine((s) => s.ui.projectId);
   const sub = useKine(useShallow(selectSubject(subjectId)));
-  const lod = useViewportStore((s) => s.transform[2] < 0.4);
+  const lod = useLowDetail();
   const lookKey = useKine((s) => lookIdsKey(s, subjectId));
   const [picked, setPicked] = useState('');
   const lookIds = lookKey === '' ? [] : lookKey.split(',');

@@ -3,7 +3,6 @@
 // It reads its own fields with one shallow-compared selector, so one attempt update re-renders exactly this card (13 §10).
 // Drawn as the design's video card, k-vcard (canvas-nodes.md "Video card", reference/canvas-node-spec.html, DL-48).
 import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
-import { useViewportStore } from '@xyflow/react';
 import { useShallow } from 'zustand/react/shallow';
 import { getKine } from '../kine';
 import { Icon, type IconKey } from '../shell/icons';
@@ -15,8 +14,6 @@ import styles from './GenerationCard.module.css';
 
 declare const __KINE_TEST_MODE__: boolean;
 
-/** C7: below this zoom the card draws no poster image, video or thumbnail. */
-export const LOD_ZOOM = 0.4;
 /** 13 §9: the proxy starts after the pointer has rested on the card this long. */
 export const HOVER_DELAY_MS = 250;
 const REASON_MAX = 80;
@@ -275,15 +272,9 @@ export interface GenerationCardProps {
   durationSec?: number;
   /** The flow node is selected on the canvas (`k-vcard--selected`). */
   canvasSelected?: boolean;
-  /** C7 level of detail from the flow node (`useLowZoom`): no poster image, video, play glyph or pills. */
+  /** C7 level of detail from the flow node (`useLowDetail`): no poster image, video, play glyph or pills. */
   lod?: boolean;
 }
-
-/**
- * C7: true below 40% zoom. One boolean per caller, so a zoom change re-renders only when it crosses 40%. It reads the flow
- * store, so call it only in a component that renders inside React Flow (a node), never in a component tests render alone.
- */
-export const useLowZoom = (): boolean => useViewportStore((s) => s.transform[2] < LOD_ZOOM);
 
 export const GenerationCard = memo(function GenerationCard({ cardId, shotId, prompt, durationSec, canvasSelected = false, lod = false }: GenerationCardProps) {
   const v = useKine(useShallow((s: KineState) => selectCardView(s, cardId)));
