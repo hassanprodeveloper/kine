@@ -32,6 +32,8 @@ The design (W4) shows no node `paused` state; CLI and provider pauses show on th
 
 `approval` is orthogonal: `none → approved → locked` (script, scenes list, looks).
 
+A scene's approval (`scene.approve`) also freezes its subjects: `subject.delete` and `scene.styleOverride` are refused with `locked` for an approved scene (U30, DL decision 2026-12-01); `scene.approve` records the scene's location as a `scene_subject` row so its look is frozen too.
+
 ## 2. Node-first rule
 
 ```mermaid
