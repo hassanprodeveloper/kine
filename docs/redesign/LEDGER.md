@@ -58,6 +58,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T13 | done | B1 | V1 PASS | 16fa099 | 1 |
 | S2-T14 | done | B1 | R PASS (kine-reviewer) | bf15192 17b7177 2f5c5c8 | 2 |
 | S2-T15 | done | B1 | R PASS (kine-reviewer) | 1823595 cd24d47 | 1 |
+| S2-T18 | done | B1 | R PASS (kine-reviewer) | e175258 | 1 |
 | S2-T10c | done | B1 | V1 PASS | 1b0cbd7 | 1 |
 | S2-T10d | done | B1 | V1 PASS | 8a11994 | 1 |
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
