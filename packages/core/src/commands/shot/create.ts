@@ -74,7 +74,7 @@ export const command = defineCommand({
     return open.tx((tx) => {
       const scene = tx.sqlite.prepare('SELECT shots_node_id AS s FROM scene WHERE id = ?').get(sceneId) as { s: string | null } | undefined;
       if (scene === undefined) throw kineError('invalid_request', `unknown scene ${sceneId}`, { at: ctx.now });
-      if (scene.s === null) throw kineError('invalid_request', 'the scene has no shots node: create videos first', { at: ctx.now });
+      if (scene.s === null) throw kineError('invalid_request', 'the scene has no shots node: generate videos first', { at: ctx.now });
       checkDuration(ctx, null, durationSec);
 
       const existing = tx.sqlite.prepare('SELECT order_key AS k, folder_name AS f FROM shot WHERE scene_id = ? ORDER BY order_key, id').all(sceneId) as { k: string; f: string }[];

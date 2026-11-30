@@ -52,7 +52,7 @@ Command per phrase: `git diff 9cee78e..HEAD -- docs/spec docs/PRD.md AGENTS.md a
 
 - Q13 (PLAN.final §8.1): Toast 6 s auto-dismiss (`Toast.md`) vs B&M §6 "Unspecified"; code uses 6 s.
 - Q17: OS notification for a background window (`Toast.md:3`) not built; `13-ui.md:238` says so.
-- `docs/behavior-and-motion.md` (untracked copy of the handoff file): left; owner decides (A2 §1.12).
+- `docs/behavior-and-motion.md` (tracked, older copy of the handoff file, lacks §5b): left; owner decides (A2 §1.12).
 
 ## S2 Rework the implemented canvas (S2-T01..S2-T20)
 
@@ -151,11 +151,11 @@ None edited.
 
 Read-only handoff rows of A2 §1.12, reported and not edited: `AGENT-GUIDE.md:41` ("Presentation only"), `PROMPT.md:37` and `:90` ("Do not change data flow, IPC, stores, persisted formats or business logic"). PROMPT-2 §2 supersedes them for this run. `MIGRATION.md` is the one handoff file the migration writes; T08 edited only its banner and the A2 §1.10 rows.
 
-Untracked `docs/behavior-and-motion.md` (copy of the handoff file): left; the owner decides whether to delete it (docs-sync rule 1, no parallel copies).
+Tracked `docs/behavior-and-motion.md` (an older copy of the handoff file; it lacks handoff §5b, "Setup, Providers and Skills"): left; the owner decides whether to delete it (docs-sync rule 1, no parallel copies).
 
 ### Grep table (run 2026-12-01 on `task/S3-b` after all ten tasks)
 
-Command: `grep -rniE "<phrase>" docs/PRD.md docs/spec docs/plans docs/process AGENTS.md .claude/skills .claude/agents docs/PHASE-2-STATUS.md`. 103 hit lines remain across the seven phrases; none of them states the old workflow as current. Every remaining hit, by file:
+Command: `grep -rniE "<phrase>" docs/PRD.md docs/spec docs/plans docs/process AGENTS.md .claude/skills .claude/agents docs/PHASE-2-STATUS.md`. 96 hit lines remain across the seven phrases; none of them states the old workflow as current. Every remaining hit, by file:
 
 | Phrase | File (lines) | Reason it stays |
 |---|---|---|
@@ -163,7 +163,7 @@ Command: `grep -rniE "<phrase>" docs/PRD.md docs/spec docs/plans docs/process AG
 | Create videos | `spec/PLAN.md:147, 522` | 147: row marked superseded; 522: PL-36 names the stale test string on purpose. |
 | Create videos | `plans/slice-1.md`, `slice-3.md` (banner at line 3; hits at 28/32, 297, 721-745, 952, 157) | Superseded slice plans (T07 banner, DL-49); quote the old spec text they were built from. |
 | autopilot | `spec/README.md:42, 82` | DL-10 row ("Amended by DL-50") and DL-50 itself. |
-| autopilot | `spec/02-domain-model.md:118`, `03-api-contract.md:97`, `04-state-machines.md:167`, `05-provider-layer.md:382`, `PLAN.md:147, 262` | Statements that autopilot is removed or that `autopilot_json` is unused and kept (forward-only migrations). |
+| autopilot | `spec/02-domain-model.md:118`, `03-api-contract.md:97`, `04-state-machines.md:167`, `05-provider-layer.md:382`, `PLAN.md:262` | Statements that autopilot is removed or that `autopilot_json` is unused and kept (forward-only migrations). |
 | autopilot | `plans/slice-2.md:24, 180`, `slice-3.md` (many), `slice-7.md:340`, `slice-9.md:142` | Plans: slice-2, 3 and 7 carry the superseded banner and quote old text; slice-9 is the negative statement listed above. |
 | sub-canvas | `spec/README.md:87, 110`, `PLAN.md:147` | DL-55 ("there is no shots sub-canvas"), the perf contradiction history row, and a superseded PLAN row. |
 | sub-canvas | `plans/slice-1.md` (3, 343, 735, 744) | Superseded plan (banner). |
@@ -178,4 +178,4 @@ Command: `grep -rniE "<phrase>" docs/PRD.md docs/spec docs/plans docs/process AG
 ### Open owner questions
 
 - `autoDraftReview`: remove or give a trigger (above).
-- Delete the untracked `docs/behavior-and-motion.md`?
+- Delete the tracked `docs/behavior-and-motion.md` (older copy, lacks §5b)?
