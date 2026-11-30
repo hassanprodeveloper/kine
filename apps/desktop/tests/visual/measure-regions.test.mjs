@@ -17,6 +17,7 @@ import {
   REGIONS_DIR,
   REGION_CLASSES,
   REF_DIR,
+  EXTRA_REGION_CLASSES,
   S6_REGION_CLASSES,
   S6_SCREENS,
   SCREENS,
@@ -1174,7 +1175,10 @@ test('S6 screens: the eleven SCREEN-MAP sizes, the extra region classes on them 
   assert.equal(Object.keys(SCREENS).length, 9 + 11);
   assert.deepEqual(S6_REGION_CLASSES, ['k-steps', 'k-fact', 'k-sidebar', 'k-banner', 'k-statusbar', 'k-empty', 'k-progress']);
   for (const s of S6_SCREENS) assert.deepEqual(regionClassesFor(s), [...REGION_CLASSES, ...S6_REGION_CLASSES], s);
-  for (const s of Object.keys(SCREENS).filter((n) => !S6_SCREENS.includes(n))) assert.deepEqual(regionClassesFor(s), REGION_CLASSES, s);
+  // The extra list is applied to canvas-node-spec only (S2-T15); every other screen keeps the common selectors.
+  assert.deepEqual(EXTRA_REGION_CLASSES, { 'canvas-node-spec': ['k-vcard--*'] });
+  assert.deepEqual(regionClassesFor('canvas-node-spec'), [...REGION_CLASSES, 'k-vcard--*']);
+  for (const s of Object.keys(SCREENS).filter((n) => !S6_SCREENS.includes(n) && n !== 'canvas-node-spec')) assert.deepEqual(regionClassesFor(s), REGION_CLASSES, s);
   assert.deepEqual(PART_SELECTORS['setup-row'].sel, '.k-setup');
   assert.deepEqual(PART_SELECTORS.step.sel, '.k-step');
   assert.deepEqual(PART_SELECTORS['model-row'].sel, '.k-model');

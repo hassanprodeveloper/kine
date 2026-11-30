@@ -6,6 +6,10 @@ import { describe, expect, it } from 'vitest';
 import { countAllApproved, ScenesNodeView, sortedScenes } from '../../nodes/ScenesNode';
 import { parseSnapshot, seedFromSnapshot } from '../../store/project-stream';
 import { rightPanelFor } from '../../store';
+import { selectShotsSummary, shotsCardKey } from '../../nodes/ShotsNode';
+import { mediaUrl, setMediaResolver } from '../../cards/GenerationCard';
+import { SHOTS, POSTER, POSTER_SHADE } from '../canvas-data';
+import { mediaUrls } from './media';
 import { LIVE_PROJECT_ID, LIVE_SEEDS } from './seed';
 import { createStubPort } from './stub-client';
 
@@ -50,10 +54,11 @@ describe('scene-review seed (S2-T11a)', () => {
     expect(shown).toHaveLength(5);
     expect(new Set(shown).size).toBe(5);
     for (const id of shown) expect(seed.media?.[id as string]).toMatchObject({ kind: 'sheet' });
-    expect(Object.keys(seed.media ?? {})).toHaveLength(5);
+    // The seed also serves the shot posters (S2-T15); the sheets are the five `sheet` entries.
+    expect(Object.values(seed.media ?? {}).filter((m) => m.kind === 'sheet')).toHaveLength(5);
   });
 
-  it('the live Scenes footer string for the seed (the `count` mask\'s replacement, U31)', () => {
+  it('the live Scenes footer string for the seed (the `count` mask\'s replacement, U31): S01 holds five approved shots, so one scene is all approved', () => {
     const seed = LIVE_SEEDS['scene-review']!;
     const entities = seedFromSnapshot(parseSnapshot(seed.snapshot));
     const scenes = sortedScenes(entities['scenes']);
@@ -72,7 +77,7 @@ describe('scene-review seed (S2-T11a)', () => {
         onRetry: () => undefined,
       }),
     );
-    expect(out).toContain('6 scenes · 0 of 6 all approved');
+    expect(out).toContain('6 scenes · 1 of 6 all approved');
   });
 
   it('the other seeds open no scene panel', () => {
@@ -119,6 +124,77 @@ describe('scene-approve-confirm and scene-approved seeds (S2-T11b)', () => {
     expect(approved.map((s) => s.id)).toEqual(review.map((s) => s.id));
     expect(review[4]!.approved_at).toBeNull();
     expect(approved[4]!.approved_at).toBeNull();
+  });
+});
+
+describe('shot card seed (S2-T15)', () => {
+  const shotsNodes = (name: string) => {
+    const seed = LIVE_SEEDS[name]!;
+    const entities = seedFromSnapshot(parseSnapshot(seed.snapshot));
+    const state = { entities } as Parameters<typeof shotsCardKey>[0];
+    const nodes = seed.snapshot.nodes.filter((n) => n.type === 'shots');
+    return { seed, entities, state, nodes };
+  };
+
+  for (const name of Object.keys(LIVE_SEEDS)) {
+    it(`${name}: every Shots node holds exactly the cards SHOTS draws, in order (5, 5 and 3)`, () => {
+      const { seed, state, nodes, entities } = shotsNodes(name);
+      expect(nodes).toHaveLength(SHOTS.length);
+      nodes.forEach((n, i) => {
+        const ids = shotsCardKey(state, n.id).split(',');
+        expect(ids).toHaveLength(SHOTS[i]!.cards.length);
+        const folders = ids.map((id) => (entities['shots']![(entities['cards']![id] as { shot_id: string }).shot_id] as { folder_name: string }).folder_name);
+        expect(folders).toEqual(SHOTS[i]!.cards.map((c) => c.shotId));
+      });
+      expect(seed.snapshot.cards).toHaveLength(13);
+    });
+  }
+
+  it('each card is in the state its spec names, as far as rows express it', () => {
+    const { seed } = shotsNodes('canvas-full-pipeline');
+    const stateOfCard = (cardId: string): string => {
+      const card = seed.snapshot.cards.find((c) => c.id === cardId)!;
+      const take = seed.snapshot.takes.find((t) => t.id === card.current_take_id);
+      if (take === undefined) return 'none';
+      return seed.snapshot.attempts.find((a) => a.take_id === take.id)!.state;
+    };
+    const all = Object.values(seed.snapshot.shotsCards).flat();
+    expect(all.map(stateOfCard)).toEqual([
+      ...Array(5).fill('ready'), // S01 approved
+      'ready', 'ready', 'generating', 'waiting', 'none', // S02
+      'none', 'none', 'none', // S03 preparing
+    ]);
+    const approvedShots = seed.snapshot.shots.filter((s) => s.approved_at !== null);
+    expect(approvedShots).toHaveLength(6);
+    expect(seed.snapshot.nodes.filter((n) => n.type === 'shots').map((n) => n.state)).toEqual(['ready', 'working', 'preparing']);
+  });
+
+  it('the Shots head sub and footer summary of the seeded S01, S02 and S03 (the `count` masks\' replacement)', () => {
+    const { state, nodes } = shotsNodes('canvas-full-pipeline');
+    const got = nodes.map((n) => selectShotsSummary(state, n.id, shotsCardKey(state, n.id)));
+    expect(got.map((g) => [g.sub, g.summary])).toEqual([
+      ['5 shots · 1:00', '5 of 5 approved'],
+      ['5 shots · 0:36', '1 of 5 approved'],
+      ['3 shots · 0:00', '0 of 3 approved'],
+    ]);
+  });
+
+  it('serves every seeded poster as its POSTER placeholder through the poster URL, and today\'s URL without the override', () => {
+    const { seed } = shotsNodes('canvas-full-pipeline');
+    const posters = Object.entries(seed.media ?? {}).filter(([, m]) => m.kind === 'poster');
+    expect(posters).toHaveLength(7); // five approved on S01, SH01 approved and SH02 ready on S02
+    const [assetId, spec] = posters[0]!;
+    expect(spec).toEqual({ kind: 'poster', color: POSTER.a, shade: POSTER_SHADE });
+    expect(mediaUrl(LIVE_PROJECT_ID, assetId, 'poster')).toBe(`app-media://p/${LIVE_PROJECT_ID}/${assetId}?v=poster`);
+    const urls = mediaUrls(seed.media!, 'fill');
+    setMediaResolver((_p, id, kind) => (kind === 'poster' && seed.media![id]?.kind === 'poster' ? (urls[id] ?? null) : null));
+    try {
+      expect(mediaUrl(LIVE_PROJECT_ID, assetId, 'poster')).toBe(urls[assetId]);
+      expect(decodeURIComponent(urls[assetId]!)).toContain(POSTER.a);
+      expect(mediaUrl(LIVE_PROJECT_ID, assetId, 'proxy')).toBe(`app-media://p/${LIVE_PROJECT_ID}/${assetId}?v=proxy`);
+    } finally {
+      setMediaResolver(null);
+    }
   });
 });
 

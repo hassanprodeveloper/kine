@@ -1,6 +1,7 @@
 // Video card, k-vcard (canvas-nodes.md "Video card"): every state of reference/canvas-node-spec.html,
 // markup from reference/canvas-full-pipeline.html. The k-vcard--<state> modifiers are state markers the
 // reference carries; only --selected, --failed, --paused, --unknown and --empty have rules in bundle.css.
+import type { HTMLAttributes, ReactNode } from 'react';
 import { Icon } from '../../shell/icons';
 import { Badge, type BadgeSpec } from './Badge';
 
@@ -46,7 +47,24 @@ export interface VideoCardProps {
   /** Empty card: show the Generate button instead of the model quality. */
   showGenerate?: boolean;
   onGenerate?(): void;
+  /** Live card (S2-T15): the resolved poster image, drawn inside `.k-poster` on the states that draw a poster. */
+  posterSrc?: string;
+  onPosterError?(): void;
+  /** Re-keys the poster image when the derived poster asset changes (a pending poster is not served yet). */
+  posterKey?: string;
+  /** Live card: the muted hover proxy, drawn over the poster in place of the play glyph. */
+  proxySrc?: string;
+  /** Live card: replaces the refresh glyph of the failed and unknown cards (the Retry / Resubmit `k-iconbtn`). */
+  retryControl?: ReactNode;
+  /** Live card: rows under the bottom row (the resubmit confirm, an error line). */
+  footer?: ReactNode;
+  /** C7: below 40% zoom the poster well holds only the badge (no image, glyph, pills or centre text). */
+  lod?: boolean;
+  /** Live card: test hooks, focus and pointer handlers of the root. */
+  rootProps?: HTMLAttributes<HTMLDivElement> & { [k: `data-${string}`]: string | undefined };
 }
+
+const MEDIA = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' } as const;
 
 const BADGES: Record<VideoCardState, BadgeSpec> = {
   preparing: { tone: 'neutral', icon: 'loader', label: 'Preparing' },
@@ -68,17 +86,32 @@ const WITH_PROGRESS: ReadonlySet<VideoCardState> = new Set(['submitting', 'gener
 
 function Poster(p: VideoCardProps) {
   const { state } = p;
+  const lod = p.lod === true;
+  const proxy = !lod && p.proxySrc !== undefined;
   return (
     <div className="k-poster">
-      {WITH_POSTER.has(state) && p.poster !== undefined && (
+      {!lod && WITH_POSTER.has(state) && p.posterSrc !== undefined && (
+        <img key={p.posterKey} style={MEDIA} src={p.posterSrc} alt="" draggable={false} onError={p.onPosterError} />
+      )}
+      {proxy && <video style={MEDIA} src={p.proxySrc} muted loop autoPlay playsInline preload="none" />}
+      {!lod && WITH_POSTER.has(state) && p.posterSrc === undefined && p.poster !== undefined && (
         <>
           <div style={{ position: 'absolute', inset: 0, background: p.poster.color }} />
           <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '34%', background: p.poster.shade }} />
         </>
       )}
-      <span className="k-poster__tl">
+      <span className="k-poster__tl" data-testid="card-badge">
         <Badge {...BADGES[state]} />
       </span>
+      {lod ? null : <PosterBody {...p} playing={proxy} />}
+    </div>
+  );
+}
+
+function PosterBody(p: VideoCardProps & { playing: boolean }) {
+  const { state } = p;
+  return (
+    <>
       {state === 'preparing' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '70%' }}>
           <div className="k-skel" />
@@ -91,14 +124,14 @@ function Poster(p: VideoCardProps) {
           <span>No video yet</span>
         </>
       )}
-      {state === 'waiting' && <span>{p.waitingFor}</span>}
-      {state === 'submitting' && <span>Sending to provider</span>}
+      {state === 'waiting' && (p.waitingFor ?? '') !== '' && <span data-testid="card-note">{p.waitingFor}</span>}
+      {state === 'submitting' && <span data-testid="card-note">Sending to provider</span>}
       {(state === 'generating' || state === 'downloading') && (
-        <span style={{ font: '500 13px/16px var(--font-mono)' /* kine-allow: ref canvas-full-pipeline.html (no exact type class) */, color: 'var(--text-secondary)' }}>
+        <span data-testid={state === 'generating' ? 'card-elapsed' : undefined} style={{ font: '500 13px/16px var(--font-mono)' /* kine-allow: ref canvas-full-pipeline.html (no exact type class) */, color: 'var(--text-secondary)' }}>
           {state === 'generating' ? p.elapsed : `${p.progress ?? 0}%`}
         </span>
       )}
-      {(state === 'ready' || state === 'approved') && (
+      {(state === 'ready' || state === 'approved') && !p.playing && (
         <span className="k-play" style={{ position: 'relative' }}>
           <Icon name="play" size={14} />
         </span>
@@ -106,11 +139,11 @@ function Poster(p: VideoCardProps) {
       {state === 'paused' && <span style={{ position: 'relative', display: 'none' }} />}
       {WITH_PILLS.has(state) && (
         <>
-          <span className="k-pill k-pill--l">{p.duration}</span>
-          <span className="k-pill k-pill--r">{p.takes}</span>
+          {p.duration !== undefined && <span className="k-pill k-pill--l">{p.duration}</span>}
+          {p.takes !== undefined && <span className="k-pill k-pill--r">{p.takes}</span>}
         </>
       )}
-    </div>
+    </>
   );
 }
 
@@ -127,11 +160,13 @@ function Avatars({ letters }: { letters: readonly string[] }) {
 }
 
 export function VideoCard(p: VideoCardProps) {
-  const { state, shotId, selected = false } = p;
-  const cls = `k-vcard k-vcard--${state}${selected ? ' k-vcard--selected' : ''}`;
+  const { state, shotId, selected = false, rootProps } = p;
+  // C7: the dashed empty outline is dropped below 40% zoom (it is costly to paint on hundreds of cards while panning).
+  const modifier = p.lod === true && state === 'empty' ? '' : ` k-vcard--${state}`;
+  const cls = `k-vcard${modifier}${selected ? ' k-vcard--selected' : ''}`;
   if (state === 'preparing') {
     return (
-      <div className={cls} data-shot={shotId}>
+      <div className={cls} data-shot={shotId} {...rootProps}>
         <Poster {...p} />
         <div className="k-vcard__row">
           <span className="k-vcard__id">{shotId}</span>
@@ -143,31 +178,30 @@ export function VideoCard(p: VideoCardProps) {
     );
   }
   const retry = state === 'failed' || state === 'unknown';
+  const generate = state === 'empty' && p.showGenerate === true;
   return (
-    <div className={cls} data-shot={shotId}>
+    <div className={cls} data-shot={shotId} {...rootProps}>
       <Poster {...p} />
       {WITH_PROGRESS.has(state) && (
-        <div className="k-progress">
-          <div className="k-progress__fill" style={{ width: `${p.progress ?? 0}%` }} />
+        <div className={p.progress === undefined ? 'k-progress k-progress--indeterminate' : 'k-progress'}>
+          <div className="k-progress__fill" style={p.progress === undefined ? undefined : { width: `${p.progress}%` }} />
         </div>
       )}
       <div className="k-vcard__row">
         <span className="k-vcard__id">{shotId}</span>
       </div>
       {state === 'failed' ? (
-        <div className="k-vcard__err">{p.message}</div>
+        <div className="k-vcard__err" data-testid="card-note">{p.message}</div>
       ) : state === 'paused' || state === 'unknown' ? (
-        <div className="k-vcard__warn">{p.message}</div>
+        <div className="k-vcard__warn" data-testid="card-note">{p.message}</div>
       ) : (
         <div className="k-vcard__prompt">{p.prompt}</div>
       )}
-      <div className="k-vcard__row">
+      <div className={retry || generate ? 'k-vcard__row nodrag' : 'k-vcard__row'}>
         <Avatars letters={p.avatars ?? []} />
         {retry ? (
-          <span style={{ marginLeft: 'auto', color: 'var(--text-secondary)' }}>
-            <Icon name="refresh" size={15} />
-          </span>
-        ) : state === 'empty' && p.showGenerate === true ? (
+          <span style={{ marginLeft: 'auto', color: 'var(--text-secondary)' }}>{p.retryControl === undefined ? <Icon name="refresh" size={15} /> : p.retryControl}</span>
+        ) : generate ? (
           <span style={{ marginLeft: 'auto' }}>
             <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={p.onGenerate}>
               <Icon name="sparkle" size={15} />
@@ -183,6 +217,7 @@ export function VideoCard(p: VideoCardProps) {
           </span>
         )}
       </div>
+      {p.footer}
     </div>
   );
 }

@@ -9,7 +9,9 @@ import { Icon, type IconKey } from '../shell/icons';
 import { openOverlay, useKine, type KineState } from '../store';
 import { subscribeTicker, tickerStore } from '../store/ticker';
 import { Button, type BadgeTone } from '../ui';
-import { playerPool } from './player-pool';
+import { VideoCard, type VideoCardProps } from '../canvas/design/VideoCard';
+import { clockLabel, pausedText, qualityOf, videoStateOf, waitingText } from './badge';
+import { playerPool, type PlayerPool } from './player-pool';
 import styles from './GenerationCard.module.css';
 
 declare const __KINE_TEST_MODE__: boolean;
@@ -38,6 +40,12 @@ export interface CardView {
   selected: boolean;
   /** Download percent (volatile `download.progress`), only while downloading; null when unknown. */
   pct: number | null;
+  /** Kind of the current take (`draft`, `final`, `standard`); '' without a take. */
+  takeKind: string;
+  /** The card's Shots node is still `preparing` and the card has no take yet (the design's Preparing card). */
+  preparing: boolean;
+  /** Folder name of the shot this one is chained to ("SH03"); read only while the card is waiting. */
+  prevShot: string;
 }
 
 interface Entity {
@@ -83,6 +91,19 @@ export function posterAssetId(assets: Record<string, unknown> | undefined, paren
   return index.get(parentId) ?? '';
 }
 
+/** The folder name of the shot before this one in its scene when `chain_prev` is set, else ''. */
+function prevShotOf(s: KineState, shotId: unknown): string {
+  const shots = s.entities['shots'] as Record<string, Entity> | undefined;
+  const shot = typeof shotId === 'string' ? shots?.[shotId] : undefined;
+  if (shots === undefined || shot === undefined || shot['chain_prev'] !== true) return '';
+  let best: Entity | undefined;
+  for (const other of Object.values(shots)) {
+    if (other['scene_id'] !== shot['scene_id'] || typeof other['order_key'] !== 'string' || (other['order_key'] as string) >= (shot['order_key'] as string)) continue;
+    if (best === undefined || (other['order_key'] as string) > (best['order_key'] as string)) best = other;
+  }
+  return typeof best?.['folder_name'] === 'string' ? best['folder_name'] : '';
+}
+
 export function selectCardView(s: KineState, cardId: string): CardView {
   const card = s.entities['cards']?.[cardId] as Entity | undefined;
   const takeId = typeof card?.['current_take_id'] === 'string' ? card['current_take_id'] : '';
@@ -114,6 +135,9 @@ export function selectCardView(s: KineState, cardId: string): CardView {
     takeCount: (card?.['take_count'] as number | undefined) ?? 0,
     selected: takeId !== '' && card?.['selected_take_id'] === takeId,
     pct,
+    takeKind: typeof take?.['kind'] === 'string' ? take['kind'] : '',
+    preparing: takeId === '' && typeof card?.['node_id'] === 'string' && (s.entities['nodes']?.[card['node_id']] as Entity | undefined)?.['state'] === 'preparing',
+    prevShot: state === 'waiting' ? prevShotOf(s, card?.['shot_id']) : '',
   };
 }
 
@@ -205,6 +229,11 @@ export const takesLabel = (n: number): string => `${n} ${n === 1 ? 'take' : 'tak
 /** States whose poster carries the duration and take-count pills (canvas-node-spec.html). */
 const WITH_PILLS: ReadonlySet<string> = new Set(['generating', 'downloading', 'ready', 'paused', 'failed']);
 /** States with the progress bar under the poster; indeterminate while the total is unknown (ProgressBar.md). */
+/** The design shows the two-line prompt on these cards, and the quality label on these; the others show a message or none. */
+const SHOWS_PROMPT: ReadonlySet<string> = new Set(['empty', 'waiting', 'submitting', 'generating', 'downloading', 'ready']);
+const SHOWS_QUALITY: ReadonlySet<string> = new Set(['waiting', 'submitting', 'generating', 'downloading', 'ready', 'paused']);
+/** The cards whose poster well holds the take's image (canvas-node-spec.html). */
+const POSTER_STATES: ReadonlySet<string> = new Set(['ready', 'paused', 'failed']);
 const WITH_PROGRESS: ReadonlySet<string> = new Set(['submitting', 'generating', 'downloading']);
 const BADGE_TONE: Record<BadgeTone, string> = {
   neutral: 'k-badge',
@@ -229,6 +258,12 @@ export function formatElapsed(ms: number): string {
 
 const subscribeTick = (notify: () => void): (() => void) => subscribeTicker(() => notify());
 const readTick = (): number => tickerStore.getState().now;
+
+/** The generating card: re-renders each second (the shared ticker) and only while it is generating (13 §7). */
+function GeneratingCard({ since, ...p }: VideoCardProps & { since: number | null }) {
+  const now = useSyncExternalStore(subscribeTick, readTick);
+  return <VideoCard {...p} elapsed={clockLabel(since === null ? 0 : now - since)} />;
+}
 
 /** The only part of a card that re-renders each second, and it exists only while the card is generating (13 §7). */
 function Elapsed({ since }: { since: number | null }) {
@@ -276,6 +311,156 @@ export interface GenerationCardProps {
   lod?: boolean;
 }
 
+/** What the card's component hands the props builder: its own state and the handlers it wires to the controls. */
+export interface VideoCardCtx {
+  shotId?: string | undefined;
+  prompt?: string | undefined;
+  durationSec?: number | undefined;
+  canvasSelected: boolean;
+  lod: boolean;
+  /** The hover proxy is up. */
+  playing: boolean;
+  /** The poster key whose image failed to load. */
+  brokenPoster: string | null;
+  /** The unknown card's inline confirm is open. */
+  confirming: boolean;
+  busy: boolean;
+  error: string | null;
+  act(): void;
+  generate(): void;
+  resolve(action: 'resubmit' | 'abandon'): void;
+  openConfirm(): void;
+  cancelConfirm(): void;
+  onPosterBroken(key: string): void;
+}
+
+/**
+ * The props of the design's video card for a live shot card (S2-T15), or null when the design draws no such state (a sheet
+ * card, `cancelled`, `lost`). Only the props the design's entry for that state carries are set; the root's test hooks and
+ * pointer handlers are added by the component.
+ */
+export function videoCardProps(v: CardView, o: VideoCardCtx): VideoCardProps | null {
+  const state = v.kind === 'shot_video' ? videoStateOf(v.state, v.preparing) : null;
+  if (state === null) return null;
+  const p: VideoCardProps = { state, shotId: o.shotId ?? '' };
+  if (o.prompt !== undefined && SHOWS_PROMPT.has(state)) p.prompt = o.prompt;
+  const quality = qualityOf(v.takeKind);
+  if (quality !== undefined && SHOWS_QUALITY.has(state)) p.quality = quality;
+  if (state === 'waiting') {
+    const why = waitingText(v.pauseReason, v.prevShot);
+    if (why !== undefined) p.waitingFor = why;
+  }
+  if (state === 'downloading' && v.pct !== null) p.progress = v.pct;
+  if (WITH_PILLS.has(v.state)) {
+    if (o.durationSec !== undefined) p.duration = `${o.durationSec} s`;
+    if (v.takeCount > 0) p.takes = takesLabel(v.takeCount);
+  }
+  if (state === 'paused') {
+    const why = pausedText(v.pauseReason);
+    if (why !== undefined) p.message = why;
+  } else if (state === 'failed') {
+    if (v.errorMessage !== '') p.message = oneLine(v.errorMessage);
+  } else if (state === 'unknown') p.message = UNKNOWN_TEXT;
+  const posterKey = `${v.assetId}:${v.posterId}`;
+  if (!o.lod && POSTER_STATES.has(state) && v.assetId !== '' && o.brokenPoster !== posterKey) {
+    p.posterSrc = mediaUrl(v.projectId, v.assetId, 'poster');
+    p.posterKey = posterKey;
+    p.onPosterError = () => o.onPosterBroken(posterKey);
+  }
+  if (o.playing) p.proxySrc = mediaUrl(v.projectId, v.assetId, 'proxy');
+  if (o.canvasSelected) p.selected = true;
+  if (o.lod) p.lod = true;
+  if (state === 'empty') {
+    p.showGenerate = true;
+    p.onGenerate = o.generate;
+  }
+  if (state === 'failed') {
+    p.retryControl = (
+      <button className="k-iconbtn" type="button" aria-label="Retry" disabled={o.busy} onClick={o.act}>
+        <Icon name="refresh" size={15} />
+      </button>
+    );
+  } else if (state === 'unknown' && !o.confirming) {
+    // The drawn glyph is the unknown card's single control; it only opens the confirm (H14, Q18).
+    p.retryControl = (
+      <button className="k-iconbtn" type="button" aria-label="Resubmit" disabled={o.busy} onClick={o.openConfirm}>
+        <Icon name="refresh" size={15} />
+      </button>
+    );
+  }
+  p.footer = (
+    <>
+      {state === 'unknown' && o.confirming ? (
+        <div className="nodrag" data-testid="confirm-resubmit">
+          <span className="caption k-vcard__warn">This may charge twice</span>
+          <div className={styles['actions']}>
+            <Button className="k-btn--sm" variant="primary" disabled={o.busy} onClick={() => o.resolve('resubmit')}>
+              Confirm
+            </Button>
+            <Button className="k-btn--sm" variant="ghost" disabled={o.busy} onClick={() => o.resolve('abandon')}>
+              Abandon
+            </Button>
+            <Button className="k-btn--sm" variant="ghost" onClick={o.cancelConfirm}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {o.error !== null ? (
+        <div className={`caption ${styles['error']}`} role="alert">
+          {o.error}
+        </div>
+      ) : null}
+    </>
+  );
+  return p;
+}
+
+export interface HoverProxy {
+  cardId: string;
+  /** The pointer is on the card: after the rest delay the proxy starts, if the card is playable. */
+  enter(playable: boolean): void;
+  /** The pointer left, or the card stopped being playable: the proxy stops and its pool slot is released. */
+  leave(): void;
+}
+
+/** The hover proxy of one card (13 §9): a timer and a slot in the shared pool (H10), apart from React so it is testable. */
+export function createHoverProxy(cardId: string, setPlaying: (on: boolean) => void, pool: PlayerPool = playerPool): HoverProxy {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let playing = false;
+  return {
+    cardId,
+    enter(playable) {
+      if (!playable || timer !== null || playing) return;
+      timer = setTimeout(() => {
+        timer = null;
+        pool.acquire(cardId, () => {
+          playing = false;
+          setPlaying(false);
+        });
+        playing = true;
+        setPlaying(true);
+      }, HOVER_DELAY_MS);
+    },
+    leave() {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+      pool.release(cardId);
+      playing = false;
+      setPlaying(false);
+    },
+  };
+}
+
+/** The commands a shot card sends, by what the user pressed (H14: only `resubmit` after the confirm, never from the glyph). */
+export function sendCardCommand(v: Pick<CardView, 'projectId' | 'attemptId'>, cardId: string, what: 'retry' | 'generate' | 'resubmit' | 'abandon'): Promise<unknown> {
+  const stream = `project:${v.projectId}` as const;
+  const kine = getKine();
+  if (what === 'retry') return kine.command('attempt.retry', { attemptId: v.attemptId, asIs: true }, stream);
+  if (what === 'generate') return kine.command('card.generate', { cardId }, stream);
+  return kine.command('attempt.confirmUnknown', { attemptId: v.attemptId, action: what }, stream);
+}
+
 export const GenerationCard = memo(function GenerationCard({ cardId, shotId, prompt, durationSec, canvasSelected = false, lod = false }: GenerationCardProps) {
   const v = useKine(useShallow((s: KineState) => selectCardView(s, cardId)));
   const badge = badgeFor(v);
@@ -294,19 +479,16 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const live = useRef(true);
-
-  const stop = useCallback(() => {
-    if (timer.current !== null) clearTimeout(timer.current);
-    timer.current = null;
-    playerPool.release(cardId);
-    setPlaying(false);
-  }, [cardId]);
-  useEffect(() => () => {
-    live.current = false;
-    if (timer.current !== null) clearTimeout(timer.current);
-    playerPool.release(cardId);
+  const hover = useRef<HoverProxy | null>(null);
+  if (hover.current === null || hover.current.cardId !== cardId) hover.current = createHoverProxy(cardId, setPlaying);
+  const stop = useCallback(() => hover.current?.leave(), []);
+  useEffect(() => {
+    const h = hover.current;
+    return () => {
+      live.current = false;
+      h?.leave();
+    };
   }, [cardId]);
 
   const isSheet = v.kind === 'sheet';
@@ -318,14 +500,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
 
   // Also run on a move inside the card: a pointer that was already resting here when the card became ready (it was not
   // playable at its enter) still counts as hovering. Idempotent while a timer runs or the player is up.
-  const onEnter = (): void => {
-    if (!playable || timer.current !== null || playing) return;
-    timer.current = setTimeout(() => {
-      timer.current = null;
-      playerPool.acquire(cardId, () => setPlaying(false));
-      setPlaying(true);
-    }, HOVER_DELAY_MS);
-  };
+  const onEnter = (): void => hover.current?.enter(playable);
 
   // Retry, Regenerate and the Needs-check controls are buttons: their clicks and keys never open the overlay.
   const inButton = (t: EventTarget): boolean => t instanceof Element && t.closest('button') !== null;
@@ -349,7 +524,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
   };
   const stream = `project:${v.projectId}` as const;
   const act = (): void => {
-    if (badge.action === 'retry') run(() => getKine().command('attempt.retry', { attemptId: v.attemptId, asIs: true }, stream));
+    if (badge.action === 'retry') run(() => sendCardCommand(v, cardId, 'retry'));
     else if (badge.action === 'regenerate') {
       // `card.generate` rejects sheet cards (Q-2-45): their takes come from `sheet.generate`.
       if (isSheet) run(() => getKine().command('sheet.generate', { lookId: v.lookId }, stream));
@@ -359,12 +534,52 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
   // Q-1-120: Needs check offers Resubmit (after an inline confirm, DL-29: it may bill twice) and Abandon.
   const resolve = (action: 'resubmit' | 'abandon'): void => {
     setConfirming(false);
-    run(() => getKine().command('attempt.confirmUnknown', { attemptId: v.attemptId, action }, stream));
+    run(() => sendCardCommand(v, cardId, action));
   };
   // A new state (the attempt moved on) closes the confirm step.
   useEffect(() => setConfirming(false), [v.state, v.attemptId]);
 
+  const generate = (): void => {
+    if (!busy) run(() => sendCardCommand(v, cardId, 'generate'));
+  };
+
   const posterKey = `${v.assetId}:${v.posterId}`;
+  // The design's video card (S2-T15, canvas-node-spec.html "Video card: every state") for every shot card in a drawn state.
+  const p = videoCardProps(v, {
+    shotId,
+    prompt,
+    durationSec,
+    canvasSelected,
+    lod,
+    playing,
+    brokenPoster,
+    confirming,
+    busy,
+    error,
+    act,
+    generate,
+    resolve,
+    openConfirm: () => setConfirming(true),
+    cancelConfirm: () => setConfirming(false),
+    onPosterBroken: setBrokenPoster,
+  });
+  if (p !== null) {
+    p.rootProps = {
+      'data-testid': 'generation-card',
+      'data-card-id': cardId,
+      'data-state': v.state === '' ? 'none' : v.state,
+      tabIndex: 0,
+      role: 'group',
+      'aria-label': 'Shot video',
+      onMouseEnter: onEnter,
+      onMouseMove: onEnter,
+      onMouseLeave: stop,
+      onDoubleClick: (e) => void (!inButton(e.target) && open()),
+      onKeyDown,
+    };
+    return v.state === 'generating' ? <GeneratingCard since={v.submittedAt} {...p} /> : <VideoCard {...p} />;
+  }
+
   const showPoster = !lod && v.assetId !== '' && v.state === 'ready' && brokenPoster !== posterKey;
   // C7: below 40% zoom a card is a flat block, so the dashed empty outline (costly to paint on hundreds of cards while
   // panning) is dropped; failed and paused keep their state border.

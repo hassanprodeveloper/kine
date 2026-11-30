@@ -98,8 +98,18 @@ export const REGION_CLASSES = [
 /** Extra region selectors on the S6 screens only (after `REGION_CLASSES`, so the old screens' region files stay as they were). */
 export const S6_REGION_CLASSES = ['k-steps', 'k-fact', 'k-sidebar', 'k-banner', 'k-statusbar', 'k-empty', 'k-progress'];
 
+/**
+ * Extra region selectors of single screens, after the common ones (S2-T15): the video card specimens of canvas-node-spec, one
+ * line per `k-vcard--<state>`, expanded like `k-node--*`. Per screen, so that no other screen's regions file gains card lines.
+ */
+export const EXTRA_REGION_CLASSES = { 'canvas-node-spec': ['k-vcard--*'] };
+
 /** The region selectors of a screen, in the order they are written. */
-export const regionClassesFor = (screen) => (S6_SCREENS.includes(screen) ? [...REGION_CLASSES, ...S6_REGION_CLASSES] : REGION_CLASSES);
+export const regionClassesFor = (screen) => [
+  ...REGION_CLASSES,
+  ...(S6_SCREENS.includes(screen) ? S6_REGION_CLASSES : []),
+  ...(EXTRA_REGION_CLASSES[screen] ?? []),
+];
 
 const SCENES_SCREENS = ['canvas-full-pipeline', 'canvas-app-view', 'scene-review', 'scene-approve-confirm', 'scene-approved'];
 const SCENE_SCREENS = ['scene-review', 'scene-approve-confirm', 'scene-approved'];

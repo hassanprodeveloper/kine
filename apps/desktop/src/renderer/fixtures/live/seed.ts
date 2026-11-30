@@ -71,7 +71,7 @@ const rowDuration = (meta: string): number | null => parseMeta(meta)?.seconds ??
 const scriptText = SCRIPT.preview.map((r) => r.text).join('');
 
 /** The canvas-full-pipeline nodes that have a live node type: Script, the four Sheets, Scenes, three Shots. */
-function pipelineSnapshot(name: string, sceneOverride?: { index: number; slugline: string; summary: string; seconds: number | null }): ProjectSnapshot {
+function pipelineSnapshot(name: string, sceneOverride?: { index: number; slugline: string; summary: string; seconds: number | null }): { snapshot: ProjectSnapshot; media: SeedMedia } {
   const ids = { script: ulid(10), scenes: ulid(11) };
   const sheetNode = (i: number): string => ulid(20 + i);
   const subjectId = (i: number): string => ulid(30 + i);
@@ -83,7 +83,7 @@ function pipelineSnapshot(name: string, sceneOverride?: { index: number; sluglin
     node(ids.script, 'script', POS.script, { approval: 'approved', ref_id: SCRIPT_VERSION_ID }),
     node(ids.scenes, 'scenes', POS.scenes, { approval: 'approved', ref_id: SCRIPT_VERSION_ID }),
     ...SHEET_KEYS.map((k, i) => node(sheetNode(i), 'sheet', POS[k])),
-    ...SHOT_KEYS.map((k, i) => node(shotsNode(i), 'shots', POS[k], { ref_id: sceneId(i), state: k === 's02' ? 'working' : 'ready' })),
+    ...SHOT_KEYS.map((k, i) => node(shotsNode(i), 'shots', POS[k], { ref_id: sceneId(i), state: k === 's02' ? 'working' : k === 's03' ? 'preparing' : 'ready' })),
   ];
 
   const scenes: ProjectSnapshot['scenes'] = SCENES.rows.map((row, i) => {
@@ -128,9 +128,99 @@ function pipelineSnapshot(name: string, sceneOverride?: { index: number; sluglin
     })),
   );
 
-  // No shot cards are seeded: every scene with a Shots node gets an empty entry, as `project.snapshot` returns (S2-T04a).
-  const shotsCards = Object.fromEntries(scenes.flatMap((s) => (s.shots_node_id === null ? [] : [[s.shots_node_id, [] as string[]]])));
-  return { project: project(name), lastSeq: 0, nodes, scenes, subjects, looks, identities: [], cards: [], takes: [], attempts: [], shots: [], shotsCards };
+  const rows = shotRows(SHOT_KEYS.map((_, i) => ({ sceneId: sceneId(i), nodeId: shotsNode(i) })));
+  return { snapshot: { project: project(name), lastSeq: 0, nodes, scenes, subjects, looks, identities: [], ...rows.sections }, media: rows.media };
+}
+
+/** "12 s" -> 12, "3 takes" -> 3. */
+const leadingNumber = (text: string | undefined): number => Number(/^\d+/.exec(text ?? '')?.[0] ?? 0);
+
+interface ShotRows {
+  sections: Pick<ProjectSnapshot, 'shots' | 'cards' | 'takes' | 'attempts' | 'shotsCards'>;
+  /** The placeholder of every seeded poster, by the asset id of its take. */
+  media: SeedMedia;
+}
+
+/**
+ * The shot cards `SHOTS` draws (canvas-data.ts), as the rows the engine would hold: the shot (prompt, duration, chain), its card
+ * and, for a card past "not generated", the current take and the latest attempt, in the state its `ShotCardSpec` names. An
+ * approved card has an approved, selected take; a card with no take is the empty card, or the preparing one on a Shots node
+ * that is still preparing. Only the data the design draws is seeded: no undrawn shot is added (S2-T15, PLAN §3 rule 8).
+ */
+function shotRows(scenes: ReadonlyArray<{ sceneId: string; nodeId: string }>): ShotRows {
+  const out: ShotRows = { sections: { shots: [], cards: [], takes: [], attempts: [], shotsCards: {} }, media: {} };
+  let n = 0;
+  SHOTS.forEach((node, i) => {
+    const { sceneId, nodeId } = scenes[i]!;
+    const cardIds: string[] = [];
+    node.cards.forEach((spec, j) => {
+      const serial = 1000 + n++ * 10;
+      const [shotId, cardId, takeId, attemptId, assetId] = [1, 2, 3, 4, 5].map((k) => ulid(serial + k));
+      const stateOf = spec.state;
+      const hasTake = stateOf !== 'empty' && stateOf !== 'preparing';
+      const approved = stateOf === 'approved';
+      out.sections.shots.push({
+        id: shotId!,
+        scene_id: sceneId,
+        order_key: `a${j}`,
+        folder_name: spec.shotId,
+        duration_sec: leadingNumber(spec.duration),
+        model_id: null,
+        settings: {},
+        spec: {},
+        prompt_override: spec.prompt ?? null,
+        chain_prev: spec.chained === true,
+        stale_chain_at: null,
+        status: approved ? 'approved' : stateOf === 'ready' ? 'in_review' : stateOf === 'generating' ? 'generating' : stateOf === 'preparing' ? 'draft_spec' : 'ready_to_generate',
+        approved_at: approved ? T : null,
+      });
+      out.sections.cards.push({
+        id: cardId!,
+        node_id: nodeId,
+        kind: 'shot_video',
+        look_id: null,
+        shot_id: shotId!,
+        selected_take_id: approved ? takeId! : null,
+        current_take_id: hasTake ? takeId! : null,
+        take_count: hasTake ? leadingNumber(spec.takes) || 1 : 0,
+      });
+      cardIds.push(cardId!);
+      if (!hasTake) return;
+      const done = stateOf === 'approved' || stateOf === 'ready';
+      const attemptState = (stateOf === 'approved' ? 'ready' : stateOf) as ProjectSnapshot['attempts'][number]['state'];
+      out.sections.takes.push({
+        id: takeId!,
+        card_id: cardId!,
+        number: 1,
+        variant_index: 0,
+        kind: spec.quality === 'Final' ? 'final' : 'draft',
+        parent_take_id: null,
+        model_id: null,
+        provider: null,
+        status: attemptState,
+        output_asset_id: done ? assetId! : null,
+        approved_at: approved ? T : null,
+        created_at: T,
+        finished_at: done ? T : null,
+      });
+      out.sections.attempts.push({
+        id: attemptId!,
+        take_id: takeId!,
+        number: 1,
+        trigger: 'user',
+        state: attemptState,
+        pause_reason: stateOf === 'waiting' ? 'blocked_chain' : null,
+        auto_retry_count: 0,
+        next_retry_at: null,
+        created_at: T,
+        submitted_at: stateOf === 'generating' ? T : null,
+        finished_at: done ? T : null,
+      });
+      if (done && spec.poster !== undefined) out.media[assetId!] = { kind: 'poster', color: spec.poster.color, shade: spec.poster.shade };
+    });
+    out.sections.shotsCards[nodeId] = cardIds;
+  });
+  return out;
 }
 
 const scriptVersions: ScriptVersionEntry[] = [
@@ -209,17 +299,17 @@ const REVIEW_INDEX = 4;
 const APPROVED_INDEX = 3;
 
 const pipelineSeed = (selection?: Selection, focus?: Focus, ui?: LiveSeed['ui']): LiveSeed => {
-  const snapshot = pipelineSnapshot(
+  const { snapshot, media: shotMedia } = pipelineSnapshot(
     'The Last Ferry',
     focus === undefined ? undefined : { index: focus.index, slugline: focus.data.slugline, summary: focus.data.summary, seconds: parseFacts(focus.data.facts)?.seconds ?? null },
   );
   const details = sceneDetails(snapshot, focus);
-  const media = focus === undefined ? undefined : reviewMedia(details[snapshot.scenes[focus.index]!.id]!, focus.data);
+  const media: SeedMedia = { ...shotMedia, ...(focus === undefined ? {} : reviewMedia(details[snapshot.scenes[focus.index]!.id]!, focus.data)) };
   return {
     snapshot,
     scriptVersions,
     sceneDetails: details,
-    ...(media !== undefined ? { media } : {}),
+    media,
     ...(selection !== undefined ? { selection } : {}),
     ...(ui !== undefined ? { ui } : {}),
   };
