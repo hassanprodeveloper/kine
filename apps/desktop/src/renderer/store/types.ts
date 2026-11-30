@@ -41,6 +41,8 @@ export interface KineState {
     selection: Selection | null;
     rightPanel: RightPanel;
     approveSceneId: string | null;
+    /** Skip for now (O3): the setup was skipped in this session; `screenFor` then keeps Home. Session-only, never stored (Q26). */
+    setupSkipped: boolean;
   };
   app: AppSlice;
   /** Volatile progress ticks (seq 0), kept apart from entities (13 §7). */

@@ -29,6 +29,28 @@ const activate = (e: KeyboardEvent, fn: () => void): void => {
   }
 };
 
+/** The no-tabs bar of the setup (setup-a1-welcome.html): window controls and the Kine mark, one cell, no sidebar divider. */
+export function PlainTitleBar() {
+  return (
+    <div
+      data-drag-region=""
+      data-shell="titlebar"
+      style={{ height: 'var(--layout-titlebar)', flex: 'none', display: 'flex', alignItems: 'center', gap: 8, padding: '0 14px', background: 'var(--surface-sidebar)', borderBottom: '1px solid var(--border)' }}
+    >
+      <span aria-hidden="true" style={{ width: 12, height: 12 }} />
+      <span aria-hidden="true" style={{ width: 12, height: 12 }} />
+      <span aria-hidden="true" style={{ width: 12, height: 12 }} />
+      <span
+        // kine-allow: ref setup-a1-welcome.html (600 14px/20px has no exact type class)
+        style={{ marginLeft: 10, display: 'flex', alignItems: 'center', gap: 8, font: '600 14px/20px var(--font-sans)' }}
+      >
+        <img src={mark} alt="" width={18} height={18} style={{ flex: 'none' }} />
+        Kine
+      </span>
+    </div>
+  );
+}
+
 export function TitleBar({ cellWidth, tabs, activeId, onSelect, onClose, right }: TitleBarProps) {
   return (
     <div

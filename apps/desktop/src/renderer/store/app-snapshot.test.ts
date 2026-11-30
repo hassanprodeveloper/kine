@@ -2,7 +2,7 @@ import { AppSettingsSchema, type AppSnapshot } from '@kine/schema';
 import type { Frame, KineClient } from '@kine/schema/client';
 import { describe, expect, it } from 'vitest';
 import { connectStore, loadAppSnapshot, screenFor } from './app-snapshot';
-import { createKineStore } from './index';
+import { createKineStore, reopenSetup, skipSetup } from './index';
 
 const snapshot = (over: Partial<AppSnapshot['settings']> = {}): AppSnapshot => ({
   settings: { ...AppSettingsSchema.parse({}), ...over },
@@ -52,6 +52,36 @@ describe('loadAppSnapshot', () => {
 
   it('routes a first run to onboarding', () => {
     expect(screenFor(snapshot().settings)).toBe('onboarding');
+  });
+});
+
+describe('Skip for now (O3, Q26)', () => {
+  it('screenFor keeps Home for a skipped session and shows setup otherwise', () => {
+    expect(screenFor(snapshot().settings)).toBe('onboarding');
+    expect(screenFor(snapshot().settings, false)).toBe('onboarding');
+    expect(screenFor(snapshot().settings, true)).toBe('home');
+    expect(screenFor(snapshot({ 'onboarding.completedAt': 1 }).settings, false)).toBe('home');
+  });
+  it('skipSetup shows Home, leaves onboarding.completedAt null, and a later snapshot keeps Home', async () => {
+    const store = createKineStore();
+    const { client } = fakeClient([snapshot(), snapshot()]);
+    await loadAppSnapshot(client, store);
+    expect(store.getState().ui.screen).toBe('onboarding');
+    skipSetup(store);
+    expect(store.getState().ui.screen).toBe('home');
+    expect(store.getState().ui.setupSkipped).toBe(true);
+    await loadAppSnapshot(client, store);
+    expect(store.getState().ui.screen).toBe('home');
+    expect(store.getState().app.settings?.['onboarding.completedAt']).toBeNull();
+  });
+  it('reopenSetup clears the flag and shows setup; the next snapshot keeps setup', async () => {
+    const store = createKineStore();
+    const { client } = fakeClient([snapshot()]);
+    skipSetup(store);
+    reopenSetup(store);
+    expect(store.getState().ui).toMatchObject({ screen: 'onboarding', setupSkipped: false });
+    await loadAppSnapshot(client, store);
+    expect(store.getState().ui.screen).toBe('onboarding');
   });
 });
 

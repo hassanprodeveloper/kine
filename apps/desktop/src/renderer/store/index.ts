@@ -12,7 +12,7 @@ export function createKineStore(): StoreApi<KineState> {
     entities: initialEntities(),
     streams: {},
     loaded: { scenes: [] },
-    ui: { screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null },
+    ui: { screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null, setupSkipped: false },
     app: initialApp(),
     progress: {},
   }));
@@ -40,6 +40,16 @@ export function openProject(projectId: string, store: StoreApi<KineState> = kine
 
 export function closeProject(store: StoreApi<KineState> = kineStore): void {
   store.setState((s) => ({ ui: { ...s.ui, screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null } }));
+}
+
+/** Skip for now (O3): opens Home without completing setup (`onboarding.completedAt` stays null); the flag lasts for the session. */
+export function skipSetup(store: StoreApi<KineState> = kineStore): void {
+  store.setState((s) => ({ ui: { ...s.ui, setupSkipped: true, screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null } }));
+}
+
+/** Clears the skip flag and shows the setup again (the "Finish setup" banner link, S6-T14). */
+export function reopenSetup(store: StoreApi<KineState> = kineStore): void {
+  store.setState((s) => ({ ui: { ...s.ui, setupSkipped: false, screen: 'onboarding' } }));
 }
 
 /** Detail overlay (13 §6, Q-1-119, parent stub): the shot card opens it for its current take; Esc closes. */

@@ -1,25 +1,30 @@
-// First-run wizard shell (13 §2). Steps 1-2 are 1.13; steps 3-6 are 1.15b.
+// First-run setup (13 §2, wizard per the handoff, C-1): Welcome, Claude Code, Providers, Storage, Ready, in a full window with no tabs.
+// Entered values are held here so Back keeps them (O7); step changes are instant (no transition class, M rules).
 import { useCallback, useState } from 'react';
-import { closeProject, openProject } from '../store';
+import { closeProject, openProject, skipSetup } from '../store';
 import { CliStep } from './CliStep';
 import { DoneStep } from './DoneStep';
-import { ModelsStep } from './ModelsStep';
-import styles from './OnboardingScreen.module.css';
 import { ProvidersStep } from './ProvidersStep';
+import { SetupFrame, type SetupStepId } from './SetupFrame';
 import { StorageStep } from './StorageStep';
 import { WelcomeStep } from './WelcomeStep';
 
-type StepId = 'welcome' | 'cli' | 'providers' | 'models' | 'storage' | 'done';
+export interface OnboardingScreenProps {
+  /** The step the setup opens at (the S6 fixtures, rule 5); the app opens at Welcome. */
+  initialStep?: SetupStepId;
+  /** Values the setup opens with, keyed by field (`byteplus` = the BytePlus key draft). */
+  initialValues?: Record<string, string>;
+}
 
-export default function OnboardingScreen() {
-  const [step, setStep] = useState<StepId>('welcome');
+export default function OnboardingScreen({ initialStep = 'welcome', initialValues }: OnboardingScreenProps = {}) {
+  const [step, setStep] = useState<SetupStepId>(initialStep);
   const [llmEnabled, setLlmEnabled] = useState(true);
+  const [values, setValues] = useState<Record<string, string>>(initialValues ?? {});
   // Stable identity: CliStep's auto-advance timer depends on it. Skip stays local state (Q-1-91).
   const onCliDone = useCallback((r: { llmEnabled: boolean }) => {
     setLlmEnabled(r.llmEnabled);
     setStep('providers');
   }, []);
-  const toModels = useCallback(() => setStep('models'), []);
   const toStorage = useCallback(() => setStep('storage'), []);
   const toDone = useCallback(() => setStep('done'), []);
   const onFinished = useCallback((projectId: string | null) => {
@@ -27,13 +32,21 @@ export default function OnboardingScreen() {
     else openProject(projectId);
   }, []);
   return (
-    <main data-screen="onboarding" className={styles['screen']}>
-      {step === 'welcome' ? <WelcomeStep onContinue={() => setStep('cli')} /> : null}
-      {step === 'cli' ? <CliStep onDone={onCliDone} /> : null}
-      {step === 'providers' ? <ProvidersStep llmEnabled={llmEnabled} onDone={toModels} /> : null}
-      {step === 'models' ? <ModelsStep onDone={toStorage} /> : null}
-      {step === 'storage' ? <StorageStep onDone={toDone} /> : null}
-      {step === 'done' ? <DoneStep onFinished={onFinished} /> : null}
-    </main>
+    <div data-screen="onboarding" style={{ height: '100%' }}>
+      <SetupFrame step={step} onOpenStep={setStep}>
+        {step === 'welcome' ? <WelcomeStep onContinue={() => setStep('cli')} onSkip={() => skipSetup()} /> : null}
+        {step === 'cli' ? <CliStep onDone={onCliDone} /> : null}
+        {step === 'providers' ? (
+          <ProvidersStep
+            llmEnabled={llmEnabled}
+            draft={values['byteplus'] ?? ''}
+            onDraft={(v) => setValues((o) => ({ ...o, byteplus: v }))}
+            onDone={toStorage}
+          />
+        ) : null}
+        {step === 'storage' ? <StorageStep onDone={toDone} /> : null}
+        {step === 'done' ? <DoneStep onFinished={onFinished} /> : null}
+      </SetupFrame>
+    </div>
   );
 }

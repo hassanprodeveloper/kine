@@ -162,15 +162,20 @@ export interface ProvidersStepProps {
   client?: Pick<KineClient, 'command'>;
   platform?: CliPlatform;
   llmEnabled?: boolean;
+  /** The key draft kept by the setup screen, so Back keeps it (O7); without these the step keeps its own. */
+  draft?: string;
+  onDraft?(value: string): void;
   onDone(): void;
 }
 
-export function ProvidersStep({ client, platform, llmEnabled, onDone }: ProvidersStepProps) {
+export function ProvidersStep({ client, platform, llmEnabled, draft: heldDraft, onDraft: holdDraft, onDone }: ProvidersStepProps) {
   const c = client ?? getKine();
   // Whatever was saved before (a re-run of the step) arrives in the app snapshot: last4 and status only.
   const snap = useKine((s) => s.app.providers.find((r) => r.provider === BYTEPLUS && r.kind === 'api_key'));
   const [saved, setSaved] = useState<SavedKey | null | undefined>(undefined);
-  const [draft, setDraft] = useState('');
+  const [ownDraft, setOwnDraft] = useState('');
+  const draft = heldDraft ?? ownDraft;
+  const setDraft = holdDraft ?? setOwnDraft;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

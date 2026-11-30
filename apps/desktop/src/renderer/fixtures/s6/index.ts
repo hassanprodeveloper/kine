@@ -2,7 +2,10 @@
 // the screen. Spread into FIXTURES (fixtures/index.ts). Dev and test builds only: nothing outside fixtures/ may import this folder.
 import type { ComponentType } from 'react';
 
-export const S6_FIXTURES: Record<string, () => Promise<{ default: ComponentType }>> = {};
+export const S6_FIXTURES: Record<string, () => Promise<{ default: ComponentType }>> = {
+  'setup-a1-welcome': () => import('./setup-a1-welcome'),
+  'setup-spec': () => import('./setup-spec'),
+};
 
 /** True for the `?fixture=` names `FixtureRoot` sends to S6LiveFixture on a live run (S6 rule 5). */
 export function isS6Name(name: string): boolean {

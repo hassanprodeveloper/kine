@@ -4,9 +4,9 @@ import type { StoreApi } from 'zustand/vanilla';
 import { applyFrame, applyReset } from './apply-frame';
 import type { KineState, Screen } from './types';
 
-/** Q-1-37: first run (onboarding never completed) -> onboarding, else home. */
-export function screenFor(settings: AppSnapshot['settings']): Screen {
-  return settings['onboarding.completedAt'] == null ? 'onboarding' : 'home';
+/** Q-1-37: first run (onboarding never completed) -> onboarding, else home. Skip for now (O3) keeps Home for the session (Q26). */
+export function screenFor(settings: AppSnapshot['settings'], setupSkipped = false): Screen {
+  return settings['onboarding.completedAt'] == null && !setupSkipped ? 'onboarding' : 'home';
 }
 
 export async function loadAppSnapshot(client: KineClient, store: StoreApi<KineState>): Promise<AppSnapshot> {
@@ -22,7 +22,7 @@ export async function loadAppSnapshot(client: KineClient, store: StoreApi<KineSt
       connectivity: snap.connectivity,
     },
     streams: { ...s.streams, app: snap.lastSeq },
-    ui: { ...s.ui, screen: screenFor(snap.settings) },
+    ui: { ...s.ui, screen: screenFor(snap.settings, s.ui.setupSkipped) },
   });
   return snap;
 }

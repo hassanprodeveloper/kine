@@ -1,30 +1,12 @@
-import type { ModelManifest } from '@kine/schema';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { CliStepView } from './CliStep';
+import OnboardingScreen from './OnboardingScreen';
+import { SetupFrame, SetupSteps, STEPPER_STEPS } from './SetupFrame';
+import { WELCOME_FACTS, WelcomeStep } from './WelcomeStep';
 import { createFirstProject, DoneStepView, type FirstProjectProgress } from './DoneStep';
-import { defaultsError, fieldError, ModelsStepView, saveDefaults, visibleFields, type Availability, type Defaults } from './ModelsStep';
 import { COMING_LATER, DPAPI_NOTICE, maskKey, ProvidersStepView, runKeyTest, type KeyUiStatus, type SavedKey } from './ProvidersStep';
 import { formatBytes, StorageStepView, WARN_FREE_BYTES } from './StorageStep';
-
-// Renderer tests may not import @kine/core (renderer-no-core): a fixture with the manifest fields the step reads.
-// The real Seedance 2.5 manifest is exercised end to end by e2e/onboarding-providers.spec.ts.
-const enumParam = (key: string, label: string, def: string, values: string[]) => ({ key, type: 'enum', label, default: def, options: values.map((v) => ({ value: v, label: v })), providerField: key, group: 'basic' });
-const seedance = {
-  id: 'seedance-2.5',
-  provider: 'byteplus',
-  displayName: 'Seedance 2.5',
-  modality: 'video',
-  capabilities: { draft: { kind: 'native' } },
-  params: [
-    enumParam('resolution', 'Resolution', '720p', ['480p', '720p', '1080p']),
-    enumParam('ratio', 'Aspect ratio', '16:9', ['16:9', '9:16']),
-    { key: 'duration', type: 'int', label: 'Duration (s)', default: 4, min: 4, max: 30, step: 1, options: [{ value: -1, label: 'Auto' }], providerField: 'duration', group: 'basic' },
-    { key: 'generate_audio', type: 'bool', label: 'Generate audio', default: true, providerField: 'generate_audio', group: 'basic' },
-    { key: 'watermark', type: 'bool', label: 'Watermark', default: false, providerField: 'watermark', fixed: true },
-    { key: 'draft', type: 'bool', label: 'Draft', default: false, providerField: 'draft', hidden: true },
-    { key: 'output_format', type: 'enum', label: 'Output format', default: 'mp4', options: [{ value: 'mp4', label: 'MP4' }], providerField: 'output_format', group: 'advanced' },
-  ],
-} as unknown as ModelManifest;
 
 const providers = (o: Partial<Parameters<typeof ProvidersStepView>[0]> = {}) =>
   renderToStaticMarkup(<ProvidersStepView status="untested" hasKey={false} last4={null} draft="" platform="mac" {...o} />);
@@ -67,41 +49,6 @@ describe('ProvidersStepView', () => {
   it('disables Test with no key and nothing saved', () => {
     expect(providers()).toMatch(/data-action="test-key"[^>]*disabled/);
     expect(providers({ draft: 'abc' })).not.toMatch(/data-action="test-key"[^>]*disabled/);
-  });
-});
-
-const values = (o: Partial<Defaults> = {}): Defaults => ({ imageModel: null, videoModel: 'seedance-2.5', aspect: null, resolution: null, duration: null, draft: false, ...o });
-const available: Availability[] = [{ modelId: 'seedance-2.5', provider: 'byteplus', available: true }];
-const models = (o: Partial<Parameters<typeof ModelsStepView>[0]> = {}) =>
-  renderToStaticMarkup(<ModelsStepView models={[seedance]} availability={available} imageModel={null} videoModel="seedance-2.5" values={values()} {...o} />);
-
-describe('ModelsStepView', () => {
-  it('shows only the Seedance 2.5 params, with the manifest defaults', () => {
-    expect(visibleFields(seedance).map((f) => f.spec.key)).toEqual(['ratio', 'resolution', 'duration']);
-    const html = models();
-    expect(html).toContain('data-model="seedance-2.5"');
-    expect(html).toContain('Aspect ratio');
-    expect(html).toContain('Resolution');
-    expect(html).toContain('Duration (s)');
-    expect(html).toContain('<option value="16:9" selected');
-    expect(html).toContain('<option value="720p" selected');
-    expect(html).toContain('value="4"');
-    // not shown: fixed / hidden / advanced params
-    expect(html).not.toMatch(/Watermark|Return last frame|Output format|Execution expiry|Generate audio/);
-  });
-  it('offers the draft default only for a native-draft model', () => {
-    expect(models()).toContain('Make drafts first');
-    const noDraft: ModelManifest = { ...seedance, capabilities: { ...seedance.capabilities, draft: { kind: 'none' } } };
-    expect(models({ models: [noDraft] })).not.toContain('Make drafts first');
-  });
-  it('lists only unlocked models and explains when there are none', () => {
-    const html = models({ availability: [{ modelId: 'seedance-2.5', provider: 'byteplus', available: false }], videoModel: null });
-    expect(html).toContain('data-testid="no-models"');
-    expect(html).not.toContain('<option value="seedance-2.5"');
-    expect(models()).toContain('<option value="seedance-2.5"');
-  });
-  it('prefers a stored default over the manifest default', () => {
-    expect(models({ values: values({ resolution: '1080p', draft: true }) })).toContain('<option value="1080p" selected');
   });
 });
 
@@ -234,34 +181,103 @@ describe('runKeyTest', () => {
   });
 });
 
-describe('ModelsStep defaults', () => {
-  const duration = seedance.params.find((p) => p.key === 'duration')!;
-  it('validates duration against min/max and the sentinel option', () => {
-    expect(fieldError(duration, 4)).toBeNull();
-    expect(fieldError(duration, 30)).toBeNull();
-    expect(fieldError(duration, -1)).toBeNull(); // auto sentinel
-    expect(fieldError(duration, 0)).toMatch(/between 4 and 30/);
-    expect(fieldError(duration, 31)).not.toBeNull();
-    expect(fieldError(duration, 4.5)).toMatch(/number/);
-    expect(fieldError(duration, Number.NaN)).not.toBeNull();
-    expect(defaultsError(seedance, values({ duration: 0 }))).not.toBeNull();
-    expect(defaultsError(seedance, values())).toBeNull();
+const noop = (): void => undefined;
+const welcome = () => renderToStaticMarkup(<WelcomeStep onContinue={noop} onSkip={noop} />);
+
+describe('setup flow (C-1, O1)', () => {
+  it('is Welcome, then Claude Code, Providers, Storage, Ready; no Models step', () => {
+    expect(STEPPER_STEPS.map((x) => x.label)).toEqual(['Claude Code', 'Providers', 'Storage', 'Ready']);
+    expect(STEPPER_STEPS.map((x) => x.id)).toEqual(['cli', 'providers', 'storage', 'done']);
+    const html = renderToStaticMarkup(<SetupFrame step="cli">x</SetupFrame>);
+    expect(html).not.toMatch(/Models|Default models/);
   });
-  it('the view shows the error and disables Continue', () => {
-    const html = models({ values: values({ duration: 0 }) });
-    expect(html).toContain('data-testid="error-duration"');
-    expect(html).toMatch(/<button[^>]*primary[^>]*disabled/);
+  it('Welcome has no left panel; the other steps have "Set up Kine", the stepper and the leave-later note', () => {
+    const w = renderToStaticMarkup(<SetupFrame step="welcome">x</SetupFrame>);
+    expect(w).not.toContain('k-steps');
+    expect(w).not.toContain('<aside');
+    const c = renderToStaticMarkup(<SetupFrame step="cli">x</SetupFrame>);
+    expect(c).toContain('Set up Kine');
+    expect(c).toContain('Four checks before your first generation. About two minutes.');
+    expect(c).toContain('You can leave and finish later in Settings, under Setup checklist.');
+    expect(c).toContain('k-steps');
   });
-  it('save writes the form values with manifest defaults for untouched fields', async () => {
-    const { client, calls } = stub({ 'settings.update': () => ({}) });
-    await saveDefaults(client, [seedance], values({ resolution: '1080p', draft: true }));
-    expect(calls).toEqual([
-      { type: 'settings.update', payload: { patch: { defaults: { imageModel: null, videoModel: 'seedance-2.5', aspect: '16:9', resolution: '1080p', duration: 4, draft: true } } } },
-    ]);
+  it('renders in a full window with the no-tabs title bar (O1)', () => {
+    const html = renderToStaticMarkup(<SetupFrame step="welcome">x</SetupFrame>);
+    expect(html).toContain('data-shell="titlebar"');
+    expect(html).not.toContain('role="tablist"');
+    expect(html).not.toContain('k-tab');
   });
-  it('save refuses an out-of-range duration and sends nothing', async () => {
-    const { client, calls } = stub({ 'settings.update': () => ({}) });
-    await expect(saveDefaults(client, [seedance], values({ duration: 0 }))).rejects.toThrow(/Duration/);
-    expect(calls).toEqual([]);
+  it('step changes carry no transition or animation (O7, M rules)', () => {
+    for (const step of ['welcome', 'cli', 'providers', 'storage', 'done'] as const) {
+      expect(renderToStaticMarkup(<SetupFrame step={step}>x</SetupFrame>)).not.toMatch(/transition|animation|animate/i);
+    }
+  });
+});
+
+describe('WelcomeStep (O8, O3)', () => {
+  it('states what stays here, what goes to providers and what goes to Anthropic, as drawn', () => {
+    const html = welcome();
+    expect(WELCOME_FACTS.map((f) => f.title)).toEqual(['Stays on this computer', 'Sent to providers', 'Sent to Anthropic']);
+    expect(html.match(/k-fact/g)).toHaveLength(3);
+    expect(html).toContain('Projects, generated media and your keys are saved here.');
+    expect(html).toContain('Prompts and references go to the provider you choose, only when you press Generate.');
+    expect(html).toContain('Script and scene text go to Claude through Claude Code when you ask it to draft.');
+    expect(html).toContain('Make a film from a script');
+    expect(html).toContain('Setup takes about two minutes.');
+    expect(html).toContain('Get started');
+  });
+  it('shows Skip for now on Welcome and on no other step (U46)', () => {
+    expect(welcome()).toContain('Skip for now');
+    const others = [
+      renderToStaticMarkup(<CliStepView state="signed_out" status={null} platform="mac" />),
+      providers(),
+      storage(),
+      renderToStaticMarkup(<DoneStepView name="Film" />),
+    ];
+    for (const html of others) expect(html).not.toContain('Skip for now');
+  });
+});
+
+describe('setup stepper (setup-spec)', () => {
+  const stepper = (current: 'cli' | 'providers' | 'storage' | 'done') => renderToStaticMarkup(<SetupSteps current={current} onOpen={noop} />);
+  const item = (html: string, id: string): string => html.match(new RegExp(`<div[^>]*data-step-id="${id}"[^>]*>`))?.[0] ?? '';
+  it('marks done, current and upcoming steps', () => {
+    const html = stepper('storage');
+    expect(item(html, 'cli')).toContain('k-step--done');
+    expect(item(html, 'providers')).toContain('k-step--done');
+    expect(item(html, 'storage')).toContain('k-step--current');
+    expect(item(html, 'storage')).toContain('aria-current="step"');
+    expect(item(html, 'done')).not.toMatch(/k-step--/);
+  });
+  it('an upcoming step is not clickable and a done step reopens', () => {
+    const html = stepper('providers');
+    expect(item(html, 'cli')).toContain('tabindex="0"');
+    expect(item(html, 'providers')).not.toContain('tabindex');
+    expect(item(html, 'storage')).toContain('aria-disabled="true"');
+    expect(item(html, 'storage')).not.toContain('tabindex');
+    expect(item(html, 'done')).toContain('aria-disabled="true"');
+    // Without a handler (a specimen) no step is interactive.
+    expect(renderToStaticMarkup(<SetupSteps current="storage" />)).not.toContain('tabindex');
+  });
+  it('a done step shows a check, the others their number', () => {
+    const html = stepper('storage');
+    expect(html.match(/k-icon/g)).toHaveLength(2);
+    expect(html).toContain('>3</span>');
+    expect(html).toContain('>4</span>');
+  });
+});
+
+describe('OnboardingScreen values (O7)', () => {
+  it('opens at initialStep with initialValues; the screen, not the step, holds the key draft', () => {
+    vi.stubGlobal('window', { kine: { post: vi.fn(), onMessage: vi.fn(), onPortReset: vi.fn() } });
+    try {
+      const html = renderToStaticMarkup(<OnboardingScreen initialStep="providers" initialValues={{ byteplus: 'draft-key' }} />);
+      expect(html).toContain('data-provider="byteplus"');
+      expect(html).toContain('value="draft-key"');
+      expect(html).toContain('data-step-state="current"');
+      expect(renderToStaticMarkup(<OnboardingScreen />)).toContain('data-step="welcome"');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
