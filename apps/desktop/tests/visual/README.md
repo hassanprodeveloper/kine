@@ -16,9 +16,9 @@ content exists) can be checked with the same `diff.mjs`.
 `?fixture=<name>&source=live` mounts the **live** `ProjectScreen` instead of the presentational fixture view, so a UI
 task can diff the real code. The store is seeded from the fixture data (`src/renderer/fixtures/live/seed.ts`, built from
 `canvas-data.ts` and `scene-data.ts`) through a stub port installed as `window.kine` (`fixtures/live/stub-client.ts`):
-it answers `project.snapshot` and `script.versions` from the seed, answers any other query with an error, records every
+it answers `project.snapshot`, `script.versions` and `scene.detail` (by scene id, `LiveSeed.sceneDetails`) from the seed, answers any other query with an error, records every
 command in `window.__kineFixtureCommands` and acknowledges it with `null`, and sends no frames. Seeded names:
-`canvas-full-pipeline`, `canvas-app-view`, `scene-review`; any other name lists them. A seed may carry a start selection (`canvas-app-view` selects the S02 Shots node, so the inspector frame is open as in the reference). Like `?fixture=`, it exists only
+`canvas-full-pipeline`, `canvas-app-view`, `scene-review`; any other name lists them. A seed may carry a start selection (`canvas-app-view` selects the S02 Shots node, so the inspector frame is open as in the reference; `scene-review` selects S05, so the scene panel is open). Like `?fixture=`, it exists only
 in dev and test builds (`App.tsx` gates `FixtureRoot`).
 
 ```

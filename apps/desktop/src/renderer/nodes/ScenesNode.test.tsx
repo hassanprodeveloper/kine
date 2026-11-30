@@ -1,20 +1,40 @@
+import { isValidElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { moveTarget, missingFields, parseDuration, SceneStyleOverride, ScenesNodeView, sortedScenes, type SceneRow, type ScenesNodeViewProps } from './ScenesNode';
+import type { SceneDetailResult } from '@kine/schema';
+import { countAllApproved, openScene, rowMeta, rowStatus, ScenesNodeView, sortedScenes, type SceneRowData, type ScenesNodeViewProps } from './ScenesNode';
+import { SceneRow } from '../canvas/design/ScenesNodeView';
 import { nodeTypeForFile } from '../canvas/nodeTypes';
+import { kineStore } from '../store';
 
-// SSR reads the store's initial state: the flag and the scene's override are stubbed at their hooks.
-const stub = vi.hoisted(() => ({ on: false, override: undefined as unknown }));
-vi.mock('../store/dev-flags', () => ({ CHARACTERS_FLAG: 'characters', useDevFlag: () => stub.on }));
-vi.mock('../store', async (orig) => ({ ...(await orig<typeof import('../store')>()), useEntity: () => stub.override }));
-
-const scene = (n: number, over: Partial<SceneRow> = {}): SceneRow => ({
+const scene = (n: number, over: Partial<SceneRowData> = {}): SceneRowData => ({
   id: `s${String(n).padStart(4, '0')}`,
   order_key: String.fromCharCode(64 + n),
   slugline: `INT. ROOM ${n}`,
   summary: `Summary ${n}`,
   est_duration_sec: 30,
   shots_node_id: null,
+  approved_at: null,
+  ...over,
+});
+
+const detail = (over: Partial<SceneDetailResult> = {}): SceneDetailResult => ({
+  id: 's0001',
+  number: 1,
+  name: 'INT. ROOM 1',
+  status: 'not_approved',
+  scriptVersionId: null,
+  slugline: 'INT. ROOM 1',
+  estDurationSec: 72,
+  characterCount: 3,
+  location: { subjectId: 'l1', name: 'Ferry deck', lookUsed: null },
+  summary: null,
+  text: null,
+  characters: [],
+  props: [],
+  filmLook: { overridden: false, lens: null, lighting: null, palette: null, filmLook: null, freeText: null },
+  approved: false,
+  shotsNodeId: null,
   ...over,
 });
 
@@ -23,17 +43,11 @@ const base: ScenesNodeViewProps = {
   stateReason: null,
   approval: 'none',
   scenes: [],
-  draft: null,
+  allApprovedCount: 0,
   busy: false,
   error: null,
+  onRow: () => undefined,
   onAdd: () => undefined,
-  onEdit: () => undefined,
-  onDraft: () => undefined,
-  onSave: () => undefined,
-  onCancel: () => undefined,
-  onDelete: () => undefined,
-  onMove: () => undefined,
-  onApprove: () => undefined,
   onRetry: () => undefined,
 };
 const html = (over: Partial<ScenesNodeViewProps>) => renderToStaticMarkup(<ScenesNodeView {...base} {...over} />);
@@ -43,111 +57,107 @@ describe('ScenesNode helpers', () => {
     expect(nodeTypeForFile('../nodes/ScenesNode.tsx')).toBe('scenes');
   });
 
-  it('lists the fields a scene lacks', () => {
-    expect(missingFields(scene(1))).toEqual([]);
-    expect(missingFields(scene(1, { slugline: null, summary: '  ', est_duration_sec: null }))).toEqual(['slugline', 'summary', 'duration']);
-  });
-
   it('sorts by order key, not by insertion or id', () => {
     const map = { z: { order_key: 'A' }, a: { order_key: 'B' }, m: { order_key: 'AV' } };
     expect(sortedScenes(map).map((s) => s.id)).toEqual(['z', 'm', 'a']);
     expect(sortedScenes(undefined)).toEqual([]);
   });
 
-  it('a scene built from patches reads unset fields as missing, with no shots node', () => {
+  it('a scene built from patches reads unset fields as missing, with no shots node and not approved', () => {
     const [one] = sortedScenes({ x: { order_key: 'A', slugline: 'INT. X' } });
-    expect(one).toEqual({ id: 'x', order_key: 'A', slugline: 'INT. X', summary: null, est_duration_sec: null, shots_node_id: null });
-    expect(missingFields(one!)).toEqual(['summary', 'duration']);
+    expect(one).toEqual({ id: 'x', order_key: 'A', slugline: 'INT. X', summary: null, est_duration_sec: null, shots_node_id: null, approved_at: null });
   });
 
-  it('names the neighbour a move goes behind', () => {
-    const list = [scene(1), scene(2), scene(3)];
-    expect(moveTarget(list, 0, -1)).toBeUndefined();
-    expect(moveTarget(list, 2, 1)).toBeUndefined();
-    expect(moveTarget(list, 1, -1)).toEqual({ after: null });
-    expect(moveTarget(list, 2, -1)).toEqual({ after: list[0]!.id });
-    expect(moveTarget(list, 0, 1)).toEqual({ after: list[1]!.id });
+  it('row status is the engine row status (S2-T09, 04 §6) drawn as the reference badges', () => {
+    const s = scene(1);
+    expect(rowStatus('not_approved', s, null)).toMatchObject({ label: 'Not approved' });
+    expect(rowStatus('in_progress', s, 'n1')).toMatchObject({ label: 'In progress' });
+    expect(rowStatus('all_shots_approved', s, 'n1')).toMatchObject({ label: 'All approved' });
+    expect(rowStatus('approved', s, 'n1')).toMatchObject({ label: 'Approved' });
+    // An approved scene without a Shots node shows the row button, not a badge.
+    expect(rowStatus('approved', s, null)).toBe('generate');
   });
 
-  it('parses a duration field', () => {
-    expect(parseDuration('')).toBeNull();
-    expect(parseDuration(' 45 ')).toBe(45);
-    expect(parseDuration('4.5')).toBe('invalid');
-    expect(parseDuration('abc')).toBe('invalid');
+  it('before the detail arrives the badge follows approved_at alone', () => {
+    expect(rowStatus(null, scene(1), null)).toMatchObject({ label: 'Not approved' });
+    expect(rowStatus(null, scene(1, { approved_at: 5 }), 'n1')).toMatchObject({ label: 'Approved' });
+  });
+
+  it('row meta: characters, location, duration; a missing part is left out', () => {
+    expect(rowMeta(detail(), scene(1))).toBe('3 characters · Ferry deck · 1:12');
+    expect(rowMeta(detail({ characterCount: 1, location: null, estDurationSec: null }), scene(1))).toBe('1 character');
+    expect(rowMeta(null, scene(1, { est_duration_sec: 65 }))).toBe('1:05');
+  });
+
+  it('counts the scenes whose shots are all approved', () => {
+    const scenes = [scene(1, { approved_at: 1 }), scene(2, { approved_at: 1 }), scene(3, { approved_at: 1 }), scene(4)];
+    const shots = {
+      a: { scene_id: scenes[0]!.id, status: 'approved' },
+      b: { scene_id: scenes[0]!.id, status: 'approved' },
+      c: { scene_id: scenes[1]!.id, status: 'approved' },
+      d: { scene_id: scenes[1]!.id, status: 'ready' },
+      e: { scene_id: scenes[3]!.id, status: 'approved' },
+    };
+    expect(countAllApproved(scenes, shots)).toBe(1);
+    expect(countAllApproved(scenes, undefined)).toBe(0);
   });
 });
 
 describe('ScenesNode view', () => {
-  it('ready list: number, slugline, summary, duration, status and the actions', () => {
-    const out = html({ scenes: [scene(1), scene(2, { shots_node_id: 'n1' })] });
+  it('ready list: number, slugline, meta, status, port, and the footer summary and Add scene', () => {
+    const out = html({ scenes: [scene(1), scene(2, { shots_node_id: 'n1', approved_at: 1 })], allApprovedCount: 1 });
     expect(out).toContain('INT. ROOM 1');
-    expect(out).toContain('Summary 2');
-    expect(out).toContain('30 s');
-    expect(out).toContain('No shots');
-    expect(out).toContain('Has shots');
-    expect(out).toContain('Approve list');
+    expect(out).toContain('S01');
+    expect(out).toContain('S02');
+    expect(out).toContain('Not approved');
+    expect(out).toContain('Approved');
+    expect(out.match(/class="k-srow"/g)).toHaveLength(2);
+    expect(out.match(/class="k-port"/g)).toHaveLength(1);
+    expect(out).toContain('2 scenes · 1 of 2 all approved');
     expect(out).toContain('Add scene');
-    expect(out).toContain('2 scenes');
-    expect(out).not.toContain('Missing');
   });
 
-  it('highlights empty fields with the warning tone', () => {
-    const out = html({ scenes: [scene(1, { slugline: null, summary: null, est_duration_sec: null })] });
-    for (const t of ['Missing slugline', 'Missing summary', 'Missing duration', '3 missing']) expect(out).toContain(t);
-  });
-
-  it('Create videos is visible but disabled until 1.24 passes a handler', () => {
-    expect(html({ scenes: [scene(1)] })).toMatch(/<button[^>]*disabled[^>]*>Create videos<\/button>/);
-    expect(html({ scenes: [scene(1)], onCreateVideos: () => undefined })).not.toMatch(/<button[^>]*disabled[^>]*>Create videos<\/button>/);
-  });
-
-  it('a scene with shots cannot be deleted and its duration is locked while editing', () => {
-    const s = scene(1, { shots_node_id: 'n1' });
-    const out = html({ scenes: [s], draft: { id: s.id, slugline: 'a', summary: 'b', est: '30' } });
-    expect(out).toMatch(/<button[^>]*aria-label="Delete scene"[^>]*disabled/);
-    expect(out).toMatch(/<input[^>]*disabled[^>]*value="30"/);
-    expect(out).toContain('Save scene');
-  });
-
-  it('the first scene cannot move up and the last cannot move down', () => {
+  it('the inline edit form, row tools, style override and list approval are gone (U24, U25)', () => {
     const out = html({ scenes: [scene(1), scene(2)] });
-    const up = [...out.matchAll(/<button[^>]*aria-label="Move up"[^>]*>/g)].map((m) => m[0].includes('disabled'));
-    const down = [...out.matchAll(/<button[^>]*>Move down<\/button>/g)].map((m) => m[0].includes('disabled'));
-    expect(up).toEqual([true, false]);
-    expect(down).toEqual([false, true]);
+    for (const gone of ['Approve list', 'Edit scene', 'Move up', 'Move down', 'Delete scene', 'Add scene below', 'Style override', 'Save scene']) {
+      expect(out).not.toContain(gone);
+    }
+  });
+
+  it('an approved scene without a Shots node keeps today\'s "Create videos" row button until S2-T14', () => {
+    // Without the detail, `approved_at` and a null shots node give the approved-without-shots row.
+    const out = html({ scenes: [scene(1, { approved_at: 1 })], onCreateVideos: () => undefined });
+    expect(out).toMatch(/<button[^>]*>Create videos<\/button>/);
+    expect(out).not.toContain('Generate videos');
+    expect(html({ scenes: [scene(1)] })).not.toContain('Create videos');
+  });
+
+  it('a missing slugline reads as missing', () => {
+    expect(html({ scenes: [scene(1, { slugline: ' ' })] })).toContain('Missing slugline');
+  });
+
+  it('header badge: Approved when the node is approved, else its state', () => {
+    expect(html({ approval: 'approved' })).toContain('Approved');
+    expect(html({ approval: 'none' })).toContain('Ready');
   });
 
   it('below 40% zoom only the header renders (C7)', () => {
     const out = html({ scenes: [scene(1)], lod: true });
     expect(out).toContain('k-node k-node--scenes');
     expect(out).toContain('k-node__head');
-    expect(out).toContain('Scenes');
     expect(out).not.toContain('scene-row');
     expect(out).not.toContain('k-node__foot');
     expect(out).not.toContain('INT. ROOM 1');
   });
 
-  it('rows are k-srow rows; a row with shots carries a port; selected adds the frame', () => {
-    const out = html({ scenes: [scene(1), scene(2, { shots_node_id: 'n1' })], selected: true });
-    expect(out.match(/class="k-srow"/g)).toHaveLength(2);
-    expect(out.match(/class="k-port"/g)).toHaveLength(1);
-    expect(out).toContain('S01');
-    expect(out).toContain('k-node--selected');
-  });
-
-  it('failed and interrupted frames', () => {
+  it('selected adds the frame; failed and interrupted frames', () => {
+    expect(html({ selected: true })).toContain('k-node--selected');
     expect(html({ state: 'failed' })).toContain('k-node--failed');
     expect(html({ state: 'interrupted' })).toContain('k-node--interrupted');
   });
 
-  it('approved: no Approve list, a status note instead', () => {
-    const out = html({ approval: 'approved', scenes: [scene(1)] });
-    expect(out).not.toContain('Approve list');
-    expect(out).toContain('Approved');
-  });
-
-  it('failed shows the reason and Retry; interrupted shows "Interrupted:"', () => {
-    const failed = html({ state: 'failed', stateReason: 'CLI exited', scenes: [] });
+  it('failed shows the reason and Retry; interrupted shows "Interrupted:"; neither lists scenes', () => {
+    const failed = html({ state: 'failed', stateReason: 'CLI exited' });
     expect(failed).toContain('CLI exited');
     expect(failed).toContain('Retry');
     expect(failed).not.toContain('Add scene');
@@ -160,7 +170,11 @@ describe('ScenesNode view', () => {
     const out = html({ state: 'preparing' });
     expect(out).toContain('Extracting scenes');
     expect(out).not.toContain('Retry');
-    expect(out).not.toContain('Approve list');
+    expect(out).not.toContain('Add scene');
+  });
+
+  it('an action error shows under the list', () => {
+    expect(html({ scenes: [scene(1)], error: 'boom' })).toContain('boom');
   });
 
   it('is virtualized: 500 scenes render only a window of rows', () => {
@@ -173,35 +187,34 @@ describe('ScenesNode view', () => {
   });
 
   it('plain text only (12 §1)', () => {
-    const out = html({ scenes: [scene(1, { summary: '<img src=x onerror=alert(1)>' })] });
+    const out = html({ scenes: [scene(1, { slugline: '<img src=x onerror=alert(1)>' })] });
     expect(out).not.toContain('<img');
   });
 });
 
-describe('ScenesNode style override entry (2.04)', () => {
-  const entry = () => <SceneStyleOverride sceneId="s0001" />;
-
-  it('the view renders the slot per row and nothing without it', () => {
-    const rows = [scene(1), scene(2)];
-    expect(html({ scenes: rows })).not.toContain('slot-');
-    const out = html({ scenes: rows, renderStyleOverride: (id) => <i>{`slot-${id}`}</i> });
-    for (const r of rows) expect(out).toContain(`slot-${r.id}`);
+describe('R1: a row press opens the scene panel', () => {
+  it('pressing the row calls onRow with the scene id; the Create videos button does not press the row', () => {
+    const onRow = vi.fn();
+    const onGenerate = vi.fn();
+    const spec = { id: 's0003', no: 'S03', title: 't', meta: 'm', status: 'generate' as const, port: false };
+    const root = SceneRow({ row: spec, generateLabel: 'Create videos', onRow, onGenerateVideos: onGenerate }) as ReactElement<{
+      onClick(): void;
+      children: unknown[];
+    }>;
+    root.props.onClick();
+    expect(onRow).toHaveBeenCalledWith('s0003');
+    const button = (root.props.children as unknown[]).find((c): c is ReactElement<{ onClick(e: { stopPropagation(): void }): void }> => isValidElement(c) && c.type === 'button')!;
+    const stop = vi.fn();
+    button.props.onClick({ stopPropagation: stop });
+    expect(stop).toHaveBeenCalled();
+    expect(onGenerate).toHaveBeenCalledWith('s0003');
+    expect(onRow).toHaveBeenCalledTimes(1);
   });
 
-  it('flag off: no override entry', () => {
-    stub.on = false;
-    expect(renderToStaticMarkup(entry())).toBe('');
-  });
-
-  it('flag on: the Style override entry shows; a set override is marked', () => {
-    stub.on = true;
-    stub.override = null;
-    expect(renderToStaticMarkup(entry())).toContain('Style override');
-    expect(renderToStaticMarkup(entry())).not.toContain('Overrides project style');
-    stub.override = { lens: '85mm' };
-    expect(renderToStaticMarkup(entry())).toContain('Overrides project style');
-    stub.override = { lens: ' ' };
-    expect(renderToStaticMarkup(entry())).not.toContain('Overrides project style');
-    stub.on = false;
+  it('openScene selects the scene and opens the scene panel in the right slot', () => {
+    kineStore.setState((s) => ({ ui: { ...s.ui, selection: null, rightPanel: null } }));
+    openScene('s0005');
+    expect(kineStore.getState().ui.selection).toEqual({ kind: 'scene', id: 's0005' });
+    expect(kineStore.getState().ui.rightPanel).toBe('scene');
   });
 });

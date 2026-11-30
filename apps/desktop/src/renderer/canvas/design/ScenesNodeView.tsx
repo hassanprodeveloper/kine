@@ -1,5 +1,6 @@
 // Scenes node (canvas-nodes.md): one k-srow per scene with its status, a port on rows that own a Shots node;
 // an approved scene without a Shots node shows Generate videos. Footer: Add scene.
+import type { ReactNode } from 'react';
 import { Icon } from '../../shell/icons';
 import { Badge, type BadgeSpec } from './Badge';
 import { NodeFrame, type NodeViewProps } from './NodeFrame';
@@ -24,32 +25,60 @@ export interface ScenesNodeViewProps extends NodeViewProps {
   more?: string;
   /** "64 scenes · 1 of 64 all approved". */
   summary: string;
+  /** Label of the row button on an approved scene without a Shots node; the drawn "Generate videos" by default. */
+  generateLabel?: string;
+  /** Lets the live node draw the rows itself (a windowed list, 13 §8); each row is a `SceneRow`. */
+  renderRows?(rows: readonly SceneRowSpec[]): ReactNode;
   onRow?(id: string): void;
   onGenerateVideos?(id: string): void;
   onAddScene?(): void;
 }
 
-export function ScenesNodeView({ badge, rows, more, summary, onRow, onGenerateVideos, onAddScene, ...view }: ScenesNodeViewProps) {
+interface SceneRowProps {
+  row: SceneRowSpec;
+  generateLabel?: string;
+  onRow?(id: string): void;
+  onGenerateVideos?(id: string): void;
+}
+
+/** One `k-srow` of the Scenes node. */
+export function SceneRow({ row: r, generateLabel = 'Generate videos', onRow, onGenerateVideos }: SceneRowProps) {
+  return (
+    <div className="k-srow" data-scene={r.id} onClick={() => onRow?.(r.id)}>
+      <span className="k-srow__no">{r.no}</span>
+      <div className="k-srow__main">
+        <div className="k-srow__title">{r.title}</div>
+        <div className="k-srow__meta">{r.meta}</div>
+      </div>
+      {r.status === 'generate' ? (
+        <button
+          className="k-btn k-btn--secondary k-btn--sm"
+          type="button"
+          onClick={(e) => {
+            // The button belongs to the row, but pressing it must not also open the row's panel (R1).
+            e.stopPropagation();
+            onGenerateVideos?.(r.id);
+          }}
+        >
+          {generateLabel}
+        </button>
+      ) : (
+        <Badge {...r.status} />
+      )}
+      {r.port && <span className="k-port" />}
+    </div>
+  );
+}
+
+export function ScenesNodeView({ badge, rows, more, summary, generateLabel, renderRows, onRow, onGenerateVideos, onAddScene, ...view }: ScenesNodeViewProps) {
   return (
     <NodeFrame {...view} kind="scenes" ports={{ in: true }} icon="film" title="Scenes" badge={badge}>
       <div>
-        {rows.map((r) => (
-          <div className="k-srow" key={r.id} data-scene={r.id} onClick={() => onRow?.(r.id)}>
-            <span className="k-srow__no">{r.no}</span>
-            <div className="k-srow__main">
-              <div className="k-srow__title">{r.title}</div>
-              <div className="k-srow__meta">{r.meta}</div>
-            </div>
-            {r.status === 'generate' ? (
-              <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={() => onGenerateVideos?.(r.id)}>
-                Generate videos
-              </button>
-            ) : (
-              <Badge {...r.status} />
-            )}
-            {r.port && <span className="k-port" />}
-          </div>
-        ))}
+        {renderRows !== undefined
+          ? renderRows(rows)
+          : rows.map((r) => (
+              <SceneRow key={r.id} row={r} {...(generateLabel !== undefined ? { generateLabel } : {})} {...(onRow !== undefined ? { onRow } : {})} {...(onGenerateVideos !== undefined ? { onGenerateVideos } : {})} />
+            ))}
         {more !== undefined && (
           <div className="k-srow caption" style={{ height: 36, justifyContent: 'center', color: 'var(--text-muted)' }}>
             {more}

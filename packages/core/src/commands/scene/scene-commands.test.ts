@@ -271,6 +271,30 @@ describe('scene commands', () => {
     expect(order(r)).toEqual([ids[1], ids[0]]);
   });
 
+  // S2-T11a: the inline edit, delete, reorder and list-approval UI left the Scenes node (U24); the engine commands stay and
+  // the flows `scenes.spec.ts` ran against them are carried here: every result is read back after the engine stops and the
+  // project directory is opened again (the relaunch).
+  it('scene.update, scene.delete, scene.reorder and scenes.approve persist across closing and reopening the project folder', async () => {
+    const r = await boot();
+    const { nodeId, ids } = seed(r, 4);
+    await r.ok('scene.update', { id: ids[0], slugline: 'INT. EDITED', summary: 'New summary', estDurationSec: 45 });
+    await r.ok('scene.delete', { id: ids[3] });
+    await r.ok('scene.reorder', { id: ids[2], after: null });
+    await r.ok('scenes.approve', { id: nodeId });
+    const root = r.open.root;
+    await engines.pop()!.stop();
+
+    const db = openProjectDb(root, { migrationsFolder: REAL_PROJECT_MIGRATIONS });
+    try {
+      const scenes = db.sqlite.prepare('SELECT id, slugline, summary, est_duration_sec FROM scene ORDER BY order_key').all() as Record<string, unknown>[];
+      expect(scenes.map((s) => s['id'])).toEqual([ids[2], ids[0], ids[1]]);
+      expect(scenes.find((s) => s['id'] === ids[0])).toMatchObject({ slugline: 'INT. EDITED', summary: 'New summary', est_duration_sec: 45 });
+      expect(db.sqlite.prepare('SELECT approval FROM node WHERE id = ?').get(nodeId)).toEqual({ approval: 'approved' });
+    } finally {
+      db.close();
+    }
+  });
+
   describe('scene.approve (W19, C13, A-6)', () => {
     /** Two subjects: u1 has an unlocked look, then two locked looks (look order = id order); u2 has no locked look. */
     function seedSubjects(r: Rig, sceneId: string): void {

@@ -18,6 +18,8 @@ export interface SceneAsset {
   sub: string;
   /** The look or variant the scene uses (`k-mini--on`). */
   look: string;
+  /** False when the look used has no locked sheet yet: no "Locked" badge. Default true (the drawn state). */
+  locked?: boolean;
   /** The sheet image, drawn inside the 150px framed thumbnail. */
   image: ReactNode;
 }
@@ -44,6 +46,8 @@ export interface ScenePanelProps {
   filmLook: string;
   /** Edit with Claude, shown before approval only. */
   exchanges: readonly SceneEditExchange[];
+  /** Draws the Edit with Claude section before approval (default true). The live panel leaves it out until S4-T06. */
+  withEdit?: boolean;
   draft: string;
   onDraftChange(value: string): void;
   onSend(): void;
@@ -71,11 +75,13 @@ function AssetRow({ asset }: { asset: SceneAsset }) {
           {asset.sub}
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <span className="k-mini k-mini--on">{asset.look}</span>
-          <span className="k-badge k-badge--success">
-            <Icon name="lock" size={12} strokeWidth={2} />
-            Locked
-          </span>
+          {asset.look !== '' && <span className="k-mini k-mini--on">{asset.look}</span>}
+          {asset.locked !== false && (
+            <span className="k-badge k-badge--success">
+              <Icon name="lock" size={12} strokeWidth={2} />
+              Locked
+            </span>
+          )}
         </div>
       </div>
     </div>
@@ -214,7 +220,7 @@ export function ScenePanel(p: ScenePanelProps) {
               Scene approved. Text, characters and looks are locked and cannot be changed.
             </div>
           </div>
-        ) : (
+        ) : p.withEdit === false ? null : (
           <EditWithClaude exchanges={p.exchanges} draft={p.draft} onDraftChange={p.onDraftChange} onSend={p.onSend} onUndo={p.onUndo} />
         )}
       </div>

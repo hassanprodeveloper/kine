@@ -23,7 +23,7 @@ const stillAfter = (page: Page, ui: Ui, selectors: string[]) =>
 
 // M8 on the live-seeded project screen (port of the app-launching test in M8-panel-dialog-instant.app.spec.ts): the
 // Outline aside and the inspector frame are at their final state as soon as the selection changes. The scene panel part
-// is added by S2-T11a, once the live scene panel exists.
+// is the second test below (S2-T11a).
 test('M8 live-seeded: the Outline aside and the inspector open instantly', async ({ page }) => {
   await page.goto('/?fixture=canvas-app-view&source=live');
   await expect(page.getByRole('complementary', { name: 'Outline' })).toBeVisible();
@@ -31,4 +31,15 @@ test('M8 live-seeded: the Outline aside and the inspector open instantly', async
   await expect(page.locator('.k-inspector')).toHaveCount(0);
   const inspector = await stillAfter(page, { selection: { kind: 'node', id: 'n1' }, rightPanel: 'inspector' }, ['aside[aria-label="Outline"]', '.k-inspector']);
   for (const m of inspector) expect(m).toEqual({ s: m.s, present: true, still: true, opacity: '1' });
+});
+
+// The scene panel frame (S2-T11a): on the live-seeded scene-review the `.k-detail` frame is at its final state as soon as a
+// scene is selected (no transition, no animation, opacity 1); its content follows the `scene.detail` query.
+test('M8 live-seeded: the scene panel frame opens instantly', async ({ page }) => {
+  await page.goto('/?fixture=scene-review&source=live');
+  await expect(page.locator('.k-detail')).toHaveCount(1);
+  await stillAfter(page, { selection: null, rightPanel: null }, []);
+  await expect(page.locator('.k-detail')).toHaveCount(0);
+  const panel = await stillAfter(page, { selection: { kind: 'scene', id: 's1' }, rightPanel: 'scene' }, ['.k-detail']);
+  for (const m of panel) expect(m).toEqual({ s: m.s, present: true, still: true, opacity: '1' });
 });

@@ -1,9 +1,9 @@
 // Live-seeded fixtures (`?fixture=<name>&source=live`): the fixture data as a `project.snapshot` result, so the live
 // ProjectScreen renders it through the real store. Dev and test builds only (FixtureRoot is gated in App.tsx).
 // Ids are fixed ULIDs; times are fixed so every shot is the same.
-import type { ProjectSnapshot, ScriptVersionEntry } from '@kine/schema';
+import type { ProjectSnapshot, SceneDetailResult, ScriptVersionEntry } from '@kine/schema';
 import { POS, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
-import { SCENE_REVIEW } from '../scene-data';
+import { SCENE_REVIEW, type SceneAssetData } from '../scene-data';
 import type { Selection } from '../../store';
 
 export interface LiveSeed {
@@ -12,6 +12,8 @@ export interface LiveSeed {
   scriptVersions: ScriptVersionEntry[];
   /** The project screen's selection at start (it opens the matching right slot). */
   selection?: Selection;
+  /** The `scene.detail` answers by scene id (S2-T11a): the Scenes rows and the scene panel read them. */
+  sceneDetails?: Record<string, SceneDetailResult>;
 }
 
 const T = 1_700_000_000_000;
@@ -54,6 +56,13 @@ const node = (id: string, type: NodeRow['type'], at: { x: number; y: number }, e
   ...extra,
 });
 
+/** "3 characters · Ferry deck · 1:12" (reference/canvas-full-pipeline.html Scenes rows) -> its parts. */
+const parseMeta = (meta: string): { characters: number; location: string; seconds: number } | null => {
+  const m = /^(\d+) characters? · (.+) · (\d+):(\d{2})$/.exec(meta);
+  return m === null ? null : { characters: Number(m[1]), location: m[2]!, seconds: Number(m[3]) * 60 + Number(m[4]) };
+};
+const rowDuration = (meta: string): number | null => parseMeta(meta)?.seconds ?? null;
+
 const scriptText = SCRIPT.preview.map((r) => r.text).join('');
 
 /** The canvas-full-pipeline nodes that have a live node type: Script, the four Sheets, Scenes, three Shots. */
@@ -81,7 +90,7 @@ function pipelineSnapshot(name: string, sceneOverride?: { index: number; sluglin
       slugline: over?.slugline ?? row.title,
       summary: over?.summary ?? row.meta,
       location_subject_id: null,
-      est_duration_sec: null,
+      est_duration_sec: rowDuration(row.meta),
       style_override: null,
       approved_at: typeof row.status === 'object' && row.status.label !== 'Not approved' && row.status.label !== 'In progress' ? T : null,
       shots_node_id: i < SHOT_KEYS.length ? shotsNode(i) : null,
@@ -125,13 +134,71 @@ const scriptVersions: ScriptVersionEntry[] = [
 // Shots node count follows canvas-data.ts SHOTS (one per scene with shots).
 if (SHOTS.length !== SHOT_KEYS.length) throw new Error('live seed: SHOTS and SHOT_KEYS disagree');
 
-/** Seeds by fixture name; the scene seed puts the scene-review scene (S05) into the Scenes node. */
+const STATUS_OF: Record<string, SceneDetailResult['status']> = {
+  'All approved': 'all_shots_approved',
+  'In progress': 'in_progress',
+  Approved: 'approved',
+  'Not approved': 'not_approved',
+};
+
+const NO_FILM_LOOK: SceneDetailResult['filmLook'] = { overridden: false, lens: null, lighting: null, palette: null, filmLook: null, freeText: null };
+
+/**
+ * The `scene.detail` answer of every seeded scene, from the reference rows (status label, "3 characters · Ferry deck · 1:12").
+ * The scene given as `review` also carries the scene-review panel content (scene-data.ts SCENE_REVIEW); the others list no
+ * characters, props or text, because the reference draws none for them. Asset ids are fixed ULIDs of locked sheets.
+ */
+function sceneDetails(snapshot: ProjectSnapshot, review?: { index: number }): Record<string, SceneDetailResult> {
+  const use = (a: SceneAssetData, n: number): SceneDetailResult['characters'][number] => ({
+    subjectId: ulid(200 + n),
+    name: a.name,
+    lookUsed: { lookId: ulid(300 + n), name: a.look, lockedAssetId: ulid(400 + n) },
+  });
+  return Object.fromEntries(
+    snapshot.scenes.map((scene, i) => {
+      const row = SCENES.rows[i]!;
+      const meta = parseMeta(row.meta);
+      const label = typeof row.status === 'object' ? row.status.label : 'Approved';
+      const isReview = review?.index === i;
+      const detail: SceneDetailResult = {
+        id: scene.id,
+        number: i + 1,
+        name: scene.slugline,
+        status: STATUS_OF[label] ?? 'approved',
+        scriptVersionId: SCRIPT_VERSION_ID,
+        slugline: scene.slugline,
+        estDurationSec: scene.est_duration_sec,
+        characterCount: meta?.characters ?? 0,
+        location: meta === null ? null : { subjectId: ulid(250 + i), name: meta.location, lookUsed: isReview ? use(SCENE_REVIEW.locationAndProps[0]!, 5).lookUsed : null },
+        summary: scene.summary,
+        text: isReview ? SCENE_REVIEW.sceneText.map((r) => r.text).join('') : null,
+        characters: isReview ? SCENE_REVIEW.characters.map((c, n) => use(c, n)) : [],
+        props: isReview ? SCENE_REVIEW.locationAndProps.slice(1).map((p, n) => use(p, 6 + n)) : [],
+        filmLook: NO_FILM_LOOK,
+        approved: scene.approved_at !== null,
+        shotsNodeId: scene.shots_node_id,
+      };
+      return [scene.id, detail];
+    }),
+  );
+}
+
+/** The scene-review scene (S05) is the fifth reference row. */
+const REVIEW_INDEX = 4;
+
+const pipelineSeed = (selection?: Selection, review?: { index: number }): LiveSeed => {
+  const snapshot = pipelineSnapshot(
+    'The Last Ferry',
+    review === undefined ? undefined : { index: review.index, slugline: SCENE_REVIEW.slugline, summary: SCENE_REVIEW.summary },
+  );
+  return { snapshot, scriptVersions, sceneDetails: sceneDetails(snapshot, review), ...(selection !== undefined ? { selection } : {}) };
+};
+
+/** Seeds by fixture name; the scene seed puts the scene-review scene (S05) into the Scenes node and selects it. */
 export const LIVE_SEEDS: Record<string, LiveSeed> = {
-  'canvas-full-pipeline': { snapshot: pipelineSnapshot('The Last Ferry'), scriptVersions },
+  'canvas-full-pipeline': pipelineSeed(),
   // The reference selects a shot in S02, so the inspector frame is open (its content comes in S4).
-  'canvas-app-view': { snapshot: pipelineSnapshot('The Last Ferry'), scriptVersions, selection: { kind: 'node', id: ulid(41) } },
-  'scene-review': {
-    snapshot: pipelineSnapshot('The Last Ferry', { index: 4, slugline: SCENE_REVIEW.slugline, summary: SCENE_REVIEW.summary }),
-    scriptVersions,
-  },
+  'canvas-app-view': pipelineSeed({ kind: 'node', id: ulid(41) }),
+  // The reference has the S05 panel open: a `scene` selection opens the right slot's scene panel (R1).
+  'scene-review': pipelineSeed({ kind: 'scene', id: ulid(50 + REVIEW_INDEX) }, { index: REVIEW_INDEX }),
 };

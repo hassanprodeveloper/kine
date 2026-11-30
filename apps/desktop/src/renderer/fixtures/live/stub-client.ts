@@ -17,9 +17,10 @@ export interface StubPort extends ClientPort {
 type Request = { kind: string; id: string; type?: string; payload?: unknown; stream?: string };
 
 /** The seed's answer for a query, or undefined when the seed has none. */
-export function answerQuery(seed: LiveSeed, type: string): unknown {
+export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): unknown {
   if (type === 'project.snapshot') return seed.snapshot;
   if (type === 'script.versions') return seed.scriptVersions;
+  if (type === 'scene.detail') return seed.sceneDetails?.[(payload as { sceneId?: string } | undefined)?.sceneId ?? ''];
   return undefined;
 }
 
@@ -40,7 +41,7 @@ export function createStubPort(seed: LiveSeed): StubPort {
         commands.push({ type: m.type ?? '', payload: m.payload, stream: m.stream ?? 'app' });
         reply({ kind: 'result', id: m.id, ok: true, data: null });
       } else if (m.kind === 'query') {
-        const data = answerQuery(seed, m.type ?? '');
+        const data = answerQuery(seed, m.type ?? '', m.payload);
         reply(
           data === undefined
             ? { kind: 'result', id: m.id, ok: false, error: { code: 'internal', message: `fixture stub: no seed for ${m.type ?? ''}`, retryable: false, at: 0 } }

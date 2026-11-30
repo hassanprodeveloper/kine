@@ -1,7 +1,8 @@
-import { ProjectSnapshotResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
+import { ProjectSnapshotResultSchema, SceneDetailResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
 import { createKineClient } from '@kine/schema/client';
 import { describe, expect, it } from 'vitest';
 import { parseSnapshot, seedFromSnapshot } from '../../store/project-stream';
+import { rightPanelFor } from '../../store';
 import { LIVE_PROJECT_ID, LIVE_SEEDS } from './seed';
 import { createStubPort } from './stub-client';
 
@@ -14,6 +15,9 @@ describe('live fixture seeds', () => {
     it(`${name}: parses with the project-snapshot schema and seeds the store`, () => {
       expect(() => ProjectSnapshotResultSchema.parse(seed.snapshot)).not.toThrow();
       expect(() => ScriptVersionsResultSchema.parse(seed.scriptVersions)).not.toThrow();
+      // Every scene has its `scene.detail` answer, in the query's schema (S2-T11a).
+      expect(Object.keys(seed.sceneDetails ?? {}).sort()).toEqual(seed.snapshot.scenes.map((s) => s.id).sort());
+      for (const d of Object.values(seed.sceneDetails ?? {})) expect(() => SceneDetailResultSchema.parse(d)).not.toThrow();
       const entities = seedFromSnapshot(parseSnapshot(seed.snapshot));
       expect(entities['project']![LIVE_PROJECT_ID]).toMatchObject({ name: 'The Last Ferry' });
       expect(Object.keys(entities['nodes']!)).toHaveLength(9);
@@ -26,7 +30,32 @@ describe('live fixture seeds', () => {
   }
 });
 
+describe('scene-review seed (S2-T11a)', () => {
+  it('selects a seeded scene, so the live screen opens the scene panel', () => {
+    const seed = LIVE_SEEDS['scene-review']!;
+    expect(seed.selection?.kind).toBe('scene');
+    const scene = seed.snapshot.scenes.find((s) => s.id === seed.selection?.id);
+    expect(scene?.slugline).toBe('EXT. OPEN WATER - NIGHT');
+    expect(seed.sceneDetails?.[scene!.id]).toMatchObject({ number: 5, approved: false, characterCount: 3 });
+    expect(rightPanelFor(seed.selection ?? null)).toBe('scene');
+  });
+
+  it('the other seeds open no scene panel', () => {
+    expect(LIVE_SEEDS['canvas-full-pipeline']!.selection).toBeUndefined();
+    expect(LIVE_SEEDS['canvas-app-view']!.selection?.kind).toBe('node');
+  });
+});
+
 describe('stub port', () => {
+  it('answers scene.detail from the seed by scene id', async () => {
+    const seed = LIVE_SEEDS['scene-review']!;
+    const client = createKineClient(createStubPort(seed));
+    const stream = `project:${LIVE_PROJECT_ID}` as const;
+    const id = seed.selection!.id;
+    await expect(client.query('scene.detail', { sceneId: id }, stream)).resolves.toEqual(seed.sceneDetails![id]);
+    await expect(client.query('scene.detail', { sceneId: '01JFX000000000000000000099' }, stream)).rejects.toThrow('no seed');
+  });
+
   it('answers queries from the seed and records commands', async () => {
     const seed = LIVE_SEEDS['canvas-full-pipeline']!;
     const port = createStubPort(seed);
