@@ -46,7 +46,7 @@ export function WelcomeStep({ onContinue, onSkip }: WelcomeStepProps) {
           Skip for now
         </button>
         <span style={{ flex: 1 }} />
-        <span className="k-node__sub" style={{ font: '400 13px/18px var(--font-sans)' }}>
+        <span className="k-node__sub" style={{ font: '400 13px/16px var(--font-sans)' }}>
           Setup takes about two minutes.
         </span>
       </div>
