@@ -1,8 +1,0 @@
-/*
- * The list and the shown row add no box of their own: their children (well, actions, chips, notes) sit directly in the
- * `k-node__body` column and take its gap, as in reference/canvas-full-pipeline.html.
- */
-.list,
-.row {
-  display: contents;
-}

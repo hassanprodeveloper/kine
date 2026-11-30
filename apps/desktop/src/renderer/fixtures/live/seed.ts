@@ -2,7 +2,7 @@
 // ProjectScreen renders it through the real store. Dev and test builds only (FixtureRoot is gated in App.tsx).
 // Ids are fixed ULIDs; times are fixed so every shot is the same.
 import type { ProjectSnapshot, SceneDetailResult, ScriptVersionEntry } from '@kine/schema';
-import { POS, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
+import { EMPTY_SHEETS, POS, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
 import { SCENE_APPROVED, SCENE_REVIEW, type SceneAssetData, type SceneData } from '../scene-data';
 import type { Selection } from '../../store';
 import type { SeedMedia } from './media';
@@ -70,6 +70,45 @@ const rowDuration = (meta: string): number | null => parseMeta(meta)?.seconds ??
 
 const scriptText = SCRIPT.preview.map((r) => r.text).join('');
 
+interface SheetSpec {
+  sheetKind: ProjectSnapshot['subjects'][number]['kind'];
+  name: string;
+  key?: string;
+  variants: ReadonlyArray<{ label: string }>;
+}
+
+/** The subject and look rows of sheet specs (`SHEETS`, `EMPTY_SHEETS`): one subject per node, one look per variant. */
+function sheetRows(
+  sheets: readonly SheetSpec[],
+  subjectId: (i: number) => string,
+  lookId: (i: number, v: number) => string,
+  nodeId: (i: number) => string,
+): Pick<ProjectSnapshot, 'subjects' | 'looks'> {
+  const subjects: ProjectSnapshot['subjects'] = sheets.map((s, i) => ({
+    id: subjectId(i),
+    kind: s.sheetKind,
+    name: s.name,
+    slug: s.key ?? s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+    fields: {},
+    node_id: nodeId(i),
+  }));
+  const looks: ProjectSnapshot['looks'] = sheets.flatMap((s, i) =>
+    s.variants.map((v, j) => ({
+      id: lookId(i, j),
+      subject_id: subjectId(i),
+      name: v.label,
+      slug: v.label.toLowerCase(),
+      description: '',
+      locked_sheet_asset_id: null,
+      locked_at: null,
+      voice_ref_asset_id: null,
+      derived_from_look_id: null,
+      panel_crops: null,
+    })),
+  );
+  return { subjects, looks };
+}
+
 /** The canvas-full-pipeline nodes that have a live node type: Script, the four Sheets, Scenes, three Shots. */
 function pipelineSnapshot(name: string, sceneOverride?: { index: number; slugline: string; summary: string; seconds: number | null }): { snapshot: ProjectSnapshot; media: SeedMedia } {
   const ids = { script: ulid(10), scenes: ulid(11) };
@@ -86,6 +125,11 @@ function pipelineSnapshot(name: string, sceneOverride?: { index: number; sluglin
     ...SHOT_KEYS.map((k, i) => node(shotsNode(i), 'shots', POS[k], { ref_id: sceneId(i), state: k === 's02' ? 'working' : k === 's03' ? 'preparing' : 'ready' })),
   ];
 
+  const sheets = SHEETS.filter((s) => (SHEET_KEYS as readonly string[]).includes(s.key));
+  const locationSubject = (meta: string): string | null => {
+    const at = sheets.findIndex((x) => x.sheetKind === 'location' && x.name === parseMeta(meta)?.location);
+    return at < 0 ? null : subjectId(at);
+  };
   const scenes: ProjectSnapshot['scenes'] = SCENES.rows.map((row, i) => {
     const over = sceneOverride?.index === i ? sceneOverride : undefined;
     return {
@@ -94,7 +138,8 @@ function pipelineSnapshot(name: string, sceneOverride?: { index: number; sluglin
       folder_name: row.no,
       slugline: over?.slugline ?? row.title,
       summary: over?.summary ?? row.meta,
-      location_subject_id: null,
+      // The scene's location is the Ferry deck subject when its row says so (the sheet node's "Used in N scenes", A-30).
+      location_subject_id: locationSubject(row.meta),
       est_duration_sec: over !== undefined ? over.seconds : rowDuration(row.meta),
       style_override: null,
       // 'generate' is the row button of an approved scene without a Shots node (canvas-nodes.md), so S04 is approved.
@@ -104,29 +149,7 @@ function pipelineSnapshot(name: string, sceneOverride?: { index: number; sluglin
     };
   });
 
-  const sheets = SHEETS.filter((s) => (SHEET_KEYS as readonly string[]).includes(s.key));
-  const subjects: ProjectSnapshot['subjects'] = sheets.map((s, i) => ({
-    id: subjectId(i),
-    kind: s.sheetKind,
-    name: s.name,
-    slug: s.key,
-    fields: {},
-    node_id: sheetNode(i),
-  }));
-  const looks: ProjectSnapshot['looks'] = sheets.flatMap((s, i) =>
-    s.variants.map((v, j) => ({
-      id: lookId(i, j),
-      subject_id: subjectId(i),
-      name: v.label,
-      slug: v.label.toLowerCase(),
-      description: '',
-      locked_sheet_asset_id: null,
-      locked_at: null,
-      voice_ref_asset_id: null,
-      derived_from_look_id: null,
-      panel_crops: null,
-    })),
-  );
+  const { subjects, looks } = sheetRows(sheets, subjectId, lookId, sheetNode);
 
   const rows = shotRows(SHOT_KEYS.map((_, i) => ({ sceneId: sceneId(i), nodeId: shotsNode(i) })));
   return { snapshot: { project: project(name), lastSeq: 0, nodes, scenes, subjects, looks, identities: [], ...rows.sections }, media: rows.media };
@@ -329,8 +352,31 @@ function reviewMedia(detail: SceneDetailResult, data: SceneData): SeedMedia {
   return media;
 }
 
+/**
+ * canvas-node-spec (S2-T17): the six sheet-section nodes of the reference in reference order (Ali, the ticket, the ferry deck,
+ * then Nadia, Lantern, Customs), each at the flow position of its reference box origin (regions/canvas-node-spec.txt). No Script,
+ * Scenes or Shots node and no node-state specimen: the spec sheet's other sections are not seeded (PLAN §3 rule 4 exception).
+ */
+const NODE_SPEC_SHEETS: ReadonlyArray<SheetSpec & { at: { x: number; y: number } }> = [
+  ...(['ali', 'ticket', 'ferryDeck'] as const).map((k, i) => ({ ...SHEETS.find((s) => s.key === k)!, at: [{ x: 48, y: 725 }, { x: 360, y: 725 }, { x: 672, y: 725 }][i]! })),
+  ...EMPTY_SHEETS.map((s, i) => ({ ...s, at: [{ x: 48, y: 1119 }, { x: 360, y: 1119 }, { x: 672, y: 1119 }][i]! })),
+];
+
+const nodeSpecSeed = (): LiveSeed => {
+  const sheetNode = (i: number): string => ulid(20 + i);
+  const subjectId = (i: number): string => ulid(30 + i);
+  const lookId = (i: number, v: number): string => ulid(60 + i * 10 + v);
+  const nodes = NODE_SPEC_SHEETS.map((s, i) => node(sheetNode(i), 'sheet', s.at));
+  const rows = sheetRows(NODE_SPEC_SHEETS, subjectId, lookId, sheetNode);
+  return {
+    snapshot: { project: project('The Last Ferry'), lastSeq: 0, nodes, scenes: [], identities: [], shots: [], cards: [], takes: [], attempts: [], shotsCards: {}, ...rows },
+    scriptVersions,
+  };
+};
+
 /** Seeds by fixture name; the scene seed puts the scene-review scene (S05) into the Scenes node and selects it. */
 export const LIVE_SEEDS: Record<string, LiveSeed> = {
+  'canvas-node-spec': nodeSpecSeed(),
   'canvas-full-pipeline': pipelineSeed(),
   // The reference selects a shot in S02, so the inspector frame is open (its content comes in S4).
   'canvas-app-view': pipelineSeed({ kind: 'node', id: ulid(41) }),

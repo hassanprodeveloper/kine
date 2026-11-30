@@ -58,6 +58,8 @@ export interface LookView {
   description: string;
   lockedAt: number | null;
   lockedAssetId: string;
+  /** The voice reference asset (W15); '' = none. Its length is not in the snapshot (A-30). */
+  voiceRefAssetId: string;
   subjectId: string;
   cardId: string;
   currentTakeId: string;
@@ -76,6 +78,7 @@ export function selectLookView(s: KineState, lookId: string): LookView {
     description: typeof look?.['description'] === 'string' ? look['description'] : '',
     lockedAt: typeof look?.['locked_at'] === 'number' ? look['locked_at'] : null,
     lockedAssetId: typeof look?.['locked_sheet_asset_id'] === 'string' ? look['locked_sheet_asset_id'] : '',
+    voiceRefAssetId: typeof look?.['voice_ref_asset_id'] === 'string' ? look['voice_ref_asset_id'] : '',
     subjectId: typeof look?.['subject_id'] === 'string' ? look['subject_id'] : '',
     cardId,
     currentTakeId: typeof card?.['current_take_id'] === 'string' ? card['current_take_id'] : '',
@@ -126,4 +129,12 @@ export function sheetStatus(s: KineState, lookId: string): SheetStatus {
   const state = sheetCardState(s, lookId);
   if (state === 'submitting' || state === 'generating' || state === 'downloading') return 'generating';
   return state === 'ready' ? 'ready' : 'none';
+}
+
+/**
+ * "Used in N scenes" of a sheet node (W10): the scenes whose location is this subject (`scene.location_subject_id`). The snapshot
+ * carries no `scene_subject` rows, so characters and props are not counted and the count is 0 for them (A-30).
+ */
+export function scenesUsingSubject(s: KineState, subjectId: string): number {
+  return groupBy(s.entities['scenes'], 'location_subject_id').get(subjectId)?.length ?? 0;
 }

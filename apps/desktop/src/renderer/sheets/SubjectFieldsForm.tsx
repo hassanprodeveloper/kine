@@ -4,7 +4,6 @@
 // missing mark is a warning `k-badge`, and Save fields is a small primary `k-btn`.
 import { useState } from 'react';
 import { Badge, Button, Input, TextArea } from '../ui';
-import styles from './SubjectFieldsForm.module.css';
 
 export const FIELD_KEYS = ['role', 'ageRange', 'look', 'personality', 'voiceDescription'] as const;
 export type FieldKey = (typeof FIELD_KEYS)[number];
@@ -74,7 +73,7 @@ export function SubjectFieldsForm(p: SubjectFieldsFormProps) {
   const patch = draft === null ? null : diffSubject({ name: p.name, fields: p.fields }, draft);
   const missing = new Set<string>(missingKeys(p.fields));
   return (
-    <div className={`${styles['form']} nodrag nowheel`} data-testid="subject-fields">
+    <div className="nodrag nowheel" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }} data-testid="subject-fields">
       <label className="k-field">
         <span className="k-field__label">Name</span>
         <Input value={current.name} disabled={p.busy} onChange={(e) => setDraft({ ...current, name: e.target.value })} />
@@ -83,7 +82,7 @@ export function SubjectFieldsForm(p: SubjectFieldsFormProps) {
         const isMissing = missing.has(k);
         return (
           <label key={k} className="k-field" data-missing={isMissing ? 'true' : 'false'}>
-            <span className={styles['label']}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
               <span className="k-field__label">{FIELD_LABELS[k]}</span>
               {isMissing ? <Badge tone="warning">Missing</Badge> : null}
             </span>
@@ -100,7 +99,7 @@ export function SubjectFieldsForm(p: SubjectFieldsFormProps) {
           <Badge tone="danger">{p.error}</Badge>
         </div>
       ) : null}
-      <div className={styles['actions']}>
+      <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
         <Button
           variant="primary"
           className="k-btn--sm"

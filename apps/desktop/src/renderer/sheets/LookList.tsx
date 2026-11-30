@@ -2,21 +2,26 @@
 // Upload, Generate, Lock / Unlock and Register identity. `LookRow {lookId}` reads its own fields with one shallow
 // selector, so one `look.upserted` re-renders exactly that row (Q-1-106).
 // Design (canvas-nodes.md "Sheets", reference/canvas-full-pipeline.html, canvas-node-spec.html): one `k-well` image for the
-// selected look, the looks as `k-mini` chips (switching a chip switches the image), a dashed `k-mini--add` chip, then the
-// `k-node__line` notes. Rows of the other looks stay mounted, hidden, so each keeps its own selector and dialogs.
+// selected look, the looks as `k-mini` chips (switching a chip switches the image), the dashed add chip with its menu
+// (AddVariantMenu), then the `k-node__line` notes. A node with no sheet draws both choices in place of the image (W13).
+// Until S4 the two choices run today's flows: `sheet.upload` and `SheetGenerateDialog`; a new variant is created first with a
+// default name (A-30). Rows of the other looks stay mounted, hidden, so each keeps its own selector and dialogs.
 import { Fragment, memo, useMemo, useState, type ReactNode } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { GenerationCard } from '../cards/GenerationCard';
 import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
 import { kineStore, useKine } from '../store';
-import { Badge, Input } from '../ui';
+import { Badge } from '../ui';
 import { pressKey } from '../ui/pressKey';
+import { AddVariantMenu } from './AddVariantMenu';
 import { IdentityBadge } from './IdentityBadge';
 import { LockDialog, REAL_PERSON_NOTICE, showRegisterToggle } from './LockDialog';
 import { SheetGenerateDialog } from './SheetGenerateDialog';
 import { lookIdsKey, readyTakes, registrationAvailable, selectLookView, sheetCardState, type TakeOption } from './select';
-import styles from './LookList.module.css';
+
+/** The list and the shown row add no box of their own: their children sit directly in the `k-node__body` column and take its gap. */
+const CONTENTS = { display: 'contents' } as const;
 
 /** The image note under the well, per sheet type (reference/canvas-full-pipeline.html). */
 const NOTE: Record<string, string> = {
@@ -27,6 +32,31 @@ const NOTE: Record<string, string> = {
 
 /** The dashed add chip: "+ Look" on characters, "+ Variant" on locations and props (canvas-nodes.md "Sheets"). */
 export const addChipLabel = (kind: string): string => (kind === 'character' ? '+ Look' : '+ Variant');
+
+/** Name of a variant created from the add menu or the empty node (A-30): the design has no name field on the node. */
+export const defaultLookName = (kind: string, count: number): string => `${kind === 'character' ? 'Look' : 'Variant'} ${count + 1}`;
+
+/** The empty node's body (canvas-node-spec.html "Empty character"): a dashed well, both creation paths, the note. */
+function NoSheet({ busy, onUpload, onGenerate }: { busy: boolean; onUpload(): void; onGenerate(): void }) {
+  return (
+    <>
+      <div className="k-well k-well--empty" style={{ height: 124 }}>
+        No sheet yet
+      </div>
+      <div className="nodrag" style={{ display: 'flex', gap: 8 }}>
+        <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={onUpload}>
+          <Icon name="upload" size={15} />
+          Upload
+        </button>
+        <button className="k-btn k-btn--outline k-btn--sm" type="button" disabled={busy} onClick={onGenerate}>
+          <Icon name="sparkle" size={15} />
+          Generate with AI
+        </button>
+      </div>
+      <div className="k-node__line">One image per variant.</div>
+    </>
+  );
+}
 
 export interface LookRowProps {
   projectId: string;
@@ -72,12 +102,10 @@ export const LookRow = memo(function LookRow({ projectId, lookId, kind, selected
   };
 
   return (
-    <div className={selected ? styles['row'] : undefined} hidden={!selected} data-testid="look-row" data-look-id={lookId} data-locked={locked ? 'true' : 'false'}>
+    <div style={selected ? CONTENTS : undefined} hidden={!selected} data-testid="look-row" data-look-id={lookId} data-locked={locked ? 'true' : 'false'}>
       {noSheet ? (
         <>
-          <div className="k-well k-well--empty" style={{ height: 124 }}>
-            No sheet yet
-          </div>
+          <NoSheet busy={busy || locked} onUpload={upload} onGenerate={() => setDialog('generate')} />
           {v.cardId !== '' ? (
             <div hidden>
               <GenerationCard cardId={v.cardId} />
@@ -95,36 +123,33 @@ export const LookRow = memo(function LookRow({ projectId, lookId, kind, selected
               {NOTE[kind]}
             </div>
           ) : null}
+          <div className="nodrag" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {locked ? (
+              <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={unlock}>
+                Unlock
+              </button>
+            ) : (
+              <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={openLock}>
+                <Icon name="lock" size={15} />
+                Lock
+              </button>
+            )}
+            {canRegisterNow ? (
+              <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={register}>
+                Register identity
+              </button>
+            ) : null}
+          </div>
         </>
       )}
-      <div className="nodrag" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy || locked} onClick={upload}>
-          <Icon name="upload" size={15} />
-          Upload
-        </button>
-        <button className="k-btn k-btn--outline k-btn--sm" type="button" disabled={busy || locked} onClick={() => setDialog('generate')}>
-          <Icon name="sparkle" size={15} />
-          Generate with AI
-        </button>
-        {locked ? (
-          <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={unlock}>
-            Unlock
-          </button>
-        ) : (
-          <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy || v.cardId === ''} onClick={openLock}>
-            <Icon name="lock" size={15} />
-            Lock
-          </button>
-        )}
-        {canRegisterNow ? (
-          <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={register}>
-            Register identity
-          </button>
-        ) : null}
-      </div>
       {chips}
-      {noSheet ? <div className="k-node__line">One image per variant.</div> : null}
       <IdentityBadge status={v.identityStatus} error={v.identityError} />
+      {v.voiceRefAssetId !== '' ? (
+        <div className="k-node__line" data-testid="voice-reference">
+          <Icon name="mic" size={13} />
+          Voice reference
+        </div>
+      ) : null}
       {canRegisterNow ? <div className="k-node__line">{REAL_PERSON_NOTICE}</div> : null}
       {error !== null ? (
         <div role="alert">
@@ -163,11 +188,11 @@ export interface LookListViewProps {
   selected?: string;
   /** Subject kind: picks the add chip's label. */
   kind?: string;
-  adding: string;
   busy: boolean;
   error: string | null;
-  onAdding(name: string): void;
-  onAdd(): void;
+  /** The two add choices (menu items; Upload and Generate with AI of the empty node). */
+  onAddGenerate(): void;
+  onAddUpload(): void;
   /** One look row; `chips` goes to the selected row only. */
   renderRow(lookId: string, selected: boolean, chips: ReactNode): ReactNode;
   renderChip?(lookId: string, selected: boolean): ReactNode;
@@ -175,40 +200,20 @@ export interface LookListViewProps {
 
 export function LookListView(p: LookListViewProps) {
   const shown = p.selected !== undefined && p.lookIds.includes(p.selected) ? p.selected : (p.lookIds[0] ?? '');
-  const canAdd = !p.busy && p.adding.trim() !== '';
-  const add = (): void => {
-    if (canAdd) p.onAdd();
-  };
-  const addLabel = addChipLabel(p.kind ?? 'character');
   const chips = (
-    <>
-      <div className="nodrag" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        {p.lookIds.map((id) => (
-          <Fragment key={id}>{p.renderChip?.(id, id === shown)}</Fragment>
-        ))}
-        <span
-          className="k-mini k-mini--add"
-          role="button"
-          tabIndex={canAdd ? 0 : -1}
-          aria-disabled={!canAdd}
-          aria-label={addLabel === '+ Look' ? 'Add look' : undefined}
-          onClick={add}
-          onKeyDown={(e) => pressKey(e, add)}
-        >
-          {addLabel}
-        </span>
-      </div>
-      <div className="nodrag nowheel">
-        <Input aria-label="New look name" placeholder="New look name" value={p.adding} disabled={p.busy} onChange={(e) => p.onAdding(e.target.value)} />
-      </div>
-    </>
+    <div className="nodrag" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+      {p.lookIds.map((id) => (
+        <Fragment key={id}>{p.renderChip?.(id, id === shown)}</Fragment>
+      ))}
+      <AddVariantMenu label={addChipLabel(p.kind ?? 'character')} disabled={p.busy} onGenerate={p.onAddGenerate} onUpload={p.onAddUpload} />
+    </div>
   );
   return (
-    <div className={styles['list']} data-testid="look-list">
+    <div style={CONTENTS} data-testid="look-list">
       {p.lookIds.map((id) => (
         <Fragment key={id}>{p.renderRow(id, id === shown, id === shown ? chips : null)}</Fragment>
       ))}
-      {p.lookIds.length === 0 ? chips : null}
+      {p.lookIds.length === 0 ? <NoSheet busy={p.busy} onUpload={p.onAddUpload} onGenerate={p.onAddGenerate} /> : null}
       {p.error !== null ? (
         <div role="alert">
           <Badge tone="danger">{p.error}</Badge>
@@ -230,32 +235,41 @@ export interface LookListProps {
 export function LookList({ projectId, subjectId, kind, selected, onSelect }: LookListProps) {
   const key = useKine((s) => lookIdsKey(s, subjectId));
   const lookIds = useMemo(() => (key === '' ? [] : key.split(',')), [key]);
-  const [adding, setAdding] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [own, setOwn] = useState('');
+  const [generateFor, setGenerateFor] = useState('');
   const pick = onSelect ?? setOwn;
-  const add = (): void => {
+  const stream = `project:${projectId}` as const;
+  /** Creates the variant first (the node and its card exist before any work, node-first), then runs the chosen path on it. */
+  const addThen = (work: (lookId: string) => Promise<unknown> | void): void => {
     setBusy(true);
     setError(null);
     getKine()
-      .command('look.create', { subjectId, name: adding.trim() }, `project:${projectId}`)
-      .then(() => setAdding(''))
+      .command('look.create', { subjectId, name: defaultLookName(kind, lookIds.length) }, stream)
+      .then(async (created) => {
+        pick(created.lookId);
+        await work(created.lookId);
+      })
       .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
       .finally(() => setBusy(false));
   };
+  const addGenerate = (): void => addThen((lookId) => setGenerateFor(lookId));
+  const addUpload = (): void => addThen((lookId) => getKine().command('sheet.upload', { lookId }, stream));
   return (
-    <LookListView
-      lookIds={lookIds}
-      selected={selected ?? own}
-      kind={kind}
-      adding={adding}
-      busy={busy}
-      error={error}
-      onAdding={setAdding}
-      onAdd={add}
-      renderRow={(id, isShown, chips) => <LookRow projectId={projectId} lookId={id} kind={kind} selected={isShown} chips={chips} />}
-      renderChip={(id, isShown) => <LookChip lookId={id} selected={isShown} onSelect={pick} />}
-    />
+    <>
+      <LookListView
+        lookIds={lookIds}
+        selected={selected ?? own}
+        kind={kind}
+        busy={busy}
+        error={error}
+        onAddGenerate={addGenerate}
+        onAddUpload={addUpload}
+        renderRow={(id, isShown, chips) => <LookRow projectId={projectId} lookId={id} kind={kind} selected={isShown} chips={chips} />}
+        renderChip={(id, isShown) => <LookChip lookId={id} selected={isShown} onSelect={pick} />}
+      />
+      {generateFor !== '' ? <SheetGenerateDialog projectId={projectId} lookId={generateFor} onClose={() => setGenerateFor('')} /> : null}
+    </>
   );
 }

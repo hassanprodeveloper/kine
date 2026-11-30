@@ -6,10 +6,11 @@ import { applyFrame, createKineStore } from '../store';
 import { IdentityBadge } from './IdentityBadge';
 import { LookLockPayloadSchema } from '@kine/schema';
 import { LockDialogView, lockPayload, REAL_PERSON_NOTICE, showRegisterToggle } from './LockDialog';
-import { LookListView, unlockPayload } from './LookList';
+import { AddVariantMenu } from './AddVariantMenu';
+import { defaultLookName, LookListView, unlockPayload } from './LookList';
 import { SheetGenerateDialogView } from './SheetGenerateDialog';
 import { diffSubject, missingKeys, SubjectFieldsForm, toFieldsDraft, type StoredFields } from './SubjectFieldsForm';
-import { lookIdsKey, readyTakes, registrationAvailable, selectLookView, sheetCardId, sheetCardState, sheetStatus, subjectIdForNode } from './select';
+import { lookIdsKey, readyTakes, scenesUsingSubject, registrationAvailable, selectLookView, sheetCardId, sheetCardState, sheetStatus, subjectIdForNode } from './select';
 
 const f = (value: string | null, missing = value === null) => ({ value, source: 'script', missing });
 const fields: StoredFields = { role: f('lead'), ageRange: f(null), look: f('red jacket'), personality: f(null), voiceDescription: f('') };
@@ -93,16 +94,25 @@ describe('other views', () => {
     expect(renderToStaticMarkup(<SheetGenerateDialogView {...p} prompt=" " />)).toMatch(/<button[^>]*disabled[^>]*>Generate<\/button>/);
   });
 
-  const list = { lookIds: ['l1'], adding: '', busy: false, error: null, onAdding: noop, onAdd: noop, renderRow: (id: string, _shown: boolean, chips: ReactNode) => <i>{id}{chips}</i> };
-  const addChip = (disabled: boolean) => new RegExp(`<span class="k-mini k-mini--add"[^>]*aria-disabled="${disabled}" aria-label="Add look">\\+ Look</span>`);
+  const list = { lookIds: ['l1'], busy: false, error: null, onAddGenerate: noop, onAddUpload: noop, renderRow: (id: string, _shown: boolean, chips: ReactNode) => <i>{id}{chips}</i> };
+  const addChip = (disabled: boolean, label: string, name: string) => new RegExp(`<span class="k-mini k-mini--add nodrag"[^>]*aria-expanded="false"[^>]*aria-disabled="${disabled}" aria-label="${name}"[^>]*>${label}</span>`);
 
-  it('look list: Add look (the dashed + Look chip) needs a name', () => {
-    expect(renderToStaticMarkup(<LookListView {...list} />)).toMatch(addChip(true));
-    expect(renderToStaticMarkup(<LookListView {...list} adding="jacket" />)).toMatch(addChip(false));
+  it('look list: the dashed + Look chip opens the menu (no name field on the node)', () => {
+    const html = renderToStaticMarkup(<LookListView {...list} />);
+    expect(html).toMatch(addChip(false, '\\+ Look', 'Add look'));
+    expect(html).toMatch(/aria-haspopup="menu"/);
+    expect(html).not.toContain('New look name');
+    expect(renderToStaticMarkup(<LookListView {...list} busy />)).toMatch(addChip(true, '\\+ Look', 'Add look'));
   });
 
   it('look list: locations and props add a + Variant', () => {
-    expect(renderToStaticMarkup(<LookListView {...list} kind="prop" />)).toMatch(/<span class="k-mini k-mini--add"[^>]*>\+ Variant<\/span>/);
+    expect(renderToStaticMarkup(<LookListView {...list} kind="prop" />)).toMatch(addChip(false, '\\+ Variant', 'Add variant'));
+  });
+
+  it('add menu: the two choices of the reference, closed until the chip is pressed', () => {
+    expect(renderToStaticMarkup(<AddVariantMenu label="+ Look" onGenerate={noop} onUpload={noop} />)).not.toContain('role="menu"');
+    expect(defaultLookName('character', 1)).toBe('Look 2');
+    expect(defaultLookName('prop', 0)).toBe('Variant 1');
   });
 
   it('look list: one chip per look; only the selected look gets the chips, the first by default', () => {
@@ -122,8 +132,13 @@ describe('other views', () => {
     expect(renderToStaticMarkup(<LookListView {...list} lookIds={['l1', 'l2']} selected="gone" renderRow={renderRow} renderChip={renderChip} />)).toContain('data-row="l1" data-shown="true"');
   });
 
-  it('look list: no looks yet still offers the add chip', () => {
-    expect(renderToStaticMarkup(<LookListView {...list} lookIds={[]} />)).toMatch(addChip(true));
+  it('look list: no looks yet draws No sheet yet with Upload and Generate with AI (W13), and no chips', () => {
+    const html = renderToStaticMarkup(<LookListView {...list} lookIds={[]} />);
+    expect(html).toContain('No sheet yet');
+    expect(html).toContain('Upload');
+    expect(html).toContain('Generate with AI');
+    expect(html).toContain('One image per variant.');
+    expect(html).not.toContain('k-mini--add');
   });
 });
 
@@ -162,6 +177,18 @@ describe('store selectors', () => {
     expect(shallow(before.l1, after.l1)).toBe(false);
     expect(shallow(before.l2, after.l2)).toBe(true);
     expect(lookIdsKey(store.getState(), 's1')).toBe('l1,l2');
+  });
+
+  it('a look carries its voice reference; a location counts the scenes set there (A-30)', () => {
+    const store = seeded();
+    applyFrame(store, frame(2, [
+      ev('look.upserted', 'l1', { voice_ref_asset_id: 'v1' }),
+      ev('scene.upserted', 'sc1', { location_subject_id: 's1' }),
+      ev('scene.upserted', 'sc2', { location_subject_id: 's1' }),
+      ev('scene.upserted', 'sc3', { location_subject_id: 'other' }),
+    ]));
+    expect([selectLookView(store.getState(), 'l1').voiceRefAssetId, selectLookView(store.getState(), 'l2').voiceRefAssetId]).toEqual(['v1', '']);
+    expect([scenesUsingSubject(store.getState(), 's1'), scenesUsingSubject(store.getState(), 'nobody')]).toEqual([2, 0]);
   });
 
   it('an identity update changes only its look view', () => {
