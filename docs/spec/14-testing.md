@@ -123,7 +123,7 @@ Fake `claude` executable (`tooling/fake-claude`, Node script; `.cmd` shim on Win
 | Frame apply | 100 simulated in-flight jobs emitting updates; time `applyFrame` for 200 ids | ≤ 4 ms |
 | Input latency | Typing in form while 100 jobs update | < 50 ms |
 | Open project | Launch → root canvas interactive | < 1.5 s |
-| Scene open / overlay | Timings | < 300 ms / < 150 ms |
+| Overlay open | Timing | < 150 ms |
 | Soak (nightly) | Renderer + engine memory after 8 h of simulated jobs | renderer < 1.5 GB, no monotonic growth in engine timers/listeners |
 
 ## 9. CI gating & policy
