@@ -228,12 +228,12 @@ export const takesLabel = (n: number): string => `${n} ${n === 1 ? 'take' : 'tak
 
 /** States whose poster carries the duration and take-count pills (canvas-node-spec.html). */
 const WITH_PILLS: ReadonlySet<string> = new Set(['generating', 'downloading', 'ready', 'paused', 'failed']);
-/** States with the progress bar under the poster; indeterminate while the total is unknown (ProgressBar.md). */
 /** The design shows the two-line prompt on these cards, and the quality label on these; the others show a message or none. */
 const SHOWS_PROMPT: ReadonlySet<string> = new Set(['empty', 'waiting', 'submitting', 'generating', 'downloading', 'ready']);
 const SHOWS_QUALITY: ReadonlySet<string> = new Set(['waiting', 'submitting', 'generating', 'downloading', 'ready', 'paused']);
 /** The cards whose poster well holds the take's image (canvas-node-spec.html). */
 const POSTER_STATES: ReadonlySet<string> = new Set(['ready', 'paused', 'failed']);
+/** States with the progress bar under the poster; indeterminate while the total is unknown (ProgressBar.md). */
 const WITH_PROGRESS: ReadonlySet<string> = new Set(['submitting', 'generating', 'downloading']);
 const BADGE_TONE: Record<BadgeTone, string> = {
   neutral: 'k-badge',

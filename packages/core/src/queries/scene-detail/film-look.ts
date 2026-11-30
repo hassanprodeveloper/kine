@@ -1,5 +1,5 @@
 // The film look a scene shows, read-only: a scene override with at least one field replaces the project style
-// (Q-2-2, `05-provider-layer.md:284`); an empty override is no override (same rule as `styleBlockText`).
+// (Q-2-2, `05-provider-layer.md:297`); an empty override is no override (same rule as `styleBlockText`).
 import type { SceneDetailResult } from '@kine/schema';
 import { normalizeStyle, parseStyleBlock } from '../../domain/style';
 

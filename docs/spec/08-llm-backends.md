@@ -282,7 +282,7 @@ Every step starts a **fresh session** (`--session-id`); only the invalid-output 
 | `idea.expand` | Idea node | none | 3 | medium | `{logline, synopsis, acts[{name, summary}]}` |
 | `script.write` | Idea → Script | none | 3 | high | `{title, markdown}` |
 | `script.extract` | `script.approve` | none | 3 | high | `{scenes[], subjects[]}` (below) |
-| `scene.splitShots` | "Generate videos" (`scene.generateVideos`) / autopilot | none | 3 | high | `{shots[{order, durationSec, prompt}]}` (S2-T13; the example below is the fuller target schema); the input carries `maxDurationSec` from the manifests (A-15) and a longer shot fails validation |
+| `scene.splitShots` | "Generate videos" (`scene.generateVideos`, Shots node created) | none | 3 | high | `{shots[{order, durationSec, prompt}]}` (S2-T13; the example below is the fuller target schema); the input carries `maxDurationSec` from the manifests (A-15) and a longer shot fails validation |
 | `shot.writePrompts` | per scene, batch | Read,Glob,Grep | 6 | high | `{shots[{shotId, spec: ShotSpec}]}` |
 | `prompt.rewriteWithSkills` | DL-14, skill mode rewrite | none | 3 | medium | `{prompt, negativePrompt?, charCount}` |
 | `preflight.check` | DL-10 (autopilot / Check) | Read,Glob,Grep | 4 | medium | `{ok, issues[{type: context_conflict\|content_risk\|continuity, severity, note, field?}]}` |
@@ -359,7 +359,7 @@ Example — `scene.splitShots` (`--json-schema`):
 | idea.expand | idea fields | — |
 | script.write | idea + synopsis + acts, skills | — |
 | script.extract | script text | film.md (not yet) |
-| scene.splitShots | film.md, scene (slugline, summary, dialogue), target model capability card | other scenes, full script |
+| scene.splitShots | built (S2-T13, `split-shots.ts` `buildContext`): slugline, summary, scene text, `maxDurationSec`. Target (not built): film.md, scene dialogue, target model capability card | other scenes, full script |
 | shot.writePrompts | film.md, scene summary, approved specs of previous/next shot, referenced looks (descriptions + sheet paths), skills, capability card | other scenes |
 | prompt.rewriteWithSkills | formatted prompt, ShotSpec, skills (ordered), capability card | — |
 | preflight.check | film.md, ShotSpec, ref list | — |

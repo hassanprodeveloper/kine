@@ -110,7 +110,7 @@ describe('scene.generateVideos', () => {
     }
   });
 
-  it('inserts one shots node (node-first), links the scene and answers existing on a repeat', async () => {
+  it('inserts one shots node (node-first), links the scene and answers the existing node with created false on a repeat', async () => {
     const r = await boot();
     await r.ok('scene.approve', { sceneId: r.scenes[1] });
     const a = await r.ok<{ shotsNodeId: string; created: boolean }>('scene.generateVideos', { sceneId: r.scenes[1] });
