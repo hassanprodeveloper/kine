@@ -8,7 +8,12 @@ const ABSOLUTE = /^(\/|[A-Za-z]:[\\/]|\\\\)/;
 export const StorageFreeSpacePayloadSchema = z.strictObject({
   path: z.string().min(1).regex(ABSOLUTE, "path must be absolute").optional(),
 });
-export const StorageFreeSpaceResultSchema = z.strictObject({ freeBytes: z.number().nonnegative() });
+/** `totalBytes`: whole volume (statfs blocks x bsize). `writable`: Kine can create a file in the folder, or its nearest existing parent. */
+export const StorageFreeSpaceResultSchema = z.strictObject({
+  freeBytes: z.number().nonnegative(),
+  totalBytes: z.number().nonnegative(),
+  writable: z.boolean(),
+});
 
 declare module "./map" {
   interface QueryMap {
