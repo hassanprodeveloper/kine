@@ -30,6 +30,7 @@ interface Rig {
   call(type: string, payload: unknown): Promise<Result>;
   ok<T>(type: string, payload: unknown): Promise<T>;
   starts: [string, string][];
+  noted: string[];
 }
 
 async function boot(name = 'Gen'): Promise<Rig> {
@@ -44,6 +45,7 @@ async function boot(name = 'Gen'): Promise<Rig> {
   const host = { process: { spawn: () => Promise.reject(new Error('no')) }, clock: { now: () => 5000 }, timers, transport } as unknown as HostPorts;
   let projects!: ProjectService;
   const starts: [string, string][] = [];
+  const noted: string[] = [];
   const probe = defineModule({
     id: 'probe',
     dependsOn: ['project'],
@@ -51,6 +53,7 @@ async function boot(name = 'Gen'): Promise<Rig> {
       projects = c.get('projects');
       c.provide('identityRegistration', {
         start: (p: string, l: string) => (starts.push([p, l]), { identityId: 'i', status: 'pending' as const }),
+        noteError: (where: string, e: unknown) => void noted.push(`${where}: ${(e as Error).message}`),
         stats: () => ({ errors: 0, lastError: undefined }),
         stop: () => undefined,
       });
@@ -81,6 +84,7 @@ async function boot(name = 'Gen'): Promise<Rig> {
   return {
     projectId: created.id,
     starts,
+    noted,
     open,
     call: (type, payload) => call('command', type, payload, stream),
     async ok<T>(type: string, payload: unknown) {
@@ -179,6 +183,7 @@ describe('look.lock', () => {
     r.starts.push = () => { throw new Error('boom'); };
     expect(await r.ok('look.lock', { action: 'lock', lookId: c.lookId, takeId: t.takeId, registerIdentity: true })).toEqual({ lookId: c.lookId, locked: true });
     expect(rows(r, 'SELECT locked_at FROM look')[0]!['locked_at']).toBe(5000);
+    expect(r.noted).toEqual(['look.lock registration start: boom']);
   });
 
   it('unlock clears the lock when unused; while used it is `locked` naming the shots', async () => {

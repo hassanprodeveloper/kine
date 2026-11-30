@@ -50,15 +50,17 @@ export interface PersistedExtraction {
   subjectMissing: string[][];
 }
 
-/** The approved script's markdown, '' when there is no version or its file is unreadable (scene text then stays NULL). */
+/** The approved script's markdown, '' when there is no version or its file is missing (scene text then stays NULL). */
 function readScriptText(project: OpenProject, sqlite: SqliteDb, versionId: string | null): string {
   if (versionId === null) return '';
   const v = sqlite.prepare('SELECT rel_path FROM script_version WHERE id = ?').get(versionId) as { rel_path: string } | undefined;
   if (v === undefined) return '';
   try {
     return readFileSync(resolveInside(project.root, v.rel_path), 'utf8');
-  } catch {
-    return '';
+  } catch (e) {
+    // Only a missing file degrades to NULL scene text; a permission, path or IO error is a real failure.
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return '';
+    throw e;
   }
 }
 

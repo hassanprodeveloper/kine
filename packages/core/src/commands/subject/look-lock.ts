@@ -54,7 +54,9 @@ export const command = defineCommand({
       const take: LockTake | undefined =
         row === undefined ? undefined : { status: row.status, outputAssetId: row.asset, cardLookId: row.cardLookId, deleted: row.deleted !== null };
       check(canLock({ id: lookId, locked: look.locked !== null }, take));
-      const { asset, cardId } = row as TakeRow & { asset: string };
+      // `canLock` refuses a missing take or one without an output asset; this narrows the types for the compiler.
+      if (row === undefined || row.asset === null) throw kineError('invalid_request', `take ${payload.takeId} has no sheet`, { at: ctx.now });
+      const { asset, cardId } = row;
       tx.sqlite.prepare('UPDATE look SET locked_sheet_asset_id = ?, locked_at = ? WHERE id = ?').run(asset, ctx.now, lookId);
       tx.sqlite.prepare('UPDATE card SET selected_take_id = ? WHERE id = ?').run(payload.takeId, cardId);
       open.events.emit(
@@ -67,10 +69,12 @@ export const command = defineCommand({
       return { locked: true, register: payload.registerIdentity === true && look.kind === 'character' };
     });
     if (result.register) {
+      const registration = ctx.engine.get('identityRegistration');
       try {
-        ctx.engine.get('identityRegistration').start(open.id, lookId);
-      } catch {
+        registration.start(open.id, lookId);
+      } catch (e) {
         // The lock is committed; a registration that cannot start is retried with `look.registerIdentity`, never by undoing the lock.
+        registration.noteError('look.lock registration start', e);
       }
     }
     return { lookId, locked: result.locked };

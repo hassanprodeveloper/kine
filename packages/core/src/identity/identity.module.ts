@@ -10,6 +10,8 @@ const scrub = (e: unknown): string => (e instanceof Error ? e.message : String(e
 export interface IdentityRegistrationService {
   /** Registers a locked character look (used by `look.lock` and `look.registerIdentity`). */
   start(projectId: string, lookId: string): { identityId: string; status: 'pending' | 'processing' | 'active' | 'failed' };
+  /** Records a failure the caller cannot surface (e.g. a registration that could not start after `look.lock` committed). */
+  noteError(where: string, e: unknown): void;
   /** Scrubbed diagnostics (same pattern as the tracker): error count and the last `where: message`, URLs removed. */
   stats(): { errors: number; lastError: string | undefined };
   /** Engine shutdown: unsubscribes and clears every project timer. */
@@ -44,6 +46,10 @@ export const identityModule = defineModule({
         const open = projects.current(projectId);
         if (open === undefined) throw kineError('invalid_request', 'project is not open', { at: ctx.now() });
         return registration.startIdentityRegistration(open, lookId);
+      },
+      noteError(where, e) {
+        diag.errors++;
+        diag.last = `${where}: ${scrub(e)}`;
       },
       stats: () => ({ errors: diag.errors, lastError: diag.last }),
       stop() {
