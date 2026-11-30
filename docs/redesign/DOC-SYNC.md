@@ -92,18 +92,22 @@ Commits read: S2 task commits since 2026-11-28 on `feature/app-design-system-upd
 
 ## S3 Docs sweep (S3-T01..S3-T10)
 
-Commits read: `22ff12a`, `8c54915` (T02), `45b9cba` (T03), `5532158`, `202a978` (T04), `5818117` (T08), `813d07b` (T09), on branch `task/S3-b`. Inputs: `A2-docs.md` §1-§2, §4, `workflow-requirements.md`. **Scope of this record:** the S3-b branch holds T02-T04 and T08-T10. T01 (PRD), T05 (studio spec, README cross-links), T06 (PLAN.md) and T07 (slice plans) are built on another branch; their rows are not recorded here and the grep table below still shows what they will remove. The slice verifier re-runs the table after the merge.
+Commits read: T01 `60d302e`, T02 `22ff12a` + `8c54915`, T03 `45b9cba`, T04 `5532158` + `202a978`, T05 `7850948`, T06 `76f44c7`, T07 `6fd8c7b`, T08 `5818117`, T09 `813d07b`, and the fix for T10 on branch `task/S3-b` (all ten tasks are in its history). Inputs: `A2-docs.md` §1-§2, §4, `workflow-requirements.md`.
 
-### Files changed by S3 (this branch)
+### Files changed by S3
 
 | Task | Files |
 |---|---|
+| T01 | `docs/PRD.md` |
 | T02 | `docs/spec/02-domain-model.md`, `04-state-machines.md` |
 | T03 | `docs/spec/01-architecture.md`, `03-api-contract.md`, `08-llm-backends.md`, `09-offline-errors.md` |
+| T05 | `docs/spec/16-studio.md`, `docs/spec/README.md` (DL-42/43/45/46 cross-links) |
+| T06 | `docs/spec/PLAN.md` |
+| T07 | `docs/plans/slice-{1,2,3,5,6,7}.md`, `group-B.md`, `slice-B.md` (banner; DL-15 quote amended) |
 | T04 | `docs/spec/13-ui.md`, `14-testing.md`, `docs/redesign/UNSPECIFIED.md` (U49) |
 | T08 | `docs/PHASE-2-STATUS.md`, `docs/kine-system-design-handoff/MIGRATION.md` (banner and A2 §1.10 rows only), `packages/schema/src/entities.ts` (one comment) |
 | T09 | `docs/process/README.md`, `docs/process/review-checklists.md` |
-| T10 | this file; `docs/redesign/UNSPECIFIED.md` (U49 path) |
+| T10 | this file; `docs/redesign/UNSPECIFIED.md` (U49 path); `docs/spec/05-provider-layer.md:382` (fix commit) |
 
 ### Statements replaced
 
@@ -116,6 +120,7 @@ Commits read: `22ff12a`, `8c54915` (T02), `45b9cba` (T03), `5532158`, `202a978` 
 | `schema/src/entities.ts:102` | `scene.autopilot_json`: `{stage, status, updatedAt}` | unused, never written (W21, DL-50); kept because migrations are forward-only |
 | `process/README.md:22` | Phase 3 Studio, no pointer | points to `docs/redesign/PLAN.final.md` |
 | `process/review-checklists.md:41-42` | 13 §14 token (DL-38); light-theme ban | `tokens.css` token or `bundle.css` class (DL-48); ban deleted |
+| `05-provider-layer.md:382` | Claude checks "run only in autopilot or when the user presses **Check**" (a leftover T03 missed) | "run only when the user presses **Check**"; autopilot is removed and nothing generates automatically (DL-50) |
 | `UNSPECIFIED.md` U49 | `canvas/design/GenerationCard.tsx:511` | `apps/desktop/src/renderer/cards/GenerationCard.tsx:511` (the file that holds the handler) |
 
 ### Statements deliberately left
@@ -125,7 +130,8 @@ Commits read: `22ff12a`, `8c54915` (T02), `45b9cba` (T03), `5532158`, `202a978` 
 | A2 §1.10 code comments (`ScenesNode.tsx:4`, `StyleNode.tsx`, `commands/style/update.ts:1`, `domain/style.ts`, `domain/layout.ts`, `store/types.ts:22`, `queries/project-snapshot/nodes.ts:4`) | Already replaced in S2 (grep: no "approves the list", no Style-node header, no `sceneId` open-scene comment). |
 | `MIGRATION.md` "No design exists" at :36, :39 (onboarding, Settings pages) | Not Style-node rows; still true. |
 | `AGENTS.md`, `.claude/skills/kine-*`, `.claude/agents/kine-*` | S2-T01 put the handoff first in `AGENTS.md` (item 0). `kine-planner.md:12` and `kine-slice-plan` step 1 list sources for Kine slice plans without an order; they do not disagree with it. No change. |
-| DL-38 row in `docs/spec/README.md:70` | Already marked superseded by DL-48; README cross-links belong to T05. |
+| DL-38 row in `docs/spec/README.md:70` | Already marked superseded by DL-48. |
+| `docs/plans/slice-9.md:142` ("Never in autopilot's submit path: the result is never submitted automatically") | Left: it is a negative statement (nothing is submitted automatically), which DL-50 keeps true. `slice-9.md` is not in the T07 banner list and A2 §4 marks it as correct. |
 | `autoDraftReview` (project setting, `entities.ts:84`, `02-domain-model.md:45`) | left (owner): its trigger was removed with the autopilot step from the 08 diagram (DL-50), so nothing sets or reads it. Remove the field, or give it a trigger, is the owner's call. |
 | `scene.autopilot_json`, `AutopilotSchema`, snapshot `autopilot` | Kept; migrations are forward-only. Unused (see above). |
 | `PHASE-2-STATUS.md` "Style node" in history rows (:69) | Historical record of task 2.04. |
@@ -147,21 +153,27 @@ Read-only handoff rows of A2 §1.12, reported and not edited: `AGENT-GUIDE.md:41
 
 Untracked `docs/behavior-and-motion.md` (copy of the handoff file): left; the owner decides whether to delete it (docs-sync rule 1, no parallel copies).
 
-### Grep table (run 2026-12-01 on `task/S3-b`)
+### Grep table (run 2026-12-01 on `task/S3-b` after all ten tasks)
 
-Command: `grep -rliE "<phrase>" docs/PRD.md docs/spec docs/plans docs/process AGENTS.md .claude/skills .claude/agents docs/PHASE-2-STATUS.md`.
+Command: `grep -rniE "<phrase>" docs/PRD.md docs/spec docs/plans docs/process AGENTS.md .claude/skills .claude/agents docs/PHASE-2-STATUS.md`. 103 hit lines remain across the seven phrases; none of them states the old workflow as current. Every remaining hit, by file:
 
-| Phrase | Files still carrying it | Owner |
+| Phrase | File (lines) | Reason it stays |
 |---|---|---|
-| Create videos | `plans/slice-1.md`, `plans/slice-3.md`, `spec/PLAN.md`, `spec/README.md` | T05-T07 (not on this branch); README rows are the DL history |
-| autopilot | `plans/slice-2,3,7,9.md`, `spec/02,03,04,05`, `PLAN.md`, `README.md` | spec files: `autopilot_json` column and "no autopilot" statements (kept on purpose); plans and PLAN: T06, T07 |
-| sub-canvas | `plans/slice-1.md`, `spec/PLAN.md`, `spec/README.md` | T06, T07; README is DL history |
-| Style node | `PHASE-2-STATUS.md`, `PRD.md`, `plans/slice-2,5,B.md`, `PLAN.md`, `README.md` | PRD T01; plans T07; PLAN T06; PHASE-2-STATUS is history (:69) |
-| Approve list | `plans/slice-1.md` | T07 |
-| three images per character | none | done |
-| presentation-only | `spec/README.md` | DL history (DL-38 row) |
-
-Hits in `spec/02-05` for "autopilot" are mentions that the column is unused; none says autopilot generates. The slice verifier re-runs this table after T01, T05, T06 and T07 merge.
+| Create videos | `spec/README.md:51, 84, 104` | Decision-log history: DL-19 shown superseded by DL-52; the contradiction row quotes both names. |
+| Create videos | `spec/PLAN.md:147, 522` | 147: row marked superseded; 522: PL-36 names the stale test string on purpose. |
+| Create videos | `plans/slice-1.md`, `slice-3.md` (banner at line 3; hits at 28/32, 297, 721-745, 952, 157) | Superseded slice plans (T07 banner, DL-49); quote the old spec text they were built from. |
+| autopilot | `spec/README.md:42, 82` | DL-10 row ("Amended by DL-50") and DL-50 itself. |
+| autopilot | `spec/02-domain-model.md:118`, `03-api-contract.md:97`, `04-state-machines.md:167`, `05-provider-layer.md:382`, `PLAN.md:147, 262` | Statements that autopilot is removed or that `autopilot_json` is unused and kept (forward-only migrations). |
+| autopilot | `plans/slice-2.md:24, 180`, `slice-3.md` (many), `slice-7.md:340`, `slice-9.md:142` | Plans: slice-2, 3 and 7 carry the superseded banner and quote old text; slice-9 is the negative statement listed above. |
+| sub-canvas | `spec/README.md:87, 110`, `PLAN.md:147` | DL-55 ("there is no shots sub-canvas"), the perf contradiction history row, and a superseded PLAN row. |
+| sub-canvas | `plans/slice-1.md` (3, 343, 735, 744) | Superseded plan (banner). |
+| Style node | `PRD.md:161` | States there is no Style node (W1). |
+| Style node | `spec/README.md:83`, `PLAN.md:200, 523` | DL-51 and a superseded PLAN row; PL-37 names dead code to remove. |
+| Style node | `plans/slice-2.md`, `slice-5.md`, `slice-B.md` | Superseded plans (banner); slice-5 and slice-B carry the DL-15 quote amended by DL-51. |
+| Style node | `PHASE-2-STATUS.md:69, 85` | Historical task records (2.04, 2.01). |
+| Approve list | `plans/slice-1.md:721, 729` | Superseded plan (banner). |
+| three images per character | none | Done. |
+| presentation-only | `spec/README.md:80, 81` | DL-48 and DL-49 say the handoff is not presentation-only; no old statement. |
 
 ### Open owner questions
 

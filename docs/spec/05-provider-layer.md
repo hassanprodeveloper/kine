@@ -379,7 +379,7 @@ Runs on `shot.preflight` (each time the form changes, debounced) and again just 
 | PF-DRAFT | `take.finalize` on a model with `draft.kind = none`, or the draft is past its `ttlDays` | block |
 | PF-DISK | Free disk > max(2 GB, expected output × 3) | block |
 
-Claude checks (DL-10) run only in autopilot or when the user presses **Check** (`shot.check`): film-context contradictions and content-filter risk. They return warnings with a suggested rewrite and never block ([08](08-llm-backends.md)).
+Claude checks (DL-10) run only when the user presses **Check** (`shot.check`; autopilot is removed and nothing generates automatically, DL-50): film-context contradictions and content-filter risk. They return warnings with a suggested rewrite and never block ([08](08-llm-backends.md)).
 
 ## 10. Draft → final
 
