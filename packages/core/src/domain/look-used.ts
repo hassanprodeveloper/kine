@@ -2,7 +2,7 @@
 // approved, else the subject's first locked look in look order, else none. `look` has no order column (`0001:33-46`); look
 // ids are ULIDs, which sort by creation time, so look order is `ORDER BY look.id` (the same order migration 0002 freezes by).
 import type { SceneSubjectUse } from '@kine/schema';
-import type { SqliteDb } from '../../db/sqlite';
+import type { SqliteDb } from '../db/sqlite';
 
 interface LookRow {
   id: string;

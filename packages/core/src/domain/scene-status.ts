@@ -1,6 +1,6 @@
 // Scene row status (04 §6): not_approved, approved, in_progress, all_shots_approved.
 import type { SceneDetailResult } from '@kine/schema';
-import type { SqliteDb } from '../../db/sqlite';
+import type { SqliteDb } from '../db/sqlite';
 
 /**
  * Not approved while `approved_at` is null. Once approved: every shot approved (and at least one shot) is

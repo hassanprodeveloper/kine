@@ -14,8 +14,9 @@ export const command = defineCommand({
   handle(ctx, input) {
     const open = openUnlockedProject(ctx);
     return open.tx((tx) => {
-      const found = tx.sqlite.prepare('SELECT id FROM scene WHERE id = ?').get(input.sceneId);
+      const found = tx.sqlite.prepare('SELECT approved_at AS a FROM scene WHERE id = ?').get(input.sceneId) as { a: number | null } | undefined;
       if (found === undefined) throw kineError('invalid_request', `unknown scene ${input.sceneId}`, { at: ctx.now });
+      if (found.a !== null) throw kineError('locked', 'the scene is approved: its film look cannot change', { at: ctx.now });
       const block = input.style === null ? {} : normalizeStyle(input.style);
       const style = Object.keys(block).length === 0 ? null : block;
       tx.sqlite.prepare('UPDATE scene SET style_override_json = ? WHERE id = ?').run(style === null ? null : JSON.stringify(style), input.sceneId);

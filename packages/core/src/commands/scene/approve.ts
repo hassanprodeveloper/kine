@@ -3,7 +3,7 @@
 // A repeat answers `already_approved` and changes and announces nothing.
 import { SceneApprovePayloadSchema, SceneApproveResultSchema } from '@kine/schema';
 import { kineError } from '../../errors';
-import { lookUsed } from '../../queries/scene-detail/look-used';
+import { lookUsed } from '../../domain/look-used';
 import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
 
@@ -18,6 +18,10 @@ export const command = defineCommand({
       const scene = tx.sqlite.prepare('SELECT approved_at AS a FROM scene WHERE id = ?').get(sceneId) as { a: number | null } | undefined;
       if (scene === undefined) throw kineError('invalid_request', `unknown scene ${sceneId}`, { at: ctx.now });
       if (scene.a !== null) return { id: sceneId, outcome: 'already_approved' as const };
+      // The location is frozen like a character: give it a scene_subject row so its look is recorded and counted as used.
+      tx.sqlite
+        .prepare('INSERT OR IGNORE INTO scene_subject (scene_id, subject_id) SELECT id, location_subject_id FROM scene WHERE id = ? AND location_subject_id IS NOT NULL')
+        .run(sceneId);
       const subjects = tx.sqlite.prepare('SELECT subject_id AS s FROM scene_subject WHERE scene_id = ? AND look_id IS NULL').all(sceneId) as { s: string }[];
       const freeze = tx.sqlite.prepare('UPDATE scene_subject SET look_id = ? WHERE scene_id = ? AND subject_id = ?');
       for (const { s } of subjects) {

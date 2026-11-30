@@ -151,6 +151,17 @@ export function linkSceneSubjects(tx: ProjectTx, _ctx: SubjectCtx, input: { scen
 export const subjectUsage = (tx: ProjectTx, subjectId: string): number =>
   (tx.sqlite.prepare('SELECT COUNT(*) AS c FROM shot_look WHERE subject_id = ?').get(subjectId) as { c: number }).c;
 
+/** Approved scenes that use the subject as a character, prop or location (W19: approved scene content is immutable). */
+export const approvedScenesUsing = (tx: ProjectTx, subjectId: string): number =>
+  (
+    tx.sqlite
+      .prepare(
+        `SELECT COUNT(*) AS c FROM scene s WHERE s.approved_at IS NOT NULL
+         AND (s.location_subject_id = ? OR EXISTS (SELECT 1 FROM scene_subject ss WHERE ss.scene_id = s.id AND ss.subject_id = ?))`,
+      )
+      .get(subjectId, subjectId) as { c: number }
+  ).c;
+
 /** What uses the look: `shot_look` rows, and approved scenes that froze it in `scene_subject.look_id` (W14, rule A-6). */
 export const lookUse = (tx: ProjectTx, lookId: string): { shots: number; scenes: number } => ({
   shots: (tx.sqlite.prepare('SELECT COUNT(*) AS c FROM shot_look WHERE look_id = ?').get(lookId) as { c: number }).c,

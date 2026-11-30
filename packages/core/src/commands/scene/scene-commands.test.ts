@@ -353,6 +353,42 @@ describe('scene commands', () => {
       expect((await r.query<{ status: string; approved: boolean }>('scene.detail', { sceneId: ids[0] })).status).toBe('approved');
     });
 
+    /** A location subject with one locked look, linked as the scene's location only (no scene_subject row). */
+    function seedLocation(r: Rig, sceneId: string): { subjectId: string; lookId: string } {
+      const sql = r.open.db.sqlite;
+      const subjectId = ulid();
+      const lookId = ulid();
+      sql.exec(`
+        INSERT OR IGNORE INTO asset (id,kind,role,rel_path,state,origin,created_at) VALUES ('asL','image','sheet','a/l.png','ready','generated',1);
+        INSERT INTO node (id,type,canvas,idem_key,state,created_at,updated_at) VALUES ('nsL','sheet','root','sheet:loc','ready',1,1);
+        INSERT INTO subject (id,kind,name,slug,node_id) VALUES ('${subjectId}','location','Kitchen','kitchen','nsL');
+        INSERT INTO look (id,subject_id,name,slug,locked_sheet_asset_id) VALUES ('${lookId}','${subjectId}','day','day','asL');`);
+      sql.prepare('UPDATE scene SET location_subject_id = ? WHERE id = ?').run(subjectId, sceneId);
+      return { subjectId, lookId };
+    }
+
+    it('freezes the location look too, so an unlock is refused while the approved scene uses it (W19)', async () => {
+      const r = await boot();
+      const { ids } = seed(r, 1);
+      const loc = seedLocation(r, ids[0]!);
+      await r.ok('scene.approve', { sceneId: ids[0] });
+      expect(rows(r, 'SELECT subject_id, look_id FROM scene_subject')).toEqual([{ subject_id: loc.subjectId, look_id: loc.lookId }]);
+      expect(code(await r.call('look.lock', { action: 'unlock', lookId: loc.lookId }))).toBe('locked');
+    });
+
+    it('refuses to delete a subject used by an approved scene, as location; an unapproved scene does not block it', async () => {
+      const r = await boot();
+      const { ids } = seed(r, 2);
+      const loc = seedLocation(r, ids[0]!);
+      await r.ok('scene.approve', { sceneId: ids[0] });
+      const res = await r.call('subject.delete', { subjectId: loc.subjectId });
+      expect(code(res)).toBe('locked');
+      expect(res.ok ? '' : res.error.message).toBe('Used by 1 approved scene');
+      expect(rows(r, 'SELECT deleted_at FROM subject WHERE id = ?', loc.subjectId)[0]!['deleted_at']).toBeNull();
+      r.open.db.sqlite.prepare('UPDATE scene SET approved_at = NULL WHERE id = ?').run(ids[0]);
+      expect(code(await r.call('subject.delete', { subjectId: loc.subjectId }))).toBe('ok');
+    });
+
     it('answers invalid_request for an unknown scene', async () => {
       const r = await boot();
       expect(code(await r.call('scene.approve', { sceneId: ulid() }))).toBe('invalid_request');

@@ -145,6 +145,16 @@ describe('style commands', () => {
     expect(events(r, 'scene.upserted').at(-1)).toEqual({ style_override: { lighting: 'noon' } });
   });
 
+  it('scene.styleOverride is refused once the scene is approved (W19)', async () => {
+    const r = await boot();
+    const id = addScene(r);
+    r.open.db.sqlite.prepare('UPDATE scene SET approved_at = 5 WHERE id = ?').run(id);
+    const res = await r.call('scene.styleOverride', { sceneId: id, style: { lens: '85mm' } });
+    expect(res.ok).toBe(false);
+    expect(res.ok ? '' : res.error.code).toBe('locked');
+    expect(rows(r, 'SELECT style_override_json AS s FROM scene WHERE id = ?', id)[0]!['s']).toBeNull();
+  });
+
   it('scene.styleOverride null (or an empty block) clears it', async () => {
     const r = await boot();
     const id = addScene(r);

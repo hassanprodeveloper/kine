@@ -5,8 +5,8 @@ import type { SqliteDb } from '../db/sqlite';
 import { kineError } from '../errors';
 import { defineQuery } from './define';
 import { sceneFilmLook } from './scene-detail/film-look';
-import { lookUsed } from './scene-detail/look-used';
-import { sceneStatus } from './scene-detail/status';
+import { lookUsed } from '../domain/look-used';
+import { sceneStatus } from '../domain/scene-status';
 
 interface SceneRow {
   id: string;
