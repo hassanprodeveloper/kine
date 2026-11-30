@@ -45,7 +45,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T07 | done | B2 | V2 PASS | 33d598e, 7a229b8 | 2 |
 | S2-T08 | done | B1 | V1 PASS | 2ff2f35 | 1 |
 | S2-T09 | done | B2 | V2 PASS | ac34305, f4fecfe | 2 |
-| S2-T11a | built, verification paused (restart verifier; builder: live k-detail 7.63 %, Scenes 2.87 %) | B1 | | cff620b (wt) | 1 |
+| S2-T11a | rebuilding (cff620b unreachable on this machine; fresh builder B2) | B2 | | | 1 |
 | S2-T10c | done | B1 | V1 PASS | 1b0cbd7 | 1 |
 | S2-T10d | done | B1 | V1 PASS | 8a11994 | 1 |
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
@@ -145,3 +145,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-29 S2-T09 attempt 2 PASS and merged (ac34305, f4fecfe). Still open for the owner: U30 (guarding subject and style commands on approved scenes); the `scene_subject.look_id` freeze emits no event (noted for the S2 slice verifier).
 - 2026-11-29 Owner paused a third time. The S2-T11a verifier was stopped before its live region runs; this does not count as an attempt.
 - 2026-11-29 Owner handed development over to an Antigravity agent. Handover prompt: `docs/redesign/HANDOVER.md`. This orchestrator stops here.
+- 2026-11-30 New orchestrator resumed on `/Users/hassanprodeveloper/Projects/kine` (tip `51c36b4`, which contains `5f459ed` plus 9 agent-setup docs commits). The S2-T11a commit `cff620b` and its worktree exist only on the previous machine (not in this repo, not on origin). Ruling: rebuild S2-T11a from its row with a fresh builder; attempt 1 had no verdict, so this is still attempt 1. The previous builder's findings (HANDOVER §2) are passed to the new builder as context.
