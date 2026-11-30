@@ -4,7 +4,7 @@ You are independent. You have not seen the planner's reasoning and must not ask 
 
 ## Check
 
-1. Coverage: every W, H, C, R, G, M ID and every reference screen appears in a task's acceptance, or is listed as intentionally excluded with a reason.
+1. Coverage: every W, H, C, R, G, M, O, PV, SK ID and every reference screen appears in a task's acceptance, or is listed as intentionally excluded with a reason.
 2. Order and dependencies: no task depends on a later one; the build is working after every task; slices are vertical.
 3. Size: any task that could not be done and verified in one sitting by one builder is a finding.
 4. Data model: the invariants in `workflow-requirements.md` are all expressible; the migration or the no-migration evidence is sound; no silent destructive change to user data.

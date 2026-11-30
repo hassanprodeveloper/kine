@@ -3,8 +3,9 @@
 Set the values, then paste everything below the line.
 
 ```
-HOME_VARIANT = A
-BRANCH       = feature/app-design-system-update
+HOME_VARIANT  = A
+SETUP_VARIANT = A          # A wizard, B checklist; change if the owner prefers the checklist
+BRANCH        = feature/app-design-system-update
 ```
 
 ---
@@ -35,6 +36,7 @@ Target outcome, in this order:
 3. Sync every doc with the new design and workflow.
 4. Build the canvas features that are not yet built, with the new design.
 5. Build home generation, variant `HOME_VARIANT`.
+6. Build first-run setup (variant `SETUP_VARIANT`), the Providers page and the Skills page.
 The result must match the approved screens, behavior and motion exactly. No invention: anything the design does not show is Unspecified and is left alone and listed.
 
 ## 3. Phase A: analysis (parallel, read-only)
@@ -55,7 +57,7 @@ You never edit the plan or overrule the reviewer.
 
 ## 5. Phase C: implementation
 
-Work through `PLAN.final.md` slice by slice, task by task, in dependency order. Slices run S1 to S6 as planned.
+Work through `PLAN.final.md` slice by slice, task by task, in dependency order. Slices run S1 to S7 as planned.
 
 For each task:
 1. Start one Builder (`agents/builder.md`) with the task ID. One task, one builder, one commit.

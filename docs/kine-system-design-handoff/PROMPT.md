@@ -18,7 +18,7 @@ The design handoff lives at `docs/kine-system-design-handoff/`. In this prompt:
 
 Treat that whole folder as read-only. Do not edit, move or lint it. Exclude it from the app's TypeScript, ESLint, bundler and test globs.
 
-Read in this order before touching code: `DESIGN/SCREEN-MAP.md`, `DESIGN/docs/README.md`, `DESIGN/docs/behavior-and-motion.md`, `DESIGN/docs/states-and-feedback.md`, `DESIGN/docs/home-generation.md`, `DESIGN/docs/canvas-nodes.md`.
+Read in this order before touching code: `DESIGN/SCREEN-MAP.md`, `DESIGN/docs/README.md`, `DESIGN/docs/behavior-and-motion.md`, `DESIGN/docs/states-and-feedback.md`, `DESIGN/docs/home-generation.md`, `DESIGN/docs/canvas-nodes.md`, `DESIGN/docs/onboarding-setup.md`, `DESIGN/docs/providers-and-skills.md`.
 
 Order of authority when sources disagree (report the conflict, follow the higher one):
 1. `DESIGN/reference/*.html`: approved screens. Copy their structure, class names and inline styles.
@@ -55,7 +55,7 @@ Work in vertical slices, finished end to end before the next. Break each slice i
 - Slice 2 Home: composer, references strip, model menu, options, history grid, filters, favorites, all card states, empty state, H-rules.
 - Slice 3 Canvas: surface, toolbar, minimap, zoom, every node type, handles, edges, video cards, states, level of detail, C-rules.
 - Slice 4 Scene review and sheets: right panel, Edit with Claude, approve dialog, locked and unlocked Generate videos, add-variant flows, R-rules.
-- Slice 5 Everything else: Providers, Skills, project cards, dialogs, toasts, banners, empty and error states.
+- Slice 5 Everything else: first-run setup (ask which variant, wizard or checklist, if the owner has not said), Providers page, Skills page, project cards, dialogs, toasts, banners, empty and error states.
 - Slice 6 Polish: light theme, accessibility per `accessibility.md`, motion audit, performance budget.
 
 ### 2b. Behavior and motion (same standard as the visuals)

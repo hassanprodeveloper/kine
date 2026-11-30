@@ -19,13 +19,28 @@ Source of truth, in strict order:
 | Scene review panel | `scene-review.html` | 1440x1640 | Right panel, Generate videos locked |
 | Scene approve dialog | `scene-approve-confirm.html` | 1440x1640 | Irreversible confirmation |
 | Scene approved | `scene-approved.html` | 1440x1640 | Generate videos unlocked |
+| Setup A1 welcome | `setup-a1-welcome.html` | 1440x900 | Wizard variant, no tabs |
+| Setup A2 Claude Code (failing) | `setup-a2-claude-code.html` | 1440x900 | Stepper in left panel |
+| Setup A3 providers | `setup-a3-providers.html` | 1440x1080 | Works, empty and rejected key rows |
+| Setup A4 storage | `setup-a4-storage.html` | 1440x900 | |
+| Setup A5 ready | `setup-a5-ready.html` | 1440x900 | |
+| Setup B checklist | `setup-b-checklist.html` | 1440x1000 | Single-screen variant, checks failing |
+| Setup B complete | `setup-b-complete.html` | 1440x900 | |
+| Setup spec | `setup-spec.html` | 1480x1500 | Row and key-field states, rules |
+| Providers page | `providers-list.html` | 1440x900 | Banner, list, BytePlus detail panel |
+| Providers empty | `providers-empty.html` | 1440x900 | |
+| Add provider dialog | `providers-add-dialog.html` | 1440x900 | |
+| Skills page | `skills-list-editor.html` | 1440x900 | List, filter, editor panel |
+| Providers and skills spec | `providers-skills-spec.html` | 1480x1780 | Row states, remove-key dialog, unspecified list |
 
 Home variant: the product owner picks A or B. Build only the chosen one. Do not mix them.
+Setup variant: the product owner picks the wizard (A1 to A5) or the checklist (B). Build only the chosen one; the check rows are shared with Settings, Setup checklist. If no choice is given, ask.
 
 ## Class vocabulary (all in `components/bundle.css`)
 
 Shell: `k-sidebar`, `k-nav`, `k-statusbar`, `k-tab`, `k-inspector`, `k-rail`, `k-tree`.
 Controls: `k-btn` (`--primary|--secondary|--outline|--danger|--sm|--lg`), `k-iconbtn`, `k-chip`, `k-seg`, `k-switch`, `k-input`, `k-sel`, `k-menu`, `k-dialog` + `k-scrim`, `k-badge`, `k-progress`, `k-kbd`.
+Setup and management: `k-steps`, `k-step`, `k-setup` (`--sel`, `--bad`), `k-fact`, `k-model`, `k-field`.
 Generation: `k-composer`, `k-refs`, `k-ref`, `k-gen`, `k-hgrid`, `k-fav`, `k-empty`.
 Canvas: `k-node` (`--idea|script|sheet|scenes|shots|film|editor|planned`), `k-handle`, `k-vcard`, `k-vstrip`, `k-srow`, `k-frow`, `k-detail`, `k-stage`.
 
@@ -46,6 +61,7 @@ Production uses `lucide-react`, `strokeWidth={1.75}`. The reference HTML draws e
 | folder | Folder | folderplus | FolderPlus | sliders | SlidersHorizontal |
 | mic | Mic | wave | AudioLines | arrowup | ArrowUp |
 | lock | Lock | link | Link | copy | Copy |
+| pause | Pause | wifioff | WifiOff | skills | BookOpen |
 | wifioff | WifiOff | script | FileText | user | User |
 
 If a key is not listed, stop and ask. Do not pick a lookalike.

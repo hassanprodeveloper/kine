@@ -2,7 +2,7 @@
 
 Shared rules: you are read-only. Do not edit code or docs. Write only to your named output file under `docs/redesign/`. Cite evidence as `path:line`. Do not summarize from memory; open the files. Your final message to the parent is at most 120 words: the output path and the three most important findings.
 
-Required reading first: `docs/kine-system-design-handoff/design/SCREEN-MAP.md`, `design/docs/workflow-requirements.md`, `design/docs/canvas-nodes.md`, `design/docs/behavior-and-motion.md`.
+Required reading first: `docs/kine-system-design-handoff/design/SCREEN-MAP.md`, `design/docs/workflow-requirements.md`, `design/docs/canvas-nodes.md`, `design/docs/behavior-and-motion.md`, `design/docs/onboarding-setup.md`, `design/docs/providers-and-skills.md`.
 
 ## A1 Code analyst: output `docs/redesign/A1-code.md`
 
@@ -21,7 +21,7 @@ Find every project document (PRD, specs, plans, ADRs, README, CLAUDE.md or AGENT
 
 ## A3 Gap analyst: output `docs/redesign/A3-gap.md`
 
-For every reference screen in `SCREEN-MAP.md` and every behavior ID (H, C, R, G, M) and workflow ID (W): status in the current code (done, partial, missing), the nearest code path, and what is missing. Separately list features in the PRD or plans that belong to the canvas but are not built and are not in the approved design (these are Unspecified: they need an owner decision, not a guess). Separately list the home generation work: provider adapters, per-model option and limit metadata, job lifecycle, history persistence, favorites, IPC, with what exists today.
+For every reference screen in `SCREEN-MAP.md` and every behavior ID (H, C, R, G, M, O, PV, SK) and workflow ID (W): status in the current code (done, partial, missing), the nearest code path, and what is missing. Separately list features in the PRD or plans that belong to the canvas but are not built and are not in the approved design (these are Unspecified: they need an owner decision, not a guess). Separately list the home generation work: provider adapters, per-model option and limit metadata, job lifecycle, history persistence, favorites, IPC, with what exists today.
 
 ## Synthesizer: output `docs/redesign/ANALYSIS.md`
 

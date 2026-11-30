@@ -84,6 +84,10 @@ Source tags: **S** stated in the design docs, **D** read from the approved artbo
 | G9 | Failure copy names the provider and the reason, then the next step. | S |
 | G10 | Tooltips never carry information that appears nowhere else. | S |
 
+## 5b. Setup, Providers and Skills
+
+The behavior IDs O1 to O8 are in `onboarding-setup.md`. PV1 to PV7 and SK1 to SK5 are in `providers-and-skills.md`. They follow the same source tags and the same rule: build S and D rows as written, build A rows as written and list them in the report, and treat what those files list as Unspecified as off limits. Motion rules M1 to M8 apply to those screens too: step changes in setup are instant.
+
 ## 6. Unspecified: stop and ask the owner
 
 The design does not define these. Do not pick a behavior.
