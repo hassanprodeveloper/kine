@@ -8,7 +8,7 @@ import type { S6Seed } from './seed';
 /** The seed's answer for a query, or undefined when the seed has none (as `answerQuery` does for the project queries). */
 export function answerS6Query(seed: S6Seed, type: string): unknown {
   if (type === 'app.snapshot') return seed.app;
-  if (type === 'provider.list') return seed.providers;
+  if (type === 'provider.list') return { providers: seed.providers };
   if (type === 'skill.list') return seed.skills;
   if (type === 'storage.freeSpace') return seed.freeSpace;
   return undefined;

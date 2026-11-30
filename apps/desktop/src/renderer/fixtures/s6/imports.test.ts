@@ -35,6 +35,15 @@ describe('S6 fixture isolation (release builds hold no S6 fixture chunk)', () =>
     expect(offenders).toEqual([]);
   });
 
+  // `fixtures/index` statically imports `./s6`, so a production import of it (or of FixtureRoot) would pull the S6 modules in.
+  it('only App.tsx imports fixtures/index or fixtures/FixtureRoot from outside fixtures/', () => {
+    const entry = /(^|\/)fixtures(\/index|\/FixtureRoot)?$/;
+    const importers = SOURCES.filter((f) => !f.path.startsWith('fixtures/') && !f.path.includes('.test.'))
+      .filter((f) => specifiers(f.src).some((s) => entry.test(s)))
+      .map((f) => f.path);
+    expect(importers).toEqual(['App.tsx']);
+  });
+
   it('inside fixtures/, the S6 modules are reached only from fixtures/index.ts and FixtureRoot.tsx', () => {
     const importers = SOURCES.filter((f) => f.path.startsWith('fixtures/') && !f.path.startsWith('fixtures/s6/'))
       .filter((f) => specifiers(f.src).some((s) => /(^|\/)s6(\/|$)/.test(s)))

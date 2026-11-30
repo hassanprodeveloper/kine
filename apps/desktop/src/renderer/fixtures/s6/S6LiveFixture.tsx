@@ -59,7 +59,7 @@ export default function S6LiveFixture({ name }: { name: string }) {
     );
   }
   const opening = setupOpeningFor(name);
-  // The Providers and Skills pages are mounted here by the rows that build them (S6-T10 onward); the setup by S6-T03 onward.
+  // The Providers and Skills pages are mounted here by the rows that build them (S6-T13 onward); the setup by S6-T10.
   // `initialStep` and `initialValues` are added to OnboardingScreen by the first setup row.
   if (opening === null) return null;
   const props: object = opening;

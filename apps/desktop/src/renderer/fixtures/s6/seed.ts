@@ -2,22 +2,34 @@
 // Values are the references' placeholders (S6 rule 6, `providers-and-skills.md` Unspecified); real values come only from the engine.
 import type { AppSnapshot, BackendStatus } from '@kine/schema';
 
-/** `provider.list` row as the Providers page draws it (S6-T04 owns the real schema; this is the seed's local shape). */
+/**
+ * `provider.list` row, mirroring S6-T04's `ProviderListRowSchema` (commit fccde36, `packages/schema/src/queries/provider.ts`) field for field.
+ * The query's result is `{ providers: SeedProviderRow[] }`. seed.test switches to the schema once S6-T04 merges (S6-T04, PLAN :1227).
+ */
 export interface SeedProviderRow {
-  provider: string;
-  summary: string;
-  status: 'valid' | 'rejected' | 'none' | 'paused';
+  id: string;
+  name: string;
+  modelSummary: string;
+  state: 'connected' | 'paused' | 'rejected' | 'not_connected';
+  reason: 'quota_exhausted' | 'auth_invalid' | null;
   last4: string | null;
   testedAt: number | null;
-  models: { name: string; kind: 'video' | 'image'; on: boolean }[];
+  waitingJobs: number;
+  running: number;
+  spend: number | null;
 }
 
-/** `skill.list` row as `skills-list-editor.html` draws it (spec 11 owns the real schema). */
+/**
+ * `skill.list` row, the shape S6-T07 plans (`{name, description, usedFor[], builtIn, enabled, instructions}`, PLAN :1264).
+ * seed.test switches to the S6-T07 schema once it merges. Only the reference's drawn text is seeded; the rest is empty.
+ */
 export interface SeedSkillRow {
   name: string;
   description: string;
-  usedFor: 'prompt_rewrite' | 'sheet_prompts';
-  origin: 'built_in' | 'yours';
+  usedFor: ('prompt-rewrite' | 'sheet-prompts')[];
+  builtIn: boolean;
+  enabled: boolean;
+  instructions: string;
 }
 
 export type SetupStepName = 'welcome' | 'cli' | 'providers' | 'storage' | 'done';
@@ -61,7 +73,7 @@ type KeyRow = AppSnapshot['providers'][number];
 const app = (completed: boolean, keys: KeyRow[], signedIn: boolean): AppSnapshot => ({
   settings: settings(completed),
   providers: keys,
-  llm: { backend: 'claude-cli', installed: true, version: '2.1.0', compatibility: 'ok', auth: signedIn ? 'signed_in' : 'signed_out' },
+  llm: { backend: 'claude-cli', installed: true, version: null, compatibility: 'ok', auth: signedIn ? 'signed_in' : 'signed_out' },
   connectivity: null,
   lastSeq: 0,
 });
@@ -69,7 +81,7 @@ const app = (completed: boolean, keys: KeyRow[], signedIn: boolean): AppSnapshot
 const detect = (signedIn: boolean): BackendStatus => ({
   backend: 'claude-cli',
   status: 'installed',
-  version: '2.1.0',
+  version: null,
   path: SEED_CLAUDE_PATH,
   source: 'login-shell',
   missingFlags: [],
@@ -79,37 +91,52 @@ const detect = (signedIn: boolean): BackendStatus => ({
 });
 
 const BYTEPLUS_KEY: KeyRow = { provider: 'byteplus', kind: 'api_key', last4: 'a91f', status: 'valid', testedAt: T };
-const REJECTED_KEY: KeyRow = { provider: 'minimax', kind: 'api_key', last4: 'ab12', status: 'invalid', testedAt: T };
+const REJECTED_KEY: KeyRow = { provider: 'minimax', kind: 'api_key', last4: '3c07', status: 'invalid', testedAt: T };
 
-const BYTEPLUS_ROW: SeedProviderRow = {
-  provider: 'byteplus',
-  summary: 'Seedance 2.5, Seedream 4.0',
-  status: 'valid',
-  last4: 'a91f',
-  testedAt: T,
-  models: [
-    { name: 'Seedance 2.5', kind: 'video', on: true },
-    { name: 'Seedream 4.0', kind: 'image', on: true },
-  ],
-};
+const row = (r: Partial<SeedProviderRow> & Pick<SeedProviderRow, 'id' | 'name'>): SeedProviderRow => ({
+  modelSummary: '',
+  state: 'not_connected',
+  reason: null,
+  last4: null,
+  testedAt: null,
+  waitingJobs: 0,
+  running: 0,
+  spend: null,
+  ...r,
+});
+// providers-list.html: BytePlus works (running 1, spend $42.10), Kling paused (3 jobs waiting), MiniMax rejected, Higgsfield no key.
 const LIST_ROWS: SeedProviderRow[] = [
-  BYTEPLUS_ROW,
-  { provider: 'kling', summary: 'Out of credits. 3 jobs are waiting.', status: 'paused', last4: null, testedAt: null, models: [] },
-  { provider: 'minimax', summary: 'Key rejected by MiniMax. Paste it again.', status: 'rejected', last4: null, testedAt: null, models: [] },
-  { provider: 'higgsfield', summary: 'No key', status: 'none', last4: null, testedAt: null, models: [] },
+  row({ id: 'byteplus', name: 'BytePlus', modelSummary: 'Seedance 2.5, Seedream 4.0', state: 'connected', last4: 'a91f', testedAt: T, running: 1, spend: 42.1 }),
+  row({ id: 'kling', name: 'Kling', state: 'paused', reason: 'quota_exhausted', waitingJobs: 3 }),
+  row({ id: 'minimax', name: 'MiniMax', state: 'rejected', reason: 'auth_invalid' }),
+  row({ id: 'higgsfield', name: 'Higgsfield' }),
 ];
+// setup-a3-providers.html: BytePlus key works (ends in a91f), Kling no key, MiniMax rejected (key ends in 3c07).
 const SETUP_ROWS: SeedProviderRow[] = [
-  BYTEPLUS_ROW,
-  { provider: 'kling', summary: 'Kling video', status: 'none', last4: null, testedAt: null, models: [] },
-  { provider: 'minimax', summary: 'Hailuo video', status: 'rejected', last4: null, testedAt: null, models: [] },
+  row({ id: 'byteplus', name: 'BytePlus', modelSummary: 'Seedance video, Seedream image', state: 'connected', last4: 'a91f', testedAt: T }),
+  row({ id: 'kling', name: 'Kling', modelSummary: 'Kling video' }),
+  row({ id: 'minimax', name: 'MiniMax', modelSummary: 'Hailuo video', state: 'rejected', reason: 'auth_invalid', last4: '3c07' }),
 ];
 
+const INSTRUCTIONS = `Write Seedance prompts as one paragraph.
+Start with the subject and the action, then the camera move, then light and lens.
+Keep each shot to a single beat. No dialogue, no on-screen text.
+Name characters by their sheet name so the references stay attached.`;
+const skill = (name: string, description: string, usedFor: SeedSkillRow['usedFor'], builtIn: boolean, instructions = ''): SeedSkillRow => ({
+  name,
+  description,
+  usedFor,
+  builtIn,
+  enabled: true,
+  instructions,
+});
+// skills-list-editor.html: the editor is open on "Seedance prompt style"; the other rows draw no instructions.
 const SKILLS: SeedSkillRow[] = [
-  { name: 'Cinematic shot prompts', description: 'Turns a shot idea into camera, light and lens language.', usedFor: 'prompt_rewrite', origin: 'built_in' },
-  { name: 'Seedance prompt style', description: 'One paragraph, one beat per shot.', usedFor: 'prompt_rewrite', origin: 'yours' },
-  { name: 'Character sheet layout', description: 'Front without head, back with head, and face in one image.', usedFor: 'sheet_prompts', origin: 'built_in' },
-  { name: 'Prop sheet angles', description: 'One image of the prop from several angles.', usedFor: 'sheet_prompts', origin: 'built_in' },
-  { name: 'Dialogue-free scenes', description: 'Keeps shots silent and describes action only.', usedFor: 'prompt_rewrite', origin: 'yours' },
+  skill('Cinematic shot prompts', 'Turns a shot idea into camera, light and lens language.', ['prompt-rewrite'], true),
+  skill('Seedance prompt style', 'One paragraph, one beat per shot.', ['prompt-rewrite'], false, INSTRUCTIONS),
+  skill('Character sheet layout', 'Front without head, back with head, and face in one image.', ['sheet-prompts'], true),
+  skill('Prop sheet angles', 'One image of the prop from several angles.', ['sheet-prompts'], true),
+  skill('Dialogue-free scenes', 'Keeps shots silent and describes action only.', ['prompt-rewrite'], false),
 ];
 
 const FREE = { freeBytes: 412 * GB };

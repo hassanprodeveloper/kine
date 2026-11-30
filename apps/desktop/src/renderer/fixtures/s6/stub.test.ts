@@ -14,7 +14,7 @@ describe('S6 stub port', () => {
 
   it('answers an unseeded type with undefined, as answerQuery does', () => {
     expect(answerS6Query(seed, 'project.snapshot')).toBeUndefined();
-    expect(answerS6Query(seed, 'provider.list')).toBe(seed.providers);
+    expect(answerS6Query(seed, 'provider.list')).toEqual({ providers: seed.providers });
     expect(answerS6Query(seed, 'skill.list')).toBe(seed.skills);
   });
 
