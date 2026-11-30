@@ -31,9 +31,9 @@ The live numbers start high (the live canvas is not reworked yet); `docs/redesig
 ## Region boxes (`regions/`)
 
 `measure-regions.mjs` opens each reference HTML in Playwright with the styles routed in: the reference links
-`ds/kine/<path>`, the files sit at `design/reference/ds/<path>`, so every `ds/kine/<path>` request (fonts included) is
+`ds/kine/<path>`, the files sit at `design/reference/ds/kine/<path>`, so every `ds/kine/<path>` request (fonts included) is
 served from there and any other external request is blocked. It exits 1 if a stylesheet fails or the body background
-is not the dark `--bg` read from `ds/tokens.css`, so an unstyled page never writes boxes. For each screen it writes:
+is not the dark `--bg` read from `ds/kine/tokens.css`, so an unstyled page never writes boxes. For each screen it writes:
 
 - `regions/<screen>.txt`: one line `<name> <x> <y> <w> <h>` per `k-node--*`, `k-detail`, `k-dialog`, `k-inspector`,
   `k-tree`, `k-ctoolbar`, `k-minimap`, `k-composer`, `k-hgrid` element, named `<class>.<index>`, clipped to the

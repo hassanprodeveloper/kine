@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
-import { REF_DIR, REGIONS_DIR, SCREENS, classifyFramed, formatView, isOff, matchCounts, measure, measureLive, readRegions } from './measure-regions.mjs';
+import { DS_DIR, REGIONS_DIR, SCREENS, classifyFramed, formatView, isOff, matchCounts, measure, measureLive, readRegions } from './measure-regions.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DESKTOP = path.resolve(HERE, '../..');
@@ -75,9 +75,15 @@ test('a mask changes the region diff only inside its box', () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('ds/kine requests route to files that exist (tokens, bundle, both fonts)', () => {
+  assert.ok(DS_DIR.endsWith(path.join('reference', 'ds', 'kine')));
+  for (const f of ['tokens.css', 'components/bundle.css', 'fonts/Inter-latin-variable.woff2', 'fonts/JetBrainsMono-latin-variable.woff2'])
+    assert.ok(fs.existsSync(path.join(DS_DIR, f)), `${f} exists under ${DS_DIR}`);
+});
+
 test('an unstyled reference page fails instead of writing boxes', async () => {
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'kine-ds-'));
-  fs.copyFileSync(path.join(REF_DIR, 'ds/tokens.css'), path.join(empty, 'tokens.css'));
+  fs.copyFileSync(path.join(DS_DIR, 'tokens.css'), path.join(empty, 'tokens.css'));
   // components/bundle.css is missing, so its stylesheet request 404s.
   await assert.rejects(measure('canvas-node-spec', { dsDir: empty, browser }), /stylesheet 404/);
   fs.rmSync(empty, { recursive: true, force: true });

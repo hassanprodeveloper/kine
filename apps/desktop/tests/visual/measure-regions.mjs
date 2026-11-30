@@ -1,8 +1,8 @@
 // Usage: node tests/visual/measure-regions.mjs [<screen>...]
 // Measures region boxes in the handoff reference HTML, with the design styles routed in (PLAN.final S1-T04).
-// The reference links `ds/kine/<path>`, the files sit at `REF/ds/<path>`; every such request (fonts included) is
+// The reference links `ds/kine/<path>`, the files sit at `REF/ds/kine/<path>`; every such request (fonts included) is
 // routed there. Exits 1 if a stylesheet fails to load or the page background is not the dark `--bg` from
-// `REF/ds/tokens.css`, so an unstyled page never writes boxes.
+// `REF/ds/kine/tokens.css`, so an unstyled page never writes boxes.
 // Writes regions/<screen>.txt (`<name> <x> <y> <w> <h>`, the regions.sh argument form) and
 // regions/<screen>.icons.txt (`<region> icon.<i> <x> <y> <w> <h> glyph=<hash>`, every svg.k-icon inside the region) and,
 // for screens with a tab strip, regions/<screen>.masks.txt (`tabstrip <x> <y> <w> <h>`: union of the `.k-tab` boxes after the first).
@@ -57,11 +57,13 @@ export const REGION_CLASSES = [
   'k-hgrid',
 ];
 
+/** Where the reference's `ds/kine/<path>` URLs resolve on disk. */
+export const DS_DIR = path.join(REF_DIR, 'ds', 'kine');
 const ORIGIN = 'http://kine-reference.test';
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json' };
 
 /** `--bg` in the dark block of tokens.css, as the rgb() string getComputedStyle returns. */
-export function darkBg(dsDir = path.join(REF_DIR, 'ds')) {
+export function darkBg(dsDir = DS_DIR) {
   const css = fs.readFileSync(path.join(dsDir, 'tokens.css'), 'utf8');
   const block = css.match(/\[data-theme="dark"\]\s*\{([^}]*)\}/);
   const hex = block?.[1].match(/--bg:\s*#([0-9a-fA-F]{6})\s*;/)?.[1];
@@ -139,7 +141,7 @@ function clip([x, y, w, h], vw, vh) {
  * Measures one reference screen. Throws if a stylesheet fails or the page is not styled.
  * `dsDir` overrides where `ds/kine/*` is routed (tests use it to prove an unstyled page fails).
  */
-export async function measure(screen, { dsDir = path.join(REF_DIR, 'ds'), browser, withMask = false } = {}) {
+export async function measure(screen, { dsDir = DS_DIR, browser, withMask = false } = {}) {
   const size = SCREENS[screen];
   if (!size) throw new Error(`unknown screen ${screen}`);
   const [vw, vh] = size;
