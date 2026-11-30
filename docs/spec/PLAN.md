@@ -519,3 +519,4 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-33 | `queries/sheet-prompt-preview.ts` imports helpers from `commands/sheet/generate.ts`; move `loadLook`/`defaultSheetPrompt`/`resolveSheetModel` into `domain/sheet-prompt.ts` (2.06 review). |
 | PL-34 | Sheet UI polish (2.03 review): disable Regenerate on a locked look's sheet card; Lock dialog's ready-take list is a one-time snapshot; `Dialog` has no focus trap; Register identity shows an engine error instead of hiding without BytePlus access. |
 | PL-35 | `e2e/shot-card.spec.ts:138` times out (90 s) when several builders run full e2e on one machine; it passes alone. Consider a lower per-spec worker count or a longer `generating` wait under load (slice-2 wave 2). |
+| PL-36 | `apps/desktop/tests/behavior/H10-hover-proxy-cap.spec.ts:70` still clicks the row button named "Create videos"; the button is "Generate videos" since S2-T14 (S2-T14 review). |
