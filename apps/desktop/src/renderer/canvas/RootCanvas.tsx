@@ -7,6 +7,7 @@ import { kineStore, useKine } from '../store';
 import { Badge, EmptyState } from '../ui';
 import { deriveEdges, edgeTypes } from './live/edges';
 import { CANVAS_FLOW_PROPS, FIT_VIEW_OPTIONS, RESET_ZOOM, dragProps, openingViewProps, type CanvasTool as DragTool } from './live/flow';
+import { registerNodeFocuser } from './live/focus';
 import { useMovingFlag } from './live/moving';
 import { nodeTypes } from './nodeTypes';
 import { CanvasToolbar, type CanvasToolbarItem } from './design/CanvasToolbar';
@@ -120,6 +121,19 @@ export const TOOLBAR_ITEMS: readonly CanvasToolbarItem[] = [
 function CanvasControls({ tool, onTool }: { tool: DragTool; onTool(t: DragTool): void }) {
   const flow = useReactFlow();
   const zoom = useViewportStore((s) => s.transform[2]);
+  // W3, C5: a second press of Generate videos pans to the existing node (no animation, C1) and selects it.
+  useEffect(
+    () =>
+      registerNodeFocuser((id) => {
+        const node = flow.getNode(id);
+        if (node === undefined) return;
+        flow.setNodes((all) => all.map((n) => (n.selected === (n.id === id) ? n : { ...n, selected: n.id === id })));
+        const w = node.measured?.width ?? node.width ?? 0;
+        const h = node.measured?.height ?? node.height ?? 0;
+        void flow.setCenter(node.position.x + w / 2, node.position.y + h / 2, { zoom: flow.getZoom(), duration: 0 });
+      }),
+    [flow],
+  );
   return (
     <>
       <CanvasToolbar

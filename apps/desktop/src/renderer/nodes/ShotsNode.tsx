@@ -102,6 +102,10 @@ export interface ShotsSummary {
   allApproved: boolean;
 }
 
+/** Reference copy of a Shots node while Claude splits the scene (canvas-full-pipeline.html, S03). */
+export const SPLITTING_SUB = 'Splitting scene';
+export const SPLITTING_SUMMARY = 'Claude is splitting the scene into shots';
+
 export function selectShotsSummary(s: Pick<KineState, 'entities'>, shotsNodeId: string, key: string): ShotsSummary {
   const sceneId = (s.entities['nodes']?.[shotsNodeId] as { ref_id?: string | null } | undefined)?.ref_id ?? null;
   const scenes = sortedScenes(s.entities['scenes']);
@@ -117,6 +121,9 @@ export function selectShotsSummary(s: Pick<KineState, 'entities'>, shotsNodeId: 
     const shot = s.entities['shots']?.[shotId] as ShotRow | undefined;
     seconds += shot?.duration_sec ?? 0;
     if (typeof shot?.approved_at === 'number') approved += 1;
+  }
+  if ((s.entities['nodes']?.[shotsNodeId] as { state?: string } | undefined)?.state === 'preparing') {
+    return { title, sub: SPLITTING_SUB, summary: SPLITTING_SUMMARY, allApproved: false };
   }
   return {
     title,

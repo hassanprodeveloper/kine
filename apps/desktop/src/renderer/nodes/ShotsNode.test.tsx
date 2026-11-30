@@ -73,6 +73,18 @@ describe('Shots node strip (W22)', () => {
     expect(html).toContain('<span class="k-node__sub">1 of 2 approved</span>');
   });
 
+  it('a preparing node reads "Splitting scene" and "Claude is splitting the scene into shots" (W20)', () => {
+    kineStore.setState((s) => ({ entities: { ...s.entities, nodes: { [NODE]: { ...(s.entities['nodes']![NODE] as object), state: 'preparing' } } } }));
+    expect(selectShotsSummary(kineStore.getState(), NODE, '')).toEqual({
+      title: 'S02 · INT. ROOM',
+      sub: 'Splitting scene',
+      summary: 'Claude is splitting the scene into shots',
+      allApproved: false,
+    });
+    kineStore.setState((s) => ({ entities: { ...s.entities, nodes: { [NODE]: { ...(s.entities['nodes']![NODE] as object), state: 'ready' } } } }));
+    expect(selectShotsSummary(kineStore.getState(), NODE, 'c0').sub).toBe('1 shot · 1:22');
+  });
+
   it('renders the header only below 40% zoom (C7)', () => {
     const html = renderToStaticMarkup(<ShotsNodeView title="S02 · INT. ROOM" sub="0 shots · 0:00" badge={{ tone: 'neutral', icon: null, label: 'Ready' }} cards={[]} items={[]} summary="0 of 0 approved" lod />);
     expect(html).toContain('k-node__title');

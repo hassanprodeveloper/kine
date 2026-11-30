@@ -2,7 +2,8 @@
 // scene (number, slugline, characters · location · duration, status from `scene.detail`), windowed for long lists (13 §8).
 // A row press selects the scene and opens the scene panel in the right slot (R1). Footer: Add scene. The inline edit form,
 // row tools, style-override editor and list approval left the node (U24, U25); the engine commands stay. Header only below
-// 40% zoom (C7). Until S2-T14 the row button of an approved scene without a Shots node is today's "Create videos".
+// 40% zoom (C7).
+// The row button of an approved scene without a Shots node is "Generate videos" (W20).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { type Node, type NodeProps } from '@xyflow/react';
@@ -14,7 +15,8 @@ import { Button } from '../ui';
 import { Badge, type BadgeSpec } from '../canvas/design/Badge';
 import { NodeFrame } from '../canvas/design/NodeFrame';
 import { SceneRow, ScenesNodeView as ScenesNodeDesign, type SceneRowSpec } from '../canvas/design/ScenesNodeView';
-import { clock, sceneNumber, useSceneDetail } from '../scenes/ScenePanelLive';
+import { focusNode } from '../canvas/live/focus';
+import { clock, generateVideosFlow, sceneNumber, storedShotsNodeId, useSceneDetail } from '../scenes/ScenePanelLive';
 import { APPROVED_BADGE, stateBadge, stateFrame } from './script/stateBadge';
 
 export interface SceneRowData {
@@ -86,10 +88,10 @@ const LIST_HEIGHT = 340;
 interface RowsProps {
   scenes: readonly SceneRowData[];
   onRow(id: string): void;
-  onCreateVideos?(id: string): void;
+  onGenerateVideos?(id: string): void;
 }
 
-function LiveRow({ scene, index, onRow, onCreateVideos }: { scene: SceneRowData; index: number } & Omit<RowsProps, 'scenes'>) {
+function LiveRow({ scene, index, onRow, onGenerateVideos }: { scene: SceneRowData; index: number } & Omit<RowsProps, 'scenes'>) {
   const selected = useKine((s) => s.ui.selection?.kind === 'scene' && s.ui.selection.id === scene.id);
   const detail = useSceneDetail(scene.id);
   const shotsNodeId = detail === null ? scene.shots_node_id : detail.shotsNodeId;
@@ -102,11 +104,11 @@ function LiveRow({ scene, index, onRow, onCreateVideos }: { scene: SceneRowData;
     port: shotsNodeId !== null,
     selected,
   };
-  return <SceneRow row={spec} generateLabel="Create videos" onRow={onRow} {...(onCreateVideos !== undefined ? { onGenerateVideos: onCreateVideos } : {})} />;
+  return <SceneRow row={spec} onRow={onRow} {...(onGenerateVideos !== undefined ? { onGenerateVideos: onGenerateVideos } : {})} />;
 }
 
 /** The scene rows in a fixed-height scroller; only the window around the viewport is rendered. */
-function VirtualRows({ scenes, onRow, onCreateVideos }: RowsProps) {
+function VirtualRows({ scenes, onRow, onGenerateVideos }: RowsProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const virtual = useVirtualizer({
     count: scenes.length,
@@ -126,7 +128,7 @@ function VirtualRows({ scenes, onRow, onCreateVideos }: RowsProps) {
             data-testid="scene-row"
             style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${item.start}px)` }}
           >
-            <LiveRow scene={scenes[item.index]!} index={item.index} onRow={onRow} {...(onCreateVideos !== undefined ? { onCreateVideos } : {})} />
+            <LiveRow scene={scenes[item.index]!} index={item.index} onRow={onRow} {...(onGenerateVideos !== undefined ? { onGenerateVideos } : {})} />
           </div>
         ))}
       </div>
@@ -150,7 +152,7 @@ export interface ScenesNodeViewProps {
   /** R1: a row press selects the scene and opens its panel. */
   onRow(id: string): void;
   /** Creates the scene's shots node; the row button of an approved scene without one (until S2-T14). */
-  onCreateVideos?: (id: string) => void;
+  onGenerateVideos?: (id: string) => void;
   onAdd(): void;
   onRetry(): void;
 }
@@ -174,7 +176,7 @@ export function ScenesNodeView(p: ScenesNodeViewProps) {
           badge={badge}
           rows={[]}
           summary={`${n} ${n === 1 ? 'scene' : 'scenes'} · ${p.allApprovedCount} of ${n} all approved`}
-          renderRows={() => <VirtualRows scenes={p.scenes} onRow={p.onRow} {...(p.onCreateVideos !== undefined ? { onCreateVideos: p.onCreateVideos } : {})} />}
+          renderRows={() => <VirtualRows scenes={p.scenes} onRow={p.onRow} {...(p.onGenerateVideos !== undefined ? { onGenerateVideos: p.onGenerateVideos } : {})} />}
           onAddScene={p.onAdd}
         />
         {p.error !== null ? (
@@ -271,8 +273,10 @@ export default function ScenesNode({ data, selected }: NodeProps<ScenesFlowNode>
       selected={selected}
       lod={lod}
       onRow={openScene}
-      // The scene's Shots node appears on the root canvas (W22); pan-and-select on a second press is S2-T14.
-      onCreateVideos={(sceneId) => void run(async () => void (await command('scene.generateVideos', { sceneId }, stream)))}
+      // The scene's Shots node appears on the root canvas in Preparing (W20); a second press focuses it (the row button shows only without one).
+      onGenerateVideos={(sceneId) =>
+        void run(generateVideosFlow(sceneId, (id) => command('scene.generateVideos', { sceneId: id }, stream), () => storedShotsNodeId(sceneId), focusNode))
+      }
       onAdd={() => void run(async () => void (await command('scene.create', {}, stream)))}
       onRetry={() => void run(async () => void (await command('node.retry', { id }, stream)))}
     />

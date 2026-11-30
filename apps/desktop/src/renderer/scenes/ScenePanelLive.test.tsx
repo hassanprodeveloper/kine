@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SceneDetailResult } from '@kine/schema';
 import { kineStore } from '../store';
-import { approveFlow, clock, filmLookText, ScenePanelBody, sceneDetailKey, sceneFacts, sceneHeading } from './ScenePanelLive';
+import { approveFlow, clock, generateVideosFlow, filmLookText, ScenePanelBody, sceneDetailKey, sceneFacts, sceneHeading } from './ScenePanelLive';
 
 const detail = (over: Partial<SceneDetailResult> = {}): SceneDetailResult => ({
   id: 's5',
@@ -147,5 +147,51 @@ describe('approve confirmation (R3, W19)', () => {
   it('the dialog is not part of the panel while the confirmation is closed; the heading it names is the panel heading', () => {
     expect(html(detail())).not.toContain('Approve S05');
     expect(sceneHeading(detail())).toBe('S05 · EXT. OPEN WATER - NIGHT');
+  });
+});
+
+describe('Generate videos flow (W20, C5, R5)', () => {
+  it('sends one scene.generateVideos while the scene has no Shots node, however often it is pressed meanwhile', async () => {
+    let release: () => void = () => undefined;
+    const send = vi.fn<(id: string) => Promise<null>>(() => new Promise<null>((r) => (release = () => r(null))));
+    const focus = vi.fn();
+    const press = generateVideosFlow('s5', send, () => null, focus);
+    const first = press();
+    void press();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith('s5');
+    release();
+    await first;
+    expect(focus).not.toHaveBeenCalled();
+  });
+
+  it('a press with a Shots node sends nothing and focuses that node', async () => {
+    const send = vi.fn(() => Promise.resolve(null));
+    const focus = vi.fn();
+    await generateVideosFlow('s5', send, () => 'n9', focus)();
+    expect(send).not.toHaveBeenCalled();
+    expect(focus).toHaveBeenCalledWith('n9');
+  });
+
+  it('reads the Shots node at press time: the second press after the first focuses', async () => {
+    let node: string | null = null;
+    const send = vi.fn(() => {
+      node = 'n9';
+      return Promise.resolve(null);
+    });
+    const focus = vi.fn();
+    const press = generateVideosFlow('s5', send, () => node, focus);
+    await press();
+    await press();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(focus).toHaveBeenCalledWith('n9');
+  });
+
+  it('a refusal rejects to the caller and a later press tries again', async () => {
+    const send = vi.fn(() => Promise.reject(new Error('preflight_failed: not_approved: approve the scene before generating videos')));
+    const press = generateVideosFlow('s5', send, () => null, vi.fn());
+    await expect(press()).rejects.toThrow('not_approved');
+    await expect(press()).rejects.toThrow('not_approved');
+    expect(send).toHaveBeenCalledTimes(2);
   });
 });

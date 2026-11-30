@@ -1,11 +1,12 @@
 // The live scene panel (W17, R1): `R/scenes/design/ScenePanel.tsx` fed by `scene.detail` for the selected scene, read-only.
-// Approve opens the confirmation (R3, `ui.approveSceneId`) and Confirm sends `scene.approve` (W19); Generate videos stays a
-// no-op until S2-T14; Edit with Claude is left out until S4-T06; the panel closes with `select(null)`.
+// Approve opens the confirmation (R3, `ui.approveSceneId`) and Confirm sends `scene.approve` (W19); Generate videos sends
+// `scene.generateVideos` once and focuses the existing Shots node on a second press (W20, C5); Edit with Claude is left out until S4-T06; the panel closes with `select(null)`.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SceneDetailResult, SceneSubjectUse } from '@kine/schema';
 import { imageUrl } from '../cards/GenerationCard';
 import { getKine } from '../kine';
-import { select, setApproveScene, useKine } from '../store';
+import { focusNode } from '../canvas/live/focus';
+import { kineStore, select, setApproveScene, useKine } from '../store';
 import { previewRuns } from '../nodes/script/preview';
 import { ApproveSceneDialog } from './design/ApproveSceneDialog';
 import { ScenePanel, type SceneAsset, type SceneTextRun } from './design/ScenePanel';
@@ -121,12 +122,51 @@ export function approveFlow(sceneId: string, send: (sceneId: string) => Promise<
   };
 }
 
+/**
+ * Generate videos of one scene (W20, C5, R5). With no Shots node it sends one `scene.generateVideos` (the node appears in
+ * Preparing, nothing is generated); with one it sends nothing and focuses that node. `shotsNodeId` is read at press time, so a
+ * press right after the first one already focuses. A press while the first is in flight sends nothing.
+ */
+export function generateVideosFlow(
+  sceneId: string,
+  send: (sceneId: string) => Promise<unknown>,
+  shotsNodeId: () => string | null,
+  focus: (nodeId: string) => void,
+): () => Promise<void> {
+  let pending = false;
+  return async () => {
+    const existing = shotsNodeId();
+    if (existing !== null) return focus(existing);
+    if (pending) return;
+    pending = true;
+    try {
+      await send(sceneId);
+    } finally {
+      pending = false;
+    }
+  };
+}
+
+/** The scene's Shots node id from the store's scene row (`scene.upserted` patches set it). */
+export const storedShotsNodeId = (sceneId: string): string | null =>
+  (kineStore.getState().entities['scenes']?.[sceneId] as { shots_node_id?: string | null } | undefined)?.shots_node_id ?? null;
+
 export function ScenePanelBody({ detail, projectId }: { detail: SceneDetailResult; projectId: string }) {
   const [draft, setDraft] = useState('');
   const confirming = useKine((s) => s.ui.approveSceneId === detail.id);
   const send = useRef((id: string): Promise<unknown> => Promise.resolve(id));
   send.current = (id) => getKine().command('scene.approve', { sceneId: id }, `project:${projectId}`);
   const flow = useMemo(() => approveFlow(detail.id, (id) => send.current(id)), [detail.id]);
+  const generate = useMemo(
+    () =>
+      generateVideosFlow(
+        detail.id,
+        (id) => getKine().command('scene.generateVideos', { sceneId: id }, `project:${projectId}`),
+        () => storedShotsNodeId(detail.id),
+        focusNode,
+      ),
+    [detail.id, projectId],
+  );
   const heading = sceneHeading(detail);
   // A-18 extended to the scene panel: upper-case lines (slugline, cues) are bold runs, as the reference `k-doc` draws them.
   const sceneText = useMemo<SceneTextRun[]>(() => previewRuns(detail.text ?? '').map((r) => ({ text: r.text, ...(r.strong === true ? { bold: true } : {}) })), [detail.text]);
@@ -152,8 +192,8 @@ export function ScenePanelBody({ detail, projectId }: { detail: SceneDetailResul
         onSend={() => undefined}
         onUndo={() => undefined}
         onApprove={flow.open}
-        // Generate videos on an approved scene is S2-T14.
-        onGenerateVideos={() => undefined}
+        // A refusal is not shown here: the button is enabled only after approval, and no source draws an error line (Unspecified).
+        onGenerateVideos={() => void generate().catch(() => undefined)}
         onClose={() => select(null)}
       />
       {confirming ? <ApproveSceneDialog heading={heading} onCancel={flow.cancel} onConfirm={() => void flow.confirm()} /> : null}

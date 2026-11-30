@@ -124,12 +124,13 @@ describe('ScenesNode view', () => {
     }
   });
 
-  it('an approved scene without a Shots node keeps today\'s "Create videos" row button until S2-T14', () => {
+  it('an approved scene without a Shots node shows the drawn "Generate videos" row button, and nothing else does (W20)', () => {
     // Without the detail, `approved_at` and a null shots node give the approved-without-shots row.
-    const out = html({ scenes: [scene(1, { approved_at: 1 })], onCreateVideos: () => undefined });
-    expect(out).toMatch(/<button[^>]*>Create videos<\/button>/);
-    expect(out).not.toContain('Generate videos');
-    expect(html({ scenes: [scene(1)] })).not.toContain('Create videos');
+    const out = html({ scenes: [scene(1, { approved_at: 1 })], onGenerateVideos: () => undefined });
+    expect(out).toContain('Generate videos');
+    expect(out).not.toContain('Create videos');
+    expect(html({ scenes: [scene(1)] })).not.toContain('Generate videos');
+    expect(html({ scenes: [scene(1, { approved_at: 1, shots_node_id: 'n1' })] })).not.toContain('Generate videos');
   });
 
   it('a missing slugline reads as missing', () => {
@@ -193,11 +194,11 @@ describe('ScenesNode view', () => {
 });
 
 describe('R1: a row press opens the scene panel', () => {
-  it('pressing the row calls onRow with the scene id; the Create videos button does not press the row', () => {
+  it('pressing the row calls onRow with the scene id; the Generate videos button does not press the row', () => {
     const onRow = vi.fn();
     const onGenerate = vi.fn();
     const spec = { id: 's0003', no: 'S03', title: 't', meta: 'm', status: 'generate' as const, port: false };
-    const root = SceneRow({ row: spec, generateLabel: 'Create videos', onRow, onGenerateVideos: onGenerate }) as ReactElement<{
+    const root = SceneRow({ row: spec, onRow, onGenerateVideos: onGenerate }) as ReactElement<{
       onClick(): void;
       children: unknown[];
     }>;
