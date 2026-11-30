@@ -17,5 +17,5 @@ test('W20 live-seeded: after approval it is primary in the panel and on the appr
   await expect(panel.getByRole('button', { name: 'Generate videos' })).toHaveClass('k-btn k-btn--primary');
   const rows = page.getByTestId('scenes-node').getByTestId('scene-row');
   await expect(rows.filter({ has: page.getByRole('button', { name: 'Generate videos' }) })).toHaveCount(1);
-  await expect(rows.nth(3).getByRole('button', { name: 'Generate videos' })).toBeVisible();
+  await expect(rows.nth(3).locator('button.k-btn', { hasText: 'Generate videos' })).toBeVisible();
 });
