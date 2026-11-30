@@ -29,4 +29,13 @@ describe('cutSceneTexts', () => {
     const script = ['INT. ROOM - DAY', 'First visit.', '', 'INT. ROOM - DAY', 'Second visit.', ''].join('\n');
     expect(cutSceneTexts(script, ['INT. ROOM - DAY', 'INT. ROOM - DAY'])).toEqual(['INT. ROOM - DAY\nFirst visit.', 'INT. ROOM - DAY\nSecond visit.']);
   });
+
+  it('ends a scene at the next extracted slugline even when it is not heading-shaped', () => {
+    const script = ['INT. ROOM - DAY', 'Talk.', '', 'LATER', 'More talk.', '', 'INT KITCHEN - DAY', 'Cooking.', ''].join('\n');
+    expect(cutSceneTexts(script, ['INT. ROOM - DAY', 'LATER', 'INT KITCHEN - DAY'])).toEqual([
+      'INT. ROOM - DAY\nTalk.',
+      'LATER\nMore talk.',
+      'INT KITCHEN - DAY\nCooking.',
+    ]);
+  });
 });
