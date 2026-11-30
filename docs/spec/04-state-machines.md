@@ -11,8 +11,6 @@ stateDiagram-v2
   working --> ready: work done
   working --> failed: error needing a decision
   working --> interrupted: app quit / connection lost mid-LLM
-  working --> paused: CLI signed out / limit hit / provider paused
-  paused --> working: resume
   failed --> working: Retry
   interrupted --> working: Retry
   ready --> working: Regenerate / more work
@@ -26,7 +24,8 @@ stateDiagram-v2
 | ready | Work finished; awaiting approval or approved | approval controls |
 | failed | Needs a user decision | red, error + Retry |
 | interrupted | Work stopped by quit/crash/connection loss; **never auto-retried for LLM** | "Interrupted: <reason>" + Retry |
-| paused | Waiting on user/provider/CLI (not an error) | amber, reason, Resume |
+
+The design (W4) has no node `paused` state; CLI and provider pauses show on the cards and the banner (G4). Whether the engine keeps a node `paused` is Unspecified (Q5).
 
 `approval` is orthogonal: `none → approved → locked` (script, scenes list, looks).
 
@@ -48,7 +47,7 @@ sequenceDiagram
 | Rule | Mechanism |
 |---|---|
 | Node before work | Handler commits the node row, then schedules work after commit. |
-| No duplicates | `node.idem_key` UNIQUE; keys: `idea`, `script`, `scenes:<scriptVersionId>`, `sheet:<subjectId>`, `shots:<sceneId>`, `shot:<shotId>`. |
+| No duplicates | `node.idem_key` UNIQUE; keys: `idea`, `script`, `scenes:<scriptVersionId>`, `sheet:<subjectId>`, `shots:<sceneId>`, `film`, `editor`. There is no `style` or `shot` key (W1, W22). |
 | Shots node | `scene.generateVideos` inserts `shots:<sceneId>` in `preparing` (was `ready`, Q-1-93; S2-T13) and starts the `scene.splitShots` run after commit; the node turns `ready` with the shot rows and their cards, or `failed` (Retry = `node.retry`). |
 | Cards before jobs | `card.generate` commits take + attempt(`waiting`) before the limiter may submit. |
 | Relaunch | On project open, `preparing`/`working` nodes whose LLM run has no live process → `interrupted`. Cards follow §3 recovery. |
@@ -86,7 +85,7 @@ stateDiagram-v2
 |---|---|---|
 | waiting | Waiting / "Blocked by SH02" / "Waiting for slot" | pause_reason null |
 | paused | Paused · reason | pause_reason |
-| submitting | Submitted | job.idem_key, submit_started_at |
+| submitting | Submitting | job.idem_key, submit_started_at |
 | unknown | Needs check | error_json (`submit_unconfirmed`) |
 | generating | Generating · elapsed (client computes from submitted_at) | provider_job_id, provider_status |
 | downloading | Downloading · % (volatile progress) | asset.state |
@@ -162,7 +161,7 @@ Shot `approved` ⇔ it has a selected take with `approved_at` and kind ∈ {`fin
 | in_progress | ≥1 shot not approved and work started |
 | all_shots_approved | every shot approved |
 
-Autopilot sub-state (`scene.autopilot_json.stage`): `split → prompts → drafts → done`; each stage persisted on completion; resume continues at the first incomplete stage.
+Labels (W16): Not approved, Approved, In progress, All approved. An approved scene without a Shots node shows Generate videos (W20). There is no autopilot sub-state.
 
 ## 7. Locking
 
@@ -171,7 +170,7 @@ Autopilot sub-state (`scene.autopilot_json.stage`): `split → prompts → draft
 |---|---|
 | Before approval | paste, generate, edit (each save = new `script_version`) |
 | `script.approve` | sets `project.script_locked_version_id`, node approval `locked`, creates scenes node (node-first) |
-| After approval | read-only; all `script.*` mutations rejected `locked`. Changing the story = future feature (DL-11) |
+| After approval | read-only; all `script.*` mutations rejected `locked`. Changes go through Duplicate as new version (W6) |
 
 ### Look (sheet) lock
 | Rule | Mechanism |
@@ -202,5 +201,5 @@ Engine-side per project session (not persisted, API-1). Covers: node move, scene
 
 | # | Item |
 |---|---|
-| SM-1 | Should a rejected draft auto-trigger a Claude revision + reroll in autopilot? V1: no, user presses "Revise & reroll". |
+| SM-1 | Should a rejected draft auto-trigger a Claude revision + reroll? V1: no, user presses "Revise & reroll". |
 | SM-2 | Stale-chain auto-regeneration policy — V1 warns only. |

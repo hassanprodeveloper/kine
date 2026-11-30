@@ -86,6 +86,8 @@ erDiagram
 | derived_from_look_id | TEXT NULL | "changing a locked look creates a new look" |
 | panel_crops_json | TEXT NULL | front/back/headshot crop boxes on the sheet (for Kling elements, Gemini refs) |
 
+A look has no `source` column: whether the variant was generated or uploaded is derived from `asset.origin` of its locked sheet asset (W12 Upload / Generate with AI).
+
 ### identity (provider-side registration of a locked look)
 | Column | Type | Notes |
 |---|---|---|
@@ -147,7 +149,7 @@ UNIQUE(look_id, provider, kind)
 | canvas | TEXT | `root`; no `scene:<sceneId>` canvas exists after migration 0002 |
 | ref_id | TEXT NULL | subject id / scene id |
 | idem_key | TEXT UNIQUE | node-first dedupe, e.g. `scenes:<scriptVersionId>`, `shots:<sceneId>` |
-| state | TEXT | `preparing` \| `working` \| `ready` \| `failed` \| `interrupted` \| `paused` |
+| state | TEXT | `preparing` \| `working` \| `ready` \| `failed` \| `interrupted` \| `paused`. The design shows no node `paused` (W4): whether the node state stays is Unspecified (Q5) |
 | state_reason_json | TEXT NULL | `{code, message, retryable}` |
 | approval | TEXT | `none` \| `approved` \| `locked` |
 | x, y | REAL | position |
@@ -158,7 +160,7 @@ UNIQUE(look_id, provider, kind)
 |---|---|---|
 | id | TEXT PK | |
 | node_id | TEXT FK | |
-| kind | TEXT | `sheet` \| `keyframe_start` \| `keyframe_end` \| `shot_video` \| `studio` (Studio library, 16 §4; look_id/shot_id null) |
+| kind | TEXT | `sheet` \| `shot_video` \| `studio` as the design shows (W24: no keyframe cards); whether `keyframe_start` \| `keyframe_end` stay is Unspecified (Q1) (Studio library, 16 §4; look_id/shot_id null) |
 | look_id / shot_id | TEXT NULL | exactly one set by kind |
 | selected_take_id | TEXT NULL | |
 | current_take_id | TEXT NULL | latest take (drives badge) |
