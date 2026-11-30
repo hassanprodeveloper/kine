@@ -8,6 +8,8 @@ const state = (page: Page) => page.evaluate(() => (window as unknown as { __kine
 
 test('O3 Skip for now on Welcome shows Home and leaves setup unfinished', async ({ page }) => {
   await page.goto('/?fixture=setup-a1-welcome&source=live');
+  // The fixture renders only after the seeded snapshot is in the store; the store starts on 'home' until then.
+  await expect(page.getByRole('button', { name: 'Get started' })).toBeVisible();
   const before = await state(page);
   expect(before.ui.screen).toBe('onboarding');
   await page.getByRole('button', { name: 'Skip for now' }).click();
