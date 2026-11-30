@@ -13,11 +13,14 @@
 #   --record   after the static run, add missing baseline.tsv rows and lower rows that improved
 #              (never raises a row; the diff of baseline.tsv is reviewed like code)
 #
+# Port: the fixtures server and the behavior run use FIXTURE_PORT (default 5180). The gate starts its own
+# server and refuses a busy port (FAIL screens port <p> busy); set a free FIXTURE_PORT when gates run in parallel.
 # Prints one line per check; logs, shots and diffs go to out/gate/<task-id>/. Exit 1 if a gate fails.
 # Builders run it before committing; the parent re-runs it on the task branch instead of a model re-running checks.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root"
-id="${1:-}"; [ -z "$id" ] && { sed -n 2,14p "$0"; exit 2; }; shift
+PORT="${FIXTURE_PORT:-5180}"; export FIXTURE_PORT="$PORT"
+id="${1:-}"; [ -z "$id" ] && { sed -n 2,16p "$0"; exit 2; }; shift
 H="$root/docs/kine-system-design-handoff"; REF="$H/design/reference/png"; DESK="$root/apps/desktop"
 out="$root/out/gate/$id"; rm -rf "$out"; mkdir -p "$out"
 statics=(); lives=(); do_verify=1; do_behavior=1; record=0
@@ -64,14 +67,13 @@ check() { # <screen> <region> <percent>; prints nothing when within the limit
 if [ $((${#statics[@]} + ${#lives[@]})) -gt 0 ]; then
   size() { sed -nE "s/.*\`$1\.html\` *\| *([0-9]+)x([0-9]+).*/\1 \2/p" "$H/design/SCREEN-MAP.md" | head -1; }
   server=""
-  if ! curl -sf "http://localhost:5180/?fixture=" > /dev/null; then
-    (cd "$DESK" && exec pnpm fixtures) > "$out/fixtures.log" 2>&1 & server=$!
-    for _ in $(seq 60); do curl -sf "http://localhost:5180/?fixture=" > /dev/null && break; sleep 1; done
-  fi
+  if curl -s -o /dev/null "http://localhost:$PORT/"; then line FAIL screens "port $PORT busy (set FIXTURE_PORT)"; exit 1; fi
+  (cd "$DESK" && exec pnpm fixtures) > "$out/fixtures.log" 2>&1 & server=$!
+  for _ in $(seq 60); do curl -sf "http://localhost:$PORT/?fixture=" > /dev/null && break; sleep 1; done
   trap 'if [ -n "$server" ]; then pkill -P $server 2>/dev/null; kill $server 2>/dev/null; wait $server 2>/dev/null; fi' EXIT
   shoot() { # <screen> <query> <png> -> prints the mismatch percent, or ERR <reason>
     local wh; wh=$(size "$1"); [ -z "$wh" ] && { echo "ERR no SCREEN-MAP size"; return; }
-    node "$H/scripts/shot.mjs" "http://localhost:5180/?fixture=$1$2" "$3" $wh >> "$out/screens.log" 2>&1 || { echo "ERR shot failed"; return; }
+    node "$H/scripts/shot.mjs" "http://localhost:$PORT/?fixture=$1$2" "$3" $wh >> "$out/screens.log" 2>&1 || { echo "ERR shot failed"; return; }
     node "$H/scripts/diff.mjs" "$REF/$1.png" "$3" "${3%.png}.diff.png" 100 2>&1 | tee -a "$out/screens.log" | sed -nE 's/^mismatch ([0-9.]+)%.*/\1/p; s/^(SIZE MISMATCH.*)/ERR \1/p'
   }
   for s in ${statics[@]+"${statics[@]}"}; do
