@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { POSTER, POSTER_SHADE } from '../canvas-data';
 import { SCENE_REVIEW } from '../scene-data';
-import { mediaUrls, posterSvg, sheetSvg } from './media';
+import { mediaUrls, posterSvg, sheetSvg, watchTheme } from './media';
 
 const decode = (url: string): string => decodeURIComponent(url.slice(url.indexOf(',') + 1));
 
@@ -28,5 +28,44 @@ describe('live placeholder media', () => {
     expect(urls['a1']).toMatch(/^data:image\/svg\+xml/);
     expect(decode(urls['a1']!)).toContain('fill="TOKEN"');
     expect(decode(urls['p1']!)).toContain(POSTER.b);
+  });
+});
+
+describe('theme-aware fill', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('watchTheme observes only data-theme on the given root and disconnects on dispose', () => {
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    let fire: () => void = () => undefined;
+    vi.stubGlobal(
+      'MutationObserver',
+      class {
+        constructor(cb: () => void) {
+          fire = cb;
+        }
+        observe = observe;
+        disconnect = disconnect;
+      },
+    );
+    const root = {} as HTMLElement;
+    const onChange = vi.fn();
+    const stop = watchTheme(root, onChange);
+    expect(observe).toHaveBeenCalledWith(root, { attributes: true, attributeFilter: ['data-theme'] });
+    fire();
+    expect(onChange).toHaveBeenCalledTimes(1);
+    stop();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('the fill is read from the token of the theme rendered when mediaUrls runs, not cached from an earlier theme', () => {
+    const root = { theme: 'light' };
+    const tokens: Record<string, string> = { light: 'LIGHT-FILL', dark: 'DARK-FILL' };
+    vi.stubGlobal('document', { documentElement: root });
+    vi.stubGlobal('getComputedStyle', (el: typeof root) => ({ getPropertyValue: () => ` ${tokens[el.theme]} ` }));
+    const media = { a: { kind: 'sheet' as const, image: SCENE_REVIEW.characters[0]!.image } };
+    expect(decode(mediaUrls(media)['a']!)).toContain('fill="LIGHT-FILL"');
+    root.theme = 'dark';
+    expect(decode(mediaUrls(media)['a']!)).toContain('fill="DARK-FILL"');
   });
 });

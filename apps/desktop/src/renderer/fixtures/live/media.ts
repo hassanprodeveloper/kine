@@ -26,8 +26,19 @@ export function posterSvg(color: string, shade: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%"><rect width="100" height="100" fill="${color}"/><rect y="66" width="100" height="34" fill="${shade}"/></svg>`;
 }
 
-/** The computed `--surface-hover` of `:root` (the sheet placeholder's fill in the reference). */
+/** The computed `--surface-hover` of `:root` (the sheet placeholder's fill in the reference), read in the theme rendered now. */
 const surfaceHover = (): string => getComputedStyle(document.documentElement).getPropertyValue('--surface-hover').trim();
+
+/**
+ * Calls `onChange` whenever `data-theme` on `root` changes. The theme is applied after the fixture mounts (`initTheme` follows
+ * the OS, headless Chromium is light; `shot.mjs` and `measure-regions` then set `data-theme="dark"`), so the token read at
+ * mount can be the other theme's value: the fill is read again, from the token, once the theme is the rendered one.
+ */
+export function watchTheme(root: HTMLElement, onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange);
+  observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  return () => observer.disconnect();
+}
 
 /** The `data:` URL of every seeded asset. */
 export function mediaUrls(media: SeedMedia, fill: string = surfaceHover()): Record<string, string> {

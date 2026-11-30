@@ -2,7 +2,7 @@
 import { lazy, Suspense, useLayoutEffect, useState } from 'react';
 import { kineStore, rightPanelFor } from '../../store';
 import { setOpeningViewport } from '../../canvas/live/flow';
-import { installMedia } from './media';
+import { installMedia, watchTheme } from './media';
 import { LIVE_PROJECT_ID, LIVE_SEEDS } from './seed';
 import { createStubPort, type StubPort } from './stub-client';
 import { openingViewFor } from './view';
@@ -39,6 +39,18 @@ export default function LiveFixture({ name }: { name: string }) {
       live = false;
     };
   }, [name]);
+  // The sheet fill is the `--surface-hover` of the theme rendered; when the theme changes the media are rebuilt and the screen remounts.
+  const [themeRev, setThemeRev] = useState(0);
+  useLayoutEffect(() => {
+    let live = true;
+    const stop = watchTheme(document.documentElement, () => {
+      void installMedia(LIVE_SEEDS[name]?.media).then(() => live && setThemeRev((r) => r + 1));
+    });
+    return () => {
+      live = false;
+      stop();
+    };
+  }, [name]);
   if (ok === null) return null;
   if (!ok) {
     return (
@@ -51,7 +63,7 @@ export default function LiveFixture({ name }: { name: string }) {
   }
   return (
     <Suspense fallback={null}>
-      <ProjectScreen />
+      <ProjectScreen key={themeRev} />
     </Suspense>
   );
 }
