@@ -47,7 +47,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T09 | done | B2 | V2 PASS | ac34305, f4fecfe | 2 |
 | S2-T10f | done | B1 | V1 PASS | 4d58a9b | 1 |
 | S6-T01 | built 4d4b182, verifying | B1 | | 4d4b182 | 1 |
-| S6-T02 | attempt 1 FAIL (DL-60 settled part of Q21); fix b4ce0f9 re-verifying | B2 | V1 FAIL | b9cc238, b4ce0f9 | 1 |
+| S6-T02 | done | B3 | V3 PASS |  | 3 |
 | S6-T04 | built fccde36, verifying | B1 | | fccde36 | 1 |
 | S6-T08 | done | B1 | V1 PASS | f9f5176 | 1 |
 | S2-T11a | rebased on S2-T10f (0efee7f, 9bca4b3, d2fd632); live gate: detail-section.2/.3 light placeholders, scenes-foot.0 framing; fix builder running | B5 | V1 FAIL | c8fb34c, 96fc97d, 90a9bca | 1 |
@@ -161,3 +161,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-30 Build amendment 6 APPROVED after 3 reviews (`reviews/plan-amendment-6-review*.md`) and merged as `8e6719e`, `0be311e`, `cbf1a8e`: new slice S6 (setup A, Providers, Skills; S6-T01..T20), polish renumbered S7, new S5-T09b (status bar items, `statusbar-text.mjs`). Owner questions open: Q20, Q21, Q23, Q24, Q28, Q29, Q30, Q31, C-7. Early S6 rows started: S6-T01, T02, T04, T08 (file-disjoint from open S2–S5 rows per the re-grep).
 - 2026-11-30 S2-T10f PASS and merged as `4d58a9b`. Plan-text notes: canvas-app-view has no Scenes-footer count, u31, scenes-head/row.0 lines (outside the artboard; row text 'all five screens' cannot hold there); rule 8's size subtraction does not suit the fixed-height `k-detail.0` (prints size mismatch; recorded only in S2-T11a) — both for S2 docs-sync / slice verifier.
 - 2026-11-30 S6-T08 PASS and merged as `f9f5176`. Core suite timeouts under heavy parallel load (load avg ~16) seen by several agents; each failing file passes alone (flake rule).
+- 2026-11-30 S6-T02 PASS on attempt 3 and merged (). For S6-T20: line-level C-3 greps and the 13-ui.md:27,:31 mermaid lines.
