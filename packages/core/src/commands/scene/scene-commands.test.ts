@@ -273,6 +273,50 @@ describe('scene commands', () => {
     }
   });
 
+  describe('scene.generateVideos (W20, R6, C5, C13)', () => {
+    const count = (r: Rig, t: string): number => (rows(r, `SELECT COUNT(*) AS c FROM ${t}`)[0]!['c'] as number);
+
+    it('is registered with schemas and the old name is gone', () => {
+      expect(discoverCommands().get('scene.generateVideos')?.stream).toBe('project');
+      expect(commandSchemas['scene.generateVideos' as keyof typeof commandSchemas]).toBeDefined();
+      expect(discoverCommands().has(['scene', 'createVideos'].join('.'))).toBe(false);
+    });
+
+    it('refuses an unapproved scene and creates no Shots node', async () => {
+      const r = await boot();
+      const { ids } = seed(r, 1);
+      const res = await r.call('scene.generateVideos', { sceneId: ids[0] });
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.error.message).toContain('not_approved');
+      expect(code(res)).toBe('preflight_failed');
+      expect(rows(r, "SELECT id FROM node WHERE type = 'shots'")).toHaveLength(0);
+      expect(rows(r, 'SELECT shots_node_id FROM scene WHERE id = ?', ids[0])[0]).toEqual({ shots_node_id: null });
+    });
+
+    it('rejects an unknown scene as invalid_request', async () => {
+      const r = await boot();
+      expect(code(await r.call('scene.generateVideos', { sceneId: ulid() }))).toBe('invalid_request');
+    });
+
+    it('creates the Shots node ready and linked, starts no work, and answers created: false on a repeat', async () => {
+      const r = await boot();
+      const { ids } = seed(r, 2);
+      await r.ok('scene.approve', { sceneId: ids[1] });
+      const before = { job: count(r, 'job'), attempt: count(r, 'attempt'), run: count(r, 'llm_run') };
+      const a = await r.ok<{ shotsNodeId: string; created: boolean }>('scene.generateVideos', { sceneId: ids[1] });
+      expect(a.created).toBe(true);
+      expect(rows(r, "SELECT * FROM node WHERE type = 'shots'")).toEqual([
+        expect.objectContaining({ id: a.shotsNodeId, canvas: 'root', ref_id: ids[1], idem_key: `shots:${ids[1]}`, state: 'ready', approval: 'none' }),
+      ]);
+      expect(rows(r, 'SELECT shots_node_id FROM scene WHERE id = ?', ids[1])[0]).toEqual({ shots_node_id: a.shotsNodeId });
+      const events = eventTypes(r).length;
+      expect(await r.ok('scene.generateVideos', { sceneId: ids[1] })).toEqual({ shotsNodeId: a.shotsNodeId, created: false });
+      expect(eventTypes(r)).toHaveLength(events);
+      expect(rows(r, "SELECT id FROM node WHERE type = 'shots'")).toHaveLength(1);
+      expect({ job: count(r, 'job'), attempt: count(r, 'attempt'), run: count(r, 'llm_run') }).toEqual(before);
+    });
+  });
+
   describe('scene.approve (W19, C13, A-6)', () => {
     /** Two subjects: u1 has an unlocked look, then two locked looks (look order = id order); u2 has no locked look. */
     function seedSubjects(r: Rig, sceneId: string): void {

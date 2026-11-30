@@ -35,9 +35,9 @@ export const SceneReorderResultSchema = z.strictObject({ id: UlidSchema, orderKe
 export const SceneApprovePayloadSchema = z.strictObject({ sceneId: UlidSchema });
 export const SceneApproveResultSchema = z.strictObject({ id: UlidSchema, outcome: z.enum(["approved", "already_approved"]) });
 
-/** `scene.createVideos {sceneId}` (03 §3): node-first, one `shots:<sceneId>` node per scene; a repeat answers `existing: true`. */
-export const SceneCreateVideosPayloadSchema = z.strictObject({ sceneId: UlidSchema });
-export const SceneCreateVideosResultSchema = z.strictObject({ shotsNodeId: UlidSchema, existing: z.boolean() });
+/** `scene.generateVideos {sceneId}` (03 §3, W20): needs an approved scene; node-first, one `shots:<sceneId>` node per scene; a repeat answers `created: false`. */
+export const SceneGenerateVideosPayloadSchema = z.strictObject({ sceneId: UlidSchema });
+export const SceneGenerateVideosResultSchema = z.strictObject({ shotsNodeId: UlidSchema, created: z.boolean() });
 
 declare module "./map" {
   interface CommandMap {
@@ -45,7 +45,7 @@ declare module "./map" {
     "scene.update": { payload: z.input<typeof SceneUpdatePayloadSchema>; result: z.output<typeof SceneUpdateResultSchema> };
     "scene.delete": { payload: z.input<typeof SceneDeletePayloadSchema>; result: z.output<typeof SceneDeleteResultSchema> };
     "scene.reorder": { payload: z.input<typeof SceneReorderPayloadSchema>; result: z.output<typeof SceneReorderResultSchema> };
-    "scene.createVideos": { payload: z.input<typeof SceneCreateVideosPayloadSchema>; result: z.output<typeof SceneCreateVideosResultSchema> };
+    "scene.generateVideos": { payload: z.input<typeof SceneGenerateVideosPayloadSchema>; result: z.output<typeof SceneGenerateVideosResultSchema> };
     "scene.approve": { payload: z.input<typeof SceneApprovePayloadSchema>; result: z.output<typeof SceneApproveResultSchema> };
   }
 }
@@ -55,6 +55,6 @@ defineCommandSchemas({
   "scene.update": { payload: SceneUpdatePayloadSchema, result: SceneUpdateResultSchema },
   "scene.delete": { payload: SceneDeletePayloadSchema, result: SceneDeleteResultSchema },
   "scene.reorder": { payload: SceneReorderPayloadSchema, result: SceneReorderResultSchema },
-  "scene.createVideos": { payload: SceneCreateVideosPayloadSchema, result: SceneCreateVideosResultSchema },
+  "scene.generateVideos": { payload: SceneGenerateVideosPayloadSchema, result: SceneGenerateVideosResultSchema },
   "scene.approve": { payload: SceneApprovePayloadSchema, result: SceneApproveResultSchema },
 });

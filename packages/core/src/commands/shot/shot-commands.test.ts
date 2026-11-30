@@ -1,4 +1,4 @@
-// scene.createVideos, shot.create and shot.update (Task 1.24, 04 §2 node-first); no scene query is left (S2-T04e).
+// scene.generateVideos, shot.create and shot.update (Task 1.24, 04 §2 node-first); no scene query is left (S2-T04e).
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -102,9 +102,9 @@ const err = async (r: Rig, type: string, payload: unknown) => {
   return res.error.code;
 };
 
-describe('scene.createVideos', () => {
+describe('scene.generateVideos', () => {
   it('registers commands, with schemas', () => {
-    for (const t of ['scene.createVideos', 'shot.create', 'shot.update']) {
+    for (const t of ['scene.generateVideos', 'shot.create', 'shot.update']) {
       expect(discoverCommands().get(t)?.stream).toBe('project');
       expect(commandSchemas[t as keyof typeof commandSchemas]).toBeDefined();
     }
@@ -112,10 +112,11 @@ describe('scene.createVideos', () => {
 
   it('inserts one shots node (node-first), links the scene and answers existing on a repeat', async () => {
     const r = await boot();
-    const a = await r.ok<{ shotsNodeId: string; existing: boolean }>('scene.createVideos', { sceneId: r.scenes[1] });
-    expect(a.existing).toBe(false);
-    const b = await r.ok<{ shotsNodeId: string; existing: boolean }>('scene.createVideos', { sceneId: r.scenes[1] });
-    expect(b).toEqual({ shotsNodeId: a.shotsNodeId, existing: true });
+    await r.ok('scene.approve', { sceneId: r.scenes[1] });
+    const a = await r.ok<{ shotsNodeId: string; created: boolean }>('scene.generateVideos', { sceneId: r.scenes[1] });
+    expect(a.created).toBe(true);
+    const b = await r.ok<{ shotsNodeId: string; created: boolean }>('scene.generateVideos', { sceneId: r.scenes[1] });
+    expect(b).toEqual({ shotsNodeId: a.shotsNodeId, created: false });
     expect(rows(r, "SELECT * FROM node WHERE type = 'shots'")).toHaveLength(1);
     expect(rows(r, "SELECT * FROM node WHERE type = 'shots'")[0]).toMatchObject({
       id: a.shotsNodeId, canvas: 'root', ref_id: r.scenes[1], idem_key: `shots:${r.scenes[1]}`, state: 'ready', approval: 'none', x: 1640, y: 382,
@@ -125,7 +126,7 @@ describe('scene.createVideos', () => {
 
   it('rejects an unknown scene as invalid_request', async () => {
     const r = await boot();
-    expect(await err(r, 'scene.createVideos', { sceneId: ulid() })).toBe('invalid_request');
+    expect(await err(r, 'scene.generateVideos', { sceneId: ulid() })).toBe('invalid_request');
   });
 });
 
@@ -133,7 +134,8 @@ describe('shot.create', () => {
   it('writes the shot and its card on the Shots node with the minimal ShotSpec (Q-1-19), and no node (W22)', async () => {
     const r = await boot();
     const sceneId = r.scenes[0]!;
-    const { shotsNodeId } = await r.ok<{ shotsNodeId: string }>('scene.createVideos', { sceneId });
+    await r.ok('scene.approve', { sceneId });
+    const { shotsNodeId } = await r.ok<{ shotsNodeId: string }>('scene.generateVideos', { sceneId });
     const nodesBefore = rows(r, 'SELECT id FROM node ORDER BY id');
     const out = await r.ok<{ shotId: string; nodeId: string; cardId: string }>('shot.create', { sceneId, prompt: 'A fox runs', durationSec: 4 });
     const shot = rows(r, 'SELECT * FROM shot')[0]!;
@@ -158,7 +160,8 @@ describe('shot.create', () => {
   it('emits the shot and card upserts and no node event', async () => {
     const r = await boot();
     const sceneId = r.scenes[0]!;
-    const { shotsNodeId } = await r.ok<{ shotsNodeId: string }>('scene.createVideos', { sceneId });
+    await r.ok('scene.approve', { sceneId });
+    const { shotsNodeId } = await r.ok<{ shotsNodeId: string }>('scene.generateVideos', { sceneId });
     const before = (rows(r, 'SELECT MAX(seq) AS m FROM event')[0]!['m'] as number) ?? 0;
     const { shotId, cardId } = await r.ok<{ shotId: string; cardId: string }>('shot.create', { sceneId, prompt: 'A', durationSec: 4 });
     const events = rows(r, 'SELECT type, entity_id, payload_json FROM event WHERE seq > ? ORDER BY seq', before);
@@ -170,7 +173,8 @@ describe('shot.create', () => {
     const r = await boot();
     const sceneId = r.scenes[0]!;
     expect(await err(r, 'shot.create', { sceneId, prompt: 'x', durationSec: 4 })).toBe('invalid_request');
-    await r.ok('scene.createVideos', { sceneId });
+    await r.ok('scene.approve', { sceneId });
+    await r.ok('scene.generateVideos', { sceneId });
     expect(await err(r, 'shot.create', { sceneId, prompt: 'x', durationSec: 3 })).toBe('preflight_failed');
     expect(await err(r, 'shot.create', { sceneId, prompt: 'x', durationSec: 31 })).toBe('preflight_failed');
     expect(await err(r, 'shot.create', { sceneId, prompt: 'x', durationSec: 4.5 })).toBe('preflight_failed');
@@ -206,7 +210,8 @@ describe('shot.update', () => {
   it('changes prompt and duration, keeping the spec in step', async () => {
     const r = await boot();
     const sceneId = r.scenes[0]!;
-    await r.ok('scene.createVideos', { sceneId });
+    await r.ok('scene.approve', { sceneId });
+    await r.ok('scene.generateVideos', { sceneId });
     const { shotId } = await r.ok<{ shotId: string }>('shot.create', { sceneId, prompt: 'A', durationSec: 4 });
     await r.ok('shot.update', { shotId, prompt: 'B', durationSec: 12 });
     const shot = rows(r, 'SELECT * FROM shot')[0]!;
@@ -217,7 +222,8 @@ describe('shot.update', () => {
   it('rejects unknown ids (invalid_request) and bad durations (preflight_failed) without changing the row', async () => {
     const r = await boot();
     const sceneId = r.scenes[0]!;
-    await r.ok('scene.createVideos', { sceneId });
+    await r.ok('scene.approve', { sceneId });
+    await r.ok('scene.generateVideos', { sceneId });
     const { shotId } = await r.ok<{ shotId: string }>('shot.create', { sceneId, prompt: 'A', durationSec: 4 });
     expect(await err(r, 'shot.update', { shotId: ulid(), prompt: 'x' })).toBe('invalid_request');
     expect(await err(r, 'shot.update', { shotId, durationSec: 99 })).toBe('preflight_failed');

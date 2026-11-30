@@ -271,7 +271,7 @@ export default function ScenesNode({ data, selected }: NodeProps<ScenesFlowNode>
       lod={lod}
       onRow={openScene}
       // The scene's Shots node appears on the root canvas (W22); pan-and-select on a second press is S2-T14.
-      onCreateVideos={(sceneId) => void run(async () => void (await command('scene.createVideos', { sceneId }, stream)))}
+      onCreateVideos={(sceneId) => void run(async () => void (await command('scene.generateVideos', { sceneId }, stream)))}
       onAdd={() => void run(async () => void (await command('scene.create', {}, stream)))}
       onRetry={() => void run(async () => void (await command('node.retry', { id }, stream)))}
     />

@@ -1,6 +1,8 @@
-// scene.createVideos (03 §3, 04 §2): node-first. Inserts the scene's `shots:<sceneId>` node on the root canvas (no work
-// to prepare, so it starts `ready`, Q-1-93) and links the scene to it; a repeat answers `existing: true` and emits nothing.
-import { SceneCreateVideosPayloadSchema, SceneCreateVideosResultSchema } from '@kine/schema';
+// scene.generateVideos (03 §3, 04 §2, W20/R6): node-first. Refuses a scene that is not approved (`not_approved`, carried by
+// `preflight_failed`: no cost, nothing written). Inserts the scene's `shots:<sceneId>` node on the root canvas (no work yet,
+// so it starts `ready`, Q-1-93; the split comes with S2-T13) and links the scene to it; a repeat answers `created: false`
+// and emits nothing. It starts no job, attempt or LLM run (C13).
+import { SceneGenerateVideosPayloadSchema, SceneGenerateVideosResultSchema } from '@kine/schema';
 import { shotsNodePos } from '../../domain/layout';
 import { ensureNode } from '../../domain/node';
 import { kineError } from '../../errors';
@@ -8,16 +10,17 @@ import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
 
 export const command = defineCommand({
-  type: 'scene.createVideos',
-  payload: SceneCreateVideosPayloadSchema,
-  result: SceneCreateVideosResultSchema,
+  type: 'scene.generateVideos',
+  payload: SceneGenerateVideosPayloadSchema,
+  result: SceneGenerateVideosResultSchema,
   stream: 'project',
   handle(ctx, { sceneId }) {
     const open = openUnlockedProject(ctx);
     return open.tx((tx) => {
-      const scenes = tx.sqlite.prepare('SELECT id FROM scene ORDER BY order_key, id').all() as { id: string }[];
+      const scenes = tx.sqlite.prepare('SELECT id, approved_at AS a FROM scene ORDER BY order_key, id').all() as { id: string; a: number | null }[];
       const index = scenes.findIndex((s) => s.id === sceneId);
       if (index < 0) throw kineError('invalid_request', `unknown scene ${sceneId}`, { at: ctx.now });
+      if (scenes[index]!.a === null) throw kineError('preflight_failed', 'not_approved: approve the scene before generating videos', { at: ctx.now });
       const emitCtx = { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id };
       const node = ensureNode(
         tx,
@@ -28,7 +31,7 @@ export const command = defineCommand({
         tx.sqlite.prepare('UPDATE scene SET shots_node_id = ? WHERE id = ?').run(node.nodeId, sceneId);
         open.events.emit([{ type: 'scene.upserted', entityId: sceneId, data: { shots_node_id: node.nodeId } }], emitCtx);
       }
-      return { shotsNodeId: node.nodeId, existing: node.existing };
+      return { shotsNodeId: node.nodeId, created: !node.existing };
     });
   },
 });
