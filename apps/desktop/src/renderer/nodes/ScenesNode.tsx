@@ -16,6 +16,7 @@ import { Badge, type BadgeSpec } from '../canvas/design/Badge';
 import { NodeFrame } from '../canvas/design/NodeFrame';
 import { SceneRow, ScenesNodeView as ScenesNodeDesign, type SceneRowSpec } from '../canvas/design/ScenesNodeView';
 import { focusNode } from '../canvas/live/focus';
+import { RowPort } from '../canvas/live/ports';
 import { clock, generateVideosFlow, sceneNumber, storedShotsNodeId, useSceneDetail } from '../scenes/ScenePanelLive';
 import { APPROVED_BADGE, stateBadge, stateFrame } from './script/stateBadge';
 
@@ -86,12 +87,14 @@ const ROW_HEIGHT = 52;
 const LIST_HEIGHT = 340;
 
 interface RowsProps {
+  /** The Scenes node's id: its rows' handles belong to it. */
+  nodeId: string;
   scenes: readonly SceneRowData[];
   onRow(id: string): void;
   onGenerateVideos?(id: string): void;
 }
 
-function LiveRow({ scene, index, onRow, onGenerateVideos }: { scene: SceneRowData; index: number } & Omit<RowsProps, 'scenes'>) {
+function LiveRow({ nodeId, scene, index, onRow, onGenerateVideos }: { nodeId: string; scene: SceneRowData; index: number } & Omit<RowsProps, 'scenes'>) {
   const selected = useKine((s) => s.ui.selection?.kind === 'scene' && s.ui.selection.id === scene.id);
   const detail = useSceneDetail(scene.id);
   const shotsNodeId = detail === null ? scene.shots_node_id : detail.shotsNodeId;
@@ -103,12 +106,13 @@ function LiveRow({ scene, index, onRow, onGenerateVideos }: { scene: SceneRowDat
     status: rowStatus(detail?.status ?? null, scene, shotsNodeId),
     port: shotsNodeId !== null,
     selected,
+    ...(shotsNodeId !== null ? { handle: <RowPort nodeId={nodeId} sceneId={scene.id} /> } : {}),
   };
   return <SceneRow row={spec} onRow={onRow} {...(onGenerateVideos !== undefined ? { onGenerateVideos: onGenerateVideos } : {})} />;
 }
 
 /** The scene rows in a fixed-height scroller; only the window around the viewport is rendered. */
-function VirtualRows({ scenes, onRow, onGenerateVideos }: RowsProps) {
+function VirtualRows({ nodeId, scenes, onRow, onGenerateVideos }: RowsProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const virtual = useVirtualizer({
     count: scenes.length,
@@ -128,7 +132,7 @@ function VirtualRows({ scenes, onRow, onGenerateVideos }: RowsProps) {
             data-testid="scene-row"
             style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${item.start}px)` }}
           >
-            <LiveRow scene={scenes[item.index]!} index={item.index} onRow={onRow} {...(onGenerateVideos !== undefined ? { onGenerateVideos } : {})} />
+            <LiveRow nodeId={nodeId} scene={scenes[item.index]!} index={item.index} onRow={onRow} {...(onGenerateVideos !== undefined ? { onGenerateVideos } : {})} />
           </div>
         ))}
       </div>
@@ -137,6 +141,8 @@ function VirtualRows({ scenes, onRow, onGenerateVideos }: RowsProps) {
 }
 
 export interface ScenesNodeViewProps {
+  /** The node's id (its rows' port handles). */
+  nodeId: string;
   state: string | undefined;
   stateReason: string | null | undefined;
   approval: string | undefined;
@@ -176,7 +182,7 @@ export function ScenesNodeView(p: ScenesNodeViewProps) {
           badge={badge}
           rows={[]}
           summary={`${n} ${n === 1 ? 'scene' : 'scenes'} · ${p.allApprovedCount} of ${n} all approved`}
-          renderRows={() => <VirtualRows scenes={p.scenes} onRow={p.onRow} {...(p.onGenerateVideos !== undefined ? { onGenerateVideos: p.onGenerateVideos } : {})} />}
+          renderRows={() => <VirtualRows nodeId={p.nodeId} scenes={p.scenes} onRow={p.onRow} {...(p.onGenerateVideos !== undefined ? { onGenerateVideos: p.onGenerateVideos } : {})} />}
           onAddScene={p.onAdd}
         />
         {p.error !== null ? (
@@ -263,6 +269,7 @@ export default function ScenesNode({ data, selected }: NodeProps<ScenesFlowNode>
 
   return (
     <ScenesNodeView
+      nodeId={id}
       state={state}
       stateReason={stateReason}
       approval={approval}

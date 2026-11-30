@@ -1,5 +1,6 @@
 import { isValidElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { ReactFlowProvider } from '@xyflow/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { SceneDetailResult } from '@kine/schema';
 import { countAllApproved, openScene, rowMeta, rowStatus, ScenesNodeView, sortedScenes, type SceneRowData, type ScenesNodeViewProps } from './ScenesNode';
@@ -39,6 +40,7 @@ const detail = (over: Partial<SceneDetailResult> = {}): SceneDetailResult => ({
 });
 
 const base: ScenesNodeViewProps = {
+  nodeId: 'n1',
   state: 'ready',
   stateReason: null,
   approval: 'none',
@@ -50,7 +52,11 @@ const base: ScenesNodeViewProps = {
   onAdd: () => undefined,
   onRetry: () => undefined,
 };
-const html = (over: Partial<ScenesNodeViewProps>) => renderToStaticMarkup(<ScenesNodeView {...base} {...over} />);
+const html = (over: Partial<ScenesNodeViewProps>) => renderToStaticMarkup(
+    <ReactFlowProvider>
+      <ScenesNodeView {...base} {...over} />
+    </ReactFlowProvider>,
+  );
 
 describe('ScenesNode helpers', () => {
   it('registers as the `scenes` node type (Q-1-36)', () => {

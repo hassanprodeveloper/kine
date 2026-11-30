@@ -165,7 +165,8 @@ export function RootCanvas({ projectId }: { projectId: string }) {
   }, [stored, setNodes]);
   // Pipeline edges (canvas-nodes.md); the same array while the edge set is unchanged.
   const edgesRef = useRef<Edge[]>([]);
-  const edges = useMemo(() => (edgesRef.current = deriveEdges(stored ?? {}, edgesRef.current)), [stored]);
+  const storedScenes = useKine((s) => s.entities['scenes']);
+  const edges = useMemo(() => (edgesRef.current = deriveEdges(stored ?? {}, edgesRef.current, storedScenes ?? {})), [stored, storedScenes]);
 
   const committer = useMemo(
     () =>

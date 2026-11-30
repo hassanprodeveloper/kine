@@ -1,7 +1,7 @@
 // Node ports (canvas-nodes.md "Nodes" table, Node.md): React Flow handles drawn as k-handle k-handle--in / --out.
 // Edges need a handle on both ends, so every node type with ports is wrapped once, at module load (nodeTypes.ts).
-import { memo, type ComponentType } from 'react';
-import { Handle, Position, type NodeProps } from '@xyflow/react';
+import { memo, useEffect, type ComponentType } from 'react';
+import { Handle, Position, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
 
 export interface Ports {
   in: boolean;
@@ -9,15 +9,17 @@ export interface Ports {
 }
 
 /**
- * Ports per live node type, from the canvas-nodes.md table: Idea out; Script in, out; Sheet in; Scenes in, out;
- * Shots in, out. `style` has no design and `shot` (a card on the scene canvas) has no ports: neither is listed.
+ * Ports per live node type, from the canvas-nodes.md table: Idea out; Script in, out; Sheet in; Scenes in only (its out
+ * ports are one per row, `RowPort`); Shots in, out; Film in, out; Editor in. `style` has no design and `shot` (a card on the scene canvas) has no ports: neither is listed.
  */
 export const PORTS: Readonly<Record<string, Ports>> = {
   idea: { in: false, out: true },
   script: { in: true, out: true },
   sheet: { in: true, out: false },
-  scenes: { in: true, out: true },
+  scenes: { in: true, out: false },
   shots: { in: true, out: true },
+  film: { in: true, out: true },
+  editor: { in: true, out: false },
 };
 
 /**
@@ -48,4 +50,19 @@ export function withPorts(Node: ComponentType<NodeProps>, ports: Ports): Compone
   });
   Wrapped.displayName = `Ported(${Node.displayName ?? Node.name})`;
   return Wrapped;
+}
+
+/** Anchor of a Scenes row's out port: the row's vertical centre, on the node's right edge. */
+const ROW_ANCHOR = { ...ANCHOR, top: '50%', right: 0 } as const;
+
+/**
+ * The source handle of one Scenes row (id = the scene id); the row's edge leaves from here. Rows are windowed, so a
+ * row that scrolls in tells React Flow to measure its handle again.
+ */
+export function RowPort({ nodeId, sceneId }: { nodeId: string; sceneId: string }) {
+  const update = useUpdateNodeInternals();
+  useEffect(() => {
+    update(nodeId);
+  }, [update, nodeId, sceneId]);
+  return <Handle id={sceneId} type="source" position={Position.Right} isConnectable={false} style={ROW_ANCHOR} data-port="row" />;
 }

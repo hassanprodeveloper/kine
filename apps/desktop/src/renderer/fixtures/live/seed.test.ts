@@ -1,5 +1,6 @@
 import { ProjectSnapshotResultSchema, SceneDetailResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
 import { createKineClient } from '@kine/schema/client';
+import { ReactFlowProvider } from '@xyflow/react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -64,7 +65,8 @@ describe('scene-review seed (S2-T11a)', () => {
     const scenes = sortedScenes(entities['scenes']);
     expect(scenes).toHaveLength(6);
     const out = renderToStaticMarkup(
-      createElement(ScenesNodeView, {
+      createElement(ReactFlowProvider, null, createElement(ScenesNodeView, {
+        nodeId: 'scenes-node',
         state: 'ready',
         stateReason: null,
         approval: 'none',
@@ -75,7 +77,7 @@ describe('scene-review seed (S2-T11a)', () => {
         onRow: () => undefined,
         onAdd: () => undefined,
         onRetry: () => undefined,
-      }),
+      })),
     );
     expect(out).toContain('6 scenes · 1 of 6 all approved');
   });

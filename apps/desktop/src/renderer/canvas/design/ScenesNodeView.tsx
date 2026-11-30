@@ -19,6 +19,8 @@ export interface SceneRowSpec {
   port: boolean;
   /** The scene whose panel is open: `k-srow--selected` (reference S05). */
   selected?: boolean;
+  /** The row's source handle (live: a React Flow handle with the scene id as its id), drawn with the port. */
+  handle?: ReactNode;
 }
 
 export interface ScenesNodeViewProps extends NodeViewProps {
@@ -76,6 +78,7 @@ export function SceneRow({ row: r, generateLabel = 'Generate videos', onRow, onG
         <Badge {...r.status} />
       )}
       {r.port && <span className="k-port" />}
+      {r.port && r.handle}
     </div>
   );
 }

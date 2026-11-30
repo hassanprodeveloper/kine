@@ -6,7 +6,7 @@ import { nodeTypes } from '../nodeTypes';
 import { RootCanvas } from '../RootCanvas';
 import { deriveEdges, edgeClass, edgeTypes, isActiveEdge, KINE_EDGE } from './edges';
 import { CANVAS_FLOW_PROPS, dragProps, MAX_ZOOM, MIN_ZOOM, openingViewProps, RESET_ZOOM, setOpeningViewport } from './flow';
-import { NodePorts, PORTS } from './ports';
+import { NodePorts, PORTS, RowPort } from './ports';
 
 describe('canvas flow props (C1, C4)', () => {
   it('zooms 10% to 400% and fits without animation', () => {
@@ -56,28 +56,62 @@ describe('pipeline edges (canvas-nodes.md)', () => {
     '05scenesOld': n('scenes'),
     '06scenes': n('scenes'),
     '07shots1': n('shots'),
+    '07shots2': n('shots'),
     '08style': n('style'),
     '09shot': n('shot', 'scene:s1'),
   };
+  const scenes = { sceneA: { shots_node_id: '07shots1' }, sceneB: { shots_node_id: '07shots2' }, sceneC: { shots_node_id: null } };
+  const withFilm = { ...entities, '10film': n('film'), '11editor': n('editor') };
 
-  it('joins Idea to Script, Script to Scenes and every Sheet, and the newest Scenes to every Shots node', () => {
-    const ids = deriveEdges(entities).map((e) => e.id);
-    expect(ids.sort()).toEqual(
-      ['01idea->02script', '02script->03sheetA', '02script->04sheetB', '02script->05scenesOld', '02script->06scenes', '06scenes->07shots1'].sort(),
-    );
-    expect(deriveEdges(entities).every((e) => e.type === KINE_EDGE)).toBe(true);
+  it('joins Idea to Script', () => {
+    expect(deriveEdges(entities, [], scenes).map((e) => e.id)).toContain('01idea->02script');
+  });
+  it('joins Script to every Scenes node', () => {
+    const ids = deriveEdges(entities, [], scenes).map((e) => e.id);
+    expect(ids).toContain('02script->05scenesOld');
+    expect(ids).toContain('02script->06scenes');
+  });
+  it('joins Script to every Sheet', () => {
+    const ids = deriveEdges(entities, [], scenes).map((e) => e.id);
+    expect(ids).toContain('02script->03sheetA');
+    expect(ids).toContain('02script->04sheetB');
+  });
+  it('leaves each Shots node from its own Scenes row handle (the scene id), on the newest Scenes node', () => {
+    const rows = deriveEdges(entities, [], scenes).filter((e) => e.source === '06scenes');
+    expect(rows.map((e) => [e.sourceHandle, e.target])).toEqual([
+      ['sceneA', '07shots1'],
+      ['sceneB', '07shots2'],
+    ]);
+  });
+  it('wires no Sheet to Shots (W2)', () => {
+    const edges = deriveEdges(withFilm, [], scenes);
+    const sheets = new Set(['03sheetA', '04sheetB']);
+    expect(edges.some((e) => sheets.has(e.source) && e.target.startsWith('07shots'))).toBe(false);
+    expect(edges.some((e) => sheets.has(e.target) && e.source.startsWith('07shots'))).toBe(false);
+  });
+  it('joins every Shots node to Film and Film to the Video editor, dashed (needs those nodes)', () => {
+    expect(deriveEdges(entities, [], scenes).some((e) => e.target === '10film' || e.target === '11editor')).toBe(false);
+    const edges = deriveEdges(withFilm, [], scenes);
+    expect(edges.filter((e) => e.target === '10film').map((e) => e.source).sort()).toEqual(['07shots1', '07shots2']);
+    const last = edges.find((e) => e.target === '11editor');
+    expect(last?.source).toBe('10film');
+    expect(last?.data).toEqual({ dashed: true });
+    expect(edges.filter((e) => e.data !== undefined)).toHaveLength(1);
+  });
+  it('is all kine edges', () => {
+    expect(deriveEdges(withFilm, [], scenes).every((e) => e.type === KINE_EDGE)).toBe(true);
     expect(edgeTypes[KINE_EDGE]).toBeDefined();
   });
 
   it('draws nothing without a Script node and never touches Style or scene-canvas nodes', () => {
     expect(deriveEdges({ a: n('sheet'), b: n('idea') })).toEqual([]);
-    expect(deriveEdges(entities).some((e) => e.source === '08style' || e.target === '08style' || e.target === '09shot')).toBe(false);
+    expect(deriveEdges(entities, [], scenes).some((e) => e.source === '08style' || e.target === '08style' || e.target === '09shot')).toBe(false);
   });
 
   it('keeps the same array while the edge set is unchanged (a node move does not re-render edges)', () => {
-    const first = deriveEdges(entities);
-    expect(deriveEdges({ ...entities, '02script': { ...n('script'), x: 99 } }, first)).toBe(first);
-    expect(deriveEdges({ ...entities, '10sheet': n('sheet') }, first)).not.toBe(first);
+    const first = deriveEdges(entities, [], scenes);
+    expect(deriveEdges({ ...entities, '02script': { ...n('script'), x: 99 } }, first, scenes)).toBe(first);
+    expect(deriveEdges({ ...entities, '10sheet': n('sheet') }, first, scenes)).not.toBe(first);
   });
 });
 
@@ -99,8 +133,10 @@ describe('node ports', () => {
       idea: { in: false, out: true },
       script: { in: true, out: true },
       sheet: { in: true, out: false },
-      scenes: { in: true, out: true },
+      scenes: { in: true, out: false },
       shots: { in: true, out: true },
+      film: { in: true, out: true },
+      editor: { in: true, out: false },
     });
   });
   it('render invisible edge anchors on the header line; the visible k-handle is the node frame\'s own', () => {
@@ -113,6 +149,16 @@ describe('node ports', () => {
     expect(html).toContain('data-port="out"');
     expect(html).not.toContain('k-handle');
     expect(html).toMatch(/top:22px[^"]*opacity:0/);
+  });
+  it('give a Scenes row its own source handle, id = the scene id', () => {
+    const html = renderToStaticMarkup(
+      <ReactFlowProvider>
+        <RowPort nodeId="n1" sceneId="sceneA" />
+      </ReactFlowProvider>,
+    );
+    expect(html).toContain('data-port="row"');
+    expect(html).toContain('data-handleid="sceneA"');
+    expect(html).toContain('source');
   });
   it('wrap the node types that have ports, and leave the fallback bare', () => {
     expect(nodeTypes['script']?.displayName).toMatch(/^Ported\(/);
