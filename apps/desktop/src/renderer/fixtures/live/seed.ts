@@ -3,7 +3,7 @@
 // Ids are fixed ULIDs; times are fixed so every shot is the same.
 import type { ProjectSnapshot, SceneDetailResult, ScriptVersionEntry } from '@kine/schema';
 import { POS, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
-import { SCENE_REVIEW, type SceneAssetData } from '../scene-data';
+import { SCENE_APPROVED, SCENE_REVIEW, type SceneAssetData, type SceneData } from '../scene-data';
 import type { Selection } from '../../store';
 import type { SeedMedia } from './media';
 
@@ -17,6 +17,8 @@ export interface LiveSeed {
   sceneDetails?: Record<string, SceneDetailResult>;
   /** Placeholder media by asset id (PLAN §3 rule 8): the live fixture serves these instead of `app-media://`. */
   media?: SeedMedia;
+  /** UI state set after `selection` and `rightPanel` (S2-T11b), never overwriting them: the open approve confirmation (R3). */
+  ui?: { approveSceneId?: string | null };
 }
 
 const T = 1_700_000_000_000;
@@ -69,7 +71,7 @@ const rowDuration = (meta: string): number | null => parseMeta(meta)?.seconds ??
 const scriptText = SCRIPT.preview.map((r) => r.text).join('');
 
 /** The canvas-full-pipeline nodes that have a live node type: Script, the four Sheets, Scenes, three Shots. */
-function pipelineSnapshot(name: string, sceneOverride?: { index: number; slugline: string; summary: string }): ProjectSnapshot {
+function pipelineSnapshot(name: string, sceneOverride?: { index: number; slugline: string; summary: string; seconds: number | null }): ProjectSnapshot {
   const ids = { script: ulid(10), scenes: ulid(11) };
   const sheetNode = (i: number): string => ulid(20 + i);
   const subjectId = (i: number): string => ulid(30 + i);
@@ -93,9 +95,10 @@ function pipelineSnapshot(name: string, sceneOverride?: { index: number; sluglin
       slugline: over?.slugline ?? row.title,
       summary: over?.summary ?? row.meta,
       location_subject_id: null,
-      est_duration_sec: rowDuration(row.meta),
+      est_duration_sec: over !== undefined ? over.seconds : rowDuration(row.meta),
       style_override: null,
-      approved_at: typeof row.status === 'object' && row.status.label !== 'Not approved' && row.status.label !== 'In progress' ? T : null,
+      // 'generate' is the row button of an approved scene without a Shots node (canvas-nodes.md), so S04 is approved.
+      approved_at: row.status === 'generate' || (typeof row.status === 'object' && row.status.label !== 'Not approved' && row.status.label !== 'In progress') ? T : null,
       shots_node_id: i < SHOT_KEYS.length ? shotsNode(i) : null,
       autopilot: null,
     };
@@ -146,12 +149,26 @@ const STATUS_OF: Record<string, SceneDetailResult['status']> = {
 
 const NO_FILM_LOOK: SceneDetailResult['filmLook'] = { overridden: false, lens: null, lighting: null, palette: null, filmLook: null, freeText: null };
 
+/** The scene a seed focuses (its panel is the screen's gated content): the Scenes row index and the static panel data. */
+interface Focus {
+  index: number;
+  data: SceneData;
+}
+
+/** "1:05 estimated", "3 characters", "Open water" (a scene panel's facts, scene-data.ts) -> the same parts as a row's meta. */
+const parseFacts = (facts: readonly string[]): { characters: number; location: string; seconds: number } | null => {
+  const [est, chars, place] = facts;
+  const t = /^(\d+):(\d{2}) estimated$/.exec(est ?? '');
+  const c = /^(\d+) characters?$/.exec(chars ?? '');
+  return t === null || c === null || place === undefined ? null : { characters: Number(c[1]), location: place, seconds: Number(t[1]) * 60 + Number(t[2]) };
+};
+
 /**
  * The `scene.detail` answer of every seeded scene, from the reference rows (status label, "3 characters · Ferry deck · 1:12").
  * The scene given as `review` also carries the scene-review panel content (scene-data.ts SCENE_REVIEW); the others list no
  * characters, props or text, because the reference draws none for them. Asset ids are fixed ULIDs of locked sheets.
  */
-function sceneDetails(snapshot: ProjectSnapshot, review?: { index: number }): Record<string, SceneDetailResult> {
+function sceneDetails(snapshot: ProjectSnapshot, review?: Focus): Record<string, SceneDetailResult> {
   const use = (a: SceneAssetData, n: number): SceneDetailResult['characters'][number] => ({
     subjectId: ulid(200 + n),
     name: a.name,
@@ -160,9 +177,10 @@ function sceneDetails(snapshot: ProjectSnapshot, review?: { index: number }): Re
   return Object.fromEntries(
     snapshot.scenes.map((scene, i) => {
       const row = SCENES.rows[i]!;
-      const meta = parseMeta(row.meta);
-      const label = typeof row.status === 'object' ? row.status.label : 'Approved';
       const isReview = review?.index === i;
+      // The focused scene's facts come from its panel (the gated part); a row's own meta stays the reference row text.
+      const meta = isReview ? parseFacts(review.data.facts) : parseMeta(row.meta);
+      const label = typeof row.status === 'object' ? row.status.label : 'Approved';
       const detail: SceneDetailResult = {
         id: scene.id,
         number: i + 1,
@@ -172,11 +190,11 @@ function sceneDetails(snapshot: ProjectSnapshot, review?: { index: number }): Re
         slugline: scene.slugline,
         estDurationSec: scene.est_duration_sec,
         characterCount: meta?.characters ?? 0,
-        location: meta === null ? null : { subjectId: ulid(250 + i), name: meta.location, lookUsed: isReview ? use(SCENE_REVIEW.locationAndProps[0]!, 5).lookUsed : null },
+        location: meta === null ? null : { subjectId: ulid(250 + i), name: meta.location, lookUsed: isReview ? use(review.data.locationAndProps[0]!, 5).lookUsed : null },
         summary: scene.summary,
-        text: isReview ? SCENE_REVIEW.sceneText.map((r) => r.text).join('') : null,
-        characters: isReview ? SCENE_REVIEW.characters.map((c, n) => use(c, n)) : [],
-        props: isReview ? SCENE_REVIEW.locationAndProps.slice(1).map((p, n) => use(p, 6 + n)) : [],
+        text: isReview ? review.data.sceneText.map((r) => r.text).join('') : null,
+        characters: isReview ? review.data.characters.map((c, n) => use(c, n)) : [],
+        props: isReview ? review.data.locationAndProps.slice(1).map((p, n) => use(p, 6 + n)) : [],
         filmLook: NO_FILM_LOOK,
         approved: scene.approved_at !== null,
         shotsNodeId: scene.shots_node_id,
@@ -186,26 +204,34 @@ function sceneDetails(snapshot: ProjectSnapshot, review?: { index: number }): Re
   );
 }
 
-/** The scene-review scene (S05) is the fifth reference row. */
+/** The scene-review scene (S05) is the fifth reference row; scene-approved's S04 the fourth. */
 const REVIEW_INDEX = 4;
+const APPROVED_INDEX = 3;
 
-const pipelineSeed = (selection?: Selection, review?: { index: number }): LiveSeed => {
+const pipelineSeed = (selection?: Selection, focus?: Focus, ui?: LiveSeed['ui']): LiveSeed => {
   const snapshot = pipelineSnapshot(
     'The Last Ferry',
-    review === undefined ? undefined : { index: review.index, slugline: SCENE_REVIEW.slugline, summary: SCENE_REVIEW.summary },
+    focus === undefined ? undefined : { index: focus.index, slugline: focus.data.slugline, summary: focus.data.summary, seconds: parseFacts(focus.data.facts)?.seconds ?? null },
   );
-  const details = sceneDetails(snapshot, review);
-  const media = review === undefined ? undefined : reviewMedia(details[snapshot.scenes[review.index]!.id]!);
-  return { snapshot, scriptVersions, sceneDetails: details, ...(media !== undefined ? { media } : {}), ...(selection !== undefined ? { selection } : {}) };
+  const details = sceneDetails(snapshot, focus);
+  const media = focus === undefined ? undefined : reviewMedia(details[snapshot.scenes[focus.index]!.id]!, focus.data);
+  return {
+    snapshot,
+    scriptVersions,
+    sceneDetails: details,
+    ...(media !== undefined ? { media } : {}),
+    ...(selection !== undefined ? { selection } : {}),
+    ...(ui !== undefined ? { ui } : {}),
+  };
 };
 
 /**
- * The placeholder of every locked sheet the scene-review panel shows (five: three characters, the location, one prop),
+ * The placeholder of every locked sheet the focused scene's panel shows (five: three characters, the location, one prop),
  * by the asset id its look uses, from the reference placeholders (scene-data.ts). PLAN §3 rule 8.
  */
-function reviewMedia(detail: SceneDetailResult): SeedMedia {
+function reviewMedia(detail: SceneDetailResult, data: SceneData): SeedMedia {
   const looks = [...detail.characters.map((c) => c.lookUsed), detail.location?.lookUsed ?? null, ...detail.props.map((p) => p.lookUsed)];
-  const images = [...SCENE_REVIEW.characters, ...SCENE_REVIEW.locationAndProps].map((a) => a.image);
+  const images = [...data.characters, ...data.locationAndProps].map((a) => a.image);
   const media: SeedMedia = {};
   looks.forEach((look, n) => {
     if (look?.lockedAssetId != null) media[look.lockedAssetId] = { kind: 'sheet', image: images[n]! };
@@ -219,5 +245,9 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   // The reference selects a shot in S02, so the inspector frame is open (its content comes in S4).
   'canvas-app-view': pipelineSeed({ kind: 'node', id: ulid(41) }),
   // The reference has the S05 panel open: a `scene` selection opens the right slot's scene panel (R1).
-  'scene-review': pipelineSeed({ kind: 'scene', id: ulid(50 + REVIEW_INDEX) }, { index: REVIEW_INDEX }),
+  'scene-review': pipelineSeed({ kind: 'scene', id: ulid(50 + REVIEW_INDEX) }, { index: REVIEW_INDEX, data: SCENE_REVIEW }),
+  // The same screen with the approve confirmation open over it (R3): S05 selected, `ui.approveSceneId` = S05.
+  'scene-approve-confirm': pipelineSeed({ kind: 'scene', id: ulid(50 + REVIEW_INDEX) }, { index: REVIEW_INDEX, data: SCENE_REVIEW }, { approveSceneId: ulid(50 + REVIEW_INDEX) }),
+  // S04 approved and selected (W19, R4): the lock note and an enabled Generate videos in the panel.
+  'scene-approved': pipelineSeed({ kind: 'scene', id: ulid(50 + APPROVED_INDEX) }, { index: APPROVED_INDEX, data: SCENE_APPROVED }),
 };

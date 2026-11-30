@@ -1,4 +1,4 @@
-// scene.create|update|delete|reorder and scenes.approve (Task 1.23): fractional keys, fixed folders, 04 §7 lock rules.
+// scene.create|update|delete|reorder (Task 1.23): fractional keys, fixed folders, 04 §7 lock rules.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -116,10 +116,15 @@ const eventTypes = (r: Rig): string[] => rows(r, 'SELECT type FROM event ORDER B
 
 describe('scene commands', () => {
   it('are registered on the project stream with schemas', () => {
-    for (const t of ['scene.create', 'scene.update', 'scene.delete', 'scene.reorder', 'scenes.approve', 'scene.approve']) {
+    for (const t of ['scene.create', 'scene.update', 'scene.delete', 'scene.reorder', 'scene.approve']) {
       expect(discoverCommands().get(t)?.stream).toBe('project');
       expect(commandSchemas[t]).toBeDefined();
     }
+  });
+
+  it('has no scenes.approve: the list approval left the engine (S2-T11b)', () => {
+    expect(discoverCommands().has('scenes.approve')).toBe(false);
+    expect(commandSchemas['scenes.approve']).toBeUndefined();
   });
 
   it('create sets script_version_id to the locked script version, else the approved one, else NULL (S2-T05)', async () => {
@@ -246,41 +251,15 @@ describe('scene commands', () => {
     expect(eventTypes(r)).not.toContain('scene.reordered');
   });
 
-  it('scenes.approve approves the node once, then answers existing', async () => {
-    const r = await boot();
-    const { nodeId } = seed(r, 2);
-    expect(await r.ok('scenes.approve', { id: nodeId })).toEqual({ id: nodeId, existing: false });
-    expect(rows(r, 'SELECT approval FROM node WHERE id = ?', nodeId)[0]!['approval']).toBe('approved');
-    expect(await r.ok('scenes.approve', { id: nodeId })).toEqual({ id: nodeId, existing: true });
-    expect(rows(r, "SELECT payload_json FROM event WHERE type = 'node.upserted' AND entity_id = ?", nodeId)).toHaveLength(1);
-  });
-
-  it('scenes.approve needs a ready scenes node', async () => {
-    const r = await boot();
-    const { nodeId } = seed(r, 1, { state: 'failed' });
-    expect(code(await r.call('scenes.approve', { id: nodeId }))).toBe('invalid_request');
-    expect(code(await r.call('scenes.approve', { id: ulid() }))).toBe('invalid_request');
-  });
-
-  it('a scene can still be edited after the list is approved, until its shots node exists', async () => {
-    const r = await boot();
-    const { nodeId, ids } = seed(r, 2);
-    await r.ok('scenes.approve', { id: nodeId });
-    await r.ok('scene.update', { id: ids[0], estDurationSec: 12 });
-    await r.ok('scene.reorder', { id: ids[1], after: null });
-    expect(order(r)).toEqual([ids[1], ids[0]]);
-  });
-
   // S2-T11a: the inline edit, delete, reorder and list-approval UI left the Scenes node (U24); the engine commands stay and
   // the flows `scenes.spec.ts` ran against them are carried here: every result is read back after the engine stops and the
   // project directory is opened again (the relaunch).
-  it('scene.update, scene.delete, scene.reorder and scenes.approve persist across closing and reopening the project folder', async () => {
+  it('scene.update, scene.delete, scene.reorder persist across closing and reopening the project folder', async () => {
     const r = await boot();
-    const { nodeId, ids } = seed(r, 4);
+    const { ids } = seed(r, 4);
     await r.ok('scene.update', { id: ids[0], slugline: 'INT. EDITED', summary: 'New summary', estDurationSec: 45 });
     await r.ok('scene.delete', { id: ids[3] });
     await r.ok('scene.reorder', { id: ids[2], after: null });
-    await r.ok('scenes.approve', { id: nodeId });
     const root = r.open.root;
     await engines.pop()!.stop();
 
@@ -289,7 +268,6 @@ describe('scene commands', () => {
       const scenes = db.sqlite.prepare('SELECT id, slugline, summary, est_duration_sec FROM scene ORDER BY order_key').all() as Record<string, unknown>[];
       expect(scenes.map((s) => s['id'])).toEqual([ids[2], ids[0], ids[1]]);
       expect(scenes.find((s) => s['id'] === ids[0])).toMatchObject({ slugline: 'INT. EDITED', summary: 'New summary', est_duration_sec: 45 });
-      expect(db.sqlite.prepare('SELECT approval FROM node WHERE id = ?').get(nodeId)).toEqual({ approval: 'approved' });
     } finally {
       db.close();
     }

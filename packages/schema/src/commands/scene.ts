@@ -31,10 +31,6 @@ export const SceneDeleteResultSchema = z.strictObject({ id: UlidSchema });
 export const SceneReorderPayloadSchema = z.strictObject({ id: UlidSchema, after: UlidSchema.nullable() });
 export const SceneReorderResultSchema = z.strictObject({ id: UlidSchema, orderKey: z.string() });
 
-/** `scenes.approve {id}`: `id` is the scenes node. */
-export const ScenesApprovePayloadSchema = z.strictObject({ id: UlidSchema });
-export const ScenesApproveResultSchema = z.strictObject({ id: UlidSchema, existing: z.boolean() });
-
 /** `scene.approve {sceneId}` (W19): irreversible, starts nothing. A repeat answers `already_approved` and changes nothing. */
 export const SceneApprovePayloadSchema = z.strictObject({ sceneId: UlidSchema });
 export const SceneApproveResultSchema = z.strictObject({ id: UlidSchema, outcome: z.enum(["approved", "already_approved"]) });
@@ -51,7 +47,6 @@ declare module "./map" {
     "scene.reorder": { payload: z.input<typeof SceneReorderPayloadSchema>; result: z.output<typeof SceneReorderResultSchema> };
     "scene.createVideos": { payload: z.input<typeof SceneCreateVideosPayloadSchema>; result: z.output<typeof SceneCreateVideosResultSchema> };
     "scene.approve": { payload: z.input<typeof SceneApprovePayloadSchema>; result: z.output<typeof SceneApproveResultSchema> };
-    "scenes.approve": { payload: z.input<typeof ScenesApprovePayloadSchema>; result: z.output<typeof ScenesApproveResultSchema> };
   }
 }
 
@@ -62,5 +57,4 @@ defineCommandSchemas({
   "scene.reorder": { payload: SceneReorderPayloadSchema, result: SceneReorderResultSchema },
   "scene.createVideos": { payload: SceneCreateVideosPayloadSchema, result: SceneCreateVideosResultSchema },
   "scene.approve": { payload: SceneApprovePayloadSchema, result: SceneApproveResultSchema },
-  "scenes.approve": { payload: ScenesApprovePayloadSchema, result: ScenesApproveResultSchema },
 });

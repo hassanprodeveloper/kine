@@ -31,6 +31,8 @@ export interface KineState {
    * `overlayTakeId`: the take shown in the detail overlay (13 §6, Q-1-119); null = closed.
    * `selection`: the selected node, scene or card on the project screen; null = nothing selected.
    * `rightPanel`: what the project screen's right slot shows, set together with `selection` (`select`).
+   * `approveSceneId`: the scene whose approve confirmation is open (R3, W19); null = closed. Set by the scene panel's Approve,
+   * cleared by Cancel and after `scene.approve`, so a live seed can open it.
    */
   ui: {
     screen: Screen;
@@ -38,6 +40,7 @@ export interface KineState {
     overlayTakeId: string | null;
     selection: Selection | null;
     rightPanel: RightPanel;
+    approveSceneId: string | null;
   };
   app: AppSlice;
   /** Volatile progress ticks (seq 0), kept apart from entities (13 §7). */

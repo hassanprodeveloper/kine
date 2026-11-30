@@ -10,8 +10,8 @@ import { LIVE_PROJECT_ID, LIVE_SEEDS } from './seed';
 import { createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
-  it('covers the three seeded screens', () => {
-    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'scene-review']);
+  it('covers the five seeded screens', () => {
+    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'scene-approve-confirm', 'scene-approved', 'scene-review']);
   });
 
   for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
@@ -78,6 +78,47 @@ describe('scene-review seed (S2-T11a)', () => {
   it('the other seeds open no scene panel', () => {
     expect(LIVE_SEEDS['canvas-full-pipeline']!.selection).toBeUndefined();
     expect(LIVE_SEEDS['canvas-app-view']!.selection?.kind).toBe('node');
+  });
+});
+
+describe('scene-approve-confirm and scene-approved seeds (S2-T11b)', () => {
+  const sceneOf = (name: string) => {
+    const seed = LIVE_SEEDS[name]!;
+    const scene = seed.snapshot.scenes.find((s) => s.id === seed.selection?.id);
+    return { seed, scene, detail: seed.sceneDetails![scene!.id]! };
+  };
+
+  it('scene-approve-confirm is scene-review with the confirmation open for the selected scene', () => {
+    const { seed, scene, detail } = sceneOf('scene-approve-confirm');
+    expect(scene?.slugline).toBe('EXT. OPEN WATER - NIGHT');
+    expect(detail).toMatchObject({ number: 5, approved: false, status: 'not_approved' });
+    expect(seed.ui?.approveSceneId).toBe(scene!.id);
+    expect(rightPanelFor(seed.selection ?? null)).toBe('scene');
+    expect(seed.media).toEqual(LIVE_SEEDS['scene-review']!.media);
+  });
+
+  it('scene-review and scene-approved open no confirmation', () => {
+    expect(LIVE_SEEDS['scene-review']!.ui).toBeUndefined();
+    expect(LIVE_SEEDS['scene-approved']!.ui).toBeUndefined();
+  });
+
+  it('scene-approved selects S04 (SCENE_APPROVED), approved and without a Shots node, with its five sheets served', () => {
+    const { seed, scene, detail } = sceneOf('scene-approved');
+    expect(scene).toMatchObject({ slugline: 'INT. FERRY CABIN - NIGHT', shots_node_id: null });
+    expect(scene!.approved_at).not.toBeNull();
+    expect(detail).toMatchObject({ number: 4, approved: true, status: 'approved', shotsNodeId: null, characterCount: 3 });
+    expect(rightPanelFor(seed.selection ?? null)).toBe('scene');
+    const shown = [...detail.characters, ...(detail.location === null ? [] : [detail.location]), ...detail.props].map((u) => u.lookUsed?.lockedAssetId);
+    expect(shown).toHaveLength(5);
+    for (const id of shown) expect(seed.media?.[id as string]).toMatchObject({ kind: 'sheet' });
+  });
+
+  it('every other scene stays as in scene-review (S05 is not approved there)', () => {
+    const review = LIVE_SEEDS['scene-review']!.snapshot.scenes;
+    const approved = LIVE_SEEDS['scene-approved']!.snapshot.scenes;
+    expect(approved.map((s) => s.id)).toEqual(review.map((s) => s.id));
+    expect(review[4]!.approved_at).toBeNull();
+    expect(approved[4]!.approved_at).toBeNull();
   });
 });
 

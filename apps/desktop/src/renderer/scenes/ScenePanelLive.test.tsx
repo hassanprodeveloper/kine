@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SceneDetailResult } from '@kine/schema';
-import { clock, filmLookText, ScenePanelBody, sceneDetailKey, sceneFacts, sceneHeading } from './ScenePanelLive';
+import { kineStore } from '../store';
+import { approveFlow, clock, filmLookText, ScenePanelBody, sceneDetailKey, sceneFacts, sceneHeading } from './ScenePanelLive';
 
 const detail = (over: Partial<SceneDetailResult> = {}): SceneDetailResult => ({
   id: 's5',
@@ -98,5 +99,53 @@ describe('scene text (A-18 extended to the scene panel)', () => {
     expect(out).toContain('<b>MARA</b>');
     expect(out).not.toContain('<b>The engine coughs.');
     expect(out).not.toContain('<b>We are late.');
+  });
+});
+
+describe('approve confirmation (R3, W19)', () => {
+  const open = (): string | null => kineStore.getState().ui.approveSceneId;
+  beforeEach(() => kineStore.setState((s) => ({ ui: { ...s.ui, approveSceneId: null } })));
+
+  it('Approve sets ui.approveSceneId and sends nothing', () => {
+    const send = vi.fn(() => Promise.resolve(null));
+    approveFlow('s5', send).open();
+    expect(open()).toBe('s5');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('Cancel clears it and sends nothing', () => {
+    const send = vi.fn(() => Promise.resolve(null));
+    const flow = approveFlow('s5', send);
+    flow.open();
+    flow.cancel();
+    expect(open()).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('Confirm sends one scene.approve for the scene and then clears it, however often it is pressed meanwhile', async () => {
+    let release: () => void = () => undefined;
+    const send = vi.fn<(id: string) => Promise<null>>(() => new Promise<null>((r) => (release = () => r(null))));
+    const flow = approveFlow('s5', send);
+    flow.open();
+    const first = flow.confirm();
+    void flow.confirm();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith('s5');
+    expect(open()).toBe('s5');
+    release();
+    await first;
+    expect(open()).toBeNull();
+  });
+
+  it('a refused approval still closes the confirmation', async () => {
+    const flow = approveFlow('s5', () => Promise.reject(new Error('locked')));
+    flow.open();
+    await flow.confirm();
+    expect(open()).toBeNull();
+  });
+
+  it('the dialog is not part of the panel while the confirmation is closed; the heading it names is the panel heading', () => {
+    expect(html(detail())).not.toContain('Approve S05');
+    expect(sceneHeading(detail())).toBe('S05 · EXT. OPEN WATER - NIGHT');
   });
 });

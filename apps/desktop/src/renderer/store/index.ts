@@ -12,7 +12,7 @@ export function createKineStore(): StoreApi<KineState> {
     entities: initialEntities(),
     streams: {},
     loaded: { scenes: [] },
-    ui: { screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null },
+    ui: { screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null },
     app: initialApp(),
     progress: {},
   }));
@@ -35,11 +35,11 @@ export function useKine<R>(selector: (s: KineState) => R): R {
 
 /** Open-project navigation (Q-1-89, parent stub). The project stream itself is loaded by the canvas (1.19). */
 export function openProject(projectId: string, store: StoreApi<KineState> = kineStore): void {
-  store.setState((s) => ({ ui: { ...s.ui, screen: 'project', projectId, overlayTakeId: null, selection: null, rightPanel: null } }));
+  store.setState((s) => ({ ui: { ...s.ui, screen: 'project', projectId, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null } }));
 }
 
 export function closeProject(store: StoreApi<KineState> = kineStore): void {
-  store.setState((s) => ({ ui: { ...s.ui, screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null } }));
+  store.setState((s) => ({ ui: { ...s.ui, screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null } }));
 }
 
 /** Detail overlay (13 §6, Q-1-119, parent stub): the shot card opens it for its current take; Esc closes. */
@@ -60,4 +60,9 @@ export function rightPanelFor(selection: Selection | null): RightPanel {
 /** Selects a node, scene or card on the project screen (null clears) and sets the right slot to match. */
 export function select(selection: Selection | null, store: StoreApi<KineState> = kineStore): void {
   store.setState((s) => ({ ui: { ...s.ui, selection, rightPanel: rightPanelFor(selection) } }));
+}
+
+/** Opens (a scene id) or closes (null) the approve-scene confirmation (R3). */
+export function setApproveScene(sceneId: string | null, store: StoreApi<KineState> = kineStore): void {
+  store.setState((s) => ({ ui: { ...s.ui, approveSceneId: sceneId } }));
 }

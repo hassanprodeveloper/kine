@@ -22,8 +22,17 @@ function install(name: string): boolean {
   // Behavior specs read the recorded commands here.
   w.__kineFixtureCommands = port.commands;
   const selection = seed.selection ?? null;
+  // The seed's `ui` partial (the open approve confirmation) is applied after `selection` and `rightPanel` and cannot overwrite them.
   kineStore.setState((s) => ({
-    ui: { ...s.ui, screen: 'project', projectId: LIVE_PROJECT_ID, overlayTakeId: null, selection, rightPanel: rightPanelFor(selection) },
+    ui: {
+      ...s.ui,
+      screen: 'project',
+      projectId: LIVE_PROJECT_ID,
+      overlayTakeId: null,
+      selection,
+      rightPanel: rightPanelFor(selection),
+      approveSceneId: seed.ui?.approveSceneId ?? null,
+    },
   }));
   return true;
 }

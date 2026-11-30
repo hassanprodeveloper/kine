@@ -181,7 +181,7 @@ Autopilot sub-state (`scene.autopilot_json.stage`): `split → prompts → draft
 | Unlock | `look.lock {action:'unlock'}`; allowed only when no `shot_look` row and no approved scene (`scene.approved_at` set, `scene_subject.look_id` = the look) uses it. Otherwise `locked`, naming the shots and scenes and the next step (W14). Unlocking an unlocked look is a no-op. |
 
 ### Scene lock (W19, S2-T09)
-`scene.approve {sceneId}` approves one scene and cannot be undone. From then on `scene.update` (slugline, summary, duration), `scene.delete`, `scene.reorder` of that scene and any change to its `scene_subject` rows are refused with `locked`. This includes scenes backfilled approved by migration 0002. A scene that is not approved stays editable (a shots node only locks the duration, as before). `scenes.approve` (the old list approval) stays until S2-T11b and locks no scene.
+`scene.approve {sceneId}` approves one scene and cannot be undone. From then on `scene.update` (slugline, summary, duration), `scene.delete`, `scene.reorder` of that scene and any change to its `scene_subject` rows are refused with `locked`. This includes scenes backfilled approved by migration 0002. A scene that is not approved stays editable (a shots node only locks the duration, as before). The old list approval (`scenes.approve`) is removed (S2-T11b); the Scenes node has no approval of its own.
 
 ## 8. Chaining (DL-09 strict)
 

@@ -1,11 +1,13 @@
 // The live scene panel (W17, R1): `R/scenes/design/ScenePanel.tsx` fed by `scene.detail` for the selected scene, read-only.
-// Approve is drawn and does nothing until S2-T11b; Edit with Claude is left out until S4-T06; the panel closes with `select(null)`.
-import { useEffect, useMemo, useState } from 'react';
+// Approve opens the confirmation (R3, `ui.approveSceneId`) and Confirm sends `scene.approve` (W19); Generate videos stays a
+// no-op until S2-T14; Edit with Claude is left out until S4-T06; the panel closes with `select(null)`.
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SceneDetailResult, SceneSubjectUse } from '@kine/schema';
 import { imageUrl } from '../cards/GenerationCard';
 import { getKine } from '../kine';
-import { select, useKine } from '../store';
+import { select, setApproveScene, useKine } from '../store';
 import { previewRuns } from '../nodes/script/preview';
+import { ApproveSceneDialog } from './design/ApproveSceneDialog';
 import { ScenePanel, type SceneAsset, type SceneTextRun } from './design/ScenePanel';
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
@@ -88,35 +90,74 @@ export function sceneHeading(d: SceneDetailResult): string {
   return `${sceneNumber(d.number)} · ${d.name === null || d.name.trim() === '' ? 'Untitled scene' : d.name}`;
 }
 
+/** What the approve confirmation does (R3): Approve opens it and sends nothing; Confirm sends one `scene.approve`; Cancel sends nothing. */
+export interface ApproveFlow {
+  open(): void;
+  cancel(): void;
+  confirm(): Promise<void>;
+}
+
+/**
+ * The approve flow of one scene over the store's `ui.approveSceneId` and a `scene.approve` sender. Confirm closes the
+ * confirmation once the command settles, and a second Confirm while one is in flight sends nothing.
+ */
+export function approveFlow(sceneId: string, send: (sceneId: string) => Promise<unknown>): ApproveFlow {
+  let pending = false;
+  return {
+    open: () => setApproveScene(sceneId),
+    cancel: () => setApproveScene(null),
+    async confirm() {
+      if (pending) return;
+      pending = true;
+      try {
+        await send(sceneId);
+      } catch {
+        // A refusal is not shown: no source draws an error line in the panel or the dialog (reported as Unspecified).
+      } finally {
+        pending = false;
+        setApproveScene(null);
+      }
+    },
+  };
+}
+
 export function ScenePanelBody({ detail, projectId }: { detail: SceneDetailResult; projectId: string }) {
   const [draft, setDraft] = useState('');
+  const confirming = useKine((s) => s.ui.approveSceneId === detail.id);
+  const send = useRef((id: string): Promise<unknown> => Promise.resolve(id));
+  send.current = (id) => getKine().command('scene.approve', { sceneId: id }, `project:${projectId}`);
+  const flow = useMemo(() => approveFlow(detail.id, (id) => send.current(id)), [detail.id]);
+  const heading = sceneHeading(detail);
   // A-18 extended to the scene panel: upper-case lines (slugline, cues) are bold runs, as the reference `k-doc` draws them.
   const sceneText = useMemo<SceneTextRun[]>(() => previewRuns(detail.text ?? '').map((r) => ({ text: r.text, ...(r.strong === true ? { bold: true } : {}) })), [detail.text]);
   return (
-    <ScenePanel
-      heading={sceneHeading(detail)}
-      approved={detail.approved}
-      slugline={detail.slugline ?? ''}
-      facts={sceneFacts(detail)}
-      summary={detail.summary ?? ''}
-      sceneText={sceneText}
-      characters={detail.characters.map((c) => asset(projectId, c, 'Looks the scene uses'))}
-      locationAndProps={[
-        ...(detail.location === null ? [] : [asset(projectId, detail.location, 'Location')]),
-        ...detail.props.map((p) => asset(projectId, p, 'Prop')),
-      ]}
-      filmLook={filmLookText(detail.filmLook)}
-      exchanges={[]}
-      withEdit={false}
-      draft={draft}
-      onDraftChange={setDraft}
-      onSend={() => undefined}
-      onUndo={() => undefined}
-      // Approve opens the confirmation in S2-T11b; Generate videos on an approved scene is S2-T11b/S2-T14.
-      onApprove={() => undefined}
-      onGenerateVideos={() => undefined}
-      onClose={() => select(null)}
-    />
+    <>
+      <ScenePanel
+        heading={heading}
+        approved={detail.approved}
+        slugline={detail.slugline ?? ''}
+        facts={sceneFacts(detail)}
+        summary={detail.summary ?? ''}
+        sceneText={sceneText}
+        characters={detail.characters.map((c) => asset(projectId, c, 'Looks the scene uses'))}
+        locationAndProps={[
+          ...(detail.location === null ? [] : [asset(projectId, detail.location, 'Location')]),
+          ...detail.props.map((p) => asset(projectId, p, 'Prop')),
+        ]}
+        filmLook={filmLookText(detail.filmLook)}
+        exchanges={[]}
+        withEdit={false}
+        draft={draft}
+        onDraftChange={setDraft}
+        onSend={() => undefined}
+        onUndo={() => undefined}
+        onApprove={flow.open}
+        // Generate videos on an approved scene is S2-T14.
+        onGenerateVideos={() => undefined}
+        onClose={() => select(null)}
+      />
+      {confirming ? <ApproveSceneDialog heading={heading} onCancel={flow.cancel} onConfirm={() => void flow.confirm()} /> : null}
+    </>
   );
 }
 
