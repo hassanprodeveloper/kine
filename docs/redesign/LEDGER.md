@@ -10,7 +10,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | Preflight | done | handoff drop committed `9cee78e` |
 | A Analysis | done | `docs/redesign/ANALYSIS.md` |
 | B Plan loop | done (approved in cycle 5) | `docs/redesign/PLAN.final.md` |
-| C Implementation S1–S6 | S1 PASS; running S2 | |
+| C Implementation S1–S7 | S1 PASS; running S2 | |
 | Report | pending | `docs/redesign/REPORT.md` |
 
 ## Baseline
@@ -72,7 +72,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-28 Authority conflict (A2). `AGENTS.md` ranks the decision log, including DL-48 "presentation-only" and the DL-10/15/19/42–46 workflow, above the handoff. This prompt makes the handoff the only design authority and allows data-model changes inside planned, migration-tested tasks. This prompt wins. The plan must open with a docs/DL task that supersedes the conflicting DL rows (through `kine-spec-change` mechanics, owner instruction = this prompt) before code depends on it.
 - 2026-11-28 Phase A. The harness refused the synthesizer's own write of `ANALYSIS.md` ("subagents should return findings as text"). The orchestrator saved its output verbatim (clerical; no analysis by the orchestrator).
 - 2026-11-28 Phase A. Owner questions Q1–Q9 block individual tasks, not whole slices, so there is no stop (§7). The planner treats them as Unspecified or A-tagged; they are reported at the end.
-- 2026-11-28 Plan cycle 1 written (77 tasks, S1–S6). The planner flags S2-T05 (project migration `0002`) and S5-T02 (`0003` plus app `0001`) as rewriting the owner's real project files when the app next opens. Per §7 the orchestrator asks the owner before either task runs. New owner questions Q10–Q13 are in PLAN.md.
+- 2026-11-28 Plan cycle 1 written (77 tasks, S1–S7). The planner flags S2-T05 (project migration `0002`) and S5-T02 (`0003` plus app `0001`) as rewriting the owner's real project files when the app next opens. Per §7 the orchestrator asks the owner before either task runs. New owner questions Q10–Q13 are in PLAN.md.
 - 2026-11-28 Plan review 1: CHANGES REQUIRED (1 blocker: migration table rebuilds inside drizzle's transaction break foreign keys and cascade-delete child rows; 7 majors; 10 minors). Cycle 2 started.
 - 2026-11-28 Plan review 2: CHANGES REQUIRED (0 blockers, 2 majors: the post-commit FK check needs an automatic backup restore; the split step breaks the e2e flows without a fake-claude fixture; 6 minors). Cycle 3 started.
 - 2026-11-28 Plan review 3: CHANGES REQUIRED (0 blockers, 2 majors in S2-T15: Unknown-state Retry has no safe status-check path (H14, DL-29); `shot-card.spec.ts` not listed; 4 minors). Cycle 4 started.
@@ -153,3 +153,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-30 Build amendment 5 review: CHANGES REQUIRED (0 blockers, 5 majors: scene full-screen gate lost while U29 open; poster hook on the wrong URL builder; static scene parts unmeetable; S4-T06 confirm gate and stub-client; S4-T09 seed owner and clock; 10 minors). The planner revises it; re-review follows (majors).
 - 2026-11-30 HF-ds-path PASS and merged as `e222dc8` (visual tooling routes `ds/kine/`). Stale prose (`PLAN.final.md:140,1391`, `DOC-SYNC.md:19`) queued for amendment 6 and S2 docs-sync.
 - 2026-11-30 Build amendment 5 re-review APPROVED (`reviews/plan-amendment-5-review-2.md`); minors N1/N2 applied. Merged as `76e86be`, `201aefa`, `7be3753`. New task S2-T10f (part regions, live masks `count`/`u29`/`u31`, img-complete check) merges before S2-T11a's re-verify. U29, U30, U31 are now in §8.1.
+- 2026-11-30 Build amendment 6 (`ae2055c`) review: CHANGES REQUIRED (8 majors: handoff-Unspecified skill items decided; S5-T09b gate unpassable; status-bar left items unbuilt; non-BytePlus providers never listed; undrawn setup states; Skip on A2–A5; early rows not file-disjoint; permission_denied conflict; 14 minors). Planner revises; re-review follows.
