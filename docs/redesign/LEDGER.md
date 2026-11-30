@@ -10,7 +10,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | Preflight | done | handoff drop committed `9cee78e` |
 | A Analysis | done | `docs/redesign/ANALYSIS.md` |
 | B Plan loop | done (approved in cycle 5) | `docs/redesign/PLAN.final.md` |
-| C Implementation S1–S7 | S1 PASS; S2 all tasks done, slice close running (lean workflow from 2026-12-01, DL-65) | |
+| C Implementation S1–S7 | S1 PASS; S2 all tasks done, slice verification running; S3 all tasks done, slice close pending (lean workflow from 2026-12-01, DL-65) | |
 | Report | pending | `docs/redesign/REPORT.md` |
 
 ## Baseline
@@ -70,6 +70,9 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S3-T02 | done | B1 | R PASS (kine-reviewer) | 22ff12a 8c54915 | 2 |
 | S3-T03 | done | B1 | R PASS (kine-reviewer) | 45b9cba | 1 |
 | S3-T04 | done | B1 | R PASS (kine-reviewer) | 5532158 202a978 | 2 |
+| S3-T08 | done | B1 | R PASS (kine-reviewer) | 5818117 | 1 |
+| S3-T09 | done | B1 | R PASS (kine-reviewer) | 813d07b | 1 |
+| S3-T10 | done | B1 | R PASS (kine-reviewer) | 085bf20 9481c97 | 2 |
 | S3-T01 | done | B1 | V1 PASS | 60d302e | 1 |
 | S3-T05 | done | B1 | V1 PASS | 7850948 | 1 |
 | S3-T06 | done | B1 | V1 PASS | 76f44c7 | 1 |
