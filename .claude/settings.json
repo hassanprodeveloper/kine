@@ -7,6 +7,8 @@
     "deny": [
       "Read(./.env)",
       "Read(./.env.*)",
+      "Read(./docs/archive/**)",
+      "Read(./.claude/_archive/**)",
       "Bash(rm -rf:*)",
       "Bash(git push --force:*)",
       "Bash(git push -f:*)"
