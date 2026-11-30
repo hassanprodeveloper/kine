@@ -48,7 +48,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T10f | done | B1 | V1 PASS | 4d58a9b | 1 |
 | S6-T01 | done | B3 | V3 PASS | 5d8ce4e 518c895 0691b3d | 3 |
 | S6-T02 | done | B3 | V3 PASS | 97c8924 2059f02 358f19d  | 3 |
-| S6-T04 | built fccde36, verifying | B1 | | fccde36 | 1 |
+| S6-T04 | done | B3 | V3 PASS | c1d402d e86bf7e 4888a61 | 3 |
 | S6-T08 | done | B1 | V1 PASS | f9f5176 | 1 |
 | S2-T11a | done | B5 | V2 PASS | 3c55df4 92bbc38 bcfbd27 b369b7f 1760c3a | 2 |
 | S2-T10c | done | B1 | V1 PASS | 1b0cbd7 | 1 |
@@ -164,3 +164,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-30 S6-T02 PASS on attempt 3 and merged (97c8924 2059f02 358f19d ). For S6-T20: line-level C-3 greps and the 13-ui.md:27,:31 mermaid lines.
 - 2026-11-30 S2-T11a PASS on attempt 2 and merged (3c55df4 92bbc38 bcfbd27 b369b7f 1760c3a ), with S2-T10f follow-up `d987fee` (framing offset subtracts the measured heights of not-rendered parts above a part; a reading of rule 8, which names only size checks; a 20 px shift is still caught). Queued for S2 docs-sync: A-18 extended to the scene panel (§8.2); rule 8 wording for the framing offset. Recorded: scene-review full screen 2.09 % masked (Shots/tree/minimap, later tasks), static k-zoom.0 7.85 % with no baseline row.
 - 2026-11-30 S6-T01 PASS on attempt 3 and merged (5d8ce4e 518c895 0691b3d ). Notes handed to S6-T12/T13/T15/T18 in verification/S6-T01.md.
+- 2026-11-30 S6-T04 PASS on attempt 3 and merged (c1d402d e86bf7e 4888a61 ). For S6-T20: provider.list / provider.testAndSave contract rows (03) and key-test discovery with optional afterSave (05).
