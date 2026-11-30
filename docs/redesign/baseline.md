@@ -277,6 +277,6 @@ Static region and part percents of these screens: recorded per screen by the row
 | `setup-spec` | `k-steps.0` (stepper region) | 0.14 % (78 px) | <= 2 % |
 | `setup-spec` | `step.0` to `step.3` | 0.18 % (23 px), 0.16 % (21 px), 0.20 % (26 px), 0.06 % (8 px) | <= 2 % |
 | `setup-spec` | full screen (rules and stepper sections only; row and key-field specimens are S6-T11 and S6-T12) | 1.41 % (31363 px), recorded | not gated |
-| `setup-spec` | `setup-row.0` to `setup-row.4` | not drawn yet (the row specimens are S6-T11) | not run |
+| `setup-spec` | `setup-row.0` to `setup-row.4` | 7.14 % to 8.59 % now (the row specimens are not drawn yet) | deferred to S6-T11 |
 
 The other nine screens' static percents are **not run** (no static view yet).

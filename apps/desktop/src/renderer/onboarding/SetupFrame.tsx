@@ -48,7 +48,7 @@ export function SetupSteps({ current, onOpen }: SetupStepsProps) {
             aria-current={state === 'current' ? 'step' : undefined}
             aria-disabled={state === 'upcoming' ? true : undefined}
             {...(open !== undefined
-              ? { tabIndex: 0, style: { cursor: 'pointer' }, onClick: open, onKeyDown: (e: KeyboardEvent) => activate(e, open) }
+              ? { tabIndex: 0, onClick: open, onKeyDown: (e: KeyboardEvent) => activate(e, open) }
               : {})}
           >
             <span className="k-step__n">{state === 'done' ? <Icon name="check" size={13} strokeWidth={2.25} /> : i + 1}</span>
