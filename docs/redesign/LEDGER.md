@@ -45,7 +45,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T07 | done | B2 | V2 PASS | 33d598e, 7a229b8 | 2 |
 | S2-T08 | done | B1 | V1 PASS | 2ff2f35 | 1 |
 | S2-T09 | done | B2 | V2 PASS | ac34305, f4fecfe | 2 |
-| S2-T10f | built `7156337`, verifying | B1 | | 7156337 | 1 |
+| S2-T10f | done | B1 | V1 PASS | 4d58a9b | 1 |
 | S6-T01 | building (early, Build amendment 6) | B1 | | | 1 |
 | S6-T02 | building (early) | B1 | | | 1 |
 | S6-T04 | building (early; verify after S6-T02) | B1 | | | 1 |
@@ -159,3 +159,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-30 Build amendment 5 re-review APPROVED (`reviews/plan-amendment-5-review-2.md`); minors N1/N2 applied. Merged as `76e86be`, `201aefa`, `7be3753`. New task S2-T10f (part regions, live masks `count`/`u29`/`u31`, img-complete check) merges before S2-T11a's re-verify. U29, U30, U31 are now in §8.1.
 - 2026-11-30 Build amendment 6 (`ae2055c`) review: CHANGES REQUIRED (8 majors: handoff-Unspecified skill items decided; S5-T09b gate unpassable; status-bar left items unbuilt; non-BytePlus providers never listed; undrawn setup states; Skip on A2–A5; early rows not file-disjoint; permission_denied conflict; 14 minors). Planner revises; re-review follows.
 - 2026-11-30 Build amendment 6 APPROVED after 3 reviews (`reviews/plan-amendment-6-review*.md`) and merged as `8e6719e`, `0be311e`, `cbf1a8e`: new slice S6 (setup A, Providers, Skills; S6-T01..T20), polish renumbered S7, new S5-T09b (status bar items, `statusbar-text.mjs`). Owner questions open: Q20, Q21, Q23, Q24, Q28, Q29, Q30, Q31, C-7. Early S6 rows started: S6-T01, T02, T04, T08 (file-disjoint from open S2–S5 rows per the re-grep).
+- 2026-11-30 S2-T10f PASS and merged as `4d58a9b`. Plan-text notes: canvas-app-view has no Scenes-footer count, u31, scenes-head/row.0 lines (outside the artboard; row text 'all five screens' cannot hold there); rule 8's size subtraction does not suit the fixed-height `k-detail.0` (prints size mismatch; recorded only in S2-T11a) — both for S2 docs-sync / slice verifier.
