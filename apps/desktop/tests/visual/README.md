@@ -174,8 +174,11 @@ the project tabs after the first) exists for the four screens that draw tabs (`p
 setup screens have no tabs. Static percents of these screens are recorded in `docs/redesign/baseline.md` (S6 section) when their
 static views exist.
 
-**Baseline rule.** `docs/redesign/baseline.md` records every static region's percent. A region above 2 % is
-`baseline > 2 %`: the task that names that region must bring it to ≤ 2 %, and no other task may raise it.
+**Baseline rule (DL-65).** `tests/visual/baseline.tsv` (`screen`, `region` or `full`, `percent`) is the machine-readable
+baseline that `scripts/task-gate.sh --static` gates against: limit 2 %, or the row's value when it is higher. A value above
+2 % may not get worse; the task that names that region brings it to ≤ 2 %. `task-gate.sh --record` adds missing rows and lowers
+improved ones, never raises a row. `docs/redesign/baseline.md` keeps the history up to 2026-12-01. Live-seeded runs
+(`&source=live`) are recorded only, not gated (DL-65); the live-region rules below are report tooling.
 
 **Test.** `FIXTURE_PORT=<port> node --test tests/visual/*.test.mjs` (from `apps/desktop`; it starts its own fixture
 servers on that port and the next one; the live-box tests cover `--live`, the count rule, `off`, and `regions.sh -l` on

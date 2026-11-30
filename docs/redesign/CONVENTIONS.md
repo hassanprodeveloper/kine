@@ -19,7 +19,7 @@ Run `bash scripts/task-gate.sh <ID> [--static <screen>...] [--live <screen>...]`
 |---|---|
 | `pnpm verify`: lint (with `design:lint` = `lint-tokens.mjs` + `lint-motion.mjs`), typecheck, unit tests, build, `scripts/guard.sh` | gate |
 | Behavior spec per ID the card names (`apps/desktop/tests/behavior/<ID>-*.spec.ts`, headless Chromium, fixtures server on port 5180) | gate |
-| Static fixture screen `?fixture=<screen>` vs `REF/png/<screen>.png`, and region checks with `apps/desktop/tests/visual/regions.sh -f regions/<screen>.txt` | gate, ≤ 2 % |
+| Static fixture screen `?fixture=<screen>` vs `REF/png/<screen>.png`, and every region in `apps/desktop/tests/visual/regions/<screen>.txt` | gate: ≤ 2 %, or the row in `apps/desktop/tests/visual/baseline.tsv` when higher (it may not get worse). A task that improves a screen runs `--record` and commits the lowered rows |
 | Live-seeded screen `?fixture=<screen>&source=live` | **recorded only** (DL-65). The percent and the screenshot go into the report; the owner signs off the live look once per slice. No masks, crops or framing rules are needed, and none are added |
 
 Screen sizes (SCREEN-MAP): canvas-app-view 1440×900, canvas-full-pipeline 3528×1560, canvas-node-spec 1480×2680, scene-review / scene-approve-confirm / scene-approved 1440×1640, home-a-history 1440×1480, home-a-empty 1440×900, home-spec 1480×2300. Every other screen: its row in `H/design/SCREEN-MAP.md`.
