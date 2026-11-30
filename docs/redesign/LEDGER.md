@@ -45,7 +45,11 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T07 | done | B2 | V2 PASS | 33d598e, 7a229b8 | 2 |
 | S2-T08 | done | B1 | V1 PASS | 2ff2f35 | 1 |
 | S2-T09 | done | B2 | V2 PASS | ac34305, f4fecfe | 2 |
-| S2-T10f | building (Build amendment 5; merges before S2-T11a) | B1 | | | 1 |
+| S2-T10f | built `7156337`, verifying | B1 | | 7156337 | 1 |
+| S6-T01 | building (early, Build amendment 6) | B1 | | | 1 |
+| S6-T02 | building (early) | B1 | | | 1 |
+| S6-T04 | building (early; verify after S6-T02) | B1 | | | 1 |
+| S6-T08 | building (early) | B1 | | | 1 |
 | S2-T11a | attempt 1 FAIL; fixes built (`96fc97d`); amendment 5 extra work next, re-verify after S2-T10f | B3 | V1 FAIL | c8fb34c, 96fc97d | 1 |
 | S2-T10c | done | B1 | V1 PASS | 1b0cbd7 | 1 |
 | S2-T10d | done | B1 | V1 PASS | 8a11994 | 1 |
@@ -154,3 +158,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-30 HF-ds-path PASS and merged as `e222dc8` (visual tooling routes `ds/kine/`). Stale prose (`PLAN.final.md:140,1391`, `DOC-SYNC.md:19`) queued for amendment 6 and S2 docs-sync.
 - 2026-11-30 Build amendment 5 re-review APPROVED (`reviews/plan-amendment-5-review-2.md`); minors N1/N2 applied. Merged as `76e86be`, `201aefa`, `7be3753`. New task S2-T10f (part regions, live masks `count`/`u29`/`u31`, img-complete check) merges before S2-T11a's re-verify. U29, U30, U31 are now in §8.1.
 - 2026-11-30 Build amendment 6 (`ae2055c`) review: CHANGES REQUIRED (8 majors: handoff-Unspecified skill items decided; S5-T09b gate unpassable; status-bar left items unbuilt; non-BytePlus providers never listed; undrawn setup states; Skip on A2–A5; early rows not file-disjoint; permission_denied conflict; 14 minors). Planner revises; re-review follows.
+- 2026-11-30 Build amendment 6 APPROVED after 3 reviews (`reviews/plan-amendment-6-review*.md`) and merged as `8e6719e`, `0be311e`, `cbf1a8e`: new slice S6 (setup A, Providers, Skills; S6-T01..T20), polish renumbered S7, new S5-T09b (status bar items, `statusbar-text.mjs`). Owner questions open: Q20, Q21, Q23, Q24, Q28, Q29, Q30, Q31, C-7. Early S6 rows started: S6-T01, T02, T04, T08 (file-disjoint from open S2–S5 rows per the re-grep).
