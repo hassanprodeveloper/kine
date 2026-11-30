@@ -3,7 +3,7 @@
 // sources https://docs.byteplus.com/en/docs/modelark/base-url-and-authentication and
 // https://docs.byteplus.com/en/docs/modelark/models-api). It wraps the existing `client.testKey`
 // (`byteplus/client.ts:16`), which maps the response codes; this file adds no provider fact.
-import type { KeyTest } from '../key-tests';
+import type { AfterSave, KeyTest } from '../key-tests';
 
 export const keyTest: KeyTest = (engine, candidateKey) => {
   const client = engine.get('byteplus');
@@ -11,3 +11,6 @@ export const keyTest: KeyTest = (engine, candidateKey) => {
   client.clearKeyCache(); // the saved key may have been replaced since the client cached it
   return client.testKey();
 };
+
+/** The client caches the key it last read; a newly saved key must be read again. */
+export const afterSave: AfterSave = (engine) => engine.get('byteplus').clearKeyCache();

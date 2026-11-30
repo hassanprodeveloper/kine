@@ -1,6 +1,6 @@
 import { ProviderTestAndSavePayloadSchema, ProviderTestAndSaveResultSchema } from '@kine/schema';
 import { kineError } from '../../errors';
-import { discoverKeyTests } from '../../providers/key-tests';
+import { discoverAfterSaves, discoverKeyTests } from '../../providers/key-tests';
 import { providerName } from '../../providers/names';
 import { defineCommand } from '../define';
 
@@ -35,6 +35,8 @@ export const command = defineCommand({
 
     const status = result; // 'valid' | 'quota'
     const { last4 } = await engine.get('secretVault').save(p.provider, 'api_key', p.value);
+    discoverAfterSaves().get(p.provider)?.(engine); // only after the save succeeded
+    discoverAfterSaves().get(p.provider)?.(engine); // only after the save succeeded
     const repo = engine.get('credentials');
     const events = engine.get('appEvents');
     events.transaction(

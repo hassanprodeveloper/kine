@@ -82,6 +82,22 @@ const untouched = () => {
   expect(seen).toEqual([]);
 };
 
+describe('provider.testAndSave client key cache', () => {
+  it('after a valid save, the next client request sends the new key, not the cached old one', async () => {
+    let stored = OLD; // what the vault store would return
+    const client = createBytePlusClient({ secrets: { get: async () => stored }, dispatcher: agent });
+    const c = ctx();
+    const services = { byteplus: client, credentials: repo, appEvents: log, appDb: db, secretVault: { save: async (_p: string, _k: string, v: string) => ((stored = v), { last4: 'ABCD' }) } };
+    const engine = { get: (k: string) => (services as Record<string, unknown>)[k] } as unknown as EngineContext;
+    models({ authorization: `Bearer ${OLD}` }).reply(200, { data: [] });
+    await client.request('GET', '/models'); // warms the cached key with OLD
+    models({ authorization: `Bearer ${KEY}` }).reply(200, { data: [] });
+    await command.handle({ ...c, engine }, { provider: 'byteplus', value: KEY });
+    models({ authorization: `Bearer ${KEY}` }).reply(200, { data: [] });
+    await expect(client.request('GET', '/models')).resolves.toMatchObject({ status: 200 });
+  });
+});
+
 describe('provider.testAndSave', () => {
   it('valid: tests the pasted key (not the saved one), saves it, stores valid + testedAt, emits ok, returns last4/status only', async () => {
     models({ authorization: `Bearer ${KEY}` }).reply(200, { data: [] });

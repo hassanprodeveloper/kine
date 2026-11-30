@@ -1,11 +1,35 @@
-import Database from 'better-sqlite3';
-import { describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { openProjectDb } from '../project/db';
 import type { ModelManifest } from '@kine/schema';
 import { ProviderListResultSchema } from '@kine/schema';
 import { catalogModules } from '../catalog.module';
 import { createCatalog } from '../catalog';
 import { buildKeyTests, discoverKeyTests } from '../providers/key-tests';
 import { buildProviderList, countProviderAttempts, query } from './provider-list';
+
+const dirs: string[] = [];
+afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
+
+/** A project.db migrated with the real migrations; each row is [state, pause_reason] of one attempt on a take of `provider`. */
+function projectDb(rows: [string, string, string | null][]) {
+  const dir = mkdtempSync(join(tmpdir(), 'kine-plist-'));
+  dirs.push(dir);
+  const db = openProjectDb(dir, { migrationsFolder: resolve(__dirname, '../../../../migrations/project') });
+  const s = db.sqlite;
+  s.pragma('foreign_keys = OFF'); // only the columns the count reads are populated
+  const takes = new Set<string>();
+  rows.forEach(([provider, state, reason], i) => {
+    if (!takes.has(provider)) {
+      takes.add(provider);
+      s.prepare("INSERT INTO take (id, card_id, number, kind, provider, request_json, status, created_at) VALUES (?, ?, 1, 'draft', ?, '{}', 'generating', 1)").run(`t-${provider}`, `c-${provider}`, provider);
+    }
+    s.prepare("INSERT INTO attempt (id, take_id, number, trigger, state, pause_reason, created_at) VALUES (?, ?, ?, 'user', ?, ?, 1)").run(`a${i}`, `t-${provider}`, i + 1, state, reason);
+  });
+  return db;
+}
 
 const catalog = createCatalog(catalogModules);
 const models = catalog.models();
@@ -56,40 +80,29 @@ describe('buildProviderList', () => {
 
 describe('countProviderAttempts', () => {
   it('counts provider_paused waits and active states per provider (U40)', () => {
-    const db = new Database(':memory:');
-    db.exec('CREATE TABLE take (id TEXT, provider TEXT); CREATE TABLE attempt (id TEXT, take_id TEXT, state TEXT, pause_reason TEXT)');
-    const take = db.prepare('INSERT INTO take VALUES (?, ?)');
-    take.run('t1', 'byteplus');
-    take.run('t2', 'kling');
-    const att = db.prepare('INSERT INTO attempt VALUES (?, ?, ?, ?)');
-    att.run('a1', 't1', 'generating', null);
-    att.run('a2', 't1', 'submitting', null);
-    att.run('a3', 't1', 'downloading', null);
-    att.run('a4', 't1', 'ready', null);
-    att.run('a5', 't1', 'paused', 'provider_paused');
-    att.run('a6', 't2', 'paused', 'provider_paused');
-    att.run('a7', 't2', 'paused', 'offline');
-    expect(countProviderAttempts(db, 'byteplus')).toEqual({ waitingJobs: 1, running: 3 });
-    expect(countProviderAttempts(db, 'kling')).toEqual({ waitingJobs: 1, running: 0 });
+    const db = projectDb([
+      ['byteplus', 'generating', null],
+      ['byteplus', 'submitting', null],
+      ['byteplus', 'downloading', null],
+      ['byteplus', 'ready', null],
+      ['byteplus', 'paused', 'provider_paused'],
+      ['kling', 'paused', 'provider_paused'],
+      ['kling', 'paused', 'offline'],
+    ]);
+    expect(countProviderAttempts(db.sqlite, 'byteplus')).toEqual({ waitingJobs: 1, running: 3 });
+    expect(countProviderAttempts(db.sqlite, 'kling')).toEqual({ waitingJobs: 1, running: 0 });
     db.close();
   });
 });
 
 describe('provider.list query', () => {
   it('sums counts over the open projects only and never returns key material', () => {
-    const mk = (rows: [string, string, string | null][]) => {
-      const db = new Database(':memory:');
-      db.exec('CREATE TABLE take (id TEXT, provider TEXT); CREATE TABLE attempt (id TEXT, take_id TEXT, state TEXT, pause_reason TEXT)');
-      db.prepare('INSERT INTO take VALUES (?, ?)').run('t', 'byteplus');
-      rows.forEach(([id, state, reason], i) => db.prepare('INSERT INTO attempt VALUES (?, ?, ?, ?)').run(`${id}${i}`, 't', state, reason));
-      return db;
-    };
-    const open = [mk([['a', 'generating', null]]), mk([['b', 'paused', 'provider_paused'], ['c', 'generating', null]])];
+    const open = [projectDb([['byteplus', 'generating', null]]), projectDb([['byteplus', 'paused', 'provider_paused'], ['byteplus', 'generating', null]])];
     const SENTINEL = 'sk-sentinel-key-do-not-leak-0000';
     const services: Record<string, unknown> = {
       catalog,
       credentials: { list: () => [{ provider: 'byteplus', kind: 'api_key', last4: '0000', status: 'valid', testedAt: 7 }] },
-      projects: { openProjects: undefined, current: (id: string) => (id === 'p1' ? { db: { sqlite: open[0] } } : id === 'p2' ? { db: { sqlite: open[1] } } : undefined) },
+      projects: { current: (id: string) => (id === 'p1' ? { db: { sqlite: open[0]!.sqlite } } : id === 'p2' ? { db: { sqlite: open[1]!.sqlite } } : undefined) },
       appDb: { orm: { select: () => ({ from: () => ({ all: () => [{ id: 'p1' }, { id: 'p2' }, { id: 'p3-closed' }] }) }) } },
     };
     const engine = { get: (k: string) => services[k] };
