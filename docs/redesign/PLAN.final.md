@@ -10,11 +10,13 @@ Goal, in order:
 2. Sync every project doc with the design and the shipped code.
 3. Build the canvas features the design specifies that are not built yet, with the new design.
 4. Build Home generation, variant A only (`REF/home-a-*.html`, `REF/home-spec.html`, `H/design/docs/home-generation.md`).
-5. Polish: light theme, accessibility, motion and performance audit, full regression.
+5. Build first-run setup, variant A (the wizard, `REF/setup-a*.html`, `REF/setup-spec.html`), the Providers page and the Skills page (`REF/providers-*.html`, `REF/skills-list-editor.html`, `H/design/docs/onboarding-setup.md`, `providers-and-skills.md`), slice S6 (Build amendment 6; PROMPT-2 goal 6, SETUP_VARIANT = A).
+6. Polish: light theme, accessibility, motion and performance audit, full regression (slice S7; it was S6 before Build amendment 6).
 
 Out of scope:
 - The Video editor (W7) beyond the static, disabled node.
 - Home variant B (`home-b-*.html`): not built, no task.
+- Setup variant B (`setup-b-checklist.html`, `setup-b-complete.html`): not built, no task (SETUP_VARIANT = A).
 - Everything in §8 Unspecified: left as it behaves today, listed for the owner.
 - Autopilot of any kind (W21, C13).
 
@@ -145,7 +147,7 @@ Exit: all S1 tasks pass; baseline numbers recorded; no change in any existing di
 - IDs: none.
 - Data/IPC: none.
 - Acceptance:
-  - Styles routed in: the reference HTML links `ds/kine/tokens.css` and `ds/kine/components/bundle.css`, while the files are `REF/ds/tokens.css` and `REF/ds/components/bundle.css`. `measure-regions.mjs` opens each page with Playwright and routes every request for `ds/kine/<path>` to `REF/ds/<path>`, and fonts to `REF/ds/fonts/`. It **fails** (exit 1) if any stylesheet request fails or if `getComputedStyle(document.body).backgroundColor` is not the dark `--bg` value read from `REF/ds/tokens.css`, so an unstyled page can never write boxes.
+  - Styles routed in: the reference HTML links `ds/kine/tokens.css` and `ds/kine/components/bundle.css`, and the files are `REF/ds/kine/tokens.css` and `REF/ds/kine/components/bundle.css` (the 2026-11-30 handoff moved them from `REF/ds/`; hotfix HF-ds-path, `e222dc8`, Build amendment 6). `measure-regions.mjs` opens each page with Playwright and routes every request for `ds/kine/<path>` to `REF/ds/kine/<path>` (`DS_DIR`), and fonts to `REF/ds/kine/fonts/`. It **fails** (exit 1) if any stylesheet request fails or if `getComputedStyle(document.body).backgroundColor` is not the dark `--bg` value read from `REF/ds/kine/tokens.css`, so an unstyled page can never write boxes.
   - It writes the bounding boxes of each `k-node--*`, `k-detail`, `k-dialog`, `k-inspector`, `k-tree`, `k-ctoolbar`, `k-minimap`, `k-composer`, `k-hgrid` element (selectors only, no values typed by hand), named by selector plus index, and per region the boxes of every `svg.k-icon` inside it (`*.icons.txt`, used by the Q16 mask rule in §3).
   - `regions.sh` and `crop.mjs` accept optional mask boxes per region; a masked box is filled with the same flat colour in both crops before `diff.mjs` runs. Test (`measure-regions.test.mjs`): a mask changes the diff only inside its box.
   - Known-box check: for `canvas-node-spec`, the first `k-node--sheet` box written by the script equals the box of the same element measured in the static fixture `?fixture=canvas-node-spec` (same selector, ±1 px), asserted in `measure-regions.test.mjs`. This proves the reference was styled when measured.
@@ -908,7 +910,7 @@ Order follows dependencies. Every UI task names its reference and runs the UI ga
 - Parallel: none. If Q3 is still open when S4 ends, the task is reported blocked and S4 closes without it (it blocks no other task).
 
 #### S4-T22 Visual regression script
-- Goal: one command that runs every static and live-seeded diff and region check, so S5 and S6 can prove the canvas did not regress.
+- Goal: one command that runs every static and live-seeded diff and region check, so S5, S6 and S7 can prove the canvas did not regress.
 - Files: `apps/desktop/tests/visual/all.sh` (new), `apps/desktop/package.json` (`visual` script), `apps/desktop/tests/visual/measure-regions.mjs` (the `body` line, below), `apps/desktop/tests/visual/regions.sh` (reads it), `apps/desktop/tests/visual/measure-regions.test.mjs`, `apps/desktop/tests/visual/README.md`.
 - Depends on: S4-T20.
 - Refs: all nine screens.
@@ -1039,12 +1041,24 @@ Backend before UI. Facts about providers other than BytePlus come only from `doc
 - Docs: none.
 - Parallel: none.
 
+#### S5-T09b Status bar: free disk space and running generations (Build amendment 6)
+- Goal: the status bar's right items, which no other row builds (`R/home/HomeScreen.tsx:88` and `R/canvas/ProjectScreen.tsx:156` pass `right: []`; `R/shell/StatusBar.tsx:10-11, :23-26` already renders them). Every reference with a status bar draws them after `k-statusbar__spacer`: "412 GB free" and "2 generations running" on `home-a-history.html`, `home-a-empty.html` and the four Providers and Skills screens; "412 GB free" and "1 generation running" on `canvas-app-view.html`, `scene-review.html`, `scene-approve-confirm.html` and `scene-approved.html`. `app-shell.md` ("Status bar: … disk space, running generations") states them.
+- Files: `S/queries/tracker.ts` (new; `tracker.activity` → `{running: number}`), `S/queries/index.ts` (one `export *` line, §3), `C/queries/tracker-activity.ts` (new; top level) + test, `R/shell/live-status.ts` (`statusRight(freeBytes, running)`), `R/shell/live-status.test.ts`, `R/home/HomeScreen.tsx` and `R/canvas/ProjectScreen.tsx` (pass `right`), `apps/desktop/tests/visual/measure-regions.mjs`, `measure-regions.test.mjs`, `regions/*.livemasks.txt` (regenerated), `apps/desktop/tests/visual/README.md`.
+- Depends on: S5-T09 (`R/shell/live-status.ts`, `C/tracker/*`), S4-T22 (`measure-regions.mjs`). S5-T11a depends on it (`HomeScreen.tsx`, file order).
+- Refs: the ten references above; `R/onboarding/StorageStep.tsx:11-15` (decimal GB formatting, already used for setup).
+- IDs: none new (app shell; G4's status-bar half).
+- Data/IPC: one query. Disk: the existing `storage.freeSpace` on the effective projects root (`C/queries/storage-free-space.ts:16`), formatted "<n> GB free" with the existing decimal-GB formatter; read when the screen mounts and after each `settings.updated` of `projectsRoot` (no polling, as O4). Running: U40 (the definition is not specified); default: the tracker's attempts in `submitting`, `generating` or `downloading` across the open project and the studio library, written "1 generation running" / "<n> generations running" as drawn, and "0 generations running" at zero (no new copy); re-read on each attempt or studio card event the screen already receives.
+- Live gate: the disk item is gated, because the stub answers `storage.freeSpace` from the seed with the reference value (a value of an existing query, not a count). The running item is a count over attempts the seeds do not draw, so it gets a live-only mask of the existing `count` kind (§3 rule 8, Build amendment 5), measured from the reference DOM as the box of `.k-statusbar > :last-child`, one line per screen with a status bar, applied on live runs only; its live string is unit-tested on the seeded data instead. This extends rule 8's `count` list by this one box; rule 8's text is not changed. The task that builds the owner's U40 answer removes the mask and gates it.
+- Acceptance: unit tests: the formatter output for 412 × 10⁹ bytes is "412 GB free"; `running` counts only the three states and both scopes; singular and plural strings; zero. `measure-regions.test.mjs`: the `count` line on `.k-statusbar > :last-child` exists on every screen with a status bar, and its box text is the running string in each reference. The live `k-statusbar` region of `home-a-history`, `canvas-app-view` and the three scene screens is ≤ 2 % with the mask (tab-strip mask, §3, Q19). Standard and UI gates.
+- Docs: `docs/spec/13-ui.md` status bar line (disk and running sources).
+- Parallel: none (shared with S4-T22 and S6-T03 on `measure-regions.mjs`; with S5-T11a on `HomeScreen.tsx`).
+
 S5-T11 is split in three commits (review M7). Each leaves Home usable: the parts not yet mounted keep today's Home components.
 
 #### S5-T11a Home A layout: sidebar projects and the History grid
 - Goal: `HomeScreen` renders the Home A frame: sidebar projects (per the reference: percentage or "Done", film icon, "Import project", New project) and the History header and grid on `studio.history` with the type filter and the separate Favorites toggle (H12). The composer area still mounts today's composer.
 - Files: `R/home/HomeScreen.tsx`, `R/home/ProjectList.tsx` (removed from Home), `R/home/studio/{HomeA,HistoryHeader,HistoryGrid}.tsx` (data props), `R/home/studio/useStudio.ts` (new; history part), `R/fixtures/live/seed.ts` (studio history; `home-a-history` seed), `R/fixtures/live/seed.test.ts`, `R/fixtures/live/LiveFixture.tsx` (renders `HomeScreen` for a Home seed; today it renders only `ProjectScreen`, `LiveFixture.tsx:7,38`), tests; behavior spec H12 moved to the live app (fixture spec kept; §3 e2e-skip rule 1: a fixture spec on `?fixture=home-a-history&source=live`).
-- Depends on: S5-T10.
+- Depends on: S5-T10, S5-T09b (Build amendment 6: `HomeScreen.tsx` file order; the status bar items S5-T11c's full-screen gate needs).
 - Refs: `REF/home-a-history.html`, `H/design/components/{Sidebar,SegmentedControl}.md`.
 - IDs: H12, G6.
 - Data/IPC: none beyond S5-T03.
@@ -1144,42 +1158,282 @@ One task per provider, each its own commit, in this order, each blocked until it
 - Docs: `docs/spec/14-testing.md`.
 - Parallel: S5-T16 to S5-T20.
 
-### S6 Polish
+### S6 Setup, Providers and Skills (Build amendment 6, SETUP_VARIANT = A)
 
-#### S6-T01 Light theme
+Scope (`H/PROMPT-2-canvas-and-home.md` goal 6; `H/design/docs/onboarding-setup.md` O1–O8; `H/design/docs/providers-and-skills.md` PV1–PV7, SK1–SK5; `H/design/docs/behavior-and-motion.md` §5b): the first-run setup wizard A1 to A5 (`REF/setup-a*.html`, `REF/setup-spec.html`), the Providers page (`REF/providers-list.html`, `providers-empty.html`, `providers-add-dialog.html`) and the Skills page (`REF/skills-list-editor.html`), with `REF/providers-skills-spec.html` for row states and the remove-key dialog. Setup variant B (`setup-b-checklist.html`, `setup-b-complete.html`) is not built, like Home B. Classes: `k-steps`, `k-step`, `k-setup` (`--sel`, `--bad`), `k-setup__*`, `k-fact`, `k-model` (new in `H/design/components/bundle.css:319-344`), plus existing `k-field`, `k-input`, `k-badge`, `k-banner`, `k-switch`, `k-dialog`, `k-inspector`, `k-detail`, `k-empty`, `k-seg`. Icons: SCREEN-MAP keys only; `pause` (Pause), `wifioff` (WifiOff) and `skills` (BookOpen) already exist in `R/shell/icons.tsx:11-15`.
+
+What exists today (read for this amendment):
+- **Setup.** A six-step wizard, `R/onboarding/OnboardingScreen.tsx:12-37` (welcome, cli, providers, models, storage, done), in CSS modules and the old `R/ui` primitives (`ProvidersStep.tsx:7`, `Panel`, `Button`, `Badge`), with a Claude Code Skip that turns LLM steps off (`OnboardingScreen.tsx:16-21`, spec 13 §2 step 2) and a BytePlus asset-library section behind the `characters` dev flag (`BytePlusAssetLibrary.tsx:183-186`). It shows while `onboarding.completedAt` is null (`R/store/app-snapshot.ts:8-9`); `onboarding.complete` keeps the first time (`C/commands/app/onboarding-complete.ts:13-14`). `llm.detect` returns the binary `path` (`S/llm.ts:56`). `storage.freeSpace` returns free bytes only (`C/queries/storage-free-space.ts:9-30`); nothing checks that the folder is writable.
+- **Keys.** Encryption happens only in the main process (`apps/desktop/src/main/secret-vault.ts:17-39`, Electron `safeStorage`); the engine stores ciphertext and metadata (`C/app/credentials.ts:22-31`), and the renderer sees `last4` and status only (`S/queries/app.ts:25-31`). `provider.saveKey` saves before any test (`C/commands/provider/save-key.ts:10-12`). `provider.testKey` knows BytePlus only (`C/commands/provider/test-key.ts:17`) and emits `provider.status` `ok|paused` (`:46-56`; `S/events/provider.ts:5-9`). `provider.removeKey` deletes the row only (`C/commands/provider/remove-key.ts:9-12`). Only BytePlus has an adapter (`C/providers/byteplus/`); `MANIFEST_PROVIDERS` is BytePlus, Kling, MiniMax, OpenAI, Google (`S/manifest.ts:76`).
+- **Provider pause.** Spec 09 §2 (`docs/spec/09-offline-errors.md:44`) pauses one provider's new submits on `quota_exhausted`, `auth_invalid`, `permission_denied` with `pause_reason='provider_paused'`, which the `attempt` CHECK already allows (`migrations/project/0000_wide_violations.sql:46`). No code sets it: the tracker pauses globally only (`C/tracker/tracker.module.ts:661-671`).
+- **Models.** `catalog.availability` marks a model usable when its provider has saved, valid keys (`S/queries/catalog.ts:6-11`, `C/queries/catalog-models.ts:13-15`). No per-model switch exists.
+- **Skills.** Not implemented: no `C/skills/`; `skill_version` is left to the spec's B.00 (`C/app/schema.ts:3`); spec 11 defines the format (Agent Skills `SKILL.md` folders, app and project scope, `.history` versions, `applies-to`), and `docs/spec/PLAN.md:364-375` plans it as slice 7. The sidebar already lists Home, Skills, Providers with an `onDestination` callback (`R/shell/Sidebar.tsx:12, :23-27`), which nothing routes yet (`R/store/types.ts:3`, `Screen` = onboarding, home, project).
+
+Rules for this slice (on top of §3):
+1. **No provider fact is invented.** The Providers list and the setup provider rows show every provider with a registered adapter and a sourced key test ("The list shows every provider Kine supports", `REF/providers-skills-spec.html`). Today that is BytePlus. Kling, MiniMax, OpenAI and Google appear only when S5-T17 to S5-T20 land with their fact files; Higgsfield has no adapter, spec row or research and is not listed (Q24). Live fixtures draw the reference rows from seed data, so the visual gates do not wait for adapters; behavior with real adapters does.
+2. **Keys never reach the renderer** beyond the paste field: the key travels only in a command payload, as `provider.saveKey` does today (Q-1-28), is encrypted only through the main-process vault, and every result, event, query and log carries `last4` and status only. Each key row's unit tests assert this.
+3. **Nothing generates automatically.** Setup, Providers and Skills submit no generation; Resume re-tests the key and releases jobs the user already submitted (PV4), nothing else.
+4. **Data and IPC.** No SQL migration is needed in S6: new state is app `settings` rows (key-value, zod defaults, `C/app/settings.ts:21-35`), files under the skills folder, and the existing `provider_paused` reason. Each new setting key gets a schema test that an absent row parses to its default.
+5. **Fixtures (amends §3 e2e-skip rule 1 for S6 only).** S6 screens get their own fixture modules so that S6 rows do not share `R/fixtures/live/seed.ts`, `seed.test.ts`, `LiveFixture.tsx` or `R/fixtures/index.ts` with open S2–S5 rows: static views in `R/fixtures/s6/<screen>.tsx` registered in `R/fixtures/s6/index.ts`; live seeds in `R/fixtures/s6/seed.ts` (validated by `R/fixtures/s6/seed.test.ts` with the app-snapshot, `provider.list`, `skill.list` and `llm.detect` result schemas); a live root `R/fixtures/s6/S6LiveFixture.tsx` and a stub `R/fixtures/s6/stub.ts` that wraps `createStubPort` (`R/fixtures/live/stub-client.ts`) and answers the S6 queries and commands from the seed. S6-T01 adds the only shared lines: one spread of `S6_FIXTURES` in `R/fixtures/index.ts` and one branch in `R/fixtures/FixtureRoot.tsx` that sends `setup-*`, `providers-*`, `skills-*` live runs to `S6LiveFixture`. Seeds hold only what the reference draws (the sidebar projects are imported read-only from the `home-a-history` seed once S5-T11a has it; before that S6 screens with a sidebar record the sidebar region).
+6. **Placeholders.** "Spend and counts in the mockups are placeholders" (`providers-and-skills.md`, Unspecified). The seed answers the stub's queries with the reference values (spend `$42.10`, "3 jobs are waiting", "1 generation", `412 GB free`, `/Users/hassan/Kine`, `/usr/local/bin/claude`, "Seedance 2.5", "Seedream 4.0"), so no mask is needed; real values come only from the engine. The status bar's right items are built by S5-T09b: on S6 screens the disk item is gated (the seed answers `storage.freeSpace` with 412 GB) and the running item carries S5-T09b's live-only `count` mask (U40). S6-T03 measures that mask box for the S6 screens; if S6-T03 runs before S5-T09b, S5-T09b regenerates the S6 `livemasks.txt` files too.
+7. **Tab strip.** `providers-list`, `providers-empty`, `providers-add-dialog` and `skills-list-editor` draw the first tab with the destination's name ("Providers", "Skills") and two project tabs. The live first tab shows the destination label (built in S6-T13); the project tabs use the measured tab-strip mask (§3, Q19). The setup screens have no tabs (O1).
+8. **Questions.** Skills rows S6-T07, S6-T15, S6-T16, S6-T17 and S6-T09 need the owner's answers to Q20–Q21 (recorded by S6-T02); until then they are **BLOCKED** and nothing else waits on them.
+
+Order. S6 follows S5 in the plan, and the slice verifier runs after S5's. Rows that need S5 or S4: S6-T05 (S5-T09 connectivity and tracker, S4-T10 submitter), S6-T06 (S5-T01 catalog), S6-T09 (S4-T03, S4-T04, S5-T05), S6-T13 to S6-T19 (S5-T15: Home screen and sidebar wiring), S6-T19 (S4-T22). **May run early**, in parallel with S2–S5 rows on disjoint files (checked against every open row's Files in this plan; barrel lines follow §3's merge-order rule): S6-T01, S6-T02, S6-T03, S6-T04, S6-T07 (after Q20–Q21), S6-T08, S6-T10, S6-T11, S6-T12. Not early, with the overlap named in each row: S6-T03 edits `apps/desktop/tests/visual/measure-regions.mjs` and `regions/*`, which S2-T10f (amendment 5), S4-T22 and S5-T09b also edit, so it runs after S2-T10f merges and never beside S4-T22 or S5-T09b. Real-provider behavior beyond BytePlus depends on S5-T17 to S5-T20 (research-gated) in every row that lists providers.
+
+Exit: every S6 row verified (Q20–Q21-blocked rows reported blocked if still open); slice verifier runs every static and live-seeded diff of the eleven variant-A screens, both lints, the headless replacements named in the S6 verification files, the S6 unit tests, and `pnpm visual` with the new screens (S6-T19). e2e and app-launching specs are not run (owner rule: e2e skipped); fixture behavior specs follow the session rules in force.
+
+#### S6-T01 S6 fixture modules and routing
+- Goal: give S6 screens their own static and live fixture modules (rule 5), so the setup rows can start before S5 ends.
+- Files: `R/fixtures/s6/index.ts` (new), `R/fixtures/s6/seed.ts` (new), `R/fixtures/s6/seed.test.ts` (new), `R/fixtures/s6/stub.ts` (new) + `stub.test.ts` (new), `R/fixtures/s6/S6LiveFixture.tsx` (new), `R/fixtures/index.ts` (one spread line), `R/fixtures/FixtureRoot.tsx` (one branch), `apps/desktop/tests/visual/README.md` (S6 fixtures paragraph).
+- Depends on: none.
+- Refs: §3 rule 1, `R/fixtures/live/stub-client.ts`, `R/fixtures/FixtureRoot.tsx:15-23`.
+- IDs: none (harness).
+- Data/IPC: none (dev and test builds only, gated like `FixtureRoot`, `R/App.tsx:12`).
+- Acceptance: unit tests: the stub answers a seeded query, records commands, and answers an unseeded type with `undefined` as `answerQuery` does; `?fixture=<unknown s6 name>` lists the S6 names; the existing fixtures and their diff numbers are unchanged; the release build holds no S6 fixture chunk (`bash scripts/guard.sh`). Standard gates.
+- Docs: `apps/desktop/tests/visual/README.md`.
+- Parallel: any S2–S5 row (no open row lists `R/fixtures/index.ts` or `FixtureRoot.tsx`); S6-T02, S6-T04.
+
+#### S6-T02 Spec change for setup, Providers and Skills (docs and decision log)
+- Goal: before code depends on them, record the conflicts between the 2026-11-30 handoff and the spec through `kine-spec-change` mechanics (owner instruction = PROMPT-2 goal 6, as S2-T01 did), and record the owner's answers to Q20–Q27.
+- Files: `docs/spec/README.md` (new DL rows), `docs/spec/11-skills.md`, `docs/spec/09-offline-errors.md` §2 banner row only (`:66`), `docs/redesign/LEDGER.md` is the orchestrator's (not edited here). `docs/spec/13-ui.md` is **not** edited here (many open S2/S4 rows edit it); its §1 to §3 setup, Providers and Skills text changes in S6-T10, S6-T13 and S6-T15.
+- Depends on: none; merges after S3-T05 (which edits `docs/spec/README.md` cross-links).
+- Refs: the conflict list in Build amendment 6 (C-1 to C-6).
+- IDs: O1–O8, PV1–PV7, SK1–SK5 (spec alignment).
+- Data/IPC: none.
+- Acceptance: one DL row per conflict C-1 to C-6 states the handoff ruling and supersedes the spec text it replaces; Q20–Q21 answers (or "open, default X") written into `11-skills.md`; grep list in the commit body shows the superseded statements are marked. Standard gates (docs only).
+- Docs: as listed.
+- Parallel: any S2–S5 row except S3-T05 (merge order above); S6-T01, S6-T04.
+
+#### S6-T03 Region files for the eleven variant-A setup, Providers and Skills screens
+- Goal: measured region and part boxes for the new references, so each UI row has a stable gate.
+- Files: `apps/desktop/tests/visual/measure-regions.mjs` (`SCREENS` gains `setup-a1-welcome`, `setup-a2-claude-code`, `setup-a4-storage`, `setup-a5-ready`, `providers-list`, `providers-empty`, `providers-add-dialog`, `skills-list-editor` at 1440×900, `setup-a3-providers` at 1440×1080, `setup-spec` at 1480×1500, `providers-skills-spec` at 1480×1780, per `H/design/SCREEN-MAP.md`; region selectors gain `k-steps`, `k-fact`, `k-sidebar`, `k-banner`, `k-statusbar`, `k-empty`; part selectors `setup-row` = `.k-setup`, `step` = `.k-step`, `model-row` = `.k-model`, `section` = `.k-inspector .k-section, .k-detail .k-section`), `apps/desktop/tests/visual/measure-regions.test.mjs`, `apps/desktop/tests/visual/regions/<11 screens>.txt`, `.icons.txt`, and `.masks.txt` for the four screens with a tab strip (rule 7), `apps/desktop/tests/visual/README.md`.
+- Depends on: S2-T10f (same files; §3 rule 8 tooling). Not parallel with S4-T22 or S5-T09b (same files).
+- Refs: the eleven reference HTML files (`REF/ds/kine/*` routing, hotfix `e222dc8`).
+- IDs: none.
+- Data/IPC: none.
+- Acceptance: the script writes the files from the reference DOM (never typed); test: the `setup-a3-providers` `.k-setup` part count equals the number of `.k-setup` elements in its HTML (3 provider rows), and the four tab-strip masks are the union of the project tabs after the first, as S2-T10b defines. Existing region files are byte-identical after a full re-run. Static region percents of the new screens are recorded in `docs/redesign/baseline.md` (S6 section). Standard gates.
+- Docs: README (new screens, parts).
+- Parallel: S6-T01, S6-T02, S6-T04, and any S2–S5 row that does not edit `apps/desktop/tests/visual/*`.
+
+#### S6-T04 Provider list query, key test registry, Test and save
+- Goal: the engine side of PV1, PV3, PV7, O5: one query that lists every supported provider with its state, and one command that tests a pasted key **before** saving it ("Kine tests it before saving", `REF/providers-add-dialog.html`; "tested only when the user presses Test key", O5).
+- Files: `S/queries/provider.ts` (new; `provider.list` → per provider `{id, name, modelSummary, state: 'connected'|'paused'|'rejected'|'not_connected', reason, last4, testedAt, waitingJobs, running, spend}`), `S/queries/index.ts` (one `export *` line), `S/commands/provider.ts` (`provider.testAndSave {provider, value}` → `{status, last4, testedAt}`), `C/providers/key-test.ts` (new; provider id → key test; BytePlus registered from `C/providers/byteplus/client.ts` `testKey`), `C/providers/state.ts` (new; pure PV1 mapping) + tests, `C/queries/provider-list.ts` (new; top level, §3), `C/commands/provider/test-and-save.ts` (new), `C/commands/provider/test-key.ts` (uses the registry instead of the BytePlus check at `:17`), tests.
+- Depends on: S6-T02 (DL rows for C-2, C-4).
+- Refs: `REF/providers-list.html`, `REF/providers-skills-spec.html` row states, `REF/setup-a3-providers.html`.
+- IDs: PV1, PV3, PV7, O5, G9.
+- Data/IPC: new query and command (above). `provider.list` lists providers with a registered key test (rule 1); `modelSummary` from manifest `displayName`s; `name` from one display table in core (`C/providers/key-test.ts`, replacing the renderer copy at `R/shell/live-status.ts:5` in S6-T13); `waitingJobs` and `running` from the tracker (`stats().slotsInUse`, `C/tracker/tracker.module.ts:672-678`, and attempts with `pause_reason='provider_paused'`, 0 until S6-T05); `spend` is `null` unless an adapter reports it (no adapter does; PV5, rule 1). PV1 mapping (A-19): `valid` → connected; `quota` → paused; `invalid` → rejected; no key or `untested` → not connected. `provider.testAndSave` tests the candidate key in memory through the registry and saves it through the vault only when the result is `valid` or `quota`; `invalid` saves nothing and refuses with a G9 message that names the provider and the next step (copy from the reference: "Key rejected by <Provider>. Paste it again."). `saveKey`, `testKey`, `removeKey` keep their contracts.
+- Acceptance: TDD unit tests: the mapping for every credential status; a rejected candidate key is not stored and the existing key is kept; a valid one replaces the old key and resets nothing else; no result, event or thrown error contains the key (asserted on a sentinel key string); an unknown provider is refused; `provider.list` excludes providers with no registered key test and lists BytePlus with its manifests' names. Standard gates.
+- Docs: `docs/spec/03-api-contract.md` provider rows, `docs/spec/05-provider-layer.md` (key test registry).
+- Parallel: any S2–S5 row (no open row lists these core files); `S/queries/index.ts` barrel line merges after S5-T03 if both are open (§3). S6-T01, S6-T02, S6-T03, S6-T07, S6-T08, S6-T10.
+
+#### S6-T05 One provider pauses; Resume re-tests; offline pauses key tests
+- Goal: PV4, PV6, O6 in the engine, per spec 09 §2: `quota_exhausted`, `auth_invalid` or `permission_denied` on a submit or poll pauses that provider's new submits only (`pause_reason='provider_paused'`), unsent jobs stay waiting, polls and downloads of running jobs continue, and `provider.status` names the provider. `provider.resume {provider}` re-tests the saved key and, when valid, releases that provider's waiting attempts to the scheduler (they were submitted by the user before; nothing new is queued). While offline (S5-T09), key tests do not run: `testKey`, `testAndSave` and `resume` return `{paused: 'offline'}` and change no stored status (PV6, O6: "Never a failure").
+- Files: `C/tracker/tracker.module.ts`, `C/tracker/submitter.ts`, `C/providers/pause.ts` (new; per-provider pause set, persisted through the credential status) + test, `C/commands/provider/resume.ts` (new), `C/commands/provider/test-key.ts`, `C/commands/provider/test-and-save.ts`, `S/commands/provider.ts` (`provider.resume`; `paused` result variant), tests.
+- Depends on: S6-T04, S5-T09 (connectivity state; `C/tracker/*`), S4-T10 (`C/tracker/submitter.ts`).
+- Refs: `REF/providers-list.html` (Kling paused row and banner), `docs/spec/09-offline-errors.md:44, :82-83`.
+- IDs: PV4, PV6, O6, G4.
+- Data/IPC: one command, one result variant; `provider.status` keeps its shape (`S/events/provider.ts:5-9`); no migration (`provider_paused` exists in the CHECK).
+- Acceptance: TDD core tests with a fake provider and clock: a quota error pauses only that provider (another provider's attempt still submits); its waiting attempts stay `waiting`/`paused` with `provider_paused` and are not failed; Resume with a valid key releases them in script order and creates no new attempt; Resume with an invalid key keeps the pause; offline makes every key test return `paused: 'offline'` with the stored status unchanged; restart (close and reopen) keeps the pause. Standard gates.
+- Docs: `docs/spec/07-generation-tracker.md` (per-provider pause), `docs/spec/09-offline-errors.md` (implemented note).
+- Parallel: none (tracker files).
+
+#### S6-T06 Model switches
+- Goal: PV2: "Only models from connected providers appear in model menus. Turning a model off hides it from the menus" (S, A).
+- Files: `S/settings.ts` (`models.disabled: string[]`, default `[]`), `S/queries/catalog.ts` (availability gains `enabled`), `C/catalog.ts` (`availability` at `:65` reads the setting), `C/queries/catalog-models.ts`, `R/home/studio/logic.ts` (menu filters `available && enabled`), tests.
+- Depends on: S5-T01 (same catalog files), S6-T07 (`S/settings.ts`, file order) or, if S6-T07 is blocked, S6-T04.
+- Refs: `REF/providers-list.html` Models section, `REF/providers-skills-spec.html`.
+- IDs: PV2, H3.
+- Data/IPC: one settings key (no migration, rule 4); `catalog.models` result field.
+- Acceptance: unit tests: a disabled model is absent from the Home model menu and the sheet panel model list, a model of a provider without a valid key is absent, re-enabling restores it, an absent settings row parses to `[]`; H3 menu tests still pass. Standard gates.
+- Docs: `docs/spec/16-studio.md` §3.2 model menu line, `docs/spec/06-model-manifests.md` (switch is a setting, not a manifest field).
+- Parallel: none.
+
+#### S6-T07 Skill store (BLOCKED on Q20–Q21)
+- Goal: the engine side of SK2, SK3: list, read, create, save, duplicate, delete and enable skills, in the spec 11 format (the handoff leaves the format Unspecified, so spec 11 §1–§2 applies under the source order: `SKILL.md` folders; app scope only, because no reference draws a scope choice), `<userData>/skills/<name>/`, validated by the spec 11 §4 rules; "Used for" stored as `metadata.kine-used-for` (Q21 proposal) with `prompt-rewrite` and `sheet-prompts`; enable state in the app setting `skills.disabled: string[]`; each save copies the previous file to `.history/v{nnnn}-{sha8}.md` per spec 11 §3; the `skill_version` index (an app migration) and `skill_use` provenance follow the owner's Q20 answer (proposal: deferred to the spec's B.00 and 7.04), not built). Built-in skills (Q22) are read from `apps/desktop/resources/skills/` (read-only) and can be duplicated into app scope; with no owner text, none ship.
+- Files: `C/skills/store.ts`, `C/skills/validate.ts`, `C/skills/builtin.ts` (all new) + tests, `C/commands/skill/{save,duplicate,delete,set-enabled}.ts` (new, found by glob), `C/queries/skill-list.ts` (new; top level), `S/commands/skill.ts`, `S/queries/skill.ts` (new), `S/commands/index.ts`, `S/queries/index.ts` (one `export *` line each), `S/settings.ts` (`skills.disabled`), tests.
+- Depends on: S6-T02 with Q20–Q21 answered.
+- Refs: `REF/skills-list-editor.html`, `REF/providers-skills-spec.html`, `docs/spec/11-skills.md` §1–§4.
+- IDs: SK2, SK3, SK4 (engine part).
+- Data/IPC: four commands, one query (`skill.list` → `{name, description, usedFor[], builtIn, enabled, instructions}`), one settings key; files under `<userData>/skills/`. Delete moves the folder to the OS trash through the existing host (`shell.trashItem`, spec 11 §3) after the renderer's confirmation; a built-in cannot be saved or deleted (refused).
+- Acceptance: TDD unit tests on temp dirs: validation codes of spec 11 §4; save writes `SKILL.md` and a `.history` copy; duplicate of a built-in creates an editable copy with a free name; delete and save of a built-in are refused; set-enabled applies at once and `skill.list` reflects it; absent `skills.disabled` parses to `[]`. Standard gates.
+- Docs: `docs/spec/11-skills.md` (as answered), `docs/spec/03-api-contract.md` skill rows.
+- Parallel: any S2–S5 row; barrel lines merge after S4-T05, S4-T09, S4-T10, S5-T03 where open (§3). Not with S6-T06 (`S/settings.ts`).
+
+#### S6-T08 Folder check for setup storage
+- Goal: O2 "a writable project folder": the storage check reports free space and whether Kine can write there.
+- Files: `S/queries/storage.ts` (`storage.freeSpace` result gains `writable: boolean`), `C/queries/storage-free-space.ts` (probe: create and remove a temp file in the folder, or its nearest existing parent, `:18-30`), tests.
+- Depends on: none.
+- Refs: `REF/setup-a4-storage.html`, `REF/setup-a5-ready.html`.
+- IDs: O2 (storage), O4.
+- Data/IPC: one result field (additive).
+- Acceptance: unit tests: writable temp folder → true; read-only folder → false; missing folder under a writable parent → true, nothing left behind. Standard gates.
+- Docs: `docs/spec/10-storage-media.md` disk check line.
+- Parallel: any S2–S5 row; S6-T01, S6-T04, S6-T07.
+
+#### S6-T09 Skills in Rewrite with Claude and Sheet prompts (BLOCKED on Q20–Q21)
+- Goal: SK1, SK3: enabled skills whose Used for includes Prompt rewrite go to the `studio.refinePrompt` step; those with Sheet prompts go to `sheet.writePrompt`; a disabled skill is in neither and disappears from the sheet panel's read-only Skills row (the only skill list a picker would show; pickers are U16). Several skills apply in folder-name order (A-20; Unspecified in the handoff).
+- Files: `C/skills/resolve.ts` (new) + test, `C/llm/steps/studio-refine-prompt.ts`, `C/llm/steps/sheet-write-prompt.ts`, `R/sheets/GenerateSheetPanel.tsx` (Skills row), tests, fake-claude fixtures.
+- Depends on: S6-T07, S4-T04, S5-T05.
+- Refs: `REF/canvas-node-spec.html` Skills row, `docs/spec/11-skills.md` §5 (system-prompt append, `## Skill: <name>`).
+- IDs: SK1, SK3, W12, H8.
+- Data/IPC: step inputs gain the resolved skill bodies.
+- Acceptance: unit tests with fake claude: the step input carries exactly the enabled skills of its scope, in order; disabling one removes it; no skill → step input unchanged from today. Static and live canvas-node-spec sheet-panel regions stay ≤ 2 %. Standard and UI gates.
+- Docs: `docs/spec/08-llm-backends.md` step table (skills input).
+- Parallel: none.
+
+#### S6-T10 Setup frame, Welcome, stepper, Skip for now
+- Goal: O1, O3 (first part), O7, O8: the setup renders in a full window with the title bar and no tabs (`REF/setup-a1-welcome.html`): Welcome with the three `k-fact` cards (what stays on this computer, what goes to providers, what goes to Anthropic, copy exactly as drawn), Get started, Skip for now, "Setup takes about two minutes."; from step 1 on, the left panel "Set up Kine" with the `k-steps` stepper (Claude Code, Providers, Storage, Ready; current, done) and "You can leave and finish later in Settings, under Setup checklist." Back keeps entered values (state lifted into the screen); step changes are instant (O7, M rules). Skip for now goes Home without completing setup (`closeProject()`, as `OnboardingScreen.tsx:26`); the banner is S6-T14. The Models and Done steps are removed (C-1): `ModelsStep.tsx` and its tests go, replaced in the same commit by tests that the flow is Welcome → Claude Code → Providers → Storage → Ready; stored `settings.defaults` are kept untouched.
+- Files: `R/onboarding/OnboardingScreen.tsx`, `R/onboarding/SetupFrame.tsx` (new; view with data props), `R/onboarding/WelcomeStep.tsx`, `R/onboarding/ModelsStep.tsx` (delete), `R/onboarding/steps.test.tsx`, `R/onboarding/OnboardingScreen.module.css` and `WizardSteps.module.css` (removed if unused), `R/shell/TitleBar.tsx` (a no-tabs mode, if it has none), `R/fixtures/s6/setup-a1-welcome.tsx` (new), `R/fixtures/s6/{index,seed,seed.test}.ts`, tests; behavior specs `O1-setup-full-window.spec.ts`, `O7-back-keeps-values.spec.ts`, `O8-welcome-data-statement.spec.ts` (fixture specs, §3 e2e-skip rule 1).
+- Depends on: S6-T01, S6-T02.
+- Refs: `REF/setup-a1-welcome.html`, `REF/setup-spec.html` stepper, `REF/setup-a2-claude-code.html` left panel.
+- IDs: O1, O3, O7, O8, M8.
+- Data/IPC: none.
+- Acceptance: static and live `setup-a1-welcome` full screen ≤ 2 %; `setup-spec` stepper region ≤ 2 %; unit tests: first launch shows setup (`screenFor`), Skip for now leaves `onboarding.completedAt` null and shows Home, Back after typing a key draft keeps it, no transition class on step change. Standard and UI gates.
+- Docs: `docs/spec/13-ui.md` §1 flowchart and §2 table (wizard per handoff, C-1).
+- Parallel: any S2–S5 row (no open row lists `R/onboarding/*`, `R/shell/TitleBar.tsx` or `R/fixtures/s6/*`); S6-T04, S6-T07, S6-T08.
+
+#### S6-T11 Setup step: Claude Code
+- Goal: O2 (Claude Code part), O4: `REF/setup-a2-claude-code.html`: "Connect Claude Code", two `k-setup` rows (installed: "Found at <path>" with the Found badge; signed in or not: "Open a terminal, run claude and sign in. Kine does not see your login." with Check again), the warning banner "Claude Code is required. Kine uses it to draft ideas, scripts, scenes and shots.", Back, the reason "Sign in to continue" beside a disabled Continue. `llm.detect` runs when the step opens and on Check again only (no polling, no auto-advance, A-21). Not installed and outdated use today's `CliStep` strings in a Fail row (U36).
+- Files: `R/onboarding/CliStep.tsx`, `R/onboarding/CliStep.test.tsx`, `R/onboarding/SetupRow.tsx` (new; shared `k-setup` row view: Checking, Pass, Fail, Needed, Paused, always a word plus an icon), `R/fixtures/s6/setup-a2-claude-code.tsx` (new), `R/fixtures/s6/{index,seed,seed.test}.ts`, tests; behavior specs `O2-continue-needs-checks.spec.ts`, `O4-checks-on-open-only.spec.ts`.
+- Depends on: S6-T10.
+- Refs: `REF/setup-a2-claude-code.html`, `REF/setup-spec.html` row states.
+- IDs: O2, O4, G9.
+- Data/IPC: none (`llm.detect`, `S/llm.ts:52-68`).
+- Acceptance: static and live `setup-a2-claude-code` full screen ≤ 2 %; `setup-spec` row-state regions ≤ 2 %; unit tests: one `llm.detect` on open, one per Check again, none on a timer (fake clock), Continue disabled with the reason until installed and signed in. Standard and UI gates.
+- Docs: none beyond S6-T10.
+- Parallel: S6-T04, S6-T07, S6-T08, any S2–S5 row.
+
+#### S6-T12 Setup steps: Providers, Storage, Ready
+- Goal: O2, O4, O5 and the A3 to A5 screens. Providers (`REF/setup-a3-providers.html`): one `k-setup` row per provider from `provider.list` (rule 1), key field masked to the last four ("••••••••••••a91f"), Test key / Replace, "Ends in a91f. Tested just now." or the provider-named failure, `k-setup--bad` for a rejected key, "1 of 3 connected" beside Continue; Test key calls `provider.testAndSave`, so a key is tested only on press (O5). Storage (`REF/setup-a4-storage.html`): folder path, Change folder (existing `app.pickDirectory`), "<n> GB free on this drive", writable check (S6-T08) on open and after Change folder. Ready (`REF/setup-a5-ready.html`): the three summary rows, Back, Add a provider (goes to the Providers step, A-22), Open Kine (`onboarding.complete`, then Home), disabled with its reason until O2 holds. The BytePlus asset-library section stays under the BytePlus row behind its dev flag, as today (U35).
+- Files: `R/onboarding/ProvidersStep.tsx`, `R/onboarding/StorageStep.tsx`, `R/onboarding/DoneStep.tsx` (becomes Ready; the create-project action goes, C-1), `R/onboarding/OnboardingScreen.tsx`, `R/onboarding/steps.test.tsx`, `R/fixtures/s6/setup-a3-providers.tsx`, `setup-a4-storage.tsx`, `setup-a5-ready.tsx` (new), `R/fixtures/s6/{index,seed,seed.test}.ts`, tests; behavior spec `O5-key-masked-tested-on-press.spec.ts`.
+- Depends on: S6-T11, S6-T04, S6-T08.
+- Refs: `REF/setup-a3-providers.html`, `REF/setup-a4-storage.html`, `REF/setup-a5-ready.html`, `REF/setup-spec.html` key-field states.
+- IDs: O2, O4, O5, G9.
+- Data/IPC: none beyond S6-T04 and S6-T08.
+- Acceptance: static and live full screens of the three references ≤ 2 %; `setup-spec` key-field regions ≤ 2 %; unit tests: no key test until Test key is pressed; the field never holds more than the last four of a saved key; Continue on Providers needs one `connected` provider; Open Kine calls `onboarding.complete` once and is disabled with its reason while a check fails. The offline Paused row is S6-T14. Standard and UI gates.
+- Docs: `docs/spec/13-ui.md` §2 (steps 3 to 5 per handoff).
+- Parallel: S6-T07, any S2–S5 row.
+
+#### S6-T13 Providers and Skills routes; Providers list and empty state
+- Goal: PV1: the Providers page opens from the sidebar in the app shell (`REF/providers-list.html`, `REF/providers-empty.html`): heading, "Bring your own keys. Kine lists only the models from providers you connect.", Add provider, one `k-setup` row per provider with Connected ("Key works"), Paused (reason and Resume), Rejected (provider-named reason) or Not connected ("No key", Add key), always a word and an icon; the selected row `k-setup--sel`; the empty state ("No providers yet", copy as drawn, "Available: <names from provider.list>"). The first tab shows the destination label (rule 7). Skills gets its route here and its page in S6-T15. The status bar's provider labels read `provider.list` names.
+- Files: `R/store/types.ts` (`Screen` adds `providers`, `skills`), `R/store/index.ts` (`openDestination`), `R/App.tsx`, `R/home/HomeScreen.tsx` (sidebar `onDestination`), `R/providers/ProvidersScreen.tsx`, `R/providers/ProviderList.tsx` (new), `R/shell/live-status.ts` (names from the query; drops the table at `:5`), `R/fixtures/s6/providers-list.tsx`, `providers-empty.tsx` (new), `R/fixtures/s6/{index,seed,seed.test}.ts`, tests; behavior spec `PV1-provider-row-states.spec.ts`.
+- Depends on: S6-T04, S5-T15 (`HomeScreen.tsx`), S6-T12 (fixture files order).
+- Refs: `REF/providers-list.html`, `REF/providers-empty.html`, `REF/providers-skills-spec.html` row states.
+- IDs: PV1, G6 (first tab label), G9.
+- Data/IPC: none beyond S6-T04.
+- Acceptance: live `providers-empty` full screen ≤ 2 % (tab-strip mask; status bar running item masked, rule 6); `providers-list` list region and `providers-skills-spec` row-state regions ≤ 2 %; unit tests: each PV1 state renders its word and icon; Home's first tab is labelled Home, Providers' is labelled Providers, neither closable. Standard and UI gates.
+- Docs: `docs/spec/13-ui.md` §3 (Providers and Skills pages from the sidebar, C-4).
+- Parallel: none.
+
+#### S6-T14 Provider detail panel, remove-key dialog, pause banner, offline rows
+- Goal: PV2 (UI), PV3, PV4 (UI), PV5, PV6, O3 (banner), O6 (UI). Detail panel (`REF/providers-list.html`): provider name and state, Key (masked), Last tested, Test key, Replace (paste, then `provider.testAndSave`), Remove key (danger) with the dialog of `REF/providers-skills-spec.html` ("Remove <Provider> key?", the models that will disappear, "History stays. You can add the key again any time.", Cancel, Remove key); Models with one `k-model` row and `k-switch` per model (`models.disabled`, S6-T06) and "Turned-off models are hidden from the model menus."; Usage: Running now, This month only when `spend` is not null, and "Spend is shown only when the provider reports it." App-wide banner (one at a time, `pickBanner`, `R/shell/Banner.tsx:15-19`) "<Provider> is paused: <reason>. <n> jobs are waiting." with Resume (`provider.resume`) on Home, project and Providers screens; offline key tests show "Paused" on the provider row and the setup row, never a failure. After Skip for now, the warning banner "Setup is not finished. Finish setup" (from `REF/setup-spec.html`) shows on Home and reopens setup.
+- Files: `R/providers/ProviderDetail.tsx`, `R/providers/RemoveKeyDialog.tsx` (new), `R/providers/ProvidersScreen.tsx`, `R/shell/live-status.ts` (banner builders), `R/home/HomeScreen.tsx`, `R/canvas/ProjectScreen.tsx` (banner list), `R/store/index.ts` (`skipSetup`, `reopenSetup`, session flag), `R/onboarding/ProvidersStep.tsx` (Paused row), `R/fixtures/s6/*`, tests; behavior specs `PV3-remove-key-confirms.spec.ts`, `PV4-pause-banner-resume.spec.ts`, `PV5-spend-only-reported.spec.ts`, `PV6-offline-paused-row.spec.ts`, `O3-skip-banner.spec.ts`, `O6-offline-key-test-paused.spec.ts`, `PV2-model-switch.spec.ts`.
+- Depends on: S6-T13, S6-T05, S6-T06.
+- Refs: `REF/providers-list.html`, `REF/providers-skills-spec.html` (remove-key dialog), `REF/setup-spec.html` (Skip banner copy).
+- IDs: PV2, PV3, PV4, PV5, PV6, O3, O6, G4, G9, M8.
+- Data/IPC: none beyond S6-T04 to S6-T06.
+- Acceptance: live `providers-list` full screen ≤ 2 % (tab-strip mask; status bar running item masked, rule 6); remove-key dialog region ≤ 2 %; unit tests: Remove key sends nothing before confirm; Resume calls `provider.resume` once; This month hidden when `spend` is null; offline shows Paused and no failure copy; one banner at a time with the provider banner below offline (spec 13 §3 priorities, `Banner.tsx:6`); Skip banner only after Skip and gone after Open Kine. Standard and UI gates.
+- Docs: `docs/spec/09-offline-errors.md:66` banner copy per reference (C-5), `docs/spec/13-ui.md` banners.
+- Parallel: none.
+
+#### S6-T15 Skills page: list, filter, enable switch (BLOCKED on Q20–Q21)
+- Goal: SK2 (list part), SK3: `REF/skills-list-editor.html` list: heading and "Reusable instructions Claude follows when it rewrites prompts and writes sheet prompts.", Import and New skill, the `k-seg` filter All / Built-in / Yours, one `k-setup` row per skill (name, description, Used for badge, Built-in or Yours badge, `k-switch`), selected row `k-setup--sel`. The switch applies at once (`skill.setEnabled`).
+- Files: `R/skills/SkillsScreen.tsx`, `R/skills/SkillList.tsx` (new), `R/App.tsx`, `R/fixtures/s6/skills-list-editor.tsx` (new), `R/fixtures/s6/{index,seed,seed.test}.ts`, tests; behavior specs `SK2-builtin-read-only.spec.ts` (list part), `SK3-enable-applies-at-once.spec.ts`.
+- Depends on: S6-T07, S6-T13.
+- Refs: `REF/skills-list-editor.html`, `REF/providers-skills-spec.html` skill row states.
+- IDs: SK2, SK3, SK1 (page copy).
+- Data/IPC: none beyond S6-T07.
+- Acceptance: live `skills-list-editor` list region and the skill-row regions of `providers-skills-spec` ≤ 2 %; unit tests: filters, switch sends one command and the row updates without Save. Standard and UI gates.
+- Docs: `docs/spec/13-ui.md` §3 Skills page, `docs/spec/11-skills.md` §4 (manager is a sidebar page).
+- Parallel: none.
+
+#### S6-T16 Skill editor: edit, Save skill, Cancel, Delete, Duplicate, New skill (BLOCKED on Q20–Q21)
+- Goal: SK2, SK4: the editor panel ("Edit skill", Yours badge, Name, Description, Used for, Instructions, Delete, Cancel, Save skill). Save skill is explicit; Cancel discards; Delete asks for confirmation (dialog copy is not drawn: built from the reference's words, A-23); built-ins open read-only with Duplicate.
+- Files: `R/skills/SkillEditor.tsx` (new), `R/skills/SkillsScreen.tsx`, `R/fixtures/s6/*`, tests; behavior spec `SK4-explicit-save.spec.ts`, SK2 extended (edit part).
+- Depends on: S6-T15.
+- Refs: `REF/skills-list-editor.html` editor.
+- IDs: SK2, SK4, G1.
+- Data/IPC: none beyond S6-T07.
+- Acceptance: live `skills-list-editor` full screen ≤ 2 % (tab-strip mask; status bar running item masked, rule 6); unit tests: no command before Save skill; Cancel restores the saved values; Delete sends nothing before confirm; a built-in shows no Save or Delete and Duplicate creates a Yours copy. Standard and UI gates.
+- Docs: none beyond S6-T15.
+- Parallel: none.
+
+#### S6-T17 Import a skill (BLOCKED on Q20–Q21 through S6-T16)
+- Goal: SK5: Import adds skills from a file the user picks (Q23 is settled by the source order: SK5 says "a file", and spec 11 §4 gives the file format, a `.zip` with its zip-slip, size, count, symlink and text-only checks; the folder import is not built. The zip library is chosen through `kine-external-facts` before the row starts. The file comes from the host file picker `dialog.openFile`, `S/host-rpc.ts:52`, is validated by spec 11 §4 and copied into app scope; a name clash is refused with `name_taken`).
+- Files: `C/skills/import.ts` (new) + test, `C/commands/skill/import.ts` (new), `S/commands/skill.ts`, `R/skills/SkillsScreen.tsx`, tests; behavior spec `SK5-import-from-file.spec.ts`.
+- Depends on: S6-T16.
+- Refs: `REF/skills-list-editor.html` Import button.
+- IDs: SK5, G9.
+- Data/IPC: one command.
+- Acceptance: unit tests: a valid file imports; invalid frontmatter, a reserved name, a clash and a non-text file are refused with the spec 11 messages; nothing is written on refusal. Standard and UI gates.
+- Docs: `docs/spec/11-skills.md` §4 Import (as answered).
+- Parallel: none.
+
+#### S6-T18 Add provider dialog
+- Goal: PV7: `REF/providers-add-dialog.html`: "Add provider", "Choose a provider and paste its key. Kine tests it before saving.", Provider `k-sel` (providers from `provider.list` without a key, with their model summary), "<Provider> key", "Only the last 4 characters are ever shown.", Cancel, Test and save (`provider.testAndSave`); a rejected key keeps the dialog open with the provider-named reason. Opened by Add provider (page header and empty state) and Add key (row).
+- Files: `R/providers/AddProviderDialog.tsx` (new), `R/providers/ProvidersScreen.tsx`, `R/fixtures/s6/providers-add-dialog.tsx` (new), `R/fixtures/s6/*`, tests; behavior spec `PV7-add-provider-dialog.spec.ts`.
+- Depends on: S6-T14 (`ProvidersScreen.tsx`, file order).
+- Refs: `REF/providers-add-dialog.html`.
+- IDs: PV7, PV3, G1, M8.
+- Data/IPC: none beyond S6-T04.
+- Acceptance: live `providers-add-dialog` full screen ≤ 2 % (tab-strip mask; status bar running item masked, rule 6); unit tests: Test and save sends one command, a rejected key is not saved and the dialog stays, Cancel sends nothing, focus moves into the dialog and back (G1). Standard and UI gates.
+- Docs: none beyond S6-T04.
+- Parallel: S6-T15, S6-T16, S6-T17 only if they are blocked (no shared file); otherwise none (they share `R/fixtures/s6/*`).
+
+#### S6-T19 S6 screens in the visual regression run
+- Goal: `pnpm --filter @kine/desktop visual` covers the eleven new screens, static and live, with their tab-strip masks and the recorded status bar (rule 6).
+- Files: `apps/desktop/tests/visual/all.sh`, `apps/desktop/tests/visual/README.md`.
+- Depends on: S4-T22, S6-T18 (and S6-T15 to S6-T17 unless blocked; their screens then print as "blocked (Q20–Q21)").
+- Refs: the eleven screens.
+- IDs: none new.
+- Data/IPC: none.
+- Acceptance: the run exits 0 with every S6 screen ≤ 2 %, except what it prints by name: the masked running items (rule 6, U40) and the skills screens while Q20–Q21 are open. Standard gates.
+- Docs: README.
+- Parallel: none.
+
+S6 exit: as stated at the top of S6.
+
+### S7 Polish
+
+Runs after S6 (Build amendment 6: polish was S6; its rows are renumbered S7-T01 to S7-T05 and now cover the eleven S6 screens too).
+
+#### S7-T01 Light theme
+- Depends on: S6 done (all S7 rows).
 - Goal: G7 and accessibility contrast in the light theme. No light reference PNGs exist, so this is a token-level and screenshot-review check.
 - Files: `apps/desktop/tests/visual/contrast.mjs` (new; reads `H/design/tokens/tokens.json` light values for the text/surface pairs named in `accessibility.md`), fixes in renderer files that hard-code a theme assumption.
 - IDs: G7.
-- Acceptance: every screen shot with `shot.mjs … light`, reviewed and listed in the verification file; contrast script passes (4.5:1 text, 3:1 marks); G7 spec. Standard gates.
+- Acceptance: every screen shot with `shot.mjs … light`, reviewed and listed in the verification file; contrast script passes (4.5:1 text, 3:1 marks); G7 spec. Build amendment 6: "every screen" includes the eleven S6 screens (setup A1 to A5, Providers list, empty and add dialog, Skills, both spec sheets), and the contrast pairs include the `k-setup__status--*`, `k-step--current` and `k-step--done` colour pairs from `bundle.css:319-344`. Standard gates.
 
-#### S6-T02 Accessibility and copy audit
+#### S7-T02 Accessibility and copy audit
 - Goal: G5 focus ring on every focusable element of every live screen; icon-only buttons have `aria-label`; G9 failure copy names provider, reason, next step; G10 tooltips carry nothing unique.
-- Files: affected components; behavior specs `G9-failure-copy.spec.ts`, `G10-tooltips-redundant.spec.ts`, G5 extended to live canvas and Home.
+- Files: affected components; behavior specs `G9-failure-copy.spec.ts`, `G10-tooltips-redundant.spec.ts`, G5 extended to live canvas and Home, and (Build amendment 6) to the setup, Providers and Skills screens: the stepper marks the current step for assistive tech, every `k-setup` state reads as a word (O row states, PV1), the key field and switches have labels, the remove-key, add-provider and delete-skill dialogs follow G1, and the provider-named failure copy (O5, PV3, PV7) is in the G9 audit.
 - IDs: G5, G9, G10, G1.
 - Acceptance: specs pass; audit list in the verification file. Standard and UI gates (no diff may rise above 2 %).
 
-#### S6-T03 Motion audit
+#### S7-T03 Motion audit
 - Goal: M1–M8 hold on the live app: M2/M4/M6/M7 specs re-run live; new `M3-allowed-animations.spec.ts` (only `k-slide`, `k-spin`, color/background, switch thumb; menu and tooltip fade are allowed, not required, and are not added); new `M5-reduced-motion.spec.ts`; M8 live. M1 chip case stays `test.fail` until the owner rules on R7 (§8).
 - IDs: M1, M2, M3, M4, M5, M6, M7, M8.
-- Acceptance: specs pass; "live" here means fixture specs on the live-seeded screens (§3 e2e-skip rule 1); `lint-motion.mjs` clean. Standard gates.
+- Acceptance: specs pass; "live" here means fixture specs on the live-seeded screens (§3 e2e-skip rule 1); `lint-motion.mjs` clean. Build amendment 6: `behavior-and-motion.md` §5b applies M1 to M8 to the S6 screens; the audit adds setup step changes (instant, no slide or fade, O7), the Providers and Skills switches (thumb only), and the S6 dialogs and detail panels (instant, M8). Standard gates.
 
-#### S6-T04 Performance
+#### S7-T04 Performance
 - Goal: C1 at 10 % zoom without the slowdown (MIGRATION.md:182-189), C7 shadows below 40 % (only with a solution inside the token/class rules; otherwise reported, R7), root-canvas budget with every Shots strip (ANALYSIS R10): `onlyRenderVisibleElements` on the root canvas, 13 §10 budgets moved to the root canvas in `apps/desktop/e2e/perf/canvas.perf.spec.ts`.
 - IDs: C1, C7, W9, M4, H9.
 - Acceptance: e2e skipped (§3): `e2e/perf/canvas.perf.spec.ts` is not moved, edited or run. Instead: a renderer unit test that the root canvas passes `onlyRenderVisibleElements`; C1 and C7 fixture specs pass (`C7-live-lod-script-scenes.fixture.spec.ts` included). The 13 §10 frame-time budgets on the seeded 64-scene project (`apps/desktop/e2e/perf/seed.ts`) are not covered (§9). Standard gates.
 
-#### S6-T05 Full regression
+#### S7-T05 Full regression
 - Goal: prove nothing regressed against S1.
-- Acceptance: `pnpm verify`; `pnpm --filter @kine/desktop visual` (all ≤ 2 %); every fixture behavior spec (count ≥ the S2-T10d fixture-only baseline + new); every headless replacement named in the verification files; G6 in the run, and G8 by `apps/desktop/src/main/window-state.test.ts` (`G8-window-min-and-bounds.spec.ts` launches Electron). e2e and app-launching specs are not run (owner rule: e2e skipped): the verifier lists them as "not run (owner rule: e2e skipped)" and copies §9 "Not covered (owner rule: e2e skipped)" into the report for the owner; results recorded in `docs/redesign/verification/S6.md` by the verifier. No code change unless a regression is found, then a new task.
-- IDs: G6, G8, and every ID as regression.
+- Acceptance: `pnpm verify`; `pnpm --filter @kine/desktop visual` (all ≤ 2 %); every fixture behavior spec (count ≥ the S2-T10d fixture-only baseline + new); every headless replacement named in the verification files; G6 in the run, and G8 by `apps/desktop/src/main/window-state.test.ts` (`G8-window-min-and-bounds.spec.ts` launches Electron). e2e and app-launching specs are not run (owner rule: e2e skipped): the verifier lists them as "not run (owner rule: e2e skipped)" and copies §9 "Not covered (owner rule: e2e skipped)" into the report for the owner; results recorded in `docs/redesign/verification/S7.md` by the verifier. No code change unless a regression is found, then a new task.
+- IDs: G6, G8, and every ID as regression, including O1–O8, PV1–PV7 and SK1–SK5 (Build amendment 6; the S6 screens are in `pnpm visual` from S6-T19).
 
 ## 5. Test strategy
 
 - **Fixtures.** Static fixtures (`R/fixtures/*`) stay the visual target. S1-T03 adds the live-seeded mode so the same reference PNGs check the live components. New fixture entries: `ui-toast` (S1-T02); new live seeds (review 2 of Build amendment 3, MAJOR 2): the `scene-review` seed opens the panel through the existing `LiveSeed.selection` (S2-T11a, review 3 MINOR 1), `scene-approve-confirm` and `scene-approved` (S2-T11b), `canvas-node-spec` with the six sheet-section nodes (S2-T17); seeds gain an idea node (S4-T14), Film/Editor (S4-T13), studio history (S5-T11a), empty studio (S5-T15). Region boxes are measured from the reference HTML (S1-T04), and live node boxes from the live DOM (S2-T10c), never typed. Each canvas screen's live opening view and its reference pane and over-pane boxes come from `regions/<screen>.view.txt`, measured from the reference DOM (S2-T10e, §3 rule 7). Part regions and the live-only `count` and `u29` masks are measured from the reference DOM too (`regions/<screen>.txt`, `regions/<screen>.livemasks.txt`, S2-T10f, §3 rule 8). On live runs the reference's placeholder thumbnails and posters are served as the seeded media (`LiveSeed.media`, S2-T11a, S2-T15; Build amendment 5).
-- **Behavior tests per ID.** One spec file per ID (existing 54 kept), plus `<ID>-<slug>.fixture.spec.ts` live-seeded ports where the ID's file launches Electron or runs on a static fixture (§3 e2e-skip rule 1): C7 live, G6 live and M8 live (S2-T10d, which also splits the mixed G6 and M8 files), C3 selection edge (S2-T18), C1 and C4 (S2-T19), and the R1/M8/R3/R4/R6/G1 live checks below. The default run leaves the eight app-launching files out (S2-T10d). New specs, by task: G3 (S1-T02); G6 active tab (S2-T10b); R1, M8 live (S2-T11a); R3/R4/R6/G1 live (S2-T11b); R5, C5, W20 (S2-T14); W24, C13 (S2-T15; H14 on canvas is a unit test plus `shot-card.spec.ts`, because `H14-unknown-card.spec.ts` is Home's file, moved to live in S5-T12); W13, G2 menu (S2-T17); C1/C4 live (S2-T19); R7 (S4-T02, S4-T04); R2 live (S4-T06); C11 waits (S4-T08); W24 approved (S4-T09); W21 (S4-T10); W7, W27 (S4-T13); W5 (S4-T14); C8 live (S4-T15); C9 live (S4-T16); C2, G10 (S4-T17); C10 (S4-T18); C6 (S4-T19); C12, G1 overlay (S4-T20); W6 (S4-T21, blocked); H12 live (S5-T11a); H1/H3 live, H7 (S5-T11b); H5/H6 live, H4 (S5-T11c); H8, H11/H13/H14/H15 live (S5-T12); H10 Home (S5-T13); H2 (S5-T14); H16 live (S5-T15); H9 (S5-T10); G4 live (S5-T09); G9, G10, G5 live (S6-T02); M3, M5 (S6-T03).
+- **Behavior tests per ID.** One spec file per ID (existing 54 kept), plus `<ID>-<slug>.fixture.spec.ts` live-seeded ports where the ID's file launches Electron or runs on a static fixture (§3 e2e-skip rule 1): C7 live, G6 live and M8 live (S2-T10d, which also splits the mixed G6 and M8 files), C3 selection edge (S2-T18), C1 and C4 (S2-T19), and the R1/M8/R3/R4/R6/G1 live checks below. The default run leaves the eight app-launching files out (S2-T10d). New specs, by task: G3 (S1-T02); G6 active tab (S2-T10b); R1, M8 live (S2-T11a); R3/R4/R6/G1 live (S2-T11b); R5, C5, W20 (S2-T14); W24, C13 (S2-T15; H14 on canvas is a unit test plus `shot-card.spec.ts`, because `H14-unknown-card.spec.ts` is Home's file, moved to live in S5-T12); W13, G2 menu (S2-T17); C1/C4 live (S2-T19); R7 (S4-T02, S4-T04); R2 live (S4-T06); C11 waits (S4-T08); W24 approved (S4-T09); W21 (S4-T10); W7, W27 (S4-T13); W5 (S4-T14); C8 live (S4-T15); C9 live (S4-T16); C2, G10 (S4-T17); C10 (S4-T18); C6 (S4-T19); C12, G1 overlay (S4-T20); W6 (S4-T21, blocked); H12 live (S5-T11a); H1/H3 live, H7 (S5-T11b); H5/H6 live, H4 (S5-T11c); H8, H11/H13/H14/H15 live (S5-T12); H10 Home (S5-T13); H2 (S5-T14); H16 live (S5-T15); H9 (S5-T10); G4 live (S5-T09); G9, G10, G5 live (S7-T02); M3, M5 (S7-T03).
 - **Unit tests.** Core logic test-first (TDD rule for `packages/core` and `packages/schema`): every new command, query, LLM step (with `tooling/fake-claude` scenarios `ok`, `invalid`, plus `crash`/`hang` where the runner is involved), the migration runner change (S2-T05a) and each migration (S2-T05, S5-T02), whose tests seed every child table of a rebuilt table and end with `PRAGMA foreign_key_check`.
 - **e2e.** Reworked in the task that changes the flow: `style-node` → `style-data` (S2-T02); `shots`, `shot-card`, `thin-path` (S2-T04b, approval step in S2-T12, the split's card and fake-claude `scene.splitShots` `.ndjson` fixtures in S2-T13, button name in S2-T14, card restyle with test ids kept in S2-T15); `sheet-node` also in S2-T15 (run unchanged) and S2-T17 (new node). `pnpm verify` does not run e2e (`package.json:6`). Under the owner rule (§3 e2e-skip) none of these reworks is done: no e2e spec is run, written or extended for the rest of the run, a spec is edited only where typecheck or a task's grep needs it, its assertions are carried by the headless checks the task names, and what no check can carry is in §9 "Not covered". The planned reworks were: `scenes` (S2-T11a, S2-T11b); `thin-path` extended (S4-T10); `sheet-node` (S2-T06, S4-T01); `studio` new (S5-T21).
 - **Baseline protection.** S1-T01 records e2e and every static diff; each task's verifier re-runs the standard gates and its named diffs; slice verifiers run all diffs, every fixture behavior spec and the named headless replacements (e2e and app-launching specs not run, §3 e2e-skip rule); from S4-T22 on, `pnpm visual` runs in every UI task's verification. The baseline lint warning is the only allowed warning. Unit counts may only grow, except where a task replaces a removed feature's tests in the same commit and lists them.
+- **S6 (Build amendment 6).** S6 fixtures live in their own modules (`R/fixtures/s6/*`, S6 rule 5): static views of the eleven variant-A screens, one seed file validated by its own test, and a stub that answers the S6 queries and commands. Regions and parts of the new screens are measured from the reference DOM (S6-T03), with tab-strip masks on the four screens that draw project tabs. New behavior specs, one per ID, as fixture specs on `&source=live`: O1, O7, O8 (S6-T10); O2, O4 (S6-T11); O5 (S6-T12); PV1 (S6-T13); PV2, PV3, PV4, PV5, PV6, O3, O6 (S6-T14); SK2, SK3 (S6-T15); SK4 (S6-T16); SK5 (S6-T17); PV7 (S6-T18). SK1 is a core test with fake claude (S6-T09). Under the session's owner rules each spec is written so it typechecks and is reported as its rule says; every assertion also has the unit test named in its row. Core tests (TDD): key test registry and Test and save (no key in any output), per-provider pause and Resume with a fake provider and clock, model switches, skill store and import on temp dirs, the writable-folder probe.
 
 ## 6. Migration
 
@@ -1190,6 +1444,7 @@ One task per provider, each its own commit, in this order, each blocked until it
 - **`0004` (S4-T21, only if Q3 = new script version)**: current-version rule replacing the one-approved index.
 - Each migration: generated with the repo's drizzle-kit script, data steps added by hand, a test from the previous version through the production open path (`openProjectDb` / `openAppDb`, which pass `backup` to the real `runMigrations` and write `schema_version`) with one seeded row in every table that references a rebuilt or altered table (row counts and ids preserved, `PRAGMA foreign_key_check` empty), a test on a temp copy of the owner's real database when it exists (never committed), and the migrator's automatic `project.db.bak-v<N>` backup (`C/db/migrate.ts`).
 - **Owner gates**: the orchestrator asks the owner before S2-T05 and S5-T02 land, because opening the app afterwards rewrites the real files (with backups). Builders and verifiers only ever use throwaway `KINE_USER_DATA` directories and temp copies.
+- **S6 (Build amendment 6): no migration.** New state is app `settings` rows (`models.disabled`, `skills.disabled`; key-value with zod defaults, `C/app/settings.ts:21-35`, each with a test that an absent row parses to its default), skill files under `<userData>/skills/`, and attempts paused with `pause_reason='provider_paused'`, which the `attempt` CHECK already allows (`migrations/project/0000_wide_violations.sql:46`). The `skill_version` table (spec 11 §3) is not created (Q20 default).
 
 ## 7. Risks and rollback
 
@@ -1202,12 +1457,13 @@ One task per provider, each its own commit, in this order, each blocked until it
 | S2 | Users lose controls that had no design: scene inline edit/delete/reorder, Style editor, shot editor, sheet fields form (U24, U25) | Listed in §8 for the owner; engine commands kept so restoring a UI later needs no data change | Revert the UI task only |
 | S2 | New Claude steps (split) have no prior schema (R8); the split changes what the e2e flows see (review 2 M2) | Closed schemas, fake-claude fixtures (`scene.splitShots/ok` with one shot, `aliases.json` for `extract-5`), failure → node failed + Retry; S2-T13 updates and runs the three e2e specs | Revert S2-T13: `scene.generateVideos` goes back to creating the node `ready` with no work (S2-T12). A Shots node left in `preparing` does not stay Preparing: on the next open the `interrupt-stale-nodes` hook turns it `interrupted` (`C/project/hooks/interrupt-stale-nodes.ts:9-16`), and `node.retry` then refuses it, because the reverted build has no `shots` starter ("a shots node has no work to retry", `C/commands/node/retry.ts:28-29`). Cards the split already wrote are kept. It matters only for test projects: the owner's one real project has no scenes (LEDGER baseline), so no real Shots node exists. For any such node the orchestrator resets it by hand (`UPDATE node SET state = 'ready', state_reason_json = NULL WHERE type = 'shots' AND state = 'interrupted'` on that project's `project.db`, app closed), which matches what S2-T12 creates |
 | S3 | Docs drift from code shipped in S2 | Docs tasks quote the merged code; S3-T10 grep table | Revert per doc commit |
-| S4 | Root canvas performance with every strip (R10) | LOD, `onlyRenderVisibleElements`, perf spec in S6-T04 (moved earlier if S4 verifier measures a regression) | Revert the offending UI task |
+| S4 | Root canvas performance with every strip (R10) | LOD, `onlyRenderVisibleElements`, perf spec in S7-T04 (moved earlier if S4 verifier measures a regression) | Revert the offending UI task |
 | S4 | Chaining/approval semantics are assumptions (A-7, A-8, A-16) | Tagged A, listed for the owner; isolated commands; a waiting card cannot be queued, so no approval ever submits (W21) | Revert S4-T08/S4-T11 |
 | S5 | External provider facts (R9) | Research-gated tasks, UNVERIFIED + contract tests, BytePlus first | Each adapter is its own commit; revert it |
 | S5 | app.db and studio library migrations touch real files; `card` rebuild runs on every project | Same as S2 migration (S2-T05a runner, child tables seeded); owner gate | Restore `app.db.bak-v1` / `project.db.bak-v3` / library backups |
-| S6 | Light theme has no reference PNG | Contrast script plus reviewed screenshots; no invented values | Revert fixes |
+| S7 | Light theme has no reference PNG | Contrast script plus reviewed screenshots; no invented values | Revert fixes |
 | All | Owner rule (LEDGER 2026-11-29, "skip e2e and build the product faster"): e2e and app-launching behavior specs are not run, written or extended for the rest of the run, with no deferred batch. A regression only a running app shows can land unseen, and the e2e suite drifts from the new UI (for example the "Create videos" button name) | Headless replacements per assertion (§3 e2e-skip rule): renderer and main-process unit tests, core tests through the engine (restart as reopen), fixture specs on `&source=live`; code review and per-task and slice verification kept; §9 "Not covered" lists the rest for the final report | Revert the task whose change a later finding traces to; the unrun specs stay in the repo for the owner to re-enable |
+| S6 | A provider key leaks through a result, event or log; a provider fact is invented for a provider without research; skills built on a format the owner later changes | Rule 2 tests with a sentinel key on every key path; providers listed only with a registered, sourced key test (rule 1); skills rows blocked until Q20–Q21 are answered | Each row is its own commit; revert it. Settings rows left by a reverted row are ignored by the older schema's defaults; skill files stay on disk |
 | All | Parallel tasks colliding (R11) | Parallel only where marked and file sets are disjoint; schema tasks always alone | Orchestrator merges in dependency order; revert the later merge |
 
 ## 8. Unspecified and assumptions
@@ -1254,7 +1510,7 @@ Safe default everywhere: leave today's behavior unchanged and build nothing new.
 | Q6 | Refine default and memory | DL-42 (on, remembered) until amended | S5-T05 |
 | Q8 | OPEN-1 four prop angles; OPEN-2 no unapprove | Four angles; no unapprove | S4-T03, S2-T09 |
 | Q9 | ⌘Enter send; Home card menu; Home card click / studio overlay | Send by button only; no menu; click does nothing new | S5-T11b |
-| Q10 (R7) | `.k-chip` hover transition and the low-detail no-shadow class are missing from the read-only `bundle.css` | M1 chip case stays `test.fail`; C7 shadow stays; nothing overrides a `k-*` class | S6-T03, S6-T04 |
+| Q10 (R7) | `.k-chip` hover transition and the low-detail no-shadow class are missing from the read-only `bundle.css` | M1 chip case stays `test.fail`; C7 shadow stays; nothing overrides a `k-*` class | S7-T03, S7-T04 |
 | Q11 | Click on a video card: overlay (C12) or select + inspector (`canvas-app-view.html` shows a selected card with the inspector) | Click opens the overlay (C12, as today); the inspector follows selection made by marquee or keyboard focus | S4-T12, S4-T20 |
 | Q12 | Approved node badge: "Approved" (pipeline artboard, Script and Scenes headers) vs "Locked" (node-spec state table, W4) | Each node shows the badge its reference artboard draws (Script and Scenes "Approved"); no other change | S2-T16, S2-T11a |
 | Q13 | Toast duration: Toast.md 6 s vs B&M §6 Unspecified | 6 s | S1-T02 |
@@ -1262,7 +1518,7 @@ Safe default everywhere: leave today's behavior unchanged and build nothing new.
 | Q15 | W23/C11 "with a lock" vs the references (clock "Waiting" badge and a link glyph, no lock; `H/MIGRATION.md:199`) | Reference wins (DL-49 order): no lock glyph (A-16) | S4-T08 |
 | Q16 | Glyphs with no SCREEN-MAP key. In the references (`H/MIGRATION.md:131, 165, 175-176, 221`): mouse-pointer, hand, square-plus, corners (fit), minus (toolbar and zoom, S2-T19); map-pin, package, shield-check (sheet nodes, S2-T17); paperclip, scissors (Film and Video editor nodes and outline rows, S4-T13, S4-T15); arrow-down, pencil, lock-open (old Scenes and Sheet controls). In the code (`H/MIGRATION.md:48`): `Clapperboard`, `Pencil`, `Palette`, `Users`, `Terminal`, `ShieldCheck`, `Save`, `RotateCcw`, `Network`, `LockOpen`, `Inbox`, `House`, `ArrowLeft`, `ArrowDown`, `FolderOpen`, `Loader` (map says `Loader2`) | Not rendered (no icon, no substitute), as today (`H/MIGRATION.md:221`); icon-only buttons keep their `aria-label`; the region gate masks only these glyph boxes (§3). If the owner adds keys, a later task renders them and removes the masks | S2-T17, S2-T19, S2-T20, S4-T13, S4-T15 |
 | Q18 | Unknown canvas card: H14 "Retry first checks status; never resubmit blindly" (`states-and-feedback.md:11`, `canvas-nodes.md:36`). `REF/canvas-node-spec.html` draws one retry glyph on the unknown card (the failed card's refresh glyph) and its caption says "Check status before retrying", but no status check exists for a canvas attempt (an unknown submit has no confirmed provider job id; `C/tracker/recover.ts:4`; `attempt.confirmUnknown` offers only `match`, `resubmit`, `abandon`) | The drawn glyph renders as a `k-iconbtn` labelled "Resubmit" (existing string), the card's only control; it opens today's DL-29 inline confirm ("This may charge twice", Confirm, Abandon, Cancel); only Confirm resubmits; `match` stays engine-only; no status check on canvas cards and no control labelled "Retry" on the unknown card; no region mask. If the owner wants check-first on canvas, a later task reuses whatever status mechanism S5-T07 builds for Home and relabels the glyph | S2-T15 |
-| Q19 | Several open projects at once. `H/design/docs/app-shell.md:5` ("Each open project is a tab"), G6 ("every project is a closable tab") and every reference title bar (two project tabs, "Card Film" and "The Last Ferry") show more than one open project; the app opens one project at a time (store `ui.projectId`; ANALYSIS §1.1 row 3; A3 G6 partial; Q-1-89). Nothing designs how two open projects share the engine, the canvas state or the scene panel | One project at a time, as today; the live title bar shows Home and the open project; live-seeded diffs mask each screen's measured tab-strip box (`regions/<screen>.masks.txt`, S2-T10b; expected `410,0,340,44` on the canvas and scene screens, `450,0,340,44` on Home) (§3) | S2-T10, S2-T10b, S2-T11a, S2-T11b, S4-T06, S4-T22, S5-T11c, S5-T15, S6-T05 |
+| Q19 | Several open projects at once. `H/design/docs/app-shell.md:5` ("Each open project is a tab"), G6 ("every project is a closable tab") and every reference title bar (two project tabs, "Card Film" and "The Last Ferry") show more than one open project; the app opens one project at a time (store `ui.projectId`; ANALYSIS §1.1 row 3; A3 G6 partial; Q-1-89). Nothing designs how two open projects share the engine, the canvas state or the scene panel | One project at a time, as today; the live title bar shows Home and the open project; live-seeded diffs mask each screen's measured tab-strip box (`regions/<screen>.masks.txt`, S2-T10b; expected `410,0,340,44` on the canvas and scene screens, `450,0,340,44` on Home) (§3) | S2-T10, S2-T10b, S2-T11a, S2-T11b, S4-T06, S4-T22, S5-T11c, S5-T15, S7-T05 |
 | Q17 | Toast.md: "also fires as an OS notification when the window is in the background" | Not built (needs a main-process notification and a rule for which results notify; neither is designed) | S1-T02 |
 | — | C12 overlay layout | Today's structure, `k-takes` strip only | S4-T20 |
 | — | C10 Delete with confirmation (deletable nodes, dialog copy) | Not bound | S4-T18 |
@@ -1273,6 +1529,23 @@ Safe default everywhere: leave today's behavior unchanged and build nothing new.
 | — | Home: per-filter empty states, More options menu, Use as input, provider status passthrough, Cancelled/Lost cards, reference wheel scroll and reorder, pagination thresholds, model search, undo for favorite/remove | Not built | S5-T11a–c, S5-T12, S5-T15 |
 | — | UIs for `look.rerender`, `shot.setLook`, `shot.preflight` | Declared commands stay unregistered | — |
 | — | Editor keys (J K L, I O, S) | Not built (W7) | — |
+| Q20 | Skill versioning scope (Build amendment 6). `providers-and-skills.md` lists "whether skills are Claude Code skills or a Kine-only format" as Unspecified, so spec 11 §1–§2 applies (Agent Skills `SKILL.md` folders read by Kine, not loaded as Claude Code skills); app scope only, because no reference draws a scope choice. Open: spec 11 §3 versions every save with an app.db `skill_version` index (an app migration) and `skill_use` provenance, and no reference draws history | Proposed: `.history` copies on save only; the `skill_version` table and `skill_use` stay with spec PLAN B.00 and 7.04. Until answered, S6-T07, S6-T09, S6-T15 to S6-T17 are BLOCKED; nothing else waits | S6-T07, S6-T09, S6-T15, S6-T16, S6-T17 |
+| Q21 | "Used for" (Prompt rewrite, Sheet prompts, `REF/skills-list-editor.html`) against spec 11 `metadata.applies-to` (script, scenes, shots, image, video); enable switch (SK3) has no field in spec 11 | Proposed: new metadata key `kine-used-for` with `prompt-rewrite` and `sheet-prompts`; `applies-to` kept when present and not shown; enable state in the app setting `skills.disabled` | S6-T07, S6-T09, S6-T15 |
+| Q22 | Built-in skills: the reference shows three built-ins ("Cinematic shot prompts", "Character sheet layout", "Prop sheet angles"), spec 11 §6 names five other starter skills (copied and editable), and no source has the text of any of them; SK2 makes built-ins read-only | None ship until the owner supplies names and text; the read-only and Duplicate rules are built and tested on test skills; the Built-in filter is empty in the app (the live fixture seeds the reference rows) | S6-T07, S6-T15 |
+| Q23 | Skill import file format ("not defined yet", `REF/providers-skills-spec.html`); spec 11 §4 imports a folder or a `.zip` with limits | Settled by the source order, no owner decision needed (Build amendment 6 C-3): a `.zip` file per spec 11 §4; no folder import, because SK5 says "a file". Kept here so the owner sees it | S6-T17 |
+| Q24 | Provider list. The handoff draws BytePlus, Kling, MiniMax, Higgsfield (`REF/providers-empty.html` "Available: …"); spec 05 and `MANIFEST_PROVIDERS` (`S/manifest.ts:76`) have BytePlus, Kling, MiniMax, OpenAI, Google and no Higgsfield; no research exists for Higgsfield | The list shows providers with a registered, sourced key test (S6 rule 1): BytePlus now, the S5-T17 to S5-T20 providers as they land; Higgsfield is not listed and gets no adapter | S6-T04, S6-T13, S6-T18 |
+| Q25 | Settings tab and its Setup checklist. O1 and the setup copy say setup reopens from "Settings, under Setup checklist" and `app-shell.md:11` describes a Settings tab, but no reference draws Settings or a sidebar entry for it (the S6 references' sidebars end at the project list) | Not built. Setup reopens only from the "Finish setup" banner link after Skip for now (O3). The setup copy is kept as drawn | S6-T10, S6-T14 |
+| Q26 | Setup after Skip for now on the next launch; what Skip does to features that need Claude Code (`onboarding-setup.md` Unspecified) | Today's rule: setup shows on every launch until Open Kine (`onboarding.completedAt`, `R/store/app-snapshot.ts:8-9`); features that need Claude Code behave as today when it is missing (nodes pause, spec 09) | S6-T10, S6-T14 |
+| Q27 | What Remove key does to running generations (`providers-and-skills.md` Unspecified) | Engine unchanged: `provider.removeKey` deletes the credential row only (`C/commands/provider/remove-key.ts:9-12`) | S6-T14 |
+| U32 | Default model per type, and the removed Models step. The handoff flow has no Models step and lists "a default model per type" as Unspecified; spec 13 §2 step 4 sets defaults in setup | Models step removed with the flow (C-1); stored `settings.defaults` kept and still used (A-15); no UI changes them | S6-T10 |
+| U33 | Minimum free disk space (`onboarding-setup.md` Unspecified) | Spec 13 §2 step 5 answers it: warn under 50 GB, shown as a Needed (warning) row; a full disk stays the spec 09 rule | S6-T12 |
+| U34 | Per-provider concurrency limits and account tier on the Providers page (spec 13 §3 Settings lists them; not drawn) | Not shown; tracker limits unchanged | S6-T14 |
+| U35 | BytePlus asset-library keys (Access Key, Secret Key; DL-05) are drawn in neither setup nor the Providers page | Kept under the BytePlus setup row behind the `characters` dev flag, as today (`R/onboarding/BytePlusAssetLibrary.tsx:183-186`); not on the Providers page | S6-T12 |
+| U36 | Claude Code not installed or outdated: row copy not drawn (A2 draws installed and signed out only) | Today's `CliStep` strings in a Fail row with Check again; the "Open terminal" button is not drawn and not rendered (`llm.openLogin` stays engine-side) | S6-T11 |
+| U37 | Order when several skills apply; scopes beyond Prompt rewrite and Sheet prompts; sharing | Folder-name order (A-20); two scopes only; no sharing | S6-T09 |
+| U38 | Relative times beyond "Tested just now" / "Just now" | "Just now" under a minute; otherwise the time format the History cards use (S5-T12) | S6-T12, S6-T14 |
+| U39 | Spend (PV5): no adapter reports spend, and no research says which providers can | This month is hidden when `spend` is null (always, today); no estimate | S6-T04, S6-T14 |
+| U40 | "N generations running" in the status bar: which attempts count (states, open projects only or all, studio library), and what shows at zero; how often free disk space refreshes (Build amendment 6) | Attempts in `submitting`, `generating` or `downloading` across the open project and the studio library; "0 generations running" at zero; disk read on mount and when `projectsRoot` changes. Live runs mask the running item with a measured `count` box (S5-T09b); its string is unit-tested | S5-T09b, S5-T11c, S5-T15, S6-T13, S6-T14, S6-T16, S6-T18 |
 
 ### 8.2 Assumptions built as written (tag A, listed for the owner)
 
@@ -1296,6 +1569,13 @@ Safe default everywhere: leave today's behavior unchanged and build nothing new.
 | A-16 | A chained card that waits shows the reference's clock "Waiting" badge and no lock glyph, and Generate is unavailable until the previous shot is approved; nothing is queued; Generate drafts skips waiting cards | S4-T08, S4-T10 |
 | A-17 | Region gates mask only Q16 glyph boxes, the Script "Duplicate" button while Q3 is open, and the measured tab-strip box (`regions/<screen>.masks.txt`) on live-seeded runs of the six screens with a title bar while Q19 is open (Build amendment 2). The unknown video card is not masked: its single control is the drawn refresh glyph (review 4). On live-seeded runs a node region's content masks move with the live node box, and the tab-strip box stays in page coordinates (Build amendment 3). On a screen with a view file, a partly shown node is cut at its visible part, and every over-pane box that crosses it (`overmask`) is masked in both crops (Build amendment 4). On live runs only, two measured kinds of text box are masked (Build amendment 5, §3 rule 8). `count` masks cover counts over items the reference does not draw, whose live strings are unit-tested instead. `u29` masks cover the selected Scenes row's title while U29 is open. `u31` masks cover the scenes ghost row while U31 is open. While U29 is open, S4-T22's scene-screen full screens mask the measured `k-detail.0` and `k-dialog.0` boxes. Placeholder media are not masked: the live fixture serves the reference placeholder through one media resolver that `imageUrl` and the poster `mediaUrl` consult. Regions are cut into measured parts so that an excepted part, named with the task that gates it later, does not hide the rest | §3, S1-T04, S2-T10b, S2-T10c, S2-T10e, S2-T10f, S2-T11a, S2-T15 |
 | A-18 | The Script preview bolds upper-case lines (sluglines and cues) as `<b>` runs, as the reference `k-doc` draws them, over the whole text in today's 240 px scroll box, before and after approval | S2-T16 |
+| A-19 | PV1 states from the stored key status: `valid` Connected, `quota` Paused, `invalid` Rejected, no key or `untested` Not connected; offline shows Paused without changing the stored status | S6-T04, S6-T14 |
+| A-20 | Several skills apply in folder-name order (U37) | S6-T09 |
+| A-21 | Setup checks run on step open and on Check again or Test key only; the old auto-advance on signed-in is removed (every step draws Continue) | S6-T11 |
+| A-22 | Ready's "Add a provider" opens the Providers step | S6-T12 |
+| A-23 | Delete skill confirmation copy built from the reference's words (no dialog drawn) | S6-T16 |
+| A-24 | Test key in setup and Replace on the Providers page test a pasted key before saving it, like the add dialog (`provider.testAndSave`); a rejected key is not stored | S6-T04, S6-T12, S6-T14 |
+| A-25 | Handoff A rows built as written (`behavior-and-motion.md` §5b): O3, O4, O7, PV2 (turning a model off), SK2, SK3, SK4, SK5 | S6-T06, S6-T07, S6-T10 to S6-T17 |
 
 ## 9. Coverage
 
@@ -1311,7 +1591,7 @@ Every ID and screen appears in at least one task's acceptance.
 | W6 | S2-T16 (read-only; Open inert, U28), S4-T21 (blocked on Q3) |
 | W7 | S4-T13 |
 | W8 | S2-T03, S2-T05, S2-T18, S4-T01, S4-T13 |
-| W9 | S2-T15, S2-T16, S2-T17, S6-T04 |
+| W9 | S2-T15, S2-T16, S2-T17, S7-T04 |
 | W10 | S2-T17, S4-T01 |
 | W11 | S4-T03 |
 | W12 | S4-T02, S4-T03, S4-T04 |
@@ -1338,7 +1618,7 @@ Every ID and screen appears in at least one task's acceptance.
 | H6 | S5-T11c |
 | H7 | S5-T07, S5-T11b, S5-T21 |
 | H8 | S5-T05, S5-T07, S5-T12, S5-T21 |
-| H9 | S5-T03, S5-T10, S5-T21, S6-T04 |
+| H9 | S5-T03, S5-T10, S5-T21, S7-T04 |
 | H10 | S2-T15 (canvas), S5-T13 |
 | H11 | S5-T02, S5-T08, S5-T12 |
 | H12 | S5-T03, S5-T08, S5-T11a, S5-T21 |
@@ -1347,13 +1627,13 @@ Every ID and screen appears in at least one task's acceptance.
 | H15 | S5-T09, S5-T12, S5-T21 |
 | H16 | S5-T15 |
 | H17 | S5-T02, S5-T04, S5-T08, S5-T21 |
-| C1 | S2-T19, S6-T04 |
+| C1 | S2-T19, S7-T04 |
 | C2 | S4-T17 |
 | C3 | S2-T18, S4-T12 |
 | C4 | S2-T19 |
 | C5 | S2-T12, S2-T14 |
 | C6 | S4-T19 |
-| C7 | S2-T15, S2-T16, S2-T17, S4-T13, S6-T04 (shadow part limited by Q10) |
+| C7 | S2-T15, S2-T16, S2-T17, S4-T13, S7-T04 (shadow part limited by Q10) |
 | C8 | S4-T15 |
 | C9 | S4-T16 |
 | C10 | S4-T18 (Delete not bound, §8) |
@@ -1367,24 +1647,44 @@ Every ID and screen appears in at least one task's acceptance.
 | R5 | S2-T13, S2-T14 |
 | R6 | S2-T11b, S2-T12 |
 | R7 | S4-T02, S4-T03, S4-T04 |
-| G1 | S2-T11b, S4-T02, S4-T04, S4-T20, S6-T02 |
+| G1 | S2-T11b, S4-T02, S4-T04, S4-T20, S7-T02 |
 | G2 | S2-T17, S5-T11b |
 | G3 | S1-T02, S5-T14 |
 | G4 | S5-T09 |
-| G5 | S4-T18, S6-T02 |
-| G6 | S2-T10, S2-T10b, S5-T11a, S6-T05 (one project at a time, Q19) |
-| G7 | S6-T01 |
-| G8 | S6-T05 |
-| G9 | S2-T06, S2-T13, S2-T15, S4-T02, S4-T19, S5-T12, S6-T02 |
-| G10 | S4-T17, S6-T02 |
-| M1 | S6-T03 (chip case limited by Q10) |
-| M2 | S6-T03 |
-| M3 | S6-T03 |
-| M4 | S2-T04b, S2-T19, S6-T03, S6-T04 |
-| M5 | S6-T03 |
-| M6 | S6-T03 |
-| M7 | S6-T03 |
-| M8 | S2-T10, S2-T11a, S4-T04, S6-T03 |
+| G5 | S4-T18, S7-T02 |
+| G6 | S2-T10, S2-T10b, S5-T11a, S7-T05 (one project at a time, Q19) |
+| G7 | S7-T01 |
+| G8 | S7-T05 |
+| G9 | S2-T06, S2-T13, S2-T15, S4-T02, S4-T19, S5-T12, S7-T02 |
+| G10 | S4-T17, S7-T02 |
+| M1 | S7-T03 (chip case limited by Q10) |
+| M2 | S7-T03 |
+| M3 | S7-T03 |
+| M4 | S2-T04b, S2-T19, S7-T03, S7-T04 |
+| M5 | S7-T03 |
+| M6 | S7-T03 |
+| M7 | S7-T03 |
+| M8 | S2-T10, S2-T11a, S4-T04, S7-T03 |
+| O1 | S6-T10 (Settings entry not built, Q25) |
+| O2 | S6-T08, S6-T11, S6-T12 |
+| O3 | S6-T10, S6-T14 |
+| O4 | S6-T08, S6-T11, S6-T12 |
+| O5 | S6-T04, S6-T12 |
+| O6 | S6-T05, S6-T14 |
+| O7 | S6-T10, S7-T03 |
+| O8 | S6-T10 |
+| PV1 | S6-T04, S6-T13 |
+| PV2 | S6-T06, S6-T14 |
+| PV3 | S6-T04, S6-T14, S6-T18 |
+| PV4 | S6-T05, S6-T14 |
+| PV5 | S6-T04, S6-T14 (no adapter reports spend, U39) |
+| PV6 | S6-T05, S6-T14 |
+| PV7 | S6-T04, S6-T18 |
+| SK1 | S6-T09 (blocked on Q20–Q21) |
+| SK2 | S6-T07, S6-T15, S6-T16 (blocked on Q20–Q21) |
+| SK3 | S6-T07, S6-T09, S6-T15 (blocked on Q20–Q21) |
+| SK4 | S6-T16 (blocked on Q20–Q21) |
+| SK5 | S6-T17 (blocked on Q20–Q21 through S6-T16) |
 
 | Screen | Tasks |
 |---|---|
@@ -1398,17 +1698,29 @@ Every ID and screen appears in at least one task's acceptance.
 | home-a-empty | S5-T15 |
 | home-spec | S5-T11b, S5-T11c, S5-T12 |
 | home-b-history, home-b-empty | Excluded: HOME_VARIANT = A |
+| setup-a1-welcome | S6-T03, S6-T10 |
+| setup-a2-claude-code | S6-T03, S6-T11 |
+| setup-a3-providers, setup-a4-storage, setup-a5-ready | S6-T03, S6-T12 |
+| setup-spec | S6-T10 (stepper), S6-T11 (row states), S6-T12 (key-field states) |
+| providers-list | S6-T13 (list), S6-T14 (detail, banner, full screen) |
+| providers-empty | S6-T13 |
+| providers-add-dialog | S6-T18 |
+| skills-list-editor | S6-T15, S6-T16 (blocked on Q20–Q21) |
+| providers-skills-spec | S6-T13 (provider rows), S6-T14 (remove-key dialog), S6-T15 (skill rows) |
+| setup-b-checklist, setup-b-complete | Excluded: SETUP_VARIANT = A |
 
 IDs with no full task: none. Partly limited IDs: W6 (Q3; Script Open inert, U28), W23/C11 lock glyph (Q15), C10 Delete, C12 layout, M1 chip and C7 shadow (Q10), every region that contains a Q16 glyph (masked), and G6 multi-project tabs (Q19; the tab-strip box is masked on live-seeded runs). W16 and W17 are limited by the scene name (U29: the slugline stands in; the selected row title is masked, and the panel heading and dialog title are recorded on live runs) and by the long Scenes list (U31: no "N more" row) (Build amendment 5); see §8. Under the e2e-skip owner rule, G8's real-window part and the other items in "Not covered (owner rule: e2e skipped)" below have no headless check.
 
+Build amendment 6: every O, PV and SK ID has a row. Limited: O1's Settings entry (Q25), PV5's spend (U39), every SK ID while Q20–Q21 are open (rows blocked), and the running-generations item of every status bar (U40; live-only `count` mask, S5-T09b).
+
 ### Not covered (owner rule: e2e skipped)
 
-Under the owner rule (LEDGER 2026-11-29, "skip e2e and build the product faster"; §3 e2e-skip rule 3) no e2e or app-launching spec runs for the rest of the run, and nothing is deferred. These assertions have no headless check. Each task's verification file repeats the ones it touches; S6-T05 copies this list into the final report for the owner.
+Under the owner rule (LEDGER 2026-11-29, "skip e2e and build the product faster"; §3 e2e-skip rule 3) no e2e or app-launching spec runs for the rest of the run, and nothing is deferred. These assertions have no headless check. Each task's verification file repeats the ones it touches; S7-T05 copies this list into the final report for the owner.
 
 1. **The real Electron window (G8).** The 1100 × 700 minimum enforced by `BrowserWindow` (`src/main/index.ts:113`), and size and position restored on a real relaunch (`G8-window-min-and-bounds.spec.ts`). `src/main/window-state.test.ts` covers only the stored-bounds logic and `MIN_WINDOW_SIZE` (`window-state.ts:5`).
 2. **Main ↔ engine wiring.** Commands, queries and events crossing preload, main and the engine utilityProcess, and the real `claude-cli` spawn from the app. Every e2e flow covered this (`apps/desktop/e2e/*.spec.ts`, for example `engine`, `scenes`, `thin-path`, `shots`, `shot-card`, `sheet-node`, `script`, `overlay`, `media`, `vault`, `recovery`, `onboarding-cli`; the planned `studio` spec is not written, S5-T21). Core tests run the engine in-process, and fixture specs use the stub port (`R/fixtures/live/stub-client.ts`).
 3. **Media in the running app.** `app-media://` posters and proxies loaded by real `<img>` and `<video>` elements, including H10 playback (S2-T15 tests the four-player cap, not playback; `src/main/media-protocol.test.ts` tests the handler).
-4. **Canvas frame-time budgets.** The 13 §10 budgets on the seeded 64-scene project (`e2e/perf/canvas.perf.spec.ts`, S6-T04). The studio history budget is covered by a core query benchmark (S5-T21); its render time in the app is not.
+4. **Canvas frame-time budgets.** The 13 §10 budgets on the seeded 64-scene project (`e2e/perf/canvas.perf.spec.ts`, S7-T04). The studio history budget is covered by a core query benchmark (S5-T21); its render time in the app is not.
 5. **Packaged build.** `e2e/packaged.spec.ts` (the release bundle launches; fuses). `bash scripts/guard.sh` still checks that the release build holds no fixture chunk.
 6. **e2e suite drift.** The e2e and app-launching specs stay in the repo unrun and are edited only for typecheck or a task's grep (§3 rule 2). They are not updated to the new UI and flows (for example the S2-T11a scene edit flows, the S2-T12/S2-T13 approval and split steps, the S2-T14 "Generate videos" button, the S2-T15 unknown-card confirm, the S2-T17 sheet node). Re-enabling e2e later needs those rewrites first. The rows keep the planned rewrites as the record.
 
@@ -1423,7 +1735,7 @@ Under the owner rule (LEDGER 2026-11-29, "skip e2e and build the product faster"
 | M2 Build and e2e broken between S2-T12 and S2-T14 | Accepted | S2-T12 now updates the renderer caller `R/nodes/ScenesNode.tsx:446` (no alias) and adds the approval step to `thin-path`, `shots` and `shot-card` e2e with the replaced assertions named. S2-T11a keeps today's "Create videos" row button so the flows run until S2-T14, which swaps in the drawn "Generate videos" button and updates the e2e button names. |
 | M3 Approving a shot submits the chained shot (W21/C13) | Accepted | S4-T08 rewritten: Generate is unavailable on a waiting chained card (`chain_waiting` refusal), nothing is queued, `blocked_chain` is not used; after approval Generate becomes pressable and submits only on press. S4-T09 and S4-T10 acceptance updated; ruling A-16. |
 | M4 Dependency and parallel marks contradict; file sets overlap | Accepted | §3 defines "parallel" (no dependency chain, disjoint files including mount files). S4-T12 mounts in `ProjectScreen.tsx` and runs beside S4-T13 only; S4-T15 lists `ProjectScreen.tsx` and depends on S4-T12; S4-T16 lists `RootCanvas.tsx`; S4-T14 depends on S4-T13 for file order; S4-T14, T15, T16 are mutually parallel; S4-T17 waits for all three. S2-T18 lists `ScenesNode.tsx`, `ScenesNodeView.tsx`, `nodeTypes.ts`, `RootCanvas.tsx`, depends on S2-T19 and is no longer parallel; S2-T16, T17, T19 are parallel only with each other. |
-| M5 Regions measured on unstyled pages | Accepted | S1-T04 routes `ds/kine/*` to `REF/ds/*`, fails on a missing stylesheet or an unstyled body, checks one known box (`k-node--sheet` in canvas-node-spec) against the static fixture, and records any static region above 2 % in `baseline.md` without blocking. The "already match per MIGRATION §8" claim is removed. S2-T03 no longer reads heights from regions at run time (see m1). |
+| M5 Regions measured on unstyled pages | Accepted | S1-T04 routes `ds/kine/*` to `REF/ds/*` (since the 2026-11-30 handoff, `REF/ds/kine/*`; Build amendment 6), fails on a missing stylesheet or an unstyled body, checks one known box (`k-node--sheet` in canvas-node-spec) against the static fixture, and records any static region above 2 % in `baseline.md` without blocking. The "already match per MIGRATION §8" claim is removed. S2-T03 no longer reads heights from regions at run time (see m1). |
 | M6 Glyph list incomplete; affected tasks have no ruling | Accepted | Full list is owner question Q16 (reference and code glyphs, with `H/MIGRATION.md` lines). §3 states the default (not rendered, as today) and the gate (mask only Q16 glyph boxes recorded by S1-T04; region still ≤ 2 %). S2-T17, S2-T19, S2-T20, S4-T13 and S4-T15 name their glyphs. |
 | M7 Three oversized tasks | Accepted | S2-T04 → S2-T04a (additive snapshot grouping), S2-T04b (renderer and e2e), S2-T04c (`shot.create`, drop `scene.snapshot`); three commits so each stays green. S2-T11 → S2-T11a (rows, panel open, R1) and S2-T11b (dialog, `scenes.approve` removal, R3/R4/R6). S5-T11 → S5-T11a (sidebar, grid), S5-T11b (composer, model menu, options), S5-T11c (references). Coverage table updated. |
 | m1 S2-T03 wrong files; constants source | Accepted | Sheet placement is `C/domain/subjects.ts:121-126`. Height constants `SHEET_NODE_H`, `SHOTS_NODE_H` live in `C/domain/layout.ts`, copied once from the S1-T04 regions file, guarded by a desktop test that compares them to the measured boxes. |
@@ -1510,7 +1822,7 @@ Under the owner rule (LEDGER 2026-11-29, "skip e2e and build the product faster"
 | MINOR 2: rule 5's W8 offset check does not fit `canvas-node-spec`, a spec sheet with its own grid | Accepted | §3 rule 5 reports W8 findings only on `canvas-full-pipeline` and `canvas-app-view`; on `canvas-node-spec` the offsets are recorded with no finding |
 | MINOR 3 (optional): live edges and the space between nodes lose their only live visual gate | Accepted | S4-T22 gates a canvas body diff ≤ 2 % on live-seeded `canvas-full-pipeline`: reference artboard against the live shot moved by the common `(dx, dy)`, clipped to the part visible in both (rule 6), with content masks moved; `offset mismatch` when nodes do not share one offset; anything drawn that no task builds is a plan gap, never masked. S4-T22 Files gain `measure-regions.mjs`, `regions.sh` and the test. §3 and S2-T18 state that edges between nodes are gated by unit and C3 tests only until then |
 | MINOR 4: S2-T19 may change the live viewport that rule 4 needs at scale 1 | Accepted | S2-T19's acceptance: a fixture spec asserts scale 1 on the live-seeded `canvas-full-pipeline` and `canvas-app-view`, and once S2-T10c is merged `--live` does not exit 1 for scale |
-| Owner rule (LEDGER 2026-11-29): no agent launches Electron; e2e and live-app behavior specs are "not run (owner rule)" until a background-only test Electron is proven | Applied (superseded by the skip-e2e owner rule, next section: no deferred list) | New §3 paragraph: which runs are stopped (e2e, `e2e:perf`, `e2e:packaged`, specs using `launchApp()` from `tests/behavior/live-app.ts`) and which keep running (`pnpm verify`, fixture behavior specs, headless visual scripts including `measure-regions.mjs --live`). Every Electron acceptance line is conditional on the proof; until then the spec is still edited and typechecks, each assertion is carried by a named headless check (renderer unit test, core test, or a `<ID>-<slug>.fixture.spec.ts` on `&source=live`), and app-only assertions are listed as deferred. The orchestrator keeps the deferred list in the LEDGER and runs it once when Electron is proven. S2-T11a, S2-T11b, S2-T12, S2-T13, S2-T14, S2-T15, S2-T16, S2-T17, S2-T18, S2-T19, the S2 and S4 exits, S5-T21 and S6-T05 name their replacements; §5 and §7 updated. Rows after S2 not named here follow the §3 rule |
+| Owner rule (LEDGER 2026-11-29): no agent launches Electron; e2e and live-app behavior specs are "not run (owner rule)" until a background-only test Electron is proven | Applied (superseded by the skip-e2e owner rule, next section: no deferred list) | New §3 paragraph: which runs are stopped (e2e, `e2e:perf`, `e2e:packaged`, specs using `launchApp()` from `tests/behavior/live-app.ts`) and which keep running (`pnpm verify`, fixture behavior specs, headless visual scripts including `measure-regions.mjs --live`). Every Electron acceptance line is conditional on the proof; until then the spec is still edited and typechecks, each assertion is carried by a named headless check (renderer unit test, core test, or a `<ID>-<slug>.fixture.spec.ts` on `&source=live`), and app-only assertions are listed as deferred. The orchestrator keeps the deferred list in the LEDGER and runs it once when Electron is proven. S2-T11a, S2-T11b, S2-T12, S2-T13, S2-T14, S2-T15, S2-T16, S2-T17, S2-T18, S2-T19, the S2 and S4 exits, S5-T21 and S7-T05 name their replacements; §5 and §7 updated. Rows after S2 not named here follow the §3 rule |
 
 ### Review 2 of Build amendment 3 (`docs/redesign/reviews/plan-amendment-3-review-2.md`) and the skip-e2e owner rule
 
@@ -1520,7 +1832,7 @@ Under the owner rule (LEDGER 2026-11-29, "skip e2e and build the product faster"
 | MAJOR 2: the headless replacements name live seeds that do not exist (`scene-approve-confirm`, `scene-approved`, `canvas-node-spec`), and no task owns them (`seed.ts:126-133`, `seed.test.ts:10`) | Accepted (the reviewer's second fix: each seed goes to the first task that needs it) | S2-T11a: the `scene-review` seed selects S05 through the existing `LiveSeed.selection` (corrected by review 3 MINOR 1). Its live gate needs the open panel, which no task had seeded before. S2-T11b: `ui.approveSceneId` through a `LiveSeed.ui` partial that `LiveFixture` merges without overwriting `selection` or `rightPanel`, plus the `scene-approve-confirm` and `scene-approved` seeds. S2-T17: the `canvas-node-spec` seed with the six sheet-section nodes. Each task's Files list `seed.ts` and `seed.test.ts`, and each extends the key list and parses the new seed with the schema. §3 rule 1 makes a missing seed a plan gap. S5-T11a and S5-T15, which had the same gap for Home, gain the seed files too. Two rulings follow from the seed data. (a) `canvas-node-spec` node-state specimens cannot be seeded (there is no `planned` state, `events/node.ts:5`), so §3 rule 4 gets a spec-sheet exception: lines are written for the first N reference indices, and the rest are `not-rendered`. (b) The live-seeded "video card states" region is dropped, because live cards render only inside a Shots strip and the drawn states repeat shot ids. The static region stays gated. Per-state `GenerationCard` tests then assert that the live card passes `VideoCard` the same props as `CARD_STATES`. W24 runs on the static fixture, and C13 on the live-seeded `canvas-full-pipeline`. The open add-variant menu is diffed static only. S2-T15 no longer depends on S2-T10c |
 | MINOR 1: `regions.sh -l` cannot tell outside the viewport from `not rendered` | Accepted (the reviewer's fix) | `.live.txt` gets one `<name> not-rendered` line per missing region, and `regions.sh -l` prints `<name> not rendered` with no crop and no percent. S2-T10c tests both |
 | MINOR 2: the canvas body box may not be a rectangle | Accepted (masking, not the largest rectangle, so no body area is lost) | S4-T22: the box is the artboard intersected with the moved pane, which is one rectangle. Overlays over the pane are `bodymask` lines, masked in both crops as in rule 3. A synthetic test covers an overlay in the middle |
-| Owner rule (LEDGER 2026-11-29): "skip e2e and build the product faster (code review and verification will be kept)" | Applied; replaces the "deferred until proven" wording of the previous review | §3 rule: e2e and app-launching specs are not run, written or extended for the rest of the run, and there is no deferred list or later batch. `pnpm verify`, both design lints, fixture behavior specs, the visual diffs, code review and per-task and slice verification stay. Each assertion keeps its headless replacement (rule 1). A spec is edited only for typecheck or a task's grep (rule 2). What no check covers is written "not covered (owner rule: e2e skipped)" and listed once in §9 (rule 3). Updated: S2-T11a to S2-T19 (relaunch steps become close-and-reopen core tests in S2-T11a and S2-T13; the S2-T13 e2e scenarios are marked not built), the S2 and S4 exits, S5-T09, S5-T21 (now core scenarios and a benchmark), S6-T03, S6-T04, S6-T05, §5 and §7 |
+| Owner rule (LEDGER 2026-11-29): "skip e2e and build the product faster (code review and verification will be kept)" | Applied; replaces the "deferred until proven" wording of the previous review | §3 rule: e2e and app-launching specs are not run, written or extended for the rest of the run, and there is no deferred list or later batch. `pnpm verify`, both design lints, fixture behavior specs, the visual diffs, code review and per-task and slice verification stay. Each assertion keeps its headless replacement (rule 1). A spec is edited only for typecheck or a task's grep (rule 2). What no check covers is written "not covered (owner rule: e2e skipped)" and listed once in §9 (rule 3). Updated: S2-T11a to S2-T19 (relaunch steps become close-and-reopen core tests in S2-T11a and S2-T13; the S2-T13 e2e scenarios are marked not built), the S2 and S4 exits, S5-T09, S5-T21 (now core scenarios and a benchmark), S7-T03, S7-T04, S7-T05, §5 and §7 |
 
 ### Review 3 of Build amendment 3 (`docs/redesign/reviews/plan-amendment-3-review-3.md`, VERDICT: APPROVED)
 
@@ -1599,3 +1911,50 @@ The U29 and U31 rulings and the no-invention rule are unchanged.
 | Re-review N2: S2-T11a's setter grep contradicts its unit tests, which call the setter outside `R/fixtures/` | Accepted (exclude test files) | The grep runs with `--exclude='*.test.*'`. Tests may install the override directly |
 
 **Updated work lists.** *S2-T11a* (beyond builder fixes 1 to 3): `media.ts`; one resolver hook consulted by `imageUrl` and `mediaUrl`; `LiveFixture` decodes the media and then installs the hook; `LiveSeed.media` for the five panel assets; unit tests for both URL paths with and without the override; the setter grep check; the `seed.test.ts` media check; the Scenes footer string test; re-verification after S2-T10f, with the static scene-screen parts recorded. *S2-T10f*: parts, the first-N rule, live boxes for `k-detail` and `k-dialog` parts, size checks that subtract `not-rendered` parts, `livemasks.txt` with the `count`, `u29` and `u31` kinds, `regions.sh -k`, the `img`-complete check, the `classifyFramed` partial test and the README. It merges before S2-T11a.
+
+### Build amendment 6 (handoff update 2026-11-30: setup, Providers, Skills)
+
+Source: the owner's handoff update `fd0c6d4` (`H/CHANGELOG.md`): 13 new reference screens, `H/design/docs/onboarding-setup.md` (O1–O8), `providers-and-skills.md` (PV1–PV7, SK1–SK5), `behavior-and-motion.md` §5b, new `bundle.css` classes, SCREEN-MAP rows and icons, PROMPT-2 goal 6 with SETUP_VARIANT = A and slices S1–S7, and the move of the reference styles from `REF/ds/` to `REF/ds/kine/`. Rules: no design, copy, data or provider fact that the sources do not give is invented; anything missing is a §8 row; the 2 % threshold is unchanged; amendment 5's sections are not rewritten (appended only).
+
+| Change | Where |
+|---|---|
+| New slice S6 Setup, Providers and Skills: rows S6-T01 to S6-T19, with slice rules 1–8 (provider facts, key handling, no automatic generation, no migration, own fixture modules, placeholders, tab strip, blocked skills rows) | §4 S6 |
+| Old S6 Polish renumbered S7 (S7-T01 to S7-T05; verification file `S7.md`); every `S6-Txx` reference in this plan now reads `S7-Txx`. `S6-Txx` in `ANALYSIS.md` and the review files written before this amendment means `S7-Txx`. S7 depends on S6 and its light-theme, accessibility, motion and regression scope covers the S6 screens and IDs | §4 S7, §7, §9, S4-T22 goal |
+| Goal 5 (setup, Providers, Skills) added; polish is goal 6; setup variant B out of scope | §1 |
+| S6 fixtures and behavior specs | §5 (appended paragraph) |
+| No migration in S6 | §6 (appended bullet) |
+| S6 risk row | §7 |
+| Owner questions Q20–Q27, Unspecified U32–U39 (U30 is amendment 5's) | §8.1 (appended) |
+| A-19 to A-25 | §8.2 (appended) |
+| O, PV, SK and the new screens | §9 (appended rows and paragraph) |
+| New row S5-T09b (status bar disk and running items) with U40 and a live-only `count` mask on the running item; S5-T11a depends on it; S6 rule 6 and the S6 gates use it | §4 S5, §8.1 |
+| Reference styles moved to `REF/ds/kine/` (hotfix HF-ds-path, `e222dc8`, already merged; `measure-regions.mjs` uses `DS_DIR = REF/ds/kine`) | S1-T04 "Styles routed in" bullet and the cycle 1 M5 row, prose only |
+
+**Conflicts with the spec and decision log** (the handoff wins for UI and behavior, DL-49; S6-T02 records them through `kine-spec-change` mechanics before code depends on them):
+
+| # | Spec or DL | Handoff | Ruling in this plan |
+|---|---|---|---|
+| C-1 | `docs/spec/13-ui.md:35-46`: six steps including Default models and Done with "Create a project"; Claude Code Skip turns LLM steps off; auto-advance | Welcome, Claude Code, Providers, Storage, Ready (O flow); Claude Code required (O2); Skip for now skips the whole setup (O3, A) | Handoff flow; Models and create-project removed (U32); no per-step Claude skip; S6-T02 DL row, S6-T10/T12 rewrite §2 |
+| C-2 | `13-ui.md:40` and spec 05: BytePlus, Kling, MiniMax, Google, OpenAI | BytePlus, Kling, MiniMax, Higgsfield | Owner question Q24; supported = registered adapters (S6 rule 1) |
+| C-3 | `docs/spec/11-skills.md`: `applies-to`, starter skills copied and editable, defaults per step, folder or zip import, version history UI | Used for (two scopes), built-ins read-only with Duplicate, an enable switch, import from "a file", no history UI; format Unspecified | Owner questions Q20–Q21 with proposed defaults; skills rows BLOCKED until answered |
+| C-4 | `13-ui.md:55`: Providers and Skills are sections of the Settings tab | Both pages open from the sidebar (`providers-and-skills.md`); `app-shell.md:11` still lists a Settings tab, which no reference draws | Pages from the sidebar (S6-T13, S6-T15); Settings tab not built (Q25) |
+| C-5 | `docs/spec/09-offline-errors.md:66` banner "BytePlus: out of credits. N cards waiting. [Open key settings] [Resume]" | `REF/providers-list.html`: "Kling is paused: out of credits. 3 jobs are waiting." with Resume only | Reference copy (S6-T14); spec row updated |
+| C-6 | `docs/spec/13-ui.md:44` / O tests: `onboarding.complete` at Done | Open Kine on Ready; Skip for now leaves setup incomplete | Same command at Open Kine; Skip does not call it (Q26) |
+
+Not a conflict: the handoff leaves the minimum free disk space Unspecified, and spec 13 §2 answers it (warn under 50 GB, U33), so the spec value is kept.
+
+**Which conflicts the source order settles** (`AGENTS.md` item 0: the handoff's reference HTML and design docs outrank the decision log and the spec; S6-T02 applies these through `kine-spec-change` mechanics with PROMPT-2 as the owner instruction, as S2-T01 did, and asks the owner nothing):
+- **C-1 settled.** The flow is stated (`onboarding-setup.md` "Flow", O2 D-tagged, the A1 to A5 references): Models and create-project steps go, Claude Code is required, no auto-advance. The stored defaults that only the Models step set are U32 (kept, no UI), which needs no decision to proceed.
+- **C-4 settled.** `providers-and-skills.md` says both pages open from the sidebar. Whether a Settings tab is built at all (Q25) is a separate gap that blocks nothing: with no reference it is not built.
+- **C-5 settled.** The reference banner copy wins.
+- **C-6 settled.** Open Kine completes setup; Skip for now does not (O3, A-tagged, built as written per `behavior-and-motion.md` §5b). Q26 (the next launch) keeps today's rule and blocks nothing.
+- **C-3 partly settled.** Settled: the Skills page and its rules (Used for shown with two scopes, built-ins read-only with Duplicate, the enable switch, explicit Save, import from a file); the storage format, because the handoff leaves it Unspecified and spec 11 §1–§2 answers it; the import format (Q23: a `.zip` per spec 11 §4). **Owner needed:** Q21, because "Used for" has no field in spec 11 and mapping it onto `applies-to` or adding a key changes the spec's data format; Q20, because spec 11 §3 versioning needs an app migration for a history that no reference draws; Q22, because no source has the text of any built-in skill (it blocks nothing: none ship).
+- **C-2 owner needed.** The handoff draws BytePlus, Kling, MiniMax and Higgsfield and calls providers "beyond" those Unspecified, so it neither adds Higgsfield with any fact nor clearly drops OpenAI and Google, which spec 05 lists and S5-T18 and S5-T19 build. Q24: does the owner keep OpenAI and Google, and does Higgsfield get research and an adapter? Until answered, the list is "providers with a registered adapter" (S6 rule 1), so S5-T18 and S5-T19 are not affected.
+
+**Order and early runs.** S6 is planned after S5. File checks were made against every open row's Files in this plan (S2-T10f onward). May start now, beside S2–S5, on disjoint files: S6-T01, S6-T02 (merges after S3-T05), S6-T04, S6-T08, S6-T10, S6-T11, S6-T12, and S6-T07 once Q20–Q21 are answered. Barrel lines (`S/queries/index.ts`, `S/commands/index.ts`) follow §3's merge order with S4-T05, S4-T09, S4-T10 and S5-T03. S6-T03 waits for S2-T10f (same `measure-regions.mjs` and `regions/*`) and is never parallel with S4-T22. Must wait: S6-T05 (S5-T09, S4-T10: `C/tracker/*`), S6-T06 (S5-T01: catalog files), S6-T09 (S4-T03, S4-T04, S5-T05: step and panel files), S6-T13 onward (S5-T15: `R/home/HomeScreen.tsx`; `R/store/index.ts`, which S2-T11a/b also edit), S6-T19 (S4-T22). The setup rows can start early only because S6 rule 5 gives S6 its own fixture modules; without it they would share `R/fixtures/live/seed.ts` and `LiveFixture.tsx` with ten open rows. Provider rows list only BytePlus until S5-T17 to S5-T20 land (research-gated); S6 adds no provider fact.
+
+**Status bar right items (plan gap, resolved here).** No row built the status bar's right items, drawn after `k-statusbar__spacer` in every reference with a status bar ("412 GB free" with "2 generations running" on the Home and S6 screens, "1 generation running" on `canvas-app-view` and the three scene screens), while `R/home/HomeScreen.tsx:88` and `R/canvas/ProjectScreen.tsx:156` pass `right: []`. New row S5-T09b builds them: the disk item from the existing `storage.freeSpace` query and formatter (gated), the running item from a new `tracker.activity` query whose definition is U40 (default stated there), with a live-only `count` mask measured on `.k-statusbar > :last-child`, unit-tested string, re-gated by the task that builds the owner's U40 answer. S5-T11a now depends on S5-T09b, so S5-T11c's and S5-T15's full-screen gates see the items.
+
+**Touch points with Build amendment 5** (`b7bf763`, under revision): §5, §8.1 and §9 were appended to, not rewritten (new paragraph after "Baseline protection", rows after the last §8.1 row, rows after M8 and after the home-b screen row, a paragraph after "IDs with no full task"). The S1-T04 "Styles routed in" bullet (near amendment 5's S1 hunk) changed only its `REF/ds/` paths, at the coordinator's request. §3, rule 8, A-17, S2 and S4 rows are unchanged; the S4-T22 goal line changed only "S5 and S6" to "S5, S6 and S7". The S6 rule 5 fixture exception is stated inside S6, not in §3.
+
+Under this session's owner rules, the planner ran no Playwright, no Electron and no measurement; class and text facts were read from the reference HTML, and code facts from the files cited.
