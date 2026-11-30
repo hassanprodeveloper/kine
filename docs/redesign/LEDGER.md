@@ -56,7 +56,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T11b | done | B1 | V1 PASS | 912e7f2 | 1 |
 | S2-T12 | done | B1 | V1 PASS | f5d5ed3 | 1 |
 | S2-T13 | done | B1 | V1 PASS | 16fa099 | 1 |
-| S2-T14 | built `82b2bc4` (wt agent-a6d5585cb7d5ae3dc), verification paused (restart verifier) | B1 | | 82b2bc4 | 1 |
+| S2-T14 | done | B1 | R PASS (kine-reviewer) | bf15192 17b7177 2f5c5c8 | 2 |
 | S2-T15 | builder stopped by pause (restart fresh; discard its worktree agent-a7d9595410c4857f0) | | | | 0 |
 | S2-T10c | done | B1 | V1 PASS | 1b0cbd7 | 1 |
 | S2-T10d | done | B1 | V1 PASS | 8a11994 | 1 |
