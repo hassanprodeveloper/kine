@@ -125,3 +125,18 @@ Shipped in `resources/skills/`, copied to app scope on first run as version 1. N
 |---|---|
 | SK-1 | Whether `references/` files of a skill should also be appended for LLM steps (size risk). V1: SKILL.md body only. |
 | SK-2 | Token counting for the 5,000-token warning: approximate (chars/4) in V1. |
+
+## Open: handoff 2026-11-30
+
+The design handoff (`providers-and-skills.md`, `skills-list-editor.html`) draws the Skills page and marks the items below Unspecified, so this spec's answer is the proposed default and is **not built** until the owner confirms it (DL-60; redesign Q20-Q23, Q28, Q29). Answers are written under each item when they come.
+
+| Q | Item | Default (this spec) | Answer |
+|---|---|---|---|
+| Q20 | Skill format and storage: Claude Code skills or a Kine-only format | §1-§3: `SKILL.md` folders read by Kine, app scope only, `.history` copies on save; no `skill_version` table and no `skill_use` yet | open |
+| Q21 | "Used for" field (Prompt rewrite, Sheet prompts) and the enable switch | New metadata key `kine-used-for` (`prompt-rewrite`, `sheet-prompts`); `applies-to` kept when present and not shown; enable state in the app setting `skills.disabled` | open |
+| Q22 | Built-in skills (the reference shows three; §6 names five others) | None ship until the owner supplies names and text; read-only and Duplicate rules apply | open |
+| Q23 | Import file format ("not defined yet" in the handoff) | §4: a `.zip` file with the §4 checks; no folder import | open |
+| Q28 | Order when several skills apply | §5: the order `skill.list` returns; no reorder UI | open |
+| Q29 | Which step "Rewrite with Claude" (SK1) means | `studio.refinePrompt` (Home "Refine with Claude"); `prompt.rewriteWithSkills` (§5) waits for the generation forms the design does not draw | open |
+
+The handoff-settled rules (DL-60): built-in skills are read-only with Duplicate; own skills are edited with an explicit Save skill and deleted after confirmation; the enable switch applies at once; no version-history UI.
