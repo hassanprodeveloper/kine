@@ -48,8 +48,6 @@ test('C3 the selected node has a 2px brand-mark outline and keeps its fill', asy
   const { page } = live;
   const { script } = await scriptAndSheet(page);
   const frame = page.locator(`.react-flow__node[data-id="${script}"] .k-node`).first();
-  // The outline belongs to the node component (k-node--selected, renderer/nodes): skip until the nodes are on k-node.
-  test.skip((await frame.count()) === 0, 'renderer/nodes/* do not render k-node yet');
   const look = () => frame.evaluate((el) => ({ style: getComputedStyle(el).outlineStyle, width: getComputedStyle(el).outlineWidth, color: getComputedStyle(el).outlineColor, fill: getComputedStyle(el).backgroundColor }));
   const before = await look();
   await select(page, script);
