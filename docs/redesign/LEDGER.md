@@ -48,6 +48,7 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T10f | done | B1 | V1 PASS | 4d58a9b | 1 |
 | S6-T01 | done | B3 | V3 PASS | 5d8ce4e 518c895 0691b3d | 3 |
 | S6-T02 | done | B3 | V3 PASS | 97c8924 2059f02 358f19d  | 3 |
+| S6-T03 | done | B1 | V1 PASS | 67844d9 | 1 |
 | S6-T04 | done | B3 | V3 PASS | c1d402d e86bf7e 4888a61 | 3 |
 | S6-T08 | done | B1 | V1 PASS | f9f5176 | 1 |
 | S2-T11a | done | B5 | V2 PASS | 3c55df4 92bbc38 bcfbd27 b369b7f 1760c3a | 2 |
@@ -167,3 +168,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-30 S6-T01 PASS on attempt 3 and merged (5d8ce4e 518c895 0691b3d ). Notes handed to S6-T12/T13/T15/T18 in verification/S6-T01.md.
 - 2026-11-30 S6-T04 PASS on attempt 3 and merged (c1d402d e86bf7e 4888a61 ). For S6-T20: provider.list / provider.testAndSave contract rows (03) and key-test discovery with optional afterSave (05).
 - 2026-11-30 S2-T11b PASS and merged as `912e7f2`. New Unspecified U48 (proposed; for §8.1 at S2 docs-sync): a refused `scene.approve` closes the confirmation with no error shown (no source draws one; the row clears `approveSceneId` after scene.approve). **S2-T14 brief:** on scene-approved the reference conflicts with itself — S04 row meta '2 characters · Ferry deck · 0:44' vs panel '1:05 / 3 characters / Open water' (one scene.detail); the seed follows the panel; S2-T14 gates scenes-row.3 there and must rule on it (likely a measured live mask or owner question, not invention). **S2-T14 or a later UI row:** add a ScenePanelBody render test for the Approve→dialog wiring (mutation survives unit tests).
+- 2026-11-30 S6-T03 PASS and merged as `67844d9`. **Ruling (plan gap, PLAN.final:1221):** each S6 row that adds a static view (S6-T10, T11, T12, T13, T15, T18) records that screen's static region and part percents in `docs/redesign/baseline.md` (S6 section) as part of its own acceptance; `skills-list-editor` is recorded when S6-T15 is unblocked (Q20/Q21); S6-T19 checks the S6 section is complete. Builders get this in their brief; the plan text is corrected at the S6 docs-sync.
