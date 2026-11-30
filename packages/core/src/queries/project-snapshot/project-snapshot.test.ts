@@ -69,6 +69,13 @@ describe('slice-2 snapshot contributors', () => {
     expect(read(attempts)).toEqual([expect.objectContaining({ id: 'at', take_id: 'tk', state: 'ready' })]);
   });
 
+  it('shots: a row with malformed settings JSON fails schema validation instead of a raw SyntaxError', () => {
+    sqlite.exec(`INSERT INTO scene (id,order_key,folder_name) VALUES ('sc','a0','S001_x');
+      INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,settings_json,spec_json) VALUES ('sh','sc','a0','SH01',5,'{not json','{}');`);
+    expect(() => shots.read(db)).toThrow(/settings_json|JSON/i);
+    expect(() => shots.read(db)).not.toThrow(SyntaxError);
+  });
+
   it('leave soft-deleted sheet takes and shot cards without a shot row out', () => {
     const a = createSubjectWithDefaultLook(tx(), ctx, { kind: 'character', name: 'Ali', fields: userFields({}) });
     sqlite.exec(`INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('sn','shots','root','shots:s','ready','none',1,1);
