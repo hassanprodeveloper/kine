@@ -89,3 +89,81 @@ Commits read: S2 task commits since 2026-11-28 on `feature/app-design-system-upd
 
 - U29 (scene name vs slugline) and U48 (refused `scene.approve` closes the confirmation with no error): both built as the table says; confirm or rule.
 - S2-T11b: scene-approved reference conflicts with itself (S04 row meta vs panel); S2-T14 rules on it.
+
+## S3 Docs sweep (S3-T01..S3-T10)
+
+Commits read: `22ff12a`, `8c54915` (T02), `45b9cba` (T03), `5532158`, `202a978` (T04), `5818117` (T08), `813d07b` (T09), on branch `task/S3-b`. Inputs: `A2-docs.md` §1-§2, §4, `workflow-requirements.md`. **Scope of this record:** the S3-b branch holds T02-T04 and T08-T10. T01 (PRD), T05 (studio spec, README cross-links), T06 (PLAN.md) and T07 (slice plans) are built on another branch; their rows are not recorded here and the grep table below still shows what they will remove. The slice verifier re-runs the table after the merge.
+
+### Files changed by S3 (this branch)
+
+| Task | Files |
+|---|---|
+| T02 | `docs/spec/02-domain-model.md`, `04-state-machines.md` |
+| T03 | `docs/spec/01-architecture.md`, `03-api-contract.md`, `08-llm-backends.md`, `09-offline-errors.md` |
+| T04 | `docs/spec/13-ui.md`, `14-testing.md`, `docs/redesign/UNSPECIFIED.md` (U49) |
+| T08 | `docs/PHASE-2-STATUS.md`, `docs/kine-system-design-handoff/MIGRATION.md` (banner and A2 §1.10 rows only), `packages/schema/src/entities.ts` (one comment) |
+| T09 | `docs/process/README.md`, `docs/process/review-checklists.md` |
+| T10 | this file; `docs/redesign/UNSPECIFIED.md` (U49 path) |
+
+### Statements replaced
+
+| Doc | Was | Now |
+|---|---|---|
+| `PHASE-2-STATUS.md` §4 | core, schema, every command and query "unaffected, kept as is" | core commands, queries and migrations change where `workflow-requirements.md` requires |
+| `PHASE-2-STATUS.md` §4, :52 | Style and ShotCard listed for restyle; "dark tokens (DL-38)" | removed or rebuilt, not restyled; "replaced by DL-48" |
+| `MIGRATION.md` banner | none | audit of the first migration; the handoff workflow and PROMPT-2 win where they conflict |
+| `MIGRATION.md` 24, 26, 30, 109-113, 169, 174-177, 199 | sub-canvas kept; list approval; no design for Style node; prompt forbids IPC changes; no Style edges; "Create videos"; no variant menu, avatars, lock | superseded by W22, W19, W1, PROMPT-2, W6, W20, W12-W13, W2/W24, W23 |
+| `schema/src/entities.ts:102` | `scene.autopilot_json`: `{stage, status, updatedAt}` | unused, never written (W21, DL-50); kept because migrations are forward-only |
+| `process/README.md:22` | Phase 3 Studio, no pointer | points to `docs/redesign/PLAN.final.md` |
+| `process/review-checklists.md:41-42` | 13 §14 token (DL-38); light-theme ban | `tokens.css` token or `bundle.css` class (DL-48); ban deleted |
+| `UNSPECIFIED.md` U49 | `canvas/design/GenerationCard.tsx:511` | `apps/desktop/src/renderer/cards/GenerationCard.tsx:511` (the file that holds the handler) |
+
+### Statements deliberately left
+
+| Statement | Reason |
+|---|---|
+| A2 §1.10 code comments (`ScenesNode.tsx:4`, `StyleNode.tsx`, `commands/style/update.ts:1`, `domain/style.ts`, `domain/layout.ts`, `store/types.ts:22`, `queries/project-snapshot/nodes.ts:4`) | Already replaced in S2 (grep: no "approves the list", no Style-node header, no `sceneId` open-scene comment). |
+| `MIGRATION.md` "No design exists" at :36, :39 (onboarding, Settings pages) | Not Style-node rows; still true. |
+| `AGENTS.md`, `.claude/skills/kine-*`, `.claude/agents/kine-*` | S2-T01 put the handoff first in `AGENTS.md` (item 0). `kine-planner.md:12` and `kine-slice-plan` step 1 list sources for Kine slice plans without an order; they do not disagree with it. No change. |
+| DL-38 row in `docs/spec/README.md:70` | Already marked superseded by DL-48; README cross-links belong to T05. |
+| `autoDraftReview` (project setting, `entities.ts:84`, `02-domain-model.md:45`) | left (owner): its trigger was removed with the autopilot step from the 08 diagram (DL-50), so nothing sets or reads it. Remove the field, or give it a trigger, is the owner's call. |
+| `scene.autopilot_json`, `AutopilotSchema`, snapshot `autopilot` | Kept; migrations are forward-only. Unused (see above). |
+| `PHASE-2-STATUS.md` "Style node" in history rows (:69) | Historical record of task 2.04. |
+
+### Handoff conflicts for the owner (read-only, not edited)
+
+A2 §2, resolved by the authority order (reference HTML, then W-rules):
+
+1. `design/docs/canvas-and-nodes.md:11` (Scene Shots sub-canvas) vs W22 and `canvas-full-pipeline.html`: the Shots node on the root canvas wins.
+2. `design/docs/canvas-and-nodes.md:7` (`node-width` 320 / `node-width-sm` 264) vs the reference widths (300/340/280/360/828/440/300): the reference markup wins.
+3. `design/docs/canvas-and-nodes.md:3` (Idea, Script, Scenes and sheets, Shots) vs W1 (adds Film, Video editor): W1 wins.
+4. `canvas-and-nodes.md:9` ("edge from the selected node") vs `canvas-nodes.md:15`: C3 wins, the leaving edge (`MIGRATION.md:170` applies it).
+5. `app-shell.md:6` (settings and help pinned to the bottom) vs the reference sidebars: the reference wins (`MIGRATION.md:195`).
+6. `motion-and-performance.md:11` (editor keys J K L, I O, S) vs W7 (no editor behavior in V1): W7 wins; no editor keys.
+
+None edited.
+
+Read-only handoff rows of A2 §1.12, reported and not edited: `AGENT-GUIDE.md:41` ("Presentation only"), `PROMPT.md:37` and `:90` ("Do not change data flow, IPC, stores, persisted formats or business logic"). PROMPT-2 §2 supersedes them for this run. `MIGRATION.md` is the one handoff file the migration writes; T08 edited only its banner and the A2 §1.10 rows.
+
+Untracked `docs/behavior-and-motion.md` (copy of the handoff file): left; the owner decides whether to delete it (docs-sync rule 1, no parallel copies).
+
+### Grep table (run 2026-12-01 on `task/S3-b`)
+
+Command: `grep -rliE "<phrase>" docs/PRD.md docs/spec docs/plans docs/process AGENTS.md .claude/skills .claude/agents docs/PHASE-2-STATUS.md`.
+
+| Phrase | Files still carrying it | Owner |
+|---|---|---|
+| Create videos | `plans/slice-1.md`, `plans/slice-3.md`, `spec/PLAN.md`, `spec/README.md` | T05-T07 (not on this branch); README rows are the DL history |
+| autopilot | `plans/slice-2,3,7,9.md`, `spec/02,03,04,05`, `PLAN.md`, `README.md` | spec files: `autopilot_json` column and "no autopilot" statements (kept on purpose); plans and PLAN: T06, T07 |
+| sub-canvas | `plans/slice-1.md`, `spec/PLAN.md`, `spec/README.md` | T06, T07; README is DL history |
+| Style node | `PHASE-2-STATUS.md`, `PRD.md`, `plans/slice-2,5,B.md`, `PLAN.md`, `README.md` | PRD T01; plans T07; PLAN T06; PHASE-2-STATUS is history (:69) |
+| Approve list | `plans/slice-1.md` | T07 |
+| three images per character | none | done |
+| presentation-only | `spec/README.md` | DL history (DL-38 row) |
+
+Hits in `spec/02-05` for "autopilot" are mentions that the column is unused; none says autopilot generates. The slice verifier re-runs this table after T01, T05, T06 and T07 merge.
+
+### Open owner questions
+
+- `autoDraftReview`: remove or give a trigger (above).
+- Delete the untracked `docs/behavior-and-motion.md`?
