@@ -115,7 +115,7 @@ UNIQUE(look_id, provider, kind)
 | style_override_json | TEXT NULL | |
 | approved_at | INTEGER NULL | |
 | shots_node_id | TEXT NULL | created by `scene.generateVideos` (approved scenes only) |
-| autopilot_json | TEXT NULL | `{stage: split\|prompts\|drafts\|done, status, updatedAt}`; unused since migration 0002, kept (forward-only) |
+| autopilot_json | TEXT NULL | `{stage: split\|prompts\|drafts\|done, status, updatedAt}`; no code writes it since migration 0002; kept (forward-only); `project.snapshot` still reads it (`queries/project-snapshot/scenes.ts:22`) |
 | script_version_id | TEXT NULL FK script_version | script version the scene was cut from (0002); set by `scene.create` and extraction to the locked version, else the approved one, else NULL |
 | text | TEXT NULL | the scene's script text (0002; written from S2-T07) |
 

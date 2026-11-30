@@ -11,6 +11,8 @@ stateDiagram-v2
   working --> ready: work done
   working --> failed: error needing a decision
   working --> interrupted: app quit / connection lost mid-LLM
+  working --> paused: CLI signed out / limit hit / provider paused (Unspecified (Q5))
+  paused --> working: resume (Unspecified (Q5))
   failed --> working: Retry
   interrupted --> working: Retry
   ready --> working: Regenerate / more work
@@ -24,8 +26,9 @@ stateDiagram-v2
 | ready | Work finished; awaiting approval or approved | approval controls |
 | failed | Needs a user decision | red, error + Retry |
 | interrupted | Work stopped by quit/crash/connection loss; **never auto-retried for LLM** | "Interrupted: <reason>" + Retry |
+| paused | Waiting on user/provider/CLI (not an error). Kept in the engine (`packages/core/src/domain/node.ts:27`); the design shows no node `paused`: Unspecified (Q5) | amber, reason, Resume (as built) |
 
-The design (W4) has no node `paused` state; CLI and provider pauses show on the cards and the banner (G4). Whether the engine keeps a node `paused` is Unspecified (Q5).
+The design (W4) shows no node `paused` state; CLI and provider pauses show on the cards and the banner (G4). The engine and schema keep node `paused`; whether it stays is Unspecified (Q5).
 
 `approval` is orthogonal: `none → approved → locked` (script, scenes list, looks).
 
