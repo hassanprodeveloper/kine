@@ -143,7 +143,7 @@ Toolchain decisions:
 | V2-6 | Works windowless | Engine independent of windows; tray mode keeps it alive (DL-18) | e2e: close window, job completes |
 | V2-7 | Notifications are events | `notification.raised` event → desktop host maps to OS notification | Unit test |
 | V2-8 | Proxies small & HTTP-friendly | H.264 MP4 proxies with `+faststart` ([10](10-storage-media.md)) | — |
-| V2-9 | No renderer-only state that matters | Undo stacks, autopilot progress, approvals live in engine | — |
+| V2-9 | No renderer-only state that matters | Undo stacks and approvals live in engine | — |
 
 ## 5. Runtime flows (reference)
 

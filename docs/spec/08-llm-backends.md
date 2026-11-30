@@ -283,9 +283,11 @@ Every step starts a **fresh session** (`--session-id`); only the invalid-output 
 | `script.write` | Idea → Script | none | 3 | high | `{title, markdown}` |
 | `script.extract` | `script.approve` | none | 3 | high | `{scenes[], subjects[]}` (below) |
 | `scene.splitShots` | "Generate videos" (`scene.generateVideos`, Shots node created) | none | 3 | high | `{shots[{order, durationSec, prompt}]}` (S2-T13; the example below is the fuller target schema); the input carries `maxDurationSec` from the manifests (A-15) and a longer shot fails validation |
+| `sheet.writePrompt` | planned in S4 (W12): Claude writes the sheet prompt | see S4-T03 | | | `{prompt}` (schema in S4) |
+| `scene.edit` | planned in S4 (W18): Edit with Claude | see S4-T05 | | | `{scene fields, summary}` (schema in S4) |
 | `shot.writePrompts` | per scene, batch | Read,Glob,Grep | 6 | high | `{shots[{shotId, spec: ShotSpec}]}` |
 | `prompt.rewriteWithSkills` | DL-14, skill mode rewrite | none | 3 | medium | `{prompt, negativePrompt?, charCount}` |
-| `preflight.check` | DL-10 (autopilot / Check) | Read,Glob,Grep | 4 | medium | `{ok, issues[{type: context_conflict\|content_risk\|continuity, severity, note, field?}]}` |
+| `preflight.check` | DL-10 (Check button) | Read,Glob,Grep | 4 | medium | `{ok, issues[{type: context_conflict\|content_risk\|continuity, severity, note, field?}]}` |
 | `draft.review` | DL-10 | Read,Glob,Grep | 8 | medium | `{verdict: pass\|warn\|fail, issues[{type: face\|outfit\|action\|camera\|lighting\|other, severity: low\|med\|high, note, frame?}]}` |
 | `take.reviseAfterReject` | Revise & reroll | Read,Glob,Grep | 4 | medium | `{spec: ShotSpec, changeNote}` |
 | `content.rewrite` | after `content_rejected` | none | 3 | medium | `{spec: ShotSpec, prompt, changeNote}` |
@@ -345,7 +347,7 @@ Example — `scene.splitShots` (`--json-schema`):
 | Rule | Decision |
 |---|---|
 | Size | target < 2,000 words; `filmContext.update` instructed to stay under; engine warns > 2,500 |
-| Updates | after script approval, sheet lock, scenes approval → `filmContext.update`; diff shown, applied on user accept (auto-accept in autopilot) |
+| Updates | after script approval, sheet lock, scenes approval → `filmContext.update`; diff shown, applied on user accept |
 | History | each revision saved to `context/history/NNN.md`, row in `film_context_rev` |
 | User edits | allowed any time (`filmContext.update` command, source `user`) |
 | Lessons | `lesson.propose` → `lesson(status=proposed)`; appended only on `lesson.approve` |
@@ -378,7 +380,7 @@ sequenceDiagram
   participant L as LLM runner
   T->>M: draft take ready
   M->>M: ffmpeg frames at 10/35/65/90% → assets role=frame_sample
-  alt autopilot or autoDraftReview on (DL-10)
+  alt user pressed Review (DL-10)
     M->>L: draft.review(frames, sheets, ShotSpec)
     L->>L: claude -p (Read frames + sheets)
     L-->>T: verdict → take.review_json

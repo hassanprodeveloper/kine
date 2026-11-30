@@ -63,7 +63,6 @@ Event = { seq: number, ts: number, type: EventType, entityId: string, data: unkn
 | `attempt.updated` | state, pause_reason, error (normalized), submitted_at, finished_at, providerStatus (provider's status string only, e.g. `queued`/`running`; never URLs or bodies — DL-45/16 §5) | ✓ |
 | `asset.updated` | state, mime, dims, duration | ✓ |
 | `llm.run.updated` | step, status, error | ✓ |
-| `autopilot.updated` | scene id, stage, status | ✓ |
 | `settings.updated` (app) | changed keys with their new values (`settings.update`, `onboarding.complete`, `llm.setPath`); never `llm.status`/`tracker.latencyEwma` (own events) | ✓ |
 | `provider.status` (app) | provider, state (`ok`\|`paused`), reason | ✓ |
 | `connectivity.changed` (app) | device online, per-target reachability | ✓ |
@@ -93,9 +92,9 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 | `idea` | `idea.update`, `idea.expand`, `idea.skip` |
 | `script` | `script.paste`, `script.generate`, `script.edit`, `script.approve` |
 | `subject` | `subject.create`, `subject.update`, `subject.delete`, `look.create`, `look.update`, `look.lock {action:'lock'|'unlock'}` (one command; unlock refused while a shot or an approved scene uses the look, W14), `look.registerIdentity`, `look.setVoiceRef`, `look.rerender {lookId}` (stale or uploaded character sheet → derived look with a fresh Seedream sheet, so it can be registered at lock; G-4, slice 2) |
-| `sheet` | `sheet.upload`, `sheet.generate` (→ card.generate) |
+| `sheet` | `sheet.upload`, `sheet.generate` (→ card.generate). Planned in S4: `sheet.writePrompt` (Claude writes the sheet prompt, W12) and `sheet.generate {subjectId, name, description, referenceAssetIds, skillIds, modelId, prompt}`; Upload names the new variant (W12), the payload change is S4 (today `sheet.upload {lookId}`) |
 | `style` | `style.update`, `scene.styleOverride` |
-| `scene` | `scene.create`, `scene.update`, `scene.delete`, `scene.reorder`, `scene.approve {sceneId}` (S2-T09, W19: sets `scene.approved_at`, freezes `scene_subject.look_id` to the look used (A-6), irreversible, starts nothing; a repeat answers `outcome: 'already_approved'`), `scene.generateVideos {sceneId}` → `{shotsNodeId, created}` (S2-T12, W20: refuses an unapproved scene with `not_approved` (carried by `preflight_failed`), node-first → shots node created `ready`, a repeat answers `created: false`, starts no job, attempt or LLM run), `scene.resume`, `scene.generateDrafts {sceneId}`, `scene.finalizeApproved {sceneId, resolution}`, `autopilot.start`, `autopilot.pause` |
+| `scene` | `scene.create`, `scene.update`, `scene.delete`, `scene.reorder`, `scene.approve {sceneId}` (S2-T09, W19: sets `scene.approved_at`, freezes `scene_subject.look_id` to the look used (A-6), irreversible, starts nothing; a repeat answers `outcome: 'already_approved'`), `scene.generateVideos {sceneId}` → `{shotsNodeId, created}` (S2-T12, W20: refuses an unapproved scene with `not_approved` (carried by `preflight_failed`), node-first → shots node created `ready`, a repeat answers `created: false`, starts no job, attempt or LLM run), `scene.resume`, `scene.generateDrafts {sceneId}`, `scene.finalizeApproved {sceneId, resolution}`. Planned in S4: `scene.editWithClaude {sceneId, request}` and `scene.undoEdit {sceneId, editId}` (W18, Edit with Claude with Undo). There are no autopilot commands or events (W21). |
 | `shot` | `shot.split` (LLM), `shot.writePrompts` (LLM), `shot.create`, `shot.update`, `shot.delete`, `shot.reorder`, `shot.setLook`, `shot.setChain`, `shot.dismissStaleChain {shotId}`, `shot.preflight`, `shot.check` (Claude pre-flight) |
 | `card` | `card.generate` (new take(s); `variants`), `card.cancel`, `card.delete` |
 | `take` | `take.select`, `take.approve`, `take.reject {reason}`, `take.reroll`, `take.finalize {resolution}`, `take.delete`, `take.review` (Claude draft review), `take.useLastFrameAsNextStart` |

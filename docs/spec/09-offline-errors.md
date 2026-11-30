@@ -182,7 +182,7 @@ Gemini legacy `generateContent` may still return gRPC-style `RESOURCE_EXHAUSTED`
 | Content rejection | If CLI ready: Claude step `content.rewrite` proposes a rewritten prompt shown as a diff; user accepts/edits then retries. Never auto-submitted. |
 | Model retired | Detected by `model_unavailable`/`model_not_enabled` errors or by `GET /v1/models` `shutdown_date` (OpenAI, https://developers.openai.com/api/reference/resources/models/methods/list) on key test / daily. Affected cards flagged; "Replace model" opens form prefilled with the manifest's `successor` (if any) and re-validates refs. |
 | Unknown | Card shows "Needs check"; overlay lists candidates ([07](07-generation-tracker.md#unknown-submits)). |
-| Resume points | Project **Resume** and per-scene **Resume** start from the first unfinished card in script order; autopilot resumes at its stage. |
+| Resume points | Project **Resume** and per-scene **Resume** start from the first unfinished card in script order. |
 
 ## Open items
 
