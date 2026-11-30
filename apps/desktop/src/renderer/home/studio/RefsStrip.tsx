@@ -2,6 +2,7 @@
 // Wheel scroll and drag-to-reorder are Unspecified (behavior-and-motion.md §6): not built.
 import { useRef, useState } from 'react';
 import { Icon } from '../../shell/icons';
+import { pressKey } from '../../ui/pressKey';
 import { refsCounter, tagChoices } from './logic';
 import { useMenuKeys } from './menu-keys';
 import type { MediaType, RefTag, StudioModel, StudioRef } from './types';
@@ -48,7 +49,7 @@ export function RefsStrip({ refs, model, type, onAdd, onRemove, onTag }: RefsStr
       </div>
       <div ref={wrap} style={{ position: 'relative' }}>
         <div className="k-refs" data-testid="refs">
-          <div className="k-ref k-ref--add" onClick={onAdd}>
+          <div className="k-ref k-ref--add" role="button" tabIndex={0} onClick={onAdd} onKeyDown={(e) => pressKey(e, () => onAdd?.())}>
             <Icon name="plus" size={18} />
             <span>Add</span>
           </div>

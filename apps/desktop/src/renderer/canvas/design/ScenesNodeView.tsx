@@ -2,6 +2,7 @@
 // an approved scene without a Shots node shows Generate videos. Footer: Add scene.
 import type { ReactNode } from 'react';
 import { Icon } from '../../shell/icons';
+import { pressKey } from '../../ui/pressKey';
 import { Badge, type BadgeSpec } from './Badge';
 import { NodeFrame, type NodeViewProps } from './NodeFrame';
 
@@ -46,7 +47,14 @@ interface SceneRowProps {
 /** One `k-srow` of the Scenes node. */
 export function SceneRow({ row: r, generateLabel = 'Generate videos', onRow, onGenerateVideos }: SceneRowProps) {
   return (
-    <div className={r.selected === true ? 'k-srow k-srow--selected' : 'k-srow'} data-scene={r.id} onClick={() => onRow?.(r.id)}>
+    <div
+      className={r.selected === true ? 'k-srow k-srow--selected' : 'k-srow'}
+      data-scene={r.id}
+      role="button"
+      tabIndex={0}
+      onClick={() => onRow?.(r.id)}
+      onKeyDown={(e) => pressKey(e, () => onRow?.(r.id))}
+    >
       <span className="k-srow__no">{r.no}</span>
       <div className="k-srow__main">
         <div className="k-srow__title">{r.title}</div>

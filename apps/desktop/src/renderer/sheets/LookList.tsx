@@ -4,13 +4,14 @@
 // Design (canvas-nodes.md "Sheets", reference/canvas-full-pipeline.html, canvas-node-spec.html): one `k-well` image for the
 // selected look, the looks as `k-mini` chips (switching a chip switches the image), a dashed `k-mini--add` chip, then the
 // `k-node__line` notes. Rows of the other looks stay mounted, hidden, so each keeps its own selector and dialogs.
-import { Fragment, memo, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, memo, useMemo, useState, type ReactNode } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { GenerationCard } from '../cards/GenerationCard';
 import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
 import { kineStore, useKine } from '../store';
 import { Badge, Input } from '../ui';
+import { pressKey } from '../ui/pressKey';
 import { IdentityBadge } from './IdentityBadge';
 import { LockDialog, REAL_PERSON_NOTICE, showRegisterToggle } from './LockDialog';
 import { SheetGenerateDialog } from './SheetGenerateDialog';
@@ -26,13 +27,6 @@ const NOTE: Record<string, string> = {
 
 /** The dashed add chip: "+ Look" on characters, "+ Variant" on locations and props (canvas-nodes.md "Sheets"). */
 export const addChipLabel = (kind: string): string => (kind === 'character' ? '+ Look' : '+ Variant');
-
-/** Enter and Space press a `role="button"` chip, as a native button does. */
-function pressKey(e: KeyboardEvent<HTMLElement>, press: () => void): void {
-  if (e.key !== 'Enter' && e.key !== ' ') return;
-  e.preventDefault();
-  press();
-}
 
 export interface LookRowProps {
   projectId: string;
