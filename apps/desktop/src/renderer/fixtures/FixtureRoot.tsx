@@ -1,8 +1,11 @@
 import { lazy, Suspense, useMemo } from 'react';
 import { FIXTURES, fixtureName } from './index';
+import { isS6Name } from './s6';
 
 // `&source=live`: the live screen on a seeded store (fixtures/live), loaded only when asked for.
 const LiveFixture = lazy(() => import('./live/LiveFixture'));
+// S6 screens (setup, providers, skills) have their own live root (S6 rule 5).
+const S6LiveFixture = lazy(() => import('./s6/S6LiveFixture'));
 
 /** Renders the fixture named by `?fixture=`; an unknown name lists the known ones. */
 export default function FixtureRoot() {
@@ -16,7 +19,7 @@ export default function FixtureRoot() {
     return (
       <Suspense fallback={null}>
         <div data-fixture={name} data-fixture-source="live" style={{ display: 'contents' }}>
-          <LiveFixture name={name} />
+          {isS6Name(name) ? <S6LiveFixture name={name} /> : <LiveFixture name={name} />}
         </div>
       </Suspense>
     );

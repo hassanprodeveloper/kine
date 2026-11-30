@@ -1,0 +1,10 @@
+// S6 static fixtures (Setup, Providers, Skills; Build amendment 6, S6 rule 5): one entry per reference screen, added by the row that builds
+// the screen. Spread into FIXTURES (fixtures/index.ts). Dev and test builds only: nothing outside fixtures/ may import this folder.
+import type { ComponentType } from 'react';
+
+export const S6_FIXTURES: Record<string, () => Promise<{ default: ComponentType }>> = {};
+
+/** True for the `?fixture=` names `FixtureRoot` sends to S6LiveFixture on a live run (S6 rule 5). */
+export function isS6Name(name: string): boolean {
+  return /^(setup|providers|skills)-/.test(name);
+}

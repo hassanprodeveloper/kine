@@ -1,0 +1,71 @@
+// `?fixture=<name>&source=live` for the S6 screens (Setup, Providers, Skills): the live screen on the store, fed by a stub port that
+// answers from the S6 seed. Dev and test builds only (FixtureRoot is gated in App.tsx; this module is reached only through its lazy branch).
+import { createKineClient } from '@kine/schema/client';
+import { lazy, Suspense, useLayoutEffect, useState } from 'react';
+import { kineStore, loadAppSnapshot } from '../../store';
+import { S6_SEEDS, s6FixtureNames, type S6Seed, type SetupStepName } from './seed';
+import { createS6StubPort } from './stub';
+import type { StubPort } from '../live/stub-client';
+
+const OnboardingScreen = lazy(() => import('../../onboarding/OnboardingScreen'));
+
+/** What the setup opens with, from the screen name (S6 rule 5); the app never passes these. */
+export interface SetupOpening {
+  initialStep: SetupStepName;
+  initialValues?: Record<string, string>;
+}
+
+/** `setup-a1-welcome` opens the welcome step, `-a2-` Claude Code, `-a3-` Providers, `-a4-` Storage, `-a5-` Ready; other names have no setup. */
+export function setupOpeningFor(name: string, seed: S6Seed = S6_SEEDS[name] as S6Seed): SetupOpening | null {
+  if (!name.startsWith('setup-')) return null;
+  const step = /^setup-a([1-5])-/.exec(name)?.[1];
+  const steps: SetupStepName[] = ['welcome', 'cli', 'providers', 'storage', 'done'];
+  if (step === undefined) return null;
+  return { initialStep: steps[Number(step) - 1] as SetupStepName, ...(seed.initialValues ? { initialValues: seed.initialValues } : {}) };
+}
+
+/** Installs the stub port as `window.kine` (before the first `getKine()`) and loads the seeded app snapshot into the store. */
+async function install(name: string): Promise<boolean> {
+  const seed = S6_SEEDS[name];
+  if (seed === undefined) return false;
+  const port = createS6StubPort(seed);
+  const w = window as unknown as { kine: StubPort; __kineFixtureCommands?: StubPort['commands'] };
+  w.kine = port;
+  // Behavior specs read the recorded commands here.
+  w.__kineFixtureCommands = port.commands;
+  await loadAppSnapshot(createKineClient(port), kineStore);
+  return true;
+}
+
+export default function S6LiveFixture({ name }: { name: string }) {
+  const [ok, setOk] = useState<boolean | null>(null);
+  useLayoutEffect(() => {
+    let live = true;
+    void install(name).then((r) => {
+      if (live) setOk(r);
+    });
+    return () => {
+      live = false;
+    };
+  }, [name]);
+  if (ok === null) return null;
+  if (!ok) {
+    return (
+      <ul data-fixture="unknown">
+        {s6FixtureNames().map((n) => (
+          <li key={n}>{n}</li>
+        ))}
+      </ul>
+    );
+  }
+  const opening = setupOpeningFor(name);
+  // The Providers and Skills pages are mounted here by the rows that build them (S6-T10 onward); the setup by S6-T03 onward.
+  // `initialStep` and `initialValues` are added to OnboardingScreen by the first setup row.
+  if (opening === null) return null;
+  const props: object = opening;
+  return (
+    <Suspense fallback={null}>
+      <OnboardingScreen {...props} />
+    </Suspense>
+  );
+}
