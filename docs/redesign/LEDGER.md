@@ -67,6 +67,9 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T10b | done | B1 | V1 PASS | 20fbf27 | 1 |
 | S2-T16 | done (attempt 3; live node region pending S2-T10c) | B3 | V4 PASS | 7d802ae, ec26435, e9f926b | 3 |
 | S2-T19 | done | B4 | V4 PASS | 5a5bcaf, 8092b9c, d229da9 | 3 judged |
+| S3-T02 | done | B1 | R PASS (kine-reviewer) | 22ff12a 8c54915 | 2 |
+| S3-T03 | done | B1 | R PASS (kine-reviewer) | 45b9cba | 1 |
+| S3-T04 | done | B1 | R PASS (kine-reviewer) | 5532158 202a978 | 2 |
 | S3-T01 | done | B1 | V1 PASS | 60d302e | 1 |
 | S3-T05 | done | B1 | V1 PASS | 7850948 | 1 |
 | S3-T06 | done | B1 | V1 PASS | 76f44c7 | 1 |
