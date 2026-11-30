@@ -45,7 +45,8 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S2-T07 | done | B2 | V2 PASS | 33d598e, 7a229b8 | 2 |
 | S2-T08 | done | B1 | V1 PASS | 2ff2f35 | 1 |
 | S2-T09 | done | B2 | V2 PASS | ac34305, f4fecfe | 2 |
-| S2-T11a | attempt 1 FAIL (3 builder fixes + plan gaps); fix builder and amendment 5 planner running | B2 | V1 FAIL | c8fb34c | 1 |
+| S2-T10f | building (Build amendment 5; merges before S2-T11a) | B1 | | | 1 |
+| S2-T11a | attempt 1 FAIL; fixes built (`96fc97d`); amendment 5 extra work next, re-verify after S2-T10f | B3 | V1 FAIL | c8fb34c, 96fc97d | 1 |
 | S2-T10c | done | B1 | V1 PASS | 1b0cbd7 | 1 |
 | S2-T10d | done | B1 | V1 PASS | 8a11994 | 1 |
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
@@ -151,3 +152,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-30 Owner dropped the 2026-11-30 handoff update (CHANGELOG.md, VERSION): first-run setup (SETUP_VARIANT = A), Providers page, Skills page as new slice S6; polish becomes S7; reference styles moved to `reference/ds/kine/`. Committed as `fd0c6d4` (owner content, clerical). Hotfix HF-ds-path (visual tooling routes `ds/kine/` to the new folder) and Build amendment 6 planner (S6 rows, S6→S7 renumber) dispatched. Amendment 6 is built on amendment 5 (`b7bf763`, under review).
 - 2026-11-30 Build amendment 5 review: CHANGES REQUIRED (0 blockers, 5 majors: scene full-screen gate lost while U29 open; poster hook on the wrong URL builder; static scene parts unmeetable; S4-T06 confirm gate and stub-client; S4-T09 seed owner and clock; 10 minors). The planner revises it; re-review follows (majors).
 - 2026-11-30 HF-ds-path PASS and merged as `e222dc8` (visual tooling routes `ds/kine/`). Stale prose (`PLAN.final.md:140,1391`, `DOC-SYNC.md:19`) queued for amendment 6 and S2 docs-sync.
+- 2026-11-30 Build amendment 5 re-review APPROVED (`reviews/plan-amendment-5-review-2.md`); minors N1/N2 applied. Merged as `76e86be`, `201aefa`, `7be3753`. New task S2-T10f (part regions, live masks `count`/`u29`/`u31`, img-complete check) merges before S2-T11a's re-verify. U29, U30, U31 are now in §8.1.
