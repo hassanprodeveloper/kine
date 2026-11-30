@@ -22,7 +22,7 @@ async function ready(page: Page): Promise<Box> {
   await expect(page.locator('.react-flow__node').first()).toBeAttached({ timeout: 15_000 });
   // Fit then zoom out so the nodes sit well inside the pane: a drag within ~40px of the pane edge auto-pans.
   const pill = page.locator('.k-zoom');
-  await pill.getByRole('button', { name: 'Fit to screen' }).click();
+  await page.locator('.k-ctoolbar').getByRole('button', { name: 'Fit to screen' }).click();
   await pill.getByRole('button', { name: 'Zoom out' }).click();
   let before = await transform(page);
   await expect.poll(async () => { const now = await transform(page); const still = now === before; before = now; return still; }, { intervals: [300] }).toBe(true);

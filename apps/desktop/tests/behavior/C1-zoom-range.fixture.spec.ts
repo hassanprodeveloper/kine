@@ -66,7 +66,7 @@ test('C1 wheel zoom stops at 400% and at 10%, and moves only the viewport transf
 test('C1 Zoom in raises the level and Fit returns to the fitted level', async ({ page }) => {
   await ready(page);
   const pill = page.locator('.k-zoom');
-  await pill.getByRole('button', { name: 'Fit to screen' }).click();
+  await page.locator('.k-ctoolbar').getByRole('button', { name: 'Fit to screen' }).click();
   await expect.poll(() => scale(page)).not.toBe(1);
   const fitted = await scale(page);
 
@@ -76,7 +76,7 @@ test('C1 Zoom in raises the level and Fit returns to the fitted level', async ({
   await pill.getByRole('button', { name: 'Zoom out' }).click();
   await expect.poll(() => scale(page)).toBeLessThan(fitted);
 
-  await pill.getByRole('button', { name: 'Fit to screen' }).click();
+  await page.locator('.k-ctoolbar').getByRole('button', { name: 'Fit to screen' }).click();
   await expect.poll(() => scale(page)).toBeCloseTo(fitted, 5);
 });
 
