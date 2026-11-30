@@ -44,7 +44,7 @@ export interface S6Seed {
   /** The `llm.detect` command result. */
   llmDetect: BackendStatus;
   /** The `storage.freeSpace` answer. */
-  freeSpace: { freeBytes: number };
+  freeSpace: { freeBytes: number; totalBytes: number; writable: boolean };
   /** The setup step the screen opens at (S6LiveFixture); absent for the Providers and Skills pages. */
   setupStep?: SetupStepName;
   /** Key drafts the setup opens with (the reference's typed-in fields). */
@@ -122,12 +122,12 @@ const INSTRUCTIONS = `Write Seedance prompts as one paragraph.
 Start with the subject and the action, then the camera move, then light and lens.
 Keep each shot to a single beat. No dialogue, no on-screen text.
 Name characters by their sheet name so the references stay attached.`;
-const skill = (name: string, description: string, usedFor: SeedSkillRow['usedFor'], builtIn: boolean, instructions = ''): SeedSkillRow => ({
+const skill = (name: string, description: string, usedFor: SeedSkillRow['usedFor'], builtIn: boolean, instructions = '', enabled = true): SeedSkillRow => ({
   name,
   description,
   usedFor,
   builtIn,
-  enabled: true,
+  enabled,
   instructions,
 });
 // skills-list-editor.html: the editor is open on "Seedance prompt style"; the other rows draw no instructions.
@@ -136,10 +136,11 @@ const SKILLS: SeedSkillRow[] = [
   skill('Seedance prompt style', 'One paragraph, one beat per shot.', ['prompt-rewrite'], false, INSTRUCTIONS),
   skill('Character sheet layout', 'Front without head, back with head, and face in one image.', ['sheet-prompts'], true),
   skill('Prop sheet angles', 'One image of the prop from several angles.', ['sheet-prompts'], true),
-  skill('Dialogue-free scenes', 'Keeps shots silent and describes action only.', ['prompt-rewrite'], false),
+  skill('Dialogue-free scenes', 'Keeps shots silent and describes action only.', ['prompt-rewrite'], false, '', false),
 ];
 
-const FREE = { freeBytes: 412 * GB };
+// setup-a4-storage.html: 412 GB free; its k-progress__fill is 18 % wide, the used share (total - free) / total (U45), so total = free / 0.82.
+const FREE = { freeBytes: 412 * GB, totalBytes: Math.round((412 * GB) / 0.82), writable: true };
 const setup = (step: SetupStepName, signedIn: boolean): S6Seed => ({
   app: app(false, [BYTEPLUS_KEY, REJECTED_KEY], signedIn),
   providers: SETUP_ROWS,
