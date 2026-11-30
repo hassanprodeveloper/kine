@@ -50,11 +50,14 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 | S6-T02 | done | B3 | V3 PASS | 97c8924 2059f02 358f19d  | 3 |
 | S6-T03 | done | B1 | V1 PASS | 67844d9 | 1 |
 | S6-T04 | done | B3 | V3 PASS | c1d402d e86bf7e 4888a61 | 3 |
+| S6-T10 | attempts 1–2 FAIL (test gaps); attempt-3 commits b36655e, e15f224, df4180e (wt agent-a465bb8517da07a3d) built, verification paused (restart attempt-3 verifier) | B3 | V2 FAIL | b36655e, e15f224, df4180e | 2 |
 | S6-T08 | done | B1 | V1 PASS | f9f5176 | 1 |
 | S2-T11a | done | B5 | V2 PASS | 3c55df4 92bbc38 bcfbd27 b369b7f 1760c3a | 2 |
 | S2-T11b | done | B1 | V1 PASS | 912e7f2 | 1 |
 | S2-T12 | done | B1 | V1 PASS | f5d5ed3 | 1 |
 | S2-T13 | done | B1 | V1 PASS | 16fa099 | 1 |
+| S2-T14 | built `82b2bc4` (wt agent-a6d5585cb7d5ae3dc), verification paused (restart verifier) | B1 | | 82b2bc4 | 1 |
+| S2-T15 | builder stopped by pause (restart fresh; discard its worktree agent-a7d9595410c4857f0) | | | | 0 |
 | S2-T10c | done | B1 | V1 PASS | 1b0cbd7 | 1 |
 | S2-T10d | done | B1 | V1 PASS | 8a11994 | 1 |
 | S2-T10 | done | B1 | V2 PASS | 6133dd6 | 1 |
@@ -173,3 +176,4 @@ HOME_VARIANT = A · BRANCH = `feature/app-design-system-update`
 - 2026-11-30 S6-T03 PASS and merged as `67844d9`. **Ruling (plan gap, PLAN.final:1221):** each S6 row that adds a static view (S6-T10, T11, T12, T13, T15, T18) records that screen's static region and part percents in `docs/redesign/baseline.md` (S6 section) as part of its own acceptance; `skills-list-editor` is recorded when S6-T15 is unblocked (Q20/Q21); S6-T19 checks the S6 section is complete. Builders get this in their brief; the plan text is corrected at the S6 docs-sync.
 - 2026-11-30 S2-T12 PASS and merged as `f5d5ed3`. Refusal of an unapproved scene is `preflight_failed` with message `not_approved: …` (no taxonomy change; S2-T09 precedent). Cosmetic for S2 docs-sync: `shot-commands.test.ts:113` title still says 'answers existing'.
 - 2026-11-30 S2-T13 PASS and merged as `16fa099`. For the S2 slice verifier: `starter.prepare` after commit can leave a node preparing if catalog/settings are unreadable (robustness note); 08 §7 context table lists more split inputs than built (docs-sync).
+- 2026-11-30 **Paused by the owner.** Stopped with no verdict (not counted as attempts): S2-T14 verifier (commit `82b2bc4`), S6-T10 attempt-3 verifier (commits `b36655e`, `e15f224`, `df4180e`), S2-T15 builder (partial worktree, restart fresh). To resume: (1) re-run the S2-T14 verifier on `82b2bc4` (key question: is the 'Shots S03 (preparing)' gate deferred to S2-T15 by the plan?); (2) re-run the S6-T10 attempt-3 verifier; (3) restart the S2-T15 builder fresh on the tip (S2-T14 verify-pending; files disjoint). Owner questions still open: Q20, Q21, Q23, Q24, Q28–Q31, C-7, U48, test rules. S5 fact files are in the session scratchpad `research/S5-T16..T20-*.md` (move into the repo when S5 starts).
