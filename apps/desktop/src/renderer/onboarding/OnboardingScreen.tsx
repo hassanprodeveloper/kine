@@ -27,6 +27,8 @@ export default function OnboardingScreen({ initialStep = 'welcome', initialValue
   }, []);
   const toStorage = useCallback(() => setStep('storage'), []);
   const toDone = useCallback(() => setStep('done'), []);
+  const toCli = useCallback(() => setStep('cli'), []);
+  const toProviders = useCallback(() => setStep('providers'), []);
   const onFinished = useCallback((projectId: string | null) => {
     if (projectId === null) closeProject();
     else openProject(projectId);
@@ -40,12 +42,14 @@ export default function OnboardingScreen({ initialStep = 'welcome', initialValue
           <ProvidersStep
             llmEnabled={llmEnabled}
             draft={values['byteplus'] ?? ''}
-            onDraft={(v) => setValues((o) => ({ ...o, byteplus: v }))}
+            drafts={values}
+            onDraft={(v, id = 'byteplus') => setValues((o) => ({ ...o, [id]: v }))}
+            onBack={toCli}
             onDone={toStorage}
           />
         ) : null}
-        {step === 'storage' ? <StorageStep onDone={toDone} /> : null}
-        {step === 'done' ? <DoneStep onFinished={onFinished} /> : null}
+        {step === 'storage' ? <StorageStep onBack={toProviders} onDone={toDone} /> : null}
+        {step === 'done' ? <DoneStep onBack={toStorage} onAddProvider={toProviders} onFinished={onFinished} /> : null}
       </SetupFrame>
     </div>
   );

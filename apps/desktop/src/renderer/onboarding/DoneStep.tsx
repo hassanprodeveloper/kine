@@ -1,81 +1,126 @@
-// Wizard step 6: create the first project, blank or from the sample script (13 §2). Completes onboarding.
+// Setup step 5, Ready (setup-a5-ready.html): the three summary rows and Open Kine (C-1: no project is created here).
 import type { KineClient } from '@kine/schema/client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getKine } from '../kine';
-import { Button, Input, Panel } from '../ui';
-import styles from './OnboardingScreen.module.css';
-import wizard from './WizardSteps.module.css';
-// Shipped sample: a synthetic original script (Q-S-7), copy of spikes/cli/fixtures/scripts/script-005min.md.
-import sampleScript from '../../../resources/samples/sample-script.md?raw';
+import { Icon } from '../shell/icons';
+import { useKine } from '../store';
+import { NOT_INSTALLED_TITLE, UNSUPPORTED_TITLE } from './CliStep';
+import { connectedCount, NO_PROVIDER_REASON, type SetupProvider } from './ProvidersStep';
+import { Mono, SetupRow } from './SetupRow';
+import { formatBytes, storageReady, type DriveInfo } from './StorageStep';
 
-export type DoneChoice = 'blank' | 'sample';
-export const DEFAULT_PROJECT_NAME = 'My first film';
+export type ClaudeCheck = 'ready' | 'signed_out' | 'not_installed' | 'outdated';
+
+const CLAUDE_REASON: Record<Exclude<ClaudeCheck, 'ready'>, string> = {
+  signed_out: 'Sign in to continue',
+  not_installed: NOT_INSTALLED_TITLE,
+  outdated: UNSUPPORTED_TITLE,
+};
+
+const joinNames = (names: readonly string[]): string =>
+  names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+
+/** "BytePlus is connected. Kling has no key and MiniMax rejected its key." from the drawn fragments per provider (U44). */
+export function providersSentence(rows: readonly SetupProvider[]): string {
+  const ok = rows.filter((r) => r.state === 'connected').map((r) => r.name);
+  const frag = rows
+    .filter((r) => r.state !== 'connected')
+    .map((r) => (r.state === 'rejected' ? `${r.name} rejected its key` : r.state === 'paused' ? `${r.name} is paused` : `${r.name} has no key`));
+  const first = ok.length === 0 ? '' : `${joinNames(ok)} ${ok.length === 1 ? 'is' : 'are'} connected.`;
+  const rest = frag.length === 0 ? '' : `${joinNames(frag)}.`;
+  return [first, rest].filter((x) => x !== '').join(' ');
+}
+
+/** The line under "Kine is ready": names the connected providers, as drawn. */
+export function readyLead(rows: readonly SetupProvider[]): string {
+  const ok = rows.filter((r) => r.state === 'connected').map((r) => r.name);
+  return ok.length === 0 ? NO_PROVIDER_REASON : `You can generate with ${joinNames(ok)} now. Add the other providers any time in Settings.`;
+}
+
+/** Why Open Kine is disabled: the failing row's own words (U43); an unwritable folder has none yet (Q31). null = nothing fails. */
+export function openBlocker(claude: ClaudeCheck, rows: readonly SetupProvider[], drive: DriveInfo | null): string | null {
+  if (claude !== 'ready') return CLAUDE_REASON[claude];
+  if (connectedCount(rows) < 1) return NO_PROVIDER_REASON;
+  if (!storageReady(drive)) return '';
+  return null;
+}
 
 export interface DoneStepViewProps {
-  name: string;
+  claude: ClaudeCheck;
+  providers: readonly SetupProvider[];
+  projectsRoot: string | null;
+  drive: DriveInfo | null;
   busy?: boolean;
   error?: string | null;
-  /** The project exists but the sample script could not be added: offer Retry / Open anyway. */
-  pasteFailed?: boolean;
-  onName?(v: string): void;
-  onCreate?(choice: DoneChoice): void;
-  onRetry?(): void;
-  onOpenAnyway?(): void;
-  onSkip?(): void;
+  onBack?(): void;
+  onAddProvider?(): void;
+  onOpen?(): void;
 }
 
 export function DoneStepView(p: DoneStepViewProps) {
-  const ready = !p.busy && p.name.trim() !== '';
+  const blocker = openBlocker(p.claude, p.providers, p.drive);
+  const connected = connectedCount(p.providers);
+  const total = p.providers.length;
+  const unwritable = p.drive !== null && !p.drive.writable;
   return (
-    <div className={styles['column']} data-step="done">
-      <h1 className={styles['heading']}>You’re set</h1>
-      <p className={styles['muted']}>Create your first project. You can change everything you set up here later.</p>
-      {p.pasteFailed ? (
-        <Panel>
-          <div className={styles['stack']} data-testid="paste-failed">
-            <p className={styles['error']} role="alert">
-              {p.error ?? 'The sample script could not be added.'}
-            </p>
-            <p className={styles['muted']}>Your project was created. Try adding the sample script again, or open the project without it.</p>
-            <div className={styles['row']}>
-              <Button variant="primary" data-action="retry-sample" onClick={p.onRetry} disabled={p.busy}>
-                Retry
-              </Button>
-              <Button variant="secondary" data-action="open-anyway" onClick={p.onOpenAnyway} disabled={p.busy}>
-                Open project anyway
-              </Button>
-            </div>
-          </div>
-        </Panel>
-      ) : (
-      <Panel>
-        <div className={styles['stack']}>
-          <div className={wizard['field']}>
-            <label className={wizard['label']} htmlFor="first-project-name">
-              Project name
-            </label>
-            <Input id="first-project-name" value={p.name} onChange={(e) => p.onName?.(e.target.value)} />
-          </div>
-          <div className={styles['row']}>
-            <Button variant="primary" data-action="create-blank" onClick={() => p.onCreate?.('blank')} disabled={!ready}>
-              Blank project
-            </Button>
-            <Button variant="secondary" data-action="create-sample" onClick={() => p.onCreate?.('sample')} disabled={!ready}>
-              Sample script
-            </Button>
-          </div>
-          {p.error ? (
-            <p className={styles['error']} role="alert">
-              {p.error}
-            </p>
-          ) : null}
+    <div data-step="done">
+      <div className="title-lg">Kine is ready</div>
+      <div className="body-lg" style={{ color: 'var(--text-muted)', margin: '6px 0 24px' }} data-testid="ready-lead">
+        {readyLead(p.providers)}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <SetupRow
+          id="claude"
+          state={p.claude === 'ready' ? 'pass' : 'fail'}
+          passWord="Ready"
+          title="Claude Code"
+          sub={p.claude === 'ready' ? 'Installed and signed in' : CLAUDE_REASON[p.claude]}
+        />
+        <SetupRow
+          id="providers"
+          state={connected === 0 ? 'needed' : connected === total ? 'pass' : 'needed'}
+          passWord="Ready"
+          title="Providers"
+          sub={providersSentence(p.providers)}
+          {...(connected > 0 && connected < total ? { statusIcon: 'alert' as const, badgeWord: `${connected} of ${total}` } : {})}
+          {...(connected === 0 ? { statusIcon: 'alert' as const, badgeWord: `0 of ${total}` } : {})}
+        />
+        <SetupRow
+          id="storage"
+          state={unwritable ? 'fail' : p.drive === null ? 'checking' : 'pass'}
+          passWord="Ready"
+          statusIcon={unwritable ? 'alert' : 'folder'}
+          title="Storage"
+          sub={
+            <>
+              {p.projectsRoot ? <Mono>{p.projectsRoot}</Mono> : 'Default location'}
+              {p.drive !== null ? ` · ${formatBytes(p.drive.freeBytes)} free` : ''}
+            </>
+          }
+        />
+      </div>
+      {p.error ? (
+        <div className="k-node__sub" role="alert" style={{ marginTop: 12, whiteSpace: 'normal' }}>
+          {p.error}
         </div>
-      </Panel>
-      )}
-      <div className={styles['actions']}>
-        <Button variant="ghost" data-action="skip-project" onClick={p.onSkip} disabled={p.busy}>
-          Go to Home without a project
-        </Button>
+      ) : null}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 32 }}>
+        <button type="button" className="k-btn k-btn--ghost k-btn--lg" data-action="back" onClick={p.onBack}>
+          Back
+        </button>
+        <span style={{ flex: 1 }} />
+        {blocker ? (
+          <span className="k-node__sub" style={{ font: '400 13px/16px var(--font-sans)' }} data-testid="open-reason">
+            {blocker}
+          </span>
+        ) : null}
+        <button type="button" className="k-btn k-btn--outline k-btn--lg" data-action="add-provider" onClick={p.onAddProvider}>
+          Add a provider
+        </button>
+        <button type="button" className="k-btn k-btn--primary k-btn--lg" data-action="open-kine" disabled={blocker !== null || p.busy} onClick={p.onOpen}>
+          <Icon name="chevr" size={16} />
+          Open Kine
+        </button>
       </div>
     </div>
   );
@@ -83,85 +128,68 @@ export function DoneStepView(p: DoneStepViewProps) {
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-/** What has been done so far for the first project; kept across retries so nothing is created twice. */
-export interface FirstProjectProgress {
-  id?: string;
-  opened?: boolean;
-}
-
-/**
- * Complete onboarding, create + open the project, and for the sample add the script. Each step runs once per
- * `progress`: a retry after a failed paste reuses the created id and never re-creates the project (Q-1-101).
- */
-export async function createFirstProject(
-  c: Pick<KineClient, 'command'>,
-  name: string,
-  choice: DoneChoice,
-  progress: FirstProjectProgress,
-): Promise<string> {
-  if (progress.id === undefined) {
-    await c.command('onboarding.complete', {}); // idempotent: keeps the first completion time
-    progress.id = (await c.command('project.create', { name: name.trim() })).id;
-  }
-  if (!progress.opened) {
-    await c.command('project.open', { id: progress.id });
-    progress.opened = true;
-  }
-  // script.paste belongs to the script node (1.20) and runs on the project stream.
-  if (choice === 'sample') await c.command('script.paste', { text: sampleScript }, `project:${progress.id}`);
-  return progress.id;
+/** The Claude Code check as the app snapshot knows it (the Claude Code step ran its own check on open, O4). */
+export function claudeCheckOf(llm: { installed: boolean; compatibility?: 'ok' | 'outdated' | undefined; auth?: string | undefined } | null | undefined): ClaudeCheck {
+  if (!llm || !llm.installed) return 'not_installed';
+  if (llm.compatibility === 'outdated') return 'outdated';
+  return llm.auth === 'signed_in' ? 'ready' : 'signed_out';
 }
 
 export interface DoneStepProps {
-  client?: Pick<KineClient, 'command'>;
-  /** `projectId` is set when a project was created and opened; null for the skip path. */
+  client?: Pick<KineClient, 'command' | 'query'>;
+  onBack?(): void;
+  onAddProvider?(): void;
+  /** Called after `onboarding.complete`; Kine opens Home (no project, C-1). */
   onFinished(projectId: string | null): void;
 }
 
-export function DoneStep({ client, onFinished }: DoneStepProps) {
+export function DoneStep({ client, onBack, onAddProvider, onFinished }: DoneStepProps) {
   const c = client ?? getKine();
-  const [name, setName] = useState(DEFAULT_PROJECT_NAME);
+  const llm = useKine((s) => s.app.llm);
+  const root = useKine((s) => s.app.settings?.projectsRoot ?? null);
+  const [providers, setProviders] = useState<SetupProvider[]>([]);
+  const [drive, setDrive] = useState<DriveInfo | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [failedProject, setFailedProject] = useState<string | null>(null);
-  const progress = useRef<FirstProjectProgress>({});
-  const choiceRef = useRef<DoneChoice>('blank');
+  const completed = useRef(false);
 
-  const run = async (fn: () => Promise<string | null>): Promise<void> => {
+  // Read once when the step opens (O4); nothing here polls.
+  useEffect(() => {
+    let alive = true;
+    void c.query('provider.list', {}).then((r) => alive && setProviders(r.providers)).catch((e: unknown) => alive && setError(messageOf(e)));
+    void c.query('storage.freeSpace', root === null ? {} : { path: root }).then((r) => alive && setDrive(r)).catch((e: unknown) => alive && setError(messageOf(e)));
+    return () => {
+      alive = false;
+    };
+  }, [c, root]);
+
+  const open = async (): Promise<void> => {
+    if (completed.current) return;
+    completed.current = true;
     setBusy(true);
     setError(null);
     try {
-      onFinished(await fn());
+      await c.command('onboarding.complete', {});
+      onFinished(null);
     } catch (e) {
+      completed.current = false;
       setError(messageOf(e));
-      // Once the project exists, a failure is about the rest of the flow: keep its id and offer Retry / Open anyway.
-      setFailedProject(progress.current.opened ? (progress.current.id ?? null) : null);
     } finally {
       setBusy(false);
     }
   };
 
-  const create = (choice: DoneChoice): Promise<void> => {
-    choiceRef.current = choice;
-    return run(() => createFirstProject(c, name, choice, progress.current));
-  };
-
   return (
     <DoneStepView
-      name={name}
+      claude={claudeCheckOf(llm)}
+      providers={providers}
+      projectsRoot={root}
+      drive={drive}
       busy={busy}
       error={error}
-      pasteFailed={failedProject !== null}
-      onName={setName}
-      onCreate={(choice) => void create(choice)}
-      onRetry={() => void create(choiceRef.current)}
-      onOpenAnyway={() => failedProject !== null && onFinished(failedProject)}
-      onSkip={() =>
-        void run(async () => {
-          await c.command('onboarding.complete', {});
-          return null;
-        })
-      }
+      {...(onBack ? { onBack } : {})}
+      {...(onAddProvider ? { onAddProvider } : {})}
+      onOpen={() => void open()}
     />
   );
 }

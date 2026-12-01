@@ -1,123 +1,236 @@
-// Wizard step 3: providers and API keys (13 §2, 12 §2). Paste a key, Test it, see only the last 4.
+// Setup step 3, Providers (setup-a3-providers.html, setup-spec.html "Provider key field"): one `k-setup` row per provider from `provider.list`.
+// A key is masked to its last four, tested only when Test key is pressed (O5), and saved only when it works (A-24: `provider.testAndSave`).
 import type { KineClient } from '@kine/schema/client';
-import { Check, KeyRound, Trash2 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { getKine } from '../kine';
-import { useKine } from '../store';
-import { Badge, Button, Input, Panel, type BadgeTone } from '../ui';
+import { Icon } from '../shell/icons';
 import { BytePlusAssetLibrary } from './BytePlusAssetLibrary';
 import { detectPlatform, type CliPlatform } from './CliStep';
-import styles from './OnboardingScreen.module.css';
-import wizard from './WizardSteps.module.css';
-
-const ICON = { size: 16, strokeWidth: 1.5 } as const;
+import { SetupRow, type SetupRowState } from './SetupRow';
 
 export const BYTEPLUS = 'byteplus';
-/** 13 §2 step 3 lists these too; no client exists for them in slice 1 (slice 9), so their rows are disabled. */
-export const COMING_LATER = ['Kling', 'MiniMax', 'Google', 'OpenAI'] as const;
-/** 12 §2 Windows statement, shown in onboarding. */
+/** 12 §2 Windows statement, shown in setup. */
 export const DPAPI_NOTICE = 'protected from other users, not from other apps running as the same user';
 
-export type KeyUiStatus = 'untested' | 'testing' | 'valid' | 'invalid' | 'quota';
-
-const TONE: Record<KeyUiStatus, BadgeTone> = { untested: 'neutral', testing: 'accent', valid: 'success', invalid: 'danger', quota: 'warning' };
-const LABEL: Record<KeyUiStatus, string> = {
-  untested: 'Not tested',
-  testing: 'Testing...',
-  valid: 'Valid',
-  invalid: 'Invalid key',
-  quota: 'Quota exhausted',
-};
-
-/** The only form a saved key is ever shown in: the last 4 characters (12 §2); a short key has none (Q-1-76). */
-export const maskKey = (last4: string | null): string => `••••${last4 ?? ''}`;
-
-export interface ProvidersStepViewProps {
-  status: KeyUiStatus;
-  hasKey: boolean;
+/** One `provider.list` row, the fields setup uses (S6-T04 `ProviderListRowSchema`). */
+export interface SetupProvider {
+  id: string;
+  name: string;
+  modelSummary: string;
+  state: 'connected' | 'paused' | 'rejected' | 'not_connected';
   last4: string | null;
+}
+
+/** The field value of a saved key: only the last four characters are ever shown (O5, 12 §2). */
+export const maskKey = (last4: string | null): string => `••••••••••••${last4 ?? ''}`;
+
+export const ADD_PROVIDER_LINE =
+  'Add at least one provider to generate. Keys stay on this computer and are sent only to the provider they belong to. Add the rest later in Settings.';
+/** The reason beside a disabled Continue (U43: the drawn A3 line). */
+export const NO_PROVIDER_REASON = 'Add at least one provider to generate.';
+const OFFLINE_HELP = "You're offline. Test it when you're back online.";
+
+export const connectedCount = (rows: readonly SetupProvider[]): number => rows.filter((r) => r.state === 'connected').length;
+
+/** The `k-setup` row state of a provider (setup-a3: works, no key, rejected; paused is A-30). */
+export function rowStateOf(r: SetupProvider): SetupRowState {
+  if (r.state === 'connected') return 'pass';
+  if (r.state === 'rejected') return 'fail';
+  if (r.state === 'paused') return 'paused';
+  return 'idle';
+}
+
+export interface KeyFieldProps {
+  id: string;
+  name: string;
+  /** The saved key's mask (last four only); the field is read-only while it shows. */
+  masked: string | null;
   draft: string;
-  busy?: boolean;
-  error?: string | null;
-  platform: CliPlatform;
-  /** Whether LLM steps are on (step 2 not skipped); carried on the root as `data-llm`. */
-  llmEnabled?: boolean;
-  /** Optional section under the BytePlus row (the asset library, 13 §2 step 3). */
-  assetLibrary?: ReactNode;
+  button: string;
+  /** The button opens the field for a new key instead of testing (Replace). */
+  replace?: boolean;
+  testing?: boolean;
+  bad?: boolean;
+  help?: string | null;
   onDraft?(v: string): void;
   onTest?(): void;
-  onRemove?(): void;
+  onReplace?(): void;
+}
+
+/** `k-field` with the password input and its button (setup-spec.html "Provider key field"). */
+export function KeyField(p: KeyFieldProps) {
+  return (
+    <div className={p.bad ? 'k-field k-field--error' : 'k-field'}>
+      <label className="k-field__label">{`${p.name} key`}</label>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <div className="k-input" style={{ flex: 1 }}>
+          <input
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            aria-label={`${p.name} key key`}
+            data-testid={`key-${p.id}`}
+            placeholder={p.masked !== null ? '' : `Paste your ${p.name} key`}
+            value={p.masked ?? p.draft}
+            readOnly={p.masked !== null}
+            style={{ fontFamily: 'var(--font-mono)' }}
+            onChange={(e) => p.onDraft?.(e.target.value)}
+          />
+        </div>
+        <button
+          type="button"
+          className="k-btn k-btn--outline k-btn--sm"
+          data-action={p.replace ? 'replace-key' : 'test-key'}
+          disabled={p.testing === true}
+          onClick={p.replace ? p.onReplace : p.onTest}
+        >
+          {p.testing ? <Icon name="loader" size={15} /> : null}
+          {p.button}
+        </button>
+      </div>
+      {p.help ? (
+        <div className="k-field__help" data-testid={`key-help-${p.id}`}>
+          {p.help}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export interface ProviderRowViewProps {
+  provider: SetupProvider;
+  /** What is typed in the field; never a saved key. */
+  draft: string;
+  /** The key field is open for a new key although one is saved (after Replace). */
+  replacing?: boolean;
+  testing?: boolean;
+  /** The provider-named failure of the last test (a rejected key). */
+  error?: string | null;
+  offline?: boolean;
+  onDraft?(v: string): void;
+  onTest?(): void;
+  onReplace?(): void;
+}
+
+/** One provider row with its key field (copy as drawn; the field is a password input). */
+export function ProviderRowView(p: ProviderRowViewProps) {
+  const { provider: r } = p;
+  const saved = r.last4 !== null && r.state !== 'not_connected';
+  const showMask = saved && p.draft === '' && p.replacing !== true;
+  const bad = p.error != null || r.state === 'rejected';
+  const state = rowStateOf(r);
+  const badgeWord = r.state === 'connected' ? 'Key works' : r.state === 'rejected' ? 'Rejected' : undefined;
+  const statusIcon = r.state === 'connected' ? undefined : r.state === 'rejected' ? undefined : 'key';
+  const help =
+    p.error != null
+      ? p.error
+      : p.offline
+        ? OFFLINE_HELP
+        : r.state === 'connected'
+          ? `Ends in ${r.last4 ?? ''}. Tested just now.`
+          : r.state === 'rejected'
+            ? `Key rejected by ${r.name}. Paste it again.`
+            : r.state === 'paused'
+              ? `Ends in ${r.last4 ?? ''}. ${r.name} is paused: quota exhausted.`
+              : `Create a key in your ${r.name} account, then paste it here.`;
+  const button = p.testing ? 'Testing' : showMask && r.state !== 'rejected' ? 'Replace' : 'Test key';
+  const field = (
+    <KeyField
+      id={r.id}
+      name={r.name}
+      masked={showMask ? maskKey(r.last4) : null}
+      draft={p.draft}
+      button={button}
+      replace={showMask}
+      testing={p.testing === true}
+      bad={bad}
+      help={help}
+      {...(p.onDraft ? { onDraft: p.onDraft } : {})}
+      {...(p.onTest ? { onTest: p.onTest } : {})}
+      {...(p.onReplace ? { onReplace: p.onReplace } : {})}
+    />
+  );
+  return (
+    <div data-provider={r.id}>
+      <SetupRow
+        id={r.id}
+        state={state}
+        title={r.name}
+        sub={r.modelSummary}
+        {...(badgeWord !== undefined ? { badgeWord } : {})}
+        {...(statusIcon !== undefined ? { statusIcon } : {})}
+        more={field}
+      />
+    </div>
+  );
+}
+
+export interface ProvidersStepViewProps {
+  rows: readonly SetupProvider[];
+  drafts: Readonly<Record<string, string>>;
+  replacing?: ReadonlySet<string>;
+  testingId?: string | null;
+  errors?: Readonly<Record<string, string>>;
+  offline?: ReadonlySet<string>;
+  platform: CliPlatform;
+  /** Whether LLM steps are on (Claude Code step not skipped); carried on the root as `data-llm`. */
+  llmEnabled?: boolean;
+  /** Optional section under the BytePlus row (the asset library, behind its dev flag, U35). */
+  assetLibrary?: ReactNode;
+  onDraft?(id: string, v: string): void;
+  onTest?(id: string): void;
+  onReplace?(id: string): void;
+  onBack?(): void;
   onContinue?(): void;
 }
 
 export function ProvidersStepView(p: ProvidersStepViewProps) {
-  const canTest = !p.busy && (p.draft.trim() !== '' || p.hasKey);
+  const connected = connectedCount(p.rows);
+  const ready = connected >= 1;
   return (
-    <div className={styles['column']} data-step="providers" data-llm={p.llmEnabled === false ? 'off' : 'on'}>
-      <h1 className={styles['heading']}>Providers</h1>
-      <p className={styles['muted']}>Add the key for each service you want to create with. Keys stay on this computer, in your operating system’s protected storage.</p>
-      <Panel>
-        <div data-provider={BYTEPLUS} className={wizard['keyBlock']}>
-          <div className={wizard['providerRow']}>
-            <span className={wizard['providerName']}>BytePlus</span>
-            <span data-testid="key-status" data-status={p.status}>
-              <Badge tone={TONE[p.status]}>{LABEL[p.status]}</Badge>
-            </span>
-          </div>
-          <div className={styles['stack']}>
-            {p.hasKey ? (
-              <div className={styles['row']}>
-                <KeyRound {...ICON} />
-                <span className={wizard['keyMask']} data-testid="key-mask">
-                  {maskKey(p.last4)}
-                </span>
-                <Button variant="ghost" aria-label="Remove key" onClick={p.onRemove} disabled={p.busy}>
-                  <Trash2 {...ICON} />
-                  Remove
-                </Button>
-              </div>
-            ) : null}
-            <div className={styles['row']}>
-              <div className={wizard['grow']}>
-                <Input
-                  type="password"
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-label="BytePlus API key"
-                  placeholder={p.hasKey ? 'Paste a new key to replace it' : 'Paste your BytePlus API key'}
-                  value={p.draft}
-                  onChange={(e) => p.onDraft?.(e.target.value)}
-                />
-              </div>
-              <Button variant="secondary" data-action="test-key" onClick={p.onTest} disabled={!canTest}>
-                <Check {...ICON} />
-                Test
-              </Button>
-            </div>
-            {p.error ? (
-              <p className={styles['error']} role="alert">
-                {p.error}
-              </p>
-            ) : null}
-          </div>
-          {p.assetLibrary}
-        </div>
-        {COMING_LATER.map((name) => (
-          <div key={name} className={`${wizard['providerRow']} ${wizard['disabled']}`} data-provider={name.toLowerCase()} aria-disabled="true">
-            <span className={wizard['providerName']}>{name}</span>
-            <Badge>Coming later</Badge>
+    <div data-step="providers" data-llm={p.llmEnabled === false ? 'off' : 'on'}>
+      <div className="title-lg">Add provider keys</div>
+      <div className="body-lg" style={{ color: 'var(--text-muted)', margin: '6px 0 24px' }}>
+        Bring your own keys. Kine lists only the models from providers you connect.
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {p.rows.map((r) => (
+          <div key={r.id}>
+            <ProviderRowView
+              provider={r}
+              draft={p.drafts[r.id] ?? ''}
+              replacing={p.replacing?.has(r.id) === true}
+              testing={p.testingId === r.id}
+              error={p.errors?.[r.id] ?? null}
+              offline={p.offline?.has(r.id) === true}
+              onDraft={(v) => p.onDraft?.(r.id, v)}
+              onTest={() => p.onTest?.(r.id)}
+              onReplace={() => p.onReplace?.(r.id)}
+            />
+            {r.id === BYTEPLUS ? p.assetLibrary : null}
           </div>
         ))}
-      </Panel>
+      </div>
+      <div className="k-node__sub" style={{ marginTop: 12, whiteSpace: 'normal', font: '400 13px/18px var(--font-sans)' }}>
+        {ADD_PROVIDER_LINE}
+      </div>
       {p.platform === 'win' ? (
-        <p className={styles['muted']} data-testid="dpapi-notice">
+        <div className="k-node__sub" style={{ marginTop: 8, whiteSpace: 'normal' }} data-testid="dpapi-notice">
           On Windows, saved keys are {DPAPI_NOTICE}.
-        </p>
+        </div>
       ) : null}
-      <div className={styles['actions']}>
-        <Button variant="primary" onClick={p.onContinue}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 32 }}>
+        <button type="button" className="k-btn k-btn--ghost k-btn--lg" data-action="back" onClick={p.onBack}>
+          Back
+        </button>
+        <span style={{ flex: 1 }} />
+        <span className="k-node__sub" style={{ font: '400 13px/16px var(--font-sans)' }} data-testid="connected-count">
+          {`${connected} of ${p.rows.length} connected`}
+        </span>
+        <button type="button" className="k-btn k-btn--primary k-btn--lg" data-action="continue" disabled={!ready} onClick={p.onContinue}>
           Continue
-        </Button>
+        </button>
       </div>
     </div>
   );
@@ -125,101 +238,107 @@ export function ProvidersStepView(p: ProvidersStepViewProps) {
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-export interface SavedKey {
-  last4: string | null;
-  status: KeyUiStatus;
-}
-
 /**
- * Save the pasted key (if any), then test the saved one. Reports each state through `setSaved`
- * (untested -> testing -> valid | invalid | quota); a failed test leaves it `untested` and rethrows.
- * The draft is cleared before the key is sent, so it never stays in the DOM.
+ * One Test key press (O5, A-24): the pasted key goes to `provider.testAndSave` and nowhere else; nothing tests a key on its own.
+ * Returns what the row shows afterwards. The key leaves the draft before it is sent, so it never stays in the DOM.
  */
-export async function runKeyTest(
+export async function testProviderKey(
   c: Pick<KineClient, 'command'>,
-  input: { draft: string; last4: string | null },
-  out: { setSaved(s: SavedKey): void; clearDraft(): void },
-): Promise<void> {
-  let last4 = input.last4;
-  if (input.draft.trim() !== '') {
-    const key = input.draft.trim();
-    out.clearDraft();
-    const r = await c.command('provider.saveKey', { provider: BYTEPLUS, kind: 'api_key', value: key });
-    last4 = r.last4;
-    out.setSaved({ last4, status: 'untested' });
-  }
-  out.setSaved({ last4, status: 'testing' });
+  id: string,
+  draft: string,
+  out: { clearDraft(): void; restoreDraft(v: string): void },
+): Promise<{ kind: 'saved' } | { kind: 'offline' } | { kind: 'failed'; message: string }> {
+  const key = draft.trim();
+  if (key === '') return { kind: 'failed', message: '' };
+  out.clearDraft();
   try {
-    const r = await c.command('provider.testKey', { provider: BYTEPLUS });
-    out.setSaved({ last4, status: 'paused' in r ? 'untested' : r.status }); // offline: the test did not run (PV6)
+    const r = await c.command('provider.testAndSave', { provider: id, value: key });
+    if (r !== null && typeof r === 'object' && 'paused' in r) {
+      out.restoreDraft(draft); // offline: the test did not run, nothing was saved (PV6)
+      return { kind: 'offline' };
+    }
+    return { kind: 'saved' };
   } catch (e) {
-    out.setSaved({ last4, status: 'untested' });
-    throw e;
+    return { kind: 'failed', message: messageOf(e) };
   }
 }
 
 export interface ProvidersStepProps {
-  client?: Pick<KineClient, 'command'>;
+  client?: Pick<KineClient, 'command' | 'query'>;
   platform?: CliPlatform;
   llmEnabled?: boolean;
-  /** The key draft kept by the setup screen, so Back keeps it (O7); without these the step keeps its own. */
+  /** The byteplus key draft kept by the setup screen, so Back keeps it (O7). */
   draft?: string;
-  onDraft?(value: string): void;
+  /** The drafts of every provider, held by the setup screen. */
+  drafts?: Readonly<Record<string, string>>;
+  onDraft?(value: string, id?: string): void;
+  onBack?(): void;
   onDone(): void;
 }
 
-export function ProvidersStep({ client, platform, llmEnabled, draft: heldDraft, onDraft: holdDraft, onDone }: ProvidersStepProps) {
+export function ProvidersStep({ client, platform, llmEnabled, draft, drafts, onDraft, onBack, onDone }: ProvidersStepProps) {
   const c = client ?? getKine();
-  // Whatever was saved before (a re-run of the step) arrives in the app snapshot: last4 and status only.
-  const snap = useKine((s) => s.app.providers.find((r) => r.provider === BYTEPLUS && r.kind === 'api_key'));
-  const [saved, setSaved] = useState<SavedKey | null | undefined>(undefined);
-  const [ownDraft, setOwnDraft] = useState('');
-  const draft = heldDraft ?? ownDraft;
-  const setDraft = holdDraft ?? setOwnDraft;
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const current = saved !== undefined ? saved : snap ? { last4: snap.last4, status: snap.status } : null;
-
-  const test = async (): Promise<void> => {
-    setBusy(true);
-    setError(null);
-    try {
-      await runKeyTest(c, { draft, last4: current?.last4 ?? null }, { setSaved, clearDraft: () => setDraft('') });
-    } catch (e) {
-      setError(messageOf(e));
-    } finally {
-      setBusy(false);
-    }
+  const [rows, setRows] = useState<SetupProvider[]>([]);
+  const [ownDrafts, setOwnDrafts] = useState<Record<string, string>>({});
+  const [replacing, setReplacing] = useState<ReadonlySet<string>>(new Set());
+  const [testingId, setTestingId] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [offline, setOffline] = useState<ReadonlySet<string>>(new Set());
+  const held: Record<string, string> = { ...ownDrafts, ...(drafts ?? {}), ...(draft !== undefined ? { [BYTEPLUS]: draft } : {}) };
+  const setDraft = (id: string, v: string): void => {
+    if (onDraft) onDraft(v, id);
+    else setOwnDrafts((o) => ({ ...o, [id]: v }));
   };
 
-  const remove = async (): Promise<void> => {
-    setBusy(true);
-    setError(null);
-    try {
-      await c.command('provider.removeKey', { provider: BYTEPLUS, kind: 'api_key' });
-      setSaved(null);
-    } catch (e) {
-      setError(messageOf(e));
-    } finally {
-      setBusy(false);
+  // The list is read when the step opens and after a Test key; never on a timer (A-21, O4).
+  const load = useCallback(async (): Promise<void> => {
+    const r = await c.query('provider.list', {});
+    setRows(r.providers);
+  }, [c]);
+  useEffect(() => {
+    void load().catch((e: unknown) => setErrors((o) => ({ ...o, '': messageOf(e) })));
+  }, [load]);
+
+  const test = async (id: string): Promise<void> => {
+    const typed = held[id] ?? '';
+    if (typed.trim() === '') return;
+    setTestingId(id);
+    setErrors((o) => ({ ...o, [id]: '' }));
+    const out = await testProviderKey(c, id, typed, { clearDraft: () => setDraft(id, ''), restoreDraft: (v) => setDraft(id, v) });
+    setOffline((o) => {
+      const n = new Set(o);
+      if (out.kind === 'offline') n.add(id);
+      else n.delete(id);
+      return n;
+    });
+    if (out.kind === 'failed') setErrors((o) => ({ ...o, [id]: out.message }));
+    if (out.kind === 'saved') {
+      setReplacing((o) => {
+        const n = new Set(o);
+        n.delete(id);
+        return n;
+      });
+      await load().catch(() => undefined);
     }
+    setTestingId(null);
   };
 
+  const errorMap = Object.fromEntries(Object.entries(errors).filter(([, v]) => v !== ''));
   return (
     <ProvidersStepView
-      status={current?.status ?? 'untested'}
-      hasKey={current !== null}
-      last4={current?.last4 ?? null}
-      draft={draft}
-      busy={busy}
-      error={error}
+      rows={rows}
+      drafts={held}
+      replacing={replacing}
+      testingId={testingId}
+      errors={errorMap}
+      offline={offline}
       platform={platform ?? detectPlatform()}
       {...(llmEnabled !== undefined ? { llmEnabled } : {})}
       assetLibrary={<BytePlusAssetLibrary client={c} />}
       onDraft={setDraft}
-      onTest={() => void test()}
-      onRemove={() => void remove()}
+      onTest={(id) => void test(id)}
+      onReplace={(id) => setReplacing((o) => new Set(o).add(id))}
+      {...(onBack ? { onBack } : {})}
       onContinue={onDone}
     />
   );

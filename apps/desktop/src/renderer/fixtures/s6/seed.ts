@@ -52,7 +52,7 @@ export interface S6Seed {
 }
 
 const T = 1_700_000_000_000;
-const GB = 1024 ** 3;
+const GB = 1_000_000_000; // decimal, as the Storage step counts (formatBytes)
 export const SEED_PROJECTS_ROOT = '/Users/hassan/Kine';
 export const SEED_CLAUDE_PATH = '/usr/local/bin/claude';
 

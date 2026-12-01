@@ -1,6 +1,7 @@
-// Static view of reference/setup-spec.html (1480x1500): the spec page's rules and the stepper specimen. The row-state specimens are S6-T11's; the key-field specimens come with S6-T12. Copy exactly as drawn.
+// Static view of reference/setup-spec.html (1480x1500): the spec page's rules and the stepper specimen. Row states: S6-T11; key-field specimens: S6-T12. Copy exactly as drawn.
 import type { CSSProperties } from 'react';
 import { SetupSteps } from '../../onboarding/SetupFrame';
+import { KeyField, maskKey } from '../../onboarding/ProvidersStep';
 import { Mono, SetupRow, type SetupRowProps } from '../../onboarding/SetupRow';
 
 const section: CSSProperties = { padding: '32px 48px', borderBottom: '1px solid var(--border)' };
@@ -44,6 +45,25 @@ const ROW_STATES: ReadonlyArray<{ name: string; note: string; row: SetupRowProps
   },
 ];
 
+const KEY_FIELDS: ReadonlyArray<{ name: string; note: string; field: Parameters<typeof KeyField>[0] }> = [
+  {
+    name: 'Untested',
+    note: 'Empty or pasted, Test key available.',
+    field: { id: 'kling', name: 'Kling', masked: null, draft: '', button: 'Test key', help: 'Create a key in your Kling account, then paste it here.' },
+  },
+  { name: 'Testing', note: 'Button shows a spinner and the label Testing.', field: { id: 'kling', name: 'Kling', masked: maskKey('5e12'), draft: '', button: 'Testing', testing: true } },
+  {
+    name: 'Works',
+    note: 'Only the last 4 characters are shown. Replace.',
+    field: { id: 'byteplus', name: 'BytePlus', masked: maskKey('a91f'), draft: '', button: 'Replace', replace: true, help: 'Ends in a91f. Tested just now.' },
+  },
+  {
+    name: 'Rejected',
+    note: 'Names the provider and the next step.',
+    field: { id: 'minimax', name: 'MiniMax', masked: maskKey('3c07'), draft: '', button: 'Test key', replace: true, bad: true, help: 'Key rejected by MiniMax. Paste it again.' },
+  },
+];
+
 export default function SetupSpec() {
   return (
     <div style={{ minHeight: '100%', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'var(--font-sans)', overflow: 'hidden', position: 'relative' }}>
@@ -79,6 +99,19 @@ export default function SetupSpec() {
                 <SetupRow {...r.row} />
                 <div style={{ marginTop: 6, font: '600 12px/16px var(--font-sans)' }}>{r.name}</div>
                 <div style={{ font: '400 11px/15px var(--font-sans)', color: 'var(--text-muted)' }}>{r.note}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section style={section}>
+          <div className="title">Provider key field</div>
+          <div style={intro}>Inside a provider row.</div>
+          <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+            {KEY_FIELDS.map((k) => (
+              <div key={k.name} style={{ width: 380 }}>
+                <KeyField {...k.field} />
+                <div style={{ marginTop: 6, font: '600 12px/16px var(--font-sans)' }}>{k.name}</div>
+                <div style={{ font: '400 11px/15px var(--font-sans)', color: 'var(--text-muted)' }}>{k.note}</div>
               </div>
             ))}
           </div>

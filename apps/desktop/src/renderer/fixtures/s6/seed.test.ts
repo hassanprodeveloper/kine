@@ -30,7 +30,7 @@ describe('S6 live seeds', () => {
 
   it('uses the references placeholders (412 GB free, /usr/local/bin/claude)', () => {
     const seed = S6_SEEDS['setup-a4-storage']!;
-    expect(seed.freeSpace.freeBytes).toBe(412 * 1024 ** 3);
+    expect(seed.freeSpace.freeBytes).toBe(412 * 1_000_000_000);
     expect(seed.llmDetect.path).toBe('/usr/local/bin/claude');
   });
 

@@ -4,95 +4,127 @@ import { CliStepView } from './CliStep';
 import OnboardingScreen from './OnboardingScreen';
 import { SetupFrame, SetupSteps, STEPPER_STEPS } from './SetupFrame';
 import { WELCOME_FACTS, WelcomeStep } from './WelcomeStep';
-import { createFirstProject, DoneStepView, type FirstProjectProgress } from './DoneStep';
-import { COMING_LATER, DPAPI_NOTICE, maskKey, ProvidersStepView, runKeyTest, type KeyUiStatus, type SavedKey } from './ProvidersStep';
-import { formatBytes, StorageStepView, WARN_FREE_BYTES } from './StorageStep';
+import { claudeCheckOf, DoneStepView, openBlocker, providersSentence, readyLead } from './DoneStep';
+import { connectedCount, DPAPI_NOTICE, maskKey, ProvidersStepView, testProviderKey, type SetupProvider } from './ProvidersStep';
+import { formatBytes, StorageStepView, storageReady, usedPercent, WARN_FREE_BYTES, type DriveInfo } from './StorageStep';
 
+const ROWS: SetupProvider[] = [
+  { id: 'byteplus', name: 'BytePlus', modelSummary: 'Seedance video, Seedream image', state: 'connected', last4: 'a91f' },
+  { id: 'kling', name: 'Kling', modelSummary: 'Kling video', state: 'not_connected', last4: null },
+  { id: 'minimax', name: 'MiniMax', modelSummary: 'Hailuo video', state: 'rejected', last4: '3c07' },
+];
 const providers = (o: Partial<Parameters<typeof ProvidersStepView>[0]> = {}) =>
-  renderToStaticMarkup(<ProvidersStepView status="untested" hasKey={false} last4={null} draft="" platform="mac" {...o} />);
+  renderToStaticMarkup(<ProvidersStepView rows={ROWS} drafts={{}} platform="mac" {...o} />);
 
-describe('ProvidersStepView', () => {
-  it('lists BytePlus active and the other four as disabled "coming later" rows', () => {
+describe('ProvidersStepView (O2, O5)', () => {
+  it('draws one row per provider with the drawn words and "1 of 3 connected"', () => {
     const html = providers();
-    expect(html).toContain('data-provider="byteplus"');
-    for (const n of COMING_LATER) expect(html).toContain(`data-provider="${n.toLowerCase()}"`);
-    expect(html.match(/Coming later/g)).toHaveLength(4);
-    expect(html.match(/aria-disabled="true"/g)).toHaveLength(4);
+    for (const r of ROWS) expect(html).toContain(`data-provider="${r.id}"`);
+    expect(html).toContain('Seedance video, Seedream image');
+    expect(html).toContain('Key works');
+    expect(html).toContain('>No key<');
+    expect(html).toContain('Rejected');
+    expect(html).toContain('1 of 3 connected');
+    expect(html).toContain('Add at least one provider to generate.');
+    expect(html).toContain('Ends in a91f. Tested just now.');
+    expect(html).toContain('Key rejected by MiniMax. Paste it again.');
+    expect(html).toContain('Create a key in your Kling account, then paste it here.');
+    expect(html).toContain('k-setup k-setup--bad');
   });
-  it.each<[KeyUiStatus, string]>([
-    ['untested', 'Not tested'],
-    ['testing', 'Testing'],
-    ['valid', 'Valid'],
-    ['invalid', 'Invalid key'],
-    ['quota', 'Quota exhausted'],
-  ])('shows the %s state', (status, text) => {
-    const html = providers({ status, hasKey: true, last4: 'wxyz' });
-    expect(html).toContain(`data-status="${status}"`);
-    expect(html).toContain(text);
+  it('the field holds only the last four of a saved key and a typed key stays in a password field', () => {
+    const html = providers({ drafts: { kling: 'typed-secret' } });
+    expect(html).toContain('value="••••••••••••a91f"');
+    expect(html).toContain('value="••••••••••••3c07"');
+    expect(html).not.toMatch(/value="[^"]*(?:a91f)[^"]*"[^>]*>(?!.*)/);
+    expect(html.match(/type="password"/g)).toHaveLength(3);
+    expect(maskKey('a91f')).toBe('••••••••••••a91f');
   });
-  it('shows a saved key only as ••••last4; a pasted draft lives only in a password field', () => {
-    const html = providers({ hasKey: true, last4: 'wxyz' });
-    expect(html).toContain('••••wxyz');
-    expect(maskKey(null)).toBe('••••');
-    expect(html).toContain('type="password"');
-    expect(html).not.toMatch(/value="[^"]+"/);
+  it('Continue needs one connected provider', () => {
+    expect(providers()).toMatch(/data-action="continue"(?![^>]*disabled)/);
+    const none = providers({ rows: ROWS.map((r) => ({ ...r, state: r.state === 'connected' ? ('not_connected' as const) : r.state })) });
+    expect(none).toMatch(/data-action="continue"[^>]*disabled/);
+    expect(none).toContain('0 of 3 connected');
+    expect(connectedCount(ROWS)).toBe(1);
   });
-  it('has one primary button and does not offer AK/SK yet', () => {
-    const html = providers();
-    expect(html.match(/primary/g)).toHaveLength(1);
-    expect(html).not.toMatch(/Access Key|Secret Key|Advanced Creation/i);
-  });
-  it('states the DPAPI sentence on Windows only', () => {
+  it('Replace opens the field; a testing row shows Testing; Windows gets the DPAPI sentence', () => {
+    expect(providers()).toContain('data-action="replace-key"');
+    expect(providers({ testingId: 'kling' })).toContain('Testing');
     expect(providers({ platform: 'win' })).toContain(DPAPI_NOTICE);
-    expect(providers({ platform: 'mac' })).not.toContain(DPAPI_NOTICE);
+    expect(providers()).not.toContain(DPAPI_NOTICE);
   });
-  it('disables Test with no key and nothing saved', () => {
-    expect(providers()).toMatch(/data-action="test-key"[^>]*disabled/);
-    expect(providers({ draft: 'abc' })).not.toMatch(/data-action="test-key"[^>]*disabled/);
+  it('a failure under the field names the provider; an offline test is a pause, not a failure', () => {
+    expect(providers({ errors: { kling: 'Key rejected by Kling. Paste it again.' } })).toContain('Key rejected by Kling. Paste it again.');
+    expect(providers({ offline: new Set(['kling']) })).toContain("You&#x27;re offline. Test it when you&#x27;re back online.");
+  });
+  it('does not offer AK/SK here', () => {
+    expect(providers()).not.toMatch(/Access Key|Secret Key|Advanced Creation/i);
   });
 });
 
-const storage = (o: Partial<Parameters<typeof StorageStepView>[0]> = {}) =>
-  renderToStaticMarkup(<StorageStepView projectsRoot="/data/kine" freeBytes={null} {...o} />);
+describe('testProviderKey (O5, A-24)', () => {
+  const run = async (handler: (p: never) => unknown, draft: string) => {
+    let cleared = 0;
+    let restored: string | null = null;
+    const { client, calls } = stub({ 'provider.testAndSave': handler });
+    const out = await testProviderKey(client, 'kling', draft, { clearDraft: () => cleared++, restoreDraft: (v) => (restored = v) });
+    return { out, calls, cleared, restored };
+  };
+  it('tests the pasted key once through provider.testAndSave, and clears the draft first', async () => {
+    const r = await run(() => ({ status: 'valid', last4: 'wxyz', testedAt: 1 }), ' key-abcdef ');
+    expect(r.out).toEqual({ kind: 'saved' });
+    expect(r.calls).toEqual([{ type: 'provider.testAndSave', payload: { provider: 'kling', value: 'key-abcdef' } }]);
+    expect(r.cleared).toBe(1);
+  });
+  it('an empty draft tests nothing', async () => {
+    const r = await run(() => ({}), '  ');
+    expect(r.calls).toEqual([]);
+    expect(r.cleared).toBe(0);
+  });
+  it('a rejected key reports the provider-named message and nothing else', async () => {
+    const r = await run(() => {
+      throw new Error('Key rejected by Kling. Paste it again.');
+    }, 'k');
+    expect(r.out).toEqual({ kind: 'failed', message: 'Key rejected by Kling. Paste it again.' });
+  });
+  it('offline pauses: the draft comes back', async () => {
+    const r = await run(() => ({ paused: 'offline' }), 'k1');
+    expect(r.out).toEqual({ kind: 'offline' });
+    expect(r.restored).toBe('k1');
+  });
+});
 
-describe('StorageStepView', () => {
-  it('warns below 50 GB with the warning tone and not at or above it', () => {
-    const low = storage({ freeBytes: WARN_FREE_BYTES - 1 });
-    expect(low).toContain('data-low="true"');
-    expect(low).toContain('Less than 50 GB');
-    expect(low).toMatch(/warn/);
-    const ok = storage({ freeBytes: WARN_FREE_BYTES });
-    expect(ok).toContain('data-low="false"');
-    expect(ok).not.toContain('Less than 50 GB');
+const drive = (o: Partial<DriveInfo> = {}): DriveInfo => ({ freeBytes: 412_000_000_000, totalBytes: 502_439_024_390, writable: true, ...o });
+const storage = (o: Partial<Parameters<typeof StorageStepView>[0]> = {}) =>
+  renderToStaticMarkup(<StorageStepView projectsRoot="/Users/hassan/Kine" drive={drive()} {...o} />);
+
+describe('StorageStepView (O2, U45, Q31)', () => {
+  it('draws the folder, Change folder, the used share and the free space', () => {
+    const html = storage();
+    expect(html).toContain('/Users/hassan/Kine');
+    expect(html).toContain('Change folder');
+    expect(html).toContain('412 GB free on this drive');
+    expect(html).toContain('width:18%');
+    expect(usedPercent(drive())).toBe(18);
   });
-  it('shows the chosen folder and the free space', () => {
-    const html = storage({ freeBytes: 120_000_000_000 });
-    expect(html).toContain('/data/kine');
-    expect(html).toContain('Free space: 120 GB');
+  it('an unwritable folder shows the Fail state, blocks Continue and renders no sentence (Q31)', () => {
+    const html = storage({ drive: drive({ writable: false }) });
+    expect(html).toContain('k-setup k-setup--bad');
+    expect(html).toContain('data-row-state="fail"');
+    expect(html).toMatch(/data-action="continue"[^>]*disabled/);
+    expect(html).not.toMatch(/not writable|can.t write|cannot write|read-only/i);
+    expect(storageReady(drive({ writable: false }))).toBe(false);
   });
-  it('shows the default location and its free space (and the warning) without a pick', () => {
-    const html = storage({ projectsRoot: null, freeBytes: 10_000_000_000 });
-    expect(html).toContain('Default location');
-    expect(html).toContain('Free space: 10.0 GB');
-    expect(html).toContain('Less than 50 GB');
-    expect(storage({ projectsRoot: null })).toContain('Checking free space');
+  it('a writable folder enables Continue; an unmeasured one waits', () => {
+    expect(storage()).toMatch(/data-action="continue"(?![^>]*disabled)/);
+    expect(storage({ drive: null })).toMatch(/data-action="continue"[^>]*disabled/);
+  });
+  it('warns below 50 GB and not at or above it', () => {
+    expect(storage({ drive: drive({ freeBytes: WARN_FREE_BYTES - 1 }) })).toContain('Less than 50 GB');
+    expect(storage({ drive: drive({ freeBytes: WARN_FREE_BYTES }) })).not.toContain('Less than 50 GB');
   });
   it('formats sizes in decimal units', () => {
     expect(formatBytes(999)).toBe('999 B');
     expect(formatBytes(1_500_000_000)).toBe('1.5 GB');
-  });
-});
-
-describe('DoneStepView', () => {
-  it('offers Blank project (primary) and Sample script, and a skip', () => {
-    const html = renderToStaticMarkup(<DoneStepView name="Film" />);
-    expect(html).toContain('Blank project');
-    expect(html).toContain('Sample script');
-    expect(html.match(/primary/g)).toHaveLength(1);
-    expect(html).toContain('data-action="skip-project"');
-  });
-  it('disables creation without a name', () => {
-    expect(renderToStaticMarkup(<DoneStepView name="  " />)).toMatch(/data-action="create-blank"[^>]*disabled/);
   });
 });
 
@@ -110,74 +142,49 @@ function stub(handlers: Record<string, (p: never) => unknown>) {
   return { client: client as never, calls };
 }
 
-describe('createFirstProject (Q-1-101)', () => {
-  it('a failed sample paste keeps the id; Retry reuses it and never re-creates', async () => {
-    let pastes = 0;
-    const { client, calls } = stub({
-      'onboarding.complete': () => ({ completedAt: 1 }),
-      'project.create': () => ({ id: '01JZZZZZZZZZZZZZZZZZZZZZZZ' }),
-      'project.open': () => ({}),
-      'script.paste': () => {
-        if (++pastes === 1) throw new Error('script.paste failed');
-        return {};
-      },
-    });
-    const progress: FirstProjectProgress = {};
-    await expect(createFirstProject(client, ' Film ', 'sample', progress)).rejects.toThrow('script.paste failed');
-    expect(progress).toEqual({ id: '01JZZZZZZZZZZZZZZZZZZZZZZZ', opened: true });
-    expect(await createFirstProject(client, 'Film', 'sample', progress)).toBe('01JZZZZZZZZZZZZZZZZZZZZZZZ');
-    const types = calls.map((c) => c.type);
-    expect(types.filter((t) => t === 'project.create')).toHaveLength(1);
-    expect(types.filter((t) => t === 'project.open')).toHaveLength(1);
-    expect(types.filter((t) => t === 'script.paste')).toHaveLength(2);
-    expect(calls.find((c) => c.type === 'project.create')?.payload).toEqual({ name: 'Film' });
-    expect(calls.find((c) => c.type === 'script.paste')?.stream).toBe('project:01JZZZZZZZZZZZZZZZZZZZZZZZ');
-  });
-  it('blank does not paste', async () => {
-    const { client, calls } = stub({ 'onboarding.complete': () => ({}), 'project.create': () => ({ id: 'p1' }), 'project.open': () => ({}) });
-    await createFirstProject(client, 'Film', 'blank', {});
-    expect(calls.map((c) => c.type)).toEqual(['onboarding.complete', 'project.create', 'project.open']);
-  });
-  it('the failure view offers Retry (primary) and Open project anyway', () => {
-    const html = renderToStaticMarkup(<DoneStepView name="Film" pasteFailed error="script.paste failed" />);
-    expect(html).toContain('script.paste failed');
-    expect(html).toContain('data-action="retry-sample"');
-    expect(html).toContain('data-action="open-anyway"');
-    expect(html).not.toContain('data-action="create-blank"');
-    expect(html.match(/primary/g)).toHaveLength(1);
-  });
-});
+const done = (o: Partial<Parameters<typeof DoneStepView>[0]> = {}) =>
+  renderToStaticMarkup(<DoneStepView claude="ready" providers={ROWS} projectsRoot="/Users/hassan/Kine" drive={drive()} {...o} />);
 
-describe('runKeyTest', () => {
-  const run = async (handlers: Record<string, (p: never) => unknown>, draft: string, last4: string | null = null) => {
-    const states: SavedKey[] = [];
-    let cleared = 0;
-    const { client, calls } = stub(handlers);
-    let err: unknown;
-    await runKeyTest(client, { draft, last4 }, { setSaved: (x) => states.push(x), clearDraft: () => cleared++ }).catch((e: unknown) => (err = e));
-    return { states, cleared, calls, err };
-  };
-  it('save then test: untested -> testing -> valid, draft cleared, key sent once', async () => {
-    const r = await run({ 'provider.saveKey': () => ({ last4: '1234', status: 'untested' }), 'provider.testKey': () => ({ status: 'valid', testedAt: 1 }) }, ' key-abcdefgh1234 ');
-    expect(r.states.map((s) => s.status)).toEqual(['untested', 'testing', 'valid']);
-    expect(r.states.at(-1)).toEqual({ last4: '1234', status: 'valid' });
-    expect(r.cleared).toBe(1);
-    expect(r.calls[0]).toEqual({ type: 'provider.saveKey', payload: { provider: 'byteplus', kind: 'api_key', value: 'key-abcdefgh1234' } });
+describe('DoneStepView, Ready (O2, U43, U44)', () => {
+  it('draws the three summary rows as drawn, with no project creation (C-1)', () => {
+    const html = done();
+    expect(html).toContain('Kine is ready');
+    expect(html).toContain('You can generate with BytePlus now. Add the other providers any time in Settings.');
+    expect(html).toContain('Installed and signed in');
+    expect(html).toContain('BytePlus is connected. Kling has no key and MiniMax rejected its key.');
+    expect(html).toContain('1 of 3');
+    expect(html).toContain('412 GB free');
+    expect(html).toContain('data-action="add-provider"');
+    expect(html).toContain('data-action="back"');
+    expect(html).not.toMatch(/Blank project|Sample script|first project/);
+    expect(html).toMatch(/data-action="open-kine"(?![^>]*disabled)/);
+    expect(html).not.toContain('open-reason');
   });
-  it.each(['invalid', 'quota'] as const)('maps a %s test result', async (status) => {
-    const r = await run({ 'provider.saveKey': () => ({ last4: null, status: 'untested' }), 'provider.testKey': () => ({ status, testedAt: 1 }) }, 'short');
-    expect(r.states.at(-1)).toEqual({ last4: null, status });
+  it('builds sentences for connected, no-key and rejected providers (U44)', () => {
+    expect(providersSentence(ROWS)).toBe('BytePlus is connected. Kling has no key and MiniMax rejected its key.');
+    expect(providersSentence([ROWS[0]!, { ...ROWS[1]!, state: 'connected' }])).toBe('BytePlus and Kling are connected.');
+    expect(providersSentence([ROWS[1]!, ROWS[2]!])).toBe('Kling has no key and MiniMax rejected its key.');
+    expect(readyLead([ROWS[0]!, { ...ROWS[1]!, state: 'connected' }])).toBe('You can generate with BytePlus and Kling now. Add the other providers any time in Settings.');
   });
-  it('with no draft it only tests the saved key', async () => {
-    const r = await run({ 'provider.testKey': () => ({ status: 'valid', testedAt: 1 }) }, '', '9999');
-    expect(r.calls.map((c) => c.type)).toEqual(['provider.testKey']);
-    expect(r.cleared).toBe(0);
-    expect(r.states.map((s) => s.status)).toEqual(['testing', 'valid']);
+  it('Open Kine is disabled with the failing row\'s reason (U43); an unwritable folder has no reason (Q31)', () => {
+    const noKey = done({ providers: ROWS.map((r) => ({ ...r, state: 'not_connected' as const })) });
+    expect(noKey).toMatch(/data-action="open-kine"[^>]*disabled/);
+    expect(noKey).toContain('Add at least one provider to generate.');
+    const out = done({ claude: 'signed_out' });
+    expect(out).toMatch(/data-action="open-kine"[^>]*disabled/);
+    expect(out).toContain('Sign in to continue');
+    const bad = done({ drive: drive({ writable: false }) });
+    expect(bad).toMatch(/data-action="open-kine"[^>]*disabled/);
+    expect(bad).not.toContain('open-reason');
+    expect(openBlocker('ready', ROWS, drive({ writable: false }))).toBe('');
+    expect(openBlocker('not_installed', ROWS, drive())).toBe('Not installed');
+    expect(openBlocker('ready', ROWS, drive())).toBeNull();
   });
-  it('a failed test returns to untested and rethrows', async () => {
-    const r = await run({ 'provider.saveKey': () => ({ last4: '1234', status: 'untested' }), 'provider.testKey': () => { throw new Error('offline'); } }, 'key-abcdefgh1234');
-    expect(r.states.map((s) => s.status)).toEqual(['untested', 'testing', 'untested']);
-    expect((r.err as Error).message).toBe('offline');
+  it('claude status maps from the snapshot', () => {
+    expect(claudeCheckOf({ installed: true, compatibility: 'ok', auth: 'signed_in' })).toBe('ready');
+    expect(claudeCheckOf({ installed: true, auth: 'signed_out' })).toBe('signed_out');
+    expect(claudeCheckOf({ installed: true, compatibility: 'outdated', auth: 'signed_in' })).toBe('outdated');
+    expect(claudeCheckOf({ installed: false })).toBe('not_installed');
   });
 });
 
@@ -232,7 +239,7 @@ describe('WelcomeStep (O8, O3)', () => {
       renderToStaticMarkup(<CliStepView state="signed_out" status={null} platform="mac" />),
       providers(),
       storage(),
-      renderToStaticMarkup(<DoneStepView name="Film" />),
+      done(),
     ];
     for (const html of others) expect(html).not.toContain('Skip for now');
   });
@@ -272,8 +279,7 @@ describe('OnboardingScreen values (O7)', () => {
     vi.stubGlobal('window', { kine: { post: vi.fn(), onMessage: vi.fn(), onPortReset: vi.fn() } });
     try {
       const html = renderToStaticMarkup(<OnboardingScreen initialStep="providers" initialValues={{ byteplus: 'draft-key' }} />);
-      expect(html).toContain('data-provider="byteplus"');
-      expect(html).toContain('value="draft-key"');
+      expect(html).toContain('data-step="providers"');
       expect(html).toContain('data-step-state="current"');
       expect(renderToStaticMarkup(<OnboardingScreen />)).toContain('data-step="welcome"');
     } finally {

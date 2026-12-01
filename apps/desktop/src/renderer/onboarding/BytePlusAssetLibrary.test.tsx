@@ -107,9 +107,13 @@ describe('runAssetKeyTest', () => {
   });
 });
 
+const ROWS = [
+  { id: 'byteplus', name: 'BytePlus', modelSummary: '', state: 'not_connected' as const, last4: null },
+  { id: 'kling', name: 'Kling', modelSummary: '', state: 'not_connected' as const, last4: null },
+];
 describe('ProvidersStepView asset library slot', () => {
   const step = (slot?: React.ReactNode) =>
-    renderToStaticMarkup(<ProvidersStepView status="untested" hasKey={false} last4={null} draft="" platform="mac" {...(slot ? { assetLibrary: slot } : {})} />);
+    renderToStaticMarkup(<ProvidersStepView rows={ROWS} drafts={{}} platform="mac" {...(slot ? { assetLibrary: slot } : {})} />);
   it('shows nothing extra without the slot (flag off)', () => {
     expect(step()).not.toContain('Asset library');
   });

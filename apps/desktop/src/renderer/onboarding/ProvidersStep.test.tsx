@@ -35,13 +35,13 @@ describe('ProvidersStep key draft hand-off (O7)', () => {
     slots.length = 0;
     cursor = 0;
     const onDraft = vi.fn();
-    const client = { command: vi.fn() };
+    const client = { command: vi.fn(), query: vi.fn() };
     const out = ProvidersStep({ draft: 'held', onDraft, onDone: vi.fn(), client, platform: 'mac' }) as El;
     expect(out.type).toBe(ProvidersStepView);
     const view = find(out, ProvidersStepView) ?? out;
-    expect(view.props['draft']).toBe('held');
-    (view.props['onDraft'] as (v: string) => void)('typed');
-    expect(onDraft).toHaveBeenCalledWith('typed');
+    expect((view.props['drafts'] as Record<string, string>)['byteplus']).toBe('held');
+    (view.props['onDraft'] as (id: string, v: string) => void)('byteplus', 'typed');
+    expect(onDraft).toHaveBeenCalledWith('typed', 'byteplus');
     expect(client.command).not.toHaveBeenCalled();
   });
 });
