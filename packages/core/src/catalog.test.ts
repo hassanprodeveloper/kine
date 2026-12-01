@@ -35,6 +35,8 @@ describe('catalog', () => {
       'kling-4.0',
       'kling-4.0-flash',
       'kling-o1',
+      'minimax-h3',
+      'minimax-h3-max',
       'seedance-2.0',
       'seedance-2.0-fast',
       'seedance-2.0-mini',

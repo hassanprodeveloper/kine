@@ -112,6 +112,8 @@ describe('seedream-5.5 (06 §1 row 5, §2.2; Q-2-24, Q-2-63)', () => {
       'kling-4.0',
       'kling-4.0-flash',
       'kling-o1',
+      'minimax-h3',
+      'minimax-h3-max',
       'seedance-2.0',
       'seedance-2.0-fast',
       'seedance-2.0-mini',
