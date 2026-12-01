@@ -38,7 +38,10 @@ export function nextIndex(key: 'ArrowDown' | 'ArrowUp', current: number, count: 
   return key === 'ArrowDown' ? (current + 1) % count : (current - 1 + count) % count;
 }
 
-const payloadOf = (scope: SkillScope) => ({ ...(scope.projectId !== undefined ? { projectId: scope.projectId } : {}), ...(scope.targetId !== undefined ? { targetId: scope.targetId } : {}), stepId: scope.stepId });
+export const payloadOf = (scope: SkillScope) => ({ ...(scope.projectId !== undefined ? { projectId: scope.projectId } : {}), ...(scope.targetId !== undefined ? { targetId: scope.targetId } : {}), stepId: scope.stepId });
+
+/** The one `skill.select` payload for a toggle: no `projectId` for Home's app setting (11 §5). */
+export const selectPayload = (scope: SkillScope, names: string[]) => ({ ...payloadOf(scope), names });
 
 export interface SkillSelection {
   rows: SkillRowData[];
@@ -74,7 +77,7 @@ export function useSkillSelection(scope: SkillScope): SkillSelection {
       const next = toggleName(rows, before, name);
       setNames(next);
       void getKine()
-        .command('skill.select', { ...payloadOf({ ...(projectId !== undefined ? { projectId } : {}), ...(targetId !== undefined ? { targetId } : {}), stepId }), names: next })
+        .command('skill.select', selectPayload({ ...(projectId !== undefined ? { projectId } : {}), ...(targetId !== undefined ? { targetId } : {}), stepId }, next))
         .catch(() => setNames(before));
     },
     [rows, names, projectId, targetId, stepId],

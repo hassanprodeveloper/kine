@@ -3,6 +3,7 @@
 import { Fragment, useRef, useState } from 'react';
 import type { OptionSpec } from '@kine/schema';
 import { Icon } from '../../shell/icons';
+import { SkillPicker } from '../../skills/SkillPicker';
 import { toast } from '../../ui/Toast';
 import { groupByProvider, reconcileOptions, type OptionValues } from './logic';
 import { useMenuKeys } from './menu-keys';
@@ -36,6 +37,8 @@ export interface ComposerProps {
   /** Refine toggle (H7: sent with the generation). */
   refine?: boolean;
   onRefine?(): void;
+  /** Skills picker beside Refine (`studio.refinePrompt`, saved in the app setting; SK1, H8). Off in the static fixtures. */
+  showSkills?: boolean;
   onSend?(): void;
   /** False greys the send button (no model or an empty prompt); the fixture leaves it out. */
   canSend?: boolean;
@@ -205,6 +208,7 @@ export function Composer(p: ComposerProps) {
           <Icon name="sliders" size={14} />
         </button>
         <span className="k-composer__spacer" />
+        {p.showSkills === true ? <SkillPicker label="Skills" scope={{ stepId: 'studio.refinePrompt' }} /> : null}
         <button
           className={p.refine === true ? 'k-iconbtn k-iconbtn--active' : 'k-iconbtn'}
           style={{ border: '1px solid var(--border-control)' }}

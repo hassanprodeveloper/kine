@@ -245,6 +245,7 @@ export function useStudioComposer({ onSent, onError }: StudioComposerOptions): C
     onPrompt: setPrompt,
     refine,
     onRefine: () => setRefine((r) => !r),
+    showSkills: true,
     onSend: send,
     canSend: !sending && prompt.trim() !== '' && modelId !== null,
   };
