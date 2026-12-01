@@ -257,3 +257,7 @@ Grep (2026-12-02, `docs/spec`, `docs/PRD.md`, `AGENTS.md`): "Open key settings",
 
 - Q20, Q21, Q22, Q23, Q28, Q29 (`11-skills.md` Open table); DL-59 provider list and DL-64 pause triggers still marked open defaults.
 - No later row applies the deferred Skills spec lines (S6-T20 verification item 5).
+
+### S6 close fixes (S6-T21, S6-T22)
+
+Commits read: `8fae599`, `39b8434` (`git diff 7672843..HEAD`). Both are code and test fixes: the key field label ("Kling key", one `htmlFor`/`id` pair in `ProvidersStep.tsx`), the O7 and O6 specs, and stale baselines. No spec or PRD statement describes the field's accessible name, so no doc statement changed. Grep of `docs/spec` and `docs/PRD.md` for "key key" returns nothing. The sections above stand; the deferred Skills lines and open owner questions are unchanged.
