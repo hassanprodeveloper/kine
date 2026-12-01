@@ -109,3 +109,30 @@ Quality is kept where it counts: deterministic gates on every commit, an indepen
 4. `AGENTS.md` trim; update `kine-build-slice`, `kine-task`, `kine-reviewer` and the PROMPT-2 overrides (via `kine-spec-change` / DL).
 5. Ledger split.
 6. Pilot on the next S2 chain; measure; adjust.
+
+## 7. Round 2: what DL-65 still spent, and DL-66
+
+Owner report: the DL-65 run of S2 rest (T14, T15, T17, T18, T20), S6-T10, S3 and both slice closes used about 25 % of a weekly Max limit. Measured from the transcripts after the DL-65 merge (2026-11-30 21:56 UTC), this session excluded:
+
+| Role | Input tokens | Share | Notes |
+|---|---|---|---|
+| Orchestrator (one Opus session, resumed from before DL-65) | **61.1 M** | **56 %** | Started at 437 k context and grew to 604 k; 120 calls × ~500 k. Its own new tool output was only ~85 KB: almost all of it was old history re-sent on every call. |
+| Builders (9 runs) | 33.0 M | 30 % | Start at ~19 k (DL-65 worked). S2-T15 13.4 M (87 calls, max 215 k), chain S2-T17→T20 9.5 M (79 calls, max 175 k): whole-file `cat`s, the same 25 KB file read twice, a 90 KB file from another session's scratchpad. |
+| Slice verifiers (Opus, 2) | 11.4 M | 10 % | S2 6.5 M, S3 4.9 M. |
+| Reviewers (Sonnet, 8) | 2.9 M | 3 % | 0.1–0.7 M each: the diff-only review works. |
+| **Total** | **108.9 M** | | ~12 rows: ~9 M per row, ~4 M per row without the orchestrator. |
+
+Per row this is half the pre-DL-65 cost (15–20 M), but the orchestrator ate the gain. The RUNBOOK rule "new session per slice" depended on a human remembering to `/clear`, and the session was resumed instead. The cost is also weighted towards Opus, which draws on the plan's limits faster than Sonnet.
+
+Sources for the fixes: Claude Code sends the full conversation with every request, so a long session draws usage for its whole history on each call; `/clear` between tasks; `/autocompact <n>` sets when the automatic compaction runs; Sonnet handles most coding work and costs less than Opus; switching model or effort mid-session discards the prompt cache ([costs](https://code.claude.com/docs/en/costs), [context window](https://code.claude.com/docs/en/context-window), [prompt caching](https://code.claude.com/docs/en/prompt-caching)). Headless `claude -p` runs with `--agent`, `--max-turns`, `--resume`, `--permission-mode dontAsk` + `--allowedTools`, and `--output-format json` with per-model usage ([headless](https://code.claude.com/docs/en/headless), [CLI reference](https://code.claude.com/docs/en/cli-reference)). Max plans have a five-hour limit, a weekly limit across all models, and model-specific limits; Claude Code and claude.ai share them ([Max plan](https://support.claude.com/en/articles/11049741-what-is-the-max-plan), [Claude Code with Max](https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-or-max-plan)).
+
+Checked locally (Claude Code 2.1.332): a headless `kine-reviewer` started at ~7 k tokens and a `kine-builder` at ~20 k with `--strict-mcp-config`; `--resume` kept the session and hit the cache; `--allowedTools Bash …` with `dontAsk` ran commands while the project's deny rules still blocked `rm -rf`. The prompt must come after `--`, because `--allowedTools` is variadic.
+
+**DL-66** (owner request, same day):
+1. `scripts/redesign-run.sh` is the orchestrator. Per card: worktree → headless builder → gate script → headless reviewer → resume the same builder on failure (3 attempts) → fast-forward merge + ledger row. `--close S<n>` runs docs sync and the Opus verifier. No model session holds the run's history.
+2. One card per builder session. Orientation now costs ~20 k, and a chain re-sends the earlier rows' reads on every turn.
+3. Builder context budget in `kine-task`: grep then read ranges, read once, stay in the worktree, under 40 turns, BLOCKED past 60; `--max-turns 80` as the hard stop.
+4. Project default model Sonnet. Opus stays for `kine-verifier`, `kine-planner` and short ruling sessions by choice.
+5. Interactive sessions are fresh, short and `/autocompact 150k`.
+
+Expected per row (estimate, to be measured with `out/run/usage.tsv`): builder 1.5–4 M, reviewer 0.3–0.7 M, gate 0, orchestrator 0, verifier ~6 M per slice (~0.3–0.5 M per row). That is **about 2.5–5 M per row, against ~9 M in round 2 and 15–20 M before DL-65.** The large-row risk stays: S2-T15-sized cards can still reach 10 M.
