@@ -1,12 +1,11 @@
 // Hero composer, k-composer (Composer.md; markup from home-a-history.html; model menu from home-spec.html). H1, H3, G2.
 // The send key is Unspecified (behavior-and-motion.md §6): the textarea has no key handler. Model-menu search: not built.
 import { Fragment, useRef, useState } from 'react';
+import type { OptionSpec } from '@kine/schema';
 import { Icon } from '../../shell/icons';
-import { groupByProvider } from './logic';
+import { groupByProvider, type OptionValues } from './logic';
 import { useMenuKeys } from './menu-keys';
 import { RefsStrip } from './RefsStrip';
-import type { OptionSpec } from '@kine/schema';
-import type { OptionValues } from './logic';
 import type { MediaType, RefTag, StudioModel, StudioRef } from './types';
 
 const chipStyle = { whiteSpace: 'nowrap', gap: 6 } as const;

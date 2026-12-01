@@ -1,9 +1,9 @@
 // Live-seeded fixtures (`?fixture=<name>&source=live`): the fixture data as a `project.snapshot` result, so the live
 // ProjectScreen renders it through the real store. Dev and test builds only (FixtureRoot is gated in App.tsx).
 // Ids are fixed ULIDs; times are fixed so every shot is the same.
-import type { ProjectSnapshot, QueryMap, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
+import type { CatalogModelsResult, ProjectSnapshot, QueryMap, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
 import { EMPTY_SHEETS, IDEA, POS, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
-import { HOME_A_HISTORY, HOME_A_TOTAL, POSTER_SHADE } from '../home-a-data';
+import { HOME_A_HISTORY, HOME_A_MODELS, HOME_A_TOTAL, POSTER_SHADE } from '../home-a-data';
 import { SCENE_APPROVED, SCENE_REVIEW, type SceneAssetData, type SceneData } from '../scene-data';
 import type { Selection } from '../../store';
 import type { SeedMedia } from './media';
@@ -38,6 +38,8 @@ export interface LiveSeed {
   studioHistory?: QueryMap['studio.history']['result']['items'];
   /** The unfiltered `total` when only part of the history is seeded (the reference counts 128; 12 cards are loaded). */
   studioTotal?: number;
+  /** The `catalog.models` answer (S5-T11b): the composer's models, option specs and which providers have a key. */
+  catalog?: CatalogModelsResult;
 }
 
 const T = 1_700_000_000_000;
@@ -469,6 +471,36 @@ const HOME_PROJECTS: NonNullable<LiveSeed['projects']> = [
   missing: false,
 }));
 
+/** The composer's `catalog.models` (S5-T11b): home-spec.html's five models, all available; only Seedance has option specs (the reference's chips). Manifest fields beyond what the composer reads are left out (the stub client does not parse results). */
+function homeCatalog(): CatalogModelsResult {
+  const PROVIDER: Record<string, string> = { BytePlus: 'byteplus', Kling: 'kling', MiniMax: 'minimax', Google: 'google' };
+  const RES: Record<string, string[]> = { 'seedance-2.5': ['720p', '1080p'], 'seedream-4.0': ['4K'], 'kling-3.0': ['1080p'], 'hailuo-02': ['1080p'], 'nano-banana': ['2K'] };
+  const MAX_S: Record<string, number> = { 'seedance-2.5': 15, 'kling-3.0': 10, 'hailuo-02': 10 };
+  const models = HOME_A_MODELS.map((m) => ({
+    id: m.id,
+    provider: PROVIDER[m.provider]!,
+    displayName: m.name,
+    modality: m.type,
+    capabilities: {
+      durations: MAX_S[m.id] === undefined ? null : { min: 4, max: MAX_S[m.id]!, auto: false },
+      resolutions: RES[m.id]!,
+      refs: { images: m.limits.image ?? 0, videos: m.limits.video ?? 0, audios: m.limits.audio ?? 0 },
+      frames: m.frames,
+    },
+  }));
+  const seedance: CatalogModelsResult['optionSpecs'][string] = [
+    { key: 'aspect', type: 'enum', label: 'Aspect', default: '16:9', options: [{ value: '16:9', label: '16:9' }, { value: '9:16', label: '9:16' }, { value: '1:1', label: '1:1' }] },
+    { key: 'duration', type: 'int', label: 'Duration', default: 10, options: [5, 10, 15].map((v) => ({ value: v, label: `${v} s` })) },
+    { key: 'resolution', type: 'enum', label: 'Resolution', default: '720p', options: ['480p', '720p', '1080p'].map((v) => ({ value: v, label: v })) },
+    { key: 'audio', type: 'bool', label: 'Audio', default: true },
+  ];
+  return {
+    models: models as unknown as CatalogModelsResult['models'],
+    availability: HOME_A_MODELS.map((m) => ({ modelId: m.id, provider: PROVIDER[m.provider]!, available: true })),
+    optionSpecs: { 'seedance-2.5': seedance },
+  };
+}
+
 /** home-a-history (S5-T11a): the Home screen, its 12 reference generations as `studio.history` rows (newest first, 2 min apart, the first "Just now"). */
 function homeHistorySeed(): LiveSeed {
   const clock = T + 3 * 24 * 3_600_000;
@@ -503,6 +535,7 @@ function homeHistorySeed(): LiveSeed {
     projects: HOME_PROJECTS,
     studioHistory,
     studioTotal: HOME_A_TOTAL,
+    catalog: homeCatalog(),
   };
 }
 

@@ -33,6 +33,12 @@ export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): un
     const whole = (f.type === undefined || f.type === 'all') && f.favorites !== true;
     return { items: items.slice(0, f.limit ?? 60), nextCursor: null, total: whole ? (seed.studioTotal ?? items.length) : items.length };
   }
+  if (type === 'catalog.models' && seed.catalog !== undefined) {
+    // `&models=video` drops the image models (H1 "No model"), as the static fixture does.
+    const videoOnly = typeof location !== 'undefined' && new URLSearchParams(location.search).get('models') === 'video';
+    const keep = (m: { modality: string }): boolean => !videoOnly || m.modality === 'video';
+    return { ...seed.catalog, models: seed.catalog.models.filter(keep), availability: seed.catalog.availability.filter((a) => seed.catalog!.models.some((m) => m.id === a.modelId && keep(m))) };
+  }
   // The engine opens the host file dialog here; the fixture "picks" one sheet (S4-T02).
   if (type === 'sheet.probeUpload') return { path: '/fixture/ali_suit_sheet.png', width: 2048, height: 1024, ok: true };
   return undefined;

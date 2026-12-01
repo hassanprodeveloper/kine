@@ -1,4 +1,4 @@
-import { ProjectsListResultSchema, StudioHistoryResultSchema, ProjectSnapshotResultSchema, ProviderListResultSchema, StorageFreeSpaceResultSchema, TrackerActivityResultSchema, SceneDetailResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
+import { CatalogModelsResultSchema, ProjectsListResultSchema, StudioHistoryResultSchema, ProjectSnapshotResultSchema, ProviderListResultSchema, StorageFreeSpaceResultSchema, TrackerActivityResultSchema, SceneDetailResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
 import { createKineClient } from '@kine/schema/client';
 import { ReactFlowProvider } from '@xyflow/react';
 import { createElement } from 'react';
@@ -405,5 +405,14 @@ describe('home-a-history seed (S5-T11a)', () => {
     expect(history({ type: 'image', favorites: true }).total).toBe(2);
     expect(history({ type: 'video', favorites: true }).total).toBe(1);
     expect(history({ type: 'all', favorites: true }).total).toBe(3);
+  });
+});
+
+describe('home-a-history catalog (S5-T11b)', () => {
+  const seed = LIVE_SEEDS['home-a-history']!;
+  it('answers catalog.models with the five models and the Seedance option specs', () => {
+    const r = CatalogModelsResultSchema.pick({ availability: true, optionSpecs: true }).parse(answerQuery(seed, 'catalog.models'));
+    expect(r.availability).toHaveLength(5);
+    expect(r.optionSpecs['seedance-2.5']!.map((s) => s.key)).toEqual(['aspect', 'duration', 'resolution', 'audio']);
   });
 });

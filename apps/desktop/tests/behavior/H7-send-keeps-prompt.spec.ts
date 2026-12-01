@@ -1,26 +1,36 @@
 import { expect, test } from '@playwright/test';
-import { openHomeA } from './home-a';
+import { openHomeLive, sentCommands } from './home-a-live';
 
-// H7: send puts a history card at the top at once; the prompt and the references stay in the composer.
-test('H7 send adds a card first and keeps the prompt and references', async ({ page }) => {
-  await openHomeA(page);
+// H7 on the live Home: send issues studio.generate with the chosen model, options and Refine; the prompt stays.
+// (The fixture twin is H7-send-keeps-prompt.fixture.spec.ts; the card-first order is the engine's, checked in core.)
+test('H7 live: send sends studio.generate and the prompt stays', async ({ page }) => {
+  await openHomeLive(page);
   const prompt = page.getByRole('textbox', { name: 'Prompt' });
-  const text = await prompt.inputValue();
-  const refs = await page.locator('[data-ref]').count();
-  const cards = await page.locator('.k-gen').count();
-  await page.getByRole('button', { name: 'Generate video' }).click();
-  await expect(page.locator('.k-gen')).toHaveCount(cards + 1);
-  await expect(page.locator('.k-gen').first()).toContainText(text);
-  await expect(prompt).toHaveValue(text);
-  await expect(page.locator('[data-ref]')).toHaveCount(refs);
+  const send = page.getByRole('button', { name: 'Generate video' });
+  await expect(send).toBeDisabled();
+  await prompt.fill('A paper boat in the rain');
+  await page.getByRole('button', { name: 'Refine prompt with Claude' }).click();
+  await send.click();
+  await expect.poll(async () => (await sentCommands(page)).map((c) => c.type)).toContain('studio.generate');
+  const sent = (await sentCommands(page)).find((c) => c.type === 'studio.generate')!;
+  expect(sent.payload).toMatchObject({
+    modality: 'video',
+    modelId: 'seedance-2.5',
+    prompt: 'A paper boat in the rain',
+    refine: true,
+    options: { aspect: '16:9', duration: 10, resolution: '720p', audio: true },
+  });
+  await expect(prompt).toHaveValue('A paper boat in the rain');
 });
 
-test('H7 the Refine toggle is a pressed button and the card starts Refining', async ({ page }) => {
-  await openHomeA(page);
-  const refine = page.getByRole('button', { name: 'Refine prompt with Claude' });
-  await expect(refine).toHaveAttribute('aria-pressed', 'false');
-  await refine.click();
-  await expect(refine).toHaveAttribute('aria-pressed', 'true');
+test('H7 live: option chips change what is sent', async ({ page }) => {
+  await openHomeLive(page);
+  await page.locator('[data-option="audio"]').click();
+  await page.locator('[data-option="aspect"]').click();
+  await page.getByRole('menuitem', { name: '9:16' }).click();
+  await page.getByRole('textbox', { name: 'Prompt' }).fill('x');
   await page.getByRole('button', { name: 'Generate video' }).click();
-  await expect(page.locator('.k-gen').first()).toHaveAttribute('data-state', 'refining');
+  await expect.poll(async () => (await sentCommands(page)).map((c) => c.type)).toContain('studio.generate');
+  const sent = (await sentCommands(page)).find((c) => c.type === 'studio.generate')!;
+  expect(sent.payload).toMatchObject({ options: { aspect: '9:16', audio: false } });
 });
