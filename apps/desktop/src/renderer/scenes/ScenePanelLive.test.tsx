@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SceneDetailResult } from '@kine/schema';
 import { kineStore } from '../store';
-import { approveFlow, clock, generateVideosFlow, filmLookText, ScenePanelBody, sceneDetailKey, sceneFacts, sceneHeading } from './ScenePanelLive';
+import { approveFlow, changeChips, clock, editFlow, toExchanges, generateVideosFlow, filmLookText, ScenePanelBody, sceneDetailKey, sceneFacts, sceneHeading } from './ScenePanelLive';
 
 const detail = (over: Partial<SceneDetailResult> = {}): SceneDetailResult => ({
   id: 's5',
@@ -48,7 +48,7 @@ describe('scene panel text', () => {
 });
 
 describe('scene panel (W17)', () => {
-  it('shows the sections in order, read-only, with no Edit with Claude section before S4-T06', () => {
+  it('shows the sections in order, with the Edit with Claude section before approval (S4-T06)', () => {
     const out = html(detail());
     const order = ['Scene</div>', 'Scene text', 'Characters', 'Location and props', 'Style'].map((t) => out.indexOf(t));
     expect(order.every((i) => i >= 0)).toBe(true);
@@ -56,7 +56,7 @@ describe('scene panel (W17)', () => {
     expect(out).toContain('Not approved');
     expect(out).toContain('Approve scene');
     expect(out).toContain('Project default');
-    expect(out).not.toContain('Edit with Claude');
+    expect(out).toContain('Edit with Claude');
     expect(out).toContain('The engine coughs.');
   });
 
@@ -193,5 +193,56 @@ describe('Generate videos flow (W20, C5, R5)', () => {
     await expect(press()).rejects.toThrow('not_approved');
     await expect(press()).rejects.toThrow('not_approved');
     expect(send).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Edit with Claude (S4-T06, W18, R2, A-34)', () => {
+  it('chips: stored names become labels once each; other strings stay', () => {
+    expect(changeChips(['slugline', 'summary', 'location', 'characters', 'looks'])).toEqual(['Scene text', 'Location', 'Characters', 'Looks']);
+    expect(changeChips(['Scene text', 'Weather: rain'])).toEqual(['Scene text', 'Weather: rain']);
+  });
+
+  it('toExchanges maps a stored exchange', () => {
+    expect(toExchanges([{ editId: 'e1', request: 'r', reply: 'p', changed: ['summary'], undone: true }])).toEqual([
+      { id: 'e1', request: 'r', reply: 'p', changed: ['Scene text'], undone: true },
+    ]);
+  });
+
+  it('Send sends the trimmed draft once, clears it and re-reads; an empty draft or a press in flight sends nothing', async () => {
+    kineStore.setState((s) => ({ ui: { ...s.ui, sceneEditDraft: { sceneId: 's5', text: ' Make it rain. ' } } }));
+    let release: () => void = () => undefined;
+    const send = vi.fn(() => new Promise<void>((r) => (release = r)));
+    const done = vi.fn();
+    const flow = editFlow('s5', send, () => kineStore.getState().ui.sceneEditDraft?.text ?? '', done);
+    const first = flow.send();
+    void flow.send();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith('scene.editWithClaude', { sceneId: 's5', request: 'Make it rain.' });
+    release();
+    await first;
+    expect(kineStore.getState().ui.sceneEditDraft).toBeNull();
+    expect(done).toHaveBeenCalledTimes(1);
+    await flow.send();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed Send keeps the draft; Undo sends scene.undoEdit with the edit id', async () => {
+    kineStore.setState((s) => ({ ui: { ...s.ui, sceneEditDraft: { sceneId: 's5', text: 'x' } } }));
+    const done = vi.fn();
+    const fail = editFlow('s5', () => Promise.reject(new Error('locked')), () => 'x', done);
+    await fail.send();
+    expect(kineStore.getState().ui.sceneEditDraft?.text).toBe('x');
+    expect(done).not.toHaveBeenCalled();
+    const send = vi.fn(() => Promise.resolve(null));
+    await editFlow('s5', send, () => '', done).undo('e1');
+    expect(send).toHaveBeenCalledWith('scene.undoEdit', { sceneId: 's5', editId: 'e1' });
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it('the draft of the open panel comes from the store and an approved scene shows no Edit section input', () => {
+    kineStore.setState((s) => ({ ui: { ...s.ui, projectId: 'p1', sceneEditDraft: { sceneId: 's5', text: 'Give Mara a line.' } } }));
+    kineStore.getInitialState().ui = { ...kineStore.getInitialState().ui, projectId: 'p1', sceneEditDraft: { sceneId: 's5', text: 'Give Mara a line.' } };
+    expect(html(detail())).toContain('Give Mara a line.');
+    expect(html(detail({ approved: true }))).not.toContain('Ask Claude to change this scene');
   });
 });

@@ -232,9 +232,9 @@ describe('shot.update', () => {
 });
 
 describe('scene queries (S2-T04e, W22)', () => {
-  it('has no sub-canvas scene query in the engine registry or the query map: only scene.detail (S2-T08) remains', () => {
-    expect([...discoverQueries().keys()].filter((t) => t.startsWith('scene.'))).toEqual(['scene.detail']);
-    expect(Object.keys(querySchemas).filter((t) => t.startsWith('scene.'))).toEqual(['scene.detail']);
+  it('has no sub-canvas scene query in the engine registry or the query map: only scene.detail (S2-T08) and scene.edits (S4-T06) remain', () => {
+    expect([...discoverQueries().keys()].filter((t) => t.startsWith('scene.')).sort()).toEqual(['scene.detail', 'scene.edits']);
+    expect(Object.keys(querySchemas).filter((t) => t.startsWith('scene.')).sort()).toEqual(['scene.detail', 'scene.edits']);
     expect(discoverQueries().has('project.snapshot')).toBe(true);
   });
 });

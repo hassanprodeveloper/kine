@@ -30,6 +30,8 @@ export interface SceneEditExchange {
   request: string;
   reply: string;
   changed: readonly string[];
+  /** True once Undo ran for it: the Undo button is left out (A-34). */
+  undone?: boolean;
 }
 
 export interface ScenePanelProps {
@@ -46,7 +48,7 @@ export interface ScenePanelProps {
   filmLook: string;
   /** Edit with Claude, shown before approval only. */
   exchanges: readonly SceneEditExchange[];
-  /** Draws the Edit with Claude section before approval (default true). The live panel leaves it out until S4-T06. */
+  /** Draws the Edit with Claude section before approval (default true). The live panel draws it from S4-T06. */
   withEdit?: boolean;
   draft: string;
   onDraftChange(value: string): void;
@@ -125,11 +127,13 @@ function EditWithClaude(p: Pick<ScenePanelProps, 'exchanges' | 'draft' | 'onDraf
                 </span>
               ))}
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={() => p.onUndo(x.id)}>
-                Undo
-              </button>
-            </div>
+            {x.undone === true ? null : (
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={() => p.onUndo(x.id)}>
+                  Undo
+                </button>
+              </div>
+            )}
           </div>
         </Fragment>
       ))}

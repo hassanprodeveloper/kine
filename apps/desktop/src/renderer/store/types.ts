@@ -41,6 +41,8 @@ export interface KineState {
     selection: Selection | null;
     rightPanel: RightPanel;
     approveSceneId: string | null;
+    /** The Edit with Claude draft of the open scene panel (R2, A-34); null = none. Cleared when a project opens or closes. */
+    sceneEditDraft: { sceneId: string; text: string } | null;
     /** Skip for now (O3): the setup was skipped in this session; `screenFor` then keeps Home. Session-only, never stored (Q26). */
     setupSkipped: boolean;
   };

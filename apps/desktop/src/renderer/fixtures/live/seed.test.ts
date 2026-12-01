@@ -106,7 +106,7 @@ describe('scene-approve-confirm and scene-approved seeds (S2-T11b)', () => {
   });
 
   it('scene-review and scene-approved open no confirmation', () => {
-    expect(LIVE_SEEDS['scene-review']!.ui).toBeUndefined();
+    expect(LIVE_SEEDS['scene-review']!.ui?.approveSceneId).toBeUndefined();
     expect(LIVE_SEEDS['scene-approved']!.ui).toBeUndefined();
   });
 
@@ -267,5 +267,35 @@ describe('pipeline seed sheet rows (S2-T17)', () => {
     const seed = LIVE_SEEDS['canvas-full-pipeline']!;
     const deck = seed.snapshot.subjects.find((s) => s.name === 'Ferry deck')!;
     expect(seed.snapshot.scenes.filter((s) => s.location_subject_id === deck.id)).toHaveLength(3);
+  });
+});
+
+describe('Edit with Claude seeds (S4-T06, A-34)', () => {
+  for (const name of ['scene-review', 'scene-approve-confirm']) {
+    it(`${name} carries the reference exchange, its chips and the draft in the store`, () => {
+      const seed = LIVE_SEEDS[name]!;
+      const id = seed.selection!.id;
+      expect(seed.sceneEdits?.[id]?.edits).toEqual([
+        {
+          editId: expect.any(String),
+          request: 'Move the engine failure to the start and make it rain.',
+          reply: 'Updated the scene. The engine fails in the first line and the weather is rain.',
+          changed: ['Scene text', 'Weather: rain'],
+          undone: false,
+        },
+      ]);
+      expect(seed.ui?.sceneEditDraft).toEqual({ sceneId: id, text: 'Give Mara a line about the radio.' });
+    });
+  }
+  it('scene-approved seeds no exchange and no draft', () => {
+    expect(LIVE_SEEDS['scene-approved']!.sceneEdits).toBeUndefined();
+    expect(LIVE_SEEDS['scene-approved']!.ui?.sceneEditDraft).toBeUndefined();
+  });
+  it('the stub answers scene.edits from the seed, and an empty list for a scene without one', async () => {
+    const { answerQuery } = await import('./stub-client');
+    const seed = LIVE_SEEDS['scene-review']!;
+    const id = seed.selection!.id;
+    expect(answerQuery(seed, 'scene.edits', { sceneId: id })).toBe(seed.sceneEdits![id]);
+    expect(answerQuery(seed, 'scene.edits', { sceneId: 'other' })).toEqual({ edits: [] });
   });
 });

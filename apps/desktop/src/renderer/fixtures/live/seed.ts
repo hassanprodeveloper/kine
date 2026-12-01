@@ -1,7 +1,7 @@
 // Live-seeded fixtures (`?fixture=<name>&source=live`): the fixture data as a `project.snapshot` result, so the live
 // ProjectScreen renders it through the real store. Dev and test builds only (FixtureRoot is gated in App.tsx).
 // Ids are fixed ULIDs; times are fixed so every shot is the same.
-import type { ProjectSnapshot, SceneDetailResult, ScriptVersionEntry } from '@kine/schema';
+import type { ProjectSnapshot, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
 import { EMPTY_SHEETS, POS, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
 import { SCENE_APPROVED, SCENE_REVIEW, type SceneAssetData, type SceneData } from '../scene-data';
 import type { Selection } from '../../store';
@@ -18,7 +18,9 @@ export interface LiveSeed {
   /** Placeholder media by asset id (PLAN §3 rule 8): the live fixture serves these instead of `app-media://`. */
   media?: SeedMedia;
   /** UI state set after `selection` and `rightPanel` (S2-T11b), never overwriting them: the open approve confirmation (R3). */
-  ui?: { approveSceneId?: string | null };
+  ui?: { approveSceneId?: string | null; sceneEditDraft?: { sceneId: string; text: string } | null };
+  /** The `scene.edits` answers by scene id (S4-T06): the Edit with Claude exchanges as `scene.editWithClaude` stores them. */
+  sceneEdits?: Record<string, SceneEditsResult>;
 }
 
 const T = 1_700_000_000_000;
@@ -328,13 +330,22 @@ const pipelineSeed = (selection?: Selection, focus?: Focus, ui?: LiveSeed['ui'])
   );
   const details = sceneDetails(snapshot, focus);
   const media: SeedMedia = { ...shotMedia, ...(focus === undefined ? {} : reviewMedia(details[snapshot.scenes[focus.index]!.id]!, focus.data)) };
+  // The focused scene's reference exchanges (S4-T06) in the stored shape, and its draft through `ui` (the draft lives in the store).
+  const focusId = focus === undefined ? undefined : snapshot.scenes[focus.index]!.id;
+  const edits =
+    focus === undefined || focusId === undefined || focus.data.exchanges.length === 0
+      ? undefined
+      : { [focusId]: { edits: focus.data.exchanges.map((x) => ({ editId: ulid(300 + REVIEW_INDEX), request: x.request, reply: x.reply, changed: [...x.changed], undone: false })) } };
+  const seedUi: LiveSeed['ui'] | undefined =
+    focus !== undefined && focusId !== undefined && focus.data.draft !== '' ? { ...ui, sceneEditDraft: { sceneId: focusId, text: focus.data.draft } } : ui;
   return {
     snapshot,
     scriptVersions,
     sceneDetails: details,
     media,
+    ...(edits !== undefined ? { sceneEdits: edits } : {}),
     ...(selection !== undefined ? { selection } : {}),
-    ...(ui !== undefined ? { ui } : {}),
+    ...(seedUi !== undefined ? { ui: seedUi } : {}),
   };
 };
 

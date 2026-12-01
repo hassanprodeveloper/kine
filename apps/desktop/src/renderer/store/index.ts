@@ -12,7 +12,7 @@ export function createKineStore(): StoreApi<KineState> {
     entities: initialEntities(),
     streams: {},
     loaded: { scenes: [] },
-    ui: { screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null, setupSkipped: false },
+    ui: { screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null, sceneEditDraft: null, setupSkipped: false },
     app: initialApp(),
     progress: {},
   }));
@@ -35,16 +35,16 @@ export function useKine<R>(selector: (s: KineState) => R): R {
 
 /** Open-project navigation (Q-1-89, parent stub). The project stream itself is loaded by the canvas (1.19). */
 export function openProject(projectId: string, store: StoreApi<KineState> = kineStore): void {
-  store.setState((s) => ({ ui: { ...s.ui, screen: 'project', projectId, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null } }));
+  store.setState((s) => ({ ui: { ...s.ui, screen: 'project', projectId, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null, sceneEditDraft: null } }));
 }
 
 export function closeProject(store: StoreApi<KineState> = kineStore): void {
-  store.setState((s) => ({ ui: { ...s.ui, screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null } }));
+  store.setState((s) => ({ ui: { ...s.ui, screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null, sceneEditDraft: null } }));
 }
 
 /** Skip for now (O3): opens Home without completing setup (`onboarding.completedAt` stays null); the flag lasts for the session. */
 export function skipSetup(store: StoreApi<KineState> = kineStore): void {
-  store.setState((s) => ({ ui: { ...s.ui, setupSkipped: true, screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null } }));
+  store.setState((s) => ({ ui: { ...s.ui, setupSkipped: true, screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null, sceneEditDraft: null } }));
 }
 
 /** Clears the skip flag and shows the setup again (the "Finish setup" banner link, S6-T14). */
@@ -75,4 +75,9 @@ export function select(selection: Selection | null, store: StoreApi<KineState> =
 /** Opens (a scene id) or closes (null) the approve-scene confirmation (R3). */
 export function setApproveScene(sceneId: string | null, store: StoreApi<KineState> = kineStore): void {
   store.setState((s) => ({ ui: { ...s.ui, approveSceneId: sceneId } }));
+}
+
+/** Sets the Edit with Claude draft of a scene panel (R2, A-34); null clears it. */
+export function setSceneEditDraft(draft: { sceneId: string; text: string } | null, store: StoreApi<KineState> = kineStore): void {
+  store.setState((s) => ({ ui: { ...s.ui, sceneEditDraft: draft } }));
 }

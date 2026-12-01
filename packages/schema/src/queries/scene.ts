@@ -113,8 +113,29 @@ export const SceneDetailResultSchema = z.strictObject({
 export type SceneDetailResult = z.output<typeof SceneDetailResultSchema>;
 export type SceneSubjectUse = z.output<typeof SceneSubjectUseSchema>;
 
+// `scene.edits {sceneId}` (S4-T06, A-34, W18/R2): the Edit with Claude exchanges of one scene, oldest first, as
+// `scene.editWithClaude` stored them (`kv` `scene_edit:<sceneId>:<editId>`). `changed` holds the field names the command
+// reported (`slugline`, `summary`, `location`, `characters`, `looks`); `undone` is true once `scene.undoEdit` ran for it.
+export const SceneEditsPayloadSchema = z.strictObject({ sceneId: UlidSchema });
+export const SceneEditsResultSchema = z.strictObject({
+  edits: z.array(
+    z.strictObject({
+      editId: z.string(),
+      request: z.string(),
+      reply: z.string(),
+      changed: z.array(z.string()),
+      undone: z.boolean(),
+    }),
+  ),
+});
+export type SceneEditsResult = z.output<typeof SceneEditsResultSchema>;
+
 declare module "./map" {
   interface QueryMap {
+    "scene.edits": {
+      payload: z.input<typeof SceneEditsPayloadSchema>;
+      result: z.output<typeof SceneEditsResultSchema>;
+    };
     "scene.detail": {
       payload: z.input<typeof SceneDetailPayloadSchema>;
       result: z.output<typeof SceneDetailResultSchema>;
@@ -123,5 +144,6 @@ declare module "./map" {
 }
 
 defineQuerySchemas({
+  "scene.edits": { payload: SceneEditsPayloadSchema, result: SceneEditsResultSchema },
   "scene.detail": { payload: SceneDetailPayloadSchema, result: SceneDetailResultSchema },
 });

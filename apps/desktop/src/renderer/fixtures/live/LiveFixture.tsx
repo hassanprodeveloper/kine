@@ -32,6 +32,7 @@ function install(name: string): boolean {
       selection,
       rightPanel: rightPanelFor(selection),
       approveSceneId: seed.ui?.approveSceneId ?? null,
+      sceneEditDraft: seed.ui?.sceneEditDraft ?? null,
     },
   }));
   return true;

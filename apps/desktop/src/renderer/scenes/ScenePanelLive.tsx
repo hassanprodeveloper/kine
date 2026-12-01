@@ -1,15 +1,15 @@
 // The live scene panel (W17, R1): `R/scenes/design/ScenePanel.tsx` fed by `scene.detail` for the selected scene, read-only.
 // Approve opens the confirmation (R3, `ui.approveSceneId`) and Confirm sends `scene.approve` (W19); Generate videos sends
-// `scene.generateVideos` once and focuses the existing Shots node on a second press (W20, C5); Edit with Claude is left out until S4-T06; the panel closes with `select(null)`.
+// `scene.generateVideos` once and focuses the existing Shots node on a second press (W20, C5); Edit with Claude (W18, R2, A-34) sends `scene.editWithClaude` and `scene.undoEdit`, its draft in `ui.sceneEditDraft`; the panel closes with `select(null)`.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { SceneDetailResult, SceneSubjectUse } from '@kine/schema';
+import type { SceneDetailResult, SceneEditsResult, SceneSubjectUse } from '@kine/schema';
 import { imageUrl } from '../cards/GenerationCard';
 import { getKine } from '../kine';
 import { focusNode } from '../canvas/live/focus';
-import { kineStore, select, setApproveScene, useKine } from '../store';
+import { kineStore, select, setApproveScene, setSceneEditDraft, useKine } from '../store';
 import { previewRuns } from '../nodes/script/preview';
 import { ApproveSceneDialog } from './design/ApproveSceneDialog';
-import { ScenePanel, type SceneAsset, type SceneTextRun } from './design/ScenePanel';
+import { ScenePanel, type SceneAsset, type SceneEditExchange, type SceneTextRun } from './design/ScenePanel';
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 
@@ -51,6 +51,83 @@ export function useSceneDetail(sceneId: string): SceneDetailResult | null {
     };
   }, [projectId, sceneId, key]);
   return detail?.sceneId === sceneId ? detail.value : null;
+}
+
+/** `scene.edits` of one scene (A-34), refetched when `version` changes (after Send or Undo); empty while loading. */
+export function useSceneEdits(sceneId: string, version: number): SceneEditsResult['edits'] {
+  const projectId = useKine((s) => s.ui.projectId);
+  const [state, setState] = useState<{ sceneId: string; edits: SceneEditsResult['edits'] } | null>(null);
+  useEffect(() => {
+    if (projectId === null || sceneId === '') return;
+    let cancelled = false;
+    getKine()
+      .query('scene.edits', { sceneId }, `project:${projectId}`)
+      .then((r) => {
+        if (!cancelled) setState({ sceneId, edits: r.edits });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, sceneId, version]);
+  return state?.sceneId === sceneId ? state.edits : [];
+}
+
+const CHANGE_LABELS: Record<string, string> = { slugline: 'Scene text', summary: 'Scene text', location: 'Location', characters: 'Characters', looks: 'Looks' };
+
+/** The chips of one exchange: stored field names as labels ("slugline" and "summary" are both "Scene text"), once each; other strings as stored. */
+export function changeChips(changed: readonly string[]): string[] {
+  return [...new Set(changed.map((c) => CHANGE_LABELS[c] ?? c))];
+}
+
+/** The panel's exchanges from the stored ones. */
+export function toExchanges(edits: SceneEditsResult['edits']): SceneEditExchange[] {
+  return edits.map((e) => ({ id: e.editId, request: e.request, reply: e.reply, changed: changeChips(e.changed), undone: e.undone }));
+}
+
+export interface EditFlow {
+  send(): Promise<void>;
+  undo(editId: string): Promise<void>;
+}
+
+/**
+ * Edit with Claude of one scene (W18, R2). Send sends the trimmed draft as one `scene.editWithClaude` (an empty draft sends
+ * nothing; a press while one is in flight sends nothing) and clears the draft once it succeeded; Undo sends `scene.undoEdit`.
+ * `done` runs after either settles OK so the exchanges are read again. A refusal is not drawn (no source shows one, A-34).
+ */
+export function editFlow(
+  sceneId: string,
+  send: (type: 'scene.editWithClaude' | 'scene.undoEdit', payload: Record<string, string>) => Promise<unknown>,
+  draft: () => string,
+  done: () => void,
+): EditFlow {
+  let pending = false;
+  const guard = async (fn: () => Promise<void>): Promise<void> => {
+    if (pending) return;
+    pending = true;
+    try {
+      await fn();
+    } catch {
+      // kept as is: the draft stays and nothing is shown
+    } finally {
+      pending = false;
+    }
+  };
+  return {
+    send: () =>
+      guard(async () => {
+        const request = draft().trim();
+        if (request === '') return;
+        await send('scene.editWithClaude', { sceneId, request });
+        setSceneEditDraft(null);
+        done();
+      }),
+    undo: (editId) =>
+      guard(async () => {
+        await send('scene.undoEdit', { sceneId, editId });
+        done();
+      }),
+  };
 }
 
 function asset(projectId: string, subject: SceneSubjectUse, sub: string): SceneAsset {
@@ -152,7 +229,21 @@ export const storedShotsNodeId = (sceneId: string): string | null =>
   (kineStore.getState().entities['scenes']?.[sceneId] as { shots_node_id?: string | null } | undefined)?.shots_node_id ?? null;
 
 export function ScenePanelBody({ detail, projectId }: { detail: SceneDetailResult; projectId: string }) {
-  const [draft, setDraft] = useState('');
+  const draft = useKine((s) => (s.ui.sceneEditDraft?.sceneId === detail.id ? s.ui.sceneEditDraft.text : ''));
+  const [editsVersion, setEditsVersion] = useState(0);
+  const edits = useSceneEdits(detail.id, editsVersion);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const edit = useMemo(
+    () =>
+      editFlow(
+        detail.id,
+        (type, payload) => getKine().command(type, payload as never, `project:${projectId}`),
+        () => draftRef.current,
+        () => setEditsVersion((v) => v + 1),
+      ),
+    [detail.id, projectId],
+  );
   const confirming = useKine((s) => s.ui.approveSceneId === detail.id);
   const send = useRef((id: string): Promise<unknown> => Promise.resolve(id));
   send.current = (id) => getKine().command('scene.approve', { sceneId: id }, `project:${projectId}`);
@@ -185,12 +276,11 @@ export function ScenePanelBody({ detail, projectId }: { detail: SceneDetailResul
           ...detail.props.map((p) => asset(projectId, p, 'Prop')),
         ]}
         filmLook={filmLookText(detail.filmLook)}
-        exchanges={[]}
-        withEdit={false}
+        exchanges={toExchanges(edits)}
         draft={draft}
-        onDraftChange={setDraft}
-        onSend={() => undefined}
-        onUndo={() => undefined}
+        onDraftChange={(text) => setSceneEditDraft({ sceneId: detail.id, text })}
+        onSend={() => void edit.send()}
+        onUndo={(editId) => void edit.undo(editId)}
         onApprove={flow.open}
         // A refusal is not shown here: the button is enabled only after approval, and no source draws an error line (Unspecified).
         onGenerateVideos={() => void generate().catch(() => undefined)}
