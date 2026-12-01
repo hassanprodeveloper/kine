@@ -1,6 +1,7 @@
 // Floating canvas toolbar, k-ctoolbar (CanvasToolbar.md; markup from reference/canvas-app-view.html).
 // Centered at the bottom of the canvas; the active tool is k-iconbtn--active. Seven tools or fewer.
 import { Icon, type IconKey } from '../../shell/icons';
+import { Tooltip } from '../../ui/Tooltip';
 
 export interface CanvasTool {
   id: string;
@@ -10,6 +11,8 @@ export interface CanvasTool {
   icon: IconKey | null;
   /** A mode (Select, Hand) that stays active; actions (Fit, Redo) do not. */
   mode?: boolean;
+  /** Key caps shown in the tooltip (G10: the tooltip repeats the label and adds only the key). */
+  keys?: readonly string[];
 }
 
 /** Tools in order; 'sep' draws a k-ctoolbar__sep. */
@@ -30,8 +33,8 @@ export function CanvasToolbar({ items, activeId, onPress }: CanvasToolbarProps) 
             t === 'sep' ? (
               <span key={`sep-${i}`} className="k-ctoolbar__sep" />
             ) : (
+              <Tooltip key={t.id} text={t.label} keys={t.keys}>
               <button
-                key={t.id}
                 type="button"
                 className={t.id === activeId ? 'k-iconbtn k-iconbtn--active' : 'k-iconbtn'}
                 aria-label={t.label}
@@ -40,6 +43,7 @@ export function CanvasToolbar({ items, activeId, onPress }: CanvasToolbarProps) 
               >
                 {t.icon !== null && <Icon name={t.icon} size={18} />}
               </button>
+              </Tooltip>
             ),
           )}
         </div>

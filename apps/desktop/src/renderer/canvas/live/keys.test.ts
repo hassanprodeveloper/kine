@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { actionForKey, isMacPlatform, isTypingTarget, shortcutCaps } from './keys';
+
+const ev = (o: Partial<Parameters<typeof actionForKey>[0]>) => ({ key: '', code: '', shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, repeat: false, ...o });
+
+describe('canvas keys (C2)', () => {
+  it('binds V, H and ⇧1 only', () => {
+    expect(actionForKey(ev({ key: 'v' }))).toBe('select');
+    expect(actionForKey(ev({ key: 'H' }))).toBe('hand');
+    expect(actionForKey(ev({ key: '!', code: 'Digit1', shiftKey: true }))).toBe('fit');
+    expect(actionForKey(ev({ key: 'n' }))).toBeNull();
+    expect(actionForKey(ev({ key: 'k', metaKey: true }))).toBeNull();
+    expect(actionForKey(ev({ key: 'k', ctrlKey: true }))).toBeNull();
+    expect(actionForKey(ev({ key: 'v', metaKey: true }))).toBeNull();
+    expect(actionForKey(ev({ key: '1', code: 'Digit1' }))).toBeNull();
+  });
+  it('shows symbols on macOS and words on Windows', () => {
+    expect(shortcutCaps('fit', true)).toEqual(['⇧', '1']);
+    expect(shortcutCaps('fit', false)).toEqual(['Shift', '1']);
+    expect(isMacPlatform('MacIntel')).toBe(true);
+    expect(isMacPlatform('Win32')).toBe(false);
+  });
+  it('ignores typing targets', () => {
+    expect(isTypingTarget({ tagName: 'TEXTAREA' } as unknown as EventTarget)).toBe(true);
+    expect(isTypingTarget({ tagName: 'DIV' } as unknown as EventTarget)).toBe(false);
+  });
+});
