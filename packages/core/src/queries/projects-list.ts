@@ -23,7 +23,7 @@ export const query = defineQuery({
   stream: 'app',
   handle(ctx) {
     const { orm } = ctx.engine.get('appDb');
-    const rows = orm.select().from(projects).orderBy(desc(projects.lastOpenedAt), projects.name).all();
+    const rows = orm.select().from(projects).where(eq(projects.kind, 'project')).orderBy(desc(projects.lastOpenedAt), projects.name).all();
     return {
       projects: rows.map((r) => {
         // 10 §10: a moved or disconnected project shows "Missing"; the flag follows the disk.
