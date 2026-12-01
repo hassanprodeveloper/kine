@@ -275,3 +275,30 @@ Deliberately left: DL-60 text (historic, DL-68 supersedes it); `08` `prompt.rewr
 Grep (2026-12-02, `docs/spec`, `docs/PRD.md`, `AGENTS.md`): "Open key settings", "Create a project" and "three images" leave only removal notes and DL rows. Code not re-read beyond commit subjects.
 
 Open owner questions: Q22 (built-in skills), SK-1 (script-writing rewrite step), DL-59 provider list and DL-64 pause triggers still marked open defaults.
+
+## S7 Polish (S7-T01..S7-T05)
+
+Commits read: `bc3939c`..`cff71c2`; inputs `A2-docs.md`, `docs/redesign/verification/S7-T0{1..5}.md`. S7 is audit, tests and small fixes: a light-theme contrast script, an a11y and copy audit, motion specs, `onlyRenderVisibleElements` on the root canvas (`canvas/live/flow.ts`), and the full regression record. No workflow behavior changed.
+
+### A2 rows that belong to S7
+
+None. Every A2 §1 row concerns the canvas workflow, PRD, spec, plans or agent rules, and was applied in S2, S3 and S6.
+
+### Statements replaced
+
+None needed. S7 changed no spec or PRD statement. The one wording change in code (G9 provider-named key-test failure copy, `test-key.ts`, `test-and-save.ts`) is not described in `docs/spec`. A-76..A-78 in `UNSPECIFIED.md` already record S7's rulings, and `docs/redesign/regression/S7-T05.md` is the committed regression record (A-77).
+
+### Statements deliberately left
+
+| Statement | Reason |
+|---|---|
+| `docs/spec/README.md` lines containing "Open key settings" and "Create a project" | DL rows that describe the removal, not live workflow statements. |
+| `docs/spec/13-ui.md` §10 budgets | S7-T04 does not cover them (verification T04, §9 accepted). |
+
+### Grep check (2026-12-02)
+
+`grep -rli` over `docs/PRD.md`, `docs/spec`, `AGENTS.md`: "three images", "automatic generation after approval" and "no per-scene review" return nothing. "Open key settings" and "Create a project" return only `docs/spec/README.md` (the DL rows above). I did not re-read code in this sync beyond commit subjects and the verification records.
+
+### Open owner questions
+
+Unchanged from S6: Q22, SK-1, DL-59 provider list and DL-64 pause triggers. S7-T01 also notes that `contrast.mjs` is not wired into `pnpm verify`.
