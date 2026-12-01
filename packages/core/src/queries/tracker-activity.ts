@@ -9,6 +9,11 @@ export function countRunningAttempts(sqlite: SqliteDb): number {
   return row.n;
 }
 
+/** Sum over the open projects' databases (the studio library is one of them). */
+export function countRunningAcross(dbs: readonly SqliteDb[]): number {
+  return dbs.reduce((n, db) => n + countRunningAttempts(db), 0);
+}
+
 export const query = defineQuery({
   type: 'tracker.activity',
   payload: TrackerActivityPayloadSchema,
@@ -17,15 +22,15 @@ export const query = defineQuery({
   handle(ctx) {
     const { engine } = ctx;
     // Open projects only (as provider.list); the studio library lives in a project database, so it is counted there.
-    const running = engine
+    const open = engine
       .get('appDb')
       .orm.select({ id: projects.id })
       .from(projects)
       .all()
-      .reduce((n, r) => {
+      .flatMap((r) => {
         const p = engine.get('projects').current(r.id);
-        return p === undefined ? n : n + countRunningAttempts(p.db.sqlite);
-      }, 0);
-    return { running };
+        return p === undefined ? [] : [p.db.sqlite];
+      });
+    return { running: countRunningAcross(open) };
   },
 });

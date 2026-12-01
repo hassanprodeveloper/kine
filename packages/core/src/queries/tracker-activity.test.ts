@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { openProjectDb } from '../project/db';
-import { countRunningAttempts } from './tracker-activity';
+import { countRunningAcross, countRunningAttempts } from './tracker-activity';
 
 const dirs: string[] = [];
 afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -25,5 +25,11 @@ describe('countRunningAttempts (U40)', () => {
   });
   it('is 0 with no attempts', () => {
     expect(countRunningAttempts(projectDb([]).sqlite)).toBe(0);
+  });
+  it('sums across two open projects (a project and the studio library)', () => {
+    const a = projectDb(['generating', 'ready']);
+    const b = projectDb(['submitting', 'downloading', 'failed']);
+    expect(countRunningAcross([a.sqlite, b.sqlite])).toBe(3);
+    expect(countRunningAcross([])).toBe(0);
   });
 });
