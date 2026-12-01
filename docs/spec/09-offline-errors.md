@@ -31,7 +31,7 @@ stateDiagram-v2
 | Device offline | `net.isOnline()=false` **or** every probed target `unreachable` |
 | Provider unreachable | only that provider's target `unreachable` while others reachable |
 | Probe cadence while unreachable | every 5 s for 1 min, then every 15 s |
-| Event | `connectivity.changed` (app stream) with device state + per-target state |
+| Event | `connectivity.changed` (app stream), payload `{ device: 'online' \| 'offline' \| 'recovering', targets: { <host>: 'reachable' \| 'suspect' \| 'unreachable' \| 'recovering' }, paused: number }`. `recovering` = connectivity is back but the 5 s stable window has not ended; the tracker stays paused (`pause_reason='offline'`) and the offline banner stays. `paused` = jobs held by the offline pause. |
 
 A single failed request never switches the app offline (PRD).
 
