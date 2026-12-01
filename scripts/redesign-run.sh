@@ -135,7 +135,7 @@ Fix it with a new commit, re-run the gate, reply in at most 60 words."
     fi
     say "$id: gate PASS, reviewing"
     claude_call "$id" review "$wt" "$dir/review.json" --agent kine-reviewer --max-turns 30 "${TOOLS_READ[@]}" "$(review_prompt "$id" "$base")"
-    if grep -q 'RESULT: PASS' "$wt/docs/redesign/verification/$id.md" 2>/dev/null; then break; fi
+    if passed "$wt/docs/redesign/verification/$id.md"; then break; fi
     say "$id: review FAIL (attempt $attempt)"; sed -n '/RESULT: FAIL/,$p' "$wt/docs/redesign/verification/$id.md" 2>/dev/null | head -15
     [ $attempt -ge 3 ] && { ledger "$id" "blocked: review failed 3 times" "$(git -C "$wt" rev-parse --short HEAD)" "$attempt"; die "$id: blocked after 3 attempts; worktree kept at $wt"; }
     mv "$wt/docs/redesign/verification/$id.md" "$wt/docs/redesign/verification/$id.attempt$attempt.md"
@@ -146,7 +146,7 @@ Fix it with a new commit, re-run the gate, reply in at most 60 words."
   git -C "$wt" add docs/redesign/verification/"$id"*.md && git -C "$wt" commit -q -m "docs(redesign): record $id review" || die "$id: review commit"
   else # --finish: the row passed review but stopped at merge (e.g. a rebase conflict you resolved in the worktree)
     [ -d "$wt" ] || die "$id: no worktree $wt"; base=$(cat "$dir/base")
-    grep -q 'RESULT: PASS' "$wt/docs/redesign/verification/$id.md" 2>/dev/null || die "$id: no PASS review to finish"
+    passed "$wt/docs/redesign/verification/$id.md" || die "$id: no PASS review to finish"
     [ -n "$(git -C "$wt" status --porcelain)" ] && die "$id: worktree not clean (finish the rebase first)"
     attempt=$(( $(ls "$wt"/docs/redesign/verification/"$id".attempt*.md 2>/dev/null | wc -l) + 1 ))
   fi
@@ -164,6 +164,8 @@ Fix it with a new commit, re-run the gate, reply in at most 60 words."
   say "$id: merged ($head, $attempt attempt(s)); $(awk -F'\t' -v i="$id" '$2==i {n+=$5+$6+$7; u+=$10} END {printf "%.1fM input tokens, %.2f API-USD equivalent", n/1e6, u}' "$usage")"
 }
 
+# the verdict is the last line that is exactly RESULT: PASS|FAIL (prose may quote "RESULT: PASS")
+passed() { [ "$(grep -E '^RESULT: (PASS|FAIL)[[:space:]]*$' "$1" 2>/dev/null | tail -1)" = 'RESULT: PASS' ]; }
 close() { # S<n>
   local s=$1 wt="$root/.worktrees/close-$1" dir="$run/close-$1"
   mkdir -p "$dir"
@@ -177,7 +179,7 @@ close() { # S<n>
     "Verify slice $s per docs/redesign/RUNBOOK.md 'Slice close' step 2. Cards: docs/redesign/tasks/$s-*.md. Write docs/redesign/verification/$s.md ending with RESULT: PASS or RESULT: FAIL and a fix list; list the live screenshots (out/gate/$s/*.live.png) with their percents for the owner. Reply in at most 80 words."
   field "$dir/verify.json" result
   git -C "$wt" add docs/redesign/verification/"$s".md && git -C "$wt" commit -q -m "docs(redesign): record $s slice verification"
-  grep -q 'RESULT: PASS' "$wt/docs/redesign/verification/$s.md" || die "$s: verification FAIL; worktree kept at $wt (fix rows with new cards, then close again)"
+  passed "$wt/docs/redesign/verification/$s.md" || die "$s: verification FAIL; worktree kept at $wt (fix rows with new cards, then close again)"
   git -C "$root" merge -q --ff-only "close/$s" && git -C "$root" worktree remove --force "$wt" && git -C "$root" branch -q -D "close/$s"
   say "$s: PASS. Owner: sign off the live screenshots listed in docs/redesign/verification/$s.md, then log the slice."
 }
