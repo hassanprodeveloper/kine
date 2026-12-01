@@ -55,7 +55,7 @@ export function UploadSheetPanelView(p: UploadSheetPanelViewProps) {
           textAlign: 'center',
         }}
       >
-        <Icon name="upload" size={20} />
+        <Icon name="upload" size={26} />
         <div>Choose a sheet from this computer</div>
         <span className="k-field__help">PNG or JPG. One image holding every view.</span>
         <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={p.busy} onClick={p.onChoose}>
