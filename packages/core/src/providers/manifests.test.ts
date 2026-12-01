@@ -99,6 +99,12 @@ describe('seedance-2.5 (06 §1 row 12, §3.1)', () => {
 describe('seedream-5.5 (06 §1 row 5, §2.2; Q-2-24, Q-2-63)', () => {
   it('ships in the catalog glob next to seedance-2.5', () => {
     expect(shipped.map(([, m]) => (m as { id: string }).id).sort()).toEqual([
+      'kling-3.0',
+      'kling-3.0-omni',
+      'kling-3.0-turbo',
+      'kling-4.0',
+      'kling-4.0-flash',
+      'kling-o1',
       'seedance-2.0',
       'seedance-2.0-fast',
       'seedance-2.0-mini',

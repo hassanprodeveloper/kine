@@ -47,23 +47,16 @@ describe('buildProviderList', () => {
     expect(ProviderListResultSchema.safeParse(out).success).toBe(true);
   });
 
-  it('the real discovery lists BytePlus with its manifests display names (U47) and not_connected without a key', () => {
+  it('the real discovery lists BytePlus and Kling with their manifests display names (U47) and not_connected without a key', () => {
     const out = buildProviderList({ keyTests: discoverKeyTests(), models, credentials: [], counts: () => ({ waitingJobs: 0, running: 0 }) });
     const names = models.filter((m: ModelManifest) => m.provider === 'byteplus').map((m) => m.displayName);
     expect(names.length).toBeGreaterThan(0);
+    const klingNames = models.filter((m: ModelManifest) => m.provider === 'kling').map((m) => m.displayName);
+    expect(klingNames.length).toBe(6);
+    const base = { state: 'not_connected', reason: null, last4: null, testedAt: null, waitingJobs: 0, running: 0, spend: null };
     expect(out.providers).toEqual([
-      {
-        id: 'byteplus',
-        name: 'BytePlus',
-        modelSummary: names.join(', '),
-        state: 'not_connected',
-        reason: null,
-        last4: null,
-        testedAt: null,
-        waitingJobs: 0,
-        running: 0,
-        spend: null,
-      },
+      { id: 'byteplus', name: 'BytePlus', modelSummary: names.join(', '), ...base },
+      { id: 'kling', name: 'Kling', modelSummary: klingNames.join(', '), ...base },
     ]);
   });
 
@@ -108,7 +101,7 @@ describe('provider.list query', () => {
     };
     const engine = { get: (k: string) => services[k] };
     const out = query.handle({ client: { id: 'c', permissions: ['*'] }, now: 1, engine } as never, {});
-    expect(out).toMatchObject({ providers: [{ id: 'byteplus', state: 'connected', last4: '0000', waitingJobs: 1, running: 2 }] });
+    expect(out).toMatchObject({ providers: [{ id: 'byteplus', state: 'connected', last4: '0000', waitingJobs: 1, running: 2 }, { id: 'kling', state: 'not_connected' }] });
     expect(JSON.stringify(out)).not.toContain(SENTINEL);
     open.forEach((d) => d.close());
   });

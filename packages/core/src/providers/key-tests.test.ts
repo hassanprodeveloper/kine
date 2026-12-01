@@ -33,14 +33,14 @@ describe('buildAfterSaves', () => {
     expect([...m.keys()]).toEqual(['byteplus']);
     expect(m.get('byteplus')).toBe(hook);
   });
-  it('the real discovery has the BytePlus hook', () => {
-    expect([...discoverAfterSaves().keys()]).toEqual(['byteplus']);
+  it('the real discovery has the BytePlus and Kling hooks', () => {
+    expect([...discoverAfterSaves().keys()].sort()).toEqual(['byteplus', 'kling']);
   });
 });
 
 describe('discoverKeyTests (real glob)', () => {
-  it('finds BytePlus and only BytePlus (the only provider with a sourced key test, S6 rule 1)', () => {
-    expect([...discoverKeyTests().keys()]).toEqual(['byteplus']);
+  it('finds the providers with a sourced key test: BytePlus and Kling (S6 rule 1)', () => {
+    expect([...discoverKeyTests().keys()].sort()).toEqual(['byteplus', 'kling']);
   });
 });
 
