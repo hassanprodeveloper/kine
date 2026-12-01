@@ -189,3 +189,12 @@ the box and leaves another region unchanged, a mask changes the diff only inside
 The part and live-mask tests (S2-T10f) check that the regions and livemasks files are current with the reference, the part texts
 ("58 more scenes", "Edit with Claude", "Approve scene", the dialog title), the `count`, `u29` and `u31` lines per screen, the first-N
 rule, `shrink`, the `img` check, `classifyFramed` for a node under a minimap, toolbar, zoom pill or dialog box, and `regions.sh -k`.
+
+## `pnpm --filter @kine/desktop visual` (S4-T22)
+
+`tests/visual/all.sh [<screen>...]` runs, for the six canvas and scene screens (or the screens named), the static full-screen
+diff and every region of `regions/<screen>.txt` against `baseline.tsv` (gate: 2 %, or the row when higher; exit 1 on failure).
+For the five framed screens it then records, without gating (DL-65), the live-seeded full-screen percent and every region via
+`measure-regions.mjs --live` and `regions.sh -l`, passing `-k` (livemasks) and, where `regions/<screen>.masks.txt` exists, the
+tab-strip mask `-m` on live runs only; the masks it applies are printed. Static runs are unmasked. Output goes to `out/visual/`.
+Uses `FIXTURE_PORT` (default 5180). The `body` line of `--live` is not written (live crops are recorded only, DL-65).
