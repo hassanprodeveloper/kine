@@ -3,10 +3,11 @@
 // Claude for the prompt (`sheet.writePrompt`, nothing is created); the written prompt then shows in an editable field of the
 // description's `k-input` type (A-9) and the same button sends `sheet.generate` for a new named variant (A-32).
 // Shown in the shared dialog shell so G1 holds: focus moves in, Tab stays inside, Esc closes, focus returns to the opener.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { CatalogModelsResult } from '@kine/schema';
 import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
+import { SkillPicker } from '../skills/SkillPicker';
 import { Badge, Input, TextArea } from '../ui';
 import { Dialog } from './Dialog';
 
@@ -31,6 +32,8 @@ export interface GenerateSheetPanelViewProps {
   /** The prompt Claude wrote; null until then. */
   prompt: string | null;
   modelName: string;
+  /** The Skills row picker (`sheet.writePrompt`, saved per sheet node); the drawn "Sheet rules" chip when absent. */
+  skills?: ReactNode;
   /** Names of the subject's locked variants, attached automatically. */
   lockedNames: string[];
   busy: boolean;
@@ -103,9 +106,11 @@ export function GenerateSheetPanelView(p: GenerateSheetPanelViewProps) {
         </div>
         <div className="k-prop">
           <span className="k-prop__label">Skills</span>
-          <span style={{ display: 'flex', gap: 6 }}>
-            <span className="k-mini k-mini--on">Sheet rules</span>
-          </span>
+          {p.skills ?? (
+            <span style={{ display: 'flex', gap: 6 }}>
+              <span className="k-mini k-mini--on">Sheet rules</span>
+            </span>
+          )}
         </div>
         <div className="k-prop">
           <span className="k-prop__label">Output</span>
@@ -211,6 +216,7 @@ export function GenerateSheetPanel({ projectId, subjectId, subjectName, kind, de
         description={description}
         prompt={prompt}
         modelName={modelName}
+        skills={<SkillPicker label="Skills" variant="chips" scope={{ projectId, targetId: subjectId, stepId: 'sheet.writePrompt' }} />}
         lockedNames={lockedNames}
         busy={busy}
         error={error}

@@ -24,6 +24,9 @@ export default function SkillPickerSpecimen() {
       <div data-specimen="compact">
         <SkillPicker label="Skills" compact scope={{ projectId: 'p1', targetId: 'script-2', stepId: 'script.extract' }} />
       </div>
+      <div data-specimen="chips">
+        <SkillPicker label="Skills" variant="chips" scope={{ projectId: 'p1', targetId: 'sheet-1', stepId: 'sheet.writePrompt' }} />
+      </div>
       <div data-specimen="empty">
         <SkillPickerView label="Skills" rows={[]} names={[]} onToggle={() => undefined} onManage={() => setManaged((n) => n + 1)} />
       </div>

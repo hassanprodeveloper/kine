@@ -12,13 +12,15 @@ export interface SkillPickerViewProps {
   rows: readonly SkillRowData[];
   names: readonly string[];
   compact?: boolean;
+  /** `chips`: the trigger is one `k-mini k-mini--on` per selected skill name (Generate sheet panel Skills row, Q21). */
+  variant?: 'sel' | 'chips';
   /** Start open (specimen and markup tests). */
   initialOpen?: boolean;
   onToggle(name: string): void;
   onManage(): void;
 }
 
-export function SkillPickerView({ label, rows, names, compact = false, initialOpen = false, onToggle, onManage }: SkillPickerViewProps) {
+export function SkillPickerView({ label, rows, names, compact = false, variant = 'sel', initialOpen = false, onToggle, onManage }: SkillPickerViewProps) {
   const [open, setOpen] = useState(initialOpen);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -58,10 +60,21 @@ export function SkillPickerView({ label, rows, names, compact = false, initialOp
 
   return (
     <div ref={root} onKeyDown={onKey} style={{ position: 'relative', display: 'inline-block' }}>
-      <button ref={trigger} type="button" className="k-sel" aria-haspopup="menu" aria-expanded={open} aria-label={compact ? label : undefined} onClick={() => (open ? close() : openMenu())}>
-        {text === '' ? null : <span className="k-sel__main">{text}</span>}
-        <Icon name="chevd" size={16} />
-      </button>
+      {variant === 'chips' ? (
+        <button ref={trigger} type="button" aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => (open ? close() : openMenu())} style={{ display: 'flex', gap: 6, background: 'none', border: 0, padding: 0, cursor: 'pointer', alignItems: 'center' }}>
+          {picked.map((n) => (
+            <span key={n} className="k-mini k-mini--on">
+              {n}
+            </span>
+          ))}
+          {picked.length === 0 ? <Icon name="chevd" size={16} /> : null}
+        </button>
+      ) : (
+        <button ref={trigger} type="button" className="k-sel" aria-haspopup="menu" aria-expanded={open} aria-label={compact ? label : undefined} onClick={() => (open ? close() : openMenu())}>
+          {text === '' ? null : <span className="k-sel__main">{text}</span>}
+          <Icon name="chevd" size={16} />
+        </button>
+      )}
       {open ? (
         <div className="k-menu" role="menu" aria-label={label} style={{ position: 'absolute', top: '100%', left: 0, zIndex: 10 }}>
           {list.length === 0 ? (
@@ -90,7 +103,7 @@ export function SkillPickerView({ label, rows, names, compact = false, initialOp
 }
 
 /** The connected picker: loads the enabled skills and the step's saved selection, saves with `skill.select` on each toggle. */
-export function SkillPicker({ label, scope, compact, onManage }: { label: string; scope: SkillScope; compact?: boolean; onManage?(): void }) {
+export function SkillPicker({ label, scope, compact, variant, onManage }: { label: string; scope: SkillScope; compact?: boolean; variant?: 'sel' | 'chips'; onManage?(): void }) {
   const { rows, names, toggle } = useSkillSelection(scope);
-  return <SkillPickerView label={label} rows={rows} names={names} compact={compact ?? false} onToggle={toggle} onManage={onManage ?? (() => openDestination('skills'))} />;
+  return <SkillPickerView label={label} rows={rows} names={names} compact={compact ?? false} variant={variant ?? 'sel'} onToggle={toggle} onManage={onManage ?? (() => openDestination('skills'))} />;
 }

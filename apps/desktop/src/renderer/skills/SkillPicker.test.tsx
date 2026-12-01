@@ -30,4 +30,11 @@ describe('SK1 skill picker markup', () => {
     expect(html({ compact: true, names: ['new', 'old'], initialOpen: false })).toContain('2 skills');
     expect(html({ compact: true, names: [], initialOpen: false })).not.toContain('k-sel__main');
   });
+  it('chips variant: one k-mini--on per selected enabled name; a disabled skill is gone from the row and the menu', () => {
+    const h = html({ variant: 'chips', names: ['new', 'off', 'old'], initialOpen: false });
+    expect(h.match(/k-mini k-mini--on/g)).toHaveLength(2);
+    expect(h).toContain('>new<');
+    expect(h).not.toContain('off');
+    expect(html({ variant: 'chips', names: ['off'] })).not.toContain('>off<');
+  });
 });
