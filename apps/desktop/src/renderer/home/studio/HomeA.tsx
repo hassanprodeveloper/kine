@@ -31,7 +31,7 @@ export function HomeA({ composer, history, filter, onFilter, countOf, onToggleFa
       </div>
       <Composer {...composer} />
       <div style={{ height: 36 }} />
-      {history.length === 0 ? (
+      {history.length === 0 && filter.type === 'all' && !filter.favorites ? (
         <HowItWorks onNewProject={onNewProject} />
       ) : (
         <>

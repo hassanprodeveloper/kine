@@ -9,6 +9,7 @@ import { createStubPort, type StubPort } from './stub-client';
 import { openingViewFor } from './view';
 
 const ProjectScreen = lazy(() => import('../../canvas/ProjectScreen'));
+const HomeScreen = lazy(() => import('../../home/HomeScreen'));
 
 /** Installs the stub port as `window.kine` (before the first `getKine()`) and opens the seeded project. */
 function install(name: string): boolean {
@@ -32,8 +33,8 @@ function install(name: string): boolean {
     entities: { ...s.entities, ideas: seed.ideas ?? {} },
     ui: {
       ...s.ui,
-      screen: 'project',
-      projectId: LIVE_PROJECT_ID,
+      screen: seed.projects === undefined ? 'project' : 'home',
+      projectId: seed.projects === undefined ? LIVE_PROJECT_ID : null,
       overlayTakeId: null,
       selection,
       rightPanel: rightPanelFor(selection),
@@ -79,7 +80,7 @@ export default function LiveFixture({ name }: { name: string }) {
   }
   return (
     <Suspense fallback={null}>
-      <ProjectScreen key={themeRev} />
+      {LIVE_SEEDS[name]?.projects === undefined ? <ProjectScreen key={themeRev} /> : <HomeScreen key={themeRev} />}
     </Suspense>
   );
 }

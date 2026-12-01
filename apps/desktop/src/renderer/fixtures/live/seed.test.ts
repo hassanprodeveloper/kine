@@ -1,4 +1,4 @@
-import { ProjectSnapshotResultSchema, ProviderListResultSchema, StorageFreeSpaceResultSchema, TrackerActivityResultSchema, SceneDetailResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
+import { ProjectsListResultSchema, StudioHistoryResultSchema, ProjectSnapshotResultSchema, ProviderListResultSchema, StorageFreeSpaceResultSchema, TrackerActivityResultSchema, SceneDetailResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
 import { createKineClient } from '@kine/schema/client';
 import { ReactFlowProvider } from '@xyflow/react';
 import { createElement } from 'react';
@@ -13,11 +13,11 @@ import { clockLabel } from '../../cards/badge';
 import { SHOTS, POSTER, POSTER_SHADE } from '../canvas-data';
 import { mediaUrls } from './media';
 import { LIVE_PROJECT_ID, LIVE_SEEDS } from './seed';
-import { createStubPort } from './stub-client';
+import { answerQuery, createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
-  it('covers the six seeded screens and the C6 retry seed', () => {
-    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'canvas-node-spec', 'node-retry', 'scene-approve-confirm', 'scene-approved', 'scene-review']);
+  it('covers the six seeded screens, the C6 retry seed and the Home seed', () => {
+    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'canvas-node-spec', 'home-a-history', 'node-retry', 'scene-approve-confirm', 'scene-approved', 'scene-review']);
   });
 
   for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
@@ -30,7 +30,7 @@ describe('live fixture seeds', () => {
       const entities = seedFromSnapshot(parseSnapshot(seed.snapshot));
       expect(entities['project']![LIVE_PROJECT_ID]).toMatchObject({ name: 'The Last Ferry' });
       // The pipeline seeds have twelve nodes (Idea, Film and Video editor included, A-10); the node-spec seed has its six sheet nodes (S2-T17).
-      expect(Object.keys(entities['nodes']!)).toHaveLength(name === 'canvas-node-spec' ? 6 : 12);
+      expect(Object.keys(entities['nodes']!)).toHaveLength(name === 'canvas-node-spec' ? 6 : name === 'home-a-history' ? 0 : 12);
       // Every sheet node has its subject, every shots node its scene.
       for (const n of seed.snapshot.nodes) {
         if (n.type === 'sheet') expect(seed.snapshot.subjects.some((s) => s.node_id === n.id)).toBe(true);
@@ -45,7 +45,7 @@ describe('status bar answers (S5-T09b)', () => {
     const { answerQuery } = await import('./stub-client');
     for (const seed of Object.values(LIVE_SEEDS)) {
       expect(StorageFreeSpaceResultSchema.parse(answerQuery(seed, 'storage.freeSpace'))).toMatchObject({ freeBytes: 412 * 10 ** 9 });
-      expect(TrackerActivityResultSchema.parse(answerQuery(seed, 'tracker.activity'))).toEqual({ running: 1 });
+      expect(TrackerActivityResultSchema.parse(answerQuery(seed, 'tracker.activity'))).toEqual({ running: seed.projects === undefined ? 1 : 2 });
       const { providers } = ProviderListResultSchema.parse(answerQuery(seed, 'provider.list'));
       expect(providers.map((p) => [p.name, p.state])).toEqual([['BytePlus', 'connected'], ['Kling', 'not_connected']]);
     }
@@ -55,7 +55,7 @@ describe('status bar answers (S5-T09b)', () => {
 describe('Film and Video editor nodes (S4-T13, A-10)', () => {
   it('every pipeline seed holds exactly one film:root and one editor:root node at the W8 columns', () => {
     for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
-      if (name === 'canvas-node-spec') continue;
+      if (name === 'canvas-node-spec' || name === 'home-a-history') continue;
       const ends = seed.snapshot.nodes.filter((n) => n.type === 'film' || n.type === 'editor');
       expect(ends.map((n) => [n.type, n.idem_key, n.state, n.x, n.y])).toEqual([['film', 'film:root', 'ready', 2568, 0], ['editor', 'editor:root', 'ready', 3108, 0]]);
     }
@@ -66,6 +66,7 @@ describe('Idea node (S4-T14, W1, W5)', () => {
   it('every pipeline seed holds one idea node at the reference origin with its content; the node-spec seed has none', () => {
     for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
       const ideas = seed.snapshot.nodes.filter((n) => n.type === 'idea');
+      if (name === 'home-a-history') continue;
       if (name === 'canvas-node-spec') {
         expect(ideas).toHaveLength(0);
         continue;
@@ -177,7 +178,7 @@ describe('shot card seed (S2-T15)', () => {
   };
 
   // The node-spec seed has no Shots node (S2-T17).
-  for (const name of Object.keys(LIVE_SEEDS).filter((n) => n !== 'canvas-node-spec')) {
+  for (const name of Object.keys(LIVE_SEEDS).filter((n) => n !== 'canvas-node-spec' && n !== 'home-a-history')) {
     it(`${name}: every Shots node holds exactly the cards SHOTS draws, in order (5, 5 and 3)`, () => {
       const { seed, state, nodes, entities } = shotsNodes(name);
       expect(nodes).toHaveLength(SHOTS.length);
@@ -385,5 +386,24 @@ describe('approved cards, selection and clock (S4-T09)', () => {
     const generating = seed.snapshot.attempts.find((a) => a.state === 'generating')!;
     expect(seed.clock! - generating.submitted_at!).toBe(42_000);
     expect(clockLabel(seed.clock! - generating.submitted_at!)).toBe('0:42');
+  });
+});
+
+describe('home-a-history seed (S5-T11a)', () => {
+  const seed = LIVE_SEEDS['home-a-history']!;
+  const history = (payload: object): { items: Array<{ modality: string; favorite: boolean }>; total: number } =>
+    StudioHistoryResultSchema.parse(answerQuery(seed, 'studio.history', { limit: 60, ...payload })) as never;
+
+  it('answers projects.list and studio.history in their schemas', () => {
+    expect(() => ProjectsListResultSchema.parse(answerQuery(seed, 'projects.list'))).not.toThrow();
+    expect(history({ type: 'all', favorites: false })).toMatchObject({ total: 128 });
+    expect(history({ type: 'all', favorites: false }).items).toHaveLength(12);
+  });
+
+  it('filters like H12: type and Favorites combine and total follows the filtered set', () => {
+    expect(history({ type: 'image', favorites: false }).total).toBe(4);
+    expect(history({ type: 'image', favorites: true }).total).toBe(2);
+    expect(history({ type: 'video', favorites: true }).total).toBe(1);
+    expect(history({ type: 'all', favorites: true }).total).toBe(3);
   });
 });

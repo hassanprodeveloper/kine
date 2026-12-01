@@ -3,6 +3,7 @@
 // Ids are fixed ULIDs; times are fixed so every shot is the same.
 import type { ProjectSnapshot, QueryMap, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
 import { EMPTY_SHEETS, IDEA, POS, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
+import { HOME_A_HISTORY, HOME_A_TOTAL, POSTER_SHADE } from '../home-a-data';
 import { SCENE_APPROVED, SCENE_REVIEW, type SceneAssetData, type SceneData } from '../scene-data';
 import type { Selection } from '../../store';
 import type { SeedMedia } from './media';
@@ -31,6 +32,12 @@ export interface LiveSeed {
   clock?: number;
   /** The Idea content by idea node id (S4-T14): there is no idea table (U20), so the store's `ideas` slice is filled from here. */
   ideas?: Record<string, { logline: string; structure: string; chips: string[] }>;
+  /** The `projects.list` answer (S5-T11a): the sidebar's projects. Present only on a Home seed, which `LiveFixture` renders as `HomeScreen`. */
+  projects?: QueryMap['projects.list']['result']['projects'];
+  /** The `studio.history` rows, newest first (S5-T11a); the stub filters them by the query and answers `total` (H12). */
+  studioHistory?: QueryMap['studio.history']['result']['items'];
+  /** The unfiltered `total` when only part of the history is seeded (the reference counts 128; 12 cards are loaded). */
+  studioTotal?: number;
 }
 
 const T = 1_700_000_000_000;
@@ -447,9 +454,62 @@ function retrySeed(): LiveSeed {
   return { ...base, snapshot: { ...base.snapshot, nodes } };
 }
 
+const HOME_PROJECTS: NonNullable<LiveSeed['projects']> = [
+  ['Card Film', { approved: 0, total: 10 }],
+  ['The Last Ferry', { approved: 17, total: 50 }],
+  ['Product Spot 30s', { approved: 10, total: 10 }],
+].map(([name, progress], i) => ({
+  id: ulid(100 + i),
+  name: name as string,
+  absPath: `/fixture/projects/${i}`,
+  lastOpenedAt: null,
+  thumbnailRel: null,
+  progress: progress as { approved: number; total: number },
+  pausedReason: null,
+  missing: false,
+}));
+
+/** home-a-history (S5-T11a): the Home screen, its 12 reference generations as `studio.history` rows (newest first, 2 min apart, the first "Just now"). */
+function homeHistorySeed(): LiveSeed {
+  const clock = T + 3 * 24 * 3_600_000;
+  // The reference's relative times, in minutes before the clock.
+  const AGE = [0, 1, 1, 2, 12, 25, 31, 40, 60, 120, 180, 1500];
+  const media: SeedMedia = {};
+  const studioHistory = HOME_A_HISTORY.map((g, i): NonNullable<LiveSeed['studioHistory']>[number] => {
+    const poster = g.poster === undefined ? null : ulid(3000 + i);
+    if (poster !== null && g.poster !== undefined) media[poster] = { kind: 'poster', color: g.poster, shade: POSTER_SHADE };
+    return {
+      takeId: ulid(2000 + i),
+      submissionId: ulid(2500 + i),
+      modality: g.type,
+      modelId: g.meta,
+      // The history has no Refining row (that is a submission step before an attempt): the reference's refining card seeds as waiting.
+      status: g.state === 'refining' ? 'waiting' : g.state,
+      providerStatus: null,
+      favorite: g.favorite === true,
+      posterAssetId: poster,
+      outputAssetId: poster,
+      promptHead: g.prompt,
+      createdAt: clock - AGE[i]! * 60_000,
+    };
+  });
+  const base = nodeSpecSeed();
+  return {
+    ...base,
+    snapshot: { ...base.snapshot, nodes: [], subjects: [], looks: [] },
+    running: 2,
+    clock,
+    media,
+    projects: HOME_PROJECTS,
+    studioHistory,
+    studioTotal: HOME_A_TOTAL,
+  };
+}
+
 /** Seeds by fixture name; the scene seed puts the scene-review scene (S05) into the Scenes node and selects it. */
 export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'node-retry': retrySeed(),
+  'home-a-history': homeHistorySeed(),
   'canvas-node-spec': nodeSpecSeed(),
   // The reference selects SH02 of S02 (a ready card, `selected: true` in canvas-data.ts): its card id as `shotRows` numbers it.
   'canvas-full-pipeline': pipelineSeed({ kind: 'card', id: selectedShotCardId() }),

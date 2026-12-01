@@ -3,12 +3,17 @@ import type { ProjectRegistryEntry } from '@kine/schema';
 import { getKine } from '../kine';
 import { openProject } from '../store';
 import { AppShell } from '../shell/AppShell';
-import { Icon } from '../shell/icons';
 import { useStatusBar } from '../shell/live-status';
 import { projectMeta, Sidebar } from '../shell/Sidebar';
 import { Button, Input, Panel } from '../ui';
 import styles from './HomeScreen.module.css';
-import { isTakeOverQuestion, messageOf, ProjectsBody } from './ProjectList';
+import { isTakeOverQuestion, messageOf } from './ProjectList';
+import { HomeA } from './studio/HomeA';
+import { modelForType, setTag } from './studio/logic';
+import type { MediaType, StudioModel, StudioRef } from './studio/types';
+import { useStudioHistory } from './studio/useStudio';
+
+const NO_MODELS: readonly StudioModel[] = [];
 
 const HOME_TABS = [{ id: 'home', label: 'Home', kind: 'home' }] as const;
 
@@ -19,6 +24,12 @@ export default function HomeScreen() {
   const [creating, setCreating] = useState(false);
   const status = useStatusBar();
   const [newName, setNewName] = useState('');
+  const history = useStudioHistory();
+  // Today's composer (S5-T11b wires it): local state, no models until the live list lands.
+  const [type, setType] = useState<MediaType>('video');
+  const [modelId, setModelId] = useState<string | null>(null);
+  const [refs, setRefs] = useState<StudioRef[]>([]);
+  const [prompt, setPrompt] = useState('');
 
   const refresh = useCallback(async (): Promise<void> => {
     try {
@@ -82,20 +93,12 @@ export default function HomeScreen() {
           projects={list.map((p) => ({ id: p.id, name: p.name, meta: projectMeta(p.progress) }))}
           onOpenProject={(id) => void open(id)}
           onNewProject={() => setCreating(true)}
+          onImportProject={() => undefined}
         />
       }
       status={status}
     >
       <div className={styles['page']} data-screen="home">
-        <div className={styles['head']}>
-          <h1 className={styles['title']}>Projects</h1>
-          {creating ? null : (
-            <Button variant="primary" onClick={() => setCreating(true)}>
-              <Icon name="plus" size={16} />
-              New project
-            </Button>
-          )}
-        </div>
         {creating ? (
           <form className={styles['create']} onSubmit={(e) => void create(e)}>
             <Input
@@ -130,14 +133,29 @@ export default function HomeScreen() {
             </Button>
           </Panel>
         ) : null}
-        <div className={styles['body']}>
-          <ProjectsBody
-            projects={projects}
-            onOpen={(id) => void open(id)}
-            onRename={(id, name) => run(() => getKine().command('project.rename', { id, name }))}
-            onTrash={(id) => run(() => getKine().command('project.trash', { id }))}
-          />
-        </div>
+        <HomeA
+          composer={{
+            type,
+            onType: (t) => {
+              setType(t);
+              setModelId((id) => modelForType(NO_MODELS, id, t));
+            },
+            models: NO_MODELS,
+            modelId,
+            onModel: setModelId,
+            refs,
+            onRemoveRef: (id) => setRefs((r) => r.filter((x) => x.id !== id)),
+            onTagRef: (id, tag) => setRefs((r) => setTag(r, id, tag)),
+            prompt,
+            onPrompt: setPrompt,
+          }}
+          history={history.items}
+          filter={history.filter}
+          onFilter={history.setFilter}
+          countOf={() => history.total}
+          onToggleFavorite={history.toggleFavorite}
+          onNewProject={() => setCreating(true)}
+        />
       </div>
     </AppShell>
   );

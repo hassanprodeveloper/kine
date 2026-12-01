@@ -26,6 +26,13 @@ export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): un
   if (type === 'provider.list') return { providers: seed.providers };
   if (type === 'scene.detail') return seed.sceneDetails?.[(payload as { sceneId?: string } | undefined)?.sceneId ?? ''];
   if (type === 'scene.edits') return seed.sceneEdits?.[(payload as { sceneId?: string } | undefined)?.sceneId ?? ''] ?? { edits: [] };
+  if (type === 'projects.list' && seed.projects !== undefined) return { projects: seed.projects };
+  if (type === 'studio.history' && seed.studioHistory !== undefined) {
+    const f = (payload ?? {}) as { type?: string; favorites?: boolean; limit?: number };
+    const items = seed.studioHistory.filter((r) => (f.type === undefined || f.type === 'all' || r.modality === f.type) && (f.favorites !== true || r.favorite));
+    const whole = (f.type === undefined || f.type === 'all') && f.favorites !== true;
+    return { items: items.slice(0, f.limit ?? 60), nextCursor: null, total: whole ? (seed.studioTotal ?? items.length) : items.length };
+  }
   // The engine opens the host file dialog here; the fixture "picks" one sheet (S4-T02).
   if (type === 'sheet.probeUpload') return { path: '/fixture/ali_suit_sheet.png', width: 2048, height: 1024, ok: true };
   return undefined;
