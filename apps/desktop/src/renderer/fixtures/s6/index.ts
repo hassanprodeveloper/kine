@@ -13,6 +13,7 @@ export const S6_FIXTURES: Record<string, () => Promise<{ default: ComponentType 
   'providers-empty': () => import('./providers-empty'),
   'providers-add-dialog': () => import('./providers-add-dialog'),
   'skills-list-editor': () => import('./skills-list-editor'),
+  'skills-picker': () => import('./skill-picker'),
   'providers-skills-spec': () => import('./providers-skills-spec'),
 };
 
