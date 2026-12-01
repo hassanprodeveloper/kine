@@ -539,10 +539,16 @@ function homeHistorySeed(): LiveSeed {
   };
 }
 
+/** home-a-empty (S5-T15, H16): the Home screen with no generations, so the how-it-works state shows; the projects and status bar match home-a-history. */
+function homeEmptySeed(): LiveSeed {
+  return { ...homeHistorySeed(), media: {}, studioHistory: [], studioTotal: 0 };
+}
+
 /** Seeds by fixture name; the scene seed puts the scene-review scene (S05) into the Scenes node and selects it. */
 export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'node-retry': retrySeed(),
   'home-a-history': homeHistorySeed(),
+  'home-a-empty': homeEmptySeed(),
   'canvas-node-spec': nodeSpecSeed(),
   // The reference selects SH02 of S02 (a ready card, `selected: true` in canvas-data.ts): its card id as `shotRows` numbers it.
   'canvas-full-pipeline': pipelineSeed({ kind: 'card', id: selectedShotCardId() }),
