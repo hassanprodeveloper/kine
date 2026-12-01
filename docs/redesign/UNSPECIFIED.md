@@ -111,6 +111,7 @@ The owner answered these questions on 2026-12-01. Each entry gives the answer an
 **Q23: skill import**
 - Answer: follow Claude Code. Users can import skills, including their existing Claude Code skills. They can view, edit, delete and create skills, and the app has a form for creating a skill.
 - Explanation: the import format is a Claude Code skill (a folder with a `SKILL.md`), not the proposed `.zip`. "Import all the Claude Code skills" could mean picking one skill folder or importing everything in the user's Claude Code skills folder, which is a scope question for the card. The source path must come from an official Claude Code doc. View, edit, delete and create-from-form are already in the S6 Skills cards (S6-T15, T16), and the form must create a valid `SKILL.md`.
+- Clarified by the owner (2026-12-01): import takes one skill folder at a time (a folder with a `SKILL.md`). There is no bulk import of the whole Claude Code skills folder.
 - Needs: a spec 11 §4 change, a CLI fact check (skill locations), and S6-T17 rewritten.
 
 **Q24: provider list**
