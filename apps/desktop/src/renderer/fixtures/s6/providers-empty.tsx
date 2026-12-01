@@ -9,7 +9,7 @@ export default function ProvidersEmptyFixture() {
     <ProvidersFrame>
       <div style={{ padding: '40px 48px', boxSizing: 'border-box' }}>
         <PageHead title="Providers" text={PROVIDERS_HELP} />
-        <ProvidersEmpty available={['BytePlus', 'Kling', 'MiniMax', 'Higgsfield']} />
+        <ProvidersEmpty available={['BytePlus', 'Kling', 'MiniMax']} />
       </div>
     </ProvidersFrame>
   );

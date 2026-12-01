@@ -211,3 +211,12 @@ A region diff cannot see the status-bar items, so `statusbar-text.mjs` compares 
 - `node tests/visual/statusbar-text.mjs <screen>` (fixtures server on `FIXTURE_PORT`) opens `?fixture=<screen>&source=live` and exits 1 unless the live items equal the file line for line.
 - The screen list is the set of files in `statusbar/`: a later row adds a screen by adding its measured file. `all.sh` runs the check for every file.
 - Unit test: `node --test tests/visual/statusbar-text.test.mjs` (synthetic pages).
+
+## S6 screens in `visual` (S6-T19)
+
+`all.sh` with no arguments also runs the eleven S6 screens: `setup-a1-welcome`, `setup-a2-claude-code`, `setup-a3-providers`, `setup-a4-storage`, `setup-a5-ready`, `setup-spec`, `providers-list`, `providers-empty`, `providers-add-dialog`, `providers-skills-spec` and `skills-list-editor`.
+
+- **Static** (`?fixture=<screen>`, fixtures in `src/renderer/fixtures/s6/`): full screen and every region in `regions/<screen>.txt`, gated at 2 % or the row in `baseline.tsv`.
+- **Live** (`&source=live`, `S6LiveFixture` and the seed in `fixtures/s6/`): recorded only (DL-65). The providers screens apply their tab-strip mask (`regions/<screen>.masks.txt`, `-m`); the setup screens have no tabs.
+- **Status bar:** `statusbar-text.mjs` runs for every file in `statusbar/`, which includes the S6 files (`providers-list`, `providers-empty`, `providers-add-dialog`).
+- **Blocked:** `skills-list-editor` waits on S6-T07/T09/T15–T17 (Q20, Q21, Q23). While `fixtures/s6/skills-list-editor.tsx` is missing, `all.sh` prints `blocked skills-list-editor (Q20, Q21, Q23)` and skips it; adding the fixture runs it with no script change.

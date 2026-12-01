@@ -10,13 +10,17 @@
 # Exceptions printed at run time: the Script footer region (S4-T21 blocked); U29 (scene screens: `detail-head.0` and `dialog-part.0`
 # are printed `U29 exception`, gated by baseline.tsv only for their limits) and the `k-detail.0` / `k-dialog.0` boxes listed in
 # the scene full-screen diffs; U31 (`scenes-row.6` printed `not rendered`, the `u31` ghost box printed, not masked).
+# S6 screens (S6-T19): the setup, providers and skills screens run static (gated) and live (recorded; the providers screens with the tab-strip mask
+#   from regions/<screen>.masks.txt); skills-list-editor prints "blocked (Q20, Q21, Q23)" while its fixture is missing. Status-bar text: every S6 file in statusbar/.
 # Port: FIXTURE_PORT (default 5180); a busy port fails. Output: out/visual/. Exit 1 if a static check fails.
 set -u
 cd "$(dirname "$0")/../.."
 PORT="${FIXTURE_PORT:-5180}"; export FIXTURE_PORT="$PORT"
 ROOT="$(cd ../.. && pwd)"; H="$ROOT/docs/kine-system-design-handoff"; REF="$H/design/reference/png"
 V=tests/visual; BASE="$V/baseline.tsv"; OUT=out/visual
-screens=("$@"); [ ${#screens[@]} -eq 0 ] && screens=(canvas-app-view canvas-full-pipeline canvas-node-spec scene-review scene-approve-confirm scene-approved)
+screens=("$@"); [ ${#screens[@]} -eq 0 ] && screens=(canvas-app-view canvas-full-pipeline canvas-node-spec scene-review scene-approve-confirm scene-approved \
+  setup-a1-welcome setup-a2-claude-code setup-a3-providers setup-a4-storage setup-a5-ready setup-spec \
+  providers-list providers-empty providers-add-dialog providers-skills-spec skills-list-editor)
 mkdir -p "$OUT"
 if curl -s -o /dev/null "http://localhost:$PORT/"; then echo "FAIL port $PORT busy (set FIXTURE_PORT)"; exit 1; fi
 (exec pnpm fixtures) > "$OUT/fixtures.log" 2>&1 & server=$!
@@ -35,7 +39,10 @@ gate() { # <label> <screen> <region> <percent>
   if awk "BEGIN{exit !($4 > $l)}"; then echo "FAIL $1 $3: $4 % (limit $l %)"; fail=1; else echo "ok   $1 $3: $4 % (limit $l %)"; fi
 }
 echo "note Script footer region: S4-T21 blocked (exception, see S4-T21)"
+is_s6() { case "$1" in setup-*|providers-*|skills-*) return 0 ;; esac; return 1; }
 for s in "${screens[@]}"; do
+  # S6 skills screens wait on the owner's skills answers (S6-T07/T09/T15-T17 blocked): no fixture exists, so no run.
+  [ "$s" = skills-list-editor ] && [ ! -f src/renderer/fixtures/s6/skills-list-editor.tsx ] && { echo "blocked $s (Q20, Q21, Q23): no fixture yet, not run"; continue; }
   p=$(shoot "$s" "" "$OUT/$s.png")
   if [ -z "$p" ] || [ "${p#ERR}" != "$p" ]; then echo "FAIL static $s: ${p:-no result}"; fail=1; continue; fi
   gate static "$s" full "$p"
@@ -62,7 +69,7 @@ for s in "${screens[@]}"; do
     done < "$OUT/$s.regions.log"
   fi
   # Live-seeded: recorded only.
-  [ -f "$V/regions/$s.view.txt" ] || continue
+  [ -f "$V/regions/$s.view.txt" ] || is_s6 "$s" || continue
   lp=$(shoot "$s" "&source=live" "$OUT/$s.live.png")
   echo "rec  live $s full: ${lp:-no result} % (recorded, not gated)"
   if node $V/measure-regions.mjs --live "$s" > "$OUT/$s.live.log" 2>&1; then :; else echo "rec  live $s: measure-regions --live reported errors (see $OUT/$s.live.log)"; fi

@@ -27,7 +27,7 @@ const UNSPECIFIED = [
   'Skill scopes beyond Prompt rewrite and Sheet prompts, and the order when several skills apply.',
   'Per-project skills and sharing.',
   'What Remove key does to running generations.',
-  'Provider list beyond BytePlus, Kling, MiniMax and Higgsfield, and per-provider concurrency limits.',
+  'Provider list beyond BytePlus, Kling and MiniMax, and per-provider concurrency limits.',
   'Default model per type.',
 ];
 
@@ -36,7 +36,7 @@ const SPECIMENS: ReadonlyArray<{ name: string; note: string; row: ProviderRowDat
   { name: 'Connected', note: '', row: { ...base, id: 'byteplus', name: 'BytePlus', modelSummary: 'Seedance 2.5, Seedream 4.0', state: 'connected', last4: 'a91f' } },
   { name: 'Paused', note: 'Banner names it. Resume re-tests the key.', row: { ...base, id: 'kling', name: 'Kling', state: 'paused', reason: 'quota_exhausted', waitingJobs: 3 } },
   { name: 'Rejected', note: 'Red border and the next step.', row: { ...base, id: 'minimax', name: 'MiniMax', state: 'rejected', reason: 'auth_invalid' } },
-  { name: 'Not connected', note: 'Neutral, with Add key.', row: { ...base, id: 'higgsfield', name: 'Higgsfield' } },
+  { name: 'Not connected', note: 'Neutral, with Add key.', row: { ...base, id: 'kling', name: 'Kling' } },
   { name: 'Offline', note: 'A pause, never an error.', row: { ...base, id: 'byteplus', name: 'BytePlus', state: 'connected', last4: 'a91f' }, offline: true },
 ];
 

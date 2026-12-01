@@ -109,20 +109,18 @@ const row = (r: Partial<SeedProviderRow> & Pick<SeedProviderRow, 'id' | 'name'>)
   spend: null,
   ...r,
 });
-// providers-list.html: BytePlus works (running 1, spend $42.10), Kling paused (3 jobs waiting), MiniMax rejected, Higgsfield no key.
+// providers-list.html: BytePlus works (running 1, spend $42.10), Kling paused (3 jobs waiting), MiniMax rejected.
 const LIST_ROWS: SeedProviderRow[] = [
   row({ id: 'byteplus', name: 'BytePlus', modelSummary: 'Seedance 2.5, Seedream 4.0', state: 'connected', last4: 'a91f', testedAt: T, running: 1, spend: 42.1 }),
   row({ id: 'kling', name: 'Kling', state: 'paused', reason: 'quota_exhausted', waitingJobs: 3 }),
   row({ id: 'minimax', name: 'MiniMax', state: 'rejected', reason: 'auth_invalid' }),
-  row({ id: 'higgsfield', name: 'Higgsfield' }),
 ];
 // providers-empty.html: no key is saved (the page is empty), yet the reference's status bar draws BytePlus working and Kling paused
-// (A-62), so those two rows answer `provider.list` as drawn; "Available" names all four.
+// (A-62), so those two rows answer `provider.list` as drawn; "Available" names the three.
 const EMPTY_ROWS: SeedProviderRow[] = [
   row({ id: 'byteplus', name: 'BytePlus', state: 'connected', last4: 'a91f', testedAt: T }),
   row({ id: 'kling', name: 'Kling', state: 'paused', reason: 'quota_exhausted', waitingJobs: 3 }),
   row({ id: 'minimax', name: 'MiniMax' }),
-  row({ id: 'higgsfield', name: 'Higgsfield' }),
 ];
 // setup-a3-providers.html: BytePlus key works (ends in a91f), Kling no key, MiniMax rejected (key ends in 3c07).
 const SETUP_ROWS: SeedProviderRow[] = [

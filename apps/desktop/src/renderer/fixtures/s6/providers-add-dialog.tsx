@@ -13,7 +13,7 @@ export default function ProvidersAddDialogFixture() {
     <ProvidersFrame>
       <div style={{ padding: '40px 48px', boxSizing: 'border-box' }}>
         <PageHead title="Providers" text={PROVIDERS_HELP} />
-        <ProvidersEmpty available={['BytePlus', 'Kling', 'MiniMax', 'Higgsfield']} />
+        <ProvidersEmpty available={['BytePlus', 'Kling', 'MiniMax']} />
       </div>
       <AddProviderDialog providers={[KLING]} initialKey="••••••••••••5e12" onClose={noop} onSaved={noop} />
     </ProvidersFrame>

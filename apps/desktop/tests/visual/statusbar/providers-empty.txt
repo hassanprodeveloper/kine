@@ -1,5 +1,6 @@
 Claude Code
 BytePlus
 Kling: paused
+MiniMax: no key
 412 GB free
 2 generations running

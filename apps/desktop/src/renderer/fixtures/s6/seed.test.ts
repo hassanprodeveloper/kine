@@ -52,14 +52,14 @@ describe('S6 live seeds', () => {
   it('providers-empty: no saved key, yet the status-bar rows and running count the reference draws (A-62)', () => {
     const seed = S6_SEEDS['providers-empty']!;
     expect(seed.app.providers).toEqual([]);
-    expect(seed.providers.map((r) => r.name)).toEqual(['BytePlus', 'Kling', 'MiniMax', 'Higgsfield']);
+    expect(seed.providers.map((r) => r.name)).toEqual(['BytePlus', 'Kling', 'MiniMax']);
     expect(seed.providers.find((r) => r.name === 'Kling')?.state).toBe('paused');
     expect(seed.running).toBe(2);
   });
 
-  it('providers-add-dialog: the empty page, with two providers still without a key for the dialog', () => {
+  it('providers-add-dialog: the empty page, with one provider still without a key for the dialog', () => {
     const seed = S6_SEEDS['providers-add-dialog']!;
     expect(seed.app.providers).toEqual([]);
-    expect(seed.providers.filter((r) => r.state === 'not_connected').map((r) => r.name)).toEqual(['MiniMax', 'Higgsfield']);
+    expect(seed.providers.filter((r) => r.state === 'not_connected').map((r) => r.name)).toEqual(['MiniMax']);
   });
 });
