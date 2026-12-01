@@ -41,11 +41,14 @@ export interface ShotsNodeViewProps extends NodeViewProps {
   actions?: ShotsActions;
   onGenerateDrafts?(): void;
   onFinalize?(): void;
+  /** failed / interrupted: the footer shows Retry (`node.retry`); the strip keeps its output. */
+  onRetry?(): void;
+  retryBusy?: boolean;
   /** Node.md: failed red border, interrupted amber border. */
   frame?: 'failed' | 'interrupted';
 }
 
-export function ShotsNodeView({ title, sub, badge, cards, items, summary, actions, onGenerateDrafts, onFinalize, frame, ...view }: ShotsNodeViewProps) {
+export function ShotsNodeView({ title, sub, badge, cards, items, summary, actions, onGenerateDrafts, onFinalize, onRetry, retryBusy, frame, ...view }: ShotsNodeViewProps) {
   const strip: readonly ShotsStripItem[] = items ?? cards.map(({ chained, ...card }) => ({ key: card.shotId, chained: chained === true, card: <VideoCard {...card} /> }));
   return (
     <NodeFrame {...view} {...(frame === undefined ? {} : { frame })} kind="shots" ports={{ in: true, out: true }} icon="film" title={title} sub={sub} badge={badge}>
@@ -62,6 +65,11 @@ export function ShotsNodeView({ title, sub, badge, cards, items, summary, action
       <div className="k-node__foot">
         <span className="k-node__sub">{summary}</span>
         <span className="k-spacer" />
+        {frame !== undefined && onRetry !== undefined && (
+          <button className="k-btn k-btn--primary k-btn--sm" type="button" disabled={retryBusy === true} onClick={onRetry}>
+            Retry
+          </button>
+        )}
         {actions !== undefined && (
           <>
             <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={actions.draftsDisabled} onClick={onGenerateDrafts}>

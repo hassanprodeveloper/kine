@@ -16,8 +16,8 @@ import { LIVE_PROJECT_ID, LIVE_SEEDS } from './seed';
 import { createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
-  it('covers the six seeded screens', () => {
-    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'canvas-node-spec', 'scene-approve-confirm', 'scene-approved', 'scene-review']);
+  it('covers the six seeded screens and the C6 retry seed', () => {
+    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'canvas-node-spec', 'node-retry', 'scene-approve-confirm', 'scene-approved', 'scene-review']);
   });
 
   for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
@@ -196,6 +196,12 @@ describe('shot card seed (S2-T15)', () => {
     const approvedShots = seed.snapshot.shots.filter((s) => s.approved_at !== null);
     expect(approvedShots).toHaveLength(6);
     expect(seed.snapshot.nodes.filter((n) => n.type === 'shots').map((n) => n.state)).toEqual(['ready', 'working', 'preparing']);
+  });
+
+  it('node-retry seed (C6): S02 Shots interrupted, S03 failed, cards kept', () => {
+    const seed = LIVE_SEEDS['node-retry']!;
+    expect(seed.snapshot.nodes.filter((n) => n.type === 'shots').map((n) => n.state)).toEqual(['ready', 'interrupted', 'failed']);
+    expect(Object.values(seed.snapshot.shotsCards).flat()).toHaveLength(13);
   });
 
   it('the Shots head sub and footer summary of the seeded S01, S02 and S03 (the `count` masks\' replacement)', () => {

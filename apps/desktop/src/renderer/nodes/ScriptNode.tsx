@@ -42,6 +42,8 @@ export interface ScriptNodeViewProps {
   onDraft(text: string): void;
   onSave(): void;
   onApprove(): void;
+  /** failed / interrupted: Retry in the footer (`node.retry`); the versions stay. */
+  onRetry?(): void;
 }
 
 /** The version shown: the approved one once locked, else the picked one, else the newest. */
@@ -134,7 +136,14 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
 
         </div>
 
-        {writing ? (
+        {frame !== undefined && p.onRetry !== undefined ? (
+          <div className="k-node__foot">
+            <span className="k-spacer" />
+            <Button variant="primary" className="k-btn--sm" disabled={p.busy} onClick={p.onRetry}>
+              Retry
+            </Button>
+          </div>
+        ) : writing ? (
           <div className="k-node__foot">
             <span className="k-spacer" />
             <Button variant="primary" className="k-btn--sm" disabled={p.busy || p.draft.trim() === ''} onClick={p.onSave}>
@@ -303,6 +312,7 @@ export default function ScriptNode({ data, selected }: NodeProps<ScriptFlowNode>
           setMode('view');
         })
       }
+      onRetry={() => void run(async () => void (await getKine().command('node.retry', { id }, stream)))}
       onApprove={() =>
         void run(async () => {
           if (shown !== undefined) await getKine().command('script.approve', { versionId: shown.id }, stream);

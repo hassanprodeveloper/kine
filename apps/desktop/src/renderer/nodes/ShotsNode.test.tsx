@@ -168,3 +168,18 @@ describe('Shots node on a project-snapshot store (S2-T04d)', () => {
     conn.dispose();
   });
 });
+
+describe('ShotsNodeView Retry (C6, W4)', () => {
+  const props = { title: 'S01', sub: 'x', badge: { tone: 'danger' as const, icon: 'alert' as const, label: 'Failed' }, cards: [], summary: '0 of 0 approved' };
+  it('shows Retry in the footer of a failed or interrupted node', () => {
+    const onRetry = vi.fn();
+    for (const frame of ['failed', 'interrupted'] as const) {
+      const html = renderToStaticMarkup(<ShotsNodeView {...props} frame={frame} onRetry={onRetry} />);
+      expect(html).toContain(`k-node--${frame}`);
+      expect(html).toMatch(/k-node__foot[\s\S]*Retry/);
+    }
+  });
+  it('shows no Retry on a ready node', () => {
+    expect(renderToStaticMarkup(<ShotsNodeView {...props} onRetry={vi.fn()} />)).not.toContain('Retry');
+  });
+});

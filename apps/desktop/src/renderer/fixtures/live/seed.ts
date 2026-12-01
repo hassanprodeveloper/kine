@@ -421,8 +421,17 @@ const nodeSpecSeed = (): LiveSeed => {
   };
 };
 
+/** C6/W4: the pipeline with S02's Shots node interrupted and S03's failed (the node keeps its cards; Retry is in the footer). Not a reference screen. */
+function retrySeed(): LiveSeed {
+  const base = pipelineSeed();
+  const state = (id: string): 'interrupted' | 'failed' | undefined => (id === ulid(41) ? 'interrupted' : id === ulid(42) ? 'failed' : undefined);
+  const nodes = base.snapshot.nodes.map((n) => (n.type === 'shots' && state(n.id) !== undefined ? { ...n, state: state(n.id)! } : n));
+  return { ...base, snapshot: { ...base.snapshot, nodes } };
+}
+
 /** Seeds by fixture name; the scene seed puts the scene-review scene (S05) into the Scenes node and selects it. */
 export const LIVE_SEEDS: Record<string, LiveSeed> = {
+  'node-retry': retrySeed(),
   'canvas-node-spec': nodeSpecSeed(),
   // The reference selects SH02 of S02 (a ready card, `selected: true` in canvas-data.ts): its card id as `shotRows` numbers it.
   'canvas-full-pipeline': pipelineSeed({ kind: 'card', id: selectedShotCardId() }),

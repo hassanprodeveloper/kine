@@ -12,6 +12,7 @@ import { useLowDetail } from '../canvas/live/lod';
 import { GenerationCard } from '../cards/GenerationCard';
 import type { BadgeSpec } from '../canvas/design/Badge';
 import { ShotsNodeView, type ShotsStripItem } from '../canvas/design/ShotsNodeView';
+import { getKine } from '../kine';
 import { stateBadge, stateFrame } from './script/stateBadge';
 import { sortedScenes } from './ScenesNode';
 
@@ -159,6 +160,7 @@ export default memo(function ShotsNode({ data, selected }: NodeProps<ShotsFlowNo
       })
       .join(''),
   );
+  const projectId = useKine((s) => s.ui.projectId);
   const lod = useLowDetail(); // a flow node always renders inside React Flow
 
   const ids = cardIdsOf(key);
@@ -175,7 +177,7 @@ export default memo(function ShotsNode({ data, selected }: NodeProps<ShotsFlowNo
         summary={summary}
         selected={selected === true}
         lod={lod}
-        {...(frame === undefined ? {} : { frame })}
+        {...(frame === undefined ? {} : { frame, onRetry: () => void getKine().command('node.retry', { id }, `project:${projectId ?? ''}`) })}
       />
     </div>
   );

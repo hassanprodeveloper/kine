@@ -12,6 +12,8 @@ import { useKine, type KineState } from '../store';
 import type { BadgeSpec } from '../canvas/design/Badge';
 import { NodeFrame } from '../canvas/design/NodeFrame';
 import type { IconKey } from '../shell/icons';
+import { getKine } from '../kine';
+import { stateBadge, stateFrame } from './script/stateBadge';
 import { LookList } from '../sheets/LookList';
 import { lookIdsKey, scenesUsingSubject, sheetStatus, subjectIdForNode, type SheetStatus } from '../sheets/select';
 
@@ -37,7 +39,9 @@ const BADGE: Record<SheetStatus, BadgeSpec> = {
   none: { tone: 'neutral', icon: 'loader', label: 'No sheet' },
 };
 
-function SheetBody({ subjectId, selected }: { subjectId: string; selected: boolean }) {
+function SheetBody({ nodeId, subjectId, selected }: { nodeId: string; subjectId: string; selected: boolean }) {
+  const nodeState = useKine((s) => (s.entities['nodes']?.[nodeId] as { state?: string } | undefined)?.state);
+  const frame = stateFrame(nodeState);
   const projectId = useKine((s) => s.ui.projectId);
   const sub = useSubject(subjectId);
   const lod = useLowDetail();
@@ -51,7 +55,7 @@ function SheetBody({ subjectId, selected }: { subjectId: string; selected: boole
   const kind = KIND[sub.kind] ?? { icon: null, sub: sub.kind };
   return (
     <div data-testid="sheet-node" data-subject-id={subjectId}>
-      <NodeFrame kind="sheet" ports={{ in: true }} icon={kind.icon} title={sub.name} sub={kind.sub} badge={BADGE[status]} selected={selected} lod={lod}>
+      <NodeFrame kind="sheet" ports={{ in: true }} icon={kind.icon} title={sub.name} sub={kind.sub} badge={frame === undefined ? BADGE[status] : stateBadge(nodeState)} {...(frame === undefined ? {} : { frame })} selected={selected} lod={lod}>
         <div className="k-node__body">
           <LookList projectId={projectId} subjectId={subjectId} kind={sub.kind} selected={shown} onSelect={setPicked} />
           {used > 0 ? (
@@ -60,6 +64,18 @@ function SheetBody({ subjectId, selected }: { subjectId: string; selected: boole
             </div>
           ) : null}
         </div>
+        {frame !== undefined ? (
+          <div className="k-node__foot">
+            <span className="k-spacer" />
+            <button
+              className="k-btn k-btn--primary k-btn--sm"
+              type="button"
+              onClick={() => void getKine().command('node.retry', { id: nodeId }, `project:${projectId}`)}
+            >
+              Retry
+            </button>
+          </div>
+        ) : null}
       </NodeFrame>
     </div>
   );
@@ -69,7 +85,7 @@ const SheetNode = memo(function SheetNode({ data, selected }: NodeProps) {
   const nodeId = (data as { id: string }).id;
   const subjectId = useKine((s) => subjectIdForNode(s, nodeId));
   if (subjectId === '') return null;
-  return <SheetBody subjectId={subjectId} selected={selected === true} />;
+  return <SheetBody nodeId={nodeId} subjectId={subjectId} selected={selected === true} />;
 });
 
 export default SheetNode;
