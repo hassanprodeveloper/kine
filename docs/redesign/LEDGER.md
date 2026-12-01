@@ -93,6 +93,7 @@ From `python3 -I scripts/token-report.py --since <slice start>`; baseline in `do
 |---|---|---|---|---|
 | S2 rest + S6-T10 + S3 (DL-65) | ~12 | 108.9 M (orchestrator 61.1 M, builders 33.0 M, verifiers 11.4 M, reviewers 2.9 M) | ~9 M (~4 M without the orchestrator) | Opus orchestrator resumed at 437–604 k context; led to DL-66 |
 | S4 (DL-66 driver) | 21 (T21 skipped, Q3) | 56.9 M (rows 53.9 M, close 3.0 M; T01+T02 7.8 M predate `usage.tsv`) | ~2.6 M | Sonnet builders and reviewers plus a short supervisor session; 5 rows took 2 attempts, S4-T22 took 3; 19.63 API-USD equivalent from `usage.tsv` (without T01, T02) |
+| S5 (DL-66 driver) | 24 (T01–T21 incl. T09b, T11a–c; T16–T20 split per provider) | 45.9 M (rows 44.5 M, close 1.5 M) | ~1.9 M | 6 rows took 2 attempts, S5-T11b took 3; 20.20 API-USD equivalent from `usage.tsv`. Research outside `usage.tsv`: 6 kine-researcher dispatches ~0.24 M plus a spec-writing agent ~0.14 M (subagent-reported). S5-T18 waited on three lint/guard fixes to out-of-driver commits |
 | S4-T01 | done | kine-builder | kine-reviewer | 91d51de | 1 |
 | S4-T02 | done | kine-builder | kine-reviewer | 4c24479 | 2 |
 | S4-T03 | done | kine-builder | kine-reviewer | e5f63e9 | 1 |
