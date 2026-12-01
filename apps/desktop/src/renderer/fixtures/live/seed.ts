@@ -2,7 +2,7 @@
 // ProjectScreen renders it through the real store. Dev and test builds only (FixtureRoot is gated in App.tsx).
 // Ids are fixed ULIDs; times are fixed so every shot is the same.
 import type { ProjectSnapshot, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
-import { EMPTY_SHEETS, POS, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
+import { EMPTY_SHEETS, IDEA, POS, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
 import { SCENE_APPROVED, SCENE_REVIEW, type SceneAssetData, type SceneData } from '../scene-data';
 import type { Selection } from '../../store';
 import type { SeedMedia } from './media';
@@ -23,6 +23,8 @@ export interface LiveSeed {
   sceneEdits?: Record<string, SceneEditsResult>;
   /** A fixed clock (ms) the ticker reads instead of `Date.now()`, so a generating card shows the reference's "0:42" (S4-T09). */
   clock?: number;
+  /** The Idea content by idea node id (S4-T14): there is no idea table (U20), so the store's `ideas` slice is filled from here. */
+  ideas?: Record<string, { logline: string; structure: string; chips: string[] }>;
 }
 
 const T = 1_700_000_000_000;
@@ -31,6 +33,8 @@ const ulid = (n: number): string => `01JFX${String(n).padStart(21, '0')}`;
 
 export const LIVE_PROJECT_ID = ulid(1);
 const SCRIPT_VERSION_ID = ulid(2);
+export const IDEA_NODE_ID = ulid(72);
+const IDEA_CONTENT = { logline: IDEA.logline, structure: IDEA.structure, chips: [...IDEA.chips] };
 
 const SHEET_KEYS = ['ali', 'mara', 'ferryDeck', 'ticket'] as const;
 const SHOT_KEYS = ['s01', 's02', 's03'] as const;
@@ -123,6 +127,7 @@ function pipelineSnapshot(name: string, sceneOverride?: { index: number; sluglin
   const lookId = (i: number, v: number): string => ulid(60 + i * 10 + v);
 
   const nodes: NodeRow[] = [
+    node(IDEA_NODE_ID, 'idea', POS.idea, { idem_key: 'idea:root' }),
     node(ids.script, 'script', POS.script, { approval: 'approved', ref_id: SCRIPT_VERSION_ID }),
     node(ids.scenes, 'scenes', POS.scenes, { approval: 'approved', ref_id: SCRIPT_VERSION_ID }),
     ...SHEET_KEYS.map((k, i) => node(sheetNode(i), 'sheet', POS[k])),
@@ -357,6 +362,7 @@ const pipelineSeed = (selection?: Selection, focus?: Focus, ui?: LiveSeed['ui'])
   return {
     snapshot,
     scriptVersions,
+    ideas: { [IDEA_NODE_ID]: IDEA_CONTENT },
     sceneDetails: details,
     media,
     ...(edits !== undefined ? { sceneEdits: edits } : {}),

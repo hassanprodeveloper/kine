@@ -29,8 +29,8 @@ describe('live fixture seeds', () => {
       for (const d of Object.values(seed.sceneDetails ?? {})) expect(() => SceneDetailResultSchema.parse(d)).not.toThrow();
       const entities = seedFromSnapshot(parseSnapshot(seed.snapshot));
       expect(entities['project']![LIVE_PROJECT_ID]).toMatchObject({ name: 'The Last Ferry' });
-      // The pipeline seeds have eleven nodes (Film and Video editor included, A-10); the node-spec seed has its six sheet nodes (S2-T17).
-      expect(Object.keys(entities['nodes']!)).toHaveLength(name === 'canvas-node-spec' ? 6 : 11);
+      // The pipeline seeds have twelve nodes (Idea, Film and Video editor included, A-10); the node-spec seed has its six sheet nodes (S2-T17).
+      expect(Object.keys(entities['nodes']!)).toHaveLength(name === 'canvas-node-spec' ? 6 : 12);
       // Every sheet node has its subject, every shots node its scene.
       for (const n of seed.snapshot.nodes) {
         if (n.type === 'sheet') expect(seed.snapshot.subjects.some((s) => s.node_id === n.id)).toBe(true);
@@ -46,6 +46,20 @@ describe('Film and Video editor nodes (S4-T13, A-10)', () => {
       if (name === 'canvas-node-spec') continue;
       const ends = seed.snapshot.nodes.filter((n) => n.type === 'film' || n.type === 'editor');
       expect(ends.map((n) => [n.type, n.idem_key, n.state, n.x, n.y])).toEqual([['film', 'film:root', 'ready', 2568, 0], ['editor', 'editor:root', 'ready', 3108, 0]]);
+    }
+  });
+});
+
+describe('Idea node (S4-T14, W1, W5)', () => {
+  it('every pipeline seed holds one idea node at the reference origin with its content; the node-spec seed has none', () => {
+    for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
+      const ideas = seed.snapshot.nodes.filter((n) => n.type === 'idea');
+      if (name === 'canvas-node-spec') {
+        expect(ideas).toHaveLength(0);
+        continue;
+      }
+      expect(ideas.map((n) => [n.x, n.y, n.state])).toEqual([[0, 0, 'ready']]);
+      expect(seed.ideas?.[ideas[0]!.id]).toMatchObject({ structure: '3 acts · 9 beats', chips: ['Drama', 'Quiet', '24 min', 'Adults'] });
     }
   });
 });

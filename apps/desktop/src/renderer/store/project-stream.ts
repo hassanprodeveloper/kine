@@ -44,7 +44,10 @@ export function connectProjectStream(
     const snap = parseSnapshot(await client.query('project.snapshot', {}, stream));
     if (disposed) return;
     const s = store.getState();
-    store.setState({ entities: seedFromSnapshot(snap), streams: { ...s.streams, [stream]: snap.lastSeq } });
+    // `ideas` (S4-T14, U20) has no table, so a snapshot never carries it: keep what is already in the store.
+    const entities = seedFromSnapshot(snap);
+    if (s.entities['ideas'] !== undefined) entities['ideas'] = s.entities['ideas'];
+    store.setState({ entities, streams: { ...s.streams, [stream]: snap.lastSeq } });
     unsub = client.subscribe(
       stream,
       snap.lastSeq,

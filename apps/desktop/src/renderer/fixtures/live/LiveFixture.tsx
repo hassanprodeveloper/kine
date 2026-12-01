@@ -27,6 +27,7 @@ function install(name: string): boolean {
   const selection = seed.selection ?? null;
   // The seed's `ui` partial (the open approve confirmation) is applied after `selection` and `rightPanel` and cannot overwrite them.
   kineStore.setState((s) => ({
+    entities: { ...s.entities, ideas: seed.ideas ?? {} },
     ui: {
       ...s.ui,
       screen: 'project',
