@@ -1,0 +1,14 @@
+{
+  "_note": "Spec-derived, not recorded (05 Key tests and §2 OpenAI rows, 2026-12-01). No live provider calls.",
+  "modelsOk": { "object": "list", "data": [{ "id": "gpt-image-2.6-sunburst", "created": 1, "object": "model", "owned_by": "openai", "shutdown_date": null }] },
+  "errors": {
+    "401": { "status": 401, "body": { "error": { "message": "Incorrect API key provided", "type": "invalid_request_error", "code": "invalid_api_key" } }, "code": "auth_invalid" },
+    "403_region": { "status": 403, "body": { "error": { "message": "Country, region, or territory not supported", "type": "invalid_request_error", "code": "unsupported_country_region_territory" } }, "code": "permission_denied" },
+    "403_org": { "status": 403, "body": { "error": { "message": "Your organization must be verified. API Organization Verification is needed before using GPT Image models", "type": "invalid_request_error", "code": null } }, "code": "permission_denied" },
+    "429_quota": { "status": 429, "body": { "error": { "message": "You exceeded your current quota", "type": "insufficient_quota", "code": "credit_balance_exhausted" } }, "code": "quota_exhausted" },
+    "429_rate": { "status": 429, "body": { "error": { "message": "Rate limit reached for requests", "type": "rate_limit_error", "code": "slow_down" } }, "code": "rate_limited" },
+    "503": { "status": 503, "body": { "error": { "message": "Model temporarily overloaded", "type": "service_unavailable_error", "code": "server_is_overloaded" } }, "code": "provider_overloaded" },
+    "500": { "status": 500, "body": { "error": { "message": "The server had an error while processing your request", "type": "server_error", "code": null } }, "code": "provider_error" },
+    "moderation_400": { "status": 400, "body": { "error": { "message": "Your request was rejected by the safety system", "type": "image_generation_user_error", "code": "moderation_blocked" } }, "code": "content_rejected" }
+  }
+}

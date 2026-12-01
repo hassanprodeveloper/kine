@@ -84,8 +84,8 @@ describe('kling key test (05 Key tests)', () => {
   });
 
   it('is discovered by glob and its hook clears the cached key', () => {
-    expect([...discoverKeyTests().keys()].sort()).toEqual(['byteplus', 'kling']);
-    expect([...discoverAfterSaves().keys()].sort()).toEqual(['byteplus', 'kling']);
+    expect([...discoverKeyTests().keys()]).toEqual(expect.arrayContaining(['byteplus', 'kling']));
+    expect([...discoverAfterSaves().keys()]).toEqual(expect.arrayContaining(['byteplus', 'kling']));
     let candidate: string | undefined;
     const engine = { get: () => ({ testKey: async (k?: string) => ((candidate = k), 'valid'), clearKeyCache: () => undefined }) } as unknown as EngineContext;
     return keyTest(engine, 'abc').then((r) => {

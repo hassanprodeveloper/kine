@@ -22,6 +22,10 @@ describe('catalog', () => {
     engine.provide('credentials', { list: () => [] } as never);
     const out = await query.handle({ client: { id: 'c', permissions: [] }, now: 0, engine }, {});
     expect(out.models.map((m) => m.id).sort()).toEqual([
+      'gpt-image-2.5-flare',
+      'gpt-image-2.5-sunburst',
+      'gpt-image-2.6-flare',
+      'gpt-image-2.6-sunburst',
       'kling-3.0',
       'kling-3.0-omni',
       'kling-3.0-turbo',
