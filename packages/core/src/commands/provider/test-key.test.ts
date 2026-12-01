@@ -92,7 +92,7 @@ describe('provider.testKey', () => {
     await command.handle(c, { provider: 'byteplus' });
     repo.save('byteplus', 'api_key', Buffer.from('c2'), 'zz99'); // resets to untested
     models().reply(401, { error: { code: 'AuthenticationError', message: 'm' } });
-    expect((await command.handle(c, { provider: 'byteplus' })).status).toBe('invalid');
+    expect(await command.handle(c, { provider: 'byteplus' })).toMatchObject({ status: 'invalid' });
   });
 
   it('never leaks the key into results, events or stored rows', async () => {
@@ -215,6 +215,6 @@ describe('provider.testKey kind: access_key (Q-2-53)', () => {
 
   it('kind api_key and an omitted kind behave as before', async () => {
     models().reply(200, { data: [] });
-    expect((await command.handle(ctx(), { provider: 'byteplus', kind: 'api_key' })).status).toBe('valid');
+    expect(await command.handle(ctx(), { provider: 'byteplus', kind: 'api_key' })).toMatchObject({ status: 'valid' });
   });
 });

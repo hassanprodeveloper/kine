@@ -348,13 +348,21 @@ describe('submitAttempt sync arm', () => {
   it.each([
     ['invalid-parameter', 'failed', 'invalid_request'],
     ['sensitive-content', 'failed', 'content_rejected'],
-    ['auth-invalid', 'failed', 'auth_invalid'],
   ])('%s fixture -> %s / %s (DL-29 classification unchanged for sync)', async (name, state, code) => {
     const r = await bootSync();
     const f = fxSd(name).response;
     r.pool.intercept(IMAGES).reply(f.status, f.body);
     expect(await submitAttempt(r.ctx, r.attemptId)).toMatchObject({ state, error: { code } });
     expect(r.rows('SELECT terminal FROM job')).toEqual([{ terminal: 1 }]);
+  });
+
+  it('auth-invalid fixture -> waiting as provider_paused, job removed, provider named (S6-T05 replaces failed / auth_invalid)', async () => {
+    const r = await bootSync();
+    const f = fxSd('auth-invalid').response;
+    r.pool.intercept(IMAGES).reply(f.status, f.body);
+    expect(await submitAttempt(r.ctx, r.attemptId)).toMatchObject({ state: 'waiting', error: { code: 'auth_invalid' }, pausedProvider: { provider: 'byteplus', code: 'auth_invalid' } });
+    expect(r.rows('SELECT state, pause_reason FROM attempt')).toEqual([{ state: 'waiting', pause_reason: 'provider_paused' }]);
+    expect(r.rows('SELECT * FROM job')).toEqual([]);
   });
 
   it('rate-limited fixture -> waiting with Retry-After, job removed (nothing created)', async () => {

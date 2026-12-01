@@ -18,6 +18,7 @@ import { transitionAttempt, type AttemptEvent, type AttemptState } from '../doma
 import { KineErrorException, kineError } from '../errors';
 import type { OpenProject } from '../project/service';
 import { metaOf } from '../providers/http';
+import { pausingCode, type PausingCode } from '../providers/pause';
 import type { GenerationRequest, ModelAdapter, ProviderPayload, ProviderResult } from '../providers/types';
 
 export interface SubmitContext {
@@ -38,6 +39,8 @@ export interface SubmitOutcome {
   result?: ProviderResult;
   /** Set when a rate limit asks the attempt to wait. */
   nextRetryAt?: number;
+  /** Set when the provider refused for quota or auth (PV4): the attempt waits as `provider_paused` and the provider pauses. */
+  pausedProvider?: { provider: string; code: PausingCode };
 }
 
 interface AttemptRow { id: string; take_id: string; state: AttemptState }
@@ -66,6 +69,7 @@ function parseRequest(json: string): { prompt: string; settings: Record<string, 
 type Failure =
   | { kind: 'rejected'; error: KineError }
   | { kind: 'waiting'; error: KineError; nextRetryAt: number | null }
+  | { kind: 'paused'; error: KineError; code: PausingCode }
   | { kind: 'unknown'; error: KineError };
 
 /** DL-29 / Q-1-15 classification of a failed create call. Anything not provably unsent counts as maybe sent. */
@@ -90,6 +94,9 @@ export function classifySubmitFailure(e: unknown, now: number, provider: string)
     return { kind: 'waiting', error: kine, nextRetryAt: null };
   }
   if (kine.code === 'submit_unconfirmed') return unconfirmed(kine);
+  // Quota / auth refusals pause the provider (PV4, 09:82-84); the provider never created anything, so the attempt waits.
+  const pausing = pausingCode(kine.code);
+  if (pausing !== null) return { kind: 'paused', error: kine, code: pausing };
   const status = meta?.status;
   if (status === 429 || (kine.code === 'rate_limited' && status !== undefined && status < 500)) {
     return { kind: 'waiting', error: kine, nextRetryAt: meta?.retryAfterMs !== undefined ? now + meta.retryAfterMs : null };
@@ -235,6 +242,17 @@ export async function submitAttempt(ctx: SubmitContext, attemptId: string): Prom
         { type: 'take.upserted', entityId: prep.takeId, data: { status: 'waiting' } },
       ]);
       return { state: 'waiting', error: f.error, ...(f.nextRetryAt !== null ? { nextRetryAt: f.nextRetryAt } : {}) };
+    }
+    if (f.kind === 'paused') {
+      step('submitting', { type: 'transient' });
+      tx.sqlite.prepare('DELETE FROM job WHERE id = ?').run(prep.jobId);
+      tx.sqlite.prepare("UPDATE attempt SET state = 'waiting', pause_reason = 'provider_paused', error_json = NULL, next_retry_at = NULL, finished_at = NULL WHERE id = ?").run(attemptId);
+      tx.sqlite.prepare("UPDATE take SET status = 'waiting', finished_at = NULL WHERE id = ?").run(prep.takeId);
+      events.emit([
+        { type: 'attempt.updated', entityId: attemptId, data: { state: 'waiting', pause_reason: 'provider_paused', next_retry_at: null } },
+        { type: 'take.upserted', entityId: prep.takeId, data: { status: 'waiting' } },
+      ]);
+      return { state: 'waiting', error: f.error, pausedProvider: { provider: prep.provider, code: f.code } };
     }
     if (f.kind === 'rejected') {
       step('submitting', { type: 'fail' });

@@ -2,6 +2,7 @@ import { ProviderTestKeyPayloadSchema, ProviderTestKeyResultSchema } from '@kine
 import { kineError } from '../../errors';
 import { discoverKeyTests } from '../../providers/key-tests';
 import { BYTEPLUS_PROVIDER } from '../../providers/byteplus/errors';
+import { isOffline } from '../../providers/pause';
 import { defineCommand, type HandlerCtx } from '../define';
 import type { CredentialsRepo } from '../../app/credentials';
 
@@ -14,6 +15,8 @@ export const command = defineCommand({
   stream: 'app',
   async handle(ctx, p) {
     const { engine } = ctx;
+    // PV6 / O6: offline, a key test does not run and changes no stored status. "Never a failure."
+    if (isOffline(engine)) return { paused: 'offline' as const };
     const scope = { scope: 'provider' as const, provider: p.provider, at: ctx.now };
     const keyTest = discoverKeyTests().get(p.provider);
     if (keyTest === undefined) throw kineError('invalid_request', `Unknown provider "${p.provider}"`, scope);

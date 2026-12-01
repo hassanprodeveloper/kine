@@ -2,6 +2,7 @@ import { ProviderTestAndSavePayloadSchema, ProviderTestAndSaveResultSchema } fro
 import { kineError } from '../../errors';
 import { discoverAfterSaves, discoverKeyTests } from '../../providers/key-tests';
 import { providerName } from '../../providers/names';
+import { isOffline } from '../../providers/pause';
 import { defineCommand } from '../define';
 
 // O5 / PV3: "Kine tests it before saving". The pasted key is tested in memory through the provider's key test
@@ -14,6 +15,8 @@ export const command = defineCommand({
   stream: 'app',
   async handle(ctx, p) {
     const { engine } = ctx;
+    // PV6 / O6: offline, a key test does not run and changes no stored status. "Never a failure."
+    if (isOffline(engine)) return { paused: 'offline' as const };
     const scope = { scope: 'provider' as const, provider: p.provider, at: ctx.now };
     const keyTest = discoverKeyTests().get(p.provider);
     if (keyTest === undefined) throw kineError('invalid_request', `Unknown provider "${p.provider}"`, scope);

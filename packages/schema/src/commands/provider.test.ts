@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ProviderTestKeyPayloadSchema, ProviderTestKeyResultSchema } from "./provider";
+import { ProviderResumeResultSchema, ProviderTestAndSaveResultSchema, ProviderTestKeyPayloadSchema, ProviderTestKeyResultSchema } from "./provider";
 
 describe("provider.testKey payload (Q-2-53)", () => {
   it("accepts the slice-1 shape {provider} unchanged", () => {
@@ -19,7 +19,17 @@ describe("provider.testKey payload (Q-2-53)", () => {
 describe("provider.testKey result reason (Q-2-70)", () => {
   it("is optional and limited to auth_invalid | permission_denied", () => {
     expect(ProviderTestKeyResultSchema.parse({ status: "valid", testedAt: 1 })).toEqual({ status: "valid", testedAt: 1 });
-    expect(ProviderTestKeyResultSchema.parse({ status: "invalid", testedAt: 1, reason: "permission_denied" }).reason).toBe("permission_denied");
+    expect(ProviderTestKeyResultSchema.parse({ status: "invalid", testedAt: 1, reason: "permission_denied" })).toMatchObject({ reason: "permission_denied" });
     expect(() => ProviderTestKeyResultSchema.parse({ status: "invalid", testedAt: 1, reason: "x" })).toThrow();
+  });
+});
+
+describe("provider.resume and the offline variant (S6-T05)", () => {
+  it("accepts the paused variant on the three key commands", () => {
+    expect(ProviderTestKeyResultSchema.parse({ paused: "offline" })).toEqual({ paused: "offline" });
+    expect(ProviderTestAndSaveResultSchema.parse({ paused: "offline" })).toEqual({ paused: "offline" });
+    expect(ProviderResumeResultSchema.parse({ paused: "offline" })).toEqual({ paused: "offline" });
+    expect(ProviderResumeResultSchema.parse({ status: "valid", testedAt: 1, released: 2 })).toMatchObject({ released: 2 });
+    expect(() => ProviderResumeResultSchema.parse({ paused: "online" })).toThrow();
   });
 });

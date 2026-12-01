@@ -162,6 +162,10 @@ export async function runAssetKeyTest(
   out.set({ ak, sk, status: 'testing' });
   try {
     const r = await c.command('provider.testKey', { provider: BYTEPLUS, kind: 'access_key' });
+    if ('paused' in r) {
+      out.set({ ak, sk, status: 'untested' }); // offline: the test did not run (PV6)
+      return;
+    }
     out.set({ ak, sk, status: r.status === 'valid' ? 'valid' : 'invalid', ...(r.reason ? { reason: r.reason } : {}) });
   } catch (e) {
     out.set({ ak, sk, status: 'untested' });

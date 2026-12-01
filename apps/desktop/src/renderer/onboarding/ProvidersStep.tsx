@@ -151,7 +151,7 @@ export async function runKeyTest(
   out.setSaved({ last4, status: 'testing' });
   try {
     const r = await c.command('provider.testKey', { provider: BYTEPLUS });
-    out.setSaved({ last4, status: r.status });
+    out.setSaved({ last4, status: 'paused' in r ? 'untested' : r.status }); // offline: the test did not run (PV6)
   } catch (e) {
     out.setSaved({ last4, status: 'untested' });
     throw e;

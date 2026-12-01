@@ -9,6 +9,8 @@ import { LOCAL_DESKTOP_CLIENT_ID, type Envelope } from '@kine/schema';
 import appDbModule from '../app/app-db.module';
 import catalogModule from '../catalog.module';
 import { createEngine, type Engine } from '../engine';
+import { kineError } from '../errors';
+import { tagMeta } from '../providers/http';
 import type { HostPorts, Timers, Transport } from '../host/ports';
 import { defineModule } from '../modules';
 import projectModule from '../project/project.module';
@@ -423,5 +425,105 @@ describe('studio.generate through the tracker (S5-T07, headless replacement for 
     await r.settled(String(attempt['id']));
     expect(r.row('SELECT status, output_asset_id FROM take WHERE id = ?', takeIds[0])).toMatchObject({ status: 'ready' });
     expect(r.row('SELECT kind FROM card WHERE id = (SELECT card_id FROM take WHERE id = ?)', takeIds[0])).toEqual({ kind: 'studio' });
+  });
+});
+
+// ---- per-provider pause (S6-T05, PV4) ----
+describe('Tracker provider pause', () => {
+  const mA = { ...manifest, id: 'fake-a', provider: 'pa' };
+  const mB = { ...manifest, id: 'fake-b', provider: 'pb' };
+  type Mode = 'ok' | 'quota_exhausted' | 'auth_invalid' | 'permission_denied';
+
+  async function pauseRig() {
+    const mode: Record<string, Mode> = { 'fake-a': 'ok', 'fake-b': 'ok' };
+    const submitted: string[] = [];
+    const paused = new Set<string>();
+    const fake = (m: typeof mA): ModelAdapter =>
+      ({
+        manifest: m,
+        mode: 'async',
+        validate: () => [],
+        buildPayload: () => ({ path: '/x', body: {} }),
+        getStatus: async () => new Map(),
+        submit: async () => {
+          submitted.push(m.id);
+          const code = mode[m.id]!;
+          if (code !== 'ok') throw tagMeta(kineError(code, `fake ${code}`, { scope: 'provider', provider: m.provider, at: 1 }), { phase: 'after_send', status: code === 'permission_denied' ? 403 : 401 });
+          return { kind: 'accepted', providerJobId: `job-${submitted.length}` };
+        },
+      }) as unknown as ModelAdapter;
+    const adapters = new Map([[mA.id, fake(mA)], [mB.id, fake(mB)]]);
+    const events: string[] = [];
+    const r = await rig({
+      catalog: { get: (id) => [mA, mB].find((m) => m.id === id) as never },
+      adapterFor: (id) => adapters.get(id),
+      pauses: { isPaused: (p) => paused.has(p), pause: (p, code) => void (paused.add(p), events.push(`${p}:${code}`)) },
+    });
+    let n = 0;
+    const seedFor = (modelId: string, provider: string) => {
+      const takeId = ulid();
+      const attemptId = ulid();
+      n++;
+      const request = { prompt: 'p', settings: { resolution: '720p' }, relPath: `scenes/x/P0${n}.mp4` };
+      r.open.tx((tx) => {
+        tx.sqlite.prepare("INSERT INTO take (id,card_id,number,variant_index,kind,model_id,provider,request_json,status,created_at) VALUES (?,'c1',?,0,'standard',?,?,?,'waiting',?)").run(takeId, 50 + n, modelId, provider, JSON.stringify(request), n);
+        tx.sqlite.prepare("INSERT INTO attempt (id,take_id,number,trigger,state,created_at) VALUES (?,?,1,'user','waiting',?)").run(attemptId, takeId, n);
+      });
+      return attemptId;
+    };
+    const attempt = (id: string) => r.open.db.sqlite.prepare('SELECT state, pause_reason, error_json FROM attempt WHERE id = ?').get(id) as { state: string; pause_reason: string | null; error_json: string | null };
+    const until = async (cond: () => boolean) => {
+      for (let i = 0; i < 400 && !cond(); i++) await new Promise((res) => setTimeout(res, 5));
+    };
+    const enqueue = (id: string) => r.tracker.enqueue(r.open.id, id);
+    return { ...r, mode, submitted, paused, events, seedFor, attempt, until, enqueue };
+  }
+
+  it.each(['quota_exhausted', 'auth_invalid'] as const)('a %s error pauses only that provider; its attempt waits as provider_paused, not failed', async (code) => {
+    const r = await pauseRig();
+    r.mode['fake-a'] = code;
+    const a1 = r.seedFor('fake-a', 'pa');
+    r.enqueue(a1);
+    await r.until(() => r.attempt(a1).pause_reason === 'provider_paused');
+    expect(r.attempt(a1)).toMatchObject({ state: 'waiting', pause_reason: 'provider_paused', error_json: null });
+    expect(r.events).toEqual([`pa:${code}`]);
+    expect(r.open.db.sqlite.prepare('SELECT COUNT(*) AS n FROM job').get()).toEqual({ n: 0 });
+    // Another provider's attempt still submits; the paused provider's next attempt is held without a submit.
+    const b1 = r.seedFor('fake-b', 'pb');
+    const a2 = r.seedFor('fake-a', 'pa');
+    r.enqueue(b1);
+    r.enqueue(a2);
+    await r.until(() => r.attempt(b1).state === 'generating' && r.attempt(a2).pause_reason === 'provider_paused');
+    expect(r.attempt(b1).state).toBe('generating');
+    expect(r.attempt(a2)).toMatchObject({ state: 'waiting', pause_reason: 'provider_paused' });
+    expect(r.submitted).toEqual(['fake-a', 'fake-b']); // a2 never reached the provider
+  });
+
+  it('permission_denied fails that attempt and pauses nothing', async () => {
+    const r = await pauseRig();
+    r.mode['fake-a'] = 'permission_denied';
+    const a1 = r.seedFor('fake-a', 'pa');
+    r.enqueue(a1);
+    await r.until(() => r.attempt(a1).state === 'failed');
+    expect(r.attempt(a1)).toMatchObject({ state: 'failed', pause_reason: null });
+    expect(r.events).toEqual([]);
+  });
+
+  it('releaseProvider frees that provider only, in script order, and creates no attempt', async () => {
+    const r = await pauseRig();
+    r.paused.add('pa');
+    const ids = [r.seedFor('fake-a', 'pa'), r.seedFor('fake-a', 'pa'), r.seedFor('fake-b', 'pb')];
+    r.enqueue(ids[0]!);
+    r.enqueue(ids[1]!);
+    await r.until(() => r.attempt(ids[0]!).pause_reason === 'provider_paused' && r.attempt(ids[1]!).pause_reason === 'provider_paused');
+    expect(r.submitted).toEqual([]);
+    const before = r.open.db.sqlite.prepare('SELECT COUNT(*) AS n FROM attempt').get();
+    r.paused.delete('pa');
+    expect(r.tracker.releaseProvider('pa')).toBe(2);
+    await r.until(() => r.attempt(ids[1]!).state === 'generating');
+    expect(r.attempt(ids[0]!).state).toBe('generating');
+    expect(r.submitted).toEqual(['fake-a', 'fake-a']);
+    expect(r.open.db.sqlite.prepare('SELECT COUNT(*) AS n FROM attempt').get()).toEqual(before);
+    expect(r.tracker.releaseProvider('pa')).toBe(0);
   });
 });

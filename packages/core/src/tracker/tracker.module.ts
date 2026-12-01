@@ -11,6 +11,7 @@ import { kineError } from '../errors';
 import type { Timers } from '../host/ports';
 import { defineModule } from '../modules';
 import type { OpenProject, ProjectService } from '../project/service';
+import { createProviderPauses, pausingCode, type ProviderPauses } from '../providers/pause';
 import type { ModelAdapter, ProviderResult, ProviderStatus } from '../providers/types';
 import type { AssetRole, Downloader } from '../storage/download';
 import { saveB64ToAsset } from '../storage/save-b64';
@@ -53,6 +54,8 @@ export interface TrackerDeps {
   settings: Pick<SettingsRepo, 'get' | 'set'>;
   downloader: Pick<Downloader, 'download'> & Partial<Pick<Downloader, 'probe'>>;
   limits?: ProviderLimits;
+  /** Per-provider pause (PV4): a paused provider's unsent attempts wait as `provider_paused`. Absent = nothing pauses. */
+  pauses?: ProviderPauses;
   /** Test seam: HTTP dispatcher for result downloads. */
   downloadDispatcher?: Dispatcher;
   /** Diagnostics hook (the engine's `diagnose` pattern); receives the raw error, the tracker also keeps a scrubbed copy. */
@@ -91,6 +94,8 @@ export interface Tracker {
   /** Offline / provider paused (07 §3): the wheel and the queue make no calls. */
   pause(reason?: 'offline'): void;
   resume(): void;
+  /** `provider.resume` (PV4): releases that provider's `provider_paused` attempts to the scheduler in script order; returns how many. */
+  releaseProvider(provider: string): number;
   stats(): TrackerStats;
   stop(): void;
 }
@@ -275,6 +280,10 @@ export function createTracker(deps: TrackerDeps): Tracker {
           continue;
         }
         const manifest = q.modelId !== null ? deps.catalog.get(q.modelId) : undefined;
+        if (manifest !== undefined && deps.pauses?.isPaused(manifest.provider) === true) {
+          holdPaused(pt, q);
+          continue;
+        }
         // An unknown model has no limits; the submitter fails it with `model_unavailable`.
         const spec = manifest !== undefined ? limits(manifest, q.resolution) : undefined;
         if (spec !== undefined) {
@@ -296,6 +305,53 @@ export function createTracker(deps: TrackerDeps): Tracker {
         pump();
       }, Math.max(0, wake - t));
     }
+  }
+
+  /** A paused provider's unsent attempt stays `waiting` with `provider_paused`; the queue forgets it until Resume. */
+  function holdPaused(pt: ProjectTracker, q: Queued): void {
+    pt.queue.splice(pt.queue.indexOf(q), 1);
+    pt.known.delete(q.attemptId);
+    try {
+      pt.project.tx((tx) => {
+        tx.sqlite.prepare("UPDATE attempt SET pause_reason = 'provider_paused' WHERE id = ? AND state = 'waiting'").run(q.attemptId);
+        pt.project.events.emit([{ type: 'attempt.updated', entityId: q.attemptId, data: { state: 'waiting', pause_reason: 'provider_paused' } }]);
+      });
+    } catch (e) {
+      report('hold-paused', e);
+    }
+  }
+
+  /** The pause is on the provider, so every queued attempt of it is held by the next pump. */
+  function pauseProvider(provider: string, code: 'quota_exhausted' | 'auth_invalid'): void {
+    deps.pauses?.pause(provider, code, deps.now());
+    schedulePump();
+  }
+
+  function releaseProvider(provider: string): number {
+    let n = 0;
+    for (const pt of projects.values()) {
+      if (pt.closed) continue;
+      try {
+        const ids = pt.project.tx((tx) => {
+          const rows = tx.sqlite
+            .prepare(
+              `SELECT a.id FROM attempt a JOIN take t ON t.id = a.take_id
+               WHERE a.state = 'waiting' AND a.pause_reason = 'provider_paused' AND t.provider = ? ORDER BY t.created_at, a.created_at`,
+            )
+            .all(provider) as { id: string }[];
+          for (const r of rows) {
+            tx.sqlite.prepare('UPDATE attempt SET pause_reason = NULL WHERE id = ?').run(r.id);
+            // The `waiting` event is what enqueues it (attach listener); nothing new is created.
+            pt.project.events.emit([{ type: 'attempt.updated', entityId: r.id, data: { state: 'waiting', pause_reason: null } }]);
+          }
+          return rows.map((r) => r.id);
+        });
+        n += ids.length;
+      } catch (e) {
+        report('release-provider', e);
+      }
+    }
+    return n;
   }
 
   async function run(pt: ProjectTracker, q: Queued): Promise<void> {
@@ -332,6 +388,12 @@ export function createTracker(deps: TrackerDeps): Tracker {
       return;
     }
     releaseHold(q.attemptId); // waiting / failed: nothing is running at the provider
+    if (outcome.pausedProvider !== undefined) {
+      pt.waits.delete(q.attemptId);
+      pt.known.delete(q.attemptId);
+      pauseProvider(outcome.pausedProvider.provider, outcome.pausedProvider.code);
+      return;
+    }
     if (outcome.state === 'waiting' && !pt.closed) {
       // 429 / not sent: jittered backoff, Retry-After wins when larger (07 §7); rate limits are never given up on.
       const n = pt.waits.get(q.attemptId) ?? 0;
@@ -398,7 +460,13 @@ export function createTracker(deps: TrackerDeps): Tracker {
     random: deps.random,
     timers: deps.timers,
     adapterFor: deps.adapterFor,
-    onError: (e) => report('poller', e),
+    onError: (e) => {
+      report('poller', e);
+      // A poll answered with quota / auth pauses the provider's new submits; running jobs keep polling (09 §3).
+      const kine = (e as { kine?: { code: string; provider?: string } } | null)?.kine;
+      const code = kine !== undefined ? pausingCode(kine.code) : null;
+      if (code !== null && kine?.provider !== undefined) pauseProvider(kine.provider, code);
+    },
     onPoll(entry, status) {
       const meta = jobs.get(entry.key);
       meta?.pt.flusher.patch(meta.attemptId, { providerStatus: status.raw, pollCount: entry.pollCount, nextPollAt: entry.nextPollAt });
@@ -674,6 +742,7 @@ export function createTracker(deps: TrackerDeps): Tracker {
       poller.resume();
       schedulePump();
     },
+    releaseProvider,
     stats: () => ({
       queued: [...projects.values()].reduce((n, pt) => n + pt.queue.length, 0),
       errors: diag.errors,
@@ -696,6 +765,12 @@ export const trackerModule = defineModule({
   dependsOn: ['project', 'app-db', 'catalog', 'byteplus', 'downloader'],
   init(ctx) {
     const adapters = ctx.get('byteplusAdapters');
+    const createPauses = () =>
+      createProviderPauses({
+        credentials: ctx.get('credentials'),
+        events: ctx.get('appEvents'),
+        run: (fn) => ctx.get('appDb').sqlite.transaction(fn)(),
+      });
     const tracker = createTracker({
       now: () => ctx.now(),
       random: Math.random,
@@ -705,6 +780,11 @@ export const trackerModule = defineModule({
       adapterFor: (id) => adapters.for(id),
       settings: ctx.get('settings'),
       downloader: ctx.get('downloader'),
+      // Resolved at call time: the vault and app-stream modules are not tracker dependencies, and unit rigs omit them.
+      pauses: {
+        isPaused: (p) => ctx.has('credentials') && createPauses().isPaused(p),
+        pause: (p, code, at) => (ctx.has('credentials') && ctx.has('appEvents') ? createPauses().pause(p, code, at) : undefined),
+      },
     });
     ctx.provide('tracker', tracker);
   },

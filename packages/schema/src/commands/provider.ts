@@ -18,20 +18,36 @@ export const ProviderTestKeyPayloadSchema = z.strictObject({
   provider: z.string().min(1),
   kind: z.enum(["api_key", "access_key"]).optional(),
 });
+/** S6-T05 (PV6, O6): while offline a key test does not run and changes nothing. "Never a failure." */
+export const ProviderPausedOfflineSchema = z.strictObject({ paused: z.literal("offline") });
+
 /** `reason` (access_key tests only, Q-2-70): 401 -> `auth_invalid`, 403 -> `permission_denied` (09 §9). */
-export const ProviderTestKeyResultSchema = z.strictObject({
-  status: CredentialStatusSchema,
-  testedAt: z.number(),
-  reason: z.enum(["auth_invalid", "permission_denied"]).optional(),
-});
+export const ProviderTestKeyResultSchema = z.union([
+  z.strictObject({
+    status: CredentialStatusSchema,
+    testedAt: z.number(),
+    reason: z.enum(["auth_invalid", "permission_denied"]).optional(),
+  }),
+  ProviderPausedOfflineSchema,
+]);
 
 /** S6-T04: tests the pasted key before saving it; saved only when `valid` or `quota`. The key is in the payload only. */
 export const ProviderTestAndSavePayloadSchema = z.strictObject({ provider: z.string().min(1), value: z.string().min(1) });
-export const ProviderTestAndSaveResultSchema = z.strictObject({
-  status: z.enum(["valid", "quota"]),
-  last4: z.string().nullable(),
-  testedAt: z.number(),
-});
+export const ProviderTestAndSaveResultSchema = z.union([
+  z.strictObject({
+    status: z.enum(["valid", "quota"]),
+    last4: z.string().nullable(),
+    testedAt: z.number(),
+  }),
+  ProviderPausedOfflineSchema,
+]);
+
+/** S6-T05 (PV4): re-tests the saved key; valid releases that provider's waiting attempts. Invalid or quota keeps the pause. */
+export const ProviderResumePayloadSchema = z.strictObject({ provider: z.string().min(1) });
+export const ProviderResumeResultSchema = z.union([
+  z.strictObject({ status: CredentialStatusSchema, testedAt: z.number(), released: z.number().int().nonnegative() }),
+  ProviderPausedOfflineSchema,
+]);
 
 export const ProviderRemoveKeyPayloadSchema = z.strictObject({ provider: z.string().min(1), kind: SecretKindSchema });
 export const ProviderRemoveKeyResultSchema = z.strictObject({});
@@ -50,6 +66,10 @@ declare module "./map" {
       payload: z.input<typeof ProviderTestAndSavePayloadSchema>;
       result: z.output<typeof ProviderTestAndSaveResultSchema>;
     };
+    "provider.resume": {
+      payload: z.input<typeof ProviderResumePayloadSchema>;
+      result: z.output<typeof ProviderResumeResultSchema>;
+    };
     "provider.removeKey": {
       payload: z.input<typeof ProviderRemoveKeyPayloadSchema>;
       result: z.output<typeof ProviderRemoveKeyResultSchema>;
@@ -61,5 +81,6 @@ defineCommandSchemas({
   "provider.saveKey": { payload: ProviderSaveKeyPayloadSchema, result: ProviderSaveKeyResultSchema },
   "provider.testKey": { payload: ProviderTestKeyPayloadSchema, result: ProviderTestKeyResultSchema },
   "provider.testAndSave": { payload: ProviderTestAndSavePayloadSchema, result: ProviderTestAndSaveResultSchema },
+  "provider.resume": { payload: ProviderResumePayloadSchema, result: ProviderResumeResultSchema },
   "provider.removeKey": { payload: ProviderRemoveKeyPayloadSchema, result: ProviderRemoveKeyResultSchema },
 });
