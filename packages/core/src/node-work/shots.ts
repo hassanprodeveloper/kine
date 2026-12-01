@@ -27,7 +27,7 @@ export const starter = defineNodeWork({
       try {
         await runner.runStep(
           { project, ...(commandId !== undefined ? { commandId } : {}), ...(clientId !== undefined ? { clientId } : {}) },
-          { stepId: SPLIT_SHOTS_STEP_ID, nodeId: node.id, input: { sceneId, nodeId: node.id, ...scene, maxDurationSec } },
+          { stepId: SPLIT_SHOTS_STEP_ID, nodeId: node.id, skillsTargetId: sceneId, input: { sceneId, nodeId: node.id, ...scene, maxDurationSec } },
         );
       } finally {
         inflight.delete(node.id);

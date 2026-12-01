@@ -115,12 +115,14 @@ export const step = defineStep<ScriptExtractInput, ScriptExtractOutput>({
  * Up to ~30 scenes: one backend call. Longer: chunks of at most 25 scenes through the runner's queue, merged in code
  * and persisted once with the node's `ready` (DL-27, Q-1-114).
  */
-export function extractScript(runner: Pick<StepRunner, 'runStep' | 'runChunks'>, ctx: RunStepCtx, req: { nodeId: string; text: string }): Promise<StepRunResult<ScriptExtractOutput>> {
+export function extractScript(runner: Pick<StepRunner, 'runStep' | 'runChunks'>, ctx: RunStepCtx, req: { nodeId: string; text: string; skillsTargetId?: string }): Promise<StepRunResult<ScriptExtractOutput>> {
   const chunks = splitScriptIntoChunks(req.text);
-  if (chunks.length === 1) return runner.runStep<ScriptExtractOutput>(ctx, { stepId: SCRIPT_EXTRACT_STEP_ID, nodeId: req.nodeId, input: { text: req.text } });
+  const skillsTarget = req.skillsTargetId !== undefined ? { skillsTargetId: req.skillsTargetId } : {};
+  if (chunks.length === 1) return runner.runStep<ScriptExtractOutput>(ctx, { stepId: SCRIPT_EXTRACT_STEP_ID, nodeId: req.nodeId, ...skillsTarget, input: { text: req.text } });
   return runner.runChunks<ScriptExtractInput, ScriptExtractOutput>(ctx, {
     stepId: SCRIPT_EXTRACT_STEP_ID,
     nodeId: req.nodeId,
+    ...skillsTarget,
     inputs: chunks.map((text) => ({ text })),
     merge: mergeExtractResults,
   });

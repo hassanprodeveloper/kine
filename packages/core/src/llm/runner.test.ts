@@ -107,6 +107,15 @@ describe('skills', () => {
     expect(r.backend.calls[0]?.req?.skills).toEqual([{ name: 'a', body: 'BODY A' }, { name: 'b', body: 'BODY B' }]);
     expect(JSON.parse(String(runs()[0]?.skills_json))).toEqual([{ name: 'a', sha256: 'h1' }, { name: 'b', sha256: 'h2' }]);
   });
+  it('looks the selection up under skillsTargetId when given, else the node', async () => {
+    const seen: string[] = [];
+    const r = rig({ backend: { script: [{ kind: 'ok', output: good }, { kind: 'ok', output: good }] }, skills: (_p, target) => (seen.push(target), []) });
+    const id = node();
+    await r.runner.runStep({ project }, { stepId: 'test.echo', nodeId: id, skillsTargetId: 'scene-1', input: { text: 'hi' } });
+    await run(r, node());
+    expect(seen[0]).toBe('scene-1');
+    expect(seen[1]).not.toBe('scene-1');
+  });
   it('with no skills the request has no skills key and skills_json is null', async () => {
     const r = rig({ backend: { script: [{ kind: 'ok', output: good }] }, skills: () => [] });
     await run(r, node());

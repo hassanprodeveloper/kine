@@ -63,12 +63,16 @@ export interface RunStepRequest {
   stepId: string;
   nodeId: string;
   input: unknown;
+  /** Whose saved skill selection applies (11 §5): the scene for scene steps. Default: `nodeId`. */
+  skillsTargetId?: string;
 }
 
 /** `runChunks` (Q-1-114): one step run over several inputs for ONE node, merged and persisted once. */
 export interface RunChunksRequest<I = unknown, O = unknown> {
   stepId: string;
   nodeId: string;
+  /** Whose saved skill selection applies (11 §5). Default: `nodeId`. */
+  skillsTargetId?: string;
   /** One backend call per input, through the same FIFO queue as `runStep`. */
   inputs: I[];
   /** Combines the chunk outputs (in input order) into the one output `onSuccess` persists. */
@@ -437,7 +441,7 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
       system += `\n\nReturn only a JSON object that matches this JSON Schema:\n${JSON.stringify(schema, null, 2)}`;
     }
     const inputHash = hashInput(input);
-    const skills = deps.skills?.(project, req.nodeId, step.id) ?? [];
+    const skills = deps.skills?.(project, req.skillsTargetId ?? req.nodeId, step.id) ?? [];
     const skillsRecord = skillsJson(skills);
     const base = {
       stepId: step.id,
@@ -660,7 +664,7 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
           try {
             if (first !== undefined) return; // another chunk failed while this one queued
             let own: Terminal | undefined;
-            const r = await execute<O>(ctx, { stepId: req.stepId, nodeId: req.nodeId, input }, step, input, backend, caps, flight, (t) => void (own = t), { index, total, runs: mine });
+            const r = await execute<O>(ctx, { stepId: req.stepId, nodeId: req.nodeId, ...(req.skillsTargetId !== undefined ? { skillsTargetId: req.skillsTargetId } : {}), input }, step, input, backend, caps, flight, (t) => void (own = t), { index, total, runs: mine });
             if (r.ok) outputs[index] = r.output;
             else fail(index, own ?? classify(r.error, 'error', deps.clock.now()));
           } catch (e) {

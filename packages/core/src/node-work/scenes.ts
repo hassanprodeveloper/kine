@@ -22,11 +22,13 @@ export const starter = defineNodeWork({
     } catch {
       throw kineError('internal', 'The approved script file is missing or unreadable', { at });
     }
+    // The Scenes skill is saved on the script node (11 §5).
+    const scriptNode = project.db.sqlite.prepare("SELECT id FROM node WHERE idem_key = 'script'").get() as { id: string } | undefined;
     return async () => {
       if (inflight.has(node.id)) return;
       inflight.add(node.id);
       try {
-        await extractScript(runner, { project, ...(commandId !== undefined ? { commandId } : {}), ...(clientId !== undefined ? { clientId } : {}) }, { nodeId: node.id, text });
+        await extractScript(runner, { project, ...(commandId !== undefined ? { commandId } : {}), ...(clientId !== undefined ? { clientId } : {}) }, { nodeId: node.id, text, ...(scriptNode !== undefined ? { skillsTargetId: scriptNode.id } : {}) });
       } finally {
         inflight.delete(node.id);
       }

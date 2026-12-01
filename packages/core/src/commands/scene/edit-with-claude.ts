@@ -114,7 +114,7 @@ export const command = defineCommand({
     const input = buildInput(sqlite, sceneId, node.id, request);
     const result = await ctx.engine.get('llmRunner').runStep(
       { project: open, ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id },
-      { stepId: SCENE_EDIT_STEP_ID, nodeId: node.id, input },
+      { stepId: SCENE_EDIT_STEP_ID, nodeId: node.id, skillsTargetId: sceneId, input },
     );
     if (!result.ok) throw new KineErrorException(result.error);
     const out = result.output as SceneEditOutput;

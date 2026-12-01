@@ -14,6 +14,9 @@ import { createFakeBackend } from '../../llm/backends/fake';
 import { createStepRunner } from '../../llm/runner';
 import { discoverSteps } from '../../llm/steps/registry';
 import { step } from '../../llm/steps/scene-edit';
+import { resolveSkills } from '../../skills/resolve';
+import { readProjectSelection, writeProjectSelection } from '../../skills/selection';
+import type { SkillRow } from '../../skills/store';
 import { defineModule } from '../../modules';
 import projectModule from '../../project/project.module';
 import type { OpenProject, ProjectService } from '../../project/service';
@@ -27,6 +30,12 @@ afterEach(async () => {
   for (const e of engines.splice(0)) await e.stop();
   rmSync(dir, { recursive: true, force: true });
 });
+
+const skillRows = [
+  { name: 'a', instructions: 'BODY A', enabled: true },
+  { name: 'b', instructions: 'BODY B', enabled: true },
+  { name: 'c', instructions: 'BODY C', enabled: false },
+] as unknown as SkillRow[];
 
 type Ids = { ali: { subjectId: string; lookId: string }; bo: { subjectId: string; lookId: string }; dock: { subjectId: string; lookId: string } };
 async function boot(output: (ids: Ids) => Record<string, unknown>) {
@@ -43,7 +52,13 @@ async function boot(output: (ids: Ids) => Record<string, unknown>) {
     id: 'llm-runner',
     dependsOn: ['project'],
     init(ctx) {
-      const runner = createStepRunner({ backend: () => backend, steps: discoverSteps(), clock: ctx.host.clock, timers: ctx.host.timers });
+      const runner = createStepRunner({
+        backend: () => backend,
+        steps: discoverSteps(),
+        clock: ctx.host.clock,
+        timers: ctx.host.timers,
+        skills: (project, target, stepId) => resolveSkills(skillRows, readProjectSelection(project.db, target, stepId)),
+      });
       runner.attach(ctx.get('projects'));
       ctx.provide('llmRunner', runner);
     },
@@ -77,7 +92,7 @@ async function boot(output: (ids: Ids) => Record<string, unknown>) {
   sql.prepare("INSERT INTO node (id, type, canvas, idem_key, state, approval, created_at, updated_at, x, y) VALUES ('n-scenes','scenes','root','scenes:sv1','ready','approved',1,1,0,0)").run();
   sql.prepare('INSERT INTO scene_subject (scene_id, subject_id) VALUES (?,?)').run(scene.id, ali.subjectId);
   outputNow = output({ ali, bo, dock });
-  return { call: (t: string, p: unknown) => call(t, p, stream), sql, backend, ali, bo, dock, scene };
+  return { open, call: (t: string, p: unknown) => call(t, p, stream), sql, backend, ali, bo, dock, scene };
 }
 
 describe('scene.edit step', () => {
@@ -94,6 +109,21 @@ describe('scene.edit step', () => {
     expect(step.postValidate!({ reply: 'r', characters: [{ subjectId: 'a', lookId: 'la' }], locationSubjectId: 'l' }, input)).toEqual([]);
     expect(step.postValidate!({ reply: 'r', characters: [{ subjectId: 'a', lookId: 'zz' }] }, input)).toHaveLength(1);
     expect(step.postValidate!({ reply: 'r', locationSubjectId: 'a' }, input)).toHaveLength(1);
+  });
+});
+
+describe('scene.edit skills (SK1)', () => {
+  const edit = { reply: 'ok', slugline: 'EXT. DOCK' };
+  it('passes the scene\'s saved selection in list order, dropping a disabled skill', async () => {
+    const rig = await boot(() => edit);
+    writeProjectSelection(rig.open.db, rig.scene.id, 'scene.edit', ['b', 'c', 'a']);
+    await rig.call('scene.editWithClaude', { sceneId: rig.scene.id, request: 'x' });
+    expect(rig.backend.calls[0]!.req!.skills).toEqual([{ name: 'b', body: 'BODY B' }, { name: 'a', body: 'BODY A' }]);
+  });
+  it('with no selection the request has no skills', async () => {
+    const rig = await boot(() => edit);
+    await rig.call('scene.editWithClaude', { sceneId: rig.scene.id, request: 'x' });
+    expect(rig.backend.calls[0]!.req).not.toHaveProperty('skills');
   });
 });
 
