@@ -294,7 +294,6 @@ Every step starts a **fresh session** (`--session-id`); only the invalid-output 
 | `content.rewrite` | after `content_rejected` | none | 3 | medium | `{spec: ShotSpec, prompt, changeNote}` |
 | `filmContext.update` | after script / sheets / scenes approval | none | 3 | low | `{markdown, changeSummary}` |
 | `lesson.propose` | after reject with reason | none | 2 | low | `{lesson: string \| null}` |
-| `studio.enhancePrompt` | Studio submit with enhance on (DL-42) | Read,Glob,Grep when attachments + vision, else none | 3 | medium | `{prompt, negativePrompt?, charCount, notes?}` — 60 s timeout, fallback to raw prompt ([16 §7](16-studio.md#7-claude-enhancement-step-studioenhanceprompt)) |
 
 `script.extract` fields:
 

@@ -204,3 +204,29 @@ Commits read: S4 task commits `c2e918b`..`e79c262`/`4887d1c` (T01-T20, T22) and 
 - U20: no idea table, so the Idea node renders only from the store's `ideas` slice (A-43).
 - PL-38: Backspace still removes a node with no confirmation.
 - A-48: detail overlay layout is Unspecified.
+
+## S5 Home generation (S5-T01..S5-T21)
+
+Commits read: S5 task commits `047ae73`..`ce46ee1`/`aa3c8ae`; inputs `A2-docs.md` §3 (rows 1-31), DL-57, `16-studio.md`. The T-tasks wrote most A2 §3 rows into `16-studio.md`, DL-42/43/45/46 and PLAN H.01 during the slice; this sync checks the rest.
+
+### Statements replaced
+
+| Doc | Was | Now | Code checked |
+|---|---|---|---|
+| `docs/spec/08-llm-backends.md:297` | second step row `studio.enhancePrompt` (DL-42) beside the built `studio.refinePrompt` row at :287 | row removed (duplicate) | `llm/steps/studio-refine-prompt.ts` |
+| `docs/spec/PLAN.md` H.05 | "Enhancement step", `studio-enhance-prompt.ts` | "Refinement step", `studio-refine-prompt.ts` | same file |
+| `docs/spec/PLAN.md` H.10 | "enhance toggle … cleared on submit" | "Refine with Claude toggle … prompt and references kept after send (H7)" | `16-studio.md:89` (H7) |
+| `docs/spec/PLAN.md` H.11 | "Enhancing → Queued at <Provider> → Rendering …" | "Refining prompt → Submitting → Waiting for a free slot → Generating …" (H8) | `home/studio/GenCard.tsx:14`, `GenCard.test.tsx:11` |
+
+### Statements deliberately left
+
+| Statement | Reason |
+|---|---|
+| "Needs check" in `04:94`, `09:184`, `14:94` | Project `GenerationCard` still uses it (`GenerationCard.tsx:573`); the Studio card says "Unknown" (`16-studio.md`, `GenCard.test.tsx:33`). |
+| `13-ui.md:102`, `04:99` "Cancelled / Lost" | No design (A2 §3 row 12); engine states kept. |
+| PLAN H rows H.12-H.15 wording, DL-45 row text | DL-45 carries an "Amended by DL-57" note; overlay (A-48) and card menu/click are Unspecified. |
+| Old-workflow phrases (Create videos, autopilot, sub-canvas, Style node) | Owned by S3; S5 added none. |
+
+### Open owner questions
+
+- Refine with Claude default and memory (Q6); "Use as input" (`16-studio.md` §8.1); card menu and card click (Q9); send key.
