@@ -140,3 +140,5 @@ From `python3 -I scripts/token-report.py --since <slice start>`; baseline in `do
 | S5-T20 | done | kine-builder | kine-reviewer | 60c29cf | 1 |
 | S5-T21 | done | kine-builder | kine-reviewer | f714a0b | 2 |
 | S6-T05 | done | kine-builder | kine-reviewer | 7632de8 | 1 |
+| S6-T06 | blocked: review failed 3 times | kine-builder | kine-reviewer | bfda329 | 3 |
+| S6-T11 | done | kine-builder | kine-reviewer | c27ea67 | 1 |
