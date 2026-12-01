@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogModelsResult } from '@kine/schema';
-import { optionLabel } from './Composer';
+import { fallbackToast, optionLabel } from './Composer';
 import { usableModels } from './useStudio';
 
 const manifest = (id: string, provider: string, modality: 'image' | 'video') =>
@@ -37,5 +37,18 @@ describe('optionLabel (H2)', () => {
   it('uses the option label, or on/off for a switch', () => {
     expect(optionLabel({ key: 'ar', type: 'enum', label: 'Ratio', default: '16:9', options: [{ value: '16:9', label: '16:9' }] }, '16:9')).toBe('16:9');
     expect(optionLabel({ key: 'audio', type: 'bool', label: 'Audio', default: true }, true)).toBe('Audio on');
+  });
+});
+
+describe('fallbackToast (H2, A-11)', () => {
+  const specs = [
+    { key: 'resolution', type: 'enum', label: 'Resolution', default: '720p', options: [{ value: '720p', label: '720p' }, { value: '1080p', label: '1080p' }] },
+  ] as unknown as Parameters<typeof fallbackToast>[0];
+  it('names the option and its new value when the old value is unsupported', () => {
+    expect(fallbackToast(specs, { resolution: '4k' })).toEqual({ title: 'Resolution 720p' });
+  });
+  it('is silent when the value is supported or was never set', () => {
+    expect(fallbackToast(specs, { resolution: '1080p' })).toBeNull();
+    expect(fallbackToast(specs, {})).toBeNull();
   });
 });

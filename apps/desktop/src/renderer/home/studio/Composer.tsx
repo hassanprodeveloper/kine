@@ -3,7 +3,8 @@
 import { Fragment, useRef, useState } from 'react';
 import type { OptionSpec } from '@kine/schema';
 import { Icon } from '../../shell/icons';
-import { groupByProvider, type OptionValues } from './logic';
+import { toast } from '../../ui/Toast';
+import { groupByProvider, reconcileOptions, type OptionValues } from './logic';
 import { useMenuKeys } from './menu-keys';
 import { RefsStrip } from './RefsStrip';
 import type { MediaType, RefTag, StudioModel, StudioRef } from './types';
@@ -44,6 +45,14 @@ export interface ComposerProps {
 export function optionLabel(spec: OptionSpec, v: unknown): string {
   if (spec.type === 'bool') return `${spec.label} ${v === true ? 'on' : 'off'}`;
   return spec.options?.find((o) => o.value === v)?.label ?? String(v ?? spec.default);
+}
+
+/** H2 (A-11): the toast for options a model change reset; the title names each option and its new value, from option labels only. Null when nothing changed. */
+export function fallbackToast(specs: readonly OptionSpec[], current: Readonly<Record<string, unknown>>): { title: string } | null {
+  const { values, changed } = reconcileOptions(specs, current);
+  if (changed.length === 0) return null;
+  const parts = specs.filter((s) => changed.includes(s.label)).map((s) => `${s.label} ${optionLabel(s, values[s.key])}`);
+  return { title: parts.join(', ') };
 }
 
 /** One option chip (H2): a switch toggles on click; a list opens a k-menu (G2 keys). */
@@ -151,6 +160,8 @@ export function Composer(p: ComposerProps) {
                         className={on ? 'k-menu__item k-menu__item--on' : 'k-menu__item'}
                         role="menuitem"
                         onClick={() => {
+                          const t = fallbackToast(m.specs ?? [], p.options ?? {});
+                          if (t !== null && m.id !== p.modelId) toast(t);
                           p.onModel(m.id);
                           setOpen(false);
                           chip.current?.focus();
