@@ -16,3 +16,4 @@ export * from "./llm/split-shots";
 export * from "./llm/sheet-write-prompt";
 export * from "./panel-crops";
 export * from "./preflight";
+export * from "./llm/scene-edit";
