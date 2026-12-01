@@ -1,6 +1,7 @@
 // `?fixture=<name>&source=live`: the live ProjectScreen on the store, fed by a stub port that answers from the seed.
 import { lazy, Suspense, useLayoutEffect, useState } from 'react';
 import { kineStore, rightPanelFor } from '../../store';
+import { setTickerClock } from '../../store/ticker';
 import { setOpeningViewport } from '../../canvas/live/flow';
 import { installMedia, watchTheme } from './media';
 import { LIVE_PROJECT_ID, LIVE_SEEDS } from './seed';
@@ -21,6 +22,8 @@ function install(name: string): boolean {
   w.kine = port;
   // Behavior specs read the recorded commands here.
   w.__kineFixtureCommands = port.commands;
+  // A fixed clock for the generating card's elapsed time (S4-T09); without one the ticker reads Date.now().
+  setTickerClock(seed.clock ?? null);
   const selection = seed.selection ?? null;
   // The seed's `ui` partial (the open approve confirmation) is applied after `selection` and `rightPanel` and cannot overwrite them.
   kineStore.setState((s) => ({

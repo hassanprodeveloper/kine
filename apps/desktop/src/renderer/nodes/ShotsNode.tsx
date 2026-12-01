@@ -139,7 +139,9 @@ const ShotCard = memo(function ShotCard({ cardId, lod }: { cardId: string; lod: 
   const folder = useEntity<ShotRow, string>('shots', shotId, (h) => h?.folder_name ?? 'Shot');
   const prompt = useEntity<ShotRow, string>('shots', shotId, (h) => h?.prompt_override ?? '');
   const duration = useEntity<ShotRow, number | undefined>('shots', shotId, (h) => h?.duration_sec);
-  return <GenerationCard cardId={cardId} shotId={folder} prompt={prompt} {...(duration === undefined ? {} : { durationSec: duration })} lod={lod} />;
+  // W24, W27: a card selected on the canvas (store selection `card`) draws the selected ring.
+  const canvasSelected = useKine((s) => s.ui.selection?.kind === 'card' && s.ui.selection.id === cardId);
+  return <GenerationCard cardId={cardId} shotId={folder} prompt={prompt} {...(duration === undefined ? {} : { durationSec: duration })} canvasSelected={canvasSelected} lod={lod} />;
 });
 
 type ShotsFlowNode = Node<{ id: string }>;

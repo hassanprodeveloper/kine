@@ -21,6 +21,8 @@ export interface LiveSeed {
   ui?: { approveSceneId?: string | null; sceneEditDraft?: { sceneId: string; text: string } | null };
   /** The `scene.edits` answers by scene id (S4-T06): the Edit with Claude exchanges as `scene.editWithClaude` stores them. */
   sceneEdits?: Record<string, SceneEditsResult>;
+  /** A fixed clock (ms) the ticker reads instead of `Date.now()`, so a generating card shows the reference's "0:42" (S4-T09). */
+  clock?: number;
 }
 
 const T = 1_700_000_000_000;
@@ -355,6 +357,8 @@ const pipelineSeed = (selection?: Selection, focus?: Focus, ui?: LiveSeed['ui'])
     sceneDetails: details,
     media,
     ...(edits !== undefined ? { sceneEdits: edits } : {}),
+    // The generating card's "0:42" (canvas-node-spec.html): 42 s after the attempt's `submitted_at` (= T).
+    clock: T + 42_000,
     ...(selection !== undefined ? { selection } : {}),
     ...(seedUi !== undefined ? { ui: seedUi } : {}),
   };
@@ -384,6 +388,18 @@ const NODE_SPEC_SHEETS: ReadonlyArray<SheetSpec & { at: { x: number; y: number }
   ...EMPTY_SHEETS.map((s, i) => ({ ...s, at: [{ x: 48, y: 1119 }, { x: 360, y: 1119 }, { x: 672, y: 1119 }][i]! })),
 ];
 
+/** The card id `shotRows` gives the SHOTS card flagged `selected` (S02 SH02), counting cards in SHOTS order. */
+function selectedShotCardId(): string {
+  let n = 0;
+  for (const node of SHOTS) {
+    for (const spec of node.cards) {
+      if (spec.selected === true) return ulid(1000 + n * 10 + 2);
+      n++;
+    }
+  }
+  throw new Error('live seed: no selected SHOTS card');
+}
+
 const nodeSpecSeed = (): LiveSeed => {
   const sheetNode = (i: number): string => ulid(20 + i);
   const subjectId = (i: number): string => ulid(30 + i);
@@ -399,7 +415,8 @@ const nodeSpecSeed = (): LiveSeed => {
 /** Seeds by fixture name; the scene seed puts the scene-review scene (S05) into the Scenes node and selects it. */
 export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'canvas-node-spec': nodeSpecSeed(),
-  'canvas-full-pipeline': pipelineSeed(),
+  // The reference selects SH02 of S02 (a ready card, `selected: true` in canvas-data.ts): its card id as `shotRows` numbers it.
+  'canvas-full-pipeline': pipelineSeed({ kind: 'card', id: selectedShotCardId() }),
   // The reference selects a shot in S02, so the inspector frame is open (its content comes in S4).
   'canvas-app-view': pipelineSeed({ kind: 'node', id: ulid(41) }),
   // The reference has the S05 panel open: a `scene` selection opens the right slot's scene panel (R1).

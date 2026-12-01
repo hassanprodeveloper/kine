@@ -38,7 +38,7 @@ vi.mock('../kine', () => ({
 
 const view = (over: Partial<CardView> = {}): CardView => ({
   projectId: 'p1', kind: 'shot_video', lookId: '', takeId: 't1', state: '', attemptId: 'a1', pauseReason: '', errorMessage: '', submittedAt: null,
-  assetId: '', posterId: '', takeCount: 1, selected: false, pct: null, takeKind: '', preparing: false, prevShot: '', waitingOn: '', avatars: '', ...over,
+  assetId: '', posterId: '', takeCount: 1, selected: false, approved: false, pct: null, takeKind: '', preparing: false, prevShot: '', waitingOn: '', avatars: '', ...over,
 });
 
 beforeEach(() => {
@@ -306,6 +306,16 @@ describe('the live card renders VideoCard with the design props of its state (S2
       expect(entry.poster !== undefined).toBe(c.poster);
     });
   }
+
+  it('an approved take (selected, approved_at) is the design\'s Approved card; a merely selected one stays Ready (S4-T09, W24)', () => {
+    const approvedEvents = [...rowsFor('ready', { asset: true, takeCount: 2 }), ev('card.upserted', 'c1', { selected_take_id: 't1' }), ev('take.upserted', 't1', { approved_at: 1 })];
+    const v = liveView(approvedEvents);
+    expect(v.approved).toBe(true);
+    expect(videoCardProps(v, ctxFor({ shotId: 'SH02' }))).toMatchObject({ state: 'approved' });
+    const selectedOnly = liveView([...rowsFor('ready', { asset: true }), ev('card.upserted', 'c1', { selected_take_id: 't1' })]);
+    expect(selectedOnly.approved).toBe(false);
+    expect(videoCardProps(selectedOnly, ctxFor())).toMatchObject({ state: 'ready' });
+  });
 
   it('the generating card shows the elapsed clock as the design writes it, from the fixed clock', () => {
     const entry = entryOf('Generating');

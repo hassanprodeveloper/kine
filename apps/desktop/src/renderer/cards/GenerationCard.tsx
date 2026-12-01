@@ -38,6 +38,8 @@ export interface CardView {
   posterId: string;
   takeCount: number;
   selected: boolean;
+  /** W24: the selected take is approved (`take.approved_at`), so the card is Approved, not Ready. */
+  approved: boolean;
   /** Download percent (volatile `download.progress`), only while downloading; null when unknown. */
   pct: number | null;
   /** Kind of the current take (`draft`, `final`, `standard`); '' without a take. */
@@ -162,6 +164,7 @@ export function selectCardView(s: KineState, cardId: string): CardView {
     posterId: posterAssetId(s.entities['assets'], assetId),
     takeCount: (card?.['take_count'] as number | undefined) ?? 0,
     selected: takeId !== '' && card?.['selected_take_id'] === takeId,
+    approved: takeId !== '' && card?.['selected_take_id'] === takeId && typeof take?.['approved_at'] === 'number',
     pct,
     takeKind: typeof take?.['kind'] === 'string' ? take['kind'] : '',
     preparing: takeId === '' && typeof card?.['node_id'] === 'string' && (s.entities['nodes']?.[card['node_id']] as Entity | undefined)?.['state'] === 'preparing',
@@ -259,10 +262,10 @@ export const takesLabel = (n: number): string => `${n} ${n === 1 ? 'take' : 'tak
 /** States whose poster carries the duration and take-count pills (canvas-node-spec.html). */
 const WITH_PILLS: ReadonlySet<string> = new Set(['generating', 'downloading', 'ready', 'paused', 'failed']);
 /** The design shows the two-line prompt on these cards, and the quality label on these; the others show a message or none. */
-const SHOWS_PROMPT: ReadonlySet<string> = new Set(['empty', 'waiting', 'submitting', 'generating', 'downloading', 'ready']);
-const SHOWS_QUALITY: ReadonlySet<string> = new Set(['waiting', 'submitting', 'generating', 'downloading', 'ready', 'paused']);
+const SHOWS_PROMPT: ReadonlySet<string> = new Set(['empty', 'waiting', 'submitting', 'generating', 'downloading', 'ready', 'approved']);
+const SHOWS_QUALITY: ReadonlySet<string> = new Set(['waiting', 'submitting', 'generating', 'downloading', 'ready', 'approved', 'paused']);
 /** The cards whose poster well holds the take's image (canvas-node-spec.html). */
-const POSTER_STATES: ReadonlySet<string> = new Set(['ready', 'paused', 'failed']);
+const POSTER_STATES: ReadonlySet<string> = new Set(['ready', 'approved', 'paused', 'failed']);
 /** States with the progress bar under the poster; indeterminate while the total is unknown (ProgressBar.md). */
 const WITH_PROGRESS: ReadonlySet<string> = new Set(['submitting', 'generating', 'downloading']);
 const BADGE_TONE: Record<BadgeTone, string> = {
@@ -374,7 +377,7 @@ export function videoCardProps(v: CardView, o: VideoCardCtx): VideoCardProps | n
   if (base === null) return null;
   // W23, C11: a chained card with no take waits for the previous shot; Generate stays unavailable until it is approved.
   const chainWait = base === 'empty' && v.waitingOn !== '';
-  const state = chainWait ? 'waiting' : base;
+  const state = chainWait ? 'waiting' : base === 'ready' && v.approved ? 'approved' : base;
   const p: VideoCardProps = { state, shotId: o.shotId ?? '' };
   if (o.prompt !== undefined && SHOWS_PROMPT.has(state)) p.prompt = o.prompt;
   // The reference avatars of the shot's locked looks (W2); the preparing card draws none (canvas-node-spec.html).

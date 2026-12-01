@@ -48,7 +48,7 @@ test('W24 live-seeded: the Shots strips show the seeded cards in the states thei
   await expect(strips.nth(1).locator('.k-vcard')).toHaveCount(5);
   await expect(strips.nth(2).locator('.k-vcard')).toHaveCount(3);
   expect(await states(2)).toEqual(['k-vcard--preparing', 'k-vcard--preparing', 'k-vcard--preparing']);
-  expect(await states(1)).toEqual(['k-vcard--ready', 'k-vcard--ready', 'k-vcard--generating', 'k-vcard--waiting', 'k-vcard--empty']);
+  expect(await states(1)).toEqual(['k-vcard--approved', 'k-vcard--ready', 'k-vcard--generating', 'k-vcard--waiting', 'k-vcard--empty']);
   await expect(strips.nth(1).locator('.k-vcard--waiting .k-poster')).toContainText('After SH03 is approved');
   await expect(strips.nth(1).locator('.k-vcard--empty').getByRole('button', { name: 'Generate' })).toBeVisible();
   await expect(strips.nth(1).locator('.k-vcard--generating [data-testid="card-elapsed"]')).toHaveText(/^\d+:\d{2}$/);

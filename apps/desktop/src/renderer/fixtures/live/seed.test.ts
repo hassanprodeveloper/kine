@@ -9,6 +9,7 @@ import { parseSnapshot, seedFromSnapshot } from '../../store/project-stream';
 import { rightPanelFor } from '../../store';
 import { selectShotsSummary, shotsCardKey } from '../../nodes/ShotsNode';
 import { mediaUrl, selectCardView, setMediaResolver } from '../../cards/GenerationCard';
+import { clockLabel } from '../../cards/badge';
 import { SHOTS, POSTER, POSTER_SHADE } from '../canvas-data';
 import { mediaUrls } from './media';
 import { LIVE_PROJECT_ID, LIVE_SEEDS } from './seed';
@@ -84,7 +85,7 @@ describe('scene-review seed (S2-T11a)', () => {
   });
 
   it('the other seeds open no scene panel', () => {
-    expect(LIVE_SEEDS['canvas-full-pipeline']!.selection).toBeUndefined();
+    expect(LIVE_SEEDS['canvas-full-pipeline']!.selection?.kind).toBe('card'); // SH02 of S02 (S4-T09): a card opens the inspector
     expect(LIVE_SEEDS['canvas-app-view']!.selection?.kind).toBe('node');
   });
 });
@@ -314,5 +315,33 @@ describe('shot looks seed (S4-T07, A-35)', () => {
     }
     expect(drawn.some((d) => d.view.avatars === 'A|M|F')).toBe(true);
     expect(drawn.every((d) => d.spec.avatars !== undefined || d.view.avatars === '')).toBe(true);
+  });
+});
+
+describe('approved cards, selection and clock (S4-T09)', () => {
+  const seed = LIVE_SEEDS['canvas-full-pipeline']!;
+  const entities = seedFromSnapshot(parseSnapshot(seed.snapshot));
+  const state = { entities, ui: { projectId: LIVE_PROJECT_ID } } as unknown as Parameters<typeof selectCardView>[0];
+
+  it('every approved SHOTS card has an approved, selected take with a poster; the footers count them', () => {
+    const specs = SHOTS.flatMap((n) => n.cards);
+    seed.snapshot.cards.forEach((c, i) => {
+      const view = selectCardView(state, c.id);
+      expect(view.approved).toBe(specs[i]!.state === 'approved');
+      if (specs[i]!.state === 'approved') expect(view.assetId).not.toBe('');
+    });
+    const nodes = seed.snapshot.nodes.filter((n) => n.type === 'shots');
+    const summaries = nodes.map((n) => selectShotsSummary(entities ? ({ entities } as Parameters<typeof selectShotsSummary>[0]) : ({} as never), n.id, shotsCardKey({ entities } as Parameters<typeof shotsCardKey>[0], n.id)).summary);
+    expect(summaries[0]).toBe('5 of 5 approved');
+  });
+
+  it('S02 SH02 is the selected card and the fixed clock is 42 s after the generating attempt was submitted', () => {
+    expect(seed.selection?.kind).toBe('card');
+    const card = seed.snapshot.cards.find((c) => c.id === seed.selection!.id)!;
+    const shot = seed.snapshot.shots.find((s) => s.id === card.shot_id)!;
+    expect(shot.folder_name).toBe('SH02');
+    const generating = seed.snapshot.attempts.find((a) => a.state === 'generating')!;
+    expect(seed.clock! - generating.submitted_at!).toBe(42_000);
+    expect(clockLabel(seed.clock! - generating.submitted_at!)).toBe('0:42');
   });
 });
