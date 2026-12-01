@@ -536,6 +536,8 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
         const generic = failure === undefined || GENERIC_CODES.has(failure.code);
         const cause = !generic ? 'error' : timedOut ? 'timeout' : flight.controller.signal.aborted ? 'abort' : 'error';
         const t = classify(failure ?? kineError('internal', 'no result').kine, cause, finishedAt);
+        // The node reason is deliberately generic; keep the real error visible for diagnosis.
+        console.error(`[kine] llm run ${runId} ended ${t.run} (${cause}): ${JSON.stringify(failure ?? 'no result')}`);
         closeRow(t.run, { error: t.error });
         finishNode(t);
         return { ok: false, outcome: t.outcome, error: t.error, runId };

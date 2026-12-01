@@ -200,7 +200,7 @@ export function ScenesNodeView(p: ScenesNodeViewProps) {
           {working ? <div className="k-node__line">Extracting scenes from the script…</div> : null}
           {failed ? (
             <div role="alert" className="k-node__line">
-              {p.state === 'interrupted' ? `Interrupted: ${p.stateReason ?? 'work stopped'}` : (p.stateReason ?? 'Failed')}
+              {p.state === 'interrupted' ? (p.stateReason?.startsWith('Interrupted') ? p.stateReason : `Interrupted: ${p.stateReason ?? 'work stopped'}`) : (p.stateReason ?? 'Failed')}
             </div>
           ) : null}
           {p.error !== null ? (
@@ -241,7 +241,10 @@ export default function ScenesNode({ data, selected }: NodeProps<ScenesFlowNode>
   const lod = useLowDetail();
   const projectId = useKine((s) => s.ui.projectId);
   const state = useEntity<{ state?: string }, string | undefined>('nodes', id, (n) => n?.state);
-  const stateReason = useEntity<{ state_reason?: string | null }, string | null | undefined>('nodes', id, (n) => n?.state_reason);
+  const stateReason = useEntity<{ state_reason?: { message?: string } | string | null }, string | null | undefined>('nodes', id, (n) => {
+    const r = n?.state_reason;
+    return typeof r === 'string' || r == null ? r : (r.message ?? null);
+  });
   const approval = useEntity<{ approval?: string }, string | undefined>('nodes', id, (n) => n?.approval);
   const entities = useKine((s) => s.entities['scenes']);
   const shots = useKine((s) => s.entities['shots']);
