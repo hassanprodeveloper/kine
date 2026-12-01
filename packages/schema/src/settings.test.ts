@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { AppSettingsSchema, AppSettingsSchemas, ClaudeCliSettingsSchema } from "./settings";
 
 describe("AppSettings", () => {
+  it("models.disabled defaults to [] when the row is absent", () => {
+    expect(AppSettingsSchemas["models.disabled"].parse(undefined)).toEqual([]);
+  });
   it("applies defaults for an empty object", () => {
     const s = AppSettingsSchema.parse({});
     expect(s["llm.default"]).toBe("claude-cli");
@@ -25,9 +28,4 @@ describe("AppSettings", () => {
     expect(() => AppSettingsSchemas["llm.default"].parse("other")).toThrow();
     expect(() => AppSettingsSchemas["tracker.latencyEwma"].parse({ a: "x" })).toThrow();
   });
-});
-
-import { it as itModels, expect as expectModels } from "vitest";
-itModels("models.disabled defaults to [] when the row is absent", () => {
-  expectModels(AppSettingsSchemas["models.disabled"].parse(undefined)).toEqual([]);
 });

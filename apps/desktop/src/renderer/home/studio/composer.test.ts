@@ -33,6 +33,20 @@ describe('usableModels (H3)', () => {
   });
 });
 
+describe('usableModels (PV2)', () => {
+  it('omits a model switched off even when its provider key is valid', () => {
+    const c = {
+      models: [manifest('a', 'byteplus', 'video'), manifest('b', 'byteplus', 'video')],
+      availability: [
+        { modelId: 'a', provider: 'byteplus', available: true },
+        { modelId: 'b', provider: 'byteplus', available: false },
+      ],
+      optionSpecs: { a: [], b: [] },
+    } as unknown as CatalogModelsResult;
+    expect(usableModels(c).map((m) => m.id)).toEqual(['a']);
+  });
+});
+
 describe('optionLabel (H2)', () => {
   it('uses the option label, or on/off for a switch', () => {
     expect(optionLabel({ key: 'ar', type: 'enum', label: 'Ratio', default: '16:9', options: [{ value: '16:9', label: '16:9' }] }, '16:9')).toBe('16:9');

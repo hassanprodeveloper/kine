@@ -4,11 +4,11 @@ import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { applyFrame, createKineStore } from '../store';
 import { IdentityBadge } from './IdentityBadge';
-import { LookLockPayloadSchema } from '@kine/schema';
+import { LookLockPayloadSchema, type CatalogModelsResult } from '@kine/schema';
 import { LockDialogView, lockPayload, REAL_PERSON_NOTICE, showRegisterToggle } from './LockDialog';
 import { AddVariantMenu } from './AddVariantMenu';
 import { defaultLookName, LookListView, unlockPayload } from './LookList';
-import { GenerateSheetPanelView } from './GenerateSheetPanel';
+import { GenerateSheetPanelView, pickSheetModel } from './GenerateSheetPanel';
 import { diffSubject, missingKeys, SubjectFieldsForm, toFieldsDraft, type StoredFields } from './SubjectFieldsForm';
 import { lookIdsKey, readyTakes, scenesUsingSubject, registrationAvailable, selectLookView, sheetCardId, sheetCardState, sheetStatus, subjectIdForNode } from './select';
 
@@ -227,5 +227,22 @@ describe('store selectors', () => {
     expect(registrationAvailable(withProviders([{ provider: 'byteplus', kind: 'access_key', status: 'untested' }]))).toBe(false);
     expect(registrationAvailable(withProviders([{ provider: 'byteplus', kind: 'api_key', status: 'valid' }]))).toBe(false);
     expect(registrationAvailable(withProviders([{ provider: 'byteplus', kind: 'access_key', status: 'valid' }]))).toBe(true);
+  });
+});
+
+describe('sheet panel model pick (PV2)', () => {
+  const m = (id: string) => ({ id, modality: 'image', displayName: id }) as unknown as CatalogModelsResult['models'][number];
+  const cat = (a: boolean, b: boolean) =>
+    ({
+      models: [m('a'), m('b')],
+      availability: [
+        { modelId: 'a', provider: 'p', available: a },
+        { modelId: 'b', provider: 'p', available: b },
+      ],
+    }) as unknown as CatalogModelsResult;
+  it('omits a model that is switched off or unavailable', () => {
+    expect(pickSheetModel(cat(true, true))?.id).toBe('a');
+    expect(pickSheetModel(cat(false, true))?.id).toBe('b');
+    expect(pickSheetModel(cat(false, false))).toBeUndefined();
   });
 });

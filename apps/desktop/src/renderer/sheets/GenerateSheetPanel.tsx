@@ -4,6 +4,7 @@
 // description's `k-input` type (A-9) and the same button sends `sheet.generate` for a new named variant (A-32).
 // Shown in the shared dialog shell so G1 holds: focus moves in, Tab stays inside, Esc closes, focus returns to the opener.
 import { useEffect, useState } from 'react';
+import type { CatalogModelsResult } from '@kine/schema';
 import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
 import { Badge, Input, TextArea } from '../ui';
@@ -39,6 +40,12 @@ export interface GenerateSheetPanelViewProps {
   onPrompt(v: string): void;
   onCancel(): void;
   onGenerate(): void;
+}
+
+/** The first available image model; a model switched off (PV2) or without a valid key is never picked (A-32). */
+export function pickSheetModel(r: CatalogModelsResult) {
+  const usable = new Set(r.availability.filter((a) => a.available).map((a) => a.modelId));
+  return r.models.find((m) => m.modality === 'image' && usable.has(m.id));
 }
 
 export function GenerateSheetPanelView(p: GenerateSheetPanelViewProps) {
@@ -158,9 +165,7 @@ export function GenerateSheetPanel({ projectId, subjectId, subjectName, kind, de
       .query('catalog.models', {}, 'app')
       .then((r) => {
         if (!live) return;
-        const usable = new Set(r.availability.filter((a) => a.available).map((a) => a.modelId));
-        const images = r.models.filter((m) => m.modality === 'image');
-        const pick = images.find((m) => usable.has(m.id)) ?? images[0];
+        const pick = pickSheetModel(r);
         if (pick !== undefined) {
           setModelId(pick.id);
           setModelName(pick.displayName);
