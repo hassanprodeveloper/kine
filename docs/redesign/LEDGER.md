@@ -164,3 +164,4 @@ From `python3 -I scripts/token-report.py --since <slice start>`; baseline in `do
 | S6-T27 | done | kine-builder | kine-reviewer | 2d91ecb | 1 |
 | S6-T28 | done | kine-builder | kine-reviewer | 6a55a99 | 1 |
 | S6-T29 | done | kine-builder | kine-reviewer | 475cf5d | 1 |
+| S4-T21 | done | kine-builder | kine-reviewer | c1bc9b1 | 1 |
