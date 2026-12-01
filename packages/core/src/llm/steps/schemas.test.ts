@@ -1,6 +1,5 @@
 // DL-67: every step schema is draft-07 and stays inside the keyword subset the claude CLI / Anthropic API accept.
 import { describe, expect, it } from 'vitest';
-import { buildArgs } from '../backends/claude-cli/args';
 import { outputJsonSchema } from './define';
 import { discoverSteps } from './registry';
 
@@ -23,15 +22,12 @@ describe('step output schemas (DL-67)', () => {
   const steps = discoverSteps().list();
   it('discovers steps', () => expect(steps.length).toBeGreaterThan(0));
   for (const step of steps) {
-    it(`${step.id}: draft-07, no root $schema sent to the CLI, no unsupported keyword`, () => {
+    it(`${step.id}: draft-07, no unsupported keyword (the CLI-side $schema drop is tested in backends/claude-cli/args.test.ts)`, () => {
       const schema = outputJsonSchema(step);
       expect(schema.$schema).toBe('http://json-schema.org/draft-07/schema#');
       const found = new Set<string>();
       keys(schema, found);
       expect(FORBIDDEN.filter((k) => found.has(k))).toEqual([]);
-      const req = { outputSchema: schema, attachments: [], sessionId: 's' } as never;
-      const a = buildArgs({ req, settings: { model: '', effort: '', inheritUserConfig: false }, systemFile: '/t/s.md' });
-      expect(JSON.parse(a[a.indexOf('--json-schema') + 1]!)).not.toHaveProperty('$schema');
     });
   }
 });
