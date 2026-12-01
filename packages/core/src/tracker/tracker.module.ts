@@ -66,6 +66,8 @@ export interface TrackerStats {
   lastError: string | undefined;
   polling: number;
   slotsInUse(slotKey: string): number;
+  /** Why the tracker is paused (`offline`, H15), null while running. */
+  pauseReason: 'offline' | null;
 }
 
 export interface Tracker {
@@ -87,7 +89,7 @@ export interface Tracker {
   /** Puts a `generating` attempt (e.g. one just matched by `attempt.confirmUnknown`) on the wheel, due now, holding its slot. */
   track(projectId: string, attemptId: string): boolean;
   /** Offline / provider paused (07 §3): the wheel and the queue make no calls. */
-  pause(): void;
+  pause(reason?: 'offline'): void;
   resume(): void;
   stats(): TrackerStats;
   stop(): void;
@@ -195,6 +197,7 @@ export function createTracker(deps: TrackerDeps): Tracker {
     schedulePump();
   };
   let paused = false;
+  let pauseReason: 'offline' | null = null;
   let pumpQueued = false;
   let pumpTimer: unknown;
   let pumpTimerArmed = false;
@@ -658,14 +661,16 @@ export function createTracker(deps: TrackerDeps): Tracker {
       const pt = projects.get(projectId);
       return pt !== undefined && track(pt, attemptId);
     },
-    pause() {
+    pause(reason = 'offline') {
       paused = true;
+      pauseReason = reason;
       poller.pause();
       if (pumpTimerArmed) deps.timers.clearTimeout(pumpTimer);
       pumpTimerArmed = false;
     },
     resume() {
       paused = false;
+      pauseReason = null;
       poller.resume();
       schedulePump();
     },
@@ -675,6 +680,7 @@ export function createTracker(deps: TrackerDeps): Tracker {
       lastError: diag.last,
       polling: poller.size(),
       slotsInUse: (k) => limiter.inUse(k),
+      pauseReason,
     }),
     stop() {
       for (const id of [...projects.keys()]) detach(id);

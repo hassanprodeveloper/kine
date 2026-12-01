@@ -119,6 +119,17 @@ describe('Tracker.hold', () => {
   });
 });
 
+describe('Tracker.pause (H15)', () => {
+  it('reports the offline reason while paused and clears it on resume', async () => {
+    const r = await rig();
+    expect(r.tracker.stats().pauseReason).toBeNull();
+    r.tracker.pause('offline');
+    expect(r.tracker.stats().pauseReason).toBe('offline');
+    r.tracker.resume();
+    expect(r.tracker.stats().pauseReason).toBeNull();
+  });
+});
+
 describe('Tracker.track', () => {
   it('puts a generating job on the wheel and holds its slot; a second call is a no-op', async () => {
     const r = await rig();

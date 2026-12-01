@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { liveStatusItems } from './live-status';
+import { pickBanner, type BannerSpec } from './Banner';
+import { liveStatusItems, offlineBanner } from './live-status';
 import { projectMeta } from './Sidebar';
 
 describe('status bar items (StatusBar.md)', () => {
@@ -35,5 +36,23 @@ describe('project row meta (reference/home-a-history.html)', () => {
     expect(projectMeta({ approved: 0, total: 0 })).toBe('0%');
     expect(projectMeta({ approved: 34, total: 100 })).toBe('34%');
     expect(projectMeta({ approved: 5, total: 5 })).toBe('Done');
+  });
+});
+
+describe('offline banner (H15, G4)', () => {
+  const off = { device: 'offline' as const, targets: {}, paused: 4 };
+  it('shows the 09 §3 copy with the paused count while offline or recovering, nothing when online or unknown', () => {
+    expect(offlineBanner(off)).toMatchObject({ id: 'offline', tone: 'warning', text: "You're offline. Generations will resume when you're back online. · 4 paused" });
+    expect(offlineBanner({ ...off, device: 'recovering', paused: 0 })?.text).toBe("You're offline. Generations will resume when you're back online.");
+    expect(offlineBanner({ ...off, device: 'online' })).toBeNull();
+    expect(offlineBanner(null)).toBeNull();
+  });
+
+  it('G4: one banner at a time; offline beats a provider banner, disk full beats offline', () => {
+    const provider: BannerSpec = { id: 'provider', priority: 3, tone: 'warning', icon: 'wifioff', text: 'Kling is unreachable.' };
+    const disk: BannerSpec = { id: 'disk', priority: 1, tone: 'danger', icon: 'wifioff', text: 'Disk almost full' };
+    expect(pickBanner([provider, offlineBanner(off)])?.id).toBe('offline');
+    expect(pickBanner([offlineBanner(off), disk, provider])?.id).toBe('disk');
+    expect(pickBanner([provider, offlineBanner({ ...off, device: 'online' })])?.id).toBe('provider');
   });
 });
