@@ -8,8 +8,13 @@ import { getKine } from '../kine';
 import { focusNode } from '../canvas/live/focus';
 import { kineStore, select, setApproveScene, setSceneEditDraft, useKine } from '../store';
 import { previewRuns } from '../nodes/script/preview';
+import { SkillPicker } from '../skills/SkillPicker';
+import type { SkillScope } from '../skills/useSkillSelection';
 import { ApproveSceneDialog } from './design/ApproveSceneDialog';
 import { ScenePanel, type SceneAsset, type SceneEditExchange, type SceneTextRun } from './design/ScenePanel';
+
+/** Where a scene's skill selections live (11 §5, Q21): target = the scene id, step `scene.splitShots` or `scene.edit`. */
+export const sceneSkillScope = (projectId: string, sceneId: string, stepId: 'scene.splitShots' | 'scene.edit'): SkillScope => ({ projectId, targetId: sceneId, stepId });
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 
@@ -285,6 +290,8 @@ export function ScenePanelBody({ detail, projectId }: { detail: SceneDetailResul
         // A refusal is not shown here: the button is enabled only after approval, and no source draws an error line (Unspecified).
         onGenerateVideos={() => void generate().catch(() => undefined)}
         onClose={() => select(null)}
+        shotsSkill={<SkillPicker label="Shots skill" scope={sceneSkillScope(projectId, detail.id, 'scene.splitShots')} />}
+        editSkill={<SkillPicker label="Skills" scope={sceneSkillScope(projectId, detail.id, 'scene.edit')} />}
       />
       {confirming ? <ApproveSceneDialog heading={heading} onCancel={flow.cancel} onConfirm={() => void flow.confirm()} /> : null}
     </>

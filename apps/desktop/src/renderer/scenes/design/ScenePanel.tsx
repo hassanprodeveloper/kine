@@ -57,6 +57,10 @@ export interface ScenePanelProps {
   onApprove(): void;
   onGenerateVideos(): void;
   onClose(): void;
+  /** Q21: the Shots skill picker beside Generate videos (approved scene). */
+  shotsSkill?: ReactNode;
+  /** Q21: the Skills picker in the Edit with Claude section, left of Send. */
+  editSkill?: ReactNode;
 }
 
 function AssetRow({ asset }: { asset: SceneAsset }) {
@@ -100,7 +104,7 @@ function AssetList({ assets }: { assets: readonly SceneAsset[] }) {
   );
 }
 
-function EditWithClaude(p: Pick<ScenePanelProps, 'exchanges' | 'draft' | 'onDraftChange' | 'onSend' | 'onUndo'>) {
+function EditWithClaude(p: Pick<ScenePanelProps, 'exchanges' | 'draft' | 'onDraftChange' | 'onSend' | 'onUndo' | 'editSkill'>) {
   return (
     <div className="k-section" style={{ gap: 12 }} data-scene="edit">
       <div className="k-overline">Edit with Claude</div>
@@ -144,7 +148,8 @@ function EditWithClaude(p: Pick<ScenePanelProps, 'exchanges' | 'draft' | 'onDraf
         <span className="k-node__sub" style={{ whiteSpace: 'normal', flex: 1 }}>
           Claude can edit the text, characters, looks and location of this scene only.
         </span>
-        <button type="button" className="k-btn k-btn--primary k-btn--sm" onClick={p.onSend}>
+        {p.editSkill}
+        <button type="button" className="k-btn k-btn--primary k-btn--sm" style={p.editSkill === undefined ? undefined : { marginLeft: 8 }} onClick={p.onSend}>
           <Icon name="arrowup" size={15} />
           Send
         </button>
@@ -225,16 +230,19 @@ export function ScenePanel(p: ScenePanelProps) {
             </div>
           </div>
         ) : p.withEdit === false ? null : (
-          <EditWithClaude exchanges={p.exchanges} draft={p.draft} onDraftChange={p.onDraftChange} onSend={p.onSend} onUndo={p.onUndo} />
+          <EditWithClaude exchanges={p.exchanges} draft={p.draft} onDraftChange={p.onDraftChange} onSend={p.onSend} onUndo={p.onUndo} editSkill={p.editSkill} />
         )}
       </div>
       <div style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--border)' }}>
         {p.approved ? (
           <>
-            <button type="button" className="k-btn k-btn--primary" style={{ width: '100%' }} onClick={p.onGenerateVideos}>
-              <Icon name="film" size={15} />
-              Generate videos
-            </button>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {p.shotsSkill}
+              <button type="button" className="k-btn k-btn--primary" style={{ flex: 1 }} onClick={p.onGenerateVideos}>
+                <Icon name="film" size={15} />
+                Generate videos
+              </button>
+            </div>
             <div className="k-node__sub" style={{ textAlign: 'center', whiteSpace: 'normal' }}>
               Opens this scene&apos;s Shots node. Nothing is generated until you press Generate on a video card.
             </div>
