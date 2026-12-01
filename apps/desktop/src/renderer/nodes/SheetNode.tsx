@@ -70,7 +70,7 @@ function SheetBody({ nodeId, subjectId, selected }: { nodeId: string; subjectId:
             <button
               className="k-btn k-btn--primary k-btn--sm"
               type="button"
-              onClick={() => void getKine().command('node.retry', { id: nodeId }, `project:${projectId}`)}
+              onClick={() => void getKine().command('node.retry', { id: nodeId }, `project:${projectId ?? ''}`)}
             >
               Retry
             </button>

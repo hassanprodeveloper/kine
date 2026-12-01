@@ -31,6 +31,21 @@ const base: ScriptNodeViewProps = {
 };
 const html = (over: Partial<ScriptNodeViewProps>) => renderToStaticMarkup(<ScriptNodeView {...base} {...over} />);
 
+describe('ScriptNode view Retry (C6, W4)', () => {
+  const view = (state: string, onRetry?: () => void): string =>
+    renderToStaticMarkup(
+      <ScriptNodeView state={state} approval={undefined} versions={[]} selectedId={null} mode="view" draft="" busy={false} error={null} onSelect={vi.fn()} onMode={vi.fn()} onDraft={vi.fn()} onSave={vi.fn()} onApprove={vi.fn()} {...(onRetry === undefined ? {} : { onRetry })} />,
+    );
+  it('failed and interrupted show the frame and Retry in the footer; ready shows none', () => {
+    for (const frame of ['failed', 'interrupted']) {
+      const out = view(frame, vi.fn());
+      expect(out).toContain(`k-node--${frame}`);
+      expect(out).toMatch(/k-node__foot[\s\S]*Retry/);
+    }
+    expect(view('ready', vi.fn())).not.toContain('Retry');
+  });
+});
+
 describe('ScriptNode view', () => {
   it('empty (ready, no version): paste field, no approval controls (Q-1-93)', () => {
     const out = html({});

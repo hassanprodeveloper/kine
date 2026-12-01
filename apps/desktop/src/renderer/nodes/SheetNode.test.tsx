@@ -71,4 +71,26 @@ describe('SheetNode', () => {
     expect(html('canvas-full-pipeline', deck)).toContain('Used in 3 scenes');
     expect(html('canvas-full-pipeline', 0)).not.toContain('Used in');
   });
+
+  it('a failed or interrupted node shows its frame and Retry in the footer; a ready one none (C6, W4)', () => {
+    const sheetNode = LIVE_SEEDS['canvas-node-spec']!.snapshot.nodes.filter((n) => n.type === 'sheet')[0]!;
+    const withState = (state: string): string => {
+      const out = html('canvas-node-spec', 0);
+      void out;
+      const patch = (st: ReturnType<typeof kineStore.getState>) => ({ entities: { ...st.entities, nodes: { ...st.entities['nodes'], [sheetNode.id]: { ...(st.entities['nodes']?.[sheetNode.id] as object), state } } } });
+      kineStore.setState(patch);
+      Object.assign(kineStore.getInitialState(), patch(kineStore.getInitialState()));
+      return renderToStaticMarkup(
+        <ReactFlowProvider>
+          <SheetNode {...({ data: { id: sheetNode.id }, selected: false } as unknown as NodeProps)} />
+        </ReactFlowProvider>,
+      );
+    };
+    for (const frame of ['failed', 'interrupted']) {
+      const out = withState(frame);
+      expect(out).toContain(`k-node--${frame}`);
+      expect(out).toMatch(/k-node__foot[\s\S]*Retry/);
+    }
+    expect(withState('ready')).not.toContain('Retry');
+  });
 });
