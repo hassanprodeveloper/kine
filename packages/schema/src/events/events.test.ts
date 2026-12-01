@@ -30,6 +30,7 @@ const samples: Record<string, unknown> = {
   "download.progress": { assetId: "a", bytesDone: 1, bytesTotal: 10 },
   "llm.progress": { runId: "r", phase: "thinking" },
   "export.progress": { exportId: "e", pct: 50 },
+  "studio.updated": { refineState: "done", refineNote: null, refinedPrompt: "p", deletedAt: null },
 };
 
 describe("event catalogue", () => {

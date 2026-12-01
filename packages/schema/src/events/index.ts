@@ -15,3 +15,4 @@ export * from "./app";
 export * from "./subject";
 export * from "./look";
 export * from "./identity";
+export * from "./studio";

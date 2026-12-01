@@ -17,3 +17,4 @@ export * from "./sheet";
 export * from "./style";
 export * from "./take";
 export * from "./shots";
+export * from "./studio";

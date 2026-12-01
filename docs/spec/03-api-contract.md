@@ -107,7 +107,7 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 | `context` | `filmContext.update`, `lesson.approve`, `lesson.dismiss` |
 | `canvas` | `node.update {id, x, y}` (debounced 300 ms, undoable), `node.retry {id}` (04 §1 `failed`/`interrupted` → `working`: re-runs the node's work via a per-type starter, Q-1-111) |
 | `history` | `undo`, `redo` (canvas + prompt edits; engine-side stacks per project session) |
-| `studio` (Phase 3, DL-40…46) | `studio.generate`, `studio.preflight`, `studio.attach`, `studio.favorite`, `studio.rerun`, `studio.delete`, `studio.download`; queries `studio.history`, `studio.item`, `studio.models`. Payloads: [16 §8](16-studio.md#8-api-additions-03). Studio stream = `project:<studioLibraryId>` |
+| `studio` (Phase 3, DL-40…46) | `studio.generate`, `studio.preflight`, `studio.attach`, `studio.favorite`, `studio.rerun`, `studio.delete`, `studio.download` (contracts built: generate, attach, favorite, retry); queries `studio.history`, `studio.item`, `studio.models`. Payloads: [16 §8](16-studio.md#8-api-additions-03). Studio stream = `project:<studioLibraryId>` |
 
 ## 4. Queries
 
