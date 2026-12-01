@@ -261,3 +261,17 @@ Grep (2026-12-02, `docs/spec`, `docs/PRD.md`, `AGENTS.md`): "Open key settings",
 ### S6 close fixes (S6-T21, S6-T22)
 
 Commits read: `8fae599`, `39b8434` (`git diff 7672843..HEAD`). Both are code and test fixes: the key field label ("Kling key", one `htmlFor`/`id` pair in `ProvidersStep.tsx`), the O7 and O6 specs, and stale baselines. No spec or PRD statement describes the field's accessible name, so no doc statement changed. Grep of `docs/spec` and `docs/PRD.md` for "key key" returns nothing. The sections above stand; the deferred Skills lines and open owner questions are unchanged.
+
+### S6 closing sync (S6-T23..T29, Skills chain)
+
+Commits read: `b1ce39d`..`01ff6da`; inputs `A2-docs.md`, DL-68, `docs/redesign/tasks/S6.md`. The Skills spec lines the first S6 sync deferred are now in the specs: `11-skills.md` (rewritten), `03-api-contract.md:106,:133` (skill commands and queries), `08-llm-backends.md:212-226` (`--add-dir` VERIFIED FAIL under `--safe-mode`, fallback appends bodies, S6-T23), `13-ui.md` skill picker rows (`:80-81,:120`).
+
+| Doc | Was | Now |
+|---|---|---|
+| `13-ui.md:119` | "Skills: Selector with order + mode (Rewrite with Claude / Append raw), slice 7 (DL-20)" | points to the Skill picker row (DL-68); old selector marked superseded |
+
+Deliberately left: DL-60 text (historic, DL-68 supersedes it); `08` `prompt.rewriteWithSkills` and `script.write` rows (`:292`, `:364-368`), which describe steps not built (SK-1, `11-skills.md`); the handoff's "Used for" field (not built, DL-68).
+
+Grep (2026-12-02, `docs/spec`, `docs/PRD.md`, `AGENTS.md`): "Open key settings", "Create a project" and "three images" leave only removal notes and DL rows. Code not re-read beyond commit subjects.
+
+Open owner questions: Q22 (built-in skills), SK-1 (script-writing rewrite step), DL-59 provider list and DL-64 pause triggers still marked open defaults.
