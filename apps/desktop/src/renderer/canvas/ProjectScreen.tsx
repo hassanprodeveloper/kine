@@ -11,6 +11,7 @@ import { Icon } from '../shell/icons';
 import { liveStatusItems } from '../shell/live-status';
 import { Badge, Button, EmptyState } from '../ui';
 import { ScenePanelLive } from '../scenes/ScenePanelLive';
+import { InspectorLive } from './InspectorLive';
 import { RootCanvas } from './RootCanvas';
 
 // The detail overlay is lazy-loaded (13 §8); a shot's video card opens it through the store (Q-1-119).
@@ -69,7 +70,10 @@ export function OutlineAside() {
 
 /** The right slot: the inspector frame (`k-inspector`, 320 px) or the scene panel frame (`k-detail`, 420 px). Instant (M8). */
 export function RightSlot({ panel }: { panel: RightPanel }) {
-  if (panel === 'inspector') return <aside className="k-inspector" style={{ flex: 'none' }} aria-label="Inspector" />;
+  const selection = useKine((s) => s.ui.selection);
+  if (panel === 'inspector') {
+    return selection?.kind === 'card' ? <InspectorLive cardId={selection.id} /> : <aside className="k-inspector" style={{ flex: 'none' }} aria-label="Inspector" />;
+  }
   if (panel === 'scene') return <ScenePanelLive />;
   return null;
 }

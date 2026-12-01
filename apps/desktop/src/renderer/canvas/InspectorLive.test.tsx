@@ -1,0 +1,45 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import type { TakeDetailResult } from '@kine/schema';
+import type { KineState } from '../store';
+import { InspectorCardView, inspectorBadge, qualityLabel, selectInspectorCard } from './InspectorLive';
+
+const state = (entities: KineState['entities']): KineState => ({ entities, ui: { projectId: 'p' } }) as unknown as KineState;
+const entities = {
+  scenes: { sc1: { order_key: 'a' }, sc2: { order_key: 'b' } },
+  shots: { sh: { scene_id: 'sc2', folder_name: 'SH02', duration_sec: 10, model_id: 'seedance-2.5' } },
+  cards: { c1: { shot_id: 'sh', node_id: 'n', kind: 'shot_video', selected_take_id: 't2', current_take_id: 't2', take_count: 2 } },
+  takes: {
+    t1: { card_id: 'c1', number: 1, kind: 'draft', status: 'ready' },
+    t2: { card_id: 'c1', number: 2, kind: 'draft', status: 'ready', model_id: 'seedance-2.5', approved_at: null },
+  },
+  subjects: { s1: { name: 'Ali' }, s2: { name: 'Mara' } },
+  looks: { l1: { name: 'Jacket' }, l2: { name: 'Coat' } },
+  shotLooks: { a: { shot_id: 'sh', subject_id: 's2', look_id: 'l2' }, b: { shot_id: 'sh', subject_id: 's1', look_id: 'l1' } },
+};
+const detail = {
+  take: { modelId: 'seedance-2.5' },
+  request: { prompt: 'Close on Mara', durationSec: 10, settings: { resolution: '480p', ratio: '16:9', seed: 48213907 } },
+} as unknown as TakeDetailResult;
+
+describe('InspectorLive', () => {
+  it('reads title, takes and frozen looks from the store', () => {
+    const d = selectInspectorCard(state(entities), 'c1')!;
+    expect(d.title).toBe('S02 · SH02');
+    expect(d.takes).toEqual([{ id: 't1', number: 1, selected: false }, { id: 't2', number: 2, selected: true }]);
+    expect(d.references).toEqual(['Ali · Jacket', 'Mara · Coat']);
+    expect(selectInspectorCard(state(entities), 'nope')).toBeNull();
+  });
+  it('badge and quality words', () => {
+    expect(inspectorBadge({ state: 'ready', approved: true }).label).toBe('Approved');
+    expect(inspectorBadge({ state: 'generating', approved: false })).toMatchObject({ tone: 'brand', label: 'Generating' });
+    expect(qualityLabel('draft', { resolution: '480p', ratio: '16:9' })).toBe('Draft · 480p · 16:9');
+  });
+  it('renders the sections and gates the actions', () => {
+    const d = selectInspectorCard(state(entities), 'c1')!;
+    const html = renderToStaticMarkup(<InspectorCardView data={d} detail={detail} busy={false} error={null} onApprove={() => undefined} onFinalize={() => undefined} />);
+    for (const w of ['S02 · SH02', 'T1', 'T2', 'Re-roll', 'Compare', 'Close on Mara', 'Image1', 'Ali · Jacket', 'Draft · 480p · 16:9', '10 s', '48213907', 'Approve take', 'Finalize']) expect(html).toContain(w);
+    expect(html).toMatch(/Finalize/);
+    expect(html.match(/disabled=""/g)).toHaveLength(1); // approved=false: Finalize disabled, Approve enabled
+  });
+});
