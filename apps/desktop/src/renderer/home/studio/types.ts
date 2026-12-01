@@ -63,6 +63,8 @@ export interface GenItem {
   elapsed?: string;
   /** Poster for ready cards; supplied by the caller. */
   poster?: string;
+  /** Muted proxy URL for the hover player on ready video cards (H10). */
+  proxySrc?: string;
   /** Duration pill for ready video cards ("10 s"). */
   duration?: string;
   favorite?: boolean;

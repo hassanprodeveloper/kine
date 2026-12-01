@@ -52,6 +52,7 @@ export function toGenItem(row: HistoryRow, now: number): GenItem {
     favorite: row.favorite,
   };
   if (state === 'ready' && row.posterAssetId !== null) item.poster = `url("${mediaUrl(STUDIO_LIBRARY_ID, row.posterAssetId, 'poster')}") center / cover`;
+  if (state === 'ready' && row.modality === 'video' && row.outputAssetId !== null) item.proxySrc = mediaUrl(STUDIO_LIBRARY_ID, row.outputAssetId, 'proxy');
   return item;
 }
 

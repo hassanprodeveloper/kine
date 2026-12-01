@@ -1,6 +1,7 @@
 // History card, k-gen (GenerationCard.md; markup from reference/home-a-history.html and home-spec.html card states).
 // H11 star on ready cards, H13 failed, H14 unknown, H15 paused. Card click is Unspecified (behavior-and-motion.md §6).
 import { Icon, type IconKey } from '../../shell/icons';
+import { useHoverPlayer } from './useHoverPlayer';
 import type { GenItem, GenState } from './types';
 
 interface BadgeSpec {
@@ -46,6 +47,7 @@ export function GenCard({ item, onToggleFavorite, onRetry }: GenCardProps) {
   const caption = CAPTION[item.state];
   const note = NOTE[item.state];
   const fav = item.favorite === true;
+  const player = useHoverPlayer(item.id, item.state === 'ready' && item.type === 'video' && item.proxySrc !== undefined);
   const retry = (
     <div style={{ display: 'flex', gap: 6 }}>
       <button className="k-btn k-btn--outline k-btn--sm" onClick={() => onRetry?.(item.id)}>
@@ -56,7 +58,7 @@ export function GenCard({ item, onToggleFavorite, onRetry }: GenCardProps) {
   );
   return (
     <div className={item.state === 'failed' ? 'k-gen k-gen--failed' : 'k-gen'} data-state={item.state}>
-      <div className="k-gen__thumb">
+      <div className="k-gen__thumb" onMouseEnter={player.onEnter} onMouseMove={player.onEnter} onMouseLeave={player.onLeave}>
         <span className="k-gen__badge">
           <span className={`k-badge${badge.tone}`}>
             <Icon name={badge.icon} size={12} />
@@ -80,6 +82,10 @@ export function GenCard({ item, onToggleFavorite, onRetry }: GenCardProps) {
             <div style={{ position: 'absolute', inset: 0, background: item.poster }} />
             {/* Poster shade: the caller sets --poster-shade (reference literal, no token; kept in fixtures/ under guard G10). */}
             <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '34%', background: 'var(--poster-shade)' }} />
+            {player.playing ? (
+              // kine-allow: fills the thumb like the poster layer (same absolute inset pattern)
+              <video style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} src={item.proxySrc} muted loop autoPlay playsInline preload="none" />
+            ) : null}
             {item.type === 'video' ? (
               <>
                 <span className="k-play" style={{ position: 'relative' }}>
