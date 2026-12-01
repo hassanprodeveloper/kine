@@ -17,7 +17,8 @@ export interface BuildArgsInput {
 
 /** The CLI's validator has no draft 2020-12 meta-schema, so it rejects the `$schema` key zod emits; the rest is accepted. */
 function cliSchema(schema: Record<string, unknown>): Record<string, unknown> {
-  const { $schema: _omit, ...rest } = schema;
+  const rest = { ...schema };
+  delete rest.$schema;
   return rest;
 }
 
