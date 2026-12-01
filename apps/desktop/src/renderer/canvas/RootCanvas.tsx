@@ -12,6 +12,7 @@ import { useMovingFlag } from './live/moving';
 import { nodeTypes } from './nodeTypes';
 import { CanvasToolbar, type CanvasToolbarItem } from './design/CanvasToolbar';
 import { ZoomControl } from './design/ZoomControl';
+import { MinimapLive } from './MinimapLive';
 
 const FILL = { position: 'relative', width: '100%', height: '100%' } as const;
 const ALERT = {
@@ -136,6 +137,7 @@ function CanvasControls({ tool, onTool }: { tool: DragTool; onTool(t: DragTool):
   );
   return (
     <>
+      <MinimapLive />
       <CanvasToolbar
         items={TOOLBAR_ITEMS}
         activeId={tool}
