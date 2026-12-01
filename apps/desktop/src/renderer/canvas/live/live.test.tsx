@@ -14,6 +14,10 @@ describe('canvas flow props (C1, C4)', () => {
     expect(CANVAS_FLOW_PROPS).toMatchObject({ minZoom: 0.1, maxZoom: 4, fitView: true, fitViewOptions: { duration: 0 } });
   });
 
+  it('renders only the visible elements (C1, R10 performance budget)', () => {
+    expect(CANVAS_FLOW_PROPS.onlyRenderVisibleElements).toBe(true);
+  });
+
   it('a drag on the empty canvas selects (marquee) instead of panning', () => {
     expect(CANVAS_FLOW_PROPS).toMatchObject({ selectionOnDrag: true, panOnDrag: false, nodesConnectable: false });
   });
@@ -32,7 +36,7 @@ describe('canvas tools (S2-T19)', () => {
   it('the real app fits to content; only a fixture viewport overrides the opening view', () => {
     expect(openingViewProps()).toEqual({ fitView: true });
     setOpeningViewport({ x: 60, y: 80, zoom: 1 });
-    expect(openingViewProps()).toEqual({ fitView: false, defaultViewport: { x: 60, y: 80, zoom: 1 } });
+    expect(openingViewProps()).toEqual({ fitView: false, onlyRenderVisibleElements: false, defaultViewport: { x: 60, y: 80, zoom: 1 } });
     setOpeningViewport(null);
     expect(openingViewProps()).toEqual({ fitView: true });
   });

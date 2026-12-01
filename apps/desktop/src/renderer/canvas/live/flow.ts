@@ -19,6 +19,8 @@ export const CANVAS_FLOW_PROPS = {
   selectionOnDrag: true,
   panOnDrag: false,
   nodesConnectable: false,
+  // C1/R10: only the nodes and edges in the viewport mount, so 10 % zoom with every Shots strip stays cheap.
+  onlyRenderVisibleElements: true,
   edgesFocusable: false,
   proOptions: { hideAttribution: true },
 } as const;
@@ -47,6 +49,11 @@ export function setOpeningViewport(v: { x: number; y: number; zoom: number } | n
   openingViewport = v;
 }
 /** The opening-view props: the fixture viewport when set, else the fit-to-content open of `CANVAS_FLOW_PROPS`. */
-export function openingViewProps(): { fitView: boolean } | { fitView: false; defaultViewport: { x: number; y: number; zoom: number } } {
-  return openingViewport === null ? { fitView: true } : { fitView: false, defaultViewport: openingViewport };
+export function openingViewProps():
+  | { fitView: boolean }
+  | { fitView: false; onlyRenderVisibleElements: false; defaultViewport: { x: number; y: number; zoom: number } } {
+  // The fixture artboards are wider than the browser window and are compared whole, so they mount every node.
+  return openingViewport === null
+    ? { fitView: true }
+    : { fitView: false, onlyRenderVisibleElements: false, defaultViewport: openingViewport };
 }
