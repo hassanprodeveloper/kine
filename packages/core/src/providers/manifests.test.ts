@@ -98,7 +98,17 @@ describe('seedance-2.5 (06 §1 row 12, §3.1)', () => {
 
 describe('seedream-5.5 (06 §1 row 5, §2.2; Q-2-24, Q-2-63)', () => {
   it('ships in the catalog glob next to seedance-2.5', () => {
-    expect(shipped.map(([, m]) => (m as { id: string }).id).sort()).toEqual(['seedance-2.5', 'seedream-5.5']);
+    expect(shipped.map(([, m]) => (m as { id: string }).id).sort()).toEqual([
+      'seedance-2.0',
+      'seedance-2.0-fast',
+      'seedance-2.0-mini',
+      'seedance-2.5',
+      'seedance-2.5-flash',
+      'seedream-5.0-flash',
+      'seedream-5.0-lite',
+      'seedream-5.0-pro',
+      'seedream-5.5',
+    ]);
   });
   it('its param defaults satisfy its own rules (14 §2)', () => {
     expect(checkManifestConsistency(ModelManifestSchema.parse(seedream))).toEqual([]);

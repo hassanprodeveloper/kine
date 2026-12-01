@@ -1,0 +1,15 @@
+{
+  "source": "spec-derived 2026-12-01 (06 §1, §2.2, §3.1); not recorded from a live call",
+  "note": "Expected create bodies for the remaining Seedance and Seedream manifests; values are the manifest IDs and defaults, no seed.",
+  "seedance": {
+    "seedance-2.5-flash": { "model": "dreamina-seedance-2-5-flash-261115" },
+    "seedance-2.0": { "model": "dreamina-seedance-2-0-260128" },
+    "seedance-2.0-fast": { "model": "dreamina-seedance-2-0-fast-260128" },
+    "seedance-2.0-mini": { "model": "dreamina-seedance-2-0-mini-260615" }
+  },
+  "seedream": {
+    "seedream-5.0-pro": { "model": "dola-seedream-5-0-pro-260628", "size": "2560x1440", "output_format": "jpeg", "background": "opaque" },
+    "seedream-5.0-flash": { "model": "dola-seedream-5-0-flash-260915", "size": "2560x1440", "output_format": "jpeg", "background": "opaque" },
+    "seedream-5.0-lite": { "model": "seedream-5-0-260128", "size": "2560x1440", "output_format": "jpeg" }
+  }
+}

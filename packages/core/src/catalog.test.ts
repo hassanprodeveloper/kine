@@ -21,7 +21,17 @@ describe('catalog', () => {
     await catalogModule.init(engine);
     engine.provide('credentials', { list: () => [] } as never);
     const out = await query.handle({ client: { id: 'c', permissions: [] }, now: 0, engine }, {});
-    expect(out.models.map((m) => m.id)).toEqual(['seedance-2.5', 'seedream-5.5']);
+    expect(out.models.map((m) => m.id).sort()).toEqual([
+      'seedance-2.0',
+      'seedance-2.0-fast',
+      'seedance-2.0-mini',
+      'seedance-2.5',
+      'seedance-2.5-flash',
+      'seedream-5.0-flash',
+      'seedream-5.0-lite',
+      'seedream-5.0-pro',
+      'seedream-5.5',
+    ]);
     const contract = querySchemas['catalog.models'];
     expect(() => contract?.result.parse(out)).not.toThrow();
   });
@@ -37,6 +47,10 @@ describe('catalog', () => {
     expect(await flag()).toBe(false);
     status = 'valid';
     expect(await flag()).toBe(true);
+    // H3: every BytePlus model, new ones included, is available once the key is valid
+    const all = (await run()).availability.filter((a) => a.modelId.startsWith('seed'));
+    expect(all).toHaveLength(9);
+    expect(all.every((a) => a.available)).toBe(true);
     status = 'quota';
     expect(await flag()).toBe(false);
     expect(() => querySchemas['catalog.models']?.result.parse(run())).not.toThrow();
