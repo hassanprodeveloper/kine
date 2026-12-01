@@ -36,6 +36,8 @@ import {
   SCRIPT_SOURCES,
   SHOT_STATES,
   SUBJECT_KINDS,
+  STUDIO_MODALITIES,
+  STUDIO_REFINE_STATES,
   TAKE_KINDS,
 } from '@kine/schema';
 
@@ -197,15 +199,46 @@ export const take = sqliteTable(
     createdAt: integer('created_at').notNull(),
     finishedAt: integer('finished_at'),
     deletedAt: integer('deleted_at'),
+    favorite: integer('favorite').notNull().default(0),
   },
   (t) => [
     oneOf('take_kind_check', t.kind, TAKE_KINDS),
     oneOf('take_status_check', t.status, ATTEMPT_STATES),
     uniqueIndex('take_card_number_uq').on(t.cardId, t.number),
     index('take_card_created_idx').on(t.cardId, t.createdAt),
+    index('take_favorite_idx').on(t.favorite).where(sql`${t.favorite} = 1`),
     index('take_active_status_idx')
       .on(t.status)
       .where(sql`${t.status} NOT IN ('ready','failed','cancelled','lost')`),
+  ],
+);
+
+export const studioSubmission = sqliteTable(
+  'studio_submission',
+  {
+    id: text('id').primaryKey(),
+    cardId: text('card_id')
+      .notNull()
+      .unique()
+      .references(() => card.id),
+    modality: text('modality').notNull(),
+    modelId: text('model_id').notNull(),
+    userPrompt: text('user_prompt').notNull(),
+    refine: integer('refine').notNull().default(0),
+    refineState: text('refine_state').notNull().default('pending'),
+    refineNote: text('refine_note'),
+    refinedPrompt: text('refined_prompt'),
+    llmRunId: text('llm_run_id'),
+    optionsJson: text('options_json').notNull(),
+    attachmentsJson: text('attachments_json').notNull().default('[]'),
+    createdAt: integer('created_at').notNull(),
+    deletedAt: integer('deleted_at'),
+  },
+  (t) => [
+    oneOf('studio_submission_modality_check', t.modality, STUDIO_MODALITIES),
+    oneOf('studio_submission_refine_state_check', t.refineState, STUDIO_REFINE_STATES),
+    index('studio_submission_created_idx').on(sql`${t.createdAt} DESC`),
+    index('studio_submission_modality_created_idx').on(t.modality, sql`${t.createdAt} DESC`),
   ],
 );
 

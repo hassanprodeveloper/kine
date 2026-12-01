@@ -40,7 +40,9 @@ const JsonRecord = z.record(z.string(), z.unknown());
 // ---- enums (02 §3) -------------------------------------------------------------------------
 
 export const SCRIPT_SOURCES = ["pasted", "generated", "edited"] as const;
-export const CARD_KINDS = ["sheet", "keyframe_start", "keyframe_end", "shot_video"] as const;
+export const CARD_KINDS = ["sheet", "keyframe_start", "keyframe_end", "shot_video", "studio"] as const;
+export const STUDIO_MODALITIES = ["image", "video"] as const;
+export const STUDIO_REFINE_STATES = ["pending", "running", "done", "skipped", "failed"] as const;
 export const TAKE_KINDS = ["draft", "final", "standard"] as const;
 export const ATTEMPT_TRIGGERS = ["user", "auto_retry", "resume"] as const;
 export const JOB_MODES = ["async", "sync"] as const;
@@ -231,8 +233,35 @@ export const TakeRowSchema = z.strictObject({
   created_at: ms,
   finished_at: ms.nullable(),
   deleted_at: ms.nullable(),
+  /** 0 | 1; used by Studio (16 §4), harmless in projects. */
+  favorite: z.number().int().min(0).max(1),
 });
 export type TakeRow = z.output<typeof TakeRowSchema>;
+
+export const StudioAttachmentSchema = z.strictObject({
+  assetId: id,
+  kind: z.enum(["image", "video", "audio"]),
+  role: z.string(),
+});
+
+/** One Studio generation request (16 §4); `refine` replaces the old `enhance` naming. */
+export const StudioSubmissionRowSchema = z.strictObject({
+  id,
+  card_id: id,
+  modality: z.enum(STUDIO_MODALITIES),
+  model_id: z.string(),
+  user_prompt: z.string(),
+  refine: z.number().int().min(0).max(1),
+  refine_state: z.enum(STUDIO_REFINE_STATES),
+  refine_note: z.string().nullable(),
+  refined_prompt: z.string().nullable(),
+  llm_run_id: z.string().nullable(),
+  options_json: jsonColumn(JsonRecord),
+  attachments_json: jsonColumn(z.array(StudioAttachmentSchema)),
+  created_at: ms,
+  deleted_at: ms.nullable(),
+});
+export type StudioSubmissionRow = z.output<typeof StudioSubmissionRowSchema>;
 
 export const AttemptRowSchema = z.strictObject({
   id,
@@ -417,6 +446,7 @@ export const PROJECT_ROW_SCHEMAS = {
   shot: ShotRowSchema,
   card: CardRowSchema,
   take: TakeRowSchema,
+  studio_submission: StudioSubmissionRowSchema,
   attempt: AttemptRowSchema,
   job: JobRowSchema,
   asset: AssetRowSchema,

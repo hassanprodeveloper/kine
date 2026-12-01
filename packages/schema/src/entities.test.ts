@@ -18,6 +18,7 @@ import {
   IDENTITY_STATUSES,
   ShotRowSchema,
   TakeRowSchema,
+  StudioSubmissionRowSchema,
 } from "./entities";
 import * as z from "zod";
 
@@ -46,7 +47,7 @@ describe("jsonColumn", () => {
 describe("row schemas", () => {
   it("covers exactly the Q-1-17 tables plus the six slice-2 tables (R-P1, Q-2-39)", () => {
     expect(Object.keys(PROJECT_ROW_SCHEMAS)).toEqual([
-      "project", "node", "script_version", "scene", "shot", "card", "take", "attempt", "job", "asset",
+      "project", "node", "script_version", "scene", "shot", "card", "take", "studio_submission", "attempt", "job", "asset",
       "llm_run", "event", "command_log", "film_context_rev", "lesson", "kv",
       "subject", "look", "identity", "scene_subject", "shot_look", "dialogue_line",
     ]);
@@ -101,10 +102,21 @@ describe("row schemas", () => {
     const take = {
       id: "t", card_id: "c", number: 1, variant_index: 0, kind: "draft", parent_take_id: null, model_id: null,
       provider: null, request_json: "{}", status: "ready", output_asset_id: null, review_json: null,
-      reject_reason: null, approved_at: null, usage_json: null, created_at: 1, finished_at: null, deleted_at: null,
+      reject_reason: null, approved_at: null, usage_json: null, created_at: 1, finished_at: null, deleted_at: null, favorite: 0,
     };
     expect(TakeRowSchema.parse(take).model_id).toBeNull();
     expect(TakeRowSchema.safeParse({ ...take, request_json: "[]" }).success).toBe(false);
+  });
+
+  it("studio_submission: JSON columns parse, refine_state and modality are enums (16 §4)", () => {
+    const row = {
+      id: "s", card_id: "c", modality: "image", model_id: "m", user_prompt: "p", refine: 1, refine_state: "done",
+      refine_note: null, refined_prompt: "r", llm_run_id: null, options_json: "{}",
+      attachments_json: '[{"assetId":"a","kind":"image","role":"ref"}]', created_at: 1, deleted_at: null,
+    };
+    expect(StudioSubmissionRowSchema.parse(row).attachments_json[0]?.assetId).toBe("a");
+    expect(StudioSubmissionRowSchema.safeParse({ ...row, refine_state: "enhanced" }).success).toBe(false);
+    expect(StudioSubmissionRowSchema.safeParse({ ...row, modality: "audio" }).success).toBe(false);
   });
 
   it("attempt: pause_reason list includes disk_full and blocked_chain; auto_retry_count <= 3", () => {

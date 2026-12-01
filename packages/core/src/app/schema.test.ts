@@ -11,7 +11,7 @@ beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'kine-schema-'))));
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 const expected: Record<string, string[]> = {
-  projects: ['id', 'name', 'abs_path', 'last_opened_at', 'thumbnail_rel', 'progress_json', 'paused_reason', 'missing'],
+  projects: ['id', 'name', 'abs_path', 'last_opened_at', 'thumbnail_rel', 'progress_json', 'paused_reason', 'missing', 'kind'],
   credentials: ['provider', 'kind', 'ciphertext', 'last4', 'status', 'tested_at'],
   settings: ['key', 'value_json'],
   event: ['seq', 'ts', 'type', 'entity_id', 'payload_json', 'command_id'],

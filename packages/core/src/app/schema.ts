@@ -10,6 +10,8 @@ export const projects = sqliteTable('projects', {
   progressJson: text('progress_json'),
   pausedReason: text('paused_reason'),
   missing: integer('missing', { mode: 'boolean' }).notNull().default(false),
+  /** 'project' | 'studio' (16 §4): exactly one studio row; project lists filter kind = 'project'. */
+  kind: text('kind', { enum: ['project', 'studio'] }).notNull().default('project'),
 });
 
 export const credentials = sqliteTable(
