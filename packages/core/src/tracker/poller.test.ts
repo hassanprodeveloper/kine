@@ -518,8 +518,8 @@ describe('tracker (in-engine)', () => {
     expect(existsSync(join(r.open.root, r.rows('SELECT rel_path FROM asset')[0]!.rel_path as string))).toBe(true);
     expect(r.rows('SELECT terminal FROM job')[0]!.terminal).toBe(1);
     expect(JSON.parse(r.rows('SELECT usage_json FROM take')[0]!.usage_json as string)).toEqual({ completion_tokens: 100 });
-    // observed 40.25 s vs seed 100 s: 0.3 x 40.25 + 0.7 x 100
-    expect(r.store['seedance-2.5|720p|le5']).toBeCloseTo(0.3 * ((r.now() - 250 - t0) / 1000) + 70, 0);
+    // observed 40.25 s vs the 480p seed 50 s: 0.3 x 40.25 + 0.7 x 50
+    expect(r.store['seedance-2.5|480p|le5']).toBeCloseTo(0.3 * 40.25 + 35, 0); // 480p draft seed 50 s: first poll at 30 %, success seen at 40.25 s
     expect(r.tracker.stats()).toMatchObject({ queued: 0, polling: 0 });
     expect(r.tracker.stats().slotsInUse('byteplus|seedance-2.5')).toBe(0);
     expect(r.errors).toEqual([]);

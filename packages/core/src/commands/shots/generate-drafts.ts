@@ -32,7 +32,7 @@ export const command = defineCommand({
       for (const c of cards) {
         const self = chain.find((r) => r.id === c.shot_id);
         if (self !== undefined && waitingOn(self, chain) !== null) continue;
-        submitted.push({ cardId: c.id, takeIds: generateCard(tx, project, ctx, { cardId: c.id }, { draft: true }).takeIds });
+        submitted.push({ cardId: c.id, takeIds: generateCard(tx, project, ctx, { cardId: c.id }).takeIds });
       }
       return { submitted };
     });

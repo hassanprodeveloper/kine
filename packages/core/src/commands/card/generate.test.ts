@@ -100,18 +100,18 @@ describe('card.generate', () => {
 
   it('creates take T01 + attempt 1 (waiting) and updates the card', async () => {
     const r = await boot();
-    const { cardId } = r.seed({ settings: { resolution: '1080p' } });
+    const { cardId } = r.seed();
     const { takeIds } = await r.ok<{ takeIds: string[] }>('card.generate', { cardId });
     expect(takeIds).toHaveLength(1);
     const take = rows(r, 'SELECT * FROM take')[0]!;
-    expect(take).toMatchObject({ id: takeIds[0], card_id: cardId, number: 1, variant_index: 0, kind: 'standard', model_id: 'seedance-2.5', provider: 'byteplus', status: 'waiting', created_at: 5000 });
+    expect(take).toMatchObject({ id: takeIds[0], card_id: cardId, number: 1, variant_index: 0, kind: 'draft', model_id: 'seedance-2.5', provider: 'byteplus', status: 'waiting', created_at: 5000 });
     expect(JSON.parse(take.request_json as string)).toMatchObject({
       prompt: 'A fox runs',
       modelId: 'seedance-2.5',
       provider: 'byteplus',
       durationSec: 5,
-      settings: { resolution: '1080p' },
-      relPath: 'scenes/S012_rooftop/SH03/takes/T01_std_1080p_seedance-2-5.mp4',
+      settings: { resolution: '480p', draft: true },
+      relPath: 'scenes/S012_rooftop/SH03/takes/T01_draft_480p_seedance-2-5.mp4',
     });
     expect(rows(r, 'SELECT * FROM attempt')).toEqual([
       expect.objectContaining({ take_id: takeIds[0], number: 1, trigger: 'user', state: 'waiting', pause_reason: null, auto_retry_count: 0, created_at: 5000 }),
@@ -142,20 +142,20 @@ describe('card.generate', () => {
     expect(rows(r, 'SELECT * FROM attempt')).toHaveLength(1);
   });
 
-  it('numbers later takes T02… per card and uses the manifest default resolution', async () => {
+  it('numbers later takes T02… per card and uses the manifest draft resolution', async () => {
     const r = await boot();
     const { cardId } = r.seed();
     await r.ok('card.generate', { cardId });
     const { takeIds } = await r.ok<{ takeIds: string[] }>('card.generate', { cardId });
     const t2 = rows(r, 'SELECT * FROM take WHERE id = ?', takeIds[0])[0]!;
     expect(t2.number).toBe(2);
-    expect(JSON.parse(t2.request_json as string).relPath).toBe('scenes/S012_rooftop/SH03/takes/T02_std_720p_seedance-2-5.mp4');
+    expect(JSON.parse(t2.request_json as string).relPath).toBe('scenes/S012_rooftop/SH03/takes/T02_draft_480p_seedance-2-5.mp4');
     expect(rows(r, 'SELECT take_count FROM card')[0]!.take_count).toBe(2);
   });
 
-  it('uses a draft take when draft is on for a native-draft model', async () => {
+  it('makes a draft take (manifest draft resolution) for a native-draft model, even without a draft setting', async () => {
     const r = await boot();
-    const { cardId } = r.seed({ settings: { draft: true, resolution: '480p' } });
+    const { cardId } = r.seed();
     await r.ok('card.generate', { cardId });
     expect(rows(r, 'SELECT kind, request_json FROM take')[0]).toMatchObject({ kind: 'draft' });
     expect(JSON.parse(rows(r, 'SELECT request_json FROM take')[0]!.request_json as string).relPath).toContain('T01_draft_480p_');
@@ -168,7 +168,7 @@ describe('card.generate', () => {
     const { takeIds } = await r.ok<{ takeIds: string[] }>('card.generate', { cardId });
     const evs = r.open.events.store.readAfter(before, 50);
     expect(evs.map((e) => e.type)).toEqual(['take.upserted', 'attempt.updated', 'card.upserted']);
-    expect(evs[0]).toMatchObject({ entityId: takeIds[0], data: { card_id: cardId, number: 1, kind: 'standard', status: 'waiting', model_id: 'seedance-2.5', provider: 'byteplus' } });
+    expect(evs[0]).toMatchObject({ entityId: takeIds[0], data: { card_id: cardId, number: 1, kind: 'draft', status: 'waiting', model_id: 'seedance-2.5', provider: 'byteplus' } });
     expect(evs[1]).toMatchObject({ data: { take_id: takeIds[0], number: 1, trigger: 'user', state: 'waiting' } });
     expect(evs[2]).toMatchObject({ entityId: cardId, data: { current_take_id: takeIds[0], take_count: 1 } });
   });

@@ -128,7 +128,8 @@ describe('submitAttempt', () => {
     expect(atRequest!.body).toEqual({
       model: 'dreamina-seedance-2-5-260628',
       content: [{ type: 'text', text: 'A fox runs across a rooftop at dusk' }],
-      resolution: '720p',
+      resolution: '480p',
+      draft: true,
       ratio: '16:9',
       duration: 5,
       generate_audio: true,
@@ -229,8 +230,8 @@ describe('submitAttempt', () => {
     expect(out).toMatchObject({ state: 'failed', error: { code: 'auth_invalid' } });
   });
 
-  it('invalid settings (unknown resolution) -> failed invalid_request before any job or HTTP call', async () => {
-    const r = await boot({ settings: { resolution: '999p' } });
+  it('invalid settings (unknown ratio) -> failed invalid_request before any job or HTTP call', async () => {
+    const r = await boot({ settings: { ratio: '99:1' } });
     const out = await submitAttempt(r.ctx, r.attemptId); // MockAgent has no interceptor: an HTTP call would throw
     expect(out).toMatchObject({ state: 'failed', error: { code: 'invalid_request' } });
     expect(r.rows('SELECT * FROM job')).toEqual([]);

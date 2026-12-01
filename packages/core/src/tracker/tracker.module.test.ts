@@ -100,7 +100,8 @@ async function rig(over: Partial<TrackerDeps> = {}) {
     });
     return attemptId;
   };
-  return { open, tracker, seed };
+  const call = async (type: string, payload: unknown): Promise<Result> => wait(send(type, payload, `project:${created.id}`));
+  return { open, tracker, seed, call };
 }
 
 describe('Tracker.hold', () => {
@@ -343,5 +344,54 @@ describe('Tracker sync arm (Seedream)', () => {
     await r.settled(a.attemptId, 'failed');
     expect(r.tracker.stats().slotsInUse(SD_SLOT)).toBe(0);
     expect(r.row('SELECT status FROM take WHERE id = ?', a.takeId)).toEqual({ status: 'failed' });
+  });
+});
+
+describe('Generate drafts through the tracker (S4-T10, W21, C13)', () => {
+  it('a fake provider receives the draft attempts in script order and the limiter holds the rest back', async () => {
+    const created: string[] = [];
+    const fake = {
+      manifest,
+      mode: 'async',
+      validate: () => [],
+      buildPayload: (req: { prompt: string; params: Record<string, unknown> }) => ({ prompt: req.prompt, resolution: req.params.resolution }),
+      submit: async (p: { prompt: string; resolution: unknown }) => {
+        created.push(`${p.prompt}@${String(p.resolution)}`);
+        return { kind: 'accepted' as const, providerJobId: `job-${created.length}` };
+      },
+      getStatus: async () => new Map(),
+    } as unknown as ModelAdapter;
+    const clock = { t: 1_000_000 }; // fake clock: it never advances, so no slot frees and no token refills
+    const r = await rig({ now: () => clock.t, adapterFor: () => fake });
+    const nodeId = ulid();
+    const order: Record<string, string> = {};
+    r.open.tx((tx) => {
+      tx.sqlite.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES (?,'shots','scene:s1','shot:y','ready','none',1,1)").run(nodeId);
+      for (const k of ['e', 'c', 'f', 'b', 'd']) {
+        const shotId = ulid();
+        order[shotId] = k;
+        tx.sqlite.prepare("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,model_id,settings_json,spec_json,prompt_override) VALUES (?,'s1',?,?,5,'seedance-2.5','{}','{}',?)").run(shotId, k, `SH${k}`, `prompt-${k}`);
+        tx.sqlite.prepare("INSERT INTO card (id,node_id,kind,shot_id) VALUES (?,?,'shot_video',?)").run(ulid(), nodeId, shotId);
+      }
+    });
+    await new Promise((res) => setTimeout(res, 30));
+    expect(created).toEqual([]); // nothing is submitted until Generate drafts is pressed
+    const res = await r.call('shots.generateDrafts', { shotsNodeId: nodeId });
+    expect(res.ok ? 'ok' : JSON.stringify(res.error)).toBe('ok');
+    for (let i = 0; i < 100 && created.length < 3; i++) await new Promise((w) => setTimeout(w, 5));
+    await new Promise((w) => setTimeout(w, 50));
+    // concurrencyDefault 3 (manifest): the first three in script order are submitted at 480p, the other two wait
+    expect(created).toEqual(['prompt-b@480p', 'prompt-c@480p', 'prompt-d@480p']);
+    expect(r.tracker.stats().slotsInUse(SLOT)).toBe(3);
+    const got = (r.open.db.sqlite.prepare('SELECT t.kind, a.state, c.shot_id FROM attempt a JOIN take t ON t.id = a.take_id JOIN card c ON c.id = t.card_id WHERE c.node_id = ?').all(nodeId) as { kind: string; state: string; shot_id: string }[])
+      .map((x) => ({ kind: x.kind, state: x.state, shot: order[x.shot_id] }))
+      .sort((p, q) => String(p.shot).localeCompare(String(q.shot)));
+    expect(got).toEqual([
+      { kind: 'draft', state: 'generating', shot: 'b' },
+      { kind: 'draft', state: 'generating', shot: 'c' },
+      { kind: 'draft', state: 'generating', shot: 'd' },
+      { kind: 'draft', state: 'waiting', shot: 'e' },
+      { kind: 'draft', state: 'waiting', shot: 'f' },
+    ]);
   });
 });
