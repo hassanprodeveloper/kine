@@ -41,7 +41,7 @@ A single failed request never switches the app offline (PRD).
 |---|---|---|---|---|
 | Device offline | §1 | all submits, polls, downloads, Claude calls | browsing, review of downloaded takes, editing prompts/sheets, skills, export of local media | automatic after stable 5 s |
 | Provider unreachable | §1 per target | that provider's submits/polls/downloads | everything else | automatic |
-| Provider paused | `quota_exhausted`, `auth_invalid`, `permission_denied`, BytePlus `SetLimitExceeded` | that provider's new submits (`pause_reason='provider_paused'`) | polls + downloads of jobs already running (they may still finish) | user presses **Resume** → key re-tested → continue with next waiting card |
+| Provider paused | `quota_exhausted`, `auth_invalid`, BytePlus `SetLimitExceeded` (`permission_denied` fails that attempt and pauses nothing, see the taxonomy below; DL-64) | that provider's new submits (`pause_reason='provider_paused'`) | polls + downloads of jobs already running (they may still finish) | user presses **Resume** → key re-tested → continue with next waiting card |
 | CLI | `llm_signed_out`, `llm_limit` | LLM steps (nodes `paused`) | generation of already-written prompts | user signs in → Recheck; limit: auto at parsed reset time, or Resume |
 | Disk | free space < 2 GB, or < 2 × expected size of next download | downloads + submits (`pause_reason='disk_full'`) | running provider jobs (picked up later) | after space freed (re-check every 30 s) or Resume; cleanup tool opens |
 
@@ -63,7 +63,7 @@ A Claude run interrupted by connection loss, quit or crash → node `interrupted
 | Device offline | "You're offline. Generations will resume when you're back online. · N paused" | — |
 | One provider unreachable | "Kling is unreachable. Its N jobs are paused." | — |
 | Reconnecting | "Back online, syncing N jobs" → disappears when sync done | — |
-| Provider paused (quota/key) | "BytePlus: out of credits. N cards waiting. [Open key settings] [Resume]" | OS notification once per pause |
+| Provider paused (quota/key) | "<Provider> is paused: <reason>. <n> jobs are waiting." with **Resume** only, e.g. "Kling is paused: out of credits. 3 jobs are waiting." (`providers-list.html`; DL-62). Resume re-tests the key and releases the jobs the user already submitted. A rejected key reads the same way with its provider-named reason. Resume is the only action | OS notification once per pause |
 | CLI signed out / limit | "Claude Code: signed out — LLM steps paused. [Fix]" / "Claude limit reached · resets 15:45" | once |
 | Disk low | "Disk almost full — downloads paused. [Open cleanup]" | once |
 | Drafts ready | — | "Scene 12: 8 drafts ready for review" (batch, PRD) |

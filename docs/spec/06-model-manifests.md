@@ -37,6 +37,8 @@ Ruling 2026-11-28 (06 vs 07 conflict, slice-9 Q-9-3): the **default** concurrenc
 
 Visibility (DL-36, human decision 2026-11-28): a model ships only when every required manifest fact is confirmed from official provider docs (or a recorded contract fixture); a model with an unconfirmable required fact is hidden; an unconfirmed optional capability (e.g. `seed`) ships off. Facts observed in the owner's production integration (2026-11-28, private codebase) count as evidence of working behaviour but are labelled as such.
 
+Turning a model off (PV2) is an app setting, `models.disabled: string[]` (default `[]`), not a manifest field: manifests stay as shipped, and `catalog.models` marks a disabled model not available, so every model menu hides it until it is turned on again.
+
 ## 2. Image models
 
 ### 2.1 OpenAI GPT Image (4 manifests)

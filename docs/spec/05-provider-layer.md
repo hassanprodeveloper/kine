@@ -51,7 +51,7 @@ Decision (owner, 2026-12-01): Gemini stays on `generateContent` (`POST /v1beta/m
 
 ### Key tests
 
-Rows S5-T17..T20 build `key-test.ts` from this table. A call that returns the success shape means the key is valid. Anything marked **UNVERIFIED** is pinned by a recorded contract fixture before the adapter relies on it (2026-12-01 unless noted).
+Rows S5-T17..T20 build `key-test.ts` from this table. Discovery: core globs `packages/core/src/providers/*/key-test.ts` (`buildKeyTests(files)`); a provider folder without a `key-test.ts` is not listed by `provider.list` and not offered in setup or the Providers page. A key test is `keyTest(engine, candidateKey?)`: with a candidate it tests that pasted key in memory without saving it (`provider.testAndSave`); without one it tests the saved key. A provider may export an optional `afterSave(engine)` that runs after a key is stored. A call that returns the success shape means the key is valid. Anything marked **UNVERIFIED** is pinned by a recorded contract fixture before the adapter relies on it (2026-12-01 unless noted).
 
 | Provider | Request | Success | Failure codes | Source |
 |---|---|---|---|---|

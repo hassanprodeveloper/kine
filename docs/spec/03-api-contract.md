@@ -87,7 +87,7 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 |---|---|
 | `app` | `settings.update`, `onboarding.complete`, `app.pickDirectory` → `{path\|null}` (engine → host RPC `dialog.openDirectory`; renderer never calls main directly) |
 | `llm` | `llm.detect {backend?}`, `llm.test {backend?}`, `llm.openLogin {backend?}`, `llm.setPath {backend?, path}` (omitted `backend` = the default backend; unregistered id → `invalid_request`, DL-47), `llm.setDefault {backend}`, `llm.updateSettings {backend, settings}` |
-| `provider` | `provider.saveKey`, `provider.testKey`, `provider.removeKey`, `provider.updateSettings`, `provider.resume` |
+| `provider` | `provider.saveKey`, `provider.testKey`, `provider.removeKey`, `provider.updateSettings`, `provider.resume {provider}` → `{status, testedAt, released}` \| `{paused:'offline'}` (re-tests the saved key; a `valid` key releases that provider's waiting attempts, PV4), `provider.testAndSave {provider, value}` → `{status:'valid'\|'quota', last4, testedAt}` \| `{paused:'offline'}` (tests the pasted key in memory and stores it only when `valid` or `quota`; any other outcome stores nothing, keeps an existing key and refuses with the provider-named message; the key is in the payload only). While offline `provider.testKey`, `testAndSave` and `resume` return `{paused:'offline'}` and change no stored status (PV6, O6) |
 | `project` | `project.create`, `project.open`, `project.close`, `project.rename`, `project.trash`, `project.import`, `project.exportFolder`, `project.relocate`, `project.resume`, `project.updateSettings {projectId, patch}` (e.g. autoDraftReview, DL-10; timelineFps; dialogueLanguage) |
 | `idea` | `idea.update`, `idea.expand`, `idea.skip` |
 | `script` | `script.paste`, `script.generate`, `script.edit`, `script.approve` |
@@ -123,10 +123,12 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 | `sheet.promptPreview {lookId}` | `{prompt, modelId}` — editable default sheet prompt (template lives in core) |
 | `sheet.probeUpload {path?}` | `{path, width, height, ok}` — header check of a picked PNG/JPG; without `path` the engine opens the host file dialog (`path` null on cancel; S4-T02, A-31) |
 | `spend.summary {scope: project\|scene, id}` | provider-reported usage totals (DL-17) |
-| `catalog.models` | all **visible** manifests (DL-36) + availability per saved key + health (`ok`\|`retired`, successor) |
+| `catalog.models` | all **visible** manifests (DL-36) + availability per saved key + health (`ok`\|`retired`, successor); a model listed in the setting `models.disabled` is not available (PV2) |
 | `catalog.modelForm {modelId, context}` | resolved form schema for a card (defaults applied) |
 | `storage.usage` | bytes by category |
-| `storage.freeSpace {path}` | `{freeBytes}` (`fsPromises.statfs`: `bavail × bsize`, docs/research/2026-11-28/Q-4-7-Q-9-8.md) |
+| `storage.freeSpace {path?}` | `{freeBytes, totalBytes, writable}` (`fsPromises.statfs`: `bavail × bsize` and `blocks × bsize`, docs/research/2026-11-28/Q-4-7-Q-9-8.md; `writable` = a temp file can be created and removed in the folder or its nearest existing parent) |
+| `provider.list` | `{providers: [{id, name, modelSummary, state:'connected'\|'paused'\|'rejected'\|'not_connected', reason:'quota_exhausted'\|'auth_invalid'\|null, last4, testedAt, waitingJobs, running, spend}]}`: one row per provider that has a key test (05 §Key tests). `state`: credential `valid` → connected, `quota` → paused, `invalid` → rejected (its new submits pause too), no key or `untested` → not_connected. `modelSummary` = the manifest display names joined by ", "; `waitingJobs` counts attempts with `pause_reason='provider_paused'`; `running` counts attempts in `submitting`, `generating` or `downloading`; `spend` is `null` unless an adapter reports it. No key or secret leaves the vault |
+| `tracker.activity` | `{running}`: attempts in `submitting`, `generating` or `downloading` across the open projects and the studio library (status bar) |
 | `app.ping` | `{pong:true, at}` (`at` = engine epoch ms) — engine liveness (task 1.06, DL-47) |
 | `skills.list` / `skill.get` | `skills.list` also returns `defaults` and `selections`; `skill.get {…, version?}` returns `versions[]`, version content and `starterContent` |
 | `llm.run {id}` | step, prompts (no secrets), output |
