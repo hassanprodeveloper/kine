@@ -19,17 +19,14 @@ export interface SeedProviderRow {
   spend: number | null;
 }
 
-/**
- * `skill.list` row, the shape S6-T07 plans (`{name, description, usedFor[], builtIn, enabled, instructions}`, PLAN :1264).
- * seed.test switches to the S6-T07 schema once it merges. Only the reference's drawn text is seeded; the rest is empty.
- */
+/** One `skill.list` row (the S6-T07 schema, 11 §4). Only the reference's drawn text is seeded; the rest is empty. */
 export interface SeedSkillRow {
   name: string;
   description: string;
-  usedFor: ('prompt-rewrite' | 'sheet-prompts')[];
+  instructions: string;
   builtIn: boolean;
   enabled: boolean;
-  instructions: string;
+  addedAt: string;
 }
 
 export type SetupStepName = 'welcome' | 'cli' | 'providers' | 'storage' | 'done';
@@ -136,22 +133,25 @@ const INSTRUCTIONS = `Write Seedance prompts as one paragraph.
 Start with the subject and the action, then the camera move, then light and lens.
 Keep each shot to a single beat. No dialogue, no on-screen text.
 Name characters by their sheet name so the references stay attached.`;
-const skill = (name: string, description: string, usedFor: SeedSkillRow['usedFor'], builtIn: boolean, instructions = '', enabled = true): SeedSkillRow => ({
+// `addedAt` falls by row so the reference's order is the newest-first order (Q28).
+const skill = (n: number, name: string, description: string, builtIn: boolean, instructions = '', enabled = true): SeedSkillRow => ({
   name,
   description,
-  usedFor,
   builtIn,
   enabled,
   instructions,
+  addedAt: new Date(Date.UTC(2026, 10, 30 - n)).toISOString(),
 });
 // skills-list-editor.html: the editor is open on "Seedance prompt style"; the other rows draw no instructions.
 const SKILLS: SeedSkillRow[] = [
-  skill('Cinematic shot prompts', 'Turns a shot idea into camera, light and lens language.', ['prompt-rewrite'], true),
-  skill('Seedance prompt style', 'One paragraph, one beat per shot.', ['prompt-rewrite'], false, INSTRUCTIONS),
-  skill('Character sheet layout', 'Front without head, back with head, and face in one image.', ['sheet-prompts'], true),
-  skill('Prop sheet angles', 'One image of the prop from several angles.', ['sheet-prompts'], true),
-  skill('Dialogue-free scenes', 'Keeps shots silent and describes action only.', ['prompt-rewrite'], false, '', false),
+  skill(0, 'Cinematic shot prompts', 'Turns a shot idea into camera, light and lens language.', true),
+  skill(1, 'Seedance prompt style', 'One paragraph, one beat per shot.', false, INSTRUCTIONS),
+  skill(2, 'Character sheet layout', 'Front without head, back with head, and face in one image.', true),
+  skill(3, 'Prop sheet angles', 'One image of the prop from several angles.', true),
+  skill(4, 'Dialogue-free scenes', 'Keeps shots silent and describes action only.', false, '', false),
 ];
+// skills-list-editor.html status bar: BytePlus works, Kling paused (no MiniMax item).
+const SKILLS_ROWS: SeedProviderRow[] = LIST_ROWS.slice(0, 2);
 
 // setup-a4-storage.html: 412 GB free; its k-progress__fill is 18 % wide, the used share (total - free) / total (U45), so total = free / 0.82.
 const FREE = { freeBytes: 412 * GB, totalBytes: Math.round((412 * GB) / 0.82), writable: true };
@@ -188,7 +188,7 @@ export const S6_SEEDS: Record<string, S6Seed> = {
   },
   'providers-empty': page(EMPTY_ROWS, [], []),
   'providers-add-dialog': page(EMPTY_ROWS, [], []),
-  'skills-list-editor': page([], SKILLS, [BYTEPLUS_KEY]),
+  'skills-list-editor': page(SKILLS_ROWS, SKILLS, [BYTEPLUS_KEY]),
 };
 
 /** The names `?fixture=` can use for S6 live runs (what an unknown name lists). */

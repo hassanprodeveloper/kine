@@ -4,7 +4,7 @@ import { useKine } from './store';
 const OnboardingScreen = lazy(() => import('./onboarding/OnboardingScreen'));
 const HomeScreen = lazy(() => import('./home/HomeScreen'));
 const ProvidersScreen = lazy(() => import('./providers/ProvidersScreen'));
-const SkillsScreen = lazy(() => import('./providers/SkillsRoute'));
+const SkillsScreen = lazy(() => import('./skills/SkillsScreen'));
 const ProjectScreen = lazy(() => import('./canvas/ProjectScreen'));
 // Compile-time test flag (Q-1-26, Q-1-81): true only for KINE_TEST_MODE=1 builds; release builds drop the chunk.
 declare const __KINE_TEST_MODE__: boolean;

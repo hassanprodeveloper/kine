@@ -10,6 +10,7 @@ import type { StubPort } from '../live/stub-client';
 const OnboardingScreen = lazy(() => import('../../onboarding/OnboardingScreen'));
 const HomeScreen = lazy(() => import('../../home/HomeScreen'));
 const ProvidersScreen = lazy(() => import('../../providers/ProvidersScreen'));
+const SkillsScreen = lazy(() => import('../../skills/SkillsScreen'));
 
 /** What the setup opens with, from the screen name (S6 rule 5); the app never passes these. */
 export interface SetupOpening {
@@ -37,6 +38,7 @@ async function install(name: string): Promise<boolean> {
   w.__kineFixtureCommands = port.commands;
   await loadAppSnapshot(createKineClient(port), kineStore);
   if (name.startsWith('providers-')) openDestination('providers');
+  if (name.startsWith('skills-')) openDestination('skills');
   return true;
 }
 
@@ -63,7 +65,14 @@ export default function S6LiveFixture({ name }: { name: string }) {
     );
   }
   const opening = setupOpeningFor(name);
-  // The Skills page is mounted here by S6-T15. The Add provider dialog opens from the page's buttons (S6-T18).
+  if (name === 'skills-list-editor') {
+    return (
+      <Suspense fallback={null}>
+        <SkillsScreen />
+      </Suspense>
+    );
+  }
+  // The Add provider dialog opens from the page's buttons (S6-T18).
   if (name === 'providers-list' || name === 'providers-empty' || name === 'providers-add-dialog') {
     return (
       <Suspense fallback={null}>

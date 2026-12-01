@@ -12,6 +12,7 @@ export const S6_FIXTURES: Record<string, () => Promise<{ default: ComponentType 
   'providers-list': () => import('./providers-list'),
   'providers-empty': () => import('./providers-empty'),
   'providers-add-dialog': () => import('./providers-add-dialog'),
+  'skills-list-editor': () => import('./skills-list-editor'),
   'providers-skills-spec': () => import('./providers-skills-spec'),
 };
 

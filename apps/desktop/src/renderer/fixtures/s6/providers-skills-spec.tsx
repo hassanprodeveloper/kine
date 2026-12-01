@@ -1,9 +1,9 @@
 // Static view of reference/providers-skills-spec.html (1480x1780): the rules of the Providers and Skills pages and the specimens.
 // Provider row states: S6-T13 (this file); the Remove key dialog text is S6-T14's RemoveKeyDialog and the skill rows S6-T15's, drawn here as specimens. Copy exactly as drawn.
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties } from 'react';
 import { ProviderRow, type ProviderRowData } from '../../providers/ProviderList';
 import { removeKeyText, removeKeyTitle } from '../../providers/RemoveKeyDialog';
-import { Icon } from '../../shell/icons';
+import { SkillRow, type SkillRowData } from '../../skills/SkillList';
 
 const section: CSSProperties = { padding: '32px 48px', borderBottom: '1px solid var(--border)' };
 const intro: CSSProperties = { font: '400 13px/18px var(--font-sans)', color: 'var(--text-muted)', margin: '4px 0 20px', maxWidth: 960 };
@@ -40,30 +40,14 @@ const SPECIMENS: ReadonlyArray<{ name: string; note: string; row: ProviderRowDat
   { name: 'Offline', note: 'A pause, never an error.', row: { ...base, id: 'byteplus', name: 'BytePlus', state: 'connected', last4: 'a91f' }, offline: true },
 ];
 
+const SKILL: SkillRowData = { name: '', description: '', instructions: '', builtIn: false, enabled: true, addedAt: '' };
+
 const Caption = ({ name, note }: { name: string; note: string }) => (
   <>
     <div style={{ marginTop: 6, font: '600 12px/16px var(--font-sans)' }}>{name}</div>
     <div style={{ font: '400 11px/15px var(--font-sans)', color: 'var(--text-muted)' }}>{note}</div>
   </>
 );
-
-function SkillRow({ title, sub, badges, on, sel }: { title: string; sub: string; badges: ReactNode; on: boolean; sel?: boolean }) {
-  return (
-    <div className={sel ? 'k-setup k-setup--sel' : 'k-setup'}>
-      <div className="k-setup__row">
-        <span className="k-setup__status">
-          <Icon name="skills" size={15} strokeWidth={2} />
-        </span>
-        <div className="k-setup__main">
-          <div className="k-setup__title">{title}</div>
-          <div className="k-setup__sub">{sub}</div>
-          <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>{badges}</div>
-        </div>
-        <button className="k-switch" role="switch" aria-checked={on} aria-label={`Use ${title}`} />
-      </div>
-    </div>
-  );
-}
 
 export default function ProvidersSkillsSpec() {
   const rules = (title: string, text: string, items: readonly string[]) => (
@@ -77,8 +61,6 @@ export default function ProvidersSkillsSpec() {
       </ul>
     </section>
   );
-  const yours = <span className="k-badge k-badge--brand">Yours</span>;
-  const rewrite = <span className="k-badge">Prompt rewrite</span>;
   return (
     <div style={{ width: 1480, height: 1780, background: 'var(--bg)', color: 'var(--text)', fontFamily: 'var(--font-sans)', overflow: 'hidden', position: 'relative' }}>
       <div style={{ overflow: 'hidden' }}>
@@ -101,28 +83,15 @@ export default function ProvidersSkillsSpec() {
           <div style={intro} />
           <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'flex-start' }}>
             <div style={{ width: 460 }}>
-              <SkillRow
-                title="Cinematic shot prompts"
-                sub="Turns a shot idea into camera, light and lens language."
-                on
-                badges={
-                  <>
-                    {rewrite}
-                    <span className="k-badge">
-                      <Icon name="lock" size={12} strokeWidth={2} />
-                      Built-in
-                    </span>
-                  </>
-                }
-              />
+              <SkillRow row={{ ...SKILL, name: 'Cinematic shot prompts', description: 'Turns a shot idea into camera, light and lens language.', builtIn: true }} />
               <Caption name="Built-in, on" note="Lock badge. Read-only." />
             </div>
             <div style={{ width: 460 }}>
-              <SkillRow title="Dialogue-free scenes" sub="Keeps shots silent and describes action only." on={false} badges={<>{rewrite}{yours}</>} />
+              <SkillRow row={{ ...SKILL, name: 'Dialogue-free scenes', description: 'Keeps shots silent and describes action only.', enabled: false }} />
               <Caption name="Yours, off" note="Disabled skills leave the pickers." />
             </div>
             <div style={{ width: 460 }}>
-              <SkillRow sel title="Seedance prompt style" sub="One paragraph, one beat per shot." on badges={<>{rewrite}{yours}</>} />
+              <SkillRow selected row={{ ...SKILL, name: 'Seedance prompt style', description: 'One paragraph, one beat per shot.' }} />
               <Caption name="Selected" note="Brand border. Opens the editor." />
             </div>
             <div style={{ width: 440 }}>

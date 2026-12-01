@@ -11,7 +11,7 @@
 # are printed `U29 exception`, gated by baseline.tsv only for their limits) and the `k-detail.0` / `k-dialog.0` boxes listed in
 # the scene full-screen diffs; U31 (`scenes-row.6` printed `not rendered`, the `u31` ghost box printed, not masked).
 # S6 screens (S6-T19): the setup, providers and skills screens run static (gated) and live (recorded; the providers screens with the tab-strip mask
-#   from regions/<screen>.masks.txt); skills-list-editor prints "blocked (Q20, Q21, Q23)" while its fixture is missing. Status-bar text: every S6 file in statusbar/.
+#   from regions/<screen>.masks.txt); skills-list-editor runs like the others (S6-T15). Status-bar text: every S6 file in statusbar/.
 # Port: FIXTURE_PORT (default 5180); a busy port fails. Output: out/visual/. Exit 1 if a static check fails.
 set -u
 cd "$(dirname "$0")/../.."
@@ -41,8 +41,6 @@ gate() { # <label> <screen> <region> <percent>
 echo "note Script footer region: S4-T21 blocked (exception, see S4-T21)"
 is_s6() { case "$1" in setup-*|providers-*|skills-*) return 0 ;; esac; return 1; }
 for s in "${screens[@]}"; do
-  # S6 skills screens wait on the owner's skills answers (S6-T07/T09/T15-T17 blocked): no fixture exists, so no run.
-  [ "$s" = skills-list-editor ] && [ ! -f src/renderer/fixtures/s6/skills-list-editor.tsx ] && { echo "blocked $s (Q20, Q21, Q23): no fixture yet, not run"; continue; }
   p=$(shoot "$s" "" "$OUT/$s.png")
   if [ -z "$p" ] || [ "${p#ERR}" != "$p" ]; then echo "FAIL static $s: ${p:-no result}"; fail=1; continue; fi
   gate static "$s" full "$p"
