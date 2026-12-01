@@ -133,3 +133,4 @@ From `python3 -I scripts/token-report.py --since <slice start>`; baseline in `do
 | S5-T14 | done | kine-builder | kine-reviewer | 6450d0a | 1 |
 | S5-T15 | done | kine-builder | kine-reviewer | eeeb930 | 1 |
 | S5-T16 | done | kine-builder | kine-reviewer | f9f2a93 | 1 |
+| S5-T17 | done | kine-builder | kine-reviewer | 1c6557b | 1 |
