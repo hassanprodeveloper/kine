@@ -145,6 +145,10 @@ export interface ScenesNodeViewProps {
   nodeId: string;
   state: string | undefined;
   stateReason: string | null | undefined;
+  /** `state_reason.code` (e.g. `llm_signed_out`); picks the paused action. */
+  stateReasonCode?: string | null | undefined;
+  /** Opens the CLI sign-in (a paused node whose reason is `llm_signed_out`). */
+  onSignIn?: () => void;
   approval: string | undefined;
   scenes: readonly SceneRowData[];
   /** Scenes whose shots are all approved (the footer's "1 of 64 all approved"). */
@@ -167,6 +171,8 @@ export interface ScenesNodeViewProps {
 export function ScenesNodeView(p: ScenesNodeViewProps) {
   const working = p.state === 'preparing' || p.state === 'working';
   const failed = p.state === 'failed' || p.state === 'interrupted';
+  const paused = p.state === 'paused';
+  const signedOut = paused && p.stateReasonCode === 'llm_signed_out';
   const approved = p.approval === 'approved' || p.approval === 'locked';
   const canEdit = p.state === 'ready';
   const frame = stateFrame(p.state);
@@ -203,12 +209,31 @@ export function ScenesNodeView(p: ScenesNodeViewProps) {
               {p.state === 'interrupted' ? (p.stateReason?.startsWith('Interrupted') ? p.stateReason : `Interrupted: ${p.stateReason ?? 'work stopped'}`) : (p.stateReason ?? 'Failed')}
             </div>
           ) : null}
+          {paused ? (
+            <div role="alert" className="k-node__line">
+              {signedOut ? 'Claude Code is signed out. Sign in, then retry.' : (p.stateReason ?? 'Paused')}
+            </div>
+          ) : null}
           {p.error !== null ? (
             <div role="alert">
               <Badge tone="danger" icon="alert" label={p.error} />
             </div>
           ) : null}
         </div>
+        {paused ? (
+          <div className="k-node__foot">
+            <span className="k-node__sub">{`${n} scenes`}</span>
+            <span className="k-spacer" />
+            {signedOut && p.onSignIn !== undefined ? (
+              <Button variant="secondary" className="k-btn--sm" onClick={p.onSignIn}>
+                Sign in
+              </Button>
+            ) : null}
+            <Button variant="primary" className="k-btn--sm" disabled={p.busy} onClick={p.onRetry}>
+              Retry
+            </Button>
+          </div>
+        ) : null}
         {failed ? (
           <div className="k-node__foot">
             <span className="k-node__sub">{`${n} scenes`}</span>
@@ -245,6 +270,10 @@ export default function ScenesNode({ data, selected }: NodeProps<ScenesFlowNode>
     const r = n?.state_reason;
     return typeof r === 'string' || r == null ? r : (r.message ?? null);
   });
+  const stateReasonCode = useEntity<{ state_reason?: { code?: string } | string | null }, string | null | undefined>('nodes', id, (n) => {
+    const r = n?.state_reason;
+    return typeof r === 'object' && r !== null ? (r.code ?? null) : null;
+  });
   const approval = useEntity<{ approval?: string }, string | undefined>('nodes', id, (n) => n?.approval);
   const entities = useKine((s) => s.entities['scenes']);
   const shots = useKine((s) => s.entities['shots']);
@@ -275,6 +304,8 @@ export default function ScenesNode({ data, selected }: NodeProps<ScenesFlowNode>
       nodeId={id}
       state={state}
       stateReason={stateReason}
+      stateReasonCode={stateReasonCode}
+      onSignIn={() => void run(async () => void (await command('llm.openLogin', {})))}
       approval={approval}
       scenes={scenes}
       allApprovedCount={allApprovedCount}

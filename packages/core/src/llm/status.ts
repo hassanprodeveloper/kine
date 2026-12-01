@@ -97,6 +97,22 @@ export class LlmStatusService {
     return this.refresh();
   }
 
+  /**
+   * A step run reported the CLI signed out while the last check said signed in: the run is the fresher evidence, so the
+   * cached status follows it (the next `llm.detect` re-checks). Other errors leave the status alone.
+   */
+  noteRunError(error: { code: string }): void {
+    if (error.code !== 'llm_signed_out') return;
+    const prev = this.current();
+    if (prev === null || prev.auth === 'signed_out') return;
+    const next = LlmStatusSchema.parse({ ...prev, auth: 'signed_out' });
+    const events = this.d.events();
+    events.transaction(this.d.tx, () => {
+      this.d.settings.set('llm.status', next);
+      events.emit([{ type: 'llm.status', entityId: next.backend, data: next }]);
+    });
+  }
+
   openLogin(): Promise<void> {
     return this.d.backend().openLogin();
   }

@@ -119,6 +119,8 @@ export interface StepRunnerDeps {
   /** Runs the posix `ps` identity check (Q-1-108). Default: a `NodeProcessRunner`. */
   process?: ProcessRunner;
   platform?: NodeJS.Platform;
+  /** A backend error ended a run (not a cancel or timeout): lets the status bar follow what the run saw (llm_signed_out ...). */
+  onBackendError?(error: KineError): void;
 }
 
 /**
@@ -538,6 +540,7 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
         const t = classify(failure ?? kineError('internal', 'no result').kine, cause, finishedAt);
         // The node reason is deliberately generic; keep the real error visible for diagnosis.
         console.error(`[kine] llm run ${runId} ended ${t.run} (${cause}): ${JSON.stringify(failure ?? 'no result')}`);
+        if (failure !== undefined && cause === 'error') deps.onBackendError?.(failure);
         closeRow(t.run, { error: t.error });
         finishNode(t);
         return { ok: false, outcome: t.outcome, error: t.error, runId };

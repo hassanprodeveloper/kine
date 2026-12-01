@@ -22,7 +22,9 @@ export function liveStatusItems(llm: AppSlice['llm'], providers: readonly Status
   const items: StatusItem[] = [];
   if (llm !== null) {
     const ok = llm.installed && (llm.auth === 'signed_in' || llm.auth === 'not_required');
-    items.push({ label: 'Claude Code', tone: ok ? 'success' : 'warning' });
+    // Say why it is not ready, so a warning dot is never unexplained (the dot alone was green while runs failed signed out).
+    const why = !llm.installed ? 'not installed' : llm.auth === 'signed_out' ? 'signed out' : llm.auth === 'limited' ? 'limit reached' : llm.compatibility === 'outdated' ? 'update needed' : '';
+    items.push({ label: ok && llm.compatibility !== 'outdated' ? 'Claude Code' : `Claude Code: ${why || 'check needed'}`, tone: ok && llm.compatibility !== 'outdated' ? 'success' : 'warning' });
   }
   for (const p of providers) {
     if (p.state === 'connected') items.push({ label: p.name, tone: 'success' });

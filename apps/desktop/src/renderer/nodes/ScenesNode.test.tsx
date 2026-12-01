@@ -173,6 +173,16 @@ describe('ScenesNode view', () => {
     expect(stopped).toContain('Retry');
   });
 
+  it('paused for a signed-out CLI explains it and offers Sign in and Retry; other pauses show the reason', () => {
+    const out = html({ state: 'paused', stateReason: 'Not logged in', stateReasonCode: 'llm_signed_out', onSignIn: () => {} });
+    expect(out).toContain('Claude Code is signed out');
+    expect(out).toContain('Sign in');
+    expect(out).toContain('Retry');
+    const other = html({ state: 'paused', stateReason: 'Usage limit reached', stateReasonCode: 'llm_limit' });
+    expect(other).toContain('Usage limit reached');
+    expect(other).not.toContain('Sign in');
+  });
+
   it('preparing shows progress, no list controls, no Retry', () => {
     const out = html({ state: 'preparing' });
     expect(out).toContain('Extracting scenes');

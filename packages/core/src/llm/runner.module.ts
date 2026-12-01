@@ -21,6 +21,7 @@ export const llmRunnerModule = defineModule({
       steps: discoverSteps(),
       clock: ctx.host.clock,
       timers: ctx.host.timers,
+      onBackendError: (e) => ctx.get('llmStatus').noteRunError(e),
     });
     runner.attach(ctx.get('projects'));
     ctx.provide('llmRunner', runner);

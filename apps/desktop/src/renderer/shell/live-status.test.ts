@@ -13,6 +13,11 @@ describe('status bar items (StatusBar.md, home-a-history.html, providers-list.ht
     ]);
   });
 
+  it('says why Claude Code is not ready (signed out, not installed) with a warning dot', () => {
+    expect(liveStatusItems({ ...llm, auth: 'signed_out' }, [])).toEqual([{ label: 'Claude Code: signed out', tone: 'warning' }]);
+    expect(liveStatusItems({ backend: 'claude-cli', installed: false }, [])).toEqual([{ label: 'Claude Code: not installed', tone: 'warning' }]);
+  });
+
   it('labels every provider state, a provider with no key included', () => {
     const items = liveStatusItems(llm, [
       { name: 'Kling', state: 'not_connected' },

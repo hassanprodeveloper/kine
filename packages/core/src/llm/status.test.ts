@@ -93,6 +93,18 @@ describe('LlmStatusService', () => {
     expect(t.seen.map((e) => e.auth)).toEqual(['signed_in', 'signed_out']);
   });
 
+  it('noteRunError: a run that saw llm_signed_out flips a signed-in cache to signed_out; other codes do not', async () => {
+    const t = setup();
+    t.set(bs({ auth: 'signed_in', authMethod: 'claude.ai' }));
+    await t.svc.refresh();
+    t.svc.noteRunError({ code: 'llm_failed' });
+    expect(t.seen).toHaveLength(1);
+    t.svc.noteRunError({ code: 'llm_signed_out' });
+    expect(t.seen.map((e) => e.auth)).toEqual(['signed_in', 'signed_out']);
+    t.svc.noteRunError({ code: 'llm_signed_out' });
+    expect(t.seen).toHaveLength(2); // already signed out -> no repeat event
+  });
+
   it('test runs the ping and emits limited with resetAt', async () => {
     const t = setup();
     t.set(bs({ auth: 'limited', resetAt: 123 }));
