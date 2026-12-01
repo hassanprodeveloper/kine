@@ -13,7 +13,7 @@ docs/process/workflow-review-2026-12.md §1.
 import argparse, collections, glob, json, os, re
 
 ap = argparse.ArgumentParser()
-ap.add_argument('--since', help='only API calls on or after this date (YYYY-MM-DD)')
+ap.add_argument('--since', help='only API calls at or after this UTC time (YYYY-MM-DD or YYYY-MM-DDTHH:MM)')
 ap.add_argument('--dir', help='transcripts directory')
 a = ap.parse_args()
 repo = os.path.realpath(os.path.join(os.path.dirname(__file__), '..'))
@@ -43,7 +43,7 @@ for p in glob.glob(os.path.join(d, '*.jsonl')) + glob.glob(os.path.join(d, '*', 
             e = json.loads(line)
         except ValueError:
             continue
-        if a.since and (e.get('timestamp') or '')[:10] < a.since:
+        if a.since and (e.get('timestamp') or '') < a.since:
             continue
         m = e.get('message')
         u = m.get('usage') if isinstance(m, dict) else None
