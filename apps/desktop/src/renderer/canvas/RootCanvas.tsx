@@ -1,13 +1,15 @@
 // Root canvas (13 §3, §8): renders the root nodes the store holds; nothing here knows which types exist (Q-1-48).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { ReactFlow, useNodesState, useReactFlow, useViewportStore, type Edge, type Node, type NodeChangeset } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
 import { getKine } from '../kine';
-import { kineStore, useKine } from '../store';
+import { kineStore, select, useKine } from '../store';
 import { Badge, EmptyState } from '../ui';
 import { deriveEdges, edgeTypes } from './live/edges';
 import { CANVAS_FLOW_PROPS, FIT_VIEW_OPTIONS, RESET_ZOOM, dragProps, openingViewProps, type CanvasTool as DragTool } from './live/flow';
 import { registerNodeFocuser } from './live/focus';
+import { isArrowKey, neighborNode, openFocusedNode } from './live/node-focus';
 import { actionForKey, isTypingTarget, shortcutCaps } from './live/keys';
 import { useMovingFlag } from './live/moving';
 import { nodeTypes } from './nodeTypes';
@@ -239,6 +241,28 @@ export function RootCanvas({ projectId }: { projectId: string }) {
     [onNodesChange, committer],
   );
 
+  // C10: on a focused node, Enter opens it and the arrow keys move focus along the edges. Captured, so React Flow's own
+  // arrow-key nudge of a selected node never runs.
+  const onNodeKeys = useCallback(
+    (e: ReactKeyboardEvent<HTMLDivElement>) => {
+      const el = e.target as HTMLElement;
+      if (!el.classList?.contains('react-flow__node')) return;
+      if (e.key === 'Enter') {
+        if (openFocusedNode(el)) e.preventDefault();
+        return;
+      }
+      if (!isArrowKey(e.key) || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const list = latest.current.map((n) => ({ id: n.id, x: n.position.x, y: n.position.y }));
+      const to = neighborNode(edgesRef.current, list, el.dataset['id'] ?? '', e.key);
+      if (to === null) return;
+      select({ kind: 'node', id: to });
+      e.currentTarget.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(to)}"]`)?.focus();
+    },
+    [],
+  );
+
   if (nodes.length === 0) {
     return (
       <div className="k-canvas" style={FILL}>
@@ -248,7 +272,7 @@ export function RootCanvas({ projectId }: { projectId: string }) {
     );
   }
   return (
-    <div ref={moving.ref} style={FILL} data-testid="root-canvas">
+    <div ref={moving.ref} style={FILL} data-testid="root-canvas" onKeyDownCapture={onNodeKeys}>
       {saveError !== null ? (
         <div style={ALERT} role="alert">
           <Badge tone="danger">{`Couldn't save the position: ${saveError}`}</Badge>
