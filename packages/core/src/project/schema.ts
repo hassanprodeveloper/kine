@@ -53,6 +53,8 @@ export const project = sqliteTable('project', {
   settingsJson: text('settings_json').notNull().default('{}'),
   styleJson: text('style_json').notNull().default('{}'),
   scriptLockedVersionId: text('script_locked_version_id'),
+  /** The version the Script node shows and edits (DL-69); the newest, backfilled to the approved or latest one. */
+  scriptCurrentVersionId: text('script_current_version_id'),
   pausedReason: text('paused_reason'),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
@@ -96,8 +98,7 @@ export const scriptVersion = sqliteTable(
   },
   (t) => [
     oneOf('script_version_source_check', t.source, SCRIPT_SOURCES),
-    // "approved_at non-null on at most one row" (02 §3)
-    uniqueIndex('script_version_one_approved_uq').on(sql`(1)`).where(sql`${t.approvedAt} IS NOT NULL`),
+    // DL-69: several versions may be approved (Duplicate as new version); `project.script_current_version_id` says which is current.
   ],
 );
 

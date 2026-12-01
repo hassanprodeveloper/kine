@@ -19,15 +19,16 @@ export const command = defineCommand({
     return open.tx((tx) => {
       const locked = (tx.sqlite.prepare('SELECT script_locked_version_id AS v FROM project').get() as { v: string | null } | undefined)?.v ?? null;
       if (locked !== null && locked !== versionId) throw kineError('locked', 'the script is approved and locked', { at: ctx.now });
-      const row = tx.sqlite.prepare('SELECT version FROM script_version WHERE id = ?').get(versionId) as { version: number } | undefined;
+      const row = tx.sqlite.prepare('SELECT version, approved_at FROM script_version WHERE id = ?').get(versionId) as { version: number; approved_at: number | null } | undefined;
       if (row === undefined) throw kineError('invalid_request', `unknown script version ${versionId}`, { at: ctx.now });
       const script = tx.sqlite.prepare("SELECT id FROM node WHERE idem_key = 'script'").get() as { id: string } | undefined;
       if (script === undefined) throw kineError('invalid_request', 'the project has no script node', { at: ctx.now });
 
       // A repeat for the locked version changes and announces nothing; it only makes sure the scenes node exists.
-      if (locked === null) {
+      const first = locked === null && row.approved_at === null;
+      if (first) {
         tx.sqlite.prepare('UPDATE script_version SET approved_at = ? WHERE id = ?').run(ctx.now, versionId);
-        tx.sqlite.prepare('UPDATE project SET script_locked_version_id = ?, updated_at = ?').run(versionId, ctx.now);
+        tx.sqlite.prepare('UPDATE project SET script_locked_version_id = ?, script_current_version_id = ?, updated_at = ?').run(versionId, versionId, ctx.now);
         tx.sqlite.prepare("UPDATE node SET approval = 'locked', updated_at = ? WHERE id = ?").run(ctx.now, script.id);
         open.events.emit([{ type: 'node.upserted', entityId: script.id, data: { approval: 'locked', updated_at: ctx.now } }], emitCtx);
       }
@@ -36,7 +37,7 @@ export const command = defineCommand({
         { now: ctx.now, emit: (inputs) => open.events.emit(inputs, emitCtx) },
         { type: 'scenes', canvas: 'root', refId: null, idemKey: `scenes:${versionId}`, ...SCENES_NODE_POS },
       );
-      if (locked === null) {
+      if (first) {
         open.events.emit([{ type: 'script.approved', entityId: versionId, data: { id: versionId, version: row.version, approved_at: ctx.now } }], emitCtx);
       }
       return { scenesNodeId: nodeId, existing };

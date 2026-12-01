@@ -1,6 +1,6 @@
 // Script node (13 §4, 04 §7): paste, version picker, inline editor, Approve. After approval it renders the design
 // ScriptNodeView (canvas-nodes.md, reference/canvas-full-pipeline.html): mono preview, counts, read-only note, Open.
-// "Duplicate as new version" is not rendered until Q3 is answered (S4-T21). Header only below 40% zoom (C7).
+// "Duplicate as new version" (W6, DL-69) copies the approved text into a new editable version. Header only below 40% zoom (C7).
 // The pre-approval paste, picker and edit states have no design (Unspecified): today's controls, k-* only.
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { type Node, type NodeProps } from '@xyflow/react';
@@ -49,20 +49,26 @@ export interface ScriptNodeViewProps {
   onDraft(text: string): void;
   onSave(): void;
   onApprove(): void;
+  /** Approved: `script.duplicate` (W6). */
+  onDuplicate?(): void;
   /** failed / interrupted: Retry in the footer (`node.retry`); the versions stay. */
   onRetry?(): void;
 }
 
-/** The version shown: the approved one once locked, else the picked one, else the newest. */
+/** The version shown: the newest once it is approved (it is the current one, DL-69), else the picked one, else the newest. */
 export function shownVersion(versions: readonly ScriptVersionEntry[], selectedId: string | null): ScriptVersionEntry | undefined {
-  return versions.find((v) => v.approvedAt !== null) ?? versions.find((v) => v.id === selectedId) ?? versions[versions.length - 1];
+  const latest = versions[versions.length - 1];
+  if (latest !== undefined && latest.approvedAt !== null) return latest;
+  return versions.find((v) => v.id === selectedId) ?? latest;
 }
 
 /** Where the Scenes skill selection lives: the script node, step `script.extract` (11 §5). */
 export const scriptSkillScope = (projectId: string, nodeId: string): SkillScope => ({ projectId, targetId: nodeId, stepId: 'script.extract' });
 
 export function isScriptLocked(approval: string | undefined, versions: readonly ScriptVersionEntry[]): boolean {
-  return approval === 'locked' || versions.some((v) => v.approvedAt !== null);
+  // The current (newest) version decides: after a duplicate the older approved versions no longer lock the node (DL-69).
+  const latest = versions[versions.length - 1];
+  return latest === undefined ? approval === 'locked' : latest.approvedAt !== null;
 }
 
 /** Presentation only; the container below owns the commands and the query. */
@@ -83,7 +89,7 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
           preview={text === undefined ? [{ text: 'Loading…' }] : previewRuns(text)}
           counts={[...(p.counts ?? []), ...(p.skillCount !== undefined && p.skillCount > 0 ? [compactLabel(p.skillCount)] : [])]}
           locked
-          duplicate={false}
+          {...(p.onDuplicate !== undefined ? { onDuplicate: p.onDuplicate } : { duplicate: false })}
           previewClass={`${styles['preview']} nodrag nowheel`}
           selected={p.selected ?? false}
           lod={p.lod ?? false}
@@ -329,6 +335,14 @@ export default function ScriptNode({ data, selected }: NodeProps<ScriptFlowNode>
         })
       }
       onRetry={() => void run(async () => void (await getKine().command('node.retry', { id }, stream)))}
+      onDuplicate={() =>
+        void run(async () => {
+          if (shown === undefined) return;
+          const out = await getKine().command('script.duplicate', { versionId: shown.id }, stream);
+          setSelectedId(out.versionId);
+          setMode('view');
+        })
+      }
       onApprove={() =>
         void run(async () => {
           if (shown !== undefined) await getKine().command('script.approve', { versionId: shown.id }, stream);

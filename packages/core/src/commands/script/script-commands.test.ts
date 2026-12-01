@@ -211,4 +211,35 @@ describe('script commands', () => {
     r2.open.db.sqlite.prepare("DELETE FROM node WHERE type = 'script'").run();
     expect(code(await r2.call('script.approve', { versionId: p.versionId }))).toBe('invalid_request');
   });
+
+  it('duplicate (DL-69): n+1 unapproved and current, the old version stays approved, approving n+1 adds a second Scenes node', async () => {
+    const r = await boot();
+    const a = await r.ok<{ versionId: string }>('script.paste', { text: 'story' });
+    const first = await r.ok<{ scenesNodeId: string }>('script.approve', { versionId: a.versionId });
+    const d = await r.ok<{ versionId: string }>('script.duplicate', { versionId: a.versionId });
+    expect(d.versionId).not.toBe(a.versionId);
+    expect(rows(r, 'SELECT version, approved_at, rel_path FROM script_version ORDER BY version')).toEqual([
+      { version: 1, approved_at: 5000, rel_path: 'script/v001.md' },
+      { version: 2, approved_at: null, rel_path: 'script/v002.md' },
+    ]);
+    expect(file(r, 'v002.md')).toBe('story');
+    expect(rows(r, 'SELECT script_current_version_id AS c, script_locked_version_id AS l FROM project')).toEqual([{ c: d.versionId, l: null }]);
+    expect(rows(r, "SELECT approval FROM node WHERE type = 'script'")).toEqual([{ approval: 'none' }]);
+    // the new version is editable again
+    const e = await r.ok<{ versionId: string; version: number }>('script.edit', { text: 'story 2' });
+    expect(e.version).toBe(3);
+    const ap = await r.ok<{ scenesNodeId: string; existing: boolean }>('script.approve', { versionId: e.versionId });
+    expect(ap.existing).toBe(false);
+    expect(ap.scenesNodeId).not.toBe(first.scenesNodeId);
+    expect(rows(r, "SELECT idem_key FROM node WHERE type = 'scenes' ORDER BY idem_key")).toHaveLength(2);
+    expect(rows(r, 'SELECT script_current_version_id AS c, script_locked_version_id AS l FROM project')).toEqual([{ c: e.versionId, l: e.versionId }]);
+  });
+
+  it('duplicate rejects an unapproved or unknown version', async () => {
+    const r = await boot();
+    const a = await r.ok<{ versionId: string }>('script.paste', { text: 'story' });
+    expect(code(await r.call('script.duplicate', { versionId: a.versionId }))).toBe('invalid_request');
+    expect(code(await r.call('script.duplicate', { versionId: ulid() }))).toBe('invalid_request');
+  });
+
 });

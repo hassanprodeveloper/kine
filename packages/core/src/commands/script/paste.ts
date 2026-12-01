@@ -32,6 +32,7 @@ export function saveScriptVersion(ctx: HandlerCtx, text: string, source: ScriptS
     tx.sqlite
       .prepare('INSERT INTO script_version (id, version, source, rel_path, sha256, created_at) VALUES (?,?,?,?,?,?)')
       .run(id, version, source, relPath, sha256, ctx.now);
+    tx.sqlite.prepare('UPDATE project SET script_current_version_id = ?').run(id);
     open.events.emit([{ type: 'script.version.added', entityId: id, data: { id, version, approved_at: null } }], {
       ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
       clientId: ctx.client.id,

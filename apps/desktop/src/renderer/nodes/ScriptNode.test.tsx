@@ -115,7 +115,7 @@ describe('ScriptNode view', () => {
     expect(out).not.toContain('Edit</button>');
   });
 
-  it('approved: the design view with counts, the read-only note and Open only (no Duplicate while Q3 is open)', () => {
+  it('approved: the design view with counts, the read-only note and Open only (no Duplicate button without a handler)', () => {
     const out = html({ approval: 'locked', versions: [v(1, 'INT. DECK - DAWN\nAli waits.', 10)], counts: ['2 scenes', '1 character', '1 location'] });
     expect(out).toContain('k-node k-node--script');
     expect(out).toContain('<div class="k-doc" data-testid="script-preview"><b>INT. DECK - DAWN</b>\nAli waits.</div>');
@@ -127,6 +127,24 @@ describe('ScriptNode view', () => {
     expect(out).not.toContain('k-seg');
     expect(out).not.toContain('k-node__sub');
     expect((out.match(/<button/g) ?? []).length).toBe(1);
+  });
+
+  it('approved with a handler: Duplicate as new version is drawn and calls onDuplicate (W6, DL-69)', () => {
+    const onDuplicate = vi.fn();
+    const props = { ...base, approval: 'locked', versions: [v(1, 'a', 10)], onDuplicate };
+    expect(renderToStaticMarkup(<ScriptNodeView {...props} />)).toContain('Duplicate as new version</button>');
+    const el = ScriptNodeView(props);
+    const design = (el.props as { children: { props: Record<string, unknown> } }).children;
+    expect(design.props['duplicate']).toBeUndefined();
+    (design.props['onDuplicate'] as () => void)();
+    expect(onDuplicate).toHaveBeenCalledTimes(1);
+  });
+
+  it('after a duplicate the newest version is unapproved: editable again, the old approved version does not lock', () => {
+    const out = html({ approval: 'none', versions: [v(1, 'old', 10), v(2, 'old')] });
+    expect(out).not.toContain('script-lock');
+    expect(out).toContain('Approve</button>');
+    expect(out).toContain('Edit</button>');
   });
 
   const long = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join('\n');

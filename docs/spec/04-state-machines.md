@@ -176,6 +176,7 @@ Labels (W16): Not approved, Approved, In progress, All approved. An approved sce
 | Phase | Allowed |
 |---|---|
 | Before approval | paste, generate, edit (each save = new `script_version`) |
+| `script.duplicate` | approved version only: copies its text into version n+1 (unapproved, current), clears `script_locked_version_id`, node approval `none`; the old version, its scenes and takes stay (DL-69) |
 | `script.approve` | sets `project.script_locked_version_id`, node approval `locked`, creates scenes node (node-first) |
 | After approval | read-only; all `script.*` mutations rejected `locked`. Changes go through Duplicate as new version (W6) |
 

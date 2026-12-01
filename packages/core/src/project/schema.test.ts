@@ -23,7 +23,7 @@ const columns = (t: string): string[] => (db.pragma(`table_info(${t})`) as { nam
 
 // 02 §3, in column order.
 const expected: Record<string, string[]> = {
-  project: ['id', 'name', 'slug', 'schema_version', 'settings_json', 'style_json', 'script_locked_version_id', 'paused_reason', 'created_at', 'updated_at'],
+  project: ['id', 'name', 'slug', 'schema_version', 'settings_json', 'style_json', 'script_locked_version_id', 'paused_reason', 'created_at', 'updated_at', 'script_current_version_id'],
   node: ['id', 'type', 'canvas', 'ref_id', 'idem_key', 'state', 'state_reason_json', 'approval', 'x', 'y', 'created_at', 'updated_at'],
   script_version: ['id', 'version', 'source', 'rel_path', 'sha256', 'llm_run_id', 'created_at', 'approved_at'],
   scene: ['id', 'order_key', 'folder_name', 'slugline', 'summary', 'location_subject_id', 'est_duration_sec', 'style_override_json', 'approved_at', 'shots_node_id', 'autopilot_json', 'script_version_id', 'text'],
@@ -99,11 +99,11 @@ describe('project migrations 0000 + 0001 (Q-1-17, R-P1)', () => {
     expect(() => db.prepare("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES ('h2','s1','b','SH01',5,'{}')").run()).toThrow(/UNIQUE/);
   });
 
-  it('script_version: approved_at is non-null on at most one row (02 §3)', () => {
+  it('script_version: several versions may be approved (DL-69, migration 0004)', () => {
     const ins = db.prepare("INSERT INTO script_version (id,version,source,rel_path,sha256,created_at,approved_at) VALUES (?,?,'pasted','script/v001.md','x',1,?)");
     ins.run('a', 1, 5);
     ins.run('b', 2, null);
-    expect(() => ins.run('c', 3, 6)).toThrow(/UNIQUE/);
+    expect(() => ins.run('c', 3, 6)).not.toThrow(); // DL-69: several approved versions are allowed
   });
 
   it('enum CHECK constraints reject unknown values', () => {
@@ -187,7 +187,8 @@ describe('project migrations 0000 + 0001 (Q-1-17, R-P1)', () => {
     }
     expect(declared).toEqual(expected);
     // A rebuild drops the table's indexes and creates them again: compare as a set.
-    const idx = [...new Set([...sql.matchAll(/CREATE (?:UNIQUE )?INDEX `(\w+)`/g)].map((m) => m[1]))].sort();
+    const dropped = new Set([...sql.matchAll(/^DROP INDEX `(\w+)`;/gm)].map((m) => m[1]));
+    const idx = [...new Set([...sql.matchAll(/CREATE (?:UNIQUE )?INDEX `(\w+)`/g)].map((m) => m[1]))].filter((n) => !dropped.has(n)).sort();
     const real = (db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND sql IS NOT NULL").all() as { name: string }[]).map((r) => r.name).sort();
     expect(idx).toEqual(real);
     // Regenerating with no diff is checked with `pnpm --filter @kine/core db:generate:project` (see the report).

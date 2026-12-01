@@ -29,6 +29,13 @@
       "when": 1796132385389,
       "tag": "0003_sad_the_renegades",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796163509152,
+      "tag": "0004_current_script_version",
+      "breakpoints": true
     }
   ]
 }

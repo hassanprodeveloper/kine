@@ -16,7 +16,7 @@ export interface ScriptNodeViewProps extends NodeViewProps {
   counts: readonly string[];
   /** Approved: shows the read-only note. */
   locked: boolean;
-  /** False hides "Duplicate as new version" (the live node while Q3 is open, S4-T21). Default true, as drawn. */
+  /** False hides "Duplicate as new version". Default true, as drawn. */
   duplicate?: boolean;
   /** Optional wrapper class around the preview (the live node bounds and scrolls it); the static fixture sets none. */
   previewClass?: string;

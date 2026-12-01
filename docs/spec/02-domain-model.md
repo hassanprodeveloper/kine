@@ -44,7 +44,8 @@ erDiagram
 | schema_version | INTEGER | mirrors drizzle migration count |
 | settings_json | TEXT | `ProjectSettings`: default image/video model, aspect, resolution, duration, draft default, per-provider concurrency override, `timelineFps` (24\|25\|30, default 24; EDL/FCPXML), `dialogueLanguage` (default `English`; Seedance dialogue language clause), autoDraftReview (DL-10) |
 | style_json | TEXT | style block: lens, lighting, palette, filmLook, freeText |
-| script_locked_version_id | TEXT NULL | set on script approval |
+| script_locked_version_id | TEXT NULL | set on script approval; cleared by `script.duplicate` (DL-69) |
+| script_current_version_id | TEXT NULL | the version the Script node shows and edits; the newest (migration 0004, DL-69) |
 | paused_reason | TEXT NULL | for home screen |
 | created_at, updated_at | INTEGER | |
 
@@ -61,7 +62,7 @@ erDiagram
 | rel_path | TEXT | |
 | sha256 | TEXT | |
 | llm_run_id | TEXT NULL | |
-| created_at, approved_at | INTEGER | approved_at non-null on at most one row |
+| created_at, approved_at | INTEGER | several versions may be approved (DL-69; the 0004 migration dropped `script_version_one_approved_uq`) |
 
 ### subject (character / prop / location)
 | Column | Type | Notes |

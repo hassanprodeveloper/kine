@@ -135,6 +135,7 @@ export const ProjectRowSchema = z.strictObject({
   paused_reason: z.string().nullable(),
   created_at: ms,
   updated_at: ms,
+  script_current_version_id: z.string().nullable(),
 });
 export type ProjectRow = z.output<typeof ProjectRowSchema>;
 
