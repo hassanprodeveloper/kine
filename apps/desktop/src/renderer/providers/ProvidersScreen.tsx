@@ -1,6 +1,6 @@
 // Providers page (providers-list.html, providers-empty.html; PV1-PV6): one row per provider from `provider.list`, the detail panel of the
 // selected one (Test key, Replace, Remove key, model switches, usage), the app-wide pause banner and the empty state when no key is saved.
-// The Add provider dialog is S6-T16's.
+// Add provider and Add key open the Add provider dialog (PV7).
 import type { ModelManifest } from '@kine/schema';
 import { useCallback, useEffect, useState } from 'react';
 import { getKine } from '../kine';
@@ -9,6 +9,7 @@ import { testProviderKey } from '../onboarding/ProvidersStep';
 import { Icon } from '../shell/icons';
 import { providerPausedBanner } from '../shell/live-status';
 import { useKine } from '../store';
+import { AddProviderDialog } from './AddProviderDialog';
 import { DestinationShell, PageHead } from './DestinationShell';
 import { ProviderDetail, type DetailModel } from './ProviderDetail';
 import { ProviderList, ProvidersEmpty, type ProviderRowData } from './ProviderList';
@@ -37,6 +38,8 @@ export default function ProvidersScreen() {
   const [busy, setBusy] = useState<'test' | 'replace' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
+  /** The Add provider dialog: closed (null), or open on a provider id ('' = the first one without a key). */
+  const [adding, setAdding] = useState<string | null>(null);
   const savedKeys = useKine((s) => s.app.providers);
   const stored = useKine((s) => s.app.settings?.['models.disabled']);
   const [disabled, setDisabled] = useState<readonly string[]>(stored ?? []);
@@ -154,7 +157,7 @@ export default function ProvidersScreen() {
         text={PROVIDERS_HELP}
         action={
           empty ? undefined : (
-            <button type="button" className="k-btn k-btn--primary k-btn--sm">
+            <button type="button" className="k-btn k-btn--primary k-btn--sm" onClick={() => setAdding('')}>
               <Icon name="plus" size={16} />
               Add provider
             </button>
@@ -162,10 +165,21 @@ export default function ProvidersScreen() {
         }
       />
       {rows === null ? null : empty ? (
-        <ProvidersEmpty available={list.map((r) => r.name)} />
+        <ProvidersEmpty available={list.map((r) => r.name)} onAdd={() => setAdding('')} />
       ) : (
-        <ProviderList rows={list} selectedId={selectedId} offlineIds={offline} onSelect={setSelected} onResume={(id) => void resume(id)} />
+        <ProviderList rows={list} selectedId={selectedId} offlineIds={offline} onSelect={setSelected} onResume={(id) => void resume(id)} onAddKey={setAdding} />
       )}
+      {adding !== null ? (
+        <AddProviderDialog
+          providers={list.filter((r) => r.state === 'not_connected')}
+          {...(adding === '' ? {} : { initialId: adding })}
+          onClose={() => setAdding(null)}
+          onSaved={() => {
+            setAdding(null);
+            void load();
+          }}
+        />
+      ) : null}
       {removing && row !== undefined ? (
         <RemoveKeyDialog provider={row.name} models={detail.filter((m) => m.on).map((m) => m.name)} onCancel={() => setRemoving(false)} onConfirm={() => void remove(row)} />
       ) : null}

@@ -9,6 +9,8 @@ export interface DialogProps {
   onClose(): void;
   /** Width from the reference when it differs from `.k-dialog`'s (scene-approve-confirm.html: 460). */
   width?: number;
+  /** The scrim covers only the area between the title bar and the status bar (providers-add-dialog.html). */
+  belowTitleBar?: boolean;
   children: ReactNode;
 }
 
@@ -21,7 +23,7 @@ function focusables(root: HTMLElement): HTMLElement[] {
   );
 }
 
-export function Dialog({ title, onClose, width, children }: DialogProps) {
+export function Dialog({ title, onClose, width, belowTitleBar = false, children }: DialogProps) {
   const titleId = useId();
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
@@ -62,7 +64,7 @@ export function Dialog({ title, onClose, width, children }: DialogProps) {
   }, []);
 
   return createPortal(
-    <div className="k-scrim" style={{ position: 'fixed', inset: 0, zIndex: 'var(--z-modal)' }}>
+    <div className="k-scrim" style={{ position: 'fixed', inset: belowTitleBar ? 'var(--layout-titlebar) 0 var(--layout-statusbar)' : 0, zIndex: 'var(--z-modal)' }}>
       <div ref={ref} className="k-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} style={width === undefined ? undefined : { width }}>
         <h2 className="k-dialog__title" id={titleId}>
           {title}

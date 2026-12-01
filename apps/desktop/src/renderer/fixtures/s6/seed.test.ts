@@ -56,4 +56,10 @@ describe('S6 live seeds', () => {
     expect(seed.providers.find((r) => r.name === 'Kling')?.state).toBe('paused');
     expect(seed.running).toBe(2);
   });
+
+  it('providers-add-dialog: the empty page, with two providers still without a key for the dialog', () => {
+    const seed = S6_SEEDS['providers-add-dialog']!;
+    expect(seed.app.providers).toEqual([]);
+    expect(seed.providers.filter((r) => r.state === 'not_connected').map((r) => r.name)).toEqual(['MiniMax', 'Higgsfield']);
+  });
 });

@@ -186,7 +186,7 @@ export const S6_SEEDS: Record<string, S6Seed> = {
     ],
   },
   'providers-empty': page(EMPTY_ROWS, [], []),
-  'providers-add-dialog': page([], [], []),
+  'providers-add-dialog': page(EMPTY_ROWS, [], []),
   'skills-list-editor': page([], SKILLS, [BYTEPLUS_KEY]),
 };
 

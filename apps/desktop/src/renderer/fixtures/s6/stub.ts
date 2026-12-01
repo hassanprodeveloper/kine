@@ -49,7 +49,13 @@ export function createS6StubPort(seed: S6Seed): StubPort {
       }
       if (m.kind === 'command' && answerS6Command(seed, m.type ?? '') !== undefined) {
         inner.commands.push({ type: m.type ?? '', payload: m.payload, stream: m.stream ?? 'app' });
-        reply({ kind: 'result', id: m.id, ok: true, data: answerS6Command(seed, m.type ?? '') });
+        const data = answerS6Command(seed, m.type ?? '');
+        // `{ __refused: '<message>' }` answers the command with an engine refusal (a rejected key: S6-T04).
+        if (data !== null && typeof data === 'object' && '__refused' in data) {
+          reply({ kind: 'result', id: m.id, ok: false, error: { code: 'internal', message: String((data as { __refused: unknown }).__refused), retryable: false, at: 0 } });
+          return;
+        }
+        reply({ kind: 'result', id: m.id, ok: true, data });
         return;
       }
       inner.post(raw);

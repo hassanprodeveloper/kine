@@ -63,8 +63,8 @@ export default function S6LiveFixture({ name }: { name: string }) {
     );
   }
   const opening = setupOpeningFor(name);
-  // The Skills page is mounted here by S6-T15; the add-dialog by S6-T14.
-  if (name === 'providers-list' || name === 'providers-empty') {
+  // The Skills page is mounted here by S6-T15. The Add provider dialog opens from the page's buttons (S6-T18).
+  if (name === 'providers-list' || name === 'providers-empty' || name === 'providers-add-dialog') {
     return (
       <Suspense fallback={null}>
         <ProvidersScreen />
