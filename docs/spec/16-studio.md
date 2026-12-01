@@ -122,7 +122,7 @@ Reuses 13 §6 with these differences:
 
 ## 5. Status: what the card shows
 
-The card status = studio phase + attempt state (04 §3). Card copy is exactly as drawn in `home-spec.html` (H8, H13–H15).
+The card status = studio phase + attempt state (04 §3). Card copy is exactly as drawn in `home-spec.html` (H8, H13–H15) (card-states region of the screen). Cancelled and Lost have no card design and keep their engine states (the table below).
 
 Display order (H8): Refining prompt (only when Refine with Claude is on), then Submitting, Waiting, Generating (elapsed time), Downloading (percent), Ready; exits Failed, Paused, Unknown. The engine order below (waiting for a limiter slot before submitting, 04 §3) differs from the H8 list; flagged for the owner to confirm the display order (A2 §3 row 5).
 
