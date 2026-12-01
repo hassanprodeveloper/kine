@@ -71,6 +71,7 @@ const settings = (completed: boolean): AppSnapshot['settings'] => ({
   'models.disabled': [],
   'skills.disabled': [],
   'skills.added': {},
+  'skills.selection.studio.refinePrompt': [],
   'tracker.latencyEwma': {},
   'provider.byteplus.assetProjectName': 'default',
   'provider.byteplus.assetTier': 'entry',

@@ -40,6 +40,8 @@ export const AppSettingsSchemas = {
   "skills.disabled": z.array(z.string()).default([]),
   /** When each skill was created or duplicated (ISO time); orders the Skills list (11 §3). */
   "skills.added": z.record(z.string(), z.string()).default({}),
+  /** Home's Refine picker selection: skill names, newest first (11 §3, §5). */
+  "skills.selection.studio.refinePrompt": z.array(z.string()).default([]),
   "tracker.latencyEwma": LatencyEwmaSchema.default({}),
   /** ModelArk project the asset library lives in; same on create and get (05 §8 "Scope"). Default UNVERIFIED (Q-2-67). */
   "provider.byteplus.assetProjectName": z.string().min(1).default("default"),

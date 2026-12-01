@@ -91,6 +91,24 @@ describe('claude-cli run against fake claude', () => {
     expect(readdirSync(dir).filter((n) => n.startsWith('kine-claude-'))).toEqual([]);
   });
 
+  it('with skills: system.md carries the bodies, and the temp dir is gone after success and after failure', async () => {
+    let seen = '';
+    const spy = (): ProcessRunner => ({
+      spawn(file, args, opts) {
+        if (!args.includes('--append-system-prompt-file')) return new NodeProcessRunner().spawn(file, args, opts);
+        seen = readFileSync(args[args.indexOf('--append-system-prompt-file') + 1]!, 'utf8');
+        expect(args).not.toContain('--add-dir');
+        return new NodeProcessRunner().spawn(file, args, opts);
+      },
+    });
+    const skills = [{ name: 'alpha', body: 'A' }, { name: 'beta', body: 'B' }];
+    await backendOf({ runner: spy() }).run(req({ skills }), ctx());
+    expect(seen).toBe('SYSTEM TEXT\n\n## Skill: alpha\n\nA\n\n## Skill: beta\n\nB\n');
+    expect(readdirSync(dir).filter((n) => n.startsWith('kine-claude-'))).toEqual([]);
+    await backendOf({ runner: spy() }).run(req({ skills, workingDir: join(dir, 'missing') }), ctx()).catch(() => undefined);
+    expect(readdirSync(dir).filter((n) => n.startsWith('kine-claude-'))).toEqual([]);
+  });
+
   it('passes the computed env: every DL-28 variable gone, KINE_RUN_ID only added, CLAUDE_CONFIG_DIR only when set', async () => {
     for (const n of STRIPPED_AUTH_ENV) env[n] = 'secret';
     env.CLAUDE_CONFIG_DIR = '/user/cfg';

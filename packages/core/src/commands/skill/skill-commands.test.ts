@@ -8,7 +8,9 @@ import type { HandlerCtx } from '../define';
 import { discoverCommands } from '../registry';
 import { command as del } from './delete';
 import { command as save } from './save';
+import { command as select } from './select';
 import { command as setEnabled } from './set-enabled';
+import { query as selection } from '../../queries/skill-selection';
 
 function rig() {
   const root = mkdtempSync(join(tmpdir(), 'kine-skillcmd-'));
@@ -48,5 +50,30 @@ describe('skill commands and query', () => {
     await expect(save.handle(ctx, { name: 'Bad', description: 'D', instructions: '' })).rejects.toMatchObject({
       kine: { code: 'invalid_request', providerCode: 'name_format' },
     });
+  });
+});
+
+describe('skill.select / skill.selection', () => {
+  it('are discovered', async () => {
+    expect(discoverCommands().has('skill.select')).toBe(true);
+  });
+  it('Home round-trips through the app setting', async () => {
+    const { ctx, kv } = rig();
+    await select.handle(ctx, { stepId: 'studio.refinePrompt', names: ['x', 'y', 'x'] });
+    expect(kv['skills.selection.studio.refinePrompt']).toEqual(['x', 'y']);
+    const svc = ctx.engine as unknown as { get(k: string): { get(k: string): unknown } };
+    expect(svc.get('settings').get('skills.selection.studio.refinePrompt')).toEqual(['x', 'y']);
+    expect(await selection.handle(ctx, { stepId: 'studio.refinePrompt' })).toEqual({ names: ['x', 'y'] });
+  });
+  it('a node target round-trips through project kv', async () => {
+    const { ctx } = rig();
+    const m = new Map<string, string>();
+    const db = { sqlite: { prepare: () => ({ get: (k: string) => (m.has(k) ? { v: m.get(k) } : undefined), run: (k: string, v: string) => void m.set(k, v) }) } };
+    const open = { db, tx: (fn: (t: typeof db) => void) => fn(db) };
+    const engine = { get: (k: string) => (k === 'projects' ? { current: () => open } : (ctx.engine as unknown as { get(k: string): unknown }).get(k)) } as unknown as EngineContext;
+    const c2 = { ...ctx, engine };
+    await select.handle(c2, { projectId: 'p', targetId: 'n1', stepId: 'script.extract', names: ['a'] });
+    expect(m.get('skills.selection:n1:script.extract')).toBe('["a"]');
+    expect(await selection.handle(c2, { projectId: 'p', targetId: 'n1', stepId: 'script.extract' })).toEqual({ names: ['a'] });
   });
 });

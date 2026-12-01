@@ -2,6 +2,9 @@
 // cancels in-flight runs when a project closes and sweeps orphaned `running` rows when one opens (08 §6).
 import { defineModule } from '../modules';
 import { createStepRunner, type StepRunner } from './runner';
+import { resolveSkills } from '../skills/resolve';
+import { HOME_STEP, readProjectSelection } from '../skills/selection';
+import { listSkills } from '../skills/store';
 import { discoverSteps } from './steps/registry';
 
 declare module '../modules' {
@@ -21,6 +24,15 @@ export const llmRunnerModule = defineModule({
       steps: discoverSteps(),
       clock: ctx.host.clock,
       timers: ctx.host.timers,
+      skills: (project, nodeId, stepId) => {
+        const names = stepId === HOME_STEP ? settings.get('skills.selection.studio.refinePrompt') : readProjectSelection(project.db, nodeId, stepId);
+        if (names.length === 0) return [];
+        const rows = listSkills(
+          { userData: ctx.paths.userData, resources: ctx.paths.resources },
+          { added: settings.get('skills.added'), disabled: settings.get('skills.disabled') },
+        );
+        return resolveSkills(rows, names);
+      },
       onBackendError: (e) => ctx.get('llmStatus').noteRunError(e),
     });
     runner.attach(ctx.get('projects'));

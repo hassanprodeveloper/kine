@@ -8,6 +8,7 @@ import type { LlmRunCtx } from '../../backend';
 import { buildArgs, userMessageLine } from './args';
 import { childEnv } from './env';
 import { classifyRun } from './map-error';
+import { systemWithSkills } from './skills-dir';
 import { spawnTarget } from './spawn-target';
 import { MalformedEvent, NdjsonSplitter, findResult, initInfo, phaseOf } from './stream';
 
@@ -68,7 +69,7 @@ export async function runClaude(d: RunDeps, req: LlmRequest, ctx: LlmRunCtx, mod
   const startedAt = d.now();
   try {
     const systemFile = join(dir, 'system.md');
-    writeFileSync(systemFile, req.system);
+    writeFileSync(systemFile, systemWithSkills(req.system, req.skills));
     const args = buildArgs({ req, settings, systemFile, ...(mode.resume !== undefined ? { resume: mode.resume } : {}) });
     const splitter = new NdjsonSplitter();
     const emit = (events: Record<string, unknown>[]): void => {

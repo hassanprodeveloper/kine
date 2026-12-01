@@ -13,7 +13,7 @@ import { hook as interruptStale } from '../project/hooks/interrupt-stale-nodes';
 import { createProjectService, type OpenProject, type ProjectService } from '../project/service';
 import { createFakeBackend, fakeError, type FakeBackend, type FakeBackendOptions } from './backends/fake';
 import { RunLog, STDERR_MAX_BYTES } from './run-log';
-import { createStepRunner, killOrphanPid, LLM_RUN_STATUSES, type StepRunner, type StepRunResult } from './runner';
+import { createStepRunner, killOrphanPid, LLM_RUN_STATUSES, type StepRunner, type StepRunnerDeps, type StepRunResult } from './runner';
 import { defineStep, outputJsonSchema, TIMEOUT_TEXT_MS, type AnyStep } from './steps/define';
 import { buildStepRegistry } from './steps/registry';
 
@@ -68,7 +68,7 @@ interface Rig {
   backend: FakeBackend;
   step: AnyStep;
 }
-function rig(opts: { backend?: FakeBackendOptions; step?: AnyStep; concurrency?: () => number; timers?: Timers } = {}): Rig {
+function rig(opts: { backend?: FakeBackendOptions; step?: AnyStep; concurrency?: () => number; timers?: Timers; skills?: StepRunnerDeps['skills'] } = {}): Rig {
   const backend = createFakeBackend(opts.backend);
   const step = opts.step ?? echo();
   const runner = createStepRunner({
@@ -77,6 +77,7 @@ function rig(opts: { backend?: FakeBackendOptions; step?: AnyStep; concurrency?:
     clock: { now: () => now },
     timers: opts.timers ?? realTimers,
     ...(opts.concurrency ? { concurrency: opts.concurrency } : {}),
+    ...(opts.skills ? { skills: opts.skills } : {}),
   });
   return { runner, backend, step };
 }
@@ -94,6 +95,25 @@ function deferred(): { promise: Promise<void>; resolve(): void } {
   return { promise, resolve };
 }
 const flush = () => new Promise((r) => setTimeout(r, 5));
+
+describe('skills', () => {
+  const two = [
+    { name: 'a', body: 'BODY A', sha256: 'h1' },
+    { name: 'b', body: 'BODY B', sha256: 'h2' },
+  ];
+  it('passes resolved skills in order to the backend and records name + sha256 in skills_json', async () => {
+    const r = rig({ backend: { script: [{ kind: 'ok', output: good }] }, skills: () => two });
+    await run(r, node());
+    expect(r.backend.calls[0]?.req?.skills).toEqual([{ name: 'a', body: 'BODY A' }, { name: 'b', body: 'BODY B' }]);
+    expect(JSON.parse(String(runs()[0]?.skills_json))).toEqual([{ name: 'a', sha256: 'h1' }, { name: 'b', sha256: 'h2' }]);
+  });
+  it('with no skills the request has no skills key and skills_json is null', async () => {
+    const r = rig({ backend: { script: [{ kind: 'ok', output: good }] }, skills: () => [] });
+    await run(r, node());
+    expect(r.backend.calls[0]?.req).not.toHaveProperty('skills');
+    expect(runs()[0]?.skills_json).toBeNull();
+  });
+});
 
 describe('success', () => {
   it('writes a succeeded llm_run row, moves the node to ready and returns the validated output', async () => {

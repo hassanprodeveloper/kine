@@ -33,6 +33,7 @@ import { NodeProcessRunner } from '../host/node-process';
 import type { Clock, ProcessRunner, Timers } from '../host/ports';
 import type { OpenProject, ProjectService } from '../project/service';
 import type { LlmBackend, LlmProgress, LlmRunCtx } from './backend';
+import { skillsJson, type ResolvedSkill } from '../skills/resolve';
 import { RunLog, runPidRelPath } from './run-log';
 import { outputJsonSchema, type AnyStep } from './steps/define';
 import type { StepRegistry } from './steps/registry';
@@ -121,6 +122,8 @@ export interface StepRunnerDeps {
   platform?: NodeJS.Platform;
   /** A backend error ended a run (not a cancel or timeout): lets the status bar follow what the run saw (llm_signed_out ...). */
   onBackendError?(error: KineError): void;
+  /** The skills a step run gets: the saved selection for (node, step), resolved (11 §5). Default: none. */
+  skills?(project: OpenProject, nodeId: string, stepId: string): ResolvedSkill[];
 }
 
 /**
@@ -434,6 +437,8 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
       system += `\n\nReturn only a JSON object that matches this JSON Schema:\n${JSON.stringify(schema, null, 2)}`;
     }
     const inputHash = hashInput(input);
+    const skills = deps.skills?.(project, req.nodeId, step.id) ?? [];
+    const skillsRecord = skillsJson(skills);
     const base = {
       stepId: step.id,
       system,
@@ -442,6 +447,7 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
       workingDir: project.root,
       timeoutMs: step.timeoutMs,
       maxTurns: step.maxTurns,
+      ...(skills.length > 0 ? { skills: skills.map(({ name, body }) => ({ name, body })) } : {}),
       ...(caps.effortLevels?.includes(step.effort) ? { effort: step.effort } : {}),
     } satisfies Omit<LlmRequest, 'runId' | 'sessionId' | 'user'>;
 
@@ -462,8 +468,8 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
       log.writeInputs(system, prompt);
       write(ctx, (tx, emit) => {
         tx.sqlite
-          .prepare('INSERT INTO llm_run (id, node_id, step, backend, status, input_hash, session_id, started_at, attempt) VALUES (?,?,?,?,?,?,?,?,?)')
-          .run(runId, req.nodeId, step.id, backend.id, 'running', inputHash, continueWith?.session ?? sessionId, startedAt, attempt);
+          .prepare('INSERT INTO llm_run (id, node_id, step, backend, status, input_hash, skills_json, session_id, started_at, attempt) VALUES (?,?,?,?,?,?,?,?,?,?)')
+          .run(runId, req.nodeId, step.id, backend.id, 'running', inputHash, skillsRecord, continueWith?.session ?? sessionId, startedAt, attempt);
         emit([{ type: 'llm.run.updated', entityId: runId, data: { node_id: req.nodeId, step: step.id, backend: backend.id, status: 'running', error: null, started_at: startedAt, finished_at: null } }]);
       });
 

@@ -56,7 +56,7 @@ LlmCapabilities = {
 }
 
 LlmRequest = { stepId, runId, sessionId, system: string /* step instructions */, user: string,
-               skills?: { name, dir, sha256 }[] /* ordered, resolved by core/skills (11 §5); the backend decides how the CLI gets them */,
+               skills?: { name, body }[] /* ordered, resolved by core/skills (11 §5; enabled and existing only); the backend decides how the CLI gets them; the runner records name + sha256 of the body in llm_run.skills_json */,
                attachments: { relPath, mime, purpose }[], outputSchema: JSONSchema, effort?, model?,
                workingDir /* project root, read-only */, timeoutMs, maxTurns? }
 

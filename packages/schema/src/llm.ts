@@ -29,6 +29,8 @@ export const LlmRequestSchema = z.object({
   workingDir: z.string(),
   timeoutMs: z.number(),
   maxTurns: z.number().optional(),
+  /** Resolved skills for this run, in picker order (11 §5, DL-68): enabled and existing only. */
+  skills: z.array(z.object({ name: z.string(), body: z.string() })).optional(),
 });
 export type LlmRequest = z.infer<typeof LlmRequestSchema>;
 

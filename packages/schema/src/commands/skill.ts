@@ -16,6 +16,14 @@ export const SkillDeletePayloadSchema = z.strictObject({ name: Name });
 export const SkillDeleteResultSchema = z.strictObject({ name: z.string() });
 export const SkillSetEnabledPayloadSchema = z.strictObject({ name: Name, enabled: z.boolean() });
 export const SkillSetEnabledResultSchema = z.strictObject({ name: z.string(), enabled: z.boolean() });
+/** `skill.select`: saves a picker's selection (11 §5). With `projectId` + `targetId` it goes to the project `kv`; with neither, to the Home app setting (`stepId` `studio.refinePrompt`). */
+export const SkillSelectPayloadSchema = z.strictObject({
+  projectId: z.string().optional(),
+  targetId: z.string().optional(),
+  stepId: Name,
+  names: z.array(Name),
+});
+export const SkillSelectResultSchema = z.strictObject({ names: z.array(z.string()) });
 
 declare module "./map" {
   interface CommandMap {
@@ -23,6 +31,7 @@ declare module "./map" {
     "skill.duplicate": { payload: z.input<typeof SkillDuplicatePayloadSchema>; result: z.output<typeof SkillDuplicateResultSchema> };
     "skill.delete": { payload: z.input<typeof SkillDeletePayloadSchema>; result: z.output<typeof SkillDeleteResultSchema> };
     "skill.setEnabled": { payload: z.input<typeof SkillSetEnabledPayloadSchema>; result: z.output<typeof SkillSetEnabledResultSchema> };
+    "skill.select": { payload: z.input<typeof SkillSelectPayloadSchema>; result: z.output<typeof SkillSelectResultSchema> };
   }
 }
 
@@ -31,4 +40,5 @@ defineCommandSchemas({
   "skill.duplicate": { payload: SkillDuplicatePayloadSchema, result: SkillDuplicateResultSchema },
   "skill.delete": { payload: SkillDeletePayloadSchema, result: SkillDeleteResultSchema },
   "skill.setEnabled": { payload: SkillSetEnabledPayloadSchema, result: SkillSetEnabledResultSchema },
+  "skill.select": { payload: SkillSelectPayloadSchema, result: SkillSelectResultSchema },
 });
