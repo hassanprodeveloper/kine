@@ -20,6 +20,10 @@ type Request = { kind: string; id: string; type?: string; payload?: unknown; str
 export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): unknown {
   if (type === 'project.snapshot') return seed.snapshot;
   if (type === 'script.versions') return seed.scriptVersions;
+  // The status bar's three queries (S5-T09b); the free-space answer carries the whole result schema.
+  if (type === 'storage.freeSpace') return { freeBytes: seed.freeBytes, totalBytes: seed.freeBytes * 2, writable: true };
+  if (type === 'tracker.activity') return { running: seed.running };
+  if (type === 'provider.list') return { providers: seed.providers };
   if (type === 'scene.detail') return seed.sceneDetails?.[(payload as { sceneId?: string } | undefined)?.sceneId ?? ''];
   if (type === 'scene.edits') return seed.sceneEdits?.[(payload as { sceneId?: string } | undefined)?.sceneId ?? ''] ?? { edits: [] };
   // The engine opens the host file dialog here; the fixture "picks" one sheet (S4-T02).

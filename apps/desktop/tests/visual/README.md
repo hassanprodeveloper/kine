@@ -202,3 +202,12 @@ Uses `FIXTURE_PORT` (default 5180). `--live canvas-full-pipeline` also writes `b
 Plan gaps against the card (DL-65 makes static runs unmasked and live runs recorded only): the scene full screens are gated without
 the `k-detail.0` / `k-dialog.0` masks (the notes say "NOT masked"), and live `framing mismatch` / body `offset mismatch` are printed
 as notes, not failures.
+
+## Status-bar text check (S5-T09b)
+
+A region diff cannot see the status-bar items, so `statusbar-text.mjs` compares their text.
+
+- `node tests/visual/statusbar-text.mjs --measure <screen>` opens the reference HTML (with the `ds/kine` routing of `measure-regions.mjs`) and writes `statusbar/<screen>.txt`: the text of each `.k-statusbar` item and of each item after `.k-statusbar__spacer`, in DOM order, one per line. Measured, never typed; the files are committed.
+- `node tests/visual/statusbar-text.mjs <screen>` (fixtures server on `FIXTURE_PORT`) opens `?fixture=<screen>&source=live` and exits 1 unless the live items equal the file line for line.
+- The screen list is the set of files in `statusbar/`: a later row adds a screen by adding its measured file. `all.sh` runs the check for every file.
+- Unit test: `node --test tests/visual/statusbar-text.test.mjs` (synthetic pages).

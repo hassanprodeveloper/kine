@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { ProjectRegistryEntry } from '@kine/schema';
 import { getKine } from '../kine';
-import { openProject, useKine } from '../store';
+import { openProject } from '../store';
 import { AppShell } from '../shell/AppShell';
 import { Icon } from '../shell/icons';
-import { liveStatusItems } from '../shell/live-status';
+import { useStatusBar } from '../shell/live-status';
 import { projectMeta, Sidebar } from '../shell/Sidebar';
 import { Button, Input, Panel } from '../ui';
 import styles from './HomeScreen.module.css';
@@ -17,9 +17,8 @@ export default function HomeScreen() {
   const [error, setError] = useState<string | null>(null);
   const [takeOver, setTakeOver] = useState<{ id: string; question: string } | null>(null);
   const [creating, setCreating] = useState(false);
+  const status = useStatusBar();
   const [newName, setNewName] = useState('');
-  const llm = useKine((s) => s.app.llm);
-  const providers = useKine((s) => s.app.providers);
 
   const refresh = useCallback(async (): Promise<void> => {
     try {
@@ -85,7 +84,7 @@ export default function HomeScreen() {
           onNewProject={() => setCreating(true)}
         />
       }
-      status={{ items: liveStatusItems({ llm, providers }), right: [] }}
+      status={status}
     >
       <div className={styles['page']} data-screen="home">
         <div className={styles['head']}>

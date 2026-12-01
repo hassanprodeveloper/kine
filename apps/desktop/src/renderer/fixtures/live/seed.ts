@@ -1,7 +1,7 @@
 // Live-seeded fixtures (`?fixture=<name>&source=live`): the fixture data as a `project.snapshot` result, so the live
 // ProjectScreen renders it through the real store. Dev and test builds only (FixtureRoot is gated in App.tsx).
 // Ids are fixed ULIDs; times are fixed so every shot is the same.
-import type { ProjectSnapshot, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
+import type { ProjectSnapshot, QueryMap, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
 import { EMPTY_SHEETS, IDEA, POS, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
 import { SCENE_APPROVED, SCENE_REVIEW, type SceneAssetData, type SceneData } from '../scene-data';
 import type { Selection } from '../../store';
@@ -9,6 +9,12 @@ import type { SeedMedia } from './media';
 
 export interface LiveSeed {
   snapshot: ProjectSnapshot;
+  /** The `storage.freeSpace` answer (S5-T09b): 412 GB free as every reference draws it. */
+  freeBytes: number;
+  /** The `tracker.activity` answer: generations running (1 on the canvas and scene screens, 2 on Home, Providers and Skills). */
+  running: number;
+  /** The `provider.list` answer: BytePlus connected and Kling without a key. */
+  providers: QueryMap['provider.list']['result']['providers'];
   /** The `script.versions` answer. */
   scriptVersions: ScriptVersionEntry[];
   /** The project screen's selection at start (it opens the matching right slot). */
@@ -28,6 +34,16 @@ export interface LiveSeed {
 }
 
 const T = 1_700_000_000_000;
+
+/** The status bar's seeded answers (S5-T09b): 412 GB free and one generation running, as the canvas and scene references draw them; BytePlus connected, Kling without a key. */
+const STATUS_BAR: Pick<LiveSeed, 'freeBytes' | 'running' | 'providers'> = {
+  freeBytes: 412 * 10 ** 9,
+  running: 1,
+  providers: [
+    { id: 'byteplus', name: 'BytePlus', modelSummary: 'Seedance 2.5, Seedream 4.0', state: 'connected', reason: null, last4: 'a91f', testedAt: T, waitingJobs: 0, running: 1, spend: null },
+    { id: 'kling', name: 'Kling', modelSummary: 'Kling 2.1', state: 'not_connected', reason: null, last4: null, testedAt: null, waitingJobs: 0, running: 0, spend: null },
+  ],
+};
 /** A fixed ULID: `01JFX` + zero padding + a two-digit serial (Crockford base32 digits only). */
 const ulid = (n: number): string => `01JFX${String(n).padStart(21, '0')}`;
 
@@ -361,6 +377,7 @@ const pipelineSeed = (selection?: Selection, focus?: Focus, ui?: LiveSeed['ui'])
     focus !== undefined && focusId !== undefined && focus.data.draft !== '' ? { ...ui, sceneEditDraft: { sceneId: focusId, text: focus.data.draft } } : ui;
   return {
     snapshot,
+    ...STATUS_BAR,
     scriptVersions,
     ideas: { [IDEA_NODE_ID]: IDEA_CONTENT },
     sceneDetails: details,
@@ -417,6 +434,7 @@ const nodeSpecSeed = (): LiveSeed => {
   const rows = sheetRows(NODE_SPEC_SHEETS, subjectId, lookId, sheetNode);
   return {
     snapshot: { project: project('The Last Ferry'), lastSeq: 0, nodes, scenes: [], identities: [], shots: [], cards: [], takes: [], attempts: [], shotsCards: {}, shotLooks: [], ...rows },
+    ...STATUS_BAR,
     scriptVersions,
   };
 };

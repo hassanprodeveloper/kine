@@ -6,6 +6,7 @@
 #   live    ?fixture=<screen>&source=live: full-screen percent, then the live node boxes (measure-regions.mjs --live)
 #           and every region with regions.sh -l -k. RECORDED ONLY (DL-65): printed, never gating.
 #           On screens with a tab strip the -m mask from regions/<screen>.masks.txt is applied and printed.
+#   status  statusbar-text.mjs for every file in statusbar/: the live status-bar items equal the reference's. GATE (S5-T09b).
 # Exceptions printed at run time: the Script footer region (S4-T21 blocked); U29 (scene screens: `detail-head.0` and `dialog-part.0`
 # are printed `U29 exception`, gated by baseline.tsv only for their limits) and the `k-detail.0` / `k-dialog.0` boxes listed in
 # the scene full-screen diffs; U31 (`scenes-row.6` printed `not rendered`, the `u31` ghost box printed, not masked).
@@ -74,6 +75,11 @@ for s in "${screens[@]}"; do
   grep -q 'not rendered' "$OUT/$s.live.regions.log" && grep 'scenes-row.6: not rendered' "$OUT/$s.live.regions.log" | sed 's/^rec  live /note U31 /'
   grep -E 'offset mismatch' "$OUT/$s.live.regions.log" > /dev/null && echo "note live $s: body offset mismatch recorded (live nodes do not share one offset; DL-65 records live, see report)"
   grep -E 'framing mismatch' "$OUT/$s.live.regions.log" > /dev/null && { echo "note live $s: framing mismatch recorded (plan gap vs DL-65, see report)"; }
+done
+# Status-bar text (S5-T09b): the live status bar equals the measured reference items, for every file in statusbar/. GATE.
+for f in "$V"/statusbar/*.txt; do
+  [ -f "$f" ] || continue
+  node $V/statusbar-text.mjs "$(basename "$f" .txt)" || fail=1
 done
 [ $fail = 0 ] && echo "PASS visual" || echo "FAIL visual"
 exit $fail

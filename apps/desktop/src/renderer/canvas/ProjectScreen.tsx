@@ -8,7 +8,7 @@ import { closeOverlay, closeProject, useKine, type RightPanel } from '../store';
 import { useProjectStream } from '../store/project-stream';
 import { AppShell } from '../shell/AppShell';
 import { Icon } from '../shell/icons';
-import { liveStatusItems } from '../shell/live-status';
+import { useStatusBar } from '../shell/live-status';
 import { Badge, Button, EmptyState } from '../ui';
 import { ScenePanelLive } from '../scenes/ScenePanelLive';
 import { InspectorLive } from './InspectorLive';
@@ -103,9 +103,8 @@ export default function ProjectScreen() {
   const name = useKine((s) => (projectId === null ? undefined : (s.entities['project']?.[projectId] as { name?: string } | undefined)?.name));
   const { error, retry } = useProjectStream(projectId);
   const [closeError, setCloseError] = useState<string | null>(null);
-  const llm = useKine((s) => s.app.llm);
-  const providers = useKine((s) => s.app.providers);
   const rightPanel = useKine((s) => s.ui.rightPanel);
+  const status = useStatusBar();
 
   // Esc closes the overlay (13 §6).
   useEffect(() => {
@@ -160,7 +159,7 @@ export default function ProjectScreen() {
           ),
         }}
         left={projectId === null ? undefined : <OutlineAside tree />}
-        status={{ items: liveStatusItems({ llm, providers }), right: [] }}
+        status={status}
       >
         {/* The content area is a column: an alert row when present, then the canvas and right slot filling the rest. */}
         <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>

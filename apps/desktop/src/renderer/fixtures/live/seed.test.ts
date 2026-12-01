@@ -1,4 +1,4 @@
-import { ProjectSnapshotResultSchema, SceneDetailResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
+import { ProjectSnapshotResultSchema, ProviderListResultSchema, StorageFreeSpaceResultSchema, TrackerActivityResultSchema, SceneDetailResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
 import { createKineClient } from '@kine/schema/client';
 import { ReactFlowProvider } from '@xyflow/react';
 import { createElement } from 'react';
@@ -38,6 +38,18 @@ describe('live fixture seeds', () => {
       }
     });
   }
+});
+
+describe('status bar answers (S5-T09b)', () => {
+  it('every seed carries 412 GB free, one running generation and the provider rows, in the query schemas', async () => {
+    const { answerQuery } = await import('./stub-client');
+    for (const seed of Object.values(LIVE_SEEDS)) {
+      expect(StorageFreeSpaceResultSchema.parse(answerQuery(seed, 'storage.freeSpace'))).toMatchObject({ freeBytes: 412 * 10 ** 9 });
+      expect(TrackerActivityResultSchema.parse(answerQuery(seed, 'tracker.activity'))).toEqual({ running: 1 });
+      const { providers } = ProviderListResultSchema.parse(answerQuery(seed, 'provider.list'));
+      expect(providers.map((p) => [p.name, p.state])).toEqual([['BytePlus', 'connected'], ['Kling', 'not_connected']]);
+    }
+  });
 });
 
 describe('Film and Video editor nodes (S4-T13, A-10)', () => {
