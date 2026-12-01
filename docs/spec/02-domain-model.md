@@ -145,7 +145,7 @@ UNIQUE(look_id, provider, kind)
 | Column | Type | Notes |
 |---|---|---|
 | id | TEXT PK | |
-| type | TEXT | `studio` (Studio library only, 16 §4), `idea`, `script`, `sheet`, `scenes`, `shots` (one per scene on the root canvas; its `shot_video` cards sit on it, W22), `film`, `editor` (CHECK since migration 0002). `style` and `shot` rows were removed by 0002 and the CHECK rejects them |
+| type | TEXT | `studio` (Studio library only, 16 §4), `idea`, `script`, `sheet`, `scenes`, `shots` (one per scene on the root canvas; its `shot_video` cards sit on it, W22), `film`, `editor` (CHECK since migration 0002; one each, `film:root` / `editor:root`, ensured `ready` once the project has a Shots node, no film table, W27). `style` and `shot` rows were removed by 0002 and the CHECK rejects them |
 | canvas | TEXT | `root`; no `scene:<sceneId>` canvas exists after migration 0002 |
 | ref_id | TEXT NULL | subject id / scene id |
 | idem_key | TEXT UNIQUE | node-first dedupe, e.g. `scenes:<scriptVersionId>`, `shots:<sceneId>` |

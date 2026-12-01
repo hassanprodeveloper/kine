@@ -4,6 +4,7 @@
 // transaction, like `node.retry` does. A repeat answers `created: false`, emits nothing and starts nothing. It submits
 // nothing to a provider (C13).
 import { SceneGenerateVideosPayloadSchema, SceneGenerateVideosResultSchema } from '@kine/schema';
+import { ensurePipelineEndNodes } from '../../domain/film';
 import { shotsNodePos } from '../../domain/layout';
 import { ensureNode } from '../../domain/node';
 import { kineError } from '../../errors';
@@ -29,6 +30,8 @@ export const command = defineCommand({
         { now: ctx.now, emit: (inputs) => open.events.emit(inputs, emitCtx) },
         { type: 'shots', canvas: 'root', refId: sceneId, idemKey: `shots:${sceneId}`, ...shotsNodePos(index), state: 'preparing' },
       );
+      // A repeat call also ensures them (A-10, m6): a project whose Shots nodes predate Film and Video editor gets both here.
+      ensurePipelineEndNodes(tx, { now: ctx.now, emit: (inputs) => open.events.emit(inputs, emitCtx) });
       if (!node.existing) {
         tx.sqlite.prepare('UPDATE scene SET shots_node_id = ? WHERE id = ?').run(node.nodeId, sceneId);
         open.events.emit([{ type: 'scene.upserted', entityId: sceneId, data: { shots_node_id: node.nodeId } }], emitCtx);

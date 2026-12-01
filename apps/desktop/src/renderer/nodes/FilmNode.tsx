@@ -1,0 +1,119 @@
+// Film node (W26, W27, canvas-nodes.md "Film"): one row per scene that has a Shots node, with a 52 × 30 thumbnail of each
+// shot's selected take (`card.selected_take_id`) in scene, then shot order. There is no film table: the rows are derived from
+// the store and are serialized to one string, so a node re-renders only when a selected take (or a shot's duration, a scene's
+// name or order) changes. Export clips / Export timeline render as drawn and do nothing (export engine, U15, §8).
+// `data = { id }` only (13 §8). C7: below 40% zoom the node renders its header only.
+import { memo, useMemo } from 'react';
+import type { Node, NodeProps } from '@xyflow/react';
+import { useKine, type KineState } from '../store';
+import { useLowDetail } from '../canvas/live/lod';
+import { mediaUrl } from '../cards/GenerationCard';
+import type { BadgeSpec } from '../canvas/design/Badge';
+import { FilmNodeView, type FilmRowSpec, type FilmThumb } from '../canvas/design/FilmNodeView';
+import { formatDuration } from './ShotsNode';
+import { sortedScenes } from './ScenesNode';
+
+/** The Film badges: reference "In progress"; "Ready" once every shot of every listed scene has a selected take (A-42). */
+const IN_PROGRESS: BadgeSpec = { tone: 'brand', icon: 'loader', label: 'In progress' };
+const COMPLETE: BadgeSpec = { tone: 'success', icon: 'check', label: 'Ready' };
+
+/** Thumbnails drawn before "+N" (canvas-full-pipeline.html draws five). */
+const MAX_THUMBS = 5;
+
+interface Clip {
+  /** 1-based shot position in its scene. */
+  n: number;
+  asset: string | null;
+  sec: number;
+}
+interface SceneRow {
+  id: string;
+  no: string;
+  title: string;
+  shots: number;
+  clips: Clip[];
+}
+interface FilmData {
+  rows: SceneRow[];
+  /** Scenes without a Shots node yet. */
+  rest: string[];
+}
+
+type Entity = Record<string, unknown>;
+
+/** The Film data, as one JSON string (stable while no selected take changes). */
+export function filmKey(s: Pick<KineState, 'entities'>): string {
+  const scenes = sortedScenes(s.entities['scenes']);
+  const shotsOf = new Map<string, { id: string; order: string; sec: number }[]>();
+  for (const [id, h] of Object.entries(s.entities['shots'] ?? {}) as [string, Entity][]) {
+    const scene = h['scene_id'];
+    if (typeof scene !== 'string') continue;
+    const list = shotsOf.get(scene) ?? [];
+    list.push({ id, order: String(h['order_key'] ?? ''), sec: typeof h['duration_sec'] === 'number' ? h['duration_sec'] : 0 });
+    shotsOf.set(scene, list);
+  }
+  const selectedOf = new Map<string, string>();
+  for (const c of Object.values(s.entities['cards'] ?? {}) as Entity[]) {
+    if (c['kind'] === 'shot_video' && typeof c['shot_id'] === 'string' && typeof c['selected_take_id'] === 'string') selectedOf.set(c['shot_id'], c['selected_take_id']);
+  }
+  const data: FilmData = { rows: [], rest: [] };
+  scenes.forEach((scene, i) => {
+    const no = `S${String(i + 1).padStart(2, '0')}`;
+    if (scene.shots_node_id === null) {
+      data.rest.push(no);
+      return;
+    }
+    const shots = (shotsOf.get(scene.id) ?? []).sort((a, b) => (a.order < b.order ? -1 : a.order > b.order ? 1 : a.id < b.id ? -1 : 1));
+    const clips: Clip[] = [];
+    shots.forEach((h, j) => {
+      const take = selectedOf.get(h.id);
+      if (take === undefined) return;
+      const asset = (s.entities['takes']?.[take] as Entity | undefined)?.['output_asset_id'];
+      clips.push({ n: j + 1, asset: typeof asset === 'string' ? asset : null, sec: h.sec });
+    });
+    const slug = scene.slugline;
+    data.rows.push({ id: scene.id, no, title: slug === null || slug.trim() === '' ? 'Untitled scene' : slug, shots: shots.length, clips });
+  });
+  return JSON.stringify(data);
+}
+
+const total = (clips: readonly Clip[]): number => clips.reduce((n, c) => n + c.sec, 0);
+
+/** The view props of the Film node from its data key. Pure. */
+export function filmView(data: FilmData, projectId: string): { sub: string; badge: BadgeSpec; rows: FilmRowSpec[]; more?: string } {
+  const shots = data.rows.reduce((n, r) => n + r.shots, 0);
+  const clips = data.rows.flatMap((r) => r.clips);
+  const rows: FilmRowSpec[] = data.rows.map((r) => {
+    const thumbs: FilmThumb[] = r.clips.slice(0, MAX_THUMBS).map((c) => ({ type: 'clip', n: c.n, ...(c.asset === null ? {} : { src: mediaUrl(projectId, c.asset, 'poster') }) }));
+    if (r.clips.length > MAX_THUMBS) thumbs.push({ type: 'more', label: `+${r.clips.length - MAX_THUMBS}` });
+    if (r.clips.length === 0) thumbs.push({ type: 'gap' });
+    const meta =
+      r.clips.length === 0
+        ? 'No clips yet'
+        : r.clips.length === r.shots
+          ? `${r.clips.length} ${r.clips.length === 1 ? 'clip' : 'clips'} · ${formatDuration(total(r.clips))}`
+          : `${r.clips.length} of ${r.shots} ready · ${formatDuration(total(r.clips))}`;
+    return { id: r.id, no: r.no, title: r.title, meta, thumbs };
+  });
+  const more = data.rest.length === 0 ? undefined : `${data.rest[0]} to ${data.rest.at(-1)} · ${data.rest.length} ${data.rest.length === 1 ? 'scene' : 'scenes'}`;
+  return {
+    sub: `${clips.length} of ${shots} clips · ${formatDuration(total(clips))}`,
+    badge: shots > 0 && clips.length === shots ? COMPLETE : IN_PROGRESS,
+    rows,
+    ...(more === undefined ? {} : { more }),
+  };
+}
+
+type FilmFlowNode = Node<{ id: string }>;
+
+export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode>) {
+  const key = useKine((s) => filmKey(s));
+  const projectId = useKine((s) => s.ui.projectId);
+  const lod = useLowDetail();
+  const view = useMemo(() => filmView(JSON.parse(key) as FilmData, projectId ?? ''), [key, projectId]);
+  return (
+    <div data-testid="film-node" data-node-id={data.id}>
+      <FilmNodeView {...view} selected={selected === true} lod={lod} />
+    </div>
+  );
+});

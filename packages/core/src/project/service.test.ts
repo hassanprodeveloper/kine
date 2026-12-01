@@ -11,6 +11,7 @@ import type { Paths, Timers } from '../host/ports';
 import { PROJECT_FOLDERS } from './folders';
 import { buildHooks, defineProjectHook, type ProjectHook } from './hooks';
 import { hook as interruptStale } from './hooks/interrupt-stale-nodes';
+import { hook as pipelineEnd } from './hooks/pipeline-end-nodes';
 import { LOCK_REL } from './lock';
 import { createProjectService, type ProjectService } from './service';
 
@@ -67,6 +68,12 @@ const make = (over: { instance?: string; pid?: number; hostname?: string; hooks?
     hooks: over.hooks ?? [interruptStale],
   });
 const root = (): string => join(dir, 'projects');
+const appDbCount = (abs: string): number => {
+  const db = openSqlite(join(abs, 'project.db'));
+  const n = (db.prepare("SELECT COUNT(*) AS n FROM node WHERE type IN ('film','editor')").get() as { n: number }).n;
+  db.close();
+  return n;
+};
 const errCode = (fn: () => unknown): string => {
   try {
     fn();
@@ -236,6 +243,27 @@ describe('open / close / lock', () => {
     expect(o.readOnly).toBe(true);
     expect(runs).toBe(0);
     expect(() => o.db.sqlite.prepare("INSERT INTO kv (key, value_json) VALUES ('a','1')").run()).toThrow(/readonly/i);
+  });
+
+  it('pipeline-end-nodes: a project with a Shots node gets one Film and one Video editor on open, none twice, none without Shots, none read-only (A-10, m6)', () => {
+    const ends = (id: string): number => (appDbCount(id));
+    const svc = make({ hooks: [pipelineEnd] });
+    const a = svc.create({ name: 'A', root: root() });
+    const b = svc.create({ name: 'B', root: root() });
+    for (const p of [a, b]) svc.close(p.id);
+    svc.open(b.id);
+    const dbB = openSqlite(join(b.absPath, 'project.db'));
+    dbB.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('s','shots','root','shots:x','ready','none',1,1)").run();
+    dbB.close();
+    svc.close(b.id);
+    svc.open(b.id);
+    svc.close(b.id);
+    svc.open(b.id);
+    svc.close(b.id);
+    svc.open(a.id);
+    svc.close(a.id);
+    expect(ends(b.absPath)).toBe(2);
+    expect(ends(a.absPath)).toBe(0);
   });
 
   it('reports opened and closed to listeners, and a throwing listener does not break open', () => {

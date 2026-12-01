@@ -113,7 +113,7 @@ function sheetRows(
   return { subjects, looks };
 }
 
-/** The canvas-full-pipeline nodes that have a live node type: Script, the four Sheets, Scenes, three Shots. */
+/** The canvas-full-pipeline nodes that have a live node type: Script, the four Sheets, Scenes, three Shots, Film and the Video editor. */
 function pipelineSnapshot(name: string, sceneOverride?: { index: number; slugline: string; summary: string; seconds: number | null }): { snapshot: ProjectSnapshot; media: SeedMedia } {
   const ids = { script: ulid(10), scenes: ulid(11) };
   const sheetNode = (i: number): string => ulid(20 + i);
@@ -127,6 +127,9 @@ function pipelineSnapshot(name: string, sceneOverride?: { index: number; sluglin
     node(ids.scenes, 'scenes', POS.scenes, { approval: 'approved', ref_id: SCRIPT_VERSION_ID }),
     ...SHEET_KEYS.map((k, i) => node(sheetNode(i), 'sheet', POS[k])),
     ...SHOT_KEYS.map((k, i) => node(shotsNode(i), 'shots', POS[k], { ref_id: sceneId(i), state: k === 's02' ? 'working' : k === 's03' ? 'preparing' : 'ready' })),
+    // Film and Video editor (A-10): the engine ensures both once a Shots node exists, ready, at the W8 columns.
+    node(ulid(70), 'film', POS.film, { idem_key: 'film:root' }),
+    node(ulid(71), 'editor', POS.editor, { idem_key: 'editor:root' }),
   ];
 
   const sheets = SHEETS.filter((s) => (SHEET_KEYS as readonly string[]).includes(s.key));

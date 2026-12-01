@@ -29,8 +29,8 @@ describe('live fixture seeds', () => {
       for (const d of Object.values(seed.sceneDetails ?? {})) expect(() => SceneDetailResultSchema.parse(d)).not.toThrow();
       const entities = seedFromSnapshot(parseSnapshot(seed.snapshot));
       expect(entities['project']![LIVE_PROJECT_ID]).toMatchObject({ name: 'The Last Ferry' });
-      // The pipeline seeds have nine nodes; the node-spec seed has its six sheet nodes (S2-T17).
-      expect(Object.keys(entities['nodes']!)).toHaveLength(name === 'canvas-node-spec' ? 6 : 9);
+      // The pipeline seeds have eleven nodes (Film and Video editor included, A-10); the node-spec seed has its six sheet nodes (S2-T17).
+      expect(Object.keys(entities['nodes']!)).toHaveLength(name === 'canvas-node-spec' ? 6 : 11);
       // Every sheet node has its subject, every shots node its scene.
       for (const n of seed.snapshot.nodes) {
         if (n.type === 'sheet') expect(seed.snapshot.subjects.some((s) => s.node_id === n.id)).toBe(true);
@@ -38,6 +38,16 @@ describe('live fixture seeds', () => {
       }
     });
   }
+});
+
+describe('Film and Video editor nodes (S4-T13, A-10)', () => {
+  it('every pipeline seed holds exactly one film:root and one editor:root node at the W8 columns', () => {
+    for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
+      if (name === 'canvas-node-spec') continue;
+      const ends = seed.snapshot.nodes.filter((n) => n.type === 'film' || n.type === 'editor');
+      expect(ends.map((n) => [n.type, n.idem_key, n.state, n.x, n.y])).toEqual([['film', 'film:root', 'ready', 2568, 0], ['editor', 'editor:root', 'ready', 3108, 0]]);
+    }
+  });
 });
 
 describe('scene-review seed (S2-T11a)', () => {

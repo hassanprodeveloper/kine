@@ -313,6 +313,11 @@ describe('scene commands', () => {
       expect(await r.ok('scene.generateVideos', { sceneId: ids[1] })).toEqual({ shotsNodeId: a.shotsNodeId, created: false });
       expect(eventTypes(r)).toHaveLength(events);
       expect(rows(r, "SELECT id FROM node WHERE type = 'shots'")).toHaveLength(1);
+      // A-10 (m6): the first and every repeat call ensure one Film and one Video editor node, never more.
+      expect(rows(r, "SELECT idem_key, x FROM node WHERE type IN ('film','editor') ORDER BY type")).toEqual([
+        { idem_key: 'editor:root', x: 3108 },
+        { idem_key: 'film:root', x: 2568 },
+      ]);
       expect({ job: count(r, 'job'), attempt: count(r, 'attempt'), run: count(r, 'llm_run') }).toEqual(before);
     });
   });

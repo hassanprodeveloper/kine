@@ -6,8 +6,8 @@ import type { BadgeSpec } from './Badge';
 import { NodeFrame, type NodeViewProps } from './NodeFrame';
 
 export type FilmThumb =
-  /** Selected take; `color` is the placeholder colour until a real thumbnail exists (fixture data). */
-  | { type: 'clip'; n: number; color: string }
+  /** Selected take; `color` is the placeholder colour until a real thumbnail exists (fixture data); `src` is the poster of a live take. */
+  | { type: 'clip'; n: number; color?: string; src?: string }
   /** Take still being generated. */
   | { type: 'pending' }
   /** "+3". */
@@ -39,7 +39,7 @@ function Thumb({ t }: { t: FilmThumb }) {
   switch (t.type) {
     case 'clip':
       return (
-        <div className="k-thumb" style={{ background: t.color }}>
+        <div className="k-thumb" style={t.src !== undefined ? { backgroundImage: `url("${t.src}")`, backgroundSize: 'cover' } : { background: t.color }}>
           <span>{t.n}</span>
         </div>
       );
