@@ -9,9 +9,24 @@ export const ModelAvailabilitySchema = z.strictObject({
   provider: z.string(),
   available: z.boolean(),
 });
+/** One composer option chip of a model (16 §3.2): the manifest param, resolved with its default. */
+export const OptionSpecSchema = z.strictObject({
+  key: z.string(),
+  type: z.enum(['enum', 'int', 'number', 'bool', 'string']),
+  label: z.string(),
+  default: z.unknown(),
+  options: z.array(z.strictObject({ value: z.union([z.string(), z.number()]), label: z.string() })).optional(),
+  min: z.number().optional(),
+  max: z.number().optional(),
+  step: z.number().optional(),
+});
+export type OptionSpec = z.infer<typeof OptionSpecSchema>;
+
 export const CatalogModelsResultSchema = z.object({
   models: z.array(ModelManifestSchema),
   availability: z.array(ModelAvailabilitySchema),
+  /** Option specs per model id (modelId → chips), from `params` (16 §3.2). */
+  optionSpecs: z.record(z.string(), z.array(OptionSpecSchema)),
 });
 export type CatalogModelsResult = z.infer<typeof CatalogModelsResultSchema>;
 

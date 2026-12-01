@@ -1,4 +1,5 @@
 // Pure Home A rules (behavior-and-motion.md §2): H1, H3, H5, H12 and the references counter (H4).
+import type { OptionSpec } from '@kine/schema';
 import type { GenItem, HistoryFilter, MediaType, RefKind, RefTag, StudioModel, StudioRef } from './types';
 
 /** H3: the selected type's models grouped by provider, in first-seen provider order. */
@@ -56,4 +57,41 @@ export function refsCounter(refs: readonly StudioRef[], model: StudioModel | und
 export function matchesFilter(item: GenItem, f: HistoryFilter): boolean {
   if (f.type !== 'all' && item.type !== f.type) return false;
   return !f.favorites || item.favorite === true;
+}
+
+/** H3: menu rows for the type: provider groups with the selected model checked, then Manage providers last. */
+export function modelMenu(models: readonly StudioModel[], type: MediaType, selectedId: string | null) {
+  return {
+    groups: groupByProvider(models, type).map((g) => ({
+      provider: g.provider,
+      models: g.models.map((m) => ({ model: m, checked: m.id === selectedId })),
+    })),
+    last: 'manage-providers' as const,
+  };
+}
+
+export type OptionValues = Record<string, string | number | boolean>;
+
+function supported(spec: OptionSpec, v: unknown): boolean {
+  if (spec.type === 'bool') return typeof v === 'boolean';
+  if (spec.type === 'int' || spec.type === 'number') {
+    return typeof v === 'number' && (spec.options?.some((o) => o.value === v) === true || ((spec.min === undefined || v >= spec.min) && (spec.max === undefined || v <= spec.max)));
+  }
+  if (spec.options !== undefined) return spec.options.some((o) => o.value === v);
+  return typeof v === 'string';
+}
+
+/** H2: values for a model's options. A missing or unsupported value falls back to the default; `changed` lists the labels that changed. */
+export function reconcileOptions(specs: readonly OptionSpec[], current: Readonly<Record<string, unknown>>): { values: OptionValues; changed: string[] } {
+  const values: OptionValues = {};
+  const changed: string[] = [];
+  for (const s of specs) {
+    const v = current[s.key];
+    if (supported(s, v)) values[s.key] = v as string | number | boolean;
+    else {
+      values[s.key] = s.default as string | number | boolean;
+      if (v !== undefined) changed.push(s.label);
+    }
+  }
+  return { values, changed };
 }

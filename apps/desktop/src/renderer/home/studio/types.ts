@@ -1,3 +1,5 @@
+import type { OptionSpec } from '@kine/schema';
+
 // Home A Studio view model (home-generation.md). Fixture-backed until unit H lands (MIGRATION.md D2).
 export type MediaType = 'image' | 'video';
 
@@ -14,6 +16,8 @@ export interface StudioModel {
   limits: Partial<Record<RefKind, number>>;
   /** Option chip labels for the composer bar ("16:9", "10 s"). */
   options: readonly OptionChip[];
+  /** Manifest option specs (`catalog.models.optionSpecs`); the chips come from these once live (H2). */
+  specs?: readonly OptionSpec[];
 }
 
 export interface OptionChip {

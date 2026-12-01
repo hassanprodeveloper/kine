@@ -1,5 +1,6 @@
 import { CatalogModelsResultSchema } from '@kine/schema';
 import * as z from 'zod';
+import { resolveOptionSpecs } from '../catalog/option-specs';
 import { defineQuery } from './define';
 
 export const query = defineQuery({
@@ -9,8 +10,10 @@ export const query = defineQuery({
   stream: 'app',
   handle: (ctx) => {
     const catalog = ctx.engine.get('catalog');
+    const models = catalog.models();
     return {
-      models: catalog.models(),
+      models,
+      optionSpecs: Object.fromEntries(models.map((m) => [m.id, resolveOptionSpecs(m)])),
       availability: catalog.availability(ctx.engine.get('credentials').list()),
     };
   },

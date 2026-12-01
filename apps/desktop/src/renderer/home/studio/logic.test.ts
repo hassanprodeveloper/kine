@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { groupByProvider, matchesFilter, modelForType, refsCounter, setTag, tagChoices } from './logic';
+import type { OptionSpec } from '@kine/schema';
+import { groupByProvider, modelMenu, reconcileOptions, matchesFilter, modelForType, refsCounter, setTag, tagChoices } from './logic';
 import type { GenItem, StudioModel, StudioRef } from './types';
 
 const m = (id: string, provider: string, type: 'image' | 'video', first = false, last = false): StudioModel => ({
@@ -42,5 +43,27 @@ describe('home studio logic', () => {
     expect(matchesFilter(g('image', true), { type: 'image', favorites: true })).toBe(true);
     expect(matchesFilter(g('video', true), { type: 'image', favorites: false })).toBe(false);
     expect(matchesFilter(g('video', false), { type: 'all', favorites: false })).toBe(true);
+  });
+
+  it('H3 menu: grouped by provider, selected checked, Manage providers last', () => {
+    const menu = modelMenu(MODELS, 'video', 'kl');
+    expect(menu.groups.map((g) => g.provider)).toEqual(['BytePlus', 'Kling', 'MiniMax']);
+    expect(menu.groups.flatMap((g) => g.models).filter((x) => x.checked).map((x) => x.model.id)).toEqual(['kl']);
+    expect(menu.last).toBe('manage-providers');
+  });
+
+  it('H1 no model of the type gives null ("No model")', () => {
+    expect(modelForType([], null, 'video')).toBeNull();
+  });
+
+  it('H2 falls back to the default and reports the changed option', () => {
+    const specs: OptionSpec[] = [
+      { key: 'duration', type: 'int', label: 'Duration', default: 5, min: 4, max: 15 },
+      { key: 'resolution', type: 'enum', label: 'Resolution', default: '720p', options: [{ value: '720p', label: '720p' }, { value: '1080p', label: '1080p' }] },
+      { key: 'audio', type: 'bool', label: 'Audio', default: true },
+    ];
+    const r = reconcileOptions(specs, { duration: 20, resolution: '1080p' });
+    expect(r.values).toEqual({ duration: 5, resolution: '1080p', audio: true });
+    expect(r.changed).toEqual(['Duration']);
   });
 });
