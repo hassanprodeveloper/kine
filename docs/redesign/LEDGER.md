@@ -93,3 +93,4 @@ From `python3 -I scripts/token-report.py --since <slice start>`; baseline in `do
 |---|---|---|---|---|
 | S2 rest + S6-T10 + S3 (DL-65) | ~12 | 108.9 M (orchestrator 61.1 M, builders 33.0 M, verifiers 11.4 M, reviewers 2.9 M) | ~9 M (~4 M without the orchestrator) | Opus orchestrator resumed at 437–604 k context; led to DL-66 |
 | S4-T01 | done | kine-builder | kine-reviewer | 91d51de | 1 |
+| S4-T02 | done | kine-builder | kine-reviewer | 4c24479 | 2 |
