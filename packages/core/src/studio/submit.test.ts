@@ -59,7 +59,7 @@ describe('submitStudio', () => {
     expect(attemptEventsAtRefine).toBe(0); // the tracker only hears of the attempt after refine
     expect(events.filter((e) => e.type === 'attempt.updated')).toHaveLength(1);
     const take = db.sqlite.prepare('SELECT request_json FROM take').get() as { request_json: string };
-    expect(JSON.parse(take.request_json)).toMatchObject({ prompt: 'refined fox', settings: { size: '2K' } });
+    expect(JSON.parse(take.request_json)).toMatchObject({ prompt: 'refined fox', settings: { size: '2K' }, assetRole: 'take', relPath: expect.stringMatching(/^generations\/\d{4}-\d{2}\/\w{8}_seedream-5-0\/T01_standard_2K\.png$/) });
     expect(db.sqlite.prepare('SELECT refine_state, refined_prompt, user_prompt, llm_run_id FROM studio_submission').get()).toEqual({ refine_state: 'done', refined_prompt: 'refined fox', user_prompt: 'a red fox', llm_run_id: 'r1' });
     expect((db.sqlite.prepare('SELECT state FROM attempt').get() as { state: string }).state).toBe('waiting');
   });

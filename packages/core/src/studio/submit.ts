@@ -10,6 +10,7 @@ import type { ModelManifest, StudioGeneratePayloadSchema, StudioRefinePromptInpu
 import type * as z from 'zod';
 import { ulid } from 'ulid';
 import type { AttemptState } from '../domain/attempt';
+import { modelShortName } from '../domain/take';
 import { kineError } from '../errors';
 import type { EmitContext } from '../events/log';
 import { refineFallback } from '../llm/steps/studio-refine-prompt';
@@ -96,14 +97,18 @@ function create(i: StudioSubmitInput, hold: boolean): Created {
       .run(submissionId, cardId, payload.modality, manifest.id, payload.prompt, payload.refine ? 1 : 0, payload.refine ? 'pending' : 'skipped', JSON.stringify(payload.options), JSON.stringify(payload.references), now);
     const insertTake = tx.sqlite.prepare('INSERT INTO take (id, card_id, number, variant_index, kind, model_id, provider, request_json, status, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)');
     const insertAttempt = tx.sqlite.prepare("INSERT INTO attempt (id, take_id, number, trigger, state, created_at) VALUES (?,?,1,'user','waiting',?)");
-    const request = JSON.stringify({ prompt: payload.prompt, modelId: manifest.id, provider: manifest.provider, settings, references: payload.references });
+    const folder = `generations/${new Date(now).toISOString().slice(0, 7)}/${submissionId.slice(-8)}_${modelShortName(manifest.id)}`;
+    const res = String(settings['resolution'] ?? settings['size'] ?? 'na').replace(/[^A-Za-z0-9]+/g, '-');
+    const ext = payload.modality === 'image' ? 'png' : 'mp4';
+    const request = (k: number): string =>
+      JSON.stringify({ prompt: payload.prompt, modelId: manifest.id, provider: manifest.provider, settings, references: payload.references, relPath: `${folder}/T${String(k + 1).padStart(2, '0')}_standard_${res}.${ext}`, assetRole: 'take' });
     const takeIds: string[] = [];
     const events: Array<{ type: 'attempt.updated'; entityId: string; data: Record<string, unknown> }> = [];
     open.events.emit([{ type: 'card.upserted', entityId: cardId, data: { node_id: node.id, kind: 'studio', look_id: null, shot_id: null, selected_take_id: null, current_take_id: null, take_count: 0 } }], emitCtx);
     for (let k = 0; k < n; k++) {
       const takeId = ulid(now);
       const attemptId = ulid(now);
-      insertTake.run(takeId, cardId, k + 1, k, 'standard', manifest.id, manifest.provider, request, 'waiting', now);
+      insertTake.run(takeId, cardId, k + 1, k, 'standard', manifest.id, manifest.provider, request(k), 'waiting', now);
       insertAttempt.run(attemptId, takeId, now);
       takeIds.push(takeId);
       open.events.emit([{ type: 'take.upserted', entityId: takeId, data: { card_id: cardId, number: k + 1, variant_index: k, kind: 'standard', parent_take_id: null, model_id: manifest.id, provider: manifest.provider, status: 'waiting', output_asset_id: null, created_at: now, finished_at: null } }], emitCtx);

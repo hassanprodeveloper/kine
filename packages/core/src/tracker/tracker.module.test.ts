@@ -395,3 +395,22 @@ describe('Generate drafts through the tracker (S4-T10, W21, C13)', () => {
     ]);
   });
 });
+
+describe('studio.generate through the tracker (S5-T07, headless replacement for e2e, owner rule)', () => {
+  it('a Studio image card goes from the command to Ready with a fake provider', async () => {
+    const r = await syncRig();
+    r.open.tx((tx) => {
+      tx.sqlite.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('studio1','studio','studio','studio','ready','none',1,1)").run();
+    });
+    r.pool.intercept(IMAGES).reply(200, urlBody(7));
+    r.cdn.intercept({ path: '/seedream/placeholder-7.png', method: 'GET' }).reply(200, PNG, { headers: { 'content-length': String(PNG.length) } });
+    const res = await r.call('studio.generate', { modality: 'image', modelId: seedream.id, prompt: 'a red fox', options: {}, references: [], refine: false });
+    expect(res.ok ? 'ok' : JSON.stringify(res.error)).toBe('ok');
+    const { takeIds } = (res as Extract<Result, { ok: true }>).data as { takeIds: string[] };
+    expect(takeIds).toHaveLength(1);
+    const attempt = r.row('SELECT id FROM attempt WHERE take_id = ?', takeIds[0])!;
+    await r.settled(String(attempt['id']));
+    expect(r.row('SELECT status, output_asset_id FROM take WHERE id = ?', takeIds[0])).toMatchObject({ status: 'ready' });
+    expect(r.row('SELECT kind FROM card WHERE id = (SELECT card_id FROM take WHERE id = ?)', takeIds[0])).toEqual({ kind: 'studio' });
+  });
+});
