@@ -56,6 +56,14 @@ describe('ProvidersStepView (O2, O5)', () => {
     expect(providers({ errors: { kling: 'Key rejected by Kling. Paste it again.' } })).toContain('Key rejected by Kling. Paste it again.');
     expect(providers({ offline: new Set(['kling']) })).toContain("You&#x27;re offline. Test it when you&#x27;re back online.");
   });
+  it('the key input is named by its label once, with no doubled word', () => {
+    const html = providers();
+    expect(html).toContain('for="key-input-kling"');
+    expect(html).toContain('id="key-input-kling"');
+    expect(html).toContain('>Kling key</label>');
+    expect(html).not.toMatch(/key key/);
+    expect(html).not.toMatch(/aria-label="[^"]* key"/);
+  });
   it('does not offer AK/SK here', () => {
     expect(providers()).not.toMatch(/Access Key|Secret Key|Advanced Creation/i);
   });

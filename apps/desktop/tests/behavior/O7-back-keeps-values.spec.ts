@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 // completed steps reopen and upcoming ones do not, and a step change is instant (no transition on the step area).
 test('O7 a key draft typed on Providers survives leaving and coming back', async ({ page }) => {
   await page.goto('/?fixture=setup-a3-providers&source=live');
-  const key = page.getByLabel('BytePlus API key');
+  const key = page.getByLabel('Kling key', { exact: true });
   await key.fill('draft-key-1234');
   const steps = page.getByRole('list', { name: 'Setup steps' });
   await steps.getByRole('listitem').filter({ hasText: 'Claude Code' }).click();
@@ -12,7 +12,7 @@ test('O7 a key draft typed on Providers survives leaving and coming back', async
   // The Claude Code check passes in the seed; nothing auto-advances (A-21), so Continue moves on to Providers.
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('[data-step="providers"]')).toBeVisible();
-  await expect(page.getByLabel('BytePlus API key')).toHaveValue('draft-key-1234');
+  await expect(page.getByLabel('Kling key', { exact: true })).toHaveValue('draft-key-1234');
 });
 
 test('O7 upcoming steps are not clickable and a step change is instant', async ({ page }) => {

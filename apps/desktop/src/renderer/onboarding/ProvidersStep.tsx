@@ -62,14 +62,14 @@ export interface KeyFieldProps {
 export function KeyField(p: KeyFieldProps) {
   return (
     <div className={p.bad ? 'k-field k-field--error' : 'k-field'}>
-      <label className="k-field__label">{`${p.name} key`}</label>
+      <label className="k-field__label" htmlFor={`key-input-${p.id}`}>{`${p.name} key`}</label>
       <div style={{ display: 'flex', gap: 8 }}>
         <div className="k-input" style={{ flex: 1 }}>
           <input
             type="password"
             autoComplete="off"
             spellCheck={false}
-            aria-label={`${p.name} key key`}
+            id={`key-input-${p.id}`}
             data-testid={`key-${p.id}`}
             placeholder={p.masked !== null ? '' : `Paste your ${p.name} key`}
             value={p.masked ?? p.draft}
