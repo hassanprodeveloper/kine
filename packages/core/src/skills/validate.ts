@@ -5,6 +5,9 @@ export const SKILL_ERRORS = {
   description_length: 'Description must be 1–1024 characters',
   xml_tags: "Name and description can't contain XML tags",
   frontmatter_yaml: 'Frontmatter is not valid YAML',
+  skill_md_missing: 'The folder has no SKILL.md',
+  import_too_large: 'The folder is over 5 MB or 50 files',
+  import_unsafe: 'The folder contains a link or a path outside it',
 } as const;
 export type SkillErrorCode = keyof typeof SKILL_ERRORS;
 

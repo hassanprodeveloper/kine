@@ -12,6 +12,9 @@ export const SkillSavePayloadSchema = z.strictObject({
 export const SkillSaveResultSchema = z.strictObject({ name: z.string(), warnings: z.array(z.literal("body_long")) });
 export const SkillDuplicatePayloadSchema = z.strictObject({ name: Name });
 export const SkillDuplicateResultSchema = z.strictObject({ name: z.string() });
+/** `skill.import`: one folder picked with `app.pickDirectory`; refusals carry the 11 §4 code in `providerCode`. */
+export const SkillImportPayloadSchema = z.strictObject({ path: z.string().min(1) });
+export const SkillImportResultSchema = z.strictObject({ name: z.string() });
 export const SkillDeletePayloadSchema = z.strictObject({ name: Name });
 export const SkillDeleteResultSchema = z.strictObject({ name: z.string() });
 export const SkillSetEnabledPayloadSchema = z.strictObject({ name: Name, enabled: z.boolean() });
@@ -29,6 +32,7 @@ declare module "./map" {
   interface CommandMap {
     "skill.save": { payload: z.input<typeof SkillSavePayloadSchema>; result: z.output<typeof SkillSaveResultSchema> };
     "skill.duplicate": { payload: z.input<typeof SkillDuplicatePayloadSchema>; result: z.output<typeof SkillDuplicateResultSchema> };
+    "skill.import": { payload: z.input<typeof SkillImportPayloadSchema>; result: z.output<typeof SkillImportResultSchema> };
     "skill.delete": { payload: z.input<typeof SkillDeletePayloadSchema>; result: z.output<typeof SkillDeleteResultSchema> };
     "skill.setEnabled": { payload: z.input<typeof SkillSetEnabledPayloadSchema>; result: z.output<typeof SkillSetEnabledResultSchema> };
     "skill.select": { payload: z.input<typeof SkillSelectPayloadSchema>; result: z.output<typeof SkillSelectResultSchema> };
@@ -38,6 +42,7 @@ declare module "./map" {
 defineCommandSchemas({
   "skill.save": { payload: SkillSavePayloadSchema, result: SkillSaveResultSchema },
   "skill.duplicate": { payload: SkillDuplicatePayloadSchema, result: SkillDuplicateResultSchema },
+  "skill.import": { payload: SkillImportPayloadSchema, result: SkillImportResultSchema },
   "skill.delete": { payload: SkillDeletePayloadSchema, result: SkillDeleteResultSchema },
   "skill.setEnabled": { payload: SkillSetEnabledPayloadSchema, result: SkillSetEnabledResultSchema },
   "skill.select": { payload: SkillSelectPayloadSchema, result: SkillSelectResultSchema },

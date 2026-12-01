@@ -1,8 +1,8 @@
 // Skill store (11 §2): Claude Code skill folders under `<userData>/skills/<name>/`. Pure filesystem + the two
 // settings values (`skills.added`, `skills.disabled`) passed in; commands persist the returned state.
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { cp, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { builtinDir, builtinNames } from './builtin';
 import { buildSkillMd, parseSkillMd } from './frontmatter';
 import { NAME_RE, skillWarnings, validateSkillFields, type SkillErrorCode } from './validate';
@@ -135,4 +135,47 @@ export function setEnabled(r: SkillRoots, state: SkillState, name: string, enabl
   if (!exists(r, name)) return { ok: false, code: 'not_found' };
   const rest = state.disabled.filter((n) => n !== name);
   return { ok: true, name, state: { added: { ...state.added }, disabled: enabled ? rest : [...rest, name] } };
+}
+
+export const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
+export const IMPORT_MAX_FILES = 50;
+
+/** Walks without following links: a link anywhere is unsafe; counts files and bytes against the 11 §4 limits. */
+function scanFolder(root: string): 'import_unsafe' | 'import_too_large' | null {
+  let files = 0;
+  let bytes = 0;
+  const stack = [root];
+  while (stack.length > 0) {
+    const dir = stack.pop() as string;
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, e.name);
+      const st = lstatSync(full);
+      if (st.isSymbolicLink()) return 'import_unsafe';
+      if (st.isDirectory()) stack.push(full);
+      else if (st.isFile()) {
+        files += 1;
+        bytes += st.size;
+        if (files > IMPORT_MAX_FILES || bytes > IMPORT_MAX_BYTES) return 'import_too_large';
+      } else return 'import_unsafe';
+    }
+  }
+  return null;
+}
+
+/** Import one skill folder (11 §4): every check first, then one whole copy; a refusal writes nothing. */
+export async function importSkill(r: SkillRoots, state: SkillState, src: string, now: string): Promise<SkillResult<{ name: string }>> {
+  if (!existsSync(src) || !lstatSync(src).isDirectory()) return { ok: false, code: 'skill_md_missing' };
+  const refused = scanFolder(src);
+  if (refused !== null) return { ok: false, code: refused };
+  const file = join(src, 'SKILL.md');
+  if (!existsSync(file)) return { ok: false, code: 'skill_md_missing' };
+  const parsed = parseSkillMd(readFileSync(file, 'utf8'));
+  if (!parsed.ok) return { ok: false, code: 'frontmatter_yaml' };
+  const name = parsed.name ?? basename(src);
+  const invalid = validateSkillFields({ name, description: parsed.description ?? '' });
+  if (invalid !== null) return { ok: false, code: invalid };
+  if (exists(r, name)) return { ok: false, code: 'name_taken' };
+  await mkdir(skillsDir(r), { recursive: true });
+  await cp(src, userPath(r, name), { recursive: true, errorOnExist: true, force: false });
+  return { ok: true, name, state: { added: { ...state.added, [name]: now }, disabled: [...state.disabled] } };
 }

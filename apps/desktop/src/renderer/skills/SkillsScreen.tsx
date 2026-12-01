@@ -10,6 +10,8 @@ import { DeleteSkillDialog } from './DeleteSkillDialog';
 import { SkillEditor, fieldError, type FieldError, type SkillDraft } from './SkillEditor';
 import { SKILLS_HELP, SkillFilterBar, SkillList, visibleSkills, type SkillFilter, type SkillRowData } from './SkillList';
 
+const IMPORT_CODES: Record<string, 1> = { skill_md_missing: 1, import_too_large: 1, import_unsafe: 1, name_taken: 1, name_format: 1, description_length: 1, xml_tags: 1, frontmatter_yaml: 1 };
+
 export default function SkillsScreen() {
   const [rows, setRows] = useState<SkillRowData[] | null>(null);
   const [filter, setFilter] = useState<SkillFilter>('all');
@@ -19,6 +21,7 @@ export default function SkillsScreen() {
   const [fieldErr, setFieldErr] = useState<FieldError | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [banner, setBanner] = useState<string | null>(null);
 
   const load = useCallback(async (): Promise<void> => {
     try {
@@ -88,6 +91,24 @@ export default function SkillsScreen() {
       setFilter('all');
       choose(r.name);
     });
+  // SK5: the host folder picker, then one `skill.import`. Cancel sends nothing; a refusal is a banner and writes nothing.
+  const importFolder = (): void => {
+    setBanner(null);
+    void run(async () => {
+      const { path } = await getKine().command('app.pickDirectory', {});
+      if (path === null) return;
+      try {
+        const r = await getKine().command('skill.import', { path });
+        await load();
+        setFilter('all');
+        choose(r.name);
+      } catch (e) {
+        const code = (e as { providerCode?: string }).providerCode;
+        if (code === undefined || !(code in IMPORT_CODES)) throw e;
+        setBanner(messageOf(e));
+      }
+    });
+  };
   const current = rows?.find((r) => r.name === selected) ?? null;
   const editing = creating || current !== null;
   const shown = visibleSkills(rows ?? [], filter);
@@ -114,7 +135,7 @@ export default function SkillsScreen() {
         text={SKILLS_HELP}
         action={
           <>
-            <button className="k-btn k-btn--outline k-btn--sm">
+            <button className="k-btn k-btn--outline k-btn--sm" disabled={busy} onClick={importFolder}>
               <Icon name="upload" size={16} />
               Import
             </button>
@@ -126,6 +147,11 @@ export default function SkillsScreen() {
           </>
         }
       />
+      {banner !== null ? (
+        <div className="k-banner k-banner--danger" role="alert" data-testid="import-banner" style={{ marginBottom: 12 }}>
+          <span className="k-banner__text">{banner}</span>
+        </div>
+      ) : null}
       {error !== null ? (
         <div role="alert" className="body" style={{ color: 'var(--danger)', marginBottom: 12 }}>
           {error}

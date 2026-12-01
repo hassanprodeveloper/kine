@@ -30,7 +30,7 @@ function rig() {
 
 describe('skill commands and query', () => {
   it('are discovered', () => {
-    for (const t of ['skill.save', 'skill.duplicate', 'skill.delete', 'skill.setEnabled']) expect(discoverCommands().has(t)).toBe(true);
+    for (const t of ['skill.save', 'skill.duplicate', 'skill.delete', 'skill.setEnabled', 'skill.import']) expect(discoverCommands().has(t)).toBe(true);
   });
   it('save → list → disable → delete (trash via host)', async () => {
     const { ctx, kv, trashed, events } = rig();

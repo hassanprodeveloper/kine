@@ -27,6 +27,7 @@ export function answerS6Command(seed: S6Seed, type: string, payload?: unknown): 
   const name = (payload as { name?: string } | undefined)?.name ?? '';
   if (type === 'skill.save') return { name, warnings: [] };
   if (type === 'skill.duplicate') return { name: `${name}-copy` };
+  if (type === 'skill.import') return { name: (payload as { path?: string } | undefined)?.path?.split('/').pop() ?? 'imported' };
   if (type === 'skill.delete') return { name };
   return type === 'llm.detect' ? seed.llmDetect : undefined;
 }
@@ -54,9 +55,9 @@ export function createS6StubPort(seed: S6Seed): StubPort {
       if (m.kind === 'command' && answerS6Command(seed, m.type ?? '', m.payload) !== undefined) {
         inner.commands.push({ type: m.type ?? '', payload: m.payload, stream: m.stream ?? 'app' });
         const data = answerS6Command(seed, m.type ?? '', m.payload);
-        // `{ __refused: '<message>' }` answers the command with an engine refusal (a rejected key: S6-T04).
+        // `{ __refused: '<message>', __code?: '<providerCode>' }` answers the command with an engine refusal (a rejected key: S6-T04; a refused import: S6-T17).
         if (data !== null && typeof data === 'object' && '__refused' in data) {
-          reply({ kind: 'result', id: m.id, ok: false, error: { code: 'internal', message: String((data as { __refused: unknown }).__refused), retryable: false, at: 0 } });
+          reply({ kind: 'result', id: m.id, ok: false, error: { code: 'internal', message: String((data as { __refused: unknown }).__refused), retryable: false, at: 0, ...('__code' in data ? { providerCode: String((data as { __code: unknown }).__code) } : {}) } });
           return;
         }
         reply({ kind: 'result', id: m.id, ok: true, data });
