@@ -3,16 +3,26 @@
 import { StudioAttachPayloadSchema, StudioAttachResultSchema } from '@kine/schema';
 import { ulid } from 'ulid';
 import { kineError } from '../../errors';
-import { InputError, storeInput } from '../../studio/inputs';
+import { INPUT_EXTENSIONS, InputError, storeInput } from '../../studio/inputs';
 import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
+
+/** The host dialog's file types (A-51): the accepted reference extensions by kind. */
+const FILTERS = [
+  { name: 'Images', extensions: Object.keys(INPUT_EXTENSIONS).filter((e) => INPUT_EXTENSIONS[e]?.kind === 'image') },
+  { name: 'Video', extensions: Object.keys(INPUT_EXTENSIONS).filter((e) => INPUT_EXTENSIONS[e]?.kind === 'video') },
+  { name: 'Audio', extensions: Object.keys(INPUT_EXTENSIONS).filter((e) => INPUT_EXTENSIONS[e]?.kind === 'audio') },
+];
 
 export const command = defineCommand({
   type: 'studio.attach',
   payload: StudioAttachPayloadSchema,
   result: StudioAttachResultSchema,
   stream: 'project',
-  async handle(ctx, { path }) {
+  async handle(ctx, payload) {
+    // A-56: no `path` = the engine asks the host for one (dialog.openFile); a cancelled dialog answers null.
+    const path = payload.path ?? (await ctx.engine.get('hostRpc').call('dialog.openFile', { filters: FILTERS })).path;
+    if (path === null) return null;
     const open = openUnlockedProject(ctx);
     const assetId = ulid(ctx.now);
     let stored;

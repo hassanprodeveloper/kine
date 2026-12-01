@@ -15,8 +15,10 @@ describe("studio commands", () => {
   it("attach takes a file only; take source is not added", () => {
     expect(cmd("studio.attach").payload.safeParse({ source: "file", path: "/a.png" }).success).toBe(true);
     expect(cmd("studio.attach").payload.safeParse({ source: "take", takeId: ULID }).success).toBe(false);
+    expect(cmd("studio.attach").payload.safeParse({ source: "file" }).success).toBe(true); // A-56: the engine opens the picker
     const r = { assetId: "a", kind: "video", durationMs: 5 };
     expect(cmd("studio.attach").result.parse(r)).toEqual(r);
+    expect(cmd("studio.attach").result.parse(null)).toBeNull(); // cancelled picker
   });
   it("favorite and retry round-trip", () => {
     expect(cmd("studio.favorite").payload.parse({ takeId: ULID, favorite: true })).toEqual({ takeId: ULID, favorite: true });

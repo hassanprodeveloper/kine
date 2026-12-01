@@ -23,15 +23,18 @@ export const StudioGenerateResultSchema = z.strictObject({
   takeIds: z.array(UlidSchema).min(1),
 });
 
-/** `studio.attach {source:'file', path}`: copies a reference file into `_studio/inputs/`. `source:'take'` is Unspecified (§8.1). */
-export const StudioAttachPayloadSchema = z.strictObject({ source: z.literal("file"), path: z.string().min(1) });
-export const StudioAttachResultSchema = z.strictObject({
-  assetId: z.string(),
-  kind: StudioReferenceKindSchema,
-  width: z.number().int().optional(),
-  height: z.number().int().optional(),
-  durationMs: z.number().int().optional(),
-});
+/** `studio.attach {source:'file', path?}`: without a `path` the engine opens the host file dialog (A-56); copies a reference file into `_studio/inputs/`. `source:'take'` is Unspecified (§8.1). */
+export const StudioAttachPayloadSchema = z.strictObject({ source: z.literal("file"), path: z.string().min(1).optional() });
+/** `null`: the file dialog (no `path`) was cancelled (A-56). */
+export const StudioAttachResultSchema = z
+  .strictObject({
+    assetId: z.string(),
+    kind: StudioReferenceKindSchema,
+    width: z.number().int().optional(),
+    height: z.number().int().optional(),
+    durationMs: z.number().int().optional(),
+  })
+  .nullable();
 
 /** `studio.favorite`: favorites is a separate boolean, not a type (H12). */
 export const StudioFavoritePayloadSchema = z.strictObject({ takeId: UlidSchema, favorite: z.boolean() });

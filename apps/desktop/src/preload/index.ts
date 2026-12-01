@@ -1,6 +1,6 @@
-// window.kine = { post, onMessage, onPortReset } and nothing else (03 §6, Q-1-3).
+// window.kine = { post, onMessage, onPortReset, getPathForFile } and nothing else (03 §6, Q-1-3).
 // The engine MessagePort stays inside the preload; messages are relayed through the bridge.
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
 const PORT_CHANNEL = 'kine:port';
 const PORT_LOST_CHANNEL = 'kine:port-lost';
@@ -43,6 +43,10 @@ contextBridge.exposeInMainWorld('kine', {
     return () => {
       messageListeners.delete(cb);
     };
+  },
+  /** A-56: the disk path of a dropped File ('' when it is not on disk); Electron 32 removed File.path. */
+  getPathForFile(file: File): string {
+    return webUtils.getPathForFile(file);
   },
   onPortReset(cb: () => void): () => void {
     resetListeners.add(cb);

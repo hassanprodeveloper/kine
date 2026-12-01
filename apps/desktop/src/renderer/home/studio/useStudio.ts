@@ -1,10 +1,10 @@
 // Home A data (S5-T11a): the History part. `studio.history` rows (spec 16 §8) as the grid's `GenItem`s, one query per filter (H12).
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CatalogModelsResult, QueryMap } from '@kine/schema';
 import { mediaUrl } from '../../cards/GenerationCard';
 import { getKine } from '../../kine';
 import { tickerNow } from '../../store/ticker';
-import { modelForType, reconcileOptions, setTag, type OptionValues } from './logic';
+import { kindFull, modelForType, reconcileOptions, setTag, type OptionValues } from './logic';
 import type { ComposerProps } from './Composer';
 import type { GenItem, GenState, HistoryFilter, MediaType, StudioModel, StudioRef } from './types';
 
@@ -155,6 +155,11 @@ export function useStudioComposer({ onSent, onError }: StudioComposerOptions): C
   const [refs, setRefs] = useState<StudioRef[]>([]);
   const [prompt, setPrompt] = useState('');
   const [sending, setSending] = useState(false);
+  const [limitHit, setLimitHit] = useState(false);
+  const refsRef = useRef<StudioRef[]>([]);
+  refsRef.current = refs;
+  const modelRef = useRef<StudioModel | undefined>(undefined);
+  modelRef.current = models.find((m) => m.id === modelId);
 
   const choose = useCallback((list: readonly StudioModel[], id: string | null, current: OptionValues): void => {
     setModelId(id);
@@ -176,6 +181,32 @@ export function useStudioComposer({ onSent, onError }: StudioComposerOptions): C
       live = false;
     };
   }, [choose]);
+
+  /** H4: copy one file into the library (`studio.attach`; no path opens the host picker, A-56); a full kind blocks the tile. */
+  const attach = useCallback(async (path?: string): Promise<void> => {
+    try {
+      const r = await getKine().command('studio.attach', path === undefined ? { source: 'file' } : { source: 'file', path });
+      if (r === null) return;
+      if (kindFull(refsRef.current, modelRef.current, r.kind)) return setLimitHit(true);
+      setLimitHit(false);
+      const poster = r.kind === 'audio' ? undefined : `url("${mediaUrl(STUDIO_LIBRARY_ID, r.assetId, 'poster')}") center / cover`;
+      const next: StudioRef = { id: r.assetId, kind: r.kind, tag: 'ref', ...(poster !== undefined ? { poster } : {}) };
+      refsRef.current = [...refsRef.current, next];
+      setRefs(refsRef.current);
+    } catch (err) {
+      onError(err instanceof Error ? err.message : String(err));
+    }
+  }, [onError]);
+
+  const addRef = useCallback((): void => void attach(), [attach]);
+  /** Drag-drop (H4): the preload resolves each File's path; an empty path (not on disk) is skipped. Files go one after another so the limit sees the earlier ones. */
+  const dropFiles = useCallback(
+    (files: readonly File[]): void => {
+      const paths = files.map((f) => window.kine.getPathForFile?.(f) ?? '').filter((p) => p !== '');
+      void paths.reduce((p, path) => p.then(() => attach(path)), Promise.resolve());
+    },
+    [attach],
+  );
 
   const send = useCallback((): void => {
     const text = prompt.trim();
@@ -201,7 +232,13 @@ export function useStudioComposer({ onSent, onError }: StudioComposerOptions): C
     options: values,
     onOption: (key, value) => setValues((v) => ({ ...v, [key]: value })),
     refs,
-    onRemoveRef: (id) => setRefs((r) => r.filter((x) => x.id !== id)),
+    limitHit,
+    onAddRef: addRef,
+    onDropFiles: dropFiles,
+    onRemoveRef: (id) => {
+      setLimitHit(false);
+      setRefs((r) => r.filter((x) => x.id !== id));
+    },
     onTagRef: (id, tag) => setRefs((r) => setTag(r, id, tag)),
     prompt,
     onPrompt: setPrompt,

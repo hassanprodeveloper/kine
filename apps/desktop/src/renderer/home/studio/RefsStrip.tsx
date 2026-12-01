@@ -14,11 +14,14 @@ export interface RefsStripProps {
   model: StudioModel | undefined;
   type: MediaType;
   onAdd?(): void;
+  onDropFiles?(files: readonly File[]): void;
+  /** H4: the last add was refused at the limit. */
+  limitHit?: boolean;
   onRemove(id: string): void;
   onTag(id: string, tag: RefTag): void;
 }
 
-export function RefsStrip({ refs, model, type, onAdd, onRemove, onTag }: RefsStripProps) {
+export function RefsStrip({ refs, model, type, onAdd, onDropFiles, limitHit, onRemove, onTag }: RefsStripProps) {
   const [menu, setMenu] = useState<{ id: string; left: number; top: number } | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -43,12 +46,23 @@ export function RefsStrip({ refs, model, type, onAdd, onRemove, onTag }: RefsStr
       <div style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }}>
         <span className="k-overline">References</span>
         <span style={{ flex: 1 }} />
-        <span className="k-node__sub" data-testid="refs-counter">
+        <span className="k-node__sub" data-testid="refs-counter" style={limitHit === true ? { color: 'var(--warning-text)' } : undefined}>
           {refsCounter(refs, model)}
         </span>
       </div>
       <div ref={wrap} style={{ position: 'relative' }}>
-        <div className="k-refs" data-testid="refs">
+        <div
+          className="k-refs"
+          data-testid="refs"
+          onDragOver={(e) => {
+            if (onDropFiles !== undefined) e.preventDefault();
+          }}
+          onDrop={(e) => {
+            if (onDropFiles === undefined) return;
+            e.preventDefault();
+            onDropFiles([...e.dataTransfer.files]);
+          }}
+        >
           <div className="k-ref k-ref--add" role="button" tabIndex={0} onClick={onAdd} onKeyDown={(e) => pressKey(e, () => onAdd?.())}>
             <Icon name="plus" size={18} />
             <span>Add</span>

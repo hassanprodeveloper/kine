@@ -21,6 +21,10 @@ export interface ComposerProps {
   onManageProviders?(): void;
   refs: readonly StudioRef[];
   onAddRef?(): void;
+  /** H4: files dropped on the strip. */
+  onDropFiles?(files: readonly File[]): void;
+  /** H4: an add was blocked by the limit; the counter turns to warning-text. */
+  limitHit?: boolean;
   onRemoveRef(id: string): void;
   onTagRef(id: string, tag: RefTag): void;
   prompt: string;
@@ -96,7 +100,7 @@ export function Composer(p: ComposerProps) {
 
   return (
     <div className="k-composer">
-      <RefsStrip refs={p.refs} model={model} type={p.type} onAdd={p.onAddRef} onRemove={p.onRemoveRef} onTag={p.onTagRef} />
+      <RefsStrip refs={p.refs} model={model} type={p.type} onAdd={p.onAddRef} onDropFiles={p.onDropFiles} limitHit={p.limitHit} onRemove={p.onRemoveRef} onTag={p.onTagRef} />
       <textarea aria-label="Prompt" placeholder="Describe what to generate" value={p.prompt} onChange={(e) => p.onPrompt(e.target.value)} />
       <div className="k-composer__bar">
         <div className="k-seg" role="group" aria-label="Type">

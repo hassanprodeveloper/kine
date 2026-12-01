@@ -44,6 +44,13 @@ export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): un
   return undefined;
 }
 
+const ATTACH_KIND: Record<string, 'image' | 'video' | 'audio'> = { mp4: 'video', mov: 'video', webm: 'video', mp3: 'audio', wav: 'audio', m4a: 'audio', aac: 'audio' };
+/** `studio.attach`: the fixture "copies" the file; no path = the host picker "picks" an image (A-56). */
+function stubAttach(payload: unknown, n: number): { assetId: string; kind: 'image' | 'video' | 'audio' } {
+  const path = (payload as { path?: string } | undefined)?.path ?? '/fixture/pick.png';
+  return { assetId: `fixture-input-${n}`, kind: ATTACH_KIND[path.split('.').pop()?.toLowerCase() ?? ''] ?? 'image' };
+}
+
 export function createStubPort(seed: LiveSeed): StubPort {
   const listeners = new Set<(m: unknown) => void>();
   const commands: RecordedCommand[] = [];
@@ -60,7 +67,7 @@ export function createStubPort(seed: LiveSeed): StubPort {
       if (m.kind === 'command') {
         commands.push({ type: m.type ?? '', payload: m.payload, stream: m.stream ?? 'app' });
         // Claude "writes" the sheet prompt here (S4-T04); every other command is acknowledged with null.
-        const data = m.type === 'sheet.writePrompt' ? { prompt: 'Fixture sheet prompt written by Claude.' } : null;
+        const data = m.type === 'sheet.writePrompt' ? { prompt: 'Fixture sheet prompt written by Claude.' } : m.type === 'studio.attach' ? stubAttach(m.payload, commands.length) : null;
         reply({ kind: 'result', id: m.id, ok: true, data });
       } else if (m.kind === 'query') {
         const data = answerQuery(seed, m.type ?? '', m.payload);

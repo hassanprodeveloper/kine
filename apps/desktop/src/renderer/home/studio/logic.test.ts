@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OptionSpec } from '@kine/schema';
-import { groupByProvider, modelMenu, reconcileOptions, matchesFilter, modelForType, refsCounter, setTag, tagChoices } from './logic';
+import { groupByProvider, modelMenu, reconcileOptions, matchesFilter, modelForType, refsCounter, kindFull, setTag, tagChoices } from './logic';
 import type { GenItem, StudioModel, StudioRef } from './types';
 
 const m = (id: string, provider: string, type: 'image' | 'video', first = false, last = false): StudioModel => ({
@@ -65,5 +65,16 @@ describe('home studio logic', () => {
     const r = reconcileOptions(specs, { duration: 20, resolution: '1080p' });
     expect(r.values).toEqual({ duration: 5, resolution: '1080p', audio: true });
     expect(r.changed).toEqual(['Duration']);
+  });
+});
+
+describe('kindFull (H4)', () => {
+  const ref = (id: string, kind: 'image' | 'video' | 'audio'): StudioRef => ({ id, kind, tag: 'ref' });
+  const model = { ...m('x', 'P', 'video'), limits: { image: 2, video: 1 } };
+  it('is full at the model limit and for a kind it lists no limit for', () => {
+    expect(kindFull([ref('a', 'image')], model, 'image')).toBe(false);
+    expect(kindFull([ref('a', 'image'), ref('b', 'image')], model, 'image')).toBe(true);
+    expect(kindFull([], model, 'audio')).toBe(true);
+    expect(kindFull([], undefined, 'image')).toBe(true);
   });
 });

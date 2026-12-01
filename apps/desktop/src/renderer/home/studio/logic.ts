@@ -95,3 +95,8 @@ export function reconcileOptions(specs: readonly OptionSpec[], current: Readonly
   }
   return { values, changed };
 }
+
+/** H4: a kind is full when the model's limit for it is reached (no limit listed = none accepted). */
+export function kindFull(refs: readonly StudioRef[], model: StudioModel | undefined, kind: RefKind): boolean {
+  return refs.filter((r) => r.kind === kind).length >= (model?.limits[kind] ?? 0);
+}
