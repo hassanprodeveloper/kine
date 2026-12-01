@@ -31,7 +31,7 @@
 ## 3. Schema tests
 
 - zod round-trip for every entity, command, query, event.
-- Every LLM step schema (`z.toJSONSchema`, `target: "draft-7"`, DL-67) is draft-07, has no root `$schema` after the claude-cli normalizer, and uses no keyword outside the DL-67 subset (snapshot + unit test). One real-CLI contract run (`claude -p --json-schema`) over every step schema settles the DL-67 UNVERIFIED items.
+- Every LLM step schema (`z.toJSONSchema`, `target: "draft-7"`, DL-67) is draft-07, has no root `$schema` after the claude-cli normalizer, and uses none of `oneOf`, `not`, `multipleOf` (unit test `steps/schemas.test.ts`). The real-CLI check (`claude -p --json-schema` over every step schema) ran once by hand on 2.1.332 (DL-67); it is not automated.
 - Command/event catalogue snapshot test: breaking changes require a version note.
 
 ## 4. Contract tests (per adapter)

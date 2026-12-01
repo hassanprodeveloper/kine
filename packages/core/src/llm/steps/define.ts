@@ -75,11 +75,11 @@ export function defineStep<I, O>(def: StepDef<I, O>): Step<I, O> {
 
 const schemas = new WeakMap<AnyStep, Record<string, unknown>>();
 
-/** Output JSON Schema with top-level `title = step.id` (Q-1-49), via `z.toJSONSchema` (01 §2). Cached per step. */
+/** Output JSON Schema with top-level `title = step.id` (Q-1-49), via `z.toJSONSchema` draft-07 (01 §2, DL-67). Cached per step. */
 export function outputJsonSchema(step: AnyStep): Record<string, unknown> {
   let s = schemas.get(step);
   if (s === undefined) {
-    s = z.toJSONSchema((step.output as z.ZodType).meta({ title: step.id })) as Record<string, unknown>;
+    s = z.toJSONSchema((step.output as z.ZodType).meta({ title: step.id }), { target: 'draft-7' }) as Record<string, unknown>;
     schemas.set(step, s);
   }
   return s;

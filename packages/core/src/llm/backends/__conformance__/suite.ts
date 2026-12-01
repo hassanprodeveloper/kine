@@ -43,7 +43,7 @@ const requestOf = (workingDir: string, over: Partial<LlmRequest> = {}): LlmReque
   system: 'You are a conformance probe.',
   user: 'Return the first line.',
   attachments: [],
-  outputSchema: z.toJSONSchema(conformanceSchema) as Record<string, unknown>,
+  outputSchema: z.toJSONSchema(conformanceSchema, { target: 'draft-7' }) as Record<string, unknown>,
   workingDir,
   timeoutMs: 20_000,
   maxTurns: 3,
