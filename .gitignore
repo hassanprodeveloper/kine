@@ -19,3 +19,4 @@ playwright-report/
 *.tsbuildinfo
 # provisioned ffmpeg bundles (tooling/ffmpeg/provision.sh, Q-1-41) — never committed
 apps/desktop/resources/ffmpeg/*/
+graphify-out/
