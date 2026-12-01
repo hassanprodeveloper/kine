@@ -8,7 +8,7 @@ import { closeOverlay, closeProject, useKine, type RightPanel } from '../store';
 import { useProjectStream } from '../store/project-stream';
 import { AppShell } from '../shell/AppShell';
 import { Icon } from '../shell/icons';
-import { useStatusBar } from '../shell/live-status';
+import { useAppBanners, useStatusBar } from '../shell/live-status';
 import { Badge, Button, EmptyState } from '../ui';
 import { ScenePanelLive } from '../scenes/ScenePanelLive';
 import { InspectorLive } from './InspectorLive';
@@ -105,6 +105,7 @@ export default function ProjectScreen() {
   const [closeError, setCloseError] = useState<string | null>(null);
   const rightPanel = useKine((s) => s.ui.rightPanel);
   const status = useStatusBar();
+  const banners = useAppBanners();
 
   // Esc closes the overlay (13 §6).
   useEffect(() => {
@@ -158,6 +159,7 @@ export default function ProjectScreen() {
             </button>
           ),
         }}
+        banners={banners}
         left={projectId === null ? undefined : <OutlineAside tree />}
         status={status}
       >

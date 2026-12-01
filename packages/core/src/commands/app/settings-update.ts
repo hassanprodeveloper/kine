@@ -15,6 +15,7 @@ export const command = defineCommand({
       () => {
         // Unknown keys and bad values were rejected by the payload schema; `set` re-validates the merged value.
         // Object-valued settings merge field by field so a patch never drops fields it does not mention.
+        // An array value (`models.disabled`) replaces the stored one whole.
         // `dev.flags` is a record, so it merges per flag: `{ flag: false }` turns that flag off, other flags stay.
         const changes: Record<string, unknown> = {};
         const entries = Object.entries(patch) as [AppSettingsKey, unknown][];
@@ -22,7 +23,7 @@ export const command = defineCommand({
           if (value === undefined) continue;
           const cur: unknown = settings.get(key);
           const merged =
-            typeof value === 'object' && value !== null && typeof cur === 'object' && cur !== null
+            typeof value === 'object' && value !== null && !Array.isArray(value) && typeof cur === 'object' && cur !== null
               ? { ...cur, ...value }
               : value;
           // cast: key and value come from the same patch entry; the per-key type is enforced by SettingsPatchSchema

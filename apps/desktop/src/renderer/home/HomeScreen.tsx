@@ -3,7 +3,7 @@ import type { ProjectRegistryEntry } from '@kine/schema';
 import { getKine } from '../kine';
 import { openDestination, openProject } from '../store';
 import { AppShell } from '../shell/AppShell';
-import { useStatusBar } from '../shell/live-status';
+import { useAppBanners, useStatusBar } from '../shell/live-status';
 import { projectMeta, Sidebar } from '../shell/Sidebar';
 import { Button, Input, Panel } from '../ui';
 import styles from './HomeScreen.module.css';
@@ -19,6 +19,7 @@ export default function HomeScreen() {
   const [takeOver, setTakeOver] = useState<{ id: string; question: string } | null>(null);
   const [creating, setCreating] = useState(false);
   const status = useStatusBar();
+  const banners = useAppBanners({ setup: true });
   const [newName, setNewName] = useState('');
   const history = useStudioHistory();
   const composer = useStudioComposer({ onSent: history.reload, onError: setError });
@@ -78,6 +79,7 @@ export default function HomeScreen() {
 
   return (
     <AppShell
+      banners={banners}
       titleBar={{ cellWidth: 280, tabs: HOME_TABS, activeId: 'home', onSelect: () => undefined, onClose: () => undefined }}
       left={
         <Sidebar

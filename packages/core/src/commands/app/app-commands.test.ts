@@ -61,6 +61,9 @@ describe('settings.update', () => {
     expect(parse({ patch: { defaults: { duration: 'long' } } }).success).toBe(false);
     expect(parse({ patch: { 'llm.default': 'other' } }).success).toBe(false);
     expect(parse({ patch: { 'dev.flags': { a: 'yes' } } }).success).toBe(false);
+    expect(parse({ patch: { 'models.disabled': ['a', 'b'] } }).success).toBe(true);
+    expect(parse({ patch: { 'models.disabled': 'a' } }).success).toBe(false);
+    expect(parse({ patch: { 'models.disabled': [1] } }).success).toBe(false);
   });
 
   it('applies a patch, deep-merging object settings, and returns the settings', async () => {
@@ -89,6 +92,14 @@ describe('settings.update', () => {
     await settingsUpdate.handle(ctx(), settingsUpdate.payload.parse({ patch: { 'dev.flags': { a: true, b: true } } }));
     await settingsUpdate.handle(ctx(), settingsUpdate.payload.parse({ patch: { 'dev.flags': { a: false } } }));
     expect(settings.get('dev.flags')).toEqual({ a: false, b: true });
+  });
+
+  it('models.disabled replaces the stored array whole (PV2)', async () => {
+    await settingsUpdate.handle(ctx(), settingsUpdate.payload.parse({ patch: { 'models.disabled': ['a', 'b'] } }));
+    await settingsUpdate.handle(ctx(), settingsUpdate.payload.parse({ patch: { 'models.disabled': ['b'] } }));
+    expect(settings.get('models.disabled')).toEqual(['b']);
+    await settingsUpdate.handle(ctx(), settingsUpdate.payload.parse({ patch: { 'models.disabled': [] } }));
+    expect(settings.get('models.disabled')).toEqual([]);
   });
 
   it('a failing write emits nothing', async () => {

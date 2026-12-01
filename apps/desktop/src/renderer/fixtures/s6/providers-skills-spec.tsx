@@ -1,7 +1,8 @@
 // Static view of reference/providers-skills-spec.html (1480x1780): the rules of the Providers and Skills pages and the specimens.
-// Provider row states: S6-T13 (this file); the Remove key dialog is S6-T14's and the skill rows S6-T15's, drawn here as specimens. Copy exactly as drawn.
+// Provider row states: S6-T13 (this file); the Remove key dialog text is S6-T14's RemoveKeyDialog and the skill rows S6-T15's, drawn here as specimens. Copy exactly as drawn.
 import type { CSSProperties, ReactNode } from 'react';
 import { ProviderRow, type ProviderRowData } from '../../providers/ProviderList';
+import { removeKeyText, removeKeyTitle } from '../../providers/RemoveKeyDialog';
 import { Icon } from '../../shell/icons';
 
 const section: CSSProperties = { padding: '32px 48px', borderBottom: '1px solid var(--border)' };
@@ -126,8 +127,8 @@ export default function ProvidersSkillsSpec() {
             </div>
             <div style={{ width: 440 }}>
               <div className="k-dialog" style={{ width: 440 }}>
-                <div className="k-dialog__title">Remove BytePlus key?</div>
-                <div className="k-dialog__text">Seedance 2.5 and Seedream 4.0 will disappear from the model menus. History stays. You can add the key again any time.</div>
+                <div className="k-dialog__title">{removeKeyTitle('BytePlus')}</div>
+                <div className="k-dialog__text">{removeKeyText(['Seedance 2.5', 'Seedream 4.0'])}</div>
                 <div className="k-dialog__actions">
                   <button className="k-btn k-btn--ghost k-btn--sm">Cancel</button>
                   <button className="k-btn k-btn--danger k-btn--sm">Remove key</button>

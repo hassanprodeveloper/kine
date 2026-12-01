@@ -2,12 +2,13 @@
 // answers from the S6 seed. Dev and test builds only (FixtureRoot is gated in App.tsx; this module is reached only through its lazy branch).
 import { createKineClient } from '@kine/schema/client';
 import { lazy, Suspense, useLayoutEffect, useState } from 'react';
-import { kineStore, loadAppSnapshot, openDestination } from '../../store';
+import { kineStore, loadAppSnapshot, openDestination, useKine } from '../../store';
 import { S6_SEEDS, s6FixtureNames, type S6Seed, type SetupStepName } from './seed';
 import { createS6StubPort } from './stub';
 import type { StubPort } from '../live/stub-client';
 
 const OnboardingScreen = lazy(() => import('../../onboarding/OnboardingScreen'));
+const HomeScreen = lazy(() => import('../../home/HomeScreen'));
 const ProvidersScreen = lazy(() => import('../../providers/ProvidersScreen'));
 
 /** What the setup opens with, from the screen name (S6 rule 5); the app never passes these. */
@@ -41,6 +42,7 @@ async function install(name: string): Promise<boolean> {
 
 export default function S6LiveFixture({ name }: { name: string }) {
   const [ok, setOk] = useState<boolean | null>(null);
+  const screen = useKine((s) => s.ui.screen);
   useLayoutEffect(() => {
     let live = true;
     void install(name).then((r) => {
@@ -70,6 +72,14 @@ export default function S6LiveFixture({ name }: { name: string }) {
     );
   }
   if (opening === null) return null;
+  // Skip for now (O3) and Open Kine leave the setup: show the Home they open, with its banners.
+  if (screen === 'home') {
+    return (
+      <Suspense fallback={null}>
+        <HomeScreen />
+      </Suspense>
+    );
+  }
   return (
     <Suspense fallback={null}>
       <OnboardingScreen {...opening} />

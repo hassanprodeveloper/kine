@@ -31,6 +31,8 @@ export const SettingsPatchSchema = z.strictObject({
     })
     .optional(),
   "dev.flags": z.record(z.string(), z.boolean()).optional(),
+  /** Model ids switched off in Providers (PV2); the array replaces the stored one whole. */
+  "models.disabled": z.array(z.string()).optional(),
 });
 export type SettingsPatch = z.output<typeof SettingsPatchSchema>;
 

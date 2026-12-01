@@ -7,8 +7,12 @@ import type { S6Seed } from './seed';
 
 /** The seed's answer for a query, or undefined when the seed has none (as `answerQuery` does for the project queries). */
 export function answerS6Query(seed: S6Seed, type: string): unknown {
+  const set = (globalThis as { __kineS6Answers?: Record<string, unknown> }).__kineS6Answers;
+  if (set !== undefined && type in set) return set[type];
   if (type === 'app.snapshot') return seed.app;
-  if (type === 'provider.list') return { providers: seed.providers };
+  // A keyed row's key was tested "just now" (providers-list.html), whenever the page is opened.
+  if (type === 'provider.list') return { providers: seed.providers.map((r) => (r.testedAt === null ? r : { ...r, testedAt: Date.now() })) };
+  if (type === 'catalog.models') return { models: seed.models ?? [], availability: [], optionSpecs: {} };
   if (type === 'skill.list') return seed.skills;
   if (type === 'storage.freeSpace') return seed.freeSpace;
   if (type === 'tracker.activity') return { running: seed.running ?? 0 };
@@ -17,6 +21,9 @@ export function answerS6Query(seed: S6Seed, type: string): unknown {
 
 /** The seed's result for a command, or undefined (acknowledged with `null`). */
 export function answerS6Command(seed: S6Seed, type: string): unknown {
+  // A behavior spec may set `window.__kineS6Answers[type]` to answer a command (for example `{ paused: 'offline' }` for a key test).
+  const set = (globalThis as { __kineS6Answers?: Record<string, unknown> }).__kineS6Answers;
+  if (set !== undefined && type in set) return set[type];
   return type === 'llm.detect' ? seed.llmDetect : undefined;
 }
 

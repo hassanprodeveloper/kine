@@ -11,6 +11,7 @@ export interface ProviderRowData {
   state: 'connected' | 'paused' | 'rejected' | 'not_connected';
   reason: 'quota_exhausted' | 'auth_invalid' | null;
   last4: string | null;
+  testedAt?: number | null;
   waitingJobs: number;
   running: number;
   spend: number | null;
@@ -121,13 +122,15 @@ export function ProviderRow({ row, selected = false, offline = false, onSelect, 
 export interface ProviderListProps extends Omit<ProviderRowProps, 'row' | 'selected'> {
   rows: readonly ProviderRowData[];
   selectedId: string | null;
+  /** Rows whose last key test did not run because the device is offline (PV6): they read Paused, never failed. */
+  offlineIds?: ReadonlySet<string>;
 }
 
-export function ProviderList({ rows, selectedId, ...handlers }: ProviderListProps) {
+export function ProviderList({ rows, selectedId, offlineIds, offline, ...handlers }: ProviderListProps) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }} data-provider-list="">
       {rows.map((r) => (
-        <ProviderRow key={r.id} row={r} selected={r.id === selectedId} {...handlers} />
+        <ProviderRow key={r.id} row={r} selected={r.id === selectedId} offline={offline === true || offlineIds?.has(r.id) === true} {...handlers} />
       ))}
     </div>
   );

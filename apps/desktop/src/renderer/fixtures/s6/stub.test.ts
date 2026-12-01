@@ -14,7 +14,11 @@ describe('S6 stub port', () => {
 
   it('answers an unseeded type with undefined, as answerQuery does', () => {
     expect(answerS6Query(seed, 'project.snapshot')).toBeUndefined();
-    expect(answerS6Query(seed, 'provider.list')).toEqual({ providers: seed.providers });
+    // A keyed row's `testedAt` is "now" when asked (the detail reads "Just now"); everything else is the seed's.
+    const now = Date.now();
+    const got = (answerS6Query(seed, 'provider.list') as { providers: { testedAt: number | null }[] }).providers;
+    expect(got.map((r) => ({ ...r, testedAt: r.testedAt === null ? null : 0 }))).toEqual(seed.providers.map((r) => ({ ...r, testedAt: r.testedAt === null ? null : 0 })));
+    for (const r of got) if (r.testedAt !== null) expect(r.testedAt).toBeGreaterThanOrEqual(now);
     expect(answerS6Query(seed, 'skill.list')).toBe(seed.skills);
   });
 

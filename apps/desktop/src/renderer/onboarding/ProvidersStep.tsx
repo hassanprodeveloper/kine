@@ -119,9 +119,11 @@ export function ProviderRowView(p: ProviderRowViewProps) {
   const saved = r.last4 !== null && r.state !== 'not_connected';
   const showMask = saved && p.draft === '' && p.replacing !== true;
   const bad = p.error != null || r.state === 'rejected';
-  const state = rowStateOf(r);
+  // PV6, O6: an offline test did not run, so the row reads Paused (setup-spec.html "Paused (offline)"), never a failure.
+  const paused = p.offline === true && p.error == null;
+  const state = paused ? 'paused' : rowStateOf(r);
   const badgeWord = r.state === 'connected' ? 'Key works' : r.state === 'rejected' ? 'Rejected' : undefined;
-  const statusIcon = r.state === 'connected' ? undefined : r.state === 'rejected' ? undefined : 'key';
+  const statusIcon = paused ? undefined : r.state === 'connected' ? undefined : r.state === 'rejected' ? undefined : 'key';
   const help =
     p.error != null
       ? p.error

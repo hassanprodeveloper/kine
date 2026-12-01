@@ -12,7 +12,7 @@ import { openDestination, openProject } from '../store';
 
 const LABEL: Record<Exclude<Destination, 'home'>, string> = { providers: 'Providers', skills: 'Skills' };
 
-export function DestinationShell({ destination, banners, children }: { destination: Exclude<Destination, 'home'>; banners?: readonly (BannerSpec | null)[]; children: ReactNode }) {
+export function DestinationShell({ destination, banners, aside, children }: { destination: Exclude<Destination, 'home'>; banners?: readonly (BannerSpec | null)[]; aside?: ReactNode; children: ReactNode }) {
   const [projects, setProjects] = useState<ProjectRegistryEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const status = useStatusBar();
@@ -48,9 +48,12 @@ export function DestinationShell({ destination, banners, children }: { destinati
       }
       status={status}
     >
-      <div data-screen={destination} style={{ padding: '40px 48px', boxSizing: 'border-box' }}>
-        {error !== null ? <div role="alert" className="body" style={{ color: 'var(--danger)', marginBottom: 12 }}>{error}</div> : null}
-        {children}
+      <div style={{ display: 'flex', height: '100%' }}>
+        <div data-screen={destination} style={{ flex: 1, minWidth: 0, overflow: 'auto', padding: '40px 48px', boxSizing: 'border-box' }}>
+          {error !== null ? <div role="alert" className="body" style={{ color: 'var(--danger)', marginBottom: 12 }}>{error}</div> : null}
+          {children}
+        </div>
+        {aside}
       </div>
     </AppShell>
   );

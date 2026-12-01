@@ -45,6 +45,8 @@ export interface S6Seed {
   llmDetect: BackendStatus;
   /** The `storage.freeSpace` answer. */
   freeSpace: { freeBytes: number; totalBytes: number; writable: boolean };
+  /** The `catalog.models` answer's models (the Providers detail lists a provider's models, PV2); absent = none. */
+  models?: { id: string; provider: string; displayName: string; modality: 'image' | 'video' }[];
   /** The `tracker.activity` answer's running count (the status bar's "<n> generations running"); absent = 0. */
   running?: number;
   /** The setup step the screen opens at (S6LiveFixture); absent for the Providers and Skills pages. */
@@ -176,7 +178,13 @@ export const S6_SEEDS: Record<string, S6Seed> = {
   'setup-a3-providers': setup('providers', true),
   'setup-a4-storage': setup('storage', true),
   'setup-a5-ready': setup('done', true),
-  'providers-list': page(LIST_ROWS, [], [BYTEPLUS_KEY]),
+  'providers-list': {
+    ...page(LIST_ROWS, [], [BYTEPLUS_KEY]),
+    models: [
+      { id: 'seedream-4.0', provider: 'byteplus', displayName: 'Seedream 4.0', modality: 'image' },
+      { id: 'seedance-2.5', provider: 'byteplus', displayName: 'Seedance 2.5', modality: 'video' },
+    ],
+  },
   'providers-empty': page(EMPTY_ROWS, [], []),
   'providers-add-dialog': page([], [], []),
   'skills-list-editor': page([], SKILLS, [BYTEPLUS_KEY]),

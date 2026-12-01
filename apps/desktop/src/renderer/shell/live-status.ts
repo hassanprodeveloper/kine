@@ -1,9 +1,9 @@
 // Status bar items from the app slice the store already holds (no new data flow).
 import type { ConnectivityChangedEvent } from '@kine/schema';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { getKine } from '../kine';
 import { formatBytes } from '../onboarding/StorageStep';
-import { useKine } from '../store';
+import { reopenSetup, useKine } from '../store';
 import type { AppSlice } from '../store/types';
 import type { BannerSpec } from './Banner';
 import type { StatusItem } from './StatusBar';
@@ -89,6 +89,73 @@ export function useStatusBar(): { items: StatusItem[]; right: string[] } {
   }, [attempts]);
 
   return { items: liveStatusItems(llm, providers), right: statusRight(freeBytes, running) };
+}
+
+/** The provider fields a banner reads. */
+export interface BannerProvider {
+  id: string;
+  name: string;
+  state: 'connected' | 'paused' | 'rejected' | 'not_connected';
+  reason: 'quota_exhausted' | 'auth_invalid' | null;
+  waitingJobs: number;
+}
+
+/**
+ * G4, priority 3: the app-wide banner of the first paused provider (PV4): "Kling is paused: out of credits. 3 jobs are waiting."
+ * A rejected key pauses its provider too (A-26): "<Provider> is paused: key rejected. <n> jobs are waiting."
+ */
+export function providerPausedBanner(rows: readonly BannerProvider[], onResume: (id: string) => void): BannerSpec | null {
+  const r = rows.find((x) => x.state === 'paused' || x.state === 'rejected');
+  if (r === undefined) return null;
+  const why = r.state === 'rejected' || r.reason === 'auth_invalid' ? ': key rejected' : r.reason === 'quota_exhausted' ? ': out of credits' : '';
+  const n = r.waitingJobs;
+  return {
+    id: `provider-paused-${r.id}`,
+    priority: 3,
+    tone: 'warning',
+    icon: 'pause',
+    text: `${r.name} is paused${why}. ${n} ${n === 1 ? 'job is' : 'jobs are'} waiting.`,
+    action: { label: 'Resume', onClick: () => onResume(r.id) },
+  };
+}
+
+/** O3: after Skip for now, Home shows "Setup is not finished." with the link "Finish setup" (setup-spec.html). Lowest priority. */
+export function setupBanner(skipped: boolean, completedAt: unknown, onFinish: () => void): BannerSpec | null {
+  if (!skipped || completedAt != null) return null;
+  return { id: 'setup-unfinished', priority: 6, tone: 'warning', icon: 'alert', text: 'Setup is not finished.', action: { label: 'Finish setup', onClick: onFinish } };
+}
+
+/**
+ * The app-wide banners of Home and the project screen: the paused-provider banner (Resume calls `provider.resume`, then the list is read
+ * again) and, on Home, the Skip banner. `pickBanner` shows one at a time.
+ */
+export function useAppBanners(opts: { setup?: boolean } = {}): (BannerSpec | null)[] {
+  const [rows, setRows] = useState<BannerProvider[]>([]);
+  const skipped = useKine((s) => s.ui.setupSkipped);
+  const completedAt = useKine((s) => s.app.settings?.['onboarding.completedAt']);
+  const load = useCallback(async (): Promise<void> => {
+    try {
+      setRows((await getKine().query('provider.list', {})).providers);
+    } catch {
+      setRows([]);
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const resume = useCallback(
+    async (id: string): Promise<void> => {
+      try {
+        await getKine().command('provider.resume', { provider: id });
+      } catch {
+        // the banner stays until the list says otherwise
+      } finally {
+        await load();
+      }
+    },
+    [load],
+  );
+  return [providerPausedBanner(rows, (id) => void resume(id)), opts.setup === true ? setupBanner(skipped, completedAt, () => reopenSetup()) : null];
 }
 
 /**
