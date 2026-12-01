@@ -41,7 +41,9 @@ export function createStubPort(seed: LiveSeed): StubPort {
       const m = raw as Request;
       if (m.kind === 'command') {
         commands.push({ type: m.type ?? '', payload: m.payload, stream: m.stream ?? 'app' });
-        reply({ kind: 'result', id: m.id, ok: true, data: null });
+        // Claude "writes" the sheet prompt here (S4-T04); every other command is acknowledged with null.
+        const data = m.type === 'sheet.writePrompt' ? { prompt: 'Fixture sheet prompt written by Claude.' } : null;
+        reply({ kind: 'result', id: m.id, ok: true, data });
       } else if (m.kind === 'query') {
         const data = answerQuery(seed, m.type ?? '', m.payload);
         reply(

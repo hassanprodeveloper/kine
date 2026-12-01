@@ -8,7 +8,7 @@ import { LookLockPayloadSchema } from '@kine/schema';
 import { LockDialogView, lockPayload, REAL_PERSON_NOTICE, showRegisterToggle } from './LockDialog';
 import { AddVariantMenu } from './AddVariantMenu';
 import { defaultLookName, LookListView, unlockPayload } from './LookList';
-import { SheetGenerateDialogView } from './SheetGenerateDialog';
+import { GenerateSheetPanelView } from './GenerateSheetPanel';
 import { diffSubject, missingKeys, SubjectFieldsForm, toFieldsDraft, type StoredFields } from './SubjectFieldsForm';
 import { lookIdsKey, readyTakes, scenesUsingSubject, registrationAvailable, selectLookView, sheetCardId, sheetCardState, sheetStatus, subjectIdForNode } from './select';
 
@@ -86,12 +86,20 @@ describe('other views', () => {
     expect(renderToStaticMarkup(<IdentityBadge status="failed" error="Sheet link expired" />)).toContain('Sheet link expired');
   });
 
-  it('generate dialog: prompt is editable and Generate needs one', () => {
-    const p = { prompt: 'A sheet', modelId: 'm1', loading: false, busy: false, error: null, onPrompt: noop, onGenerate: noop, onCancel: noop };
-    const html = renderToStaticMarkup(<SheetGenerateDialogView {...p} />);
-    expect(html).toContain('A sheet');
-    expect(html).toContain('Model: m1');
-    expect(renderToStaticMarkup(<SheetGenerateDialogView {...p} prompt=" " />)).toMatch(/<button[^>]*disabled[^>]*>Generate<\/button>/);
+  it('generate panel: reference copy, the written prompt shows editable, Generate sheet needs a name', () => {
+    const p = { kind: 'character', subjectName: 'Ali', name: 'Injured', description: 'Torn jacket', prompt: null, modelName: 'Nano Banana', lockedNames: ['Jacket'], busy: false, error: null, onName: noop, onDescription: noop, onPrompt: noop, onCancel: noop, onGenerate: noop };
+    const html = renderToStaticMarkup(<GenerateSheetPanelView {...p} />);
+    expect(html).toContain('Look name');
+    expect(html).toContain('Describe the look');
+    expect(html).toContain('Claude turns this into the sheet prompt. You can edit it before generating.');
+    expect(html).toContain('The locked Jacket sheet is attached automatically.');
+    expect(html).toContain('One image: front (no head), back, face');
+    expect(html).not.toContain('Sheet prompt');
+    const written = renderToStaticMarkup(<GenerateSheetPanelView {...p} prompt="A sheet of Ali" />);
+    expect(written).toContain('A sheet of Ali');
+    expect(written).toContain('k-input k-input--area');
+    expect(renderToStaticMarkup(<GenerateSheetPanelView {...p} name=" " />)).toMatch(/<button[^>]*disabled[^>]*>.*Generate sheet<\/button>/);
+    expect(renderToStaticMarkup(<GenerateSheetPanelView {...p} kind="prop" />)).toContain('Variant name');
   });
 
   const list = { lookIds: ['l1'], busy: false, error: null, onAddGenerate: noop, onAddUpload: noop, renderRow: (id: string, _shown: boolean, chips: ReactNode) => <i>{id}{chips}</i> };

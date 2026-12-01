@@ -1,0 +1,220 @@
+// "Generate with AI" side panel (W12, reference/canvas-node-spec.html "New look · <name>" / "New variant · <name>"): name,
+// description, reference images, Generation (Model, Skills, Output), Cancel and Generate sheet. Generate sheet first asks
+// Claude for the prompt (`sheet.writePrompt`, nothing is created); the written prompt then shows in an editable field of the
+// description's `k-input` type (A-9) and the same button sends `sheet.generate` for a new named variant (A-32).
+// Shown in the shared dialog shell so G1 holds: focus moves in, Tab stays inside, Esc closes, focus returns to the opener.
+import { useEffect, useState } from 'react';
+import { getKine } from '../kine';
+import { Icon } from '../shell/icons';
+import { Badge, Input, TextArea } from '../ui';
+import { Dialog } from './Dialog';
+
+/** Output line per type (reference/canvas-node-spec.html). */
+export const OUTPUT: Record<string, string> = {
+  character: 'One image: front (no head), back, face',
+  prop: 'One image: front, side, back, detail',
+  location: 'One wide establishing image, 16:9',
+};
+
+/** Panel title and field labels: a character gets a look, the other types a variant. */
+export const panelCopy = (kind: string, subjectName: string) =>
+  kind === 'character'
+    ? { title: `New look · ${subjectName}`, nameLabel: 'Look name', descLabel: 'Describe the look' }
+    : { title: `New variant · ${subjectName}`, nameLabel: 'Variant name', descLabel: 'Describe the variant' };
+
+export interface GenerateSheetPanelViewProps {
+  kind: string;
+  subjectName: string;
+  name: string;
+  description: string;
+  /** The prompt Claude wrote; null until then. */
+  prompt: string | null;
+  modelName: string;
+  /** Names of the subject's locked variants, attached automatically. */
+  lockedNames: string[];
+  busy: boolean;
+  error: string | null;
+  onName(v: string): void;
+  onDescription(v: string): void;
+  onPrompt(v: string): void;
+  onCancel(): void;
+  onGenerate(): void;
+}
+
+export function GenerateSheetPanelView(p: GenerateSheetPanelViewProps) {
+  const copy = panelCopy(p.kind, p.subjectName);
+  const prompt = p.prompt;
+  return (
+    <>
+      <div className="k-section">
+        <div className="k-field">
+          <label className="k-field__label" htmlFor="generate-sheet-name">
+            {copy.nameLabel}
+          </label>
+          <Input id="generate-sheet-name" value={p.name} disabled={p.busy} onChange={(e) => p.onName(e.target.value)} />
+        </div>
+        <div className="k-field">
+          <label className="k-field__label" htmlFor="generate-sheet-description">
+            {copy.descLabel}
+          </label>
+          <TextArea id="generate-sheet-description" rows={4} value={p.description} disabled={p.busy} onChange={(e) => p.onDescription(e.target.value)} />
+          <span className="k-field__help">Claude turns this into the sheet prompt. You can edit it before generating.</span>
+        </div>
+        {prompt !== null ? (
+          <div className="k-field">
+            <label className="k-field__label" htmlFor="generate-sheet-prompt">
+              Sheet prompt
+            </label>
+            <TextArea id="generate-sheet-prompt" rows={6} value={prompt} disabled={p.busy} onChange={(e) => p.onPrompt(e.target.value)} />
+          </div>
+        ) : null}
+      </div>
+      <div className="k-section">
+        <div className="k-overline">Reference images</div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            className="k-btn k-btn--outline k-btn--sm"
+            type="button"
+            disabled
+            title="Reference images need an import path (A-32)"
+          >
+            <Icon name="plus" size={16} />
+            Add
+          </button>
+        </div>
+        <span className="k-field__help">
+          {p.lockedNames.length === 0
+            ? 'Add as many as you need.'
+            : `Add as many as you need. The locked ${p.lockedNames.join(', ')} ${p.lockedNames.length === 1 ? 'sheet is' : 'sheets are'} attached automatically.`}
+        </span>
+      </div>
+      <div className="k-section">
+        <div className="k-overline">Generation</div>
+        <div className="k-prop">
+          <span className="k-prop__label">Model</span>
+          <span className="k-prop__value">{p.modelName}</span>
+        </div>
+        <div className="k-prop">
+          <span className="k-prop__label">Skills</span>
+          <span style={{ display: 'flex', gap: 6 }}>
+            <span className="k-mini k-mini--on">Sheet rules</span>
+          </span>
+        </div>
+        <div className="k-prop">
+          <span className="k-prop__label">Output</span>
+          <span className="k-prop__value">{OUTPUT[p.kind] ?? OUTPUT['character']}</span>
+        </div>
+      </div>
+      {p.error !== null ? (
+        <div className="k-section" role="alert">
+          <Badge tone="danger">{p.error}</Badge>
+        </div>
+      ) : null}
+      <div className="k-dialog__actions">
+        <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={p.onCancel}>
+          Cancel
+        </button>
+        <button
+          className="k-btn k-btn--primary k-btn--sm"
+          type="button"
+          disabled={p.busy || p.name.trim() === '' || (prompt !== null && prompt.trim() === '')}
+          onClick={p.onGenerate}
+        >
+          <Icon name="sparkle" size={15} />
+          Generate sheet
+        </button>
+      </div>
+    </>
+  );
+}
+
+export interface GenerateSheetPanelProps {
+  projectId: string;
+  subjectId: string;
+  subjectName: string;
+  kind: string;
+  /** Prefilled variant name (A-30 numbering); the user can change it. */
+  defaultName: string;
+  lockedNames: string[];
+  onClose(): void;
+  /** The new variant is created by the engine, so the node learns of it from the project stream. */
+}
+
+export function GenerateSheetPanel({ projectId, subjectId, subjectName, kind, defaultName, lockedNames, onClose }: GenerateSheetPanelProps) {
+  const stream = `project:${projectId}` as const;
+  const [name, setName] = useState(defaultName);
+  const [description, setDescription] = useState('');
+  const [prompt, setPrompt] = useState<string | null>(null);
+  const [modelId, setModelId] = useState<string | null>(null);
+  const [modelName, setModelName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
+  // The image model shown and sent: the first usable image model of the catalog (A-32).
+  useEffect(() => {
+    let live = true;
+    getKine()
+      .query('catalog.models', {}, 'app')
+      .then((r) => {
+        if (!live) return;
+        const usable = new Set(r.availability.filter((a) => a.available).map((a) => a.modelId));
+        const images = r.models.filter((m) => m.modality === 'image');
+        const pick = images.find((m) => usable.has(m.id)) ?? images[0];
+        if (pick !== undefined) {
+          setModelId(pick.id);
+          setModelName(pick.displayName);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const base = { subjectId, name: name.trim(), description, referenceAssetIds: [] as string[], skillIds: [] as string[], ...(modelId !== null ? { modelId } : {}) };
+  const go = (): void => {
+    setBusy(true);
+    setError(null);
+    if (prompt === null) {
+      getKine()
+        .command('sheet.writePrompt', base, stream)
+        .then((r) => {
+          setPrompt(r.prompt);
+          setBusy(false);
+        })
+        .catch((err: unknown) => {
+          setError(message(err));
+          setBusy(false);
+        });
+      return;
+    }
+    getKine()
+      .command('sheet.generate', { ...base, prompt: prompt.trim() }, stream)
+      .then(() => onClose())
+      .catch((err: unknown) => {
+        setError(message(err));
+        setBusy(false);
+      });
+  };
+  return (
+    <Dialog title={panelCopy(kind, subjectName).title} onClose={onClose}>
+      <GenerateSheetPanelView
+        kind={kind}
+        subjectName={subjectName}
+        name={name}
+        description={description}
+        prompt={prompt}
+        modelName={modelName}
+        lockedNames={lockedNames}
+        busy={busy}
+        error={error}
+        onName={setName}
+        onDescription={setDescription}
+        onPrompt={setPrompt}
+        onCancel={onClose}
+        onGenerate={go}
+      />
+    </Dialog>
+  );
+}

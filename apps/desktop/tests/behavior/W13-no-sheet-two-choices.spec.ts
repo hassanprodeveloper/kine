@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 // W13 on the live-seeded canvas-node-spec (S2-T17): a sheet node with no sheet draws "No sheet yet" and both choices, Upload
 // and Generate with AI, in place of the image. Until S4 the two choices open today's flows: Upload opens the Upload sheet panel (S4-T02,
-// the variant is made by `sheet.upload` on Add); Generate with AI opens the sheet prompt dialog.
+// the variant is made by `sheet.upload` on Add); Generate with AI opens the Generate panel (S4-T04, nothing is created until Generate sheet).
 test.use({ viewport: { width: 1480, height: 1700 } });
 
 type Sent = { type: string; payload: Record<string, unknown> }[];
@@ -33,10 +33,10 @@ test('W13 live-seeded: Upload opens the Upload sheet panel; no fields form is on
   await expect(page.getByText('Save fields')).toHaveCount(0);
 });
 
-test('W13 live-seeded: Generate with AI creates the variant first (Variant 1)', async ({ page }) => {
+test('W13 live-seeded: Generate with AI opens the Generate panel and creates nothing yet', async ({ page }) => {
   await page.goto('/?fixture=canvas-node-spec&source=live');
   const node = page.locator('.k-node--sheet', { has: page.locator('.k-node__title', { hasText: /^Lantern$/ }) });
   await node.getByRole('button', { name: 'Generate with AI' }).click();
-  await expect.poll(async () => (await sent(page)).map((c) => c.type)).toContain('look.create');
-  expect((await sent(page)).find((c) => c.type === 'look.create')?.payload).toMatchObject({ name: 'Variant 1' });
+  await expect(page.getByRole('dialog', { name: 'New variant · Lantern' })).toBeVisible();
+  expect(await sent(page)).toEqual([]);
 });

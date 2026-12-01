@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// R7 / W12, the Upload half, on the live-seeded canvas-node-spec (S4-T02): Upload opens the "Upload sheet" panel (Name,
+// R7 / W12, the Upload half (the Generate half is at the end), on the live-seeded canvas-node-spec (S4-T02): Upload opens the "Upload sheet" panel (Name,
 // Choose file, the selected file with its size, Cancel, Add); Add sends `sheet.upload {subjectId, name, path}`. The stub
 // engine answers `sheet.probeUpload` with one 2048 x 1024 PNG. Panel focus follows G1.
 test.use({ viewport: { width: 1480, height: 1700 } });
@@ -53,6 +53,45 @@ test('R7 upload (G1): focus moves into the panel, Tab stays inside, Esc closes a
 
 test('R7 upload: Cancel closes without sending anything', async ({ page }) => {
   const panel = await open(page);
+  await panel.getByRole('button', { name: 'Cancel' }).click();
+  await expect(panel).toHaveCount(0);
+  expect(await sent(page)).toEqual([]);
+});
+
+// The Generate half (S4-T04): "New look · <name>" / "New variant · <name>"; the first Generate sheet asks Claude for the prompt
+// (`sheet.writePrompt`, nothing created), the written prompt shows editable, the second sends `sheet.generate` for one new variant.
+const openGenerate = async (page: Page, title: RegExp, dialog: string) => {
+  await page.goto('/?fixture=canvas-node-spec&source=live');
+  const node = page.locator('.k-node--sheet', { has: page.locator('.k-node__title', { hasText: title }) });
+  await node.locator('.k-mini--add').click();
+  await page.getByRole('menuitem', { name: 'Generate with AI' }).click();
+  return page.getByRole('dialog', { name: dialog });
+};
+
+test('R7 generate (character): Claude writes the prompt, the user edits it, Generate sheet sends one variant', async ({ page }) => {
+  const panel = await openGenerate(page, /^Ali$/, 'New look · Ali');
+  await expect(panel.getByText('Claude turns this into the sheet prompt. You can edit it before generating.')).toBeVisible();
+  await expect(panel.getByText('Skills')).toBeVisible();
+  await panel.getByLabel('Look name').fill('Injured');
+  await panel.getByLabel('Describe the look').fill('Torn jacket');
+  await expect(panel.getByLabel('Sheet prompt')).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Generate sheet' }).click();
+  await expect(panel.getByLabel('Sheet prompt')).toHaveValue('Fixture sheet prompt written by Claude.');
+  expect((await sent(page)).map((c) => c.type)).toEqual(['sheet.writePrompt']);
+  await panel.getByLabel('Sheet prompt').fill('Edited prompt');
+  await panel.getByRole('button', { name: 'Generate sheet' }).click();
+  await expect(panel).toHaveCount(0);
+  const cmds = await sent(page);
+  expect(cmds.map((c) => c.type)).toEqual(['sheet.writePrompt', 'sheet.generate']);
+  expect(cmds[0]!.payload).toMatchObject({ name: 'Injured', description: 'Torn jacket' });
+  expect(cmds[1]!.payload).toMatchObject({ name: 'Injured', description: 'Torn jacket', prompt: 'Edited prompt' });
+  expect(cmds.map((c) => c.type)).not.toContain('look.create');
+});
+
+test('R7 generate (prop): the variant panel and Cancel sends nothing', async ({ page }) => {
+  const panel = await openGenerate(page, /^Ferry ticket$/, 'New variant · Ferry ticket');
+  await expect(panel.getByLabel('Variant name')).toHaveValue(/^Variant \d+$/);
+  await expect(panel.getByText('One image: front, side, back, detail')).toBeVisible();
   await panel.getByRole('button', { name: 'Cancel' }).click();
   await expect(panel).toHaveCount(0);
   expect(await sent(page)).toEqual([]);

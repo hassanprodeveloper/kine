@@ -4,20 +4,21 @@
 // Design (canvas-nodes.md "Sheets", reference/canvas-full-pipeline.html, canvas-node-spec.html): one `k-well` image for the
 // selected look, the looks as `k-mini` chips (switching a chip switches the image), the dashed add chip with its menu
 // (AddVariantMenu), then the `k-node__line` notes. A node with no sheet draws both choices in place of the image (W13).
-// Upload opens UploadSheetPanel (W12, S4-T02: `sheet.upload` makes the named variant); Generate with AI still creates a variant
-// first with a default name (A-30) and opens `SheetGenerateDialog` until S4-T03. Rows of the other looks stay mounted, hidden, so each keeps its own selector and dialogs.
+// Upload opens UploadSheetPanel (W12, S4-T02: `sheet.upload` makes the named variant); Generate with AI opens GenerateSheetPanel
+// (S4-T04: `sheet.generate` makes the named variant). Rows of the other looks stay mounted, hidden, so each keeps its own selector and dialogs.
 import { Fragment, memo, useMemo, useState, type ReactNode } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { GenerationCard } from '../cards/GenerationCard';
 import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
 import { kineStore, useKine } from '../store';
+import type { KineState } from '../store/types';
 import { Badge } from '../ui';
 import { pressKey } from '../ui/pressKey';
 import { AddVariantMenu } from './AddVariantMenu';
 import { IdentityBadge } from './IdentityBadge';
 import { LockDialog, REAL_PERSON_NOTICE, showRegisterToggle } from './LockDialog';
-import { SheetGenerateDialog } from './SheetGenerateDialog';
+import { GenerateSheetPanel } from './GenerateSheetPanel';
 import { UploadSheetPanel } from './UploadSheetPanel';
 import { lookIdsKey, readyTakes, registrationAvailable, selectLookView, sheetCardState, type TakeOption } from './select';
 
@@ -69,6 +70,7 @@ export interface LookRowProps {
   chips?: ReactNode;
   /** Opens the Upload sheet panel (W12); the list owns it because Upload names a new variant. */
   onUpload?(): void;
+  onGenerate?(): void;
 }
 
 const noop = (): void => undefined;
@@ -76,11 +78,11 @@ const noop = (): void => undefined;
 /** The `look.lock` payload the Unlock button sends (03 §3). */
 export const unlockPayload = (lookId: string) => ({ action: 'unlock' as const, lookId });
 
-export const LookRow = memo(function LookRow({ projectId, lookId, kind, selected = true, chips, onUpload }: LookRowProps) {
+export const LookRow = memo(function LookRow({ projectId, lookId, kind, selected = true, chips, onUpload, onGenerate }: LookRowProps) {
   const v = useKine(useShallow((s) => selectLookView(s, lookId)));
   const cardState = useKine((s) => sheetCardState(s, lookId));
   const access = useKine(registrationAvailable);
-  const [dialog, setDialog] = useState<'generate' | 'lock' | null>(null);
+  const [dialog, setDialog] = useState<'lock' | null>(null);
   const [lockTakes, setLockTakes] = useState<TakeOption[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,7 +111,7 @@ export const LookRow = memo(function LookRow({ projectId, lookId, kind, selected
     <div style={selected ? CONTENTS : undefined} hidden={!selected} data-testid="look-row" data-look-id={lookId} data-locked={locked ? 'true' : 'false'}>
       {noSheet ? (
         <>
-          <NoSheet busy={busy || locked} onUpload={onUpload ?? noop} onGenerate={() => setDialog('generate')} />
+          <NoSheet busy={busy || locked} onUpload={onUpload ?? noop} onGenerate={onGenerate ?? noop} />
           {v.cardId !== '' ? (
             <div hidden>
               <GenerationCard cardId={v.cardId} />
@@ -160,7 +162,6 @@ export const LookRow = memo(function LookRow({ projectId, lookId, kind, selected
           <Badge tone="danger">{error}</Badge>
         </div>
       ) : null}
-      {dialog === 'generate' ? <SheetGenerateDialog projectId={projectId} lookId={lookId} onClose={() => setDialog(null)} /> : null}
       {dialog === 'lock' ? (
         <LockDialog projectId={projectId} lookId={lookId} takes={lockTakes} currentTakeId={v.currentTakeId} canRegister={canRegister} onClose={() => setDialog(null)} />
       ) : null}
@@ -236,30 +237,25 @@ export interface LookListProps {
   onSelect?(lookId: string): void;
 }
 
+/** Names of the subject's locked variants, joined with U+0000 so the selector result is a primitive. */
+function lockedNamesKey(s: KineState, subjectId: string): string {
+  const out: string[] = [];
+  for (const l of Object.values(s.entities['looks'] ?? {}) as { subject_id?: string; locked_at?: number | null; name?: string }[])
+    if (l.subject_id === subjectId && typeof l.locked_at === 'number' && typeof l.name === 'string') out.push(l.name);
+  return out.join('\u0000');
+}
+
 export function LookList({ projectId, subjectId, kind, selected, onSelect }: LookListProps) {
   const key = useKine((s) => lookIdsKey(s, subjectId));
   const lookIds = useMemo(() => (key === '' ? [] : key.split(',')), [key]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [own, setOwn] = useState('');
-  const [generateFor, setGenerateFor] = useState('');
+  const [generating, setGenerating] = useState(false);
+  const subjectName = useKine((s) => ((s.entities['subjects']?.[subjectId] as { name?: string } | undefined)?.name) ?? '');
+  const lockedKey = useKine((s) => lockedNamesKey(s, subjectId));
   const [uploading, setUploading] = useState(false);
   const pick = onSelect ?? setOwn;
-  const stream = `project:${projectId}` as const;
-  /** Creates the variant first (the node and its card exist before any work, node-first), then runs the chosen path on it. */
-  const addThen = (work: (lookId: string) => Promise<unknown> | void): void => {
-    setBusy(true);
-    setError(null);
-    getKine()
-      .command('look.create', { subjectId, name: defaultLookName(kind, lookIds.length) }, stream)
-      .then(async (created) => {
-        pick(created.lookId);
-        await work(created.lookId);
-      })
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
-      .finally(() => setBusy(false));
-  };
-  const addGenerate = (): void => addThen((lookId) => setGenerateFor(lookId));
+  /** Generate names the variant in its panel, so nothing is created until Generate sheet (the engine makes the look). */
+  const addGenerate = (): void => setGenerating(true);
   /** Upload names the variant in its panel, so nothing is created until Add (the panel's command makes the look). */
   const addUpload = (): void => setUploading(true);
   return (
@@ -268,17 +264,27 @@ export function LookList({ projectId, subjectId, kind, selected, onSelect }: Loo
         lookIds={lookIds}
         selected={selected ?? own}
         kind={kind}
-        busy={busy}
-        error={error}
+        busy={false}
+        error={null}
         onAddGenerate={addGenerate}
         onAddUpload={addUpload}
-        renderRow={(id, isShown, chips) => <LookRow projectId={projectId} lookId={id} kind={kind} selected={isShown} chips={chips} onUpload={addUpload} />}
+        renderRow={(id, isShown, chips) => <LookRow projectId={projectId} lookId={id} kind={kind} selected={isShown} chips={chips} onUpload={addUpload} onGenerate={addGenerate} />}
         renderChip={(id, isShown) => <LookChip lookId={id} selected={isShown} onSelect={pick} />}
       />
       {uploading ? (
         <UploadSheetPanel projectId={projectId} subjectId={subjectId} defaultName={defaultLookName(kind, lookIds.length)} onAdded={pick} onClose={() => setUploading(false)} />
       ) : null}
-      {generateFor !== '' ? <SheetGenerateDialog projectId={projectId} lookId={generateFor} onClose={() => setGenerateFor('')} /> : null}
+      {generating ? (
+        <GenerateSheetPanel
+          projectId={projectId}
+          subjectId={subjectId}
+          subjectName={subjectName}
+          kind={kind}
+          defaultName={defaultLookName(kind, lookIds.length)}
+          lockedNames={lockedKey === '' ? [] : lockedKey.split('\u0000')}
+          onClose={() => setGenerating(false)}
+        />
+      ) : null}
     </>
   );
 }
