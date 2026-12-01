@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { ScriptVersionEntry } from '@kine/schema';
 import { clearOnSuccess, createPositionCommitter, toFlowNodes } from '../canvas/RootCanvas';
-import { createScriptSession, isScriptLocked, ScriptNodeView, shownVersion, type ScriptNodeViewProps } from './ScriptNode';
+import { createScriptSession, isScriptLocked, scriptSkillScope, ScriptNodeView, shownVersion, type ScriptNodeViewProps } from './ScriptNode';
 
 const v = (version: number, text: string, approvedAt: number | null = null): ScriptVersionEntry => ({
   id: `0000000000000000000000000${version}`,
@@ -291,5 +291,21 @@ describe('toFlowNodes render stability (Q-1-106)', () => {
     const first = toFlowNodes(store(50));
     const next = toFlowNodes(store(50), first);
     expect(next.every((n, i) => n === first[i])).toBe(true);
+  });
+});
+
+describe('ScriptNode skills (SK1, W3, Q21)', () => {
+  it('the picker sits beside Approve before approval; target is the node, step script.extract', () => {
+    const out = html({ versions: [v(1, 'INT. A')], skillPicker: <span data-testid="picker">Scenes skill · 1</span> });
+    expect(out).toMatch(/data-testid="picker"[\s\S]*>Approve</);
+    expect(scriptSkillScope('p1', 'n1')).toEqual({ projectId: 'p1', targetId: 'n1', stepId: 'script.extract' });
+  });
+  it('the approved node shows "N skills" only when N > 0, and no picker', () => {
+    const locked = { approval: 'locked', versions: [v(1, 'INT. A', 5)], skillPicker: <span data-testid="picker" /> };
+    const two = html({ ...locked, skillCount: 2 });
+    expect(two).toContain('2 skills');
+    expect(two).not.toContain('picker');
+    expect(html({ ...locked, skillCount: 0 })).not.toMatch(/\d skills?</);
+    expect(html({ ...locked })).not.toMatch(/\d skills?</);
   });
 });

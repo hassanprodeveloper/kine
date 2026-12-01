@@ -2,7 +2,7 @@
 // ScriptNodeView (canvas-nodes.md, reference/canvas-full-pipeline.html): mono preview, counts, read-only note, Open.
 // "Duplicate as new version" is not rendered until Q3 is answered (S4-T21). Header only below 40% zoom (C7).
 // The pre-approval paste, picker and edit states have no design (Unspecified): today's controls, k-* only.
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { type Node, type NodeProps } from '@xyflow/react';
 import { useLowDetail } from '../canvas/live/lod';
 import type { ScriptVersionEntry } from '@kine/schema';
@@ -10,6 +10,9 @@ import type { KineClient } from '@kine/schema/client';
 import { getKine } from '../kine';
 import { kineStore, useEntity, useKine } from '../store';
 import { Button, TextArea } from '../ui';
+import { SkillPickerView } from '../skills/SkillPicker';
+import { compactLabel, selectedNames, useSkillSelection, type SkillScope } from '../skills/useSkillSelection';
+import { openDestination } from '../store';
 import { Badge } from '../canvas/design/Badge';
 import { NodeFrame } from '../canvas/design/NodeFrame';
 import { ScriptNodeView as ScriptNodeDesign } from '../canvas/design/ScriptNodeView';
@@ -33,6 +36,10 @@ export interface ScriptNodeViewProps {
   error: string | null;
   /** Approved node: "N scenes", "N characters", "N locations" from the project snapshot. */
   counts?: readonly string[];
+  /** Before approval: the Scenes skill picker beside Approve (11 §5, Q21). */
+  skillPicker?: ReactNode;
+  /** Approved node: how many skills were selected; shown as "N skills" when above 0, never names (11 §5). */
+  skillCount?: number;
   /** React Flow selection: `k-node--selected`. */
   selected?: boolean;
   /** Below 40% zoom: the header only (C7). */
@@ -50,6 +57,9 @@ export interface ScriptNodeViewProps {
 export function shownVersion(versions: readonly ScriptVersionEntry[], selectedId: string | null): ScriptVersionEntry | undefined {
   return versions.find((v) => v.approvedAt !== null) ?? versions.find((v) => v.id === selectedId) ?? versions[versions.length - 1];
 }
+
+/** Where the Scenes skill selection lives: the script node, step `script.extract` (11 §5). */
+export const scriptSkillScope = (projectId: string, nodeId: string): SkillScope => ({ projectId, targetId: nodeId, stepId: 'script.extract' });
 
 export function isScriptLocked(approval: string | undefined, versions: readonly ScriptVersionEntry[]): boolean {
   return approval === 'locked' || versions.some((v) => v.approvedAt !== null);
@@ -71,7 +81,7 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
         <ScriptNodeDesign
           badge={APPROVED_BADGE}
           preview={text === undefined ? [{ text: 'Loading…' }] : previewRuns(text)}
-          counts={p.counts ?? []}
+          counts={[...(p.counts ?? []), ...(p.skillCount !== undefined && p.skillCount > 0 ? [compactLabel(p.skillCount)] : [])]}
           locked
           duplicate={false}
           previewClass={`${styles['preview']} nodrag nowheel`}
@@ -158,6 +168,7 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
         ) : (
           <div className="k-node__foot">
             <span className="k-spacer" />
+            {p.skillPicker}
             <Button variant="primary" className="k-btn--sm" disabled={p.busy} onClick={p.onApprove}>
               Approve
             </Button>
@@ -247,6 +258,9 @@ export default function ScriptNode({ data, selected }: NodeProps<ScriptFlowNode>
   const subjects = useKine((s) => s.entities['subjects']);
   const counts = useMemo(() => scriptCounts(sceneCount, Object.values(subjects ?? {}) as { kind?: string }[]), [sceneCount, subjects]);
 
+  const skills = useSkillSelection(scriptSkillScope(projectId ?? '', id));
+  const skillCount = selectedNames(skills.rows, skills.names).length;
+
   const session = useMemo(
     () =>
       projectId === null
@@ -299,6 +313,8 @@ export default function ScriptNode({ data, selected }: NodeProps<ScriptFlowNode>
       busy={busy}
       error={error ?? loadError}
       counts={counts}
+      skillCount={skillCount}
+      skillPicker={<SkillPickerView label="Scenes skill" rows={skills.rows} names={skills.names} onToggle={skills.toggle} onManage={() => openDestination('skills')} />}
       selected={selected}
       lod={lod}
       onSelect={select}

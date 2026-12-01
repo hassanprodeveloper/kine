@@ -38,6 +38,10 @@ export interface LiveSeed {
   studioHistory?: QueryMap['studio.history']['result']['items'];
   /** The unfiltered `total` when only part of the history is seeded (the reference counts 128; 12 cards are loaded). */
   studioTotal?: number;
+  /** The `skill.list` answer (S6-T26); the stub answers `[]` when absent. */
+  skills?: QueryMap['skill.list']['result'];
+  /** The `skill.selection` names (S6-T26); the stub answers `[]` when absent. */
+  skillSelection?: string[];
   /** The `catalog.models` answer (S5-T11b): the composer's models, option specs and which providers have a key. */
   catalog?: CatalogModelsResult;
 }

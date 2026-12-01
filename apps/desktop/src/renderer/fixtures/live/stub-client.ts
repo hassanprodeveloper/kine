@@ -24,6 +24,8 @@ export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): un
   if (type === 'storage.freeSpace') return { freeBytes: seed.freeBytes, totalBytes: seed.freeBytes * 2, writable: true };
   if (type === 'tracker.activity') return { running: seed.running };
   if (type === 'provider.list') return { providers: seed.providers };
+  if (type === 'skill.list') return seed.skills ?? [];
+  if (type === 'skill.selection') return { names: seed.skillSelection ?? [] };
   if (type === 'scene.detail') return seed.sceneDetails?.[(payload as { sceneId?: string } | undefined)?.sceneId ?? ''];
   if (type === 'scene.edits') return seed.sceneEdits?.[(payload as { sceneId?: string } | undefined)?.sceneId ?? ''] ?? { edits: [] };
   if (type === 'projects.list' && seed.projects !== undefined) return { projects: seed.projects };

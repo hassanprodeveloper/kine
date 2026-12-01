@@ -257,6 +257,14 @@ describe('stub port', () => {
     await expect(client.query('scene.detail', { sceneId: '01JFX000000000000000000099' }, stream)).rejects.toThrow('no seed');
   });
 
+  it('answers skill.list and skill.selection (S6-T26): empty by default, the seed\'s when set', async () => {
+    const { answerQuery } = await import('./stub-client');
+    const seed = LIVE_SEEDS['canvas-full-pipeline']!;
+    expect(answerQuery(seed, 'skill.list')).toEqual([]);
+    expect(answerQuery(seed, 'skill.selection', {})).toEqual({ names: [] });
+    expect(answerQuery({ ...seed, skills: [], skillSelection: ['a'] }, 'skill.selection', {})).toEqual({ names: ['a'] });
+  });
+
   it('answers queries from the seed and records commands', async () => {
     const seed = LIVE_SEEDS['canvas-full-pipeline']!;
     const port = createStubPort(seed);
