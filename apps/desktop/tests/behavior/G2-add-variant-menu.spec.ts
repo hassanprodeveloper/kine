@@ -32,7 +32,7 @@ test('G2 add menu: the chip opens the two choices; arrows move, Esc closes and f
   expect(await sent(page)).toEqual([]);
 });
 
-test('G2 add menu: Enter on Upload creates the variant (+ Variant on a prop), sends look.create', async ({ page }) => {
+test('G2 add menu: Enter on Upload opens the upload panel (+ Variant on a prop); Add sends sheet.upload', async ({ page }) => {
   await page.goto('/?fixture=canvas-node-spec&source=live');
   await chipOf(page, 'Ferry ticket', '+ Variant').click();
   const menu = page.getByRole('menu', { name: 'Add variant' });
@@ -40,8 +40,12 @@ test('G2 add menu: Enter on Upload creates the variant (+ Variant on a prop), se
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(menu).toHaveCount(0);
-  await expect.poll(async () => (await sent(page)).map((c) => c.type)).toContain('look.create');
-  expect((await sent(page)).find((c) => c.type === 'look.create')?.payload).toMatchObject({ name: 'Variant 3' });
+  // Upload opens the upload panel (S4-T02); Add sends sheet.upload with the chosen file.
+  await page.getByRole('button', { name: 'Choose file' }).click();
+  await expect(page.getByTestId('upload-selected')).toBeVisible();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect.poll(async () => (await sent(page)).map((c) => c.type)).toContain('sheet.upload');
+  expect((await sent(page)).find((c) => c.type === 'sheet.upload')?.payload).toMatchObject({ name: 'Variant 3' });
 });
 
 test('G2 add menu: a press outside closes it', async ({ page }) => {
