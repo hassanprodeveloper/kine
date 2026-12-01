@@ -99,6 +99,9 @@ describe('seedance-2.5 (06 §1 row 12, §3.1)', () => {
 describe('seedream-5.5 (06 §1 row 5, §2.2; Q-2-24, Q-2-63)', () => {
   it('ships in the catalog glob next to seedance-2.5', () => {
     expect(shipped.map(([, m]) => (m as { id: string }).id).sort()).toEqual([
+      'gemini-3-pro-image',
+      'gemini-3.1-flash-image',
+      'gemini-nano-banana-2.1',
       'gpt-image-2.5-flare',
       'gpt-image-2.5-sunburst',
       'gpt-image-2.6-flare',

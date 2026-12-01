@@ -22,6 +22,9 @@ describe('catalog', () => {
     engine.provide('credentials', { list: () => [] } as never);
     const out = await query.handle({ client: { id: 'c', permissions: [] }, now: 0, engine }, {});
     expect(out.models.map((m) => m.id).sort()).toEqual([
+      'gemini-3-pro-image',
+      'gemini-3.1-flash-image',
+      'gemini-nano-banana-2.1',
       'gpt-image-2.5-flare',
       'gpt-image-2.5-sunburst',
       'gpt-image-2.6-flare',

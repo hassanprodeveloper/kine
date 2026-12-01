@@ -1,0 +1,17 @@
+{
+  "_note": "Spec-derived, not recorded (05 Key tests and §2 Gemini rows, 2026-12-01). No live provider calls.",
+  "modelsOk": { "models": [{ "name": "models/gemini-3-pro-image", "supportedGenerationMethods": ["generateContent"] }] },
+  "errors": {
+    "400_invalid": { "status": 400, "body": { "error": { "code": "invalid_request", "message": "Request contains an invalid argument" } }, "code": "invalid_request" },
+    "400_invalid_grpc": { "status": 400, "body": { "error": { "code": 400, "message": "bad", "status": "INVALID_ARGUMENT" } }, "code": "invalid_request" },
+    "400_billing": { "status": 400, "body": { "error": { "code": "failed_precondition", "message": "Billing is not enabled" } }, "code": "quota_exhausted" },
+    "403": { "status": 403, "body": { "error": { "code": "permission_denied", "message": "API key not valid or no permission" } }, "code": "permission_denied" },
+    "404": { "status": 404, "body": { "error": { "code": "model_not_found", "message": "Model not found" } }, "code": "model_not_enabled" },
+    "429_rate": { "status": 429, "body": { "error": { "code": "rate_limit_exceeded", "message": "Too many requests per minute" } }, "code": "rate_limited" },
+    "429_rate_legacy": { "status": 429, "body": { "error": { "code": 429, "message": "Resource exhausted", "status": "RESOURCE_EXHAUSTED" } }, "code": "rate_limited" },
+    "429_quota": { "status": 429, "body": { "error": { "code": "quota_exceeded", "message": "Daily quota exceeded" } }, "code": "quota_exhausted" },
+    "500": { "status": 500, "body": { "error": { "code": "api_error", "message": "Internal error" } }, "code": "provider_error" },
+    "503": { "status": 503, "body": { "error": { "code": "service_unavailable", "message": "Overloaded" } }, "code": "provider_overloaded" },
+    "504": { "status": 504, "body": { "error": { "code": "deadline_exceeded", "message": "Deadline exceeded" } }, "code": "timeout" }
+  }
+}

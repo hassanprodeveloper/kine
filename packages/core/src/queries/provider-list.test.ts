@@ -53,11 +53,14 @@ describe('buildProviderList', () => {
     expect(names.length).toBeGreaterThan(0);
     const klingNames = models.filter((m: ModelManifest) => m.provider === 'kling').map((m) => m.displayName);
     expect(klingNames.length).toBe(6);
+    const googleNames = models.filter((m: ModelManifest) => m.provider === 'google').map((m) => m.displayName);
+    expect(googleNames.length).toBe(3);
     const openaiNames = models.filter((m: ModelManifest) => m.provider === 'openai').map((m) => m.displayName);
     expect(openaiNames.length).toBe(4);
     const base = { state: 'not_connected', reason: null, last4: null, testedAt: null, waitingJobs: 0, running: 0, spend: null };
     expect(out.providers).toEqual([
       { id: 'byteplus', name: 'BytePlus', modelSummary: names.join(', '), ...base },
+      { id: 'google', name: 'Google', modelSummary: googleNames.join(', '), ...base },
       { id: 'kling', name: 'Kling', modelSummary: klingNames.join(', '), ...base },
       { id: 'openai', name: 'OpenAI', modelSummary: openaiNames.join(', '), ...base },
     ]);
@@ -104,7 +107,7 @@ describe('provider.list query', () => {
     };
     const engine = { get: (k: string) => services[k] };
     const out = query.handle({ client: { id: 'c', permissions: ['*'] }, now: 1, engine } as never, {});
-    expect(out).toMatchObject({ providers: [{ id: 'byteplus', state: 'connected', last4: '0000', waitingJobs: 1, running: 2 }, { id: 'kling', state: 'not_connected' }, { id: 'openai', state: 'not_connected' }] });
+    expect(out).toMatchObject({ providers: [{ id: 'byteplus', state: 'connected', last4: '0000', waitingJobs: 1, running: 2 }, { id: 'google', state: 'not_connected' }, { id: 'kling', state: 'not_connected' }, { id: 'openai', state: 'not_connected' }] });
     expect(JSON.stringify(out)).not.toContain(SENTINEL);
     open.forEach((d) => d.close());
   });

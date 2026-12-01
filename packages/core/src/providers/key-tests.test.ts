@@ -33,14 +33,14 @@ describe('buildAfterSaves', () => {
     expect([...m.keys()]).toEqual(['byteplus']);
     expect(m.get('byteplus')).toBe(hook);
   });
-  it('the real discovery has the BytePlus, Kling and OpenAI hooks', () => {
-    expect([...discoverAfterSaves().keys()].sort()).toEqual(['byteplus', 'kling', 'openai']);
+  it('the real discovery has the BytePlus, Google, Kling and OpenAI hooks', () => {
+    expect([...discoverAfterSaves().keys()].sort()).toEqual(['byteplus', 'google', 'kling', 'openai']);
   });
 });
 
 describe('discoverKeyTests (real glob)', () => {
-  it('finds the providers with a sourced key test: BytePlus, Kling and OpenAI (S6 rule 1)', () => {
-    expect([...discoverKeyTests().keys()].sort()).toEqual(['byteplus', 'kling', 'openai']);
+  it('finds the providers with a sourced key test: BytePlus, Google, Kling and OpenAI (S6 rule 1)', () => {
+    expect([...discoverKeyTests().keys()].sort()).toEqual(['byteplus', 'google', 'kling', 'openai']);
   });
 });
 
