@@ -9,7 +9,8 @@ test('O7 a key draft typed on Providers survives leaving and coming back', async
   const steps = page.getByRole('list', { name: 'Setup steps' });
   await steps.getByRole('listitem').filter({ hasText: 'Claude Code' }).click();
   await expect(page.locator('[data-step="providers"]')).toHaveCount(0);
-  // The Claude Code check passes in the seed and moves on to Providers.
+  // The Claude Code check passes in the seed; nothing auto-advances (A-21), so Continue moves on to Providers.
+  await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('[data-step="providers"]')).toBeVisible();
   await expect(page.getByLabel('BytePlus API key')).toHaveValue('draft-key-1234');
 });

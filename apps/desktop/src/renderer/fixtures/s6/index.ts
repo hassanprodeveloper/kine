@@ -4,6 +4,7 @@ import type { ComponentType } from 'react';
 
 export const S6_FIXTURES: Record<string, () => Promise<{ default: ComponentType }>> = {
   'setup-a1-welcome': () => import('./setup-a1-welcome'),
+  'setup-a2-claude-code': () => import('./setup-a2-claude-code'),
   'setup-spec': () => import('./setup-spec'),
 };
 

@@ -1,7 +1,7 @@
-// Static view of reference/setup-spec.html (1480x1500): the spec page's rules and the stepper specimen. The row-state and key-field specimens
-// are added by S6-T11 and S6-T12. Copy exactly as drawn.
+// Static view of reference/setup-spec.html (1480x1500): the spec page's rules and the stepper specimen. The row-state specimens are S6-T11's; the key-field specimens come with S6-T12. Copy exactly as drawn.
 import type { CSSProperties } from 'react';
 import { SetupSteps } from '../../onboarding/SetupFrame';
+import { Mono, SetupRow, type SetupRowProps } from '../../onboarding/SetupRow';
 
 const section: CSSProperties = { padding: '32px 48px', borderBottom: '1px solid var(--border)' };
 const intro: CSSProperties = { font: '400 13px/18px var(--font-sans)', color: 'var(--text-muted)', margin: '4px 0 20px', maxWidth: 960 };
@@ -15,6 +15,33 @@ const RULES: readonly string[] = [
   'Offline is a pause: key tests wait, the row says so, and nothing is marked failed.',
   'Back keeps what the user already entered. Moving between steps is instant, no slide or fade.',
   'The welcome screen states what stays on this computer, what goes to providers and what goes to Anthropic. Copy for keys and storage mechanism needs product confirmation.',
+];
+
+const noop = (): void => undefined;
+/** The five row states of "Check row states", as drawn (copy exactly). */
+const ROW_STATES: ReadonlyArray<{ name: string; note: string; row: SetupRowProps }> = [
+  { name: 'Checking', note: 'Runs on entering the step and on Check again.', row: { state: 'checking', title: 'Claude Code is installed', sub: 'Checking…' } },
+  {
+    name: 'Pass',
+    note: 'Success colors plus a word.',
+    row: { state: 'pass', passWord: 'Found', title: 'Claude Code is installed', sub: <>Found at <Mono>/usr/local/bin/claude</Mono></> },
+  },
+  {
+    name: 'Fail, required',
+    note: 'Red border, one-line fix, retry action.',
+    row: {
+      state: 'fail',
+      title: 'Claude Code is not signed in',
+      sub: <>Open a terminal, run <Mono>claude</Mono> and sign in.</>,
+      action: { label: 'Check again', onClick: noop },
+    },
+  },
+  { name: 'Needed', note: 'Warning, not failure: nothing was tried yet.', row: { state: 'needed', title: 'Provider key', sub: 'Add at least one.' } },
+  {
+    name: 'Paused (offline)',
+    note: 'A pause, never an error.',
+    row: { state: 'paused', title: 'Provider key', sub: "You're offline. Test it when you're back online." },
+  },
 ];
 
 export default function SetupSpec() {
@@ -41,6 +68,19 @@ export default function SetupSpec() {
               Steps: Claude Code, Providers, Storage, Ready. Done shows a check on a success-subtle disc, current is filled brand, upcoming is an outline. Steps are not
               clickable ahead of the current one; completed steps can be reopened.
             </div>
+          </div>
+        </section>
+        <section style={section}>
+          <div className="title">Check row states</div>
+          <div style={intro}>The row is the same in the wizard, the checklist and Settings.</div>
+          <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+            {ROW_STATES.map((r) => (
+              <div key={r.name} style={{ width: 420 }}>
+                <SetupRow {...r.row} />
+                <div style={{ marginTop: 6, font: '600 12px/16px var(--font-sans)' }}>{r.name}</div>
+                <div style={{ font: '400 11px/15px var(--font-sans)', color: 'var(--text-muted)' }}>{r.note}</div>
+              </div>
+            ))}
           </div>
         </section>
       </div>

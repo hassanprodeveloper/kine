@@ -1,10 +1,13 @@
 // Wizard step 2: AI writing assistant (13 §2, 08 §2). detecting -> signed_in | signed_out | not_installed | unsupported_version.
 import type { BackendStatus } from '@kine/schema';
 import type { KineClient } from '@kine/schema/client';
-import { Check, Copy, RefreshCw, Terminal } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Check, Copy } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getKine } from '../kine';
-import { Badge, Button, Input, Panel } from '../ui';
+import { Icon } from '../shell/icons';
+import { Badge, Button, Input } from '../ui';
+import { Mono, SetupRow } from './SetupRow';
 import styles from './OnboardingScreen.module.css';
 
 const ICON = { size: 16, strokeWidth: 1.5 } as const;
@@ -12,7 +15,11 @@ const ICON = { size: 16, strokeWidth: 1.5 } as const;
 export type CliState = 'detecting' | 'signed_in' | 'signed_out' | 'not_installed' | 'unsupported_version' | 'error';
 export type CliPlatform = 'mac' | 'win' | 'other';
 
-export const CARD_TITLE = 'Claude Code CLI — uses your Claude subscription (recommended)';
+// Today's strings for the states A2 does not draw (U36).
+export const NOT_INSTALLED_TITLE = 'Not installed';
+export const NOT_INSTALLED_SUB = 'Run one of these in a terminal, then press Check again.';
+export const UNSUPPORTED_TITLE = 'Unsupported version';
+export const ERROR_TITLE = 'Could not check Claude Code';
 export const SHIM_HINT = 'LLM steps need the native Claude Code installer (claude.exe)';
 export const INSTALL_DOCS_URL = 'https://code.claude.com/docs/en/setup.md';
 
@@ -54,9 +61,8 @@ export interface CliStepViewProps {
   copied?: string | null;
   pathDraft?: string;
   onPathDraft?(v: string): void;
-  onOpenLogin?(): void;
   onRecheck?(): void;
-  onSkip?(): void;
+  onBack?(): void;
   onContinue?(): void;
   onCopy?(text: string): void;
   onUsePath?(): void;
@@ -90,21 +96,21 @@ function InstallCommands(p: Pick<CliStepViewProps, 'platform' | 'copied' | 'onCo
   );
 }
 
-/** Pure view: every state is rendered from props (CliStep.test.tsx). */
+/** The reason beside a disabled Continue (drawn: "Sign in to continue"; other states use the failing row's own title, U43). */
+export const CONTINUE_REASON: Record<Exclude<CliState, 'signed_in'>, string> = {
+  detecting: 'Checking…',
+  signed_out: 'Sign in to continue',
+  not_installed: NOT_INSTALLED_TITLE,
+  unsupported_version: UNSUPPORTED_TITLE,
+  error: ERROR_TITLE,
+};
+
+/** Pure view: every state is rendered from props (CliStep.test.tsx). The checks run on open and on Check again only (A-21). */
 export function CliStepView(p: CliStepViewProps) {
   const { state, status } = p;
   const shim = isWindowsShim(status);
-  const recheck = (
-    <Button variant={state === 'signed_out' ? 'secondary' : 'primary'} onClick={p.onRecheck} disabled={p.busy}>
-      <RefreshCw {...ICON} />
-      Recheck
-    </Button>
-  );
-  const skip = (
-    <Button variant="ghost" onClick={p.onSkip} data-action="skip">
-      Skip (AI writing steps stay off)
-    </Button>
-  );
+  const retry = { label: 'Check again', ...(p.onRecheck ? { onClick: p.onRecheck } : {}), disabled: p.busy === true };
+  const found = status?.path ?? '';
   const pathForm =
     state === 'not_installed' || state === 'unsupported_version' ? (
       <div className={styles['row']}>
@@ -119,178 +125,197 @@ export function CliStepView(p: CliStepViewProps) {
         </Button>
       </div>
     ) : null;
+  const install = (
+    <div className={styles['stack']}>
+      <InstallCommands platform={p.platform} copied={p.copied} onCopy={p.onCopy} />
+      {pathForm}
+    </div>
+  );
 
+  // Row 1: Claude Code installed. Row 2: signed in (only once it is installed and supported).
+  let first: ReactNode;
+  if (state === 'detecting') first = <SetupRow id="installed" state="checking" title="Claude Code is installed" sub="Checking…" />;
+  else if (state === 'error')
+    first = <SetupRow id="installed" state="fail" title={ERROR_TITLE} sub={p.error ?? 'Claude Code could not be checked.'} action={retry} />;
+  else if (state === 'not_installed')
+    first = <SetupRow id="installed" state="fail" title={NOT_INSTALLED_TITLE} sub={NOT_INSTALLED_SUB} action={retry} more={install} />;
+  else if (state === 'unsupported_version')
+    first = (
+      <SetupRow
+        id="installed"
+        state="fail"
+        title={UNSUPPORTED_TITLE}
+        sub={
+          <>
+            {status?.version ? `Found ${status.version}. ` : ''}
+            {status?.error?.message ?? 'This Claude Code version cannot run Kine’s AI steps.'}
+            {status?.missingFlags && status.missingFlags.length > 0 ? ` Missing: ${status.missingFlags.join(', ')}.` : ''}
+          </>
+        }
+        action={retry}
+        more={install}
+      />
+    );
+  else
+    first = (
+      <SetupRow
+        id="installed"
+        state="pass"
+        passWord="Found"
+        title="Claude Code is installed"
+        sub={
+          <>
+            Found at <Mono>{found}</Mono>
+          </>
+        }
+      />
+    );
+
+  let second: ReactNode = null;
+  if (state === 'detecting') second = <SetupRow id="signed-in" state="checking" title="Claude Code is signed in" sub="Checking…" />;
+  else if (state === 'signed_in')
+    second = (
+      <SetupRow
+        id="signed-in"
+        state="pass"
+        passWord="Signed in"
+        title="Claude Code is signed in"
+        sub={`${status?.version ? `Claude Code ${status.version}` : 'Claude Code'}${status?.auth === 'limited' ? ' (usage limit reached)' : ''}`}
+      />
+    );
+  else if (state === 'signed_out')
+    second = (
+      <SetupRow
+        id="signed-in"
+        state="fail"
+        title="Claude Code is not signed in"
+        sub={
+          <>
+            Open a terminal, run <Mono>claude</Mono> and sign in. Kine does not see your login.
+          </>
+        }
+        action={retry}
+      />
+    );
+
+  const ready = state === 'signed_in';
   return (
-    <div className={styles['column']} data-step="cli" data-cli-state={state}>
-      <h1 className={styles['heading']}>AI writing assistant</h1>
-      <Panel>
-        <div className={styles['stack']}>
-          <div className={styles['title']}>{CARD_TITLE}</div>
-
-          {state === 'detecting' ? <p className={styles['muted']}>Looking for Claude Code on this computer...</p> : null}
-
-          {state === 'signed_in' ? (
-            <div className={styles['row']}>
-              <Badge tone="success">Signed in</Badge>
-              <span className={styles['muted']}>
-                {status?.version ? `Claude Code ${status.version}` : 'Claude Code'}
-                {status?.auth === 'limited' ? ' (usage limit reached)' : ''}
-              </span>
-            </div>
-          ) : null}
-
-          {state === 'error' ? (
-            <div className={styles['stack']} data-testid="detect-error">
-              <div className={styles['row']}>
-                <Badge tone="danger">Could not check Claude Code</Badge>
-              </div>
-              <div className={styles['row']}>{recheck}</div>
-            </div>
-          ) : null}
-
-          {state === 'signed_out' ? (
-            <div className={styles['stack']} data-testid="signed-out">
-              <div className={styles['row']}>
-                <Badge tone="warning">Signed out</Badge>
-              </div>
-              <ol className={styles['muted']}>
-                <li>Open a terminal running claude.</li>
-                <li>Sign in with your Claude account in the window that opens.</li>
-                <li>Come back here and press Recheck.</li>
-              </ol>
-              <div className={styles['row']}>
-                <Button variant="primary" onClick={p.onOpenLogin} disabled={p.busy} data-action="open-terminal">
-                  <Terminal {...ICON} />
-                  Open terminal running claude
-                </Button>
-                {recheck}
-              </div>
-            </div>
-          ) : null}
-
-          {state === 'not_installed' ? (
-            <div className={styles['stack']} data-testid="not-installed">
-              <div className={styles['row']}>
-                <Badge tone="danger">Not installed</Badge>
-                <span className={styles['muted']}>Run one of these in a terminal, then press Recheck.</span>
-              </div>
-              <InstallCommands platform={p.platform} copied={p.copied} onCopy={p.onCopy} />
-              {pathForm}
-              <div className={styles['row']}>{recheck}</div>
-            </div>
-          ) : null}
-
-          {state === 'unsupported_version' ? (
-            <div className={styles['stack']} data-testid="unsupported-version">
-              <div className={styles['row']}>
-                <Badge tone="warning">Unsupported version</Badge>
-                {status?.version ? <span className={styles['muted']}>Found {status.version}</span> : null}
-              </div>
-              <p className={styles['muted']}>
-                {status?.error?.message ?? 'This Claude Code version cannot run Kine’s AI steps.'}
-                {status?.missingFlags && status.missingFlags.length > 0 ? ` Missing: ${status.missingFlags.join(', ')}.` : ''}
-              </p>
-              <InstallCommands platform={p.platform} copied={p.copied} onCopy={p.onCopy} />
-              {pathForm}
-              <div className={styles['row']}>{recheck}</div>
-            </div>
-          ) : null}
-
-          {shim ? (
-            <div className={styles['stack']} data-testid="shim-hint">
-              <Badge tone="warning">{SHIM_HINT}</Badge>
-              <button type="button" className={styles['linkButton']} data-action="open-docs" onClick={() => p.onOpenUrl?.(INSTALL_DOCS_URL)}>
-                Open the Claude Code install docs
-              </button>
-            </div>
-          ) : null}
-
-          {p.error ? (
-            <p className={styles['error']} role="alert">
-              {p.error}
-            </p>
-          ) : null}
+    <div data-step="cli" data-cli-state={state}>
+      <div className="title-lg">Connect Claude Code</div>
+      <div className="body-lg" style={{ color: 'var(--text-muted)', margin: '6px 0 24px' }}>
+        Kine needs the Claude Code command line tool, signed in on this computer.
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {first}
+        {second}
+      </div>
+      {!ready && state !== 'detecting' ? (
+        <div className="k-banner k-banner--warning" style={{ marginTop: 16, borderRadius: 'var(--radius-md)', border: 0 }} data-testid="cli-required">
+          <Icon name="alert" size={16} />
+          <span className="k-banner__text">Claude Code is required. Kine uses it to draft ideas, scripts, scenes and shots.</span>
         </div>
-      </Panel>
-      <div className={styles['actions']}>
-        {state === 'signed_in' && shim ? (
-          <Button variant="primary" onClick={p.onContinue}>
-            Continue
-          </Button>
-        ) : null}
-        {state !== 'detecting' && state !== 'signed_in' ? skip : null}
+      ) : null}
+      {shim ? (
+        <div className={styles['stack']} data-testid="shim-hint" style={{ marginTop: 16 }}>
+          <Badge tone="warning">{SHIM_HINT}</Badge>
+          <button type="button" className={styles['linkButton']} data-action="open-docs" onClick={() => p.onOpenUrl?.(INSTALL_DOCS_URL)}>
+            Open the Claude Code install docs
+          </button>
+        </div>
+      ) : null}
+      {p.error && state !== 'error' ? (
+        <p className={styles['error']} role="alert">
+          {p.error}
+        </p>
+      ) : null}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 32 }}>
+        <button type="button" className="k-btn k-btn--ghost k-btn--lg" data-action="back" onClick={p.onBack}>
+          Back
+        </button>
+        <span style={{ flex: 1 }} />
+        {ready ? null : (
+          <span className="k-node__sub" style={{ font: '400 13px/16px var(--font-sans)' }} data-testid="continue-reason">
+            {CONTINUE_REASON[state as Exclude<CliState, 'signed_in'>]}
+          </span>
+        )}
+        <button type="button" className="k-btn k-btn--primary k-btn--lg" data-action="continue" disabled={!ready} onClick={p.onContinue}>
+          Continue
+        </button>
       </div>
     </div>
   );
 }
 
-export interface CliStepProps {
-  client?: Pick<KineClient, 'command'>;
-  platform?: CliPlatform;
-  /** Pause on the green "signed in" state before advancing. */
-  autoAdvanceMs?: number;
-  onDone(r: { llmEnabled: boolean }): void;
+/** What the step knows: the last `llm.detect` / `llm.setPath` result and how the last run ended. */
+export interface CliChecks {
+  status: BackendStatus | null;
+  detecting: boolean;
+  busy: boolean;
+  failed: boolean;
+  error: string | null;
 }
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-export function CliStep({ client, platform, autoAdvanceMs = 1200, onDone }: CliStepProps) {
+/**
+ * The step's checks, outside React so they are testable without a DOM. `open()` is the one detect on entering the step and
+ * `checkAgain()` the one per press; nothing here owns a timer and nothing advances the wizard (A-21, O4).
+ */
+export function createCliChecks(c: Pick<KineClient, 'command'>, onChange: (s: CliChecks) => void) {
+  let cur: CliChecks = { status: null, detecting: true, busy: false, failed: false, error: null };
+  let alive = true;
+  const set = (p: Partial<CliChecks>): void => {
+    if (!alive) return;
+    cur = { ...cur, ...p };
+    onChange(cur);
+  };
+  const run = async (fn: () => Promise<BackendStatus>): Promise<void> => {
+    set({ busy: true, error: null });
+    try {
+      set({ status: await fn(), failed: false });
+    } catch (e) {
+      set({ error: messageOf(e), failed: true });
+    } finally {
+      set({ busy: false, detecting: false });
+    }
+  };
+  return {
+    open: () => run(() => c.command('llm.detect', {})),
+    checkAgain: () => run(() => c.command('llm.detect', {})),
+    usePath: (path: string) => run(() => c.command('llm.setPath', { path })),
+    fail: (e: unknown) => set({ error: messageOf(e) }),
+    clearError: () => set({ error: null }),
+    dispose: () => {
+      alive = false;
+    },
+  };
+}
+
+export interface CliStepProps {
+  client?: Pick<KineClient, 'command'>;
+  platform?: CliPlatform;
+  onBack?(): void;
+  onDone(r: { llmEnabled: boolean }): void;
+}
+
+export function CliStep({ client, platform, onBack, onDone }: CliStepProps) {
   const c = client ?? getKine();
   const plat = platform ?? detectPlatform();
-  const [status, setStatus] = useState<BackendStatus | null>(null);
-  const [detecting, setDetecting] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [checks, setChecks] = useState<CliChecks>({ status: null, detecting: true, busy: false, failed: false, error: null });
   const [copied, setCopied] = useState<string | null>(null);
   const [pathDraft, setPathDraft] = useState('');
-  const alive = useRef(true);
+  const ctl = useRef<ReturnType<typeof createCliChecks> | null>(null);
+  // Detect once when the step opens (13 §2, A-21); afterwards only Check again runs it. No timer, no auto-advance.
   useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
-
-  const run = useCallback(
-    async (fn: () => Promise<BackendStatus>) => {
-      setBusy(true);
-      setError(null);
-      try {
-        const s = await fn();
-        if (alive.current) {
-          setStatus(s);
-          setFailed(false);
-        }
-      } catch (e) {
-        if (alive.current) {
-          setError(messageOf(e));
-          setFailed(true);
-        }
-      } finally {
-        if (alive.current) {
-          setBusy(false);
-          setDetecting(false);
-        }
-      }
-    },
-    [],
-  );
-
-  // Auto-detect on enter (13 §2).
-  useEffect(() => {
-    void run(() => c.command('llm.detect', {}));
-  }, [c, run]);
+    const k = createCliChecks(c, setChecks);
+    ctl.current = k;
+    void k.open();
+    return () => k.dispose();
+  }, [c]);
+  const { status, detecting, busy, failed, error } = checks;
 
   // A rejected command (no status yet) is its own state: never pretend the user is signed out.
   const state: CliState = detecting ? 'detecting' : failed || !status ? 'error' : cliStateOf(status);
-  const shim = isWindowsShim(status);
-
-  useEffect(() => {
-    if (state !== 'signed_in' || shim) return;
-    const t = setTimeout(() => onDone({ llmEnabled: true }), autoAdvanceMs);
-    return () => clearTimeout(t);
-  }, [state, shim, autoAdvanceMs, onDone]);
 
   return (
     <CliStepView
@@ -302,33 +327,25 @@ export function CliStep({ client, platform, autoAdvanceMs = 1200, onDone }: CliS
       copied={copied}
       pathDraft={pathDraft}
       onPathDraft={setPathDraft}
-      onRecheck={() => void run(() => c.command('llm.detect', {}))}
-      onUsePath={() => void run(() => c.command('llm.setPath', { path: pathDraft.trim() }))}
-      onOpenLogin={() => {
-        setError(null);
-        c.command('llm.openLogin', {}).catch((e: unknown) => {
-          if (alive.current) setError(messageOf(e));
-        });
-      }}
+      onRecheck={() => void ctl.current?.checkAgain()}
+      onUsePath={() => void ctl.current?.usePath(pathDraft.trim())}
       onOpenUrl={(url) => {
         c.command('shell.openUrl', { url }).catch((e: unknown) => {
-          if (alive.current) setError(messageOf(e));
+          ctl.current?.fail(e);
         });
       }}
       onCopy={(text) => {
         navigator.clipboard
           .writeText(text)
           .then(() => {
-            if (alive.current) {
-              setError(null);
-              setCopied(text);
-            }
+            ctl.current?.clearError();
+            setCopied(text);
           })
           .catch(() => {
-            if (alive.current) setError('Could not copy to the clipboard. Select the command and copy it manually.');
+            ctl.current?.fail(new Error('Could not copy to the clipboard. Select the command and copy it manually.'));
           });
       }}
-      onSkip={() => onDone({ llmEnabled: false })}
+      {...(onBack ? { onBack } : {})}
       onContinue={() => onDone({ llmEnabled: true })}
     />
   );

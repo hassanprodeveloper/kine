@@ -35,7 +35,7 @@ export default function OnboardingScreen({ initialStep = 'welcome', initialValue
     <div data-screen="onboarding" style={{ height: '100%' }}>
       <SetupFrame step={step} onOpenStep={setStep}>
         {step === 'welcome' ? <WelcomeStep onContinue={() => setStep('cli')} onSkip={() => skipSetup()} /> : null}
-        {step === 'cli' ? <CliStep onDone={onCliDone} /> : null}
+        {step === 'cli' ? <CliStep onBack={() => setStep('welcome')} onDone={onCliDone} /> : null}
         {step === 'providers' ? (
           <ProvidersStep
             llmEnabled={llmEnabled}
