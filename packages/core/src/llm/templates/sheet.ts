@@ -42,3 +42,10 @@ export function sheetPrompt({ kind, subject, look, style }: SheetPromptInput): s
   if (style !== null && style.trim() !== '') parts.push(style.trim());
   return parts.join(' ');
 }
+
+/** Per-type output wording passed to Claude by `sheet.writePrompt` (S4-T03, W11, OPEN-1: four prop angles). */
+export function sheetOutputSpec(kind: SubjectKind): string {
+  if (kind === 'character') return 'One image, three views left to right: (1) full body from the front without the head, (2) full body from the back with the head, (3) headshot of the face.';
+  if (kind === 'prop') return 'One image showing the object from four angles: front, side, back, detail.';
+  return 'One wide establishing image of the location, 16:9.';
+}

@@ -283,7 +283,7 @@ Every step starts a **fresh session** (`--session-id`); only the invalid-output 
 | `script.write` | Idea → Script | none | 3 | high | `{title, markdown}` |
 | `script.extract` | `script.approve` | none | 3 | high | `{scenes[], subjects[]}` (below) |
 | `scene.splitShots` | "Generate videos" (`scene.generateVideos`, Shots node created) | none | 3 | high | `{shots[{order, durationSec, prompt}]}` (S2-T13; the example below is the fuller target schema); the input carries `maxDurationSec` from the manifests (A-15) and a longer shot fails validation |
-| `sheet.writePrompt` | planned in S4 (W12): Claude writes the sheet prompt | see S4-T03 | | | `{prompt}` (schema in S4) |
+| `sheet.writePrompt` | `sheet.writePrompt` command (S4-T03, W12): Claude writes the sheet prompt of a new variant | none (images attached; vision) | 3 | medium | `{prompt}`; the input carries the subject's locked variants (auto-attached), picked references, skills and the per-type output wording (location asks 16:9 when the manifest has a `size` param) |
 | `scene.edit` | planned in S4 (W18): Edit with Claude | see S4-T05 | | | `{scene fields, summary}` (schema in S4) |
 | `shot.writePrompts` | per scene, batch | Read,Glob,Grep | 6 | high | `{shots[{shotId, spec: ShotSpec}]}` |
 | `prompt.rewriteWithSkills` | DL-14, skill mode rewrite | none | 3 | medium | `{prompt, negativePrompt?, charCount}` |

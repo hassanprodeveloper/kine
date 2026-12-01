@@ -3,7 +3,7 @@
 // shots (Q-1-40) and Seedream's sync path finishes it (Q-2-47, 2.05). `n` is 1 per call (DL-16).
 import { SheetGeneratePayloadSchema, SheetGenerateResultSchema, SubjectFieldsSchema, type ModelManifest, type SubjectKind } from '@kine/schema';
 import { lockedSheetMessage } from '../../domain/lock';
-import { lookUse } from '../../domain/subjects';
+import { createLook, lookUse } from '../../domain/subjects';
 import { createTakes } from '../../domain/generate-takes';
 import { parseStyleBlock, styleBlockText } from '../../domain/style';
 import { kineError } from '../../errors';
@@ -88,21 +88,26 @@ export const command = defineCommand({
   handle(ctx, payload) {
     const project = openUnlockedProject(ctx);
     return project.tx((tx) => {
-      const look = loadLook(tx.sqlite, payload.lookId, ctx.now);
-      if (look.locked_sheet_asset_id !== null) throw kineError('locked', lockedSheetMessage(lookUse(tx, payload.lookId)), { at: ctx.now });
-      const card = tx.sqlite.prepare("SELECT id, take_count FROM card WHERE look_id = ? AND kind = 'sheet' AND deleted_at IS NULL").get(payload.lookId) as
+      const emitCtx = { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id };
+      // S4-T03 (W12): a new variant is created node-first (look + sheet card), then generated like an existing look.
+      const lookId =
+        'lookId' in payload
+          ? payload.lookId
+          : createLook(tx, { now: ctx.now, emit: (inputs) => project.events.emit(inputs, emitCtx) }, { subjectId: payload.subjectId, name: payload.name, description: payload.description }).lookId;
+      const look = loadLook(tx.sqlite, lookId, ctx.now);
+      if (look.locked_sheet_asset_id !== null) throw kineError('locked', lockedSheetMessage(lookUse(tx, lookId)), { at: ctx.now });
+      const card = tx.sqlite.prepare("SELECT id, take_count FROM card WHERE look_id = ? AND kind = 'sheet' AND deleted_at IS NULL").get(lookId) as
         | { id: string; take_count: number }
         | undefined;
-      if (card === undefined) throw kineError('invalid_request', `look ${payload.lookId} has no sheet card`, { at: ctx.now });
+      if (card === undefined) throw kineError('invalid_request', `look ${lookId} has no sheet card`, { at: ctx.now });
       const manifest = resolveSheetModel(ctx, tx.sqlite, payload.modelId);
 
       const settings: Record<string, unknown> = {};
       for (const p of manifest.params) if (p.default !== undefined) settings[p.key] = p.default;
       settings['size'] = SHEET_SIZE;
       const prompt = payload.prompt ?? defaultSheetPrompt(tx.sqlite, look);
-      const version = Math.max(nextSheetVersion(tx, payload.lookId), highestTakeVersion(tx.sqlite, card.id) + 1);
+      const version = Math.max(nextSheetVersion(tx, lookId), highestTakeVersion(tx.sqlite, card.id) + 1);
       const relPath = sheetRelPath({ kind: look.kind, subjectSlug: look.subject_slug, lookSlug: look.look_slug, version, ext: 'png' });
-      const emitCtx = { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id };
       const { takeIds } = createTakes(tx, project, emitCtx, {
         card,
         n: 1,

@@ -13,5 +13,6 @@ export * from "./snapshot";
 export * from "./host-rpc";
 export * from "./llm/script-extract";
 export * from "./llm/split-shots";
+export * from "./llm/sheet-write-prompt";
 export * from "./panel-crops";
 export * from "./preflight";
