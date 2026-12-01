@@ -245,3 +245,21 @@ describe('StreamHub', () => {
     expect(() => hub.subscribe('project:01ARZ3NDEKTSV4RRFFQ69G5FAV', 0, sink().s)).toThrow(/unknown stream/);
   });
 });
+
+describe('studio coalescing (H9)', () => {
+  it('merges repeated studio.updated for one submission into one event per frame', () => {
+    const { timers, log, hub, sink } = setup();
+    const c = sink();
+    hub.subscribe(S, null, c.s);
+    const up = (data: object, entityId = 'sub1') => log.transaction((f) => f(), () => log.emit([{ type: 'studio.updated', entityId, data }], {}));
+    up({ refineState: 'running' });
+    up({ refineNote: 'n' }, 'sub2');
+    up({ refineState: 'done', refinedPrompt: 'p' });
+    timers.advance(250);
+    const f = c.msgs[0];
+    if (f?.kind !== 'frame') throw new Error('no frame');
+    expect(f.events.map((e) => e.entityId)).toEqual(['sub2', 'sub1']);
+    expect(f.events[1]?.data).toEqual({ refineState: 'done', refinedPrompt: 'p' });
+    expect(f.toSeq).toBe(3);
+  });
+});

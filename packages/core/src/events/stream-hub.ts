@@ -14,6 +14,26 @@ type StreamResetEnvelope = Extract<Envelope, { kind: 'stream.reset' }>;
 export const FRAME_FLUSH_MS = 250;
 export const REPLAY_BATCH = 500;
 
+/**
+ * H9: within one frame, repeated `studio.updated` for the same submission merge into one event at the last one's
+ * position (later fields win), so a card re-renders once per frame. Other events pass through untouched.
+ */
+export function coalesceStudio(events: Event[]): Event[] {
+  const last = new Map<string, number>();
+  events.forEach((e, i) => {
+    if (e.type === 'studio.updated') last.set(e.entityId, i);
+  });
+  if (last.size === 0) return events;
+  const merged = new Map<string, Record<string, unknown>>();
+  const out: Event[] = [];
+  events.forEach((e, i) => {
+    if (e.type !== 'studio.updated') return void out.push(e);
+    merged.set(e.entityId, { ...merged.get(e.entityId), ...(e.data as Record<string, unknown>) });
+    if (last.get(e.entityId) === i) out.push({ ...e, data: merged.get(e.entityId) });
+  });
+  return out;
+}
+
 export interface HubSink {
   /** Identifies the client so its own command-caused events flush immediately. */
   clientId?: string;
@@ -129,9 +149,10 @@ export class StreamHub {
       sub.timer = undefined;
     }
     if (sub.closed || sub.pending.length === 0) return;
-    const events = sub.pending;
+    const pending = sub.pending;
     sub.pending = [];
-    const persisted = events.filter((e) => e.seq > 0);
+    const persisted = pending.filter((e) => e.seq > 0);
+    const events = coalesceStudio(pending);
     // Volatile-only frames carry the last delivered seq so a client's resume point never moves back.
     const fromSeq = persisted[0]?.seq ?? sub.delivered;
     const toSeq = persisted[persisted.length - 1]?.seq ?? sub.delivered;
