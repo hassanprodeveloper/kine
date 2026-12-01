@@ -230,3 +230,30 @@ Commits read: S5 task commits `047ae73`..`ce46ee1`/`aa3c8ae`; inputs `A2-docs.md
 ### Open owner questions
 
 - Refine with Claude default and memory (Q6); "Use as input" (`16-studio.md` §8.1); card menu and card click (Q9); send key.
+
+## S6 Setup, Providers and Skills (S6-T01..S6-T20)
+
+Commits read: S6 task commits `8e6719e`..`3893777`; inputs `A2-docs.md`, DL-58..DL-64, `docs/redesign/verification/S6-T20.md`. S6-T20 already applied the 03/05/06/07/09/10/13/16 lines for setup and Providers.
+
+### Statements replaced
+
+| Doc | Was | Now | Code checked |
+|---|---|---|---|
+| `16-studio.md:246` | "Wizard step 6 … Done … secondary action 'Create a project'" | step 5 "Open Kine", no project created (DL-58, DL-63) | `13-ui.md:42` (spec; `onboarding.complete` on Open Kine) |
+| `PLAN.md` H.13 | "Wizard Done … with 'Create a project' secondary" | Ready "Open Kine" lands on Home, no project | same |
+| `06-model-manifests.md:34` | tier set "in Settings → Providers" | "on the Providers page (DL-61)" | DL-61 |
+| `11-skills.md:61` | "Skill manager (Settings → Skills)" | "(Skills page, DL-61)" | DL-61 |
+
+Grep (2026-12-02, `docs/spec`, `docs/PRD.md`, `AGENTS.md`): "Open key settings", "4 Models", "Skip (LLM steps off)", "Settings → Setup checklist", "Create a project" leave only removal notes (`13-ui.md:44`) and DL rows describing the change. Not re-run for code: no code read in this sync.
+
+### Statements deliberately left
+
+| Statement | Reason |
+|---|---|
+| DL-15 "Settings → Providers" (`README.md:47`) | Historical decision text; DL-61 supersedes. |
+| Skills lines of 03 (skill rows), 08 step table, 13 Skills page | Blocked on S6-T07/T09/T15-T17 (Q20, Q21, Q23, Q28, Q29); `11-skills.md` "Open: handoff" table holds the defaults. |
+
+### Open owner questions
+
+- Q20, Q21, Q22, Q23, Q28, Q29 (`11-skills.md` Open table); DL-59 provider list and DL-64 pause triggers still marked open defaults.
+- No later row applies the deferred Skills spec lines (S6-T20 verification item 5).

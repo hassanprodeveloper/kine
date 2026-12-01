@@ -58,7 +58,7 @@ Kine reads skills itself and injects their text: into `--append-system-prompt-fi
 | Delete | moves folder to OS trash (`shell.trashItem` via host); history rows kept so old takes still resolve name@version |
 | External edits | file watcher; content sha differs from latest version → auto-create a version on next read |
 
-## 4. Skill manager (Settings → Skills)
+## 4. Skill manager (Skills page, DL-61)
 
 | Feature | Notes |
 |---|---|

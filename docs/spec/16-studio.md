@@ -243,7 +243,7 @@ Stream: the Studio library has its own `project:<studioLibraryId>` stream; the H
 
 | Where | Change |
 |---|---|
-| Wizard step 6 (13 §2) | "Done" lands on **Home (Studio)**; secondary action "Create a project" (blank or sample) instead of being forced |
+| Wizard step 5 (13 §2) | "Open Kine" lands on **Home (Studio)**; no project is created (DL-58, DL-63) |
 | Launch | Opens Home (Studio) in the main window; projects open in their own windows (01 §1) |
 | Screen map (13 §1) | `Home[Home: projects]` → `Home[Home: Studio]`; project management via sidebar |
 

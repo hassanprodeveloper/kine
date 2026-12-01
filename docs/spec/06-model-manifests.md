@@ -31,7 +31,7 @@ V1 ships **24 models: 11 image and 13 video** (DL-03). The PRD listed 25; the ch
 | 23 | `minimax-h3` | minimax · `MiniMax-H3` · `/v2/video_generation` | vid | 4–15 | 480P, 768P, 2K | adaptive, 21:9, 16:9, 4:3, 1:1, 3:4, 9:16 | 9/3/3/0 (≤12 mixed) | ✓/✓ (last-only ✓) | optional (default on) | none | no | 7,000 | 300 RPM · 30 in flight | none |
 | 24 | `minimax-h3-max` | minimax · `MiniMax-H3-Max` | vid | 5–15 | 480P, 768P | same | 9/3/3/0 | ✓/✓ | optional | none | no | 7,000 | 300 RPM (UNVERIFIED for Max) · 30 | none |
 
-Concurrency column: the default the app uses. For BytePlus, the user picks the account tier (individual 3 / enterprise 10) in Settings → Providers. For Kling, the limit depends on the resource pack: the user sets it, it defaults to 5, and the limiter lowers it on code 1303 (DL-08). Image models: 4 parallel sync calls (UNVERIFIED for tiers; the user can lower it).
+Concurrency column: the default the app uses. For BytePlus, the user picks the account tier (individual 3 / enterprise 10) on the Providers page (DL-61). For Kling, the limit depends on the resource pack: the user sets it, it defaults to 5, and the limiter lowers it on code 1303 (DL-08). Image models: 4 parallel sync calls (UNVERIFIED for tiers; the user can lower it).
 
 Ruling 2026-11-28 (06 vs 07 conflict, slice-9 Q-9-3): the **default** concurrency comes from [07](07-generation-tracker.md) §5 (OpenAI 3, Gemini 3, Kling 3, MiniMax 10, Seedream 4 UNVERIFIED, Seedance by tier); the **maximum** is the documented one (MiniMax 30, Seedream 16); where the docs say the limit depends on the account, max is null with `dependsOnAccount: true`. The concurrency numbers in the table above are superseded where they differ.
 
