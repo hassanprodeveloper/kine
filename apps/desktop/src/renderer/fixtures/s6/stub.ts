@@ -20,10 +20,14 @@ export function answerS6Query(seed: S6Seed, type: string): unknown {
 }
 
 /** The seed's result for a command, or undefined (acknowledged with `null`). */
-export function answerS6Command(seed: S6Seed, type: string): unknown {
+export function answerS6Command(seed: S6Seed, type: string, payload?: unknown): unknown {
   // A behavior spec may set `window.__kineS6Answers[type]` to answer a command (for example `{ paused: 'offline' }` for a key test).
   const set = (globalThis as { __kineS6Answers?: Record<string, unknown> }).__kineS6Answers;
   if (set !== undefined && type in set) return set[type];
+  const name = (payload as { name?: string } | undefined)?.name ?? '';
+  if (type === 'skill.save') return { name, warnings: [] };
+  if (type === 'skill.duplicate') return { name: `${name}-copy` };
+  if (type === 'skill.delete') return { name };
   return type === 'llm.detect' ? seed.llmDetect : undefined;
 }
 
@@ -47,9 +51,9 @@ export function createS6StubPort(seed: S6Seed): StubPort {
         reply({ kind: 'result', id: m.id, ok: true, data: answerS6Query(seed, m.type ?? '') });
         return;
       }
-      if (m.kind === 'command' && answerS6Command(seed, m.type ?? '') !== undefined) {
+      if (m.kind === 'command' && answerS6Command(seed, m.type ?? '', m.payload) !== undefined) {
         inner.commands.push({ type: m.type ?? '', payload: m.payload, stream: m.stream ?? 'app' });
-        const data = answerS6Command(seed, m.type ?? '');
+        const data = answerS6Command(seed, m.type ?? '', m.payload);
         // `{ __refused: '<message>' }` answers the command with an engine refusal (a rejected key: S6-T04).
         if (data !== null && typeof data === 'object' && '__refused' in data) {
           reply({ kind: 'result', id: m.id, ok: false, error: { code: 'internal', message: String((data as { __refused: unknown }).__refused), retryable: false, at: 0 } });
