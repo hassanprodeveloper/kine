@@ -7,8 +7,8 @@
 #           and every region with regions.sh -l -k. RECORDED ONLY (DL-65): printed, never gating.
 #           On screens with a tab strip the -m mask from regions/<screen>.masks.txt is applied and printed.
 # Exceptions printed at run time: the Script footer region (S4-T21 blocked); U29 (scene screens: `detail-head.0` and `dialog-part.0`
-# are printed `U29 exception`, gated by baseline.tsv only for their limits) and the `k-detail.0` / `k-dialog.0` boxes masked in
-# the scene full-screen diffs; U31 (`scenes-row.6` printed `not rendered`, the `u31` ghost box masked and printed).
+# are printed `U29 exception`, gated by baseline.tsv only for their limits) and the `k-detail.0` / `k-dialog.0` boxes listed in
+# the scene full-screen diffs; U31 (`scenes-row.6` printed `not rendered`, the `u31` ghost box printed, not masked).
 # Port: FIXTURE_PORT (default 5180); a busy port fails. Output: out/visual/. Exit 1 if a static check fails.
 set -u
 cd "$(dirname "$0")/../.."
@@ -41,11 +41,11 @@ for s in "${screens[@]}"; do
   case "$s" in scene-review|scene-approve-confirm|scene-approved)
     for m in k-detail.0 k-dialog.0; do
       b=$(awk -v n="$m" '$1 == n { print $2, $3, $4, $5; exit }' "$V/regions/$s.txt")
-      [ -n "$b" ] && { [ "$m" = k-dialog.0 ] && [ "$s" != scene-approve-confirm ] && continue; echo "note U29 $s full mask $m: $b"; }
+      [ -n "$b" ] && { [ "$m" = k-dialog.0 ] && [ "$s" != scene-approve-confirm ] && continue; echo "note U29 $s full diff: $m box $b NOT masked (static runs are unmasked, DL-65; plan gap vs the card)"; }
     done ;;
   esac
   if [ -f "$V/regions/$s.livemasks.txt" ]; then
-    awk -v s="$s" '$1 == "full" && $2 == "u31" { print "note U31 " s " ghost box masked: " $3, $4, $5, $6 }' "$V/regions/$s.livemasks.txt"
+    awk -v s="$s" '$1 == "full" && $2 == "u31" { print "note U31 " s " ghost box (not masked, static runs are unmasked, DL-65): " $3, $4, $5, $6 }' "$V/regions/$s.livemasks.txt"
   fi
   if [ -f "$V/regions/$s.txt" ]; then
     bash $V/regions.sh "$REF/$s.png" "$OUT/$s.png" "$s" -f "$V/regions/$s.txt" > "$OUT/$s.regions.log" 2>&1

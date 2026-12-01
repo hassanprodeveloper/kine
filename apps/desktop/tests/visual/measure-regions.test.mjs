@@ -1284,7 +1284,7 @@ test('canvas body: a live image that is the reference translated by (dx, dy) giv
   const masked = run('t3', 'over.png', `${body}bodymask 90 70 40 20\n`);
   assert.equal(masked.rc, 0, masked.out);
   assert.equal(mismatches(path.join(dir, 'out/visual/t3-body.diff.png')).size, 0);
-  assert.equal(unmasked.rc, unmasked.rc);
+  assert.equal(unmasked.rc, 1, unmasked.out);
   // Nodes that do not share one offset: bodyLines writes offset-mismatch and regions.sh fails with `offset mismatch`.
   const lines = ['a 0 0 10 10 10 10', 'b 0 0 10 10 12 10'];
   assert.deepEqual(bodyLines([200, 120], [0, 0, 100, 100], [], lines), ['body offset-mismatch']);
