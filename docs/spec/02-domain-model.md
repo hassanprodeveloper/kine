@@ -138,7 +138,7 @@ UNIQUE(look_id, provider, kind)
 | status | TEXT | see [04](04-state-machines.md#5-shot) |
 | approved_at | INTEGER NULL | set when a final take is approved |
 
-`shot_look(shot_id, subject_id, look_id, PK(shot_id, subject_id))` — which look each character/prop/location uses.
+`shot_look(shot_id, subject_id, look_id, PK(shot_id, subject_id))` — which look each character/prop/location uses. Written when a scene is split (`persistShots` → `writeShotLooks`, S4-T07): one row per subject the scene uses (`scene_subject` and the scene's location), with the look the scene uses (the frozen `scene_subject.look_id`, else the subject's first locked look; none → no row). The snapshot carries the rows as `shotLooks` (`id` = `shot_id:subject_id`; rows of soft-deleted subjects left out) and the video card draws the subjects' initials as its reference avatars.
 `dialogue_line(id, scene_id, shot_id NULL, speaker_subject_id → subject, order_key, text, parenthetical)` — created with `subject` (slice 2); every speaker is a character subject. Records what extraction produced; after a scene is split, `ShotSpec.dialogue` is the source of truth (DL-33).
 
 ### node (canvas)

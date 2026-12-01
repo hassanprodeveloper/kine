@@ -5,6 +5,7 @@ import { SplitShotsInputSchema, SplitShotsOutputSchema, type ModelManifest, type
 import { ulid } from 'ulid';
 import { minimalShotSpec } from '../../commands/shot/create';
 import { orderKeysBetween } from '../../domain/order-key';
+import { writeShotLooks } from '../../domain/shot-looks';
 import type { OpenProject } from '../../project/service';
 import { defineStep, TIMEOUT_EXTRACT_MS } from './define';
 
@@ -60,6 +61,7 @@ export function persistShots(project: OpenProject, input: SplitShotsInput, out: 
         .prepare('INSERT INTO shot (id, scene_id, order_key, folder_name, duration_sec, model_id, settings_json, spec_json, prompt_override, status) VALUES (?,?,?,?,?,NULL,?,?,?,?)')
         .run(shotId, input.sceneId, keys[i], folder, s.durationSec, '{}', JSON.stringify(spec), s.prompt, 'ready_to_generate');
       tx.sqlite.prepare("INSERT INTO card (id, node_id, kind, shot_id) VALUES (?,?,'shot_video',?)").run(cardId, input.nodeId, shotId);
+      writeShotLooks(tx.sqlite, input.sceneId, shotId); // W2: the scene's looks used (S4-T07)
       project.events.emit([
         {
           type: 'shot.upserted',

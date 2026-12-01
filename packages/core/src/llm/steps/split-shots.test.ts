@@ -211,6 +211,21 @@ describe('scene.generateVideos -> split (FakeBackend)', () => {
     ]);
   });
 
+  it('each new shot gets the scene looks used as shot_look rows (S4-T07, W2)', async () => {
+    const r = await boot({ backend: () => createFakeBackend({ script: [{ kind: 'ok', output: shotsOut(4, 5) }] }) });
+    const db = r.open.db.sqlite;
+    db.exec('PRAGMA foreign_keys = OFF'); // the sheet asset id is not a real asset
+    db.prepare("INSERT INTO node (id, type, canvas, idem_key, state, approval, created_at, updated_at) VALUES ('sheet1','sheet','root','sheet:sheet1','ready','none',1,1)").run();
+    db.prepare("INSERT INTO subject (id, kind, name, slug, fields_json, node_id) VALUES ('ali','character','Ali','ali','{}','sheet1')").run();
+    db.prepare("INSERT INTO look (id, subject_id, name, slug, locked_sheet_asset_id) VALUES ('ali-1','ali','Jacket','jacket','as1')").run();
+    db.prepare('INSERT INTO scene_subject (scene_id, subject_id) VALUES (?, ?)').run(r.sceneId, 'ali');
+    const { shotsNodeId } = await r.ok<{ shotsNodeId: string }>('scene.generateVideos', { sceneId: r.sceneId });
+    expect(await settled(r, shotsNodeId)).toBe('ready');
+    const shots = q(r, 'SELECT id FROM shot ORDER BY order_key').map((s) => s['id']);
+    expect(q(r, 'SELECT shot_id, subject_id, look_id FROM shot_look ORDER BY shot_id')).toEqual(
+      shots.sort().map((id) => ({ shot_id: id, subject_id: 'ali', look_id: 'ali-1' })),
+    );
+  });
   it('a repeat call answers created: false and starts no second run', async () => {
     const backend = createFakeBackend({ script: [{ kind: 'ok', output: shotsOut(4) }] });
     const r = await boot({ backend: () => backend });

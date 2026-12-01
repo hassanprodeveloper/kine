@@ -153,7 +153,10 @@ function pipelineSnapshot(name: string, sceneOverride?: { index: number; sluglin
 
   const { subjects, looks } = sheetRows(sheets, subjectId, lookId, sheetNode);
 
-  const rows = shotRows(SHOT_KEYS.map((_, i) => ({ sceneId: sceneId(i), nodeId: shotsNode(i) })));
+  const rows = shotRows(
+    SHOT_KEYS.map((_, i) => ({ sceneId: sceneId(i), nodeId: shotsNode(i) })),
+    sheets.map((_, i) => ({ subjectId: subjectId(i), lookId: lookId(i, 0) })),
+  );
   return { snapshot: { project: project(name), lastSeq: 0, nodes, scenes, subjects, looks, identities: [], ...rows.sections }, media: rows.media };
 }
 
@@ -161,7 +164,7 @@ function pipelineSnapshot(name: string, sceneOverride?: { index: number; sluglin
 const leadingNumber = (text: string | undefined): number => Number(/^\d+/.exec(text ?? '')?.[0] ?? 0);
 
 interface ShotRows {
-  sections: Pick<ProjectSnapshot, 'shots' | 'cards' | 'takes' | 'attempts' | 'shotsCards'>;
+  sections: Pick<ProjectSnapshot, 'shots' | 'cards' | 'takes' | 'attempts' | 'shotsCards' | 'shotLooks'>;
   /** The placeholder of every seeded poster, by the asset id of its take. */
   media: SeedMedia;
 }
@@ -172,8 +175,8 @@ interface ShotRows {
  * approved card has an approved, selected take; a card with no take is the empty card, or the preparing one on a Shots node
  * that is still preparing. Only the data the design draws is seeded: no undrawn shot is added (S2-T15, PLAN §3 rule 8).
  */
-function shotRows(scenes: ReadonlyArray<{ sceneId: string; nodeId: string }>): ShotRows {
-  const out: ShotRows = { sections: { shots: [], cards: [], takes: [], attempts: [], shotsCards: {} }, media: {} };
+function shotRows(scenes: ReadonlyArray<{ sceneId: string; nodeId: string }>, locked: ReadonlyArray<{ subjectId: string; lookId: string }>): ShotRows {
+  const out: ShotRows = { sections: { shots: [], cards: [], takes: [], attempts: [], shotsCards: {}, shotLooks: [] }, media: {} };
   let n = 0;
   SHOTS.forEach((node, i) => {
     const { sceneId, nodeId } = scenes[i]!;
@@ -184,6 +187,11 @@ function shotRows(scenes: ReadonlyArray<{ sceneId: string; nodeId: string }>): S
       const stateOf = spec.state;
       const hasTake = stateOf !== 'empty' && stateOf !== 'preparing';
       const approved = stateOf === 'approved';
+      // The reference avatars (A M H): one `shot_look` row per drawn avatar, on the first locked sheets in subject order (S4-T07, A-35).
+      (spec.avatars ?? []).forEach((_, k) => {
+        const use = locked[k];
+        if (use !== undefined) out.sections.shotLooks.push({ id: `${shotId}:${use.subjectId}`, shot_id: shotId!, subject_id: use.subjectId, look_id: use.lookId });
+      });
       out.sections.shots.push({
         id: shotId!,
         scene_id: sceneId,
@@ -380,7 +388,7 @@ const nodeSpecSeed = (): LiveSeed => {
   const nodes = NODE_SPEC_SHEETS.map((s, i) => node(sheetNode(i), 'sheet', s.at));
   const rows = sheetRows(NODE_SPEC_SHEETS, subjectId, lookId, sheetNode);
   return {
-    snapshot: { project: project('The Last Ferry'), lastSeq: 0, nodes, scenes: [], identities: [], shots: [], cards: [], takes: [], attempts: [], shotsCards: {}, ...rows },
+    snapshot: { project: project('The Last Ferry'), lastSeq: 0, nodes, scenes: [], identities: [], shots: [], cards: [], takes: [], attempts: [], shotsCards: {}, shotLooks: [], ...rows },
     scriptVersions,
   };
 };

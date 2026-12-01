@@ -8,7 +8,7 @@ import { countAllApproved, ScenesNodeView, sortedScenes } from '../../nodes/Scen
 import { parseSnapshot, seedFromSnapshot } from '../../store/project-stream';
 import { rightPanelFor } from '../../store';
 import { selectShotsSummary, shotsCardKey } from '../../nodes/ShotsNode';
-import { mediaUrl, setMediaResolver } from '../../cards/GenerationCard';
+import { mediaUrl, selectCardView, setMediaResolver } from '../../cards/GenerationCard';
 import { SHOTS, POSTER, POSTER_SHADE } from '../canvas-data';
 import { mediaUrls } from './media';
 import { LIVE_PROJECT_ID, LIVE_SEEDS } from './seed';
@@ -297,5 +297,22 @@ describe('Edit with Claude seeds (S4-T06, A-34)', () => {
     const id = seed.selection!.id;
     expect(answerQuery(seed, 'scene.edits', { sceneId: id })).toBe(seed.sceneEdits![id]);
     expect(answerQuery(seed, 'scene.edits', { sceneId: 'other' })).toEqual({ edits: [] });
+  });
+});
+
+describe('shot looks seed (S4-T07, A-35)', () => {
+  it('every card the design draws with avatars has one shot_look row per avatar, and the live card draws their initials', () => {
+    const seed = LIVE_SEEDS['canvas-full-pipeline']!;
+    const entities = seedFromSnapshot(parseSnapshot(seed.snapshot));
+    const state = { entities, ui: { projectId: LIVE_PROJECT_ID } } as unknown as Parameters<typeof selectCardView>[0];
+    const specs = SHOTS.flatMap((n) => n.cards);
+    expect(seed.snapshot.cards).toHaveLength(specs.length);
+    const drawn = seed.snapshot.cards.map((c, i) => ({ view: selectCardView(state, c.id), spec: specs[i]! }));
+    for (const { view, spec } of drawn) {
+      // The seeded subjects are Ali, Mara and Ferry deck, so the third initial is F (the design's "H" has no subject).
+      expect(view.avatars === '' ? [] : view.avatars.split('|')).toEqual(spec.avatars === undefined ? [] : ['A', 'M', 'F'].slice(0, spec.avatars.length));
+    }
+    expect(drawn.some((d) => d.view.avatars === 'A|M|F')).toBe(true);
+    expect(drawn.every((d) => d.spec.avatars !== undefined || d.view.avatars === '')).toBe(true);
   });
 });

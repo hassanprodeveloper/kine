@@ -46,6 +46,8 @@ export interface CardView {
   preparing: boolean;
   /** Folder name of the shot this one is chained to ("SH03"); read only while the card is waiting. */
   prevShot: string;
+  /** Initials of the subjects whose looks the shot uses (`shot_look`, S4-T07), joined by `|`; '' when none. */
+  avatars: string;
 }
 
 interface Entity {
@@ -104,6 +106,29 @@ function prevShotOf(s: KineState, shotId: unknown): string {
   return typeof best?.['folder_name'] === 'string' ? best['folder_name'] : '';
 }
 
+const looksByShot = new WeakMap<object, Map<string, string[]>>();
+
+/** The initials of the subjects a shot uses (its `shot_look` rows, by subject id order), by one index per `shotLooks` map. */
+function avatarsOf(s: KineState, shotId: unknown): string {
+  const rows = s.entities['shotLooks'];
+  if (rows === undefined || typeof shotId !== 'string') return '';
+  let index = looksByShot.get(rows);
+  if (index === undefined) {
+    index = new Map();
+    for (const row of Object.values(rows)) {
+      const { shot_id, subject_id } = row as { shot_id?: string; subject_id?: string };
+      if (shot_id === undefined || subject_id === undefined) continue;
+      index.set(shot_id, [...(index.get(shot_id) ?? []), subject_id].sort());
+    }
+    looksByShot.set(rows, index);
+  }
+  const subjects = s.entities['subjects'] as Record<string, Entity> | undefined;
+  return (index.get(shotId) ?? [])
+    .map((id) => (typeof subjects?.[id]?.['name'] === 'string' ? (Array.from(subjects[id]!['name'] as string)[0] ?? '').toUpperCase() : ''))
+    .filter((l) => l !== '')
+    .join('|');
+}
+
 export function selectCardView(s: KineState, cardId: string): CardView {
   const card = s.entities['cards']?.[cardId] as Entity | undefined;
   const takeId = typeof card?.['current_take_id'] === 'string' ? card['current_take_id'] : '';
@@ -138,6 +163,7 @@ export function selectCardView(s: KineState, cardId: string): CardView {
     takeKind: typeof take?.['kind'] === 'string' ? take['kind'] : '',
     preparing: takeId === '' && typeof card?.['node_id'] === 'string' && (s.entities['nodes']?.[card['node_id']] as Entity | undefined)?.['state'] === 'preparing',
     prevShot: state === 'waiting' ? prevShotOf(s, card?.['shot_id']) : '',
+    avatars: avatarsOf(s, card?.['shot_id']),
   };
 }
 
@@ -344,6 +370,8 @@ export function videoCardProps(v: CardView, o: VideoCardCtx): VideoCardProps | n
   if (state === null) return null;
   const p: VideoCardProps = { state, shotId: o.shotId ?? '' };
   if (o.prompt !== undefined && SHOWS_PROMPT.has(state)) p.prompt = o.prompt;
+  // The reference avatars of the shot's locked looks (W2); the preparing card draws none (canvas-node-spec.html).
+  if (v.avatars !== '' && state !== 'preparing') p.avatars = v.avatars.split('|');
   const quality = qualityOf(v.takeKind);
   if (quality !== undefined && SHOWS_QUALITY.has(state)) p.quality = quality;
   if (state === 'waiting') {

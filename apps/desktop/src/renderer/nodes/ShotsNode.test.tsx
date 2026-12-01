@@ -115,7 +115,7 @@ describe('Shots node on a project-snapshot store (S2-T04d)', () => {
     cards: [card('c0', 'h0', 't0'), card('c1', 'h1', null)],
     takes: [{ id: 't0', card_id: 'c0', number: 1, variant_index: 0, kind: 'draft', parent_take_id: null, model_id: null, provider: null, status: 'ready', output_asset_id: null, approved_at: null, created_at: 1, finished_at: 2 }],
     attempts: [{ id: 'a0', take_id: 't0', number: 1, trigger: 'user', state: 'ready', pause_reason: null, auto_retry_count: 0, next_retry_at: null, created_at: 1, submitted_at: 1, finished_at: 2 }],
-    shotsCards: { [NODE]: ['c0', 'c1'] },
+    shotLooks: [], shotsCards: { [NODE]: ['c0', 'c1'] },
   });
   /** Server rendering reads the store's initial state (as canvas.test.tsx does), so it mirrors the live store for one render. */
   const render = (): string => {

@@ -38,7 +38,7 @@ vi.mock('../kine', () => ({
 
 const view = (over: Partial<CardView> = {}): CardView => ({
   projectId: 'p1', kind: 'shot_video', lookId: '', takeId: 't1', state: '', attemptId: 'a1', pauseReason: '', errorMessage: '', submittedAt: null,
-  assetId: '', posterId: '', takeCount: 1, selected: false, pct: null, takeKind: '', preparing: false, prevShot: '', ...over,
+  assetId: '', posterId: '', takeCount: 1, selected: false, pct: null, takeKind: '', preparing: false, prevShot: '', avatars: '', ...over,
 });
 
 beforeEach(() => {
@@ -245,6 +245,15 @@ const liveView = (events: unknown[], extra: unknown[] = []): CardView => {
   const store = createKineStore();
   store.setState((st) => ({ ui: { ...st.ui, projectId: 'p1' } }));
   applyFrame(store, frame([...events, ...extra]));
+  // The shot's looks (S4-T07): rows the snapshot carries, no event; the initials A M H come from the subject names.
+  const names = { s1: 'Ali', s2: 'Mara', s3: 'Harbor' };
+  store.setState((st) => ({
+    entities: {
+      ...st.entities,
+      subjects: Object.fromEntries(Object.entries(names).map(([id, name]) => [id, { id, name }])),
+      shotLooks: Object.fromEntries(Object.keys(names).map((sid) => [`sh1:${sid}`, { id: `sh1:${sid}`, shot_id: 'sh1', subject_id: sid, look_id: `l-${sid}` }])),
+    },
+  }));
   return selectCardView(store.getState(), 'c1');
 };
 
@@ -256,7 +265,7 @@ const ctxFor = (over: Partial<VideoCardCtx> = {}): VideoCardCtx => ({
 
 describe('the live card renders VideoCard with the design props of its state (S2-T15, W24)', () => {
   const entryOf = (caption: string) => CARD_STATES.find((c) => c.caption === caption)!.card;
-  const DATA = ['state', 'shotId', 'prompt', 'duration', 'takes', 'quality', 'progress', 'waitingFor', 'message', 'selected', 'elapsed'] as const;
+  const DATA = ['state', 'shotId', 'prompt', 'duration', 'takes', 'quality', 'avatars', 'progress', 'waitingFor', 'message', 'selected', 'elapsed'] as const;
   const pick = (o: object, omit: readonly string[]) => Object.fromEntries(DATA.filter((k) => !omit.includes(k) && k in o && (o as Record<string, unknown>)[k] !== undefined).map((k) => [k, (o as Record<string, unknown>)[k]]));
 
   interface Case {
@@ -283,17 +292,17 @@ describe('the live card renders VideoCard with the design props of its state (S2
   ];
 
   for (const c of cases) {
-    it(`${c.caption}: props equal the CARD_STATES entry (poster and avatars apart)`, () => {
+    it(`${c.caption}: props equal the CARD_STATES entry (poster apart)`, () => {
       const entry = entryOf(c.caption);
       const v = liveView(c.events, c.extra);
       const duration = /^(\d+) s$/.exec(entry.duration ?? '');
       const props = videoCardProps(v, ctxFor({ shotId: entry.shotId, prompt: entry.prompt, ...(duration === null ? {} : { durationSec: Number(duration[1]) }), canvasSelected: c.selected === true }))!;
       expect(props).not.toBeNull();
       expect(pick(props, c.omit ?? [])).toEqual(pick(entry, c.omit ?? []));
-      // poster: a resolved image where the entry draws one; avatars: none until S4-T07 (S4-T07 flips this to present).
+      // poster: a resolved image where the entry draws one; avatars: the shot's looks, drawn on every card but Preparing (S4-T07).
       expect(props.posterSrc !== undefined).toBe(c.poster);
       if (c.poster) expect(props.posterSrc).toBe('app-media://p/p1/as1?v=poster');
-      expect(props.avatars).toBeUndefined();
+      expect(props.avatars).toEqual(c.caption === 'Preparing' ? undefined : ['A', 'M', 'H']);
       expect(entry.poster !== undefined).toBe(c.poster);
     });
   }
