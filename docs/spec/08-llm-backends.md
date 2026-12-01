@@ -212,8 +212,8 @@ env = §3
 | `--safe-mode` | Ignores the user's CLAUDE.md, skills, plugins, hooks, MCP servers, custom agents; auth/model/tools work normally | https://code.claude.com/docs/en/cli-reference.md |
 | `--strict-mcp-config` (no `--mcp-config`) | No MCP servers load (also covers a CLI without `--safe-mode`; "none given → none" INFERRED) | same |
 | `--max-turns` | Bound agent loop. Accepted by 2.1.330 although absent from `--help` (S2.1–S2.3, VERIFIED 2026-11-27) | same |
-| `--append-system-prompt-file` | Step instructions appended to the default system prompt (plus the skill bodies only in the 11 §5 fallback) | same |
-| `--add-dir <tmp>/run-<runId>` + `Skill` in `--tools` | Only for a run with skills: the folder's `.claude/skills/` holds copies of the selected skills (11 §5, DL-68). **UNVERIFIED** under `--safe-mode` until spike S6-T23 | https://code.claude.com/docs/en/skills |
+| `--append-system-prompt-file` | Step instructions appended to the default system prompt (plus, for a run with skills, the skill bodies, 11 §5) | same |
+| `--add-dir <tmp>/run-<runId>` + `Skill` in `--tools` | **Not used in V1.** VERIFIED FAIL 2026-12-02 (S6-T23, CLI 2.1.333): skills in the folder's `.claude/skills/` do not load under `--safe-mode`. Runs with skills use the fallback of 11 §5 (skill bodies appended to `--append-system-prompt-file`). Without `--safe-mode` the route works and `Skill` must be in `--tools` (`docs/spikes/S6-skills.md`) | https://code.claude.com/docs/en/skills |
 | `--model` | Optional user setting (alias or full name) | local help |
 | `--effort` | `low`\|`medium`\|`high`\|`xhigh`\|`max`; per-step default (§7), user override in Settings. Documented, and the docs add `ultracode` (2.1.203+); available levels depend on the model. `low` (S2.3) and `high` (S2.4) accepted live on 2.1.330; `medium` and the others NOT RUN (S2.5 dry-run only) | local help 2.1.330 · https://code.claude.com/docs/en/cli-reference.md |
 
@@ -223,7 +223,7 @@ env = §3
 
 **Watch item:** the headless docs say `--bare` will become the default for `-p` in a future release; that would block subscription login. Proposed handling (detecting it in the probe or Test ping) is in `docs/spikes/S2.md` "Proposed spec deltas (parent)", not applied.
 
-**Not used:** `--bare` (blocks subscription login), `--dangerously-skip-permissions`, `--add-dir` for anything but the per-run skills folder (cwd is the project), `--continue`, `--permission-prompt-tool` / `--mcp-config` with Kine's own MCP tools (see below).
+**Not used:** `--bare` (blocks subscription login), `--dangerously-skip-permissions`, `--add-dir` (cwd is the project; per-run skills do not load under `--safe-mode`, see above), `--continue`, `--permission-prompt-tool` / `--mcp-config` with Kine's own MCP tools (see below).
 
 **Declined for V1 — Kine MCP server for approvals/tools:** routing approvals through a Kine MCP tool (`--permission-prompt-tool`) and exposing Kine tools via `--mcp-config` is not needed: every step is read-only and `dontAsk` denies everything else, so there is nothing to approve; context is assembled by the engine (§9). It adds a process and protocol surface for no V1 gain. Kept as open item C-7 (useful later for agentic steps such as "fetch the sheet you need").
 

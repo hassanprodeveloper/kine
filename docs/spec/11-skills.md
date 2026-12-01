@@ -98,9 +98,9 @@ Rewrite turns the user's raw input (an idea, a rough prompt, a rough script) int
 
 ### How Claude Code receives them (claude-cli backend)
 
-For a run with skills, the backend creates `<tmp>/run-<runId>/.claude/skills/` holding copies of exactly the selected skill folders, adds `--add-dir <tmp>/run-<runId>` and `Skill` to `--tools`, and names the skills in the appended system prompt ("Use these skills, in this order: …"). `--safe-mode` stays on, so the user's own `~/.claude` skills are not loaded. The temp folder is removed when the run ends.
+**Spike S6-T23 result (2026-12-02, CLI 2.1.333, `docs/spikes/S6-skills.md`):** skills passed with `--add-dir <tmp>/run-<runId>` do **not** load under `--safe-mode` (VERIFIED FAIL, with the same layout they load without it). So the **fallback is in force**: for a run with skills the backend appends each selected skill body, headed `## Skill: <name>`, in the picker's order, to the `--append-system-prompt-file` text. It adds no `--add-dir`, no temp skills folder and no `Skill` tool; `--safe-mode` stays on, so the user's own `~/.claude` skills are not loaded. The store, pickers and `LlmRequest.skills` are unchanged.
 
-**UNVERIFIED** until spike S6-T23 (owner-approved live `claude -p` runs on the subscription, 2026-12-02): that `--add-dir` skills load under `--safe-mode`, that `Skill` must be in `--tools`, and that a named skill is invoked without `/name` (only the first `/name` in a prompt is expanded, code.claude.com/docs/en/skills). If the spike fails, the backend falls back to appending each selected body, headed `## Skill: <name>`, to the `--append-system-prompt-file` text; the store, pickers and `LlmRequest.skills` stay the same. The spike's result is written here.
+Also recorded, for the opt-in `claude.inheritUserConfig = on` case (no `--safe-mode`): with `--add-dir` and `Skill` in `--tools`, two skills named in the appended system prompt were both used without `/name`; with `--tools ""` neither was used (VERIFIED, 1 run each). V1 does not use this route.
 
 Skills never carry or move provider keys; a run's skills are text files only.
 
