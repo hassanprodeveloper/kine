@@ -176,7 +176,21 @@ export class SeedanceAdapter implements ModelAdapter {
     this.secrets = opts.secrets;
   }
 
+  /** Finalize (06 §3.1, SE-3): the request carries the draft's task id and the final resolution, nothing else. */
+  private finalizeOf(req: SeedanceRequest): { draftId: string; resolution: string } | undefined {
+    const id = req.params['draft_task_id'];
+    if (typeof id !== 'string' || id === '') return undefined;
+    return { draftId: id, resolution: String(req.params['resolution']) };
+  }
+
   validate(req: SeedanceRequest): PreflightIssue[] {
+    const fin = this.finalizeOf(req);
+    if (fin !== undefined) {
+      const allowed = this.manifest.capabilities.draft.finalResolutions ?? [];
+      return this.manifest.capabilities.draft.kind === 'native' && allowed.includes(fin.resolution)
+        ? []
+        : [{ ruleId: 'SE-3', severity: 'block', message: `Finalize requires ${allowed.join(' or ')}.` }];
+    }
     const { values, issues } = resolveParams(this.manifest, req.params);
     const issuesOut = [...issues];
     if (req.prompt !== undefined && req.prompt.trim() === '') issuesOut.push({ ruleId: 'PROMPT', severity: 'block', message: 'The prompt is empty' });
@@ -194,6 +208,17 @@ export class SeedanceAdapter implements ModelAdapter {
   buildPayload(req: SeedanceRequest, refs: ResolvedRef[]): ProviderPayload {
     const block = this.validate({ ...req, refFiles: req.refFiles ?? refs }).find((i) => i.severity === 'block');
     if (block !== undefined) throw invalid(block.message, this.now());
+    const fin = this.finalizeOf(req);
+    if (fin !== undefined) {
+      // No prompt, refs, seed, duration, ratio, audio or reference type are resent; omitted settings use model defaults.
+      const out: ProviderPayload = {
+        model: this.manifest.providerModelId,
+        content: [{ type: 'draft_task', draft_task: { id: fin.draftId } }],
+        resolution: fin.resolution,
+      };
+      for (const p of this.manifest.params) if (p.fixed && p.default !== undefined) out[p.providerField] = p.default;
+      return out;
+    }
     const prompt = req.prompt;
     if (prompt === undefined) throw invalid('The prompt is missing', this.now());
     const { values } = resolveParams(this.manifest, req.params);

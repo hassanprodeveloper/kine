@@ -348,3 +348,22 @@ describe('byteplus module adapter registry', () => {
     expect(reg.for('nope')).toBeUndefined();
   });
 });
+
+describe('SeedanceAdapter finalize (06 §3.1, SE-3)', () => {
+  const fin = (resolution: string) => reqOf({ resolution, draft_task_id: 'cgt-draft-1' });
+  it('sends only the model, the draft_task item, the resolution and the fixed params', () => {
+    const { adapter } = setup();
+    expect(adapter.buildPayload(fin('1080p'), [])).toEqual({
+      model: manifest.providerModelId,
+      content: [{ type: 'draft_task', draft_task: { id: 'cgt-draft-1' } }],
+      resolution: '1080p',
+      return_last_frame: true,
+      watermark: false,
+    });
+  });
+  it('blocks a finalize below 1080p', () => {
+    const { adapter } = setup();
+    expect(adapter.validate(fin('720p')).some((i) => i.severity === 'block' && i.ruleId === 'SE-3')).toBe(true);
+    expect(adapter.validate(fin('4k'))).toEqual([]);
+  });
+});

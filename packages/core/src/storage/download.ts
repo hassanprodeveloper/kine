@@ -2,6 +2,7 @@
 //   GET (Range when a .part exists) -> pipeline(body, sha256, <path>.part) -> size check -> probe -> fsync
 //   -> rename -> fsync(dir) -> asset `ready` (+ attempt `downloaded` for role `take`).
 // URLs stay in memory: they are never written to the database, events or logs.
+import { selectFinalOnReady } from '../domain/finalize';
 import { createHash } from 'node:crypto';
 import {
   closeSync,
@@ -456,6 +457,8 @@ function applyAttempt(
     });
   }
   ctx.project.events.emit(events);
+  // W25, A-8: a ready final take becomes the selected take of its approved shot.
+  if (next.state === 'ready') selectFinalOnReady(sqlite, ctx.project.events, row.take_id, extra.finishedAt ?? ctx.now());
 }
 
 /** Records the last download error on a `downloading` attempt without leaving that state (04 §3 has no fail edge). */
