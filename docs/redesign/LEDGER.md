@@ -110,3 +110,4 @@ From `python3 -I scripts/token-report.py --since <slice start>`; baseline in `do
 | S4-T16 | done | kine-builder | kine-reviewer | ae0c2a1 | 2 |
 | S4-T17 | done | kine-builder | kine-reviewer | c9d754e | 1 |
 | S4-T18 | done | kine-builder | kine-reviewer | 5506a72 | 2 |
+| S4-T19 | done | kine-builder | kine-reviewer | 8fb4ce4 | 2 |
