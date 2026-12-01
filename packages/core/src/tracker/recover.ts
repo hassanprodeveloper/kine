@@ -262,7 +262,7 @@ export function insertAttempt(
   });
 }
 
-const AUTO_RETRY_CODES: ReadonlySet<string> = new Set(['provider_error', 'provider_overloaded']);
+export const AUTO_RETRY_CODES: ReadonlySet<string> = new Set(['provider_error', 'provider_overloaded']);
 
 /**
  * 07 §7: a poll-time `provider_error` / `provider_overloaded` (the job has a provider id, so this is not a submit-time
