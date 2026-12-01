@@ -122,12 +122,12 @@ describe('script.extract step', () => {
 });
 
 describe('approve -> extraction (FakeBackend)', () => {
-  it('fills the scenes node: N scenes in order with fixed folders, film.md v1 + history 001, node ready, no dialogue rows', async () => {
+  it('fills the scenes node: N scenes in order with fixed folders, film.md v1 + history 001, node ready, dialogue rows', async () => {
     const backend = backendWith({ kind: 'ok', output: out() });
     boot(() => backend);
     open();
     const created: string[] = [];
-    project.events.on('scene.upserted', (e) => void created.push(e.entityId));
+    project.events.on('scene.upserted', (e) => void ('order_key' in e.data && created.push(e.entityId))); // the insert events; location patches follow
     const { scenesNodeId, versionId } = approveScript();
     expect(nodeState(scenesNodeId).state).toBe('preparing'); // node-first: persisted before any work
     await listener.idle();
@@ -142,7 +142,7 @@ describe('approve -> extraction (FakeBackend)', () => {
     expect(rows.map((r) => r.order_key)).toEqual([...rows.map((r) => r.order_key as string)].sort());
     expect(rows.map((r) => r.text)).toEqual(['INT. ROOM 1 - DAY\nMara waits.', null, null]); // S2-T07: only scene 1's slugline is in the approved script
     expect(created).toEqual(rows.map((r) => r.id));
-    expect(q('SELECT id FROM dialogue_line')).toEqual([]); // the table exists since 0001 (2.02); 2.01 inserts the rows
+    expect(q('SELECT text FROM dialogue_line ORDER BY scene_id, order_key').map((r) => r.text).sort()).toEqual(['line 1', 'line 2', 'line 3']); // 2.01 inserts the rows (R-P1a)
 
     const film = readFileSync(join(project.root, 'context/film.md'), 'utf8');
     expect(film).toContain('S002 INT. ROOM 2 - DAY: Scene 2 happens.');
@@ -150,12 +150,70 @@ describe('approve -> extraction (FakeBackend)', () => {
     expect(readFileSync(join(project.root, 'context/history/001.md'), 'utf8')).toBe(film);
     expect(q('SELECT rel_path, source FROM film_context_rev')).toEqual([{ rel_path: 'context/history/001.md', source: 'llm' }]);
 
-    // the dialogue and the subjects stay in the run output only
+    // the run output keeps the raw extraction as well
     const [run] = q("SELECT id, status, step FROM llm_run");
     expect(run).toMatchObject({ status: 'succeeded', step: 'script.extract' });
     const saved = JSON.parse(readFileSync(join(project.root, 'context/runs', run!.id as string, 'output.json'), 'utf8')) as ScriptExtractOutput;
     expect(saved.scenes[0]?.dialogue[0]?.text).toBe('line 1');
     expect(saved.subjects).toHaveLength(1);
+  });
+
+  it('persists subjects, sheet nodes, links and dialogue in the extraction transaction (2.01)', async () => {
+    const o = out([scene(1, { characters: ['ALI'], dialogue: [{ speaker: 'Bo', text: 'hey', parenthetical: '(low)' }, { speaker: 'ali', text: 'yo', parenthetical: null }] }), scene(2)]);
+    o.subjects = [{ kind: 'character', name: 'Ali', role: 'lead', ageRange: null, look: null, personality: null, voiceDescription: null, firstSceneNumber: 1, missing: ['role', 'look'] }];
+    const backend = backendWith({ kind: 'ok', output: o });
+    boot(() => backend);
+    open();
+    const types: string[] = [];
+    for (const t of ['subject.upserted', 'look.upserted', 'node.upserted'] as const) project.events.on(t, () => void types.push(t));
+    const { scenesNodeId } = approveScript();
+    await listener.idle();
+    expect(errors).toEqual([]);
+    expect(nodeState(scenesNodeId).state).toBe('ready');
+    // scene(2) names MARA, who is not in subjects[]: name-only.
+    const subjects = q('SELECT id, name, kind, fields_json FROM subject ORDER BY name');
+    expect(subjects.map((s) => s.name)).toEqual(['Ali', 'Bo', 'MARA', 'ROOM 1', 'ROOM 2']); // the scene locations become name-only location subjects (Q-2-11)
+    const ali = JSON.parse(subjects[0]!.fields_json as string) as Record<string, { value: string | null; source: string; missing: boolean }>;
+    expect(ali.role).toEqual({ value: 'lead', source: 'script', missing: false });
+    expect(ali.look).toEqual({ value: null, source: 'script', missing: true }); // code, not the model's missing[]
+    expect(q("SELECT idem_key FROM node WHERE type='sheet'").map((r) => r.idem_key).sort()).toEqual(subjects.map((s) => `sheet:${s.id}`).sort());
+    expect(q("SELECT COUNT(*) AS n FROM card WHERE kind='sheet'")[0]).toEqual({ n: 5 });
+    expect(q('SELECT COUNT(*) AS n FROM look WHERE name = ?', 'default')[0]).toEqual({ n: 5 });
+    // every dialogue line has a character speaker (R-P1a, R-P2)
+    const lines = q("SELECT d.text, s.kind, s.name FROM dialogue_line d JOIN subject s ON s.id = d.speaker_subject_id WHERE d.scene_id = (SELECT id FROM scene ORDER BY order_key LIMIT 1) ORDER BY d.order_key");
+    expect(lines).toEqual([{ text: 'hey', kind: 'character', name: 'Bo' }, { text: 'yo', kind: 'character', name: 'Ali' }]);
+    expect(q('SELECT COUNT(*) AS n FROM dialogue_line WHERE speaker_subject_id IS NULL')[0]).toEqual({ n: 0 });
+    expect(types).toEqual(expect.arrayContaining(['subject.upserted', 'look.upserted', 'node.upserted']));
+  });
+
+  it('a second approve does not duplicate subjects or sheet nodes', async () => {
+    const backend = backendWith({ kind: 'ok', output: out() }, { kind: 'ok', output: out() });
+    boot(() => backend);
+    open();
+    const { versionId } = approveScript();
+    approve.handle(handlerCtx(), { versionId });
+    await listener.idle();
+    expect(q('SELECT COUNT(*) AS n FROM subject')[0]).toEqual({ n: 4 }); // MARA + three scene locations
+    expect(q("SELECT COUNT(*) AS n FROM node WHERE type = 'sheet'")[0]).toEqual({ n: 4 });
+  });
+
+  it('two chunks (DL-27): the same character in both chunks is one subject; a speaker first seen in chunk 2 is a character subject', async () => {
+    const text = Array.from({ length: 31 }, (_, i) => `INT. PLACE ${i + 1} - DAY\nAction.\n`).join('\n');
+    const one = out([scene(1, { characters: ['Ali'], location: null, dialogue: [] })]);
+    one.subjects = [{ kind: 'character', name: 'Ali', role: null, ageRange: '30s', look: null, personality: null, voiceDescription: null, firstSceneNumber: 1 }];
+    const two = out([scene(1, { characters: ['ali'], location: null, dialogue: [{ speaker: 'Cy', text: 'late', parenthetical: null }] })]);
+    two.subjects = [{ kind: 'character', name: 'ALI', role: 'lead', ageRange: null, look: null, personality: null, voiceDescription: null, firstSceneNumber: 1 }];
+    const backend = backendWith({ kind: 'ok', output: one }, { kind: 'ok', output: two });
+    boot(() => backend);
+    open();
+    approveScript(text);
+    await listener.idle();
+    expect(errors).toEqual([]);
+    const rows = q('SELECT name, fields_json FROM subject ORDER BY name');
+    expect(rows.map((r) => r.name)).toEqual(['Ali', 'Cy']);
+    const ali = JSON.parse(rows[0]!.fields_json as string) as Record<string, { value: string | null }>;
+    expect([ali.ageRange!.value, ali.role!.value]).toEqual(['30s', 'lead']); // nulls filled across chunks
+    expect(q('SELECT d.text, s.name, s.kind FROM dialogue_line d JOIN subject s ON s.id = d.speaker_subject_id')).toEqual([{ text: 'late', name: 'Cy', kind: 'character' }]);
   });
 
   it('keeps null fields as NULL columns and computes missing[] in code, ignoring the model', () => {
@@ -253,11 +311,12 @@ describe('approve -> extraction (FakeBackend)', () => {
     const backend = backendWith({ kind: 'ok', output: out() });
     boot(() => backend);
     open();
+    let scenesNodeId = '';
     const seen: number[] = [];
     project.events.on('node.upserted', (e) => {
-      if (e.data.state === 'ready') seen.push(scenes().length); // listeners fire after commit
+      if (e.entityId === scenesNodeId && e.data.state === 'ready') seen.push(scenes().length); // listeners fire after commit
     });
-    approveScript();
+    scenesNodeId = approveScript().scenesNodeId;
     await listener.idle();
     expect(seen).toEqual([3]);
   });

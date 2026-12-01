@@ -194,7 +194,7 @@ Critical chain: 1.01 → 1.04 → 1.17 → 1.19 → 1.20 → 1.22 → 1.23 → 1
 
 | ID | Goal | Files | Acceptance | Test | Commit |
 |---|---|---|---|---|---|
-| 2.01 | Extract subjects | `core/llm/steps/script-extract.ts`, `schema/llm/*` | Characters/props/locations with fields; missing flagged; nothing invented | unit fake claude | `feat: extract characters props and locations` |
+| 2.01 | Extract subjects (done by redesign S4-T01) | `core/llm/steps/script-extract.ts`, `schema/llm/*` | Characters/props/locations with fields; missing flagged; nothing invented | unit fake claude | `feat: extract characters props and locations` |
 | 2.02 | Subjects & looks domain | `core/commands/subject/*`, migration | CRUD subject/look; soft delete blocked when used | unit | `feat(core): add subjects and looks` |
 | 2.03 | Sheet nodes on canvas | `desk/renderer/nodes/SheetNode.tsx` | One node per subject; looks list; fields form | Playwright | `feat(desktop): show sheet nodes` |
 | 2.04 | *Superseded by `docs/redesign/PLAN.final.md` S2-T02: there is no Style node (W1, DL-51); style data and commands kept, editing Unspecified (owner): U25/Q2.* Style node | `core/commands/style/*`, `desk/renderer/nodes/StyleNode.tsx` | Style block saved; scene override; injected by formatter | unit formatter | `feat: add project style block` |
