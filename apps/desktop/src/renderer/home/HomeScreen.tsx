@@ -9,11 +9,7 @@ import { Button, Input, Panel } from '../ui';
 import styles from './HomeScreen.module.css';
 import { isTakeOverQuestion, messageOf } from './ProjectList';
 import { HomeA } from './studio/HomeA';
-import { modelForType, setTag } from './studio/logic';
-import type { MediaType, StudioModel, StudioRef } from './studio/types';
-import { useStudioHistory } from './studio/useStudio';
-
-const NO_MODELS: readonly StudioModel[] = [];
+import { useStudioComposer, useStudioHistory } from './studio/useStudio';
 
 const HOME_TABS = [{ id: 'home', label: 'Home', kind: 'home' }] as const;
 
@@ -25,11 +21,7 @@ export default function HomeScreen() {
   const status = useStatusBar();
   const [newName, setNewName] = useState('');
   const history = useStudioHistory();
-  // Today's composer (S5-T11b wires it): local state, no models until the live list lands.
-  const [type, setType] = useState<MediaType>('video');
-  const [modelId, setModelId] = useState<string | null>(null);
-  const [refs, setRefs] = useState<StudioRef[]>([]);
-  const [prompt, setPrompt] = useState('');
+  const composer = useStudioComposer({ onSent: history.reload, onError: setError });
 
   const refresh = useCallback(async (): Promise<void> => {
     try {
@@ -134,21 +126,7 @@ export default function HomeScreen() {
           </Panel>
         ) : null}
         <HomeA
-          composer={{
-            type,
-            onType: (t) => {
-              setType(t);
-              setModelId((id) => modelForType(NO_MODELS, id, t));
-            },
-            models: NO_MODELS,
-            modelId,
-            onModel: setModelId,
-            refs,
-            onRemoveRef: (id) => setRefs((r) => r.filter((x) => x.id !== id)),
-            onTagRef: (id, tag) => setRefs((r) => setTag(r, id, tag)),
-            prompt,
-            onPrompt: setPrompt,
-          }}
+          composer={composer}
           history={history.items}
           filter={history.filter}
           onFilter={history.setFilter}

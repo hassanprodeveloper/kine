@@ -1,10 +1,12 @@
 // Home A data (S5-T11a): the History part. `studio.history` rows (spec 16 §8) as the grid's `GenItem`s, one query per filter (H12).
 import { useCallback, useEffect, useState } from 'react';
-import type { QueryMap } from '@kine/schema';
+import type { CatalogModelsResult, QueryMap } from '@kine/schema';
 import { mediaUrl } from '../../cards/GenerationCard';
 import { getKine } from '../../kine';
 import { tickerNow } from '../../store/ticker';
-import type { GenItem, GenState, HistoryFilter } from './types';
+import { modelForType, reconcileOptions, setTag, type OptionValues } from './logic';
+import type { ComposerProps } from './Composer';
+import type { GenItem, GenState, HistoryFilter, MediaType, StudioModel, StudioRef } from './types';
 
 type HistoryRow = QueryMap['studio.history']['result']['items'][number];
 
@@ -60,6 +62,8 @@ export interface StudioHistory {
   filter: HistoryFilter;
   setFilter(f: HistoryFilter): void;
   toggleFavorite(id: string): void;
+  /** Re-run the current query (after a send). */
+  reload(): void;
 }
 
 export function useStudioHistory(): StudioHistory {
@@ -98,5 +102,112 @@ export function useStudioHistory(): StudioHistory {
     [data.items, filter, load],
   );
 
-  return { items: data.items, total: data.total, filter, setFilter, toggleFavorite };
+  const reload = useCallback((): void => void load(filter, () => true), [filter, load]);
+
+  return { items: data.items, total: data.total, filter, setFilter, toggleFavorite, reload };
+}
+
+const PROVIDER_NAME: Record<string, string> = { byteplus: 'BytePlus', kling: 'Kling', minimax: 'MiniMax', openai: 'OpenAI', google: 'Google' };
+
+type CatalogModel = CatalogModelsResult['models'][number];
+
+/** A manifest as a menu row (H3): "Video · 15 s · 1080p" under the name; frames and reference limits from the capabilities. */
+export function toStudioModel(m: CatalogModel, specs: StudioModel['specs']): StudioModel {
+  const d = m.capabilities.durations;
+  const res = m.capabilities.resolutions;
+  const sub = [m.modality === 'video' ? 'Video' : 'Image', d !== null && m.modality === 'video' ? `${d.max} s` : null, res.length > 0 ? res[res.length - 1] : null].filter((x) => x !== null).join(' · ');
+  const r = m.capabilities.refs;
+  const limits: StudioModel['limits'] = {};
+  if (r.images > 0) limits.image = r.images;
+  if (r.videos > 0) limits.video = r.videos;
+  if (r.audios > 0) limits.audio = r.audios;
+  return {
+    id: m.id,
+    name: m.displayName,
+    provider: PROVIDER_NAME[m.provider] ?? m.provider,
+    type: m.modality,
+    sub,
+    frames: { first: m.capabilities.frames.first, last: m.capabilities.frames.last },
+    limits,
+    options: [],
+    ...(specs !== undefined ? { specs } : {}),
+  };
+}
+
+/** Models of providers with a saved key (H3), from `catalog.models`. */
+export function usableModels(c: CatalogModelsResult): StudioModel[] {
+  const ok = new Set(c.availability.filter((a) => a.available).map((a) => a.modelId));
+  return c.models.filter((m) => ok.has(m.id)).map((m) => toStudioModel(m, c.optionSpecs[m.id]));
+}
+
+export interface StudioComposerOptions {
+  onSent(): void;
+  onError(message: string): void;
+}
+
+/** The live composer (S5-T11b): type, model, options, Refine, prompt and references. H7: send keeps prompt and references. */
+export function useStudioComposer({ onSent, onError }: StudioComposerOptions): ComposerProps {
+  const [models, setModels] = useState<readonly StudioModel[]>([]);
+  const [type, setType] = useState<MediaType>('video');
+  const [modelId, setModelId] = useState<string | null>(null);
+  const [values, setValues] = useState<OptionValues>({});
+  const [refine, setRefine] = useState(false);
+  const [refs, setRefs] = useState<StudioRef[]>([]);
+  const [prompt, setPrompt] = useState('');
+  const [sending, setSending] = useState(false);
+
+  const choose = useCallback((list: readonly StudioModel[], id: string | null, current: OptionValues): void => {
+    setModelId(id);
+    setValues(reconcileOptions(list.find((m) => m.id === id)?.specs ?? [], current).values);
+  }, []);
+
+  useEffect(() => {
+    let live = true;
+    void getKine()
+      .query('catalog.models', {})
+      .then((c) => {
+        if (!live) return;
+        const list = usableModels(c);
+        setModels(list);
+        choose(list, modelForType(list, null, 'video'), {});
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [choose]);
+
+  const send = useCallback((): void => {
+    const text = prompt.trim();
+    if (sending || text === '' || modelId === null) return;
+    setSending(true);
+    // The prompt and references stay after send (H7); the card appears through the history reload.
+    void getKine()
+      .command('studio.generate', { modality: type, modelId, prompt: text, options: values, references: [], refine })
+      .then(onSent)
+      .catch((err: unknown) => onError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setSending(false));
+  }, [prompt, sending, modelId, type, values, refine, onSent, onError]);
+
+  return {
+    type,
+    onType: (t) => {
+      setType(t);
+      choose(models, modelForType(models, modelId, t), values);
+    },
+    models,
+    modelId,
+    onModel: (id) => choose(models, id, values),
+    options: values,
+    onOption: (key, value) => setValues((v) => ({ ...v, [key]: value })),
+    refs,
+    onRemoveRef: (id) => setRefs((r) => r.filter((x) => x.id !== id)),
+    onTagRef: (id, tag) => setRefs((r) => setTag(r, id, tag)),
+    prompt,
+    onPrompt: setPrompt,
+    refine,
+    onRefine: () => setRefine((r) => !r),
+    onSend: send,
+    canSend: !sending && prompt.trim() !== '' && modelId !== null,
+  };
 }

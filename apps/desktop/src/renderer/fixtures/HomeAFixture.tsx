@@ -28,6 +28,7 @@ export function HomeAFixture({ history: initialHistory, prompt: initialPrompt, t
   const [history, setHistory] = useState(initialHistory);
   const [filter, setFilter] = useState<HistoryFilter>({ type: 'all', favorites: false });
   const [manageProviders, setManageProviders] = useState(0);
+  const [refine, setRefine] = useState(false);
 
   return (
     <div data-manage-providers={manageProviders} style={{ display: 'contents', '--poster-shade': POSTER_SHADE } as CSSProperties}>
@@ -61,6 +62,13 @@ export function HomeAFixture({ history: initialHistory, prompt: initialPrompt, t
             onTagRef: (id, tag) => setRefs((r) => setTag(r, id, tag)),
             prompt,
             onPrompt: setPrompt,
+            refine,
+            onRefine: () => setRefine((r) => !r),
+            // H7: a card appears at once at the top; prompt and references stay.
+            onSend: () => {
+              const m = models.find((x) => x.id === modelId);
+              setHistory((h) => [{ id: `sent-${h.length}`, state: refine ? 'refining' : 'submitting', type, prompt, meta: m?.name ?? '', time: 'Just now' }, ...h]);
+            },
           }}
           history={history}
           filter={filter}

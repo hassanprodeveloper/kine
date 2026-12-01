@@ -59,7 +59,7 @@ The Studio library is never listed here.
 
 ### 3.2 Studio — prompt box
 
-The composer (A: hero above history) shows the heading "What do you want to generate?" and "One image or video, no project needed. Use a project when you want a whole film." (`home-a-history.html`).
+The composer (A: hero above history) shows the heading "What do you want to generate?" and "One image or video, no project needed. Use a project when you want a whole film." (`home-a-history.html`). The composer bar and model menu follow `home-spec.html`.
 
 | Control | Behavior | Source |
 |---|---|---|

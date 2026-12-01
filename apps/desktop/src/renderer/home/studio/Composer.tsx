@@ -5,6 +5,8 @@ import { Icon } from '../../shell/icons';
 import { groupByProvider } from './logic';
 import { useMenuKeys } from './menu-keys';
 import { RefsStrip } from './RefsStrip';
+import type { OptionSpec } from '@kine/schema';
+import type { OptionValues } from './logic';
 import type { MediaType, RefTag, StudioModel, StudioRef } from './types';
 
 const chipStyle = { whiteSpace: 'nowrap', gap: 6 } as const;
@@ -24,8 +26,61 @@ export interface ComposerProps {
   onTagRef(id: string, tag: RefTag): void;
   prompt: string;
   onPrompt(text: string): void;
+  /** Current option values by spec key (H2); only used when the model carries `specs`. */
+  options?: OptionValues;
+  onOption?(key: string, value: string | number | boolean): void;
+  /** Refine toggle (H7: sent with the generation). */
+  refine?: boolean;
   onRefine?(): void;
   onSend?(): void;
+  /** False greys the send button (no model or an empty prompt); the fixture leaves it out. */
+  canSend?: boolean;
+}
+
+/** The chip text for a spec's current value: the option label, "<label> on/off" for a switch. */
+export function optionLabel(spec: OptionSpec, v: unknown): string {
+  if (spec.type === 'bool') return `${spec.label} ${v === true ? 'on' : 'off'}`;
+  return spec.options?.find((o) => o.value === v)?.label ?? String(v ?? spec.default);
+}
+
+/** One option chip (H2): a switch toggles on click; a list opens a k-menu (G2 keys). */
+function OptionChip({ spec, value, onChange }: { spec: OptionSpec; value: unknown; onChange(v: string | number | boolean): void }) {
+  const [open, setOpen] = useState(false);
+  const chip = useRef<HTMLButtonElement>(null);
+  const keys = useMenuKeys(open, () => setOpen(false), chip);
+  const choices = spec.options ?? [];
+  const onClick = (): void => {
+    if (spec.type === 'bool') onChange(value !== true);
+    else if (choices.length > 0) setOpen((o) => !o);
+  };
+  return (
+    <span style={{ position: 'relative', display: 'inline-flex' }}>
+      <button ref={chip} className="k-chip" style={chipStyle} aria-haspopup={spec.type === 'bool' ? undefined : 'menu'} aria-expanded={spec.type === 'bool' ? undefined : open} data-option={spec.key} onClick={onClick}>
+        {spec.type === 'bool' && value === true && spec.key === 'audio' ? <Icon name="mic" size={14} /> : null}
+        {optionLabel(spec, value)}
+        {spec.type === 'bool' ? null : <Icon name="chevd" size={13} />}
+      </button>
+      {open ? (
+        <div ref={keys.menu} className="k-menu" role="menu" aria-label={spec.label} onKeyDown={keys.onKeyDown} style={{ position: 'absolute', left: 0, top: '100%', zIndex: 'var(--z-popover)' }}>
+          {choices.map((o) => (
+            <button
+              key={String(o.value)}
+              className={o.value === value ? 'k-menu__item k-menu__item--on' : 'k-menu__item'}
+              role="menuitem"
+              onClick={() => {
+                onChange(o.value);
+                setOpen(false);
+                chip.current?.focus();
+              }}
+            >
+              <span>{o.label}</span>
+              {o.value === value ? <Icon name="check" size={14} /> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </span>
+  );
 }
 
 export function Composer(p: ComposerProps) {
@@ -122,7 +177,10 @@ export function Composer(p: ComposerProps) {
             </div>
           ) : null}
         </span>
-        {(model?.options ?? []).map((o) => (
+        {(model?.specs ?? []).map((sp) => (
+          <OptionChip key={sp.key} spec={sp} value={p.options?.[sp.key] ?? sp.default} onChange={(v) => p.onOption?.(sp.key, v)} />
+        ))}
+        {(model?.specs !== undefined ? [] : (model?.options ?? [])).map((o) => (
           <button key={o.label} className="k-chip" style={chipStyle}>
             {o.icon !== undefined ? <Icon name={o.icon} size={14} /> : null}
             {o.label}
@@ -133,10 +191,16 @@ export function Composer(p: ComposerProps) {
           <Icon name="sliders" size={14} />
         </button>
         <span className="k-composer__spacer" />
-        <button className="k-iconbtn" style={{ border: '1px solid var(--border-control)' }} aria-label="Refine prompt with Claude" onClick={p.onRefine}>
+        <button
+          className={p.refine === true ? 'k-iconbtn k-iconbtn--active' : 'k-iconbtn'}
+          style={{ border: '1px solid var(--border-control)' }}
+          aria-label="Refine prompt with Claude"
+          aria-pressed={p.refine === true}
+          onClick={p.onRefine}
+        >
           <Icon name="sparkle" size={16} />
         </button>
-        <button className="k-iconbtn k-iconbtn--round k-iconbtn--send" aria-label={p.type === 'video' ? 'Generate video' : 'Generate image'} onClick={p.onSend}>
+        <button className="k-iconbtn k-iconbtn--round k-iconbtn--send" aria-label={p.type === 'video' ? 'Generate video' : 'Generate image'} disabled={p.canSend === false} onClick={p.onSend}>
           <Icon name="arrowup" size={18} />
         </button>
       </div>
