@@ -1,0 +1,26 @@
+import { expect, test } from '@playwright/test';
+
+// G10: a tooltip never carries information that appears nowhere else. Every tooltip text is the accessible name of its
+// control (or visible text), and no element relies on a `title` attribute.
+const SCREENS = ['canvas-full-pipeline', 'canvas-app-view', 'canvas-node-spec', 'home-a-history', 'home-a-empty', 'setup-a1-welcome', 'setup-a3-providers', 'providers-list', 'providers-add-dialog', 'skills-list-editor', 'scene-review'];
+
+for (const screen of SCREENS) {
+  test(`G10 ${screen}: tooltips repeat visible or labelled text; no title attributes`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/?fixture=${screen}&source=live`);
+    await page.waitForLoadState('networkidle');
+    const res = await page.evaluate(() => {
+      const titles = [...document.querySelectorAll('[title]')].map((e) => `${e.tagName}:${e.getAttribute('title')}`);
+      const orphans: string[] = [];
+      for (const tip of document.querySelectorAll('[role="tooltip"]')) {
+        const text = [...tip.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent ?? '').join('').trim().toLowerCase();
+        const owner = document.querySelector(`[aria-describedby~="${tip.id}"]`);
+        const name = ((owner?.getAttribute('aria-label') ?? '') + ' ' + (owner?.textContent ?? '')).toLowerCase();
+        if (owner === null || !name.includes(text)) orphans.push(text);
+      }
+      return { titles, orphans };
+    });
+    expect(res.titles).toEqual([]);
+    expect(res.orphans).toEqual([]);
+  });
+}

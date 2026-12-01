@@ -1,0 +1,29 @@
+import { expect, test } from '@playwright/test';
+
+// G5 on the live screens (canvas, Home, setup, Providers, Skills): every focusable element shows the 2px focus-ring, 2px offset.
+const SCREENS = ['canvas-full-pipeline', 'canvas-app-view', 'home-a-history', 'home-a-empty', 'setup-a1-welcome', 'setup-a3-providers', 'providers-list', 'skills-list-editor'];
+
+for (const screen of SCREENS) {
+  test(`G5 ${screen}: every tab stop draws the focus ring`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/?fixture=${screen}&source=live`);
+    await page.waitForLoadState('networkidle');
+    const ring = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--focus-ring').trim());
+    let stops = 0;
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press('Tab');
+      const r = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null;
+        if (!el || el === document.body) return null;
+        const target = (el.tagName === 'TEXTAREA' ? el.closest('.k-composer, .k-input') : el.closest('.k-input')) ?? el;
+        const cs = getComputedStyle(target);
+        const hex = (c: string) => '#' + (c.match(/\d+/g) ?? []).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, '0')).join('');
+        return { who: target.outerHTML.slice(0, 80), style: cs.outlineStyle, width: cs.outlineWidth, offset: cs.outlineOffset, color: hex(cs.outlineColor) };
+      });
+      if (r === null) continue;
+      stops++;
+      expect(r, `${screen}: ${r.who}`).toMatchObject({ style: 'solid', width: '2px', offset: '2px', color: ring.toLowerCase() });
+    }
+    expect(stops).toBeGreaterThan(0);
+  });
+}

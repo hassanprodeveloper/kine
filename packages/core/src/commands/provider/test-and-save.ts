@@ -27,11 +27,11 @@ export const command = defineCommand({
       case 'no_key': // cannot happen with a candidate key; refused like a rejected key
         throw kineError('auth_invalid', `Key rejected by ${providerName(p.provider)}. Paste it again.`, scope);
       case 'forbidden':
-        throw kineError('permission_denied', 'The provider denied this key access to the model list', scope);
+        throw kineError('permission_denied', `${providerName(p.provider)} denied this key access to the model list. Create a key with model access, then paste it again.`, scope);
       case 'rate_limited':
-        throw kineError('rate_limited', 'The provider is rate limiting requests; try again shortly', { ...scope, retryable: true });
+        throw kineError('rate_limited', `${providerName(p.provider)} is rate limiting requests. Wait a minute, then test the key again.`, { ...scope, retryable: true });
       case 'unreachable':
-        throw kineError('network_unreachable', 'Could not reach the provider; check your connection', { ...scope, retryable: true });
+        throw kineError('network_unreachable', `Could not reach ${providerName(p.provider)}. Check your connection, then test the key again.`, { ...scope, retryable: true });
       default:
         break;
     }

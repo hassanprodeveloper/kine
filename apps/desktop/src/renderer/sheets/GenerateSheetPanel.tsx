@@ -86,7 +86,6 @@ export function GenerateSheetPanelView(p: GenerateSheetPanelViewProps) {
             className="k-btn k-btn--outline k-btn--sm"
             type="button"
             disabled
-            title="Reference images need an import path (A-32)"
           >
             <Icon name="plus" size={16} />
             Add

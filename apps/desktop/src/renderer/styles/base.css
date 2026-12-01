@@ -30,6 +30,12 @@ select {
   outline-offset: 2px;
 }
 
+/* G5: bundle.css strips the composer textarea's outline (outline:0), so the ring moves to the composer box (A-76). */
+.k-composer:has(textarea:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 ::placeholder {
   color: var(--text-muted);
 }

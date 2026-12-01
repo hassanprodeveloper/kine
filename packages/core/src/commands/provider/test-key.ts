@@ -3,6 +3,7 @@ import { kineError } from '../../errors';
 import { discoverKeyTests } from '../../providers/key-tests';
 import { BYTEPLUS_PROVIDER } from '../../providers/byteplus/errors';
 import { isOffline } from '../../providers/pause';
+import { providerName } from '../../providers/names';
 import { defineCommand, type HandlerCtx } from '../define';
 import type { CredentialsRepo } from '../../app/credentials';
 
@@ -26,18 +27,18 @@ export const command = defineCommand({
       if (p.provider !== BYTEPLUS_PROVIDER) throw kineError('invalid_request', `Unknown provider "${p.provider}"`, scope);
       return testAccessKey(ctx, repo, scope);
     }
-    if (repo.get(p.provider, 'api_key') === null) throw kineError('auth_invalid', 'No API key is saved for this provider', scope);
+    if (repo.get(p.provider, 'api_key') === null) throw kineError('auth_invalid', `No ${providerName(p.provider)} key is saved. Paste one, then test it.`, scope);
 
     const result = await keyTest(engine);
     switch (result) {
       case 'no_key':
-        throw kineError('auth_invalid', 'No API key is saved for this provider', scope);
+        throw kineError('auth_invalid', `No ${providerName(p.provider)} key is saved. Paste one, then test it.`, scope);
       case 'forbidden':
-        throw kineError('permission_denied', 'The provider denied this key access to the model list', scope);
+        throw kineError('permission_denied', `${providerName(p.provider)} denied this key access to the model list. Create a key with model access, then paste it again.`, scope);
       case 'rate_limited':
-        throw kineError('rate_limited', 'The provider is rate limiting requests; try again shortly', { ...scope, retryable: true });
+        throw kineError('rate_limited', `${providerName(p.provider)} is rate limiting requests. Wait a minute, then test the key again.`, { ...scope, retryable: true });
       case 'unreachable':
-        throw kineError('network_unreachable', 'Could not reach the provider; check your connection', { ...scope, retryable: true });
+        throw kineError('network_unreachable', `Could not reach ${providerName(p.provider)}. Check your connection, then test the key again.`, { ...scope, retryable: true });
       default:
         break;
     }

@@ -185,13 +185,13 @@ describe('provider.testAndSave', () => {
 
   it('rate_limited -> rate_limited, retryable, nothing saved', async () => {
     models().reply(429, {});
-    await expect(run()).rejects.toMatchObject({ kine: { code: 'rate_limited', retryable: true } });
+    await expect(run()).rejects.toMatchObject({ kine: { code: 'rate_limited', retryable: true, message: 'BytePlus is rate limiting requests. Wait a minute, then test the key again.' } });
     untouched();
   });
 
   it('unreachable -> network_unreachable, retryable, nothing saved', async () => {
     models().replyWithError(new errors.ConnectTimeoutError());
-    await expect(run()).rejects.toMatchObject({ kine: { code: 'network_unreachable', retryable: true } });
+    await expect(run()).rejects.toMatchObject({ kine: { code: 'network_unreachable', retryable: true, message: 'Could not reach BytePlus. Check your connection, then test the key again.' } });
     untouched();
   });
 
