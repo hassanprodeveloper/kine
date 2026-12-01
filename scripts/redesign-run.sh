@@ -13,7 +13,7 @@
 # Each headless session starts at ~7k tokens: no MCP servers (--strict-mcp-config), no parent context.
 set -u
 here="$(cd "$(dirname "$0")/.." && pwd)"
-root="$(cd "$(git -C "$here" rev-parse --git-common-dir)/.." && pwd)"
+root="$(git -C "$here" rev-parse --show-toplevel)"
 BR="${REDESIGN_BRANCH:-feature/app-design-system-update}"
 run="$root/out/run"; mkdir -p "$run"
 usage="$run/usage.tsv"; [ -f "$usage" ] || printf 'time\tid\trole\tmodel\tinput\tcache_read\tcache_write\toutput\tturns\tapi_usd\n' > "$usage"
