@@ -1,12 +1,13 @@
 // Take detail overlay (13 §6, thin-path subset): the player (proxy ⇄ original), the final prompt, model, provider, settings, timing,
 // provider job id, the file's display path + Reveal, and the attempts history with errors. One data source: `take.detail`.
 // It is lazy-loaded (13 §8). No path, URL or key ever reaches here: media is `app-media://` by asset id (03 §7), Reveal is a command.
-import { useEffect, useRef, useState, type KeyboardEvent, type Ref } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type Ref } from 'react';
 import { FolderOpen, Loader, TriangleAlert, X } from 'lucide-react';
 import type { TakeDetailResult } from '@kine/schema';
 import { getKine } from '../kine';
 import { useKine } from '../store';
 import { Badge, Button, EmptyState, IconButton, SectionHeader, type BadgeTone } from '../ui';
+import TakeStrip, { type StripTake } from './TakeStrip';
 import styles from './Overlay.module.css';
 
 const ICON = { size: 16, strokeWidth: 1.5 } as const;
@@ -75,9 +76,12 @@ export interface OverlayViewProps {
   /** Called by the player when its metadata is loaded (keeps the playhead across a proxy ⇄ original switch). */
   videoRef?: Ref<HTMLVideoElement>;
   onLoaded?(): void;
+  /** The card's takes in order, with the one shown; the strip is omitted when there are none. */
+  takes?: StripTake[];
+  onSelectTake?(id: string): void;
 }
 
-export function OverlayView({ projectId, detail, variant, onVariant, onClose, onReveal, revealBusy, revealError, videoRef, onLoaded }: OverlayViewProps) {
+export function OverlayView({ projectId, detail, variant, onVariant, onClose, onReveal, revealBusy, revealError, videoRef, onLoaded, takes = [], onSelectTake }: OverlayViewProps) {
   const { take, request, media, attempts } = detail;
   const time = timingOf(detail);
   const settings = Object.entries(request.settings);
@@ -197,6 +201,11 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
           </div>
         </aside>
       </div>
+      {takes.length > 0 && onSelectTake !== undefined ? (
+        <footer className={styles['strip']}>
+          <TakeStrip takes={takes} selectedId={take.id} onSelect={onSelectTake} />
+        </footer>
+      ) : null}
     </div>
   );
 }
@@ -217,13 +226,15 @@ export interface OverlayProps {
 }
 
 /** The overlay of one take: loads `take.detail` and reloads when the take's attempts change on the project stream. */
-export default function Overlay({ projectId, takeId, onClose }: OverlayProps) {
+export default function Overlay({ projectId, takeId: openedTakeId, onClose }: OverlayProps) {
+  const [takeId, setTakeId] = useState(openedTakeId);
   // The take mirrors every attempt transition (status, finished_at, output), so a retry or a finished download refreshes the view
   // without scanning the attempts map.
   const live = useKine((s) => {
     const take = s.entities['takes']?.[takeId] as { status?: string; finished_at?: number | null; output_asset_id?: string | null } | undefined;
     return `${take?.status}|${take?.finished_at}|${take?.output_asset_id}`;
   });
+  const allTakes = useKine((s) => s.entities['takes']) as Record<string, Record<string, unknown>> | undefined;
   const [detail, setDetail] = useState<TakeDetailResult | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -250,6 +261,15 @@ export default function Overlay({ projectId, takeId, onClose }: OverlayProps) {
     root.current?.querySelector<HTMLElement>('[data-testid="take-overlay"]')?.focus();
     return () => before?.focus?.();
   }, []);
+
+  const strip = useMemo<StripTake[]>(() => {
+    const cardId = detail?.take.cardId;
+    if (cardId === undefined) return [];
+    return Object.entries(allTakes ?? {})
+      .filter(([, t]) => t['card_id'] === cardId)
+      .map(([id, t]) => ({ id, number: Number(t['number']), kind: t['kind'] as StripTake['kind'] }))
+      .sort((a, b) => a.number - b.number);
+  }, [allTakes, detail?.take.cardId]);
 
   const hasProxy = detail?.media?.hasProxy ?? false;
   const shown: Variant = variant === 'proxy' && !hasProxy ? 'original' : variant;
@@ -281,6 +301,8 @@ export default function Overlay({ projectId, takeId, onClose }: OverlayProps) {
           revealBusy={revealBusy}
           revealError={revealError}
           videoRef={video}
+          takes={strip}
+          onSelectTake={setTakeId}
           onLoaded={() => {
             if (video.current !== null && resume.current > 0) video.current.currentTime = resume.current;
             resume.current = 0;
