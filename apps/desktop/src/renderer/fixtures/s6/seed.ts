@@ -48,6 +48,10 @@ export interface S6Seed {
   running?: number;
   /** The setup step the screen opens at (S6LiveFixture); absent for the Providers and Skills pages. */
   setupStep?: SetupStepName;
+  /** The skill the Skills page opens with selected (its editor panel shows). */
+  selectedSkill?: string;
+  /** The screen is a static specimen sheet: the live run renders it on the seeded store. */
+  specimen?: boolean;
   /** Key drafts the setup opens with (the reference's typed-in fields). */
   initialValues?: Record<string, string>;
 }
@@ -188,7 +192,11 @@ export const S6_SEEDS: Record<string, S6Seed> = {
   },
   'providers-empty': page(EMPTY_ROWS, [], []),
   'providers-add-dialog': page(EMPTY_ROWS, [], []),
-  'skills-list-editor': page(SKILLS_ROWS, SKILLS, [BYTEPLUS_KEY]),
+  // The skills page opens with the Yours skill "Seedance prompt style" selected (S6LiveFixture clicks its row), so the editor panel is drawn.
+  'skills-list-editor': { ...page(SKILLS_ROWS, SKILLS, [BYTEPLUS_KEY]), selectedSkill: 'Seedance prompt style' },
+  // The two spec sheets are static specimens (rules, row states, key fields); their live runs render the same specimens on a seeded store.
+  'setup-spec': { ...setup('welcome', true), specimen: true },
+  'providers-skills-spec': { ...page(LIST_ROWS, SKILLS, [BYTEPLUS_KEY]), specimen: true },
 };
 
 /** The names `?fixture=` can use for S6 live runs (what an unknown name lists). */

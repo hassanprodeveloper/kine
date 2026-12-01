@@ -1,7 +1,7 @@
 // `?fixture=<name>&source=live` for the S6 screens (Setup, Providers, Skills): the live screen on the store, fed by a stub port that
 // answers from the S6 seed. Dev and test builds only (FixtureRoot is gated in App.tsx; this module is reached only through its lazy branch).
 import { createKineClient } from '@kine/schema/client';
-import { lazy, Suspense, useLayoutEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { kineStore, loadAppSnapshot, openDestination, useKine } from '../../store';
 import { S6_SEEDS, s6FixtureNames, type S6Seed, type SetupStepName } from './seed';
 import { createS6StubPort } from './stub';
@@ -11,6 +11,24 @@ const OnboardingScreen = lazy(() => import('../../onboarding/OnboardingScreen'))
 const HomeScreen = lazy(() => import('../../home/HomeScreen'));
 const ProvidersScreen = lazy(() => import('../../providers/ProvidersScreen'));
 const SkillsScreen = lazy(() => import('../../skills/SkillsScreen'));
+const SPECIMENS: Record<string, ReturnType<typeof lazy>> = {
+  'setup-spec': lazy(() => import('./setup-spec')),
+  'providers-skills-spec': lazy(() => import('./providers-skills-spec')),
+};
+
+/** Opens the editor as drawn: clicks the seeded skill's row once the list has loaded (the page keeps its selection in its own state). */
+function SelectSkill({ name }: { name: string }) {
+  useEffect(() => {
+    const t = setInterval(() => {
+      const row = Array.from(document.querySelectorAll<HTMLElement>('[data-skill-row]')).find((e) => e.dataset.skillRow === name);
+      if (row === undefined) return;
+      row.click();
+      clearInterval(t);
+    }, 20);
+    return () => clearInterval(t);
+  }, [name]);
+  return null;
+}
 
 /** What the setup opens with, from the screen name (S6 rule 5); the app never passes these. */
 export interface SetupOpening {
@@ -37,7 +55,7 @@ async function install(name: string): Promise<boolean> {
   // Behavior specs read the recorded commands here.
   w.__kineFixtureCommands = port.commands;
   await loadAppSnapshot(createKineClient(port), kineStore);
-  if (name.startsWith('providers-')) openDestination('providers');
+  if (name.startsWith('providers-') && S6_SEEDS[name]?.specimen !== true) openDestination('providers');
   if (name.startsWith('skills-')) openDestination('skills');
   return true;
 }
@@ -65,10 +83,20 @@ export default function S6LiveFixture({ name }: { name: string }) {
     );
   }
   const opening = setupOpeningFor(name);
+  const Specimen = SPECIMENS[name];
+  if (Specimen !== undefined) {
+    return (
+      <Suspense fallback={null}>
+        <Specimen />
+      </Suspense>
+    );
+  }
   if (name === 'skills-list-editor') {
+    const selectedSkill = S6_SEEDS[name]?.selectedSkill;
     return (
       <Suspense fallback={null}>
         <SkillsScreen />
+        {selectedSkill !== undefined ? <SelectSkill name={selectedSkill} /> : null}
       </Suspense>
     );
   }

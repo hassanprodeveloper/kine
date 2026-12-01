@@ -1,20 +1,22 @@
-import { AppSnapshotResultSchema, BackendStatusSchema, StorageFreeSpaceResultSchema } from '@kine/schema';
+import { AppSnapshotResultSchema, SkillListResultSchema, BackendStatusSchema, StorageFreeSpaceResultSchema } from '@kine/schema';
 import { describe, expect, it } from 'vitest';
 import { isS6Name, S6_FIXTURES } from './index';
 import { S6_SEEDS, s6FixtureNames } from './seed';
 import { setupOpeningFor } from './S6LiveFixture';
 
 describe('S6 live seeds', () => {
-  it('covers the nine variant-A reference screens', () => {
+  it('covers the nine variant-A reference screens and the two spec sheets', () => {
     expect(s6FixtureNames()).toEqual([
       'providers-add-dialog',
       'providers-empty',
       'providers-list',
+      'providers-skills-spec',
       'setup-a1-welcome',
       'setup-a2-claude-code',
       'setup-a3-providers',
       'setup-a4-storage',
       'setup-a5-ready',
+      'setup-spec',
       'skills-list-editor',
     ]);
   });
@@ -61,5 +63,22 @@ describe('S6 live seeds', () => {
     const seed = S6_SEEDS['providers-add-dialog']!;
     expect(seed.app.providers).toEqual([]);
     expect(seed.providers.filter((r) => r.state === 'not_connected').map((r) => r.name)).toEqual(['MiniMax']);
+  });
+
+  it('skills-list-editor: a Yours skill is selected and the list answer parses with the skill.list schema', () => {
+    const seed = S6_SEEDS['skills-list-editor']!;
+    expect(() => SkillListResultSchema.parse(seed.skills)).not.toThrow();
+    const sel = seed.skills.find((r) => r.name === seed.selectedSkill);
+    expect(sel?.builtIn).toBe(false);
+    expect(sel?.instructions).not.toBe('');
+  });
+
+  it('the spec sheets are specimens with a parsing app snapshot and skill list', () => {
+    for (const n of ['setup-spec', 'providers-skills-spec']) {
+      const seed = S6_SEEDS[n]!;
+      expect(seed.specimen).toBe(true);
+      expect(() => SkillListResultSchema.parse(seed.skills)).not.toThrow();
+      expect(setupOpeningFor(n)).toBeNull();
+    }
   });
 });

@@ -271,6 +271,6 @@ Stream: the Studio library has its own `project:<studioLibraryId>` stream; the H
 |---|---|
 | ST-1 | "Send to a project" (copy a studio result into a project as reference/sheet/take) — not chosen for V1 of the feature. |
 | ST-2 | Search, tags, albums in history. |
-| ST-3 | Skills for `studio.refinePrompt` (which defaults apply; picker on the prompt box). |
+| ST-3 | ~~Skills for `studio.refinePrompt`~~ Closed by DL-68: the Home Refine picker chooses them (S6-T29). |
 | ST-4 | Audio generation type when an audio model exists. |
 | ST-5 | Whether a studio item can be "promoted" into a new project as its starting material. |
