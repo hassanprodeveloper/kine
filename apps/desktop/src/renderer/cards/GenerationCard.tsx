@@ -10,7 +10,7 @@ import { openOverlay, useKine, type KineState } from '../store';
 import { subscribeTicker, tickerStore } from '../store/ticker';
 import { Button, type BadgeTone } from '../ui';
 import { VideoCard, type VideoCardProps } from '../canvas/design/VideoCard';
-import { clockLabel, pausedText, qualityOf, videoStateOf, waitingText } from './badge';
+import { chainWaitText, clockLabel, pausedText, qualityOf, videoStateOf, waitingText } from './badge';
 import { playerPool, type PlayerPool } from './player-pool';
 import styles from './GenerationCard.module.css';
 
@@ -46,6 +46,8 @@ export interface CardView {
   preparing: boolean;
   /** Folder name of the shot this one is chained to ("SH03"); read only while the card is waiting. */
   prevShot: string;
+  /** W23, C11: folder name of the previous shot a chained card waits for (not approved yet) while it has no take, else ''. */
+  waitingOn: string;
   /** Initials of the subjects whose looks the shot uses (`shot_look`, S4-T07), joined by `|`; '' when none. */
   avatars: string;
 }
@@ -94,7 +96,7 @@ export function posterAssetId(assets: Record<string, unknown> | undefined, paren
 }
 
 /** The folder name of the shot before this one in its scene when `chain_prev` is set, else ''. */
-function prevShotOf(s: KineState, shotId: unknown): string {
+function prevShotOf(s: KineState, shotId: unknown, onlyUnapproved = false): string {
   const shots = s.entities['shots'] as Record<string, Entity> | undefined;
   const shot = typeof shotId === 'string' ? shots?.[shotId] : undefined;
   if (shots === undefined || shot === undefined || shot['chain_prev'] !== true) return '';
@@ -103,6 +105,7 @@ function prevShotOf(s: KineState, shotId: unknown): string {
     if (other['scene_id'] !== shot['scene_id'] || typeof other['order_key'] !== 'string' || (other['order_key'] as string) >= (shot['order_key'] as string)) continue;
     if (best === undefined || (other['order_key'] as string) > (best['order_key'] as string)) best = other;
   }
+  if (onlyUnapproved && best?.['status'] === 'approved') return '';
   return typeof best?.['folder_name'] === 'string' ? best['folder_name'] : '';
 }
 
@@ -162,6 +165,7 @@ export function selectCardView(s: KineState, cardId: string): CardView {
     pct,
     takeKind: typeof take?.['kind'] === 'string' ? take['kind'] : '',
     preparing: takeId === '' && typeof card?.['node_id'] === 'string' && (s.entities['nodes']?.[card['node_id']] as Entity | undefined)?.['state'] === 'preparing',
+    waitingOn: takeId === '' && card?.['kind'] === 'shot_video' ? prevShotOf(s, card['shot_id'], true) : '',
     prevShot: state === 'waiting' ? prevShotOf(s, card?.['shot_id']) : '',
     avatars: avatarsOf(s, card?.['shot_id']),
   };
@@ -366,8 +370,11 @@ export interface VideoCardCtx {
  * pointer handlers are added by the component.
  */
 export function videoCardProps(v: CardView, o: VideoCardCtx): VideoCardProps | null {
-  const state = v.kind === 'shot_video' ? videoStateOf(v.state, v.preparing) : null;
-  if (state === null) return null;
+  const base = v.kind === 'shot_video' ? videoStateOf(v.state, v.preparing) : null;
+  if (base === null) return null;
+  // W23, C11: a chained card with no take waits for the previous shot; Generate stays unavailable until it is approved.
+  const chainWait = base === 'empty' && v.waitingOn !== '';
+  const state = chainWait ? 'waiting' : base;
   const p: VideoCardProps = { state, shotId: o.shotId ?? '' };
   if (o.prompt !== undefined && SHOWS_PROMPT.has(state)) p.prompt = o.prompt;
   // The reference avatars of the shot's locked looks (W2); the preparing card draws none (canvas-node-spec.html).
@@ -375,8 +382,9 @@ export function videoCardProps(v: CardView, o: VideoCardCtx): VideoCardProps | n
   const quality = qualityOf(v.takeKind);
   if (quality !== undefined && SHOWS_QUALITY.has(state)) p.quality = quality;
   if (state === 'waiting') {
-    const why = waitingText(v.pauseReason, v.prevShot);
+    const why = chainWait ? chainWaitText(v.waitingOn) : waitingText(v.pauseReason, v.prevShot);
     if (why !== undefined) p.waitingFor = why;
+    if (chainWait) p.showGenerate = true;
   }
   if (state === 'downloading' && v.pct !== null) p.progress = v.pct;
   if (WITH_PILLS.has(v.state)) {

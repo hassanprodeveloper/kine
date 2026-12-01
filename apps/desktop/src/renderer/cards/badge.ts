@@ -36,6 +36,9 @@ const PAUSED_TEXT: Record<string, string> = {
 };
 export const pausedText = (reason: string): string | undefined => PAUSED_TEXT[reason];
 
+/** W23: the line of a chained card that has no take yet and waits for the previous shot. */
+export const chainWaitText = (prevShot: string): string => `After ${prevShot} is approved`;
+
 /** The waiting card's line: "After SH03 is approved" when it waits for the previous shot in its chain. */
 export function waitingText(reason: string, prevShot: string): string | undefined {
   if (reason === 'blocked_chain') return prevShot === '' ? 'Blocked by the previous shot' : `After ${prevShot} is approved`;

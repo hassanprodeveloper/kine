@@ -3,6 +3,7 @@
 // reacts to the committed `attempt.updated` (Q-1-40). The job row is written later, in the submit transaction (07 §8).
 import { CardGeneratePayloadSchema, CardGenerateResultSchema } from '@kine/schema';
 import { kineError } from '../../errors';
+import { waitingOn, type ChainShot } from '../../domain/chain';
 import { createTakes } from '../../domain/generate-takes';
 import { takeRelPath, type TakeKind } from '../../domain/take';
 import { defineCommand } from '../define';
@@ -38,6 +39,12 @@ export const command = defineCommand({
         .prepare('SELECT s.id, s.folder_name, s.duration_sec, s.model_id, s.settings_json, s.prompt_override, sc.folder_name AS scene_folder FROM shot s JOIN scene sc ON sc.id = s.scene_id WHERE s.id = ?')
         .get(card.shot_id) as ShotRow | undefined;
       if (shot === undefined) throw bad(`card ${card.id} has no shot`);
+      // W23, C11: a chained shot waits until the previous shot is approved; Generate is refused, nothing is created.
+      const all = tx.sqlite.prepare('SELECT id, scene_id, order_key, folder_name, chain_prev, status FROM shot').all() as (Omit<ChainShot, 'chain_prev'> & { chain_prev: number })[];
+      const chain = all.map((r) => ({ ...r, chain_prev: r.chain_prev === 1 }));
+      const self = chain.find((r) => r.id === shot.id);
+      const prev = self === undefined ? null : waitingOn(self, chain);
+      if (prev !== null) throw kineError('dependency_blocked', `${shot.folder_name} waits until ${prev} is approved.`, { at: ctx.now });
       // Q-1-19: the thin path's manual prompt is `shot.prompt_override`.
       if (shot.prompt_override === null || shot.prompt_override.trim() === '') throw bad('shot has no prompt');
 

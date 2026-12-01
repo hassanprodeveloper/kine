@@ -38,7 +38,7 @@ vi.mock('../kine', () => ({
 
 const view = (over: Partial<CardView> = {}): CardView => ({
   projectId: 'p1', kind: 'shot_video', lookId: '', takeId: 't1', state: '', attemptId: 'a1', pauseReason: '', errorMessage: '', submittedAt: null,
-  assetId: '', posterId: '', takeCount: 1, selected: false, pct: null, takeKind: '', preparing: false, prevShot: '', avatars: '', ...over,
+  assetId: '', posterId: '', takeCount: 1, selected: false, pct: null, takeKind: '', preparing: false, prevShot: '', waitingOn: '', avatars: '', ...over,
 });
 
 beforeEach(() => {
@@ -228,7 +228,7 @@ function rowsFor(state: string, o: { take?: boolean; takeCount?: number; asset?:
   const take = o.take ?? true;
   const events = [
     ev('node.upserted', 'n1', { state: o.preparing === true ? 'preparing' : 'ready' }),
-    ev('shot.upserted', 'sh0', { scene_id: 's1', order_key: 'a0', folder_name: 'SH03', chain_prev: false }),
+    ev('shot.upserted', 'sh0', { scene_id: 's1', order_key: 'a0', folder_name: 'SH03', chain_prev: false, status: 'approved' }), // approved: the chained SH02 does not wait (W23)
     ev('shot.upserted', 'sh1', { scene_id: 's1', order_key: 'a1', folder_name: 'SH02', chain_prev: true }),
     ev('card.upserted', 'c1', { node_id: 'n1', kind: 'shot_video', shot_id: 'sh1', current_take_id: take ? 't1' : null, take_count: take ? (o.takeCount ?? 1) : 0 }),
   ];
@@ -477,5 +477,17 @@ describe('H10: the hover proxy cap', () => {
     vi.advanceTimersByTime(HOVER_DELAY_MS);
     expect(pool.active()).toEqual([]);
     expect(set).not.toHaveBeenCalledWith(true);
+  });
+});
+
+describe('chained card waits (W23, C11)', () => {
+  const ctx = ctxFor({ shotId: 'SH04' });
+  it('shows Waiting with a disabled Generate while the previous shot is not approved, Not generated after', () => {
+    const waiting = videoCardProps(view({ state: '', takeCount: 0, waitingOn: 'SH03' }), ctx)!;
+    expect(waiting.state).toBe('waiting');
+    expect(waiting.waitingFor).toBe('After SH03 is approved');
+    expect(waiting.showGenerate).toBe(true);
+    const after = videoCardProps(view({ state: '', takeCount: 0, waitingOn: '' }), ctx)!;
+    expect(after.state).toBe('empty');
   });
 });

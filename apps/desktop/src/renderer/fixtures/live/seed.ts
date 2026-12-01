@@ -185,7 +185,8 @@ function shotRows(scenes: ReadonlyArray<{ sceneId: string; nodeId: string }>, lo
       const serial = 1000 + n++ * 10;
       const [shotId, cardId, takeId, attemptId, assetId] = [1, 2, 3, 4, 5].map((k) => ulid(serial + k));
       const stateOf = spec.state;
-      const hasTake = stateOf !== 'empty' && stateOf !== 'preparing';
+      // A chained card that waits for the previous shot has no take and no attempt (W23, C11): it is derived, not stored.
+      const hasTake = stateOf !== 'empty' && stateOf !== 'preparing' && stateOf !== 'waiting';
       const approved = stateOf === 'approved';
       // The reference avatars (A M H): one `shot_look` row per drawn avatar, on the first locked sheets in subject order (S4-T07, A-35).
       (spec.avatars ?? []).forEach((_, k) => {
@@ -202,7 +203,9 @@ function shotRows(scenes: ReadonlyArray<{ sceneId: string; nodeId: string }>, lo
         settings: {},
         spec: {},
         prompt_override: spec.prompt ?? null,
-        chain_prev: spec.chained === true,
+        // The reference's not-generated SH05 shows Generate although SH04 is not approved; under the wait rule it would wait, so the
+        // seed leaves it unchained (A-37).
+        chain_prev: spec.chained === true && stateOf !== 'empty',
         stale_chain_at: null,
         status: approved ? 'approved' : stateOf === 'ready' ? 'in_review' : stateOf === 'generating' ? 'generating' : stateOf === 'preparing' ? 'draft_spec' : 'ready_to_generate',
         approved_at: approved ? T : null,
@@ -242,7 +245,7 @@ function shotRows(scenes: ReadonlyArray<{ sceneId: string; nodeId: string }>, lo
         number: 1,
         trigger: 'user',
         state: attemptState,
-        pause_reason: stateOf === 'waiting' ? 'blocked_chain' : null,
+        pause_reason: null,
         auto_retry_count: 0,
         next_retry_at: null,
         created_at: T,

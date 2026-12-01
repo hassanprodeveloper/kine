@@ -138,7 +138,7 @@ async function settled(r: Rig, nodeId: string): Promise<string> {
   }
   throw new Error('node never settled');
 }
-const shotsOut = (...durations: number[]) => ({ shots: durations.map((d, i) => ({ order: i + 1, durationSec: d, prompt: `Shot ${i + 1}` })) });
+const shotsOut = (...durations: number[]) => ({ shots: durations.map((d, i) => ({ order: i + 1, durationSec: d, prompt: `Shot ${i + 1}`, chainPrev: i > 0 })) });
 const cliBackend = (scenario: string): (() => LlmBackend) => () =>
   createClaudeCliBackend({
     runner: new NodeProcessRunner({ killGraceMs: 200 }),
@@ -209,6 +209,14 @@ describe('scene.generateVideos -> split (FakeBackend)', () => {
       { kind: 'shot_video', node_id: shotsNodeId },
       { kind: 'shot_video', node_id: shotsNodeId },
     ]);
+  });
+
+  it('writes chain_prev from the split (A-7); the first shot is never chained', async () => {
+    const out = { shots: [{ order: 1, durationSec: 4, prompt: 'a', chainPrev: true }, { order: 2, durationSec: 4, prompt: 'b', chainPrev: true }, { order: 3, durationSec: 4, prompt: 'c', chainPrev: false }] };
+    const r = await boot({ backend: () => createFakeBackend({ script: [{ kind: 'ok', output: out }] }) });
+    const { shotsNodeId } = await r.ok<{ shotsNodeId: string }>('scene.generateVideos', { sceneId: r.sceneId });
+    expect(await settled(r, shotsNodeId)).toBe('ready');
+    expect(q(r, 'SELECT chain_prev FROM shot ORDER BY order_key').map((x) => x['chain_prev'])).toEqual([0, 1, 0]);
   });
 
   it('each new shot gets the scene looks used as shot_look rows (S4-T07, W2)', async () => {

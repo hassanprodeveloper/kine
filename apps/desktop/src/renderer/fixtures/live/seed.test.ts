@@ -165,7 +165,7 @@ describe('shot card seed (S2-T15)', () => {
     const all = Object.values(seed.snapshot.shotsCards).flat();
     expect(all.map(stateOfCard)).toEqual([
       ...Array(5).fill('ready'), // S01 approved
-      'ready', 'ready', 'generating', 'waiting', 'none', // S02
+      'ready', 'ready', 'generating', 'none', 'none', // S02 (SH04 waits: no take or attempt, W23)
       'none', 'none', 'none', // S03 preparing
     ]);
     const approvedShots = seed.snapshot.shots.filter((s) => s.approved_at !== null);

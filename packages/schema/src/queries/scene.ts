@@ -30,6 +30,8 @@ export const CardSnapshotSchema = z.strictObject({
   selected_take_id: z.string().nullable(),
   current_take_id: z.string().nullable(),
   take_count: z.number().int(),
+  /** W23: folder name of the previous shot a chained card waits for ("SH02"), else null. */
+  waitingOn: z.string().nullable().optional(),
 });
 export const TakeSnapshotSchema = z.strictObject({
   id: z.string(),

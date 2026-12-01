@@ -178,7 +178,7 @@ export function VideoCard(p: VideoCardProps) {
     );
   }
   const retry = state === 'failed' || state === 'unknown';
-  const generate = state === 'empty' && p.showGenerate === true;
+  const generate = (state === 'empty' || state === 'waiting') && p.showGenerate === true;
   return (
     <div className={cls} data-shot={shotId} {...rootProps}>
       <Poster {...p} />
@@ -203,7 +203,7 @@ export function VideoCard(p: VideoCardProps) {
           <span style={{ marginLeft: 'auto', color: 'var(--text-secondary)' }}>{p.retryControl === undefined ? <Icon name="refresh" size={15} /> : p.retryControl}</span>
         ) : generate ? (
           <span style={{ marginLeft: 'auto' }}>
-            <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={p.onGenerate}>
+            <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={state === 'waiting'} onClick={p.onGenerate}>
               <Icon name="sparkle" size={15} />
               Generate
             </button>

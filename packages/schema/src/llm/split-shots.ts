@@ -20,6 +20,8 @@ export const SplitShotSchema = z.strictObject({
   order: z.number().int().min(1),
   durationSec: z.number().int().min(1),
   prompt: z.string().min(1),
+  /** The shot continues from the previous one (A-7): its start frame is the last frame of the previous shot. */
+  chainPrev: z.boolean(),
 });
 export type SplitShot = z.infer<typeof SplitShotSchema>;
 

@@ -120,6 +120,28 @@ describe('card.generate', () => {
     expect(rows(r, 'SELECT * FROM card')[0]).toMatchObject({ current_take_id: takeIds[0], take_count: 1 });
   });
 
+  it('refuses a chained shot while the previous shot is not approved, then generates after approval (C11)', async () => {
+    const r = await boot();
+    const { cardId, shotId } = r.seed();
+    r.open.tx((tx) => {
+      tx.sqlite.prepare("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,model_id,settings_json,spec_json,prompt_override) VALUES ('prev','s1','0','SH02',5,'seedance-2.5','{}','{}','p')").run();
+      tx.sqlite.prepare('UPDATE shot SET chain_prev = 1 WHERE id = ?').run(shotId);
+    });
+    const refused = await r.call('card.generate', { cardId });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) {
+      expect(refused.error.code).toBe('dependency_blocked');
+      expect(refused.error.message).toContain('SH02');
+    }
+    expect(rows(r, 'SELECT * FROM take')).toEqual([]);
+    expect(rows(r, 'SELECT * FROM attempt')).toEqual([]);
+    expect(rows(r, 'SELECT * FROM job')).toEqual([]);
+    r.open.tx((tx) => void tx.sqlite.prepare("UPDATE shot SET status = 'approved' WHERE id = 'prev'").run());
+    expect(rows(r, 'SELECT * FROM attempt')).toEqual([]); // approving creates nothing
+    await r.ok('card.generate', { cardId });
+    expect(rows(r, 'SELECT * FROM attempt')).toHaveLength(1);
+  });
+
   it('numbers later takes T02… per card and uses the manifest default resolution', async () => {
     const r = await boot();
     const { cardId } = r.seed();

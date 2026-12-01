@@ -146,10 +146,10 @@ describe('shot rows in the project snapshot (S2-T04d, W22)', () => {
       shotRow('h2', 'sc', 'b', 'SH02', 10, { settings: { r: '720p' }, spec: { a: 1 }, chain_prev: true }),
       shotRow('hx', 'sc2', 'a', 'SH01', 4, {}),
     ]);
-    const cardRow = (id: string, nodeId: string, shotId: string) => ({
-      id, node_id: nodeId, kind: 'shot_video', look_id: null, shot_id: shotId, selected_take_id: null, current_take_id: null, take_count: 0,
+    const cardRow = (id: string, nodeId: string, shotId: string, waitingOn: string | null = null) => ({
+      id, node_id: nodeId, kind: 'shot_video', look_id: null, shot_id: shotId, selected_take_id: null, current_take_id: null, take_count: 0, waitingOn,
     });
-    expect(snap['cards']!.slice(1)).toEqual([cardRow('c1', 'sn', 'h1'), cardRow('c2', 'sn', 'h2'), cardRow('cx', 'sn2', 'hx')]);
+    expect(snap['cards']!.slice(1)).toEqual([cardRow('c1', 'sn', 'h1'), cardRow('c2', 'sn', 'h2', 'SH01'), cardRow('cx', 'sn2', 'hx')]);
     const takeRow = (id: string, cardId: string, createdAt: number) => ({
       id, card_id: cardId, number: 1, variant_index: 0, kind: 'draft', parent_take_id: null, model_id: null, provider: null, status: 'ready',
       output_asset_id: null, approved_at: null, created_at: createdAt, finished_at: null,

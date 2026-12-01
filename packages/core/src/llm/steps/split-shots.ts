@@ -14,7 +14,7 @@ export const SPLIT_SHOTS_STEP_ID = 'scene.splitShots';
 const INSTRUCTIONS = `You split one scene of a screenplay into shots for a film production tool.
 
 Read the scene the user sends and return one JSON object that matches the schema:
-- shots: the shots in the order they are cut together. "order" counts from 1. "durationSec" is the length of the shot in whole seconds and never exceeds the maximum the user states. "prompt" is one plain sentence or two that describes what the camera sees: the subject, what it does and where.
+- shots: the shots in the order they are cut together. "order" counts from 1. "durationSec" is the length of the shot in whole seconds and never exceeds the maximum the user states. "prompt" is one plain sentence or two that describes what the camera sees: the subject, what it does and where. "chainPrev" is true when the shot continues directly from the previous one (same subject and place, the next moment), so its start frame is the previous shot's last frame; false for a new angle or a cut. The first shot is always false.
 
 Stay with what the scene says. Do not add characters, places or events that are not in it.`;
 
@@ -56,10 +56,11 @@ export function persistShots(project: OpenProject, input: SplitShotsInput, out: 
       const shotId = ulid(now);
       const cardId = ulid(now);
       const folder = `SH${String(used + i + 1).padStart(2, '0')}`;
+      const chainPrev = s.chainPrev && (i > 0 || existing.length > 0); // the first shot has nothing to chain to
       const spec = minimalShotSpec(s.prompt, s.durationSec);
       tx.sqlite
-        .prepare('INSERT INTO shot (id, scene_id, order_key, folder_name, duration_sec, model_id, settings_json, spec_json, prompt_override, status) VALUES (?,?,?,?,?,NULL,?,?,?,?)')
-        .run(shotId, input.sceneId, keys[i], folder, s.durationSec, '{}', JSON.stringify(spec), s.prompt, 'ready_to_generate');
+        .prepare('INSERT INTO shot (id, scene_id, order_key, folder_name, duration_sec, model_id, settings_json, spec_json, prompt_override, status, chain_prev) VALUES (?,?,?,?,?,NULL,?,?,?,?,?)')
+        .run(shotId, input.sceneId, keys[i], folder, s.durationSec, '{}', JSON.stringify(spec), s.prompt, 'ready_to_generate', chainPrev ? 1 : 0);
       tx.sqlite.prepare("INSERT INTO card (id, node_id, kind, shot_id) VALUES (?,?,'shot_video',?)").run(cardId, input.nodeId, shotId);
       writeShotLooks(tx.sqlite, input.sceneId, shotId); // W2: the scene's looks used (S4-T07)
       project.events.emit([
@@ -68,7 +69,7 @@ export function persistShots(project: OpenProject, input: SplitShotsInput, out: 
           entityId: shotId,
           data: {
             scene_id: input.sceneId, order_key: keys[i]!, folder_name: folder, duration_sec: s.durationSec, model_id: null, settings: {}, spec,
-            prompt_override: s.prompt, chain_prev: false, stale_chain_at: null, status: 'ready_to_generate', approved_at: null,
+            prompt_override: s.prompt, chain_prev: chainPrev, stale_chain_at: null, status: 'ready_to_generate', approved_at: null,
           },
         },
         { type: 'card.upserted', entityId: cardId, data: { node_id: input.nodeId, kind: 'shot_video', look_id: null, shot_id: shotId, selected_take_id: null, current_take_id: null, take_count: 0 } },

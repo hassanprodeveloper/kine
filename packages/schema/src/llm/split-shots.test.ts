@@ -2,7 +2,7 @@ import * as z from 'zod';
 import { describe, expect, it } from 'vitest';
 import { SplitShotsInputSchema, SplitShotsOutputSchema } from './split-shots';
 
-const shot = { order: 1, durationSec: 4, prompt: 'A paper crane lands on the table.' };
+const shot = { order: 1, durationSec: 4, prompt: 'A paper crane lands on the table.', chainPrev: false };
 const input = { sceneId: 's', nodeId: 'n', slugline: null, summary: null, text: null, maxDurationSec: null };
 
 describe('scene.splitShots contract', () => {
