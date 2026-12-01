@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { ProjectRegistryEntry } from '@kine/schema';
 import { getKine } from '../kine';
-import { openProject } from '../store';
+import { openDestination, openProject } from '../store';
 import { AppShell } from '../shell/AppShell';
 import { useStatusBar } from '../shell/live-status';
 import { projectMeta, Sidebar } from '../shell/Sidebar';
@@ -82,6 +82,7 @@ export default function HomeScreen() {
       left={
         <Sidebar
           active="home"
+          onDestination={(d) => openDestination(d)}
           projects={list.map((p) => ({ id: p.id, name: p.name, meta: projectMeta(p.progress) }))}
           onOpenProject={(id) => void open(id)}
           onNewProject={() => setCreating(true)}

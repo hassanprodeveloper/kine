@@ -48,4 +48,12 @@ describe('S6 live seeds', () => {
     expect(isS6Name('canvas-app-view')).toBe(false);
     expect(Object.keys(S6_FIXTURES).every(isS6Name)).toBe(true);
   });
+
+  it('providers-empty: no saved key, yet the status-bar rows and running count the reference draws (A-62)', () => {
+    const seed = S6_SEEDS['providers-empty']!;
+    expect(seed.app.providers).toEqual([]);
+    expect(seed.providers.map((r) => r.name)).toEqual(['BytePlus', 'Kling', 'MiniMax', 'Higgsfield']);
+    expect(seed.providers.find((r) => r.name === 'Kling')?.state).toBe('paused');
+    expect(seed.running).toBe(2);
+  });
 });

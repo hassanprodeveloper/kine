@@ -9,6 +9,9 @@ export const S6_FIXTURES: Record<string, () => Promise<{ default: ComponentType 
   'setup-a4-storage': () => import('./setup-a4-storage'),
   'setup-a5-ready': () => import('./setup-a5-ready'),
   'setup-spec': () => import('./setup-spec'),
+  'providers-list': () => import('./providers-list'),
+  'providers-empty': () => import('./providers-empty'),
+  'providers-skills-spec': () => import('./providers-skills-spec'),
 };
 
 /** True for the `?fixture=` names `FixtureRoot` sends to S6LiveFixture on a live run (S6 rule 5). */

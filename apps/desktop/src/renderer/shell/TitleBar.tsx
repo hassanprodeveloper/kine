@@ -1,13 +1,13 @@
 // Title bar (app-shell.md, TitleTab.md; markup from reference/home-a-history.html and canvas-app-view.html).
 import type { KeyboardEvent, ReactNode } from 'react';
 import mark from '../assets/brand/kine-icon.svg';
-import { Icon } from './icons';
+import { Icon, type IconKey } from './icons';
 
 export interface TabSpec {
   id: string;
   label: string;
-  /** Home is first and has no close control (G6); every project tab is closable. */
-  kind: 'home' | 'project';
+  /** Home, Providers and Skills are destination tabs: first (G6), never closable, labelled with the destination (rule 7); every project tab is closable. */
+  kind: 'home' | 'project' | 'providers' | 'skills';
 }
 
 export interface TitleBarProps {
@@ -20,6 +20,8 @@ export interface TitleBarProps {
   /** Right end of the bar (canvas-app-view.html: Share). */
   right?: ReactNode;
 }
+
+const TAB_ICON: Record<TabSpec['kind'], IconKey> = { home: 'home', project: 'film', providers: 'key', skills: 'skills' };
 
 const activate = (e: KeyboardEvent, fn: () => void): void => {
   if (e.key === 'Enter' || e.key === ' ') {
@@ -86,7 +88,7 @@ export function TitleBar({ cellWidth, tabs, activeId, onSelect, onClose, right }
               onClick={() => onSelect(t.id)}
               onKeyDown={(e) => activate(e, () => onSelect(t.id))}
             >
-              <Icon name={t.kind === 'home' ? 'home' : 'film'} size={14} />
+              <Icon name={TAB_ICON[t.kind]} size={14} />
               <span className="k-tab__label">{t.label}</span>
               {t.kind === 'project' ? (
                 <Icon

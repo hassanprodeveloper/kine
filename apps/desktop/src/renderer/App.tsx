@@ -3,6 +3,8 @@ import { useKine } from './store';
 
 const OnboardingScreen = lazy(() => import('./onboarding/OnboardingScreen'));
 const HomeScreen = lazy(() => import('./home/HomeScreen'));
+const ProvidersScreen = lazy(() => import('./providers/ProvidersScreen'));
+const SkillsScreen = lazy(() => import('./providers/SkillsRoute'));
 const ProjectScreen = lazy(() => import('./canvas/ProjectScreen'));
 // Compile-time test flag (Q-1-26, Q-1-81): true only for KINE_TEST_MODE=1 builds; release builds drop the chunk.
 declare const __KINE_TEST_MODE__: boolean;
@@ -29,7 +31,17 @@ export function App() {
   }
   return (
     <Suspense fallback={null}>
-      {screen === 'onboarding' ? <OnboardingScreen /> : screen === 'project' ? <ProjectScreen /> : <HomeScreen />}
+      {screen === 'onboarding' ? (
+        <OnboardingScreen />
+      ) : screen === 'project' ? (
+        <ProjectScreen />
+      ) : screen === 'providers' ? (
+        <ProvidersScreen />
+      ) : screen === 'skills' ? (
+        <SkillsScreen />
+      ) : (
+        <HomeScreen />
+      )}
     </Suspense>
   );
 }

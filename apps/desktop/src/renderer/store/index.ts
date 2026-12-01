@@ -42,6 +42,11 @@ export function closeProject(store: StoreApi<KineState> = kineStore): void {
   store.setState((s) => ({ ui: { ...s.ui, screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null, sceneEditDraft: null } }));
 }
 
+/** Sidebar destinations (G6): Home, Providers and Skills replace the current screen; an open project stays registered, its tab is not kept (DL-65, A-62). */
+export function openDestination(destination: 'home' | 'providers' | 'skills', store: StoreApi<KineState> = kineStore): void {
+  store.setState((s) => ({ ui: { ...s.ui, screen: destination, projectId: null, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null, sceneEditDraft: null } }));
+}
+
 /** Skip for now (O3): opens Home without completing setup (`onboarding.completedAt` stays null); the flag lasts for the session. */
 export function skipSetup(store: StoreApi<KineState> = kineStore): void {
   store.setState((s) => ({ ui: { ...s.ui, setupSkipped: true, screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null, sceneEditDraft: null } }));

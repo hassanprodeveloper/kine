@@ -45,6 +45,8 @@ export interface S6Seed {
   llmDetect: BackendStatus;
   /** The `storage.freeSpace` answer. */
   freeSpace: { freeBytes: number; totalBytes: number; writable: boolean };
+  /** The `tracker.activity` answer's running count (the status bar's "<n> generations running"); absent = 0. */
+  running?: number;
   /** The setup step the screen opens at (S6LiveFixture); absent for the Providers and Skills pages. */
   setupStep?: SetupStepName;
   /** Key drafts the setup opens with (the reference's typed-in fields). */
@@ -111,6 +113,14 @@ const LIST_ROWS: SeedProviderRow[] = [
   row({ id: 'minimax', name: 'MiniMax', state: 'rejected', reason: 'auth_invalid' }),
   row({ id: 'higgsfield', name: 'Higgsfield' }),
 ];
+// providers-empty.html: no key is saved (the page is empty), yet the reference's status bar draws BytePlus working and Kling paused
+// (A-62), so those two rows answer `provider.list` as drawn; "Available" names all four.
+const EMPTY_ROWS: SeedProviderRow[] = [
+  row({ id: 'byteplus', name: 'BytePlus', state: 'connected', last4: 'a91f', testedAt: T }),
+  row({ id: 'kling', name: 'Kling', state: 'paused', reason: 'quota_exhausted', waitingJobs: 3 }),
+  row({ id: 'minimax', name: 'MiniMax' }),
+  row({ id: 'higgsfield', name: 'Higgsfield' }),
+];
 // setup-a3-providers.html: BytePlus key works (ends in a91f), Kling no key, MiniMax rejected (key ends in 3c07).
 const SETUP_ROWS: SeedProviderRow[] = [
   row({ id: 'byteplus', name: 'BytePlus', modelSummary: 'Seedance video, Seedream image', state: 'connected', last4: 'a91f', testedAt: T }),
@@ -149,7 +159,8 @@ const setup = (step: SetupStepName, signedIn: boolean): S6Seed => ({
   freeSpace: FREE,
   setupStep: step,
 });
-const page = (providers: SeedProviderRow[], skills: SeedSkillRow[], keys: KeyRow[]): S6Seed => ({
+const page = (providers: SeedProviderRow[], skills: SeedSkillRow[], keys: KeyRow[], running = 2): S6Seed => ({
+  running,
   app: app(true, keys, true),
   providers,
   skills,
@@ -165,7 +176,7 @@ export const S6_SEEDS: Record<string, S6Seed> = {
   'setup-a4-storage': setup('storage', true),
   'setup-a5-ready': setup('done', true),
   'providers-list': page(LIST_ROWS, [], [BYTEPLUS_KEY]),
-  'providers-empty': page([], [], []),
+  'providers-empty': page(EMPTY_ROWS, [], []),
   'providers-add-dialog': page([], [], []),
   'skills-list-editor': page([], SKILLS, [BYTEPLUS_KEY]),
 };

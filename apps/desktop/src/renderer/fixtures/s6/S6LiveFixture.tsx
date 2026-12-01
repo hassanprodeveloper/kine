@@ -2,12 +2,13 @@
 // answers from the S6 seed. Dev and test builds only (FixtureRoot is gated in App.tsx; this module is reached only through its lazy branch).
 import { createKineClient } from '@kine/schema/client';
 import { lazy, Suspense, useLayoutEffect, useState } from 'react';
-import { kineStore, loadAppSnapshot } from '../../store';
+import { kineStore, loadAppSnapshot, openDestination } from '../../store';
 import { S6_SEEDS, s6FixtureNames, type S6Seed, type SetupStepName } from './seed';
 import { createS6StubPort } from './stub';
 import type { StubPort } from '../live/stub-client';
 
 const OnboardingScreen = lazy(() => import('../../onboarding/OnboardingScreen'));
+const ProvidersScreen = lazy(() => import('../../providers/ProvidersScreen'));
 
 /** What the setup opens with, from the screen name (S6 rule 5); the app never passes these. */
 export interface SetupOpening {
@@ -34,6 +35,7 @@ async function install(name: string): Promise<boolean> {
   // Behavior specs read the recorded commands here.
   w.__kineFixtureCommands = port.commands;
   await loadAppSnapshot(createKineClient(port), kineStore);
+  if (name.startsWith('providers-')) openDestination('providers');
   return true;
 }
 
@@ -59,7 +61,14 @@ export default function S6LiveFixture({ name }: { name: string }) {
     );
   }
   const opening = setupOpeningFor(name);
-  // The Providers and Skills pages are mounted here by the rows that build them (S6-T13 onward).
+  // The Skills page is mounted here by S6-T15; the add-dialog by S6-T14.
+  if (name === 'providers-list' || name === 'providers-empty') {
+    return (
+      <Suspense fallback={null}>
+        <ProvidersScreen />
+      </Suspense>
+    );
+  }
   if (opening === null) return null;
   return (
     <Suspense fallback={null}>
