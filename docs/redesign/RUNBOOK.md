@@ -1,69 +1,64 @@
-# Redesign runbook (parent)
+# Redesign runbook
 
-How the redesign runs since 2026-12-01 (DL-65). It replaces PROMPT-2 §5 and the live-screen part of §6. PROMPT-2 §0 (the parent does not build), §6 design rules and §7 stop cases still apply. Why: `docs/process/workflow-review-2026-12.md`.
+How the redesign runs since 2026-12-01 (DL-65, DL-66). **A script orchestrates; models only build, review and verify.** PROMPT-2 §6 design rules and §7 stop cases still apply. Why: `docs/process/workflow-review-2026-12.md` (§7 has the measurements behind DL-66).
 
-## Starting a session
+## Run rows (the owner, in a plain terminal)
 
-A parent session covers **one slice** at most. Start a new session (`/clear`) at each slice boundary and after any long pause, with: *"Continue the redesign per docs/redesign/RUNBOOK.md."* Then read only:
-1. this file;
-2. `LEDGER.md` (status table only);
-3. `tasks/S<n>.md` (the current slice's notes) and the cards of the next chain.
+```
+bash scripts/redesign-run.sh S4-T01 S4-T02 S4-T03     # in card order
+```
 
-Do not read `PLAN.final.md` in full, application source, verification reports of finished tasks, or anything in `docs/archive/` (reads are denied there).
+For each card, `scripts/redesign-run.sh`:
+1. cuts a worktree `.worktrees/<ID>` from `feature/app-design-system-update`;
+2. runs a headless `kine-builder` (Sonnet, fresh ~20k-token context, no MCP servers, at most 80 turns) that builds the card and commits;
+3. runs `scripts/task-gate.sh` itself (the exit code is the result);
+4. runs a headless `kine-reviewer` (Sonnet, diff vs card) that writes `docs/redesign/verification/<ID>.md`;
+5. on PASS: rebases if needed, fast-forwards the feature branch, updates the `LEDGER.md` row, removes the worktree;
+6. on a gate or review FAIL: resumes **the same builder session** with the failure, up to 3 attempts, then stops with the row marked blocked.
+
+Every call's tokens go to `out/run/usage.tsv`; each merged row prints its own total.
+
+**When it stops:**
+- *NEEDS_CONTEXT / BLOCKED from the builder:* read the printed questions, then `bash scripts/redesign-run.sh --answer <ID> "<answers>"`. If an answer is a ruling, also append it to `DECISIONS.md`.
+- *Blocked after 3 attempts:* the worktree stays at `.worktrees/<ID>`. Open a short interactive session for that one row only (see below), or change the card.
+- *Rebase conflict or gate red after rebase:* fix in the worktree, then rerun the row.
+
+Run one row at a time (the gate owns the fixtures port and the build). Rows of different slices never mix in one command.
+
+## Close a slice
+
+```
+bash scripts/redesign-run.sh --close S4
+```
+
+It runs the docs sync (`kine-builder` with `H/agents/docs-sync.md`), then the Opus `kine-verifier` over the slice, and merges the report. Then the owner:
+1. signs off the live screenshots and the slice's new `A-xx` rows listed in `verification/S<n>.md`;
+2. puts the slice totals from `out/run/usage.tsv` into the LEDGER token table;
+3. logs the slice to Traject.
 
 ## Order
 
-1. In flight: **S2-T14** (built `82b2bc4`, run the gate and review), **S2-T15** (rebuild from the card; discard worktree `agent-a7d9595410c4857f0`), **S6-T10** (attempt 3 built, run the gate and review).
-2. S2 rest: S2-T17 → S2-T18 → S2-T20, then the S2 slice close.
-3. S3 rest: S3-T02, T03, T04, T08, T09, T10 (docs only). Then the S3 slice close.
-4. S4 in card order (S4-T21 stays blocked on Q3).
-5. S5, then S6 (rows not yet started), then S7.
+S4 in card order (S4-T21 stays blocked on Q3), then S5, then the S6 rows not yet built, then S7. S5-T16…T20 need their provider facts researched first (`kine-external-facts`).
 
-## Chains
+## Interactive sessions (only for rulings and stuck rows)
 
-Group consecutive dependent cards into a **chain** of up to 4 rows that touch the same area (for example S2-T17 → T18). One builder session builds a chain, one commit per row, in its own worktree:
+Use an interactive Claude session only to answer a question, rule on a plan gap, or unstick one row. Keep it short:
+- start it fresh (`/clear` or a new terminal) and give it the one thing to decide, with file paths;
+- run `/autocompact 150k` at the start, so a long session compacts early instead of re-sending 400k+ tokens on every call;
+- the project default model is Sonnet; switch to Opus with `/model` only for a hard ruling;
+- end it when the decision is written down (`DECISIONS.md`, the card, or `UNSPECIFIED.md`).
 
-```
-git worktree add .worktrees/<chain-id> -b task/<chain-id> feature/app-design-system-update
-```
-
-Run two chains in parallel only when their cards' Files are disjoint and neither touches schema or migrations.
-
-### Builder dispatch (`subagent_type: kine-builder`)
-
-> Build <IDs> in order, one commit each, in worktree `<path>`. Cards: `docs/redesign/tasks/<ID>.md`. Gate command per row: `bash scripts/task-gate.sh <ID> --static <screens> --live <screens>` (screens: <from the card>). Report per row in at most 100 words: commit, gate summary lines, `A-xx` rows added, anything not covered.
-
-Pass paths, never pasted content. The screens are those the card's acceptance names. Static diffs are gated; live-seeded diffs are recorded.
-
-### Per row, after the builder reports
-
-1. **Gate:** run `bash scripts/task-gate.sh <ID> …` in the builder's worktree yourself. The exit code is the result; do not read logs unless it fails.
-2. **Review** (`subagent_type: kine-reviewer`, Sonnet): *"Review `<ID>`: card `docs/redesign/tasks/<ID>.md`, diff `git diff <base>..<commit>` in `<worktree>`, gate `out/gate/<ID>/summary.txt`. Write `docs/redesign/verification/<ID>.md`. Reply in at most 60 words: PASS or FAIL plus the fix list."* For a data-model, IPC, migration or security row, add "full tier".
-3. **PASS:** merge in plan order (`git rebase` the task branch onto the feature branch, then `git merge --ff-only`). Update the ledger row.
-4. **FAIL:** send the fix list to the **same** builder (`SendMessage`), then go back to step 1. After 3 attempts, mark the row blocked, record why, and continue with rows that do not depend on it.
-5. Remove the worktree when its chain is merged.
-
-A reviewer finding that is a plan gap, not a builder defect: decide it yourself under DL-65 (nearest pattern, `A-xx`), note it in `DECISIONS.md`, and continue. Write no amendment for measurement mechanics.
-
-## Slice close
-
-1. **Docs sync:** one `kine-builder` with `H/agents/docs-sync.md` for the slice.
-2. **Slice verification** (`subagent_type: kine-verifier`, Opus): `task-gate.sh S<n>` over every screen the slice touched (static gated, live recorded), all behavior specs (`pnpm --filter @kine/desktop behavior`), every card's acceptance, drift against the handoff. Report: `docs/redesign/verification/S<n>.md`.
-3. **Owner sign-off:** put the live screenshots (`out/gate/S<n>/*.live.png`, with their percentages) and the slice's new `A-xx` rows in the slice report, and ask the owner to sign off once.
-4. Measure: `python3 -I scripts/token-report.py --since <slice start date>`. Put the totals in the ledger.
-5. Traject log for the slice; ledger phase row updated; new session for the next slice.
+Never run the redesign from a long-lived orchestrator session. That is what DL-66 replaces: one such session spent 61 M of 109 M input tokens re-sending its own history.
 
 ## Stop and ask the owner only when
 
 - an action would delete or rewrite user data, or needs a force-push or history rewrite;
 - an unspecified item blocks a **whole slice** (not a row);
-- one row fails 3 times and blocks others;
+- a row is blocked after 3 attempts and other rows depend on it;
 - two authorities conflict and the order in `CONVENTIONS.md` does not settle it.
 
-Batch owner questions once per slice. Keep going on unblocked work.
+Everything else is decided under DL-65 (nearest pattern, `A-xx`) and logged in `DECISIONS.md`.
 
-## Parent context rules
+## Owner test rules (still in force)
 
-- Accept short reports only; details live in files.
-- `LEDGER.md` holds status; rulings go to `DECISIONS.md` (append only, never re-read in full).
-- Stage only the files you changed (`git add <paths>`), never `git commit -am`.
+Never launch Electron; no e2e and no app-launching specs. Headless fixture behavior specs are run and gated. A failing core test file that passes alone is a flake (heavy load); rerun the row.

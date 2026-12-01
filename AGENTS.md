@@ -4,7 +4,7 @@ Kine is an open-source Electron desktop AI film studio (script → shots → exp
 
 ## Current work: the redesign
 
-The redesign is the active work. The parent runs it from `docs/redesign/RUNBOOK.md`. A builder's task is one card, `docs/redesign/tasks/<ID>.md`, with the shared rules in `docs/redesign/CONVENTIONS.md`. Read the card, the conventions and the files the card cites; the full plan history lives in `docs/archive/` and stays out of tasks (DL-65).
+The redesign is the active work. `scripts/redesign-run.sh` runs it (`docs/redesign/RUNBOOK.md`, DL-66): a script orchestrates, headless agents build and review one card each. A builder's task is one card, `docs/redesign/tasks/<ID>.md`, with the shared rules in `docs/redesign/CONVENTIONS.md`. Read the card, the conventions and the files the card cites; the full plan history lives in `docs/archive/` and stays out of tasks (DL-65).
 
 ## Sources of truth (higher wins; report a conflict)
 
@@ -19,11 +19,11 @@ Code follows the spec. When the spec is wrong, incomplete or blocks the task, us
 
 ## Agent team
 
-The main session is the **parent** (Opus): it dispatches, answers and merges; builders write the code. Dispatch with an explicit `subagent_type`; the definition in `.claude/agents/` fixes model, tools and skill:
+For the redesign the orchestrator is `scripts/redesign-run.sh`; an interactive session only rules on questions and stuck rows, kept short and fresh (project default model: Sonnet). Builders write the code. Dispatch with an explicit `subagent_type`; the definition in `.claude/agents/` fixes model, tools and skill:
 
 | Agent | Model | Job |
 |---|---|---|
-| `kine-builder` | Sonnet | one task or a chain of tasks, one commit each (skill `kine-task`) |
+| `kine-builder` | Sonnet | one task, one commit (skill `kine-task`, which sets the context budget) |
 | `kine-reviewer` | Sonnet | diff review against the card; writes the verification file; never rebuilds |
 | `kine-verifier` | Opus | once per slice: every gate, every acceptance line, drift |
 | `kine-researcher` | Sonnet | the only web access, for external facts (`kine-external-facts`) |

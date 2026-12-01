@@ -1,5 +1,7 @@
 # Redesign handover (2026-12-01)
 
+> **Superseded in part by DL-66 (later on 2026-12-01).** The redesign no longer runs from a parent session: use `bash scripts/redesign-run.sh <IDs>` (`RUNBOOK.md`). Ignore §3 "How to work" (parent loop, chains, SendMessage) and §6 step 2; §2 progress, §4 owner items and §5 gaps still hold.
+
 For the next parent (orchestrator) session. Read this file, then `RUNBOOK.md`, then the LEDGER status table. Do not re-read the plan history in `docs/archive/` (reads are denied) or finished verification reports.
 
 ## 1. Where things are
