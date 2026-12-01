@@ -12,6 +12,7 @@ import { liveStatusItems } from '../shell/live-status';
 import { Badge, Button, EmptyState } from '../ui';
 import { ScenePanelLive } from '../scenes/ScenePanelLive';
 import { InspectorLive } from './InspectorLive';
+import { OutlineLive } from './OutlineLive';
 import { RootCanvas } from './RootCanvas';
 
 // The detail overlay is lazy-loaded (13 §8); a shot's video card opens it through the store (Q-1-119).
@@ -50,8 +51,8 @@ function Seg({ items, stretch = false }: { items: readonly [string, string]; str
   );
 }
 
-/** The 240 px Outline aside (canvas-app-view.html); the outline tree itself comes in S4. */
-export function OutlineAside() {
+/** The 240 px Outline aside (canvas-app-view.html); `tree` is the live outline (C8), absent in the layout tests. */
+export function OutlineAside({ tree = false }: { tree?: boolean }) {
   return (
     <aside
       aria-label="Outline"
@@ -64,6 +65,7 @@ export function OutlineAside() {
       <div className="k-overline" style={{ padding: '4px 8px 0' }}>
         Pipeline
       </div>
+      {tree ? <OutlineLive /> : null}
     </aside>
   );
 }
@@ -157,7 +159,7 @@ export default function ProjectScreen() {
             </button>
           ),
         }}
-        left={projectId === null ? undefined : <OutlineAside />}
+        left={projectId === null ? undefined : <OutlineAside tree />}
         status={{ items: liveStatusItems({ llm, providers }), right: [] }}
       >
         {/* The content area is a column: an alert row when present, then the canvas and right slot filling the rest. */}

@@ -1,31 +1,28 @@
 import { expect, test } from '@playwright/test';
 
-// C8: clicking an outline row selects it and pans the canvas to that node.
-// Presentational fixture: the pan request is recorded on the canvas as `data-pan-to`, and the node shows selected (C3).
-test('C8 clicking an outline row selects it and asks the canvas to pan to its node', async ({ page }) => {
-  await page.goto('/?fixture=canvas-app-view');
-  const row = (id: string) => page.locator(`[data-outline="${id}"]`);
-  const canvas = page.locator('.k-canvas');
-  await row('script').waitFor();
+// C8 on the live-seeded canvas: clicking an outline row selects its node and pans the canvas to it.
+const viewport = (page: import('@playwright/test').Page): Promise<string> =>
+  page.locator('.react-flow__viewport').evaluate((el) => (el as HTMLElement).style.transform);
 
-  // Reference state: the S02 row is selected, no pan requested yet.
-  await expect(row('s02')).toHaveClass(/k-tree__row--selected/);
-  await expect(row('s02')).toHaveAttribute('aria-selected', 'true');
-  await expect(canvas).not.toHaveAttribute('data-pan-to');
+test('C8 clicking an outline row selects its node and pans the canvas to it', async ({ page }) => {
+  await page.goto('/?fixture=canvas-app-view&source=live');
+  const tree = page.locator('.k-tree');
+  await expect(tree.locator('.k-tree__label', { hasText: /^Script$/ })).toBeVisible();
+  const labels = await tree.locator('.k-tree__label').allTextContents();
+  for (const l of ['Idea', 'Script', 'Scenes', 'Film', 'Video editor']) expect(labels).toContain(l);
+  expect(labels.some((l) => l.startsWith('Sheets · '))).toBe(true);
+  expect(labels.some((l) => /^S\d\d /.test(l))).toBe(true);
 
-  await row('script').click();
-  await expect(row('script')).toHaveClass(/k-tree__row--selected/);
-  await expect(row('script')).toHaveAttribute('aria-selected', 'true');
-  await expect(row('s02')).not.toHaveClass(/k-tree__row--selected/);
-  await expect(page.locator('.k-tree__row--selected')).toHaveCount(1);
-  await expect(canvas).toHaveAttribute('data-pan-to', 'script');
-  await expect(page.locator('[data-node="script"]')).toHaveClass(/k-node--selected/);
+  const before = await viewport(page);
+  await tree.locator('.k-tree__row', { hasText: /^Film$/ }).click();
+  await expect(tree.locator('.k-tree__row--selected')).toHaveCount(1);
+  await expect(tree.locator('.k-tree__row--selected')).toHaveText('Film');
+  await expect(page.locator('.react-flow__node.selected .k-node--film')).toHaveCount(1);
+  expect(await viewport(page)).not.toBe(before);
 
   // Keyboard activation does the same.
-  await row('film').focus();
+  await tree.locator('.k-tree__row', { hasText: /^Script$/ }).focus();
   await page.keyboard.press('Enter');
-  await expect(row('film')).toHaveClass(/k-tree__row--selected/);
-  await expect(canvas).toHaveAttribute('data-pan-to', 'film');
-  await expect(page.locator('[data-node="film"]')).toHaveClass(/k-node--selected/);
-  await expect(page.locator('[data-node="script"]')).not.toHaveClass(/k-node--selected/);
+  await expect(tree.locator('.k-tree__row--selected')).toHaveText('Script');
+  await expect(page.locator('.react-flow__node.selected .k-node--script')).toHaveCount(1);
 });
