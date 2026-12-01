@@ -3,6 +3,7 @@
 #
 #   bash scripts/redesign-run.sh <ID>...              build, gate, review and merge each card in order
 #   bash scripts/redesign-run.sh --answer <ID> "<text>"   resume a builder that stopped with NEEDS_CONTEXT, then continue that row
+#   bash scripts/redesign-run.sh --finish <ID>        merge a reviewed row that stopped at rebase/merge (resolve the conflict first)
 #   bash scripts/redesign-run.sh --close S<n>         docs sync + Opus slice verification for slice S<n>
 #   bash scripts/redesign-run.sh --dry-run <ID>...    print what would run (screens, prompts), run nothing
 #
@@ -100,6 +101,7 @@ row() { # <id> [answer]
   [ -f "$root/docs/redesign/tasks/$id.md" ] || die "no card docs/redesign/tasks/$id.md"
   screens=$(screens_for "$id")
   if [ $dry = 1 ]; then say "$id: gate args:${screens:- (none)}"; build_prompt "$id" "$screens"; return; fi
+  if [ "$answer" != __finish__ ]; then
   if [ -z "$answer" ]; then
     [ -d "$wt" ] && die "$id: worktree $wt exists (finish it with --answer, or remove it)"
     git -C "$root" worktree add -q "$wt" -b "task/$id" "$BR" || die "$id: worktree"
@@ -142,6 +144,12 @@ Fix it with a new commit, re-run the gate, reply in at most 60 words."
       "The review failed. Fix list: docs/redesign/verification/$id.attempt$((attempt - 1)).md (end of file). Fix with a new commit, re-run the gate, reply in at most 60 words."
   done
   git -C "$wt" add docs/redesign/verification/"$id"*.md && git -C "$wt" commit -q -m "docs(redesign): record $id review" || die "$id: review commit"
+  else # --finish: the row passed review but stopped at merge (e.g. a rebase conflict you resolved in the worktree)
+    [ -d "$wt" ] || die "$id: no worktree $wt"; base=$(cat "$dir/base")
+    grep -q 'RESULT: PASS' "$wt/docs/redesign/verification/$id.md" 2>/dev/null || die "$id: no PASS review to finish"
+    [ -n "$(git -C "$wt" status --porcelain)" ] && die "$id: worktree not clean (finish the rebase first)"
+    attempt=$(( $(ls "$wt"/docs/redesign/verification/"$id".attempt*.md 2>/dev/null | wc -l) + 1 ))
+  fi
   # merge in order; re-gate only if the branch moved under us
   if ! git -C "$wt" merge-base --is-ancestor "$BR" "$base"; then
     git -C "$wt" rebase -q "$BR" || die "$id: rebase conflict in $wt"
@@ -178,6 +186,7 @@ close() { # S<n>
 case "$1" in
   --close) close "$2" ;;
   --answer) row "$2" "$3" ;;
+  --finish) row "$2" __finish__ ;;
   --dry-run) dry=1; shift; for id in "$@"; do row "$id"; done ;;
   *) for id in "$@"; do row "$id"; done ;;
 esac
