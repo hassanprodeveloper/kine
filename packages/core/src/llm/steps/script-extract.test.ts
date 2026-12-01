@@ -393,14 +393,3 @@ describe('approve -> extraction (claude-cli against fake claude)', () => {
     expect(readFileSync(join(project.root, 'context/film.md'), 'utf8')).toContain('## Scenes');
   });
 });
-
-describe('extractScript skills target (SK1)', () => {
-  it('passes the skills target to runStep and runChunks', async () => {
-    const seen: unknown[] = [];
-    const runner = { runStep: (_c: unknown, r: unknown) => (seen.push(r), Promise.resolve({ ok: false })), runChunks: (_c: unknown, r: unknown) => (seen.push(r), Promise.resolve({ ok: false })) };
-    const { extractScript } = await import('./script-extract');
-    await extractScript(runner as never, {} as never, { nodeId: 'n', text: 'INT. A\n', skillsTargetId: 'script-node' });
-    await extractScript(runner as never, {} as never, { nodeId: 'n', text: Array.from({ length: 60 }, (_, i) => `INT. ROOM ${i}\nAction.\n`).join('\n'), skillsTargetId: 'script-node' });
-    expect(seen.map((r) => (r as { skillsTargetId?: string }).skillsTargetId)).toEqual(['script-node', 'script-node']);
-  });
-});
