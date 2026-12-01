@@ -11,12 +11,13 @@ export const SheetGeneratePayloadSchema = z.strictObject({
 });
 export const SheetGenerateResultSchema = z.strictObject({ cardId: UlidSchema, takeIds: z.array(UlidSchema) });
 
-/** `sheet.upload`: the engine asks the host for a file; closing the dialog answers `{cancelled: true}`. */
-export const SheetUploadPayloadSchema = z.strictObject({ lookId: UlidSchema });
-export const SheetUploadResultSchema = z.union([
-  z.strictObject({ cardId: UlidSchema, takeId: UlidSchema }),
-  z.strictObject({ cancelled: z.literal(true) }),
-]);
+/** `sheet.upload` (S4-T02, A-31): a new named variant from one picked PNG/JPG; the file path comes from `sheet.probeUpload`. */
+export const SheetUploadPayloadSchema = z.strictObject({
+  subjectId: UlidSchema,
+  name: z.string().trim().min(1),
+  path: z.string().min(1),
+});
+export const SheetUploadResultSchema = z.strictObject({ lookId: UlidSchema, cardId: UlidSchema, takeId: UlidSchema });
 
 declare module "./map" {
   interface CommandMap {

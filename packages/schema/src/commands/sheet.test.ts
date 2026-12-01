@@ -13,12 +13,19 @@ describe("sheet commands and query (03 §3-4, Q-2-22)", () => {
     expect(c.payload.safeParse({ prompt: "p" }).success).toBe(false);
     expect(c.result.safeParse({ cardId: ULID, takeIds: [ULID2] }).success).toBe(true);
   });
-  it("sheet.upload returns a take or {cancelled:true}", () => {
+  it("sheet.upload names a new variant from a path", () => {
     const c = commandSchemas["sheet.upload"]!;
-    expect(c.payload.safeParse({ lookId: ULID }).success).toBe(true);
-    expect(c.result.safeParse({ cardId: ULID, takeId: ULID2 }).success).toBe(true);
-    expect(c.result.safeParse({ cancelled: true }).success).toBe(true);
-    expect(c.result.safeParse({ cancelled: false }).success).toBe(false);
+    expect(c.payload.safeParse({ subjectId: ULID, name: "Suit", path: "/a/b.png" }).success).toBe(true);
+    expect(c.payload.safeParse({ subjectId: ULID, name: "  ", path: "/a/b.png" }).success).toBe(false);
+    expect(c.payload.safeParse({ lookId: ULID }).success).toBe(false);
+    expect(c.result.safeParse({ lookId: ULID, cardId: ULID, takeId: ULID2 }).success).toBe(true);
+  });
+  it("sheet.probeUpload takes an optional path", () => {
+    const q = querySchemas["sheet.probeUpload"]!;
+    expect(q.payload.safeParse({}).success).toBe(true);
+    expect(q.payload.safeParse({ path: "/a.png" }).success).toBe(true);
+    expect(q.result.safeParse({ path: null, width: null, height: null, ok: false }).success).toBe(true);
+    expect(q.result.safeParse({ path: "/a.png", width: 2048, height: 1024, ok: true }).success).toBe(true);
   });
   it("sheet.promptPreview", () => {
     const q = querySchemas["sheet.promptPreview"]!;

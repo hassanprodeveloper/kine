@@ -4,8 +4,8 @@
 // Design (canvas-nodes.md "Sheets", reference/canvas-full-pipeline.html, canvas-node-spec.html): one `k-well` image for the
 // selected look, the looks as `k-mini` chips (switching a chip switches the image), the dashed add chip with its menu
 // (AddVariantMenu), then the `k-node__line` notes. A node with no sheet draws both choices in place of the image (W13).
-// Until S4 the two choices run today's flows: `sheet.upload` and `SheetGenerateDialog`; a new variant is created first with a
-// default name (A-30). Rows of the other looks stay mounted, hidden, so each keeps its own selector and dialogs.
+// Upload opens UploadSheetPanel (W12, S4-T02: `sheet.upload` makes the named variant); Generate with AI still creates a variant
+// first with a default name (A-30) and opens `SheetGenerateDialog` until S4-T03. Rows of the other looks stay mounted, hidden, so each keeps its own selector and dialogs.
 import { Fragment, memo, useMemo, useState, type ReactNode } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { GenerationCard } from '../cards/GenerationCard';
@@ -18,6 +18,7 @@ import { AddVariantMenu } from './AddVariantMenu';
 import { IdentityBadge } from './IdentityBadge';
 import { LockDialog, REAL_PERSON_NOTICE, showRegisterToggle } from './LockDialog';
 import { SheetGenerateDialog } from './SheetGenerateDialog';
+import { UploadSheetPanel } from './UploadSheetPanel';
 import { lookIdsKey, readyTakes, registrationAvailable, selectLookView, sheetCardState, type TakeOption } from './select';
 
 /** The list and the shown row add no box of their own: their children sit directly in the `k-node__body` column and take its gap. */
@@ -66,12 +67,16 @@ export interface LookRowProps {
   selected?: boolean;
   /** The chip row, drawn between the actions and the notes of the selected row. */
   chips?: ReactNode;
+  /** Opens the Upload sheet panel (W12); the list owns it because Upload names a new variant. */
+  onUpload?(): void;
 }
+
+const noop = (): void => undefined;
 
 /** The `look.lock` payload the Unlock button sends (03 §3). */
 export const unlockPayload = (lookId: string) => ({ action: 'unlock' as const, lookId });
 
-export const LookRow = memo(function LookRow({ projectId, lookId, kind, selected = true, chips }: LookRowProps) {
+export const LookRow = memo(function LookRow({ projectId, lookId, kind, selected = true, chips, onUpload }: LookRowProps) {
   const v = useKine(useShallow((s) => selectLookView(s, lookId)));
   const cardState = useKine((s) => sheetCardState(s, lookId));
   const access = useKine(registrationAvailable);
@@ -93,7 +98,6 @@ export const LookRow = memo(function LookRow({ projectId, lookId, kind, selected
       .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
       .finally(() => setBusy(false));
   };
-  const upload = (): void => run(() => getKine().command('sheet.upload', { lookId }, stream));
   const unlock = (): void => run(() => getKine().command('look.lock', unlockPayload(lookId), stream));
   const register = (): void => run(() => getKine().command('look.registerIdentity', { lookId }, stream));
   const openLock = (): void => {
@@ -105,7 +109,7 @@ export const LookRow = memo(function LookRow({ projectId, lookId, kind, selected
     <div style={selected ? CONTENTS : undefined} hidden={!selected} data-testid="look-row" data-look-id={lookId} data-locked={locked ? 'true' : 'false'}>
       {noSheet ? (
         <>
-          <NoSheet busy={busy || locked} onUpload={upload} onGenerate={() => setDialog('generate')} />
+          <NoSheet busy={busy || locked} onUpload={onUpload ?? noop} onGenerate={() => setDialog('generate')} />
           {v.cardId !== '' ? (
             <div hidden>
               <GenerationCard cardId={v.cardId} />
@@ -239,6 +243,7 @@ export function LookList({ projectId, subjectId, kind, selected, onSelect }: Loo
   const [error, setError] = useState<string | null>(null);
   const [own, setOwn] = useState('');
   const [generateFor, setGenerateFor] = useState('');
+  const [uploading, setUploading] = useState(false);
   const pick = onSelect ?? setOwn;
   const stream = `project:${projectId}` as const;
   /** Creates the variant first (the node and its card exist before any work, node-first), then runs the chosen path on it. */
@@ -255,7 +260,8 @@ export function LookList({ projectId, subjectId, kind, selected, onSelect }: Loo
       .finally(() => setBusy(false));
   };
   const addGenerate = (): void => addThen((lookId) => setGenerateFor(lookId));
-  const addUpload = (): void => addThen((lookId) => getKine().command('sheet.upload', { lookId }, stream));
+  /** Upload names the variant in its panel, so nothing is created until Add (the panel's command makes the look). */
+  const addUpload = (): void => setUploading(true);
   return (
     <>
       <LookListView
@@ -266,9 +272,12 @@ export function LookList({ projectId, subjectId, kind, selected, onSelect }: Loo
         error={error}
         onAddGenerate={addGenerate}
         onAddUpload={addUpload}
-        renderRow={(id, isShown, chips) => <LookRow projectId={projectId} lookId={id} kind={kind} selected={isShown} chips={chips} />}
+        renderRow={(id, isShown, chips) => <LookRow projectId={projectId} lookId={id} kind={kind} selected={isShown} chips={chips} onUpload={addUpload} />}
         renderChip={(id, isShown) => <LookChip lookId={id} selected={isShown} onSelect={pick} />}
       />
+      {uploading ? (
+        <UploadSheetPanel projectId={projectId} subjectId={subjectId} defaultName={defaultLookName(kind, lookIds.length)} onAdded={pick} onClose={() => setUploading(false)} />
+      ) : null}
       {generateFor !== '' ? <SheetGenerateDialog projectId={projectId} lookId={generateFor} onClose={() => setGenerateFor('')} /> : null}
     </>
   );

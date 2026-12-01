@@ -21,6 +21,8 @@ export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): un
   if (type === 'project.snapshot') return seed.snapshot;
   if (type === 'script.versions') return seed.scriptVersions;
   if (type === 'scene.detail') return seed.sceneDetails?.[(payload as { sceneId?: string } | undefined)?.sceneId ?? ''];
+  // The engine opens the host file dialog here; the fixture "picks" one sheet (S4-T02).
+  if (type === 'sheet.probeUpload') return { path: '/fixture/ali_suit_sheet.png', width: 2048, height: 1024, ok: true };
   return undefined;
 }
 

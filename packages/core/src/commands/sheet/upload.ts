@@ -1,36 +1,63 @@
-// sheet.upload (Task 2.07; PRD "Upload", 10 §6, Q-2-51, Q-2-52, Q-2-65): the engine asks the host for an image file,
-// re-checks the extension and the content, copies the bytes into `sheets/...` (`.part` -> fsync -> rename, no symlink
-// followed on the way in) and adds a ready imported take: no attempt, no job. The picked path never leaves this function.
+// sheet.upload (Task 2.07, S4-T02; PRD "Upload", 10 §6, Q-2-51, A-31): a new named variant from one picked PNG or JPG.
+// The path comes from `sheet.probeUpload` (host dialog); this re-checks the extension and the content (magic bytes; webp
+// and renamed non-images are refused), copies the bytes into `sheets/...` (`.part` -> fsync -> rename, no symlink
+// followed on the way in) and, in one transaction, adds the look, its sheet card and a ready imported take: no attempt,
+// no job. The picked path never leaves this function.
 import { createHash, randomBytes } from 'node:crypto';
 import { closeSync, constants, fsyncSync, mkdirSync, openSync, readSync, renameSync, rmSync, fstatSync, writeSync } from 'node:fs';
 import { extname, isAbsolute } from 'node:path';
 import { SheetUploadPayloadSchema, SheetUploadResultSchema, type SubjectKind } from '@kine/schema';
 import { ulid } from 'ulid';
-import { lockedSheetMessage } from '../../domain/lock';
-import { lookUse } from '../../domain/subjects';
+import { createLook } from '../../domain/subjects';
 import { KineErrorException, kineError } from '../../errors';
 import type { ProbeInfo } from '../../storage/download';
 import { resolveInside } from '../../storage/paths';
-import { ensureSheetFolder, nextSheetVersion, sheetFolderRel, sheetRelPath } from '../../storage/sheet-path';
+import { ensureSheetFolder, sheetFolderRel, sheetRelPath } from '../../storage/sheet-path';
 import { defineCommand } from '../define';
-import type { ProjectTx } from '../../project/hooks';
 import { openUnlockedProject } from '../script/paste';
 
-/** 10 §6: `.png`, `.jpg`, `.webp`; `jpeg` is the same format as `jpg` and is stored as `jpg` (Q-2-14). */
-export const UPLOAD_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp'] as const;
-const FILTERS = [{ name: 'Images', extensions: [...UPLOAD_EXTENSIONS] }];
+/** S4-T02 (W12): PNG or JPG only; `jpeg` is the same format as `jpg` and is stored as `jpg` (Q-2-14). */
+export const UPLOAD_EXTENSIONS = ['png', 'jpg', 'jpeg'] as const;
+export const UPLOAD_FILTERS = [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg'] }];
+/** G9: the reason, then the next step. */
+export const UPLOAD_FORMAT_MESSAGE = 'Only PNG and JPG images can be added as a sheet. Pick a PNG or JPG file.';
 /** Kine safety bound on one imported sheet (not a provider fact); same size class as the sync image bound (Q-2-73). */
 export const MAX_SHEET_UPLOAD_BYTES = 64 * 1024 * 1024;
 const CHUNK = 1 << 20;
 
-type Format = 'png' | 'jpg' | 'webp';
-const MIME: Record<Format, string> = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
+export type UploadFormat = 'png' | 'jpg';
+const MIME: Record<UploadFormat, string> = { png: 'image/png', jpg: 'image/jpeg' };
 
 /** The format the first bytes announce, or undefined. A cheap decode check; the real probe (ffprobe) runs after it. */
-function sniff(head: Buffer): Format | undefined {
+export function sniff(head: Buffer): UploadFormat | undefined {
   if (head.length >= 8 && head.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png';
   if (head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return 'jpg';
-  if (head.length >= 12 && head.toString('latin1', 0, 4) === 'RIFF' && head.toString('latin1', 8, 12) === 'WEBP') return 'webp';
+  return undefined;
+}
+
+/** Pixel size read from the header (PNG IHDR; JPEG SOF marker), or undefined when the head does not carry it. */
+export function headerSize(head: Buffer, format: UploadFormat): { width: number; height: number } | undefined {
+  if (format === 'png') {
+    if (head.length < 24) return undefined;
+    const width = head.readUInt32BE(16);
+    const height = head.readUInt32BE(20);
+    return width > 0 && height > 0 ? { width, height } : undefined;
+  }
+  let i = 2;
+  while (i + 9 < head.length) {
+    if (head[i] !== 0xff) return undefined;
+    const marker = head[i + 1]!;
+    if (marker === 0xff) {
+      i += 1;
+      continue;
+    }
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      const height = head.readUInt16BE(i + 5);
+      const width = head.readUInt16BE(i + 7);
+      return width > 0 && height > 0 ? { width, height } : undefined;
+    }
+    i += 2 + head.readUInt16BE(i + 2);
+  }
   return undefined;
 }
 
@@ -46,44 +73,22 @@ function fsyncDir(dir: string): void {
   }
 }
 
-interface LookRow {
-  look_slug: string;
-  subject_slug: string;
-  kind: SubjectKind;
-  locked: string | null;
-}
-
 export const command = defineCommand({
   type: 'sheet.upload',
   payload: SheetUploadPayloadSchema,
   result: SheetUploadResultSchema,
   stream: 'project',
-  async handle(ctx, { lookId }) {
+  async handle(ctx, { subjectId, name, path: picked }) {
     const open = openUnlockedProject(ctx);
     const bad = (message: string) => kineError('invalid_request', message, { at: ctx.now });
-    const lockedError = (message: string) => kineError('locked', message, { at: ctx.now });
-    const readLook = (tx: ProjectTx): LookRow => {
-      const row = tx.sqlite
-        .prepare(
-          'SELECT l.slug AS look_slug, s.slug AS subject_slug, s.kind AS kind, l.locked_sheet_asset_id AS locked FROM look l JOIN subject s ON s.id = l.subject_id WHERE l.id = ? AND s.deleted_at IS NULL',
-        )
-        .get(lookId) as LookRow | undefined;
-      if (row === undefined) throw bad(`unknown look ${lookId}`);
-      if (row.locked !== null) throw lockedError(lockedSheetMessage(lookUse(tx, lookId))); // Q-2-19
-      return row;
-    };
-    open.tx((tx) => void readLook(tx));
-
-    // Test builds only (14 §7): the native dialog cannot be driven, so the env var stands in for the pick (Q-2-52).
-    const testPath = ctx.engine.boot.testMode ? process.env['KINE_TEST_SHEET_UPLOAD_PATH'] : undefined;
-    const picked = testPath ? testPath : (await ctx.engine.get('hostRpc').call('dialog.openFile', { filters: FILTERS })).path;
-    if (picked === null) return { cancelled: true as const };
-
-    // Whatever the dialog answered is re-checked here: absolute path, allowed extension, regular file, known header.
+    // Absolute path, allowed extension, regular file, known header (the renderer's path is not trusted).
     if (!isAbsolute(picked)) throw bad('The picked file is not usable');
     const claimed = extname(picked).slice(1).toLowerCase();
-    if (!(UPLOAD_EXTENSIONS as readonly string[]).includes(claimed)) throw bad('Only PNG, JPG and WebP images can be imported');
-    const ext: Format = claimed === 'jpeg' ? 'jpg' : (claimed as Format);
+    if (!(UPLOAD_EXTENSIONS as readonly string[]).includes(claimed)) throw bad(UPLOAD_FORMAT_MESSAGE);
+    const ext: UploadFormat = claimed === 'jpeg' ? 'jpg' : (claimed as UploadFormat);
+    open.tx((tx) => {
+      if (tx.sqlite.prepare('SELECT 1 FROM subject WHERE id = ? AND deleted_at IS NULL').get(subjectId) === undefined) throw bad(`unknown subject ${subjectId}`);
+    });
 
     const tmp = resolveInside(open.root, `tmp/sheet-upload.${randomBytes(6).toString('hex')}.part`);
     let finalAbs: string | undefined;
@@ -91,7 +96,8 @@ export const command = defineCommand({
       mkdirSync(resolveInside(open.root, 'tmp'), { recursive: true });
       const hash = createHash('sha256');
       let size = 0;
-      let format: Format | undefined;
+      let format: UploadFormat | undefined;
+      let size0: { width: number; height: number } | undefined;
       let src: number;
       try {
         src = openSync(picked, constants.O_RDONLY);
@@ -109,7 +115,8 @@ export const command = defineCommand({
             if (n === 0) break;
             if (size === 0) {
               format = sniff(buf.subarray(0, n));
-              if (format === undefined || format !== ext) throw bad('The file is not a valid image of that type');
+              if (format === undefined || format !== ext) throw bad(UPLOAD_FORMAT_MESSAGE);
+              size0 = headerSize(buf.subarray(0, n), format);
             }
             size += n;
             if (size > MAX_SHEET_UPLOAD_BYTES) throw bad('The image is too large to import');
@@ -134,6 +141,7 @@ export const command = defineCommand({
       if (probe !== undefined) {
         try {
           info = (await probe(tmp)) ?? {};
+          info = { ...info, width: info.width ?? size0?.width, height: info.height ?? size0?.height };
         } catch {
           throw bad('The image could not be decoded');
         }
@@ -146,17 +154,17 @@ export const command = defineCommand({
       let renamed = false;
       try {
         const out = open.tx((tx) => {
-          const look = readLook(tx); // re-read: the look may have been locked while the dialog was open
-          const card = tx.sqlite.prepare("SELECT id, take_count FROM card WHERE look_id = ? AND kind = 'sheet' AND deleted_at IS NULL").get(lookId) as
-            | { id: string; take_count: number }
-            | undefined;
-          if (card === undefined) throw bad(`look ${lookId} has no sheet card`);
-          const relPath = sheetRelPath({ kind: look.kind, subjectSlug: look.subject_slug, lookSlug: look.look_slug, version: nextSheetVersion(tx, lookId), ext });
-          ensureSheetFolder(open.root, sheetFolderRel({ kind: look.kind, subjectSlug: look.subject_slug, lookSlug: look.look_slug }));
+          const look = createLook(tx, { now: ctx.now, emit: (inputs) => open.events.emit(inputs, emitCtx) }, { subjectId, name });
+          const lookId = look.lookId;
+          const card = { id: look.cardId, take_count: 0 };
+          const meta = tx.sqlite.prepare('SELECT s.slug AS subject_slug, s.kind AS kind FROM subject s WHERE s.id = ?').get(subjectId) as { subject_slug: string; kind: SubjectKind };
+          const folder = { kind: meta.kind, subjectSlug: meta.subject_slug, lookSlug: look.slug };
+          const relPath = sheetRelPath({ ...folder, version: 1, ext });
+          ensureSheetFolder(open.root, sheetFolderRel(folder));
           finalAbs = resolveInside(open.root, relPath);
           renameSync(tmp, finalAbs);
           renamed = true;
-          fsyncDir(resolveInside(open.root, sheetFolderRel({ kind: look.kind, subjectSlug: look.subject_slug, lookSlug: look.look_slug })));
+          fsyncDir(resolveInside(open.root, sheetFolderRel(folder)));
           const number = (tx.sqlite.prepare('SELECT COALESCE(MAX(number), 0) AS m FROM take WHERE card_id = ?').get(card.id) as { m: number }).m + 1;
           const mime = MIME[ext];
           tx.sqlite
@@ -187,7 +195,7 @@ export const command = defineCommand({
             ],
             emitCtx,
           );
-          return { cardId: card.id, takeId };
+          return { lookId, cardId: card.id, takeId };
         });
         // dims/mime from ffprobe when the bundled ffmpeg exists and the downloader probe was not enough.
         ctx.engine.get('media').enqueueProbe(open.id, assetId);
