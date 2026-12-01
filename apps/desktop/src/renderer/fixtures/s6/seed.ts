@@ -69,6 +69,8 @@ const settings = (completed: boolean): AppSnapshot['settings'] => ({
   'onboarding.completedAt': completed ? T : null,
   'dev.flags': {},
   'models.disabled': [],
+  'skills.disabled': [],
+  'skills.added': {},
   'tracker.latencyEwma': {},
   'provider.byteplus.assetProjectName': 'default',
   'provider.byteplus.assetTier': 'entry',

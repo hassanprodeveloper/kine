@@ -36,6 +36,10 @@ export const AppSettingsSchemas = {
   "dev.flags": z.record(z.string(), z.boolean()).default({}),
   /** Model ids the user switched off in Providers → Models; hidden from every model menu (PV2). */
   "models.disabled": z.array(z.string()).default([]),
+  /** Skill names switched off in Skills; dropped from every picker and run (11 §3, SK3). */
+  "skills.disabled": z.array(z.string()).default([]),
+  /** When each skill was created or duplicated (ISO time); orders the Skills list (11 §3). */
+  "skills.added": z.record(z.string(), z.string()).default({}),
   "tracker.latencyEwma": LatencyEwmaSchema.default({}),
   /** ModelArk project the asset library lives in; same on create and get (05 §8 "Scope"). Default UNVERIFIED (Q-2-67). */
   "provider.byteplus.assetProjectName": z.string().min(1).default("default"),
