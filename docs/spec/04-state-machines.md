@@ -136,6 +136,8 @@ stateDiagram-v2
 | `native` (Seedance 2.5) | `draft` (480p) → `final` (1080p/4k) | Detail overlay "Finalize" → new take, request = `{draft_task_id, resolution}` only. Disabled when `job.provider_expires_at` passed (14 days); warning from day 12. https://docs.byteplus.com/en/docs/modelark/seedance-2-5 |
 | `none` | `standard` | N/A — the take is final |
 
+`shots.generateDrafts` (Shots node footer, W21/W22/W25): on press only, one `draft` take (480p) per not-generated card in script order; chained cards still waiting get none.
+
 `take.reroll` = same request, new take; seed field omitted unless manifest `seed.supported`.
 
 ## 5. Shot
