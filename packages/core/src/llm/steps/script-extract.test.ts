@@ -386,7 +386,8 @@ describe('approve -> extraction (claude-cli against fake claude)', () => {
     const call = readFileSync(logFile, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { argv: string[] }).find((c) => c.argv.some((a) => a.includes('script.extract')))!; // the one call carrying the step's schema
     // the argv element that parses as the schema object (no CLI flag names outside backends/, G3)
     const schema = call.argv.flatMap((a) => { try { return [JSON.parse(a) as { title: string }]; } catch { return []; } })[0]!;
-    const { $schema: _dropped, ...expected } = z.toJSONSchema(step.output.meta({ title: 'script.extract' }), { target: 'draft-7' }) as Record<string, unknown>; // DL-67: the backend drops root $schema
+    const expected = { ...(z.toJSONSchema(step.output.meta({ title: 'script.extract' }), { target: 'draft-7' }) as Record<string, unknown>) };
+    delete expected.$schema; // DL-67: the backend drops root $schema
     expect(schema).toEqual(expected);
     expect(schema.title).toBe('script.extract');
     expect(readFileSync(join(project.root, 'context/film.md'), 'utf8')).toContain('## Scenes');
