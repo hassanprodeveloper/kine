@@ -179,3 +179,28 @@ Command: `grep -rniE "<phrase>" docs/PRD.md docs/spec docs/plans docs/process AG
 
 - `autoDraftReview`: remove or give a trigger (above).
 - Delete the tracked `docs/behavior-and-motion.md` (older copy, lacks §5b)?
+
+## S4 Remaining canvas features (S4-T01..S4-T22)
+
+Commits read: S4 task commits `c2e918b`..`e79c262`/`4887d1c` (T01-T20, T22) and `docs/redesign/verification/S4-*.md`; inputs `A2-docs.md`, `workflow-requirements.md`, A-31..A-48. S4-T21 has no commit in this range (not read). The spec rows for T02..T20 were written with the tasks; this sync checks them.
+
+### Statements replaced
+
+| Doc | Was | Now | Code checked |
+|---|---|---|---|
+| `docs/spec/08-llm-backends.md:288` | second `scene.edit` row "planned in S4 (W18) … schema in S4" next to the built row at :287 | row removed (duplicate) | `commands/scene/edit-with-claude.ts:103` |
+| `docs/spec/03-api-contract.md:95` | "Planned in S4: `sheet.writePrompt` …" | "S4-T03, S4-T04: …" (both are built) | `commands/sheet/write-prompt.ts:50`, `sheet/generate.ts:84` |
+
+### Statements deliberately left
+
+| Statement | Reason |
+|---|---|
+| Old-workflow phrases (grep 2026-12-01): Create videos 4 files, autopilot 10, sub-canvas 3, Style node 6, Approve list 1, presentation-only 1, three images per character 0 | Same files and reasons as the S3 grep table; S4 added none. |
+| Rows marked planned for the Video editor node, Delete with confirmation (PL-38), take reject/compare/un-approve (U5) | Not built in S4 by design. |
+| `autoDraftReview`, tracked `docs/behavior-and-motion.md` | Owner questions from S3, unchanged. |
+
+### Open owner questions
+
+- U20: no idea table, so the Idea node renders only from the store's `ideas` slice (A-43).
+- PL-38: Backspace still removes a node with no confirmation.
+- A-48: detail overlay layout is Unspecified.
