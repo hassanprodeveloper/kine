@@ -71,7 +71,7 @@ erDiagram
 | kind | TEXT | `character` \| `prop` \| `location` |
 | name, slug | TEXT | slug fixed (folder) |
 | fields_json | TEXT | `{role, ageRange, look, personality, voiceDescription, …}`; each field `{value: string\|null, source: 'script'\|'user', missing: bool}` |
-| node_id | TEXT | sheet node |
+| node_id | TEXT | the project's Elements node (DL-70); older files may point at a legacy `sheet` node |
 | deleted_at | INTEGER NULL | soft delete (blocked if used by a shot) |
 
 ### look
@@ -146,7 +146,7 @@ UNIQUE(look_id, provider, kind)
 | Column | Type | Notes |
 |---|---|---|
 | id | TEXT PK | |
-| type | TEXT | `studio` (Studio library only, 16 §4), `idea`, `script`, `sheet`, `scenes`, `shots` (one per scene on the root canvas; its `shot_video` cards sit on it, W22), `film`, `editor` (CHECK since migration 0002; one each, `film:root` / `editor:root`, ensured `ready` once the project has a Shots node, no film table, W27). `style` and `shot` rows were removed by 0002 and the CHECK rejects them |
+| type | TEXT | `studio` (Studio library only, 16 §4), `idea`, `script`, `elements` (one per project, `elements:root`, holds every subject's card, DL-70; since migration 0005), `sheet` (legacy: still allowed by the CHECK, never created, left out of the snapshot), `scenes`, `shots` (one per scene on the root canvas; its `shot_video` cards sit on it, W22), `film`, `editor` (CHECK since migration 0002; one each, `film:root` / `editor:root`, ensured `ready` once the project has a Shots node, no film table, W27). `style` and `shot` rows were removed by 0002 and the CHECK rejects them |
 | canvas | TEXT | `root`; no `scene:<sceneId>` canvas exists after migration 0002 |
 | ref_id | TEXT NULL | subject id / scene id |
 | idem_key | TEXT UNIQUE | node-first dedupe, e.g. `scenes:<scriptVersionId>`, `shots:<sceneId>` |
@@ -307,7 +307,7 @@ One row per Studio submit: prompt, enhancement state, options, attachments. Colu
 | Data migrations | Plain TS functions run in the same transaction after SQL, keyed by migration tag |
 | Tests | Each migration has a fixture DB at previous version → migrate → zod-validate all JSON columns |
 | Foreign keys | `openSqlite` sets `foreign_keys = ON`, and drizzle runs all pending migrations in one transaction where `PRAGMA foreign_keys` is a no-op, so a table rebuild's `DROP TABLE` would fail on `no action` children or cascade-delete `cascade` children. `runMigrations` therefore sets `foreign_keys = OFF` outside the transaction, runs `migrate()`, runs `PRAGMA foreign_key_check` and restores the pragma (https://www.sqlite.org/pragma.html#pragma_foreign_keys, https://www.sqlite.org/lang_altertable.html#otheralter). drizzle has already committed when the check runs, so on any violation the runner restores the file itself before throwing: with `from > 0` it closes the handle, copies `<file>.bak-v<from>` back and deletes `-wal`/`-shm`; with `from = 0` (no user data) it closes the handle and deletes the new file. Without a `backup` option (unit tests only) it throws "not restored". |
-| Migration list (project.db) | `0000` base tables; `0001` subject, look, identity, scene_subject, shot_look, dialogue_line; `0002` (v3, S2-T05): `node` rebuilt (type CHECK: idea, script, sheet, scenes, shots, film, editor, studio), cards of `shot` nodes re-pointed to their scene's Shots node, `style` and `shot` rows dropped, default node positions moved to the W8 columns, `scene.script_version_id` / `scene.text` / `scene_subject.look_id` added, `scene.approved_at` backfilled for scenes with a Shots node and their `scene_subject.look_id` frozen to the first locked look by `look.id`. Scenes approved only through the old list approval (no Shots node) are not backfilled; `0003` (v4, S5-T02): `card` rebuilt (`card_kind_check` adds `studio`, every project), `studio_submission` table + indexes, `take.favorite INTEGER NOT NULL DEFAULT 0` + partial index (16 §4). app.db: `0001` (v2) adds `projects.kind TEXT NOT NULL DEFAULT 'project'`. |
+| Migration list (project.db) | `0000` base tables; `0001` subject, look, identity, scene_subject, shot_look, dialogue_line; `0002` (v3, S2-T05): `node` rebuilt (type CHECK: idea, script, sheet, scenes, shots, film, editor, studio), cards of `shot` nodes re-pointed to their scene's Shots node, `style` and `shot` rows dropped, default node positions moved to the W8 columns, `scene.script_version_id` / `scene.text` / `scene_subject.look_id` added, `scene.approved_at` backfilled for scenes with a Shots node and their `scene_subject.look_id` frozen to the first locked look by `look.id`. Scenes approved only through the old list approval (no Shots node) are not backfilled; `0003` (v4, S5-T02): `card` rebuilt (`card_kind_check` adds `studio`, every project), `studio_submission` table + indexes, `take.favorite INTEGER NOT NULL DEFAULT 0` + partial index (16 §4); `0004` (DL-69) current script version pointer; `0005` (DL-70): `node` rebuilt with the type CHECK adding `elements` (no data converted). app.db: `0001` (v2) adds `projects.kind TEXT NOT NULL DEFAULT 'project'`. |
 
 ## Open items
 

@@ -85,7 +85,7 @@ Every step that calls Claude Code has a skill picker beside the button that star
 | Script node, by Approve (approval starts scene generation) | `script.extract` (+ its chunk step) | Scenes skill | project `kv` `skills.selection:<scriptNodeId>:script.extract` |
 | Scene panel, by Generate videos (Claude writes the shot prompts) | `scene.splitShots` | Shots skill | project `kv` `skills.selection:<sceneId>:scene.splitShots` |
 | Scene panel, Edit with Claude | `scene.edit` | Skills | project `kv` `skills.selection:<sceneId>:scene.edit` |
-| Generate sheet panel (image form), Skills row | `sheet.writePrompt` | Skills | project `kv` `skills.selection:<sheetNodeId>:sheet.writePrompt` |
+| Generate sheet panel (image form), Skills row | `sheet.writePrompt` | Skills | project `kv` `skills.selection:<subjectId>:sheet.writePrompt` (per subject; one Elements node holds every subject, DL-70) |
 | Home composer, by Refine with Claude (image and video) | `studio.refinePrompt` | Skills | app setting `skills.selection.studio.refinePrompt` |
 
 A step added later that calls Claude Code gets the same picker. The script node shows only the count of selected skills ("2 skills"), never their names. No selection → the step runs exactly as before skills existed.

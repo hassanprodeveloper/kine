@@ -525,3 +525,9 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-37 | Dead code from the removed Style node: `apps/desktop/src/renderer/nodes/style-fields.tsx`, `style-fields.module.css` and `style-fields.test.tsx` have no importer. Remove the three files together in a task that names the test. Parked from S2-T20. |
 | PL-38 | Backspace removes selected canvas nodes with no confirmation (React Flow default `deleteKeyCode`, not overridden in `RootCanvas.tsx`); C10 requires a confirmation dialog. Decide in S4-T18 (e.g. `deleteKeyCode={null}` until C10 Delete is specified). Found by the S3 slice verification, 2026-12-01. |
 | PL-39 | Rewrite of a rough **script** (Q29, DL-68 (5)): no step writes scripts yet; when one is built it takes the 11 §5 skill picker like `studio.refinePrompt`. |
+| PL-40 | Adding or deleting an element (character, location, prop) by hand on the Elements node (DL-70 (4)): cards come from script extraction only. Needs a design for the add flow and a delete rule (subjects used by approved scenes are refused today, `subject.delete`). |
+| PL-41 | A scene count on the Elements card (DL-70): left out; the Element panel's Scenes tab lists the scenes. |
+| PL-42 | A canvas context menu entry for Tidy up (DL-74): only the toolbar button and ⇧T exist. |
+| PL-43 | A List view of the project (DL-73): the Canvas/List switch was removed; the canvas is the only view. |
+| PL-44 | Converting older projects' per-subject `sheet` nodes to the Elements node (DL-70 (5)): not built, there are no real user projects. Such files still work: the Elements node is ensured on open and lists every live subject; their old `sheet` nodes stay in the file, hidden. |
+| PL-45 | A node that grows (Elements gains subjects, Scenes rows, Shots cards) may overlap its neighbour until the next drag or Tidy up (DL-74 (3)); automatic re-placement on growth is not built. |

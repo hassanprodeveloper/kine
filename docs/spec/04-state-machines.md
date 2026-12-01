@@ -52,7 +52,7 @@ sequenceDiagram
 | Rule | Mechanism |
 |---|---|
 | Node before work | Handler commits the node row, then schedules work after commit. |
-| No duplicates | `node.idem_key` UNIQUE; keys: `idea`, `script`, `scenes:<scriptVersionId>`, `sheet:<subjectId>`, `shots:<sceneId>`, `film`, `editor`. There is no `style` or `shot` key (W1, W22). |
+| No duplicates | `node.idem_key` UNIQUE; keys: `idea`, `script`, `scenes:<scriptVersionId>`, `elements:root` (DL-70; `sheet:<subjectId>` is no longer created), `shots:<sceneId>`, `film`, `editor`. There is no `style` or `shot` key (W1, W22). |
 | Shots node | `scene.generateVideos` inserts `shots:<sceneId>` in `preparing` (was `ready`, Q-1-93; S2-T13) and starts the `scene.splitShots` run after commit; the node turns `ready` with the shot rows and their cards, or `failed` (Retry = `node.retry`). |
 | Cards before jobs | `card.generate` commits take + attempt(`waiting`) before the limiter may submit. |
 | Relaunch | On project open, `preparing`/`working` nodes whose LLM run has no live process → `interrupted`. Cards follow §3 recovery. |
