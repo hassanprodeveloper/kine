@@ -138,7 +138,7 @@ Fake `claude` executable (`tooling/fake-claude`, Node script; `.cmd` shim on Win
 
 ## 10. Studio (Phase 3)
 
-Unit, contract, e2e and perf coverage for the Studio is listed in [16 §11](16-studio.md#11-tests-14); the seeded perf generator (§8) gains a `--studio 10000` option that fills a Studio library with history items.
+Unit, contract, e2e and perf coverage for the Studio is listed in [16 §11](16-studio.md#11-tests-14); the e2e scenarios run headless as core tests (`studio/scenarios.test.ts`: send, refine on/off and fallback, references and roles, filters and favorites, restart mid-generation), and the history budget is a core query benchmark (`queries/studio-history.bench.test.ts`) on 10,000 items seeded by `tooling/seed/studio.ts`. A `--studio 10000` option on the seeded perf generator (§8) is not built.
 
 ## Open items
 

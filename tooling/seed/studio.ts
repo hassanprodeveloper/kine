@@ -1,6 +1,6 @@
 // Studio history seed (16 §10, 14 §8): fills a Studio library project.db with N history items, one card + submission +
 // take each, deterministic (fixed PRNG, no clock). Pure: takes any better-sqlite3-shaped handle, so the core
-// benchmark and `generate.ts --studio <n>` share it.
+// history benchmark can use it (a `generate.ts --studio` option is not built).
 interface Stmt {
   run(...a: unknown[]): unknown;
 }
