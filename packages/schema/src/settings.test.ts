@@ -26,3 +26,8 @@ describe("AppSettings", () => {
     expect(() => AppSettingsSchemas["tracker.latencyEwma"].parse({ a: "x" })).toThrow();
   });
 });
+
+import { it as itModels, expect as expectModels } from "vitest";
+itModels("models.disabled defaults to [] when the row is absent", () => {
+  expectModels(AppSettingsSchemas["models.disabled"].parse(undefined)).toEqual([]);
+});

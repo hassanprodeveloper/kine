@@ -34,6 +34,8 @@ export const AppSettingsSchemas = {
   defaults: DefaultsSchema.default(() => DefaultsSchema.parse({})),
   "onboarding.completedAt": z.number().nullable().default(null),
   "dev.flags": z.record(z.string(), z.boolean()).default({}),
+  /** Model ids the user switched off in Providers → Models; hidden from every model menu (PV2). */
+  "models.disabled": z.array(z.string()).default([]),
   "tracker.latencyEwma": LatencyEwmaSchema.default({}),
   /** ModelArk project the asset library lives in; same on create and get (05 §8 "Scope"). Default UNVERIFIED (Q-2-67). */
   "provider.byteplus.assetProjectName": z.string().min(1).default("default"),

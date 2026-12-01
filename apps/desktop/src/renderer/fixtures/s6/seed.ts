@@ -66,6 +66,7 @@ const settings = (completed: boolean): AppSnapshot['settings'] => ({
   defaults: { imageModel: null, videoModel: null, aspect: null, resolution: null, duration: null, draft: false },
   'onboarding.completedAt': completed ? T : null,
   'dev.flags': {},
+  'models.disabled': [],
   'tracker.latencyEwma': {},
   'provider.byteplus.assetProjectName': 'default',
   'provider.byteplus.assetTier': 'entry',
