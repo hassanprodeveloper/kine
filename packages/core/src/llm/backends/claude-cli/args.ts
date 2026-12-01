@@ -15,6 +15,12 @@ export interface BuildArgsInput {
   resume?: string;
 }
 
+/** The CLI's validator has no draft 2020-12 meta-schema, so it rejects the `$schema` key zod emits; the rest is accepted. */
+function cliSchema(schema: Record<string, unknown>): Record<string, unknown> {
+  const { $schema: _omit, ...rest } = schema;
+  return rest;
+}
+
 export function buildArgs({ req, settings, systemFile, resume }: BuildArgsInput): string[] {
   const args = [
     '-p',
@@ -22,7 +28,7 @@ export function buildArgs({ req, settings, systemFile, resume }: BuildArgsInput)
     '--output-format', 'stream-json',
     '--verbose',
     ...(resume !== undefined ? ['--resume', resume] : ['--session-id', req.sessionId]),
-    '--json-schema', JSON.stringify(req.outputSchema),
+    '--json-schema', JSON.stringify(cliSchema(req.outputSchema)),
     '--tools', req.attachments.length > 0 ? READ_TOOLS : '',
     '--disallowedTools', DISALLOWED_TOOLS,
     '--permission-mode', 'dontAsk',

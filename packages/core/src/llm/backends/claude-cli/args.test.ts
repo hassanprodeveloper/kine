@@ -83,6 +83,14 @@ describe('buildArgs (08 §4)', () => {
   });
 });
 
+describe('buildArgs json schema', () => {
+  it('omits the $schema key the claude CLI cannot resolve', () => {
+    const withMeta = { ...req, outputSchema: { $schema: 'https://json-schema.org/draft/2020-12/schema', type: 'object' } };
+    const a = buildArgs({ req: withMeta, settings: { model: '', effort: '', inheritUserConfig: false }, systemFile: '/t/system.md' });
+    expect(a[a.indexOf('--json-schema') + 1]).toBe('{"type":"object"}');
+  });
+});
+
 describe('userMessageLine', () => {
   it('is the S2.3 stream-json user message plus a newline', () => {
     expect(userMessageLine('hi')).toBe(`${JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'hi' }] }, parent_tool_use_id: null })}\n`);
