@@ -28,6 +28,10 @@
 # moves with the live box like the region's other content masks (shifted by dx dy in the actual crop). Without -l the
 # file is read for its existence only and nothing is masked: static runs stay unmasked. A -k file that does not exist
 # exits 2 and names the path.
+# Canvas body (S4-T22): the region named `body` (any box, e.g. "body 0 0 0 0") reads the live file's `body <x> <y> <w> <h> <dx> <dy>`
+# line: the reference is cut at the box, the live shot at the box moved by (dx, dy); every `bodymask <x> <y> <w> <h>` line (live
+# coordinates) is masked in the live crop and, shifted by -(dx, dy), in the reference crop. `body offset-mismatch` prints
+# `offset mismatch` and fails; no body line prints nothing. Without -l the region `body` is skipped.
 # Crops each region from both images and runs the handoff diff.mjs on it (threshold 2). Optional mask boxes (page
 # coordinates, from regions/<screen>.icons.txt) are filled with one flat colour in both crops first; a line in a -f
 # file may carry masks the same way. Exit 1 if any region is above 2 %.
@@ -81,6 +85,26 @@ for r in "${regions[@]}"; do
   content="${content:-}"
   ax=$x; ay=$y; refm="$content$fixed"; actm="$content$fixed"
   rw=$w; rh=$h
+  if [ "$n" = body ]; then
+    [ -z "$live" ] && continue
+    bl=$(awk '$1 == "body" { print; exit }' "$live")
+    [ -z "$bl" ] && continue
+    read -r -a bt <<<"$bl"
+    if [ "${bt[1]}" = "offset-mismatch" ]; then printf '%s body: offset mismatch\n' "$tag"; rc=1; continue; fi
+    x=${bt[1]}; y=${bt[2]}; rw=${bt[3]}; rh=${bt[4]}; bdx=${bt[5]}; bdy=${bt[6]}
+    ax=$((x + bdx)); ay=$((y + bdy)); bm=""
+    while read -r k mx my mw mh || [ -n "${k:-}" ]; do
+      [ "${k:-}" = "bodymask" ] && bm="$bm $mx,$my,$mw,$mh"
+    done < "$live"
+    # shellcheck disable=SC2086
+    refm="$(shift_boxes -1 "$bdx" "$bdy" $bm $fixed)"; actm="$bm$fixed"
+    # shellcheck disable=SC2086
+    node "$(dirname "$0")/crop.mjs" "$ref" "out/visual/$tag-$n.ref.png" "$x" "$y" "$rw" "$rh" $refm >/dev/null || { rc=1; continue; }
+    # shellcheck disable=SC2086
+    node "$(dirname "$0")/crop.mjs" "$act" "out/visual/$tag-$n.act.png" "$ax" "$ay" "$rw" "$rh" $actm >/dev/null || { rc=1; continue; }
+    printf '%s %s: ' "$tag" "$n"; node "$H/diff.mjs" "out/visual/$tag-$n.ref.png" "out/visual/$tag-$n.act.png" "out/visual/$tag-$n.diff.png" 2 || rc=1
+    continue
+  fi
   # The box lists are space-separated; word splitting is intended.
   # shellcheck disable=SC2086
   if [ -n "$live" ]; then

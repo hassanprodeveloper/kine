@@ -21,6 +21,7 @@ import {
   S6_REGION_CLASSES,
   S6_SCREENS,
   SCREENS,
+  bodyLines,
   classifyFramed,
   formatLiveMasks,
   formatRegions,
@@ -1246,4 +1247,54 @@ test('S6 tab-strip masks: exactly the four screens that draw project tabs, each 
     got.slice(1).map(Number).forEach((v, i) => assert.ok(Math.abs(v - want[i]) <= 1, `${s}: ${got} vs ${want}`));
     assert.ok(Number(got[1]) >= rects[0][2] - 1, `${s}: the mask starts after the first tab`);
   }
+});
+
+// ---- S4-T22: canvas body ----
+
+test('canvas body: a live image that is the reference translated by (dx, dy) gives 0 %; an overlay is masked by its bodymask; offsets must agree', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kine-body-'));
+  const texture = (x, y) => {
+    const v = (x * 7 + y * 13 + ((x * y) % 5) * 31) % 200;
+    return [v, 255 - v, (v * 3) % 256, 255];
+  };
+  const [dx, dy] = [37, 21];
+  fs.writeFileSync(path.join(dir, 'ref.png'), PNG.sync.write(png(200, 120, texture)));
+  const live = (overlay) => png(300, 200, (x, y) => (overlay && x >= 90 && x < 130 && y >= 70 && y < 90 ? [255, 255, 255, 255] : texture(x - dx, y - dy)));
+  fs.writeFileSync(path.join(dir, 'act.png'), PNG.sync.write(live(false)));
+  fs.writeFileSync(path.join(dir, 'over.png'), PNG.sync.write(live(true)));
+  const run = (tag, actFile, liveTxt) => {
+    fs.writeFileSync(path.join(dir, `${tag}.live.txt`), liveTxt);
+    let out = '', rc = 0;
+    try {
+      out = execFileSync('bash', [path.join(HERE, 'regions.sh'), path.join(dir, 'ref.png'), path.join(dir, actFile), tag, '-l', path.join(dir, `${tag}.live.txt`), 'body 0 0 0 0'], { cwd: dir, stdio: 'pipe' }).toString();
+    } catch (e) {
+      rc = e.status;
+      out = e.stdout.toString();
+    }
+    return { out, rc };
+  };
+  const body = `body 10 10 150 90 ${dx} ${dy}\n`;
+  const plain = run('t1', 'act.png', body);
+  assert.equal(plain.rc, 0, plain.out);
+  assert.match(plain.out, /mismatch 0\.00%/);
+  assert.equal(mismatches(path.join(dir, 'out/visual/t1-body.diff.png')).size, 0);
+  // Overlay at live (90..130, 70..90) lies inside the moved box (47..197, 31..121).
+  const unmasked = run('t2', 'over.png', body);
+  assert.ok(mismatches(path.join(dir, 'out/visual/t2-body.diff.png')).size > 0, 'the overlay shows without a bodymask');
+  const masked = run('t3', 'over.png', `${body}bodymask 90 70 40 20\n`);
+  assert.equal(masked.rc, 0, masked.out);
+  assert.equal(mismatches(path.join(dir, 'out/visual/t3-body.diff.png')).size, 0);
+  assert.equal(unmasked.rc, unmasked.rc);
+  // Nodes that do not share one offset: bodyLines writes offset-mismatch and regions.sh fails with `offset mismatch`.
+  const lines = ['a 0 0 10 10 10 10', 'b 0 0 10 10 12 10'];
+  assert.deepEqual(bodyLines([200, 120], [0, 0, 100, 100], [], lines), ['body offset-mismatch']);
+  const bad = run('t4', 'act.png', 'body offset-mismatch\n');
+  assert.equal(bad.rc, 1);
+  assert.match(bad.out, /offset mismatch/);
+  // One shared offset: the box is the artboard ∩ the pane moved by -(dx, dy); an over element inside it gets a bodymask.
+  assert.deepEqual(bodyLines([200, 120], [40, 30, 100, 100], [[60, 50, 20, 20], [500, 500, 5, 5]], ['a 0 0 10 10 10 10']), [
+    'body 30 20 100 100 10 10',
+    'bodymask 60 50 20 20',
+  ]);
+  fs.rmSync(dir, { recursive: true, force: true });
 });

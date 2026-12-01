@@ -6,8 +6,9 @@
 #   live    ?fixture=<screen>&source=live: full-screen percent, then the live node boxes (measure-regions.mjs --live)
 #           and every region with regions.sh -l -k. RECORDED ONLY (DL-65): printed, never gating.
 #           On screens with a tab strip the -m mask from regions/<screen>.masks.txt is applied and printed.
-# Known exceptions printed here (not hidden): the Script footer region while S4-T21 is blocked; U29 (scene detail-head.0 and
-# dialog-part.0) and U31 (scenes-row.6 not rendered) are listed from the region output, never masked in static runs.
+# Exceptions printed at run time: the Script footer region (S4-T21 blocked); U29 (scene screens: `detail-head.0` and `dialog-part.0`
+# are printed `U29 exception`, gated by baseline.tsv only for their limits) and the `k-detail.0` / `k-dialog.0` boxes masked in
+# the scene full-screen diffs; U31 (`scenes-row.6` printed `not rendered`, the `u31` ghost box masked and printed).
 # Port: FIXTURE_PORT (default 5180); a busy port fails. Output: out/visual/. Exit 1 if a static check fails.
 set -u
 cd "$(dirname "$0")/../.."
@@ -32,16 +33,31 @@ gate() { # <label> <screen> <region> <percent>
   local l; l=$(limit "$2" "$3")
   if awk "BEGIN{exit !($4 > $l)}"; then echo "FAIL $1 $3: $4 % (limit $l %)"; fail=1; else echo "ok   $1 $3: $4 % (limit $l %)"; fi
 }
+echo "note Script footer region: S4-T21 blocked (exception, see S4-T21)"
 for s in "${screens[@]}"; do
   p=$(shoot "$s" "" "$OUT/$s.png")
   if [ -z "$p" ] || [ "${p#ERR}" != "$p" ]; then echo "FAIL static $s: ${p:-no result}"; fail=1; continue; fi
   gate static "$s" full "$p"
+  case "$s" in scene-review|scene-approve-confirm|scene-approved)
+    for m in k-detail.0 k-dialog.0; do
+      b=$(awk -v n="$m" '$1 == n { print $2, $3, $4, $5; exit }' "$V/regions/$s.txt")
+      [ -n "$b" ] && { [ "$m" = k-dialog.0 ] && [ "$s" != scene-approve-confirm ] && continue; echo "note U29 $s full mask $m: $b"; }
+    done ;;
+  esac
+  if [ -f "$V/regions/$s.livemasks.txt" ]; then
+    awk -v s="$s" '$1 == "full" && $2 == "u31" { print "note U31 " s " ghost box masked: " $3, $4, $5, $6 }' "$V/regions/$s.livemasks.txt"
+  fi
   if [ -f "$V/regions/$s.txt" ]; then
     bash $V/regions.sh "$REF/$s.png" "$OUT/$s.png" "$s" -f "$V/regions/$s.txt" > "$OUT/$s.regions.log" 2>&1
     while IFS= read -r l; do
       name=$(printf '%s' "$l" | sed -nE "s/^$s ([^:]+):.*/\1/p"); [ -z "$name" ] && continue
       pct=$(printf '%s' "$l" | sed -nE 's/.*mismatch ([0-9.]+)%.*/\1/p')
-      if [ -z "$pct" ]; then echo "FAIL static $l"; fail=1; else gate static "$s" "$name" "$pct"; fi
+      if [ -z "$pct" ]; then echo "FAIL static $l"; fail=1; else
+        case "$name" in
+          detail-head.0|dialog-part.0) echo "note U29 exception $s $name: $pct %" ;;
+        esac
+        gate static "$s" "$name" "$pct"
+      fi
     done < "$OUT/$s.regions.log"
   fi
   # Live-seeded: recorded only.
@@ -52,7 +68,12 @@ for s in "${screens[@]}"; do
   args=(-l "$OUT/$s.live.txt")
   [ -f "$V/regions/$s.livemasks.txt" ] && { args+=(-k "$V/regions/$s.livemasks.txt"); echo "rec  live $s masks: $(awk '{print $2}' "$V/regions/$s.livemasks.txt" | sort | uniq -c | tr -s ' ' | tr '\n' ',')"; }
   [ -f "$V/regions/$s.masks.txt" ] && { args+=(-m "$V/regions/$s.masks.txt"); echo "rec  live $s tab-strip mask: $(cat "$V/regions/$s.masks.txt")"; }
-  bash $V/regions.sh "$REF/$s.png" "$OUT/$s.live.png" "$s.live" ${args[@]+"${args[@]}"} -f "$V/regions/$s.txt" 2>&1 | sed 's/^/rec  live /'
+  rregs=(); while IFS= read -r l; do [ -n "$l" ] && rregs+=("$l"); done < "$V/regions/$s.txt"
+  [ "$s" = canvas-full-pipeline ] && rregs+=("body 0 0 0 0")
+  bash $V/regions.sh "$REF/$s.png" "$OUT/$s.live.png" "$s.live" ${args[@]+"${args[@]}"} "${rregs[@]}" 2>&1 | sed 's/^/rec  live /' | tee "$OUT/$s.live.regions.log"
+  grep -q 'not rendered' "$OUT/$s.live.regions.log" && grep 'scenes-row.6: not rendered' "$OUT/$s.live.regions.log" | sed 's/^rec  live /note U31 /'
+  grep -E 'offset mismatch' "$OUT/$s.live.regions.log" > /dev/null && echo "note live $s: body offset mismatch recorded (live nodes do not share one offset; DL-65 records live, see report)"
+  grep -E 'framing mismatch' "$OUT/$s.live.regions.log" > /dev/null && { echo "note live $s: framing mismatch recorded (plan gap vs DL-65, see report)"; }
 done
 [ $fail = 0 ] && echo "PASS visual" || echo "FAIL visual"
 exit $fail

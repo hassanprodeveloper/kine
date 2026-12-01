@@ -197,4 +197,4 @@ diff and every region of `regions/<screen>.txt` against `baseline.tsv` (gate: 2 
 For the five framed screens it then records, without gating (DL-65), the live-seeded full-screen percent and every region via
 `measure-regions.mjs --live` and `regions.sh -l`, passing `-k` (livemasks) and, where `regions/<screen>.masks.txt` exists, the
 tab-strip mask `-m` on live runs only; the masks it applies are printed. Static runs are unmasked. Output goes to `out/visual/`.
-Uses `FIXTURE_PORT` (default 5180). The `body` line of `--live` is not written (live crops are recorded only, DL-65).
+Uses `FIXTURE_PORT` (default 5180). `--live canvas-full-pipeline` also writes `body <x> <y> <w> <h> <dx> <dy>` (reference artboard ∩ the live pane moved by -(dx,dy)) and one `bodymask <x> <y> <w> <h>` per over-pane element inside it; `regions.sh -l` diffs the region `body` with those masks, and nodes that do not share one offset give `body offset-mismatch` (`offset mismatch`, exit 1). Scene-screen U29 exceptions (`detail-head.0`, `dialog-part.0`), the `k-detail.0`/`k-dialog.0` full-screen mask boxes and the U31 ghost box / `scenes-row.6` are printed as `note` lines.

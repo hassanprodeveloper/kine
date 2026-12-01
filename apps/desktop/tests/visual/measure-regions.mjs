@@ -604,6 +604,8 @@ export async function measureLive(screen, { port = Number(process.env['FIXTURE_P
     const hasBox = (n) => lines.some((l) => l.startsWith(`${n} `) && !l.startsWith(`${n} not-rendered`));
     const shrinkLines = [...shrink].filter(([n, h]) => h > 0 && hasBox(n)).map(([n, h]) => `shrink ${n} ${h}`);
     lines.push(...shrinkLines);
+    // Canvas body (S4-T22, rule 5): one box shared by every node's offset, plus the over-pane elements it contains.
+    if (screen === 'canvas-full-pipeline' && !framed && live.pane) lines.push(...bodyLines(size, live.pane, live.over, lines));
     if (framed) {
       const seen = new Set();
       for (const o of [...refOver, ...live.over.filter((o) => live.pane && overlap(o, live.pane))]) {
@@ -617,6 +619,26 @@ export async function measureLive(screen, { port = Number(process.env['FIXTURE_P
   } finally {
     if (own) await b.close();
   }
+}
+
+/**
+ * The body lines of a screen whose nodes share one offset (S4-T22). `lines` are the node lines (`<name> x y w h dx dy [flag]`).
+ * Returns `body <x> <y> <w> <h> <dx> <dy>` (reference artboard ∩ live pane shifted by -(dx,dy)) and one `bodymask <x> <y> <w> <h>`
+ * per over-pane element (live box) that intersects the moved box; `body offset-mismatch` when the nodes do not share one offset;
+ * nothing when no node has a box.
+ */
+export function bodyLines(size, livePane, over, lines) {
+  const offs = lines
+    .map((l) => /^(?!overmask|shrink|bodymask|body )\S+ (-?\d+) (-?\d+) (\d+) (\d+) (-?\d+) (-?\d+)(?: off)?$/.exec(l))
+    .filter(Boolean)
+    .map((m) => [Number(m[5]), Number(m[6])]);
+  if (!offs.length) return [];
+  const [dx, dy] = offs[0];
+  if (offs.some(([x, y]) => x !== dx || y !== dy)) return ['body offset-mismatch'];
+  const box = overlap([0, 0, size[0], size[1]], [livePane[0] - dx, livePane[1] - dy, livePane[2], livePane[3]]);
+  if (!box) return [];
+  const moved = [box[0] + dx, box[1] + dy, box[2], box[3]];
+  return [`body ${box.join(' ')} ${dx} ${dy}`, ...over.filter((o) => overlap(o, moved)).map((o) => `bodymask ${o.join(' ')}`)];
 }
 
 /** Intersection of two boxes; null when they share no area (an edge alone is not an overlap). */
