@@ -363,6 +363,8 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 
 ## Slice 7 — Skills
 
+> **Superseded by DL-68 (2026-12-02).** Skills are built by the redesign cards S6-T07, T09, T15–T17 and S6-T23–T29 (`docs/redesign/tasks/`); rows 7.01–7.08 and 9.15 below are history.
+
 | ID | Goal | Files | Acceptance | Test | Commit |
 |---|---|---|---|---|---|
 | 7.01 | Skill store + validation + versions | `core/skills/*` | Spec rules; app/project scope; `.history` versions | unit | `feat(core): store and version skills` |
@@ -522,3 +524,4 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-36 | `apps/desktop/tests/behavior/H10-hover-proxy-cap.spec.ts:70` still clicks the row button named "Create videos"; the button is "Generate videos" since S2-T14 (S2-T14 review). |
 | PL-37 | Dead code from the removed Style node: `apps/desktop/src/renderer/nodes/style-fields.tsx`, `style-fields.module.css` and `style-fields.test.tsx` have no importer. Remove the three files together in a task that names the test. Parked from S2-T20. |
 | PL-38 | Backspace removes selected canvas nodes with no confirmation (React Flow default `deleteKeyCode`, not overridden in `RootCanvas.tsx`); C10 requires a confirmation dialog. Decide in S4-T18 (e.g. `deleteKeyCode={null}` until C10 Delete is specified). Found by the S3 slice verification, 2026-12-01. |
+| PL-39 | Rewrite of a rough **script** (Q29, DL-68 (5)): no step writes scripts yet; when one is built it takes the 11 §5 skill picker like `studio.refinePrompt`. |

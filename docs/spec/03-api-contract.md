@@ -103,7 +103,7 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 | `shell` | `shell.openUrl {url}` (engine → host RPC `shell.openExternal`; main allows only the https host list of 12 §3 / Q-1-4) |
 | `export` | `export.takes {scope, format}`, `export.timeline {format:'edl'\|'fcpxml'}`, `export.cancel` — output always under `exports/<timestamp>_<scope>/` (DL-35) |
 | `storage` | `storage.scan`, `storage.deleteUnselectedTakes {scope}`, `storage.purgeProxies`, `storage.resolveOrphans {items:[{relPath, action:'trash'\|'adopt'}]}` |
-| `skills` | `skill.create`, `skill.update`, `skill.rename`, `skill.duplicate`, `skill.delete`, `skill.import`, `skill.export`, `skill.setDefault`, `skill.select {projectId, nodeId, stepId, skills: string[]\|null}` (explicit picker selection; null = back to defaults), `skill.rewritePrompt {projectId, cardId, modelId, skills}` → `{runId}` (Rewrite-with-Claude preview) |
+| `skills` (11, DL-68) | `skill.save {name, previousName?, description, instructions}` (create, edit, rename; writes `SKILL.md`), `skill.duplicate {name}` (built-in → Yours copy, free name), `skill.delete {name}` (after the renderer's confirmation; OS trash), `skill.setEnabled {name, enabled}` (`skills.disabled`), `skill.import {path}` (one folder, 11 §4 checks), `skill.select {projectId?, targetId?, stepId, names: string[]}` (a picker's selection; no `projectId` = Home's `studio.refinePrompt`) |
 | `context` | `filmContext.update`, `lesson.approve`, `lesson.dismiss` |
 | `canvas` | `node.update {id, x, y}` (debounced 300 ms, undoable), `node.retry {id}` (04 §1 `failed`/`interrupted` → `working`: re-runs the node's work via a per-type starter, Q-1-111) |
 | `history` | `undo`, `redo` (canvas + prompt edits; engine-side stacks per project session) |
@@ -130,7 +130,7 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 | `provider.list` | `{providers: [{id, name, modelSummary, state:'connected'\|'paused'\|'rejected'\|'not_connected', reason:'quota_exhausted'\|'auth_invalid'\|null, last4, testedAt, waitingJobs, running, spend}]}`: one row per provider that has a key test (05 §Key tests). `state`: credential `valid` → connected, `quota` → paused, `invalid` → rejected (its new submits pause too), no key or `untested` → not_connected. `modelSummary` = the manifest display names joined by ", "; `waitingJobs` counts attempts with `pause_reason='provider_paused'`; `running` counts attempts in `submitting`, `generating` or `downloading`; `spend` is `null` unless an adapter reports it. No key or secret leaves the vault |
 | `tracker.activity` | `{running}`: attempts in `submitting`, `generating` or `downloading` across the open projects and the studio library (status bar) |
 | `app.ping` | `{pong:true, at}` (`at` = engine epoch ms) — engine liveness (task 1.06, DL-47) |
-| `skills.list` / `skill.get` | `skills.list` also returns `defaults` and `selections`; `skill.get {…, version?}` returns `versions[]`, version content and `starterContent` |
+| `skill.list` / `skill.selection` | `skill.list` → `{name, description, instructions, builtIn, enabled, addedAt}[]`, newest first (11 §4); `skill.selection {projectId?, targetId?, stepId}` → `{names: string[]}` as saved (disabled and missing names still listed; dropped only at run time) |
 | `llm.run {id}` | step, prompts (no secrets), output |
 
 ## 5. Resumable stream

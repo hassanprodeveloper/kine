@@ -107,6 +107,8 @@ No error popups for network loss. Home screen shows each project's `paused_reaso
 | `dependency_blocked` | domain | when dependency clears | — | — | `waiting` (`blocked_chain`) | "Blocked by SH02 (needs approved final)" | approve previous shot |
 | `internal` | bug | no | 0 | — | `failed` | "Unexpected error" (+ log id) | Retry / report |
 
+**Retry on every failed attempt (C-7, owner 2026-12-01):** quota and auth errors pause the provider; `permission_denied` and every other `failed` row fail the attempt. Each surface that shows a failed attempt or node offers Retry, which resubmits the same request (`attempt.retry {asIs:true}`, `studio.retry`, `node.retry`); when it succeeds the pipeline continues from that step.
+
 Submits (DL-29, human decision 2026-11-28): for a **create** call, `provider_error` / `provider_overloaded` / `timeout` after the request was sent, and a 2xx without a task id, are **not** auto-retried: the attempt becomes `unknown` (`submit_unconfirmed`) and is reconciled via the provider list or confirmed by the user. A definitive 4xx is a rejection (no task, not billed). Polls and downloads keep the auto-retry counts above. `llm_timeout`, `llm_credit`, `llm_incompatible` added 2026-11-28 to match 08 §Errors (they were listed in 08 but missing here).
 
 Retirement: a model past its documented shutdown date, MiniMax error 2069, or a model missing from the provider's model list maps to `model_unavailable` ("retired"); `model_not_enabled` stays for account-activation errors.
