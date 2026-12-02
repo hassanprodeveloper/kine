@@ -1,4 +1,4 @@
-// Node ports (canvas-nodes.md "Nodes" table, Node.md): React Flow handles drawn as k-handle k-handle--in / --out.
+// Node ports (canvas-nodes.md "Nodes" table, Node.md; vertical middle per DL-87): React Flow handles drawn as k-handle k-handle--in / --out.
 // Edges need a handle on both ends, so every node type with ports is wrapped once, at module load (nodeTypes.ts).
 import { memo, useEffect, type ComponentType } from 'react';
 import { Handle, Position, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
@@ -24,11 +24,11 @@ export const PORTS: Readonly<Record<string, Ports>> = {
 };
 
 /**
- * Edge anchors on the header centre line, 22 px from the node top (canvas-nodes.md "Layout rules").
+ * Edge anchors on the left and right edges at 50 % of the node height (DL-87 (1), replacing W8's header line at 22 px).
  * The visible port is the node's own `k-handle` inside `.k-node` (canvas/design/NodeFrame); these React Flow handles
  * are invisible so a port is never drawn twice. Not connectable (13 §8 `nodesConnectable` off).
  */
-const ANCHOR = { top: 22, opacity: 0, border: 0, minWidth: 0, minHeight: 0, width: 1, height: 1 } as const;
+const ANCHOR = { top: '50%', transform: 'translateY(-50%)', opacity: 0, border: 0, minWidth: 0, minHeight: 0, width: 1, height: 1 } as const;
 
 export function NodePorts({ ports }: { ports: Ports }) {
   return (
@@ -54,7 +54,7 @@ export function withPorts(Node: ComponentType<NodeProps>, ports: Ports): Compone
 }
 
 /** Anchor of a Scenes row's out port: the row's vertical centre, on the node's right edge. */
-const ROW_ANCHOR = { ...ANCHOR, top: '50%', right: 0 } as const;
+const ROW_ANCHOR = { ...ANCHOR, right: 0 } as const;
 
 /**
  * The source handle of one Scenes row (id = the scene id); the row's edge leaves from here. Rows are windowed, so a

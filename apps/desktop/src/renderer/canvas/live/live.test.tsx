@@ -142,7 +142,7 @@ describe('node ports', () => {
       editor: { in: true, out: false },
     });
   });
-  it('render invisible edge anchors on the header line; the visible k-handle is the node frame\'s own', () => {
+  it('render invisible edge anchors at 50 % height; the visible k-handle is the node frame\'s own', () => {
     const html = renderToStaticMarkup(
       <ReactFlowProvider>
         <NodePorts ports={{ in: true, out: true }} />
@@ -151,7 +151,7 @@ describe('node ports', () => {
     expect(html).toContain('data-port="in"');
     expect(html).toContain('data-port="out"');
     expect(html).not.toContain('k-handle');
-    expect(html).toMatch(/top:22px[^"]*opacity:0/);
+    expect(html).toMatch(/top:50%;transform:translateY\(-50%\)[^"]*opacity:0/);
   });
   it('give a Scenes row its own source handle, id = the scene id', () => {
     const html = renderToStaticMarkup(

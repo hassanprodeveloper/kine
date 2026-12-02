@@ -18,3 +18,6 @@
   border: 1px dashed var(--brand-mark);
   background: transparent;
 }
+
+/* DL-87 (1): the visible node port sits at the vertical middle; bundle.css still has top:22px (A-xx). */
+.k-node .k-handle { top: 50%; }
