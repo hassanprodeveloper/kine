@@ -27,3 +27,7 @@ export const FilmBriefSchema = z
   .refine((b) => b.type !== "other" || b.typeOther !== undefined, { path: ["typeOther"], message: "typeOther is required when type is other" })
   .refine((b) => b.style !== "custom" || b.styleCustom !== undefined, { path: ["styleCustom"], message: "styleCustom is required when style is custom" });
 export type FilmBrief = z.output<typeof FilmBriefSchema>;
+
+/** The film guide (DL-97 (4)): six fixed `##` sections in this order, at most `GUIDE_MAX_WORDS` words. Shared by core validation and the template. */
+export const GUIDE_HEADINGS = ["Film", "Visual style", "Writing scripts", "Prompting characters", "Prompting scenes and shots", "Do not"] as const;
+export const GUIDE_MAX_WORDS = 800;
