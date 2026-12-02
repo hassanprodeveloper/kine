@@ -27,9 +27,10 @@ function install(name: string): boolean {
   setTickerClock(seed.clock ?? null);
   const selection = seed.selection ?? null;
   // The seed's `ui` partial (the open approve confirmation) is applied after `selection` and `rightPanel` and cannot overwrite them.
+  // A behavior spec may set `window.__kineLiveSettings` (before load) to seed the app settings, e.g. the Settings defaults (DL-102).
   // Claude Code is healthy in every reference status bar (S5-T09b); the stub has no `app.snapshot`, so the slice is seeded here.
   kineStore.setState((s) => ({
-    app: { ...s.app, llm: { backend: 'claude-cli', installed: true, auth: 'signed_in' }, usage: seed.usage ?? null },
+    app: { ...s.app, settings: (globalThis as { __kineLiveSettings?: typeof s.app.settings }).__kineLiveSettings ?? s.app.settings, llm: { backend: 'claude-cli', installed: true, auth: 'signed_in' }, usage: seed.usage ?? null },
     entities: { ...s.entities, ideas: seed.ideas ?? {} },
     ui: {
       ...s.ui,

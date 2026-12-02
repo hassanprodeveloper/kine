@@ -248,4 +248,10 @@ describe('sheet panel model pick (PV2)', () => {
     expect(defaultSheetModel(ms, 'gone')).toBe('a');
     expect(defaultSheetModel([], null)).toBeNull();
   });
+  it('falls back to the Settings default image model when usable, before the first (DL-102)', () => {
+    const ms = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
+    expect(defaultSheetModel(ms, null, 'b')).toBe('b');
+    expect(defaultSheetModel(ms, 'a', 'b')).toBe('a');
+    expect(defaultSheetModel(ms, null, 'gone')).toBe('a');
+  });
 });

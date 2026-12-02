@@ -68,8 +68,9 @@ export function pickSheetModel(r: CatalogModelsResult) {
   return first === undefined ? undefined : r.models.find((m) => m.id === first.id);
 }
 
-/** Default model: the last one used if still usable, else the first usable. */
-export const defaultSheetModel = (models: SheetModelOption[], last: string | null): string | null => (models.find((m) => m.id === last) ?? models[0])?.id ?? null;
+/** Default model (DL-85, DL-102): the last one used this session if still usable, else the Settings default image model if usable, else the first usable. */
+export const defaultSheetModel = (models: SheetModelOption[], last: string | null, configured: string | null = null): string | null =>
+  (models.find((m) => m.id === last) ?? models.find((m) => m.id === configured) ?? models[0])?.id ?? null;
 
 export function GenerateSheetPanelView(p: GenerateSheetPanelViewProps) {
   const d = p.draft;
@@ -190,6 +191,7 @@ export function GenerateSheetPanel({ projectId, subjectId, subjectName, kind, lo
   const draft = useKine((s) => selectSheetDraft(s, lookId));
   const [models, setModels] = useState<SheetModelOption[]>([]);
   const [sendError, setSendError] = useState<string | null>(null);
+  const configured = useKine((s) => s.app.settings?.defaults?.imageModel ?? null);
 
   useEffect(() => {
     let live = true;
@@ -204,7 +206,7 @@ export function GenerateSheetPanel({ projectId, subjectId, subjectName, kind, lo
     };
   }, []);
 
-  const modelId = draft.modelId !== null && models.some((m) => m.id === draft.modelId) ? draft.modelId : defaultSheetModel(models, lastSheetModelId());
+  const modelId = draft.modelId !== null && models.some((m) => m.id === draft.modelId) ? draft.modelId : defaultSheetModel(models, lastSheetModelId(), configured);
   const send = (): void => {
     if (modelId === null || draft.prompt === null) return;
     setSendError(null);

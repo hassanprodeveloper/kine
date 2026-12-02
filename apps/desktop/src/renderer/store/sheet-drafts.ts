@@ -9,7 +9,7 @@ export type SheetDraftStatus = 'idle' | 'writing' | 'ready' | 'error';
 
 export interface SheetDraft {
   description: string;
-  /** null = the default (last used, else the first usable). */
+  /** null = the default (last used this session, else `defaults.imageModel` when usable, else the first usable). */
   modelId: string | null;
   prompt: string | null;
   status: SheetDraftStatus;
