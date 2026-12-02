@@ -675,3 +675,11 @@ Commits read: `git log` S20-T01..T09 (migration `0009`, `take/report-issue.ts`, 
 
 ### Open owner questions
 Should DL-98 (3) drop the "until S20" clause once the sheet panel sends `issueIds` (PL-70)?
+
+### S20 close fixes (S20-T10, S20-T11)
+
+Commits read: `0b5b7a4` (T10), `106afe8` (T11). `docs/spec/03-api-contract.md:103` already lists `take.revise {…, issueEdits?}` with the 1–500 char note rule, edited in T10 and matching `packages/schema/src/commands/take.ts`. T11 (report an issue on studio outputs) adds no spec statement; DL-99 already says "studio image and video". No new edit.
+
+Left: PL-72 (ffmpeg test never run) stays an owner action in PLAN. Not run: a live app check.
+
+Open owner questions: None new.
