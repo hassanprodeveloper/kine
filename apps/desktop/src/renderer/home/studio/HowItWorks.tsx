@@ -1,4 +1,4 @@
-// Empty history (home-a-empty.html, EmptyState.md): how it works in three steps and New project. H16.
+// Empty history (home-a-empty.html, EmptyState.md): how it works in three steps and New film. H16.
 import { Icon, type IconKey } from '../../shell/icons';
 
 const STEPS: ReadonlyArray<{ n: number; icon: IconKey; title: string; text: string }> = [
@@ -19,7 +19,7 @@ export function HowItWorks({ onNewProject }: HowItWorksProps) {
           <Icon name="sparkle" size={26} />
         </div>
         <div className="k-empty__title">Nothing generated yet</div>
-        <div className="k-empty__text">Generate a single image or video without a project. Results are saved here.</div>
+        <div className="k-empty__text">Generate a single image or video without a film. Results are saved here.</div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16 }}>
         {STEPS.map((s) => (
@@ -44,7 +44,7 @@ export function HowItWorks({ onNewProject }: HowItWorksProps) {
         Making a full film?
         <button className="k-btn k-btn--secondary k-btn--sm" onClick={onNewProject}>
           <Icon name="plus" size={15} />
-          New project
+          New film
         </button>
       </div>
     </div>

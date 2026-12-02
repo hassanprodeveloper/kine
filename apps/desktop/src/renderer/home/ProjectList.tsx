@@ -57,7 +57,7 @@ export function ProjectRow(p: ProjectRowProps) {
         {p.mode === 'rename' ? (
           <form className={styles['inline']} onSubmit={submit}>
             <Input
-              aria-label="Project name"
+              aria-label="Film name"
               value={p.draft}
               onChange={(e) => p.onDraft(e.target.value)}
               onKeyDown={(e) => e.key === 'Escape' && p.onCancel()}
@@ -174,8 +174,8 @@ export function ProjectsBody({ projects, ...handlers }: ProjectsBodyProps) {
     return (
       <EmptyState
         icon={<FolderOpen {...ICON} />}
-        title="No projects yet"
-        subtitle="Create your first project to start a film."
+        title="No films yet"
+        subtitle="Create your first film to get started."
       />
     );
   }

@@ -6,7 +6,7 @@ test('O8 Welcome states the three data destinations as drawn', async ({ page }) 
   const facts = page.locator('.k-fact');
   await expect(facts).toHaveCount(3);
   await expect(facts.nth(0)).toContainText('Stays on this computer');
-  await expect(facts.nth(0)).toContainText('Projects, generated media and your keys are saved here.');
+  await expect(facts.nth(0)).toContainText('Films, generated media and your keys are saved here.');
   await expect(facts.nth(1)).toContainText('Sent to providers');
   await expect(facts.nth(1)).toContainText('Prompts and references go to the provider you choose, only when you press Generate.');
   await expect(facts.nth(2)).toContainText('Sent to Anthropic');

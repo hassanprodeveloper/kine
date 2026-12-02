@@ -26,7 +26,7 @@ export function HomeA({ composer, history, filter, onFilter, countOf, onToggleFa
       <div style={{ textAlign: 'center', marginBottom: 24 }}>
         <div className="display">What do you want to generate?</div>
         <div className="body-lg" style={{ color: 'var(--text-muted)', marginTop: 6 }}>
-          One image or video, no project needed. Use a project when you want a whole film.
+          One image or video, no film needed. Use a film when you want a whole story.
         </div>
       </div>
       <Composer {...composer} />

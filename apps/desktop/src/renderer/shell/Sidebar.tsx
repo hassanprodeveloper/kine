@@ -1,5 +1,5 @@
 // Home sidebar (Sidebar.md, NavItem.md; markup from reference/home-a-history.html).
-import type { MouseEvent } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { Icon, type IconKey } from './icons';
 
 export interface SidebarProject {
@@ -18,6 +18,10 @@ export interface SidebarProps {
   onOpenProject(id: string): void;
   onNewProject?(): void;
   onImportProject?(): void;
+  /** Row menu actions (A-98); an action without a handler is shown disabled. */
+  onRenameProject?(id: string): void;
+  onExportProject?(id: string): void;
+  onTrashProject?(id: string): void;
 }
 
 const DESTINATIONS: ReadonlyArray<{ id: Destination; label: string; icon: IconKey }> = [
@@ -39,7 +43,13 @@ export function projectMeta(progress: { approved: number; total: number } | null
   return `${Math.floor((progress.approved / progress.total) * 100)}%`;
 }
 
-export function Sidebar({ active, projects, onDestination, onOpenProject, onNewProject, onImportProject }: SidebarProps) {
+export function Sidebar({ active, projects, onDestination, onOpenProject, onNewProject, onImportProject, onRenameProject, onExportProject, onTrashProject }: SidebarProps) {
+  const [menu, setMenu] = useState<string | null>(null);
+  const ROW_ACTIONS = [
+    { label: 'Rename film', run: onRenameProject },
+    { label: 'Export film folder', run: onExportProject },
+    { label: 'Move film to trash', run: onTrashProject },
+  ];
   return (
     <aside className="k-sidebar" style={{ flex: 'none' }} data-shell="sidebar">
       <label className="k-input k-input--search">
@@ -63,21 +73,50 @@ export function Sidebar({ active, projects, onDestination, onOpenProject, onNewP
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, height: 32, padding: '0 4px 0 12px', color: 'var(--text-secondary)' }}>
         <Icon name="chevd" size={14} />
         <span className="body-strong" style={{ flex: 1 }}>
-          Projects
+          Films
         </span>
-        <button className="k-iconbtn" aria-label="Import project" onClick={onImportProject} disabled={onImportProject === undefined}>
+        <button className="k-iconbtn" aria-label="Import film" onClick={onImportProject} disabled={onImportProject === undefined}>
           <Icon name="folderplus" size={16} />
         </button>
-        <button className="k-iconbtn" aria-label="New project" onClick={onNewProject} disabled={onNewProject === undefined}>
+        <button className="k-iconbtn" aria-label="New film" onClick={onNewProject} disabled={onNewProject === undefined}>
           <Icon name="plus" size={16} />
         </button>
       </div>
       {projects.map((p) => (
-        <a key={p.id} className="k-nav" href="#" onClick={go(() => onOpenProject(p.id))}>
-          <Icon name="film" size={17} />
-          <span className="k-nav__label">{p.name}</span>
-          {p.meta !== null ? <span className="k-nav__meta">{p.meta}</span> : null}
-        </a>
+        <div key={p.id} style={{ position: 'relative' }} data-film-id={p.id}>
+          <a
+            className="k-nav"
+            href="#"
+            onClick={go(() => onOpenProject(p.id))}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setMenu(menu === p.id ? null : p.id);
+            }}
+          >
+            <Icon name="film" size={17} />
+            <span className="k-nav__label">{p.name}</span>
+            {p.meta !== null ? <span className="k-nav__meta">{p.meta}</span> : null}
+          </a>
+          {menu === p.id ? (
+            <div className="k-menu" role="menu" aria-label={`${p.name} actions`} onMouseLeave={() => setMenu(null)}>
+              {ROW_ACTIONS.map((a) => (
+                <button
+                  key={a.label}
+                  type="button"
+                  role="menuitem"
+                  className="k-menu__item"
+                  disabled={a.run === undefined}
+                  onClick={() => {
+                    setMenu(null);
+                    a.run?.(p.id);
+                  }}
+                >
+                  {a.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
       ))}
     </aside>
   );

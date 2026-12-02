@@ -10,13 +10,13 @@ export default function Gallery() {
     <AppFrame
       sidebar={
         <>
-          <Input placeholder="Search" aria-label="Search projects" data-ui="input" />
+          <Input placeholder="Search" aria-label="Search films" data-ui="input" />
           <NavRow icon={<Home {...icon} />} selected data-ui="navrow">
             Home
           </NavRow>
           <NavRow icon={<Settings {...icon} />}>Settings</NavRow>
-          <SectionHeader actions={<IconButton icon={<Plus {...icon} />} label="New project" data-ui="iconbutton" />}>
-            Projects
+          <SectionHeader actions={<IconButton icon={<Plus {...icon} />} label="New film" data-ui="iconbutton" />}>
+            Films
           </SectionHeader>
         </>
       }
@@ -47,7 +47,7 @@ export default function Gallery() {
           </Tooltip>
           <TextArea size="lg" placeholder="Paste script" aria-label="Script" data-ui="textarea" />
         </Panel>
-        <EmptyState icon={<Inbox {...icon} />} title="Nothing here yet" subtitle="Create a project to begin." />
+        <EmptyState icon={<Inbox {...icon} />} title="Nothing here yet" subtitle="Create a film to begin." />
       </div>
     </AppFrame>
   );

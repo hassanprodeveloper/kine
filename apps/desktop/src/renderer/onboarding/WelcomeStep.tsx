@@ -3,7 +3,7 @@ import mark from '../assets/brand/kine-icon.svg';
 import { Icon, type IconKey } from '../shell/icons';
 
 export const WELCOME_FACTS: ReadonlyArray<{ icon: IconKey; title: string; text: string }> = [
-  { icon: 'folder', title: 'Stays on this computer', text: 'Projects, generated media and your keys are saved here.' },
+  { icon: 'folder', title: 'Stays on this computer', text: 'Films, generated media and your keys are saved here.' },
   { icon: 'upload', title: 'Sent to providers', text: 'Prompts and references go to the provider you choose, only when you press Generate.' },
   { icon: 'sparkle', title: 'Sent to Anthropic', text: 'Script and scene text go to Claude through Claude Code when you ask it to draft.' },
 ];

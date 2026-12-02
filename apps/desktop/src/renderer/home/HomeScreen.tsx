@@ -97,8 +97,8 @@ export default function HomeScreen() {
         {creating ? (
           <form className={styles['create']} onSubmit={(e) => void create(e)}>
             <Input
-              aria-label="Project name"
-              placeholder="Project name"
+              aria-label="Film name"
+              placeholder="Film name"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               onKeyDown={(e) => e.key === 'Escape' && setCreating(false)}

@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-// H16: with no history, the "how it works" state with New project replaces the grid.
+// H16: with no history, the "how it works" state with New film replaces the grid.
 // (First submit swapping it for the grid needs send, H7: blocked, D2.)
-test('H16 empty history shows how it works and New project instead of the grid', async ({ page }) => {
+test('H16 empty history shows how it works and New film instead of the grid', async ({ page }) => {
   await page.goto('/?fixture=home-a-empty');
   const empty = page.getByTestId('how-it-works');
   await expect(empty).toBeVisible();
   await expect(empty.locator('.k-empty__title')).toHaveText('Nothing generated yet');
-  await expect(empty.getByRole('button', { name: 'New project' })).toBeVisible();
+  await expect(empty.getByRole('button', { name: 'New film' })).toBeVisible();
   await expect(page.getByTestId('history-grid')).toHaveCount(0);
   await expect(page.getByTestId('history-count')).toHaveCount(0);
 });

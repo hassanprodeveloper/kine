@@ -77,12 +77,12 @@ describe('formatting', () => {
 });
 
 describe('home screen shell', () => {
-  it('renders the brand mark with empty alt beside the name, and the Projects section header', () => {
+  it('renders the brand mark with empty alt beside the name, and the Films section header', () => {
     vi.stubGlobal('window', { kine: undefined });
     const html = renderToStaticMarkup(<HomeScreen />);
     expect(html).toContain('alt=""');
     expect(html).toContain('Kine');
-    expect(html).toContain('Projects');
+    expect(html).toContain('Films');
     expect(html).toContain('data-screen="home"');
     vi.unstubAllGlobals();
   });
@@ -93,18 +93,18 @@ describe('projects body branches', () => {
   it('loading: neither the empty state nor the list', () => {
     const html = renderToStaticMarkup(<ProjectsBody projects={null} {...handlers} />);
     expect(html).toContain('data-state="loading"');
-    expect(html).not.toContain('No projects yet');
+    expect(html).not.toContain('No films yet');
     expect(html).not.toContain('role="list"');
   });
   it('empty: the EmptyState', () => {
     const html = renderToStaticMarkup(<ProjectsBody projects={[]} {...handlers} />);
-    expect(html).toContain('No projects yet');
+    expect(html).toContain('No films yet');
     expect(html).not.toContain('role="list"');
   });
   it('list: the virtualized list container (rows need a layout, so none render under SSR)', () => {
     const html = renderToStaticMarkup(<ProjectsBody projects={[project]} {...handlers} />);
     expect(html).toContain('role="list"');
-    expect(html).not.toContain('No projects yet');
+    expect(html).not.toContain('No films yet');
   });
 });
 
