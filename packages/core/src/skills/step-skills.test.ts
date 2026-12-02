@@ -115,7 +115,8 @@ const cases: Case[] = [
     setup() {
       const sheetNode = mkNode('sheet', 'sheet:chars');
       project.db.sqlite.prepare("INSERT INTO subject (id, node_id, kind, name, slug) VALUES ('su1',?,'character','Ali','ali')").run(sheetNode);
-      const input = buildWritePromptInput(project.db.sqlite, { subjectId: 'su1', name: 'default', description: 'tall', referenceAssetIds: [], skillIds: [] }, () => null, now);
+      project.db.sqlite.prepare("INSERT INTO look (id, subject_id, name, slug, description) VALUES ('lk1','su1','Variant 1','variant-1','tall')").run();
+      const input = buildWritePromptInput(project.db.sqlite, { lookId: 'lk1', referenceAssetIds: [], skillIds: [] }, () => null, now);
       return { target: sheetNode, run: () => runner.runStep({ project }, { stepId: 'sheet.writePrompt', nodeId: sheetNode, input }) };
     },
   },

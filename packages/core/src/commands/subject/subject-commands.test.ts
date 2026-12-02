@@ -111,7 +111,7 @@ describe('subject and look commands', () => {
     }
   });
 
-  it('subject.create: the Elements node first, then subject, default look and sheet card; folder exists after commit', async () => {
+  it('subject.create: the Elements node first, then subject, first look "Variant 1" and sheet card; folder exists after commit', async () => {
     const r = await boot();
     const before = eventTypes(r).length;
     const c = await createSubject(r, 'character', 'Ali Baba', { role: 'thief', ageRange: null });
@@ -124,17 +124,17 @@ describe('subject and look commands', () => {
     expect(subject).toMatchObject({ id: c.subjectId, name: 'Ali Baba', slug: 'ali-baba', kind: 'character', node_id: c.nodeId });
     expect(subject.fields_json['role']).toEqual({ value: 'thief', source: 'user', missing: false });
     expect(subject.fields_json['ageRange']).toEqual({ value: null, source: 'user', missing: true });
-    expect(rows(r, 'SELECT * FROM look')[0]).toMatchObject({ id: c.lookId, subject_id: c.subjectId, name: 'default', slug: 'default' });
+    expect(rows(r, 'SELECT * FROM look')[0]).toMatchObject({ id: c.lookId, subject_id: c.subjectId, name: 'Variant 1', slug: 'variant-1' });
     expect(rows(r, 'SELECT * FROM card')[0]).toMatchObject({ id: c.cardId, node_id: c.nodeId, kind: 'sheet', look_id: c.lookId });
-    expect(existsSync(join(root(r), 'sheets/characters/ali-baba/default'))).toBe(true);
+    expect(existsSync(join(root(r), 'sheets/characters/ali-baba/variant-1'))).toBe(true);
   });
 
   it('subject.create: props and locations get their own folders; blank names and unknown kinds are rejected', async () => {
     const r = await boot();
     await createSubject(r, 'prop', 'Lamp');
     await createSubject(r, 'location', 'Old Bar');
-    expect(existsSync(join(root(r), 'sheets/props/lamp/default'))).toBe(true);
-    expect(existsSync(join(root(r), 'sheets/locations/old-bar/default'))).toBe(true);
+    expect(existsSync(join(root(r), 'sheets/props/lamp/variant-1'))).toBe(true);
+    expect(existsSync(join(root(r), 'sheets/locations/old-bar/variant-1'))).toBe(true);
     expect(code(await r.call('subject.create', { kind: 'prop', name: '  ' }))).toBe('invalid_request');
     expect(code(await r.call('subject.create', { kind: 'vehicle', name: 'x' }))).toBe('invalid_request');
   });
@@ -165,7 +165,7 @@ describe('subject and look commands', () => {
     s = SubjectRowSchema.parse(rows(r, 'SELECT * FROM subject')[0]);
     expect(s.fields_json['role']).toEqual({ value: null, source: 'user', missing: true });
     expect(s.fields_json['look']?.value).toBe('red coat');
-    expect(existsSync(join(root(r), 'sheets/characters/ali/default'))).toBe(true);
+    expect(existsSync(join(root(r), 'sheets/characters/ali/variant-1'))).toBe(true);
   });
 
   it('subject.update / delete on an unknown subject: invalid_request naming the entity (Q-1-90)', async () => {
@@ -191,7 +191,7 @@ describe('subject and look commands', () => {
     expect(snap.subjects).toEqual([]);
     expect(snap.cards).toEqual([]);
     expect(rows(r, 'SELECT deleted_at FROM subject')[0]!['deleted_at']).toBe(5000);
-    expect(existsSync(join(root(r), 'sheets/props/lamp/default'))).toBe(true);
+    expect(existsSync(join(root(r), 'sheets/props/lamp/variant-1'))).toBe(true);
     // gone for further edits, and for a repeated delete
     expect(code(await r.call('subject.delete', { subjectId: c.subjectId }))).toBe('invalid_request');
     expect(code(await r.call('subject.update', { subjectId: c.subjectId, name: 'x' }))).toBe('invalid_request');
@@ -235,7 +235,7 @@ describe('subject and look commands', () => {
     expect(await r.ok('look.update', { lookId: c.lookId, name: 'Casual', description: 'jeans', panelCrops: crops })).toEqual({ lookId: c.lookId, derived: false });
     expect(eventTypes(r).slice(before)).toEqual(['look.upserted']);
     const row = rows(r, 'SELECT name, slug, description, panel_crops_json FROM look WHERE id = ?', c.lookId)[0]!;
-    expect(row).toMatchObject({ name: 'Casual', slug: 'default', description: 'jeans' });
+    expect(row).toMatchObject({ name: 'Casual', slug: 'variant-1', description: 'jeans' });
     expect(JSON.parse(row['panel_crops_json'] as string)).toEqual(crops);
     const bad = await r.call('look.update', { lookId: ulid(), name: 'x' });
     expect(code(bad)).toBe('invalid_request');
@@ -302,15 +302,14 @@ describe('subject and look commands', () => {
       expect(rows(r, 'SELECT id FROM look WHERE id = ?', y.lookId)).toHaveLength(1);
     });
 
-    it('refuses the default look, a subject\'s last look and an unknown look as invalid_request', async () => {
+    it('DL-85: the first look of a subject with two looks can be deleted; the only look and an unknown look are refused', async () => {
       const r = await boot();
       const c = await createSubject(r, 'character', 'Ali');
       await r.ok('look.create', { subjectId: c.subjectId, name: 'Suit' });
-      expect(code(await r.call('look.delete', { lookId: c.lookId }))).toBe('invalid_request');
+      expect(await r.ok('look.delete', { lookId: c.lookId })).toEqual({ lookId: c.lookId });
+      expect(rows(r, 'SELECT id FROM look WHERE id = ?', c.lookId)).toHaveLength(0);
       expect(code(await r.call('look.delete', { lookId: ulid() }))).toBe('invalid_request');
-      // last look: rename the default's slug away so only the last-look rule applies
       const d = await createSubject(r, 'prop', 'Lamp');
-      r.open.db.sqlite.prepare("UPDATE look SET slug = 'base' WHERE id = ?").run(d.lookId);
       const res = await r.call('look.delete', { lookId: d.lookId });
       expect(code(res)).toBe('invalid_request');
       expect(message(res)).toMatch(/last look/);

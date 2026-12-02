@@ -1,4 +1,4 @@
-// sheet.writePrompt (S4-T03, W12): Claude writes the sheet prompt for a new variant. The run is recorded on the subject's
+// sheet.writePrompt (S4-T03, W12): Claude writes the sheet prompt for an existing variant (DL-84). The run is recorded on the subject's
 // node; the locked variants of the subject are attached automatically (W11). Nothing else is created.
 import { SheetWritePromptPayloadSchema, SheetWritePromptResultSchema, type SheetWritePromptInput, type SubjectKind } from '@kine/schema';
 import { KineErrorException, kineError } from '../../errors';
@@ -14,14 +14,16 @@ const mimeOf = (relPath: string, mime: string | null): string => mime ?? (/\.jpe
 /** The step input of a variant: subject row, picked references and the subject's locked variants (auto-attached). */
 export function buildWritePromptInput(
   sqlite: SqliteDb,
-  p: { subjectId: string; name: string; description: string; referenceAssetIds: string[]; skillIds: string[] },
+  p: { lookId: string; referenceAssetIds: string[]; skillIds: string[] },
   aspectOf: (kind: SubjectKind) => string | null,
   at: number,
 ): SheetWritePromptInput {
-  const subject = sqlite.prepare('SELECT node_id, name, kind FROM subject WHERE id = ? AND deleted_at IS NULL').get(p.subjectId) as
-    | { node_id: string; name: string; kind: SubjectKind }
-    | undefined;
-  if (subject === undefined) throw kineError('invalid_request', `unknown subject ${p.subjectId}`, { at });
+  const subject = sqlite
+    .prepare(
+      'SELECT s.id, s.node_id, s.name, s.kind, l.name AS look_name, l.description FROM look l JOIN subject s ON s.id = l.subject_id WHERE l.id = ? AND s.deleted_at IS NULL',
+    )
+    .get(p.lookId) as { id: string; node_id: string; name: string; kind: SubjectKind; look_name: string; description: string } | undefined;
+  if (subject === undefined) throw kineError('invalid_request', `unknown look ${p.lookId}`, { at });
   const assetOf = sqlite.prepare("SELECT rel_path, mime FROM asset WHERE id = ? AND kind = 'image' AND state = 'ready'");
   const references = p.referenceAssetIds.map((id) => {
     const a = assetOf.get(id) as { rel_path: string; mime: string | null } | undefined;
@@ -30,14 +32,14 @@ export function buildWritePromptInput(
   });
   const locked = sqlite
     .prepare('SELECT l.name, a.rel_path, a.mime FROM look l JOIN asset a ON a.id = l.locked_sheet_asset_id WHERE l.subject_id = ? ORDER BY l.id')
-    .all(p.subjectId) as { name: string; rel_path: string; mime: string | null }[];
+    .all(subject.id) as { name: string; rel_path: string; mime: string | null }[];
   return {
     nodeId: subject.node_id,
-    subjectId: p.subjectId,
+    subjectId: subject.id,
     kind: subject.kind,
     subjectName: subject.name,
-    name: p.name,
-    description: p.description,
+    name: subject.look_name,
+    description: subject.description,
     outputSpec: sheetOutputSpec(subject.kind),
     aspectRatio: aspectOf(subject.kind),
     references,

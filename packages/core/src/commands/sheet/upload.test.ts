@@ -122,7 +122,7 @@ const source = (name: string, bytes: Buffer): string => {
 const tmpLeft = (r: Rig): string[] => (existsSync(join(r.open.root, 'tmp')) ? readdirSync(join(r.open.root, 'tmp')) : []);
 
 describe('sheet.upload', () => {
-  const up = (r: Rig, c: Created, path: string, name = 'Suit') => r.call('sheet.upload', { subjectId: c.subjectId, name, path });
+  const up = (r: Rig, c: Created, path: string) => r.call('sheet.upload', { lookId: c.lookId, path });
 
   it('is registered on the project stream with schemas', () => {
     expect(discoverCommands().get('sheet.upload')?.stream).toBe('project');
@@ -136,16 +136,16 @@ describe('sheet.upload', () => {
     expect(r.rpcCalls).toEqual([]);
   });
 
-  it('copies a png into a new named variant: look + card + asset + take, no attempt, no job', async () => {
+  it('copies a png as a take of the given variant: asset + take, no new look, no attempt, no job', async () => {
     const r = await boot();
     const c = await prop(r);
     const src = source('lamp.PNG', PNG);
     r.probe.fn = async () => ({ width: 640, height: 360, codec: 'png' });
-    const res = await r.ok<{ lookId: string; cardId: string; takeId: string }>('sheet.upload', { subjectId: c.subjectId, name: 'Suit', path: src });
-    expect(res.lookId).not.toBe(c.lookId);
-    expect(rows(r, 'SELECT name, slug, subject_id FROM look WHERE id = ?', res.lookId)).toEqual([{ name: 'Suit', slug: 'suit', subject_id: c.subjectId }]);
-    expect(rows(r, "SELECT look_id FROM card WHERE id = ? AND kind = 'sheet'", res.cardId)).toEqual([{ look_id: res.lookId }]);
-    const rel = 'sheets/props/lamp/suit/sheet_v01.png';
+    const res = await r.ok<{ lookId: string; cardId: string; takeId: string }>('sheet.upload', { lookId: c.lookId, path: src });
+    expect(res.lookId).toBe(c.lookId);
+    expect(res.cardId).toBe(c.cardId);
+    expect(rows(r, 'SELECT name, slug FROM look WHERE subject_id = ?', c.subjectId)).toEqual([{ name: 'Variant 1', slug: 'variant-1' }]);
+    const rel = 'sheets/props/lamp/variant-1/sheet_v01.png';
     expect(sha(readFileSync(join(r.open.root, rel)))).toBe(sha(PNG));
     const asset = rows(r, 'SELECT * FROM asset')[0]!;
     expect(asset).toMatchObject({ kind: 'image', role: 'sheet', origin: 'imported', state: 'ready', rel_path: rel, mime: 'image/png', sha256: sha(PNG), size_bytes: PNG.length, width: 640, height: 360 });
@@ -160,19 +160,20 @@ describe('sheet.upload', () => {
   it('reads the size from the header when no probe exists', async () => {
     const r = await boot();
     const c = await prop(r);
-    await r.ok('sheet.upload', { subjectId: c.subjectId, name: 'Wide', path: source('w.png', PNG_2048) });
+    await r.ok('sheet.upload', { lookId: c.lookId, path: source('w.png', PNG_2048) });
     expect(rows(r, 'SELECT width, height FROM asset')[0]).toEqual({ width: 2048, height: 1024 });
   });
 
-  it('stores jpeg as jpg; two uploads make two variants', async () => {
+  it('stores jpeg as jpg; two uploads to one variant are two takes and two versions', async () => {
     const r = await boot();
     const c = await prop(r);
-    await r.ok('sheet.upload', { subjectId: c.subjectId, name: 'A', path: source('a.jpeg', JPG) });
-    await r.ok('sheet.upload', { subjectId: c.subjectId, name: 'B', path: source('b.jpg', JPG) });
+    await r.ok('sheet.upload', { lookId: c.lookId, path: source('a.jpeg', JPG) });
+    await r.ok('sheet.upload', { lookId: c.lookId, path: source('b.jpg', JPG) });
     expect(rows(r, 'SELECT rel_path, mime FROM asset ORDER BY rel_path')).toEqual([
-      { rel_path: 'sheets/props/lamp/a/sheet_v01.jpg', mime: 'image/jpeg' },
-      { rel_path: 'sheets/props/lamp/b/sheet_v01.jpg', mime: 'image/jpeg' },
+      { rel_path: 'sheets/props/lamp/variant-1/sheet_v01.jpg', mime: 'image/jpeg' },
+      { rel_path: 'sheets/props/lamp/variant-1/sheet_v02.jpg', mime: 'image/jpeg' },
     ]);
+    expect(rows(r, 'SELECT number FROM take ORDER BY number')).toEqual([{ number: 1 }, { number: 2 }]);
   });
 
   it('refuses webp, other extensions and a renamed non-image with the G9 message; nothing is left behind', async () => {
@@ -229,13 +230,13 @@ describe('sheet.upload', () => {
     const real = source('real.png', PNG);
     const link = join(dir, 'src', 'link.png');
     symlinkSync(real, link);
-    await r.ok('sheet.upload', { subjectId: c.subjectId, name: 'Linked', path: link });
-    expect(sha(readFileSync(join(r.open.root, 'sheets/props/lamp/linked/sheet_v01.png')))).toBe(sha(PNG));
+    await r.ok('sheet.upload', { lookId: c.lookId, path: link });
+    expect(sha(readFileSync(join(r.open.root, 'sheets/props/lamp/variant-1/sheet_v01.png')))).toBe(sha(PNG));
   });
 
-  it('an unknown subject is invalid_request', async () => {
+  it('an unknown look is invalid_request', async () => {
     const r = await boot();
-    expect(code(await r.call('sheet.upload', { subjectId: ulid(), name: 'X', path: source('x.png', PNG) }))).toBe('invalid_request');
+    expect(code(await r.call('sheet.upload', { lookId: ulid(), path: source('x.png', PNG) }))).toBe('invalid_request');
   });
 });
 

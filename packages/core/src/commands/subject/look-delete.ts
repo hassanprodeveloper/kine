@@ -1,5 +1,5 @@
 // look.delete (DL-80): in one transaction deletes the look's identity rows and the look, and soft-deletes its `sheet` card.
-// Refused `locked` while a shot or an approved scene uses the look, `invalid_request` for the `default` look and a subject's last look.
+// Refused `locked` while a shot or an approved scene uses the look, `invalid_request` for a subject's last look (DL-85: no look is special).
 // Sheet files stay on disk (10 §1).
 import { LookDeletePayloadSchema, LookDeleteResultSchema } from '@kine/schema';
 import { lookUse } from '../../domain/subjects';
@@ -15,9 +15,8 @@ export const command = defineCommand({
   handle(ctx, { lookId }) {
     const open = openUnlockedProject(ctx);
     return open.tx((tx) => {
-      const look = tx.sqlite.prepare('SELECT subject_id, slug FROM look WHERE id = ?').get(lookId) as { subject_id: string; slug: string } | undefined;
+      const look = tx.sqlite.prepare('SELECT subject_id FROM look WHERE id = ?').get(lookId) as { subject_id: string } | undefined;
       if (look === undefined) throw kineError('invalid_request', `unknown look ${lookId}`, { at: ctx.now });
-      if (look.slug === 'default') throw kineError('invalid_request', 'the default look cannot be removed', { at: ctx.now });
       const count = (tx.sqlite.prepare('SELECT COUNT(*) AS c FROM look WHERE subject_id = ?').get(look.subject_id) as { c: number }).c;
       if (count <= 1) throw kineError('invalid_request', "a subject's last look cannot be removed", { at: ctx.now });
       const used = lookUse(tx, lookId);

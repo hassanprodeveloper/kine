@@ -3,7 +3,7 @@
 // shots (Q-1-40) and Seedream's sync path finishes it (Q-2-47, 2.05). `n` is 1 per call (DL-16).
 import { SheetGeneratePayloadSchema, SheetGenerateResultSchema, SubjectFieldsSchema, type ModelManifest, type SubjectKind } from '@kine/schema';
 import { lockedSheetMessage } from '../../domain/lock';
-import { createLook, lookUse } from '../../domain/subjects';
+import { lookUse } from '../../domain/subjects';
 import { createTakes } from '../../domain/generate-takes';
 import { parseStyleBlock, styleBlockText } from '../../domain/style';
 import { kineError } from '../../errors';
@@ -89,11 +89,7 @@ export const command = defineCommand({
     const project = openUnlockedProject(ctx);
     return project.tx((tx) => {
       const emitCtx = { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id };
-      // S4-T03 (W12): a new variant is created node-first (look + sheet card), then generated like an existing look.
-      const lookId =
-        'lookId' in payload
-          ? payload.lookId
-          : createLook(tx, { now: ctx.now, emit: (inputs) => project.events.emit(inputs, emitCtx) }, { subjectId: payload.subjectId, name: payload.name, description: payload.description }).lookId;
+      const { lookId } = payload;
       const look = loadLook(tx.sqlite, lookId, ctx.now);
       if (look.locked_sheet_asset_id !== null) throw kineError('locked', lockedSheetMessage(lookUse(tx, lookId)), { at: ctx.now });
       const card = tx.sqlite.prepare("SELECT id, take_count FROM card WHERE look_id = ? AND kind = 'sheet' AND deleted_at IS NULL").get(lookId) as

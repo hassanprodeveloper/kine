@@ -31,7 +31,7 @@ const fields = (): SubjectFields => userFields({ role: 'lead' });
 const types = () => emitted.map((e) => e.type);
 
 describe('createSubjectWithDefaultLook (Q-2-12, Q-2-44)', () => {
-  it('creates the one Elements node first (ready, idem elements:root, ref_id NULL), then subject, default look and sheet card', () => {
+  it('creates the one Elements node first (ready, idem elements:root, ref_id NULL), then subject, first look "Variant 1" and sheet card', () => {
     const r = createSubjectWithDefaultLook(tx, ctx(), { kind: 'character', name: 'Ali', fields: fields() });
     expect(types()).toEqual(['node.upserted', 'subject.upserted', 'look.upserted', 'card.upserted']);
     const node = db.prepare('SELECT * FROM node').get() as Record<string, unknown>;
@@ -40,9 +40,9 @@ describe('createSubjectWithDefaultLook (Q-2-12, Q-2-44)', () => {
     expect(subject).toMatchObject({ id: r.subjectId, kind: 'character', name: 'Ali', slug: 'ali', node_id: r.nodeId, deleted_at: null });
     expect(subject.fields_json['role']).toEqual({ value: 'lead', source: 'user', missing: false });
     const look = LookRowSchema.parse(db.prepare('SELECT * FROM look').get());
-    expect(look).toMatchObject({ id: r.lookId, subject_id: r.subjectId, name: 'default', slug: 'default', description: '', locked_sheet_asset_id: null, panel_crops_json: null });
+    expect(look).toMatchObject({ id: r.lookId, subject_id: r.subjectId, name: 'Variant 1', slug: 'variant-1', description: '', locked_sheet_asset_id: null, panel_crops_json: null });
     expect(db.prepare('SELECT * FROM card').get()).toMatchObject({ id: r.cardId, node_id: r.nodeId, kind: 'sheet', look_id: r.lookId, shot_id: null, take_count: 0, deleted_at: null });
-    expect(r.sheetFolder).toBe('sheets/characters/ali/default');
+    expect(r.sheetFolder).toBe('sheets/characters/ali/variant-1');
   });
 
   it('a second subject adds no node; both subjects point at the Elements node and no sheet node exists (DL-70)', () => {

@@ -3,7 +3,7 @@
 // Claude for the prompt (`sheet.writePrompt`, nothing is created); the written prompt then shows in an editable field of the
 // description's `k-input` type (A-9) and the same button sends `sheet.generate` for a new named variant (A-32).
 // Shown in the shared dialog shell so G1 holds: focus moves in, Tab stays inside, Esc closes, focus returns to the opener.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CatalogModelsResult } from '@kine/schema';
 import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
@@ -181,13 +181,22 @@ export function GenerateSheetPanel({ projectId, subjectId, subjectName, kind, de
     };
   }, []);
 
-  const base = { subjectId, name: name.trim(), description, referenceAssetIds: [] as string[], skillIds: [] as string[], ...(modelId !== null ? { modelId } : {}) };
+  // DL-84: the sheet commands target a variant, so the named variant is created first (once), then written and generated.
+  // S12-T04 replaces this panel; this keeps the renderer compiling and working meanwhile.
+  const lookRef = useRef<string | null>(null);
+  const ensureLook = async (): Promise<string> => {
+    if (lookRef.current !== null) return lookRef.current;
+    const created = await getKine().command('look.create', { subjectId, name: name.trim(), description }, stream);
+    const id = (created as { lookId?: string } | null)?.lookId ?? '';
+    lookRef.current = id;
+    return id;
+  };
   const go = (): void => {
     setBusy(true);
     setError(null);
     if (prompt === null) {
-      getKine()
-        .command('sheet.writePrompt', base, stream)
+      ensureLook()
+        .then((lookId) => getKine().command('sheet.writePrompt', { lookId, referenceAssetIds: [], skillIds: [], ...(modelId !== null ? { modelId } : {}) }, stream))
         .then((r) => {
           setPrompt(r.prompt);
           setBusy(false);
@@ -198,8 +207,8 @@ export function GenerateSheetPanel({ projectId, subjectId, subjectName, kind, de
         });
       return;
     }
-    getKine()
-      .command('sheet.generate', { ...base, prompt: prompt.trim() }, stream)
+    ensureLook()
+      .then((lookId) => getKine().command('sheet.generate', { lookId, prompt: prompt.trim(), ...(modelId !== null ? { modelId } : {}) }, stream))
       .then(() => onClose())
       .catch((err: unknown) => {
         setError(message(err));

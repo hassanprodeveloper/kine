@@ -13,19 +13,18 @@ describe("sheet commands and query (03 §3-4, Q-2-22)", () => {
     expect(c.payload.safeParse({ prompt: "p" }).success).toBe(false);
     expect(c.result.safeParse({ cardId: ULID, takeIds: [ULID2] }).success).toBe(true);
   });
-  it("sheet.generate (S4-T03) also takes a new variant; sheet.writePrompt", () => {
+  it("sheet.generate no longer creates a variant; sheet.writePrompt takes a lookId (DL-84)", () => {
     const g = commandSchemas["sheet.generate"]!;
-    expect(g.payload.safeParse({ subjectId: ULID, name: "Suit", prompt: "p" }).success).toBe(true);
-    expect(g.payload.safeParse({ subjectId: ULID, name: "Suit" }).success).toBe(false);
+    expect(g.payload.safeParse({ subjectId: ULID, name: "Suit", prompt: "p" }).success).toBe(false);
     const w = commandSchemas["sheet.writePrompt"]!;
-    expect(w.payload.safeParse({ subjectId: ULID, name: "Suit", referenceAssetIds: [ULID], skillIds: ["a"] }).success).toBe(true);
-    expect(w.payload.safeParse({ name: "Suit" }).success).toBe(false);
+    expect(w.payload.safeParse({ lookId: ULID, referenceAssetIds: [ULID], skillIds: ["a"] }).success).toBe(true);
+    expect(w.payload.safeParse({ subjectId: ULID, name: "Suit" }).success).toBe(false);
     expect(w.result.safeParse({ prompt: "p" }).success).toBe(true);
   });
-  it("sheet.upload names a new variant from a path", () => {
+  it("sheet.upload targets a lookId", () => {
     const c = commandSchemas["sheet.upload"]!;
-    expect(c.payload.safeParse({ subjectId: ULID, name: "Suit", path: "/a/b.png" }).success).toBe(true);
-    expect(c.payload.safeParse({ subjectId: ULID, name: "  ", path: "/a/b.png" }).success).toBe(false);
+    expect(c.payload.safeParse({ lookId: ULID, path: "/a/b.png" }).success).toBe(true);
+    expect(c.payload.safeParse({ subjectId: ULID, name: "Suit", path: "/a/b.png" }).success).toBe(false);
     expect(c.payload.safeParse({ lookId: ULID }).success).toBe(false);
     expect(c.result.safeParse({ lookId: ULID, cardId: ULID, takeId: ULID2 }).success).toBe(true);
   });

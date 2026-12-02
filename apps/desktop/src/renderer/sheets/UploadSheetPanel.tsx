@@ -124,13 +124,18 @@ export function UploadSheetPanel({ projectId, subjectId, defaultName, onClose, o
     if (file === null || !file.ok) return;
     setBusy(true);
     setError(null);
+    // DL-84: `sheet.upload` targets a variant, so the named variant is created first (S12-T04 replaces this panel).
     getKine()
-      .command('sheet.upload', { subjectId, name: name.trim(), path: file.path }, stream)
-      .then((r) => {
+      .command('look.create', { subjectId, name: name.trim() }, stream)
+      .then((created) => {
         // A stub engine may acknowledge with null; the new look id is only used to show the variant.
-        const lookId = (r as { lookId?: string } | null)?.lookId;
-        if (lookId !== undefined) onAdded?.(lookId);
-        onClose();
+        const lookId = (created as { lookId?: string } | null)?.lookId ?? '';
+        return getKine()
+          .command('sheet.upload', { lookId, path: file.path }, stream)
+          .then(() => {
+            if (lookId !== '') onAdded?.(lookId);
+            onClose();
+          });
       })
       .catch((err: unknown) => {
         setError(message(err));

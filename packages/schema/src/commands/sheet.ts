@@ -9,23 +9,11 @@ export const SheetGenerateExistingSchema = z.strictObject({
   prompt: z.string().trim().min(1).optional(),
   modelId: z.string().min(1).optional(),
 });
-/** S4-T03 (W12): a new named variant of a subject (the look is created node-first), with the written prompt. */
-export const SheetGenerateVariantSchema = z.strictObject({
-  subjectId: UlidSchema,
-  name: z.string().trim().min(1),
-  description: z.string().default(""),
-  referenceAssetIds: z.array(UlidSchema).default([]),
-  skillIds: z.array(z.string()).default([]),
-  modelId: z.string().min(1).optional(),
-  prompt: z.string().trim().min(1),
-});
-export const SheetGeneratePayloadSchema = z.union([SheetGenerateExistingSchema, SheetGenerateVariantSchema]);
+export const SheetGeneratePayloadSchema = SheetGenerateExistingSchema;
 
-/** `sheet.writePrompt` (S4-T03, W12): Claude writes the sheet prompt; nothing is created. */
+/** `sheet.writePrompt` (S4-T03, W12; DL-84): Claude writes the sheet prompt of one existing variant; nothing is created. */
 export const SheetWritePromptPayloadSchema = z.strictObject({
-  subjectId: UlidSchema,
-  name: z.string().trim().min(1),
-  description: z.string().default(""),
+  lookId: UlidSchema,
   referenceAssetIds: z.array(UlidSchema).default([]),
   skillIds: z.array(z.string()).default([]),
   modelId: z.string().min(1).optional(),
@@ -33,10 +21,9 @@ export const SheetWritePromptPayloadSchema = z.strictObject({
 export const SheetWritePromptResultSchema = z.strictObject({ prompt: z.string().min(1) });
 export const SheetGenerateResultSchema = z.strictObject({ cardId: UlidSchema, takeIds: z.array(UlidSchema) });
 
-/** `sheet.upload` (S4-T02, A-31): a new named variant from one picked PNG/JPG; the file path comes from `sheet.probeUpload`. */
+/** `sheet.upload` (S4-T02, A-31; DL-84): one picked PNG/JPG becomes a take of an existing variant's sheet; the file path comes from `sheet.probeUpload`. */
 export const SheetUploadPayloadSchema = z.strictObject({
-  subjectId: UlidSchema,
-  name: z.string().trim().min(1),
+  lookId: UlidSchema,
   path: z.string().min(1),
 });
 export const SheetUploadResultSchema = z.strictObject({ lookId: UlidSchema, cardId: UlidSchema, takeId: UlidSchema });

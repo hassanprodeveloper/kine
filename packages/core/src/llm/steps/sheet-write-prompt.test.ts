@@ -114,7 +114,7 @@ describe('sheet.writePrompt command', () => {
       .prepare("INSERT INTO asset (id, kind, role, rel_path, state, origin, mime, created_at) VALUES ('a1','image','sheet','sheets/locations/dock/default/sheet_v01.png','ready','generated','image/png',1)")
       .run();
     open.db.sqlite.prepare("UPDATE look SET locked_sheet_asset_id = 'a1', locked_at = 1 WHERE id = ?").run(subj.lookId);
-    const res = await call('sheet.writePrompt', { subjectId: subj.subjectId, name: 'Night', description: 'at night', modelId: 'seedream-5.5' }, stream);
+    const res = await call('sheet.writePrompt', { lookId: subj.lookId, modelId: 'seedream-5.5' }, stream);
     expect(res.ok && res.data).toEqual({ prompt: 'Written by Claude' });
     const req = backend.calls[0]!.req!;
     expect(req.attachments.map((a) => a.relPath)).toEqual(['sheets/locations/dock/default/sheet_v01.png']);

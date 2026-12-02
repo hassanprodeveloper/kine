@@ -180,7 +180,7 @@ describe('approve -> extraction (FakeBackend)', () => {
     expect(q("SELECT COUNT(*) AS n FROM node WHERE type='sheet'")[0]).toEqual({ n: 0 });
     expect(q('SELECT COUNT(DISTINCT node_id) AS n FROM subject')[0]).toEqual({ n: 1 });
     expect(q("SELECT COUNT(*) AS n FROM card WHERE kind='sheet'")[0]).toEqual({ n: 5 });
-    expect(q('SELECT COUNT(*) AS n FROM look WHERE name = ?', 'default')[0]).toEqual({ n: 5 });
+    expect(q('SELECT COUNT(*) AS n FROM look WHERE name = ?', 'Variant 1')[0]).toEqual({ n: 5 });
     // every dialogue line has a character speaker (R-P1a, R-P2)
     const lines = q("SELECT d.text, s.kind, s.name FROM dialogue_line d JOIN subject s ON s.id = d.speaker_subject_id WHERE d.scene_id = (SELECT id FROM scene ORDER BY order_key LIMIT 1) ORDER BY d.order_key");
     expect(lines).toEqual([{ text: 'hey', kind: 'character', name: 'Bo' }, { text: 'yo', kind: 'character', name: 'Ali' }]);

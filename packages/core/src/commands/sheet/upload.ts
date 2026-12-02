@@ -1,20 +1,22 @@
-// sheet.upload (Task 2.07, S4-T02; PRD "Upload", 10 §6, Q-2-51, A-31): a new named variant from one picked PNG or JPG.
+// sheet.upload (Task 2.07, S4-T02; PRD "Upload", 10 §6, Q-2-51, A-31): one picked PNG or JPG as a take of an existing variant (DL-84).
 // The path comes from `sheet.probeUpload` (host dialog); this re-checks the extension and the content (magic bytes; webp
 // and renamed non-images are refused), copies the bytes into `sheets/...` (`.part` -> fsync -> rename, no symlink
-// followed on the way in) and, in one transaction, adds the look, its sheet card and a ready imported take: no attempt,
+// followed on the way in) and, in one transaction, adds a ready imported take to the look's sheet card: no attempt,
 // no job. The picked path never leaves this function.
 import { createHash, randomBytes } from 'node:crypto';
 import { closeSync, constants, fsyncSync, mkdirSync, openSync, readSync, renameSync, rmSync, fstatSync, writeSync } from 'node:fs';
 import { extname, isAbsolute } from 'node:path';
-import { SheetUploadPayloadSchema, SheetUploadResultSchema, type SubjectKind } from '@kine/schema';
+import { SheetUploadPayloadSchema, SheetUploadResultSchema } from '@kine/schema';
 import { ulid } from 'ulid';
-import { createLook } from '../../domain/subjects';
+import { lockedSheetMessage } from '../../domain/lock';
+import { lookUse } from '../../domain/subjects';
 import { KineErrorException, kineError } from '../../errors';
 import type { ProbeInfo } from '../../storage/download';
 import { resolveInside } from '../../storage/paths';
-import { ensureSheetFolder, sheetFolderRel, sheetRelPath } from '../../storage/sheet-path';
+import { ensureSheetFolder, nextSheetVersion, sheetFolderRel, sheetRelPath } from '../../storage/sheet-path';
 import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
+import { loadLook } from './generate';
 
 /** S4-T02 (W12): PNG or JPG only; `jpeg` is the same format as `jpg` and is stored as `jpg` (Q-2-14). */
 export const UPLOAD_EXTENSIONS = ['png', 'jpg', 'jpeg'] as const;
@@ -78,7 +80,7 @@ export const command = defineCommand({
   payload: SheetUploadPayloadSchema,
   result: SheetUploadResultSchema,
   stream: 'project',
-  async handle(ctx, { subjectId, name, path: picked }) {
+  async handle(ctx, { lookId, path: picked }) {
     const open = openUnlockedProject(ctx);
     const bad = (message: string) => kineError('invalid_request', message, { at: ctx.now });
     // Absolute path, allowed extension, regular file, known header (the renderer's path is not trusted).
@@ -87,7 +89,7 @@ export const command = defineCommand({
     if (!(UPLOAD_EXTENSIONS as readonly string[]).includes(claimed)) throw bad(UPLOAD_FORMAT_MESSAGE);
     const ext: UploadFormat = claimed === 'jpeg' ? 'jpg' : (claimed as UploadFormat);
     open.tx((tx) => {
-      if (tx.sqlite.prepare('SELECT 1 FROM subject WHERE id = ? AND deleted_at IS NULL').get(subjectId) === undefined) throw bad(`unknown subject ${subjectId}`);
+      loadLook(tx.sqlite, lookId, ctx.now); // unknown look -> invalid_request
     });
 
     const tmp = resolveInside(open.root, `tmp/sheet-upload.${randomBytes(6).toString('hex')}.part`);
@@ -154,12 +156,14 @@ export const command = defineCommand({
       let renamed = false;
       try {
         const out = open.tx((tx) => {
-          const look = createLook(tx, { now: ctx.now, emit: (inputs) => open.events.emit(inputs, emitCtx) }, { subjectId, name });
-          const lookId = look.lookId;
-          const card = { id: look.cardId, take_count: 0 };
-          const meta = tx.sqlite.prepare('SELECT s.slug AS subject_slug, s.kind AS kind FROM subject s WHERE s.id = ?').get(subjectId) as { subject_slug: string; kind: SubjectKind };
-          const folder = { kind: meta.kind, subjectSlug: meta.subject_slug, lookSlug: look.slug };
-          const relPath = sheetRelPath({ ...folder, version: 1, ext });
+          const look = loadLook(tx.sqlite, lookId, ctx.now);
+          if (look.locked_sheet_asset_id !== null) throw kineError('locked', lockedSheetMessage(lookUse(tx, lookId)), { at: ctx.now });
+          const card = tx.sqlite.prepare("SELECT id, take_count FROM card WHERE look_id = ? AND kind = 'sheet' AND deleted_at IS NULL").get(lookId) as
+            | { id: string; take_count: number }
+            | undefined;
+          if (card === undefined) throw bad(`look ${lookId} has no sheet card`);
+          const folder = { kind: look.kind, subjectSlug: look.subject_slug, lookSlug: look.look_slug };
+          const relPath = sheetRelPath({ ...folder, version: nextSheetVersion(tx, lookId), ext });
           ensureSheetFolder(open.root, sheetFolderRel(folder));
           finalAbs = resolveInside(open.root, relPath);
           renameSync(tmp, finalAbs);

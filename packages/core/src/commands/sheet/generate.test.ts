@@ -118,7 +118,7 @@ describe('sheet.generate', () => {
       modelId: 'seedream-5.5',
       provider: 'byteplus',
       settings: { size: '2560x1440', output_format: 'png', watermark: false, response_format: 'url', background: 'opaque' },
-      relPath: 'sheets/characters/ali/default/sheet_v01.png',
+      relPath: 'sheets/characters/ali/variant-1/sheet_v01.png',
       assetRole: 'sheet',
     });
     expect(req.prompt).toContain('role courier');
@@ -137,9 +137,9 @@ describe('sheet.generate', () => {
     await r.ok('sheet.generate', { lookId: c.lookId, modelId: 'seedream-5.5' });
     const [t1, t2] = takes(r).map((t) => JSON.parse(t['request_json'] as string));
     expect(t1.prompt).toBe('My own prompt');
-    expect(t1.relPath).toBe('sheets/props/brass-key/default/sheet_v01.png');
+    expect(t1.relPath).toBe('sheets/props/brass-key/variant-1/sheet_v01.png');
     expect(t2.prompt).toContain('Prop sheet of Brass key');
-    expect(t2.relPath).toBe('sheets/props/brass-key/default/sheet_v02.png');
+    expect(t2.relPath).toBe('sheets/props/brass-key/variant-1/sheet_v02.png');
     expect(takes(r).map((t) => t['number'])).toEqual([1, 2]);
   });
 
@@ -199,18 +199,17 @@ describe('sheet.generate', () => {
     expect(takes(r)).toEqual([]);
   });
 
-  it('S4-T03: a payload with subjectId + name creates the variant node-first and its take; a locked look is still refused', async () => {
+  it('DL-84: generate on a second variant adds a take to that variant\'s sheet card and creates no look; a locked look is still refused', async () => {
     const r = await boot();
     setProject(r, 'settings_json', { defaultImageModel: 'seedream-5.5' });
     const c = await createSubject(r, 'character', 'Ali');
-    const { cardId, takeIds } = await r.ok<{ cardId: string; takeIds: string[] }>('sheet.generate', { subjectId: c.subjectId, name: 'Suit', description: 'in a suit', prompt: 'Written prompt' });
-    const looks = rows(r, 'SELECT id, name, description FROM look WHERE subject_id = ?', c.subjectId);
-    expect(looks).toHaveLength(2);
-    const suit = looks.find((l) => l['name'] === 'Suit')!;
-    expect(suit).toMatchObject({ description: 'in a suit' });
-    expect(rows(r, 'SELECT look_id FROM card WHERE id = ?', cardId)[0]).toEqual({ look_id: suit['id'] });
+    const suit = await r.ok<{ lookId: string; cardId: string }>('look.create', { subjectId: c.subjectId, name: 'Suit', description: 'in a suit' });
+    const { cardId, takeIds } = await r.ok<{ cardId: string; takeIds: string[] }>('sheet.generate', { lookId: suit.lookId, prompt: 'Written prompt' });
+    expect(cardId).toBe(suit.cardId);
+    expect(rows(r, 'SELECT id FROM look WHERE subject_id = ?', c.subjectId)).toHaveLength(2);
     expect(JSON.parse(takes(r)[0]!['request_json'] as string)).toMatchObject({ prompt: 'Written prompt', relPath: 'sheets/characters/ali/suit/sheet_v01.png' });
     expect(takeIds).toHaveLength(1);
+    expect(code(await r.call('sheet.generate', { subjectId: c.subjectId, name: 'X', prompt: 'p' }))).toBe('invalid_request');
     r.open.db.sqlite.prepare("INSERT INTO asset (id,kind,role,rel_path,state,origin,mime,created_at) VALUES ('a1','image','sheet','sheets/characters/ali/default/sheet_v01.png','ready','generated','image/png',1)").run();
     r.open.db.sqlite.prepare("UPDATE look SET locked_sheet_asset_id = 'a1', locked_at = 1 WHERE id = ?").run(c.lookId);
     expect(code(await r.call('sheet.generate', { lookId: c.lookId }))).toBe('locked');

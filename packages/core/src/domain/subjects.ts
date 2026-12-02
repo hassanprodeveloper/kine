@@ -1,4 +1,4 @@
-// Subjects and looks (02 §3; Q-2-12, Q-2-44): node-first creation of a subject's sheet node, its `default` look and the
+// Subjects and looks (02 §3; Q-2-12, Q-2-44): node-first creation of a subject's sheet node, its first look "Variant 1" (DL-85) and the
 // look's `sheet` card, all inside the caller's transaction. Folders are created by the caller after the commit (Q-2-14).
 import { ulid } from 'ulid';
 import { SUBJECT_FIELD_KEYS, type SubjectFields, type SubjectKind } from '@kine/schema';
@@ -104,7 +104,7 @@ export function createLook(
 }
 
 /**
- * The project's one Elements node (`elements:root`, DL-70) comes first because `card.node_id` is NOT NULL; then the subject, its `default` look and that look's `sheet` card (Q-2-12). Slugs are unique per kind among all
+ * The project's one Elements node (`elements:root`, DL-70) comes first because `card.node_id` is NOT NULL; then the subject, its first look "Variant 1" (DL-85) and that look's `sheet` card (Q-2-12). Slugs are unique per kind among all
  * subjects, soft-deleted ones included (their folders stay, 10 §1).
  */
 export function ensureElementsNode(tx: ProjectTx, ctx: SubjectCtx): { nodeId: string } {
@@ -132,7 +132,7 @@ export function createSubjectWithDefaultLook(
     .prepare('INSERT INTO subject (id, kind, name, slug, fields_json, node_id) VALUES (?,?,?,?,?,?)')
     .run(subjectId, input.kind, input.name, slug, JSON.stringify(input.fields), nodeId);
   ctx.emit([{ type: 'subject.upserted', entityId: subjectId, data: { kind: input.kind, name: input.name, slug, fields: input.fields, node_id: nodeId } }]);
-  const look = createLook(tx, ctx, { subjectId, name: 'default' });
+  const look = createLook(tx, ctx, { subjectId, name: 'Variant 1' });
   return { subjectId, nodeId, ...look };
 }
 
