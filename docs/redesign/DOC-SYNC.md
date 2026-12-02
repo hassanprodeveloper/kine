@@ -458,9 +458,9 @@ DL-72, DL-74 and DL-77 still name Redo and Add node in the toolbar. They are dat
 
 None new.
 
-## S14 Bug fixes from the owner screenshots (S14-T01..S14-T08)
+## S14 Bug fixes from the owner screenshots (S14-T01..S14-T09)
 
-Commits read: S14-T01..T08 (`917659b`, `73c6326`, `8976f62`, `07c6182`, `f5ab964`, `1342c6b`, `0499885` and earlier); inputs `tasks/S14.md`, README DL-91 to DL-94. The DL rows, `03-api-contract.md:101` and `13-ui.md:57` were already in place.
+Commits read: S14-T01..T09 (T09 `5772b8b` is a test-only close fix: M3 allows the DL-94 `k-progress-slide` keyframe on `k-progress__fill` in an indeterminate track; no doc statement changes; `917659b`, `73c6326`, `8976f62`, `07c6182`, `f5ab964`, `1342c6b`, `0499885` and earlier); inputs `tasks/S14.md`, README DL-91 to DL-94. The DL rows, `03-api-contract.md:101` and `13-ui.md:57` were already in place.
 
 ### Files changed by this sync
 
