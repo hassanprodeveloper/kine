@@ -250,6 +250,7 @@ From `python3 -I scripts/token-report.py --since <slice start>`; baseline in `do
 | S18-T07 | pending | | | | |
 | S23-T01 | pending | | | | |
 | S23-T02 | pending | | | | |
+| S23-T03 | pending | | | | |
 | S19-T01 | pending | | | | |
 | S19-T02 | pending | | | | |
 | S19-T03 | pending | | | | |
