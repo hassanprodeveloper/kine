@@ -40,9 +40,11 @@ export interface GenCardProps {
   item: GenItem;
   onToggleFavorite?(id: string): void;
   onRetry?(id: string): void;
+  /** DL-99: Report issue on a ready take (A-xx: no reference draws it; nearest pattern is the card's Retry button). */
+  onReport?(id: string): void;
 }
 
-export function GenCard({ item, onToggleFavorite, onRetry }: GenCardProps) {
+export function GenCard({ item, onToggleFavorite, onRetry, onReport }: GenCardProps) {
   const badge = BADGE[item.state];
   const typeIcon: IconKey = item.type === 'video' ? 'film' : 'image';
   const caption = CAPTION[item.state];
@@ -127,6 +129,13 @@ export function GenCard({ item, onToggleFavorite, onRetry }: GenCardProps) {
           <div className="k-gen__prompt">{item.prompt}</div>
         )}
         {item.state === 'unknown' ? retry : null}
+        {item.state === 'ready' && onReport !== undefined ? (
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button className="k-btn k-btn--outline k-btn--sm" onClick={() => onReport(item.id)}>
+              Report issue
+            </button>
+          </div>
+        ) : null}
         {item.state === 'refining' ? (
           <Progress indeterminate label="Refining" />
         ) : null}

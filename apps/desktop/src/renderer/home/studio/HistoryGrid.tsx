@@ -7,13 +7,14 @@ export interface HistoryGridProps {
   items: readonly GenItem[];
   onToggleFavorite?(id: string): void;
   onRetry?(id: string): void;
+  onReport?(id: string): void;
 }
 
-export function HistoryGrid({ items, onToggleFavorite, onRetry }: HistoryGridProps) {
+export function HistoryGrid({ items, onToggleFavorite, onRetry, onReport }: HistoryGridProps) {
   return (
     <div className="k-hgrid" style={{ '--cols': 4 } as CSSProperties} data-testid="history-grid">
       {items.map((it) => (
-        <GenCard key={it.id} item={it} onToggleFavorite={onToggleFavorite} onRetry={onRetry} />
+        <GenCard key={it.id} item={it} onToggleFavorite={onToggleFavorite} onRetry={onRetry} onReport={onReport} />
       ))}
     </div>
   );

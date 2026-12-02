@@ -140,7 +140,8 @@ export function ReportIssueView(p: ReportIssueViewProps) {
 }
 
 export interface ReportIssueProps {
-  projectId: string;
+  /** Omitted for a studio take: the Home commands run on the default stream, like `studio.favorite`. */
+  projectId?: string;
   takeId: string;
   pin: Pin | null;
   onClearPin(): void;
@@ -150,7 +151,7 @@ export interface ReportIssueProps {
 }
 
 export default function ReportIssue({ projectId, takeId, pin, onClearPin, canPinTime, onPinTime, onClose }: ReportIssueProps) {
-  const stream = `project:${projectId}` as const;
+  const stream = projectId === undefined ? undefined : (`project:${projectId}` as const);
   const [step, setStep] = useState<ReportStep>('write');
   const [note, setNote] = useState('');
   const [issues, setIssues] = useState<Issue[]>([]);

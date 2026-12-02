@@ -1,5 +1,6 @@
 // Home variant A content (home-a-history.html, home-a-empty.html): hero, composer, then History or How it works.
 // Presentational and prop-driven (MIGRATION.md D2): the caller owns composer, history and filter state.
+import type { ReactNode } from 'react';
 import { Composer, type ComposerProps } from './Composer';
 import { HistoryGrid } from './HistoryGrid';
 import { HistoryHeader } from './HistoryHeader';
@@ -16,10 +17,13 @@ export interface HomeAProps {
   countOf?(f: HistoryFilter, filtered: readonly GenItem[]): number;
   onToggleFavorite?(id: string): void;
   onRetry?(id: string): void;
+  onReport?(id: string): void;
+  /** Shown between the history header and the grid (the DL-99 report panel). */
+  reportPanel?: ReactNode;
   onNewProject?(): void;
 }
 
-export function HomeA({ composer, history, filter, onFilter, countOf, onToggleFavorite, onRetry, onNewProject }: HomeAProps) {
+export function HomeA({ composer, history, filter, onFilter, countOf, onToggleFavorite, onRetry, onReport, reportPanel, onNewProject }: HomeAProps) {
   const filtered = history.filter((g) => matchesFilter(g, filter));
   return (
     <div style={{ maxWidth: 920, margin: '0 auto', padding: '48px 0 40px' }}>
@@ -36,7 +40,8 @@ export function HomeA({ composer, history, filter, onFilter, countOf, onToggleFa
       ) : (
         <>
           <HistoryHeader count={countOf?.(filter, filtered) ?? filtered.length} filter={filter} onFilter={onFilter} />
-          <HistoryGrid items={filtered} onToggleFavorite={onToggleFavorite} onRetry={onRetry} />
+          {reportPanel}
+          <HistoryGrid items={filtered} onToggleFavorite={onToggleFavorite} onRetry={onRetry} onReport={onReport} />
         </>
       )}
     </div>

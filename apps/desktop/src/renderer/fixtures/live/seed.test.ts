@@ -12,7 +12,7 @@ import { mediaUrl, selectCardView, setMediaResolver } from '../../cards/Generati
 import { clockLabel } from '../../cards/badge';
 import { SHOTS, POSTER, POSTER_SHADE } from '../canvas-data';
 import { mediaUrls } from './media';
-import { LIVE_PROJECT_ID, LIVE_SEEDS } from './seed';
+import { LIVE_PROJECT_ID, LIVE_SEEDS, STUDIO_REPORT_TAKE_ID } from './seed';
 import { answerQuery, createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
@@ -453,6 +453,16 @@ describe('home-a-history seed (S5-T11a)', () => {
     expect(history({ type: 'image', favorites: true }).total).toBe(2);
     expect(history({ type: 'video', favorites: true }).total).toBe(1);
     expect(history({ type: 'all', favorites: true }).total).toBe(3);
+  });
+});
+
+describe('home-a-history report seed (S20-T11)', () => {
+  const seed = LIVE_SEEDS['home-a-history']!;
+  it('seeds an issue and an estimate for a ready studio image take', () => {
+    const row = (answerQuery(seed, 'studio.history', { limit: 60, type: 'all', favorites: false }) as { items: Array<{ takeId: string; modality: string; status: string }> }).items.find((i) => i.takeId === STUDIO_REPORT_TAKE_ID);
+    expect(row).toMatchObject({ modality: 'image', status: 'ready' });
+    expect(() => TakeIssuesResultSchema.parse(answerQuery(seed, 'take.issues', { takeId: STUDIO_REPORT_TAKE_ID }))).not.toThrow();
+    expect(() => TakeReviseEstimateResultSchema.parse(answerQuery(seed, 'take.reviseEstimate', { fromTakeId: STUDIO_REPORT_TAKE_ID }))).not.toThrow();
   });
 });
 

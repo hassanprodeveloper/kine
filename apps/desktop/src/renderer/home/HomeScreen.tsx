@@ -10,6 +10,7 @@ import { Button, Panel } from '../ui';
 import styles from './HomeScreen.module.css';
 import { isTakeOverQuestion, messageOf } from './ProjectList';
 import { NewFilmDialog, type NewFilmValues } from './NewFilmDialog';
+import ReportIssue from '../overlay/ReportIssue';
 import { HomeA } from './studio/HomeA';
 import { useStudioComposer, useStudioHistory } from './studio/useStudio';
 
@@ -24,6 +25,7 @@ export default function HomeScreen() {
   const banners = useAppBanners({ setup: true });
   const [videoModels, setVideoModels] = useState<Array<{ id: string; name: string }>>([]);
   const history = useStudioHistory();
+  const [reportTakeId, setReportTakeId] = useState<string | null>(null);
   const composer = useStudioComposer({ onSent: history.reload, onError: setError });
 
   const refresh = useCallback(async (): Promise<void> => {
@@ -114,6 +116,20 @@ export default function HomeScreen() {
           onFilter={history.setFilter}
           countOf={() => history.total}
           onToggleFavorite={history.toggleFavorite}
+          onReport={setReportTakeId}
+          reportPanel={
+            reportTakeId === null ? null : (
+              <ReportIssue
+                key={reportTakeId}
+                takeId={reportTakeId}
+                pin={null}
+                onClearPin={() => undefined}
+                canPinTime={false}
+                onPinTime={() => undefined}
+                onClose={() => setReportTakeId(null)}
+              />
+            )
+          }
           onNewProject={() => setCreating(true)}
         />
       </div>

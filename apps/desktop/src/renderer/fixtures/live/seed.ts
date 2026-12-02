@@ -641,6 +641,9 @@ function homeCatalog(): CatalogModelsResult {
   };
 }
 
+/** The ready studio image (g6, index 5) the S20-T11 report spec reports on. */
+export const STUDIO_REPORT_TAKE_ID = ulid(2005);
+
 /** home-a-history (S5-T11a): the Home screen, its 12 reference generations as `studio.history` rows (newest first, 2 min apart, the first "Just now"). */
 function homeHistorySeed(): LiveSeed {
   const clock = T + 3 * 24 * 3_600_000;
@@ -676,6 +679,17 @@ function homeHistorySeed(): LiveSeed {
     studioHistory,
     studioTotal: HOME_A_TOTAL,
     catalog: homeCatalog(),
+    // DL-99 (S20-T11): the issue Claude "finds" on the ready studio image (g6), and the Regenerate estimate.
+    takeIssues: {
+      [STUDIO_REPORT_TAKE_ID]: [
+        {
+          id: ulid(9201), takeId: STUDIO_REPORT_TAKE_ID, cardKind: 'studio', modelId: 'nano-banana', subjectIds: [], category: 'composition', severity: 'medium',
+          description: 'The horizon is tilted', fixInstruction: 'Fix: the horizon is tilted', likelyCause: 'prompt', source: 'user', note: 'Horizon is crooked',
+          pin: null, resolvedByTakeId: null, lessonId: null, createdAt: clock,
+        },
+      ],
+    },
+    reviseEstimate: { credits: 4, usd: 0.2, modelId: 'nano-banana' },
   };
 }
 
