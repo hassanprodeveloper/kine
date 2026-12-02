@@ -40,7 +40,7 @@ It runs the docs sync (`kine-builder` with `H/agents/docs-sync.md`), then the Op
 
 S4 in card order (S4-T21 stays blocked on Q3), then S5, then the S6 rows not yet built, then S7. S5-T16…T20 need their provider facts researched first (`kine-external-facts`).
 
-Next (plan `docs/plans/storage-location-and-export.md`): S14 → S15 → S16 → S17 → S18 → (owner approval of DL-98, DL-99, DL-100) → S19 → S20 → S21. S22 (export destination) waits until export (PLAN 4.x) is scheduled. Each slice closes (`--close S<n>`) before the next starts.
+Next (plan `docs/plans/storage-location-and-export.md`): S14 → S15 → S23 (Settings page) → S16 → S17 → S18 → S19 → S20 → S21 (DL-98–DL-100 approved 2026-12-02). S22 (export destination) waits until export (PLAN 4.x) is scheduled. Each slice closes (`--close S<n>`) before the next starts.
 
 ## Interactive sessions (only for rulings and stuck rows)
 
