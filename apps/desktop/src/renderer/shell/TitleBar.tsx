@@ -7,7 +7,7 @@ export interface TabSpec {
   id: string;
   label: string;
   /** Home, Providers and Skills are destination tabs: first (G6), never closable, labelled with the destination (rule 7); every project tab is closable. */
-  kind: 'home' | 'project' | 'providers' | 'skills';
+  kind: 'home' | 'project' | 'providers' | 'skills' | 'settings';
 }
 
 export interface TitleBarProps {
@@ -28,7 +28,7 @@ export interface TitleBarProps {
   };
 }
 
-const TAB_ICON: Record<TabSpec['kind'], IconKey> = { home: 'home', project: 'film', providers: 'key', skills: 'skills' };
+const TAB_ICON: Record<TabSpec['kind'], IconKey> = { home: 'home', project: 'film', providers: 'key', skills: 'skills', settings: 'settings' };
 
 const activate = (e: KeyboardEvent, fn: () => void): void => {
   if (e.key === 'Enter' || e.key === ' ') {

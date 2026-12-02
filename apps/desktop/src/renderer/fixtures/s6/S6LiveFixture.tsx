@@ -11,6 +11,7 @@ const OnboardingScreen = lazy(() => import('../../onboarding/OnboardingScreen'))
 const HomeScreen = lazy(() => import('../../home/HomeScreen'));
 const ProvidersScreen = lazy(() => import('../../providers/ProvidersScreen'));
 const SkillsScreen = lazy(() => import('../../skills/SkillsScreen'));
+const SettingsScreen = lazy(() => import('../../settings/SettingsScreen'));
 const SPECIMENS: Record<string, ReturnType<typeof lazy>> = {
   'setup-spec': lazy(() => import('./setup-spec')),
   'providers-skills-spec': lazy(() => import('./providers-skills-spec')),
@@ -59,6 +60,7 @@ async function install(name: string): Promise<boolean> {
   if (seed.usage !== undefined) kineStore.setState((s) => ({ app: { ...s.app, usage: seed.usage ?? null } }));
   if (name.startsWith('providers-') && S6_SEEDS[name]?.specimen !== true) openDestination('providers');
   if (name.startsWith('skills-')) openDestination('skills');
+  if (name.startsWith('settings-')) openDestination('settings');
   return true;
 }
 
@@ -109,6 +111,10 @@ export default function S6LiveFixture({ name }: { name: string }) {
         <ProvidersScreen />
       </Suspense>
     );
+  }
+  // Settings page (DL-102): Run setup again leaves for the wizard at Welcome.
+  if (name === 'settings-page') {
+    return <Suspense fallback={null}>{screen === 'onboarding' ? <OnboardingScreen /> : <SettingsScreen />}</Suspense>;
   }
   if (opening === null) return null;
   // Skip for now (O3) and Open Kine leave the setup: show the Home they open, with its banners.

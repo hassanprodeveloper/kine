@@ -12,6 +12,7 @@ describe('S6 live seeds', () => {
       'providers-empty',
       'providers-list',
       'providers-skills-spec',
+      'settings-page',
       'setup-a1-welcome',
       'setup-a2-claude-code',
       'setup-a3-providers',

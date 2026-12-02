@@ -10,7 +10,7 @@ import { projectMeta, Sidebar, type Destination } from '../shell/Sidebar';
 import { messageOf } from '../home/ProjectList';
 import { openDestination, openProject } from '../store';
 
-const LABEL: Record<Exclude<Destination, 'home'>, string> = { providers: 'Providers', skills: 'Skills' };
+const LABEL: Record<Exclude<Destination, 'home'>, string> = { providers: 'Providers', skills: 'Skills', settings: 'Settings' };
 
 export function DestinationShell({ destination, banners, aside, children }: { destination: Exclude<Destination, 'home'>; banners?: readonly (BannerSpec | null)[]; aside?: ReactNode; children: ReactNode }) {
   const [projects, setProjects] = useState<ProjectRegistryEntry[]>([]);

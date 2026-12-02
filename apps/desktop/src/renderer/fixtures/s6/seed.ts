@@ -194,6 +194,7 @@ export const S6_SEEDS: Record<string, S6Seed> = {
       { id: 'seedance-2.5', provider: 'byteplus', displayName: 'Seedance 2.5', modality: 'video' },
     ],
   },
+  'settings-page': page(LIST_ROWS, [], [BYTEPLUS_KEY]),
   'providers-empty': page(EMPTY_ROWS, [], []),
   'providers-add-dialog': page(EMPTY_ROWS, [], []),
   // The skills page opens with the Yours skill "Seedance prompt style" selected (S6LiveFixture clicks its row), so the editor panel is drawn.

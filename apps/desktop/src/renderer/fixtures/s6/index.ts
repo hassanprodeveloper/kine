@@ -18,5 +18,5 @@ export const S6_FIXTURES: Record<string, () => Promise<{ default: ComponentType 
 
 /** True for the `?fixture=` names `FixtureRoot` sends to S6LiveFixture on a live run (S6 rule 5). */
 export function isS6Name(name: string): boolean {
-  return /^(setup|providers|skills)-/.test(name);
+  return /^(setup|providers|skills|settings)-/.test(name);
 }

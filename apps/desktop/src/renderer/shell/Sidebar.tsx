@@ -9,7 +9,7 @@ export interface SidebarProject {
   meta: string | null;
 }
 
-export type Destination = 'home' | 'skills' | 'providers';
+export type Destination = 'home' | 'skills' | 'providers' | 'settings';
 
 export interface SidebarProps {
   active: Destination | null;
@@ -24,6 +24,7 @@ const DESTINATIONS: ReadonlyArray<{ id: Destination; label: string; icon: IconKe
   { id: 'home', label: 'Home', icon: 'home' },
   { id: 'skills', label: 'Skills', icon: 'skills' },
   { id: 'providers', label: 'Providers', icon: 'key' },
+  { id: 'settings', label: 'Settings', icon: 'settings' },
 ];
 
 const go = (fn: (() => void) | undefined) => (e: MouseEvent): void => {

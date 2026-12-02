@@ -1,6 +1,6 @@
 import type { AppSettings, AppSnapshot, Event, LlmStatusEvent, LlmUsageLimits, Stream } from '@kine/schema';
 
-export type Screen = 'onboarding' | 'home' | 'project' | 'providers' | 'skills';
+export type Screen = 'onboarding' | 'home' | 'project' | 'providers' | 'skills' | 'settings';
 
 /** What is selected on the project screen: a canvas node, a scene (Scenes node row), a card or an element (an Elements node card, id = the subject id). */
 export interface Selection {
