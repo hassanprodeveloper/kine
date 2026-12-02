@@ -17,7 +17,7 @@ import { answerQuery, createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
   it('covers the six seeded screens, the C6 retry seed and the Home seed', () => {
-    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'canvas-node-spec', 'elements-no-props', 'home-a-empty', 'home-a-history', 'node-retry', 'scene-approve-confirm', 'scene-approved', 'scene-review']);
+    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'canvas-node-spec', 'elements-daniel', 'elements-no-props', 'home-a-empty', 'home-a-history', 'node-retry', 'scene-approve-confirm', 'scene-approved', 'scene-review']);
   });
 
   for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
@@ -462,5 +462,30 @@ describe('elements seeds (DL-70, S8-T06)', () => {
     const ids = new Set(seed.snapshot.subjects.map((s) => s.id));
     expect(seed.snapshot.looks.every((l) => ids.has(l.subject_id))).toBe(true);
     expect(seed.snapshot.shotLooks.every((l) => ids.has(l.subject_id))).toBe(true);
+  });
+});
+
+describe('elements-daniel seed (DL-80, S9-T06)', () => {
+  const seed = LIVE_SEEDS['elements-daniel']!;
+  const daniel = seed.snapshot.subjects.find((s) => s.name === 'Daniel')!;
+  const mine = seed.snapshot.looks.filter((l) => l.subject_id === daniel.id);
+
+  it('Daniel has the default look, an unused Look 2 and Look 3 used by a shot', () => {
+    expect(mine.map((l) => l.name)).toEqual(['default', 'Look 2', 'Look 3']);
+    const used = seed.snapshot.shotLooks.filter((l) => l.subject_id === daniel.id).map((l) => l.look_id);
+    expect(used).toEqual([mine[2]!.id]);
+  });
+
+  it('the stub deletes an unused look with a look.removed frame and refuses a used one', async () => {
+    const port = createStubPort(seed);
+    const got: unknown[] = [];
+    port.onMessage((m) => got.push(m));
+    port.post({ kind: 'command', id: 'a', type: 'look.delete', payload: { lookId: mine[2]!.id }, stream: 'app' });
+    port.post({ kind: 'command', id: 'b', type: 'look.delete', payload: { lookId: mine[1]!.id }, stream: 'app' });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(got[0]).toMatchObject({ kind: 'result', id: 'a', ok: false, error: { code: 'locked', message: 'Used by 1 shot' } });
+    expect(got[1]).toMatchObject({ kind: 'result', id: 'b', ok: true, data: { lookId: mine[1]!.id } });
+    expect(got[2]).toMatchObject({ kind: 'frame', events: [{ type: 'look.removed', entityId: mine[1]!.id, data: { id: mine[1]!.id, subjectId: daniel.id } }] });
   });
 });

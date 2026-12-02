@@ -560,10 +560,34 @@ function noPropsSeed(): LiveSeed {
   return { ...base, snapshot: { ...base.snapshot, subjects, looks, shotLooks } };
 }
 
+/**
+ * The pipeline plus Daniel, a character with a `default` look, an unused "Look 2" and a "Look 3" a shot uses (DL-80, S9-T06):
+ * Remove look succeeds on Look 2 and is refused on Look 3. Not a reference screen.
+ */
+function danielSeed(): LiveSeed {
+  const base = pipelineSeed();
+  const subjectId = ulid(90);
+  const look = (n: number, name: string, slug: string): ProjectSnapshot['looks'][number] => ({
+    id: ulid(91 + n), subject_id: subjectId, name, slug, description: '', locked_sheet_asset_id: null, locked_at: null, voice_ref_asset_id: null, derived_from_look_id: null, panel_crops: null,
+  });
+  const elements = base.snapshot.nodes.find((n) => n.type === 'elements')!;
+  const shot = base.snapshot.shots[0]!;
+  return {
+    ...base,
+    snapshot: {
+      ...base.snapshot,
+      subjects: [...base.snapshot.subjects, { id: subjectId, kind: 'character', name: 'Daniel', slug: 'daniel', fields: {}, node_id: elements.id }],
+      looks: [...base.snapshot.looks, look(0, 'default', 'default'), look(1, 'Look 2', 'look-2'), look(2, 'Look 3', 'look-3')],
+      shotLooks: [...base.snapshot.shotLooks, { id: `${shot.id}:${subjectId}`, shot_id: shot.id, subject_id: subjectId, look_id: ulid(93) }],
+    },
+  };
+}
+
 /** Seeds by fixture name; the scene seed puts the scene-review scene (S05) into the Scenes node and selects it. */
 export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'node-retry': retrySeed(),
   'elements-no-props': noPropsSeed(),
+  'elements-daniel': danielSeed(),
   'home-a-history': homeHistorySeed(),
   'home-a-empty': homeEmptySeed(),
   'canvas-node-spec': nodeSpecSeed(),

@@ -101,6 +101,22 @@ export function createStubPort(seed: LiveSeed): StubPort {
         reply({ kind: 'result', id: m.id, ok: false, error: { code: 'internal', message: String(err), retryable: false, at: 0 } }),
     );
   };
+  /** `look.delete` (DL-80): refused as `locked` while a shot uses the look; otherwise acknowledged with a `look.removed` frame. */
+  const deleted = new Set<string>();
+  const deleteLook = (m: Request): void => {
+    const lookId = (m.payload as { lookId?: string } | undefined)?.lookId ?? '';
+    const row = seed.snapshot?.looks.find((l) => l.id === lookId);
+    const uses = (seed.snapshot?.shotLooks ?? []).filter((l) => l.look_id === lookId).length;
+    if (row === undefined || deleted.has(lookId) || uses > 0) {
+      const message = uses > 0 ? `Used by ${uses} shot${uses === 1 ? '' : 's'}` : 'Unknown look';
+      reply({ kind: 'result', id: m.id, ok: false, error: { code: uses > 0 ? 'locked' : 'invalid_request', message, retryable: false, at: 0 } });
+      return;
+    }
+    deleted.add(lookId);
+    reply({ kind: 'result', id: m.id, ok: true, data: { lookId } });
+    seq += 1;
+    reply({ kind: 'frame', stream: m.stream ?? 'app', fromSeq: seq, toSeq: seq, events: [{ seq, ts: 0, type: 'look.removed', entityId: lookId, data: { id: lookId, subjectId: row.subject_id } }] });
+  };
   return {
     commands,
     post(raw) {
@@ -110,6 +126,10 @@ export function createStubPort(seed: LiveSeed): StubPort {
         const hook = layoutHook();
         if (hook !== undefined && (m.type === 'canvas.arrange' || m.type === 'node.place')) {
           layout(m, hook);
+          return;
+        }
+        if (m.type === 'look.delete') {
+          deleteLook(m);
           return;
         }
         // Claude "writes" the sheet prompt here (S4-T04); every other command is acknowledged with null.

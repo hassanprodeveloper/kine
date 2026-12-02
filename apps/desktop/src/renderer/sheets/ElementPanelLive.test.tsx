@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerNodeFocuser } from '../canvas/live/focus';
 import { escapeTarget, RightSlot } from '../canvas/ProjectScreen';
 import { kineStore, select } from '../store';
-import { ElementPanel, ElementPanelLive, openSceneFromElement, scenesOfSubject } from './ElementPanelLive';
+import { ElementPanel, ElementPanelLive, isDefaultLook, openSceneFromElement, RemoveLookDialogView, scenesOfSubject, shownLook } from './ElementPanelLive';
 
 vi.mock('../kine', () => ({ getKine: () => ({ command: () => Promise.resolve({}), query: () => Promise.resolve({}) }) }));
 
@@ -113,5 +113,27 @@ describe('ElementPanel (DL-71)', () => {
 
   it('renders an empty frame without a subject', () => {
     expect(renderToStaticMarkup(<ElementPanelLive />)).toBe('<aside class="k-detail" aria-label="Element details"></aside>');
+  });
+});
+
+describe('Remove look (DL-80)', () => {
+  it('shows no Remove look button for a default look, and one for another look', () => {
+    seed((s) => ({ entities: { ...s.entities, looks: { d1: { subject_id: 'c2', name: 'default', slug: 'default' }, x1: { subject_id: 'c1', name: 'Look 2', slug: 'look-2' } } } }));
+    expect(panel('c2')).not.toContain('Remove look');
+    expect(panel('c1')).toContain('Remove look');
+  });
+
+  it('the shown look falls back to the first when the picked one is gone; only slug default is the default', () => {
+    expect(shownLook(['a', 'b'], 'b')).toBe('b');
+    expect(shownLook(['a', 'b'], 'gone')).toBe('a');
+    expect(isDefaultLook({ slug: 'default' })).toBe(true);
+    expect(isDefaultLook({ slug: 'look-2' })).toBe(false);
+  });
+
+  it('the confirm names the look and offers Cancel and Remove', () => {
+    const html = renderToStaticMarkup(<RemoveLookDialogView name="Look 2" busy={false} onCancel={() => undefined} onRemove={() => undefined} />);
+    expect(html).toContain('Remove Look 2? Its sheet images stay in the project folder.');
+    expect(html).toContain('Cancel');
+    expect(html).toContain('>Remove<');
   });
 });

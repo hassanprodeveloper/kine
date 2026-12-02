@@ -9,7 +9,10 @@ import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
 import { kineStore, select, useKine, type KineState } from '../store';
 import { pressKey } from '../ui/pressKey';
+import { Badge, Button } from '../ui';
+import { Dialog } from './Dialog';
 import { LookList } from './LookList';
+import { lookIdsKey } from './select';
 import { SubjectFieldsForm, type StoredFields, type SubjectPatch } from './SubjectFieldsForm';
 
 export type Tab = 'looks' | 'details' | 'scenes';
@@ -87,12 +90,93 @@ function DetailsTab({ projectId, subjectId }: { projectId: string; subjectId: st
   return <SubjectFieldsForm kind={kind} name={name} fields={fields} busy={busy} error={error} onSave={save} />;
 }
 
+/** The look the Looks tab shows: the picked one when it still exists, else the first (the default, created first). */
+export function shownLook(ids: readonly string[], picked: string): string {
+  return ids.includes(picked) ? picked : (ids[0] ?? '');
+}
+
+/** DL-80: the `default` look is never removed. */
+export const isDefaultLook = (look: { slug?: string } | undefined): boolean => look?.slug === 'default';
+
+export interface RemoveLookDialogProps {
+  name: string;
+  busy: boolean;
+  onCancel(): void;
+  onRemove(): void;
+}
+
+/** `k-dialog` confirm (reference/scene-approve-confirm.html pattern, A-85). */
+export function RemoveLookDialogView(p: RemoveLookDialogProps) {
+  return (
+    <>
+      <p className="k-dialog__text">{`Remove ${p.name}? Its sheet images stay in the project folder.`}</p>
+      <div className="k-dialog__actions">
+        <Button variant="secondary" onClick={p.onCancel}>
+          Cancel
+        </Button>
+        <Button variant="primary" disabled={p.busy} onClick={p.onRemove}>
+          Remove
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/** The button row under the shown look (A-85): Remove look for a non-default look; a refusal shows inline under it. */
+function RemoveLookRow({ projectId, lookId, onRemoved }: { projectId: string; lookId: string; onRemoved(): void }) {
+  const look = useKine((s) => s.entities['looks']?.[lookId] as { slug?: string; name?: string } | undefined);
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (look === undefined || isDefaultLook(look)) return null;
+  const name = look.name ?? '';
+  const remove = async (): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      await getKine().command('look.delete', { lookId }, `project:${projectId}`);
+      onRemoved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+      setConfirm(false);
+    }
+  };
+  return (
+    <div data-testid="remove-look" style={COLUMN}>
+      <div className="nodrag" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={() => setConfirm(true)}>
+          <Icon name="trash" size={15} />
+          Remove look
+        </button>
+      </div>
+      {error !== null ? (
+        <div role="alert">
+          <Badge tone="danger">{error}</Badge>
+        </div>
+      ) : null}
+      {confirm ? (
+        <Dialog title="Remove look" onClose={() => setConfirm(false)}>
+          <RemoveLookDialogView name={name} busy={busy} onCancel={() => setConfirm(false)} onRemove={() => void remove()} />
+        </Dialog>
+      ) : null}
+    </div>
+  );
+}
+
 function LooksTab({ projectId, subjectId }: { projectId: string; subjectId: string }) {
   const kind = useKine((s) => (s.entities['subjects']?.[subjectId] as { kind?: string } | undefined)?.kind ?? '');
+  const key = useKine((s) => lookIdsKey(s, subjectId));
   const [picked, setPicked] = useState('');
+  const ids = key === '' ? [] : key.split(',');
+  const shown = shownLook(ids, picked);
+  // After a removal the shown look is gone; fall back to `default` (DL-80).
+  const fallback = () => setPicked(ids.find((id) => isDefaultLook(kineStore.getState().entities['looks']?.[id] as { slug?: string } | undefined)) ?? '');
   return (
     <div style={COLUMN} data-testid="element-looks">
       <LookList projectId={projectId} subjectId={subjectId} kind={kind} selected={picked} onSelect={setPicked} />
+      {shown !== '' ? <RemoveLookRow key={shown} projectId={projectId} lookId={shown} onRemoved={fallback} /> : null}
     </div>
   );
 }
