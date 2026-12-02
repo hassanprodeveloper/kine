@@ -21,7 +21,7 @@ test('DL80 every variant section, the first included, has Remove', async ({ page
 test('DL80 Remove confirms and removes the section', async ({ page }) => {
   await openDaniel(page);
   await section(page, 'Look 2').getByRole('button', { name: 'Remove' }).click();
-  await expect(page.getByText('Remove Look 2? Its sheet images stay in the project folder.')).toBeVisible();
+  await expect(page.getByText('Remove Look 2? Its sheet images stay in the film folder.')).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(section(page, 'Look 2')).toHaveCount(0);
   await expect(panel(page).getByTestId('variant-section')).toHaveCount(2);

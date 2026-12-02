@@ -134,7 +134,7 @@ describe('Variant sections (DL-84)', () => {
 
   it('the remove confirm names the variant and offers Cancel and Remove', () => {
     const html = renderToStaticMarkup(<RemoveLookDialogView name="Variant 2" busy={false} onCancel={() => undefined} onRemove={() => undefined} />);
-    expect(html).toContain('Remove Variant 2? Its sheet images stay in the project folder.');
+    expect(html).toContain('Remove Variant 2? Its sheet images stay in the film folder.');
     expect(html).toContain('Cancel');
     expect(html).toContain('>Remove<');
   });

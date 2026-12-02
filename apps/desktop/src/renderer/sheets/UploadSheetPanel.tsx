@@ -61,7 +61,7 @@ export function UploadSheetPanelView(p: UploadSheetPanelViewProps) {
           <div>
             <div className="k-code">{baseName(p.file.path)}</div>
             <div className="k-node__sub" style={{ marginTop: 4 }}>
-              {p.file.width !== null && p.file.height !== null ? `${p.file.width} × ${p.file.height} · ` : ''}copied into the project folder
+              {p.file.width !== null && p.file.height !== null ? `${p.file.width} × ${p.file.height} · ` : ''}copied into the film folder
             </div>
           </div>
         </div>

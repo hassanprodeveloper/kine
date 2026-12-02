@@ -42,7 +42,7 @@ describe('scene panel text', () => {
   });
 
   it('film look: the project default, or the fields of a scene override', () => {
-    expect(filmLookText(detail().filmLook)).toBe('Project default');
+    expect(filmLookText(detail().filmLook)).toBe('Film default');
     expect(filmLookText({ overridden: true, lens: '85mm', lighting: null, palette: 'teal', filmLook: 'Noir', freeText: null })).toBe('Noir · 85mm · teal');
   });
 });
@@ -55,7 +55,7 @@ describe('scene panel (W17)', () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(out).toContain('Not approved');
     expect(out).toContain('Approve scene');
-    expect(out).toContain('Project default');
+    expect(out).toContain('Film default');
     expect(out).toContain('Edit with Claude');
     expect(out).toContain('The engine coughs.');
   });

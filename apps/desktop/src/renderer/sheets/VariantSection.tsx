@@ -112,7 +112,7 @@ export interface RemoveLookDialogProps {
 export function RemoveLookDialogView(p: RemoveLookDialogProps) {
   return (
     <>
-      <p className="k-dialog__text">{`Remove ${p.name}? Its sheet images stay in the project folder.`}</p>
+      <p className="k-dialog__text">{`Remove ${p.name}? Its sheet images stay in the film folder.`}</p>
       <div className="k-dialog__actions">
         <Button variant="secondary" onClick={p.onCancel}>
           Cancel

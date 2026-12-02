@@ -147,14 +147,14 @@ export default function ProjectScreen() {
 
   let body;
   if (projectId === null) {
-    body = <EmptyState icon={<Icon name="home" size={16} />} title="No project open" />;
+    body = <EmptyState icon={<Icon name="home" size={16} />} title="No film open" />;
   } else if (error !== null) {
     body = (
       <div
         role="alert"
         style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--space-3)', padding: 'var(--space-5)' }}
       >
-        <EmptyState icon={<Icon name="alert" size={16} />} title="Couldn't load the project" subtitle={error.message} />
+        <EmptyState icon={<Icon name="alert" size={16} />} title="Couldn't load the film" subtitle={error.message} />
         <Button onClick={retry}>Retry</Button>
       </div>
     );
@@ -195,7 +195,7 @@ export default function ProjectScreen() {
         <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
           {closeError !== null ? (
             <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', padding: 'var(--space-2) var(--space-4)' }}>
-              <Badge tone="danger">{`Couldn't close the project: ${closeError}`}</Badge>
+              <Badge tone="danger">{`Couldn't close the film: ${closeError}`}</Badge>
             </div>
           ) : null}
           <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>

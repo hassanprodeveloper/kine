@@ -32,7 +32,7 @@ test('R7 upload: the panel shows its copy and Add waits for a chosen file', asyn
   await panel.getByRole('button', { name: 'Choose file' }).click();
   await expect(panel.getByText('Selected file')).toBeVisible();
   await expect(panel.getByText('ali_suit_sheet.png')).toBeVisible();
-  await expect(panel.getByText('2048 × 1024 · copied into the project folder')).toBeVisible();
+  await expect(panel.getByText('2048 × 1024 · copied into the film folder')).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Add' })).toBeEnabled();
 });
 

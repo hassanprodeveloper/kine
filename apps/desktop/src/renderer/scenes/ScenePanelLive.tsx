@@ -176,11 +176,11 @@ export function sceneFacts(d: SceneDetailResult): string[] {
   return facts;
 }
 
-/** The film look line: a scene override lists its fields, else the project default (reference text). */
+/** The film look line: a scene override lists its fields, else the film default (reference text). */
 export function filmLookText(look: SceneDetailResult['filmLook']): string {
-  if (!look.overridden) return 'Project default';
+  if (!look.overridden) return 'Film default';
   const parts = [look.filmLook, look.lens, look.lighting, look.palette, look.freeText].filter((p): p is string => p !== null && p.trim() !== '');
-  return parts.length === 0 ? 'Project default' : parts.join(' · ');
+  return parts.length === 0 ? 'Film default' : parts.join(' · ');
 }
 
 /** The panel heading: "S05 · <slugline>". A scene has no name column (U29), so its slugline stands in for the name. */

@@ -302,7 +302,7 @@ export function RootCanvas({ projectId }: { projectId: string }) {
     return (
       <div className="k-canvas" style={FILL}>
         {/* The old Network glyph has no SCREEN-MAP key (Q16): no glyph. */}
-        <EmptyState icon={null} title="Nothing on the canvas yet" subtitle="Your project's nodes will appear here." />
+        <EmptyState icon={null} title="Nothing on the canvas yet" subtitle="Your film's nodes will appear here." />
       </div>
     );
   }
