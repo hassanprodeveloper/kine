@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // DL-98 (headless, live-seeded `elements-tess`): Inspect shows the stubbed issues; ticking one and typing an instruction sends
-// `sheet.revise` with `issueIds` and the instruction.
+// `sheet.revise` with the ticked issues folded into the instruction.
 test.use({ viewport: { width: 1480, height: 1700 } });
 
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Element details' });
@@ -24,5 +24,6 @@ test('DL98 Inspect lists the issues; Revise sends the ticked issue and the instr
   await expect(dialog).toHaveCount(0);
   const revise = (await sent(page)).filter((c) => c.type === 'sheet.revise');
   expect(revise).toHaveLength(1);
-  expect(revise[0]?.payload).toMatchObject({ mode: 'revise', instruction: 'Keep the jacket red', issueIds: ['000000000000000000000000' + '00'] });
+  expect(revise[0]?.payload).toMatchObject({ mode: 'revise', instruction: 'Keep the jacket red\n- character_inconsistency: The jacket color differs between views.' });
+  expect(revise[0]?.payload).not.toHaveProperty('issueIds');
 });

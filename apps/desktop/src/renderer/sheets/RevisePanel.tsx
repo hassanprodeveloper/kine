@@ -25,15 +25,24 @@ export function referenceModels(r: CatalogModelsResult): { id: string; name: str
   return r.models.filter((m) => m.modality === 'image' && m.capabilities.refs.images > 0 && usable.has(m.id)).map((m) => ({ id: m.id, name: m.displayName }));
 }
 
-/** A stable id for inspect issue n: a ULID-shaped string (the issue has no stored id, A-104). */
-export const issueId = (n: number): string => `${'0'.repeat(24)}${String(n).padStart(2, '0')}`;
+export interface TickedIssue {
+  category: string;
+  note: string;
+  region?: string | undefined;
+}
+
+/** The typed instruction, then one `- <category>: <note>` line per ticked issue (` (region: <region>)` when present). Until S20 stores issues (DL-98). */
+export function instructionWithIssues(typed: string, issues: TickedIssue[]): string {
+  const lines = issues.map((x) => `- ${x.category}: ${x.note}${x.region !== undefined && x.region !== '' ? ` (region: ${x.region})` : ''}`);
+  return [typed.trim(), ...lines].filter((x) => x !== '').join('\n');
+}
 
 export interface RevisePayloadInput {
   lookId: string;
   fromTakeId: string;
   instruction: string;
   preset: string | null;
-  issueIds: string[];
+  issues: TickedIssue[];
   modelId: string | null;
 }
 
@@ -42,9 +51,8 @@ export function revisePayload(i: RevisePayloadInput) {
   return {
     lookId: i.lookId,
     fromTakeId: i.fromTakeId,
-    instruction: i.preset ?? i.instruction.trim(),
+    instruction: i.preset ?? instructionWithIssues(i.instruction, i.issues),
     mode: i.preset !== null ? ('extend' as const) : ('revise' as const),
-    ...(i.preset === null && i.issueIds.length > 0 ? { issueIds: i.issueIds } : {}),
     ...(i.modelId !== null ? { modelId: i.modelId } : {}),
   };
 }
@@ -203,9 +211,9 @@ export function RevisePanel({ projectId, lookId, fromTakeId, variantName, autoIn
   const revise = (): void => {
     setBusy(true);
     setError(null);
-    const issueIds = [...ticked].sort((a, b) => a - b).map(issueId);
+    const issues = [...ticked].sort((a, b) => a - b).flatMap((n) => result?.issues[n] ?? []);
     getKine()
-      .command('sheet.revise', revisePayload({ lookId, fromTakeId, instruction, preset, issueIds, modelId }), stream)
+      .command('sheet.revise', revisePayload({ lookId, fromTakeId, instruction, preset, issues, modelId }), stream)
       .then(onClose)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setBusy(false));

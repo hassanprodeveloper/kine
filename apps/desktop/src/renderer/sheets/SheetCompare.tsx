@@ -26,6 +26,8 @@ export interface SheetCompareViewProps {
   src(assetId: string): string;
   busy: boolean;
   error: string | null;
+  /** False for a companion version (view and compare only, S19-T09). Default true. */
+  canUse?: boolean;
   onUse(): void;
   onKeep(): void;
 }
@@ -55,9 +57,11 @@ export function SheetCompareView(p: SheetCompareViewProps) {
         <Button variant="secondary" onClick={p.onKeep}>
           Keep current
         </Button>
-        <Button variant="primary" disabled={p.busy} onClick={p.onUse}>
-          Use this version
-        </Button>
+        {p.canUse === false ? null : (
+          <Button variant="primary" disabled={p.busy} onClick={p.onUse}>
+            Use this version
+          </Button>
+        )}
       </div>
     </>
   );

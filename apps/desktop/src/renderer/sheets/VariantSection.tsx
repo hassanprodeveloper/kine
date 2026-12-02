@@ -346,6 +346,7 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
           src={(a) => imageUrl(projectId, a)}
           busy={busy}
           error={error}
+          canUse={!companion.some((x) => x.id === picked.id)}
           onUse={() => useVersion(picked, false)}
           onKeep={() => setDialog(null)}
         />

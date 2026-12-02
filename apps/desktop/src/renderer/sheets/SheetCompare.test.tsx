@@ -27,6 +27,9 @@ describe('sheet versions (DL-98, S19-T06)', () => {
     const html = renderToStaticMarkup(<SheetCompareView chosen={v2} locked={v1} src={(a) => a} busy={false} error={null} onUse={noop} onKeep={noop} />);
     expect(html.match(/data-testid="compare-side"/g)).toHaveLength(2);
     expect(html).toContain('Use this version');
+    const view = renderToStaticMarkup(<SheetCompareView chosen={v2} locked={v1} src={(a) => a} busy={false} error={null} canUse={false} onUse={noop} onKeep={noop} />);
+    expect(view).not.toContain('Use this version');
+    expect(view).toContain('Keep current');
     expect(html).toContain('Keep current');
   });
 

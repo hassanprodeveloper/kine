@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { SheetRevisePayloadSchema } from '@kine/schema';
-import { INSPECTING, issueId, RevisePanelView, revisePayload, type RevisePanelViewProps } from './RevisePanel';
+import { INSPECTING, RevisePanelView, revisePayload, type RevisePanelViewProps } from './RevisePanel';
 
 const L = '01JZZZZZZZZZZZZZZZZZZZZZZ1';
 const noop = () => undefined;
@@ -48,11 +48,13 @@ describe('RevisePanel (DL-98, S19-T07)', () => {
     expect(renderToStaticMarkup(<RevisePanelView {...base} instruction="red jacket" />)).not.toMatch(/disabled=""[^>]*>Revise sheet/);
   });
 
-  it('builds a valid sheet.revise payload: revise with issue ids, or extend with a preset', () => {
-    const rev = revisePayload({ lookId: L, fromTakeId: L, instruction: ' red jacket ', preset: null, issueIds: [issueId(0), issueId(2)], modelId: 'm1' });
-    expect(rev).toMatchObject({ mode: 'revise', instruction: 'red jacket', issueIds: [issueId(0), issueId(2)], modelId: 'm1' });
+  it('builds a valid sheet.revise payload: revise with issues folded into the instruction, or extend with a preset', () => {
+    const issues = [{ category: 'consistency', note: 'Jacket differs.', region: 'torso' }, { category: 'anatomy', note: 'Hand.' }];
+    const rev = revisePayload({ lookId: L, fromTakeId: L, instruction: ' red jacket ', preset: null, issues, modelId: 'm1' });
+    expect(rev).toMatchObject({ mode: 'revise', instruction: 'red jacket\n- consistency: Jacket differs. (region: torso)\n- anatomy: Hand.', modelId: 'm1' });
+    expect(rev).not.toHaveProperty('issueIds');
     expect(SheetRevisePayloadSchema.safeParse(rev).success).toBe(true);
-    const ext = revisePayload({ lookId: L, fromTakeId: L, instruction: '', preset: 'turnaround', issueIds: [issueId(0)], modelId: null });
+    const ext = revisePayload({ lookId: L, fromTakeId: L, instruction: '', preset: 'turnaround', issues, modelId: null });
     expect(ext).toEqual({ lookId: L, fromTakeId: L, instruction: 'turnaround', mode: 'extend' });
     expect(SheetRevisePayloadSchema.safeParse(ext).success).toBe(true);
   });
