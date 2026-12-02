@@ -9,6 +9,7 @@ import { ASSET_STATES } from "./events/asset";
 import { NODE_APPROVALS, NODE_STATES, NODE_TYPES } from "./events/node";
 import { SHOT_STATES } from "./events/shot";
 import { SUBJECT_KINDS } from "./llm/script-extract";
+import { IssueCategorySchema, IssueSeveritySchema, IssueSourceSchema, LikelyCauseSchema } from "./issue";
 import { PanelCropsSchema } from "./panel-crops";
 
 // ---- helpers -------------------------------------------------------------------------------
@@ -450,6 +451,26 @@ export const KvRowSchema = z.strictObject({ key: z.string(), value_json: jsonCol
 export type KvRow = z.output<typeof KvRowSchema>;
 
 /** Table name -> row schema, in creation order (used by migration/contract tests). */
+export const IssueRowSchema = z.strictObject({
+  id,
+  take_id: z.string(),
+  card_kind: z.string(),
+  model_id: z.string().nullable(),
+  subject_ids_json: z.string(),
+  category: IssueCategorySchema.nullable(),
+  severity: IssueSeveritySchema.nullable(),
+  description: z.string().nullable(),
+  fix_instruction: z.string().nullable(),
+  likely_cause: LikelyCauseSchema.nullable(),
+  source: IssueSourceSchema,
+  note: z.string().nullable(),
+  pin_json: z.string().nullable(),
+  resolved_by_take_id: z.string().nullable(),
+  lesson_id: z.string().nullable(),
+  created_at: ms,
+});
+export type IssueRow = z.output<typeof IssueRowSchema>;
+
 export const PROJECT_ROW_SCHEMAS = {
   project: ProjectRowSchema,
   node: NodeRowSchema,
@@ -476,4 +497,6 @@ export const PROJECT_ROW_SCHEMAS = {
   shot_look: ShotLookRowSchema,
   dialogue_line: DialogueLineRowSchema,
   guide_rev: GuideRevRowSchema,
+  // Slice 20 (migration 0009, DL-99)
+  issue: IssueRowSchema,
 } as const;

@@ -28,6 +28,10 @@ import {
   IDENTITY_KINDS,
   IDENTITY_PROVIDERS,
   IDENTITY_STATUSES,
+  ISSUE_CATEGORIES,
+  ISSUE_SEVERITIES,
+  ISSUE_SOURCES,
+  LIKELY_CAUSES,
   JOB_MODES,
   LESSON_STATUSES,
   NODE_APPROVALS,
@@ -410,6 +414,38 @@ export const lesson = sqliteTable(
     status: text('status').notNull().default('proposed'),
   },
   (t) => [oneOf('lesson_status_check', t.status, LESSON_STATUSES)],
+);
+
+/** One reported or found problem on a take (02, DL-99). Category stays NULL until analysed. */
+export const issue = sqliteTable(
+  'issue',
+  {
+    id: text('id').primaryKey(),
+    takeId: text('take_id')
+      .notNull()
+      .references(() => take.id),
+    cardKind: text('card_kind').notNull(),
+    modelId: text('model_id'),
+    subjectIdsJson: text('subject_ids_json').notNull().default('[]'),
+    category: text('category'),
+    severity: text('severity'),
+    description: text('description'),
+    fixInstruction: text('fix_instruction'),
+    likelyCause: text('likely_cause'),
+    source: text('source').notNull(),
+    note: text('note'),
+    pinJson: text('pin_json'),
+    resolvedByTakeId: text('resolved_by_take_id'),
+    lessonId: text('lesson_id'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    oneOf('issue_category_check', t.category, ISSUE_CATEGORIES),
+    oneOf('issue_severity_check', t.severity, ISSUE_SEVERITIES),
+    oneOf('issue_likely_cause_check', t.likelyCause, LIKELY_CAUSES),
+    oneOf('issue_source_check', t.source, ISSUE_SOURCES),
+    index('issue_take_idx').on(t.takeId),
+  ],
 );
 
 export const kv = sqliteTable('kv', {
