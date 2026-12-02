@@ -531,3 +531,4 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-43 | A List view of the project (DL-73): the Canvas/List switch was removed; the canvas is the only view. |
 | PL-44 | Converting older projects' per-subject `sheet` nodes to the Elements node (DL-70 (5)): not built, there are no real user projects. Such files still work: the Elements node is ensured on open and lists every live subject; their old `sheet` nodes stay in the file, hidden. |
 | PL-45 | A node that grows (Elements gains subjects, Scenes rows, Shots cards) may overlap its neighbour until the next drag or Tidy up (DL-74 (3)); automatic re-placement on growth is not built. |
+| PL-46 | The dev menu-bar name (DL-76 (4)) edits the dev Electron bundle's Info.plist, which is UNVERIFIED as a supported workflow; if a dev launch fails, run `node apps/desktop/scripts/dev-app-name.mjs --revert` and consider a dev launcher bundle instead. |
