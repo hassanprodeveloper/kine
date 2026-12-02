@@ -28,7 +28,10 @@ export function extractSubjects(output: ScriptExtractOutput): NormalizedSubject[
     const name = s.name.trim();
     if (name === '') continue;
     const key = keyOf(s.kind, name);
-    const fields: SubjectFields = Object.fromEntries(SUBJECT_FIELD_KEYS.map((k) => [k, { value: s[k], source: 'script' as const, missing: s[k] === null }]));
+    const inferred = new Set(s.inferred ?? []);
+    const fields: SubjectFields = Object.fromEntries(
+      SUBJECT_FIELD_KEYS.map((k) => [k, { value: s[k], source: s[k] !== null && inferred.has(k) ? ('inferred' as const) : ('script' as const), missing: s[k] === null }]),
+    );
     const prev = result.get(key);
     if (prev === undefined) {
       result.set(key, { kind: s.kind, name, fields });

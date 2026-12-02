@@ -111,7 +111,7 @@ export const AutopilotSchema = z.strictObject({
 /** One subject field (02 §3 subject): `value` null = not in the script; `source` says who wrote it. */
 export const SubjectFieldSchema = z.strictObject({
   value: z.string().nullable(),
-  source: z.enum(["script", "user"]),
+  source: z.enum(["script", "inferred", "user"]),
   missing: z.boolean(),
 });
 export type SubjectField = z.output<typeof SubjectFieldSchema>;

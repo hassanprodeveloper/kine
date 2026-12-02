@@ -31,7 +31,7 @@ Read the script the user sends and return one JSON object that matches the schem
 - scenes: every scene in script order. "number" counts from 1. Copy the slugline as written. "summary" is one short factual paragraph of what happens. "characters" lists the names of the characters who appear. "location" is the place. "estDurationSec" is your estimate of the screen time in seconds. "dialogue" lists the spoken lines in order with the speaker, the text and the parenthetical.
 - subjects: every character, prop and location that matters, each with the number of the first scene it appears in.
 
-Never invent anything. If a field is not stated in the script, use null for it. Do not guess names, ages, looks, personalities, voices or locations.`;
+Never invent names, scenes or locations: only those the script states. For each character fill role, ageRange, look, personality and voiceDescription: use what the script states, and when a field is not stated, infer it from the scenes, dialogue, genre and tone, consistent with the rest of the script. List the names of the fields you inferred in "inferred" (an empty list when all are stated). For a location or prop fill look the same way; leave its other fields null. Use null only when nothing in the script supports a value.`;
 
 /** The scene folder slug: the slugline without its INT./EXT. prefix, else the location, else `scene` (10 §3). */
 export function sceneSlug(scene: { slugline: string | null; location: string | null }): string {

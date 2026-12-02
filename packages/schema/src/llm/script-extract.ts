@@ -42,6 +42,8 @@ export const ExtractedSubjectSchema = z.strictObject({
   personality: nullableString,
   voiceDescription: nullableString,
   firstSceneNumber: z.number().int(),
+  /** DL-86: names of the fields the model inferred (not stated in the script). Optional for recorded outputs that predate it. */
+  inferred: z.array(z.string()).optional(),
   /** Ignored: Kine recomputes it (`subjectMissing`). */
   missing: z.array(z.string()).optional(),
 });

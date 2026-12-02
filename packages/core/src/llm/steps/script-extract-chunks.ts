@@ -79,6 +79,9 @@ export function mergeExtractResults(parts: ScriptExtractOutput[]): ScriptExtract
         personality: fill('personality'),
         voiceDescription: fill('voiceDescription'),
         firstSceneNumber: Math.min(prev.firstSceneNumber, first),
+        inferred: (['role', 'ageRange', 'look', 'personality', 'voiceDescription'] as const).filter((f) =>
+          (prev[f] !== null ? prev.inferred : rest.inferred)?.includes(f),
+        ),
       });
     }
   }
