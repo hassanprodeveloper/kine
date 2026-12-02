@@ -55,6 +55,7 @@ export function guideIssues(markdown: string): string[] {
 
 export const step = defineStep<FilmWriteGuideInput, FilmWriteGuideOutput>({
   id: FILM_WRITE_GUIDE_STEP_ID,
+  scope: 'film',
   input: FilmWriteGuideInputSchema,
   output: FilmWriteGuideOutputSchema,
   instructions: INSTRUCTIONS,

@@ -41,6 +41,22 @@ afterEach(() => {
 
 const revs = () => project.db.sqlite.prepare('SELECT * FROM film_context_rev ORDER BY rel_path').all() as { id: string; rel_path: string; source: string; created_at: number }[];
 
+describe('buildFilmMarkdown with a brief (DL-97 (5))', () => {
+  const out = { scenes: [], subjects: [] } as unknown as ScriptExtractOutput;
+  it('fills Logline & world and Visual style from the brief', () => {
+    const md = buildFilmMarkdown(out, { description: 'A rainy night.', type: 'drama', style: 'noir', aspectRatio: '16:9', tone: ['dark'], length: 'short' });
+    const [, logline, style] = md.split(/^## /m).slice(0, 3);
+    expect(logline).toContain('A rainy night.');
+    expect(logline).toContain('Drama');
+    expect(style).toContain('Film noir');
+    expect(logline).not.toContain('_Not set yet._');
+    expect(style).not.toContain('_Not set yet._');
+  });
+  it('keeps "not set" without a brief', () => {
+    expect(buildFilmMarkdown(out)).toContain('## Visual style\n\n_Not set yet._');
+  });
+});
+
 describe('writeFilmContext', () => {
   it('writes film.md and history/001.md with one llm revision row', () => {
     const r = writeFilmContext(project, '# Film\n\nv1\n', 'llm', now);

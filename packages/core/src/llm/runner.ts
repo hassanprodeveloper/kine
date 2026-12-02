@@ -21,6 +21,7 @@
 //  * On abort the backend must stop its work and reject (kill the process, 08 §6 "Cancel / quit").
 //  * `requires.files` is not checked against capabilities: a backend with `fileAccess: 'inline-only'` inlines the
 //    attachments itself (08 "Capability matching"); steps always pass project-relative paths.
+import { filmPreamble } from './context/film-context';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -432,7 +433,10 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
   ): Promise<StepRunResult<O>> {
     const { project } = ctx;
     const schema = outputJsonSchema(step);
-    const context = await step.buildContext(input, { projectRoot: project.root });
+    const built = await step.buildContext(input, { projectRoot: project.root });
+    // DL-97 (5): the runner, not the step, prepends the film preamble, so the run log's prompt records it.
+    const preamble = step.scope === 'film' ? filmPreamble(project, { sceneId: req.skillsTargetId ?? req.nodeId }) : '';
+    const context = preamble === '' ? built : { ...built, user: `${preamble}\n\n${built.user}` };
     const abortedResult = (): StepRunResult<O> => {
       const t = classify(kineError('internal', 'aborted').kine, 'abort', deps.clock.now());
       finishNode(t);

@@ -17,6 +17,7 @@ Use only ids from the list. Do not invent subjects or looks. Plain text only.`;
 
 export const step = defineStep<SceneEditInput, SceneEditOutput>({
   id: SCENE_EDIT_STEP_ID,
+  scope: 'film',
   input: SceneEditInputSchema,
   output: SceneEditOutputSchema,
   instructions: INSTRUCTIONS,

@@ -37,9 +37,13 @@ export interface StepSuccessEnv<I> {
   input: I;
 }
 
+export type StepScope = 'film' | 'studio' | 'app';
+
 export interface StepDef<I, O> {
   /** e.g. `script.extract`; becomes the output JSON Schema `title` (Q-1-49). */
   id: string;
+  /** Who the step works for (DL-97 (5)): `film` steps get the film preamble from the runner; `studio` and `app` do not. */
+  scope: StepScope;
   input: z.ZodType<I>;
   output: z.ZodType<O>;
   /** System text of the step (no backend or vendor specifics). */

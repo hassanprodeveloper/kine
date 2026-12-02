@@ -35,6 +35,7 @@ interface Hooks {
 const chunkStep = (h: Hooks = {}) =>
   defineStep<{ text: string }, Out>({
     id: 'test.chunk',
+    scope: 'app',
     input: z.object({ text: z.string() }),
     output: OutSchema,
     instructions: 'x',

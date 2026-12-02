@@ -17,6 +17,7 @@ export const sheetAspectRatio = (kind: SubjectKind, manifest: ModelManifest | un
 
 export const step = defineStep<SheetWritePromptInput, SheetWritePromptOutput>({
   id: SHEET_WRITE_PROMPT_STEP_ID,
+  scope: 'film',
   input: SheetWritePromptInputSchema,
   output: SheetWritePromptOutputSchema,
   instructions: INSTRUCTIONS,

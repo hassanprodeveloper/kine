@@ -18,6 +18,7 @@ Read the request the user sends and return one JSON object that matches the sche
 
 export const step = defineStep<StudioRefinePromptInput, StudioRefinePromptOutput>({
   id: STUDIO_REFINE_PROMPT_STEP_ID,
+  scope: 'studio',
   input: StudioRefinePromptInputSchema,
   output: StudioRefinePromptOutputSchema,
   instructions: INSTRUCTIONS,

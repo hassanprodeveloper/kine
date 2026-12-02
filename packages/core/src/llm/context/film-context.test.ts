@@ -1,0 +1,121 @@
+// filmPreamble (S18-T05, DL-97 (5)) and the rule that every film step gets it from the runner.
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import type { FilmBrief } from '@kine/schema';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { openAppDb, type AppDb } from '../../app/db';
+import { writeFilmContext } from '../../context/film';
+import { StreamHub } from '../../events/stream-hub';
+import { writeGuide } from '../../film/guide';
+import type { Paths, Timers } from '../../host/ports';
+import { createProjectService, type OpenProject, type ProjectService } from '../../project/service';
+import { createFakeBackend } from '../backends/fake';
+import { createStepRunner } from '../runner';
+import { buildStepRegistry, discoverSteps } from '../steps/registry';
+import type { AnyStep } from '../steps/define';
+import { ensureNode } from '../../domain/node';
+import * as z from 'zod';
+import { filmPreamble, FILM_GUIDE_INSTRUCTION } from './film-context';
+
+const migrations = resolve(__dirname, '../../../../../migrations');
+const timers: Timers = { setTimeout: () => ({}), clearTimeout: () => undefined };
+const brief: FilmBrief = { type: 'drama', style: 'noir', aspectRatio: '16:9', tone: ['dark'], length: 'short' };
+let dir: string;
+let appDb: AppDb;
+let svc: ProjectService;
+
+function make(withBrief: boolean): OpenProject {
+  return svc.open(svc.create({ name: 'Rain Check', root: join(dir, 'projects'), ...(withBrief ? { brief } : {}) }).id);
+}
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'kine-preamble-'));
+  const paths: Paths = { userData: join(dir, 'ud'), projectsRoot: join(dir, 'p'), resources: dir, temp: dir, migrations };
+  appDb = openAppDb(paths);
+  svc = createProjectService({
+    appDb,
+    clock: { now: () => 9_000_000 },
+    timers,
+    hub: new StreamHub({ timers }),
+    migrationsFolder: join(migrations, 'project'),
+    lockEnv: { appInstanceId: 'i', hostname: 'h', pid: 1, appVersion: 't', isPidAlive: () => true },
+    hooks: [],
+  });
+});
+afterEach(() => {
+  svc.closeAll();
+  appDb.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+describe('filmPreamble', () => {
+  it('is empty for a film without guide, film.md and style', () => {
+    expect(filmPreamble(make(false))).toBe('');
+  });
+
+  it('carries the guide, film.md, the style block and the instruction', () => {
+    const p = make(true);
+    writeFilmContext(p, '# Film context\n\nNOTES-MARK\n', 'llm');
+    const text = filmPreamble(p);
+    expect(text).toContain('## Visual style');
+    expect(text).toContain('NOTES-MARK');
+    expect(text).toContain('Style: lens');
+    expect(text.endsWith(FILM_GUIDE_INSTRUCTION)).toBe(true);
+  });
+
+  it('uses the scene override in the style block when a scene id is given', () => {
+    const p = make(true);
+    p.db.sqlite.prepare("INSERT INTO scene (id, order_key, folder_name, slugline, style_override_json) VALUES ('sc1','a','S001','x','{\"palette\":\"OVERRIDE-PALETTE\"}')").run();
+    expect(filmPreamble(p, { sceneId: 'sc1' })).toContain('OVERRIDE-PALETTE');
+    expect(filmPreamble(p)).not.toContain('OVERRIDE-PALETTE');
+  });
+
+  it('film.md alone still yields a preamble', () => {
+    const p = make(false);
+    writeFilmContext(p, 'ONLY-FILM-MD', 'llm');
+    expect(filmPreamble(p)).toContain('ONLY-FILM-MD');
+  });
+
+  it('a guide written later is picked up', () => {
+    const p = make(false);
+    writeGuide(p, '## Visual style\n\nx', 'user');
+    expect(filmPreamble(p)).toContain('## Visual style');
+  });
+});
+
+describe('step scopes', () => {
+  it('every registered step declares a scope; studio.refinePrompt is studio, the rest film', () => {
+    const steps = discoverSteps().list();
+    for (const s of steps) expect(['film', 'studio', 'app']).toContain(s.scope);
+    expect(steps.find((s) => s.id === 'studio.refinePrompt')?.scope).toBe('studio');
+    expect(steps.filter((s) => s.scope === 'film').map((s) => s.id).sort()).toEqual(['film.writeGuide', 'script.extract', 'scene.splitShots', 'sheet.writePrompt', 'scene.edit'].sort());
+  });
+
+  it('the runner-assembled prompt of each film step holds the guide; other scopes get none', async () => {
+    const p = make(true);
+    const backend = createFakeBackend({ script: [] });
+    const real = discoverSteps().list();
+    const probes = real.map((s) => ({ ...s, input: z.any(), output: z.any(), buildContext: () => ({ user: 'STEP-CONTEXT' }), requires: {}, postValidate: undefined, onSuccess: undefined }) as unknown as AnyStep);
+    const runner = createStepRunner({
+      backend: () => backend,
+      steps: buildStepRegistry(Object.fromEntries(probes.map((s, i) => [`./${i}.ts`, { step: s }]))),
+      clock: { now: () => 9_000_000 },
+      timers: { setTimeout: (cb, ms) => setTimeout(cb, ms), clearTimeout: (h) => clearTimeout(h as NodeJS.Timeout) },
+    });
+    for (const s of probes) {
+      backend.push({ kind: 'ok', output: {} });
+      const nodeId = p.tx((tx) => ensureNode(tx, { now: 9_000_000, emit: (i) => p.events.emit(i) }, { type: 'script', canvas: 'root', refId: null, idemKey: s.id, x: 0, y: 0 }).nodeId);
+      await runner.runStep({ project: p }, { stepId: s.id, nodeId, input: {} });
+      const user = backend.calls[backend.calls.length - 1]?.req?.user ?? '';
+      if (s.scope === 'film') {
+        expect(user, s.id).toContain('## Visual style');
+        expect(user, s.id).toContain(FILM_GUIDE_INSTRUCTION);
+        expect(user.endsWith('STEP-CONTEXT'), s.id).toBe(true);
+      } else {
+        expect(user, s.id).toBe('STEP-CONTEXT');
+      }
+    }
+    expect(backend.calls.length).toBe(probes.length);
+  });
+});

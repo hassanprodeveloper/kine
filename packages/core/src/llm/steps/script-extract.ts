@@ -1,6 +1,7 @@
 // `script.extract` (08 §7): approved script text -> scenes + subjects. Tools none, max turns 3, effort high,
 // timeout 300 s (P10-h). Context is the script text only: no film.md yet (08 §9). Backend-agnostic: no CLI flags here.
 import {
+  FilmBriefSchema,
   ScriptExtractInputSchema,
   ScriptExtractOutputSchema,
   sceneMissing,
@@ -93,13 +94,16 @@ export function persistExtraction(project: OpenProject, out: ScriptExtractOutput
       ]);
     });
     persistSubjects(tx, { now, emit: (i) => project.events.emit(i) }, extractSubjects(out), scenes.map((scene, i) => ({ id: sceneIds[i]!, scene })));
-    writeFilmContext(project, buildFilmMarkdown(out), 'llm', now);
+    const briefRow = tx.sqlite.prepare('SELECT brief_json FROM project').get() as { brief_json: string | null } | undefined;
+    const brief = briefRow?.brief_json == null ? undefined : FilmBriefSchema.safeParse(JSON.parse(briefRow.brief_json));
+    writeFilmContext(project, buildFilmMarkdown(out, brief?.success === true ? brief.data : undefined), 'llm', now);
   });
   return { sceneIds, sceneMissing: scenes.map(sceneMissing), subjectMissing: out.subjects.map(subjectMissing) };
 }
 
 export const step = defineStep<ScriptExtractInput, ScriptExtractOutput>({
   id: SCRIPT_EXTRACT_STEP_ID,
+  scope: 'film',
   input: ScriptExtractInputSchema,
   output: ScriptExtractOutputSchema,
   instructions: INSTRUCTIONS,

@@ -31,6 +31,7 @@ type Out = z.infer<typeof OutSchema>;
 const echo = (over: Partial<Parameters<typeof defineStep<{ text: string }, Out>>[0]> = {}) =>
   defineStep<{ text: string }, Out>({
     id: 'test.echo',
+    scope: 'app',
     input: z.object({ text: z.string() }),
     output: OutSchema,
     instructions: 'Be helpful.',

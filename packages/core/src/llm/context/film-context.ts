@@ -1,0 +1,45 @@
+// The film preamble (DL-97 (5), plan §6.6): one assembler; the runner prepends it to the user context of every
+// `scope: 'film'` step, so a step cannot forget the guide. Empty string for a film with no guide, film.md or style.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { FILM_CONTEXT_REL_PATH } from '../../context/film';
+import { parseStyleBlock, styleBlockText } from '../../domain/style';
+import { readGuide } from '../../film/guide';
+import type { OpenProject } from '../../project/service';
+
+export const FILM_GUIDE_INSTRUCTION = "Follow the Film guide. Every prompt you write must state the film's visual style in the guide's words; never switch style.";
+
+function parseJson(raw: string | null | undefined): unknown {
+  if (raw === null || raw === undefined) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function readFilmMd(project: OpenProject): string | undefined {
+  try {
+    return readFileSync(join(project.root, FILM_CONTEXT_REL_PATH), 'utf8');
+  } catch {
+    return undefined;
+  }
+}
+
+/** guide.md + film.md when present + the style block (the scene override when `sceneId` names a scene) + the instruction. */
+export function filmPreamble(project: OpenProject, opts: { sceneId?: string } = {}): string {
+  const sqlite = project.db.sqlite;
+  const guide = readGuide(project)?.trim() ?? '';
+  const filmMd = readFilmMd(project)?.trim() ?? '';
+  const proj = sqlite.prepare('SELECT style_json FROM project').get() as { style_json: string | null } | undefined;
+  const scene =
+    opts.sceneId === undefined ? undefined : (sqlite.prepare('SELECT style_override_json FROM scene WHERE id = ?').get(opts.sceneId) as { style_override_json: string | null } | undefined);
+  const style = styleBlockText(parseStyleBlock(parseJson(proj?.style_json)), parseStyleBlock(parseJson(scene?.style_override_json)));
+  const parts = [
+    guide === '' ? null : `# Film guide\n\n${guide}`,
+    filmMd === '' ? null : `# Film context\n\n${filmMd}`,
+    style === null ? null : style,
+  ].filter((p): p is string => p !== null);
+  if (parts.length === 0) return '';
+  return [...parts, FILM_GUIDE_INSTRUCTION].join('\n\n');
+}

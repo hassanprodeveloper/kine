@@ -80,6 +80,7 @@ export function persistShots(project: OpenProject, input: SplitShotsInput, out: 
 
 export const step = defineStep<SplitShotsInput, SplitShotsOutput>({
   id: SPLIT_SHOTS_STEP_ID,
+  scope: 'film',
   input: SplitShotsInputSchema,
   output: SplitShotsOutputSchema,
   instructions: INSTRUCTIONS,

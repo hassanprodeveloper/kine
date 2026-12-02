@@ -1,6 +1,7 @@
 // Film context (08 §8): `context/film.md` plus its history. Every revision is also saved as
 // `context/history/NNN.md` with a `film_context_rev` row (02 §3); all files go through the atomic writer (10 §4).
-import type { ScriptExtractOutput } from '@kine/schema';
+import type { FilmBrief, ScriptExtractOutput } from '@kine/schema';
+import { FILM_TYPE_PRESETS, VISUAL_STYLE_PRESETS } from '../film/presets';
 import { ulid } from 'ulid';
 import type { OpenProject } from '../project/service';
 import { writeTextAtomic } from '../storage/atomic';
@@ -52,11 +53,24 @@ const sceneLine = (s: ScriptExtractOutput['scenes'][number], n: number): string 
 
 const NOT_SET = '_Not set yet._';
 
+const typeText = (b: FilmBrief): string => (b.type === 'other' ? (b.typeOther ?? FILM_TYPE_PRESETS.other.label) : FILM_TYPE_PRESETS[b.type].label);
+const styleText = (b: FilmBrief): string => (b.style === 'custom' ? (b.styleCustom ?? VISUAL_STYLE_PRESETS.custom.label) : VISUAL_STYLE_PRESETS[b.style].label);
+
+/** DL-97 (5): the brief fills these two sections; nothing is invented beyond its fields and preset fragments. */
+const loglineLines = (b: FilmBrief): string[] => [
+  ...(b.description !== undefined && b.description.trim() !== '' ? [b.description.trim(), ''] : []),
+  `${typeText(b)}, ${b.length}, ${b.aspectRatio}${b.tone.length > 0 ? `, tone: ${b.tone.join(', ')}` : ''}.`,
+];
+const styleLines = (b: FilmBrief): string[] => [
+  b.style === 'custom' ? styleText(b) : `${styleText(b)}: ${VISUAL_STYLE_PRESETS[b.style].guide}.`,
+  ...(b.style !== 'custom' && b.styleCustom !== undefined && b.styleCustom.trim() !== '' ? [`Also: ${b.styleCustom.trim()}.`] : []),
+];
+
 /**
  * film.md v1 from an extraction (08 §8): the sections the extraction can fill (Cast & things, Scenes) carry its
  * content, the others say so. Nothing is invented; dialogue stays in the run output (Q-1-17a).
  */
-export function buildFilmMarkdown(out: ScriptExtractOutput): string {
+export function buildFilmMarkdown(out: ScriptExtractOutput, brief?: FilmBrief): string {
   const scenes = orderedScenes(out).map((s, i) => sceneLine(s, i + 1));
   const cast = out.subjects.map(castLine);
   return [
@@ -64,11 +78,11 @@ export function buildFilmMarkdown(out: ScriptExtractOutput): string {
     '',
     '## Logline & world',
     '',
-    NOT_SET,
+    ...(brief === undefined ? [NOT_SET] : loglineLines(brief)),
     '',
     '## Visual style',
     '',
-    NOT_SET,
+    ...(brief === undefined ? [NOT_SET] : styleLines(brief)),
     '',
     '## Cast & things',
     '',
