@@ -109,6 +109,7 @@ const project = (name: string): ProjectSnapshot['project'] => ({
   settings: {},
   style: {},
   script_locked_version_id: SCRIPT_VERSION_ID,
+  brief: null,
   paused_reason: null,
   created_at: T,
   updated_at: T,

@@ -6,6 +6,7 @@ import { ulid } from 'ulid';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { commandSchemas, LOCAL_DESKTOP_CLIENT_ID, querySchemas, type Envelope } from '@kine/schema';
 import appDbModule from '../../app/app-db.module';
+import { VISUAL_STYLE_PRESETS } from '../../film/presets';
 import { createEngine, type Engine } from '../../engine';
 import type { HostPorts, Timers, Transport } from '../../host/ports';
 import { defineModule } from '../../modules';
@@ -134,6 +135,28 @@ describe('project lifecycle over the engine', () => {
     expect(await r.call('command', 'project.create', { name: '   ' })).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
     expect(await r.call('command', 'project.open', { id: 'nope' })).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
     expect(await r.call('command', 'project.open', { id: ulid() })).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
+  });
+
+  it('stores the film brief, seeds style_json and the film default model on create (DL-97)', async () => {
+    const r = await boot();
+    const brief = { type: 'romance', style: 'anime', aspectRatio: '16:9', tone: ['warm'], length: 'short' } as const;
+    const p = await r.ok<{ id: string }>('command', 'project.create', { name: 'Briefed', brief, defaultVideoModel: 'seedance-2.5' });
+    await r.ok('command', 'project.open', { id: p.id });
+    const row = r.projects.current(p.id)!.db.sqlite.prepare('SELECT brief_json, style_json, settings_json FROM project').get() as Record<string, string>;
+    expect(JSON.parse(row.brief_json!)).toEqual(brief);
+    expect(JSON.parse(row.style_json!)).toEqual({ ...VISUAL_STYLE_PRESETS.anime.seed, freeText: null });
+    expect(JSON.parse(row.settings_json!)).toEqual({ defaultVideoModel: 'seedance-2.5' });
+    const snap = await r.ok<{ project: { brief: unknown; style: unknown } }>('query', 'project.snapshot', {}, `project:${p.id}`);
+    expect(snap.project.brief).toEqual(brief);
+    expect(snap.project.style).toEqual({ ...VISUAL_STYLE_PRESETS.anime.seed, freeText: null });
+  });
+
+  it('create without a brief leaves brief null and style empty (DL-97)', async () => {
+    const r = await boot();
+    const p = await r.ok<{ id: string }>('command', 'project.create', { name: 'Plain' });
+    await r.ok('command', 'project.open', { id: p.id });
+    const snap = await r.ok<{ project: { brief: unknown; style: unknown; settings: unknown } }>('query', 'project.snapshot', {}, `project:${p.id}`);
+    expect(snap.project).toMatchObject({ brief: null, style: {}, settings: {} });
   });
 
   it('snapshot lists root nodes and scenes; interrupted nodes after reopen', async () => {

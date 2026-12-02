@@ -3,6 +3,7 @@
 // every `*_json` column is validated on read: the output holds the parsed value.
 import * as z from "zod";
 import { KineErrorSchema } from "./errors";
+import { FilmBriefSchema } from "./film-brief";
 import { ATTEMPT_STATES, PAUSE_REASONS } from "./events/attempt";
 import { ASSET_STATES } from "./events/asset";
 import { NODE_APPROVALS, NODE_STATES, NODE_TYPES } from "./events/node";
@@ -136,6 +137,7 @@ export const ProjectRowSchema = z.strictObject({
   created_at: ms,
   updated_at: ms,
   script_current_version_id: z.string().nullable(),
+  brief_json: jsonColumn(FilmBriefSchema).nullable(),
 });
 export type ProjectRow = z.output<typeof ProjectRowSchema>;
 

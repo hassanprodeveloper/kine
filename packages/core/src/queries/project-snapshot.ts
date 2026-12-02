@@ -50,6 +50,7 @@ export const query = defineQuery({
           schema_version: row.schema_version,
           settings: row.settings_json,
           style: row.style_json,
+          brief: row.brief_json,
           script_locked_version_id: row.script_locked_version_id,
           paused_reason: row.paused_reason,
           created_at: row.created_at,

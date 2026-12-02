@@ -52,6 +52,8 @@ export const project = sqliteTable('project', {
   schemaVersion: integer('schema_version').notNull(),
   settingsJson: text('settings_json').notNull().default('{}'),
   styleJson: text('style_json').notNull().default('{}'),
+  /** DL-97: the film brief (`FilmBriefSchema`); null for a film created without one. */
+  briefJson: text('brief_json'),
   scriptLockedVersionId: text('script_locked_version_id'),
   /** The version the Script node shows and edits (DL-69); the newest, backfilled to the approved or latest one. */
   scriptCurrentVersionId: text('script_current_version_id'),

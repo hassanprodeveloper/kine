@@ -2,6 +2,7 @@
 // `lastSeq`; each `snapshot/<entity>.ts` file augments `ProjectSnapshotSections` and registers its
 // section schema with `defineSnapshotSections({...})` at module load.
 import * as z from "zod";
+import { FilmBriefSchema } from "../film-brief";
 import { ProjectSettingsSchema, ProjectStyleSchema } from "../entities";
 
 export const ProjectSnapshotProjectSchema = z.strictObject({
@@ -11,6 +12,8 @@ export const ProjectSnapshotProjectSchema = z.strictObject({
   schema_version: z.number().int(),
   settings: ProjectSettingsSchema,
   style: ProjectStyleSchema,
+  /** DL-97: the film brief; null when the film was created without one. */
+  brief: FilmBriefSchema.nullable(),
   script_locked_version_id: z.string().nullable(),
   paused_reason: z.string().nullable(),
   created_at: z.number(),

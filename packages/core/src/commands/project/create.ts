@@ -10,6 +10,6 @@ export const command = defineCommand({
     const { engine } = ctx;
     // DL-95: the fixed films root only.
     const root = engine.paths.projectsRoot;
-    return engine.get('projects').create({ name: payload.name, root });
+    return engine.get('projects').create({ name: payload.name, root, brief: payload.brief, defaultVideoModel: payload.defaultVideoModel });
   },
 });

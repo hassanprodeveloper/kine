@@ -23,7 +23,7 @@ const columns = (t: string): string[] => (db.pragma(`table_info(${t})`) as { nam
 
 // 02 §3, in column order.
 const expected: Record<string, string[]> = {
-  project: ['id', 'name', 'slug', 'schema_version', 'settings_json', 'style_json', 'script_locked_version_id', 'paused_reason', 'created_at', 'updated_at', 'script_current_version_id'],
+  project: ['id', 'name', 'slug', 'schema_version', 'settings_json', 'style_json', 'script_locked_version_id', 'paused_reason', 'created_at', 'updated_at', 'script_current_version_id', 'brief_json'],
   node: ['id', 'type', 'canvas', 'ref_id', 'idem_key', 'state', 'state_reason_json', 'approval', 'x', 'y', 'created_at', 'updated_at'],
   script_version: ['id', 'version', 'source', 'rel_path', 'sha256', 'llm_run_id', 'created_at', 'approved_at'],
   scene: ['id', 'order_key', 'folder_name', 'slugline', 'summary', 'location_subject_id', 'est_duration_sec', 'style_override_json', 'approved_at', 'shots_node_id', 'autopilot_json', 'script_version_id', 'text'],
@@ -264,5 +264,24 @@ describe('migration 0001 on a 0000 fixture database (02 §7, Q-2-43)', () => {
     db.prepare("DELETE FROM scene WHERE id = 's'").run();
     expect(db.prepare('SELECT COUNT(*) AS c FROM scene_subject').get()).toEqual({ c: 0 });
     expect(db.prepare('SELECT COUNT(*) AS c FROM dialogue_line').get()).toEqual({ c: 0 });
+  });
+});
+
+describe('migration 0006 on a v5 database (DL-97, additive)', () => {
+  it('opens with a backup, keeps the project row and leaves brief_json null', () => {
+    const journal = JSON.parse(readFileSync(join(folder, 'meta', '_journal.json'), 'utf8')) as { entries: { tag: string }[] };
+    const old = join(dir, 'migrations-v5');
+    mkdirSync(join(old, 'meta'), { recursive: true });
+    const kept = journal.entries.slice(0, 6);
+    for (const e of kept) copyFileSync(join(folder, `${e.tag}.sql`), join(old, `${e.tag}.sql`));
+    writeFileSync(join(old, 'meta', '_journal.json'), JSON.stringify({ ...journal, entries: kept }));
+    const file = join(dir, 'v5.db');
+    const prev = openSqlite(file);
+    expect(runMigrations(prev, old)).toMatchObject({ from: 0, to: 6 });
+    prev.exec("INSERT INTO project (id,name,slug,schema_version,created_at,updated_at) VALUES ('p','n','n',6,1,1)");
+    expect(runMigrations(prev, folder, { backup: { file, keep: 2 } })).toMatchObject({ from: 6, to: journal.entries.length });
+    expect(readdirSync(dir)).toContain('v5.db.bak-v6');
+    expect(prev.prepare('SELECT brief_json FROM project').get()).toEqual({ brief_json: null });
+    prev.close();
   });
 });

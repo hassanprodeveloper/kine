@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { ulid } from 'ulid';
+import type { FilmBrief } from '@kine/schema';
 import type { AppDb } from '../app/db';
 import { projects as projectsTable } from '../app/schema';
 import { SqliteCommandJournal, type CommandJournal } from '../events/command-journal';
@@ -10,6 +11,7 @@ import { EventLog } from '../events/log';
 import { SqliteEventStore } from '../events/sqlite-store';
 import type { StreamHub } from '../events/stream-hub';
 import { kineError } from '../errors';
+import { styleSeedFor } from '../film/presets';
 import type { Clock, Timers } from '../host/ports';
 import { cleanTmp } from '../storage/atomic';
 import { fitSlugToRoot, MAX_SLUG, slugify, slugRoom, uniqueSlug } from '../storage/slug';
@@ -74,7 +76,7 @@ export interface CreatedProject {
 
 export interface ProjectService {
   /** Creates the folder tree, project.db (migrated), the project row and the registry row. Leaves it closed. */
-  create(input: { name: string; root: string }): CreatedProject;
+  create(input: { name: string; root: string; brief?: FilmBrief; defaultVideoModel?: string }): CreatedProject;
   /** Takes the lock, migrates, cleans `tmp/`, runs open hooks and starts the project stream. Re-entrant. */
   open(id: string, opts?: { takeOver?: boolean }): OpenProject;
   close(id: string): void;
@@ -131,7 +133,7 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
     emit: (inputs) => events.emit(inputs),
   });
 
-  function create({ name, root }: { name: string; root: string }): CreatedProject {
+  function create({ name, root, brief, defaultVideoModel }: { name: string; root: string; brief?: FilmBrief; defaultVideoModel?: string }): CreatedProject {
     const cleanName = name.trim();
     if (cleanName === '') throw kineError('invalid_request', 'film name is empty', { at: clock.now() });
     mkdirSync(root, { recursive: true });
@@ -163,8 +165,9 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
               name: cleanName,
               slug,
               schemaVersion: db.schemaVersion,
-              settingsJson: '{}',
-              styleJson: '{}',
+              settingsJson: defaultVideoModel === undefined ? '{}' : JSON.stringify({ defaultVideoModel }),
+              styleJson: brief === undefined ? '{}' : JSON.stringify(styleSeedFor(brief)),
+              briefJson: brief === undefined ? null : JSON.stringify(brief),
               createdAt: now,
               updatedAt: now,
             })
