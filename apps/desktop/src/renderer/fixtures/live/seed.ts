@@ -14,6 +14,8 @@ export interface LiveSeed {
   freeBytes: number;
   /** The `tracker.activity` answer: generations running (1 on the canvas and scene screens, 2 on Home, Providers and Skills). */
   running: number;
+  /** The `tracker.running` answer (DL-83): the running generations grouped by project; each `startedAt` is how many ms ago it began (the stub adds the ticker clock). */
+  runningGroups?: QueryMap['tracker.running']['result']['groups'];
   /** The `llm.usageLimits` answer (DL-81): a Claude Code reading, 42 % of the 5-hour session and 61 % of the week. */
   usage?: LlmUsageLimits;
   /** The `provider.list` answer: BytePlus connected and Kling without a key. */
@@ -60,9 +62,32 @@ export const STATUS_BAR_USAGE: LlmUsageLimits = {
   ],
 };
 
+/** A fixed ULID: `01JFX` + zero padding + a two-digit serial (Crockford base32 digits only). */
+const ulid = (n: number): string => `01JFX${String(n).padStart(21, '0')}`;
+
+export const LIVE_PROJECT_ID = ulid(1);
+const SCRIPT_VERSION_ID = ulid(2);
+
 /** The status bar's seeded answers (S5-T09b): 412 GB free and one generation running, as the canvas and scene references draw them; BytePlus connected, Kling without a key. */
-const STATUS_BAR: Pick<LiveSeed, 'freeBytes' | 'running' | 'providers' | 'usage'> = {
+const STATUS_BAR: Pick<LiveSeed, 'freeBytes' | 'running' | 'providers' | 'usage' | 'runningGroups'> = {
   usage: STATUS_BAR_USAGE,
+  // DL-83: the open project (Ali's default sheet, S02 SH02's video), a second project's shot, and a studio image.
+  runningGroups: [
+    {
+      projectId: LIVE_PROJECT_ID,
+      projectName: 'The Last Ferry',
+      items: [
+        { attemptId: ulid(900), kind: 'sheet', label: 'Ali · default', modelName: 'Seedream 4.0', state: 'generating', startedAt: 2 * 60_000, target: { subjectId: ulid(30), lookId: ulid(60) } },
+        { attemptId: ulid(901), kind: 'shot_video', label: 'S02 · Shot 2', modelName: 'Seedance 2.5', state: 'downloading', startedAt: 5 * 60_000, target: { cardId: selectedShotCardId(), nodeId: ulid(41) } },
+      ],
+    },
+    {
+      projectId: ulid(100),
+      projectName: 'Card Film',
+      items: [{ attemptId: ulid(902), kind: 'shot_video', label: 'S01 · Shot 1', modelName: 'Seedance 2.5', state: 'submitting', startedAt: 60 * 60_000, target: { cardId: ulid(1000), nodeId: ulid(40) } }],
+    },
+    { projectId: 'studio', projectName: 'Studio', items: [{ attemptId: ulid(903), kind: 'studio', label: 'A ferry at dusk, wide shot', modelName: 'Seedream 4.0', state: 'generating', startedAt: 60_000, target: {} }] },
+  ],
   freeBytes: 412 * 10 ** 9,
   running: 1,
   providers: [
@@ -70,11 +95,6 @@ const STATUS_BAR: Pick<LiveSeed, 'freeBytes' | 'running' | 'providers' | 'usage'
     { id: 'kling', name: 'Kling', modelSummary: 'Kling 2.1', state: 'not_connected', reason: null, last4: null, testedAt: null, waitingJobs: 0, running: 0, spend: null },
   ],
 };
-/** A fixed ULID: `01JFX` + zero padding + a two-digit serial (Crockford base32 digits only). */
-const ulid = (n: number): string => `01JFX${String(n).padStart(21, '0')}`;
-
-export const LIVE_PROJECT_ID = ulid(1);
-const SCRIPT_VERSION_ID = ulid(2);
 export const IDEA_NODE_ID = ulid(72);
 const IDEA_CONTENT = { logline: IDEA.logline, structure: IDEA.structure, chips: [...IDEA.chips] };
 

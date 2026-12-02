@@ -2,7 +2,7 @@
 // Looks = the looks of the subject (sheet image, chips, add-variant menu, generate / upload panels, Lock, identity; the failed
 // sheet card's Retry is the card's own `attempt.retry`); Details = the subject fields form (`subject.update`); Scenes = the
 // scenes that use the subject, as `k-srow` rows. Instant (M8). Closed by `select(null)`: the close button and Esc.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { panToNode } from '../canvas/live/focus';
 import { getKine } from '../kine';
@@ -165,10 +165,19 @@ function RemoveLookRow({ projectId, lookId, onRemoved }: { projectId: string; lo
   );
 }
 
+let requestedLook = '';
+/** DL-83: the look the next Looks tab starts on (the running generations menu names it); read once on mount. */
+export function requestLook(lookId: string): void {
+  requestedLook = lookId;
+}
+
 function LooksTab({ projectId, subjectId }: { projectId: string; subjectId: string }) {
   const kind = useKine((s) => (s.entities['subjects']?.[subjectId] as { kind?: string } | undefined)?.kind ?? '');
   const key = useKine((s) => lookIdsKey(s, subjectId));
-  const [picked, setPicked] = useState('');
+  const [picked, setPicked] = useState(requestedLook);
+  useEffect(() => {
+    requestedLook = '';
+  }, []);
   const ids = key === '' ? [] : key.split(',');
   const shown = shownLook(ids, picked);
   // After a removal the shown look is gone; fall back to `default` (DL-80).

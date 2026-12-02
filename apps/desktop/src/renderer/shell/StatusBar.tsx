@@ -1,3 +1,4 @@
+import { RunningItem } from './RunningMenu';
 import { UsageItem } from './UsageMenu';
 
 // Status bar (StatusBar.md; markup from reference/home-a-history.html).
@@ -29,9 +30,7 @@ export function StatusBar({ items, right }: StatusBarProps) {
         ),
       )}
       <span className="k-statusbar__spacer" />
-      {right.map((r) => (
-        <span key={r}>{r}</span>
-      ))}
+      {right.map((r) => (/^\d+ generations? running$/.test(r) ? <RunningItem key={r} label={r} /> : <span key={r}>{r}</span>))}
     </div>
   );
 }

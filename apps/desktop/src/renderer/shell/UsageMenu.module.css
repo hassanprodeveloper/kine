@@ -21,6 +21,34 @@
   left: 0;
   bottom: calc(100% + var(--space-2));
   z-index: var(--z-panel);
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+
+.popOn {
+  opacity: 1;
+}
+
+.scroll {
+  max-height: calc(8 * var(--space-8));
+  overflow-y: auto;
+}
+
+.runRow {
+  width: 100%;
+}
+
+.meta {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .row {

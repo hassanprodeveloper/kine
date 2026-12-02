@@ -1,10 +1,11 @@
 // Claude Code usage menu (DL-81): `k-menu k-menu--wide` above the status bar item (13 §3 Status bar, M3, M8).
 import type { LlmUsageLimits } from '@kine/schema';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { getKine } from '../kine';
 import { useKine } from '../store';
 import { tickerNow } from '../store/ticker';
 import { Icon } from './icons';
+import { useFadeIn } from './menu-fade';
 import { resetsInLabel, updatedAgoLabel, usagePercent } from './live-status';
 import css from './UsageMenu.module.css';
 
@@ -100,10 +101,16 @@ export function UsageItem({ label, tone }: { label: string; tone: 'success' | 'w
         {label}
       </button>
       {open ? (
-        <div className={css['pop']}>
+        <UsagePop>
           <UsageMenu usage={usage} now={tickerNow()} refreshing={refreshing} onRefresh={refresh} />
-        </div>
+        </UsagePop>
       ) : null}
     </div>
   );
+}
+
+/** The popover wrapper above a status bar item; it fades in (M3). */
+export function UsagePop({ children }: { children: ReactNode }) {
+  const on = useFadeIn();
+  return <div className={`${css['pop']} ${on ? css['popOn'] : ''}`}>{children}</div>;
 }

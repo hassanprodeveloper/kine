@@ -1,4 +1,4 @@
-import { CatalogModelsResultSchema, ProjectsListResultSchema, StudioHistoryResultSchema, ProjectSnapshotResultSchema, ProviderListResultSchema, StorageFreeSpaceResultSchema, TrackerActivityResultSchema, SceneDetailResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
+import { CatalogModelsResultSchema, ProjectsListResultSchema, StudioHistoryResultSchema, ProjectSnapshotResultSchema, ProviderListResultSchema, StorageFreeSpaceResultSchema, TrackerActivityResultSchema, TrackerRunningResultSchema, SceneDetailResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
 import { createKineClient } from '@kine/schema/client';
 import { ReactFlowProvider } from '@xyflow/react';
 import { createElement } from 'react';
@@ -48,6 +48,18 @@ describe('status bar answers (S5-T09b)', () => {
       expect(TrackerActivityResultSchema.parse(answerQuery(seed, 'tracker.activity'))).toEqual({ running: seed.projects === undefined ? 1 : 2 });
       const { providers } = ProviderListResultSchema.parse(answerQuery(seed, 'provider.list'));
       expect(providers.map((p) => [p.name, p.state])).toEqual([['BytePlus', 'connected'], ['Kling', 'not_connected']]);
+    }
+  });
+});
+
+describe('running generations answer (DL-83)', () => {
+  it('every seed answers tracker.running with two projects and a studio item, in the query schema', async () => {
+    const { answerQuery } = await import('./stub-client');
+    for (const seed of Object.values(LIVE_SEEDS)) {
+      const { groups } = TrackerRunningResultSchema.parse(answerQuery(seed, 'tracker.running'));
+      expect(groups.map((g) => g.projectName)).toEqual(['The Last Ferry', 'Card Film', 'Studio']);
+      expect(groups[0]!.items.map((i) => i.kind)).toEqual(['sheet', 'shot_video']);
+      expect(groups[2]!.items.map((i) => i.kind)).toEqual(['studio']);
     }
   });
 });

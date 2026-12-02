@@ -1,6 +1,7 @@
 // Stub engine port for live-seeded fixtures (dev and test builds only): it stands where the preload's `window.kine`
 // would, answers queries from the seed, records every command and acknowledges it with `null`, and sends no frames.
 import type { ClientPort } from '@kine/schema/client';
+import { tickerNow } from '../../store/ticker';
 import type { LiveSeed } from './seed';
 
 export interface RecordedCommand {
@@ -23,6 +24,7 @@ export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): un
   // The status bar's three queries (S5-T09b); the free-space answer carries the whole result schema.
   if (type === 'storage.freeSpace') return { freeBytes: seed.freeBytes, totalBytes: seed.freeBytes * 2, writable: true };
   if (type === 'tracker.activity') return { running: seed.running };
+  if (type === 'tracker.running') return { groups: (seed.runningGroups ?? []).map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, startedAt: tickerNow() - i.startedAt })) })) };
   if (type === 'llm.usageLimits') return seed.usage ?? null;
   if (type === 'provider.list') return { providers: seed.providers };
   if (type === 'skill.list') return seed.skills ?? [];
