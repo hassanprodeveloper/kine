@@ -350,3 +350,33 @@ Commits read: `git log` S9-T01..T06 (`2fe945d`, `7684cbf`, `bdc8dc2`, `bc6bbce` 
 ### Open owner questions
 
 DL-76 (4): the owner checks the dev menu bar name on the next dev launch and runs `--revert` if Electron fails to start.
+
+## S10 Claude Code usage in the status bar; collapsible panels (S10-T01..S10-T04)
+
+Commits read: S10-T01..T04 (`101d6b5`, `ce3ef1d` and earlier); inputs `tasks/S10.md`, README DL-81, DL-82. `docs/spec` (03 `llm.usageLimits`, 08 `rate_limit_event`, 13 §2 status bar and project canvas, README) was already changed by `50e9942`.
+
+### Files changed by this sync
+
+- `docs/redesign/DOC-SYNC.md`: this section. No other doc needed an edit.
+
+### Statements checked against the code
+
+| Doc | Statement | Code | Result |
+|---|---|---|---|
+| `13-ui.md:71` | status bar "Claude Code · 4% · 24% wk", press opens the usage menu | `shell/live-status.ts:40-45`, `UsageMenu.tsx` | matches (format " · N% · N% wk") |
+| `03-api-contract.md:75,137` | query `llm.usageLimits`, null before first reading | `store/app-snapshot.ts:15`, `store/apply-frame.ts:35` | matches |
+| README DL-82 | settings `ui.outlineCollapsed`, `ui.rightPanelCollapsed`; ⌘B / ⌥⌘B; icons `panelleft`, `panelright` | `canvas/ProjectScreen.tsx:103-128`, `shell/icons.tsx:16` | matches |
+
+### Statements deliberately left
+
+| Statement | Reason |
+|---|---|
+| `08-llm-backends.md:246` `unifiedWindows` UNVERIFIED | Observed on 2.1.333 only; the fixture test covers it; the owner decides when to promote. |
+
+### Grep check (2026-12-02)
+
+`grep -rn "DL-81\|DL-82" docs/spec` finds the spec rows only; no old statement contradicts them. Not run: a live Claude Code reading (owner rule: recorded fixtures only).
+
+### Open owner questions
+
+None new.
