@@ -550,9 +550,20 @@ function homeEmptySeed(): LiveSeed {
   return { ...homeHistorySeed(), media: {}, studioHistory: [], studioTotal: 0 };
 }
 
+/** The pipeline with no props: the Elements node hides the Props section (DL-70). Not a reference screen. */
+function noPropsSeed(): LiveSeed {
+  const base = pipelineSeed();
+  const props = new Set(base.snapshot.subjects.filter((s) => s.kind === 'prop').map((s) => s.id));
+  const subjects = base.snapshot.subjects.filter((s) => !props.has(s.id));
+  const looks = base.snapshot.looks.filter((l) => !props.has(l.subject_id));
+  const shotLooks = base.snapshot.shotLooks.filter((l) => !props.has(l.subject_id));
+  return { ...base, snapshot: { ...base.snapshot, subjects, looks, shotLooks } };
+}
+
 /** Seeds by fixture name; the scene seed puts the scene-review scene (S05) into the Scenes node and selects it. */
 export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'node-retry': retrySeed(),
+  'elements-no-props': noPropsSeed(),
   'home-a-history': homeHistorySeed(),
   'home-a-empty': homeEmptySeed(),
   'canvas-node-spec': nodeSpecSeed(),

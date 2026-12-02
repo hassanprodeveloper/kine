@@ -21,7 +21,7 @@ test('C3 the selected node gets a 2px brand-mark outline, keeps its fill, and it
   await page.locator('[data-node="script"]').waitFor();
   const before = await frame(page, 'script');
   expect(before.outlineStyle).toBe('none');
-  for (const e of ['script-ali', 'script-scenes']) expect((await stroke(page, e)).cls).toBe('k-edge');
+  for (const e of ['script-elements', 'script-scenes']) expect((await stroke(page, e)).cls).toBe('k-edge');
 
   await page.goto('/?fixture=canvas-full-pipeline&selected=script');
   await page.locator('[data-node="script"]').waitFor();
@@ -29,7 +29,7 @@ test('C3 the selected node gets a 2px brand-mark outline, keeps its fill, and it
   expect(after).toMatchObject({ outlineStyle: 'solid', outlineWidth: '2px', outlineColor: after.brand });
   expect(after.background).toBe(before.background);
 
-  for (const e of ['script-ali', 'script-mara', 'script-ferryDeck', 'script-ticket', 'script-scenes']) {
+  for (const e of ['script-elements', 'script-scenes']) {
     const s = await stroke(page, e);
     expect(s.cls, e).toBe('k-edge k-edge--active');
     expect(s.stroke, e).toBe(after.brand);

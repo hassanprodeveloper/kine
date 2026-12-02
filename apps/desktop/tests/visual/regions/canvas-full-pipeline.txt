@@ -1,9 +1,5 @@
 k-node--idea.0 60 80 300 280
 k-node--script.0 440 80 340 334
-k-node--sheet.0 860 230 280 310
-k-node--sheet.1 860 564 280 250
-k-node--sheet.2 860 838 280 300
-k-node--sheet.3 860 1162 280 262
 k-node--scenes.0 1220 80 360 446
 k-node--shots.0 1700 80 828 320
 k-node--shots.1 1700 462 828 320

@@ -8,10 +8,11 @@ import { FilmNodeView } from '../canvas/design/FilmNodeView';
 import { IdeaNode } from '../canvas/design/IdeaNode';
 import { ScenesNodeView } from '../canvas/design/ScenesNodeView';
 import { ScriptNodeView } from '../canvas/design/ScriptNodeView';
-import { SheetNodeView } from '../canvas/design/SheetNodeView';
+import { ElementCardView, ElementsNodeView, type ElementsSection } from '../canvas/design/ElementsNodeView';
 import { ShotsNodeView } from '../canvas/design/ShotsNodeView';
 import { StageLabel } from '../canvas/design/StageLabel';
-import { EDGES, FILM, GHOSTS, IDEA, POS, SCENES, SCRIPT, SHEETS, SHOTS, STAGES, type NodeId } from './canvas-data';
+import type { NodeViewProps } from '../canvas/design/NodeFrame';
+import { EDGES, FILM, GHOSTS, IDEA, POS, SCENES, SCRIPT, SHEETS, SHOTS, STAGES, type NodeId, type SubjectSpec } from './canvas-data';
 
 /** Overflow note, k-ghost ("+ 12 more sheets"). */
 function Ghost({ index }: { index: number }) {
@@ -22,6 +23,26 @@ function Ghost({ index }: { index: number }) {
       {g.label}
     </div>
   );
+}
+
+const KIND_SECTIONS = [
+  { key: 'character', title: 'Characters' },
+  { key: 'location', title: 'Locations' },
+  { key: 'prop', title: 'Props' },
+] as const;
+
+/** The Elements node (DL-70) drawn from subject specs: cards grouped by kind; thumbnails are the placeholder (no media in static fixtures). */
+export function StaticElements({ subjects, ...view }: NodeViewProps & { subjects: readonly Omit<SubjectSpec, 'key'>[] }) {
+  const sections: ElementsSection[] = KIND_SECTIONS.map((k) => {
+    const of = subjects.filter((s) => s.sheetKind === k.key);
+    return {
+      key: k.key,
+      title: k.title,
+      count: of.length,
+      cards: of.map((s) => <ElementCardView key={s.name} name={s.name} icon={s.sheetKind === 'character' ? 'user' : null} badge={s.badge} thumbSrc="" />),
+    };
+  });
+  return <ElementsNodeView {...view} count={subjects.length} sections={sections} />;
 }
 
 /** Every node, edge and stage label of the pipeline at 100% canvas coordinates (shared with canvas-app-view). */
@@ -36,15 +57,12 @@ export function PipelineNodes({ selected, lod }: { selected: NodeId | null; lod:
       </EdgeLayer>
       <IdeaNode {...view('idea')} {...IDEA} />
       <ScriptNodeView {...view('script')} {...SCRIPT} />
-      {SHEETS.map(({ key, ...s }) => (
-        <SheetNodeView key={key} {...view(key)} {...s} />
-      ))}
-      <Ghost index={0} />
+      <StaticElements {...view('elements')} subjects={SHEETS} />
       <ScenesNodeView {...view('scenes')} {...SCENES} />
       {SHOTS.map(({ key, ...s }) => (
         <ShotsNodeView key={key} {...view(key)} {...s} />
       ))}
-      <Ghost index={1} />
+      <Ghost index={0} />
       <FilmNodeView {...view('film')} {...FILM} />
       <EditorNodeView {...view('editor')} />
       {STAGES.map((s) => (

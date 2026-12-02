@@ -3,10 +3,9 @@
 // specimen page around them (captions, the Generate / Upload panels, the add-variant menu) is copied markup.
 import type { ReactNode } from 'react';
 import { NodeFrame } from '../canvas/design/NodeFrame';
-import { SheetNodeView } from '../canvas/design/SheetNodeView';
-import { SheetPlaceholder } from '../canvas/design/SheetPlaceholder';
 import { VideoCard } from '../canvas/design/VideoCard';
 import { Icon } from '../shell/icons';
+import { StaticElements } from './CanvasFullPipeline';
 import { CARD_STATES, EMPTY_SHEETS, NODE_STATES, PANEL_REFS, SHEETS } from './canvas-data';
 
 const SECTION = { padding: '32px 48px', borderBottom: '1px solid var(--border)' } as const;
@@ -54,7 +53,7 @@ function Specimen({ width, height, children, caption }: { width: number; height:
 const TABLE: ReadonlyArray<[string, string, string, string]> = [
   ['Idea', '300 px', 'Optional. Out port only.', 'Logline, structure, genre, tone, length, audience. Edit, Regenerate.'],
   ['Script', '340 px', 'In and out.', 'Mono preview, counts, lock note. Duplicate as new version, Open.'],
-  ['Sheet', '280 px', 'In only.', 'One per character, prop, location. Character: 3 views + looks + verify + voice. Prop: 4 angles. Location: 1 wide image.'],
+  ['Elements', '280 px', 'In and out.', 'One node for every character, location and prop, as cards in three sections. Press a card to open its panel.'],
   ['Scenes', '360 px', 'In. One port per scene row.', 'List of every scene with status. Add, reorder, approve. Approved row shows Generate videos.'],
   ['Shots', '828 px', 'In and out.', 'One per scene. Strip of video cards in script order, 4.5 visible, scrolls sideways. Chain icon between chained shots.'],
   ['Film', '440 px', 'In (from every Shots node) and out.', 'Scenes in order, selected takes in shot order. Export clips, Export timeline (EDL / FCPXML).'],
@@ -69,12 +68,6 @@ const RULES = [
   'A Shots node is created, saved and shown as Preparing before Claude splits the scene. A second Generate videos press focuses it.',
   'Below 40% zoom, nodes collapse to header only (title, badge). Video cards and sheet images are not rendered.',
 ];
-
-const SHEET_CAPTIONS: Record<string, { height: number; title: string; text: string }> = {
-  ali: { height: 310, title: 'Character sheet', text: 'Variant name: look (Jacket, Suit). One image with three views: front without head, back with head, face.' },
-  ticket: { height: 262, title: 'Prop sheet', text: 'Variant name: Intact, Torn. One image with the object from several angles: front, side, back, detail.' },
-  ferryDeck: { height: 300, title: 'Location sheet', text: 'Variant name: Dawn, Night, Storm. One wide establishing image per variant.' },
-};
 
 const GENERATE_PANELS = [
   {
@@ -212,7 +205,7 @@ function UploadPanel() {
         <div className="k-overline">Selected file</div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <div style={{ width: 96, height: 48, borderRadius: 'var(--radius-xs)', overflow: 'hidden' }}>
-            <SheetPlaceholder kind="character" size={{ width: 96, height: 48 }} />
+            <div style={{ width: 96, height: 48, background: 'var(--surface-hover)' }} />
           </div>
           <div>
             <div className="k-code">ali_suit_sheet.png</div>
@@ -236,7 +229,7 @@ function UploadPanel() {
 }
 
 export default function CanvasNodeSpec() {
-  const sheets = ['ali', 'ticket', 'ferryDeck'].map((k) => SHEETS.find((s) => s.key === k)).filter((s) => s !== undefined);
+  const elements = [...['ali', 'ticket', 'ferryDeck'].map((k) => SHEETS.find((s) => s.key === k)).filter((s) => s !== undefined), ...EMPTY_SHEETS];
   return (
     <div
       data-theme="dark"
@@ -285,25 +278,18 @@ export default function CanvasNodeSpec() {
             text="Three sheet types, each with its own variants. Every variant is one image. Add a variant by generating it with AI or by uploading an existing image. Both paths end in the same sheet, which the user reviews and locks."
           />
           <div style={ROW}>
-            {sheets.map(({ key, ...s }) => {
-              const c = SHEET_CAPTIONS[key];
-              if (c === undefined) return null;
-              return (
-                <Specimen key={key} width={280} height={c.height} caption={<Caption width={280} title={c.title} text={c.text} />}>
-                  <SheetNodeView {...s} position={{ x: 0, y: 0, height: c.height }} />
-                </Specimen>
-              );
-            })}
-          </div>
-          <div style={ROW}>
-            {EMPTY_SHEETS.map(({ caption, text, ...s }) => (
-              <Specimen key={s.name} width={280} height={266} caption={<Caption width={280} title={caption} text={text} />}>
-                <SheetNodeView {...s} position={{ x: 0, y: 0, height: 266 }} />
-              </Specimen>
-            ))}
             <Specimen
               width={280}
-              height={96}
+              height={310}
+              caption={<Caption width={280} title="Elements node" text="One node for every character, location and prop. A card shows the thumbnail, name and a badge: Generating, Locked, Ready or No sheet. A kind with no subjects has no section. Press a card to open its panel." />}
+            >
+              <StaticElements subjects={elements} position={{ x: 0, y: 0 }} />
+            </Specimen>
+          </div>
+          <div style={ROW}>
+            <Specimen
+              width={280}
+              height={206.5}
               caption={<Caption width={280} title="+ Look / + Variant menu" text="Opens from the dashed chip on any sheet node. Same two choices for all three types." />}
             >
               <div style={{ ...PANEL, width: 280 }}>

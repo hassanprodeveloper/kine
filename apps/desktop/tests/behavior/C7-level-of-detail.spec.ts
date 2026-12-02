@@ -31,7 +31,7 @@ test('C7 below 40% zoom every node is its header only, with no video cards, thum
   await page.goto('/?fixture=canvas-full-pipeline&zoom=0.3');
   await page.locator('[data-node="film"]').waitFor();
   const c = await census(page);
-  expect(c.nodes).toBe(12);
+  expect(c.nodes).toBe(9);
   expect(c.lod).toBe(c.nodes);
   expect(c.extra).toEqual([]);
   expect(c.vcards).toBe(0);

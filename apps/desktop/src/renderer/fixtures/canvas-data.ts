@@ -7,7 +7,6 @@ import type { IdeaNodeProps } from '../canvas/design/IdeaNode';
 import type { NodeKind, NodePosition } from '../canvas/design/NodeFrame';
 import type { ScenesNodeViewProps } from '../canvas/design/ScenesNodeView';
 import type { ScriptNodeViewProps } from '../canvas/design/ScriptNodeView';
-import type { SheetNodeViewProps } from '../canvas/design/SheetNodeView';
 import type { ShotCardSpec, ShotsNodeViewProps } from '../canvas/design/ShotsNodeView';
 import type { VideoCardProps } from '../canvas/design/VideoCard';
 
@@ -22,10 +21,7 @@ export const WIDTHS: Record<NodeKind, number> = { idea: 300, script: 340, sheet:
 export const POS = {
   idea: { x: 0, y: 0 },
   script: { x: 380, y: 0 },
-  ali: { x: 800, y: 150, height: 310 },
-  mara: { x: 800, y: 484, height: 250 },
-  ferryDeck: { x: 800, y: 758, height: 300 },
-  ticket: { x: 800, y: 1082, height: 262 },
+  elements: { x: 800, y: 150 },
   scenes: { x: 1160, y: 0 },
   s01: { x: 1640, y: 0, height: 320 },
   s02: { x: 1640, y: 382, height: 320 },
@@ -37,7 +33,7 @@ export const POS = {
 export type NodeId = keyof typeof POS;
 
 const KIND_OF: Record<NodeId, NodeKind> = {
-  idea: 'idea', script: 'script', ali: 'sheet', mara: 'sheet', ferryDeck: 'sheet', ticket: 'sheet', scenes: 'scenes',
+  idea: 'idea', script: 'script', elements: 'sheet', scenes: 'scenes',
   s01: 'shots', s02: 'shots', s03: 'shots', film: 'film', editor: 'editor',
 };
 
@@ -70,10 +66,7 @@ const edge = (source: NodeId, target: NodeId, extra: { row?: number; active?: bo
 
 /** In reference order. The S02 row → S02 Shots edge touches a running node. */
 export const EDGES: readonly EdgeSpec[] = [
-  edge('script', 'ali'),
-  edge('script', 'mara'),
-  edge('script', 'ferryDeck'),
-  edge('script', 'ticket'),
+  edge('script', 'elements'),
   edge('idea', 'script'),
   edge('script', 'scenes'),
   edge('scenes', 's01', { row: 0 }),
@@ -104,49 +97,20 @@ export const SCRIPT: Omit<ScriptNodeViewProps, 'position'> = {
   locked: true,
 };
 
-type Sheet = Omit<SheetNodeViewProps, 'position'> & { key: 'ali' | 'mara' | 'ferryDeck' | 'ticket' };
+/** One subject of the Elements node (DL-70): its kind, name, card badge and looks (one look per variant label). */
+export interface SubjectSpec {
+  key: 'ali' | 'mara' | 'ferryDeck' | 'ticket';
+  sheetKind: 'character' | 'location' | 'prop';
+  name: string;
+  badge: BadgeSpec;
+  variants: ReadonlyArray<{ label: string; selected?: boolean }>;
+}
 
-export const SHEETS: readonly Sheet[] = [
-  {
-    key: 'ali',
-    sheetKind: 'character',
-    name: 'Ali',
-    badge: { tone: 'success', icon: 'lock', label: 'Locked' },
-    media: { type: 'placeholder' },
-    variants: [{ label: 'Jacket', selected: true }, { label: 'Suit' }],
-    // Verified for Seedance: shield-check glyph has no SCREEN-MAP key.
-    lines: [
-      { icon: null, text: 'Verified for Seedance', tone: 'success' },
-      { icon: 'mic', text: 'Voice reference · 0:08' },
-    ],
-  },
-  {
-    key: 'mara',
-    sheetKind: 'character',
-    name: 'Mara',
-    badge: { tone: 'brand', icon: 'loader', label: 'Generating' },
-    media: { type: 'generating', label: 'Generating character sheet', progress: 45 },
-    variants: [{ label: 'Coat', selected: true }],
-    lines: [],
-  },
-  {
-    key: 'ferryDeck',
-    sheetKind: 'location',
-    name: 'Ferry deck',
-    badge: READY,
-    media: { type: 'placeholder' },
-    variants: [{ label: 'Dawn', selected: true }, { label: 'Night' }, { label: 'Storm' }],
-    lines: [{ icon: null, text: 'Used in 11 scenes' }],
-  },
-  {
-    key: 'ticket',
-    sheetKind: 'prop',
-    name: 'Ferry ticket',
-    badge: READY,
-    media: { type: 'placeholder' },
-    variants: [{ label: 'Intact', selected: true }, { label: 'Torn' }],
-    lines: [{ icon: null, text: 'Used in 3 scenes' }],
-  },
+export const SHEETS: readonly SubjectSpec[] = [
+  { key: 'ali', sheetKind: 'character', name: 'Ali', badge: { tone: 'success', icon: 'lock', label: 'Locked' }, variants: [{ label: 'Jacket', selected: true }, { label: 'Suit' }] },
+  { key: 'mara', sheetKind: 'character', name: 'Mara', badge: { tone: 'brand', icon: 'loader', label: 'Generating' }, variants: [{ label: 'Coat', selected: true }] },
+  { key: 'ferryDeck', sheetKind: 'location', name: 'Ferry deck', badge: READY, variants: [{ label: 'Dawn', selected: true }, { label: 'Night' }, { label: 'Storm' }] },
+  { key: 'ticket', sheetKind: 'prop', name: 'Ferry ticket', badge: READY, variants: [{ label: 'Intact', selected: true }, { label: 'Torn' }] },
 ];
 
 export const SCENES: Omit<ScenesNodeViewProps, 'position'> = {
@@ -280,7 +244,6 @@ export const STAGES: ReadonlyArray<{ x: number; y: number; label: string }> = [
 ];
 
 export const GHOSTS: ReadonlyArray<{ x: number; y: number; width: number; label: string }> = [
-  { x: 800, y: 1368, width: 280, label: '+ 12 more sheets' },
   { x: 1640, y: 1146, width: 828, label: 'S04 to S64 · 61 more scenes. Shots nodes appear when you press Generate videos.' },
 ];
 
@@ -290,11 +253,11 @@ const NO_SHEET: BadgeSpec = { tone: 'neutral', icon: 'loader', label: 'No sheet'
 
 type Captioned<T> = T & { caption: string; text: string };
 
-/** Empty sheets: both creation paths in the node. */
-export const EMPTY_SHEETS: ReadonlyArray<Captioned<Omit<SheetNodeViewProps, 'position'>>> = [
-  { sheetKind: 'character', name: 'Nadia', badge: NO_SHEET, media: { type: 'none' }, variants: [], lines: [], caption: 'Empty character', text: 'Both creation paths are in the node.' },
-  { sheetKind: 'prop', name: 'Lantern', badge: NO_SHEET, media: { type: 'none' }, variants: [], lines: [], caption: 'Empty prop', text: 'Same two paths.' },
-  { sheetKind: 'location', name: 'Customs', badge: NO_SHEET, media: { type: 'none' }, variants: [], lines: [], caption: 'Empty location', text: 'Same two paths.' },
+/** Empty elements (no look yet): the "No sheet" card of each kind. */
+export const EMPTY_SHEETS: ReadonlyArray<Captioned<Omit<SubjectSpec, 'key'>>> = [
+  { sheetKind: 'character', name: 'Nadia', badge: NO_SHEET, variants: [], caption: 'Empty character', text: 'Card shows No sheet; the panel offers both creation paths.' },
+  { sheetKind: 'prop', name: 'Lantern', badge: NO_SHEET, variants: [], caption: 'Empty prop', text: 'Same card.' },
+  { sheetKind: 'location', name: 'Customs', badge: NO_SHEET, variants: [], caption: 'Empty location', text: 'Same card.' },
 ];
 
 /** Reference image tiles of the Generate panels. */

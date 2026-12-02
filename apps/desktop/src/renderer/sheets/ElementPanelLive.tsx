@@ -47,7 +47,9 @@ export function openSceneFromElement(sceneId: string): void {
 }
 
 function ScenesTab({ subjectId }: { subjectId: string }) {
-  const uses = useKine(useShallow((s: KineState) => scenesOfSubject(s, subjectId)));
+  // A primitive selector result: an array of fresh objects is never shallow-equal and loops the store subscription.
+  const usesKey = useKine((s: KineState) => JSON.stringify(scenesOfSubject(s, subjectId)));
+  const uses = useMemo(() => JSON.parse(usesKey) as SceneUse[], [usesKey]);
   if (uses.length === 0) return <div className="k-node__line">Not used in any scene yet</div>;
   return (
     <div data-testid="element-scenes">

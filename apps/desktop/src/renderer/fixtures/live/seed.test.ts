@@ -17,7 +17,7 @@ import { answerQuery, createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
   it('covers the six seeded screens, the C6 retry seed and the Home seed', () => {
-    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'canvas-node-spec', 'home-a-empty', 'home-a-history', 'node-retry', 'scene-approve-confirm', 'scene-approved', 'scene-review']);
+    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'canvas-node-spec', 'elements-no-props', 'home-a-empty', 'home-a-history', 'node-retry', 'scene-approve-confirm', 'scene-approved', 'scene-review']);
   });
 
   for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
@@ -420,5 +420,22 @@ describe('home-a-empty seed (S5-T15, H16)', () => {
       expect(r.items).toHaveLength(0);
       expect(r.total).toBe(0);
     }
+  });
+});
+
+describe('elements seeds (DL-70, S8-T06)', () => {
+  it('the pipeline seed has subjects of all three kinds in the one Elements node', () => {
+    const seed = LIVE_SEEDS['canvas-full-pipeline']!;
+    expect([...new Set(seed.snapshot.subjects.map((s) => s.kind))].sort()).toEqual(['character', 'location', 'prop']);
+    const el = seed.snapshot.nodes.find((n) => n.type === 'elements')!;
+    expect(seed.snapshot.subjects.every((s) => s.node_id === el.id)).toBe(true);
+  });
+
+  it('elements-no-props has characters and locations but no prop subject or look', () => {
+    const seed = LIVE_SEEDS['elements-no-props']!;
+    expect([...new Set(seed.snapshot.subjects.map((s) => s.kind))].sort()).toEqual(['character', 'location']);
+    const ids = new Set(seed.snapshot.subjects.map((s) => s.id));
+    expect(seed.snapshot.looks.every((l) => ids.has(l.subject_id))).toBe(true);
+    expect(seed.snapshot.shotLooks.every((l) => ids.has(l.subject_id))).toBe(true);
   });
 });
