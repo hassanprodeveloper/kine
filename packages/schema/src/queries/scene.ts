@@ -75,6 +75,8 @@ export const SceneLookUsedSchema = z.strictObject({
   name: z.string(),
   /** The look's locked sheet image; null when the look used is not locked. */
   lockedAssetId: z.string().nullable(),
+  /** DL-89: the image the panel row shows: the locked sheet, else the look's newest ready sheet, else the subject's newest ready sheet; null when none. */
+  previewAssetId: z.string().nullable(),
 });
 
 export const SceneSubjectUseSchema = z.strictObject({

@@ -22,6 +22,8 @@ export interface SceneAsset {
   locked?: boolean;
   /** The sheet image, drawn inside the 150px framed thumbnail. */
   image: ReactNode;
+  /** DL-89: pressing the row opens the subject's Element panel; absent in the static reference (no press target). */
+  onOpen?: () => void;
 }
 
 /** One Edit with Claude request and Claude's reply, with the changed fields as chips (R2). */
@@ -65,7 +67,23 @@ export interface ScenePanelProps {
 
 function AssetRow({ asset }: { asset: SceneAsset }) {
   return (
-    <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+    <div
+      style={{ display: 'flex', gap: 12, alignItems: 'center', ...(asset.onOpen !== undefined ? { cursor: 'pointer' } : {}) }}
+      {...(asset.onOpen !== undefined
+        ? {
+            role: 'button',
+            tabIndex: 0,
+            'data-testid': 'scene-asset-row',
+            onClick: asset.onOpen,
+            onKeyDown: (e: React.KeyboardEvent) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                asset.onOpen?.();
+              }
+            },
+          }
+        : {})}
+    >
       <div style={{ flex: 'none' }}>
         <div style={{ background: 'var(--surface-inset)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', overflow: 'hidden', width: 150 }}>
           {asset.image}

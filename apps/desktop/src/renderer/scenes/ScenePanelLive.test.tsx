@@ -13,12 +13,12 @@ const detail = (over: Partial<SceneDetailResult> = {}): SceneDetailResult => ({
   slugline: 'EXT. OPEN WATER - NIGHT',
   estDurationSec: 65,
   characterCount: 3,
-  location: { subjectId: 'l', name: 'Open water', lookUsed: { lookId: 'lk', name: 'Night', lockedAssetId: 'a1' } },
+  location: { subjectId: 'l', name: 'Open water', lookUsed: { lookId: 'lk', name: 'Night', lockedAssetId: 'a1', previewAssetId: 'a1' } },
   summary: 'Ali and Mara cross open water.',
   text: 'EXT. OPEN WATER - NIGHT\n\nThe engine coughs.',
   characters: [
-    { subjectId: 'c1', name: 'Ali', lookUsed: { lookId: 'k1', name: 'Jacket', lockedAssetId: 'a2' } },
-    { subjectId: 'c2', name: 'Mara', lookUsed: { lookId: 'k2', name: 'Coat', lockedAssetId: null } },
+    { subjectId: 'c1', name: 'Ali', lookUsed: { lookId: 'k1', name: 'Jacket', lockedAssetId: 'a2', previewAssetId: 'a2' } },
+    { subjectId: 'c2', name: 'Mara', lookUsed: { lookId: 'k2', name: 'Coat', lockedAssetId: null, previewAssetId: null } },
   ],
   props: [{ subjectId: 'p', name: 'Ferry ticket', lookUsed: null }],
   filmLook: { overridden: false, lens: null, lighting: null, palette: null, filmLook: null, freeText: null },
@@ -65,6 +65,15 @@ describe('scene panel (W17)', () => {
     expect(out).toContain('app-media://p/p1/a2');
     // Ali (locked) and the location (locked); Mara's look is not locked and the prop has no look.
     expect(out.match(/Locked/g)).toHaveLength(2);
+  });
+
+  it('DL-89: the sub line is the look name plus "· Locked"; a row with no sheet shows the placeholder, one with a preview an image', () => {
+    const out = html(detail());
+    expect(out).toContain('Jacket · Locked');
+    expect(out).toContain('Coat');
+    expect(out).not.toContain('Coat · Locked');
+    expect(out.match(/No sheet/g)).toHaveLength(2); // Mara (no preview) and the prop (no look)
+    expect(out.match(/data-testid="scene-asset-thumb"/g)).toHaveLength(2);
   });
 
   it('approved: the lock note and Generate videos replace Approve scene', () => {

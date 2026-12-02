@@ -3,6 +3,8 @@
 // `scene.generateVideos` once and focuses the existing Shots node on a second press (W20, C5); Edit with Claude (W18, R2, A-34) sends `scene.editWithClaude` and `scene.undoEdit`, its draft in `ui.sceneEditDraft`; the panel closes with `select(null)`.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SceneDetailResult, SceneEditsResult, SceneSubjectUse } from '@kine/schema';
+import { Icon, type IconKey } from '../shell/icons';
+import { requestLook } from '../sheets/ElementPanelLive';
 import { imageUrl } from '../cards/GenerationCard';
 import { getKine } from '../kine';
 import { focusNode } from '../canvas/live/focus';
@@ -135,20 +137,33 @@ export function editFlow(
   };
 }
 
-function asset(projectId: string, subject: SceneSubjectUse, sub: string): SceneAsset {
+function asset(projectId: string, subject: SceneSubjectUse, sub: string, kindGlyph: IconKey): SceneAsset {
   const look = subject.lookUsed;
   const locked = look?.lockedAssetId ?? null;
+  const preview = look?.previewAssetId ?? null;
+  // DL-89: a sized `k-thumb` box always; the image covers it, or the kind glyph and "No sheet" stand in (A-92).
+  const box = { width: '100%', height: 84, flexDirection: 'column', gap: 4 } as const; // kine-allow: DL-89 sized box (A-92)
   return {
     id: subject.subjectId,
     name: subject.name,
-    sub,
-    look: look?.name ?? '',
-    locked: locked !== null,
-    // `app-media://` serves only ready assets; a look with no locked sheet draws the bare thumbnail frame (nothing sized, U-list).
+    sub: look === null ? sub : `${look.name}${locked !== null ? ' · Locked' : ''}`,
+    look: '',
+    locked: false,
     image:
-      locked === null ? null : (
-        <img src={imageUrl(projectId, locked)} alt="" width={150} style={{ display: 'block', width: 150, height: 'auto' }} />
+      preview === null ? (
+        <div className="k-thumb" style={box} data-testid="scene-asset-empty">
+          <Icon name={kindGlyph} size={16} />
+          <span style={{ position: 'static', color: 'var(--text-muted)', textShadow: 'none' }}>No sheet</span>
+        </div>
+      ) : (
+        <div className="k-thumb" style={box} data-testid="scene-asset-thumb">
+          <img src={imageUrl(projectId, preview)} alt="" style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }} />
+        </div>
       ),
+    onOpen: () => {
+      if (look !== null) requestLook(look.lookId);
+      select({ kind: 'element', id: subject.subjectId });
+    },
   };
 }
 
@@ -275,10 +290,10 @@ export function ScenePanelBody({ detail, projectId }: { detail: SceneDetailResul
         facts={sceneFacts(detail)}
         summary={detail.summary ?? ''}
         sceneText={sceneText}
-        characters={detail.characters.map((c) => asset(projectId, c, 'Looks the scene uses'))}
+        characters={detail.characters.map((c) => asset(projectId, c, 'Looks the scene uses', 'user'))}
         locationAndProps={[
-          ...(detail.location === null ? [] : [asset(projectId, detail.location, 'Location')]),
-          ...detail.props.map((p) => asset(projectId, p, 'Prop')),
+          ...(detail.location === null ? [] : [asset(projectId, detail.location, 'Location', 'mappin')]),
+          ...detail.props.map((p) => asset(projectId, p, 'Prop', 'package')),
         ]}
         filmLook={filmLookText(detail.filmLook)}
         exchanges={toExchanges(edits)}

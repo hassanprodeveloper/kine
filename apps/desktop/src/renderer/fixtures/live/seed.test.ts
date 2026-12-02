@@ -516,6 +516,15 @@ describe('elements-sarah seed (DL-84, S12-T03)', () => {
     expect(seed.media?.[take.output_asset_id!]?.kind).toBe('sheet');
   });
 
+  it('scene S03 uses Sarah (unlocked ready sheet as preview) and Ben (no sheet), and opens at start (DL-89)', () => {
+    const cards = seed.snapshot.cards.filter((c) => c.kind === 'sheet');
+    const asset = seed.snapshot.takes.find((t) => t.card_id === cards[0]!.id)!.output_asset_id;
+    const s03 = seed.snapshot.scenes[2]!;
+    const d = seed.sceneDetails![s03.id]!;
+    expect(seed.selection).toEqual({ kind: 'scene', id: s03.id });
+    expect(d.characters.map((c) => [c.name, c.lookUsed?.lockedAssetId ?? null, c.lookUsed?.previewAssetId ?? null])).toEqual([['Sarah', null, asset], ['Ben', null, null]]);
+  });
+
   it('the stub answers look.create with a look.upserted frame for a new look of the subject', async () => {
     const port = createStubPort(seed);
     const got: unknown[] = [];

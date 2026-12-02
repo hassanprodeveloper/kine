@@ -98,7 +98,7 @@ describe('scene.detail', () => {
       look('l1', 'c1', 'Day', 'a1');
       look('l2', 'c1', 'Coat', 'a2');
       ins('scene_subject', { scene_id: 's1', subject_id: 'c1', look_id: 'l2' });
-      expect(run('s1').characters[0]).toEqual({ subjectId: 'c1', name: 'Mara', lookUsed: { lookId: 'l2', name: 'Coat', lockedAssetId: 'a2' } });
+      expect(run('s1').characters[0]).toEqual({ subjectId: 'c1', name: 'Mara', lookUsed: { lookId: 'l2', name: 'Coat', lockedAssetId: 'a2', previewAssetId: 'a2' } });
     });
 
     it('is the first locked look in look order (ORDER BY look.id), skipping unlocked looks', () => {
@@ -106,7 +106,53 @@ describe('scene.detail', () => {
       look('l3', 'c1', 'Third', 'a3');
       look('l2', 'c1', 'Second', 'a2');
       ins('scene_subject', { scene_id: 's1', subject_id: 'c1', look_id: null });
-      expect(run('s1').characters[0]!.lookUsed).toEqual({ lookId: 'l2', name: 'Second', lockedAssetId: 'a2' });
+      expect(run('s1').characters[0]!.lookUsed).toEqual({ lookId: 'l2', name: 'Second', lockedAssetId: 'a2', previewAssetId: 'a2' });
+    });
+
+    describe('previewAssetId (DL-89)', () => {
+      const sheet = (cardId: string, lookId: string, assetId: string, at: number, status = 'ready'): void => {
+        if (db.prepare('SELECT 1 FROM card WHERE id = ?').get(cardId) === undefined) ins('card', { id: cardId, node_id: 'nd', kind: 'sheet', look_id: lookId });
+        asset(assetId);
+        ins('take', { id: `t-${assetId}`, card_id: cardId, number: at, kind: 'standard', request_json: '{}', status, output_asset_id: assetId, created_at: at });
+      };
+      beforeEach(() => {
+        ins('node', { id: 'nd', type: 'elements', canvas: 'root', idem_key: 'k', state: 'ready', created_at: 1, updated_at: 1 });
+        ins('scene_subject', { scene_id: 's1', subject_id: 'c1', look_id: null });
+      });
+      it('is the locked sheet when the look is locked', () => {
+        look('l1', 'c1', 'Day', 'a1');
+        sheet('k1', 'l1', 'x1', 5);
+        expect(run('s1').characters[0]!.lookUsed).toMatchObject({ lockedAssetId: 'a1', previewAssetId: 'a1' });
+      });
+      it('is the newest ready sheet of the look used, skipping takes that are not ready', () => {
+        look('l1', 'c1', 'Day', 'a1');
+        ins('look', { id: 'l0', subject_id: 'c1', name: 'Plain', slug: 'l0', locked_sheet_asset_id: null });
+        ins('scene_subject', { scene_id: 's1', subject_id: 'c2', look_id: 'l0' });
+        subject('c3', 'character', 'Zed');
+        ins('look', { id: 'z1', subject_id: 'c3', name: 'Z', slug: 'z1', locked_sheet_asset_id: null });
+        ins('scene_subject', { scene_id: 's1', subject_id: 'c3', look_id: 'z1' });
+        sheet('kz', 'z1', 'old', 1);
+        sheet('kz', 'z1', 'new', 9);
+        sheet('kz', 'z1', 'failed', 20, 'failed');
+        const zed = run('s1').characters.find((c) => c.subjectId === 'c3')!;
+        expect(zed.lookUsed).toMatchObject({ lockedAssetId: null, previewAssetId: 'new' });
+      });
+      it('falls back to the subject newest ready sheet of any look, and to null with none', () => {
+        look('l1', 'c1', 'Day', 'a1');
+        subject('c3', 'character', 'Zed');
+        ins('look', { id: 'l9', subject_id: 'c3', name: 'Other', slug: 'l9', locked_sheet_asset_id: null });
+        ins('look', { id: 'z1', subject_id: 'c3', name: 'Z', slug: 'z1', locked_sheet_asset_id: null });
+        ins('scene_subject', { scene_id: 's1', subject_id: 'c3', look_id: 'z1' });
+        sheet('kz', 'l9', 'other', 3);
+        expect(run('s1').characters.find((c) => c.subjectId === 'c3')!.lookUsed).toMatchObject({ lookId: 'z1', previewAssetId: 'other' });
+      });
+      it('gives an unlocked subject with a ready sheet a look used (name of that look, not locked); without one stays null', () => {
+        look('l1', 'c2', 'V2', null);
+        sheet('k2', 'l1', 'x2', 4);
+        ins('scene_subject', { scene_id: 's1', subject_id: 'c2', look_id: null });
+        const ben = run('s1').characters.find((c) => c.subjectId === 'c2')!;
+        expect(ben.lookUsed).toEqual({ lookId: 'l1', name: 'V2', lockedAssetId: null, previewAssetId: 'x2' });
+      });
     });
 
     it('is null when the subject has no locked look', () => {
@@ -126,8 +172,8 @@ describe('scene.detail', () => {
       ins('scene_subject', { scene_id: 's1', subject_id: 'pr', look_id: null });
       ins('scene_subject', { scene_id: 's1', subject_id: 'loc', look_id: null });
       const r = run('s1');
-      expect(r.location).toEqual({ subjectId: 'loc', name: 'Road', lookUsed: { lookId: 'lL', name: 'Night', lockedAssetId: 'aL' } });
-      expect(r.props).toEqual([{ subjectId: 'pr', name: 'Lantern', lookUsed: { lookId: 'lP', name: 'Brass', lockedAssetId: 'aP' } }]);
+      expect(r.location).toEqual({ subjectId: 'loc', name: 'Road', lookUsed: { lookId: 'lL', name: 'Night', lockedAssetId: 'aL', previewAssetId: 'aL' } });
+      expect(r.props).toEqual([{ subjectId: 'pr', name: 'Lantern', lookUsed: { lookId: 'lP', name: 'Brass', lockedAssetId: 'aP', previewAssetId: 'aP' } }]);
       expect(r.characters.map((c) => c.subjectId)).toEqual(['c1', 'c2']);
       expect(r.characterCount).toBe(2);
     });

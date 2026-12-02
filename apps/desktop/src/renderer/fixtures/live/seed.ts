@@ -371,7 +371,7 @@ function sceneDetails(snapshot: ProjectSnapshot, review?: Focus): Record<string,
   const use = (a: SceneAssetData, n: number): SceneDetailResult['characters'][number] => ({
     subjectId: ulid(200 + n),
     name: a.name,
-    lookUsed: { lookId: ulid(300 + n), name: a.look, lockedAssetId: ulid(400 + n) },
+    lookUsed: { lookId: ulid(300 + n), name: a.look, lockedAssetId: ulid(400 + n), previewAssetId: ulid(400 + n) },
   });
   return Object.fromEntries(
     snapshot.scenes.map((scene, i) => {
@@ -628,9 +628,21 @@ function sarahSeed(): LiveSeed {
   });
   const elements = base.snapshot.nodes.find((n) => n.type === 'elements')!;
   const [cardId, takeId, attemptId, assetId] = [ulid(980), ulid(981), ulid(982), ulid(983)];
+  // DL-89: scene S03 uses Sarah (Variant 2, ready sheet not locked: the row shows that sheet) and Ben (no sheet: the placeholder).
+  const s03 = base.snapshot.scenes[2]!;
+  const s03Detail: SceneDetailResult = {
+    ...base.sceneDetails![s03.id]!,
+    characterCount: 2,
+    characters: [
+      { subjectId, name: 'Sarah', lookUsed: { lookId: look(1).id, name: 'Variant 2', lockedAssetId: null, previewAssetId: assetId } },
+      { subjectId: ulid(94), name: 'Ben', lookUsed: null },
+    ],
+  };
   return {
     ...base,
     catalog: homeCatalog(),
+    sceneDetails: { ...base.sceneDetails, [s03.id]: s03Detail },
+    selection: { kind: 'scene', id: s03.id },
     snapshot: {
       ...base.snapshot,
       subjects: [...base.snapshot.subjects, { id: subjectId, kind: 'character', name: 'Sarah', slug: 'sarah', fields: {}, node_id: elements.id }],
