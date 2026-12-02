@@ -24,6 +24,12 @@ async function settle(page: Page): Promise<void> {
 const scale = (page: Page): Promise<number> =>
   page.locator('.react-flow__viewport').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
 
+// Wait for the end state: the arrange round trip precedes the move, so "still" alone can be read before it starts.
+async function tidied(page: Page): Promise<void> {
+  await expect.poll(() => scale(page), { timeout: 10_000 }).toBeGreaterThanOrEqual(0.7);
+  await settle(page);
+}
+
 async function zoomOutTo40(page: Page): Promise<void> {
   const out = page.locator('.k-zoom').getByRole('button', { name: 'Zoom out' });
   for (let i = 0; i < 30 && (await scale(page)) > 0.42; i++) await out.click();
@@ -42,9 +48,9 @@ test('DL92 Tidy up with the Scenes node selected zooms to >= 70 % and centres it
   await zoomOutTo40(page);
   const scenes = page.getByTestId('scenes-node');
   await scenes.click({ force: true });
+  await expect(page.locator('.react-flow__node').filter({ has: scenes })).toHaveClass(/selected/);
   await page.locator('.k-ctoolbar').getByRole('button', { name: 'Tidy up' }).click();
-  await settle(page);
-  expect(await scale(page)).toBeGreaterThanOrEqual(0.7);
+  await tidied(page);
   const { dx, dy } = await centreOffset(page, page.locator('.react-flow__node').filter({ has: scenes }));
   expect(Math.abs(dx)).toBeLessThanOrEqual(4);
   expect(Math.abs(dy)).toBeLessThanOrEqual(4);
@@ -58,8 +64,7 @@ test('DL92 with nothing selected Tidy up centres the first pipeline node; Fit to
     st.setState((s) => ({ ui: { ...s.ui, selection: null, rightPanel: null } }));
   });
   await page.locator('.k-ctoolbar').getByRole('button', { name: 'Tidy up' }).click();
-  await settle(page);
-  expect(await scale(page)).toBeGreaterThanOrEqual(0.7);
+  await tidied(page);
   const first = page.locator('.react-flow__node').filter({ has: page.getByTestId('idea-node') });
   const { dx, dy } = await centreOffset(page, first);
   expect(Math.abs(dx)).toBeLessThanOrEqual(4);

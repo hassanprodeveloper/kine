@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tidyViewport, type TidyNode } from './tidy-viewport';
+import { tidyNodes, tidyViewport, type TidyNode } from './tidy-viewport';
 
 const n = (id: string, type: string, x: number): TidyNode => ({ id, type, x, y: 10, w: 100, h: 40 });
 const nodes = [n('s', 'scenes', 500), n('e', 'elements', 300), n('i', 'idea', 0), n('sc', 'script', 100)];
@@ -22,4 +22,17 @@ describe('tidyViewport', () => {
     expect(tidyViewport({ ...base, zoom: 9, selection: null })?.zoom).toBe(4);
   });
   it('empty canvas gives null', () => expect(tidyViewport({ ...base, nodes: [], selection: null })).toBeNull());
+});
+
+describe('tidyNodes', () => {
+  const before = new Map([['a', { w: 10, h: 20 }], ['b', { w: 10, h: 20 }]]);
+  const stored = { a: { type: 'idea', x: 1, y: 2, canvas: 'root' }, b: { type: 'script', x: 3, y: 4, canvas: 'root' } };
+  it('uses the size from before the arrange while the rebuilt flow nodes are unmeasured (the race that skipped the move)', () => {
+    const now = new Map([['a', null], ['b', null]]);
+    expect(tidyNodes(stored, now, before).map((x) => x.id)).toEqual(['a', 'b']);
+  });
+  it('prefers the fresh size', () => expect(tidyNodes(stored, new Map([['a', { w: 99, h: 9 }]]), before)[0]).toMatchObject({ w: 99, h: 9 }));
+  it('drops a node of another canvas and a node never measured', () => {
+    expect(tidyNodes({ a: { type: 'x', x: 0, y: 0, canvas: 'scene' }, z: { type: 'x', x: 0, y: 0, canvas: 'root' } }, new Map(), before)).toEqual([]);
+  });
 });

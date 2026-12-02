@@ -13,7 +13,7 @@ import { isArrowKey, neighborNode, openFocusedNode } from './live/node-focus';
 import { actionForKey, isTypingTarget, shortcutCaps } from './live/keys';
 import { useMovingFlag } from './live/moving';
 import { ARRANGING_CLASS, createPlaceTracker, runArrange, sizeOf, sizedNodes } from './live/arrange';
-import { tidyViewport } from './live/tidy-viewport';
+import { tidyNodes, tidyViewport } from './live/tidy-viewport';
 import { nodeTypes } from './nodeTypes';
 import { CanvasToolbar, type CanvasToolbarItem } from './design/CanvasToolbar';
 import { ZoomControl } from './design/ZoomControl';
@@ -131,6 +131,7 @@ function CanvasControls({ projectId, setArranging }: { projectId: string; setArr
   const flow = useReactFlow();
   // DL-74: Tidy up. One `canvas.arrange` with every measured node and the edges; the engine moves the nodes.
   const tidy = useCallback(() => {
+    const before = new Map(flow.getNodes().map((n) => [n.id, sizeOf(n)]));
     void runArrange({
       nodes: flow.getNodes(),
       edges: flow.getEdges(),
@@ -142,10 +143,7 @@ function CanvasControls({ projectId, setArranging }: { projectId: string; setArr
           const st = kineStore.getState();
           const stored = (st.entities['nodes'] ?? {}) as Record<string, { type: string; x: number; y: number; canvas?: string }>;
           const sizes = new Map(flow.getNodes().map((n) => [n.id, sizeOf(n)]));
-          const nodes = Object.entries(stored).flatMap(([id, n]) => {
-            const sz = sizes.get(id);
-            return n.canvas === 'root' && sz ? [{ id, type: n.type, x: n.x, y: n.y, w: sz.w, h: sz.h }] : [];
-          });
+          const nodes = tidyNodes(stored, sizes, before);
           const cards = (st.entities['cards'] ?? {}) as Record<string, { node_id?: string | null }>;
           const t = tidyViewport({
             selection: st.ui.selection,

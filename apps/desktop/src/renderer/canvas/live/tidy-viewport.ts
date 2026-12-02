@@ -48,3 +48,19 @@ export function tidyViewport(i: TidyViewportInput): { x: number; y: number; zoom
   if (target === undefined) return null;
   return { x: target.x + target.w / 2, y: target.y + target.h / 2, zoom: Math.min(Math.max(i.zoom, TIDY_MIN_ZOOM), i.maxZoom) };
 }
+
+/**
+ * The root nodes Tidy up can aim at: stored positions joined to a size. After `canvas.arrange` the flow nodes are rebuilt
+ * from the store and are unmeasured for a few frames (`now` has null), so the sizes taken at the click (`before`) fill
+ * in; without them the list was empty and no move happened (S14-T10).
+ */
+export function tidyNodes(
+  stored: Readonly<Record<string, { type: string; x: number; y: number; canvas?: string }>>,
+  now: ReadonlyMap<string, { w: number; h: number } | null>,
+  before: ReadonlyMap<string, { w: number; h: number } | null>,
+): TidyNode[] {
+  return Object.entries(stored).flatMap(([id, n]) => {
+    const sz = now.get(id) ?? before.get(id);
+    return sz && n.canvas === 'root' ? [{ id, type: n.type, x: n.x, y: n.y, w: sz.w, h: sz.h }] : [];
+  });
+}
