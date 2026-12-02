@@ -128,7 +128,7 @@ Toolchain decisions:
 | `Http` | undici | — |
 | `ProcessRunner` | `child_process.spawn` (LLM CLIs such as `claude`, ffmpeg, ffprobe) | — |
 | `FileSystem` | `node:fs` | — |
-| `Paths` | `{ userData, projectsRoot, resources, temp }` from main at fork | — |
+| `Paths` | `{ userData, projectsRoot, resources, temp }` from main at fork; `projectsRoot` is the fixed films root (DL-95) | — |
 | `Transport` | MessagePort server | WebSocket server (V2) |
 
 ## 4. V2 mobile-readiness constraints

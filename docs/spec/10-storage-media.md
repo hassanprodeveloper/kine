@@ -2,6 +2,8 @@
 
 ## 1. Folder layout
 
+`<ProjectsRoot>` is the fixed films root (DL-95): `<userData>/films` on macOS and Linux, `%LOCALAPPDATA%\Kine\films` on Windows, `<KINE_USER_DATA>/films` in tests; userData is `<appData>/Kine`. It is not user-chosen.
+
 ```
 <ProjectsRoot>/<project-slug>/
   project.db                      source of truth (paths relative to this folder)
@@ -170,7 +172,7 @@ Binaries live in `resources/ffmpeg/<platform>-<arch>/` (ffmpeg, ffprobe, shared 
 | Orphan scan | files under managed folders not referenced by any asset row → list with size; user trashes or adopts |
 | Clean tmp | on open + button |
 | Settings | projects root; warn threshold (default: free < 20 GB); pause threshold (free < 2 GB or < 2 × next expected download, [09](09-offline-errors.md#2-pause--resume-rules)); proxy resolution 960/1280 |
-| Disk check | `fs.statfs` on the project volume before each download/export and every 60 s while active. The setup Storage step and the status bar read `storage.freeSpace`: `freeBytes` (`bavail × bsize`), `totalBytes` (`blocks × bsize`, for the drive bar) and `writable` (a temp file can be created and removed in the folder or its nearest existing parent; setup needs it true, O2) |
+| Disk check | `fs.statfs` on the project volume before each download/export and every 60 s while active. The setup Ready storage row (DL-95) and the status bar read `storage.freeSpace`: `freeBytes` (`bavail × bsize`), `totalBytes` (`blocks × bsize`, for the drive bar) and `writable` (a temp file can be created and removed in the folder or its nearest existing parent; setup needs it true, O2) |
 
 ## 12. Sidecar JSON (per take)
 

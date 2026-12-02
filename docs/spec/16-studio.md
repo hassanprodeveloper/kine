@@ -106,7 +106,7 @@ Reuses 13 §6 with these differences:
 
 | Item | Decision |
 |---|---|
-| Location | `<projectsRoot>/_studio/` (fixed name, created at first launch after onboarding; storage step's folder applies). Same layout rules as 10: atomic writes, sidecar JSON per output, proxies, posters |
+| Location | `<projectsRoot>/_studio/` (fixed name, created at first launch after onboarding; the fixed films root, DL-95). Same layout rules as 10: atomic writes, sidecar JSON per output, proxies, posters |
 | Database | `_studio/project.db`, created and migrated with the **same** project migrations as any project (02 §7) |
 | Registry | `app.db.projects` gains `kind TEXT NOT NULL DEFAULT 'project'` (`'project' \| 'studio'`); exactly one `studio` row. Sidebar and project commands filter `kind = 'project'` |
 | Lifecycle | The engine opens the library at startup and keeps it open (independent of project windows); lock file per 10 like any project |
