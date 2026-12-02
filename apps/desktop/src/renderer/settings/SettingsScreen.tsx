@@ -63,7 +63,7 @@ function DefaultSelect({ id, label, options, value, onChange }: { id: string; la
 export function SettingsView({ drive, error = null, onReveal, onRunSetup, videoModels = [], imageModels = [], videoModel = null, imageModel = null, onDefault }: SettingsViewProps) {
   return (
     <>
-      <PageHead title="Settings" text="Where Kine keeps your films, and the first-run setup." />
+      <PageHead title="Settings" text="Default models, where Kine keeps your films, and the first-run setup." />
       {error !== null ? <div role="alert" className="body" style={{ color: 'var(--danger)', marginBottom: 12 }}>{error}</div> : null}
       <section className="k-section" data-settings-section="defaults">
         <div className="k-setup">

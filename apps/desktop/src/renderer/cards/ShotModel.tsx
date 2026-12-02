@@ -3,7 +3,7 @@ import type { CatalogModelsResult } from '@kine/schema';
 import { useEffect, useState } from 'react';
 import { getKine } from '../kine';
 import { ModelChip, type ModelChipItem } from '../canvas/design/ModelChip';
-import { openDestination, useKine } from '../store';
+import { openDestination, useKine, type KineState } from '../store';
 import { Button } from '../ui';
 import styles from './GenerationCard.module.css';
 
@@ -36,18 +36,16 @@ export function resolveDefaultModel(models: readonly VideoModelOption[], filmDef
   return models[0];
 }
 
-/** The film default (`project.settings_json.defaultVideoModel`, open project) and the app default (`settings.defaults.videoModel`). */
+/** The film default: `project.settings.defaultVideoModel` of the open project (the parsed `ProjectSnapshotProjectSchema.settings`). */
+export function selectFilmDefault(s: Pick<KineState, 'ui' | 'entities'>): string | null {
+  const id = s.ui.projectId;
+  const settings = id === null ? undefined : (s.entities['project']?.[id] as { settings?: { defaultVideoModel?: string | null } } | undefined)?.settings;
+  return settings?.defaultVideoModel ?? null;
+}
+
+/** The film default (open project) and the app default (`settings.defaults.videoModel`). */
 export function useDefaultVideoModels(): { film: string | null; app: string | null } {
-  const film = useKine((s) => {
-    const id = s.ui.projectId;
-    const raw = id === null ? undefined : (s.entities['project']?.[id] as { settings_json?: unknown } | undefined)?.settings_json;
-    if (typeof raw !== 'string') return null;
-    try {
-      return (JSON.parse(raw) as { defaultVideoModel?: string | null }).defaultVideoModel ?? null;
-    } catch {
-      return null;
-    }
-  });
+  const film = useKine(selectFilmDefault);
   const app = useKine((s) => s.app.settings?.defaults.videoModel ?? null);
   return { film, app };
 }

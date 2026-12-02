@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { TakeDetailResult } from '@kine/schema';
 import type { KineState } from '../store';
 import type { CatalogModelsResult } from '@kine/schema';
-import { InspectorCardView, inspectorBadge, qualityLabel, selectInspectorCard, selectParams } from './InspectorLive';
+import { defaultOptionLabel, InspectorCardView, inspectorBadge, qualityLabel, selectInspectorCard, selectParams } from './InspectorLive';
 
 const state = (entities: KineState['entities']): KineState => ({ entities, ui: { projectId: 'p' } }) as unknown as KineState;
 const entities = {
@@ -77,5 +77,17 @@ describe('InspectorLive', () => {
     const html = renderToStaticMarkup(<InspectorCardView data={d} detail={detail} busy={false} error="not a usable model" onApprove={() => undefined} onFinalize={() => undefined} />);
     expect(html).toContain('role="alert"');
     expect(html).toContain('not a usable model');
+  });
+});
+
+describe('defaultOptionLabel (DL-93 (1))', () => {
+  const models = [{ id: 'a', name: 'A' }, { id: 'c', name: 'C' }];
+  it('names the film default, then the app default, then the first usable', () => {
+    expect(defaultOptionLabel(models, { film: 'c', app: 'a' })).toBe('Default · C');
+    expect(defaultOptionLabel(models, { film: 'zz', app: 'c' })).toBe('Default · C');
+    expect(defaultOptionLabel(models)).toBe('Default · A');
+  });
+  it('is plain "Default" with no usable model', () => {
+    expect(defaultOptionLabel([])).toBe('Default');
   });
 });

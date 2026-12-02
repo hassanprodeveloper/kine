@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shotModelView, usableVideoModels } from './ShotModel';
+import { selectFilmDefault, shotModelView, usableVideoModels } from './ShotModel';
 
 const M = (id: string, modality: string) => ({ id, displayName: id.toUpperCase(), modality });
 const catalog = {
@@ -45,5 +45,24 @@ describe('video model chip (DL-93, A-93)', () => {
     it('both unusable falls to the first usable', () => {
       expect(shotModelView(models, null, models, 'b', 'zzz').label).toBe('Default · A');
     });
+  });
+});
+
+describe('film default from the parsed project settings (DL-93 (1))', () => {
+  const state = (settings: unknown) => ({ ui: { projectId: 'p1' }, entities: { project: { p1: { id: 'p1', settings } } } }) as never;
+  const models = usableVideoModels(catalog as never);
+  it('reads project.settings.defaultVideoModel and the chip names it', () => {
+    const film = selectFilmDefault(state({ defaultVideoModel: 'c' }));
+    expect(film).toBe('c');
+    expect(shotModelView(models, null, models, film, null).label).toBe('Default · C');
+  });
+  it('an unusable film default falls back to the app default', () => {
+    const film = selectFilmDefault(state({ defaultVideoModel: 'b' }));
+    expect(film).toBe('b');
+    expect(shotModelView(models, null, models, film, 'c').label).toBe('Default · C');
+  });
+  it('no project or no setting gives null', () => {
+    expect(selectFilmDefault({ ui: { projectId: null }, entities: {} } as never)).toBeNull();
+    expect(selectFilmDefault(state({}))).toBeNull();
   });
 });
