@@ -557,3 +557,4 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-69 | S19 close follow-up (`kine-spec-change`): DL-98 (1) says the version strip shows each version's prompt and model, but it shows no prompt (A-105); DL-98 (4)'s "mark for regeneration" in the relock dialog is not built. Record both or build them. |
 | PL-70 | S19 close follow-up: update A-104 to the 2026-12-03 ruling (ticked issue text folded into the revise instruction, no `issueIds` until S20). |
 | PL-71 | S19 close follow-up: add a `VariantSection`-level test that a companion version opens Compare without "Use this version". |
+| PL-72 | S20 close finding (**owner action**): `packages/core/src/media/sample-frames.test.ts` skips when ffmpeg is not on PATH, and no machine that ran it had ffmpeg, so the S20 frame-sampler acceptance has never run. Run it once with ffmpeg installed, or make the test fail instead of skip in CI. |
