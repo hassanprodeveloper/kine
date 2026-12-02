@@ -231,3 +231,8 @@ From `python3 -I scripts/token-report.py --since <slice start>`; baseline in `do
 | S16-T02 | pending | | | | |
 | S16-T03 | pending | | | | |
 | S16-T04 | pending | | | | |
+| S17-T01 | pending | | | | |
+| S17-T02 | pending | | | | |
+| S17-T03 | pending | | | | |
+| S17-T04 | pending | | | | |
+| S17-T05 | pending | | | | |
