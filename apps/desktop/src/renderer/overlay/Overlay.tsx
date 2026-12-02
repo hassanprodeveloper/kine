@@ -8,6 +8,7 @@ import type { TakeDetailResult } from '@kine/schema';
 import { getKine } from '../kine';
 import { useKine } from '../store';
 import { Badge, Button, EmptyState, IconButton, SectionHeader, type BadgeTone } from '../ui';
+import { REPORT_ON_OPEN_KEY } from './report-key';
 import ReportIssue, { pinFromClick, pinFromTime } from './ReportIssue';
 import TakeStrip, { type StripTake } from './TakeStrip';
 import styles from './Overlay.module.css';
@@ -87,8 +88,6 @@ export interface OverlayViewProps {
   onImageClick?(e: MouseEvent<HTMLImageElement>): void;
 }
 
-/** A card's "Report issue" opens the overlay and asks it to open the report panel at once: the overlay reads this on mount. */
-export const REPORT_ON_OPEN_KEY = '__kineReportOnOpen';
 
 export function OverlayView({ projectId, detail, variant, onVariant, onClose, onReveal, revealBusy, revealError, videoRef, onLoaded, takes = [], onSelectTake, onReport, reportPanel, onImageClick }: OverlayViewProps) {
   const { take, request, media, attempts } = detail;

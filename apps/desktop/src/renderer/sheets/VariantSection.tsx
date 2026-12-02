@@ -8,6 +8,7 @@ import { imageUrl, selectCardView, sendCardCommand } from '../cards/GenerationCa
 import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
 import { kineStore, openOverlay, useKine } from '../store';
+import { REPORT_ON_OPEN_KEY } from '../overlay/report-key';
 import { Badge, Button, Progress } from '../ui';
 import { Dialog } from './Dialog';
 import { GenerateSheetPanel } from './GenerateSheetPanel';
@@ -311,7 +312,7 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
               type="button"
               disabled={busy}
               onClick={() => {
-                (globalThis as Record<string, unknown>)['__kineReportOnOpen'] = reviseFrom;
+                (globalThis as Record<string, unknown>)[REPORT_ON_OPEN_KEY] = reviseFrom;
                 openOverlay(reviseFrom);
               }}
             >

@@ -24,3 +24,10 @@
 .error {
   color: var(--danger-text);
 }
+
+.cardMenu {
+  position: fixed;
+  left: var(--menu-x);
+  top: var(--menu-y);
+  z-index: var(--z-popover);
+}

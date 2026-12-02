@@ -3,7 +3,8 @@
 // It reads its own fields with one shallow-compared selector, so one attempt update re-renders exactly this card (13 §10).
 // Drawn as the design's video card, k-vcard (canvas-nodes.md "Video card", reference/canvas-node-spec.html, DL-48).
 import { createPortal } from 'react-dom';
-import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { REPORT_ON_OPEN_KEY } from '../overlay/report-key';
+import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { getKine } from '../kine';
 import { Icon, type IconKey } from '../shell/icons';
@@ -569,7 +570,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
   // DL-99: "Report issue" opens the take's overlay with its report panel open (the overlay reads the key on mount).
   const reportIssue = (): void => {
     setMenu(null);
-    (globalThis as Record<string, unknown>)['__kineReportOnOpen'] = v.takeId;
+    (globalThis as Record<string, unknown>)[REPORT_ON_OPEN_KEY] = v.takeId;
     openOverlay(v.takeId);
   };
   const canReport = v.state === 'ready' && v.takeId !== '' && !isSheet;
@@ -658,7 +659,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
         {v.state === 'generating' ? <GeneratingCard since={v.submittedAt} {...p} /> : <VideoCard {...p} />}
         {menu !== null
           ? createPortal(
-          <div className="k-menu" role="menu" aria-label="Card menu" style={{ position: 'fixed', left: menu.x, top: menu.y, zIndex: 20 }} onMouseLeave={() => setMenu(null)} onKeyDown={(e) => e.key === 'Escape' && setMenu(null)}>
+          <div className={`k-menu ${styles['cardMenu']}`} role="menu" aria-label="Card menu" style={{ '--menu-x': `${menu.x}px`, '--menu-y': `${menu.y}px` } as CSSProperties} onMouseLeave={() => setMenu(null)} onKeyDown={(e) => e.key === 'Escape' && setMenu(null)}>
             <button className="k-menu__item" type="button" role="menuitem" autoFocus onClick={reportIssue} onBlur={() => setMenu(null)}>
               <span>Report issue</span>
             </button>
