@@ -33,7 +33,7 @@ export const query = defineQuery({
     for (;;) {
       try {
         const s = await statfs(dir);
-        return { freeBytes: s.bavail * s.bsize, totalBytes: s.blocks * s.bsize, writable: await canWrite(dir) };
+        return { path, freeBytes: s.bavail * s.bsize, totalBytes: s.blocks * s.bsize, writable: await canWrite(dir) };
       } catch (e) {
         const parent = dirname(dir);
         if ((e as NodeJS.ErrnoException).code === 'ENOENT' && parent !== dir && isAbsolute(parent)) {

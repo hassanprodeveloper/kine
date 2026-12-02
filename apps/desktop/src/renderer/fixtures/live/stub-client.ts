@@ -25,7 +25,7 @@ export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): un
   if (type === 'project.snapshot') return seed.snapshot;
   if (type === 'script.versions') return seed.scriptVersions;
   // The status bar's three queries (S5-T09b); the free-space answer carries the whole result schema.
-  if (type === 'storage.freeSpace') return { freeBytes: seed.freeBytes, totalBytes: seed.freeBytes * 2, writable: true };
+  if (type === 'storage.freeSpace') return { path: '/Users/hassan/Kine', freeBytes: seed.freeBytes, totalBytes: seed.freeBytes * 2, writable: true };
   if (type === 'tracker.activity') return { running: seed.running };
   if (type === 'tracker.running') return { groups: (seed.runningGroups ?? []).map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, startedAt: tickerNow() - i.startedAt })) })) };
   if (type === 'llm.usageLimits') return seed.usage ?? null;

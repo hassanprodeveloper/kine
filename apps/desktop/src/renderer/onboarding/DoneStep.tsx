@@ -57,6 +57,8 @@ export interface DoneStepViewProps {
   onOpen?(): void;
 }
 
+const PATH_MONO = { fontFamily: 'var(--font-mono)', fontSize: 12 } as const; // kine-allow: ref setup-a5-ready.html
+
 export function DoneStepView(p: DoneStepViewProps) {
   const blocker = openBlocker(p.claude, p.providers, p.drive);
   const connected = connectedCount(p.providers);
@@ -98,8 +100,12 @@ export function DoneStepView(p: DoneStepViewProps) {
           }
           sub={
             <>
-              Default location
-              {p.drive !== null ? ` · ${formatBytes(p.drive.freeBytes)} free` : ''}
+              {p.drive !== null ? (
+                <>
+                  <span style={PATH_MONO}>{p.drive.path}</span>
+                  {` · ${formatBytes(p.drive.freeBytes)} free on this drive`}
+                </>
+              ) : null}
               {isLowSpace(p.drive) ? <span data-testid="storage-low" role="status">{` · ${LOW_SPACE_WARNING}`}</span> : null}
             </>
           }

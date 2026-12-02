@@ -6,6 +6,7 @@ export const LOW_SPACE_WARNING = 'Less than 50 GB is free here. Video files are 
 
 /** What `storage.freeSpace` measured (S6-T08). */
 export interface DriveInfo {
+  path: string;
   freeBytes: number;
   totalBytes: number;
   writable: boolean;

@@ -56,21 +56,24 @@ describe('DoneStep Open Kine', () => {
 });
 
 describe('DoneStepView storage row', () => {
-  const view = (drive: { freeBytes: number; totalBytes: number; writable: boolean }) =>
+  const view = (drive: { path: string; freeBytes: number; totalBytes: number; writable: boolean }) =>
     renderToStaticMarkup(<DoneStepView claude="ready" providers={[{ id: 'byteplus', name: 'BytePlus', state: 'connected' } as never]} drive={drive} />);
   it('warns under 50 GB but keeps Open Kine enabled', () => {
-    const html = view({ freeBytes: 10_000_000_000, totalBytes: 500_000_000_000, writable: true });
+    const html = view({ path: "/Users/hassan/Kine", freeBytes: 10_000_000_000, totalBytes: 500_000_000_000, writable: true });
     expect(html).toContain('Less than 50 GB is free here');
     expect(html).not.toMatch(/data-action="open-kine"[^>]*disabled/);
   });
+  it('shows the films folder then "<n> GB free on this drive" (DL-95 (5))', () => {
+    expect(view({ path: '/Users/hassan/Kine', freeBytes: 412_000_000_000, totalBytes: 500_000_000_000, writable: true })).toContain('/Users/hassan/Kine</span> · 412 GB free on this drive');
+  });
   it('blocks Open Kine when not writable', () => {
-    expect(view({ freeBytes: 412_000_000_000, totalBytes: 500_000_000_000, writable: false })).toMatch(/data-action="open-kine"[^>]*disabled|disabled[^>]*data-action="open-kine"/);
+    expect(view({ path: "/Users/hassan/Kine", freeBytes: 412_000_000_000, totalBytes: 500_000_000_000, writable: false })).toMatch(/data-action="open-kine"[^>]*disabled|disabled[^>]*data-action="open-kine"/);
   });
 });
 
 describe('Reveal data folder (DL-95 (6))', () => {
   it('the storage row has the secondary small button', () => {
-    const html = renderToStaticMarkup(<DoneStepView claude="ready" providers={[]} drive={{ freeBytes: 412_000_000_000, totalBytes: 500_000_000_000, writable: true }} />);
+    const html = renderToStaticMarkup(<DoneStepView claude="ready" providers={[]} drive={{ path: "/Users/hassan/Kine", freeBytes: 412_000_000_000, totalBytes: 500_000_000_000, writable: true }} />);
     expect(html).toMatch(/class="k-btn k-btn--secondary k-btn--sm"[^>]*data-action="reveal-data-folder"/);
     expect(html).toContain('Reveal data folder');
   });

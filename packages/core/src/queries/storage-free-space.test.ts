@@ -29,6 +29,11 @@ describe('storage.freeSpace', () => {
     expect(r.freeBytes).toBeGreaterThan(0);
     await expect(query.handle(ctx(dir, 'relative/nowhere'), {})).rejects.toMatchObject({ kine: { code: 'invalid_request' } });
   });
+  it('returns the folder it measured: the films root when omitted, the given path otherwise, not the parent', async () => {
+    const root = join(dir, 'not', 'yet');
+    expect((await query.handle(ctx(null, root), {})).path).toBe(root);
+    expect((await query.handle(ctx(null, 'relative/nowhere'), { path: dir })).path).toBe(dir);
+  });
   it('an explicit path wins', async () => {
     const r = await query.handle(ctx(null, 'relative/nowhere'), { path: dir });
     expect(r.freeBytes).toBeGreaterThan(0);

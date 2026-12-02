@@ -44,7 +44,7 @@ export interface S6Seed {
   /** The `llm.detect` command result. */
   llmDetect: BackendStatus;
   /** The `storage.freeSpace` answer. */
-  freeSpace: { freeBytes: number; totalBytes: number; writable: boolean };
+  freeSpace: { path: string; freeBytes: number; totalBytes: number; writable: boolean };
   /** The `catalog.models` answer's models (the Providers detail lists a provider's models, PV2); absent = none. */
   models?: { id: string; provider: string; displayName: string; modality: 'image' | 'video' }[];
   /** The `tracker.activity` answer's running count (the status bar's "<n> generations running"); absent = 0. */
@@ -162,7 +162,7 @@ const SKILLS: SeedSkillRow[] = [
 const SKILLS_ROWS: SeedProviderRow[] = LIST_ROWS.slice(0, 2);
 
 // Ready's storage row (DL-95): 412 GB free; its k-progress__fill is 18 % wide, the used share (total - free) / total (U45), so total = free / 0.82.
-const FREE = { freeBytes: 412 * GB, totalBytes: Math.round((412 * GB) / 0.82), writable: true };
+const FREE = { path: '/Users/hassan/Kine', freeBytes: 412 * GB, totalBytes: Math.round((412 * GB) / 0.82), writable: true };
 const setup = (step: SetupStepName, signedIn: boolean): S6Seed => ({
   app: app(false, [BYTEPLUS_KEY, REJECTED_KEY], signedIn),
   providers: SETUP_ROWS,

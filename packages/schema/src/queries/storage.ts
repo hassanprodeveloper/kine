@@ -10,6 +10,8 @@ export const StorageFreeSpacePayloadSchema = z.strictObject({
 });
 /** `totalBytes`: whole volume (statfs blocks x bsize). `writable`: Kine can create a file in the folder, or its nearest existing parent. */
 export const StorageFreeSpaceResultSchema = z.strictObject({
+  /** The absolute folder asked for (the payload `path`, or the films root), not its nearest existing parent. */
+  path: z.string().min(1),
   freeBytes: z.number().nonnegative(),
   totalBytes: z.number().nonnegative(),
   writable: z.boolean(),

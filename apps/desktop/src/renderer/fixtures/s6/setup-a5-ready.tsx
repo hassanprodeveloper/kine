@@ -4,7 +4,7 @@ import type { SetupProvider } from '../../onboarding/ProvidersStep';
 import { SetupFrame } from '../../onboarding/SetupFrame';
 import { S6_SEEDS } from './seed';
 
-const seed = S6_SEEDS['setup-a5-ready'] as { providers: SetupProvider[]; freeSpace: { freeBytes: number; totalBytes: number; writable: boolean } };
+const seed = S6_SEEDS['setup-a5-ready'] as { providers: SetupProvider[]; freeSpace: { path: string; freeBytes: number; totalBytes: number; writable: boolean } };
 
 export default function SetupA5Ready() {
   return (

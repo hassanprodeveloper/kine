@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatBytes, isLowSpace, storageReady, WARN_FREE_BYTES } from './storage-check';
 
-const d = (o: Partial<{ freeBytes: number; totalBytes: number; writable: boolean }> = {}) => ({ freeBytes: 412_000_000_000, totalBytes: 500_000_000_000, writable: true, ...o });
+const d = (o: Partial<{ path: string; freeBytes: number; totalBytes: number; writable: boolean }> = {}) => ({ path: '/Users/hassan/Kine', freeBytes: 412_000_000_000, totalBytes: 500_000_000_000, writable: true, ...o });
 
 describe('storage-check', () => {
   it('formats decimal bytes', () => {
