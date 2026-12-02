@@ -41,7 +41,7 @@ const JsonRecord = z.record(z.string(), z.unknown());
 // ---- enums (02 §3) -------------------------------------------------------------------------
 
 export const SCRIPT_SOURCES = ["pasted", "generated", "edited"] as const;
-export const CARD_KINDS = ["sheet", "keyframe_start", "keyframe_end", "shot_video", "studio"] as const;
+export const CARD_KINDS = ["sheet", "sheet_companion", "keyframe_start", "keyframe_end", "shot_video", "studio"] as const;
 export const STUDIO_MODALITIES = ["image", "video"] as const;
 export const STUDIO_REFINE_STATES = ["pending", "running", "done", "skipped", "failed"] as const;
 export const TAKE_KINDS = ["draft", "final", "standard"] as const;

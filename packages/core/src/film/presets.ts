@@ -101,3 +101,17 @@ export function styleSeedFor(brief: Pick<FilmBrief, 'style' | 'styleCustom'>): P
   if (brief.style === 'custom') return { freeText: brief.styleCustom ?? null };
   return { ...seed, freeText: brief.styleCustom ?? null };
 }
+
+/** DL-98 (3) extend: what a companion sheet adds beside the main sheet. `sheet.revise` mode `extend` expands an id into its text. */
+export const SHEET_EXTEND_PRESETS = {
+  expressions: 'Extend this sheet with a grid of facial expressions of the same subject: neutral, happy, sad, angry, surprised, worried. Same face, hair, outfit and lighting as the main sheet.',
+  poses: 'Extend this sheet with a set of full-body poses of the same subject: standing, walking, sitting, reaching, running. Same design, outfit and proportions as the main sheet.',
+  turnaround: 'Extend this sheet with a turnaround of the same subject: front, three-quarter, side, back, in a neutral pose. Same design, outfit and proportions as the main sheet.',
+  detail: 'Extend this sheet with a detail panel: close-ups of the face, hands, props, fabric and any marks that must stay consistent. Same design as the main sheet.',
+} as const;
+export type SheetExtendPreset = keyof typeof SHEET_EXTEND_PRESETS;
+
+/** A preset id expands to its text; any other instruction is the user's own and is appended to the first preset-free text as written. */
+export function extendInstruction(instruction: string): string {
+  return Object.prototype.hasOwnProperty.call(SHEET_EXTEND_PRESETS, instruction) ? SHEET_EXTEND_PRESETS[instruction as SheetExtendPreset] : instruction;
+}

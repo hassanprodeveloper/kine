@@ -4,6 +4,7 @@
 import { SheetRevisePayloadSchema, SheetReviseResultSchema, type ModelManifest } from '@kine/schema';
 import { KineErrorException, kineError } from '../../errors';
 import { sheetAspectRatio, SHEET_WRITE_PROMPT_STEP_ID } from '../../llm/steps/sheet-write-prompt';
+import { extendInstruction } from '../../film/presets';
 import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
 import { createSheetTake, resolveSheetModel } from './generate';
@@ -18,7 +19,7 @@ export const command = defineCommand({
   stream: 'project',
   async handle(ctx, payload) {
     const open = openUnlockedProject(ctx);
-    if (payload.mode !== 'revise') throw kineError('invalid_request', 'extend is not available yet', { at: ctx.now });
+    const extend = payload.mode === 'extend';
     if (!ctx.engine.has('llmRunner')) throw kineError('internal', 'the LLM runner is not available', { at: ctx.now });
     const sqlite = open.db.sqlite;
     const primary = sourceTakeImage(sqlite, payload.lookId, payload.fromTakeId, ctx.now);
@@ -35,7 +36,7 @@ export const command = defineCommand({
 
     const input = buildWritePromptInput(
       sqlite,
-      { lookId: payload.lookId, referenceAssetIds: [], skillIds: [], revise: { primary, instruction: payload.instruction, issueIds: payload.issueIds } },
+      { lookId: payload.lookId, referenceAssetIds: [], skillIds: [], revise: { primary, instruction: extend ? extendInstruction(payload.instruction) : payload.instruction, issueIds: payload.issueIds } },
       (kind) => sheetAspectRatio(kind, manifest),
       ctx.now,
     );
@@ -47,7 +48,7 @@ export const command = defineCommand({
     const prompt = (result.output as { prompt: string }).prompt;
 
     const { takeIds } = open.tx((tx) =>
-      createSheetTake(ctx, open, tx, { lookId: payload.lookId, prompt, modelId: manifest.id, parentTakeId: payload.fromTakeId, references: [primary] }),
+      createSheetTake(ctx, open, tx, { lookId: payload.lookId, prompt, modelId: manifest.id, parentTakeId: payload.fromTakeId, references: [primary], ...(extend ? { companion: true } : {}) }),
     );
     return { takeId: takeIds[0]! };
   },

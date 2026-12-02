@@ -34,7 +34,7 @@ async function boot() {
   const transport: Transport = { onMessage: (cb) => (listeners.add(cb), () => listeners.delete(cb)), post: (m) => void sent.push(m as Envelope), onReset: () => () => undefined };
   const timers: Timers = { setTimeout: () => ({}), clearTimeout: () => undefined };
   const host = { process: { spawn: () => Promise.reject(new Error('no')) }, clock: { now: () => 5000 }, timers, transport } as unknown as HostPorts;
-  const backend = createFakeBackend({ script: [{ kind: 'ok', output: recorded }] });
+  const backend = createFakeBackend({ script: [{ kind: 'ok', output: recorded }, { kind: 'ok', output: recorded }] });
   let projects!: ProjectService;
   let catalog!: { get(id: string): { capabilities: { refs: { images: number } } } };
   const probe = defineModule({ id: 'probe', dependsOn: ['project', 'catalog'], init: (c) => void ((projects = c.get('projects')), (catalog = c.get('catalog') as unknown as typeof catalog)) });
@@ -121,5 +121,24 @@ describe('sheet.revise', () => {
     const r = await boot();
     const res = await r.call('sheet.revise', { lookId: r.lookId, fromTakeId: ulid(), instruction: 'x', mode: 'revise' });
     expect(!res.ok && res.error.code).toBe('invalid_request');
+  });
+
+  it('extend creates one companion card with v01, a second extend adds v02 on it, and the main sheet is unchanged', async () => {
+    const r = await boot();
+    const before = r.sql.prepare('SELECT * FROM card WHERE id = ?').get(r.cardId);
+    const first = await r.call('sheet.revise', { lookId: r.lookId, fromTakeId: T1, instruction: 'turnaround', mode: 'extend' });
+    expect(first.ok).toBe(true);
+    expect(r.backend.calls[0]!.req!.user).toContain('turnaround of the same subject');
+    const second = await r.call('sheet.revise', { lookId: r.lookId, fromTakeId: T1, instruction: 'my own words', mode: 'extend' });
+    expect(second.ok).toBe(true);
+    const cards = r.sql.prepare("SELECT id, take_count FROM card WHERE kind = 'sheet_companion' AND look_id = ?").all(r.lookId) as { id: string; take_count: number }[];
+    expect(cards).toHaveLength(1);
+    const takes = r.sql.prepare('SELECT number, parent_take_id, request_json FROM take WHERE card_id = ? ORDER BY number').all(cards[0]!.id) as { number: number; parent_take_id: string; request_json: string }[];
+    expect(takes.map((t) => [t.number, t.parent_take_id])).toEqual([[1, T1], [2, T1]]);
+    expect(JSON.parse(takes[0]!.request_json).relPath).toBe('sheets/characters/ali/variant-1/sheet_extend_v01.png');
+    expect(JSON.parse(takes[1]!.request_json).relPath).toBe('sheets/characters/ali/variant-1/sheet_extend_v02.png');
+    expect(JSON.parse(takes[0]!.request_json).references).toEqual([{ relPath: 'sheets/characters/ali/variant-1/sheet_v01.png', mime: 'image/png' }]);
+    expect(r.sql.prepare('SELECT * FROM card WHERE id = ?').get(r.cardId)).toEqual(before);
+    expect(r.sql.prepare('SELECT COUNT(*) AS n FROM take WHERE card_id = ?').get(r.cardId)).toEqual({ n: 1 });
   });
 });

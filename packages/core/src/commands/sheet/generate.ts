@@ -12,6 +12,7 @@ import type { ProjectTx } from '../../project/hooks';
 import type { OpenProject } from '../../project/service';
 import { sheetPrompt } from '../../llm/templates/sheet';
 import { nextSheetVersion, sheetRelPath } from '../../storage/sheet-path';
+import { ulid } from 'ulid';
 import { defineCommand, type HandlerCtx } from '../define';
 import { openUnlockedProject } from '../script/paste';
 
@@ -76,7 +77,7 @@ function highestTakeVersion(sqlite: SqliteDb, cardId: string): number {
   let max = 0;
   for (const { request_json } of sqlite.prepare('SELECT request_json FROM take WHERE card_id = ?').all(cardId) as { request_json: string }[]) {
     const rel = (parseJson(request_json) as { relPath?: unknown } | null)?.relPath;
-    const m = typeof rel === 'string' ? /sheet_v(\d+)\.[a-z0-9]+$/.exec(rel) : null;
+    const m = typeof rel === 'string' ? /sheet(?:_extend)?_v(\d+)\.[a-z0-9]+$/.exec(rel) : null;
     if (m !== null) max = Math.max(max, Number(m[1]));
   }
   return max;
@@ -97,6 +98,8 @@ export interface SheetTakeInput {
   parentTakeId?: string | undefined;
   /** DL-98: reference images, the primary first. */
   references?: SheetReference[] | undefined;
+  /** DL-98 (3) extend: the take goes on the look's companion card (created when missing) and `sheet_extend_vNN` files. */
+  companion?: boolean | undefined;
 }
 
 /** Node-first creation of one sheet take inside the caller's transaction (shared by `sheet.generate` and `sheet.revise`). */
@@ -109,19 +112,35 @@ export function createSheetTake(
   const emitCtx = { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id };
   const { lookId } = payload;
   const look = loadLook(tx.sqlite, lookId, ctx.now);
-  if (look.locked_sheet_asset_id !== null) throw kineError('locked', lockedSheetMessage(lookUse(tx, lookId)), { at: ctx.now });
-  const card = tx.sqlite.prepare("SELECT id, take_count FROM card WHERE look_id = ? AND kind = 'sheet' AND deleted_at IS NULL").get(lookId) as
-    | { id: string; take_count: number }
-    | undefined;
-  if (card === undefined) throw kineError('invalid_request', `look ${lookId} has no sheet card`, { at: ctx.now });
+  const companion = payload.companion === true;
+  if (!companion && look.locked_sheet_asset_id !== null) throw kineError('locked', lockedSheetMessage(lookUse(tx, lookId)), { at: ctx.now });
+  const cardOf = (kind: string) =>
+    tx.sqlite.prepare('SELECT id, node_id, take_count FROM card WHERE look_id = ? AND kind = ? AND deleted_at IS NULL').get(lookId, kind) as
+      | { id: string; node_id: string; take_count: number }
+      | undefined;
+  const main = cardOf('sheet');
+  if (main === undefined) throw kineError('invalid_request', `look ${lookId} has no sheet card`, { at: ctx.now });
+  let card = main;
+  if (companion) {
+    let extra = cardOf('sheet_companion');
+    if (extra === undefined) {
+      const id = ulid();
+      tx.sqlite.prepare("INSERT INTO card (id, node_id, kind, look_id) VALUES (?, ?, 'sheet_companion', ?)").run(id, main.node_id, lookId);
+      extra = { id, node_id: main.node_id, take_count: 0 };
+    }
+    card = extra;
+  }
   const manifest = resolveSheetModel(ctx, tx.sqlite, payload.modelId);
 
   const settings: Record<string, unknown> = {};
   for (const p of manifest.params) if (p.default !== undefined) settings[p.key] = p.default;
   settings['size'] = SHEET_SIZE;
   const prompt = payload.prompt ?? defaultSheetPrompt(tx.sqlite, payload.description === undefined ? look : { ...look, description: payload.description });
-  const version = Math.max(nextSheetVersion(tx, lookId), highestTakeVersion(tx.sqlite, card.id) + 1);
-  const relPath = sheetRelPath({ kind: look.kind, subjectSlug: look.subject_slug, lookSlug: look.look_slug, version, ext: 'png' });
+  const version = companion ? highestTakeVersion(tx.sqlite, card.id) + 1 : Math.max(nextSheetVersion(tx, lookId), highestTakeVersion(tx.sqlite, card.id) + 1);
+  const relPath = sheetRelPath({ kind: look.kind, subjectSlug: look.subject_slug, lookSlug: look.look_slug, version, ext: 'png' }).replace(
+    /sheet_v(\d+)/,
+    companion ? 'sheet_extend_v$1' : 'sheet_v$1',
+  );
   const { takeIds } = createTakes(tx, project, emitCtx, {
     card,
     n: 1,
