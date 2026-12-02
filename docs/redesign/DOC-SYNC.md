@@ -601,3 +601,26 @@ Commits read: `457a623` (T01), `8f9e2af` (T02), `9b74f2a` (T03), `5158e57` (T04)
 ### Open owner questions
 
 None new.
+
+## S18 Film guide sent with every film step (S18-T01..S18-T07)
+
+Commits read: `git log` for S18-T01..T07 (T04 `9945d50`, T05 `ad9ef42`, T06 `4e44174`, T07 `679b2db`); inputs `tasks/S18.md`, README DL-97 (4)–(5). DL-97, `02:252`, `03:93,122`, `08:279,345,366,372`, `10:15` and `13-ui.md:5` were already in place and match the code read (`define.ts:46` `scope`, `film-context.ts`, `film-guide.ts`, `GuideDialog.tsx`).
+
+### Files changed by this sync
+
+- `docs/redesign/DOC-SYNC.md`: this section. No spec edit was needed.
+
+### Statements deliberately left
+
+| Statement | Reason |
+|---|---|
+| PL-50 raw-prompt style suffix | DL-97 (6) keeps it out of scope. |
+| Future film steps "get it by declaring `scope: 'film'`" | Future work, not shipped. |
+
+### Grep check (2026-12-03)
+
+`grep -n "Guide" docs/spec/03-api-contract.md docs/spec/08-llm-backends.md docs/spec/13-ui.md` shows only the DL-97 wording. Not run: a live app check.
+
+### Open owner questions
+
+None new.
