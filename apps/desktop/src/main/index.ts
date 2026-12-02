@@ -15,11 +15,14 @@ import { handleMediaRequest, MEDIA_SCHEME } from './media-protocol';
 import { SecretVault } from './secret-vault';
 import { installTestHooks } from './test-hooks';
 import { shouldHideWindow } from './test-window';
-import { resolveUserDataPath } from './user-data';
+import { migrateLegacyUserData, resolveProjectsRoot, resolveUserDataDir, resolveUserDataPath } from './user-data';
 import { loadWindowState, MIN_WINDOW_SIZE, type WindowStateFs, WindowStateSaver, windowStateFile } from './window-state';
 
 // DL-76: resolve userData first and always pin it, so productName "Kine" never moves it; then name the app.
-const userData = resolveUserDataPath(process.env, app.getPath('appData'));
+// DL-95 (2): move the legacy folder first (only without a KINE_USER_DATA override).
+const appDataDir = app.getPath('appData');
+const userData =
+  resolveUserDataDir(process.env) === null ? migrateLegacyUserData({ appData: appDataDir, fs }) : resolveUserDataPath(process.env, appDataDir);
 fs.mkdirSync(userData, { recursive: true });
 app.setPath('userData', userData);
 app.setName('Kine');
@@ -58,7 +61,7 @@ const supervisor = new EngineSupervisor({
     appVersion: app.getVersion(),
     paths: {
       userData: app.getPath('userData'),
-      projectsRoot: path.join(app.getPath('userData'), 'projects'),
+      projectsRoot: resolveProjectsRoot({ env: process.env, platform: process.platform, userData: app.getPath('userData') }),
       resources: app.isPackaged ? process.resourcesPath : path.resolve(import.meta.dirname, '../../resources'),
       temp: app.getPath('temp'),
       // Q-1-56 / Q-1-39: repo `migrations/` in dev and test, `<resources>/migrations` packaged.
