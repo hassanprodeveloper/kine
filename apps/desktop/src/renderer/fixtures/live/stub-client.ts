@@ -172,7 +172,10 @@ export function createStubPort(seed: LiveSeed): StubPort {
           setTimeout(() => reply({ kind: 'result', id: m.id, ok: true, data: { prompt: 'Fixture sheet prompt written by Claude.' } }), WRITE_PROMPT_DELAY_MS);
           return;
         }
-        const data = m.type === 'studio.attach' ? stubAttach(m.payload, commands.length) : null;
+        let data: unknown = null;
+        if (m.type === 'studio.attach') data = stubAttach(m.payload, commands.length);
+        // project.create answers with the new film's id so Home can open it (S17-T04).
+        else if (m.type === 'project.create') data = { id: '01FIXTUREFILM0000000000000', name: 'New film', slug: 'new-film', absPath: '/films/new-film', warnings: [] };
         reply({ kind: 'result', id: m.id, ok: true, data });
       } else if (m.kind === 'query') {
         const data = answerQuery(seed, m.type ?? '', m.payload);

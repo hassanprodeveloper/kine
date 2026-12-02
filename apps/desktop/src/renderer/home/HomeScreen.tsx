@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { ProjectRegistryEntry } from '@kine/schema';
 import { getKine } from '../kine';
 import { openDestination, openProject } from '../store';
 import { AppShell } from '../shell/AppShell';
 import { useAppBanners, useStatusBar } from '../shell/live-status';
 import { projectMeta, Sidebar } from '../shell/Sidebar';
-import { Button, Input, Panel } from '../ui';
+import { usableModels } from '../settings/SettingsScreen';
+import { Button, Panel } from '../ui';
 import styles from './HomeScreen.module.css';
 import { isTakeOverQuestion, messageOf } from './ProjectList';
+import { NewFilmDialog, type NewFilmValues } from './NewFilmDialog';
 import { HomeA } from './studio/HomeA';
 import { useStudioComposer, useStudioHistory } from './studio/useStudio';
 
@@ -20,7 +22,7 @@ export default function HomeScreen() {
   const [creating, setCreating] = useState(false);
   const status = useStatusBar();
   const banners = useAppBanners({ setup: true });
-  const [newName, setNewName] = useState('');
+  const [videoModels, setVideoModels] = useState<Array<{ id: string; name: string }>>([]);
   const history = useStudioHistory();
   const composer = useStudioComposer({ onSent: history.reload, onError: setError });
 
@@ -36,21 +38,13 @@ export default function HomeScreen() {
     void refresh();
   }, [refresh]);
 
-  /** Runs a mutation, shows its failure inline, and reloads the registry on success. */
-  const run = useCallback(
-    async (action: () => Promise<unknown>): Promise<boolean> => {
-      setError(null);
-      try {
-        await action();
-        await refresh();
-        return true;
-      } catch (err) {
-        setError(messageOf(err));
-        return false;
-      }
-    },
-    [refresh],
-  );
+  useEffect(() => {
+    if (!creating) return;
+    void getKine()
+      .query('catalog.models', {})
+      .then((c) => setVideoModels(usableModels(c, 'video')))
+      .catch(() => setVideoModels([]));
+  }, [creating]);
 
   const open = useCallback(async (id: string, confirmed = false): Promise<void> => {
     setError(null);
@@ -64,14 +58,16 @@ export default function HomeScreen() {
     }
   }, []);
 
-  const create = async (e: FormEvent): Promise<void> => {
-    e.preventDefault();
-    const name = newName.trim();
-    if (name === '') return;
-    // project.create leaves the project closed; opening is a separate, explicit step (Q-1-77).
-    if (await run(() => getKine().command('project.create', { name }))) {
-      setNewName('');
-      setCreating(false);
+  const create = async ({ name, brief, defaultVideoModel }: NewFilmValues): Promise<void> => {
+    setCreating(false);
+    setError(null);
+    try {
+      const made = await getKine().command('project.create', { name, brief, ...(defaultVideoModel !== undefined ? { defaultVideoModel } : {}) });
+      await refresh();
+      // project.create leaves the film closed; opening is a separate, explicit step (Q-1-77).
+      await open(made.id);
+    } catch (err) {
+      setError(messageOf(err));
     }
   };
 
@@ -94,24 +90,7 @@ export default function HomeScreen() {
       status={status}
     >
       <div className={styles['page']} data-screen="home">
-        {creating ? (
-          <form className={styles['create']} onSubmit={(e) => void create(e)}>
-            <Input
-              aria-label="Film name"
-              placeholder="Film name"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Escape' && setCreating(false)}
-              autoFocus
-            />
-            <Button type="submit" variant="primary" disabled={newName.trim() === ''}>
-              Create
-            </Button>
-            <Button variant="ghost" onClick={() => setCreating(false)}>
-              Cancel
-            </Button>
-          </form>
-        ) : null}
+        {creating ? <NewFilmDialog videoModels={videoModels} onCreate={(v) => void create(v)} onClose={() => setCreating(false)} /> : null}
         {error !== null ? (
           <Panel role="alert" className={styles['error']}>
             <span>{error}</span>
