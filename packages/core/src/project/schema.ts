@@ -24,6 +24,7 @@ import {
   ATTEMPT_TRIGGERS,
   CARD_KINDS,
   FILM_CONTEXT_SOURCES,
+  GUIDE_SOURCES,
   IDENTITY_KINDS,
   IDENTITY_PROVIDERS,
   IDENTITY_STATUSES,
@@ -387,6 +388,17 @@ export const filmContextRev = sqliteTable(
     createdAt: integer('created_at').notNull(),
   },
   (t) => [oneOf('film_context_rev_source_check', t.source, FILM_CONTEXT_SOURCES)],
+);
+
+export const guideRev = sqliteTable(
+  'guide_rev',
+  {
+    id: text('id').primaryKey(),
+    relPath: text('rel_path').notNull(),
+    source: text('source').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [oneOf('guide_rev_source_check', t.source, GUIDE_SOURCES)],
 );
 
 export const lesson = sqliteTable(

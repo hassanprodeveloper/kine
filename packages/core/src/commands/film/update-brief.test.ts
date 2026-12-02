@@ -135,6 +135,13 @@ describe('film.updateBrief', () => {
     expect(events(r, 'project.updated').at(-1)).toMatchObject({ brief, style: expect.any(Object) });
   });
 
+  it('adds a template guide revision (DL-97)', async () => {
+    const r = await boot();
+    await r.ok('film.updateBrief', { brief, applyStyle: false });
+    await r.ok('film.updateBrief', { brief, applyStyle: false });
+    expect(rows(r, 'SELECT source AS s FROM guide_rev').map((x) => x['s'])).toEqual(['template', 'template']);
+  });
+
   it('is refused invalid_request when no film is open', async () => {
     const r = await boot();
     expect((await r.app('project.close', { id: r.projectId })).ok).toBe(true);

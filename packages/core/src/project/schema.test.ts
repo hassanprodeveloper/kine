@@ -46,6 +46,7 @@ const expected: Record<string, string[]> = {
   identity: ['id', 'look_id', 'provider', 'kind', 'external_id', 'external_group_id', 'status', 'source_asset_id', 'error_json', 'created_at', 'updated_at'],
   scene_subject: ['scene_id', 'subject_id', 'look_id'],
   shot_look: ['shot_id', 'subject_id', 'look_id'],
+  guide_rev: ['id', 'rel_path', 'source', 'created_at'],
   dialogue_line: ['id', 'scene_id', 'shot_id', 'speaker_subject_id', 'order_key', 'text', 'parenthetical'],
 };
 

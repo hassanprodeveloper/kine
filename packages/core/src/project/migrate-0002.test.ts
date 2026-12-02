@@ -37,9 +37,9 @@ describe.each([
     const p = openProjectDb(dir, { migrationsFolder: REAL_PROJECT_MIGRATIONS });
     const db = p.sqlite;
     try {
-      expect(all(db, 'SELECT * FROM __drizzle_migrations')).toHaveLength(7);
-      expect(p.schemaVersion).toBe(7);
-      expect(all(db, 'SELECT schema_version AS v FROM project')).toEqual([{ v: 7 }]);
+      expect(all(db, 'SELECT * FROM __drizzle_migrations')).toHaveLength(8);
+      expect(p.schemaVersion).toBe(8);
+      expect(all(db, 'SELECT schema_version AS v FROM project')).toEqual([{ v: 8 }]);
       expect(db.pragma('foreign_keys', { simple: true })).toBe(1);
       expect(db.pragma('foreign_key_check')).toEqual([]);
 

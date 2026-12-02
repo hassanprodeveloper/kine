@@ -11,6 +11,8 @@ import { EventLog } from '../events/log';
 import { SqliteEventStore } from '../events/sqlite-store';
 import type { StreamHub } from '../events/stream-hub';
 import { kineError } from '../errors';
+import { writeGuideIn } from '../film/guide';
+import { templateGuide } from '../film/guide-template';
 import { styleSeedFor } from '../film/presets';
 import type { Clock, Timers } from '../host/ports';
 import { cleanTmp } from '../storage/atomic';
@@ -172,6 +174,8 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
               updatedAt: now,
             })
             .run();
+          // DL-97 (2): guide rev 1 (template) once the film row exists; no brief, no guide.
+          if (brief !== undefined) writeGuideIn(tx, dir, templateGuide(cleanName, brief), 'template', now);
           runHooks(hooks, 'onCreate', tx, hookCtx(id, dir, events));
         });
       } finally {

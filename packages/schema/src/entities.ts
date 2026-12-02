@@ -61,6 +61,7 @@ export const ASSET_ROLES = [
 ] as const;
 export const ASSET_ORIGINS = ["generated", "imported", "derived"] as const;
 export const FILM_CONTEXT_SOURCES = ["llm", "user"] as const;
+export const GUIDE_SOURCES = ["template", "llm", "user"] as const;
 export const LESSON_STATUSES = ["proposed", "approved", "dismissed"] as const;
 /** `subject.kind` (the value list is declared by the extraction contract). */
 export type SubjectKind = (typeof SUBJECT_KINDS)[number];
@@ -353,6 +354,14 @@ export const FilmContextRevRowSchema = z.strictObject({
 });
 export type FilmContextRevRow = z.output<typeof FilmContextRevRowSchema>;
 
+export const GuideRevRowSchema = z.strictObject({
+  id,
+  rel_path: z.string(),
+  source: z.enum(GUIDE_SOURCES),
+  created_at: ms,
+});
+export type GuideRevRow = z.output<typeof GuideRevRowSchema>;
+
 export const LessonRowSchema = z.strictObject({
   id,
   take_id: z.string().nullable(),
@@ -466,4 +475,5 @@ export const PROJECT_ROW_SCHEMAS = {
   scene_subject: SceneSubjectRowSchema,
   shot_look: ShotLookRowSchema,
   dialogue_line: DialogueLineRowSchema,
+  guide_rev: GuideRevRowSchema,
 } as const;
