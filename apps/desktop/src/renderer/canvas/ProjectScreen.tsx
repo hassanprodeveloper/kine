@@ -86,11 +86,6 @@ export function ProjectLayout({ panel, children }: { panel: RightPanel; children
     <div style={{ height: '100%', display: 'flex' }}>
       <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
         {children}
-        <div
-          style={{ position: 'absolute', left: 16, top: 16, padding: 3, background: 'var(--surface-card)', border: '1px solid var(--border-strong)', borderRadius: 11 }} // kine-allow: ref canvas-app-view.html (11px radius, no exact token)
-        >
-          <Seg items={['Canvas', 'List']} />
-        </div>
       </div>
       <RightSlot panel={panel} />
     </div>

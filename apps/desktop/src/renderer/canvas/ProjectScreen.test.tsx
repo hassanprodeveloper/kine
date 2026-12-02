@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { closeProject, createKineStore, openProject, rightPanelFor, select } from '../store';
+import CanvasAppView from '../fixtures/CanvasAppView';
 import { OutlineAside, ProjectLayout, RightSlot } from './ProjectScreen';
 
 // Project screen layout host (PLAN.final S2-T10; reference/canvas-app-view.html regions).
@@ -14,10 +15,14 @@ describe('ProjectScreen layout', () => {
     expect(html).toContain('<div class="k-overline" style="padding:4px 8px 0">Pipeline</div>');
   });
 
-  it('draws the Canvas/List switch over the canvas with the first item on (U26)', () => {
-    const layout = renderToStaticMarkup(<ProjectLayout panel={null} />);
-    expect(layout).toContain('k-seg__item k-seg__item--on" aria-pressed="true">Canvas</button>');
-    expect(layout).toContain('class="k-seg__item" aria-pressed="false">List</button>');
+  it('draws no Canvas/List switch over the canvas or in the fixture (DL-73)', () => {
+    vi.stubGlobal('window', { innerWidth: 1440, addEventListener: () => undefined, removeEventListener: () => undefined });
+    const htmls = [renderToStaticMarkup(<ProjectLayout panel={null} />), renderToStaticMarkup(<CanvasAppView />)];
+    vi.unstubAllGlobals();
+    for (const html of htmls) {
+      expect(html).not.toContain('>List<');
+      expect(html).not.toContain('>Canvas<');
+    }
   });
 
   it('the right slot is the inspector frame, the 420 px scene panel frame, or nothing', () => {

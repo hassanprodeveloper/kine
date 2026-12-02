@@ -96,11 +96,6 @@ export default function CanvasAppView() {
           <div data-viewport="" style={{ position: 'absolute', left: offset.x, top: offset.y }}>
             <PipelineNodes selected={node} lod={false} />
           </div>
-          <div
-            style={{ position: 'absolute', left: 16, top: 16, padding: 3, background: 'var(--surface-card)', border: '1px solid var(--border-strong)', borderRadius: 11 }} // kine-allow: ref canvas-app-view.html (11px radius, no exact token)
-          >
-            <Seg items={['Canvas', 'List']} />
-          </div>
           <Minimap
             nodes={MINIMAP_NODES}
             view={view}
