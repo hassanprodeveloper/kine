@@ -8,12 +8,14 @@ import { takeLabel, type TakeKind } from '../../domain/take';
 import { TAKE_REVISE_STEP_ID, type TakeReviseInput } from '../../llm/steps/take-revise';
 import { defineCommand, type HandlerCtx } from '../define';
 import { openUnlockedProject } from '../script/paste';
+import { type LessonsForKey } from '../../lessons/lessons-for';
+import type { OpenProject } from '../../project/service';
 import { reviseSheet } from '../sheet/revise';
 
 export interface ReviseTakeInput {
   fromTakeId: string;
   issueIds: string[];
-  /** Stored on the new take's request for S21 (DL-100); no effect yet. */
+  /** DL-100 (4): `false` sends no lessons to Claude and records `[]`; the flag is also stored on the new take's request. */
   withLessons: boolean;
   /** `attempt.retry {changes}`: the edits are applied as given and Claude is not asked. */
   changes?: Record<string, unknown>;
@@ -37,6 +39,18 @@ function nextRelPath(relPath: string, number: number): string {
   if (/T\d+(?=_)/.test(base)) return dir + base.replace(/T\d+(?=_)/, takeLabel(number));
   const dot = base.lastIndexOf('.');
   return dot < 0 ? `${dir}${base}_r${number}` : `${dir}${base.slice(0, dot)}_r${number}${base.slice(dot)}`;
+}
+
+/** The generation key of the source take's card: its look, the subjects of the chosen issues, its model and card kind. */
+function generationKey(sqlite: OpenProject['db']['sqlite'], filmId: string, src: SourceRow, issues: IssueRow[]): LessonsForKey {
+  const subjectIds = new Set<string>();
+  for (const i of issues) {
+    const row = sqlite.prepare('SELECT subject_ids_json FROM issue WHERE id = ?').get(i.id) as { subject_ids_json: string } | undefined;
+    try {
+      for (const s of JSON.parse(row?.subject_ids_json ?? '[]') as unknown[]) if (typeof s === 'string') subjectIds.add(s);
+    } catch { /* an unreadable list names no subject */ }
+  }
+  return { filmId, subjectIds: [...subjectIds], lookIds: src.look_id === null ? [] : [src.look_id], modelId: src.model_id, cardKind: src.card_kind };
 }
 
 export async function reviseTake(ctx: HandlerCtx, input: ReviseTakeInput): Promise<{ takeId: string }> {
@@ -110,7 +124,7 @@ export async function reviseTake(ctx: HandlerCtx, input: ReviseTakeInput): Promi
     };
     const result = await ctx.engine.get('llmRunner').runStep(
       { project: open, ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id },
-      { stepId: TAKE_REVISE_STEP_ID, nodeId: src.node_id, input: stepInput },
+      { stepId: TAKE_REVISE_STEP_ID, nodeId: src.node_id, input: stepInput, lessons: input.withLessons ? generationKey(sqlite, open.id, src, issues) : false },
     );
     if (!result.ok) throw new KineErrorException(result.error);
     revised = result.output as TakeReviseOutput;

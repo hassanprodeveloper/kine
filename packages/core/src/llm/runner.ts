@@ -22,6 +22,7 @@
 //  * `requires.files` is not checked against capabilities: a backend with `fileAccess: 'inline-only'` inlines the
 //    attachments itself (08 "Capability matching"); steps always pass project-relative paths.
 import { filmPreamble } from './context/film-context';
+import { lessonsFor, type LessonsForKey } from '../lessons/lessons-for';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -66,6 +67,8 @@ export interface RunStepRequest {
   input: unknown;
   /** Whose saved skill selection applies (11 §5): the scene for scene steps. Default: `nodeId`. */
   skillsTargetId?: string;
+  /** DL-100 (4): the generation key whose approved lessons join the preamble; `false` = none and record `[]`; absent = a step without a generation key. */
+  lessons?: LessonsForKey | false;
 }
 
 /** `runChunks` (Q-1-114): one step run over several inputs for ONE node, merged and persisted once. */
@@ -435,7 +438,9 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
     const schema = outputJsonSchema(step);
     const built = await step.buildContext(input, { projectRoot: project.root });
     // DL-97 (5): the runner, not the step, prepends the film preamble, so the run log's prompt records it.
-    const preamble = step.scope === 'film' ? filmPreamble(project, { sceneId: req.skillsTargetId ?? req.nodeId }) : '';
+    const applied = step.scope === 'film' && req.lessons !== undefined && req.lessons !== false ? lessonsFor(project.db.sqlite, req.lessons) : [];
+    const lessonsRecord = req.lessons === undefined ? null : JSON.stringify(applied.map((l) => l.id));
+    const preamble = step.scope === 'film' ? filmPreamble(project, { sceneId: req.skillsTargetId ?? req.nodeId, lessons: applied.map((l) => l.text) }) : '';
     const context = preamble === '' ? built : { ...built, user: `${preamble}\n\n${built.user}` };
     const abortedResult = (): StepRunResult<O> => {
       const t = classify(kineError('internal', 'aborted').kine, 'abort', deps.clock.now());
@@ -478,8 +483,9 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
       log.writeInputs(system, prompt);
       write(ctx, (tx, emit) => {
         tx.sqlite
-          .prepare('INSERT INTO llm_run (id, node_id, step, backend, status, input_hash, skills_json, session_id, started_at, attempt) VALUES (?,?,?,?,?,?,?,?,?,?)')
-          .run(runId, req.nodeId, step.id, backend.id, 'running', inputHash, skillsRecord, continueWith?.session ?? sessionId, startedAt, attempt);
+          .prepare('INSERT INTO llm_run (id, node_id, step, backend, status, input_hash, skills_json, lessons_json, session_id, started_at, attempt) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+          .run(runId, req.nodeId, step.id, backend.id, 'running', inputHash, skillsRecord, lessonsRecord, continueWith?.session ?? sessionId, startedAt, attempt);
+        if (attempt === 1) for (const l of applied) tx.sqlite.prepare('UPDATE lesson SET applied_count = applied_count + 1, last_applied_at = ? WHERE id = ?').run(startedAt, l.id);
         emit([{ type: 'llm.run.updated', entityId: runId, data: { node_id: req.nodeId, step: step.id, backend: backend.id, status: 'running', error: null, started_at: startedAt, finished_at: null } }]);
       });
 

@@ -54,6 +54,15 @@ describe('filmPreamble', () => {
     expect(filmPreamble(make(false))).toBe('');
   });
 
+  it('adds the lessons block after the guide only when lessons are given', () => {
+    const p = make(true);
+    writeGuide(p, 'GUIDE-MARK', 'llm');
+    const text = filmPreamble(p, { lessons: ['LESSON-A'] });
+    expect(text.indexOf('GUIDE-MARK')).toBeLessThan(text.indexOf('# Lessons for this generation'));
+    expect(text).toContain('- LESSON-A');
+    expect(filmPreamble(p, { lessons: [] })).not.toContain('Lessons for this generation');
+  });
+
   it('carries the guide, film.md, the style block and the instruction', () => {
     const p = make(true);
     writeFilmContext(p, '# Film context\n\nNOTES-MARK\n', 'llm');

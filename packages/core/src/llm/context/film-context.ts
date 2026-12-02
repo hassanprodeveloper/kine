@@ -26,8 +26,10 @@ function readFilmMd(project: OpenProject): string | undefined {
   }
 }
 
-/** guide.md + film.md when present + the style block (the scene override when `sceneId` names a scene) + the instruction. */
-export function filmPreamble(project: OpenProject, opts: { sceneId?: string } = {}): string {
+export const LESSONS_HEADING = '# Lessons for this generation';
+
+/** guide.md + the lessons block (DL-100 (4)) + film.md when present + the style block (the scene override when `sceneId` names a scene) + the instruction. */
+export function filmPreamble(project: OpenProject, opts: { sceneId?: string; lessons?: readonly string[] } = {}): string {
   const sqlite = project.db.sqlite;
   const guide = readGuide(project)?.trim() ?? '';
   const filmMd = readFilmMd(project)?.trim() ?? '';
@@ -37,6 +39,7 @@ export function filmPreamble(project: OpenProject, opts: { sceneId?: string } = 
   const style = styleBlockText(parseStyleBlock(parseJson(proj?.style_json)), parseStyleBlock(parseJson(scene?.style_override_json)));
   const parts = [
     guide === '' ? null : `# Film guide\n\n${guide}`,
+    opts.lessons === undefined || opts.lessons.length === 0 ? null : `${LESSONS_HEADING}\n\n${opts.lessons.map((t) => `- ${t}`).join('\n')}`,
     filmMd === '' ? null : `# Film context\n\n${filmMd}`,
     style === null ? null : style,
   ].filter((p): p is string => p !== null);

@@ -123,4 +123,25 @@ describe('take.revise', () => {
     expect(!other.ok && other.error.code).toBe('invalid_request');
     expect(r.sql.prepare('SELECT COUNT(*) AS n FROM take').get()).toEqual({ n: 2 });
   });
+
+  it('sends only matching approved lessons, records them and counts the use; withLessons false sends none and records []', async () => {
+    const r = await boot();
+    const ins = r.sql.prepare("INSERT INTO lesson (id, text, status, category, scope_kind, scope_id, model_id, card_kind, evidence_count, updated_at) VALUES (?,?,'approved','composition',?,?,?,?,1,1)");
+    ins.run('L-model', 'MODEL-LESSON keep legs at four', 'model', 'seedance-2.5', 'seedance-2.5', 'shot_video');
+    ins.run('L-other-model', 'OTHER-MODEL-LESSON', 'model', 'kling', 'kling', 'shot_video');
+    ins.run('L-look', 'LOOK-LESSON', 'look', 'no-such-look', null, null);
+    await r.call('take.revise', { fromTakeId: T1, issueIds: [I1], withLessons: true });
+    const user = r.backend.calls[0]!.req!.user;
+    expect(user).toContain('# Lessons for this generation');
+    expect(user).toContain('MODEL-LESSON');
+    expect(user).not.toContain('OTHER-MODEL-LESSON');
+    expect(user).not.toContain('LOOK-LESSON');
+    expect(r.sql.prepare('SELECT lessons_json AS l FROM llm_run ORDER BY started_at LIMIT 1').get()).toEqual({ l: '["L-model"]' });
+    expect(r.sql.prepare("SELECT applied_count AS n, last_applied_at AS t FROM lesson WHERE id = 'L-model'").get()).toEqual({ n: 1, t: 5000 });
+    expect(r.sql.prepare("SELECT applied_count AS n FROM lesson WHERE id = 'L-look'").get()).toEqual({ n: 0 });
+    await r.call('take.revise', { fromTakeId: T1, issueIds: [I1], withLessons: false });
+    expect(r.backend.calls[1]!.req!.user).not.toContain('MODEL-LESSON');
+    expect(r.sql.prepare('SELECT lessons_json AS l FROM llm_run ORDER BY rowid DESC LIMIT 1').get()).toEqual({ l: '[]' });
+    expect(r.sql.prepare("SELECT applied_count AS n FROM lesson WHERE id = 'L-model'").get()).toEqual({ n: 1 });
+  });
 });
