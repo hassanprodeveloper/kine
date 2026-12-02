@@ -100,6 +100,7 @@ From `python3 -I scripts/token-report.py --since <slice start>`; baseline in `do
 | S8 Elements, Element panel, canvas chrome, Tidy up (DL-70–75), 2026-12-02 | 11 (T01–T10, close fix T11) | 23.1 M (rows 19.4 M: T01 1.1, T02 0.5, T03 2.1, T04 2.8, T05 3.4, T06 3.8, T07 0.4, T08 0.8, T09 2.5, T10 1.0, T11 1.0; closes 3.7 M over 2 runs; 10.72 API-USD equivalent). T09 lost ~2 h to the Mac sleeping during the native rebuild; rows now run under `caffeinate -ims` | ~1.8 M | First close FAIL (node.place on open, 2 stale specs) → S8-T11 → second close PASS |
 | S9 Owner feedback (DL-76–80), 2026-12-02 | 6 (T01–T06) | 6.7 M (rows 4.7 M, close 2.0 M; 4.05 API-USD equivalent) | ~0.8 M | One close, PASS (240 behavior tests); T01 needed 2 attempts |
 | S10 Claude usage + collapsible panels (DL-81, DL-82), 2026-12-02 | 4 (T01–T03, close fix T04) | 9.6 M (rows 6.2 M, closes 3.5 M; 5.06 API-USD equivalent) | ~1.6 M | First close FAIL (S6 live fixture lacked the usage reading) → S10-T04 → PASS (243 behavior specs) |
+| S11 Running generations menu (DL-83), 2026-12-02 | 2 (T01–T02) | 3.5 M (rows 2.5 M, close 1.0 M; 2.12 API-USD equivalent) | ~1.2 M | One close, PASS (244 behavior specs); optional: studio video glyph, keyframe attempts, shot-row navigation test |
 | S4-T01 | done | kine-builder | kine-reviewer | 91d51de | 1 |
 | S4-T02 | done | kine-builder | kine-reviewer | 4c24479 | 2 |
 | S4-T03 | done | kine-builder | kine-reviewer | e5f63e9 | 1 |
