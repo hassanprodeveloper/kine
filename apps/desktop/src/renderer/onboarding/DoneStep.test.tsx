@@ -23,7 +23,7 @@ vi.mock('react', async (orig) => {
     },
   };
 });
-vi.mock('../store', () => ({ useKine: (sel: (s: unknown) => unknown) => sel({ app: { llm: { installed: true, compatibility: 'ok', auth: 'signed_in' }, settings: { projectsRoot: '/k' } } }) }));
+vi.mock('../store', () => ({ useKine: (sel: (s: unknown) => unknown) => sel({ app: { llm: { installed: true, compatibility: 'ok', auth: 'signed_in' }, settings: {} } }) }));
 
 import { DoneStep, DoneStepView } from './DoneStep';
 
@@ -57,7 +57,7 @@ describe('DoneStep Open Kine', () => {
 
 describe('DoneStepView storage row', () => {
   const view = (drive: { freeBytes: number; totalBytes: number; writable: boolean }) =>
-    renderToStaticMarkup(<DoneStepView claude="ready" providers={[{ id: 'byteplus', name: 'BytePlus', state: 'connected' } as never]} projectsRoot="/f" drive={drive} />);
+    renderToStaticMarkup(<DoneStepView claude="ready" providers={[{ id: 'byteplus', name: 'BytePlus', state: 'connected' } as never]} drive={drive} />);
   it('warns under 50 GB but keeps Open Kine enabled', () => {
     const html = view({ freeBytes: 10_000_000_000, totalBytes: 500_000_000_000, writable: true });
     expect(html).toContain('Less than 50 GB is free here');

@@ -19,7 +19,6 @@ export const SettingsPatchSchema = z.strictObject({
       configDir: z.string().optional(),
     })
     .optional(),
-  projectsRoot: z.string().nullable().optional(),
   defaults: z
     .strictObject({
       imageModel: z.string().nullable().optional(),

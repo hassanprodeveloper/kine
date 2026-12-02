@@ -63,3 +63,11 @@ it('newer-schema app.db opens read-only: reads work, writes are refused', () => 
   expect(s.get('llm.default')).toBe('claude-cli');
   expect(() => s.set('onboarding.completedAt', 1)).toThrow();
 });
+
+it('a stale projectsRoot row parses and is ignored (DL-95)', () => {
+  db.sqlite.prepare("INSERT INTO settings(key, value_json) VALUES ('projectsRoot', '\"/old\"')").run();
+  const s = createSettingsRepo(db);
+  const all = s.all() as Record<string, unknown>;
+  expect('projectsRoot' in all).toBe(false);
+  expect(() => AppSettingsSchema.parse(all)).not.toThrow();
+});

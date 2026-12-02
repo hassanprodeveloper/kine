@@ -57,7 +57,7 @@ describe('settings.update', () => {
   });
 
   it('rejects invalid values', () => {
-    expect(parse({ patch: { projectsRoot: 5 } }).success).toBe(false);
+    expect(parse({ patch: { 'onboarding.completedAt': 'x' } }).success).toBe(false);
     expect(parse({ patch: { defaults: { duration: 'long' } } }).success).toBe(false);
     expect(parse({ patch: { 'llm.default': 'other' } }).success).toBe(false);
     expect(parse({ patch: { 'dev.flags': { a: 'yes' } } }).success).toBe(false);
@@ -69,21 +69,20 @@ describe('settings.update', () => {
   it('applies a patch, deep-merging object settings, and returns the settings', async () => {
     settings.set('defaults', { ...settings.get('defaults'), imageModel: 'img-1', draft: true });
     const p = settingsUpdate.payload.parse({
-      patch: { projectsRoot: '/p', defaults: { videoModel: 'seedance-2.5' }, 'dev.flags': { exampleFlag: true } },
+      patch: { defaults: { videoModel: 'seedance-2.5' }, 'dev.flags': { exampleFlag: true } },
     });
     const out = await settingsUpdate.handle(ctx(), p);
-    expect(settings.get('projectsRoot')).toBe('/p');
     expect(settings.get('defaults')).toMatchObject({ imageModel: 'img-1', draft: true, videoModel: 'seedance-2.5' });
     expect(settings.get('dev.flags')).toEqual({ exampleFlag: true });
-    expect(out.settings.projectsRoot).toBe('/p');
+    expect(out.settings.defaults?.videoModel).toBe('seedance-2.5');
     expect(settingsUpdate.result.safeParse(out).success).toBe(true);
   });
 
   it('emits settings.updated with the new whole values of the changed keys only', async () => {
-    await settingsUpdate.handle(ctx(), settingsUpdate.payload.parse({ patch: { projectsRoot: '/p', defaults: { draft: true } } }));
+    await settingsUpdate.handle(ctx(), settingsUpdate.payload.parse({ patch: { 'ui.outlineCollapsed': true, defaults: { draft: true } } }));
     expect(emitted).toHaveLength(1);
     const changes = (emitted[0]!.data as { changes: Record<string, unknown> }).changes;
-    expect(Object.keys(changes).sort()).toEqual(['defaults', 'projectsRoot']);
+    expect(Object.keys(changes).sort()).toEqual(['defaults', 'ui.outlineCollapsed']);
     expect(changes['defaults']).toMatchObject({ draft: true, imageModel: null });
     expect(eventSchemas['settings.updated']?.safeParse(emitted[0]!.data).success).toBe(true);
   });
@@ -117,8 +116,8 @@ describe('settings.update', () => {
     const s = eventSchemas['settings.updated']!;
     expect(s.safeParse({ changes: { 'llm.status': null } }).success).toBe(false);
     expect(s.safeParse({ changes: { nope: 1 } }).success).toBe(false);
-    expect(s.safeParse({ changes: { projectsRoot: 5 } }).success).toBe(false);
-    expect(s.safeParse({ changes: { projectsRoot: '/p' } }).success).toBe(true);
+    expect(s.safeParse({ changes: { 'onboarding.completedAt': 'x' } }).success).toBe(false);
+    expect(s.safeParse({ changes: { 'onboarding.completedAt': 5 } }).success).toBe(true);
   });
 
   it('an empty patch changes nothing', async () => {

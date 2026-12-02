@@ -8,7 +8,7 @@ export const command = defineCommand({
   stream: 'app',
   handle(ctx, payload) {
     const { engine } = ctx;
-    // DL-95: the fixed films root only; `payload.root` and `settings.projectsRoot` are ignored.
+    // DL-95: the fixed films root only.
     const root = engine.paths.projectsRoot;
     return engine.get('projects').create({ name: payload.name, root });
   },

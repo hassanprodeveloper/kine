@@ -6,7 +6,7 @@ import { Icon } from '../shell/icons';
 import { useKine } from '../store';
 import { NOT_INSTALLED_TITLE, UNSUPPORTED_TITLE } from './CliStep';
 import { connectedCount, NO_PROVIDER_REASON, type SetupProvider } from './ProvidersStep';
-import { Mono, SetupRow } from './SetupRow';
+import { SetupRow } from './SetupRow';
 import { formatBytes, isLowSpace, LOW_SPACE_WARNING, storageReady, type DriveInfo } from './storage-check';
 
 export type ClaudeCheck = 'ready' | 'signed_out' | 'not_installed' | 'outdated';
@@ -48,7 +48,6 @@ export function openBlocker(claude: ClaudeCheck, rows: readonly SetupProvider[],
 export interface DoneStepViewProps {
   claude: ClaudeCheck;
   providers: readonly SetupProvider[];
-  projectsRoot: string | null;
   drive: DriveInfo | null;
   busy?: boolean;
   error?: string | null;
@@ -93,7 +92,7 @@ export function DoneStepView(p: DoneStepViewProps) {
           title="Storage"
           sub={
             <>
-              {p.projectsRoot ? <Mono>{p.projectsRoot}</Mono> : 'Default location'}
+              Default location
               {p.drive !== null ? ` · ${formatBytes(p.drive.freeBytes)} free` : ''}
               {isLowSpace(p.drive) ? <span data-testid="storage-low" role="status">{` · ${LOW_SPACE_WARNING}`}</span> : null}
             </>
@@ -147,7 +146,6 @@ export interface DoneStepProps {
 export function DoneStep({ client, onBack, onAddProvider, onFinished }: DoneStepProps) {
   const c = client ?? getKine();
   const llm = useKine((s) => s.app.llm);
-  const root = useKine((s) => s.app.settings?.projectsRoot ?? null);
   const [providers, setProviders] = useState<SetupProvider[]>([]);
   const [drive, setDrive] = useState<DriveInfo | null>(null);
   const [busy, setBusy] = useState(false);
@@ -184,7 +182,6 @@ export function DoneStep({ client, onBack, onAddProvider, onFinished }: DoneStep
     <DoneStepView
       claude={claudeCheckOf(llm)}
       providers={providers}
-      projectsRoot={root}
       drive={drive}
       busy={busy}
       error={error}

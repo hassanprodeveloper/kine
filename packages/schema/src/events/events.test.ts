@@ -28,7 +28,7 @@ const samples: Record<string, unknown> = {
   "llm.status": { backend: "claude-cli", installed: true, version: "2.1.0", compatibility: "outdated", missingFlags: ["--x"], auth: "signed_in", authMethod: "claude.ai", isDefault: true },
   "llm.usageLimits": { backend: "claude-cli", observedAt: 1, windows: [{ id: "session", usedPercent: 1, resetsAt: 2, status: "allowed" }] },
   "connectivity.changed": { device: "offline", targets: { "api.minimax.io": "unreachable" }, paused: 2 },
-  "settings.updated": { changes: { projectsRoot: "/p" } },
+  "settings.updated": { changes: { defaults: { draft: true } } },
   "provider.status": { provider: "byteplus", state: "paused", reason: "offline" },
   "download.progress": { assetId: "a", bytesDone: 1, bytesTotal: 10 },
   "llm.progress": { runId: "r", phase: "thinking" },

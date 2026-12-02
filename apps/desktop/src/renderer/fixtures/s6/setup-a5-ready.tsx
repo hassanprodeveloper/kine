@@ -9,7 +9,7 @@ const seed = S6_SEEDS['setup-a5-ready'] as { providers: SetupProvider[]; freeSpa
 export default function SetupA5Ready() {
   return (
     <SetupFrame step="done">
-      <DoneStepView claude="ready" providers={seed.providers} projectsRoot={null} drive={seed.freeSpace} />
+      <DoneStepView claude="ready" providers={seed.providers} drive={seed.freeSpace} />
     </SetupFrame>
   );
 }

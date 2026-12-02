@@ -7,8 +7,6 @@ import { defineCommandSchemas } from "./map";
 // they act on the registry, before a project stream exists.
 export const ProjectCreatePayloadSchema = z.strictObject({
   name: z.string().trim().min(1),
-  /** Parent folder for the new project folder; defaults to the configured projects root. */
-  root: z.string().min(1).optional(),
 });
 export const ProjectCreateResultSchema = z.strictObject({
   id: UlidSchema,

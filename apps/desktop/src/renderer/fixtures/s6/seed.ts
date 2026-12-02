@@ -68,7 +68,6 @@ const settings = (completed: boolean): AppSnapshot['settings'] => ({
   'llm.claude-cli': { path: '', model: '', effort: '', inheritUserConfig: false, configDir: '' },
   'llm.status': null,
   'llm.usageLimits': null,
-  projectsRoot: null,
   defaults: { imageModel: null, videoModel: null, aspect: null, resolution: null, duration: null, draft: false },
   'onboarding.completedAt': completed ? T : null,
   'dev.flags': {},

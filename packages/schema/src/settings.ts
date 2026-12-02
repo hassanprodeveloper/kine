@@ -32,7 +32,6 @@ export const AppSettingsSchemas = {
   "llm.status": LlmStatusCacheSchema.default(null),
   /** DL-81: the latest Claude Code usage reading; null until the first one. */
   "llm.usageLimits": LlmUsageLimitsSchema.nullable().default(null),
-  projectsRoot: z.string().nullable().default(null),
   defaults: DefaultsSchema.default(() => DefaultsSchema.parse({})),
   "onboarding.completedAt": z.number().nullable().default(null),
   "dev.flags": z.record(z.string(), z.boolean()).default({}),
