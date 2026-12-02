@@ -654,3 +654,24 @@ Commits read: `88f4083`, `969b9d5` (T08), `20f74e8` (T09). `02:165` already list
 Left: PL-68 (references not sent) stays an owner decision in PLAN. Grep: `grep -n "'revise' \\| 'extend'" docs/spec/README.md` shows none. Not run: a live app check.
 
 Open owner questions: None new.
+
+## S20 Report an issue → targeted revise → compare, accept, restore (S20-T01..S20-T09)
+
+Commits read: `git log` S20-T01..T09 (migration `0009`, `take/report-issue.ts`, `analyze-issue.ts`, `revise.ts`, `select.ts`, `attempt/retry.ts`, `sample-frames.ts`); inputs `tasks/S20.md`, README DL-99.
+
+### Files changed
+- `docs/spec/03-api-contract.md:103`: `take.select` "built in S20" now names its file (`commands/take/select.ts`).
+- `docs/redesign/DOC-SYNC.md`: this section.
+
+### Statements replaced
+`attempt.retry {changes}` "refused until 3.20" is now built (`attempt/retry.ts` calls `reviseTake`); the DL-99 "Cards" column keeps it as the superseded text.
+
+### Statements deliberately left
+- DL-98 (3) "until S20 … folds ticked issues into the instruction": not confirmed against the sheet panel; left, PL-70 covers it.
+- PL-68 (references not sent) unchanged.
+
+### Grep check
+`grep -rn "reviseAfterReject" docs/spec` shows only "replaces" wording. Not run: a live app check.
+
+### Open owner questions
+Should DL-98 (3) drop the "until S20" clause once the sheet panel sends `issueIds` (PL-70)?
