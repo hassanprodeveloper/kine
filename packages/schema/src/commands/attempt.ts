@@ -4,7 +4,7 @@ import { defineCommandSchemas } from "./map";
 
 /**
  * `attempt.retry` (03 §3, 04 §3): `{asIs:true}` makes attempt n+1 on the same take. `{changes}` (a new take with edits) is
- * accepted by the schema but rejected `invalid_request` by the engine until 3.20.
+ * accepted by the schema but rejected `invalid_request` by the engine; changes route to `take.revise` (DL-99, S20).
  */
 export const AttemptRetryPayloadSchema = z.strictObject({
   attemptId: UlidSchema,
