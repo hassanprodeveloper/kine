@@ -526,13 +526,15 @@ Commits read: S15-T01..T06 (`cf60b8f` T06, `d7db1c6` T05, `723ae04` T04, `172602
 
 None.
 
-## S23 Settings page (S23-T01..S23-T03)
+## S23 Settings page (S23-T01..S23-T04)
 
-Commits read: `8414200` (T01), `fc3161c`/`33cd44d` (T02), `dc3a954` (T03); inputs `tasks/S23.md`, README DL-102. DL-102, `13-ui.md:59`, DL-61's narrowing note, PL-47/PL-48 and A-97 were already in place.
+Commits read: `8414200` (T01), `fc3161c`/`33cd44d` (T02), `dc3a954` (T03), `f4d7a26` (T04 close fix); inputs `tasks/S23.md`, README DL-102. DL-102, `13-ui.md:59`, DL-61's narrowing note, PL-47/PL-48 and A-97 were already in place.
 
 ### Files changed by this sync
 
 - `docs/spec/13-ui.md:49`: "no setup UI changes them" now says Settings → Defaults does (DL-102); `settings.update {defaults}` is sent from `settings/SettingsScreen.tsx:141`.
+- `docs/redesign/UNSPECIFIED.md` A-97 (edited by T04): lists three sections, Defaults, Storage, Setup. The Settings subtitle in `SettingsScreen.tsx` now names the defaults too.
+- DL-93 (1) already says the film default is `project.settings_json.defaultVideoModel`; T04 makes `ShotModel.tsx` read the parsed `project.settings.defaultVideoModel`, which matches it. No spec text changed.
 - `docs/redesign/DOC-SYNC.md`: this section.
 
 ### Statements deliberately left
