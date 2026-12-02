@@ -182,6 +182,14 @@ export function createStubPort(seed: LiveSeed): StubPort {
           setTimeout(() => reply({ kind: 'result', id: m.id, ok: true, data: { prompt: 'Fixture sheet prompt written by Claude.' } }), WRITE_PROMPT_DELAY_MS);
           return;
         }
+        // `sheet.inspect` (S19-T07): Claude's inspection, after a delay so the loader shows.
+        if (m.type === 'sheet.inspect') {
+          setTimeout(
+            () => reply({ kind: 'result', id: m.id, ok: true, data: { issues: [{ category: 'character_inconsistency', severity: 'high', note: 'The jacket color differs between views.' }, { category: 'outfit_or_prop_drift', severity: 'low', note: 'The left hand is cropped.' }], suggestions: ['Keep the jacket red in every view.'] } }),
+            WRITE_PROMPT_DELAY_MS,
+          );
+          return;
+        }
         // `film.updateGuide`: an empty guide is refused as the engine does (S18-T06); otherwise the next revision, source `user`.
         if (m.type === 'film.updateGuide') {
           const md = (m.payload as { markdown?: string } | undefined)?.markdown ?? '';

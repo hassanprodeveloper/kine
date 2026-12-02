@@ -1,0 +1,237 @@
+// Inspect and revise a sheet (DL-98 (2), (3); A-106): one `Dialog` on the shared shell. "Inspect" runs `sheet.inspect` (Claude looks at the
+// sheet; `Progress` indeterminate and "Claude is inspecting…" while it runs) and lists the issues as a checklist with the suggestions.
+// The instruction is a `k-input--area`; the extend presets are `k-btn--sm` toggles (a preset sends mode `extend`); the model `k-sel`
+// lists image models that take a reference image. "Revise sheet" sends `sheet.revise`.
+import { useEffect, useState } from 'react';
+import type { CatalogModelsResult, SheetInspectOutput } from '@kine/schema';
+import { getKine } from '../kine';
+import { Badge, Button, Progress, TextArea } from '../ui';
+import { Dialog } from './Dialog';
+import css from './VariantSection.module.css';
+
+export const INSPECTING = 'Claude is inspecting…';
+
+/** The extend presets (ids as `SHEET_EXTEND_PRESETS` in core; the engine expands the id into its text). */
+export const EXTEND_PRESETS = [
+  { id: 'expressions', label: 'Expressions' },
+  { id: 'poses', label: 'Poses' },
+  { id: 'turnaround', label: 'Turnaround' },
+  { id: 'detail', label: 'Detail panel' },
+] as const;
+
+/** Image models that take a reference image and are usable (A-106). */
+export function referenceModels(r: CatalogModelsResult): { id: string; name: string }[] {
+  const usable = new Set(r.availability.filter((a) => a.available).map((a) => a.modelId));
+  return r.models.filter((m) => m.modality === 'image' && m.capabilities.refs.images > 0 && usable.has(m.id)).map((m) => ({ id: m.id, name: m.displayName }));
+}
+
+/** A stable id for inspect issue n: a ULID-shaped string (the issue has no stored id, A-104). */
+export const issueId = (n: number): string => `${'0'.repeat(24)}${String(n).padStart(2, '0')}`;
+
+export interface RevisePayloadInput {
+  lookId: string;
+  fromTakeId: string;
+  instruction: string;
+  preset: string | null;
+  issueIds: string[];
+  modelId: string | null;
+}
+
+/** The `sheet.revise` payload: a preset is an extend, otherwise a revise. */
+export function revisePayload(i: RevisePayloadInput) {
+  return {
+    lookId: i.lookId,
+    fromTakeId: i.fromTakeId,
+    instruction: i.preset ?? i.instruction.trim(),
+    mode: i.preset !== null ? ('extend' as const) : ('revise' as const),
+    ...(i.preset === null && i.issueIds.length > 0 ? { issueIds: i.issueIds } : {}),
+    ...(i.modelId !== null ? { modelId: i.modelId } : {}),
+  };
+}
+
+export interface RevisePanelViewProps {
+  inspecting: boolean;
+  result: SheetInspectOutput | null;
+  inspectError: string | null;
+  ticked: ReadonlySet<number>;
+  instruction: string;
+  preset: string | null;
+  models: { id: string; name: string }[];
+  modelId: string | null;
+  busy: boolean;
+  error: string | null;
+  onInspect(): void;
+  onTick(n: number, on: boolean): void;
+  onInstruction(v: string): void;
+  onPreset(id: string | null): void;
+  onModel(id: string): void;
+  onCancel(): void;
+  onRevise(): void;
+}
+
+export function RevisePanelView(p: RevisePanelViewProps) {
+  const ready = (p.preset !== null || p.instruction.trim() !== '') && !p.busy;
+  return (
+    <>
+      <div className="k-section">
+        <div className="k-overline">Inspect</div>
+        {p.inspecting ? (
+          <div className={css['stack']}>
+            <span>{INSPECTING}</span>
+            <Progress indeterminate label={INSPECTING} />
+          </div>
+        ) : p.result !== null ? (
+          <div className={css['stack']} data-testid="inspect-result">
+            {p.result.issues.length === 0 ? <span className="k-field__help">No issues found.</span> : null}
+            {p.result.issues.map((issue, n) => (
+              <label key={n} className="k-check" data-testid="inspect-issue">
+                <input type="checkbox" checked={p.ticked.has(n)} onChange={(e) => p.onTick(n, e.target.checked)} />
+                <span>{issue.note}</span>
+                <Badge tone={issue.severity === 'high' ? 'danger' : 'neutral'}>{issue.severity}</Badge>
+              </label>
+            ))}
+            {p.result.suggestions.length > 0 ? (
+              <ul className="k-field__help" data-testid="inspect-suggestions">
+                {p.result.suggestions.map((s, n) => (
+                  <li key={n}>{s}</li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : (
+          <Button variant="secondary" onClick={p.onInspect}>
+            Inspect
+          </Button>
+        )}
+        {p.inspectError !== null ? <span className="k-field__help" role="alert">{p.inspectError}</span> : null}
+      </div>
+      <div className="k-section">
+        <div className="k-field">
+          <label className="k-field__label" htmlFor="revise-instruction">
+            What should change?
+          </label>
+          <TextArea id="revise-instruction" rows={4} value={p.instruction} disabled={p.preset !== null || p.busy} onChange={(e) => p.onInstruction(e.target.value)} />
+        </div>
+        <div className="k-overline">Extend</div>
+        <div className={css['actions']} role="group" aria-label="Extend presets">
+          {EXTEND_PRESETS.map((x) => (
+            <button key={x.id} type="button" className="k-btn k-btn--secondary k-btn--sm" aria-pressed={p.preset === x.id} data-preset={x.id} disabled={p.busy} onClick={() => p.onPreset(p.preset === x.id ? null : x.id)}>
+              {x.label}
+            </button>
+          ))}
+        </div>
+        <div className="k-field">
+          <label className="k-field__label" htmlFor="revise-model">
+            Model
+          </label>
+          <select id="revise-model" className="k-sel" value={p.modelId ?? ''} disabled={p.models.length === 0 || p.busy} onChange={(e) => p.onModel(e.target.value)}>
+            {p.models.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+          {p.models.length === 0 ? <span className="k-field__help">No listed image model takes a reference image; the default model is used.</span> : null}
+        </div>
+        {p.error !== null ? (
+          <span className="k-field__help" role="alert">
+            {p.error}
+          </span>
+        ) : null}
+      </div>
+      <div className="k-dialog__actions">
+        <Button variant="secondary" onClick={p.onCancel}>
+          Cancel
+        </Button>
+        <Button variant="primary" disabled={!ready} onClick={p.onRevise}>
+          Revise sheet
+        </Button>
+      </div>
+    </>
+  );
+}
+
+export interface RevisePanelProps {
+  projectId: string;
+  lookId: string;
+  /** The version to inspect and revise from. */
+  fromTakeId: string;
+  variantName: string;
+  /** Start the inspection when the dialog opens ("Inspect" button of the variant). */
+  autoInspect: boolean;
+  onClose(): void;
+}
+
+export function RevisePanel({ projectId, lookId, fromTakeId, variantName, autoInspect, onClose }: RevisePanelProps) {
+  const [inspecting, setInspecting] = useState(false);
+  const [result, setResult] = useState<SheetInspectOutput | null>(null);
+  const [inspectError, setInspectError] = useState<string | null>(null);
+  const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set());
+  const [instruction, setInstruction] = useState('');
+  const [preset, setPreset] = useState<string | null>(null);
+  const [models, setModels] = useState<{ id: string; name: string }[]>([]);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const stream = `project:${projectId}` as const;
+
+  const inspect = (): void => {
+    setInspecting(true);
+    setInspectError(null);
+    getKine()
+      .command('sheet.inspect', { lookId, takeId: fromTakeId }, stream)
+      .then((r) => setResult(r))
+      .catch((e: unknown) => setInspectError(e instanceof Error ? e.message : String(e)))
+      .finally(() => setInspecting(false));
+  };
+
+  useEffect(() => {
+    let live = true;
+    getKine()
+      .query('catalog.models', {}, 'app')
+      .then((r) => {
+        if (live) setModels(referenceModels(r));
+      })
+      .catch(() => undefined);
+    if (autoInspect) inspect();
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const modelId = chosen !== null && models.some((m) => m.id === chosen) ? chosen : (models[0]?.id ?? null);
+  const revise = (): void => {
+    setBusy(true);
+    setError(null);
+    const issueIds = [...ticked].sort((a, b) => a - b).map(issueId);
+    getKine()
+      .command('sheet.revise', revisePayload({ lookId, fromTakeId, instruction, preset, issueIds, modelId }), stream)
+      .then(onClose)
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <Dialog title={`Revise sheet · ${variantName}`} onClose={onClose}>
+      <RevisePanelView
+        inspecting={inspecting}
+        result={result}
+        inspectError={inspectError}
+        ticked={ticked}
+        instruction={instruction}
+        preset={preset}
+        models={models}
+        modelId={modelId}
+        busy={busy}
+        error={error}
+        onInspect={inspect}
+        onTick={(n, on) => setTicked((s) => { const next = new Set(s); if (on) next.add(n); else next.delete(n); return next; })}
+        onInstruction={setInstruction}
+        onPreset={setPreset}
+        onModel={setChosen}
+        onCancel={onClose}
+        onRevise={revise}
+      />
+    </Dialog>
+  );
+}

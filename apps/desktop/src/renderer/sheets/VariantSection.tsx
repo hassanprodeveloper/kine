@@ -12,6 +12,7 @@ import { Badge, Button, Progress } from '../ui';
 import { Dialog } from './Dialog';
 import { GenerateSheetPanel } from './GenerateSheetPanel';
 import { IdentityBadge } from './IdentityBadge';
+import { RevisePanel } from './RevisePanel';
 import { LockDialog, REAL_PERSON_NOTICE, showRegisterToggle } from './LockDialog';
 import { ReplaceSheetDialog, SheetCompare, versionLabel, versionTitle, type SheetVersion } from './SheetCompare';
 import { SheetViewer } from './SheetViewer';
@@ -194,7 +195,7 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
     return { state: c.state, assetId: c.assetId, attemptId: c.attemptId, errorMessage: c.errorMessage };
   }));
   const access = useKine(registrationAvailable);
-  const [dialog, setDialog] = useState<'lock' | 'upload' | 'generate' | 'view' | 'remove' | 'compare' | 'replace' | null>(null);
+  const [dialog, setDialog] = useState<'lock' | 'upload' | 'generate' | 'view' | 'remove' | 'compare' | 'replace' | 'inspect' | 'revise' | null>(null);
   const [picked, setPicked] = useState<SheetVersion | null>(null);
   const takes = useKine((st) => st.entities['takes']);
   const cards = useKine((st) => st.entities['cards']);
@@ -212,6 +213,8 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
   const versions = versionsOf(takes, v.cardId);
   const companion = versionsOf(takes, companionCardId(cards, lookId));
   const lockedVersion = versions.find((x) => x.assetId === v.lockedAssetId) ?? companion.find((x) => x.assetId === v.lockedAssetId) ?? null;
+  // Inspect and Revise work on the locked version, else the newest ready one.
+  const reviseFrom = (lockedVersion ?? versions[versions.length - 1] ?? null)?.id ?? '';
   const pick = (x: SheetVersion): void => {
     setPicked(x);
     setError(null);
@@ -295,6 +298,16 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
             </button>
           )
         ) : null}
+        {pk === 'image' && reviseFrom !== '' ? (
+          <>
+            <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={() => setDialog('inspect')}>
+              Inspect
+            </button>
+            <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={() => setDialog('revise')}>
+              Revise
+            </button>
+          </>
+        ) : null}
         {canRegisterNow ? (
           <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={() => run(() => getKine().command('look.registerIdentity', { lookId }, stream))}>
             Register identity
@@ -338,6 +351,9 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
         />
       ) : null}
       {dialog === 'replace' && picked !== null ? <ReplaceSheetDialog shots={affected} busy={busy} onCancel={() => setDialog(null)} onReplace={() => useVersion(picked, true)} /> : null}
+      {dialog === 'inspect' || dialog === 'revise' ? (
+        <RevisePanel projectId={projectId} lookId={lookId} fromTakeId={reviseFrom} variantName={v.name} autoInspect={dialog === 'inspect'} onClose={() => setDialog(null)} />
+      ) : null}
       {dialog === 'view' ? <SheetViewer title={v.name} src={src} onClose={() => setDialog(null)} /> : null}
       {dialog === 'remove' ? (
         <Dialog title="Remove variant" onClose={() => setDialog(null)}>

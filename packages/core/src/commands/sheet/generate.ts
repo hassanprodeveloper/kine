@@ -113,7 +113,8 @@ export function createSheetTake(
   const { lookId } = payload;
   const look = loadLook(tx.sqlite, lookId, ctx.now);
   const companion = payload.companion === true;
-  if (!companion && look.locked_sheet_asset_id !== null) throw kineError('locked', lockedSheetMessage(lookUse(tx, lookId)), { at: ctx.now });
+  // A revise (parent take) only adds a version; the lock changes through `look.lock` with confirm (DL-98 (4)), so it passes a locked look.
+  if (!companion && payload.parentTakeId === undefined && look.locked_sheet_asset_id !== null) throw kineError('locked', lockedSheetMessage(lookUse(tx, lookId)), { at: ctx.now });
   const cardOf = (kind: string) =>
     tx.sqlite.prepare('SELECT id, node_id, take_count FROM card WHERE look_id = ? AND kind = ? AND deleted_at IS NULL').get(lookId, kind) as
       | { id: string; node_id: string; take_count: number }
