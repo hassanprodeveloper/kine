@@ -105,9 +105,9 @@ Settings shows a setup checklist (CLI, each key, default models) with a pass/fai
 
 ## Canvas flow
 
-Pipeline: **Idea** (optional) → **Script** → **Sheets** + **Scenes** → one **Shots** node per scene → **Film** → **Video editor** (planned). The canonical workflow is [`workflow-requirements.md`](kine-system-design-handoff/design/docs/workflow-requirements.md); this document links to it and does not repeat it.
+Pipeline: **Idea** (optional) → **Script** → **Elements** + **Scenes** → one **Shots** node per scene → **Film** → **Video editor** (planned). The canonical workflow is [`workflow-requirements.md`](kine-system-design-handoff/design/docs/workflow-requirements.md); this document links to it and does not repeat it.
 
-The approved script creates two kinds of node at the same time: the scene list, and sheet nodes for every character, prop and location. Locked sheet variants and voices are attached automatically to every shot, so the creator never copies a reference by hand.
+The approved script creates two kinds of node at the same time: the scene list, and one Elements node with a card for every character, prop and location (DL-70). Locked sheet variants and voices are attached automatically to every shot, so the creator never copies a reference by hand.
 
 ## Node requirements
 
@@ -136,7 +136,7 @@ Each node produces assets, and the user approves them before the next node unloc
 
 ### 3. Sheets: characters, props, locations
 
-- Built at the same time as the scene list: one sheet node per character, prop and location extracted from the script. The user can add, edit or delete sheets.
+- Built at the same time as the scene list: one Elements node with a card per character, prop and location extracted from the script; a card opens the Element panel (DL-71). The node is view only for now: adding or deleting an element by hand is an open item (PL-40).
 - **Character details from the script:** name, role, age range, look and personality, plus a voice description where the script gives one. Missing fields are left empty for the user to fill in.
 - **Character sheet: one image, three views:**
   1. Full body from the front, without the head (the face comes only from view 3)

@@ -302,3 +302,28 @@ None needed. S7 changed no spec or PRD statement. The one wording change in code
 ### Open owner questions
 
 Unchanged from S6: Q22, SK-1, DL-59 provider list and DL-64 pause triggers. S7-T01 also notes that `contrast.mjs` is not wired into `pnpm verify`.
+
+## S8 Elements node, Element panel, canvas chrome, Tidy up (S8-T01..S8-T11)
+
+Commits read: `git log` on this branch from S8-T01 to `50e9942`; inputs `A2-docs.md`, `docs/redesign/tasks/S8.md`. `docs/spec` (13 §2/§4, 02, 03, 04, 11, README DL-70..75, PLAN PL-40..44) was already changed by the spec commits.
+
+### Files changed by this sync
+
+- `docs/PRD.md`: pipeline line, §2 node sentence and §3 first bullet now name the Elements node (DL-70), the Element panel (DL-71) and the view-only limit (PL-40) instead of per-subject sheet nodes.
+- `docs/redesign/DOC-SYNC.md`: this section.
+
+### Statements deliberately left
+
+| Statement | Reason |
+|---|---|
+| `docs/plans/slice-2.md` sheet-node text | Historical Kine plan; DL-70 supersedes it in the spec. |
+| `docs/spec/PLAN.md:199` row 2.03 | Historical slice row. |
+| README DL-70/72/73 and PL-43 | They describe the removal. |
+
+### Grep check (2026-12-02)
+
+`grep -niE "sheet node|Canvas/List|marquee"` over `docs/PRD.md`, `AGENTS.md` and `docs/spec/13-ui.md`: no live statement remains. Spec 13-ui.md:52 matches the DL text. I did not re-read code beyond `ELEMENTS_NODE_POS` in `packages/core/src/domain`.
+
+### Open owner questions
+
+The new UI's look needs the owner's sign-off from live screenshots (S8 rule 2).
