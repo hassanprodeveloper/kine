@@ -232,6 +232,104 @@ describe('shot.update', () => {
   });
 });
 
+describe('shot.update modelId and settings, shot.updateMany (DL-93)', () => {
+  async function shotIn(r: Rig, sceneId: string, durationSec = 4): Promise<string> {
+    return (await r.ok<{ shotId: string }>('shot.create', { sceneId, prompt: 'A', durationSec })).shotId;
+  }
+  async function ready(r: Rig, sceneId: string): Promise<void> {
+    await r.ok('scene.approve', { sceneId });
+    await r.ok('scene.generateVideos', { sceneId });
+  }
+  const modelOf = (r: Rig, id: string) => rows(r, 'SELECT model_id FROM shot WHERE id = ?', id)[0]!['model_id'];
+
+  it('sets, changes and clears modelId, emitting the shot upsert', async () => {
+    const r = await boot();
+    await ready(r, r.scenes[0]!);
+    const shotId = await shotIn(r, r.scenes[0]!);
+    const before = (rows(r, 'SELECT MAX(seq) AS m FROM event')[0]!['m'] as number) ?? 0;
+    await r.ok('shot.update', { shotId, modelId: 'seedance-2.5' });
+    expect(modelOf(r, shotId)).toBe('seedance-2.5');
+    const ev = rows(r, 'SELECT type, entity_id, payload_json FROM event WHERE seq > ?', before);
+    expect(ev.map((e) => [e['type'], e['entity_id']])).toEqual([['shot.upserted', shotId]]);
+    expect(JSON.parse(ev[0]!['payload_json'] as string)).toMatchObject({ model_id: 'seedance-2.5' });
+    await r.ok('shot.update', { shotId, modelId: 'seedance-2.0' });
+    expect(modelOf(r, shotId)).toBe('seedance-2.0');
+    await r.ok('shot.update', { shotId, modelId: null });
+    expect(modelOf(r, shotId)).toBeNull();
+  });
+
+  it('refuses an unknown id and an image model', async () => {
+    const r = await boot();
+    await ready(r, r.scenes[0]!);
+    const shotId = await shotIn(r, r.scenes[0]!);
+    expect(await err(r, 'shot.update', { shotId, modelId: 'nope-1' })).toBe('invalid_request');
+    expect(await err(r, 'shot.update', { shotId, modelId: 'seedream-5.5' })).toBe('invalid_request');
+    expect(modelOf(r, shotId)).toBeNull();
+  });
+
+  it('re-runs the duration check against the new model', async () => {
+    const r = await boot();
+    await ready(r, r.scenes[0]!);
+    const shotId = await shotIn(r, r.scenes[0]!);
+    expect(await err(r, 'shot.update', { shotId, modelId: 'minimax-h3-max' })).toBe('preflight_failed');
+    expect(modelOf(r, shotId)).toBeNull();
+    await r.ok('shot.update', { shotId, modelId: 'seedance-2.5' });
+    await r.ok('shot.update', { shotId, durationSec: 20 });
+    expect(await err(r, 'shot.update', { shotId, modelId: 'seedance-2.0' })).toBe('preflight_failed');
+    expect(modelOf(r, shotId)).toBe('seedance-2.5');
+  });
+
+  it('refuses a bad settings key or value naming the key; a valid resolution is stored, merged and sent by card.generate', async () => {
+    const r = await boot();
+    await ready(r, r.scenes[0]!);
+    const shotId = await shotIn(r, r.scenes[0]!);
+    await r.ok('shot.update', { shotId, modelId: 'seedance-2.0' });
+    const bad = await r.call('shot.update', { shotId, settings: { bogus: 1 } });
+    expect(bad).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
+    expect(JSON.stringify(bad)).toContain('bogus');
+    const badVal = await r.call('shot.update', { shotId, settings: { resolution: '9999p' } });
+    expect(badVal).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
+    expect(JSON.stringify(badVal)).toContain('resolution');
+    expect(rows(r, 'SELECT settings_json FROM shot WHERE id = ?', shotId)[0]).toEqual({ settings_json: '{}' });
+    await r.ok('shot.update', { shotId, settings: { resolution: '1080p' } });
+    expect(JSON.parse(rows(r, 'SELECT settings_json FROM shot WHERE id = ?', shotId)[0]!['settings_json'] as string)).toEqual({ resolution: '1080p' });
+    const cardId = rows(r, 'SELECT id FROM card WHERE shot_id = ?', shotId)[0]!['id'] as string;
+    await r.ok('card.generate', { cardId });
+    const take = rows(r, 'SELECT model_id, request_json FROM take')[0]!;
+    expect(take.model_id).toBe('seedance-2.0');
+    expect(JSON.parse(take.request_json as string)).toMatchObject({ modelId: 'seedance-2.0', settings: { resolution: '1080p' } });
+  });
+
+  it('shot.updateMany sets every shot of the scene and leaves other scenes alone', async () => {
+    const r = await boot();
+    const [a, b] = r.scenes as [string, string];
+    await ready(r, a);
+    await ready(r, b);
+    const s1 = await shotIn(r, a);
+    const s2 = await shotIn(r, a, 6);
+    const other = await shotIn(r, b);
+    const before = (rows(r, 'SELECT MAX(seq) AS m FROM event')[0]!['m'] as number) ?? 0;
+    const out = await r.ok<{ shotIds: string[] }>('shot.updateMany', { sceneId: a, modelId: 'seedance-2.0' });
+    expect(out.shotIds).toEqual([s1, s2]);
+    expect([modelOf(r, s1), modelOf(r, s2), modelOf(r, other)]).toEqual(['seedance-2.0', 'seedance-2.0', null]);
+    expect(rows(r, 'SELECT type, entity_id FROM event WHERE seq > ? ORDER BY seq', before).map((e) => [e['type'], e['entity_id']])).toEqual([['shot.upserted', s1], ['shot.upserted', s2]]);
+  });
+
+  it('shot.updateMany is all-or-nothing and names the first shot that does not fit', async () => {
+    const r = await boot();
+    const a = r.scenes[0]!;
+    await ready(r, a);
+    const s1 = await shotIn(r, a, 6);
+    const s2 = await shotIn(r, a, 4);
+    const res = await r.call('shot.updateMany', { sceneId: a, modelId: 'minimax-h3-max' });
+    expect(res).toMatchObject({ ok: false, error: { code: 'preflight_failed' } });
+    expect(JSON.stringify(res)).toContain('SH02');
+    expect([modelOf(r, s1), modelOf(r, s2)]).toEqual([null, null]);
+    expect(await err(r, 'shot.updateMany', { sceneId: a, modelId: 'seedream-5.5' })).toBe('invalid_request');
+    expect(await err(r, 'shot.updateMany', { sceneId: ulid(), modelId: 'seedance-2.0' })).toBe('invalid_request');
+  });
+});
+
 describe('scene queries (S2-T04e, W22)', () => {
   it('has no sub-canvas scene query in the engine registry or the query map: only scene.detail (S2-T08) and scene.edits (S4-T06) remain', () => {
     expect([...discoverQueries().keys()].filter((t) => t.startsWith('scene.')).sort()).toEqual(['scene.detail', 'scene.edits']);
