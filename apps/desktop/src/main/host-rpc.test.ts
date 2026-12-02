@@ -82,6 +82,16 @@ describe('HostRpcServer (engine -> main)', () => {
     expect(t.deps.shell.openExternal).toHaveBeenCalledTimes(1);
   });
 
+  it('shell.revealPath shows an absolute folder in the file manager (DL-95 (6))', async () => {
+    const t = setup();
+    await t.send({ kind: 'rpc', id: 'a', method: 'shell.revealPath', params: { path: 'relative' } });
+    expect(t.sent[0]).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
+    expect(t.deps.shell.showItemInFolder).not.toHaveBeenCalled();
+    await t.send({ kind: 'rpc', id: 'b', method: 'shell.revealPath', params: { path: '/data/Kine' } });
+    expect(t.sent[1]).toMatchObject({ ok: true, data: null });
+    expect(t.deps.shell.showItemInFolder).toHaveBeenCalledWith('/data/Kine');
+  });
+
   it('rejects paths containing a .. segment', async () => {
     const t = setup();
     await t.send({ kind: 'rpc', id: 'a', method: 'shell.trashItem', params: { absPath: '/abs/../etc/x' } });

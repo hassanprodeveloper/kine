@@ -52,6 +52,13 @@ export const OnboardingCompleteResultSchema = z.strictObject({ completedAt: z.nu
 export const AppPickDirectoryPayloadSchema = z.strictObject({});
 export const AppPickDirectoryResultSchema = z.strictObject({ path: z.string().min(1).nullable() });
 
+/**
+ * `app.revealDataFolder` (DL-95 (6)): shows the app data folder (`paths.userData`) in the OS file manager through the
+ * host RPC `shell.revealPath`. The renderer sends no path.
+ */
+export const AppRevealDataFolderPayloadSchema = z.strictObject({});
+export const AppRevealDataFolderResultSchema = z.strictObject({});
+
 declare module "./map" {
   interface CommandMap {
     "settings.update": {
@@ -66,6 +73,10 @@ declare module "./map" {
       payload: z.input<typeof AppPickDirectoryPayloadSchema>;
       result: z.output<typeof AppPickDirectoryResultSchema>;
     };
+    "app.revealDataFolder": {
+      payload: z.input<typeof AppRevealDataFolderPayloadSchema>;
+      result: z.output<typeof AppRevealDataFolderResultSchema>;
+    };
   }
 }
 
@@ -73,4 +84,5 @@ defineCommandSchemas({
   "settings.update": { payload: SettingsUpdatePayloadSchema, result: SettingsUpdateResultSchema },
   "onboarding.complete": { payload: OnboardingCompletePayloadSchema, result: OnboardingCompleteResultSchema },
   "app.pickDirectory": { payload: AppPickDirectoryPayloadSchema, result: AppPickDirectoryResultSchema },
+  "app.revealDataFolder": { payload: AppRevealDataFolderPayloadSchema, result: AppRevealDataFolderResultSchema },
 });

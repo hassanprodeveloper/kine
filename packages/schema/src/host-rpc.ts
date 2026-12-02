@@ -44,6 +44,11 @@ export const mainRpcMethods = {
     params: z.strictObject({ absPath: AbsPathSchema }),
     result: z.null(),
   },
+  // DL-95 (6): show a folder in the OS file manager (`shell.showItemInFolder`).
+  "shell.revealPath": {
+    params: z.strictObject({ path: AbsPathSchema }),
+    result: z.null(),
+  },
   "dialog.openDirectory": {
     params: z.strictObject({}),
     result: z.strictObject({ path: z.string().min(1).nullable() }),

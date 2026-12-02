@@ -85,6 +85,11 @@ export function createMainHandlers(deps: HostRpcDeps): MainHandlers {
       deps.shell.showItemInFolder(absPath);
       return null;
     },
+    'shell.revealPath': async ({ path: p }) => {
+      requireAbsolute(p);
+      deps.shell.showItemInFolder(p);
+      return null;
+    },
     'shell.openExternal': async ({ url }) => {
       const opened = await openExternalChecked(url, {
         openExternal: (u) => deps.shell.openExternal(u),

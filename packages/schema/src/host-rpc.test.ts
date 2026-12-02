@@ -30,6 +30,7 @@ describe("host rpc schemas", () => {
       "secrets.decrypt",
       "secrets.encrypt",
       "shell.openExternal",
+      "shell.revealPath",
       "shell.showItemInFolder",
       "shell.trashItem",
     ]);

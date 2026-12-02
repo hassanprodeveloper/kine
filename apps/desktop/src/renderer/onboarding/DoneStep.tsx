@@ -53,6 +53,7 @@ export interface DoneStepViewProps {
   error?: string | null;
   onBack?(): void;
   onAddProvider?(): void;
+  onRevealDataFolder?(): void;
   onOpen?(): void;
 }
 
@@ -90,6 +91,11 @@ export function DoneStepView(p: DoneStepViewProps) {
           passWord="Ready"
           statusIcon={unwritable ? 'alert' : 'folder'}
           title="Storage"
+          more={
+            <button type="button" className="k-btn k-btn--secondary k-btn--sm" data-action="reveal-data-folder" onClick={p.onRevealDataFolder}>
+              Reveal data folder
+            </button>
+          }
           sub={
             <>
               Default location
@@ -178,6 +184,11 @@ export function DoneStep({ client, onBack, onAddProvider, onFinished }: DoneStep
     }
   };
 
+  const reveal = (): void => {
+    setError(null);
+    c.command('app.revealDataFolder', {}).catch((e: unknown) => setError(messageOf(e)));
+  };
+
   return (
     <DoneStepView
       claude={claudeCheckOf(llm)}
@@ -187,6 +198,7 @@ export function DoneStep({ client, onBack, onAddProvider, onFinished }: DoneStep
       error={error}
       {...(onBack ? { onBack } : {})}
       {...(onAddProvider ? { onAddProvider } : {})}
+      onRevealDataFolder={reveal}
       onOpen={() => void open()}
     />
   );
