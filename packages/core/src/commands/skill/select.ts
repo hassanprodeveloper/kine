@@ -29,7 +29,7 @@ export const command = defineCommand({
       return { names: unique };
     }
     const open = ctx.engine.get('projects').current(projectId);
-    if (open === undefined || targetId === undefined) throw kineError('invalid_request', 'project is not open or targetId is missing', { at: ctx.now });
+    if (open === undefined || targetId === undefined) throw kineError('invalid_request', 'No film is open or targetId is missing', { at: ctx.now });
     open.tx((tx) => writeProjectSelection(tx, targetId, stepId, unique));
     return { names: unique };
   },

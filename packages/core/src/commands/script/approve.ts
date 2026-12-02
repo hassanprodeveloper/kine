@@ -22,7 +22,7 @@ export const command = defineCommand({
       const row = tx.sqlite.prepare('SELECT version, approved_at FROM script_version WHERE id = ?').get(versionId) as { version: number; approved_at: number | null } | undefined;
       if (row === undefined) throw kineError('invalid_request', `unknown script version ${versionId}`, { at: ctx.now });
       const script = tx.sqlite.prepare("SELECT id FROM node WHERE idem_key = 'script'").get() as { id: string } | undefined;
-      if (script === undefined) throw kineError('invalid_request', 'the project has no script node', { at: ctx.now });
+      if (script === undefined) throw kineError('invalid_request', 'the film has no script node', { at: ctx.now });
 
       // A repeat for the locked version changes and announces nothing; it only makes sure the scenes node exists.
       const first = locked === null && row.approved_at === null;

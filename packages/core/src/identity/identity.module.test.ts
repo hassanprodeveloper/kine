@@ -99,7 +99,7 @@ describe('identity module', () => {
     await flush();
     expect(calls).toEqual(['CreateAssetGroup', 'CreateAsset']);
     expect(open.db.sqlite.prepare('SELECT status, external_id FROM identity').get()).toEqual({ status: 'processing', external_id: 'a1' });
-    expect(() => svc.start('missing', lookId)).toThrow(/not open/);
+    expect(() => svc.start('missing', lookId)).toThrow(/No film is open/);
   });
 
   it('stats count poll errors with URLs scrubbed from the last error', async () => {

@@ -53,7 +53,7 @@ describe('scene.detail', () => {
   });
 
   it('refuses when no project is open and for an unknown scene', () => {
-    expect(() => run('s1', null)).toThrow(/project is not open/);
+    expect(() => run('s1', null)).toThrow(/No film is open/);
     expect(() => run('nope')).toThrow(/unknown scene/);
   });
 

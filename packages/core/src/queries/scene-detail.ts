@@ -43,7 +43,7 @@ export const query = defineQuery({
   stream: 'project',
   handle(ctx, { sceneId }): SceneDetailResult {
     const open = ctx.projectId === undefined ? undefined : ctx.engine.get('projects').current(ctx.projectId);
-    if (open === undefined) throw kineError('invalid_request', 'project is not open', { at: ctx.now });
+    if (open === undefined) throw kineError('invalid_request', 'No film is open', { at: ctx.now });
     const db = open.db.sqlite;
     const scene = db.prepare('SELECT * FROM scene WHERE id = ?').get(sceneId) as SceneRow | undefined;
     if (scene === undefined) throw kineError('invalid_request', `unknown scene ${sceneId}`, { at: ctx.now });

@@ -142,8 +142,8 @@ describe('acquireLock', () => {
   it('does not treat IO errors as "no lock": ENOENT is null, anything else is a locked error', () => {
     // a directory where the lock file should be -> EISDIR on read
     mkdirSync(join(root, '.kine', 'lock'), { recursive: true });
-    expect(lockedError(() => acquireLock(root, env()))).toMatch(/Cannot read the project lock/);
-    expect(() => readLock(root)).toThrow(/Cannot read the project lock/);
+    expect(lockedError(() => acquireLock(root, env()))).toMatch(/Cannot read the film lock/);
+    expect(() => readLock(root)).toThrow(/Cannot read the film lock/);
   });
 
   it('missing lock file reads as null', () => {

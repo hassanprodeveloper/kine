@@ -15,7 +15,7 @@ export const command = defineCommand({
   stream: 'project',
   handle(ctx, payload) {
     const project = ctx.projectId === undefined ? undefined : ctx.engine.get('projects').current(ctx.projectId);
-    if (project === undefined) throw kineError('invalid_request', 'project is not open', { at: ctx.now });
+    if (project === undefined) throw kineError('invalid_request', 'No film is open', { at: ctx.now });
     return project.tx((tx) => {
       const node = tx.sqlite.prepare("SELECT id FROM node WHERE id = ? AND type = 'shots'").get(payload.shotsNodeId);
       if (node === undefined) throw kineError('invalid_request', `unknown Shots node ${payload.shotsNodeId}`, { at: ctx.now });

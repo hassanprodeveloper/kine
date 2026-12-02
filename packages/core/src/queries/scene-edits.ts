@@ -12,7 +12,7 @@ export const query = defineQuery({
   stream: 'project',
   handle(ctx, { sceneId }): SceneEditsResult {
     const open = ctx.projectId === undefined ? undefined : ctx.engine.get('projects').current(ctx.projectId);
-    if (open === undefined) throw kineError('invalid_request', 'project is not open', { at: ctx.now });
+    if (open === undefined) throw kineError('invalid_request', 'No film is open', { at: ctx.now });
     const prefix = `scene_edit:${sceneId}:`;
     const rows = open.db.sqlite.prepare('SELECT key, value_json AS v FROM kv WHERE substr(key, 1, ?) = ? ORDER BY key').all(prefix.length, prefix) as { key: string; v: string }[];
     return {

@@ -71,7 +71,7 @@ export function readLock(root: string): LockInfo | null {
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
     // EACCES/EBUSY/EIO…: we cannot tell whether another instance holds the project, so do not open it.
-    throw kineError('locked', `Cannot read the project lock: ${(e as Error).message}`, { scope: 'app' });
+    throw kineError('locked', `Cannot read the film lock: ${(e as Error).message}`, { scope: 'app' });
   }
   try {
     const r = LockInfoSchema.safeParse(JSON.parse(text));

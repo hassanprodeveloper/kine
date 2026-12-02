@@ -179,7 +179,7 @@ export async function saveB64ToAsset(ctx: SaveB64Context, input: SaveB64Input): 
     fsyncDir(dirname(finalAbs));
   } catch (e) {
     if (e instanceof KineErrorException) throw e;
-    if ((e as { code?: string }).code === 'ENOSPC') return fail('disk_full', 'No space left on the project drive');
+    if ((e as { code?: string }).code === 'ENOSPC') return fail('disk_full', 'No space left on the film drive');
     return fail('download_failed', 'Saving the image failed');
   }
 

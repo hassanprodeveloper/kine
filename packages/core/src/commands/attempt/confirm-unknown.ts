@@ -30,7 +30,7 @@ export const command = defineCommand({
     const bad = (msg: string) => kineError('invalid_request', msg, { at: ctx.now });
     const { engine } = ctx;
     const project = ctx.projectId === undefined ? undefined : engine.get('projects').current(ctx.projectId);
-    if (project === undefined) throw bad('project is not open');
+    if (project === undefined) throw bad('No film is open');
     const emitCtx = { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id };
     const load = (): Row => {
       const row = project.db.sqlite

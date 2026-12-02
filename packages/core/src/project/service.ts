@@ -133,18 +133,18 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
 
   function create({ name, root }: { name: string; root: string }): CreatedProject {
     const cleanName = name.trim();
-    if (cleanName === '') throw kineError('invalid_request', 'project name is empty', { at: clock.now() });
+    if (cleanName === '') throw kineError('invalid_request', 'film name is empty', { at: clock.now() });
     mkdirSync(root, { recursive: true });
     const parent = resolve(root);
 
     const warnings: string[] = [];
     const fitted = fitSlugToRoot(parent, slugify(cleanName));
     if (fitted.slug === '') {
-      throw kineError('invalid_request', 'The projects folder path is too long to create a project in it', {
+      throw kineError('invalid_request', 'The films folder path is too long to create a film in it', {
         at: clock.now(),
       });
     }
-    if (fitted.shortened) warnings.push('The projects folder path is long, so the project folder name was shortened');
+    if (fitted.shortened) warnings.push('The films folder path is long, so the film folder name was shortened');
     const slug = uniqueSlug(fitted.slug, readdirSync(parent), Math.min(MAX_SLUG, slugRoom(parent)));
     const dir = join(parent, slug);
     const id = newId();
@@ -187,11 +187,11 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
     if (existing !== undefined) return existing.open;
 
     const row = registry(id);
-    if (row === undefined) throw kineError('invalid_request', `unknown project ${id}`, { at: clock.now() });
+    if (row === undefined) throw kineError('invalid_request', `unknown film ${id}`, { at: clock.now() });
     const root = (deps.resolvePath ?? ((p: string) => p))(row.absPath);
     if (!existsSync(join(root, PROJECT_DB_FILE))) {
       appDb.orm.update(projectsTable).set({ missing: true }).where(eq(projectsTable.id, id)).run();
-      throw kineError('invalid_request', 'The project folder is missing', { at: clock.now() });
+      throw kineError('invalid_request', 'The film folder is missing', { at: clock.now() });
     }
 
     const lock = acquireLock(root, lockEnv, { takeOver: opts.takeOver });

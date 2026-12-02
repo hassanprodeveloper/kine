@@ -78,7 +78,7 @@ export const query = defineQuery({
   stream: 'project',
   handle(ctx, { takeId }): TakeDetailResult {
     const open = ctx.projectId === undefined ? undefined : ctx.engine.get('projects').current(ctx.projectId);
-    if (open === undefined) throw kineError('invalid_request', 'project is not open', { at: ctx.now });
+    if (open === undefined) throw kineError('invalid_request', 'No film is open', { at: ctx.now });
     const db = open.db.sqlite;
     const roots = [open.root];
     const take = db.prepare('SELECT * FROM take WHERE id = ? AND deleted_at IS NULL').get(takeId) as TakeRow | undefined;

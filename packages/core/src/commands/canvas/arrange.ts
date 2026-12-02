@@ -11,8 +11,8 @@ export const command = defineCommand({
   stream: 'project',
   handle(ctx, { nodes, edges }) {
     const open = ctx.projectId === undefined ? undefined : ctx.engine.get('projects').current(ctx.projectId);
-    if (open === undefined) throw kineError('invalid_request', 'project is not open', { at: ctx.now });
-    if (open.readOnly) throw kineError('locked', 'project is read-only', { at: ctx.now });
+    if (open === undefined) throw kineError('invalid_request', 'No film is open', { at: ctx.now });
+    if (open.readOnly) throw kineError('locked', 'This film is read-only', { at: ctx.now });
     let moved = 0;
     open.tx((tx) => {
       const rows = tx.sqlite

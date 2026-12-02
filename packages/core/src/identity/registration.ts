@@ -349,7 +349,7 @@ export function createIdentityRegistration(deps: RegistrationDeps): IdentityRegi
 
   return {
     startIdentityRegistration(project, lookId) {
-      if (project.readOnly) throw kineError('locked', 'project is read-only', { at: deps.now() });
+      if (project.readOnly) throw kineError('locked', 'This film is read-only', { at: deps.now() });
       const s = stateOf(project);
       const look = project.db.sqlite
         .prepare('SELECT l.locked_sheet_asset_id AS locked, s.kind AS kind FROM look l JOIN subject s ON s.id = l.subject_id WHERE l.id = ? AND s.deleted_at IS NULL')

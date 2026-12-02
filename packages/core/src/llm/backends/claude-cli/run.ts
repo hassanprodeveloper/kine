@@ -63,7 +63,7 @@ export async function runClaude(d: RunDeps, req: LlmRequest, ctx: LlmRunCtx, mod
 
   // A missing project folder would surface as a spawn ENOENT, which reads as "claude not installed".
   if (statSync(req.workingDir, { throwIfNoEntry: false })?.isDirectory() !== true) {
-    throw kineError('llm_failed', `Project folder not found: ${req.workingDir}`, { scope: 'llm', at: d.now() });
+    throw kineError('llm_failed', `Film folder not found: ${req.workingDir}`, { scope: 'llm', at: d.now() });
   }
   const settings = d.settings();
   const dir = mkdtempSync(join(d.tempDir, 'kine-claude-'));

@@ -11,7 +11,7 @@ export const command = defineCommand({
   result: MediaRevealResultSchema,
   stream: 'project',
   async handle(ctx, { assetId }) {
-    if (ctx.projectId === undefined) throw kineError('invalid_request', 'project is not open', { at: ctx.now });
+    if (ctx.projectId === undefined) throw kineError('invalid_request', 'No film is open', { at: ctx.now });
     // `permission_denied` (outside the root) propagates; null = unknown / not ready / not available.
     const file = ctx.engine.get('mediaResolver').resolve(ctx.projectId, assetId, 'original');
     if (file === null) throw kineError('invalid_request', `unknown or unavailable asset ${assetId}`, { at: ctx.now });

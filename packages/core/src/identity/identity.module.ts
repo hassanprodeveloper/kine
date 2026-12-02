@@ -44,7 +44,7 @@ export const identityModule = defineModule({
     ctx.provide('identityRegistration', {
       start(projectId, lookId) {
         const open = projects.current(projectId);
-        if (open === undefined) throw kineError('invalid_request', 'project is not open', { at: ctx.now() });
+        if (open === undefined) throw kineError('invalid_request', 'No film is open', { at: ctx.now() });
         return registration.startIdentityRegistration(open, lookId);
       },
       noteError(where, e) {

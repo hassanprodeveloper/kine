@@ -17,9 +17,9 @@ export const command = defineCommand({
     const { engine } = ctx;
     const { orm } = engine.get('appDb');
     const row = orm.select().from(projects).where(eq(projects.id, payload.id)).get();
-    if (row === undefined) throw kineError('invalid_request', `unknown project ${payload.id}`, { at: ctx.now });
+    if (row === undefined) throw kineError('invalid_request', `unknown film ${payload.id}`, { at: ctx.now });
     if (engine.get('projects').current(payload.id) !== undefined) {
-      throw kineError('locked', 'Close the project before moving it to the trash', { at: ctx.now });
+      throw kineError('locked', 'Close the film before moving it to the trash', { at: ctx.now });
     }
     // 04 §7 / 10 §9: a live lock held by another process or host blocks the trash; a stale or missing one does not.
     const decision = decideLock(existsSync(row.absPath) ? readLock(row.absPath) : null, {

@@ -13,8 +13,8 @@ export type ScriptSource = 'pasted' | 'edited';
 /** The open, writable, not-yet-approved project, or the error the 04 §7 table prescribes. */
 export function openUnlockedProject(ctx: HandlerCtx): OpenProject {
   const open = ctx.projectId === undefined ? undefined : ctx.engine.get('projects').current(ctx.projectId);
-  if (open === undefined) throw kineError('invalid_request', 'project is not open', { at: ctx.now });
-  if (open.readOnly) throw kineError('locked', 'project is read-only', { at: ctx.now });
+  if (open === undefined) throw kineError('invalid_request', 'No film is open', { at: ctx.now });
+  if (open.readOnly) throw kineError('locked', 'This film is read-only', { at: ctx.now });
   return open;
 }
 

@@ -16,7 +16,7 @@ export const command = defineCommand({
   handle(ctx, payload) {
     const bad = (msg: string) => kineError('invalid_request', msg, { at: ctx.now });
     const project = ctx.projectId === undefined ? undefined : ctx.engine.get('projects').current(ctx.projectId);
-    if (project === undefined) throw bad('project is not open');
+    if (project === undefined) throw bad('No film is open');
     if (payload.changes !== undefined) throw bad('Retry with changes is not available yet; use Retry as is');
     if (payload.asIs !== true) throw bad('attempt.retry needs asIs: true');
 

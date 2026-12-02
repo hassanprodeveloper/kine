@@ -269,7 +269,7 @@ export async function downloadAsset(ctx: DownloadContext, input: DownloadInput):
       if (ctx.signal?.aborted) throw e; // crash/close: keep .part and the `downloading` rows for resume
       if (e instanceof KineErrorException) throw e;
       if (e instanceof FatalFailure) markFailed(downloadFailed(e.message, ctx.now(), false));
-      if ((e as { code?: string }).code === 'ENOSPC') throw kineError('disk_full', 'No space left on the project drive', { at: ctx.now(), scope: 'app' });
+      if ((e as { code?: string }).code === 'ENOSPC') throw kineError('disk_full', 'No space left on the film drive', { at: ctx.now(), scope: 'app' });
       failures++;
       const err = downloadFailed(e instanceof RetryableFailure ? e.message : 'Download failed', ctx.now());
       if (failures > maxRetries) markFailed(err);

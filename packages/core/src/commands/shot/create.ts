@@ -56,7 +56,7 @@ export function durationProblem(manifest: ModelManifest, durationSec: number): s
 /** Checks `durationSec` against the manifest `resolveVideoModel` picks for the shot (DL-93; Q-1-116). */
 export function checkDuration(ctx: HandlerCtx, shotModelId: string | null, durationSec: number): void {
   const open = ctx.projectId === undefined ? undefined : ctx.engine.get('projects').current(ctx.projectId);
-  if (open === undefined) throw kineError('invalid_request', 'project is not open', { at: ctx.now });
+  if (open === undefined) throw kineError('invalid_request', 'No film is open', { at: ctx.now });
   const manifest = resolveVideoModelFor(ctx.engine, open.db.sqlite, shotModelId);
   const problem = durationProblem(manifest, durationSec);
   if (problem !== null) throw kineError('preflight_failed', problem, { at: ctx.now });

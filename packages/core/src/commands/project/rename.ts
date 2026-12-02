@@ -19,7 +19,7 @@ export const command = defineCommand({
     const { engine } = ctx;
     const { orm } = engine.get('appDb');
     const row = orm.select().from(projects).where(eq(projects.id, payload.id)).get();
-    if (row === undefined) throw kineError('invalid_request', `unknown project ${payload.id}`, { at: ctx.now });
+    if (row === undefined) throw kineError('invalid_request', `unknown film ${payload.id}`, { at: ctx.now });
     const name = payload.name.trim();
     const service = engine.get('projects');
     const open = service.current(payload.id);

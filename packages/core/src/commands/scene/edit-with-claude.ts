@@ -110,7 +110,7 @@ export const command = defineCommand({
     assertEditable(sqlite, sceneId, ctx.now);
     if (!ctx.engine.has('llmRunner')) throw kineError('internal', 'the LLM runner is not available', { at: ctx.now });
     const node = sqlite.prepare("SELECT id FROM node WHERE type = 'scenes' ORDER BY created_at, id LIMIT 1").get() as { id: string } | undefined;
-    if (node === undefined) throw kineError('invalid_request', 'the project has no scenes node', { at: ctx.now });
+    if (node === undefined) throw kineError('invalid_request', 'the film has no scenes node', { at: ctx.now });
     const input = buildInput(sqlite, sceneId, node.id, request);
     const result = await ctx.engine.get('llmRunner').runStep(
       { project: open, ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id },

@@ -14,7 +14,7 @@ export const query = defineQuery({
       return { names: [...ctx.engine.get('settings').get('skills.selection.studio.refinePrompt')] };
     }
     const open = ctx.engine.get('projects').current(projectId);
-    if (open === undefined || targetId === undefined) throw kineError('invalid_request', 'project is not open or targetId is missing', { at: ctx.now });
+    if (open === undefined || targetId === undefined) throw kineError('invalid_request', 'No film is open or targetId is missing', { at: ctx.now });
     return { names: readProjectSelection(open.db, targetId, stepId) };
   },
 });

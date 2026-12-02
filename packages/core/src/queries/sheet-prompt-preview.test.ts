@@ -61,6 +61,6 @@ describe('sheet.promptPreview', () => {
     expect(() => query.handle(ctx(), { lookId: LOOK })).toThrow(/no image model/);
     setSettings({ defaultImageModel: 'seedance-2.5' });
     expect(() => query.handle(ctx(), { lookId: LOOK })).toThrow(/not an image model/);
-    expect(() => query.handle(ctx({ projectId: 'x' }), { lookId: LOOK })).toThrow(/not open/);
+    expect(() => query.handle(ctx({ projectId: 'x' }), { lookId: LOOK })).toThrow(/No film is open/);
   });
 });

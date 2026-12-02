@@ -42,7 +42,7 @@ describe('scene.edits', () => {
     expect(querySchemas['scene.edits']).toBeDefined();
   });
   it('refuses when no project is open', () => {
-    expect(() => run('s1', null)).toThrow(/project is not open/);
+    expect(() => run('s1', null)).toThrow(/No film is open/);
   });
   it('lists only this scene\'s exchanges, oldest first, with the undone flag', () => {
     put('s1', 'e2', { changed: ['slugline', 'location'], undoneAt: 9 });

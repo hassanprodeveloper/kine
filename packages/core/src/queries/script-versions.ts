@@ -15,7 +15,7 @@ export const query = defineQuery({
   stream: 'project',
   handle(ctx, { versionId }) {
     const open = ctx.projectId === undefined ? undefined : ctx.engine.get('projects').current(ctx.projectId);
-    if (open === undefined) throw kineError('invalid_request', 'project is not open', { at: ctx.now });
+    if (open === undefined) throw kineError('invalid_request', 'No film is open', { at: ctx.now });
     const rows = open.db.sqlite.prepare('SELECT id, version, source, rel_path, sha256, created_at, approved_at FROM script_version ORDER BY version').all() as Row[];
     if (versionId !== undefined && !rows.some((r) => r.id === versionId)) throw kineError('invalid_request', `unknown script version ${versionId}`, { at: ctx.now });
     const latest = rows[rows.length - 1]?.id;

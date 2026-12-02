@@ -30,7 +30,7 @@ export const query = defineQuery({
   stream: 'project',
   handle(ctx, { type, favorites, cursor, limit }): StudioHistoryResult {
     const open = ctx.projectId === undefined ? undefined : ctx.engine.get('projects').current(ctx.projectId);
-    if (open === undefined) throw kineError('invalid_request', 'project is not open', { at: ctx.now });
+    if (open === undefined) throw kineError('invalid_request', 'No film is open', { at: ctx.now });
     const db = open.db.sqlite;
 
     const where = ['t.deleted_at IS NULL', 's.deleted_at IS NULL'];

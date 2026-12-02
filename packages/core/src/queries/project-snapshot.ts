@@ -37,7 +37,7 @@ export const query = defineQuery({
   stream: 'project',
   handle(ctx) {
     const open = ctx.projectId === undefined ? undefined : ctx.engine.get('projects').current(ctx.projectId);
-    if (open === undefined) throw kineError('invalid_request', 'project is not open', { at: ctx.now });
+    if (open === undefined) throw kineError('invalid_request', 'No film is open', { at: ctx.now });
     const { db } = open;
     // One read transaction: the sections and `lastSeq` describe the same instant (03 §5 snapshot + subscribe).
     return db.sqlite.transaction(() => {

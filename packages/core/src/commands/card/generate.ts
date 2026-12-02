@@ -30,7 +30,7 @@ export const command = defineCommand({
   handle(ctx, payload) {
     const { engine } = ctx;
     const project = ctx.projectId === undefined ? undefined : engine.get('projects').current(ctx.projectId);
-    if (project === undefined) throw kineError('invalid_request', 'project is not open', { at: ctx.now });
+    if (project === undefined) throw kineError('invalid_request', 'No film is open', { at: ctx.now });
     return project.tx((tx) => generateCard(tx, project, ctx, payload));
   },
 });

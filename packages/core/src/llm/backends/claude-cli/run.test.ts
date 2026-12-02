@@ -189,7 +189,7 @@ describe('claude-cli run against fake claude', () => {
     const b = backendOf();
     const e = await failure(b, b.run(req({ workingDir: join(dir, 'gone') }), ctx()));
     expect(e).toMatchObject({ code: 'llm_failed' });
-    expect(e.message).toContain('Project folder not found');
+    expect(e.message).toContain('Film folder not found');
     expect(streamCalls()).toHaveLength(0);
   });
 
