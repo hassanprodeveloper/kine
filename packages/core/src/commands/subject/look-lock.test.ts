@@ -164,6 +164,30 @@ describe('look.lock', () => {
     expect(code(await r.call('look.lock', { action: 'lock', lookId: c.lookId, takeId: t.takeId }))).toBe('locked');
   });
 
+  it('replacing a locked sheet in use needs confirm; with it the asset changes, shots are returned, requests stay', async () => {
+    const r = await boot();
+    const c = await createSubject(r, 'character', 'Ali');
+    const a = addTake(r, c);
+    const b = addTake(r, c);
+    await r.ok('look.lock', { action: 'lock', lookId: c.lookId, takeId: a.takeId });
+    useLook(r, c);
+    const before = rows(r, 'SELECT id, request_json FROM take ORDER BY id');
+    const refused = await r.call('look.lock', { action: 'lock', lookId: c.lookId, takeId: b.takeId });
+    expect(code(refused)).toBe('locked');
+    expect(message(refused)).toMatch(/1 shot/);
+    expect(rows(r, 'SELECT locked_sheet_asset_id AS a FROM look')[0]!['a']).toBe(a.assetId);
+    const shotIds = rows(r, 'SELECT shot_id AS s FROM shot_look').map((x) => x['s']);
+    const done = await r.ok<{ locked: boolean; affectedShotIds: string[] }>('look.lock', { action: 'lock', lookId: c.lookId, takeId: b.takeId, confirm: true });
+    expect(done.locked).toBe(true);
+    expect(done.affectedShotIds).toEqual(shotIds);
+    expect(rows(r, 'SELECT locked_sheet_asset_id AS a FROM look')[0]!['a']).toBe(b.assetId);
+    expect(rows(r, 'SELECT id, request_json FROM take ORDER BY id')).toEqual(before);
+    expect(code(await r.call('look.lock', { action: 'unlock', lookId: c.lookId }))).toBe('locked');
+    const other = await createSubject(r, 'character', 'Bo');
+    const foreign = addTake(r, other);
+    expect(code(await r.call('look.lock', { action: 'lock', lookId: c.lookId, takeId: foreign.takeId, confirm: true }))).toBe('invalid_request');
+  });
+
   it('registration runs once, after commit, only for character looks when requested (Q-2-27)', async () => {
     const r = await boot();
     const c = await createSubject(r, 'character', 'Ali');

@@ -2,7 +2,7 @@
 // The commit emits `look.upserted {locked_sheet_asset_id, locked_at}` (2.14's trigger listens to it, Q-2-55) and
 // `card.upserted {selected_take_id}`. Identity registration (character looks only) starts after the commit.
 import { LookLockPayloadSchema, LookLockResultSchema, type KineError } from '@kine/schema';
-import { canLock, canUnlock, type LockTake } from '../../domain/lock';
+import { canLock, canUnlock, lockedUseMessage, type LockTake } from '../../domain/lock';
 import { lookUse } from '../../domain/subjects';
 import { KineErrorException, kineError } from '../../errors';
 import { defineCommand } from '../define';
@@ -53,7 +53,21 @@ export const command = defineCommand({
         .get(payload.takeId) as TakeRow | undefined;
       const take: LockTake | undefined =
         row === undefined ? undefined : { status: row.status, outputAssetId: row.asset, cardLookId: row.cardLookId, deleted: row.deleted !== null };
-      check(canLock({ id: lookId, locked: look.locked !== null }, take));
+      const replacing = look.locked !== null;
+      // A replace checks the take like a first lock, then needs `confirm` (DL-98 (4)); the shots using the look are listed.
+      check(canLock({ id: lookId, locked: false }, take));
+      const affectedShotIds = replacing
+        ? (tx.sqlite.prepare('SELECT DISTINCT shot_id AS id FROM shot_look WHERE look_id = ? ORDER BY shot_id').all(lookId) as { id: string }[]).map((x) => x.id)
+        : [];
+      if (replacing && payload.confirm !== true) {
+        const use = lookUse(tx, lookId);
+        const used = use.shots > 0 || use.scenes > 0;
+        throw kineError(
+          'locked',
+          used ? `The look is locked and used by ${lockedUseMessage(use)}. Confirm to replace its sheet.` : 'The look is already locked. Confirm to replace its sheet.',
+          { at: ctx.now },
+        );
+      }
       // `canLock` refuses a missing take or one without an output asset; this narrows the types for the compiler.
       if (row === undefined || row.asset === null) throw kineError('invalid_request', `take ${payload.takeId} has no sheet`, { at: ctx.now });
       const { asset, cardId } = row;
@@ -66,7 +80,7 @@ export const command = defineCommand({
         ],
         emitCtx,
       );
-      return { locked: true, register: payload.registerIdentity === true && look.kind === 'character' };
+      return { locked: true, affectedShotIds: replacing ? affectedShotIds : undefined, register: payload.registerIdentity === true && look.kind === 'character' };
     });
     if (result.register) {
       const registration = ctx.engine.get('identityRegistration');
@@ -77,6 +91,6 @@ export const command = defineCommand({
         registration.noteError('look.lock registration start', e);
       }
     }
-    return { lookId, locked: result.locked };
+    return { lookId, locked: result.locked, ...(result.affectedShotIds !== undefined ? { affectedShotIds: result.affectedShotIds } : {}) };
   },
 });
