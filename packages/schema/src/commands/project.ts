@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { UlidSchema } from "../ids";
+import { FilmBriefSchema } from "../film-brief";
 import { defineCommandSchemas } from "./map";
 
 // Project lifecycle commands (03 §3 `project`). create/open/close are implemented by task 1.17;
@@ -7,6 +8,10 @@ import { defineCommandSchemas } from "./map";
 // they act on the registry, before a project stream exists.
 export const ProjectCreatePayloadSchema = z.strictObject({
   name: z.string().trim().min(1),
+  /** DL-97 (2): without a brief the film is created as before (no brief, no guide). */
+  brief: FilmBriefSchema.optional(),
+  /** DL-93 level 2: saved to `settings_json.defaultVideoModel`. */
+  defaultVideoModel: z.string().min(1).optional(),
 });
 export const ProjectCreateResultSchema = z.strictObject({
   id: UlidSchema,

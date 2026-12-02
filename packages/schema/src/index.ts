@@ -18,3 +18,4 @@ export * from "./panel-crops";
 export * from "./preflight";
 export * from "./llm/scene-edit";
 export * from "./llm/studio-refine-prompt";
+export * from "./film-brief";
