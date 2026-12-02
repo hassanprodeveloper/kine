@@ -542,3 +542,4 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-54 | S14 close follow-up (b): DL-93 (3) ties each warning-row button to its case: "Choose model" only when the shot's model is unusable, "Open Providers" only when no video model is usable. Today both always show; add a `GenerationCard` test with `modelUnavailable: true`. |
 | PL-55 | S14 close follow-up (c): a card that adds a keyframe or transition lists `M3` (and `M4`) on its IDs line, so the row gate runs the motion spec instead of the slice close finding it. |
 | PL-56 | S14 close follow-up (d): `apps/desktop/tests/visual/README.md:111` still quotes the old "1 of 64 all approved" Scenes footer. Cosmetic. |
+| PL-57 | S15 close follow-up: two e2e specs still set the dead `KINE_TEST_PROJECTS_ROOT` (DL-95 removed the chosen root). Remove when the e2e specs are next touched (owner rule: e2e is not run). |
