@@ -1,17 +1,8 @@
-k-node--scenes.0 0 0 156 340
 k-node--shots.0 276 0 828 214
 k-node--shots.1 276 276 828 320
 k-node--shots.2 276 658 828 242
 k-node--film.0 1204 0 236 276
 k-inspector.0 1120 44 320 828
-k-tree.0 12 128 215 510
-k-ctoolbar.0 592 814 177 42
 k-zoom.0 980 818 124 38
 k-minimap.0 256 744 176 112
 scenes-row.1 0 0 155 46
-scenes-row.2 0 46 155 52
-scenes-row.3 0 98 155 52
-scenes-row.4 0 150 155 52
-scenes-row.5 0 202 155 52
-scenes-row.6 0 254 155 36
-scenes-foot.0 0 290 155 49

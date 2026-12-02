@@ -116,16 +116,13 @@ export function clearOnSuccess<A, R>(send: (a: A) => Promise<R>, onOk: () => voi
 }
 
 /**
- * canvas-app-view.html toolbar, in order (DL-72: no Select or Hand); Fit fits the view. Redo renders
- * as drawn and does nothing (U23: no engine undo; DL-77: no Add node). The glyph of
- * DL-79: Fit draws `fit`, Tidy up `tidy`. Redo draws the refresh glyph, as the reference does.
+ * canvas-app-view.html toolbar, in order (DL-72: no Select or Hand); Fit fits the view. No Redo (DL-90, U23: no engine undo; DL-77: no Add node).
+ * The glyph of DL-79: Fit draws `fit`, Tidy up `tidy`.
  * DL-74: Tidy up sits between Fit and Redo, with a ⇧T tooltip.
  */
 export const TOOLBAR_ITEMS: readonly CanvasToolbarItem[] = [
   { id: 'fit', label: 'Fit to screen', icon: 'fit', keys: shortcutCaps('fit') },
   { id: 'tidy', label: 'Tidy up', icon: 'tidy', keys: shortcutCaps('tidy') },
-  'sep',
-  { id: 'redo', label: 'Redo', icon: 'refresh' },
 ];
 
 /** The toolbar and the zoom pill, floating over the pane (they need the React Flow instance, so they sit inside it). */

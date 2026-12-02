@@ -20,8 +20,9 @@ export interface TitleBarProps {
   /** DL-82: the panel toggles at the ends of the tab strip; absent on screens without collapsible panels. */
   panels?: {
     outlineShown: boolean;
+    /** DL-90: the right toggle is not rendered while there is nothing for the right slot to show (no selection). */
+    rightVisible: boolean;
     rightShown: boolean;
-    rightDisabled: boolean;
     onToggleOutline(): void;
     onToggleRight(): void;
   };
@@ -126,14 +127,13 @@ export function TitleBar({ cellWidth, tabs, activeId, onSelect, onClose, panels 
           );
         })}
       </div>
-      {panels ? (
+      {panels?.rightVisible ? (
         <button
           type="button"
-          className={panels.rightShown && !panels.rightDisabled ? 'k-iconbtn k-iconbtn--active' : 'k-iconbtn'}
+          className={panels.rightShown ? 'k-iconbtn k-iconbtn--active' : 'k-iconbtn'}
           style={{ alignSelf: 'center', margin: '0 var(--space-1)' }}
           aria-label={panels.rightShown ? 'Hide panel' : 'Show panel'}
-          aria-pressed={panels.rightShown && !panels.rightDisabled}
-          disabled={panels.rightDisabled}
+          aria-pressed={panels.rightShown}
           onClick={panels.onToggleRight}
         >
           <Icon name="panelright" size={16} />

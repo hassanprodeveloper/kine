@@ -31,28 +31,6 @@ export async function leaveProject(client: Pick<KineClient, 'command'>, projectI
   return null;
 }
 
-/**
- * A k-seg as the reference draws it; the first item is on. The Outline/Assets and Canvas/List switches have no
- * specified behavior (U26): they render as drawn and do nothing.
- */
-function Seg({ items, stretch = false }: { items: readonly [string, string]; stretch?: boolean }) {
-  return (
-    <div className="k-seg" role="group" style={stretch ? { display: 'flex' } : undefined}>
-      {items.map((label, i) => (
-        <button
-          key={label}
-          type="button"
-          className={i === 0 ? 'k-seg__item k-seg__item--on' : 'k-seg__item'}
-          aria-pressed={i === 0}
-          style={stretch ? { flex: 1 } : undefined}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** The 240 px Outline aside (canvas-app-view.html); `tree` is the live outline (C8), absent in the layout tests. */
 export function OutlineAside({ tree = false }: { tree?: boolean }) {
   return (
@@ -64,7 +42,6 @@ export function OutlineAside({ tree = false }: { tree?: boolean }) {
         flexDirection: 'column', padding: 12, gap: 10, boxSizing: 'border-box',
       }}
     >
-      <Seg items={['Outline', 'Assets']} stretch />
       <div className="k-overline" style={{ padding: '4px 8px 0' }}>
         Pipeline
       </div>
@@ -203,7 +180,7 @@ export default function ProjectScreen() {
                 panels: {
                   outlineShown: !outlineCollapsed,
                   rightShown: !rightCollapsed,
-                  rightDisabled: !hasSelection,
+                  rightVisible: hasSelection,
                   onToggleOutline: () => toggle('outline'),
                   onToggleRight: () => toggle('right'),
                 },

@@ -19,25 +19,6 @@ import { REF_TABS } from './shell-data';
 
 const isNode = (id: string): id is NodeId => Object.hasOwn(POS, id);
 
-/** A k-seg as the reference draws it; only the first item is on. Neither switch has a specified behavior. */
-function Seg({ items, stretch = false }: { items: readonly [string, string]; stretch?: boolean }) {
-  return (
-    <div className="k-seg" role="group" style={stretch ? { display: 'flex' } : undefined}>
-      {items.map((label, i) => (
-        <button
-          key={label}
-          type="button"
-          className={i === 0 ? 'k-seg__item k-seg__item--on' : 'k-seg__item'}
-          aria-pressed={i === 0}
-          style={stretch ? { flex: 1 } : undefined}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 export default function CanvasAppView() {
   const [tabs, setTabs] = useState(REF_TABS);
   const [activeTab, setActiveTab] = useState('last-ferry');
@@ -61,7 +42,6 @@ export default function CanvasAppView() {
         flexDirection: 'column', padding: 12, gap: 10, boxSizing: 'border-box',
       }}
     >
-      <Seg items={['Outline', 'Assets']} stretch />
       <div className="k-overline" style={{ padding: '4px 8px 0' }}>
         Pipeline
       </div>

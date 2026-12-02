@@ -22,16 +22,13 @@ test.describe('fixture', () => {
   });
 });
 
-// U26 on the live ProjectScreen (live-seeded fixture): the Outline/Assets switch renders as
-// drawn and does nothing (DL-77: no Share button): no command goes out, the drawn item stays on, the open panel stays.
-test('M8 live-seeded: the shell switch is inert and there is no Share', async ({ page }) => {
+// DL-90 on the live ProjectScreen (live-seeded fixture): no Outline/Assets switch and no Share (DL-77).
+test('M8 live-seeded: no shell switch and no Share', async ({ page }) => {
   await page.goto('/?fixture=canvas-app-view&source=live');
   const inspector = page.getByRole('complementary', { name: 'Inspector' });
   await expect(inspector).toBeVisible();
   await expect(page.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Assets', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Outline', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('button', { name: 'Assets', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: 'Assets', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'List', exact: true })).toHaveCount(0);
   await expect(inspector).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __kineFixtureCommands: unknown[] }).__kineFixtureCommands)).toEqual([]);

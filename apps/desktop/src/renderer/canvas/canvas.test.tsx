@@ -149,17 +149,16 @@ describe('leaveProject', () => {
 
 describe('canvas toolbar (S2-T19)', () => {
   it('lists the reference tools in order and draws the DL-79 glyphs', () => {
-    expect(TOOLBAR_ITEMS.map((t) => (t === 'sep' ? 'sep' : t.label))).toEqual(['Fit to screen', 'Tidy up', 'sep', 'Redo']);
+    expect(TOOLBAR_ITEMS.map((t) => (t === 'sep' ? 'sep' : t.label))).toEqual(['Fit to screen', 'Tidy up']);
     const tool = (label: string) => TOOLBAR_ITEMS.find((t) => t !== 'sep' && t.label === label);
     expect(tool('Fit to screen')).toMatchObject({ icon: 'fit' });
     expect(tool('Tidy up')).toMatchObject({ icon: 'tidy' });
-    expect(tool('Redo')).toMatchObject({ icon: 'refresh' });
     expect(tool('Tidy up')).toMatchObject({ keys: ['⇧', 'T'] });
   });
 
-  it('has no Select or Hand (DL-72); Redo stays inert (U23); no Add node (DL-77)', () => {
+  it('has no Select or Hand (DL-72); no Redo (DL-90); no Add node (DL-77)', () => {
     const ids = TOOLBAR_ITEMS.filter((t) => t !== 'sep').map((t) => (t as { id: string }).id);
-    expect(ids).toEqual(['fit', 'tidy', 'redo']);
+    expect(ids).toEqual(['fit', 'tidy']);
   });
 });
 

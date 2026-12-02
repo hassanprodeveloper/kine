@@ -1,6 +1,8 @@
 // Floating canvas toolbar, k-ctoolbar (CanvasToolbar.md; markup from reference/canvas-app-view.html).
-// Centered at the bottom of the canvas; seven tools or fewer.
+// Bottom left, 12 px right of the minimap (DL-90); where the minimap starts when it is hidden (C9).
 import { Icon, type IconKey } from '../../shell/icons';
+import { MINIMAP_MIN_WINDOW } from './Minimap';
+import { useEffect, useState } from 'react';
 import { Tooltip } from '../../ui/Tooltip';
 
 export interface CanvasTool {
@@ -21,10 +23,21 @@ export interface CanvasToolbarProps {
   onPress(id: string): void;
 }
 
+/** Minimap left 16 + width 176 (border-box) + 12 gap. */
+const LEFT_BESIDE_MINIMAP = 204;
+const LEFT_NO_MINIMAP = 16;
+
 export function CanvasToolbar({ items, onPress }: CanvasToolbarProps) {
+  const isWide = (): boolean => typeof window === 'undefined' || window.innerWidth >= MINIMAP_MIN_WINDOW;
+  const [wide, setWide] = useState(isWide);
+  useEffect(() => {
+    const on = () => setWide(isWide());
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
   return (
-    <div style={{ position: 'absolute', left: 0, right: 0, bottom: 16, display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: 'var(--z-canvas-ui)' }}>
-      <div style={{ pointerEvents: 'auto' }}>
+    <div style={{ position: 'absolute', left: wide ? LEFT_BESIDE_MINIMAP : LEFT_NO_MINIMAP, bottom: 16, zIndex: 'var(--z-canvas-ui)' }}>
+      <div>
         <div className="k-ctoolbar" role="toolbar" aria-label="Canvas tools">
           {items.map((t, i) =>
             t === 'sep' ? (
