@@ -27,7 +27,7 @@ async function read(html) {
 }
 
 test('reads the items in DOM order: left items, then the items after the spacer', async () => {
-  assert.deepEqual(await read(bar(['Claude Code', 'Kling: no key'], ['412 GB free', '1 generation running'])), ['Claude Code', 'Kling: no key', '412 GB free', '1 generation running']);
+  assert.deepEqual(await read(bar(['Claude Code', 'Kling: paused'], ['412 GB free', '1 generation running'])), ['Claude Code', 'Kling: paused', '412 GB free', '1 generation running']);
 });
 
 test('a page without a status bar has no items', async () => {

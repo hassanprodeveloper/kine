@@ -19,7 +19,6 @@ export const REF_STATUS: StatusBarProps = {
   items: [
     { label: 'Claude Code', tone: 'success' },
     { label: 'BytePlus', tone: 'success' },
-    { label: 'Kling: no key', tone: 'warning' },
   ],
   right: ['412 GB free', '2 generations running'],
 };

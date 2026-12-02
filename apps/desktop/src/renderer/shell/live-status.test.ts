@@ -18,17 +18,21 @@ describe('status bar items (StatusBar.md, home-a-history.html, providers-list.ht
     expect(liveStatusItems({ backend: 'claude-cli', installed: false }, [])).toEqual([{ label: 'Claude Code: not installed', tone: 'warning' }]);
   });
 
-  it('labels every provider state, a provider with no key included', () => {
+  it('labels configured providers only: a provider with no key gives no item', () => {
     const items = liveStatusItems(llm, [
       { name: 'Kling', state: 'not_connected' },
       { name: 'Kling', state: 'paused' },
       { name: 'MiniMax', state: 'rejected' },
     ]);
     expect(items.slice(1)).toEqual([
-      { label: 'Kling: no key', tone: 'warning' },
       { label: 'Kling: paused', tone: 'warning' },
       { label: 'MiniMax: paused', tone: 'warning' },
     ]);
+  });
+
+  it('valid key gives the name; none configured gives Claude Code only', () => {
+    expect(liveStatusItems(llm, [{ name: 'BytePlus', state: 'connected' }])).toEqual([{ label: 'Claude Code', tone: 'success' }, { label: 'BytePlus', tone: 'success' }]);
+    expect(liveStatusItems(llm, [{ name: 'Kling', state: 'not_connected' }])).toEqual([{ label: 'Claude Code', tone: 'success' }]);
   });
 
   it('warns when the CLI is signed out; shows no Claude Code item before the snapshot', () => {

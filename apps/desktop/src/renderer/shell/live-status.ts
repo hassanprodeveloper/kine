@@ -16,7 +16,7 @@ export interface StatusProvider {
 
 /**
  * Claude Code health, then one item per provider from `provider.list`: the name alone when the key works,
- * "<name>: paused" when paused or rejected (its jobs are paused too, A-26), "<name>: no key" otherwise (U41).
+ * "<name>: paused" when paused or rejected (its jobs are paused too, A-26); a provider with no key gets no item (DL-78, U41).
  */
 export function liveStatusItems(llm: AppSlice['llm'], providers: readonly StatusProvider[]): StatusItem[] {
   const items: StatusItem[] = [];
@@ -28,8 +28,7 @@ export function liveStatusItems(llm: AppSlice['llm'], providers: readonly Status
   }
   for (const p of providers) {
     if (p.state === 'connected') items.push({ label: p.name, tone: 'success' });
-    else if (p.state === 'not_connected') items.push({ label: `${p.name}: no key`, tone: 'warning' });
-    else items.push({ label: `${p.name}: paused`, tone: 'warning' });
+    else if (p.state !== 'not_connected') items.push({ label: `${p.name}: paused`, tone: 'warning' });
   }
   return items;
 }
