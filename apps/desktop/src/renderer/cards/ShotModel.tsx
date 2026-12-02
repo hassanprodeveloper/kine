@@ -3,7 +3,7 @@ import type { CatalogModelsResult } from '@kine/schema';
 import { useEffect, useState } from 'react';
 import { getKine } from '../kine';
 import { ModelChip, type ModelChipItem } from '../canvas/design/ModelChip';
-import { openDestination } from '../store';
+import { openDestination, useKine } from '../store';
 import { Button } from '../ui';
 import styles from './GenerationCard.module.css';
 
@@ -26,9 +26,41 @@ export interface ShotModelView {
   unusable: boolean;
 }
 
-/** The renderer sees no film or app default, so the default is the first usable video model (A-93). */
-export function shotModelView(models: readonly VideoModelOption[], modelId: string | null, known: readonly VideoModelOption[] = models): ShotModelView {
-  const def = models[0];
+/** The default model DL-93 (1) uses: the film default if usable, else the app default if usable, else the first usable (same order as `resolveVideoModel`). */
+export function resolveDefaultModel(models: readonly VideoModelOption[], filmDefault: string | null = null, appDefault: string | null = null): VideoModelOption | undefined {
+  for (const id of [filmDefault, appDefault]) {
+    if (id === null || id === '') continue;
+    const m = models.find((x) => x.id === id);
+    if (m !== undefined) return m;
+  }
+  return models[0];
+}
+
+/** The film default (`project.settings_json.defaultVideoModel`, open project) and the app default (`settings.defaults.videoModel`). */
+export function useDefaultVideoModels(): { film: string | null; app: string | null } {
+  const film = useKine((s) => {
+    const id = s.ui.projectId;
+    const raw = id === null ? undefined : (s.entities['project']?.[id] as { settings_json?: unknown } | undefined)?.settings_json;
+    if (typeof raw !== 'string') return null;
+    try {
+      return (JSON.parse(raw) as { defaultVideoModel?: string | null }).defaultVideoModel ?? null;
+    } catch {
+      return null;
+    }
+  });
+  const app = useKine((s) => s.app.settings?.defaults.videoModel ?? null);
+  return { film, app };
+}
+
+/** The chip's default names the model a shot without its own model generates with (DL-93 (1), A-93). */
+export function shotModelView(
+  models: readonly VideoModelOption[],
+  modelId: string | null,
+  known: readonly VideoModelOption[] = models,
+  filmDefault: string | null = null,
+  appDefault: string | null = null,
+): ShotModelView {
+  const def = resolveDefaultModel(models, filmDefault, appDefault);
   const own = modelId === null ? undefined : models.find((m) => m.id === modelId);
   const items = models.map((m) => ({ id: m.id, name: m.name, isDefault: m.id === def?.id, selected: m.id === modelId }));
   if (modelId === null) return { label: def === undefined ? 'No model' : `Default · ${def.name}`, items, unusable: false };
@@ -47,6 +79,7 @@ export interface ShotModelRowProps {
 }
 
 export function ShotModelRow({ shotKey, projectId, modelId, unavailable, disabled }: ShotModelRowProps) {
+  const defaults = useDefaultVideoModels();
   const [catalog, setCatalog] = useState<CatalogModelsResult | null>(null);
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string | null | undefined>(undefined);
@@ -67,7 +100,7 @@ export function ShotModelRow({ shotKey, projectId, modelId, unavailable, disable
   const current = picked === undefined ? modelId : picked;
   const models = usableVideoModels(catalog);
   const all = catalog.models.filter((m) => m.modality === 'video').map((m) => ({ id: m.id, name: m.displayName }));
-  const view = shotModelView(models, current, all);
+  const view = shotModelView(models, current, all, defaults.film, defaults.app);
   const pick = (id: string): void => {
     setOpen(false);
     setPickError(null);

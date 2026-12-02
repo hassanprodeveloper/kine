@@ -8,7 +8,7 @@ import { badgeFor, selectCardView } from '../cards/GenerationCard';
 import { Icon } from '../shell/icons';
 import { useKine, type KineState } from '../store';
 import { sortedScenes } from '../nodes/ScenesNode';
-import { usableVideoModels, type VideoModelOption } from '../cards/ShotModel';
+import { resolveDefaultModel, useDefaultVideoModels, usableVideoModels, type VideoModelOption } from '../cards/ShotModel';
 import type { BadgeSpec } from './design/Badge';
 import { Inspector, InspectorProp, InspectorPrompt, InspectorSection, InspectorTakes, type TakeThumb } from './design/Inspector';
 
@@ -108,6 +108,8 @@ export interface InspectorCardViewProps {
   data: InspectorCardData;
   /** `catalog.models`; null until loaded (the Model row then shows the id read-only). */
   catalog?: CatalogModelsResult | null;
+  /** DL-93 (1): the film and app default video model ids (null = none set); the Default option names the resolved one. */
+  defaults?: { film: string | null; app: string | null };
   onModel?: (modelId: string) => void;
   onSetting?: (key: string, value: string | number) => void;
   detail: TakeDetailResult | null;
@@ -117,7 +119,13 @@ export interface InspectorCardViewProps {
   onFinalize: () => void;
 }
 
-export function InspectorCardView({ data, catalog = null, onModel, onSetting, detail, busy, error, onApprove, onFinalize }: InspectorCardViewProps) {
+/** The inspector's empty-model option: "Default · <name>" once the resolved default is known (DL-93 (1)). */
+export function defaultOptionLabel(models: readonly VideoModelOption[], defaults?: { film: string | null; app: string | null }): string {
+  const def = resolveDefaultModel(models, defaults?.film ?? null, defaults?.app ?? null);
+  return def === undefined ? 'Default' : `Default · ${def.name}`;
+}
+
+export function InspectorCardView({ data, catalog = null, defaults, onModel, onSetting, detail, busy, error, onApprove, onFinalize }: InspectorCardViewProps) {
   const thumbs: TakeThumb[] = data.takes.map((t) => ({ id: t.id, label: `T${t.number}`, poster: TAKE_POSTER, selected: t.selected }));
   const settings = detail?.request.settings ?? {};
   const duration = detail?.request.durationSec ?? data.duration;
@@ -174,7 +182,7 @@ export function InspectorCardView({ data, catalog = null, onModel, onSetting, de
         ) : (
           <InspectorProp label="Model">
             <select aria-label="Model" className="k-sel" value={modelId} onChange={(e) => onModel?.(e.target.value)}>
-              {modelId === '' ? <option value="">Default</option> : null}
+              {modelId === '' ? <option value="">{defaultOptionLabel(models, defaults)}</option> : null}
               {options.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.name}
@@ -297,6 +305,7 @@ export function InspectorLive({ cardId }: { cardId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const catalog = useCatalog();
+  const defaults = useDefaultVideoModels();
   const projectId = useKine((s) => s.ui.projectId);
   const detail = useTakeDetail(data?.takeId ?? '', `${data?.state ?? ''}:${data?.approved === true}`);
   if (data === null) return <aside className="k-inspector" style={{ flex: 'none' }} aria-label="Inspector" />;
@@ -319,6 +328,7 @@ export function InspectorLive({ cardId }: { cardId: string }) {
     <InspectorCardView
       data={data}
       catalog={catalog}
+      defaults={defaults}
       onModel={(modelId) => update({ modelId })}
       onSetting={(key, value) => update({ settings: { [key]: value } })}
       detail={detail} busy={busy}
