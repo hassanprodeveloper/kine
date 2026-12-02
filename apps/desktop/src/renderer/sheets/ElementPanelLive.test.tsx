@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerNodeFocuser } from '../canvas/live/focus';
 import { escapeTarget, RightSlot } from '../canvas/ProjectScreen';
 import { kineStore, select } from '../store';
-import { ElementPanel, ElementPanelLive, isDefaultLook, openSceneFromElement, RemoveLookDialogView, scenesOfSubject, shownLook } from './ElementPanelLive';
+import { ElementPanel, ElementPanelLive, openSceneFromElement, RemoveLookDialogView, scenesOfSubject, sheetsTabLabel } from './ElementPanelLive';
 
 vi.mock('../kine', () => ({ getKine: () => ({ command: () => Promise.resolve({}), query: () => Promise.resolve({}) }) }));
 
@@ -49,17 +49,22 @@ describe('ElementPanel (DL-71)', () => {
     expect(html).toContain('>Mara<');
   });
 
-  it('opens on Looks: head with the name and a close button, the three tabs, the add chip', () => {
+  it('opens on the sheets tab: head with the name and a close button, the three tabs, one section per variant, Add variant', () => {
     const html = panel('c1');
     expect(html).toContain('class="k-inspector__title">Ali<');
     expect(html).toContain('aria-label="Close"');
-    expect(html).toMatch(/k-seg__item k-seg__item--on" aria-pressed="true">Looks</);
+    expect(html).toMatch(/k-seg__item k-seg__item--on" aria-pressed="true">Character sheets</);
+    expect(html).not.toContain('>Looks<');
     expect(html).toContain('>Details<');
     expect(html).toContain('>Scenes<');
     expect(html).toContain('data-testid="element-looks"');
-    expect(html).toContain('>+ Look<');
+    expect(html).toContain('data-testid="variant-section"');
+    expect(html).toContain('>Jacket<');
     expect(html).toContain('No sheet yet');
-    expect(panel('l1')).toContain('>+ Variant<');
+    expect(html).toContain('Add variant');
+    expect(html).not.toContain('k-mini');
+    expect(panel('l1')).toMatch(/aria-pressed="true">Sheets</);
+    expect(sheetsTabLabel('prop')).toBe('Sheets');
   });
 
   it('Details shows the subject fields form with the subject name', () => {
@@ -116,23 +121,20 @@ describe('ElementPanel (DL-71)', () => {
   });
 });
 
-describe('Remove look (DL-80)', () => {
-  it('shows no Remove look button for a default look, and one for another look', () => {
-    seed((s) => ({ entities: { ...s.entities, looks: { d1: { subject_id: 'c2', name: 'default', slug: 'default' }, x1: { subject_id: 'c1', name: 'Look 2', slug: 'look-2' } } } }));
-    expect(panel('c2')).not.toContain('Remove look');
-    expect(panel('c1')).toContain('Remove look');
+describe('Variant sections (DL-84)', () => {
+  it('one section per look in creation order, each with its actions; Remove is on every section (no default look)', () => {
+    seed((s) => ({ entities: { ...s.entities, looks: { a1: { subject_id: 'c1', name: 'Variant 1', slug: 'variant-1' }, a2: { subject_id: 'c1', name: 'Variant 2', slug: 'variant-2' } } } }));
+    const html = panel('c1');
+    expect(html.match(/data-testid="variant-section"/g)).toHaveLength(2);
+    expect(html.indexOf('>Variant 1<')).toBeLessThan(html.indexOf('>Variant 2<'));
+    expect(html.match(/>Remove</g)).toHaveLength(2);
+    expect(html.match(/Generate with AI/g)).toHaveLength(2);
+    expect(html.match(/>Upload</g)).toHaveLength(2);
   });
 
-  it('the shown look falls back to the first when the picked one is gone; only slug default is the default', () => {
-    expect(shownLook(['a', 'b'], 'b')).toBe('b');
-    expect(shownLook(['a', 'b'], 'gone')).toBe('a');
-    expect(isDefaultLook({ slug: 'default' })).toBe(true);
-    expect(isDefaultLook({ slug: 'look-2' })).toBe(false);
-  });
-
-  it('the confirm names the look and offers Cancel and Remove', () => {
-    const html = renderToStaticMarkup(<RemoveLookDialogView name="Look 2" busy={false} onCancel={() => undefined} onRemove={() => undefined} />);
-    expect(html).toContain('Remove Look 2? Its sheet images stay in the project folder.');
+  it('the remove confirm names the variant and offers Cancel and Remove', () => {
+    const html = renderToStaticMarkup(<RemoveLookDialogView name="Variant 2" busy={false} onCancel={() => undefined} onRemove={() => undefined} />);
+    expect(html).toContain('Remove Variant 2? Its sheet images stay in the project folder.');
     expect(html).toContain('Cancel');
     expect(html).toContain('>Remove<');
   });

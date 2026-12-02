@@ -1,25 +1,23 @@
-// Element side panel (DL-71, W12, W13, G2, R7): `k-detail` (420 px) of the pressed Elements card, tabs Looks · Details · Scenes.
-// Looks = the looks of the subject (sheet image, chips, add-variant menu, generate / upload panels, Lock, identity; the failed
-// sheet card's Retry is the card's own `attempt.retry`); Details = the subject fields form (`subject.update`); Scenes = the
+// Element side panel (DL-71, W12, W13, G2, R7): `k-detail` (420 px) of the pressed Elements card, tabs Character sheets / Sheets · Details · Scenes.
+// Sheets = one `VariantSection` per look (DL-84) and "+ Add variant"; Details = the subject fields form (`subject.update`); Scenes = the
 // scenes that use the subject, as `k-srow` rows. Instant (M8). Closed by `select(null)`: the close button and Esc.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { panToNode } from '../canvas/live/focus';
 import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
 import { kineStore, select, useKine, type KineState } from '../store';
 import { pressKey } from '../ui/pressKey';
-import { Badge, Button } from '../ui';
-import { Dialog } from './Dialog';
-import { LookList } from './LookList';
+import { Badge } from '../ui';
 import { lookIdsKey } from './select';
+import { nextVariantName, VariantSection } from './VariantSection';
+import css from './VariantSection.module.css';
 import { SubjectFieldsForm, type StoredFields, type SubjectPatch } from './SubjectFieldsForm';
 
 export type Tab = 'looks' | 'details' | 'scenes';
-const TABS: readonly (readonly [Tab, string])[] = [['looks', 'Looks'], ['details', 'Details'], ['scenes', 'Scenes']];
-
-/** Column inside a tab: the node body's rhythm with panel tokens. */
-const COLUMN = { display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' } as const;
+/** DL-84 (1): the first tab is "Character sheets" for characters, "Sheets" for locations and props. */
+export const sheetsTabLabel = (kind: string): string => (kind === 'character' ? 'Character sheets' : 'Sheets');
+export { RemoveLookDialogView } from './VariantSection';
 
 export interface SceneUse {
   id: string;
@@ -90,65 +88,43 @@ function DetailsTab({ projectId, subjectId }: { projectId: string; subjectId: st
   return <SubjectFieldsForm kind={kind} name={name} fields={fields} busy={busy} error={error} onSave={save} />;
 }
 
-/** The look the Looks tab shows: the picked one when it still exists, else the first (the default, created first). */
-export function shownLook(ids: readonly string[], picked: string): string {
-  return ids.includes(picked) ? picked : (ids[0] ?? '');
+let requestedLook = '';
+/** DL-83: the look the next Looks tab starts on (the running generations menu names it); read once on mount. */
+export function requestLook(lookId: string): void {
+  requestedLook = lookId;
 }
 
-/** DL-80: the `default` look is never removed. */
-export const isDefaultLook = (look: { slug?: string } | undefined): boolean => look?.slug === 'default';
-
-export interface RemoveLookDialogProps {
-  name: string;
-  busy: boolean;
-  onCancel(): void;
-  onRemove(): void;
+/** Names of the subject's locked variants, joined with U+0000 so the selector result is a primitive. */
+function lockedNamesKey(s: KineState, subjectId: string): string {
+  const out: string[] = [];
+  for (const l of Object.values(s.entities['looks'] ?? {}) as { subject_id?: string; locked_at?: number | null; name?: string }[])
+    if (l.subject_id === subjectId && typeof l.locked_at === 'number' && typeof l.name === 'string') out.push(l.name);
+  return out.join('\u0000');
 }
 
-/** `k-dialog` confirm (reference/scene-approve-confirm.html pattern, A-85). */
-export function RemoveLookDialogView(p: RemoveLookDialogProps) {
-  return (
-    <>
-      <p className="k-dialog__text">{`Remove ${p.name}? Its sheet images stay in the project folder.`}</p>
-      <div className="k-dialog__actions">
-        <Button variant="secondary" onClick={p.onCancel}>
-          Cancel
-        </Button>
-        <Button variant="primary" disabled={p.busy} onClick={p.onRemove}>
-          Remove
-        </Button>
-      </div>
-    </>
-  );
+/** Names of the subject's variants in creation order, joined with U+0000. */
+function lookNamesKey(s: KineState, ids: readonly string[]): string {
+  return ids.map((id) => ((s.entities['looks']?.[id] as { name?: string } | undefined)?.name) ?? '').join('\u0000');
 }
 
-/** The button row under the shown look (A-85): Remove look for a non-default look; a refusal shows inline under it. */
-function RemoveLookRow({ projectId, lookId, onRemoved }: { projectId: string; lookId: string; onRemoved(): void }) {
-  const look = useKine((s) => s.entities['looks']?.[lookId] as { slug?: string; name?: string } | undefined);
-  const [confirm, setConfirm] = useState(false);
+/** "+ Add variant" at the end of the list (DL-84 (3)): `look.create` with the next "Variant <n>"; the engine's `look.upserted` adds the section. */
+function AddVariant({ projectId, subjectId, names }: { projectId: string; subjectId: string; names: readonly string[] }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (look === undefined || isDefaultLook(look)) return null;
-  const name = look.name ?? '';
-  const remove = async (): Promise<void> => {
+  const add = (): void => {
     setBusy(true);
     setError(null);
-    try {
-      await getKine().command('look.delete', { lookId }, `project:${projectId}`);
-      onRemoved();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-      setConfirm(false);
-    }
+    getKine()
+      .command('look.create', { subjectId, name: nextVariantName(names) }, `project:${projectId}`)
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setBusy(false));
   };
   return (
-    <div data-testid="remove-look" style={COLUMN}>
-      <div className="nodrag" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={() => setConfirm(true)}>
-          <Icon name="trash" size={15} />
-          Remove look
+    <div className={`nodrag ${css['stack']}`}>
+      <div>
+        <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={add}>
+          <Icon name="plus" size={15} />
+          Add variant
         </button>
       </div>
       {error !== null ? (
@@ -156,36 +132,32 @@ function RemoveLookRow({ projectId, lookId, onRemoved }: { projectId: string; lo
           <Badge tone="danger">{error}</Badge>
         </div>
       ) : null}
-      {confirm ? (
-        <Dialog title="Remove look" onClose={() => setConfirm(false)}>
-          <RemoveLookDialogView name={name} busy={busy} onCancel={() => setConfirm(false)} onRemove={() => void remove()} />
-        </Dialog>
-      ) : null}
     </div>
   );
 }
 
-let requestedLook = '';
-/** DL-83: the look the next Looks tab starts on (the running generations menu names it); read once on mount. */
-export function requestLook(lookId: string): void {
-  requestedLook = lookId;
-}
-
 function LooksTab({ projectId, subjectId }: { projectId: string; subjectId: string }) {
   const kind = useKine((s) => (s.entities['subjects']?.[subjectId] as { kind?: string } | undefined)?.kind ?? '');
+  const subjectName = useKine((s) => (s.entities['subjects']?.[subjectId] as { name?: string } | undefined)?.name ?? '');
   const key = useKine((s) => lookIdsKey(s, subjectId));
-  const [picked, setPicked] = useState(requestedLook);
+  const lockedKey = useKine((s) => lockedNamesKey(s, subjectId));
+  const ids = useMemo(() => (key === '' ? [] : key.split(',')), [key]);
+  const namesKey = useKine((s) => lookNamesKey(s, ids));
+  const lockedNames = useMemo(() => (lockedKey === '' ? [] : lockedKey.split('\u0000')), [lockedKey]);
+  const names = useMemo(() => namesKey.split('\u0000'), [namesKey]);
+  // DL-83: the running generations menu names the variant to bring into view; read once on mount.
+  const wanted = useRef(requestedLook);
   useEffect(() => {
     requestedLook = '';
+    if (wanted.current !== '') document.querySelector(`[data-look-id="${wanted.current}"]`)?.scrollIntoView?.({ block: 'nearest' });
   }, []);
-  const ids = key === '' ? [] : key.split(',');
-  const shown = shownLook(ids, picked);
-  // After a removal the shown look is gone; fall back to `default` (DL-80).
-  const fallback = () => setPicked(ids.find((id) => isDefaultLook(kineStore.getState().entities['looks']?.[id] as { slug?: string } | undefined)) ?? '');
   return (
-    <div style={COLUMN} data-testid="element-looks">
-      <LookList projectId={projectId} subjectId={subjectId} kind={kind} selected={picked} onSelect={setPicked} />
-      {shown !== '' ? <RemoveLookRow key={shown} projectId={projectId} lookId={shown} onRemoved={fallback} /> : null}
+    <div className={css['stack']} data-testid="element-looks">
+      {ids.length === 0 ? <div className="k-node__line">No variants yet</div> : null}
+      {ids.map((id) => (
+        <VariantSection key={id} projectId={projectId} subjectId={subjectId} lookId={id} kind={kind} subjectName={subjectName} lockedNames={lockedNames} />
+      ))}
+      <AddVariant projectId={projectId} subjectId={subjectId} names={names} />
     </div>
   );
 }
@@ -218,9 +190,9 @@ export function ElementPanel({ projectId, subjectId, initialTab = 'looks' }: { p
       <div style={{ flex: 1 }}>
         <div className="k-section">
           <div className="k-seg" role="group" aria-label="Element tabs">
-            {TABS.map(([id, label]) => (
+            {(['looks', 'details', 'scenes'] as const).map((id) => (
               <button key={id} type="button" className={tab === id ? 'k-seg__item k-seg__item--on' : 'k-seg__item'} aria-pressed={tab === id} onClick={() => setTab(id)}>
-                {label}
+                {id === 'looks' ? sheetsTabLabel(sub.kind) : id === 'details' ? 'Details' : 'Scenes'}
               </button>
             ))}
           </div>

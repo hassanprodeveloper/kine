@@ -17,7 +17,7 @@ import { answerQuery, createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
   it('covers the six seeded screens, the C6 retry seed and the Home seed', () => {
-    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'canvas-node-spec', 'elements-daniel', 'elements-no-props', 'home-a-empty', 'home-a-history', 'node-retry', 'scene-approve-confirm', 'scene-approved', 'scene-review']);
+    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'canvas-node-spec', 'elements-daniel', 'elements-no-props', 'elements-sarah', 'home-a-empty', 'home-a-history', 'node-retry', 'scene-approve-confirm', 'scene-approved', 'scene-review']);
   });
 
   for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
@@ -200,7 +200,7 @@ describe('shot card seed (S2-T15)', () => {
         const folders = ids.map((id) => (entities['shots']![(entities['cards']![id] as { shot_id: string }).shot_id] as { folder_name: string }).folder_name);
         expect(folders).toEqual(SHOTS[i]!.cards.map((c) => c.shotId));
       });
-      expect(seed.snapshot.cards).toHaveLength(13);
+      expect(seed.snapshot.cards.filter((c) => c.kind === 'shot_video')).toHaveLength(13);
     });
   }
 
@@ -499,5 +499,31 @@ describe('elements-daniel seed (DL-80, S9-T06)', () => {
     expect(got[0]).toMatchObject({ kind: 'result', id: 'a', ok: false, error: { code: 'locked', message: 'Used by 1 shot' } });
     expect(got[1]).toMatchObject({ kind: 'result', id: 'b', ok: true, data: { lookId: mine[1]!.id } });
     expect(got[2]).toMatchObject({ kind: 'frame', events: [{ type: 'look.removed', entityId: mine[1]!.id, data: { id: mine[1]!.id, subjectId: daniel.id } }] });
+  });
+});
+
+describe('elements-sarah seed (DL-84, S12-T03)', () => {
+  const seed = LIVE_SEEDS['elements-sarah']!;
+  const sarah = seed.snapshot.subjects.find((s) => s.name === 'Sarah')!;
+  const mine = seed.snapshot.looks.filter((l) => l.subject_id === sarah.id);
+
+  it('Sarah has Variant 1 without a sheet and Variant 2 with a ready sheet and its image', () => {
+    expect(mine.map((l) => [l.name, l.slug])).toEqual([['Variant 1', 'variant-1'], ['Variant 2', 'variant-2']]);
+    const cards = seed.snapshot.cards.filter((c) => c.kind === 'sheet');
+    expect(cards.map((c) => c.look_id)).toEqual([mine[1]!.id]);
+    const take = seed.snapshot.takes.find((t) => t.card_id === cards[0]!.id)!;
+    expect(take.status).toBe('ready');
+    expect(seed.media?.[take.output_asset_id!]?.kind).toBe('sheet');
+  });
+
+  it('the stub answers look.create with a look.upserted frame for a new look of the subject', async () => {
+    const port = createStubPort(seed);
+    const got: unknown[] = [];
+    port.onMessage((m) => got.push(m));
+    port.post({ kind: 'command', id: 'a', type: 'look.create', payload: { subjectId: sarah.id, name: 'Variant 3' }, stream: 'app' });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(got[0]).toMatchObject({ kind: 'result', id: 'a', ok: true });
+    expect(got[1]).toMatchObject({ kind: 'frame', events: [{ type: 'look.upserted', data: { subject_id: sarah.id, name: 'Variant 3', slug: 'variant-3' } }] });
   });
 });

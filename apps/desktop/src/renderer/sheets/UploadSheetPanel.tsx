@@ -99,9 +99,11 @@ export interface UploadSheetPanelProps {
   onClose(): void;
   /** The new variant, so the node can show it. */
   onAdded?(lookId: string): void;
+  /** DL-84 (S12-T03): upload into this variant; without it a variant is created first. */
+  lookId?: string;
 }
 
-export function UploadSheetPanel({ projectId, subjectId, defaultName, onClose, onAdded }: UploadSheetPanelProps) {
+export function UploadSheetPanel({ projectId, subjectId, defaultName, onClose, onAdded, lookId: givenLookId }: UploadSheetPanelProps) {
   const stream = `project:${projectId}` as const;
   const [name, setName] = useState(defaultName);
   const [file, setFile] = useState<PickedFile | null>(null);
@@ -125,8 +127,7 @@ export function UploadSheetPanel({ projectId, subjectId, defaultName, onClose, o
     setBusy(true);
     setError(null);
     // DL-84: `sheet.upload` targets a variant, so the named variant is created first (S12-T04 replaces this panel).
-    getKine()
-      .command('look.create', { subjectId, name: name.trim() }, stream)
+    (givenLookId !== undefined ? Promise.resolve({ lookId: givenLookId }) : getKine().command('look.create', { subjectId, name: name.trim() }, stream))
       .then((created) => {
         // A stub engine may acknowledge with null; the new look id is only used to show the variant.
         const lookId = (created as { lookId?: string } | null)?.lookId ?? '';

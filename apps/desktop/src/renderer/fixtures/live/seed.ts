@@ -616,11 +616,38 @@ function danielSeed(): LiveSeed {
   };
 }
 
+/**
+ * The pipeline plus Sarah, a character with "Variant 1" (no sheet yet) and "Variant 2" (a ready sheet), on the Elements node
+ * (DL-84, S12-T03): two sections, the Elements card shows Variant 2's sheet. Not a reference screen.
+ */
+function sarahSeed(): LiveSeed {
+  const base = pipelineSeed();
+  const subjectId = ulid(95);
+  const look = (n: number): ProjectSnapshot['looks'][number] => ({
+    id: ulid(96 + n), subject_id: subjectId, name: `Variant ${n + 1}`, slug: `variant-${n + 1}`, description: '', locked_sheet_asset_id: null, locked_at: null, voice_ref_asset_id: null, derived_from_look_id: null, panel_crops: null,
+  });
+  const elements = base.snapshot.nodes.find((n) => n.type === 'elements')!;
+  const [cardId, takeId, attemptId, assetId] = [ulid(980), ulid(981), ulid(982), ulid(983)];
+  return {
+    ...base,
+    snapshot: {
+      ...base.snapshot,
+      subjects: [...base.snapshot.subjects, { id: subjectId, kind: 'character', name: 'Sarah', slug: 'sarah', fields: {}, node_id: elements.id }],
+      looks: [...base.snapshot.looks, look(0), look(1)],
+      cards: [...base.snapshot.cards, { id: cardId, node_id: elements.id, kind: 'sheet', look_id: look(1).id, shot_id: null, selected_take_id: takeId, current_take_id: takeId, take_count: 1 }],
+      takes: [...base.snapshot.takes, { id: takeId, card_id: cardId, number: 1, variant_index: 0, kind: 'standard', parent_take_id: null, model_id: null, provider: null, status: 'ready', output_asset_id: assetId, approved_at: null, created_at: T, finished_at: T }],
+      attempts: [...base.snapshot.attempts, { id: attemptId, take_id: takeId, number: 1, trigger: 'user', state: 'ready', pause_reason: null, auto_retry_count: 0, next_retry_at: null, created_at: T, submitted_at: null, finished_at: T }],
+    },
+    media: { ...base.media, [assetId]: { kind: 'sheet', image: SCENE_REVIEW.characters[0]!.image } },
+  };
+}
+
 /** Seeds by fixture name; the scene seed puts the scene-review scene (S05) into the Scenes node and selects it. */
 export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'node-retry': retrySeed(),
   'elements-no-props': noPropsSeed(),
   'elements-daniel': danielSeed(),
+  'elements-sarah': sarahSeed(),
   'home-a-history': homeHistorySeed(),
   'home-a-empty': homeEmptySeed(),
   'canvas-node-spec': nodeSpecSeed(),

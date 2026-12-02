@@ -1,13 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { shallow } from 'zustand/shallow';
-import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { applyFrame, createKineStore } from '../store';
 import { IdentityBadge } from './IdentityBadge';
 import { LookLockPayloadSchema, type CatalogModelsResult } from '@kine/schema';
 import { LockDialogView, lockPayload, REAL_PERSON_NOTICE, showRegisterToggle } from './LockDialog';
-import { AddVariantMenu } from './AddVariantMenu';
-import { defaultLookName, LookListView, unlockPayload } from './LookList';
+import { nextVariantName, previewKind, SheetPreview, unlockPayload } from './VariantSection';
 import { GenerateSheetPanelView, pickSheetModel } from './GenerateSheetPanel';
 import { diffSubject, missingKeys, SubjectFieldsForm, toFieldsDraft, type StoredFields } from './SubjectFieldsForm';
 import { lookIdsKey, readyTakes, scenesUsingSubject, registrationAvailable, selectLookView, sheetCardId, sheetCardState, sheetStatus, subjectIdForNode } from './select';
@@ -102,51 +100,28 @@ describe('other views', () => {
     expect(renderToStaticMarkup(<GenerateSheetPanelView {...p} kind="prop" />)).toContain('Variant name');
   });
 
-  const list = { lookIds: ['l1'], busy: false, error: null, onAddGenerate: noop, onAddUpload: noop, renderRow: (id: string, _shown: boolean, chips: ReactNode) => <i>{id}{chips}</i> };
-  const addChip = (disabled: boolean, label: string, name: string) => new RegExp(`<span class="k-mini k-mini--add nodrag"[^>]*aria-expanded="false"[^>]*aria-disabled="${disabled}" aria-label="${name}"[^>]*>${label}</span>`);
-
-  it('look list: the dashed + Look chip opens the menu (no name field on the node)', () => {
-    const html = renderToStaticMarkup(<LookListView {...list} />);
-    expect(html).toMatch(addChip(false, '\\+ Look', 'Add look'));
-    expect(html).toMatch(/aria-haspopup="menu"/);
-    expect(html).not.toContain('New look name');
-    expect(renderToStaticMarkup(<LookListView {...list} busy />)).toMatch(addChip(true, '\\+ Look', 'Add look'));
+  it('add variant: "Variant <n>", n one more than the highest number used', () => {
+    expect(nextVariantName([])).toBe('Variant 1');
+    expect(nextVariantName(['Variant 1', 'Variant 2'])).toBe('Variant 3');
+    expect(nextVariantName(['Variant 1', 'Variant 4', 'default', 'Look 9'])).toBe('Variant 5');
   });
 
-  it('look list: locations and props add a + Variant', () => {
-    expect(renderToStaticMarkup(<LookListView {...list} kind="prop" />)).toMatch(addChip(false, '\\+ Variant', 'Add variant'));
-  });
-
-  it('add menu: the two choices of the reference, closed until the chip is pressed', () => {
-    expect(renderToStaticMarkup(<AddVariantMenu label="+ Look" onGenerate={noop} onUpload={noop} />)).not.toContain('role="menu"');
-    expect(defaultLookName('character', 1)).toBe('Look 2');
-    expect(defaultLookName('prop', 0)).toBe('Variant 1');
-  });
-
-  it('look list: one chip per look; only the selected look gets the chips, the first by default', () => {
-    const renderRow = (id: string, shown: boolean, chips: ReactNode) => (
-      <b data-row={id} data-shown={String(shown)}>
-        {chips}
-      </b>
-    );
-    const renderChip = (id: string, on: boolean) => <u data-chip={id} data-on={String(on)} />;
-    const first = renderToStaticMarkup(<LookListView {...list} lookIds={['l1', 'l2']} renderRow={renderRow} renderChip={renderChip} />);
-    expect(first).toMatch(/<b data-row="l1" data-shown="true"><div[^>]*><u data-chip="l1" data-on="true"><\/u><u data-chip="l2" data-on="false"><\/u>/);
-    expect(first).toContain('<b data-row="l2" data-shown="false"></b>');
-    const second = renderToStaticMarkup(<LookListView {...list} lookIds={['l1', 'l2']} selected="l2" renderRow={renderRow} renderChip={renderChip} />);
-    expect(second).toContain('<b data-row="l1" data-shown="false"></b>');
-    expect(second).toMatch(/<u data-chip="l2" data-on="true">/);
-    // An unknown selection (a deleted look) falls back to the first.
-    expect(renderToStaticMarkup(<LookListView {...list} lookIds={['l1', 'l2']} selected="gone" renderRow={renderRow} renderChip={renderChip} />)).toContain('data-row="l1" data-shown="true"');
-  });
-
-  it('look list: no looks yet draws No sheet yet with Upload and Generate with AI (W13), and no chips', () => {
-    const html = renderToStaticMarkup(<LookListView {...list} lookIds={[]} />);
-    expect(html).toContain('No sheet yet');
-    expect(html).toContain('Upload');
-    expect(html).toContain('Generate with AI');
-    expect(html).toContain('One image per variant.');
-    expect(html).not.toContain('k-mini--add');
+  it('preview: empty says No sheet yet; generating shows the indeterminate bar; failed shows Retry; an image has no badge or take count', () => {
+    expect(previewKind('', '')).toBe('empty');
+    expect(previewKind('generating', '')).toBe('generating');
+    expect(previewKind('failed', 'a1')).toBe('failed');
+    expect(previewKind('ready', 'a1')).toBe('image');
+    const p = { src: 'x.png', name: 'Variant 2', onOpen: noop, onRetry: noop };
+    expect(renderToStaticMarkup(<SheetPreview {...p} kind="empty" />)).toContain('No sheet yet');
+    const gen = renderToStaticMarkup(<SheetPreview {...p} kind="generating" />);
+    expect(gen).toContain('k-progress--indeterminate');
+    expect(gen).toContain('Generating');
+    expect(renderToStaticMarkup(<SheetPreview {...p} kind="failed" errorMessage="Provider error" />)).toMatch(/Provider error[\s\S]*Retry/);
+    const img = renderToStaticMarkup(<SheetPreview {...p} kind="image" />);
+    expect(img).toContain('<img');
+    expect(img).toContain('src="x.png"');
+    expect(img).not.toContain('k-badge');
+    expect(img).not.toMatch(/take/i);
   });
 });
 

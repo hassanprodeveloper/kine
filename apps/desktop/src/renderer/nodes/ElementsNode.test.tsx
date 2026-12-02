@@ -108,12 +108,15 @@ describe('element card', () => {
     expect(elementStatus(['none'])).toBe('none');
   });
 
-  it('thumbnail: first locked look, else the first look latest sheet image, else the placeholder', () => {
+  it('thumbnail: first locked look, else the newest ready sheet of any look, else the placeholder', () => {
     const base = { subjects: byId([subj('s1', 'character', 'Ali')]) };
     const unlocked = merge(base, { looks: byId([look('l1', 's1'), look('l2', 's1')]) }, sheet('l1', 'c1', 't1', 'asset-first'));
     expect(selectElementCard(state(unlocked), 's1').assetId).toBe('asset-first');
     const locked = merge(base, { looks: byId([look('l1', 's1'), look('l2', 's1', { locked_at: 5, locked_sheet_asset_id: 'asset-locked' })]) }, sheet('l1', 'c1', 't1', 'asset-first'));
     expect(selectElementCard(state(locked), 's1').assetId).toBe('asset-locked');
+    // DL-84 (5), the placeholder bug: the first look has no sheet, the second is ready -> the card shows the second look's sheet.
+    const second = merge(base, { looks: byId([look('l1', 's1'), look('l2', 's1')]) }, sheet('l2', 'c2', 't2', 'asset-second'));
+    expect(selectElementCard(state(second), 's1').assetId).toBe('asset-second');
     expect(selectElementCard(state(merge(base, { looks: byId([look('l1', 's1')]) })), 's1').assetId).toBe('');
     expect(selectElementCard(state(merge(base)), 's1').assetId).toBe('');
   });

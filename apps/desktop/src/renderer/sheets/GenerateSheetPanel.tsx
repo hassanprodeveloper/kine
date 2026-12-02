@@ -147,11 +147,13 @@ export interface GenerateSheetPanelProps {
   /** Prefilled variant name (A-30 numbering); the user can change it. */
   defaultName: string;
   lockedNames: string[];
+  /** DL-84 (S12-T03): the variant this dialog makes the sheet of; without it a variant is created first (S12-T04 replaces this). */
+  lookId?: string;
   onClose(): void;
   /** The new variant is created by the engine, so the node learns of it from the project stream. */
 }
 
-export function GenerateSheetPanel({ projectId, subjectId, subjectName, kind, defaultName, lockedNames, onClose }: GenerateSheetPanelProps) {
+export function GenerateSheetPanel({ projectId, subjectId, subjectName, kind, defaultName, lockedNames, lookId: givenLookId, onClose }: GenerateSheetPanelProps) {
   const stream = `project:${projectId}` as const;
   const [name, setName] = useState(defaultName);
   const [description, setDescription] = useState('');
@@ -185,6 +187,7 @@ export function GenerateSheetPanel({ projectId, subjectId, subjectName, kind, de
   // S12-T04 replaces this panel; this keeps the renderer compiling and working meanwhile.
   const lookRef = useRef<string | null>(null);
   const ensureLook = async (): Promise<string> => {
+    if (givenLookId !== undefined) return givenLookId;
     if (lookRef.current !== null) return lookRef.current;
     const created = await getKine().command('look.create', { subjectId, name: name.trim(), description }, stream);
     const id = (created as { lookId?: string } | null)?.lookId ?? '';

@@ -1,5 +1,5 @@
-// One card of the Elements node (DL-70): thumbnail = the first locked look's sheet image, else the first look's latest sheet
-// image, else the placeholder; name with the kind glyph; badge Generating > Locked > Ready > No sheet. Reads primitives from
+// One card of the Elements node (DL-70): thumbnail = the first locked look's sheet image, else the newest ready sheet of any look (DL-84 (5)),
+// else the placeholder; name with the kind glyph; badge Generating > Locked > Ready > No sheet. Reads primitives from
 // the store by subject id (the memo pattern of SheetNode), so editing one subject re-renders only its card.
 import { memo, useEffect } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -43,9 +43,11 @@ export function selectElementCard(s: KineState, subjectId: string): ElementCardD
   const views = lookIds.map((id) => ({ id, v: selectLookView(s, id) }));
   const locked = views.find((x) => x.v.lockedAt !== null && x.v.lockedAssetId !== '');
   let assetId = locked?.v.lockedAssetId ?? '';
-  if (assetId === '' && views[0] !== undefined) {
-    const cardId = sheetCardId(s, views[0].id);
-    assetId = cardId === '' ? '' : selectCardView(s, cardId).assetId;
+  // DL-84 (5): else the newest ready sheet of any look (ids are ULIDs, so the last one is the newest), not the first look's only.
+  for (let i = views.length - 1; assetId === '' && i >= 0; i--) {
+    const cardId = sheetCardId(s, views[i]!.id);
+    const card = cardId === '' ? undefined : selectCardView(s, cardId);
+    if (card?.state === 'ready') assetId = card.assetId;
   }
   return {
     name: sub?.name ?? '',

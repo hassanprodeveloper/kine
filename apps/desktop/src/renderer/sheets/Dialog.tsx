@@ -8,7 +8,7 @@ export interface DialogProps {
   title: string;
   onClose(): void;
   /** Width from the reference when it differs from `.k-dialog`'s (scene-approve-confirm.html: 460). */
-  width?: number;
+  width?: number | string;
   /** The scrim covers only the area between the title bar and the status bar (providers-add-dialog.html). */
   belowTitleBar?: boolean;
   children: ReactNode;

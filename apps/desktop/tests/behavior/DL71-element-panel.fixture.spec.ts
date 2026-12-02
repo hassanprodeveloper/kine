@@ -18,7 +18,7 @@ test('DL71 pressing a card opens the panel on Looks and marks the card pressed',
   await card(page, 'Ali').click();
   await expect(panel(page)).toBeVisible();
   await expect(panel(page)).toContainText('Ali');
-  await expect(tab(page, 'Looks')).toHaveAttribute('aria-pressed', 'true');
+  await expect(tab(page, 'Character sheets')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('element-looks')).toBeVisible();
   await expect(card(page, 'Ali')).toHaveAttribute('data-pressed', 'true');
 });
@@ -28,7 +28,7 @@ test('DL71 the tabs switch between Looks, Details and Scenes', async ({ page }) 
   await card(page, 'Ferry deck').click();
   await tab(page, 'Details').click();
   await expect(tab(page, 'Details')).toHaveAttribute('aria-pressed', 'true');
-  await expect(tab(page, 'Looks')).toHaveAttribute('aria-pressed', 'false');
+  await expect(tab(page, 'Sheets')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('element-looks')).toHaveCount(0);
   await tab(page, 'Scenes').click();
   await expect(tab(page, 'Scenes')).toHaveAttribute('aria-pressed', 'true');

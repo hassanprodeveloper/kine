@@ -120,6 +120,23 @@ export function createStubPort(seed: LiveSeed): StubPort {
     seq += 1;
     reply({ kind: 'frame', stream: m.stream ?? 'app', fromSeq: seq, toSeq: seq, events: [{ seq, ts: 0, type: 'look.removed', entityId: lookId, data: { id: lookId, subjectId: row.subject_id } }] });
   };
+  /** `look.create` (DL-84): acknowledged with the new look id and a `look.upserted` frame, so the section list grows like the engine's would. */
+  let created = 0;
+  const createLook = (m: Request): void => {
+    const p = (m.payload ?? {}) as { subjectId?: string; name?: string };
+    created += 1;
+    const lookId = `01JFX${String(8000 + created).padStart(21, '0')}`;
+    const name = p.name ?? '';
+    reply({ kind: 'result', id: m.id, ok: true, data: { lookId } });
+    seq += 1;
+    reply({
+      kind: 'frame',
+      stream: m.stream ?? 'app',
+      fromSeq: seq,
+      toSeq: seq,
+      events: [{ seq, ts: 0, type: 'look.upserted', entityId: lookId, data: { subject_id: p.subjectId ?? '', name, slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), description: '', locked_sheet_asset_id: null, locked_at: null, voice_ref_asset_id: null, derived_from_look_id: null, panel_crops: null } }],
+    });
+  };
   return {
     commands,
     post(raw) {
@@ -129,6 +146,10 @@ export function createStubPort(seed: LiveSeed): StubPort {
         const hook = layoutHook();
         if (hook !== undefined && (m.type === 'canvas.arrange' || m.type === 'node.place')) {
           layout(m, hook);
+          return;
+        }
+        if (m.type === 'look.create') {
+          createLook(m);
           return;
         }
         if (m.type === 'look.delete') {
