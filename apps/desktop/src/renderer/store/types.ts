@@ -2,9 +2,9 @@ import type { AppSettings, AppSnapshot, Event, LlmStatusEvent, Stream } from '@k
 
 export type Screen = 'onboarding' | 'home' | 'project' | 'providers' | 'skills';
 
-/** What is selected on the project screen: a canvas node, a scene (Scenes node row) or a card. */
+/** What is selected on the project screen: a canvas node, a scene (Scenes node row), a card or an element (an Elements node card, id = the subject id). */
 export interface Selection {
-  kind: 'node' | 'scene' | 'card';
+  kind: 'node' | 'scene' | 'card' | 'element';
   id: string;
 }
 

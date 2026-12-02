@@ -19,15 +19,9 @@ export interface Outline {
 const nodeState = (n: Ent | undefined): OutlineState | undefined =>
   n === undefined ? undefined : n['state'] === 'working' || n['state'] === 'preparing' ? 'run' : n['state'] === 'ready' ? 'ok' : undefined;
 
-/** Count text of one sheet group: "6 characters", "3 props, 9 locations". */
-function plural(n: number, one: string): string {
-  return `${n} ${one}${n === 1 ? '' : 's'}`;
-}
-
 /** The rows from the store slices; `expandedScene` is the scene whose shots are listed. Pure. */
 export function buildOutline(s: Pick<KineState, 'entities'>, selection: KineState['ui']['selection']): Outline {
   const nodes = ents(s, 'nodes');
-  const subjects = ents(s, 'subjects');
   const rows: OutlineRow[] = [];
   const target: Record<string, string> = {};
   const byType = (t: string): [string, Ent][] =>
@@ -46,19 +40,7 @@ export function buildOutline(s: Pick<KineState, 'entities'>, selection: KineStat
   stage('idea', 'Idea', 'sparkle', true);
   stage('script', 'Script', 'script', true);
 
-  // Sheet groups by subject kind: characters, then props and locations together (as the reference groups them).
-  const sheetsOf = (kinds: readonly string[]): { nodeId: string; kind: string }[] =>
-    Object.values(subjects)
-      .filter((sub) => kinds.includes(String(sub['kind'])) && typeof sub['node_id'] === 'string')
-      .map((sub) => ({ nodeId: sub['node_id'] as string, kind: String(sub['kind']) }));
-  const chars = sheetsOf(['character']);
-  const rest = sheetsOf(['prop', 'location']);
-  if (chars.length > 0) add('sheets-characters', chars[0]!.nodeId, { label: `Sheets · ${plural(chars.length, 'character')}`, icon: 'chevr', depth: 0 });
-  if (rest.length > 0) {
-    const n = (k: string): number => rest.filter((r) => r.kind === k).length;
-    const parts = [n('prop') > 0 ? plural(n('prop'), 'prop') : '', n('location') > 0 ? plural(n('location'), 'location') : ''].filter(Boolean);
-    add('sheets-props-locations', rest[0]!.nodeId, { label: `Sheets · ${parts.join(', ')}`, icon: 'chevr', depth: 0 });
-  }
+  stage('elements', 'Elements', null, false);
 
   stage('scenes', 'Scenes', 'film', true);
   const scenesNode = byType('scenes')[0]?.[0];

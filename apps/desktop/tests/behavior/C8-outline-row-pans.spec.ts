@@ -9,8 +9,8 @@ test('C8 clicking an outline row selects its node and pans the canvas to it', as
   const tree = page.locator('.k-tree');
   await expect(tree.locator('.k-tree__label', { hasText: /^Script$/ })).toBeVisible();
   const labels = await tree.locator('.k-tree__label').allTextContents();
-  for (const l of ['Idea', 'Script', 'Scenes', 'Film', 'Video editor']) expect(labels).toContain(l);
-  expect(labels.some((l) => l.startsWith('Sheets · '))).toBe(true);
+  for (const l of ['Idea', 'Script', 'Elements', 'Scenes', 'Film', 'Video editor']) expect(labels).toContain(l);
+  expect(labels.some((l) => l.startsWith('Sheets · '))).toBe(false); // DL-70: the Elements row replaces the Sheets groups
   expect(labels.some((l) => /^S\d\d /.test(l))).toBe(true);
 
   const before = await viewport(page);

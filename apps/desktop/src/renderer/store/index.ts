@@ -68,7 +68,7 @@ export function closeOverlay(store: StoreApi<KineState> = kineStore): void {
 
 /** The right slot a selection opens: a scene opens the scene panel, a node or card the inspector (canvas-nodes.md). */
 export function rightPanelFor(selection: Selection | null): RightPanel {
-  if (selection === null) return null;
+  if (selection === null || selection.kind === 'element') return null; // the Element panel comes with S8-T05
   return selection.kind === 'scene' ? 'scene' : 'inspector';
 }
 

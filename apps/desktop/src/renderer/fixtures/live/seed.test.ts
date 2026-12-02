@@ -29,8 +29,8 @@ describe('live fixture seeds', () => {
       for (const d of Object.values(seed.sceneDetails ?? {})) expect(() => SceneDetailResultSchema.parse(d)).not.toThrow();
       const entities = seedFromSnapshot(parseSnapshot(seed.snapshot));
       expect(entities['project']![LIVE_PROJECT_ID]).toMatchObject({ name: 'The Last Ferry' });
-      // The pipeline seeds have twelve nodes (Idea, Film and Video editor included, A-10); the node-spec seed has its six sheet nodes (S2-T17).
-      expect(Object.keys(entities['nodes']!)).toHaveLength(name === 'canvas-node-spec' ? 6 : name === 'home-a-history' || name === 'home-a-empty' ? 0 : 12);
+      // The pipeline seeds have thirteen nodes (Idea, Film, Video editor included, A-10; plus the Elements node, S8-T04); the node-spec seed has its six sheet nodes (S2-T17).
+      expect(Object.keys(entities['nodes']!)).toHaveLength(name === 'canvas-node-spec' ? 6 : name === 'home-a-history' || name === 'home-a-empty' ? 0 : 13);
       // Every sheet node has its subject, every shots node its scene.
       for (const n of seed.snapshot.nodes) {
         if (n.type === 'sheet') expect(seed.snapshot.subjects.some((s) => s.node_id === n.id)).toBe(true);

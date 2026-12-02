@@ -160,6 +160,8 @@ function pipelineSnapshot(name: string, sceneOverride?: { index: number; sluglin
     node(ids.script, 'script', POS.script, { approval: 'approved', ref_id: SCRIPT_VERSION_ID }),
     node(ids.scenes, 'scenes', POS.scenes, { approval: 'approved', ref_id: SCRIPT_VERSION_ID }),
     ...SHEET_KEYS.map((k, i) => node(sheetNode(i), 'sheet', POS[k])),
+    // DL-70: the one Elements node, below the sheet nodes (those stay until S8-T05); it reads every subject.
+    node(ulid(73), 'elements', { x: 800, y: 1400 }, { idem_key: 'elements:root' }),
     ...SHOT_KEYS.map((k, i) => node(shotsNode(i), 'shots', POS[k], { ref_id: sceneId(i), state: k === 's02' ? 'working' : k === 's03' ? 'preparing' : 'ready' })),
     // Film and Video editor (A-10): the engine ensures both once a Shots node exists, ready, at the W8 columns.
     node(ulid(70), 'film', POS.film, { idem_key: 'film:root' }),

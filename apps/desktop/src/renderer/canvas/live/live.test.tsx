@@ -135,6 +135,7 @@ describe('node ports', () => {
       idea: { in: false, out: true },
       script: { in: true, out: true },
       sheet: { in: true, out: false },
+      elements: { in: true, out: true },
       scenes: { in: true, out: false },
       shots: { in: true, out: true },
       film: { in: true, out: true },

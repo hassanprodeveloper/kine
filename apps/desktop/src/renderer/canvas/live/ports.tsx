@@ -9,13 +9,14 @@ export interface Ports {
 }
 
 /**
- * Ports per live node type, from the canvas-nodes.md table: Idea out; Script in, out; Sheet in; Scenes in only (its out
+ * Ports per live node type, from the canvas-nodes.md table: Idea out; Script in, out; Sheet in; Elements in, out; Scenes in only (its out
  * ports are one per row, `RowPort`); Shots in, out; Film in, out; Editor in. `style` has no design and `shot` (a card on the scene canvas) has no ports: neither is listed.
  */
 export const PORTS: Readonly<Record<string, Ports>> = {
   idea: { in: false, out: true },
   script: { in: true, out: true },
   sheet: { in: true, out: false },
+  elements: { in: true, out: true },
   scenes: { in: true, out: false },
   shots: { in: true, out: true },
   film: { in: true, out: true },

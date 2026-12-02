@@ -53,7 +53,10 @@ export function deriveEdges(entities: Record<string, unknown>, prev: readonly Ed
   const lastScenes = of('scenes').at(-1);
   if (script !== undefined) {
     for (const idea of of('idea')) add(idea, script);
-    for (const node of of('scenes')) add(script, node);
+    // DL-70: Script -> Elements -> every Scenes node; Script -> Scenes only while there is no Elements node.
+    const elements = of('elements')[0];
+    if (elements !== undefined) add(script, elements);
+    for (const node of of('scenes')) add(elements ?? script, node);
     for (const sheet of of('sheet')) add(script, sheet);
   }
   if (lastScenes !== undefined) {

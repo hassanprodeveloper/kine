@@ -35,7 +35,10 @@ test('C7 live-seeded: below 40% zoom the Script and Scenes nodes render their he
   const pane = page.getByTestId('root-canvas');
   const box = (await pane.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + 20);
+  // DL-72: a plain wheel pans; Ctrl+wheel zooms.
+  await page.keyboard.down('Control');
   for (let i = 0; i < 20 && (await zoom(page)) >= 0.4; i++) await page.mouse.wheel(0, 400);
+  await page.keyboard.up('Control');
   expect(await zoom(page)).toBeLessThan(0.4);
 
   await expect(page.getByTestId('script-preview')).toHaveCount(0);
