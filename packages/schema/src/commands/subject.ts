@@ -57,10 +57,10 @@ export const LookDeleteResultSchema = z.strictObject({ lookId: UlidSchema });
 
 /** Q-2-26: lock a ready sheet take (also selects it), or unlock a look no shot uses. */
 export const LookLockPayloadSchema = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("lock"), lookId: UlidSchema, takeId: UlidSchema, registerIdentity: z.boolean().optional() }),
+  z.strictObject({ action: z.literal("lock"), lookId: UlidSchema, takeId: UlidSchema, registerIdentity: z.boolean().optional(), confirm: z.boolean().optional() }),
   z.strictObject({ action: z.literal("unlock"), lookId: UlidSchema }),
 ]);
-export const LookLockResultSchema = z.strictObject({ lookId: UlidSchema, locked: z.boolean() });
+export const LookLockResultSchema = z.strictObject({ lookId: UlidSchema, locked: z.boolean(), affectedShotIds: z.array(UlidSchema).optional() });
 
 export const LookRegisterIdentityPayloadSchema = z.strictObject({ lookId: UlidSchema });
 export const LookRegisterIdentityResultSchema = z.strictObject({

@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { UlidSchema } from "../ids";
+import { SheetInspectOutputSchema } from "../llm/sheet-inspect";
 import { defineCommandSchemas } from "./map";
 
 // Sheet commands (03 §3 `sheet`; Q-2-19, Q-2-51).
@@ -21,6 +22,9 @@ export const SheetWritePromptPayloadSchema = z.strictObject({
   /** The look description typed in the dialog (DL-85); replaces the stored one in the step input. */
   description: z.string().trim().optional(),
   modelId: z.string().min(1).optional(),
+  /** DL-98: `revise` / `extend` write from an existing take (`fromTakeId`). */
+  mode: z.enum(["new", "revise", "extend"]).default("new"),
+  fromTakeId: UlidSchema.optional(),
 });
 export const SheetWritePromptResultSchema = z.strictObject({ prompt: z.string().min(1) });
 export const SheetGenerateResultSchema = z.strictObject({ cardId: UlidSchema, takeIds: z.array(UlidSchema) });
@@ -32,11 +36,28 @@ export const SheetUploadPayloadSchema = z.strictObject({
 });
 export const SheetUploadResultSchema = z.strictObject({ lookId: UlidSchema, cardId: UlidSchema, takeId: UlidSchema });
 
+/** DL-98: revise or extend a sheet take; a new take is created. */
+export const SheetRevisePayloadSchema = z.strictObject({
+  lookId: UlidSchema,
+  fromTakeId: UlidSchema,
+  instruction: z.string().trim().min(1),
+  issueIds: z.array(UlidSchema).optional(),
+  mode: z.enum(["revise", "extend"]),
+  modelId: z.string().min(1).optional(),
+});
+export const SheetReviseResultSchema = z.strictObject({ takeId: UlidSchema });
+
+/** DL-98: Claude inspects one sheet take; the result is the step output. */
+export const SheetInspectPayloadSchema = z.strictObject({ lookId: UlidSchema, takeId: UlidSchema });
+export const SheetInspectResultSchema = SheetInspectOutputSchema;
+
 declare module "./map" {
   interface CommandMap {
     "sheet.generate": { payload: z.input<typeof SheetGeneratePayloadSchema>; result: z.output<typeof SheetGenerateResultSchema> };
     "sheet.writePrompt": { payload: z.input<typeof SheetWritePromptPayloadSchema>; result: z.output<typeof SheetWritePromptResultSchema> };
     "sheet.upload": { payload: z.input<typeof SheetUploadPayloadSchema>; result: z.output<typeof SheetUploadResultSchema> };
+    "sheet.revise": { payload: z.input<typeof SheetRevisePayloadSchema>; result: z.output<typeof SheetReviseResultSchema> };
+    "sheet.inspect": { payload: z.input<typeof SheetInspectPayloadSchema>; result: z.output<typeof SheetInspectResultSchema> };
   }
 }
 
@@ -44,4 +65,6 @@ defineCommandSchemas({
   "sheet.generate": { payload: SheetGeneratePayloadSchema, result: SheetGenerateResultSchema },
   "sheet.writePrompt": { payload: SheetWritePromptPayloadSchema, result: SheetWritePromptResultSchema },
   "sheet.upload": { payload: SheetUploadPayloadSchema, result: SheetUploadResultSchema },
+  "sheet.revise": { payload: SheetRevisePayloadSchema, result: SheetReviseResultSchema },
+  "sheet.inspect": { payload: SheetInspectPayloadSchema, result: SheetInspectResultSchema },
 });
