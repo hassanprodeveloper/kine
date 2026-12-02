@@ -9,7 +9,7 @@ interface InitMessage {
   type: 'init';
   packaged: boolean;
   appVersion?: string;
-  paths: { userData: string; projectsRoot: string; resources: string; temp: string; migrations: string };
+  paths: { userData: string; projectsRoot: string; legacyUserData?: string; resources: string; temp: string; migrations: string };
 }
 
 interface ParentMessage {

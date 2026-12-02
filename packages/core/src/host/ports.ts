@@ -2,6 +2,8 @@
 export interface Paths {
   readonly userData: string;
   readonly projectsRoot: string;
+  /** DL-95 (2): the old `@kine/desktop` folder; registry paths under it that no longer exist resolve under `userData`. */
+  readonly legacyUserData?: string;
   readonly resources: string;
   readonly temp: string;
   /** Root holding `app/` and `project/` migration folders: repo `migrations/` in dev/test, `<resources>/migrations` packaged (Q-1-39, Q-1-56). */

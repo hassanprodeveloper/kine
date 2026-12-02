@@ -9,9 +9,6 @@ export const command = defineCommand({
   result: AppPickDirectoryResultSchema,
   stream: 'app',
   async handle(ctx) {
-    // Test builds only (Q-1-26, 14 §7): e2e cannot drive the native dialog, so the env var stands in for the pick.
-    const testRoot = ctx.engine.boot.testMode ? process.env['KINE_TEST_PROJECTS_ROOT'] : undefined;
-    if (testRoot) return { path: testRoot };
     return ctx.engine.get('hostRpc').call('dialog.openDirectory', {});
   },
 });

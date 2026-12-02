@@ -1,12 +1,13 @@
 // Project module (Task 1.17): provides the `projects` service and registers the `project` stream
 // prefix with the engine's stream registry (03 §5).
 import { hostname } from 'node:os';
+import { join } from 'node:path';
 import { ulid } from 'ulid';
 import { StreamHub, type HubSink } from '../events/stream-hub';
 import { defineModule } from '../modules';
 import type { StreamProvider, StreamSink } from '../streams';
+import { makeRegistryPathResolver } from './registry-path';
 import { createProjectService, type ProjectService } from './service';
-import { join } from 'node:path';
 
 declare module '../modules' {
   interface EngineServices {
@@ -40,6 +41,7 @@ export const projectModule = defineModule({
       hub,
       migrationsFolder: join(ctx.paths.migrations, 'project'),
       nativeBinding: ctx.boot.nativeBinding,
+      resolvePath: makeRegistryPathResolver(ctx.paths),
       lockEnv: { appInstanceId: ulid(), hostname: hostname(), pid: process.pid, appVersion: ctx.boot.appVersion ?? APP_VERSION_UNKNOWN },
     });
     ctx.provide('projects', service);

@@ -26,8 +26,8 @@ export const query = defineQuery({
   result: StorageFreeSpaceResultSchema,
   stream: 'app',
   async handle(ctx, p) {
-    // Omitted path: the effective projects root (Q-1-101), the folder project.create would use.
-    const path = p.path ?? ctx.engine.get('settings').get('projectsRoot') ?? ctx.engine.paths.projectsRoot;
+    // Omitted path: the fixed films root (DL-95), the folder project.create uses.
+    const path = p.path ?? ctx.engine.paths.projectsRoot;
     if (!isAbsolute(path)) throw kineError('invalid_request', 'The folder path must be absolute', { scope: 'app', at: ctx.now });
     let dir = path;
     for (;;) {

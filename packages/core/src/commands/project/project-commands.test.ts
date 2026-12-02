@@ -127,10 +127,10 @@ describe('project lifecycle over the engine', () => {
     expect(after).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
   });
 
-  it('uses an explicit root, and rejects bad payloads', async () => {
+  it('creates under the fixed films root whatever payload.root holds (DL-95), and rejects bad payloads', async () => {
     const r = await boot();
     const created = await r.ok<{ absPath: string }>('command', 'project.create', { name: 'Elsewhere', root: join(dir, 'other') });
-    expect(created.absPath).toBe(join(resolve(dir, 'other'), 'elsewhere'));
+    expect(created.absPath).toBe(join(resolve(dir, 'projects'), 'elsewhere'));
     expect(await r.call('command', 'project.create', { name: '   ' })).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
     expect(await r.call('command', 'project.open', { id: 'nope' })).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
     expect(await r.call('command', 'project.open', { id: ulid() })).toMatchObject({ ok: false, error: { code: 'invalid_request' } });

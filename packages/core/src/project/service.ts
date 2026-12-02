@@ -31,6 +31,8 @@ export function discoverHooks(): ProjectHook[] {
   return buildHooks(import.meta.glob<HookFile>(['./hooks/*.ts', '!./hooks/*.test.ts'], { eager: true }));
 }
 
+import type { RegistryPathResolver } from './registry-path';
+
 export interface ProjectServiceDeps {
   appDb: AppDb;
   clock: Clock;
@@ -45,6 +47,8 @@ export interface ProjectServiceDeps {
   /** Test override: replaces hook discovery. */
   hooks?: ProjectHook[];
   newId?: () => string;
+  /** DL-95 (2): maps a registry `abs_path` to where it lives now (legacy userData folder). Default: identity. */
+  resolvePath?: RegistryPathResolver;
   onListenerError?: (err: unknown) => void;
 }
 
@@ -184,7 +188,7 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
 
     const row = registry(id);
     if (row === undefined) throw kineError('invalid_request', `unknown project ${id}`, { at: clock.now() });
-    const root = row.absPath;
+    const root = (deps.resolvePath ?? ((p: string) => p))(row.absPath);
     if (!existsSync(join(root, PROJECT_DB_FILE))) {
       appDb.orm.update(projectsTable).set({ missing: true }).where(eq(projectsTable.id, id)).run();
       throw kineError('invalid_request', 'The project folder is missing', { at: clock.now() });

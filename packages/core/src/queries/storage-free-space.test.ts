@@ -23,11 +23,11 @@ describe('storage.freeSpace', () => {
     const r = await query.handle(ctx(null, join(dir, 'not', 'yet')), {});
     expect(r.freeBytes).toBeGreaterThan(0);
   });
-  it('omitted path prefers the configured projects root', async () => {
-    // The default root is unreadable (relative); only the configured root can succeed.
-    const r = await query.handle(ctx(dir, 'relative/nowhere'), {});
+  it('omitted path ignores settings.projectsRoot and measures the films root (DL-95)', async () => {
+    // The configured root is unreadable (relative); only the films root can succeed.
+    const r = await query.handle(ctx('relative/elsewhere', dir), {});
     expect(r.freeBytes).toBeGreaterThan(0);
-    await expect(query.handle(ctx(null, 'relative/nowhere'), {})).rejects.toMatchObject({ kine: { code: 'invalid_request' } });
+    await expect(query.handle(ctx(dir, 'relative/nowhere'), {})).rejects.toMatchObject({ kine: { code: 'invalid_request' } });
   });
   it('an explicit path wins', async () => {
     const r = await query.handle(ctx(null, 'relative/nowhere'), { path: dir });

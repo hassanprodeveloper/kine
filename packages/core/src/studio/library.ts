@@ -1,4 +1,4 @@
-// Studio library bootstrap (16 §4, H17): `<projectsRoot>/_studio/` is a project-shaped workspace with one registry
+// Studio library bootstrap (16 §4, H17): `<films root>/_studio/` (DL-95) is a project-shaped workspace with one registry
 // row `kind = 'studio'` and one fixed `studio` node on canvas `studio`. Idempotent; never listed as a project.
 import { existsSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';

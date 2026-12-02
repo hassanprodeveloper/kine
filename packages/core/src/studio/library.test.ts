@@ -82,7 +82,7 @@ describe('ensureStudioLibrary', () => {
   it('projects.list excludes the library', () => {
     ensureStudioLibrary(deps, root);
     const made = svc.create({ name: 'Film', root });
-    const ctx = { engine: { get: () => appDb } } as unknown as Parameters<typeof projectsList.handle>[0];
+    const ctx = { engine: { get: () => appDb, paths: { userData: join(dir, 'ud') } } } as unknown as Parameters<typeof projectsList.handle>[0];
     const out = projectsList.handle(ctx, {}) as { projects: { id: string }[] };
     expect(out.projects.map((p) => p.id)).toEqual([made.id]);
   });

@@ -1,3 +1,4 @@
+import { makeRegistryPathResolver } from './registry-path';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -150,6 +151,36 @@ describe('create', () => {
     expect(db.prepare('SELECT COUNT(*) AS n FROM node').get()).toEqual({ n: 1 });
     expect(db.prepare('SELECT type, entity_id FROM event').all()).toEqual([{ type: 'node.upserted', entity_id: 'n1' }]);
     db.close();
+  });
+});
+
+describe('legacy userData registry paths (DL-95 2)', () => {
+  const legacyUd = (): string => join(dir, 'old');
+  const makeWith = (): ProjectService =>
+    createProjectService({
+      appDb,
+      clock: { now: () => clock },
+      timers,
+      hub: new StreamHub({ timers }),
+      migrationsFolder: join(migrations, 'project'),
+      lockEnv: { appInstanceId: 'inst-1', hostname: 'host-a', pid: 100, appVersion: '0.0.0-test', isPidAlive: (p) => alive.has(p) },
+      hooks: [],
+      resolvePath: makeRegistryPathResolver({ userData: join(dir, 'new'), legacyUserData: legacyUd() }),
+    });
+
+  it('opens a row under the vanished legacy folder from the new folder, leaving the row untouched', () => {
+    const svc = makeWith();
+    const p = svc.create({ name: 'Film', root: join(dir, 'new', 'films') });
+    const stale = join(legacyUd(), 'films', 'film');
+    appDb.sqlite.prepare('UPDATE projects SET abs_path = ? WHERE id = ?').run(stale, p.id);
+    expect(svc.open(p.id).root).toBe(p.absPath);
+    expect((appDb.sqlite.prepare('SELECT abs_path FROM projects WHERE id = ?').get(p.id) as { abs_path: string }).abs_path).toBe(stale);
+  });
+
+  it('opens a row elsewhere (custom root) where it is', () => {
+    const svc = makeWith();
+    const p = svc.create({ name: 'Film', root: join(dir, 'custom') });
+    expect(svc.open(p.id).root).toBe(p.absPath);
   });
 });
 

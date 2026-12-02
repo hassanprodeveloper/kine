@@ -31,12 +31,10 @@ describe('app.pickDirectory (Q-1-29)', () => {
     const { ctx } = rig({ testMode: false, path: null });
     expect(await command.handle(ctx, {})).toEqual({ path: null });
   });
-  it('honours KINE_TEST_PROJECTS_ROOT only in test mode (the native dialog cannot be driven)', async () => {
+  it('ignores KINE_TEST_PROJECTS_ROOT (DL-95: the films root is fixed); the dialog is always used', async () => {
     vi.stubEnv('KINE_TEST_PROJECTS_ROOT', '/tmp/kine-root');
     const t = rig({ testMode: true, path: '/dialog' });
-    expect(await command.handle(t.ctx, {})).toEqual({ path: '/tmp/kine-root' });
-    expect(t.calls).toEqual([]);
-    const r = rig({ testMode: false, path: '/dialog' });
-    expect(await command.handle(r.ctx, {})).toEqual({ path: '/dialog' });
+    expect(await command.handle(t.ctx, {})).toEqual({ path: '/dialog' });
+    expect(t.calls).toEqual(['dialog.openDirectory']);
   });
 });
