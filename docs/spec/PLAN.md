@@ -538,3 +538,7 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-50 | A "style suffix" from the film guide for prompts typed by hand straight to a provider (no LLM in between), D9. DL-97 applies the guide only where Claude writes the prompt. |
 | PL-51 | Cross-film learning (DL-100 (5)): an opt-in app.db `model_lesson` promoted by hand from film lessons ("model X tends to add captions"). Later phase. |
 | PL-52 | Settings sections not in DL-102: AI writing assistant (backend form) and About / licenses (13 §3). Build when a reference or owner brief exists. |
+| PL-53 | S14 close follow-up (a): the renderer shows the first usable video model as "Default" on the chip and in the inspector (A-93). Before S17/S23 ship film and app defaults, give the renderer the resolved default (DL-93 (1)) and update A-93. |
+| PL-54 | S14 close follow-up (b): DL-93 (3) ties each warning-row button to its case: "Choose model" only when the shot's model is unusable, "Open Providers" only when no video model is usable. Today both always show; add a `GenerationCard` test with `modelUnavailable: true`. |
+| PL-55 | S14 close follow-up (c): a card that adds a keyframe or transition lists `M3` (and `M4`) on its IDs line, so the row gate runs the motion spec instead of the slice close finding it. |
+| PL-56 | S14 close follow-up (d): `apps/desktop/tests/visual/README.md:111` still quotes the old "1 of 64 all approved" Scenes footer. Cosmetic. |
