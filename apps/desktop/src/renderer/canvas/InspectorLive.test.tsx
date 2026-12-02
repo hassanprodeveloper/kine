@@ -2,7 +2,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { TakeDetailResult } from '@kine/schema';
 import type { KineState } from '../store';
-import { InspectorCardView, inspectorBadge, qualityLabel, selectInspectorCard } from './InspectorLive';
+import type { CatalogModelsResult } from '@kine/schema';
+import { InspectorCardView, inspectorBadge, qualityLabel, selectInspectorCard, selectParams } from './InspectorLive';
 
 const state = (entities: KineState['entities']): KineState => ({ entities, ui: { projectId: 'p' } }) as unknown as KineState;
 const entities = {
@@ -41,5 +42,40 @@ describe('InspectorLive', () => {
     for (const w of ['S02 · SH02', 'T1', 'T2', 'Re-roll', 'Compare', 'Close on Mara', 'Image1', 'Ali · Jacket', 'Draft · 480p · 16:9', '10 s', '48213907', 'Approve take', 'Finalize']) expect(html).toContain(w);
     expect(html).toMatch(/Finalize/);
     expect(html.match(/disabled=""/g)).toHaveLength(1); // approved=false: Finalize disabled, Approve enabled
+  });
+  it('draws the Model and param selects from the catalog, only for usable models and enum resolution/ratio', () => {
+    const catalog = {
+      models: [
+        { id: 'seedance-2.5', displayName: 'Seedance 2.5', modality: 'video' },
+        { id: 'kling-3.0', displayName: 'Kling 3.0', modality: 'video' },
+        { id: 'hailuo-02', displayName: 'Hailuo 02', modality: 'video' },
+      ],
+      availability: [
+        { modelId: 'seedance-2.5', available: true },
+        { modelId: 'kling-3.0', available: true },
+        { modelId: 'hailuo-02', available: false },
+      ],
+      optionSpecs: {
+        'seedance-2.5': [
+          { key: 'resolution', type: 'enum', label: 'Resolution', default: '720p', options: [{ value: '480p', label: '480p' }, { value: '720p', label: '720p' }] },
+          { key: 'audio', type: 'bool', label: 'Audio', default: true },
+        ],
+      },
+    } as unknown as CatalogModelsResult;
+    expect(selectParams(catalog.optionSpecs['seedance-2.5']).map((p) => p.key)).toEqual(['resolution']);
+    const d = selectInspectorCard(state(entities), 'c1')!;
+    const html = renderToStaticMarkup(<InspectorCardView data={d} catalog={catalog} detail={detail} busy={false} error={null} onApprove={() => undefined} onFinalize={() => undefined} />);
+    expect(html).toContain('Seedance 2.5');
+    expect(html).toContain('Kling 3.0');
+    expect(html).not.toContain('Hailuo 02');
+    expect(html).toContain('aria-label="Resolution"');
+    expect(html).not.toContain('Audio');
+    expect(html.match(/class="k-sel"/g)).toHaveLength(2);
+  });
+  it('shows a refusal in the alert section', () => {
+    const d = selectInspectorCard(state(entities), 'c1')!;
+    const html = renderToStaticMarkup(<InspectorCardView data={d} detail={detail} busy={false} error="not a usable model" onApprove={() => undefined} onFinalize={() => undefined} />);
+    expect(html).toContain('role="alert"');
+    expect(html).toContain('not a usable model');
   });
 });

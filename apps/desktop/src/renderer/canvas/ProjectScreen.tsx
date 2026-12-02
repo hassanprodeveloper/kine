@@ -13,7 +13,7 @@ import { useAppBanners, useStatusBar } from '../shell/live-status';
 import { Badge, Button, EmptyState } from '../ui';
 import { ScenePanelLive } from '../scenes/ScenePanelLive';
 import { ElementPanelLive } from '../sheets/ElementPanelLive';
-import { InspectorLive } from './InspectorLive';
+import { InspectorLive, InspectorShotsNode } from './InspectorLive';
 import { OutlineLive } from './OutlineLive';
 import { RootCanvas } from './RootCanvas';
 
@@ -54,6 +54,7 @@ export function OutlineAside({ tree = false }: { tree?: boolean }) {
 export function RightSlot({ panel }: { panel: RightPanel }) {
   const selection = useKine((s) => s.ui.selection);
   if (panel === 'inspector') {
+    if (selection?.kind === 'node') return <InspectorShotsNode nodeId={selection.id} />;
     return selection?.kind === 'card' ? <InspectorLive cardId={selection.id} /> : <aside className="k-inspector" style={{ flex: 'none' }} aria-label="Inspector" />;
   }
   if (panel === 'scene') return <ScenePanelLive />;

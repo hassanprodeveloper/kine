@@ -2,12 +2,13 @@
 // state; Takes (T1, T2, display only; Re-roll and Compare render as drawn and do nothing, U5); Prompt, References (the frozen looks),
 // Generation from `take.detail`; Approve take sends `take.approve` and Finalize sends `take.finalize` on the card's current take.
 import { useEffect, useMemo, useState } from 'react';
-import type { TakeDetailResult } from '@kine/schema';
+import type { CatalogModelsResult, OptionSpec, TakeDetailResult } from '@kine/schema';
 import { getKine } from '../kine';
 import { badgeFor, selectCardView } from '../cards/GenerationCard';
 import { Icon } from '../shell/icons';
 import { useKine, type KineState } from '../store';
 import { sortedScenes } from '../nodes/ScenesNode';
+import { usableVideoModels, type VideoModelOption } from '../cards/ShotModel';
 import type { BadgeSpec } from './design/Badge';
 import { Inspector, InspectorProp, InspectorPrompt, InspectorSection, InspectorTakes, type TakeThumb } from './design/Inspector';
 
@@ -16,6 +17,9 @@ const pad2 = (n: number): string => String(n).padStart(2, '0');
 
 export interface InspectorCardData {
   cardId: string;
+  shotId: string;
+  /** The shot's own settings (`shot.settings_json`). */
+  shotSettings: Record<string, string | number | boolean>;
   takeId: string;
   title: string;
   state: string;
@@ -26,6 +30,16 @@ export interface InspectorCardData {
   references: string[];
   duration: number | null;
   modelId: string | null;
+}
+
+function parseSettings(raw: unknown): Record<string, string | number | boolean> {
+  if (typeof raw !== 'string') return {};
+  try {
+    const v = JSON.parse(raw) as unknown;
+    return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, string | number | boolean>) : {};
+  } catch {
+    return {};
+  }
 }
 
 /** What the inspector reads from the store for one card; primitives and small arrays only, compared shallowly by `useShallow`. */
@@ -55,6 +69,8 @@ export function selectInspectorCard(s: KineState, cardId: string): InspectorCard
   const take = s.entities['takes']?.[view.takeId] as Entity | undefined;
   return {
     cardId,
+    shotId: typeof card['shot_id'] === 'string' ? card['shot_id'] : '',
+    shotSettings: parseSettings(shot?.['settings_json']),
     takeId: view.takeId,
     title,
     state: view.state,
@@ -82,8 +98,18 @@ export function qualityLabel(kind: string, settings: Record<string, string | num
 
 const TAKE_POSTER = 'var(--surface-inset)';
 
+/** The manifest params the inspector edits as selects: resolution and the aspect ratio (DL-93, A-94). */
+const PARAM_KEYS = ['resolution', 'ratio', 'aspect_ratio'];
+export function selectParams(specs: readonly OptionSpec[] | undefined): OptionSpec[] {
+  return (specs ?? []).filter((p) => PARAM_KEYS.includes(p.key) && p.type === 'enum' && (p.options?.length ?? 0) > 0);
+}
+
 export interface InspectorCardViewProps {
   data: InspectorCardData;
+  /** `catalog.models`; null until loaded (the Model row then shows the id read-only). */
+  catalog?: CatalogModelsResult | null;
+  onModel?: (modelId: string) => void;
+  onSetting?: (key: string, value: string | number) => void;
   detail: TakeDetailResult | null;
   busy: boolean;
   error: string | null;
@@ -91,12 +117,17 @@ export interface InspectorCardViewProps {
   onFinalize: () => void;
 }
 
-export function InspectorCardView({ data, detail, busy, error, onApprove, onFinalize }: InspectorCardViewProps) {
+export function InspectorCardView({ data, catalog = null, onModel, onSetting, detail, busy, error, onApprove, onFinalize }: InspectorCardViewProps) {
   const thumbs: TakeThumb[] = data.takes.map((t) => ({ id: t.id, label: `T${t.number}`, poster: TAKE_POSTER, selected: t.selected }));
   const settings = detail?.request.settings ?? {};
   const duration = detail?.request.durationSec ?? data.duration;
   const seed = settings['seed'];
   const ready = data.state === 'ready';
+  const modelId = data.modelId ?? detail?.take.modelId ?? '';
+  const models: VideoModelOption[] = catalog === null ? [] : usableVideoModels(catalog);
+  const params = catalog === null ? [] : selectParams(catalog.optionSpecs[modelId]);
+  const options = models.some((m) => m.id === modelId) || modelId === '' ? models : [{ id: modelId, name: modelId }, ...models];
+  const current = (key: string, def: unknown): string => String(data.shotSettings[key] ?? settings[key] ?? def ?? '');
   return (
     <Inspector
       icon="play"
@@ -138,7 +169,31 @@ export function InspectorCardView({ data, detail, busy, error, onApprove, onFina
         ))}
       </InspectorSection>
       <InspectorSection title="Generation">
-        <InspectorProp label="Model">{detail?.take.modelId ?? data.modelId ?? ''}</InspectorProp>
+        {catalog === null ? (
+          <InspectorProp label="Model">{modelId}</InspectorProp>
+        ) : (
+          <InspectorProp label="Model">
+            <select aria-label="Model" className="k-sel" value={modelId} onChange={(e) => onModel?.(e.target.value)}>
+              {modelId === '' ? <option value="">Default</option> : null}
+              {options.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </InspectorProp>
+        )}
+        {params.map((p) => (
+          <InspectorProp key={p.key} label={p.label}>
+            <select aria-label={p.label} className="k-sel" value={current(p.key, p.default)} onChange={(e) => onSetting?.(p.key, p.options?.find((o) => String(o.value) === e.target.value)?.value ?? e.target.value)}>
+              {(p.options ?? []).map((o) => (
+                <option key={String(o.value)} value={String(o.value)}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </InspectorProp>
+        ))}
         <InspectorProp label="Quality">{qualityLabel(data.takeKind, settings)}</InspectorProp>
         <InspectorProp label="Duration">{duration === null ? '' : `${duration} s`}</InspectorProp>
         <InspectorProp label="Seed">{seed === undefined ? '' : <span className="k-code">{String(seed)}</span>}</InspectorProp>
@@ -172,6 +227,68 @@ function useTakeDetail(takeId: string, state: string): TakeDetailResult | null {
   return detail?.takeId === takeId ? detail.value : null;
 }
 
+function useCatalog(): CatalogModelsResult | null {
+  const [catalog, setCatalog] = useState<CatalogModelsResult | null>(null);
+  useEffect(() => {
+    let live = true;
+    getKine()
+      .query('catalog.models', {}, 'app')
+      .then((r) => {
+        if (live) setCatalog(r);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  return catalog;
+}
+
+const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
+/** The inspector of a selected Shots node (DL-93): one "Model for all shots" select → `shot.updateMany`. */
+export function InspectorShotsNode({ nodeId }: { nodeId: string }) {
+  const projectId = useKine((s) => s.ui.projectId);
+  const sceneId = useKine((s) => (s.entities['nodes']?.[nodeId] as { type?: string; ref_id?: string | null } | undefined)?.ref_id ?? null);
+  const isShots = useKine((s) => (s.entities['nodes']?.[nodeId] as { type?: string } | undefined)?.type === 'shots');
+  const title = useKine((s) => {
+    const i = sortedScenes(s.entities['scenes']).findIndex((x) => x.id === sceneId);
+    return i < 0 ? 'Shots' : `S${pad2(i + 1)} · Shots`;
+  });
+  const catalog = useCatalog();
+  const [error, setError] = useState<string | null>(null);
+  if (!isShots || sceneId === null) return <aside className="k-inspector" style={{ flex: 'none' }} aria-label="Inspector" />;
+  const models = catalog === null ? [] : usableVideoModels(catalog);
+  const pick = (modelId: string): void => {
+    if (projectId === null || modelId === '') return;
+    setError(null);
+    getKine()
+      .command('shot.updateMany', { sceneId, modelId }, `project:${projectId}`)
+      .catch((err: unknown) => setError(message(err)));
+  };
+  return (
+    <Inspector icon="play" title={title} badge={{ tone: 'neutral', icon: null, label: 'Shots' }}>
+      <InspectorSection title="Generation">
+        <InspectorProp label="Model for all shots">
+          <select aria-label="Model for all shots" className="k-sel" value="" disabled={models.length === 0} onChange={(e) => pick(e.target.value)}>
+            <option value="">Choose a model</option>
+            {models.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </InspectorProp>
+      </InspectorSection>
+      {error !== null && (
+        <div role="alert" className="k-section">
+          {error}
+        </div>
+      )}
+    </Inspector>
+  );
+}
+
 /** The inspector of the selected card; null when the selection is not a card (the caller draws the empty frame). */
 export function InspectorLive({ cardId }: { cardId: string }) {
   // The selector returns nested arrays, so it is compared as a string: a new object per store update would loop.
@@ -179,6 +296,8 @@ export function InspectorLive({ cardId }: { cardId: string }) {
   const data = useMemo(() => JSON.parse(key) as InspectorCardData | null, [key]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const catalog = useCatalog();
+  const projectId = useKine((s) => s.ui.projectId);
   const detail = useTakeDetail(data?.takeId ?? '', `${data?.state ?? ''}:${data?.approved === true}`);
   if (data === null) return <aside className="k-inspector" style={{ flex: 'none' }} aria-label="Inspector" />;
   const run = (name: 'take.approve' | 'take.finalize'): void => {
@@ -189,5 +308,23 @@ export function InspectorLive({ cardId }: { cardId: string }) {
       .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
       .finally(() => setBusy(false));
   };
-  return <InspectorCardView data={data} detail={detail} busy={busy} error={error} onApprove={() => run('take.approve')} onFinalize={() => run('take.finalize')} />;
+  const update = (payload: { modelId?: string; settings?: Record<string, unknown> }): void => {
+    if (projectId === null) return;
+    setError(null);
+    getKine()
+      .command('shot.update', { shotId: data.shotId, ...payload }, `project:${projectId}`)
+      .catch((err: unknown) => setError(message(err)));
+  };
+  return (
+    <InspectorCardView
+      data={data}
+      catalog={catalog}
+      onModel={(modelId) => update({ modelId })}
+      onSetting={(key, value) => update({ settings: { [key]: value } })}
+      detail={detail} busy={busy}
+      error={error}
+      onApprove={() => run('take.approve')}
+      onFinalize={() => run('take.finalize')}
+    />
+  );
 }
