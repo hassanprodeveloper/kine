@@ -551,3 +551,28 @@ Commits read: `8414200` (T01), `fc3161c`/`33cd44d` (T02), `dc3a954` (T03), `f4d7
 ### Open owner questions
 
 - PRD wording of "Settings → Providers/Skills" (see left statements).
+
+## S16 Projects are Films in the product (S16-T01..S16-T04)
+
+Commits read: `fcadca0` (T01), `cbb6bf5` (T02), `cb72683`/`f5fe4a7` (T03), `23bdb75`/`cf7d0d0` (T04); inputs `tasks/S16.md`, README DL-96. DL-96 and the `13-ui.md:9` copy note were already in place; T04 changed `docs/PRD.md` copy.
+
+### Files changed by this sync
+
+- `docs/spec/13-ui.md:56-57`: sidebar row "Films", "New film", row menu "Rename film / Export film folder / Move film to trash", "Film root canvas", "film tab", "Resume film" (was "Projects", "New project", "Rename", "Export folder", "Move to trash", "Project root canvas", "project tab", "Resume project"). Identifiers (`project.*`, `project.db`) unchanged (DL-96 (2)).
+- `docs/redesign/DOC-SYNC.md`: this section.
+
+### Statements deliberately left
+
+| Statement | Reason |
+|---|---|
+| "project" in `PRD.md` technical lines (`project.db`, package and architecture text), `13-ui.md` identifiers, the diagram at `:26`, perf rows | Identifiers or developer text (DL-96 (2)). |
+| `16-studio.md` "Projects move to the sidebar", "into a project" | Not edited; `13-ui.md:9` copy rule covers it. Owner may reword. |
+| `docs/plans/storage-location-and-export.md`, `slice-*.md` | Plan text, not synced. |
+
+### Grep check (2026-12-02)
+
+`grep -nE "New project|Resume project|Project root canvas" docs/spec/13-ui.md` finds nothing after the edit. Code not re-read; the strings follow the T01-T03 commit subjects. Not run: a live app check.
+
+### Open owner questions
+
+None new.
