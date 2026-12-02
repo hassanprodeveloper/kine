@@ -149,7 +149,7 @@ function sheetRows(
 /** The canvas-full-pipeline nodes that have a live node type: Script, the four Sheets, Scenes, three Shots, Film and the Video editor. */
 function pipelineSnapshot(name: string, sceneOverride?: { index: number; slugline: string; summary: string; seconds: number | null }): { snapshot: ProjectSnapshot; media: SeedMedia } {
   const ids = { script: ulid(10), scenes: ulid(11) };
-  const sheetNode = (i: number): string => ulid(20 + i);
+  const elementsNode = (): string => ulid(73);
   const subjectId = (i: number): string => ulid(30 + i);
   const shotsNode = (i: number): string => ulid(40 + i);
   const sceneId = (i: number): string => ulid(50 + i);
@@ -159,8 +159,7 @@ function pipelineSnapshot(name: string, sceneOverride?: { index: number; sluglin
     node(IDEA_NODE_ID, 'idea', POS.idea, { idem_key: 'idea:root' }),
     node(ids.script, 'script', POS.script, { approval: 'approved', ref_id: SCRIPT_VERSION_ID }),
     node(ids.scenes, 'scenes', POS.scenes, { approval: 'approved', ref_id: SCRIPT_VERSION_ID }),
-    ...SHEET_KEYS.map((k, i) => node(sheetNode(i), 'sheet', POS[k])),
-    // DL-70: the one Elements node, below the sheet nodes (those stay until S8-T05); it reads every subject.
+    // DL-70: the one Elements node; it reads every subject (the sheet nodes are gone, DL-71).
     node(ulid(73), 'elements', { x: 800, y: 1400 }, { idem_key: 'elements:root' }),
     ...SHOT_KEYS.map((k, i) => node(shotsNode(i), 'shots', POS[k], { ref_id: sceneId(i), state: k === 's02' ? 'working' : k === 's03' ? 'preparing' : 'ready' })),
     // Film and Video editor (A-10): the engine ensures both once a Shots node exists, ready, at the W8 columns.
@@ -192,7 +191,7 @@ function pipelineSnapshot(name: string, sceneOverride?: { index: number; sluglin
     };
   });
 
-  const { subjects, looks } = sheetRows(sheets, subjectId, lookId, sheetNode);
+  const { subjects, looks } = sheetRows(sheets, subjectId, lookId, elementsNode);
 
   const rows = shotRows(
     SHOT_KEYS.map((_, i) => ({ sceneId: sceneId(i), nodeId: shotsNode(i) })),
@@ -442,11 +441,12 @@ function selectedShotCardId(): string {
 }
 
 const nodeSpecSeed = (): LiveSeed => {
-  const sheetNode = (i: number): string => ulid(20 + i);
+  const elementsNode = (): string => ulid(73);
   const subjectId = (i: number): string => ulid(30 + i);
   const lookId = (i: number, v: number): string => ulid(60 + i * 10 + v);
-  const nodes = NODE_SPEC_SHEETS.map((s, i) => node(sheetNode(i), 'sheet', s.at));
-  const rows = sheetRows(NODE_SPEC_SHEETS, subjectId, lookId, sheetNode);
+  // DL-71: the six subjects are cards of one Elements node; the panel carries what the sheet nodes drew.
+  const nodes = [node(elementsNode(), 'elements', { x: 48, y: 725 }, { idem_key: 'elements:root' })];
+  const rows = sheetRows(NODE_SPEC_SHEETS, subjectId, lookId, elementsNode);
   return {
     snapshot: { project: project('The Last Ferry'), lastSeq: 0, nodes, scenes: [], identities: [], shots: [], cards: [], takes: [], attempts: [], shotsCards: {}, shotLooks: [], sceneSubjects: [], ...rows },
     ...STATUS_BAR,

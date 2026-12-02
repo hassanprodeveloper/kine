@@ -8,8 +8,8 @@ export interface Selection {
   id: string;
 }
 
-/** The project screen's right slot (canvas-app-view.html): the inspector, the 420 px scene panel, or nothing. */
-export type RightPanel = 'inspector' | 'scene' | null;
+/** The project screen's right slot (canvas-app-view.html): the inspector, the 420 px scene or Element panel (DL-71), or nothing. */
+export type RightPanel = 'inspector' | 'scene' | 'element' | null;
 export type EntityMap = Record<string, Record<string, unknown>>;
 
 export interface AppSlice {
@@ -40,6 +40,8 @@ export interface KineState {
     overlayTakeId: string | null;
     selection: Selection | null;
     rightPanel: RightPanel;
+    /** The subject the Element panel shows (DL-71); set with an `element` selection, null otherwise. */
+    elementSubjectId: string | null;
     approveSceneId: string | null;
     /** The Edit with Claude draft of the open scene panel (R2, A-34); null = none. Cleared when a project opens or closes. */
     sceneEditDraft: { sceneId: string; text: string } | null;

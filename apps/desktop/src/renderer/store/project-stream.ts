@@ -24,8 +24,12 @@ export function seedFromSnapshot(snap: Snapshot): KineState['entities'] {
   entities['project'] = { [snap.project.id]: snap.project };
   // `shotsCards` (W22) is a map of Shots node id -> card ids, kept as its own slice for the Shots node strip.
   if (typeof snap['shotsCards'] === 'object' && snap['shotsCards'] !== null) entities['shotsCards'] = { ...(snap['shotsCards'] as Record<string, unknown>) };
+  // `sceneSubjects` rows have no id: keyed `<scene_id>:<subject_id>`.
+  if (Array.isArray(snap['sceneSubjects'])) {
+    entities['sceneSubjects'] = Object.fromEntries((snap['sceneSubjects'] as { sceneId: string; subjectId: string }[]).map((r) => [`${r.sceneId}:${r.subjectId}`, r]));
+  }
   for (const [key, value] of Object.entries(snap)) {
-    if (key === 'project' || key === 'lastSeq' || !Array.isArray(value) || !(key in entities)) continue;
+    if (key === 'project' || key === 'lastSeq' || !Array.isArray(value) || !(key in entities) || key === 'sceneSubjects') continue;
     entities[key] = Object.fromEntries(value.filter(isRecordWithId).map((row) => [row.id, row]));
   }
   return entities;

@@ -38,6 +38,7 @@ function install(name: string): boolean {
       overlayTakeId: null,
       selection,
       rightPanel: rightPanelFor(selection),
+      elementSubjectId: selection?.kind === 'element' ? selection.id : null,
       approveSceneId: seed.ui?.approveSceneId ?? null,
       sceneEditDraft: seed.ui?.sceneEditDraft ?? null,
     },

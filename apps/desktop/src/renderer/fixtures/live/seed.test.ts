@@ -29,11 +29,11 @@ describe('live fixture seeds', () => {
       for (const d of Object.values(seed.sceneDetails ?? {})) expect(() => SceneDetailResultSchema.parse(d)).not.toThrow();
       const entities = seedFromSnapshot(parseSnapshot(seed.snapshot));
       expect(entities['project']![LIVE_PROJECT_ID]).toMatchObject({ name: 'The Last Ferry' });
-      // The pipeline seeds have thirteen nodes (Idea, Film, Video editor included, A-10; plus the Elements node, S8-T04); the node-spec seed has its six sheet nodes (S2-T17).
-      expect(Object.keys(entities['nodes']!)).toHaveLength(name === 'canvas-node-spec' ? 6 : name === 'home-a-history' || name === 'home-a-empty' ? 0 : 13);
-      // Every sheet node has its subject, every shots node its scene.
+      // The pipeline seeds have nine nodes (Idea, Film, Video editor included, A-10; the Elements node, S8-T04; no sheet nodes, DL-71); the node-spec seed has the one Elements node (DL-71).
+      expect(Object.keys(entities['nodes']!)).toHaveLength(name === 'canvas-node-spec' ? 1 : name === 'home-a-history' || name === 'home-a-empty' ? 0 : 9);
+      // No sheet nodes (DL-71); every shots node has its scene.
       for (const n of seed.snapshot.nodes) {
-        if (n.type === 'sheet') expect(seed.snapshot.subjects.some((s) => s.node_id === n.id)).toBe(true);
+        expect(n.type).not.toBe('sheet');
         if (n.type === 'shots') expect(seed.snapshot.scenes.some((s) => s.id === n.ref_id && s.shots_node_id === n.id)).toBe(true);
       }
     });
@@ -278,41 +278,28 @@ describe('stub port', () => {
   });
 });
 
-describe('canvas-node-spec seed (S2-T17)', () => {
+describe('canvas-node-spec seed (S2-T17, DL-71)', () => {
   const seed = LIVE_SEEDS['canvas-node-spec']!;
 
-  it('has the six sheet nodes in reference order, each with its subject, at its reference box origin', () => {
-    expect(seed.snapshot.nodes.map((n) => n.type)).toEqual(Array(6).fill('sheet'));
-    const subjectOf = (nodeId: string) => seed.snapshot.subjects.find((s) => s.node_id === nodeId)!;
-    expect(seed.snapshot.nodes.map((n) => subjectOf(n.id).name)).toEqual(['Ali', 'Ferry ticket', 'Ferry deck', 'Nadia', 'Lantern', 'Customs']);
-    expect(seed.snapshot.nodes.map((n) => [n.x, n.y])).toEqual([[48, 725], [360, 725], [672, 725], [48, 1119], [360, 1119], [672, 1119]]);
-    expect(seed.snapshot.nodes.map((n) => subjectOf(n.id).kind)).toEqual(['character', 'prop', 'location', 'character', 'prop', 'location']);
+  it('has one Elements node and the six subjects in reference order; no sheet nodes', () => {
+    expect(seed.snapshot.nodes.map((n) => n.type)).toEqual(['elements']);
+    expect(seed.snapshot.subjects.map((s) => s.name)).toEqual(['Ali', 'Ferry ticket', 'Ferry deck', 'Nadia', 'Lantern', 'Customs']);
+    expect(seed.snapshot.subjects.map((s) => s.kind)).toEqual(['character', 'prop', 'location', 'character', 'prop', 'location']);
   });
 
-  it('seeds the variants of the three sheets and none for the three empty ones; no Script, Scenes or Shots node', () => {
+  it('seeds the variants of the three sheets and none for the three empty ones', () => {
     const looksOf = (name: string) => seed.snapshot.looks.filter((l) => l.subject_id === seed.snapshot.subjects.find((s) => s.name === name)!.id).map((l) => l.name);
     expect(looksOf('Ali')).toEqual(['Jacket', 'Suit']);
     expect(looksOf('Ferry deck')).toEqual(['Dawn', 'Night', 'Storm']);
     expect(['Nadia', 'Lantern', 'Customs'].map(looksOf)).toEqual([[], [], []]);
-    expect(seed.snapshot.nodes.some((n) => n.type !== 'sheet')).toBe(false);
-  });
-
-  it('no two sheet nodes overlap (280 px wide, reference heights)', () => {
-    const heights = [310, 262, 300, 266, 266, 266];
-    const boxes = seed.snapshot.nodes.map((n, i) => ({ x: n.x, y: n.y, w: 280, h: heights[i]! }));
-    for (const [i, a] of boxes.entries())
-      for (const b of boxes.slice(i + 1)) expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h).toBe(false);
   });
 });
 
-describe('pipeline seed sheet rows (S2-T17)', () => {
-  it('no two sheet nodes overlap on the seeded layout (S2-T03 addition)', () => {
+describe('pipeline seed (DL-71)', () => {
+  it('has no sheet nodes', () => {
     const seed = LIVE_SEEDS['canvas-full-pipeline']!;
-    const heights = [310, 250, 300, 262];
-    const boxes = seed.snapshot.nodes.filter((n) => n.type === 'sheet').map((n, i) => ({ x: n.x, y: n.y, w: 280, h: heights[i]! }));
-    expect(boxes).toHaveLength(4);
-    for (const [i, a] of boxes.entries())
-      for (const b of boxes.slice(i + 1)) expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h).toBe(false);
+    expect(seed.snapshot.nodes.some((n) => n.type === 'sheet')).toBe(false);
+    expect(seed.snapshot.nodes.filter((n) => n.type === 'elements')).toHaveLength(1);
   });
 
   it('the scenes drawn in the Ferry deck are its used-in count', () => {

@@ -20,3 +20,8 @@ export function focusNode(nodeId: string): void {
   select({ kind: 'node', id: nodeId });
   focuser?.(nodeId);
 }
+
+/** Pans the canvas to the node without touching `ui.selection` (the Element panel's scene rows keep the scene selected). */
+export function panToNode(nodeId: string): void {
+  focuser?.(nodeId);
+}

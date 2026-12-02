@@ -12,7 +12,7 @@ export function createKineStore(): StoreApi<KineState> {
     entities: initialEntities(),
     streams: {},
     loaded: { scenes: [] },
-    ui: { screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null, sceneEditDraft: null, setupSkipped: false },
+    ui: { screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, sceneEditDraft: null, setupSkipped: false },
     app: initialApp(),
     progress: {},
   }));
@@ -35,21 +35,21 @@ export function useKine<R>(selector: (s: KineState) => R): R {
 
 /** Open-project navigation (Q-1-89, parent stub). The project stream itself is loaded by the canvas (1.19). */
 export function openProject(projectId: string, store: StoreApi<KineState> = kineStore): void {
-  store.setState((s) => ({ ui: { ...s.ui, screen: 'project', projectId, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null, sceneEditDraft: null } }));
+  store.setState((s) => ({ ui: { ...s.ui, screen: 'project', projectId, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, sceneEditDraft: null } }));
 }
 
 export function closeProject(store: StoreApi<KineState> = kineStore): void {
-  store.setState((s) => ({ ui: { ...s.ui, screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null, sceneEditDraft: null } }));
+  store.setState((s) => ({ ui: { ...s.ui, screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, sceneEditDraft: null } }));
 }
 
 /** Sidebar destinations (G6): Home, Providers and Skills replace the current screen; an open project stays registered, its tab is not kept (DL-65, A-62). */
 export function openDestination(destination: 'home' | 'providers' | 'skills', store: StoreApi<KineState> = kineStore): void {
-  store.setState((s) => ({ ui: { ...s.ui, screen: destination, projectId: null, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null, sceneEditDraft: null } }));
+  store.setState((s) => ({ ui: { ...s.ui, screen: destination, projectId: null, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, sceneEditDraft: null } }));
 }
 
 /** Skip for now (O3): opens Home without completing setup (`onboarding.completedAt` stays null); the flag lasts for the session. */
 export function skipSetup(store: StoreApi<KineState> = kineStore): void {
-  store.setState((s) => ({ ui: { ...s.ui, setupSkipped: true, screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, approveSceneId: null, sceneEditDraft: null } }));
+  store.setState((s) => ({ ui: { ...s.ui, setupSkipped: true, screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, sceneEditDraft: null } }));
 }
 
 /** Clears the skip flag and shows the setup again (the "Finish setup" banner link, S6-T14). */
@@ -68,13 +68,14 @@ export function closeOverlay(store: StoreApi<KineState> = kineStore): void {
 
 /** The right slot a selection opens: a scene opens the scene panel, a node or card the inspector (canvas-nodes.md). */
 export function rightPanelFor(selection: Selection | null): RightPanel {
-  if (selection === null || selection.kind === 'element') return null; // the Element panel comes with S8-T05
+  if (selection === null) return null;
+  if (selection.kind === 'element') return 'element';
   return selection.kind === 'scene' ? 'scene' : 'inspector';
 }
 
 /** Selects a node, scene or card on the project screen (null clears) and sets the right slot to match. */
 export function select(selection: Selection | null, store: StoreApi<KineState> = kineStore): void {
-  store.setState((s) => ({ ui: { ...s.ui, selection, rightPanel: rightPanelFor(selection) } }));
+  store.setState((s) => ({ ui: { ...s.ui, selection, rightPanel: rightPanelFor(selection), elementSubjectId: selection?.kind === 'element' ? selection.id : null } }));
 }
 
 /** Opens (a scene id) or closes (null) the approve-scene confirmation (R3). */

@@ -132,7 +132,7 @@ describe('element card', () => {
     expect(shallowEq(before.s4, view('s4'))).toBe(true);
   });
 
-  it('a card press sets the `element` selection and opens no panel', () => {
+  it('a card press sets the `element` selection and opens the Element panel (DL-71)', () => {
     const onPress = vi.fn();
     const out = ElementCardView({ name: 'Ali', icon: 'user', badge: { tone: 'neutral', icon: null, label: 'No sheet' }, thumbSrc: '', onPress });
     (out.props as { onClick(): void }).onClick();
@@ -140,8 +140,8 @@ describe('element card', () => {
     const store = createKineStore();
     select({ kind: 'element', id: 's1' }, store);
     expect(store.getState().ui.selection).toEqual({ kind: 'element', id: 's1' });
-    expect(store.getState().ui.rightPanel).toBeNull();
-    expect(rightPanelFor({ kind: 'element', id: 's1' })).toBeNull();
+    expect(store.getState().ui).toMatchObject({ rightPanel: 'element', elementSubjectId: 's1' });
+    expect(rightPanelFor({ kind: 'element', id: 's1' })).toBe('element');
     expect(rightPanelFor({ kind: 'node', id: 'n' })).toBe('inspector');
   });
 

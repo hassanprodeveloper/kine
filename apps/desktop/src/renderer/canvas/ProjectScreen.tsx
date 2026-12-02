@@ -4,13 +4,14 @@
 import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import type { KineClient } from '@kine/schema/client';
 import { getKine } from '../kine';
-import { closeOverlay, closeProject, useKine, type RightPanel } from '../store';
+import { closeOverlay, closeProject, select, useKine, type RightPanel } from '../store';
 import { useProjectStream } from '../store/project-stream';
 import { AppShell } from '../shell/AppShell';
 import { Icon } from '../shell/icons';
 import { useAppBanners, useStatusBar } from '../shell/live-status';
 import { Badge, Button, EmptyState } from '../ui';
 import { ScenePanelLive } from '../scenes/ScenePanelLive';
+import { ElementPanelLive } from '../sheets/ElementPanelLive';
 import { InspectorLive } from './InspectorLive';
 import { OutlineLive } from './OutlineLive';
 import { RootCanvas } from './RootCanvas';
@@ -77,6 +78,7 @@ export function RightSlot({ panel }: { panel: RightPanel }) {
     return selection?.kind === 'card' ? <InspectorLive cardId={selection.id} /> : <aside className="k-inspector" style={{ flex: 'none' }} aria-label="Inspector" />;
   }
   if (panel === 'scene') return <ScenePanelLive />;
+  if (panel === 'element') return <ElementPanelLive />;
   return null;
 }
 
@@ -92,6 +94,12 @@ export function ProjectLayout({ panel, children }: { panel: RightPanel; children
   );
 }
 
+/** What Esc closes: the detail overlay first, else the Element panel (DL-71) unless a dialog or menu is open and handles its own Esc. */
+export function escapeTarget(overlayTakeId: string | null, panel: RightPanel, dialogOpen: boolean): 'overlay' | 'element' | null {
+  if (overlayTakeId !== null) return 'overlay';
+  return panel === 'element' && !dialogOpen ? 'element' : null;
+}
+
 export default function ProjectScreen() {
   const projectId = useKine((s) => s.ui.projectId);
   const overlayTakeId = useKine((s) => s.ui.overlayTakeId);
@@ -102,15 +110,19 @@ export default function ProjectScreen() {
   const status = useStatusBar();
   const banners = useAppBanners();
 
-  // Esc closes the overlay (13 §6).
+  // Esc closes the overlay first (13 §6), else the Element panel (DL-71). A dialog or field handling its own Esc is left alone.
   useEffect(() => {
-    if (overlayTakeId === null) return;
+    if (overlayTakeId === null && rightPanel !== 'element') return;
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') closeOverlay();
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const target = escapeTarget(overlayTakeId, rightPanel, document.querySelector('[role="dialog"], [role="menu"]') !== null);
+      if (target === 'overlay') closeOverlay();
+      else if (target === 'element') select(null);
     };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [overlayTakeId]);
+    // Capture phase: a dialog or menu that closes on this same Esc is still in the DOM when this runs.
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [overlayTakeId, rightPanel]);
 
   const goHome = (): void => {
     if (projectId === null) return closeProject();
