@@ -10,6 +10,7 @@ import { useKine } from '../store';
 import { Badge, Button, EmptyState, IconButton, SectionHeader, type BadgeTone } from '../ui';
 import { REPORT_ON_OPEN_KEY } from './report-key';
 import ReportIssue, { pinFromClick, pinFromTime } from './ReportIssue';
+import TakeCompare from './TakeCompare';
 import TakeStrip, { type StripTake } from './TakeStrip';
 import styles from './Overlay.module.css';
 
@@ -82,6 +83,16 @@ export interface OverlayViewProps {
   /** The card's takes in order, with the one shown; the strip is omitted when there are none. */
   takes?: StripTake[];
   onSelectTake?(id: string): void;
+  /** DL-99 (5): the card's current take, Restore on another one, and Compare with a second take. */
+  currentTakeId?: string;
+  onRestore?(id: string): void;
+  onCompare?(otherId: string): void;
+  /** A revised take that is ready can be compared with the take it was made from. */
+  onComparePrevious?(): void;
+  /** A failed Restore or Accept. */
+  selectError?: string | null;
+  /** When set, the body shows the two takes side by side instead of the player and details. */
+  compare?: ReactNode;
   /** DL-99: the "Report issue" action (shown on a ready take), the open report panel and the image click that pins it. */
   onReport?(): void;
   reportPanel?: ReactNode;
@@ -89,7 +100,7 @@ export interface OverlayViewProps {
 }
 
 
-export function OverlayView({ projectId, detail, variant, onVariant, onClose, onReveal, revealBusy, revealError, videoRef, onLoaded, takes = [], onSelectTake, onReport, reportPanel, onImageClick }: OverlayViewProps) {
+export function OverlayView({ projectId, detail, variant, onVariant, onClose, onReveal, revealBusy, revealError, videoRef, onLoaded, takes = [], onSelectTake, currentTakeId, onRestore, onCompare, onComparePrevious, selectError, compare, onReport, reportPanel, onImageClick }: OverlayViewProps) {
   const { take, request, media, attempts } = detail;
   const time = timingOf(detail);
   const settings = Object.entries(request.settings);
@@ -99,10 +110,12 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
         <h2 className={styles['heading']}>{`Take ${take.number}`}</h2>
         <Badge tone={toneForState(take.status)}>{take.status}</Badge>
         <span className={styles['hint']}>Esc to close</span>
+        {onComparePrevious !== undefined && media !== null && take.status === 'ready' ? <Button onClick={onComparePrevious}>Compare</Button> : null}
         {onReport !== undefined && media !== null && take.status === 'ready' ? <Button onClick={onReport}>Report issue</Button> : null}
         <IconButton icon={<X {...ICON} />} label="Close" onClick={onClose} />
       </header>
-      <div className={styles['body']}>
+      {compare !== undefined && compare !== null ? compare : null}
+      <div className={styles['body']} hidden={compare !== undefined && compare !== null}>
         <section className={styles['stage']} aria-label="Player">
           <div className={styles['player']}>
             {media === null ? (
@@ -211,9 +224,14 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
           </div>
         </aside>
       </div>
+      {selectError !== null && selectError !== undefined && compare === null ? (
+        <div className={styles['alert']} role="alert">
+          <Badge tone="danger">{selectError}</Badge>
+        </div>
+      ) : null}
       {takes.length > 0 && onSelectTake !== undefined ? (
         <footer className={styles['strip']}>
-          <TakeStrip takes={takes} selectedId={take.id} onSelect={onSelectTake} />
+          <TakeStrip takes={takes} selectedId={take.id} onSelect={onSelectTake} currentId={currentTakeId} onRestore={onRestore} onCompare={onCompare} />
         </footer>
       ) : null}
     </div>
@@ -253,6 +271,9 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
   const [revealError, setRevealError] = useState<string | null>(null);
   const [reporting, setReporting] = useState(() => (globalThis as Record<string, unknown>)[REPORT_ON_OPEN_KEY] === openedTakeId);
   const [pin, setPin] = useState<Pin | null>(null);
+  const [compareWith, setCompareWith] = useState<{ next: TakeDetailResult; current: TakeDetailResult } | null>(null);
+  const [selectBusy, setSelectBusy] = useState(false);
+  const [selectError, setSelectError] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement | null>(null);
   const resume = useRef(0);
@@ -286,6 +307,32 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
       .map(([id, t]) => ({ id, number: Number(t['number']), kind: t['kind'] as StripTake['kind'] }))
       .sort((a, b) => a.number - b.number);
   }, [allTakes, detail?.take.cardId]);
+
+  const cardId = detail?.take.cardId;
+  const currentTakeId = useKine((s) => {
+    const card = cardId === undefined ? undefined : (s.entities['cards']?.[cardId] as { current_take_id?: string | null } | undefined);
+    return card?.current_take_id ?? undefined;
+  });
+  const parentId = (allTakes?.[takeId]?.['parent_take_id'] as string | null | undefined) ?? null;
+
+  /** `take.select` (Accept and Restore): sets the card's current take. */
+  const select = (id: string, done?: () => void): void => {
+    setSelectBusy(true);
+    setSelectError(null);
+    getKine()
+      .command('take.select', { takeId: id }, `project:${projectId}`)
+      .then(() => done?.())
+      .catch((err: unknown) => setSelectError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setSelectBusy(false));
+  };
+  /** Loads both takes' details, then shows them side by side: `nextId` is the new one, `currentId` the one it is judged against. */
+  const openCompare = (nextId: string, currentId: string): void => {
+    const q = (id: string) => getKine().query('take.detail', { takeId: id }, `project:${projectId}`);
+    setSelectError(null);
+    Promise.all([q(nextId), q(currentId)])
+      .then(([next, current]) => setCompareWith({ next, current }))
+      .catch((err: unknown) => setSelectError(err instanceof Error ? err.message : String(err)));
+  };
 
   const hasProxy = detail?.media?.hasProxy ?? false;
   const shown: Variant = variant === 'proxy' && !hasProxy ? 'original' : variant;
@@ -340,6 +387,24 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
           }
           takes={strip}
           onSelectTake={setTakeId}
+          currentTakeId={currentTakeId}
+          onRestore={(id) => select(id)}
+          onCompare={(other) => openCompare(takeId, other)}
+          onComparePrevious={parentId === null ? undefined : () => openCompare(takeId, parentId)}
+          selectError={selectError}
+          compare={
+            compareWith !== null ? (
+              <TakeCompare
+                projectId={projectId}
+                next={compareWith.next}
+                current={compareWith.current}
+                busy={selectBusy}
+                error={selectError}
+                onKeep={() => setCompareWith(null)}
+                onAccept={() => select(compareWith.next.take.id, () => setCompareWith(null))}
+              />
+            ) : null
+          }
           onLoaded={() => {
             if (video.current !== null && resume.current > 0) video.current.currentTime = resume.current;
             resume.current = 0;

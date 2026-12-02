@@ -527,10 +527,12 @@ function selectedShotCardId(): string {
 const selectedShotTakeId = (): string => ulid(Number(selectedShotCardId().slice(5)) + 1);
 export const REPORT_IMAGE_TAKE_ID = ulid(9001);
 export const REPORT_IMAGE_ASSET_ID = ulid(9002);
+/** S20-T08: a revised take of the report-issue video take (parent = that take; it is the card's current take, so Restore is offered on the parent). */
+export const REVISED_VIDEO_TAKE_ID = ulid(9201);
 export const REPORT_ISSUE_IDS = { one: ulid(9101), two: ulid(9102), three: ulid(9103) } as const;
 
 /** S20-T07: the pipeline with take details for a ready video take and a ready studio image take, the stubbed analysis and the estimate. */
-function reportIssueSeed(): LiveSeed {
+function reportIssueSeed(withRevised = false): LiveSeed {
   const base = pipelineSeed();
   const videoTakeId = selectedShotTakeId();
   const videoTake = base.snapshot.takes.find((t) => t.id === videoTakeId);
@@ -547,9 +549,17 @@ function reportIssueSeed(): LiveSeed {
     id, takeId, cardKind, modelId: 'seedance-2.5', subjectIds: [], category, severity: 'medium', description, fixInstruction: `Fix: ${description}`, likelyCause,
     source: 'user', note: 'Ali looks different', pin: null, resolvedByTakeId: null, lessonId: null, createdAt: T,
   });
+  const revised = { ...videoTake, id: REVISED_VIDEO_TAKE_ID, number: 2, parent_take_id: videoTakeId };
+  const revisedDetail = detail(REVISED_VIDEO_TAKE_ID, videoTake.card_id, videoTake.output_asset_id, 'video');
+  const withChild = (snapshot: LiveSeed['snapshot']): LiveSeed['snapshot'] =>
+    withRevised
+      ? { ...snapshot, takes: [...snapshot.takes, revised], cards: snapshot.cards.map((c) => (c.id === videoTake.card_id ? { ...c, current_take_id: REVISED_VIDEO_TAKE_ID, take_count: 2 } : c)) }
+      : snapshot;
   return {
     ...base,
+    snapshot: withChild(base.snapshot),
     takeDetails: {
+      ...(withRevised ? { [REVISED_VIDEO_TAKE_ID]: { ...revisedDetail, take: { ...revisedDetail.take, number: 2 } } } : {}),
       [videoTakeId]: detail(videoTakeId, videoTake.card_id, videoTake.output_asset_id, 'video'),
       [REPORT_IMAGE_TAKE_ID]: detail(REPORT_IMAGE_TAKE_ID, ulid(9003), REPORT_IMAGE_ASSET_ID, 'image'),
     },
@@ -803,6 +813,7 @@ function mayaSeed(): LiveSeed {
 export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'node-retry': retrySeed(),
   'report-issue': reportIssueSeed(),
+  'compare-takes': reportIssueSeed(true),
   'elements-no-props': noPropsSeed(),
   'elements-daniel': danielSeed(),
   'elements-sarah': sarahSeed(),

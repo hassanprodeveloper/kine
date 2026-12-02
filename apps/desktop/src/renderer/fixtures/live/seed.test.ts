@@ -17,7 +17,7 @@ import { answerQuery, createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
   it('covers the six seeded screens, the C6 retry seed and the Home seed', () => {
-    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'canvas-node-spec', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review']);
+    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review']);
   });
 
   for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
@@ -607,6 +607,15 @@ describe('report-issue seed (DL-99, S20-T07)', () => {
     }
     expect(() => TakeReviseEstimateResultSchema.parse(seed.reviseEstimate)).not.toThrow();
     expect(seed.takeIssues![videoId!]!.map((i) => i.likelyCause)).toContain('random');
+  });
+
+  it('compare-takes has a revised video take (number 2, parent = the video take) with details; it is the card\'s current take (S20-T08)', () => {
+    const cmp = LIVE_SEEDS['compare-takes']!;
+    const child = cmp.snapshot.takes.find((t) => t.parent_take_id === videoId);
+    expect(child).toMatchObject({ number: 2, status: 'ready' });
+    expect(TakeDetailResultSchema.parse(cmp.takeDetails![child!.id]).take.number).toBe(2);
+    expect(cmp.snapshot.cards.find((c) => c.id === child!.card_id)?.current_take_id).toBe(child!.id);
+    expect(seed.snapshot.takes.some((t) => t.parent_take_id === videoId)).toBe(false);
   });
 
   it('the stub answers the queries and the three commands', async () => {

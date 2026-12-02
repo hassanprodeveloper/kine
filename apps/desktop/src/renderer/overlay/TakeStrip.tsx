@@ -1,6 +1,8 @@
 // Take strip of the detail overlay (TakeStrip.md): `k-takes` with `k-take` items; the selected one is outlined in brand-mark.
 // Arrow keys move between takes (Left/Right, Home/End); Esc is handled by the screen that owns the overlay.
 import { useRef, type KeyboardEvent } from 'react';
+import { Button } from '../ui';
+import styles from './Overlay.module.css';
 
 export interface StripTake {
   id: string;
@@ -25,9 +27,14 @@ export interface TakeStripProps {
   takes: StripTake[];
   selectedId: string;
   onSelect(id: string): void;
+  /** DL-99 (5): the card's current take; "Restore" is offered for the shown take when it is another one. */
+  currentId?: string;
+  onRestore?(id: string): void;
+  /** Compare the shown take with another one of the card. */
+  onCompare?(otherId: string): void;
 }
 
-export default function TakeStrip({ takes, selectedId, onSelect }: TakeStripProps) {
+export default function TakeStrip({ takes, selectedId, onSelect, currentId, onRestore, onCompare }: TakeStripProps) {
   const root = useRef<HTMLDivElement>(null);
   const at = Math.max(
     takes.findIndex((t) => t.id === selectedId),
@@ -41,7 +48,10 @@ export default function TakeStrip({ takes, selectedId, onSelect }: TakeStripProp
     onSelect(target.id);
     root.current?.querySelectorAll<HTMLElement>('.k-take')[to ?? 0]?.focus();
   };
+  const canRestore = onRestore !== undefined && currentId !== undefined && currentId !== selectedId;
+  const others = onCompare === undefined ? [] : takes.filter((t) => t.id !== selectedId);
   return (
+    <>
     <div ref={root} className="k-takes" role="group" aria-label="Takes" data-testid="take-strip" onKeyDown={onKeyDown}>
       {takes.map((t, i) => (
         <button
@@ -58,5 +68,14 @@ export default function TakeStrip({ takes, selectedId, onSelect }: TakeStripProp
         </button>
       ))}
     </div>
+    {canRestore || others.length > 0 ? (
+      <div className={styles['stripActions']}>
+        {canRestore ? <Button onClick={() => onRestore(selectedId)}>Restore</Button> : null}
+        {others.map((t) => (
+          <Button key={t.id} onClick={() => onCompare?.(t.id)}>{`Compare with Take ${t.number}`}</Button>
+        ))}
+      </div>
+    ) : null}
+    </>
   );
 }
