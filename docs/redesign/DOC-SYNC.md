@@ -514,9 +514,13 @@ Commits read: S15-T01..T06 (`cf60b8f` T06, `d7db1c6` T05, `723ae04` T04, `172602
 | DL-35, DL-76 (1), Q-1-101 | Dated rows; DL-95 and DL-101 supersede them. |
 | `docs/plans/storage-location-and-export.md` | Plan text; not synced. |
 
+### Addendum after S15-T07 (`298528d`)
+
+`docs/spec/13-ui.md` §3 status bar: "after `projectsRoot` changes" removed (the root is fixed, DL-95). `storage.freeSpace` result checked in `schema/src/queries/storage.ts` and `core/src/queries/storage-free-space.ts`.
+
 ### Grep check (2026-12-02)
 
-`grep -nE "choose the projects folder" docs/PRD.md` finds nothing. Not run: a live app check.
+`grep -nE "choose the projects folder" docs/PRD.md` finds nothing. `grep -n "projectsRoot. changes" docs/spec/13-ui.md` finds nothing. Not run: a live app check.
 
 ### Open owner questions
 
