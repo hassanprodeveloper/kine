@@ -70,7 +70,7 @@ erDiagram
 | id | TEXT PK | |
 | kind | TEXT | `character` \| `prop` \| `location` |
 | name, slug | TEXT | slug fixed (folder) |
-| fields_json | TEXT | `{role, ageRange, look, personality, voiceDescription, …}`; each field `{value: string\|null, source: 'script'\|'user', missing: bool}` |
+| fields_json | TEXT | `{role, ageRange, look, personality, voiceDescription, …}`; each field `{value: string\|null, source: 'script'\|'inferred'\|'user', missing: bool}` (`inferred`: filled by extraction without a statement in the script, DL-86) |
 | node_id | TEXT | the project's Elements node (DL-70); older files may point at a legacy `sheet` node |
 | deleted_at | INTEGER NULL | soft delete (blocked if used by a shot) |
 
