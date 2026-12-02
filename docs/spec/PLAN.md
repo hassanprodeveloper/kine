@@ -235,7 +235,7 @@ Critical chain: 1.01 → 1.04 → 1.17 → 1.19 → 1.20 → 1.22 → 1.23 → 1
 | 3.03 | `shot.writePrompts` step | `core/llm/steps/write-prompts.ts`, `core/llm/context.ts` | Per-call context assembly per [08](08-llm-backends.md); ShotSpec per shot | unit | `feat: write structured shot prompts` |
 | 3.04 | Generation form from manifest | `desk/renderer/form/*` | Fields only from that model's params; rules errors inline; prefill order | vitest + Playwright | `feat(desktop): render generation form from manifest` |
 | 3.05 | Native draft + Finalize | `core/commands/take/*`, `seedance.ts` | Draft 480p; Finalize in overlay (1080p/4k), expiry warning day 12, disabled after 14 | contract + unit | `feat: finalize seedance drafts from overlay` |
-| 3.06 | Takes history, select, approve, reject reasons | `core/commands/take/*`, overlay | Take strip, arrow keys, compare side-by-side | Playwright | `feat: manage takes with approve and reject reasons` |
+| 3.06 | Takes history, select, approve, reject reasons | `core/commands/take/*`, overlay | Take strip, arrow keys, compare side-by-side | Playwright | `feat: manage takes with approve and reject reasons` — *compare, accept and restore fold into redesign S20 (DL-99); the strip is built* |
 | 3.07 | Variants (n takes) | `core/commands/card/*` | n=1..manifest max → n takes | unit | `feat(core): create one take per variant` |
 | 3.08 | Batch drafts per scene + script-order scheduler | `core/tracker/scheduler.ts` | Drafts for all cards; script order; limiter respected | unit fake clock | `feat: batch drafts per scene in script order` |
 | 3.09 | Provider concurrency settings | `core/app/provider-settings.ts`, Settings UI | Tier + concurrency ≤ documented max | unit | `feat: configure provider concurrency` |
@@ -248,7 +248,7 @@ Critical chain: 1.01 → 1.04 → 1.17 → 1.19 → 1.20 → 1.22 → 1.23 → 1
 | 3.17 | Resume buttons + home paused state | `core/commands/project/*`, home UI | Project/scene Resume from first unfinished card. *Redesign: engine resume stays; UI placement Unspecified (owner): U19 (home is generation, DL-57).* | unit | `feat: resume project and scene work` |
 | 3.18 | Notifications as events | `core/events/notify.ts`, main notifier | "Drafts ready" OS notification | unit | `feat: notify when drafts are ready` |
 | 3.19 | Spend log | `core/spend.ts`, overlay, scene/project totals | Only provider-reported usage | unit | `feat: show provider-reported usage` |
-| 3.20 | Full detail overlay | overlay | All PRD fields/actions incl. errors, Retry as is / Submit with changes | Playwright | `feat(desktop): complete detail overlay` |
+| 3.20 | Full detail overlay | overlay | All PRD fields/actions incl. errors, Retry as is / Submit with changes | Playwright | `feat(desktop): complete detail overlay` — *Submit with changes = `take.revise` in S20 (DL-99)* |
 | 3.21 | Perf budgets enforced | `apps/desktop/e2e/perf/*` | 100 in-flight simulated; budgets fail CI | perf CI | `test(perf): enforce generation tracking budgets` |
 | 3.22 | Slice e2e | `e2e/shot-planning.spec.ts` | Generate drafts, finalize, approve; offline mid-run | e2e | `test(e2e): cover shot planning` |
 
@@ -436,7 +436,7 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | 9.14 | Slice e2e: each additional provider thin path (14 §7) | see plan | see plan | e2e | `test(e2e): cover additional provider thin paths` |
 | 9.15 | Skill picker on the `script.write` step | `desk/renderer/nodes/script/slots/ScriptGenerateSlot.tsx` | selection via `skill.select`; runs record `skill_use` (mode `system`) | unit + Playwright | `feat: add skill picker to script writing` |
 | 9.16 | `content.rewrite` after a content rejection (08 §7) | see plan | rewrite proposed, user accepts/edits, never auto-submitted | unit + Playwright | `feat: rewrite prompts after content rejection` |
-| 9.17 | `lesson.propose` from rejected takes (08 §7) | see plan | proposed lesson; Approve appends to film.md; Dismiss hides | unit + Playwright | `feat: propose film lessons from takes` |
+| 9.17 | *Replaced by DL-100 (scoped lessons, redesign S21): lessons are never appended to film.md* | — | — | — | — |
 
 ## Phase 3 — Studio (unit H)
 
@@ -536,3 +536,4 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-48 | Settings → Storage (D5: free space plus Reveal data folder) waits for the Settings tab (DL-61); until then Reveal data folder sits on the setup Ready storage row (DL-95 (6)). |
 | PL-49 | Optional mechanical rename of code identifiers `project` → `film` (commands, `packages/core/src/project/`, `project.db`, `projectId`). DL-96 keeps them; do it only as its own slice when no redesign rows are open. |
 | PL-50 | A "style suffix" from the film guide for prompts typed by hand straight to a provider (no LLM in between), D9. DL-97 applies the guide only where Claude writes the prompt. |
+| PL-51 | Cross-film learning (DL-100 (5)): an opt-in app.db `model_lesson` promoted by hand from film lessons ("model X tends to add captions"). Later phase. |

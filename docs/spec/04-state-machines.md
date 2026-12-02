@@ -185,6 +185,7 @@ Labels (W16): Not approved, Approved, In progress, All approved. An approved sce
 |---|---|
 | Lock | `look.lock` requires a selected ready sheet take; sets `locked_sheet_asset_id`, triggers identity registration ([05](05-provider-layer.md#8-identity-registration)) if enabled. |
 | Immutable while used | Locked look cannot change sheet/description if any `shot_look` references it or an approved scene froze it (`scene_subject.look_id`, W14). `sheet.generate`/`sheet.upload` already refuse every locked look. While something uses the look, the refusal names it and says to add a new variant; unlock is suggested only for an unused look. |
+| Replace sheet (DL-98) | `look.lock {lookId, takeId, confirm: true}` relocks a look in use to another ready take of the **same** look; the result lists the shots that use it. Only future generations change; existing takes keep their `request_json`. Without `confirm` the refusal lists those shots. |
 | Change | "Edit" on a used locked look creates a new look (`derived_from_look_id`), unlocked; shots keep the old one until the user switches. |
 | Unlock | `look.lock {action:'unlock'}`; allowed only when no `shot_look` row and no approved scene (`scene.approved_at` set, `scene_subject.look_id` = the look) uses it. Otherwise `locked`, naming the shots and scenes and the next step (W14). Unlocking an unlocked look is a no-op. |
 
@@ -210,5 +211,5 @@ Engine-side per project session (not persisted, API-1). Covers: node move, scene
 
 | # | Item |
 |---|---|
-| SM-1 | Should a rejected draft auto-trigger a Claude revision + reroll? V1: no, user presses "Revise & reroll". |
+| SM-1 | Should a rejected draft auto-trigger a Claude revision + reroll? V1: no; the user reports issues and presses Regenerate (`take.revise`, DL-99). |
 | SM-2 | Stale-chain auto-regeneration policy — V1 warns only. |

@@ -295,10 +295,12 @@ Every step starts a **fresh session** (`--session-id`); only the invalid-output 
 | `prompt.rewriteWithSkills` | DL-14, skill mode rewrite | none | 3 | medium | `{prompt, negativePrompt?, charCount}` |
 | `preflight.check` | DL-10 (Check button) | Read,Glob,Grep | 4 | medium | `{ok, issues[{type: context_conflict\|content_risk\|continuity, severity, note, field?}]}` |
 | `draft.review` | DL-10 | Read,Glob,Grep | 8 | medium | `{verdict: pass\|warn\|fail, issues[{type: face\|outfit\|action\|camera\|lighting\|other, severity: low\|med\|high, note, frame?}]}` |
-| `take.reviseAfterReject` | Revise & reroll | Read,Glob,Grep | 4 | medium | `{spec: ShotSpec, changeNote}` |
+| `take.revise` (DL-99, replaces `take.reviseAfterReject`, all card kinds) | Regenerate from issues | Read,Glob,Grep | 4 | medium | `{prompt or spec, changeNote}` (only the parts the issues name change) |
+| `take.analyzeIssue` (DL-99) | Report issue | Read,Glob,Grep | 4 | medium | `{issues[{category, severity, description, fixInstruction, likelyCause}], summary}` |
+| `sheet.inspect` (DL-98) | Inspect sheet | Read,Glob,Grep | 4 | medium | `{issues[{category, severity, note, region?}], suggestions[]}` |
 | `content.rewrite` | after `content_rejected` | none | 3 | medium | `{spec: ShotSpec, prompt, changeNote}` |
 | `filmContext.update` | after script / sheets / scenes approval | none | 3 | low | `{markdown, changeSummary}` |
-| `lesson.propose` | after reject with reason | none | 2 | low | `{lesson: string \| null}` |
+| `lesson.propose` | grouped issues reach the DL-100 rule, or "Remember this" | none | 2 | low | `{lessonId?: string, lesson: string \| null}` (returns the existing id when it already covers the issues) |
 
 `script.extract` fields:
 
@@ -349,7 +351,7 @@ The film **guide** (`context/guide.md`, DL-97) is separate: user-owned, written 
 | Cast & things | one line per character/prop/location + look names |
 | Continuity rules | e.g. "scar on left cheek" |
 | Scenes | one line per scene |
-| Lessons | approved lessons only |
+| Lessons | a count only; lessons are never written here (DL-100) |
 
 | Rule | Decision |
 |---|---|
@@ -357,7 +359,7 @@ The film **guide** (`context/guide.md`, DL-97) is separate: user-owned, written 
 | Updates | after script approval, sheet lock, scenes approval → `filmContext.update`; diff shown, applied on user accept |
 | History | each revision saved to `context/history/NNN.md`, row in `film_context_rev` |
 | User edits | allowed any time (`filmContext.update` command, source `user`) |
-| Lessons | `lesson.propose` → `lesson(status=proposed)`; appended only on `lesson.approve` |
+| Lessons | `lesson.propose` → `lesson(status=proposed)`; `lesson.approve` makes it retrievable by scope (DL-100); nothing is appended to film.md |
 
 ## 9. Per-call context assembly
 
@@ -373,7 +375,8 @@ The film **guide** (`context/guide.md`, DL-97) is separate: user-owned, written 
 | prompt.rewriteWithSkills | formatted prompt, ShotSpec, skills (ordered), capability card | — |
 | preflight.check | film.md, ShotSpec, ref list | — |
 | draft.review | ShotSpec, frame paths, locked sheet paths per character | film.md except continuity rules |
-| take.reviseAfterReject | ShotSpec, reject reason + note, review issues, capability card | — |
+| take.revise | source prompt/ShotSpec, the selected issues, capability card, matched lessons (preamble, unless "without lessons") | the raw user note |
+| take.analyzeIssue | output image or ~6 sampled frames, `request_json`, locked sheets of its subjects, guide Visual style, the note | full video |
 | content.rewrite | ShotSpec, provider rejection message | — |
 
 **Capability card** (generated from the manifest, [05](05-provider-layer.md)): `promptMaxChars`, reference syntax (e.g. `[Image1]`, `@name`, "Image 1"), duration range, aspect ratios, first/last frame support, native audio, negative-prompt mode, camera vocabulary.

@@ -247,10 +247,11 @@ One row per Studio submit: prompt, enhancement state, options, attachments. Colu
 ### Other project tables
 | Table | Columns (key) | Purpose |
 |---|---|---|
-| `llm_run` | id, node_id, step, backend (`claude-cli`, …), backend_version, model, status, input_hash, skills_json, session_id, result_rel_path, error_json, cost_estimate_usd (CLI-reported estimate, labelled as such), started_at, finished_at, attempt | Every LLM call, any backend ([08](08-llm-backends.md)) |
+| `llm_run` | id, node_id, step, backend (`claude-cli`, …), backend_version, model, status, input_hash, skills_json, lessons_json (DL-100), session_id, result_rel_path, error_json, cost_estimate_usd (CLI-reported estimate, labelled as such), started_at, finished_at, attempt | Every LLM call, any backend ([08](08-llm-backends.md)) |
 | `film_context_rev` | id, rel_path (`context/history/NNN.md`), source (`llm`\|`user`), created_at | film.md history |
 | `guide_rev` | id, rel_path (`context/guide-history/NNN.md`), source (`template`\|`llm`\|`user`), created_at | film guide history (DL-97) |
-| `lesson` | id, take_id, text, status (`proposed`\|`approved`\|`dismissed`) | Lessons → film.md only when approved |
+| `lesson` | id, take_id, text (one imperative sentence ≤ 25 words), status (`proposed`\|`approved`\|`dismissed`\|`retired`), category, scope_kind (`film`\|`subject`\|`look`\|`model`\|`card_kind`), scope_id, model_id, card_kind, evidence_count, applied_count, regress_count, created_at, updated_at, last_applied_at (DL-100) | Retrieved per run by scope, at most 5 / ~150 words; never written to film.md (DL-100) |
+| `issue` | id, take_id, card_kind, model_id, subject_ids_json, category, severity, description, fix_instruction, likely_cause (`prompt`\|`reference`\|`model_limit`\|`random`), source (`user`\|`inspect`\|`review`), note, pin_json, resolved_by_take_id, lesson_id, created_at (DL-99) | One reported or found problem on a take |
 | `skill_use` | id, owner_type (`take`\|`llm_run`), owner_id, skill_name, scope, version, sha256, mode (`rewrite`\|`append`\|`system`) | Provenance |
 | `project_skill_version` | name, version, sha256, rel_path, created_at, renamed_from NULL; PK(name, version) | Project-scope skill history ([11](11-skills.md)); `renamed_from` set on the first version under a new name |
 | `event` | seq INTEGER PK AUTOINCREMENT, ts, type, entity_id, payload_json, command_id NULL | Resumable stream ([03](03-api-contract.md)) |
