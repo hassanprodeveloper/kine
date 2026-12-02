@@ -1,9 +1,9 @@
 // DL-100 end to end (S21-T08, plan 8.6), headless: a lesson learned on look A reaches only look-A generations.
 // Two takes of look A with the same category → proposed → approved → revise of a look-A shot gets it and records lessons_json;
 // a look-B revise and studio.refinePrompt get none; film.md never holds lesson text; two regressions retire it.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { ulid } from 'ulid';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LOCAL_DESKTOP_CLIENT_ID, type Envelope } from '@kine/schema';
@@ -15,7 +15,7 @@ import { createFakeBackend } from '../src/llm/backends/fake';
 import { createStepRunner } from '../src/llm/runner';
 import { discoverSteps } from '../src/llm/steps/registry';
 import { LESSONS_HEADING } from '../src/llm/context/film-context';
-import { FILM_CONTEXT_REL_PATH } from '../src/context/film';
+import { buildFilmMarkdown, FILM_CONTEXT_REL_PATH, writeFilmContext } from '../src/context/film';
 import { defineModule } from '../src/modules';
 import projectModule from '../src/project/project.module';
 import type { OpenProject, ProjectService } from '../src/project/service';
@@ -138,6 +138,19 @@ describe('lessons stay scoped (DL-100)', () => {
     expect((await r.call('take.revise', { fromTakeId: '01JZZZZZZZZZZZZZZZZZZZZZT3', issueIds: a3.issueIds, withLessons: true })).ok).toBe(true);
     expect(r.lastUser()).not.toContain(LESSON);
 
+    // film.md comes from the engine's own writer, with the empty Lessons section; no lesson text may ever reach it.
+    writeFilmContext(r.open, buildFilmMarkdown({ scenes: [], subjects: [] }), 'user', 1);
+    const filmMdAbs = join(r.open.root, FILM_CONTEXT_REL_PATH);
+    const filmMd = readFileSync(filmMdAbs, 'utf8');
+    const revCount = () => sql.prepare('SELECT COUNT(*) AS n FROM film_context_rev').get();
+    expect(filmMd).toMatch(/## Lessons\n\n_Not set yet\._/);
+    expect(revCount()).toEqual({ n: 1 });
+    const filmMdUnchanged = () => {
+      expect(readFileSync(filmMdAbs, 'utf8')).toBe(filmMd);
+      expect(filmMd).not.toContain(LESSON);
+      expect(revCount()).toEqual({ n: 1 });
+    };
+
     // Approve; a revise of a look-A shot gets the block and records it.
     expect((await r.call('lesson.approve', { lessonId })).ok).toBe(true);
     const a1 = (sql.prepare('SELECT id FROM issue WHERE take_id = ? ORDER BY id').all('01JZZZZZZZZZZZZZZZZZZZZZT1') as { id: string }[]).map((x) => x.id);
@@ -149,6 +162,7 @@ describe('lessons stay scoped (DL-100)', () => {
     const runA = sql.prepare("SELECT id, lessons_json FROM llm_run WHERE step = 'take.revise' ORDER BY started_at DESC, rowid DESC LIMIT 1").get() as { id: string; lessons_json: string };
     expect(JSON.parse(runA.lessons_json)).toEqual([lessonId]);
     expect(sql.prepare('SELECT applied_count AS n FROM lesson WHERE id = ?').get(lessonId)).toEqual({ n: 1 });
+    filmMdUnchanged();
 
     // A look-B revise gets none (and records []).
     const a3ids = (sql.prepare('SELECT id FROM issue WHERE take_id = ? ORDER BY id').all('01JZZZZZZZZZZZZZZZZZZZZZT3') as { id: string }[]).map((x) => x.id);
@@ -171,13 +185,6 @@ describe('lessons stay scoped (DL-100)', () => {
     expect(r.lastUser()).not.toContain(LESSONS_HEADING);
     expect(sql.prepare("SELECT lessons_json AS l FROM llm_run WHERE step = 'studio.refinePrompt'").get()).toEqual({ l: null });
 
-    // film.md holds no lesson text.
-    const filmMdAbs = join(r.open.root, FILM_CONTEXT_REL_PATH);
-    mkdirSync(dirname(filmMdAbs), { recursive: true });
-    writeFileSync(filmMdAbs, '# Film\n\nA fox film.\n');
-    expect(readFileSync(filmMdAbs, 'utf8')).not.toContain(LESSON);
-    expect(JSON.stringify(sql.prepare('SELECT * FROM project').all())).not.toContain(LESSON);
-
     // A regression retires it: the look-A revise run's take is analysed twice with the same category.
     const newTake = (revA as Ok).data as { takeId: string };
     sql.prepare("UPDATE take SET status = 'ready', output_asset_id = 'av' WHERE id = ?").run(newTake.takeId);
@@ -189,10 +196,13 @@ describe('lessons stay scoped (DL-100)', () => {
     }
     expect(sql.prepare('SELECT status, regress_count AS n FROM lesson WHERE id = ?').get(lessonId)).toEqual({ status: 'retired', n: 2 });
 
+    filmMdUnchanged();
+
     // Retired: the next look-A revise gets no block.
     const a2ids = (sql.prepare('SELECT id FROM issue WHERE take_id = ? ORDER BY id').all('01JZZZZZZZZZZZZZZZZZZZZZT2') as { id: string }[]).map((x) => x.id);
     r.ok(revised);
     expect((await r.call('take.revise', { fromTakeId: '01JZZZZZZZZZZZZZZZZZZZZZT2', issueIds: a2ids, withLessons: true })).ok).toBe(true);
     expect(r.lastUser()).not.toContain(LESSON);
+    filmMdUnchanged();
   }, 30_000);
 });
