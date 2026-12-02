@@ -431,3 +431,29 @@ Commits read: S12-T01..T08 (`66173e7` and earlier); inputs `tasks/S12.md`, READM
 ### Open owner questions
 
 None new.
+
+## S13 Fixes after the S12 review (S13-T01..S13-T04)
+
+Commits read: S13-T01..T04 (`4706363` and earlier, spec commit `cd5330b`); inputs `tasks/S13.md`, README DL-88 to DL-90. The DL rows and the spec text were already in place.
+
+### Files changed by this sync
+
+- `docs/redesign/DOC-SYNC.md`: this section. No other doc needed an edit.
+
+### Statements checked
+
+- `docs/spec/13-ui.md:52` (root canvas row): no Outline/Assets switch, toolbar bottom left beside the minimap, no Add node or Redo, right toggle hidden with no selection (DL-90). Matches the task cards; code not re-read line by line.
+- `docs/spec/03-api-contract.md:122`: `scene.detail` `lookUsed` and `previewAssetId` (DL-89); the schema carries `previewAssetId` (`packages/schema/src/queries/scene.ts:79`). Matches.
+- `docs/spec/README.md` DL-88 (page never scrolls), DL-89, DL-90 are present.
+
+### Statements deliberately left
+
+DL-72, DL-74 and DL-77 still name Redo and Add node in the toolbar. They are dated decision-log rows, and DL-90 (2) supersedes them. `docs/plans/slice-*.md` stays historical.
+
+### Grep check (2026-12-02)
+
+`grep -n "DL-88\|DL-89" docs/spec/*.md` and `grep -n "Redo" docs/spec/13-ui.md` were run. The only Redo hit in `13-ui.md` is the "no Redo" statement. Not run: a live app check.
+
+### Open owner questions
+
+None new.
