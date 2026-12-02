@@ -88,7 +88,7 @@ A first-run wizard gets the user from install to a working setup in under 5 minu
 3. **Providers and keys:**
    - Pick providers (BytePlus, Kling, MiniMax, Google, OpenAI, …), paste each key, then press Test.
    - Saved keys go to the OS keychain through Electron `safeStorage` (Keychain on macOS, DPAPI on Windows).
-   - A saved key shows only its last 4 characters. It is never written to project files, logs or crash reports.
+   - A saved key shows only its last 4 characters. It is never written to film files, logs or crash reports.
 4. **Models:**
    - Choose a default image model and video model from the ones the saved keys unlock.
    - Set default aspect ratio, resolution, duration and draft mode.
@@ -156,7 +156,7 @@ Each node produces assets, and the user approves them before the next node unloc
 
 ### 4. Style data (not a node)
 
-- One project-wide style block: lens, lighting, palette and film look, added automatically to every image and video prompt.
+- One film-wide style block: lens, lighting, palette and film look, added automatically to every image and video prompt.
 - Can be overridden per scene (e.g. a flashback look).
 - There is no Style node on the canvas. The film look is shown in the scene review panel (W17). Where the style data is edited: Unspecified (owner): U25/Q2.
 
@@ -192,7 +192,7 @@ Every image or video generation, whether a sheet variant, keyframe or shot take,
 **Generation form**
 
 - Opens as a side panel from any node: model picker, the model's own form fields, references, skills, prompt and settings.
-- Prefilled from the shot, its sheets and the project defaults; the user only adjusts what's different.
+- Prefilled from the shot, its sheets and the film defaults; the user only adjusts what's different.
 
 **Preview card (on the node)**
 
@@ -236,7 +236,7 @@ Planned for v1.1–1.2: after the V1 workflow is finished, and before V2. The la
 
 - **Tracks:** several video tracks (for overlays), audio tracks (dialogue, music, sound effects) and a text track.
 - **Clips:** add, remove, split, trim, ripple delete, drag to reorder, duplicate, snapping, speed change.
-- **Frame:** crop, scale, position and rotate per clip, plus project aspect-ratio presets (16:9, 9:16, 1:1, 2.39:1).
+- **Frame:** crop, scale, position and rotate per clip, plus film aspect-ratio presets (16:9, 9:16, 1:1, 2.39:1).
 - **Transitions:** cut, crossfade, dip to black or white, wipe, slide.
 - **Effects:** brightness, contrast, saturation, LUT import, blur, fade in/out, and keyframes for opacity, position, scale and volume.
 - **Audio:** import music and sound effects (WAV, MP3, AAC, M4A), volume per clip and track, fades, mute and solo, music ducking under dialogue, loudness normalization on export.
@@ -461,7 +461,7 @@ waiting → submitting → generating → downloading → ready, with three exit
 **Spend log**
 
 - Only exact figures the provider reports are shown: a cost, or usage such as tokens or seconds, as returned in the job response. No estimates, no budgets.
-- Shown per generation (in the detail overlay) and totalled per scene and per project.
+- Shown per generation (in the detail overlay) and totalled per scene and per film.
 - If a provider reports nothing, the field is left out rather than guessed.
 - Cost estimates and budgets: possible later, out of scope for V1.
 
@@ -540,7 +540,7 @@ Everything runs in one Electron app. The main process owns jobs, files, keys and
 
 **Other requirements**
 
-- **Canvas structure:** the top level shows only the pipeline nodes; each scene has one Shots node on the project canvas with a horizontal strip of video cards.
+- **Canvas structure:** the top level shows only the pipeline nodes; each scene has one Shots node on the film canvas with a horizontal strip of video cards.
 - **Storage tools:** disk use per film, and a one-click "delete unselected takes".
 - **Autosave and undo:** every edit is saved; undo/redo covers canvas and prompt edits.
 - **Notifications:** an OS notification when a batch of drafts is ready for review.
@@ -548,7 +548,7 @@ Everything runs in one Electron app. The main process owns jobs, files, keys and
 
 **Data model (sketch)**
 
-- Project: settings, style block, default model and settings
+- Film: settings, style block, default model and settings
   - Script: version history
   - Character / Location / Prop: locked reference images, BytePlus asset ID, verification status
   - Voice: provider voice ID, sample audio
@@ -556,7 +556,7 @@ Everything runs in one Electron app. The main process owns jobs, files, keys and
     - Shot: order, prompt, duration, model, settings, reference IDs, dialogue line IDs, keyframe IDs
       - Take: provider job ID, seed, draft or final, status, local file path, proxy path, selected flag
   - Timeline: ordered selected takes, audio tracks
-- Skill: Markdown, version, node types (app-level, shared across projects)
+- Skill: Markdown, version, node types (app-level, shared across films)
 - ProviderKey: provider, keychain reference, status (app-level)
 
 ## Built for the V2 mobile remote
