@@ -83,7 +83,7 @@ No error popups for network loss. Home screen shows each project's `paused_reaso
 | `auth_invalid` | auth | no | 0 | provider | `paused` | "Key invalid or revoked" | fix key → Resume |
 | `permission_denied` | auth | no | 0 | provider (model) | `failed` | "No access to this model/service" | enable in console / switch model |
 | `model_not_enabled` | config | no | 0 | model | `failed` | "Model not activated on your account" | activate / switch model |
-| `model_unavailable` | config | no | 0 | model | `failed`; cards flagged | "Model retired by provider" | pick replacement |
+| `model_unavailable` | config | no | 0 | model | `failed`; cards flagged | "Model retired by provider"; before submit also "<model> is not available. Choose another model." / "No video model is available. Add a video provider in Providers." (DL-93) | pick replacement (video card "Choose model" / "Open Providers") |
 | `content_rejected` | content | **never** | 0 | — | `failed` | provider reason | accept/edit Claude rewrite → Retry |
 | `real_person_detected` | content | never | 0 | — | `failed` | "Provider detected a real person in a reference" | register look as asset ([05](05-provider-layer.md#8-identity-registration)) / switch provider |
 | `invalid_request` | user | no | 0 | — | `failed` | provider message | edit → Submit with changes |
