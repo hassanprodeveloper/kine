@@ -276,6 +276,8 @@ Exit codes, measured 2026-11-27 on 2.1.330 (S2.2, S2.3; `fixtures/auth-status-si
 
 ## 7. Steps (backend-agnostic)
 
+`film.writeGuide` (DL-97, scope film): input brief + preset fragments + current guide → `{markdown}`; `postValidate` six headings, ≤ 800 words; no tools, max 3 turns, effort `medium`; failure keeps the template guide.
+
 Step definitions declare `requires.files` / `requires.vision`; the **Tools** and **Effort** columns below are the `claude-cli` mapping (`--tools`, `--effort`). Other backends map the same requirements their own way.
 
 Every step starts a **fresh session** (`--session-id`); only the invalid-output retry resumes. This keeps the "assembled, not dumped" context rule (§9). Effort defaults are starting points. Measured 2026-11-27 (S2.4, 13 runs, denominators 5/5, 5/5, 3/5 of the planned 15; runs 4–5 at 120 min NOT RUN): `script.extract` at `--tools ""`, max turns 3, effort `high` returned a valid object first try in 13/13 runs with no invented names, locations or attributes; `num_turns` 2; latency about 36 s / 212 s / 755 s for 5 / 30 / 120 scenes (about 7 s per scene); `missing[]` was inconsistent with the null fields in 1 of 13 runs; chunking and code-computed `missing[]` adopted by DL-27 (§6). Other steps: not measured.
@@ -338,6 +340,8 @@ Example — `scene.splitShots` (`--json-schema`):
 
 ## 8. Film context (`context/film.md`)
 
+The film **guide** (`context/guide.md`, DL-97) is separate: user-owned, written on create (template, then `film.writeGuide`), never rewritten by `filmContext.update`. "Logline & world" and "Visual style" below are filled from the film brief when one exists.
+
 | Section | Content |
 |---|---|
 | Logline & world | logline, genre, tone, era, setting |
@@ -357,13 +361,13 @@ Example — `scene.splitShots` (`--json-schema`):
 
 ## 9. Per-call context assembly
 
-`film.md` is included **in the prompt text** (saves a tool turn). Images are passed as project-relative paths for `Read`.
+**Film preamble (DL-97):** every step declares `scope` (`film`, `studio`, `app`) in `defineStep`; the runner prepends `filmPreamble` (guide.md + film.md when it exists + the style block + the "Follow the Film guide" instruction) to every `film` step, so rows below that list film.md get it from the preamble, and steps never assemble it themselves. `studio.refinePrompt` is `studio` scope. `film.md` is included **in the prompt text** (saves a tool turn). Images are passed as project-relative paths for `Read`.
 
 | Step | Gets | Excludes |
 |---|---|---|
 | idea.expand | idea fields | — |
 | script.write | idea + synopsis + acts, skills | — |
-| script.extract | script text | film.md (not yet) |
+| script.extract | script text; the guide (preamble, DL-97) | film.md (not yet) |
 | scene.splitShots | built (S2-T13, `split-shots.ts` `buildContext`): slugline, summary, scene text, `maxDurationSec`. Target (not built): film.md, scene dialogue, target model capability card | other scenes, full script |
 | shot.writePrompts | film.md, scene summary, approved specs of previous/next shot, referenced looks (descriptions + sheet paths), skills, capability card | other scenes |
 | prompt.rewriteWithSkills | formatted prompt, ShotSpec, skills (ordered), capability card | — |

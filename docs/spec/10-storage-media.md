@@ -12,6 +12,8 @@
     lock                          open lock (§9)
   context/
     film.md                       film context (Claude + user)
+    guide.md                      film guide (DL-97; user-owned, sent with every film step)
+    guide-history/                001.md, 002.md … (guide_rev)
     history/                      001.md, 002.md … (film_context_rev)
     runs/<llmRunId>/              prompt.md, system-append.md, output.json, stderr.log (no secrets)
   script/                         v001.md, v002.md

@@ -43,7 +43,8 @@ erDiagram
 | name, slug | TEXT | slug fixed at creation (folder name) |
 | schema_version | INTEGER | mirrors drizzle migration count |
 | settings_json | TEXT | `ProjectSettings`: default image/video model, aspect, resolution, duration, draft default, per-provider concurrency override, `timelineFps` (24\|25\|30, default 24; EDL/FCPXML), `dialogueLanguage` (default `English`; Seedance dialogue language clause), autoDraftReview (DL-10) |
-| style_json | TEXT | style block: lens, lighting, palette, filmLook, freeText |
+| style_json | TEXT | style block: lens, lighting, palette, filmLook, freeText (seeded from the brief's visual style on create, DL-97) |
+| brief_json | TEXT NULL | film brief `FilmBriefSchema` (DL-97): description, type, typeOther, style, styleCustom, aspectRatio, tone[], length; null for films created without one |
 | script_locked_version_id | TEXT NULL | set on script approval; cleared by `script.duplicate` (DL-69) |
 | script_current_version_id | TEXT NULL | the version the Script node shows and edits; the newest (migration 0004, DL-69) |
 | paused_reason | TEXT NULL | for home screen |
@@ -248,6 +249,7 @@ One row per Studio submit: prompt, enhancement state, options, attachments. Colu
 |---|---|---|
 | `llm_run` | id, node_id, step, backend (`claude-cli`, …), backend_version, model, status, input_hash, skills_json, session_id, result_rel_path, error_json, cost_estimate_usd (CLI-reported estimate, labelled as such), started_at, finished_at, attempt | Every LLM call, any backend ([08](08-llm-backends.md)) |
 | `film_context_rev` | id, rel_path (`context/history/NNN.md`), source (`llm`\|`user`), created_at | film.md history |
+| `guide_rev` | id, rel_path (`context/guide-history/NNN.md`), source (`template`\|`llm`\|`user`), created_at | film guide history (DL-97) |
 | `lesson` | id, take_id, text, status (`proposed`\|`approved`\|`dismissed`) | Lessons → film.md only when approved |
 | `skill_use` | id, owner_type (`take`\|`llm_run`), owner_id, skill_name, scope, version, sha256, mode (`rewrite`\|`append`\|`system`) | Provenance |
 | `project_skill_version` | name, version, sha256, rel_path, created_at, renamed_from NULL; PK(name, version) | Project-scope skill history ([11](11-skills.md)); `renamed_from` set on the first version under a new name |
