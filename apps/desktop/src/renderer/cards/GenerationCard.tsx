@@ -8,7 +8,7 @@ import { getKine } from '../kine';
 import { Icon, type IconKey } from '../shell/icons';
 import { openOverlay, useKine, type KineState } from '../store';
 import { subscribeTicker, tickerStore } from '../store/ticker';
-import { Button, type BadgeTone } from '../ui';
+import { Button, Progress, type BadgeTone } from '../ui';
 import { VideoCard, type VideoCardProps } from '../canvas/design/VideoCard';
 import { chainWaitText, clockLabel, pausedText, qualityOf, videoStateOf, waitingText } from './badge';
 import { ShotModelRow } from './ShotModel';
@@ -708,9 +708,11 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
         {pills && v.takeCount > 0 ? <span className="k-pill k-pill--r">{takesLabel(v.takeCount)}</span> : null}
       </div>
       {WITH_PROGRESS.has(v.state) ? (
-        <div className={v.state === 'downloading' && v.pct !== null ? 'k-progress' : 'k-progress k-progress--indeterminate'}>
-          <div className="k-progress__fill" style={v.state === 'downloading' && v.pct !== null ? { width: `${v.pct}%` } : undefined} />
-        </div>
+        <Progress
+          indeterminate={!(v.state === 'downloading' && v.pct !== null)}
+          value={v.state === 'downloading' && v.pct !== null ? v.pct : 0}
+          label="Progress"
+        />
       ) : null}
       {shotId !== undefined ? (
         <div className="k-vcard__row">

@@ -3,6 +3,7 @@
 // reference carries; only --selected, --failed, --paused, --unknown and --empty have rules in bundle.css.
 import type { HTMLAttributes, ReactNode } from 'react';
 import { Icon } from '../../shell/icons';
+import { Progress } from '../../ui';
 import { Badge, type BadgeSpec } from './Badge';
 
 export type VideoCardState =
@@ -183,9 +184,7 @@ export function VideoCard(p: VideoCardProps) {
     <div className={cls} data-shot={shotId} {...rootProps}>
       <Poster {...p} />
       {WITH_PROGRESS.has(state) && (
-        <div className={p.progress === undefined ? 'k-progress k-progress--indeterminate' : 'k-progress'}>
-          <div className="k-progress__fill" style={p.progress === undefined ? undefined : { width: `${p.progress}%` }} />
-        </div>
+        <Progress indeterminate={p.progress === undefined} value={p.progress ?? 0} label="Generating" />
       )}
       <div className="k-vcard__row">
         <span className="k-vcard__id">{shotId}</span>

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-// M2/M3: nothing animates longer than 200 ms except indeterminate progress; the only keyframes are k-spin and k-slide.
+// M2/M3: nothing animates longer than 200 ms except indeterminate progress; the only keyframes are k-spin, k-slide and (DL-94) k-progress-slide.
 test('M2 M3 every stylesheet in the running renderer keeps to the motion budget', async ({ page }) => {
   await page.goto('/?fixture=');
   const found = await page.evaluate(() => {
@@ -20,6 +20,6 @@ test('M2 M3 every stylesheet in the running renderer keeps to the motion budget'
     }
     return { keyframes, long };
   });
-  expect(new Set(found.keyframes)).toEqual(new Set(['k-spin', 'k-slide']));
+  expect(new Set(found.keyframes)).toEqual(new Set(['k-spin', 'k-slide', 'k-progress-slide']));
   expect(found.long).toEqual([]);
 });

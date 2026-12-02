@@ -12,3 +12,4 @@ export { TOAST_DURATION_MS, Toast, createToaster, toast, toaster, type ToastActi
 export { ToastHost, type ToastHostProps } from './ToastHost';
 export { Tooltip, type TooltipProps } from './Tooltip';
 export { ICON } from './icon';
+export { Progress, clampPercent, type ProgressProps } from './Progress';

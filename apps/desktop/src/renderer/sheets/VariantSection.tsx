@@ -8,7 +8,7 @@ import { imageUrl, selectCardView, sendCardCommand } from '../cards/GenerationCa
 import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
 import { kineStore, useKine } from '../store';
-import { Badge, Button } from '../ui';
+import { Badge, Button, Progress } from '../ui';
 import { Dialog } from './Dialog';
 import { GenerateSheetPanel } from './GenerateSheetPanel';
 import { IdentityBadge } from './IdentityBadge';
@@ -64,9 +64,7 @@ export function SheetPreview(p: PreviewProps) {
       <div className={css['preview']} data-testid="sheet-preview">
         <div className={css['stack']}>
           <span>Generating</span>
-          <div className="k-progress k-progress--indeterminate" role="progressbar" aria-label="Generating">
-            <div className="k-progress__fill" />
-          </div>
+          <Progress indeterminate label="Generating" />
         </div>
       </div>
     );

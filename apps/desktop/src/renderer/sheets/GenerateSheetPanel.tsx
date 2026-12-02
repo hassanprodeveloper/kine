@@ -11,7 +11,7 @@ import { Icon } from '../shell/icons';
 import { SkillPicker } from '../skills/SkillPicker';
 import { useKine } from '../store';
 import { clearSheetDraft, lastSheetModelId, patchSheetDraft, rememberSheetModel, selectSheetDraft, writeSheetPrompt, type SheetDraft } from '../store/sheet-drafts';
-import { Badge, TextArea } from '../ui';
+import { Badge, Progress, TextArea } from '../ui';
 import { Dialog } from './Dialog';
 
 /** Output line per type (reference/canvas-node-spec.html). */
@@ -114,9 +114,7 @@ export function GenerateSheetPanelView(p: GenerateSheetPanelViewProps) {
               onChange={(e) => p.onPrompt(e.target.value)}
             />
             {writing ? (
-              <div className="k-progress k-progress--indeterminate" role="progressbar" aria-label={WRITING_PLACEHOLDER}>
-                <div className="k-progress__fill" />
-              </div>
+              <Progress indeterminate label={WRITING_PLACEHOLDER} />
             ) : null}
           </div>
         ) : null}

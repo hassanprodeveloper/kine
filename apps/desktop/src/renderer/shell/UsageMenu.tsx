@@ -6,6 +6,7 @@ import { useKine } from '../store';
 import { tickerNow } from '../store/ticker';
 import { Icon } from './icons';
 import { useFadeIn } from './menu-fade';
+import { Progress } from '../ui';
 import { resetsInLabel, updatedAgoLabel, usagePercent } from './live-status';
 import css from './UsageMenu.module.css';
 
@@ -44,9 +45,7 @@ export function UsageMenu({ usage, now, refreshing, onRefresh }: UsageMenuProps)
                   </span>
                   <span>{pct}%</span>
                 </div>
-                <div className="k-progress">
-                  <div className="k-progress__fill" data-testid="usage-fill" style={{ width: `${pct}%`, ...(w.status === 'rejected' ? { background: 'var(--danger)' } : {}) }} />
-                </div>
+                <Progress value={pct} label={r.title} fillTestId="usage-fill" fillColor={w.status === 'rejected' ? 'var(--danger)' : undefined} />
               </div>
             );
           })}

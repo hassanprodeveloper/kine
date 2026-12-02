@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { getKine } from '../kine';
 import { useKine } from '../store';
 import { Icon } from '../shell/icons';
+import { Progress } from '../ui';
 import { Mono } from './SetupRow';
 
 /** 13 §2 step 5: warn when free space is below 50 GB (decimal GB, as disk vendors and OS dialogs count). */
@@ -77,9 +78,7 @@ export function StorageStepView(p: StorageStepViewProps) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }} data-testid="free-space" data-low={low ? 'true' : 'false'}>
               <span className="k-node__sub" style={{ font: '400 13px/16px var(--font-sans)' }}>{`${formatBytes(drive.freeBytes)} free on this drive`}</span>
               <div style={{ flex: 1 }}>
-                <div className="k-progress">
-                  <div className="k-progress__fill" style={{ width: `${usedPercent(drive)}%` }} />
-                </div>
+                <Progress value={usedPercent(drive)} label="Drive used" />
               </div>
             </div>
           ) : (

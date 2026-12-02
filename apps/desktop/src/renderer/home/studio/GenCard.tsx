@@ -1,6 +1,7 @@
 // History card, k-gen (GenerationCard.md; markup from reference/home-a-history.html and home-spec.html card states).
 // H11 star on ready cards, H13 failed, H14 unknown, H15 paused. Card click is Unspecified (behavior-and-motion.md §6).
 import { Icon, type IconKey } from '../../shell/icons';
+import { Progress } from '../../ui';
 import { useHoverPlayer } from './useHoverPlayer';
 import type { GenItem, GenState } from './types';
 
@@ -127,14 +128,10 @@ export function GenCard({ item, onToggleFavorite, onRetry }: GenCardProps) {
         )}
         {item.state === 'unknown' ? retry : null}
         {item.state === 'refining' ? (
-          <div className="k-progress k-progress--indeterminate">
-            <div className="k-progress__fill" />
-          </div>
+          <Progress indeterminate label="Refining" />
         ) : null}
         {item.state === 'submitting' || item.state === 'generating' || item.state === 'downloading' ? (
-          <div className="k-progress">
-            <div className="k-progress__fill" style={{ width: `${item.progress ?? 0}%` }} />
-          </div>
+          <Progress value={item.progress ?? 0} label="Generating" />
         ) : null}
         <div className="k-gen__row">
           <Icon name={typeIcon} size={12} />
