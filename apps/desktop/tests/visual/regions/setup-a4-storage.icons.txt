@@ -1,2 +1,0 @@
-k-steps.0 icon.0 42 242 13 13 glyph=9a21e194
-k-steps.0 icon.1 42 286 13 13 glyph=9a21e194

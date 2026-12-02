@@ -5,14 +5,13 @@ import mark from '../assets/brand/kine-icon.svg';
 import { PlainTitleBar } from '../shell/TitleBar';
 import { Icon } from '../shell/icons';
 
-export type SetupStepId = 'welcome' | 'cli' | 'providers' | 'storage' | 'done';
+export type SetupStepId = 'welcome' | 'cli' | 'providers' | 'done';
 export type StepperStepId = Exclude<SetupStepId, 'welcome'>;
 
-/** The four checks of the stepper (setup-spec.html Stepper): Claude Code, Providers, Storage, Ready. */
+/** The three checks of the stepper (setup-spec.html Stepper): Claude Code, Providers, Ready (DL-95, A-95). */
 export const STEPPER_STEPS: ReadonlyArray<{ id: StepperStepId; label: string }> = [
   { id: 'cli', label: 'Claude Code' },
   { id: 'providers', label: 'Providers' },
-  { id: 'storage', label: 'Storage' },
   { id: 'done', label: 'Ready' },
 ];
 

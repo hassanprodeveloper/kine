@@ -1,4 +1,4 @@
-// First-run setup (13 §2, wizard per the handoff, C-1): Welcome, Claude Code, Providers, Storage, Ready, in a full window with no tabs.
+// First-run setup (13 §2, wizard per the handoff, C-1): Welcome, Claude Code, Providers, Ready, in a full window with no tabs.
 // Entered values are held here so Back keeps them (O7); step changes are instant (no transition class, M rules).
 import { useCallback, useState } from 'react';
 import { closeProject, openProject, skipSetup } from '../store';
@@ -6,7 +6,6 @@ import { CliStep } from './CliStep';
 import { DoneStep } from './DoneStep';
 import { ProvidersStep } from './ProvidersStep';
 import { SetupFrame, type SetupStepId } from './SetupFrame';
-import { StorageStep } from './StorageStep';
 import { WelcomeStep } from './WelcomeStep';
 
 export interface OnboardingScreenProps {
@@ -25,7 +24,6 @@ export default function OnboardingScreen({ initialStep = 'welcome', initialValue
     setLlmEnabled(r.llmEnabled);
     setStep('providers');
   }, []);
-  const toStorage = useCallback(() => setStep('storage'), []);
   const toDone = useCallback(() => setStep('done'), []);
   const toCli = useCallback(() => setStep('cli'), []);
   const toProviders = useCallback(() => setStep('providers'), []);
@@ -45,11 +43,10 @@ export default function OnboardingScreen({ initialStep = 'welcome', initialValue
             drafts={values}
             onDraft={(v, id = 'byteplus') => setValues((o) => ({ ...o, [id]: v }))}
             onBack={toCli}
-            onDone={toStorage}
+            onDone={toDone}
           />
         ) : null}
-        {step === 'storage' ? <StorageStep onBack={toProviders} onDone={toDone} /> : null}
-        {step === 'done' ? <DoneStep onBack={toStorage} onAddProvider={toProviders} onFinished={onFinished} /> : null}
+        {step === 'done' ? <DoneStep onBack={toProviders} onAddProvider={toProviders} onFinished={onFinished} /> : null}
       </SetupFrame>
     </div>
   );

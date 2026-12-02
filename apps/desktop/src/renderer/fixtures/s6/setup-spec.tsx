@@ -82,10 +82,10 @@ export default function SetupSpec() {
           <div style={intro}>Left panel of the wizard.</div>
           <div style={{ display: 'flex', gap: 48 }}>
             <div style={{ width: 320 }}>
-              <SetupSteps current="storage" />
+              <SetupSteps current="providers" />
             </div>
             <div className="k-node__sub" style={{ maxWidth: 520, whiteSpace: 'normal', font: '400 13px/18px var(--font-sans)' }}>
-              Steps: Claude Code, Providers, Storage, Ready. Done shows a check on a success-subtle disc, current is filled brand, upcoming is an outline. Steps are not
+              Steps: Claude Code, Providers, Ready. Done shows a check on a success-subtle disc, current is filled brand, upcoming is an outline. Steps are not
               clickable ahead of the current one; completed steps can be reopened.
             </div>
           </div>

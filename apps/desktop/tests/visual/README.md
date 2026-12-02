@@ -36,7 +36,7 @@ served from there and any other external request is blocked. It exits 1 if a sty
 is not the dark `--bg` read from `ds/kine/tokens.css`, so an unstyled page never writes boxes. For each screen it writes:
 
 - `regions/<screen>.txt`: one line `<name> <x> <y> <w> <h>` per `k-node--*`, `k-detail`, `k-dialog`, `k-inspector`,
-  `k-tree`, `k-ctoolbar`, `k-minimap`, `k-composer`, `k-hgrid` element (and, on the eleven S6 screens, the classes below), named `<class>.<index>`, clipped to the
+  `k-tree`, `k-ctoolbar`, `k-minimap`, `k-composer`, `k-hgrid` element (and, on the ten S6 screens, the classes below), named `<class>.<index>`, clipped to the
   SCREEN-MAP viewport (boxes wholly outside it are not written).
 - `regions/<screen>.icons.txt`: one line `<region> icon.<i> <x> <y> <w> <h> glyph=<hash>` per `svg.k-icon` inside each
   region (page coordinates; `glyph` is a short hash of the SVG markup, equal for equal glyphs).
@@ -159,7 +159,7 @@ bash tests/visual/regions.sh <ref.png> out/scene-review.live.png scene-review -m
 ```
 
 **Setup, Providers and Skills screens (S6-T03, Build amendment 6).** Eleven more screens are measured from the reference DOM, at the
-SCREEN-MAP sizes: `setup-a1-welcome`, `setup-a2-claude-code`, `setup-a4-storage`, `setup-a5-ready`, `providers-list`,
+SCREEN-MAP sizes: `setup-a1-welcome`, `setup-a2-claude-code`, `setup-a5-ready`, `providers-list`,
 `providers-empty`, `providers-add-dialog`, `skills-list-editor` (1440 x 900), `setup-a3-providers` (1440 x 1080),
 `setup-spec` (1480 x 1500), `providers-skills-spec` (1480 x 1780). On these screens only, the region classes `k-steps`,
 `k-fact`, `k-sidebar`, `k-banner`, `k-statusbar`, `k-empty`, `k-progress` are written after the usual ones (`S6_REGION_CLASSES`;
@@ -214,7 +214,7 @@ A region diff cannot see the status-bar items, so `statusbar-text.mjs` compares 
 
 ## S6 screens in `visual` (S6-T19)
 
-`all.sh` with no arguments also runs the eleven S6 screens: `setup-a1-welcome`, `setup-a2-claude-code`, `setup-a3-providers`, `setup-a4-storage`, `setup-a5-ready`, `setup-spec`, `providers-list`, `providers-empty`, `providers-add-dialog`, `providers-skills-spec` and `skills-list-editor`.
+`all.sh` with no arguments also runs the ten S6 screens: `setup-a1-welcome`, `setup-a2-claude-code`, `setup-a3-providers`, `setup-a5-ready`, `setup-spec`, `providers-list`, `providers-empty`, `providers-add-dialog`, `providers-skills-spec` and `skills-list-editor`.
 
 - **Static** (`?fixture=<screen>`, fixtures in `src/renderer/fixtures/s6/`): full screen and every region in `regions/<screen>.txt`, gated at 2 % or the row in `baseline.tsv`.
 - **Live** (`&source=live`, `S6LiveFixture` and the seed in `fixtures/s6/`): recorded only (DL-65). The providers screens apply their tab-strip mask (`regions/<screen>.masks.txt`, `-m`); the setup screens have no tabs.

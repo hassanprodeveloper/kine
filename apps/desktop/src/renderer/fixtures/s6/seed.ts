@@ -30,7 +30,7 @@ export interface SeedSkillRow {
   addedAt: string;
 }
 
-export type SetupStepName = 'welcome' | 'cli' | 'providers' | 'storage' | 'done';
+export type SetupStepName = 'welcome' | 'cli' | 'providers' | 'done';
 
 export interface S6Seed {
   /** The Claude Code usage reading the status bar shows (DL-81); loaded into `app.usage` by the fixture, as the live fixture does. */
@@ -61,7 +61,6 @@ export interface S6Seed {
 
 const T = 1_700_000_000_000;
 const GB = 1_000_000_000; // decimal, as the Storage step counts (formatBytes)
-export const SEED_PROJECTS_ROOT = '/Users/hassan/Kine';
 export const SEED_CLAUDE_PATH = '/usr/local/bin/claude';
 
 const settings = (completed: boolean): AppSnapshot['settings'] => ({
@@ -69,7 +68,7 @@ const settings = (completed: boolean): AppSnapshot['settings'] => ({
   'llm.claude-cli': { path: '', model: '', effort: '', inheritUserConfig: false, configDir: '' },
   'llm.status': null,
   'llm.usageLimits': null,
-  projectsRoot: completed ? SEED_PROJECTS_ROOT : null,
+  projectsRoot: null,
   defaults: { imageModel: null, videoModel: null, aspect: null, resolution: null, duration: null, draft: false },
   'onboarding.completedAt': completed ? T : null,
   'dev.flags': {},
@@ -163,7 +162,7 @@ const SKILLS: SeedSkillRow[] = [
 // skills-list-editor.html status bar: BytePlus works, Kling paused (no MiniMax item).
 const SKILLS_ROWS: SeedProviderRow[] = LIST_ROWS.slice(0, 2);
 
-// setup-a4-storage.html: 412 GB free; its k-progress__fill is 18 % wide, the used share (total - free) / total (U45), so total = free / 0.82.
+// Ready's storage row (DL-95): 412 GB free; its k-progress__fill is 18 % wide, the used share (total - free) / total (U45), so total = free / 0.82.
 const FREE = { freeBytes: 412 * GB, totalBytes: Math.round((412 * GB) / 0.82), writable: true };
 const setup = (step: SetupStepName, signedIn: boolean): S6Seed => ({
   app: app(false, [BYTEPLUS_KEY, REJECTED_KEY], signedIn),
@@ -188,7 +187,6 @@ export const S6_SEEDS: Record<string, S6Seed> = {
   'setup-a1-welcome': setup('welcome', false),
   'setup-a2-claude-code': setup('cli', false),
   'setup-a3-providers': setup('providers', true),
-  'setup-a4-storage': setup('storage', true),
   'setup-a5-ready': setup('done', true),
   'providers-list': {
     ...page(LIST_ROWS, [], [BYTEPLUS_KEY]),

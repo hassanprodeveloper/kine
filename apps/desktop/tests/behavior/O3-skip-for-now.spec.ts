@@ -21,7 +21,7 @@ test('O3 Skip for now on Welcome shows Home and leaves setup unfinished', async 
 test('O3 Skip for now is on Welcome and on no other step', async ({ page }) => {
   await page.goto('/?fixture=setup-a1-welcome&source=live');
   await expect(page.getByRole('button', { name: 'Skip for now' })).toHaveCount(1);
-  for (const name of ['setup-a2-claude-code', 'setup-a3-providers', 'setup-a4-storage', 'setup-a5-ready']) {
+  for (const name of ['setup-a2-claude-code', 'setup-a3-providers', 'setup-a5-ready']) {
     await page.goto(`/?fixture=${name}&source=live`);
     await expect(page.locator('[data-setup-main]')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Skip for now' })).toHaveCount(0);

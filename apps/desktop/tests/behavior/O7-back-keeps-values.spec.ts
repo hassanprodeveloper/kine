@@ -18,9 +18,9 @@ test('O7 a key draft typed on Providers survives leaving and coming back', async
 test('O7 upcoming steps are not clickable and a step change is instant', async ({ page }) => {
   await page.goto('/?fixture=setup-a3-providers&source=live');
   const steps = page.getByRole('list', { name: 'Setup steps' });
-  await expect(steps.getByRole('listitem').filter({ hasText: 'Storage' })).toHaveAttribute('aria-disabled', 'true');
-  await steps.getByRole('listitem').filter({ hasText: 'Storage' }).click({ force: true });
-  await expect(page.locator('[data-step="storage"]')).toHaveCount(0);
+  await expect(steps.getByRole('listitem').filter({ hasText: 'Ready' })).toHaveAttribute('aria-disabled', 'true');
+  await steps.getByRole('listitem').filter({ hasText: 'Ready' }).click({ force: true });
+  await expect(page.locator('[data-step="done"]')).toHaveCount(0);
   const motion = await page.locator('[data-setup-main]').evaluate((el) => {
     const s = getComputedStyle(el);
     return [s.transitionDuration, s.animationName];

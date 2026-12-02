@@ -6,7 +6,6 @@ export const S6_FIXTURES: Record<string, () => Promise<{ default: ComponentType 
   'setup-a1-welcome': () => import('./setup-a1-welcome'),
   'setup-a2-claude-code': () => import('./setup-a2-claude-code'),
   'setup-a3-providers': () => import('./setup-a3-providers'),
-  'setup-a4-storage': () => import('./setup-a4-storage'),
   'setup-a5-ready': () => import('./setup-a5-ready'),
   'setup-spec': () => import('./setup-spec'),
   'providers-list': () => import('./providers-list'),

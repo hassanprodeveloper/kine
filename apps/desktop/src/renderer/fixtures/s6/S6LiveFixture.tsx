@@ -36,13 +36,14 @@ export interface SetupOpening {
   initialValues?: Record<string, string>;
 }
 
-/** `setup-a1-welcome` opens the welcome step, `-a2-` Claude Code, `-a3-` Providers, `-a4-` Storage, `-a5-` Ready; other names have no setup. */
+/** `setup-a1-welcome` opens the welcome step, `-a2-` Claude Code, `-a3-` Providers, `-a5-` Ready; other names have no setup. */
 export function setupOpeningFor(name: string, seed: S6Seed = S6_SEEDS[name] as S6Seed): SetupOpening | null {
   if (!name.startsWith('setup-')) return null;
   const step = /^setup-a([1-5])-/.exec(name)?.[1];
-  const steps: SetupStepName[] = ['welcome', 'cli', 'providers', 'storage', 'done'];
-  if (step === undefined) return null;
-  return { initialStep: steps[Number(step) - 1] as SetupStepName, ...(seed.initialValues ? { initialValues: seed.initialValues } : {}) };
+  const steps: Record<string, SetupStepName> = { '1': 'welcome', '2': 'cli', '3': 'providers', '5': 'done' };
+  const initialStep = step === undefined ? undefined : steps[step];
+  if (initialStep === undefined) return null;
+  return { initialStep, ...(seed.initialValues ? { initialValues: seed.initialValues } : {}) };
 }
 
 /** Installs the stub port as `window.kine` (before the first `getKine()`) and loads the seeded app snapshot into the store. */

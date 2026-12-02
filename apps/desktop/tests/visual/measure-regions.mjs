@@ -56,7 +56,6 @@ export const SCREENS = {
   'setup-a1-welcome': [1440, 900],
   'setup-a2-claude-code': [1440, 900],
   'setup-a3-providers': [1440, 1080],
-  'setup-a4-storage': [1440, 900],
   'setup-a5-ready': [1440, 900],
   'setup-spec': [1480, 1500],
   'providers-list': [1440, 900],
@@ -71,7 +70,6 @@ export const S6_SCREENS = [
   'setup-a1-welcome',
   'setup-a2-claude-code',
   'setup-a3-providers',
-  'setup-a4-storage',
   'setup-a5-ready',
   'setup-spec',
   'providers-list',
@@ -128,8 +126,8 @@ export const PART_SELECTORS = {
   'detail-foot': { sel: '.k-detail > :last-child', region: 'k-detail.0', inPane: false, screens: SCENE_SCREENS },
   'dialog-part': { sel: '.k-dialog > *', region: 'k-dialog.0', inPane: false, screens: ['scene-approve-confirm'] },
   // S6-T03 (no region: these screens have no framed canvas and no live node boxes; the parts are cut at their reference boxes).
-  'setup-row': { sel: '.k-setup', region: null, inPane: false, screens: ['setup-a2-claude-code', 'setup-a3-providers', 'setup-a4-storage', 'setup-a5-ready', 'setup-spec', 'providers-list', 'skills-list-editor', 'providers-skills-spec'] },
-  step: { sel: '.k-step', region: null, inPane: false, screens: ['setup-a2-claude-code', 'setup-a3-providers', 'setup-a4-storage', 'setup-a5-ready', 'setup-spec'] },
+  'setup-row': { sel: '.k-setup', region: null, inPane: false, screens: ['setup-a2-claude-code', 'setup-a3-providers', 'setup-a5-ready', 'setup-spec', 'providers-list', 'skills-list-editor', 'providers-skills-spec'] },
+  step: { sel: '.k-step', region: null, inPane: false, screens: ['setup-a2-claude-code', 'setup-a3-providers', 'setup-a5-ready', 'setup-spec'] },
   'model-row': { sel: '.k-model', region: null, inPane: false, screens: ['providers-list'] },
   section: { sel: '.k-inspector .k-section, .k-detail .k-section', region: null, inPane: false, screens: ['providers-list', 'skills-list-editor'] },
 };

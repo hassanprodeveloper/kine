@@ -19,7 +19,7 @@ PORT="${FIXTURE_PORT:-5180}"; export FIXTURE_PORT="$PORT"
 ROOT="$(cd ../.. && pwd)"; H="$ROOT/docs/kine-system-design-handoff"; REF="$H/design/reference/png"
 V=tests/visual; BASE="$V/baseline.tsv"; OUT=out/visual
 screens=("$@"); [ ${#screens[@]} -eq 0 ] && screens=(canvas-app-view canvas-full-pipeline canvas-node-spec scene-review scene-approve-confirm scene-approved \
-  setup-a1-welcome setup-a2-claude-code setup-a3-providers setup-a4-storage setup-a5-ready setup-spec \
+  setup-a1-welcome setup-a2-claude-code setup-a3-providers setup-a5-ready setup-spec \
   providers-list providers-empty providers-add-dialog providers-skills-spec skills-list-editor)
 mkdir -p "$OUT"
 if curl -s -o /dev/null "http://localhost:$PORT/"; then echo "FAIL port $PORT busy (set FIXTURE_PORT)"; exit 1; fi

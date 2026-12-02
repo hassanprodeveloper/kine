@@ -223,10 +223,6 @@ test('thin path: onboarding to a Ready take, hover preview and overlay, with the
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('[data-step="models"]')).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.locator('[data-step="storage"]')).toBeVisible();
-  await page.locator('[data-action="choose-folder"]').click();
-  await expect(page.getByTestId('projects-root')).toHaveText(projectsRoot);
-  await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('[data-step="done"]')).toBeVisible();
   await page.locator('[data-action="create-blank"]').click();
   await expect(page.locator('[data-screen="onboarding"]')).toHaveCount(0);

@@ -15,7 +15,6 @@ describe('S6 live seeds', () => {
       'setup-a1-welcome',
       'setup-a2-claude-code',
       'setup-a3-providers',
-      'setup-a4-storage',
       'setup-a5-ready',
       'setup-spec',
       'skills-list-editor',
@@ -32,7 +31,7 @@ describe('S6 live seeds', () => {
   }
 
   it('uses the references placeholders (412 GB free, /usr/local/bin/claude)', () => {
-    const seed = S6_SEEDS['setup-a4-storage']!;
+    const seed = S6_SEEDS['setup-a5-ready']!;
     expect(seed.freeSpace.freeBytes).toBe(412 * 1_000_000_000);
     expect(seed.llmDetect.path).toBe('/usr/local/bin/claude');
   });
@@ -41,7 +40,6 @@ describe('S6 live seeds', () => {
     expect(setupOpeningFor('setup-a1-welcome')?.initialStep).toBe('welcome');
     expect(setupOpeningFor('setup-a2-claude-code')?.initialStep).toBe('cli');
     expect(setupOpeningFor('setup-a3-providers')?.initialStep).toBe('providers');
-    expect(setupOpeningFor('setup-a4-storage')?.initialStep).toBe('storage');
     expect(setupOpeningFor('setup-a5-ready')?.initialStep).toBe('done');
     expect(setupOpeningFor('providers-list')).toBeNull();
   });

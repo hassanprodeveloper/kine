@@ -156,17 +156,6 @@ test('wizard steps 3-6: key test, defaults, storage, first project, relaunch ski
   await shot('models');
   await page.getByRole('button', { name: 'Continue' }).click();
 
-  // Step 5: the folder comes from KINE_TEST_PROJECTS_ROOT (the native dialog cannot be driven); free space is measured.
-  await expect(page.locator('[data-step="storage"]')).toBeVisible();
-  // The default folder is measured without a pick (Q-1-101).
-  await expect(page.getByTestId('free-space')).toContainText('Free space:');
-  await expect(page.getByTestId('projects-root')).toContainText('Default location');
-  await page.locator('[data-action="choose-folder"]').click();
-  await expect(page.getByTestId('projects-root')).toHaveText(root);
-  await expect(page.getByTestId('free-space')).toContainText('Free space:');
-  await shot('storage');
-  await page.getByRole('button', { name: 'Continue' }).click();
-
   // Step 6: Blank project creates the project and leaves onboarding.
   await expect(page.locator('[data-step="done"]')).toBeVisible();
   await shot('done');
@@ -178,7 +167,6 @@ test('wizard steps 3-6: key test, defaults, storage, first project, relaunch ski
   const snap = await kineQuery(page, 'app.snapshot', {});
   const data = snap.data as { settings: Record<string, unknown> & { defaults: Record<string, unknown> }; providers: Array<{ provider: string; last4: string | null; status: string }> };
   expect(data.settings['onboarding.completedAt']).toEqual(expect.any(Number));
-  expect(data.settings['projectsRoot']).toBe(root);
   expect(data.settings.defaults).toMatchObject({ videoModel: 'seedance-2.5', aspect: '16:9', resolution: '1080p', duration: 4 });
   expect(data.providers).toEqual([expect.objectContaining({ provider: 'byteplus', last4: '1234', status: 'valid' })]);
   expect(JSON.stringify(data)).not.toContain(VALID_KEY);

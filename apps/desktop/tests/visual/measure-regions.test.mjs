@@ -1159,7 +1159,6 @@ const S6_SIZES = {
   'setup-a1-welcome': [1440, 900],
   'setup-a2-claude-code': [1440, 900],
   'setup-a3-providers': [1440, 1080],
-  'setup-a4-storage': [1440, 900],
   'setup-a5-ready': [1440, 900],
   'setup-spec': [1480, 1500],
   'providers-list': [1440, 900],
@@ -1173,7 +1172,7 @@ const TAB_SCREENS = ['providers-list', 'providers-empty', 'providers-add-dialog'
 test('S6 screens: the eleven SCREEN-MAP sizes, the extra region classes on them only, and the old screens unchanged', () => {
   assert.deepEqual([...S6_SCREENS].sort(), Object.keys(S6_SIZES).sort());
   for (const [s, size] of Object.entries(S6_SIZES)) assert.deepEqual(SCREENS[s], size, s);
-  assert.equal(Object.keys(SCREENS).length, 9 + 11);
+  assert.equal(Object.keys(SCREENS).length, 9 + 10);
   assert.deepEqual(S6_REGION_CLASSES, ['k-steps', 'k-fact', 'k-sidebar', 'k-banner', 'k-statusbar', 'k-empty', 'k-progress']);
   for (const s of S6_SCREENS) assert.deepEqual(regionClassesFor(s), [...REGION_CLASSES, ...S6_REGION_CLASSES], s);
   // The extra list is applied to canvas-node-spec only (S2-T15); every other screen keeps the common selectors.
@@ -1225,7 +1224,6 @@ test('S6 regions: each extra region class is written once per element, and k-pro
     }
   }
   assert.equal(readRegions('setup-a1-welcome').filter((r) => r.cls === 'k-fact').length, 3);
-  assert.equal(readRegions('setup-a4-storage').filter((r) => r.cls === 'k-progress').length, 1);
   assert.equal(readRegions('providers-empty').filter((r) => r.cls === 'k-empty').length, 1);
 });
 
