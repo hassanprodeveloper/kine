@@ -327,3 +327,26 @@ Commits read: `git log` on this branch from S8-T01 to `50e9942`; inputs `A2-docs
 ### Open owner questions
 
 The new UI's look needs the owner's sign-off from live screenshots (S8 rule 2).
+
+## S9 Owner feedback after S8 (S9-T01..S9-T06)
+
+Commits read: `git log` S9-T01..T06 (`2fe945d`, `7684cbf`, `bdc8dc2`, `bc6bbce` and earlier); inputs `tasks/S9.md`, README DL-76..80. `docs/spec` (13 §2/§3, 03 `look.delete`, README) was already changed by the spec commits.
+
+### Files changed by this sync
+
+- `docs/spec/13-ui.md`: shortcut row N (Add node) now "Removed (DL-77)"; Elements row notes the "Remove look" button (DL-80).
+- `docs/redesign/DOC-SYNC.md`: this section.
+
+### Statements deliberately left
+
+| Statement | Reason |
+|---|---|
+| README DL-72 and DL-74 mention Add node in the toolbar | Decision log history; DL-77 supersedes them. |
+
+### Grep check (2026-12-02)
+
+`grep -rn "Add node\|Share button" docs/spec docs/PRD.md AGENTS.md`: only DL text, the DL-77 rows and the test name `has no Share button`. Code seen: `apps/desktop/package.json` (`productName`, `predev`), `scripts/dev-app-name.mjs` exists, "Remove look" in `ElementPanelLive.tsx`.
+
+### Open owner questions
+
+DL-76 (4): the owner checks the dev menu bar name on the next dev launch and runs `--revert` if Electron fails to start.
