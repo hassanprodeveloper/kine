@@ -630,6 +630,7 @@ function sarahSeed(): LiveSeed {
   const [cardId, takeId, attemptId, assetId] = [ulid(980), ulid(981), ulid(982), ulid(983)];
   return {
     ...base,
+    catalog: homeCatalog(),
     snapshot: {
       ...base.snapshot,
       subjects: [...base.snapshot.subjects, { id: subjectId, kind: 'character', name: 'Sarah', slug: 'sarah', fields: {}, node_id: elements.id }],
@@ -650,7 +651,8 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'elements-sarah': sarahSeed(),
   'home-a-history': homeHistorySeed(),
   'home-a-empty': homeEmptySeed(),
-  'canvas-node-spec': nodeSpecSeed(),
+  // The catalog answers the Generate sheet dialog's model choice (DL-85, S12-T04).
+  'canvas-node-spec': { ...nodeSpecSeed(), catalog: homeCatalog() },
   // The reference selects SH02 of S02 (a ready card, `selected: true` in canvas-data.ts): its card id as `shotRows` numbers it.
   'canvas-full-pipeline': pipelineSeed({ kind: 'card', id: selectedShotCardId() }),
   // The reference selects a shot in S02, so the inspector frame is open (its content comes in S4).

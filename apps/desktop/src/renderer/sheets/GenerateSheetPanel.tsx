@@ -1,14 +1,17 @@
-// "Generate with AI" side panel (W12, reference/canvas-node-spec.html "New look · <name>" / "New variant · <name>"): name,
-// description, reference images, Generation (Model, Skills, Output), Cancel and Generate sheet. Generate sheet first asks
-// Claude for the prompt (`sheet.writePrompt`, nothing is created); the written prompt then shows in an editable field of the
-// description's `k-input` type (A-9) and the same button sends `sheet.generate` for a new named variant (A-32).
+// "Generate with AI" dialog (W12, DL-85; reference/canvas-node-spec.html "New look" panel, changed by DL-85): opens for one variant
+// (`lookId`), no name field. Step 1: a model `k-sel` of the usable image models, "Describe the look" (required), "Generate prompt"
+// (`sheet.writePrompt`, the prompt field shows "Claude is writing the prompt…" with an indeterminate bar). Step 2: edit the prompt,
+// "Generate sheet" (`sheet.generate`) and close. The draft lives in the store (`sheet-drafts.ts`), so closing keeps Claude writing.
 // Shown in the shared dialog shell so G1 holds: focus moves in, Tab stays inside, Esc closes, focus returns to the opener.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+// A-xx (S12-T04): the no-usable-model hint is "Add an image provider key in Providers to generate sheets." (nearest `k-field__help`).
+import { useEffect, useState, type ReactNode } from 'react';
 import type { CatalogModelsResult } from '@kine/schema';
 import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
 import { SkillPicker } from '../skills/SkillPicker';
-import { Badge, Input, TextArea } from '../ui';
+import { useKine } from '../store';
+import { clearSheetDraft, lastSheetModelId, patchSheetDraft, rememberSheetModel, selectSheetDraft, writeSheetPrompt, type SheetDraft } from '../store/sheet-drafts';
+import { Badge, TextArea } from '../ui';
 import { Dialog } from './Dialog';
 
 /** Output line per type (reference/canvas-node-spec.html). */
@@ -18,75 +21,110 @@ export const OUTPUT: Record<string, string> = {
   location: 'One wide establishing image, 16:9',
 };
 
-/** Panel title and field labels: a character gets a look, the other types a variant. */
-export const panelCopy = (kind: string, subjectName: string) =>
-  kind === 'character'
-    ? { title: `New look · ${subjectName}`, nameLabel: 'Look name', descLabel: 'Describe the look' }
-    : { title: `New variant · ${subjectName}`, nameLabel: 'Variant name', descLabel: 'Describe the variant' };
+export const NO_MODEL_HINT = 'Add an image provider key in Providers to generate sheets.';
+export const WRITING_PLACEHOLDER = 'Claude is writing the prompt…';
+
+/** Dialog title and the description label: a character gets a look, the other types a variant. */
+export const panelCopy = (kind: string, subjectName: string, variantName: string) => ({
+  title: `Generate sheet · ${subjectName} · ${variantName}`,
+  descLabel: kind === 'character' ? 'Describe the look' : 'Describe the variant',
+});
+
+export interface SheetModelOption {
+  id: string;
+  name: string;
+}
 
 export interface GenerateSheetPanelViewProps {
   kind: string;
-  subjectName: string;
-  name: string;
-  description: string;
-  /** The prompt Claude wrote; null until then. */
-  prompt: string | null;
-  modelName: string;
-  /** The Skills row picker (`sheet.writePrompt`, saved per sheet node); the drawn "Sheet rules" chip when absent. */
+  draft: SheetDraft;
+  /** Usable image models; empty = none (hint shown, both buttons disabled). */
+  models: SheetModelOption[];
+  /** The model shown selected. */
+  modelId: string | null;
+  /** The Skills row picker; the drawn "Sheet rules" chip when absent. */
   skills?: ReactNode;
   /** Names of the subject's locked variants, attached automatically. */
   lockedNames: string[];
-  busy: boolean;
-  error: string | null;
-  onName(v: string): void;
   onDescription(v: string): void;
+  onModel(v: string): void;
   onPrompt(v: string): void;
   onCancel(): void;
+  onWritePrompt(): void;
   onGenerate(): void;
+  /** `sheet.generate` failure, shown with the draft's own error. */
+  sendError?: string | null;
+}
+
+/** The usable image models of the catalog: not switched off (PV2), with a valid key. */
+export function usableSheetModels(r: CatalogModelsResult): SheetModelOption[] {
+  const usable = new Set(r.availability.filter((a) => a.available).map((a) => a.modelId));
+  return r.models.filter((m) => m.modality === 'image' && usable.has(m.id)).map((m) => ({ id: m.id, name: m.displayName }));
 }
 
 /** The first available image model; a model switched off (PV2) or without a valid key is never picked (A-32). */
 export function pickSheetModel(r: CatalogModelsResult) {
-  const usable = new Set(r.availability.filter((a) => a.available).map((a) => a.modelId));
-  return r.models.find((m) => m.modality === 'image' && usable.has(m.id));
+  const first = usableSheetModels(r)[0];
+  return first === undefined ? undefined : r.models.find((m) => m.id === first.id);
 }
 
+/** Default model: the last one used if still usable, else the first usable. */
+export const defaultSheetModel = (models: SheetModelOption[], last: string | null): string | null => (models.find((m) => m.id === last) ?? models[0])?.id ?? null;
+
 export function GenerateSheetPanelView(p: GenerateSheetPanelViewProps) {
-  const copy = panelCopy(p.kind, p.subjectName);
-  const prompt = p.prompt;
+  const d = p.draft;
+  const writing = d.status === 'writing';
+  const noModel = p.models.length === 0;
+  const showPrompt = writing || d.prompt !== null;
+  const error = p.sendError ?? d.error;
   return (
     <>
       <div className="k-section">
         <div className="k-field">
-          <label className="k-field__label" htmlFor="generate-sheet-name">
-            {copy.nameLabel}
+          <label className="k-field__label" htmlFor="generate-sheet-model">
+            Model
           </label>
-          <Input id="generate-sheet-name" value={p.name} disabled={p.busy} onChange={(e) => p.onName(e.target.value)} />
+          <select id="generate-sheet-model" className="k-sel" value={p.modelId ?? ''} disabled={noModel || writing} onChange={(e) => p.onModel(e.target.value)}>
+            {p.models.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+          {noModel ? <span className="k-field__help">{NO_MODEL_HINT}</span> : null}
         </div>
         <div className="k-field">
           <label className="k-field__label" htmlFor="generate-sheet-description">
-            {copy.descLabel}
+            {p.kind === 'character' ? 'Describe the look' : 'Describe the variant'}
           </label>
-          <TextArea id="generate-sheet-description" rows={4} value={p.description} disabled={p.busy} onChange={(e) => p.onDescription(e.target.value)} />
+          <TextArea id="generate-sheet-description" rows={4} required value={d.description} disabled={writing} onChange={(e) => p.onDescription(e.target.value)} />
           <span className="k-field__help">Claude turns this into the sheet prompt. You can edit it before generating.</span>
         </div>
-        {prompt !== null ? (
+        {showPrompt ? (
           <div className="k-field">
             <label className="k-field__label" htmlFor="generate-sheet-prompt">
               Sheet prompt
             </label>
-            <TextArea id="generate-sheet-prompt" rows={6} value={prompt} disabled={p.busy} onChange={(e) => p.onPrompt(e.target.value)} />
+            <TextArea
+              id="generate-sheet-prompt"
+              rows={6}
+              value={writing ? '' : (d.prompt ?? '')}
+              placeholder={writing ? WRITING_PLACEHOLDER : undefined}
+              disabled={writing}
+              onChange={(e) => p.onPrompt(e.target.value)}
+            />
+            {writing ? (
+              <div className="k-progress k-progress--indeterminate" role="progressbar" aria-label={WRITING_PLACEHOLDER}>
+                <div className="k-progress__fill" />
+              </div>
+            ) : null}
           </div>
         ) : null}
       </div>
       <div className="k-section">
         <div className="k-overline">Reference images</div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button
-            className="k-btn k-btn--outline k-btn--sm"
-            type="button"
-            disabled
-          >
+          <button className="k-btn k-btn--outline k-btn--sm" type="button" disabled>
             <Icon name="plus" size={16} />
             Add
           </button>
@@ -100,10 +138,6 @@ export function GenerateSheetPanelView(p: GenerateSheetPanelViewProps) {
       <div className="k-section">
         <div className="k-overline">Generation</div>
         <div className="k-prop">
-          <span className="k-prop__label">Model</span>
-          <span className="k-prop__value">{p.modelName}</span>
-        </div>
-        <div className="k-prop">
           <span className="k-prop__label">Skills</span>
           {p.skills ?? (
             <span style={{ display: 'flex', gap: 6 }}>
@@ -116,19 +150,22 @@ export function GenerateSheetPanelView(p: GenerateSheetPanelViewProps) {
           <span className="k-prop__value">{OUTPUT[p.kind] ?? OUTPUT['character']}</span>
         </div>
       </div>
-      {p.error !== null ? (
+      {error !== null ? (
         <div className="k-section" role="alert">
-          <Badge tone="danger">{p.error}</Badge>
+          <Badge tone="danger">{error}</Badge>
         </div>
       ) : null}
       <div className="k-dialog__actions">
         <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={p.onCancel}>
           Cancel
         </button>
+        <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={noModel || writing || d.description.trim() === ''} onClick={p.onWritePrompt}>
+          Generate prompt
+        </button>
         <button
           className="k-btn k-btn--primary k-btn--sm"
           type="button"
-          disabled={p.busy || p.name.trim() === '' || (prompt !== null && prompt.trim() === '')}
+          disabled={noModel || writing || d.prompt === null || d.prompt.trim() === ''}
           onClick={p.onGenerate}
         >
           <Icon name="sparkle" size={15} />
@@ -144,38 +181,24 @@ export interface GenerateSheetPanelProps {
   subjectId: string;
   subjectName: string;
   kind: string;
-  /** Prefilled variant name (A-30 numbering); the user can change it. */
-  defaultName: string;
+  /** The variant this dialog makes the sheet of (DL-84). */
+  lookId: string;
+  variantName: string;
   lockedNames: string[];
-  /** DL-84 (S12-T03): the variant this dialog makes the sheet of; without it a variant is created first (S12-T04 replaces this). */
-  lookId?: string;
   onClose(): void;
-  /** The new variant is created by the engine, so the node learns of it from the project stream. */
 }
 
-export function GenerateSheetPanel({ projectId, subjectId, subjectName, kind, defaultName, lockedNames, lookId: givenLookId, onClose }: GenerateSheetPanelProps) {
-  const stream = `project:${projectId}` as const;
-  const [name, setName] = useState(defaultName);
-  const [description, setDescription] = useState('');
-  const [prompt, setPrompt] = useState<string | null>(null);
-  const [modelId, setModelId] = useState<string | null>(null);
-  const [modelName, setModelName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+export function GenerateSheetPanel({ projectId, subjectId, subjectName, kind, lookId, variantName, lockedNames, onClose }: GenerateSheetPanelProps) {
+  const draft = useKine((s) => selectSheetDraft(s, lookId));
+  const [models, setModels] = useState<SheetModelOption[]>([]);
+  const [sendError, setSendError] = useState<string | null>(null);
 
-  // The image model shown and sent: the first usable image model of the catalog (A-32).
   useEffect(() => {
     let live = true;
     getKine()
       .query('catalog.models', {}, 'app')
       .then((r) => {
-        if (!live) return;
-        const pick = pickSheetModel(r);
-        if (pick !== undefined) {
-          setModelId(pick.id);
-          setModelName(pick.displayName);
-        }
+        if (live) setModels(usableSheetModels(r));
       })
       .catch(() => undefined);
     return () => {
@@ -183,59 +206,37 @@ export function GenerateSheetPanel({ projectId, subjectId, subjectName, kind, de
     };
   }, []);
 
-  // DL-84: the sheet commands target a variant, so the named variant is created first (once), then written and generated.
-  // S12-T04 replaces this panel; this keeps the renderer compiling and working meanwhile.
-  const lookRef = useRef<string | null>(null);
-  const ensureLook = async (): Promise<string> => {
-    if (givenLookId !== undefined) return givenLookId;
-    if (lookRef.current !== null) return lookRef.current;
-    const created = await getKine().command('look.create', { subjectId, name: name.trim(), description }, stream);
-    const id = (created as { lookId?: string } | null)?.lookId ?? '';
-    lookRef.current = id;
-    return id;
-  };
-  const go = (): void => {
-    setBusy(true);
-    setError(null);
-    if (prompt === null) {
-      ensureLook()
-        .then((lookId) => getKine().command('sheet.writePrompt', { lookId, referenceAssetIds: [], skillIds: [], ...(modelId !== null ? { modelId } : {}) }, stream))
-        .then((r) => {
-          setPrompt(r.prompt);
-          setBusy(false);
-        })
-        .catch((err: unknown) => {
-          setError(message(err));
-          setBusy(false);
-        });
-      return;
-    }
-    ensureLook()
-      .then((lookId) => getKine().command('sheet.generate', { lookId, prompt: prompt.trim(), ...(modelId !== null ? { modelId } : {}) }, stream))
-      .then(() => onClose())
-      .catch((err: unknown) => {
-        setError(message(err));
-        setBusy(false);
-      });
+  const modelId = draft.modelId !== null && models.some((m) => m.id === draft.modelId) ? draft.modelId : defaultSheetModel(models, lastSheetModelId());
+  const send = (): void => {
+    if (modelId === null || draft.prompt === null) return;
+    setSendError(null);
+    getKine()
+      .command('sheet.generate', { lookId, modelId, prompt: draft.prompt.trim() }, `project:${projectId}`)
+      .then(() => {
+        rememberSheetModel(modelId);
+        clearSheetDraft(lookId);
+        onClose();
+      })
+      .catch((err: unknown) => setSendError(err instanceof Error ? err.message : String(err)));
   };
   return (
-    <Dialog title={panelCopy(kind, subjectName).title} onClose={onClose}>
+    <Dialog title={panelCopy(kind, subjectName, variantName).title} onClose={onClose}>
       <GenerateSheetPanelView
         kind={kind}
-        subjectName={subjectName}
-        name={name}
-        description={description}
-        prompt={prompt}
-        modelName={modelName}
+        draft={draft}
+        models={models}
+        modelId={modelId}
         skills={<SkillPicker label="Skills" variant="chips" scope={{ projectId, targetId: subjectId, stepId: 'sheet.writePrompt' }} />}
         lockedNames={lockedNames}
-        busy={busy}
-        error={error}
-        onName={setName}
-        onDescription={setDescription}
-        onPrompt={setPrompt}
+        sendError={sendError}
+        onDescription={(v) => patchSheetDraft(lookId, { description: v })}
+        onModel={(v) => patchSheetDraft(lookId, { modelId: v })}
+        onPrompt={(v) => patchSheetDraft(lookId, { prompt: v })}
         onCancel={onClose}
-        onGenerate={go}
+        onWritePrompt={() => {
+          if (modelId !== null) void writeSheetPrompt(projectId, lookId, modelId);
+        }}
+        onGenerate={send}
       />
     </Dialog>
   );

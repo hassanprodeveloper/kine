@@ -1,11 +1,11 @@
-// "Upload sheet" panel (W12, reference/canvas-node-spec.html "Upload sheet"): a Name field, a dashed "Choose file" well, the
+// "Upload sheet" panel (W12, reference/canvas-node-spec.html "Upload sheet"): a dashed "Choose file" well, the
 // selected file with its size, Cancel and Add. The file comes from `sheet.probeUpload` (the engine opens the host file
-// dialog, A-31); Add sends `sheet.upload {subjectId, name, path}`, which makes the new named variant. Shown in the shared
+// dialog, A-31); Add sends `sheet.upload {lookId, path}` for the variant the dialog opened for (DL-84, DL-85: no name field). Shown in the shared
 // dialog shell so G1 holds: focus moves in, Tab stays inside, Esc closes, focus returns to the opener.
 import { useState } from 'react';
 import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
-import { Badge, Button, Input } from '../ui';
+import { Badge, Button } from '../ui';
 import { Dialog } from './Dialog';
 
 export interface PickedFile {
@@ -21,11 +21,9 @@ export const UPLOAD_REFUSED = 'That file is not a PNG or JPG image. Choose a PNG
 const baseName = (path: string): string => path.split(/[\\/]/).pop() ?? path;
 
 export interface UploadSheetPanelViewProps {
-  name: string;
   file: PickedFile | null;
   busy: boolean;
   error: string | null;
-  onName(name: string): void;
   onChoose(): void;
   onCancel(): void;
   onAdd(): void;
@@ -35,12 +33,6 @@ export function UploadSheetPanelView(p: UploadSheetPanelViewProps) {
   const ready = p.file !== null && p.file.ok;
   return (
     <>
-      <div className="k-field">
-        <label className="k-field__label" htmlFor="upload-sheet-name">
-          Name
-        </label>
-        <Input id="upload-sheet-name" value={p.name} disabled={p.busy} onChange={(e) => p.onName(e.target.value)} />
-      </div>
       <div
         style={{
           border: '1px dashed var(--border-strong)',
@@ -83,7 +75,7 @@ export function UploadSheetPanelView(p: UploadSheetPanelViewProps) {
         <Button variant="secondary" onClick={p.onCancel}>
           Cancel
         </Button>
-        <Button variant="primary" disabled={p.busy || !ready || p.name.trim() === ''} onClick={p.onAdd}>
+        <Button variant="primary" disabled={p.busy || !ready} onClick={p.onAdd}>
           Add
         </Button>
       </div>
@@ -93,19 +85,13 @@ export function UploadSheetPanelView(p: UploadSheetPanelViewProps) {
 
 export interface UploadSheetPanelProps {
   projectId: string;
-  subjectId: string;
-  /** Prefilled variant name (A-30 numbering); the user can change it. */
-  defaultName: string;
+  /** The variant the sheet is uploaded into (DL-84). */
+  lookId: string;
   onClose(): void;
-  /** The new variant, so the node can show it. */
-  onAdded?(lookId: string): void;
-  /** DL-84 (S12-T03): upload into this variant; without it a variant is created first. */
-  lookId?: string;
 }
 
-export function UploadSheetPanel({ projectId, subjectId, defaultName, onClose, onAdded, lookId: givenLookId }: UploadSheetPanelProps) {
+export function UploadSheetPanel({ projectId, lookId, onClose }: UploadSheetPanelProps) {
   const stream = `project:${projectId}` as const;
-  const [name, setName] = useState(defaultName);
   const [file, setFile] = useState<PickedFile | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -126,18 +112,9 @@ export function UploadSheetPanel({ projectId, subjectId, defaultName, onClose, o
     if (file === null || !file.ok) return;
     setBusy(true);
     setError(null);
-    // DL-84: `sheet.upload` targets a variant, so the named variant is created first (S12-T04 replaces this panel).
-    (givenLookId !== undefined ? Promise.resolve({ lookId: givenLookId }) : getKine().command('look.create', { subjectId, name: name.trim() }, stream))
-      .then((created) => {
-        // A stub engine may acknowledge with null; the new look id is only used to show the variant.
-        const lookId = (created as { lookId?: string } | null)?.lookId ?? '';
-        return getKine()
-          .command('sheet.upload', { lookId, path: file.path }, stream)
-          .then(() => {
-            if (lookId !== '') onAdded?.(lookId);
-            onClose();
-          });
-      })
+    getKine()
+      .command('sheet.upload', { lookId, path: file.path }, stream)
+      .then(() => onClose())
       .catch((err: unknown) => {
         setError(message(err));
         setBusy(false);
@@ -145,7 +122,7 @@ export function UploadSheetPanel({ projectId, subjectId, defaultName, onClose, o
   };
   return (
     <Dialog title="Upload sheet" onClose={onClose}>
-      <UploadSheetPanelView name={name} file={file} busy={busy} error={error} onName={setName} onChoose={choose} onCancel={onClose} onAdd={add} />
+      <UploadSheetPanelView file={file} busy={busy} error={error} onChoose={choose} onCancel={onClose} onAdd={add} />
     </Dialog>
   );
 }

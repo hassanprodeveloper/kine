@@ -15,6 +15,7 @@ export function createKineStore(): StoreApi<KineState> {
     ui: { screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, sceneEditDraft: null, outlineCollapsed: false, rightPanelCollapsed: false, setupSkipped: false },
     app: initialApp(),
     progress: {},
+    sheetDrafts: {},
   }));
 }
 

@@ -228,9 +228,9 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
       {dialog === 'lock' ? (
         <LockDialog projectId={projectId} lookId={lookId} takes={lockTakes} currentTakeId={v.currentTakeId} canRegister={showRegisterToggle(kind, access)} onClose={() => setDialog(null)} />
       ) : null}
-      {dialog === 'upload' ? <UploadSheetPanel projectId={projectId} subjectId={subjectId} lookId={lookId} defaultName={v.name} onClose={() => setDialog(null)} /> : null}
+      {dialog === 'upload' ? <UploadSheetPanel projectId={projectId} lookId={lookId} onClose={() => setDialog(null)} /> : null}
       {dialog === 'generate' ? (
-        <GenerateSheetPanel projectId={projectId} subjectId={subjectId} subjectName={subjectName} kind={kind} lookId={lookId} defaultName={v.name} lockedNames={lockedNames} onClose={() => setDialog(null)} />
+        <GenerateSheetPanel projectId={projectId} subjectId={subjectId} subjectName={subjectName} kind={kind} lookId={lookId} variantName={v.name} lockedNames={lockedNames} onClose={() => setDialog(null)} />
       ) : null}
       {dialog === 'view' ? <SheetViewer title={v.name} src={src} onClose={() => setDialog(null)} /> : null}
       {dialog === 'remove' ? (

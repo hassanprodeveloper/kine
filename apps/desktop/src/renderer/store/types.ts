@@ -54,6 +54,8 @@ export interface KineState {
     setupSkipped: boolean;
   };
   app: AppSlice;
+  /** Generate-sheet drafts by `lookId` (DL-85, S12-T04); see `sheet-drafts.ts`. */
+  sheetDrafts: Record<string, import('./sheet-drafts').SheetDraft>;
   /** Volatile progress ticks (seq 0), kept apart from entities (13 §7). */
   progress: Record<string, unknown>;
 }

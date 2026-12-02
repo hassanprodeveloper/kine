@@ -4,6 +4,9 @@ import type { ClientPort } from '@kine/schema/client';
 import { tickerNow } from '../../store/ticker';
 import type { LiveSeed } from './seed';
 
+/** How long the stub engine takes to write a sheet prompt, so the "Claude is writing the prompt…" loader shows (S12-T04). */
+const WRITE_PROMPT_DELAY_MS = 1200;
+
 export interface RecordedCommand {
   type: string;
   payload: unknown;
@@ -156,8 +159,12 @@ export function createStubPort(seed: LiveSeed): StubPort {
           deleteLook(m);
           return;
         }
-        // Claude "writes" the sheet prompt here (S4-T04); every other command is acknowledged with null.
-        const data = m.type === 'sheet.writePrompt' ? { prompt: 'Fixture sheet prompt written by Claude.' } : m.type === 'studio.attach' ? stubAttach(m.payload, commands.length) : null;
+        // Claude "writes" the sheet prompt here (S4-T04), after a delay so the loader shows (S12-T04); every other command is acknowledged with null.
+        if (m.type === 'sheet.writePrompt') {
+          setTimeout(() => reply({ kind: 'result', id: m.id, ok: true, data: { prompt: 'Fixture sheet prompt written by Claude.' } }), WRITE_PROMPT_DELAY_MS);
+          return;
+        }
+        const data = m.type === 'studio.attach' ? stubAttach(m.payload, commands.length) : null;
         reply({ kind: 'result', id: m.id, ok: true, data });
       } else if (m.kind === 'query') {
         const data = answerQuery(seed, m.type ?? '', m.payload);

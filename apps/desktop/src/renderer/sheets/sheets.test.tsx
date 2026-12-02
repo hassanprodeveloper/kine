@@ -6,7 +6,7 @@ import { IdentityBadge } from './IdentityBadge';
 import { LookLockPayloadSchema, type CatalogModelsResult } from '@kine/schema';
 import { LockDialogView, lockPayload, REAL_PERSON_NOTICE, showRegisterToggle } from './LockDialog';
 import { nextVariantName, previewKind, SheetPreview, unlockPayload } from './VariantSection';
-import { GenerateSheetPanelView, pickSheetModel } from './GenerateSheetPanel';
+import { defaultSheetModel, GenerateSheetPanelView, panelCopy, pickSheetModel } from './GenerateSheetPanel';
 import { diffSubject, missingKeys, SubjectFieldsForm, toFieldsDraft, type StoredFields } from './SubjectFieldsForm';
 import { lookIdsKey, readyTakes, scenesUsingSubject, registrationAvailable, selectLookView, sheetCardId, sheetCardState, sheetStatus, subjectIdForNode } from './select';
 
@@ -84,20 +84,33 @@ describe('other views', () => {
     expect(renderToStaticMarkup(<IdentityBadge status="failed" error="Sheet link expired" />)).toContain('Sheet link expired');
   });
 
-  it('generate panel: reference copy, the written prompt shows editable, Generate sheet needs a name', () => {
-    const p = { kind: 'character', subjectName: 'Ali', name: 'Injured', description: 'Torn jacket', prompt: null, modelName: 'Nano Banana', lockedNames: ['Jacket'], busy: false, error: null, onName: noop, onDescription: noop, onPrompt: noop, onCancel: noop, onGenerate: noop };
+  it('generate panel: model choice, required description, two steps (DL-85)', () => {
+    const draft = { description: 'Torn jacket', modelId: null, prompt: null, status: 'idle' as const, error: null };
+    const models = [{ id: 'nano-banana', name: 'Nano Banana' }];
+    const p = { kind: 'character', draft, models, modelId: 'nano-banana', lockedNames: ['Jacket'], onDescription: noop, onModel: noop, onPrompt: noop, onCancel: noop, onWritePrompt: noop, onGenerate: noop };
     const html = renderToStaticMarkup(<GenerateSheetPanelView {...p} />);
-    expect(html).toContain('Look name');
+    expect(html).not.toContain('Look name');
+    expect(html).toContain('k-sel');
+    expect(html).toContain('Nano Banana');
     expect(html).toContain('Describe the look');
-    expect(html).toContain('Claude turns this into the sheet prompt. You can edit it before generating.');
     expect(html).toContain('The locked Jacket sheet is attached automatically.');
     expect(html).toContain('One image: front (no head), back, face');
     expect(html).not.toContain('Sheet prompt');
-    const written = renderToStaticMarkup(<GenerateSheetPanelView {...p} prompt="A sheet of Ali" />);
-    expect(written).toContain('A sheet of Ali');
-    expect(written).toContain('k-input k-input--area');
-    expect(renderToStaticMarkup(<GenerateSheetPanelView {...p} name=" " />)).toMatch(/<button[^>]*disabled[^>]*>.*Generate sheet<\/button>/);
-    expect(renderToStaticMarkup(<GenerateSheetPanelView {...p} kind="prop" />)).toContain('Variant name');
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>).)*Generate sheet<\/button>/);
+    expect(html).not.toMatch(/<button[^>]*disabled[^>]*>Generate prompt<\/button>/);
+    expect(renderToStaticMarkup(<GenerateSheetPanelView {...p} draft={{ ...draft, description: ' ' }} />)).toMatch(/<button[^>]*disabled[^>]*>Generate prompt<\/button>/);
+    const writing = renderToStaticMarkup(<GenerateSheetPanelView {...p} draft={{ ...draft, status: 'writing' }} />);
+    expect(writing).toContain('Claude is writing the prompt…');
+    expect(writing).toContain('k-progress--indeterminate');
+    const ready = renderToStaticMarkup(<GenerateSheetPanelView {...p} draft={{ ...draft, status: 'ready', prompt: 'A sheet of Ali' }} />);
+    expect(ready).toContain('A sheet of Ali');
+    expect(ready).not.toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>).)*Generate sheet<\/button>/);
+    const none = renderToStaticMarkup(<GenerateSheetPanelView {...p} models={[]} modelId={null} />);
+    expect(none).toContain('Providers');
+    expect(none).toMatch(/<button[^>]*disabled[^>]*>Generate prompt<\/button>/);
+    expect(none).toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>).)*Generate sheet<\/button>/);
+    expect(renderToStaticMarkup(<GenerateSheetPanelView {...p} kind="prop" />)).toContain('Describe the variant');
+    expect(panelCopy('character', 'Ali', 'Variant 2').title).toBe('Generate sheet · Ali · Variant 2');
   });
 
   it('add variant: "Variant <n>", n one more than the highest number used', () => {
@@ -219,5 +232,11 @@ describe('sheet panel model pick (PV2)', () => {
     expect(pickSheetModel(cat(true, true))?.id).toBe('a');
     expect(pickSheetModel(cat(false, true))?.id).toBe('b');
     expect(pickSheetModel(cat(false, false))).toBeUndefined();
+  });
+  it('defaults to the last used model, else the first', () => {
+    const ms = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
+    expect(defaultSheetModel(ms, 'b')).toBe('b');
+    expect(defaultSheetModel(ms, 'gone')).toBe('a');
+    expect(defaultSheetModel([], null)).toBeNull();
   });
 });
