@@ -380,3 +380,32 @@ Commits read: S10-T01..T04 (`101d6b5`, `ce3ef1d` and earlier); inputs `tasks/S10
 ### Open owner questions
 
 None new.
+
+## S11 Running generations menu (S11-T01, S11-T02)
+
+Commits read: `892e19a` (tracker.running query), `0c44d13` (menu); inputs `tasks/S11.md`, README DL-83. `docs/spec` (03 `tracker.running`, 13 §2 status bar, README DL-83) was already changed by `69c6971`.
+
+### Files changed by this sync
+
+- `docs/redesign/DOC-SYNC.md`: this section. No other doc needed an edit.
+
+### Statements checked against the code
+
+| Doc | Statement | Code | Result |
+|---|---|---|---|
+| `03-api-contract.md:134` | query `tracker.running` grouped by project | `core/src/queries/tracker-running.ts:59` (states submitting, generating, downloading) | matches |
+| README DL-83 | studio label = first 48 characters of the prompt | `tracker-running.ts:27,74` | matches |
+| README DL-83 | `k-menu k-menu--wide`, head "Running generations", "No generations running", Esc closes | `shell/RunningMenu.tsx:41,43,106` | matches |
+| `13-ui.md:71` | the running item is a press target | `shell/live-status.ts:62-67`, `RunningMenu.tsx:83` | matches |
+
+### Statements deliberately left
+
+None.
+
+### Grep check (2026-12-02)
+
+`grep -rn "DL-83\|tracker.running" docs/spec` finds the spec rows only; no old statement contradicts them. Not run: a live provider call (fixtures only).
+
+### Open owner questions
+
+None new.
