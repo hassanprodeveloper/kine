@@ -1,6 +1,7 @@
 {
   "name": "@kine/desktop",
   "private": true,
+  "productName": "Kine",
   "version": "0.0.0",
   "type": "module",
   "main": "./out/main/index.js",
@@ -10,6 +11,7 @@
     "test": "vitest run --passWithNoTests src test/",
     "build": "electron-vite build && node scripts/build-native.mjs",
     "build:package": "electron-vite build",
+    "predev": "node scripts/dev-app-name.mjs",
     "dev": "electron-vite dev",
     "e2e": "playwright test",
     "e2e:perf": "playwright test -c playwright.perf.config.ts",

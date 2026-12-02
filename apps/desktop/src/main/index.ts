@@ -15,14 +15,14 @@ import { handleMediaRequest, MEDIA_SCHEME } from './media-protocol';
 import { SecretVault } from './secret-vault';
 import { installTestHooks } from './test-hooks';
 import { shouldHideWindow } from './test-window';
-import { resolveUserDataDir } from './user-data';
+import { resolveUserDataPath } from './user-data';
 import { loadWindowState, MIN_WINDOW_SIZE, type WindowStateFs, WindowStateSaver, windowStateFile } from './window-state';
 
-const userData = resolveUserDataDir(process.env);
-if (userData !== null) {
-  fs.mkdirSync(userData, { recursive: true });
-  app.setPath('userData', userData);
-}
+// DL-76: resolve userData first and always pin it, so productName "Kine" never moves it; then name the app.
+const userData = resolveUserDataPath(process.env, app.getPath('appData'));
+fs.mkdirSync(userData, { recursive: true });
+app.setPath('userData', userData);
+app.setName('Kine');
 
 // PL-6 / Q-1-3: the lock is scoped to the userData directory (set above), so parallel runs with
 // different KINE_USER_DATA do not block each other.
