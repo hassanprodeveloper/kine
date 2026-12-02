@@ -25,6 +25,15 @@ describe('SubjectFieldsForm', () => {
     expect(html).toMatch(/<button[^>]*disabled[^>]*>Save fields<\/button>/);
   });
 
+  it('every field is an input, null ones too; an inferred field shows its hint until edited (DL-86)', () => {
+    const inferred: StoredFields = { ...fields, look: { value: 'red jacket', source: 'inferred', missing: false } };
+    const html = renderToStaticMarkup(<SubjectFieldsForm kind="character" name="Esme" fields={inferred} busy={false} error={null} onSave={() => Promise.resolve(true)} />);
+    expect(html.match(/<input|<textarea/g)).toHaveLength(6);
+    expect(html.match(/Inferred from the script/g)).toHaveLength(1);
+    expect(html).toContain('data-testid="inferred-look"');
+    expect(renderToStaticMarkup(<SubjectFieldsForm kind="character" name="Esme" fields={fields} busy={false} error={null} onSave={() => Promise.resolve(true)} />)).not.toContain('Inferred from the script');
+  });
+
   it('diffSubject sends only changed fields, a cleared field as null, nothing when unchanged or the name is blank', () => {
     const stored = { name: 'Esme', fields };
     const draft = toFieldsDraft(fields);

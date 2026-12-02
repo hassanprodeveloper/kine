@@ -17,7 +17,7 @@ import { answerQuery, createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
   it('covers the six seeded screens, the C6 retry seed and the Home seed', () => {
-    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'canvas-node-spec', 'elements-daniel', 'elements-no-props', 'elements-sarah', 'home-a-empty', 'home-a-history', 'node-retry', 'scene-approve-confirm', 'scene-approved', 'scene-review']);
+    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'canvas-node-spec', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'home-a-empty', 'home-a-history', 'node-retry', 'scene-approve-confirm', 'scene-approved', 'scene-review']);
   });
 
   for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
@@ -525,5 +525,17 @@ describe('elements-sarah seed (DL-84, S12-T03)', () => {
     await Promise.resolve();
     expect(got[0]).toMatchObject({ kind: 'result', id: 'a', ok: true });
     expect(got[1]).toMatchObject({ kind: 'frame', events: [{ type: 'look.upserted', data: { subject_id: sarah.id, name: 'Variant 3', slug: 'variant-3' } }] });
+  });
+});
+
+describe('elements-maya seed (DL-86, S12-T05)', () => {
+  it('Maya has an inferred look and personality, a script role and two empty fields', () => {
+    const maya = LIVE_SEEDS['elements-maya']!.snapshot.subjects.find((s) => s.name === 'Maya')!;
+    const f = maya.fields as Record<string, { value: string | null; source: string }>;
+    expect(maya.kind).toBe('character');
+    expect(f['look']).toMatchObject({ source: 'inferred' });
+    expect(f['personality']).toMatchObject({ source: 'inferred' });
+    expect(f['role']).toMatchObject({ source: 'script' });
+    expect([f['ageRange']!.value, f['voiceDescription']!.value]).toEqual([null, null]);
   });
 });

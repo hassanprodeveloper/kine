@@ -80,6 +80,8 @@ export function SubjectFieldsForm(p: SubjectFieldsFormProps) {
       </label>
       {FIELD_KEYS.map((k) => {
         const isMissing = missing.has(k);
+        // DL-86: a field the extraction inferred says so until the user edits it (the draft differs from what is stored).
+        const inferred = p.fields?.[k]?.source === 'inferred' && current.fields[k] === (p.fields[k]?.value ?? '');
         return (
           <label key={k} className="k-field" data-missing={isMissing ? 'true' : 'false'}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
@@ -91,6 +93,11 @@ export function SubjectFieldsForm(p: SubjectFieldsFormProps) {
             ) : (
               <Input value={current.fields[k]} disabled={p.busy} onChange={(e) => setDraft({ ...current, fields: { ...current.fields, [k]: e.target.value } })} />
             )}
+            {inferred ? (
+              <span className="k-field__hint" data-testid={`inferred-${k}`}>
+                Inferred from the script
+              </span>
+            ) : null}
           </label>
         );
       })}

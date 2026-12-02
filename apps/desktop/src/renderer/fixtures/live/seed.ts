@@ -643,12 +643,36 @@ function sarahSeed(): LiveSeed {
   };
 }
 
+/**
+ * The pipeline plus Maya, a character whose look and personality the extraction inferred (DL-86, S12-T05): the Details tab shows
+ * "Inferred from the script" under them; role is from the script and the rest are empty. Not a reference screen.
+ */
+function mayaSeed(): LiveSeed {
+  const base = pipelineSeed();
+  const elements = base.snapshot.nodes.find((n) => n.type === 'elements')!;
+  const fields: ProjectSnapshot['subjects'][number]['fields'] = {
+    role: { value: 'Ferry pilot', source: 'script', missing: false },
+    ageRange: { value: null, source: 'script', missing: true },
+    look: { value: 'Weathered navy coat, salt-grey hair', source: 'inferred', missing: false },
+    personality: { value: 'Dry-humoured and guarded', source: 'inferred', missing: false },
+    voiceDescription: { value: null, source: 'script', missing: true },
+  };
+  return {
+    ...base,
+    snapshot: {
+      ...base.snapshot,
+      subjects: [...base.snapshot.subjects, { id: ulid(99), kind: 'character', name: 'Maya', slug: 'maya', fields, node_id: elements.id }],
+    },
+  };
+}
+
 /** Seeds by fixture name; the scene seed puts the scene-review scene (S05) into the Scenes node and selects it. */
 export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'node-retry': retrySeed(),
   'elements-no-props': noPropsSeed(),
   'elements-daniel': danielSeed(),
   'elements-sarah': sarahSeed(),
+  'elements-maya': mayaSeed(),
   'home-a-history': homeHistorySeed(),
   'home-a-empty': homeEmptySeed(),
   // The catalog answers the Generate sheet dialog's model choice (DL-85, S12-T04).
