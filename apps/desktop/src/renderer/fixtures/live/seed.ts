@@ -445,6 +445,19 @@ function longTitleSeed(base: LiveSeed): LiveSeed {
   return { ...base, snapshot: { ...base.snapshot, scenes } };
 }
 
+/** S17-T05: the film carries a brief, so the Film node's Edit brief opens it prefilled. */
+export const SEED_BRIEF: NonNullable<ProjectSnapshot['project']['brief']> = {
+  description: 'Two strangers on the last ferry.',
+  type: 'drama',
+  style: 'cinematic_realism',
+  aspectRatio: '16:9',
+  tone: ['warm'],
+  length: 'short',
+};
+function briefSeed(base: LiveSeed): LiveSeed {
+  return { ...base, snapshot: { ...base.snapshot, project: { ...base.snapshot.project, brief: SEED_BRIEF } } };
+}
+
 /** The `canvas-full-pipeline` seed with the video catalog (Seedance and Kling usable, Hailuo not) and the waiting SH04 set to the unusable Hailuo (DL-93, A-93). */
 function videoModelSeed(base: LiveSeed): LiveSeed {
   const catalog = homeCatalog();
@@ -714,7 +727,7 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'canvas-node-spec': { ...nodeSpecSeed(), catalog: homeCatalog() },
   // The reference selects SH02 of S02 (a ready card, `selected: true` in canvas-data.ts): its card id as `shotRows` numbers it.
   // DL-93: the video model chip. Hailuo 02 has no usable key; SH04 (waiting) was set to it, SH05 (not generated) has no model.
-  'canvas-full-pipeline': longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))),
+  'canvas-full-pipeline': briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))),
   // The reference selects a shot in S02, so the inspector frame is open (its content comes in S4).
   'canvas-app-view': pipelineSeed({ kind: 'node', id: ulid(41) }),
   // The reference has the S05 panel open: a `scene` selection opens the right slot's scene panel (R1).

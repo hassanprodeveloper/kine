@@ -33,6 +33,8 @@ export interface FilmNodeViewProps extends NodeViewProps {
   more?: string;
   onExportClips?(): void;
   onExportTimeline?(): void;
+  /** S17-T05 (A-100): the live Film node's "Edit brief"; absent in the static fixtures, which draw the reference footer only. */
+  onEditBrief?(): void;
 }
 
 function Thumb({ t }: { t: FilmThumb }) {
@@ -56,7 +58,7 @@ function Thumb({ t }: { t: FilmThumb }) {
   }
 }
 
-export function FilmNodeView({ sub, badge, rows, more, onExportClips, onExportTimeline, ...view }: FilmNodeViewProps) {
+export function FilmNodeView({ sub, badge, rows, more, onExportClips, onExportTimeline, onEditBrief, ...view }: FilmNodeViewProps) {
   return (
     <NodeFrame {...view} kind="film" ports={{ in: true, out: true }} icon={null} title="Film" sub={sub} badge={badge}>
       <div>
@@ -87,6 +89,13 @@ export function FilmNodeView({ sub, badge, rows, more, onExportClips, onExportTi
           <Icon name="info" size={12} /> Order: scene, then shot. Selected takes only.
         </span>
       </div>
+      {onEditBrief === undefined ? null : (
+        <div className="k-node__foot">
+          <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={onEditBrief}>
+            Edit brief
+          </button>
+        </div>
+      )}
       <div className="k-node__foot">
         <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={onExportClips}>
           <Icon name="download" size={15} />

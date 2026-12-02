@@ -54,28 +54,32 @@ export interface NewFilmValues {
 
 export interface NewFilmDialogProps {
   videoModels: ReadonlyArray<{ id: string; name: string }>;
-  onCreate(values: NewFilmValues): void;
+  onCreate?(values: NewFilmValues): void;
   onClose(): void;
+  /** Edit mode (S17-T05): the form is prefilled from the stored brief (null = empty), has no name or video model, and saves the brief. */
+  edit?: { brief: FilmBrief | null };
+  onSave?(brief: FilmBrief): void;
 }
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function NewFilmDialog({ videoModels, onCreate, onClose }: NewFilmDialogProps) {
+export function NewFilmDialog({ videoModels, onCreate, onClose, edit, onSave }: NewFilmDialogProps) {
+  const init = edit?.brief ?? null;
   const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [type, setType] = useState<FilmType | null>(null);
-  const [typeOther, setTypeOther] = useState('');
-  const [style, setStyle] = useState<VisualStyle | null>(null);
-  const [styleCustom, setStyleCustom] = useState('');
+  const [description, setDescription] = useState(init?.description ?? '');
+  const [type, setType] = useState<FilmType | null>(init?.type ?? null);
+  const [typeOther, setTypeOther] = useState(init?.typeOther ?? '');
+  const [style, setStyle] = useState<VisualStyle | null>(init?.style ?? null);
+  const [styleCustom, setStyleCustom] = useState(init?.styleCustom ?? '');
   const [more, setMore] = useState(false);
-  const [ratio, setRatio] = useState<FilmBrief['aspectRatio']>('16:9');
-  const [tone, setTone] = useState<Tone[] | null>(null);
-  const [length, setLength] = useState<FilmBrief['length']>('short');
+  const [ratio, setRatio] = useState<FilmBrief['aspectRatio']>(init?.aspectRatio ?? '16:9');
+  const [tone, setTone] = useState<Tone[] | null>(init === null ? null : [...init.tone]);
+  const [length, setLength] = useState<FilmBrief['length']>(init?.length ?? 'short');
   const [model, setModel] = useState('');
 
   const tones: readonly Tone[] = tone ?? TYPE_OPTIONS.find((t) => t.id === type)?.tones ?? [];
   const ready =
-    name.trim() !== '' &&
+    (edit !== undefined || name.trim() !== '') &&
     type !== null &&
     style !== null &&
     (type !== 'other' || typeOther.trim() !== '') &&
@@ -99,11 +103,15 @@ export function NewFilmDialog({ videoModels, onCreate, onClose }: NewFilmDialogP
       tone: [...tones],
       length,
     };
-    onCreate({ name: name.trim(), brief, ...(model !== '' ? { defaultVideoModel: model } : {}) });
+    if (edit !== undefined) {
+      onSave?.(brief);
+      return;
+    }
+    onCreate?.({ name: name.trim(), brief, ...(model !== '' ? { defaultVideoModel: model } : {}) });
   };
 
   return (
-    <Dialog title="New film" onClose={onClose} width={640}>
+    <Dialog title={edit === undefined ? 'New film' : 'Edit brief'} onClose={onClose} width={640}>
       <form
         className={styles['form']}
         data-testid="new-film-dialog"
@@ -112,12 +120,14 @@ export function NewFilmDialog({ videoModels, onCreate, onClose }: NewFilmDialogP
           submit();
         }}
       >
+        {edit === undefined ? (
         <div className="k-field">
           <label className="k-field__label" htmlFor="new-film-name">
             Film name
           </label>
           <Input id="new-film-name" placeholder="Film name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </div>
+        ) : null}
         <div className="k-field">
           <label className="k-field__label" htmlFor="new-film-description">
             Description (optional)
@@ -211,6 +221,7 @@ export function NewFilmDialog({ videoModels, onCreate, onClose }: NewFilmDialogP
                 ))}
               </div>
             </div>
+            {edit === undefined ? (
             <div className="k-field">
               <label className="k-field__label" htmlFor="new-film-video-model">
                 Default video model
@@ -224,6 +235,7 @@ export function NewFilmDialog({ videoModels, onCreate, onClose }: NewFilmDialogP
                 ))}
               </select>
             </div>
+            ) : null}
           </div>
         ) : null}
         <div className="k-dialog__actions">
@@ -231,7 +243,7 @@ export function NewFilmDialog({ videoModels, onCreate, onClose }: NewFilmDialogP
             Cancel
           </Button>
           <Button type="submit" variant="primary" disabled={!ready}>
-            Create film
+            {edit === undefined ? 'Create film' : 'Save brief'}
           </Button>
         </div>
       </form>

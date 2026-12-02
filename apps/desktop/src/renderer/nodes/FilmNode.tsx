@@ -3,8 +3,12 @@
 // the store and are serialized to one string, so a node re-renders only when a selected take (or a shot's duration, a scene's
 // name or order) changes. Export clips / Export timeline render as drawn and do nothing (export engine, U15, §8).
 // `data = { id }` only (13 §8). C7: below 40% zoom the node renders its header only.
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useState } from 'react';
+import type { FilmBrief } from '@kine/schema';
 import type { Node, NodeProps } from '@xyflow/react';
+import { getKine } from '../kine';
+import { NewFilmDialog } from '../home/NewFilmDialog';
+import { Dialog } from '../sheets/Dialog';
 import { useKine, type KineState } from '../store';
 import { useLowDetail } from '../canvas/live/lod';
 import { mediaUrl } from '../cards/GenerationCard';
@@ -111,9 +115,39 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
   const projectId = useKine((s) => s.ui.projectId);
   const lod = useLowDetail();
   const view = useMemo(() => filmView(JSON.parse(key) as FilmData, projectId ?? ''), [key, projectId]);
+  const brief = useKine((s) => {
+    const p = Object.values(s.entities['project'] ?? {})[0] as { brief?: FilmBrief | null } | undefined;
+    return p?.brief ?? null;
+  });
+  const [editing, setEditing] = useState(false);
+  const [pending, setPending] = useState<FilmBrief | null>(null);
+  const send = (next: FilmBrief, applyStyle: boolean): void => {
+    setPending(null);
+    void getKine().command('film.updateBrief', { brief: next, applyStyle });
+  };
+  const save = (next: FilmBrief): void => {
+    setEditing(false);
+    // The confirm shows only when the style changed (DL-97 (3)); a film with no brief has no style to compare.
+    if (brief !== null && (next.style !== brief.style || (next.styleCustom ?? '') !== (brief.styleCustom ?? ''))) setPending(next);
+    else send(next, false);
+  };
   return (
     <div data-testid="film-node" data-node-id={data.id}>
-      <FilmNodeView {...view} selected={selected === true} lod={lod} />
+      <FilmNodeView {...view} selected={selected === true} lod={lod} onEditBrief={() => setEditing(true)} />
+      {editing ? <NewFilmDialog videoModels={[]} edit={{ brief }} onSave={save} onClose={() => setEditing(false)} /> : null}
+      {pending !== null ? (
+        <Dialog title="Apply the new style to the film's look?" onClose={() => setPending(null)} width={460}>
+          <p className="k-dialog__text">The style changed. Apply it to the film's look, or keep the look you have.</p>
+          <div className="k-dialog__actions">
+            <button type="button" className="k-btn k-btn--ghost" onClick={() => send(pending, false)}>
+              Keep look
+            </button>
+            <button type="button" className="k-btn k-btn--primary" onClick={() => send(pending, true)}>
+              Apply
+            </button>
+          </div>
+        </Dialog>
+      ) : null}
     </div>
   );
 });

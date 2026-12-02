@@ -139,6 +139,10 @@ describe('scene-review seed (S2-T11a)', () => {
     expect(scenes.slice(0, -1).every((s) => (s.slugline ?? '').length < 60)).toBe(true);
   });
 
+  it('the canvas-full-pipeline seed carries a film brief (S17-T05)', () => {
+    expect(LIVE_SEEDS['canvas-full-pipeline']!.snapshot.project.brief).toMatchObject({ type: 'drama', style: 'cinematic_realism' });
+  });
+
   it('the other seeds open no scene panel', () => {
     expect(LIVE_SEEDS['canvas-full-pipeline']!.selection?.kind).toBe('card'); // SH02 of S02 (S4-T09): a card opens the inspector
     expect(LIVE_SEEDS['canvas-app-view']!.selection?.kind).toBe('node');
