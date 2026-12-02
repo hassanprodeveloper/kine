@@ -646,3 +646,11 @@ Commits read: `git log` for S19-T01..T07 (T01 `0f02bd9`, T04 `2ec538b`/`abcad69`
 ### Open owner questions
 
 None new.
+
+### S19 close fixes (S19-T08, S19-T09)
+
+Commits read: `88f4083`, `969b9d5` (T08), `20f74e8` (T09). `02:165` already lists `sheet_companion`. Edited `docs/spec/README.md` DL-98 (3): step `mode` is `revise` only (`packages/schema/src/llm/sheet-write-prompt.ts:24`); until S20 ticked issues fold into the instruction text; companion versions are view and compare only.
+
+Left: PL-68 (references not sent) stays an owner decision in PLAN. Grep: `grep -n "'revise' \\| 'extend'" docs/spec/README.md` shows none. Not run: a live app check.
+
+Open owner questions: None new.
