@@ -457,3 +457,35 @@ DL-72, DL-74 and DL-77 still name Redo and Add node in the toolbar. They are dat
 ### Open owner questions
 
 None new.
+
+## S14 Bug fixes from the owner screenshots (S14-T01..S14-T08)
+
+Commits read: S14-T01..T08 (`917659b`, `73c6326`, `8976f62`, `07c6182`, `f5ab964`, `1342c6b`, `0499885` and earlier); inputs `tasks/S14.md`, README DL-91 to DL-94. The DL rows, `03-api-contract.md:101` and `13-ui.md:57` were already in place.
+
+### Files changed by this sync
+
+- `docs/redesign/DOC-SYNC.md`: this section. No other doc needed an edit.
+
+### Statements checked against the code
+
+| Doc | Statement | Code | Result |
+|---|---|---|---|
+| README DL-93 (1) | one function `resolveVideoModel` used by `card.generate`, `shot.create`, `scene.generateVideos`, `node.retry` | `core/src/domain/video-model.ts`; uses in `commands/card/generate.ts`, `shot/create.ts`, `scene/generate-videos.ts`, `node/retry.ts` | matches |
+| `03-api-contract.md:101` | `shot.update` gains `modelId`, `settings`; `shot.updateMany {sceneId, modelId}` | `schema/src/commands/shot.ts`, `commands/shot/update.ts`, `update-many.ts` | matches |
+| README DL-93 | film default key `settings_json.defaultVideoModel` | `schema/src/entities.ts` | matches |
+| DL-91, DL-92, DL-94 and `13-ui.md:57` | footer count, tidy-up zoom and focus, progress track | commit subjects and the DL fixture specs only | code not re-read line by line |
+
+### Statements deliberately left
+
+| Statement | Reason |
+|---|---|
+| README DL-74 (4) "then the view fits all nodes" | A dated row; DL-92 amends it. |
+| `docs/plans/storage-location-and-export.md` §10 | Plan text; the plan is not synced. |
+
+### Grep check (2026-12-02)
+
+`grep -n "DL-9[1-4]" docs/spec/*.md` finds the spec rows only. No old statement contradicts them. Not run: a live app check or a provider call.
+
+### Open owner questions
+
+The film default video model has no UI until S17; the app default picker is Settings → Defaults (S23, DL-102).
