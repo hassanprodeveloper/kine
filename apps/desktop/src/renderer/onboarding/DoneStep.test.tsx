@@ -1,14 +1,16 @@
 import type { ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 // No DOM: hooks are replaced so DoneStep can be called and the handlers it hands to its view run (O2: Open Kine completes once).
 const slots: unknown[] = [];
+const effects: (() => void)[] = [];
 let cursor = 0;
 vi.mock('react', async (orig) => {
   const actual = await orig<typeof import('react')>();
   return {
     ...actual,
-    useEffect: () => undefined,
+    useEffect: (fn: () => void) => void effects.push(fn),
     useRef: (init: unknown) => {
       const k = cursor++;
       if (!(k in slots)) slots[k] = { current: init };
@@ -40,5 +42,28 @@ describe('DoneStep Open Kine', () => {
     expect(command).toHaveBeenCalledTimes(1);
     expect(command).toHaveBeenCalledWith('onboarding.complete', {});
     expect(onFinished).toHaveBeenCalledWith(null);
+  });
+
+  it('reads storage itself on mount, with no root from settings (DL-95)', () => {
+    slots.length = 0;
+    cursor = 0;
+    effects.length = 0;
+    const query = vi.fn(async () => ({}));
+    DoneStep({ client: { command: vi.fn(), query } as never, onFinished: vi.fn() });
+    effects.forEach((f) => f());
+    expect(query).toHaveBeenCalledWith('storage.freeSpace', {});
+  });
+});
+
+describe('DoneStepView storage row', () => {
+  const view = (drive: { freeBytes: number; totalBytes: number; writable: boolean }) =>
+    renderToStaticMarkup(<DoneStepView claude="ready" providers={[{ id: 'byteplus', name: 'BytePlus', state: 'connected' } as never]} projectsRoot="/f" drive={drive} />);
+  it('warns under 50 GB but keeps Open Kine enabled', () => {
+    const html = view({ freeBytes: 10_000_000_000, totalBytes: 500_000_000_000, writable: true });
+    expect(html).toContain('Less than 50 GB is free here');
+    expect(html).not.toMatch(/data-action="open-kine"[^>]*disabled/);
+  });
+  it('blocks Open Kine when not writable', () => {
+    expect(view({ freeBytes: 412_000_000_000, totalBytes: 500_000_000_000, writable: false })).toMatch(/data-action="open-kine"[^>]*disabled|disabled[^>]*data-action="open-kine"/);
   });
 });

@@ -2,7 +2,7 @@
 import type { ConnectivityChangedEvent, LlmUsageLimits } from '@kine/schema';
 import { useCallback, useEffect, useState } from 'react';
 import { getKine } from '../kine';
-import { formatBytes } from '../onboarding/StorageStep';
+import { formatBytes } from '../onboarding/storage-check';
 import { reopenSetup, useKine } from '../store';
 import type { AppSlice } from '../store/types';
 import type { BannerSpec } from './Banner';
@@ -69,12 +69,11 @@ export function statusRight(freeBytes: number | null, running: number | null): s
 
 /**
  * The whole status bar for a screen: Claude Code, provider labels, free space, running generations. Disk is read when the
- * screen mounts and after a `projectsRoot` change (no polling); running is re-read on each attempt event the store receives.
+ * screen mounts (no polling); running is re-read on each attempt event the store receives.
  */
 export function useStatusBar(): { items: StatusItem[]; right: string[] } {
   const llm = useKine((s) => s.app.llm);
   const usage = useKine((s) => s.app.usage);
-  const projectsRoot = useKine((s) => s.app.settings?.projectsRoot);
   const attempts = useKine((s) => s.entities['attempts']);
   const [providers, setProviders] = useState<StatusProvider[]>([]);
   const [freeBytes, setFreeBytes] = useState<number | null>(null);
@@ -99,7 +98,7 @@ export function useStatusBar(): { items: StatusItem[]; right: string[] } {
     return () => {
       alive = false;
     };
-  }, [projectsRoot]);
+  }, []);
   useEffect(() => {
     let alive = true;
     getKine()

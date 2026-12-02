@@ -6,28 +6,10 @@ import { useKine } from '../store';
 import { Icon } from '../shell/icons';
 import { Progress } from '../ui';
 import { Mono } from './SetupRow';
+import { formatBytes, isLowSpace, LOW_SPACE_WARNING, storageReady, WARN_FREE_BYTES, type DriveInfo } from './storage-check';
 
-/** 13 §2 step 5: warn when free space is below 50 GB (decimal GB, as disk vendors and OS dialogs count). */
-export const WARN_FREE_BYTES = 50 * 1_000_000_000;
+export { formatBytes, storageReady, WARN_FREE_BYTES, type DriveInfo };
 export const DEFAULT_LOCATION = 'Default location inside Kine’s app data';
-
-export function formatBytes(bytes: number): string {
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'] as const;
-  let v = bytes;
-  let i = 0;
-  while (v >= 1000 && i < units.length - 1) {
-    v /= 1000;
-    i++;
-  }
-  return `${i === 0 || v >= 100 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
-}
-
-/** What `storage.freeSpace` measured (S6-T08). */
-export interface DriveInfo {
-  freeBytes: number;
-  totalBytes: number;
-  writable: boolean;
-}
 
 /** The used share of the drive in percent, (total - free) / total (U45). */
 export const usedPercent = (d: Pick<DriveInfo, 'freeBytes' | 'totalBytes'>): number =>
@@ -45,13 +27,10 @@ export interface StorageStepViewProps {
   onContinue?(): void;
 }
 
-/** Continue needs a writable folder; an unmeasured one waits (O2, Q31). */
-export const storageReady = (drive: DriveInfo | null): boolean => drive !== null && drive.writable;
-
 export function StorageStepView(p: StorageStepViewProps) {
   const { drive } = p;
   const bad = drive !== null && !drive.writable;
-  const low = drive !== null && drive.writable && drive.freeBytes < WARN_FREE_BYTES;
+  const low = isLowSpace(drive);
   return (
     <div data-step="storage">
       <div className="title-lg">Choose where projects live</div>
@@ -92,7 +71,7 @@ export function StorageStepView(p: StorageStepViewProps) {
           </div>
           {low ? (
             <div className="k-node__sub" role="status" style={{ whiteSpace: 'normal', font: '400 13px/18px var(--font-sans)' }}>
-              Less than 50 GB is free here. Video files are large; consider a folder on a bigger drive.
+              {LOW_SPACE_WARNING}
             </div>
           ) : null}
           {p.error ? (

@@ -7,7 +7,7 @@ import { useKine } from '../store';
 import { NOT_INSTALLED_TITLE, UNSUPPORTED_TITLE } from './CliStep';
 import { connectedCount, NO_PROVIDER_REASON, type SetupProvider } from './ProvidersStep';
 import { Mono, SetupRow } from './SetupRow';
-import { formatBytes, storageReady, type DriveInfo } from './StorageStep';
+import { formatBytes, isLowSpace, LOW_SPACE_WARNING, storageReady, type DriveInfo } from './storage-check';
 
 export type ClaudeCheck = 'ready' | 'signed_out' | 'not_installed' | 'outdated';
 
@@ -95,6 +95,7 @@ export function DoneStepView(p: DoneStepViewProps) {
             <>
               {p.projectsRoot ? <Mono>{p.projectsRoot}</Mono> : 'Default location'}
               {p.drive !== null ? ` · ${formatBytes(p.drive.freeBytes)} free` : ''}
+              {isLowSpace(p.drive) ? <span data-testid="storage-low" role="status">{` · ${LOW_SPACE_WARNING}`}</span> : null}
             </>
           }
         />
@@ -157,11 +158,11 @@ export function DoneStep({ client, onBack, onAddProvider, onFinished }: DoneStep
   useEffect(() => {
     let alive = true;
     void c.query('provider.list', {}).then((r) => alive && setProviders(r.providers)).catch((e: unknown) => alive && setError(messageOf(e)));
-    void c.query('storage.freeSpace', root === null ? {} : { path: root }).then((r) => alive && setDrive(r)).catch((e: unknown) => alive && setError(messageOf(e)));
+    void c.query('storage.freeSpace', {}).then((r) => alive && setDrive(r)).catch((e: unknown) => alive && setError(messageOf(e)));
     return () => {
       alive = false;
     };
-  }, [c, root]);
+  }, [c]);
 
   const open = async (): Promise<void> => {
     if (completed.current) return;
