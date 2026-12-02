@@ -78,7 +78,7 @@ export const command = defineCommand({
       // Holds (or keeps) its slot and puts the job on the wheel, due now. If the tracker cannot start it, keep at least the slot
       // and tell the user: the job is polled again the next time the project opens.
       if (!tracker.track(project.id, payload.attemptId)) {
-        if (!tracker.hold(project.id, payload.attemptId)) throw bad('The job was matched but could not be tracked; reopen the project to resume it');
+        if (!tracker.hold(project.id, payload.attemptId)) throw bad('The job was matched but could not be tracked; reopen the film to resume it');
       }
       return { attemptId: payload.attemptId, state: 'generating' as const };
     }
