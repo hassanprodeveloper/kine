@@ -20,3 +20,4 @@ export * from "./shots";
 export * from "./studio";
 export * from "./skill";
 export * from "./film";
+export * from "./lesson";

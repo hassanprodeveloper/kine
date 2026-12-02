@@ -15,3 +15,4 @@ export * from "./skill";
 export * from "./llm";
 export * from "./film";
 export * from "./take-issues";
+export * from "./lessons";

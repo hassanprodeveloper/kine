@@ -63,7 +63,15 @@ export const ASSET_ROLES = [
 export const ASSET_ORIGINS = ["generated", "imported", "derived"] as const;
 export const FILM_CONTEXT_SOURCES = ["llm", "user"] as const;
 export const GUIDE_SOURCES = ["template", "llm", "user"] as const;
-export const LESSON_STATUSES = ["proposed", "approved", "dismissed"] as const;
+export const LESSON_STATUSES = ["proposed", "approved", "dismissed", "retired"] as const;
+/** DL-100 lesson scope kinds. */
+export const LESSON_SCOPE_KINDS = ["film", "subject", "look", "model", "card_kind"] as const;
+/** DL-100: a lesson is one imperative sentence of at most 25 words. */
+export const LESSON_MAX_WORDS = 25;
+export const LessonTextSchema = z
+  .string()
+  .refine((t) => t.trim().length > 0, "empty")
+  .refine((t) => t.trim().split(/\s+/).length <= LESSON_MAX_WORDS, "more than 25 words");
 /** `subject.kind` (the value list is declared by the extraction contract). */
 export type SubjectKind = (typeof SUBJECT_KINDS)[number];
 /** `identity.provider` / `identity.kind` / `identity.status` (02 §3 identity). */
@@ -366,10 +374,29 @@ export type GuideRevRow = z.output<typeof GuideRevRowSchema>;
 export const LessonRowSchema = z.strictObject({
   id,
   take_id: z.string().nullable(),
-  text: z.string(),
+  text: LessonTextSchema,
   status: z.enum(LESSON_STATUSES),
 });
 export type LessonRow = z.output<typeof LessonRowSchema>;
+/** DL-100 full lesson row; S21-T02 migrates the table to it, then replaces `LessonRowSchema` with this. */
+export const LessonSchema = z.strictObject({
+  id,
+  take_id: z.string().nullable(),
+  text: LessonTextSchema,
+  status: z.enum(LESSON_STATUSES),
+  category: IssueCategorySchema,
+  scope_kind: z.enum(LESSON_SCOPE_KINDS),
+  scope_id: z.string().nullable(),
+  model_id: z.string().nullable(),
+  card_kind: z.string().nullable(),
+  evidence_count: z.number().int().min(0),
+  applied_count: z.number().int().min(0),
+  regress_count: z.number().int().min(0),
+  created_at: ms,
+  updated_at: ms,
+  last_applied_at: ms.nullable(),
+});
+export type Lesson = z.output<typeof LessonSchema>;
 
 export const SubjectRowSchema = z.strictObject({
   id,

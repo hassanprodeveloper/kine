@@ -24,3 +24,4 @@ export * from "./llm/studio-refine-prompt";
 export * from "./film-brief";
 export * from "./llm/take-analyze-issue";
 export * from "./llm/take-revise";
+export * from "./llm/lesson-propose";
