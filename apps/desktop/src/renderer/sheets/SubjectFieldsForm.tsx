@@ -94,7 +94,7 @@ export function SubjectFieldsForm(p: SubjectFieldsFormProps) {
               <Input value={current.fields[k]} disabled={p.busy} onChange={(e) => setDraft({ ...current, fields: { ...current.fields, [k]: e.target.value } })} />
             )}
             {inferred ? (
-              <span className="k-field__hint" data-testid={`inferred-${k}`}>
+              <span className="k-field__help" data-testid={`inferred-${k}`}>
                 Inferred from the script
               </span>
             ) : null}
