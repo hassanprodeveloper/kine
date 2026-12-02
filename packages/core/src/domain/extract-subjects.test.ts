@@ -79,7 +79,7 @@ describe('persistSubjects', () => {
   });
   const addScene = (id: string, key: string) => db.prepare('INSERT INTO scene (id, order_key, folder_name) VALUES (?,?,?)').run(id, key, `S-${id}`);
 
-  it('creates subjects with sheet nodes, links scenes and the location, inserts dialogue rows in order', () => {
+  it('creates subjects on one Elements node, links scenes and the location, inserts dialogue rows in order', () => {
     addScene('s1', 'a');
     addScene('s2', 'b');
     const scenes = [
@@ -95,7 +95,8 @@ describe('persistSubjects', () => {
       { name: 'Nia', kind: 'character' },
       { name: 'Mill', kind: 'location' },
     ]);
-    expect(db.prepare("SELECT COUNT(*) AS c FROM node WHERE type='sheet'").get()).toEqual({ c: 3 });
+    expect(db.prepare("SELECT COUNT(*) AS c FROM node WHERE type='elements'").get()).toEqual({ c: 1 });
+    expect(db.prepare("SELECT COUNT(*) AS c FROM node WHERE type='sheet'").get()).toEqual({ c: 0 });
     expect(db.prepare('SELECT COUNT(*) AS c FROM look').get()).toEqual({ c: 3 });
     expect(db.prepare("SELECT COUNT(*) AS c FROM card WHERE kind='sheet'").get()).toEqual({ c: 3 });
     const links = db.prepare('SELECT scene_id, s.name FROM scene_subject l JOIN subject s ON s.id = l.subject_id ORDER BY scene_id, s.name').all();
@@ -120,14 +121,14 @@ describe('persistSubjects', () => {
     expect(emitted.find((e) => e.type === 'scene.upserted' && e.entityId === 's1')!.data).toEqual({ location_subject_id: expect.any(String) });
   });
 
-  it('stacks the sheet nodes at x 800 from y 150 with 24 px gaps, and a re-run creates nothing twice', () => {
+  it('puts the one Elements node at x 800, y 150, and a re-run creates nothing twice', () => {
     addScene('s1', 'a');
     const scenes = [scene(1, { characters: ['ALI'], location: 'Mill' })];
     const norm = extractSubjects(out(scenes, [subj({ name: 'Ali' })]));
     persistSubjects(tx, ctx(), norm, [{ id: 's1', scene: scenes[0]! }]);
     persistSubjects(tx, ctx(), norm, [{ id: 's1', scene: scenes[0]! }]);
-    const pos = db.prepare("SELECT x, y FROM node WHERE type='sheet' ORDER BY y").all() as { x: number; y: number }[];
-    expect(pos).toEqual([{ x: 800, y: 150 }, { x: 800, y: 150 + 310 + 24 }]);
+    const pos = db.prepare("SELECT x, y FROM node WHERE type='elements'").all() as { x: number; y: number }[];
+    expect(pos).toEqual([{ x: 800, y: 150 }]);
     expect(db.prepare('SELECT COUNT(*) AS c FROM subject').get()).toEqual({ c: 2 });
     expect(db.prepare('SELECT COUNT(*) AS c FROM look').get()).toEqual({ c: 2 });
   });

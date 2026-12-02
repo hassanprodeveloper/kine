@@ -176,7 +176,9 @@ describe('approve -> extraction (FakeBackend)', () => {
     const ali = JSON.parse(subjects[0]!.fields_json as string) as Record<string, { value: string | null; source: string; missing: boolean }>;
     expect(ali.role).toEqual({ value: 'lead', source: 'script', missing: false });
     expect(ali.look).toEqual({ value: null, source: 'script', missing: true }); // code, not the model's missing[]
-    expect(q("SELECT idem_key FROM node WHERE type='sheet'").map((r) => r.idem_key).sort()).toEqual(subjects.map((s) => `sheet:${s.id}`).sort());
+    expect(q("SELECT idem_key FROM node WHERE type='elements'")).toEqual([{ idem_key: 'elements:root' }]);
+    expect(q("SELECT COUNT(*) AS n FROM node WHERE type='sheet'")[0]).toEqual({ n: 0 });
+    expect(q('SELECT COUNT(DISTINCT node_id) AS n FROM subject')[0]).toEqual({ n: 1 });
     expect(q("SELECT COUNT(*) AS n FROM card WHERE kind='sheet'")[0]).toEqual({ n: 5 });
     expect(q('SELECT COUNT(*) AS n FROM look WHERE name = ?', 'default')[0]).toEqual({ n: 5 });
     // every dialogue line has a character speaker (R-P1a, R-P2)
@@ -194,7 +196,7 @@ describe('approve -> extraction (FakeBackend)', () => {
     approve.handle(handlerCtx(), { versionId });
     await listener.idle();
     expect(q('SELECT COUNT(*) AS n FROM subject')[0]).toEqual({ n: 4 }); // MARA + three scene locations
-    expect(q("SELECT COUNT(*) AS n FROM node WHERE type = 'sheet'")[0]).toEqual({ n: 4 });
+    expect(q("SELECT COUNT(*) AS n FROM node WHERE type = 'elements'")[0]).toEqual({ n: 1 });
   });
 
   it('two chunks (DL-27): the same character in both chunks is one subject; a speaker first seen in chunk 2 is a character subject', async () => {

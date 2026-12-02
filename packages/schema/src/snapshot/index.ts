@@ -10,3 +10,4 @@ export * from "./attempts";
 export * from "./shots-cards";
 export * from "./shots";
 export * from "./shot-looks";
+export * from "./scene-subjects";

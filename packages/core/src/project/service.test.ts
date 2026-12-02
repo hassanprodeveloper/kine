@@ -11,6 +11,7 @@ import type { Paths, Timers } from '../host/ports';
 import { PROJECT_FOLDERS } from './folders';
 import { buildHooks, defineProjectHook, type ProjectHook } from './hooks';
 import { hook as interruptStale } from './hooks/interrupt-stale-nodes';
+import { hook as elementsNode } from './hooks/elements-node';
 import { hook as pipelineEnd } from './hooks/pipeline-end-nodes';
 import { LOCK_REL } from './lock';
 import { createProjectService, type ProjectService } from './service';
@@ -264,6 +265,29 @@ describe('open / close / lock', () => {
     svc.close(a.id);
     expect(ends(b.absPath)).toBe(2);
     expect(ends(a.absPath)).toBe(0);
+  });
+
+  it('elements-node: open ensures the one Elements node for a project with a live subject, none without, none twice (DL-70)', () => {
+    const svc = make({ hooks: [elementsNode] });
+    const a = svc.create({ name: 'A', root: root() });
+    const b = svc.create({ name: 'B', root: root() });
+    for (const p of [a, b]) svc.close(p.id);
+    const dbB = openSqlite(join(b.absPath, 'project.db'));
+    dbB.prepare("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('old','sheet','root','sheet:x','ready','none',1,1)").run();
+    dbB.prepare("INSERT INTO subject (id,kind,name,slug,fields_json,node_id) VALUES ('su','prop','Lamp','lamp','{}','old')").run();
+    dbB.close();
+    for (const p of [a, b, b]) {
+      svc.open(p.id);
+      svc.close(p.id);
+    }
+    const count = (path: string): number => {
+      const d = openSqlite(join(path, 'project.db'));
+      const n = (d.prepare("SELECT COUNT(*) AS c FROM node WHERE type = 'elements'").get() as { c: number }).c;
+      d.close();
+      return n;
+    };
+    expect(count(b.absPath)).toBe(1);
+    expect(count(a.absPath)).toBe(0);
   });
 
   it('reports opened and closed to listeners, and a throwing listener does not break open', () => {

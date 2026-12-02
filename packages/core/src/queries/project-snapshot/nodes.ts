@@ -8,11 +8,10 @@ import type { SnapshotContributor } from '../project-snapshot';
 export const contributor: SnapshotContributor = {
   key: 'nodes',
   read(db): NodeSnapshot[] {
-    // The sheet node of a soft-deleted subject stays in the DB but leaves the canvas (Q-2-69).
+    // Legacy `sheet` rows stay in the DB but never reach the canvas (DL-70).
     const rows = db.sqlite
       .prepare(
-        `SELECT n.* FROM node n WHERE n.canvas = 'root' AND n.type <> 'style'
-         AND NOT (n.type = 'sheet' AND EXISTS (SELECT 1 FROM subject s WHERE s.id = n.ref_id AND s.deleted_at IS NOT NULL))
+        `SELECT n.* FROM node n WHERE n.canvas = 'root' AND n.type NOT IN ('style', 'sheet')
          ORDER BY n.created_at, n.id`,
       )
       .all();

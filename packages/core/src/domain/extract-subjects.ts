@@ -4,7 +4,7 @@
 import { ulid } from 'ulid';
 import { SUBJECT_FIELD_KEYS, type ExtractedScene, type ScriptExtractOutput, type SubjectFields, type SubjectKind } from '@kine/schema';
 import type { ProjectTx } from '../project/hooks';
-import { createSubjectWithDefaultLook, linkSceneSubjects, type SubjectCtx } from './subjects';
+import { createSubjectWithDefaultLook, ensureElementsNode, linkSceneSubjects, type SubjectCtx } from './subjects';
 import { orderKeysBetween } from './order-key';
 
 export interface NormalizedSubject {
@@ -62,6 +62,7 @@ export function persistSubjects(
   normalized: readonly NormalizedSubject[],
   scenes: readonly { id: string; scene: ExtractedScene }[],
 ): PersistedSubjects {
+  ensureElementsNode(tx, ctx);
   const ids = new Map<string, string>();
   // Idempotent (W10): a subject that already exists (same kind, case-insensitive name) is reused, never created twice.
   const existing = tx.sqlite.prepare('SELECT id, kind, name FROM subject').all() as { id: string; kind: SubjectKind; name: string }[];

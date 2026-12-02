@@ -160,14 +160,14 @@ describe("project contracts", () => {
     expect(querySchemas["project.snapshot"]).toBeDefined();
   });
   it("registers the nodes and scenes snapshot sections", () => {
-    expect(Object.keys(snapshotSectionSchemas).sort()).toEqual(["attempts", "cards", "identities", "looks", "nodes", "scenes", "shotLooks", "shots", "shotsCards", "subjects", "takes"]);
+    expect(Object.keys(snapshotSectionSchemas).sort()).toEqual(["attempts", "cards", "identities", "looks", "nodes", "sceneSubjects", "scenes", "shotLooks", "shots", "shotsCards", "subjects", "takes"]);
   });
   it("project.snapshot result = base + sections, strict", () => {
     const project = {
       id: "p", name: "n", slug: "n", schema_version: 1, settings: {}, style: {},
       script_locked_version_id: null, paused_reason: null, created_at: 1, updated_at: 1,
     };
-    const ok = { project, lastSeq: 0, nodes: [], scenes: [], subjects: [], looks: [], identities: [], cards: [], takes: [], attempts: [], shots: [], shotsCards: {}, shotLooks: [] };
+    const ok = { project, lastSeq: 0, nodes: [], scenes: [], subjects: [], looks: [], identities: [], cards: [], takes: [], attempts: [], shots: [], shotsCards: {}, shotLooks: [], sceneSubjects: [] };
     expect(projectSnapshotSchema().safeParse(ok).success).toBe(true);
     expect(projectSnapshotSchema().safeParse({ ...ok, nodes: undefined }).success).toBe(false);
     expect(projectSnapshotSchema().safeParse({ ...ok, extra: 1 }).success).toBe(false);

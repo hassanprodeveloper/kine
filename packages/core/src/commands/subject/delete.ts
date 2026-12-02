@@ -25,8 +25,11 @@ export const command = defineCommand({
         throw kineError('locked', `Used by ${approved} approved ${approved === 1 ? 'scene' : 'scenes'}`, { at: ctx.now });
       }
       tx.sqlite.prepare('UPDATE subject SET deleted_at = ? WHERE id = ?').run(ctx.now, subjectId);
-      // Soft delete deletes no rows; the sheet node leaves the canvas through `node.removed` (Q-2-69).
-      open.events.emit([{ type: 'subject.removed', entityId: subjectId, data: {} }, { type: 'node.removed', entityId: subject.node_id, data: {} }], {
+      // Soft delete deletes no rows. The shared Elements node stays (DL-70); only a legacy per-subject `sheet` node leaves the canvas (Q-2-69).
+      const legacySheet = tx.sqlite.prepare("SELECT 1 AS x FROM node WHERE id = ? AND type = 'sheet'").get(subject.node_id) !== undefined;
+      const events = [{ type: 'subject.removed' as const, entityId: subjectId, data: {} }];
+      if (legacySheet) events.push({ type: 'node.removed' as never, entityId: subject.node_id, data: {} });
+      open.events.emit(events, {
         ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
         clientId: ctx.client.id,
       });

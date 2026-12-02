@@ -14,6 +14,7 @@ import { contributor as attempts } from './attempts';
 import { contributor as cards } from './cards';
 import { contributor as identities } from './identities';
 import { contributor as looks } from './looks';
+import { contributor as sceneSubjects } from './scene-subjects';
 import { contributor as nodes } from './nodes';
 import { contributor as shots } from './shots';
 import { contributor as subjects } from './subjects';
@@ -86,12 +87,21 @@ describe('slice-2 snapshot contributors', () => {
     expect(takes.read(db)).toEqual([]);
   });
 
-  it('the nodes contributor leaves out the sheet node of a soft-deleted subject only (Q-2-69)', () => {
+  it('the nodes contributor keeps the one Elements node and leaves out legacy sheet nodes (DL-70)', () => {
     const a = createSubjectWithDefaultLook(tx(), ctx, { kind: 'character', name: 'Ali', fields: userFields({}) });
-    const b = createSubjectWithDefaultLook(tx(), ctx, { kind: 'prop', name: 'Lamp', fields: userFields({}) });
-    sqlite.prepare('UPDATE subject SET deleted_at = 1 WHERE id = ?').run(b.subjectId);
+    createSubjectWithDefaultLook(tx(), ctx, { kind: 'prop', name: 'Lamp', fields: userFields({}) });
+    sqlite.exec("INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('old','sheet','root','sheet:old','ready','none',1,1)");
     expect((nodes.read(db) as { id: string }[]).map((n) => n.id)).toEqual([a.nodeId]);
     expect(sqlite.prepare('SELECT COUNT(*) AS c FROM node').get()).toEqual({ c: 2 });
+  });
+
+  it('the sceneSubjects contributor lists scene_subject rows of live subjects (DL-70)', () => {
+    const a = createSubjectWithDefaultLook(tx(), ctx, { kind: 'character', name: 'Ali', fields: userFields({}) });
+    const b = createSubjectWithDefaultLook(tx(), ctx, { kind: 'prop', name: 'Lamp', fields: userFields({}) });
+    sqlite.exec("INSERT INTO scene (id, order_key, folder_name) VALUES ('sc','a','S-sc')");
+    sqlite.prepare("INSERT INTO scene_subject (scene_id, subject_id) VALUES ('sc', ?), ('sc', ?)").run(a.subjectId, b.subjectId);
+    sqlite.prepare('UPDATE subject SET deleted_at = 1 WHERE id = ?').run(b.subjectId);
+    expect(sceneSubjects.read(db)).toEqual([{ sceneId: 'sc', subjectId: a.subjectId }]);
   });
 });
 

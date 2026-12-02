@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SHEET_NODE_H, SHOTS_NODE_H } from '../../../../packages/core/src/domain/layout';
+import { SHOTS_NODE_H } from '../../../../packages/core/src/domain/layout';
 
 const REGIONS = join(__dirname, 'regions', 'canvas-full-pipeline.txt');
 
@@ -17,10 +17,6 @@ function boxHeight(name: string): number {
 }
 
 describe('W8 stacking heights match the reference boxes', () => {
-  it('SHEET_NODE_H equals the height of k-node--sheet.0', () => {
-    expect(SHEET_NODE_H).toBe(boxHeight('k-node--sheet.0'));
-  });
-
   it('SHOTS_NODE_H equals the height of k-node--shots.0', () => {
     expect(SHOTS_NODE_H).toBe(boxHeight('k-node--shots.0'));
   });

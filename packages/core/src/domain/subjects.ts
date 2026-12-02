@@ -7,7 +7,7 @@ import type { EmitInput } from '../events/log';
 import type { ProjectTx } from '../project/hooks';
 import { sheetFolderRel } from '../storage/sheet-path';
 import { slugify, uniqueSlug } from '../storage/slug';
-import { sheetNodePos } from './layout';
+import { ELEMENTS_NODE_POS } from './layout';
 import { ensureNode } from './node';
 
 export interface SubjectCtx {
@@ -104,10 +104,21 @@ export function createLook(
 }
 
 /**
- * The sheet node (`sheet:<subjectId>`, `ready`: no work to prepare, Q-2-44) comes first because `card.node_id` is NOT
- * NULL; then the subject, its `default` look and that look's `sheet` card (Q-2-12). Slugs are unique per kind among all
+ * The project's one Elements node (`elements:root`, DL-70) comes first because `card.node_id` is NOT NULL; then the subject, its `default` look and that look's `sheet` card (Q-2-12). Slugs are unique per kind among all
  * subjects, soft-deleted ones included (their folders stay, 10 §1).
  */
+export function ensureElementsNode(tx: ProjectTx, ctx: SubjectCtx): { nodeId: string } {
+  const { nodeId } = ensureNode(tx, ctx, {
+    type: 'elements',
+    canvas: 'root',
+    refId: null,
+    idemKey: 'elements:root',
+    ...ELEMENTS_NODE_POS,
+    state: 'ready',
+  });
+  return { nodeId };
+}
+
 export function createSubjectWithDefaultLook(
   tx: ProjectTx,
   ctx: SubjectCtx,
@@ -116,15 +127,7 @@ export function createSubjectWithDefaultLook(
   const taken = (tx.sqlite.prepare('SELECT slug FROM subject WHERE kind = ?').all(input.kind) as { slug: string }[]).map((r) => r.slug);
   const slug = uniqueSlug(slugify(input.name), taken);
   const subjectId = ulid(ctx.now);
-  const index = (tx.sqlite.prepare("SELECT COUNT(*) AS c FROM node WHERE type = 'sheet'").get() as { c: number }).c;
-  const { nodeId } = ensureNode(tx, ctx, {
-    type: 'sheet',
-    canvas: 'root',
-    refId: subjectId,
-    idemKey: `sheet:${subjectId}`,
-    ...sheetNodePos(index),
-    state: 'ready',
-  });
+  const { nodeId } = ensureElementsNode(tx, ctx);
   tx.sqlite
     .prepare('INSERT INTO subject (id, kind, name, slug, fields_json, node_id) VALUES (?,?,?,?,?,?)')
     .run(subjectId, input.kind, input.name, slug, JSON.stringify(input.fields), nodeId);

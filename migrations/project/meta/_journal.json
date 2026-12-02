@@ -36,6 +36,13 @@
       "when": 1796163509152,
       "tag": "0004_current_script_version",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796172408326,
+      "tag": "0005_overjoyed_tana_nile",
+      "breakpoints": true
     }
   ]
 }

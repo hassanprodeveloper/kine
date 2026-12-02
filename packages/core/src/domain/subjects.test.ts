@@ -7,7 +7,7 @@ import { runMigrations } from '../db/migrate';
 import { openSqlite, type SqliteDb } from '../db/sqlite';
 import type { EmitInput } from '../events/log';
 import type { ProjectTx } from '../project/hooks';
-import { sheetNodePos } from './layout';
+import { ELEMENTS_NODE_POS } from './layout';
 import { createLook, createSubjectWithDefaultLook, linkSceneSubjects, lookUse, subjectUsage, userFields } from './subjects';
 
 let dir: string;
@@ -31,11 +31,11 @@ const fields = (): SubjectFields => userFields({ role: 'lead' });
 const types = () => emitted.map((e) => e.type);
 
 describe('createSubjectWithDefaultLook (Q-2-12, Q-2-44)', () => {
-  it('creates the sheet node first (ready, idem sheet:<id>), then subject, default look and sheet card', () => {
+  it('creates the one Elements node first (ready, idem elements:root, ref_id NULL), then subject, default look and sheet card', () => {
     const r = createSubjectWithDefaultLook(tx, ctx(), { kind: 'character', name: 'Ali', fields: fields() });
     expect(types()).toEqual(['node.upserted', 'subject.upserted', 'look.upserted', 'card.upserted']);
     const node = db.prepare('SELECT * FROM node').get() as Record<string, unknown>;
-    expect(node).toMatchObject({ id: r.nodeId, type: 'sheet', canvas: 'root', ref_id: r.subjectId, idem_key: `sheet:${r.subjectId}`, state: 'ready', ...sheetNodePos(0) });
+    expect(node).toMatchObject({ id: r.nodeId, type: 'elements', canvas: 'root', ref_id: null, idem_key: 'elements:root', state: 'ready', ...ELEMENTS_NODE_POS });
     const subject = SubjectRowSchema.parse(db.prepare('SELECT * FROM subject').get());
     expect(subject).toMatchObject({ id: r.subjectId, kind: 'character', name: 'Ali', slug: 'ali', node_id: r.nodeId, deleted_at: null });
     expect(subject.fields_json['role']).toEqual({ value: 'lead', source: 'user', missing: false });
@@ -45,11 +45,13 @@ describe('createSubjectWithDefaultLook (Q-2-12, Q-2-44)', () => {
     expect(r.sheetFolder).toBe('sheets/characters/ali/default');
   });
 
-  it('stacks each new sheet node below the previous one in the Sheets column (W8)', () => {
-    createSubjectWithDefaultLook(tx, ctx(), { kind: 'character', name: 'Ali', fields: fields() });
-    createSubjectWithDefaultLook(tx, ctx(), { kind: 'prop', name: 'Lamp', fields: fields() });
-    const pos = db.prepare("SELECT x, y FROM node WHERE type='sheet' ORDER BY created_at, rowid").all() as { x: number; y: number }[];
-    expect(pos).toEqual([sheetNodePos(0), sheetNodePos(1)]);
+  it('a second subject adds no node; both subjects point at the Elements node and no sheet node exists (DL-70)', () => {
+    const a = createSubjectWithDefaultLook(tx, ctx(), { kind: 'character', name: 'Ali', fields: fields() });
+    const b = createSubjectWithDefaultLook(tx, ctx(), { kind: 'prop', name: 'Lamp', fields: fields() });
+    expect(db.prepare("SELECT COUNT(*) AS c FROM node WHERE type='elements'").get()).toEqual({ c: 1 });
+    expect(db.prepare("SELECT COUNT(*) AS c FROM node WHERE type='sheet'").get()).toEqual({ c: 0 });
+    expect(a.nodeId).toBe(b.nodeId);
+    expect(db.prepare('SELECT DISTINCT node_id FROM subject').all()).toEqual([{ node_id: a.nodeId }]);
   });
 
   it('slugs are unique per kind, case-insensitively, soft-deleted subjects included', () => {

@@ -1,7 +1,7 @@
 import * as z from "zod";
 import { defineEventSchemas } from "./map";
 
-export const NODE_TYPES = ["idea", "script", "sheet", "scenes", "shots", "film", "editor", "studio"] as const;
+export const NODE_TYPES = ["idea", "script", "sheet", "elements", "scenes", "shots", "film", "editor", "studio"] as const;
 export const NODE_STATES = ["preparing", "working", "ready", "failed", "interrupted", "paused"] as const;
 export const NODE_APPROVALS = ["none", "approved", "locked"] as const;
 

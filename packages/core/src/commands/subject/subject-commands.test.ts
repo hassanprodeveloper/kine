@@ -111,13 +111,15 @@ describe('subject and look commands', () => {
     }
   });
 
-  it('subject.create: sheet node first, then subject, default look and sheet card; folder exists after commit', async () => {
+  it('subject.create: the Elements node first, then subject, default look and sheet card; folder exists after commit', async () => {
     const r = await boot();
     const before = eventTypes(r).length;
     const c = await createSubject(r, 'character', 'Ali Baba', { role: 'thief', ageRange: null });
     expect(eventTypes(r).slice(before)).toEqual(['node.upserted', 'subject.upserted', 'look.upserted', 'card.upserted']);
+    await createSubject(r, 'prop', 'Lamp');
+    expect(rows(r, "SELECT id FROM node WHERE type = 'elements'")).toHaveLength(1);
     const node = rows(r, 'SELECT * FROM node WHERE id = ?', c.nodeId)[0]!;
-    expect(node).toMatchObject({ type: 'sheet', canvas: 'root', ref_id: c.subjectId, idem_key: `sheet:${c.subjectId}`, state: 'ready' });
+    expect(node).toMatchObject({ type: 'elements', canvas: 'root', ref_id: null, idem_key: 'elements:root', state: 'ready' });
     const subject = SubjectRowSchema.parse(rows(r, 'SELECT * FROM subject')[0]);
     expect(subject).toMatchObject({ id: c.subjectId, name: 'Ali Baba', slug: 'ali-baba', kind: 'character', node_id: c.nodeId });
     expect(subject.fields_json['role']).toEqual({ value: 'thief', source: 'user', missing: false });
@@ -144,7 +146,7 @@ describe('subject and look commands', () => {
     const res = await r.call('subject.create', { kind: 'character', name: 'Ghost' });
     expect(res.ok).toBe(false);
     expect(rows(r, 'SELECT * FROM subject')).toEqual([]);
-    expect(rows(r, "SELECT * FROM node WHERE type = 'sheet'")).toEqual([]);
+    expect(rows(r, "SELECT * FROM node WHERE type = 'elements'")).toEqual([]);
     expect(existsSync(join(root(r), 'sheets/characters/ghost'))).toBe(false);
   });
 
@@ -181,12 +183,11 @@ describe('subject and look commands', () => {
     const c = await createSubject(r, 'prop', 'Lamp');
     const before = eventTypes(r).length;
     await r.ok('subject.delete', { subjectId: c.subjectId });
-    expect(eventTypes(r).slice(before)).toEqual(['subject.removed', 'node.removed']);
-    expect(rows(r, "SELECT entity_id FROM event WHERE type = 'node.removed'")).toEqual([{ entity_id: c.nodeId }]);
-    // no rows are deleted: the node row stays, but the snapshot leaves it out (Q-2-69)
+    expect(eventTypes(r).slice(before)).toEqual(['subject.removed']);
+    // no rows are deleted and the shared Elements node stays (DL-70)
     expect(rows(r, 'SELECT id FROM node WHERE id = ?', c.nodeId)).toHaveLength(1);
     const snap = await r.query<{ nodes: { id: string }[]; subjects: unknown[]; cards: unknown[] }>('project.snapshot', {});
-    expect(snap.nodes.map((n) => n.id)).not.toContain(c.nodeId);
+    expect(snap.nodes.map((n) => n.id)).toContain(c.nodeId);
     expect(snap.subjects).toEqual([]);
     expect(snap.cards).toEqual([]);
     expect(rows(r, 'SELECT deleted_at FROM subject')[0]!['deleted_at']).toBe(5000);
