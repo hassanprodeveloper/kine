@@ -162,7 +162,7 @@ UNIQUE(look_id, provider, kind)
 |---|---|---|
 | id | TEXT PK | |
 | node_id | TEXT FK | |
-| kind | TEXT | `sheet` \| `shot_video` \| `studio` as the design shows (W24: no keyframe cards); whether `keyframe_start` \| `keyframe_end` stay is Unspecified (Q1) (Studio library, 16 §4; look_id/shot_id null) |
+| kind | TEXT | `sheet` \| `sheet_companion` (an extension version of a look, file `sheet_extend_vNN.png`; never the look's main sheet, DL-98 (3)) \| `shot_video` \| `studio` as the design shows (W24: no keyframe cards); whether `keyframe_start` \| `keyframe_end` stay is Unspecified (Q1) (Studio library, 16 §4; look_id/shot_id null) |
 | look_id / shot_id | TEXT NULL | exactly one set by kind |
 | selected_take_id | TEXT NULL | |
 | current_take_id | TEXT NULL | latest take (drives badge) |
