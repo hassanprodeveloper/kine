@@ -108,6 +108,7 @@ export async function reviseTake(ctx: HandlerCtx, input: ReviseTakeInput): Promi
   const sourcePrompt = typeof request['prompt'] === 'string' ? request['prompt'] : '';
 
   let revised: { prompt?: string; spec?: Record<string, unknown> };
+  let reviseRunId: string | undefined;
   if (input.changes !== undefined) {
     const c = input.changes;
     const spec = isRecord(c['settings']) ? c['settings'] : isRecord(c['spec']) ? c['spec'] : undefined;
@@ -128,6 +129,7 @@ export async function reviseTake(ctx: HandlerCtx, input: ReviseTakeInput): Promi
     );
     if (!result.ok) throw new KineErrorException(result.error);
     revised = result.output as TakeReviseOutput;
+    reviseRunId = result.runId;
   }
   if (revised.prompt === undefined && revised.spec === undefined) throw bad('nothing to change');
   // Only keys the card's model declares may change (capability card).
@@ -151,7 +153,7 @@ export async function reviseTake(ctx: HandlerCtx, input: ReviseTakeInput): Promi
         ...(revised.prompt !== undefined ? { prompt: revised.prompt } : {}),
         settings: { ...sourceSettings, ...(revised.spec ?? {}) },
         ...(typeof request['relPath'] === 'string' ? { relPath: nextRelPath(request['relPath'], number) } : {}),
-        revise: { fromTakeId: src.id, issueIds: input.issueIds, withLessons: input.withLessons },
+        revise: { fromTakeId: src.id, issueIds: input.issueIds, withLessons: input.withLessons, ...(reviseRunId !== undefined ? { runId: reviseRunId } : {}) },
       }),
     });
     const takeId = takeIds[0]!;

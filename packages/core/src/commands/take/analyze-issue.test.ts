@@ -136,6 +136,21 @@ describe('take.analyzeIssue', () => {
     expect(rows.find((x) => x.id !== I1)).toMatchObject({ category: 'outfit_or_prop_drift', likely_cause: 'prompt', source: 'user', note: 'six fingers', take_id: 'ti' });
   });
 
+  it('counts a regression on a lesson the take\'s run had (same category only) and retires it at two (DL-100 (5))', async () => {
+    const r = await boot();
+    r.sql.exec(`INSERT INTO llm_run (id,step,backend,status,lessons_json,started_at) VALUES ('run1','take.revise','fake','done','["La","Lb"]',1);
+      UPDATE take SET request_json = '{"prompt":"a fox","revise":{"runId":"run1"}}' WHERE id = 'ti';
+      INSERT INTO lesson (id,text,status,category,scope_kind,evidence_count,regress_count,created_at,updated_at) VALUES ('La','x','approved','anatomy_artifact','film',1,0,1,1);
+      INSERT INTO lesson (id,text,status,category,scope_kind,evidence_count,regress_count,created_at,updated_at) VALUES ('Lb','y','approved','camera_motion','film',1,0,1,1);`);
+    r.report(I1, 'ti', 'studio', [], null);
+    r.report(I2, 'ti', 'studio', [], null);
+    await r.call('take.analyzeIssue', { issueId: I1 });
+    const st = () => r.sql.prepare("SELECT id, status, regress_count AS n FROM lesson ORDER BY id").all();
+    expect(st()).toEqual([{ id: 'La', status: 'approved', n: 1 }, { id: 'Lb', status: 'approved', n: 0 }]);
+    await r.call('take.analyzeIssue', { issueId: I2 });
+    expect(st()).toEqual([{ id: 'La', status: 'retired', n: 2 }, { id: 'Lb', status: 'approved', n: 0 }]);
+  });
+
   it('a video take attaches 6 frames (with the pinned time) and lists the locked sheet of its subject', async () => {
     const r = await boot();
     r.report(I2, 'tv', 'shot_video', ['sb1'], '{"frameMs":400}');
