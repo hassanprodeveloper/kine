@@ -5,6 +5,7 @@ import { ulid } from 'ulid';
 import { TakeAnalyzeIssuePayloadSchema, TakeAnalyzeIssueResultSchema, type Pin, type TakeAnalyzeIssueOutput } from '@kine/schema';
 import { KineErrorException, kineError } from '../../errors';
 import { TAKE_ANALYZE_ISSUE_STEP_ID, type TakeAnalyzeIssueInput } from '../../llm/steps/take-analyze-issue';
+import { proposeLessons } from '../../lessons/propose-for-issues';
 import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
 
@@ -81,7 +82,7 @@ export const command = defineCommand({
     if (!result.ok) throw new KineErrorException(result.error);
     const out = result.output as TakeAnalyzeIssueOutput;
 
-    return open.tx((tx) => {
+    const stored = open.tx((tx) => {
       const ids: string[] = [];
       out.issues.forEach((it, i) => {
         if (i === 0) {
@@ -106,5 +107,12 @@ export const command = defineCommand({
       });
       return { issueIds: ids, summary: out.summary };
     });
+    // DL-100 (2): recurring issues become a proposed lesson. A failed proposal never fails the analysis; the issues stay unlinked and are retried next time.
+    try {
+      await proposeLessons(ctx, open, stored.issueIds, false);
+    } catch {
+      /* retried on the next analysis */
+    }
+    return stored;
   },
 });
