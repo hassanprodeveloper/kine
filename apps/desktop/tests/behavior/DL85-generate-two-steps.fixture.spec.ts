@@ -71,6 +71,6 @@ test('DL85 Generate sheet sends the chosen model and the prompt, then closes', a
   await expect(dialog).toHaveCount(0);
   const cmds = await sent(page);
   expect(cmds.map((c) => c.type)).toEqual(['sheet.writePrompt', 'sheet.generate']);
-  expect(cmds[0]!.payload).toMatchObject({ modelId: 'nano-banana' });
+  expect(cmds[0]!.payload).toMatchObject({ modelId: 'nano-banana', description: 'Torn jacket' });
   expect(cmds[1]!.payload).toMatchObject({ modelId: 'nano-banana', prompt: 'Edited prompt', lookId: cmds[0]!.payload['lookId'] });
 });

@@ -16,7 +16,7 @@ describe('sheet drafts (DL-85)', () => {
     void writeSheetPrompt('P', 'L', 'm1', store);
     expect(selectSheetDraft(store.getState(), 'L')).toMatchObject({ status: 'writing', modelId: 'm1' });
     expect(command).toHaveBeenCalledTimes(1);
-    expect(command).toHaveBeenCalledWith('sheet.writePrompt', { lookId: 'L', referenceAssetIds: [], skillIds: [], modelId: 'm1' }, 'project:P');
+    expect(command).toHaveBeenCalledWith('sheet.writePrompt', { lookId: 'L', referenceAssetIds: [], skillIds: [], description: '', modelId: 'm1' }, 'project:P');
     resolve({ prompt: 'Written' });
     await p;
     expect(selectSheetDraft(store.getState(), 'L')).toMatchObject({ status: 'ready', prompt: 'Written' });

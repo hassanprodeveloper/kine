@@ -14,7 +14,7 @@ const mimeOf = (relPath: string, mime: string | null): string => mime ?? (/\.jpe
 /** The step input of a variant: subject row, picked references and the subject's locked variants (auto-attached). */
 export function buildWritePromptInput(
   sqlite: SqliteDb,
-  p: { lookId: string; referenceAssetIds: string[]; skillIds: string[] },
+  p: { lookId: string; referenceAssetIds: string[]; skillIds: string[]; description?: string | undefined },
   aspectOf: (kind: SubjectKind) => string | null,
   at: number,
 ): SheetWritePromptInput {
@@ -39,7 +39,7 @@ export function buildWritePromptInput(
     kind: subject.kind,
     subjectName: subject.name,
     name: subject.look_name,
-    description: subject.description,
+    description: p.description ?? subject.description,
     outputSpec: sheetOutputSpec(subject.kind),
     aspectRatio: aspectOf(subject.kind),
     references,

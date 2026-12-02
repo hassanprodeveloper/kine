@@ -101,7 +101,7 @@ export const command = defineCommand({
       const settings: Record<string, unknown> = {};
       for (const p of manifest.params) if (p.default !== undefined) settings[p.key] = p.default;
       settings['size'] = SHEET_SIZE;
-      const prompt = payload.prompt ?? defaultSheetPrompt(tx.sqlite, look);
+      const prompt = payload.prompt ?? defaultSheetPrompt(tx.sqlite, payload.description === undefined ? look : { ...look, description: payload.description });
       const version = Math.max(nextSheetVersion(tx, lookId), highestTakeVersion(tx.sqlite, card.id) + 1);
       const relPath = sheetRelPath({ kind: look.kind, subjectSlug: look.subject_slug, lookSlug: look.look_slug, version, ext: 'png' });
       const { takeIds } = createTakes(tx, project, emitCtx, {

@@ -37,10 +37,11 @@ export function clearSheetDraft(lookId: string, store: StoreApi<KineState> = kin
 
 /** Starts `sheet.writePrompt` for the variant; a second call while one is running does nothing. */
 export function writeSheetPrompt(projectId: string, lookId: string, modelId: string, store: StoreApi<KineState> = kineStore): Promise<void> {
-  if (selectSheetDraft(store.getState(), lookId).status === 'writing') return Promise.resolve();
+  const { status, description } = selectSheetDraft(store.getState(), lookId);
+  if (status === 'writing') return Promise.resolve();
   patchSheetDraft(lookId, { status: 'writing', error: null, modelId }, store);
   return getKine()
-    .command('sheet.writePrompt', { lookId, referenceAssetIds: [], skillIds: [], modelId }, `project:${projectId}`)
+    .command('sheet.writePrompt', { lookId, referenceAssetIds: [], skillIds: [], description: description.trim(), modelId }, `project:${projectId}`)
     .then((r) => patchSheetDraft(lookId, { status: 'ready', prompt: r.prompt }, store))
     .catch((err: unknown) => patchSheetDraft(lookId, { status: 'error', error: err instanceof Error ? err.message : String(err) }, store));
 }

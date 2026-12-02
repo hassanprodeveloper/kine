@@ -7,6 +7,8 @@ import { defineCommandSchemas } from "./map";
 export const SheetGenerateExistingSchema = z.strictObject({
   lookId: UlidSchema,
   prompt: z.string().trim().min(1).optional(),
+  /** The look description typed in the Generate sheet dialog (DL-85); used for the default prompt when `prompt` is omitted. */
+  description: z.string().trim().optional(),
   modelId: z.string().min(1).optional(),
 });
 export const SheetGeneratePayloadSchema = SheetGenerateExistingSchema;
@@ -16,6 +18,8 @@ export const SheetWritePromptPayloadSchema = z.strictObject({
   lookId: UlidSchema,
   referenceAssetIds: z.array(UlidSchema).default([]),
   skillIds: z.array(z.string()).default([]),
+  /** The look description typed in the dialog (DL-85); replaces the stored one in the step input. */
+  description: z.string().trim().optional(),
   modelId: z.string().min(1).optional(),
 });
 export const SheetWritePromptResultSchema = z.strictObject({ prompt: z.string().min(1) });

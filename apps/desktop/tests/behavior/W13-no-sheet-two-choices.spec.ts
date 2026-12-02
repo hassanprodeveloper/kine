@@ -50,6 +50,6 @@ test('W13 live-seeded: Generate with AI opens the Generate panel and creates not
   const panel = await openElement(page, 'Lantern');
   await panel.getByRole('button', { name: 'Add variant' }).click();
   await panel.getByRole('button', { name: 'Generate with AI' }).click();
-  await expect(page.getByRole('dialog', { name: 'New variant · Lantern' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Generate sheet · Lantern · Variant 1' })).toBeVisible();
   expect((await sent(page)).map((c) => c.type)).toEqual(['look.create']);
 });

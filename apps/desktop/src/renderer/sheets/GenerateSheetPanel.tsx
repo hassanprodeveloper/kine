@@ -3,7 +3,7 @@
 // (`sheet.writePrompt`, the prompt field shows "Claude is writing the prompt…" with an indeterminate bar). Step 2: edit the prompt,
 // "Generate sheet" (`sheet.generate`) and close. The draft lives in the store (`sheet-drafts.ts`), so closing keeps Claude writing.
 // Shown in the shared dialog shell so G1 holds: focus moves in, Tab stays inside, Esc closes, focus returns to the opener.
-// A-xx (S12-T04): the no-usable-model hint is "Add an image provider key in Providers to generate sheets." (nearest `k-field__help`).
+// A-xx (S12-T04): the no-usable-model hint is "Add an image provider key in Settings → Providers" (DL-85 (2)) (nearest `k-field__help`).
 import { useEffect, useState, type ReactNode } from 'react';
 import type { CatalogModelsResult } from '@kine/schema';
 import { getKine } from '../kine';
@@ -21,7 +21,7 @@ export const OUTPUT: Record<string, string> = {
   location: 'One wide establishing image, 16:9',
 };
 
-export const NO_MODEL_HINT = 'Add an image provider key in Providers to generate sheets.';
+export const NO_MODEL_HINT = 'Add an image provider key in Settings → Providers';
 export const WRITING_PLACEHOLDER = 'Claude is writing the prompt…';
 
 /** Dialog title and the description label: a character gets a look, the other types a variant. */
@@ -211,7 +211,7 @@ export function GenerateSheetPanel({ projectId, subjectId, subjectName, kind, lo
     if (modelId === null || draft.prompt === null) return;
     setSendError(null);
     getKine()
-      .command('sheet.generate', { lookId, modelId, prompt: draft.prompt.trim() }, `project:${projectId}`)
+      .command('sheet.generate', { lookId, modelId, description: draft.description.trim(), prompt: draft.prompt.trim() }, `project:${projectId}`)
       .then(() => {
         rememberSheetModel(modelId);
         clearSheetDraft(lookId);
