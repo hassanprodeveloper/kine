@@ -34,10 +34,10 @@ export const OUTLINE: readonly OutlineRow[] = [
 /** The reference selects the S02 row. */
 export const OUTLINE_SELECTED = 's02';
 
-/** Fit to screen, Tidy up, separator, Redo (DL-74, DL-77): no SCREEN-MAP key for their glyphs. Redo draws the refresh glyph. */
+/** Fit to screen, Tidy up, separator, Redo (DL-74, DL-77): glyphs from DL-79. Redo draws the refresh glyph. */
 export const TOOLS: readonly CanvasToolbarItem[] = [
-  { id: 'fit', label: 'Fit to screen', icon: null },
-  { id: 'tidy', label: 'Tidy up', icon: null },
+  { id: 'fit', label: 'Fit to screen', icon: 'fit' },
+  { id: 'tidy', label: 'Tidy up', icon: 'tidy' },
   'sep',
   { id: 'redo', label: 'Redo', icon: 'refresh' },
 ];

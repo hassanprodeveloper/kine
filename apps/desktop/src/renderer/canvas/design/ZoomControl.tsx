@@ -18,8 +18,9 @@ export function ZoomControl({ level, onZoomOut, onZoomIn, onReset }: ZoomControl
   return (
     <div style={{ position: 'absolute', right: 16, bottom: 16, zIndex: 'var(--z-canvas-ui)' }}>
       <div className="k-zoom">
-        {/* The reference's minus glyph has no SCREEN-MAP key: no glyph. */}
-        <button type="button" className="k-iconbtn" aria-label="Zoom out" onClick={onZoomOut} />
+        <button type="button" className="k-iconbtn" aria-label="Zoom out" onClick={onZoomOut}>
+          <Icon name="minus" size={16} />
+        </button>
         <button type="button" className="k-btn k-btn--sm k-zoom__value" aria-label="Reset zoom to 100%" onClick={onReset}>
           {Math.round(level * 100)}%
         </button>

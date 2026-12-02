@@ -39,7 +39,7 @@ export function ElementsNodeView({ count, sections, ...view }: ElementsNodeViewP
 
 export interface ElementCardViewProps {
   name: string;
-  /** SCREEN-MAP key of the kind glyph; null draws none (map-pin and package have no key, Q16). */
+  /** SCREEN-MAP key of the kind glyph; null draws none. */
   icon: IconKey | null;
   badge: BadgeSpec;
   /** Image URL of the thumbnail; '' draws the placeholder. */

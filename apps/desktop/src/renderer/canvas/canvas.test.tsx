@@ -148,10 +148,11 @@ describe('leaveProject', () => {
 });
 
 describe('canvas toolbar (S2-T19)', () => {
-  it('lists the reference tools in order and draws no glyph for the keyless ones (Q16)', () => {
+  it('lists the reference tools in order and draws the DL-79 glyphs', () => {
     expect(TOOLBAR_ITEMS.map((t) => (t === 'sep' ? 'sep' : t.label))).toEqual(['Fit to screen', 'Tidy up', 'sep', 'Redo']);
     const tool = (label: string) => TOOLBAR_ITEMS.find((t) => t !== 'sep' && t.label === label);
-    for (const label of ['Fit to screen', 'Tidy up']) expect(tool(label)).toMatchObject({ icon: null });
+    expect(tool('Fit to screen')).toMatchObject({ icon: 'fit' });
+    expect(tool('Tidy up')).toMatchObject({ icon: 'tidy' });
     expect(tool('Redo')).toMatchObject({ icon: 'refresh' });
     expect(tool('Tidy up')).toMatchObject({ keys: ['⇧', 'T'] });
   });

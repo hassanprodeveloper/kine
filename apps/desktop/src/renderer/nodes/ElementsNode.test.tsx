@@ -66,6 +66,13 @@ describe('ElementsNode', () => {
     expect(out).toContain('>4<');
   });
 
+  it('cards show the kind glyph per kind (DL-79)', () => {
+    const out = html(ALL);
+    expect(out.match(/lucide-user/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(out).toContain('lucide-map-pin');
+    expect(out).toContain('lucide-package');
+  });
+
   it('a section with no subject is not in the DOM', () => {
     const out = html({ subjects: byId([subj('s1', 'character', 'Ali')]), looks: {} });
     expect(out).toContain('>Characters<');

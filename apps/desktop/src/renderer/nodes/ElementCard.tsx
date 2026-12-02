@@ -17,8 +17,8 @@ const BADGE: Record<SheetStatus, BadgeSpec> = {
   none: { tone: 'neutral', icon: 'loader', label: 'No sheet' },
 };
 
-// Kind glyph: character = user; location and prop have no SCREEN-MAP key (Q16), so none is drawn.
-const GLYPH: Record<string, IconKey | null> = { character: 'user', location: null, prop: null };
+// Kind glyph (DL-79): character = user, location = mappin, prop = package.
+const GLYPH: Record<string, IconKey | null> = { character: 'user', location: 'mappin', prop: 'package' };
 
 declare const __KINE_TEST_MODE__: boolean;
 
