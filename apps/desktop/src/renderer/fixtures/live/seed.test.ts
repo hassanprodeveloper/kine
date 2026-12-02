@@ -1,4 +1,4 @@
-import { CatalogModelsResultSchema, ProjectsListResultSchema, StudioHistoryResultSchema, ProjectSnapshotResultSchema, ProviderListResultSchema, StorageFreeSpaceResultSchema, TrackerActivityResultSchema, TrackerRunningResultSchema, SceneDetailResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
+import { TakeDetailResultSchema, TakeIssuesResultSchema, TakeReviseEstimateResultSchema, CatalogModelsResultSchema, ProjectsListResultSchema, StudioHistoryResultSchema, ProjectSnapshotResultSchema, ProviderListResultSchema, StorageFreeSpaceResultSchema, TrackerActivityResultSchema, TrackerRunningResultSchema, SceneDetailResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
 import { createKineClient } from '@kine/schema/client';
 import { ReactFlowProvider } from '@xyflow/react';
 import { createElement } from 'react';
@@ -17,7 +17,7 @@ import { answerQuery, createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
   it('covers the six seeded screens, the C6 retry seed and the Home seed', () => {
-    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'canvas-node-spec', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'scene-approve-confirm', 'scene-approved', 'scene-review']);
+    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'canvas-node-spec', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review']);
   });
 
   for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
@@ -589,5 +589,36 @@ describe('elements-tess seed (DL-98, S19-T06)', () => {
     expect(look.locked_sheet_asset_id).toBe(takes[0]!.output_asset_id);
     for (const t of takes) expect(seed.media?.[t.output_asset_id!]?.kind).toBe('sheet');
     expect(seed.snapshot.shotLooks.filter((l) => l.look_id === look.id)).toHaveLength(1);
+  });
+});
+
+describe('report-issue seed (DL-99, S20-T07)', () => {
+  const seed = LIVE_SEEDS['report-issue']!;
+  const [videoId, imageId] = Object.keys(seed.takeDetails!);
+
+  it('has a ready video take that is a snapshot take, and a ready image take, each with schema-valid details and issues', () => {
+    expect(seed.snapshot.takes.find((t) => t.id === videoId)?.status).toBe('ready');
+    expect(seed.takeDetails![videoId!]!.media?.kind).toBe('video');
+    expect(seed.takeDetails![imageId!]!.media?.kind).toBe('image');
+    for (const d of Object.values(seed.takeDetails!)) expect(() => TakeDetailResultSchema.parse(d)).not.toThrow();
+    for (const [takeId, issues] of Object.entries(seed.takeIssues!)) {
+      expect(() => TakeIssuesResultSchema.parse({ issues })).not.toThrow();
+      expect(issues.every((i) => i.takeId === takeId)).toBe(true);
+    }
+    expect(() => TakeReviseEstimateResultSchema.parse(seed.reviseEstimate)).not.toThrow();
+    expect(seed.takeIssues![videoId!]!.map((i) => i.likelyCause)).toContain('random');
+  });
+
+  it('the stub answers the queries and the three commands', async () => {
+    expect(answerQuery(seed, 'take.detail', { takeId: videoId })).toBe(seed.takeDetails![videoId!]);
+    expect(answerQuery(seed, 'take.reviseEstimate', { fromTakeId: videoId })).toBe(seed.reviseEstimate);
+    const port = createStubPort(seed);
+    const got: unknown[] = [];
+    port.onMessage((m) => got.push(m));
+    port.post({ kind: 'command', id: 'r1', type: 'take.reportIssue', payload: { takeId: videoId, note: 'x' } });
+    port.post({ kind: 'command', id: 'r2', type: 'take.revise', payload: { fromTakeId: videoId, issueIds: ['a'], withLessons: true } });
+    await Promise.resolve();
+    expect(got).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'r1', ok: true }), expect.objectContaining({ id: 'r2', ok: true })]));
+    expect(port.commands.map((c) => c.type)).toEqual(['take.reportIssue', 'take.revise']);
   });
 });

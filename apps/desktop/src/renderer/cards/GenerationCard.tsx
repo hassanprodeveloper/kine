@@ -2,6 +2,7 @@
 // the poster, and the muted proxy preview on hover. A plain memoized component `GenerationCard {cardId}`, not a flow node.
 // It reads its own fields with one shallow-compared selector, so one attempt update re-renders exactly this card (13 §10).
 // Drawn as the design's video card, k-vcard (canvas-nodes.md "Video card", reference/canvas-node-spec.html, DL-48).
+import { createPortal } from 'react-dom';
 import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { getKine } from '../kine';
@@ -534,6 +535,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
   const [brokenPoster, setBrokenPoster] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const live = useRef(true);
@@ -564,6 +566,13 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
   const open = (): void => {
     if (v.takeId !== '' && !isSheet) openOverlay(v.takeId); // the detail overlay plays video takes
   };
+  // DL-99: "Report issue" opens the take's overlay with its report panel open (the overlay reads the key on mount).
+  const reportIssue = (): void => {
+    setMenu(null);
+    (globalThis as Record<string, unknown>)['__kineReportOnOpen'] = v.takeId;
+    openOverlay(v.takeId);
+  };
+  const canReport = v.state === 'ready' && v.takeId !== '' && !isSheet;
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
     if (e.key === 'Enter' && e.target === e.currentTarget && !inButton(e.target)) open();
   };
@@ -637,9 +646,28 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
       onMouseMove: onEnter,
       onMouseLeave: stop,
       onDoubleClick: (e) => void (!inButton(e.target) && open()),
+      onContextMenu: (e) => {
+        if (!canReport) return;
+        e.preventDefault();
+        setMenu({ x: e.clientX, y: e.clientY });
+      },
       onKeyDown,
     };
-    return v.state === 'generating' ? <GeneratingCard since={v.submittedAt} {...p} /> : <VideoCard {...p} />;
+    return (
+      <>
+        {v.state === 'generating' ? <GeneratingCard since={v.submittedAt} {...p} /> : <VideoCard {...p} />}
+        {menu !== null
+          ? createPortal(
+          <div className="k-menu" role="menu" aria-label="Card menu" style={{ position: 'fixed', left: menu.x, top: menu.y, zIndex: 20 }} onMouseLeave={() => setMenu(null)} onKeyDown={(e) => e.key === 'Escape' && setMenu(null)}>
+            <button className="k-menu__item" type="button" role="menuitem" autoFocus onClick={reportIssue} onBlur={() => setMenu(null)}>
+              <span>Report issue</span>
+            </button>
+          </div>,
+          document.body,
+        )
+          : null}
+      </>
+    );
   }
 
   const showPoster = !lod && v.assetId !== '' && v.state === 'ready' && brokenPoster !== posterKey;

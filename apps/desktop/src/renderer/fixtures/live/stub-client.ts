@@ -7,6 +7,9 @@ import type { LiveSeed } from './seed';
 /** How long the stub engine takes to write a sheet prompt, so the "Claude is writing the prompt…" loader shows (S12-T04). */
 const WRITE_PROMPT_DELAY_MS = 1200;
 
+const REPORTED_ISSUE_ID = '01JFX00000000000000000REPT';
+const REVISED_TAKE_ID = '01JFX00000000000000000REVT';
+
 export interface RecordedCommand {
   type: string;
   payload: unknown;
@@ -30,6 +33,9 @@ export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): un
   if (type === 'tracker.running') return { groups: (seed.runningGroups ?? []).map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, startedAt: tickerNow() - i.startedAt })) })) };
   if (type === 'llm.usageLimits') return seed.usage ?? null;
   if (type === 'provider.list') return { providers: seed.providers };
+  if (type === 'take.detail') return seed.takeDetails?.[(payload as { takeId?: string } | undefined)?.takeId ?? ''];
+  if (type === 'take.issues') return { issues: seed.takeIssues?.[(payload as { takeId?: string } | undefined)?.takeId ?? ''] ?? [] };
+  if (type === 'take.reviseEstimate') return seed.reviseEstimate;
   if (type === 'film.guide') return seed.guide ?? { markdown: null, rev: null, source: null, state: null };
   if (type === 'skill.list') return seed.skills ?? [];
   if (type === 'skill.selection') return { names: seed.skillSelection ?? [] };
@@ -110,6 +116,7 @@ export function createStubPort(seed: LiveSeed): StubPort {
   };
   /** `look.delete` (DL-80): refused as `locked` while a shot uses the look; otherwise acknowledged with a `look.removed` frame. */
   const deleted = new Set<string>();
+  const reported = new Map<string, string>();
   const deleteLook = (m: Request): void => {
     const lookId = (m.payload as { lookId?: string } | undefined)?.lookId ?? '';
     const row = seed.snapshot?.looks.find((l) => l.id === lookId);
@@ -198,6 +205,22 @@ export function createStubPort(seed: LiveSeed): StubPort {
             seed.guide = { markdown: md.trim() + '\n', rev: (seed.guide?.rev ?? 0) + 1, source: 'user', state: 'ready' };
             reply({ kind: 'result', id: m.id, ok: true, data: { rev: seed.guide.rev } });
           }
+          return;
+        }
+        // The DL-99 report flow (S20-T07): the note is stored, Claude "analyses" it after a delay so the loader shows, then Regenerate.
+        if (m.type === 'take.reportIssue') {
+          const takeId = (m.payload as { takeId?: string } | undefined)?.takeId ?? '';
+          reported.set(REPORTED_ISSUE_ID, takeId);
+          reply({ kind: 'result', id: m.id, ok: true, data: { issueId: REPORTED_ISSUE_ID } });
+          return;
+        }
+        if (m.type === 'take.analyzeIssue') {
+          const issues = seed.takeIssues?.[reported.get((m.payload as { issueId?: string } | undefined)?.issueId ?? '') ?? ''] ?? [];
+          setTimeout(() => reply({ kind: 'result', id: m.id, ok: true, data: { issueIds: issues.map((i) => i.id), summary: 'Claude found the issues.' } }), WRITE_PROMPT_DELAY_MS);
+          return;
+        }
+        if (m.type === 'take.revise') {
+          reply({ kind: 'result', id: m.id, ok: true, data: { takeId: REVISED_TAKE_ID } });
           return;
         }
         let data: unknown = null;

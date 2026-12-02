@@ -50,6 +50,12 @@ export interface LiveSeed {
   catalog?: CatalogModelsResult;
   /** The `film.guide` answer (S18-T06): a template guide on a briefed film; the stub answers all-null when absent. */
   guide?: QueryMap['film.guide']['result'];
+  /** The `take.detail` answers by take id (S20-T07): the overlay reads them. */
+  takeDetails?: Record<string, QueryMap['take.detail']['result']>;
+  /** The `take.issues` answers by take id (S20-T07): the issues `take.analyzeIssue` finds, as the stub returns them after it. */
+  takeIssues?: Record<string, QueryMap['take.issues']['result']['issues']>;
+  /** The `take.reviseEstimate` answer (S20-T07). */
+  reviseEstimate?: QueryMap['take.reviseEstimate']['result'];
 }
 
 const T = 1_700_000_000_000;
@@ -517,6 +523,47 @@ function selectedShotCardId(): string {
   throw new Error('live seed: no selected SHOTS card');
 }
 
+/** The take `shotRows` gives the selected card (S02 SH02): the card id plus one. */
+const selectedShotTakeId = (): string => ulid(Number(selectedShotCardId().slice(5)) + 1);
+export const REPORT_IMAGE_TAKE_ID = ulid(9001);
+export const REPORT_IMAGE_ASSET_ID = ulid(9002);
+export const REPORT_ISSUE_IDS = { one: ulid(9101), two: ulid(9102), three: ulid(9103) } as const;
+
+/** S20-T07: the pipeline with take details for a ready video take and a ready studio image take, the stubbed analysis and the estimate. */
+function reportIssueSeed(): LiveSeed {
+  const base = pipelineSeed();
+  const videoTakeId = selectedShotTakeId();
+  const videoTake = base.snapshot.takes.find((t) => t.id === videoTakeId);
+  if (videoTake === undefined || videoTake.output_asset_id === null) throw new Error('live seed: the selected shot has no ready take');
+  const detail = (id: string, cardId: string, assetId: string, kind: 'video' | 'image'): QueryMap['take.detail']['result'] => ({
+    take: { id, cardId, number: 1, kind: 'draft', modelId: 'seedance-2.5', provider: 'byteplus', status: 'ready', createdAt: T, finishedAt: T, approvedAt: null },
+    request: { prompt: kind === 'video' ? 'Ali walks along the ferry deck at dusk.' : 'A ferry deck at dusk, wide.', durationSec: kind === 'video' ? 5 : null, settings: {} },
+    media: { assetId, kind, hasProxy: false },
+    usage: null,
+    file: { displayPath: 'The Last Ferry/media/take-1' },
+    attempts: [],
+  });
+  const issue = (id: string, takeId: string, cardKind: string, category: 'character_inconsistency' | 'composition' | 'visual_artifact', description: string, likelyCause: 'prompt' | 'random'): QueryMap['take.issues']['result']['issues'][number] => ({
+    id, takeId, cardKind, modelId: 'seedance-2.5', subjectIds: [], category, severity: 'medium', description, fixInstruction: `Fix: ${description}`, likelyCause,
+    source: 'user', note: 'Ali looks different', pin: null, resolvedByTakeId: null, lessonId: null, createdAt: T,
+  });
+  return {
+    ...base,
+    takeDetails: {
+      [videoTakeId]: detail(videoTakeId, videoTake.card_id, videoTake.output_asset_id, 'video'),
+      [REPORT_IMAGE_TAKE_ID]: detail(REPORT_IMAGE_TAKE_ID, ulid(9003), REPORT_IMAGE_ASSET_ID, 'image'),
+    },
+    takeIssues: {
+      [videoTakeId]: [
+        issue(REPORT_ISSUE_IDS.one, videoTakeId, 'shot_video', 'character_inconsistency', "Ali's jacket changes color", 'prompt'),
+        issue(REPORT_ISSUE_IDS.two, videoTakeId, 'shot_video', 'visual_artifact', 'A flicker on the railing', 'random'),
+      ],
+      [REPORT_IMAGE_TAKE_ID]: [issue(REPORT_ISSUE_IDS.three, REPORT_IMAGE_TAKE_ID, 'studio', 'composition', 'The horizon is tilted', 'prompt')],
+    },
+    reviseEstimate: { credits: 12, usd: 0.6, modelId: 'seedance-2.5' },
+  };
+}
+
 const nodeSpecSeed = (): LiveSeed => {
   const elementsNode = (): string => ulid(73);
   const subjectId = (i: number): string => ulid(30 + i);
@@ -755,6 +802,7 @@ function mayaSeed(): LiveSeed {
 /** Seeds by fixture name; the scene seed puts the scene-review scene (S05) into the Scenes node and selects it. */
 export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'node-retry': retrySeed(),
+  'report-issue': reportIssueSeed(),
   'elements-no-props': noPropsSeed(),
   'elements-daniel': danielSeed(),
   'elements-sarah': sarahSeed(),

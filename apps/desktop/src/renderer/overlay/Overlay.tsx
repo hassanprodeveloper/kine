@@ -1,12 +1,14 @@
 // Take detail overlay (13 §6, thin-path subset): the player (proxy ⇄ original), the final prompt, model, provider, settings, timing,
 // provider job id, the file's display path + Reveal, and the attempts history with errors. One data source: `take.detail`.
 // It is lazy-loaded (13 §8). No path, URL or key ever reaches here: media is `app-media://` by asset id (03 §7), Reveal is a command.
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type Ref } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { FolderOpen, Loader, TriangleAlert, X } from 'lucide-react';
+import type { Pin } from '@kine/schema';
 import type { TakeDetailResult } from '@kine/schema';
 import { getKine } from '../kine';
 import { useKine } from '../store';
 import { Badge, Button, EmptyState, IconButton, SectionHeader, type BadgeTone } from '../ui';
+import ReportIssue, { pinFromClick, pinFromTime } from './ReportIssue';
 import TakeStrip, { type StripTake } from './TakeStrip';
 import styles from './Overlay.module.css';
 
@@ -79,9 +81,16 @@ export interface OverlayViewProps {
   /** The card's takes in order, with the one shown; the strip is omitted when there are none. */
   takes?: StripTake[];
   onSelectTake?(id: string): void;
+  /** DL-99: the "Report issue" action (shown on a ready take), the open report panel and the image click that pins it. */
+  onReport?(): void;
+  reportPanel?: ReactNode;
+  onImageClick?(e: MouseEvent<HTMLImageElement>): void;
 }
 
-export function OverlayView({ projectId, detail, variant, onVariant, onClose, onReveal, revealBusy, revealError, videoRef, onLoaded, takes = [], onSelectTake }: OverlayViewProps) {
+/** A card's "Report issue" opens the overlay and asks it to open the report panel at once: the overlay reads this on mount. */
+export const REPORT_ON_OPEN_KEY = '__kineReportOnOpen';
+
+export function OverlayView({ projectId, detail, variant, onVariant, onClose, onReveal, revealBusy, revealError, videoRef, onLoaded, takes = [], onSelectTake, onReport, reportPanel, onImageClick }: OverlayViewProps) {
   const { take, request, media, attempts } = detail;
   const time = timingOf(detail);
   const settings = Object.entries(request.settings);
@@ -91,6 +100,7 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
         <h2 className={styles['heading']}>{`Take ${take.number}`}</h2>
         <Badge tone={toneForState(take.status)}>{take.status}</Badge>
         <span className={styles['hint']}>Esc to close</span>
+        {onReport !== undefined && media !== null && take.status === 'ready' ? <Button onClick={onReport}>Report issue</Button> : null}
         <IconButton icon={<X {...ICON} />} label="Close" onClick={onClose} />
       </header>
       <div className={styles['body']}>
@@ -99,7 +109,7 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
             {media === null ? (
               <EmptyState icon={<TriangleAlert {...ICON} />} title="No video yet" subtitle={`This take is ${take.status}.`} />
             ) : media.kind === 'image' ? (
-              <img className={styles['media']} key={variant} src={mediaUrl(projectId, media.assetId, variant)} alt={`Take ${take.number}`} />
+              <img className={styles['media']} key={variant} src={mediaUrl(projectId, media.assetId, variant)} alt={`Take ${take.number}`} onClick={onImageClick} />
             ) : (
               <video className={styles['media']} key={variant} ref={videoRef} src={mediaUrl(projectId, media.assetId, variant)} controls preload="metadata" onLoadedMetadata={onLoaded} data-variant={variant} aria-label={`Take ${take.number} player`} />
             )}
@@ -118,6 +128,7 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
         </section>
 
         <aside className={styles['panel']} aria-label="Details">
+          {reportPanel}
           <div className={styles['section']}>
             <SectionHeader>Prompt</SectionHeader>
             <pre className={styles['prompt']}>{request.prompt === '' ? 'No prompt' : request.prompt}</pre>
@@ -241,6 +252,8 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
   const [variant, setVariant] = useState<Variant>('proxy');
   const [revealBusy, setRevealBusy] = useState(false);
   const [revealError, setRevealError] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(() => (globalThis as Record<string, unknown>)[REPORT_ON_OPEN_KEY] === openedTakeId);
+  const [pin, setPin] = useState<Pin | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement | null>(null);
   const resume = useRef(0);
@@ -254,6 +267,10 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
       .catch((err: unknown) => active && setLoadError(err instanceof Error ? err.message : String(err)));
     return () => void (active = false);
   }, [projectId, takeId, live, attempt]);
+
+  useEffect(() => {
+    delete (globalThis as Record<string, unknown>)[REPORT_ON_OPEN_KEY];
+  }, []);
 
   // Keyboard focus moves into the overlay and returns to where it was on close.
   useEffect(() => {
@@ -301,6 +318,27 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
           revealBusy={revealBusy}
           revealError={revealError}
           videoRef={video}
+          onReport={() => setReporting(true)}
+          onImageClick={(e) => {
+            if (reporting) setPin(pinFromClick(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY));
+          }}
+          reportPanel={
+            reporting ? (
+              <ReportIssue
+                key={takeId}
+                projectId={projectId}
+                takeId={takeId}
+                pin={pin}
+                onClearPin={() => setPin(null)}
+                canPinTime={detail.media?.kind === 'video'}
+                onPinTime={() => setPin(pinFromTime(video.current?.currentTime ?? 0))}
+                onClose={() => {
+                  setReporting(false);
+                  setPin(null);
+                }}
+              />
+            ) : null
+          }
           takes={strip}
           onSelectTake={setTakeId}
           onLoaded={() => {

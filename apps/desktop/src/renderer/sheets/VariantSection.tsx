@@ -7,7 +7,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { imageUrl, selectCardView, sendCardCommand } from '../cards/GenerationCard';
 import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
-import { kineStore, useKine } from '../store';
+import { kineStore, openOverlay, useKine } from '../store';
 import { Badge, Button, Progress } from '../ui';
 import { Dialog } from './Dialog';
 import { GenerateSheetPanel } from './GenerateSheetPanel';
@@ -305,6 +305,17 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
             </button>
             <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={() => setDialog('revise')}>
               Revise
+            </button>
+            <button
+              className="k-btn k-btn--secondary k-btn--sm"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                (globalThis as Record<string, unknown>)['__kineReportOnOpen'] = reviseFrom;
+                openOverlay(reviseFrom);
+              }}
+            >
+              Report issue
             </button>
           </>
         ) : null}
