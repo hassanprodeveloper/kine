@@ -19,19 +19,19 @@ describe('sizes', () => {
 });
 
 describe('runArrange', () => {
-  it('sends one canvas.arrange, sets then clears the class, fits in 200 ms', async () => {
+  it('sends one canvas.arrange, sets then clears the class, focuses in 200 ms', async () => {
     const calls: string[] = [];
     let timer: (() => void) | undefined;
     const send = vi.fn(async () => {
       calls.push('send');
     });
-    const fitView = vi.fn();
+    const focus = vi.fn();
     await runArrange({
       nodes: [n('a', { measured: { width: 1, height: 2 } })],
       edges: [{ source: 'a', target: 'b' }],
       send,
       setArranging: (on) => calls.push(on ? 'on' : 'off'),
-      fitView,
+      focus,
       setTimeout: (cb, ms) => {
         expect(ms).toBe(ARRANGE_MS);
         timer = cb;
@@ -42,7 +42,7 @@ describe('runArrange', () => {
     expect(calls).toEqual(['on', 'send']);
     timer?.();
     expect(calls).toEqual(['on', 'send', 'off']);
-    expect(fitView).toHaveBeenCalledWith({ duration: 200 });
+    expect(focus).toHaveBeenCalledWith({ duration: 200 });
   });
 });
 

@@ -46,11 +46,12 @@ export interface ArrangeDeps {
   edges: readonly Pick<Edge, 'source' | 'target'>[];
   send(payload: { nodes: SizedNode[]; edges: { from: string; to: string }[] }): Promise<unknown>;
   setArranging(on: boolean): void;
-  fitView(opts: { duration: number }): unknown;
+  /** DL-92: after the positions are applied, move the view (the caller reads the selection and the nodes then). */
+  focus(opts: { duration: number }): unknown;
   setTimeout?(cb: () => void, ms: number): unknown;
 }
 
-/** Tidy up: one `canvas.arrange`, the arranging state for 200 ms, then a 200 ms fit. */
+/** Tidy up: one `canvas.arrange`, the arranging state for 200 ms, then a 200 ms centring (DL-92). */
 export async function runArrange(d: ArrangeDeps): Promise<void> {
   const later = d.setTimeout ?? ((cb: () => void, ms: number) => globalThis.setTimeout(cb, ms));
   d.setArranging(true);
@@ -61,7 +62,7 @@ export async function runArrange(d: ArrangeDeps): Promise<void> {
     d.setArranging(false);
     throw err;
   }
-  void d.fitView({ duration: ARRANGE_MS });
+  void d.focus({ duration: ARRANGE_MS });
 }
 
 /**

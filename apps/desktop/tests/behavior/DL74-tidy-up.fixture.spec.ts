@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { exposeLayout } from './layout-hook';
 
-// DL-74 (live-seeded fixture): Tidy up (toolbar button and ⇧T) leaves no two nodes intersecting and fits every node.
+// DL-74 (live-seeded fixture): Tidy up (toolbar button and ⇧T) leaves no two nodes intersecting (DL-92 replaced the fit-all view with a focus; see DL92-tidy-focus).
 // The Node side answers `canvas.arrange` with core's `arrange` (layout-hook.ts).
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -35,23 +35,12 @@ function expectNoOverlap(bs: Box[]): void {
   for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) expect(intersects(bs[i]!, bs[j]!), `nodes ${i} and ${j} intersect`).toBe(false);
 }
 
-async function expectFitted(page: Page, bs: Box[]): Promise<void> {
-  const pane = (await page.locator('.react-flow').boundingBox())!;
-  for (const b of bs) {
-    expect(b.x).toBeGreaterThanOrEqual(pane.x - 1);
-    expect(b.y).toBeGreaterThanOrEqual(pane.y - 1);
-    expect(b.x + b.width).toBeLessThanOrEqual(pane.x + pane.width + 1);
-    expect(b.y + b.height).toBeLessThanOrEqual(pane.y + pane.height + 1);
-  }
-}
-
-test('DL74 Tidy up leaves no two nodes intersecting and fits the view', async ({ page }) => {
+test('DL74 Tidy up leaves no two nodes intersecting', async ({ page }) => {
   await ready(page);
   await page.locator('.k-ctoolbar').getByRole('button', { name: 'Tidy up' }).click();
   await settle(page);
   const bs = await boxes(page);
   expectNoOverlap(bs);
-  await expectFitted(page, bs);
 });
 
 test('DL74 ⇧T does the same', async ({ page }) => {
@@ -61,5 +50,4 @@ test('DL74 ⇧T does the same', async ({ page }) => {
   await settle(page);
   const bs = await boxes(page);
   expectNoOverlap(bs);
-  await expectFitted(page, bs);
 });

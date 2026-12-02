@@ -7,12 +7,13 @@ import { getKine } from '../kine';
 import { kineStore, select, useKine } from '../store';
 import { Badge, EmptyState } from '../ui';
 import { deriveEdges, edgeTypes } from './live/edges';
-import { CANVAS_FLOW_PROPS, FIT_VIEW_OPTIONS, RESET_ZOOM, openingViewProps } from './live/flow';
+import { CANVAS_FLOW_PROPS, FIT_VIEW_OPTIONS, MAX_ZOOM, RESET_ZOOM, openingViewProps } from './live/flow';
 import { registerNodeFocuser } from './live/focus';
 import { isArrowKey, neighborNode, openFocusedNode } from './live/node-focus';
 import { actionForKey, isTypingTarget, shortcutCaps } from './live/keys';
 import { useMovingFlag } from './live/moving';
-import { ARRANGING_CLASS, createPlaceTracker, runArrange, sizedNodes } from './live/arrange';
+import { ARRANGING_CLASS, createPlaceTracker, runArrange, sizeOf, sizedNodes } from './live/arrange';
+import { tidyViewport } from './live/tidy-viewport';
 import { nodeTypes } from './nodeTypes';
 import { CanvasToolbar, type CanvasToolbarItem } from './design/CanvasToolbar';
 import { ZoomControl } from './design/ZoomControl';
@@ -135,7 +136,28 @@ function CanvasControls({ projectId, setArranging }: { projectId: string; setArr
       edges: flow.getEdges(),
       send: (payload) => getKine().command('canvas.arrange', payload, `project:${projectId}`),
       setArranging,
-      fitView: (o) => flow.fitView({ ...FIT_VIEW_OPTIONS, ...o }),
+      // DL-92: centre on the selection (or the first pipeline node) at >= 70 % zoom, after the moved positions reach the store.
+      focus: (o) =>
+        requestAnimationFrame(() => {
+          const st = kineStore.getState();
+          const stored = (st.entities['nodes'] ?? {}) as Record<string, { type: string; x: number; y: number; canvas?: string }>;
+          const sizes = new Map(flow.getNodes().map((n) => [n.id, sizeOf(n)]));
+          const nodes = Object.entries(stored).flatMap(([id, n]) => {
+            const sz = sizes.get(id);
+            return n.canvas === 'root' && sz ? [{ id, type: n.type, x: n.x, y: n.y, w: sz.w, h: sz.h }] : [];
+          });
+          const cards = (st.entities['cards'] ?? {}) as Record<string, { node_id?: string | null }>;
+          const t = tidyViewport({
+            selection: st.ui.selection,
+            nodes,
+            zoom: flow.getZoom(),
+            maxZoom: MAX_ZOOM,
+            cardNodeId: (id) => cards[id]?.node_id ?? undefined,
+          });
+          if (t === null) return;
+          const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          void flow.setCenter(t.x, t.y, { zoom: t.zoom, duration: reduced ? 0 : o.duration });
+        }),
     }).catch(() => undefined);
   }, [flow, setArranging, projectId]);
   const zoom = useViewportStore((s) => s.transform[2]);
