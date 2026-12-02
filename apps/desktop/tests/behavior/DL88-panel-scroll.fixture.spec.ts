@@ -39,13 +39,10 @@ test('DL88 a wheel over the scene panel scrolls it, not the page or the canvas',
 
 test('DL88 a wheel over the Outline aside scrolls it, not the page or the canvas', async ({ page }) => {
   await ready(page);
-  await page.setViewportSize({ width: 1440, height: 300 });
+  await page.setViewportSize({ width: 1440, height: 260 });
   const before = await transform(page);
-  const aside = page.getByRole('complementary', { name: 'Outline' });
-  const box = (await aside.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.wheel(0, 300);
-  await page.mouse.wheel(0, -300);
+  const r = await wheelOver(page, 'aside[aria-label="Outline"]');
+  expect(r.moved).toBeGreaterThan(0);
   expect(await pageTop(page)).toBe(0);
   expect(await transform(page)).toBe(before);
 });
