@@ -12,6 +12,7 @@ import { registerNodeFocuser } from './live/focus';
 import { isArrowKey, neighborNode, openFocusedNode } from './live/node-focus';
 import { actionForKey, isTypingTarget, shortcutCaps } from './live/keys';
 import { useMovingFlag } from './live/moving';
+import { ARRANGING_CLASS, createPlaceTracker, runArrange, sizedNodes } from './live/arrange';
 import { nodeTypes } from './nodeTypes';
 import { CanvasToolbar, type CanvasToolbarItem } from './design/CanvasToolbar';
 import { ZoomControl } from './design/ZoomControl';
@@ -88,6 +89,13 @@ export function createPositionCommitter(
       if (prev) timers.clearTimeout(prev.handle);
       pending.set(id, { handle: timers.setTimeout(() => fire(id), delayMs), x, y });
     },
+    /** Drops a node's waiting commit (a drag stop sends `node.place` instead). */
+    cancel(id: string): void {
+      const p = pending.get(id);
+      if (!p) return;
+      timers.clearTimeout(p.handle);
+      pending.delete(id);
+    },
     /** Sends what is still waiting (unmount must not lose a move). */
     flush(): void {
       for (const [id, p] of [...pending]) {
@@ -111,17 +119,29 @@ export function clearOnSuccess<A, R>(send: (a: A) => Promise<R>, onOk: () => voi
  * canvas-app-view.html toolbar, in order (DL-72: no Select or Hand); Fit fits the view. "Add node" and
  * Redo render as drawn and do nothing (U23: no engine undo, nodes are not added by hand). The glyphs of
  * Add node and Fit have no SCREEN-MAP key (Q16): no glyph. Redo draws the refresh glyph, as the reference does.
+ * DL-74: Tidy up sits between Fit and Redo, with no glyph (Q16) and a ⇧T tooltip.
  */
 export const TOOLBAR_ITEMS: readonly CanvasToolbarItem[] = [
   { id: 'add-node', label: 'Add node', icon: null },
   'sep',
   { id: 'fit', label: 'Fit to screen', icon: null, keys: shortcutCaps('fit') },
+  { id: 'tidy', label: 'Tidy up', icon: null, keys: shortcutCaps('tidy') },
   { id: 'redo', label: 'Redo', icon: 'refresh' },
 ];
 
 /** The toolbar and the zoom pill, floating over the pane (they need the React Flow instance, so they sit inside it). */
-function CanvasControls() {
+function CanvasControls({ projectId, setArranging }: { projectId: string; setArranging(on: boolean): void }) {
   const flow = useReactFlow();
+  // DL-74: Tidy up. One `canvas.arrange` with every measured node and the edges; the engine moves the nodes.
+  const tidy = useCallback(() => {
+    void runArrange({
+      nodes: flow.getNodes(),
+      edges: flow.getEdges(),
+      send: (payload) => getKine().command('canvas.arrange', payload, `project:${projectId}`),
+      setArranging,
+      fitView: (o) => flow.fitView({ ...FIT_VIEW_OPTIONS, ...o }),
+    }).catch(() => undefined);
+  }, [flow, setArranging, projectId]);
   const zoom = useViewportStore((s) => s.transform[2]);
   // W3, C5: a second press of Generate videos pans to the existing node (no animation, C1) and selects it.
   useEffect(
@@ -144,10 +164,11 @@ function CanvasControls() {
       if (a === null) return;
       e.preventDefault();
       if (a === 'fit') void flow.fitView(FIT_VIEW_OPTIONS);
+      if (a === 'tidy') tidy();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [flow]);
+  }, [flow, tidy]);
   return (
     <>
       <MinimapLive />
@@ -155,6 +176,7 @@ function CanvasControls() {
         items={TOOLBAR_ITEMS}
         onPress={(id) => {
           if (id === 'fit') void flow.fitView(FIT_VIEW_OPTIONS);
+          if (id === 'tidy') tidy();
         }}
       />
       <ZoomControl
@@ -172,6 +194,8 @@ export function RootCanvas({ projectId }: { projectId: string }) {
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(toFlowNodes(stored ?? {}));
   const [saveError, setSaveError] = useState<string | null>(null);
   const moving = useMovingFlag<HTMLDivElement>();
+  // DL-74: the class sits on the wrapper; the CSS reaches the nodes below it.
+  const setArranging = useCallback((on: boolean) => moving.ref.current?.classList.toggle(ARRANGING_CLASS, on), [moving.ref]);
   useEffect(() => {
     setNodes((prev) => toFlowNodes(stored ?? {}, prev));
   }, [stored, setNodes]);
@@ -206,15 +230,35 @@ export function RootCanvas({ projectId }: { projectId: string }) {
       onNodesChange(changes);
       for (const c of changes.getByType('position')) {
         if (c.dragging === true && c.position) committer.schedule(c.id, c.position.x, c.position.y);
-        // The final change of a drag carries `dragging: false` and no position: commit the last known one.
-        if (c.dragging === false) {
-          const n = latest.current.find((x) => x.id === c.id);
-          if (n) committer.schedule(c.id, n.position.x, n.position.y);
-        }
+        //         // DL-74: `onNodeDragStop` sends `node.place` for it, so nothing is scheduled here.
       }
     },
     [onNodesChange, committer],
   );
+
+  // DL-74: a drag stop places the node at once (nearest free spot), replacing the debounced `node.update`; a node that
+  // arrived after the snapshot is placed when it first measures. Nothing is sent on open.
+  const sendPlace = useCallback(
+    (id: string, x: number, y: number) => {
+      committer.cancel(id);
+      void getKine()
+        .command('node.place', { id, x, y, nodes: sizedNodes(latest.current) }, `project:${projectId}`)
+        .then(() => setSaveError(null))
+        .catch((err: unknown) => {
+          setNodes((prev) => toFlowNodes(kineStore.getState().entities['nodes'] ?? {}, prev));
+          setSaveError(err instanceof Error ? err.message : String(err));
+        });
+    },
+    [committer, projectId, setNodes],
+  );
+  const onNodeDragStop = useCallback((_e: unknown, node: Node) => sendPlace(node.id, node.position.x, node.position.y), [sendPlace]);
+  const tracker = useRef(createPlaceTracker());
+  useEffect(() => {
+    for (const id of tracker.current.observe(nodes)) {
+      const n = nodes.find((x) => x.id === id);
+      if (n) sendPlace(id, n.position.x, n.position.y);
+    }
+  }, [nodes, sendPlace]);
 
   // C10: on a focused node, Enter opens it and the arrow keys move focus along the edges. Captured, so React Flow's own
   // arrow-key nudge of a selected node never runs.
@@ -261,12 +305,13 @@ export function RootCanvas({ projectId }: { projectId: string }) {
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         onNodesChange={handleChanges}
+        onNodeDragStop={onNodeDragStop}
         onMoveStart={moving.onMoveStart}
         onMoveEnd={moving.onMoveEnd}
         {...CANVAS_FLOW_PROPS}
         {...openingViewProps()}
       >
-        <CanvasControls />
+        <CanvasControls projectId={projectId} setArranging={setArranging} />
       </ReactFlow>
     </div>
   );

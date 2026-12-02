@@ -149,15 +149,16 @@ describe('leaveProject', () => {
 
 describe('canvas toolbar (S2-T19)', () => {
   it('lists the reference tools in order and draws no glyph for the keyless ones (Q16)', () => {
-    expect(TOOLBAR_ITEMS.map((t) => (t === 'sep' ? 'sep' : t.label))).toEqual(['Add node', 'sep', 'Fit to screen', 'Redo']);
+    expect(TOOLBAR_ITEMS.map((t) => (t === 'sep' ? 'sep' : t.label))).toEqual(['Add node', 'sep', 'Fit to screen', 'Tidy up', 'Redo']);
     const tool = (label: string) => TOOLBAR_ITEMS.find((t) => t !== 'sep' && t.label === label);
-    for (const label of ['Add node', 'Fit to screen']) expect(tool(label)).toMatchObject({ icon: null });
+    for (const label of ['Add node', 'Fit to screen', 'Tidy up']) expect(tool(label)).toMatchObject({ icon: null });
     expect(tool('Redo')).toMatchObject({ icon: 'refresh' });
+    expect(tool('Tidy up')).toMatchObject({ keys: ['⇧', 'T'] });
   });
 
   it('has no Select or Hand (DL-72); Add node and Redo stay inert (U23)', () => {
     const ids = TOOLBAR_ITEMS.filter((t) => t !== 'sep').map((t) => (t as { id: string }).id);
-    expect(ids).toEqual(['add-node', 'fit', 'redo']);
+    expect(ids).toEqual(['add-node', 'fit', 'tidy', 'redo']);
   });
 });
 
@@ -165,5 +166,17 @@ describe('RootCanvas', () => {
   it('shows the EmptyState when the store holds no root nodes', () => {
     kineStore.setState((s) => ({ entities: { ...s.entities, nodes: {} } }));
     expect(renderToStaticMarkup(<RootCanvas projectId="p" />)).toContain('Nothing on the canvas yet');
+  });
+});
+
+describe('drag stop (DL-74)', () => {
+  it('cancel drops the waiting node.update', () => {
+    const send = vi.fn();
+    const timers = { setTimeout: vi.fn(() => 1), clearTimeout: vi.fn() };
+    const c = createPositionCommitter(send, timers);
+    c.schedule('a', 1, 2);
+    c.cancel('a');
+    c.flush();
+    expect(send).not.toHaveBeenCalled();
   });
 });

@@ -14,6 +14,12 @@ describe('canvas keys (C2)', () => {
     expect(actionForKey(ev({ key: 'v', metaKey: true }))).toBeNull();
     expect(actionForKey(ev({ key: '1', code: 'Digit1' }))).toBeNull();
   });
+  it('binds ⇧T to tidy (DL-74)', () => {
+    expect(actionForKey(ev({ key: 'T', code: 'KeyT', shiftKey: true }))).toBe('tidy');
+    expect(actionForKey(ev({ key: 't', code: 'KeyT' }))).toBeNull();
+    expect(actionForKey(ev({ key: 'T', code: 'KeyT', shiftKey: true, metaKey: true }))).toBeNull();
+    expect(shortcutCaps('tidy', true)).toEqual(['⇧', 'T']);
+  });
   it('shows symbols on macOS and words on Windows', () => {
     expect(shortcutCaps('fit', true)).toEqual(['⇧', '1']);
     expect(shortcutCaps('fit', false)).toEqual(['Shift', '1']);
