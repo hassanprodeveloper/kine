@@ -33,6 +33,7 @@ import {
   ISSUE_SOURCES,
   LIKELY_CAUSES,
   JOB_MODES,
+  LESSON_SCOPE_KINDS,
   LESSON_STATUSES,
   NODE_APPROVALS,
   NODE_STATES,
@@ -355,6 +356,8 @@ export const llmRun = sqliteTable(
     status: text('status').notNull(),
     inputHash: text('input_hash'),
     skillsJson: text('skills_json'),
+    /** DL-100: the lesson ids this run was given (like `skills_json`); NULL when none. */
+    lessonsJson: text('lessons_json'),
     sessionId: text('session_id'),
     resultRelPath: text('result_rel_path'),
     errorJson: text('error_json'),
@@ -412,8 +415,24 @@ export const lesson = sqliteTable(
     takeId: text('take_id'),
     text: text('text').notNull(),
     status: text('status').notNull().default('proposed'),
+    /** DL-100 (1). Rows from before the migration get the catch-all category and scope `film` (A-xx). */
+    category: text('category').notNull().default('prompt_ambiguity'),
+    scopeKind: text('scope_kind').notNull().default('film'),
+    scopeId: text('scope_id'),
+    modelId: text('model_id'),
+    cardKind: text('card_kind'),
+    evidenceCount: integer('evidence_count').notNull().default(0),
+    appliedCount: integer('applied_count').notNull().default(0),
+    regressCount: integer('regress_count').notNull().default(0),
+    createdAt: integer('created_at').notNull().default(0),
+    updatedAt: integer('updated_at').notNull().default(0),
+    lastAppliedAt: integer('last_applied_at'),
   },
-  (t) => [oneOf('lesson_status_check', t.status, LESSON_STATUSES)],
+  (t) => [
+    oneOf('lesson_status_check', t.status, LESSON_STATUSES),
+    oneOf('lesson_category_check', t.category, ISSUE_CATEGORIES),
+    oneOf('lesson_scope_kind_check', t.scopeKind, LESSON_SCOPE_KINDS),
+  ],
 );
 
 /** One reported or found problem on a take (02, DL-99). Category stays NULL until analysed. */

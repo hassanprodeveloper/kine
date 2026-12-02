@@ -34,11 +34,11 @@ const expected: Record<string, string[]> = {
   attempt: ['id', 'take_id', 'number', 'trigger', 'state', 'pause_reason', 'request_json', 'error_json', 'auto_retry_count', 'next_retry_at', 'created_at', 'submitted_at', 'finished_at'],
   job: ['id', 'attempt_id', 'provider', 'model_id', 'idem_key', 'provider_job_id', 'mode', 'provider_status', 'submit_started_at', 'expected_done_at', 'next_poll_at', 'result_url_expires_at', 'provider_expires_at', 'poll_count', 'terminal'],
   asset: ['id', 'kind', 'role', 'rel_path', 'state', 'origin', 'parent_asset_id', 'mime', 'codec', 'container', 'width', 'height', 'duration_ms', 'fps', 'size_bytes', 'sha256', 'bytes_done', 'created_at'],
-  llm_run: ['id', 'node_id', 'step', 'backend', 'backend_version', 'model', 'status', 'input_hash', 'skills_json', 'session_id', 'result_rel_path', 'error_json', 'cost_estimate_usd', 'started_at', 'finished_at', 'attempt'],
+  llm_run: ['id', 'node_id', 'step', 'backend', 'backend_version', 'model', 'status', 'input_hash', 'skills_json', 'session_id', 'result_rel_path', 'error_json', 'cost_estimate_usd', 'started_at', 'finished_at', 'attempt', 'lessons_json'],
   event: ['seq', 'ts', 'type', 'entity_id', 'payload_json', 'command_id'],
   command_log: ['command_id', 'client_id', 'type', 'received_at', 'result_json'],
   film_context_rev: ['id', 'rel_path', 'source', 'created_at'],
-  lesson: ['id', 'take_id', 'text', 'status'],
+  lesson: ['id', 'take_id', 'text', 'status', 'category', 'scope_kind', 'scope_id', 'model_id', 'card_kind', 'evidence_count', 'applied_count', 'regress_count', 'created_at', 'updated_at', 'last_applied_at'],
   issue: ['id', 'take_id', 'card_kind', 'model_id', 'subject_ids_json', 'category', 'severity', 'description', 'fix_instruction', 'likely_cause', 'source', 'note', 'pin_json', 'resolved_by_take_id', 'lesson_id', 'created_at'],
   kv: ['key', 'value_json'],
   // Migration 0001 (slice 2, R-P1, R-P1a), 02 §3.

@@ -352,6 +352,8 @@ export const LlmRunRowSchema = z.strictObject({
   started_at: ms,
   finished_at: ms.nullable(),
   attempt: z.number().int(),
+  /** DL-100: lesson ids the run was given (JSON text). */
+  lessons_json: z.string().nullable(),
 });
 export type LlmRunRow = z.output<typeof LlmRunRowSchema>;
 
@@ -371,14 +373,7 @@ export const GuideRevRowSchema = z.strictObject({
 });
 export type GuideRevRow = z.output<typeof GuideRevRowSchema>;
 
-export const LessonRowSchema = z.strictObject({
-  id,
-  take_id: z.string().nullable(),
-  text: LessonTextSchema,
-  status: z.enum(LESSON_STATUSES),
-});
-export type LessonRow = z.output<typeof LessonRowSchema>;
-/** DL-100 full lesson row; S21-T02 migrates the table to it, then replaces `LessonRowSchema` with this. */
+/** DL-100 lesson row (the `lesson` table, migration 0010). */
 export const LessonSchema = z.strictObject({
   id,
   take_id: z.string().nullable(),
@@ -514,7 +509,7 @@ export const PROJECT_ROW_SCHEMAS = {
   event: EventRowSchema,
   command_log: CommandLogRowSchema,
   film_context_rev: FilmContextRevRowSchema,
-  lesson: LessonRowSchema,
+  lesson: LessonSchema,
   kv: KvRowSchema,
   // Slice 2 (migration 0001, R-P1, R-P1a)
   subject: SubjectRowSchema,
