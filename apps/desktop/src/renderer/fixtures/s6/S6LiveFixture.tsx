@@ -55,6 +55,7 @@ async function install(name: string): Promise<boolean> {
   // Behavior specs read the recorded commands here.
   w.__kineFixtureCommands = port.commands;
   await loadAppSnapshot(createKineClient(port), kineStore);
+  if (seed.usage !== undefined) kineStore.setState((s) => ({ app: { ...s.app, usage: seed.usage ?? null } }));
   if (name.startsWith('providers-') && S6_SEEDS[name]?.specimen !== true) openDestination('providers');
   if (name.startsWith('skills-')) openDestination('skills');
   return true;

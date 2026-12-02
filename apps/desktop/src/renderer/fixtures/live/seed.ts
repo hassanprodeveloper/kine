@@ -50,16 +50,19 @@ export interface LiveSeed {
 
 const T = 1_700_000_000_000;
 
+/** The status bar's Claude Code reading (DL-81); the S6 live fixture seeds the same one. */
+export const STATUS_BAR_USAGE: LlmUsageLimits = {
+  backend: 'claude-cli',
+  observedAt: T,
+  windows: [
+    { id: 'session', usedPercent: 42, resetsAt: T + (2 * 60 + 14) * 60_000, status: 'allowed' },
+    { id: 'weekly', usedPercent: 61, resetsAt: T + (3 * 24 + 4) * 3_600_000, status: 'allowed' },
+  ],
+};
+
 /** The status bar's seeded answers (S5-T09b): 412 GB free and one generation running, as the canvas and scene references draw them; BytePlus connected, Kling without a key. */
 const STATUS_BAR: Pick<LiveSeed, 'freeBytes' | 'running' | 'providers' | 'usage'> = {
-  usage: {
-    backend: 'claude-cli',
-    observedAt: T,
-    windows: [
-      { id: 'session', usedPercent: 42, resetsAt: T + (2 * 60 + 14) * 60_000, status: 'allowed' },
-      { id: 'weekly', usedPercent: 61, resetsAt: T + (3 * 24 + 4) * 3_600_000, status: 'allowed' },
-    ],
-  },
+  usage: STATUS_BAR_USAGE,
   freeBytes: 412 * 10 ** 9,
   running: 1,
   providers: [

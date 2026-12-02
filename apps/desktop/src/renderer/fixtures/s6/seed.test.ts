@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { isS6Name, S6_FIXTURES } from './index';
 import { S6_SEEDS, s6FixtureNames } from './seed';
 import { setupOpeningFor } from './S6LiveFixture';
+import { STATUS_BAR_USAGE } from '../live/seed';
 
 describe('S6 live seeds', () => {
   it('covers the nine variant-A reference screens and the two spec sheets', () => {
@@ -49,6 +50,12 @@ describe('S6 live seeds', () => {
     expect(isS6Name('home-a-history')).toBe(false);
     expect(isS6Name('canvas-app-view')).toBe(false);
     expect(Object.keys(S6_FIXTURES).every(isS6Name)).toBe(true);
+  });
+
+  it('the Providers and Skills pages carry the status-bar usage reading (DL-81)', () => {
+    for (const name of ['providers-list', 'providers-empty', 'providers-add-dialog', 'skills-list-editor']) {
+      expect(S6_SEEDS[name]!.usage).toEqual(STATUS_BAR_USAGE);
+    }
   });
 
   it('providers-empty: no saved key, yet the status-bar rows and running count the reference draws (A-62)', () => {

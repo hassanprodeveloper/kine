@@ -1,6 +1,7 @@
 // S6 live seeds (`?fixture=<name>&source=live`): what each Setup, Providers and Skills reference draws, as the results the stub answers with.
 // Values are the references' placeholders (S6 rule 6, `providers-and-skills.md` Unspecified); real values come only from the engine.
-import type { AppSnapshot, BackendStatus } from '@kine/schema';
+import type { AppSnapshot, BackendStatus, LlmUsageLimits } from '@kine/schema';
+import { STATUS_BAR_USAGE } from '../live/seed';
 
 /**
  * `provider.list` row, mirroring S6-T04's `ProviderListRowSchema` (commit fccde36, `packages/schema/src/queries/provider.ts`) field for field.
@@ -32,6 +33,8 @@ export interface SeedSkillRow {
 export type SetupStepName = 'welcome' | 'cli' | 'providers' | 'storage' | 'done';
 
 export interface S6Seed {
+  /** The Claude Code usage reading the status bar shows (DL-81); loaded into `app.usage` by the fixture, as the live fixture does. */
+  usage?: LlmUsageLimits;
   /** The `app.snapshot` answer (settings, key status, Claude Code status). */
   app: AppSnapshot;
   /** The `provider.list` answer. */
@@ -173,6 +176,7 @@ const setup = (step: SetupStepName, signedIn: boolean): S6Seed => ({
 const page = (providers: SeedProviderRow[], skills: SeedSkillRow[], keys: KeyRow[], running = 2): S6Seed => ({
   running,
   app: app(true, keys, true),
+  usage: STATUS_BAR_USAGE,
   providers,
   skills,
   llmDetect: detect(true),
