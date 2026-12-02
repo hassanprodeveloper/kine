@@ -72,6 +72,7 @@ Event = { seq: number, ts: number, type: EventType, entityId: string, data: unkn
 | `notification.raised` | kind (`drafts_ready`, `export_done`, `paused`), title, body, target | ✓ |
 | `download.progress` | assetId, bytesDone, bytesTotal | volatile |
 | `llm.progress` | runId, phase | volatile |
+| `llm.usageLimits` (app) | `LlmUsageLimits` (DL-81) | ✓ |
 | `export.progress` | exportId, pct | volatile |
 | `idea.upserted` | idea row fields (changed only) | ✓ |
 | `export.updated` | exportId, state, progress, out_rel_path, error | ✓ |
@@ -133,6 +134,7 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 | `app.ping` | `{pong:true, at}` (`at` = engine epoch ms) — engine liveness (task 1.06, DL-47) |
 | `skill.list` / `skill.selection` | `skill.list` → `{name, description, instructions, builtIn, enabled, addedAt}[]`, newest first (11 §4); `skill.selection {projectId?, targetId?, stepId}` → `{names: string[]}` as saved (disabled and missing names still listed; dropped only at run time) |
 | `llm.run {id}` | step, prompts (no secrets), output |
+| `llm.usageLimits` (app; DL-81) | the latest `LlmUsageLimits` from app settings, or null before the first reading |
 
 ## 5. Resumable stream
 

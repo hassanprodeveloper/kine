@@ -40,7 +40,7 @@ interface LlmBackend {
   detect(): Promise<BackendStatus>           // installed / reachable, version
   checkAuth(): Promise<BackendStatus>        // signed_in | signed_out | limited | not_required
   test(): Promise<BackendStatus>             // minimal real call, only on user action
-  run(req: LlmRequest, ctx: { signal: AbortSignal, onProgress(p: LlmProgress): void }): Promise<LlmResult>
+  run(req: LlmRequest, ctx: { signal: AbortSignal, onProgress(p: LlmProgress): void, onUsageLimits?(u: LlmUsageLimits): void }): Promise<LlmResult>   // DL-81
   continue?(session: string, message: string, ctx): Promise<LlmResult>   // only if capabilities.sessions
   mapError(err: unknown): KineError          // → generic llm_* codes, with `backend`
 }
@@ -243,6 +243,7 @@ Stream handling: read stdout line by line; each line is one JSON event. `init` �
 | `session_id` | stored on `llm_run` | VERIFIED |
 | `total_cost_usd` | stored as `cost_estimate_usd`, labelled "CLI estimate" (client-side, not billing) | VERIFIED |
 | `usage`, `modelUsage` | stored in run folder | VERIFIED |
+| `type` = `rate_limit_event` | a line before the result: `rate_limit_info` → `LlmUsageLimits` through `ctx.onUsageLimits` (DL-81). `status`, `resetsAt`, `utilization` documented (SDK `SDKRateLimitEvent`); `rateLimitType`, `unifiedWindows.{five_hour,seven_day}` observed on 2.1.333 only | VERIFIED (docs + local spike) / UNVERIFIED (unifiedWindows) |
 | `num_turns`, `duration_ms` | present on every success run seen (S2.2–S2.4); also `terminal_reason`, `stop_reason`, `permission_denials`. `num_turns` is 2 for a text step (one turn is the `StructuredOutput` call) and 3 for a one-`Read` step | VERIFIED 2026-11-27 |
 
 Validation: zod schema (same source as `--json-schema`, via `z.toJSONSchema` with `target: "draft-7"`, root `$schema` dropped by the backend, DL-67). Missing or invalid → **retry once** as a follow-up turn: `--resume <session-id>` with a user message containing only the zod issues ("Your previous output failed validation: …; return the corrected object"). If resume fails (session missing), fall back to a fresh run with the issues appended. Second failure → node `failed`, code `llm_invalid_output`.
