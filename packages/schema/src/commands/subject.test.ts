@@ -26,6 +26,11 @@ describe("subject / look commands (03 §3, Q-2-26, Q-2-64)", () => {
     expect(payload("look.update", { lookId: ULID, description: "x" }).success).toBe(true);
     expect(payload("look.update", { lookId: ULID, panelCrops: { front: 1 } }).success).toBe(false);
   });
+  it("look.delete takes a look id", () => {
+    expect(payload("look.delete", { lookId: ULID }).success).toBe(true);
+    expect(payload("look.delete", { lookId: "nope" }).success).toBe(false);
+    expect(payload("look.delete", { lookId: ULID, force: true }).success).toBe(false);
+  });
   it("look.lock is the Q-2-26 union", () => {
     expect(payload("look.lock", { action: "lock", lookId: ULID, takeId: ULID2 }).success).toBe(true);
     expect(payload("look.lock", { action: "lock", lookId: ULID, takeId: ULID2, registerIdentity: true }).success).toBe(true);

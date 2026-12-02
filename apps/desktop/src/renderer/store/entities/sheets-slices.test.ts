@@ -32,6 +32,16 @@ describe('subjects, looks and identities slices', () => {
     expect(looks['l2']).toBe(l2);
   });
 
+  it('look.removed drops the look from the slice and leaves the other', () => {
+    const store = createKineStore();
+    applyFrame(store, frame(1, [ev('look.upserted', 'l1', { subject_id: 's1', name: 'default' }), ev('look.upserted', 'l2', { subject_id: 's1', name: 'jacket' })]));
+    const l1 = store.getState().entities['looks']!['l1'];
+    applyFrame(store, frame(2, [ev('look.removed', 'l2', { id: 'l2', subjectId: 's1' })]));
+    const looks = store.getState().entities['looks']!;
+    expect(Object.keys(looks)).toEqual(['l1']);
+    expect(looks['l1']).toBe(l1);
+  });
+
   it('identity.updated updates one identity', () => {
     const store = createKineStore();
     applyFrame(store, frame(1, [ev('identity.updated', 'i1', { look_id: 'l1', status: 'pending' }), ev('identity.updated', 'i2', { look_id: 'l2', status: 'pending' })]));

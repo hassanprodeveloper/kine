@@ -10,6 +10,7 @@ const samples: Record<string, unknown> = {
   "subject.upserted": { kind: "character", name: "Ali", slug: "ali", node_id: "n1" },
   "subject.removed": {},
   "look.upserted": { subject_id: "s1", name: "default", locked_sheet_asset_id: null },
+  "look.removed": { id: "l1", subjectId: "s1" },
   "identity.updated": { look_id: "l1", status: "pending", external_id: null },
   "scene.upserted": { order_key: "a0", slugline: "INT. ROOM", summary: null },
   "scene.removed": {},

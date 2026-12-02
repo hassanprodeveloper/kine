@@ -51,6 +51,10 @@ export const LookUpdatePayloadSchema = z.strictObject({
 });
 export const LookUpdateResultSchema = z.strictObject({ lookId: UlidSchema, derived: z.boolean() });
 
+/** DL-80: remove a non-default look nothing uses; its sheet card is soft-deleted and its files stay on disk. */
+export const LookDeletePayloadSchema = z.strictObject({ lookId: UlidSchema });
+export const LookDeleteResultSchema = z.strictObject({ lookId: UlidSchema });
+
 /** Q-2-26: lock a ready sheet take (also selects it), or unlock a look no shot uses. */
 export const LookLockPayloadSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("lock"), lookId: UlidSchema, takeId: UlidSchema, registerIdentity: z.boolean().optional() }),
@@ -76,6 +80,7 @@ declare module "./map" {
     "subject.delete": { payload: z.input<typeof SubjectDeletePayloadSchema>; result: z.output<typeof SubjectDeleteResultSchema> };
     "look.create": { payload: z.input<typeof LookCreatePayloadSchema>; result: z.output<typeof LookCreateResultSchema> };
     "look.update": { payload: z.input<typeof LookUpdatePayloadSchema>; result: z.output<typeof LookUpdateResultSchema> };
+    "look.delete": { payload: z.input<typeof LookDeletePayloadSchema>; result: z.output<typeof LookDeleteResultSchema> };
     "look.lock": { payload: z.input<typeof LookLockPayloadSchema>; result: z.output<typeof LookLockResultSchema> };
     "look.registerIdentity": {
       payload: z.input<typeof LookRegisterIdentityPayloadSchema>;
@@ -91,6 +96,7 @@ defineCommandSchemas({
   "subject.delete": { payload: SubjectDeletePayloadSchema, result: SubjectDeleteResultSchema },
   "look.create": { payload: LookCreatePayloadSchema, result: LookCreateResultSchema },
   "look.update": { payload: LookUpdatePayloadSchema, result: LookUpdateResultSchema },
+  "look.delete": { payload: LookDeletePayloadSchema, result: LookDeleteResultSchema },
   "look.lock": { payload: LookLockPayloadSchema, result: LookLockResultSchema },
   "look.registerIdentity": { payload: LookRegisterIdentityPayloadSchema, result: LookRegisterIdentityResultSchema },
   "look.rerender": { payload: LookRerenderPayloadSchema, result: LookRerenderResultSchema },

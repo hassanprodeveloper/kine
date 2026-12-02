@@ -15,9 +15,13 @@ export const LookUpsertedSchema = z.strictObject({
   panel_crops: PanelCropsSchema.nullable().optional(),
 });
 
+/** DL-80: the look was deleted (03 §2); `id` is the look, `subjectId` its subject. */
+export const LookRemovedSchema = z.strictObject({ id: z.string(), subjectId: z.string() });
+
 declare module "./map" {
   interface EventMap {
     "look.upserted": z.infer<typeof LookUpsertedSchema>;
+    "look.removed": z.infer<typeof LookRemovedSchema>;
   }
 }
-defineEventSchemas({ "look.upserted": LookUpsertedSchema });
+defineEventSchemas({ "look.upserted": LookUpsertedSchema, "look.removed": LookRemovedSchema });

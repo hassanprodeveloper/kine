@@ -263,4 +263,58 @@ describe('subject and look commands', () => {
     // the same value is not an edit
     expect(await r.ok('look.update', { lookId: c.lookId, description: 'free edit' })).toEqual({ lookId: c.lookId, derived: false });
   });
+
+  describe('look.delete (DL-80)', () => {
+    it('removes an unused extra look, its identity rows, soft-deletes the sheet card, keeps the folder', async () => {
+      const r = await boot();
+      const c = await createSubject(r, 'character', 'Ali');
+      const x = await r.ok<{ lookId: string; cardId: string }>('look.create', { subjectId: c.subjectId, name: 'Suit' });
+      r.open.db.sqlite
+        .prepare("INSERT INTO identity (id, look_id, provider, kind, status, source_asset_id, created_at, updated_at) VALUES (?, ?, 'byteplus', 'byteplus_asset', 'active', 'a1', 1, 1)")
+        .run(ulid(), x.lookId);
+      const before = eventTypes(r).length;
+      expect(await r.ok('look.delete', { lookId: x.lookId })).toEqual({ lookId: x.lookId });
+      expect(eventTypes(r).slice(before)).toEqual(['look.removed', 'card.upserted']);
+      expect(rows(r, 'SELECT id FROM look WHERE id = ?', x.lookId)).toHaveLength(0);
+      expect(rows(r, 'SELECT id FROM identity WHERE look_id = ?', x.lookId)).toHaveLength(0);
+      expect(rows(r, 'SELECT deleted_at FROM card WHERE id = ?', x.cardId)[0]!['deleted_at']).not.toBeNull();
+      expect(rows(r, 'SELECT deleted_at FROM card WHERE id = ?', c.cardId)[0]!['deleted_at']).toBeNull();
+      expect(existsSync(join(root(r), 'sheets/characters/ali/suit'))).toBe(true);
+      const ev = rows(r, "SELECT payload_json FROM event WHERE type = 'look.removed'")[0]!;
+      expect(JSON.parse(ev['payload_json'] as string)).toEqual({ id: x.lookId, subjectId: c.subjectId });
+    });
+
+    it('is `locked` while a shot uses the look, and while an approved scene froze it', async () => {
+      const r = await boot();
+      const c = await createSubject(r, 'character', 'Ali');
+      const x = await r.ok<{ lookId: string }>('look.create', { subjectId: c.subjectId, name: 'Suit' });
+      useLook(r, { ...c, lookId: x.lookId });
+      const res = await r.call('look.delete', { lookId: x.lookId });
+      expect(code(res)).toBe('locked');
+      expect(message(res)).toBe('Used by 1 shot');
+      const y = await r.ok<{ lookId: string }>('look.create', { subjectId: c.subjectId, name: 'Coat' });
+      const sql = r.open.db.sqlite;
+      sql.exec("INSERT INTO scene (id,order_key,folder_name,approved_at) VALUES ('sc2','a1','S002_x',5)");
+      sql.prepare("INSERT INTO scene_subject (scene_id, subject_id, look_id) VALUES ('sc2', ?, ?)").run(c.subjectId, y.lookId);
+      const res2 = await r.call('look.delete', { lookId: y.lookId });
+      expect(code(res2)).toBe('locked');
+      expect(message(res2)).toBe('Used by 1 approved scene');
+      expect(rows(r, 'SELECT id FROM look WHERE id = ?', y.lookId)).toHaveLength(1);
+    });
+
+    it('refuses the default look, a subject\'s last look and an unknown look as invalid_request', async () => {
+      const r = await boot();
+      const c = await createSubject(r, 'character', 'Ali');
+      await r.ok('look.create', { subjectId: c.subjectId, name: 'Suit' });
+      expect(code(await r.call('look.delete', { lookId: c.lookId }))).toBe('invalid_request');
+      expect(code(await r.call('look.delete', { lookId: ulid() }))).toBe('invalid_request');
+      // last look: rename the default's slug away so only the last-look rule applies
+      const d = await createSubject(r, 'prop', 'Lamp');
+      r.open.db.sqlite.prepare("UPDATE look SET slug = 'base' WHERE id = ?").run(d.lookId);
+      const res = await r.call('look.delete', { lookId: d.lookId });
+      expect(code(res)).toBe('invalid_request');
+      expect(message(res)).toMatch(/last look/);
+      expect(rows(r, 'SELECT id FROM look WHERE id = ?', d.lookId)).toHaveLength(1);
+    });
+  });
 });
