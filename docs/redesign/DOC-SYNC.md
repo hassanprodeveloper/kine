@@ -624,3 +624,25 @@ Commits read: `git log` for S18-T01..T07 (T04 `9945d50`, T05 `ad9ef42`, T06 `4e4
 ### Open owner questions
 
 None new.
+
+## S19 Editable, versioned character sheets (S19-T01..S19-T07)
+
+Commits read: `git log` for S19-T01..T07 (T01 `0f02bd9`, T04 `2ec538b`/`abcad69`, T05 `6eccc26`, T06 `f3eeadf`, T07 `c83efb4`); inputs `tasks/S19.md`, README DL-98. DL-98, `03:98`, `04:187-188` (Immutable while used, Replace sheet), and `08:300` were already in place and match the code read (`commands/subject.ts:60` `confirm`, `commands/sheet/inspect.ts`, `revise.ts`, `steps/sheet-inspect.ts`).
+
+### Files changed by this sync
+
+- `docs/redesign/DOC-SYNC.md`: this section. No spec edit was needed.
+
+### Statements deliberately left
+
+| Statement | Reason |
+|---|---|
+| DL-98 amends Q-2-54 ("Immutable while used") | Already amended in `04:187-188`; the old text is kept as the unused-look rule. |
+
+### Grep check (2026-12-03)
+
+`grep -n "DL-98" docs/spec/*.md` shows only the DL-98 wording. Not run: a live app check.
+
+### Open owner questions
+
+None new.
