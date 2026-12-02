@@ -8,6 +8,8 @@ import { createTakes } from '../../domain/generate-takes';
 import { parseStyleBlock, styleBlockText } from '../../domain/style';
 import { kineError } from '../../errors';
 import type { SqliteDb } from '../../db/sqlite';
+import type { ProjectTx } from '../../project/hooks';
+import type { OpenProject } from '../../project/service';
 import { sheetPrompt } from '../../llm/templates/sheet';
 import { nextSheetVersion, sheetRelPath } from '../../storage/sheet-path';
 import { defineCommand, type HandlerCtx } from '../define';
@@ -80,6 +82,67 @@ function highestTakeVersion(sqlite: SqliteDb, cardId: string): number {
   return max;
 }
 
+/** A reference image attached to a sheet request; the first is the primary one (DL-98 revise). */
+export interface SheetReference {
+  relPath: string;
+  mime: string;
+}
+
+export interface SheetTakeInput {
+  lookId: string;
+  prompt?: string | undefined;
+  description?: string | undefined;
+  modelId?: string | undefined;
+  /** DL-98: the take this one revises. */
+  parentTakeId?: string | undefined;
+  /** DL-98: reference images, the primary first. */
+  references?: SheetReference[] | undefined;
+}
+
+/** Node-first creation of one sheet take inside the caller's transaction (shared by `sheet.generate` and `sheet.revise`). */
+export function createSheetTake(
+  ctx: Pick<HandlerCtx, 'engine' | 'now' | 'commandId' | 'client'>,
+  project: OpenProject,
+  tx: ProjectTx,
+  payload: SheetTakeInput,
+): { cardId: string; takeIds: string[] } {
+  const emitCtx = { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id };
+  const { lookId } = payload;
+  const look = loadLook(tx.sqlite, lookId, ctx.now);
+  if (look.locked_sheet_asset_id !== null) throw kineError('locked', lockedSheetMessage(lookUse(tx, lookId)), { at: ctx.now });
+  const card = tx.sqlite.prepare("SELECT id, take_count FROM card WHERE look_id = ? AND kind = 'sheet' AND deleted_at IS NULL").get(lookId) as
+    | { id: string; take_count: number }
+    | undefined;
+  if (card === undefined) throw kineError('invalid_request', `look ${lookId} has no sheet card`, { at: ctx.now });
+  const manifest = resolveSheetModel(ctx, tx.sqlite, payload.modelId);
+
+  const settings: Record<string, unknown> = {};
+  for (const p of manifest.params) if (p.default !== undefined) settings[p.key] = p.default;
+  settings['size'] = SHEET_SIZE;
+  const prompt = payload.prompt ?? defaultSheetPrompt(tx.sqlite, payload.description === undefined ? look : { ...look, description: payload.description });
+  const version = Math.max(nextSheetVersion(tx, lookId), highestTakeVersion(tx.sqlite, card.id) + 1);
+  const relPath = sheetRelPath({ kind: look.kind, subjectSlug: look.subject_slug, lookSlug: look.look_slug, version, ext: 'png' });
+  const { takeIds } = createTakes(tx, project, emitCtx, {
+    card,
+    n: 1,
+    kind: 'standard',
+    modelId: manifest.id,
+    provider: manifest.provider,
+    now: ctx.now,
+    ...(payload.parentTakeId !== undefined ? { parentTakeId: payload.parentTakeId } : {}),
+    requestFor: () => ({
+      prompt,
+      modelId: manifest.id,
+      provider: manifest.provider,
+      settings,
+      relPath,
+      assetRole: 'sheet',
+      ...(payload.references !== undefined && payload.references.length > 0 ? { references: payload.references } : {}),
+    }),
+  });
+  return { cardId: card.id, takeIds };
+}
+
 export const command = defineCommand({
   type: 'sheet.generate',
   payload: SheetGeneratePayloadSchema,
@@ -87,33 +150,6 @@ export const command = defineCommand({
   stream: 'project',
   handle(ctx, payload) {
     const project = openUnlockedProject(ctx);
-    return project.tx((tx) => {
-      const emitCtx = { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id };
-      const { lookId } = payload;
-      const look = loadLook(tx.sqlite, lookId, ctx.now);
-      if (look.locked_sheet_asset_id !== null) throw kineError('locked', lockedSheetMessage(lookUse(tx, lookId)), { at: ctx.now });
-      const card = tx.sqlite.prepare("SELECT id, take_count FROM card WHERE look_id = ? AND kind = 'sheet' AND deleted_at IS NULL").get(lookId) as
-        | { id: string; take_count: number }
-        | undefined;
-      if (card === undefined) throw kineError('invalid_request', `look ${lookId} has no sheet card`, { at: ctx.now });
-      const manifest = resolveSheetModel(ctx, tx.sqlite, payload.modelId);
-
-      const settings: Record<string, unknown> = {};
-      for (const p of manifest.params) if (p.default !== undefined) settings[p.key] = p.default;
-      settings['size'] = SHEET_SIZE;
-      const prompt = payload.prompt ?? defaultSheetPrompt(tx.sqlite, payload.description === undefined ? look : { ...look, description: payload.description });
-      const version = Math.max(nextSheetVersion(tx, lookId), highestTakeVersion(tx.sqlite, card.id) + 1);
-      const relPath = sheetRelPath({ kind: look.kind, subjectSlug: look.subject_slug, lookSlug: look.look_slug, version, ext: 'png' });
-      const { takeIds } = createTakes(tx, project, emitCtx, {
-        card,
-        n: 1,
-        kind: 'standard',
-        modelId: manifest.id,
-        provider: manifest.provider,
-        now: ctx.now,
-        requestFor: () => ({ prompt, modelId: manifest.id, provider: manifest.provider, settings, relPath, assetRole: 'sheet' }),
-      });
-      return { cardId: card.id, takeIds };
-    });
+    return project.tx((tx) => createSheetTake(ctx, project, tx, payload));
   },
 });

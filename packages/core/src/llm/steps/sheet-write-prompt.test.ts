@@ -59,6 +59,16 @@ describe('sheet.writePrompt step', () => {
     expect(SheetWritePromptOutputSchema.safeParse({ prompt: ' ' }).success).toBe(false);
   });
 
+  it('revise mode attaches the source take first and carries the instruction and issues', () => {
+    const input = { ...baseInput, mode: 'revise' as const, primary: { relPath: 'sheets/characters/ali/default/sheet_v01.png', mime: 'image/png' }, instruction: 'red jacket', issueIds: ['i1'] };
+    const ctx = step.buildContext(input, { projectRoot: dir }) as { user: string; attachments: { relPath: string }[] };
+    expect(ctx.attachments[0]!.relPath).toBe('sheets/characters/ali/default/sheet_v01.png');
+    expect(ctx.user).toContain('Mode: revise');
+    expect(ctx.user).toContain('Instruction: red jacket');
+    expect(ctx.user).toContain('Selected inspect issues: i1');
+    expect(step.instructions).toContain('keep identity, layout and outfit; change only the listed points');
+  });
+
   it('per-type wording; a location requests 16:9 from the manifest size param', () => {
     expect(sheetOutputSpec('character')).toContain('front without the head');
     expect(sheetOutputSpec('prop')).toContain('front, side, back, detail');

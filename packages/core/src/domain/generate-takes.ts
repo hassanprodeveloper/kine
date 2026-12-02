@@ -14,6 +14,8 @@ export interface CreateTakesInput {
   modelId: string;
   provider: string;
   now: number;
+  /** DL-98: the take this one revises (`parent_take_id`). */
+  parentTakeId?: string | null;
   /** The `request_json` object of take `number` (variant `variantIndex`). */
   requestFor(number: number, variantIndex: number): unknown;
 }
@@ -22,24 +24,24 @@ export function createTakes(
   tx: ProjectTx,
   project: Pick<OpenProject, 'events'>,
   emitCtx: EmitContext,
-  { card, n, kind, modelId, provider, now, requestFor }: CreateTakesInput,
+  { card, n, kind, modelId, provider, now, requestFor, parentTakeId = null }: CreateTakesInput,
 ): { takeIds: string[] } {
   const max = tx.sqlite.prepare('SELECT COALESCE(MAX(number), 0) AS m FROM take WHERE card_id = ?').get(card.id) as { m: number };
   const takeIds: string[] = [];
   const insertTake = tx.sqlite.prepare(
-    'INSERT INTO take (id, card_id, number, variant_index, kind, model_id, provider, request_json, status, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+    'INSERT INTO take (id, card_id, number, variant_index, kind, parent_take_id, model_id, provider, request_json, status, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
   );
   const insertAttempt = tx.sqlite.prepare("INSERT INTO attempt (id, take_id, number, trigger, state, created_at) VALUES (?,?,1,'user','waiting',?)");
   for (let i = 0; i < n; i++) {
     const number = max.m + 1 + i;
     const takeId = ulid(now);
     const attemptId = ulid(now);
-    insertTake.run(takeId, card.id, number, i, kind, modelId, provider, JSON.stringify(requestFor(number, i)), 'waiting', now);
+    insertTake.run(takeId, card.id, number, i, kind, parentTakeId, modelId, provider, JSON.stringify(requestFor(number, i)), 'waiting', now);
     insertAttempt.run(attemptId, takeId, now);
     takeIds.push(takeId);
     project.events.emit(
       [
-        { type: 'take.upserted', entityId: takeId, data: { card_id: card.id, number, variant_index: i, kind, parent_take_id: null, model_id: modelId, provider, status: 'waiting', output_asset_id: null, created_at: now, finished_at: null } },
+        { type: 'take.upserted', entityId: takeId, data: { card_id: card.id, number, variant_index: i, kind, parent_take_id: parentTakeId, model_id: modelId, provider, status: 'waiting', output_asset_id: null, created_at: now, finished_at: null } },
         { type: 'attempt.updated', entityId: attemptId, data: { take_id: takeId, number: 1, trigger: 'user', state: 'waiting', pause_reason: null, error: null, auto_retry_count: 0, next_retry_at: null, created_at: now, submitted_at: null, finished_at: null } },
       ],
       emitCtx,

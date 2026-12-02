@@ -9,12 +9,19 @@ import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
 import { resolveSheetModel } from './generate';
 
-const mimeOf = (relPath: string, mime: string | null): string => mime ?? (/\.jpe?g$/i.test(relPath) ? 'image/jpeg' : 'image/png');
+export const mimeOf = (relPath: string, mime: string | null): string => mime ?? (/\.jpe?g$/i.test(relPath) ? 'image/jpeg' : 'image/png');
 
 /** The step input of a variant: subject row, picked references and the subject's locked variants (auto-attached). */
 export function buildWritePromptInput(
   sqlite: SqliteDb,
-  p: { lookId: string; referenceAssetIds: string[]; skillIds: string[]; description?: string | undefined },
+  p: {
+    lookId: string;
+    referenceAssetIds: string[];
+    skillIds: string[];
+    description?: string | undefined;
+    /** DL-98 revise: the source take's image goes first as the primary reference. */
+    revise?: { primary: { relPath: string; mime: string }; instruction: string; issueIds?: string[] | undefined } | undefined;
+  },
   aspectOf: (kind: SubjectKind) => string | null,
   at: number,
 ): SheetWritePromptInput {
@@ -45,7 +52,26 @@ export function buildWritePromptInput(
     references,
     lockedVariants: locked.map((l) => ({ name: l.name, relPath: l.rel_path, mime: mimeOf(l.rel_path, l.mime) })),
     skillIds: p.skillIds,
+    ...(p.revise === undefined
+      ? {}
+      : {
+          mode: 'revise' as const,
+          primary: p.revise.primary,
+          instruction: p.revise.instruction,
+          ...(p.revise.issueIds !== undefined ? { issueIds: p.revise.issueIds } : {}),
+        }),
   };
+}
+
+/** The ready image of a take of this look's sheet card (the primary reference of a revision), else `invalid_request`. */
+export function sourceTakeImage(sqlite: SqliteDb, lookId: string, takeId: string, at: number): { relPath: string; mime: string } {
+  const row = sqlite
+    .prepare(
+      "SELECT a.rel_path, a.mime FROM take t JOIN card c ON c.id = t.card_id JOIN asset a ON a.id = t.output_asset_id WHERE t.id = ? AND c.look_id = ? AND c.kind = 'sheet' AND a.kind = 'image' AND a.state = 'ready'",
+    )
+    .get(takeId, lookId) as { rel_path: string; mime: string | null } | undefined;
+  if (row === undefined) throw kineError('invalid_request', `take ${takeId} is not a finished sheet of this look`, { at });
+  return { relPath: row.rel_path, mime: mimeOf(row.rel_path, row.mime) };
 }
 
 export const command = defineCommand({
@@ -57,7 +83,12 @@ export const command = defineCommand({
     const open = openUnlockedProject(ctx);
     if (!ctx.engine.has('llmRunner')) throw kineError('internal', 'the LLM runner is not available', { at: ctx.now });
     const manifest = resolveSheetModel(ctx, open.db.sqlite, payload.modelId);
-    const input = buildWritePromptInput(open.db.sqlite, payload, (kind) => sheetAspectRatio(kind, manifest), ctx.now);
+    let revise: Parameters<typeof buildWritePromptInput>[1]['revise'];
+    if (payload.mode === 'revise') {
+      if (payload.fromTakeId === undefined) throw kineError('invalid_request', 'revise needs the take to revise', { at: ctx.now });
+      revise = { primary: sourceTakeImage(open.db.sqlite, payload.lookId, payload.fromTakeId, ctx.now), instruction: payload.description ?? '' };
+    }
+    const input = buildWritePromptInput(open.db.sqlite, { ...payload, revise }, (kind) => sheetAspectRatio(kind, manifest), ctx.now);
     const result = await ctx.engine.get('llmRunner').runStep(
       { project: open, ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id },
       { stepId: SHEET_WRITE_PROMPT_STEP_ID, nodeId: input.nodeId, input },

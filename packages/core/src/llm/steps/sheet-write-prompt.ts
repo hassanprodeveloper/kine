@@ -9,7 +9,9 @@ export const SHEET_WRITE_PROMPT_STEP_ID = 'sheet.writePrompt';
 const INSTRUCTIONS = `You write the image-generation prompt for one reference sheet of a film production tool.
 
 Read the request the user sends and return one JSON object that matches the schema:
-- prompt: the full prompt text for the image model. It follows the output layout the user states, describes the subject from the name and the description, and keeps the look of the reference images and of the locked variants (attached images) the user lists. Use the listed skills as guidance. Describe an original fictional subject; never name a real person. Plain text only.`;
+- prompt: the full prompt text for the image model. It follows the output layout the user states, describes the subject from the name and the description, and keeps the look of the reference images and of the locked variants (attached images) the user lists. Use the listed skills as guidance. Describe an original fictional subject; never name a real person. Plain text only.
+
+When the request says "Mode: revise", the first attached image is the current sheet (the primary reference). Write a delta prompt: keep identity, layout and outfit; change only the listed points (the instruction and the listed issues). Name nothing else to change.`;
 
 /** `16:9` for a location when the model manifest has a `size` param (an exact width x height is allowed); else null. */
 export const sheetAspectRatio = (kind: SubjectKind, manifest: ModelManifest | undefined): string | null =>
@@ -23,7 +25,12 @@ export const step = defineStep<SheetWritePromptInput, SheetWritePromptOutput>({
   instructions: INSTRUCTIONS,
   requires: { vision: true },
   buildContext: (input) => {
+    const revise = input.mode === 'revise' && input.primary !== undefined;
     const lines = [
+      revise ? 'Mode: revise (keep identity, layout and outfit; change only the listed points)' : null,
+      revise ? `Primary reference (attached first): ${input.primary!.relPath}` : null,
+      revise && input.instruction !== undefined && input.instruction.trim() !== '' ? `Instruction: ${input.instruction.trim()}` : null,
+      revise && input.issueIds !== undefined && input.issueIds.length > 0 ? `Selected inspect issues: ${input.issueIds.join(', ')}` : null,
       `Subject: ${input.subjectName} (${input.kind})`,
       `Variant name: ${input.name}`,
       input.description.trim() === '' ? null : `Description: ${input.description.trim()}`,
@@ -36,6 +43,7 @@ export const step = defineStep<SheetWritePromptInput, SheetWritePromptOutput>({
     return {
       user: lines.filter((l): l is string => l !== null).join('\n'),
       attachments: [
+        ...(revise ? [{ relPath: input.primary!.relPath, mime: input.primary!.mime, purpose: 'primary reference: the sheet to revise' }] : []),
         ...input.lockedVariants.map((v) => ({ relPath: v.relPath, mime: v.mime, purpose: `locked variant ${v.name}` })),
         ...input.references.map((r) => ({ relPath: r.relPath, mime: r.mime, purpose: 'reference image' })),
       ],

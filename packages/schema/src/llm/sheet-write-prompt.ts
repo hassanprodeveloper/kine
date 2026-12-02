@@ -20,6 +20,11 @@ export const SheetWritePromptInputSchema = z.strictObject({
   /** The subject's locked variants, attached automatically (name + sheet path). */
   lockedVariants: z.array(z.strictObject({ name: z.string(), relPath: z.string(), mime: z.string() })),
   skillIds: z.array(z.string()),
+  /** DL-98 (3): `revise` writes a delta prompt from `primary` (the source take, attached first). Absent = a new sheet. */
+  mode: z.enum(["new", "revise", "extend"]).optional(),
+  primary: z.strictObject({ relPath: z.string(), mime: z.string() }).optional(),
+  instruction: z.string().optional(),
+  issueIds: z.array(z.string()).optional(),
 });
 export type SheetWritePromptInput = z.infer<typeof SheetWritePromptInputSchema>;
 

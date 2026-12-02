@@ -1,0 +1,54 @@
+// sheet.revise (S19-T03, DL-98 (3)): Claude writes a delta prompt from the source take (the primary reference) and the
+// instruction, then a new take is created on the same sheet card with `parent_take_id = fromTakeId`, through the
+// `sheet.generate` take path. The model must take reference images; nothing is overwritten.
+import { SheetRevisePayloadSchema, SheetReviseResultSchema, type ModelManifest } from '@kine/schema';
+import { KineErrorException, kineError } from '../../errors';
+import { sheetAspectRatio, SHEET_WRITE_PROMPT_STEP_ID } from '../../llm/steps/sheet-write-prompt';
+import { defineCommand } from '../define';
+import { openUnlockedProject } from '../script/paste';
+import { createSheetTake, resolveSheetModel } from './generate';
+import { buildWritePromptInput, sourceTakeImage } from './write-prompt';
+
+const takesReferences = (m: ModelManifest): boolean => m.modality === 'image' && m.capabilities.refs.images > 0;
+
+export const command = defineCommand({
+  type: 'sheet.revise',
+  payload: SheetRevisePayloadSchema,
+  result: SheetReviseResultSchema,
+  stream: 'project',
+  async handle(ctx, payload) {
+    const open = openUnlockedProject(ctx);
+    if (payload.mode !== 'revise') throw kineError('invalid_request', 'extend is not available yet', { at: ctx.now });
+    if (!ctx.engine.has('llmRunner')) throw kineError('internal', 'the LLM runner is not available', { at: ctx.now });
+    const sqlite = open.db.sqlite;
+    const primary = sourceTakeImage(sqlite, payload.lookId, payload.fromTakeId, ctx.now);
+
+    // Default model: the source take's own when it takes references, else the project default.
+    let manifest: ModelManifest;
+    if (payload.modelId !== undefined) manifest = resolveSheetModel(ctx, sqlite, payload.modelId);
+    else {
+      const src = (sqlite.prepare('SELECT model_id FROM take WHERE id = ?').get(payload.fromTakeId) as { model_id: string | null }).model_id;
+      const own = src === null ? undefined : ctx.engine.get('catalog').get(src);
+      manifest = own !== undefined && own.modality === 'image' && takesReferences(own) ? own : resolveSheetModel(ctx, sqlite, undefined);
+    }
+    if (!takesReferences(manifest)) throw kineError('invalid_request', `${manifest.displayName} cannot use a reference image`, { at: ctx.now });
+
+    const input = buildWritePromptInput(
+      sqlite,
+      { lookId: payload.lookId, referenceAssetIds: [], skillIds: [], revise: { primary, instruction: payload.instruction, issueIds: payload.issueIds } },
+      (kind) => sheetAspectRatio(kind, manifest),
+      ctx.now,
+    );
+    const result = await ctx.engine.get('llmRunner').runStep(
+      { project: open, ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id },
+      { stepId: SHEET_WRITE_PROMPT_STEP_ID, nodeId: input.nodeId, input },
+    );
+    if (!result.ok) throw new KineErrorException(result.error);
+    const prompt = (result.output as { prompt: string }).prompt;
+
+    const { takeIds } = open.tx((tx) =>
+      createSheetTake(ctx, open, tx, { lookId: payload.lookId, prompt, modelId: manifest.id, parentTakeId: payload.fromTakeId, references: [primary] }),
+    );
+    return { takeId: takeIds[0]! };
+  },
+});
