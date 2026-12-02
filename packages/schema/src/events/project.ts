@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { FilmBriefSchema } from "../film-brief";
 import { defineEventSchemas } from "./map";
 
 /** 03 §2: name, settings, style, paused_reason. */
@@ -6,6 +7,7 @@ export const ProjectUpdatedSchema = z.strictObject({
   name: z.string().optional(),
   settings: z.record(z.string(), z.unknown()).optional(),
   style: z.record(z.string(), z.unknown()).optional(),
+  brief: FilmBriefSchema.optional(),
   paused_reason: z.string().nullable().optional(),
 });
 
