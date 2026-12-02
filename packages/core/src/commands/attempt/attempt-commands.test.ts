@@ -153,14 +153,18 @@ describe('attempt.retry', () => {
     for (const s of ['lost', 'cancelled']) expect((await b.call('attempt.retry', { attemptId: b.seed(s).attemptId, asIs: true })).ok).toBe(true);
   });
 
-  it('rejects `changes` (3.20), a missing asIs, unknown ids and a superseded attempt', async () => {
+  it('with `changes` makes a revised take (S20-T05); rejects a missing asIs, unknown ids and a superseded attempt', async () => {
     const b = await boot();
-    const { attemptId } = b.seed('failed');
+    const { attemptId, takeId } = b.seed('failed');
     const code = async (p: unknown) => {
       const r = await b.call('attempt.retry', p);
       return r.ok ? 'ok' : r.error.code;
     };
-    expect(await code({ attemptId, changes: { prompt: 'x' } })).toBe('invalid_request');
+    expect(await code({ attemptId, changes: { prompt: 'x' } })).toBe('ok');
+    const revised = b.rows("SELECT t.number, t.parent_take_id, t.request_json, t.status FROM take t WHERE t.parent_take_id IS NOT NULL");
+    expect(revised).toHaveLength(1);
+    expect(revised[0]).toMatchObject({ number: 2, parent_take_id: takeId, status: 'waiting' });
+    expect(JSON.parse(revised[0]!['request_json'] as string).prompt).toBe('x');
     expect(await code({ attemptId })).toBe('invalid_request');
     expect(await code({ attemptId: ulid(), asIs: true })).toBe('invalid_request');
     expect(await code({ attemptId, asIs: true })).toBe('ok');

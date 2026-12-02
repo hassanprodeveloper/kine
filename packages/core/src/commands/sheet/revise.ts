@@ -2,10 +2,11 @@
 // instruction, then a new take is created on the same sheet card with `parent_take_id = fromTakeId`, through the
 // `sheet.generate` take path. The model must take reference images; nothing is overwritten.
 import { SheetRevisePayloadSchema, SheetReviseResultSchema, type ModelManifest } from '@kine/schema';
+import type * as z from 'zod';
 import { KineErrorException, kineError } from '../../errors';
 import { sheetAspectRatio, SHEET_WRITE_PROMPT_STEP_ID } from '../../llm/steps/sheet-write-prompt';
 import { extendInstruction } from '../../film/presets';
-import { defineCommand } from '../define';
+import { defineCommand, type HandlerCtx } from '../define';
 import { openUnlockedProject } from '../script/paste';
 import { createSheetTake, resolveSheetModel } from './generate';
 import { buildWritePromptInput, sourceTakeImage } from './write-prompt';
@@ -17,7 +18,12 @@ export const command = defineCommand({
   payload: SheetRevisePayloadSchema,
   result: SheetReviseResultSchema,
   stream: 'project',
-  async handle(ctx, payload) {
+  handle: (ctx, payload) => reviseSheet(ctx, payload),
+});
+
+/** The sheet revise path; `take.revise` calls it for sheet cards (S20-T05). */
+export async function reviseSheet(ctx: HandlerCtx, payload: z.output<typeof SheetRevisePayloadSchema>): Promise<{ takeId: string }> {
+  {
     const open = openUnlockedProject(ctx);
     const extend = payload.mode === 'extend';
     if (!ctx.engine.has('llmRunner')) throw kineError('internal', 'the LLM runner is not available', { at: ctx.now });
@@ -52,5 +58,5 @@ export const command = defineCommand({
       createSheetTake(ctx, open, tx, { lookId: payload.lookId, prompt, modelId: manifest.id, parentTakeId: payload.fromTakeId, references: [primary], ...(extend ? { companion: true } : {}) }),
     );
     return { takeId: takeIds[0]! };
-  },
-});
+  }
+}
