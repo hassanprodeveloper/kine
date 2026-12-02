@@ -303,7 +303,7 @@ Every step starts a **fresh session** (`--session-id`); only the invalid-output 
 | Object | Fields | Missing rule |
 |---|---|---|
 | scene | `number, slugline, summary, characters[], location, estDurationSec, dialogue[{speaker, text, parenthetical}]` | unknown → `null`; `missing: string[]` lists null fields, computed by Kine in code (DL-27) |
-| subject | `kind, name, role, ageRange, look, personality, voiceDescription, firstSceneNumber` | same; instruction: "never invent; null if not in script" |
+| subject | `kind, name, role, ageRange, look, personality, voiceDescription, firstSceneNumber` | same plus `inferred: string[]`; instruction (DL-86): characters' fields are stated or inferred from the script, never invented names, scenes or locations; locations and props fill `look` only, other fields null |
 
 Example — `scene.splitShots` (`--json-schema`):
 

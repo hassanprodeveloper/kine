@@ -409,3 +409,25 @@ None.
 ### Open owner questions
 
 None new.
+
+## S12 Character sheets tab, Generate with AI, filled details (S12-T01..S12-T08)
+
+Commits read: S12-T01..T08 (`66173e7` and earlier); inputs `tasks/S12.md`, README DL-84 to DL-87. README, 02 and 03 already carried the DL rows.
+
+### Files changed by this sync
+
+- `docs/spec/13-ui.md`: Elements card and sheet-card text now say the sheets tab and per-variant Remove (was "Looks", "non-default look").
+- `docs/spec/08-llm-backends.md`: subject extraction row now says inferred fields (DL-86), not "null if not in script".
+- `docs/redesign/DOC-SYNC.md`: this section.
+
+### Statements deliberately left
+
+`docs/plans/slice-*.md` and `PLAN.md` rows: historical plans (default look, `LookList`); not canonical.
+
+### Grep check (2026-12-02)
+
+`grep -n "Looks tab\|non-default\|null if not in script" docs/spec/*.md` was run after the edits. Code match was not re-checked line by line; not run: a live provider call.
+
+### Open owner questions
+
+None new.
