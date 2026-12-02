@@ -683,3 +683,24 @@ Commits read: `0b5b7a4` (T10), `106afe8` (T11). `docs/spec/03-api-contract.md:10
 Left: PL-72 (ffmpeg test never run) stays an owner action in PLAN. Not run: a live app check.
 
 Open owner questions: None new.
+
+## S21 Scoped lessons (S21-T01..S21-T08)
+
+Commits read: `git log` S21-T01..T08 (migration `0010`, `lessons/lessons-for.ts`, `promote.ts`, `regress.ts`, `llm/steps/lesson-propose.ts`, `queries/lessons.ts`, `take-detail.ts`); inputs `tasks/S21.md`, README DL-100.
+
+### Files changed
+- `docs/spec/03-api-contract.md`: `take.detail` lists `lessonsUsed {id, text, scope}` (matches `queries/take-detail.ts`); the DL-100 commands and `lessons.list` were already listed.
+- `docs/spec/PLAN.md`: 9.17 marked replaced by DL-100.
+- `docs/redesign/DOC-SYNC.md`: this section.
+
+### Statements replaced
+"Approved lessons appended to film.md" (08 §8 Lessons rows, 02 `lesson` note, PLAN 9.17): now "nothing is appended to film.md"; the DL-100 "Cards" column keeps the old text as superseded.
+
+### Statements deliberately left
+DL-100 limits (5 lessons, about 150 words) match `LESSON_MAX_COUNT` and `LESSON_MAX_WORDS` in `lessons-for.ts`; no edit.
+
+### Grep check
+`grep -rniE "appended to film\.md|film\.md only|9\.17" docs/spec docs/PRD.md AGENTS.md` shows only DL-100's superseded "Cards" text, the "nothing is appended" row and PLAN 9.17. Not run: a live app check.
+
+### Open owner questions
+None new.
