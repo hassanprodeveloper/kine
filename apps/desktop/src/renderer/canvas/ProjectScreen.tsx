@@ -1,5 +1,5 @@
 // Project screen (Q-1-37, 13 §3): the root canvas of the open project, laid out as reference/canvas-app-view.html:
-// title bar with the project tab and Share, the 240 px Outline aside, the canvas, the right slot (inspector or the
+// title bar with the project tab, the 240 px Outline aside, the canvas, the right slot (inspector or the
 // 420 px scene panel), the status bar. Outline and inspector content come later (PLAN S4); their frames are drawn here.
 import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import type { KineClient } from '@kine/schema/client';
@@ -159,12 +159,6 @@ export default function ProjectScreen() {
           // One project is open at a time (Q-1-89): the Home tab and the project tab's close both leave the project.
           onSelect: (id) => id === 'home' && goHome(),
           onClose: goHome,
-          // Share has no specified behavior (U26): drawn, does nothing.
-          right: (
-            <button type="button" className="k-btn k-btn--secondary k-btn--sm">
-              Share
-            </button>
-          ),
         }}
         banners={banners}
         left={projectId === null ? undefined : <OutlineAside tree />}

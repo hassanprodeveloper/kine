@@ -116,16 +116,15 @@ export function clearOnSuccess<A, R>(send: (a: A) => Promise<R>, onOk: () => voi
 }
 
 /**
- * canvas-app-view.html toolbar, in order (DL-72: no Select or Hand); Fit fits the view. "Add node" and
- * Redo render as drawn and do nothing (U23: no engine undo, nodes are not added by hand). The glyphs of
- * Add node and Fit have no SCREEN-MAP key (Q16): no glyph. Redo draws the refresh glyph, as the reference does.
+ * canvas-app-view.html toolbar, in order (DL-72: no Select or Hand); Fit fits the view. Redo renders
+ * as drawn and does nothing (U23: no engine undo; DL-77: no Add node). The glyph of
+ * Fit has no SCREEN-MAP key (Q16): no glyph. Redo draws the refresh glyph, as the reference does.
  * DL-74: Tidy up sits between Fit and Redo, with no glyph (Q16) and a ⇧T tooltip.
  */
 export const TOOLBAR_ITEMS: readonly CanvasToolbarItem[] = [
-  { id: 'add-node', label: 'Add node', icon: null },
-  'sep',
   { id: 'fit', label: 'Fit to screen', icon: null, keys: shortcutCaps('fit') },
   { id: 'tidy', label: 'Tidy up', icon: null, keys: shortcutCaps('tidy') },
+  'sep',
   { id: 'redo', label: 'Redo', icon: 'refresh' },
 ];
 

@@ -48,7 +48,6 @@ test('C2 N and ⌘K are not bound; the toolbar tooltips show only label and key'
   await page.keyboard.press('Control+k');
   const tips = await tb(page).locator('[role=tooltip]').evaluateAll((els) => els.map((e) => ({ text: (e.firstChild as Text).textContent, keys: [...e.querySelectorAll('.k-kbd')].map((k) => k.textContent) })));
   expect(tips).toEqual([
-    { text: 'Add node', keys: [] },
     { text: 'Fit to screen', keys: expect.arrayContaining(['1']) },
     { text: 'Tidy up', keys: ['⇧', 'T'] },
     { text: 'Redo', keys: [] },

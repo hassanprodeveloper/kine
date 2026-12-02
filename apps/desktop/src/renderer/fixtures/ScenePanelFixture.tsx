@@ -34,11 +34,6 @@ function SceneScreen({ data, approved: startApproved, confirming: startConfirmin
         activeId: active,
         onSelect: setActive,
         onClose: () => undefined,
-        right: (
-          <button type="button" className="k-btn k-btn--secondary k-btn--sm">
-            Share
-          </button>
-        ),
       }}
       status={SCENE_STATUS}
     >

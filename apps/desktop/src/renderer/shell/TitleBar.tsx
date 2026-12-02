@@ -1,5 +1,5 @@
 // Title bar (app-shell.md, TitleTab.md; markup from reference/home-a-history.html and canvas-app-view.html).
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { KeyboardEvent } from 'react';
 import mark from '../assets/brand/kine-icon.svg';
 import { Icon, type IconKey } from './icons';
 
@@ -17,8 +17,6 @@ export interface TitleBarProps {
   activeId: string;
   onSelect(id: string): void;
   onClose(id: string): void;
-  /** Right end of the bar (canvas-app-view.html: Share). */
-  right?: ReactNode;
 }
 
 const TAB_ICON: Record<TabSpec['kind'], IconKey> = { home: 'home', project: 'film', providers: 'key', skills: 'skills' };
@@ -53,7 +51,7 @@ export function PlainTitleBar() {
   );
 }
 
-export function TitleBar({ cellWidth, tabs, activeId, onSelect, onClose, right }: TitleBarProps) {
+export function TitleBar({ cellWidth, tabs, activeId, onSelect, onClose }: TitleBarProps) {
   return (
     <div
       data-drag-region=""
@@ -108,7 +106,6 @@ export function TitleBar({ cellWidth, tabs, activeId, onSelect, onClose, right }
           );
         })}
       </div>
-      {right !== undefined ? <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px' }}>{right}</div> : null}
     </div>
   );
 }

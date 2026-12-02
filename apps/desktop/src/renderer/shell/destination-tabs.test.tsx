@@ -27,3 +27,9 @@ describe('first tab labels the destination (G6, rule 7)', () => {
     expect(s.getState().ui.screen).toBe('home');
   });
 });
+
+describe('title bar (DL-77)', () => {
+  it('has no Share button', () => {
+    expect(bar('home', 'Home')).not.toContain('Share');
+  });
+});
