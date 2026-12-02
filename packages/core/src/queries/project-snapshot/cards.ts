@@ -3,7 +3,7 @@ import { waitingOn, type ChainShot } from '../../domain/chain';
 import type { SnapshotContributor } from '../project-snapshot';
 
 /**
- * Sheet cards (Q-2-42): `kind = 'sheet'`, not deleted, of subjects that are not soft-deleted. Then the shot cards of every
+ * Sheet cards (Q-2-42): `kind` `sheet` or `sheet_companion` (DL-98 (3)), not deleted, of subjects that are not soft-deleted. Then the shot cards of every
  * scene (S2-T04d, W22): cards with a `shot_id`, not deleted; by scene, then card id.
  */
 export const contributor: SnapshotContributor = {
@@ -12,7 +12,7 @@ export const contributor: SnapshotContributor = {
     const sheet = db.sqlite
       .prepare(
         `SELECT c.* FROM card c JOIN look l ON l.id = c.look_id JOIN subject s ON s.id = l.subject_id
-         WHERE c.kind = 'sheet' AND c.deleted_at IS NULL AND s.deleted_at IS NULL ORDER BY c.rowid`,
+         WHERE c.kind IN ('sheet', 'sheet_companion') AND c.deleted_at IS NULL AND s.deleted_at IS NULL ORDER BY c.rowid`,
       )
       .all();
     const shot = db.sqlite

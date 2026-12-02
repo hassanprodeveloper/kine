@@ -34,6 +34,7 @@ export const command = defineCommand({
     }
     if (!takesReferences(manifest)) throw kineError('invalid_request', `${manifest.displayName} cannot use a reference image`, { at: ctx.now });
 
+    // The step's mode stays `revise` for `extend` too: the source sheet is the primary reference and `extendInstruction` carries the extend wording.
     const input = buildWritePromptInput(
       sqlite,
       { lookId: payload.lookId, referenceAssetIds: [], skillIds: [], revise: { primary, instruction: extend ? extendInstruction(payload.instruction) : payload.instruction, issueIds: payload.issueIds } },

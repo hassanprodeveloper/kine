@@ -24,7 +24,7 @@ export const ShotSnapshotSchema = z.strictObject({
 export const CardSnapshotSchema = z.strictObject({
   id: z.string(),
   node_id: z.string(),
-  kind: z.enum(["sheet", "keyframe_start", "keyframe_end", "shot_video"]),
+  kind: z.enum(["sheet", "sheet_companion", "keyframe_start", "keyframe_end", "shot_video"]),
   look_id: z.string().nullable(),
   shot_id: z.string().nullable(),
   selected_take_id: z.string().nullable(),

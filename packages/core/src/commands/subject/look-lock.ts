@@ -18,6 +18,7 @@ interface TakeRow {
   asset: string | null;
   deleted: number | null;
   cardId: string;
+  cardKind: string;
   cardLookId: string | null;
 }
 
@@ -47,12 +48,13 @@ export const command = defineCommand({
       }
       const row = tx.sqlite
         .prepare(
-          `SELECT t.status AS status, t.output_asset_id AS asset, t.deleted_at AS deleted, c.id AS cardId, c.look_id AS cardLookId
+          `SELECT t.status AS status, t.output_asset_id AS asset, t.deleted_at AS deleted, c.id AS cardId, c.kind AS cardKind, c.look_id AS cardLookId
            FROM take t JOIN card c ON c.id = t.card_id WHERE t.id = ?`,
         )
         .get(payload.takeId) as TakeRow | undefined;
       const take: LockTake | undefined =
         row === undefined ? undefined : { status: row.status, outputAssetId: row.asset, cardLookId: row.cardLookId, deleted: row.deleted !== null };
+      if (row !== undefined && row.cardKind !== 'sheet') throw kineError('invalid_request', 'Only a main sheet version can be used for the look', { at: ctx.now });
       const replacing = look.locked !== null;
       // A replace checks the take like a first lock, then needs `confirm` (DL-98 (4)); the shots using the look are listed.
       check(canLock({ id: lookId, locked: false }, take));

@@ -156,6 +156,20 @@ describe('look.lock', () => {
     expect(r.starts).toEqual([]);
   });
 
+  it('a companion version cannot be locked as the look sheet', async () => {
+    const r = await boot();
+    const c = await createSubject(r, 'character', 'Ali');
+    const sql = r.open.db.sqlite;
+    const comp = ulid();
+    sql.prepare("INSERT INTO card (id,node_id,kind,look_id,take_count) VALUES (?,?,'sheet_companion',?,0)").run(comp, c.nodeId, c.lookId);
+    const t = addTake(r, c);
+    sql.prepare('UPDATE take SET card_id = ? WHERE id = ?').run(comp, t.takeId);
+    const res = await r.call('look.lock', { action: 'lock', lookId: c.lookId, takeId: t.takeId });
+    expect(code(res)).toBe('invalid_request');
+    expect(message(res)).toBe('Only a main sheet version can be used for the look');
+    expect(rows(r, 'SELECT locked_at FROM look WHERE id = ?', c.lookId)[0]!['locked_at']).toBeNull();
+  });
+
   it('locking an already locked look is `locked`', async () => {
     const r = await boot();
     const c = await createSubject(r, 'character', 'Ali');

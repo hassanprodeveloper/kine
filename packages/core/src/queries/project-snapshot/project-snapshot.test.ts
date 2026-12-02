@@ -70,6 +70,18 @@ describe('slice-2 snapshot contributors', () => {
     expect(read(attempts)).toEqual([expect.objectContaining({ id: 'at', take_id: 'tk', state: 'ready' })]);
   });
 
+  it('keeps companion cards, their takes and attempts after reopen (DL-98 (3))', () => {
+    const a = createSubjectWithDefaultLook(tx(), ctx, { kind: 'character', name: 'Ali', fields: userFields({}) });
+    sqlite.exec(`INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at) VALUES ('ax','image','sheet','sheets/characters/ali/default/sheet_extend_v01.png','ready','generated',1);
+      INSERT INTO card (id,node_id,kind,look_id,take_count) VALUES ('cc','${a.nodeId}','sheet_companion','${a.lookId}',1);
+      INSERT INTO take (id,card_id,number,kind,request_json,status,output_asset_id,created_at) VALUES ('tx','cc',1,'standard','{}','ready','ax',1);
+      INSERT INTO attempt (id,take_id,number,trigger,state,created_at) VALUES ('ax1','tx',1,'user','ready',1);`);
+    const read = (c: { key: string; read(d: ProjectDb): unknown }) => snapshotSectionSchemas[c.key]!.parse(c.read(db)) as Record<string, unknown>[];
+    expect(read(cards).map((c) => c['id'])).toContain('cc');
+    expect(read(takes)).toEqual([expect.objectContaining({ id: 'tx', card_id: 'cc', status: 'ready' })]);
+    expect(read(attempts)).toEqual([expect.objectContaining({ id: 'ax1', take_id: 'tx' })]);
+  });
+
   it('shots: a row with malformed settings JSON fails schema validation instead of a raw SyntaxError', () => {
     sqlite.exec(`INSERT INTO scene (id,order_key,folder_name) VALUES ('sc','a0','S001_x');
       INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,settings_json,spec_json) VALUES ('sh','sc','a0','SH01',5,'{not json','{}');`);

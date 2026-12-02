@@ -11,7 +11,7 @@ export const contributor: SnapshotContributor = {
     const sheet = db.sqlite
       .prepare(
         `SELECT t.* FROM take t JOIN card c ON c.id = t.card_id JOIN look l ON l.id = c.look_id JOIN subject s ON s.id = l.subject_id
-         WHERE c.kind = 'sheet' AND c.deleted_at IS NULL AND s.deleted_at IS NULL AND t.deleted_at IS NULL ORDER BY t.created_at, t.rowid`,
+         WHERE c.kind IN ('sheet', 'sheet_companion') AND c.deleted_at IS NULL AND s.deleted_at IS NULL AND t.deleted_at IS NULL ORDER BY t.created_at, t.rowid`,
       )
       .all();
     const shot = db.sqlite
