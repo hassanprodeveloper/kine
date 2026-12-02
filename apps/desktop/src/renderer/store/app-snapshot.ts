@@ -11,6 +11,8 @@ export function screenFor(settings: AppSnapshot['settings'], setupSkipped = fals
 
 export async function loadAppSnapshot(client: KineClient, store: StoreApi<KineState>): Promise<AppSnapshot> {
   const snap = await client.query('app.snapshot', {});
+  // DL-81: the stored usage reading; a failed read leaves the item without numbers.
+  const usage = await client.query('llm.usageLimits', {}).catch(() => null);
   const s = store.getState();
   store.setState({
     app: {
@@ -19,6 +21,7 @@ export async function loadAppSnapshot(client: KineClient, store: StoreApi<KineSt
       settings: snap.settings,
       providers: snap.providers,
       llm: snap.llm,
+      usage,
       connectivity: snap.connectivity,
     },
     streams: { ...s.streams, app: snap.lastSeq },

@@ -10,7 +10,7 @@ export function initialEntities(): KineState['entities'] {
 }
 
 export function initialApp(): AppSlice {
-  return { loaded: false, settings: null, providers: [], llm: null, connectivity: null, providerStates: {} };
+  return { loaded: false, settings: null, providers: [], llm: null, usage: null, connectivity: null, providerStates: {} };
 }
 
 /**
@@ -32,6 +32,8 @@ export function applyFrame(store: StoreApi<KineState>, frame: FrameLike): void {
     if (frame.stream === 'app') {
       if (ev.type === 'llm.status') {
         app = { ...(app ?? state.app), llm: ev.data as AppSlice['llm'] };
+      } else if (ev.type === 'llm.usageLimits') {
+        app = { ...(app ?? state.app), usage: ev.data as AppSlice['usage'] };
       } else if (ev.type === 'settings.updated') {
         // `changes` holds each changed key's whole new value (Q-1-95). Before the snapshot there is nothing to patch.
         const cur: AppSlice = app ?? state.app;

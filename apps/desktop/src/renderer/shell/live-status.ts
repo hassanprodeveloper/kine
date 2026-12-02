@@ -1,5 +1,5 @@
 // Status bar items from the app slice the store already holds (no new data flow).
-import type { ConnectivityChangedEvent } from '@kine/schema';
+import type { ConnectivityChangedEvent, LlmUsageLimits } from '@kine/schema';
 import { useCallback, useEffect, useState } from 'react';
 import { getKine } from '../kine';
 import { formatBytes } from '../onboarding/StorageStep';
@@ -18,13 +18,14 @@ export interface StatusProvider {
  * Claude Code health, then one item per provider from `provider.list`: the name alone when the key works,
  * "<name>: paused" when paused or rejected (its jobs are paused too, A-26); a provider with no key gets no item (DL-78, U41).
  */
-export function liveStatusItems(llm: AppSlice['llm'], providers: readonly StatusProvider[]): StatusItem[] {
+export function liveStatusItems(llm: AppSlice['llm'], providers: readonly StatusProvider[], usage: LlmUsageLimits | null = null): StatusItem[] {
   const items: StatusItem[] = [];
   if (llm !== null) {
     const ok = llm.installed && (llm.auth === 'signed_in' || llm.auth === 'not_required');
     // Say why it is not ready, so a warning dot is never unexplained (the dot alone was green while runs failed signed out).
     const why = !llm.installed ? 'not installed' : llm.auth === 'signed_out' ? 'signed out' : llm.auth === 'limited' ? 'limit reached' : llm.compatibility === 'outdated' ? 'update needed' : '';
-    items.push({ label: ok && llm.compatibility !== 'outdated' ? 'Claude Code' : `Claude Code: ${why || 'check needed'}`, tone: ok && llm.compatibility !== 'outdated' ? 'success' : 'warning' });
+    const ready = ok && llm.compatibility !== 'outdated';
+    items.push({ label: ready ? `Claude Code${usageSuffix(usage)}` : `Claude Code: ${why || 'check needed'}`, tone: ready ? 'success' : 'warning', usage: true });
   }
   for (const p of providers) {
     if (p.state === 'connected') items.push({ label: p.name, tone: 'success' });
@@ -32,6 +33,28 @@ export function liveStatusItems(llm: AppSlice['llm'], providers: readonly Status
   }
   return items;
 }
+
+/** Whole percent for display (DL-81). */
+export const usagePercent = (usedPercent: number): number => Math.round(usedPercent);
+
+/** " · 42% · 61% wk" for the windows a reading holds, "" before the first reading (DL-81, M3). */
+export function usageSuffix(usage: LlmUsageLimits | null): string {
+  if (usage === null) return '';
+  const session = usage.windows.find((w) => w.id === 'session');
+  const weekly = usage.windows.find((w) => w.id === 'weekly');
+  return `${session ? ` · ${usagePercent(session.usedPercent)}%` : ''}${weekly ? ` · ${usagePercent(weekly.usedPercent)}% wk` : ''}`;
+}
+
+/** "resets in 42m" (under an hour), "resets in 2h 14m" (under a day), "resets in 3d 4h"; a past time reads 0m. */
+export function resetsInLabel(resetsAt: number, now: number): string {
+  const mins = Math.max(0, Math.floor((resetsAt - now) / 60_000));
+  if (mins < 60) return `resets in ${mins}m`;
+  if (mins < 24 * 60) return `resets in ${Math.floor(mins / 60)}h ${mins % 60}m`;
+  return `resets in ${Math.floor(mins / (24 * 60))}d ${Math.floor((mins % (24 * 60)) / 60)}h`;
+}
+
+/** "Updated 3 min ago". */
+export const updatedAgoLabel = (observedAt: number, now: number): string => `Updated ${Math.max(0, Math.floor((now - observedAt) / 60_000))} min ago`;
 
 /** "412 GB free" (decimal GB, as the setup storage step counts). */
 export const freeSpaceLabel = (freeBytes: number): string => `${formatBytes(freeBytes)} free`;
@@ -50,6 +73,7 @@ export function statusRight(freeBytes: number | null, running: number | null): s
  */
 export function useStatusBar(): { items: StatusItem[]; right: string[] } {
   const llm = useKine((s) => s.app.llm);
+  const usage = useKine((s) => s.app.usage);
   const projectsRoot = useKine((s) => s.app.settings?.projectsRoot);
   const attempts = useKine((s) => s.entities['attempts']);
   const [providers, setProviders] = useState<StatusProvider[]>([]);
@@ -87,7 +111,7 @@ export function useStatusBar(): { items: StatusItem[]; right: string[] } {
     };
   }, [attempts]);
 
-  return { items: liveStatusItems(llm, providers), right: statusRight(freeBytes, running) };
+  return { items: liveStatusItems(llm, providers, usage), right: statusRight(freeBytes, running) };
 }
 
 /** The provider fields a banner reads. */

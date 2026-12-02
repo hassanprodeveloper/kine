@@ -1,7 +1,7 @@
 // Live-seeded fixtures (`?fixture=<name>&source=live`): the fixture data as a `project.snapshot` result, so the live
 // ProjectScreen renders it through the real store. Dev and test builds only (FixtureRoot is gated in App.tsx).
 // Ids are fixed ULIDs; times are fixed so every shot is the same.
-import type { CatalogModelsResult, ProjectSnapshot, QueryMap, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
+import type { CatalogModelsResult, LlmUsageLimits, ProjectSnapshot, QueryMap, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
 import { EMPTY_SHEETS, IDEA, POS, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
 import { HOME_A_HISTORY, HOME_A_MODELS, HOME_A_TOTAL, POSTER_SHADE } from '../home-a-data';
 import { SCENE_APPROVED, SCENE_REVIEW, type SceneAssetData, type SceneData } from '../scene-data';
@@ -14,6 +14,8 @@ export interface LiveSeed {
   freeBytes: number;
   /** The `tracker.activity` answer: generations running (1 on the canvas and scene screens, 2 on Home, Providers and Skills). */
   running: number;
+  /** The `llm.usageLimits` answer (DL-81): a Claude Code reading, 42 % of the 5-hour session and 61 % of the week. */
+  usage?: LlmUsageLimits;
   /** The `provider.list` answer: BytePlus connected and Kling without a key. */
   providers: QueryMap['provider.list']['result']['providers'];
   /** The `script.versions` answer. */
@@ -49,7 +51,15 @@ export interface LiveSeed {
 const T = 1_700_000_000_000;
 
 /** The status bar's seeded answers (S5-T09b): 412 GB free and one generation running, as the canvas and scene references draw them; BytePlus connected, Kling without a key. */
-const STATUS_BAR: Pick<LiveSeed, 'freeBytes' | 'running' | 'providers'> = {
+const STATUS_BAR: Pick<LiveSeed, 'freeBytes' | 'running' | 'providers' | 'usage'> = {
+  usage: {
+    backend: 'claude-cli',
+    observedAt: T,
+    windows: [
+      { id: 'session', usedPercent: 42, resetsAt: T + (2 * 60 + 14) * 60_000, status: 'allowed' },
+      { id: 'weekly', usedPercent: 61, resetsAt: T + (3 * 24 + 4) * 3_600_000, status: 'allowed' },
+    ],
+  },
   freeBytes: 412 * 10 ** 9,
   running: 1,
   providers: [

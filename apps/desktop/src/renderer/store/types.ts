@@ -1,4 +1,4 @@
-import type { AppSettings, AppSnapshot, Event, LlmStatusEvent, Stream } from '@kine/schema';
+import type { AppSettings, AppSnapshot, Event, LlmStatusEvent, LlmUsageLimits, Stream } from '@kine/schema';
 
 export type Screen = 'onboarding' | 'home' | 'project' | 'providers' | 'skills';
 
@@ -17,6 +17,8 @@ export interface AppSlice {
   settings: AppSettings | null;
   providers: AppSnapshot['providers'];
   llm: LlmStatusEvent | null;
+  /** DL-81: the latest Claude Code usage reading; null until the first one. */
+  usage: LlmUsageLimits | null;
   connectivity: null;
   providerStates: Record<string, { state: 'ok' | 'paused'; reason: string | null }>;
 }

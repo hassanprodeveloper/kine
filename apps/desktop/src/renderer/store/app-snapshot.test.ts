@@ -19,7 +19,7 @@ function fakeClient(snaps: AppSnapshot[]) {
   const client = {
     query: async (type: string) => {
       calls.push(['query', type]);
-      return snaps.shift();
+      return type === 'llm.usageLimits' ? null : snaps.shift();
     },
     command: async () => undefined,
     subscribe: (stream: string, after: number | null, f: (f: Frame) => void, r?: () => void) => {
@@ -97,9 +97,11 @@ describe('connectStore', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(f.calls).toEqual([
       ['query', 'app.snapshot'],
+      ['query', 'llm.usageLimits'],
       ['subscribe', 'app', 7],
       ['unsubscribe', 'app'],
       ['query', 'app.snapshot'],
+      ['query', 'llm.usageLimits'],
       ['subscribe', 'app', 20],
     ]);
     c.dispose();

@@ -23,6 +23,7 @@ export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): un
   // The status bar's three queries (S5-T09b); the free-space answer carries the whole result schema.
   if (type === 'storage.freeSpace') return { freeBytes: seed.freeBytes, totalBytes: seed.freeBytes * 2, writable: true };
   if (type === 'tracker.activity') return { running: seed.running };
+  if (type === 'llm.usageLimits') return seed.usage ?? null;
   if (type === 'provider.list') return { providers: seed.providers };
   if (type === 'skill.list') return seed.skills ?? [];
   if (type === 'skill.selection') return { names: seed.skillSelection ?? [] };

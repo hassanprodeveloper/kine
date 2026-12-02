@@ -29,7 +29,7 @@ function install(name: string): boolean {
   // The seed's `ui` partial (the open approve confirmation) is applied after `selection` and `rightPanel` and cannot overwrite them.
   // Claude Code is healthy in every reference status bar (S5-T09b); the stub has no `app.snapshot`, so the slice is seeded here.
   kineStore.setState((s) => ({
-    app: { ...s.app, llm: { backend: 'claude-cli', installed: true, auth: 'signed_in' } },
+    app: { ...s.app, llm: { backend: 'claude-cli', installed: true, auth: 'signed_in' }, usage: seed.usage ?? null },
     entities: { ...s.entities, ideas: seed.ideas ?? {} },
     ui: {
       ...s.ui,
