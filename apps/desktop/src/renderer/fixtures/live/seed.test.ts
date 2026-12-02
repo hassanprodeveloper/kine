@@ -17,7 +17,7 @@ import { answerQuery, createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
   it('covers the six seeded screens, the C6 retry seed and the Home seed', () => {
-    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'canvas-node-spec', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'home-a-empty', 'home-a-history', 'node-retry', 'scene-approve-confirm', 'scene-approved', 'scene-review']);
+    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'canvas-node-spec', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'scene-approve-confirm', 'scene-approved', 'scene-review']);
   });
 
   for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
@@ -574,5 +574,20 @@ describe('canvas-full-pipeline video models (S14-T04, DL-93)', () => {
     const model = (f: string) => seed.snapshot.shots.filter((s) => s.folder_name === f).map((s) => s.model_id);
     expect(model('SH04').filter((m) => m !== null)).toEqual(['hailuo-02']);
     expect(model('SH05').every((m) => m === null)).toBe(true);
+  });
+});
+
+describe('elements-tess seed (DL-98, S19-T06)', () => {
+  const seed = LIVE_SEEDS['elements-tess']!;
+  const tess = seed.snapshot.subjects.find((s) => s.name === 'Tess')!;
+  const look = seed.snapshot.looks.find((l) => l.subject_id === tess.id)!;
+
+  it('the look is locked on its first of two ready versions, and one shot uses it', () => {
+    const card = seed.snapshot.cards.find((c) => c.look_id === look.id)!;
+    const takes = seed.snapshot.takes.filter((t) => t.card_id === card.id);
+    expect(takes.map((t) => [t.number, t.status])).toEqual([[1, 'ready'], [2, 'ready']]);
+    expect(look.locked_sheet_asset_id).toBe(takes[0]!.output_asset_id);
+    for (const t of takes) expect(seed.media?.[t.output_asset_id!]?.kind).toBe('sheet');
+    expect(seed.snapshot.shotLooks.filter((l) => l.look_id === look.id)).toHaveLength(1);
   });
 });

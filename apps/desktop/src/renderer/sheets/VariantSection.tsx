@@ -13,6 +13,7 @@ import { Dialog } from './Dialog';
 import { GenerateSheetPanel } from './GenerateSheetPanel';
 import { IdentityBadge } from './IdentityBadge';
 import { LockDialog, REAL_PERSON_NOTICE, showRegisterToggle } from './LockDialog';
+import { ReplaceSheetDialog, SheetCompare, versionLabel, versionTitle, type SheetVersion } from './SheetCompare';
 import { SheetViewer } from './SheetViewer';
 import { UploadSheetPanel } from './UploadSheetPanel';
 import { readyTakes, registrationAvailable, selectLookView, sheetCardId, type TakeOption } from './select';
@@ -29,6 +30,67 @@ export function nextVariantName(names: readonly string[]): string {
     if (m !== null) top = Math.max(top, Number(m[1]));
   }
   return `Variant ${top + 1}`;
+}
+
+/** The `look.lock` payload that switches the look to a version (DL-98 (4)); `confirm` re-sends a refused replace. */
+export const useVersionPayload = (lookId: string, takeId: string, confirm?: boolean) => ({ action: 'lock' as const, lookId, takeId, ...(confirm === true ? { confirm: true } : {}) });
+
+/** The ready versions of a card (its takes with an image), oldest first. */
+export function versionsOf(takes: Record<string, unknown> | undefined, cardId: string): SheetVersion[] {
+  return readyTakes(takes, cardId).map((t) => {
+    const model = (takes?.[t.id] as { model_id?: string | null } | undefined)?.model_id;
+    return { id: t.id, number: t.number, assetId: t.assetId, model: model ?? '' };
+  });
+}
+
+/** The id of the look's companion sheet card (extend, DL-98 (3)), or ''. */
+export function companionCardId(cards: Record<string, unknown> | undefined, lookId: string): string {
+  for (const [id, c] of Object.entries(cards ?? {})) {
+    const card = c as { kind?: string; look_id?: string };
+    if (card.kind === 'sheet_companion' && card.look_id === lookId) return id;
+  }
+  return '';
+}
+
+/** Folder names of the shots that use a look (`shot_look` rows), in order. */
+export function shotsUsingLook(entities: Record<string, Record<string, unknown> | undefined>, lookId: string): string[] {
+  const names: string[] = [];
+  for (const row of Object.values(entities['shotLooks'] ?? {})) {
+    const r = row as { shot_id?: string; look_id?: string };
+    if (r.look_id !== lookId) continue;
+    const shot = entities['shots']?.[r.shot_id ?? ''] as { folder_name?: string } | undefined;
+    names.push(shot?.folder_name ?? r.shot_id ?? '');
+  }
+  return [...new Set(names)].sort();
+}
+
+export interface VersionStripProps {
+  label: string;
+  versions: SheetVersion[];
+  lockedAssetId: string;
+  src(assetId: string): string;
+  onPick(v: SheetVersion): void;
+}
+
+/** A strip of versions (`k-takes`/`k-take`, TakeStrip pattern): the locked one is marked; the title carries label and model. */
+export function VersionStrip(p: VersionStripProps) {
+  if (p.versions.length === 0) return null;
+  return (
+    <div className="k-takes" role="group" aria-label={p.label} data-testid="version-strip">
+      {p.versions.map((v) => {
+        const isLocked = v.assetId === p.lockedAssetId;
+        return (
+          <button key={v.id} type="button" className={isLocked ? 'k-take k-take--selected' : 'k-take'} aria-pressed={isLocked} title={versionTitle(v)} data-version={versionLabel(v.number)} onClick={() => p.onPick(v)}>
+            <span className="k-take__thumb" aria-hidden="true">
+              <img className={css['thumb']} src={p.src(v.assetId)} alt="" />
+            </span>
+            <span>{versionLabel(v.number)}</span>
+            <span>{isLocked ? 'Locked' : 'Version'}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 export type PreviewKind = 'empty' | 'generating' | 'failed' | 'image';
@@ -132,7 +194,11 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
     return { state: c.state, assetId: c.assetId, attemptId: c.attemptId, errorMessage: c.errorMessage };
   }));
   const access = useKine(registrationAvailable);
-  const [dialog, setDialog] = useState<'lock' | 'upload' | 'generate' | 'view' | 'remove' | null>(null);
+  const [dialog, setDialog] = useState<'lock' | 'upload' | 'generate' | 'view' | 'remove' | 'compare' | 'replace' | null>(null);
+  const [picked, setPicked] = useState<SheetVersion | null>(null);
+  const takes = useKine((st) => st.entities['takes']);
+  const cards = useKine((st) => st.entities['cards']);
+  const [affected, setAffected] = useState<string[]>([]);
   const [lockTakes, setLockTakes] = useState<TakeOption[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -142,6 +208,33 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
   const assetId = card.assetId !== '' ? card.assetId : v.lockedAssetId;
   const pk = previewKind(card.state, assetId);
   const src = assetId === '' ? '' : imageUrl(projectId, assetId);
+
+  const versions = versionsOf(takes, v.cardId);
+  const companion = versionsOf(takes, companionCardId(cards, lookId));
+  const lockedVersion = versions.find((x) => x.assetId === v.lockedAssetId) ?? companion.find((x) => x.assetId === v.lockedAssetId) ?? null;
+  const pick = (x: SheetVersion): void => {
+    setPicked(x);
+    setError(null);
+    setDialog('compare');
+  };
+  // "Use this version" / "Revert" (DL-98 (4)): a replace the engine refuses as locked lists the shots that use the look, then re-sends with `confirm`.
+  const useVersion = (x: SheetVersion, confirm: boolean): void => {
+    setBusy(true);
+    setError(null);
+    getKine()
+      .command('look.lock', useVersionPayload(lookId, x.id, confirm), stream)
+      .then(() => setDialog(null))
+      .catch((err: unknown) => {
+        const code = (err as { code?: string } | null)?.code;
+        if (!confirm && code === 'locked') {
+          const shots = shotsUsingLook(kineStore.getState().entities as Record<string, Record<string, unknown> | undefined>, lookId);
+          setAffected(shots);
+          if (shots.length === 0) useVersion(x, true);
+          else setDialog('replace');
+        } else setError(err instanceof Error ? err.message : String(err));
+      })
+      .finally(() => setBusy(false));
+  };
 
   const run = (work: () => Promise<unknown>): void => {
     setBusy(true);
@@ -179,6 +272,8 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
         onOpen={() => setDialog('view')}
         onRetry={() => run(() => sendCardCommand({ projectId, attemptId: card.attemptId }, v.cardId, 'retry'))}
       />
+      <VersionStrip label="Versions" versions={versions} lockedAssetId={v.lockedAssetId} src={(a) => imageUrl(projectId, a)} onPick={pick} />
+      <VersionStrip label="Companion sheet versions" versions={companion} lockedAssetId={v.lockedAssetId} src={(a) => imageUrl(projectId, a)} onPick={pick} />
       <div className={`nodrag ${css['actions']}`}>
         <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy || locked} onClick={() => setDialog('upload')}>
           <Icon name="upload" size={15} />
@@ -230,6 +325,19 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
       {dialog === 'generate' ? (
         <GenerateSheetPanel projectId={projectId} subjectId={subjectId} subjectName={subjectName} kind={kind} lookId={lookId} variantName={v.name} lockedNames={lockedNames} onClose={() => setDialog(null)} />
       ) : null}
+      {dialog === 'compare' && picked !== null ? (
+        <SheetCompare
+          title={`Compare ${versionLabel(picked.number)}`}
+          chosen={picked}
+          locked={lockedVersion}
+          src={(a) => imageUrl(projectId, a)}
+          busy={busy}
+          error={error}
+          onUse={() => useVersion(picked, false)}
+          onKeep={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog === 'replace' && picked !== null ? <ReplaceSheetDialog shots={affected} busy={busy} onCancel={() => setDialog(null)} onReplace={() => useVersion(picked, true)} /> : null}
       {dialog === 'view' ? <SheetViewer title={v.name} src={src} onClose={() => setDialog(null)} /> : null}
       {dialog === 'remove' ? (
         <Dialog title="Remove variant" onClose={() => setDialog(null)}>

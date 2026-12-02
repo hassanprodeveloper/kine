@@ -164,6 +164,15 @@ export function createStubPort(seed: LiveSeed): StubPort {
           reply({ kind: 'frame', stream: m.stream ?? 'app', fromSeq: seq, toSeq: seq, events: [{ seq, ts: 0, type: 'scene.upserted', entityId: sceneId, data: { approved_at: tickerNow() } }] });
           return;
         }
+        // `look.lock` replacing a locked look without `confirm` is refused as `locked` (look-lock.ts, DL-98 (4)); with it, acknowledged.
+        if (m.type === 'look.lock') {
+          const pl = m.payload as { action?: string; lookId?: string; confirm?: boolean } | undefined;
+          const look = seed.snapshot.looks.find((l) => l.id === pl?.lookId);
+          if (pl?.action === 'lock' && look?.locked_at != null && pl.confirm !== true) {
+            reply({ kind: 'result', id: m.id, ok: false, error: { code: 'locked', message: 'The look is locked. Confirm to replace its sheet.', retryable: false, at: 0 } });
+            return;
+          }
+        }
         if (m.type === 'look.delete') {
           deleteLook(m);
           return;

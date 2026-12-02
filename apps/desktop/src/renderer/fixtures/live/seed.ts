@@ -700,6 +700,36 @@ function sarahSeed(): LiveSeed {
 }
 
 /**
+ * The pipeline plus Tess, a character whose "Variant 1" is locked on its first version (v01) with a second ready version (v02),
+ * used by the first shot (DL-98, S19-T06): Use this version on v02 is refused as in use and lists that shot. Not a reference screen.
+ */
+function tessSeed(): LiveSeed {
+  const base = pipelineSeed();
+  const subjectId = ulid(88);
+  const lookId = ulid(87);
+  const elements = base.snapshot.nodes.find((n) => n.type === 'elements')!;
+  const [cardId, take1, take2, att1, att2, asset1, asset2] = [ulid(970), ulid(971), ulid(972), ulid(973), ulid(974), ulid(975), ulid(976)];
+  const shot = base.snapshot.shots[0]!;
+  const take = (id: string, number: number, asset: string): ProjectSnapshot['takes'][number] => ({
+    id, card_id: cardId, number, variant_index: 0, kind: 'standard', parent_take_id: null, model_id: 'seedream-4.0', provider: 'byteplus', status: 'ready', output_asset_id: asset, approved_at: null, created_at: T, finished_at: T,
+  });
+  const attempt = (id: string, takeId: string): ProjectSnapshot['attempts'][number] => ({ id, take_id: takeId, number: 1, trigger: 'user', state: 'ready', pause_reason: null, auto_retry_count: 0, next_retry_at: null, created_at: T, submitted_at: null, finished_at: T });
+  return {
+    ...base,
+    snapshot: {
+      ...base.snapshot,
+      subjects: [...base.snapshot.subjects, { id: subjectId, kind: 'character', name: 'Tess', slug: 'tess', fields: {}, node_id: elements.id }],
+      looks: [...base.snapshot.looks, { id: lookId, subject_id: subjectId, name: 'Variant 1', slug: 'variant-1', description: '', locked_sheet_asset_id: asset1, locked_at: T, voice_ref_asset_id: null, derived_from_look_id: null, panel_crops: null }],
+      cards: [...base.snapshot.cards, { id: cardId, node_id: elements.id, kind: 'sheet', look_id: lookId, shot_id: null, selected_take_id: take1, current_take_id: take2, take_count: 2 }],
+      takes: [...base.snapshot.takes, take(take1, 1, asset1), take(take2, 2, asset2)],
+      attempts: [...base.snapshot.attempts, attempt(att1, take1), attempt(att2, take2)],
+      shotLooks: [...base.snapshot.shotLooks, { id: `${shot.id}:${subjectId}`, shot_id: shot.id, subject_id: subjectId, look_id: lookId }],
+    },
+    media: { ...base.media, [asset1]: { kind: 'sheet', image: SCENE_REVIEW.characters[0]!.image }, [asset2]: { kind: 'sheet', image: SCENE_REVIEW.characters[1]!.image } },
+  };
+}
+
+/**
  * The pipeline plus Maya, a character whose look and personality the extraction inferred (DL-86, S12-T05): the Details tab shows
  * "Inferred from the script" under them; role is from the script and the rest are empty. Not a reference screen.
  */
@@ -729,6 +759,7 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'elements-daniel': danielSeed(),
   'elements-sarah': sarahSeed(),
   'elements-maya': mayaSeed(),
+  'elements-tess': tessSeed(),
   'home-a-history': homeHistorySeed(),
   'home-a-empty': homeEmptySeed(),
   // The catalog answers the Generate sheet dialog's model choice (DL-85, S12-T04).
