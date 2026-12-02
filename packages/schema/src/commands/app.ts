@@ -31,6 +31,9 @@ export const SettingsPatchSchema = z.strictObject({
     })
     .optional(),
   "dev.flags": z.record(z.string(), z.boolean()).optional(),
+  /** DL-82: collapsed state of the project screen's Outline aside and right slot. */
+  "ui.outlineCollapsed": z.boolean().optional(),
+  "ui.rightPanelCollapsed": z.boolean().optional(),
   /** Model ids switched off in Providers (PV2); the array replaces the stored one whole. */
   "models.disabled": z.array(z.string()).optional(),
 });

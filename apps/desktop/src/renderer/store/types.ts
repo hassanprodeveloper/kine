@@ -45,6 +45,9 @@ export interface KineState {
     /** The subject the Element panel shows (DL-71); set with an `element` selection, null otherwise. */
     elementSubjectId: string | null;
     approveSceneId: string | null;
+    /** DL-82: the Outline aside / right slot are collapsed; read from app settings on start, written by `setPanelCollapsed`. */
+    outlineCollapsed: boolean;
+    rightPanelCollapsed: boolean;
     /** The Edit with Claude draft of the open scene panel (R2, A-34); null = none. Cleared when a project opens or closes. */
     sceneEditDraft: { sceneId: string; text: string } | null;
     /** Skip for now (O3): the setup was skipped in this session; `screenFor` then keeps Home. Session-only, never stored (Q26). */

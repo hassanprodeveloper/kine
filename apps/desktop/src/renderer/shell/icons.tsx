@@ -2,7 +2,7 @@
 // DL-79 adds fit, tidy, minus, mappin, package. Any other reference glyph without a key stays Unspecified (Q16): no lookalike.
 import {
   AlertTriangle, ArrowUp, AudioLines, BookOpen, Check, ChevronDown, ChevronRight, Clock, Copy, Download, FileText, Film,
-  Folder, FolderPlus, Home, Image, Info, KeyRound, Link, Loader2, Lock, MapPin, Maximize, Mic, Minus, Package, Pause, Play, Plus, RefreshCw, Search, Settings,
+  Folder, FolderPlus, Home, Image, Info, KeyRound, Link, Loader2, Lock, MapPin, Maximize, Mic, Minus, Package, PanelLeft, PanelRight, Pause, Play, Plus, RefreshCw, Search, Settings,
   SlidersHorizontal, Sparkles, Star, Trash2, Upload, User, WifiOff, Workflow, X,
   type LucideIcon, type LucideProps,
 } from 'lucide-react';
@@ -13,7 +13,7 @@ export const ICONS = {
   alert: AlertTriangle, info: Info, star: Star, download: Download, upload: Upload, refresh: RefreshCw, trash: Trash2,
   settings: Settings, folder: Folder, folderplus: FolderPlus, sliders: SlidersHorizontal, mic: Mic, wave: AudioLines,
   arrowup: ArrowUp, lock: Lock, link: Link, copy: Copy, wifioff: WifiOff, script: FileText, user: User,
-  fit: Maximize, tidy: Workflow, minus: Minus, mappin: MapPin, package: Package,
+  fit: Maximize, tidy: Workflow, minus: Minus, mappin: MapPin, package: Package, panelleft: PanelLeft, panelright: PanelRight,
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconKey = keyof typeof ICONS;

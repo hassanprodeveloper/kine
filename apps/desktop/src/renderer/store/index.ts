@@ -12,7 +12,7 @@ export function createKineStore(): StoreApi<KineState> {
     entities: initialEntities(),
     streams: {},
     loaded: { scenes: [] },
-    ui: { screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, sceneEditDraft: null, setupSkipped: false },
+    ui: { screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, sceneEditDraft: null, outlineCollapsed: false, rightPanelCollapsed: false, setupSkipped: false },
     app: initialApp(),
     progress: {},
   }));
@@ -76,6 +76,11 @@ export function rightPanelFor(selection: Selection | null): RightPanel {
 /** Selects a node, scene or card on the project screen (null clears) and sets the right slot to match. */
 export function select(selection: Selection | null, store: StoreApi<KineState> = kineStore): void {
   store.setState((s) => ({ ui: { ...s.ui, selection, rightPanel: rightPanelFor(selection), elementSubjectId: selection?.kind === 'element' ? selection.id : null } }));
+}
+
+/** DL-82: collapses or shows the Outline aside (`outline`) or the right slot (`right`); the selection is untouched. */
+export function setPanelCollapsed(which: 'outline' | 'right', collapsed: boolean, store: StoreApi<KineState> = kineStore): void {
+  store.setState((s) => ({ ui: { ...s.ui, ...(which === 'outline' ? { outlineCollapsed: collapsed } : { rightPanelCollapsed: collapsed }) } }));
 }
 
 /** Opens (a scene id) or closes (null) the approve-scene confirmation (R3). */

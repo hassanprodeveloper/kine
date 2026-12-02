@@ -25,7 +25,12 @@ export async function loadAppSnapshot(client: KineClient, store: StoreApi<KineSt
       connectivity: snap.connectivity,
     },
     streams: { ...s.streams, app: snap.lastSeq },
-    ui: { ...s.ui, screen: screenFor(snap.settings, s.ui.setupSkipped) },
+    ui: {
+      ...s.ui,
+      screen: screenFor(snap.settings, s.ui.setupSkipped),
+      outlineCollapsed: snap.settings['ui.outlineCollapsed'],
+      rightPanelCollapsed: snap.settings['ui.rightPanelCollapsed'],
+    },
   });
   return snap;
 }

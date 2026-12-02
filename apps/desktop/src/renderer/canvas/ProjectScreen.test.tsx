@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { closeProject, createKineStore, openProject, rightPanelFor, select } from '../store';
+import { closeProject, createKineStore, setPanelCollapsed, openProject, rightPanelFor, select } from '../store';
 import CanvasAppView from '../fixtures/CanvasAppView';
-import { OutlineAside, ProjectLayout, RightSlot } from './ProjectScreen';
+import { OutlineAside, ProjectLayout, RightSlot, panelKey } from './ProjectScreen';
 
 // Project screen layout host (PLAN.final S2-T10; reference/canvas-app-view.html regions).
 describe('ProjectScreen layout', () => {
@@ -69,5 +69,35 @@ describe('ui.selection and ui.rightPanel', () => {
     select({ kind: 'node', id: 'n1' }, store);
     closeProject(store);
     expect(store.getState().ui).toMatchObject({ projectId: null, selection: null, rightPanel: null });
+  });
+});
+
+describe('DL-82 collapsible panels', () => {
+  it('a collapsed right slot is not rendered', () => {
+    expect(renderToStaticMarkup(<ProjectLayout panel="scene" rightCollapsed />)).not.toContain('k-detail');
+    expect(renderToStaticMarkup(<ProjectLayout panel="scene" />)).toContain('k-detail');
+  });
+
+  it('⌘B / Ctrl+B is the outline, ⌥⌘B / Ctrl+Alt+B the right panel', () => {
+    const k = { code: 'KeyB', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false };
+    expect(panelKey({ ...k, metaKey: true })).toBe('outline');
+    expect(panelKey({ ...k, ctrlKey: true })).toBe('outline');
+    expect(panelKey({ ...k, metaKey: true, altKey: true })).toBe('right');
+    expect(panelKey({ ...k, ctrlKey: true, altKey: true })).toBe('right');
+    expect(panelKey(k)).toBeNull();
+    expect(panelKey({ ...k, code: 'KeyC', metaKey: true })).toBeNull();
+  });
+
+  it('the flags change without touching the selection; selecting while collapsed keeps it collapsed', () => {
+    const store = createKineStore();
+    select({ kind: 'node', id: 'n1' }, store);
+    setPanelCollapsed('right', true, store);
+    select({ kind: 'node', id: 'n2' }, store);
+    expect(store.getState().ui.rightPanelCollapsed).toBe(true);
+    expect(store.getState().ui.selection).toEqual({ kind: 'node', id: 'n2' });
+    setPanelCollapsed('outline', true, store);
+    expect(store.getState().ui.outlineCollapsed).toBe(true);
+    setPanelCollapsed('right', false, store);
+    expect(store.getState().ui.rightPanelCollapsed).toBe(false);
   });
 });

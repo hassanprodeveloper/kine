@@ -17,6 +17,14 @@ export interface TitleBarProps {
   activeId: string;
   onSelect(id: string): void;
   onClose(id: string): void;
+  /** DL-82: the panel toggles at the ends of the tab strip; absent on screens without collapsible panels. */
+  panels?: {
+    outlineShown: boolean;
+    rightShown: boolean;
+    rightDisabled: boolean;
+    onToggleOutline(): void;
+    onToggleRight(): void;
+  };
 }
 
 const TAB_ICON: Record<TabSpec['kind'], IconKey> = { home: 'home', project: 'film', providers: 'key', skills: 'skills' };
@@ -51,7 +59,7 @@ export function PlainTitleBar() {
   );
 }
 
-export function TitleBar({ cellWidth, tabs, activeId, onSelect, onClose }: TitleBarProps) {
+export function TitleBar({ cellWidth, tabs, activeId, onSelect, onClose, panels }: TitleBarProps) {
   return (
     <div
       data-drag-region=""
@@ -73,6 +81,18 @@ export function TitleBar({ cellWidth, tabs, activeId, onSelect, onClose }: Title
           Kine
         </span>
       </div>
+      {panels ? (
+        <button
+          type="button"
+          className={panels.outlineShown ? 'k-iconbtn k-iconbtn--active' : 'k-iconbtn'}
+          style={{ alignSelf: 'center', margin: '0 var(--space-1)' }}
+          aria-label={panels.outlineShown ? 'Hide outline' : 'Show outline'}
+          aria-pressed={panels.outlineShown}
+          onClick={panels.onToggleOutline}
+        >
+          <Icon name="panelleft" size={16} />
+        </button>
+      ) : null}
       <div style={{ display: 'flex', flex: 1, minWidth: 0 }} role="tablist">
         {tabs.map((t) => {
           const active = t.id === activeId;
@@ -106,6 +126,19 @@ export function TitleBar({ cellWidth, tabs, activeId, onSelect, onClose }: Title
           );
         })}
       </div>
+      {panels ? (
+        <button
+          type="button"
+          className={panels.rightShown && !panels.rightDisabled ? 'k-iconbtn k-iconbtn--active' : 'k-iconbtn'}
+          style={{ alignSelf: 'center', margin: '0 var(--space-1)' }}
+          aria-label={panels.rightShown ? 'Hide panel' : 'Show panel'}
+          aria-pressed={panels.rightShown && !panels.rightDisabled}
+          disabled={panels.rightDisabled}
+          onClick={panels.onToggleRight}
+        >
+          <Icon name="panelright" size={16} />
+        </button>
+      ) : null}
     </div>
   );
 }

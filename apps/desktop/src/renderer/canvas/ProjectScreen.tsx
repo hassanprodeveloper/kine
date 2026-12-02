@@ -1,10 +1,10 @@
 // Project screen (Q-1-37, 13 §3): the root canvas of the open project, laid out as reference/canvas-app-view.html:
 // title bar with the project tab, the 240 px Outline aside, the canvas, the right slot (inspector or the
 // 420 px scene panel), the status bar. Outline and inspector content come later (PLAN S4); their frames are drawn here.
-import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { KineClient } from '@kine/schema/client';
 import { getKine } from '../kine';
-import { closeOverlay, closeProject, select, useKine, type RightPanel } from '../store';
+import { closeOverlay, closeProject, select, setPanelCollapsed, useKine, type RightPanel } from '../store';
 import { useProjectStream } from '../store/project-stream';
 import { AppShell } from '../shell/AppShell';
 import { Icon } from '../shell/icons';
@@ -83,13 +83,13 @@ export function RightSlot({ panel }: { panel: RightPanel }) {
 }
 
 /** The content row: the canvas area with the Canvas/List switch over it, then the right slot. */
-export function ProjectLayout({ panel, children }: { panel: RightPanel; children?: ReactNode }) {
+export function ProjectLayout({ panel, rightCollapsed = false, children }: { panel: RightPanel; rightCollapsed?: boolean; children?: ReactNode }) {
   return (
     <div style={{ height: '100%', display: 'flex' }}>
       <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
         {children}
       </div>
-      <RightSlot panel={panel} />
+      {rightCollapsed ? null : <RightSlot panel={panel} />}
     </div>
   );
 }
@@ -100,6 +100,14 @@ export function escapeTarget(overlayTakeId: string | null, panel: RightPanel, di
   return panel === 'element' && !dialogOpen ? 'element' : null;
 }
 
+/** DL-82: the panel a key press toggles (⌘B / Ctrl+B outline, ⌥⌘B / Ctrl+Alt+B right), null for any other key. */
+export function panelKey(e: Pick<KeyboardEvent, 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>): 'outline' | 'right' | null {
+  if (e.code !== 'KeyB' || e.shiftKey || !(e.metaKey || e.ctrlKey)) return null;
+  return e.altKey ? 'right' : 'outline';
+}
+
+const isTyping = (t: EventTarget | null): boolean => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+
 export default function ProjectScreen() {
   const projectId = useKine((s) => s.ui.projectId);
   const overlayTakeId = useKine((s) => s.ui.overlayTakeId);
@@ -107,7 +115,31 @@ export default function ProjectScreen() {
   const { error, retry } = useProjectStream(projectId);
   const [closeError, setCloseError] = useState<string | null>(null);
   const rightPanel = useKine((s) => s.ui.rightPanel);
+  const outlineCollapsed = useKine((s) => s.ui.outlineCollapsed);
+  const rightCollapsed = useKine((s) => s.ui.rightPanelCollapsed);
+  const hasSelection = useKine((s) => s.ui.selection !== null);
   const status = useStatusBar();
+
+  // DL-82: collapse or show a panel and store the flag in app settings (instant, M8).
+  const toggle = (which: 'outline' | 'right'): void => {
+    if (which === 'right' && !hasSelection) return;
+    const next = which === 'outline' ? !outlineCollapsed : !rightCollapsed;
+    setPanelCollapsed(which, next);
+    void getKine().command('settings.update', { patch: which === 'outline' ? { 'ui.outlineCollapsed': next } : { 'ui.rightPanelCollapsed': next } }).catch(() => undefined);
+  };
+  const toggleRef = useRef(toggle);
+  toggleRef.current = toggle;
+  useEffect(() => {
+    if (projectId === null) return;
+    const onKey = (e: KeyboardEvent): void => {
+      const which = panelKey(e);
+      if (which === null || e.defaultPrevented || isTyping(e.target)) return;
+      e.preventDefault();
+      toggleRef.current(which);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [projectId]);
   const banners = useAppBanners();
 
   // Esc closes the overlay first (13 §6), else the Element panel (DL-71). A dialog or field handling its own Esc is left alone.
@@ -159,9 +191,20 @@ export default function ProjectScreen() {
           // One project is open at a time (Q-1-89): the Home tab and the project tab's close both leave the project.
           onSelect: (id) => id === 'home' && goHome(),
           onClose: goHome,
+          ...(projectId === null
+            ? {}
+            : {
+                panels: {
+                  outlineShown: !outlineCollapsed,
+                  rightShown: !rightCollapsed,
+                  rightDisabled: !hasSelection,
+                  onToggleOutline: () => toggle('outline'),
+                  onToggleRight: () => toggle('right'),
+                },
+              }),
         }}
         banners={banners}
-        left={projectId === null ? undefined : <OutlineAside tree />}
+        left={projectId === null || outlineCollapsed ? undefined : <OutlineAside tree />}
         status={status}
       >
         {/* The content area is a column: an alert row when present, then the canvas and right slot filling the rest. */}
@@ -172,7 +215,7 @@ export default function ProjectScreen() {
             </div>
           ) : null}
           <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
-            {projectId === null ? body : <ProjectLayout panel={rightPanel}>{body}</ProjectLayout>}
+            {projectId === null ? body : <ProjectLayout panel={rightPanel} rightCollapsed={rightCollapsed}>{body}</ProjectLayout>}
           </div>
         </div>
       </AppShell>

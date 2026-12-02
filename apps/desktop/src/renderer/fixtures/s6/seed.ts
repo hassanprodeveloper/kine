@@ -70,6 +70,8 @@ const settings = (completed: boolean): AppSnapshot['settings'] => ({
   defaults: { imageModel: null, videoModel: null, aspect: null, resolution: null, duration: null, draft: false },
   'onboarding.completedAt': completed ? T : null,
   'dev.flags': {},
+  'ui.outlineCollapsed': false,
+  'ui.rightPanelCollapsed': false,
   'models.disabled': [],
   'skills.disabled': [],
   'skills.added': {},
