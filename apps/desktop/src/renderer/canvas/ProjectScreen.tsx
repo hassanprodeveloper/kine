@@ -1,6 +1,7 @@
 // Project screen (Q-1-37, 13 §3): the root canvas of the open project, laid out as reference/canvas-app-view.html:
 // title bar with the project tab, the 240 px Outline aside, the canvas, the right slot (inspector or the
 // 420 px scene panel), the status bar. Outline and inspector content come later (PLAN S4); their frames are drawn here.
+import styles from './ProjectLayout.module.css';
 import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { KineClient } from '@kine/schema/client';
 import { getKine } from '../kine';
@@ -57,6 +58,7 @@ export function OutlineAside({ tree = false }: { tree?: boolean }) {
   return (
     <aside
       aria-label="Outline"
+      className={styles.aside}
       style={{
         width: 240, flex: 'none', background: 'var(--surface-sidebar)', borderRight: '1px solid var(--border)', display: 'flex',
         flexDirection: 'column', padding: 12, gap: 10, boxSizing: 'border-box',
@@ -85,11 +87,15 @@ export function RightSlot({ panel }: { panel: RightPanel }) {
 /** The content row: the canvas area with the Canvas/List switch over it, then the right slot. */
 export function ProjectLayout({ panel, rightCollapsed = false, children }: { panel: RightPanel; rightCollapsed?: boolean; children?: ReactNode }) {
   return (
-    <div style={{ height: '100%', display: 'flex' }}>
+    <div className={styles.root}>
       <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
         {children}
       </div>
-      {rightCollapsed ? null : <RightSlot panel={panel} />}
+      {rightCollapsed || panel === null ? null : (
+        <div className={styles.right}>
+          <RightSlot panel={panel} />
+        </div>
+      )}
     </div>
   );
 }

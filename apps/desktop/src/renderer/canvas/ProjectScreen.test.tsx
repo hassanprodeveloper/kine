@@ -8,7 +8,7 @@ import { OutlineAside, ProjectLayout, RightSlot, panelKey } from './ProjectScree
 describe('ProjectScreen layout', () => {
   it('draws the 240 px Outline aside with the Outline/Assets switch and the Pipeline overline', () => {
     const html = renderToStaticMarkup(<OutlineAside />);
-    expect(html).toMatch(/^<aside aria-label="Outline" style="width:240px;/);
+    expect(html).toMatch(/^<aside aria-label="Outline" class="[^"]*" style="width:240px;/);
     expect(html).toContain('<div class="k-seg" role="group" style="display:flex">');
     expect(html).toContain('class="k-seg__item k-seg__item--on" aria-pressed="true" style="flex:1">Outline</button>');
     expect(html).toContain('class="k-seg__item" aria-pressed="false" style="flex:1">Assets</button>');
