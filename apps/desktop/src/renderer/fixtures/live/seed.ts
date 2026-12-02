@@ -437,6 +437,13 @@ const pipelineSeed = (selection?: Selection, focus?: Focus, ui?: LiveSeed['ui'])
   };
 };
 
+/** DL-91: the last scene (S06) carries a 120-character slugline, so the Scenes list's no-sideways-scroll rule is checked on a live seed. */
+const LONG_SLUGLINE = `EXT. ${'THE LONG HARBOUR PROMENADE AT THE VERY END OF THE LAST FERRY ROUTE '.repeat(2)}`.slice(0, 120);
+function longTitleSeed(base: LiveSeed): LiveSeed {
+  const scenes = base.snapshot.scenes.map((s, i, all) => (i === all.length - 1 ? { ...s, slugline: LONG_SLUGLINE } : s));
+  return { ...base, snapshot: { ...base.snapshot, scenes } };
+}
+
 /** The `canvas-full-pipeline` seed with the video catalog (Seedance and Kling usable, Hailuo not) and the waiting SH04 set to the unusable Hailuo (DL-93, A-93). */
 function videoModelSeed(base: LiveSeed): LiveSeed {
   const catalog = homeCatalog();
@@ -706,7 +713,7 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'canvas-node-spec': { ...nodeSpecSeed(), catalog: homeCatalog() },
   // The reference selects SH02 of S02 (a ready card, `selected: true` in canvas-data.ts): its card id as `shotRows` numbers it.
   // DL-93: the video model chip. Hailuo 02 has no usable key; SH04 (waiting) was set to it, SH05 (not generated) has no model.
-  'canvas-full-pipeline': videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })),
+  'canvas-full-pipeline': longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))),
   // The reference selects a shot in S02, so the inspector frame is open (its content comes in S4).
   'canvas-app-view': pipelineSeed({ kind: 'node', id: ulid(41) }),
   // The reference has the S05 panel open: a `scene` selection opens the right slot's scene panel (R1).

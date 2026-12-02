@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { ReactFlowProvider } from '@xyflow/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { SceneDetailResult } from '@kine/schema';
-import { countAllApproved, openScene, rowMeta, rowStatus, ScenesNodeView, sortedScenes, type SceneRowData, type ScenesNodeViewProps } from './ScenesNode';
+import { countApproved, openScene, rowMeta, rowStatus, ScenesNodeView, sortedScenes, type SceneRowData, type ScenesNodeViewProps } from './ScenesNode';
 import { SceneRow } from '../canvas/design/ScenesNodeView';
 import { nodeTypeForFile } from '../canvas/nodeTypes';
 import { kineStore } from '../store';
@@ -45,7 +45,7 @@ const base: ScenesNodeViewProps = {
   stateReason: null,
   approval: 'none',
   scenes: [],
-  allApprovedCount: 0,
+  approvedCount: 0,
   busy: false,
   error: null,
   onRow: () => undefined,
@@ -95,23 +95,18 @@ describe('ScenesNode helpers', () => {
     expect(rowMeta(null, scene(1, { est_duration_sec: 65 }))).toBe('1:05');
   });
 
-  it('counts the scenes whose shots are all approved', () => {
-    const scenes = [scene(1, { approved_at: 1 }), scene(2, { approved_at: 1 }), scene(3, { approved_at: 1 }), scene(4)];
-    const shots = {
-      a: { scene_id: scenes[0]!.id, status: 'approved' },
-      b: { scene_id: scenes[0]!.id, status: 'approved' },
-      c: { scene_id: scenes[1]!.id, status: 'approved' },
-      d: { scene_id: scenes[1]!.id, status: 'ready' },
-      e: { scene_id: scenes[3]!.id, status: 'approved' },
-    };
-    expect(countAllApproved(scenes, shots)).toBe(1);
-    expect(countAllApproved(scenes, undefined)).toBe(0);
+  it('countApproved counts scenes with approved_at set (DL-91)', () => {
+    expect(countApproved([scene(1), scene(2)])).toBe(0);
+    expect(countApproved([scene(1, { approved_at: 1 }), scene(2)])).toBe(1);
+    expect(countApproved([scene(1, { approved_at: 1 }), scene(2, { approved_at: 2 })])).toBe(2);
+    // One scene edited after approval loses `approved_at`, so it no longer counts.
+    expect(countApproved([scene(1, { approved_at: 1 }), scene(2, { approved_at: null })])).toBe(1);
   });
 });
 
 describe('ScenesNode view', () => {
   it('ready list: number, slugline, meta, status, port, and the footer summary and Add scene', () => {
-    const out = html({ scenes: [scene(1), scene(2, { shots_node_id: 'n1', approved_at: 1 })], allApprovedCount: 1 });
+    const out = html({ scenes: [scene(1), scene(2, { shots_node_id: 'n1', approved_at: 1 })], approvedCount: 1 });
     expect(out).toContain('INT. ROOM 1');
     expect(out).toContain('S01');
     expect(out).toContain('S02');
@@ -119,7 +114,7 @@ describe('ScenesNode view', () => {
     expect(out).toContain('Approved');
     expect(out.match(/class="k-srow"/g)).toHaveLength(2);
     expect(out.match(/class="k-port"/g)).toHaveLength(1);
-    expect(out).toContain('2 scenes · 1 of 2 all approved');
+    expect(out).toContain('2 scenes · 1 of 2 approved');
     expect(out).toContain('Add scene');
   });
 

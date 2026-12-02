@@ -4,7 +4,7 @@ import { ReactFlowProvider } from '@xyflow/react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
-import { countAllApproved, ScenesNodeView, sortedScenes } from '../../nodes/ScenesNode';
+import { countApproved, ScenesNodeView, sortedScenes } from '../../nodes/ScenesNode';
 import { parseSnapshot, seedFromSnapshot } from '../../store/project-stream';
 import { rightPanelFor } from '../../store';
 import { selectShotsSummary, shotsCardKey } from '../../nodes/ShotsNode';
@@ -110,7 +110,7 @@ describe('scene-review seed (S2-T11a)', () => {
     expect(Object.values(seed.media ?? {}).filter((m) => m.kind === 'sheet')).toHaveLength(5);
   });
 
-  it('the live Scenes footer string for the seed (the `count` mask\'s replacement, U31): S01 holds five approved shots, so one scene is all approved', () => {
+  it('the live Scenes footer string for the seed (the `count` mask\'s replacement, U31): S01, S03 and S04 are approved (DL-91)', () => {
     const seed = LIVE_SEEDS['scene-review']!;
     const entities = seedFromSnapshot(parseSnapshot(seed.snapshot));
     const scenes = sortedScenes(entities['scenes']);
@@ -122,7 +122,7 @@ describe('scene-review seed (S2-T11a)', () => {
         stateReason: null,
         approval: 'none',
         scenes,
-        allApprovedCount: countAllApproved(scenes, entities['shots']),
+        approvedCount: countApproved(scenes),
         busy: false,
         error: null,
         onRow: () => undefined,
@@ -130,7 +130,13 @@ describe('scene-review seed (S2-T11a)', () => {
         onRetry: () => undefined,
       })),
     );
-    expect(out).toContain('6 scenes · 1 of 6 all approved');
+    expect(out).toContain('6 scenes · 3 of 6 approved');
+  });
+
+  it('the canvas-full-pipeline seed ends with a 120-character slugline (DL-91 no-sideways-scroll)', () => {
+    const scenes = LIVE_SEEDS['canvas-full-pipeline']!.snapshot.scenes;
+    expect(scenes[scenes.length - 1]!.slugline).toHaveLength(120);
+    expect(scenes.slice(0, -1).every((s) => (s.slugline ?? '').length < 60)).toBe(true);
   });
 
   it('the other seeds open no scene panel', () => {

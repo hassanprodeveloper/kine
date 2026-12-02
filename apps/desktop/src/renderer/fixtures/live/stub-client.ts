@@ -155,6 +155,14 @@ export function createStubPort(seed: LiveSeed): StubPort {
           createLook(m);
           return;
         }
+        // `scene.approve` (DL-91): acknowledged, then a `scene.upserted` frame sets `approved_at`, as the engine's event does.
+        if (m.type === 'scene.approve') {
+          const sceneId = (m.payload as { sceneId?: string } | undefined)?.sceneId ?? '';
+          reply({ kind: 'result', id: m.id, ok: true, data: { id: sceneId, outcome: 'approved' } });
+          seq += 1;
+          reply({ kind: 'frame', stream: m.stream ?? 'app', fromSeq: seq, toSeq: seq, events: [{ seq, ts: 0, type: 'scene.upserted', entityId: sceneId, data: { approved_at: tickerNow() } }] });
+          return;
+        }
         if (m.type === 'look.delete') {
           deleteLook(m);
           return;

@@ -123,7 +123,7 @@ function VirtualRows({ nodeId, scenes, onRow, onGenerateVideos }: RowsProps) {
     getItemKey: (i) => scenes[i]?.id ?? i,
   });
   return (
-    <div ref={scroller} className="nodrag nowheel" data-testid="scenes-list" style={{ maxHeight: LIST_HEIGHT, overflow: 'auto' }} hidden={scenes.length === 0}>
+    <div ref={scroller} className="nodrag nowheel" data-testid="scenes-list" style={{ maxHeight: LIST_HEIGHT, overflowY: 'auto', overflowX: 'hidden' }} hidden={scenes.length === 0}>
       <div style={{ position: 'relative', width: '100%', height: virtual.getTotalSize() }}>
         {virtual.getVirtualItems().map((item) => (
           <div
@@ -151,8 +151,8 @@ export interface ScenesNodeViewProps {
   onSignIn?: () => void;
   approval: string | undefined;
   scenes: readonly SceneRowData[];
-  /** Scenes whose shots are all approved (the footer's "1 of 64 all approved"). */
-  allApprovedCount: number;
+  /** Scenes approved (the footer's "3 of 6 approved", DL-91). */
+  approvedCount: number;
   busy: boolean;
   error: string | null;
   /** React Flow selection: `k-node--selected`. */
@@ -187,7 +187,7 @@ export function ScenesNodeView(p: ScenesNodeViewProps) {
           {...view}
           badge={badge}
           rows={[]}
-          summary={`${n} ${n === 1 ? 'scene' : 'scenes'} · ${p.allApprovedCount} of ${n} all approved`}
+          summary={`${n} ${n === 1 ? 'scene' : 'scenes'} · ${p.approvedCount} of ${n} approved`}
           renderRows={() => <VirtualRows nodeId={p.nodeId} scenes={p.scenes} onRow={p.onRow} {...(p.onGenerateVideos !== undefined ? { onGenerateVideos: p.onGenerateVideos } : {})} />}
           onAddScene={p.onAdd}
         />
@@ -248,14 +248,9 @@ export function ScenesNodeView(p: ScenesNodeViewProps) {
   );
 }
 
-/** Scenes with at least one shot, every one approved (04 §6 `all_shots_approved`), for the footer count. */
-export function countAllApproved(scenes: readonly SceneRowData[], shots: Record<string, unknown> | undefined): number {
-  const bySceneId = new Map<string, boolean[]>();
-  for (const s of Object.values(shots ?? {}) as { scene_id?: string; status?: string }[]) {
-    if (s.scene_id === undefined) continue;
-    bySceneId.set(s.scene_id, [...(bySceneId.get(s.scene_id) ?? []), s.status === 'approved']);
-  }
-  return scenes.filter((s) => s.approved_at !== null && (bySceneId.get(s.id)?.length ?? 0) > 0 && bySceneId.get(s.id)!.every(Boolean)).length;
+/** Scenes the user approved (`approved_at` set), for the footer "<a> of <n> approved" (DL-91). */
+export function countApproved(scenes: readonly SceneRowData[]): number {
+  return scenes.filter((s) => s.approved_at !== null).length;
 }
 
 type ScenesFlowNode = Node<{ id: string }>;
@@ -276,9 +271,8 @@ export default function ScenesNode({ data, selected }: NodeProps<ScenesFlowNode>
   });
   const approval = useEntity<{ approval?: string }, string | undefined>('nodes', id, (n) => n?.approval);
   const entities = useKine((s) => s.entities['scenes']);
-  const shots = useKine((s) => s.entities['shots']);
   const scenes = useMemo(() => sortedScenes(entities), [entities]);
-  const allApprovedCount = useMemo(() => countAllApproved(scenes, shots), [scenes, shots]);
+  const approvedCount = useMemo(() => countApproved(scenes), [scenes]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const live = useRef(true);
@@ -308,7 +302,7 @@ export default function ScenesNode({ data, selected }: NodeProps<ScenesFlowNode>
       onSignIn={() => void run(async () => void (await command('llm.openLogin', {})))}
       approval={approval}
       scenes={scenes}
-      allApprovedCount={allApprovedCount}
+      approvedCount={approvedCount}
       busy={busy}
       error={error}
       selected={selected}
