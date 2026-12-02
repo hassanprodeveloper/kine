@@ -101,6 +101,7 @@ From `python3 -I scripts/token-report.py --since <slice start>`; baseline in `do
 | S9 Owner feedback (DL-76–80), 2026-12-02 | 6 (T01–T06) | 6.7 M (rows 4.7 M, close 2.0 M; 4.05 API-USD equivalent) | ~0.8 M | One close, PASS (240 behavior tests); T01 needed 2 attempts |
 | S10 Claude usage + collapsible panels (DL-81, DL-82), 2026-12-02 | 4 (T01–T03, close fix T04) | 9.6 M (rows 6.2 M, closes 3.5 M; 5.06 API-USD equivalent) | ~1.6 M | First close FAIL (S6 live fixture lacked the usage reading) → S10-T04 → PASS (243 behavior specs) |
 | S11 Running generations menu (DL-83), 2026-12-02 | 2 (T01–T02) | 3.5 M (rows 2.5 M, close 1.0 M; 2.12 API-USD equivalent) | ~1.2 M | One close, PASS (244 behavior specs); optional: studio video glyph, keyframe attempts, shot-row navigation test |
+| S12 Character sheets tab, generate flow, details, ports, tooltips (DL-84–87), 2026-12-02 | 8 (T01–T07, close fix T08) | 17.3 M (rows 11.7 M, closes 5.6 M; 8.71 API-USD equivalent) | ~2 M | First close FAIL (look description not sent to the prompt; stale W13 title) → S12-T08 → PASS (253 behavior specs) |
 | S4-T01 | done | kine-builder | kine-reviewer | 91d51de | 1 |
 | S4-T02 | done | kine-builder | kine-reviewer | 4c24479 | 2 |
 | S4-T03 | done | kine-builder | kine-reviewer | e5f63e9 | 1 |
