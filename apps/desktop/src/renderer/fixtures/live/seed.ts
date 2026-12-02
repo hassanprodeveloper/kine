@@ -437,6 +437,21 @@ const pipelineSeed = (selection?: Selection, focus?: Focus, ui?: LiveSeed['ui'])
   };
 };
 
+/** The `canvas-full-pipeline` seed with the video catalog (Seedance and Kling usable, Hailuo not) and the waiting SH04 set to the unusable Hailuo (DL-93, A-93). */
+function videoModelSeed(base: LiveSeed): LiveSeed {
+  const catalog = homeCatalog();
+  const hailuo = 'hailuo-02';
+  // The waiting SH04 (the card with no take), not the approved SH04 of the first scene.
+  const waiting = new Set(base.snapshot.cards.filter((c) => c.current_take_id === null).map((c) => c.shot_id));
+  const shots = base.snapshot.shots.map((s) => (s.folder_name === 'SH04' && waiting.has(s.id) ? { ...s, model_id: hailuo } : s));
+
+  return {
+    ...base,
+    snapshot: { ...base.snapshot, shots },
+    catalog: { ...catalog, availability: catalog.availability.map((a) => (a.modelId === hailuo ? { ...a, available: false } : a)) },
+  };
+}
+
 /**
  * The placeholder of every locked sheet the focused scene's panel shows (five: three characters, the location, one prop),
  * by the asset id its look uses, from the reference placeholders (scene-data.ts). PLAN §3 rule 8.
@@ -690,7 +705,8 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   // The catalog answers the Generate sheet dialog's model choice (DL-85, S12-T04).
   'canvas-node-spec': { ...nodeSpecSeed(), catalog: homeCatalog() },
   // The reference selects SH02 of S02 (a ready card, `selected: true` in canvas-data.ts): its card id as `shotRows` numbers it.
-  'canvas-full-pipeline': pipelineSeed({ kind: 'card', id: selectedShotCardId() }),
+  // DL-93: the video model chip. Hailuo 02 has no usable key; SH04 (waiting) was set to it, SH05 (not generated) has no model.
+  'canvas-full-pipeline': videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })),
   // The reference selects a shot in S02, so the inspector frame is open (its content comes in S4).
   'canvas-app-view': pipelineSeed({ kind: 'node', id: ulid(41) }),
   // The reference has the S05 panel open: a `scene` selection opens the right slot's scene panel (R1).

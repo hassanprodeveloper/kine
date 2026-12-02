@@ -11,6 +11,7 @@ import { subscribeTicker, tickerStore } from '../store/ticker';
 import { Button, type BadgeTone } from '../ui';
 import { VideoCard, type VideoCardProps } from '../canvas/design/VideoCard';
 import { chainWaitText, clockLabel, pausedText, qualityOf, videoStateOf, waitingText } from './badge';
+import { ShotModelRow } from './ShotModel';
 import { playerPool, type PlayerPool } from './player-pool';
 import styles from './GenerationCard.module.css';
 
@@ -50,6 +51,9 @@ export interface CardView {
   prevShot: string;
   /** W23, C11: folder name of the previous shot a chained card waits for (not approved yet) while it has no take, else ''. */
   waitingOn: string;
+  /** Id of the card's shot and its own `model_id` (DL-93); '' / null without a shot. */
+  shotKey: string;
+  shotModelId: string | null;
   /** Initials of the subjects whose looks the shot uses (`shot_look`, S4-T07), joined by `|`; '' when none. */
   avatars: string;
 }
@@ -171,6 +175,11 @@ export function selectCardView(s: KineState, cardId: string): CardView {
     waitingOn: takeId === '' && card?.['kind'] === 'shot_video' ? prevShotOf(s, card['shot_id'], true) : '',
     prevShot: state === 'waiting' ? prevShotOf(s, card?.['shot_id']) : '',
     avatars: avatarsOf(s, card?.['shot_id']),
+    shotKey: typeof card?.['shot_id'] === 'string' ? card['shot_id'] : '',
+    shotModelId: ((): string | null => {
+      const m = (s.entities['shots']?.[typeof card?.['shot_id'] === 'string' ? card['shot_id'] : ''] as Entity | undefined)?.['model_id'];
+      return typeof m === 'string' && m !== '' ? m : null;
+    })(),
   };
 }
 
@@ -359,6 +368,8 @@ export interface VideoCardCtx {
   confirming: boolean;
   busy: boolean;
   error: string | null;
+  /** The Generate error was `model_unavailable` (DL-93): the warning row replaces the plain error line. */
+  modelUnavailable: boolean;
   act(): void;
   generate(): void;
   resolve(action: 'resubmit' | 'abandon'): void;
@@ -445,7 +456,10 @@ export function videoCardProps(v: CardView, o: VideoCardCtx): VideoCardProps | n
           </div>
         </div>
       ) : null}
-      {o.error !== null ? (
+      {v.kind === 'shot_video' && !o.lod && v.shotKey !== '' && MODEL_CHIP_STATES.has(state) ? (
+        <ShotModelRow shotKey={v.shotKey} projectId={v.projectId} modelId={v.shotModelId} unavailable={o.modelUnavailable ? o.error : null} disabled={o.busy} />
+      ) : null}
+      {o.error !== null && !(o.modelUnavailable && MODEL_CHIP_STATES.has(state)) ? (
         <div className={`caption ${styles['error']}`} role="alert">
           {o.error}
         </div>
@@ -454,6 +468,9 @@ export function videoCardProps(v: CardView, o: VideoCardCtx): VideoCardProps | n
   );
   return p;
 }
+
+/** The video-card states where the shot's model still decides the next generation (A-93). */
+const MODEL_CHIP_STATES: ReadonlySet<string> = new Set(['empty', 'waiting', 'failed']);
 
 export interface HoverProxy {
   cardId: string;
@@ -518,6 +535,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const live = useRef(true);
   const hover = useRef<HoverProxy | null>(null);
   if (hover.current === null || hover.current.cardId !== cardId) hover.current = createHoverProxy(cardId, setPlaying);
@@ -553,9 +571,13 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
   const run = (work: () => Promise<unknown>): void => {
     setBusy(true);
     setError(null);
+    setErrorCode(null);
     work()
       .catch((err: unknown) => {
-        if (live.current) setError(err instanceof Error ? err.message : String(err));
+        if (live.current) {
+          setError(err instanceof Error ? err.message : String(err));
+          setErrorCode((err as { code?: unknown } | null)?.code === 'model_unavailable' ? 'model_unavailable' : null);
+        }
       })
       .finally(() => {
         if (live.current) setBusy(false);
@@ -595,6 +617,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
     confirming,
     busy,
     error,
+    modelUnavailable: errorCode === 'model_unavailable',
     act,
     generate,
     resolve,

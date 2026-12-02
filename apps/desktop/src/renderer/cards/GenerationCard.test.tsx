@@ -38,7 +38,7 @@ vi.mock('../kine', () => ({
 
 const view = (over: Partial<CardView> = {}): CardView => ({
   projectId: 'p1', kind: 'shot_video', lookId: '', takeId: 't1', state: '', attemptId: 'a1', pauseReason: '', errorMessage: '', submittedAt: null,
-  assetId: '', posterId: '', takeCount: 1, selected: false, approved: false, pct: null, takeKind: '', preparing: false, prevShot: '', waitingOn: '', avatars: '', ...over,
+  assetId: '', posterId: '', takeCount: 1, selected: false, approved: false, pct: null, takeKind: '', preparing: false, prevShot: '', waitingOn: '', avatars: '', shotKey: '', shotModelId: null, ...over,
 });
 
 beforeEach(() => {
@@ -259,7 +259,7 @@ const liveView = (events: unknown[], extra: unknown[] = []): CardView => {
 
 const noop = (): void => undefined;
 const ctxFor = (over: Partial<VideoCardCtx> = {}): VideoCardCtx => ({
-  canvasSelected: false, lod: false, playing: false, brokenPoster: null, confirming: false, busy: false, error: null,
+  canvasSelected: false, lod: false, playing: false, brokenPoster: null, confirming: false, busy: false, error: null, modelUnavailable: false,
   act: noop, generate: noop, resolve: noop, openConfirm: noop, cancelConfirm: noop, onPosterBroken: noop, ...over,
 });
 

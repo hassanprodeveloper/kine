@@ -548,3 +548,15 @@ describe('elements-maya seed (DL-86, S12-T05)', () => {
     expect([f['ageRange']!.value, f['voiceDescription']!.value]).toEqual([null, null]);
   });
 });
+
+describe('canvas-full-pipeline video models (S14-T04, DL-93)', () => {
+  const seed = LIVE_SEEDS['canvas-full-pipeline']!;
+  it('has usable Seedance and Kling, an unusable Hailuo, and the shots SH04 (Hailuo) and SH05 (no model)', () => {
+    const usable = seed.catalog!.availability.filter((a) => a.available && seed.catalog!.models.find((m) => m.id === a.modelId)?.modality === 'video').map((a) => a.modelId);
+    expect(usable).toEqual(['seedance-2.5', 'kling-3.0']);
+    expect(seed.catalog!.availability.find((a) => a.modelId === 'hailuo-02')!.available).toBe(false);
+    const model = (f: string) => seed.snapshot.shots.filter((s) => s.folder_name === f).map((s) => s.model_id);
+    expect(model('SH04').filter((m) => m !== null)).toEqual(['hailuo-02']);
+    expect(model('SH05').every((m) => m === null)).toBe(true);
+  });
+});
