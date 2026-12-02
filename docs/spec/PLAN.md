@@ -558,3 +558,6 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-70 | S19 close follow-up: update A-104 to the 2026-12-03 ruling (ticked issue text folded into the revise instruction, no `issueIds` until S20). |
 | PL-71 | S19 close follow-up: add a `VariantSection`-level test that a companion version opens Compare without "Use this version". |
 | PL-72 | S20 close finding (**owner action**): `packages/core/src/media/sample-frames.test.ts` skips when ffmpeg is not on PATH, and no machine that ran it had ffmpeg, so the S20 frame-sampler acceptance has never run. Run it once with ffmpeg installed, or make the test fail instead of skip in CI. |
+| PL-73 | S20 close finding A (**high; predates S20**): the Home studio sends its commands and queries on the `app` stream, so a real engine refuses them, including the new studio Report issue. Only the fixture stub accepts them. Route them to `project:<studio library id>`, or give core an app-stream studio handler, and add a test against the real engine dispatch, not the fixture stub. |
+| PL-74 | S20 close follow-up: amend A-109 to say issue edits are sent as `take.revise {issueEdits}` (S20-T10). |
+| PL-75 | S20 close follow-up: `DL99-studio-report.fixture.spec.ts` should assert the payload `takeId` equals `STUDIO_REPORT_TAKE_ID`. |
