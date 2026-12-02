@@ -213,3 +213,11 @@ From `python3 -I scripts/token-report.py --since <slice start>`; baseline in `do
 | S13-T02 | done | kine-builder | kine-reviewer | 54de2a3 | 1 |
 | S13-T03 | done | kine-builder | kine-reviewer | 2aa77c1 | 3 |
 | S13-T04 | done | kine-builder | kine-reviewer | dd323d0 | 1 |
+| S14-T01 | pending | | | | |
+| S14-T02 | pending | | | | |
+| S14-T03 | pending | | | | |
+| S14-T04 | pending | | | | |
+| S14-T05 | pending | | | | |
+| S14-T06 | pending | | | | |
+| S14-T07 | pending | | | | |
+| S14-T08 | pending | | | | |
