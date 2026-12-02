@@ -25,6 +25,9 @@ test('DL102 the default selects list only usable models and a change sends setti
   const updates = sent.filter((c) => c.type === 'settings.update').map((c) => c.payload);
   expect(updates).toContainEqual({ patch: { defaults: { videoModel: 'v1' } } });
   expect(updates).toContainEqual({ patch: { defaults: { imageModel: 'i1' } } });
+  await video.selectOption('');
+  const after = await page.evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands);
+  expect(after.filter((c) => c.type === 'settings.update').map((c) => c.payload)).toContainEqual({ patch: { defaults: { videoModel: null } } });
 });
 
 test('DL102 the Generate sheet dialog opens on the default image model', async ({ page }) => {

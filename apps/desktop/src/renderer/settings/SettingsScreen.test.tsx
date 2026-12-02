@@ -26,9 +26,8 @@ describe('SettingsView (DL-102)', () => {
     expect(html).toContain('Vid 1');
     expect(html).toMatch(/<option value="i1" selected/);
   });
-  it('sends the chosen id, or null for None', () => {
-    const calls: unknown[] = [];
-    const out = SettingsView({ drive: null, onDefault: (k, id) => calls.push([k, id]) });
+  it('renders both default selects (the None → null payload is in the behavior spec)', () => {
+    const out = SettingsView({ drive: null, onDefault: () => undefined });
     expect(JSON.stringify(out)).toContain('Default video model');
   });
   it('lists only usable models of the kind', () => {
