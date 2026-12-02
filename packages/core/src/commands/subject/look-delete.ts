@@ -22,7 +22,7 @@ export const command = defineCommand({
       const used = lookUse(tx, lookId);
       if (used.shots > 0) throw kineError('locked', `Used by ${used.shots} ${used.shots === 1 ? 'shot' : 'shots'}`, { at: ctx.now });
       if (used.scenes > 0) throw kineError('locked', `Used by ${used.scenes} approved ${used.scenes === 1 ? 'scene' : 'scenes'}`, { at: ctx.now });
-      const cards = tx.sqlite.prepare("SELECT id FROM card WHERE look_id = ? AND kind = 'sheet' AND deleted_at IS NULL").all(lookId) as { id: string }[];
+      const cards = tx.sqlite.prepare("SELECT id FROM card WHERE look_id = ? AND kind IN ('sheet', 'sheet_companion') AND deleted_at IS NULL").all(lookId) as { id: string }[];
       tx.sqlite.prepare('DELETE FROM identity WHERE look_id = ?').run(lookId);
       // Unapproved scenes may still point at the look; the link stays, the frozen look goes (scenes only freeze it on approval, A-6).
       tx.sqlite.prepare('UPDATE scene_subject SET look_id = NULL WHERE look_id = ?').run(lookId);

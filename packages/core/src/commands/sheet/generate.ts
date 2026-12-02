@@ -127,6 +127,10 @@ export function createSheetTake(
       const id = ulid();
       tx.sqlite.prepare("INSERT INTO card (id, node_id, kind, look_id) VALUES (?, ?, 'sheet_companion', ?)").run(id, main.node_id, lookId);
       extra = { id, node_id: main.node_id, take_count: 0 };
+      project.events.emit(
+        [{ type: 'card.upserted', entityId: id, data: { node_id: main.node_id, kind: 'sheet_companion', look_id: lookId, shot_id: null, selected_take_id: null, current_take_id: null, take_count: 0 } }],
+        emitCtx,
+      );
     }
     card = extra;
   }

@@ -75,7 +75,7 @@ async function boot() {
     .prepare("INSERT INTO take (id, card_id, number, variant_index, kind, model_id, provider, request_json, status, output_asset_id, created_at) VALUES ('01JZZZZZZZZZZZZZZZZZZZZZZ1',?,1,0,'standard','seedream-5.5','byteplus',?, 'ready','a1',1)")
     .run(subj.cardId, JSON.stringify({ relPath: 'sheets/characters/ali/variant-1/sheet_v01.png' }));
   sql.prepare("UPDATE card SET current_take_id = '01JZZZZZZZZZZZZZZZZZZZZZZ1', take_count = 1 WHERE id = ?").run(subj.cardId);
-  return { call: (t: string, p: unknown) => call(t, p, stream), sql, backend, catalog, lookId: subj.lookId, cardId: subj.cardId };
+  return { call: (t: string, p: unknown) => call(t, p, stream), sent, subjectId: (subj as unknown as { subjectId: string }).subjectId, sql, backend, catalog, lookId: subj.lookId, cardId: subj.cardId };
 }
 
 describe('sheet.revise', () => {
@@ -140,5 +140,20 @@ describe('sheet.revise', () => {
     expect(JSON.parse(takes[0]!.request_json).references).toEqual([{ relPath: 'sheets/characters/ali/variant-1/sheet_v01.png', mime: 'image/png' }]);
     expect(r.sql.prepare('SELECT * FROM card WHERE id = ?').get(r.cardId)).toEqual(before);
     expect(r.sql.prepare('SELECT COUNT(*) AS n FROM take WHERE card_id = ?').get(r.cardId)).toEqual({ n: 1 });
+  });
+
+  it('extend emits the full card.upserted for the new companion card, and deleting the look soft-deletes it and says so', async () => {
+    const r = await boot();
+    await r.call('sheet.revise', { lookId: r.lookId, fromTakeId: T1, instruction: 'poses', mode: 'extend' });
+    const comp = r.sql.prepare("SELECT id, node_id FROM card WHERE kind = 'sheet_companion'").get() as { id: string; node_id: string };
+    const ev = (id: string) => r.sql.prepare("SELECT payload_json FROM event WHERE type = 'card.upserted' AND entity_id = ? ORDER BY seq").all(id) as { payload_json: string }[];
+    expect(JSON.parse(ev(comp.id)[0]!.payload_json)).toMatchObject({ node_id: comp.node_id, kind: 'sheet_companion', look_id: r.lookId, shot_id: null, take_count: 0 });
+    const other = (await r.call('look.create', { subjectId: r.subjectId, name: 'Second' })) as Extract<Result, { ok: true }>;
+    expect(other.ok).toBe(true);
+    const had = ev(comp.id).length;
+    const del = await r.call('look.delete', { lookId: r.lookId });
+    expect(del.ok).toBe(true);
+    expect(r.sql.prepare('SELECT deleted_at FROM card WHERE id = ?').get(comp.id)).not.toEqual({ deleted_at: null });
+    expect(ev(comp.id).length).toBeGreaterThan(had);
   });
 });
