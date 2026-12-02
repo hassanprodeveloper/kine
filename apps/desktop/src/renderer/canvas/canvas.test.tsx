@@ -149,15 +149,15 @@ describe('leaveProject', () => {
 
 describe('canvas toolbar (S2-T19)', () => {
   it('lists the reference tools in order and draws no glyph for the keyless ones (Q16)', () => {
-    expect(TOOLBAR_ITEMS.map((t) => (t === 'sep' ? 'sep' : t.label))).toEqual(['Select', 'Hand', 'Add node', 'sep', 'Fit to screen', 'Redo']);
+    expect(TOOLBAR_ITEMS.map((t) => (t === 'sep' ? 'sep' : t.label))).toEqual(['Add node', 'sep', 'Fit to screen', 'Redo']);
     const tool = (label: string) => TOOLBAR_ITEMS.find((t) => t !== 'sep' && t.label === label);
-    for (const label of ['Select', 'Hand', 'Add node', 'Fit to screen']) expect(tool(label)).toMatchObject({ icon: null });
+    for (const label of ['Add node', 'Fit to screen']) expect(tool(label)).toMatchObject({ icon: null });
     expect(tool('Redo')).toMatchObject({ icon: 'refresh' });
   });
 
-  it('Select and Hand are the modes; Add node and Redo are not (they stay inert, U23)', () => {
-    const modes = TOOLBAR_ITEMS.filter((t) => t !== 'sep' && t.mode === true).map((t) => (t as { id: string }).id);
-    expect(modes).toEqual(['select', 'hand']);
+  it('has no Select or Hand (DL-72); Add node and Redo stay inert (U23)', () => {
+    const ids = TOOLBAR_ITEMS.filter((t) => t !== 'sep').map((t) => (t as { id: string }).id);
+    expect(ids).toEqual(['add-node', 'fit', 'redo']);
   });
 });
 

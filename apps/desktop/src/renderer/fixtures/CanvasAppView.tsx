@@ -44,7 +44,6 @@ export default function CanvasAppView() {
   const [outline, setOutline] = useState<string | null>(OUTLINE_SELECTED);
   const [panTo, setPanTo] = useState<string | null>(null);
   const [node, setNode] = useState<NodeId | null>(null);
-  const [tool, setTool] = useState('select');
   const [zoom, setZoom] = useState(1);
   const [view, setView] = useState(MINIMAP_VIEW);
   const [offset, setOffset] = useState(REF_OFFSET);
@@ -112,10 +111,7 @@ export default function CanvasAppView() {
           />
           <CanvasToolbar
             items={TOOLS}
-            activeId={tool}
-            onPress={(id) => {
-              if (TOOLS.some((t) => t !== 'sep' && t.id === id && t.mode === true)) setTool(id);
-            }}
+            onPress={() => undefined}
           />
           {/* Zoom step is unspecified: only the reset (C1) is wired. */}
           <ZoomControl level={zoom} onZoomOut={() => undefined} onZoomIn={() => undefined} onReset={() => setZoom(1)} />

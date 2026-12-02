@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-// C2 (headless, live-seeded fixture): V select, H hand, ⇧1 fit, Space held pans; tooltips show the keys with k-kbd (G10).
+// C2 (headless, live-seeded fixture, DL-72): ⇧1 fit, V and H unbound, Space held pans; tooltips show the keys with k-kbd (G10).
 const tb = (page: import('@playwright/test').Page) => page.locator('.k-ctoolbar');
 const transform = (page: import('@playwright/test').Page) => page.locator('.react-flow__viewport').evaluate((el) => (el as HTMLElement).style.transform);
 
@@ -9,11 +9,14 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('.react-flow__node').first()).toBeAttached({ timeout: 15_000 });
 });
 
-test('C2 H selects Hand, V selects Select', async ({ page }) => {
-  await page.keyboard.press('h');
-  await expect(tb(page).getByRole('button', { name: 'Hand' })).toHaveAttribute('aria-pressed', 'true');
+test('C2 the toolbar has no Select or Hand, and V and H do nothing', async ({ page }) => {
+  await expect(tb(page).getByRole('button', { name: 'Select' })).toHaveCount(0);
+  await expect(tb(page).getByRole('button', { name: 'Hand' })).toHaveCount(0);
+  const before = await transform(page);
   await page.keyboard.press('v');
-  await expect(tb(page).getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('h');
+  expect(await transform(page)).toBe(before);
+  await expect(tb(page).locator('[aria-pressed]')).toHaveCount(0);
 });
 
 test('C2 Shift+1 fits the view', async ({ page }) => {
@@ -43,11 +46,8 @@ test('C2 Space held pans with the left button', async ({ page }) => {
 test('C2 N and ⌘K are not bound; the toolbar tooltips show only label and key', async ({ page }) => {
   await page.keyboard.press('n');
   await page.keyboard.press('Control+k');
-  await expect(tb(page).getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true');
   const tips = await tb(page).locator('[role=tooltip]').evaluateAll((els) => els.map((e) => ({ text: (e.firstChild as Text).textContent, keys: [...e.querySelectorAll('.k-kbd')].map((k) => k.textContent) })));
   expect(tips).toEqual([
-    { text: 'Select', keys: ['V'] },
-    { text: 'Hand', keys: ['H'] },
     { text: 'Add node', keys: [] },
     { text: 'Fit to screen', keys: expect.arrayContaining(['1']) },
     { text: 'Redo', keys: [] },

@@ -14,27 +14,21 @@ export const CANVAS_FLOW_PROPS = {
   maxZoom: MAX_ZOOM,
   fitView: true,
   fitViewOptions: FIT_VIEW_OPTIONS,
-  // C4: with the select tool a drag on the empty canvas draws the marquee and multi-selects; the left button no
-  // longer pans. Space held still pans (React Flow's `panActivationKeyCode` default, C2 "Space held to pan").
-  selectionOnDrag: true,
-  panOnDrag: false,
+  // DL-72: a left drag on the empty canvas always pans; there is no marquee. Shift+click adds to the selection,
+  // scroll and trackpad pan, pinch and ⌘/Ctrl+scroll zoom.
+  panOnDrag: true,
+  selectionOnDrag: false,
+  selectionKeyCode: null,
+  multiSelectionKeyCode: 'Shift',
+  panOnScroll: true,
+  zoomOnPinch: true,
+  zoomActivationKeyCode: ['Meta', 'Control'] as string[],
   nodesConnectable: false,
   // C1/R10: only the nodes and edges in the viewport mount, so 10 % zoom with every Shots strip stays cheap.
   onlyRenderVisibleElements: true,
   edgesFocusable: false,
   proOptions: { hideAttribution: true },
 } as const;
-
-/** The two drag modes of the canvas toolbar (CanvasToolbar.md: Select, Hand). */
-export type CanvasTool = 'select' | 'hand';
-
-/**
- * Drag behavior per tool: Select draws the marquee on the empty canvas (C4), Hand pans with the left button.
- * Space held still pans in both (C2).
- */
-export function dragProps(tool: CanvasTool): { selectionOnDrag: boolean; panOnDrag: boolean } {
-  return tool === 'hand' ? { selectionOnDrag: false, panOnDrag: true } : { selectionOnDrag: true, panOnDrag: false };
-}
 
 /** C1: the level the zoom value button resets to. */
 export const RESET_ZOOM = 1;

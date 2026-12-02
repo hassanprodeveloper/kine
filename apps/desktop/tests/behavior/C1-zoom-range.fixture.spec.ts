@@ -46,11 +46,14 @@ test('C1 wheel zoom stops at 400% and at 10%, and moves only the viewport transf
   const p = await emptyPoint(page);
   await page.mouse.move(p.x, p.y);
 
+  // DL-72: a plain wheel pans; ⌘/Ctrl+wheel zooms (zoomActivationKeyCode).
+  await page.keyboard.down('Control');
   for (let i = 0; i < 30; i++) await page.mouse.wheel(0, -400);
   await expect.poll(() => scale(page)).toBeCloseTo(4, 5);
 
   for (let i = 0; i < 40; i++) await page.mouse.wheel(0, 400);
   await expect.poll(() => scale(page)).toBeCloseTo(0.1, 5);
+  await page.keyboard.up('Control');
 
   // Transforms only: the viewport carries translate + scale; nothing on it or the node transitions.
   const t = await page.locator('.react-flow__viewport').evaluate((el) => ({

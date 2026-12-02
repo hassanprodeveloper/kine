@@ -4,9 +4,9 @@ import { actionForKey, isMacPlatform, isTypingTarget, shortcutCaps } from './key
 const ev = (o: Partial<Parameters<typeof actionForKey>[0]>) => ({ key: '', code: '', shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, repeat: false, ...o });
 
 describe('canvas keys (C2)', () => {
-  it('binds V, H and ⇧1 only', () => {
-    expect(actionForKey(ev({ key: 'v' }))).toBe('select');
-    expect(actionForKey(ev({ key: 'H' }))).toBe('hand');
+  it('binds ⇧1 only (DL-72: V and H are gone)', () => {
+    expect(actionForKey(ev({ key: 'v' }))).toBeNull();
+    expect(actionForKey(ev({ key: 'H' }))).toBeNull();
     expect(actionForKey(ev({ key: '!', code: 'Digit1', shiftKey: true }))).toBe('fit');
     expect(actionForKey(ev({ key: 'n' }))).toBeNull();
     expect(actionForKey(ev({ key: 'k', metaKey: true }))).toBeNull();

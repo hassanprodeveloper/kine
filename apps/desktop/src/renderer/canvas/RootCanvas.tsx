@@ -7,7 +7,7 @@ import { getKine } from '../kine';
 import { kineStore, select, useKine } from '../store';
 import { Badge, EmptyState } from '../ui';
 import { deriveEdges, edgeTypes } from './live/edges';
-import { CANVAS_FLOW_PROPS, FIT_VIEW_OPTIONS, RESET_ZOOM, dragProps, openingViewProps, type CanvasTool as DragTool } from './live/flow';
+import { CANVAS_FLOW_PROPS, FIT_VIEW_OPTIONS, RESET_ZOOM, openingViewProps } from './live/flow';
 import { registerNodeFocuser } from './live/focus';
 import { isArrowKey, neighborNode, openFocusedNode } from './live/node-focus';
 import { actionForKey, isTypingTarget, shortcutCaps } from './live/keys';
@@ -108,13 +108,11 @@ export function clearOnSuccess<A, R>(send: (a: A) => Promise<R>, onOk: () => voi
 }
 
 /**
- * canvas-app-view.html toolbar, in order. Select and Hand switch the drag mode; Fit fits the view. "Add node" and
- * Redo render as drawn and do nothing (U23: no engine undo, nodes are not added by hand). The glyphs of Select, Hand,
+ * canvas-app-view.html toolbar, in order (DL-72: no Select or Hand); Fit fits the view. "Add node" and
+ * Redo render as drawn and do nothing (U23: no engine undo, nodes are not added by hand). The glyphs of
  * Add node and Fit have no SCREEN-MAP key (Q16): no glyph. Redo draws the refresh glyph, as the reference does.
  */
 export const TOOLBAR_ITEMS: readonly CanvasToolbarItem[] = [
-  { id: 'select', label: 'Select', icon: null, mode: true, keys: shortcutCaps('select') },
-  { id: 'hand', label: 'Hand', icon: null, mode: true, keys: shortcutCaps('hand') },
   { id: 'add-node', label: 'Add node', icon: null },
   'sep',
   { id: 'fit', label: 'Fit to screen', icon: null, keys: shortcutCaps('fit') },
@@ -122,7 +120,7 @@ export const TOOLBAR_ITEMS: readonly CanvasToolbarItem[] = [
 ];
 
 /** The toolbar and the zoom pill, floating over the pane (they need the React Flow instance, so they sit inside it). */
-function CanvasControls({ tool, onTool }: { tool: DragTool; onTool(t: DragTool): void }) {
+function CanvasControls() {
   const flow = useReactFlow();
   const zoom = useViewportStore((s) => s.transform[2]);
   // W3, C5: a second press of Generate videos pans to the existing node (no animation, C1) and selects it.
@@ -138,7 +136,7 @@ function CanvasControls({ tool, onTool }: { tool: DragTool; onTool(t: DragTool):
       }),
     [flow],
   );
-  // C2: V select, H hand, ⇧1 fit. Not bound: ⌘K and N (no designed target).
+  // C2 (DL-72): ⇧1 fit. Not bound: ⌘K and N (no designed target).
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (isTypingTarget(e.target)) return;
@@ -146,20 +144,17 @@ function CanvasControls({ tool, onTool }: { tool: DragTool; onTool(t: DragTool):
       if (a === null) return;
       e.preventDefault();
       if (a === 'fit') void flow.fitView(FIT_VIEW_OPTIONS);
-      else onTool(a);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [flow, onTool]);
+  }, [flow]);
   return (
     <>
       <MinimapLive />
       <CanvasToolbar
         items={TOOLBAR_ITEMS}
-        activeId={tool}
         onPress={(id) => {
-          if (id === 'select' || id === 'hand') onTool(id);
-          else if (id === 'fit') void flow.fitView(FIT_VIEW_OPTIONS);
+          if (id === 'fit') void flow.fitView(FIT_VIEW_OPTIONS);
         }}
       />
       <ZoomControl
@@ -176,27 +171,7 @@ export function RootCanvas({ projectId }: { projectId: string }) {
   const stored = useKine((s) => s.entities['nodes']);
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(toFlowNodes(stored ?? {}));
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [tool, setTool] = useState<DragTool>('select');
   const moving = useMovingFlag<HTMLDivElement>();
-  // C2: Space held pans with the left button, whatever the tool; released, the tool comes back.
-  const [space, setSpace] = useState(false);
-  useEffect(() => {
-    const down = (e: KeyboardEvent): void => {
-      if (e.code === 'Space' && !isTypingTarget(e.target)) setSpace(true);
-    };
-    const up = (e: KeyboardEvent): void => {
-      if (e.code === 'Space') setSpace(false);
-    };
-    const off = (): void => setSpace(false);
-    window.addEventListener('keydown', down);
-    window.addEventListener('keyup', up);
-    window.addEventListener('blur', off);
-    return () => {
-      window.removeEventListener('keydown', down);
-      window.removeEventListener('keyup', up);
-      window.removeEventListener('blur', off);
-    };
-  }, []);
   useEffect(() => {
     setNodes((prev) => toFlowNodes(stored ?? {}, prev));
   }, [stored, setNodes]);
@@ -290,9 +265,8 @@ export function RootCanvas({ projectId }: { projectId: string }) {
         onMoveEnd={moving.onMoveEnd}
         {...CANVAS_FLOW_PROPS}
         {...openingViewProps()}
-        {...dragProps(space ? 'hand' : tool)}
       >
-        <CanvasControls tool={tool} onTool={setTool} />
+        <CanvasControls />
       </ReactFlow>
     </div>
   );

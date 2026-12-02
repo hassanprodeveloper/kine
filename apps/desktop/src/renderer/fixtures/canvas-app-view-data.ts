@@ -34,10 +34,8 @@ export const OUTLINE: readonly OutlineRow[] = [
 /** The reference selects the S02 row. */
 export const OUTLINE_SELECTED = 's02';
 
-/** Select, Hand, Add node, Fit to screen: no SCREEN-MAP key for their glyphs. Redo draws the refresh glyph. */
+/** Add node, Fit to screen: no SCREEN-MAP key for their glyphs. Redo draws the refresh glyph. */
 export const TOOLS: readonly CanvasToolbarItem[] = [
-  { id: 'select', label: 'Select', icon: null, mode: true },
-  { id: 'hand', label: 'Hand', icon: null, mode: true },
   { id: 'add', label: 'Add node', icon: null },
   'sep',
   { id: 'fit', label: 'Fit to screen', icon: null },

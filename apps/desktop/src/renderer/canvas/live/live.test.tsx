@@ -5,7 +5,7 @@ import { kineStore } from '../../store';
 import { nodeTypes } from '../nodeTypes';
 import { RootCanvas } from '../RootCanvas';
 import { deriveEdges, edgeClass, edgeTypes, isActiveEdge, KINE_EDGE } from './edges';
-import { CANVAS_FLOW_PROPS, dragProps, MAX_ZOOM, MIN_ZOOM, openingViewProps, RESET_ZOOM, setOpeningViewport } from './flow';
+import { CANVAS_FLOW_PROPS, MAX_ZOOM, MIN_ZOOM, openingViewProps, RESET_ZOOM, setOpeningViewport } from './flow';
 import { NodePorts, PORTS, RowPort } from './ports';
 
 describe('canvas flow props (C1, C4)', () => {
@@ -18,17 +18,15 @@ describe('canvas flow props (C1, C4)', () => {
     expect(CANVAS_FLOW_PROPS.onlyRenderVisibleElements).toBe(true);
   });
 
-  it('a drag on the empty canvas selects (marquee) instead of panning', () => {
-    expect(CANVAS_FLOW_PROPS).toMatchObject({ selectionOnDrag: true, panOnDrag: false, nodesConnectable: false });
+  it('a drag on the empty canvas pans; no marquee; Shift adds; scroll pans; pinch and ⌘/Ctrl+scroll zoom (DL-72)', () => {
+    expect(CANVAS_FLOW_PROPS).toMatchObject({
+      panOnDrag: true, selectionOnDrag: false, selectionKeyCode: null, multiSelectionKeyCode: 'Shift',
+      panOnScroll: true, zoomOnPinch: true, zoomActivationKeyCode: ['Meta', 'Control'], nodesConnectable: false,
+    });
   });
 });
 
 describe('canvas tools (S2-T19)', () => {
-  it('Select drags the marquee, Hand pans with the left button', () => {
-    expect(dragProps('select')).toEqual({ selectionOnDrag: true, panOnDrag: false });
-    expect(dragProps('hand')).toEqual({ selectionOnDrag: false, panOnDrag: true });
-  });
-
   it('the zoom value resets to 100% (C1)', () => {
     expect(RESET_ZOOM).toBe(1);
   });
