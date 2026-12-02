@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { Tooltip } from './Tooltip';
 import { Badge, Button, EmptyState, ICON, IconButton, Input, NavRow, SectionHeader, TextArea } from './index';
 
 const html = (el: React.ReactElement): string => renderToStaticMarkup(el);
@@ -39,5 +40,14 @@ describe('ui primitives render the design system classes', () => {
 
   it('icons use stroke 1.75', () => {
     expect(ICON).toEqual({ size: 16, strokeWidth: 1.75 });
+  });
+});
+
+describe('Tooltip placement (DL-87)', () => {
+  it('top adds the top class, the default does not', () => {
+    const top = html(<Tooltip text="Tidy up" placement="top"><button type="button">x</button></Tooltip>);
+    const dflt = html(<Tooltip text="Tidy up"><button type="button">x</button></Tooltip>);
+    expect(top).toMatch(/class="k-tooltip [^"]*top/);
+    expect(dflt).not.toMatch(/class="k-tooltip [^"]*top/);
   });
 });

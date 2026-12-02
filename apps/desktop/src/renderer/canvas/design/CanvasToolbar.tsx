@@ -30,7 +30,7 @@ export function CanvasToolbar({ items, onPress }: CanvasToolbarProps) {
             t === 'sep' ? (
               <span key={`sep-${i}`} className="k-ctoolbar__sep" />
             ) : (
-              <Tooltip key={t.id} text={t.label} keys={t.keys}>
+              <Tooltip key={t.id} text={t.label} keys={t.keys} placement="top">
               <button
                 type="button"
                 className="k-iconbtn"
