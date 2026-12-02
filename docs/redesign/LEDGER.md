@@ -250,7 +250,7 @@ From `python3 -I scripts/token-report.py --since <slice start>`; baseline in `do
 | S18-T04 | done | kine-builder | kine-reviewer | 5b57b3c | 1 |
 | S18-T05 | done | kine-builder | kine-reviewer | 4163efe | 1 |
 | S18-T06 | done | kine-builder | kine-reviewer | 57be4da | 1 |
-| S18-T07 | pending | | | | |
+| S18-T07 | done | kine-builder | kine-reviewer | 1fc91d0 | 1 |
 | S23-T01 | done | kine-builder | kine-reviewer | 8d1eb2e | 1 |
 | S23-T02 | done | kine-builder | kine-reviewer | df33377 | 2 |
 | S23-T03 | done | kine-builder | kine-reviewer | 4bc332c | 1 |
