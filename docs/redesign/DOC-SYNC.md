@@ -489,3 +489,35 @@ Commits read: S14-T01..T09 (T09 `5772b8b` is a test-only close fix: M3 allows th
 ### Open owner questions
 
 The film default video model has no UI until S17; the app default picker is Settings → Defaults (S23, DL-102).
+
+## S15 sync (2026-12-02)
+
+Commits read: S15-T01..T06 (`cf60b8f` T06, `d7db1c6` T05, `723ae04` T04, `1726022` T03); inputs `tasks/S15.md`, README DL-95. DL-95, `01-architecture.md:131`, `13-ui.md:47` and `16-studio.md:109` were already in place.
+
+### Files changed by this sync
+
+- `docs/PRD.md` (setup step 5): "choose the projects folder" replaced by the fixed films folder, shown read-only on Ready (DL-95).
+- `docs/redesign/DOC-SYNC.md`: this section.
+
+### Statements checked against the code
+
+| Doc | Statement | Code | Result |
+|---|---|---|---|
+| DL-95 (4) | `settings.projectsRoot` and `project.create {root}` removed | `schema/src/settings.ts`, `schema/src/commands/project.ts` diffs | matches |
+| DL-95 (6) | `app.revealDataFolder` → `shell.revealPath` | `core/src/commands/app/reveal-data-folder.ts`, `schema/src/host-rpc.ts` | matches |
+| DL-95 (5) | no Storage step | `setup-a4-storage` regions deleted | matches |
+
+### Statements deliberately left
+
+| Statement | Reason |
+|---|---|
+| DL-35, DL-76 (1), Q-1-101 | Dated rows; DL-95 and DL-101 supersede them. |
+| `docs/plans/storage-location-and-export.md` | Plan text; not synced. |
+
+### Grep check (2026-12-02)
+
+`grep -nE "choose the projects folder" docs/PRD.md` finds nothing. Not run: a live app check.
+
+### Open owner questions
+
+None.

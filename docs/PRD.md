@@ -92,7 +92,7 @@ A first-run wizard gets the user from install to a working setup in under 5 minu
 4. **Models:**
    - Choose a default image model and video model from the ones the saved keys unlock.
    - Set default aspect ratio, resolution, duration and draft mode.
-5. **Storage:** choose the projects folder; the wizard shows free disk space.
+5. **Storage:** no folder choice (DL-95). Films live in a fixed folder under the app data folder; the Ready step shows its path, the free disk space and a Reveal data folder button.
 6. **Done:** create the first project, blank or from a sample script.
 
 Settings shows a setup checklist (CLI, each key, default models) with a pass/fail status and a fix button for each.
