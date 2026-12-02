@@ -7,6 +7,7 @@ import { SceneGenerateVideosPayloadSchema, SceneGenerateVideosResultSchema } fro
 import { ensurePipelineEndNodes } from '../../domain/film';
 import { shotsNodePos } from '../../domain/layout';
 import { ensureNode } from '../../domain/node';
+import { resolveVideoModelOrNull } from '../../domain/video-model';
 import { kineError } from '../../errors';
 import { starter } from '../../node-work/shots';
 import { defineCommand } from '../define';
@@ -44,7 +45,7 @@ export const command = defineCommand({
         project: open,
         runner: ctx.engine.get('llmRunner'),
         node: { id: result.shotsNodeId, type: 'shots', idemKey: `shots:${sceneId}` },
-        models: () => ({ catalog: ctx.engine.get('catalog'), appDefaultVideoModel: ctx.engine.get('settings').get('defaults').videoModel }),
+        models: () => resolveVideoModelOrNull(ctx.engine, open.db.sqlite),
         now: () => ctx.engine.now(),
         ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
         clientId: ctx.client.id,

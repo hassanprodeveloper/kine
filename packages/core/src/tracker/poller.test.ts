@@ -6,6 +6,7 @@ import { MockAgent } from 'undici';
 import { ulid } from 'ulid';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LOCAL_DESKTOP_CLIENT_ID, type Envelope, type Event, type KineError } from '@kine/schema';
+import { fakeCredentials } from '../../test/fake-credentials';
 import appDbModule from '../app/app-db.module';
 import catalogModule from '../catalog.module';
 import { createEngine, type Engine } from '../engine';
@@ -416,7 +417,7 @@ describe('tracker (in-engine)', () => {
     const transport: Transport = { onMessage: (cb) => (listeners.add(cb), () => listeners.delete(cb)), post: (m) => void sent.push(m as Envelope), onReset: () => () => undefined };
     const host = { process: { spawn: () => Promise.reject(new Error('no')) }, clock: { now: () => now }, timers, transport } as unknown as HostPorts;
     let projects!: ProjectService;
-    const probe = defineModule({ id: 'probe', dependsOn: ['project'], init: (c) => void (projects = c.get('projects')) });
+    const probe = defineModule({ id: 'probe', dependsOn: ['project'], init: (c) => { projects = c.get('projects'); c.provide('credentials', fakeCredentials() as never); } });
     const engine = await createEngine({
       paths: { userData: join(dir, 'ud'), projectsRoot: join(dir, 'projects'), resources: dir, temp: dir, migrations },
       host,

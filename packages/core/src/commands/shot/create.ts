@@ -4,6 +4,7 @@
 import { ShotCreatePayloadSchema, ShotCreateResultSchema, type ModelManifest } from '@kine/schema';
 import { ulid } from 'ulid';
 import { orderKeyBetween } from '../../domain/order-key';
+import { resolveVideoModelFor } from '../../domain/video-model';
 import { kineError } from '../../errors';
 import { defaultRequest, evaluateRules } from '../../providers/rules';
 import { defineCommand, type HandlerCtx } from '../define';
@@ -52,14 +53,11 @@ export function durationProblem(manifest: ModelManifest, durationSec: number): s
   return evaluateRules(manifest, { ...base, params: { ...base.params, duration: durationSec } }).find((i) => i.severity === 'block')?.message ?? null;
 }
 
-/** Checks `durationSec` against the manifest of `shot.model_id ?? settings.defaults.videoModel ?? first video manifest` (Q-1-116). */
+/** Checks `durationSec` against the manifest `resolveVideoModel` picks for the shot (DL-93; Q-1-116). */
 export function checkDuration(ctx: HandlerCtx, shotModelId: string | null, durationSec: number): void {
-  const { engine } = ctx;
-  const catalog = engine.get('catalog');
-  const modelId = shotModelId ?? engine.get('settings').get('defaults').videoModel ?? undefined;
-  const manifest =
-    modelId !== undefined && modelId !== '' ? catalog.get(modelId) : catalog.models().find((m) => m.modality === 'video');
-  if (manifest === undefined) throw kineError('model_unavailable', `unknown model ${modelId ?? '(none)'}`, { at: ctx.now });
+  const open = ctx.projectId === undefined ? undefined : ctx.engine.get('projects').current(ctx.projectId);
+  if (open === undefined) throw kineError('invalid_request', 'project is not open', { at: ctx.now });
+  const manifest = resolveVideoModelFor(ctx.engine, open.db.sqlite, shotModelId);
   const problem = durationProblem(manifest, durationSec);
   if (problem !== null) throw kineError('preflight_failed', problem, { at: ctx.now });
 }

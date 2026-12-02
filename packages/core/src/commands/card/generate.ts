@@ -6,6 +6,7 @@ import { kineError } from '../../errors';
 import { waitingOn, type ChainShot } from '../../domain/chain';
 import { createTakes } from '../../domain/generate-takes';
 import { takeRelPath, type TakeKind } from '../../domain/take';
+import { resolveVideoModelFor } from '../../domain/video-model';
 import type { ProjectTx } from '../../project/hooks';
 import type { OpenProject } from '../../project/service';
 import { defineCommand, type HandlerCtx } from '../define';
@@ -60,10 +61,7 @@ export function generateCard(
   // Q-1-19: the thin path's manual prompt is `shot.prompt_override`.
   if (shot.prompt_override === null || shot.prompt_override.trim() === '') throw bad('shot has no prompt');
 
-  const modelId = shot.model_id ?? engine.get('settings').get('defaults').videoModel;
-  if (modelId === null || modelId === '') throw bad('no video model chosen for this shot');
-  const manifest = engine.get('catalog').get(modelId);
-  if (manifest === undefined) throw kineError('model_unavailable', `unknown model ${modelId}`, { at: ctx.now });
+  const manifest = resolveVideoModelFor(engine, tx.sqlite, shot.model_id);
   if (n > manifest.capabilities.variants.max) throw bad(`${manifest.displayName} allows at most ${manifest.capabilities.variants.max} variant(s) per request`);
 
   // Manifest defaults, then the shot's own settings; duration comes from the shot; `draft` follows the take kind (06 §3.1).

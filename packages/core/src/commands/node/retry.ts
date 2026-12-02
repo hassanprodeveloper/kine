@@ -1,4 +1,5 @@
 import { NodeRetryPayloadSchema, NodeRetryResultSchema } from '@kine/schema';
+import { resolveVideoModelOrNull } from '../../domain/video-model';
 import { kineError } from '../../errors';
 import { discoverNodeWork } from '../../node-work/registry';
 import { defineCommand } from '../define';
@@ -33,7 +34,7 @@ export const command = defineCommand({
       project: open,
       runner: ctx.engine.get('llmRunner'),
       node: { id: node.id, type: node.type, idemKey: node.idemKey },
-      models: () => ({ catalog: ctx.engine.get('catalog'), appDefaultVideoModel: ctx.engine.get('settings').get('defaults').videoModel }),
+      models: () => resolveVideoModelOrNull(ctx.engine, open.db.sqlite),
       now: () => ctx.engine.now(),
       ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
       clientId: ctx.client.id,

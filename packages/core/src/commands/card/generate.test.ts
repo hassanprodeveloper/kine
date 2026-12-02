@@ -5,8 +5,10 @@ import { join, resolve } from 'node:path';
 import { ulid } from 'ulid';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { commandSchemas, LOCAL_DESKTOP_CLIENT_ID, type Envelope } from '@kine/schema';
+import { fakeCredentials } from '../../../test/fake-credentials';
 import appDbModule from '../../app/app-db.module';
-import catalogModule from '../../catalog.module';
+import { createCatalog } from '../../catalog';
+import catalogModule, { catalogModules } from '../../catalog.module';
 import { createEngine, type Engine } from '../../engine';
 import type { HostPorts, Timers, Transport } from '../../host/ports';
 import { defineModule } from '../../modules';
@@ -43,7 +45,7 @@ async function boot(name = 'Gen'): Promise<Rig> {
   const timers: Timers = { setTimeout: () => ({}), clearTimeout: () => undefined };
   const host = { process: { spawn: () => Promise.reject(new Error('no')) }, clock: { now: () => 5000 }, timers, transport } as unknown as HostPorts;
   let projects!: ProjectService;
-  const probe = defineModule({ id: 'probe', dependsOn: ['project'], init: (c) => void (projects = c.get('projects')) });
+  const probe = defineModule({ id: 'probe', dependsOn: ['project'], init: (c) => { projects = c.get('projects'); c.provide('credentials', fakeCredentials() as never); } });
   const engine = await createEngine({
     paths: { userData: join(dir, 'ud'), projectsRoot: join(dir, 'projects'), resources: dir, temp: dir, migrations },
     host,
@@ -209,5 +211,22 @@ describe('card.generate', () => {
     const r2 = await boot();
     const b = r2.seed({ modelId: 'nope-1' });
     expect(await r2.call('card.generate', { cardId: b.cardId })).toMatchObject({ ok: false, error: { code: 'model_unavailable' } });
+  });
+  it('a fresh shot with no model and no defaults generates with the first usable video model (DL-93)', async () => {
+    const r = await boot();
+    const { cardId } = r.seed({ modelId: null });
+    const first = createCatalog(catalogModules).models().find((m) => m.modality === 'video')!.id;
+    await r.ok('card.generate', { cardId });
+    const take = rows(r, 'SELECT model_id, request_json FROM take')[0]!;
+    expect(take.model_id).toBe(first);
+    expect(JSON.parse(take.request_json as string)).toMatchObject({ modelId: first });
+  });
+
+  it('the film default (project settings_json.defaultVideoModel) is used when the shot has none (DL-93)', async () => {
+    const r = await boot();
+    const { cardId } = r.seed({ modelId: null });
+    r.open.tx((tx) => void tx.sqlite.prepare("UPDATE project SET settings_json = json_set(settings_json, '$.defaultVideoModel', 'seedance-2.5')").run());
+    await r.ok('card.generate', { cardId });
+    expect(rows(r, 'SELECT model_id FROM take')[0]).toMatchObject({ model_id: 'seedance-2.5' });
   });
 });

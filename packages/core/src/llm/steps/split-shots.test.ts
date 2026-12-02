@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { ulid } from 'ulid';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LOCAL_DESKTOP_CLIENT_ID, type Envelope, type ModelManifest } from '@kine/schema';
+import { fakeCredentials } from '../../../test/fake-credentials';
 import appDbModule from '../../app/app-db.module';
 import { createCatalog, type Catalog } from '../../catalog';
 import catalogModule from '../../catalog.module';
@@ -66,6 +67,7 @@ async function boot(opts: { backend: () => LlmBackend; catalog?: Catalog; projec
     dependsOn: ['project'],
     init(c) {
       projects = c.get('projects');
+      c.provide('credentials', fakeCredentials() as never);
       settings = c.get('settings') as Rig['settings'];
     },
   });
@@ -247,7 +249,7 @@ describe('scene.generateVideos -> split (FakeBackend)', () => {
   it.each([
     ['project default', { projectDefault: 'v-a', app: 'v-c' }, 8],
     ['app default', { app: 'v-b' }, 15],
-    ['none: the smallest max over video manifests', {}, 8],
+    ['none: the first usable video manifest', {}, 8],
   ] as const)('the limit reaches the step input (%s)', async (_n, src, limit) => {
     const catalog = createCatalog({ './a': { manifest: video('v-a', 8) }, './b': { manifest: video('v-b', 15) }, './c': { manifest: video('v-c', 30) } });
     const backend = createFakeBackend({ script: [{ kind: 'ok', output: shotsOut(4) }] });

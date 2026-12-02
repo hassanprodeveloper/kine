@@ -104,7 +104,7 @@ const cases: Case[] = [
             project,
             runner,
             node: { id: shots, type: 'shots', idemKey: 'shots:sc1' },
-            models: () => ({ catalog: { get: () => undefined, models: () => [] }, appDefaultVideoModel: null }),
+            models: () => null,
             now: () => now,
           })(),
       };
