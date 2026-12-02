@@ -576,3 +576,28 @@ Commits read: `fcadca0` (T01), `cbb6bf5` (T02), `cb72683`/`f5fe4a7` (T03), `23bd
 ### Open owner questions
 
 None new.
+
+## S17 New film dialog and film brief (S17-T01..S17-T05)
+
+Commits read: `457a623` (T01), `8f9e2af` (T02), `9b74f2a` (T03), `5158e57` (T04), `5583028` (T05); inputs `tasks/S17.md`, README DL-97 (1)–(3). DL-97, `02-domain-model.md:47`, `03` command rows, `08:345` and `13-ui.md:5` were already in place and match the code read (`film-brief.ts`, `0006_film_brief.sql`, `commands/film.ts`).
+
+### Files changed by this sync
+
+- `docs/spec/README.md` DL-93 (1): "set from the New film dialog later, plan §6.1" → "set by the New film dialog, DL-97 (2)" (the dialog now sets `defaultVideoModel`).
+- `docs/redesign/DOC-SYNC.md`: this section.
+
+### Statements deliberately left
+
+| Statement | Reason |
+|---|---|
+| S14 open question "no UI until S17" (above) | Historical note; now answered here. |
+| `16-studio.md` "New project" rows (`:53`, `:88`) | Owner may reword; `13-ui.md:9` copy rule covers it (see S16). |
+| Guide, `film.writeGuide`, `film.guide`, Guide action (DL-97 (4)–(5)) | S18, not this slice. |
+
+### Grep check (2026-12-02)
+
+`grep -n "New film dialog later" docs/spec/*.md` finds nothing. Not run: a live app check.
+
+### Open owner questions
+
+None new.
