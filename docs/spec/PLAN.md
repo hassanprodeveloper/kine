@@ -498,7 +498,7 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-10 → | All spike deltas ruled (B, recorded in the owning plan) or decided by the human (DL-27…DL-35); none dropped. |
 | PL-11 → | S2.4/S2.5/S2.7/S2.2 → GATE-S2 before 1.21b/1.22/1.22a and S2.5 before 3.13; Windows S2.1/S3.2/S3.3 → GATE-WIN-MEDIA / GATE-PACKAGED before 1.29/1.35; S3.5 notarization dropped (DL-30); S1 live runs → pre-release (DL-32). |
 | PL-12 | Seedance finalize with `return_last_frame` untested (slice 6 uses ffmpeg capture); check at the pre-release S1.2 run. |
-| PL-13 | User-chosen export folder (DL-35, G-6) — post-V1. |
+| PL-13 | *Promoted to V1 by DL-101 (user-chosen export destination; redesign S22, built with export).* |
 | PL-14 | Tray/menu-bar keep-alive e2e (DL-18 vs 14 §7): no slice-1 row builds the tray; assign when the tray task is planned (slice 3 notifications or slice 9). |
 | PL-15 | libvpx/VP9 proxy for ProRes imports on machines without HW encode — revisit in slice 4 if GATE-WIN-MEDIA keeps "play original" (DL-31). |
 | PL-16 | Slice 9 GATE-R risks: production Kling uses JWT AK/SK (spec 05 says Bearer new API); production Gemini uses DL-02-dropped preview IDs — non-preview IDs hidden unless officially GA (DL-36). |
@@ -532,8 +532,9 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-44 | Converting older projects' per-subject `sheet` nodes to the Elements node (DL-70 (5)): not built, there are no real user projects. Such files still work: the Elements node is ensured on open and lists every live subject; their old `sheet` nodes stay in the file, hidden. |
 | PL-45 | A node that grows (Elements gains subjects, Scenes rows, Shots cards) may overlap its neighbour until the next drag or Tidy up (DL-74 (3)); automatic re-placement on growth is not built. |
 | PL-46 | The dev menu-bar name (DL-76 (4)) edits the dev Electron bundle's Info.plist, which is UNVERIFIED as a supported workflow; if a dev launch fails, run `node apps/desktop/scripts/dev-app-name.mjs --revert` and consider a dev launcher bundle instead. |
-| PL-47 | The app default video model (`settings.defaults.videoModel`, DL-93 level 3) and the "Settings → Defaults" picker the plan names have no screen: the Settings tab is not built (DL-61). Build it with the Settings tab; until then the shot, film default and first-usable fallback cover generation. |
-| PL-48 | Settings → Storage (D5: free space plus Reveal data folder) waits for the Settings tab (DL-61); until then Reveal data folder sits on the setup Ready storage row (DL-95 (6)). |
+| PL-47 | *Resolved by DL-102 (Settings → Defaults).* |
+| PL-48 | *Resolved by DL-102 (Settings → Storage).* |
 | PL-49 | Optional mechanical rename of code identifiers `project` → `film` (commands, `packages/core/src/project/`, `project.db`, `projectId`). DL-96 keeps them; do it only as its own slice when no redesign rows are open. |
 | PL-50 | A "style suffix" from the film guide for prompts typed by hand straight to a provider (no LLM in between), D9. DL-97 applies the guide only where Claude writes the prompt. |
 | PL-51 | Cross-film learning (DL-100 (5)): an opt-in app.db `model_lesson` promoted by hand from film lessons ("model X tends to add captions"). Later phase. |
+| PL-52 | Settings sections not in DL-102: AI writing assistant (backend form) and About / licenses (13 §3). Build when a reference or owner brief exists. |

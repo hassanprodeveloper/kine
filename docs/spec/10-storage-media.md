@@ -31,7 +31,7 @@
   imports/                        imported originals not tied to a card yet
   proxies/                        regenerable (safe to delete)
     <assetId>.mp4, <assetId>.jpg
-  exports/<timestamp>_<scope>/
+  tmp/export-<jobId>/             export render before delivery to the chosen folder (DL-101)
   tmp/                            .part files, scratch; cleaned on open
 ```
 
@@ -122,7 +122,7 @@ Spawn rules: `spawn(ffmpegPath, argsArray, {shell:false})` only; inputs/outputs 
 | Names | `S{scene}_SH{shot}_T{take}` ([§3](#3-naming)) |
 | Timeline | **EDL** (CMX3600, one video track, NDF at `ProjectSettings.timelineFps` 24\|25\|30; header `TITLE:` + `FCM: NON-DROP FRAME`; reel = 8-char compact `S`+scene(3)+shot(2)+take(2), e.g. `S0120302`, because "The CMX EDL format limits the length of the tape name to eight characters" (Autodesk, https://download.autodesk.com/us/systemdocs/help/2011/smoke/files/WS1a9193826455f5ff1dbc2985116285e2cb47541.htm); each event followed by `* FROM CLIP NAME: <clip file>`; scenes as `* LOC: <tc> YELLOW <scene>`; record start `01:00:00:00`; split into several files above 999 events; event-line layout per the OpenTimelineIO CMX3600 writer (third-party reference); `docs/research/2026-11-28/Q-4-5.md`) and **FCPXML 1.10** (the only version with a published DTD, https://developer.apple.com/documentation/professional-video-applications/document-type-definition; FCP 13.0 writes 1.15, https://support.apple.com/102825; Resolve's supported versions UNVERIFIED) with relative `media-rep src="./<clip>"` (relative URLs documented for FCP), `frameDuration` `1/<fps>s`, scene markers inside each scene's first `asset-clip` (`docs/research/2026-11-28/Q-4-6.md`). Resolve/Premiere/FCP import is a manual checklist at slice-4 verification. |
 | Progress | `export_job` rows + volatile `export.progress`; background, cancellable; renders scene by scene |
-| Location | `exports/<timestamp>_<scope>/` only (DL-35); the dialog offers **Reveal** after the job. User-chosen folder parked (README G-6). |
+| Location | A folder the user picks (DL-101): render into `tmp/export-<jobId>/`, deliver to `<destination>/<film-slug>_<scope>_<timestamp>/` (`.part`, rename or EXDEV copy, `-2` on collision, free space checked first); the dialog remembers the last folder (default the OS Videos folder) and offers **Reveal** after the job. Replaces DL-35. |
 
 ## 8. ffmpeg build & licensing
 
