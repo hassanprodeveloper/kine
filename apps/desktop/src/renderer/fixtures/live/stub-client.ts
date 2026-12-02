@@ -53,6 +53,21 @@ function stubAttach(payload: unknown, n: number): { assetId: string; kind: 'imag
   return { assetId: `fixture-input-${n}`, kind: ATTACH_KIND[path.split('.').pop()?.toLowerCase() ?? ''] ?? 'image' };
 }
 
+export interface Placed {
+  id: string;
+  /** The node type, so the hook can order by pipeline kind. */
+  kind?: string;
+  x: number;
+  y: number;
+}
+/**
+ * Playwright's `page.exposeFunction('__kineFixtureLayout', …)` (DL-74 behavior specs): the Node side runs the core
+ * `arrange` / `resolveOverlap`, because the renderer never imports core. It gets the command type, its payload and every
+ * node's current position, and returns the nodes that moved.
+ */
+export type LayoutHook = (type: 'canvas.arrange' | 'node.place', payload: unknown, current: Placed[]) => Promise<Placed[]>;
+const layoutHook = (): LayoutHook | undefined => (globalThis as { __kineFixtureLayout?: LayoutHook }).__kineFixtureLayout;
+
 export function createStubPort(seed: LiveSeed): StubPort {
   const listeners = new Set<(m: unknown) => void>();
   const commands: RecordedCommand[] = [];
@@ -62,12 +77,41 @@ export function createStubPort(seed: LiveSeed): StubPort {
       for (const cb of [...listeners]) cb(m);
     });
   };
+  const positions = new Map<string, Placed>((seed.snapshot?.nodes ?? []).map((n) => [n.id, { id: n.id, kind: n.type, x: n.x, y: n.y }]));
+  let seq = seed.snapshot?.lastSeq ?? 0;
+  /** Runs the layout hook, applies its moves and sends them as one `node.upserted` frame, like the engine. */
+  const layout = (m: Request, hook: LayoutHook): void => {
+    void hook(m.type as 'canvas.arrange' | 'node.place', m.payload, [...positions.values()]).then(
+      (moved) => {
+        for (const p of moved) positions.set(p.id, { ...positions.get(p.id), ...p });
+        reply({ kind: 'result', id: m.id, ok: true, data: m.type === 'node.place' ? (moved[0] ?? null) : { moved: moved.length } });
+        if (moved.length > 0) {
+          const from = seq + 1;
+          seq += moved.length;
+          reply({
+            kind: 'frame',
+            stream: m.stream ?? 'app',
+            fromSeq: from,
+            toSeq: seq,
+            events: moved.map((p, i) => ({ seq: from + i, ts: 0, type: 'node.upserted', entityId: p.id, data: { x: p.x, y: p.y } })),
+          });
+        }
+      },
+      (err: unknown) =>
+        reply({ kind: 'result', id: m.id, ok: false, error: { code: 'internal', message: String(err), retryable: false, at: 0 } }),
+    );
+  };
   return {
     commands,
     post(raw) {
       const m = raw as Request;
       if (m.kind === 'command') {
         commands.push({ type: m.type ?? '', payload: m.payload, stream: m.stream ?? 'app' });
+        const hook = layoutHook();
+        if (hook !== undefined && (m.type === 'canvas.arrange' || m.type === 'node.place')) {
+          layout(m, hook);
+          return;
+        }
         // Claude "writes" the sheet prompt here (S4-T04); every other command is acknowledged with null.
         const data = m.type === 'sheet.writePrompt' ? { prompt: 'Fixture sheet prompt written by Claude.' } : m.type === 'studio.attach' ? stubAttach(m.payload, commands.length) : null;
         reply({ kind: 'result', id: m.id, ok: true, data });

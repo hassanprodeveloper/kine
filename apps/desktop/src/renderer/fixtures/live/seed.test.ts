@@ -3,7 +3,7 @@ import { createKineClient } from '@kine/schema/client';
 import { ReactFlowProvider } from '@xyflow/react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { countAllApproved, ScenesNodeView, sortedScenes } from '../../nodes/ScenesNode';
 import { parseSnapshot, seedFromSnapshot } from '../../store/project-stream';
 import { rightPanelFor } from '../../store';
@@ -275,6 +275,31 @@ describe('stub port', () => {
     await expect(client.query('take.detail', { takeId: 'x' } as never, stream)).rejects.toThrow('no seed');
     await expect(client.command('node.update', { id: 'n', x: 1, y: 2 }, stream)).resolves.toBeNull();
     expect(port.commands).toEqual([{ type: 'node.update', payload: { id: 'n', x: 1, y: 2 }, stream }]);
+  });
+});
+
+describe('stub port layout hook (DL-74)', () => {
+  afterEach(() => {
+    delete (globalThis as { __kineFixtureLayout?: unknown }).__kineFixtureLayout;
+  });
+
+  it('answers canvas.arrange through the hook and sends the moves as a node.upserted frame', async () => {
+    const seed = LIVE_SEEDS['canvas-full-pipeline']!;
+    const id = seed.snapshot.nodes[0]!.id;
+    const calls: unknown[] = [];
+    (globalThis as { __kineFixtureLayout?: unknown }).__kineFixtureLayout = async (type: string, payload: unknown, current: unknown[]) => {
+      calls.push({ type, payload, n: current.length });
+      return [{ id, x: 7, y: 9 }];
+    };
+    const client = createKineClient(createStubPort(seed));
+    const stream = `project:${LIVE_PROJECT_ID}` as const;
+    const frames: { events: { type: string; entityId: string; data: unknown }[] }[] = [];
+    client.subscribe(stream, 0, (f) => frames.push(f as never));
+    await expect(client.command('canvas.arrange', { nodes: [], edges: [] }, stream)).resolves.toEqual({ moved: 1 });
+    await expect(client.command('node.place', { id, x: 1, y: 2, nodes: [] }, stream)).resolves.toEqual({ id, x: 7, y: 9 });
+    expect(calls).toHaveLength(2);
+    expect(frames).toHaveLength(2);
+    expect(frames[0]!.events).toMatchObject([{ type: 'node.upserted', entityId: id, data: { x: 7, y: 9 } }]);
   });
 });
 
