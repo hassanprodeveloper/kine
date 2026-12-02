@@ -1,5 +1,6 @@
 // stream-json reading (08 §5): line-oriented NDJSON, result found by `type`, content-free progress phases.
 import * as z from 'zod';
+import type { LlmUsageLimits } from '@kine/schema';
 
 /** Any stream event: unknown types pass through unvalidated (08 §5 "other event shapes: one recorded sample"). */
 const EvSchema = z.record(z.string(), z.unknown());
@@ -133,4 +134,46 @@ export function phaseOf(ev: Ev): 'starting' | 'thinking' | 'reading' | 'answerin
     if (typeof block.name === 'string' && READ_TOOL_NAMES.has(block.name)) phase = 'reading';
   }
   return phase;
+}
+
+const WINDOW_IDS = { five_hour: 'session', seven_day: 'weekly' } as const;
+const STATUSES = { allowed: 'allowed', allowed_warning: 'warning', rejected: 'rejected' } as const;
+type Window = LlmUsageLimits['windows'][number];
+
+const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+const rec = (v: unknown): Record<string, unknown> | undefined => (v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined);
+
+function windowOf(id: Window['id'], o: Record<string, unknown>, fallbackStatus: unknown): Window | undefined {
+  const u = num(o.utilization);
+  if (u === undefined) return undefined;
+  const raw = o.status ?? fallbackStatus ?? 'allowed';
+  const status = typeof raw === 'string' && raw in STATUSES ? STATUSES[raw as keyof typeof STATUSES] : undefined;
+  if (status === undefined) return undefined;
+  const reset = num(o.resetsAt);
+  // utilization 0-1 -> percent; two decimals hide float noise (0.23 * 100)
+  return { id, usedPercent: Math.min(100, Math.max(0, Math.round(u * 10_000) / 100)), resetsAt: reset === undefined ? null : reset * 1000, status };
+}
+
+/**
+ * DL-81: a `rate_limit_event` line -> vendor-neutral usage windows. `unifiedWindows.{five_hour,seven_day}` first, else the
+ * top-level `utilization`/`resetsAt` with `rateLimitType`. Every field optional; an unknown shape gives null, never an error.
+ */
+export function parseUsageLimits(ev: Ev, backend: string, observedAt: number): LlmUsageLimits | null {
+  if (ev.type !== 'rate_limit_event') return null;
+  const info = rec(ev.rate_limit_info);
+  if (info === undefined) return null;
+  const windows: Window[] = [];
+  const unified = rec(info.unifiedWindows);
+  if (unified !== undefined) {
+    for (const [key, id] of Object.entries(WINDOW_IDS)) {
+      const o = rec(unified[key]);
+      const w = o === undefined ? undefined : windowOf(id, o, undefined);
+      if (w !== undefined) windows.push(w);
+    }
+  }
+  if (windows.length === 0 && typeof info.rateLimitType === 'string' && info.rateLimitType in WINDOW_IDS) {
+    const w = windowOf(WINDOW_IDS[info.rateLimitType as keyof typeof WINDOW_IDS], info, undefined);
+    if (w !== undefined) windows.push(w);
+  }
+  return windows.length === 0 ? null : { backend, observedAt, windows };
 }

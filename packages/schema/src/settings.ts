@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { LlmStatusSchema } from "./events/llm";
+import { LlmStatusSchema, LlmUsageLimitsSchema } from "./events/llm";
 
 /** app.db `settings` keys (Q-1-17, Q-1-18, Q-1-27; 08 §1/§3/§4; 13 §2 step 4). No `inheritAuthEnv` (DL-28). */
 export const ClaudeCliSettingsSchema = z.object({
@@ -30,6 +30,8 @@ export const AppSettingsSchemas = {
   "llm.default": z.literal("claude-cli").default("claude-cli"),
   "llm.claude-cli": ClaudeCliSettingsSchema.default(() => ClaudeCliSettingsSchema.parse({})),
   "llm.status": LlmStatusCacheSchema.default(null),
+  /** DL-81: the latest Claude Code usage reading; null until the first one. */
+  "llm.usageLimits": LlmUsageLimitsSchema.nullable().default(null),
   projectsRoot: z.string().nullable().default(null),
   defaults: DefaultsSchema.default(() => DefaultsSchema.parse({})),
   "onboarding.completedAt": z.number().nullable().default(null),

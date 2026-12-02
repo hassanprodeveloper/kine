@@ -25,6 +25,7 @@ export const llmModule = defineModule({
         getSettings: () => ctx.get('settings').get('llm.claude-cli'),
         tempDir: ctx.paths.temp,
         now: () => ctx.now(),
+        onUsageLimits: (l) => ctx.get('llmStatus').noteUsageLimits(l), // lazy: llmStatus is provided below
         // Q-1-113: only test builds may run a `.mjs` claude stand-in through node (never in release builds).
         ...(ctx.boot.testMode ? { scriptHost: process.execPath } : {}),
       }),

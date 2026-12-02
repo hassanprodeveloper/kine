@@ -5,10 +5,13 @@ import {
   type BackendStatus,
   type ErrorCode,
   type KineError,
+  type LlmUsageLimits,
 } from '@kine/schema';
 import { kineError } from '../../../errors';
 import type { ProcessRunner, SpawnResult } from '../../../host/ports';
 import { spawnTarget } from './spawn-target';
+import { parseUsageLimits } from './stream';
+import { BACKEND_ID } from './detect';
 
 export interface ClaudeRunDeps {
   runner: ProcessRunner;
@@ -20,6 +23,8 @@ export interface ClaudeRunDeps {
   /** Test builds only: node binary that runs a `.mjs`/`.js` claude stand-in (Q-1-113). */
   scriptHost?: string;
   now(): number;
+  /** DL-81: a usage reading seen in the Test ping's stream. */
+  onUsageLimits?(limits: LlmUsageLimits): void;
 }
 
 const AUTH_TIMEOUT_MS = 15_000;
@@ -107,10 +112,11 @@ export function parseResetAt(text: string, now: number): number | null {
 interface PingEvents {
   apiKeySource: string | undefined;
   result: Record<string, unknown> | undefined;
+  limits: LlmUsageLimits | null;
 }
 
-function readEvents(stdout: string): PingEvents {
-  const out: PingEvents = { apiKeySource: undefined, result: undefined };
+function readEvents(stdout: string, now: number): PingEvents {
+  const out: PingEvents = { apiKeySource: undefined, result: undefined, limits: null };
   for (const line of stdout.split(/\r?\n/)) {
     if (!line.trim()) continue;
     let ev: unknown;
@@ -122,6 +128,7 @@ function readEvents(stdout: string): PingEvents {
     if (!ev || typeof ev !== 'object') continue;
     const e = ev as Record<string, unknown>;
     if (e.type === 'system' && e.subtype === 'init' && typeof e.apiKeySource === 'string') out.apiKeySource = e.apiKeySource;
+    out.limits = parseUsageLimits(e, BACKEND_ID, now) ?? out.limits;
     if (e.type === 'result') out.result = e; // by type, never by position or subtype (P10-g)
   }
   return out;
@@ -145,7 +152,8 @@ export async function testClaude(d: ClaudeRunDeps, base: BackendStatus): Promise
   if (r.code === null || r.code === 143) {
     return { ...base, error: failed(d, 'llm_timeout', 'Claude took too long to answer the test', true) };
   }
-  const ev = readEvents(r.stdout);
+  const ev = readEvents(r.stdout, d.now());
+  if (ev.limits !== null) d.onUsageLimits?.(ev.limits);
   const text = resultText(ev.result);
   const haystack = text || r.stderr;
   // markers first (P10-g 4)

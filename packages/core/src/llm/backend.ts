@@ -6,6 +6,7 @@ import type {
   LlmCapabilities,
   LlmRequest,
   LlmResult,
+  LlmUsageLimits,
 } from '@kine/schema';
 
 export type LlmBackendId = 'claude-cli' | 'anthropic-api' | 'codex-cli' | 'openai-compatible' | 'local' | (string & {});
@@ -20,6 +21,8 @@ export interface LlmRunCtx {
   onProgress(p: LlmProgress): void;
   /** The backend started a child process: the runner records its pid so an orphan can be killed on next open (Q-1-103). */
   onPid?(pid: number): void;
+  /** DL-81: the backend parsed a usage reading from the run; the owner persists and announces it. */
+  onUsageLimits?(limits: LlmUsageLimits): void;
 }
 
 export interface LlmBackend {

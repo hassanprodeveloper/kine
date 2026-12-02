@@ -24,7 +24,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Event, KineError, LlmCapabilities, LlmRequest, LlmResult } from '@kine/schema';
+import type { Event, KineError, LlmCapabilities, LlmRequest, LlmResult, LlmUsageLimits } from '@kine/schema';
 import { ulid } from 'ulid';
 import { transitionNode, type NodeEvent, type NodeState } from '../domain/node';
 import { KineErrorException, kineError } from '../errors';
@@ -126,6 +126,8 @@ export interface StepRunnerDeps {
   platform?: NodeJS.Platform;
   /** A backend error ended a run (not a cancel or timeout): lets the status bar follow what the run saw (llm_signed_out ...). */
   onBackendError?(error: KineError): void;
+  /** DL-81: a run's backend reported a usage reading. */
+  onUsageLimits?(limits: LlmUsageLimits): void;
   /** The skills a step run gets: the saved selection for (node, step), resolved (11 §5). Default: none. */
   skills?(project: OpenProject, nodeId: string, stepId: string): ResolvedSkill[];
 }
@@ -492,6 +494,7 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
       const runCtx: LlmRunCtx = {
         signal: call.signal,
         onPid: (pid: number) => log.pid(pid),
+        ...(deps.onUsageLimits !== undefined ? { onUsageLimits: deps.onUsageLimits } : {}),
         onProgress: (p: LlmProgress) => {
           if (p.kind === 'stderr' && typeof p.text === 'string') log.stderr(p.text);
           else if (p.kind === 'event') {

@@ -30,6 +30,7 @@ export const llmRunnerModule = defineModule({
             listSkills({ userData: ctx.paths.userData, resources: ctx.paths.resources }, { added: settings.get('skills.added'), disabled: settings.get('skills.disabled') }),
         }),
       onBackendError: (e) => ctx.get('llmStatus').noteRunError(e),
+      onUsageLimits: (l) => ctx.get('llmStatus').noteUsageLimits(l),
     });
     runner.attach(ctx.get('projects'));
     ctx.provide('llmRunner', runner);

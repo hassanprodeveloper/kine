@@ -34,10 +34,25 @@ export const LlmStatusSchema = z.strictObject({
 });
 export type LlmStatusEvent = z.infer<typeof LlmStatusSchema>;
 
+/** DL-81: vendor-neutral usage windows a backend reports (percent 0-100, reset epoch ms). */
+export const LlmUsageWindowSchema = z.strictObject({
+  id: z.enum(["session", "weekly"]),
+  usedPercent: z.number().min(0).max(100),
+  resetsAt: z.number().nullable(),
+  status: z.enum(["allowed", "warning", "rejected"]),
+});
+export const LlmUsageLimitsSchema = z.strictObject({
+  backend: z.string(),
+  observedAt: z.number(),
+  windows: z.array(LlmUsageWindowSchema),
+});
+export type LlmUsageLimits = z.infer<typeof LlmUsageLimitsSchema>;
+
 declare module "./map" {
   interface EventMap {
     "llm.run.updated": z.infer<typeof LlmRunUpdatedSchema>;
     "llm.status": z.infer<typeof LlmStatusSchema>;
+    "llm.usageLimits": LlmUsageLimits;
   }
 }
-defineEventSchemas({ "llm.run.updated": LlmRunUpdatedSchema, "llm.status": LlmStatusSchema });
+defineEventSchemas({ "llm.run.updated": LlmRunUpdatedSchema, "llm.status": LlmStatusSchema, "llm.usageLimits": LlmUsageLimitsSchema });

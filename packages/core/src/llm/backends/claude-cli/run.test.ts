@@ -3,13 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { LlmRequest } from '@kine/schema';
+import { ClaudeCliSettingsSchema, type LlmRequest } from '@kine/schema';
 import { NodeProcessRunner } from '../../../host/node-process';
 import type { ProcessRunner, SpawnOptions, SpawnResult } from '../../../host/ports';
 import type { LlmProgress, LlmRunCtx } from '../../backend';
 import { STRIPPED_AUTH_ENV } from './env';
 import { createClaudeCliBackend, type ClaudeCliDeps } from './index';
-import { NPM_SHIM_HINT } from './run';
+import { NPM_SHIM_HINT, runClaude, type RunDeps } from './run';
 
 const FAKE = fileURLToPath(new URL('../../../../../../tooling/fake-claude/claude', import.meta.url));
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -292,5 +292,38 @@ describe('Windows npm shim (DL-39, Q-1-87)', () => {
     const s = await backendOf({ runner: stub(), platform: 'win32', getOverridePath: () => exe, fileExists: () => true }).detect();
     expect(s.status).toBe('installed');
     expect(s.hint).toBeUndefined();
+  });
+});
+
+describe('usage limits from the run stream (DL-81)', () => {
+  const RL = '{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","rateLimitType":"five_hour","unifiedWindows":{"five_hour":{"utilization":0.01,"resetsAt":1796214000,"status":"allowed"},"seven_day":{"utilization":0.23,"resetsAt":1796644800,"status":"allowed"}}}}';
+  const OK = JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'x', structured_output: { firstLine: 'a' } });
+  // A stub runner: no Claude Code process is spawned.
+  const stubRunner = (lines: string[]): ProcessRunner => ({
+    spawn: (_f: string, _a: string[], o: SpawnOptions): Promise<SpawnResult> => {
+      o.onStdout?.(lines.join('\n') + '\n');
+      return Promise.resolve({ code: 0, signal: null, stdout: '', stderr: '' } as unknown as SpawnResult);
+    },
+  } as unknown as ProcessRunner);
+  const run = (lines: string[]) => {
+    const got: unknown[] = [];
+    const c: LlmRunCtx = { ...ctx(), onUsageLimits: (l) => void got.push(l) };
+    const deps: RunDeps = {
+      runner: stubRunner(lines), platform: 'darwin', now: () => 7, env: {}, tempDir: dir,
+      settings: () => ClaudeCliSettingsSchema.parse({}),
+      binary: () => Promise.resolve({ path: '/stub/claude', version: '2.1.333' }),
+    };
+    return runClaude(deps, req(), c).then(() => got);
+  };
+
+  it('a run that emits the line reports it once', async () => {
+    const got = await run([RL, OK]);
+    expect(got).toEqual([{ backend: 'claude-cli', observedAt: 7, windows: [
+      { id: 'session', usedPercent: 1, resetsAt: 1796214000000, status: 'allowed' },
+      { id: 'weekly', usedPercent: 23, resetsAt: 1796644800000, status: 'allowed' },
+    ] }]);
+  });
+  it('a malformed line reports nothing', async () => {
+    expect(await run(['{"type":"rate_limit_event","rate_limit_info":{"utilization":"x"}}', OK])).toEqual([]);
   });
 });

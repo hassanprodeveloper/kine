@@ -174,6 +174,22 @@ describe('testClaude (Q-1-53, DL-28)', () => {
     expect(c.opts.env).toEqual({ PATH: '/bin' });
   });
 
+  it('reports a rate_limit_event from the ping through onUsageLimits (DL-81); a malformed one changes nothing', async () => {
+    const got: unknown[] = [];
+    const line = `{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","rateLimitType":"five_hour","unifiedWindows":{"five_hour":{"utilization":0.01,"resetsAt":1796214000,"status":"allowed"},"seven_day":{"utilization":0.23,"resetsAt":1796644800,"status":"allowed"}}}}\n`;
+    const d = stubDeps(stub({ stdout: init() + line + result({}) }), { onUsageLimits: (l) => void got.push(l) });
+    expect((await testClaude(d, installed)).auth).toBe('signed_in');
+    expect(got).toEqual([
+      { backend: 'claude-cli', observedAt: 1_000_000, windows: [
+        { id: 'session', usedPercent: 1, resetsAt: 1796214000000, status: 'allowed' },
+        { id: 'weekly', usedPercent: 23, resetsAt: 1796644800000, status: 'allowed' },
+      ] },
+    ]);
+    const bad: unknown[] = [];
+    await testClaude(stubDeps(stub({ stdout: init() + '{"type":"rate_limit_event","rate_limit_info":"x"}\n' + result({}) }), { onUsageLimits: (l) => void bad.push(l) }), installed);
+    expect(bad).toEqual([]);
+  });
+
   it('ok -> signed_in, no error (real run through the fake)', async () => {
     const log = join(dir, 'log.ndjson');
     const s = await testClaude(fakeDeps('ok', {}, log), installed);

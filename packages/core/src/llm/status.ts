@@ -1,6 +1,6 @@
 // LlmStatusService: runs backend checks, caches the result in app.db settings (`llm.status`) and emits the
 // `llm.status` app event when it changes (08 §1, 03 §2). One shape for cache, event and snapshot (Q-1-73).
-import { LlmStatusSchema, type BackendStatus, type LlmStatusEvent } from '@kine/schema';
+import { LlmStatusSchema, LlmUsageLimitsSchema, type BackendStatus, type LlmStatusEvent, type LlmUsageLimits } from '@kine/schema';
 import type { SettingsRepo } from '../app/settings';
 import type { EventLog } from '../events/log';
 import type { LlmBackend } from './backend';
@@ -110,6 +110,21 @@ export class LlmStatusService {
     events.transaction(this.d.tx, () => {
       this.d.settings.set('llm.status', next);
       events.emit([{ type: 'llm.status', entityId: next.backend, data: next }]);
+    });
+  }
+
+  /** DL-81: the stored usage reading, or null before the first. */
+  usageLimits(): LlmUsageLimits | null {
+    return this.d.settings.get('llm.usageLimits');
+  }
+
+  /** DL-81: persist the latest reading (survives restarts) and emit `llm.usageLimits`, once per reading. */
+  noteUsageLimits(limits: LlmUsageLimits): void {
+    const next = LlmUsageLimitsSchema.parse(limits);
+    const events = this.d.events();
+    events.transaction(this.d.tx, () => {
+      this.d.settings.set('llm.usageLimits', next);
+      events.emit([{ type: 'llm.usageLimits', entityId: next.backend, data: next }]);
     });
   }
 

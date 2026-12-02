@@ -50,7 +50,7 @@ function setup(initial: LlmStatusEvent | null = null) {
     tx: (fn) => fn(),
     now: () => NOW,
   });
-  return { svc, seen, store, calls, set: (b: BackendStatus) => void (next = b) };
+  return { svc, log, seen, store, calls, set: (b: BackendStatus) => void (next = b) };
 }
 
 describe('toLlmStatus (03 §2 llm.status)', () => {
@@ -194,5 +194,19 @@ describe('loginExpiresSoon', () => {
     expect(loginExpiresSoon(null, now)).toBe(false);
     expect(loginExpiresSoon('<REDACTED>', now)).toBe(false);
     expect(loginExpiresSoon(undefined, now)).toBe(false);
+  });
+});
+
+describe('usage limits (DL-81)', () => {
+  const L = { backend: 'claude-cli', observedAt: 5, windows: [{ id: 'session' as const, usedPercent: 1, resetsAt: 9, status: 'allowed' as const }] };
+  it('is null before the first reading; noteUsageLimits persists and emits once', () => {
+    const t = setup();
+    t.store.set('llm.usageLimits', 'null');
+    const emitted: unknown[] = [];
+    t.log.on('llm.usageLimits', (e) => emitted.push(e.data));
+    expect(t.svc.usageLimits()).toBeNull();
+    t.svc.noteUsageLimits(L);
+    expect(t.svc.usageLimits()).toEqual(L);
+    expect(emitted).toEqual([L]);
   });
 });

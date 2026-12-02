@@ -6,11 +6,12 @@ import { KineErrorException, kineError } from '../../../errors';
 import type { ProcessRunner } from '../../../host/ports';
 import type { LlmRunCtx } from '../../backend';
 import { buildArgs, userMessageLine } from './args';
+import { BACKEND_ID } from './detect';
 import { childEnv } from './env';
 import { classifyRun } from './map-error';
 import { systemWithSkills } from './skills-dir';
 import { spawnTarget } from './spawn-target';
-import { MalformedEvent, NdjsonSplitter, findResult, initInfo, phaseOf } from './stream';
+import { MalformedEvent, NdjsonSplitter, findResult, initInfo, parseUsageLimits, phaseOf } from './stream';
 
 /** DL-39 hint: shown by detect and carried by the `llm_incompatible` that a step run on an npm shim fails with. */
 export const NPM_SHIM_HINT =
@@ -74,6 +75,8 @@ export async function runClaude(d: RunDeps, req: LlmRequest, ctx: LlmRunCtx, mod
     const splitter = new NdjsonSplitter();
     const emit = (events: Record<string, unknown>[]): void => {
       for (const event of events) {
+        const limits = ctx.onUsageLimits ? parseUsageLimits(event, BACKEND_ID, d.now()) : null;
+        if (limits !== null) ctx.onUsageLimits?.(limits);
         const phase = phaseOf(event);
         ctx.onProgress({ kind: 'event', event, ...(phase !== undefined ? { phase } : {}) });
       }

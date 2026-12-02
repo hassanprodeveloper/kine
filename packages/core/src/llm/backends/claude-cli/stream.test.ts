@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { MalformedEvent, NdjsonSplitter, findResult, initInfo, phaseOf, resultText } from './stream';
+import { MalformedEvent, NdjsonSplitter, findResult, initInfo, parseUsageLimits, phaseOf, resultText } from './stream';
 
 const fx = (n: string): string => readFileSync(fileURLToPath(new URL(`../../../../test/fixtures/claude-cli/${n}`, import.meta.url)), 'utf8');
 
@@ -72,5 +72,44 @@ describe('resultText (P10-g 3)', () => {
     expect(resultText({ type: 'result', result: 'Not logged in' })).toBe('Not logged in');
     expect(resultText({ type: 'result', subtype: 'error_during_execution', errors: ['a', 'b'] })).toBe('a\nb');
     expect(resultText(undefined)).toBe('');
+  });
+});
+
+describe('parseUsageLimits (DL-81)', () => {
+  const recorded = (): Record<string, unknown> => JSON.parse(readFileSync(fileURLToPath(new URL('./__fixtures__/rate-limit-event.2.1.333.ndjson', import.meta.url)), 'utf8').trim()) as Record<string, unknown>;
+  const info = (i: Record<string, unknown>): Record<string, unknown> => ({ type: 'rate_limit_event', rate_limit_info: i });
+
+  it('reads the recorded 2.1.333 line: session 1 %, weekly 23 %, reset times in ms', () => {
+    expect(parseUsageLimits(recorded(), 'claude-cli', 99)).toEqual({
+      backend: 'claude-cli',
+      observedAt: 99,
+      windows: [
+        { id: 'session', usedPercent: 1, resetsAt: 1796214000000, status: 'allowed' },
+        { id: 'weekly', usedPercent: 23, resetsAt: 1796644800000, status: 'allowed' },
+      ],
+    });
+  });
+  it('maps allowed_warning and rejected', () => {
+    const r = parseUsageLimits(info({ unifiedWindows: { five_hour: { utilization: 0.9, status: 'allowed_warning' }, seven_day: { utilization: 1, resetsAt: 5, status: 'rejected' } } }), 'b', 1);
+    expect(r?.windows).toEqual([
+      { id: 'session', usedPercent: 90, resetsAt: null, status: 'warning' },
+      { id: 'weekly', usedPercent: 100, resetsAt: 5000, status: 'rejected' },
+    ]);
+  });
+  it('falls back to the top-level utilization/resetsAt with rateLimitType', () => {
+    const r = parseUsageLimits(info({ status: 'allowed_warning', utilization: 0.8, resetsAt: 10, rateLimitType: 'seven_day' }), 'b', 1);
+    expect(r?.windows).toEqual([{ id: 'weekly', usedPercent: 80, resetsAt: 10000, status: 'warning' }]);
+  });
+  it('ignores unknown shapes', () => {
+    for (const ev of [
+      { type: 'result' },
+      { type: 'rate_limit_event' },
+      info({}),
+      info({ status: 'allowed' }),
+      info({ utilization: 0.5 }),
+      info({ utilization: 0.5, rateLimitType: 'seven_day_opus' }),
+      info({ unifiedWindows: { five_hour: { utilization: 'x' }, other: { utilization: 0.1 } } }),
+      info({ unifiedWindows: 'nope' }),
+    ]) expect(parseUsageLimits(ev, 'b', 1)).toBeNull();
   });
 });

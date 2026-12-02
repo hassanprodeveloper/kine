@@ -26,6 +26,7 @@ const samples: Record<string, unknown> = {
   "asset.updated": { state: "ready", mime: "video/mp4", width: 1920, height: 1080, duration_ms: 5000 },
   "llm.run.updated": { step: "script-extract", status: "done", error: null },
   "llm.status": { backend: "claude-cli", installed: true, version: "2.1.0", compatibility: "outdated", missingFlags: ["--x"], auth: "signed_in", authMethod: "claude.ai", isDefault: true },
+  "llm.usageLimits": { backend: "claude-cli", observedAt: 1, windows: [{ id: "session", usedPercent: 1, resetsAt: 2, status: "allowed" }] },
   "connectivity.changed": { device: "offline", targets: { "api.minimax.io": "unreachable" }, paused: 2 },
   "settings.updated": { changes: { projectsRoot: "/p" } },
   "provider.status": { provider: "byteplus", state: "paused", reason: "offline" },

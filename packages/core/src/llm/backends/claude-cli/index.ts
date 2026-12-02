@@ -10,6 +10,7 @@ import {
   type ClaudeCliSettings,
   type LlmCapabilities,
   type LlmRequest,
+  type LlmUsageLimits,
 } from '@kine/schema';
 import { KineErrorException, kineError } from '../../../errors';
 import type { ProcessRunner } from '../../../host/ports';
@@ -43,6 +44,8 @@ export interface ClaudeCliDeps {
   /** Where the macOS login `.command` file goes (defaults to the OS temp dir). */
   tempDir?: string;
   now(): number;
+  /** DL-81: a usage reading from the Test ping (`llm.test`); run readings go through `LlmRunCtx.onUsageLimits`. */
+  onUsageLimits?(limits: LlmUsageLimits): void;
   platform?: NodeJS.Platform;
   home?: string;
   env?: Record<string, string | undefined>;
@@ -79,6 +82,7 @@ export function createClaudeCliBackend(deps: ClaudeCliDeps): LlmBackend {
     env: childEnv({ configDir: deps.getConfigDir?.() ?? '' }, deps.env ?? process.env, { platform: platform() }),
     ...(deps.scriptHost !== undefined ? { scriptHost: deps.scriptHost } : {}),
     now: deps.now,
+    ...(deps.onUsageLimits !== undefined ? { onUsageLimits: deps.onUsageLimits } : {}),
   });
   /** The last login `.command` file; Terminal reads it after `open` returns, so it is removed on the next call. */
   let lastLoginScript: string | null = null;
