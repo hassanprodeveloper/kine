@@ -1,4 +1,4 @@
-import { TakeDetailResultSchema, TakeIssuesResultSchema, TakeReviseEstimateResultSchema, CatalogModelsResultSchema, ProjectsListResultSchema, StudioHistoryResultSchema, ProjectSnapshotResultSchema, ProviderListResultSchema, StorageFreeSpaceResultSchema, TrackerActivityResultSchema, TrackerRunningResultSchema, SceneDetailResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
+import { LessonsListResultSchema, TakeDetailResultSchema, TakeIssuesResultSchema, TakeReviseEstimateResultSchema, CatalogModelsResultSchema, ProjectsListResultSchema, StudioHistoryResultSchema, ProjectSnapshotResultSchema, ProviderListResultSchema, StorageFreeSpaceResultSchema, TrackerActivityResultSchema, TrackerRunningResultSchema, SceneDetailResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
 import { createKineClient } from '@kine/schema/client';
 import { ReactFlowProvider } from '@xyflow/react';
 import { createElement } from 'react';
@@ -12,7 +12,7 @@ import { mediaUrl, selectCardView, setMediaResolver } from '../../cards/Generati
 import { clockLabel } from '../../cards/badge';
 import { SHOTS, POSTER, POSTER_SHADE } from '../canvas-data';
 import { mediaUrls } from './media';
-import { LIVE_PROJECT_ID, LIVE_SEEDS, STUDIO_REPORT_TAKE_ID } from './seed';
+import { LIVE_PROJECT_ID, LIVE_SEEDS, SEED_LESSON_IDS, STUDIO_REPORT_TAKE_ID } from './seed';
 import { answerQuery, createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
@@ -599,6 +599,21 @@ describe('elements-tess seed (DL-98, S19-T06)', () => {
     expect(look.locked_sheet_asset_id).toBe(takes[0]!.output_asset_id);
     for (const t of takes) expect(seed.media?.[t.output_asset_id!]?.kind).toBe('sheet');
     expect(seed.snapshot.shotLooks.filter((l) => l.look_id === look.id)).toHaveLength(1);
+  });
+});
+
+describe('lessons seed (DL-100, S21-T07)', () => {
+  it('report-issue has one proposed and one approved lesson (schema-valid) and a take whose run was given the approved one', () => {
+    const seed = LIVE_SEEDS['report-issue']!;
+    expect(() => LessonsListResultSchema.parse({ lessons: seed.lessons })).not.toThrow();
+    expect(seed.lessons!.map((l) => l.status)).toEqual(['proposed', 'approved']);
+    expect(Object.values(seed.takeDetails!).flatMap((d) => d.lessonsUsed.map((l) => l.id))).toEqual([SEED_LESSON_IDS.approved]);
+  });
+
+  it('the stub answers lessons.list filtered by status', () => {
+    const seed = LIVE_SEEDS['report-issue']!;
+    expect((answerQuery(seed, 'lessons.list', { status: 'proposed' }) as { lessons: unknown[] }).lessons).toHaveLength(1);
+    expect((answerQuery(seed, 'lessons.list', {}) as { lessons: unknown[] }).lessons).toHaveLength(2);
   });
 });
 

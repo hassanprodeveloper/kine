@@ -54,6 +54,8 @@ export interface LiveSeed {
   takeDetails?: Record<string, QueryMap['take.detail']['result']>;
   /** The `take.issues` answers by take id (S20-T07): the issues `take.analyzeIssue` finds, as the stub returns them after it. */
   takeIssues?: Record<string, QueryMap['take.issues']['result']['issues']>;
+  /** The `lessons.list` answer (S21-T07): the film's lessons; the stub filters them by `status`. */
+  lessons?: QueryMap['lessons.list']['result']['lessons'];
   /** The `take.reviseEstimate` answer (S20-T07). */
   reviseEstimate?: QueryMap['take.reviseEstimate']['result'];
 }
@@ -529,6 +531,8 @@ export const REPORT_IMAGE_TAKE_ID = ulid(9001);
 export const REPORT_IMAGE_ASSET_ID = ulid(9002);
 /** S20-T08: a revised take of the report-issue video take (parent = that take; it is the card's current take, so Restore is offered on the parent). */
 export const REVISED_VIDEO_TAKE_ID = ulid(9201);
+/** S21-T07 (DL-100): one proposed and one approved lesson; the revised video take's run was given the approved one. */
+export const SEED_LESSON_IDS = { proposed: ulid(9301), approved: ulid(9302) } as const;
 export const REPORT_ISSUE_IDS = { one: ulid(9101), two: ulid(9102), three: ulid(9103) } as const;
 
 /** S20-T07: the pipeline with take details for a ready video take and a ready studio image take, the stubbed analysis and the estimate. */
@@ -544,12 +548,16 @@ function reportIssueSeed(withRevised = false): LiveSeed {
     usage: null,
     file: { displayPath: 'The Last Ferry/media/take-1' },
     attempts: [],
+    lessonsUsed: id === videoTakeId ? [{ id: SEED_LESSON_IDS.approved, text: "Keep Ali's jacket the same color in every shot.", scope: 'film' }] : [],
   });
   const issue = (id: string, takeId: string, cardKind: string, category: 'character_inconsistency' | 'composition' | 'visual_artifact', description: string, likelyCause: 'prompt' | 'random'): QueryMap['take.issues']['result']['issues'][number] => ({
     id, takeId, cardKind, modelId: 'seedance-2.5', subjectIds: [], category, severity: 'medium', description, fixInstruction: `Fix: ${description}`, likelyCause,
     source: 'user', note: 'Ali looks different', pin: null, resolvedByTakeId: null, lessonId: null, createdAt: T,
   });
   const revised = { ...videoTake, id: REVISED_VIDEO_TAKE_ID, number: 2, parent_take_id: videoTakeId };
+  const lesson = (id: string, status: 'proposed' | 'approved', text: string, evidenceCount: number, lastAppliedAt: number | null): QueryMap['lessons.list']['result']['lessons'][number] => ({
+    id, text, status, category: 'character_inconsistency', scopeKind: 'film', scopeId: null, modelId: null, cardKind: null, evidenceCount, appliedCount: lastAppliedAt === null ? 0 : 1, regressCount: 0, createdAt: T, updatedAt: T, lastAppliedAt,
+  });
   const revisedDetail = detail(REVISED_VIDEO_TAKE_ID, videoTake.card_id, videoTake.output_asset_id, 'video');
   const withChild = (snapshot: LiveSeed['snapshot']): LiveSeed['snapshot'] =>
     withRevised
@@ -571,6 +579,10 @@ function reportIssueSeed(withRevised = false): LiveSeed {
       [REPORT_IMAGE_TAKE_ID]: [issue(REPORT_ISSUE_IDS.three, REPORT_IMAGE_TAKE_ID, 'studio', 'composition', 'The horizon is tilted', 'prompt')],
     },
     reviseEstimate: { credits: 12, usd: 0.6, modelId: 'seedance-2.5' },
+    lessons: [
+      lesson(SEED_LESSON_IDS.proposed, 'proposed', 'Keep the ferry railing steady between frames.', 2, null),
+      lesson(SEED_LESSON_IDS.approved, 'approved', "Keep Ali's jacket the same color in every shot.", 3, T),
+    ],
   };
 }
 

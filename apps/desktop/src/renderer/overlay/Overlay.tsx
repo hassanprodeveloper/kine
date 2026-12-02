@@ -167,6 +167,17 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
             </dl>
           </div>
 
+          {detail.lessonsUsed.length === 0 ? null : (
+            <div className={styles['section']} data-testid="lessons-used">
+              <SectionHeader>Lessons used</SectionHeader>
+              <ul className={styles['prompt']}>
+                {detail.lessonsUsed.map((l) => (
+                  <li key={l.id}>{l.text}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <div className={styles['section']}>
             <SectionHeader>Timing</SectionHeader>
             <dl className={styles['facts']}>

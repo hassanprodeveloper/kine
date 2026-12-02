@@ -57,6 +57,8 @@ export const TakeDetailResultSchema = z.strictObject({
   /** `<project name>/<project-relative path>`: for display only. */
   file: z.strictObject({ displayPath: z.string() }).nullable(),
   attempts: z.array(TakeDetailAttemptSchema),
+  /** DL-100: the lessons the run that wrote this take's prompt was given (from `llm_run.lessons_json`); empty when none. */
+  lessonsUsed: z.array(z.strictObject({ id: z.string(), text: z.string(), scope: z.string() })),
 });
 export type TakeDetailResult = z.output<typeof TakeDetailResultSchema>;
 export type TakeDetailAttempt = z.output<typeof TakeDetailAttemptSchema>;

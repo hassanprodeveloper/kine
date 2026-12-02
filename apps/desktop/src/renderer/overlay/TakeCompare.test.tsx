@@ -11,6 +11,7 @@ const d = (id: string, number: number, kind: 'video' | 'image'): TakeDetailResul
   usage: null,
   file: null,
   attempts: [],
+  lessonsUsed: [],
 });
 const player = (t = 0, paused = true): SyncPlayer => ({ currentTime: t, paused, play: vi.fn(() => { return undefined; }), pause: vi.fn() });
 

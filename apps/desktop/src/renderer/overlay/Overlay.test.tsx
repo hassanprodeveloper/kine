@@ -9,6 +9,7 @@ const detail: TakeDetailResult = {
   media: { assetId: 'a1', kind: 'video', hasProxy: true },
   usage: null,
   file: { displayPath: 'Rooftop Film/scenes/S001_rooftop/SH01/takes/T02.mp4' },
+  lessonsUsed: [],
   attempts: [
     { id: 'at1', number: 1, trigger: 'user', state: 'failed', error: { code: 'provider_error', message: 'Generation failed', retryable: true, at: 5000 }, createdAt: 1000, submittedAt: 2000, finishedAt: 5000, providerJobId: null },
     { id: 'at2', number: 2, trigger: 'user', state: 'ready', error: null, createdAt: 6000, submittedAt: 7000, finishedAt: 62_000, providerJobId: 'cgt-abc' },
@@ -41,6 +42,12 @@ describe('OverlayView', () => {
     for (const text of ['A fox runs across a rooftop', 'seedance-2.5', 'byteplus', '720p', 'cgt-abc', '55.0 s'.replace('55.0', '55'), 'Rooftop Film/scenes/S001_rooftop/SH01/takes/T02.mp4', 'Attempt 1', 'provider_error: Generation failed']) {
       expect(out).toContain(text);
     }
+  });
+  it('lists the lessons the take\'s run was given, and no section without any (S21-T07)', () => {
+    expect(html()).not.toContain('Lessons used');
+    const out = html({ detail: { ...detail, lessonsUsed: [{ id: 'l1', text: 'Keep the jacket red.', scope: 'film' }] } });
+    expect(out).toContain('Lessons used');
+    expect(out).toContain('Keep the jacket red.');
   });
   it('the original variant plays the original file', () => {
     expect(html({ variant: 'original' })).toContain('src="app-media://p/p1/a1?v=original"');

@@ -60,3 +60,12 @@ describe('ReportIssueView', () => {
     expect(out).toMatch(/<button[^>]*disabled[^>]*>Regenerate/);
   });
 });
+
+describe('remember this for this film (S21-T07)', () => {
+  it('shows the button on an issue with no lesson yet, when a handler is given', () => {
+    const open = html({ step: 'review', issues: [issue('i1', 'prompt', 'x')], onRemember: () => undefined });
+    expect(open).toContain('Remember this for this film');
+    expect(html({ step: 'review', issues: [issue('i1', 'prompt', 'x')] })).not.toContain('Remember this for this film');
+    expect(html({ step: 'review', issues: [{ ...issue('i1', 'prompt', 'x'), lessonId: 'l1' }], onRemember: () => undefined })).not.toContain('Remember this for this film');
+  });
+});

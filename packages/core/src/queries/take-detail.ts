@@ -128,6 +128,19 @@ export const query = defineQuery({
       };
     });
 
+    // DL-100: the lessons of the run that wrote the prompt (`request_json.revise.runId`), in the run's order; unknown ids are skipped.
+    const lessonsUsed: TakeDetailResult['lessonsUsed'] = [];
+    const revise = record(request['revise']);
+    if (typeof revise['runId'] === 'string') {
+      const given = parse((db.prepare('SELECT lessons_json FROM llm_run WHERE id = ?').get(revise['runId']) as { lessons_json: string | null } | undefined)?.lessons_json ?? null);
+      for (const id of Array.isArray(given) ? given : []) {
+        const l = typeof id === 'string' ? (db.prepare('SELECT id, text, scope_kind, scope_id, model_id, card_kind FROM lesson WHERE id = ?').get(id) as { id: string; text: string; scope_kind: string; scope_id: string | null; model_id: string | null; card_kind: string | null } | undefined) : undefined;
+        if (l === undefined) continue;
+        const key = l.scope_id ?? l.model_id ?? l.card_kind;
+        lessonsUsed.push({ id: l.id, text: scrubText(l.text, roots), scope: l.scope_kind === 'film' || key === null ? l.scope_kind : `${l.scope_kind}:${key}` });
+      }
+    }
+
     return {
       take: {
         id: take.id,
@@ -150,6 +163,7 @@ export const query = defineQuery({
       usage: Object.keys(usage).length === 0 ? null : usage,
       file: rel === null ? null : { displayPath: `${project?.name ?? ''}/${rel}`.replace(/^\//, '') },
       attempts,
+      lessonsUsed,
     };
   },
 });

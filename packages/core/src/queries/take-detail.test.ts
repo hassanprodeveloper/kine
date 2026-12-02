@@ -141,4 +141,21 @@ describe('take.detail', () => {
     expect(() => run(ctx(undefined), { takeId: TAKE })).toThrowError(expect.objectContaining({ kine: expect.objectContaining({ code: 'invalid_request' }) }));
     expect(query.payload.safeParse({ takeId: 'nope' }).success).toBe(false);
   });
+
+  it('lessonsUsed: the lessons the run that wrote the prompt was given (S21-T07); empty when none', () => {
+    db.exec('ALTER TABLE llm_run ADD COLUMN lessons_json TEXT');
+    for (const col of ['scope_kind', 'scope_id', 'model_id', 'card_kind']) db.exec(`ALTER TABLE lesson ADD COLUMN ${col} TEXT`);
+    db.prepare("INSERT INTO lesson (id,text,scope_kind,scope_id) VALUES ('L1','Keep the jacket red.','film',NULL)").run();
+    db.prepare("INSERT INTO lesson (id,text,scope_kind,scope_id) VALUES ('L2','Hold the horizon level.','look','noir')").run();
+    db.prepare("INSERT INTO llm_run (id,step,backend,status,started_at,lessons_json) VALUES ('R1','take.revise','b','done',1,?)").run(JSON.stringify(['L2', 'L1', 'gone']));
+    seedTake();
+    expect(run(ctx(), { takeId: TAKE }).lessonsUsed).toEqual([]);
+    db.prepare('UPDATE take SET request_json = ? WHERE id = ?').run(JSON.stringify({ prompt: 'p', revise: { runId: 'R1' } }), TAKE);
+    const r = run(ctx(), { takeId: TAKE });
+    expect(TakeDetailResultSchema.parse(r)).toEqual(r);
+    expect(r.lessonsUsed).toEqual([
+      { id: 'L2', text: 'Hold the horizon level.', scope: 'look:noir' },
+      { id: 'L1', text: 'Keep the jacket red.', scope: 'film' },
+    ]);
+  });
 });

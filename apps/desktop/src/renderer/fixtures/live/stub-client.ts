@@ -37,6 +37,10 @@ export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): un
   if (type === 'take.issues') return { issues: seed.takeIssues?.[(payload as { takeId?: string } | undefined)?.takeId ?? ''] ?? [] };
   if (type === 'take.reviseEstimate') return seed.reviseEstimate;
   if (type === 'film.guide') return seed.guide ?? { markdown: null, rev: null, source: null, state: null };
+  if (type === 'lessons.list') {
+    const status = (payload as { status?: string } | undefined)?.status;
+    return { lessons: (seed.lessons ?? []).filter((l) => status === undefined || l.status === status) };
+  }
   if (type === 'skill.list') return seed.skills ?? [];
   if (type === 'skill.selection') return { names: seed.skillSelection ?? [] };
   if (type === 'scene.detail') return seed.sceneDetails?.[(payload as { sceneId?: string } | undefined)?.sceneId ?? ''];

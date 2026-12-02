@@ -8,6 +8,8 @@ import type { FilmBrief, QueryMap } from '@kine/schema';
 import type { Node, NodeProps } from '@xyflow/react';
 import { getKine } from '../kine';
 import { GuideDialog } from './GuideDialog';
+import { LessonsPanel } from '../lessons/LessonsPanel';
+import type { LessonItem } from '../lessons/SuggestedLessons';
 import { NewFilmDialog } from '../home/NewFilmDialog';
 import { Dialog } from '../sheets/Dialog';
 import { useKine, type KineState } from '../store';
@@ -143,6 +145,22 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
     await getKine().command('film.updateGuide', { markdown });
     await refetchGuide();
   };
+  // Lessons (S21-T07, DL-100): refetched on mount, after a lesson command and when a lesson.propose run changes.
+  const [lessons, setLessons] = useState<LessonItem[]>([]);
+  const [lessonsOpen, setLessonsOpen] = useState(false);
+  const proposeRuns = useKine((s) =>
+    Object.values(s.entities['llmRuns'] ?? {})
+      .filter((r) => String((r as Entity)['step']).startsWith('lesson.'))
+      .map((r) => `${String((r as Entity)['status'])}:${String((r as Entity)['finished_at'])}`)
+      .join(','),
+  );
+  const refetchLessons = (): void => {
+    void getKine()
+      .query('lessons.list', {}, `project:${projectId ?? ''}`)
+      .then((r) => setLessons(r.lessons), () => undefined);
+  };
+  useEffect(refetchLessons, [projectId, proposeRuns]);
+  const proposedCount = lessons.filter((l) => l.status === 'proposed').length;
   const [pending, setPending] = useState<FilmBrief | null>(null);
   const send = (next: FilmBrief, applyStyle: boolean): void => {
     setPending(null);
@@ -156,7 +174,8 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
   };
   return (
     <div data-testid="film-node" data-node-id={data.id}>
-      <FilmNodeView {...view} selected={selected === true} lod={lod} onEditBrief={() => setEditing(true)} guide={{ label: guideLabel, writing, onOpen: () => setGuideOpen(true) }} />
+      <FilmNodeView {...view} selected={selected === true} lod={lod} onEditBrief={() => setEditing(true)} guide={{ label: guideLabel, writing, onOpen: () => setGuideOpen(true) }} lessons={{ proposed: proposedCount, onOpen: () => setLessonsOpen(true) }} />
+      {lessonsOpen ? <LessonsPanel lessons={lessons} stream={`project:${projectId ?? ''}`} onChanged={refetchLessons} onClose={() => setLessonsOpen(false)} /> : null}
       {guideOpen ? <GuideDialog markdown={guide?.markdown ?? ''} writing={writing} onSave={saveGuide} onClose={() => setGuideOpen(false)} /> : null}
       {editing ? <NewFilmDialog videoModels={[]} edit={{ brief }} onSave={save} onClose={() => setEditing(false)} /> : null}
       {pending !== null ? (

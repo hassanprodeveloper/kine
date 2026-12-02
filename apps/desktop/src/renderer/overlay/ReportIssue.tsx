@@ -1,9 +1,10 @@
 // DL-99 (1)–(4) UI: report an issue on a take, let Claude turn the note into issues, tick the ones to fix and regenerate.
 // Report issue → `take.reportIssue`, Analyse → `take.analyzeIssue`, `take.issues` for the found rows, `take.reviseEstimate` for the
 // cost, Regenerate → `take.revise` with the ticked ids. The pin is optional: a click on an image or the current video time.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Issue, Pin } from '@kine/schema';
 import { getKine } from '../kine';
+import { SuggestedLessons, type LessonItem } from '../lessons/SuggestedLessons';
 import { Button, Input, Progress, SectionHeader, TextArea } from '../ui';
 import styles from './ReportIssue.module.css';
 
@@ -49,6 +50,9 @@ export interface ReportIssueViewProps {
   estimate: { credits: number; usd?: number | undefined } | null;
   withoutLessons: boolean;
   onWithoutLessons(v: boolean): void;
+  /** S21-T07: "Remember this for this film" on an issue (`issue.remember`); the proposed lessons then show under the list. */
+  onRemember?(issueId: string): void;
+  suggested?: ReactNode;
   busy: boolean;
   error: string | null;
   onAnalyse(): void;
@@ -73,9 +77,15 @@ export function ReportIssueView(p: ReportIssueViewProps) {
                 <span className={styles['grow']}>
                   <Input aria-label="Issue description" value={p.descriptions[i.id] ?? i.description ?? ''} onChange={(e) => p.onDescription(i.id, e.target.value)} />
                 </span>
+                {p.onRemember === undefined || i.lessonId !== null ? null : (
+                  <button type="button" className="k-btn k-btn--ghost k-btn--sm" onClick={() => p.onRemember?.(i.id)}>
+                    Remember this for this film
+                  </button>
+                )}
               </li>
             ))}
           </ul>
+          {p.suggested}
           {randomCause ? <span className={styles['note']}>A plain re-roll may be enough: some of these look random.</span> : null}
           {p.estimate !== null ? (
             <span className={styles['note']} data-testid="revise-estimate">
@@ -159,6 +169,16 @@ export default function ReportIssue({ projectId, takeId, pin, onClearPin, canPin
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const [estimate, setEstimate] = useState<{ credits: number; usd?: number | undefined } | null>(null);
   const [withoutLessons, setWithoutLessons] = useState(false);
+  const [proposed, setProposed] = useState<LessonItem[]>([]);
+  const refetchProposed = (): void => {
+    getKine()
+      .query('lessons.list', { status: 'proposed' }, stream)
+      .then((r) => setProposed(r.lessons), () => undefined);
+  };
+  const remember = (issueId: string): void => {
+    setError(null);
+    getKine().command('issue.remember', { issueId }, stream).then(refetchProposed, fail);
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fail = (err: unknown): void => setError(err instanceof Error ? err.message : String(err));
@@ -185,6 +205,7 @@ export default function ReportIssue({ projectId, takeId, pin, onClearPin, canPin
         const own = all.filter((i) => found.issueIds.includes(i.id));
         setIssues(own.length > 0 ? own : all.filter((i) => i.id === issueId));
         setStep('review');
+        refetchProposed();
       } catch (err) {
         fail(err);
         setStep('write');
@@ -227,6 +248,8 @@ export default function ReportIssue({ projectId, takeId, pin, onClearPin, canPin
       estimate={estimate}
       withoutLessons={withoutLessons}
       onWithoutLessons={setWithoutLessons}
+      onRemember={remember}
+      suggested={<SuggestedLessons lessons={proposed} stream={stream} onChanged={refetchProposed} />}
       busy={busy}
       error={error}
       onAnalyse={analyse}
