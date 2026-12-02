@@ -358,6 +358,17 @@ describe('scene commands', () => {
       expect((await r.query<{ status: string; approved: boolean }>('scene.detail', { sceneId: ids[0] })).status).toBe('approved');
     });
 
+    it('freezes no look for a subject with only an unlocked ready sheet (A-6, A-35)', async () => {
+      const r = await boot();
+      const { ids } = seed(r, 1);
+      seedSubjects(r, ids[0]!);
+      r.open.db.sqlite.exec(`
+        INSERT INTO card (id,node_id,kind,look_id) VALUES ('cu','ns2','sheet','look-4');
+        INSERT INTO take (id,card_id,number,kind,request_json,status,output_asset_id,created_at) VALUES ('tu','cu',1,'standard','{}','ready','as1',1);`);
+      await r.ok('scene.approve', { sceneId: ids[0] });
+      expect(rows(r, "SELECT look_id FROM scene_subject WHERE subject_id = 'u2'")).toEqual([{ look_id: null }]);
+    });
+
     /** A location subject with one locked look, linked as the scene's location only (no scene_subject row). */
     function seedLocation(r: Rig, sceneId: string): { subjectId: string; lookId: string } {
       const sql = r.open.db.sqlite;

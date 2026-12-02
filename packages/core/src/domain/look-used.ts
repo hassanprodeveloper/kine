@@ -24,6 +24,7 @@ function newestSheetAsset(db: SqliteDb, whereSql: string, arg: string): { assetI
   return row ?? null;
 }
 
+/** Locked-only (A-6, A-35): the frozen look, else the first locked look, else null. `previewAssetId` here is the locked sheet only. */
 export function lookUsed(db: SqliteDb, subjectId: string, frozenLookId: string | null): SceneSubjectUse['lookUsed'] {
   const row =
     frozenLookId !== null
@@ -31,18 +32,20 @@ export function lookUsed(db: SqliteDb, subjectId: string, frozenLookId: string |
       : (db
           .prepare('SELECT id, name, locked_sheet_asset_id FROM look WHERE subject_id = ? AND locked_sheet_asset_id IS NOT NULL ORDER BY id LIMIT 1')
           .get(subjectId) as LookRow | undefined);
-  if (row !== undefined) {
-    // DL-89 preview: the locked sheet, else this look's newest ready sheet, else the subject's newest ready sheet of any look.
-    const preview =
-      row.locked_sheet_asset_id ??
-      newestSheetAsset(db, 'c.look_id = ?', row.id)?.assetId ??
-      newestSheetAsset(db, 'c.look_id IN (SELECT id FROM look WHERE subject_id = ?)', subjectId)?.assetId ??
-      null;
-    return { lookId: row.id, name: row.name, lockedAssetId: row.locked_sheet_asset_id, previewAssetId: preview };
+  if (row === undefined) return null;
+  return { lookId: row.id, name: row.name, lockedAssetId: row.locked_sheet_asset_id, previewAssetId: row.locked_sheet_asset_id };
+}
+
+/**
+ * DL-89 preview only (never a look choice): the look's locked sheet, else its newest ready sheet, else the subject's newest
+ * ready sheet of any look. `lookId` is the look the asset belongs to (the look itself when `lookId` is given).
+ */
+export function previewAsset(db: SqliteDb, subjectId: string, lookId: string | null): { assetId: string; lookId: string } | null {
+  if (lookId !== null) {
+    const row = db.prepare('SELECT locked_sheet_asset_id FROM look WHERE id = ?').get(lookId) as { locked_sheet_asset_id: string | null } | undefined;
+    if (row?.locked_sheet_asset_id) return { assetId: row.locked_sheet_asset_id, lookId };
+    const own = newestSheetAsset(db, 'c.look_id = ?', lookId);
+    if (own !== null) return own;
   }
-  // No look used (nothing locked): an unlocked ready sheet still gives the row a preview, named by the look it belongs to.
-  const any = newestSheetAsset(db, 'c.look_id IN (SELECT id FROM look WHERE subject_id = ?)', subjectId);
-  if (any === null) return null;
-  const look = db.prepare('SELECT id, name, locked_sheet_asset_id FROM look WHERE id = ?').get(any.lookId) as LookRow;
-  return { lookId: look.id, name: look.name, lockedAssetId: null, previewAssetId: any.assetId };
+  return newestSheetAsset(db, 'c.look_id IN (SELECT id FROM look WHERE subject_id = ?)', subjectId);
 }

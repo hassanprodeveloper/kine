@@ -5,7 +5,7 @@ import type { SqliteDb } from '../db/sqlite';
 import { kineError } from '../errors';
 import { defineQuery } from './define';
 import { sceneFilmLook } from './scene-detail/film-look';
-import { lookUsed } from '../domain/look-used';
+import { lookUsed, previewAsset } from '../domain/look-used';
 import { sceneStatus } from '../domain/scene-status';
 
 interface SceneRow {
@@ -56,7 +56,15 @@ export const query = defineQuery({
       )
       .all(sceneId) as UseRow[];
     const frozen = new Map(uses.map((u) => [u.subject_id, u.look_id]));
-    const use = (subjectId: string, name: string): SceneSubjectUse => ({ subjectId, name, lookUsed: lookUsed(db, subjectId, frozen.get(subjectId) ?? null) });
+    // The look used is locked-only (A-6); the DL-89 preview is computed apart and never changes which look a scene uses.
+    const use = (subjectId: string, name: string): SceneSubjectUse => {
+      const used = lookUsed(db, subjectId, frozen.get(subjectId) ?? null);
+      const preview = previewAsset(db, subjectId, used?.lookId ?? null);
+      if (used !== null) return { subjectId, name, lookUsed: { ...used, previewAssetId: preview?.assetId ?? null } };
+      if (preview === null) return { subjectId, name, lookUsed: null };
+      const look = db.prepare('SELECT name FROM look WHERE id = ?').get(preview.lookId) as { name: string };
+      return { subjectId, name, lookUsed: { lookId: preview.lookId, name: look.name, lockedAssetId: null, previewAssetId: preview.assetId } };
+    };
     const ofKind = (kind: string): SceneSubjectUse[] => uses.filter((u) => u.kind === kind).map((u) => use(u.subject_id, u.name));
 
     const loc =

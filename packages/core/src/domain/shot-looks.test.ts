@@ -57,6 +57,20 @@ describe('writeShotLooks', () => {
       { shot_id: 'sh', subject_id: 'H', look_id: 'H1' },
     ]);
   });
+  it('writes no shot_look row for a subject with only an unlocked ready sheet (A-6, A-35)', () => {
+    base();
+    db.exec(
+      [
+        subject('U', 'character'), look('U1', 'U', false),
+        "INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at) VALUES ('ax','image','sheet','a/x.png','ready','generated',1);",
+        "INSERT INTO card (id,node_id,kind,look_id) VALUES ('cx','n','sheet','U1');",
+        "INSERT INTO take (id,card_id,number,kind,request_json,status,output_asset_id,created_at) VALUES ('tx','cx',1,'standard','{}','ready','ax',1);",
+        "INSERT INTO scene_subject (scene_id,subject_id) VALUES ('sc','U');",
+      ].join('\n'),
+    );
+    expect(writeShotLooks(db, 'sc', 'sh')).toBe(0);
+    expect(rows()).toEqual([]);
+  });
   it('is idempotent', () => {
     base();
     db.exec([subject('A', 'character'), look('A1', 'A', true), "INSERT INTO scene_subject (scene_id,subject_id) VALUES ('sc','A');"].join('\n'));
