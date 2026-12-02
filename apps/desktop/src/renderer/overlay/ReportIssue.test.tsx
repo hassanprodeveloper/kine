@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Issue } from '@kine/schema';
-import { ReportIssueView, estimateLabel, pinFromClick, pinFromTime, pinLabel, tickedIds, type ReportIssueViewProps } from './ReportIssue';
+import { ReportIssueView, estimateLabel, issueEditsFor, pinFromClick, pinFromTime, pinLabel, tickedIds, type ReportIssueViewProps } from './ReportIssue';
 
 const issue = (id: string, likelyCause: Issue['likelyCause'], description: string): Issue => ({
   id, takeId: 't1', cardKind: 'shot_video', modelId: 'm', subjectIds: [], category: 'composition', severity: 'low', description, fixInstruction: null,
@@ -25,6 +25,14 @@ describe('report issue helpers', () => {
     expect(tickedIds([{ id: 'a' }, { id: 'b' }], new Set(['a']))).toEqual(['b']);
     expect(estimateLabel({ credits: 12, usd: 0.6 })).toBe('About 12 credits (≈ $0.60)');
     expect(estimateLabel({ credits: 3 })).toBe('About 3 credits');
+  });
+
+  it('edits are sent only for ticked issues whose text changed', () => {
+    const a = issue('a', 'prompt', 'six legs');
+    const b = issue('b', 'prompt', 'blurry');
+    const c = issue('c', 'prompt', 'dark');
+    expect(issueEditsFor([a, b, c], new Set(['c']), { a: 'four legs', b: 'blurry', c: 'brighter' })).toEqual([{ issueId: 'a', note: 'four legs' }]);
+    expect(issueEditsFor([a], new Set(), {})).toEqual([]);
   });
 });
 

@@ -41,11 +41,15 @@ export const TakeAnalyzeIssuePayloadSchema = z.strictObject({ issueId: UlidSchem
 export const TakeAnalyzeIssueResultSchema = z.strictObject({ issueIds: z.array(UlidSchema), summary: z.string() });
 
 /** `take.revise` (DL-99): a new take on the same card from the chosen issues; replaces `take.reviseAfterReject`. */
-export const TakeRevisePayloadSchema = z.strictObject({
-  fromTakeId: UlidSchema,
-  issueIds: z.array(UlidSchema).min(1),
-  withLessons: z.boolean(),
-});
+export const TakeRevisePayloadSchema = z
+  .strictObject({
+    fromTakeId: UlidSchema,
+    issueIds: z.array(UlidSchema).min(1),
+    withLessons: z.boolean(),
+    /** The user's edited issue text (DL-99 (3)); each id must also be in `issueIds`. Stored on `issue.note` before the revise starts. */
+    issueEdits: z.array(z.strictObject({ issueId: UlidSchema, note: z.string().min(1).max(500) })).optional(),
+  })
+  .refine((p) => (p.issueEdits ?? []).every((e) => p.issueIds.includes(e.issueId)), { message: 'issueEdits must name ticked issues', path: ['issueEdits'] });
 export const TakeReviseResultSchema = z.strictObject({ takeId: UlidSchema });
 
 /** `take.select` (DL-99): Accept and Restore; sets `current_take_id` and `selected_take_id` on the card. */

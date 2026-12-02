@@ -16,6 +16,8 @@ async function openOverlay(page: import('@playwright/test').Page): Promise<void>
 const sent = (page: import('@playwright/test').Page): Promise<Sent> => page.evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands);
 
 const CHILD = '01JFX000000000000000009201';
+// The seed's video take (REVISED_VIDEO_TAKE_ID's parent): the shot SH02 take 1.
+const PARENT = '01JFX000000000000000001063';
 
 test('DL99 compare shows both takes, the players stay in sync and Accept selects the child', async ({ page }) => {
   await openOverlay(page);
@@ -41,5 +43,5 @@ test('DL99 Restore on the parent sends take.select with the parent', async ({ pa
   await page.getByTestId('take-strip').getByRole('button', { name: /Take 1/ }).click();
   await page.getByRole('button', { name: 'Restore' }).click();
   const select = (await sent(page)).find((c) => c.type === 'take.select');
-  expect(select?.payload).toMatchObject({ takeId: expect.not.stringMatching(CHILD) });
+  expect(select?.payload).toEqual({ takeId: PARENT });
 });

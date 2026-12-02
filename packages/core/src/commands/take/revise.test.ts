@@ -102,6 +102,18 @@ describe('take.revise', () => {
     expect(takes[0]).toMatchObject({ id: T1, status: 'ready' }); // source untouched
   });
 
+  it('stores an edited note on the issue row before the work and the revise step uses it; an edit for an unticked issue is invalid_request', async () => {
+    const r = await boot();
+    const bad = await r.call('take.revise', { fromTakeId: T1, issueIds: [I1], withLessons: false, issueEdits: [{ issueId: I2, note: 'nope' }] });
+    expect(!bad.ok && bad.error.code).toBe('invalid_request');
+    expect(r.sql.prepare('SELECT COUNT(*) AS n FROM take').get()).toEqual({ n: 1 });
+    const res = await r.call('take.revise', { fromTakeId: T1, issueIds: [I1, I2], withLessons: false, issueEdits: [{ issueId: I1, note: 'exactly four legs, no more' }] });
+    expect(res.ok).toBe(true);
+    expect(r.sql.prepare('SELECT note FROM issue WHERE id = ?').get(I1)).toEqual({ note: 'exactly four legs, no more' });
+    expect(r.backend.calls[0]!.req!.user).toContain('exactly four legs, no more');
+    expect(r.backend.calls[0]!.req!.user).toContain('show four legs');
+  });
+
   it('refuses a setting the model does not have, an unknown issue and no issues; creates nothing', async () => {
     const r = await boot();
     await r.call('take.revise', { fromTakeId: T1, issueIds: [I1], withLessons: false }); // consumes script 1

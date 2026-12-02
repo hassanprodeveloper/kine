@@ -23,8 +23,10 @@ test('DL99 report on a take sends both commands, shows the issues and revises th
   const sent = (): Promise<Sent> => page.evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands);
   const types = (await sent()).map((c) => c.type);
   expect(types).toEqual(expect.arrayContaining(['take.reportIssue', 'take.analyzeIssue']));
+  await list.getByRole('textbox', { name: 'Issue description' }).first().fill('Ali has a scar on the left cheek');
   await list.getByRole('checkbox').nth(1).uncheck();
   await panel.getByRole('button', { name: 'Regenerate' }).click();
   const revise = (await sent()).find((c) => c.type === 'take.revise');
   expect(revise?.payload).toMatchObject({ issueIds: ['01JFX000000000000000009101'], withLessons: true });
+  expect((revise?.payload as { issueEdits?: unknown }).issueEdits).toEqual([{ issueId: '01JFX000000000000000009101', note: 'Ali has a scar on the left cheek' }]);
 });

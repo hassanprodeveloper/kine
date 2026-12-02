@@ -17,13 +17,15 @@ export interface ReviseTakeInput {
   withLessons: boolean;
   /** `attempt.retry {changes}`: the edits are applied as given and Claude is not asked. */
   changes?: Record<string, unknown>;
+  /** Edited issue text (DL-99 (3)); stored on `issue.note` before the work starts, then used as the fix text. */
+  issueEdits?: { issueId: string; note: string }[];
 }
 
 interface SourceRow {
   id: string; card_id: string; kind: string; model_id: string | null; provider: string | null; request_json: string;
   card_kind: string; node_id: string; look_id: string | null; take_count: number;
 }
-interface IssueRow { id: string; category: string | null; description: string | null; fix_instruction: string | null }
+interface IssueRow { id: string; category: string | null; description: string | null; fix_instruction: string | null; note: string | null; edited?: boolean }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -52,12 +54,26 @@ export async function reviseTake(ctx: HandlerCtx, input: ReviseTakeInput): Promi
 
   const issues: IssueRow[] = [];
   for (const id of input.issueIds) {
-    const row = sqlite.prepare('SELECT id, category, description, fix_instruction FROM issue WHERE id = ? AND take_id = ?').get(id, src.id) as IssueRow | undefined;
+    const row = sqlite.prepare('SELECT id, category, description, fix_instruction, note FROM issue WHERE id = ? AND take_id = ?').get(id, src.id) as IssueRow | undefined;
     if (row === undefined) throw bad(`issue ${id} is not an issue of take ${src.id}`);
     issues.push(row);
   }
+  // Node-first: the edited text is stored before any work starts, then the revise reads the stored rows.
+  const edits = input.issueEdits ?? [];
+  for (const e of edits) if (!input.issueIds.includes(e.issueId)) throw bad(`issue ${e.issueId} is edited but not chosen`);
+  if (edits.length > 0) {
+    open.tx((tx) => {
+      for (const e of edits) tx.sqlite.prepare('UPDATE issue SET note = ? WHERE id = ?').run(e.note, e.issueId);
+    });
+    for (const e of edits) {
+      const row = issues.find((i) => i.id === e.issueId)!;
+      row.note = e.note;
+      row.edited = true;
+    }
+  }
+  const fixText = (i: IssueRow): string => (i.edited === true ? (i.note ?? '') : (i.fix_instruction ?? i.description ?? ''));
   if (issues.length === 0 && input.changes === undefined) throw bad('choose at least one issue');
-  const fixes = issues.map((i) => i.fix_instruction ?? i.description ?? '').filter((s) => s.trim() !== '');
+  const fixes = issues.map(fixText).filter((s) => s.trim() !== '');
   if (input.changes === undefined && fixes.length === 0) throw bad('the chosen issues have no fix instruction; analyse them first');
 
   const markResolved = (takeId: string) => {
@@ -89,7 +105,7 @@ export async function reviseTake(ctx: HandlerCtx, input: ReviseTakeInput): Promi
       cardKind: src.card_kind,
       sourcePrompt,
       sourceSpec: sourceSettings,
-      issues: issues.map((i) => ({ category: i.category, description: i.description, fixInstruction: i.fix_instruction ?? i.description ?? '' })),
+      issues: issues.map((i) => ({ category: i.category, description: i.edited === true ? i.note : i.description, fixInstruction: fixText(i) })),
       capability: { id: manifest.id, modality: manifest.modality, capabilities: manifest.capabilities, params: manifest.params } as Record<string, unknown>,
     };
     const result = await ctx.engine.get('llmRunner').runStep(

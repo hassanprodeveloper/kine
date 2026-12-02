@@ -43,6 +43,10 @@ describe("DL-99 issue and revise contracts", () => {
     expect(s.payload.parse({ fromTakeId: A, issueIds: [B], withLessons: true })).toBeTruthy();
     expect(s.payload.safeParse({ fromTakeId: A, issueIds: [], withLessons: true }).success).toBe(false);
     expect(s.payload.safeParse({ fromTakeId: A, issueIds: [B] }).success).toBe(false);
+    expect(s.payload.safeParse({ fromTakeId: A, issueIds: [B], withLessons: true, issueEdits: [{ issueId: B, note: "x" }] }).success).toBe(true);
+    expect(s.payload.safeParse({ fromTakeId: A, issueIds: [B], withLessons: true, issueEdits: [{ issueId: A, note: "x" }] }).success).toBe(false);
+    expect(s.payload.safeParse({ fromTakeId: A, issueIds: [B], withLessons: true, issueEdits: [{ issueId: B, note: "" }] }).success).toBe(false);
+    expect(s.payload.safeParse({ fromTakeId: A, issueIds: [B], withLessons: true, issueEdits: [{ issueId: B, note: "x".repeat(501) }] }).success).toBe(false);
     expect(s.result.parse({ takeId: A })).toEqual({ takeId: A });
   });
   it("take.select", () => {

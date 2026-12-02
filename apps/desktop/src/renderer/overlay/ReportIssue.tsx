@@ -21,6 +21,13 @@ export const pinLabel = (pin: Pin): string =>
 
 export const tickedIds = (issues: readonly { id: string }[], off: ReadonlySet<string>): string[] => issues.filter((i) => !off.has(i.id)).map((i) => i.id);
 
+/** The ticked issues whose text the user changed (DL-99 (3)); sent with `take.revise` so core stores and uses them. */
+export const issueEditsFor = (issues: readonly Issue[], off: ReadonlySet<string>, descriptions: Readonly<Record<string, string>>): { issueId: string; note: string }[] =>
+  issues.flatMap((i) => {
+    const text = descriptions[i.id]?.trim();
+    return off.has(i.id) || text === undefined || text === '' || text === (i.description ?? '') ? [] : [{ issueId: i.id, note: text.slice(0, 500) }];
+  });
+
 export const estimateLabel = (e: { credits: number; usd?: number | undefined }): string => `About ${e.credits} credits${e.usd !== undefined ? ` (≈ $${e.usd.toFixed(2)})` : ''}`;
 
 export type ReportStep = 'write' | 'analysing' | 'review';
@@ -187,8 +194,9 @@ export default function ReportIssue({ projectId, takeId, pin, onClearPin, canPin
   const regenerate = (): void => {
     setBusy(true);
     setError(null);
+    const issueEdits = issueEditsFor(issues, off, descriptions);
     getKine()
-      .command('take.revise', { fromTakeId: takeId, issueIds: tickedIds(issues, off), withLessons: !withoutLessons }, stream)
+      .command('take.revise', { fromTakeId: takeId, issueIds: tickedIds(issues, off), withLessons: !withoutLessons, ...(issueEdits.length > 0 ? { issueEdits } : {}) }, stream)
       .then(() => onClose())
       .catch(fail)
       .finally(() => setBusy(false));
