@@ -74,7 +74,7 @@ async function boot(testMode = false): Promise<Rig> {
         handle: () => undefined,
         close: () => undefined,
       } as never);
-      c.provide('media', { status: () => ({ available: false, reason: 'test' }), enqueueTake: () => undefined, enqueueProbe: (p: string, a: string) => void rig.enqueued.push(`${p}:${a}`), idle: async () => undefined });
+      c.provide('media', { status: () => ({ available: false, reason: 'test' }), enqueueTake: () => undefined, enqueueProbe: (p: string, a: string) => void rig.enqueued.push(`${p}:${a}`), sampleFrames: () => Promise.reject(new Error('not used')), idle: async () => undefined });
       c.get('downloader').setProbe((f) => (rig.probe.fn ? rig.probe.fn(f) : Promise.resolve()));
     },
   });

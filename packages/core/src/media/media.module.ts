@@ -7,6 +7,7 @@ import { defineModule } from '../modules';
 import type { OpenProject } from '../project/service';
 import { FfmpegRunner, downloadProbe, ffmpegBinaries } from './ffmpeg';
 import { makePoster } from './poster';
+import { sampleFrames, type SampleFramesResult } from './sample-frames';
 import { canMakeProxy, probeAndFillAsset, makeProxy, type MediaDeriveDeps } from './proxy';
 import { MediaQueue } from './queue';
 
@@ -16,6 +17,8 @@ export interface MediaService {
   enqueueTake(projectId: string, assetId: string): void;
   /** Fills dims/mime of an image asset (imported sheets, 2.07); no poster, no proxy. */
   enqueueProbe(projectId: string, assetId: string): void;
+  /** Review frames of a video take (DL-99 (2)); cached on disk. Needs the bundled ffmpeg. */
+  sampleFrames(a: { videoAbs: string; framesDirAbs: string; durationMs: number; frameMs?: number; signal?: AbortSignal }): Promise<SampleFramesResult>;
   /** Resolves when the queue is empty (tests). */
   idle(): Promise<void>;
 }
@@ -122,6 +125,7 @@ export const mediaModule = defineModule({
         const p = open.get(projectId);
         if (p) schedule(() => enqueueTake(p, assetId, { probe: true, poster: false, proxy: false }));
       },
+      sampleFrames: (a) => sampleFrames(runner, a),
       idle: async () => {
         await pending;
         await queue.idle();
