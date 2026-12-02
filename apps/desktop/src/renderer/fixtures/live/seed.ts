@@ -48,6 +48,8 @@ export interface LiveSeed {
   skillSelection?: string[];
   /** The `catalog.models` answer (S5-T11b): the composer's models, option specs and which providers have a key. */
   catalog?: CatalogModelsResult;
+  /** The `film.guide` answer (S18-T06): a template guide on a briefed film; the stub answers all-null when absent. */
+  guide?: QueryMap['film.guide']['result'];
 }
 
 const T = 1_700_000_000_000;
@@ -454,8 +456,14 @@ export const SEED_BRIEF: NonNullable<ProjectSnapshot['project']['brief']> = {
   tone: ['warm'],
   length: 'short',
 };
+/** S18-T06: the template guide a new film gets (state basic): the six headings of DL-97 (4). */
+export const SEED_GUIDE_MARKDOWN = [
+  '# Film guide',
+  ...['Film', 'Visual style', 'Writing scripts', 'Prompting characters', 'Prompting scenes and shots', 'Do not'].flatMap((h) => [`## ${h}`, `Template text for ${h.toLowerCase()}.`]),
+  '',
+].join('\n');
 function briefSeed(base: LiveSeed): LiveSeed {
-  return { ...base, snapshot: { ...base.snapshot, project: { ...base.snapshot.project, brief: SEED_BRIEF } } };
+  return { ...base, guide: { markdown: SEED_GUIDE_MARKDOWN, rev: 1, source: 'template', state: 'basic' }, snapshot: { ...base.snapshot, project: { ...base.snapshot.project, brief: SEED_BRIEF } } };
 }
 
 /** The `canvas-full-pipeline` seed with the video catalog (Seedance and Kling usable, Hailuo not) and the waiting SH04 set to the unusable Hailuo (DL-93, A-93). */

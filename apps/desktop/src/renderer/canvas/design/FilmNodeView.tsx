@@ -35,6 +35,8 @@ export interface FilmNodeViewProps extends NodeViewProps {
   onExportTimeline?(): void;
   /** S17-T05 (A-100): the live Film node's "Edit brief"; absent in the static fixtures, which draw the reference footer only. */
   onEditBrief?(): void;
+  /** S18-T06 (A-103): the live Film node's guide state line ("Guide: Basic" / "Writing…" / "Ready") and its Guide button; absent in the static fixtures. */
+  guide?: { label: string; writing: boolean; onOpen(): void };
 }
 
 function Thumb({ t }: { t: FilmThumb }) {
@@ -58,7 +60,7 @@ function Thumb({ t }: { t: FilmThumb }) {
   }
 }
 
-export function FilmNodeView({ sub, badge, rows, more, onExportClips, onExportTimeline, onEditBrief, ...view }: FilmNodeViewProps) {
+export function FilmNodeView({ sub, badge, rows, more, onExportClips, onExportTimeline, onEditBrief, guide, ...view }: FilmNodeViewProps) {
   return (
     <NodeFrame {...view} kind="film" ports={{ in: true, out: true }} icon={null} title="Film" sub={sub} badge={badge}>
       <div>
@@ -94,6 +96,17 @@ export function FilmNodeView({ sub, badge, rows, more, onExportClips, onExportTi
           <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={onEditBrief}>
             Edit brief
           </button>
+          {guide === undefined ? null : (
+            <>
+              <span className="k-node__sub" data-testid="film-guide-state">
+                {guide.writing ? <Icon name="loader" size={12} className="k-spin" /> : null} {guide.label}
+              </span>
+              <span className="k-spacer" />
+              <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={guide.onOpen}>
+                Guide
+              </button>
+            </>
+          )}
         </div>
       )}
       <div className="k-node__foot">

@@ -3,10 +3,11 @@
 // the store and are serialized to one string, so a node re-renders only when a selected take (or a shot's duration, a scene's
 // name or order) changes. Export clips / Export timeline render as drawn and do nothing (export engine, U15, §8).
 // `data = { id }` only (13 §8). C7: below 40% zoom the node renders its header only.
-import { memo, useMemo, useState } from 'react';
-import type { FilmBrief } from '@kine/schema';
+import { memo, useEffect, useMemo, useState } from 'react';
+import type { FilmBrief, QueryMap } from '@kine/schema';
 import type { Node, NodeProps } from '@xyflow/react';
 import { getKine } from '../kine';
+import { GuideDialog } from './GuideDialog';
 import { NewFilmDialog } from '../home/NewFilmDialog';
 import { Dialog } from '../sheets/Dialog';
 import { useKine, type KineState } from '../store';
@@ -120,6 +121,28 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
     return p?.brief ?? null;
   });
   const [editing, setEditing] = useState(false);
+  // The guide (S18-T06, A-102): refetched on mount, when film.updateGuide resolves and when a film.writeGuide run changes.
+  const [guide, setGuide] = useState<QueryMap['film.guide']['result'] | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const writeRuns = useKine((s) =>
+    Object.values(s.entities['llmRuns'] ?? {})
+      .filter((r) => (r as Entity)['step'] === 'film.writeGuide')
+      .map((r) => `${String((r as Entity)['status'])}:${String((r as Entity)['finished_at'])}`)
+      .join(','),
+  );
+  const refetchGuide = (): Promise<void> =>
+    getKine()
+      .query('film.guide', {}, `project:${projectId ?? ''}`)
+      .then(setGuide, () => undefined);
+  useEffect(() => {
+    void refetchGuide();
+  }, [projectId, writeRuns]);
+  const writing = guide?.state === 'writing';
+  const guideLabel = guide?.state === 'ready' ? 'Guide: Ready' : writing ? 'Guide: Writing…' : 'Guide: Basic';
+  const saveGuide = async (markdown: string): Promise<void> => {
+    await getKine().command('film.updateGuide', { markdown });
+    await refetchGuide();
+  };
   const [pending, setPending] = useState<FilmBrief | null>(null);
   const send = (next: FilmBrief, applyStyle: boolean): void => {
     setPending(null);
@@ -133,7 +156,8 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
   };
   return (
     <div data-testid="film-node" data-node-id={data.id}>
-      <FilmNodeView {...view} selected={selected === true} lod={lod} onEditBrief={() => setEditing(true)} />
+      <FilmNodeView {...view} selected={selected === true} lod={lod} onEditBrief={() => setEditing(true)} guide={{ label: guideLabel, writing, onOpen: () => setGuideOpen(true) }} />
+      {guideOpen ? <GuideDialog markdown={guide?.markdown ?? ''} writing={writing} onSave={saveGuide} onClose={() => setGuideOpen(false)} /> : null}
       {editing ? <NewFilmDialog videoModels={[]} edit={{ brief }} onSave={save} onClose={() => setEditing(false)} /> : null}
       {pending !== null ? (
         <Dialog title="Apply the new style to the film's look?" onClose={() => setPending(null)} width={460}>

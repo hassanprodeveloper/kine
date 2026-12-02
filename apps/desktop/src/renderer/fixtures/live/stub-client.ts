@@ -30,6 +30,7 @@ export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): un
   if (type === 'tracker.running') return { groups: (seed.runningGroups ?? []).map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, startedAt: tickerNow() - i.startedAt })) })) };
   if (type === 'llm.usageLimits') return seed.usage ?? null;
   if (type === 'provider.list') return { providers: seed.providers };
+  if (type === 'film.guide') return seed.guide ?? { markdown: null, rev: null, source: null, state: null };
   if (type === 'skill.list') return seed.skills ?? [];
   if (type === 'skill.selection') return { names: seed.skillSelection ?? [] };
   if (type === 'scene.detail') return seed.sceneDetails?.[(payload as { sceneId?: string } | undefined)?.sceneId ?? ''];
@@ -170,6 +171,16 @@ export function createStubPort(seed: LiveSeed): StubPort {
         // Claude "writes" the sheet prompt here (S4-T04), after a delay so the loader shows (S12-T04); every other command is acknowledged with null.
         if (m.type === 'sheet.writePrompt') {
           setTimeout(() => reply({ kind: 'result', id: m.id, ok: true, data: { prompt: 'Fixture sheet prompt written by Claude.' } }), WRITE_PROMPT_DELAY_MS);
+          return;
+        }
+        // `film.updateGuide`: an empty guide is refused as the engine does (S18-T06); otherwise the next revision, source `user`.
+        if (m.type === 'film.updateGuide') {
+          const md = (m.payload as { markdown?: string } | undefined)?.markdown ?? '';
+          if (md.trim() === '') reply({ kind: 'result', id: m.id, ok: false, error: { code: 'invalid_request', message: 'The guide cannot be saved: it is empty', retryable: false, at: 0 } });
+          else {
+            seed.guide = { markdown: md.trim() + '\n', rev: (seed.guide?.rev ?? 0) + 1, source: 'user', state: 'ready' };
+            reply({ kind: 'result', id: m.id, ok: true, data: { rev: seed.guide.rev } });
+          }
           return;
         }
         let data: unknown = null;

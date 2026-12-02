@@ -139,6 +139,12 @@ describe('scene-review seed (S2-T11a)', () => {
     expect(scenes.slice(0, -1).every((s) => (s.slugline ?? '').length < 60)).toBe(true);
   });
 
+  it('the canvas-full-pipeline seed carries a template guide with the six headings (S18-T06)', () => {
+    const g = LIVE_SEEDS['canvas-full-pipeline']!.guide!;
+    expect(g).toMatchObject({ state: 'basic', source: 'template', rev: 1 });
+    expect(g.markdown!.match(/^## /gm)).toHaveLength(6);
+  });
+
   it('the canvas-full-pipeline seed carries a film brief (S17-T05)', () => {
     expect(LIVE_SEEDS['canvas-full-pipeline']!.snapshot.project.brief).toMatchObject({ type: 'drama', style: 'cinematic_realism' });
   });

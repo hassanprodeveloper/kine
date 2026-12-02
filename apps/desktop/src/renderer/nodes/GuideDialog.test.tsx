@@ -1,0 +1,26 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { GuideDialogBody, type GuideDialogBodyProps } from './GuideDialog';
+
+const noop = () => undefined;
+const props: GuideDialogBodyProps = { markdown: '## Film\nText', writing: false, editing: false, draft: '', error: null, saving: false, onDraft: noop, onEdit: noop, onCancel: noop, onSave: noop, onClose: noop };
+
+describe('GuideDialogBody', () => {
+  it('reads the markdown as preformatted text with Edit enabled', () => {
+    const h = renderToStaticMarkup(<GuideDialogBody {...props} />);
+    expect(h).toContain('<pre');
+    expect(h).toContain('## Film');
+    expect(h).toMatch(/<button[^>]*>Edit<\/button>/);
+    expect(h).not.toMatch(/<button[^>]*disabled[^>]*>Edit</);
+  });
+  it('disables Edit while writing', () => {
+    expect(renderToStaticMarkup(<GuideDialogBody {...props} writing />)).toMatch(/<button[^>]*disabled[^>]*>Edit<\/button>/);
+  });
+  it('edits in a textarea and shows a refusal under the field', () => {
+    const h = renderToStaticMarkup(<GuideDialogBody {...props} editing draft="x" error="The guide cannot be saved: empty" />);
+    expect(h).toContain('k-input--area');
+    expect(h).toContain('k-field--error');
+    expect(h).toContain('The guide cannot be saved: empty');
+    expect(h).toMatch(/>Save<\/button>/);
+  });
+});
