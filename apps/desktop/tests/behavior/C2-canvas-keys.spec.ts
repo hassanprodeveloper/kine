@@ -50,6 +50,7 @@ test('C2 N and ⌘K are not bound; the toolbar tooltips show only label and key'
   expect(tips).toEqual([
     { text: 'Add node', keys: [] },
     { text: 'Fit to screen', keys: expect.arrayContaining(['1']) },
+    { text: 'Tidy up', keys: ['⇧', 'T'] },
     { text: 'Redo', keys: [] },
   ]);
 });

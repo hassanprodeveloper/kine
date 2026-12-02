@@ -1,5 +1,5 @@
 // Floating canvas toolbar, k-ctoolbar (CanvasToolbar.md; markup from reference/canvas-app-view.html).
-// Centered at the bottom of the canvas; Seven tools or fewer.
+// Centered at the bottom of the canvas; seven tools or fewer.
 import { Icon, type IconKey } from '../../shell/icons';
 import { Tooltip } from '../../ui/Tooltip';
 

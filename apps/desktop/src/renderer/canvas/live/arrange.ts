@@ -75,6 +75,8 @@ export function createPlaceTracker() {
   return {
     observe(nodes: readonly SizeSource[]): string[] {
       if (initial === null) {
+        // The first render has no nodes yet; the snapshot load is the first non-empty set.
+        if (nodes.length === 0) return [];
         initial = new Set(nodes.map((n) => n.id));
         return [];
       }

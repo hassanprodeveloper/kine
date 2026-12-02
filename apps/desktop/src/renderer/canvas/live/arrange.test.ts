@@ -54,4 +54,14 @@ describe('place tracker', () => {
     expect(t.observe([n('a', { width: 1, height: 1 }), n('b', { measured: { width: 3, height: 3 } })])).toEqual(['b']);
     expect(t.observe([n('a', { width: 1, height: 1 }), n('b', { measured: { width: 3, height: 3 } })])).toEqual([]);
   });
+
+  it('takes the initial set from the first non-empty load, not the first render', () => {
+    const t = createPlaceTracker();
+    const a = n('a', { width: 1, height: 1 });
+    const b = n('b', { width: 1, height: 1 });
+    expect(t.observe([])).toEqual([]);
+    expect(t.observe([a, b])).toEqual([]);
+    expect(t.observe([a, b])).toEqual([]);
+    expect(t.observe([a, b, n('c', { width: 2, height: 2 })])).toEqual(['c']);
+  });
 });

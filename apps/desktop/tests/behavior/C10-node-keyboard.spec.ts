@@ -13,6 +13,8 @@ test('C10 nodes take focus with a visible ring; arrows follow edges; Enter opens
   expect(ring).toEqual({ style: 'solid', width: '2px' });
   await page.keyboard.press('ArrowRight');
   await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement).dataset['id'])).not.toBe(await script.getAttribute('data-id'));
+  await expect(page.locator('.react-flow__node:focus').getByTestId('elements-node')).toHaveCount(1);
+  await page.keyboard.press('ArrowRight');
   await expect(page.locator('.react-flow__node:focus').getByTestId('scenes-node')).toHaveCount(1);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('complementary', { name: 'Scene details' })).toBeVisible();
