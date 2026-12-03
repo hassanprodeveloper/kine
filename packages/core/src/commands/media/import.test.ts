@@ -126,7 +126,7 @@ describe('media.import', () => {
     expect(rows(r, 'SELECT current_take_id, take_count FROM card WHERE id = ?', r.cardId)[0]).toEqual({ current_take_id: out.takeId, take_count: 1 });
     // Proxy and poster: the media module reacts to this committed ready video-take `asset.updated`, and the boot scan finds it too.
     expect(events).toContainEqual({ id: out.assetId, role: 'take', kind: 'video', state: 'ready' });
-    expect(findMissingWork(r.open, true)).toEqual([{ id: out.assetId, probe: false, poster: true, proxy: true }]);
+    expect(findMissingWork(r.open, true)).toEqual([{ id: out.assetId, probe: false, poster: true, proxy: true, lastFrame: true }]);
     expect((await r.call('take.approve', { takeId: out.takeId })).ok).toBe(true);
   });
 
