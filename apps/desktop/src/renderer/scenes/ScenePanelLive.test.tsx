@@ -255,3 +255,13 @@ describe('Edit with Claude (S4-T06, W18, R2, A-34)', () => {
     expect(html(detail({ approved: true }))).not.toContain('Ask Claude to change this scene');
   });
 });
+
+describe('scene panel tabs (V6-T05)', () => {
+  it('the live panel draws Scene, Bible and Plan with the Scene tab on', () => {
+    const out = html(detail());
+    expect(out).toContain('aria-label="Scene tabs"');
+    for (const t of ['Scene', 'Bible', 'Plan']) expect(out).toContain(`>${t}</button>`);
+    expect(out).toContain('Scene text');
+    expect(out).toContain('Approve scene');
+  });
+});

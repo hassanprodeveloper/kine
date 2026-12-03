@@ -72,7 +72,12 @@ export interface ScenePanelProps {
   shotsSkill?: ReactNode;
   /** Q21: the Skills picker in the Edit with Claude section, left of Send. */
   editSkill?: ReactNode;
+  /** V6-T05 (A-V6-T05-1): Scene / Bible / Plan tabs under the header. Without it the panel renders as before. `body` fills the panel on Bible and Plan. */
+  tabs?: { active: ScenePanelTab; onChange(tab: ScenePanelTab): void; body: ReactNode };
 }
+
+export type ScenePanelTab = 'Scene' | 'Bible' | 'Plan';
+export const SCENE_PANEL_TABS: readonly ScenePanelTab[] = ['Scene', 'Bible', 'Plan'];
 
 function AssetRow({ asset }: { asset: SceneAsset }) {
   return (
@@ -208,6 +213,21 @@ export function ScenePanel(p: ScenePanelProps) {
           <Icon name="x" size={16} />
         </button>
       </div>
+      {p.tabs === undefined ? null : (
+        <div className="k-section">
+          <div className="k-seg" role="group" aria-label="Scene tabs">
+            {SCENE_PANEL_TABS.map((t) => (
+              <button key={t} type="button" className={p.tabs?.active === t ? 'k-seg__item k-seg__item--on' : 'k-seg__item'} aria-pressed={p.tabs?.active === t} onClick={() => p.tabs?.onChange(t)}>
+                {t}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {p.tabs !== undefined && p.tabs.active !== 'Scene' ? (
+        <div style={{ flex: 1 }}>{p.tabs.body}</div>
+      ) : (
+      <>
       <div style={{ flex: 1 }}>
         <div className="k-section">
           <div className="k-overline">Scene</div>
@@ -307,6 +327,8 @@ export function ScenePanel(p: ScenePanelProps) {
           </>
         )}
       </div>
+      </>
+      )}
     </aside>
   );
 }

@@ -17,7 +17,8 @@ import { ReopenSceneDialog } from './design/ReopenSceneDialog';
 import { StageStrip, useProjectStages } from './StageStrip';
 import { SpendLine, useSceneSpend } from './SpendLine';
 import { blockedReason, useProjectNext, useShotsQuoteLabel } from './blocked';
-import { ScenePanel, type SceneAsset, type SceneEditExchange, type SceneTextRun } from './design/ScenePanel';
+import { BibleTab } from './BibleTab';
+import { ScenePanel, type ScenePanelTab, type SceneAsset, type SceneEditExchange, type SceneTextRun } from './design/ScenePanel';
 
 /** Where a scene's skill selections live (11 §5, Q21): target = the scene id, step `scene.splitShots` or `scene.edit`. */
 export const sceneSkillScope = (projectId: string, sceneId: string, stepId: 'scene.splitShots' | 'scene.edit'): SkillScope => ({ projectId, targetId: sceneId, stepId });
@@ -44,7 +45,7 @@ export function sceneDetailKey(entities: Record<string, Record<string, unknown> 
 }
 
 /** `scene.detail` of one scene, refetched when its key changes; null while loading or when the query fails. */
-export function useSceneDetail(sceneId: string): SceneDetailResult | null {
+export function useSceneDetail(sceneId: string, version = 0): SceneDetailResult | null {
   const projectId = useKine((s) => s.ui.projectId);
   const key = useKine((s) => sceneDetailKey(s.entities, sceneId));
   const [detail, setDetail] = useState<{ sceneId: string; value: SceneDetailResult } | null>(null);
@@ -60,7 +61,7 @@ export function useSceneDetail(sceneId: string): SceneDetailResult | null {
     return () => {
       cancelled = true;
     };
-  }, [projectId, sceneId, key]);
+  }, [projectId, sceneId, key, version]);
   return detail?.sceneId === sceneId ? detail.value : null;
 }
 
@@ -269,7 +270,8 @@ export function generateVideosFlow(
 export const storedShotsNodeId = (sceneId: string): string | null =>
   (kineStore.getState().entities['scenes']?.[sceneId] as { shots_node_id?: string | null } | undefined)?.shots_node_id ?? null;
 
-export function ScenePanelBody({ detail, projectId }: { detail: SceneDetailResult; projectId: string }) {
+export function ScenePanelBody({ detail, projectId, onBibleChanged }: { detail: SceneDetailResult; projectId: string; onBibleChanged?: () => void }) {
+  const [tab, setTab] = useState<ScenePanelTab>('Scene');
   const draft = useKine((s) => (s.ui.sceneEditDraft?.sceneId === detail.id ? s.ui.sceneEditDraft.text : ''));
   const [editsVersion, setEditsVersion] = useState(0);
   const edits = useSceneEdits(detail.id, editsVersion);
@@ -351,6 +353,18 @@ export function ScenePanelBody({ detail, projectId }: { detail: SceneDetailResul
         {...(generateQuote === null ? {} : { generateQuote })}
         onGenerateVideos={() => void generate().catch(() => undefined)}
         onClose={() => select(null)}
+        tabs={{
+          active: tab,
+          onChange: setTab,
+          body:
+            tab === 'Bible' ? (
+              <BibleTab sceneId={detail.id} projectId={projectId} bible={detail.bible ?? null} characters={detail.characters.map((c) => ({ subjectId: c.subjectId, name: c.name }))} onChanged={onBibleChanged ?? (() => undefined)} />
+            ) : (
+              <div className="k-section">
+                <div className="k-node__sub" style={{ whiteSpace: 'normal' }}>Plan comes next.</div>
+              </div>
+            ),
+        }}
         shotsSkill={<SkillPicker label="Shots skill" scope={sceneSkillScope(projectId, detail.id, 'scene.splitShots')} />}
         editSkill={<SkillPicker label="Skills" scope={sceneSkillScope(projectId, detail.id, 'scene.edit')} />}
       />
@@ -373,7 +387,8 @@ export function ScenePanelBody({ detail, projectId }: { detail: SceneDetailResul
 export function ScenePanelLive() {
   const projectId = useKine((s) => s.ui.projectId);
   const sceneId = useKine((s) => (s.ui.selection?.kind === 'scene' ? s.ui.selection.id : null));
-  const detail = useSceneDetail(sceneId ?? '');
+  const [version, setVersion] = useState(0);
+  const detail = useSceneDetail(sceneId ?? '', version);
   if (projectId === null || sceneId === null || detail === null) return <aside className="k-detail" aria-label="Scene details" />;
-  return <ScenePanelBody detail={detail} projectId={projectId} />;
+  return <ScenePanelBody detail={detail} projectId={projectId} onBibleChanged={() => setVersion((v) => v + 1)} />;
 }
