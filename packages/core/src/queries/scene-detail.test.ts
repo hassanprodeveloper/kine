@@ -87,6 +87,14 @@ describe('scene.detail', () => {
     expect(run('b').number).toBe(2);
   });
 
+  it('returns the bible, null when unset', () => {
+    scene();
+    expect(run('s1').bible).toBeNull();
+    const bible = { place: 'Kitchen', time: 'Night', weather: 'Rain', light: 'Lamp', present: [], carriesOver: [] };
+    db.prepare("UPDATE scene SET bible_json = ? WHERE id = 's1'").run(JSON.stringify(bible));
+    expect(run('s1').bible).toEqual(bible);
+  });
+
   describe('look used', () => {
     beforeEach(() => {
       scene();

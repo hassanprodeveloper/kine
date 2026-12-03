@@ -20,6 +20,8 @@ export const command = defineCommand({
       tx.sqlite.prepare('DELETE FROM scene WHERE id = ?').run(id);
       if (ctx.projectId !== undefined) {
         deleteStage(tx.orm, ctx.projectId, 'scene', id, 'scene');
+        deleteStage(tx.orm, ctx.projectId, 'scene', id, 'bible');
+        deleteStage(tx.orm, ctx.projectId, 'scene', id, 'plan');
         recomputeScenesStage(tx.orm, { projectId: ctx.projectId, now: ctx.now, emit: (i) => open.events.emit(i, { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id }) }, 'user');
       }
       open.events.emit([{ type: 'scene.removed', entityId: id, data: {} }], {

@@ -496,4 +496,63 @@ describe('scene commands', () => {
       expect(res.ok ? 'ok' : res.error.message).toMatch(/^not_approved/);
     });
   });
+
+  describe('scene.setBible (V6-T01, SB-01)', () => {
+    const bible = { place: 'Kitchen', time: 'Night', weather: 'Rain', light: 'Lamp', present: [{ subjectId: 'u1', name: 'Ana' }], carriesOver: ['Coffee'] };
+    const counts = (r: Rig) => ['job', 'attempt', 'llm_run'].map((t) => rows(r, `SELECT count(*) AS n FROM ${t}`)[0]!['n']);
+    async function rig() {
+      const r = await boot();
+      const { ids } = seed(r, 1);
+      r.open.db.sqlite.prepare("INSERT INTO subject (id,kind,name,slug,node_id) VALUES ('u1','character','Ana','ana','n1')").run();
+      r.open.db.sqlite.prepare('INSERT INTO scene_subject (scene_id,subject_id) VALUES (?,?)').run(ids[0], 'u1');
+      return { r, id: ids[0]! };
+    }
+
+    it('is registered with meta', async () => {
+      const mod = await import('./set-bible');
+      expect(discoverCommands().get('scene.setBible')?.stream).toBe('project');
+      expect(mod.meta).toEqual({ riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' });
+    });
+
+    it('stores, returns, moves scene:bible to draft, works on an approved scene', async () => {
+      const { r, id } = await rig();
+      expect(await r.ok('scene.setBible', { sceneId: id, bible })).toEqual({ sceneId: id });
+      expect(JSON.parse(rows(r, 'SELECT bible_json AS b FROM scene')[0]!['b'] as string)).toEqual(bible);
+      expect(rows(r, "SELECT status FROM stage_record WHERE subject_id = ? AND stage = 'bible'", id)).toEqual([{ status: 'draft' }]);
+      expect(eventTypes(r)).toContain('stage.updated');
+      await r.ok('scene.approve', { sceneId: id });
+      await r.ok('scene.setBible', { sceneId: id, bible: { ...bible, place: 'Hall' } });
+      expect((await r.query<{ bible: { place: string } }>('scene.detail', { sceneId: id })).bible.place).toBe('Hall');
+    });
+
+    it('refuses a foreign subject and writes nothing', async () => {
+      const { r, id } = await rig();
+      const res = await r.call('scene.setBible', { sceneId: id, bible: { ...bible, present: [{ subjectId: 'zzz', name: 'X' }] } });
+      expect(code(res)).toBe('invalid_request');
+      expect(rows(r, 'SELECT bible_json AS b FROM scene')[0]!['b']).toBeNull();
+      expect(rows(r, "SELECT id FROM stage_record WHERE stage = 'bible'")).toEqual([]);
+    });
+
+    it('a second set with a confirmed plan marks the plan and its shots needs_review, starts no work', async () => {
+      const { r, id } = await rig();
+      await r.ok('scene.setBible', { sceneId: id, bible });
+      r.open.db.sqlite.prepare('INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES (?,?,?,?,4,?)').run('h1', id, 'a', 'h1', '{}');
+      upsertStage(r.open.db.orm, { projectId: r.projectId, subjectType: 'scene', subjectId: id, stage: 'plan', status: 'confirmed', now: 1 });
+      upsertStage(r.open.db.orm, { projectId: r.projectId, subjectType: 'shot', subjectId: 'h1', stage: 'shot', status: 'confirmed', now: 1 });
+      const before = counts(r);
+      await r.ok('scene.setBible', { sceneId: id, bible: { ...bible, time: 'Dawn' } });
+      expect(rows(r, "SELECT subject_id AS s, status FROM stage_record WHERE status = 'needs_review' ORDER BY s")).toEqual([{ s: 'h1', status: 'needs_review' }, { s: id, status: 'needs_review' }].sort((a, b) => String(a.s).localeCompare(String(b.s))));
+      expect(counts(r)).toEqual(before);
+    });
+
+    it('scene.delete leaves no bible or plan stage row', async () => {
+      const r = await boot();
+      seed(r, 1);
+      const id = (await r.ok<{ id: string }>('scene.create', {})).id;
+      await r.ok('scene.setBible', { sceneId: id, bible: { ...bible, present: [] } });
+      upsertStage(r.open.db.orm, { projectId: r.projectId, subjectType: 'scene', subjectId: id, stage: 'plan', status: 'draft', now: 1 });
+      await r.ok('scene.delete', { id });
+      expect(rows(r, 'SELECT id FROM stage_record WHERE subject_id = ?', id)).toEqual([]);
+    });
+  });
 });

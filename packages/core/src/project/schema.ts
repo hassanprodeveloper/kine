@@ -146,6 +146,10 @@ export const scene = sqliteTable(
     scriptVersionId: text('script_version_id').references(() => scriptVersion.id),
     /** The scene's script text (written from S2-T07). */
     text: text('text'),
+    /** `SceneBible` JSON (V6-T01); null until set or written. */
+    bibleJson: text('bible_json'),
+    /** `ScenePlan` JSON (V6-T02); null until set or written. */
+    planJson: text('plan_json'),
   },
   (t) => [index('scene_order_idx').on(t.orderKey)],
 );

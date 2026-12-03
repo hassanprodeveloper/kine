@@ -200,6 +200,9 @@ export const SceneRowSchema = z.strictObject({
   autopilot_json: jsonColumn(AutopilotSchema).nullable(),
   script_version_id: z.string().nullable(),
   text: z.string().nullable(),
+  /** V6-T01: `SceneBible` / `ScenePlan` JSON, kept as stored text (parsed by `readBible`). */
+  bible_json: z.string().nullable(),
+  plan_json: z.string().nullable(),
 });
 export type SceneRow = z.output<typeof SceneRowSchema>;
 

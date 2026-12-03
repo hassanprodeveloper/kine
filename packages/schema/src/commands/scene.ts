@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { UlidSchema } from "../ids";
+import { SceneBibleSchema } from "../scene-bible";
 import { defineCommandSchemas } from "./map";
 
 // Scene commands (03 §3 `scene`; 04 §7 Scenes list lock). Positions are named by a neighbour, never an index:
@@ -55,6 +56,10 @@ export const SceneEditWithClaudeResultSchema = z.strictObject({ editId: UlidSche
 export const SceneUndoEditPayloadSchema = z.strictObject({ sceneId: UlidSchema, editId: UlidSchema });
 export const SceneUndoEditResultSchema = z.strictObject({ editId: UlidSchema, restored: z.array(z.string()) });
 
+/** `scene.setBible {sceneId, bible}` (V6-T01): writes the scene bible by hand; allowed on an approved scene. `present[].subjectId` must be linked to the scene or null. */
+export const SceneSetBiblePayloadSchema = z.strictObject({ sceneId: UlidSchema, bible: SceneBibleSchema });
+export const SceneSetBibleResultSchema = z.strictObject({ sceneId: UlidSchema });
+
 declare module "./map" {
   interface CommandMap {
     "scene.create": { payload: z.input<typeof SceneCreatePayloadSchema>; result: z.output<typeof SceneCreateResultSchema> };
@@ -67,6 +72,7 @@ declare module "./map" {
     "scene.reopen": { payload: z.input<typeof SceneReopenPayloadSchema>; result: z.output<typeof SceneReopenResultSchema> };
     "scene.editWithClaude": { payload: z.input<typeof SceneEditWithClaudePayloadSchema>; result: z.output<typeof SceneEditWithClaudeResultSchema> };
     "scene.undoEdit": { payload: z.input<typeof SceneUndoEditPayloadSchema>; result: z.output<typeof SceneUndoEditResultSchema> };
+    "scene.setBible": { payload: z.input<typeof SceneSetBiblePayloadSchema>; result: z.output<typeof SceneSetBibleResultSchema> };
   }
 }
 
@@ -81,4 +87,5 @@ defineCommandSchemas({
   "scene.reopen": { payload: SceneReopenPayloadSchema, result: SceneReopenResultSchema },
   "scene.editWithClaude": { payload: SceneEditWithClaudePayloadSchema, result: SceneEditWithClaudeResultSchema },
   "scene.undoEdit": { payload: SceneUndoEditPayloadSchema, result: SceneUndoEditResultSchema },
+  "scene.setBible": { payload: SceneSetBiblePayloadSchema, result: SceneSetBibleResultSchema },
 });

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { openProjectDb } from '../project/db';
 import { REAL_PROJECT_MIGRATIONS } from '../project/__fixtures__/v2-db';
-import { invalidateForAsset, invalidateForVideoType, invalidateForLook, invalidateForScene, invalidateForScript, invalidateForStyle } from './invalidate';
+import { invalidateForAsset, invalidateForBible, invalidateForVideoType, invalidateForLook, invalidateForScene, invalidateForScript, invalidateForStyle } from './invalidate';
 import { listStages, upsertStage } from './repo';
 
 let dir: string;
@@ -89,4 +89,16 @@ it('a style relock marks every shot stage with results and nothing else', () => 
   expect(status('scene', 's1', 'scene')).toBe('confirmed');
   expect(listStages(p.orm, 'p1').find((r) => r.subjectId === 'h1')?.reason).toBe('invalidated');
   expect(invalidateForStyle(p.orm, env())).toBe(0);
+});
+
+it('a bible change marks an existing plan with results and, through it, its shots; no plan row means nothing', () => {
+  expect(invalidateForBible(p.orm, env(), 's1')).toBe(0);
+  upsertStage(p.orm, { projectId: 'p1', subjectType: 'scene', subjectId: 's1', stage: 'bible', status: 'draft', now: 1 });
+  upsertStage(p.orm, { projectId: 'p1', subjectType: 'scene', subjectId: 's1', stage: 'plan', status: 'confirmed', now: 1 });
+  expect(invalidateForBible(p.orm, env(), 's1')).toBe(3);
+  expect(status('scene', 's1', 'plan')).toBe('needs_review');
+  expect(status('scene', 's1', 'bible')).toBe('draft');
+  expect(status('shot', 'h1', 'shot')).toBe('needs_review');
+  expect(status('shot', 'h3', 'shot')).toBe('confirmed');
+  expect(invalidateForBible(p.orm, env(), 's1')).toBe(0);
 });

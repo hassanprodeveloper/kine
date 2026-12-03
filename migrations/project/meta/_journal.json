@@ -99,6 +99,13 @@
       "when": 1796312077798,
       "tag": "0013_v3_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796320910843,
+      "tag": "0014_scene_bible_plan",
+      "breakpoints": true
     }
   ]
 }

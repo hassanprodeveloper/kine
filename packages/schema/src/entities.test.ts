@@ -75,7 +75,7 @@ describe("row schemas", () => {
   it("scene: autopilot_json and style_override_json validated", () => {
     const scene = {
       id: "s", order_key: "a0", folder_name: "S001_x", slugline: null, summary: null, location_subject_id: null,
-      est_duration_sec: null, style_override_json: null, approved_at: null, shots_node_id: null, autopilot_json: null, script_version_id: null, text: null,
+      est_duration_sec: null, style_override_json: null, approved_at: null, shots_node_id: null, autopilot_json: null, script_version_id: null, text: null, bible_json: null, plan_json: null,
     };
     expect(SceneRowSchema.parse(scene).autopilot_json).toBeNull();
     const ok = '{"stage":"split","status":"running","updatedAt":5}';

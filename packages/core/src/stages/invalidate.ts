@@ -65,6 +65,17 @@ export const invalidateForScript = (db: ProjectOrm, env: InvalidateEnv): number 
 export const invalidateForScene = (db: ProjectOrm, env: InvalidateEnv, sceneId: string, reason: 'invalidated' | 'reopened' = 'invalidated'): number =>
   invalidateDownstream(db, env, { subjectType: 'scene', stage: 'scene' }, sceneId, reason);
 
+/** The scene bible changed: when the scene has a plan with results, that plan and (through the edges) its shots become `needs_review`; otherwise nothing. */
+export function invalidateForBible(db: ProjectOrm, env: InvalidateEnv, sceneId: string): number {
+  const plan = db
+    .select({ status: stageRecord.status })
+    .from(stageRecord)
+    .where(and(eq(stageRecord.projectId, env.projectId), eq(stageRecord.subjectType, 'scene'), eq(stageRecord.subjectId, sceneId), eq(stageRecord.stage, 'plan')))
+    .get();
+  if (plan === undefined || !HAS_RESULTS.includes(plan.status as StageRecord['status'])) return 0;
+  return invalidateDownstream(db, env, { subjectType: 'scene', stage: 'bible' }, sceneId);
+}
+
 /** A look's sheet or voice asset changed: the shots that use the look. */
 export const invalidateForLook = (db: ProjectOrm, env: InvalidateEnv, lookId: string): number =>
   mark(db, env, [{ subjectType: 'shot', subjectIds: shotIdsOfLooks(db, [lookId]), stage: 'shot' }]);

@@ -32,3 +32,4 @@ export * from "./quote";
 export * from "./preferences";
 export * from "./director-profile";
 export * from "./shotspec";
+export * from "./scene-bible";
