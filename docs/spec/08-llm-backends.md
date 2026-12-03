@@ -286,7 +286,7 @@ Every step starts a **fresh session** (`--session-id`); only the invalid-output 
 |---|---|---|---|---|---|
 | `idea.expand` | Idea node | none | 3 | medium | `{logline, synopsis, acts[{name, summary}]}` |
 | `script.write` | Idea → Script | none | 3 | high | `{title, markdown}` |
-| `script.extract` | `script.approve` | none | 3 | high | `{scenes[], subjects[]}` (below) |
+| `script.extract` | `script.approve` | none | 3 | high | `{sequences[], scenes[], subjects[]}` (below; sequences DL-106) |
 | `scene.splitShots` | "Generate videos" (`scene.generateVideos`, Shots node created) | none | 3 | high | `{shots[{order, durationSec, prompt}]}` (S2-T13; the example below is the fuller target schema); the input carries `maxDurationSec` from the manifests (A-15) and a longer shot fails validation |
 | `sheet.writePrompt` | `sheet.writePrompt` command (S4-T03, W12): Claude writes the sheet prompt of a new variant | none (images attached; vision) | 3 | medium | `{prompt}`; the input carries the subject's locked variants (auto-attached), picked references, skills and the per-type output wording (location asks 16:9 when the manifest has a `size` param) |
 | `studio.refinePrompt` | Studio submit with Refine with Claude on (S5-T05, H8, 16 §7) | none | 3 | medium | `{prompt, negativePrompt?, charCount, notes?}`; 60 s timeout; the input carries the model capability card, options and reference kinds/roles; `postValidate` rejects a prompt over `promptMaxChars`; on timeout, invalid output, failure or an unavailable backend the raw prompt is sent and the card shows the note |
@@ -306,6 +306,7 @@ Every step starts a **fresh session** (`--session-id`); only the invalid-output 
 
 | Object | Fields | Missing rule |
 |---|---|---|
+| sequence (DL-106) | `title, actLabel, summary, sceneNumbers[]` (every scene in exactly one sequence; one implicit sequence when the script gives no structure) | unknown → `null` |
 | scene | `number, slugline, summary, characters[], location, estDurationSec, dialogue[{speaker, text, parenthetical}]` | unknown → `null`; `missing: string[]` lists null fields, computed by Kine in code (DL-27) |
 | subject | `kind, name, role, ageRange, look, personality, voiceDescription, firstSceneNumber` | same plus `inferred: string[]`; instruction (DL-86): characters' fields are stated or inferred from the script, never invented names, scenes or locations; locations and props fill `look` only, other fields null |
 

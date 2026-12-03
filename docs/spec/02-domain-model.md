@@ -107,11 +107,25 @@ A look has no `source` column: whether the variant was generated or uploaded is 
 | created_at, updated_at | INTEGER | |
 UNIQUE(look_id, provider, kind)
 
+### sequence (DL-106)
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | |
+| project_id | TEXT | |
+| ord | INTEGER | position in the film |
+| title | TEXT | |
+| act_label | TEXT NULL | an act is this label, not a table; equal labels group under one act heading |
+| summary | TEXT | |
+| status | TEXT | `draft` \| `approved` |
+
+A project with no sequences gets one implicit sequence on migration; every scene points to exactly one sequence.
+
 ### scene
 | Column | Type | Notes |
 |---|---|---|
 | id | TEXT PK | |
 | order_key | TEXT | fractional index |
+| sequence_id | TEXT FK sequence | DL-106; exactly one sequence per scene; migration points existing scenes at the implicit sequence |
 | folder_name | TEXT UNIQUE | `S012_<slug>`, fixed at creation |
 | slugline, summary | TEXT NULL | null = missing, shown for user to fill |
 | location_subject_id | TEXT NULL | |

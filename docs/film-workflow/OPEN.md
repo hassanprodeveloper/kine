@@ -38,5 +38,6 @@
 | A-2 | V0-T05 | Sequences group scenes; an act is a label on a sequence, not its own table. A film with no sequences behaves as one implicit sequence. |
 | A-3 | V0-T06 | Fake manifests use provider id `demo` and model ids `demo-image`, `demo-video`, `demo-video-draft`; never a real model id. |
 | A-4 | V1-T07 | The DEMO badge reuses the existing status-bar and top-bar badge pattern. |
+| A-5 | V0-T05 | `sequence.status` is `draft` or `approved`; approved only when all its scenes are approved (derived, spec 04 §6). |
 
 (Rows are added by builders as `A-<next>` per CONVENTIONS.)

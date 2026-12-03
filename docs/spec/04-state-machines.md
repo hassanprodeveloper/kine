@@ -179,6 +179,8 @@ Shot `approved` ⇔ it has a selected take with `approved_at` and kind ∈ {`fin
 
 ## 6. Scene
 
+A sequence (DL-106) has no machine of its own: it is a grouping of scenes, and its `status` is `approved` only when every scene in it is approved, else `draft`. Reopening a scene (DL-107) returns its sequence to `draft`.
+
 | Status | Condition |
 |---|---|
 | not_approved | `approved_at` null |
