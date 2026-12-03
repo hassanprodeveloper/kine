@@ -53,6 +53,10 @@ export const ProjectSetPreferencesPayloadSchema = z.strictObject({
 });
 export const ProjectSetPreferencesResultSchema = z.strictObject({});
 
+/** `project.resume {projectId}` (V13-T13): restarts the open film's waiting and paused attempts in script order; a still-paused provider keeps its attempts. */
+export const ProjectResumePayloadSchema = z.strictObject({ projectId: UlidSchema });
+export const ProjectResumeResultSchema = z.strictObject({ resumed: z.number().int().nonnegative() });
+
 declare module "./map" {
   interface CommandMap {
     "project.create": {
@@ -62,6 +66,10 @@ declare module "./map" {
     "project.setPreferences": {
       payload: z.input<typeof ProjectSetPreferencesPayloadSchema>;
       result: z.output<typeof ProjectSetPreferencesResultSchema>;
+    };
+    "project.resume": {
+      payload: z.input<typeof ProjectResumePayloadSchema>;
+      result: z.output<typeof ProjectResumeResultSchema>;
     };
     "project.open": {
       payload: z.input<typeof ProjectOpenPayloadSchema>;
@@ -85,6 +93,7 @@ declare module "./map" {
 defineCommandSchemas({
   "project.create": { payload: ProjectCreatePayloadSchema, result: ProjectCreateResultSchema },
   "project.setPreferences": { payload: ProjectSetPreferencesPayloadSchema, result: ProjectSetPreferencesResultSchema },
+  "project.resume": { payload: ProjectResumePayloadSchema, result: ProjectResumeResultSchema },
   "project.open": { payload: ProjectOpenPayloadSchema, result: ProjectOpenResultSchema },
   "project.close": { payload: ProjectClosePayloadSchema, result: ProjectCloseResultSchema },
   "project.rename": { payload: ProjectRenamePayloadSchema, result: ProjectRenameResultSchema },

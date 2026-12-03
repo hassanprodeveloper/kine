@@ -247,7 +247,7 @@ Critical chain: 1.01 → 1.04 → 1.17 → 1.19 → 1.20 → 1.22 → 1.23 → 1
 | 3.13 | Frame samples + Claude draft review | `core/media/frames.ts`, `core/llm/steps/draft-review.ts` | Review on demand only (W21, DL-50); flag on card | unit | `feat: review drafts with claude` |
 | 3.14 | Revise after reject | `core/llm/steps/revise.ts` | Reason → revised ShotSpec → reroll | unit | `feat: revise prompt from rejection reason` |
 | 3.15 | Claude pre-flight check | `core/llm/steps/preflight-check.ts` | "Check" button, on demand only (W21, DL-50) | unit | `feat: add claude preflight check` |
-| 3.17 | Resume buttons + home paused state | `core/commands/project/*`, home UI | Project/scene Resume from first unfinished card. *Redesign: engine resume stays; UI placement Unspecified (owner): U19 (home is generation, DL-57).* | unit | `feat: resume project and scene work` |
+| 3.17 | Resume buttons + home paused state | `core/commands/project/*`, home UI | Project/scene Resume from first unfinished card. *Redesign: engine resume stays; UI placement Unspecified (owner): U19 (home is generation, DL-57). V13-T13 built `project.resume` / `scene.resume` (`{resumed}`) and the row button.* | unit | `feat: resume project and scene work` |
 | 3.18 | Notifications as events | `core/events/notify.ts`, main notifier | "Drafts ready" OS notification | unit | `feat: notify when drafts are ready` |
 | 3.19 | Spend log | `core/spend.ts`, overlay, scene/project totals | Only provider-reported usage | unit | `feat: show provider-reported usage` |
 | 3.20 | Full detail overlay | overlay | All PRD fields/actions incl. errors, Retry as is / Submit with changes | Playwright | `feat(desktop): complete detail overlay` — *Submit with changes = `take.revise` in S20 (DL-99)* |

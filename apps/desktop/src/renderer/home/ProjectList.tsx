@@ -34,6 +34,8 @@ export interface ProjectRowProps {
   draft: string;
   onDraft(name: string): void;
   onOpen(): void;
+  /** Shown beside the paused badge (V13-T13). */
+  onResume?(): void;
   onStartRename(): void;
   onStartTrash(): void;
   onCancel(): void;
@@ -79,6 +81,11 @@ export function ProjectRow(p: ProjectRowProps) {
           <span>{formatLastOpened(project.lastOpenedAt)}</span>
           <span>{progressLabel(project.progress)}</span>
           {project.pausedReason !== null ? <Badge tone="warning">{`Paused: ${project.pausedReason}`}</Badge> : null}
+          {project.pausedReason !== null && p.onResume ? (
+            <Button className="k-btn--sm" onClick={p.onResume} aria-label={`Resume ${project.name}`}>
+              Resume
+            </Button>
+          ) : null}
           {project.missing ? <Badge tone="danger">Missing</Badge> : null}
         </div>
       </div>
@@ -105,6 +112,7 @@ export function ProjectRow(p: ProjectRowProps) {
 export interface ProjectListProps {
   projects: ProjectRegistryEntry[];
   onOpen(id: string): void;
+  onResume?(id: string): void;
   /** Resolve true when the rename took effect, so the row leaves edit mode. */
   onRename(id: string, name: string): Promise<boolean>;
   onTrash(id: string): Promise<boolean>;
@@ -117,7 +125,7 @@ function estimateRowHeight(): number {
   return Number.isFinite(row) ? row * 2 : 0;
 }
 
-export function ProjectList({ projects, onOpen, onRename, onTrash }: ProjectListProps) {
+export function ProjectList({ projects, onOpen, onResume, onRename, onTrash }: ProjectListProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const [edit, setEdit] = useState<{ id: string; mode: 'rename' | 'trash'; draft: string } | null>(null);
   const virtual = useVirtualizer({
@@ -148,6 +156,7 @@ export function ProjectList({ projects, onOpen, onRename, onTrash }: ProjectList
                 draft={mine?.draft ?? project.name}
                 onDraft={(draft) => setEdit((e) => (e ? { ...e, draft } : e))}
                 onOpen={() => onOpen(project.id)}
+                {...(onResume ? { onResume: () => onResume(project.id) } : {})}
                 onStartRename={() => setEdit({ id: project.id, mode: 'rename', draft: project.name })}
                 onStartTrash={() => setEdit({ id: project.id, mode: 'trash', draft: project.name })}
                 onCancel={() => setEdit(null)}
