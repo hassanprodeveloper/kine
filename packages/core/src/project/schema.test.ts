@@ -41,6 +41,7 @@ const expected: Record<string, string[]> = {
   lesson: ['id', 'take_id', 'text', 'status', 'category', 'scope_kind', 'scope_id', 'model_id', 'card_kind', 'evidence_count', 'applied_count', 'regress_count', 'created_at', 'updated_at', 'last_applied_at'],
   issue: ['id', 'take_id', 'card_kind', 'model_id', 'subject_ids_json', 'category', 'severity', 'description', 'fix_instruction', 'likely_cause', 'source', 'note', 'pin_json', 'resolved_by_take_id', 'lesson_id', 'created_at'],
   kv: ['key', 'value_json'],
+  stage_record: ['id', 'project_id', 'subject_type', 'subject_id', 'stage', 'status', 'reason', 'updated_at', 'reopened_at', 'reopen_count'],
   // Migration 0001 (slice 2, R-P1, R-P1a), 02 §3.
   subject: ['id', 'kind', 'name', 'slug', 'fields_json', 'node_id', 'deleted_at'],
   look: ['id', 'subject_id', 'name', 'slug', 'description', 'locked_sheet_asset_id', 'locked_at', 'voice_ref_asset_id', 'derived_from_look_id', 'panel_crops_json'],

@@ -41,6 +41,9 @@ import {
   PAUSE_REASONS,
   SCRIPT_SOURCES,
   SHOT_STATES,
+  STAGE_REASONS,
+  STAGE_STATUSES,
+  STAGE_SUBJECT_TYPES,
   SUBJECT_KINDS,
   STUDIO_MODALITIES,
   STUDIO_REFINE_STATES,
@@ -577,3 +580,28 @@ export const dialogueLine = sqliteTable('dialogue_line', {
   text: text('text').notNull(),
   parenthetical: text('parenthetical'),
 });
+
+/** The stage ledger (DL-109, 02 §stage_record): one row per stage and scope. Project-scope rows use the project id as subject_id. */
+export const stageRecord = sqliteTable(
+  'stage_record',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => project.id),
+    subjectType: text('subject_type').notNull(),
+    subjectId: text('subject_id').notNull(),
+    stage: text('stage').notNull(),
+    status: text('status').notNull(),
+    reason: text('reason'),
+    updatedAt: integer('updated_at').notNull(),
+    reopenedAt: text('reopened_at'),
+    reopenCount: integer('reopen_count').notNull().default(0),
+  },
+  (t) => [
+    uniqueIndex('stage_record_subject_stage_uq').on(t.projectId, t.subjectType, t.subjectId, t.stage),
+    oneOf('stage_record_status_check', t.status, STAGE_STATUSES),
+    oneOf('stage_record_subject_type_check', t.subjectType, STAGE_SUBJECT_TYPES),
+    oneOf('stage_record_reason_check', t.reason, STAGE_REASONS),
+  ],
+);

@@ -51,5 +51,6 @@
 | A-3 | V0-T06 | Fake manifests use provider id `demo` and model ids `demo-image`, `demo-video`, `demo-video-draft`; never a real model id. |
 | A-4 | V1-T07 | The DEMO badge reuses the existing status-bar and top-bar badge pattern. |
 | A-5 | V0-T05 | `sequence.status` is `draft` or `approved`; approved only when all its scenes are approved (derived, spec 04 §6). |
+| A-6 | V2-T02 | Migration 0011 seeds one `stage_record` per scene: stage `scene`, subject_type `scene`, `confirmed` when `approved_at` is set else `draft`. Project-scope rows store the project id in `subject_id` (NOT NULL keeps the unique key effective). |
 
 (Rows are added by builders as `A-<next>` per CONVENTIONS.)

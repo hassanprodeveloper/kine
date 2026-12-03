@@ -9,6 +9,7 @@ import { ASSET_STATES } from "./events/asset";
 import { NODE_APPROVALS, NODE_STATES, NODE_TYPES } from "./events/node";
 import { SHOT_STATES } from "./events/shot";
 import { SUBJECT_KINDS } from "./llm/script-extract";
+import { StageRecordRowSchema } from "./stage";
 import { IssueCategorySchema, IssueSeveritySchema, IssueSourceSchema, LikelyCauseSchema } from "./issue";
 import { PanelCropsSchema } from "./panel-crops";
 
@@ -521,4 +522,6 @@ export const PROJECT_ROW_SCHEMAS = {
   guide_rev: GuideRevRowSchema,
   // Slice 20 (migration 0009, DL-99)
   issue: IssueRowSchema,
+  // V2-T02 (migration 0011, DL-109)
+  stage_record: StageRecordRowSchema,
 } as const;
