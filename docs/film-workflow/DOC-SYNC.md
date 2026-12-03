@@ -1,7 +1,7 @@
-# DOC-SYNC V13
+# DOC-SYNC V6
 
-- Renumbered decision-log row `DL-V6-T09` to `DL-112` (next free after DL-111; it was the only row named by task id).
-- References replaced: `docs/spec/02-domain-model.md`, `03-api-contract.md`, `04-state-machines.md`, `docs/film-workflow/tasks/V6-T01,T08,T09.md`, `verification/V6-T09.md`, `packages/core/src/stages/graph.ts` (comment).
+- Decision-log rows still named by task id in `docs/spec/README.md`: none. `DL-V6-T09` was already renumbered to `DL-112` (commit 9cea9960), the next free id after DL-111.
+- References to the old id in docs/, packages/ and apps/: none left. The grep for `DL-V6` finds only this report.
 - `A-xx` assumption ids unchanged.
-- Grep for `DL-V6-T09` in docs/, packages/, apps/: no matches.
-- Left: no other V13 doc statements checked beyond the renumbering. Open owner questions: none.
+- Left on purpose: `DL-V3-T10` in `CONVENTIONS.md:11` (an example of the naming rule) and `DL-V13-` in `verification/V13.md:54` (prose, not a row id).
+- Open owner questions: none.
