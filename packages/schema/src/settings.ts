@@ -46,6 +46,8 @@ export const AppSettingsSchemas = {
   /** DL-82: the project screen's Outline aside and right slot are collapsed. */
   "ui.outlineCollapsed": z.boolean().default(false),
   "ui.rightPanelCollapsed": z.boolean().default(false),
+  /** V14-T14: project ids open as title-bar tabs, in tab order (Q19). */
+  "ui.openTabs": z.array(z.string()).default([]),
   "tracker.latencyEwma": LatencyEwmaSchema.default({}),
   /** ModelArk project the asset library lives in; same on create and get (05 §8 "Scope"). Default UNVERIFIED (Q-2-67). */
   "provider.byteplus.assetProjectName": z.string().min(1).default("default"),

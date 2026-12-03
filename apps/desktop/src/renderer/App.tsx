@@ -1,5 +1,7 @@
-import { lazy, Suspense } from 'react';
-import { useKine } from './store';
+import { lazy, Suspense, useEffect } from 'react';
+import { getKine } from './kine';
+import { kineStore, useKine } from './store';
+import { pruneTabs } from './store/tabs';
 
 const OnboardingScreen = lazy(() => import('./onboarding/OnboardingScreen'));
 const HomeScreen = lazy(() => import('./home/HomeScreen'));
@@ -16,6 +18,18 @@ const FixtureRoot = __KINE_TEST_MODE__ || import.meta.env.DEV ? lazy(() => impor
 
 export function App() {
   const screen = useKine((s) => s.ui.screen);
+  const loaded = useKine((s) => s.app.loaded);
+  const openTabs = useKine((s) => s.ui.openTabs);
+  // V14-T14: drop tabs of trashed or missing films once on start, then persist every change of the tab list.
+  useEffect(() => {
+    if (loaded) void pruneTabs(getKine(), kineStore).catch(() => undefined);
+  }, [loaded]);
+  useEffect(() => {
+    const saved = kineStore.getState().app.settings?.['ui.openTabs'];
+    if (loaded && saved !== undefined && saved.join() !== openTabs.join()) {
+      void getKine().command('settings.update', { patch: { 'ui.openTabs': openTabs } }).catch(() => undefined);
+    }
+  }, [loaded, openTabs]);
   if (FixtureRoot && new URLSearchParams(window.location.search).has('fixture')) {
     return (
       <Suspense fallback={null}>

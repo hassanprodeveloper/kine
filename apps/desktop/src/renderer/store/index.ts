@@ -12,7 +12,7 @@ export function createKineStore(): StoreApi<KineState> {
     entities: initialEntities(),
     streams: {},
     loaded: { scenes: [] },
-    ui: { screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, sceneEditDraft: null, outlineCollapsed: false, rightPanelCollapsed: false, setupSkipped: false },
+    ui: { screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, sceneEditDraft: null, outlineCollapsed: false, rightPanelCollapsed: false, openTabs: [], setupSkipped: false },
     app: initialApp(),
     progress: {},
     sheetDrafts: {},
@@ -36,7 +36,7 @@ export function useKine<R>(selector: (s: KineState) => R): R {
 
 /** Open-project navigation (Q-1-89, parent stub). The project stream itself is loaded by the canvas (1.19). */
 export function openProject(projectId: string, store: StoreApi<KineState> = kineStore): void {
-  store.setState((s) => ({ ui: { ...s.ui, screen: 'project', projectId, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, sceneEditDraft: null } }));
+  store.setState((s) => ({ ui: { ...s.ui, screen: 'project', projectId, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, sceneEditDraft: null, openTabs: s.ui.openTabs.includes(projectId) ? s.ui.openTabs : [...s.ui.openTabs, projectId] } }));
 }
 
 export function closeProject(store: StoreApi<KineState> = kineStore): void {

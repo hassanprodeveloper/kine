@@ -1,5 +1,8 @@
 // Title bar (app-shell.md, TitleTab.md; markup from reference/home-a-history.html and canvas-app-view.html).
-import type { KeyboardEvent } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
+import { getKine } from '../kine';
+import { useKine } from '../store';
+import { closeTab, switchTab } from '../store/tabs';
 import mark from '../assets/brand/kine-icon.svg';
 import { Icon, type IconKey } from './icons';
 
@@ -60,7 +63,32 @@ export function PlainTitleBar() {
   );
 }
 
-export function TitleBar({ cellWidth, tabs, activeId, onSelect, onClose, panels }: TitleBarProps) {
+/** V14-T14: the opened films as tabs after the destination tab; they come from the store, so every screen shows them. */
+function useFilmTabs(): { openTabs: string[]; names: Record<string, string> } {
+  const openTabs = useKine((s) => s.ui.openTabs);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const key = openTabs.join(',');
+  useEffect(() => {
+    if (key === '') return;
+    getKine()
+      .query('projects.list', {})
+      .then((r) => setNames(Object.fromEntries(r.projects.map((p) => [p.id, p.name]))))
+      .catch(() => undefined);
+  }, [key]);
+  return { openTabs, names };
+}
+
+export function TitleBar({ cellWidth, tabs: destTabs, activeId: destActiveId, onSelect: onSelectDest, onClose: onCloseDest, panels }: TitleBarProps) {
+  const { openTabs, names } = useFilmTabs();
+  const tabs: TabSpec[] = [
+    ...destTabs.filter((t) => t.kind !== 'project'),
+    ...openTabs.map((id) => ({ id, label: names[id] ?? 'Film', kind: 'project' as const })),
+  ];
+  const activeId = destActiveId;
+  const film = (id: string): boolean => openTabs.includes(id);
+  const swallow = (): void => undefined;
+  const onSelect = (id: string): void => (film(id) ? void switchTab(getKine(), id).catch(swallow) : onSelectDest(id));
+  const onClose = (id: string): void => (film(id) ? void closeTab(getKine(), id).catch(swallow) : onCloseDest(id));
   return (
     <div
       data-drag-region=""

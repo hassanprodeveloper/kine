@@ -72,6 +72,7 @@ const settings = (completed: boolean): AppSnapshot['settings'] => ({
   'onboarding.completedAt': completed ? T : null,
   'dev.flags': {},
   'ui.outlineCollapsed': false,
+  'ui.openTabs': [],
   'ui.rightPanelCollapsed': false,
   'models.disabled': [],
   'skills.disabled': [],

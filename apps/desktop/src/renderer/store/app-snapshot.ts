@@ -30,6 +30,7 @@ export async function loadAppSnapshot(client: KineClient, store: StoreApi<KineSt
       screen: screenFor(snap.settings, s.ui.setupSkipped),
       outlineCollapsed: snap.settings['ui.outlineCollapsed'],
       rightPanelCollapsed: snap.settings['ui.rightPanelCollapsed'],
+      openTabs: snap.settings['ui.openTabs'],
     },
   });
   return snap;

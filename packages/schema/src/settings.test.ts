@@ -29,3 +29,10 @@ describe("AppSettings", () => {
     expect(() => AppSettingsSchemas["tracker.latencyEwma"].parse({ a: "x" })).toThrow();
   });
 });
+
+describe('ui.openTabs (V14-T14)', () => {
+  it('defaults to no tabs and keeps the order it is given', () => {
+    expect(AppSettingsSchemas['ui.openTabs'].parse(undefined)).toEqual([]);
+    expect(AppSettingsSchemas['ui.openTabs'].parse(['b', 'a'])).toEqual(['b', 'a']);
+  });
+});
