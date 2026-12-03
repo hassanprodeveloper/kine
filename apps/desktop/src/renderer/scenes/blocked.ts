@@ -55,3 +55,9 @@ export function useShotsQuoteLabel(shotsNodeId: string | null): string | null {
   }, [projectId, shotsNodeId]);
   return label;
 }
+
+/** The plan reason on a scene's generate action ("Confirm this scene's plan first."), or null when the plan does not block it (V6-T10). */
+export function planBlockReason(next: readonly NextItem[], sceneId: string): string | null {
+  const b = next.find((n) => n.command === 'shots.generateDrafts' && n.scope.id === sceneId)?.blockedBy;
+  return b?.stage === 'plan' ? b.reason : null;
+}

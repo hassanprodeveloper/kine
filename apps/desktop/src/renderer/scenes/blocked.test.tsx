@@ -36,3 +36,13 @@ describe('blocked-reason tooltips (ST-10)', () => {
     expect(out).toMatch(/<span[^>]*style="flex:1"/);
   });
 });
+
+describe('plan block reason (V6-T10)', () => {
+  it('reads a plan blockedBy and ignores others', async () => {
+    const { planBlockReason } = await import('./blocked');
+    const mk = (stage: string) => [{ command: 'shots.generateDrafts', scope: { type: 'scene' as const, id: 's1' }, blockedBy: { stage, reason: "Confirm this scene's plan first." } }];
+    expect(planBlockReason(mk('plan'), 's1')).toBe("Confirm this scene's plan first.");
+    expect(planBlockReason(mk('scene'), 's1')).toBeNull();
+    expect(planBlockReason(mk('plan'), 's2')).toBeNull();
+  });
+});

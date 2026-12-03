@@ -16,8 +16,9 @@ import { ApproveSceneDialog } from './design/ApproveSceneDialog';
 import { ReopenSceneDialog } from './design/ReopenSceneDialog';
 import { StageStrip, useProjectStages } from './StageStrip';
 import { SpendLine, useSceneSpend } from './SpendLine';
-import { blockedReason, useProjectNext, useShotsQuoteLabel } from './blocked';
+import { blockedReason, planBlockReason, useProjectNext, useShotsQuoteLabel } from './blocked';
 import { BibleTab } from './BibleTab';
+import { PlanTab } from './PlanTab';
 import { ScenePanel, type ScenePanelTab, type SceneAsset, type SceneEditExchange, type SceneTextRun } from './design/ScenePanel';
 
 /** Where a scene's skill selections live (11 §5, Q21): target = the scene id, step `scene.splitShots` or `scene.edit`. */
@@ -314,9 +315,10 @@ export function ScenePanelBody({ detail, projectId, onBibleChanged }: { detail: 
       ),
     [detail.id, projectId],
   );
-  const next = useProjectNext(detail.approved ? 1 : 0);
+  const next = useProjectNext((detail.approved ? 1 : 0) + (detail.plan ? 2 : 0) + (detail.planStage === 'confirmed' ? 4 : 0));
   const shotsNodeId = useKine((s) => (s.entities['scenes']?.[detail.id] as { shots_node_id?: string | null } | undefined)?.shots_node_id ?? null);
   const generateQuote = useShotsQuoteLabel(detail.approved ? shotsNodeId : null);
+  const planReason = planBlockReason(next, detail.id);
   const heading = sceneHeading(detail);
   // A-18 extended to the scene panel: upper-case lines (slugline, cues) are bold runs, as the reference `k-doc` draws them.
   const sceneText = useMemo<SceneTextRun[]>(() => previewRuns(detail.text ?? '').map((r) => ({ text: r.text, ...(r.strong === true ? { bold: true } : {}) })), [detail.text]);
@@ -350,7 +352,7 @@ export function ScenePanelBody({ detail, projectId, onBibleChanged }: { detail: 
         }
         // A refusal is not shown here: the button is enabled only after approval, and no source draws an error line (Unspecified).
         generateBlockedReason={blockedReason(next, 'shots.generateDrafts', detail.id)}
-        {...(generateQuote === null ? {} : { generateQuote })}
+        {...(planReason !== null ? { generateQuote: planReason } : generateQuote === null ? {} : { generateQuote })}
         onGenerateVideos={() => void generate().catch(() => undefined)}
         onClose={() => select(null)}
         tabs={{
@@ -359,10 +361,10 @@ export function ScenePanelBody({ detail, projectId, onBibleChanged }: { detail: 
           body:
             tab === 'Bible' ? (
               <BibleTab sceneId={detail.id} projectId={projectId} bible={detail.bible ?? null} characters={detail.characters.map((c) => ({ subjectId: c.subjectId, name: c.name }))} onChanged={onBibleChanged ?? (() => undefined)} />
+            ) : tab === 'Plan' ? (
+              <PlanTab sceneId={detail.id} projectId={projectId} plan={detail.plan ?? null} planStage={detail.planStage ?? null} hasBible={(detail.bible ?? null) !== null} onChanged={onBibleChanged ?? (() => undefined)} />
             ) : (
-              <div className="k-section">
-                <div className="k-node__sub" style={{ whiteSpace: 'normal' }}>Plan comes next.</div>
-              </div>
+              <></>
             ),
         }}
         shotsSkill={<SkillPicker label="Shots skill" scope={sceneSkillScope(projectId, detail.id, 'scene.splitShots')} />}
