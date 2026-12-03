@@ -8,7 +8,7 @@ export const command = defineCommand({
   payload: ExportTimelinePayloadSchema,
   result: ExportStartResultSchema,
   stream: 'project',
-  handle: (ctx, { scope, format }) => createExportJob(ctx, format, { scope, format }),
+  handle: (ctx, { scope, format, destination }) => createExportJob(ctx, format, { scope, format }, destination),
 });
 
 export const meta = { riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' } as const;

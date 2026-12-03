@@ -1,7 +1,7 @@
 // Export job runner (10 §7): stubbed ffmpeg for the logic, real ffmpeg (skipped without it) for the ProRes + EDL integration.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Event } from '@kine/schema';
 import { createExportRunner } from './export-runner';
@@ -22,8 +22,12 @@ beforeEach(() => {
 });
 afterEach(() => rig.dispose());
 
-const job = (kind: 'clips' | 'edl' | 'fcpxml', params: unknown, id = 'e1') =>
-  rig.open.tx((tx) => void tx.sqlite.prepare("INSERT INTO export_job (id,kind,params_json,state,progress,tmp_rel_path,created_at,updated_at) VALUES (?,?,?,'queued',0,?,1,1)").run(id, kind, JSON.stringify(params), `tmp/export-${id}`));
+const dest = () => join(rig.dir, 'out');
+const job = (kind: 'clips' | 'edl' | 'fcpxml', params: unknown, id = 'e1', outDir: string | null = dest()) => {
+  if (outDir !== null) mkdirSync(outDir, { recursive: true });
+  rig.open.tx((tx) => void tx.sqlite.prepare("INSERT INTO export_job (id,kind,params_json,state,progress,out_dir,tmp_rel_path,created_at,updated_at) VALUES (?,?,?,'queued',0,?,?,1,1)").run(id, kind, JSON.stringify(params), outDir, `tmp/export-${id}`));
+};
+const outPath = (id = 'e1') => row(id)['out_rel_path'] as string;
 const row = (id = 'e1') => rig.open.tx((tx) => tx.sqlite.prepare('SELECT * FROM export_job WHERE id = ?').get(id) as Record<string, unknown>);
 const CLIPS = { scope: { kind: 'project' }, format: 'mp4_h264' };
 
@@ -35,6 +39,7 @@ function stub(over: { run?: (args: string[], o: { signal?: AbortSignal; onProgre
     probe: async () => PROBE,
     run: async (args: string[], o: { signal?: AbortSignal; onProgress?: (p: Progress) => void } = {}) => {
       calls.push({ args, signal: o.signal });
+      writeFileSync(args.at(-1)!, 'x');
       order.push(`run:${String((rig.open.tx((tx) => tx.sqlite.prepare("SELECT state FROM export_job WHERE id='e1'").get()) as { state: string }).state)}`);
       o.onProgress?.({ outTimeMs: 2000, speed: 1, done: false });
       await over.run?.(args, o);
@@ -58,7 +63,8 @@ describe('export runner (stubbed ffmpeg)', () => {
     ]);
     expect(s.calls[0]!.args.at(-1)).toBe(join(tmp, 'S001_SH01_T01.mp4'));
     const r = row();
-    expect(r).toMatchObject({ state: 'done', progress: 100, out_rel_path: 'tmp/export-e1', error_json: null });
+    expect(r).toMatchObject({ state: 'done', progress: 100, error_json: null });
+    expect(r['out_rel_path']).toMatch(/\/out\/film_all_19700101-000000$/);
     expect(JSON.parse(r['params_json'] as string).skipped).toEqual([{ sceneOrder: 1, shotOrder: 2, shotId: 's2' }]);
   });
 
@@ -123,11 +129,46 @@ describe('export runner (stubbed ffmpeg)', () => {
     expect(JSON.parse(row()['error_json'] as string)).toMatchObject({ code: 'invalid_request' });
   });
 
+  it('a done job sits in <destination>/<film-slug>_<scope>_<timestamp>/ and the temp folder is gone', async () => {
+    job('clips', CLIPS);
+    await mk(stub().runner).start('e1');
+    const p = outPath();
+    expect(p.startsWith(join(dest(), `${basename(rig.open.root)}_all_`))).toBe(true);
+    expect(readdirSync(p).sort()).toEqual(['S001_SH01_T01.mp4', 'S002_SH01_T02.mp4']);
+    expect(existsSync(join(rig.open.root, 'tmp/export-e1'))).toBe(false);
+    const last = events.filter((e) => e.type === 'export.updated').at(-1)!.data as { state: string; out_rel_path: string };
+    expect(last).toMatchObject({ state: 'done', out_rel_path: p });
+  });
+
+  it('a missing destination fails with export_destination_missing and keeps the temp output; retry delivers it', async () => {
+    const missing = join(rig.dir, 'later');
+    job('clips', CLIPS, 'e1', null);
+    rig.open.tx((tx) => void tx.sqlite.prepare('UPDATE export_job SET out_dir = ? WHERE id = ?').run(missing, 'e1'));
+    const ex = mk(stub().runner);
+    await ex.start('e1');
+    expect(row()['state']).toBe('failed');
+    expect(JSON.parse(row()['error_json'] as string)).toMatchObject({ code: 'export_destination_missing' });
+    expect(existsSync(join(rig.open.root, 'tmp/export-e1'))).toBe(true);
+    await ex.retryDelivery('e1'); // still missing: stays failed, output kept
+    expect(row()['state']).toBe('failed');
+    mkdirSync(missing);
+    await ex.retryDelivery('e1');
+    expect(row()['state']).toBe('done');
+    expect(readdirSync(outPath()).length).toBe(2);
+    expect(existsSync(join(rig.open.root, 'tmp/export-e1'))).toBe(false);
+  });
+
+  it('no destination at all fails with export_destination_missing', async () => {
+    job('clips', CLIPS, 'e1', null);
+    await mk(stub().runner).start('e1');
+    expect(JSON.parse(row()['error_json'] as string)).toMatchObject({ code: 'export_destination_missing' });
+  });
+
   it('timeline job writes the EDL with the clip names and copies the clips', async () => {
     job('edl', { scope: { kind: 'project' }, format: 'edl' });
     await mk(stub().runner).start('e1');
     expect(row()['state']).toBe('done');
-    const tmp = join(rig.open.root, 'tmp/export-e1');
+    const tmp = outPath();
     expect(readdirSync(tmp).sort()).toEqual(['Film.edl', 'S001_SH01_T01.mp4', 'S002_SH01_T02.mp4']);
     const edl = readFileSync(join(tmp, 'Film.edl'), 'utf8');
     expect(edl).toContain('* FROM CLIP NAME: S001_SH01_T01.mp4');
@@ -153,9 +194,9 @@ describe.skipIf(ffmpegPath === '')('export runner (real ffmpeg)', () => {
     await ex.start('m1');
     await ex.start('d1');
     expect(row('m1')['state']).toBe('done');
-    const mov = join(rig.open.root, 'tmp/export-m1/S001_SH01_T01.mov');
+    const mov = join(outPath('m1'), 'S001_SH01_T01.mov');
     expect((await runner.probe(mov)).vcodec).toBe('prores');
     expect(row('d1')['state']).toBe('done');
-    expect(readFileSync(join(rig.open.root, 'tmp/export-d1/Film.edl'), 'utf8')).toContain('S001_SH01_T01.mp4');
+    expect(readFileSync(join(outPath('d1'), 'Film.edl'), 'utf8')).toContain('S001_SH01_T01.mp4');
   });
 });

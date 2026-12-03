@@ -32,6 +32,8 @@ export interface MediaExportService {
   startExport(projectId: string, jobId: string): void;
   /** Aborts a running export; false when it is not running. */
   cancelExport(projectId: string, jobId: string): boolean;
+  /** Delivers a failed job's kept temp output again. */
+  retryDelivery(projectId: string, jobId: string): void;
   /** Which export encoders this computer has (`checkEncoders`, 1-frame test encodes). */
   checkEncoders(): Promise<EncoderStatus[]>;
   /** Resolves when no export is running (tests). */
@@ -160,6 +162,14 @@ export const mediaModule = defineModule({
         let ex = exporters.get(projectId);
         if (!ex) exporters.set(projectId, (ex = createExportRunner({ project: p, runner, platform, now: () => ctx.host.clock.now() })));
         const run = ex.start(jobId).finally(() => exporting.delete(run));
+        exporting.add(run);
+      },
+      retryDelivery(projectId, jobId) {
+        const p = open.get(projectId);
+        if (!p || !available) return;
+        let ex = exporters.get(projectId);
+        if (!ex) exporters.set(projectId, (ex = createExportRunner({ project: p, runner, platform, now: () => ctx.host.clock.now() })));
+        const run = ex.retryDelivery(jobId).finally(() => exporting.delete(run));
         exporting.add(run);
       },
       cancelExport: (projectId, jobId) => exporters.get(projectId)?.cancel(jobId) ?? false,
