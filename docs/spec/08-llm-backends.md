@@ -384,7 +384,7 @@ The film **guide** (`context/guide.md`, DL-97) is separate: user-owned, written 
 
 **Film preamble (DL-97):** every step declares `scope` (`film`, `studio`, `app`) in `defineStep`; the runner prepends `filmPreamble` (guide.md + film.md when it exists + the style block + the "Follow the Film guide" instruction) to every `film` step, so rows below that list film.md get it from the preamble, and steps never assemble it themselves. `studio.refinePrompt` is `studio` scope. `film.md` is included **in the prompt text** (saves a tool turn). Images are passed as project-relative paths for `Read`.
 
-**Film preferences and benchmark (DL-111):** after the guide the preamble adds a "# Film preferences" block (video type label, then each field as `label: value`, custom fields last) and, when a benchmark is set, a "# Benchmark" block ("Learn: …", "Do not take: …").
+**Film preferences and benchmark (DL-111):** after the guide the preamble adds a "# Film preferences" block (video type label, then each field as `label: value`, custom fields last) and, when a benchmark is set, a "# Benchmark" block ("Learn: …", "Do not take: …", an empty part omitted, then "References teach film grammar only; never copy their story, characters or images.").
 
 | Step | Gets | Excludes |
 |---|---|---|

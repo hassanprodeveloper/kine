@@ -402,3 +402,47 @@ describe('video type (V3-T08, SL-03)', () => {
     expect(q.profiles).toHaveLength(7);
   });
 });
+
+describe('benchmark (V3-T06, SL-05)', () => {
+  async function open() {
+    const r = await boot();
+    const c = await r.ok<{ id: string }>('command', 'project.create', { name: 'Bench' });
+    await r.ok('command', 'project.open', { id: c.id });
+    return { r, id: c.id, stream: `project:${c.id}` };
+  }
+  const col = (r: Rig, id: string) => (r.projects.current(id)!.db.sqlite.prepare('SELECT benchmark_json AS b FROM project').get() as { b: string | null }).b;
+
+  it('registers on the project stream', () => {
+    expect(discoverCommands().get('project.setBenchmark')?.stream).toBe('project');
+    expect(commandSchemas['project.setBenchmark']).toBeDefined();
+  });
+
+  it('stores a trimmed note, returns it from project.preferences and emits project.updated', async () => {
+    const { r, id, stream } = await open();
+    await r.ok('command', 'project.setBenchmark', { learn: '  pacing  ', avoid: 'logos' }, stream);
+    expect(JSON.parse(col(r, id)!)).toEqual({ learn: 'pacing', avoid: 'logos' });
+    const q = await r.ok<{ benchmark: unknown }>('query', 'project.preferences', {}, stream);
+    expect(q.benchmark).toEqual({ learn: 'pacing', avoid: 'logos' });
+    const sqlite = r.projects.current(id)!.db.sqlite;
+    const ev = sqlite.prepare("SELECT payload_json AS d FROM event WHERE type = 'project.updated'").all() as { d: string }[];
+    expect(ev.some((e) => e.d.includes('benchmark'))).toBe(true);
+    for (const t of ['job', 'attempt', 'llm_run']) expect((sqlite.prepare(`SELECT count(*) AS n FROM ${t}`).get() as { n: number }).n).toBe(0);
+  });
+
+  it('clears the note when both parts are empty', async () => {
+    const { r, id, stream } = await open();
+    await r.ok('command', 'project.setBenchmark', { learn: 'a', avoid: 'b' }, stream);
+    await r.ok('command', 'project.setBenchmark', { learn: ' ', avoid: '' }, stream);
+    expect(col(r, id)).toBeNull();
+    const q = await r.ok<{ benchmark: unknown }>('query', 'project.preferences', {}, stream);
+    expect(q.benchmark).toBeNull();
+  });
+
+  it('refuses over-length text with nothing written', async () => {
+    const { r, id, stream } = await open();
+    await r.ok('command', 'project.setBenchmark', { learn: 'keep', avoid: '' }, stream);
+    const res = await r.call('command', 'project.setBenchmark', { learn: 'x'.repeat(2001), avoid: '' }, stream);
+    expect(res.ok).toBe(false);
+    expect(JSON.parse(col(r, id)!)).toEqual({ learn: 'keep', avoid: '' });
+  });
+});

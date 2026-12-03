@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FILM_CONTEXT_REL_PATH } from '../../context/film';
-import { parsePreferencesJson } from '@kine/schema';
+import { parseBenchmarkJson, parsePreferencesJson } from '@kine/schema';
 import { parseStyleBlock, styleBlockText } from '../../domain/style';
 import { readGuide } from '../../film/guide';
 import { effectiveProfile } from '../../director/profiles';
@@ -29,6 +29,18 @@ function readFilmMd(project: OpenProject): string | undefined {
   }
 }
 
+export const BENCHMARK_HEADING = '# Benchmark';
+export const BENCHMARK_NOTE = 'References teach film grammar only; never copy their story, characters or images.';
+
+/** DL-111 (6): the benchmark block; an empty part is omitted and a note with both parts empty gives no block. */
+function benchmarkBlock(raw: string | null | undefined): string | null {
+  const b = parseBenchmarkJson(raw ?? null);
+  const learn = b?.learn.trim() ?? '';
+  const avoid = b?.avoid.trim() ?? '';
+  if (learn === '' && avoid === '') return null;
+  return [BENCHMARK_HEADING, '', ...(learn === '' ? [] : [`Learn: ${learn}`]), ...(avoid === '' ? [] : [`Do not take: ${avoid}`]), '', BENCHMARK_NOTE].join('\n');
+}
+
 export const LESSONS_HEADING = '# Lessons for this generation';
 
 /** guide.md + the preferences block (DL-111) + the lessons block (DL-100 (4)) + film.md when present + the style block (the scene override when `sceneId` names a scene) + the instruction. */
@@ -36,7 +48,7 @@ export function filmPreamble(project: OpenProject, opts: { sceneId?: string; les
   const sqlite = project.db.sqlite;
   const guide = readGuide(project)?.trim() ?? '';
   const filmMd = readFilmMd(project)?.trim() ?? '';
-  const proj = sqlite.prepare('SELECT style_json, preferences_json, video_type FROM project').get() as { style_json: string | null; preferences_json: string; video_type: string } | undefined;
+  const proj = sqlite.prepare('SELECT style_json, preferences_json, benchmark_json, video_type FROM project').get() as { style_json: string | null; preferences_json: string; benchmark_json: string | null; video_type: string } | undefined;
   // DL-111 (3): only a film that stored preferences gets the block (an older film keeps an empty preamble).
   const videoType = proj?.video_type ?? 'custom';
   const prefs = parsePreferencesJson(proj?.preferences_json ?? null);
@@ -48,6 +60,7 @@ export function filmPreamble(project: OpenProject, opts: { sceneId?: string; les
   const parts = [
     guide === '' ? null : `# Film guide\n\n${guide}`,
     hasPrefs ? preferencesBlock(resolvePreferences(prefs, inputsFor(profile)), prefs.custom, profile.label) : null,
+    benchmarkBlock(proj?.benchmark_json),
     opts.lessons === undefined || opts.lessons.length === 0 ? null : `${LESSONS_HEADING}\n\n${opts.lessons.map((t) => `- ${t}`).join('\n')}`,
     filmMd === '' ? null : `# Film context\n\n${filmMd}`,
     style === null ? null : style,

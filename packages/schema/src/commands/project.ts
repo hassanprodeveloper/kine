@@ -63,6 +63,10 @@ export const ProjectResumeResultSchema = z.strictObject({ resumed: z.number().in
 export const ProjectSetVideoTypePayloadSchema = z.strictObject({ videoType: VideoTypeSchema });
 export const ProjectSetVideoTypeResultSchema = z.strictObject({ invalidatedCount: z.number().int().nonnegative() });
 
+/** `project.setBenchmark` (DL-111 (6)): what to learn from references and what not to take; both empty clears it. */
+export const ProjectSetBenchmarkPayloadSchema = z.strictObject({ learn: z.string().trim().max(2000), avoid: z.string().trim().max(2000) });
+export const ProjectSetBenchmarkResultSchema = z.strictObject({});
+
 declare module "./map" {
   interface CommandMap {
     "project.create": {
@@ -72,6 +76,10 @@ declare module "./map" {
     "project.setPreferences": {
       payload: z.input<typeof ProjectSetPreferencesPayloadSchema>;
       result: z.output<typeof ProjectSetPreferencesResultSchema>;
+    };
+    "project.setBenchmark": {
+      payload: z.input<typeof ProjectSetBenchmarkPayloadSchema>;
+      result: z.output<typeof ProjectSetBenchmarkResultSchema>;
     };
     "project.resume": {
       payload: z.input<typeof ProjectResumePayloadSchema>;
@@ -103,6 +111,7 @@ declare module "./map" {
 defineCommandSchemas({
   "project.create": { payload: ProjectCreatePayloadSchema, result: ProjectCreateResultSchema },
   "project.setPreferences": { payload: ProjectSetPreferencesPayloadSchema, result: ProjectSetPreferencesResultSchema },
+  "project.setBenchmark": { payload: ProjectSetBenchmarkPayloadSchema, result: ProjectSetBenchmarkResultSchema },
   "project.resume": { payload: ProjectResumePayloadSchema, result: ProjectResumeResultSchema },
   "project.setVideoType": { payload: ProjectSetVideoTypePayloadSchema, result: ProjectSetVideoTypeResultSchema },
   "project.open": { payload: ProjectOpenPayloadSchema, result: ProjectOpenResultSchema },

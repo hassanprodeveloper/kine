@@ -67,6 +67,21 @@ describe('filmPreamble', () => {
     expect(text).toContain('Length (seconds): not set');
   });
 
+  it('adds the benchmark block after the preferences only when set (V3-T06, SL-05)', () => {
+    const p = make(true);
+    expect(filmPreamble(p)).not.toContain('# Benchmark');
+    p.db.sqlite.prepare('UPDATE project SET benchmark_json = ?').run(JSON.stringify({ learn: 'slow pans', avoid: '' }));
+    const text = filmPreamble(p);
+    expect(text.indexOf('# Film preferences')).toBeLessThan(text.indexOf('# Benchmark'));
+    expect(text).toContain('Learn: slow pans');
+    expect(text).not.toContain('Do not take:');
+    expect(text).toContain('References teach film grammar only; never copy their story, characters or images.');
+    p.db.sqlite.prepare('UPDATE project SET benchmark_json = ?').run(JSON.stringify({ learn: '', avoid: 'logos' }));
+    expect(filmPreamble(p)).toContain('Do not take: logos');
+    p.db.sqlite.prepare('UPDATE project SET benchmark_json = NULL').run();
+    expect(filmPreamble(p)).not.toContain('# Benchmark');
+  });
+
   it('adds the lessons block after the guide only when lessons are given', () => {
     const p = make(true);
     writeGuide(p, 'GUIDE-MARK', 'llm');
