@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { FilmBriefSchema } from "../film-brief";
-import { BenchmarkSchema, ProjectPreferencesSchema, VideoTypeSchema } from "../preferences";
+import { BenchmarkSchema, ProjectPreferencesSchema, StyleLockSchema, VideoTypeSchema } from "../preferences";
 import { defineEventSchemas } from "./map";
 
 /** 03 §2: name, settings, style, paused_reason. */
@@ -12,6 +12,7 @@ export const ProjectUpdatedSchema = z.strictObject({
   videoType: VideoTypeSchema.optional(),
   preferences: ProjectPreferencesSchema.optional(),
   benchmark: BenchmarkSchema.nullable().optional(),
+  styleLock: StyleLockSchema.optional(),
   paused_reason: z.string().nullable().optional(),
 });
 

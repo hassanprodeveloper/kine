@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { openProjectDb } from '../project/db';
 import { REAL_PROJECT_MIGRATIONS } from '../project/__fixtures__/v2-db';
-import { invalidateForAsset, invalidateForVideoType, invalidateForLook, invalidateForScene, invalidateForScript } from './invalidate';
+import { invalidateForAsset, invalidateForVideoType, invalidateForLook, invalidateForScene, invalidateForScript, invalidateForStyle } from './invalidate';
 import { listStages, upsertStage } from './repo';
 
 let dir: string;
@@ -79,4 +79,14 @@ it('a video-type switch marks the injected director-plan stages; the shipped lis
   expect(invalidateForVideoType(p.orm, env(), [{ subjectType: 'project', stage: 'scenes' }])).toBe(1);
   expect(status('project', 'p1', 'scenes')).toBe('needs_review');
   expect(status('shot', 'h1', 'shot')).toBe('confirmed');
+});
+
+it('a style relock marks every shot stage with results and nothing else', () => {
+  upsertStage(p.orm, { projectId: 'p1', subjectType: 'shot', subjectId: 'h3', stage: 'shot', status: 'failed', now: 2 });
+  expect(invalidateForStyle(p.orm, env())).toBe(2);
+  expect(status('shot', 'h1', 'shot')).toBe('needs_review');
+  expect(status('shot', 'h3', 'shot')).toBe('failed');
+  expect(status('scene', 's1', 'scene')).toBe('confirmed');
+  expect(listStages(p.orm, 'p1').find((r) => r.subjectId === 'h1')?.reason).toBe('invalidated');
+  expect(invalidateForStyle(p.orm, env())).toBe(0);
 });

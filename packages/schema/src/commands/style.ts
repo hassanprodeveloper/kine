@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { UlidSchema } from "../ids";
+import { STYLE_AXES } from "../preferences";
 import { defineCommandSchemas } from "./map";
 
 // Style commands (03 §3 `style`; DL-15, 02 §3 `project.style_json` / `scene.style_override_json`).
@@ -23,14 +24,24 @@ export const StyleUpdateResultSchema = z.strictObject({});
 export const SceneStyleOverridePayloadSchema = z.strictObject({ sceneId: UlidSchema, style: StyleBlockSchema.nullable() });
 export const SceneStyleOverrideResultSchema = z.strictObject({ sceneId: UlidSchema });
 
+/** `style.lock {imageAssetId, axes}` (DL-111): axes are trimmed, each 1–120 chars; no unlock (Q-V3-5). */
+const AxisText = z.string().trim().min(1).max(120);
+export const StyleLockPayloadSchema = z.strictObject({
+  imageAssetId: z.string().min(1),
+  axes: z.strictObject(Object.fromEntries(STYLE_AXES.map((k) => [k, AxisText])) as Record<(typeof STYLE_AXES)[number], typeof AxisText>),
+});
+export const StyleLockResultSchema = z.strictObject({ version: z.number().int().min(1), invalidatedCount: z.number().int().min(0) });
+
 declare module "./map" {
   interface CommandMap {
     "style.update": { payload: z.input<typeof StyleUpdatePayloadSchema>; result: z.output<typeof StyleUpdateResultSchema> };
+    "style.lock": { payload: z.input<typeof StyleLockPayloadSchema>; result: z.output<typeof StyleLockResultSchema> };
     "scene.styleOverride": { payload: z.input<typeof SceneStyleOverridePayloadSchema>; result: z.output<typeof SceneStyleOverrideResultSchema> };
   }
 }
 
 defineCommandSchemas({
   "style.update": { payload: StyleUpdatePayloadSchema, result: StyleUpdateResultSchema },
+  "style.lock": { payload: StyleLockPayloadSchema, result: StyleLockResultSchema },
   "scene.styleOverride": { payload: SceneStyleOverridePayloadSchema, result: SceneStyleOverrideResultSchema },
 });

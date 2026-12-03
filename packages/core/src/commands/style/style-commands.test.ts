@@ -96,7 +96,7 @@ function addScene(r: Rig): string {
 
 describe('style commands', () => {
   it('are registered on the project stream with schemas', () => {
-    for (const t of ['style.update', 'scene.styleOverride']) {
+    for (const t of ['style.update', 'scene.styleOverride', 'style.lock']) {
       expect(discoverCommands().get(t)?.stream).toBe('project');
       expect(commandSchemas[t]).toBeDefined();
     }
@@ -172,3 +172,74 @@ describe('style commands', () => {
     expect(code(await r.call('scene.styleOverride', { sceneId: ulid(), style: null }))).toBe('invalid_request');
   });
 });
+
+describe('style.lock and style.candidates (SL-06)', () => {
+  const axes = { lens: '35mm', light: 'dusk', palette: 'teal', filmLook: '16mm', texture: 'grain', pace: 'slow' };
+  const asset = (r: Rig, id: string, kind = 'image', state = 'ready', createdAt = 1) =>
+    r.open.db.sqlite.prepare("INSERT INTO asset (id,kind,role,rel_path,state,origin,width,height,created_at) VALUES (?,?,'sheet',?,?,'generated',64,48,?)").run(id, kind, `${id}.bin`, state, createdAt);
+  const shotStage = (r: Rig, status: string) => {
+    const sid = ulid();
+    const scene = addScene(r);
+    r.open.db.sqlite.prepare("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES (?,?,'A','sh',4,'{}')").run(sid, scene);
+    const pid = (rows(r, 'SELECT id FROM project')[0]!['id']) as string;
+    r.open.db.sqlite.prepare("INSERT INTO stage_record (id,project_id,subject_type,subject_id,stage,status,updated_at) VALUES (?,?,'shot',?,'shot',?,1)").run(ulid(), pid, sid, status);
+    return sid;
+  };
+  const stageStatus = (r: Rig, sid: string) => rows(r, 'SELECT status FROM stage_record WHERE subject_id = ?', sid)[0]!['status'];
+  const lockJson = (r: Rig) => JSON.parse(rows(r, 'SELECT style_lock_json AS l FROM project')[0]!['l'] as string);
+  const counts = (r: Rig) => ['job', 'attempt', 'llm_run', 'take'].map((t) => rows(r, `SELECT COUNT(*) AS n FROM ${t}`)[0]!['n']);
+
+  it('first lock is version 1 and invalidates nothing; relock with a changed axis is version 2 and marks shots', async () => {
+    const r = await boot();
+    asset(r, 'img1');
+    const sid = shotStage(r, 'confirmed');
+    const before = counts(r);
+    expect(await r.ok('style.lock', { imageAssetId: 'img1', axes })).toEqual({ version: 1, invalidatedCount: 0 });
+    expect(stageStatus(r, sid)).toBe('confirmed');
+    expect(lockJson(r)).toMatchObject({ version: 1, imageAssetId: 'img1', axes, lockedAt: 5000 });
+    expect(await r.ok('style.lock', { imageAssetId: 'img1', axes: { ...axes, pace: ' fast ' } })).toEqual({ version: 2, invalidatedCount: 1 });
+    expect(lockJson(r).axes.pace).toBe('fast');
+    expect(stageStatus(r, sid)).toBe('needs_review');
+    expect(counts(r)).toEqual(before);
+    expect(events(r, 'project.updated').at(-1)).toMatchObject({ styleLock: { version: 2 } });
+    const prefs = await r.query<{ styleLock: { version: number } }>('project.preferences', {});
+    expect(prefs.styleLock.version).toBe(2);
+  });
+
+  it('an identical relock writes nothing and emits nothing', async () => {
+    const r = await boot();
+    asset(r, 'img1');
+    await r.ok('style.lock', { imageAssetId: 'img1', axes });
+    const n = rows(r, 'SELECT COUNT(*) AS n FROM event')[0]!['n'];
+    expect(await r.ok('style.lock', { imageAssetId: 'img1', axes })).toEqual({ version: 1, invalidatedCount: 0 });
+    expect(rows(r, 'SELECT COUNT(*) AS n FROM event')[0]!['n']).toBe(n);
+  });
+
+  it('refuses a video, a non-ready or missing asset and a bad axis with nothing written', async () => {
+    const r = await boot();
+    asset(r, 'vid', 'video');
+    asset(r, 'pend', 'image', 'pending');
+    for (const id of ['vid', 'pend', 'nope']) {
+      const res = await r.call('style.lock', { imageAssetId: id, axes });
+      expect(code(res)).toBe('invalid_request');
+      if (!res.ok) expect(res.error.message).toBe('Choose a finished image for the style lock.');
+    }
+    asset(r, 'img1');
+    expect(code(await r.call('style.lock', { imageAssetId: 'img1', axes: { ...axes, lens: '' } }))).not.toBe('ok');
+    expect(code(await r.call('style.lock', { imageAssetId: 'img1', axes: { ...axes, lens: 'x'.repeat(121) } }))).not.toBe('ok');
+    expect(rows(r, 'SELECT style_lock_json AS l FROM project')[0]!['l']).toBeNull();
+  });
+
+  it('style.candidates lists ready images newest first, no videos, at most 24', async () => {
+    const r = await boot();
+    asset(r, 'vid', 'video', 'ready', 100);
+    asset(r, 'pend', 'image', 'pending', 100);
+    for (let i = 0; i < 26; i++) asset(r, `i${String(i).padStart(2, '0')}`, 'image', 'ready', i + 1);
+    const out = await r.query<{ assets: { id: string; createdAt: number; width: number; height: number }[] }>('style.candidates', {});
+    expect(out.assets).toHaveLength(24);
+    expect(out.assets[0]).toEqual({ id: 'i25', createdAt: 26, width: 64, height: 48 });
+    expect(out.assets.map((a) => a.id)).not.toContain('vid');
+    expect(out.assets.map((a) => a.id)).not.toContain('pend');
+  });
+});
+

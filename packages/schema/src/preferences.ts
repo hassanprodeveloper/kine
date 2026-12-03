@@ -25,13 +25,21 @@ export type StylePolicy = z.output<typeof StylePolicySchema>;
 
 export const STYLE_AXES = ["lens", "light", "palette", "filmLook", "texture", "pace"] as const;
 export const StyleAxisSchema = z.enum(STYLE_AXES);
-export const StyleLockSchema = z.strictObject({
+export const StyleAxesSchema = z.strictObject({
   lens: z.string().max(120),
   light: z.string().max(120),
   palette: z.string().max(120),
   filmLook: z.string().max(120),
   texture: z.string().max(120),
   pace: z.string().max(120),
+});
+export type StyleAxes = z.output<typeof StyleAxesSchema>;
+/** Stored `project.style_lock_json` (spec 02, DL-104): the approved test image plus the axis words, versioned. */
+export const StyleLockSchema = z.strictObject({
+  version: z.number().int().min(1),
+  imageAssetId: z.string().min(1),
+  axes: StyleAxesSchema,
+  lockedAt: z.number().int(),
 });
 export type StyleLock = z.output<typeof StyleLockSchema>;
 

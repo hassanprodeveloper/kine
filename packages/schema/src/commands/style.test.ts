@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { commandSchemas } from "../index";
-import { SceneStyleOverridePayloadSchema, StyleBlockSchema, StyleUpdatePayloadSchema } from "./style";
+import { StyleLockPayloadSchema, SceneStyleOverridePayloadSchema, StyleBlockSchema, StyleUpdatePayloadSchema } from "./style";
 
 const SCENE = "01HZX0000000000000000000AA";
 
@@ -23,5 +23,14 @@ describe("style commands (03 §3)", () => {
     expect(SceneStyleOverridePayloadSchema.safeParse({ sceneId: SCENE, style: null }).success).toBe(true);
     expect(SceneStyleOverridePayloadSchema.safeParse({ sceneId: SCENE, style: { lighting: "dusk" } }).success).toBe(true);
     expect(SceneStyleOverridePayloadSchema.safeParse({ sceneId: SCENE }).success).toBe(false);
+  });
+
+  it("style.lock trims axes and refuses empty or 121-char ones", () => {
+    const axes = { lens: " 35mm ", light: "a", palette: "b", filmLook: "c", texture: "d", pace: "e" };
+    const ok = StyleLockPayloadSchema.safeParse({ imageAssetId: SCENE, axes });
+    expect(ok.success && ok.data.axes.lens).toBe("35mm");
+    expect(StyleLockPayloadSchema.safeParse({ imageAssetId: SCENE, axes: { ...axes, pace: "  " } }).success).toBe(false);
+    expect(StyleLockPayloadSchema.safeParse({ imageAssetId: SCENE, axes: { ...axes, pace: "x".repeat(121) } }).success).toBe(false);
+    expect(StyleLockPayloadSchema.safeParse({ imageAssetId: SCENE, axes: { lens: "a" } }).success).toBe(false);
   });
 });

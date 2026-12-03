@@ -22,3 +22,4 @@ export * from "./awaitStage";
 export * from "./project-preferences";
 export * from "./spend";
 export * from "./director-profiles";
+export * from "./style-candidates";

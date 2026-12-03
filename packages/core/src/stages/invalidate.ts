@@ -78,3 +78,6 @@ export function invalidateForAsset(db: ProjectOrm, env: InvalidateEnv, assetId: 
 /** The video type changed: the director-plan stages (own subject: the project) become `needs_review`; nothing is redone. */
 export const invalidateForVideoType = (db: ProjectOrm, env: InvalidateEnv, stages: StageRef[] = DIRECTOR_PLAN_STAGES): number =>
   mark(db, env, stages.map((s) => ({ subjectType: s.subjectType, stage: s.stage, subjectIds: s.subjectType === 'project' ? [env.projectId] : ('all' as const) })));
+
+/** The style lock changed (relock): every `shot` stage of the project that has results. Asset stages join with V4. */
+export const invalidateForStyle = (db: ProjectOrm, env: InvalidateEnv): number => mark(db, env, [{ subjectType: 'shot', subjectIds: 'all', stage: 'shot' }]);

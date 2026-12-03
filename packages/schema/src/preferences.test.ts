@@ -4,7 +4,8 @@ import {
   VIDEO_TYPES, parseBenchmarkJson, parsePreferencesJson, parseStyleLockJson, parseStylePolicyJson,
 } from './preferences';
 
-const lock = { lens: 'a', light: 'b', palette: 'c', filmLook: 'd', texture: 'e', pace: 'f' };
+const axes = { lens: 'a', light: 'b', palette: 'c', filmLook: 'd', texture: 'e', pace: 'f' };
+const lock = { version: 1, imageAssetId: 'a1', axes, lockedAt: 5 };
 
 describe('preferences contracts', () => {
   it('lists the seven video types and three sources', () => {
@@ -24,10 +25,11 @@ describe('preferences contracts', () => {
   it('refuses a lock missing an axis or with an axis over 120 chars', () => {
     expect(STYLE_AXES).toEqual(['lens', 'light', 'palette', 'filmLook', 'texture', 'pace']);
     expect(StyleLockSchema.safeParse(lock).success).toBe(true);
-    const missing: Record<string, string> = { ...lock };
+    const missing: Record<string, string> = { ...axes };
     delete missing.pace;
-    expect(StyleLockSchema.safeParse(missing).success).toBe(false);
-    expect(StyleLockSchema.safeParse({ ...lock, lens: 'x'.repeat(121) }).success).toBe(false);
+    expect(StyleLockSchema.safeParse({ ...lock, axes: missing }).success).toBe(false);
+    expect(StyleLockSchema.safeParse({ ...lock, axes: { ...axes, lens: 'x'.repeat(121) } }).success).toBe(false);
+    expect(StyleLockSchema.safeParse({ ...lock, version: 0 }).success).toBe(false);
   });
   it('benchmark is {learn, avoid}', () => {
     expect(BenchmarkSchema.safeParse({ learn: 'pace', avoid: 'logos' }).success).toBe(true);
