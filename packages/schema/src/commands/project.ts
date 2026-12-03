@@ -67,6 +67,13 @@ export const ProjectSetVideoTypeResultSchema = z.strictObject({ invalidatedCount
 export const ProjectSetBenchmarkPayloadSchema = z.strictObject({ learn: z.string().trim().max(2000), avoid: z.string().trim().max(2000) });
 export const ProjectSetBenchmarkResultSchema = z.strictObject({});
 
+/**
+ * `project.exportFolder` (DL-101 (4)): copies the whole film folder (no `tmp/`, no lock file) into `destination`
+ * (from `export.chooseDestination`); without one the engine asks the folder picker itself. `path` is null when the pick is cancelled.
+ */
+export const ProjectExportFolderPayloadSchema = z.strictObject({ projectId: UlidSchema, destination: z.string().min(1).optional() });
+export const ProjectExportFolderResultSchema = z.strictObject({ path: z.string().nullable() });
+
 declare module "./map" {
   interface CommandMap {
     "project.create": {
@@ -84,6 +91,10 @@ declare module "./map" {
     "project.resume": {
       payload: z.input<typeof ProjectResumePayloadSchema>;
       result: z.output<typeof ProjectResumeResultSchema>;
+    };
+    "project.exportFolder": {
+      payload: z.input<typeof ProjectExportFolderPayloadSchema>;
+      result: z.output<typeof ProjectExportFolderResultSchema>;
     };
     "project.setVideoType": {
       payload: z.input<typeof ProjectSetVideoTypePayloadSchema>;
@@ -113,6 +124,7 @@ defineCommandSchemas({
   "project.setPreferences": { payload: ProjectSetPreferencesPayloadSchema, result: ProjectSetPreferencesResultSchema },
   "project.setBenchmark": { payload: ProjectSetBenchmarkPayloadSchema, result: ProjectSetBenchmarkResultSchema },
   "project.resume": { payload: ProjectResumePayloadSchema, result: ProjectResumeResultSchema },
+  "project.exportFolder": { payload: ProjectExportFolderPayloadSchema, result: ProjectExportFolderResultSchema },
   "project.setVideoType": { payload: ProjectSetVideoTypePayloadSchema, result: ProjectSetVideoTypeResultSchema },
   "project.open": { payload: ProjectOpenPayloadSchema, result: ProjectOpenResultSchema },
   "project.close": { payload: ProjectClosePayloadSchema, result: ProjectCloseResultSchema },

@@ -17,6 +17,13 @@ import { useStudioComposer, useStudioHistory } from './studio/useStudio';
 const HOME_TABS = [{ id: 'home', label: 'Home', kind: 'home' }] as const;
 
 /** The `project.create` payload: the video type and touched preferences go only once the profiles loaded (custom rows are sent later). */
+/** The picker, then the copy; a cancelled pick sends nothing. Returns the delivered folder or null. */
+export async function exportFilmFolder(client: Pick<ReturnType<typeof getKine>, 'command'>, projectId: string): Promise<string | null> {
+  const { path } = await client.command('export.chooseDestination', {});
+  if (path === null) return null;
+  return (await client.command('project.exportFolder', { projectId, destination: path })).path;
+}
+
 export function createPayload({ name, brief, defaultVideoModel, videoType, preferences }: NewFilmValues, withProfiles: boolean) {
   return { name, brief, ...(defaultVideoModel !== undefined ? { defaultVideoModel } : {}), ...(withProfiles ? { videoType, preferences } : {}) };
 }
@@ -105,6 +112,16 @@ export default function HomeScreen() {
     }
   };
 
+  // Export film folder… (DL-101 (4)): the same picker as export, then the copy; a cancelled pick does nothing.
+  const exportFolder = async (id: string): Promise<void> => {
+    setError(null);
+    try {
+      await exportFilmFolder(getKine(), id);
+    } catch (err) {
+      setError(messageOf(err));
+    }
+  };
+
   const list = projects ?? [];
 
   return (
@@ -121,6 +138,7 @@ export default function HomeScreen() {
           onImportProject={() => undefined}
           onRenameProject={(id, name) => void rename(id, name)}
           onTrashProject={(id) => void trash(id)}
+          onExportFolder={(id) => void exportFolder(id)}
         />
       }
       status={status}

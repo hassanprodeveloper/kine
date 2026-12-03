@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProjectRegistryEntry } from '@kine/schema';
-import HomeScreen, { createPayload } from './HomeScreen';
+import HomeScreen, { createPayload, exportFilmFolder } from './HomeScreen';
 import { formatLastOpened, isTakeOverQuestion, messageOf, ProjectRow, ProjectsBody, progressLabel, type ProjectRowProps } from './ProjectList';
 
 const project: ProjectRegistryEntry = {
@@ -131,5 +131,23 @@ describe('createPayload (V3-T07)', () => {
   });
   it('sends neither before the profiles loaded', () => {
     expect(createPayload(values, false)).toEqual({ name: 'N', brief });
+  });
+});
+
+describe('Export film folder… (DL-101 (4))', () => {
+  const rig = (picked: string | null) => {
+    const sent: [string, unknown][] = [];
+    const client = { command: (t: string, p: unknown) => (sent.push([t, p]), Promise.resolve(t === 'export.chooseDestination' ? { path: picked } : { path: '/Out/film_film_x' })) };
+    return { sent, client: client as unknown as Parameters<typeof exportFilmFolder>[0] };
+  };
+  it('picks a folder, then copies the film there', async () => {
+    const t = rig('/Out');
+    expect(await exportFilmFolder(t.client, 'p1')).toBe('/Out/film_film_x');
+    expect(t.sent).toEqual([['export.chooseDestination', {}], ['project.exportFolder', { projectId: 'p1', destination: '/Out' }]]);
+  });
+  it('a cancelled pick sends no copy', async () => {
+    const t = rig(null);
+    expect(await exportFilmFolder(t.client, 'p1')).toBeNull();
+    expect(t.sent.map((s) => s[0])).toEqual(['export.chooseDestination']);
   });
 });

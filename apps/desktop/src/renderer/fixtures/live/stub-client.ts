@@ -164,6 +164,15 @@ export function createStubPort(seed: LiveSeed): StubPort {
           layout(m, hook);
           return;
         }
+        // Export film folder… (DL-101 (4), V16-T05): the picker answers a folder and the copy answers its delivered folder.
+        if (m.type === 'export.chooseDestination') {
+          reply({ kind: 'result', id: m.id, ok: true, data: { path: '/Users/me/Exports' } });
+          return;
+        }
+        if (m.type === 'project.exportFolder') {
+          reply({ kind: 'result', id: m.id, ok: true, data: { path: '/Users/me/Exports/film_film_20261204-120000' } });
+          return;
+        }
         if (m.type === 'look.create') {
           createLook(m);
           return;

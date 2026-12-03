@@ -163,7 +163,7 @@ Binaries live in `resources/ffmpeg/<platform>-<arch>/` (ffmpeg, ffprobe, shared 
 | Registry path missing (moved, drive disconnected) | Home card shows "Missing", actions: **Locate…** (folder picker → validate `project.db` id matches → update `abs_path`) or **Remove from list** |
 | Drive disconnects while open | file ops fail → project enters read-only "disconnected" mode, tracker pauses downloads (`disk_full` path not used; banner "Project drive unavailable") |
 | Import project folder | `project.import`: pick folder → validate `project.db` (schema version ≤ app, zod-validate JSON columns sample, every `rel_path` relative and inside root) → migrate (with backup) → register |
-| Export project folder | `project.exportFolder`: copy whole folder (optionally excluding `proxies/` and `tmp/`), lock excluded |
+| Export project folder | `project.exportFolder {projectId, destination?}` → `{path}` (DL-101 (4); `path` null when the picker is cancelled): copies the whole film folder without `tmp/` and the lock file (`.kine/lock`) into `destination` (from `export.chooseDestination`) as `<destination>/<film-slug>_film_<timestamp>/` through `deliverExport` (`-2` on a collision, destination errors as export). `project.db` is copied with SQLite's backup API, so an open film is consistent (no WAL or SHM files). Proxies are copied (excluding them is optional, OPEN Q-V16-3) |
 
 ## 11. Cleanup & storage tools
 

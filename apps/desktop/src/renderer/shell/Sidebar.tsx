@@ -22,18 +22,22 @@ export interface SidebarProps {
   /** Row menu actions (A-98, PL-58): an action without a handler is not shown. Rename is inline; trash asks first. */
   onRenameProject?(id: string, name: string): void;
   onTrashProject?(id: string): void;
+  /** Export film folder… (DL-101 (4)): the caller picks the folder, then runs `project.exportFolder`. */
+  onExportFolder?(id: string): void;
 }
 
 export interface FilmRowMenuProps {
   name: string;
   onRename?(): void;
+  onExportFolder?(): void;
   onTrash?(): void;
 }
 
-/** The film row menu (A-98): only the actions that have a command (Export film folder and Locate wait for V16). */
-export function FilmRowMenu({ name, onRename, onTrash }: FilmRowMenuProps) {
+/** The film row menu (A-98, DL-101 (4)): only the actions that have a command (Locate waits for V16). */
+export function FilmRowMenu({ name, onRename, onExportFolder, onTrash }: FilmRowMenuProps) {
   const actions = [
     { label: 'Rename film', run: onRename },
+    { label: 'Export film folder…', run: onExportFolder },
     { label: 'Move film to trash', run: onTrash },
   ].filter((a) => a.run !== undefined);
   if (actions.length === 0) return null;
@@ -103,7 +107,7 @@ export function projectMeta(progress: { approved: number; total: number } | null
   return `${Math.floor((progress.approved / progress.total) * 100)}%`;
 }
 
-export function Sidebar({ active, projects, onDestination, onOpenProject, onNewProject, onImportProject, onRenameProject, onTrashProject }: SidebarProps) {
+export function Sidebar({ active, projects, onDestination, onOpenProject, onNewProject, onImportProject, onRenameProject, onTrashProject, onExportFolder }: SidebarProps) {
   const [menu, setMenu] = useState<string | null>(null);
   const [mode, setMode] = useState<{ id: string; kind: 'rename' | 'trash' } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -181,6 +185,7 @@ export function Sidebar({ active, projects, onDestination, onOpenProject, onNewP
               <FilmRowMenu
                 name={p.name}
                 onRename={onRenameProject === undefined ? undefined : () => { setMenu(null); setMode({ id: p.id, kind: 'rename' }); }}
+                onExportFolder={onExportFolder === undefined ? undefined : () => { setMenu(null); onExportFolder(p.id); }}
                 onTrash={onTrashProject === undefined ? undefined : () => { setMenu(null); setMode({ id: p.id, kind: 'trash' }); }}
               />
             </div>
