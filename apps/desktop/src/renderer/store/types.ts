@@ -50,6 +50,8 @@ export interface KineState {
     /** DL-82: the Outline aside / right slot are collapsed; read from app settings on start, written by `setPanelCollapsed`. */
     outlineCollapsed: boolean;
     rightPanelCollapsed: boolean;
+    /** V14-T16: the project screen's view, Canvas or List; session-only, never stored. */
+    view: 'canvas' | 'list';
     /** V14-T14: project ids open as tabs, in order; persisted in app settings `ui.openTabs`. */
     openTabs: string[];
     /** The Edit with Claude draft of the open scene panel (R2, A-34); null = none. Cleared when a project opens or closes. */

@@ -5,7 +5,7 @@ import styles from './ProjectLayout.module.css';
 import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { KineClient } from '@kine/schema/client';
 import { getKine } from '../kine';
-import { closeOverlay, closeProject, select, setPanelCollapsed, useKine, type RightPanel } from '../store';
+import { closeOverlay, closeProject, select, setPanelCollapsed, setView, useKine, type RightPanel } from '../store';
 import { useProjectStream } from '../store/project-stream';
 import { AppShell } from '../shell/AppShell';
 import { Icon } from '../shell/icons';
@@ -16,6 +16,7 @@ import { ElementPanelLive } from '../sheets/ElementPanelLive';
 import { InspectorLive, InspectorShotsNode } from './InspectorLive';
 import { OutlineLive } from './OutlineLive';
 import { RootCanvas } from './RootCanvas';
+import { ProjectList } from '../list/ProjectList';
 
 // The detail overlay is lazy-loaded (13 §8); a shot's video card opens it through the store (Q-1-119).
 const Overlay = lazy(() => import('../overlay/Overlay'));
@@ -78,6 +79,19 @@ export function ProjectLayout({ panel, rightCollapsed = false, children }: { pan
   );
 }
 
+/** V14-T16 (PL-43): the Canvas/List switch, a `k-seg` at the canvas top-left (A-V14-T16-1). */
+export function ViewSwitch({ view, onChange }: { view: 'canvas' | 'list'; onChange(v: 'canvas' | 'list'): void }) {
+  return (
+    <div className="k-seg" role="group" aria-label="View" style={{ position: 'absolute', top: 12, left: 12, zIndex: 5 }}>
+      {(['canvas', 'list'] as const).map((v) => (
+        <button key={v} className={view === v ? 'k-seg__item k-seg__item--on' : 'k-seg__item'} aria-pressed={view === v} onClick={() => onChange(v)}>
+          {v === 'canvas' ? 'Canvas' : 'List'}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** What Esc closes: the detail overlay first, else the Element panel (DL-71) unless a dialog or menu is open and handles its own Esc. */
 export function escapeTarget(overlayTakeId: string | null, panel: RightPanel, dialogOpen: boolean): 'overlay' | 'element' | null {
   if (overlayTakeId !== null) return 'overlay';
@@ -101,6 +115,7 @@ export default function ProjectScreen() {
   const rightPanel = useKine((s) => s.ui.rightPanel);
   const outlineCollapsed = useKine((s) => s.ui.outlineCollapsed);
   const rightCollapsed = useKine((s) => s.ui.rightPanelCollapsed);
+  const view = useKine((s) => s.ui.view);
   const hasSelection = useKine((s) => s.ui.selection !== null);
   const status = useStatusBar();
 
@@ -159,7 +174,12 @@ export default function ProjectScreen() {
       </div>
     );
   } else {
-    body = <RootCanvas projectId={projectId} />;
+    body = (
+      <>
+        {view === 'list' ? <ProjectList /> : <RootCanvas projectId={projectId} />}
+        <ViewSwitch view={view} onChange={setView} />
+      </>
+    );
   }
 
   return (

@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { closeProject, createKineStore, setPanelCollapsed, openProject, rightPanelFor, select } from '../store';
 import CanvasAppView from '../fixtures/CanvasAppView';
-import { OutlineAside, ProjectLayout, RightSlot, panelKey } from './ProjectScreen';
+import { OutlineAside, ProjectLayout, RightSlot, ViewSwitch, panelKey } from './ProjectScreen';
 
 // Project screen layout host (PLAN.final S2-T10; reference/canvas-app-view.html regions).
 describe('ProjectScreen layout', () => {
@@ -14,7 +14,14 @@ describe('ProjectScreen layout', () => {
     expect(html).toContain('<div class="k-overline" style="padding:4px 8px 0">Pipeline</div>');
   });
 
-  it('draws no Canvas/List switch over the canvas or in the fixture (DL-73)', () => {
+  it('draws the Canvas/List switch as a k-seg with the current view pressed (PL-43)', () => {
+    const html = renderToStaticMarkup(<ViewSwitch view="list" onChange={() => undefined} />);
+    expect(html).toContain('class="k-seg"');
+    expect(html).toMatch(/k-seg__item"[^>]*aria-pressed="false"[^>]*>Canvas</);
+    expect(html).toMatch(/k-seg__item k-seg__item--on"[^>]*aria-pressed="true"[^>]*>List</);
+  });
+
+  it('the bare layout and the static fixture carry no switch (the switch belongs to ProjectScreen)', () => {
     vi.stubGlobal('window', { innerWidth: 1440, addEventListener: () => undefined, removeEventListener: () => undefined });
     const htmls = [renderToStaticMarkup(<ProjectLayout panel={null} />), renderToStaticMarkup(<CanvasAppView />)];
     vi.unstubAllGlobals();

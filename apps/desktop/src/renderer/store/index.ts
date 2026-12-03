@@ -12,7 +12,7 @@ export function createKineStore(): StoreApi<KineState> {
     entities: initialEntities(),
     streams: {},
     loaded: { scenes: [] },
-    ui: { screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, sceneEditDraft: null, outlineCollapsed: false, rightPanelCollapsed: false, openTabs: [], setupSkipped: false },
+    ui: { screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, sceneEditDraft: null, outlineCollapsed: false, rightPanelCollapsed: false, openTabs: [], view: 'canvas', setupSkipped: false },
     app: initialApp(),
     progress: {},
     sheetDrafts: {},
@@ -77,6 +77,11 @@ export function rightPanelFor(selection: Selection | null): RightPanel {
 /** Selects a node, scene or card on the project screen (null clears) and sets the right slot to match. */
 export function select(selection: Selection | null, store: StoreApi<KineState> = kineStore): void {
   store.setState((s) => ({ ui: { ...s.ui, selection, rightPanel: rightPanelFor(selection), elementSubjectId: selection?.kind === 'element' ? selection.id : null } }));
+}
+
+/** V14-T16: switches the project screen between the canvas and the list; a view change sends no command. */
+export function setView(view: 'canvas' | 'list', store: StoreApi<KineState> = kineStore): void {
+  store.setState((s) => ({ ui: { ...s.ui, view } }));
 }
 
 /** DL-82: collapses or shows the Outline aside (`outline`) or the right slot (`right`); the selection is untouched. */
