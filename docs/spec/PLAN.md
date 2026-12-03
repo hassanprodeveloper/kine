@@ -251,7 +251,7 @@ Critical chain: 1.01 → 1.04 → 1.17 → 1.19 → 1.20 → 1.22 → 1.23 → 1
 | 3.18 | Notifications as events | `core/events/notify.ts`, main notifier | "Drafts ready" OS notification | unit | `feat: notify when drafts are ready` |
 | 3.19 | Spend log | `core/spend.ts`, overlay, scene/project totals | Only provider-reported usage | unit | `feat: show provider-reported usage` |
 | 3.20 | Full detail overlay | overlay | All PRD fields/actions incl. errors, Retry as is / Submit with changes | Playwright | `feat(desktop): complete detail overlay` — *Submit with changes = `take.revise` in S20 (DL-99)* |
-| 3.21 | Perf budgets enforced | `apps/desktop/e2e/perf/*` | 100 in-flight simulated; budgets fail CI | perf CI | `test(perf): enforce generation tracking budgets` |
+| 3.21 | Perf budgets enforced | `apps/desktop/e2e/perf/*` | 100 in-flight simulated; budgets fail CI | perf CI | `test(perf): enforce generation tracking budgets` (budgets enforced by V15-T04, `docs/film-workflow/tasks/V15-T04.md`) |
 | 3.22 | Slice e2e | `e2e/shot-planning.spec.ts` | Generate drafts, finalize, approve; offline mid-run | e2e | `test(e2e): cover shot planning` |
 
 **Waves** (parallel within a wave, max 3 builders; [parallel-work](../process/parallel-work.md)). `kine-slice-plan` verifies disjoint **Owns** per wave.
@@ -419,7 +419,7 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | 9.09 | Model removed / deprecated detection | `core/catalog/health.ts` | Flags cards; offers replacement | unit | `feat: flag removed models and offer replacement` |
 | 9.10 | Update check (DL-30) | split 9.10a/9.10b, see plan | Public GitHub Releases checked; "Update available" + download link; no silent install; beta channel includes prereleases | manual + unit | `feat: check for updates on github releases` |
 | 9.11 | Data-honesty copy + licenses screen | README, About | Third-party notices, ffmpeg source offer | review | `docs: add data use and license notices` |
-| 9.12 | Perf soak sign-off | perf CI nightly | 8 h soak within memory budget | perf | `test(perf): add soak test` |
+| 9.12 | Perf soak sign-off | perf CI nightly | 8 h soak within memory budget | perf | `test(perf): add soak test` (workflow and sampler by V15-T04, `docs/film-workflow/tasks/V15-T04.md`) |
 | 9.13 | Release checklist incl. G-1 legal review | `docs/release-checklist.md` | All open release blockers closed | review | `docs: add release checklist` |
 
 **Waves** (parallel within a wave, max 3 builders; [parallel-work](../process/parallel-work.md)). `kine-slice-plan` verifies disjoint **Owns** per wave.

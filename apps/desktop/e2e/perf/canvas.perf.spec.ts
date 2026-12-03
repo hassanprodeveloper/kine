@@ -1,22 +1,12 @@
 // Canvas perf baseline (Task 1.34; 14 §8, 13 §10). Opens the seeded 2-hour project (500 root-canvas nodes) and measures
-// pan/zoom frame times, one node update's re-render count and the open time. Budgets are WARNINGS in slice 1 (no failing
-// gate until task 3.21): an overrun is printed, annotated and written to the JSON report; the test still passes.
+// pan/zoom frame times, one node update's re-render count and the open time. Budgets FAIL the test (task 3.21, V15-T04):
+// every overrun is printed and written to the JSON report, then `assertWithinBudgets` throws naming each metric.
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright';
+import { assertWithinBudgets, BUDGETS as BUDGET, metric, type Metric } from './budgets';
 import { call, p95, registerProject, runSeed } from './seed';
-
-/** 13 §10 budgets. */
-const BUDGET = { frameP95Ms: 16.7, cardRerenders: 1, openMs: 1500 } as const;
-
-interface Metric {
-  name: string;
-  value: number;
-  unit: string;
-  budget: number;
-  withinBudget: boolean;
-}
 
 let app: ElectronApplication | undefined;
 let dataDir: string;
@@ -104,7 +94,7 @@ async function frameTimes(page: Page, action: () => Promise<void>): Promise<numb
 
 const deltas = (ts: number[]): number[] => ts.slice(1).map((t, i) => t - ts[i]!);
 
-test('500-node root canvas: pan/zoom frame time, single-node re-render, open time (warnings only)', async () => {
+test('500-node root canvas: pan/zoom frame time, single-node re-render, open time', async () => {
   test.setTimeout(180_000);
   const seeded = runSeed(path.join(dataDir, 'seed'), 1);
   const page = await launch();
@@ -125,7 +115,7 @@ test('500-node root canvas: pan/zoom frame time, single-node re-render, open tim
 
   const metrics: Metric[] = [];
   const add = (name: string, value: number, unit: string, budget: number): void => {
-    metrics.push({ name, value: Math.round(value * 100) / 100, unit, budget, withinBudget: value <= budget });
+    metrics.push(metric(name, value, unit, budget));
   };
   add('open project to 500-node canvas', openMs, 'ms', BUDGET.openMs);
 
@@ -216,18 +206,13 @@ test('500-node root canvas: pan/zoom frame time, single-node re-render, open tim
     componentRendersUnderNodes: componentRenders,
     frames: { pan: panFrames.length, zoom: zoomFrames.length, cdpDrawFrames: drawTs.length },
     metrics,
-    mode: 'warn-only (slice 1; no failing gate until 3.21)',
+    mode: 'enforced (13 §10 budgets fail the test)',
   };
   const outDir = path.resolve('test-results/perf');
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(report, null, 2));
   for (const m of metrics) {
     console.log(`PERF ${m.name}: ${m.value} ${m.unit} (budget ${m.budget}) ${m.withinBudget ? 'ok' : 'OVER BUDGET'}`);
-    if (!m.withinBudget) {
-      const msg = `${m.name} ${m.value} ${m.unit} exceeds the 13 §10 budget ${m.budget}`;
-      test.info().annotations.push({ type: 'perf-warning', description: msg });
-      console.warn(process.env['GITHUB_ACTIONS'] ? `::warning title=perf budget::${msg}` : `WARNING ${msg}`);
-    }
   }
-  expect(metrics.every((m) => Number.isFinite(m.value))).toBe(true);
+  assertWithinBudgets(metrics);
 });

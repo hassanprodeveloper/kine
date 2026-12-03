@@ -1,0 +1,80 @@
+name: soak
+
+# Soak (PLAN 9.12; 14 §8; DL-37): 100 simulated jobs in flight, memory sampled (soak-sampler.ts, budgets.ts), failing on
+# renderer >= 1.5 GB, engine RSS growth >= 50 MB or monotonic engine timers/listeners.
+# soak-8h: nightly on the self-hosted macOS runner labelled `soak` (GATE-RUNNER). soak-30m: hosted macOS, perf-labelled PRs and nightly.
+# Limits: hosted jobs 6 h, self-hosted 5 days, GITHUB_TOKEN <= 24 h (https://docs.github.com/en/actions/reference/limits).
+on:
+  pull_request:
+    types: [labeled, synchronize, reopened]
+  schedule:
+    - cron: '17 3 * * *' # nightly, 03:17 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: soak-${{ github.ref }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'perf') && github.run_id || 'run' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  soak-8h:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: [self-hosted, macOS, soak]
+    timeout-minutes: 600
+    defaults:
+      run:
+        shell: bash
+    env:
+      KINE_SOAK_MINUTES: '480'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Build (test build)
+        run: pnpm --filter @kine/desktop build
+        env:
+          KINE_TEST_MODE: '1'
+      - name: Soak 8 h
+        run: pnpm --filter @kine/desktop exec playwright test -c playwright.perf.config.ts soak.spec.ts
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: soak-8h-samples
+          path: apps/desktop/test-results/soak/samples.json
+          if-no-files-found: warn
+
+  soak-30m:
+    if: github.event_name != 'pull_request' || (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'perf')) || github.event.label.name == 'perf'
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      KINE_SOAK_MINUTES: '30'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Build (test build)
+        run: pnpm --filter @kine/desktop build
+        env:
+          KINE_TEST_MODE: '1'
+      - name: Soak 30 min
+        run: pnpm --filter @kine/desktop exec playwright test -c playwright.perf.config.ts soak.spec.ts
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: soak-30m-samples
+          path: apps/desktop/test-results/soak/samples.json
+          if-no-files-found: warn

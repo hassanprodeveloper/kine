@@ -145,7 +145,7 @@ Demo mode runs the whole workflow with zero credits and zero network use. It is 
 | Input latency | Typing in form while 100 jobs update | < 50 ms |
 | Open project | Launch → root canvas interactive | < 1.5 s |
 | Overlay open | Timing | < 150 ms |
-| Soak (nightly) | Renderer + engine memory after 8 h of simulated jobs | renderer < 1.5 GB, no monotonic growth in engine timers/listeners |
+| Soak (nightly) | Renderer + engine memory after 8 h of simulated jobs | renderer < 1.5 GB, no monotonic growth in engine timers/listeners; run by `.github/workflows/soak.yml`, numbers in `apps/desktop/e2e/perf/budgets.ts` |
 
 ## 9. CI gating & policy
 
