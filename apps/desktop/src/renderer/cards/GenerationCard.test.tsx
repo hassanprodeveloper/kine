@@ -15,6 +15,7 @@ import {
   sendCardCommand,
   importTake,
   importReference,
+  ImportMenuItems,
   setMediaResolver,
   badgeFor,
   formatElapsed,
@@ -60,6 +61,31 @@ describe('importTake (V14-T06)', () => {
     expect(sent.commands).toEqual([{ type: 'media.import', payload: { kind: 'video', role: 'take', target: { cardId: 'c1' } } },
       { type: 'media.import', payload: { kind: 'image', role: 'reference', target: { shotId: 's1' } } },
     ]);
+  });
+});
+
+describe('ImportMenuItems (V14-T06)', () => {
+  const items = (kind: string) => {
+    const runs: Array<() => Promise<unknown>> = [];
+    const el = ImportMenuItems({ v: { projectId: 'p1', kind }, cardId: 'c1', shotId: 's1', autoFocus: true, close: () => undefined, run: (w) => void runs.push(w) }) as ReactElement | null;
+    return { el, runs };
+  };
+  const buttonsOf = (el: ReactElement | null): ReactElement<{ onClick: () => void; children: ReactElement<{ children: string }> }>[] =>
+    (el === null ? [] : (el.props as { children: unknown[] }).children.flat()).filter(isValidElement) as never;
+
+  it('clicking each entry sends media.import with the chosen target', async () => {
+    const { el, runs } = items('shot_video');
+    const b = buttonsOf(el);
+    expect(b.map((x) => x.props.children.props.children)).toEqual(['Import video as take', 'Import reference image']);
+    b.forEach((x) => x.props.onClick());
+    await Promise.all(runs.map((r) => r()));
+    expect(sent.commands.map((c) => c.payload)).toEqual([
+      { kind: 'video', role: 'take', target: { cardId: 'c1' } },
+      { kind: 'image', role: 'reference', target: { shotId: 's1' } },
+    ]);
+  });
+  it('shows nothing on a sheet card', () => {
+    expect(items('sheet').el).toBeNull();
   });
 });
 

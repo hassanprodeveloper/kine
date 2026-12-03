@@ -670,6 +670,23 @@ export const importTake = (v: Pick<CardView, 'projectId'>, cardId: string): Prom
 export const importReference = (v: Pick<CardView, 'projectId'>, shotId: string): Promise<unknown> =>
   getKine().command('media.import', { kind: 'image', role: 'reference', target: { shotId } }, `project:${v.projectId}`);
 
+/** V14-T06: the import entries of a shot video card's menu; the file dialog is opened by the engine. */
+export function ImportMenuItems({ v, cardId, shotId, autoFocus, close, run }: { v: Pick<CardView, 'projectId' | 'kind'>; cardId: string; shotId?: string | undefined; autoFocus: boolean; close: () => void; run: (work: () => Promise<unknown>) => void }) {
+  if (v.kind !== 'shot_video') return null;
+  return (
+    <>
+      <button className="k-menu__item" type="button" role="menuitem" autoFocus={autoFocus} onClick={() => { close(); run(() => importTake(v, cardId)); }}>
+        <span>Import video as take</span>
+      </button>
+      {shotId !== undefined ? (
+        <button className="k-menu__item" type="button" role="menuitem" onClick={() => { close(); run(() => importReference(v, shotId)); }}>
+          <span>Import reference image</span>
+        </button>
+      ) : null}
+    </>
+  );
+}
+
 /** V13-T09 (Q-V13-8): Resubmit on an unknown card checks the provider first; only a non-match goes on to the DL-29 confirm. */
 export async function checkThenConfirm(v: Pick<CardView, 'projectId' | 'attemptId'>, cardId: string, openConfirm: () => void): Promise<void> {
   const r = (await sendCardCommand(v, cardId, 'check')) as { result?: string } | null;
@@ -807,7 +824,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
       onMouseLeave: stop,
       onDoubleClick: (e) => void (!inButton(e.target) && open()),
       onContextMenu: (e) => {
-        if (isSheet) return;
+        if (!canReport && v.kind !== 'shot_video') return;
         e.preventDefault();
         setMenu({ x: e.clientX, y: e.clientY });
       },
@@ -825,14 +842,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
                 <span>Report issue</span>
               </button>
             ) : null}
-            <button className="k-menu__item" type="button" role="menuitem" autoFocus={!canReport} onClick={() => { setMenu(null); run(() => importTake(v, cardId)); }}>
-              <span>Import video as take</span>
-            </button>
-            {shotId !== undefined ? (
-              <button className="k-menu__item" type="button" role="menuitem" onClick={() => { setMenu(null); run(() => importReference(v, shotId)); }}>
-                <span>Import reference image</span>
-              </button>
-            ) : null}
+            <ImportMenuItems v={v} cardId={cardId} shotId={shotId} autoFocus={!canReport} close={() => setMenu(null)} run={run} />
           </div>,
           document.body,
         )

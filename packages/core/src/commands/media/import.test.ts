@@ -14,6 +14,7 @@ import catalogModule from '../../catalog.module';
 import { createEngine, type Engine } from '../../engine';
 import type { HostPorts, Timers, Transport } from '../../host/ports';
 import { downloadProbe, FfmpegRunner } from '../../media/ffmpeg';
+import { findMissingWork } from '../../media/media.module';
 import { defineModule } from '../../modules';
 import projectModule from '../../project/project.module';
 import type { OpenProject } from '../../project/service';
@@ -112,6 +113,8 @@ describe('media.import', () => {
 
   it('copies the bytes untouched and makes a ready imported take that take.approve accepts', async () => {
     const r = await boot();
+    const events: unknown[] = [];
+    r.open.events.on('asset.updated', (e) => void events.push({ id: e.entityId, role: e.data.role, kind: e.data.kind, state: e.data.state }));
     const bytes = Buffer.from('not really a mov, the probe is faked '.repeat(1000));
     const out = await r.ok<{ assetId: string; takeId: string }>('media.import', { kind: 'video', role: 'take', target: { cardId: r.cardId }, path: source('a.mov', bytes) });
     const a = rows(r, 'SELECT * FROM asset WHERE id = ?', out.assetId)[0]!;
@@ -121,6 +124,9 @@ describe('media.import', () => {
     expect(t).toMatchObject({ status: 'ready', model_id: null, output_asset_id: out.assetId, number: 1 });
     expect(rows(r, 'SELECT * FROM attempt WHERE take_id = ?', out.takeId)).toEqual([]);
     expect(rows(r, 'SELECT current_take_id, take_count FROM card WHERE id = ?', r.cardId)[0]).toEqual({ current_take_id: out.takeId, take_count: 1 });
+    // Proxy and poster: the media module reacts to this committed ready video-take `asset.updated`, and the boot scan finds it too.
+    expect(events).toContainEqual({ id: out.assetId, role: 'take', kind: 'video', state: 'ready' });
+    expect(findMissingWork(r.open, true)).toEqual([{ id: out.assetId, probe: false, poster: true, proxy: true }]);
     expect((await r.call('take.approve', { takeId: out.takeId })).ok).toBe(true);
   });
 
