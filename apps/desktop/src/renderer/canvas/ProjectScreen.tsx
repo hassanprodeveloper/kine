@@ -82,7 +82,7 @@ export function ProjectLayout({ panel, rightCollapsed = false, children }: { pan
 /** V14-T16 (PL-43): the Canvas/List switch, a `k-seg` at the canvas top-left (A-V14-T16-1). */
 export function ViewSwitch({ view, onChange }: { view: 'canvas' | 'list'; onChange(v: 'canvas' | 'list'): void }) {
   return (
-    <div className="k-seg" role="group" aria-label="View" style={{ position: 'absolute', top: 12, left: 12, zIndex: 5 }}>
+    <div className="k-seg" role="group" aria-label="View" style={{ position: 'absolute', top: 'var(--space-3)', left: 'var(--space-3)', zIndex: 1 }}>
       {(['canvas', 'list'] as const).map((v) => (
         <button key={v} className={view === v ? 'k-seg__item k-seg__item--on' : 'k-seg__item'} aria-pressed={view === v} onClick={() => onChange(v)}>
           {v === 'canvas' ? 'Canvas' : 'List'}

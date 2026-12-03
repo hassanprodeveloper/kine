@@ -55,11 +55,11 @@ export function ProjectList() {
   const selection = useKine((s) => s.ui.selection);
   const scenes = useMemo(() => buildList({ entities }), [entities]);
   if (scenes.length === 0) {
-    return <div role="region" aria-label="Film list" style={{ padding: 'var(--space-5)', paddingTop: 56 }}>No scenes yet</div>;
+    return <div role="region" aria-label="Film list" style={{ padding: 'var(--space-5)', paddingTop: 'var(--space-8)' }}>No scenes yet</div>;
   }
   return (
-    <div role="region" aria-label="Film list" style={{ height: '100%', overflow: 'auto', padding: 'var(--space-4)', paddingTop: 56, boxSizing: 'border-box' }}>
-      <table className="k-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+    <div role="region" aria-label="Film list" style={{ height: '100%', overflow: 'auto', padding: 'var(--space-4)', paddingTop: 'var(--space-8)', boxSizing: 'border-box' }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', color: 'var(--text)' }}>
         <thead>
           <tr>
             <th align="left">Scene / shot</th>
@@ -78,9 +78,9 @@ export function ProjectList() {
   );
 }
 
-function ListRows({ scene, selectedId }: { scene: ListScene; selectedId: string | null }) {
+export function ListRows({ scene, selectedId }: { scene: ListScene; selectedId: string | null }) {
   const open = (kind: 'scene' | 'card', id: string): void => select({ kind, id });
-  const on = (id: string): string | undefined => (selectedId === id ? 'var(--surface-selected, var(--surface-sidebar))' : undefined);
+  const on = (id: string): string | undefined => (selectedId === id ? 'var(--surface-hover)' : undefined);
   return (
     <>
       <tr
