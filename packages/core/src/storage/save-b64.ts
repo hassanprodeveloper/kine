@@ -11,6 +11,7 @@ import { KineErrorException, kineError } from '../errors';
 import type { OpenProject } from '../project/service';
 import type { AssetRole, DownloadResult, Probe, ProbeInfo } from './download';
 import { resolveInside } from './paths';
+import { syncShotStageEngine } from '../stages/shot-stage';
 
 export interface SaveB64Context {
   project: Pick<OpenProject, 'id' | 'root' | 'db' | 'events' | 'tx'>;
@@ -107,6 +108,7 @@ export async function saveB64ToAsset(ctx: SaveB64Context, input: SaveB64Input): 
         { type: 'attempt.updated', entityId: attempt.id, data: { state: next.state, pause_reason: null, error: error.kine, finished_at: now } },
         { type: 'take.upserted', entityId: attempt.take_id, data: { status: next.state, finished_at: now } },
       ]);
+      syncShotStageEngine(tx, project, now, attempt.take_id);
     });
     throw error;
   };
@@ -200,6 +202,7 @@ export async function saveB64ToAsset(ctx: SaveB64Context, input: SaveB64Input): 
       { type: 'attempt.updated', entityId: attempt.id, data: { state: next.state, pause_reason: null, error: null, finished_at: now } },
       { type: 'take.upserted', entityId: attempt.take_id, data: { status: next.state, output_asset_id: id, finished_at: now } },
     ]);
+    syncShotStageEngine(tx, project, now, attempt.take_id);
   });
   return { assetId: id, relPath: input.relPath, sha256, sizeBytes: bytesWritten };
 }

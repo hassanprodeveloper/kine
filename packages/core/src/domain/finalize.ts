@@ -27,7 +27,7 @@ interface DraftRow {
 /** Creates the final take of `draftTakeId` (node-first: take + waiting attempt now, the tracker submits). */
 export function finalizeTake(
   tx: ProjectTx,
-  project: Pick<OpenProject, 'events'>,
+  project: Pick<OpenProject, 'events' | 'id'>,
   emitCtx: EmitContext,
   now: number,
   catalog: { get(id: string): ModelManifest | undefined },

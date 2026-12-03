@@ -117,6 +117,7 @@ describe('take.approve', () => {
     expect(rows(r, 'SELECT selected_take_id FROM card WHERE id = ?', cardId)[0]).toEqual({ selected_take_id: takeId });
     expect(rows(r, 'SELECT approved_at FROM take WHERE id = ?', takeId)[0]).toEqual({ approved_at: 5000 });
     expect(rows(r, 'SELECT status, approved_at FROM shot WHERE id = ?', shotId)[0]).toEqual({ status: 'approved', approved_at: 5000 });
+    expect(rows(r, "SELECT status FROM stage_record WHERE subject_id = ? AND stage = 'shot'", shotId)).toEqual([{ status: 'confirmed' }]);
     expect(counts(r)).toEqual(before);
   });
 

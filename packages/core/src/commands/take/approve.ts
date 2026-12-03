@@ -5,6 +5,7 @@ import { TakeApprovePayloadSchema, TakeApproveResultSchema } from '@kine/schema'
 import { kineError } from '../../errors';
 import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
+import { syncShotStage } from '../../stages/shot-stage';
 
 interface Row { card_id: string; status: string; approved_at: number | null; shot_id: string | null; shot_status: string | null }
 
@@ -43,6 +44,9 @@ export const command = defineCommand({
         ],
         { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id },
       );
+      if (ctx.projectId !== undefined) {
+        syncShotStage(tx, { projectId: ctx.projectId, now: ctx.now, emit: (i) => open.events.emit(i, { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id }) }, row.shot_id, 'approve');
+      }
       return { takeId, cardId: row.card_id, outcome: 'approved' as const };
     });
   },

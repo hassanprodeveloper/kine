@@ -11,6 +11,7 @@ import { createEngine, type Engine } from '../engine';
 import type { HostPorts, Timers, Transport } from '../host/ports';
 import { defineModule } from '../modules';
 import projectModule from '../project/project.module';
+import { syncShotStageEngine } from './shot-stage';
 import { fakeCredentials } from '../../test/fake-credentials';
 import type { OpenProject, ProjectService } from '../project/service';
 
@@ -134,4 +135,30 @@ it('commands write the stage ledger: script to reopen to re-approve', async () =
   await r.ok('scene.reopen', { sceneId: id });
   await r.ok('scene.approve', { sceneId: id });
   expect(stat(r, 'scene', id, 'scene')?.['c']).toBe(2); // a scene created after migration 0011 counts its reopens
+});
+
+it('regenerating a needs_review shot moves it to generating; await.stage resolves awaiting_confirmation (ST-05, ST-08)', async () => {
+  const r = await boot();
+  await r.ok('script.paste', { text: 'INT. ROOM - DAY\nA man waits.' });
+  const { id } = await r.ok<{ id: string }>('scene.create', { slugline: 'INT. ROOM - DAY' });
+  await r.ok('scene.approve', { sceneId: id });
+  await r.ok('scene.generateVideos', { sceneId: id });
+  const { shotId, cardId } = await r.ok<{ shotId: string; cardId: string }>('shot.create', { sceneId: id, prompt: 'A', durationSec: 4 });
+  await r.ok('scene.reopen', { sceneId: id });
+  expect(stat(r, 'shot', shotId, 'shot')).toMatchObject({ status: 'needs_review', reason: 'reopened' });
+  await r.ok('scene.approve', { sceneId: id });
+  expect(stat(r, 'shot', shotId, 'shot')?.['status']).toBe('needs_review'); // approving the scene leaves the shot as is
+
+  await r.ok('card.generate', { cardId });
+  expect(stat(r, 'shot', shotId, 'shot')).toMatchObject({ status: 'generating', reason: null });
+
+  // The fake take finishes: the tracker's write path is covered in submitter/download tests; here the same call the engine makes.
+  const takeId = rows(r, 'SELECT id FROM take WHERE card_id = ?', cardId)[0]!['id'] as string;
+  r.open.tx((tx) => {
+    tx.sqlite.prepare("UPDATE take SET status = 'ready' WHERE id = ?").run(takeId);
+    syncShotStageEngine(tx, r.open, 6000, takeId);
+  });
+  expect(stat(r, 'shot', shotId, 'shot')?.['status']).toBe('awaiting_confirmation');
+  const res = await r.query<{ status: string }>('await.stage', { subject: { type: 'shot', id: shotId }, stage: 'shot', timeoutMs: 50 });
+  expect(res.status).toBe('awaiting_confirmation');
 });

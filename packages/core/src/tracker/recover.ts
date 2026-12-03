@@ -14,6 +14,7 @@ import type { ModelAdapter } from '../providers/types';
 import type { Downloader } from '../storage/download';
 import { backoffDelayMs, MAX_TRANSIENT_RETRIES } from './backoff';
 import type { Tracker } from './tracker.module';
+import { syncShotStageEngine } from '../stages/shot-stage';
 
 export type RecoveryAction = 'tracker' | 'mark_unknown' | 'hold_slot' | 'resume_download' | 'none';
 
@@ -164,6 +165,7 @@ function markUnknown(ctx: RecoverContext, r: Row): void {
       { type: 'attempt.updated', entityId: r.id, data: { state, pause_reason: null, error } },
       { type: 'take.upserted', entityId: r.take_id, data: { status: state } },
     ]);
+    syncShotStageEngine(tx, ctx.project, now, r.take_id);
   });
 }
 
@@ -229,6 +231,7 @@ function markLost(ctx: RecoverContext, r: Row): void {
       { type: 'attempt.updated', entityId: r.id, data: { state, error, finished_at: now } },
       { type: 'take.upserted', entityId: r.take_id, data: { status: state, finished_at: now } },
     ]);
+    syncShotStageEngine(tx, ctx.project, now, r.take_id);
   });
 }
 
@@ -236,7 +239,7 @@ function markLost(ctx: RecoverContext, r: Row): void {
 
 /** Inserts attempt n+1 (`waiting`) on `takeId` and announces it; the tracker enqueues it from the committed event (Q-1-40). */
 export function insertAttempt(
-  project: Pick<OpenProject, 'events' | 'tx'>,
+  project: Pick<OpenProject, 'events' | 'tx' | 'id'>,
   o: { takeId: string; trigger: 'user' | 'auto_retry'; autoRetryCount: number; nextRetryAt: number | null; now: number; emit?: { commandId?: string; clientId: string } },
 ): { attemptId: string; number: number } {
   return project.tx((tx) => {
@@ -247,6 +250,7 @@ export function insertAttempt(
       .prepare('INSERT INTO attempt (id, take_id, number, trigger, state, auto_retry_count, next_retry_at, created_at) VALUES (?,?,?,?,?,?,?,?)')
       .run(attemptId, o.takeId, number, o.trigger, 'waiting', o.autoRetryCount, o.nextRetryAt, o.now);
     tx.sqlite.prepare("UPDATE take SET status = 'waiting', finished_at = NULL WHERE id = ?").run(o.takeId);
+    syncShotStageEngine(tx, project, o.now, o.takeId, o.trigger === 'user' ? 'start' : 'finish');
     project.events.emit(
       [
         { type: 'take.upserted', entityId: o.takeId, data: { status: 'waiting', finished_at: null } },

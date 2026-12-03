@@ -20,9 +20,10 @@ import type { OpenProject } from '../project/service';
 import { metaOf } from '../providers/http';
 import { pausingCode, type PausingCode } from '../providers/pause';
 import type { GenerationRequest, ModelAdapter, ProviderPayload, ProviderResult } from '../providers/types';
+import { syncShotStageEngine } from '../stages/shot-stage';
 
 export interface SubmitContext {
-  project: Pick<OpenProject, 'tx' | 'events'>;
+  project: Pick<OpenProject, 'tx' | 'events' | 'id'>;
   /** The adapter for a manifest id (`take.model_id`), or undefined when none is registered. */
   adapterFor(modelId: string): ModelAdapter | undefined;
   now(): number;
@@ -129,6 +130,7 @@ export async function submitAttempt(ctx: SubmitContext, attemptId: string): Prom
         { type: 'attempt.updated', entityId: attempt.id, data: { state: 'failed', pause_reason: null, error, finished_at: now } },
         { type: 'take.upserted', entityId: take.id, data: { status: 'failed', finished_at: now } },
       ]);
+      syncShotStageEngine(tx, ctx.project, now, take.id);
       return { state: 'failed', error };
     };
     const reject = (e: KineErrorException): SubmitOutcome => rejectBeforeSend({ ...e.kine, scope: e.kine.scope ?? 'card', at: now });
@@ -153,6 +155,7 @@ export async function submitAttempt(ctx: SubmitContext, attemptId: string): Prom
     step('waiting', { type: 'slot' });
     tx.sqlite.prepare("UPDATE attempt SET state = 'submitting', pause_reason = NULL, next_retry_at = NULL WHERE id = ?").run(attempt.id);
     tx.sqlite.prepare("UPDATE take SET status = 'submitting' WHERE id = ?").run(take.id);
+    syncShotStageEngine(tx, ctx.project, now, take.id);
     tx.sqlite
       .prepare('INSERT INTO job (id, attempt_id, provider, model_id, idem_key, mode, submit_started_at) VALUES (?,?,?,?,?,?,?)')
       .run(jobId, attempt.id, provider, adapter.manifest.id, idemKey, adapter.mode, now);
@@ -202,6 +205,7 @@ export async function submitAttempt(ctx: SubmitContext, attemptId: string): Prom
         },
         { type: 'take.upserted', entityId: prep.takeId, data: { status: state, finished_at: extra.finishedAt ?? null, ...(extra.usage ? { usage: extra.usage } : {}) } },
       ]);
+      syncShotStageEngine(tx, ctx.project, now, prep.takeId);
     };
 
     if (accepted !== undefined) {
@@ -241,6 +245,7 @@ export async function submitAttempt(ctx: SubmitContext, attemptId: string): Prom
         { type: 'attempt.updated', entityId: attemptId, data: { state: 'waiting', pause_reason: null, next_retry_at: f.nextRetryAt } },
         { type: 'take.upserted', entityId: prep.takeId, data: { status: 'waiting' } },
       ]);
+      syncShotStageEngine(tx, ctx.project, now, prep.takeId);
       return { state: 'waiting', error: f.error, ...(f.nextRetryAt !== null ? { nextRetryAt: f.nextRetryAt } : {}) };
     }
     if (f.kind === 'paused') {
@@ -252,6 +257,7 @@ export async function submitAttempt(ctx: SubmitContext, attemptId: string): Prom
         { type: 'attempt.updated', entityId: attemptId, data: { state: 'waiting', pause_reason: 'provider_paused', next_retry_at: null } },
         { type: 'take.upserted', entityId: prep.takeId, data: { status: 'waiting' } },
       ]);
+      syncShotStageEngine(tx, ctx.project, now, prep.takeId);
       return { state: 'waiting', error: f.error, pausedProvider: { provider: prep.provider, code: f.code } };
     }
     if (f.kind === 'rejected') {

@@ -29,6 +29,7 @@ import { kineError, KineErrorException } from '../errors';
 import { READ_TIMEOUT_MS } from '../providers/http';
 import type { OpenProject } from '../project/service';
 import { resolveInside } from './paths';
+import { syncShotStageEngine } from '../stages/shot-stage';
 
 export type AssetRole = 'sheet' | 'keyframe' | 'take' | 'voice_ref' | 'import' | 'proxy' | 'poster' | 'frame_sample' | 'export';
 
@@ -457,6 +458,7 @@ function applyAttempt(
     });
   }
   ctx.project.events.emit(events);
+  if (next.state !== 'downloading') syncShotStageEngine(ctx.project.db, ctx.project, ctx.now(), row.take_id);
   // W25, A-8: a ready final take becomes the selected take of its approved shot.
   if (next.state === 'ready') selectFinalOnReady(sqlite, ctx.project.events, row.take_id, extra.finishedAt ?? ctx.now());
 }

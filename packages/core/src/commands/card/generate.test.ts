@@ -122,6 +122,13 @@ describe('card.generate', () => {
     expect(rows(r, 'SELECT * FROM card')[0]).toMatchObject({ current_take_id: takeIds[0], take_count: 1 });
   });
 
+  it('the shot stage is generating after card.generate (ST-05)', async () => {
+    const r = await boot();
+    const { cardId, shotId } = r.seed();
+    await r.ok('card.generate', { cardId });
+    expect(rows(r, "SELECT status FROM stage_record WHERE subject_id = ? AND stage = 'shot'", shotId)).toEqual([{ status: 'generating' }]);
+  });
+
   it('refuses a chained shot while the previous shot is not approved, then generates after approval (C11)', async () => {
     const r = await boot();
     const { cardId, shotId } = r.seed();
@@ -163,13 +170,13 @@ describe('card.generate', () => {
     expect(JSON.parse(rows(r, 'SELECT request_json FROM take')[0]!.request_json as string).relPath).toContain('T01_draft_480p_');
   });
 
-  it('emits take.upserted, attempt.updated and card.upserted in one transaction', async () => {
+  it('emits take.upserted, attempt.updated, card.upserted and stage.updated in one transaction', async () => {
     const r = await boot();
     const { cardId } = r.seed();
     const before = r.open.events.store.lastSeq();
     const { takeIds } = await r.ok<{ takeIds: string[] }>('card.generate', { cardId });
     const evs = r.open.events.store.readAfter(before, 50);
-    expect(evs.map((e) => e.type)).toEqual(['take.upserted', 'attempt.updated', 'card.upserted']);
+    expect(evs.map((e) => e.type)).toEqual(['take.upserted', 'attempt.updated', 'card.upserted', 'stage.updated']);
     expect(evs[0]).toMatchObject({ entityId: takeIds[0], data: { card_id: cardId, number: 1, kind: 'draft', status: 'waiting', model_id: 'seedance-2.5', provider: 'byteplus' } });
     expect(evs[1]).toMatchObject({ data: { take_id: takeIds[0], number: 1, trigger: 'user', state: 'waiting' } });
     expect(evs[2]).toMatchObject({ entityId: cardId, data: { current_take_id: takeIds[0], take_count: 1 } });

@@ -142,6 +142,7 @@ describe('submitAttempt', () => {
     expect(r.rows('SELECT * FROM job')[0]).toMatchObject({ provider_job_id: 'cgt-placeholder-1', provider_expires_at: NOW + 172_800_000, terminal: 0 });
     expect(r.rows('SELECT * FROM attempt')[0]).toMatchObject({ state: 'generating', submitted_at: NOW, error_json: null });
     expect(r.rows('SELECT status FROM take')[0]!.status).toBe('generating');
+    expect(r.rows("SELECT status FROM stage_record WHERE subject_type='shot' AND stage='shot'")).toEqual([{ status: 'generating' }]);
     expect(r.events.map((e) => (e.data as { state?: string }).state)).toEqual(['submitting', 'generating']);
   });
 
@@ -187,6 +188,7 @@ describe('submitAttempt', () => {
     expect(JSON.parse(a.error_json as string).code).toBe('content_rejected');
     expect(r.rows('SELECT terminal FROM job')).toEqual([{ terminal: 1 }]);
     expect(r.rows('SELECT status, finished_at FROM take')[0]).toEqual({ status: 'failed', finished_at: NOW });
+    expect(r.rows("SELECT status FROM stage_record WHERE subject_type='shot' AND stage='shot'")).toEqual([{ status: 'failed' }]);
   });
 
   it('the API key never reaches error_json or events after a failed create', async () => {

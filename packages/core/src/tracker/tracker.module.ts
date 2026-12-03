@@ -22,6 +22,7 @@ import { createLimiter, manifestLimits, type ProviderLimits } from './limiter';
 import { createPoller, type PollEntry } from './poller';
 import { clearResultUrls, rememberResultUrl } from './result-urls';
 import { submitAttempt } from './submitter';
+import { syncShotStageEngine } from '../stages/shot-stage';
 
 declare module '../modules' {
   interface EngineServices {
@@ -250,6 +251,7 @@ export function createTracker(deps: TrackerDeps): Tracker {
             { type: 'attempt.updated', entityId: attemptId, data: { state: next.state, pause_reason: null, error: p.error ?? null, finished_at: finished } },
             { type: 'take.upserted', entityId: row.take_id, data: { status: next.state, finished_at: finished, ...(p.usage ? { usage: p.usage } : {}) } },
           ]);
+          syncShotStageEngine(tx, project, deps.now(), row.take_id);
         }
       }
     });

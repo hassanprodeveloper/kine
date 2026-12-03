@@ -6,6 +6,7 @@ import { findDeduped, intentKey, type Intent } from '../commands/dedupe';
 import type { EmitContext } from '../events/log';
 import type { ProjectTx } from '../project/hooks';
 import type { OpenProject } from '../project/service';
+import { syncShotStage } from '../stages/shot-stage';
 import type { TakeKind } from './take';
 
 export interface CreateTakesInput {
@@ -27,7 +28,7 @@ export interface CreateTakesInput {
 
 export function createTakes(
   tx: ProjectTx,
-  project: Pick<OpenProject, 'events'>,
+  project: Pick<OpenProject, 'events' | 'id'>,
   emitCtx: EmitContext,
   { card, n, kind, modelId, provider, now, requestFor, parentTakeId = null, intent, force }: CreateTakesInput,
 ): { takeIds: string[]; deduped?: true } {
@@ -61,5 +62,7 @@ export function createTakes(
   const takeCount = card.take_count + n;
   tx.sqlite.prepare('UPDATE card SET current_take_id = ?, take_count = ? WHERE id = ?').run(current, takeCount, card.id);
   project.events.emit([{ type: 'card.upserted', entityId: card.id, data: { current_take_id: current, take_count: takeCount } }], emitCtx);
+  const shot = tx.sqlite.prepare('SELECT shot_id AS s FROM card WHERE id = ?').get(card.id) as { s: string | null };
+  if (shot.s !== null) syncShotStage(tx, { projectId: project.id, now, emit: (i) => project.events.emit(i, emitCtx) }, shot.s, 'start');
   return { takeIds };
 }

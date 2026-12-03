@@ -7,6 +7,7 @@ import { AttemptConfirmUnknownPayloadSchema, AttemptConfirmUnknownResultSchema, 
 import { KineErrorException, kineError } from '../../errors';
 import { transitionAttempt, type AttemptEvent, type AttemptState } from '../../domain/attempt';
 import { defineCommand, type HandlerCtx } from '../define';
+import { syncShotStageForTake } from '../../stages/shot-stage';
 
 interface Row {
   take_id: string;
@@ -74,6 +75,7 @@ export const command = defineCommand({
           ],
           emitCtx,
         );
+        syncShotStageForTake(tx, { projectId: project.id, now: ctx.now, emit: (i) => project.events.emit(i, emitCtx) }, row.take_id, 'finish');
       });
       // Holds (or keeps) its slot and puts the job on the wheel, due now. If the tracker cannot start it, keep at least the slot
       // and tell the user: the job is polled again the next time the project opens.
@@ -97,6 +99,7 @@ export const command = defineCommand({
           ],
           emitCtx,
         );
+        syncShotStageForTake(tx, { projectId: project.id, now: ctx.now, emit: (i) => project.events.emit(i, emitCtx) }, row.take_id, 'start');
       });
       // The committed `waiting` event only schedules a pump (microtask): the old slot is freed first, then re-acquired.
       tracker.release(payload.attemptId);
@@ -117,6 +120,7 @@ export const command = defineCommand({
         ],
         emitCtx,
       );
+      syncShotStageForTake(tx, { projectId: project.id, now: ctx.now, emit: (i) => project.events.emit(i, emitCtx) }, row.take_id, 'finish');
     });
     tracker.release(payload.attemptId);
     return { attemptId: payload.attemptId, state: 'failed' as const };

@@ -27,7 +27,7 @@ it('a v10 project seeds one stage record per scene and passes the FK check', () 
 
   const p = openProjectDb(dir, { migrationsFolder: REAL_PROJECT_MIGRATIONS });
   try {
-    const rows = p.sqlite.prepare('SELECT project_id,subject_type,subject_id,stage,status,updated_at,reopen_count FROM stage_record ORDER BY subject_id').all();
+    const rows = p.sqlite.prepare('SELECT project_id,subject_type,subject_id,stage,status,updated_at,reopen_count FROM stage_record WHERE stage = \'scene\' ORDER BY subject_id').all();
     expect(rows).toEqual([
       { project_id: 'p1', subject_type: 'scene', subject_id: 's1', stage: 'scene', status: 'confirmed', updated_at: 500, reopen_count: 0 },
       { project_id: 'p1', subject_type: 'scene', subject_id: 's2', stage: 'scene', status: 'draft', updated_at: 77, reopen_count: 0 },
