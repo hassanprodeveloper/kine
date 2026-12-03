@@ -1,0 +1,41 @@
+{
+  "command": "claude auth status",
+  "exitCode": 0,
+  "signal": null,
+  "timedOut": false,
+  "elapsedMs": 294,
+  "stdoutJson": {
+    "loggedIn": true,
+    "authMethod": "claude.ai",
+    "apiProvider": "firstParty",
+    "analyticsDisabled": false,
+    "projectsDirectory": "<HOME>/.claude/projects",
+    "configDirectory": "<HOME>/.claude",
+    "loginExpiresAt": "<REDACTED>",
+    "consoleProfileSignInOffered": true,
+    "email": "<REDACTED>",
+    "orgId": "<REDACTED>",
+    "orgName": "<REDACTED>",
+    "subscriptionType": "<REDACTED>",
+    "storedClaudeAiLogin": true,
+    "planTier": "<REDACTED>"
+  },
+  "fields": [
+    "loggedIn",
+    "authMethod",
+    "apiProvider",
+    "analyticsDisabled",
+    "projectsDirectory",
+    "configDirectory",
+    "loginExpiresAt",
+    "consoleProfileSignInOffered",
+    "email",
+    "orgId",
+    "orgName",
+    "subscriptionType",
+    "storedClaudeAiLogin",
+    "planTier"
+  ],
+  "stderr": "",
+  "markers": []
+}

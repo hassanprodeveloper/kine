@@ -1,24 +1,42 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, protocol } from 'electron';
+import { app, BrowserWindow, dialog, MessageChannelMain, protocol, safeStorage, screen, shell, utilityProcess } from 'electron';
 import {
   APP_HOST,
   APP_SCHEME,
   applySecurityHandlers,
   serveAppRequest,
 } from './security';
+import enginePath from '../engine/index?modulePath';
 import icon from '../../resources/icon.png?asset';
-import { resolveUserDataDir } from './user-data';
+import { brokerPort, EngineSupervisor, PORT_LOST_CHANNEL } from './engine-supervisor';
+import { HostRpcServer } from './host-rpc';
+import { handleMediaRequest, MEDIA_SCHEME } from './media-protocol';
+import { SecretVault } from './secret-vault';
+import { installTestHooks } from './test-hooks';
+import { shouldHideWindow } from './test-window';
+import { LEGACY_USER_DATA_NAME, migrateLegacyUserData, resolveProjectsRoot, resolveUserDataDir, resolveUserDataPath } from './user-data';
+import { loadWindowState, MIN_WINDOW_SIZE, type WindowStateFs, WindowStateSaver, windowStateFile } from './window-state';
 
-const userData = resolveUserDataDir(process.env);
-if (userData !== null) {
-  fs.mkdirSync(userData, { recursive: true });
-  app.setPath('userData', userData);
-}
+// DL-76: resolve userData first and always pin it, so productName "Kine" never moves it; then name the app.
+// DL-95 (2): move the legacy folder first (only without a KINE_USER_DATA override).
+const appDataDir = app.getPath('appData');
+const userData =
+  resolveUserDataDir(process.env) === null ? migrateLegacyUserData({ appData: appDataDir, fs }) : resolveUserDataPath(process.env, appDataDir);
+fs.mkdirSync(userData, { recursive: true });
+app.setPath('userData', userData);
+app.setName('Kine');
+
+// PL-6 / Q-1-3: the lock is scoped to the userData directory (set above), so parallel runs with
+// different KINE_USER_DATA do not block each other.
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) app.quit(); // all further setup below is gated on gotLock
 
 app.enableSandbox();
 protocol.registerSchemesAsPrivileged([
   { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  // 03 §7: no bypassCSP; `stream` for <video> range playback.
+  { scheme: MEDIA_SCHEME, privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } },
 ]);
 
 const rendererRoot = path.join(import.meta.dirname, '../renderer');
@@ -28,10 +46,85 @@ function registerAppProtocol(): void {
   protocol.handle(APP_SCHEME, (request) => serveAppRequest(rendererRoot, request.url));
 }
 
+function registerMediaProtocol(): void {
+  // Asset id -> path is the engine's job (Q-1-29); the URL never names a path.
+  protocol.handle(MEDIA_SCHEME, (request) =>
+    handleMediaRequest(request, { resolve: (projectId, assetId, variant) => hostRpc.call('media.resolve', { projectId, assetId, variant }) }),
+  );
+}
+
+const supervisor = new EngineSupervisor({
+  fork: () => utilityProcess.fork(enginePath, [], { serviceName: 'kine-engine', stdio: 'inherit' }),
+  initMessage: () => ({
+    type: 'init',
+    packaged: app.isPackaged,
+    appVersion: app.getVersion(),
+    paths: {
+      userData: app.getPath('userData'),
+      projectsRoot: resolveProjectsRoot({ env: process.env, platform: process.platform, userData: app.getPath('userData') }),
+      legacyUserData: path.join(appDataDir, LEGACY_USER_DATA_NAME),
+      resources: app.isPackaged ? process.resourcesPath : path.resolve(import.meta.dirname, '../../resources'),
+      temp: app.getPath('temp'),
+      // Q-1-56 / Q-1-39: repo `migrations/` in dev and test, `<resources>/migrations` packaged.
+      migrations: app.isPackaged
+        ? path.join(process.resourcesPath, 'migrations')
+        : path.resolve(import.meta.dirname, '../../../../migrations'),
+    },
+  }),
+  createChannel: () => new MessageChannelMain(),
+});
+
+if (__KINE_TEST_MODE__) installTestHooks(supervisor);
+
+// Host RPC (Q-1-29): the engine reaches safeStorage, shell and dialogs only through this server.
+const hostRpc = new HostRpcServer(
+  { post: (m) => supervisor.post(m), onMessage: (cb) => supervisor.onMessage(cb) },
+  {
+    vault: new SecretVault(safeStorage),
+    shell: {
+      trashItem: (p) => shell.trashItem(p),
+      showItemInFolder: (p) => shell.showItemInFolder(p),
+      openExternal: (u) => shell.openExternal(u),
+    },
+    openDirectory: async () => {
+      const win = BrowserWindow.getFocusedWindow();
+      const opts = { properties: ['openDirectory' as const, 'createDirectory' as const] };
+      const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+      return r.canceled ? null : (r.filePaths[0] ?? null);
+    },
+    // Q-2-65: `{canceled, filePaths}`; a cancel or an empty list is "no file". Extensions carry no dots.
+    openFile: async (filters) => {
+      const win = BrowserWindow.getFocusedWindow();
+      const opts = { properties: ['openFile' as const], filters };
+      const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+      return r.canceled ? null : (r.filePaths[0] ?? null);
+    },
+    warn: (m) => console.warn(m),
+  },
+);
+if (gotLock) hostRpc.start();
+
+const windowStateFs: WindowStateFs = {
+  readFile: (p) => fs.readFileSync(p, 'utf8'),
+  writeFile: (p, data) => fs.writeFileSync(p, data),
+  rename: (from, to) => fs.renameSync(from, to),
+};
+
+// Test builds never show or focus the window; KINE_SHOW_WINDOW=1 opts back in. Release builds are unaffected.
+const hideWindow = shouldHideWindow(__KINE_TEST_MODE__, process.env);
+
 function createWindow(): void {
+  // G8: minimum 1100 by 700; size and position are remembered in userData (KINE_USER_DATA honoured above).
+  const stateFile = windowStateFile(app.getPath('userData'));
+  const bounds = loadWindowState(windowStateFs, stateFile, screen.getAllDisplays().map((d) => d.bounds));
   const win = new BrowserWindow({
-    width: 1280,
-    height: 800,
+    ...bounds,
+    // Hidden test window still paints (paintWhenInitiallyHidden defaults to true); nothing calls show()/focus().
+    ...(hideWindow ? { show: false } : {}),
+    minWidth: MIN_WINDOW_SIZE.width,
+    minHeight: MIN_WINDOW_SIZE.height,
+    // Design handoff: 44px title bar drawn by the renderer; 12px lights centred, 14px from the left.
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 16 } } : {}),
     icon,
     webPreferences: {
       preload: path.join(import.meta.dirname, '../preload/index.cjs'),
@@ -43,14 +136,54 @@ function createWindow(): void {
       allowRunningInsecureContent: false,
     },
   });
+  const saver = new WindowStateSaver(windowStateFs, stateFile, () => win.getNormalBounds());
+  win.on('resize', () => saver.schedule());
+  win.on('move', () => saver.schedule());
+  win.on('close', () => saver.flush());
   applySecurityHandlers(win.webContents, devUrl);
+  // 03 §6: one port per window, only to the app's own origin; again after every (re)load.
+  win.webContents.on('did-finish-load', () => {
+    brokerPort(win.webContents, supervisor, devUrl);
+  });
   void win.loadURL(devUrl ?? `${APP_SCHEME}://${APP_HOST}/index.html`);
 }
 
+app.on('second-instance', () => {
+  const win = BrowserWindow.getAllWindows()[0];
+  if (win === undefined || hideWindow) return;
+  if (win.isMinimized()) win.restore();
+  win.focus();
+});
+
 void app.whenReady().then(() => {
+  // A second instance on the same userData must not start an engine (it would touch app.db): it only quits.
+  if (!gotLock) return;
   if (process.platform === 'darwin' && !app.isPackaged) app.dock?.setIcon(icon);
+  if (hideWindow && process.platform === 'darwin') {
+    // No Dock icon and no app activation, so a test launch cannot take focus from the user.
+    app.setActivationPolicy('accessory');
+    app.dock?.hide();
+  }
   registerAppProtocol();
+  registerMediaProtocol();
+  supervisor.start();
+  supervisor.onDown(() => {
+    hostRpc.engineDown();
+    for (const w of BrowserWindow.getAllWindows()) {
+      if (!w.isDestroyed()) w.webContents.send(PORT_LOST_CHANNEL);
+    }
+  });
+  supervisor.onRestart(() => {
+    for (const w of BrowserWindow.getAllWindows()) brokerPort(w.webContents, supervisor, devUrl);
+  });
+  supervisor.onFatal(() => {
+    dialog.showErrorBox('Kine engine stopped', 'The Kine engine crashed repeatedly and was not restarted. Please restart Kine.');
+  });
   createWindow();
+});
+
+app.on('before-quit', () => {
+  supervisor.stop();
 });
 
 app.on('window-all-closed', () => {

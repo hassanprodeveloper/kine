@@ -1,0 +1,7 @@
+{
+  "source": "production-observed 2026-11-28 (endpoint, method, query, signing scope); body fields UNVERIFIED (ark-mcp, Q-S-5)",
+  "method": "POST",
+  "path": "/",
+  "query": { "Action": "ListAssetGroups", "Version": "2024-01-01" },
+  "body": { "Filter": { "GroupType": "AIGC" }, "ProjectName": "default" }
+}

@@ -1,0 +1,17 @@
+{
+  "source": "docs, UNVERIFIED",
+  "scenario": "list-by-ids",
+  "recordedAt": "2026-11-28",
+  "note": "list endpoint never used in production (Q-1-52); response shape `{items, total}` is docs-only (docs/research/2026-11-27/Q-S-4.md §3)",
+  "request": { "method": "GET", "path": "/contents/generations/tasks?filter.task_ids=a&filter.task_ids=b&page_size=500" },
+  "response": {
+    "status": 200,
+    "body": {
+      "total": 2,
+      "items": [
+        { "id": "a", "status": "running" },
+        { "id": "b", "status": "succeeded", "content": { "video_url": "https://example.invalid/b.mp4" } }
+      ]
+    }
+  }
+}

@@ -1,0 +1,255 @@
+// Stub engine port for live-seeded fixtures (dev and test builds only): it stands where the preload's `window.kine`
+// would, answers queries from the seed, records every command and acknowledges it with `null`, and sends no frames.
+import type { ClientPort } from '@kine/schema/client';
+import { tickerNow } from '../../store/ticker';
+import type { LiveSeed } from './seed';
+
+/** How long the stub engine takes to write a sheet prompt, so the "Claude is writing the prompt…" loader shows (S12-T04). */
+const WRITE_PROMPT_DELAY_MS = 1200;
+
+const REPORTED_ISSUE_ID = '01JFX00000000000000000REPT';
+const REVISED_TAKE_ID = '01JFX00000000000000000REVT';
+
+export interface RecordedCommand {
+  type: string;
+  payload: unknown;
+  stream: string;
+}
+
+export interface StubPort extends ClientPort {
+  /** Every command the live screen sent, in order. */
+  readonly commands: RecordedCommand[];
+}
+
+type Request = { kind: string; id: string; type?: string; payload?: unknown; stream?: string };
+
+/** The seed's answer for a query, or undefined when the seed has none. */
+export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): unknown {
+  if (type === 'project.snapshot') return seed.snapshot;
+  if (type === 'script.versions') return seed.scriptVersions;
+  // The status bar's three queries (S5-T09b); the free-space answer carries the whole result schema.
+  if (type === 'storage.freeSpace') return { path: '/Users/hassan/Kine', freeBytes: seed.freeBytes, totalBytes: seed.freeBytes * 2, writable: true };
+  if (type === 'tracker.activity') return { running: seed.running };
+  if (type === 'tracker.running') return { groups: (seed.runningGroups ?? []).map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, startedAt: tickerNow() - i.startedAt })) })) };
+  if (type === 'llm.usageLimits') return seed.usage ?? null;
+  if (type === 'provider.list') return { providers: seed.providers };
+  if (type === 'take.detail') return seed.takeDetails?.[(payload as { takeId?: string } | undefined)?.takeId ?? ''];
+  if (type === 'take.issues') return { issues: seed.takeIssues?.[(payload as { takeId?: string } | undefined)?.takeId ?? ''] ?? [] };
+  if (type === 'take.reviseEstimate') return seed.reviseEstimate;
+  if (type === 'film.guide') return seed.guide ?? { markdown: null, rev: null, source: null, state: null };
+  if (type === 'lessons.list') {
+    const status = (payload as { status?: string } | undefined)?.status;
+    return { lessons: (seed.lessons ?? []).filter((l) => status === undefined || l.status === status) };
+  }
+  if (type === 'skill.list') return seed.skills ?? [];
+  if (type === 'skill.selection') return { names: seed.skillSelection ?? [] };
+  if (type === 'scene.detail') return seed.sceneDetails?.[(payload as { sceneId?: string } | undefined)?.sceneId ?? ''];
+  if (type === 'scene.edits') return seed.sceneEdits?.[(payload as { sceneId?: string } | undefined)?.sceneId ?? ''] ?? { edits: [] };
+  if (type === 'projects.list' && seed.projects !== undefined) return { projects: seed.projects };
+  if (type === 'studio.history' && seed.studioHistory !== undefined) {
+    const f = (payload ?? {}) as { type?: string; favorites?: boolean; limit?: number };
+    const items = seed.studioHistory.filter((r) => (f.type === undefined || f.type === 'all' || r.modality === f.type) && (f.favorites !== true || r.favorite));
+    const whole = (f.type === undefined || f.type === 'all') && f.favorites !== true;
+    return { items: items.slice(0, f.limit ?? 60), nextCursor: null, total: whole ? (seed.studioTotal ?? items.length) : items.length };
+  }
+  if (type === 'catalog.models' && seed.catalog !== undefined) {
+    // `&models=video` drops the image models (H1 "No model"), as the static fixture does.
+    const videoOnly = typeof location !== 'undefined' && new URLSearchParams(location.search).get('models') === 'video';
+    const keep = (m: { modality: string }): boolean => !videoOnly || m.modality === 'video';
+    return { ...seed.catalog, models: seed.catalog.models.filter(keep), availability: seed.catalog.availability.filter((a) => seed.catalog!.models.some((m) => m.id === a.modelId && keep(m))) };
+  }
+  // The engine opens the host file dialog here; the fixture "picks" one sheet (S4-T02).
+  if (type === 'sheet.probeUpload') return { path: '/fixture/ali_suit_sheet.png', width: 2048, height: 1024, ok: true };
+  return undefined;
+}
+
+const ATTACH_KIND: Record<string, 'image' | 'video' | 'audio'> = { mp4: 'video', mov: 'video', webm: 'video', mp3: 'audio', wav: 'audio', m4a: 'audio', aac: 'audio' };
+/** `studio.attach`: the fixture "copies" the file; no path = the host picker "picks" an image (A-56). */
+function stubAttach(payload: unknown, n: number): { assetId: string; kind: 'image' | 'video' | 'audio' } {
+  const path = (payload as { path?: string } | undefined)?.path ?? '/fixture/pick.png';
+  return { assetId: `fixture-input-${n}`, kind: ATTACH_KIND[path.split('.').pop()?.toLowerCase() ?? ''] ?? 'image' };
+}
+
+export interface Placed {
+  id: string;
+  /** The node type, so the hook can order by pipeline kind. */
+  kind?: string;
+  x: number;
+  y: number;
+}
+/**
+ * Playwright's `page.exposeFunction('__kineFixtureLayout', …)` (DL-74 behavior specs): the Node side runs the core
+ * `arrange` / `resolveOverlap`, because the renderer never imports core. It gets the command type, its payload and every
+ * node's current position, and returns the nodes that moved.
+ */
+export type LayoutHook = (type: 'canvas.arrange' | 'node.place', payload: unknown, current: Placed[]) => Promise<Placed[]>;
+const layoutHook = (): LayoutHook | undefined => (globalThis as { __kineFixtureLayout?: LayoutHook }).__kineFixtureLayout;
+
+export function createStubPort(seed: LiveSeed): StubPort {
+  const listeners = new Set<(m: unknown) => void>();
+  const commands: RecordedCommand[] = [];
+  const reply = (m: unknown): void => {
+    // Asynchronous like the real port: the client has registered the request before its answer arrives.
+    queueMicrotask(() => {
+      for (const cb of [...listeners]) cb(m);
+    });
+  };
+  const positions = new Map<string, Placed>((seed.snapshot?.nodes ?? []).map((n) => [n.id, { id: n.id, kind: n.type, x: n.x, y: n.y }]));
+  let seq = seed.snapshot?.lastSeq ?? 0;
+  /** Runs the layout hook, applies its moves and sends them as one `node.upserted` frame, like the engine. */
+  const layout = (m: Request, hook: LayoutHook): void => {
+    void hook(m.type as 'canvas.arrange' | 'node.place', m.payload, [...positions.values()]).then(
+      (moved) => {
+        for (const p of moved) positions.set(p.id, { ...positions.get(p.id), ...p });
+        reply({ kind: 'result', id: m.id, ok: true, data: m.type === 'node.place' ? (moved[0] ?? null) : { moved: moved.length } });
+        if (moved.length > 0) {
+          const from = seq + 1;
+          seq += moved.length;
+          reply({
+            kind: 'frame',
+            stream: m.stream ?? 'app',
+            fromSeq: from,
+            toSeq: seq,
+            events: moved.map((p, i) => ({ seq: from + i, ts: 0, type: 'node.upserted', entityId: p.id, data: { x: p.x, y: p.y } })),
+          });
+        }
+      },
+      (err: unknown) =>
+        reply({ kind: 'result', id: m.id, ok: false, error: { code: 'internal', message: String(err), retryable: false, at: 0 } }),
+    );
+  };
+  /** `look.delete` (DL-80): refused as `locked` while a shot uses the look; otherwise acknowledged with a `look.removed` frame. */
+  const deleted = new Set<string>();
+  const reported = new Map<string, string>();
+  const deleteLook = (m: Request): void => {
+    const lookId = (m.payload as { lookId?: string } | undefined)?.lookId ?? '';
+    const row = seed.snapshot?.looks.find((l) => l.id === lookId);
+    const uses = (seed.snapshot?.shotLooks ?? []).filter((l) => l.look_id === lookId).length;
+    if (row === undefined || deleted.has(lookId) || uses > 0) {
+      const message = uses > 0 ? `Used by ${uses} shot${uses === 1 ? '' : 's'}` : 'Unknown look';
+      reply({ kind: 'result', id: m.id, ok: false, error: { code: uses > 0 ? 'locked' : 'invalid_request', message, retryable: false, at: 0 } });
+      return;
+    }
+    deleted.add(lookId);
+    reply({ kind: 'result', id: m.id, ok: true, data: { lookId } });
+    seq += 1;
+    reply({ kind: 'frame', stream: m.stream ?? 'app', fromSeq: seq, toSeq: seq, events: [{ seq, ts: 0, type: 'look.removed', entityId: lookId, data: { id: lookId, subjectId: row.subject_id } }] });
+  };
+  /** `look.create` (DL-84): acknowledged with the new look id and a `look.upserted` frame, so the section list grows like the engine's would. */
+  let created = 0;
+  const createLook = (m: Request): void => {
+    const p = (m.payload ?? {}) as { subjectId?: string; name?: string };
+    created += 1;
+    const lookId = `01JFX${String(8000 + created).padStart(21, '0')}`;
+    const name = p.name ?? '';
+    reply({ kind: 'result', id: m.id, ok: true, data: { lookId } });
+    seq += 1;
+    reply({
+      kind: 'frame',
+      stream: m.stream ?? 'app',
+      fromSeq: seq,
+      toSeq: seq,
+      events: [{ seq, ts: 0, type: 'look.upserted', entityId: lookId, data: { subject_id: p.subjectId ?? '', name, slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), description: '', locked_sheet_asset_id: null, locked_at: null, voice_ref_asset_id: null, derived_from_look_id: null, panel_crops: null } }],
+    });
+  };
+  return {
+    commands,
+    post(raw) {
+      const m = raw as Request;
+      if (m.kind === 'command') {
+        commands.push({ type: m.type ?? '', payload: m.payload, stream: m.stream ?? 'app' });
+        const hook = layoutHook();
+        if (hook !== undefined && (m.type === 'canvas.arrange' || m.type === 'node.place')) {
+          layout(m, hook);
+          return;
+        }
+        if (m.type === 'look.create') {
+          createLook(m);
+          return;
+        }
+        // `scene.approve` (DL-91): acknowledged, then a `scene.upserted` frame sets `approved_at`, as the engine's event does.
+        if (m.type === 'scene.approve') {
+          const sceneId = (m.payload as { sceneId?: string } | undefined)?.sceneId ?? '';
+          reply({ kind: 'result', id: m.id, ok: true, data: { id: sceneId, outcome: 'approved' } });
+          seq += 1;
+          reply({ kind: 'frame', stream: m.stream ?? 'app', fromSeq: seq, toSeq: seq, events: [{ seq, ts: 0, type: 'scene.upserted', entityId: sceneId, data: { approved_at: tickerNow() } }] });
+          return;
+        }
+        // `look.lock` replacing a locked look without `confirm` is refused as `locked` (look-lock.ts, DL-98 (4)); with it, acknowledged.
+        if (m.type === 'look.lock') {
+          const pl = m.payload as { action?: string; lookId?: string; confirm?: boolean } | undefined;
+          const look = seed.snapshot.looks.find((l) => l.id === pl?.lookId);
+          if (pl?.action === 'lock' && look?.locked_at != null && pl.confirm !== true) {
+            reply({ kind: 'result', id: m.id, ok: false, error: { code: 'locked', message: 'The look is locked. Confirm to replace its sheet.', retryable: false, at: 0 } });
+            return;
+          }
+        }
+        if (m.type === 'look.delete') {
+          deleteLook(m);
+          return;
+        }
+        // Claude "writes" the sheet prompt here (S4-T04), after a delay so the loader shows (S12-T04); every other command is acknowledged with null.
+        if (m.type === 'sheet.writePrompt') {
+          setTimeout(() => reply({ kind: 'result', id: m.id, ok: true, data: { prompt: 'Fixture sheet prompt written by Claude.' } }), WRITE_PROMPT_DELAY_MS);
+          return;
+        }
+        // `sheet.inspect` (S19-T07): Claude's inspection, after a delay so the loader shows.
+        if (m.type === 'sheet.inspect') {
+          setTimeout(
+            () => reply({ kind: 'result', id: m.id, ok: true, data: { issues: [{ category: 'character_inconsistency', severity: 'high', note: 'The jacket color differs between views.' }, { category: 'outfit_or_prop_drift', severity: 'low', note: 'The left hand is cropped.' }], suggestions: ['Keep the jacket red in every view.'] } }),
+            WRITE_PROMPT_DELAY_MS,
+          );
+          return;
+        }
+        // `film.updateGuide`: an empty guide is refused as the engine does (S18-T06); otherwise the next revision, source `user`.
+        if (m.type === 'film.updateGuide') {
+          const md = (m.payload as { markdown?: string } | undefined)?.markdown ?? '';
+          if (md.trim() === '') reply({ kind: 'result', id: m.id, ok: false, error: { code: 'invalid_request', message: 'The guide cannot be saved: it is empty', retryable: false, at: 0 } });
+          else {
+            seed.guide = { markdown: md.trim() + '\n', rev: (seed.guide?.rev ?? 0) + 1, source: 'user', state: 'ready' };
+            reply({ kind: 'result', id: m.id, ok: true, data: { rev: seed.guide.rev } });
+          }
+          return;
+        }
+        // The DL-99 report flow (S20-T07): the note is stored, Claude "analyses" it after a delay so the loader shows, then Regenerate.
+        if (m.type === 'take.reportIssue') {
+          const takeId = (m.payload as { takeId?: string } | undefined)?.takeId ?? '';
+          reported.set(REPORTED_ISSUE_ID, takeId);
+          reply({ kind: 'result', id: m.id, ok: true, data: { issueId: REPORTED_ISSUE_ID } });
+          return;
+        }
+        if (m.type === 'take.analyzeIssue') {
+          const issues = seed.takeIssues?.[reported.get((m.payload as { issueId?: string } | undefined)?.issueId ?? '') ?? ''] ?? [];
+          setTimeout(() => reply({ kind: 'result', id: m.id, ok: true, data: { issueIds: issues.map((i) => i.id), summary: 'Claude found the issues.' } }), WRITE_PROMPT_DELAY_MS);
+          return;
+        }
+        if (m.type === 'take.revise') {
+          reply({ kind: 'result', id: m.id, ok: true, data: { takeId: REVISED_TAKE_ID } });
+          return;
+        }
+        let data: unknown = null;
+        if (m.type === 'studio.attach') data = stubAttach(m.payload, commands.length);
+        // project.create answers with the new film's id so Home can open it (S17-T04).
+        else if (m.type === 'project.create') data = { id: '01FIXTUREFILM0000000000000', name: 'New film', slug: 'new-film', absPath: '/films/new-film', warnings: [] };
+        reply({ kind: 'result', id: m.id, ok: true, data });
+      } else if (m.kind === 'query') {
+        const data = answerQuery(seed, m.type ?? '', m.payload);
+        reply(
+          data === undefined
+            ? { kind: 'result', id: m.id, ok: false, error: { code: 'internal', message: `fixture stub: no seed for ${m.type ?? ''}`, retryable: false, at: 0 } }
+            : { kind: 'result', id: m.id, ok: true, data },
+        );
+      }
+      // subscribe / unsubscribe: the seed is static, so no frames follow.
+    },
+    onMessage(cb) {
+      listeners.add(cb);
+      return () => {
+        listeners.delete(cb);
+      };
+    },
+    onPortReset() {
+      return () => undefined;
+    },
+  };
+}

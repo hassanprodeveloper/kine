@@ -1,0 +1,91 @@
+// Shots node (canvas-nodes.md): one per scene, a k-vstrip of video cards in script order with a k-vlink
+// between cards (link glyph when the card is chained to the previous shot). Footer: approved count, actions.
+import { Fragment, type ReactNode } from 'react';
+import { Icon } from '../../shell/icons';
+import type { BadgeSpec } from './Badge';
+import { NodeFrame, type NodeViewProps } from './NodeFrame';
+import { VideoCard, type VideoCardProps } from './VideoCard';
+
+export interface ShotCardSpec extends VideoCardProps {
+  /** Chained to the previous shot: the link before this card shows the chain glyph. */
+  chained?: boolean;
+}
+
+/** One live card in the strip: the app's own k-vcard (GenerationCard) in place of a fixture VideoCard. */
+export interface ShotsStripItem {
+  key: string;
+  /** Chained to the previous shot: the link before this card shows the chain glyph. */
+  chained?: boolean;
+  card: ReactNode;
+}
+
+export interface ShotsActions {
+  draftsDisabled: boolean;
+  finalizeDisabled: boolean;
+  /** The reference draws Finalize approved as outline once it can run, secondary otherwise. */
+  finalizeVariant: 'secondary' | 'outline';
+}
+
+export interface ShotsNodeViewProps extends NodeViewProps {
+  /** "S01 · Harbour at dawn". */
+  title: string;
+  /** "8 shots · 1:32" or "Splitting scene". */
+  sub: string;
+  badge: BadgeSpec;
+  cards: readonly ShotCardSpec[];
+  /** Live cards; when given they fill the strip instead of `cards`. */
+  items?: readonly ShotsStripItem[];
+  /** "8 of 8 approved". */
+  summary: string;
+  /** Absent while the scene is being split (no buttons). */
+  actions?: ShotsActions;
+  onGenerateDrafts?(): void;
+  onFinalize?(): void;
+  /** failed / interrupted: the footer shows Retry (`node.retry`); the strip keeps its output. */
+  onRetry?(): void;
+  retryBusy?: boolean;
+  /** Node.md: failed red border, interrupted amber border. */
+  frame?: 'failed' | 'interrupted';
+}
+
+export function ShotsNodeView({ title, sub, badge, cards, items, summary, actions, onGenerateDrafts, onFinalize, onRetry, retryBusy, frame, ...view }: ShotsNodeViewProps) {
+  const strip: readonly ShotsStripItem[] = items ?? cards.map(({ chained, ...card }) => ({ key: card.shotId, chained: chained === true, card: <VideoCard {...card} /> }));
+  return (
+    <NodeFrame {...view} {...(frame === undefined ? {} : { frame })} kind="shots" ports={{ in: true, out: true }} icon="film" title={title} sub={sub} badge={badge}>
+      <div style={{ flex: 1 }}>
+        <div className="k-vstrip" data-testid="shots-strip">
+          {strip.map(({ key, chained, card }, i) => (
+            <Fragment key={key}>
+              {i > 0 && <span className="k-vlink">{chained === true && <Icon name="link" size={13} />}</span>}
+              {card}
+            </Fragment>
+          ))}
+        </div>
+      </div>
+      <div className="k-node__foot">
+        <span className="k-node__sub">{summary}</span>
+        <span className="k-spacer" />
+        {frame !== undefined && onRetry !== undefined && (
+          <button className="k-btn k-btn--primary k-btn--sm" type="button" disabled={retryBusy === true} onClick={onRetry}>
+            Retry
+          </button>
+        )}
+        {actions !== undefined && (
+          <>
+            <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={actions.draftsDisabled} onClick={onGenerateDrafts}>
+              Generate drafts
+            </button>{' '}
+            <button
+              className={`k-btn k-btn--${actions.finalizeVariant} k-btn--sm`}
+              type="button"
+              disabled={actions.finalizeDisabled}
+              onClick={onFinalize}
+            >
+              Finalize approved
+            </button>
+          </>
+        )}
+      </div>
+    </NodeFrame>
+  );
+}

@@ -1,0 +1,80 @@
+// Host RPC between the engine (utilityProcess) and main (Q-1-28, Q-1-29, 01 §1, 12 §2).
+// Messages travel over `parentPort`; both sides validate every message with these schemas.
+import * as z from "zod";
+import { KineErrorSchema } from "./errors";
+
+export const HostRpcRequestSchema = z.strictObject({
+  kind: z.literal("rpc"),
+  id: z.string().min(1),
+  method: z.string().min(1),
+  params: z.unknown(),
+});
+export type HostRpcRequest = z.infer<typeof HostRpcRequestSchema>;
+
+export const HostRpcResultSchema = z.discriminatedUnion("ok", [
+  z.strictObject({ kind: z.literal("rpc.result"), id: z.string().min(1), ok: z.literal(true), data: z.unknown() }),
+  z.strictObject({ kind: z.literal("rpc.result"), id: z.string().min(1), ok: z.literal(false), error: KineErrorSchema }),
+]);
+export type HostRpcResult = z.infer<typeof HostRpcResultSchema>;
+
+export const HostRpcMessageSchema = z.union([HostRpcRequestSchema, HostRpcResultSchema]);
+export type HostRpcMessage = z.infer<typeof HostRpcMessageSchema>;
+
+const AbsPathSchema = z.string().min(1);
+
+/** Methods main handles (engine -> main). Paths are checked to be absolute by main (12 §7). */
+export const mainRpcMethods = {
+  "secrets.encrypt": {
+    params: z.strictObject({ plaintext: z.string().min(1) }),
+    result: z.strictObject({ ciphertextB64: z.string().min(1) }),
+  },
+  "secrets.decrypt": {
+    params: z.strictObject({ ciphertextB64: z.string().min(1) }),
+    result: z.strictObject({ plaintext: z.string(), shouldReEncrypt: z.boolean() }),
+  },
+  "shell.trashItem": {
+    params: z.strictObject({ absPath: AbsPathSchema }),
+    result: z.null(),
+  },
+  "shell.openExternal": {
+    params: z.strictObject({ url: z.string().min(1) }),
+    result: z.null(),
+  },
+  "shell.showItemInFolder": {
+    params: z.strictObject({ absPath: AbsPathSchema }),
+    result: z.null(),
+  },
+  // DL-95 (6): show a folder in the OS file manager (`shell.showItemInFolder`).
+  "shell.revealPath": {
+    params: z.strictObject({ path: AbsPathSchema }),
+    result: z.null(),
+  },
+  "dialog.openDirectory": {
+    params: z.strictObject({}),
+    result: z.strictObject({ path: z.string().min(1).nullable() }),
+  },
+  // Q-2-52 / Q-2-65: the engine names the file types; the picked path is the only thing that comes back.
+  "dialog.openFile": {
+    params: z.strictObject({
+      filters: z
+        .array(
+          z.strictObject({
+            name: z.string().min(1),
+            extensions: z.array(z.string().regex(/^[A-Za-z0-9]+$/)).min(1),
+          }),
+        )
+        .min(1),
+    }),
+    result: z.strictObject({ path: z.string().min(1).nullable() }),
+  },
+} as const;
+export type MainRpcMethods = typeof mainRpcMethods;
+
+/** Methods the engine handles (main -> engine). `media.resolve` is registered by 1.30. */
+export const engineRpcMethods = {
+  "media.resolve": {
+    params: z.strictObject({ projectId: z.string().min(1), assetId: z.string().min(1), variant: z.string().min(1) }),
+    result: z.strictObject({ absPath: AbsPathSchema, mime: z.string().min(1) }).nullable(),
+  },
+} as const;
+export type EngineRpcMethods = typeof engineRpcMethods;

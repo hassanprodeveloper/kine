@@ -1,0 +1,24 @@
+{
+  "source": "docs, UNVERIFIED",
+  "scenario": "403-AccountOverdueError",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "POST",
+    "path": "/contents/generations/tasks"
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "AccountOverdueError",
+        "message": "The account is overdue. Request id: 0217000000000000000000000000000000000000abc"
+      },
+      "request_id": "0217000000000000000000000000000000000000abc"
+    }
+  },
+  "expect": {
+    "code": "quota_exhausted",
+    "providerCode": "AccountOverdueError",
+    "message": "The account is overdue."
+  }
+}

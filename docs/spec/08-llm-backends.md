@@ -40,7 +40,7 @@ interface LlmBackend {
   detect(): Promise<BackendStatus>           // installed / reachable, version
   checkAuth(): Promise<BackendStatus>        // signed_in | signed_out | limited | not_required
   test(): Promise<BackendStatus>             // minimal real call, only on user action
-  run(req: LlmRequest, ctx: { signal: AbortSignal, onProgress(p: LlmProgress): void }): Promise<LlmResult>
+  run(req: LlmRequest, ctx: { signal: AbortSignal, onProgress(p: LlmProgress): void, onUsageLimits?(u: LlmUsageLimits): void }): Promise<LlmResult>   // DL-81
   continue?(session: string, message: string, ctx): Promise<LlmResult>   // only if capabilities.sessions
   mapError(err: unknown): KineError          // → generic llm_* codes, with `backend`
 }
@@ -55,7 +55,8 @@ LlmCapabilities = {
   usage: 'tokens' | 'cost-estimate' | 'none'
 }
 
-LlmRequest = { stepId, runId, sessionId, system: string /* step instructions + skills */, user: string,
+LlmRequest = { stepId, runId, sessionId, system: string /* step instructions */, user: string,
+               skills?: { name, body }[] /* ordered, resolved by core/skills (11 §5; enabled and existing only); the backend decides how the CLI gets them; the runner records name + sha256 of the body in llm_run.skills_json */,
                attachments: { relPath, mime, purpose }[], outputSchema: JSONSchema, effort?, model?,
                workingDir /* project root, read-only */, timeoutMs, maxTurns? }
 
@@ -125,7 +126,7 @@ GUI apps on macOS do not inherit the shell `PATH`, so a plain `spawn('claude')` 
 | 1 | User override (`llm.setPath`, `app.db.settings.cliPath`) | absolute path | absolute path |
 | 2 | Login shell | `$SHELL -ilc 'command -v claude'` (timeout 5 s, stdout last line) | — |
 | 3 | `where` | — | `where.exe claude` |
-| 4 | Known locations | `~/.local/bin/claude`, `/opt/homebrew/bin/claude`, `/usr/local/bin/claude`, `$(npm prefix -g)/bin/claude` | `%USERPROFILE%\.local\bin\claude.exe`, `%APPDATA%\npm\claude.cmd` |
+| 4 | Known locations | `~/.local/bin/claude`, `/opt/homebrew/bin/claude`, `/usr/local/bin/claude`, `$(npm prefix -g)/bin/claude` | `%USERPROFILE%\.local\bin\claude.exe`, `%APPDATA%\npm\claude.cmd` (detect + auth only; LLM steps need `claude.exe`, DL-39) |
 
 Then `claude --version` → parse `^(\d+\.\d+\.\d+)`. Result cached in `app.db.settings` and emitted as `llm.status` (app stream).
 
@@ -172,7 +173,7 @@ Install commands (https://code.claude.com/docs/en/setup.md):
 | Rule | Decision |
 |---|---|
 | Base env | The user's environment (resolved login-shell env on macOS), minus the stripped variables below. Kine never **adds** `ANTHROPIC_*` / `CLAUDE_CODE_*` auth variables. |
-| Strip auth overrides (always, DL-28) | Remove from the child env: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_PROFILE` and federation variables, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`. These rank above (or replace) the CLI's own signed-in login (https://code.claude.com/docs/en/authentication.md, `docs/research/2026-11-27/Q-S-6.md`); in `-p` an `ANTHROPIC_API_KEY` is always used when present, so a stray shell key would silently move the user to pay-as-you-go. Kine uses only the CLI's own login. |
+| Strip auth overrides (always, DL-28) | **Delete** (never blank: an empty value can still occupy its precedence slot) from the child env every variable the official docs list as selecting or replacing the CLI's credentials (`docs/research/2026-11-28/Q-1-78.md`, https://code.claude.com/docs/en/authentication.md, https://code.claude.com/docs/en/env-vars.md, checked 2026-11-28): ranked above the subscription login — `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_PROFILE`, federation `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID` and the WIF variables `ANTHROPIC_IDENTITY_TOKEN_FILE`, `ANTHROPIC_IDENTITY_TOKEN`, `ANTHROPIC_SERVICE_ACCOUNT_ID`, `ANTHROPIC_WORKSPACE_ID`; provider selection/credentials/endpoints — `CLAUDE_CODE_USE_MANTLE`, `CLAUDE_CODE_USE_ANTHROPIC_AWS`, `CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_CUSTOM_HEADERS`, `ANTHROPIC_BEDROCK_BASE_URL`, `ANTHROPIC_BEDROCK_MANTLE_BASE_URL`, `ANTHROPIC_VERTEX_BASE_URL`, `ANTHROPIC_VERTEX_PROJECT_ID`, `ANTHROPIC_FOUNDRY_BASE_URL`, `ANTHROPIC_FOUNDRY_RESOURCE`, `ANTHROPIC_FOUNDRY_API_KEY`, `ANTHROPIC_FOUNDRY_AUTH_TOKEN`, `ANTHROPIC_AWS_API_KEY`, `ANTHROPIC_AWS_BASE_URL`, `ANTHROPIC_AWS_WORKSPACE_ID`, `ANTHROPIC_GOOGLE_CLOUD_BASE_URL`, `ANTHROPIC_GOOGLE_CLOUD_PROJECT`, `ANTHROPIC_GOOGLE_CLOUD_WORKSPACE_ID`, `AWS_BEARER_TOKEN_BEDROCK`, `CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST`, `CLAUDE_CODE_SKIP_BEDROCK_AUTH`, `CLAUDE_CODE_SKIP_VERTEX_AUTH`, `CLAUDE_CODE_SKIP_FOUNDRY_AUTH`, `CLAUDE_CODE_SKIP_MANTLE_AUTH`, `CLAUDE_CODE_SKIP_ANTHROPIC_AWS_AUTH`, `CLAUDE_CODE_SKIP_ANTHROPIC_GOOGLE_CLOUD_AUTH`; client certs and helpers — `CLAUDE_CODE_CLIENT_CERT`, `CLAUDE_CODE_CLIENT_KEY`, `CLAUDE_CODE_CLIENT_KEY_PASSPHRASE`, `CLAUDE_CODE_API_KEY_HELPER_TTL_MS`, `CLAUDE_CODE_OAUTH_REFRESH_TOKEN`, `CLAUDE_CODE_OAUTH_SCOPES`, `CLAUDE_CODE_SIMPLE` (bare mode skips OAuth/keychain); `ANTHROPIC_CONFIG_DIR` (WIF reference only, UNVERIFIED for Claude Code). `CLAUDE_CONFIG_DIR` is not stripped (it selects a login, same method; Kine sets it only from `configDir`). Match names case-insensitively on Windows. Not strippable by env: the `apiKeyHelper` setting and an active `oidc_federation` profile — the Test ping's `init.apiKeySource ≠ none` check is the backstop (open item C-11). These rank above (or replace) the CLI's own signed-in login (https://code.claude.com/docs/en/authentication.md, `docs/research/2026-11-27/Q-S-6.md`); in `-p` an `ANTHROPIC_API_KEY` is always used when present, so a stray shell key would silently move the user to pay-as-you-go. Kine uses only the CLI's own login. |
 | No opt-out (DL-28) | The former `claude.inheritAuthEnv` setting is removed in V1; the Anthropic API path is out of V1. |
 | Self-check | The Test ping reads `system/init.apiKeySource`; any value other than `none` fails the ping with "Claude CLI is using an API key, not your subscription login" (field seen in S2.3 `strip-key.json`). |
 | Same env everywhere | `auth status`, the Test ping and every step run with the **same** computed env, so the status shown matches what steps use. |
@@ -204,14 +205,15 @@ env = §3
 | `--output-format stream-json` + `--verbose` | NDJSON events on stdout: init (session, model, tools), assistant/tool events, final `result` message (same fields as `json` mode). Gives live progress (`llm.progress`, volatile), early auth/limit detection, and partial logs if the run is killed. `--verbose` is used with stream-json in the docs examples. | https://code.claude.com/docs/en/headless.md |
 | `--session-id <uuid>` | Kine generates the session UUID before spawn (must be a valid UUID, not a ULID), stores it on `llm_run.session_id` → known even if the process dies | local help 2.1.330 · https://code.claude.com/docs/en/cli-reference.md (documented) |
 | `--resume <session-id>` | Follow-up turn in the same session — used only for the **invalid-output retry** (§5), so the retry sends just the validation errors instead of re-sending context | https://code.claude.com/docs/en/headless.md |
-| `--json-schema` | Validated object in `structured_output` of the `result` message; `format` not enforced. With `--output-format stream-json` it works: `structured_output` arrives in the `result` event, VERIFIED 2026-11-27 on 2.1.330 (S2.3 read-schema, 1 run, `fixtures/read-schema-events.json`; S2.4, 13 runs). Not verified: invalid-output behaviour, `error_max_structured_output_retries`, schema + stream-json in a resumed turn. The `json` fallback (C-6) is not needed. | https://code.claude.com/docs/en/cli-reference.md |
+| `--json-schema` | Validated object in `structured_output` of the `result` message; `format` not enforced. With `--output-format stream-json` it works: `structured_output` arrives in the `result` event, VERIFIED 2026-11-27 on 2.1.330 (S2.3 read-schema, 1 run, `fixtures/read-schema-events.json`; S2.4, 13 runs). Schema dialect: draft-07 (DL-67). Not verified: invalid-output behaviour, `error_max_structured_output_retries`, schema + stream-json in a resumed turn. The `json` fallback (C-6) is not needed. | https://code.claude.com/docs/en/cli-reference.md |
 | `--tools "Read,Glob,Grep"` / `--tools ""` | Restrict built-ins; Glob/Grep listed explicitly (not in macOS default set) | same |
 | `--disallowedTools` | Belt and braces: removes write/exec/web/agent tools and all MCP tools even if a default changes | same |
 | `--permission-mode dontAsk` | Anything that would prompt is denied; reads in working dirs still run. VERIFIED 2026-11-27 (S2.3 write-denied probe 2.1.330): an available `Write` call is denied (`permission_denials` entry, tool_result "…running in don't ask mode", no file created), so `--tools`, `dontAsk` and `--disallowedTools` are independent barriers. With the §4 argv no write/exec tool is in `init.tools` (`Glob, Grep, Read, StructuredOutput`). Since 2.1.302 `-p` defaults to Manual mode, so the flag is required. | https://code.claude.com/docs/en/permissions.md · https://code.claude.com/docs/en/headless.md |
 | `--safe-mode` | Ignores the user's CLAUDE.md, skills, plugins, hooks, MCP servers, custom agents; auth/model/tools work normally | https://code.claude.com/docs/en/cli-reference.md |
 | `--strict-mcp-config` (no `--mcp-config`) | No MCP servers load (also covers a CLI without `--safe-mode`; "none given → none" INFERRED) | same |
 | `--max-turns` | Bound agent loop. Accepted by 2.1.330 although absent from `--help` (S2.1–S2.3, VERIFIED 2026-11-27) | same |
-| `--append-system-prompt-file` | Step instructions + selected skills appended to the default system prompt | same |
+| `--append-system-prompt-file` | Step instructions appended to the default system prompt (plus, for a run with skills, the skill bodies, 11 §5) | same |
+| `--add-dir <tmp>/run-<runId>` + `Skill` in `--tools` | **Not used in V1.** VERIFIED FAIL 2026-12-02 (S6-T23, CLI 2.1.333): skills in the folder's `.claude/skills/` do not load under `--safe-mode`. Runs with skills use the fallback of 11 §5 (skill bodies appended to `--append-system-prompt-file`). Without `--safe-mode` the route works and `Skill` must be in `--tools` (`docs/spikes/S6-skills.md`) | https://code.claude.com/docs/en/skills |
 | `--model` | Optional user setting (alias or full name) | local help |
 | `--effort` | `low`\|`medium`\|`high`\|`xhigh`\|`max`; per-step default (§7), user override in Settings. Documented, and the docs add `ultracode` (2.1.203+); available levels depend on the model. `low` (S2.3) and `high` (S2.4) accepted live on 2.1.330; `medium` and the others NOT RUN (S2.5 dry-run only) | local help 2.1.330 · https://code.claude.com/docs/en/cli-reference.md |
 
@@ -221,7 +223,7 @@ env = §3
 
 **Watch item:** the headless docs say `--bare` will become the default for `-p` in a future release; that would block subscription login. Proposed handling (detecting it in the probe or Test ping) is in `docs/spikes/S2.md` "Proposed spec deltas (parent)", not applied.
 
-**Not used:** `--bare` (blocks subscription login), `--dangerously-skip-permissions`, `--add-dir` (cwd is the project), `--continue`, `--permission-prompt-tool` / `--mcp-config` with Kine's own MCP tools (see below).
+**Not used:** `--bare` (blocks subscription login), `--dangerously-skip-permissions`, `--add-dir` (cwd is the project; per-run skills do not load under `--safe-mode`, see above), `--continue`, `--permission-prompt-tool` / `--mcp-config` with Kine's own MCP tools (see below).
 
 **Declined for V1 — Kine MCP server for approvals/tools:** routing approvals through a Kine MCP tool (`--permission-prompt-tool`) and exposing Kine tools via `--mcp-config` is not needed: every step is read-only and `dontAsk` denies everything else, so there is nothing to approve; context is assembled by the engine (§9). It adds a process and protocol surface for no V1 gain. Kept as open item C-7 (useful later for agentic steps such as "fetch the sheet you need").
 
@@ -241,9 +243,10 @@ Stream handling: read stdout line by line; each line is one JSON event. `init` �
 | `session_id` | stored on `llm_run` | VERIFIED |
 | `total_cost_usd` | stored as `cost_estimate_usd`, labelled "CLI estimate" (client-side, not billing) | VERIFIED |
 | `usage`, `modelUsage` | stored in run folder | VERIFIED |
+| `type` = `rate_limit_event` | a line before the result: `rate_limit_info` → `LlmUsageLimits` through `ctx.onUsageLimits` (DL-81). `status`, `resetsAt`, `utilization` documented (SDK `SDKRateLimitEvent`); `rateLimitType`, `unifiedWindows.{five_hour,seven_day}` observed on 2.1.333 only | VERIFIED (docs + local spike) / UNVERIFIED (unifiedWindows) |
 | `num_turns`, `duration_ms` | present on every success run seen (S2.2–S2.4); also `terminal_reason`, `stop_reason`, `permission_denials`. `num_turns` is 2 for a text step (one turn is the `StructuredOutput` call) and 3 for a one-`Read` step | VERIFIED 2026-11-27 |
 
-Validation: zod schema (same source as `--json-schema`, via `z.toJSONSchema`). Missing or invalid → **retry once** as a follow-up turn: `--resume <session-id>` with a user message containing only the zod issues ("Your previous output failed validation: …; return the corrected object"). If resume fails (session missing), fall back to a fresh run with the issues appended. Second failure → node `failed`, code `llm_invalid_output`.
+Validation: zod schema (same source as `--json-schema`, via `z.toJSONSchema` with `target: "draft-7"`, root `$schema` dropped by the backend, DL-67). Missing or invalid → **retry once** as a follow-up turn: `--resume <session-id>` with a user message containing only the zod issues ("Your previous output failed validation: …; return the corrected object"). If resume fails (session missing), fall back to a fresh run with the issues appended. Second failure → node `failed`, code `llm_invalid_output`.
 
 ## 6. Errors and process management
 
@@ -273,6 +276,8 @@ Exit codes, measured 2026-11-27 on 2.1.330 (S2.2, S2.3; `fixtures/auth-status-si
 
 ## 7. Steps (backend-agnostic)
 
+`film.writeGuide` (DL-97, scope film): input brief + preset fragments + current guide → `{markdown}`; `postValidate` six headings, ≤ 800 words; no tools, max 3 turns, effort `medium`; failure keeps the template guide.
+
 Step definitions declare `requires.files` / `requires.vision`; the **Tools** and **Effort** columns below are the `claude-cli` mapping (`--tools`, `--effort`). Other backends map the same requirements their own way.
 
 Every step starts a **fresh session** (`--session-id`); only the invalid-output retry resumes. This keeps the "assembled, not dumped" context rule (§9). Effort defaults are starting points. Measured 2026-11-27 (S2.4, 13 runs, denominators 5/5, 5/5, 3/5 of the planned 15; runs 4–5 at 120 min NOT RUN): `script.extract` at `--tools ""`, max turns 3, effort `high` returned a valid object first try in 13/13 runs with no invented names, locations or attributes; `num_turns` 2; latency about 36 s / 212 s / 755 s for 5 / 30 / 120 scenes (about 7 s per scene); `missing[]` was inconsistent with the null fields in 1 of 13 runs; chunking and code-computed `missing[]` adopted by DL-27 (§6). Other steps: not measured.
@@ -282,23 +287,27 @@ Every step starts a **fresh session** (`--session-id`); only the invalid-output 
 | `idea.expand` | Idea node | none | 3 | medium | `{logline, synopsis, acts[{name, summary}]}` |
 | `script.write` | Idea → Script | none | 3 | high | `{title, markdown}` |
 | `script.extract` | `script.approve` | none | 3 | high | `{scenes[], subjects[]}` (below) |
-| `scene.splitShots` | Create videos / autopilot | none | 3 | high | full schema below |
+| `scene.splitShots` | "Generate videos" (`scene.generateVideos`, Shots node created) | none | 3 | high | `{shots[{order, durationSec, prompt}]}` (S2-T13; the example below is the fuller target schema); the input carries `maxDurationSec` from the manifests (A-15) and a longer shot fails validation |
+| `sheet.writePrompt` | `sheet.writePrompt` command (S4-T03, W12): Claude writes the sheet prompt of a new variant | none (images attached; vision) | 3 | medium | `{prompt}`; the input carries the subject's locked variants (auto-attached), picked references, skills and the per-type output wording (location asks 16:9 when the manifest has a `size` param) |
+| `studio.refinePrompt` | Studio submit with Refine with Claude on (S5-T05, H8, 16 §7) | none | 3 | medium | `{prompt, negativePrompt?, charCount, notes?}`; 60 s timeout; the input carries the model capability card, options and reference kinds/roles; `postValidate` rejects a prompt over `promptMaxChars`; on timeout, invalid output, failure or an unavailable backend the raw prompt is sent and the card shows the note |
+| `scene.edit` | `scene.editWithClaude` command (S4-T05, W18/R2): Claude edits one unapproved scene at the user's request | none | 3 | medium | `{reply, slugline?, summary?, locationSubjectId?, characters?}` (absent = keep; ids only from the input's subject and look list, checked by `postValidate`); the run is recorded on the scenes node; the command applies it and stores the replaced values for Undo |
 | `shot.writePrompts` | per scene, batch | Read,Glob,Grep | 6 | high | `{shots[{shotId, spec: ShotSpec}]}` |
 | `prompt.rewriteWithSkills` | DL-14, skill mode rewrite | none | 3 | medium | `{prompt, negativePrompt?, charCount}` |
-| `preflight.check` | DL-10 (autopilot / Check) | Read,Glob,Grep | 4 | medium | `{ok, issues[{type: context_conflict\|content_risk\|continuity, severity, note, field?}]}` |
+| `preflight.check` | DL-10 (Check button) | Read,Glob,Grep | 4 | medium | `{ok, issues[{type: context_conflict\|content_risk\|continuity, severity, note, field?}]}` |
 | `draft.review` | DL-10 | Read,Glob,Grep | 8 | medium | `{verdict: pass\|warn\|fail, issues[{type: face\|outfit\|action\|camera\|lighting\|other, severity: low\|med\|high, note, frame?}]}` |
-| `take.reviseAfterReject` | Revise & reroll | Read,Glob,Grep | 4 | medium | `{spec: ShotSpec, changeNote}` |
+| `take.revise` (DL-99, replaces `take.reviseAfterReject`, all card kinds) | Regenerate from issues | Read,Glob,Grep | 4 | medium | `{prompt or spec, changeNote}` (only the parts the issues name change) |
+| `take.analyzeIssue` (DL-99) | Report issue | Read,Glob,Grep | 4 | medium | `{issues[{category, severity, description, fixInstruction, likelyCause}], summary}` |
+| `sheet.inspect` (DL-98) | Inspect sheet | Read,Glob,Grep | 4 | medium | `{issues[{category, severity, note, region?}], suggestions[]}` |
 | `content.rewrite` | after `content_rejected` | none | 3 | medium | `{spec: ShotSpec, prompt, changeNote}` |
 | `filmContext.update` | after script / sheets / scenes approval | none | 3 | low | `{markdown, changeSummary}` |
-| `lesson.propose` | after reject with reason | none | 2 | low | `{lesson: string \| null}` |
-| `studio.enhancePrompt` | Studio submit with enhance on (DL-42) | Read,Glob,Grep when attachments + vision, else none | 3 | medium | `{prompt, negativePrompt?, charCount, notes?}` — 60 s timeout, fallback to raw prompt ([16 §7](16-studio.md#7-claude-enhancement-step-studioenhanceprompt)) |
+| `lesson.propose` | grouped issues reach the DL-100 rule, or "Remember this" | none | 2 | low | `{lessonId?: string, lesson: string \| null}` (returns the existing id when it already covers the issues) |
 
 `script.extract` fields:
 
 | Object | Fields | Missing rule |
 |---|---|---|
 | scene | `number, slugline, summary, characters[], location, estDurationSec, dialogue[{speaker, text, parenthetical}]` | unknown → `null`; `missing: string[]` lists null fields, computed by Kine in code (DL-27) |
-| subject | `kind, name, role, ageRange, look, personality, voiceDescription, firstSceneNumber` | same; instruction: "never invent; null if not in script" |
+| subject | `kind, name, role, ageRange, look, personality, voiceDescription, firstSceneNumber` | same plus `inferred: string[]`; instruction (DL-86): characters' fields are stated or inferred from the script, never invented names, scenes or locations; locations and props fill `look` only, other fields null |
 
 Example — `scene.splitShots` (`--json-schema`):
 
@@ -333,6 +342,8 @@ Example — `scene.splitShots` (`--json-schema`):
 
 ## 8. Film context (`context/film.md`)
 
+The film **guide** (`context/guide.md`, DL-97) is separate: user-owned, written on create (template, then `film.writeGuide`), never rewritten by `filmContext.update`. "Logline & world" and "Visual style" below are filled from the film brief when one exists.
+
 | Section | Content |
 |---|---|
 | Logline & world | logline, genre, tone, era, setting |
@@ -340,31 +351,32 @@ Example — `scene.splitShots` (`--json-schema`):
 | Cast & things | one line per character/prop/location + look names |
 | Continuity rules | e.g. "scar on left cheek" |
 | Scenes | one line per scene |
-| Lessons | approved lessons only |
+| Lessons | a count only; lessons are never written here (DL-100) |
 
 | Rule | Decision |
 |---|---|
 | Size | target < 2,000 words; `filmContext.update` instructed to stay under; engine warns > 2,500 |
-| Updates | after script approval, sheet lock, scenes approval → `filmContext.update`; diff shown, applied on user accept (auto-accept in autopilot) |
+| Updates | after script approval, sheet lock, scenes approval → `filmContext.update`; diff shown, applied on user accept |
 | History | each revision saved to `context/history/NNN.md`, row in `film_context_rev` |
 | User edits | allowed any time (`filmContext.update` command, source `user`) |
-| Lessons | `lesson.propose` → `lesson(status=proposed)`; appended only on `lesson.approve` |
+| Lessons | `lesson.propose` → `lesson(status=proposed)`; `lesson.approve` makes it retrievable by scope (DL-100); nothing is appended to film.md |
 
 ## 9. Per-call context assembly
 
-`film.md` is included **in the prompt text** (saves a tool turn). Images are passed as project-relative paths for `Read`.
+**Film preamble (DL-97):** every step declares `scope` (`film`, `studio`, `app`) in `defineStep`; the runner prepends `filmPreamble` (guide.md + film.md when it exists + the style block + the "Follow the Film guide" instruction) to every `film` step, so rows below that list film.md get it from the preamble, and steps never assemble it themselves. `studio.refinePrompt` is `studio` scope. `film.md` is included **in the prompt text** (saves a tool turn). Images are passed as project-relative paths for `Read`.
 
 | Step | Gets | Excludes |
 |---|---|---|
 | idea.expand | idea fields | — |
 | script.write | idea + synopsis + acts, skills | — |
-| script.extract | script text | film.md (not yet) |
-| scene.splitShots | film.md, scene (slugline, summary, dialogue), target model capability card | other scenes, full script |
+| script.extract | script text; the guide (preamble, DL-97) | film.md (not yet) |
+| scene.splitShots | built (S2-T13, `split-shots.ts` `buildContext`): slugline, summary, scene text, `maxDurationSec`. Target (not built): film.md, scene dialogue, target model capability card | other scenes, full script |
 | shot.writePrompts | film.md, scene summary, approved specs of previous/next shot, referenced looks (descriptions + sheet paths), skills, capability card | other scenes |
 | prompt.rewriteWithSkills | formatted prompt, ShotSpec, skills (ordered), capability card | — |
 | preflight.check | film.md, ShotSpec, ref list | — |
 | draft.review | ShotSpec, frame paths, locked sheet paths per character | film.md except continuity rules |
-| take.reviseAfterReject | ShotSpec, reject reason + note, review issues, capability card | — |
+| take.revise | source prompt/ShotSpec, the selected issues, capability card, matched lessons (preamble, unless "without lessons") | the raw user note |
+| take.analyzeIssue | output image or ~6 sampled frames, `request_json`, locked sheets of its subjects, guide Visual style, the note | full video |
 | content.rewrite | ShotSpec, provider rejection message | — |
 
 **Capability card** (generated from the manifest, [05](05-provider-layer.md)): `promptMaxChars`, reference syntax (e.g. `[Image1]`, `@name`, "Image 1"), duration range, aspect ratios, first/last frame support, native audio, negative-prompt mode, camera vocabulary.
@@ -378,7 +390,7 @@ sequenceDiagram
   participant L as LLM runner
   T->>M: draft take ready
   M->>M: ffmpeg frames at 10/35/65/90% → assets role=frame_sample
-  alt autopilot or autoDraftReview on (DL-10)
+  alt user pressed Review (DL-10)
     M->>L: draft.review(frames, sheets, ShotSpec)
     L->>L: claude -p (Read frames + sheets)
     L-->>T: verdict → take.review_json
@@ -406,6 +418,7 @@ sequenceDiagram
 | C-4 | `script.extract` 13/13 valid, 0 invention (S2.4; 120-min denominator 3, not 5, runs 4–5 NOT RUN). Latency, not validity, is the limit; chunking by scene ranges proposed to the parent (S2.md). |
 | C-5 | `--max-turns`: `--json-schema` consumes one turn (`StructuredOutput` call): `num_turns` 2 for a text step, 3 with one `Read` (S2.3, S2.4). Max 3 sufficed for extract in 13/13. Image review VERIFIED 2026-11-28 (S2.5 re-run, 3 runs incl. one JPEG set): 5 sequential `Read` calls + `StructuredOutput` gave `num_turns` **7** and `subtype:success` under `--max-turns 6`, so the reported count can exceed the flag by one; `draft.review` max turns set to **8** for headroom (parent ruling 2026-11-28, cost if wrong: low). |
 | C-6 | `--json-schema` + stream-json together VERIFIED (S2.3), `--effort` documented, stream fixture recorded (`fixtures/stream/schema-stream.ndjson`). `--resume <id>` after a print-mode run VERIFIED 2026-11-28 (S2.7 re-run: same `session_id`, valid `structured_output`); resume with an unknown id exits 1 with `result` `subtype:error_during_execution`, `is_error:true`, `errors:["No conversation found with session ID: …"]` and no `result` text, which is the §5 "session missing → fresh run" signal (`fixtures/stream/resume-retry.ndjson`). `CLAUDE_CONFIG_DIR` is honoured by `claude auth status` (`configDirectory` equals the passed dir, 2026-11-28); a full `-p` generation run under a non-default config dir is still not exercised (it would need a second signed-in profile). The `json` fallback is not needed. |
+| C-11 | Auth routes env stripping cannot remove (Q-1-78): `apiKeyHelper` in user settings and an active `oidc_federation` profile; whether `--safe-mode`/`--setting-sources` suppresses `apiKeyHelper`, and which variables a settings `env` block can inject, are UNVERIFIED. Backstop: Test ping `apiKeySource` check. |
 | C-7 | Kine MCP server (`--mcp-config` + `--permission-prompt-tool`) for agentic steps — post-V1. |
 | C-9 | When to build the `anthropic-api` backend (optional API-key path). V1: out of scope (DL-28); no API-key route in V1. |
 | C-10 | `codex-cli` / `local` backends: verify their headless flags, structured output and vision support before building (post-V1). |

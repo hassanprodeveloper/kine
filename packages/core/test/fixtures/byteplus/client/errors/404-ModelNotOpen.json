@@ -1,0 +1,24 @@
+{
+  "source": "docs, UNVERIFIED",
+  "scenario": "404-ModelNotOpen",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "POST",
+    "path": "/contents/generations/tasks"
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "error": {
+        "code": "ModelNotOpen",
+        "message": "The model has not been activated. Request id: 0217000000000000000000000000000000000000abc"
+      },
+      "request_id": "0217000000000000000000000000000000000000abc"
+    }
+  },
+  "expect": {
+    "code": "model_not_enabled",
+    "providerCode": "ModelNotOpen",
+    "message": "The model has not been activated."
+  }
+}

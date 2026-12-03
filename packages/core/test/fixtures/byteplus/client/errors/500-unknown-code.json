@@ -1,0 +1,24 @@
+{
+  "source": "docs, UNVERIFIED",
+  "scenario": "500-unknown-code",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "POST",
+    "path": "/contents/generations/tasks"
+  },
+  "response": {
+    "status": 500,
+    "body": {
+      "error": {
+        "code": "SomethingNew",
+        "message": "Unexpected failure. Request id: 0217000000000000000000000000000000000000abc"
+      },
+      "request_id": "0217000000000000000000000000000000000000abc"
+    }
+  },
+  "expect": {
+    "code": "provider_error",
+    "providerCode": "SomethingNew",
+    "message": "Unexpected failure."
+  }
+}

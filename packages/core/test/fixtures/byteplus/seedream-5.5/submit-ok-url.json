@@ -1,0 +1,28 @@
+{
+  "source": "production-observed 2026-11-28",
+  "scenario": "submit-ok-url",
+  "recordedAt": "2026-11-28",
+  "note": "owner production integration, 2026-11-28: response_format url, data[].url and usage.generated_images are observed; values synthetic. usage.output_tokens/total_tokens and data[].size are docs-only, UNVERIFIED (S1.7).",
+  "request": {
+    "method": "POST",
+    "path": "/images/generations"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "model": "dola-seedream-5-5-261028",
+      "created": 1795000000,
+      "data": [
+        {
+          "url": "https://result.example.invalid/seedream/placeholder-1.png",
+          "size": "2560x1440"
+        }
+      ],
+      "usage": {
+        "generated_images": 1,
+        "output_tokens": 14400,
+        "total_tokens": 14400
+      }
+    }
+  }
+}

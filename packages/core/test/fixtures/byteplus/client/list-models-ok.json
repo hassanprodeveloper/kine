@@ -1,0 +1,29 @@
+{
+  "source": "docs, UNVERIFIED",
+  "scenario": "list-models-ok",
+  "recordedAt": "2026-11-28",
+  "note": "GET /models item shape is docs-only and UNVERIFIED until the PRE-RELEASE-S1 check.",
+  "request": {
+    "method": "GET",
+    "path": "/models",
+    "headers": {
+      "authorization": "Bearer <REDACTED>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "object": "list",
+      "data": [
+        {
+          "id": "dreamina-seedance-2-5-260628",
+          "object": "model"
+        },
+        {
+          "id": "placeholder-model-b",
+          "object": "model"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "source": "docs, UNVERIFIED",
+  "scenario": "403-OperationDenied.ServiceOverdue",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "POST",
+    "path": "/contents/generations/tasks"
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "OperationDenied.ServiceOverdue",
+        "message": "The service is overdue. Request id: 0217000000000000000000000000000000000000abc"
+      },
+      "request_id": "0217000000000000000000000000000000000000abc"
+    }
+  },
+  "expect": {
+    "code": "quota_exhausted",
+    "providerCode": "OperationDenied.ServiceOverdue",
+    "message": "The service is overdue."
+  }
+}

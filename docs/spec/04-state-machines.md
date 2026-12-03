@@ -11,8 +11,8 @@ stateDiagram-v2
   working --> ready: work done
   working --> failed: error needing a decision
   working --> interrupted: app quit / connection lost mid-LLM
-  working --> paused: CLI signed out / limit hit / provider paused
-  paused --> working: resume
+  working --> paused: CLI signed out / limit hit / provider paused (Unspecified (Q5))
+  paused --> working: resume (Unspecified (Q5))
   failed --> working: Retry
   interrupted --> working: Retry
   ready --> working: Regenerate / more work
@@ -26,9 +26,13 @@ stateDiagram-v2
 | ready | Work finished; awaiting approval or approved | approval controls |
 | failed | Needs a user decision | red, error + Retry |
 | interrupted | Work stopped by quit/crash/connection loss; **never auto-retried for LLM** | "Interrupted: <reason>" + Retry |
-| paused | Waiting on user/provider/CLI (not an error) | amber, reason, Resume |
+| paused | Waiting on user/provider/CLI (not an error). Kept in the engine (`packages/core/src/domain/node.ts:27`); the design shows no node `paused`: Unspecified (Q5) | amber, reason, Resume (as built) |
+
+The design (W4) shows no node `paused` state; CLI and provider pauses show on the cards and the banner (G4). The engine and schema keep node `paused`; whether it stays is Unspecified (Q5).
 
 `approval` is orthogonal: `none → approved → locked` (script, scenes list, looks).
+
+A scene's approval (`scene.approve`) also freezes its subjects: `subject.delete` and `scene.styleOverride` are refused with `locked` for an approved scene (U30, DL decision 2026-12-01); `scene.approve` records the scene's location as a `scene_subject` row so its look is frozen too.
 
 ## 2. Node-first rule
 
@@ -48,7 +52,8 @@ sequenceDiagram
 | Rule | Mechanism |
 |---|---|
 | Node before work | Handler commits the node row, then schedules work after commit. |
-| No duplicates | `node.idem_key` UNIQUE; keys: `idea`, `script`, `scenes:<scriptVersionId>`, `sheet:<subjectId>`, `style`, `shots:<sceneId>`, `shot:<shotId>`. |
+| No duplicates | `node.idem_key` UNIQUE; keys: `idea`, `script`, `scenes:<scriptVersionId>`, `elements:root` (DL-70; `sheet:<subjectId>` is no longer created), `shots:<sceneId>`, `film`, `editor`. There is no `style` or `shot` key (W1, W22). |
+| Shots node | `scene.generateVideos` inserts `shots:<sceneId>` in `preparing` (was `ready`, Q-1-93; S2-T13) and starts the `scene.splitShots` run after commit; the node turns `ready` with the shot rows and their cards, or `failed` (Retry = `node.retry`). |
 | Cards before jobs | `card.generate` commits take + attempt(`waiting`) before the limiter may submit. |
 | Relaunch | On project open, `preparing`/`working` nodes whose LLM run has no live process → `interrupted`. Cards follow §3 recovery. |
 
@@ -85,7 +90,7 @@ stateDiagram-v2
 |---|---|---|
 | waiting | Waiting / "Blocked by SH02" / "Waiting for slot" | pause_reason null |
 | paused | Paused · reason | pause_reason |
-| submitting | Submitted | job.idem_key, submit_started_at |
+| submitting | Submitting | job.idem_key, submit_started_at |
 | unknown | Needs check | error_json (`submit_unconfirmed`) |
 | generating | Generating · elapsed (client computes from submitted_at) | provider_job_id, provider_status |
 | downloading | Downloading · % (volatile progress) | asset.state |
@@ -131,6 +136,8 @@ stateDiagram-v2
 | `native` (Seedance 2.5) | `draft` (480p) → `final` (1080p/4k) | Detail overlay "Finalize" → new take, request = `{draft_task_id, resolution}` only. Disabled when `job.provider_expires_at` passed (14 days); warning from day 12. https://docs.byteplus.com/en/docs/modelark/seedance-2-5 |
 | `none` | `standard` | N/A — the take is final |
 
+`shots.generateDrafts` (Shots node footer, W21/W22/W25): on press only, one `draft` take (480p) per not-generated card in script order; chained cards still waiting get none.
+
 `take.reroll` = same request, new take; seed field omitted unless manifest `seed.supported`.
 
 ## 5. Shot
@@ -161,7 +168,7 @@ Shot `approved` ⇔ it has a selected take with `approved_at` and kind ∈ {`fin
 | in_progress | ≥1 shot not approved and work started |
 | all_shots_approved | every shot approved |
 
-Autopilot sub-state (`scene.autopilot_json.stage`): `split → prompts → drafts → done`; each stage persisted on completion; resume continues at the first incomplete stage.
+Labels (W16): Not approved, Approved, In progress, All approved. An approved scene without a Shots node shows Generate videos (W20). There is no autopilot sub-state.
 
 ## 7. Locking
 
@@ -169,19 +176,21 @@ Autopilot sub-state (`scene.autopilot_json.stage`): `split → prompts → draft
 | Phase | Allowed |
 |---|---|
 | Before approval | paste, generate, edit (each save = new `script_version`) |
+| `script.duplicate` | approved version only: copies its text into version n+1 (unapproved, current), clears `script_locked_version_id`, node approval `none`; the old version, its scenes and takes stay (DL-69) |
 | `script.approve` | sets `project.script_locked_version_id`, node approval `locked`, creates scenes node (node-first) |
-| After approval | read-only; all `script.*` mutations rejected `locked`. Changing the story = future feature (DL-11) |
+| After approval | read-only; all `script.*` mutations rejected `locked`. Changes go through Duplicate as new version (W6) |
 
 ### Look (sheet) lock
 | Rule | Mechanism |
 |---|---|
 | Lock | `look.lock` requires a selected ready sheet take; sets `locked_sheet_asset_id`, triggers identity registration ([05](05-provider-layer.md#8-identity-registration)) if enabled. |
-| Immutable while used | Locked look cannot change sheet/description if any `shot_look` references it. |
+| Immutable while used | Locked look cannot change sheet/description if any `shot_look` references it or an approved scene froze it (`scene_subject.look_id`, W14). `sheet.generate`/`sheet.upload` already refuse every locked look. While something uses the look, the refusal names it and says to add a new variant; unlock is suggested only for an unused look. |
+| Replace sheet (DL-98) | `look.lock {lookId, takeId, confirm: true}` relocks a look in use to another ready take of the **same** look; the result lists the shots that use it. Only future generations change; existing takes keep their `request_json`. Without `confirm` the refusal lists those shots. |
 | Change | "Edit" on a used locked look creates a new look (`derived_from_look_id`), unlocked; shots keep the old one until the user switches. |
-| Unlock | Allowed only when no shot references it. |
+| Unlock | `look.lock {action:'unlock'}`; allowed only when no `shot_look` row and no approved scene (`scene.approved_at` set, `scene_subject.look_id` = the look) uses it. Otherwise `locked`, naming the shots and scenes and the next step (W14). Unlocking an unlocked look is a no-op. |
 
-### Scenes list lock
-`scenes.approve` approves the list; per-scene edits after approval allowed until the scene's shots node exists; afterwards slugline/summary edits allowed, character/location changes flagged on shots (preflight warns).
+### Scene lock (W19, S2-T09)
+`scene.approve {sceneId}` approves one scene and cannot be undone. From then on `scene.update` (slugline, summary, duration), `scene.delete`, `scene.reorder` of that scene and any change to its `scene_subject` rows are refused with `locked`. This includes scenes backfilled approved by migration 0002. A scene that is not approved stays editable (a shots node only locks the duration, as before). The old list approval (`scenes.approve`) is removed (S2-T11b); the Scenes node has no approval of its own.
 
 ## 8. Chaining (DL-09 strict)
 
@@ -189,6 +198,7 @@ Autopilot sub-state (`scene.autopilot_json.stage`): `split → prompts → draft
 |---|---|
 | Flag | `shot.chain_prev = true` → this shot's start frame = last frame of the previous shot's approved final take. |
 | Gate | All cards of a chained shot (keyframes, video) stay `waiting` with `pause_reason='blocked_chain'` until previous shot is `approved`. |
+| Wait (W23, C11) | In the redesigned flow a chained card with no take is a **display state**, not an attempt state: the card shows Waiting and "After SHnn is approved" while the previous shot of its scene is not `approved` (`domain/chain.ts`), and `card.generate` refuses it (`dependency_blocked`, naming the previous shot) so no take, attempt or job exists. After approval the card is Not generated and starts only when the user presses Generate. `blocked_chain` stays in the engine but this flow does not use it. |
 | Frame source | ffmpeg extracts the last frame from the original (primary, V1; stored as `SH{NN}/keyframes/last_T{NN}.png`, 10 §3). The provider frame (`return_last_frame` → Seedance `content.last_frame_url`, https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api) is optional and UNVERIFIED: not used in the owner's production integration (observed 2026-11-28). Stored as asset role `keyframe`. |
 | Stale chain | If the previous shot's selected take changes after this shot generated, this shot gets a `stale_chain` warning; user re-generates or dismisses. Stored as `shot.stale_chain_at` (set on that change; cleared on regenerate or `shot.dismissStaleChain`). |
 | Model check | Chaining requires manifest `frames.first = true`; preflight blocks otherwise. |
@@ -201,5 +211,5 @@ Engine-side per project session (not persisted, API-1). Covers: node move, scene
 
 | # | Item |
 |---|---|
-| SM-1 | Should a rejected draft auto-trigger a Claude revision + reroll in autopilot? V1: no, user presses "Revise & reroll". |
+| SM-1 | Should a rejected draft auto-trigger a Claude revision + reroll? V1: no; the user reports issues and presses Regenerate (`take.revise`, DL-99). |
 | SM-2 | Stale-chain auto-regeneration policy — V1 warns only. |

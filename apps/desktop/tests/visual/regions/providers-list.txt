@@ -1,0 +1,13 @@
+k-inspector.0 1120 80 320 792
+k-sidebar.0 0 80 280 792
+k-banner.0 0 44 1440 36
+k-statusbar.0 0 872 1440 28
+setup-row.0 328 196 744 71
+setup-row.1 328 279 744 70
+setup-row.2 328 361 744 70
+setup-row.3 328 443 744 70
+model-row.0 1137 330 287 40
+model-row.1 1137 380 287 40
+section.0 1121 131 319 159
+section.1 1121 290 319 187
+section.2 1121 477 319 147

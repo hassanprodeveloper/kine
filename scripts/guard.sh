@@ -26,8 +26,11 @@ rule() { # rule <id> <message> <pattern> <filter-regex-or-empty> <paths...>
 echo "Kine guards"
 
 # G1 core/schema are headless (01-architecture §2, V2-1)
+# Pattern covers `from '…'`, require(…), bare side-effect `import '…'` and dynamic `import(…)`.
+# packages/core/test/guard.test.ts reads this line: keep it a single-line assignment.
+G1_PATTERN="from ['\"](electron|react|react-dom)['\"/]|require\(['\"](electron|react)['\"]\)|import ['\"](electron|react|react-dom)['\"/]|import\(['\"](electron|react)"
 rule G1 "packages/core and packages/schema must not import electron or react" \
-  "from ['\"](electron|react|react-dom)['\"/]|require\(['\"](electron|react)['\"]\)" "" \
+  "$G1_PATTERN" "" \
   packages/core/src packages/schema/src
 
 # G2 renderer only talks through @kine/schema (01-architecture §2, V2-2)
@@ -47,6 +50,26 @@ rule G4 "provider model ID literal outside packages/core/src/providers/*/models/
 # G5 media by id only (03-api-contract §7, V2-4)
 rule G5 "file:// URLs in renderer (use app-media://)" "file://" "" apps/desktop/src/renderer
 
+# G10 no raw colour literals in the renderer; colours live in styles/tokens.css (13 §14, DL-38).
+# packages/core/test/guard.test.ts reads this line: keep it a single-line assignment.
+G10_PATTERN='#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\('
+g10_hits=$(grep -rnE --include='*.ts' --include='*.tsx' --include='*.css' "${EXCL[@]}" --exclude='tokens.css' --exclude='*.svg' -- "$G10_PATTERN" apps/desktop/src/renderer 2>/dev/null || true)
+if [ -n "$g10_hits" ]; then
+  echo "✗ G10: raw colour literal in renderer (use 13 §14 tokens)"; printf '%s\n' "$g10_hits" | head -20 | sed 's/^/    /'; fail=1
+else
+  echo "  ok  G10"
+fi
+
+# G10 (type): no literal font-size / line-height (or font: shorthand with a literal size) in the
+# renderer; sizes live in styles/tokens.css as --text-* tokens (13 §14.1). Single-line assignment.
+G10_TYPE_PATTERN='var\(--font-size-|(font-size|line-height)[[:space:]]*:[[:space:]]*[0-9.]|font[[:space:]]*:[[:space:]]*([a-z0-9]+[[:space:]]+)*[0-9.]+(px|rem|em|pt)'
+g10t_hits=$(grep -rnE --include='*.ts' --include='*.tsx' --include='*.css' "${EXCL[@]}" --exclude='tokens.css' --exclude='*.svg' -- "$G10_TYPE_PATTERN" apps/desktop/src/renderer 2>/dev/null || true)
+if [ -n "$g10t_hits" ]; then
+  echo "✗ G10: literal font-size/line-height in renderer (use --text-* tokens, 13 §14.1)"; printf '%s\n' "$g10t_hits" | head -20 | sed 's/^/    /'; fail=1
+else
+  echo "  ok  G10 type"
+fi
+
 # G6 no secrets in source (12-security)
 rule G6 "possible hard-coded secret" \
   "(sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|(api[_-]?key|secret[_-]?key|access[_-]?key)['\"]?[[:space:]]*[:=][[:space:]]*['\"][A-Za-z0-9_\-]{20,}['\"])" \
@@ -58,6 +81,10 @@ rule G6 "possible hard-coded secret" \
 branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
 slice_id=$(printf '%s' "$branch" | sed -nE 's#^slice/0*([0-9A-Za-z]+)-.*#\1#p; s#^task/0*([0-9A-Za-z]+)/.*#\1#p')
 plan=""; [ -n "$slice_id" ] && [ -f "docs/plans/slice-$slice_id.md" ] && plan="docs/plans/slice-$slice_id.md"
+# Integration branches (`development`, `main`) and detached PR checkouts carry several units' work:
+# there a protected config may change when any slice plan lists it (each slice branch already
+# checked its own plan when the change was made).
+[ -z "$slice_id" ] && plan=$(ls docs/plans/slice-*.md 2>/dev/null | tr '\n' ' ')
 cfg_base=$(git merge-base HEAD main 2>/dev/null || git rev-list --max-parents=0 HEAD | tail -1)
 protected_re='(^|/)(\.eslintrc[^/]*|eslint\.config\.[cm]?[jt]s|\.prettierrc[^/]*|prettier\.config\.[cm]?js|biome\.jsonc?|\.markdownlint[^/]*|\.stylelintrc[^/]*|stylelint\.config\.[cm]?[jt]s|\.dependency-cruiser\.c?js)$|^tooling/eslint/|^scripts/guard\.sh$|^\.githooks/'
 g8=0
@@ -65,7 +92,11 @@ while IFS= read -r f; do
   [ -z "$f" ] && continue
   printf '%s' "$f" | grep -qE "$protected_re" || continue
   git cat-file -e "$cfg_base:$f" 2>/dev/null || continue          # new file → allowed
-  if [ -n "$plan" ] && grep -E '^- \*\*(Files|Owns):\*\*|^\| *[0-9]+ *\|' "$plan" | grep -qF "$f"; then continue; fi
+  # (read the lines into a variable first: `grep -q` closing the pipe early would SIGPIPE the
+  # left grep and, under pipefail, make a listed path look unlisted.)
+  # shellcheck disable=SC2086 # $plan may hold several plan paths on an integration branch
+  if [ -n "$plan" ] && [ -z "${plan_lines+x}" ]; then plan_lines=$(grep -hE '^- \*\*(Files|Owns):\*\*|^\| *[0-9]+ *\|' $plan || true); fi
+  if [ -n "$plan" ] && grep -qF -- "$f" <<<"$plan_lines"; then continue; fi
   [ $g8 -eq 0 ] && echo "✗ G8: protected config changed without being listed in the slice plan's Files (${plan:-no plan for branch $branch}):"
   echo "    $f"; g8=1; fail=1
 done < <( { git diff --name-only "$cfg_base"...HEAD 2>/dev/null; git diff --name-only HEAD 2>/dev/null; } | sort -u)

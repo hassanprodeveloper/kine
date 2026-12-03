@@ -3,8 +3,11 @@ packages:
   - apps/*
   - tooling/eslint
 allowBuilds:
+  electron-winstaller: false
+  better-sqlite3: true
   electron: true
   esbuild: true
 minimumReleaseAgeExclude:
   - '@eslint/config-array@0.23.7'
   - eslint@10.16.0
+  - '@xyflow/react@13.0.0'

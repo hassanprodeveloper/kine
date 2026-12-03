@@ -1,0 +1,26 @@
+{
+  "source": "production-observed 2026-11-28",
+  "scenario": "poll-OutputVideoSensitiveContentDetected.PolicyViolation",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "GET",
+    "path": "/contents/generations/tasks/cgt-placeholder-task"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "cgt-placeholder-task",
+      "status": "failed",
+      "error": {
+        "code": "OutputVideoSensitiveContentDetected.PolicyViolation",
+        "message": "The output video may violate policy. Request id: 0217000000000000000000000000000000000000abc"
+      }
+    }
+  },
+  "expect": {
+    "code": "content_rejected",
+    "providerCode": "OutputVideoSensitiveContentDetected.PolicyViolation",
+    "message": "The output video may violate policy."
+  },
+  "note": "Q-1-52: arrives asynchronously at poll time; task body shape and HTTP 200 synthetic; code production-observed"
+}

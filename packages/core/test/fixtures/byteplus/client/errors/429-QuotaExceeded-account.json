@@ -1,0 +1,25 @@
+{
+  "source": "production-observed 2026-11-28",
+  "scenario": "429-QuotaExceeded-account",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "POST",
+    "path": "/contents/generations/tasks"
+  },
+  "response": {
+    "status": 429,
+    "body": {
+      "error": {
+        "code": "QuotaExceeded",
+        "message": "The free trial quota has been used up. Request id: 0217000000000000000000000000000000000000abc"
+      },
+      "request_id": "0217000000000000000000000000000000000000abc"
+    }
+  },
+  "expect": {
+    "code": "quota_exhausted",
+    "providerCode": "QuotaExceeded",
+    "message": "The free trial quota has been used up."
+  },
+  "note": "status/message synthetic; code production-observed"
+}

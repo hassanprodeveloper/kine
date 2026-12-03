@@ -1,127 +1,113 @@
 # 11 — Skills
 
-A skill is a folder with a `SKILL.md` in the standard Agent Skills format, holding the user's rules or style. Code: `core/src/skills/`.
+A Kine skill is a **Claude Code skill**: a folder with a `SKILL.md`, holding the user's rules or style. In V1 Claude Code itself uses them: the `claude-cli` backend hands the skills the user picked for a step to the `claude -p` run (DL-68, Q20). Code: `core/src/skills/` (store, validation, selection); every Claude Code specific (folder layout the CLI reads, CLI flags, how a run receives skills) lives only in `core/src/llm/backends/claude-cli/` behind `LlmBackend`.
+
+Facts: `docs/research/2026-12-02/claude-code-skills.md` (sources: https://code.claude.com/docs/en/skills, https://code.claude.com/docs/en/headless, https://code.claude.com/docs/en/cli-reference, https://agentskills.io/specification).
 
 ## 1. Format
 
-Spec: https://agentskills.io/specification · Anthropic additions: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview
-
 ```
-<scope>/skills/cinematographer/
+<userData>/skills/seedance-prompt-style/
   SKILL.md
-  references/lens-notes.md     (optional)
-  assets/sample-prompts.md     (optional)
-  .history/v0003-1a2b3c4d.md   (Kine versions; not part of the standard)
+  references/lens-notes.md     (optional; any extra files are kept and passed along)
 ```
 
 ```markdown
 ---
-name: cinematographer
-description: Camera and lens language for shot prompts. Use when writing or rewriting shot prompts.
-metadata:
-  applies-to: "shots,image,video"
-  kine-format: "1"
+name: seedance-prompt-style
+description: One paragraph, one beat per shot. Use when writing Seedance video prompts.
 ---
-# Rules
-- Prefer motivated camera moves…
+Write Seedance prompts as one paragraph.
 ```
 
 | Field | Rule | Source |
 |---|---|---|
-| `name` | required, 1–64 chars, `a-z0-9-`, no leading/trailing `-`, no `--`, **must equal folder name** | agentskills.io |
-| `description` | required, 1–1024 chars | agentskills.io |
-| `license` | optional | agentskills.io |
-| `compatibility` | optional, 1–500 chars | agentskills.io |
-| `metadata` | optional string→string map | agentskills.io |
-| `allowed-tools` | optional, experimental; **ignored by Kine** | agentskills.io |
-| name/description | no XML tags; name must not contain `anthropic` or `claude` | platform.claude.com |
-| `metadata.applies-to` | Kine: comma list of `script`, `scenes`, `shots`, `image`, `video` (string, since metadata values are strings) | Kine |
-| Body | recommended < 5,000 tokens / < 500 lines (warn, not block) | agentskills.io |
+| `name` | required in Kine; 1–64 chars, `a-z0-9-`, no leading/trailing `-`, no `--`; equals the folder name (Kine names the folder from it) | agentskills.io (Claude Code states no charset rule: **UNVERIFIED** whether it needs the folder match; Kine always writes both equal) |
+| `description` | required in Kine; 1–1024 chars | agentskills.io; Claude Code lists description + `when_to_use` capped at 1,536 chars (code.claude.com/docs/en/skills) |
+| other frontmatter (`allowed-tools`, `metadata`, `license`, `compatibility`, …) | kept as written, not shown, not edited by the form; unknown fields are ignored by Claude Code | code.claude.com/docs/en/skills |
+| Body | the instructions; recommended < 5,000 tokens / < 500 lines (warning, not a block; chars/4) | agentskills.io |
 
-## 2. Scopes
+No Kine-only field is written into `SKILL.md`. Kine's own state lives in app settings (§3). The fixed "Used for" categories of the handoff (Prompt rewrite, Sheet prompts) are **not built**: per-step pickers replace them (§5, Q21).
 
-| Scope | Path | Visible in |
-|---|---|---|
-| App | `<userData>/skills/<name>/SKILL.md` | every project |
-| Project | `<project>/skills/<name>/SKILL.md` | that project; **overrides app skill with the same name** |
-
-Kine reads skills itself and injects their text: into `--append-system-prompt-file` for LLM steps, or into the prompt (rewrite/append). They are **not** loaded as Claude Code skills (the CLI runs with `--safe-mode`, [08](08-llm-backends.md#4-invocation)).
-
-## 3. Versioning
+## 2. Storage and scope
 
 | Rule | Decision |
 |---|---|
-| Save | every save (content or frontmatter change) = new version `n+1`; previous content copied to `.history/v{nnnn}-{sha8}.md` |
-| Index | `app.db.skill_version` (app scope), `project.db.project_skill_version` (project scope): name, version, sha256, rel_path, created_at |
-| Provenance | each take and `llm_run` records `skill_use(name, scope, version, sha256, mode)` |
-| Rename | new name = same history (history folder moves with the folder); old name recorded in a `renamed_from` row |
-| Delete | moves folder to OS trash (`shell.trashItem` via host); history rows kept so old takes still resolve name@version |
-| External edits | file watcher; content sha differs from latest version → auto-create a version on next read |
+| Store | App scope only: `<userData>/skills/<name>/`. No project scope in V1 |
+| User's Claude Code folders | Kine never writes to `~/.claude/skills` or a project's `.claude/skills`; Import copies from them (§4) |
+| Built-in skills | Read-only, from `apps/desktop/resources/skills/` (none ship until the owner supplies them, Q22); Duplicate copies one into the store |
+| Versions | None in V1: Save overwrites `SKILL.md`; no `.history`, no `skill_version` table, no version UI (DL-60) |
+| Delete | Moves the folder to the OS trash (`shell.trashItem` via host) after the renderer's confirmation |
+| Provenance | Each `llm_run` records the skills it was given in `skills_json`: `[{name, sha256}]` in order (08 §10) |
 
-## 4. Skill manager (Settings → Skills)
+## 3. Settings
 
-| Feature | Notes |
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `skills.disabled` | `string[]` | `[]` | Disabled skill names. A disabled skill disappears from every picker and is dropped from saved selections at run time (SK3) |
+| `skills.added` | `Record<name, ISO time>` | `{}` | When each skill was created, duplicated or imported. Orders the list; a name with no entry sorts by folder mtime |
+| `skills.selection.studio.refinePrompt` | `string[]` | `[]` | Home's Refine picker (§5) |
+
+## 4. Skill manager (Skills page, DL-61)
+
+| Feature | Rule |
 |---|---|
-| List / search / filter | by `applies-to`, scope, name |
-| Create / edit / duplicate / rename / delete | Markdown editor (CodeMirror) + live preview; frontmatter as form |
-| History | version list, diff, restore (restore = new version) |
-| Import | folder or `.zip`: zip-slip check (reject entries resolving outside target), ≤ 5 MB uncompressed, ≤ 50 files, no symlinks, text files only in `SKILL.md`/`references/`; validate before copy |
-| Export | one skill (zip) or all (zip) |
-| Defaults | set default skills per step / per model / per project |
+| List | Newest first (`skills.added`), no reordering (Q28); filter All / Built-in / Yours; enable switch per row (applies at once) |
+| View / edit | Editor panel: Name, Description, Instructions (body). Explicit Save skill; Cancel discards. Built-ins open read-only with Duplicate |
+| Create | New skill opens the same form empty; Save writes a valid `SKILL.md` (frontmatter `name`, `description`, then the body) |
+| Rename | Changing Name on save moves the folder; selections that named the old name are updated |
+| Delete | Confirmation dialog, then OS trash |
+| Import | One skill folder at a time, picked with the host folder picker (`dialog.openDirectory`), for example a folder from `~/.claude/skills/`. No bulk import, no `.zip`. Checks before copy: `SKILL.md` present at the top with valid frontmatter (§1); ≤ 5 MB and ≤ 50 files; no symlinks; no entry resolving outside the folder; name not taken. On any refusal nothing is written |
+| Export | Not in V1 |
 
-Validation errors (shown inline, block save):
+Validation errors (shown inline, block save or import):
 
 | Code | Message |
 |---|---|
 | `name_format` | Name must be lowercase letters, digits and single hyphens, 1–64 chars |
-| `name_dir_mismatch` | Name must match the folder name |
-| `name_reserved` | Name can't contain "anthropic" or "claude" |
-| `name_taken` | A skill with this name exists in this scope |
+| `name_taken` | A skill with this name already exists |
 | `description_length` | Description must be 1–1024 characters |
 | `xml_tags` | Name and description can't contain XML tags |
-| `applies_to_invalid` | applies-to must list script, scenes, shots, image or video |
 | `frontmatter_yaml` | Frontmatter is not valid YAML |
-| Warning `body_long` | Body is over ~5,000 tokens; prompts may get slow |
+| `skill_md_missing` | The folder has no SKILL.md |
+| `import_too_large` | The folder is over 5 MB or 50 files |
+| `import_unsafe` | The folder contains a link or a path outside it |
+| Warning `body_long` | Instructions are over ~5,000 tokens; runs may get slow |
 
 ## 5. Using skills
 
-### Resolution order (defaults)
+### Pickers (Q21)
 
-Selected skills for a call = explicit picker selection if the user changed it, else union in this order (deduped by name, first wins):
-1. project default for this step/model
-2. app default for this model (image/video forms)
-3. app default for this step (LLM steps)
+Every step that calls Claude Code has a skill picker beside the button that starts it. The picker is a dropdown composed from drawn controls (DL-68): a `k-sel` trigger labelled for its step with the count ("Scenes skill · 2", "Skills · 0"), opening a `k-menu` with one `k-menu__item` per **enabled** skill, newest first, checked items `k-menu__item--on` with the check icon. Choosing an item toggles it; the selection saves at once.
 
-Order matters: skills are applied in list order (user can reorder).
+| Surface | Step | Picker label | Selection stored at |
+|---|---|---|---|
+| Script node, by Approve (approval starts scene generation) | `script.extract` (+ its chunk step) | Scenes skill | project `kv` `skills.selection:<scriptNodeId>:script.extract` |
+| Scene panel, by Generate videos (Claude writes the shot prompts) | `scene.splitShots` | Shots skill | project `kv` `skills.selection:<sceneId>:scene.splitShots` |
+| Scene panel, Edit with Claude | `scene.edit` | Skills | project `kv` `skills.selection:<sceneId>:scene.edit` |
+| Generate sheet panel (image form), Skills row | `sheet.writePrompt` | Skills | project `kv` `skills.selection:<subjectId>:sheet.writePrompt` (per subject; one Elements node holds every subject, DL-70) |
+| Home composer, by Refine with Claude (image and video) | `studio.refinePrompt` | Skills | app setting `skills.selection.studio.refinePrompt` |
 
-### LLM steps
+A step added later that calls Claude Code gets the same picker. The script node shows only the count of selected skills ("2 skills"), never their names. No selection → the step runs exactly as before skills existed.
 
-Selected skills (bodies, in order, each headed `## Skill: <name> (v<n>)`) are appended to the step's system prompt file. Mode recorded as `system`.
+Selection is a list of names. At run time the engine resolves it: names that no longer exist or are disabled are dropped; the rest are passed in list order (newest first, Q28) as `LlmRequest.skills` (08 §2).
 
-### Image / video forms
+### Rewrite (Q29)
 
-| Mode | Behaviour | Allowed when |
-|---|---|---|
-| Rewrite with Claude (default) | `prompt.rewriteWithSkills` rewrites the formatted prompt within `promptMaxChars`; user sees and can edit the result before submit; `request_json` keeps both prompts (DL-14) | CLI `signed_in` |
-| Append raw | skill bodies appended after the formatted prompt, separated by a blank line | `formatted + skills ≤ promptMaxChars` of the model's manifest; else option disabled with the char count shown |
+Rewrite turns the user's raw input (an idea, a rough prompt, a rough script) into a specialized prompt or script that covers every side of the shot or frame, so the generating model has less room to err. In V1 it is `studio.refinePrompt` (Home "Refine with Claude"), which takes the picker's skills. A script-writing rewrite waits for a step that writes scripts (PLAN Open items).
 
-Without the CLI, only Append raw is available; Rewrite is disabled with "Set up Claude Code".
+### How Claude Code receives them (claude-cli backend)
 
-## 6. Starter skills
+**Spike S6-T23 result (2026-12-02, CLI 2.1.333, `docs/spikes/S6-skills.md`):** skills passed with `--add-dir <tmp>/run-<runId>` do **not** load under `--safe-mode` (VERIFIED FAIL, with the same layout they load without it). So the **fallback is in force**: for a run with skills the backend appends each selected skill body, headed `## Skill: <name>`, in the picker's order, to the `--append-system-prompt-file` text. It adds no `--add-dir`, no temp skills folder and no `Skill` tool; `--safe-mode` stays on, so the user's own `~/.claude` skills are not loaded. The store, pickers and `LlmRequest.skills` are unchanged.
 
-Shipped in `resources/skills/`, copied to app scope on first run as version 1. Never overwritten; when an app update ships a newer starter, Skill manager shows "Update available" with a diff and an Apply button (creates a new version).
+Also recorded, for the opt-in `claude.inheritUserConfig = on` case (no `--safe-mode`): with `--add-dir` and `Skill` in `--tools`, two skills named in the appended system prompt were both used without `/name`; with `--tools ""` neither was used (VERIFIED, 1 run each). V1 does not use this route.
 
-| Name | applies-to |
-|---|---|
-| `screenwriter` | script |
-| `storyboard-artist` | scenes,shots |
-| `cinematographer` | shots,image,video |
-| `ad-copywriter` | script |
-| `character-sheet-rules` | image |
+Skills never carry or move provider keys; a run's skills are text files only.
 
 ## Open items
 
 | # | Item |
 |---|---|
-| SK-1 | Whether `references/` files of a skill should also be appended for LLM steps (size risk). V1: SKILL.md body only. |
+| SK-1 | Whether a script-writing step (rewrite of a rough script, Q29) is built; parked in PLAN Open items. |
 | SK-2 | Token counting for the 5,000-token warning: approximate (chars/4) in V1. |
+| Q22 | Built-in skills: none ship until the owner supplies names and text. |

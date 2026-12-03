@@ -1,0 +1,185 @@
+// Shots node on the root canvas (W22, S2-T04b): the strip of the scene's video cards in shot order.
+import { renderToStaticMarkup } from 'react-dom/server';
+import { ReactFlowProvider, type Node, type NodeProps } from '@xyflow/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ProjectSnapshotProjectSchema } from '@kine/schema';
+import type { KineClient } from '@kine/schema/client';
+import { GenerationCard } from '../cards/GenerationCard';
+import { ShotsNodeView } from '../canvas/design/ShotsNodeView';
+import { kineStore } from '../store';
+import { connectProjectStream, parseSnapshot, seedFromSnapshot } from '../store/project-stream';
+import ShotsNode, { formatDuration, selectShotsSummary, shotsCardKey } from './ShotsNode';
+
+const query = vi.hoisted(() => vi.fn());
+vi.mock('../kine', () => ({ getKine: () => ({ query, command: vi.fn(), subscribe: vi.fn() }) }));
+
+const NODE = 'shots-1';
+const base = () => ({
+  nodes: { [NODE]: { id: NODE, type: 'shots', canvas: 'root', ref_id: 'sc1' } },
+  scenes: { sc0: { id: 'sc0', order_key: 'a', slugline: 'EXT. DOCK' }, sc1: { id: 'sc1', order_key: 'b', slugline: 'INT. ROOM' } },
+  shots: {
+    h1: { id: 'h1', scene_id: 'sc1', order_key: 'b', folder_name: 'SH02', prompt_override: 'second', duration_sec: 10, chain_prev: true, approved_at: 5 },
+    h0: { id: 'h0', scene_id: 'sc1', order_key: 'a', folder_name: 'SH01', prompt_override: 'first', duration_sec: 82, chain_prev: false, approved_at: null },
+    hx: { id: 'hx', scene_id: 'sc0', order_key: 'a', folder_name: 'SH01', prompt_override: 'other', duration_sec: 4 },
+  },
+  cards: {
+    c1: { id: 'c1', kind: 'shot_video', shot_id: 'h1', node_id: 'legacy-n1', current_take_id: null, take_count: 0 },
+    c0: { id: 'c0', kind: 'shot_video', shot_id: 'h0', node_id: NODE, current_take_id: null, take_count: 0 },
+    cx: { id: 'cx', kind: 'shot_video', shot_id: 'hx', node_id: 'legacy-nx', current_take_id: null, take_count: 0 },
+    sheet: { id: 'sheet', kind: 'sheet', shot_id: null },
+  },
+});
+
+describe('Shots node strip (W22)', () => {
+  beforeEach(() => kineStore.setState((s) => ({ entities: { ...s.entities, ...base(), shotsCards: {} } })));
+
+  it('lists the scene\'s shot cards in shot order_key order, wherever the card sits', () => {
+    expect(shotsCardKey(kineStore.getState(), NODE)).toBe('c0,c1');
+  });
+
+  it('starts from the snapshot shotsCards list and adds live cards it does not hold', () => {
+    kineStore.setState((s) => ({ entities: { ...s.entities, shotsCards: { [NODE]: ['c1'] } } }));
+    expect(shotsCardKey(kineStore.getState(), NODE)).toBe('c0,c1');
+    // Before the card rows load, the snapshot order stands.
+    kineStore.setState((s) => ({ entities: { ...s.entities, cards: {}, shots: {}, shotsCards: { [NODE]: ['c9', 'c8'] } } }));
+    expect(shotsCardKey(kineStore.getState(), NODE)).toBe('c9,c8');
+  });
+
+  it('a Shots node without cards has an empty strip', () => {
+    expect(shotsCardKey(kineStore.getState(), 'no-such-node')).toBe('');
+  });
+
+  it('summarises the header and footer: scene number and name, count, duration, approved count', () => {
+    expect(selectShotsSummary(kineStore.getState(), NODE, 'c0,c1')).toEqual({ title: 'S02 · INT. ROOM', sub: '2 shots · 1:32', summary: '1 of 2 approved', allApproved: false });
+    expect(formatDuration(0)).toBe('0:00');
+  });
+
+  it('renders the cards in order in the horizontally scrolling k-vstrip, a chain glyph before a chained card', () => {
+    const ids = shotsCardKey(kineStore.getState(), NODE).split(',');
+    const html = renderToStaticMarkup(
+      <ShotsNodeView
+        title="S02 · INT. ROOM"
+        sub="2 shots · 1:32"
+        badge={{ tone: 'neutral', icon: null, label: 'Ready' }}
+        cards={[]}
+        items={ids.map((id, i) => ({ key: id, chained: i === 1, card: <GenerationCard cardId={id} shotId={`SH0${i + 1}`} prompt="p" /> }))}
+        summary="1 of 2 approved"
+      />,
+    );
+    expect(html).toMatch(/^<div class="k-node k-node--shots"/);
+    const strip = /<div class="k-vstrip" data-testid="shots-strip">(.*)<\/div><\/div><div class="k-node__foot">/s.exec(html)?.[1] ?? '';
+    expect([...strip.matchAll(/data-card-id="([^"]+)"/g)].map((m) => m[1])).toEqual(['c0', 'c1']);
+    expect(strip).toMatch(/<span class="k-vlink"><svg/);
+    expect(html).toContain('<span class="k-node__sub">1 of 2 approved</span>');
+  });
+
+  it('a preparing node reads "Splitting scene" and "Claude is splitting the scene into shots" (W20)', () => {
+    kineStore.setState((s) => ({ entities: { ...s.entities, nodes: { [NODE]: { ...(s.entities['nodes']![NODE] as object), state: 'preparing' } } } }));
+    expect(selectShotsSummary(kineStore.getState(), NODE, '')).toEqual({
+      title: 'S02 · INT. ROOM',
+      sub: 'Splitting scene',
+      summary: 'Claude is splitting the scene into shots',
+      allApproved: false,
+    });
+    kineStore.setState((s) => ({ entities: { ...s.entities, nodes: { [NODE]: { ...(s.entities['nodes']![NODE] as object), state: 'ready' } } } }));
+    expect(selectShotsSummary(kineStore.getState(), NODE, 'c0').sub).toBe('1 shot · 1:22');
+  });
+
+  it('renders the header only below 40% zoom (C7)', () => {
+    const html = renderToStaticMarkup(<ShotsNodeView title="S02 · INT. ROOM" sub="0 shots · 0:00" badge={{ tone: 'neutral', icon: null, label: 'Ready' }} cards={[]} items={[]} summary="0 of 0 approved" lod />);
+    expect(html).toContain('k-node__title');
+    expect(html).not.toContain('k-vstrip');
+  });
+});
+
+// S2-T04d: the strip reads the shot, card, take and attempt rows that `seedFromSnapshot` fills from `project.snapshot`.
+describe('Shots node on a project-snapshot store (S2-T04d)', () => {
+  const PID = '01JZZZZZZZZZZZZZZZZZZZZZZZ';
+  const shot = (id: string, order: string, folder: string, prompt: string, sec: number) => ({
+    id, scene_id: 'sc1', order_key: order, folder_name: folder, duration_sec: sec, model_id: null, settings: {}, spec: {},
+    prompt_override: prompt, chain_prev: false, stale_chain_at: null, status: 'draft_spec', approved_at: null,
+  });
+  const card = (id: string, shotId: string, takeId: string | null) => ({
+    id, node_id: NODE, kind: 'shot_video', look_id: null, shot_id: shotId, selected_take_id: null, current_take_id: takeId, take_count: takeId === null ? 0 : 1,
+  });
+  const snapshot = (lastSeq: number) => ({
+    project: {
+      id: PID, name: 'P', slug: 'p', schema_version: 1, script_locked_version_id: null, brief: null, paused_reason: null, created_at: 1, updated_at: 1,
+      settings: ProjectSnapshotProjectSchema.shape.settings.parse({}), style: ProjectSnapshotProjectSchema.shape.style.parse({}),
+    },
+    lastSeq,
+    nodes: [{ id: NODE, type: 'shots', canvas: 'root', ref_id: 'sc1', idem_key: 'shots:sc1', state: 'ready', state_reason: null, approval: 'none', x: 0, y: 0, created_at: 1, updated_at: 1 }],
+    scenes: [{ id: 'sc1', order_key: 'a', folder_name: 'S01', slugline: 'INT. ROOM', summary: null, location_subject_id: null, est_duration_sec: null, style_override: null, approved_at: null, shots_node_id: NODE, autopilot: null }],
+    subjects: [], looks: [], identities: [],
+    shots: [shot('h0', 'a', 'SH01', 'first prompt', 10), shot('h1', 'b', 'SH02', 'second prompt', 5)],
+    cards: [card('c0', 'h0', 't0'), card('c1', 'h1', null)],
+    takes: [{ id: 't0', card_id: 'c0', number: 1, variant_index: 0, kind: 'draft', parent_take_id: null, model_id: null, provider: null, status: 'ready', output_asset_id: null, approved_at: null, created_at: 1, finished_at: 2 }],
+    attempts: [{ id: 'a0', take_id: 't0', number: 1, trigger: 'user', state: 'ready', pause_reason: null, auto_retry_count: 0, next_retry_at: null, created_at: 1, submitted_at: 1, finished_at: 2 }],
+    shotLooks: [], sceneSubjects: [], shotsCards: { [NODE]: ['c0', 'c1'] },
+  });
+  /** Server rendering reads the store's initial state (as canvas.test.tsx does), so it mirrors the live store for one render. */
+  const render = (): string => {
+    const initial = kineStore.getInitialState().entities;
+    const saved = { ...initial };
+    Object.assign(initial, kineStore.getState().entities);
+    try {
+      return renderToStaticMarkup(
+        <ReactFlowProvider>
+          <ShotsNode {...({ id: NODE, data: { id: NODE }, selected: false } as unknown as NodeProps<Node<{ id: string }>>)} />
+        </ReactFlowProvider>,
+      );
+    } finally {
+      for (const k of Object.keys(initial)) delete initial[k];
+      Object.assign(initial, saved);
+    }
+  };
+  const expectStrip = (html: string): void => {
+    expect([...html.matchAll(/data-card-id="([^"]+)"/g)].map((m) => m[1])).toEqual(['c0', 'c1']);
+    expect([...html.matchAll(/<span class="k-vcard__id">([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(['SH01', 'SH02']);
+    expect([...html.matchAll(/<div class="k-vcard__prompt">([^<]+)<\/div>/g)].map((m) => m[1])).toEqual(['first prompt', 'second prompt']);
+    expect(html).toContain('<span class="k-pill k-pill--l">10 s</span>');
+    expect(html).toContain('2 shots · 0:15');
+  };
+  beforeEach(() => {
+    query.mockReset();
+    kineStore.setState({ entities: seedFromSnapshot(parseSnapshot(snapshot(1))) });
+  });
+
+  it('renders each card\'s folder, prompt and duration from the seeded store and sends no query', () => {
+    expectStrip(render());
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('shows the same cards after a stream.reset re-seed', async () => {
+    const resets: (() => void)[] = [];
+    const snaps = [snapshot(1), snapshot(9)];
+    const client = {
+      query: vi.fn(async () => snaps.shift()),
+      command: vi.fn(),
+      subscribe: (_s: string, _a: number | null, _f: unknown, onReset?: () => void) => (onReset && resets.push(onReset), () => undefined),
+    } as unknown as KineClient;
+    const conn = connectProjectStream(client, kineStore, PID);
+    await conn.ready;
+    expectStrip(render());
+    resets[0]!();
+    await vi.waitFor(() => expect(kineStore.getState().streams[`project:${PID}`]).toBe(9));
+    expectStrip(render());
+    expect(query).not.toHaveBeenCalled();
+    conn.dispose();
+  });
+});
+
+describe('ShotsNodeView Retry (C6, W4)', () => {
+  const props = { title: 'S01', sub: 'x', badge: { tone: 'danger' as const, icon: 'alert' as const, label: 'Failed' }, cards: [], summary: '0 of 0 approved' };
+  it('shows Retry in the footer of a failed or interrupted node', () => {
+    const onRetry = vi.fn();
+    for (const frame of ['failed', 'interrupted'] as const) {
+      const html = renderToStaticMarkup(<ShotsNodeView {...props} frame={frame} onRetry={onRetry} />);
+      expect(html).toContain(`k-node--${frame}`);
+      expect(html).toMatch(/k-node__foot[\s\S]*Retry/);
+    }
+  });
+  it('shows no Retry on a ready node', () => {
+    expect(renderToStaticMarkup(<ShotsNodeView {...props} onRetry={vi.fn()} />)).not.toContain('Retry');
+  });
+});

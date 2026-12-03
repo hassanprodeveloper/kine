@@ -1,0 +1,27 @@
+{
+  "source": "docs, UNVERIFIED",
+  "scenario": "429-RateLimitExceeded-retry-after",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "POST",
+    "path": "/contents/generations/tasks"
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "retry-after": "7"
+    },
+    "body": {
+      "error": {
+        "code": "RateLimitExceeded",
+        "message": "Request rate limit exceeded. Request id: 0217000000000000000000000000000000000000abc"
+      },
+      "request_id": "0217000000000000000000000000000000000000abc"
+    }
+  },
+  "expect": {
+    "code": "rate_limited",
+    "providerCode": "RateLimitExceeded",
+    "message": "Request rate limit exceeded."
+  }
+}

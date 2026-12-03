@@ -31,7 +31,7 @@ stateDiagram-v2
 | Device offline | `net.isOnline()=false` **or** every probed target `unreachable` |
 | Provider unreachable | only that provider's target `unreachable` while others reachable |
 | Probe cadence while unreachable | every 5 s for 1 min, then every 15 s |
-| Event | `connectivity.changed` (app stream) with device state + per-target state |
+| Event | `connectivity.changed` (app stream), payload `{ device: 'online' \| 'offline' \| 'recovering', targets: { <host>: 'reachable' \| 'suspect' \| 'unreachable' \| 'recovering' }, paused: number }`. `recovering` = connectivity is back but the 5 s stable window has not ended; the tracker stays paused (`pause_reason='offline'`) and the offline banner stays. `paused` = jobs held by the offline pause. |
 
 A single failed request never switches the app offline (PRD).
 
@@ -41,7 +41,7 @@ A single failed request never switches the app offline (PRD).
 |---|---|---|---|---|
 | Device offline | §1 | all submits, polls, downloads, Claude calls | browsing, review of downloaded takes, editing prompts/sheets, skills, export of local media | automatic after stable 5 s |
 | Provider unreachable | §1 per target | that provider's submits/polls/downloads | everything else | automatic |
-| Provider paused | `quota_exhausted`, `auth_invalid`, `permission_denied`, BytePlus `SetLimitExceeded` | that provider's new submits (`pause_reason='provider_paused'`) | polls + downloads of jobs already running (they may still finish) | user presses **Resume** → key re-tested → continue with next waiting card |
+| Provider paused | `quota_exhausted`, `auth_invalid`, BytePlus `SetLimitExceeded` (`permission_denied` fails that attempt and pauses nothing, see the taxonomy below; DL-64) | that provider's new submits (`pause_reason='provider_paused'`) | polls + downloads of jobs already running (they may still finish) | user presses **Resume** → key re-tested → continue with next waiting card |
 | CLI | `llm_signed_out`, `llm_limit` | LLM steps (nodes `paused`) | generation of already-written prompts | user signs in → Recheck; limit: auto at parsed reset time, or Resume |
 | Disk | free space < 2 GB, or < 2 × expected size of next download | downloads + submits (`pause_reason='disk_full'`) | running provider jobs (picked up later) | after space freed (re-check every 30 s) or Resume; cleanup tool opens |
 
@@ -63,7 +63,7 @@ A Claude run interrupted by connection loss, quit or crash → node `interrupted
 | Device offline | "You're offline. Generations will resume when you're back online. · N paused" | — |
 | One provider unreachable | "Kling is unreachable. Its N jobs are paused." | — |
 | Reconnecting | "Back online, syncing N jobs" → disappears when sync done | — |
-| Provider paused (quota/key) | "BytePlus: out of credits. N cards waiting. [Open key settings] [Resume]" | OS notification once per pause |
+| Provider paused (quota/key) | "<Provider> is paused: <reason>. <n> jobs are waiting." with **Resume** only, e.g. "Kling is paused: out of credits. 3 jobs are waiting." (`providers-list.html`; DL-62). Resume re-tests the key and releases the jobs the user already submitted. A rejected key reads the same way with its provider-named reason. Resume is the only action | OS notification once per pause |
 | CLI signed out / limit | "Claude Code: signed out — LLM steps paused. [Fix]" / "Claude limit reached · resets 15:45" | once |
 | Disk low | "Disk almost full — downloads paused. [Open cleanup]" | once |
 | Drafts ready | — | "Scene 12: 8 drafts ready for review" (batch, PRD) |
@@ -83,7 +83,7 @@ No error popups for network loss. Home screen shows each project's `paused_reaso
 | `auth_invalid` | auth | no | 0 | provider | `paused` | "Key invalid or revoked" | fix key → Resume |
 | `permission_denied` | auth | no | 0 | provider (model) | `failed` | "No access to this model/service" | enable in console / switch model |
 | `model_not_enabled` | config | no | 0 | model | `failed` | "Model not activated on your account" | activate / switch model |
-| `model_unavailable` | config | no | 0 | model | `failed`; cards flagged | "Model retired by provider" | pick replacement |
+| `model_unavailable` | config | no | 0 | model | `failed`; cards flagged | "Model retired by provider"; before submit also "<model> is not available. Choose another model." / "No video model is available. Add a video provider in Providers." (DL-93) | pick replacement (video card "Choose model" / "Open Providers") |
 | `content_rejected` | content | **never** | 0 | — | `failed` | provider reason | accept/edit Claude rewrite → Retry |
 | `real_person_detected` | content | never | 0 | — | `failed` | "Provider detected a real person in a reference" | register look as asset ([05](05-provider-layer.md#8-identity-registration)) / switch provider |
 | `invalid_request` | user | no | 0 | — | `failed` | provider message | edit → Submit with changes |
@@ -93,7 +93,7 @@ No error popups for network loss. Home screen shows each project's `paused_reaso
 | `result_expired` | lost | no | 0 | — | `lost` | "Result link expired" | Regenerate |
 | `download_failed` | transient | yes | 5 | — | `downloading` | "Download failed — retrying" | Retry |
 | `disk_full` | resource | resumes | ∞ | app (downloads+submits) | `paused` (`disk_full`) | "Disk full" | free space / cleanup |
-| `llm_not_installed` | llm | no | 0 | LLM | node `failed` | "Claude Code not found" | install → Recheck |
+| `llm_not_installed` | llm | no | 0 | LLM | node `paused` (08 §1 rule: nodes using an unavailable backend pause; Q-1-98) | "Claude Code not found" | install → Recheck |
 | `llm_signed_out` | llm | no | 0 | LLM | node `paused` | "Claude Code signed out" | sign in → Recheck |
 | `llm_limit` | llm | at reset time | — | LLM | node `paused` | "Claude usage limit · resets <time>" | wait / Resume |
 | `llm_invalid_output` | llm | 1 retry (PRD) | 1 | — | node `failed` | "Claude returned invalid output" | Retry |
@@ -106,6 +106,8 @@ No error popups for network loss. Home screen shows each project's `paused_reaso
 | `preflight_failed` | domain | no | 0 | — | `failed` (no cost) | list of issues | fix → Retry |
 | `dependency_blocked` | domain | when dependency clears | — | — | `waiting` (`blocked_chain`) | "Blocked by SH02 (needs approved final)" | approve previous shot |
 | `internal` | bug | no | 0 | — | `failed` | "Unexpected error" (+ log id) | Retry / report |
+
+**Retry on every failed attempt (C-7, owner 2026-12-01):** quota and auth errors pause the provider; `permission_denied` and every other `failed` row fail the attempt. Each surface that shows a failed attempt or node offers Retry, which resubmits the same request (`attempt.retry {asIs:true}`, `studio.retry`, `node.retry`); when it succeeds the pipeline continues from that step.
 
 Submits (DL-29, human decision 2026-11-28): for a **create** call, `provider_error` / `provider_overloaded` / `timeout` after the request was sent, and a 2xx without a task id, are **not** auto-retried: the attempt becomes `unknown` (`submit_unconfirmed`) and is reconciled via the provider list or confirmed by the user. A definitive 4xx is a rejection (no task, not billed). Polls and downloads keep the auto-retry counts above. `llm_timeout`, `llm_credit`, `llm_incompatible` added 2026-11-28 to match 08 §Errors (they were listed in 08 but missing here).
 
@@ -182,7 +184,7 @@ Gemini legacy `generateContent` may still return gRPC-style `RESOURCE_EXHAUSTED`
 | Content rejection | If CLI ready: Claude step `content.rewrite` proposes a rewritten prompt shown as a diff; user accepts/edits then retries. Never auto-submitted. |
 | Model retired | Detected by `model_unavailable`/`model_not_enabled` errors or by `GET /v1/models` `shutdown_date` (OpenAI, https://developers.openai.com/api/reference/resources/models/methods/list) on key test / daily. Affected cards flagged; "Replace model" opens form prefilled with the manifest's `successor` (if any) and re-validates refs. |
 | Unknown | Card shows "Needs check"; overlay lists candidates ([07](07-generation-tracker.md#unknown-submits)). |
-| Resume points | Project **Resume** and per-scene **Resume** start from the first unfinished card in script order; autopilot resumes at its stage. |
+| Resume points | Project **Resume** and per-scene **Resume** start from the first unfinished card in script order. |
 
 ## Open items
 

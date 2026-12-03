@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import type { OptionSpec } from '@kine/schema';
+import { groupByProvider, modelMenu, reconcileOptions, matchesFilter, modelForType, refsCounter, kindFull, setTag, tagChoices } from './logic';
+import type { GenItem, StudioModel, StudioRef } from './types';
+
+const m = (id: string, provider: string, type: 'image' | 'video', first = false, last = false): StudioModel => ({
+  id, name: id, provider, type, sub: '', frames: { first, last }, limits: { image: 9, video: 3 }, options: [],
+});
+const MODELS = [m('sd', 'BytePlus', 'video', true, true), m('sr', 'BytePlus', 'image'), m('kl', 'Kling', 'video', true, true), m('hl', 'MiniMax', 'video', true)];
+
+describe('home studio logic', () => {
+  it('groups only the selected type by provider', () => {
+    expect(groupByProvider(MODELS, 'video').map((g) => [g.provider, g.models.map((x) => x.id)])).toEqual([
+      ['BytePlus', ['sd']], ['Kling', ['kl']], ['MiniMax', ['hl']],
+    ]);
+  });
+
+  it('H1 keeps a matching selection, else picks the first model of the type, else none', () => {
+    expect(modelForType(MODELS, 'kl', 'video')).toBe('kl');
+    expect(modelForType(MODELS, 'kl', 'image')).toBe('sr');
+    expect(modelForType(MODELS.filter((x) => x.type === 'video'), 'kl', 'image')).toBeNull();
+  });
+
+  it('H5 offers frame tags only when supported', () => {
+    expect(tagChoices(MODELS[0])).toEqual(['first', 'last', 'ref']);
+    expect(tagChoices(MODELS[3])).toEqual(['first', 'ref']);
+    expect(tagChoices(MODELS[1])).toEqual(['ref']);
+  });
+
+  it('H5 moves a frame tag that is chosen again', () => {
+    const refs: StudioRef[] = [{ id: 'a', kind: 'image', tag: 'first' }, { id: 'b', kind: 'image', tag: 'ref' }];
+    expect(setTag(refs, 'b', 'first').map((r) => r.tag)).toEqual(['ref', 'first']);
+  });
+
+  it('counts references against the model limits', () => {
+    const refs: StudioRef[] = [{ id: 'a', kind: 'image', tag: 'ref' }, { id: 'b', kind: 'video', tag: 'ref' }];
+    expect(refsCounter(refs, MODELS[0])).toBe('1 of 9 images · 1 of 3 videos');
+  });
+
+  it('H12 combines the type filter with Favorites', () => {
+    const g = (type: 'image' | 'video', favorite: boolean): GenItem => ({ id: '', state: 'ready', type, prompt: '', meta: '', time: '', favorite });
+    expect(matchesFilter(g('image', false), { type: 'image', favorites: true })).toBe(false);
+    expect(matchesFilter(g('image', true), { type: 'image', favorites: true })).toBe(true);
+    expect(matchesFilter(g('video', true), { type: 'image', favorites: false })).toBe(false);
+    expect(matchesFilter(g('video', false), { type: 'all', favorites: false })).toBe(true);
+  });
+
+  it('H3 menu: grouped by provider, selected checked, Manage providers last', () => {
+    const menu = modelMenu(MODELS, 'video', 'kl');
+    expect(menu.groups.map((g) => g.provider)).toEqual(['BytePlus', 'Kling', 'MiniMax']);
+    expect(menu.groups.flatMap((g) => g.models).filter((x) => x.checked).map((x) => x.model.id)).toEqual(['kl']);
+    expect(menu.last).toBe('manage-providers');
+  });
+
+  it('H1 no model of the type gives null ("No model")', () => {
+    expect(modelForType([], null, 'video')).toBeNull();
+  });
+
+  it('H2 falls back to the default and reports the changed option', () => {
+    const specs: OptionSpec[] = [
+      { key: 'duration', type: 'int', label: 'Duration', default: 5, min: 4, max: 15 },
+      { key: 'resolution', type: 'enum', label: 'Resolution', default: '720p', options: [{ value: '720p', label: '720p' }, { value: '1080p', label: '1080p' }] },
+      { key: 'audio', type: 'bool', label: 'Audio', default: true },
+    ];
+    const r = reconcileOptions(specs, { duration: 20, resolution: '1080p' });
+    expect(r.values).toEqual({ duration: 5, resolution: '1080p', audio: true });
+    expect(r.changed).toEqual(['Duration']);
+  });
+});
+
+describe('kindFull (H4)', () => {
+  const ref = (id: string, kind: 'image' | 'video' | 'audio'): StudioRef => ({ id, kind, tag: 'ref' });
+  const model = { ...m('x', 'P', 'video'), limits: { image: 2, video: 1 } };
+  it('is full at the model limit and for a kind it lists no limit for', () => {
+    expect(kindFull([ref('a', 'image')], model, 'image')).toBe(false);
+    expect(kindFull([ref('a', 'image'), ref('b', 'image')], model, 'image')).toBe(true);
+    expect(kindFull([], model, 'audio')).toBe(true);
+    expect(kindFull([], undefined, 'image')).toBe(true);
+  });
+});

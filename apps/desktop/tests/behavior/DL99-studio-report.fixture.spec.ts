@@ -1,0 +1,23 @@
+import { expect, test } from '@playwright/test';
+
+// DL-99 (S20-T11): a ready studio image on Home offers "Report issue"; it opens the report panel and sends
+// take.reportIssue with that take's id (the live-seeded `home-a-history` fixture).
+type Sent = { type: string; payload: unknown }[];
+test.use({ viewport: { width: 1440, height: 1480 } });
+
+test('DL99 report an issue on a ready studio image sends take.reportIssue with that take id', async ({ page }) => {
+  await page.goto('/?fixture=home-a-history&source=live');
+  const card = page.locator('.k-gen[data-state="ready"]').filter({ hasText: 'Harbour at dawn' });
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  await card.getByRole('button', { name: 'Report issue' }).click();
+  const panel = page.getByTestId('report-issue');
+  await expect(panel).toBeVisible();
+  await panel.getByLabel('What is wrong with this take?').fill('Horizon is crooked');
+  await panel.getByRole('button', { name: 'Analyse' }).click();
+  await expect(panel.getByTestId('issue-list').getByRole('textbox', { name: 'Issue description' })).toHaveCount(1);
+  const sent = await page.evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands);
+  const report = sent.find((c) => c.type === 'take.reportIssue');
+  expect(report?.payload).toMatchObject({ takeId: expect.stringMatching(/^[0-9A-Z]{26}$/), note: 'Horizon is crooked' });
+  // the one seeded issue belongs to the g6 take, so the list above proves the reported id is that take's
+  expect(sent.map((c) => c.type)).toContain('take.analyzeIssue');
+});

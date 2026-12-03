@@ -1,0 +1,23 @@
+/* React Flow's own elements on the canvas surface (the surface itself is k-canvas, bundle.css). */
+
+/* k-handle places the port with left/right -6px and margin-top -5px; React Flow's base.css also centres handles with a
+   translate, which would move the port off the node edge. Drop that translate so k-handle alone positions it. */
+.react-flow .react-flow__handle {
+  transform: none;
+}
+
+/* M4 / 13 §10: the edge layer gets its own compositing layer, so a pan moves it instead of repainting every curve
+   (perf spec, 500 nodes: pan p95 ~100 ms -> ~34 ms). */
+.react-flow .react-flow__edges {
+  will-change: transform;
+}
+
+/* C4: the marquee is a dashed brand-mark rectangle (behavior-and-motion.md C4; canvas-and-nodes.md "Selection").
+   The design names no fill, so there is none. */
+.react-flow .react-flow__selection {
+  border: 1px dashed var(--brand-mark);
+  background: transparent;
+}
+
+/* DL-87 (1): the visible node port sits at the vertical middle; bundle.css still has top:22px (A-xx). */
+.k-node .k-handle { top: 50%; }

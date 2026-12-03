@@ -1,0 +1,22 @@
+{
+  "source": "docs, UNVERIFIED",
+  "scenario": "test-key-401",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "GET",
+    "path": "/models",
+    "headers": {
+      "authorization": "Bearer <REDACTED>"
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": {
+        "code": "AuthenticationError",
+        "message": "The API key in the request is missing or invalid. Request id: 02170000abc"
+      },
+      "request_id": "02170000abc"
+    }
+  }
+}

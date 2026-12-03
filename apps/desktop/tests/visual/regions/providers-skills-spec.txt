@@ -1,0 +1,9 @@
+k-dialog.0 532 1241 440 186
+setup-row.0 48 580 460 89
+setup-row.1 532 580 460 70
+setup-row.2 48 715 460 70
+setup-row.3 532 715 460 70
+setup-row.4 48 846 460 88
+setup-row.5 48 1080 460 100
+setup-row.6 532 1080 460 100
+setup-row.7 48 1241 460 100

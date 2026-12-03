@@ -1,0 +1,33 @@
+/* The card itself is k-vcard (bundle.css). This file only places the app's media and controls inside it. */
+
+/* Poster image and hover proxy fill the k-poster well, under the badge and pills (drawn after them in the DOM). */
+.media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* App-only controls (Regenerate, Resubmit / Abandon, the resubmit confirm): no reference draws them. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.warn {
+  color: var(--warning-text);
+}
+
+.error {
+  color: var(--danger-text);
+}
+
+.cardMenu {
+  position: fixed;
+  left: var(--menu-x);
+  top: var(--menu-y);
+  z-index: var(--z-popover);
+}

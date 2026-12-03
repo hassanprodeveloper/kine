@@ -3,7 +3,12 @@ name: ci
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: ['main', 'slice/**', 'task/**']
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -24,14 +29,39 @@ jobs:
           node-version: 24
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
+      - name: Check commit messages (Q-1-13)
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          # PR checkouts are a synthetic merge commit; check the PR head instead.
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # Runs .githooks/commit-msg over every commit in <base>..<head>.
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            echo "no base commit (new branch); skipping commit-message check"; exit 0
+          fi
+          fail=0
+          revs=$(git rev-list "$BASE_SHA..$HEAD_SHA") || { echo "::error::cannot list commits in $BASE_SHA..$HEAD_SHA"; exit 1; }
+          for sha in $revs; do
+            git log -1 --format=%B "$sha" > "$RUNNER_TEMP/msg"
+            if ! bash .githooks/commit-msg "$RUNNER_TEMP/msg"; then echo "  bad commit: $sha"; fail=1; fi
+          done
+          exit $fail
       - run: pnpm verify
 
   build:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, windows-latest]
+        include:
+          - os: macos-15
+            platform: darwin-arm64
+          - os: windows-latest
+            platform: win32-x64
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -40,4 +70,22 @@ jobs:
           node-version: 24
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
+      # Provision ffmpeg first so the e2e media and poster assertions run instead of skipping (1.42, D3).
+      - name: Provision ffmpeg
+        if: ${{ hashFiles('tooling/ffmpeg/provision.sh') != '' }}
+        run: |
+          # provision.sh reads KINE_FFMPEG_DIR as the *source* bundle: keep it unset here (mac builds
+          # from source, win downloads the pinned zip).
+          unset KINE_FFMPEG_DIR
+          bash tooling/ffmpeg/provision.sh ${{ matrix.platform }}
       - run: pnpm turbo run build e2e
+        env:
+          KINE_TEST_MODE: '1'
+          KINE_FFMPEG_DIR: ${{ github.workspace }}/apps/desktop/resources/ffmpeg/${{ matrix.platform }}
+      - name: ffmpeg integration tests
+        if: ${{ hashFiles('tooling/ffmpeg/provision.sh') != '' }}
+        env:
+          KINE_FFMPEG_DIR: ${{ github.workspace }}/apps/desktop/resources/ffmpeg/${{ matrix.platform }}
+        # Only the media tests run here (Q-1-117): the rest of the core suite uses POSIX fakes and is not
+        # meant for Windows (parked as PL-28).
+        run: pnpm --filter @kine/core exec vitest run test/media.integration.test.ts src/media

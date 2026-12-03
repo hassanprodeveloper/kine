@@ -2,16 +2,18 @@
 
 Human-facing overview. The rules agents follow live in [`AGENTS.md`](../../AGENTS.md) and the `kine-*` skills in `.claude/skills/`; this page explains how the pieces fit.
 
+> **Redesign (since 2026-12-01, DL-65):** the redesign runs from [`docs/redesign/RUNBOOK.md`](../redesign/RUNBOOK.md) with the same `kine-*` agents: builders take a chain of task cards, the parent re-runs `scripts/task-gate.sh`, a Sonnet `kine-reviewer` reviews each diff, the Opus `kine-verifier` runs once per slice, and live-seeded screens are recorded, not gated. Why: [`workflow-review-2026-12.md`](workflow-review-2026-12.md). The phases below describe the original Kine slices.
+
 ## Roles
 
 | Role | Model | Defined in | Does | Never |
 |---|---|---|---|---|
-| **Parent** (orchestrator) | Opus 5.5 (main session, `.claude/settings.json` `model: opus`) | `AGENTS.md`, `kine-plan-all`, `kine-build-slice`, `kine-verify-slice` | Runs the phases, dispatches planners, answers builder questions from the sources, asks the human only what the sources cannot answer, relays answers, dispatches builders/reviewers/verifier, merges verified slices | Write feature code itself |
-| **Planner** | Opus 5.5 | `.claude/agents/kine-planner.md` + `kine-slice-plan` | Writes one unit's grounded plan, in parallel with other planners; returns open questions | Guess, commit, edit other files |
-| **Builder** | Sonnet 5.5 | `.claude/agents/kine-builder.md` + `kine-task` skill | One task: pre-flight questions → TDD → gates → one commit → report | Guess a fact, browse the web, spawn agents, edit the spec |
-| **Reviewer** | Sonnet 5.5 | `.claude/agents/kine-reviewer.md` | Per-task check: spec compliance + quality on the task diff | Edit code |
-| **Verifier** | Opus 5.5 | `.claude/agents/kine-verifier.md` + `kine-verify-slice` | Slice gate: runs everything, checks every acceptance criterion and drift, writes the report | Edit code |
-| **Researcher** | Sonnet 5.5 | `.claude/agents/kine-researcher.md` + `kine-external-facts` | Fetches official docs for a missing external fact, returns it with URLs | Decide anything |
+| **Parent** (orchestrator) | Opus (main session, `.claude/settings.json` `model: opus`) | `AGENTS.md`, `kine-plan-all`, `kine-build-slice`, `kine-verify-slice` | Runs the phases, dispatches planners, answers builder questions from the sources, asks the human only what the sources cannot answer, relays answers, dispatches builders/reviewers/verifier, merges verified slices | Write feature code itself |
+| **Planner** | Opus | `.claude/agents/kine-planner.md` + `kine-slice-plan` | Writes one unit's grounded plan, in parallel with other planners; returns open questions | Guess, commit, edit other files |
+| **Builder** | Sonnet | `.claude/agents/kine-builder.md` + `kine-task` skill | One task: pre-flight questions → TDD → gates → one commit → report | Guess a fact, browse the web, spawn agents, edit the spec |
+| **Reviewer** | Sonnet | `.claude/agents/kine-reviewer.md` | Per-task check: spec compliance + quality on the task diff | Edit code |
+| **Verifier** | Opus | `.claude/agents/kine-verifier.md` + `kine-verify-slice` | Slice gate: runs everything, checks every acceptance criterion and drift, writes the report | Edit code |
+| **Researcher** | Sonnet | `.claude/agents/kine-researcher.md` + `kine-external-facts` | Fetches official docs for a missing external fact, returns it with URLs | Decide anything |
 
 ## Phases
 
@@ -19,7 +21,7 @@ Human-facing overview. The rules agents follow live in [`AGENTS.md`](../../AGENT
 flowchart LR
   P0["Phase 0<br/>Foundation (1.01–1.05) ∥ Spikes S1–S3"] --> P1["Phase 1<br/>kine-planner per unit, in parallel<br/>one batched round of human questions"]
   P1 --> P2["Phase 2<br/>1 → 2 → 3 → B.00 → Group B (4∥5∥6∥7∥8) → 9"]
-  P2 --> P3["Phase 3<br/>Studio (unit H): Home prompt box + history"]
+  P2 --> P3["Phase 3<br/>Studio (unit H): Home prompt box + history<br/>(now planned in docs/redesign/PLAN.final.md)"]
 ```
 
 Builders always work in a **temporary worktree**: created just before dispatch, deleted the moment its commit is merged into the unit branch.

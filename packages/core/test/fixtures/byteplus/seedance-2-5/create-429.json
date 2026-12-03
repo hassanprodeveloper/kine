@@ -1,0 +1,8 @@
+{
+  "source": "production-observed 2026-11-28",
+  "scenario": "create-429",
+  "recordedAt": "2026-11-28",
+  "note": "429 without a code is RateLimitReached (Q-1-52); headers synthetic",
+  "response": { "status": 429, "headers": { "retry-after": "7" }, "body": {} },
+  "expect": { "code": "rate_limited" }
+}

@@ -5,7 +5,22 @@ description: Builder procedure for one Kine plan task — pre-flight questions, 
 
 # Kine task (builder)
 
-You own one task. Done = its acceptance met, gates green, one commit, report written.
+You own one task (redesign: one card per session, DL-66). Done = its acceptance met, gate green, one commit, report written.
+
+## Redesign cards (DL-65) — when the parent gives you `docs/redesign/tasks/<ID>.md`
+
+These rules replace §1–§3 below for redesign work; §4 and §5 still apply.
+- **Read only:** the card, `docs/redesign/CONVENTIONS.md`, the slice notes `tasks/S<n>.md` the first time, and the files and reference HTML the card cites. Grep `UNSPECIFIED.md` for the U/Q/A IDs the card names; do not read it whole. Do not read `PLAN.final.md`, verification reports or `docs/archive/`.
+- **No pre-flight stop** for something the design does not show: build the nearest reference pattern and add an `A-xx` row (CONVENTIONS). Return `NEEDS_CONTEXT` only for a missing external fact, a data or IPC change beyond the card, or a card that contradicts itself.
+- **Gate:** `bash scripts/task-gate.sh <ID> [--static …] [--live …]` replaces the separate gate commands. Paste its summary lines into the report. On a failure, read only the failing part of the log it names.
+- **Context budget (DL-66).** Every turn re-sends everything you have read, so each file you print is paid for again on every later turn. Work like a surgeon:
+  - Find before you read: `grep -n` for the symbol, then read only that range (`Read` with `offset`/`limit`, or `sed -n a,bp`), about 80 lines at a time. Print a whole file only when it is under 150 lines.
+  - Read each range once. Keep the line numbers you need in your notes instead of re-reading.
+  - Stay inside your worktree. Never read another session's scratchpad or `out/` files except your own gate logs.
+  - Pipe long command output to a file and `tail`/`grep` it. The gate already prints a short summary.
+  - Batch independent reads and searches into one turn.
+  - Aim for under 40 turns per task. If you pass 60, stop and report BLOCKED with what is in the way.
+- Report per task in at most 100 words: commit, gate summary, `A-xx` rows added, "not covered" items.
 
 ## 1. Pre-flight (before any code)
 
@@ -27,11 +42,11 @@ You own one task. Done = its acceptance met, gates green, one commit, report wri
 
 ## 3. Gates (all green before committing)
 
-Run the brief's **Test** commands, then `pnpm verify` (until it exists: the lint/typecheck/test/build commands the brief lists) and `bash scripts/guard.sh`. Copy each command and its final output lines into the report. Use superpowers `verification-before-completion`: a claim without command output is not done.
+Run the brief's **Test** commands, then `pnpm verify` and `bash scripts/guard.sh`. Copy each command and its final output lines into the report. Use superpowers `verification-before-completion`: a claim without command output is not done.
 
 ## 4. Commit
 
-One commit on your task branch, message exactly the brief's **Commit** line (Conventional Commits; no AI attribution, the `commit-msg` hook rejects it). Stage only the files you changed.
+One commit on your task branch, message exactly the brief's **Commit** line (the `commit-msg` hook enforces the format). Stage only the files you changed.
 
 ## 5. Report
 

@@ -1,0 +1,7 @@
+{
+  "issues": [
+    { "category": "anatomy_artifact", "severity": "high", "description": "The right hand has six fingers in the last frames.", "fixInstruction": "Keep the hand simple and show five fingers.", "likelyCause": "model_limit" },
+    { "category": "outfit_or_prop_drift", "severity": "medium", "description": "The coat turns from black to brown.", "fixInstruction": "Say the coat stays black in every frame.", "likelyCause": "prompt" }
+  ],
+  "summary": "Two problems: a hand artifact and a coat colour change."
+}

@@ -1,0 +1,5 @@
+{
+  "source": "docs, UNVERIFIED (Result.Status envelope: ark-mcp, Q-S-5; status names production-observed 2026-11-28)",
+  "status": 200,
+  "body": { "Result": { "Id": "asset-fixture-0001", "Status": "Failed" } }
+}

@@ -1,0 +1,15 @@
+{
+  "source": "production-observed 2026-11-28",
+  "scenario": "get-failed-output-sensitive",
+  "recordedAt": "2026-11-28",
+  "note": "error code production-observed (async, at poll time); message synthetic",
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "cgt-20261128-placeholder-1",
+      "status": "failed",
+      "error": { "code": "OutputVideoSensitiveContentDetected", "message": "The output video may contain sensitive content." }
+    }
+  },
+  "expect": { "state": "failed", "code": "content_rejected" }
+}

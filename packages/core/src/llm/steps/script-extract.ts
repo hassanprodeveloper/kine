@@ -1,0 +1,133 @@
+// `script.extract` (08 §7): approved script text -> scenes + subjects. Tools none, max turns 3, effort high,
+// timeout 300 s (P10-h). Context is the script text only: no film.md yet (08 §9). Backend-agnostic: no CLI flags here.
+import {
+  FilmBriefSchema,
+  ScriptExtractInputSchema,
+  ScriptExtractOutputSchema,
+  sceneMissing,
+  subjectMissing,
+  type ScriptExtractInput,
+  type ScriptExtractOutput,
+} from '@kine/schema';
+import { readFileSync } from 'node:fs';
+import { ulid } from 'ulid';
+import { buildFilmMarkdown, orderedScenes, writeFilmContext } from '../../context/film';
+import { extractSubjects, persistSubjects } from '../../domain/extract-subjects';
+import { orderKeysBetween } from '../../domain/order-key';
+import { cutSceneTexts } from '../../domain/scene-text';
+import { approvedScriptVersionId } from '../../domain/script-version';
+import type { SqliteDb } from '../../db/sqlite';
+import type { OpenProject } from '../../project/service';
+import { resolveInside } from '../../storage/paths';
+import { slugify } from '../../storage/slug';
+import type { RunStepCtx, StepRunResult, StepRunner } from '../runner';
+import { defineStep, TIMEOUT_EXTRACT_MS } from './define';
+import { mergeExtractResults, splitScriptIntoChunks } from './script-extract-chunks';
+
+export const SCRIPT_EXTRACT_STEP_ID = 'script.extract';
+
+const INSTRUCTIONS = `You extract the structure of a screenplay for a film production tool.
+
+Read the script the user sends and return one JSON object that matches the schema:
+- scenes: every scene in script order. "number" counts from 1. Copy the slugline as written. "summary" is one short factual paragraph of what happens. "characters" lists the names of the characters who appear. "location" is the place. "estDurationSec" is your estimate of the screen time in seconds. "dialogue" lists the spoken lines in order with the speaker, the text and the parenthetical.
+- subjects: every character, prop and location that matters, each with the number of the first scene it appears in.
+
+Never invent names, scenes or locations: only those the script states. For each character fill role, ageRange, look, personality and voiceDescription: use what the script states, and when a field is not stated, infer it from the scenes, dialogue, genre and tone, consistent with the rest of the script. List the names of the fields you inferred in "inferred" (an empty list when all are stated). For a location or prop fill look the same way; leave its other fields null. Use null only when nothing in the script supports a value.`;
+
+/** The scene folder slug: the slugline without its INT./EXT. prefix, else the location, else `scene` (10 §3). */
+export function sceneSlug(scene: { slugline: string | null; location: string | null }): string {
+  const fromSlugline = (scene.slugline ?? '').replace(/^\s*(?:INT\.?\s*\/\s*EXT\.?|EXT\.?\s*\/\s*INT\.?|I\s*\/\s*E\.?|INT\.?|EXT\.?)\s*/i, '');
+  const s = slugify(fromSlugline === '' ? (scene.location ?? '') : fromSlugline);
+  return s === 'untitled' ? 'scene' : s;
+}
+
+/** `S{NNN}_{slug}`, number zero-padded to 3 (10 §3), fixed at creation (02 `scene.folder_name`). */
+export const sceneFolderName = (n: number, scene: { slugline: string | null; location: string | null }): string =>
+  `S${String(n).padStart(3, '0')}_${sceneSlug(scene)}`;
+
+export interface PersistedExtraction {
+  sceneIds: string[];
+  /** Computed in code from the null fields (P10-f), per scene in order, and per subject. */
+  sceneMissing: string[][];
+  subjectMissing: string[][];
+}
+
+/** The approved script's markdown, '' when there is no version or its file is missing (scene text then stays NULL). */
+function readScriptText(project: OpenProject, sqlite: SqliteDb, versionId: string | null): string {
+  if (versionId === null) return '';
+  const v = sqlite.prepare('SELECT rel_path FROM script_version WHERE id = ?').get(versionId) as { rel_path: string } | undefined;
+  if (v === undefined) return '';
+  try {
+    return readFileSync(resolveInside(project.root, v.rel_path), 'utf8');
+  } catch (e) {
+    // Only a missing file degrades to NULL scene text; a permission, path or IO error is a real failure.
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return '';
+    throw e;
+  }
+}
+
+/**
+ * Writes the scene rows (in order, fractional keys, fixed folders), the subjects with their sheet nodes, scene links, dialogue lines, and film.md v1 inside the caller's transaction
+ * (nested calls join it). A scene's
+ * null fields stay NULL columns (02: "null = missing"); `missing[]` is derived here, never taken from the model.
+ */
+export function persistExtraction(project: OpenProject, out: ScriptExtractOutput, now: number): PersistedExtraction {
+  const scenes = orderedScenes(out);
+  const keys = orderKeysBetween(null, null, scenes.length);
+  const sceneIds: string[] = [];
+  project.tx((tx) => {
+    const versionId = approvedScriptVersionId(tx.sqlite);
+    const texts = cutSceneTexts(readScriptText(project, tx.sqlite, versionId), scenes.map((s) => s.slugline));
+    const insert = tx.sqlite.prepare('INSERT INTO scene (id, order_key, folder_name, slugline, summary, est_duration_sec, script_version_id, text) VALUES (?,?,?,?,?,?,?,?)');
+    scenes.forEach((s, i) => {
+      const id = ulid(now);
+      const est = s.estDurationSec === null ? null : Math.round(s.estDurationSec);
+      const folder = sceneFolderName(i + 1, s);
+      insert.run(id, keys[i], folder, s.slugline, s.summary, est, versionId, texts[i]);
+      sceneIds.push(id);
+      project.events.emit([
+        {
+          type: 'scene.upserted',
+          entityId: id,
+          data: { order_key: keys[i]!, folder_name: folder, slugline: s.slugline, summary: s.summary, location_subject_id: null, est_duration_sec: est },
+        },
+      ]);
+    });
+    persistSubjects(tx, { now, emit: (i) => project.events.emit(i) }, extractSubjects(out), scenes.map((scene, i) => ({ id: sceneIds[i]!, scene })));
+    const briefRow = tx.sqlite.prepare('SELECT brief_json FROM project').get() as { brief_json: string | null } | undefined;
+    const brief = briefRow?.brief_json == null ? undefined : FilmBriefSchema.safeParse(JSON.parse(briefRow.brief_json));
+    writeFilmContext(project, buildFilmMarkdown(out, brief?.success === true ? brief.data : undefined), 'llm', now);
+  });
+  return { sceneIds, sceneMissing: scenes.map(sceneMissing), subjectMissing: out.subjects.map(subjectMissing) };
+}
+
+export const step = defineStep<ScriptExtractInput, ScriptExtractOutput>({
+  id: SCRIPT_EXTRACT_STEP_ID,
+  scope: 'film',
+  input: ScriptExtractInputSchema,
+  output: ScriptExtractOutputSchema,
+  instructions: INSTRUCTIONS,
+  buildContext: (input) => ({ user: input.text }),
+  effort: 'high',
+  maxTurns: 3,
+  timeoutMs: TIMEOUT_EXTRACT_MS,
+  // Q-1-111: scene rows + film.md v1 commit with the node's `ready`.
+  onSuccess: (_tx, output, env) => void persistExtraction(env.project, output, env.now),
+});
+
+/**
+ * Up to ~30 scenes: one backend call. Longer: chunks of at most 25 scenes through the runner's queue, merged in code
+ * and persisted once with the node's `ready` (DL-27, Q-1-114).
+ */
+export function extractScript(runner: Pick<StepRunner, 'runStep' | 'runChunks'>, ctx: RunStepCtx, req: { nodeId: string; text: string; skillsTargetId?: string }): Promise<StepRunResult<ScriptExtractOutput>> {
+  const chunks = splitScriptIntoChunks(req.text);
+  const skillsTarget = req.skillsTargetId !== undefined ? { skillsTargetId: req.skillsTargetId } : {};
+  if (chunks.length === 1) return runner.runStep<ScriptExtractOutput>(ctx, { stepId: SCRIPT_EXTRACT_STEP_ID, nodeId: req.nodeId, ...skillsTarget, input: { text: req.text } });
+  return runner.runChunks<ScriptExtractInput, ScriptExtractOutput>(ctx, {
+    stepId: SCRIPT_EXTRACT_STEP_ID,
+    nodeId: req.nodeId,
+    ...skillsTarget,
+    inputs: chunks.map((text) => ({ text })),
+    merge: mergeExtractResults,
+  });
+}

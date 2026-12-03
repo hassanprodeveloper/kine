@@ -31,7 +31,7 @@
 ## 3. Schema tests
 
 - zod round-trip for every entity, command, query, event.
-- `z.toJSONSchema` output for every LLM step schema is accepted by `claude --json-schema` (snapshot + one integration run with fake CLI validating JSON Schema draft).
+- Every LLM step schema (`z.toJSONSchema`, `target: "draft-7"`, DL-67) is draft-07, has no root `$schema` after the claude-cli normalizer, and uses none of `oneOf`, `not`, `multipleOf` (unit test `steps/schemas.test.ts`). The real-CLI check (`claude -p --json-schema` over every step schema) ran once by hand on 2.1.332 (DL-67); it is not automated.
 - Command/event catalogue snapshot test: breaking changes require a version note.
 
 ## 4. Contract tests (per adapter)
@@ -63,7 +63,7 @@ Fake `claude` executable (`tooling/fake-claude`, Node script; `.cmd` shim on Win
 | `Not logged in` | LLM paused, `llm.status` signed_out |
 | usage limit with reset time | LLM paused with `resetAt` |
 | process crash / SIGKILL | node `interrupted` |
-| hang past timeout | killed, node `interrupted` |
+| hang past timeout | killed, run `failed` with `llm_timeout`, node `failed` (retryable; 08 §6, 09 — Q-1-98) |
 | argv assertions | flags exactly as [08](08-llm-backends.md); no secrets in argv/env additions |
 | env assertions | every DL-28 variable (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_PROFILE`/federation, `CLAUDE_CODE_USE_BEDROCK/_VERTEX/_FOUNDRY`) always absent (no opt-in); `CLAUDE_CONFIG_DIR` only when set |
 | user-config opt-in | `--safe-mode`/`--strict-mcp-config` absent only when `claude.inheritUserConfig` is on |
@@ -123,7 +123,7 @@ Fake `claude` executable (`tooling/fake-claude`, Node script; `.cmd` shim on Win
 | Frame apply | 100 simulated in-flight jobs emitting updates; time `applyFrame` for 200 ids | ≤ 4 ms |
 | Input latency | Typing in form while 100 jobs update | < 50 ms |
 | Open project | Launch → root canvas interactive | < 1.5 s |
-| Scene open / overlay | Timings | < 300 ms / < 150 ms |
+| Overlay open | Timing | < 150 ms |
 | Soak (nightly) | Renderer + engine memory after 8 h of simulated jobs | renderer < 1.5 GB, no monotonic growth in engine timers/listeners |
 
 ## 9. CI gating & policy
@@ -138,7 +138,7 @@ Fake `claude` executable (`tooling/fake-claude`, Node script; `.cmd` shim on Win
 
 ## 10. Studio (Phase 3)
 
-Unit, contract, e2e and perf coverage for the Studio is listed in [16 §11](16-studio.md#11-tests-14); the seeded perf generator (§8) gains a `--studio 10000` option that fills a Studio library with history items.
+Unit, contract, e2e and perf coverage for the Studio is listed in [16 §11](16-studio.md#11-tests-14); the e2e scenarios run headless as core tests (`studio/scenarios.test.ts`: send, refine on/off and fallback, references and roles, filters and favorites, restart mid-generation), and the history budget is a core query benchmark (`queries/studio-history.bench.test.ts`) on 10,000 items seeded by `tooling/seed/studio.ts`. A `--studio 10000` option on the seeded perf generator (§8) is not built.
 
 ## Open items
 

@@ -1,0 +1,23 @@
+{
+  "source": "production-observed 2026-11-28",
+  "scenario": "429-no-code",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "POST",
+    "path": "/contents/generations/tasks"
+  },
+  "response": {
+    "status": 429,
+    "body": {
+      "error": {
+        "message": "Too many requests. Request id: 0217000000000000000000000000000000000000abc"
+      },
+      "request_id": "0217000000000000000000000000000000000000abc"
+    }
+  },
+  "expect": {
+    "code": "rate_limited",
+    "message": "Too many requests."
+  },
+  "note": "429 without a code production-observed (Q-1-52); message synthetic"
+}

@@ -3,11 +3,30 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
     "lint": "eslint . && cd ../.. && depcruise packages/core/src --config .dependency-cruiser.cjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "db:generate:app": "drizzle-kit generate --config drizzle.app.config.ts",
+    "db:generate:project": "drizzle-kit generate --config drizzle.project.config.ts"
   },
-  "devDependencies": { "@kine/eslint-config": "workspace:*" }
+  "devDependencies": {
+    "@kine/eslint-config": "workspace:*",
+    "@types/better-sqlite3": "9.6.0",
+    "drizzle-kit": "0.31.11",
+    "fast-check": "4.10.2"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "3.1.4",
+    "@kine/schema": "workspace:*",
+    "better-sqlite3": "13.1.1",
+    "drizzle-orm": "0.45.4",
+    "pino": "10.4.0",
+    "ulid": "3.0.2",
+    "undici": "8.12.4",
+    "zod": "4.6.7"
+  }
 }

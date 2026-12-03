@@ -1,0 +1,62 @@
+/*
+ * App globals not covered by the design system's bundle.css (DL-48).
+ * bundle.css owns box-sizing, body font/colour/background, k-* focus rings and reduced motion.
+ */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+/* G5: the k-* focus ring, extended to focusable elements that carry no k-* class. */
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* G5: bundle.css strips the composer textarea's outline (outline:0), so the ring moves to the composer box (A-76). */
+.k-composer:has(textarea:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+::placeholder {
+  color: var(--text-muted);
+}
+
+/* Native controls and scrollbars follow the active theme (G7). */
+[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+}
+
+/* Title bar drag region (electron-implementation.md): controls inside it stay clickable. */
+[data-drag-region] {
+  -webkit-app-region: drag;
+}
+
+[data-drag-region] [role='tab'],
+[data-drag-region] [role='button'],
+[data-drag-region] button,
+[data-drag-region] input {
+  -webkit-app-region: no-drag;
+}

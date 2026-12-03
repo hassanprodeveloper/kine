@@ -1,0 +1,7 @@
+/* DL-74, M2: Tidy up moves nodes with one 200 ms ease-out transform transition, only while the canvas carries this
+   class (set for 200 ms by arrange.ts). Reduced motion: no transition. */
+@media (prefers-reduced-motion: no-preference) {
+  .k-canvas--arranging :global(.react-flow__node) {
+    transition: transform 200ms ease-out; /* kine-allow M1: the one transform transition (DL-74) */
+  }
+}

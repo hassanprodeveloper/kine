@@ -1,0 +1,5 @@
+{
+  "source": "docs, UNVERIFIED (error body shape assumed)",
+  "status": 500,
+  "body": { "error": { "code": "InternalError", "message": "Something went wrong." } }
+}

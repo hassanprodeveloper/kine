@@ -16,7 +16,7 @@ An external fact is usable only when it has a **source**: a manifest entry, or a
 
 ## Research (parent dispatches; Sonnet researches)
 
-All web research runs in `kine-researcher` (Sonnet 5.5, fixed by its agent definition). The parent, planners, builders, reviewers and verifier never call WebFetch/WebSearch themselves; several independent facts → several researchers in parallel, one message.
+All web research runs in `kine-researcher` (Sonnet, fixed by its agent definition). The parent, planners, builders, reviewers and verifier never call WebFetch/WebSearch themselves; several independent facts → several researchers in parallel, one message.
 
 1. Dispatch `kine-researcher` with one precise question per fact, the official domains to use (e.g. docs.byteplus.com, kling.ai/document-api, platform.minimax.io, developers.openai.com, aistudio.google.com, code.claude.com, electronjs.org) and an output file under the scratchpad.
 2. Local CLI/tool facts: run `<tool> --help` yourself and quote it with the version.

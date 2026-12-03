@@ -1,0 +1,71 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import type { TakeDetailResult } from '@kine/schema';
+import { OverlayView, formatDuration, mediaUrl, timingOf, toneForState, type OverlayViewProps } from './Overlay';
+
+const detail: TakeDetailResult = {
+  take: { id: 't1', cardId: 'c1', number: 2, kind: 'standard', modelId: 'seedance-2.5', provider: 'byteplus', status: 'ready', createdAt: 1000, finishedAt: 62_000, approvedAt: null },
+  request: { prompt: 'A fox runs across a rooftop', durationSec: 5, settings: { resolution: '720p', draft: false } },
+  media: { assetId: 'a1', kind: 'video', hasProxy: true },
+  usage: null,
+  file: { displayPath: 'Rooftop Film/scenes/S001_rooftop/SH01/takes/T02.mp4' },
+  lessonsUsed: [],
+  attempts: [
+    { id: 'at1', number: 1, trigger: 'user', state: 'failed', error: { code: 'provider_error', message: 'Generation failed', retryable: true, at: 5000 }, createdAt: 1000, submittedAt: 2000, finishedAt: 5000, providerJobId: null },
+    { id: 'at2', number: 2, trigger: 'user', state: 'ready', error: null, createdAt: 6000, submittedAt: 7000, finishedAt: 62_000, providerJobId: 'cgt-abc' },
+  ],
+};
+const props = (over: Partial<OverlayViewProps> = {}): OverlayViewProps => ({ projectId: 'p1', detail, variant: 'proxy', onVariant: () => undefined, onClose: () => undefined, onReveal: () => undefined, revealBusy: false, revealError: null, ...over });
+const html = (over: Partial<OverlayViewProps> = {}): string => renderToStaticMarkup(<OverlayView {...props(over)} />);
+
+describe('overlay helpers', () => {
+  it('addresses media by asset id and variant only', () => {
+    expect(mediaUrl('p1', 'a1', 'original')).toBe('app-media://p/p1/a1?v=original');
+  });
+  it('formats durations', () => {
+    expect([formatDuration(1500), formatDuration(42_000), formatDuration(125_000)]).toEqual(['1.5 s', '42 s', '2 min 5 s']);
+  });
+  it('timing uses the last submitted attempt and the latest job id', () => {
+    expect(timingOf(detail)).toEqual({ submittedAt: 7000, finishedAt: 62_000, durationMs: 55_000, providerJobId: 'cgt-abc' });
+    expect(timingOf({ take: { ...detail.take, finishedAt: null }, attempts: [] })).toEqual({ submittedAt: null, finishedAt: null, durationMs: null, providerJobId: null });
+  });
+  it('maps states to tones', () => {
+    expect([toneForState('ready'), toneForState('failed'), toneForState('unknown'), toneForState('generating'), toneForState('waiting')]).toEqual(['success', 'danger', 'warning', 'accent', 'neutral']);
+  });
+});
+
+describe('OverlayView', () => {
+  it('shows the player on the proxy, prompt, model, timing, job id, file and attempts with their error', () => {
+    const out = html();
+    expect(out).toContain('role="dialog"');
+    expect(out).toContain('src="app-media://p/p1/a1?v=proxy"');
+    for (const text of ['A fox runs across a rooftop', 'seedance-2.5', 'byteplus', '720p', 'cgt-abc', '55.0 s'.replace('55.0', '55'), 'Rooftop Film/scenes/S001_rooftop/SH01/takes/T02.mp4', 'Attempt 1', 'provider_error: Generation failed']) {
+      expect(out).toContain(text);
+    }
+  });
+  it('lists the lessons the take\'s run was given, and no section without any (S21-T07)', () => {
+    expect(html()).not.toContain('Lessons used');
+    const out = html({ detail: { ...detail, lessonsUsed: [{ id: 'l1', text: 'Keep the jacket red.', scope: 'film' }] } });
+    expect(out).toContain('Lessons used');
+    expect(out).toContain('Keep the jacket red.');
+  });
+  it('the original variant plays the original file', () => {
+    expect(html({ variant: 'original' })).toContain('src="app-media://p/p1/a1?v=original"');
+  });
+  it('disables Proxy when the take has none, and Reveal while busy or without a file', () => {
+    const noProxy = html({ detail: { ...detail, media: { assetId: 'a1', kind: 'video', hasProxy: false } } });
+    expect(noProxy).toMatch(/<button[^>]*disabled=""[^>]*>Proxy<\/button>/);
+    expect(html()).not.toMatch(/<button[^>]*disabled=""[^>]*>Proxy<\/button>/);
+    expect(html({ revealBusy: true })).toMatch(/disabled=""[^>]*>(<svg[^>]*>.*?<\/svg>)?Reveal/s);
+    expect(html({ detail: { ...detail, media: null } })).toMatch(/disabled=""[^>]*>(<svg[^>]*>.*?<\/svg>)?Reveal/s);
+    expect(html()).not.toMatch(/disabled=""[^>]*>(<svg[^>]*>.*?<\/svg>)?Reveal/s);
+  });
+  it('a take without media shows an empty state and no player', () => {
+    const out = html({ detail: { ...detail, media: null, take: { ...detail.take, status: 'generating', finishedAt: null } } });
+    expect(out).toContain('No video yet');
+    expect(out).not.toContain('<video');
+  });
+  it('leaks no absolute path or key', () => {
+    expect(html()).not.toMatch(/\/Users\/|file:|[A-Z]:\\/);
+  });
+});

@@ -1,0 +1,25 @@
+{
+  "source": "production-observed 2026-11-28",
+  "scenario": "400-InputImageSensitiveContentDetected.PolicyViolation",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "POST",
+    "path": "/contents/generations/tasks"
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": {
+        "code": "InputImageSensitiveContentDetected.PolicyViolation",
+        "message": "The input image may violate policy. Request id: 0217000000000000000000000000000000000000abc"
+      },
+      "request_id": "0217000000000000000000000000000000000000abc"
+    }
+  },
+  "expect": {
+    "code": "content_rejected",
+    "providerCode": "InputImageSensitiveContentDetected.PolicyViolation",
+    "message": "The input image may violate policy."
+  },
+  "note": "status/message synthetic; code production-observed"
+}

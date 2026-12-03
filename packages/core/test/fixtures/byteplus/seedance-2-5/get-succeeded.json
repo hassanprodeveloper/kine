@@ -1,0 +1,16 @@
+{
+  "source": "docs, UNVERIFIED",
+  "scenario": "get-succeeded",
+  "recordedAt": "2026-11-28",
+  "note": "status and content.video_url production-observed; content.last_frame_url, usage, updated_at docs-only (Q-1-52). URLs are placeholders.",
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "cgt-20261128-placeholder-1",
+      "status": "succeeded",
+      "content": { "video_url": "https://example.invalid/video.mp4", "last_frame_url": "https://example.invalid/last.png" },
+      "usage": { "completion_tokens": 108900, "total_tokens": 108900 },
+      "updated_at": 1795000000
+    }
+  }
+}

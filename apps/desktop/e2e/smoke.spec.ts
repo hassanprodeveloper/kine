@@ -33,15 +33,18 @@ test.afterEach(async () => {
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
-test('opens one window showing the placeholder at app://kine/index.html', async () => {
+test('opens one window showing first-run onboarding at app://kine/index.html', async () => {
   expect(app.windows().length).toBe(1);
-  await expect(page.locator('h1')).toHaveText('Kine');
+  // Hidden-test-window rule: test builds never show or focus the window.
+  const visible = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.isVisible()));
+  expect(visible).toEqual([false]);
+  await expect(page.locator('h1')).toHaveText('Welcome to Kine');
   expect(page.url()).toBe('app://kine/index.html');
 });
 
 test('logo image loads under the CSP and favicon is served', async () => {
   await expect
-    .poll(() => page.evaluate(() => document.querySelector<HTMLImageElement>('img[alt="Kine"]')?.naturalWidth ?? 0))
+    .poll(() => page.evaluate(() => document.querySelector<HTMLImageElement>('[data-step="welcome"] img')?.naturalWidth ?? 0))
     .toBeGreaterThan(0);
   const favicon = await app.evaluate(async ({ net }) => (await net.fetch('app://kine/favicon.svg')).status);
   expect(favicon).toBe(200);

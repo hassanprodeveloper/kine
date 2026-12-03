@@ -43,8 +43,10 @@ erDiagram
 | name, slug | TEXT | slug fixed at creation (folder name) |
 | schema_version | INTEGER | mirrors drizzle migration count |
 | settings_json | TEXT | `ProjectSettings`: default image/video model, aspect, resolution, duration, draft default, per-provider concurrency override, `timelineFps` (24\|25\|30, default 24; EDL/FCPXML), `dialogueLanguage` (default `English`; Seedance dialogue language clause), autoDraftReview (DL-10) |
-| style_json | TEXT | style block: lens, lighting, palette, filmLook, freeText |
-| script_locked_version_id | TEXT NULL | set on script approval |
+| style_json | TEXT | style block: lens, lighting, palette, filmLook, freeText (seeded from the brief's visual style on create, DL-97) |
+| brief_json | TEXT NULL | film brief `FilmBriefSchema` (DL-97): description, type, typeOther, style, styleCustom, aspectRatio, tone[], length; null for films created without one |
+| script_locked_version_id | TEXT NULL | set on script approval; cleared by `script.duplicate` (DL-69) |
+| script_current_version_id | TEXT NULL | the version the Script node shows and edits; the newest (migration 0004, DL-69) |
 | paused_reason | TEXT NULL | for home screen |
 | created_at, updated_at | INTEGER | |
 
@@ -61,7 +63,7 @@ erDiagram
 | rel_path | TEXT | |
 | sha256 | TEXT | |
 | llm_run_id | TEXT NULL | |
-| created_at, approved_at | INTEGER | approved_at non-null on at most one row |
+| created_at, approved_at | INTEGER | several versions may be approved (DL-69; the 0004 migration dropped `script_version_one_approved_uq`) |
 
 ### subject (character / prop / location)
 | Column | Type | Notes |
@@ -69,8 +71,8 @@ erDiagram
 | id | TEXT PK | |
 | kind | TEXT | `character` \| `prop` \| `location` |
 | name, slug | TEXT | slug fixed (folder) |
-| fields_json | TEXT | `{role, ageRange, look, personality, voiceDescription, …}`; each field `{value: string\|null, source: 'script'\|'user', missing: bool}` |
-| node_id | TEXT | sheet node |
+| fields_json | TEXT | `{role, ageRange, look, personality, voiceDescription, …}`; each field `{value: string\|null, source: 'script'\|'inferred'\|'user', missing: bool}` (`inferred`: filled by extraction without a statement in the script, DL-86) |
+| node_id | TEXT | the project's Elements node (DL-70); older files may point at a legacy `sheet` node |
 | deleted_at | INTEGER NULL | soft delete (blocked if used by a shot) |
 
 ### look
@@ -85,6 +87,8 @@ erDiagram
 | voice_ref_asset_id | TEXT NULL | characters only (slice 5) |
 | derived_from_look_id | TEXT NULL | "changing a locked look creates a new look" |
 | panel_crops_json | TEXT NULL | front/back/headshot crop boxes on the sheet (for Kling elements, Gemini refs) |
+
+A look has no `source` column: whether the variant was generated or uploaded is derived from `asset.origin` of its locked sheet asset (W12 Upload / Generate with AI).
 
 ### identity (provider-side registration of a locked look)
 | Column | Type | Notes |
@@ -112,10 +116,12 @@ UNIQUE(look_id, provider, kind)
 | est_duration_sec | INTEGER NULL | |
 | style_override_json | TEXT NULL | |
 | approved_at | INTEGER NULL | |
-| shots_node_id | TEXT NULL | created by "Create videos" |
-| autopilot_json | TEXT NULL | `{stage: split\|prompts\|drafts\|done, status, updatedAt}` |
+| shots_node_id | TEXT NULL | created by `scene.generateVideos` (approved scenes only) |
+| autopilot_json | TEXT NULL | `{stage: split\|prompts\|drafts\|done, status, updatedAt}`; no code writes it since migration 0002; kept (forward-only); `project.snapshot` still reads it (`queries/project-snapshot/scenes.ts:22`) |
+| script_version_id | TEXT NULL FK script_version | script version the scene was cut from (0002); set by `scene.create` and extraction to the locked version, else the approved one, else NULL |
+| text | TEXT NULL | the scene's script text (0002; written from S2-T07) |
 
-`scene_subject(scene_id, subject_id, PK both)`.
+`scene_subject(scene_id, subject_id, look_id NULL FK look, PK scene_id+subject_id)`. `look_id` (0002) is the look frozen when the scene is approved; NULL until then.
 
 ### shot
 | Column | Type | Notes |
@@ -134,18 +140,18 @@ UNIQUE(look_id, provider, kind)
 | status | TEXT | see [04](04-state-machines.md#5-shot) |
 | approved_at | INTEGER NULL | set when a final take is approved |
 
-`shot_look(shot_id, subject_id, look_id, PK(shot_id, subject_id))` — which look each character/prop/location uses.
+`shot_look(shot_id, subject_id, look_id, PK(shot_id, subject_id))` — which look each character/prop/location uses. Written when a scene is split (`persistShots` → `writeShotLooks`, S4-T07): one row per subject the scene uses (`scene_subject` and the scene's location), with the look the scene uses (the frozen `scene_subject.look_id`, else the subject's first locked look; none → no row). The snapshot carries the rows as `shotLooks` (`id` = `shot_id:subject_id`; rows of soft-deleted subjects left out) and the video card draws the subjects' initials as its reference avatars.
 `dialogue_line(id, scene_id, shot_id NULL, speaker_subject_id → subject, order_key, text, parenthetical)` — created with `subject` (slice 2); every speaker is a character subject. Records what extraction produced; after a scene is split, `ShotSpec.dialogue` is the source of truth (DL-33).
 
 ### node (canvas)
 | Column | Type | Notes |
 |---|---|---|
 | id | TEXT PK | |
-| type | TEXT | `studio` (Studio library only, 16 §4), `idea`, `script`, `scenes`, `sheet`, `style`, `shots` (root entry per scene), `shot` (sub-canvas only, one per shot) |
-| canvas | TEXT | `root` or `scene:<sceneId>` |
+| type | TEXT | `studio` (Studio library only, 16 §4), `idea`, `script`, `elements` (one per project, `elements:root`, holds every subject's card, DL-70; since migration 0005), `sheet` (legacy: still allowed by the CHECK, never created, left out of the snapshot), `scenes`, `shots` (one per scene on the root canvas; its `shot_video` cards sit on it, W22), `film`, `editor` (CHECK since migration 0002; one each, `film:root` / `editor:root`, ensured `ready` once the project has a Shots node, no film table, W27). `style` and `shot` rows were removed by 0002 and the CHECK rejects them |
+| canvas | TEXT | `root`; no `scene:<sceneId>` canvas exists after migration 0002 |
 | ref_id | TEXT NULL | subject id / scene id |
 | idem_key | TEXT UNIQUE | node-first dedupe, e.g. `scenes:<scriptVersionId>`, `shots:<sceneId>` |
-| state | TEXT | `preparing` \| `working` \| `ready` \| `failed` \| `interrupted` \| `paused` |
+| state | TEXT | `preparing` \| `working` \| `ready` \| `failed` \| `interrupted` \| `paused`. The design shows no node `paused` (W4): whether the node state stays is Unspecified (Q5) |
 | state_reason_json | TEXT NULL | `{code, message, retryable}` |
 | approval | TEXT | `none` \| `approved` \| `locked` |
 | x, y | REAL | position |
@@ -156,7 +162,7 @@ UNIQUE(look_id, provider, kind)
 |---|---|---|
 | id | TEXT PK | |
 | node_id | TEXT FK | |
-| kind | TEXT | `sheet` \| `keyframe_start` \| `keyframe_end` \| `shot_video` \| `studio` (Studio library, 16 §4; look_id/shot_id null) |
+| kind | TEXT | `sheet` \| `sheet_companion` (an extension version of a look, file `sheet_extend_vNN.png`; never the look's main sheet, DL-98 (3)) \| `shot_video` \| `studio` as the design shows (W24: no keyframe cards); whether `keyframe_start` \| `keyframe_end` stay is Unspecified (Q1) (Studio library, 16 §4; look_id/shot_id null) |
 | look_id / shot_id | TEXT NULL | exactly one set by kind |
 | selected_take_id | TEXT NULL | |
 | current_take_id | TEXT NULL | latest take (drives badge) |
@@ -241,9 +247,11 @@ One row per Studio submit: prompt, enhancement state, options, attachments. Colu
 ### Other project tables
 | Table | Columns (key) | Purpose |
 |---|---|---|
-| `llm_run` | id, node_id, step, backend (`claude-cli`, …), backend_version, model, status, input_hash, skills_json, session_id, result_rel_path, error_json, cost_estimate_usd (CLI-reported estimate, labelled as such), started_at, finished_at, attempt | Every LLM call, any backend ([08](08-llm-backends.md)) |
+| `llm_run` | id, node_id, step, backend (`claude-cli`, …), backend_version, model, status, input_hash, skills_json, lessons_json (DL-100), session_id, result_rel_path, error_json, cost_estimate_usd (CLI-reported estimate, labelled as such), started_at, finished_at, attempt | Every LLM call, any backend ([08](08-llm-backends.md)) |
 | `film_context_rev` | id, rel_path (`context/history/NNN.md`), source (`llm`\|`user`), created_at | film.md history |
-| `lesson` | id, take_id, text, status (`proposed`\|`approved`\|`dismissed`) | Lessons → film.md only when approved |
+| `guide_rev` | id, rel_path (`context/guide-history/NNN.md`), source (`template`\|`llm`\|`user`), created_at | film guide history (DL-97) |
+| `lesson` | id, take_id, text (one imperative sentence ≤ 25 words), status (`proposed`\|`approved`\|`dismissed`\|`retired`), category, scope_kind (`film`\|`subject`\|`look`\|`model`\|`card_kind`), scope_id, model_id, card_kind, evidence_count, applied_count, regress_count, created_at, updated_at, last_applied_at (DL-100) | Retrieved per run by scope, at most 5 / ~150 words; never written to film.md (DL-100) |
+| `issue` | id, take_id, card_kind, model_id, subject_ids_json, category, severity, description, fix_instruction, likely_cause (`prompt`\|`reference`\|`model_limit`\|`random`), source (`user`\|`inspect`\|`review`), note, pin_json, resolved_by_take_id, lesson_id, created_at (DL-99) | One reported or found problem on a take |
 | `skill_use` | id, owner_type (`take`\|`llm_run`), owner_id, skill_name, scope, version, sha256, mode (`rewrite`\|`append`\|`system`) | Provenance |
 | `project_skill_version` | name, version, sha256, rel_path, created_at, renamed_from NULL; PK(name, version) | Project-scope skill history ([11](11-skills.md)); `renamed_from` set on the first version under a new name |
 | `event` | seq INTEGER PK AUTOINCREMENT, ts, type, entity_id, payload_json, command_id NULL | Resumable stream ([03](03-api-contract.md)) |
@@ -301,6 +309,8 @@ One row per Studio submit: prompt, enhancement state, options, attachments. Colu
 | Forward-only | No down migrations. A project with `schema_version` newer than the app opens read-only with a banner "Update Kine" |
 | Data migrations | Plain TS functions run in the same transaction after SQL, keyed by migration tag |
 | Tests | Each migration has a fixture DB at previous version → migrate → zod-validate all JSON columns |
+| Foreign keys | `openSqlite` sets `foreign_keys = ON`, and drizzle runs all pending migrations in one transaction where `PRAGMA foreign_keys` is a no-op, so a table rebuild's `DROP TABLE` would fail on `no action` children or cascade-delete `cascade` children. `runMigrations` therefore sets `foreign_keys = OFF` outside the transaction, runs `migrate()`, runs `PRAGMA foreign_key_check` and restores the pragma (https://www.sqlite.org/pragma.html#pragma_foreign_keys, https://www.sqlite.org/lang_altertable.html#otheralter). drizzle has already committed when the check runs, so on any violation the runner restores the file itself before throwing: with `from > 0` it closes the handle, copies `<file>.bak-v<from>` back and deletes `-wal`/`-shm`; with `from = 0` (no user data) it closes the handle and deletes the new file. Without a `backup` option (unit tests only) it throws "not restored". |
+| Migration list (project.db) | `0000` base tables; `0001` subject, look, identity, scene_subject, shot_look, dialogue_line; `0002` (v3, S2-T05): `node` rebuilt (type CHECK: idea, script, sheet, scenes, shots, film, editor, studio), cards of `shot` nodes re-pointed to their scene's Shots node, `style` and `shot` rows dropped, default node positions moved to the W8 columns, `scene.script_version_id` / `scene.text` / `scene_subject.look_id` added, `scene.approved_at` backfilled for scenes with a Shots node and their `scene_subject.look_id` frozen to the first locked look by `look.id`. Scenes approved only through the old list approval (no Shots node) are not backfilled; `0003` (v4, S5-T02): `card` rebuilt (`card_kind_check` adds `studio`, every project), `studio_submission` table + indexes, `take.favorite INTEGER NOT NULL DEFAULT 0` + partial index (16 §4); `0004` (DL-69) current script version pointer; `0005` (DL-70): `node` rebuilt with the type CHECK adding `elements` (no data converted). app.db: `0001` (v2) adds `projects.kind TEXT NOT NULL DEFAULT 'project'`. |
 
 ## Open items
 
@@ -308,3 +318,4 @@ One row per Studio submit: prompt, enhancement state, options, attachments. Colu
 |---|---|
 | D-1 | Event compaction thresholds (100k / 30 days) to be tuned with the seeded perf project. |
 | D-2 | Whether `request_json` snapshots should be content-addressed (dedupe identical refs lists) if DB > 100 MB in perf test. |
+| D-3 | `llm_run.status` = `running \| succeeded \| failed \| interrupted \| cancelled` (task 1.21, Q-1-98); one row per backend call (the invalid-output retry is attempt 2). |

@@ -65,7 +65,8 @@ Sync jobs: request runs in-process under the limiter with a 180 s client timeout
 | Budget | Per-provider token bucket on status calls: BytePlus GET 10 QPS (half of documented 20), list 1 QPS; Kling batch ≤ 2 QPS; MiniMax ≤ 2 QPS. If the wheel is behind budget, nearest-due jobs first. |
 | Batching | Each poller tick collects all jobs due in the next 1 s into one batch call (provider-specific batch size: Kling 50 ids, BytePlus list 500, MiniMax 20). |
 | Stop | On terminal provider status the job is removed from the wheel, `terminal=1`, timers cleared. |
-| Offline / provider paused | Wheel frozen (no calls); `next_poll_at` untouched; on resume, every job is due immediately (staggered over 2 s). |
+| Offline | Wheel frozen (no calls); `next_poll_at` untouched; on resume, every job is due immediately (staggered over 2 s). |
+| Provider paused (quota, key) | Pauses that provider's **new submits** only (`pause_reason='provider_paused'`; the pause set is derived from, and persisted through, the credential status, so it survives a restart). Polls and downloads of jobs already running continue; other providers are unaffected. `provider.resume` re-tests the key and, when valid, releases that provider's waiting attempts to the scheduler in script order; it queues nothing new. |
 | Window closed | Polling continues (DL-18). System sleep: `powerMonitor` `suspend` freezes, `resume` = treat as reconnect. |
 
 ## 4. Coalesced updates

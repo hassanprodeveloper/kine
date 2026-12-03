@@ -1,0 +1,20 @@
+{
+  "_note": "Spec-derived, not recorded (05 Key tests and §2 MiniMax rows, 2026-12-01). No live provider calls.",
+  "listOk": { "items": [], "total": 0 },
+  "errors": {
+    "401_1004": { "status": 401, "type": "authorized_error", "code": 1004, "mapped": "auth_invalid" },
+    "401_2049": { "status": 401, "type": "authorized_error", "code": 2049, "mapped": "auth_invalid" },
+    "402_1008": { "status": 402, "type": "insufficient_balance_error", "code": 1008, "mapped": "quota_exhausted" },
+    "422_1026": { "status": 422, "type": "unprocessable_entity_error", "code": 1026, "mapped": "content_rejected" },
+    "422_1027": { "status": 422, "type": "unprocessable_entity_error", "code": 1027, "mapped": "content_rejected" },
+    "429_1002": { "status": 429, "type": "rate_limit_error", "code": 1002, "mapped": "rate_limited" },
+    "429_1045": { "status": 429, "type": "rate_limit_error", "code": 1045, "mapped": "rate_limited" },
+    "400_2013": { "status": 400, "type": "bad_request_error", "code": 2013, "mapped": "invalid_request" },
+    "400_2069": { "status": 400, "type": "bad_request_error", "code": 2069, "mapped": "model_not_enabled" },
+    "400_2022": { "status": 400, "type": "bad_request_error", "code": 2022, "mapped": "model_not_enabled" },
+    "500_2064": { "status": 500, "type": "server_error", "code": 2064, "mapped": "provider_overloaded" },
+    "500_2066": { "status": 500, "type": "server_error", "code": 2066, "mapped": "timeout" },
+    "529": { "status": 529, "type": "overloaded_error", "mapped": "provider_overloaded" },
+    "500": { "status": 500, "type": "server_error", "mapped": "provider_error" }
+  }
+}

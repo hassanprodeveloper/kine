@@ -1,0 +1,7 @@
+{
+  "source": "docs, UNVERIFIED",
+  "scenario": "get-running",
+  "recordedAt": "2026-11-28",
+  "note": "Q-1-52 lists terminal statuses only; queued/running come from the docs vocabulary (05 §3, 06 §3.1)",
+  "response": { "status": 200, "body": { "id": "cgt-20261128-placeholder-1", "status": "running" } }
+}

@@ -1,5 +1,7 @@
 # Slice B — Group B schema and shared seams (tasks B.00, B.01a, B.01b)
 
+> **Superseded (redesign, DL-49).** This plan predates the approved design. The canonical workflow is `docs/kine-system-design-handoff/design/docs/workflow-requirements.md`; the work is planned in `docs/redesign/PLAN.final.md`. Do not execute tasks from this file as written. DL-15 is quoted below as amended by DL-51 (no Style node).
+
 <!-- Created by kine-slice-plan from docs/spec/PLAN.md. Executed by kine-build-slice
      with superpowers:subagent-driven-development. Task headings must stay
      "### Task <id>" so superpowers' task-brief script can extract them. -->
@@ -21,7 +23,7 @@ Decision log (copied verbatim, `docs/spec/README.md`):
 - DL-22: Code is laid out so tasks rarely share an edit point: one file per command handler (`core/commands/<namespace>/<verb>.ts`), query, LLM step, model manifest, canvas node component and migration owner; registries discover them by convention (generated index or `import.meta.glob`) instead of hand-edited central lists. Remaining barrel files hold only `export … from` lines and merge by union (`.gitattributes`). Dependencies and root configs are added by the parent in wave-prep commits. Apps honour `KINE_USER_DATA` for isolated parallel e2e runs. Process: `docs/process/parallel-work.md`.
 - DL-23: Slices 4, 5, 6, 7, 8 run concurrently as **Group B** after slice 3 is verified: one branch, plan, verification and Traject entry per slice; tasks scheduled on combined waves with ownership disjoint across slices; group schema changes land first as task B.00; slices merge to `main` in order of PASS. All other slices stay one at a time. Project-level exception to the owner's global "finish one slice before the next" rule, requested 2026-11-27.
 - DL-09 (chained shots, context for the stale-chain column): **Strict**: a chained shot cannot generate anything (keyframe, draft or final) until the previous shot has an approved **final** take.
-- DL-15 (context for voice refs): Style block is a node in the Scenes-and-sheets stage; voice reference lives on the character (look) sheet. ElevenLabs is out of V1 (also removed from Settings → Providers).
+- DL-15 (context for voice refs): *Amended by DL-51:* there is no Style node (style data stays in `project.style_json` / `scene.style_override_json`); voice reference lives on the character (look) sheet. ElevenLabs is out of V1 (also removed from Settings → Providers).
 
 AGENTS.md "Fixed architecture" (verbatim):
 - `packages/schema` (zod contracts) · `packages/core` (headless engine, no `electron`/`react` imports) · `apps/desktop` (Electron shell + React renderer).

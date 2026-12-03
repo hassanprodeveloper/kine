@@ -1,0 +1,170 @@
+# Release (15 §6, DL-30). A `v*` tag push builds mac arm64 + x64 (ad-hoc signed, not notarized) and win x64
+# (unsigned) installers, checks each packaged app (apps/desktop/e2e/packaged.spec.ts), and creates a DRAFT
+# GitHub release with the artifacts and SHA-256 sums; a maintainer publishes after a smoke test.
+# workflow_dispatch builds and checks the artifacts and uploads them to the run, but never creates a release.
+# Never sets KINE_TEST_MODE (Q-1-26). No signing or notarization secrets (DL-30); GH_TOKEN is the only secret.
+# Packaging uses better-sqlite3's N-API prebuild (Q-1-109), so build:package skips build-native.mjs.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+    # Q-1-112: packaging checks on slice pushes that touch packaging inputs (never a release).
+    branches: ['slice/**']
+    paths:
+      - apps/desktop/electron-builder.yml
+      - apps/desktop/scripts/**
+      - apps/desktop/e2e/packaged.spec.ts
+      - apps/desktop/package.json
+      - .github/workflows/release.yml
+      - tooling/ffmpeg/**
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  mac-arm64:
+    runs-on: macos-15
+    env:
+      PLATFORM: darwin-arm64
+      KINE_MAC_ARCH: arm64
+      APP_DIR: dist/mac-arm64/Kine.app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Install ffmpeg build tools
+        run: brew install nasm pkgconf
+      - name: Provision ffmpeg (builds the relocatable LGPL build, then runs build-mac.sh --check)
+        run: bash tooling/ffmpeg/provision.sh "$PLATFORM"
+      - name: Build (release, no KINE_TEST_MODE)
+        run: |
+          test -z "${KINE_TEST_MODE:-}"
+          pnpm --filter @kine/desktop build:package
+      - name: Package (ad-hoc signed, codesign --verify runs in the afterSign hook)
+        run: pnpm --filter @kine/desktop package:mac
+      - name: Packaged app check (GATE-PACKAGED)
+        env:
+          KINE_PACKAGED_APP: ${{ github.workspace }}/apps/desktop/${{ env.APP_DIR }}
+        run: pnpm --filter @kine/desktop e2e:packaged
+      - name: SHA-256 sums
+        working-directory: apps/desktop/dist
+        run: shasum -a 256 *.dmg *.zip | tee "SHA256SUMS-$PLATFORM.txt"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ env.PLATFORM }}
+          path: |
+            apps/desktop/dist/*.dmg
+            apps/desktop/dist/*.zip
+            apps/desktop/dist/SHA256SUMS-*.txt
+
+  mac-x64:
+    runs-on: macos-15-intel
+    env:
+      PLATFORM: darwin-x64
+      KINE_MAC_ARCH: x64
+      APP_DIR: dist/mac/Kine.app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Install ffmpeg build tools
+        run: brew install nasm pkgconf
+      - name: Provision ffmpeg (builds the relocatable LGPL build, then runs build-mac.sh --check)
+        run: bash tooling/ffmpeg/provision.sh "$PLATFORM"
+      - name: Build (release, no KINE_TEST_MODE)
+        run: |
+          test -z "${KINE_TEST_MODE:-}"
+          pnpm --filter @kine/desktop build:package
+      - name: Package (ad-hoc signed, codesign --verify runs in the afterSign hook)
+        run: pnpm --filter @kine/desktop package:mac
+      - name: Packaged app check (GATE-PACKAGED)
+        env:
+          KINE_PACKAGED_APP: ${{ github.workspace }}/apps/desktop/${{ env.APP_DIR }}
+        run: pnpm --filter @kine/desktop e2e:packaged
+      - name: SHA-256 sums
+        working-directory: apps/desktop/dist
+        run: shasum -a 256 *.dmg *.zip | tee "SHA256SUMS-$PLATFORM.txt"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ env.PLATFORM }}
+          path: |
+            apps/desktop/dist/*.dmg
+            apps/desktop/dist/*.zip
+            apps/desktop/dist/SHA256SUMS-*.txt
+
+  win-x64:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      PLATFORM: win32-x64
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Provision ffmpeg (pinned BtbN dated build, SHA-256 verified; never `latest`)
+        run: bash tooling/ffmpeg/provision.sh "$PLATFORM"
+      - name: Build (release, no KINE_TEST_MODE)
+        run: |
+          test -z "${KINE_TEST_MODE:-}"
+          pnpm --filter @kine/desktop build:package
+      - name: Package (NSIS x64, unsigned)
+        run: pnpm --filter @kine/desktop package:win
+      - name: Packaged app check (GATE-PACKAGED, unpacked build)
+        env:
+          KINE_PACKAGED_APP: ${{ github.workspace }}/apps/desktop/dist/win-unpacked/Kine.exe
+        run: pnpm --filter @kine/desktop e2e:packaged
+      - name: SHA-256 sums
+        working-directory: apps/desktop/dist
+        run: sha256sum *.exe | tee "SHA256SUMS-$PLATFORM.txt"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ env.PLATFORM }}
+          path: |
+            apps/desktop/dist/*.exe
+            apps/desktop/dist/SHA256SUMS-*.txt
+
+  draft-release:
+    # Tag pushes only. Creates a DRAFT release; a maintainer publishes it after a smoke test.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [mac-arm64, mac-x64, win-x64]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Download the three jobs' artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --dir artifacts
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          find artifacts -type f | sort
+          cat artifacts/*/SHA256SUMS-*.txt > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes \
+            artifacts/*/*.dmg artifacts/*/*.zip artifacts/*/*.exe SHA256SUMS.txt

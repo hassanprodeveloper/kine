@@ -1,0 +1,72 @@
+import * as z from "zod";
+import { UlidSchema } from "../ids";
+import { defineCommandSchemas } from "./map";
+
+// Scene commands (03 §3 `scene`; 04 §7 Scenes list lock). Positions are named by a neighbour, never an index:
+// `after` = the scene the row goes behind, `null` = the front; omitted on create = the end. The engine computes the
+// one fractional `order_key` (02 §1), so a move or an insert writes one row.
+const NullableText = z.string().nullable();
+const EstDurationSchema = z.number().int().nonnegative().nullable();
+
+export const SceneCreatePayloadSchema = z.strictObject({
+  after: UlidSchema.nullable().optional(),
+  slugline: NullableText.optional(),
+  summary: NullableText.optional(),
+  estDurationSec: EstDurationSchema.optional(),
+});
+export const SceneCreateResultSchema = z.strictObject({ id: UlidSchema });
+
+/** Only the fields present change; `null` (or blank text) marks the field missing again. */
+export const SceneUpdatePayloadSchema = z.strictObject({
+  id: UlidSchema,
+  slugline: NullableText.optional(),
+  summary: NullableText.optional(),
+  estDurationSec: EstDurationSchema.optional(),
+});
+export const SceneUpdateResultSchema = z.strictObject({ id: UlidSchema });
+
+export const SceneDeletePayloadSchema = z.strictObject({ id: UlidSchema });
+export const SceneDeleteResultSchema = z.strictObject({ id: UlidSchema });
+
+export const SceneReorderPayloadSchema = z.strictObject({ id: UlidSchema, after: UlidSchema.nullable() });
+export const SceneReorderResultSchema = z.strictObject({ id: UlidSchema, orderKey: z.string() });
+
+/** `scene.approve {sceneId}` (W19): irreversible, starts nothing. A repeat answers `already_approved` and changes nothing. */
+export const SceneApprovePayloadSchema = z.strictObject({ sceneId: UlidSchema });
+export const SceneApproveResultSchema = z.strictObject({ id: UlidSchema, outcome: z.enum(["approved", "already_approved"]) });
+
+/** `scene.generateVideos {sceneId}` (03 §3, W20): needs an approved scene; node-first, one `shots:<sceneId>` node per scene; a repeat answers `created: false`. */
+export const SceneGenerateVideosPayloadSchema = z.strictObject({ sceneId: UlidSchema });
+export const SceneGenerateVideosResultSchema = z.strictObject({ shotsNodeId: UlidSchema, created: z.boolean() });
+
+/** `scene.editWithClaude {sceneId, request}` (W18/R2): one Claude exchange edits the scene before approval; refused `locked` after. Starts no generation. */
+export const SceneEditWithClaudePayloadSchema = z.strictObject({ sceneId: UlidSchema, request: z.string().trim().min(1) });
+export const SceneEditWithClaudeResultSchema = z.strictObject({ editId: UlidSchema, reply: z.string(), changed: z.array(z.string()) });
+
+/** `scene.undoEdit {sceneId, editId}`: restores the values the edit replaced; refused `locked` after approval. */
+export const SceneUndoEditPayloadSchema = z.strictObject({ sceneId: UlidSchema, editId: UlidSchema });
+export const SceneUndoEditResultSchema = z.strictObject({ editId: UlidSchema, restored: z.array(z.string()) });
+
+declare module "./map" {
+  interface CommandMap {
+    "scene.create": { payload: z.input<typeof SceneCreatePayloadSchema>; result: z.output<typeof SceneCreateResultSchema> };
+    "scene.update": { payload: z.input<typeof SceneUpdatePayloadSchema>; result: z.output<typeof SceneUpdateResultSchema> };
+    "scene.delete": { payload: z.input<typeof SceneDeletePayloadSchema>; result: z.output<typeof SceneDeleteResultSchema> };
+    "scene.reorder": { payload: z.input<typeof SceneReorderPayloadSchema>; result: z.output<typeof SceneReorderResultSchema> };
+    "scene.generateVideos": { payload: z.input<typeof SceneGenerateVideosPayloadSchema>; result: z.output<typeof SceneGenerateVideosResultSchema> };
+    "scene.approve": { payload: z.input<typeof SceneApprovePayloadSchema>; result: z.output<typeof SceneApproveResultSchema> };
+    "scene.editWithClaude": { payload: z.input<typeof SceneEditWithClaudePayloadSchema>; result: z.output<typeof SceneEditWithClaudeResultSchema> };
+    "scene.undoEdit": { payload: z.input<typeof SceneUndoEditPayloadSchema>; result: z.output<typeof SceneUndoEditResultSchema> };
+  }
+}
+
+defineCommandSchemas({
+  "scene.create": { payload: SceneCreatePayloadSchema, result: SceneCreateResultSchema },
+  "scene.update": { payload: SceneUpdatePayloadSchema, result: SceneUpdateResultSchema },
+  "scene.delete": { payload: SceneDeletePayloadSchema, result: SceneDeleteResultSchema },
+  "scene.reorder": { payload: SceneReorderPayloadSchema, result: SceneReorderResultSchema },
+  "scene.generateVideos": { payload: SceneGenerateVideosPayloadSchema, result: SceneGenerateVideosResultSchema },
+  "scene.approve": { payload: SceneApprovePayloadSchema, result: SceneApproveResultSchema },
+  "scene.editWithClaude": { payload: SceneEditWithClaudePayloadSchema, result: SceneEditWithClaudeResultSchema },
+  "scene.undoEdit": { payload: SceneUndoEditPayloadSchema, result: SceneUndoEditResultSchema },
+});

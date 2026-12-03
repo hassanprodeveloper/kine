@@ -1,0 +1,47 @@
+# Review 3: Build amendment 3 (PLAN.final.md working tree) and the skip-e2e owner rule
+
+Reviewer: independent plan reviewer (`H/agents/reviewer.md`). Input: the whole of Build amendment 3 as it stands in the working tree. Parts of it were swept into `aff1117`, `41ae47e` and `1051085` (LEDGER "Process slip"), so I read §3 (`PLAN.final.md:46-80`), S2-T10c, S2-T10d, S2-T11a to S2-T19, S4-T22, S5-T11a, S5-T15, S6-T03 to S6-T05, §5, §7, §9 and §10, not only `git diff`. I also read `docs/redesign/reviews/plan-amendment-3-review-2.md`, the last LEDGER entries and the code cited below. The app was not run. No test was run. I read the Playwright 1.65.1 runner source for the `--list` behavior.
+
+## What I checked
+
+- **File state.** `cmp docs/redesign/PLAN.md docs/redesign/PLAN.final.md` gives no output, so the files are identical.
+- **Review 2 findings:**
+  - MAJOR 1 (behavior command launches Electron): resolved. §3 (`:46`) defines app-launching specs and names eight files. `grep -lE "live-app|launchApp|_electron|electron\.launch|out/main" tests/behavior/*.spec.ts` gives exactly those eight. G6 and M8 are mixed, as stated: the fixture tests are at `G6…spec.ts:5` and `M8…spec.ts:5-8, :68`, and the `launchApp()` tests at `:23` and `:49`. S2-T10d owns a source-derived `testIgnore` (`playwright.behavior.config.ts` has no `testIgnore` today, `:7-19`), splits the mixed files before ignoring per file, and keeps the moved tests unchanged. Until S2-T10d merges, the LEDGER's `grep -LE` command applies. The design is sound. Playwright list mode runs only the load task (`runner/index.js:7238-7240`: no global setup, no webServer), so `KINE_LIVE_APP=1 … --list` loads the eight files without launching anything. Every launch sits inside a test body (`C7…:74`, `G8…:17`, `H10…:43`, `live-app.ts:22`). `__kineStore` exists on the fixture server (`main.tsx:19` under `__KINE_TEST_MODE__`, defined `true` at `vite.fixtures.config.ts:12`), so the G6 and M8 ports can drive the store as the live tests do (`M8…:55-57`, `G6…:34`). `tsconfig.node.json` includes `tests`, so the new `.app.spec.ts` and `.fixture.spec.ts` files are typechecked.
+  - MAJOR 2 (missing seeds): resolved in substance. Each seed now has an owner: S2-T11a (`scene-review` opens the panel), S2-T11b (`scene-approve-confirm`, `scene-approved`), S2-T17 (`canvas-node-spec`), S4-T13, S4-T14, S5-T11a (with `LiveFixture` rendering `HomeScreen`) and S5-T15. Each owner lists `seed.ts` and `seed.test.ts`. §3 rule 1 makes a missing seed a plan gap. The data the seeds name exists: `SCENE_REVIEW` (S05) and `SCENE_APPROVED` (S04) are at `scene-data.ts:98-121`, and `EMPTY_SHEETS` (Nadia, Lantern, Customs) at `canvas-data.ts:294-298`. `seed.test.ts:10,19` pins three keys and nine nodes, and S2-T17 relaxes the nine-node check to the pipeline seeds. One wording problem remains (MINOR 1).
+  - MINOR 1 (`not rendered` vs outside the viewport): resolved. Rule 4 adds a `<name> not-rendered` line, and S2-T10c tests both the line and the printout.
+  - MINOR 2 (body box not a rectangle): resolved. The artboard ∩ moved pane is one rectangle, overlays become `bodymask` lines masked in both crops, and a synthetic mid-body overlay test covers it.
+- **Skip-e2e owner rule ↔ LEDGER.** §3 (`:49-52`) matches the 2026-11-29 entry: no deferred list, `pnpm verify`, both design lints, fixture specs and visual scripts kept, review and verification kept, test-mode build skipped. The only "deferred" left in the plan is in the history row (`:1435`), which is marked superseded. The leftover "on the live app" and "moved to the live app" wording (S4-T06, S4-T14 to S4-T16, S5-T11a to S5-T11c, S6-T03) is covered by §3's catch-all ("On the live app" means the live-seeded fixture). S6-T03 and S6-T04 state the replacement explicitly.
+- **S2-T10d dependencies and parallel.** It depends on nothing. S2-T16 depends on it for verification only (the C7 port). S2-T11a depends on it in file order (the M8 port). Its Parallel line excludes exactly those two. S2-T18 (C3) and S2-T19 (C1, C4) add new fixture files of their own, so the file sets are disjoint.
+- **Ruling (a), spec-sheet exception.** Justified. `regions/canvas-node-spec.txt:7-16` puts `failed`, `interrupted` and `planned` on the state-specimen boxes. `planned` is not in `NODE_STATES` (`packages/schema/src/events/node.ts:5`). The specimens are caption cards, not sheet bodies (`canvas-data.ts:305-313`). The six section nodes, at their reference origins (`:1-6`, at most 952 × 660 px), fit the pane at scale 1. The exception applies to this screen only, and an over-count still exits 1.
+- **Ruling (b), no live video-card-states run.** Justified. `CARD_STATES` (`canvas-data.ts:319-350`) repeats SH01, SH03, SH04 and SH05 and holds clock values (`elapsed: '0:42'`). Live cards exist only inside a Shots strip. The replacement check needs one carve-out (MINOR 2) and a region box (MINOR 3).
+- **§9 "Not covered".** Complete for what the app-launching and e2e specs covered: the G8 real window, main ↔ engine wiring (vault, recovery and onboarding included), media and H10 playback, perf budgets, the packaged build, and suite drift. G6's post-close Home render in the real `App` is reduced to a store assertion in the port, and the static `shell-home` fixture carries the Home tab state. That is acceptable, and I do not count it as a finding.
+- **Spot checks:** `LiveFixture.tsx:17-20`, `seed.ts:9-15, :129-136`, `stub-client.ts:1-2` (acks every command with `null` and sends no frames, which is why R4, R5 and C5 rely on seeded state plus unit and core tests, as the rows say), `store/index.ts:55-62`, and `measure-regions.mjs:32-43`.
+
+## Findings
+
+### MINOR 1: S2-T11a duplicates an existing seed field, and the literal merge leaves the panel closed (S2-T11a Files; §10 review-2 row)
+
+`LiveSeed` already has `selection?: Selection` (`seed.ts:13-14`, from S2-T10 `6133dd6`). `install` sets `selection` and `rightPanel: rightPanelFor(selection)` from it (`LiveFixture.tsx:18-20`), and `canvas-app-view` already uses it (`seed.ts:132`). S2-T11a instead adds a `ui` partial "merged after it sets the project screen, `LiveFixture.tsx:18`". A seed with `ui: { selection: S05 }` merged after line 20 gives a scene selection with `rightPanel: null`, so the panel stays closed. The `scene-review` gate would catch this, but the row does not say how to avoid it. Fix: S2-T11a sets the existing `selection: { kind: 'scene', id: <S05> }` on the `scene-review` seed and needs no `ui` part. S2-T11b adds a `ui` partial only for `approveSceneId`, merged without overwriting `selection` or `rightPanel`. Update the §10 and §5 wording ("opens the panel through `ui.selection`") to match.
+
+### MINOR 2: the per-state `GenerationCard` check cannot be strict prop equality (S2-T15 Acceptance, first bullet)
+
+The `CARD_STATES` entries carry fixture placeholders: `poster: poster(POSTER.x)` is a colour and shade pair (`canvas-data.ts:188`), and `avatars: AVATARS` is the letters `A M H` (`:166`). The live card's poster comes from the take's media, and its avatars from sheet references, which S4-T07 delivers (the static gate excludes the avatars until then). "Props equal to that state's `CARD_STATES` entry" therefore fails on the ready, paused and failed entries, or pushes the builder to fake the data. Fix: require equality on every prop except `poster` (asserted present on the states that draw one) and `avatars` (asserted present from S4-T07, absent before).
+
+### MINOR 3: the static "video card states" region has no measured box (S2-T15; pre-existing, now the only pixel gate for the card states)
+
+`regions/canvas-node-spec.txt` has only the 16 `k-node--*` lines. `REGION_CLASSES` (`measure-regions.mjs:33-43`) has no card-row selector. §5 forbids typed boxes. S2-T15's Files do not include `measure-regions.mjs`. The row is older than this amendment, but ruling (b) now makes this region the only pixel gate for the drawn card states, so a builder will hit a plan gap. Fix: S2-T15 names the box source, either a selector added to `REGION_CLASSES` (with `measure-regions.mjs`, its test and `regions/canvas-node-spec.txt` in Files) or the static full-screen diff instead.
+
+### MINOR 4: `--list --grep` with no matching fixture test exits 1 (S2-T10d Acceptance, first bullet)
+
+In list mode Playwright loads with `failOnLoadErrors: true` and throws `No tests found` when nothing matches (`runner/index.js:6761-6769, :7239`). No fixture test has a G8 or H10 title, and no C1 title exists until S2-T19. So `--list --grep "G8"`, `"H10"` and, before S2-T19, `"C1"` exit 1 instead of "listing only fixture tests". Fix: accept "zero tests (`No tests found`)" for those greps, or add `--pass-with-no-tests`. A related point: the mechanism says `_electron` "from `playwright`". `@playwright/test` also exports `_electron`, so match the import name from either module, as the LEDGER grep does.
+
+### MINOR 5: stale line cites (§3 `:46`, S2-T19)
+
+The C1 test is at `C1-zoom-range.spec.ts:22`, not `:19`, and the M4 test is at `:47`, not `:44`. Update the cites.
+
+## Notes (not findings)
+
+- The amendment's partial presence in `aff1117`, `41ae47e` and `1051085` is a LEDGER process issue, not a plan defect. The approved state still needs its own explicit commit of `PLAN.final.md` and `PLAN.md`.
+- The `R/store/index.ts` "`ui.selection` kind `scene`" item in S2-T11a's Files is already done by S2-T10 (`store/index.ts:55-58`). That is harmless, because the builder will find it present.
+
+VERDICT: APPROVED

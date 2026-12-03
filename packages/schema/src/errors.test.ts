@@ -2,9 +2,14 @@ import { describe, expect, it } from "vitest";
 import { ERROR_CODES, ErrorCodeSchema, KineErrorSchema } from "./errors";
 
 describe("ErrorCodeSchema", () => {
-  it("has 27 codes and each parses", () => {
-    expect(ERROR_CODES).toHaveLength(27);
+  it("has 30 codes and each parses", () => {
+    expect(ERROR_CODES).toHaveLength(30);
     for (const c of ERROR_CODES) expect(ErrorCodeSchema.parse(c)).toBe(c);
+  });
+  it("includes llm_credit, llm_timeout, llm_incompatible (Q-1-14a)", () => {
+    for (const c of ["llm_credit", "llm_timeout", "llm_incompatible"]) {
+      expect(ErrorCodeSchema.parse(c)).toBe(c);
+    }
   });
   it("rejects unknown code", () => {
     expect(ErrorCodeSchema.safeParse("nope").success).toBe(false);

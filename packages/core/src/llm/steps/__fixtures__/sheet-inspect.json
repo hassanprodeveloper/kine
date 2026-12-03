@@ -1,0 +1,6 @@
+{
+  "issues": [
+    { "category": "outfit_or_prop_drift", "severity": "medium", "note": "The jacket is brown in the side view and black in the front view.", "region": "side view" }
+  ],
+  "suggestions": ["Keep the jacket black in every view."]
+}

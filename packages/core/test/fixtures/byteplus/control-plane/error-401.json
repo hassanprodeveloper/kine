@@ -1,0 +1,5 @@
+{
+  "source": "docs, UNVERIFIED (error body shape assumed; the client keeps whatever code/message the body carries)",
+  "status": 401,
+  "body": { "error": { "code": "AuthenticationError", "message": "The access key or signature is not valid." } }
+}

@@ -1,0 +1,77 @@
+import * as z from "zod";
+import { UlidSchema } from "../ids";
+import { PinSchema } from "../issue";
+import { defineCommandSchemas } from "./map";
+
+/**
+ * `take.approve` (03 §3, W24): selects the take on its card and approves the shot (`selected_take_id`, `shot.approved_at`,
+ * `shot.status = 'approved'`). It starts no job, attempt or take (C13). A repeat answers `already_approved`.
+ */
+export const TakeApprovePayloadSchema = z.strictObject({ takeId: UlidSchema });
+export const TakeApproveResultSchema = z.strictObject({
+  takeId: UlidSchema,
+  cardId: UlidSchema,
+  outcome: z.enum(["approved", "already_approved"]),
+});
+
+/**
+ * `take.finalize` (03 §3, W25, A-8): generates the final take of an approved shot whose selected take is a ready draft. The
+ * final take is a new take (`kind='final'`, `parent_take_id` = the draft); when it is ready it becomes the selected take and
+ * the shot stays approved. `resolution` defaults to the manifest's first final resolution. A repeat while a final take exists
+ * answers `already_finalizing` with that take.
+ */
+export const TakeFinalizePayloadSchema = z.strictObject({ takeId: UlidSchema, resolution: z.string().min(1).optional() });
+export const TakeFinalizeResultSchema = z.strictObject({
+  takeId: UlidSchema,
+  draftTakeId: UlidSchema,
+  cardId: UlidSchema,
+  outcome: z.enum(["submitted", "already_finalizing"]),
+});
+
+/** `take.reportIssue` (DL-99): stores an `issue` row from the user's note and optional pin. */
+export const TakeReportIssuePayloadSchema = z.strictObject({
+  takeId: UlidSchema,
+  note: z.string().min(1).max(2000),
+  pin: PinSchema.optional(),
+});
+export const TakeReportIssueResultSchema = z.strictObject({ issueId: UlidSchema });
+
+/** `take.analyzeIssue` (DL-99, 08 §7): Claude turns the reported issue into structured issues. */
+export const TakeAnalyzeIssuePayloadSchema = z.strictObject({ issueId: UlidSchema });
+export const TakeAnalyzeIssueResultSchema = z.strictObject({ issueIds: z.array(UlidSchema), summary: z.string() });
+
+/** `take.revise` (DL-99): a new take on the same card from the chosen issues; replaces `take.reviseAfterReject`. */
+export const TakeRevisePayloadSchema = z
+  .strictObject({
+    fromTakeId: UlidSchema,
+    issueIds: z.array(UlidSchema).min(1),
+    withLessons: z.boolean(),
+    /** The user's edited issue text (DL-99 (3)); each id must also be in `issueIds`. Stored on `issue.note` before the revise starts. */
+    issueEdits: z.array(z.strictObject({ issueId: UlidSchema, note: z.string().min(1).max(500) })).optional(),
+  })
+  .refine((p) => (p.issueEdits ?? []).every((e) => p.issueIds.includes(e.issueId)), { message: 'issueEdits must name ticked issues', path: ['issueEdits'] });
+export const TakeReviseResultSchema = z.strictObject({ takeId: UlidSchema });
+
+/** `take.select` (DL-99): Accept and Restore; sets `current_take_id` and `selected_take_id` on the card. */
+export const TakeSelectPayloadSchema = z.strictObject({ takeId: UlidSchema });
+export const TakeSelectResultSchema = z.strictObject({ cardId: UlidSchema, takeId: UlidSchema });
+
+declare module "./map" {
+  interface CommandMap {
+    "take.approve": { payload: z.input<typeof TakeApprovePayloadSchema>; result: z.output<typeof TakeApproveResultSchema> };
+    "take.finalize": { payload: z.input<typeof TakeFinalizePayloadSchema>; result: z.output<typeof TakeFinalizeResultSchema> };
+    "take.reportIssue": { payload: z.input<typeof TakeReportIssuePayloadSchema>; result: z.output<typeof TakeReportIssueResultSchema> };
+    "take.analyzeIssue": { payload: z.input<typeof TakeAnalyzeIssuePayloadSchema>; result: z.output<typeof TakeAnalyzeIssueResultSchema> };
+    "take.revise": { payload: z.input<typeof TakeRevisePayloadSchema>; result: z.output<typeof TakeReviseResultSchema> };
+    "take.select": { payload: z.input<typeof TakeSelectPayloadSchema>; result: z.output<typeof TakeSelectResultSchema> };
+  }
+}
+
+defineCommandSchemas({
+  "take.approve": { payload: TakeApprovePayloadSchema, result: TakeApproveResultSchema },
+  "take.finalize": { payload: TakeFinalizePayloadSchema, result: TakeFinalizeResultSchema },
+  "take.reportIssue": { payload: TakeReportIssuePayloadSchema, result: TakeReportIssueResultSchema },
+  "take.analyzeIssue": { payload: TakeAnalyzeIssuePayloadSchema, result: TakeAnalyzeIssueResultSchema },
+  "take.revise": { payload: TakeRevisePayloadSchema, result: TakeReviseResultSchema },
+  "take.select": { payload: TakeSelectPayloadSchema, result: TakeSelectResultSchema },
+});

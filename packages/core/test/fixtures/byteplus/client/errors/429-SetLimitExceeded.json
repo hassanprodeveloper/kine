@@ -1,0 +1,24 @@
+{
+  "source": "docs, UNVERIFIED",
+  "scenario": "429-SetLimitExceeded",
+  "recordedAt": "2026-11-28",
+  "request": {
+    "method": "POST",
+    "path": "/contents/generations/tasks"
+  },
+  "response": {
+    "status": 429,
+    "body": {
+      "error": {
+        "code": "SetLimitExceeded",
+        "message": "Safe Experience Mode limit reached; change it in the console. Request id: 0217000000000000000000000000000000000000abc"
+      },
+      "request_id": "0217000000000000000000000000000000000000abc"
+    }
+  },
+  "expect": {
+    "code": "quota_exhausted",
+    "providerCode": "SetLimitExceeded",
+    "message": "Safe Experience Mode limit reached; change it in the console."
+  }
+}

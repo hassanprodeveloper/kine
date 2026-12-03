@@ -1,6 +1,6 @@
 # 05 — Provider layer
 
-The engine reaches each provider through **one client**. On top of the client, each model has a **manifest** (data) and an **adapter** (code). The canvas and tracker never branch on provider or model. Facts were checked on 2026-11-27; URLs are given per fact.
+The engine reaches each provider through **one client**. On top of the client, each model has a **manifest** (data) and an **adapter** (code). The canvas and tracker never branch on provider or model. Facts were checked on 2026-11-27 and the provider facts re-checked on 2026-12-01; URLs are given per fact.
 
 ```mermaid
 flowchart LR
@@ -17,12 +17,12 @@ flowchart LR
 
 | Provider | Base URL | Auth | Test-key call (free) | Source |
 |---|---|---|---|---|
-| BytePlus ModelArk (data plane) | `https://ark.ap-southeast.bytepluses.com/api/v3` | `Authorization: Bearer <API key>` | `GET /models` | https://docs.byteplus.com/en/docs/modelark/base-url-and-authentication · https://docs.byteplus.com/en/docs/modelark/models-api |
-| BytePlus ModelArk (control plane, **asset library only**) | `https://ark.ap-southeast-1.byteplusapi.com/?Action=<X>&Version=2024-01-01` | AK/SK HMAC-SHA256 request signing (no API key) | `ListAssetGroups` (UNVERIFIED as a cheap test) | https://docs.byteplus.com/en/docs/modelark/create-asset-api |
-| Kling (new API only) | `https://api-singapore.klingai.com` | `Authorization: Bearer <API key>`. The legacy AK/SK JWT is **not used** | `GET /account/costs` (≤1 QPS) | https://kling.ai/document-api/api/get-started/authentication · https://kling.ai/document-api/api/assets/account-usage |
-| MiniMax (international, V2 video) | `https://api.minimax.io` | `Authorization: Bearer <API key>`, no GroupId | `GET /v2/query/video_generation?page_size=1` (UNVERIFIED as free) | https://platform.minimax.io/docs/api-reference/video-generation-v2-create |
-| OpenAI Images | `https://api.openai.com/v1` | `Authorization: Bearer <API key>` | `GET /models` (also returns `shutdown_date`) | https://developers.openai.com/api/reference/resources/models/methods/list |
-| Google Gemini | `https://generativelanguage.googleapis.com/v1beta` | `x-goog-api-key: <key>` | `GET /models` | https://aistudio.google.com/api-reference/models |
+| BytePlus ModelArk (data plane) | `https://ark.ap-southeast.bytepluses.com/api/v3` | `Authorization: Bearer <API key>` | `GET /models` (confirmed 2026-12-01) | https://docs.byteplus.com/en/docs/modelark/base-url-and-authentication · https://docs.byteplus.com/en/docs/modelark/models-api |
+| BytePlus ModelArk (control plane, **asset library only**) | `https://ark.ap-southeast-1.byteplusapi.com/?Action=<X>&Version=2024-01-01` | AK/SK HMAC-SHA256 request signing (no API key) | `ListAssetGroups` (UNVERIFIED as a cheap test). The control-plane base URL is "Not specified" on the authentication page (https://docs.byteplus.com/docs/en/modelark/base-url-and-authentication.md, 2026-12-01), so it is UNVERIFIED; contract test: one signed `ListAssetGroups` call (spike S1, P-8) | https://docs.byteplus.com/en/docs/modelark/create-asset-api |
+| Kling (new API only) | `https://api-singapore.klingai.com` | `Authorization: Bearer <API key>`. The legacy AK/SK JWT is **not used** | `GET /account/costs` (free, QPS ≤1, `start_time` and `end_time` required; confirmed 2026-12-01; see Key tests). Key shown once; optional IP allowlist per key | https://kling.ai/document-api/api/get-started/authentication.md · https://kling.ai/document-api/api/assets/account-usage.md (2026-12-01) |
+| MiniMax (international, V2 video) | `https://api.minimax.io` | `Authorization: Bearer <API key>`, no GroupId | `GET /v2/query/video_generation?page_size=1` (**UNVERIFIED** as free; see Key tests) | https://platform.minimax.io/docs/api-reference/video-generation-v2-create |
+| OpenAI Images | `https://api.openai.com/v1` | `Authorization: Bearer <API key>` | `GET /models` (also returns `shutdown_date`; **UNVERIFIED** as free, see Key tests) | https://developers.openai.com/api/reference/resources/models/methods/list (2026-12-01) |
+| Google Gemini | `https://generativelanguage.googleapis.com/v1beta` | `x-goog-api-key: <key>` | `GET /models` (**UNVERIFIED** as free, see Key tests) | https://aistudio.google.com/api-reference/models (2026-12-01) |
 
 Client rules:
 
@@ -38,16 +38,28 @@ Client rules:
 |---|---|---|---|---|---|
 | BytePlus video | `POST /contents/generations/tasks` | `GET /contents/generations/tasks/{id}` (20 QPS) | `GET /contents/generations/tasks?filter.task_ids=…&filter.model=…&page_size≤500` (**1 QPS**, no time filter, no client ref) | `DELETE …/{id}` (queued → `cancelled`; running = no-op; succeeded/failed/cancelled/expired records are **deleted**; cancelled records auto-delete after 24 h; docs 2026-11-27, not exercised, https://docs.byteplus.com/docs/en/modelark/cancel-or-delete-video-generation-tasks-api.md · `docs/research/2026-11-27/Q-S-4.md` §3) | `content.video_url` (24 h, 2.5: ≤100 downloads), `content.last_frame_url` |
 | BytePlus image | `POST /images/generations` (sync) | — | — | — | `data[].url` (24 h) or `b64_json` |
-| Kling | `POST /text-to-video/{model}`, `/image-to-video/{model}`, `/omni-video/{model}` | `GET /tasks?task_ids=a,b` or `?external_task_ids=` (batch) | `POST /tasks` (cursor, ≤500, 30-day window) | none | result URL (kept 30 days) |
-| MiniMax | `POST /v2/video_generation` | `GET /v2/query/video_generation/{task_id}` | `GET /v2/query/video_generation?filter.task_ids=…` (7 days) | `DELETE /v2/video_generation/{task_id}` (queued only) | `task.content.url` (TTL UNVERIFIED; re-query for a fresh URL) |
-| OpenAI | `POST /images/generations` or `/images/edits` (sync) | — | — | — | `data[].b64_json` |
-| Gemini | `POST /models/{model}:generateContent` (sync) | — | — | — | `inlineData` parts |
+| Kling | `POST /text-to-video/{model}`, `/image-to-video/{model}`, `/omni-video/{model}` | `GET /tasks?task_ids=a,b` or `?external_task_ids=` (batch) | `POST /tasks` (body `start_time`/`end_time` in ms, default last 30 days; `cursor` set → times ignored; `limit` default 100, max 500; `filters[]` `status` or `product_type`) | none documented (**UNVERIFIED**; contract test: `POST /tasks/{id}/cancel` and `DELETE /tasks/{id}`, expect 404 / 1202) | `outputs[].url` (kept 30 days, hotlink-protected) |
+| MiniMax | `POST /v2/video_generation` | `GET /v2/query/video_generation/{task_id}` | `GET /v2/query/video_generation?filter.task_ids=…` (7 days; `page_num`, `page_size` max **UNVERIFIED**; contract test: `page_size` 1, 100, 1000) | `DELETE /v2/video_generation/{task_id}` (queued → `cancelled`, no charge; succeeded/failed → record deleted; running and cancelled → error, HTTP code **UNVERIFIED**; contract test: DELETE a running task, record HTTP and `error.type`) | `task.content.url` (TTL UNVERIFIED; re-query for a fresh URL) |
+| OpenAI | `POST /images/generations` (JSON) or `/images/edits` (JSON `images[]` of `{image_url\|file_id}`, or multipart `image[]`) (sync) | — | — | — | `data[].b64_json` (+ `usage`) |
+| Gemini | `POST /models/{model}:generateContent` (sync; Interactions equivalent `POST /v1beta/interactions`, not built) | — | — | — | `inlineData` parts (`{mimeType, data}` base64) |
 
 Fact (docs 2026-11-27, not exercised; `docs/research/2026-11-27/Q-S-4.md` §3): the 20 QPS (GET) and 1 QPS (list) figures are **not** on the GET/list task pages (UNVERIFIED there; 07 cites the tutorial page); `page_size` ≤500 is confirmed. The list takes `page_num` [1,500], `page_size` [1,500] default 20, `filter.status`, `filter.task_ids` (repeated), `filter.model` (exact, one value), `filter.service_tier`.
 
 Sources: https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api · https://docs.byteplus.com/en/docs/modelark/list-video-generation-tasks-api · https://docs.byteplus.com/en/docs/modelark/get-video-generation-task-api · https://docs.byteplus.com/en/docs/modelark/image-generation-api · https://kling.ai/document-api/api/video/3-0-omni/video-omni · https://platform.minimax.io/docs/api-reference/video-generation-v2-query · https://platform.minimax.io/docs/api-reference/video-generation-v2-list · https://platform.minimax.io/docs/api-reference/video-generation-v2-delete · https://developers.openai.com/api/reference/resources/images/methods/generate · https://aistudio.google.com/api-reference/generate-content
 
-Decision: Gemini uses `generateContent`. Google describes it as "legacy" but "fully supported". The Interactions API is an open item (P-3).
+Decision (owner, 2026-12-01): Gemini stays on `generateContent` (`POST /v1beta/models/{model}:generateContent`). Google's image docs now lead with the Interactions API (`POST /v1beta/interactions`, header `Api-Revision: 2026-05-20`, body `model`, `input`, `response_format{type,mime_type,aspect_ratio,image_size}`, image in `output_image.data`; https://aistudio.google.com/docs/image-generation, 2026-12-01). generateContent is documented as "now considered legacy" and "remains fully supported"; Interactions is "the recommended interface for all new projects" and GA as of June 2026 (https://aistudio.google.com/docs/interactions, 2026-12-01). The image docs cover only Interactions, so nothing there documents the generateContent image request; a contract test covers it. The meaning of `Api-Revision` is **UNVERIFIED** (contract test: call interactions with and without the header and compare). Open item P-3 stays open. Imagen (`:predict`) is **not built**: Google lists it as shut down (`imagen-4.0-generate-001`, `-ultra-`, `-fast-` on 2026-08-17; previews on 2026-02-17; https://aistudio.google.com/docs/models · https://aistudio.google.com/docs/deprecations, 2026-12-01).
+
+### Key tests
+
+Rows S5-T17..T20 build `key-test.ts` from this table. Discovery: core globs `packages/core/src/providers/*/key-test.ts` (`buildKeyTests(files)`); a provider folder without a `key-test.ts` is not listed by `provider.list` and not offered in setup or the Providers page. A key test is `keyTest(engine, candidateKey?)`: with a candidate it tests that pasted key in memory without saving it (`provider.testAndSave`); without one it tests the saved key. A provider may export an optional `afterSave(engine)` that runs after a key is stored. A call that returns the success shape means the key is valid. Anything marked **UNVERIFIED** is pinned by a recorded contract fixture before the adapter relies on it (2026-12-01 unless noted).
+
+| Provider | Request | Success | Failure codes | Source |
+|---|---|---|---|---|
+| BytePlus | `GET https://ark.ap-southeast.bytepluses.com/api/v3/models`, Bearer | 200 model list | 401 `AuthenticationError`, `InvalidAccountStatus`; 403 `AccountOverdueError`, `OperationDenied.ServiceOverdue` (§2) | https://docs.byteplus.com/docs/en/modelark/models-api.md · https://docs.byteplus.com/docs/en/modelark/error-codes.md |
+| OpenAI | `GET https://api.openai.com/v1/models`, Bearer, no params | 200 `{object:"list", data:[{id, created, object:"model", owned_by, shutdown_date?}]}`; `shutdown_date` is an optional date string or null (example "2026-10-23") | 401 "Incorrect API key provided" / "Invalid Authentication" (`error.code` not documented); 403 "Country, region, or territory not supported"; 429 "Rate limit reached for requests" (honor `Retry-After`). **UNVERIFIED**: free of charge (page silent; contract test: spike with a zero-balance key, expect 200) and no quota error on `/models` (contract test: zero-credit key) | https://developers.openai.com/api/reference/resources/models/methods/list · https://developers.openai.com/api/docs/guides/error-codes |
+| Gemini | `GET https://generativelanguage.googleapis.com/v1beta/models`, header `x-goog-api-key` | Body lists models (`name` = `models/{model}`, `supportedGenerationMethods[]`); HTTP status not stated on the page (**UNVERIFIED**; the fixture records it) | 429 `rate_limit_exceeded`; 403 `permission_denied`. Invalid key: status **UNVERIFIED** (the api-key page gives none; contract test: `GET /models` with a bad key, expect 400 or 403, record both). **UNVERIFIED**: free of charge (no cost statement; check billing after calls) and pagination (`pageSize` default/max, `nextPageToken`; contract test: `?pageSize=1`) | https://aistudio.google.com/api-reference/models · https://aistudio.google.com/docs/api-errors · https://aistudio.google.com/docs/api-key |
+| Kling | `GET https://api-singapore.klingai.com/account/costs?start_time=<ms>&end_time=<ms>`, Bearer. Free ("This API is free to call"); QPS ≤1; both times required, `resource_pack_name` optional; max window **UNVERIFIED** (contract test: 1-day window) | `{code, message, request_id, data:{code, msg, resource_pack_subscribe_infos:[{resource_pack_name, resource_pack_id, resource_pack_type, resource_pack_tier, resource_pack_applicable_models, total_quantity, remaining_quantity (12 h delay), purchase_time, effective_time, invalid_time, status (toBeOnline/online/expired/runOut)}]}}`. HTTP status **UNVERIFIED** (the page lists none; the error-codes table gives 200 / code 0; contract test: live call with a valid key). Treat HTTP 200 and `code === 0` as valid | 401 / 1000–1004 (key invalid; malformed bearer giving 1002 vs 1000 **UNVERIFIED**, test: `Bearer x`); 403 / 1305 (IP not in the key's allowlist: key valid, fix the allowlist). Over QPS: code **UNVERIFIED** (presumably 429 / 1302; test: 3 calls in 100 ms). Empty or unpaid account: **UNVERIFIED** (429 / 1100–1102 or 200 with empty/`runOut` packs; test: key on an account with no packs) | https://kling.ai/document-api/api/assets/account-usage.md · https://kling.ai/document-api/api/get-started/error-codes.md |
+| MiniMax | `GET https://api.minimax.io/v2/query/video_generation?page_size=1`, Bearer (owner decision 2026-12-01: this is the key test). Documented read-only list call; **UNVERIFIED** as free (the list and pricing pages say nothing on billing; no other free validation endpoint is documented) | 200 `{items:[…], total:N}` (`items` empty when no task in 7 days) | 401 `authorized_error` (internal 1004 or 2049, which one is **UNVERIFIED**); 429 `rate_limit_error`; 500 `server_error`. Validates the key but **cannot detect a zero balance**: 402 `insufficient_balance_error` is documented only on create. Contract test: a recorded fixture of the 200 for a valid key and the 401 for an invalid key (also record the zero-balance 200 vs 402 and confirm the call is not billed) | https://platform.minimax.io/docs/api-reference/video-generation-v2-list.md · https://platform.minimax.io/docs/api-reference/errorcode |
 
 ## 2. Error mapping
 
@@ -90,6 +102,8 @@ Decision: Gemini uses `generateContent`. Google describes it as "legacy" but "fu
 | BytePlus | 400 `Input*SensitiveContentDetected.PrivacyInformation` | `real_person_detected` | same |
 | BytePlus | 400 `Input*/Output*SensitiveContentDetected[.PolicyViolation]`, `SensitiveContentDetected` | `content_rejected` | same |
 | BytePlus | 400 `InvalidParameter.*` (sync, or async `TaskTypeConstraint`/`TaskTypeMismatch`) | `invalid_request` | same · https://docs.byteplus.com/en/docs/modelark/seedance-2-5 |
+| BytePlus | 400 `InvalidParameter.UnsupportedParameter` | `invalid_request` | same (2026-12-01) |
+| BytePlus | 400 `OutputImageSensitiveContentDetected.DeepFake` | `content_rejected` | same (2026-12-01) |
 | BytePlus | task `expired` | `provider_error` (not auto-retried; the user retries) | https://docs.byteplus.com/en/docs/modelark/get-video-generation-task-api |
 | Kling | 401 / 1000–1004 | `auth_invalid` | https://kling.ai/document-api/api/get-started/error-codes |
 | Kling | 429 / 1100, 1101, 1102 | `quota_exhausted` | same |
@@ -98,8 +112,9 @@ Decision: Gemini uses `generateContent`. Google describes it as "legacy" but "fu
 | Kling | 404 / 1203 | `model_not_enabled` | same |
 | Kling | 400 / 1300, 1301 | `content_rejected` | same |
 | Kling | 429 / 1302 | `rate_limited` | same |
-| Kling | 429 / 1303 | `rate_limited` + lower limiter concurrency by 1 | https://kling.ai/document-api/api/get-started/concurrency-rules |
+| Kling | 429 / 1303 (docs 2026-12-01: "parallel task over resource pack limit"; creates have no QPS limit, only concurrency; retry with exponential backoff ≥1 s) | `rate_limited` + lower limiter concurrency by 1 | https://kling.ai/document-api/api/get-started/concurrency-rules.md |
 | Kling | 429 / 1304 (IP whitelist) | `permission_denied` | error-codes |
+| Kling | 403 / 1305 (request IP not in the key's allowlist; fix under API Keys > Edit) | `permission_denied` | https://kling.ai/document-api/api/get-started/error-codes.md (2026-12-01) |
 | Kling | 500 / 5000; 503 / 5001; 504 / 5002 | `provider_error` / `provider_overloaded` / `timeout` | same |
 | MiniMax | 401 `authorized_error` (1004), 2049 | `auth_invalid` | https://platform.minimax.io/docs/api-reference/video-generation-v2-create · https://platform.minimax.io/docs/api-reference/errorcode |
 | MiniMax | 402 `insufficient_balance_error` (1008) | `quota_exhausted` | same |
@@ -107,23 +122,28 @@ Decision: Gemini uses `generateContent`. Google describes it as "legacy" but "fu
 | MiniMax | 429 `rate_limit_error` (1002), 1045 concurrency | `rate_limited` | same |
 | MiniMax | 400 `bad_request_error` (2013) | `invalid_request` | same |
 | MiniMax | 2069 model no longer available | `model_not_enabled` | errorcode |
-| MiniMax | 529 overloaded, 500 | `provider_overloaded` / `provider_error` | v2-create |
-| OpenAI | 401 | `auth_invalid` | https://developers.openai.com/api/docs/guides/error-codes |
-| OpenAI | 429 `credit_balance_exhausted`, `*_spend_limit_exceeded`, `organization_usage_limit_exceeded`, type `insufficient_quota` | `quota_exhausted` | same |
-| OpenAI | 429 "Rate limit reached…", `slow_down` | `rate_limited` | same |
-| OpenAI | 503 `server_is_overloaded`; 5xx | `provider_overloaded` / `provider_error` | same |
-| OpenAI | `moderation_blocked` (type `image_generation_user_error`) | `content_rejected` | https://developers.openai.com/api/docs/guides/image-generation |
-| OpenAI | 403 org not verified | `permission_denied` (message: verify the organization) | same |
-| Gemini | 429 `rate_limit_exceeded` / `too_many_requests` (legacy `RESOURCE_EXHAUSTED`) | `rate_limited` | https://aistudio.google.com/docs/api-errors |
+| MiniMax | 2022 model does not exist | `model_not_enabled` | https://platform.minimax.io/docs/api-reference/errorcode (2026-12-01) |
+| MiniMax | 2064 server high load, 2066 timed out (retryable) | `provider_overloaded` / `timeout` | same |
+| MiniMax | 529 `overloaded_error` (HTTP only on create; not in the internal code table, **UNVERIFIED** as an internal code), 500 `server_error` | `provider_overloaded` / `provider_error` | v2-create |
+| OpenAI | 401 "Invalid Authentication", "Incorrect API key provided", "You must be a member of an organization to use the API", "IP not authorized" | `auth_invalid` | https://developers.openai.com/api/docs/guides/error-codes (2026-12-01) |
+| OpenAI | 429 `credit_balance_exhausted`, `organization_spend_limit_exceeded`, `project_spend_limit_exceeded`, `organization_usage_limit_exceeded`, type `insufficient_quota` ("Retrying won't restore access") | `quota_exhausted` | same |
+| OpenAI | 429 "Rate limit reached for requests", type `rate_limit_error` code `slow_down`; honor `Retry-After` | `rate_limited` | same |
+| OpenAI | 503 "Model temporarily overloaded" (type `service_unavailable_error`, code `server_is_overloaded`); 500 "The server had an error while processing your request" | `provider_overloaded` / `provider_error` | same |
+| OpenAI | `moderation_blocked` (type `image_generation_user_error`; user-correctable, no auto-retry; optional `moderation_details` `{moderation_stage, categories[]}`). HTTP status **UNVERIFIED** (assume 400; contract test: record a fixture with a policy-violating prompt) | `content_rejected` | https://developers.openai.com/api/docs/guides/image-generation (2026-12-01) |
+| OpenAI | 403 "Country, region, or territory not supported" | `permission_denied` | https://developers.openai.com/api/docs/guides/error-codes (2026-12-01) |
+| OpenAI | 403 org not verified ("API Organization Verification is needed before using GPT Image models" is documented; the exact 403 message/code is **UNVERIFIED**; match status 403 + message regex `/verif/i`; contract test: mock 403, or record a fixture from a real unverified org) | `permission_denied` (message: verify the organization) | https://developers.openai.com/api/docs/guides/image-generation (2026-12-01) |
+| Gemini | 429 `rate_limit_exceeded` (per-minute) / `too_many_requests` (legacy uppercase `RESOURCE_EXHAUSTED`, **UNVERIFIED** which form the service returns, P-6) | `rate_limited` | https://aistudio.google.com/docs/api-errors |
 | Gemini | 429 `quota_exceeded` (daily) | `quota_exhausted` | same |
 | Gemini | 400 `failed_precondition` (billing) | `quota_exhausted` | same |
 | Gemini | 400 `invalid_request` / `INVALID_ARGUMENT` | `invalid_request` | same |
 | Gemini | 403 `permission_denied` | `permission_denied` | same |
-| Gemini | 503 / 504 | `provider_overloaded` / `timeout` | same |
-| Gemini | `finishReason` ∈ SAFETY, PROHIBITED_CONTENT, IMAGE_SAFETY, IMAGE_PROHIBITED_CONTENT, IMAGE_RECITATION; `blockReason` set | `content_rejected` | https://aistudio.google.com/api-reference/generate-content |
+| Gemini | 404 `not_found`, `model_not_found` | `model_not_enabled` | same (2026-12-01) |
+| Gemini | 500 `api_error` | `provider_error` | same |
+| Gemini | 503 `service_unavailable` / 504 `deadline_exceeded` | `provider_overloaded` / `timeout` | same |
+| Gemini | `finishReason` ∈ SAFETY, PROHIBITED_CONTENT, IMAGE_SAFETY, IMAGE_PROHIBITED_CONTENT, IMAGE_RECITATION (confirmed 2026-12-01; the enum also has RECITATION, BLOCKLIST, SPII, OTHER, MALFORMED_RESPONSE and others, which fall to `provider_error`); `blockReason` ∈ SAFETY, OTHER, BLOCKLIST, PROHIBITED_CONTENT, IMAGE_SAFETY | `content_rejected` | https://aistudio.google.com/api-reference/generate-content |
 | Gemini | `finishReason` NO_IMAGE / IMAGE_OTHER | `provider_error` (auto ≤1, UNVERIFIED that a retry helps) | same |
 
-Unknown codes map to `provider_error` and are logged with the provider code for triage. The exact Gemini code strings returned by `generateContent` are UNVERIFIED (P-6).
+Unknown codes map to `provider_error` and are logged with the provider code for triage. Google's error page documents the body as `{"error":{"code":"<snake_case>","message":"…"}}` with no uppercase status strings (https://aistudio.google.com/docs/api-errors, 2026-12-01). What `generateContent` actually returns (snake_case or uppercase gRPC status) is **UNVERIFIED** (P-6); contract test: send a malformed body and an invalid key, record `error.code` and `error.status`. MiniMax internal-code → HTTP mapping (e.g. 1004 and 2049 both 401, 1045 → 429) is **UNVERIFIED**; contract test: record HTTP and body code for a bad key and for a rate limit; the adapter keys on both the HTTP status and the code in the message.
 
 ## 3. Adapter interface
 
@@ -191,6 +211,10 @@ ModelManifest = z.object({
     refs: z.object({ images: z.number(), videos: z.number(), audios: z.number(),
                      audio: z.object({ minSec: z.number(), maxSec: z.number(), totalMaxSec: z.number(),
                                        maxBytes: z.number(), formats: z.array(z.string()) }).optional(), // audio-ref limits (DL-07; added 2026-11-28)
+                     video: z.object({ minSec: z.number(), maxSec: z.number(), totalMaxSec: z.number(),
+                                       maxBytes: z.number() }).optional(),          // per-clip video-ref limits (06 SE-5; added 2026-11-28, Q-1-66)
+                     image: z.object({ minRatio: z.number(), maxRatio: z.number(), minSidePx: z.number(),
+                                       maxSidePx: z.number(), maxBytes: z.number().optional() }).optional(), // per-image limits (06 SE-8; Q-1-66)
                      elements: z.number(), total: z.number().nullable(),
                      imageMaxBytes: z.number(), requestMaxBytes: z.number().nullable(), // null = not documented (unverified[])
                      videoTransport: z.enum(['url_or_asset','data_uri','none']),
@@ -227,8 +251,12 @@ ParamSpec = { key: string; type: 'enum'|'int'|'number'|'bool'|'string';
               label: string; help?: string; default: unknown;
               options?: Array<{ value: string|number; label: string }>; min?: number; max?: number; step?: number;
               providerField: string;          // JSON path in payload, e.g. 'settings.resolution'
-              showWhen?: Cond; group?: 'basic'|'advanced'; projectDefaultKey?: string }
+              showWhen?: Cond; group?: 'basic'|'advanced'; projectDefaultKey?: string;
+              fixed?: boolean;                // 06 "fixed <value>": always sent as `default`, never shown or user-editable
+              hidden?: boolean }              // 06 "hidden": set by the engine (e.g. `draft` from take kind), never shown
 ```
+
+`fixed` and `hidden` params are not rendered by the form; `fixed` values are sent verbatim, `hidden` values come from the engine. Per-file reference limits (clip durations, byte sizes, pixel ranges: 06 SE-5/SE-6/SE-8) are numbers in `refs.*` and are enforced by the adapter's `validate()`; the rules DSL checks counts and params only. Advisory behaviour that is not a param check (06 SE-9 "character without identity → ref omitted + PF-ID-1") belongs to reference assembly and pre-flight (slice 2), not to `rules`.
 
 - The form renders **only** `manifest.params` (DL-07). Shared settings (aspect ratio, resolution, duration) appear only when the model declares them, and only with that model's options.
 - When a shot switches models, values the new model rejects are dropped. The form marks the dropped fields ("not supported by X") and never carries them over silently.
@@ -307,12 +335,12 @@ Transport constraints:
 
 | Provider | Images | Video refs | Audio refs | Limits | Source |
 |---|---|---|---|---|---|
-| BytePlus Seedance | data URI, URL, or `asset://` | **URL or `asset://` only (no base64)** → V1 does not send video refs to Seedance unless they are assets (P-2) | data URI, URL, `asset://` (wav/mp3 ≤15 MB) | image <30 MB, body ≤64 MB | https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api |
+| BytePlus Seedance | data URI, URL, or `asset://` (jpeg, png, webp, bmp, tiff, gif; heic/heif on 2.0 and later) | **URL or `asset://` only (no base64)** → V1 does not send video refs to Seedance unless they are assets (P-2) | data URI, URL, `asset://` (wav/mp3 ≤15 MB) | image <30 MB, body ≤64 MB | https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api |
 | BytePlus Seedream | URL or base64 | — | — | 10–14 images | https://docs.byteplus.com/en/docs/modelark/image-generation-api |
-| Kling | URL or base64 (UNVERIFIED for the new API; contract test) | URL | — | image ≤10 MB | https://kling.ai/document-api/api/video/3-0-omni/video-omni |
-| MiniMax | public URL, `mm_file://`, or data URI | same (≤50 MB) | same (≤15 MB) | body ≤64 MB, ≤12 mixed files | https://platform.minimax.io/docs/guides/video-generation |
-| OpenAI | `image_url` (data URL ≤20,971,520 chars) or `file_id`; 1–16 | — | — | — | https://developers.openai.com/api/reference/resources/images/methods/edit |
-| Gemini | inline base64 (≤14 images) | — | — | REST inline size UNVERIFIED | https://aistudio.google.com/docs/image-generation |
+| Kling | URL or base64 (confirmed 2026-12-01 on 4.0 / 4.0-flash / 3.0 / 3.0-turbo I2V, omni and o1) | URL only (3.0-omni, o1); 4.0 omni: mp4/mov ≤300 MB | — | image ≤50 MB (3.x, o1), ≤30 MB (4.x); ≥300 px; ratio 1:2.5–2.5:1 (3.x, o1) / 2:5–5:2 (4.x) | https://kling.ai/document-api/api/video/3-0-omni/video-omni.md · https://kling.ai/document-api/api/video/4-0/image-to-video.md (2026-12-01) |
+| MiniMax | public URL, `mm_file://`, or data URI; JPG/JPEG/PNG/WEBP/HEIC/HEIF, ≤30 MB, 256–5,760 px, ratio 0.4–2.5 | same (mp4/mov, H.264/H.265, ≤50 MB, 23.976–60 fps) | same (wav/mp3, ≤15 MB) | body ≤64 MB, ≤12 mixed files | https://platform.minimax.io/docs/guides/video-generation |
+| OpenAI | `image_url` (data URL ≤20,971,520 chars) or `file_id` (JSON), or multipart `image[]`; 1–16. Accepted formats **UNVERIFIED** (contract test: post png, jpeg, webp and gif, record which return 400) | — | — | per-file size not documented for reference images ("<50MB" only for image + mask pairs) | https://developers.openai.com/api/reference/resources/images/methods/edit |
+| Gemini | inline base64 (≤14 images); size and MIME limits **UNVERIFIED** (the page defers to Image understanding; contract test: 1, 5, 15, 25 MB inline PNG/JPEG/WEBP refs, find the 400 threshold) | — | — | REST inline size UNVERIFIED | https://aistudio.google.com/docs/image-generation |
 
 The engine encodes data URIs in a worker thread (no main-loop stalls). It downscales images to the provider's maximum side or byte size, and keeps the original on disk.
 
@@ -371,7 +399,7 @@ Runs on `shot.preflight` (each time the form changes, debounced) and again just 
 | PF-DRAFT | `take.finalize` on a model with `draft.kind = none`, or the draft is past its `ttlDays` | block |
 | PF-DISK | Free disk > max(2 GB, expected output × 3) | block |
 
-Claude checks (DL-10) run only in autopilot or when the user presses **Check** (`shot.check`): film-context contradictions and content-filter risk. They return warnings with a suggested rewrite and never block ([08](08-llm-backends.md)).
+Claude checks (DL-10) run only when the user presses **Check** (`shot.check`; autopilot is removed and nothing generates automatically, DL-50): film-context contradictions and content-filter risk. They return warnings with a suggested rewrite and never block ([08](08-llm-backends.md)).
 
 ## 10. Draft → final
 
@@ -390,9 +418,9 @@ No change to canvas, tracker, schema or store.
 |---|---|---|
 | P-1 | Identity registration for sheets without a live public URL (G-4) | Spike S1. S1 NOT RUN 2026-11-27 (DL-26, PL-4): run `node spikes/byteplus/assets.ts register` and `trusted-output`; docs-only analysis and recommendation in `docs/spikes/S1.md` §S1.6 2026-11-28: owner's production integration shows `CreateAsset` needs a public URL (base64 not accepted) → default is lock-time registration from the fresh Seedream URL; trusted-output probe moves to the pre-release live checks (DL-32). |
 | P-2 | Video refs to Seedance need URL/asset; can a short-lived `asset://` be created via CreateAsset for video refs? | Spike S1. UNVERIFIED; S1 NOT RUN 2026-11-27 (DL-26, PL-4): run `node spikes/byteplus/assets.ts register` (S1.5 registers an image only; no S1 task covers video assets) |
-| P-3 | Gemini Interactions API (`/v1beta/interactions`, "recommended for new projects") vs `generateContent`; meaning of the `Api-Revision` header | Slice 9 contract test |
-| P-4 | Kling new API: base64 image acceptance; duplicate `external_task_id` behaviour | Slice 9 contract test |
+| P-3 | Gemini Interactions API (`/v1beta/interactions`, "recommended for new projects") vs `generateContent`; meaning of the `Api-Revision` header. Owner decision 2026-12-01: stay on `generateContent`; the image docs cover only Interactions, so the generateContent image request is pinned by the contract test | Slice 9 contract test |
+| P-4 | Kling new API: duplicate `external_task_id` behaviour (docs say unique per account, nothing on duplicates; test: submit twice with the same id, record the code). Base64 image acceptance is confirmed (docs 2026-12-01) | Slice 9 contract test |
 | P-5 | Whether BytePlus honours `seed` on Seedance 2.x (docs list Seedance 1.0 only) | Spike S1. Docs: `seed` is an integer in [-1, 2147483647], default -1, and the documented support list covers Seedance 1.0 pro / pro fast only (docs 2026-11-27, not exercised, `docs/research/2026-11-27/Q-S-4.md` §2); 2.x stays UNVERIFIED. S1 NOT RUN 2026-11-27 (DL-26, PL-4): run `node spikes/byteplus/seedance.ts seed-check` 2026-11-28: the owner's production integration sends no `seed` on any Seedance model (each attempt is a new video) → `seed.supported=false` stands (DL-36: unconfirmed capability ships off). |
-| P-6 | Exact Gemini legacy error strings from `generateContent` | Slice 9 contract test |
+| P-6 | Exact Gemini legacy error strings from `generateContent`; invalid-key status on `GET /models` | Slice 9 contract test |
 | P-7 | Which identity image (full sheet vs headshot crop) gives the best Seedance consistency | Spike S1. UNVERIFIED; S1 NOT RUN 2026-11-27 (DL-26, PL-4): run `node spikes/byteplus/assets.ts register && node spikes/byteplus/assets.ts use` (full sheet only; a crop needs its own public URL) |
 | P-8 | BytePlus asset `ProjectName` default and cheap AK/SK test call | Spike S1. `ListAssetGroups` needs `Filter` (docs 2026-11-27, not exercised, `docs/research/2026-11-27/Q-S-5.md` §1); default and rights error stay UNVERIFIED; S1 NOT RUN 2026-11-27 (DL-26, PL-4): run `node spikes/byteplus/assets.ts test-access` |

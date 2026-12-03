@@ -9,7 +9,7 @@ Slice 10 (editor) is v1.1 and not planned here.
 | **0 — Foundation ∥ Spikes** | Unit **F** = tasks 1.01–1.05 (✅ verified 2026-11-27, `docs/verification/slice-F.md`) (monorepo, CI, schema/core bases, secure Electron shell) and unit **S** = spikes S1–S3 (✅ verified 2026-11-28, `docs/verification/slice-S.md`; live runs NOT RUN per DL-26/Q-S-17, see PL-4, PL-11), built at the same time | 2 planners, then builders | Both verified and merged to `main` |
 | **1 — Plan everything** | One `kine-planner` per unit in parallel: `1` (1.06–1.36), `2`, `3`, `B` (B.00), `4`–`9`; then the Group B ownership matrix (✅ planned 2026-11-28: `docs/plans/slice-1…9.md`, `slice-B.md`, `group-B.md`; decisions DL-27…DL-37). One batched round of human questions | Parent + planners (`kine-plan-all`) | All plans committed on `main`, no OPEN questions |
 | **2 — Build** | 1 → 2 → 3 → B.00 → **Group B (4 ∥ 5 ∥ 6 ∥ 7 ∥ 8, DL-23)** → 9; parallel waves inside each; each unit refreshes its plan first | Builders in temporary worktrees, reviewers, verifier | Each unit verified and merged |
-| **3 — Studio** | Unit **H** = Home Studio ([16-studio.md](16-studio.md), DL-40…DL-46): standalone image/video generation from Home with Claude enhancement and live history; projects move to the sidebar. Planned by one `kine-planner` (unit `H`), built and verified like any unit | Planner, builders, reviewers, verifier | `docs/verification/slice-H.md` PASS, merged |
+| **3 — Studio** | *Superseded by the redesign (DL-57): home generation is built as slice S5 of `docs/redesign/PLAN.final.md`, after the canvas rework and remaining canvas features.* Unit **H** = Home Studio ([16-studio.md](16-studio.md), DL-40…DL-46): standalone image/video generation from Home with Claude enhancement and live history; projects move to the sidebar. Planned by one `kine-planner` (unit `H`), built and verified like any unit | Planner, builders, reviewers, verifier | `docs/verification/slice-H.md` PASS, merged |
 
 
 ## Rules
@@ -114,6 +114,8 @@ flowchart LR
 
 ## Slice 1 — Thin path
 
+**✅ verified 2026-11-28** (`docs/verification/slice-1.md`; PASS after fix wave 1). NOT RUN: PRE-RELEASE-S1 (no BytePlus key), Mac VP9 timing, Gatekeeper first launch, `pnpm dev` CSP launch, perf.yml in CI.
+
 Onboarding (CLI check, BytePlus key, default models) → new project → paste script → `claude -p` extracts scenes → open one scene → one shot with a manual prompt → Seedance 2.5 → take downloaded → proxy plays on the canvas.
 
 | ID | Goal | Files | Acceptance | Test | Commit |
@@ -141,15 +143,15 @@ Onboarding (CLI check, BytePlus key, default models) → new project → paste s
 | 1.21 | Backend-agnostic step runner | `core/llm/runner.ts`, `core/llm/steps/`, `core/llm/backends/fake/` | Capability matching per [08](08-llm-backends.md#llm-backend-layer); runner does llm_run rows, zod validation, retry once, node states; no vendor code outside `backends/` (dep-cruiser rule) | unit with `FakeBackend` | `feat(core): run llm steps through backend interface` |
 | 1.21b | `claude-cli` backend | `core/llm/backends/claude-cli/*` | Flag set + env rules from [08](08-llm-backends.md) (strip API-key env, session UUID, stream-json); `continue` via `--resume`; passes conformance suite | conformance suite with fake claude (ok, invalid→ok, signed out, limit, timeout) | `feat(core): add claude code cli backend` |
 | 1.22 | `script.extract` (scenes) → scenes node | `core/llm/steps/script-extract.ts`, `schema/llm/script-extract.ts` | Approve → scenes node (preparing→working→ready); missing fields flagged; `context/film.md` v1 written | unit + fake claude | `feat: extract scenes from approved script` |
-| 1.23 | Scenes node UI | `desk/renderer/nodes/ScenesNode.tsx` | Edit/add/remove/reorder (fractional keys), approve; virtualized list | Playwright | `feat(desktop): edit and approve scene list` |
-| 1.24 | Create videos → shots sub-canvas | `core/commands/scene/*`, `desk/renderer/canvas/SceneCanvas.tsx` | Shots node per scene (node-first); manual shot with prompt + duration | Playwright | `feat: open scene shots canvas with manual shot` |
+| 1.23 | Scenes node UI | `desk/renderer/nodes/ScenesNode.tsx` | *Superseded by `docs/redesign/PLAN.final.md` S2-T09, S2-T11a, S2-T11b: each scene is approved on its own in the scene review panel (W17–W19, DL-53); no list approval.* Edit/add/remove/reorder (fractional keys), approve; virtualized list | Playwright | `feat(desktop): edit and approve scene list` |
+| 1.24 | *Superseded by `docs/redesign/PLAN.final.md` S2-T04b, S2-T12, S2-T14: Generate videos → one Shots node per scene on the root canvas (W20, W22, DL-52, DL-55); no shots sub-canvas.* Create videos → shots sub-canvas | `core/commands/scene/*`, `desk/renderer/canvas/SceneCanvas.tsx` | Shots node per scene (node-first); manual shot with prompt + duration | Playwright | `feat: open scene shots canvas with manual shot` |
 | 1.25 | card.generate → take/attempt/job | `core/commands/card/*`, `core/domain/attempt.ts` | Rows committed before submit; attempt `waiting` | unit transitions | `feat(core): create takes and attempts for generation` |
 | 1.26 | Seedance adapter submit | `core/providers/byteplus/seedance.ts` | Payload golden JSON for text-only shot; job saved with idem_key before HTTP | contract tests | `feat(core): submit seedance 2.5 jobs` |
 | 1.27 | Limiter + BytePlus poller | `core/tracker/*` | Concurrency per account tier; adaptive interval; coalesced updates | unit fake clock | `feat(core): poll byteplus jobs adaptively` |
 | 1.28 | Atomic download | `core/storage/download.ts` | `.part` → verify → rename; asset ready; retry | unit with MockAgent | `feat(core): download results atomically` |
 | 1.29 | ffmpeg runner + proxy + poster | `core/media/ffmpeg.ts`, `core/media/proxy.ts`, `apps/desktop/resources/ffmpeg/*` | Proxy + poster for take; bounded queue | integration with lavfi test media | `feat(core): create proxies and posters` |
 | 1.30 | `app-media://` with Range | `desk/main/media-protocol.ts` | 206 seeks; 404/403 rules; no paths leaked | unit (handler) + e2e video seek | `feat(desktop): serve media by id with range support` |
-| 1.31 | Shot card UI | `desk/renderer/nodes/ShotCardNode.tsx` | Badge from attempt state; elapsed; poster; hover plays proxy muted; ≤4 players | Playwright | `feat(desktop): show shot card status and preview` |
+| 1.31 | *Superseded by `docs/redesign/PLAN.final.md` S2-T15: video card in the Shots strip (W22, W24).* Shot card UI | `desk/renderer/nodes/ShotCardNode.tsx` | Badge from attempt state; elapsed; poster; hover plays proxy muted; ≤4 players | Playwright | `feat(desktop): show shot card status and preview` |
 | 1.32 | Minimal detail overlay | `desk/renderer/overlay/*` | Large player, prompt, model, timing, provider job id, Reveal | Playwright | `feat(desktop): add take detail overlay` |
 | 1.33 | Errors + Retry + restart resume | `core/tracker/recover.ts`, `core/providers/byteplus/errors.ts` | Card failed with reason; Retry new attempt; relaunch resumes polling; submitting→unknown (manual confirm) | unit + e2e kill engine mid-job | `feat: retry failed generations and resume after restart` |
 | 1.34 | Seeded perf project + perf CI (baseline) | `tooling/seed/*`, `apps/desktop/e2e/perf/*` | 2-hour seed generated; 500-node canvas pan FPS & single-card re-render measured; budgets from [13](13-ui.md) enforced as warnings | CI perf job | `test(perf): add seeded two-hour project and canvas budget` |
@@ -183,20 +185,24 @@ Critical chain: 1.01 → 1.04 → 1.17 → 1.19 → 1.20 → 1.22 → 1.23 → 1
 | 1.22a | Chunked scene extraction (DL-27, PL-2) | see plan | ≤25 scenes per call; subjects merged and `missing[]` computed in code | unit + fake claude | `feat(core): extract long scripts in chunks` |
 | 1.29b | Proxy fallback when no hardware encoder (DL-31; branch set by GATE-WIN-MEDIA) | see plan | VP9 if present and ≥~1× realtime, else no proxy, play original | integration | `feat(core): add proxy fallback for missing hardware encoders` |
 | 1.37 | Guard + boundary hardening, CI fixes (PL-8, PL-5, red CI); first commit of slice 1 | `scripts/guard.sh`, `.github/workflows/ci.yml`, boundary tests | G1 catches side-effect imports; depcruise fixture tests for schema/renderer; boundary test no longer times out on CI; CI runs `.githooks/commit-msg` over pushed commits | CI | `ci: harden import guards and fix boundary test timeout` |
+| 1.38 | Design tokens + UI primitives, dark only (DL-38) | `desk/renderer/styles/{tokens,base}.css`, `desk/renderer/ui/*`, `desk/renderer/App.tsx`, `scripts/guard.sh` (G10) | `color-scheme: dark`, no light/toggle code; every 13 §14.1 token defined once; primitives render; body bg `rgb(28, 29, 28)`; app-frame + empty-state screenshot; G10 passes | Playwright + guard | `feat(desktop): add dark design tokens and ui primitives` |
+| 1.39 | Geist typography tokens (DL-38 typography amendment) | `desk/renderer/styles/{tokens,base}.css`, `desk/renderer/ui/*`, `scripts/guard.sh` (G10 font-size/line-height), `apps/desktop/resources/licenses/fonts/Geist-OFL.txt` | body Geist 13/20; every `--text-*` size token exact; `document.fonts.check('13px Geist')`; no off-origin font request; old `--font-size-*` tokens removed | Playwright + guard | `feat(desktop): bundle geist and set typography tokens` |
 
 ## Slice 2 — Characters and identity
 
+**⏸ Paused 2026-11-28 for the UI redesign** — waves 1–2 merged (2.02–2.07, 2.10, 2.11), not verified; 2.01/2.08/2.09 parked as WIP branches. Status and resume steps: `docs/PHASE-2-STATUS.md`.
+
 | ID | Goal | Files | Acceptance | Test | Commit |
 |---|---|---|---|---|---|
-| 2.01 | Extract subjects | `core/llm/steps/script-extract.ts`, `schema/llm/*` | Characters/props/locations with fields; missing flagged; nothing invented | unit fake claude | `feat: extract characters props and locations` |
+| 2.01 | Extract subjects (done by redesign S4-T01) | `core/llm/steps/script-extract.ts`, `schema/llm/*` | Characters/props/locations with fields; missing flagged; nothing invented | unit fake claude | `feat: extract characters props and locations` |
 | 2.02 | Subjects & looks domain | `core/commands/subject/*`, migration | CRUD subject/look; soft delete blocked when used | unit | `feat(core): add subjects and looks` |
 | 2.03 | Sheet nodes on canvas | `desk/renderer/nodes/SheetNode.tsx` | One node per subject; looks list; fields form | Playwright | `feat(desktop): show sheet nodes` |
-| 2.04 | Style node | `core/commands/style/*`, `desk/renderer/nodes/StyleNode.tsx` | Style block saved; scene override; injected by formatter | unit formatter | `feat: add project style block` |
+| 2.04 | *Superseded by `docs/redesign/PLAN.final.md` S2-T02: there is no Style node (W1, DL-51); style data and commands kept, editing Unspecified (owner): U25/Q2.* Style node | `core/commands/style/*`, `desk/renderer/nodes/StyleNode.tsx` | Style block saved; scene override; injected by formatter | unit formatter | `feat: add project style block` |
 | 2.05 | Seedream 5.5 adapter (sync) | `core/providers/byteplus/seedream.ts`, `models/seedream-5-5.ts` | Sync job path through limiter; b64/url saved atomically | contract tests | `feat(core): generate images with seedream 5.5` |
-| 2.06 | sheet.generate (three-view template) | `core/llm/templates/sheet.ts`, `core/commands/sheet/*` | Character 3-view, prop multi-angle, location wide prompts; editable prompt | unit | `feat: generate character prop and location sheets` |
+| 2.06 | sheet.generate (three-view template) | `core/llm/templates/sheet.ts`, `core/commands/sheet/*` | Claude writes the sheet prompt from name, description, refs and skills; editable before Generate sheet (W12, DL-54; `docs/redesign/PLAN.final.md` S4-T03). | unit | `feat: generate character prop and location sheets` |
 | 2.07 | sheet.upload | `core/commands/sheet/*` | File copied into `sheets/...`; asset + take | unit | `feat: upload existing sheet images` |
 | 2.08 | Lock look + derived look | `core/domain/lock.ts` | Lock rules per [04](04-state-machines.md#look-sheet-lock) | unit | `feat(core): lock looks and derive new looks` |
-| 2.09 | Panel crops | `core/media/crops.ts`, `desk/renderer/sheets/CropEditor.tsx` | Default thirds; user adjust; saved in `panel_crops_json` | unit | `feat: crop sheet panels` |
+| 2.09 | Panel crops | `core/media/crops.ts`, `desk/renderer/sheets/CropEditor.tsx` | Default thirds; user adjust; saved in `panel_crops_json`. *Redesign: crops may stay engine-only for provider refs; a crop UI is not in the design (W10). Unspecified (owner): U10/Q7.* | unit | `feat: crop sheet panels` |
 | 2.10 | BytePlus AK/SK credential + signer | `core/providers/byteplus/signer.ts`, settings UI | Signed control-plane call works; keys in vault | contract tests (signature golden) | `feat(core): sign byteplus control plane requests` |
 | 2.11 | Identity registration | `core/providers/byteplus/assets.ts`, `core/commands/identity/*` | "Register for Seedance" → group/asset → poll `Active` → `identity` row; failures surfaced | contract + unit | `feat: register locked looks in byteplus asset library` |
 | 2.12 | Auto-attach refs to shots | `core/domain/refs.ts`, `core/commands/shot/*` | `shot_look` picks look; Seedance payload uses `asset://` for registered looks | contract golden | `feat: auto-attach locked looks to shots` |
@@ -229,23 +235,22 @@ Critical chain: 1.01 → 1.04 → 1.17 → 1.19 → 1.20 → 1.22 → 1.23 → 1
 | 3.03 | `shot.writePrompts` step | `core/llm/steps/write-prompts.ts`, `core/llm/context.ts` | Per-call context assembly per [08](08-llm-backends.md); ShotSpec per shot | unit | `feat: write structured shot prompts` |
 | 3.04 | Generation form from manifest | `desk/renderer/form/*` | Fields only from that model's params; rules errors inline; prefill order | vitest + Playwright | `feat(desktop): render generation form from manifest` |
 | 3.05 | Native draft + Finalize | `core/commands/take/*`, `seedance.ts` | Draft 480p; Finalize in overlay (1080p/4k), expiry warning day 12, disabled after 14 | contract + unit | `feat: finalize seedance drafts from overlay` |
-| 3.06 | Takes history, select, approve, reject reasons | `core/commands/take/*`, overlay | Take strip, arrow keys, compare side-by-side | Playwright | `feat: manage takes with approve and reject reasons` |
+| 3.06 | Takes history, select, approve, reject reasons | `core/commands/take/*`, overlay | Take strip, arrow keys, compare side-by-side | Playwright | `feat: manage takes with approve and reject reasons` — *compare, accept and restore fold into redesign S20 (DL-99); the strip is built* |
 | 3.07 | Variants (n takes) | `core/commands/card/*` | n=1..manifest max → n takes | unit | `feat(core): create one take per variant` |
 | 3.08 | Batch drafts per scene + script-order scheduler | `core/tracker/scheduler.ts` | Drafts for all cards; script order; limiter respected | unit fake clock | `feat: batch drafts per scene in script order` |
 | 3.09 | Provider concurrency settings | `core/app/provider-settings.ts`, Settings UI | Tier + concurrency ≤ documented max | unit | `feat: configure provider concurrency` |
 | 3.10 | Connectivity monitor + offline pause | `core/connectivity/*`, banner | Confirmed offline pauses polls/submits/downloads; resumes after stable 5 s | unit fake net + e2e | `feat: pause and resume on connectivity loss` |
 | 3.11 | Provider pause/resume (quota/auth) | `core/tracker/provider-state.ts` | Quota/auth pause that provider only; Resume re-tests key | unit | `feat: pause provider on quota or auth errors` |
 | 3.12 | Unknown-submit reconcile | `core/tracker/reconcile.ts` | Heuristic auto-match or user confirm UI | unit with list fixtures | `feat: reconcile unconfirmed submits` |
-| 3.13 | Frame samples + Claude draft review | `core/media/frames.ts`, `core/llm/steps/draft-review.ts` | Review on demand; auto only in autopilot (DL-10); flag on card | unit | `feat: review drafts with claude` |
+| 3.13 | Frame samples + Claude draft review | `core/media/frames.ts`, `core/llm/steps/draft-review.ts` | Review on demand only (W21, DL-50); flag on card | unit | `feat: review drafts with claude` |
 | 3.14 | Revise after reject | `core/llm/steps/revise.ts` | Reason → revised ShotSpec → reroll | unit | `feat: revise prompt from rejection reason` |
-| 3.15 | Claude pre-flight check | `core/llm/steps/preflight-check.ts` | "Check" button + autopilot only | unit | `feat: add claude preflight check` |
-| 3.16 | Scene autopilot | `core/autopilot.ts` | split → prompts → drafts, persisted stages, resume | unit + e2e | `feat: run scene autopilot` |
-| 3.17 | Resume buttons + home paused state | `core/commands/project/*`, home UI | Project/scene Resume from first unfinished card | unit | `feat: resume project and scene work` |
+| 3.15 | Claude pre-flight check | `core/llm/steps/preflight-check.ts` | "Check" button, on demand only (W21, DL-50) | unit | `feat: add claude preflight check` |
+| 3.17 | Resume buttons + home paused state | `core/commands/project/*`, home UI | Project/scene Resume from first unfinished card. *Redesign: engine resume stays; UI placement Unspecified (owner): U19 (home is generation, DL-57).* | unit | `feat: resume project and scene work` |
 | 3.18 | Notifications as events | `core/events/notify.ts`, main notifier | "Drafts ready" OS notification | unit | `feat: notify when drafts are ready` |
 | 3.19 | Spend log | `core/spend.ts`, overlay, scene/project totals | Only provider-reported usage | unit | `feat: show provider-reported usage` |
-| 3.20 | Full detail overlay | overlay | All PRD fields/actions incl. errors, Retry as is / Submit with changes | Playwright | `feat(desktop): complete detail overlay` |
+| 3.20 | Full detail overlay | overlay | All PRD fields/actions incl. errors, Retry as is / Submit with changes | Playwright | `feat(desktop): complete detail overlay` — *Submit with changes = `take.revise` in S20 (DL-99)* |
 | 3.21 | Perf budgets enforced | `apps/desktop/e2e/perf/*` | 100 in-flight simulated; budgets fail CI | perf CI | `test(perf): enforce generation tracking budgets` |
-| 3.22 | Slice e2e | `e2e/shot-planning.spec.ts` | Autopilot to drafts, finalize, approve; offline mid-run | e2e | `test(e2e): cover shot planning` |
+| 3.22 | Slice e2e | `e2e/shot-planning.spec.ts` | Generate drafts, finalize, approve; offline mid-run | e2e | `test(e2e): cover shot planning` |
 
 **Waves** (parallel within a wave, max 3 builders; [parallel-work](../process/parallel-work.md)). `kine-slice-plan` verifies disjoint **Owns** per wave.
 
@@ -254,7 +259,7 @@ Critical chain: 1.01 → 1.04 → 1.17 → 1.19 → 1.20 → 1.22 → 1.23 → 1
 | 1 | 3.01, 3.02, 3.04, 3.07, 3.09, 3.10, 3.18, 3.19 | 3.09 owns app.db `provider_settings` change; ShotSpec contract (3.01) lands here for wave 2 |
 | 2 | 3.03, 3.05, 3.06, 3.11, 3.12, 3.13 | 3.06 owns take strip/compare; overlay shell untouched until 3.20 |
 | 3 | 3.08, 3.14, 3.15, 3.20 |  |
-| 4 | 3.16, 3.17, 3.21 |  |
+| 4 | 3.17, 3.21 | 3.16 (scene autopilot) removed: no autopilot (W21, DL-50) |
 | 5 | 3.22 | Slice e2e |
 
 **Phase 1 refinements (2026-11-28).** `docs/plans/slice-3.md` is authoritative (new wave 0). Splits: 3.04 → 3.04a/3.04b, 3.20 → 3.20a/3.20b. New rows:
@@ -341,11 +346,11 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 
 | ID | Goal | Files | Acceptance | Test | Commit |
 |---|---|---|---|---|---|
-| 6.01 | Keyframe cards (start/end) | `core/commands/card/*`, `ShotCardNode` | Generate/approve start (and optional end) with image model | unit | `feat: generate shot keyframes` |
+| 6.01 | *Held by `docs/redesign/PLAN.final.md`: keyframes Unspecified (owner): U2/Q1.* Keyframe cards (start/end) | `core/commands/card/*`, `ShotCardNode` | Generate/approve start (and optional end) with image model | unit | `feat: generate shot keyframes` |
 | 6.02 | First/last frame roles | adapters | Seedance first/last frame payloads; rules (ratio adaptive) | contract golden | `feat: send keyframes as first and last frames` |
 | 6.03 | Last-frame capture | `core/media/frames.ts` | `return_last_frame` where supported else ffmpeg | unit | `feat: capture last frame of takes` |
 | 6.04 | Strict chaining | `core/domain/chain.ts`, scheduler | Blocked until previous final approved (DL-09) | unit | `feat: chain shots on approved finals` |
-| 6.05 | Use last frame as next start + stale chain | take commands, UI | Action + warning | unit + Playwright | `feat: reuse last frame and flag stale chains` |
+| 6.05 | *Held by `docs/redesign/PLAN.final.md`: Unspecified (owner): U3; chaining stays (6.04, W23).* Use last frame as next start + stale chain | take commands, UI | Action + warning | unit + Playwright | `feat: reuse last frame and flag stale chains` |
 | 6.06 | Slice e2e | `e2e/continuity.spec.ts` | | e2e | `test(e2e): cover keyframes and chaining` |
 
 **Waves** inside Group B: see the combined table in § Group B (6.02 runs in G3 there).
@@ -357,6 +362,8 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | 6.02p | Seedance frame-role probe (spike, no spend; live run pre-release, DL-32) | `spikes/byteplus/frames.ts`, `docs/spikes/S1-frames.md` | dry-run bodies for first / first+last / 16:9 cases | node --test | `chore(spike): probe seedance first and last frame roles` |
 
 ## Slice 7 — Skills
+
+> **Superseded by DL-68 (2026-12-02).** Skills are built by the redesign cards S6-T07, T09, T15–T17 and S6-T23–T29 (`docs/redesign/tasks/`); rows 7.01–7.08 and 9.15 below are history.
 
 | ID | Goal | Files | Acceptance | Test | Commit |
 |---|---|---|---|---|---|
@@ -429,11 +436,11 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | 9.14 | Slice e2e: each additional provider thin path (14 §7) | see plan | see plan | e2e | `test(e2e): cover additional provider thin paths` |
 | 9.15 | Skill picker on the `script.write` step | `desk/renderer/nodes/script/slots/ScriptGenerateSlot.tsx` | selection via `skill.select`; runs record `skill_use` (mode `system`) | unit + Playwright | `feat: add skill picker to script writing` |
 | 9.16 | `content.rewrite` after a content rejection (08 §7) | see plan | rewrite proposed, user accepts/edits, never auto-submitted | unit + Playwright | `feat: rewrite prompts after content rejection` |
-| 9.17 | `lesson.propose` from rejected takes (08 §7) | see plan | proposed lesson; Approve appends to film.md; Dismiss hides | unit + Playwright | `feat: propose film lessons from takes` |
+| 9.17 | *Replaced by DL-100 (scoped lessons, redesign S21): lessons are never appended to film.md* | — | — | — | — |
 
 ## Phase 3 — Studio (unit H)
 
-Starts after Phase 2 (every unit through slice 9 verified, DL-46). Spec: [16-studio.md](16-studio.md). Plan file `docs/plans/slice-H.md`, branch `slice/H-studio`. Reuses the tracker, adapters, manifests, formatter, LLM runner, overlay and media pipeline built in Phase 2.
+*Superseded by the redesign (DL-57): home generation is built as slice S5 of `docs/redesign/PLAN.final.md`, not after Phase 2.* Spec: [16-studio.md](16-studio.md). Plan file `docs/plans/slice-H.md`, branch `slice/H-studio`. Reuses the tracker, adapters, manifests, formatter, LLM runner, overlay and media pipeline built in Phase 2.
 
 | ID | Goal | Files | Acceptance | Test | Commit |
 |---|---|---|---|---|---|
@@ -441,15 +448,15 @@ Starts after Phase 2 (every unit through slice 9 verified, DL-46). Spec: [16-stu
 | H.02 | Schema contracts | `schema/commands/studio.ts`, `schema/queries/studio.ts`, `schema/events/studio.ts` | Every command/query/event in 16 §8 with zod payloads; `attempt.updated.providerStatus`, `take.upserted.favorite` | vitest round-trip | `feat(schema): add studio contracts` |
 | H.03 | Studio library bootstrap | `core/studio/library.ts` | `_studio/` created/opened at engine start, registry row `kind='studio'`, fixed `studio` node, lock; project commands and lists ignore it | unit (temp dirs) | `feat(core): open the studio library at startup` |
 | H.04 | Provider status passthrough | `core/tracker/*` (status emit) | `providerStatus` emitted on change for every provider; never URLs/bodies | unit + provider fixtures | `feat(core): emit provider status strings` |
-| H.05 | Enhancement step | `core/llm/steps/studio-enhance-prompt.ts`, `schema/llm/studio-enhance-prompt.ts` | 16 §7: capability card, maxChars, 60 s timeout, raw-prompt fallback with note for off/unusable/invalid/timeout/interrupted | conformance with fake backend | `feat: enhance studio prompts with claude` |
+| H.05 | Refinement step | `core/llm/steps/studio-refine-prompt.ts`, `schema/llm/studio-refine-prompt.ts` | 16 §7: capability card, maxChars, 60 s timeout, raw-prompt fallback with note for off/unusable/invalid/timeout/interrupted | conformance with fake backend | `feat: enhance studio prompts with claude` |
 | H.06 | Attachments | `core/commands/studio/attach.ts`, `core/studio/inputs.ts` | Copy into `_studio/inputs/`, probe dims, roles/counts validated against the manifest; studio image reusable as input | unit | `feat: attach images to studio prompts` |
 | H.07 | Generate + preflight | `core/commands/studio/generate.ts`, `core/commands/studio/preflight.ts` | Node-first tx (submission, card, n takes, attempts) before enhancement; hand-off to tracker; shared provider limiter; preflight rules from 05 §9 that apply without a shot | unit + e2e fake provider | `feat: submit studio generations` |
 | H.08 | History, item, models queries + favorite/rerun/delete/download | `core/queries/studio/*`, `core/commands/studio/{favorite,rerun,delete,download}.ts` | Cursor paging, filters All/Images/Videos/Favorites, usable-model list with resolved chip specs (DL-44), soft delete + OS trash + cancel rules | unit | `feat: query and manage studio history` |
 | H.09 | Sidebar projects | `desk/renderer/sidebar/*` | Projects list + New/Import + row menu (rename, export folder, trash, locate) per 16 §3.1; Home has no project grid; Studio library never listed | Playwright | `feat(desktop): list projects in the sidebar` |
-| H.10 | Prompt box | `desk/renderer/studio/PromptBox/*` | Type segment, usable-model dropdown, one chip per manifest option (+More), draft/variants chips, attach with roles, enhance toggle, live preflight, ⌘/Ctrl+Enter, cleared on submit, settings memory; empty state without usable models | vitest + Playwright | `feat(desktop): add studio prompt box` |
-| H.11 | History grid + live cards | `desk/renderer/studio/History/*` | Virtualized grid, filters, card status labels per 16 §5 (Enhancing → Queued at <Provider> → Rendering → Downloading → Ready …), favorite star, card menu | Playwright + store test (1 re-render per update) | `feat(desktop): show live studio history` |
+| H.10 | Prompt box | `desk/renderer/studio/PromptBox/*` | Type segment, usable-model dropdown, one chip per manifest option (+More), draft/variants chips, attach with roles, Refine with Claude toggle, live preflight, ⌘/Ctrl+Enter, prompt and references kept after send (H7), settings memory; empty state without usable models | vitest + Playwright | `feat(desktop): add studio prompt box` |
+| H.11 | History grid + live cards | `desk/renderer/studio/History/*` | Virtualized grid, filters, card status labels per 16 §5 (Refining prompt → Submitting → Waiting for a free slot → Generating → Downloading → Ready …, H8), favorite star, card menu | Playwright + store test (1 re-render per update) | `feat(desktop): show live studio history` |
 | H.12 | Overlay studio mode | `desk/renderer/overlay/studio/*` | 16 §3.4: prompts, options, attachments, status timeline, usage, job id, actions incl. Finalize, Retry as is / Submit with changes, ←/→ through filtered history | Playwright | `feat(desktop): add studio detail overlay` |
-| H.13 | Onboarding + launch | `desk/renderer/onboarding/steps/Done.tsx`, launch routing | Wizard Done lands on Home (Studio) with "Create a project" secondary; app launches on Home | Playwright | `feat(desktop): land on studio after onboarding` |
+| H.13 | Onboarding + launch | `desk/renderer/onboarding/steps/Done.tsx`, launch routing | Ready step "Open Kine" lands on Home (Studio), no project created (DL-58, DL-63); app launches on Home | Playwright | `feat(desktop): land on studio after onboarding` |
 | H.14 | Perf | `tooling/seed/*`, `apps/desktop/e2e/perf/studio.*` | `--studio 10000` seed; budgets of 16 §10 enforced | perf CI | `test(perf): add studio history budget` |
 | H.15 | Unit e2e | `apps/desktop/e2e/studio.spec.ts` | All 16 §11 e2e scenarios on macOS + Windows CI | e2e | `test(e2e): cover studio` |
 
@@ -491,7 +498,69 @@ Starts after Phase 2 (every unit through slice 9 verified, DL-46). Spec: [16-stu
 | PL-10 → | All spike deltas ruled (B, recorded in the owning plan) or decided by the human (DL-27…DL-35); none dropped. |
 | PL-11 → | S2.4/S2.5/S2.7/S2.2 → GATE-S2 before 1.21b/1.22/1.22a and S2.5 before 3.13; Windows S2.1/S3.2/S3.3 → GATE-WIN-MEDIA / GATE-PACKAGED before 1.29/1.35; S3.5 notarization dropped (DL-30); S1 live runs → pre-release (DL-32). |
 | PL-12 | Seedance finalize with `return_last_frame` untested (slice 6 uses ffmpeg capture); check at the pre-release S1.2 run. |
-| PL-13 | User-chosen export folder (DL-35, G-6) — post-V1. |
+| PL-13 | *Promoted to V1 by DL-101 (user-chosen export destination; redesign S22, built with export).* |
 | PL-14 | Tray/menu-bar keep-alive e2e (DL-18 vs 14 §7): no slice-1 row builds the tray; assign when the tray task is planned (slice 3 notifications or slice 9). |
 | PL-15 | libvpx/VP9 proxy for ProRes imports on machines without HW encode — revisit in slice 4 if GATE-WIN-MEDIA keeps "play original" (DL-31). |
 | PL-16 | Slice 9 GATE-R risks: production Kling uses JWT AK/SK (spec 05 says Bearer new API); production Gemini uses DL-02-dropped preview IDs — non-preview IDs hidden unless officially GA (DL-36). |
+| PL-17 | From 1.06: engine 4th crash in 60 s shows `dialog.showErrorBox`, not the 01 §1 error screen; engine transport keeps one active port (latest window wins). Revisit with the tray/multi-window work (PL-14). |
+| PL-18 | From GATE-WIN-MEDIA (run 46066541157): `hevc_mf` fails on `windows-latest` (no HW HEVC MFT); slice 4 H.265 export needs a software or "not available" path on machines without an HEVC MFT. |
+| PL-19 | Parent, by 2026-12-10: re-pin BtbN from daily `autobuild-2026-11-27-12-42` (kept 14 days) to the November month-end autobuild (kept two years) in `provision.sh`/`ffmpeg.yml`/`release.yml`. Pre-release (human): optionally replace the pinned BtbN dated autobuild (Q-1-69) with a Kine-hosted release asset of the same SHA-256 if BtbN pruning becomes a risk. |
+| PL-20 | PRE-RELEASE-S1 add: record what the BytePlus `content.video_url` returns after expiry (HTTP status / redirect), to replace the Q-1-94 refresh-on-403/404/410 heuristic with the documented signal. |
+| PL-21 | From 1.18: the home e2e trashes into the real OS Trash via `shell.trashItem` (leaves a folder in the developer's Trash; headless Linux needs a trash backend). Revisit if Linux CI e2e is added. |
+| PL-22 | LLM runner concurrency is fixed at 2 (DL-27); add an app setting (and Settings UI) if users need to change it. |
+| PL-23 | Engine diagnostics: modules (tracker, downloader, journal) keep local scrubbed error counters; add an `EngineContext.diagnose` / logger port with 12 §5 redaction (Q-1-82) and route them there. |
+| PL-24 | Release CI rebuilds FFmpeg from source per mac job (slow); add a cache step once the cache action version is researched (kine-researcher). |
+| PL-25 | Release builds accept Chromium's `--remote-debugging-port` switch (fuses don't cover it; 12 §4 silent). Consider a main-process check rejecting `remote-debugging-*` switches in packaged builds (spec change). |
+| PL-26 | `scene.approved_at` (02) has no spec text saying what sets it; `scenes.approve` approves the node only (04 §7). Decide whether per-scene approval exists (spec change) — found in 1.23 review. **Closed:** per-scene approval exists (W17–W19, DL-53), built by `docs/redesign/PLAN.final.md` S2-T09. |
+| PL-27 | Scene folder numbers: `scene.create` uses max(living)+1, so deleting the highest scene reuses its number while its folder may still exist on disk (10 §3). Track a high-water mark — found in 1.23 review. |
+| PL-28 | The `@kine/core` unit suite is POSIX-only (shell-script fake claude, POSIX signals, pid-lock tests). On Windows CI only the media integration tests and the Windows e2e run (Q-1-117). Port the fakes (node `.mjs`, platform-aware signal asserts) and add a Windows core-test job. |
+| PL-29 | Slice-1 offline e2e asserts only "no failure while the fake server is down, completion after restore"; the offline banner assertion is deferred to 3.22 (connectivity monitor 3.10) — 1.36 brief B ruling. |
+| PL-30 | The Windows ffmpeg bundle ships `ffplay.exe`, which Kine never runs; drop it from `provision.sh` (size + LGPL notice surface) — slice-1 verification. |
+| PL-31 | Seedream 5.5 per-reference image limits (count, size, ratio) are not enforced in slice 2 (Q-2-68); add them to the manifest refs limits once verified live. |
+| PL-32 | Core tracker/llm-step tests time out at vitest's 5 s default under full-suite load (seen in slice-2 wave 1 reviews: `poller.test.ts`, `recover.test.ts`, llm steps). Raise per-file timeouts or reduce fake-timer waits.; also `llm/backends/claude-cli/run.test.ts:185` (slice-2 2.05 review). |
+| PL-33 | `queries/sheet-prompt-preview.ts` imports helpers from `commands/sheet/generate.ts`; move `loadLook`/`defaultSheetPrompt`/`resolveSheetModel` into `domain/sheet-prompt.ts` (2.06 review). |
+| PL-34 | Sheet UI polish (2.03 review): disable Regenerate on a locked look's sheet card; Lock dialog's ready-take list is a one-time snapshot; `Dialog` has no focus trap; Register identity shows an engine error instead of hiding without BytePlus access. |
+| PL-35 | `e2e/shot-card.spec.ts:138` times out (90 s) when several builders run full e2e on one machine; it passes alone. Consider a lower per-spec worker count or a longer `generating` wait under load (slice-2 wave 2). |
+| PL-36 | `apps/desktop/tests/behavior/H10-hover-proxy-cap.spec.ts:70` still clicks the row button named "Create videos"; the button is "Generate videos" since S2-T14 (S2-T14 review). |
+| PL-37 | Dead code from the removed Style node: `apps/desktop/src/renderer/nodes/style-fields.tsx`, `style-fields.module.css` and `style-fields.test.tsx` have no importer. Remove the three files together in a task that names the test. Parked from S2-T20. |
+| PL-38 | Backspace removes selected canvas nodes with no confirmation (React Flow default `deleteKeyCode`, not overridden in `RootCanvas.tsx`); C10 requires a confirmation dialog. Decide in S4-T18 (e.g. `deleteKeyCode={null}` until C10 Delete is specified). Found by the S3 slice verification, 2026-12-01. |
+| PL-39 | Rewrite of a rough **script** (Q29, DL-68 (5)): no step writes scripts yet; when one is built it takes the 11 §5 skill picker like `studio.refinePrompt`. |
+| PL-40 | Adding or deleting an element (character, location, prop) by hand on the Elements node (DL-70 (4)): cards come from script extraction only. Needs a design for the add flow and a delete rule (subjects used by approved scenes are refused today, `subject.delete`). |
+| PL-41 | A scene count on the Elements card (DL-70): left out; the Element panel's Scenes tab lists the scenes. |
+| PL-42 | A canvas context menu entry for Tidy up (DL-74): only the toolbar button and ⇧T exist. |
+| PL-43 | A List view of the project (DL-73): the Canvas/List switch was removed; the canvas is the only view. |
+| PL-44 | Converting older projects' per-subject `sheet` nodes to the Elements node (DL-70 (5)): not built, there are no real user projects. Such files still work: the Elements node is ensured on open and lists every live subject; their old `sheet` nodes stay in the file, hidden. |
+| PL-45 | A node that grows (Elements gains subjects, Scenes rows, Shots cards) may overlap its neighbour until the next drag or Tidy up (DL-74 (3)); automatic re-placement on growth is not built. |
+| PL-46 | The dev menu-bar name (DL-76 (4)) edits the dev Electron bundle's Info.plist, which is UNVERIFIED as a supported workflow; if a dev launch fails, run `node apps/desktop/scripts/dev-app-name.mjs --revert` and consider a dev launcher bundle instead. |
+| PL-47 | *Resolved by DL-102 (Settings → Defaults).* |
+| PL-48 | *Resolved by DL-102 (Settings → Storage).* |
+| PL-49 | Optional mechanical rename of code identifiers `project` → `film` (commands, `packages/core/src/project/`, `project.db`, `projectId`). DL-96 keeps them; do it only as its own slice when no redesign rows are open. |
+| PL-50 | A "style suffix" from the film guide for prompts typed by hand straight to a provider (no LLM in between), D9. DL-97 applies the guide only where Claude writes the prompt. |
+| PL-51 | Cross-film learning (DL-100 (5)): an opt-in app.db `model_lesson` promoted by hand from film lessons ("model X tends to add captions"). Later phase. |
+| PL-52 | Settings sections not in DL-102: AI writing assistant (backend form) and About / licenses (13 §3). Build when a reference or owner brief exists. |
+| PL-53 | S14 close follow-up (a): the renderer shows the first usable video model as "Default" on the chip and in the inspector (A-93). Before S17/S23 ship film and app defaults, give the renderer the resolved default (DL-93 (1)) and update A-93. Taken up by S23-T03. |
+| PL-54 | S14 close follow-up (b): DL-93 (3) ties each warning-row button to its case: "Choose model" only when the shot's model is unusable, "Open Providers" only when no video model is usable. Today both always show; add a `GenerationCard` test with `modelUnavailable: true`. |
+| PL-55 | S14 close follow-up (c): a card that adds a keyframe or transition lists `M3` (and `M4`) on its IDs line, so the row gate runs the motion spec instead of the slice close finding it. |
+| PL-56 | S14 close follow-up (d): `apps/desktop/tests/visual/README.md:111` still quotes the old "1 of 64 all approved" Scenes footer. Cosmetic. |
+| PL-57 | S15 close follow-up: two e2e specs still set the dead `KINE_TEST_PROJECTS_ROOT` (DL-95 removed the chosen root). Remove when the e2e specs are next touched (owner rule: e2e is not run). |
+| PL-58 | S16 close follow-up: the sidebar film row menu (A-98) shows Rename film, Export film folder and Move film to trash, all disabled because Home wires no handler (`Sidebar.tsx:47-52`). `13-ui.md:56` also lists "Locate…". Wire the actions or hide the menu until they work, and align `13-ui.md`. |
+| PL-59 | S16 close follow-up: DL-96 names a tab tooltip and a "Resume film" banner that the app does not have. Drop them from DL-96 through `kine-spec-change`, or build them. |
+| PL-60 | S16 close follow-up: S16-T01 and S16-T03 commit bodies do not list the changed strings as the slice notes asked (history only; no rewrite). |
+| PL-61 | S17 close follow-up (spec drift, `kine-spec-change`): `03-api-contract.md:94` `project.create` lacks `defaultVideoModel?`; `03:52` `project.updated` lacks `brief`; DL-97 (3) says the sidebar "+" opens the New film dialog, but `DestinationShell` does not wire `onNewProject` (scope the DL to Home or wire it). |
+| PL-62 | S17 close follow-up: one core test creating a film with `defaultVideoModel`, then `card.generate` on a model-less shot, to cover the S17-T02 acceptance line directly. |
+| PL-63 | S17 close follow-up: no gated live shot shows the Film node's "Edit brief" row (A-100); add a live frame or spec screenshot so the owner can sign it off visually. |
+| PL-64 | S18 close follow-up (spec drift, `kine-spec-change`): record in DL-97 (2) and `13-ui.md` that the guide run is queued when a film opens (retried on each open, not at create) and runs on the root Film node (A-101); and either drop "its state" from the DL-97 (4) Guide dialog text or add a state line to `GuideDialog`. |
+| PL-65 | S18 close follow-up: `guide-template.ts` duplicates the guide headings, the word limit and `wordCount`; import `GUIDE_HEADINGS` and `GUIDE_MAX_WORDS` from `@kine/schema` and share one `wordCount`. |
+| PL-66 | S18 close follow-up (**owner decision**): a briefed film opened without Claude Code installed shows a `failed` Film node at once, because the guide run fails. Keep that, or let the guide run wait quietly until Claude Code is available. |
+| PL-67 | S18 close follow-up: `script.extract` gets `film.md` as well as the guide in its preamble; DL-97 (5) says film steps get the guide only. Leave `film.md` out, or record why it stays. |
+| PL-68 | S19 close finding (**owner decision**): no generation sends reference images. `tracker/submitter.ts:141-144` always sets `refs` to 0 and calls `buildPayload(req, [])`, so `request_json.references` are dropped: sheet revise/extend (DL-98 (3): "the source version attached as the primary reference"), studio references, and anything S20 revise relies on. Either build reference upload in the submitter and adapters (its own slice; provider attachment facts through `kine-external-facts`) or amend DL-98 (3) to "references not sent yet". |
+| PL-69 | S19 close follow-up (`kine-spec-change`): DL-98 (1) says the version strip shows each version's prompt and model, but it shows no prompt (A-105); DL-98 (4)'s "mark for regeneration" in the relock dialog is not built. Record both or build them. |
+| PL-70 | S19 close follow-up: update A-104 to the 2026-12-03 ruling (ticked issue text folded into the revise instruction, no `issueIds` until S20). |
+| PL-71 | S19 close follow-up: add a `VariantSection`-level test that a companion version opens Compare without "Use this version". |
+| PL-72 | S20 close finding (**owner action**): `packages/core/src/media/sample-frames.test.ts` skips when ffmpeg is not on PATH, and no machine that ran it had ffmpeg, so the S20 frame-sampler acceptance has never run. Run it once with ffmpeg installed, or make the test fail instead of skip in CI. |
+| PL-73 | S20 close finding A (**high; predates S20**): the Home studio sends its commands and queries on the `app` stream, so a real engine refuses them, including the new studio Report issue. Only the fixture stub accepts them. Route them to `project:<studio library id>`, or give core an app-stream studio handler, and add a test against the real engine dispatch, not the fixture stub. |
+| PL-74 | S20 close follow-up: amend A-109 to say issue edits are sent as `take.revise {issueEdits}` (S20-T10). |
+| PL-75 | S20 close follow-up: `DL99-studio-report.fixture.spec.ts` should assert the payload `takeId` equals `STUDIO_REPORT_TAKE_ID`. |
+| PL-76 | S21 close finding A: no code emits `lesson.upserted`, and `03-api-contract.md:79` lists lesson statuses without `retired`. Emit it from the lesson commands, the `issue.remember`/`lesson.propose` writes and the auto-retire (and add `retired`), or drop the event from 03; then let the Film node lessons count refresh on it, so an auto-retire from `take.analyzeIssue` shows without a remount. |
+| PL-77 | S21 close finding B (predates S21): `03-api-contract.md:123` `project.snapshot` still lists `lessons`, but no snapshot contributor returns them (A-112 chose `lessons.list`). Add a contributor or remove `lessons` from the snapshot line. |
+| PL-78 | S21 close finding C (**owner decision**): lessons reach only `take.revise`, so regressions are counted only on revised takes. Decide whether first-generation steps should also receive lessons (a DL-100 follow-up). |

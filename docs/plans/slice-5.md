@@ -1,5 +1,7 @@
 # Slice 5 — Voices
 
+> **Superseded (redesign, DL-49).** This plan predates the approved design. The canonical workflow is `docs/kine-system-design-handoff/design/docs/workflow-requirements.md`; the work is planned in `docs/redesign/PLAN.final.md`. Do not execute tasks from this file as written. DL-15 is quoted below as amended by DL-51 (no Style node).
+
 <!-- Created by kine-slice-plan from docs/spec/PLAN.md. Executed by kine-build-slice
      with superpowers:subagent-driven-development. Task headings must stay
      "### Task <id>" so superpowers' task-brief script can extract them. -->
@@ -18,7 +20,7 @@ Decision log (verbatim, `docs/spec/README.md`):
 - DL-05: V1 supports **AI-generated characters only**. A locked look is registered in the BytePlus **private asset library** (needs ModelArk Advanced Creation Rights + Access Key/Secret Key); Seedance requests reference `asset://<id>`, never the sheet image/URL. Without asset-library access, the user picks another provider for shots with characters.
 - DL-07: Every option, limit and rule is per model in its manifest. The form shows only that model's fields; no shared "generic" option is shown for a model that lacks it.
 - DL-08: The app follows each provider's documented limits (RPM, concurrency, refs, durations); user can lower, never raise above documented maximum unless provider docs say the limit depends on the account (then user sets it).
-- DL-15: Style block is a node in the Scenes-and-sheets stage; voice reference lives on the character (look) sheet. ElevenLabs is out of V1 (also removed from Settings → Providers).
+- DL-15: *Amended by DL-51:* there is no Style node (style data stays in `project.style_json` / `scene.style_override_json`); voice reference lives on the character (look) sheet. ElevenLabs is out of V1 (also removed from Settings → Providers).
 - DL-22: Code is laid out so tasks rarely share an edit point: one file per command handler (`core/commands/<namespace>/<verb>.ts`), query, LLM step, model manifest, canvas node component and migration owner; registries discover them by convention (generated index or `import.meta.glob`) instead of hand-edited central lists. Remaining barrel files hold only `export … from` lines and merge by union (`.gitattributes`). Dependencies and root configs are added by the parent in wave-prep commits. Apps honour `KINE_USER_DATA` for isolated parallel e2e runs. Process: `docs/process/parallel-work.md`.
 - DL-23: Slices 4, 5, 6, 7, 8 run concurrently as **Group B** after slice 3 is verified: one branch, plan, verification and Traject entry per slice; tasks scheduled on combined waves with ownership disjoint across slices; group schema changes land first as task B.00; slices merge to `main` in order of PASS. All other slices stay one at a time.
 - DL-26 (context): S1 paid runs NOT RUN; nothing about Seedance audio references was exercised live (S1 has no audio probe: `spikes/byteplus/lib.ts:145` sends `generate_audio: false`, no `audio_url` item anywhere in `spikes/byteplus/*.ts`).

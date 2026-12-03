@@ -1,0 +1,72 @@
+# Packaging (15 §1-§3, DL-30). electron-builder v26 keys (https://www.electron.build/v26/docs/configuration).
+# mac: ad-hoc signed (scripts/after-sign-adhoc.cjs), hardened runtime off, not notarized. win: unsigned NSIS x64.
+appId: dev.kine.desktop
+productName: Kine
+executableName: Kine
+directories:
+  buildResources: build
+  output: dist
+# Q-1-109: better-sqlite3 13 ships N-API prebuilds; packaging uses them (no Electron-ABI rebuild, no build-native.mjs).
+npmRebuild: false
+asar: true
+files:
+  - out/**
+  - package.json
+  - '!out/native/**'
+  # Ship only this platform's better-sqlite3 prebuild and no C++ sources (electron-builder unpacks any dir holding a .node).
+  - '!**/node_modules/better-sqlite3/{deps,src}/**'
+  - '!**/node_modules/better-sqlite3/prebuilds/!(${platform}-${arch}).node'
+# Q-1-109: unpack only better-sqlite3's lib/ and the platform prebuild (a .node cannot load from inside the asar).
+asarUnpack:
+  - '**/node_modules/better-sqlite3/lib/**'
+  - '**/node_modules/better-sqlite3/prebuilds/${platform}-${arch}.node'
+# P10-m / Q-1-41 / PL-9: repo migrations, resources/ (icon, samples), licenses. ffmpeg is per platform below.
+extraResources:
+  - from: ../../migrations
+    to: migrations
+  - from: resources/icon.png
+    to: resources/icon.png
+  - from: resources/samples
+    to: resources/samples
+  - from: resources/licenses
+    to: licenses
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+  loadBrowserProcessSpecificV8Snapshot: false
+afterSign: scripts/after-sign-adhoc.cjs
+mac:
+  target:
+    - dmg
+    - zip
+  category: public.app-category.video
+  icon: icon.icns
+  hardenedRuntime: false
+  identity: null
+  notarize: false
+  extraResources:
+    - from: resources/ffmpeg/darwin-${arch}
+      to: ffmpeg/darwin-${arch}
+      filter:
+        - '**/*'
+        - '!lib/pkgconfig/**'
+  artifactName: Kine-${version}-mac-${arch}.${ext}
+win:
+  target:
+    - target: nsis
+      arch: x64
+  icon: icon.ico
+  extraResources:
+    - from: resources/ffmpeg/win32-x64
+      to: ffmpeg/win32-x64
+  artifactName: Kine-${version}-win-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+# No `publish` block (Q-1-109): CI creates the draft release itself; no update feed (latest*.yml) is produced (DL-30).

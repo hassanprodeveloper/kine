@@ -1,0 +1,58 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { applyFrame, createKineStore } from '../store';
+import { GenerationCard } from './GenerationCard';
+
+// SSR reads a zustand store's initial state, so `useKine` is pointed at a seeded store for this file.
+const seeded = vi.hoisted(() => ({ store: null as null | { getState(): unknown } }));
+vi.mock('../store', async (orig) => ({
+  ...(await orig<typeof import('../store')>()),
+  useKine: (sel: (s: unknown) => unknown) => sel(seeded.store!.getState()),
+}));
+
+const events = (e: object[]) => ({ stream: 'project:p1' as never, fromSeq: 1, toSeq: 1, events: e as never[] });
+// No flow provider: the card takes its level of detail as a prop, so it renders on its own.
+const render = renderToStaticMarkup;
+
+describe('GenerationCard on a sheet card (Q-2-57)', () => {
+  const sheet = [
+    { type: 'card.upserted', entityId: 'sc1', data: { node_id: 'n1', kind: 'sheet', look_id: 'l1', current_take_id: 'st1', take_count: 1 } },
+    { type: 'take.upserted', entityId: 'st1', data: { card_id: 'sc1', status: 'ready', output_asset_id: 'as7' } },
+    { type: 'card.upserted', entityId: 'vc1', data: { node_id: 'n2', kind: 'shot_video', current_take_id: 'vt1', take_count: 1 } },
+    { type: 'take.upserted', entityId: 'vt1', data: { card_id: 'vc1', status: 'ready', output_asset_id: 'as8' } },
+  ];
+  const store = createKineStore();
+  store.setState((s) => ({ ui: { ...s.ui, projectId: 'p1' } }));
+  applyFrame(store, events(sheet));
+  seeded.store = store;
+
+  it('previews the take image through app-media with no variant', () => {
+    const html = render(<GenerationCard cardId="sc1" />);
+    expect(html).toContain('src="app-media://p/p1/as7"');
+    expect(html).toContain('aria-label="Sheet"');
+  });
+
+  it('a shot card still asks for the poster variant', () => {
+    const html = render(<GenerationCard cardId="vc1" />);
+    expect(html).toContain('aria-label="Shot video"');
+    expect(html).not.toContain('src="app-media://p/p1/as8"');
+  });
+
+  it('a shot card is the design video card: badge in the poster, pills, shot id and prompt', () => {
+    const html = render(<GenerationCard cardId="vc1" shotId="SH01" prompt="A paper crane lands." durationSec={4} />);
+    expect(html).toMatch(/<div class="k-vcard k-vcard--ready" data-shot="SH01" data-testid="generation-card"/);
+    expect(html).toMatch(/<div class="k-poster">.*<span class="k-poster__tl" data-testid="card-badge"><span class="k-badge"><svg[^>]*class="[^"]*k-icon/);
+    expect(html).toContain('<span class="k-pill k-pill--l">4 s</span>');
+    expect(html).toContain('<span class="k-pill k-pill--r">1 take</span>');
+    expect(html).toContain('<span class="k-vcard__id">SH01</span>');
+    expect(html).toContain('<div class="k-vcard__prompt">A paper crane lands.</div>');
+  });
+
+  it('below 40% zoom draws no poster image, play glyph or pills, but keeps the badge (C7)', () => {
+    const html = render(<GenerationCard cardId="vc1" shotId="SH01" durationSec={4} lod />);
+    expect(html).not.toContain('<img');
+    expect(html).not.toContain('k-play');
+    expect(html).not.toContain('k-pill');
+    expect(html).toContain('data-testid="card-badge"');
+  });
+});

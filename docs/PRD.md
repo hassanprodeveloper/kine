@@ -21,7 +21,7 @@ This is an open-source Electron desktop app, built as a portfolio project and no
 | LLM work | The user's own Claude Code CLI, launched by the app; no MCP server in V1 |
 | Providers | Multiple providers through per-model adapters: V1: BytePlus (Seedance, Seedream), Kling, MiniMax, Google Gemini (Nano Banana) and OpenAI (GPT Image), 25 models in total (see V1 models) |
 | Voices | V1 uses the video model's native audio, guided by a voice reference per character; ElevenLabs comes later |
-| Autonomy | The user approves the script and sheets; then each scene can run on autopilot (split, prompts, drafts), and drafts are reviewed before finals |
+| Autonomy | The user approves script, sheets and each scene; a video generates only when the user presses Generate or Generate drafts |
 | MOV | Import, preview and export, including ProRes |
 | Character verification | Both real actors (BytePlus real-person verification) and AI-generated characters |
 | Video editor | v1.1–1.2, built on OpenCut; V1 exports clips plus an EDL / FCPXML timeline |
@@ -33,7 +33,7 @@ This is an open-source Electron desktop app, built as a portfolio project and no
 3. **Scale.** One hour of film is 240–720 shots and about 700–2,000 generations including re-rolls. Status tracking, storage and the canvas must handle this from day one.
 4. **Providers reject jobs beyond their limits instead of queuing them.** Each account has concurrency and rate limits, and requests over the limit return errors. The app needs a light per-provider limiter and retry, not a full job queue.
 5. **Real-person verification can't be automated.** The real person completes it themselves through a BytePlus login and QR code. The app starts the request, tracks it and uses the resulting asset.
-6. **Disk use.** Every generated asset is downloaded and kept; ProRes MOV is many times larger than MP4. A 2-hour project can need hundreds of GB, so the app needs storage settings and a cleanup tool.
+6. **Disk use.** Every generated asset is downloaded and kept; ProRes MOV is many times larger than MP4. A 2-hour film can need hundreds of GB, so the app needs storage settings and a cleanup tool.
 7. **Data honesty.** Nothing reaches us, but prompts and reference images go to the chosen providers and Anthropic. The README and onboarding must say so plainly.
 
 ## Problem, users and goals
@@ -59,7 +59,7 @@ A 20–30 minute AI film takes 2–3 weeks today, because creators move work by 
 - One place for every asset: script, characters, locations, voices, keyframes, clips, final cut.
 - Every generation is a review-and-approve step; nothing is copy-pasted between tools.
 - Consistency comes from locked references attached automatically to every shot.
-- Open source and local-first: users bring their own BytePlus key and their own Claude Code login, and project files stay on their machine.
+- Open source and local-first: users bring their own BytePlus key and their own Claude Code login, and film files stay on their machine.
 - As many generations in parallel as the user's provider limits allow.
 
 **Success metrics**
@@ -69,9 +69,9 @@ A 20–30 minute AI film takes 2–3 weeks today, because creators move work by 
 | Time from script to rough cut, 20-minute film | ≤ 3 days (from 2–3 weeks) |
 | Generations per approved shot | ≤ 3 |
 | Shots needing re-roll for character drift | < 20% |
-| Users who reach export on their first project | ≥ 40% |
+| Users who reach export on their first film | ≥ 40% |
 
-## Onboarding and projects
+## Onboarding and films
 
 A first-run wizard gets the user from install to a working setup in under 5 minutes: Claude Code CLI ready, at least one provider key saved, and default image and video models chosen. Each step can be re-run later from Settings.
 
@@ -88,26 +88,26 @@ A first-run wizard gets the user from install to a working setup in under 5 minu
 3. **Providers and keys:**
    - Pick providers (BytePlus, Kling, MiniMax, Google, OpenAI, …), paste each key, then press Test.
    - Saved keys go to the OS keychain through Electron `safeStorage` (Keychain on macOS, DPAPI on Windows).
-   - A saved key shows only its last 4 characters. It is never written to project files, logs or crash reports.
+   - A saved key shows only its last 4 characters. It is never written to film files, logs or crash reports.
 4. **Models:**
    - Choose a default image model and video model from the ones the saved keys unlock.
    - Set default aspect ratio, resolution, duration and draft mode.
-5. **Storage:** choose the projects folder; the wizard shows free disk space.
-6. **Done:** create the first project, blank or from a sample script.
+5. **Storage:** no folder choice (DL-95). Films live in a fixed folder under the app data folder; the Ready step shows its path, the free disk space and a Reveal data folder button.
+6. **Done:** create the first film, blank or from a sample script.
 
 Settings shows a setup checklist (CLI, each key, default models) with a pass/fail status and a fix button for each.
 
-**Projects**
+**Films**
 
-- The home screen lists projects: name, thumbnail, last opened, and progress (approved shots / total).
-- Actions: create, open, duplicate, rename, move to trash, and import/export a project folder.
-- Each project has its own folder, its own canvas and its own default settings, which override the app defaults.
+- Home generates one image or video without a film; films are listed in the sidebar.
+- Actions: create, open, rename, move to trash, and import/export a film folder.
+- Each film has its own folder, its own canvas and its own default settings, which override the app defaults.
 
 ## Canvas flow
 
-Each project's React Flow canvas has four stages: **Idea** (optional, skippable) → **Script** (auto-generated from the idea, or pasted) → **Scenes and sheets** → **Shots**. Each scene card has a **Create videos** button that opens that scene's own Shots node, holding one video card per shot.
+Pipeline: **Idea** (optional) → **Script** → **Elements** + **Scenes** → one **Shots** node per scene → **Film** → **Video editor** (planned). The canonical workflow is [`workflow-requirements.md`](kine-system-design-handoff/design/docs/workflow-requirements.md); this document links to it and does not repeat it.
 
-The Scenes and sheets stage creates two kinds of node from the approved script at the same time: the scene list, and sheet nodes for every character, prop and location. Locked sheet variants and voices are attached automatically to every shot, so the creator never copies a reference by hand.
+The approved script creates two kinds of node at the same time: the scene list, and one Elements node with a card for every character, prop and location (DL-70). Locked sheet variants and voices are attached automatically to every shot, so the creator never copies a reference by hand.
 
 ## Node requirements
 
@@ -132,11 +132,11 @@ Each node produces assets, and the user approves them before the next node unloc
 - **Coming from Idea:** Claude writes the full script; the user can edit it inline or regenerate it.
 - **Idea skipped:** a text area where the user pastes the script as plain text or Markdown. Other formats (Fountain, Final Draft, PDF) come in a later version.
 - On approval, Claude extracts scenes, characters, props and locations into structured data. Any detail Claude can't find in the script is left empty and marked for the user to fill in; nothing is invented.
-- **Locked after approval:** once the script is approved and scenes exist, it becomes read-only. To change the story, the user duplicates the project as a new version.
+- **Locked after approval:** once the script is approved and scenes exist, it becomes read-only. Changes go through **Duplicate as new version** on the Script node (W6). Whether that creates a new script version or a new film: Unspecified (owner): U27/Q3.
 
 ### 3. Sheets: characters, props, locations
 
-- Built at the same time as the scene list: one sheet node per character, prop and location extracted from the script. The user can add, edit or delete sheets.
+- Built at the same time as the scene list: one Elements node with a card per character, prop and location extracted from the script; a card opens the Element panel (DL-71). The node is view only for now: adding or deleting an element by hand is an open item (PL-40).
 - **Character details from the script:** name, role, age range, look and personality, plus a voice description where the script gives one. Missing fields are left empty for the user to fill in.
 - **Character sheet: one image, three views:**
   1. Full body from the front, without the head (the face comes only from view 3)
@@ -146,18 +146,19 @@ Each node produces assets, and the user approves them before the next node unloc
 - **Prop sheet:** one image with the object from several angles (front, side, back, detail).
 - **Location sheet:** one wide establishing image per location.
 - **Two ways to create any sheet:**
-  - **Upload:** pick an existing image from disk. It's copied into the project's folder structure.
-  - **Generate with AI:** before pressing Generate, the user can add skills or custom rules and edit the prompt.
+  - **Upload:** pick an existing image from disk. It's copied into the film's folder structure.
+  - **Generate with AI:** name, free-text description, any number of references, skills, model; Claude writes the sheet prompt, editable before **Generate sheet**.
 - The user reviews the sheet, regenerates if needed, then locks it. A locked sheet can't change while shots use it.
 - **Verify for Seedance** checkbox on each character look, with two flows:
   - **Real actor:** the app starts a BytePlus real-person verification. The actor completes it themselves (BytePlus login and QR code). The app polls for status and stores the verified asset ID.
   - **AI character:** the app registers the locked sheet in the BytePlus digital character library through the API, if one exists (spike first), and stores the asset ID.
 - Verified asset IDs are attached automatically to every Seedance shot that uses that look.
 
-### 4. Style block
+### 4. Style data (not a node)
 
-- One project-wide style block: lens, lighting, palette and film look, added automatically to every image and video prompt.
+- One film-wide style block: lens, lighting, palette and film look, added automatically to every image and video prompt.
 - Can be overridden per scene (e.g. a flashback look).
+- There is no Style node on the canvas. The film look is shown in the scene review panel (W17). Where the style data is edited: Unspecified (owner): U25/Q2.
 
 ### 5. Voices
 
@@ -169,16 +170,16 @@ Each node produces assets, and the user approves them before the next node unloc
 ### 6. Scenes
 
 - One list node with every scene Claude extracted: number, slugline, summary, characters present, location, estimated duration. Fields Claude couldn't fill are left empty for the user.
-- The user can add, remove, edit and reorder scenes, then approves them.
-- After a scene is approved, its card shows a **Generate videos** button that opens that scene's Shots node.
+- Each scene is reviewed in the scene panel and approved on its own, with an irreversible confirmation.
+- After a scene is approved, its card shows a **Generate videos** button that creates the scene's Shots node (Preparing, then Claude splits the scene). A second press focuses it.
 - Per-scene status: not approved / approved / in progress / all shots approved.
 
 ### 7. Shots (one node per scene)
 
-- Opened from a scene card's **Create videos** button. Holds one video card per shot, in script order.
+- Created by **Generate videos** on an approved scene. Holds one video card per shot, in script order.
 - The LLM splits the scene into shots no longer than the selected model's max duration, with a recommended length of 10–20s.
 - Each video card has: an LLM-written prompt (editable), references auto-attached from the sheets (with the chosen look for each character), dialogue audio, duration, model and settings.
-- **Keyframe:** generate and approve a start frame (and optionally an end frame) before generating video.
+- **Keyframe:** Unspecified (owner): U2/Q1. The design has no keyframe UI; whether keyframes stay in V1, and where, is the owner's decision.
 - **Generation order:** cards run in script order. A card chained to the previous shot (its first frame is the previous shot's last frame) waits for that shot to be approved. Independent cards run in parallel, up to the provider's parallel-job limit.
 - Draft-to-final loop: a low-res draft (e.g. Seedance 2.5 480p), then approve, then render the final with the same seed and settings.
 - Every take is kept per card; one is marked as the selected take.
@@ -191,12 +192,12 @@ Every image or video generation, whether a sheet variant, keyframe or shot take,
 **Generation form**
 
 - Opens as a side panel from any node: model picker, the model's own form fields, references, skills, prompt and settings.
-- Prefilled from the shot, its sheets and the project defaults; the user only adjusts what's different.
+- Prefilled from the shot, its sheets and the film defaults; the user only adjusts what's different.
 
 **Preview card (on the node)**
 
 - Thumbnail for images; poster frame for videos, playing muted from the proxy on hover.
-- Status badge: submitted, generating (with elapsed time), downloading, ready, failed.
+- States: preparing, not generated, waiting, submitting, generating (elapsed), downloading (percent), ready, approved, paused, failed, unknown.
 - Take count, and a marker on the selected take.
 
 **Detail overlay (on click)**
@@ -235,12 +236,12 @@ Planned for v1.1–1.2: after the V1 workflow is finished, and before V2. The la
 
 - **Tracks:** several video tracks (for overlays), audio tracks (dialogue, music, sound effects) and a text track.
 - **Clips:** add, remove, split, trim, ripple delete, drag to reorder, duplicate, snapping, speed change.
-- **Frame:** crop, scale, position and rotate per clip, plus project aspect-ratio presets (16:9, 9:16, 1:1, 2.39:1).
+- **Frame:** crop, scale, position and rotate per clip, plus film aspect-ratio presets (16:9, 9:16, 1:1, 2.39:1).
 - **Transitions:** cut, crossfade, dip to black or white, wipe, slide.
 - **Effects:** brightness, contrast, saturation, LUT import, blur, fade in/out, and keyframes for opacity, position, scale and volume.
 - **Audio:** import music and sound effects (WAV, MP3, AAC, M4A), volume per clip and track, fades, mute and solo, music ducking under dialogue, loudness normalization on export.
 - **Text:** titles and subtitles, with SRT import and export.
-- **Import:** any video, image or audio file from disk; it's copied into the project like every other asset.
+- **Import:** any video, image or audio file from disk; it's copied into the film like every other asset.
 - Undo/redo, markers, a scene navigator, and standard shortcuts (J/K/L, I/O, S to split).
 
 **Preview and export**
@@ -329,7 +330,7 @@ Model IDs, limits and parameters are confirmed against each provider's API docs 
 **Generation settings (every generation)**
 
 - Aspect ratio, resolution / quality, duration, seed, number of variants, draft or final.
-- Project defaults, with a per-shot override.
+- Film defaults, with a per-shot override.
 - Spend shown after a generation only when the provider reports it (see Spend log); no estimates.
 
 ## Skills
@@ -339,8 +340,8 @@ A skill is a Markdown file of the user's own rules, specs or style guidelines, s
 **Format and storage**
 
 - Each skill is a folder with a `SKILL.md` file: YAML frontmatter (`name`, `description`, plus `metadata.applies-to`: script, scenes, shots, image, video), then the Markdown body. Optional extra files (reference notes, sample prompts) sit beside it.
-- **App skills:** `<app data>/skills/<skill-name>/SKILL.md`, available in every project.
-- **Project skills:** `<project>/skills/<skill-name>/SKILL.md`, which override an app skill with the same name.
+- **App skills:** `<app data>/skills/<skill-name>/SKILL.md`, available in every film.
+- **Film skills:** `<film>/skills/<skill-name>/SKILL.md`, which override an app skill with the same name.
 - Names and descriptions are validated against the standard's rules on save.
 
 **Skill manager (Settings → Skills)**
@@ -357,16 +358,16 @@ A skill is a Markdown file of the user's own rules, specs or style guidelines, s
 - **Image and video forms:** the generation form (side panel) has a skill selector. The user can pick several, in order, and choose how they apply:
   - **Rewrite with Claude (default):** Claude rewrites the shot prompt to follow the skills, within the model's prompt length limit. The user sees the final prompt before submit and can edit it.
   - **Append raw:** the skill text is added to the prompt as-is. Only offered when it fits the model's prompt limit; meant for short rule sets.
-- **Defaults:** a default skill can be set per step, per model and per project, so it applies without picking it every time.
+- **Defaults:** a default skill can be set per step, per model and per film, so it applies without picking it every time.
 - If the Claude Code CLI isn't set up, only Append raw is available.
 
 ## Claude as orchestrator
 
 Claude, through the user's Claude Code CLI, writes every script, scene breakdown and generation prompt, so the user never writes one by hand. The goal is fewer failed generations: each prompt is precise and complete for its model, and drafts are checked before any final render.
 
-**Film context (one small file per project)**
+**Film context (one small file per film)**
 
-- `context/film.md` in the project folder, kept short on purpose (target under \~2,000 words):
+- `context/film.md` in the film folder, kept short on purpose (target under \~2,000 words):
   - logline, genre, tone, era and setting
   - visual style: lenses, palette, lighting, film look
   - one line per character, prop and location, with its variant names
@@ -399,13 +400,13 @@ Claude, through the user's Claude Code CLI, writes every script, scene breakdown
    - nothing contradicts the film context
    - nothing is likely to trip the provider's content filter
 2. **Draft first:** the cheap draft mode, where the model has one, is the default.
-3. **Automatic draft review:** the app extracts a few frames from the draft. Claude compares them with the sheets and the prompt and flags face drift, wrong outfit, wrong action or camera. A draft that fails is flagged before anyone pays for the final.
+3. **Draft review:** runs when the user asks for it. The app extracts a few frames from the draft. Claude compares them with the sheets and the prompt and flags face drift, wrong outfit, wrong action or camera. A draft that fails is flagged before anyone pays for the final.
 4. **Reject with a reason:** when the user rejects a take, they pick a reason (face, action, camera, lighting, other). Claude uses it to revise the prompt for the re-roll.
 
 **Orchestration**
 
 - Claude drives the canvas step by step: idea → script → sheets and scenes → shot split → prompts → drafts. It stops at each approval gate.
-- **Scene autopilot:** one click has Claude split a scene, write every shot prompt and submit all drafts. The user then reviews the results.
+- Nothing generates automatically (W21).
 
 ## Error handling and resume
 
@@ -436,7 +437,7 @@ waiting → submitting → generating → downloading → ready, with three exit
 - **Detection:** the main process checks both device connectivity and whether each provider and Anthropic can be reached. A single failed request doesn't switch the app offline; a short re-check confirms it first.
 - **No error popups for network loss.** A request that fails because the network is down is a connectivity pause, not a failure. Cards keep their state (e.g. "generating, status paused"), and nothing is marked failed.
 - **Paused while offline:** status checks, downloads and new submits. A job already submitted keeps running at the provider; the app simply stops checking its status until the connection is back, and the card shows "waiting for connection". Claude calls interrupted mid-run (e.g. while writing a script or a prompt) can't continue: that node shows "Interrupted: connection lost" with a \*\*Retry\*\* button, and the user resumes the workflow from that node. Nothing before it is redone, and Claude calls are never retried automatically.
-- **Still available offline:** browsing projects and canvases, reviewing downloaded takes, editing prompts and sheets, managing skills, and exporting media already on disk.
+- **Still available offline:** browsing films and canvases, reviewing downloaded takes, editing prompts and sheets, managing skills, and exporting media already on disk.
 - **Banner:** a slim banner at the top: "You're offline. Generations will resume when you're back online." It shows the number of paused jobs. If only one provider is unreachable, the banner names that provider and only its jobs pause.
 - **Coming back online:** once the connection has been stable for a few seconds, the app:
   1. re-fetches the status of every job that was in flight
@@ -460,15 +461,14 @@ waiting → submitting → generating → downloading → ready, with three exit
 **Spend log**
 
 - Only exact figures the provider reports are shown: a cost, or usage such as tokens or seconds, as returned in the job response. No estimates, no budgets.
-- Shown per generation (in the detail overlay) and totalled per scene and per project.
+- Shown per generation (in the detail overlay) and totalled per scene and per film.
 - If a provider reports nothing, the field is left out rather than guessed.
 - Cost estimates and budgets: possible later, out of scope for V1.
 
 **Resume points**
 
-- A project-wide **Resume** button, and one per scene, continue from the first unfinished card in script order.
-- Scene autopilot saves its progress (split done, prompts done, drafts submitted) and picks up at the next unfinished step.
-- The home screen shows each project's paused state and reason.
+- The engine continues already-submitted work from the first unfinished card in script order. Resume button placement: Unspecified (owner): U19.
+- The home screen shows each film's paused state and reason.
 
 **Other edge cases**
 
@@ -476,8 +476,8 @@ waiting → submitting → generating → downloading → ready, with three exit
 - Deleting a card with a running job cancels it at the provider, where the provider supports cancel.
 - A sheet variant in use by shots is locked; changing it creates a new variant.
 - A model removed from the provider: affected cards are flagged and offered a replacement model.
-- Opening a project already open in another window or on another machine is blocked by a lock file.
-- A project folder that is moved or on a disconnected drive: the app asks for its new location.
+- Opening a film already open in another window or on another machine is blocked by a lock file.
+- A film folder that is moved or on a disconnected drive: the app asks for its new location.
 
 ## Architecture, scale and data model
 
@@ -514,10 +514,10 @@ Everything runs in one Electron app. The main process owns jobs, files, keys and
 
 - Every generated asset is downloaded as soon as it's ready; provider URLs are never relied on, since they expire.
 - Each download goes to a temp file, its size is checked, then it's moved into place, so there are no half-written files. Failed downloads are retried; each asset shows downloading, ready or failed.
-- One folder tree per project, readable by people:
+- One folder tree per film, readable by people:
 
 ```
-<Projects>/<project-slug>/
+<films>/<film-slug>/
   project.db
   script/                 v001.md, v002.md
   sheets/
@@ -536,19 +536,19 @@ Everything runs in one Electron app. The main process owns jobs, files, keys and
 
 - File names carry scene, shot, take, draft or final, resolution and model. Full metadata (prompt, seed, references, provider job ID, cost, time) lives in `project.db`, with a JSON file beside each take so files still make sense outside the app.
 - `project.db` is the source of truth for paths. Folders are named once at creation; renaming a scene in the app doesn't move files.
-- Imported files are copied into the project, so a project folder is complete and portable.
+- Imported files are copied into the film, so a film folder is complete and portable.
 
 **Other requirements**
 
-- **Canvas structure:** the top level shows only the pipeline nodes; each scene's shots open on their own sub-canvas.
-- **Storage tools:** disk use per project, and a one-click "delete unselected takes".
+- **Canvas structure:** the top level shows only the pipeline nodes; each scene has one Shots node on the film canvas with a horizontal strip of video cards.
+- **Storage tools:** disk use per film, and a one-click "delete unselected takes".
 - **Autosave and undo:** every edit is saved; undo/redo covers canvas and prompt edits.
 - **Notifications:** an OS notification when a batch of drafts is ready for review.
 - **Distribution:** GitHub releases with auto-update, a signed and notarized macOS build, and a signed Windows build.
 
 **Data model (sketch)**
 
-- Project: settings, style block, default model and settings
+- Film: settings, style block, default model and settings
   - Script: version history
   - Character / Location / Prop: locked reference images, BytePlus asset ID, verification status
   - Voice: provider voice ID, sample audio
@@ -556,7 +556,7 @@ Everything runs in one Electron app. The main process owns jobs, files, keys and
     - Shot: order, prompt, duration, model, settings, reference IDs, dialogue line IDs, keyframe IDs
       - Take: provider job ID, seed, draft or final, status, local file path, proxy path, selected flag
   - Timeline: ordered selected takes, audio tracks
-- Skill: Markdown, version, node types (app-level, shared across projects)
+- Skill: Markdown, version, node types (app-level, shared across films)
 - ProviderKey: provider, keychain reference, status (app-level)
 
 ## Built for the V2 mobile remote

@@ -1,5 +1,7 @@
 # Slice 3 — Shot planning
 
+> **Superseded (redesign, DL-49).** This plan predates the approved design. The canonical workflow is `docs/kine-system-design-handoff/design/docs/workflow-requirements.md`; the work is planned in `docs/redesign/PLAN.final.md`. Do not execute tasks from this file as written. Superseded here: autopilot (W21, DL-50: nothing generates automatically), DL-19 "Create videos" (W20), and the scene shots canvas / `SceneCanvas.tsx` (W22). Slice 3 must be re-planned without autopilot.
+
 <!-- Created by kine-slice-plan from docs/spec/PLAN.md. Executed by kine-build-slice
      with superpowers:subagent-driven-development. Task headings must stay
      "### Task <id>" so superpowers' task-brief script can extract them. -->

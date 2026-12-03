@@ -1,0 +1,26 @@
+{
+  "scenes": [
+    {
+      "number": 1,
+      "slugline": "INT. LIGHTHOUSE - NIGHT",
+      "summary": "Mara climbs the stairs and speaks to Tomas.",
+      "characters": ["Mara"],
+      "location": "Lighthouse",
+      "estDurationSec": 30,
+      "dialogue": [{ "speaker": "Mara", "text": "The lamp is out.", "parenthetical": null }]
+    }
+  ],
+  "subjects": [
+    {
+      "kind": "character",
+      "name": "Mara",
+      "role": "Keeper",
+      "ageRange": null,
+      "look": "Weathered oilskin coat, grey braid",
+      "personality": "Stoic and watchful",
+      "voiceDescription": null,
+      "firstSceneNumber": 1,
+      "inferred": ["look", "personality"]
+    }
+  ]
+}

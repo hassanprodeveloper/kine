@@ -1,0 +1,124 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import type { ProjectRegistryEntry } from '@kine/schema';
+import HomeScreen from './HomeScreen';
+import { formatLastOpened, isTakeOverQuestion, messageOf, ProjectRow, ProjectsBody, progressLabel, type ProjectRowProps } from './ProjectList';
+
+const project: ProjectRegistryEntry = {
+  id: '01JZ0000000000000000000000',
+  name: 'Night Train',
+  absPath: '/p/night-train',
+  lastOpenedAt: null,
+  thumbnailRel: null,
+  progress: null,
+  pausedReason: null,
+  missing: false,
+};
+
+const noop = (): void => undefined;
+const row = (over: Partial<ProjectRowProps> = {}, p: Partial<ProjectRegistryEntry> = {}): string =>
+  renderToStaticMarkup(
+    <ProjectRow
+      project={{ ...project, ...p }}
+      mode="view"
+      draft="Night Train"
+      onDraft={noop}
+      onOpen={noop}
+      onStartRename={noop}
+      onStartTrash={noop}
+      onCancel={noop}
+      onSubmitRename={noop}
+      onConfirmTrash={noop}
+      {...over}
+    />,
+  );
+
+describe('project row', () => {
+  it('shows the name as the open control, with rename and trash actions', () => {
+    const html = row();
+    expect(html).toContain('aria-label="Open Night Train"');
+    expect(html).toContain('aria-label="Rename Night Train"');
+    expect(html).toContain('aria-label="Move Night Train to trash"');
+    expect(html).toContain('Never opened');
+    expect(html).toContain('No shots yet');
+  });
+
+  it('shows progress, the paused badge and the missing badge', () => {
+    const html = row({}, { progress: { approved: 3, total: 8 }, pausedReason: 'quota', missing: true });
+    expect(html).toContain('3 of 8 shots approved');
+    expect(html).toContain('Paused: quota');
+    expect(html).toContain('Missing');
+  });
+
+  it('rename mode swaps the name for an input holding the draft', () => {
+    const html = row({ mode: 'rename', draft: 'New Title' });
+    expect(html).toContain('value="New Title"');
+    expect(html).not.toContain('aria-label="Open Night Train"');
+    expect(html).not.toContain('aria-label="Rename Night Train"');
+  });
+
+  it('trash mode asks for confirmation instead of showing the actions', () => {
+    const html = row({ mode: 'trash' });
+    expect(html).toContain('Move to trash?');
+    expect(html).not.toContain('aria-label="Rename Night Train"');
+  });
+
+  it('does not offer a Duplicate action (DL-11)', () => {
+    expect(row()).not.toMatch(/duplicate/i);
+  });
+});
+
+describe('formatting', () => {
+  it('formats last opened and progress', () => {
+    expect(formatLastOpened(null)).toBe('Never opened');
+    expect(formatLastOpened(Date.UTC(2026, 0, 2, 12))).toMatch(/^Opened .*2026/);
+    expect(progressLabel({ approved: 0, total: 0 })).toBe('0 of 0 shots approved');
+  });
+});
+
+describe('home screen shell', () => {
+  it('renders the brand mark with empty alt beside the name, and the Films section header', () => {
+    vi.stubGlobal('window', { kine: undefined });
+    const html = renderToStaticMarkup(<HomeScreen />);
+    expect(html).toContain('alt=""');
+    expect(html).toContain('Kine');
+    expect(html).toContain('Films');
+    expect(html).toContain('data-screen="home"');
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('projects body branches', () => {
+  const handlers = { onOpen: noop, onRename: () => Promise.resolve(true), onTrash: () => Promise.resolve(true) };
+  it('loading: neither the empty state nor the list', () => {
+    const html = renderToStaticMarkup(<ProjectsBody projects={null} {...handlers} />);
+    expect(html).toContain('data-state="loading"');
+    expect(html).not.toContain('No films yet');
+    expect(html).not.toContain('role="list"');
+  });
+  it('empty: the EmptyState', () => {
+    const html = renderToStaticMarkup(<ProjectsBody projects={[]} {...handlers} />);
+    expect(html).toContain('No films yet');
+    expect(html).not.toContain('role="list"');
+  });
+  it('list: the virtualized list container (rows need a layout, so none render under SSR)', () => {
+    const html = renderToStaticMarkup(<ProjectsBody projects={[project]} {...handlers} />);
+    expect(html).toContain('role="list"');
+    expect(html).not.toContain('No films yet');
+  });
+});
+
+describe('error helpers', () => {
+  const locked = (message: string): Error => Object.assign(new Error(message), { code: 'locked' });
+  it('recognises the "Open anyway?" question only for a locked error ending with it', () => {
+    expect(isTakeOverQuestion(locked('Last opened on mac at 2026-01-01T00:00:00.000Z. Open anyway?'))).toBe(true);
+    expect(isTakeOverQuestion(locked('Open in another window'))).toBe(false);
+    expect(isTakeOverQuestion(Object.assign(new Error('Open anyway?'), { code: 'invalid_request' }))).toBe(false);
+    expect(isTakeOverQuestion('Open anyway?')).toBe(false);
+  });
+  it('messageOf falls back for non-errors and empty messages', () => {
+    expect(messageOf(new Error('boom'))).toBe('boom');
+    expect(messageOf(new Error(''))).toBe('Something went wrong');
+    expect(messageOf(42)).toBe('Something went wrong');
+  });
+});

@@ -1,5 +1,7 @@
 # Group B — combined waves and ownership matrix (slices 4, 5, 6, 7, 8 + unit B)
 
+> **Superseded (redesign, DL-49).** This plan predates the approved design. The canonical workflow is `docs/kine-system-design-handoff/design/docs/workflow-requirements.md`; the work is planned in `docs/redesign/PLAN.final.md`. Do not execute tasks from this file as written. Skill pickers mounted on `canvas/SceneCanvas.tsx` are superseded (W22); re-target them to the new Shots node / sheet panel when re-planned (skill pickers: Unspecified (owner): U16).
+
 <!-- Created by kine-slice-plan (Group B matrix unit) from docs/spec/PLAN.md § Group B and the six
      unit plans. Executed by kine-build-slice per slice; this file is the cross-slice schedule
      and the proof that Owns are disjoint across every task of a combined wave. -->

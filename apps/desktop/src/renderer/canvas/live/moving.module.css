@@ -1,0 +1,4 @@
+/* M4: while the viewport pans or zooms, nodes drop shadow-node (the token k-node reads). */
+.moving {
+  --shadow-node: none;
+}

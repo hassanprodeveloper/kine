@@ -1,0 +1,93 @@
+// shot.update (03 §3): prompt (`shot.prompt_override`, Q-1-19), duration, video model and settings (DL-93); the minimal ShotSpec follows prompt and duration.
+import { ShotUpdatePayloadSchema, ShotUpdateResultSchema, type ModelManifest, type ParamSpec } from '@kine/schema';
+import { kineError } from '../../errors';
+import { defineCommand, type HandlerCtx } from '../define';
+import { openUnlockedProject } from '../script/paste';
+import { resolveVideoModelFor } from '../../domain/video-model';
+import { durationProblem } from './create';
+
+interface Row { model_id: string | null; spec_json: string; settings_json: string; duration_sec: number }
+
+/** A catalog video manifest by id, else `invalid_request` (DL-93). */
+export function catalogVideoManifest(ctx: HandlerCtx, modelId: string): ModelManifest {
+  const m = ctx.engine.get('catalog').get(modelId);
+  if (m === undefined || m.modality !== 'video') throw kineError('invalid_request', `${modelId} is not a video model`, { at: ctx.now });
+  return m;
+}
+
+/** Why `value` does not fit the param, or null. */
+function valueProblem(p: ParamSpec, value: unknown): string | null {
+  if (p.type === 'bool') return typeof value === 'boolean' ? null : 'must be true or false';
+  if (p.type === 'string') return typeof value === 'string' ? null : 'must be text';
+  if (p.type === 'enum') {
+    const ok = p.options?.some((o) => o.value === value) ?? false;
+    return ok ? null : `must be one of ${(p.options ?? []).map((o) => String(o.value)).join(', ')}`;
+  }
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 'must be a number';
+  if (p.type === 'int' && !Number.isInteger(value)) return 'must be a whole number';
+  if ((p.min !== undefined && value < p.min) || (p.max !== undefined && value > p.max)) return `must be between ${p.min ?? '-∞'} and ${p.max ?? '∞'}`;
+  return null;
+}
+
+function checkSettings(ctx: HandlerCtx, manifest: ModelManifest, settings: Record<string, unknown>): void {
+  for (const [key, value] of Object.entries(settings)) {
+    const p = manifest.params.find((x) => x.key === key);
+    if (p === undefined || p.fixed === true || p.hidden === true) throw kineError('invalid_request', `${manifest.displayName} has no setting "${key}"`, { at: ctx.now });
+    const problem = valueProblem(p, value);
+    if (problem !== null) throw kineError('invalid_request', `Setting "${key}" ${problem}`, { at: ctx.now });
+  }
+}
+
+/** The duration check of shot.create against a given manifest, as `preflight_failed`. */
+export function checkDurationFor(ctx: HandlerCtx, manifest: ModelManifest, durationSec: number): void {
+  const problem = durationProblem(manifest, durationSec);
+  if (problem !== null) throw kineError('preflight_failed', problem, { at: ctx.now });
+}
+
+export const command = defineCommand({
+  type: 'shot.update',
+  payload: ShotUpdatePayloadSchema,
+  result: ShotUpdateResultSchema,
+  stream: 'project',
+  handle(ctx, { shotId, prompt, durationSec, modelId, settings }) {
+    const open = openUnlockedProject(ctx);
+    return open.tx((tx) => {
+      const data: Record<string, unknown> = {};
+      const row = tx.sqlite.prepare('SELECT model_id, spec_json, settings_json, duration_sec FROM shot WHERE id = ?').get(shotId) as Row | undefined;
+      if (row === undefined) throw kineError('invalid_request', `unknown shot ${shotId}`, { at: ctx.now });
+      if (prompt === undefined && durationSec === undefined && modelId === undefined && settings === undefined) return { shotId };
+      const newModelId = modelId === undefined ? row.model_id : modelId;
+      const newDuration = durationSec ?? row.duration_sec;
+      if (modelId !== undefined) {
+        const manifest = modelId === null ? resolveVideoModelFor(ctx.engine, tx.sqlite, null) : catalogVideoManifest(ctx, modelId);
+        checkDurationFor(ctx, manifest, newDuration);
+      } else if (durationSec !== undefined) {
+        checkDurationFor(ctx, resolveVideoModelFor(ctx.engine, tx.sqlite, row.model_id), durationSec);
+      }
+      let mergedSettings: Record<string, unknown> | undefined;
+      if (settings !== undefined) {
+        checkSettings(ctx, newModelId === null ? resolveVideoModelFor(ctx.engine, tx.sqlite, null) : catalogVideoManifest(ctx, newModelId), settings);
+        mergedSettings = { ...(JSON.parse(row.settings_json) as Record<string, unknown>), ...settings };
+        data['settings'] = mergedSettings;
+      }
+      if (modelId !== undefined) data['model_id'] = modelId;
+      const spec = JSON.parse(row.spec_json) as Record<string, unknown>;
+      if (prompt !== undefined) {
+        spec['subjectAction'] = prompt;
+        data['prompt_override'] = prompt;
+      }
+      if (durationSec !== undefined) {
+        spec['durationSec'] = durationSec;
+        data['duration_sec'] = durationSec;
+      }
+      tx.sqlite
+        .prepare('UPDATE shot SET prompt_override = COALESCE(?, prompt_override), duration_sec = COALESCE(?, duration_sec), spec_json = ?, model_id = ?, settings_json = ? WHERE id = ?')
+        .run(prompt ?? null, durationSec ?? null, JSON.stringify(spec), newModelId, mergedSettings === undefined ? row.settings_json : JSON.stringify(mergedSettings), shotId);
+      open.events.emit([{ type: 'shot.upserted', entityId: shotId, data: { ...data, spec } }], {
+        ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
+        clientId: ctx.client.id,
+      });
+      return { shotId };
+    });
+  },
+});

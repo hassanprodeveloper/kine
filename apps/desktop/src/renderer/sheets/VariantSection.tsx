@@ -1,0 +1,378 @@
+// One variant of a subject on the Sheets tab (DL-84 (2), (4)): heading = the look's name; the sheet preview (empty, generating,
+// failed with Retry, or the image, which opens the viewer); then Upload, Generate with AI, Lock / Unlock, Register identity
+// (characters, when locked) and Remove (DL-80 confirm). Reads its own fields with one shallow selector, so one `look.upserted`
+// re-renders exactly that section (Q-1-106). Upload and Generate with AI open their dialogs for this `lookId`.
+import { memo, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import { imageUrl, selectCardView, sendCardCommand } from '../cards/GenerationCard';
+import { getKine } from '../kine';
+import { Icon } from '../shell/icons';
+import { kineStore, openOverlay, useKine } from '../store';
+import { REPORT_ON_OPEN_KEY } from '../overlay/report-key';
+import { Badge, Button, Progress } from '../ui';
+import { Dialog } from './Dialog';
+import { GenerateSheetPanel } from './GenerateSheetPanel';
+import { IdentityBadge } from './IdentityBadge';
+import { RevisePanel } from './RevisePanel';
+import { LockDialog, REAL_PERSON_NOTICE, showRegisterToggle } from './LockDialog';
+import { ReplaceSheetDialog, SheetCompare, versionLabel, versionTitle, type SheetVersion } from './SheetCompare';
+import { SheetViewer } from './SheetViewer';
+import { UploadSheetPanel } from './UploadSheetPanel';
+import { readyTakes, registrationAvailable, selectLookView, sheetCardId, type TakeOption } from './select';
+import css from './VariantSection.module.css';
+
+/** The `look.lock` payload the Unlock button sends (03 §3). */
+export const unlockPayload = (lookId: string) => ({ action: 'unlock' as const, lookId });
+
+/** "+ Add variant": "Variant <n>", n = one more than the highest number used by a "Variant <n>" name (DL-84 (3)). */
+export function nextVariantName(names: readonly string[]): string {
+  let top = 0;
+  for (const n of names) {
+    const m = /^Variant (\d+)$/.exec(n);
+    if (m !== null) top = Math.max(top, Number(m[1]));
+  }
+  return `Variant ${top + 1}`;
+}
+
+/** The `look.lock` payload that switches the look to a version (DL-98 (4)); `confirm` re-sends a refused replace. */
+export const useVersionPayload = (lookId: string, takeId: string, confirm?: boolean) => ({ action: 'lock' as const, lookId, takeId, ...(confirm === true ? { confirm: true } : {}) });
+
+/** The ready versions of a card (its takes with an image), oldest first. */
+export function versionsOf(takes: Record<string, unknown> | undefined, cardId: string): SheetVersion[] {
+  return readyTakes(takes, cardId).map((t) => {
+    const model = (takes?.[t.id] as { model_id?: string | null } | undefined)?.model_id;
+    return { id: t.id, number: t.number, assetId: t.assetId, model: model ?? '' };
+  });
+}
+
+/** The id of the look's companion sheet card (extend, DL-98 (3)), or ''. */
+export function companionCardId(cards: Record<string, unknown> | undefined, lookId: string): string {
+  for (const [id, c] of Object.entries(cards ?? {})) {
+    const card = c as { kind?: string; look_id?: string };
+    if (card.kind === 'sheet_companion' && card.look_id === lookId) return id;
+  }
+  return '';
+}
+
+/** Folder names of the shots that use a look (`shot_look` rows), in order. */
+export function shotsUsingLook(entities: Record<string, Record<string, unknown> | undefined>, lookId: string): string[] {
+  const names: string[] = [];
+  for (const row of Object.values(entities['shotLooks'] ?? {})) {
+    const r = row as { shot_id?: string; look_id?: string };
+    if (r.look_id !== lookId) continue;
+    const shot = entities['shots']?.[r.shot_id ?? ''] as { folder_name?: string } | undefined;
+    names.push(shot?.folder_name ?? r.shot_id ?? '');
+  }
+  return [...new Set(names)].sort();
+}
+
+export interface VersionStripProps {
+  label: string;
+  versions: SheetVersion[];
+  lockedAssetId: string;
+  src(assetId: string): string;
+  onPick(v: SheetVersion): void;
+}
+
+/** A strip of versions (`k-takes`/`k-take`, TakeStrip pattern): the locked one is marked; the title carries label and model. */
+export function VersionStrip(p: VersionStripProps) {
+  if (p.versions.length === 0) return null;
+  return (
+    <div className="k-takes" role="group" aria-label={p.label} data-testid="version-strip">
+      {p.versions.map((v) => {
+        const isLocked = v.assetId === p.lockedAssetId;
+        return (
+          <button key={v.id} type="button" className={isLocked ? 'k-take k-take--selected' : 'k-take'} aria-pressed={isLocked} title={versionTitle(v)} data-version={versionLabel(v.number)} onClick={() => p.onPick(v)}>
+            <span className="k-take__thumb" aria-hidden="true">
+              <img className={css['thumb']} src={p.src(v.assetId)} alt="" />
+            </span>
+            <span>{versionLabel(v.number)}</span>
+            <span>{isLocked ? 'Locked' : 'Version'}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export type PreviewKind = 'empty' | 'generating' | 'failed' | 'image';
+
+/** What the preview box shows for a sheet card state. Other states (waiting, paused, cancelled…) show the image when there is one, else empty. */
+export function previewKind(state: string, assetId: string): PreviewKind {
+  if (state === 'submitting' || state === 'generating' || state === 'downloading') return 'generating';
+  if (state === 'failed') return 'failed';
+  return assetId !== '' ? 'image' : 'empty';
+}
+
+export interface PreviewProps {
+  kind: PreviewKind;
+  src: string;
+  name: string;
+  errorMessage?: string;
+  busy?: boolean;
+  onOpen(): void;
+  onRetry(): void;
+}
+
+/** The preview box (DL-84 (4)): no badge or take count on it. */
+export function SheetPreview(p: PreviewProps) {
+  if (p.kind === 'image') {
+    return (
+      <button type="button" className={css['preview']} aria-label={`Open ${p.name}`} data-testid="sheet-preview" onClick={p.onOpen}>
+        <img className={css['image']} src={p.src} alt={p.name} />
+      </button>
+    );
+  }
+  if (p.kind === 'generating') {
+    return (
+      <div className={css['preview']} data-testid="sheet-preview">
+        <div className={css['stack']}>
+          <span>Generating</span>
+          <Progress indeterminate label="Generating" />
+        </div>
+      </div>
+    );
+  }
+  if (p.kind === 'failed') {
+    return (
+      <div className={css['preview']} data-testid="sheet-preview">
+        <div className={css['stack']}>
+          <span>{p.errorMessage !== undefined && p.errorMessage !== '' ? p.errorMessage : 'Generation failed'}</span>
+          <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={p.busy} onClick={p.onRetry}>
+            <Icon name="refresh" size={15} />
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className={`${css['preview']} k-well--empty`} data-testid="sheet-preview">
+      No sheet yet
+    </div>
+  );
+}
+
+export interface VariantSectionProps {
+  projectId: string;
+  subjectId: string;
+  lookId: string;
+  kind: string;
+  subjectName: string;
+  /** Names of the subject's locked variants (the Generate dialog lists them). */
+  lockedNames: string[];
+  /** Called after the variant was removed. */
+  onRemoved?(): void;
+}
+
+export interface RemoveLookDialogProps {
+  name: string;
+  busy: boolean;
+  onCancel(): void;
+  onRemove(): void;
+}
+
+/** `k-dialog` confirm (reference/scene-approve-confirm.html pattern, A-85). */
+export function RemoveLookDialogView(p: RemoveLookDialogProps) {
+  return (
+    <>
+      <p className="k-dialog__text">{`Remove ${p.name}? Its sheet images stay in the film folder.`}</p>
+      <div className="k-dialog__actions">
+        <Button variant="secondary" onClick={p.onCancel}>
+          Cancel
+        </Button>
+        <Button variant="primary" disabled={p.busy} onClick={p.onRemove}>
+          Remove
+        </Button>
+      </div>
+    </>
+  );
+}
+
+export const VariantSection = memo(function VariantSection({ projectId, subjectId, lookId, kind, subjectName, lockedNames, onRemoved }: VariantSectionProps) {
+  const v = useKine(useShallow((s) => selectLookView(s, lookId)));
+  const card = useKine(useShallow((s) => {
+    const c = selectCardView(s, sheetCardId(s, lookId));
+    return { state: c.state, assetId: c.assetId, attemptId: c.attemptId, errorMessage: c.errorMessage };
+  }));
+  const access = useKine(registrationAvailable);
+  const [dialog, setDialog] = useState<'lock' | 'upload' | 'generate' | 'view' | 'remove' | 'compare' | 'replace' | 'inspect' | 'revise' | null>(null);
+  const [picked, setPicked] = useState<SheetVersion | null>(null);
+  const takes = useKine((st) => st.entities['takes']);
+  const cards = useKine((st) => st.entities['cards']);
+  const [affected, setAffected] = useState<string[]>([]);
+  const [lockTakes, setLockTakes] = useState<TakeOption[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const stream = `project:${projectId}` as const;
+  const locked = v.lockedAt !== null;
+  const canRegisterNow = kind === 'character' && locked && v.identityStatus !== 'active' && v.identityStatus !== 'processing' && v.identityStatus !== 'pending';
+  const assetId = card.assetId !== '' ? card.assetId : v.lockedAssetId;
+  const pk = previewKind(card.state, assetId);
+  const src = assetId === '' ? '' : imageUrl(projectId, assetId);
+
+  const versions = versionsOf(takes, v.cardId);
+  const companion = versionsOf(takes, companionCardId(cards, lookId));
+  const lockedVersion = versions.find((x) => x.assetId === v.lockedAssetId) ?? companion.find((x) => x.assetId === v.lockedAssetId) ?? null;
+  // Inspect and Revise work on the locked version, else the newest ready one.
+  const reviseFrom = (lockedVersion ?? versions[versions.length - 1] ?? null)?.id ?? '';
+  const pick = (x: SheetVersion): void => {
+    setPicked(x);
+    setError(null);
+    setDialog('compare');
+  };
+  // "Use this version" / "Revert" (DL-98 (4)): a replace the engine refuses as locked lists the shots that use the look, then re-sends with `confirm`.
+  const useVersion = (x: SheetVersion, confirm: boolean): void => {
+    setBusy(true);
+    setError(null);
+    getKine()
+      .command('look.lock', useVersionPayload(lookId, x.id, confirm), stream)
+      .then(() => setDialog(null))
+      .catch((err: unknown) => {
+        const code = (err as { code?: string } | null)?.code;
+        if (!confirm && code === 'locked') {
+          const shots = shotsUsingLook(kineStore.getState().entities as Record<string, Record<string, unknown> | undefined>, lookId);
+          setAffected(shots);
+          if (shots.length === 0) useVersion(x, true);
+          else setDialog('replace');
+        } else setError(err instanceof Error ? err.message : String(err));
+      })
+      .finally(() => setBusy(false));
+  };
+
+  const run = (work: () => Promise<unknown>): void => {
+    setBusy(true);
+    setError(null);
+    work()
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setBusy(false));
+  };
+  const openLock = (): void => {
+    setLockTakes(readyTakes(kineStore.getState().entities['takes'], v.cardId));
+    setDialog('lock');
+  };
+  const remove = (): void => {
+    setBusy(true);
+    setError(null);
+    getKine()
+      .command('look.delete', { lookId }, stream)
+      .then(() => onRemoved?.())
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
+      .finally(() => {
+        setBusy(false);
+        setDialog(null);
+      });
+  };
+
+  return (
+    <section className={css['stack']} data-testid="variant-section" data-look-id={lookId} data-locked={locked ? 'true' : 'false'} aria-label={v.name}>
+      <h3 className="k-node__title">{v.name}</h3>
+      <SheetPreview
+        kind={pk}
+        src={src}
+        name={v.name}
+        errorMessage={card.errorMessage}
+        busy={busy}
+        onOpen={() => setDialog('view')}
+        onRetry={() => run(() => sendCardCommand({ projectId, attemptId: card.attemptId }, v.cardId, 'retry'))}
+      />
+      <VersionStrip label="Versions" versions={versions} lockedAssetId={v.lockedAssetId} src={(a) => imageUrl(projectId, a)} onPick={pick} />
+      <VersionStrip label="Companion sheet versions" versions={companion} lockedAssetId={v.lockedAssetId} src={(a) => imageUrl(projectId, a)} onPick={pick} />
+      <div className={`nodrag ${css['actions']}`}>
+        <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy || locked} onClick={() => setDialog('upload')}>
+          <Icon name="upload" size={15} />
+          Upload
+        </button>
+        <button className="k-btn k-btn--outline k-btn--sm" type="button" disabled={busy || locked} onClick={() => setDialog('generate')}>
+          <Icon name="sparkle" size={15} />
+          Generate with AI
+        </button>
+        {pk === 'image' ? (
+          locked ? (
+            <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={() => run(() => getKine().command('look.lock', unlockPayload(lookId), stream))}>
+              Unlock
+            </button>
+          ) : (
+            <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={openLock}>
+              <Icon name="lock" size={15} />
+              Lock
+            </button>
+          )
+        ) : null}
+        {pk === 'image' && reviseFrom !== '' ? (
+          <>
+            <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={() => setDialog('inspect')}>
+              Inspect
+            </button>
+            <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={() => setDialog('revise')}>
+              Revise
+            </button>
+            <button
+              className="k-btn k-btn--secondary k-btn--sm"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                (globalThis as Record<string, unknown>)[REPORT_ON_OPEN_KEY] = reviseFrom;
+                openOverlay(reviseFrom);
+              }}
+            >
+              Report issue
+            </button>
+          </>
+        ) : null}
+        {canRegisterNow ? (
+          <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={() => run(() => getKine().command('look.registerIdentity', { lookId }, stream))}>
+            Register identity
+          </button>
+        ) : null}
+        <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={() => setDialog('remove')}>
+          <Icon name="trash" size={15} />
+          Remove
+        </button>
+      </div>
+      <IdentityBadge status={v.identityStatus} error={v.identityError} />
+      {v.voiceRefAssetId !== '' ? (
+        <div className="k-node__line" data-testid="voice-reference">
+          <Icon name="mic" size={13} />
+          Voice reference
+        </div>
+      ) : null}
+      {canRegisterNow ? <div className="k-node__line">{REAL_PERSON_NOTICE}</div> : null}
+      {error !== null ? (
+        <div role="alert">
+          <Badge tone="danger">{error}</Badge>
+        </div>
+      ) : null}
+      {dialog === 'lock' ? (
+        <LockDialog projectId={projectId} lookId={lookId} takes={lockTakes} currentTakeId={v.currentTakeId} canRegister={showRegisterToggle(kind, access)} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog === 'upload' ? <UploadSheetPanel projectId={projectId} lookId={lookId} onClose={() => setDialog(null)} /> : null}
+      {dialog === 'generate' ? (
+        <GenerateSheetPanel projectId={projectId} subjectId={subjectId} subjectName={subjectName} kind={kind} lookId={lookId} variantName={v.name} lockedNames={lockedNames} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog === 'compare' && picked !== null ? (
+        <SheetCompare
+          title={`Compare ${versionLabel(picked.number)}`}
+          chosen={picked}
+          locked={lockedVersion}
+          src={(a) => imageUrl(projectId, a)}
+          busy={busy}
+          error={error}
+          canUse={!companion.some((x) => x.id === picked.id)}
+          onUse={() => useVersion(picked, false)}
+          onKeep={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog === 'replace' && picked !== null ? <ReplaceSheetDialog shots={affected} busy={busy} onCancel={() => setDialog(null)} onReplace={() => useVersion(picked, true)} /> : null}
+      {dialog === 'inspect' || dialog === 'revise' ? (
+        <RevisePanel projectId={projectId} lookId={lookId} fromTakeId={reviseFrom} variantName={v.name} autoInspect={dialog === 'inspect'} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog === 'view' ? <SheetViewer title={v.name} src={src} onClose={() => setDialog(null)} /> : null}
+      {dialog === 'remove' ? (
+        <Dialog title="Remove variant" onClose={() => setDialog(null)}>
+          <RemoveLookDialogView name={v.name} busy={busy} onCancel={() => setDialog(null)} onRemove={remove} />
+        </Dialog>
+      ) : null}
+    </section>
+  );
+});

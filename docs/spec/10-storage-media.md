@@ -2,6 +2,8 @@
 
 ## 1. Folder layout
 
+`<ProjectsRoot>` is the fixed films root (DL-95): `<userData>/films` on macOS and Linux, `%LOCALAPPDATA%\Kine\films` on Windows, `<KINE_USER_DATA>/films` in tests; userData is `<appData>/Kine`. It is not user-chosen.
+
 ```
 <ProjectsRoot>/<project-slug>/
   project.db                      source of truth (paths relative to this folder)
@@ -10,6 +12,8 @@
     lock                          open lock (§9)
   context/
     film.md                       film context (Claude + user)
+    guide.md                      film guide (DL-97; user-owned, sent with every film step)
+    guide-history/                001.md, 002.md … (guide_rev)
     history/                      001.md, 002.md … (film_context_rev)
     runs/<llmRunId>/              prompt.md, system-append.md, output.json, stderr.log (no secrets)
   script/                         v001.md, v002.md
@@ -27,7 +31,7 @@
   imports/                        imported originals not tied to a card yet
   proxies/                        regenerable (safe to delete)
     <assetId>.mp4, <assetId>.jpg
-  exports/<timestamp>_<scope>/
+  tmp/export-<jobId>/             export render before delivery to the chosen folder (DL-101)
   tmp/                            .part files, scratch; cleaned on open
 ```
 
@@ -82,7 +86,7 @@ Bundled ffmpeg is an **LGPL** build ([§8](#8-ffmpeg-build--licensing)) — no l
 | Output | Settings | Encoder |
 |---|---|---|
 | Video proxy | long edge 1280 px (960 if source ≤ 720p), source fps, ~3 Mbps, AAC 128 kbps stereo, `-movflags +faststart`, MP4 | `h264_videotoolbox` (macOS) / `h264_mf` (Windows) |
-| Proxy fallback | **DL-31 (human decision 2026-11-28):** when no hardware H.264 encoder is available or it fails (or a CI build has no usable `libvpx-vp9` / it runs slower than realtime), Kine makes **no proxy** and plays the original file; libvpx is not bundled in V1 (revisit for ProRes imports in slice 4). Former text: when HW encoder missing/fails: VP9 WebM via `libvpx-vp9` (BSD-licensed lib) — availability in our build **UNVERIFIED**: the local macOS x64 build has no libvpx (no `pkg-config`), so `libvpx-vp9` was NOT RUN; the CI `mac-*` jobs build libvpx v1.17.0 but have not run (NOT RUN). Evidence: [S3.1](../spikes/S3.md#s31-lgpl-ffmpeg-builds), [S3.2](../spikes/S3.md#s32-prores-mov-to-h264-proxy-hardware-encoder) | `libvpx-vp9` |
+| Proxy fallback | **DL-31 (human decision 2026-11-28):** when no hardware H.264 encoder is available or it fails, Kine makes a **VP9 WebM proxy** (`-c:v libvpx-vp9 -b:v 3M -deadline realtime -cpu-used 8 -row-mt 1`, audio `libopus` else native `opus -strict -2`, 128k stereo) **only if** the shipped ffmpeg lists `libvpx-vp9` (BtbN win64 and the CI mac builds do; measured 2.0–2.1× realtime on `windows-latest`, GATE-WIN-MEDIA run 46066541157, Q-1-68); otherwise **no proxy** and the original plays (Q-1-104). No separate libvpx build work beyond `build-mac.sh` (revisit for ProRes imports in slice 4). Former text: when HW encoder missing/fails: VP9 WebM via `libvpx-vp9` (BSD-licensed lib) — availability in our build **UNVERIFIED**: the local macOS x64 build has no libvpx (no `pkg-config`), so `libvpx-vp9` was NOT RUN; the CI `mac-*` jobs build libvpx v1.17.0 but have not run (NOT RUN). Evidence: [S3.1](../spikes/S3.md#s31-lgpl-ffmpeg-builds), [S3.2](../spikes/S3.md#s32-prores-mov-to-h264-proxy-hardware-encoder) | `libvpx-vp9` |
 | Poster | JPEG, frame at 1.0 s (or 0 if shorter), 640 px long edge, q≈4 | `mjpeg` |
 | Image thumbnail | JPEG 512 px long edge | `mjpeg` |
 | Review frame samples | 4 JPEGs at 10/35/65/90 % of duration, 1024 px long edge | `mjpeg` |
@@ -118,7 +122,7 @@ Spawn rules: `spawn(ffmpegPath, argsArray, {shell:false})` only; inputs/outputs 
 | Names | `S{scene}_SH{shot}_T{take}` ([§3](#3-naming)) |
 | Timeline | **EDL** (CMX3600, one video track, NDF at `ProjectSettings.timelineFps` 24\|25\|30; header `TITLE:` + `FCM: NON-DROP FRAME`; reel = 8-char compact `S`+scene(3)+shot(2)+take(2), e.g. `S0120302`, because "The CMX EDL format limits the length of the tape name to eight characters" (Autodesk, https://download.autodesk.com/us/systemdocs/help/2011/smoke/files/WS1a9193826455f5ff1dbc2985116285e2cb47541.htm); each event followed by `* FROM CLIP NAME: <clip file>`; scenes as `* LOC: <tc> YELLOW <scene>`; record start `01:00:00:00`; split into several files above 999 events; event-line layout per the OpenTimelineIO CMX3600 writer (third-party reference); `docs/research/2026-11-28/Q-4-5.md`) and **FCPXML 1.10** (the only version with a published DTD, https://developer.apple.com/documentation/professional-video-applications/document-type-definition; FCP 13.0 writes 1.15, https://support.apple.com/102825; Resolve's supported versions UNVERIFIED) with relative `media-rep src="./<clip>"` (relative URLs documented for FCP), `frameDuration` `1/<fps>s`, scene markers inside each scene's first `asset-clip` (`docs/research/2026-11-28/Q-4-6.md`). Resolve/Premiere/FCP import is a manual checklist at slice-4 verification. |
 | Progress | `export_job` rows + volatile `export.progress`; background, cancellable; renders scene by scene |
-| Location | `exports/<timestamp>_<scope>/` only (DL-35); the dialog offers **Reveal** after the job. User-chosen folder parked (README G-6). |
+| Location | A folder the user picks (DL-101): render into `tmp/export-<jobId>/`, deliver to `<destination>/<film-slug>_<scope>_<timestamp>/` (`.part`, rename or EXDEV copy, `-2` on collision, free space checked first); the dialog remembers the last folder (default the OS Videos folder) and offers **Reveal** after the job. Replaces DL-35. |
 
 ## 8. ffmpeg build & licensing
 
@@ -170,7 +174,7 @@ Binaries live in `resources/ffmpeg/<platform>-<arch>/` (ffmpeg, ffprobe, shared 
 | Orphan scan | files under managed folders not referenced by any asset row → list with size; user trashes or adopts |
 | Clean tmp | on open + button |
 | Settings | projects root; warn threshold (default: free < 20 GB); pause threshold (free < 2 GB or < 2 × next expected download, [09](09-offline-errors.md#2-pause--resume-rules)); proxy resolution 960/1280 |
-| Disk check | `fs.statfs` on the project volume before each download/export and every 60 s while active |
+| Disk check | `fs.statfs` on the project volume before each download/export and every 60 s while active. The setup Ready storage row (DL-95) and the status bar read `storage.freeSpace`: `freeBytes` (`bavail × bsize`), `totalBytes` (`blocks × bsize`, for the drive bar) and `writable` (a temp file can be created and removed in the folder or its nearest existing parent; setup needs it true, O2) |
 
 ## 12. Sidecar JSON (per take)
 
@@ -204,7 +208,7 @@ Never included: keys, provider URLs, raw provider responses, absolute paths.
 
 | # | Item |
 |---|---|
-| S-1 | libvpx availability and HW encoder presence on Windows VMs/CI (spike S3). Partial 2026-11-27: build side only. Local macOS x64 build has NO `libvpx-vp9` (no `pkg-config`); CI mac jobs expected to include it, NOT RUN. Windows `h264_mf` / `hevc_mf` / `prores_ks` presence in BtbN: NOT RUN (`encoders-present.json` from the CI job `media-spike-windows`). Remains open. Decision 2026-11-28: DL-31 (no VP9 → no proxy); `ffmpeg.yml` dispatched 2026-11-28 (run 46059308952). |
+| S-1 | (Mostly resolved 2026-11-28, Q-1-68: BtbN win64 has `h264_mf`, `hevc_mf`, `prores_ks`, `libvpx-vp9`; `hevc_mf` fails on hosted runners without an HEVC MFT, PL-18; mac VP9 timing NOT RUN.) libvpx availability and HW encoder presence on Windows VMs/CI (spike S3). Partial 2026-11-27: build side only. Local macOS x64 build has NO `libvpx-vp9` (no `pkg-config`); CI mac jobs expected to include it, NOT RUN. Windows `h264_mf` / `hevc_mf` / `prores_ks` presence in BtbN: NOT RUN (`encoders-present.json` from the CI job `media-spike-windows`). Remains open. Decision 2026-11-28: DL-31 (no VP9 → no proxy); `ffmpeg.yml` dispatched 2026-11-28 (run 46059308952). |
 | S-2 | ~~FCPXML target version~~ Resolved 2026-11-28: FCPXML 1.10 (§7). Resolve import confirmed only by the slice-4 manual checklist. |
 | S-3 | Legal confirmation of shipping the ffmpeg executable (S3). |
 | S-4 | Whether to use APFS clones / hardlinks for project export-folder (not needed in V1). |
