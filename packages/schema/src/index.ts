@@ -9,6 +9,7 @@ export * from "./manifest";
 export * from "./llm";
 export * from "./client";
 export * from "./entities";
+export * from "./design-card";
 export * from "./snapshot";
 export * from "./host-rpc";
 export * from "./llm/script-extract";

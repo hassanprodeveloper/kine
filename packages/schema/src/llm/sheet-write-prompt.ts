@@ -11,6 +11,8 @@ export const SheetWritePromptInputSchema = z.strictObject({
   subjectName: z.string(),
   name: z.string(),
   description: z.string(),
+  /** The asset's design card text (V4-T01), built by `designCardText`; empty when nothing is written. */
+  designCard: z.string(),
   /** Per-type output wording (W11): which views the sheet shows. */
   outputSpec: z.string(),
   /** `16:9` for a location, else null; the size itself comes from the model manifest params. */

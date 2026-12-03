@@ -1,7 +1,7 @@
 // subject.update (03 §3): only the fields present change. A user edit sets `source: 'user'` and recomputes `missing`
 // from the value (Q-2-10); the slug and folder are fixed at creation (10 §1).
-import { SubjectFieldsSchema, SubjectUpdatePayloadSchema, SubjectUpdateResultSchema } from '@kine/schema';
-import { applyFieldEdits } from '../../domain/subjects';
+import { SubjectFieldsSchema, SubjectUpdatePayloadSchema, SubjectUpdateResultSchema, type SubjectKind } from '@kine/schema';
+import { applyFieldEdits, assertDesignKeys } from '../../domain/subjects';
 import { kineError } from '../../errors';
 import { defineCommand } from '../define';
 import { recordInverse } from '../../history/stack';
@@ -15,10 +15,11 @@ export const command = defineCommand({
   handle(ctx, { subjectId, name, fields }) {
     const open = openUnlockedProject(ctx);
     return open.tx((tx) => {
-      const row = tx.sqlite.prepare('SELECT name, fields_json FROM subject WHERE id = ? AND deleted_at IS NULL').get(subjectId) as
-        | { name: string; fields_json: string }
+      const row = tx.sqlite.prepare('SELECT name, kind, fields_json FROM subject WHERE id = ? AND deleted_at IS NULL').get(subjectId) as
+        | { name: string; kind: SubjectKind; fields_json: string }
         | undefined;
       if (row === undefined) throw kineError('invalid_request', `unknown subject ${subjectId}`, { at: ctx.now });
+      if (fields !== undefined) assertDesignKeys(row.kind, fields, ctx.now);
       const patch: { name?: string; fields?: ReturnType<typeof applyFieldEdits> } = {};
       if (name !== undefined && name !== row.name) patch.name = name;
       if (fields !== undefined) {

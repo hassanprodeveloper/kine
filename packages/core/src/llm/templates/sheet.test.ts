@@ -44,6 +44,13 @@ describe('sheetPrompt (Q-2-18, Q-2-15)', () => {
     );
   });
 
+  it('design fields of the card reach the template prompt (V4-T01: description part now built by designCardText)', () => {
+    const base = { kind: 'character', subject: { name: 'Ali', fields: { hair: field('red') } }, look: { description: '' }, style: null } as const;
+    expect(sheetPrompt(base)).toContain('hair red.');
+    expect(sheetPrompt({ ...base, subject: { name: 'Ali', fields: { hair: field('black') } } })).toContain('hair black.');
+    expect(sheetPrompt({ kind: 'prop', subject: { name: 'K', fields: { material: field('brass') } }, look: { description: '' }, style: null })).toContain('material brass.');
+  });
+
   it('is deterministic', () => {
     const i = { kind: 'prop', subject: { name: 'K', fields: {} }, look: { description: 'd' }, style: null } as const;
     expect(sheetPrompt(i)).toBe(sheetPrompt(i));

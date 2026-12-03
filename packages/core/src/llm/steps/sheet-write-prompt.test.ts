@@ -37,6 +37,7 @@ const baseInput = {
   subjectName: 'Ali',
   name: 'Suit',
   description: 'in a suit',
+  designCard: '',
   outputSpec: sheetOutputSpec('character'),
   aspectRatio: null,
   references: [{ relPath: 'refs/a.png', mime: 'image/png' }],
@@ -51,6 +52,13 @@ describe('sheet.writePrompt step', () => {
     expect(ctx.attachments.map((a) => a.relPath)).toEqual(['sheets/characters/ali/default/sheet_v01.png', 'refs/a.png']);
     expect(ctx.user).toContain('Locked variants');
     expect(ctx.user).toContain('Skills: noir');
+  });
+
+  it('adds a Design card line only when non-empty (V4-T01)', () => {
+    const none = step.buildContext(baseInput, { projectRoot: dir }) as { user: string };
+    expect(none.user).not.toContain('Design card:');
+    const some = step.buildContext({ ...baseInput, designCard: 'hair red.' }, { projectRoot: dir }) as { user: string };
+    expect(some.user).toContain('Design card: hair red.');
   });
 
   it('output schema is closed', () => {

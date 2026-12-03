@@ -168,6 +168,19 @@ describe('subject and look commands', () => {
     expect(existsSync(join(root(r), 'sheets/characters/ali/variant-1'))).toBe(true);
   });
 
+  it('design keys: stored as user fields; a key outside the kind is refused design_key: (V4-T01)', async () => {
+    const r = await boot();
+    const c = await createSubject(r, 'character', 'Ali');
+    await r.ok('subject.update', { subjectId: c.subjectId, fields: { hair: 'red' } });
+    expect(SubjectRowSchema.parse(rows(r, 'SELECT * FROM subject')[0]).fields_json['hair']).toEqual({ value: 'red', source: 'user', missing: false });
+    const p = await createSubject(r, 'prop', 'Key');
+    const bad = await r.call('subject.update', { subjectId: p.subjectId, fields: { hair: 'red' } });
+    expect(code(bad)).toBe('invalid_request');
+    expect(message(bad)).toMatch(/^design_key:/);
+    const bad2 = await r.call('subject.create', { kind: 'prop', name: 'Lamp', fields: { hair: 'x' } });
+    expect(message(bad2)).toMatch(/^design_key:/);
+  });
+
   it('subject.update / delete on an unknown subject: invalid_request naming the entity (Q-1-90)', async () => {
     const r = await boot();
     const id = ulid();

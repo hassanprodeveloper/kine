@@ -34,6 +34,7 @@ export const step = defineStep<SheetWritePromptInput, SheetWritePromptOutput>({
       `Subject: ${input.subjectName} (${input.kind})`,
       `Variant name: ${input.name}`,
       input.description.trim() === '' ? null : `Description: ${input.description.trim()}`,
+      input.designCard.trim() === '' ? null : `Design card: ${input.designCard.trim()}`,
       `Output layout: ${input.outputSpec}`,
       input.aspectRatio === null ? null : `Aspect ratio: ${input.aspectRatio}`,
       input.references.length === 0 ? null : `Reference images: ${input.references.map((r) => r.relPath).join(', ')}`,

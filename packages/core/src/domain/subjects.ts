@@ -1,7 +1,7 @@
 // Subjects and looks (02 §3; Q-2-12, Q-2-44): node-first creation of a subject's sheet node, its first look "Variant 1" (DL-85) and the
 // look's `sheet` card, all inside the caller's transaction. Folders are created by the caller after the commit (Q-2-14).
 import { ulid } from 'ulid';
-import { SUBJECT_FIELD_KEYS, type SubjectFields, type SubjectKind } from '@kine/schema';
+import { ALL_DESIGN_KEYS, DESIGN_FIELDS, SUBJECT_FIELD_KEYS, type DesignKey, type SubjectFields, type SubjectKind } from '@kine/schema';
 import { kineError } from '../errors';
 import type { EmitInput } from '../events/log';
 import type { ProjectTx } from '../project/hooks';
@@ -16,7 +16,7 @@ export interface SubjectCtx {
   emit(inputs: EmitInput[]): unknown;
 }
 
-export type FieldInput = Partial<Record<(typeof SUBJECT_FIELD_KEYS)[number], string | null>>;
+export type FieldInput = Partial<Record<(typeof SUBJECT_FIELD_KEYS)[number] | DesignKey, string | null>>;
 
 /** One user-written field: blank or null is a missing field (Q-2-10), any text is present. */
 const userField = (v: string | null | undefined): SubjectFields[string] => {
@@ -24,15 +24,23 @@ const userField = (v: string | null | undefined): SubjectFields[string] => {
   return { value, source: 'user', missing: value === null };
 };
 
-/** Every known key, user-written (a manually created subject, Q-2-12). */
+/** Refuses a design key that is not in the subject's kind (V4-T01): `invalid_request`, message prefix `design_key:`. */
+export function assertDesignKeys(kind: SubjectKind, edits: FieldInput, at: number): void {
+  const allowed = new Set<string>(DESIGN_FIELDS[kind]);
+  for (const k of ALL_DESIGN_KEYS) if (edits[k] !== undefined && !allowed.has(k)) throw kineError('invalid_request', `design_key: ${k} is not a ${kind} field`, { at });
+}
+
+/** Every extraction key, user-written (a manually created subject, Q-2-12), plus the design keys given. */
 export function userFields(input: FieldInput): SubjectFields {
-  return Object.fromEntries(SUBJECT_FIELD_KEYS.map((k) => [k, userField(input[k])]));
+  const out: SubjectFields = Object.fromEntries(SUBJECT_FIELD_KEYS.map((k) => [k, userField(input[k])]));
+  for (const k of ALL_DESIGN_KEYS) if (input[k] !== undefined) out[k] = userField(input[k]);
+  return out;
 }
 
 /** `existing` with the keys present in `edits` replaced by user-written fields (user edits: source `user`). */
 export function applyFieldEdits(existing: SubjectFields, edits: FieldInput): SubjectFields {
   const out: SubjectFields = { ...existing };
-  for (const k of SUBJECT_FIELD_KEYS) if (edits[k] !== undefined) out[k] = userField(edits[k]);
+  for (const k of [...SUBJECT_FIELD_KEYS, ...ALL_DESIGN_KEYS]) if (edits[k] !== undefined) out[k] = userField(edits[k]);
   return out;
 }
 

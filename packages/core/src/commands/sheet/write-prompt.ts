@@ -1,8 +1,9 @@
 // sheet.writePrompt (S4-T03, W12): Claude writes the sheet prompt for an existing variant (DL-84). The run is recorded on the subject's
 // node; the locked variants of the subject are attached automatically (W11). Nothing else is created.
-import { SheetWritePromptPayloadSchema, SheetWritePromptResultSchema, type SheetWritePromptInput, type SubjectKind } from '@kine/schema';
+import { SheetWritePromptPayloadSchema, SheetWritePromptResultSchema, SubjectFieldsSchema, type SheetWritePromptInput, type SubjectKind } from '@kine/schema';
 import { KineErrorException, kineError } from '../../errors';
 import type { SqliteDb } from '../../db/sqlite';
+import { designCardText } from '../../assets/design-card';
 import { sheetOutputSpec } from '../../llm/templates/sheet';
 import { SHEET_WRITE_PROMPT_STEP_ID, sheetAspectRatio } from '../../llm/steps/sheet-write-prompt';
 import { defineCommand } from '../define';
@@ -27,10 +28,12 @@ export function buildWritePromptInput(
 ): SheetWritePromptInput {
   const subject = sqlite
     .prepare(
-      'SELECT s.id, s.node_id, s.name, s.kind, l.name AS look_name, l.description FROM look l JOIN subject s ON s.id = l.subject_id WHERE l.id = ? AND s.deleted_at IS NULL',
+      'SELECT s.id, s.node_id, s.name, s.kind, l.name AS look_name, l.description, s.fields_json FROM look l JOIN subject s ON s.id = l.subject_id WHERE l.id = ? AND s.deleted_at IS NULL',
     )
-    .get(p.lookId) as { id: string; node_id: string; name: string; kind: SubjectKind; look_name: string; description: string } | undefined;
+    .get(p.lookId) as { id: string; node_id: string; name: string; kind: SubjectKind; look_name: string; description: string; fields_json: string } | undefined;
   if (subject === undefined) throw kineError('invalid_request', `unknown look ${p.lookId}`, { at });
+  const description = p.description ?? subject.description;
+  const fields = SubjectFieldsSchema.parse(JSON.parse(subject.fields_json));
   const assetOf = sqlite.prepare("SELECT rel_path, mime FROM asset WHERE id = ? AND kind = 'image' AND state = 'ready'");
   const references = p.referenceAssetIds.map((id) => {
     const a = assetOf.get(id) as { rel_path: string; mime: string | null } | undefined;
@@ -46,7 +49,8 @@ export function buildWritePromptInput(
     kind: subject.kind,
     subjectName: subject.name,
     name: subject.look_name,
-    description: p.description ?? subject.description,
+    description,
+    designCard: designCardText(subject.kind, subject.name, fields, { name: subject.look_name, description }),
     outputSpec: sheetOutputSpec(subject.kind),
     aspectRatio: aspectOf(subject.kind),
     references,

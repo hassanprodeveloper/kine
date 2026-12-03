@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { ALL_DESIGN_KEYS, type DesignKey } from "../design-card";
 import { IDENTITY_STATUSES, SUBJECT_FIELD_KEYS } from "../entities";
 import { UlidSchema } from "../ids";
 import { SUBJECT_KINDS } from "../llm/script-extract";
@@ -11,8 +12,8 @@ const NameSchema = z.string().trim().min(1);
 
 /** Field edits by key: a string sets the value, `null` (or blank text) clears it. Only the keys present change. */
 export const SubjectFieldInputSchema = z.strictObject(
-  Object.fromEntries(SUBJECT_FIELD_KEYS.map((k) => [k, z.string().nullable().optional()])) as Record<
-    (typeof SUBJECT_FIELD_KEYS)[number],
+  Object.fromEntries([...SUBJECT_FIELD_KEYS, ...ALL_DESIGN_KEYS].map((k) => [k, z.string().nullable().optional()])) as Record<
+    (typeof SUBJECT_FIELD_KEYS)[number] | DesignKey,
     z.ZodOptional<z.ZodNullable<z.ZodString>>
   >,
 );
