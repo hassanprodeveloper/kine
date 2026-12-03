@@ -367,3 +367,23 @@ describe('SeedanceAdapter finalize (06 §3.1, SE-3)', () => {
     expect(adapter.validate(fin('4k'))).toEqual([]);
   });
 });
+
+describe('SeedanceAdapter.listForReconcile (07, V13-T09)', () => {
+  it('lists with filter.model + page_size=100 and keeps only the submit window', async () => {
+    const { pool, adapter } = setup();
+    pool
+      .intercept({ path: `/api/v3/contents/generations/tasks?filter.model=${encodeURIComponent(manifest.providerModelId)}&page_size=100`, method: 'GET' })
+      .reply(200, {
+        items: [
+          { id: 'in', created_at: 1000, resolution: '720p', ratio: '16:9', duration: 5, draft: false },
+          { id: 'late', created_at: 5000 },
+          { task_id: 'also-in', created_at: 1100 },
+        ],
+      });
+    const got = await adapter.listForReconcile({ model: 'm', since: 995_000, until: 1_120_000, idemKey: 'k' });
+    expect(got).toEqual([
+      { providerJobId: 'in', createdAt: 1_000_000, resolution: '720p', ratio: '16:9', duration: 5, draft: false },
+      { providerJobId: 'also-in', createdAt: 1_100_000, resolution: undefined, ratio: undefined, duration: undefined, draft: undefined },
+    ]);
+  });
+});

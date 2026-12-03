@@ -13,15 +13,18 @@ export const AttemptRetryPayloadSchema = z.strictObject({
 });
 export const AttemptRetryResultSchema = z.strictObject({ attemptId: UlidSchema, takeId: UlidSchema });
 
-/** `attempt.confirmUnknown` (03 §3, 07 "Unknown submits"): `match` needs the provider job id the user typed or picked. */
+/** `attempt.confirmUnknown` (03 §3, 07 "Unknown submits"): `match` needs the provider job id the user typed or picked; `check` reconciles against the provider list (07). */
 export const AttemptConfirmUnknownPayloadSchema = z.strictObject({
   attemptId: UlidSchema,
-  action: z.enum(["match", "resubmit", "abandon"]),
+  action: z.enum(["match", "resubmit", "abandon", "check"]),
   providerJobId: z.string().min(1).max(200).optional(),
 });
 export const AttemptConfirmUnknownResultSchema = z.strictObject({
   attemptId: UlidSchema,
-  state: z.enum(["generating", "waiting", "failed"]),
+  state: z.enum(["generating", "waiting", "failed", "unknown"]),
+  /** Only for `action: 'check'` (V13-T09): `matched` leaves the attempt `generating`; the others leave it `unknown`. */
+  result: z.enum(["matched", "none", "ambiguous"]).optional(),
+  candidates: z.array(z.strictObject({ providerJobId: z.string(), createdAt: z.number().optional() })).optional(),
 });
 
 declare module "./map" {

@@ -515,12 +515,18 @@ export function createHoverProxy(cardId: string, setPlaying: (on: boolean) => vo
 }
 
 /** The commands a shot card sends, by what the user pressed (H14: only `resubmit` after the confirm, never from the glyph). */
-export function sendCardCommand(v: Pick<CardView, 'projectId' | 'attemptId'>, cardId: string, what: 'retry' | 'generate' | 'resubmit' | 'abandon'): Promise<unknown> {
+export function sendCardCommand(v: Pick<CardView, 'projectId' | 'attemptId'>, cardId: string, what: 'retry' | 'generate' | 'resubmit' | 'abandon' | 'check'): Promise<unknown> {
   const stream = `project:${v.projectId}` as const;
   const kine = getKine();
   if (what === 'retry') return kine.command('attempt.retry', { attemptId: v.attemptId, asIs: true }, stream);
   if (what === 'generate') return kine.command('card.generate', { cardId }, stream);
   return kine.command('attempt.confirmUnknown', { attemptId: v.attemptId, action: what }, stream);
+}
+
+/** V13-T09 (Q-V13-8): Resubmit on an unknown card checks the provider first; only a non-match goes on to the DL-29 confirm. */
+export async function checkThenConfirm(v: Pick<CardView, 'projectId' | 'attemptId'>, cardId: string, openConfirm: () => void): Promise<void> {
+  const r = (await sendCardCommand(v, cardId, 'check')) as { result?: string } | null;
+  if (r?.result !== 'matched') openConfirm();
 }
 
 export const GenerationCard = memo(function GenerationCard({ cardId, shotId, prompt, durationSec, canvasSelected = false, lod = false }: GenerationCardProps) {
@@ -637,7 +643,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
     act,
     generate,
     resolve,
-    openConfirm: () => setConfirming(true),
+    openConfirm: () => run(() => checkThenConfirm(v, cardId, () => setConfirming(true))),
     cancelConfirm: () => setConfirming(false),
     onPosterBroken: setBrokenPoster,
   });
@@ -779,7 +785,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
       ) : null}
       {badge.action === 'resolve' && !confirming ? (
         <div className={`${styles['actions']} nodrag`}>
-          <Button className="k-btn--sm" disabled={busy} onClick={() => setConfirming(true)}>
+          <Button className="k-btn--sm" disabled={busy} onClick={() => run(() => checkThenConfirm(v, cardId, () => setConfirming(true)))}>
             Resubmit
           </Button>
           <Button className="k-btn--sm" variant="ghost" disabled={busy} onClick={() => resolve('abandon')}>

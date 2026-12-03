@@ -11,6 +11,7 @@ import {
   HOVER_DELAY_MS,
   imageUrl,
   mediaUrl,
+  checkThenConfirm,
   sendCardCommand,
   setMediaResolver,
   badgeFor,
@@ -27,12 +28,12 @@ import {
 } from './GenerationCard';
 import { warningActions } from './ShotModel';
 
-const sent = vi.hoisted(() => ({ commands: [] as Array<{ type: string; payload: unknown }> }));
+const sent = vi.hoisted(() => ({ commands: [] as Array<{ type: string; payload: unknown }>, reply: null as unknown }));
 vi.mock('../kine', () => ({
   getKine: () => ({
     command: (type: string, payload: unknown) => {
       sent.commands.push({ type, payload });
-      return Promise.resolve(null);
+      return Promise.resolve(sent.reply);
     },
   }),
 }));
@@ -414,6 +415,20 @@ describe('the unknown card has one control (H14, Q18)', () => {
     expect(buttons(open.footer).map(nameOf)).toEqual(['Confirm', 'Abandon', 'Cancel']);
     expect(renderToStaticMarkup(<>{open.footer}</>)).toContain('data-testid="confirm-resubmit"');
     expect(renderToStaticMarkup(<>{open.footer}</>)).toContain('This may charge twice');
+  });
+
+  it('V13-T09: Resubmit runs `check` first; only a non-match opens the unchanged confirm', async () => {
+    const { v } = harness();
+    const open = vi.fn();
+    sent.commands.length = 0;
+    sent.reply = { result: 'none' };
+    await checkThenConfirm(v, 'c1', open);
+    expect(sent.commands).toEqual([{ type: 'attempt.confirmUnknown', payload: { attemptId: 'a1', action: 'check' } }]);
+    expect(open).toHaveBeenCalledTimes(1);
+    sent.reply = { result: 'matched' };
+    await checkThenConfirm(v, 'c1', open);
+    expect(open).toHaveBeenCalledTimes(1); // matched: the card goes generating, no confirm
+    sent.reply = null;
   });
 
   it('Cancel sends nothing; Confirm sends exactly one resubmit; Abandon sends abandon; no other control submits', () => {

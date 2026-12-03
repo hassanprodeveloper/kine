@@ -15,6 +15,7 @@ import type {
   ProviderPayload,
   ProviderResult,
   ProviderStatus,
+  ReconcileCandidate,
   ResolvedRef,
 } from '../types';
 import type { BytePlusClient } from './client';
@@ -286,6 +287,24 @@ export class SeedanceAdapter implements ModelAdapter {
       if (body === undefined) continue;
       const id = requested ?? str(body.id) ?? str(body.task_id);
       if (id !== undefined) out.set(id, this.toStatus(body, redact));
+    }
+    return out;
+  }
+
+  /** 07 reconcile: `GET …/tasks?filter.model=<model>&page_size=100` (QPS 1), kept to the submit window. shortcut: first page only, upgrade when a window can exceed 100 tasks. */
+  async listForReconcile(q: { model: string; since: number; until: number; idemKey: string }): Promise<ReconcileCandidate[]> {
+    const res = await this.client.request('GET', `${this.manifest.endpoint}?filter.model=${encodeURIComponent(this.manifest.providerModelId)}&page_size=100`);
+    const items = asObject(res.json)?.['items'];
+    const out: ReconcileCandidate[] = [];
+    if (!Array.isArray(items)) return out;
+    for (const it of items) {
+      const b = asObject(it);
+      const id = str(b?.['id']) ?? str(b?.['task_id']);
+      const created = b?.['created_at'];
+      if (b === undefined || id === undefined || typeof created !== 'number') continue;
+      const createdAt = created * 1000; // unix seconds
+      if (createdAt < q.since || createdAt > q.until) continue;
+      out.push({ providerJobId: id, createdAt, resolution: b['resolution'], ratio: b['ratio'], duration: b['duration'], draft: b['draft'] });
     }
     return out;
   }

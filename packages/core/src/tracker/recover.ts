@@ -1,7 +1,7 @@
 // Recovery on project open (04 §3 "Recovery on project open", 07 §11, Q-1-105) and the poll-time auto-retry (07 §7).
 //   waiting / paused / generating  -> the tracker (1.27) resumes them when it attaches the project
 //   submitting                     -> unknown (`submit_unconfirmed`; tx1 ran, tx2 never did, Q-1-100)
-//   unknown                        -> its limiter slot is re-held (07 §5); resolved only by the user (3.12 adds auto-match)
+//   unknown                        -> its limiter slot is re-held (07 §5); reconciled against the provider list (V13-T09); a single unclaimed match is tracked, else the user decides
 //   downloading                    -> fresh URL from a status call, then the downloader resumes the `.part` (Range)
 //   ready / failed / cancelled / lost -> never touched
 import { KineErrorSchema, type KineError } from '@kine/schema';
@@ -14,6 +14,7 @@ import type { ModelAdapter } from '../providers/types';
 import type { Downloader } from '../storage/download';
 import { backoffDelayMs, MAX_TRANSIENT_RETRIES } from './backoff';
 import type { Tracker } from './tracker.module';
+import { applyMatch, reconcileAttempt } from './reconcile';
 import { syncShotStageEngine } from '../stages/shot-stage';
 
 export type RecoveryAction = 'tracker' | 'mark_unknown' | 'hold_slot' | 'resume_download' | 'none';
@@ -48,7 +49,7 @@ export interface RecoverContext {
   now(): number;
   random(): number;
   adapterFor(modelId: string): ModelAdapter | undefined;
-  tracker: Pick<Tracker, 'hold'>;
+  tracker: Pick<Tracker, 'hold'> & Partial<Pick<Tracker, 'track'>>;
   downloader: Pick<Downloader, 'download'>;
   /** Test seam: HTTP dispatcher for result downloads. */
   downloadDispatcher?: import('undici').Dispatcher;
@@ -124,6 +125,7 @@ export async function recoverProject(ctx: RecoverContext): Promise<void> {
     return;
   }
   const downloads: Row[] = [];
+  const unknowns: Row[] = [];
   for (const r of rows) {
     try {
       switch (recoveryAction(r.state)) {
@@ -133,6 +135,7 @@ export async function recoverProject(ctx: RecoverContext): Promise<void> {
           break;
         case 'hold_slot':
           ctx.tracker.hold(ctx.project.id, r.id);
+          unknowns.push(r);
           break;
         case 'resume_download':
           downloads.push(r);
@@ -145,7 +148,18 @@ export async function recoverProject(ctx: RecoverContext): Promise<void> {
       report(ctx, 'recover.attempt', e);
     }
   }
+  // 07 recovery table: an `unknown` attempt is reconciled again, one at a time (the provider list is QPS 1).
+  for (const r of unknowns) await reconcileUnknown(ctx, r).catch((e: unknown) => report(ctx, 'recover.reconcile', e));
   await Promise.all(downloads.map((r) => resumeDownload(ctx, r).catch((e: unknown) => report(ctx, 'recover.download', e))));
+}
+
+/** One unknown attempt: a single unclaimed match is tracked; none / ambiguous stay `unknown` for the user. */
+async function reconcileUnknown(ctx: RecoverContext, r: Row): Promise<void> {
+  const model = ctx.project.db.sqlite.prepare('SELECT model_id FROM take WHERE id = ?').get(r.take_id) as { model_id: string | null } | undefined;
+  const out = await reconcileAttempt(ctx.project, model?.model_id ? ctx.adapterFor(model.model_id) : undefined, r.id);
+  if (out.result !== 'matched') return;
+  applyMatch(ctx.project, { attemptId: r.id, providerJobId: out.providerJobId, now: ctx.now() });
+  if (!ctx.tracker.track?.(ctx.project.id, r.id)) ctx.tracker.hold(ctx.project.id, r.id);
 }
 
 /** submitting -> unknown in one transaction (04 §3: no `provider_job_id` was ever saved, so the provider may or may not have the task). */
