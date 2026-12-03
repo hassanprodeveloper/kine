@@ -140,5 +140,6 @@ describe('step scopes', () => {
       }
     }
     expect(backend.calls.length).toBe(probes.length);
-  });
+    // V13-T16: ~350 ms per runStep x 10 steps plus project setup; 4-7 s under gate load, so 15 s (not the 5 s default).
+  }, 15000);
 });
