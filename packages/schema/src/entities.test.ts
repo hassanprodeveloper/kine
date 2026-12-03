@@ -49,7 +49,7 @@ describe("row schemas", () => {
     expect(Object.keys(PROJECT_ROW_SCHEMAS)).toEqual([
       "project", "node", "script_version", "scene", "shot", "card", "take", "studio_submission", "attempt", "job", "asset",
       "llm_run", "event", "command_log", "film_context_rev", "lesson", "kv",
-      "subject", "look", "identity", "scene_subject", "shot_look", "dialogue_line", "guide_rev", "issue", "stage_record", "export_job",
+      "subject", "look", "identity", "scene_subject", "shot_look", "dialogue_line", "guide_rev", "issue", "stage_record", "export_job", "idea",
     ]);
   });
 
@@ -161,7 +161,7 @@ describe("project contracts", () => {
     expect(querySchemas["project.snapshot"]).toBeDefined();
   });
   it("registers the nodes and scenes snapshot sections", () => {
-    expect(Object.keys(snapshotSectionSchemas).sort()).toEqual(["attempts", "cards", "identities", "lessons", "looks", "nodes", "sceneSubjects", "scenes", "shotLooks", "shots", "shotsCards", "subjects", "takes"]);
+    expect(Object.keys(snapshotSectionSchemas).sort()).toEqual(["attempts", "cards", "ideas", "identities", "lessons", "looks", "nodes", "sceneSubjects", "scenes", "shotLooks", "shots", "shotsCards", "subjects", "takes"]);
   });
   it("project.snapshot result = base + sections, strict", () => {
     const project = {
@@ -169,7 +169,7 @@ describe("project contracts", () => {
       script_locked_version_id: null, brief: null, paused_reason: null, created_at: 1, updated_at: 1,
       video_type: "custom", preferences: { fields: {}, custom: [], profileOverrides: {} }, benchmark: null, style_policy: { inAssetImages: true, inVideoPrompts: true }, style_lock: null,
     };
-    const ok = { project, lastSeq: 0, nodes: [], scenes: [], subjects: [], looks: [], identities: [], lessons: [], cards: [], takes: [], attempts: [], shots: [], shotsCards: {}, shotLooks: [], sceneSubjects: [] };
+    const ok = { project, lastSeq: 0, nodes: [], scenes: [], subjects: [], looks: [], identities: [], ideas: [], lessons: [], cards: [], takes: [], attempts: [], shots: [], shotsCards: {}, shotLooks: [], sceneSubjects: [] };
     expect(projectSnapshotSchema().safeParse(ok).success).toBe(true);
     expect(projectSnapshotSchema().safeParse({ ...ok, nodes: undefined }).success).toBe(false);
     expect(projectSnapshotSchema().safeParse({ ...ok, extra: 1 }).success).toBe(false);

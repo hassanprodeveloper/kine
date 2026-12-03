@@ -27,7 +27,7 @@ Safe default everywhere: leave today's behavior unchanged and build nothing new.
 | U17 | film.md update, lessons | Not built | — |
 | U18 | Spend log | Built (V14-T07): `spend.summary`, take overlay usage line, scene panel totals (A-16) | — |
 | U19 | Resume buttons | Engine resume unchanged; no button | Built by V13-T13 (A-15): `ProjectRow` Resume beside the paused badge; Home wiring pending |
-| U20 | Idea input form | No Idea creation; Idea renders only if present; Edit/Regenerate inert | S4-T14 |
+| U20 | Idea input form | No Idea creation; Idea renders only if present; Edit/Regenerate inert. V14-T05: premise form, Expand idea, Write script and Skip below the card, see A-V14-T05-1 | S4-T14 |
 | U21 | Deprecated-model flag | Not built | — |
 | U22 | Kling elements form | Element create/poll and `kling_element` identity built (no form, no request wiring) | V14-T03 |
 | U23 | Add, edit, delete sheet nodes by hand; toolbar "Add node" / N | Inert, N unbound | S2-T19, S4-T17 |

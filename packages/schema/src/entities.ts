@@ -524,6 +524,22 @@ export const ExportJobRowSchema = z.strictObject({
 });
 export type ExportJobRow = z.output<typeof ExportJobRowSchema>;
 
+/** V14-T05 (02 §3 idea): one row per Idea node; `acts_json` is `[{name, summary}]` (null before the first expansion). */
+export const IdeaRowSchema = z.strictObject({
+  id,
+  node_id: id,
+  premise: z.string(),
+  genre: z.string().nullable(),
+  tone: z.string().nullable(),
+  target_length_min: z.number().int().nullable(),
+  audience: z.string().nullable(),
+  logline: z.string().nullable(),
+  synopsis: z.string().nullable(),
+  acts_json: z.string().nullable(),
+  updated_at: ms,
+});
+export type IdeaRow = z.output<typeof IdeaRowSchema>;
+
 export const PROJECT_ROW_SCHEMAS = {
   project: ProjectRowSchema,
   node: NodeRowSchema,
@@ -556,4 +572,6 @@ export const PROJECT_ROW_SCHEMAS = {
   stage_record: StageRecordRowSchema,
   // V16-T07 (migration 0016, DL-101)
   export_job: ExportJobRowSchema,
+  // V14-T05 (migration 0017)
+  idea: IdeaRowSchema,
 } as const;

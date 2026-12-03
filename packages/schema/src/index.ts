@@ -35,3 +35,4 @@ export * from "./shotspec";
 export * from "./scene-bible";
 export * from "./scene-plan";
 export * from "./camera";
+export * from "./idea";

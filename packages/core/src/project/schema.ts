@@ -1,7 +1,7 @@
 // project.db tables created by migration 0000 (02 §3 + §5, Q-1-17). This file is the only project.db
 // schema owner (R-P1): `drizzle-kit generate --config drizzle.project.config.ts` turns it into migrations/project.
 // Migration 0001 (slice 2, R-P1, R-P1a): subject, look, identity, scene_subject, shot_look, dialogue_line.
-// Not created yet: idea (8.01), skill_use, project_skill_version (B.00).
+// Not created yet: skill_use, project_skill_version (B.00).
 import { sql, type SQL } from 'drizzle-orm';
 import {
   check,
@@ -670,4 +670,25 @@ export const exportJob = sqliteTable(
     oneOf('export_job_state_check', t.state, EXPORT_STATES),
     check('export_job_progress_check', sql`${t.progress} BETWEEN 0 AND 100`),
   ],
+);
+
+/** V14-T05 (02 §3 idea): the premise and its expansion. One row per Idea node; `acts_json` is `[{name, summary}]`. */
+export const idea = sqliteTable(
+  'idea',
+  {
+    id: text('id').primaryKey(),
+    nodeId: text('node_id')
+      .notNull()
+      .unique()
+      .references(() => node.id),
+    premise: text('premise').notNull().default(''),
+    genre: text('genre'),
+    tone: text('tone'),
+    targetLengthMin: integer('target_length_min'),
+    audience: text('audience'),
+    logline: text('logline'),
+    synopsis: text('synopsis'),
+    actsJson: text('acts_json'),
+    updatedAt: integer('updated_at').notNull(),
+  },
 );

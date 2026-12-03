@@ -24,3 +24,4 @@ export * from "./lesson";
 export * from "./storage";
 export * from "./history";
 export * from "./export";
+export * from "./idea";

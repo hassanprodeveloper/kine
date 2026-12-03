@@ -10,7 +10,7 @@ import type { OpenProject } from '../../project/service';
 import { writeTextAtomic } from '../../storage/atomic';
 import { defineCommand, type HandlerCtx } from '../define';
 
-export type ScriptSource = 'pasted' | 'edited';
+export type ScriptSource = 'pasted' | 'edited' | 'generated';
 
 /** The open, writable, not-yet-approved project, or the error the 04 §7 table prescribes. */
 export function openUnlockedProject(ctx: HandlerCtx): OpenProject {

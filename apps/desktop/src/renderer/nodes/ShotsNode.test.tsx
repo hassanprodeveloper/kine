@@ -111,7 +111,7 @@ describe('Shots node on a project-snapshot store (S2-T04d)', () => {
     lastSeq,
     nodes: [{ id: NODE, type: 'shots', canvas: 'root', ref_id: 'sc1', idem_key: 'shots:sc1', state: 'ready', state_reason: null, approval: 'none', x: 0, y: 0, created_at: 1, updated_at: 1 }],
     scenes: [{ id: 'sc1', order_key: 'a', folder_name: 'S01', slugline: 'INT. ROOM', summary: null, location_subject_id: null, est_duration_sec: null, style_override: null, approved_at: null, shots_node_id: NODE, autopilot: null }],
-    subjects: [], looks: [], identities: [], lessons: [],
+    subjects: [], looks: [], identities: [], ideas: [], lessons: [],
     shots: [shot('h0', 'a', 'SH01', 'first prompt', 10), shot('h1', 'b', 'SH02', 'second prompt', 5)],
     cards: [card('c0', 'h0', 't0'), card('c1', 'h1', null)],
     takes: [{ id: 't0', card_id: 'c0', number: 1, variant_index: 0, kind: 'draft', parent_take_id: null, model_id: null, provider: null, status: 'ready', output_asset_id: null, approved_at: null, created_at: 1, finished_at: 2 }],

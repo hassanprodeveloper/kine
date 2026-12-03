@@ -289,7 +289,7 @@ Every step starts a **fresh session** (`--session-id`); only the invalid-output 
 | Step | Trigger | Tools | Max turns | Effort | Output (summary) |
 |---|---|---|---|---|---|
 | `idea.expand` | Idea node | none | 3 | medium | `{logline, synopsis, acts[{name, summary}]}` |
-| `script.write` | Idea → Script | none | 3 | high | `{title, markdown}` |
+| `script.write` | Idea → Script (command `script.generate`, V14-T05; each run adds a `generated` script version) | none | 3 | high | `{title, markdown}` |
 | `script.extract` | `script.approve` | none | 3 | high | `{sequences[], scenes[], subjects[]}` (below; sequences DL-106) |
 | `scene.splitShots` | "Generate videos" (`scene.generateVideos`, Shots node created) | none | 3 | high | `{shots[{order, durationSec, prompt}]}` (S2-T13; the example below is the fuller target schema); the input carries `maxDurationSec` from the manifests (A-15) and a longer shot fails validation; when the scene has a bible the input also carries `constants` = `sceneConstantsBlock(bible)` and the context repeats it verbatim (V6-T11) |
 | `sheet.writePrompt` | `sheet.writePrompt` command (S4-T03, W12): Claude writes the sheet prompt of a new variant | none (images attached; vision) | 3 | medium | `{prompt}`; the input carries the subject's locked variants (auto-attached), picked references, skills and the per-type output wording (location asks 16:9 when the manifest has a `size` param) |

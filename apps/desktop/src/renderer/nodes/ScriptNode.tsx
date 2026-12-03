@@ -25,6 +25,9 @@ const ScriptEditor = lazy(() => import('./script/ScriptEditor'));
 
 export type ScriptMode = 'view' | 'paste' | 'edit';
 
+/** `idea.skip` (W5) asks the Script node to open in paste mode; `detail` is the Script node id. */
+export const SCRIPT_PASTE_EVENT = 'kine:script-paste';
+
 export interface ScriptNodeViewProps {
   state: string | undefined;
   approval: string | undefined;
@@ -303,6 +306,13 @@ export default function ScriptNode({ data, selected }: NodeProps<ScriptFlowNode>
     setError(null);
     setDraft(m === 'edit' ? (shown?.text ?? '') : '');
   };
+  useEffect(() => {
+    const onPaste = (e: Event): void => {
+      if ((e as CustomEvent<string>).detail === id) changeMode('paste');
+    };
+    window.addEventListener(SCRIPT_PASTE_EVENT, onPaste);
+    return () => window.removeEventListener(SCRIPT_PASTE_EVENT, onPaste);
+  });
   const select = (versionId: string): void => {
     setSelectedId(versionId);
     void session?.loadText(versionId);
