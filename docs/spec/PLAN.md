@@ -543,7 +543,7 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-48 | *Resolved by DL-102 (Settings → Storage).* |
 | PL-49 | Optional mechanical rename of code identifiers `project` → `film` (commands, `packages/core/src/project/`, `project.db`, `projectId`). DL-96 keeps them; do it only as its own slice when no redesign rows are open. |
 | PL-50 | A "style suffix" from the film guide for prompts typed by hand straight to a provider (no LLM in between), D9. DL-97 applies the guide only where Claude writes the prompt. |
-| PL-51 | Cross-film learning (DL-100 (5)): an opt-in app.db `model_lesson` promoted by hand from film lessons ("model X tends to add captions"). Later phase. |
+| PL-51 | Cross-film learning (DL-100 (5)): an opt-in app.db `model_lesson` promoted by hand from film lessons ("model X tends to add captions"). Later phase. Built in V14-T17: `lesson.promoteToApp`, `lesson.setUseAppLessons`. |
 | PL-52 | Settings sections not in DL-102: AI writing assistant (backend form) and About / licenses (13 §3). About built (V15-T01, A-V15-T01-1); the AI writing assistant section stays open. |
 | PL-53 | S14 close follow-up (a): the renderer shows the first usable video model as "Default" on the chip and in the inspector (A-93). Before S17/S23 ship film and app defaults, give the renderer the resolved default (DL-93 (1)) and update A-93. Taken up by S23-T03. |
 | PL-54 | **Done (V13-T10).** S14 close follow-up (b): DL-93 (3) ties each warning-row button to its case: "Choose model" only when the shot's model is unusable, "Open Providers" only when no video model is usable. Today both always show; add a `GenerationCard` test with `modelUnavailable: true`. |

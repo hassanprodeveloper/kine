@@ -312,6 +312,7 @@ One row per Studio submit: prompt, enhancement state, options, attachments. Colu
 | `credentials` | provider, kind (`api_key` \| `access_key` \| `secret_key`), ciphertext BLOB, last4, status (`untested`\|`valid`\|`invalid`\|`quota`), tested_at, PK(provider, kind) | `safeStorage` ciphertext only ([12](12-security.md)) |
 | `settings` | key PK, value_json | app defaults, projects root, storage limits, CLI path override |
 | `provider_settings` | provider, family (e.g. `seedance`, `seedream`), concurrency, account_tier, enabled; PK(provider, family) | DL-08 (one documented maximum per family) |
+| `model_lesson` | id, model_id, text, source_project_id, source_lesson_id, enabled, created_at, updated_at | PL-51, DL-100 (5): an app-wide lesson promoted by hand from an approved model-scoped film lesson; joins retrieval for that model only in films with `settings.lessons.useAppLessons` on, under the same cap of 5 / ~150 words; never written to film.md |
 | `skill_version` | name, version, sha256, rel_path, created_at, renamed_from NULL; PK(name, version) | App-scope skill history |
 | `event` / `command_log` | as project | app stream (keys, CLI status, connectivity, registry) |
 

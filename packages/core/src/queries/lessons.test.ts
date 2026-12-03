@@ -35,4 +35,10 @@ describe('lessons.list', () => {
     expect(all.lessons[1]).toMatchObject({ scopeKind: 'film', scopeId: null, evidenceCount: 0 });
     expect((query.handle(ctx(), { status: 'approved' }) as { lessons: unknown[] }).lessons).toHaveLength(1);
   });
+
+  it('reports the per-film opt-in to app lessons (default off)', () => {
+    expect((query.handle(ctx(), {}) as { useAppLessons: boolean }).useAppLessons).toBe(false);
+    db.prepare('UPDATE project SET settings_json = ?').run('{"lessons":{"useAppLessons":true}}');
+    expect((query.handle(ctx(), {}) as { useAppLessons: boolean }).useAppLessons).toBe(true);
+  });
 });

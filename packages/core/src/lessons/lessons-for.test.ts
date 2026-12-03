@@ -59,3 +59,20 @@ describe('lessonsFor', () => {
     expect(out.reduce((n, l) => n + l.text.split(/\s+/).length, 0)).toBeLessThanOrEqual(LESSON_MAX_WORDS);
   });
 });
+
+describe('lessonsFor with app model lessons (PL-51)', () => {
+  const app = [{ id: 'A1', text: 'app one' }, { id: 'A2', text: 'app two' }];
+  it('joins after film model lessons and before whole-film ones', () => {
+    add('f'); add('md', { scope_kind: 'model', scope_id: 'm1', model_id: 'm1', card_kind: 'shot_video' });
+    expect(lessonsFor(db, key, app).map((l) => l.id)).toEqual(['md', 'A1', 'A2', 'f']);
+  });
+  it('still respects the cap of 5', () => {
+    for (const n of ['a', 'b', 'c', 'd']) add(n);
+    expect(lessonsFor(db, key, app)).toHaveLength(LESSON_MAX_COUNT);
+  });
+  it('still respects the word cap', () => {
+    add('big', { text: Array.from({ length: LESSON_MAX_WORDS - 2 }, () => 'w').join(' ') });
+    expect(lessonsFor(db, key, app).map((l) => l.id)).toEqual(['A1', 'A2']);
+  });
+});
+

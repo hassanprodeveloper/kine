@@ -21,7 +21,7 @@ export const LessonItemSchema = z.strictObject({
   updatedAt: z.number().int(),
   lastAppliedAt: z.number().int().nullable(),
 });
-export const LessonsListResultSchema = z.strictObject({ lessons: z.array(LessonItemSchema) });
+export const LessonsListResultSchema = z.strictObject({ lessons: z.array(LessonItemSchema), useAppLessons: z.boolean().default(false) });
 
 declare module "./map" {
   interface QueryMap {

@@ -97,6 +97,8 @@ export const ProjectSettingsSchema = z.looseObject({
   timelineFps: z.union([z.literal(24), z.literal(25), z.literal(30)]).optional(),
   dialogueLanguage: z.string().optional(),
   autoDraftReview: z.boolean().optional(),
+  /** PL-51: `lessons.useAppLessons` — app-wide model lessons join retrieval for this film (default off). */
+  lessons: z.looseObject({ useAppLessons: z.boolean().optional() }).optional(),
 });
 export type ProjectSettings = z.output<typeof ProjectSettingsSchema>;
 

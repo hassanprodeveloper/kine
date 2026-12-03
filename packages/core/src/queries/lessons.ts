@@ -19,7 +19,9 @@ export const query = defineQuery({
     if (open === undefined) throw kineError('invalid_request', 'No film is open', { at: ctx.now });
     const sql = `SELECT * FROM lesson ${status === undefined ? '' : 'WHERE status = ?'} ORDER BY created_at DESC, id DESC`;
     const rows = open.db.sqlite.prepare(sql).all(...(status === undefined ? [] : [status])) as Row[];
+    const settings = JSON.parse((open.db.sqlite.prepare('SELECT settings_json AS s FROM project').get() as { s: string } | undefined)?.s ?? '{}') as { lessons?: { useAppLessons?: boolean } };
     return {
+      useAppLessons: settings.lessons?.useAppLessons === true,
       lessons: rows.map((r) =>
         LessonItemSchema.parse({
         id: r.id, text: r.text, status: r.status, category: r.category, scopeKind: r.scope_kind, scopeId: r.scope_id,

@@ -128,6 +128,8 @@ export interface StepRunnerDeps {
   /** Runs the posix `ps` identity check (Q-1-108). Default: a `NodeProcessRunner`. */
   process?: ProcessRunner;
   platform?: NodeJS.Platform;
+  /** PL-51: enabled app-wide model lessons for a model; read only when the film opted in (`settings.lessons.useAppLessons`). */
+  appLessons?(modelId: string): { id: string; text: string }[];
   /** A backend error ended a run (not a cancel or timeout): lets the status bar follow what the run saw (llm_signed_out ...). */
   onBackendError?(error: KineError): void;
   /** DL-81: a run's backend reported a usage reading. */
@@ -435,10 +437,16 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
     chunk?: { index: number; total: number; /** Run ids this chunk opened. */ runs: Set<string> },
   ): Promise<StepRunResult<O>> {
     const { project } = ctx;
+    const appLessonsFor = (p: OpenProject, modelId: string | null): { id: string; text: string }[] => {
+      if (deps.appLessons === undefined || modelId === null) return [];
+      const row = p.db.sqlite.prepare('SELECT settings_json AS s FROM project').get() as { s: string } | undefined;
+      const on = row !== undefined && (JSON.parse(row.s) as { lessons?: { useAppLessons?: boolean } }).lessons?.useAppLessons === true;
+      return on ? deps.appLessons(modelId) : [];
+    };
     const schema = outputJsonSchema(step);
     const built = await step.buildContext(input, { projectRoot: project.root });
     // DL-97 (5): the runner, not the step, prepends the film preamble, so the run log's prompt records it.
-    const applied = step.scope === 'film' && req.lessons !== undefined && req.lessons !== false ? lessonsFor(project.db.sqlite, req.lessons) : [];
+    const applied = step.scope === 'film' && req.lessons !== undefined && req.lessons !== false ? lessonsFor(project.db.sqlite, req.lessons, appLessonsFor(project, req.lessons.modelId)) : [];
     const lessonsRecord = req.lessons === undefined ? null : JSON.stringify(applied.map((l) => l.id));
     const preamble = step.scope === 'film' ? filmPreamble(project, { sceneId: req.skillsTargetId ?? req.nodeId, lessons: applied.map((l) => l.text) }) : '';
     const context = preamble === '' ? built : { ...built, user: `${preamble}\n\n${built.user}` };

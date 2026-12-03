@@ -2,6 +2,7 @@
 // cancels in-flight runs when a project closes and sweeps orphaned `running` rows when one opens (08 §6).
 import { defineModule } from '../modules';
 import { createStepRunner, type StepRunner } from './runner';
+import { enabledModelLessons } from '../lessons/model-lessons';
 import { stepSkills } from '../skills/step-skills';
 import { listSkills } from '../skills/store';
 import { discoverSteps } from './steps/registry';
@@ -14,7 +15,7 @@ declare module '../modules' {
 
 export const llmRunnerModule = defineModule({
   id: 'llm-runner',
-  dependsOn: ['project', 'llm'],
+  dependsOn: ['project', 'llm', 'app-db'],
   init(ctx) {
     const registry = ctx.get('llmRegistry');
     const settings = ctx.get('settings');
@@ -30,6 +31,7 @@ export const llmRunnerModule = defineModule({
           rows: () =>
             listSkills({ userData: ctx.paths.userData, resources: ctx.paths.resources }, { added: settings.get('skills.added'), disabled: settings.get('skills.disabled') }),
         }),
+      appLessons: (modelId) => enabledModelLessons(ctx.get('appDb'), modelId),
       onBackendError: (e) => ctx.get('llmStatus').noteRunError(e),
       onUsageLimits: (l) => ctx.get('llmStatus').noteUsageLimits(l),
     });
