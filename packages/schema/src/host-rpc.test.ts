@@ -28,6 +28,7 @@ describe("host rpc schemas", () => {
       "dialog.chooseExportFolder",
       "dialog.openDirectory",
       "dialog.openFile",
+      "jobs.inFlight",
       "notify",
       "secrets.decrypt",
       "secrets.encrypt",

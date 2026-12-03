@@ -20,6 +20,7 @@ function setup(over: Partial<HostRpcDeps> = {}) {
     openFile: vi.fn(async () => '/chosen/a.png'),
     chooseExportFolder: vi.fn(async () => '/chosen/out'),
     notify: vi.fn(),
+    jobsInFlight: vi.fn(),
     warn: vi.fn(),
     now: () => 7,
     ...over,
@@ -40,6 +41,15 @@ describe('HostRpcServer (engine -> main)', () => {
     expect(t.sent[0]).toEqual({ kind: 'rpc.result', id: 'a', ok: true, data: { ciphertextB64: 'aw==' } });
     await t.send({ kind: 'rpc', id: 'b', method: 'secrets.decrypt', params: { ciphertextB64: 'aw==' } });
     expect(t.sent[1]).toEqual({ kind: 'rpc.result', id: 'b', ok: true, data: { plaintext: 'k', shouldReEncrypt: false } });
+  });
+
+  it('jobs.inFlight hands the count to main; a negative count is invalid', async () => {
+    const t = setup();
+    await t.send({ kind: 'rpc', id: 'j', method: 'jobs.inFlight', params: { count: 3 } });
+    expect(t.deps.jobsInFlight).toHaveBeenCalledWith(3);
+    expect(t.sent[0]).toEqual({ kind: 'rpc.result', id: 'j', ok: true, data: null });
+    await t.send({ kind: 'rpc', id: 'k', method: 'jobs.inFlight', params: { count: -1 } });
+    expect(t.deps.jobsInFlight).toHaveBeenCalledTimes(1);
   });
 
   it('rejects zod-invalid messages (no reply) and invalid params (invalid_request, no echo)', async () => {

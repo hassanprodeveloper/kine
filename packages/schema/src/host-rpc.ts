@@ -82,6 +82,11 @@ export const mainRpcMethods = {
     }),
     result: z.null(),
   },
+  // V15-T05: the engine tells main how many attempts are running (tray keep-alive).
+  "jobs.inFlight": {
+    params: z.strictObject({ count: z.number().int().min(0) }),
+    result: z.null(),
+  },
 } as const;
 export type MainRpcMethods = typeof mainRpcMethods;
 

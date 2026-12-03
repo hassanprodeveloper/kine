@@ -122,6 +122,22 @@ describe('Tracker.hold', () => {
   });
 });
 
+describe('in-flight count (V15-T05)', () => {
+  it('reports the held-slot count to the host on every change, never twice in a row', async () => {
+    const counts: number[] = [];
+    const r = await rig({ onInFlight: (n) => void counts.push(n) });
+    const a = r.seed('unknown', { jobId: null });
+    const b = r.seed('unknown', { jobId: null });
+    r.tracker.hold(r.open.id, a);
+    r.tracker.hold(r.open.id, a);
+    r.tracker.hold(r.open.id, b);
+    r.tracker.release(a);
+    r.tracker.release(a);
+    r.tracker.release(b);
+    expect(counts).toEqual([1, 2, 1, 0]);
+  });
+});
+
 describe('Tracker.pause (H15)', () => {
   it('reports the offline reason while paused and clears it on resume', async () => {
     const r = await rig();

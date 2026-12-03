@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, MessageChannelMain, nativeTheme, Notification, protocol, safeStorage, screen, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, dialog, Menu, nativeImage, Tray, MessageChannelMain, nativeTheme, Notification, protocol, safeStorage, screen, shell, utilityProcess } from 'electron';
 import {
   APP_HOST,
   APP_SCHEME,
@@ -10,6 +10,7 @@ import {
 import enginePath from '../engine/index?modulePath';
 import icon from '../../resources/icon.png?asset';
 import { showNotification } from './notifier';
+import { createTrayController } from './tray';
 import { brokerPort, EngineSupervisor, PORT_LOST_CHANNEL } from './engine-supervisor';
 import { createExportFolderChooser, HostRpcServer } from './host-rpc';
 import { handleMediaRequest, MEDIA_SCHEME } from './media-protocol';
@@ -79,6 +80,30 @@ const supervisor = new EngineSupervisor({
 if (__KINE_TEST_MODE__) installTestHooks(supervisor);
 
 // Host RPC (Q-1-29): the engine reaches safeStorage, shell and dialogs only through this server.
+// V15-T05: tray keep-alive while generations run; Quit with jobs in flight asks first.
+let quitApproved = false;
+const trayCtl = createTrayController({
+  createTray: () => new Tray(nativeImage.createFromPath(icon).resize({ width: 16, height: 16 })),
+  buildMenu: (t) => Menu.buildFromTemplate(t as Electron.MenuItemConstructorOptions[]),
+  confirmQuit: async (n) => {
+    const r = await dialog.showMessageBox({
+      type: 'question',
+      message: n === 1 ? '1 job is still running' : `${n} jobs are still running`,
+      detail: 'Quitting Kine stops waiting for them.',
+      buttons: ['Quit', 'Keep running'],
+      defaultId: 1,
+      cancelId: 1,
+    });
+    return r.response === 0;
+  },
+  windowCount: () => BrowserWindow.getAllWindows().length,
+  openWindow: () => createWindow(),
+  quit: () => {
+    quitApproved = true;
+    app.quit();
+  },
+});
+
 const hostRpc = new HostRpcServer(
   { post: (m) => supervisor.post(m), onMessage: (cb) => supervisor.onMessage(cb) },
   {
@@ -116,6 +141,7 @@ const hostRpc = new HostRpcServer(
         { Notification, window: () => BrowserWindow.getAllWindows()[0], route: (t) => BrowserWindow.getAllWindows()[0]?.webContents.send('kine:open-target', t) },
         e,
       ),
+    jobsInFlight: (n) => trayCtl.setCount(n),
     warn: (m) => console.warn(m),
   },
 );
@@ -199,10 +225,20 @@ void app.whenReady().then(() => {
   createWindow();
 });
 
-app.on('before-quit', () => {
+app.on('before-quit', (e) => {
+  if (!quitApproved && trayCtl.count() > 0) {
+    e.preventDefault();
+    void trayCtl.confirmQuitIfBusy().then((ok) => {
+      if (ok) {
+        quitApproved = true;
+        app.quit();
+      }
+    });
+    return;
+  }
   supervisor.stop();
 });
 
 app.on('window-all-closed', () => {
-  app.quit();
+  trayCtl.onAllWindowsClosed();
 });

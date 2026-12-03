@@ -54,6 +54,8 @@ export interface TrackerDeps {
   timers: Timers;
   /** V14-T08: committed `notification.raised` events go here (desktop: host RPC `notify`). */
   notifier?: Notifier;
+  /** V15-T05: called with the number of running attempts (held slots) each time it changes (desktop: host RPC `jobs.inFlight`). */
+  onInFlight?(count: number): void;
   /** Draft batch window, default 60 s (09 §3). */
   draftWindowMs?: number;
   projects: Pick<ProjectService, 'onOpened' | 'onClosed'>;
@@ -203,10 +205,21 @@ export function createTracker(deps: TrackerDeps): Tracker {
       // a diagnostics hook must never break the tracker
     }
   };
+  let lastInFlight = 0;
+  const emitInFlight = () => {
+    if (holds.size === lastInFlight) return;
+    lastInFlight = holds.size;
+    try {
+      deps.onInFlight?.(lastInFlight);
+    } catch {
+      // a host hook must never break the tracker
+    }
+  };
   const releaseHold = (attemptId: string) => {
     const h = holds.get(attemptId);
     if (h === undefined) return;
     holds.delete(attemptId);
+    emitInFlight();
     limiter.release(h.slotKey);
     schedulePump();
   };
@@ -303,6 +316,7 @@ export function createTracker(deps: TrackerDeps): Tracker {
             continue;
           }
           holds.set(q.attemptId, { pt, slotKey: spec.slotKey });
+          emitInFlight();
         }
         pt.queue.splice(pt.queue.indexOf(q), 1);
         void run(pt, q);
@@ -643,6 +657,7 @@ export function createTracker(deps: TrackerDeps): Tracker {
     if (spec === undefined) return false;
     limiter.hold(spec.slotKey);
     holds.set(attemptId, { pt, slotKey: spec.slotKey });
+    emitInFlight();
     return true;
   }
 
@@ -738,6 +753,7 @@ export function createTracker(deps: TrackerDeps): Tracker {
         if (spec !== undefined) {
           limiter.hold(spec.slotKey);
           holds.set(r.id, { pt, slotKey: spec.slotKey });
+          emitInFlight();
         }
         pt.known.add(r.id);
         if (!trackJob(pt, r.id, true)) {
@@ -830,6 +846,7 @@ export const trackerModule = defineModule({
       random: Math.random,
       timers: ctx.host.timers,
       ...(ctx.host.notifier !== undefined ? { notifier: ctx.host.notifier } : {}),
+      ...(ctx.host.jobs !== undefined ? { onInFlight: (n: number) => ctx.host.jobs!.inFlight(n) } : {}),
       projects: ctx.get('projects'),
       catalog: ctx.get('catalog'),
       adapterFor: (id) => adapters.for(id),

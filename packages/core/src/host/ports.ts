@@ -57,6 +57,11 @@ export interface Notifier {
   notify(e: NotificationRaised): void;
 }
 
+export interface JobsPort {
+  /** Engine -> main `jobs.inFlight` RPC (V15-T05): the number of running attempts, sent on every change. */
+  inFlight(count: number): void;
+}
+
 export interface Transport {
   onMessage(cb: (m: unknown) => void): () => void;
   post(m: unknown): void;
@@ -69,4 +74,5 @@ export interface HostPorts {
   timers: Timers;
   transport?: Transport;
   notifier?: Notifier;
+  jobs?: JobsPort;
 }

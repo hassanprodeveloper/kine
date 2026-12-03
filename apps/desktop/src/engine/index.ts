@@ -57,6 +57,7 @@ function start(init: InitMessage): void {
       },
       transport,
       hostChannel,
+      jobs: { inFlight: (count) => void notifyRpc.call('jobs.inFlight', { count }).catch(() => undefined) },
       notifier: { notify: (e) => void notifyRpc.call('notify', e).catch(() => undefined) },
     },
     boot: { devFlags: [], testMode: __KINE_TEST_MODE__, ...(init.appVersion !== undefined ? { appVersion: init.appVersion } : {}), ...(binding !== undefined ? { nativeBinding: binding } : {}) },

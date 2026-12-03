@@ -39,6 +39,8 @@ export interface HostRpcDeps {
   openFile(filters: { name: string; extensions: string[] }[]): Promise<string | null>;
   /** V14-T08: show an OS notification (background-only is decided inside). */
   notify(e: NotificationRaised): void;
+  /** V15-T05: running-attempt count from the engine (tray keep-alive). */
+  jobsInFlight(count: number): void;
   warn?(message: string): void;
   now?(): number;
   /** Timeout for main -> engine calls (default 30 s). */
@@ -133,6 +135,10 @@ export function createMainHandlers(deps: HostRpcDeps): MainHandlers {
     },
     notify: async (e) => {
       deps.notify(e);
+      return null;
+    },
+    'jobs.inFlight': async ({ count }) => {
+      deps.jobsInFlight(count);
       return null;
     },
     'dialog.openDirectory': async () => ({ path: await deps.openDirectory() }),
