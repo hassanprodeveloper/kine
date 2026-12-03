@@ -55,4 +55,20 @@ describe('GenerationCard on a sheet card (Q-2-57)', () => {
     expect(html).not.toContain('k-pill');
     expect(html).toContain('data-testid="card-badge"');
   });
+
+  it('Regenerate is disabled while the sheet look is locked (PL-34)', () => {
+    const mk = (locked: boolean) => {
+      const st = createKineStore();
+      st.setState((x) => ({ ui: { ...x.ui, projectId: 'p1' } }));
+      applyFrame(st, events([
+        { type: 'card.upserted', entityId: 'sc1', data: { node_id: 'n1', kind: 'sheet', look_id: 'l1', current_take_id: 'st1', take_count: 1 } },
+        { type: 'take.upserted', entityId: 'st1', data: { card_id: 'sc1', status: 'cancelled' } },
+        { type: 'look.upserted', entityId: 'l1', data: locked ? { locked_at: 5 } : {} },
+      ]));
+      seeded.store = st;
+      return render(<GenerationCard cardId="sc1" />);
+    };
+    expect(mk(true)).toMatch(/<button[^>]*disabled[^>]*>Regenerate/);
+    expect(mk(false)).not.toMatch(/<button[^>]*disabled[^>]*>Regenerate/);
+  });
 });

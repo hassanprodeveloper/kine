@@ -26,6 +26,16 @@ function focusables(root: HTMLElement): HTMLElement[] {
   );
 }
 
+/** Where Tab or Shift+Tab goes inside a dialog: the element to focus, or null to let the browser move focus (it stays inside). */
+export function tabTarget<T>(items: readonly T[], active: unknown, shift: boolean, inside: boolean): T | null {
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (first === undefined || last === undefined) return null;
+  if (shift && (active === first || !inside)) return last;
+  if (!shift && (active === last || !inside)) return first;
+  return null;
+}
+
 export function Dialog({ title, onClose, width, belowTitleBar = false, dirty = false, children }: DialogProps) {
   const titleId = useId();
   const ref = useRef<HTMLDivElement>(null);
@@ -45,20 +55,14 @@ export function Dialog({ title, onClose, width, belowTitleBar = false, dirty = f
       }
       if (e.key !== 'Tab' || dialog === null) return;
       const items = focusables(dialog);
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (first === undefined || last === undefined) {
-        e.preventDefault();
-        dialog.focus();
-        return;
-      }
-      const active = document.activeElement;
-      if (e.shiftKey && (active === first || !dialog.contains(active))) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && (active === last || !dialog.contains(active))) {
-        e.preventDefault();
-        first.focus();
+      e.preventDefault();
+      const target = tabTarget(items, document.activeElement, e.shiftKey, dialog.contains(document.activeElement));
+      if (items.length === 0) dialog.focus();
+      else if (target !== null) target.focus();
+      else {
+        // Interior move: step by hand so Tab can never leave through a non-listed element.
+        const i = items.indexOf(document.activeElement as HTMLElement);
+        items[Math.min(items.length - 1, Math.max(0, i + (e.shiftKey ? -1 : 1)))]?.focus();
       }
     };
     window.addEventListener('keydown', onKey);

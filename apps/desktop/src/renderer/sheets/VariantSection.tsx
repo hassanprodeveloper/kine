@@ -18,7 +18,7 @@ import { LockDialog, REAL_PERSON_NOTICE, showRegisterToggle } from './LockDialog
 import { ReplaceSheetDialog, SheetCompare, versionLabel, versionTitle, type SheetVersion } from './SheetCompare';
 import { SheetViewer } from './SheetViewer';
 import { UploadSheetPanel } from './UploadSheetPanel';
-import { readyTakes, registrationAvailable, selectLookView, sheetCardId, type TakeOption } from './select';
+import { readyTakes, registrationAvailable, selectLookView, sheetCardId } from './select';
 import css from './VariantSection.module.css';
 
 /** The `look.lock` payload the Unlock button sends (03 §3). */
@@ -189,6 +189,11 @@ export function RemoveLookDialogView(p: RemoveLookDialogProps) {
   );
 }
 
+/** Register identity: a locked character look not yet registered, and only with BytePlus access (otherwise the engine would answer with an error). */
+export function showRegisterIdentity(kind: string, locked: boolean, identityStatus: string, accessAvailable: boolean): boolean {
+  return accessAvailable && kind === 'character' && locked && identityStatus !== 'active' && identityStatus !== 'processing' && identityStatus !== 'pending';
+}
+
 export const VariantSection = memo(function VariantSection({ projectId, subjectId, lookId, kind, subjectName, lockedNames, onRemoved }: VariantSectionProps) {
   const v = useKine(useShallow((s) => selectLookView(s, lookId)));
   const card = useKine(useShallow((s) => {
@@ -201,12 +206,11 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
   const takes = useKine((st) => st.entities['takes']);
   const cards = useKine((st) => st.entities['cards']);
   const [affected, setAffected] = useState<string[]>([]);
-  const [lockTakes, setLockTakes] = useState<TakeOption[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const stream = `project:${projectId}` as const;
   const locked = v.lockedAt !== null;
-  const canRegisterNow = kind === 'character' && locked && v.identityStatus !== 'active' && v.identityStatus !== 'processing' && v.identityStatus !== 'pending';
+  const canRegisterNow = showRegisterIdentity(kind, locked, v.identityStatus, access);
   const assetId = card.assetId !== '' ? card.assetId : v.lockedAssetId;
   const pk = previewKind(card.state, assetId);
   const src = assetId === '' ? '' : imageUrl(projectId, assetId);
@@ -248,7 +252,6 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
       .finally(() => setBusy(false));
   };
   const openLock = (): void => {
-    setLockTakes(readyTakes(kineStore.getState().entities['takes'], v.cardId));
     setDialog('lock');
   };
   const remove = (): void => {
@@ -344,7 +347,7 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
         </div>
       ) : null}
       {dialog === 'lock' ? (
-        <LockDialog projectId={projectId} lookId={lookId} takes={lockTakes} currentTakeId={v.currentTakeId} canRegister={showRegisterToggle(kind, access)} onClose={() => setDialog(null)} />
+        <LockDialog projectId={projectId} lookId={lookId} cardId={v.cardId} currentTakeId={v.currentTakeId} canRegister={showRegisterToggle(kind, access)} onClose={() => setDialog(null)} />
       ) : null}
       {dialog === 'upload' ? <UploadSheetPanel projectId={projectId} lookId={lookId} onClose={() => setDialog(null)} /> : null}
       {dialog === 'generate' ? (

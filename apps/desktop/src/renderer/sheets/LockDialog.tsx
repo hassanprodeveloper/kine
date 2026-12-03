@@ -2,9 +2,10 @@
 // when BytePlus access is available (Q-2-5, Q-2-27), whether to register the identity for Seedance.
 import { useState } from 'react';
 import { getKine } from '../kine';
+import { useKine } from '../store';
 import { Badge, Button } from '../ui';
 import { Dialog } from './Dialog';
-import type { TakeOption } from './select';
+import { readyTakes, type TakeOption } from './select';
 
 /** 05 §8: shown at registration. */
 export const REAL_PERSON_NOTICE = 'The portrait must not resemble a real person.';
@@ -73,10 +74,16 @@ export function lockPayload(lookId: string, takeId: string, canRegister: boolean
   return { action: 'lock' as const, lookId, takeId, ...(canRegister ? { registerIdentity: register } : {}) };
 }
 
+/** The picked take while it is still ready, else the card's current take, else the newest ready one. */
+export function defaultTake(takes: TakeOption[], picked: string, currentTakeId: string): string {
+  return takes.find((t) => t.id === picked)?.id ?? takes.find((t) => t.id === currentTakeId)?.id ?? takes[takes.length - 1]?.id ?? '';
+}
+
 export interface LockDialogProps {
   projectId: string;
   lookId: string;
-  takes: TakeOption[];
+  /** The look's sheet card: its ready takes are read live, so one that becomes ready while the dialog is open appears. */
+  cardId: string;
   currentTakeId: string;
   canRegister: boolean;
   onClose(): void;
@@ -84,8 +91,10 @@ export interface LockDialogProps {
 
 export function LockDialog(p: LockDialogProps) {
   const stream = `project:${p.projectId}` as const;
-  const initial = p.takes.find((t) => t.id === p.currentTakeId)?.id ?? p.takes[p.takes.length - 1]?.id ?? '';
-  const [takeId, setTakeId] = useState(initial);
+  const takeRows = useKine((st) => st.entities['takes']);
+  const takes = readyTakes(takeRows, p.cardId);
+  const [picked, setTakeId] = useState('');
+  const takeId = defaultTake(takes, picked, p.currentTakeId);
   const [register, setRegister] = useState(true); // Q-2-27: on by default when offered
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -103,7 +112,7 @@ export function LockDialog(p: LockDialogProps) {
   return (
     <Dialog title="Lock look" onClose={p.onClose}>
       <LockDialogView
-        takes={p.takes}
+        takes={takes}
         takeId={takeId}
         canRegister={p.canRegister}
         register={register}

@@ -31,6 +31,8 @@ export interface CardView {
   kind: string;
   /** `look_id` of a sheet card (its Regenerate goes through `sheet.generate`). */
   lookId: string;
+  /** The sheet card's look is locked: Regenerate is disabled (PL-34). */
+  lookLocked?: boolean;
   takeId: string;
   /** Latest attempt of the current take; the take's own status when it has no attempt (imported takes, 04 §3). */
   state: string;
@@ -161,6 +163,7 @@ export function selectCardView(s: KineState, cardId: string): CardView {
     projectId: s.ui.projectId ?? '',
     kind: typeof card?.['kind'] === 'string' ? card['kind'] : '',
     lookId: typeof card?.['look_id'] === 'string' ? card['look_id'] : '',
+    lookLocked: typeof card?.['look_id'] === 'string' && typeof (s.entities['looks']?.[card['look_id']] as Record<string, unknown> | undefined)?.['locked_at'] === 'number',
     takeId,
     state,
     attemptId,
@@ -769,7 +772,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
       ) : null}
       {badge.action === 'regenerate' ? (
         <div className={`${styles['actions']} nodrag`}>
-          <Button className="k-btn--sm" disabled={busy} onClick={act}>
+          <Button className="k-btn--sm" disabled={busy || v.lookLocked === true} onClick={act}>
             Regenerate
           </Button>
         </div>
