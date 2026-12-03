@@ -38,6 +38,9 @@ fail=0
 line() { printf '%-5s %-9s %s\n' "$1" "$2" "$3" | tee -a "$out/summary.txt"; }
 excerpt() { grep -E -i "$2" "$1" | grep -v -i 'warning' | head -n 12 | sed 's/^/        /'; }
 
+# Cap vitest workers per gate so concurrent gates share the CPU (vitest reads VITEST_MAX_WORKERS).
+export VITEST_MAX_WORKERS="${KINE_GATE_MAX_WORKERS:-4}"
+
 # 1. pnpm verify
 if [ $do_verify = 1 ]; then
   if pnpm verify > "$out/verify.log" 2>&1; then line ok verify "pnpm verify"
