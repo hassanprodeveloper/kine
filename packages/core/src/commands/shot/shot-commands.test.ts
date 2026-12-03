@@ -250,12 +250,29 @@ describe('shot.update modelId and settings, shot.updateMany (DL-93)', () => {
     await r.ok('shot.update', { shotId, modelId: 'seedance-2.5' });
     expect(modelOf(r, shotId)).toBe('seedance-2.5');
     const ev = rows(r, 'SELECT type, entity_id, payload_json FROM event WHERE seq > ?', before);
-    expect(ev.map((e) => [e['type'], e['entity_id']])).toEqual([['shot.upserted', shotId]]);
+    expect(ev.map((e) => [e['type'], e['entity_id']]).filter((e) => e[0] === 'shot.upserted')).toEqual([['shot.upserted', shotId]]);
+    expect(ev.map((e) => e['type'])).toEqual(['shot.upserted', 'stage.updated']); // V13-T08: the shot stage goes needs_review
     expect(JSON.parse(ev[0]!['payload_json'] as string)).toMatchObject({ model_id: 'seedance-2.5' });
     await r.ok('shot.update', { shotId, modelId: 'seedance-2.0' });
     expect(modelOf(r, shotId)).toBe('seedance-2.0');
     await r.ok('shot.update', { shotId, modelId: null });
     expect(modelOf(r, shotId)).toBeNull();
+  });
+
+  it('a settings or model change marks that shot stage needs_review, no other shot (V13-T08)', async () => {
+    const r = await boot();
+    await ready(r, r.scenes[0]!);
+    const a = await shotIn(r, r.scenes[0]!);
+    const b = await shotIn(r, r.scenes[0]!);
+    for (const id of [a, b]) r.open.db.sqlite.prepare("INSERT INTO stage_record (id, project_id, subject_type, subject_id, stage, status, updated_at) VALUES (?, ?, 'shot', ?, 'shot', 'confirmed', 1) ON CONFLICT (project_id, subject_type, subject_id, stage) DO UPDATE SET status = 'confirmed'").run(ulid(), r.projectId, id);
+    const before = (rows(r, 'SELECT MAX(seq) AS m FROM event')[0]!['m'] as number) ?? 0;
+    await r.ok('shot.update', { shotId: a, modelId: 'seedance-2.5' });
+    const st = (id: string) => rows(r, "SELECT status FROM stage_record WHERE subject_id = ? AND stage = 'shot'", id)[0]!['status'];
+    expect(st(a)).toBe('needs_review');
+    expect(st(b)).toBe('confirmed');
+    const ev = rows(r, 'SELECT type, payload_json FROM event WHERE seq > ?', before).filter((e) => e['type'] === 'stage.updated');
+    expect(ev).toHaveLength(1);
+    expect(JSON.parse(ev[0]!['payload_json'] as string)).toMatchObject({ subjectId: a, status: 'needs_review', reason: 'invalidated' });
   });
 
   it('refuses an unknown id and an image model', async () => {

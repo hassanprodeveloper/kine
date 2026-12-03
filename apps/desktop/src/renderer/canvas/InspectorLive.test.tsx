@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { TakeDetailResult } from '@kine/schema';
 import type { KineState } from '../store';
 import type { CatalogModelsResult } from '@kine/schema';
-import { defaultOptionLabel, InspectorCardView, inspectorBadge, qualityLabel, selectInspectorCard, selectParams } from './InspectorLive';
+import { defaultOptionLabel, InspectorCardView, inspectorBadge, qualityLabel, selectInspectorCard } from './InspectorLive';
 
 const state = (entities: KineState['entities']): KineState => ({ entities, ui: { projectId: 'p' } }) as unknown as KineState;
 const entities = {
@@ -46,7 +46,7 @@ describe('InspectorLive', () => {
   it('draws the Model and param selects from the catalog, only for usable models and enum resolution/ratio', () => {
     const catalog = {
       models: [
-        { id: 'seedance-2.5', displayName: 'Seedance 2.5', modality: 'video' },
+        { id: 'seedance-2.5', displayName: 'Seedance 2.5', modality: 'video', rules: [], params: [{ key: 'resolution', type: 'enum', label: 'Resolution', default: '720p', providerField: 'r', options: [{ value: '480p', label: '480p' }, { value: '720p', label: '720p' }] }, { key: 'audio', type: 'bool', label: 'Audio', default: true, providerField: 'a' }] },
         { id: 'kling-3.0', displayName: 'Kling 3.0', modality: 'video' },
         { id: 'hailuo-02', displayName: 'Hailuo 02', modality: 'video' },
       ],
@@ -62,14 +62,13 @@ describe('InspectorLive', () => {
         ],
       },
     } as unknown as CatalogModelsResult;
-    expect(selectParams(catalog.optionSpecs['seedance-2.5']).map((p) => p.key)).toEqual(['resolution']);
     const d = selectInspectorCard(state(entities), 'c1')!;
     const html = renderToStaticMarkup(<InspectorCardView data={d} catalog={catalog} detail={detail} busy={false} error={null} onApprove={() => undefined} onFinalize={() => undefined} />);
     expect(html).toContain('Seedance 2.5');
     expect(html).toContain('Kling 3.0');
     expect(html).not.toContain('Hailuo 02');
     expect(html).toContain('aria-label="Resolution"');
-    expect(html).not.toContain('Audio');
+    expect(html).toContain('aria-label="Audio"'); // every user-facing param, not only resolution and ratio (V13-T08)
     expect(html.match(/class="k-sel"/g)).toHaveLength(2);
   });
   it('shows a refusal in the alert section', () => {

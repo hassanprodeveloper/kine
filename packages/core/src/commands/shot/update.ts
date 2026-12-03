@@ -5,6 +5,7 @@ import { defineCommand, type HandlerCtx } from '../define';
 import { openUnlockedProject } from '../script/paste';
 import { resolveVideoModelFor } from '../../domain/video-model';
 import { durationProblem } from './create';
+import { moveStage } from '../../stages/repo';
 
 interface Row { model_id: string | null; spec_json: string; settings_json: string; duration_sec: number }
 
@@ -87,6 +88,14 @@ export const command = defineCommand({
         ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
         clientId: ctx.client.id,
       });
+      if ((settings !== undefined || modelId !== undefined) && ctx.projectId !== undefined) {
+        // V13-T08: a model or setting change outdates a shot stage that holds results (this shot only); never creates a record.
+        const rec = tx.sqlite.prepare("SELECT status FROM stage_record WHERE subject_type = 'shot' AND subject_id = ? AND stage = 'shot'").get(shotId) as { status: string } | undefined;
+        if (rec !== undefined && ['draft', 'awaiting_confirmation', 'confirmed'].includes(rec.status)) {
+          const env = { projectId: ctx.projectId, now: ctx.now, emit: (i: Parameters<typeof open.events.emit>[0]) => open.events.emit(i, { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id }) };
+          moveStage(tx.orm, env, { subjectType: 'shot', subjectId: shotId, stage: 'shot', status: 'needs_review', reason: 'invalidated', eventReason: 'invalidated' });
+        }
+      }
       return { shotId };
     });
   },

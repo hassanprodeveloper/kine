@@ -2,7 +2,7 @@
 // state; Takes (T1, T2, display only; Re-roll and Compare render as drawn and do nothing, U5); Prompt, References (the frozen looks),
 // Generation from `take.detail`; Approve take sends `take.approve` and Finalize sends `take.finalize` on the card's current take.
 import { useEffect, useMemo, useState } from 'react';
-import type { CatalogModelsResult, OptionSpec, TakeDetailResult } from '@kine/schema';
+import type { CatalogModelsResult, ModelManifest, TakeDetailResult } from '@kine/schema';
 import { getKine } from '../kine';
 import { badgeFor, selectCardView } from '../cards/GenerationCard';
 import { Icon } from '../shell/icons';
@@ -10,6 +10,7 @@ import { useKine, type KineState } from '../store';
 import { sortedScenes } from '../nodes/ScenesNode';
 import { resolveDefaultModel, useDefaultVideoModels, usableVideoModels, type VideoModelOption } from '../cards/ShotModel';
 import type { BadgeSpec } from './design/Badge';
+import { GenerationForm } from './GenerationForm';
 import { Inspector, InspectorProp, InspectorPrompt, InspectorSection, InspectorTakes, type TakeThumb } from './design/Inspector';
 
 type Entity = Record<string, unknown>;
@@ -96,13 +97,13 @@ export function qualityLabel(kind: string, settings: Record<string, string | num
   return [kindWord, settings['resolution'], settings['ratio']].filter((x) => x !== '' && x !== undefined).join(' · ');
 }
 
-const TAKE_POSTER = 'var(--surface-inset)';
-
-/** The manifest params the inspector edits as selects: resolution and the aspect ratio (DL-93, A-94). */
-const PARAM_KEYS = ['resolution', 'ratio', 'aspect_ratio'];
-export function selectParams(specs: readonly OptionSpec[] | undefined): OptionSpec[] {
-  return (specs ?? []).filter((p) => PARAM_KEYS.includes(p.key) && p.type === 'enum' && (p.options?.length ?? 0) > 0);
+/** The manifest of the resolved default video model, for a shot with no model of its own. */
+function resolveDefaultModelManifest(catalog: CatalogModelsResult, defaults?: { film: string | null; app: string | null }): ModelManifest | undefined {
+  const def = resolveDefaultModel(usableVideoModels(catalog), defaults?.film ?? null, defaults?.app ?? null);
+  return def === undefined ? undefined : catalog.models.find((m) => m.id === def.id);
 }
+
+const TAKE_POSTER = 'var(--surface-inset)';
 
 export interface InspectorCardViewProps {
   data: InspectorCardData;
@@ -111,7 +112,7 @@ export interface InspectorCardViewProps {
   /** DL-93 (1): the film and app default video model ids (null = none set); the Default option names the resolved one. */
   defaults?: { film: string | null; app: string | null };
   onModel?: (modelId: string) => void;
-  onSetting?: (key: string, value: string | number) => void;
+  onSetting?: (key: string, value: string | number | boolean) => void;
   detail: TakeDetailResult | null;
   busy: boolean;
   error: string | null;
@@ -133,9 +134,9 @@ export function InspectorCardView({ data, catalog = null, defaults, onModel, onS
   const ready = data.state === 'ready';
   const modelId = data.modelId ?? detail?.take.modelId ?? '';
   const models: VideoModelOption[] = catalog === null ? [] : usableVideoModels(catalog);
-  const params = catalog === null ? [] : selectParams(catalog.optionSpecs[modelId]);
+  const manifest = catalog === null ? undefined : catalog.models.find((m) => m.id === modelId && m.modality === 'video') ?? resolveDefaultModelManifest(catalog, defaults);
   const options = models.some((m) => m.id === modelId) || modelId === '' ? models : [{ id: modelId, name: modelId }, ...models];
-  const current = (key: string, def: unknown): string => String(data.shotSettings[key] ?? settings[key] ?? def ?? '');
+  const formSettings = { ...settings, ...data.shotSettings };
   return (
     <Inspector
       icon="play"
@@ -191,17 +192,7 @@ export function InspectorCardView({ data, catalog = null, defaults, onModel, onS
             </select>
           </InspectorProp>
         )}
-        {params.map((p) => (
-          <InspectorProp key={p.key} label={p.label}>
-            <select aria-label={p.label} className="k-sel" value={current(p.key, p.default)} onChange={(e) => onSetting?.(p.key, p.options?.find((o) => String(o.value) === e.target.value)?.value ?? e.target.value)}>
-              {(p.options ?? []).map((o) => (
-                <option key={String(o.value)} value={String(o.value)}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </InspectorProp>
-        ))}
+        {manifest === undefined ? null : <GenerationForm manifest={manifest} settings={formSettings} onChange={(k, v) => onSetting?.(k, v)} />}
         <InspectorProp label="Quality">{qualityLabel(data.takeKind, settings)}</InspectorProp>
         <InspectorProp label="Duration">{duration === null ? '' : `${duration} s`}</InspectorProp>
         <InspectorProp label="Seed">{seed === undefined ? '' : <span className="k-code">{String(seed)}</span>}</InspectorProp>
