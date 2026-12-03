@@ -24,6 +24,7 @@ import type { LlmBackend } from '../backend';
 import { createStepRunner } from '../runner';
 import { outputJsonSchema } from './define';
 import { discoverSteps } from './registry';
+import { sceneConstantsBlock } from '../../scene/bible';
 import { shotDurationLimit, step } from './split-shots';
 
 type Result = Extract<Envelope, { kind: 'result' }>;
@@ -167,6 +168,16 @@ describe('scene.splitShots step', () => {
     expect(ctx.user).toContain('INT. A');
     expect(ctx.user).toContain('Body.');
     expect(ctx.user).toContain('12 seconds');
+  });
+
+  it('the context holds sceneConstantsBlock(bible) verbatim when a bible exists, and is unchanged without one (V6-T11)', async () => {
+    const base = { sceneId: 's', nodeId: 'n', slugline: 'INT. A', summary: 'Sum.', text: 'Body.', maxDurationSec: 12 };
+    const bible = { place: 'Kitchen', time: 'Night', weather: 'Rain', light: 'Lamp', present: [{ subjectId: null, name: 'Ana' }], carriesOver: ['Coat'] };
+    const without = await step.buildContext(base, { projectRoot: '/x' });
+    expect((await step.buildContext({ ...base, constants: null }, { projectRoot: '/x' })).user).toBe(without.user);
+    const withBible = await step.buildContext({ ...base, constants: sceneConstantsBlock(bible) }, { projectRoot: '/x' });
+    expect(withBible.user).toContain(sceneConstantsBlock(bible));
+    expect(without.user).not.toContain('Scene constants:');
   });
 
   it('a shot longer than the limit is a validation issue; a shot within it is not', () => {

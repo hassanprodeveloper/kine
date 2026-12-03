@@ -126,7 +126,7 @@ describe('step scopes', () => {
     const steps = discoverSteps().list();
     for (const s of steps) expect(['film', 'studio', 'app']).toContain(s.scope);
     expect(steps.find((s) => s.id === 'studio.refinePrompt')?.scope).toBe('studio');
-    expect(steps.filter((s) => s.scope === 'film').map((s) => s.id).sort()).toEqual(['film.writeGuide', 'script.extract', 'scene.splitShots', 'sheet.writePrompt', 'scene.edit', 'sheet.inspect', 'take.analyzeIssue', 'take.revise', 'lesson.propose', 'look.derive', 'shot.writePrompts'].sort());
+    expect(steps.filter((s) => s.scope === 'film').map((s) => s.id).sort()).toEqual(['film.writeGuide', 'script.extract', 'scene.splitShots', 'sheet.writePrompt', 'scene.edit', 'sheet.inspect', 'take.analyzeIssue', 'take.revise', 'lesson.propose', 'look.derive', 'shot.writePrompts', 'scene.bible'].sort());
   });
 
   it('the runner-assembled prompt of each film step holds the guide; other scopes get none', async () => {

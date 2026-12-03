@@ -1,7 +1,8 @@
 // `scene.splitShots` (08 §7, S2-T13, W20): one approved scene -> ordered shots (duration + prompt text). Tools none, max
 // turns 3, effort high. Backend-agnostic: no CLI flags here. The shots and their `shot_video` cards are written with the
 // Shots node's `ready` (Q-1-111); nothing is submitted to a provider (C13).
-import { SplitShotsInputSchema, SplitShotsOutputSchema, type ModelManifest, type SplitShotsInput, type SplitShotsOutput } from '@kine/schema';
+import * as z from 'zod';
+import { SplitShotsInputSchema as BaseInputSchema, SplitShotsOutputSchema, type ModelManifest, type SplitShotsInput as BaseInput, type SplitShotsOutput } from '@kine/schema';
 import { ulid } from 'ulid';
 import { minimalShotSpec } from '../../commands/shot/create';
 import { orderKeysBetween } from '../../domain/order-key';
@@ -9,6 +10,10 @@ import { writeShotLooks } from '../../domain/shot-looks';
 import type { OpenProject } from '../../project/service';
 import { moveStage } from '../../stages/repo';
 import { defineStep, TIMEOUT_EXTRACT_MS } from './define';
+
+/** The base input plus the scene's constants block (V6-T11, Q-V6-4): `sceneConstantsBlock(bible)` when the scene has a bible. */
+const SplitShotsInputSchema = BaseInputSchema.extend({ constants: z.string().nullable().optional() });
+type SplitShotsInput = BaseInput & { constants?: string | null | undefined };
 
 export const SPLIT_SHOTS_STEP_ID = 'scene.splitShots';
 
@@ -92,6 +97,7 @@ export const step = defineStep<SplitShotsInput, SplitShotsOutput>({
       input.summary === null ? null : `Summary: ${input.summary}`,
       input.maxDurationSec === null ? null : `Maximum shot duration: ${input.maxDurationSec} seconds.`,
       input.text === null ? null : `Scene text:\n${input.text}`,
+      input.constants == null ? null : `${input.constants}\nEvery shot prompt follows these constants.`,
     ]
       .filter((l): l is string => l !== null)
       .join('\n\n'),

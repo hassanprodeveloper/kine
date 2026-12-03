@@ -60,6 +60,10 @@ export const SceneUndoEditResultSchema = z.strictObject({ editId: UlidSchema, re
 export const SceneSetBiblePayloadSchema = z.strictObject({ sceneId: UlidSchema, bible: SceneBibleSchema });
 export const SceneSetBibleResultSchema = z.strictObject({ sceneId: UlidSchema });
 
+/** `scene.writeBible {sceneId}` (V6-T11): Claude drafts the bible from this scene only and stores it like `scene.setBible`. */
+export const SceneWriteBiblePayloadSchema = z.strictObject({ sceneId: UlidSchema });
+export const SceneWriteBibleResultSchema = z.strictObject({ sceneId: UlidSchema, bible: SceneBibleSchema });
+
 declare module "./map" {
   interface CommandMap {
     "scene.create": { payload: z.input<typeof SceneCreatePayloadSchema>; result: z.output<typeof SceneCreateResultSchema> };
@@ -73,6 +77,7 @@ declare module "./map" {
     "scene.editWithClaude": { payload: z.input<typeof SceneEditWithClaudePayloadSchema>; result: z.output<typeof SceneEditWithClaudeResultSchema> };
     "scene.undoEdit": { payload: z.input<typeof SceneUndoEditPayloadSchema>; result: z.output<typeof SceneUndoEditResultSchema> };
     "scene.setBible": { payload: z.input<typeof SceneSetBiblePayloadSchema>; result: z.output<typeof SceneSetBibleResultSchema> };
+    "scene.writeBible": { payload: z.input<typeof SceneWriteBiblePayloadSchema>; result: z.output<typeof SceneWriteBibleResultSchema> };
   }
 }
 
@@ -88,4 +93,5 @@ defineCommandSchemas({
   "scene.editWithClaude": { payload: SceneEditWithClaudePayloadSchema, result: SceneEditWithClaudeResultSchema },
   "scene.undoEdit": { payload: SceneUndoEditPayloadSchema, result: SceneUndoEditResultSchema },
   "scene.setBible": { payload: SceneSetBiblePayloadSchema, result: SceneSetBibleResultSchema },
+  "scene.writeBible": { payload: SceneWriteBiblePayloadSchema, result: SceneWriteBibleResultSchema },
 });

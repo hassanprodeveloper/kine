@@ -17,6 +17,9 @@ import { discoverCommands } from '../registry';
 import { buildV2Db, REAL_PROJECT_MIGRATIONS } from '../../project/__fixtures__/v2-db';
 import { openProjectDb } from '../../project/db';
 import { upsertStage } from '../../stages/repo';
+import { createFakeBackend, type FakeBackend } from '../../llm/backends/fake';
+import { createStepRunner } from '../../llm/runner';
+import { discoverSteps } from '../../llm/steps/registry';
 
 type Result = Extract<Envelope, { kind: 'result' }>;
 const migrations = resolve(__dirname, '../../../../../migrations');
@@ -36,7 +39,7 @@ interface Rig {
   query<T>(type: string, payload: unknown): Promise<T>;
 }
 
-async function boot(name = 'Gen'): Promise<Rig> {
+async function boot(name = 'Gen', backend?: FakeBackend): Promise<Rig> {
   const listeners = new Set<(m: unknown) => void>();
   const sent: Envelope[] = [];
   const transport: Transport = {
@@ -52,7 +55,22 @@ async function boot(name = 'Gen'): Promise<Rig> {
     paths: { userData: join(dir, 'ud'), projectsRoot: join(dir, 'projects'), resources: dir, temp: dir, migrations },
     host,
     boot: { devFlags: [], testMode: true },
-    modules: [appDbModule, catalogModule, projectModule, probe],
+    modules: [
+      appDbModule, catalogModule, projectModule, probe,
+      ...(backend === undefined
+        ? []
+        : [
+            defineModule({
+              id: 'llm-runner',
+              dependsOn: ['project'],
+              init(ctx) {
+                const runner = createStepRunner({ backend: () => backend, steps: discoverSteps(), clock: ctx.host.clock, timers: ctx.host.timers });
+                runner.attach(ctx.get('projects'));
+                ctx.provide('llmRunner', runner);
+              },
+            }),
+          ]),
+    ],
   });
   engines.push(engine);
   const send = (m: unknown): void => listeners.forEach((cb) => cb(m));
@@ -553,6 +571,57 @@ describe('scene commands', () => {
       upsertStage(r.open.db.orm, { projectId: r.projectId, subjectType: 'scene', subjectId: id, stage: 'plan', status: 'draft', now: 1 });
       await r.ok('scene.delete', { id });
       expect(rows(r, 'SELECT id FROM stage_record WHERE subject_id = ?', id)).toEqual([]);
+    });
+  });
+
+  describe('scene.writeBible (V6-T11, SB-02)', () => {
+    const bible = { place: 'Kitchen', time: 'Night', weather: 'Rain', light: 'Lamp', present: [{ subjectId: 'u1', name: 'Ana' }], carriesOver: ['Coffee'] };
+    async function rig(script: NonNullable<Parameters<typeof createFakeBackend>[0]>['script']) {
+      const backend = createFakeBackend({ script });
+      const r = await boot('Gen', backend);
+      const { ids } = seed(r, 3);
+      const sql = r.open.db.sqlite;
+      sql.prepare("INSERT INTO subject (id,kind,name,slug,node_id) VALUES ('u1','character','Ana','ana','n1')").run();
+      sql.prepare('INSERT INTO scene_subject (scene_id,subject_id) VALUES (?,?)').run(ids[1], 'u1');
+      sql.prepare('UPDATE scene SET text = ? WHERE id = ?').run('T-ONE', ids[0]);
+      sql.prepare('UPDATE scene SET text = ? WHERE id = ?').run('T-TWO', ids[1]);
+      sql.prepare('UPDATE scene SET text = ? WHERE id = ?').run('T-THREE', ids[2]);
+      sql.prepare('UPDATE scene SET bible_json = ? WHERE id = ?').run(JSON.stringify({ ...bible, place: 'Garage', present: [] }), ids[0]);
+      return { r, backend, ids };
+    }
+
+    it('is registered with meta', async () => {
+      const mod = await import('./write-bible');
+      expect(discoverCommands().get('scene.writeBible')?.stream).toBe('project');
+      expect(mod.meta).toEqual({ riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' });
+    });
+
+    it('sends this scene and the previous bible only, stores a validated bible, writes one llm_run, stage draft', async () => {
+      const { r, backend, ids } = await rig([{ kind: 'ok', output: { bible } } as never]);
+      const res = await r.ok<{ sceneId: string; bible: unknown }>('scene.writeBible', { sceneId: ids[1] });
+      expect(res).toEqual({ sceneId: ids[1], bible });
+      const user = backend.calls[0]!.req!.user;
+      expect(user).toContain('T-TWO');
+      expect(user).toContain('Place: Garage');
+      expect(user).not.toContain('T-ONE');
+      expect(user).not.toContain('T-THREE');
+      expect(JSON.parse(rows(r, 'SELECT bible_json AS b FROM scene WHERE id = ?', ids[1])[0]!['b'] as string)).toEqual(bible);
+      expect(rows(r, "SELECT step, status FROM llm_run WHERE step = 'scene.bible'")).toEqual([{ step: 'scene.bible', status: 'succeeded' }]);
+      expect(rows(r, "SELECT status FROM stage_record WHERE subject_id = ? AND stage = 'bible'", ids[1])).toEqual([{ status: 'draft' }]);
+    });
+
+    it('an unknown subject id is refused after the retry and stores nothing', async () => {
+      const bad = { bible: { ...bible, present: [{ subjectId: 'zzz', name: 'X' }] } };
+      const { r, ids } = await rig([{ kind: 'ok', output: bad } as never, { kind: 'ok', output: bad } as never]);
+      expect(code(await r.call('scene.writeBible', { sceneId: ids[1] }))).not.toBe('ok');
+      expect(rows(r, 'SELECT bible_json AS b FROM scene WHERE id = ?', ids[1])[0]!['b']).toBeNull();
+    });
+
+    it('a backend failure stores nothing', async () => {
+      const { r, ids } = await rig([]);
+      expect(code(await r.call('scene.writeBible', { sceneId: ids[1] }))).not.toBe('ok');
+      expect(rows(r, 'SELECT bible_json AS b FROM scene WHERE id = ?', ids[1])[0]!['b']).toBeNull();
+      expect(rows(r, "SELECT id FROM stage_record WHERE stage = 'bible'")).toEqual([]);
     });
   });
 });

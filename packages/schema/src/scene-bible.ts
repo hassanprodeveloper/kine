@@ -18,3 +18,18 @@ export const SceneBibleSchema = z.strictObject({
   carriesOver: z.array(Field).max(10),
 });
 export type SceneBible = z.output<typeof SceneBibleSchema>;
+
+/** `scene.bible` step input (V6-T11, Q-V6-3): this scene only, its linked subjects, and the previous scene's bible. */
+export const SceneBibleInputSchema = z.strictObject({
+  nodeId: z.string(),
+  sceneId: z.string(),
+  slugline: z.string().nullable(),
+  summary: z.string().nullable(),
+  text: z.string().nullable(),
+  subjects: z.array(z.strictObject({ subjectId: z.string(), name: z.string(), kind: z.enum(["character", "prop", "location"]), description: z.string() })),
+  previousBible: SceneBibleSchema.nullable(),
+});
+export type SceneBibleInput = z.output<typeof SceneBibleInputSchema>;
+
+export const SceneBibleOutputSchema = z.strictObject({ bible: SceneBibleSchema });
+export type SceneBibleOutput = z.output<typeof SceneBibleOutputSchema>;
