@@ -1,0 +1,67 @@
+// A companion sheet version opens Compare without "Use this version" (DL-98 (3)/(4), PL-71). No DOM library is installed, so the
+// dialog state is forced through a wrapped `useState` (call 1 = dialog, call 2 = picked) and the section renders to static markup.
+import * as React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { kineStore } from '../store';
+
+const force = vi.hoisted(() => ({ calls: 0, picked: null as unknown }));
+vi.mock('react', async (orig) => {
+  const actual = await orig<typeof import('react')>();
+  return {
+    ...actual,
+    useState: ((init: unknown) => {
+      const n = force.calls++ % 1000;
+      if (n === 0) return actual.useState('compare');
+      if (n === 1) return actual.useState(force.picked);
+      return actual.useState(init);
+    }) as typeof actual.useState,
+  };
+});
+// Dialog portals into document.body, which a server render has not got: render it in place.
+vi.mock('react-dom', async (orig) => ({ ...(await orig<typeof import('react-dom')>()), createPortal: (n: unknown) => n }));
+vi.mock('../kine', () => ({ getKine: () => ({ command: () => Promise.resolve({}), query: () => Promise.resolve({}) }) }));
+
+import { VariantSection } from './VariantSection';
+
+const seed = (patch: Partial<ReturnType<typeof kineStore.getState>>): void => {
+  kineStore.setState(patch);
+  Object.assign(kineStore.getInitialState(), patch);
+};
+
+const entities = {
+  looks: { k1: { subject_id: 'c1', name: 'Jacket', locked_sheet_asset_id: 'a1' } },
+  cards: { sc: { kind: 'sheet', look_id: 'k1', current_take_id: 't1' }, cc: { kind: 'sheet_companion', look_id: 'k1' } },
+  takes: {
+    t1: { card_id: 'sc', status: 'ready', output_asset_id: 'a1', number: 1 },
+    t2: { card_id: 'sc', status: 'ready', output_asset_id: 'a2', number: 2 },
+    t3: { card_id: 'cc', status: 'ready', output_asset_id: 'a3', number: 1 },
+  },
+  identities: {},
+};
+
+const render = (picked: { id: string; number: number; assetId: string; model: string }): string => {
+  force.calls = 0;
+  force.picked = picked;
+  return renderToStaticMarkup(<VariantSection projectId="p1" subjectId="c1" lookId="k1" kind="character" subjectName="Ali" lockedNames={[]} />);
+};
+
+describe('VariantSection compare (PL-71)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('document', { body: {} });
+    seed({ entities: { ...kineStore.getState().entities, ...entities } });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('a main-sheet version opens Compare with "Use this version"', () => {
+    const html = render({ id: 't2', number: 2, assetId: 'a2', model: '' });
+    expect(html).toContain('Compare v02');
+    expect(html).toContain('Use this version');
+  });
+
+  it('a companion version opens Compare without "Use this version"', () => {
+    const html = render({ id: 't3', number: 1, assetId: 'a3', model: '' });
+    expect(html).toContain('Compare v01');
+    expect(html).not.toContain('Use this version');
+  });
+});

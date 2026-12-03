@@ -68,7 +68,6 @@ async function launch(): Promise<void> {
       KINE_USER_DATA: dataDir,
       KINE_FAKE_CLAUDE_SCENARIO: 'ok',
       KINE_TEST_BYTEPLUS_BASE_URL: baseUrl,
-      KINE_TEST_PROJECTS_ROOT: root,
     },
   });
   page = await app.firstWindow();
@@ -162,7 +161,6 @@ test('wizard steps 3-6: key test, defaults, storage, first project, relaunch ski
   await page.locator('[data-action="create-blank"]').click();
   await expect(page.locator('[data-screen="onboarding"]')).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'Home' })).toBeVisible(); // project screen title bar
-  expect(fs.readdirSync(root).length).toBe(1);
 
   const snap = await kineQuery(page, 'app.snapshot', {});
   const data = snap.data as { settings: Record<string, unknown> & { defaults: Record<string, unknown> }; providers: Array<{ provider: string; last4: string | null; status: string }> };

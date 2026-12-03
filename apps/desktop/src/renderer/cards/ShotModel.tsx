@@ -66,6 +66,11 @@ export function shotModelView(
   return { label: known.find((m) => m.id === modelId)?.name ?? modelId, items, unusable: true };
 }
 
+/** DL-93 (3): "Open Providers" only when no video model is usable; otherwise only "Choose model". */
+export function warningActions(usableModelCount: number): { chooseModel: boolean; openProviders: boolean } {
+  return usableModelCount === 0 ? { chooseModel: false, openProviders: true } : { chooseModel: true, openProviders: false };
+}
+
 export interface ShotModelRowProps {
   shotKey: string;
   projectId: string;
@@ -111,6 +116,7 @@ export function ShotModelRow({ shotKey, projectId, modelId, unavailable, disable
       .catch((err: unknown) => setPickError(err instanceof Error ? err.message : String(err)));
   };
   const warn = view.unusable || unavailable !== null;
+  const actions = warningActions(models.length);
   const text = unavailable ?? (view.unusable ? `${view.label} is not available. Choose another model.` : null);
   return (
     <>
@@ -121,12 +127,16 @@ export function ShotModelRow({ shotKey, projectId, modelId, unavailable, disable
         <div className="nodrag" data-testid="model-warning" role="alert">
           <span className="caption k-vcard__warn">{text}</span>
           <div className={styles['actions']}>
-            <Button className="k-btn--sm" variant="secondary" onClick={() => setOpen(true)}>
-              Choose model
-            </Button>
-            <Button className="k-btn--sm" variant="ghost" onClick={() => openDestination('providers')}>
-              Open Providers
-            </Button>
+            {actions.chooseModel ? (
+              <Button className="k-btn--sm" variant="secondary" onClick={() => setOpen(true)}>
+                Choose model
+              </Button>
+            ) : null}
+            {actions.openProviders ? (
+              <Button className="k-btn--sm" variant="ghost" onClick={() => openDestination('providers')}>
+                Open Providers
+              </Button>
+            ) : null}
           </div>
         </div>
       ) : null}

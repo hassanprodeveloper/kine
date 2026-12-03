@@ -108,7 +108,7 @@ the file holds one `overmask <x> <y> <w> <h>` per over-pane box (reference and l
 masks them in both crops of a partial region. `regions.sh -l <file that does not exist>` exits 2 and names the path.
 
 **Parts and live-only masks (PLAN.final §3 rule 8, Build amendment 5, S2-T10f).** Some reference content cannot be matched
-by a live seed without inventing design or data (the "58 more scenes" row and the "64 scenes · 1 of 64 all approved" footer,
+by a live seed without inventing design or data (the "58 more scenes" row and the "64 scenes · 1 of 64 shots approved" footer,
 U31; the scene name, U29; "Edit with Claude" until S4-T06), and a whole-region diff would then hide every other difference.
 So those regions are cut into measured **parts**, each gated or excepted by name.
 

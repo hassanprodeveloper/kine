@@ -25,6 +25,7 @@ import {
   type CardView,
   type VideoCardCtx,
 } from './GenerationCard';
+import { warningActions } from './ShotModel';
 
 const sent = vi.hoisted(() => ({ commands: [] as Array<{ type: string; payload: unknown }> }));
 vi.mock('../kine', () => ({
@@ -499,5 +500,14 @@ describe('chained card waits (W23, C11)', () => {
     expect(waiting.showGenerate).toBe(true);
     const after = videoCardProps(view({ state: '', takeCount: 0, waitingOn: '' }), ctx)!;
     expect(after.state).toBe('empty');
+  });
+});
+
+describe('model warning actions (DL-93 (3), PL-54)', () => {
+  it('modelUnavailable with usable models: only Choose model', () => {
+    expect(warningActions(2)).toEqual({ chooseModel: true, openProviders: false });
+  });
+  it('no video model usable: only Open Providers', () => {
+    expect(warningActions(0)).toEqual({ chooseModel: false, openProviders: true });
   });
 });

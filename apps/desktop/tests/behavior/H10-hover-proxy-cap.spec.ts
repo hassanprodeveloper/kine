@@ -67,7 +67,7 @@ test('H10 hovering five ready cards plays at most four muted proxies; leaving st
   }, projectId);
   const row = page.getByTestId('scene-row').first();
   await expect(row).toBeVisible({ timeout: 30_000 });
-  await row.getByRole('button', { name: 'Create videos' }).click();
+  await row.getByRole('button', { name: 'Generate videos' }).click();
   await expect(page.getByTestId('shots-node')).toHaveCount(1);
   const sceneId = await page.evaluate(() => {
     type Store = { getState(): { entities: Record<string, Record<string, unknown>> } };
