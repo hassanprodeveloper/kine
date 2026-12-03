@@ -25,12 +25,14 @@ describe('blocked-reason tooltips (ST-10)', () => {
     expect(out).toContain('Check the scenes first.');
     expect(out).toMatch(/aria-describedby="scene-generate-locked [^"]+"/);
     expect(out).toContain('id="scene-generate-locked"');
-    expect(out).toMatch(/<span[^>]*style="flex:1 1 calc\(var\(--space-3\) \* 2 \+ 2px\)"/);
+    expect(out).toMatch(/<span[^>]*style="flex:1"/);
+    expect(out).toContain('display:inline-flex;flex:1');
   });
 
   it('an enabled Generate videos button shows the quote', () => {
     const out = renderToStaticMarkup(<ScenePanel {...base} approved generateQuote="price unknown" />);
     expect(out).toContain('price unknown');
     expect(out).toContain('role="tooltip"');
+    expect(out).toMatch(/<span[^>]*style="flex:1"/);
   });
 });

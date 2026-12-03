@@ -273,7 +273,7 @@ export function ScenePanel(p: ScenePanelProps) {
                     Generate videos
                   </button>
                 );
-                return p.generateQuote === undefined ? btn : <Tooltip text={p.generateQuote} style={{ flex: '1 1 calc(var(--space-3) * 2 + 2px)' }}>{btn}</Tooltip>;
+                return p.generateQuote === undefined ? btn : <Tooltip text={p.generateQuote} style={{ flex: 1 }}>{btn}</Tooltip>;
               })()}
             </div>
             <div className="k-node__sub" style={{ textAlign: 'center', whiteSpace: 'normal' }}>
@@ -288,11 +288,13 @@ export function ScenePanel(p: ScenePanelProps) {
         ) : (
           <>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button type="button" className="k-btn k-btn--primary" style={{ flex: 1 }} onClick={p.onApprove}>
-                <Icon name="check" size={15} />
-                Approve scene
-              </button>
-              <Tooltip text={p.generateBlockedReason ?? 'Approve this scene first.'} style={{ flex: '1 1 calc(var(--space-3) * 2 + 2px)' }}>
+              <span style={{ display: 'inline-flex', flex: 1 }}>
+                <button type="button" className="k-btn k-btn--primary" style={{ flex: 1 }} onClick={p.onApprove}>
+                  <Icon name="check" size={15} />
+                  Approve scene
+                </button>
+              </span>
+              <Tooltip text={p.generateBlockedReason ?? 'Approve this scene first.'} style={{ flex: 1 }}>
                 <button type="button" className="k-btn k-btn--secondary" style={{ flex: 1 }} disabled aria-describedby="scene-generate-locked">
                   <Icon name="film" size={15} />
                   Generate videos
