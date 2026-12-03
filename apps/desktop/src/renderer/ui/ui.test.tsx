@@ -51,3 +51,19 @@ describe('Tooltip placement (DL-87)', () => {
     expect(dflt).not.toMatch(/class="k-tooltip [^"]*top/);
   });
 });
+
+describe('Tooltip wrapper style and describedby', () => {
+  it('without style or child aria-describedby the markup is unchanged', () => {
+    const out = html(<Tooltip text="T"><button type="button">x</button></Tooltip>);
+    expect(out).not.toContain('style="');
+    expect(out).toMatch(/<button type="button" aria-describedby="[^"]+">x<\/button>/);
+  });
+  it('appends its id to an existing aria-describedby', () => {
+    const out = html(<Tooltip text="T"><button type="button" aria-describedby="x">y</button></Tooltip>);
+    expect(out).toMatch(/aria-describedby="x [^" ]+"/);
+  });
+  it('puts style on the wrapper span', () => {
+    const out = html(<Tooltip text="T" style={{ flex: 1 }}><button type="button">x</button></Tooltip>);
+    expect(out).toMatch(/<span[^>]*style="flex:1"/);
+  });
+});

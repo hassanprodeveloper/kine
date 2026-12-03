@@ -1,4 +1,4 @@
-import { cloneElement, useId, useRef, useState, type ReactElement } from 'react';
+import { cloneElement, useId, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import { useDismiss } from './useDismiss';
 import styles from './Tooltip.module.css';
 
@@ -9,6 +9,8 @@ export interface TooltipProps {
   /** A single focusable element; it receives `aria-describedby`. */
   /** Where it opens; `top` opens above the control (DL-87). Default `bottom`. */
   placement?: 'bottom' | 'top';
+  /** Inline style for the wrapper span, e.g. `flex: 1` when it sits in a flex row. */
+  style?: CSSProperties;
   children: ReactElement<{ 'aria-describedby'?: string }>;
 }
 
@@ -16,7 +18,7 @@ export interface TooltipProps {
  * Shown on hover and keyboard focus of the wrapped control. `k-tooltip` draws it; the module only places it and shows
  * or hides it, unchanged from before the migration (the show delay is unspecified, behavior-and-motion.md §6).
  */
-export function Tooltip({ text, keys, placement = 'bottom', children }: TooltipProps) {
+export function Tooltip({ text, keys, placement = 'bottom', style, children }: TooltipProps) {
   const id = useId();
   const wrap = useRef<HTMLSpanElement>(null);
   const [near, setNear] = useState(false); // pointer or focus is on the control, so the tip may be showing
@@ -28,8 +30,8 @@ export function Tooltip({ text, keys, placement = 'bottom', children }: TooltipP
   };
   const leave = (): void => setNear(false);
   return (
-    <span ref={wrap} className={styles['wrap']} onMouseEnter={enter} onMouseLeave={leave} onFocus={enter} onBlur={leave}>
-      {cloneElement(children, { 'aria-describedby': id })}
+    <span ref={wrap} className={styles['wrap']} onMouseEnter={enter} onMouseLeave={leave} onFocus={enter} onBlur={leave} style={style}>
+      {cloneElement(children, { 'aria-describedby': children.props['aria-describedby'] === undefined ? id : `${children.props['aria-describedby']} ${id}` })}
       <span role="tooltip" id={id} className={`k-tooltip ${styles['tip']}${placement === 'top' ? ` ${styles['top']}` : ''}`} style={dismissed ? { visibility: 'hidden' } : undefined}>
         {text}
         {keys?.map((k) => (

@@ -273,7 +273,7 @@ export function ScenePanel(p: ScenePanelProps) {
                     Generate videos
                   </button>
                 );
-                return p.generateQuote === undefined ? btn : <Tooltip text={p.generateQuote}>{btn}</Tooltip>;
+                return p.generateQuote === undefined ? btn : <Tooltip text={p.generateQuote} style={{ flex: '1 1 calc(var(--space-3) * 2 + 2px)' }}>{btn}</Tooltip>;
               })()}
             </div>
             <div className="k-node__sub" style={{ textAlign: 'center', whiteSpace: 'normal' }}>
@@ -292,14 +292,14 @@ export function ScenePanel(p: ScenePanelProps) {
                 <Icon name="check" size={15} />
                 Approve scene
               </button>
-              <Tooltip text={p.generateBlockedReason ?? 'Approve this scene first.'}>
-                <button type="button" className="k-btn k-btn--secondary" style={{ flex: 1 }} disabled>
+              <Tooltip text={p.generateBlockedReason ?? 'Approve this scene first.'} style={{ flex: '1 1 calc(var(--space-3) * 2 + 2px)' }}>
+                <button type="button" className="k-btn k-btn--secondary" style={{ flex: 1 }} disabled aria-describedby="scene-generate-locked">
                   <Icon name="film" size={15} />
                   Generate videos
                 </button>
               </Tooltip>
             </div>
-            <div className="k-node__sub" style={{ whiteSpace: 'normal' }}>
+            <div id="scene-generate-locked" className="k-node__sub" style={{ whiteSpace: 'normal' }}>
               Generate videos unlocks after you approve this scene.
             </div>
           </>

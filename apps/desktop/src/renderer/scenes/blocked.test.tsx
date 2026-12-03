@@ -23,6 +23,9 @@ describe('blocked-reason tooltips (ST-10)', () => {
     expect(out).toContain('disabled');
     expect(out).toContain('role="tooltip"');
     expect(out).toContain('Check the scenes first.');
+    expect(out).toMatch(/aria-describedby="scene-generate-locked [^"]+"/);
+    expect(out).toContain('id="scene-generate-locked"');
+    expect(out).toMatch(/<span[^>]*style="flex:1 1 calc\(var\(--space-3\) \* 2 \+ 2px\)"/);
   });
 
   it('an enabled Generate videos button shows the quote', () => {
