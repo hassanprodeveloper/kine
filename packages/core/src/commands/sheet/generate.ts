@@ -47,6 +47,8 @@ export interface SheetTakeInput {
   references?: SheetReference[] | undefined;
   /** DL-98 (3) extend: the take goes on the look's companion card (created when missing) and `sheet_extend_vNN` files. */
   companion?: boolean | undefined;
+  /** V2-T07: skip intent dedupe. */
+  force?: boolean | undefined;
 }
 
 /** Node-first creation of one sheet take inside the caller's transaction (shared by `sheet.generate` and `sheet.revise`). */
@@ -55,7 +57,7 @@ export function createSheetTake(
   project: OpenProject,
   tx: ProjectTx,
   payload: SheetTakeInput,
-): { cardId: string; takeIds: string[] } {
+): { cardId: string; takeIds: string[]; deduped?: true } {
   const emitCtx = { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id };
   const { lookId } = payload;
   const look = loadLook(tx.sqlite, lookId, ctx.now);
@@ -93,13 +95,15 @@ export function createSheetTake(
     /sheet_v(\d+)/,
     companion ? 'sheet_extend_v$1' : 'sheet_v$1',
   );
-  const { takeIds } = createTakes(tx, project, emitCtx, {
+  const { takeIds, deduped } = createTakes(tx, project, emitCtx, {
     card,
     n: 1,
     kind: 'standard',
     modelId: manifest.id,
     provider: manifest.provider,
     now: ctx.now,
+    force: payload.force,
+    ...(payload.parentTakeId === undefined ? { intent: { subject: card.id, prompt, inputs: { settings, references: payload.references ?? [], companion } } } : {}),
     ...(payload.parentTakeId !== undefined ? { parentTakeId: payload.parentTakeId } : {}),
     requestFor: () => ({
       prompt,
@@ -111,7 +115,7 @@ export function createSheetTake(
       ...(payload.references !== undefined && payload.references.length > 0 ? { references: payload.references } : {}),
     }),
   });
-  return { cardId: card.id, takeIds };
+  return { cardId: card.id, takeIds, ...(deduped === true ? { deduped } : {}) };
 }
 
 export const command = defineCommand({

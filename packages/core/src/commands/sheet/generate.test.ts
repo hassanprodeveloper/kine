@@ -120,6 +120,7 @@ describe('sheet.generate', () => {
       settings: { size: '2560x1440', output_format: 'png', watermark: false, response_format: 'url', background: 'opaque' },
       relPath: 'sheets/characters/ali/variant-1/sheet_v01.png',
       assetRole: 'sheet',
+      intentKey: expect.any(String),
     });
     expect(req.prompt).toContain('role courier');
     expect(req.prompt.endsWith('Style: lens 35mm.')).toBe(true);

@@ -6,8 +6,10 @@ import { defineCommandSchemas } from "./map";
 export const CardGeneratePayloadSchema = z.strictObject({
   cardId: UlidSchema,
   variants: z.number().int().min(1).optional(),
+  /** V2-T07: spend again even when a live take of the same intent exists. */
+  force: z.boolean().optional(),
 });
-export const CardGenerateResultSchema = z.strictObject({ takeIds: z.array(UlidSchema) });
+export const CardGenerateResultSchema = z.strictObject({ takeIds: z.array(UlidSchema), deduped: z.literal(true).optional() });
 
 declare module "./map" {
   interface CommandMap {

@@ -40,8 +40,8 @@ export function generateCard(
   tx: ProjectTx,
   project: OpenProject,
   ctx: HandlerCtx,
-  payload: { cardId: string; variants?: number },
-): { takeIds: string[] } {
+  payload: { cardId: string; variants?: number; force?: boolean | undefined },
+): { takeIds: string[]; deduped?: true } {
   const bad = (msg: string) => kineError('invalid_request', msg, { at: ctx.now });
   const { engine } = ctx;
   const n = payload.variants ?? 1;
@@ -84,6 +84,8 @@ export function generateCard(
     modelId: manifest.id,
     provider: manifest.provider,
     now: ctx.now,
+    force: payload.force,
+    intent: { subject: card.id, prompt: shot.prompt_override, inputs: { n, settings, durationSec: shot.duration_sec } },
     requestFor: (number) => {
       const relPath = takeRelPath({ sceneFolder: shot.scene_folder, shotFolder: shot.folder_name, number, kind, resolution, modelId: manifest.id });
       return { prompt: shot.prompt_override, modelId: manifest.id, provider: manifest.provider, durationSec: shot.duration_sec, settings, relPath };

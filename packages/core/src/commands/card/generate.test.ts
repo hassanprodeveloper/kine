@@ -148,7 +148,7 @@ describe('card.generate', () => {
     const r = await boot();
     const { cardId } = r.seed();
     await r.ok('card.generate', { cardId });
-    const { takeIds } = await r.ok<{ takeIds: string[] }>('card.generate', { cardId });
+    const { takeIds } = await r.ok<{ takeIds: string[] }>('card.generate', { cardId, force: true });
     const t2 = rows(r, 'SELECT * FROM take WHERE id = ?', takeIds[0])[0]!;
     expect(t2.number).toBe(2);
     expect(JSON.parse(t2.request_json as string).relPath).toBe('scenes/S012_rooftop/SH03/takes/T02_draft_480p_seedance-2-5.mp4');
@@ -228,5 +228,34 @@ describe('card.generate', () => {
     r.open.tx((tx) => void tx.sqlite.prepare("UPDATE project SET settings_json = json_set(settings_json, '$.defaultVideoModel', 'seedance-2.5')").run());
     await r.ok('card.generate', { cardId });
     expect(rows(r, 'SELECT model_id FROM take')[0]).toMatchObject({ model_id: 'seedance-2.5' });
+  });
+});
+
+describe('card.generate intent dedupe (ST-07)', () => {
+  it('returns the existing take for an identical call; a prompt edit or force creates a new one', async () => {
+    const r = await boot();
+    const { cardId, shotId } = r.seed();
+    const a = await r.ok<{ takeIds: string[]; deduped?: true }>('card.generate', { cardId });
+    expect(a.deduped).toBeUndefined();
+    const b = await r.ok<{ takeIds: string[]; deduped?: true }>('card.generate', { cardId });
+    expect(b).toEqual({ takeIds: a.takeIds, deduped: true });
+    expect(rows(r, 'SELECT * FROM take')).toHaveLength(1);
+    r.open.tx((tx) => void tx.sqlite.prepare("UPDATE shot SET prompt_override = 'A fox sleeps' WHERE id = ?").run(shotId));
+    const c = await r.ok<{ takeIds: string[]; deduped?: true }>('card.generate', { cardId });
+    expect(c.deduped).toBeUndefined();
+    expect(c.takeIds).not.toEqual(a.takeIds);
+    const d = await r.ok<{ takeIds: string[]; deduped?: true }>('card.generate', { cardId, force: true });
+    expect(d.deduped).toBeUndefined();
+    expect(rows(r, 'SELECT * FROM take')).toHaveLength(3);
+  });
+
+  it('does not dedupe against a failed take', async () => {
+    const r = await boot();
+    const { cardId } = r.seed();
+    await r.ok('card.generate', { cardId });
+    r.open.tx((tx) => void tx.sqlite.prepare("UPDATE take SET status = 'failed'").run());
+    const b = await r.ok<{ deduped?: true }>('card.generate', { cardId });
+    expect(b.deduped).toBeUndefined();
+    expect(rows(r, 'SELECT * FROM take')).toHaveLength(2);
   });
 });
