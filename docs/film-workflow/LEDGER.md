@@ -12,7 +12,8 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V1 Fake engine and demo mode | **paused** (owner, 2026-12-03) | `verification/V1.md` |
 | V2 Operations contract, stage ledger, reopen | todo | `verification/V2.md` |
 | V3 Preferences and style lock | todo (cards cut 2026-12-03, 12 cards; T10 added, row T07 split into T07/T11/T12) | `verification/V3.md` |
-| V4–V12, V15–V16 | todo (rows only; `plan-run.sh --cut V<n>` at slice start) | |
+| V4–V12, V15 | todo (rows only; `plan-run.sh --cut V<n>` at slice start) | |
+| V16 Export and import | todo (cards cut 2026-12-04, 10 cards; rows T01, T04, T05 split into T01/T07/T08, T04/T09, T05/T10) | `verification/V16.md` |
 | V14 Carried-forward production features | todo (cards cut 2026-12-03, 17 cards; row T13 split into T13–T17) | `verification/V14.md` |
 | V13 Carried-forward foundations | todo (cards cut 2026-12-03, 15 cards) | `verification/V13.md` |
 | V6 Scene bible and director plan | todo (cards cut 2026-12-03, 10 cards; T09 spec first, T11 split from T01, T10 split from T05, T07 deferred to V1 backfill) | `verification/V6.md` |
@@ -117,6 +118,16 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V6-T05 | todo | | | | |
 | V6-T10 | todo | | | | |
 | V6-T08 | todo | | | | |
+| V16-T01 | todo | | | | |
+| V16-T02 | todo | | | | |
+| V16-T07 | todo | | | | |
+| V16-T08 | todo | | | | |
+| V16-T04 | todo | | | | |
+| V16-T09 | todo | | | | |
+| V16-T03 | todo | | | | |
+| V16-T05 | todo | | | | |
+| V16-T10 | todo | | | | |
+| V16-T06 | todo | | | | |
 
 ## Token use per slice (owner fills from `out/run/usage.tsv` at slice close)
 
