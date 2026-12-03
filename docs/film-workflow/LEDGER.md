@@ -77,7 +77,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V14-T09 | todo | | | | |
 | V14-T10 | todo | | | | |
 | V14-T11 | todo | | | | |
-| V14-T12 | todo | | | | |
+| V14-T12 | done | kine-builder | kine-reviewer | afc5c372 | 2 |
 | V14-T13 | todo | | | | |
 | V14-T14 | todo | | | | |
 | V14-T15 | todo | | | | |
