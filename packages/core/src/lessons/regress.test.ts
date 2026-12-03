@@ -56,4 +56,11 @@ describe('recordRegressions', () => {
     recordRegressions(db, 'T1', ['composition'], 10);
     expect(state('L2')).toEqual({ status: 'retired', n: 0 });
   });
+
+  it('reports every change, a retirement with status retired', () => {
+    const seen: [string, unknown][] = [];
+    recordRegressions(db, 'T1', ['composition'], 10, (id, p) => seen.push([id, p]));
+    recordRegressions(db, 'T1', ['composition'], 11, (id, p) => seen.push([id, p]));
+    expect(seen).toEqual([['L1', { regress_count: 1, updated_at: 10 }], ['L1', { status: 'retired', regress_count: 2, updated_at: 11 }]]);
+  });
 });

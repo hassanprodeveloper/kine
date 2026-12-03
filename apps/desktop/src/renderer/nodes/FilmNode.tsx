@@ -49,6 +49,23 @@ interface FilmData {
 type Entity = Record<string, unknown>;
 
 /** The Film data, as one JSON string (stable while no selected take changes). */
+/** Lesson rows of the store as one string, so the node re-renders only when a lesson changes. */
+export function lessonsKeyOf(s: Pick<KineState, 'entities'>): string {
+  return JSON.stringify(Object.entries(s.entities['lessons'] ?? {}).map(([id, r]) => ({ ...(r as object), id })));
+}
+
+/** The lessons panel items (newest first) from {@link lessonsKeyOf}. */
+export function lessonItems(key: string): LessonItem[] {
+  const rows = JSON.parse(key) as Record<string, unknown>[];
+  return rows
+    .map((r) => ({
+      id: r['id'], text: r['text'], status: r['status'], category: r['category'], scopeKind: r['scope_kind'], scopeId: r['scope_id'] ?? null,
+      modelId: r['model_id'] ?? null, cardKind: r['card_kind'] ?? null, evidenceCount: r['evidence_count'], appliedCount: r['applied_count'],
+      regressCount: r['regress_count'], createdAt: r['created_at'], updatedAt: r['updated_at'], lastAppliedAt: r['last_applied_at'] ?? null,
+    }) as LessonItem)
+    .sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1));
+}
+
 export function filmKey(s: Pick<KineState, 'entities'>): string {
   const scenes = sortedScenes(s.entities['scenes']);
   const shotsOf = new Map<string, { id: string; order: string; sec: number }[]>();
@@ -145,21 +162,11 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
     await getKine().command('film.updateGuide', { markdown });
     await refetchGuide();
   };
-  // Lessons (S21-T07, DL-100): refetched on mount, after a lesson command and when a lesson.propose run changes.
-  const [lessons, setLessons] = useState<LessonItem[]>([]);
+  // Lessons (DL-100, V13-T04): read from the project stream (snapshot `lessons` + `lesson.upserted`), so the count follows every lesson write.
+  const lessonsKey = useKine((st) => lessonsKeyOf(st));
+  const lessons = useMemo(() => lessonItems(lessonsKey), [lessonsKey]);
   const [lessonsOpen, setLessonsOpen] = useState(false);
-  const proposeRuns = useKine((s) =>
-    Object.values(s.entities['llmRuns'] ?? {})
-      .filter((r) => String((r as Entity)['step']).startsWith('lesson.'))
-      .map((r) => `${String((r as Entity)['status'])}:${String((r as Entity)['finished_at'])}`)
-      .join(','),
-  );
-  const refetchLessons = (): void => {
-    void getKine()
-      .query('lessons.list', {}, `project:${projectId ?? ''}`)
-      .then((r) => setLessons(r.lessons), () => undefined);
-  };
-  useEffect(refetchLessons, [projectId, proposeRuns]);
+  const refetchLessons = (): void => undefined;
   const proposedCount = lessons.filter((l) => l.status === 'proposed').length;
   const [pending, setPending] = useState<FilmBrief | null>(null);
   const send = (next: FilmBrief, applyStyle: boolean): void => {

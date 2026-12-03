@@ -241,7 +241,7 @@ function pipelineSnapshot(name: string, sceneOverride?: { index: number; sluglin
     SHOT_KEYS.map((_, i) => ({ sceneId: sceneId(i), nodeId: shotsNode(i) })),
     sheets.map((_, i) => ({ subjectId: subjectId(i), lookId: lookId(i, 0) })),
   );
-  return { snapshot: { project: project(name), lastSeq: 0, nodes, scenes, subjects, looks, identities: [], sceneSubjects: [], ...rows.sections }, media: rows.media };
+  return { snapshot: { project: project(name), lastSeq: 0, nodes, scenes, subjects, looks, identities: [], lessons: [], sceneSubjects: [], ...rows.sections }, media: rows.media };
 }
 
 /** "12 s" -> 12, "3 takes" -> 3. */
@@ -594,7 +594,7 @@ const nodeSpecSeed = (): LiveSeed => {
   const nodes = [node(elementsNode(), 'elements', { x: 48, y: 725 }, { idem_key: 'elements:root' })];
   const rows = sheetRows(NODE_SPEC_SHEETS, subjectId, lookId, elementsNode);
   return {
-    snapshot: { project: project('The Last Ferry'), lastSeq: 0, nodes, scenes: [], identities: [], shots: [], cards: [], takes: [], attempts: [], shotsCards: {}, shotLooks: [], sceneSubjects: [], ...rows },
+    snapshot: { project: project('The Last Ferry'), lastSeq: 0, nodes, scenes: [], identities: [], lessons: [], shots: [], cards: [], takes: [], attempts: [], shotsCards: {}, shotLooks: [], sceneSubjects: [], ...rows },
     ...STATUS_BAR,
     scriptVersions,
   };

@@ -6,6 +6,7 @@ import { TakeAnalyzeIssuePayloadSchema, TakeAnalyzeIssueResultSchema, type Pin, 
 import { KineErrorException, kineError } from '../../errors';
 import { TAKE_ANALYZE_ISSUE_STEP_ID, type TakeAnalyzeIssueInput } from '../../llm/steps/take-analyze-issue';
 import { recordRegressions } from '../../lessons/regress';
+import { emitLessonUpserted } from '../lesson/transition';
 import { proposeLessons } from '../../lessons/propose-for-issues';
 import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
@@ -103,7 +104,7 @@ export const command = defineCommand({
       });
       if (ids.length === 0) ids.push(issueId);
       // DL-100 (5): a lesson this take's run was given did not stop the same category: count it, retire it at 2.
-      recordRegressions(tx.sqlite, issue.take_id, out.issues.map((it) => it.category), ctx.now);
+      recordRegressions(tx.sqlite, issue.take_id, out.issues.map((it) => it.category), ctx.now, (lessonId, patch) => emitLessonUpserted(open, ctx, lessonId, patch));
       open.events.emit([{ type: 'take.upserted' as const, entityId: issue.take_id, data: {} }], {
         ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
         clientId: ctx.client.id,

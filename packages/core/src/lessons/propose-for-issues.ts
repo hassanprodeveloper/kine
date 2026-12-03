@@ -7,6 +7,7 @@ import type { HandlerCtx } from '../commands/define';
 import { LESSON_PROPOSE_STEP_ID, type LessonProposeInput } from '../llm/steps/lesson-propose';
 import type { OpenProject } from '../project/service';
 import type { LessonProposeOutput } from '@kine/schema';
+import { emitLessonUpserted } from '../commands/lesson/transition';
 import { groupIssues, type GroupableIssue, type IssueGroup } from './promote';
 
 interface Row {
@@ -77,12 +78,17 @@ async function propose(ctx: HandlerCtx, open: OpenProject, g: IssueGroup, byId: 
           "INSERT INTO lesson (id, take_id, text, status, category, scope_kind, scope_id, model_id, card_kind, evidence_count, applied_count, regress_count, created_at, updated_at) VALUES (?,?,?,'proposed',?,?,?,?,?,?,0,0,?,?)",
         )
         .run(lessonId, last.take_id, out.lesson, g.category, g.scopeKind, g.scopeId, g.modelId, g.cardKind, g.takeIds.length, ctx.now, ctx.now);
+      emitLessonUpserted(open, ctx, lessonId, {
+        take_id: last.take_id, text: out.lesson as string, status: 'proposed', category: g.category, scope_kind: g.scopeKind, scope_id: g.scopeId,
+        model_id: g.modelId, card_kind: g.cardKind, evidence_count: g.takeIds.length, applied_count: 0, regress_count: 0, created_at: ctx.now, updated_at: ctx.now, last_applied_at: null,
+      });
     } else {
       lessonId = existing.id;
       const merged = out.lesson !== null && out.lesson !== existing.text ? out.lesson : existing.text;
       tx.sqlite
         .prepare('UPDATE lesson SET text = ?, evidence_count = ?, updated_at = ? WHERE id = ?')
         .run(merged, Math.max(existing.evidence_count, g.takeIds.length), ctx.now, lessonId);
+      emitLessonUpserted(open, ctx, lessonId, { text: merged, evidence_count: Math.max(existing.evidence_count, g.takeIds.length), updated_at: ctx.now });
     }
     const link = tx.sqlite.prepare('UPDATE issue SET lesson_id = ? WHERE id = ? AND lesson_id IS NULL');
     for (const i of g.issues) link.run(lessonId, i.id);

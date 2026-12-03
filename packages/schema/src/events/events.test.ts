@@ -9,6 +9,7 @@ const samples: Record<string, unknown> = {
   "script.approved": { id: "s1", version: 1, approved_at: 10 },
   "subject.upserted": { kind: "character", name: "Ali", slug: "ali", node_id: "n1" },
   "subject.removed": {},
+  "lesson.upserted": { status: "retired", regress_count: 2 },
   "look.upserted": { subject_id: "s1", name: "default", locked_sheet_asset_id: null },
   "look.removed": { id: "l1", subjectId: "s1" },
   "stage.updated": { projectId: "p1", stage: "shot", subjectId: "h1", status: "needs_review", previousStatus: null, reason: "invalidated" },

@@ -1,6 +1,9 @@
 // Film rows are derived from selected takes (W27): scene then shot order, and the key changes only with a selected take.
 import { describe, expect, it } from 'vitest';
-import { filmKey, filmView } from './FilmNode';
+import type { Event } from '@kine/schema';
+import { applyFrame } from '../store/apply-frame';
+import { createKineStore } from '../store';
+import { filmKey, filmView, lessonItems, lessonsKeyOf } from './FilmNode';
 
 type E = Record<string, Record<string, unknown>>;
 const base = (): E => ({
@@ -36,5 +39,24 @@ describe('Film node derivation', () => {
     (e['cards']!['c2'] as Record<string, unknown>)['selected_take_id'] = 't2';
     (e['cards']!['c3'] as Record<string, unknown>)['selected_take_id'] = 't2';
     expect(filmView(data(e), 'p').badge.label).toBe('Ready');
+  });
+});
+
+describe('Film node lessons (V13-T04)', () => {
+  const ev = (seq: number, id: string, data: unknown): Event => ({ seq, ts: 1, type: 'lesson.upserted', entityId: id, data });
+  const P = 'project:01JZZZZZZZZZZZZZZZZZZZZZZZ' as const;
+  const row = { take_id: null, text: 'Keep it red.', status: 'proposed', category: 'composition', scope_kind: 'film', scope_id: null, model_id: null, card_kind: null, evidence_count: 1, applied_count: 0, regress_count: 0, created_at: 1, updated_at: 1, last_applied_at: null };
+  const proposed = (store: ReturnType<typeof createKineStore>) => lessonItems(lessonsKeyOf(store.getState())).filter((l) => l.status === 'proposed').length;
+
+  it('the proposed count follows lesson.upserted frames without a remount', () => {
+    const store = createKineStore();
+    expect(proposed(store)).toBe(0);
+    applyFrame(store, { stream: P, fromSeq: 1, toSeq: 1, events: [ev(1, 'L1', row)] });
+    expect(proposed(store)).toBe(1);
+    applyFrame(store, { stream: P, fromSeq: 2, toSeq: 2, events: [ev(2, 'L1', { status: 'approved', updated_at: 2 })] });
+    expect(proposed(store)).toBe(0);
+    expect(lessonItems(lessonsKeyOf(store.getState()))[0]).toMatchObject({ id: 'L1', status: 'approved', scopeKind: 'film', evidenceCount: 1 });
+    applyFrame(store, { stream: P, fromSeq: 3, toSeq: 3, events: [ev(3, 'L1', { status: 'retired' })] });
+    expect(lessonItems(lessonsKeyOf(store.getState()))[0]!.status).toBe('retired');
   });
 });

@@ -8,7 +8,7 @@ export const REGRESS_RETIRE_AT = 2;
 interface LessonRow { id: string; category: string | null; status: string; regress_count: number }
 
 /** Counts one regression per applied approved lesson whose category is among `categories`; returns the ids retired by it. */
-export function recordRegressions(sqlite: OpenProject['db']['sqlite'], takeId: string, categories: readonly string[], now: number): string[] {
+export function recordRegressions(sqlite: OpenProject['db']['sqlite'], takeId: string, categories: readonly string[], now: number, onChange?: (lessonId: string, patch: { status?: 'retired'; regress_count: number; updated_at: number }) => void): string[] {
   const cats = new Set(categories);
   if (cats.size === 0) return [];
   const take = sqlite.prepare('SELECT request_json FROM take WHERE id = ?').get(takeId) as { request_json: string } | undefined;
@@ -34,8 +34,10 @@ export function recordRegressions(sqlite: OpenProject['db']['sqlite'], takeId: s
     if (n >= REGRESS_RETIRE_AT) {
       sqlite.prepare("UPDATE lesson SET regress_count = ?, status = 'retired', updated_at = ? WHERE id = ?").run(n, now, l.id);
       retired.push(l.id);
+      onChange?.(l.id, { status: 'retired', regress_count: n, updated_at: now });
     } else {
       sqlite.prepare('UPDATE lesson SET regress_count = ?, updated_at = ? WHERE id = ?').run(n, now, l.id);
+      onChange?.(l.id, { regress_count: n, updated_at: now });
     }
   }
   return retired;

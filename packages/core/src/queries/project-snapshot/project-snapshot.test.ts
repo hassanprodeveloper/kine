@@ -13,6 +13,7 @@ import { buildContributors, query as projectSnapshot } from '../project-snapshot
 import { contributor as attempts } from './attempts';
 import { contributor as cards } from './cards';
 import { contributor as identities } from './identities';
+import { contributor as lessons } from './lessons';
 import { contributor as looks } from './looks';
 import { contributor as sceneSubjects } from './scene-subjects';
 import { contributor as nodes } from './nodes';
@@ -187,5 +188,12 @@ describe('shot rows in the project snapshot (S2-T04d, W22)', () => {
     expect(snap['takes']!.map((r) => r.id)).toEqual(['st', 'tg', 't1', 't2', 'tx']);
     expect(snap['attempts']!.map((r) => r.id)).toEqual(['sa', 'ag', 'a1', 'ax']);
     expect(JSON.stringify(snap['takes'])).not.toContain('secret');
+  });
+
+  it('lessons lists every lesson of the film, any status, validated by the section schema', () => {
+    expect(lessons.read(db)).toEqual([]);
+    sqlite.exec(`INSERT INTO lesson (id,text,status,category,scope_kind,created_at,updated_at) VALUES ('L1','Keep it red.','approved','composition','film',2,2), ('L2','Keep it blue.','retired','composition','film',1,3)`);
+    const rows = snapshotSectionSchemas['lessons']!.parse(lessons.read(db)) as { id: string; status: string }[];
+    expect(rows.map((r) => [r.id, r.status])).toEqual([['L2', 'retired'], ['L1', 'approved']]);
   });
 });
