@@ -192,7 +192,12 @@ close() { # S<n>
   field "$dir/verify.json" result
   git -C "$wt" add $PD/verification/"$s".md && git -C "$wt" commit -q -m "docs($scope): record $s slice verification"
   passed "$wt/$PD/verification/$s.md" || die "$s: verification FAIL; worktree kept at $wt (fix rows with new cards, then close again)"
-  git -C "$root" merge -q --ff-only "close/$s" && git -C "$root" worktree remove --force "$wt" && git -C "$root" branch -q -D "close/$s"
+  until mkdir "$run/merge.lock" 2>/dev/null; do sleep 5; done
+  trap 'rmdir "$run/merge.lock" 2>/dev/null' EXIT
+  if ! git -C "$wt" merge-base --is-ancestor "$BR" HEAD; then git -C "$wt" rebase -q "$BR" || die "$s: rebase conflict in $wt"; fi
+  git -C "$root" merge -q --ff-only "close/$s" || die "$s: ff-merge refused"
+  rmdir "$run/merge.lock" 2>/dev/null
+  git -C "$root" worktree remove --force "$wt" && git -C "$root" branch -q -D "close/$s"
   say "$s: PASS. Owner: sign off the live screenshots listed in $PD/verification/$s.md, then log the slice."
 }
 
