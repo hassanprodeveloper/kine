@@ -71,6 +71,12 @@ describe('InspectorLive', () => {
     expect(html).toContain('aria-label="Audio"'); // every user-facing param, not only resolution and ratio (V13-T08)
     expect(html.match(/class="k-sel"/g)).toHaveLength(2);
   });
+  it('mounts the Cuts section after Generation (renders nothing until shot.cuts loads)', () => {
+    const d = selectInspectorCard(state(entities), 'c1')!;
+    const html = renderToStaticMarkup(<InspectorCardView data={d} detail={detail} busy={false} error={null} onApprove={() => undefined} onFinalize={() => undefined} />);
+    expect(html).toContain('Generation');
+    expect(html).not.toContain('Total');
+  });
   it('shows a refusal in the alert section', () => {
     const d = selectInspectorCard(state(entities), 'c1')!;
     const html = renderToStaticMarkup(<InspectorCardView data={d} detail={detail} busy={false} error="not a usable model" onApprove={() => undefined} onFinalize={() => undefined} />);

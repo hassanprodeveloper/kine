@@ -11,6 +11,7 @@ import { sortedScenes } from '../nodes/ScenesNode';
 import { resolveDefaultModel, useDefaultVideoModels, usableVideoModels, type VideoModelOption } from '../cards/ShotModel';
 import type { BadgeSpec } from './design/Badge';
 import { GenerationForm } from './GenerationForm';
+import { ShotCutsLive } from './ShotCutsLive';
 import { Inspector, InspectorProp, InspectorPrompt, InspectorSection, InspectorTakes, type TakeThumb } from './design/Inspector';
 
 type Entity = Record<string, unknown>;
@@ -197,6 +198,7 @@ export function InspectorCardView({ data, catalog = null, defaults, onModel, onS
         <InspectorProp label="Duration">{duration === null ? '' : `${duration} s`}</InspectorProp>
         <InspectorProp label="Seed">{seed === undefined ? '' : <span className="k-code">{String(seed)}</span>}</InspectorProp>
       </InspectorSection>
+      <ShotCutsLive shotId={data.shotId} />
       {error !== null && (
         <div role="alert" className="k-section">
           {error}
