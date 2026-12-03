@@ -200,10 +200,13 @@ cut() { # <slice>: cut the slice's rows into cards on the plan branch (no worktr
   local s=$1 dir="$run/cut-$1"; mkdir -p "$dir"
   [ -f "$root/$PD/tasks/$s.md" ] || die "no slice notes $PD/tasks/$s.md"
   [ "$(git -C "$root" symbolic-ref --short HEAD)" = "$BR" ] || die "main checkout is not on $BR"
+  until mkdir "$run/merge.lock" 2>/dev/null; do sleep 5; done   # the planner writes the main checkout
+  trap 'rmdir "$run/merge.lock" 2>/dev/null' EXIT
   say "$s: cutting cards (kine-planner)"
   claude_call "$s" cut "$root" "$dir/cut.json" --agent kine-planner --max-turns 120 --allowedTools Bash Read Write Edit Glob Grep \
     "Cut slice $s of the plan in $PD into cards, per $PD/RUNBOOK.md 'Start a slice' and its card format. Slice notes: $PD/tasks/$s.md. Read $PD/CONVENTIONS.md, $PD/DECISIONS.md (grep), $PD/OPEN.md and the code the rows touch (graphify query first). Write one $PD/tasks/<ID>.md per row, add the rows to $PD/LEDGER.md as todo, mark parallel groups with disjoint files on each card's Parallel line. Questions you cannot settle under DL-65: append them to $PD/OPEN.md section 2 with a default and proceed on the default. Commit only $PD with: docs($scope): cut $s cards. Reply in at most 80 words."
   field "$dir/cut.json" result
+  rmdir "$run/merge.lock" 2>/dev/null
 }
 
 [ $# -eq 0 ] && { sed -n 2,20p "$0"; exit 2; }
