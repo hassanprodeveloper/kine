@@ -314,8 +314,8 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | 4.04 | EDL export | `core/media/edl.ts` | CMX3600 imports in Resolve/Premiere (manual check list) | golden file | `feat: export edl timeline` |
 | 4.05 | FCPXML export | `core/media/fcpxml.ts` | Imports in Final Cut/Resolve | golden file + DTD validate | `feat: export fcpxml timeline` |
 | 4.06 | Export dialog + progress/cancel | renderer | Background progress, cancel | Playwright | `feat(desktop): add export dialog` |
-| 4.07 | Storage usage + cleanup | `core/storage/cleanup.ts`, Storage tool UI | Usage by category; delete unselected → OS trash; purge proxies | unit | `feat: add storage tool and cleanup` |
-| 4.08 | Disk-full pause | `core/storage/disk.ts` | Pause downloads/submits under threshold; resume | unit | `feat: pause work when disk is full` |
+| 4.07 | Storage usage + cleanup | `core/storage/cleanup.ts`, Storage tool UI | Usage by category; delete unselected → OS trash; purge proxies | unit | `feat: add storage tool and cleanup` (done V14-T12: `storage.usage`, dry-run commands, Settings Storage section) |
+| 4.08 | Disk-full pause | `core/storage/disk.ts` | Pause downloads/submits under threshold; resume | unit | `feat: pause work when disk is full` (done V14-T12: `disk_full` tracker pause, check before each download and every 60 s) |
 | 4.09 | Slice e2e | `e2e/export.spec.ts` | Import ProRes, export ProRes + EDL | e2e | `test(e2e): cover import and export` |
 
 **Waves** (parallel within a wave, max 3 builders; [parallel-work](../process/parallel-work.md)). `kine-slice-plan` verifies disjoint **Owns** per wave.

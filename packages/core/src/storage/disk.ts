@@ -36,7 +36,7 @@ export interface DiskMonitorDeps {
 
 export interface DiskMonitor {
   /** Checks now: pauses the tracker when low, resumes it (only a `disk_full` pause) when recovered. Returns the level. */
-  check(): Promise<DiskLevel | undefined>;
+  check(nextDownloadBytes?: number): Promise<DiskLevel | undefined>;
   start(): void;
   stop(): void;
 }
@@ -44,10 +44,10 @@ export interface DiskMonitor {
 export function createDiskMonitor(deps: DiskMonitorDeps): DiskMonitor {
   let timer: unknown;
   let running = false;
-  const check: DiskMonitor['check'] = async () => {
+  const check: DiskMonitor['check'] = async (nextBytes) => {
     const free = await deps.freeBytes().catch(() => undefined);
     if (free === undefined) return undefined;
-    const level = diskLevel(free, deps.nextDownloadBytes?.() ?? 0);
+    const level = diskLevel(free, nextBytes ?? deps.nextDownloadBytes?.() ?? 0);
     const tracker = deps.tracker();
     if (tracker !== undefined) {
       const reason = tracker.stats().pauseReason;

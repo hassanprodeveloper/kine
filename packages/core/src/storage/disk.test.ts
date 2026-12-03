@@ -32,6 +32,11 @@ function rig(initial: number) {
 }
 
 describe('disk monitor (fake statfs)', () => {
+  it('pauses for the next expected download size (< 2 x)', async () => {
+    const r = rig(10 * GB);
+    expect(await r.monitor.check(6 * GB)).toBe('pause');
+    expect(r.log).toEqual(['pause']);
+  });
   it('under 2 GB pauses with disk_full, and recovery resumes', async () => {
     const r = rig(1 * GB);
     await r.monitor.check();

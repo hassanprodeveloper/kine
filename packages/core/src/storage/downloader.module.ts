@@ -1,5 +1,6 @@
 // Engine module `downloader` (Task 1.28): provides the per-project download pool and, when a project
 // opens, removes stray `.part` files (10 §4). The tracker (1.27) calls `ctx.get('downloader')`.
+import { kineError } from '../errors';
 import { defineModule } from '../modules';
 import { cleanStrayParts, createDownloader, type Downloader } from './download';
 import { createDiskMonitor, freeBytesAt, type DiskMonitor, type PausableTracker } from './disk';
@@ -29,6 +30,13 @@ export const downloaderModule = defineModule({
       timers: ctx.host.timers,
     });
     ctx.provide('diskMonitor', monitor);
+    // Disk check before each download (10 §11): with the expected size when known (pause under 2 x it).
+    // Submits are covered by the tracker pause the monitor sets: a paused tracker's pump submits nothing.
+    const download = downloader.download.bind(downloader);
+    downloader.download = async (c, i) => {
+      if ((await monitor.check(i.expectedBytes)) === 'pause') throw kineError('disk_full', 'Not enough free disk space to download');
+      return download(c, i);
+    };
     projects.onOpened((p) => {
       if (!p.readOnly) cleanStrayParts(p);
       open.set(p.id, p.root);
