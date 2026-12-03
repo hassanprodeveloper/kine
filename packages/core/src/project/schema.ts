@@ -48,13 +48,16 @@ import {
   STUDIO_MODALITIES,
   STUDIO_REFINE_STATES,
   TAKE_KINDS,
+  VIDEO_TYPES,
 } from '@kine/schema';
 
 /** `CHECK (<col> IN (...))` for an enum column; NULL passes (nullable columns). */
 const oneOf = (name: string, col: AnySQLiteColumn, values: readonly string[]): ReturnType<typeof check> =>
   check(name, sql`${col} IN (${sql.raw(values.map((v) => `'${v}'`).join(', '))})` as SQL);
 
-export const project = sqliteTable('project', {
+export const project = sqliteTable(
+  'project',
+  {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   slug: text('slug').notNull(),
@@ -69,7 +72,19 @@ export const project = sqliteTable('project', {
   pausedReason: text('paused_reason'),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
-});
+  /** DL-111: one of `VIDEO_TYPES`. */
+  videoType: text('video_type').notNull().default('custom'),
+  /** DL-111 (3): `ProjectPreferencesSchema`. */
+  preferencesJson: text('preferences_json').notNull().default('{}'),
+  /** DL-111 (6): `BenchmarkSchema`; null when unset. */
+  benchmarkJson: text('benchmark_json'),
+  /** DL-104: `StylePolicySchema`. */
+  stylePolicyJson: text('style_policy_json').notNull().default('{"inAssetImages":true,"inVideoPrompts":true}'),
+  /** DL-104: `StyleLockSchema`; null when no lock. */
+  styleLockJson: text('style_lock_json'),
+  },
+  (t) => [oneOf('project_video_type_check', t.videoType, VIDEO_TYPES)],
+);
 
 export const node = sqliteTable(
   'node',

@@ -57,6 +57,7 @@ describe("row schemas", () => {
     const row = {
       id: "p", name: "n", slug: "n", schema_version: 1, settings_json: '{"timelineFps":24}', style_json: "{}",
       script_locked_version_id: null, script_current_version_id: null, brief_json: null, paused_reason: null, created_at: 1, updated_at: 1,
+      video_type: "custom", preferences_json: "{}", benchmark_json: null, style_policy_json: "{}", style_lock_json: null,
     };
     expect(ProjectRowSchema.parse(row).settings_json).toEqual({ timelineFps: 24 });
     expect(ProjectRowSchema.safeParse({ ...row, settings_json: '{"timelineFps":60}' }).success).toBe(false);
@@ -166,6 +167,7 @@ describe("project contracts", () => {
     const project = {
       id: "p", name: "n", slug: "n", schema_version: 1, settings: {}, style: {},
       script_locked_version_id: null, brief: null, paused_reason: null, created_at: 1, updated_at: 1,
+      video_type: "custom", preferences: { fields: {}, custom: [], profileOverrides: {} }, benchmark: null, style_policy: { inAssetImages: true, inVideoPrompts: true }, style_lock: null,
     };
     const ok = { project, lastSeq: 0, nodes: [], scenes: [], subjects: [], looks: [], identities: [], lessons: [], cards: [], takes: [], attempts: [], shots: [], shotsCards: {}, shotLooks: [], sceneSubjects: [] };
     expect(projectSnapshotSchema().safeParse(ok).success).toBe(true);

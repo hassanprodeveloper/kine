@@ -3,6 +3,7 @@
 // section schema with `defineSnapshotSections({...})` at module load.
 import * as z from "zod";
 import { FilmBriefSchema } from "../film-brief";
+import { BenchmarkSchema, ProjectPreferencesSchema, StyleLockSchema, StylePolicySchema, VideoTypeSchema } from "../preferences";
 import { ProjectSettingsSchema, ProjectStyleSchema } from "../entities";
 
 export const ProjectSnapshotProjectSchema = z.strictObject({
@@ -14,6 +15,11 @@ export const ProjectSnapshotProjectSchema = z.strictObject({
   style: ProjectStyleSchema,
   /** DL-97: the film brief; null when the film was created without one. */
   brief: FilmBriefSchema.nullable(),
+  video_type: VideoTypeSchema,
+  preferences: ProjectPreferencesSchema,
+  benchmark: BenchmarkSchema.nullable(),
+  style_policy: StylePolicySchema,
+  style_lock: StyleLockSchema.nullable(),
   script_locked_version_id: z.string().nullable(),
   paused_reason: z.string().nullable(),
   created_at: z.number(),

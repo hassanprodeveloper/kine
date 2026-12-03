@@ -105,6 +105,7 @@ describe('Shots node on a project-snapshot store (S2-T04d)', () => {
   const snapshot = (lastSeq: number) => ({
     project: {
       id: PID, name: 'P', slug: 'p', schema_version: 1, script_locked_version_id: null, brief: null, paused_reason: null, created_at: 1, updated_at: 1,
+      video_type: 'custom', preferences: { fields: {}, custom: [], profileOverrides: {} }, benchmark: null, style_policy: { inAssetImages: true, inVideoPrompts: true }, style_lock: null,
       settings: ProjectSnapshotProjectSchema.shape.settings.parse({}), style: ProjectSnapshotProjectSchema.shape.style.parse({}),
     },
     lastSeq,

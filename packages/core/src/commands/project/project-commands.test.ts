@@ -159,6 +159,17 @@ describe('project lifecycle over the engine', () => {
     expect(snap.project).toMatchObject({ brief: null, style: {}, settings: {} });
   });
 
+  it('snapshot carries the V3 fields at their defaults (V3-T02)', async () => {
+    const r = await boot();
+    const p = await r.ok<{ id: string }>('command', 'project.create', { name: 'V3' });
+    await r.ok('command', 'project.open', { id: p.id });
+    const snap = await r.ok<{ project: Record<string, unknown> }>('query', 'project.snapshot', {}, `project:${p.id}`);
+    expect(snap.project).toMatchObject({
+      video_type: 'custom', preferences: { fields: {}, custom: [], profileOverrides: {} }, benchmark: null,
+      style_policy: { inAssetImages: true, inVideoPrompts: true }, style_lock: null,
+    });
+  });
+
   it('snapshot lists root nodes and scenes; interrupted nodes after reopen', async () => {
     const r = await boot();
     const p = await r.ok<{ id: string }>('command', 'project.create', { name: 'Snap' });

@@ -4,6 +4,7 @@
 import * as z from "zod";
 import { KineErrorSchema } from "./errors";
 import { FilmBriefSchema } from "./film-brief";
+import { VideoTypeSchema } from "./preferences";
 import { ATTEMPT_STATES, PAUSE_REASONS } from "./events/attempt";
 import { ASSET_STATES } from "./events/asset";
 import { NODE_APPROVALS, NODE_STATES, NODE_TYPES } from "./events/node";
@@ -149,6 +150,11 @@ export const ProjectRowSchema = z.strictObject({
   updated_at: ms,
   script_current_version_id: z.string().nullable(),
   brief_json: jsonColumn(FilmBriefSchema).nullable(),
+  video_type: VideoTypeSchema,
+  preferences_json: z.string(),
+  benchmark_json: z.string().nullable(),
+  style_policy_json: z.string(),
+  style_lock_json: z.string().nullable(),
 });
 export type ProjectRow = z.output<typeof ProjectRowSchema>;
 
