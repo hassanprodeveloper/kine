@@ -103,6 +103,27 @@ Fake `claude` executable (`tooling/fake-claude`, Node script; `.cmd` shim on Win
 | Each additional provider thin path | 9 |
 | Window close → tray keeps job running → completes | 1 |
 
+## Demo mode (DL-108)
+
+Demo mode runs the whole workflow with zero credits and zero network use. It is for development, tests, tutorials and trying Kine before connecting providers.
+
+| Item | Decision |
+|---|---|
+| Switch | Setting `app.mode: 'live' \| 'demo'` (default `live`); changing it restarts the engine |
+| Workspace | `<userData>/demo/` holds its own `app.db`, films root and media; live data is never touched |
+| LLM | Backend id `demo`: deterministic text from the step input, validated against each step's output schema |
+| Provider | Provider id `demo`; models `demo-image`, `demo-video`, `demo-video-draft` (`demo: true`) |
+| Media | A synthesizer writes placeholder images and clips with a visible **DEMO** mark; exports keep the mark |
+| Jobs | Stateless: the job id encodes creation time and a latency seed; status is computed from the id, so a restarted engine resumes the same job |
+| Faults | Scenarios (timeout, content filter, quota, unknown submit) set by a setting or a prompt directive such as `[demo:fault=quota]` |
+| Keys | The vault is never read and no key is needed |
+
+**What it cannot prove:** image or video quality, prompt adherence, real provider latency, real limits or error text. Those stay with recorded contract fixtures ([§4](#4-contract-tests-per-adapter)) and the owner's pre-release live checks.
+
+**Kept out of release paths:** demo uses in-process adapters, so it needs **no base-URL override**; the `KINE_TEST_MODE` override of §7 stays test-build only and is not compiled into a release build. The `demo` ids are registered only when `app.mode` is `demo`; a live-mode registry contains none.
+
+**Zero-outbound-request assertion:** a test that starts the demo engine installs a network guard on the engine and main processes and asserts it saw zero outbound provider or Anthropic requests; any request fails the test.
+
 ## 8. Seeded 2-hour perf project
 
 `tooling/seed` generates a deterministic project (fixed PRNG seed):

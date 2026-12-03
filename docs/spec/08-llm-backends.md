@@ -86,6 +86,10 @@ LlmResult = { output: unknown /* validated by runner */, text?: string, session?
 | Status event | `llm.status` carries `backend` ([03](03-api-contract.md)). |
 | Errors | Generic codes `llm_not_installed`, `llm_signed_out`, `llm_limit`, `llm_credit`, `llm_invalid_output`, `llm_failed`, `llm_timeout`, `llm_incompatible`, `llm_capability_missing`, each with `backend` ([09](09-offline-errors.md#error-taxonomy)). |
 
+### Demo backend (`demo`, DL-108)
+
+Backend id `demo` is registered only when `app.mode = 'demo'`. It needs no CLI, no sign-in and no credentials, makes no network request, and returns deterministic output derived from the step input (same input, same output), validated against the step's output schema. It does not appear in the onboarding backend cards of live mode ([14](14-testing.md#demo-mode-dl-108)).
+
 ### Backend roadmap
 
 | Backend | Auth | Purpose | Status |

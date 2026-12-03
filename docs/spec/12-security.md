@@ -32,6 +32,10 @@ Baseline: Electron security checklist https://www.electronjs.org/docs/latest/tut
 | Re-encrypt | `decryptStringAsync` returns `shouldReEncrypt` → re-encrypt and store | same |
 | Never written to | project folders, sidecars, events, logs, crash reports, `context/runs/` | — |
 
+### Demo mode (DL-108)
+
+In `app.mode = 'demo'` the engine never calls `secrets.get` and never opens the vault; the `demo` provider and backend need no credentials, and no key is created for them. A network guard asserts zero outbound provider requests ([14](14-testing.md#demo-mode-dl-108)). Demo data lives in `<userData>/demo/`, apart from live projects and keys.
+
 ## 3. Renderer isolation
 
 | Setting | Value |
