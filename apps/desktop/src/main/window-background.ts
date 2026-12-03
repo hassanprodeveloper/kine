@@ -16,3 +16,12 @@ export function windowBackground(theme?: WindowTheme | null): string {
 export function windowBackgroundOptions(theme?: WindowTheme | null): { backgroundColor: string } {
   return { backgroundColor: windowBackground(theme) };
 }
+
+/** Builds the window with the theme background merged in; index.ts createWindow goes through this. */
+export function createWindowWithBackground<W, O extends object>(
+  Ctor: new (options: O & { backgroundColor: string }) => W,
+  options: O,
+  theme?: WindowTheme | null,
+): W {
+  return new Ctor({ ...options, ...windowBackgroundOptions(theme) });
+}

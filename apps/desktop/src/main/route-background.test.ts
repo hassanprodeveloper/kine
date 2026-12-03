@@ -22,4 +22,9 @@ describe('route roots carry the background token', () => {
     expect(read('styles/base.css')).toMatch(/html,\s*body,\s*#root\s*\{[^}]*background:\s*var\(--bg\)/);
     expect(read('index.html')).toMatch(/html,\s*body\s*\{\s*background:\s*var\(--bg\)/);
   });
+  it('destination screens (providers, skills, settings) have no root module: they sit on the #root background', () => {
+    for (const f of ['providers/ProvidersScreen.tsx', 'skills/SkillsScreen.tsx', 'settings/SettingsScreen.tsx']) {
+      expect(read(f)).not.toMatch(/\.module\.css/);
+    }
+  });
 });

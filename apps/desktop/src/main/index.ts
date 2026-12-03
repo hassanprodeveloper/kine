@@ -17,7 +17,7 @@ import { installTestHooks } from './test-hooks';
 import { shouldHideWindow } from './test-window';
 import { LEGACY_USER_DATA_NAME, migrateLegacyUserData, resolveProjectsRoot, resolveUserDataDir, resolveUserDataPath } from './user-data';
 import { loadWindowState, MIN_WINDOW_SIZE, type WindowStateFs, WindowStateSaver, windowStateFile } from './window-state';
-import { windowBackgroundOptions } from './window-background';
+import { createWindowWithBackground } from './window-background';
 
 // DL-76: resolve userData first and always pin it, so productName "Kine" never moves it; then name the app.
 // DL-95 (2): move the legacy folder first (only without a KINE_USER_DATA override).
@@ -118,12 +118,10 @@ function createWindow(): void {
   // G8: minimum 1100 by 700; size and position are remembered in userData (KINE_USER_DATA honoured above).
   const stateFile = windowStateFile(app.getPath('userData'));
   const bounds = loadWindowState(windowStateFs, stateFile, screen.getAllDisplays().map((d) => d.bounds));
-  const win = new BrowserWindow({
+  const win = createWindowWithBackground(BrowserWindow, {
     ...bounds,
     // Hidden test window still paints (paintWhenInitiallyHidden defaults to true); nothing calls show()/focus().
     ...(hideWindow ? { show: false } : {}),
-    // Theme background before the renderer paints (no white flash); dark unless the OS is light.
-    ...windowBackgroundOptions(nativeTheme.shouldUseDarkColors ? 'dark' : 'light'),
     minWidth: MIN_WINDOW_SIZE.width,
     minHeight: MIN_WINDOW_SIZE.height,
     // Design handoff: 44px title bar drawn by the renderer; 12px lights centred, 14px from the left.
@@ -138,7 +136,7 @@ function createWindow(): void {
       webSecurity: true,
       allowRunningInsecureContent: false,
     },
-  });
+  }, nativeTheme.shouldUseDarkColors ? 'dark' : 'light'); // saved theme is renderer-local (no IPC to main): OS theme stands in
   const saver = new WindowStateSaver(windowStateFs, stateFile, () => win.getNormalBounds());
   win.on('resize', () => saver.schedule());
   win.on('move', () => saver.schedule());

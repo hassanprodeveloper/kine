@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { WINDOW_BACKGROUND, windowBackground, windowBackgroundOptions } from './window-background';
+import { createWindowWithBackground, WINDOW_BACKGROUND, windowBackground, windowBackgroundOptions } from './window-background';
 
 const tokens = readFileSync(path.resolve(import.meta.dirname, '../../../../docs/kine-system-design-handoff/design/tokens/tokens.css'), 'utf8');
 
@@ -22,5 +22,13 @@ describe('window background', () => {
   });
   it('yields the BrowserWindow backgroundColor option', () => {
     expect(windowBackgroundOptions()).toEqual({ backgroundColor: WINDOW_BACKGROUND.dark });
+  });
+  it('createWindow passes backgroundColor to the (stubbed) BrowserWindow', () => {
+    class Stub {
+      constructor(public readonly options: Record<string, unknown>) {}
+    }
+    const win = createWindowWithBackground(Stub, { minWidth: 1100 }, 'light');
+    expect(win.options).toEqual({ minWidth: 1100, backgroundColor: WINDOW_BACKGROUND.light });
+    expect(createWindowWithBackground(Stub, {}).options['backgroundColor']).toBe(WINDOW_BACKGROUND.dark);
   });
 });
