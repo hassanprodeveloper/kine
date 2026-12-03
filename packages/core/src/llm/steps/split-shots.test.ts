@@ -221,6 +221,15 @@ describe('scene.generateVideos -> split (FakeBackend)', () => {
     expect(q(r, 'SELECT chain_prev FROM shot ORDER BY order_key').map((x) => x['chain_prev'])).toEqual([0, 1, 0]);
   });
 
+  it('writes each split shot as a `draft` shot stage (V2-T12)', async () => {
+    const out = { shots: [{ order: 1, durationSec: 4, prompt: 'a', chainPrev: false }, { order: 2, durationSec: 4, prompt: 'b', chainPrev: false }] };
+    const r = await boot({ backend: () => createFakeBackend({ script: [{ kind: 'ok', output: out }] }) });
+    const { shotsNodeId } = await r.ok<{ shotsNodeId: string }>('scene.generateVideos', { sceneId: r.sceneId });
+    await settled(r, shotsNodeId);
+    expect(q(r, "SELECT s.id AS i, z.status AS st FROM shot s JOIN stage_record z ON z.subject_id = s.id AND z.stage = 'shot'")).toHaveLength(2);
+    expect(q(r, "SELECT DISTINCT status FROM stage_record WHERE subject_type = 'shot'")).toEqual([{ status: 'draft' }]);
+  });
+
   it('each new shot gets the scene looks used as shot_look rows (S4-T07, W2)', async () => {
     const r = await boot({ backend: () => createFakeBackend({ script: [{ kind: 'ok', output: shotsOut(4, 5) }] }) });
     const db = r.open.db.sqlite;

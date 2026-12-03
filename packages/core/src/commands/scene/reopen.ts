@@ -1,11 +1,10 @@
 // scene.reopen (DL-107, 04 §7): `approved → reopened`. Clears `scene.approved_at` (status back to draft, `locked` refusals lift), bumps the scene's
 // stage record (`reopen_count`, `reopened_at`) and marks every downstream stage `needs_review` through the invalidation engine. Takes, finals and
 // files stay; nothing starts and nothing spends. Re-approval is `scene.approve`.
-import { sql } from 'drizzle-orm';
 import { SceneReopenPayloadSchema, SceneReopenResultSchema } from '@kine/schema';
 import { kineError } from '../../errors';
-import { stageRecord } from '../../project/schema';
 import { invalidateForScene } from '../../stages/invalidate';
+import { moveStage, recomputeScenesStage } from '../../stages/repo';
 import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
 
@@ -24,19 +23,19 @@ export const command = defineCommand({
       tx.sqlite.prepare('UPDATE scene SET approved_at = NULL WHERE id = ?').run(sceneId);
       open.events.emit([{ type: 'scene.upserted', entityId: sceneId, data: { approved_at: null } }], opts);
       const projectId = ctx.projectId;
+      const held: Parameters<typeof open.events.emit>[0] = []; // `scene.reopened` goes out before the stage events it caused
       let invalidatedCount = 0;
       if (projectId !== undefined) {
-        tx.orm
-          .update(stageRecord)
-          .set({ status: 'draft', reason: 'reopened', reopenedAt: new Date(ctx.now).toISOString(), reopenCount: sql`${stageRecord.reopenCount} + 1`, updatedAt: ctx.now })
-          .where(sql`${stageRecord.projectId} = ${projectId} AND ${stageRecord.subjectType} = 'scene' AND ${stageRecord.subjectId} = ${sceneId} AND ${stageRecord.stage} = 'scene'`)
-          .run();
-        invalidatedCount = invalidateForScene(tx.orm, { projectId, now: ctx.now, emit: (i) => open.events.emit(i, opts) }, sceneId);
+        const env = { projectId, now: ctx.now, emit: (i: Parameters<typeof open.events.emit>[0]) => void held.push(...i) };
+        moveStage(tx.orm, env, { subjectType: 'scene', subjectId: sceneId, stage: 'scene', status: 'draft', eventReason: 'reopened', reopen: true });
+        invalidatedCount = invalidateForScene(tx.orm, env, sceneId, 'reopened');
+        recomputeScenesStage(tx.orm, env, 'user');
       }
       open.events.emit(
         [{ type: 'scene.reopened', entityId: sceneId, data: { projectId: projectId ?? '', sceneId, invalidatedCount, ...(reason !== undefined ? { reason } : {}) } }],
         opts,
       );
+      if (held.length > 0) open.events.emit(held, opts);
       return { id: sceneId, invalidatedCount };
     });
   },

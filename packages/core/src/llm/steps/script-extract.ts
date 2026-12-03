@@ -18,6 +18,7 @@ import { cutSceneTexts } from '../../domain/scene-text';
 import { approvedScriptVersionId } from '../../domain/script-version';
 import type { SqliteDb } from '../../db/sqlite';
 import type { OpenProject } from '../../project/service';
+import { moveStage, recomputeScenesStage } from '../../stages/repo';
 import { resolveInside } from '../../storage/paths';
 import { slugify } from '../../storage/slug';
 import type { RunStepCtx, StepRunResult, StepRunner } from '../runner';
@@ -78,6 +79,7 @@ export function persistExtraction(project: OpenProject, out: ScriptExtractOutput
   project.tx((tx) => {
     const versionId = approvedScriptVersionId(tx.sqlite);
     const texts = cutSceneTexts(readScriptText(project, tx.sqlite, versionId), scenes.map((s) => s.slugline));
+    const stageEnv = { projectId: project.id, now, emit: (i: Parameters<typeof project.events.emit>[0]) => project.events.emit(i) };
     const insert = tx.sqlite.prepare('INSERT INTO scene (id, order_key, folder_name, slugline, summary, est_duration_sec, script_version_id, text) VALUES (?,?,?,?,?,?,?,?)');
     scenes.forEach((s, i) => {
       const id = ulid(now);
@@ -85,6 +87,7 @@ export function persistExtraction(project: OpenProject, out: ScriptExtractOutput
       const folder = sceneFolderName(i + 1, s);
       insert.run(id, keys[i], folder, s.slugline, s.summary, est, versionId, texts[i]);
       sceneIds.push(id);
+      moveStage(tx.orm, stageEnv, { subjectType: 'scene', subjectId: id, stage: 'scene', status: 'draft', eventReason: 'engine' });
       project.events.emit([
         {
           type: 'scene.upserted',
@@ -93,6 +96,7 @@ export function persistExtraction(project: OpenProject, out: ScriptExtractOutput
         },
       ]);
     });
+    recomputeScenesStage(tx.orm, stageEnv, 'engine', true);
     persistSubjects(tx, { now, emit: (i) => project.events.emit(i) }, extractSubjects(out), scenes.map((scene, i) => ({ id: sceneIds[i]!, scene })));
     const briefRow = tx.sqlite.prepare('SELECT brief_json FROM project').get() as { brief_json: string | null } | undefined;
     const brief = briefRow?.brief_json == null ? undefined : FilmBriefSchema.safeParse(JSON.parse(briefRow.brief_json));

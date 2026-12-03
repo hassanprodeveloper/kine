@@ -164,7 +164,9 @@ describe('scene commands', () => {
     const folder = (id: string) => rows(r, 'SELECT folder_name FROM scene WHERE id = ?', id)[0]!['folder_name'];
     expect(folder(a)).toBe('S003_kitchen-day');
     expect(folder(b)).toBe('S004_scene');
+    expect(rows(r, "SELECT status FROM stage_record WHERE subject_id = ? AND stage = 'scene'", a)).toEqual([{ status: 'draft' }]);
     await r.ok('scene.delete', { id: a });
+    expect(rows(r, 'SELECT id FROM stage_record WHERE subject_id = ?', a)).toEqual([]);
     const c = (await r.ok<{ id: string }>('scene.create', {})).id;
     expect(folder(c)).toBe('S005_scene');
   });
@@ -459,8 +461,7 @@ describe('scene commands', () => {
       const sql = r.open.db.sqlite;
       sql.prepare('INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES (?,?,?,?,4,?)').run('h1', ids[0], 'a', 'h1', '{}');
       sql.prepare("INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at) VALUES ('a1','image','sheet','x.png','ready','generated',1)").run();
-      for (const [t, id, st] of [['scene', ids[0]!, 'scene'], ['shot', 'h1', 'shot']] as const)
-        upsertStage(r.open.db.orm, { projectId: r.projectId, subjectType: t, subjectId: id, stage: st, status: 'confirmed', now: 1 });
+      upsertStage(r.open.db.orm, { projectId: r.projectId, subjectType: 'shot', subjectId: 'h1', stage: 'shot', status: 'confirmed', now: 1 }); // the raw shot row above has no command to write it
       await r.ok('scene.approve', { sceneId: ids[0] });
       return { r, id: ids[0]! };
     }

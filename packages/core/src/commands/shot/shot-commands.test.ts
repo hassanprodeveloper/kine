@@ -166,7 +166,7 @@ describe('shot.create', () => {
     const before = (rows(r, 'SELECT MAX(seq) AS m FROM event')[0]!['m'] as number) ?? 0;
     const { shotId, cardId } = await r.ok<{ shotId: string; cardId: string }>('shot.create', { sceneId, prompt: 'A', durationSec: 4 });
     const events = rows(r, 'SELECT type, entity_id, payload_json FROM event WHERE seq > ? ORDER BY seq', before);
-    expect(events.map((e) => [e['type'], e['entity_id']])).toEqual([['shot.upserted', shotId], ['card.upserted', cardId]]);
+    expect(events.map((e) => [e['type'], e['entity_id']])).toEqual([['shot.upserted', shotId], ['card.upserted', cardId], ['stage.updated', expect.any(String)]]);
     expect(JSON.parse(events[1]!['payload_json'] as string)).toMatchObject({ node_id: shotsNodeId, kind: 'shot_video', shot_id: shotId });
   });
 

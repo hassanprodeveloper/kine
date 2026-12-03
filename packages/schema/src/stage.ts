@@ -5,9 +5,13 @@ export const STAGE_STATUSES = ['draft', 'awaiting_confirmation', 'confirmed', 'g
 export const STAGE_SUBJECT_TYPES = ['project', 'sequence', 'scene', 'shot'] as const;
 export const STAGE_REASONS = ['invalidated', 'reopened'] as const;
 
+export const STAGE_EVENT_REASONS = ['invalidated', 'reopened', 'user', 'engine'] as const;
+
 export const StageStatusSchema = z.enum(STAGE_STATUSES);
 export const StageSubjectTypeSchema = z.enum(STAGE_SUBJECT_TYPES);
 export const StageReasonSchema = z.enum(STAGE_REASONS);
+/** Who moved a stage, in `stage.updated` (03 §2): the column `reason` is narrower (02 §stage_record). */
+export const StageEventReasonSchema = z.enum(STAGE_EVENT_REASONS);
 
 export const StageRecordSchema = z.strictObject({
   id: z.string(),
@@ -23,6 +27,7 @@ export const StageRecordSchema = z.strictObject({
   reopenCount: z.number().int().min(0),
 });
 
+export type StageEventReason = z.infer<typeof StageEventReasonSchema>;
 export type StageStatus = z.infer<typeof StageStatusSchema>;
 export type StageSubjectType = z.infer<typeof StageSubjectTypeSchema>;
 export type StageRecord = z.infer<typeof StageRecordSchema>;

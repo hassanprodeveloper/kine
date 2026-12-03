@@ -5,6 +5,7 @@ import { ScriptPastePayloadSchema, ScriptSaveResultSchema } from '@kine/schema';
 import { ulid } from 'ulid';
 import { kineError } from '../../errors';
 import { invalidateForScript } from '../../stages/invalidate';
+import { moveStage } from '../../stages/repo';
 import type { OpenProject } from '../../project/service';
 import { writeTextAtomic } from '../../storage/atomic';
 import { defineCommand, type HandlerCtx } from '../define';
@@ -38,7 +39,11 @@ export function saveScriptVersion(ctx: HandlerCtx, text: string, source: ScriptS
       ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
       clientId: ctx.client.id,
     });
-    if (ctx.projectId !== undefined) invalidateForScript(tx.orm, { projectId: ctx.projectId, now: ctx.now, emit: (i) => open.events.emit(i, { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id }) });
+    if (ctx.projectId !== undefined) {
+      const env = { projectId: ctx.projectId, now: ctx.now, emit: (i: Parameters<typeof open.events.emit>[0]) => open.events.emit(i, { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id }) };
+      invalidateForScript(tx.orm, env);
+      moveStage(tx.orm, env, { subjectType: 'project', subjectId: ctx.projectId, stage: 'script', status: 'draft', eventReason: 'user' });
+    }
     return { versionId: id, version };
   });
 }

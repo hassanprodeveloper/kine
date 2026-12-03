@@ -7,6 +7,7 @@ import { orderKeyBetween } from '../../domain/order-key';
 import { resolveVideoModelFor } from '../../domain/video-model';
 import { kineError } from '../../errors';
 import { defaultRequest, evaluateRules } from '../../providers/rules';
+import { moveStage } from '../../stages/repo';
 import { defineCommand, type HandlerCtx } from '../define';
 import { openUnlockedProject } from '../script/paste';
 
@@ -104,6 +105,9 @@ export const command = defineCommand({
         ],
         emitCtx,
       );
+      if (ctx.projectId !== undefined) {
+        moveStage(tx.orm, { projectId: ctx.projectId, now: ctx.now, emit: (i) => open.events.emit(i, emitCtx) }, { subjectType: 'shot', subjectId: shotId, stage: 'shot', status: 'draft', eventReason: 'user' });
+      }
       return { shotId, nodeId: shotsNodeId, cardId };
     });
   },

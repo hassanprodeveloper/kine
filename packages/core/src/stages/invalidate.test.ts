@@ -42,12 +42,14 @@ it('editing an asset marks the shots that reference it', () => {
   expect(invalidateForAsset(p.orm, env(), 'a1')).toBe(1);
   expect(status('shot', 'h1', 'shot')).toBe('needs_review');
   expect(status('shot', 'h2', 'shot')).toBe('confirmed');
-  expect(emit).toHaveBeenCalledWith([expect.objectContaining({ type: 'stage.invalidated', data: { subject: { type: 'shot', id: 'h1' }, stage: 'shot', because: 'asset:a1' } })]);
+  expect(emit).toHaveBeenCalledWith([expect.objectContaining({ type: 'stage.updated', data: { projectId: 'p1', stage: 'shot', subjectId: 'h1', status: 'needs_review', previousStatus: 'confirmed', reason: 'invalidated' } })]);
   expect(invalidateForLook(p.orm, env(), 'l1')).toBe(0);
 });
 
 it('editing one scene marks only that scene\'s stages', () => {
-  expect(invalidateForScene(p.orm, env(), 's1')).toBe(2);
+  expect(invalidateForScene(p.orm, env(), 's1', 'reopened')).toBe(2);
+  expect(listStages(p.orm, 'p1').find((r) => r.subjectId === 'h1')?.reason).toBe('reopened');
+  expect(emit.mock.calls[0]![0][0].data.reason).toBe('reopened');
   expect(status('shot', 'h1', 'shot')).toBe('needs_review');
   expect(status('shot', 'h2', 'shot')).toBe('needs_review');
   expect(status('shot', 'h3', 'shot')).toBe('confirmed');
@@ -68,5 +70,5 @@ it('is idempotent and only emits and spends nothing', () => {
   expect(invalidateForScene(p.orm, env(), 's1')).toBe(0);
   expect(emit).not.toHaveBeenCalled();
   invalidateForScript(p.orm, env());
-  for (const call of emit.mock.calls) for (const e of call[0]) expect(e.type).toBe('stage.invalidated');
+  for (const call of emit.mock.calls) for (const e of call[0]) expect(e.type).toBe('stage.updated');
 });

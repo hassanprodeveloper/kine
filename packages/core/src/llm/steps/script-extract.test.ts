@@ -218,6 +218,13 @@ describe('approve -> extraction (FakeBackend)', () => {
     expect(q('SELECT d.text, s.name, s.kind FROM dialogue_line d JOIN subject s ON s.id = d.speaker_subject_id')).toEqual([{ text: 'late', name: 'Cy', kind: 'character' }]);
   });
 
+  it('writes each scene as a `draft` scene stage and the project `scenes` stage as draft (V2-T12)', () => {
+    open();
+    persistExtraction(project, out([scene(1), scene(2)]), now);
+    expect(q("SELECT status FROM stage_record WHERE subject_type = 'scene' AND stage = 'scene'")).toEqual([{ status: 'draft' }, { status: 'draft' }]);
+    expect(q("SELECT status FROM stage_record WHERE subject_type = 'project' AND stage = 'scenes'")).toEqual([{ status: 'draft' }]);
+  });
+
   it('keeps null fields as NULL columns and computes missing[] in code, ignoring the model', () => {
     open();
     const modelSays = { ...scene(2, { slugline: null, estDurationSec: null }), missing: ['summary'] };

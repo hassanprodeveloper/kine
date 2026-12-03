@@ -120,6 +120,7 @@ describe('script commands', () => {
     expect(e.version).toBe(3);
     expect(rows(r, 'SELECT source, rel_path FROM script_version WHERE version = 3')).toEqual([{ source: 'edited', rel_path: 'script/v003.md' }]);
     expect(file(r, 'v003.md')).toBe('three');
+    expect(rows(r, "SELECT status FROM stage_record WHERE stage = 'script'")).toEqual([{ status: 'draft' }]);
   });
 
   it('rejects empty and over-4MB text', async () => {

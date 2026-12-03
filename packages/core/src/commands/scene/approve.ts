@@ -4,6 +4,7 @@
 import { SceneApprovePayloadSchema, SceneApproveResultSchema } from '@kine/schema';
 import { kineError } from '../../errors';
 import { lookUsed } from '../../domain/look-used';
+import { moveStage, recomputeScenesStage } from '../../stages/repo';
 import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
 
@@ -14,10 +15,20 @@ export const command = defineCommand({
   stream: 'project',
   handle(ctx, { sceneId }) {
     const open = openUnlockedProject(ctx);
+    const emitCtx = { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id };
     return open.tx((tx) => {
+      const settle = (): void => {
+        if (ctx.projectId === undefined) return;
+        const env = { projectId: ctx.projectId, now: ctx.now, emit: (i: Parameters<typeof open.events.emit>[0]) => open.events.emit(i, emitCtx) };
+        moveStage(tx.orm, env, { subjectType: 'scene', subjectId: sceneId, stage: 'scene', status: 'confirmed', eventReason: 'user' });
+        recomputeScenesStage(tx.orm, env, 'user');
+      };
       const scene = tx.sqlite.prepare('SELECT approved_at AS a FROM scene WHERE id = ?').get(sceneId) as { a: number | null } | undefined;
       if (scene === undefined) throw kineError('invalid_request', `unknown scene ${sceneId}`, { at: ctx.now });
-      if (scene.a !== null) return { id: sceneId, outcome: 'already_approved' as const };
+      if (scene.a !== null) {
+        settle();
+        return { id: sceneId, outcome: 'already_approved' as const };
+      }
       // The location is frozen like a character: give it a scene_subject row so its look is recorded and counted as used.
       tx.sqlite
         .prepare('INSERT OR IGNORE INTO scene_subject (scene_id, subject_id) SELECT id, location_subject_id FROM scene WHERE id = ? AND location_subject_id IS NOT NULL')
@@ -33,6 +44,7 @@ export const command = defineCommand({
         ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
         clientId: ctx.client.id,
       });
+      settle();
       return { id: sceneId, outcome: 'approved' as const };
     });
   },

@@ -6,6 +6,7 @@ import { orderKeyBetween } from '../../domain/order-key';
 import { approvedScriptVersionId } from '../../domain/script-version';
 import { kineError } from '../../errors';
 import { sceneFolderName } from '../../llm/steps/script-extract';
+import { moveStage, recomputeScenesStage } from '../../stages/repo';
 import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
 
@@ -49,6 +50,11 @@ export const command = defineCommand({
         [{ type: 'scene.upserted', entityId: id, data: { order_key: orderKey, folder_name: folder, slugline, summary, location_subject_id: null, est_duration_sec: est } }],
         { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id },
       );
+      if (ctx.projectId !== undefined) {
+        const env = { projectId: ctx.projectId, now: ctx.now, emit: (i: Parameters<typeof open.events.emit>[0]) => open.events.emit(i, { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id }) };
+        moveStage(tx.orm, env, { subjectType: 'scene', subjectId: id, stage: 'scene', status: 'draft', eventReason: 'user' });
+        recomputeScenesStage(tx.orm, env, 'user');
+      }
       return { id };
     });
   },
