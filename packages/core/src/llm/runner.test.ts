@@ -628,7 +628,9 @@ describe('orphan pids (Q-1-103)', () => {
     const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
     const exited = new Promise<string | null>((res) => child.on('exit', (_c, sig) => res(sig)));
     killOrphanPid(child.pid!);
-    await expect(exited).resolves.toBe('SIGKILL');
+    // Windows reports no signal name for a forced kill (https://nodejs.org/api/process.html#signal-events).
+    if (process.platform === 'win32') await exited;
+    else await expect(exited).resolves.toBe('SIGKILL');
     expect(() => killOrphanPid(child.pid!)).not.toThrow(); // already gone
     expect(() => killOrphanPid(-5)).not.toThrow();
     expect(() => killOrphanPid(1)).not.toThrow();

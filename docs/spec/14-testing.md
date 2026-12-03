@@ -156,6 +156,7 @@ Demo mode runs the whole workflow with zero credits and zero network use. It is 
 | Flakes | A test that fails then passes on retry is tagged and tracked; > 2 flakes/week → quarantined with an issue; quarantine max 14 days |
 | Coverage | `core/src/domain` ≥ 85% lines; `core` overall ≥ 75%; adapters: every manifest has request golden + every mapped error |
 | Determinism | Fake clock in core tests; no real timers or network |
+| Windows | The `@kine/core` unit suite runs on Windows CI (job `core-windows`); POSIX signal asserts are platform-aware |
 
 ## 10. Studio (Phase 3)
 

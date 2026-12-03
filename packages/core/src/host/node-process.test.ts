@@ -3,6 +3,14 @@ import { NodeProcessRunner } from './node-process';
 
 const node = process.execPath;
 
+// Windows has no POSIX signals: Node terminates the child forcefully for any signal and reports no signal name
+// (https://nodejs.org/api/process.html#signal-events), so a signal assert becomes "the child was terminated" there.
+const isWin = process.platform === 'win32';
+function expectKilled(r: { signal: string | null; code: number | null }, signal: string): void {
+  if (isWin) expect(r.signal !== null || r.code !== 0).toBe(true);
+  else expect(r.signal).toBe(signal);
+}
+
 describe('NodeProcessRunner', () => {
   it('passes args as an array with no shell', async () => {
     const r = await new NodeProcessRunner().spawn(
@@ -53,8 +61,8 @@ describe('NodeProcessRunner', () => {
   it('timeout sends SIGTERM and resolves with the signal', async () => {
     const t0 = Date.now();
     const r = await new NodeProcessRunner().spawn(node, ['-e', 'setInterval(()=>{},1000)'], { timeoutMs: 200 });
-    expect(r.signal).toBe('SIGTERM');
-    expect(r.code).toBeNull();
+    expectKilled(r, 'SIGTERM');
+    if (!isWin) expect(r.code).toBeNull();
     expect(Date.now() - t0).toBeLessThan(4000);
   });
 
@@ -72,14 +80,14 @@ describe('NodeProcessRunner', () => {
         },
       },
     );
-    expect(r.signal).toBe('SIGKILL');
+    expectKilled(r, 'SIGKILL');
   });
 
   it('an abort signal kills the child', async () => {
     const ac = new AbortController();
     const p = new NodeProcessRunner().spawn(node, ['-e', 'setInterval(()=>{},1000)'], { signal: ac.signal });
     setTimeout(() => ac.abort(), 150);
-    expect((await p).signal).toBe('SIGTERM');
+    expectKilled(await p, 'SIGTERM');
   });
 
   it('accepts windowsVerbatimArguments (ignored off win32)', async () => {

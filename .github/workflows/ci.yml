@@ -90,6 +90,20 @@ jobs:
         if: ${{ hashFiles('tooling/ffmpeg/provision.sh') != '' }}
         env:
           KINE_FFMPEG_DIR: ${{ github.workspace }}/apps/desktop/resources/ffmpeg/${{ matrix.platform }}
-        # Only the media tests run here (Q-1-117): the rest of the core suite uses POSIX fakes and is not
-        # meant for Windows (parked as PL-28).
+        # Only the media tests run here; the whole core suite runs on Windows in `core-windows` (PL-28).
         run: pnpm --filter @kine/core exec vitest run test/media.integration.test.ts src/media
+
+  core-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @kine/core test
