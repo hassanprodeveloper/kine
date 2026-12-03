@@ -34,6 +34,22 @@ The design (W4) shows no node `paused` state; CLI and provider pauses show on th
 
 A scene's approval (`scene.approve`) also freezes its subjects: `subject.delete` and `scene.styleOverride` are refused with `locked` for an approved scene (U30, DL decision 2026-12-01); `scene.approve` records the scene's location as a `scene_subject` row so its look is frozen too.
 
+## Stage ledger and invalidation (DL-109)
+
+A **stage** is a step of the film workflow (for example script, scenes, looks, shots) at a scope (the project, one scene or one shot). The ledger is the table `stage_record` (project.db), one row per stage and scope; it records workflow progress and is separate from node state (§1) and card state (§3).
+
+| Status | Meaning |
+|---|---|
+| `draft` | Work exists but nobody has asked to confirm it. |
+| `awaiting_confirmation` | Ready for the human to confirm or change. |
+| `confirmed` | The human confirmed it; dependents may start. |
+| `generating` | An operation for this stage is running. |
+| `failed` | The operation ended in an error needing a decision. |
+| `needs_review` | An upstream stage changed after this one was made; the result is kept but may be out of date. |
+| `skipped` | The human chose to pass this stage; dependents treat it as satisfied. |
+
+**Invalidation rule:** when a confirmed stage is changed or reopened, every dependent stage that has results becomes `needs_review`. Results are kept, never deleted; nothing is redone silently. A human clears `needs_review` by confirming the stage again or by regenerating it. Every status change emits `stage.updated` (03 §"Operation metadata and readiness") in the transaction that caused it.
+
 ## 2. Node-first rule
 
 ```mermaid

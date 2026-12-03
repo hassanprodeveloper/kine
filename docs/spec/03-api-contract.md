@@ -140,6 +140,26 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 | `llm.run {id}` | step, prompts (no secrets), output |
 | `llm.usageLimits` (app; DL-81) | the latest `LlmUsageLimits` from app settings, or null before the first reading |
 
+## Operation metadata and readiness (DL-109)
+
+Defined once here; built in V2. Core refuses a command file without `meta`.
+
+| Term | Definition |
+|---|---|
+| `meta` | Static declaration on every command: `{riskClass, requiresApproval, reversible, spend}`. |
+| `riskClass` | `safe` (no cost, no lock, undoable), `spend` (can use provider credits), `lock` (approves or locks an entity), `destructive` (deletes or overwrites user data). |
+| `requiresApproval` | `true` when a human must confirm before the command runs (always true for `spend` with a non-zero quote, `lock` and `destructive`). Layer 1 has no auto-approval (DL-50). |
+| `reversible` | `true` when undo/redo or a reopen restores the previous state. |
+| `spend` | `none`, or `quote`: the operation has a matching `<op>.quote` query. |
+
+| Query | Returns |
+|---|---|
+| `project.stages` | The stage ledger: every `stage_record` (stage, scope id, status, updated_at, reason when `needs_review`). |
+| `project.next` | The actions available now, each `{command, scope, meta, blockedReason?}`; a blocked action names why (missing upstream stage, unconfirmed stage, no usable provider). |
+| `<op>.quote` | `{estimate, unit, items}` for an operation; read-only, never calls a provider, uses manifest prices. |
+
+Stage changes travel on the event `stage.updated` (patch: stage, scopeId, status, reason), persisted and replayable like other entity events; invalidation emits one `stage.updated` per affected stage, in the same transaction as the change that caused it. Statuses are defined in 04 §"Stage ledger and invalidation".
+
 ## 5. Resumable stream
 
 ```mermaid
