@@ -15,6 +15,7 @@ import { defineModule } from '../../modules';
 import projectModule from '../../project/project.module';
 import type { OpenProject, ProjectService } from '../../project/service';
 import { discoverCommands } from '../registry';
+import { negativeSetting } from './generate';
 
 type Result = Extract<Envelope, { kind: 'result' }>;
 const migrations = resolve(__dirname, '../../../../../migrations');
@@ -31,6 +32,7 @@ interface Rig {
   open: OpenProject;
   call(type: string, payload: unknown): Promise<Result>;
   ok<T>(type: string, payload: unknown): Promise<T>;
+  query<T>(type: string, payload: unknown): Promise<T>;
   seed(over?: { modelId?: string | null; settings?: object; prompt?: string | null; duration?: number }): { cardId: string; shotId: string };
 }
 
@@ -72,6 +74,11 @@ async function boot(name = 'Gen'): Promise<Rig> {
     projectId: created.id,
     open,
     call: (type, payload) => call('command', type, payload, stream),
+    async query<T>(type: string, payload: unknown) {
+      const r = await call('query', type, payload, stream);
+      if (!r.ok) throw new Error(`${type} failed: ${r.error.code} ${r.error.message}`);
+      return r.data as T;
+    },
     async ok<T>(type: string, payload: unknown) {
       const r = await call('command', type, payload, stream);
       if (!r.ok) throw new Error(`${type} failed: ${r.error.code} ${r.error.message}`);
@@ -312,19 +319,22 @@ describe('card.generate formatted prompt (V7-T12, SG-08)', () => {
     expect(text).toContain('0–2s:');
     expect(text).toContain('2–4s:');
     expect(text).toContain('4–5s:');
-    const preview = await r.ok<{ prompt: string }>('shot.promptPreview', { shotId }).catch(() => null);
-    if (preview !== null) expect(text).toBe(preview.prompt);
+    const preview = await r.query<{ prompt: string }>('shot.promptPreview', { shotId });
+    expect(text).toBe(preview.prompt);
   });
 
   it('keyframe takes send the same formatted text', async () => {
     const r = await boot();
     const { shotId } = r.seed();
     threeCuts(r, shotId);
+    const kf = ulid();
     r.open.tx((tx) => {
-      tx.sqlite.prepare("INSERT INTO card (id,node_id,kind,shot_id) VALUES ('kf','n1','keyframe_start',?)").run(shotId);
+      tx.sqlite.prepare('UPDATE project SET settings_json = ?').run(JSON.stringify({ defaultImageModel: 'seedream-5.5' }));
+      tx.sqlite.prepare("INSERT INTO card (id,node_id,kind,shot_id) VALUES (?,'n1','keyframe_start',?)").run(kf, shotId);
     });
-    const res = await r.call('card.generate', { cardId: 'kf' });
-    if (res.ok) expect(sent(r)).toContain('0–2s:');
+    const res = await r.call('card.generate', { cardId: kf });
+    expect(res.ok ? '' : res.error.message).toBe('');
+    expect(sent(r)).toContain('0–2s:');
   });
 
   it('refuses an empty override with no action text, creating nothing', async () => {
@@ -333,7 +343,15 @@ describe('card.generate formatted prompt (V7-T12, SG-08)', () => {
     r.open.tx((tx) => void tx.sqlite.prepare("UPDATE shot SET prompt_override = NULL WHERE id = ?").run(shotId));
     const res = await r.call('card.generate', { cardId });
     expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.error.message).toBe('shot has no prompt');
     expect(rows(r, 'SELECT * FROM take')).toEqual([]);
+  });
+
+  it('puts a field negative on the negative_prompt param only', () => {
+    const m = (negativePrompt: string, keys: string[]) => ({ capabilities: { negativePrompt }, params: keys.map((key) => ({ key })) });
+    expect(negativeSetting(m('field', ['negative_prompt']), 'blur')).toEqual({ negative_prompt: 'blur' });
+    expect(negativeSetting(m('inline', ['negative_prompt']), 'blur')).toEqual({});
+    expect(negativeSetting(m('field', []), 'blur')).toEqual({});
   });
 
   it('refuses a too-long formatted prompt with preflight_failed and creates nothing', async () => {

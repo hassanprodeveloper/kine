@@ -118,8 +118,7 @@ export function generateCard(
   if (manifest.params.some((p) => p.key === 'draft')) settings.draft = kind === 'draft';
   // The formatter's negative goes where the manifest says: a `field` negative lands on the model's negative param.
   if (sentNegative !== undefined) {
-    const negParam = manifest.params.find((p) => /negative/i.test(p.key));
-    if (negParam !== undefined) settings[negParam.key] = sentNegative;
+    Object.assign(settings, negativeSetting(manifest, sentNegative));
   }
   const resolution = String(settings.resolution);
 
@@ -144,5 +143,11 @@ export function generateCard(
     },
   });
 }
+
+/** A `field` negative goes to the manifest's `negative_prompt` param; an `inline` one is already in the text, `none` drops it (A-V7-T12-1). */
+export function negativeSetting(manifest: { capabilities: { negativePrompt: string }; params: readonly { key: string }[] }, negative: string): Record<string, string> {
+  return manifest.capabilities.negativePrompt === 'field' && manifest.params.some((p) => p.key === NEGATIVE_KEY) ? { [NEGATIVE_KEY]: negative } : {};
+}
+const NEGATIVE_KEY = 'negative_prompt';
 
 export const meta = { riskClass: 'spend', requiresApproval: true, reversible: false, spend: 'quote' } as const;
