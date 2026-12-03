@@ -1,4 +1,4 @@
-// Shot prompt formatter (spec 05 §6 steps 0-6, DL-105, DL-104, DL-V7-T11). Pure: no DB, files, clock or env; same input, same bytes.
+// Shot prompt formatter (spec 05 §6 steps 0-6, DL-105, DL-104, DL-113). Pure: no DB, files, clock or env; same input, same bytes.
 import type { CameraLock, ModelManifest, ShotCut, ShotSpec } from '@kine/schema';
 import { kineError } from '../errors';
 import type { FormattedPrompt, ResolvedRef } from '../providers/types';

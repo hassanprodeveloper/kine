@@ -1,4 +1,4 @@
-// shot.promptPreview (03 §4, DL-V7-T11, Q-V7-2): what Generate would send for a shot (override or formatted text) with its lint. Read-only, free.
+// shot.promptPreview (03 §4, DL-113, Q-V7-2): what Generate would send for a shot (override or formatted text) with its lint. Read-only, free.
 import { ShotPromptPreviewPayloadSchema, ShotPromptPreviewResultSchema, type PromptLintIssue } from '@kine/schema';
 import { lintPrompt } from '../lint/prompt';
 import { kineError, KineErrorException } from '../errors';

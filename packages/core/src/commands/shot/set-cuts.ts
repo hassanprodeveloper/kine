@@ -1,4 +1,4 @@
-// shot.setCuts (03 §3, DL-105, DL-V7-T11): replaces all cuts of one shot in one transaction. The cuts tile the duration; the shot's
+// shot.setCuts (03 §3, DL-105, DL-113): replaces all cuts of one shot in one transaction. The cuts tile the duration; the shot's
 // duration is the last `endSec`, checked against its model as shot.update does. A one-cut shot keeps its spec in step.
 import { cutsTilingProblem, ShotSetCutsPayloadSchema, ShotSetCutsResultSchema, type ShotCut } from '@kine/schema';
 import { kineError } from '../../errors';

@@ -1,4 +1,4 @@
-// shot.cuts (03 §4, DL-V7-T11): the cuts of one shot ordered by `ord`; a shot without cut rows gets the one cut its spec implies.
+// shot.cuts (03 §4, DL-113): the cuts of one shot ordered by `ord`; a shot without cut rows gets the one cut its spec implies.
 import { ShotCutsPayloadSchema, ShotCutsResultSchema } from '@kine/schema';
 import { readCuts } from '../domain/shot-cuts';
 import { kineError } from '../errors';

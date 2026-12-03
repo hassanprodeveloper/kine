@@ -46,7 +46,7 @@ export const ShotWritePromptsResultSchema = z.strictObject({ shotIds: z.array(Ul
 export const ShotDismissStaleChainPayloadSchema = z.strictObject({ shotId: UlidSchema });
 export const ShotDismissStaleChainResultSchema = z.strictObject({ shotId: UlidSchema });
 
-/** `shot.setCuts` (03, DL-V7-T11): replaces all cuts of one shot; the tiling rule is checked by the command. */
+/** `shot.setCuts` (03, DL-113): replaces all cuts of one shot; the tiling rule is checked by the command. */
 export const ShotSetCutsPayloadSchema = z.strictObject({ shotId: UlidSchema, cuts: z.array(ShotCutInputSchema).min(1) });
 export const ShotSetCutsResultSchema = z.strictObject({ shotId: UlidSchema, durationSec: z.number().positive() });
 

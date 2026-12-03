@@ -3,7 +3,7 @@ import { UlidSchema } from "../ids";
 import { PromptLintIssueSchema, ShotCutSchema } from "../shotspec";
 import { defineQuerySchemas } from "./map";
 
-/** `shot.cuts {shotId}` (03, DL-V7-T11): the cuts of one shot, ordered by `ord`. */
+/** `shot.cuts {shotId}` (03, DL-113): the cuts of one shot, ordered by `ord`. */
 export const ShotCutsPayloadSchema = z.strictObject({ shotId: UlidSchema });
 export const ShotCutsResultSchema = z.strictObject({ cuts: z.array(ShotCutSchema) });
 
@@ -15,7 +15,7 @@ declare module "./map" {
 
 defineQuerySchemas({ "shot.cuts": { payload: ShotCutsPayloadSchema, result: ShotCutsResultSchema } });
 
-/** `shot.promptPreview {shotId}` (03, DL-V7-T11): what Generate would send for the shot, its lint and the formatter output. */
+/** `shot.promptPreview {shotId}` (03, DL-113): what Generate would send for the shot, its lint and the formatter output. */
 export const ShotPromptPreviewPayloadSchema = z.strictObject({ shotId: UlidSchema });
 export const ShotPromptPreviewResultSchema = z.strictObject({
   source: z.enum(["override", "formatted"]),

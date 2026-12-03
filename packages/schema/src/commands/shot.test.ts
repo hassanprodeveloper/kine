@@ -50,7 +50,7 @@ describe("shot.update modelId/settings, shot.updateMany (DL-93)", () => {
   });
 });
 
-describe("shot.setCuts (DL-V7-T11)", () => {
+describe("shot.setCuts (DL-113)", () => {
   const c = commandSchemas["shot.setCuts"]!;
   const cut = { ord: 1, startSec: 0, endSec: 3, framing: null, angle: null, move: null, action: "A", dialogue: null, refs: [] };
   it("takes a shot id and at least one cut, and answers the duration", () => {
