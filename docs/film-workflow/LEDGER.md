@@ -128,7 +128,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V7-T08 | done | kine-builder | kine-reviewer | 3b5c9097 | 1 |
 | V7-T04 | done | kine-builder | kine-reviewer | 0d8d7202 | 1 |
 | V7-T05 | done | kine-builder | kine-reviewer | 812696c7 | 1 |
-| V7-T14 | todo | | | | |
+| V7-T14 | done | kine-builder | kine-reviewer | c024ea56 | 1 |
 | V7-T12 | todo | | | | |
 | V7-T07 | done | kine-builder | kine-reviewer | e4a12956 | 1 |
 | V7-T06 | todo | | | | |
