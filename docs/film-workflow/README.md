@@ -1,0 +1,112 @@
+# Film workflow v2 plan (Layer 1)
+
+Planner, 2026-12-03. Branch `feature/film-workflow-v2`, cut from `feature/app-design-system-update` at `c83e79b` (`main` is a stub without the code or the redesign docs; owner chose the feature branch, `DECISIONS.md`). Shape and process mirror `docs/redesign/` (DL-65, DL-66): index, shared conventions, runbook, ledger, one card per task under [`tasks/`](tasks/).
+
+Inputs: the Toonflow-app teardown (`Toonflow-app/packages/skills`, read-only reference, ideas only, not copied), the director's method in `lemomo-ai/lemo-opuscar` (`DIRECTOR.md`, `TECHNIQUE.md`, `AGENTS.md`; ideas only, its docs are CC BY-NC 4.0 so no text is copied), Kine's specs `docs/spec/02–16` and the redesign code at `c83e79b`. Abbreviations: `C/` = `packages/core/src/`, `S/` = `packages/schema/src/`, `R/` = `apps/desktop/src/renderer/`, `H/` = `docs/kine-system-design-handoff/`, `FW/` = `docs/film-workflow/`.
+
+## 1. Goal and scope
+
+**Goal.** Rework Kine's script-to-film workflow so that (a) the consistency and prompt-quality practices of the reference app are built into the canvas and its commands, (b) every stage and operation is structured, quoted, checkable and resumable, so a later agent layer (Layer 2) can drive the same commands a human uses, and (c) the whole workflow can be run and tested **without API credits** through a demo mode backed by a fake engine.
+
+In scope (Layer 1):
+1. **Fake engine and demo mode** (V1). First, so every later slice is testable without credits.
+2. Spec and decision-log changes for everything below (V0).
+3. Operations contract, stage ledger, invalidation and "reopen" (V2).
+4. Project preferences and style lock (V3), asset design cards, variants and identity test (V4).
+5. Story structure with a sequence level, idea → treatment → script (V5).
+6. Scene bible and director plan (V6).
+7. Segment spec: a generation holds several cuts; prompt formatter with ownership sentences, constants, camera lock and a free prompt lint (V7).
+8. Packing and clip-to-clip continuity state (V8).
+9. Review rubric, deterministic media checks, contact sheets, retry ladder and lessons (V9).
+10. Sound, rhythm and director review: sound design plan, one timeline, pacing and coverage checks, rights and credits ledger (V12).
+11. Evaluation harness for the adopted rules (V10) and close-out (V11).
+
+Out of scope: **Layer 2 (the director agent)**, which gets its own plan once V2 has landed; the Video editor; export (PLAN 4.x); Home variant B; anything in `docs/redesign/` still open.
+
+## 2. Decisions this plan rests on (owner, 2026-12-03)
+
+| ID | Decision |
+|---|---|
+| Q1 | Keep both: the style text goes into asset-image prompts **and** video prompts. A per-project switch decides, default both on; the evaluation (V10) tests the alternatives. |
+| Q2 | Follow the reference approach: the **generation unit is a segment holding several cuts** (hard cuts at absolute seconds); the viewing unit is the cut. Kine keeps the entity name `shot` for the generation unit and adds `shot_cut` for the viewing unit (naming is A-1 in `OPEN.md`). |
+| Q5 | Add a **sequence level** between the script and scenes (acts and sequences). |
+| Q6 | Scene approval becomes **reopenable with invalidation**: reopening keeps every result, marks dependent work "needs review", and never redoes anything silently. |
+| Fake engine | Build an in-process fake engine (fake provider adapters, a demo LLM backend, a media synthesizer) selectable as **demo mode**, so the workflow can be tested end to end with zero credits. |
+| Autonomy | Human in the loop. Layer 1 only exposes the metadata an agent needs (risk class, approval flag, quote, blocked reason). Layer 2 and any DL-50 carve-out are a separate plan. |
+
+Answers still missing (Q3, Q4, Q7, Q8, Q9) run on stated defaults, listed in [`OPEN.md`](OPEN.md). Silence is not approval; each default is marked and is reported to the owner at the slice it first affects.
+
+## 3. Authority and conflicts
+
+Order for this plan: `docs/spec/README.md` decision log (including the DL rows V0 adds) → `docs/spec/*.md` → this plan's cards → the handoff `H/` for **existing** surfaces (read-only; unchanged). New surfaces follow DL-65: nearest reference pattern, logged as an `A-xx` row in `OPEN.md`.
+
+| Conflict | Handling |
+|---|---|
+| `H/design/docs/workflow-requirements.md` W19 and `canvas-nodes.md` say scene approval is irreversible and the canvas holds the listed nodes only. Q6 and Q5 contradict this. | V0-T08 writes `FW/handoff-requests.md` listing every handoff line the plan changes. Until the owner applies them or rules otherwise (OPEN Q-O1), the V0 decision-log rows win for the surfaces they name, as DL-65 did for the redesign. |
+| DL-50 (no autopilot) | Unchanged in Layer 1. Nothing here generates automatically. The carve-out belongs to the Layer 2 plan. |
+| DL-65 scope freeze of the redesign | This is a separate phase on its own branch. Redesign rows still open (`docs/redesign/LEDGER.md`) are not touched. |
+| Redesign `scripts/redesign-run.sh` and `task-gate.sh` hard-code `docs/redesign` | V0-T09 makes the plan directory configurable. Until it merges, run nothing from this plan through the script. |
+
+## 4. Slices
+
+```mermaid
+flowchart LR
+  V0[V0 Spec and decisions] --> V1[V1 Fake engine and demo mode]
+  V1 --> V2[V2 Operations contract, stage ledger, reopen]
+  V2 --> V3[V3 Preferences and style lock]
+  V3 --> V7[V7 Segment spec and formatter]
+  V2 --> V6[V6 Scene bible and director plan]
+  V6 --> V7
+  V3 --> V4[V4 Asset cards and identity test]
+  V7 --> V8[V8 Packing and continuity]
+  V7 --> V9[V9 Review, QC, retry, lessons]
+  V2 --> V5[V5 Story structure]
+  V9 --> V10[V10 Evaluation harness]
+  V5 --> V11[V11 Close-out]
+  V8 --> V11
+  V10 --> V11
+  V4 --> V11
+```
+
+Run order: V0 → V1 → V2 → V3 → V6 → V7 → V4 → V9 → V12 → V8 → V5 → V10 → V11. Each slice closes (`--close V<n>`) before the next starts. Reasons: V1 first because every later task's gate and demo walkthrough depend on it; V7 is the largest quality gain and is deterministic, so it is early; V5 and V8 change the largest structures and wait for data from earlier slices.
+
+| Slice | Title | Tasks | Cards |
+|---|---|---|---|
+| [V0](tasks/V0.md) | Spec, decisions, tooling | 9 | written |
+| [V1](tasks/V1.md) | Fake engine and demo mode | 10 | written |
+| [V2](tasks/V2.md) | Operations contract, stage ledger, reopen | 11 | written |
+| [V3](tasks/V3.md) | Preferences and style lock | 7 | rows; cards cut before the slice runs |
+| [V4](tasks/V4.md) | Asset design cards, variants, identity test | 7 | rows |
+| [V5](tasks/V5.md) | Story structure (sequences, idea → script) | 8 | rows |
+| [V6](tasks/V6.md) | Scene bible and director plan | 8 | rows |
+| [V7](tasks/V7.md) | Segment spec, formatter, prompt lint | 10 | rows |
+| [V8](tasks/V8.md) | Packing and continuity state | 7 | rows |
+| [V9](tasks/V9.md) | Review rubric, media QC, contact sheets, retry ladder, lessons | 9 | rows |
+| [V10](tasks/V10.md) | Evaluation harness | 4 | rows |
+| [V11](tasks/V11.md) | Close-out | 4 | rows |
+| [V12](tasks/V12.md) | Sound, rhythm and director review | 7 | rows |
+
+**Why V0–V2 have cards and V3–V11 have rows.** The redesign's later cards were revised after earlier slices taught something (it needed amendments 1–6). The rows below carry goal, files, dependencies and acceptance headline; a `kine-planner` run cuts each slice's rows into cards at the start of that slice (RUNBOOK §"Start a slice"), using what the previous slice's verification report found.
+
+## 5. Test strategy
+
+- **Demo-first.** From V1 on, no gate, behavior spec or walkthrough uses real credentials. Real-provider checks are recorded contract fixtures (spec 14 §4) and the V10 evaluation, which the owner runs by hand with a capped budget.
+- **The fake engine tests workflow, not image quality.** It verifies state, ordering, invalidation, quotes, failure handling and UI. It cannot tell whether a face stays consistent. Quality claims come only from V10.
+- **Every new LLM step ships a demo output** (`C/llm/steps/<name>.demo.ts`, convention in CONVENTIONS), and every new provider-touching operation works through the fake adapters.
+- **Walkthrough.** V11 adds one scripted run of the whole pipeline in demo mode (script → sequences → scenes → bible → segments → drafts → review → finals), headless, with a network guard that fails on any outbound provider request.
+- Unit and migration tests follow CONVENTIONS (TDD for core and schema, forward-only migrations with FK checks).
+
+## 6. Risks
+
+| Risk | Mitigation |
+|---|---|
+| Handoff contradiction (W19, node list) blocks UI cards | V0-T08 request list; `A-xx` defaults; owner ruling Q-O1 before V2-T09 |
+| Segment-with-cuts migration touches `shot`, `card`, prompts and takes | V7-T01 keeps one-cut shots identical to today's shots; migration tested on the v2/v3 project fixtures |
+| Demo mode could leak into a real project or use real keys | V1-T06 separate demo workspace, vault never read in demo, network guard, mode cannot change while work runs |
+| Toonflow rules are hypotheses about model behaviour | Enter as defaults behind switches; V10 measures them; unverified model facts stay UNVERIFIED (`kine-external-facts`) |
+| Token budget | Cards small, one row per run, script-driven (RUNBOOK), per-scene LLM contexts |
+| Toonflow licence | `package.json` says MIT; `LICENSE` not read. Built-in skills are written fresh (V3, V7 rows), no text copied |
+
+## 7. Index of files
+
+[`CONVENTIONS.md`](CONVENTIONS.md) · [`RUNBOOK.md`](RUNBOOK.md) · [`LEDGER.md`](LEDGER.md) · [`DECISIONS.md`](DECISIONS.md) · [`OPEN.md`](OPEN.md) · [`tasks/`](tasks/) (slice notes `V<n>.md`, cards `V<n>-T<nn>.md`) · `verification/` (created by the run) · reference analysis: the Toonflow teardown and the Layer 1 plan artifact produced in the planning session.
