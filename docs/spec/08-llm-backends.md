@@ -306,6 +306,20 @@ Every step starts a **fresh session** (`--session-id`); only the invalid-output 
 | `filmContext.update` | after script / sheets / scenes approval | none | 3 | low | `{markdown, changeSummary}` |
 | `lesson.propose` | grouped issues reach the DL-100 rule, or "Remember this" | none | 2 | low | `{lessonId?: string, lesson: string \| null}` (returns the existing id when it already covers the issues) |
 
+**Planned steps (film workflow v2; none built).** Each row is a contract fixed before code. Every step starts a fresh session and gets its context by the §9 assembly; the context budget is that assembly's per-step cap, set in the owning slice's card and not here. "Demo output" means the step has a sibling `<name>.demo.ts` exporting a deterministic `demoOutput(input)` validated against the output schema in the step's test (film-workflow CONVENTIONS; suspended while V1 is paused, due when V1 resumes). Skill files are built-in skills under `apps/desktop/resources/skills/<skill>/SKILL.md`, written fresh by the owning card.
+
+| Step | Slice row | Input | Output zod schema (built in its slice) | Skill file | Context budget | Demo output |
+|---|---|---|---|---|---|---|
+| `treatment.write` | V5-T02 | approved script, video-type profile, style axes | `TreatmentOutputSchema` (three candidate structures with reason for the chosen one, logline, arc, benchmark, shot list with reason per shot, beat sheet) | `apps/desktop/resources/skills/treatment-write/SKILL.md` | §9 assembly, cap set in V5 | required |
+| `script.review` | V5-T05 | script, treatment | `ScriptReviewOutputSchema` (summary of problems; no rewrite) | `apps/desktop/resources/skills/script-review/SKILL.md` | §9 assembly, cap set in V5 | required |
+| `scene.plan` | V6-T02 | scene, scene bible, treatment, profile | `ScenePlanOutputSchema` (intent, coverage list, camera moves, signature shot candidate, move variety) | `apps/desktop/resources/skills/scene-plan/SKILL.md` | §9 assembly, cap set in V6 | required |
+| `scene.bible` | V6-T01 | scene, script context, subjects | `SceneBibleOutputSchema` (place, time, weather, light, who is present, what carries over) | `apps/desktop/resources/skills/scene-bible/SKILL.md` | §9 assembly, cap set in V6 | required |
+| `look.derive` | V3-T05 | reference or description text | `LookDeriveOutputSchema` (style axis texts) | `apps/desktop/resources/skills/look-derive/SKILL.md` | §9 assembly, cap set in V3 | required |
+| `take.review` | V9-T02 | take frames, shot spec, rubric | `TakeReviewOutputSchema` (rubric scores per axis, issues) | `apps/desktop/resources/skills/take-review/SKILL.md` | §9 assembly, cap set in V9 | required |
+| `take.endState` | V8-T03 | take frames, shot spec | `TakeEndStateOutputSchema` (pose, position, light, props) | `apps/desktop/resources/skills/take-end-state/SKILL.md` | §9 assembly, cap set in V8 | required |
+| `sound.plan` | V12-T01 | scenes, scene bibles, shot actions, profile | `SoundPlanOutputSchema` (per section ambience bed, main foley, music state; an entry per visible action) | `apps/desktop/resources/skills/sound-plan/SKILL.md` | §9 assembly, cap set in V12 | required |
+| `director.review` | V12-T05 | treatment, sound plan, pacing results | `DirectorReviewOutputSchema` (one batched fix list) | `apps/desktop/resources/skills/director-review/SKILL.md` | §9 assembly, cap set in V12 | required |
+
 `script.extract` fields:
 
 | Object | Fields | Missing rule |
