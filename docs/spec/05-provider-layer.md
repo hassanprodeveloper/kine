@@ -189,6 +189,8 @@ Adapters are pure apart from `submit/getStatus/list/cancel`, which go through th
 
 ### 4.1 Schema (`@kine/schema/manifest.ts`)
 
+**Native multi-cut (DL-V7-T11, Q-V7-1):** no manifest declares native multi-cut input and the schema has no field for it; a native form needs a `kine-researcher` file and a spec change first.
+
 ```ts
 // Visibility (DL-36): a manifest whose required facts are not confirmed by official docs (or a recorded fixture) is not shipped/visible; unconfirmed optional capabilities ship off.
 ModelManifest = z.object({
@@ -314,7 +316,9 @@ ShotCut = z.object({
 });
 ```
 
-Rules: cuts tile `0 … durationSec` with no gap or overlap; `durationSec` = the last `endSec`. In v2 the per-cut fields (`subjectAction`, `shotSize`, `cameraAngle`, `cameraMovement`) live on the cut; the shot-level fields (lens, lighting, mood, environment, sound, references, continuityNotes, negative, `durationSec`) stay on the spec. A one-cut shot is identical to today's shot, so V7 migrates old specs by building one cut from them.
+Rules: cuts tile `0 … durationSec` with no gap or overlap; `durationSec` = the last `endSec`. In v2 the per-cut fields (`subjectAction`, `shotSize`, `cameraAngle`, `cameraMovement`) live on the cut; the shot-level fields (lens, lighting, mood, environment, sound, references, continuityNotes, negative, `durationSec`) stay on the spec. A one-cut shot is identical to today's shot, so V7 migrates old specs by building one cut from them (rule: 02 `shot_cut`).
+
+**One-cut sync (DL-V7-T11).** On a one-cut shot every writer of the per-cut spec fields (`shot.create`, `shot.update`, `persistShots`, `shot.writePrompts`) writes the same values to cut 1. On a multi-cut shot the cuts are the source and `shot.writePrompts` writes the spec only.
 
 ## 6. Prompt formatter
 
@@ -327,13 +331,18 @@ formatPrompt(spec, cuts, { manifest, style, sceneStyleOverride, refsOrdered, sub
 
 | Step | Rule |
 |---|---|
+| 0. Scene constants (DL-V7-T11, DL-112) | When the shot's scene has a bible, `sceneConstantsBlock(bible)` (`packages/core/src/scene/bible.ts`) comes first in the prompt, verbatim; the budget never trims it. |
 | 1. Order refs | Order: keyframes and chain frame, then characters (in order of appearance), props, location, voice. Each ref gets its token index. |
+| 1a. Ownership (DL-V7-T11) | After the ref tokens are assigned, one sentence per character, prop or location ref, in token order: `The person in <Token> is <Name>.`, `The object in <Token> is <Name>.`, `The place in <Token> is <Name>.` No sentence when `refSyntax` is `none`. The budget never trims these sentences. |
 | 2. Tokens | `image_n_text`: "Image 1", "Video 1", "Audio 1". Seedance's portrait guide says to name assets as "Image 1", not by ID (https://docs.byteplus.com/en/docs/modelark/seedance-portrait-asset-guide). `bracket_image_n`: `[Image1]` (display in overlay). `at_name`: `@<element name>` for Kling elements (https://kling.ai/document-api/api/video/3-0-omni/video-omni). `none`: describe refs in words (OpenAI, Gemini). Audio refs (docs 2026-11-28, `docs/research/2026-11-28/Q-5-4.md`): `Audio n` (also `@Audio n`), numbered by audio upload order like images; asset IDs must not replace tokens (https://docs.byteplus.com/docs/en/modelark/seedance-2-5-prompt-guide.md, https://docs.byteplus.com/docs/en/modelark/seedance-2-0-prompt-guide.md). |
 | 3. Sections | Order: subject+action (with ref tokens) → shot size, angle, movement, lens → environment → lighting, mood → style block (scene override replaces the project style) → dialogue (native-audio models only; Seedance form per its prompt guide, docs 2026-11-28: one binding sentence per speaker with a voice ref, `[Image k depicts <Name> and] <Name> uses the voice timbre from Audio n.`, then each line `<delivery clause> <Name> says in <dialogueLanguage>: {<text>}` — lines in `{}`, language named for non-Chinese lines; exact template fixed by the formatter golden test) → sound (native-audio only) → continuity. |
-| 3a. Cuts (DL-105) | One cut: sections as in step 3, unchanged. Several cuts: the prompt lists the cuts in order, each prefixed with its time range (`0–3s:`), each carrying its own framing, angle, movement, action and dialogue; shot-level sections (environment, lighting, mood, style, sound, continuity) are written once. Cuts are always written into one prompt, never split into several generations. A manifest may declare native multi-cut input; the formatter then uses that form. Budget (step 5) never drops a cut's action. |
+| 3a. Cuts (DL-105) | One cut: sections as in step 3, unchanged. Several cuts: the prompt lists the cuts in order, each prefixed with its time range (`0–3s:`), each carrying its own framing, angle, movement, action and dialogue; shot-level sections (environment, lighting, mood, style, sound, continuity) are written once. Cuts are always written into one prompt, never split into several generations. No manifest declares native multi-cut input (DL-V7-T11, Q-V7-1); every model gets the cuts written into one prompt. Budget (step 5) never drops a cut's action. |
+| 3b. Camera lock (DL-V7-T11, DL-112) | When the scene's plan is `confirmed` and has a coverage item at the shot's 0-based position among its scene's shots (by `order_key`), every cut's movement is replaced by `Camera: static, no movement.` or `Camera: <label> only, no other movement.` (label = the `CameraLock` move with `_` as a space). Otherwise the cut's `move` text is used as before. |
 | 4. Negative | `field` → separate param. `inline` → appended as "Avoid: …". `none` → dropped (listed in `truncatedFields`). |
-| 5. Budget | When `chars > prompt.maxChars` (or `recommendedChars` if set), drop or trim fields in order: sound → mood → continuity → lighting detail → environment detail → style free text. Never drop subjectAction, ref tokens or dialogue. If it is still too long, the prompt is blocked with `preflight_failed` and the user is told to shorten it. |
-| 6. Override | `shot.prompt_override` (user-edited) replaces the output of steps 1–5. The formatter then only validates length and token presence. |
+| 5. Budget | When `chars > prompt.maxChars` (or `recommendedChars` if set), drop or trim fields in order: sound → mood → continuity → lighting detail → environment detail → style free text. Never drop subjectAction, ref tokens or dialogue, nor (DL-V7-T11) the constants block (step 0) or ownership sentences (step 1a). If it is still too long, the prompt is blocked with `preflight_failed` and the user is told to shorten it. |
+| 6. Override | A non-empty `shot.prompt_override` (user-edited) is sent verbatim and replaces the output of steps 0–5; the formatter then only validates length and token presence. When it is empty or NULL, Generate sends the formatter output (DL-V7-T11, Q-V7-2). |
+
+**Code (DL-V7-T11).** `formatShotPrompt` in `packages/core/src/prompt/format.ts`; the context (shot, cuts, scene bible and plan, refs, subjects, style) is built by `shotFormatContext` in `packages/core/src/prompt/context.ts`. The formatter's refs are exactly what Generate sends (Q-V7-9); auto-attaching look sheets is an open item.
 
 **Style text per target (DL-104).** The formatter reads `project.style_policy` through `stylePolicyOf` (core `domain/style-policy`; missing or corrupt JSON reads as both on) and the project's `style_lock` (02 `project`) and inserts the axis words verbatim, never reworded:
 
@@ -346,6 +355,10 @@ formatPrompt(spec, cuts, { manifest, style, sceneStyleOverride, refsOrdered, sub
 The approved style-lock test image is also attached as a style reference where the model's manifest accepts a `style` ref. When a switch is off, the style block is omitted for that target and listed in `truncatedFields`. Step 5 trims style free text first; the lock's axis words are trimmed only after it.
 
 Claude rewrite runs only when a skill applies in mode `rewrite` (DL-14, [11](11-skills.md)). The rewritten prompt goes through steps 5–6. The take stores both prompts in `take.request_json.promptBeforeRewrite` and `.prompt`.
+
+### 6a. Prompt lint (DL-V7-T11)
+
+Pure `lintPrompt(formatted, ctx)` in `packages/core/src/lint/prompt.ts` returns `[{code: 'too_long'|'contradiction'|'unowned_ref'|'vague_word', severity: 'warn'|'error', message, match: string|null}]`. `too_long`: `error` above `prompt.maxChars`, `warn` above `recommendedChars`. `contradiction` (word pairs) and `vague_word` (word list) read the data file `packages/core/src/lint/data/prompt.en.json` (English, written fresh). `unowned_ref`: a token in the text with no ref, or a character, prop or location ref with no ownership sentence. Advisory: never blocks Generate (PF-PROMPT and the budget stay the only prompt blocks); free, no LLM. Surfaced by `shot.promptPreview` ([03](03-api-contract.md)).
 
 ## 7. Reference assembly
 
