@@ -16,6 +16,7 @@ import { orderKeysBetween } from '../../domain/order-key';
 import { discoverCommands } from '../registry';
 import { buildV2Db, REAL_PROJECT_MIGRATIONS } from '../../project/__fixtures__/v2-db';
 import { openProjectDb } from '../../project/db';
+import { upsertStage } from '../../stages/repo';
 
 type Result = Extract<Envelope, { kind: 'result' }>;
 const migrations = resolve(__dirname, '../../../../../migrations');
@@ -448,6 +449,50 @@ describe('scene commands', () => {
       expect(code(await r.call('scene.update', { id: ids[0], summary: 'new' }))).toBe('locked');
       expect(code(await r.call('scene.delete', { id: ids[0] }))).toBe('locked');
       expect(code(await r.call('scene.reorder', { id: ids[0], after: null }))).toBe('locked');
+    });
+  });
+
+  describe('scene.reopen (V2-T04, ST-04)', () => {
+    async function approved() {
+      const r = await boot();
+      const { ids } = seed(r, 1);
+      const sql = r.open.db.sqlite;
+      sql.prepare('INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES (?,?,?,?,4,?)').run('h1', ids[0], 'a', 'h1', '{}');
+      sql.prepare("INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at) VALUES ('a1','image','sheet','x.png','ready','generated',1)").run();
+      for (const [t, id, st] of [['scene', ids[0]!, 'scene'], ['shot', 'h1', 'shot']] as const)
+        upsertStage(r.open.db.orm, { projectId: r.projectId, subjectType: t, subjectId: id, stage: st, status: 'confirmed', now: 1 });
+      await r.ok('scene.approve', { sceneId: ids[0] });
+      return { r, id: ids[0]! };
+    }
+    const stat = (r: Rig, sub: string) => rows(r, 'SELECT status, reopen_count AS c, reopened_at AS at FROM stage_record WHERE subject_id = ?', sub)[0]!;
+
+    it('is registered with meta', async () => {
+      const mod = await import('./reopen');
+      expect(discoverCommands().get('scene.reopen')?.stream).toBe('project');
+      expect(mod.meta.reversible).toBe(true);
+    });
+
+    it('reopens: keeps files and shots, marks downstream needs_review, then re-approve works', async () => {
+      const { r, id } = await approved();
+      expect(code(await r.call('scene.update', { id, slugline: 'X' }))).toBe('locked');
+      const out = await r.ok<{ invalidatedCount: number }>('scene.reopen', { sceneId: id, reason: 'recut' });
+      expect(out.invalidatedCount).toBe(1);
+      expect(rows(r, 'SELECT approved_at FROM scene')[0]!['approved_at']).toBeNull();
+      expect(rows(r, 'SELECT id FROM asset')).toHaveLength(1);
+      expect(rows(r, 'SELECT id FROM shot')).toHaveLength(1);
+      expect(stat(r, 'h1')['status']).toBe('needs_review');
+      expect(stat(r, id)).toMatchObject({ status: 'draft', c: 1 });
+      expect(stat(r, id)['at']).not.toBeNull();
+      expect(eventTypes(r)).toContain('scene.reopened');
+      await r.ok('scene.update', { id, slugline: 'X' });
+      expect((await r.ok<{ outcome: string }>('scene.approve', { sceneId: id })).outcome).toBe('approved');
+    });
+
+    it('refuses a scene that is not approved', async () => {
+      const r = await boot();
+      const { ids } = seed(r, 1);
+      const res = await r.call('scene.reopen', { sceneId: ids[0] });
+      expect(res.ok ? 'ok' : res.error.message).toMatch(/^not_approved/);
     });
   });
 });

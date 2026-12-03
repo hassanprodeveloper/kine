@@ -1,6 +1,6 @@
-// scene.approve (W19, C13, A-6): approval belongs to one scene and is irreversible (OPEN-2, no unapprove). Writes
+// scene.approve (W19, C13, A-6): approval belongs to one scene and is reopenable with `scene.reopen` (DL-107). Writes
 // `scene.approved_at` and freezes each `scene_subject.look_id` to the look used. It starts no job, attempt or LLM run.
-// A repeat answers `already_approved` and changes and announces nothing.
+// A repeat answers `already_approved`; after a reopen `approved_at` is NULL, so it approves again and changes and announces nothing.
 import { SceneApprovePayloadSchema, SceneApproveResultSchema } from '@kine/schema';
 import { kineError } from '../../errors';
 import { lookUsed } from '../../domain/look-used';
@@ -38,4 +38,4 @@ export const command = defineCommand({
   },
 });
 
-export const meta = { riskClass: 'lock', requiresApproval: true, reversible: false, spend: 'none' } as const;
+export const meta = { riskClass: 'lock', requiresApproval: true, reversible: true, spend: 'none' } as const;
