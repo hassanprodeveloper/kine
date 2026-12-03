@@ -624,4 +624,115 @@ describe('scene commands', () => {
       expect(rows(r, "SELECT id FROM stage_record WHERE stage = 'bible'")).toEqual([]);
     });
   });
+  describe('scene.setPlan / scene.writePlan (V6-T02, SB-04)', () => {
+    const bible = { place: 'Kitchen', time: 'Night', weather: 'Rain', light: 'Lamp', present: [], carriesOver: [] };
+    const plan = {
+      intent: 'Ana waits alone.',
+      coverage: [
+        { purpose: 'Establish the room', framing: 'wide', camera: { kind: 'static' }, reason: 'Shows where she is.' },
+        { purpose: 'Her face', framing: 'close', camera: { kind: 'move', move: 'dolly_in' }, reason: 'The wait gets heavy.' },
+      ],
+      signatureShot: { index: 1, reason: 'The push is the scene.' },
+      moveVariety: 'One push, rest static.',
+    };
+    async function rig(script: NonNullable<Parameters<typeof createFakeBackend>[0]>['script'] = []) {
+      const backend = createFakeBackend({ script });
+      const r = await boot('Gen', backend);
+      const { ids } = seed(r, 3);
+      const sql = r.open.db.sqlite;
+      ids.forEach((id, i) => sql.prepare('UPDATE scene SET text = ? WHERE id = ?').run(['T-ONE', 'T-TWO', 'T-THREE'][i], id));
+      return { r, backend, ids };
+    }
+    const counts = (r: Rig) => rows(r, 'SELECT (SELECT COUNT(*) FROM job) AS j, (SELECT COUNT(*) FROM attempt) AS a')[0];
+
+    it('is registered with meta', async () => {
+      const set = await import('./set-plan');
+      const write = await import('./write-plan');
+      expect(discoverCommands().get('scene.setPlan')?.stream).toBe('project');
+      expect(discoverCommands().get('scene.writePlan')?.stream).toBe('project');
+      expect(set.meta).toEqual({ riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' });
+      expect(write.meta).toEqual({ riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' });
+    });
+
+    it('setPlan stores the plan, moves scene:plan to awaiting_confirmation, emits events, runs nothing', async () => {
+      const { r, ids } = await rig();
+      expect(await r.ok('scene.setPlan', { sceneId: ids[1], plan })).toEqual({ sceneId: ids[1] });
+      expect(JSON.parse(rows(r, 'SELECT plan_json AS p FROM scene WHERE id = ?', ids[1])[0]!['p'] as string)).toEqual(plan);
+      expect(rows(r, "SELECT status FROM stage_record WHERE subject_id = ? AND stage = 'plan'", ids[1])).toEqual([{ status: 'awaiting_confirmation' }]);
+      expect(eventTypes(r)).toEqual(expect.arrayContaining(['scene.upserted', 'stage.updated']));
+      expect(rows(r, 'SELECT id FROM llm_run')).toEqual([]);
+      expect(counts(r)).toEqual({ j: 0, a: 0 });
+      const d = await r.query<{ plan: unknown; planStage: string }>('scene.detail', { sceneId: ids[1] });
+      expect(d.plan).toEqual(plan);
+      expect(d.planStage).toBe('awaiting_confirmation');
+    });
+
+    it('setPlan refuses an invalid plan and an unknown scene, storing nothing', async () => {
+      const { r, ids } = await rig();
+      expect(code(await r.call('scene.setPlan', { sceneId: ids[0], plan: { ...plan, coverage: [] } }))).not.toBe('ok');
+      expect(code(await r.call('scene.setPlan', { sceneId: ulid(), plan }))).toBe('invalid_request');
+      expect(rows(r, 'SELECT id FROM scene WHERE plan_json IS NOT NULL')).toEqual([]);
+      expect(rows(r, "SELECT id FROM stage_record WHERE stage = 'plan'")).toEqual([]);
+    });
+
+    it('setPlan on a confirmed plan marks the scene\'s shots with results needs_review; a draft plan leaves them', async () => {
+      const { r, ids } = await rig();
+      const sql = r.open.db.sqlite;
+      sql.prepare('INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES (?,?,?,?,4,?)').run('h1', ids[0], 'a', 'h1', '{}');
+      sql.prepare('INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES (?,?,?,?,4,?)').run('h2', ids[1], 'a', 'h2', '{}');
+      upsertStage(r.open.db.orm, { projectId: r.projectId, subjectType: 'scene', subjectId: ids[0], stage: 'plan', status: 'draft', now: 1 });
+      upsertStage(r.open.db.orm, { projectId: r.projectId, subjectType: 'scene', subjectId: ids[1], stage: 'plan', status: 'confirmed', now: 1 });
+      upsertStage(r.open.db.orm, { projectId: r.projectId, subjectType: 'shot', subjectId: 'h1', stage: 'shot', status: 'confirmed', now: 1 });
+      upsertStage(r.open.db.orm, { projectId: r.projectId, subjectType: 'shot', subjectId: 'h2', stage: 'shot', status: 'confirmed', now: 1 });
+      await r.ok('scene.setPlan', { sceneId: ids[0], plan });
+      expect(rows(r, "SELECT status FROM stage_record WHERE subject_id = 'h1'")).toEqual([{ status: 'confirmed' }]);
+      await r.ok('scene.setPlan', { sceneId: ids[1], plan });
+      expect(rows(r, "SELECT status FROM stage_record WHERE subject_id = 'h2'")).toEqual([{ status: 'needs_review' }]);
+      expect(rows(r, "SELECT status FROM stage_record WHERE subject_id = ? AND stage = 'plan'", ids[1])).toEqual([{ status: 'awaiting_confirmation' }]);
+      expect(counts(r)).toEqual({ j: 0, a: 0 });
+    });
+
+    it('writePlan without a bible is refused no_bible: and runs nothing', async () => {
+      const { r, backend, ids } = await rig([{ kind: 'ok', output: { plan } } as never]);
+      const res = await r.call('scene.writePlan', { sceneId: ids[1] });
+      expect(code(res)).toBe('invalid_request');
+      expect(!res.ok && res.error.message).toMatch(/^no_bible:/);
+      expect(backend.calls).toHaveLength(0);
+      expect(rows(r, 'SELECT id FROM llm_run')).toEqual([]);
+      expect(rows(r, 'SELECT id FROM scene WHERE plan_json IS NOT NULL')).toEqual([]);
+    });
+
+    it('writePlan sends this scene and its bible only, stores a validated plan, one llm_run, awaiting_confirmation', async () => {
+      const { r, backend, ids } = await rig([{ kind: 'ok', output: { plan } } as never]);
+      r.open.db.sqlite.prepare('UPDATE scene SET bible_json = ? WHERE id = ?').run(JSON.stringify(bible), ids[1]);
+      const res = await r.ok<{ sceneId: string; plan: unknown }>('scene.writePlan', { sceneId: ids[1] });
+      expect(res).toEqual({ sceneId: ids[1], plan });
+      const user = backend.calls[0]!.req!.user;
+      expect(user).toContain('T-TWO');
+      expect(user).toContain('Place: Kitchen');
+      expect(user).not.toContain('T-ONE');
+      expect(user).not.toContain('T-THREE');
+      expect(JSON.parse(rows(r, 'SELECT plan_json AS p FROM scene WHERE id = ?', ids[1])[0]!['p'] as string)).toEqual(plan);
+      expect(rows(r, "SELECT step, status FROM llm_run WHERE step = 'scene.plan'")).toEqual([{ step: 'scene.plan', status: 'succeeded' }]);
+      expect(rows(r, "SELECT status FROM stage_record WHERE subject_id = ? AND stage = 'plan'", ids[1])).toEqual([{ status: 'awaiting_confirmation' }]);
+      expect(counts(r)).toEqual({ j: 0, a: 0 });
+    });
+
+    it('the context carries the profile shotRules when an override sets some', async () => {
+      const { r, backend, ids } = await rig([{ kind: 'ok', output: { plan } } as never]);
+      const sql = r.open.db.sqlite;
+      sql.prepare('UPDATE scene SET bible_json = ? WHERE id = ?').run(JSON.stringify(bible), ids[1]);
+      sql.prepare('UPDATE project SET preferences_json = ?').run(JSON.stringify({ fields: {}, custom: [], profileOverrides: { shotRules: ['RULE-ALPHA'] } }));
+      await r.ok('scene.writePlan', { sceneId: ids[1] });
+      expect(backend.calls[0]!.req!.user).toContain('RULE-ALPHA');
+    });
+
+    it('a backend failure stores nothing', async () => {
+      const { r, ids } = await rig([]);
+      r.open.db.sqlite.prepare('UPDATE scene SET bible_json = ? WHERE id = ?').run(JSON.stringify(bible), ids[1]);
+      expect(code(await r.call('scene.writePlan', { sceneId: ids[1] }))).not.toBe('ok');
+      expect(rows(r, 'SELECT id FROM scene WHERE plan_json IS NOT NULL')).toEqual([]);
+      expect(rows(r, "SELECT id FROM stage_record WHERE stage = 'plan'")).toEqual([]);
+    });
+  });
 });

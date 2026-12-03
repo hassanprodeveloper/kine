@@ -1,5 +1,7 @@
 import * as z from "zod";
 import { SceneBibleSchema } from "../scene-bible";
+import { ScenePlanSchema } from "../scene-plan";
+import { StageStatusSchema } from "../stage";
 import { UlidSchema } from "../ids";
 import { defineQuerySchemas } from "./map";
 import { SHOT_STATES } from "../events/shot";
@@ -116,6 +118,9 @@ export const SceneDetailResultSchema = z.strictObject({
   shotsNodeId: z.string().nullable(),
   /** V6-T01: the scene bible; null until set or written. Optional in the type so renderer fixtures that predate V6 still type-check; the engine always sends it. */
   bible: SceneBibleSchema.nullable().optional(),
+  /** V6-T02: the director plan and the status of its `scene:plan` row; null without one. Optional for the same reason as `bible`. */
+  plan: ScenePlanSchema.nullable().optional(),
+  planStage: StageStatusSchema.nullable().optional(),
 });
 export type SceneDetailResult = z.output<typeof SceneDetailResultSchema>;
 export type SceneSubjectUse = z.output<typeof SceneSubjectUseSchema>;

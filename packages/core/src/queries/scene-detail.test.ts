@@ -95,6 +95,15 @@ describe('scene.detail', () => {
     expect(run('s1').bible).toEqual(bible);
   });
 
+  it('returns the plan and its stage, null when unset', () => {
+    scene();
+    expect(run('s1')).toMatchObject({ plan: null, planStage: null });
+    const plan = { intent: 'Ana waits.', coverage: [{ purpose: 'Establish', framing: 'wide', camera: { kind: 'static' }, reason: 'Where she is' }], signatureShot: null, moveVariety: '' };
+    db.prepare("UPDATE scene SET plan_json = ? WHERE id = 's1'").run(JSON.stringify(plan));
+    db.prepare("INSERT INTO stage_record (id, project_id, subject_type, subject_id, stage, status, updated_at) VALUES ('st1', (SELECT id FROM project LIMIT 1), 'scene', 's1', 'plan', 'awaiting_confirmation', 1)").run();
+    expect(run('s1')).toMatchObject({ plan, planStage: 'awaiting_confirmation' });
+  });
+
   describe('look used', () => {
     beforeEach(() => {
       scene();

@@ -1,6 +1,7 @@
 import * as z from "zod";
 import { UlidSchema } from "../ids";
 import { SceneBibleSchema } from "../scene-bible";
+import { ScenePlanSchema } from "../scene-plan";
 import { defineCommandSchemas } from "./map";
 
 // Scene commands (03 §3 `scene`; 04 §7 Scenes list lock). Positions are named by a neighbour, never an index:
@@ -64,6 +65,14 @@ export const SceneSetBibleResultSchema = z.strictObject({ sceneId: UlidSchema })
 export const SceneWriteBiblePayloadSchema = z.strictObject({ sceneId: UlidSchema });
 export const SceneWriteBibleResultSchema = z.strictObject({ sceneId: UlidSchema, bible: SceneBibleSchema });
 
+/** `scene.setPlan {sceneId, plan}` (V6-T02): writes the scene plan by hand; it then waits for confirmation (`scene:plan` `awaiting_confirmation`). */
+export const SceneSetPlanPayloadSchema = z.strictObject({ sceneId: UlidSchema, plan: ScenePlanSchema });
+export const SceneSetPlanResultSchema = z.strictObject({ sceneId: UlidSchema });
+
+/** `scene.writePlan {sceneId}` (V6-T02): Claude drafts the plan from this scene and its bible; refused `no_bible:` without a bible. */
+export const SceneWritePlanPayloadSchema = z.strictObject({ sceneId: UlidSchema });
+export const SceneWritePlanResultSchema = z.strictObject({ sceneId: UlidSchema, plan: ScenePlanSchema });
+
 declare module "./map" {
   interface CommandMap {
     "scene.create": { payload: z.input<typeof SceneCreatePayloadSchema>; result: z.output<typeof SceneCreateResultSchema> };
@@ -78,6 +87,8 @@ declare module "./map" {
     "scene.undoEdit": { payload: z.input<typeof SceneUndoEditPayloadSchema>; result: z.output<typeof SceneUndoEditResultSchema> };
     "scene.setBible": { payload: z.input<typeof SceneSetBiblePayloadSchema>; result: z.output<typeof SceneSetBibleResultSchema> };
     "scene.writeBible": { payload: z.input<typeof SceneWriteBiblePayloadSchema>; result: z.output<typeof SceneWriteBibleResultSchema> };
+    "scene.setPlan": { payload: z.input<typeof SceneSetPlanPayloadSchema>; result: z.output<typeof SceneSetPlanResultSchema> };
+    "scene.writePlan": { payload: z.input<typeof SceneWritePlanPayloadSchema>; result: z.output<typeof SceneWritePlanResultSchema> };
   }
 }
 
@@ -94,4 +105,6 @@ defineCommandSchemas({
   "scene.undoEdit": { payload: SceneUndoEditPayloadSchema, result: SceneUndoEditResultSchema },
   "scene.setBible": { payload: SceneSetBiblePayloadSchema, result: SceneSetBibleResultSchema },
   "scene.writeBible": { payload: SceneWriteBiblePayloadSchema, result: SceneWriteBibleResultSchema },
+  "scene.setPlan": { payload: SceneSetPlanPayloadSchema, result: SceneSetPlanResultSchema },
+  "scene.writePlan": { payload: SceneWritePlanPayloadSchema, result: SceneWritePlanResultSchema },
 });
