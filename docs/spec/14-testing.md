@@ -100,7 +100,7 @@ Fake `claude` executable (`tooling/fake-claude`, Node script; `.cmd` shim on Win
 | Strict chaining gate + last-frame chaining | 6 |
 | Skills: rewrite vs append raw; versions recorded on take | 7 |
 | Idea → synopsis → script | 8 |
-| Each additional provider thin path | 9 |
+| Each additional provider thin path (`apps/desktop/e2e/providers.spec.ts`: key save, key test and model pick for every listed provider; generation to a thumbnail only for BytePlus Seedance, the only `ModelAdapter`, Q-V15-3) | 9 |
 | Window close → tray keeps job running → completes | 1 |
 
 ## Demo mode (DL-108)

@@ -9,6 +9,10 @@
 //        Kine only downloads from https (12 §7), so with KINE_FAKE_PROVIDER_TLS_KEY / _CERT (PEM file paths) a second HTTPS
 //        listener serves it and `content.video_url` points there (launch the app with NODE_EXTRA_CA_CERTS=<cert>);
 //        the script prints `LISTENING_TLS <port>` after `LISTENING <port>`. Without them the URL is plain http.
+//   V15-T12 key-test routes for the providers with a client but no ModelAdapter (Q-V13-3), each under its own prefix so the app's
+//   KINE_TEST_<ID>_BASE_URL (honoured only with KINE_TEST_MODE=1, in each provider module) points at `http://127.0.0.1:<port>/<id>/...`:
+//   GET /openai/v1/models (Bearer) | /google/v1beta/models (x-goog-api-key; bad key 400) | /kling/account/costs (Bearer; 200 {code:0}, bad key 401 {code:1000})
+//   | /minimax/v2/query/video_generation (Bearer). Valid keys are the same `test-valid` family; anything else 401 (Gemini 400).
 //   POST /__scenario {create, poll?}             change scenarios at runtime (test tooling only)
 // Create scenarios (env KINE_FAKE_PROVIDER_CREATE at start, or POST /__scenario): ok | fail-401 | fail-5xx | drop-after-send.
 //   fail-401 -> 401 AuthenticationError (rejected, no task); fail-5xx -> 500 (no task, but the client cannot know);
@@ -30,6 +34,34 @@ const TASKS = `${BASE}/contents/generations/tasks`;
 const CLIP = path.join(path.dirname(fileURLToPath(import.meta.url)), 'media', 'clip.mp4');
 const CREATE_SCENARIOS = new Set(['ok', 'fail-401', 'fail-5xx', 'drop-after-send']);
 const POLL_SCENARIOS = new Set(['ok', 'fail-task', 'fail-content']);
+
+/** Key-test routes of the providers without a ModelAdapter (V15-T12). Shapes follow each client's mapping of 200 / 401 / 400. */
+export const KEY_TEST_ROUTES = {
+  '/openai/v1/models': {
+    header: 'authorization',
+    ok: { object: 'list', data: [] },
+    badStatus: 401,
+    bad: { error: { message: 'Incorrect API key provided.', type: 'invalid_request_error', code: 'invalid_api_key' } },
+  },
+  '/google/v1beta/models': {
+    header: 'x-goog-api-key',
+    ok: { models: [] },
+    badStatus: 400,
+    bad: { error: { code: 400, message: 'API key not valid. Please pass a valid API key.', status: 'INVALID_ARGUMENT' } },
+  },
+  '/kling/account/costs': {
+    header: 'authorization',
+    ok: { code: 0, message: 'SUCCEED', request_id: 'fake-request', data: { status: 0, resource_pack_subscribe_infos: [] } },
+    badStatus: 401,
+    bad: { code: 1000, message: 'Authentication failed', request_id: 'fake-request' },
+  },
+  '/minimax/v2/query/video_generation': {
+    header: 'authorization',
+    ok: { tasks: [], base_resp: { status_code: 0, status_msg: 'success' } },
+    badStatus: 401,
+    bad: { base_resp: { status_code: 1004, status_msg: 'login fail: Please carry the API secret key in the Authorization field' } },
+  },
+};
 
 function sendJson(res, status, body) {
   const text = JSON.stringify(body);
@@ -161,6 +193,16 @@ export function createFakeProvider(opts = {}) {
         sendJson(res, 200, taskBody(id, req.headers.host));
         return;
       }
+    }
+    if (req.method === 'GET' && url.pathname in KEY_TEST_ROUTES) {
+      const r = KEY_TEST_ROUTES[url.pathname];
+      const key = r.header === 'authorization' ? bearer(req) : (req.headers[r.header] ?? null);
+      if (!isValidKey(typeof key === 'string' ? key : null)) {
+        sendJson(res, r.badStatus, r.bad);
+        return;
+      }
+      sendJson(res, 200, r.ok);
+      return;
     }
     if (req.method === 'GET' && url.pathname === `${BASE}/models`) {
       if (!isValidKey(bearer(req))) {
