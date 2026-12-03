@@ -97,6 +97,21 @@ const createSubject = (r: Rig, kind: 'character' | 'prop' | 'location', name: st
 const setProject = (r: Rig, set: string, v: unknown): void => void r.open.db.sqlite.prepare(`UPDATE project SET ${set} = ?`).run(JSON.stringify(v));
 const takes = (r: Rig) => rows(r, 'SELECT * FROM take ORDER BY number');
 
+describe('sheet.generate intent dedupe (ST-07)', () => {
+  it('returns the existing take for an identical call; force spends again', async () => {
+    const r = await boot();
+    setProject(r, 'settings_json', { defaultImageModel: 'seedream-5.5' });
+    const c = await createSubject(r, 'prop', 'Key');
+    const a = await r.ok<{ takeIds: string[]; deduped?: true }>('sheet.generate', { lookId: c.lookId });
+    const b = await r.ok<{ takeIds: string[]; deduped?: true }>('sheet.generate', { lookId: c.lookId });
+    expect(b).toMatchObject({ takeIds: a.takeIds, deduped: true });
+    expect(takes(r)).toHaveLength(1);
+    const d = await r.ok<{ deduped?: true }>('sheet.generate', { lookId: c.lookId, force: true });
+    expect(d.deduped).toBeUndefined();
+    expect(takes(r)).toHaveLength(2);
+  });
+});
+
 describe('sheet.generate', () => {
   it('is registered on the project stream', () => {
     expect(discoverCommands().get('sheet.generate')?.stream).toBe('project');
