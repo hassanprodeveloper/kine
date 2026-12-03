@@ -1,5 +1,6 @@
 /* DL-88: each side panel scrolls on its own; the window and the page never scroll. */
 .root {
+  background: var(--bg);
   height: 100%;
   display: flex;
   overflow: hidden;

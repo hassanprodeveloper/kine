@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, MessageChannelMain, protocol, safeStorage, screen, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, dialog, MessageChannelMain, nativeTheme, protocol, safeStorage, screen, shell, utilityProcess } from 'electron';
 import {
   APP_HOST,
   APP_SCHEME,
@@ -17,6 +17,7 @@ import { installTestHooks } from './test-hooks';
 import { shouldHideWindow } from './test-window';
 import { LEGACY_USER_DATA_NAME, migrateLegacyUserData, resolveProjectsRoot, resolveUserDataDir, resolveUserDataPath } from './user-data';
 import { loadWindowState, MIN_WINDOW_SIZE, type WindowStateFs, WindowStateSaver, windowStateFile } from './window-state';
+import { windowBackgroundOptions } from './window-background';
 
 // DL-76: resolve userData first and always pin it, so productName "Kine" never moves it; then name the app.
 // DL-95 (2): move the legacy folder first (only without a KINE_USER_DATA override).
@@ -121,6 +122,8 @@ function createWindow(): void {
     ...bounds,
     // Hidden test window still paints (paintWhenInitiallyHidden defaults to true); nothing calls show()/focus().
     ...(hideWindow ? { show: false } : {}),
+    // Theme background before the renderer paints (no white flash); dark unless the OS is light.
+    ...windowBackgroundOptions(nativeTheme.shouldUseDarkColors ? 'dark' : 'light'),
     minWidth: MIN_WINDOW_SIZE.width,
     minHeight: MIN_WINDOW_SIZE.height,
     // Design handoff: 44px title bar drawn by the renderer; 12px lights centred, 14px from the left.
