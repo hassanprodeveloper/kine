@@ -1,6 +1,6 @@
 // The Film node's Preferences dialog (V3-T11, DL-111 (3)–(6), A-V3-T11-1): Video type, "What the director needs" with each value's
 // source, and the benchmark note. Save sends only touched fields. The load/save steps are plain functions over the bridge client.
-import { useEffect, useState } from 'react';
+import { useEffect, useReducer } from 'react';
 import { VIDEO_TYPES, type QueryMap, type VideoType } from '@kine/schema';
 import { Button, TextArea } from '../ui';
 import { Dialog } from '../sheets/Dialog';
@@ -62,73 +62,115 @@ export async function changeType(kine: PrefsClient, videoType: VideoType, stream
 
 export const errorText = (err: unknown): string => (err instanceof Error && err.message !== '' ? err.message : 'The preferences could not be saved');
 
-export function PreferencesDialog({ onClose, client }: { onClose(): void; client?: PrefsClient }) {
-  const kine = client ?? (getKine() as unknown as PrefsClient);
-  const projectId = useKine((s) => s.ui.projectId);
-  const stream = `project:${projectId ?? ''}`;
-  const [prefs, setPrefs] = useState<Prefs | null>(null);
-  const [touched, setTouched] = useState<Record<string, unknown>>({});
-  const [custom, setCustom] = useState<CustomRow[] | null>(null);
-  const [bench, setBench] = useState<{ learn: string; avoid: string } | null>(null);
-  const [pendingType, setPendingType] = useState<VideoType | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    kine.query('project.preferences', {}, stream).then(setPrefs, (e: unknown) => setError(errorText(e)));
-  }, [kine, stream]);
-  const run = (work: () => Promise<void>): void => {
-    setBusy(true);
-    setError(null);
-    work().then(
-      () => setBusy(false),
-      (e: unknown) => {
-        setBusy(false);
-        setError(errorText(e));
-      },
-    );
-  };
-  if (prefs === null) {
-    return (
-      <Dialog title="Preferences" onClose={onClose} width={560}>
-        {error === null ? <p className="k-dialog__text">Loading…</p> : <span className="k-field__help" role="alert">{error}</span>}
-      </Dialog>
-    );
+/** The opening load: `project.preferences` lands in the state, or its refusal does. */
+export function loadPrefs(kine: PrefsClient, stream: string, dispatch: (a: Action) => void): Promise<void> {
+  return kine.query('project.preferences', {}, stream).then(
+    (prefs) => dispatch({ t: 'loaded', prefs }),
+    (e: unknown) => dispatch({ t: 'error', message: errorText(e) }),
+  );
+}
+
+export interface DialogState {
+  prefs: Prefs | null;
+  touched: Record<string, unknown>;
+  custom: CustomRow[] | null;
+  bench: { learn: string; avoid: string } | null;
+  pendingType: VideoType | null;
+  error: string | null;
+  busy: boolean;
+}
+export const initialState: DialogState = { prefs: null, touched: {}, custom: null, bench: null, pendingType: null, error: null, busy: false };
+export type Action =
+  | { t: 'loaded'; prefs: Prefs }
+  | { t: 'error'; message: string }
+  | { t: 'busy' }
+  | { t: 'idle' }
+  | { t: 'ask'; type: VideoType }
+  | { t: 'cancel' }
+  | { t: 'touch'; key: string; value: unknown }
+  | { t: 'custom'; rows: CustomRow[] }
+  | { t: 'bench'; value: { learn: string; avoid: string } };
+
+export function reduce(s: DialogState, a: Action): DialogState {
+  switch (a.t) {
+    case 'loaded':
+      return { ...s, prefs: a.prefs, pendingType: null, busy: false, error: null };
+    case 'error':
+      return { ...s, error: a.message, busy: false };
+    case 'busy':
+      return { ...s, busy: true, error: null };
+    case 'idle':
+      return { ...s, busy: false };
+    case 'ask':
+      return { ...s, pendingType: a.type };
+    case 'cancel':
+      return { ...s, pendingType: null, error: null };
+    case 'touch':
+      return { ...s, touched: { ...s.touched, [a.key]: a.value } };
+    case 'custom':
+      return { ...s, custom: a.rows };
+    case 'bench':
+      return { ...s, bench: a.value };
   }
-  const { inputs, sources } = inputsOf(prefs);
-  const rows = custom ?? customRowsOf(prefs);
-  const benchVal = bench ?? { learn: prefs.benchmark?.learn ?? '', avoid: prefs.benchmark?.avoid ?? '' };
-  if (pendingType !== null) {
-    return (
-      <Dialog title="Change the video type?" onClose={() => setPendingType(null)} width={460}>
-        <p className="k-dialog__text">Change the video type? Director plans made so far will be marked for review. Nothing is redone.</p>
-        {error === null ? null : <span className="k-field__help" role="alert">{error}</span>}
-        <div className="k-dialog__actions">
-          <button type="button" className="k-btn k-btn--ghost" onClick={() => setPendingType(null)}>
-            Cancel
-          </button>
-          <Button
-            variant="primary"
-            disabled={busy}
-            onClick={() =>
-              run(async () => {
-                setPrefs(await changeType(kine, pendingType, stream));
-                setPendingType(null);
-              })
-            }
-          >
-            Change
-          </Button>
-        </div>
-      </Dialog>
-    );
+}
+
+/** Change: `project.setVideoType`, then the new type's defaults (or the engine's refusal) land in the state. */
+export async function confirmChange(kine: PrefsClient, s: DialogState, stream: string, dispatch: (a: Action) => void): Promise<void> {
+  if (s.pendingType === null) return;
+  dispatch({ t: 'busy' });
+  try {
+    dispatch({ t: 'loaded', prefs: await changeType(kine, s.pendingType, stream) });
+  } catch (e) {
+    dispatch({ t: 'error', message: errorText(e) });
   }
+}
+
+/** Save: sends the edits, then closes; a refusal stays in the dialog. */
+export async function submit(kine: PrefsClient, s: DialogState, dispatch: (a: Action) => void, onClose: () => void): Promise<void> {
+  if (s.prefs === null) return;
+  dispatch({ t: 'busy' });
+  try {
+    await saveEdits(kine, inputsOf(s.prefs).inputs, { touched: s.touched, custom: s.custom, benchmark: s.bench });
+    dispatch({ t: 'idle' });
+    onClose();
+  } catch (e) {
+    dispatch({ t: 'error', message: errorText(e) });
+  }
+}
+
+const Alert = ({ error }: { error: string | null }) => (error === null ? null : <span className="k-field__help" role="alert">{error}</span>);
+
+/** The confirm shown after picking another video type. */
+export function ConfirmView({ s, onCancel, onChange }: { s: DialogState; onCancel(): void; onChange(): void }) {
   return (
-    <Dialog title="Preferences" onClose={onClose} width={560}>
+    <>
+      <p className="k-dialog__text">Change the video type? Director plans made so far will be marked for review. Nothing is redone.</p>
+      <Alert error={s.error} />
+      <div className="k-dialog__actions">
+        <button type="button" className="k-btn k-btn--ghost" onClick={onCancel}>
+          Cancel
+        </button>
+        <Button variant="primary" disabled={s.busy} onClick={onChange}>
+          Change
+        </Button>
+      </div>
+    </>
+  );
+}
+
+export function PreferencesView({ s, dispatch, onSave, onClose }: { s: DialogState; dispatch(a: Action): void; onSave(): void; onClose(): void }) {
+  const prefs = s.prefs;
+  if (prefs === null) return s.error === null ? <p className="k-dialog__text">Loading…</p> : <Alert error={s.error} />;
+  const { inputs, sources } = inputsOf(prefs);
+  const rows = s.custom ?? customRowsOf(prefs);
+  const bv = s.bench ?? { learn: prefs.benchmark?.learn ?? '', avoid: prefs.benchmark?.avoid ?? '' };
+  return (
+    <>
       <div className="k-field">
         <label className="k-field__label" htmlFor="pref-video-type">
           Video type
         </label>
-        <select id="pref-video-type" className="k-sel" value={prefs.videoType} onChange={(e) => e.target.value !== prefs.videoType && setPendingType(e.target.value as VideoType)}>
+        <select id="pref-video-type" className="k-sel" value={prefs.videoType} onChange={(e) => e.target.value !== prefs.videoType && dispatch({ t: 'ask', type: e.target.value as VideoType })}>
           {VIDEO_TYPES.map((t) => (
             <option key={t} value={t}>
               {typeLabel(t)}
@@ -136,40 +178,54 @@ export function PreferencesDialog({ onClose, client }: { onClose(): void; client
           ))}
         </select>
       </div>
-      <PreferenceFields inputs={inputs} sources={sources} touched={touched} onTouch={(k, v) => setTouched((t) => ({ ...t, [k]: v }))} custom={rows} onCustom={setCustom} />
+      <PreferenceFields inputs={inputs} sources={sources} touched={s.touched} onTouch={(key, value) => dispatch({ t: 'touch', key, value })} custom={rows} onCustom={(r) => dispatch({ t: 'custom', rows: r })} />
       <div className="k-section" data-section="benchmark">
         <span className="k-field__label">Benchmark</span>
         <div className="k-field">
           <label className="k-field__label" htmlFor="pref-bench-learn">
             What to learn from references
           </label>
-          <TextArea id="pref-bench-learn" value={benchVal.learn} onChange={(e) => setBench({ ...benchVal, learn: e.target.value })} />
+          <TextArea id="pref-bench-learn" value={bv.learn} onChange={(e) => dispatch({ t: 'bench', value: { ...bv, learn: e.target.value } })} />
         </div>
         <div className="k-field">
           <label className="k-field__label" htmlFor="pref-bench-avoid">
             What not to take
           </label>
-          <TextArea id="pref-bench-avoid" value={benchVal.avoid} onChange={(e) => setBench({ ...benchVal, avoid: e.target.value })} />
+          <TextArea id="pref-bench-avoid" value={bv.avoid} onChange={(e) => dispatch({ t: 'bench', value: { ...bv, avoid: e.target.value } })} />
         </div>
       </div>
-      {error === null ? null : <span className="k-field__help" role="alert">{error}</span>}
+      <Alert error={s.error} />
       <div className="k-dialog__actions">
         <button type="button" className="k-btn k-btn--ghost" onClick={onClose}>
           Cancel
         </button>
-        <Button
-          variant="primary"
-          disabled={busy}
-          onClick={() =>
-            run(async () => {
-              await saveEdits(kine, inputs, { touched, custom, benchmark: bench });
-              onClose();
-            })
-          }
-        >
+        <Button variant="primary" disabled={s.busy} onClick={onSave}>
           Save
         </Button>
       </div>
+    </>
+  );
+}
+
+/** Opens by loading `project.preferences`; the state machine is `reduce`, the effects are `confirmChange` and `submit`. */
+export function PreferencesDialog({ onClose, client }: { onClose(): void; client?: PrefsClient }) {
+  const kine = client ?? (getKine() as unknown as PrefsClient);
+  const projectId = useKine((st) => st.ui.projectId);
+  const stream = `project:${projectId ?? ''}`;
+  const [s, dispatch] = useReducer(reduce, initialState);
+  useEffect(() => {
+    loadPrefs(kine, stream, dispatch);
+  }, [kine, stream]);
+  if (s.pendingType !== null) {
+    return (
+      <Dialog title="Change the video type?" onClose={() => dispatch({ t: 'cancel' })} width={460}>
+        <ConfirmView s={s} onCancel={() => dispatch({ t: 'cancel' })} onChange={() => void confirmChange(kine, s, stream, dispatch)} />
+      </Dialog>
+    );
+  }
+  return (
+    <Dialog title="Preferences" onClose={onClose} width={560}>
+      <PreferencesView s={s} dispatch={dispatch} onSave={() => void submit(kine, s, dispatch, onClose)} onClose={onClose} />
     </Dialog>
   );
 }

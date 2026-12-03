@@ -1,7 +1,8 @@
+import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { PreferenceFields } from '../home/PreferenceFields';
-import { changeType, customRowsOf, errorText, inputsOf, saveEdits, type Prefs, type PrefsClient } from './PreferencesDialog';
+import { changeType, confirmChange, ConfirmView, customRowsOf, errorText, initialState, inputsOf, loadPrefs, PreferencesView, reduce, saveEdits, submit, type Action, type DialogState, type Prefs, type PrefsClient } from './PreferencesDialog';
 
 const prefs = (over: Partial<Prefs> = {}): Prefs =>
   ({
@@ -22,6 +23,76 @@ const stub = (next?: Prefs) => {
   const query = vi.fn(() => Promise.resolve(next ?? prefs()));
   return { kine: { command, query } as unknown as PrefsClient, command, query };
 };
+
+// Dialog-level flow: the reducer and effects the component runs, with a stubbed client; views render to static markup (no DOM in this suite).
+const drive = () => {
+  let s: DialogState = initialState;
+  const dispatch = (a: Action): void => {
+    s = reduce(s, a);
+  };
+  return { get: () => s, dispatch };
+};
+const html = (el: ReactElement): string => renderToStaticMarkup(el);
+const noop = () => undefined;
+
+describe('Preferences dialog flow', () => {
+  it('opening loads project.preferences and shows the sources', async () => {
+    const { kine, query } = stub();
+    const d = drive();
+    await loadPrefs(kine, 'project:p', d.dispatch);
+    expect(query).toHaveBeenCalledWith('project.preferences', {}, 'project:p');
+    const h = html(<PreferencesView s={d.get()} dispatch={d.dispatch} onSave={noop} onClose={noop} />);
+    expect(h).toContain('value="60"');
+    expect(h).toContain('>Default<');
+    expect(h).toContain('>Inferred<');
+  });
+  it('switching type shows the confirm; Cancel sends nothing and returns to the form', () => {
+    const { command } = stub();
+    const d = drive();
+    d.dispatch({ t: 'loaded', prefs: prefs() });
+    d.dispatch({ t: 'ask', type: 'music_video' });
+    expect(d.get().pendingType).toBe('music_video');
+    expect(html(<ConfirmView s={d.get()} onCancel={noop} onChange={noop} />)).toContain('Director plans made so far will be marked for review. Nothing is redone.');
+    d.dispatch({ t: 'cancel' });
+    expect(d.get().pendingType).toBeNull();
+    expect(command).not.toHaveBeenCalled();
+  });
+  it('Change sends project.setVideoType and re-renders the new defaults', async () => {
+    const next = prefs({ videoType: 'music_video', fields: [{ key: 'lengthSec', label: 'Length (seconds)', type: 'number', why: '', value: 210, source: 'default' }] as never });
+    const { kine, command } = stub(next);
+    const d = drive();
+    d.dispatch({ t: 'loaded', prefs: prefs() });
+    d.dispatch({ t: 'ask', type: 'music_video' });
+    await confirmChange(kine, d.get(), 'project:p', d.dispatch);
+    expect(command.mock.calls).toEqual([['project.setVideoType', { videoType: 'music_video' }]]);
+    expect(d.get().pendingType).toBeNull();
+    const h = html(<PreferencesView s={d.get()} dispatch={d.dispatch} onSave={noop} onClose={noop} />);
+    expect(h).toContain('value="210"');
+    expect(h).toContain('<option value="music_video" selected');
+  });
+  it('an invalid_request refusal shows its message in the dialog and keeps it open', async () => {
+    const refusal = Object.assign(new Error('lengthSec must be a number'), { code: 'invalid_request' });
+    const kine = { command: vi.fn(() => Promise.reject(refusal)), query: vi.fn() } as unknown as PrefsClient;
+    const d = drive();
+    d.dispatch({ t: 'loaded', prefs: prefs() });
+    d.dispatch({ t: 'touch', key: 'lengthSec', value: -1 });
+    const onClose = vi.fn();
+    await submit(kine, d.get(), d.dispatch, onClose);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(d.get().busy).toBe(false);
+    const h = html(<PreferencesView s={d.get()} dispatch={d.dispatch} onSave={noop} onClose={noop} />);
+    expect(h).toContain('role="alert"');
+    expect(h).toContain('lengthSec must be a number');
+  });
+  it('the same refusal on Change shows in the confirm', async () => {
+    const kine = { command: vi.fn(() => Promise.reject(new Error('not allowed'))), query: vi.fn() } as unknown as PrefsClient;
+    const d = drive();
+    d.dispatch({ t: 'loaded', prefs: prefs() });
+    d.dispatch({ t: 'ask', type: 'custom' });
+    await confirmChange(kine, d.get(), 'p', d.dispatch);
+    expect(html(<ConfirmView s={d.get()} onCancel={noop} onChange={noop} />)).toContain('not allowed');
+  });
+});
 
 describe('Preferences dialog logic', () => {
   it('shows each value with its source and the profile options', () => {

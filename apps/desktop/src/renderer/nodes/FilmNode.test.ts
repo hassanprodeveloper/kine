@@ -1,5 +1,8 @@
 // Film rows are derived from selected takes (W27): scene then shot order, and the key changes only with a selected take.
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { FilmNodeView } from '../canvas/design/FilmNodeView';
 import type { Event } from '@kine/schema';
 import { applyFrame } from '../store/apply-frame';
 import { createKineStore } from '../store';
@@ -58,5 +61,14 @@ describe('Film node lessons (V13-T04)', () => {
     expect(lessonItems(lessonsKeyOf(store.getState()))[0]).toMatchObject({ id: 'L1', status: 'approved', scopeKind: 'film', evidenceCount: 1 });
     applyFrame(store, { stream: P, fromSeq: 3, toSeq: 3, events: [ev(3, 'L1', { status: 'retired' })] });
     expect(lessonItems(lessonsKeyOf(store.getState()))[0]!.status).toBe('retired');
+  });
+});
+
+describe('Film node Preferences button (V3-T11)', () => {
+  const view = (extra: object) => renderToStaticMarkup(createElement(FilmNodeView, { sub: '', badge: { tone: 'brand', icon: 'loader', label: 'In progress' }, rows: [], onEditBrief: () => undefined, ...extra }));
+  it('sits after Edit brief when onPreferences is given, and is absent otherwise', () => {
+    const h = view({ onPreferences: () => undefined });
+    expect(h).toMatch(/Edit brief<\/button><button[^>]*>Preferences<\/button>/);
+    expect(view({})).not.toContain('Preferences');
   });
 });
