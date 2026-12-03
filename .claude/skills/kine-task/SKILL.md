@@ -7,10 +7,12 @@ description: Builder procedure for one Kine plan task — pre-flight questions, 
 
 You own one task (redesign: one card per session, DL-66). Done = its acceptance met, gate green, one commit, report written.
 
-## Redesign cards (DL-65) — when the parent gives you `docs/redesign/tasks/<ID>.md`
+## Plan cards (DL-65) — when the parent gives you `<plan>/tasks/<ID>.md`
+
+`<plan>` is the plan directory named in the prompt (`docs/film-workflow`, `docs/redesign`, ...); the active one is in `docs/process/active-plan`.
 
 These rules replace §1–§3 below for redesign work; §4 and §5 still apply.
-- **Read only:** the card, `docs/redesign/CONVENTIONS.md`, the slice notes `tasks/S<n>.md` the first time, and the files and reference HTML the card cites. Grep `UNSPECIFIED.md` for the U/Q/A IDs the card names; do not read it whole. Do not read `PLAN.final.md`, verification reports or `docs/archive/`.
+- **Read only:** the card, `<plan>/CONVENTIONS.md`, the slice notes `tasks/S<n>.md` the first time, and the files and reference HTML the card cites. Grep the plan's open-items file (`UNSPECIFIED.md` or `OPEN.md`) for the U/Q/A IDs the card names; do not read it whole. Do not read `PLAN.final.md`, verification reports or `docs/archive/`.
 - **No pre-flight stop** for something the design does not show: build the nearest reference pattern and add an `A-xx` row (CONVENTIONS). Return `NEEDS_CONTEXT` only for a missing external fact, a data or IPC change beyond the card, or a card that contradicts itself.
 - **Gate:** `bash scripts/task-gate.sh <ID> [--static …] [--live …]` replaces the separate gate commands. Paste its summary lines into the report. On a failure, read only the failing part of the log it names.
 - **Context budget (DL-66).** Every turn re-sends everything you have read, so each file you print is paid for again on every later turn. Work like a surgeon:

@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Q-O1 | The handoff says scene approval is irreversible (W19) and the canvas holds the listed nodes only. Q6 and Q5 change that. Do the V0 decision-log rows win for those surfaces until the handoff is updated (the DL-65 precedent), or do you update the handoff first? | V0 rows win; `handoff-requests.md` lists the lines | V2-T04, V2-T09 |
 | Q3 | Scene plan and scene bible: tabs in the scene review panel, or new canvas nodes? | Tabs (no new node) | V6 |
-| Q4 | Identity test cost: 10 generations per principal character OK? | Tiers: principal 10, supporting 3, background none; low-resolution drafts; the batch runs only after a quote | V4 |
+| Q4 | ~~Identity test cost~~ **Answered:** no identity test (Toonflow has none); edit an element by prompt (V4-T04) and a "Draft first" checkbox (V4-T08) | owner ruling | V4 |
 | Q7 | Prompt language for the lint word lists and trigger tables | English; word lists live in data files per language so another language is a data change | V7 |
 | Q8 | Slice order as in the README | Yes, as written | all |
 | Q9 | Build the A/B evaluation harness (V10) so each adopted rule is backed by a result | Yes, V10 | V10 |
@@ -16,7 +16,7 @@
 | ID | Question | Needed by |
 |---|---|---|
 | Q-O2 | Should demo mode be offered during first-run setup and in Settings, or hidden behind a developer switch? Default: both, with a visible DEMO badge. | V1-T07 |
-| Q-O4 | Initial video types for the project-creation picker. Default: short film (narrative), commercial / ad, music video, explainer / educational, social short (vertical), documentary-style, and `custom`. Each gets a profile file in V3-T08; owner may add, drop or rename. | V3-T08 |
+| Q-O4 | **Answered:** short video, short film or story, drama episode, long-form film, music video, explainer or documentary, `custom`; no ads. Original question: initial video types for the project-creation picker. Default: short film (narrative), commercial / ad, music video, explainer / educational, social short (vertical), documentary-style, and `custom`. Each gets a profile file in V3-T08; owner may add, drop or rename. | V3-T08 |
 | Q-O3 | May demo output be exported (export renders marked "DEMO" in the picture)? Default: yes, burned-in watermark text on every fake clip and image. | V1-T02 |
 | Q-O5 | Export (PLAN 4.x, S22) was excluded in the first draft and is now V16. Do you want it in this plan, and why is S22 marked blocked in the redesign ledger? Default: included as V16. | V16 |
 | Q-O6 | Lessons (PL-78): should lessons also be injected into first-generation steps, or only into `take.revise` as today? Default: only `take.revise`. | V13-T04 |

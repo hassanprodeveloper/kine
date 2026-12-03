@@ -11,7 +11,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V0 Spec, decisions, tooling | todo | `verification/V0.md` |
 | V1 Fake engine and demo mode | **paused** (owner, 2026-12-03) | `verification/V1.md` |
 | V2 Operations contract, stage ledger, reopen | todo | `verification/V2.md` |
-| V3–V12 | todo (rows only; cards cut at slice start) | |
+| V3–V16 | todo (rows only; `plan-run.sh --cut V<n>` at slice start) | |
 
 ## Tasks
 
@@ -25,7 +25,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V0-T06 | todo | | | | |
 | V0-T07 | todo | | | | |
 | V0-T08 | todo | | | | |
-| V0-T09 | todo | | | | |
+| V0-T09 | done (planning session, see DECISIONS) | parent | dry-run diff | | 1 |
 | V1-T01 | todo | | | | |
 | V1-T02 | todo | | | | |
 | V1-T03 | todo | | | | |

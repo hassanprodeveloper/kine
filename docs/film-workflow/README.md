@@ -12,7 +12,7 @@ In scope (Layer 1):
 1. **Fake engine and demo mode** (V1). First, so every later slice is testable without credits.
 2. Spec and decision-log changes for everything below (V0).
 3. Operations contract, stage ledger, invalidation and "reopen" (V2).
-4. Project preferences, **video type with director profile** and style lock (V3), asset design cards, variants and identity test (V4).
+4. Project preferences, **video type with director profile** and style lock (V3), asset design cards, variants, edit-by-prompt and a "Draft first" switch (V4).
 5. Story structure with a sequence level, idea → treatment → script (V5).
 6. Scene bible and director plan (V6).
 7. Segment spec: a generation holds several cuts; prompt formatter with ownership sentences, constants, camera lock and a free prompt lint (V7).
@@ -24,6 +24,8 @@ In scope (Layer 1):
 Also in scope, **carried forward** from earlier plans after an audit of the PRD, PLAN and redesign docs (V13 to V16, `DECISIONS.md`): every planned-but-unbuilt feature, including export, voices, keyframes, import, spend log and release items.
 
 Out of scope: **Layer 2 (the director agent)**, which gets its own plan once V2 has landed; the built-in video editor (PLAN slice 10); the mobile remote; Home variant B; ElevenLabs redub.
+
+**Product principle (owner, 2026-12-03).** The canvas is a **raw, expert video-making tool**: every option a filmmaker working by hand needs is exposed and editable, and every automated step has a manual equivalent. With it a user can make any kind of video, short or long form (short video, short story, drama, long film, ...). Built-in skills per video type and the Layer 2 agent come later and are out of scope, but every stage and operation is built so that skills or an agent can drive the same commands a human uses (V2 operation metadata, `project.next`, quotes, blocked reasons). The director only reads the chosen video type and its inputs; it never forces a style.
 
 ## 2. Decisions this plan rests on (owner, 2026-12-03)
 
@@ -48,7 +50,7 @@ Order for this plan: `docs/spec/README.md` decision log (including the DL rows V
 | `H/design/docs/workflow-requirements.md` W19 and `canvas-nodes.md` say scene approval is irreversible and the canvas holds the listed nodes only. Q6 and Q5 contradict this. | V0-T08 writes `FW/handoff-requests.md` listing every handoff line the plan changes. Until the owner applies them or rules otherwise (OPEN Q-O1), the V0 decision-log rows win for the surfaces they name, as DL-65 did for the redesign. |
 | DL-50 (no autopilot) | Unchanged in Layer 1. Nothing here generates automatically. The carve-out belongs to the Layer 2 plan. |
 | DL-65 scope freeze of the redesign | This is a separate phase on its own branch. Redesign rows still open (`docs/redesign/LEDGER.md`) are not touched. |
-| Redesign `scripts/redesign-run.sh` and `task-gate.sh` hard-code `docs/redesign` | V0-T09 makes the plan directory configurable. Until it merges, run nothing from this plan through the script. |
+| Runner hard-coded `docs/redesign` | Done: `scripts/plan-run.sh` reads `docs/process/active-plan` (V0-T09). |
 
 ## 4. Slices
 
@@ -60,7 +62,7 @@ flowchart LR
   V3 --> V7[V7 Segment spec and formatter]
   V2 --> V6[V6 Scene bible and director plan]
   V6 --> V7
-  V3 --> V4[V4 Asset cards and identity test]
+  V3 --> V4[V4 Asset cards, edit by prompt, draft first]
   V7 --> V8[V8 Packing and continuity]
   V7 --> V9[V9 Review, QC, retry, lessons]
   V2 --> V5[V5 Story structure]
@@ -71,15 +73,20 @@ flowchart LR
   V4 --> V11
 ```
 
-Run order: V0 → V2 → V3 → V13 → V6 → V7 → V4 → V9 → V12 → V14 → V8 → V5 → V10 → V16 → V15 → V11. **V1 (fake engine) is paused by the owner (2026-12-03)** and rejoins right after V0 if resumed; V2 no longer depends on it. Each slice closes (`--close V<n>`) before the next starts. Reasons: V1 first because every later task's gate and demo walkthrough depend on it; V7 is the largest quality gain and is deterministic, so it is early; V5 and V8 change the largest structures and wait for data from earlier slices.
+**Parallel lanes.** Two runner processes, each in its own terminal, merge onto the branch under a lock (`scripts/plan-run.sh`). Lane A owns every schema, migration and spec-decision row; lane B takes only rows with no migration and files disjoint from lane A's current slice. A row starts only when its Depends are merged.
+- Lane A (core): V0 → V2 → V3 → V6 → V7 → V4 → V9 → V12 → V8 → V5 → V10.
+- Lane B (carry-forward): V13 rows without schema (T11, T12, T03, T05, T06, T10 first) → the rest of V13 after V3 → V14 → V16 → V15.
+- V11 closes after both lanes.
+
+Single-lane run order: V0 → V2 → V3 → V13 → V6 → V7 → V4 → V9 → V12 → V14 → V8 → V5 → V10 → V16 → V15 → V11. **V1 (fake engine) is paused by the owner (2026-12-03)** and rejoins right after V0 if resumed; V2 no longer depends on it. Each slice closes (`--close V<n>`) before the next starts. Reasons: V1 first because every later task's gate and demo walkthrough depend on it; V7 is the largest quality gain and is deterministic, so it is early; V5 and V8 change the largest structures and wait for data from earlier slices.
 
 | Slice | Title | Tasks | Cards |
 |---|---|---|---|
 | [V0](tasks/V0.md) | Spec, decisions, tooling | 9 | written |
 | [V1](tasks/V1.md) | Fake engine and demo mode (**paused**) | 10 | written, not scheduled |
 | [V2](tasks/V2.md) | Operations contract, stage ledger, reopen | 11 | written |
-| [V3](tasks/V3.md) | Preferences, video type and style lock | 8 | rows; cards cut before the slice runs |
-| [V4](tasks/V4.md) | Asset design cards, variants, identity test | 7 | rows |
+| [V3](tasks/V3.md) | Preferences, video type and style lock | 9 | rows; cards cut before the slice runs |
+| [V4](tasks/V4.md) | Asset design cards, variants, prompt edits, draft-first | 8 | rows |
 | [V5](tasks/V5.md) | Story structure (sequences, idea → script) | 8 | rows |
 | [V6](tasks/V6.md) | Scene bible and director plan | 8 | rows |
 | [V7](tasks/V7.md) | Segment spec, formatter, prompt lint | 10 | rows |
@@ -88,7 +95,7 @@ Run order: V0 → V2 → V3 → V13 → V6 → V7 → V4 → V9 → V12 → V14 
 | [V10](tasks/V10.md) | Evaluation harness | 4 | rows |
 | [V11](tasks/V11.md) | Close-out | 4 | rows |
 | [V12](tasks/V12.md) | Sound, rhythm and director review | 7 | rows |
-| [V13](tasks/V13.md) | Carried-forward foundations (refs sent, shot prompts, lessons, ffmpeg, UI gaps) | 10 | rows |
+| [V13](tasks/V13.md) | Carried-forward foundations and owner bugs (refs sent, shot prompts, lessons, ffmpeg, white flash, click-outside) | 12 | rows |
 | [V14](tasks/V14.md) | Carried-forward production features (keyframes, voices, Idea node, import, spend log, ...) | 13 | rows |
 | [V15](tasks/V15.md) | Release hardening | 6 | rows |
 | [V16](tasks/V16.md) | Export and import (PLAN 4.x, S22) | 6 | rows |

@@ -45,7 +45,8 @@ if [ $do_verify = 1 ]; then
 fi
 
 # 2. behavior specs for the card's IDs
-card="docs/redesign/tasks/$id.md"
+card="${PLAN_DIR:-docs/redesign}/tasks/$id.md"
+[ -f "$card" ] || card=$(ls docs/*/tasks/"$id".md 2>/dev/null | head -1)
 if [ $do_behavior = 1 ]; then
   ids=""; [ -f "$card" ] && ids=$(sed -nE 's/^- IDs: *//p' "$card" | head -1 | grep -oE '\b[A-Z][A-Z0-9]*[0-9]+[a-z]?\b' | sort -u)
   specs=(); for i in $ids; do for f in "$DESK"/tests/behavior/"$i"-*.spec.ts; do [ -f "$f" ] && specs+=("tests/behavior/$(basename "$f")"); done; done

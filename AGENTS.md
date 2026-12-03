@@ -2,16 +2,22 @@
 
 Kine is an open-source Electron desktop AI film studio (script → shots → export).
 
-## Current work: the redesign
+## How work is done here (default workflow, DL-66)
 
-The redesign is the active work. `scripts/redesign-run.sh` runs it (`docs/redesign/RUNBOOK.md`, DL-66): a script orchestrates, headless agents build and review one card each. A builder's task is one card, `docs/redesign/tasks/<ID>.md`, with the shared rules in `docs/redesign/CONVENTIONS.md`. Read the card, the conventions and the files the card cites; the full plan history lives in `docs/archive/` and stays out of tasks (DL-65).
+Every plan in this repo runs the same way, whatever its name. A **plan directory** holds `README.md` (index, slices, order), `CONVENTIONS.md` (rules for every task), `RUNBOOK.md`, `LEDGER.md` (row status), `DECISIONS.md` (append-only rulings), `OPEN.md` (questions with defaults, `A-xx` assumptions) and `tasks/` (slice notes `<slice>.md`, one card per task `<ID>.md`). `scripts/plan-run.sh` runs it: a script orchestrates, headless agents build and review one card each, `scripts/task-gate.sh` decides, the Opus verifier closes each slice. The active plan and its branch are in `docs/process/active-plan`.
+
+- **Active plan:** `docs/film-workflow/` (Layer 1 workflow v2, branch `feature/film-workflow-v2`). Its README lists the slices, run order and parallel lanes.
+- **Finished/paused plans:** `docs/redesign/` (redesign S1–S23; `scripts/redesign-run.sh` pins it).
+- **A new plan** copies that layout, gets a line in `docs/process/active-plan`, and is cut into cards with `bash scripts/plan-run.sh --cut <slice>` before its rows run.
+- **A builder's task is one card**, `<plan>/tasks/<ID>.md`, with the shared rules in `<plan>/CONVENTIONS.md`. Read the card, the conventions and the files the card cites; plan history stays out of tasks (DL-65).
+- **An interactive session** only rules on questions and stuck rows, or supervises the runner; it never builds rows itself. Runbook: `docs/film-workflow/RUNBOOK.md`.
 
 ## Sources of truth (higher wins; report a conflict)
 
 0. **UI, workflow, behavior:** `docs/kine-system-design-handoff/` (read-only): `design/reference/*.html` → `design/components/bundle.css` + `design/tokens/tokens.css` → `design/docs/behavior-and-motion.md` + `workflow-requirements.md` → other handoff docs → PNGs (checking only) (DL-49).
 1. `docs/spec/README.md` decision log (DL-xx).
 2. `docs/spec/*.md`, the technical spec.
-3. The task: a redesign card, or a row in `docs/spec/PLAN.md` / `docs/plans/slice-<N>.md` for Kine slices.
+3. The task: a card of the active plan (`<plan>/tasks/<ID>.md`), or a row in `docs/spec/PLAN.md` / `docs/plans/slice-<N>.md` for the original Kine slices.
 4. `docs/PRD.md`, product intent where the spec is silent.
 5. The repo (`package.json` scripts, configs, code) for anything the spec leaves to code.
 
@@ -19,7 +25,7 @@ Code follows the spec. When the spec is wrong, incomplete or blocks the task, us
 
 ## Agent team
 
-For the redesign the orchestrator is `scripts/redesign-run.sh`; an interactive session only rules on questions and stuck rows, kept short and fresh (project default model: Sonnet). Builders write the code. Dispatch with an explicit `subagent_type`; the definition in `.claude/agents/` fixes model, tools and skill:
+For every plan the orchestrator is `scripts/plan-run.sh`; an interactive session only rules on questions and stuck rows, kept short and fresh (project default model: Sonnet). Builders write the code. Dispatch with an explicit `subagent_type`; the definition in `.claude/agents/` fixes model, tools and skill:
 
 | Agent | Model | Job |
 |---|---|---|

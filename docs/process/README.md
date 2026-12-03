@@ -2,7 +2,7 @@
 
 Human-facing overview. The rules agents follow live in [`AGENTS.md`](../../AGENTS.md) and the `kine-*` skills in `.claude/skills/`; this page explains how the pieces fit.
 
-> **Redesign (since 2026-12-01, DL-65):** the redesign runs from [`docs/redesign/RUNBOOK.md`](../redesign/RUNBOOK.md) with the same `kine-*` agents: builders take a chain of task cards, the parent re-runs `scripts/task-gate.sh`, a Sonnet `kine-reviewer` reviews each diff, the Opus `kine-verifier` runs once per slice, and live-seeded screens are recorded, not gated. Why: [`workflow-review-2026-12.md`](workflow-review-2026-12.md). The phases below describe the original Kine slices.
+> **Default workflow (since 2026-12-01, DL-65/DL-66; generalized 2026-12-03):** every plan runs through `scripts/plan-run.sh` from its plan directory (active plan: [`active-plan`](active-plan), now [`docs/film-workflow/`](../film-workflow/README.md); runbook [`docs/film-workflow/RUNBOOK.md`](../film-workflow/RUNBOOK.md)). The redesign ran the same way from [`docs/redesign/RUNBOOK.md`](../redesign/RUNBOOK.md) with the same `kine-*` agents: builders take a chain of task cards, the parent re-runs `scripts/task-gate.sh`, a Sonnet `kine-reviewer` reviews each diff, the Opus `kine-verifier` runs once per slice, and live-seeded screens are recorded, not gated. Why: [`workflow-review-2026-12.md`](workflow-review-2026-12.md). The phases below describe the original Kine slices and are history; new work uses the plan runner.
 
 ## Roles
 
