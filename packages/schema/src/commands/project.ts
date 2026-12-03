@@ -74,6 +74,13 @@ export const ProjectSetBenchmarkResultSchema = z.strictObject({});
 export const ProjectExportFolderPayloadSchema = z.strictObject({ projectId: UlidSchema, destination: z.string().min(1).optional() });
 export const ProjectExportFolderResultSchema = z.strictObject({ path: z.string().nullable() });
 
+/** `project.import` (DL-96): asks for a film folder, validates it, registers it; `projectId` is null when the pick is cancelled. */
+export const ProjectImportPayloadSchema = z.strictObject({});
+export const ProjectImportResultSchema = z.strictObject({ projectId: UlidSchema.nullable() });
+/** `project.locate` (DL-96): asks for the folder a moved film now lives in; `ok` is false when the pick is cancelled. */
+export const ProjectLocatePayloadSchema = z.strictObject({ projectId: UlidSchema });
+export const ProjectLocateResultSchema = z.strictObject({ ok: z.boolean() });
+
 declare module "./map" {
   interface CommandMap {
     "project.create": {
@@ -95,6 +102,14 @@ declare module "./map" {
     "project.exportFolder": {
       payload: z.input<typeof ProjectExportFolderPayloadSchema>;
       result: z.output<typeof ProjectExportFolderResultSchema>;
+    };
+    "project.import": {
+      payload: z.input<typeof ProjectImportPayloadSchema>;
+      result: z.output<typeof ProjectImportResultSchema>;
+    };
+    "project.locate": {
+      payload: z.input<typeof ProjectLocatePayloadSchema>;
+      result: z.output<typeof ProjectLocateResultSchema>;
     };
     "project.setVideoType": {
       payload: z.input<typeof ProjectSetVideoTypePayloadSchema>;
@@ -125,6 +140,8 @@ defineCommandSchemas({
   "project.setBenchmark": { payload: ProjectSetBenchmarkPayloadSchema, result: ProjectSetBenchmarkResultSchema },
   "project.resume": { payload: ProjectResumePayloadSchema, result: ProjectResumeResultSchema },
   "project.exportFolder": { payload: ProjectExportFolderPayloadSchema, result: ProjectExportFolderResultSchema },
+  "project.import": { payload: ProjectImportPayloadSchema, result: ProjectImportResultSchema },
+  "project.locate": { payload: ProjectLocatePayloadSchema, result: ProjectLocateResultSchema },
   "project.setVideoType": { payload: ProjectSetVideoTypePayloadSchema, result: ProjectSetVideoTypeResultSchema },
   "project.open": { payload: ProjectOpenPayloadSchema, result: ProjectOpenResultSchema },
   "project.close": { payload: ProjectClosePayloadSchema, result: ProjectCloseResultSchema },

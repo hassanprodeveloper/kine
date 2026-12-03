@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FilmRowMenu, RenameField, Sidebar, TrashConfirm } from './Sidebar';
 
 describe('film row menu (PL-58)', () => {
-  it('shows Rename film, Export film folder… and Move film to trash, never Locate', () => {
+  it('shows Rename film, Export film folder… and Move film to trash, not Locate on a film that is present', () => {
     const html = renderToStaticMarkup(<FilmRowMenu name="A" onRename={() => undefined} onExportFolder={() => undefined} onTrash={() => undefined} />);
     expect(html).toContain('Rename film');
     expect(html).toContain('Export film folder…');
@@ -21,6 +21,21 @@ describe('film row menu (PL-58)', () => {
     const confirm = renderToStaticMarkup(<TrashConfirm name="Old" onConfirm={() => undefined} onCancel={() => undefined} />);
     expect(confirm).toContain('Move to trash');
     expect(confirm).toContain('Cancel');
+  });
+});
+
+describe('import and locate (DL-96)', () => {
+  it('the menu offers Locate… when a handler is given', () => {
+    expect(renderToStaticMarkup(<FilmRowMenu name="A" onLocate={() => undefined} />)).toContain('Locate…');
+  });
+  it('Import film is enabled with a handler; a missing film shows its badge', () => {
+    const html = renderToStaticMarkup(
+      <Sidebar active="home" projects={[{ id: 'a', name: 'Gone', meta: '10%', missing: true }, { id: 'b', name: 'Here', meta: '20%' }]} onOpenProject={() => undefined} onImportProject={() => undefined} />,
+    );
+    expect(html).toMatch(/aria-label="Import film"(?![^>]*disabled)/);
+    expect(html).toContain('Missing');
+    expect(html).not.toContain('10%');
+    expect(html).toContain('20%');
   });
 });
 

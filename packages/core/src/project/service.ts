@@ -1,9 +1,11 @@
 // ProjectService (Task 1.17): create/open/close projects, the `.kine/lock`, hooks and the project stream.
-import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { isAbsolute, join, normalize, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import * as z from 'zod';
 import { eq } from 'drizzle-orm';
 import { ulid } from 'ulid';
-import type { FilmBrief, VideoType } from '@kine/schema';
+import { FilmBriefSchema, type FilmBrief, type VideoType } from '@kine/schema';
 import type { AppDb } from '../app/db';
 import { projects as projectsTable } from '../app/schema';
 import { SqliteCommandJournal, type CommandJournal } from '../events/command-journal';
@@ -84,6 +86,10 @@ export interface ProjectService {
   /** Takes the lock, migrates, cleans `tmp/`, runs open hooks and starts the project stream. Re-entrant. */
   open(id: string, opts?: { takeOver?: boolean }): OpenProject;
   close(id: string): void;
+  /** DL-96: validates the film folder (on a migrated copy of project.db), then registers it. A registered id is not registered twice. */
+  importFilm(dir: string): { id: string; registered: boolean };
+  /** DL-96: points a registry row at a moved folder whose project.db has the same id; clears `missing`. */
+  locate(id: string, dir: string): void;
   current(id: string): OpenProject | undefined;
   /** Fires after a project finished opening (every hook committed). Replaces a `project.opened` event. */
   onOpened(cb: (p: OpenProject) => void): () => void;
@@ -95,6 +101,21 @@ interface Entry {
   open: OpenProject;
   lock: LockHandle;
   detach: () => void;
+}
+
+const JSON_SHAPES: Record<string, z.ZodType> = {
+  brief_json: FilmBriefSchema,
+  settings_json: z.record(z.string(), z.unknown()),
+  style_json: z.record(z.string(), z.unknown()),
+  preferences_json: z.record(z.string(), z.unknown()),
+};
+const SAMPLE_ROWS = 25;
+
+/** A path a film file may have: relative, and inside the film root. */
+function relPathInside(rel: string): boolean {
+  if (rel === '' || isAbsolute(rel) || /^[a-zA-Z]:/.test(rel)) return false;
+  const n = normalize(rel).split(/[\\/]/);
+  return !n.includes('..');
 }
 
 export function createProjectService(deps: ProjectServiceDeps): ProjectService {
@@ -259,6 +280,76 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
     }
   }
 
+  /** Throws `invalid_request` with the reason when the folder is not an importable film; returns its id and name. */
+  function inspectFilm(dir: string): { id: string; name: string } {
+    const refuse = (why: string): never => {
+      throw kineError('invalid_request', `This folder cannot be imported: ${why}`, { at: clock.now() });
+    };
+    const file = join(dir, PROJECT_DB_FILE);
+    if (!existsSync(file)) return refuse('it has no project.db');
+    // Migrate a copy, never the folder itself: the real migration runs (with its own backup) when the film opens.
+    const scratch = mkdtempSync(join(tmpdir(), 'kine-import-'));
+    try {
+      copyFileSync(file, join(scratch, PROJECT_DB_FILE));
+      let db: ProjectDb;
+      try {
+        db = openProjectDb(scratch, { migrationsFolder: deps.migrationsFolder, nativeBinding: deps.nativeBinding });
+      } catch {
+        return refuse('project.db is not a readable Kine database');
+      }
+      try {
+        if (db.readOnly) return refuse('it was made by a newer version of Kine');
+        const film = db.sqlite.prepare('SELECT * FROM project').get() as Record<string, unknown> | undefined;
+        if (film === undefined || typeof film['id'] !== 'string') return refuse('project.db has no film row');
+        const tables = (db.sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]).map((t) => t.name);
+        for (const t of tables) {
+          const cols = (db.sqlite.prepare(`PRAGMA table_info("${t}")`).all() as { name: string }[]).map((c) => c.name);
+          for (const c of cols.filter((n) => n.endsWith('rel_path'))) {
+            const rows = db.sqlite.prepare(`SELECT "${c}" AS v FROM "${t}" WHERE "${c}" IS NOT NULL`).all() as { v: string }[];
+            if (rows.some((r) => typeof r.v !== 'string' || !relPathInside(r.v))) return refuse(`${t}.${c} points outside the film folder`);
+          }
+          for (const c of cols.filter((n) => n.endsWith('_json'))) {
+            const rows = db.sqlite.prepare(`SELECT "${c}" AS v FROM "${t}" WHERE "${c}" IS NOT NULL LIMIT ${SAMPLE_ROWS}`).all() as { v: string }[];
+            for (const r of rows) {
+              let parsed: unknown;
+              try {
+                parsed = JSON.parse(r.v);
+              } catch {
+                return refuse(`${t}.${c} holds invalid JSON`);
+              }
+              const shape = t === 'project' ? JSON_SHAPES[c] : undefined;
+              if (shape !== undefined && !shape.safeParse(parsed).success) return refuse(`${t}.${c} does not match its format`);
+            }
+          }
+        }
+        return { id: film['id'], name: typeof film['name'] === 'string' ? film['name'] : 'Imported film' };
+      } finally {
+        db.close();
+      }
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  }
+
+  function importFilm(dir: string): { id: string; registered: boolean } {
+    const abs = resolve(dir);
+    const film = inspectFilm(abs);
+    const existing = registry(film.id);
+    if (existing !== undefined) return { id: film.id, registered: false };
+    appDb.orm.insert(projectsTable).values({ id: film.id, name: film.name, absPath: abs, missing: false }).run();
+    return { id: film.id, registered: true };
+  }
+
+  function locate(id: string, dir: string): void {
+    if (registry(id) === undefined) throw kineError('invalid_request', `unknown film ${id}`, { at: clock.now() });
+    const abs = resolve(dir);
+    const film = inspectFilm(abs);
+    if (film.id !== id) {
+      throw kineError('invalid_request', 'That folder holds a different film, so it was not linked', { at: clock.now() });
+    }
+    appDb.orm.update(projectsTable).set({ absPath: abs, missing: false }).where(eq(projectsTable.id, id)).run();
+  }
+
   function close(id: string): void {
     const e = entries.get(id);
     if (e === undefined) return;
@@ -273,6 +364,8 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
     create,
     open,
     close,
+    importFilm,
+    locate,
     current: (id) => entries.get(id)?.open,
     onOpened(cb) {
       openedCbs.add(cb);

@@ -8,6 +8,8 @@ export interface SidebarProject {
   name: string;
   /** Right-aligned metadata ("34%", "Done"); null shows none. */
   meta: string | null;
+  /** DL-96: the film folder is gone; the row shows a badge and its menu offers Locate…. */
+  missing?: boolean;
 }
 
 export type Destination = 'home' | 'skills' | 'providers' | 'settings';
@@ -24,18 +26,22 @@ export interface SidebarProps {
   onTrashProject?(id: string): void;
   /** Export film folder… (DL-101 (4)): the caller picks the folder, then runs `project.exportFolder`. */
   onExportFolder?(id: string): void;
+  /** Locate… (DL-96): offered on a missing film; the caller picks the folder, then runs `project.locate`. */
+  onLocateProject?(id: string): void;
 }
 
 export interface FilmRowMenuProps {
   name: string;
   onRename?(): void;
   onExportFolder?(): void;
+  onLocate?(): void;
   onTrash?(): void;
 }
 
-/** The film row menu (A-98, DL-101 (4)): only the actions that have a command (Locate waits for V16). */
-export function FilmRowMenu({ name, onRename, onExportFolder, onTrash }: FilmRowMenuProps) {
+/** The film row menu (A-98, DL-101 (4), DL-96): only the actions that have a handler. */
+export function FilmRowMenu({ name, onRename, onExportFolder, onLocate, onTrash }: FilmRowMenuProps) {
   const actions = [
+    { label: 'Locate…', run: onLocate },
     { label: 'Rename film', run: onRename },
     { label: 'Export film folder…', run: onExportFolder },
     { label: 'Move film to trash', run: onTrash },
@@ -107,7 +113,7 @@ export function projectMeta(progress: { approved: number; total: number } | null
   return `${Math.floor((progress.approved / progress.total) * 100)}%`;
 }
 
-export function Sidebar({ active, projects, onDestination, onOpenProject, onNewProject, onImportProject, onRenameProject, onTrashProject, onExportFolder }: SidebarProps) {
+export function Sidebar({ active, projects, onDestination, onOpenProject, onNewProject, onImportProject, onRenameProject, onTrashProject, onExportFolder, onLocateProject }: SidebarProps) {
   const [menu, setMenu] = useState<string | null>(null);
   const [mode, setMode] = useState<{ id: string; kind: 'rename' | 'trash' } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -167,7 +173,7 @@ export function Sidebar({ active, projects, onDestination, onOpenProject, onNewP
             >
               <Icon name="film" size={17} />
               <span className="k-nav__label">{p.name}</span>
-              {p.meta !== null ? <span className="k-nav__meta">{p.meta}</span> : null}
+              {p.missing === true ? <span className="k-nav__meta" data-missing="true">Missing</span> : p.meta !== null ? <span className="k-nav__meta">{p.meta}</span> : null}
             </a>
           )}
           {mode?.id === p.id && mode.kind === 'trash' ? (
@@ -184,6 +190,7 @@ export function Sidebar({ active, projects, onDestination, onOpenProject, onNewP
             <div ref={menuRef} onMouseLeave={() => setMenu(null)}>
               <FilmRowMenu
                 name={p.name}
+                onLocate={p.missing !== true || onLocateProject === undefined ? undefined : () => { setMenu(null); onLocateProject(p.id); }}
                 onRename={onRenameProject === undefined ? undefined : () => { setMenu(null); setMode({ id: p.id, kind: 'rename' }); }}
                 onExportFolder={onExportFolder === undefined ? undefined : () => { setMenu(null); onExportFolder(p.id); }}
                 onTrash={onTrashProject === undefined ? undefined : () => { setMenu(null); setMode({ id: p.id, kind: 'trash' }); }}
