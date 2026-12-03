@@ -184,7 +184,6 @@ function requestFacts(json: string): RequestFacts | undefined {
   return { resolution: r.data.settings.resolution ?? '', durationSec: r.data.durationSec ?? 0, relPath: r.data.relPath, role: role as AssetRole };
 }
 
-
 export function createTracker(deps: TrackerDeps): Tracker {
   const limits = deps.limits ?? manifestLimits;
   const limiter = createLimiter({ now: deps.now });

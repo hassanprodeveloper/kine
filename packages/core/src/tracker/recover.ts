@@ -58,8 +58,6 @@ export interface RecoverContext {
   onError?(where: string, e: unknown): void;
 }
 
-/** Strips URLs: diagnostics never carry result or API URLs (07 §9 "URLs kept in memory only"). */
-
 export interface RecoverStats {
   /** Reports seen (scrubbed, no URLs): count and the last `where: message`. */
   errors: number;
