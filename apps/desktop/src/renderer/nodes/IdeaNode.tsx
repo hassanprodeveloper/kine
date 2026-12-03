@@ -12,6 +12,7 @@ import { SkillPickerView } from '../skills/SkillPicker';
 import { selectedNames, useSkillSelection, type SkillSelection } from '../skills/useSkillSelection';
 import { Button, Input, TextArea } from '../ui';
 import { SCRIPT_PASTE_EVENT } from './ScriptNode';
+import styles from './IdeaNode.module.css';
 
 export interface IdeaContent {
   logline: string;
@@ -72,7 +73,7 @@ export function IdeaControlsView(p: IdeaControlsProps) {
     <div className="k-node" data-testid="idea-controls">
       <div className="k-node__body">
         <TextArea aria-label="Premise" placeholder="Premise: who wants what, and what stands in the way" value={p.premise} disabled={p.busy} onChange={(e) => p.onField('premise', e.target.value)} />
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <div className={styles.fields}>
           <Input aria-label="Genre" placeholder="Genre" value={p.genre} disabled={p.busy} onChange={(e) => p.onField('genre', e.target.value)} />
           <Input aria-label="Tone" placeholder="Tone" value={p.tone} disabled={p.busy} onChange={(e) => p.onField('tone', e.target.value)} />
           <Input aria-label="Target length (minutes)" placeholder="Minutes" inputMode="numeric" value={p.length} disabled={p.busy} onChange={(e) => p.onField('length', e.target.value)} />

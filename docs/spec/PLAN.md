@@ -391,9 +391,9 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 
 | ID | Goal | Files | Acceptance | Test | Commit |
 |---|---|---|---|---|---|
-| 8.01 | Idea node + `idea.expand` | `core/llm/steps/idea-expand.ts`, `IdeaNode.tsx` | Logline, synopsis, acts | unit | `feat: expand idea into synopsis` |
-| 8.02 | `script.write` | `core/llm/steps/script-write.ts` | Full script v001 from idea; inline edit; regenerate (new version) | unit | `feat: write script from idea` |
-| 8.03 | Skip to paste | Idea node | Skip opens Script in paste mode | Playwright | `feat: skip idea to paste script` |
+| 8.01 | Idea node + `idea.expand` | `core/llm/steps/idea-expand.ts`, `IdeaNode.tsx` | Logline, synopsis, acts. Done in V14-T05 (`idea.expand` command, premise form, skill picker) | unit | `feat: expand idea into synopsis` |
+| 8.02 | `script.write` | `core/llm/steps/script-write.ts` | Full script v001 from idea; inline edit; regenerate (new version). Done in V14-T05 (command `script.generate`, each run a new `generated` version) | unit | `feat: write script from idea` |
+| 8.03 | Skip to paste | Idea node | Skip opens Script in paste mode. Done in V14-T05 (`idea.skip`; renderer unit test, e2e skipped by owner rule) | Playwright | `feat: skip idea to paste script` |
 | 8.04 | Slice e2e | `e2e/idea.spec.ts` | | e2e | `test(e2e): cover idea to script` |
 
 **Waves** (parallel within a wave, max 3 builders; [parallel-work](../process/parallel-work.md)). `kine-slice-plan` verifies disjoint **Owns** per wave.
@@ -531,7 +531,7 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-36 | **Done (V13-T10).** `apps/desktop/tests/behavior/H10-hover-proxy-cap.spec.ts` (the "Create videos" row-button lookup) still clicks the row button named "Create videos"; the button is "Generate videos" since S2-T14 (S2-T14 review). |
 | PL-37 | **Done (V13-T14).** Dead code from the removed Style node: `apps/desktop/src/renderer/nodes/style-fields.tsx`, `style-fields.module.css` and `style-fields.test.tsx` have no importer. Remove the three files together in a task that names the test. Parked from S2-T20. |
 | PL-38 | **Done (V13-T06).** Backspace removes selected canvas nodes with no confirmation (React Flow default `deleteKeyCode`, not overridden in `RootCanvas.tsx`); C10 requires a confirmation dialog. Decide in S4-T18 (e.g. `deleteKeyCode={null}` until C10 Delete is specified). Found by the S3 slice verification, 2026-12-01. |
-| PL-39 | Rewrite of a rough **script** (Q29, DL-68 (5)): no step writes scripts yet; when one is built it takes the 11 §5 skill picker like `studio.refinePrompt`. |
+| PL-39 | Rewrite of a rough **script** (Q29, DL-68 (5)): step `script.write` now exists (V14-T05, command `script.generate`) and takes the 11 §5 skill picker like `studio.refinePrompt`; rewriting a rough pasted script is not built. |
 | PL-40 | **Done (V13-T07).** Adding or deleting an element (character, location, prop) by hand on the Elements node (DL-70 (4)): cards come from script extraction only. Needs a design for the add flow and a delete rule (subjects used by approved scenes are refused today, `subject.delete`). |
 | PL-41 | **Closed, not built.** A scene count on the Elements card (DL-70): left out; the Element panel's Scenes tab lists the scenes. |
 | PL-42 | (done V14-T15) A canvas context menu entry for Tidy up (DL-74): only the toolbar button and ⇧T exist. |
