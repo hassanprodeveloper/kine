@@ -66,7 +66,7 @@ A Claude run interrupted by connection loss, quit or crash → node `interrupted
 | Provider paused (quota/key) | "<Provider> is paused: <reason>. <n> jobs are waiting." with **Resume** only, e.g. "Kling is paused: out of credits. 3 jobs are waiting." (`providers-list.html`; DL-62). Resume re-tests the key and releases the jobs the user already submitted. A rejected key reads the same way with its provider-named reason. Resume is the only action | OS notification once per pause |
 | CLI signed out / limit | "Claude Code: signed out — LLM steps paused. [Fix]" / "Claude limit reached · resets 15:45" | once |
 | Disk low | "Disk almost full — downloads paused. [Open cleanup]" | once |
-| Drafts ready | — | "Scene 12: 8 drafts ready for review" (batch, PRD) |
+| Drafts ready | — | "Scene 12: 8 drafts ready for review" (batch, PRD): the first ready draft of a scene opens a 60 s window (`DRAFT_BATCH_WINDOW_MS`, Q-V14-6); drafts of that scene inside it only add to the count; one OS notification when it closes |
 
 No error popups for network loss. Home screen shows each project's `paused_reason`.
 

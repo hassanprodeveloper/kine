@@ -13,6 +13,7 @@ const samples: Record<string, unknown> = {
   "look.upserted": { subject_id: "s1", name: "default", locked_sheet_asset_id: null },
   "look.removed": { id: "l1", subjectId: "s1" },
   "stage.updated": { projectId: "p1", stage: "shot", subjectId: "h1", status: "needs_review", previousStatus: null, reason: "invalidated" },
+  "notification.raised": { kind: "drafts_ready", title: "Drafts ready", body: "Scene 12: 8 drafts ready for review", target: { projectId: "p1", sceneId: "s1" } },
   "stage.invalidated": { subject: { type: "shot", id: "h1" }, stage: "shot", because: "asset:a1" },
   "identity.updated": { look_id: "l1", status: "pending", external_id: null },
   "scene.upserted": { order_key: "a0", slugline: "INT. ROOM", summary: null },

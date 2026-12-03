@@ -129,6 +129,17 @@ describe('take.detail', () => {
     expect(r.attempts).toHaveLength(1);
   });
 
+  it('a draft reports expiresAt and warns from day 12 after creation (04 §6)', () => {
+    const DAY = 86_400_000;
+    seedTake();
+    db.prepare("UPDATE take SET kind = 'draft', created_at = 0").run();
+    db.prepare("INSERT INTO attempt (id,take_id,number,trigger,state,created_at) VALUES ('at1',?,1,'user','ready',1)").run(TAKE);
+    db.prepare("INSERT INTO job (id,attempt_id,provider,model_id,idem_key,provider_job_id,provider_expires_at,mode,submit_started_at) VALUES ('j1','at1','byteplus','seedance-2.5','ik','cgt-1',?,'async',1)").run(14 * DAY);
+    const at = (now: number) => run({ ...ctx(), now }, { takeId: TAKE });
+    expect(at(12 * DAY - 1)).toMatchObject({ expiresAt: 14 * DAY, expiryWarning: false });
+    expect(at(12 * DAY)).toMatchObject({ expiresAt: 14 * DAY, expiryWarning: true });
+  });
+
   it('hasProxy is false without a ready proxy child', () => {
     seedTake();
     asset('a1', 'take', REL);

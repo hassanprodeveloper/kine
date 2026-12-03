@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, MessageChannelMain, nativeTheme, protocol, safeStorage, screen, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, dialog, MessageChannelMain, nativeTheme, Notification, protocol, safeStorage, screen, shell, utilityProcess } from 'electron';
 import {
   APP_HOST,
   APP_SCHEME,
@@ -9,6 +9,7 @@ import {
 } from './security';
 import enginePath from '../engine/index?modulePath';
 import icon from '../../resources/icon.png?asset';
+import { showNotification } from './notifier';
 import { brokerPort, EngineSupervisor, PORT_LOST_CHANNEL } from './engine-supervisor';
 import { HostRpcServer } from './host-rpc';
 import { handleMediaRequest, MEDIA_SCHEME } from './media-protocol';
@@ -100,6 +101,12 @@ const hostRpc = new HostRpcServer(
       const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
       return r.canceled ? null : (r.filePaths[0] ?? null);
     },
+    // V14-T08: shown only while the window is in the background; a click focuses it and tells the renderer to open the target.
+    notify: (e) =>
+      void showNotification(
+        { Notification, window: () => BrowserWindow.getAllWindows()[0], route: (t) => BrowserWindow.getAllWindows()[0]?.webContents.send('kine:open-target', t) },
+        e,
+      ),
     warn: (m) => console.warn(m),
   },
 );

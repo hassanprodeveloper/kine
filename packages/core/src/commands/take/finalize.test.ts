@@ -131,6 +131,16 @@ describe('take.finalize', () => {
     expect(rows(r, 'SELECT selected_take_id FROM card WHERE id = ?', d.cardId)[0]).toEqual({ selected_take_id: d.takeId });
   });
 
+  it('refuses a draft past job.provider_expires_at as result_expired and creates no take (04 §6)', async () => {
+    const r = await boot();
+    const d = approvedDraft(r);
+    r.open.tx((tx) => tx.sqlite.prepare('UPDATE job SET provider_expires_at = 1').run());
+    const res = await r.call('take.finalize', { takeId: d.takeId });
+    expect(res.ok).toBe(false);
+    expect(JSON.stringify(res)).toContain('result_expired');
+    expect(rows(r, "SELECT id FROM take WHERE kind = 'final'")).toEqual([]);
+  });
+
   it('answers already_finalizing on a repeat and refuses bad targets', async () => {
     const r = await boot();
     const d = approvedDraft(r);

@@ -1,4 +1,5 @@
 // Host ports the engine depends on (01-architecture §3). Implemented by apps/desktop.
+import type { NotificationRaised } from '@kine/schema';
 export interface Paths {
   readonly userData: string;
   readonly projectsRoot: string;
@@ -52,7 +53,8 @@ export interface SecretStore {
 }
 
 export interface Notifier {
-  notify(e: unknown): void;
+  /** Engine -> main `notify` RPC; the desktop shows it only while the window is in the background (13 §12). */
+  notify(e: NotificationRaised): void;
 }
 
 export interface Transport {
@@ -66,4 +68,5 @@ export interface HostPorts {
   clock: Clock;
   timers: Timers;
   transport?: Transport;
+  notifier?: Notifier;
 }

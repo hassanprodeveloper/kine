@@ -57,6 +57,10 @@ export const TakeDetailResultSchema = z.strictObject({
   /** `<project name>/<project-relative path>`: for display only. */
   file: z.strictObject({ displayPath: z.string() }).nullable(),
   attempts: z.array(TakeDetailAttemptSchema),
+  /** V14-T08, 04 §6: a native draft's `job.provider_expires_at` (14 days); null for other takes. Finalize is refused from here on. */
+  expiresAt: z.number().nullable().optional(),
+  /** True from day 12 after the draft was created (and after it has expired). */
+  expiryWarning: z.boolean().optional(),
   /** DL-100: the lessons the run that wrote this take's prompt was given (from `llm_run.lessons_json`); empty when none. */
   lessonsUsed: z.array(z.strictObject({ id: z.string(), text: z.string(), scope: z.string() })),
 });

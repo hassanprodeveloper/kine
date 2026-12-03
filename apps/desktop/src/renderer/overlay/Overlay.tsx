@@ -89,6 +89,10 @@ export interface OverlayViewProps {
   onCompare?(otherId: string): void;
   /** A revised take that is ready can be compared with the take it was made from. */
   onComparePrevious?(): void;
+  /** V14-T08, 04 §6: Finalize a native draft; disabled once `detail.expiresAt` has passed. `now` is a test seam. */
+  onFinalize?(): void;
+  finalizeError?: string | null;
+  now?: number;
   /** A failed Restore or Accept. */
   selectError?: string | null;
   /** When set, the body shows the two takes side by side instead of the player and details. */
@@ -100,8 +104,9 @@ export interface OverlayViewProps {
 }
 
 
-export function OverlayView({ projectId, detail, variant, onVariant, onClose, onReveal, revealBusy, revealError, videoRef, onLoaded, takes = [], onSelectTake, currentTakeId, onRestore, onCompare, onComparePrevious, selectError, compare, onReport, reportPanel, onImageClick }: OverlayViewProps) {
+export function OverlayView({ projectId, detail, variant, onVariant, onClose, onReveal, revealBusy, revealError, videoRef, onLoaded, takes = [], onSelectTake, currentTakeId, onRestore, onCompare, onComparePrevious, selectError, compare, onReport, reportPanel, onImageClick, onFinalize, finalizeError, now = Date.now() }: OverlayViewProps) {
   const { take, request, media, attempts } = detail;
+  const expired = detail.expiresAt != null && detail.expiresAt <= now;
   const time = timingOf(detail);
   const settings = Object.entries(request.settings);
   return (
@@ -210,6 +215,19 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
                 Reveal
               </Button>
             </div>
+            {take.kind === 'draft' && detail.expiresAt != null && onFinalize !== undefined ? (
+              <div className={styles['location']}>
+                {detail.expiryWarning === true ? (
+                  <Badge tone="warning">
+                    <span data-testid="expiry-warning">{expired ? 'This draft has expired and can no longer be finalized.' : `Finalize before ${new Date(detail.expiresAt).toLocaleDateString()}: the provider deletes drafts after 14 days.`}</span>
+                  </Badge>
+                ) : null}
+                <Button disabled={expired || take.status !== 'ready'} onClick={onFinalize}>
+                  Finalize
+                </Button>
+                {finalizeError != null ? <Badge tone="danger">{finalizeError}</Badge> : null}
+              </div>
+            ) : null}
             {revealError !== null ? (
               <div className={styles['alert']} role="alert">
                 <Badge tone="danger">{revealError}</Badge>
@@ -282,6 +300,7 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
   const [variant, setVariant] = useState<Variant>('proxy');
   const [revealBusy, setRevealBusy] = useState(false);
   const [revealError, setRevealError] = useState<string | null>(null);
+  const [finalizeError, setFinalizeError] = useState<string | null>(null);
   const [reporting, setReporting] = useState(() => (globalThis as Record<string, unknown>)[REPORT_ON_OPEN_KEY] === openedTakeId);
   const [pin, setPin] = useState<Pin | null>(null);
   const [compareWith, setCompareWith] = useState<{ next: TakeDetailResult; current: TakeDetailResult } | null>(null);
@@ -361,6 +380,13 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
       .finally(() => setRevealBusy(false));
   };
 
+  const finalize = (): void => {
+    setFinalizeError(null);
+    getKine()
+      .command('take.finalize', { takeId }, `project:${projectId}`)
+      .catch((err: unknown) => setFinalizeError(err instanceof Error ? err.message : String(err)));
+  };
+
   return (
     <div ref={root}>
       {detail !== null ? (
@@ -374,6 +400,8 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
           }}
           onClose={onClose}
           onReveal={reveal}
+          onFinalize={finalize}
+          finalizeError={finalizeError}
           revealBusy={revealBusy}
           revealError={revealError}
           videoRef={video}

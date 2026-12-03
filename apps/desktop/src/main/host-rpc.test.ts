@@ -18,6 +18,7 @@ function setup(over: Partial<HostRpcDeps> = {}) {
     shell: { trashItem: vi.fn(async () => undefined), showItemInFolder: vi.fn(), openExternal: vi.fn(async () => undefined) },
     openDirectory: vi.fn(async () => '/chosen'),
     openFile: vi.fn(async () => '/chosen/a.png'),
+    notify: vi.fn(),
     warn: vi.fn(),
     now: () => 7,
     ...over,

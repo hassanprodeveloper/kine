@@ -57,9 +57,11 @@ export function finalizeTake(
   const resolution = input.resolution ?? finals[0]!;
   if (!finals.includes(resolution)) throw bad(`finalize resolution must be one of ${finals.join(', ')}`);
   const job = tx.sqlite
-    .prepare('SELECT j.provider_job_id AS id FROM job j JOIN attempt a ON a.id = j.attempt_id WHERE a.take_id = ? AND j.provider_job_id IS NOT NULL ORDER BY a.number DESC')
-    .get(d.id) as { id: string } | undefined;
+    .prepare('SELECT j.provider_job_id AS id, j.provider_expires_at AS expires_at FROM job j JOIN attempt a ON a.id = j.attempt_id WHERE a.take_id = ? AND j.provider_job_id IS NOT NULL ORDER BY a.number DESC')
+    .get(d.id) as { id: string; expires_at: number | null } | undefined;
   if (job === undefined) throw bad(`take ${d.id} has no provider task to finalize`);
+  // 04 §6: a native draft cannot be finalized once the provider's 14-day window has passed. No take is created.
+  if (job.expires_at !== null && job.expires_at <= now) throw kineError('result_expired', 'The draft has expired at the provider and can no longer be finalized', { at: now });
   const prompt = (JSON.parse(d.request_json) as { prompt?: string }).prompt ?? '';
   const card = { id: d.card_id, take_count: d.take_count };
   const { takeIds } = createTakes(tx, project, emitCtx, {

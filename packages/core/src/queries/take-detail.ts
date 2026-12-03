@@ -128,6 +128,13 @@ export const query = defineQuery({
       };
     });
 
+    // V14-T08, 04 §6: only a draft with a submitted provider task expires; the warning starts on day 12 after creation.
+    const expiresAt =
+      take.kind === 'draft'
+        ? ((db.prepare('SELECT j.provider_expires_at AS at FROM job j JOIN attempt a ON a.id = j.attempt_id WHERE a.take_id = ? ORDER BY a.number DESC').get(takeId) as { at: number | null } | undefined)?.at ?? null)
+        : null;
+    const expiryWarning = expiresAt !== null && ctx.now >= take.created_at + 12 * 86_400_000;
+
     // DL-100: the lessons of the run that wrote the prompt (`request_json.revise.runId`), in the run's order; unknown ids are skipped.
     const lessonsUsed: TakeDetailResult['lessonsUsed'] = [];
     const revise = record(request['revise']);
@@ -163,6 +170,8 @@ export const query = defineQuery({
       usage: Object.keys(usage).length === 0 ? null : usage,
       file: rel === null ? null : { displayPath: `${project?.name ?? ''}/${rel}`.replace(/^\//, '') },
       attempts,
+      expiresAt,
+      expiryWarning,
       lessonsUsed,
     };
   },

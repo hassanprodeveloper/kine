@@ -10,6 +10,7 @@ import {
   type ErrorCode,
   type KineError,
   type MainRpcMethods,
+  type NotificationRaised,
 } from '@kine/schema';
 
 interface SchemaLike {
@@ -34,6 +35,8 @@ export interface HostRpcDeps {
   openDirectory(): Promise<string | null>;
   /** Native file picker (Q-2-65); null when the user cancels. */
   openFile(filters: { name: string; extensions: string[] }[]): Promise<string | null>;
+  /** V14-T08: show an OS notification (background-only is decided inside). */
+  notify(e: NotificationRaised): void;
   warn?(message: string): void;
   now?(): number;
   /** Timeout for main -> engine calls (default 30 s). */
@@ -96,6 +99,10 @@ export function createMainHandlers(deps: HostRpcDeps): MainHandlers {
         ...(deps.warn !== undefined ? { warn: deps.warn } : {}),
       });
       if (!opened) throw new RpcFailure('permission_denied', 'url is not on the external link allow-list');
+      return null;
+    },
+    notify: async (e) => {
+      deps.notify(e);
       return null;
     },
     'dialog.openDirectory': async () => ({ path: await deps.openDirectory() }),

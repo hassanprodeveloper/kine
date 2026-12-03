@@ -67,6 +67,16 @@ export const mainRpcMethods = {
     }),
     result: z.strictObject({ path: z.string().min(1).nullable() }),
   },
+  // V14-T08: show an OS notification (main only shows it while the window is in the background).
+  "notify": {
+    params: z.strictObject({
+      kind: z.enum(["drafts_ready", "export_done", "paused"]),
+      title: z.string(),
+      body: z.string(),
+      target: z.strictObject({ projectId: z.string(), nodeId: z.string().optional(), sceneId: z.string().optional() }),
+    }),
+    result: z.null(),
+  },
 } as const;
 export type MainRpcMethods = typeof mainRpcMethods;
 

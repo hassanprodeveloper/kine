@@ -67,6 +67,16 @@ describe('OverlayView', () => {
     expect(html({ detail: { ...detail, media: null } })).toMatch(/disabled=""[^>]*>(<svg[^>]*>.*?<\/svg>)?Reveal/s);
     expect(html()).not.toMatch(/disabled=""[^>]*>(<svg[^>]*>.*?<\/svg>)?Reveal/s);
   });
+  it('a draft past expiresAt shows the warning and a disabled Finalize; before day 12 it shows neither warning nor a disabled button (V14-T08)', () => {
+    const draft = { ...detail, take: { ...detail.take, kind: 'draft' as const, status: 'ready' as const } };
+    const expired = html({ detail: { ...draft, expiresAt: 1000, expiryWarning: true }, onFinalize: () => undefined, now: 2000 });
+    expect(expired).toContain('data-testid="expiry-warning"');
+    expect(expired).toMatch(/<button[^>]*disabled=""[^>]*>Finalize<\/button>/);
+    const fresh = html({ detail: { ...draft, expiresAt: 5000, expiryWarning: false }, onFinalize: () => undefined, now: 2000 });
+    expect(fresh).not.toContain('expiry-warning');
+    expect(fresh).not.toMatch(/<button[^>]*disabled=""[^>]*>Finalize<\/button>/);
+    expect(html({ detail: { ...draft, expiresAt: 5000, expiryWarning: true }, onFinalize: () => undefined, now: 2000 })).toContain('expiry-warning');
+  });
   it('a take without media shows an empty state and no player', () => {
     const out = html({ detail: { ...detail, media: null, take: { ...detail.take, status: 'generating', finishedAt: null } } });
     expect(out).toContain('No video yet');

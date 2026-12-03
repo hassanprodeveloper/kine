@@ -27,6 +27,7 @@ describe("host rpc schemas", () => {
     expect(Object.keys(mainRpcMethods).sort()).toEqual([
       "dialog.openDirectory",
       "dialog.openFile",
+      "notify",
       "secrets.decrypt",
       "secrets.encrypt",
       "shell.openExternal",

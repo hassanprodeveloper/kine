@@ -2,7 +2,7 @@
 // and runs @kine/core. No electron imports at runtime (core stays headless; this is the host adapter).
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createEngine, NodeProcessRunner, type HostRpcChannel } from '@kine/core';
+import { createEngine, createHostRpcClient, NodeProcessRunner, type HostRpcChannel } from '@kine/core';
 import { createPortTransport, type EnginePort } from './transport';
 
 interface InitMessage {
@@ -31,6 +31,7 @@ const hostChannel: HostRpcChannel = {
   },
 };
 
+const notifyRpc = createHostRpcClient(hostChannel);
 let started = false;
 
 /** Q-1-2: unpackaged builds load the Electron-ABI binding built by scripts/build-native.mjs; packaged builds pass none. */
@@ -56,6 +57,7 @@ function start(init: InitMessage): void {
       },
       transport,
       hostChannel,
+      notifier: { notify: (e) => void notifyRpc.call('notify', e).catch(() => undefined) },
     },
     boot: { devFlags: [], testMode: __KINE_TEST_MODE__, ...(init.appVersion !== undefined ? { appVersion: init.appVersion } : {}), ...(binding !== undefined ? { nativeBinding: binding } : {}) },
   }).catch((e: unknown) => {

@@ -8,7 +8,8 @@ import type { SettingsRepo } from '../app/settings';
 import type { Catalog } from '../catalog';
 import { transitionAttempt, type AttemptState } from '../domain/attempt';
 import { kineError } from '../errors';
-import type { Timers } from '../host/ports';
+import { createDraftBatcher, draftsReady, forwardNotifications, type DraftBatcher } from '../events/notify';
+import type { Notifier, Timers } from '../host/ports';
 import { defineModule } from '../modules';
 import type { OpenProject, ProjectService } from '../project/service';
 import { createProviderPauses, pausingCode, type ProviderPauses } from '../providers/pause';
@@ -48,6 +49,10 @@ export interface TrackerDeps {
   now(): number;
   random(): number;
   timers: Timers;
+  /** V14-T08: committed `notification.raised` events go here (desktop: host RPC `notify`). */
+  notifier?: Notifier;
+  /** Draft batch window, default 60 s (09 §3). */
+  draftWindowMs?: number;
   projects: Pick<ProjectService, 'onOpened' | 'onClosed'>;
   catalog: Pick<Catalog, 'get'>;
   /** From `ctx.get('byteplusAdapters').for` (Q-1-100). */
@@ -315,8 +320,15 @@ export function createTracker(deps: TrackerDeps): Tracker {
     pt.known.delete(q.attemptId);
     try {
       pt.project.tx((tx) => {
+        // One OS notification per pause (09 §3): only the first held attempt raises it (shortcut: per film, not per provider).
+        const first = tx.sqlite.prepare("SELECT 1 FROM attempt WHERE pause_reason = 'provider_paused' LIMIT 1").get() === undefined;
         tx.sqlite.prepare("UPDATE attempt SET pause_reason = 'provider_paused' WHERE id = ? AND state = 'waiting'").run(q.attemptId);
-        pt.project.events.emit([{ type: 'attempt.updated', entityId: q.attemptId, data: { state: 'waiting', pause_reason: 'provider_paused' } }]);
+        pt.project.events.emit([
+          { type: 'attempt.updated', entityId: q.attemptId, data: { state: 'waiting', pause_reason: 'provider_paused' } },
+          ...(first
+            ? [{ type: 'notification.raised' as const, entityId: q.attemptId, data: { kind: 'paused' as const, title: 'Generation paused', body: 'A provider is paused. Waiting shots resume when you resume it.', target: { projectId: pt.project.id } } }]
+            : []),
+        ]);
       });
     } catch (e) {
       report('hold-paused', e);
@@ -641,6 +653,28 @@ export function createTracker(deps: TrackerDeps): Tracker {
     return false;
   }
 
+  // ------------------------------------------------------------------------------------------------ notifications (V14-T08)
+  function noteReady(project: OpenProject, batcher: DraftBatcher, takeId: string): void {
+    try {
+      const r = project.db.sqlite
+        .prepare("SELECT s.scene_id AS scene_id FROM take t JOIN card c ON c.id = t.card_id JOIN shot s ON s.id = c.shot_id WHERE t.id = ? AND t.kind = 'draft'")
+        .get(takeId) as { scene_id: string } | undefined;
+      if (r !== undefined) batcher.add(r.scene_id);
+    } catch (e) {
+      report('notify.ready', e);
+    }
+  }
+
+  function raiseDraftsReady(project: OpenProject, sceneId: string, count: number): void {
+    try {
+      const sc = project.db.sqlite.prepare('SELECT folder_name FROM scene WHERE id = ?').get(sceneId) as { folder_name: string } | undefined;
+      const data = draftsReady(project.id, sceneId, sc?.folder_name ?? '', count);
+      project.tx(() => project.events.emit([{ type: 'notification.raised', entityId: sceneId, data }]));
+    } catch (e) {
+      report('notify.raise', e);
+    }
+  }
+
   // ------------------------------------------------------------------------------------------------ projects
   function attach(project: OpenProject): void {
     if (projects.has(project.id) || project.readOnly) return;
@@ -651,11 +685,26 @@ export function createTracker(deps: TrackerDeps): Tracker {
       queue: [],
       known: new Set(),
       waits: new Map(),
-      off: project.events.on('attempt.updated', (e) => {
-        if (e.data.state === 'waiting') enqueue(pt, e.entityId);
-      }),
+      off: () => undefined,
       closed: false,
     };
+    // V14-T08: a draft turning ready is counted per scene; one `drafts_ready` per batch window. Notifications reach the host notifier.
+    const batcher: DraftBatcher = createDraftBatcher({
+      timers: deps.timers,
+      ...(deps.draftWindowMs !== undefined ? { windowMs: deps.draftWindowMs } : {}),
+      flush: (sceneId, count) => raiseDraftsReady(project, sceneId, count),
+    });
+    const offs = [
+      project.events.on('attempt.updated', (e) => {
+        if (e.data.state === 'waiting') enqueue(pt, e.entityId);
+      }),
+      project.events.on('take.upserted', (e) => {
+        if (e.data.status === 'ready') noteReady(project, batcher, e.entityId);
+      }),
+      forwardNotifications(project.events, deps.notifier),
+      () => batcher.stop(),
+    ];
+    pt.off = () => offs.forEach((f) => f());
     projects.set(project.id, pt);
 
     // Resume (07 §11): waiting attempts are scheduled; generating jobs go back on the wheel, due now.
@@ -777,6 +826,7 @@ export const trackerModule = defineModule({
       now: () => ctx.now(),
       random: Math.random,
       timers: ctx.host.timers,
+      ...(ctx.host.notifier !== undefined ? { notifier: ctx.host.notifier } : {}),
       projects: ctx.get('projects'),
       catalog: ctx.get('catalog'),
       adapterFor: (id) => adapters.for(id),
