@@ -307,13 +307,13 @@ ShotSpec = z.object({
 
 ```ts
 ShotCut = z.object({
-  ord: z.number().int(), startSec: z.number(), endSec: z.number(),   // absolute seconds from shot start
+  ord: z.number().int().min(1), startSec: z.number().min(0), endSec: z.number(),   // absolute seconds from shot start; endSec > startSec
   framing: z.enum(['ECU','CU','MCU','MS','MLS','LS','ELS','OTS','POV','INSERT']).nullable(),
   angle: z.string().nullable(), move: z.string().nullable(),
-  action: z.string(),
-  dialogue: z.string().nullable(),
+  action: z.string().min(1).max(2000),
+  dialogue: z.string().max(2000).nullable(),
   refs: z.array(/* same item as ShotSpec.references */),
-});
+}).strict();   // `ShotCutSchema` in packages/schema/src/shotspec.ts; the tiling rule is `cutsTilingProblem` there
 ```
 
 Rules: cuts tile `0 … durationSec` with no gap or overlap; `durationSec` = the last `endSec`. In v2 the per-cut fields (`subjectAction`, `shotSize`, `cameraAngle`, `cameraMovement`) live on the cut; the shot-level fields (lens, lighting, mood, environment, sound, references, continuityNotes, negative, `durationSec`) stay on the spec. A one-cut shot is identical to today's shot, so V7 migrates old specs by building one cut from them (rule: 02 `shot_cut`).
@@ -358,7 +358,7 @@ Claude rewrite runs only when a skill applies in mode `rewrite` (DL-14, [11](11-
 
 ### 6a. Prompt lint (DL-113)
 
-Pure `lintPrompt(formatted, ctx)` in `packages/core/src/lint/prompt.ts` returns `[{code: 'too_long'|'contradiction'|'unowned_ref'|'vague_word', severity: 'warn'|'error', message, match: string|null}]`. `too_long`: `error` above `prompt.maxChars`, `warn` above `recommendedChars`. `contradiction` (word pairs) and `vague_word` (word list) read the data file `packages/core/src/lint/data/prompt.en.json` (English, written fresh). `unowned_ref`: a token in the text with no ref, or a character, prop or location ref with no ownership sentence. Advisory: never blocks Generate (PF-PROMPT and the budget stay the only prompt blocks); free, no LLM. Surfaced by `shot.promptPreview` ([03](03-api-contract.md)).
+Pure `lintPrompt(formatted, ctx)` in `packages/core/src/lint/prompt.ts` returns `[{code: 'too_long'|'contradiction'|'unowned_ref'|'vague_word', severity: 'warn'|'error', message, match: string|null}]`. `too_long`: `error` above `prompt.maxChars`, `warn` above `recommendedChars`. `contradiction` (word pairs) and `vague_word` (word list) read the data file `packages/core/src/lint/data/prompt.en.json` (English, written fresh). `unowned_ref`: a token in the text with no ref (`error`), or a character, prop or location ref with no ownership sentence (`warn`). `contradiction` and `vague_word` are `warn`. Advisory: never blocks Generate (PF-PROMPT and the budget stay the only prompt blocks); free, no LLM. Surfaced by `shot.promptPreview` ([03](03-api-contract.md)).
 
 ## 7. Reference assembly
 
