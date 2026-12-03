@@ -22,3 +22,4 @@ export * from "./skill";
 export * from "./film";
 export * from "./lesson";
 export * from "./storage";
+export * from "./history";

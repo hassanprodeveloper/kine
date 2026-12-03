@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { kineStore } from '../store';
 import { buildNodeTypes, FallbackNode, nodeTypeForFile, nodeTypes, toneForState } from './nodeTypes';
 import { leaveProject } from './ProjectScreen';
-import { CANVAS_DELETE_KEY_CODE, createGrowthTracker, createPositionCommitter, PaneMenu, POSITION_DEBOUNCE_MS, RootCanvas, TOOLBAR_ITEMS, toFlowNodes } from './RootCanvas';
+import { CANVAS_DELETE_KEY_CODE, createGrowthTracker, createPositionCommitter, PaneMenu, POSITION_DEBOUNCE_MS, RootCanvas, sendHistory, TOOLBAR_ITEMS, toFlowNodes } from './RootCanvas';
 
 const row = (id: string, x: number, y: number, canvas = 'root', type = 'script') => ({ id, type, canvas, x, y });
 
@@ -209,5 +209,16 @@ describe('growth overlap (DL-74 (3), PL-45)', () => {
 describe('delete keys (PL-38)', () => {
   it('Backspace and Delete are not bound to node removal', () => {
     expect(CANVAS_DELETE_KEY_CODE).toBeNull();
+  });
+});
+
+describe('undo / redo keys', () => {
+  it('send the history commands on the project stream, and the toolbar has no history button', async () => {
+    const send = vi.fn().mockResolvedValue({});
+    await sendHistory(send, 'p1', 'undo');
+    await sendHistory(send, 'p1', 'redo');
+    expect(send).toHaveBeenNthCalledWith(1, 'undo', { projectId: 'p1' }, 'project:p1');
+    expect(send).toHaveBeenNthCalledWith(2, 'redo', { projectId: 'p1' }, 'project:p1');
+    expect(TOOLBAR_ITEMS.map((t) => (t === 'sep' ? 'sep' : t.id))).toEqual(['fit', 'tidy']);
   });
 });

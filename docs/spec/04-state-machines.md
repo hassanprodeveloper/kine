@@ -248,7 +248,7 @@ Labels (W16): Not approved, Approved, In progress, All approved. An approved sce
 
 ## 9. Undo / redo
 
-Engine-side per project session (not persisted, API-1). Covers: node move, scene/shot reorder, field edits (scene, shot spec, prompt override, subject fields, style). Not undoable: generations, approvals, locks, deletes of takes (they have explicit confirm).
+Engine-side per project session (not persisted, API-1). Covers: node move, scene/shot reorder, field edits (scene, shot spec, prompt override, subject fields, style). Commands `undo` / `redo` (03 §3 `history`) replay the newest recorded inverse; a new edit clears redo; closing the project clears both. Not undoable: generations, approvals, locks, deletes of takes (they have explicit confirm).
 
 ## Open items
 

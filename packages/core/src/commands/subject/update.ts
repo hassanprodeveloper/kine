@@ -4,6 +4,7 @@ import { SubjectFieldsSchema, SubjectUpdatePayloadSchema, SubjectUpdateResultSch
 import { applyFieldEdits } from '../../domain/subjects';
 import { kineError } from '../../errors';
 import { defineCommand } from '../define';
+import { recordInverse } from '../../history/stack';
 import { openUnlockedProject } from '../script/paste';
 
 export const command = defineCommand({
@@ -25,6 +26,22 @@ export const command = defineCommand({
         if (JSON.stringify(next) !== row.fields_json) patch.fields = next;
       }
       if (patch.name === undefined && patch.fields === undefined) return { subjectId };
+      const oldFields = SubjectFieldsSchema.parse(JSON.parse(row.fields_json));
+      const back: { name?: string; fields?: Record<string, string | null> } = {};
+      const fwd: { name?: string; fields?: Record<string, string | null> } = {};
+      if (patch.name !== undefined) {
+        back.name = row.name;
+        fwd.name = patch.name;
+      }
+      if (patch.fields !== undefined && fields !== undefined) {
+        back.fields = {};
+        fwd.fields = {};
+        for (const k of Object.keys(fields)) if (fields[k as keyof typeof fields] !== undefined) {
+          back.fields[k] = oldFields[k]?.value ?? null;
+          fwd.fields[k] = fields[k as keyof typeof fields] ?? null;
+        }
+      }
+      recordInverse(open, 'subject.update', { type: 'subject.update', payload: { subjectId, ...back } }, { type: 'subject.update', payload: { subjectId, ...fwd } });
       tx.sqlite
         .prepare('UPDATE subject SET name = ?, fields_json = ? WHERE id = ?')
         .run(patch.name ?? row.name, patch.fields !== undefined ? JSON.stringify(patch.fields) : row.fields_json, subjectId);

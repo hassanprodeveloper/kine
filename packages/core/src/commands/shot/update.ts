@@ -6,8 +6,9 @@ import { openUnlockedProject } from '../script/paste';
 import { resolveVideoModelFor } from '../../domain/video-model';
 import { durationProblem } from './create';
 import { moveStage } from '../../stages/repo';
+import { recordInverse } from '../../history/stack';
 
-interface Row { model_id: string | null; spec_json: string; settings_json: string; duration_sec: number }
+interface Row { prompt_override: string | null; model_id: string | null; spec_json: string; settings_json: string; duration_sec: number }
 
 /** A catalog video manifest by id, else `invalid_request` (DL-93). */
 export function catalogVideoManifest(ctx: HandlerCtx, modelId: string): ModelManifest {
@@ -54,7 +55,7 @@ export const command = defineCommand({
     const open = openUnlockedProject(ctx);
     return open.tx((tx) => {
       const data: Record<string, unknown> = {};
-      const row = tx.sqlite.prepare('SELECT model_id, spec_json, settings_json, duration_sec FROM shot WHERE id = ?').get(shotId) as Row | undefined;
+      const row = tx.sqlite.prepare('SELECT prompt_override, model_id, spec_json, settings_json, duration_sec FROM shot WHERE id = ?').get(shotId) as Row | undefined;
       if (row === undefined) throw kineError('invalid_request', `unknown shot ${shotId}`, { at: ctx.now });
       if (prompt === undefined && durationSec === undefined && modelId === undefined && settings === undefined) return { shotId };
       const newModelId = modelId === undefined ? row.model_id : modelId;
@@ -81,6 +82,18 @@ export const command = defineCommand({
         spec['durationSec'] = durationSec;
         data['duration_sec'] = durationSec;
       }
+      const back: Record<string, unknown> = {};
+      const oldSpec = JSON.parse(row.spec_json) as Record<string, unknown>;
+      const oldPrompt = row.prompt_override ?? oldSpec['subjectAction'];
+      if (prompt !== undefined && typeof oldPrompt === 'string') back['prompt'] = oldPrompt; // shortcut: a prompt that never existed cannot be cleared
+      if (durationSec !== undefined) back['durationSec'] = row.duration_sec;
+      if (modelId !== undefined) back['modelId'] = row.model_id;
+      if (settings !== undefined) {
+        const was = JSON.parse(row.settings_json) as Record<string, unknown>;
+        // shortcut: a setting that was unset before is not removed on undo
+        back['settings'] = Object.fromEntries(Object.keys(settings).filter((k) => k in was).map((k) => [k, was[k]]));
+      }
+      if (Object.keys(back).length > 0) recordInverse(open, 'shot.update', { type: 'shot.update', payload: { shotId, ...back } }, { type: 'shot.update', payload: { shotId, prompt, durationSec, modelId, settings } });
       tx.sqlite
         .prepare('UPDATE shot SET prompt_override = COALESCE(?, prompt_override), duration_sec = COALESCE(?, duration_sec), spec_json = ?, model_id = ?, settings_json = ? WHERE id = ?')
         .run(prompt ?? null, durationSec ?? null, JSON.stringify(spec), newModelId, mergedSettings === undefined ? row.settings_json : JSON.stringify(mergedSettings), shotId);

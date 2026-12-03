@@ -3,6 +3,7 @@
 import { SceneReorderPayloadSchema, SceneReorderResultSchema } from '@kine/schema';
 import { orderKeyBetween } from '../../domain/order-key';
 import { kineError } from '../../errors';
+import { recordInverse } from '../../history/stack';
 import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
 
@@ -32,7 +33,9 @@ export const command = defineCommand({
       // Already between its new neighbours: the order is right, keep the key.
       if ((lo === null || lo < me.k) && (hi === null || me.k < hi)) return { id, orderKey: me.k };
       const orderKey = orderKeyBetween(lo, hi);
+      const prev = all[all.findIndex((s) => s.id === id) - 1];
       tx.sqlite.prepare('UPDATE scene SET order_key = ? WHERE id = ?').run(orderKey, id);
+      recordInverse(open, 'scene.reorder', { type: 'scene.reorder', payload: { id, after: prev?.id ?? null } }, { type: 'scene.reorder', payload: { id, after } });
       open.events.emit([{ type: 'scene.reordered', entityId: id, data: { order_key: orderKey } }], {
         ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
         clientId: ctx.client.id,

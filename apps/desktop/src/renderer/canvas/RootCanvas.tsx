@@ -120,8 +120,13 @@ export function clearOnSuccess<A, R>(send: (a: A) => Promise<R>, onOk: () => voi
     });
 }
 
+/** ⌘/Ctrl+Z and ⇧⌘/Ctrl+Shift+Z (04 §9): the engine owns the stacks; an empty stack answers `applied: null`, so the key is a no-op then. */
+export function sendHistory(send: (type: 'undo' | 'redo', payload: { projectId: string }, stream: `project:${string}`) => Promise<unknown>, projectId: string, action: 'undo' | 'redo'): Promise<unknown> {
+  return send(action, { projectId }, `project:${projectId}`);
+}
+
 /**
- * canvas-app-view.html toolbar, in order (DL-72: no Select or Hand); Fit fits the view. No Redo (DL-90, U23: no engine undo; DL-77: no Add node).
+ * canvas-app-view.html toolbar, in order (DL-72: no Select or Hand); Fit fits the view. No Undo/Redo buttons (DL-90; the keys work, 04 §9); DL-77: no Add node.
  * The glyph of DL-79: Fit draws `fit`, Tidy up `tidy`.
  * DL-74: Tidy up sits between Fit and Redo, with a ⇧T tooltip.
  */
@@ -244,10 +249,11 @@ function CanvasControls({ projectId, setArranging, menu, closeMenu }: { projectI
       e.preventDefault();
       if (a === 'fit') void flow.fitView(FIT_VIEW_OPTIONS);
       if (a === 'tidy') tidy();
+      if (a === 'undo' || a === 'redo') void sendHistory((t, p, st) => getKine().command(t, p, st), projectId, a).catch(() => undefined);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [flow, tidy]);
+  }, [flow, tidy, projectId]);
   return (
     <>
       <MinimapLive />
