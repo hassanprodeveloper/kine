@@ -20,6 +20,9 @@ import { CanvasToolbar, type CanvasToolbarItem } from './design/CanvasToolbar';
 import { ZoomControl } from './design/ZoomControl';
 import { MinimapLive } from './MinimapLive';
 
+/** PL-38 / Q-V13-5: Backspace and Delete remove nothing; no node delete command exists and C10's confirmation is not drawn. */
+export const CANVAS_DELETE_KEY_CODE = null;
+
 const FILL = { position: 'relative', width: '100%', height: '100%' } as const;
 const ALERT = {
   position: 'absolute', top: 'var(--space-3)', left: 'var(--space-3)', zIndex: 5, display: 'flex', alignItems: 'center', gap: 'var(--space-2)',
@@ -394,6 +397,7 @@ export function RootCanvas({ projectId }: { projectId: string }) {
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        deleteKeyCode={CANVAS_DELETE_KEY_CODE}
         edgeTypes={edgeTypes}
         onNodesChange={handleChanges}
         onNodeDragStop={onNodeDragStop}

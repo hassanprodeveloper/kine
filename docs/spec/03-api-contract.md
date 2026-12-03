@@ -49,7 +49,7 @@ Event = { seq: number, ts: number, type: EventType, entityId: string, data: unkn
 
 | Type | Data (patch) | Persisted |
 |---|---|---|
-| `project.updated` | name, settings, style, paused_reason | ✓ |
+| `project.updated` | name, settings, style, brief, paused_reason | ✓ |
 | `node.upserted` / `node.removed` | node row fields | ✓ |
 | `script.version.added` / `script.approved` | id, version, approved_at | ✓ |
 | `subject.upserted` / `subject.removed` | fields | ✓ |
@@ -95,7 +95,7 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 | `llm` | `llm.detect {backend?}`, `llm.test {backend?}`, `llm.openLogin {backend?}`, `llm.setPath {backend?, path}` (omitted `backend` = the default backend; unregistered id → `invalid_request`, DL-47), `llm.setDefault {backend}`, `llm.updateSettings {backend, settings}` |
 | `provider` | `provider.saveKey`, `provider.testKey`, `provider.removeKey`, `provider.updateSettings`, `provider.resume {provider}` → `{status, testedAt, released}` \| `{paused:'offline'}` (re-tests the saved key; a `valid` key releases that provider's waiting attempts, PV4), `provider.testAndSave {provider, value}` → `{status:'valid'\|'quota', last4, testedAt}` \| `{paused:'offline'}` (tests the pasted key in memory and stores it only when `valid` or `quota`; any other outcome stores nothing, keeps an existing key and refuses with the provider-named message; the key is in the payload only). While offline `provider.testKey`, `testAndSave` and `resume` return `{paused:'offline'}` and change no stored status (PV6, O6) |
 | `film` | `film.updateBrief {brief, applyStyle}`, `film.updateGuide {markdown}`, `film.writeGuide` (LLM, queued by core) (DL-97) |
-| `project` | `project.create {name, brief?}` (DL-97), `project.open`, `project.close`, `project.rename`, `project.trash`, `project.import`, `project.exportFolder`, `project.relocate`, `project.resume`, `project.updateSettings {projectId, patch}` (e.g. autoDraftReview, DL-10; timelineFps; dialogueLanguage) |
+| `project` | `project.create {name, brief?, defaultVideoModel?}` (DL-97), `project.open`, `project.close`, `project.rename`, `project.trash`, `project.import`, `project.exportFolder`, `project.relocate`, `project.resume`, `project.updateSettings {projectId, patch}` (e.g. autoDraftReview, DL-10; timelineFps; dialogueLanguage) |
 | `idea` | `idea.update`, `idea.expand`, `idea.skip` |
 | `script` | `script.paste`, `script.generate`, `script.edit`, `script.approve`, `script.duplicate` (`{versionId}` → `{versionId}`, DL-69) |
 | `subject` | `subject.create`, `subject.update`, `subject.delete` (refused `locked`, "Used by N approved scene(s)", when an approved scene uses the subject as a character, prop or location; U30), `look.create`, `look.update`, `look.delete {lookId}` (DL-80: refused `locked` while a shot or approved scene uses the look, refused `invalid_request` for a subject's last look (DL-84 (3): no `default` look); deletes its identity rows and the look, soft-deletes its sheet card; files stay), `look.lock {action:'lock'|'unlock'}` (one command; unlock refused while a shot or an approved scene uses the look, W14), `look.registerIdentity`, `look.setVoiceRef`, `look.rerender {lookId}` (stale or uploaded character sheet → derived look with a fresh Seedream sheet, so it can be registered at lock; G-4, slice 2) |

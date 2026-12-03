@@ -19,10 +19,69 @@ export interface SidebarProps {
   onOpenProject(id: string): void;
   onNewProject?(): void;
   onImportProject?(): void;
-  /** Row menu actions (A-98); an action without a handler is shown disabled. */
-  onRenameProject?(id: string): void;
-  onExportProject?(id: string): void;
+  /** Row menu actions (A-98, PL-58): an action without a handler is not shown. Rename is inline; trash asks first. */
+  onRenameProject?(id: string, name: string): void;
   onTrashProject?(id: string): void;
+}
+
+export interface FilmRowMenuProps {
+  name: string;
+  onRename?(): void;
+  onTrash?(): void;
+}
+
+/** The film row menu (A-98): only the actions that have a command (Export film folder and Locate wait for V16). */
+export function FilmRowMenu({ name, onRename, onTrash }: FilmRowMenuProps) {
+  const actions = [
+    { label: 'Rename film', run: onRename },
+    { label: 'Move film to trash', run: onTrash },
+  ].filter((a) => a.run !== undefined);
+  if (actions.length === 0) return null;
+  return (
+    <div className="k-menu" role="menu" aria-label={`${name} actions`}>
+      {actions.map((a) => (
+        <button key={a.label} type="button" role="menuitem" className="k-menu__item" onClick={a.run}>
+          {a.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Inline rename: Enter saves, Escape cancels. */
+export function RenameField({ name, onSave, onCancel }: { name: string; onSave(name: string): void; onCancel(): void }) {
+  const [value, setValue] = useState(name);
+  return (
+    <label className="k-input" style={{ margin: '2px 0' }}>
+      <input
+        autoFocus
+        aria-label="Film name"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') onCancel();
+          if (e.key === 'Enter' && value.trim() !== '') onSave(value.trim());
+        }}
+      />
+    </label>
+  );
+}
+
+/** Confirmation before a film is moved to the trash. */
+export function TrashConfirm({ name, onConfirm, onCancel }: { name: string; onConfirm(): void; onCancel(): void }) {
+  return (
+    <div role="alertdialog" aria-label={`Move ${name} to trash`} className="body" style={{ padding: '6px 12px' }}>
+      <div>{`Move “${name}” to the trash?`}</div>
+      <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+        <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="button" className="k-btn k-btn--primary k-btn--sm" onClick={onConfirm}>
+          Move to trash
+        </button>
+      </div>
+    </div>
+  );
 }
 
 const DESTINATIONS: ReadonlyArray<{ id: Destination; label: string; icon: IconKey }> = [
@@ -44,15 +103,11 @@ export function projectMeta(progress: { approved: number; total: number } | null
   return `${Math.floor((progress.approved / progress.total) * 100)}%`;
 }
 
-export function Sidebar({ active, projects, onDestination, onOpenProject, onNewProject, onImportProject, onRenameProject, onExportProject, onTrashProject }: SidebarProps) {
+export function Sidebar({ active, projects, onDestination, onOpenProject, onNewProject, onImportProject, onRenameProject, onTrashProject }: SidebarProps) {
   const [menu, setMenu] = useState<string | null>(null);
+  const [mode, setMode] = useState<{ id: string; kind: 'rename' | 'trash' } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   useDismiss(menuRef, menu !== null, () => setMenu(null));
-  const ROW_ACTIONS = [
-    { label: 'Rename film', run: onRenameProject },
-    { label: 'Export film folder', run: onExportProject },
-    { label: 'Move film to trash', run: onTrashProject },
-  ];
   return (
     <aside className="k-sidebar" style={{ flex: 'none' }} data-shell="sidebar">
       <label className="k-input k-input--search">
@@ -87,36 +142,47 @@ export function Sidebar({ active, projects, onDestination, onOpenProject, onNewP
       </div>
       {projects.map((p) => (
         <div key={p.id} style={{ position: 'relative' }} data-film-id={p.id}>
-          <a
-            className="k-nav"
-            href="#"
-            onClick={go(() => onOpenProject(p.id))}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              setMenu(menu === p.id ? null : p.id);
-            }}
-          >
-            <Icon name="film" size={17} />
-            <span className="k-nav__label">{p.name}</span>
-            {p.meta !== null ? <span className="k-nav__meta">{p.meta}</span> : null}
-          </a>
+          {mode?.id === p.id && mode.kind === 'rename' ? (
+            <RenameField
+              name={p.name}
+              onCancel={() => setMode(null)}
+              onSave={(name) => {
+                setMode(null);
+                onRenameProject?.(p.id, name);
+              }}
+            />
+          ) : (
+            <a
+              className="k-nav"
+              href="#"
+              onClick={go(() => onOpenProject(p.id))}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                setMenu(menu === p.id ? null : p.id);
+              }}
+            >
+              <Icon name="film" size={17} />
+              <span className="k-nav__label">{p.name}</span>
+              {p.meta !== null ? <span className="k-nav__meta">{p.meta}</span> : null}
+            </a>
+          )}
+          {mode?.id === p.id && mode.kind === 'trash' ? (
+            <TrashConfirm
+              name={p.name}
+              onCancel={() => setMode(null)}
+              onConfirm={() => {
+                setMode(null);
+                onTrashProject?.(p.id);
+              }}
+            />
+          ) : null}
           {menu === p.id ? (
-            <div ref={menuRef} className="k-menu" role="menu" aria-label={`${p.name} actions`} onMouseLeave={() => setMenu(null)}>
-              {ROW_ACTIONS.map((a) => (
-                <button
-                  key={a.label}
-                  type="button"
-                  role="menuitem"
-                  className="k-menu__item"
-                  disabled={a.run === undefined}
-                  onClick={() => {
-                    setMenu(null);
-                    a.run?.(p.id);
-                  }}
-                >
-                  {a.label}
-                </button>
-              ))}
+            <div ref={menuRef} onMouseLeave={() => setMenu(null)}>
+              <FilmRowMenu
+                name={p.name}
+                onRename={onRenameProject === undefined ? undefined : () => { setMenu(null); setMode({ id: p.id, kind: 'rename' }); }}
+                onTrash={onTrashProject === undefined ? undefined : () => { setMenu(null); setMode({ id: p.id, kind: 'trash' }); }}
+              />
             </div>
           ) : null}
         </div>

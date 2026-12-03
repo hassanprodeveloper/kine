@@ -9,6 +9,8 @@ import { useStatusBar } from '../shell/live-status';
 import { projectMeta, Sidebar, type Destination } from '../shell/Sidebar';
 import { messageOf } from '../home/ProjectList';
 import { openDestination, openProject } from '../store';
+import { NewFilmDialog, type NewFilmValues } from '../home/NewFilmDialog';
+import { usableModels } from '../settings/SettingsScreen';
 
 const LABEL: Record<Exclude<Destination, 'home'>, string> = { providers: 'Providers', skills: 'Skills', settings: 'Settings' };
 
@@ -16,6 +18,15 @@ export function DestinationShell({ destination, banners, aside, children }: { de
   const [projects, setProjects] = useState<ProjectRegistryEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const status = useStatusBar();
+  const [creating, setCreating] = useState(false);
+  const [videoModels, setVideoModels] = useState<Array<{ id: string; name: string }>>([]);
+  useEffect(() => {
+    if (!creating) return;
+    void getKine()
+      .query('catalog.models', {})
+      .then((c) => setVideoModels(usableModels(c, 'video')))
+      .catch(() => setVideoModels([]));
+  }, [creating]);
   useEffect(() => {
     let alive = true;
     getKine()
@@ -34,6 +45,16 @@ export function DestinationShell({ destination, banners, aside, children }: { de
       setError(messageOf(err));
     }
   }, []);
+  const create = async ({ name, brief, defaultVideoModel }: NewFilmValues): Promise<void> => {
+    setCreating(false);
+    setError(null);
+    try {
+      const made = await getKine().command('project.create', { name, brief, ...(defaultVideoModel !== undefined ? { defaultVideoModel } : {}) });
+      await open(made.id);
+    } catch (err) {
+      setError(messageOf(err));
+    }
+  };
   return (
     <AppShell
       titleBar={{ cellWidth: 280, tabs: [{ id: destination, label: LABEL[destination], kind: destination }], activeId: destination, onSelect: () => undefined, onClose: () => undefined }}
@@ -44,12 +65,14 @@ export function DestinationShell({ destination, banners, aside, children }: { de
           projects={projects.map((p) => ({ id: p.id, name: p.name, meta: projectMeta(p.progress) }))}
           onDestination={(d) => openDestination(d)}
           onOpenProject={(id) => void open(id)}
+          onNewProject={() => setCreating(true)}
         />
       }
       status={status}
     >
       <div style={{ display: 'flex', height: '100%' }}>
         <div data-screen={destination} style={{ flex: 1, minWidth: 0, overflow: 'auto', padding: '40px 48px', boxSizing: 'border-box' }}>
+          {creating ? <NewFilmDialog videoModels={videoModels} onCreate={(v) => void create(v)} onClose={() => setCreating(false)} /> : null}
           {error !== null ? <div role="alert" className="body" style={{ color: 'var(--danger)', marginBottom: 12 }}>{error}</div> : null}
           {children}
         </div>

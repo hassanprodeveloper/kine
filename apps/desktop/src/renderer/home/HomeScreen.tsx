@@ -73,6 +73,26 @@ export default function HomeScreen() {
     }
   };
 
+  const rename = async (id: string, name: string): Promise<void> => {
+    setError(null);
+    try {
+      await getKine().command('project.rename', { id, name });
+      await refresh();
+    } catch (err) {
+      setError(messageOf(err));
+    }
+  };
+
+  const trash = async (id: string): Promise<void> => {
+    setError(null);
+    try {
+      await getKine().command('project.trash', { id });
+      await refresh();
+    } catch (err) {
+      setError(messageOf(err));
+    }
+  };
+
   const list = projects ?? [];
 
   return (
@@ -87,6 +107,8 @@ export default function HomeScreen() {
           onOpenProject={(id) => void open(id)}
           onNewProject={() => setCreating(true)}
           onImportProject={() => undefined}
+          onRenameProject={(id, name) => void rename(id, name)}
+          onTrashProject={(id) => void trash(id)}
         />
       }
       status={status}

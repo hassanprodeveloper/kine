@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { kineStore } from '../store';
 import { buildNodeTypes, FallbackNode, nodeTypeForFile, nodeTypes, toneForState } from './nodeTypes';
 import { leaveProject } from './ProjectScreen';
-import { createGrowthTracker, createPositionCommitter, PaneMenu, POSITION_DEBOUNCE_MS, RootCanvas, TOOLBAR_ITEMS, toFlowNodes } from './RootCanvas';
+import { CANVAS_DELETE_KEY_CODE, createGrowthTracker, createPositionCommitter, PaneMenu, POSITION_DEBOUNCE_MS, RootCanvas, TOOLBAR_ITEMS, toFlowNodes } from './RootCanvas';
 
 const row = (id: string, x: number, y: number, canvas = 'root', type = 'script') => ({ id, type, canvas, x, y });
 
@@ -203,5 +203,11 @@ describe('growth overlap (DL-74 (3), PL-45)', () => {
     expect(t.observe([nd('a', 0, 55), nd('b', 60, 50)])).toEqual([]);
     expect(t.observe([nd('a', 0, 90), nd('b', 60, 50)])).toEqual(['b']);
     expect(t.observe([nd('a', 0, 90), nd('b', 60, 50)])).toEqual([]);
+  });
+});
+
+describe('delete keys (PL-38)', () => {
+  it('Backspace and Delete are not bound to node removal', () => {
+    expect(CANVAS_DELETE_KEY_CODE).toBeNull();
   });
 });
