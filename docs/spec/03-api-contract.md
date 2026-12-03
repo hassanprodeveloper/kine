@@ -164,7 +164,7 @@ Classification (V2-T01; every command file exports `meta`, checked by `packages/
 | `safe`, irreversible | `attempt.confirmUnknown` | resolves an unknown submit; cannot be taken back |
 | `spend`, approval | `attempt.retry`, `node.retry`, `look.registerIdentity`, `provider.resume`, `scene.generateVideos`, `shots.finalizeApproved`, `take.finalize`, `take.revise`, `studio.generate` | can use provider credits; `spend: none` until a later card adds their quote |
 | `spend`, `quote` | `card.generate`, `shots.generateDrafts`, `sheet.generate` | credits plus a `<op>.quote` query (V2-T06) |
-| `lock` | `scene.approve`, `script.approve`, `take.approve` (irreversible); `look.lock` (reversible, unlock exists) | approves or locks an entity |
+| `lock` | `script.approve`, `take.approve` (irreversible); `scene.approve` (reversible by `scene.reopen`, DL-107); `look.lock` (reversible, unlock exists) | approves or locks an entity |
 | `destructive` | `scene.delete`, `subject.delete`, `look.delete`, `skill.delete`, `provider.removeKey`; `project.trash` (reversible) | deletes user data or a key |
 
 | Query | Returns |

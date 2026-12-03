@@ -187,11 +187,11 @@ A sequence (DL-106) has no machine of its own: it is a grouping of scenes, and i
 
 | Status | Condition |
 |---|---|
-| not_approved | `approved_at` null and `reopen_count = 0` |
+| not_approved | `approved_at` null (a reopened scene reports this too) |
 | approved | approved, no shots node or no take started |
 | in_progress | ≥1 shot not approved and work started |
 | all_shots_approved | every shot approved |
-| reopened | `approved_at IS NULL AND reopen_count > 0` (the scene's `stage_record`); shown in the UI as reopened; editable, downstream stages `needs_review` (`scene.reopen`, DL-107) |
+| reopened (not built in V2) | `approved_at IS NULL AND reopen_count > 0` (the scene's `stage_record`); shown in the UI as reopened; editable, downstream stages `needs_review` (`scene.reopen`, DL-107) |
 
 ```mermaid
 stateDiagram-v2
@@ -199,11 +199,13 @@ stateDiagram-v2
     not_approved --> approved: scene.approve
     approved --> in_progress: work started
     in_progress --> all_shots_approved: every shot approved
-    approved --> reopened: scene.reopen
-    in_progress --> reopened: scene.reopen
-    all_shots_approved --> reopened: scene.reopen
-    reopened --> approved: scene.approve
+    approved --> reopened: (not built) scene.reopen
+    in_progress --> reopened: (not built) scene.reopen
+    all_shots_approved --> reopened: (not built) scene.reopen
+    reopened --> approved: (not built) scene.approve
 ```
+
+**Not built in V2:** the scene row status `reopened`. `SCENE_ROW_STATUSES` (`packages/schema/src/queries/scene.ts`) and `sceneStatus` (`packages/core/src/domain/scene-status.ts`) report a reopened scene as `not_approved`; the reopen shows through `stage_record.reopen_count`/`reopened_at` and the downstream `needs_review` badges (open item PL-80).
 
 Labels (W16): Not approved, Approved, In progress, All approved. An approved scene without a Shots node shows Generate videos (W20). There is no autopilot sub-state.
 
