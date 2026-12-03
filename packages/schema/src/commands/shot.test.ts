@@ -45,3 +45,14 @@ describe("shot.update modelId/settings, shot.updateMany (DL-93)", () => {
     expect(c.result.safeParse({ shotIds: ["bad"] }).success).toBe(false);
   });
 });
+
+describe("shot.setCuts (DL-V7-T11)", () => {
+  const c = commandSchemas["shot.setCuts"]!;
+  const cut = { ord: 1, startSec: 0, endSec: 3, framing: null, angle: null, move: null, action: "A", dialogue: null, refs: [] };
+  it("takes a shot id and at least one cut, and answers the duration", () => {
+    expect(c.payload.safeParse({ shotId: ULID, cuts: [cut] }).success).toBe(true);
+    expect(c.payload.safeParse({ shotId: ULID, cuts: [] }).success).toBe(false);
+    expect(c.payload.safeParse({ shotId: ULID, cuts: [{ ...cut, endSec: 0 }] }).success).toBe(false);
+    expect(c.result.safeParse({ shotId: ULID, durationSec: 5 }).success).toBe(true);
+  });
+});

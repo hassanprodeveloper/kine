@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { UlidSchema } from "../ids";
+import { ShotCutInputSchema } from "../shotspec";
 import { PreflightIssueSchema } from "../preflight";
 import { defineCommandSchemas } from "./map";
 
@@ -43,8 +44,13 @@ export const ShotWritePromptsResultSchema = z.strictObject({ shotIds: z.array(Ul
 export const ShotDismissStaleChainPayloadSchema = z.strictObject({ shotId: UlidSchema });
 export const ShotDismissStaleChainResultSchema = z.strictObject({ shotId: UlidSchema });
 
+/** `shot.setCuts` (03, DL-V7-T11): replaces all cuts of one shot; the tiling rule is checked by the command. */
+export const ShotSetCutsPayloadSchema = z.strictObject({ shotId: UlidSchema, cuts: z.array(ShotCutInputSchema).min(1) });
+export const ShotSetCutsResultSchema = z.strictObject({ shotId: UlidSchema, durationSec: z.number().positive() });
+
 declare module "./map" {
   interface CommandMap {
+    "shot.setCuts": { payload: z.input<typeof ShotSetCutsPayloadSchema>; result: z.output<typeof ShotSetCutsResultSchema> };
     "shot.dismissStaleChain": { payload: z.input<typeof ShotDismissStaleChainPayloadSchema>; result: z.output<typeof ShotDismissStaleChainResultSchema> };
     "shot.create": { payload: z.input<typeof ShotCreatePayloadSchema>; result: z.output<typeof ShotCreateResultSchema> };
     "shot.update": { payload: z.input<typeof ShotUpdatePayloadSchema>; result: z.output<typeof ShotUpdateResultSchema> };
@@ -57,6 +63,7 @@ declare module "./map" {
 
 defineCommandSchemas({
   "shot.dismissStaleChain": { payload: ShotDismissStaleChainPayloadSchema, result: ShotDismissStaleChainResultSchema },
+  "shot.setCuts": { payload: ShotSetCutsPayloadSchema, result: ShotSetCutsResultSchema },
   "shot.create": { payload: ShotCreatePayloadSchema, result: ShotCreateResultSchema },
   "shot.update": { payload: ShotUpdatePayloadSchema, result: ShotUpdateResultSchema },
   "shot.updateMany": { payload: ShotUpdateManyPayloadSchema, result: ShotUpdateManyResultSchema },

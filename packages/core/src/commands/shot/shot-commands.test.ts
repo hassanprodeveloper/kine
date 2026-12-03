@@ -354,3 +354,74 @@ describe('scene queries (S2-T04e, W22)', () => {
     expect(discoverQueries().has('project.snapshot')).toBe(true);
   });
 });
+
+describe('shot.setCuts (V7-T02, SG-02)', () => {
+  const cut = (ord: number, startSec: number, endSec: number, action = `act${ord}`) => ({ ord, startSec, endSec, framing: null, angle: null, move: null, action, dialogue: null, refs: [] });
+  async function setup(r: Rig, durationSec = 4): Promise<string> {
+    await r.ok('scene.approve', { sceneId: r.scenes[0] });
+    await r.ok('scene.generateVideos', { sceneId: r.scenes[0] });
+    return (await r.ok<{ shotId: string }>('shot.create', { sceneId: r.scenes[0], prompt: 'A', durationSec })).shotId;
+  }
+  const shotRow = (r: Rig, id: string) => rows(r, 'SELECT duration_sec, spec_json FROM shot WHERE id = ?', id)[0]!;
+  const stored = (r: Rig, id: string) => rows(r, 'SELECT ord, start_sec, end_sec, action FROM shot_cut WHERE shot_id = ? ORDER BY ord', id);
+
+  it('stores three cuts, sets duration 5 and leaves the spec alone', async () => {
+    const r = await boot();
+    const id = await setup(r);
+    const specBefore = shotRow(r, id)['spec_json'];
+    const jobs = rows(r, 'SELECT COUNT(*) AS n FROM job')[0]!['n'];
+    const out = await r.ok('shot.setCuts', { shotId: id, cuts: [cut(1, 0, 1), cut(2, 1, 3), cut(3, 3, 5)] });
+    expect(out).toEqual({ shotId: id, durationSec: 5 });
+    expect(stored(r, id)).toHaveLength(3);
+    expect(shotRow(r, id)).toEqual({ duration_sec: 5, spec_json: specBefore });
+    expect(rows(r, 'SELECT COUNT(*) AS n FROM job')[0]!['n']).toBe(jobs);
+    expect(rows(r, 'SELECT COUNT(*) AS n FROM attempt')[0]!['n']).toBe(0);
+    expect(await r.query('shot.cuts', { shotId: id })).toMatchObject({ cuts: [{ ord: 1 }, { ord: 2 }, { ord: 3 }] });
+  });
+
+  it('a one-cut result writes the per-cut fields and duration to the spec', async () => {
+    const r = await boot();
+    const id = await setup(r);
+    await r.ok('shot.setCuts', { shotId: id, cuts: [{ ...cut(1, 0, 6, 'wide run'), framing: 'LS', angle: 'low', move: 'pan' }] });
+    expect(JSON.parse(shotRow(r, id)['spec_json'] as string)).toMatchObject({ subjectAction: 'wide run', shotSize: 'LS', cameraAngle: 'low', cameraMovement: 'pan', durationSec: 6 });
+    expect(shotRow(r, id)['duration_sec']).toBe(6);
+  });
+
+  it('refuses a gap with nothing written, and a duration the model does not allow', async () => {
+    const r = await boot();
+    const id = await setup(r);
+    const before = JSON.stringify([stored(r, id), shotRow(r, id)]);
+    const res = await r.call('shot.setCuts', { shotId: id, cuts: [cut(1, 0, 2), cut(2, 3, 5)] });
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect([res.error.code, res.error.message.startsWith('cuts_tiling:')]).toEqual(['invalid_request', true]);
+    expect(await err(r, 'shot.setCuts', { shotId: id, cuts: [cut(1, 0, 31)] })).toBe('preflight_failed');
+    expect(await err(r, 'shot.setCuts', { shotId: ulid(), cuts: [cut(1, 0, 5)] })).toBe('invalid_request');
+    expect(JSON.stringify([stored(r, id), shotRow(r, id)])).toBe(before);
+  });
+
+  it('undo restores the old cuts and duration, redo re-applies', async () => {
+    const r = await boot();
+    const id = await setup(r);
+    await r.ok('shot.setCuts', { shotId: id, cuts: [cut(1, 0, 2), cut(2, 2, 5)] });
+    await r.ok('undo', { projectId: r.projectId });
+    expect(shotRow(r, id)['duration_sec']).toBe(4);
+    expect(stored(r, id)).toEqual([{ ord: 1, start_sec: 0, end_sec: 4, action: 'A' }]);
+    await r.ok('redo', { projectId: r.projectId });
+    expect(shotRow(r, id)['duration_sec']).toBe(5);
+    expect(stored(r, id)).toHaveLength(2);
+  });
+
+  it('a shot with results goes needs_review', async () => {
+    const r = await boot();
+    const id = await setup(r);
+    r.open.db.sqlite.prepare("INSERT INTO stage_record (id, project_id, subject_type, subject_id, stage, status, updated_at) VALUES (?, ?, 'shot', ?, 'shot', 'confirmed', 1) ON CONFLICT (project_id, subject_type, subject_id, stage) DO UPDATE SET status = 'confirmed'").run(ulid(), r.projectId, id);
+    await r.ok('shot.setCuts', { shotId: id, cuts: [cut(1, 0, 2), cut(2, 2, 5)] });
+    expect(rows(r, "SELECT status FROM stage_record WHERE subject_id = ? AND stage = 'shot'", id)[0]!['status']).toBe('needs_review');
+  });
+
+  it('a one-cut shot without rows reads its spec cut through shot.cuts', async () => {
+    const r = await boot();
+    const id = await setup(r);
+    expect(await r.query('shot.cuts', { shotId: id })).toMatchObject({ cuts: [{ ord: 1, startSec: 0, endSec: 4, action: 'A' }] });
+  });
+});

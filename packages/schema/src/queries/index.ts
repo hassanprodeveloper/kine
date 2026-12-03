@@ -24,3 +24,4 @@ export * from "./spend";
 export * from "./director-profiles";
 export * from "./style-candidates";
 export * from "./director-coverage";
+export * from "./shot";
