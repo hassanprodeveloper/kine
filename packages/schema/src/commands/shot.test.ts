@@ -31,6 +31,10 @@ describe("shot.update modelId/settings, shot.updateMany (DL-93)", () => {
     expect(u.payload.safeParse({ shotId: ULID }).success).toBe(true);
     expect(u.payload.safeParse({ shotId: ULID, modelId: "" }).success).toBe(false);
   });
+  it("clearOverride is only the literal true", () => {
+    expect(u.payload.safeParse({ shotId: ULID, clearOverride: true }).success).toBe(true);
+    expect(u.payload.safeParse({ shotId: ULID, clearOverride: false }).success).toBe(false);
+  });
   it("settings accepts an object and the payload stays strict", () => {
     expect(u.payload.safeParse({ shotId: ULID, settings: { resolution: "1080p" } }).success).toBe(true);
     expect(u.payload.safeParse({ shotId: ULID, settings: "x" }).success).toBe(false);

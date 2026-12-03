@@ -21,6 +21,8 @@ export const ShotUpdatePayloadSchema = z.strictObject({
   modelId: z.string().min(1).nullable().optional(),
   /** DL-93: checked by core against the resolved manifest's params. */
   settings: z.record(z.string(), z.unknown()).optional(),
+  /** DL-105: sets `prompt_override` to null; not with `prompt`. */
+  clearOverride: z.literal(true).optional(),
 });
 export const ShotUpdateResultSchema = z.strictObject({ shotId: UlidSchema });
 

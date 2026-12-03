@@ -7,6 +7,7 @@ import { resolveVideoModelFor } from '../../domain/video-model';
 import { durationProblem } from './create';
 import { moveStage } from '../../stages/repo';
 import { recordInverse } from '../../history/stack';
+import { readCuts, writeCuts } from '../../domain/shot-cuts';
 
 interface Row { prompt_override: string | null; model_id: string | null; spec_json: string; settings_json: string; duration_sec: number }
 
@@ -51,13 +52,21 @@ export const command = defineCommand({
   payload: ShotUpdatePayloadSchema,
   result: ShotUpdateResultSchema,
   stream: 'project',
-  handle(ctx, { shotId, prompt, durationSec, modelId, settings }) {
+  handle(ctx, { shotId, prompt, durationSec, modelId, settings, clearOverride }) {
     const open = openUnlockedProject(ctx);
     return open.tx((tx) => {
       const data: Record<string, unknown> = {};
       const row = tx.sqlite.prepare('SELECT prompt_override, model_id, spec_json, settings_json, duration_sec FROM shot WHERE id = ?').get(shotId) as Row | undefined;
       if (row === undefined) throw kineError('invalid_request', `unknown shot ${shotId}`, { at: ctx.now });
-      if (prompt === undefined && durationSec === undefined && modelId === undefined && settings === undefined) return { shotId };
+      if (prompt !== undefined && clearOverride === true) throw kineError('invalid_request', 'prompt and clearOverride cannot be used together', { at: ctx.now });
+      if (prompt === undefined && durationSec === undefined && modelId === undefined && settings === undefined && clearOverride === undefined) return { shotId };
+      // DL-105 (3): the cuts follow the shot. A prompt needs a one-cut shot; a new duration moves the last cut's end.
+      const cuts = prompt !== undefined || durationSec !== undefined ? readCuts(tx.sqlite, shotId) ?? [] : [];
+      if (prompt !== undefined && cuts.length > 1) throw kineError('invalid_request', 'multi_cut: edit the cuts instead', { at: ctx.now });
+      const last = cuts.at(-1);
+      if (durationSec !== undefined && cuts.length > 1 && last !== undefined && durationSec <= last.startSec) {
+        throw kineError('invalid_request', `cuts_tiling: duration ${durationSec} is not after the last cut's start ${last.startSec}`, { at: ctx.now });
+      }
       const newModelId = modelId === undefined ? row.model_id : modelId;
       const newDuration = durationSec ?? row.duration_sec;
       if (modelId !== undefined) {
@@ -78,6 +87,7 @@ export const command = defineCommand({
         spec['subjectAction'] = prompt;
         data['prompt_override'] = prompt;
       }
+      if (clearOverride === true) data['prompt_override'] = null;
       if (durationSec !== undefined) {
         spec['durationSec'] = durationSec;
         data['duration_sec'] = durationSec;
@@ -86,6 +96,7 @@ export const command = defineCommand({
       const oldSpec = JSON.parse(row.spec_json) as Record<string, unknown>;
       const oldPrompt = row.prompt_override ?? oldSpec['subjectAction'];
       if (prompt !== undefined && typeof oldPrompt === 'string') back['prompt'] = oldPrompt; // shortcut: a prompt that never existed cannot be cleared
+      if (clearOverride === true && row.prompt_override !== null) back['prompt'] = row.prompt_override; // shortcut: undo on a multi-cut shot is refused (prompt needs one cut)
       if (durationSec !== undefined) back['durationSec'] = row.duration_sec;
       if (modelId !== undefined) back['modelId'] = row.model_id;
       if (settings !== undefined) {
@@ -93,10 +104,16 @@ export const command = defineCommand({
         // shortcut: a setting that was unset before is not removed on undo
         back['settings'] = Object.fromEntries(Object.keys(settings).filter((k) => k in was).map((k) => [k, was[k]]));
       }
-      if (Object.keys(back).length > 0) recordInverse(open, 'shot.update', { type: 'shot.update', payload: { shotId, ...back } }, { type: 'shot.update', payload: { shotId, prompt, durationSec, modelId, settings } });
+      if (Object.keys(back).length > 0) recordInverse(open, 'shot.update', { type: 'shot.update', payload: { shotId, ...back } }, { type: 'shot.update', payload: { shotId, prompt, durationSec, modelId, settings, clearOverride } });
       tx.sqlite
-        .prepare('UPDATE shot SET prompt_override = COALESCE(?, prompt_override), duration_sec = COALESCE(?, duration_sec), spec_json = ?, model_id = ?, settings_json = ? WHERE id = ?')
-        .run(prompt ?? null, durationSec ?? null, JSON.stringify(spec), newModelId, mergedSettings === undefined ? row.settings_json : JSON.stringify(mergedSettings), shotId);
+        .prepare('UPDATE shot SET prompt_override = ?, duration_sec = COALESCE(?, duration_sec), spec_json = ?, model_id = ?, settings_json = ? WHERE id = ?')
+        .run(clearOverride === true ? null : prompt ?? row.prompt_override, durationSec ?? null, JSON.stringify(spec), newModelId, mergedSettings === undefined ? row.settings_json : JSON.stringify(mergedSettings), shotId);
+      if (last !== undefined) {
+        const next = cuts.map((c) => ({ ...c }));
+        if (prompt !== undefined) next[0] = { ...next[0]!, action: prompt };
+        if (durationSec !== undefined) next[next.length - 1] = { ...next[next.length - 1]!, endSec: durationSec };
+        writeCuts(tx, shotId, next);
+      }
       open.events.emit([{ type: 'shot.upserted', entityId: shotId, data: { ...data, spec } }], {
         ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
         clientId: ctx.client.id,

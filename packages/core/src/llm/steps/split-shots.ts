@@ -4,7 +4,8 @@
 import * as z from 'zod';
 import { SplitShotsInputSchema as BaseInputSchema, SplitShotsOutputSchema, type ModelManifest, type SplitShotsInput as BaseInput, type SplitShotsOutput } from '@kine/schema';
 import { ulid } from 'ulid';
-import { minimalShotSpec } from '../../commands/shot/create';
+import { firstCut, minimalShotSpec } from '../../commands/shot/create';
+import { writeCuts } from '../../domain/shot-cuts';
 import { orderKeysBetween } from '../../domain/order-key';
 import { writeShotLooks } from '../../domain/shot-looks';
 import type { OpenProject } from '../../project/service';
@@ -67,6 +68,7 @@ export function persistShots(project: OpenProject, input: SplitShotsInput, out: 
       tx.sqlite
         .prepare('INSERT INTO shot (id, scene_id, order_key, folder_name, duration_sec, model_id, settings_json, spec_json, prompt_override, status, chain_prev) VALUES (?,?,?,?,?,NULL,?,?,?,?,?)')
         .run(shotId, input.sceneId, keys[i], folder, s.durationSec, '{}', JSON.stringify(spec), s.prompt, 'ready_to_generate', chainPrev ? 1 : 0);
+      writeCuts(tx, shotId, [firstCut(spec)]);
       tx.sqlite.prepare("INSERT INTO card (id, node_id, kind, shot_id) VALUES (?,?,'shot_video',?)").run(cardId, input.nodeId, shotId);
       moveStage(tx.orm, { projectId: project.id, now, emit: (e) => project.events.emit(e) }, { subjectType: 'shot', subjectId: shotId, stage: 'shot', status: 'draft', eventReason: 'engine' });
       writeShotLooks(tx.sqlite, input.sceneId, shotId); // W2: the scene's looks used (S4-T07)

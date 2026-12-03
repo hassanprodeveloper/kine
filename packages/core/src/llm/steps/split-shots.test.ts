@@ -232,6 +232,16 @@ describe('scene.generateVideos -> split (FakeBackend)', () => {
     expect(q(r, 'SELECT chain_prev FROM shot ORDER BY order_key').map((x) => x['chain_prev'])).toEqual([0, 1, 0]);
   });
 
+  it('each split shot gets one cut equal to its spec (V7-T13)', async () => {
+    const out = { shots: [{ order: 1, durationSec: 4, prompt: 'a', chainPrev: false }, { order: 2, durationSec: 5, prompt: 'b', chainPrev: false }] };
+    const r = await boot({ backend: () => createFakeBackend({ script: [{ kind: 'ok', output: out }] }) });
+    const { shotsNodeId } = await r.ok<{ shotsNodeId: string }>('scene.generateVideos', { sceneId: r.sceneId });
+    await settled(r, shotsNodeId);
+    expect(q(r, 'SELECT c.ord, c.start_sec, c.end_sec, c.action, c.framing FROM shot_cut c JOIN shot s ON s.id = c.shot_id ORDER BY s.order_key')).toEqual([
+      { ord: 1, start_sec: 0, end_sec: 4, action: 'a', framing: null }, { ord: 1, start_sec: 0, end_sec: 5, action: 'b', framing: null },
+    ]);
+  });
+
   it('writes each split shot as a `draft` shot stage (V2-T12)', async () => {
     const out = { shots: [{ order: 1, durationSec: 4, prompt: 'a', chainPrev: false }, { order: 2, durationSec: 4, prompt: 'b', chainPrev: false }] };
     const r = await boot({ backend: () => createFakeBackend({ script: [{ kind: 'ok', output: out }] }) });

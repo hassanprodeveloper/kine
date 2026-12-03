@@ -3,6 +3,7 @@
 // order); other scenes are never sent (08 §9). The specs are written with the node's `ready`; `prompt_override` is never touched.
 import * as z from 'zod';
 import { ShotSpecSchema } from '@kine/schema';
+import { readCuts, writeCuts } from '../../domain/shot-cuts';
 import { defineStep, TIMEOUT_EXTRACT_MS } from './define';
 
 export const SHOT_WRITE_PROMPTS_STEP_ID = 'shot.writePrompts';
@@ -71,6 +72,11 @@ export const step = defineStep<ShotWritePromptsInput, ShotWritePromptsOutput>({
     for (const s of output.shots) {
       const spec = { ...s.spec, durationSec: durationOf.get(s.shotId) ?? s.spec.durationSec };
       tx.sqlite.prepare('UPDATE shot SET spec_json = ? WHERE id = ? AND scene_id = ?').run(JSON.stringify(spec), s.shotId, env.input.sceneId);
+      const cuts = readCuts(tx.sqlite, s.shotId);
+      if (cuts !== null && cuts.length === 1) {
+        // DL-105 (3): a one-cut shot's cut follows the new spec.
+        writeCuts(tx, s.shotId, [{ ...cuts[0]!, framing: spec.shotSize, angle: spec.cameraAngle, move: spec.cameraMovement, action: spec.subjectAction === '' ? cuts[0]!.action : spec.subjectAction, refs: spec.references }]);
+      }
       env.project.events.emit([{ type: 'shot.upserted', entityId: s.shotId, data: { spec } }]);
     }
   },

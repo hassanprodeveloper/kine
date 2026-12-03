@@ -220,6 +220,46 @@ describe('shot.update', () => {
     expect(JSON.parse(shot.spec_json as string)).toMatchObject({ subjectAction: 'B', durationSec: 12 });
   });
 
+  it('shot.create inserts one cut equal to the spec (V7-T13)', async () => {
+    const r = await boot();
+    const sceneId = r.scenes[0]!;
+    await r.ok('scene.approve', { sceneId });
+    await r.ok('scene.generateVideos', { sceneId });
+    const { shotId } = await r.ok<{ shotId: string }>('shot.create', { sceneId, prompt: 'A', durationSec: 4 });
+    expect(rows(r, 'SELECT ord, start_sec, end_sec, action, framing, refs_json FROM shot_cut WHERE shot_id = ?', shotId)).toEqual([{ ord: 1, start_sec: 0, end_sec: 4, action: 'A', framing: null, refs_json: '[]' }]);
+  });
+
+  it('shot.update keeps the cuts in step (V7-T13)', async () => {
+    const r = await boot();
+    const sceneId = r.scenes[0]!;
+    await r.ok('scene.approve', { sceneId });
+    await r.ok('scene.generateVideos', { sceneId });
+    const { shotId } = await r.ok<{ shotId: string }>('shot.create', { sceneId, prompt: 'A', durationSec: 4 });
+    const cuts = () => rows(r, 'SELECT ord, start_sec, end_sec, action FROM shot_cut WHERE shot_id = ? ORDER BY ord', shotId);
+    await r.ok('shot.update', { shotId, prompt: 'B', durationSec: 6 });
+    expect(cuts()).toEqual([{ ord: 1, start_sec: 0, end_sec: 6, action: 'B' }]);
+    expect(JSON.parse(rows(r, 'SELECT spec_json FROM shot')[0]!['spec_json'] as string)).toMatchObject({ subjectAction: 'B', durationSec: 6 });
+    // clearOverride nulls it, undo restores
+    expect(await err(r, 'shot.update', { shotId, prompt: 'x', clearOverride: true })).toBe('invalid_request');
+    await r.ok('shot.update', { shotId, clearOverride: true });
+    expect(rows(r, 'SELECT prompt_override FROM shot')[0]).toEqual({ prompt_override: null });
+    await r.ok('undo', { projectId: r.projectId });
+    expect(rows(r, 'SELECT prompt_override FROM shot')[0]).toEqual({ prompt_override: 'B' });
+    // three cuts
+    await r.ok('shot.setCuts', { shotId, cuts: [1, 2, 3].map((o) => ({ ord: o, startSec: (o - 1) * 4, endSec: o * 4, framing: null, angle: null, move: null, action: `c${o}`, dialogue: null, refs: [] })) });
+    const before = JSON.stringify([cuts(), rows(r, 'SELECT * FROM shot')]);
+    const res = await r.call('shot.update', { shotId, prompt: 'Z' });
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect([res.error.code, res.error.message.startsWith('multi_cut:')]).toEqual(['invalid_request', true]);
+    expect(JSON.stringify([cuts(), rows(r, 'SELECT * FROM shot')])).toBe(before);
+    await r.ok('shot.update', { shotId, durationSec: 14 });
+    expect(cuts().map((c) => c['end_sec'])).toEqual([4, 8, 14]);
+    const refused = await r.call('shot.update', { shotId, durationSec: 8 });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.error.message.startsWith('cuts_tiling:')).toBe(true);
+    expect(cuts().map((c) => c['end_sec'])).toEqual([4, 8, 14]);
+  });
+
   it('rejects unknown ids (invalid_request) and bad durations (preflight_failed) without changing the row', async () => {
     const r = await boot();
     const sceneId = r.scenes[0]!;

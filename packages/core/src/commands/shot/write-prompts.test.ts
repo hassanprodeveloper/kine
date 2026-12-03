@@ -105,6 +105,16 @@ describe('shot.writePrompts', () => {
     expect(r.backend.calls[0]!.req!.user).not.toContain('Elsewhere.');
   });
 
+  it('mirrors the spec to a one-cut shot and leaves a two-cut shot alone (V7-T13)', async () => {
+    const r = await boot([{ kind: 'ok', output: good }]);
+    const two = [1, 2].map((o) => r.sql.prepare('INSERT INTO shot_cut (id, shot_id, ord, start_sec, end_sec, action, refs_json) VALUES (?,?,?,?,?,?,?)').run(`x${o}`, '01JZZZZZZZZZZZZZZZZZZZZZ12', o, o - 1, o, `c${o}`, '[]'));
+    expect(two).toHaveLength(2);
+    await r.call('shot.writePrompts', { sceneId: SC });
+    const cuts = (id: string) => r.sql.prepare('SELECT ord, action, framing FROM shot_cut WHERE shot_id = ? ORDER BY ord').all(id);
+    expect(cuts('01JZZZZZZZZZZZZZZZZZZZZZ11')).toEqual([{ ord: 1, action: 'Ana looks out.', framing: 'MS' }]);
+    expect(cuts('01JZZZZZZZZZZZZZZZZZZZZZ12')).toEqual([{ ord: 1, action: 'c1', framing: null }, { ord: 2, action: 'c2', framing: null }]);
+  });
+
   it('an unavailable backend fails and writes nothing', async () => {
     const r = await boot([]);
     const res = await r.call('shot.writePrompts', { sceneId: SC });
