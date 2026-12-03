@@ -64,7 +64,11 @@ export const query = defineQuery({
         command: 'shots.generateDrafts',
         scope: { type: 'scene', id: s.id },
         meta: meta('shots.generateDrafts'),
-        ...(SATISFIED.has(st) ? {} : { blockedBy: { stage: 'scene', reason: 'Approve this scene first.' } }),
+        ...(SATISFIED.has(st)
+          ? SATISFIED.has(status('scene', s.id, 'plan') ?? 'confirmed')
+            ? {}
+            : { blockedBy: { stage: 'plan', reason: "Confirm this scene's plan first." } }
+          : { blockedBy: { stage: 'scene', reason: 'Approve this scene first.' } }),
       });
     }
     // 4. A scene that is approved can be reopened.

@@ -377,6 +377,18 @@ describe('video type (V3-T08, SL-03)', () => {
     expect(q.fields.map((f) => f.key)).toContain('platform');
   });
 
+  it('setVideoType marks a confirmed scene plan needs_review and writes no job', async () => {
+    const { r, id, stream } = await open({ videoType: 'short_film' });
+    const sql = stored(r, id).sqlite;
+    const pid = (sql.prepare('SELECT id FROM project').get() as { id: string }).id;
+    sql.prepare('INSERT INTO scene (id,order_key,folder_name) VALUES (?,?,?)').run('s1', 'a', 's1');
+    sql.prepare("INSERT INTO stage_record (id,project_id,subject_type,subject_id,stage,status,updated_at) VALUES ('sr1',?,'scene','s1','plan','confirmed',1)").run(pid);
+    const res = await r.ok<{ invalidatedCount: number }>('command', 'project.setVideoType', { videoType: 'drama_episode' }, stream);
+    expect(res.invalidatedCount).toBe(1);
+    expect(sql.prepare("SELECT status FROM stage_record WHERE id = 'sr1'").get()).toEqual({ status: 'needs_review' });
+    expect((sql.prepare('SELECT count(*) AS n FROM job').get() as { n: number }).n).toBe(0);
+  });
+
   it('the same type writes nothing', async () => {
     const { r, id, stream } = await open({ videoType: 'short_film' });
     const before = stored(r, id).sqlite.prepare('SELECT count(*) AS n FROM event').get();

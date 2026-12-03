@@ -73,12 +73,15 @@ it('is idempotent and only emits and spends nothing', () => {
   for (const call of emit.mock.calls) for (const e of call[0]) expect(e.type).toBe('stage.updated');
 });
 
-it('a video-type switch marks the injected director-plan stages; the shipped list is empty', () => {
-  expect(invalidateForVideoType(p.orm, env())).toBe(0);
-  expect(status('project', 'p1', 'scenes')).toBe('confirmed');
+it('a video-type switch marks plans with results needs_review (the shipped list is the scene plan)', () => {
+  upsertStage(p.orm, { projectId: 'p1', subjectType: 'scene', subjectId: 's1', stage: 'plan', status: 'confirmed', now: 1 });
+  upsertStage(p.orm, { projectId: 'p1', subjectType: 'scene', subjectId: 's2', stage: 'plan', status: 'failed', now: 1 });
+  expect(invalidateForVideoType(p.orm, env())).toBe(1);
+  expect(status('scene', 's1', 'plan')).toBe('needs_review');
+  expect(status('scene', 's2', 'plan')).toBe('failed');
+  expect(status('shot', 'h1', 'shot')).toBe('confirmed');
   expect(invalidateForVideoType(p.orm, env(), [{ subjectType: 'project', stage: 'scenes' }])).toBe(1);
   expect(status('project', 'p1', 'scenes')).toBe('needs_review');
-  expect(status('shot', 'h1', 'shot')).toBe('confirmed');
 });
 
 it('a style relock marks every shot stage with results and nothing else', () => {

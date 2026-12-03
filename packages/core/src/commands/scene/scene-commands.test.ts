@@ -692,6 +692,85 @@ describe('scene commands', () => {
       expect(counts(r)).toEqual({ j: 0, a: 0 });
     });
 
+    describe('plan gate (V6-T04, SB-05)', () => {
+      const stageOf = (r: Rig, id: string) => rows(r, "SELECT status, reopen_count AS c, reopened_at AS at FROM stage_record WHERE subject_id = ? AND stage = 'plan'", id)[0];
+      const noWork = (r: Rig) => ({ ...counts(r), run: rows(r, 'SELECT COUNT(*) AS n FROM llm_run')[0]!['n'] });
+      async function planned() {
+        const { r, ids } = await rig();
+        await r.ok('scene.approve', { sceneId: ids[0] });
+        await r.ok('scene.setPlan', { sceneId: ids[0], plan });
+        return { r, id: ids[0]! };
+      }
+
+      it('is registered with meta', async () => {
+        const c = await import('./confirm-plan');
+        const o = await import('./reopen-plan');
+        expect(discoverCommands().get('scene.confirmPlan')?.stream).toBe('project');
+        expect(discoverCommands().get('scene.reopenPlan')?.stream).toBe('project');
+        expect(c.meta).toEqual({ riskClass: 'lock', requiresApproval: true, reversible: true, spend: 'none' });
+        expect(o.meta).toEqual({ riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' });
+      });
+
+      it('an unconfirmed plan blocks generateVideos before any node; project.next says why; confirm lets it proceed', async () => {
+        const { r, id } = await planned();
+        expect(stageOf(r, id)).toMatchObject({ status: 'awaiting_confirmation' });
+        const res = await r.call('scene.generateVideos', { sceneId: id });
+        expect(code(res)).toBe('invalid_request');
+        expect(!res.ok && res.error.message).toMatch(/^plan_unconfirmed:/);
+        expect(rows(r, "SELECT id FROM node WHERE type IN ('shots','film','editor')")).toEqual([]);
+        expect(noWork(r)).toEqual({ j: 0, a: 0, run: 0 });
+        const next = await r.query<{ next: { command: string; scope: { id: string }; blockedBy?: { stage: string; reason: string } }[] }>('project.next', {});
+        expect(next.next.find((n) => n.command === 'shots.generateDrafts' && n.scope.id === id)?.blockedBy).toEqual({ stage: 'plan', reason: "Confirm this scene's plan first." });
+        expect(await r.ok('scene.confirmPlan', { sceneId: id })).toEqual({ sceneId: id });
+        expect(stageOf(r, id)).toMatchObject({ status: 'confirmed' });
+        expect((await r.ok<{ created: boolean }>('scene.generateVideos', { sceneId: id })).created).toBe(true);
+        const after = await r.query<typeof next>('project.next', {});
+        expect(after.next.find((n) => n.command === 'shots.generateDrafts' && n.scope.id === id)?.blockedBy).toBeUndefined();
+      });
+
+      it('a scene with no plan generates as before', async () => {
+        const { r, ids } = await rig();
+        await r.ok('scene.approve', { sceneId: ids[2] });
+        expect((await r.ok<{ created: boolean }>('scene.generateVideos', { sceneId: ids[2] })).created).toBe(true);
+      });
+
+      it('confirmPlan refuses no plan (no_plan:) and writes nothing when already confirmed', async () => {
+        const { r, ids } = await rig();
+        const res = await r.call('scene.confirmPlan', { sceneId: ids[0] });
+        expect(code(res)).toBe('invalid_request');
+        expect(!res.ok && res.error.message).toMatch(/^no_plan:/);
+        expect(code(await r.call('scene.confirmPlan', { sceneId: ulid() }))).toBe('invalid_request');
+        await r.ok('scene.setPlan', { sceneId: ids[0], plan });
+        await r.ok('scene.confirmPlan', { sceneId: ids[0] });
+        const events = eventTypes(r).length;
+        await r.ok('scene.confirmPlan', { sceneId: ids[0] });
+        expect(eventTypes(r)).toHaveLength(events);
+      });
+
+      it('reopenPlan: back to awaiting_confirmation, shots with results needs_review, takes kept, nothing started; blocks again', async () => {
+        const { r, id } = await planned();
+        const sql = r.open.db.sqlite;
+        sql.prepare('INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES (?,?,?,?,4,?)').run('h1', id, 'a', 'h1', '{}');
+        upsertStage(r.open.db.orm, { projectId: r.projectId, subjectType: 'shot', subjectId: 'h1', stage: 'shot', status: 'confirmed', now: 1 });
+        await r.ok('scene.confirmPlan', { sceneId: id });
+        const before = noWork(r);
+        const takes = rows(r, 'SELECT COUNT(*) AS n FROM take')[0];
+        expect(await r.ok('scene.reopenPlan', { sceneId: id, reason: 'recut' })).toEqual({ sceneId: id, invalidatedCount: 1 });
+        expect(stageOf(r, id)).toMatchObject({ status: 'awaiting_confirmation', c: 1 });
+        expect(stageOf(r, id)!['at']).not.toBeNull();
+        expect(rows(r, "SELECT status FROM stage_record WHERE subject_id = 'h1'")).toEqual([{ status: 'needs_review' }]);
+        expect(rows(r, 'SELECT COUNT(*) AS n FROM take')[0]).toEqual(takes);
+        expect(noWork(r)).toEqual(before);
+        expect(code(await r.call('scene.generateVideos', { sceneId: id }))).toBe('invalid_request');
+      });
+
+      it('reopenPlan refuses a plan that is not confirmed', async () => {
+        const { r, id } = await planned();
+        const res = await r.call('scene.reopenPlan', { sceneId: id });
+        expect(!res.ok && res.error.message).toMatch(/^not_confirmed:/);
+      });
+    });
+
     it('writePlan without a bible is refused no_bible: and runs nothing', async () => {
       const { r, backend, ids } = await rig([{ kind: 'ok', output: { plan } } as never]);
       const res = await r.call('scene.writePlan', { sceneId: ids[1] });

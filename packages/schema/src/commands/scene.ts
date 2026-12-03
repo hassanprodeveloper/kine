@@ -69,6 +69,14 @@ export const SceneWriteBibleResultSchema = z.strictObject({ sceneId: UlidSchema,
 export const SceneSetPlanPayloadSchema = z.strictObject({ sceneId: UlidSchema, plan: ScenePlanSchema });
 export const SceneSetPlanResultSchema = z.strictObject({ sceneId: UlidSchema });
 
+/** `scene.confirmPlan {sceneId}` (V6-T04): `scene:plan` → `confirmed`; refused `no_plan:` without a plan; already confirmed writes nothing. */
+export const SceneConfirmPlanPayloadSchema = z.strictObject({ sceneId: UlidSchema });
+export const SceneConfirmPlanResultSchema = z.strictObject({ sceneId: UlidSchema });
+
+/** `scene.reopenPlan {sceneId, reason?}` (V6-T04): only from `confirmed` (else `not_confirmed:`); plan → `awaiting_confirmation`, the scene's shots with results `needs_review`; redoes nothing. */
+export const SceneReopenPlanPayloadSchema = z.strictObject({ sceneId: UlidSchema, reason: z.string().trim().min(1).optional() });
+export const SceneReopenPlanResultSchema = z.strictObject({ sceneId: UlidSchema, invalidatedCount: z.number().int().nonnegative() });
+
 /** `scene.writePlan {sceneId}` (V6-T02): Claude drafts the plan from this scene and its bible; refused `no_bible:` without a bible. */
 export const SceneWritePlanPayloadSchema = z.strictObject({ sceneId: UlidSchema });
 export const SceneWritePlanResultSchema = z.strictObject({ sceneId: UlidSchema, plan: ScenePlanSchema });
@@ -89,6 +97,8 @@ declare module "./map" {
     "scene.writeBible": { payload: z.input<typeof SceneWriteBiblePayloadSchema>; result: z.output<typeof SceneWriteBibleResultSchema> };
     "scene.setPlan": { payload: z.input<typeof SceneSetPlanPayloadSchema>; result: z.output<typeof SceneSetPlanResultSchema> };
     "scene.writePlan": { payload: z.input<typeof SceneWritePlanPayloadSchema>; result: z.output<typeof SceneWritePlanResultSchema> };
+    "scene.confirmPlan": { payload: z.input<typeof SceneConfirmPlanPayloadSchema>; result: z.output<typeof SceneConfirmPlanResultSchema> };
+    "scene.reopenPlan": { payload: z.input<typeof SceneReopenPlanPayloadSchema>; result: z.output<typeof SceneReopenPlanResultSchema> };
   }
 }
 
@@ -107,4 +117,6 @@ defineCommandSchemas({
   "scene.writeBible": { payload: SceneWriteBiblePayloadSchema, result: SceneWriteBibleResultSchema },
   "scene.setPlan": { payload: SceneSetPlanPayloadSchema, result: SceneSetPlanResultSchema },
   "scene.writePlan": { payload: SceneWritePlanPayloadSchema, result: SceneWritePlanResultSchema },
+  "scene.confirmPlan": { payload: SceneConfirmPlanPayloadSchema, result: SceneConfirmPlanResultSchema },
+  "scene.reopenPlan": { payload: SceneReopenPlanPayloadSchema, result: SceneReopenPlanResultSchema },
 });

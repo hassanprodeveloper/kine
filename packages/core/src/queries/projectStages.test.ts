@@ -84,6 +84,15 @@ describe('project.stages / project.next', () => {
     expect(flat()).toEqual(['scene.approve:s1', 'shots.generateDrafts:s1!scene']);
   });
 
+  it('a plan that is not confirmed blocks the scene\'s generate action; a scene without a plan or with a skipped one is not blocked', () => {
+    for (const id of ['s1', 's2', 's3']) { scene(id, id, true); stage('scene', id, 'scene', 'confirmed'); }
+    stage('scene', 's1', 'plan', 'awaiting_confirmation');
+    stage('scene', 's3', 'plan', 'skipped');
+    const g = next().filter((n) => n.command === 'shots.generateDrafts');
+    expect(g.map((n) => n.blockedBy?.stage)).toEqual(['plan', undefined, undefined]);
+    expect(g[0]!.blockedBy?.reason).toBe("Confirm this scene's plan first.");
+  });
+
   it('scenes out of date blocks scene.approve', () => {
     stage('project', 'p', 'scenes', 'needs_review');
     scene('s1', 'a');
