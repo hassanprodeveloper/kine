@@ -5,6 +5,8 @@
 import { existsSync } from 'node:fs';
 import { defineModule } from '../modules';
 import type { OpenProject } from '../project/service';
+import { createExportRunner, type ExportRunner } from './export-runner';
+import { checkEncoders, type EncoderStatus } from './export';
 import { FfmpegRunner, downloadProbe, ffmpegBinaries } from './ffmpeg';
 import { captureLastFrame } from './last-frame';
 import { makePoster } from './poster';
@@ -24,9 +26,22 @@ export interface MediaService {
   idle(): Promise<void>;
 }
 
+/** Export jobs (10 §7), a separate service so the many `MediaService` stubs stay unchanged. */
+export interface MediaExportService {
+  /** Starts a queued `export_job` in the background (10 §7); the row exists already. */
+  startExport(projectId: string, jobId: string): void;
+  /** Aborts a running export; false when it is not running. */
+  cancelExport(projectId: string, jobId: string): boolean;
+  /** Which export encoders this computer has (`checkEncoders`, 1-frame test encodes). */
+  checkEncoders(): Promise<EncoderStatus[]>;
+  /** Resolves when no export is running (tests). */
+  idle(): Promise<void>;
+}
+
 declare module '../modules' {
   interface EngineServices {
     media: MediaService;
+    mediaExport: MediaExportService;
   }
 }
 
@@ -74,6 +89,8 @@ export const mediaModule = defineModule({
     const runner = new FfmpegRunner({ process: ctx.host.process, ffmpegPath: bins.ffmpeg, ffprobePath: bins.ffprobe, platform });
     const queue = new MediaQueue({ concurrency: 2 });
     const open = new Map<string, OpenProject>();
+    const exporters = new Map<string, ExportRunner>();
+    const exporting = new Set<Promise<void>>();
     const unsubs = new Map<string, () => void>();
     if (available) ctx.get('downloader').setProbe(downloadProbe(runner));
 
@@ -116,6 +133,7 @@ export const mediaModule = defineModule({
       unsubs.get(id)?.();
       unsubs.delete(id);
       open.delete(id);
+      exporters.delete(id);
       queue.cancelGroup(id);
     });
 
@@ -134,6 +152,19 @@ export const mediaModule = defineModule({
         await pending;
         await queue.idle();
       },
+    });
+    ctx.provide('mediaExport', {
+      startExport(projectId, jobId) {
+        const p = open.get(projectId);
+        if (!p || !available) return;
+        let ex = exporters.get(projectId);
+        if (!ex) exporters.set(projectId, (ex = createExportRunner({ project: p, runner, platform, now: () => ctx.host.clock.now() })));
+        const run = ex.start(jobId).finally(() => exporting.delete(run));
+        exporting.add(run);
+      },
+      cancelExport: (projectId, jobId) => exporters.get(projectId)?.cancel(jobId) ?? false,
+      checkEncoders: () => checkEncoders(runner, platform),
+      idle: () => Promise.all([...exporting]).then(() => undefined),
     });
   },
 });

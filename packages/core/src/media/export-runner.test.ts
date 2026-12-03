@@ -1,0 +1,161 @@
+// Export job runner (10 §7): stubbed ffmpeg for the logic, real ffmpeg (skipped without it) for the ProRes + EDL integration.
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { Event } from '@kine/schema';
+import { createExportRunner } from './export-runner';
+import { makeRig, type Rig } from './export-test-rig';
+import { exportArgs, exportClipName } from './export';
+import { FfmpegRunner, type MediaProbe, type Progress } from './ffmpeg';
+
+const PROBE: MediaProbe = { width: 1920, height: 1080, fps: 24, durationMs: 4000, vcodec: 'h264', hasAudio: true, acodec: 'aac', container: 'mov,mp4,m4a,3gp,3g2,mj2' };
+let rig: Rig;
+let events: Event[];
+beforeEach(() => {
+  rig = makeRig();
+  events = [];
+  for (const t of ['export.updated', 'export.progress', 'notification.raised'] as const) rig.open.events.on(t, (e) => void events.push(e));
+  rig.addShot({ scene: 'A', sceneKey: 'a0', shot: 's1', shotKey: 'a0', take: 1 });
+  rig.addShot({ scene: 'A', sceneKey: 'a0', shot: 's2', shotKey: 'a1', take: null });
+  rig.addShot({ scene: 'B', sceneKey: 'a1', shot: 's3', shotKey: 'a0', take: 2 });
+});
+afterEach(() => rig.dispose());
+
+const job = (kind: 'clips' | 'edl' | 'fcpxml', params: unknown, id = 'e1') =>
+  rig.open.tx((tx) => void tx.sqlite.prepare("INSERT INTO export_job (id,kind,params_json,state,progress,tmp_rel_path,created_at,updated_at) VALUES (?,?,?,'queued',0,?,1,1)").run(id, kind, JSON.stringify(params), `tmp/export-${id}`));
+const row = (id = 'e1') => rig.open.tx((tx) => tx.sqlite.prepare('SELECT * FROM export_job WHERE id = ?').get(id) as Record<string, unknown>);
+const CLIPS = { scope: { kind: 'project' }, format: 'mp4_h264' };
+
+interface Call { args: string[]; signal?: AbortSignal | undefined }
+function stub(over: { run?: (args: string[], o: { signal?: AbortSignal; onProgress?: (p: Progress) => void }) => Promise<void> } = {}) {
+  const calls: Call[] = [];
+  const order: string[] = [];
+  const runner = {
+    probe: async () => PROBE,
+    run: async (args: string[], o: { signal?: AbortSignal; onProgress?: (p: Progress) => void } = {}) => {
+      calls.push({ args, signal: o.signal });
+      order.push(`run:${String((rig.open.tx((tx) => tx.sqlite.prepare("SELECT state FROM export_job WHERE id='e1'").get()) as { state: string }).state)}`);
+      o.onProgress?.({ outTimeMs: 2000, speed: 1, done: false });
+      await over.run?.(args, o);
+    },
+  };
+  return { calls, order, runner };
+}
+const mk = (runner: ReturnType<typeof stub>['runner'], extra: Partial<Parameters<typeof createExportRunner>[0]> = {}) =>
+  createExportRunner({ project: rig.open, runner, platform: 'darwin', now: () => 5, freeBytes: async () => 100 * 1024 ** 3, ...extra });
+
+describe('export runner (stubbed ffmpeg)', () => {
+  it('the job row exists before any ffmpeg call; one call per selected take with the T01 args and name; skipped listed; ends done at 100', async () => {
+    job('clips', CLIPS);
+    const s = stub();
+    await mk(s.runner).start('e1');
+    expect(s.order).toEqual(['run:running', 'run:running']); // the row was already there (queued -> running) when ffmpeg ran
+    const tmp = join(rig.open.root, 'tmp/export-e1');
+    expect(s.calls.map((c) => c.args)).toEqual([
+      exportArgs('mp4_h264', PROBE, join(rig.open.root, 'assets/s1.mp4'), join(tmp, exportClipName({ sceneOrder: 1, shotOrder: 1, takeOrder: 1 }, 'mp4_h264')), 'darwin'),
+      exportArgs('mp4_h264', PROBE, join(rig.open.root, 'assets/s3.mp4'), join(tmp, 'S002_SH01_T02.mp4'), 'darwin'),
+    ]);
+    expect(s.calls[0]!.args.at(-1)).toBe(join(tmp, 'S001_SH01_T01.mp4'));
+    const r = row();
+    expect(r).toMatchObject({ state: 'done', progress: 100, out_rel_path: 'tmp/export-e1', error_json: null });
+    expect(JSON.parse(r['params_json'] as string).skipped).toEqual([{ sceneOrder: 1, shotOrder: 2, shotId: 's2' }]);
+  });
+
+  it('progress is monotonic, below 100 until done, and ends at 100 with state done; export_done is raised', async () => {
+    job('clips', CLIPS);
+    await mk(stub().runner).start('e1');
+    const pcts = events.filter((e) => e.type === 'export.progress').map((e) => (e.data as { pct: number }).pct);
+    expect(pcts.length).toBeGreaterThan(1);
+    expect([...pcts].sort((a, b) => a - b)).toEqual(pcts);
+    expect(pcts.at(-1)).toBe(100);
+    expect(pcts.slice(0, -1).every((p) => p < 100)).toBe(true);
+    const upd = events.filter((e) => e.type === 'export.updated').map((e) => e.data as { state: string; progress: number });
+    expect(upd[0]).toMatchObject({ state: 'running' });
+    expect(upd.at(-1)).toMatchObject({ state: 'done', progress: 100 });
+    expect(events.filter((e) => e.type === 'notification.raised').map((e) => (e.data as { kind: string }).kind)).toEqual(['export_done']);
+  });
+
+  it('cancel mid-run ends cancelled, aborts ffmpeg and removes the temp folder', async () => {
+    job('clips', CLIPS);
+    let started!: () => void;
+    const running = new Promise<void>((r) => (started = r));
+    const s = stub({
+      run: (_a, o) =>
+        new Promise<void>((_res, rej) => {
+          writeFileSync(join(rig.open.root, 'tmp/export-e1/partial.mp4'), 'x');
+          started();
+          o.signal?.addEventListener('abort', () => rej(new Error('ffmpeg failed (cancelled)')));
+        }),
+    });
+    const ex = mk(s.runner);
+    const done = ex.start('e1');
+    await running;
+    expect(ex.cancel('e1')).toBe(true);
+    await done;
+    expect(row()).toMatchObject({ state: 'cancelled', error_json: null });
+    expect(s.calls[0]!.signal?.aborted).toBe(true);
+    expect(existsSync(join(rig.open.root, 'tmp/export-e1'))).toBe(false);
+    expect(ex.cancel('e1')).toBe(false);
+  });
+
+  it('a failed encode ends failed with a 09 code and removes the temp folder', async () => {
+    job('clips', CLIPS);
+    const err = Object.assign(new Error('ffmpeg failed (exit 1): boom'), {});
+    await mk(stub({ run: () => Promise.reject(err) }).runner).start('e1');
+    const r = row();
+    expect(r['state']).toBe('failed');
+    expect(JSON.parse(r['error_json'] as string)).toMatchObject({ code: 'internal', retryable: false });
+    expect(existsSync(join(rig.open.root, 'tmp/export-e1'))).toBe(false);
+  });
+
+  it('low disk fails with disk_full before any ffmpeg call', async () => {
+    job('clips', CLIPS);
+    const s = stub();
+    await mk(s.runner, { freeBytes: async () => 1024 }).start('e1');
+    expect(s.calls).toEqual([]);
+    expect(JSON.parse(row()['error_json'] as string)).toMatchObject({ code: 'disk_full' });
+  });
+
+  it('a scope with no selected takes fails with invalid_request', async () => {
+    job('clips', { scope: { kind: 'selection', cardIds: ['c-s2'] }, format: 'mp4_h264' });
+    await mk(stub().runner).start('e1');
+    expect(JSON.parse(row()['error_json'] as string)).toMatchObject({ code: 'invalid_request' });
+  });
+
+  it('timeline job writes the EDL with the clip names and copies the clips', async () => {
+    job('edl', { scope: { kind: 'project' }, format: 'edl' });
+    await mk(stub().runner).start('e1');
+    expect(row()['state']).toBe('done');
+    const tmp = join(rig.open.root, 'tmp/export-e1');
+    expect(readdirSync(tmp).sort()).toEqual(['Film.edl', 'S001_SH01_T01.mp4', 'S002_SH01_T02.mp4']);
+    const edl = readFileSync(join(tmp, 'Film.edl'), 'utf8');
+    expect(edl).toContain('* FROM CLIP NAME: S001_SH01_T01.mp4');
+    expect(edl).toContain('S0010101');
+  });
+});
+
+const works = (p: string) => spawnSync(p, ['-version']).status === 0;
+const bundleDir = process.env['KINE_FFMPEG_DIR'] ?? '';
+const exe = process.platform === 'win32' ? '.exe' : '';
+const ffmpegPath = bundleDir && works(join(bundleDir, `ffmpeg${exe}`)) ? join(bundleDir, `ffmpeg${exe}`) : works('ffmpeg') ? 'ffmpeg' : '';
+const ffprobePath = bundleDir && ffmpegPath.startsWith(bundleDir) ? join(bundleDir, `ffprobe${exe}`) : 'ffprobe';
+
+describe.skipIf(ffmpegPath === '')('export runner (real ffmpeg)', () => {
+  it('exports ProRes 422 as a probe-able prores MOV and an EDL naming the clip', async () => {
+    const proc = { spawn: async (file: string, args: string[]) => { const x = spawnSync(file, args, { encoding: 'utf8' }); return { code: x.status, signal: null, stdout: x.stdout, stderr: x.stderr }; } };
+    const runner = new FfmpegRunner({ process: proc as never, ffmpegPath, ffprobePath, platform: 'linux' });
+    const src = join(rig.open.root, 'assets/s1.mp4');
+    expect(spawnSync(ffmpegPath, ['-y', '-f', 'lavfi', '-i', 'testsrc=size=320x180:rate=24:duration=1', '-c:v', 'prores_ks', '-profile:v', '2', '-f', 'mov', src]).status).toBe(0);
+    job('clips', { scope: { kind: 'scenes', sceneIds: ['A'] }, format: 'mov_prores_422' }, 'm1');
+    job('edl', { scope: { kind: 'scenes', sceneIds: ['A'] }, format: 'edl' }, 'd1');
+    const ex = createExportRunner({ project: rig.open, runner, platform: process.platform, now: () => 5 });
+    await ex.start('m1');
+    await ex.start('d1');
+    expect(row('m1')['state']).toBe('done');
+    const mov = join(rig.open.root, 'tmp/export-m1/S001_SH01_T01.mov');
+    expect((await runner.probe(mov)).vcodec).toBe('prores');
+    expect(row('d1')['state']).toBe('done');
+    expect(readFileSync(join(rig.open.root, 'tmp/export-d1/Film.edl'), 'utf8')).toContain('S001_SH01_T01.mp4');
+  });
+});
