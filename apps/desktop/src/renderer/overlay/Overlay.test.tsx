@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { TakeDetailResult } from '@kine/schema';
-import { OverlayView, formatDuration, mediaUrl, timingOf, toneForState, type OverlayViewProps } from './Overlay';
+import { OverlayView, RewriteProposalView, isContentRejected, formatDuration, mediaUrl, timingOf, toneForState, type OverlayViewProps } from './Overlay';
 
 const detail: TakeDetailResult = {
   take: { id: 't1', cardId: 'c1', number: 2, kind: 'standard', modelId: 'seedance-2.5', provider: 'byteplus', status: 'ready', createdAt: 1000, finishedAt: 62_000, approvedAt: null },
@@ -84,5 +84,37 @@ describe('OverlayView', () => {
   });
   it('leaks no absolute path or key', () => {
     expect(html()).not.toMatch(/\/Users\/|file:|[A-Z]:\\/);
+  });
+});
+
+describe('Rewrite after a content rejection (V14-T10)', () => {
+  const rejected: TakeDetailResult = {
+    ...detail,
+    take: { ...detail.take, status: 'failed' },
+    attempts: [{ id: 'at1', number: 1, trigger: 'user', state: 'failed', error: { code: 'content_rejected', message: 'Rejected', retryable: false, at: 5000 }, createdAt: 1000, submittedAt: 2000, finishedAt: 5000, providerJobId: null }],
+  };
+  it('offers Rewrite only when the latest failure is content_rejected', () => {
+    expect(isContentRejected(rejected.attempts)).toBe(true);
+    expect(isContentRejected(detail.attempts)).toBe(false);
+    expect(html({ detail: rejected, onRewrite: () => undefined })).toContain('>Rewrite<');
+    expect(html({ detail, onRewrite: () => undefined })).not.toContain('>Rewrite<');
+    expect(html({ detail: rejected })).not.toContain('>Rewrite<');
+  });
+  it('the proposal shows the change note and Accept, Edit and Dismiss, and no Generate', () => {
+    const spec = {} as never;
+    const out = renderToStaticMarkup(
+      <RewriteProposalView proposal={{ spec, prompt: 'A fox runs softly', changeNote: 'Removed violent wording.' }} editing={false} draft="A fox runs softly" busy={false} error={null} saved={false} onAccept={() => undefined} onEdit={() => undefined} onDraft={() => undefined} onDismiss={() => undefined} />,
+    );
+    expect(out).toContain('Removed violent wording.');
+    expect(out).toContain('A fox runs softly');
+    for (const b of ['Accept', 'Edit', 'Dismiss']) expect(out).toContain(`>${b}<`);
+    expect(out).not.toContain('Generate');
+  });
+  it('after Accept it says to press Generate and disables Accept and Edit', () => {
+    const out = renderToStaticMarkup(
+      <RewriteProposalView proposal={{ spec: {} as never, prompt: 'p', changeNote: 'n' }} editing={false} draft="p" busy={false} error={null} saved onAccept={() => undefined} onEdit={() => undefined} onDraft={() => undefined} onDismiss={() => undefined} />,
+    );
+    expect(out).toContain('Press Generate when you are ready');
+    expect(out).toMatch(/disabled=""[^>]*>Accept/);
   });
 });

@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { UlidSchema } from "../ids";
-import { ShotCutInputSchema } from "../shotspec";
+import { ShotCutInputSchema, ShotSpecSchema } from "../shotspec";
 import { PreflightIssueSchema } from "../preflight";
 import { defineCommandSchemas } from "./map";
 
@@ -23,6 +23,8 @@ export const ShotUpdatePayloadSchema = z.strictObject({
   settings: z.record(z.string(), z.unknown()).optional(),
   /** DL-105: sets `prompt_override` to null; not with `prompt`. */
   clearOverride: z.literal(true).optional(),
+  /** V14-T10: replaces `spec_json` (an accepted `content.rewrite`); refused on a multi-cut shot. */
+  spec: ShotSpecSchema.optional(),
 });
 export const ShotUpdateResultSchema = z.strictObject({ shotId: UlidSchema });
 
@@ -37,6 +39,23 @@ export const ShotSetLookResultSchema = z.strictObject({ shotId: UlidSchema, subj
 /** `shot.preflight` (03 §3, Q-2-49): the rule findings, free of cost. */
 export const ShotPreflightPayloadSchema = z.strictObject({ shotId: UlidSchema });
 export const ShotPreflightResultSchema = z.strictObject({ issues: z.array(PreflightIssueSchema) });
+
+/** `shot.check` (V14-T10, DL-10, DL-50): the Claude pre-flight, on press only. The result is read with `llm.runResult {runId}`. */
+export const ShotCheckPayloadSchema = z.strictObject({ shotId: UlidSchema });
+export const ShotCheckResultSchema = z.strictObject({ runId: z.string().min(1) });
+/** Output of step `preflight.check` (08 §7). */
+export const PreflightCheckOutputSchema = z.strictObject({
+  ok: z.boolean(),
+  issues: z.array(
+    z.strictObject({
+      type: z.enum(["context_conflict", "content_risk", "continuity"]),
+      severity: z.enum(["low", "medium", "high"]),
+      note: z.string(),
+      field: z.string().optional(),
+    }),
+  ),
+});
+export type PreflightCheckOutput = z.output<typeof PreflightCheckOutputSchema>;
 
 /** `shot.writePrompts` (03 §3, 08 §7): Claude fills the structured spec of every shot of one scene. */
 export const ShotWritePromptsPayloadSchema = z.strictObject({ sceneId: UlidSchema });
@@ -59,6 +78,7 @@ declare module "./map" {
     "shot.updateMany": { payload: z.input<typeof ShotUpdateManyPayloadSchema>; result: z.output<typeof ShotUpdateManyResultSchema> };
     "shot.setLook": { payload: z.input<typeof ShotSetLookPayloadSchema>; result: z.output<typeof ShotSetLookResultSchema> };
     "shot.preflight": { payload: z.input<typeof ShotPreflightPayloadSchema>; result: z.output<typeof ShotPreflightResultSchema> };
+    "shot.check": { payload: z.input<typeof ShotCheckPayloadSchema>; result: z.output<typeof ShotCheckResultSchema> };
     "shot.writePrompts": { payload: z.input<typeof ShotWritePromptsPayloadSchema>; result: z.output<typeof ShotWritePromptsResultSchema> };
   }
 }
@@ -71,5 +91,6 @@ defineCommandSchemas({
   "shot.updateMany": { payload: ShotUpdateManyPayloadSchema, result: ShotUpdateManyResultSchema },
   "shot.setLook": { payload: ShotSetLookPayloadSchema, result: ShotSetLookResultSchema },
   "shot.preflight": { payload: ShotPreflightPayloadSchema, result: ShotPreflightResultSchema },
+  "shot.check": { payload: ShotCheckPayloadSchema, result: ShotCheckResultSchema },
   "shot.writePrompts": { payload: ShotWritePromptsPayloadSchema, result: ShotWritePromptsResultSchema },
 });

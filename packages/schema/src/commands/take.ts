@@ -1,6 +1,7 @@
 import * as z from "zod";
 import { UlidSchema } from "../ids";
 import { PinSchema } from "../issue";
+import { ShotSpecSchema } from "../shotspec";
 import { defineCommandSchemas } from "./map";
 
 /**
@@ -56,6 +57,13 @@ export const TakeReviseResultSchema = z.strictObject({ takeId: UlidSchema });
 export const TakeSelectPayloadSchema = z.strictObject({ takeId: UlidSchema });
 export const TakeSelectResultSchema = z.strictObject({ cardId: UlidSchema, takeId: UlidSchema });
 
+/** `take.contentRewrite` (V14-T10, 09 error taxonomy): after `content_rejected`, Claude proposes a rewritten spec and prompt. Nothing is saved or submitted. */
+export const TakeContentRewritePayloadSchema = z.strictObject({ takeId: UlidSchema });
+export const TakeContentRewriteResultSchema = z.strictObject({ runId: z.string().min(1) });
+/** Output of step `content.rewrite` (08 §7). */
+export const ContentRewriteOutputSchema = z.strictObject({ spec: ShotSpecSchema, prompt: z.string().min(1), changeNote: z.string() });
+export type ContentRewriteOutput = z.output<typeof ContentRewriteOutputSchema>;
+
 declare module "./map" {
   interface CommandMap {
     "take.approve": { payload: z.input<typeof TakeApprovePayloadSchema>; result: z.output<typeof TakeApproveResultSchema> };
@@ -64,6 +72,7 @@ declare module "./map" {
     "take.analyzeIssue": { payload: z.input<typeof TakeAnalyzeIssuePayloadSchema>; result: z.output<typeof TakeAnalyzeIssueResultSchema> };
     "take.revise": { payload: z.input<typeof TakeRevisePayloadSchema>; result: z.output<typeof TakeReviseResultSchema> };
     "take.select": { payload: z.input<typeof TakeSelectPayloadSchema>; result: z.output<typeof TakeSelectResultSchema> };
+    "take.contentRewrite": { payload: z.input<typeof TakeContentRewritePayloadSchema>; result: z.output<typeof TakeContentRewriteResultSchema> };
   }
 }
 
@@ -74,4 +83,5 @@ defineCommandSchemas({
   "take.analyzeIssue": { payload: TakeAnalyzeIssuePayloadSchema, result: TakeAnalyzeIssueResultSchema },
   "take.revise": { payload: TakeRevisePayloadSchema, result: TakeReviseResultSchema },
   "take.select": { payload: TakeSelectPayloadSchema, result: TakeSelectResultSchema },
+  "take.contentRewrite": { payload: TakeContentRewritePayloadSchema, result: TakeContentRewriteResultSchema },
 });

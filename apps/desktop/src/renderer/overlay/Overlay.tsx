@@ -3,11 +3,11 @@
 // It is lazy-loaded (13 §8). No path, URL or key ever reaches here: media is `app-media://` by asset id (03 §7), Reveal is a command.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { FolderOpen, Loader, TriangleAlert, X } from 'lucide-react';
-import type { Pin } from '@kine/schema';
+import { ContentRewriteOutputSchema, type ContentRewriteOutput, type Pin } from '@kine/schema';
 import type { TakeDetailResult } from '@kine/schema';
 import { getKine } from '../kine';
 import { useKine } from '../store';
-import { Badge, Button, EmptyState, IconButton, SectionHeader, type BadgeTone } from '../ui';
+import { Badge, Button, EmptyState, IconButton, Input, SectionHeader, type BadgeTone } from '../ui';
 import { REPORT_ON_OPEN_KEY } from './report-key';
 import ReportIssue, { pinFromClick, pinFromTime } from './ReportIssue';
 import TakeCompare from './TakeCompare';
@@ -68,6 +68,93 @@ export function trapTab(e: KeyboardEvent<HTMLElement>): void {
   }
 }
 
+/** V14-T10: true when the take's latest failed attempt was a provider content rejection; only then is Rewrite offered. */
+export function isContentRejected(attempts: TakeDetailResult['attempts']): boolean {
+  const failed = [...attempts].reverse().find((a) => a.state === 'failed');
+  return failed?.error?.code === 'content_rejected';
+}
+
+export interface RewriteProposalViewProps {
+  proposal: ContentRewriteOutput;
+  editing: boolean;
+  /** The prompt text as the user edits it. */
+  draft: string;
+  busy: boolean;
+  error: string | null;
+  saved: boolean;
+  onAccept(): void;
+  onEdit(): void;
+  onDraft(v: string): void;
+  onDismiss(): void;
+}
+
+/** The proposed rewrite: the change note, the new prompt, and Accept / Edit / Dismiss. Generate is never part of it (DL-50). */
+export function RewriteProposalView({ proposal, editing, draft, busy, error, saved, onAccept, onEdit, onDraft, onDismiss }: RewriteProposalViewProps) {
+  return (
+    <div className={styles['section']} data-testid="rewrite-proposal">
+      <SectionHeader>Proposed rewrite</SectionHeader>
+      <p data-testid="rewrite-note">{proposal.changeNote}</p>
+      {editing ? <Input aria-label="Rewritten prompt" value={draft} onChange={(e) => onDraft(e.target.value)} /> : <p data-testid="rewrite-prompt">{draft}</p>}
+      {saved ? <span className={styles['attemptMeta']}>Saved to the shot. Press Generate when you are ready.</span> : null}
+      {error !== null ? <span className={styles['error']} role="alert">{error}</span> : null}
+      <div className={styles['location']}>
+        <Button variant="primary" disabled={busy || saved || draft.trim() === ''} onClick={onAccept}>Accept</Button>
+        <Button disabled={busy || saved || editing} onClick={onEdit}>Edit</Button>
+        <Button variant="ghost" disabled={busy} onClick={onDismiss}>Dismiss</Button>
+      </div>
+    </div>
+  );
+}
+
+/** Runs `take.contentRewrite`, reads the proposal with `llm.runResult`, and writes an accepted one with `shot.update`. */
+export function RewritePanel({ projectId, takeId, shotId, onClose }: { projectId: string; takeId: string; shotId: string; onClose(): void }) {
+  const stream = `project:${projectId}` as const;
+  const [proposal, setProposal] = useState<ContentRewriteOutput | null>(null);
+  const [draft, setDraft] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(true);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    const fail = (err: unknown): void => void (live && (setError(err instanceof Error ? err.message : String(err)), setBusy(false)));
+    getKine()
+      .command('take.contentRewrite', { takeId }, stream)
+      .then((res) => getKine().query('llm.runResult', { runId: (res as { runId: string }).runId }, stream))
+      .then((raw) => {
+        const parsed = ContentRewriteOutputSchema.safeParse(raw);
+        if (!live) return;
+        if (!parsed.success) throw new Error('No rewrite came back');
+        setProposal(parsed.data);
+        setDraft(parsed.data.prompt);
+        setBusy(false);
+      })
+      .catch(fail);
+    return () => {
+      live = false;
+    };
+  }, [takeId, stream]);
+  const accept = (): void => {
+    if (proposal === null) return;
+    setBusy(true);
+    setError(null);
+    getKine()
+      .command('shot.update', { shotId, spec: proposal.spec, prompt: draft.trim() }, stream)
+      .then(() => setSaved(true))
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setBusy(false));
+  };
+  if (proposal === null) {
+    return (
+      <div className={styles['section']} data-testid="rewrite-pending">
+        {error === null ? <span className={styles['attemptMeta']}>Claude is rewriting the prompt…</span> : <span className={styles['error']} role="alert">{error}</span>}
+        {error !== null ? <Button variant="ghost" onClick={onClose}>Dismiss</Button> : null}
+      </div>
+    );
+  }
+  return <RewriteProposalView proposal={proposal} editing={editing} draft={draft} busy={busy} error={error} saved={saved} onAccept={accept} onEdit={() => setEditing(true)} onDraft={setDraft} onDismiss={onClose} />;
+}
+
 export interface OverlayViewProps {
   projectId: string;
   detail: TakeDetailResult;
@@ -101,10 +188,13 @@ export interface OverlayViewProps {
   onReport?(): void;
   reportPanel?: ReactNode;
   onImageClick?(e: MouseEvent<HTMLImageElement>): void;
+  /** V14-T10: Rewrite after a content rejection, and the open proposal. */
+  onRewrite?(): void;
+  rewritePanel?: ReactNode;
 }
 
 
-export function OverlayView({ projectId, detail, variant, onVariant, onClose, onReveal, revealBusy, revealError, videoRef, onLoaded, takes = [], onSelectTake, currentTakeId, onRestore, onCompare, onComparePrevious, selectError, compare, onReport, reportPanel, onImageClick, onFinalize, finalizeError, now = Date.now() }: OverlayViewProps) {
+export function OverlayView({ projectId, detail, variant, onVariant, onClose, onReveal, revealBusy, revealError, videoRef, onLoaded, takes = [], onSelectTake, currentTakeId, onRestore, onCompare, onComparePrevious, selectError, compare, onReport, reportPanel, onImageClick, onRewrite, rewritePanel, onFinalize, finalizeError, now = Date.now() }: OverlayViewProps) {
   const { take, request, media, attempts } = detail;
   const expired = detail.expiresAt != null && detail.expiresAt <= now;
   const time = timingOf(detail);
@@ -235,6 +325,12 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
             ) : null}
           </div>
 
+          {onRewrite !== undefined && isContentRejected(attempts) && rewritePanel == null ? (
+            <div className={styles['section']}>
+              <Button onClick={onRewrite}>Rewrite</Button>
+            </div>
+          ) : null}
+          {rewritePanel}
           <div className={styles['section']}>
             <SectionHeader>{`Attempts (${attempts.length})`}</SectionHeader>
             <ol className={styles['attempts']} data-testid="attempts">
@@ -306,6 +402,11 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
   const [compareWith, setCompareWith] = useState<{ next: TakeDetailResult; current: TakeDetailResult } | null>(null);
   const [selectBusy, setSelectBusy] = useState(false);
   const [selectError, setSelectError] = useState<string | null>(null);
+  const [rewriting, setRewriting] = useState(false);
+  const shotId = useKine((s) => {
+    const sid = (s.entities['cards']?.[detail?.take.cardId ?? ''] as Record<string, unknown> | undefined)?.['shot_id'];
+    return typeof sid === 'string' ? sid : '';
+  });
   const root = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement | null>(null);
   const resume = useRef(0);
@@ -406,6 +507,8 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
           revealError={revealError}
           videoRef={video}
           onReport={() => setReporting(true)}
+          onRewrite={shotId === '' ? undefined : () => setRewriting(true)}
+          rewritePanel={rewriting && shotId !== '' ? <RewritePanel key={takeId} projectId={projectId} takeId={takeId} shotId={shotId} onClose={() => setRewriting(false)} /> : null}
           onImageClick={(e) => {
             if (reporting) setPin(pinFromClick(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY));
           }}

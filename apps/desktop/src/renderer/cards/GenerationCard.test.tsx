@@ -34,6 +34,7 @@ import {
   type VideoCardCtx,
 } from './GenerationCard';
 import { warningActions } from './ShotModel';
+import { CheckView } from './GenerationCard';
 
 const sent = vi.hoisted(() => ({ commands: [] as Array<{ type: string; payload: unknown }>, reply: null as unknown }));
 vi.mock('../kine', () => ({
@@ -605,5 +606,22 @@ describe('keyframe slots and stale chain (V14-T01)', () => {
       },
     } as never);
     expect(selectCardView(store.getState(), 'v1')).toMatchObject({ startCard: 'k1', endCard: '', staleChain: true });
+  });
+});
+
+describe('CheckView (V14-T10)', () => {
+  const none = { busy: false, result: null, error: null, onCheck: () => undefined };
+  it('shows Check and no result before it is pressed', () => {
+    const out = renderToStaticMarkup(<CheckView {...none} />);
+    expect(out).toContain('>Check<');
+    expect(out).not.toContain('check-issues');
+  });
+  it('lists issues with type, severity and field, or says nothing was found', () => {
+    const out = renderToStaticMarkup(<CheckView {...none} result={{ ok: false, issues: [{ type: 'content_risk', severity: 'high', note: 'May be filtered', field: 'subjectAction' }] }} />);
+    expect(out).toContain('high · content risk (subjectAction): May be filtered');
+    expect(renderToStaticMarkup(<CheckView {...none} result={{ ok: true, issues: [] }} />)).toContain('No problems found');
+  });
+  it('is disabled while checking', () => {
+    expect(renderToStaticMarkup(<CheckView {...none} busy />)).toMatch(/disabled=""[^>]*>Checking…/);
   });
 });

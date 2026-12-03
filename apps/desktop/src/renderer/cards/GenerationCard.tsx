@@ -15,7 +15,7 @@ import { useDismiss } from '../ui/useDismiss';
 import { VideoCard, type VideoCardProps } from '../canvas/design/VideoCard';
 import { chainWaitText, clockLabel, pausedText, qualityOf, videoStateOf, waitingText } from './badge';
 import { ShotModelRow, resolveDefaultModel, useDefaultVideoModels, usableVideoModels } from './ShotModel';
-import type { CatalogModelsResult } from '@kine/schema';
+import { PreflightCheckOutputSchema, type CatalogModelsResult, type PreflightCheckOutput } from '@kine/schema';
 import { playerPool, type PlayerPool } from './player-pool';
 import styles from './GenerationCard.module.css';
 
@@ -279,6 +279,67 @@ const slotOf = (s: KineState, cardId: string): FrameSlot => {
   const v = selectCardView(s, cardId);
   return { cardId, takeId: v.takeId, state: v.state, approved: v.approved };
 };
+
+export interface CheckViewProps {
+  busy: boolean;
+  result: PreflightCheckOutput | null;
+  error: string | null;
+  onCheck(): void;
+}
+
+/** V14-T10 (DL-10, DL-50): the Claude pre-flight. Runs only when pressed; the issues are advice and never block Generate. */
+export function CheckView({ busy, result, error, onCheck }: CheckViewProps) {
+  return (
+    <div className="nodrag" data-testid="shot-check">
+      <div className={styles['actions']}>
+        <Button className="k-btn--sm" variant="secondary" disabled={busy} onClick={onCheck}>
+          {busy ? 'Checking…' : 'Check'}
+        </Button>
+      </div>
+      {error !== null ? (
+        <div className={`caption ${styles['error']}`} role="alert">
+          {error}
+        </div>
+      ) : null}
+      {result !== null && result.issues.length === 0 ? (
+        <span className="caption" data-testid="check-clear">
+          No problems found
+        </span>
+      ) : null}
+      {result !== null && result.issues.length > 0 ? (
+        <ul data-testid="check-issues">
+          {result.issues.map((i, n) => (
+            <li key={n} className="caption k-vcard__warn" data-testid="check-issue">
+              {`${i.severity} · ${i.type.replace('_', ' ')}${i.field !== undefined ? ` (${i.field})` : ''}: ${i.note}`}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+function ShotCheck({ shotKey, projectId }: { shotKey: string; projectId: string }) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<PreflightCheckOutput | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const check = (): void => {
+    const stream = `project:${projectId}` as const;
+    setBusy(true);
+    setError(null);
+    getKine()
+      .command('shot.check', { shotId: shotKey }, stream)
+      .then((res) => getKine().query('llm.runResult', { runId: (res as { runId: string }).runId }, stream))
+      .then((raw) => {
+        const parsed = PreflightCheckOutputSchema.safeParse(raw);
+        if (!parsed.success) throw new Error('The check returned nothing readable');
+        setResult(parsed.data);
+      })
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setBusy(false));
+  };
+  return <CheckView busy={busy} result={result} error={error} onCheck={check} />;
+}
 
 /** The strip wired to the store and the bridge; null for any card but a shot video card. */
 function ShotFrames({ v, cardId, stream }: { v: CardView; cardId: string; stream: `project:${string}` }) {
@@ -604,6 +665,7 @@ export function videoCardProps(v: CardView, o: VideoCardCtx): VideoCardProps | n
       {v.kind === 'shot_video' && !o.lod && v.shotKey !== '' && MODEL_CHIP_STATES.has(state) ? (
         <ShotModelRow shotKey={v.shotKey} projectId={v.projectId} modelId={v.shotModelId} unavailable={o.modelUnavailable ? o.error : null} disabled={o.busy} />
       ) : null}
+      {v.kind === 'shot_video' && !o.lod && v.shotKey !== '' && MODEL_CHIP_STATES.has(state) ? <ShotCheck shotKey={v.shotKey} projectId={v.projectId} /> : null}
       {o.error !== null && !(o.modelUnavailable && MODEL_CHIP_STATES.has(state)) ? (
         <div className={`caption ${styles['error']}`} role="alert">
           {o.error}

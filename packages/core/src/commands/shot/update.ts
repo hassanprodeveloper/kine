@@ -1,5 +1,5 @@
 // shot.update (03 §3): prompt (`shot.prompt_override`, Q-1-19), duration, video model and settings (DL-93); the minimal ShotSpec follows prompt and duration.
-import { ShotUpdatePayloadSchema, ShotUpdateResultSchema, type ModelManifest, type ParamSpec } from '@kine/schema';
+import { ShotSpecSchema, ShotUpdatePayloadSchema, ShotUpdateResultSchema, type ModelManifest, type ParamSpec } from '@kine/schema';
 import { kineError } from '../../errors';
 import { defineCommand, type HandlerCtx } from '../define';
 import { openUnlockedProject } from '../script/paste';
@@ -52,17 +52,17 @@ export const command = defineCommand({
   payload: ShotUpdatePayloadSchema,
   result: ShotUpdateResultSchema,
   stream: 'project',
-  handle(ctx, { shotId, prompt, durationSec, modelId, settings, clearOverride }) {
+  handle(ctx, { shotId, prompt, durationSec, modelId, settings, clearOverride, spec: newSpec }) {
     const open = openUnlockedProject(ctx);
     return open.tx((tx) => {
       const data: Record<string, unknown> = {};
       const row = tx.sqlite.prepare('SELECT prompt_override, model_id, spec_json, settings_json, duration_sec FROM shot WHERE id = ?').get(shotId) as Row | undefined;
       if (row === undefined) throw kineError('invalid_request', `unknown shot ${shotId}`, { at: ctx.now });
       if (prompt !== undefined && clearOverride === true) throw kineError('invalid_request', 'prompt and clearOverride cannot be used together', { at: ctx.now });
-      if (prompt === undefined && durationSec === undefined && modelId === undefined && settings === undefined && clearOverride === undefined) return { shotId };
+      if (prompt === undefined && durationSec === undefined && modelId === undefined && settings === undefined && clearOverride === undefined && newSpec === undefined) return { shotId };
       // DL-105 (3): the cuts follow the shot. A prompt needs a one-cut shot; a new duration moves the last cut's end.
-      const cuts = prompt !== undefined || durationSec !== undefined ? readCuts(tx.sqlite, shotId) ?? [] : [];
-      if (prompt !== undefined && cuts.length > 1) throw kineError('invalid_request', 'multi_cut: edit the cuts instead', { at: ctx.now });
+      const cuts = prompt !== undefined || durationSec !== undefined || newSpec !== undefined ? readCuts(tx.sqlite, shotId) ?? [] : [];
+      if ((prompt !== undefined || newSpec !== undefined) && cuts.length > 1) throw kineError('invalid_request', 'multi_cut: edit the cuts instead', { at: ctx.now });
       const last = cuts.at(-1);
       if (durationSec !== undefined && cuts.length > 1 && last !== undefined && durationSec <= last.startSec) {
         throw kineError('invalid_request', `cuts_tiling: duration ${durationSec} is not after the last cut's start ${last.startSec}`, { at: ctx.now });
@@ -82,7 +82,8 @@ export const command = defineCommand({
         data['settings'] = mergedSettings;
       }
       if (modelId !== undefined) data['model_id'] = modelId;
-      const spec = JSON.parse(row.spec_json) as Record<string, unknown>;
+      // V14-T10: a whole spec (an accepted rewrite) replaces the stored one; its duration stays the shot's own.
+      const spec: Record<string, unknown> = newSpec === undefined ? (JSON.parse(row.spec_json) as Record<string, unknown>) : { ...newSpec, durationSec: row.duration_sec };
       if (prompt !== undefined) {
         spec['subjectAction'] = prompt;
         data['prompt_override'] = prompt;
@@ -98,18 +99,27 @@ export const command = defineCommand({
       if (prompt !== undefined && typeof oldPrompt === 'string') back['prompt'] = oldPrompt; // shortcut: a prompt that never existed cannot be cleared
       if (clearOverride === true && row.prompt_override !== null) back['prompt'] = row.prompt_override; // shortcut: undo on a multi-cut shot is refused (prompt needs one cut)
       if (durationSec !== undefined) back['durationSec'] = row.duration_sec;
+      if (newSpec !== undefined) {
+        const was = ShotSpecSchema.safeParse(oldSpec);
+        if (was.success) back['spec'] = was.data; // shortcut: a stored spec that is not a full ShotSpec is not restored on undo
+      }
       if (modelId !== undefined) back['modelId'] = row.model_id;
       if (settings !== undefined) {
         const was = JSON.parse(row.settings_json) as Record<string, unknown>;
         // shortcut: a setting that was unset before is not removed on undo
         back['settings'] = Object.fromEntries(Object.keys(settings).filter((k) => k in was).map((k) => [k, was[k]]));
       }
-      if (Object.keys(back).length > 0) recordInverse(open, 'shot.update', { type: 'shot.update', payload: { shotId, ...back } }, { type: 'shot.update', payload: { shotId, prompt, durationSec, modelId, settings, clearOverride } });
+      if (Object.keys(back).length > 0) recordInverse(open, 'shot.update', { type: 'shot.update', payload: { shotId, ...back } }, { type: 'shot.update', payload: { shotId, prompt, durationSec, modelId, settings, clearOverride, spec: newSpec } });
       tx.sqlite
         .prepare('UPDATE shot SET prompt_override = ?, duration_sec = COALESCE(?, duration_sec), spec_json = ?, model_id = ?, settings_json = ? WHERE id = ?')
         .run(clearOverride === true ? null : prompt ?? row.prompt_override, durationSec ?? null, JSON.stringify(spec), newModelId, mergedSettings === undefined ? row.settings_json : JSON.stringify(mergedSettings), shotId);
       if (last !== undefined) {
         const next = cuts.map((c) => ({ ...c }));
+        if (newSpec !== undefined) {
+          // DL-105 (3): a one-cut shot's cut follows the new spec.
+          const first = next[0]!;
+          next[0] = { ...first, framing: newSpec.shotSize, angle: newSpec.cameraAngle, move: newSpec.cameraMovement, action: newSpec.subjectAction === '' ? first.action : newSpec.subjectAction, refs: newSpec.references };
+        }
         if (prompt !== undefined) next[0] = { ...next[0]!, action: prompt };
         if (durationSec !== undefined) next[next.length - 1] = { ...next[next.length - 1]!, endSec: durationSec };
         writeCuts(tx, shotId, next);
