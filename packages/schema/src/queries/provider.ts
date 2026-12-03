@@ -5,6 +5,18 @@ import { defineQuerySchemas } from "./map";
 
 export const ProviderStateSchema = z.enum(["connected", "paused", "rejected", "not_connected"]);
 
+/** V14-T09: one model family of the provider with its stored settings and the manifest limits the editor needs. */
+export const ProviderFamilySettingsSchema = z.strictObject({
+  family: z.string(),
+  /** Stored concurrency; null = none stored, the manifest default applies. */
+  concurrency: z.number().int().positive().nullable(),
+  accountTier: z.string().nullable(),
+  enabled: z.boolean(),
+  concurrencyDefault: z.number(),
+  /** Documented maximum; null = account-dependent, the user sets it. */
+  concurrencyMax: z.number().nullable(),
+});
+
 export const ProviderListPayloadSchema = z.strictObject({});
 export const ProviderListRowSchema = z.strictObject({
   id: z.string(),
@@ -21,6 +33,8 @@ export const ProviderListRowSchema = z.strictObject({
   running: z.number().int().nonnegative(),
   /** `null` unless an adapter reports it (PV5, U39). */
   spend: z.number().nullable(),
+  /** V14-T09: per model family settings (PL-22). */
+  settings: z.array(ProviderFamilySettingsSchema),
 });
 export const ProviderListResultSchema = z.strictObject({ providers: z.array(ProviderListRowSchema) });
 

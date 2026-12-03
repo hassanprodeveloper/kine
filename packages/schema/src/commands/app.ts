@@ -36,6 +36,7 @@ export const SettingsPatchSchema = z.strictObject({
   "ui.openTabs": z.array(z.string()).optional(),
   /** Model ids switched off in Providers (PV2); the array replaces the stored one whole. */
   "models.disabled": z.array(z.string()).optional(),
+  "llm.concurrency": z.number().int().min(1).max(4).optional(),
 });
 export type SettingsPatch = z.output<typeof SettingsPatchSchema>;
 

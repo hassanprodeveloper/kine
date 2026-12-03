@@ -36,3 +36,11 @@ describe('ui.openTabs (V14-T14)', () => {
     expect(AppSettingsSchemas['ui.openTabs'].parse(['b', 'a'])).toEqual(['b', 'a']);
   });
 });
+
+describe("llm.concurrency (V14-T09, Q-V14-7)", () => {
+  it("defaults to 2 and accepts only integers 1 to 4", () => {
+    expect(AppSettingsSchema.parse({})["llm.concurrency"]).toBe(2);
+    expect(AppSettingsSchemas["llm.concurrency"].parse(4)).toBe(4);
+    for (const bad of [0, 5, 1.5]) expect(() => AppSettingsSchemas["llm.concurrency"].parse(bad)).toThrow();
+  });
+});

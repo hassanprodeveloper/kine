@@ -82,6 +82,7 @@ const settings = (completed: boolean): AppSnapshot['settings'] => ({
   'tracker.latencyEwma': {},
   'provider.byteplus.assetProjectName': 'default',
   'provider.byteplus.assetTier': 'entry',
+  'llm.concurrency': 2,
 });
 
 type KeyRow = AppSnapshot['providers'][number];

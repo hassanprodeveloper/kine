@@ -21,6 +21,7 @@ export const llmRunnerModule = defineModule({
     const runner = createStepRunner({
       backend: () => registry.get(settings.get('llm.default')),
       steps: discoverSteps(),
+      concurrency: () => settings.get('llm.concurrency'),
       clock: ctx.host.clock,
       timers: ctx.host.timers,
       skills: (project, nodeId, stepId) =>

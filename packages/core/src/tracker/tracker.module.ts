@@ -21,7 +21,8 @@ import { saveB64ToAsset } from '../storage/save-b64';
 import { backoffDelayMs } from './backoff';
 import { createDirtyFlusher, type DirtyFlusher } from './flusher';
 import { durationBucket, expectedSec, jitter, latencyKey, nextPollDelayMs, seedLatencySec, updateEwma } from './interval';
-import { createLimiter, manifestLimits, type ProviderLimits } from './limiter';
+import { createLimiter, manifestLimits, settingsLimits, type ProviderLimits } from './limiter';
+import { createProviderSettingsRepo } from '../app/provider-settings';
 import { createPoller, type PollEntry } from './poller';
 import { clearResultUrls, rememberResultUrl } from './result-urls';
 import { submitAttempt } from './submitter';
@@ -833,6 +834,7 @@ export const trackerModule = defineModule({
       catalog: ctx.get('catalog'),
       adapterFor: (id) => adapters.for(id),
       settings: ctx.get('settings'),
+      limits: settingsLimits((p, f) => createProviderSettingsRepo(ctx.get('appDb')).get(p, f)?.concurrency),
       downloader: ctx.get('downloader'),
       ...(ctx.has('diagnostics') ? { diagnostics: ctx.get('diagnostics') } : {}),
       // Resolved at call time: the vault and app-stream modules are not tracker dependencies, and unit rigs omit them.

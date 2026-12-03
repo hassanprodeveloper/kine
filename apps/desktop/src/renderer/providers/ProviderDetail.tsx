@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { relativeTime } from '../home/studio/useStudio';
 import { Icon } from '../shell/icons';
 import { STATE_WORD, type ProviderRowData } from './ProviderList';
+import { ProviderSettingsSection, type ProviderSettingsPatch } from './ProviderSettingsSection';
 
 export interface DetailModel {
   id: string;
@@ -27,6 +28,8 @@ export interface ProviderDetailProps {
   onReplace?(value: string): void;
   onRemove?(): void;
   onToggleModel?(id: string, on: boolean): void;
+  /** V14-T09: a family's concurrency or account tier changed. */
+  onUpdateSettings?(family: string, patch: ProviderSettingsPatch): void;
 }
 
 const note = { whiteSpace: 'normal', fontSize: 12, lineHeight: '16px' } as const; // kine-allow: ref providers-list.html (12px help line has no type class)
@@ -51,7 +54,7 @@ export const generations = (n: number): string => `${n} generation${n === 1 ? ''
 /** "$42.10". */
 export const money = (n: number): string => `$${n.toFixed(2)}`;
 
-export function ProviderDetail({ row, models, offline = false, busy = null, error = null, now, onTest, onReplace, onRemove, onToggleModel }: ProviderDetailProps) {
+export function ProviderDetail({ row, models, offline = false, busy = null, error = null, now, onTest, onReplace, onRemove, onToggleModel, onUpdateSettings }: ProviderDetailProps) {
   const [replacing, setReplacing] = useState(false);
   const [draft, setDraft] = useState('');
   const state = offline ? 'paused' : row.state;
@@ -134,6 +137,7 @@ export function ProviderDetail({ row, models, offline = false, busy = null, erro
         ))}
         <div className="k-node__sub" style={note}>Turned-off models are hidden from the model menus.</div>
       </div>
+      <ProviderSettingsSection rows={row.settings ?? []} onUpdate={onUpdateSettings} />
       <div className="k-section">
         <div className="k-overline">Usage</div>
         <Prop label="Running now">{generations(row.running)}</Prop>

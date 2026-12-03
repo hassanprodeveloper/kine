@@ -101,8 +101,8 @@ const STATUS_BAR: Pick<LiveSeed, 'freeBytes' | 'running' | 'providers' | 'usage'
   freeBytes: 412 * 10 ** 9,
   running: 1,
   providers: [
-    { id: 'byteplus', name: 'BytePlus', modelSummary: 'Seedance 2.5, Seedream 4.0', state: 'connected', reason: null, last4: 'a91f', testedAt: T, waitingJobs: 0, running: 1, spend: null },
-    { id: 'kling', name: 'Kling', modelSummary: 'Kling 2.1', state: 'not_connected', reason: null, last4: null, testedAt: null, waitingJobs: 0, running: 0, spend: null },
+    { id: 'byteplus', name: 'BytePlus', modelSummary: 'Seedance 2.5, Seedream 4.0', state: 'connected', reason: null, last4: 'a91f', testedAt: T, waitingJobs: 0, running: 1, spend: null, settings: [] },
+    { id: 'kling', name: 'Kling', modelSummary: 'Kling 2.1', state: 'not_connected', reason: null, last4: null, testedAt: null, waitingJobs: 0, running: 0, spend: null, settings: [] },
   ],
 };
 export const IDEA_NODE_ID = ulid(72);

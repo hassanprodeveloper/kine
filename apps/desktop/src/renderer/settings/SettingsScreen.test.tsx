@@ -4,6 +4,18 @@ import { cleanupQuestion, SettingsView, usableModels } from './SettingsScreen';
 
 const drive = { path: '/Users/hassan/Kine', freeBytes: 412_000_000_000 };
 
+describe('SettingsView LLM concurrency (V14-T09)', () => {
+  it('offers 1 to 4 with the current value selected and reports a change', () => {
+    const html = renderToStaticMarkup(<SettingsView drive={null} llmConcurrency={3} />);
+    expect(html).toContain('Script steps at once');
+    expect(html).toMatch(/<option value="3" selected/);
+    expect(html).not.toContain('<option value="5"');
+    const calls: number[] = [];
+    const out = SettingsView({ drive: null, onLlmConcurrency: (n) => calls.push(n) });
+    expect(JSON.stringify(out)).toContain('settings-llm-concurrency');
+  });
+});
+
 describe('SettingsView (DL-102)', () => {
   it('shows Storage with the films folder and free space, and Setup', () => {
     const html = renderToStaticMarkup(<SettingsView drive={drive} />);

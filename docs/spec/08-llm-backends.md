@@ -278,6 +278,8 @@ Exit codes, measured 2026-11-27 on 2.1.330 (S2.2, S2.3; `fixtures/auth-status-si
 | Cancel / quit | SIGTERM, 5 s grace, SIGKILL; Windows `taskkill /pid <pid> /T /F` (tree) |
 | Orphans | PIDs recorded on `llm_run`; on engine start, kill any recorded live PIDs, mark runs `interrupted` |
 
+**Concurrency setting (V14-T09, PL-22).** App setting `llm.concurrency`, integer 1–4, default 2 (DL-27 unchanged at the default); the runner reads it on every grant, and Settings offers it as "Script steps at once". Higher values wait for a documented Claude CLI bound (Q-V14-7).
+
 ## 7. Steps (backend-agnostic)
 
 `film.writeGuide` (DL-97, scope film): input brief + preset fragments + current guide → `{markdown}`; `postValidate` six headings, ≤ 800 words; no tools, max 3 turns, effort `medium`; failure keeps the template guide.

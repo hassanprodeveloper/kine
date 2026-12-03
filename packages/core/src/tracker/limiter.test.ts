@@ -1,7 +1,7 @@
 // Limiter (07 §5): slots per provider x model held until terminal, 4K own pool, RPM token bucket for creates.
 import { describe, expect, it } from 'vitest';
 import type { ModelManifest } from '@kine/schema';
-import { createLimiter, createTokenBucket, manifestLimits, type LimitSpec } from './limiter';
+import { createLimiter, createTokenBucket, manifestLimits, settingsLimits, type LimitSpec } from './limiter';
 
 const manifest = (over: Partial<ModelManifest['limits']> = {}) =>
   ({ id: 'seedance-2.5', provider: 'byteplus', limits: { rpm: 180, concurrencyDefault: 3, concurrencyMax: 10, dependsOnAccount: true, byResolution: { '4k': { rpm: 15, concurrency: 1 } }, ...over } }) as unknown as ModelManifest;
@@ -84,4 +84,26 @@ describe('RPM token bucket', () => {
     expect(lim.tryAcquire(spec)).toEqual({ ok: false, reason: 'rpm', retryInMs: 334 });
   });
 
+});
+
+describe('settingsLimits (V14-T09, PL-22)', () => {
+  const m = (id: string) => ({ ...manifest(), id, family: 'seedance' }) as unknown as ModelManifest;
+  it('with no stored row it equals the manifest limits (concurrencyDefault)', () => {
+    expect(settingsLimits(() => undefined)(m('a'), '720p')).toEqual(manifestLimits(m('a'), '720p'));
+  });
+  it('runs at most the stored number of jobs per family, across models, on a fake clock', () => {
+    let t = 0;
+    const lim = createLimiter({ now: () => t });
+    const limits = settingsLimits((p, f) => (p === 'byteplus' && f === 'seedance' ? 2 : null));
+    expect(lim.tryAcquire(limits(m('a'), '720p')).ok).toBe(true);
+    expect(lim.tryAcquire(limits(m('b'), '720p')).ok).toBe(true);
+    expect(lim.tryAcquire(limits(m('a'), '720p'))).toMatchObject({ ok: false });
+    t += 60_000;
+    expect(lim.tryAcquire(limits(m('a'), '720p'))).toMatchObject({ ok: false, reason: 'slots' });
+    lim.release(limits(m('a'), '720p').slotKey);
+    expect(lim.tryAcquire(limits(m('b'), '720p')).ok).toBe(true);
+  });
+  it('leaves the 4K pool on its own limits', () => {
+    expect(settingsLimits(() => 9)(m('a'), '4k')).toEqual(manifestLimits(m('a'), '4k'));
+  });
 });

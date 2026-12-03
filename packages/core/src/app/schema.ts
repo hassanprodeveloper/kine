@@ -1,6 +1,6 @@
 import { blob, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
-// app.db tables (02 §4, Q-1-17). provider_settings = 3.09, skill_version = B.00; no app kv (Q-1-18).
+// app.db tables (02 §4, Q-1-17). skill_version = B.00; no app kv (Q-1-18).
 export const projects = sqliteTable('projects', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
@@ -50,3 +50,16 @@ export const commandLog = sqliteTable('command_log', {
   receivedAt: integer('received_at').notNull(),
   resultJson: text('result_json'),
 });
+
+/** DL-08: one row per (provider, family); `concurrency` null = use the manifest default. */
+export const providerSettings = sqliteTable(
+  'provider_settings',
+  {
+    provider: text('provider').notNull(),
+    family: text('family').notNull(),
+    concurrency: integer('concurrency'),
+    accountTier: text('account_tier'),
+    enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  },
+  (t) => [primaryKey({ columns: [t.provider, t.family] })],
+);

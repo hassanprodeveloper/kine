@@ -49,6 +49,9 @@ export function cleanupQuestion(c: PendingCleanup): string {
 }
 
 export interface SettingsViewProps {
+  /** V14-T09: `settings['llm.concurrency']`, 1 to 4. */
+  llmConcurrency?: number;
+  onLlmConcurrency?(n: number): void;
   /** `storage.usage` of the film the tools act on; null when none is open. */
   usage?: StorageUsageResult | null;
   pending?: PendingCleanup | null;
@@ -92,7 +95,7 @@ function DefaultSelect({ id, label, options, value, onChange }: { id: string; la
   );
 }
 
-export function SettingsView({ usage = null, pending = null, onDeleteTakes, onPurgeProxies, onConfirmCleanup, onCancelCleanup, drive, error = null, onReveal, onRunSetup, videoModels = [], imageModels = [], videoModel = null, imageModel = null, onDefault, appVersion = null }: SettingsViewProps) {
+export function SettingsView({ usage = null, pending = null, onDeleteTakes, onPurgeProxies, onConfirmCleanup, onCancelCleanup, drive, error = null, onReveal, onRunSetup, videoModels = [], imageModels = [], videoModel = null, imageModel = null, onDefault, appVersion = null, llmConcurrency = 2, onLlmConcurrency }: SettingsViewProps) {
   return (
     <>
       <PageHead title="Settings" text="Default models, where Kine keeps your films, and the first-run setup." />
@@ -101,6 +104,20 @@ export function SettingsView({ usage = null, pending = null, onDeleteTakes, onPu
         <div className="k-setup">
           <DefaultSelect id="settings-default-video" label="Default video model" options={videoModels} value={videoModel} onChange={(v) => onDefault?.('videoModel', v)} />
           <DefaultSelect id="settings-default-image" label="Default image model" options={imageModels} value={imageModel} onChange={(v) => onDefault?.('imageModel', v)} />
+          <div className="k-setup__row" data-settings-llm>
+            <div className="k-setup__main">
+              <label className="k-setup__title" htmlFor="settings-llm-concurrency">
+                Script steps at once
+              </label>
+            </div>
+            <select id="settings-llm-concurrency" className="k-sel" value={llmConcurrency} onChange={(e) => onLlmConcurrency?.(Number(e.target.value))}>
+              {[1, 2, 3, 4].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </section>
       <section className="k-section" data-settings-section="storage">
@@ -190,6 +207,7 @@ export default function SettingsScreen() {
   const [catalog, setCatalog] = useState<CatalogModelsResult | null>(null);
   const [appVersion, setAppVersion] = useState<string | null>(null);
   const defaults = useKine((s) => s.app.settings?.defaults);
+  const llmConcurrency = useKine((s) => s.app.settings?.['llm.concurrency']);
   const openId = useKine((s) => s.ui.projectId);
   const [usage, setUsage] = useState<StorageUsageResult | null>(null);
   const [pending, setPending] = useState<(PendingCleanup & { run(): Promise<unknown> }) | null>(null);
@@ -271,6 +289,11 @@ export default function SettingsScreen() {
         onDefault={(key, id) => {
           setError(null);
           getKine().command('settings.update', { patch: { defaults: { [key]: id } } }).catch((e: unknown) => setError(messageOf(e)));
+        }}
+        llmConcurrency={llmConcurrency ?? 2}
+        onLlmConcurrency={(n) => {
+          setError(null);
+          getKine().command('settings.update', { patch: { 'llm.concurrency': n } }).catch((e: unknown) => setError(messageOf(e)));
         }}
         onReveal={() => {
           setError(null);

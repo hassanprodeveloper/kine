@@ -15,6 +15,8 @@ export interface ProviderRowData {
   waitingJobs: number;
   running: number;
   spend: number | null;
+  /** V14-T09: per model family limits; absent in older fixtures. */
+  settings?: readonly import('./ProviderSettingsSection').FamilySettingsRow[];
 }
 
 /** The word of a state (PV1: Connected, Paused, Rejected, Not connected). */
