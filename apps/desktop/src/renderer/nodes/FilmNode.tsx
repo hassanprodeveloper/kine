@@ -1,7 +1,7 @@
 // Film node (W26, W27, canvas-nodes.md "Film"): one row per scene that has a Shots node, with a 52 × 30 thumbnail of each
 // shot's selected take (`card.selected_take_id`) in scene, then shot order. There is no film table: the rows are derived from
 // the store and are serialized to one string, so a node re-renders only when a selected take (or a shot's duration, a scene's
-// name or order) changes. Export clips / Export timeline render as drawn and do nothing (export engine, U15, §8).
+// name or order) changes. Export clips / Export timeline open the Export dialog (V16-T03).
 // `data = { id }` only (13 §8). C7: below 40% zoom the node renders its header only.
 import { memo, useEffect, useMemo, useState } from 'react';
 import type { FilmBrief, QueryMap } from '@kine/schema';
@@ -14,6 +14,7 @@ import { LessonsPanel } from '../lessons/LessonsPanel';
 import type { LessonItem } from '../lessons/SuggestedLessons';
 import { NewFilmDialog } from '../home/NewFilmDialog';
 import { Dialog } from '../sheets/Dialog';
+import { ExportDialog, type ExportMode } from '../export/ExportDialog';
 import { useKine, type KineState } from '../store';
 import { useLowDetail } from '../canvas/live/lod';
 import { mediaUrl } from '../cards/GenerationCard';
@@ -142,6 +143,11 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
     return p?.brief ?? null;
   });
   const [editing, setEditing] = useState(false);
+  // Export dialog (V16-T03): the footer buttons only open it; nothing runs until Export is pressed.
+  const [exportMode, setExportMode] = useState<ExportMode | null>(null);
+  const lastExportDir = useKine((s) => s.app.settings?.lastExportDir ?? null);
+  const selectedCardId = useKine((s) => (s.ui.selection?.kind === 'card' ? s.ui.selection.id : null));
+  const exportScenes = useMemo(() => (JSON.parse(key) as FilmData).rows.map((r) => ({ id: r.id, no: r.no, title: r.title })), [key]);
   // The style lock version (V3-T12): refetched on mount and after the Style dialog changes it.
   const [styleOpen, setStyleOpen] = useState(false);
   const [lock, setLock] = useState<QueryMap['project.preferences']['result']['styleLock']>(null);
@@ -193,12 +199,13 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
   };
   return (
     <div data-testid="film-node" data-node-id={data.id}>
-      <FilmNodeView {...view} selected={selected === true} lod={lod} onEditBrief={() => setEditing(true)} onPreferences={() => setPrefsOpen(true)} style={{ label: styleLabel(lock), onOpen: () => setStyleOpen(true) }} guide={{ label: guideLabel, writing, onOpen: () => setGuideOpen(true) }} lessons={{ proposed: proposedCount, onOpen: () => setLessonsOpen(true) }} />
+      <FilmNodeView {...view} onExportClips={() => setExportMode('clips')} onExportTimeline={() => setExportMode('timeline')} selected={selected === true} lod={lod} onEditBrief={() => setEditing(true)} onPreferences={() => setPrefsOpen(true)} style={{ label: styleLabel(lock), onOpen: () => setStyleOpen(true) }} guide={{ label: guideLabel, writing, onOpen: () => setGuideOpen(true) }} lessons={{ proposed: proposedCount, onOpen: () => setLessonsOpen(true) }} />
       {lessonsOpen ? <LessonsPanel lessons={lessons} stream={`project:${projectId ?? ''}`} onChanged={refetchLessons} onClose={() => setLessonsOpen(false)} /> : null}
       {guideOpen ? <GuideDialog markdown={guide?.markdown ?? ''} writing={writing} onSave={saveGuide} onClose={() => setGuideOpen(false)} /> : null}
       {styleOpen ? <StyleDialog onChanged={refetchLock} onClose={() => { setStyleOpen(false); refetchLock(); }} /> : null}
       {prefsOpen ? <PreferencesDialog onClose={() => setPrefsOpen(false)} /> : null}
       {editing ? <NewFilmDialog videoModels={[]} edit={{ brief }} onSave={save} onClose={() => setEditing(false)} /> : null}
+      {exportMode !== null && projectId !== null ? <ExportDialog mode={exportMode} projectId={projectId} scenes={exportScenes} selectedCardId={selectedCardId} destination={lastExportDir} onClose={() => setExportMode(null)} /> : null}
       {pending !== null ? (
         <Dialog title="Apply the new style to the film's look?" onClose={() => setPending(null)} width={460}>
           <p className="k-dialog__text">The style changed. Apply it to the film's look, or keep the look you have.</p>

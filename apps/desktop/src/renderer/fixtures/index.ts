@@ -16,6 +16,7 @@ export const FIXTURES: Record<string, () => Promise<{ default: ComponentType }>>
   'canvas-full-pipeline': () => import('./CanvasFullPipeline'),
   'canvas-node-spec': () => import('./CanvasNodeSpec'),
   'canvas-app-view': () => import('./CanvasAppView'),
+  'export-dialog': () => import('./ExportDialogFixture'),
   ...S6_FIXTURES,
 };
 

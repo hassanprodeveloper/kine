@@ -22,6 +22,9 @@ export const ExportRetryDeliveryPayloadSchema = z.strictObject({ exportId: z.str
 export const ExportRetryDeliveryResultSchema = z.strictObject({});
 export const ExportStartResultSchema = z.strictObject({ exportId: z.string() });
 export const ExportCancelResultSchema = z.strictObject({});
+/** `export.reveal` (A-V16-T03-1): show a done job's delivered folder in the OS file manager; the engine resolves the path. */
+export const ExportRevealPayloadSchema = z.strictObject({ exportId: z.string().min(1) });
+export const ExportRevealResultSchema = z.strictObject({});
 
 export const ExportChooseDestinationPayloadSchema = z.strictObject({});
 export const ExportChooseDestinationResultSchema = z.strictObject({ path: z.string().min(1).nullable() });
@@ -33,6 +36,7 @@ declare module "./map" {
     "export.chooseDestination": { payload: z.input<typeof ExportChooseDestinationPayloadSchema>; result: z.output<typeof ExportChooseDestinationResultSchema> };
     "export.retryDelivery": { payload: z.input<typeof ExportRetryDeliveryPayloadSchema>; result: z.output<typeof ExportRetryDeliveryResultSchema> };
     "export.cancel": { payload: z.input<typeof ExportCancelPayloadSchema>; result: z.output<typeof ExportCancelResultSchema> };
+    "export.reveal": { payload: z.input<typeof ExportRevealPayloadSchema>; result: z.output<typeof ExportRevealResultSchema> };
   }
 }
 
@@ -42,4 +46,5 @@ defineCommandSchemas({
   "export.chooseDestination": { payload: ExportChooseDestinationPayloadSchema, result: ExportChooseDestinationResultSchema },
   "export.retryDelivery": { payload: ExportRetryDeliveryPayloadSchema, result: ExportRetryDeliveryResultSchema },
   "export.cancel": { payload: ExportCancelPayloadSchema, result: ExportCancelResultSchema },
+  "export.reveal": { payload: ExportRevealPayloadSchema, result: ExportRevealResultSchema },
 });

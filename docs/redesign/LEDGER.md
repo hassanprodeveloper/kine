@@ -290,5 +290,5 @@ From `python3 -I scripts/token-report.py --since <slice start>`; baseline in `do
 | S22-T01 | done (absorbed V16-T04) | | | | |
 | S22-T02 | done (absorbed V16-T04) | | | | |
 | S22-T03 | done (absorbed V16-T09) | | | | |
-| S22-T04 | blocked | | | | |
+| S22-T04 | done (absorbed V16-T03) | | | | |
 | S22-T05 | blocked | | | | |

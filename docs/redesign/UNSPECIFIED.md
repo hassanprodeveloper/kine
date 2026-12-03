@@ -22,7 +22,7 @@ Safe default everywhere: leave today's behavior unchanged and build nothing new.
 | U12 | Real-actor verification states | Existing identity flow restyled only | S2-T17; built by V14-T04 (upload, record, A/B compare, `voice` reject reason) |
 | U13 | Voice upload/record, compare, dialogue lines | "Voice reference · m:ss" line shown when data exists; no upload | S2-T17 |
 | U14 | Import media as take or reference | Built for takes and shot references (V14-T06, A-V14-T06-1); look references V14-T18 | — |
-| U15 | Export dialog, export engine, storage tool | Film footer buttons inert | S4-T13 |
+| U15 | Export dialog, export engine, storage tool | Built by V16-T03: footer buttons open the Export dialog on `sheets/Dialog` with `k-*` classes (A-V16-T03-3) | S4-T13 |
 | U16 | Skill pickers | Skills shown read-only in the sheet panel | S4-T04 |
 | U17 | film.md update, lessons | Not built | — |
 | U18 | Spend log | Built (V14-T07): `spend.summary`, take overlay usage line, scene panel totals (A-16) | — |
