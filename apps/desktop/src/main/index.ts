@@ -5,6 +5,7 @@ import {
   APP_HOST,
   APP_SCHEME,
   applySecurityHandlers,
+  forbiddenDebugSwitch,
   serveAppRequest,
 } from './security';
 import enginePath from '../engine/index?modulePath';
@@ -32,6 +33,11 @@ app.setName('Kine');
 
 // PL-6 / Q-1-3: the lock is scoped to the userData directory (set above), so parallel runs with
 // different KINE_USER_DATA do not block each other.
+const debugSwitch = forbiddenDebugSwitch(process.argv, app.isPackaged);
+if (debugSwitch !== null) {
+  console.error(`[security] refusing to start with ${debugSwitch} in a packaged build`);
+  app.exit(1);
+}
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit(); // all further setup below is gated on gotLock
 

@@ -135,3 +135,9 @@ export function allowMicrophoneCheck(permission: string, requestingOrigin: strin
 }
 
 const defaultAskMicAccess = async (): Promise<boolean> => (await import('electron')).systemPreferences.askForMediaAccess('microphone');
+
+/** 12 §4 / DL-V15-T09: the first `--remote-debugging-*` or `--inspect*` argv entry in a packaged build, else null. */
+export function forbiddenDebugSwitch(argv: string[], isPackaged: boolean): string | null {
+  if (!isPackaged) return null;
+  return argv.find((a) => a.startsWith('--remote-debugging-') || a.startsWith('--inspect')) ?? null;
+}

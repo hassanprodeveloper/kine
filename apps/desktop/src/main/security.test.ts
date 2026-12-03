@@ -9,6 +9,7 @@ import {
   APP_ORIGIN,
   applySecurityHandlers,
   CSP,
+  forbiddenDebugSwitch,
   isAppOrigin,
   mimeFor,
   resolveAppFile,
@@ -162,5 +163,18 @@ describe('microphone permission (12 §3, V14-T04)', () => {
     expect(await answer('media', { ...ok, mediaTypes: ['video'] })).toBe(false);
     applySecurityHandlers(wc, undefined, { platform: 'win32' });
     expect(await answer('media', ok)).toBe(true);
+  });
+});
+
+describe('forbiddenDebugSwitch', () => {
+  it('hits remote-debugging and inspect switches when packaged', () => {
+    expect(forbiddenDebugSwitch(['kine', '--remote-debugging-port=9222'], true)).toBe('--remote-debugging-port=9222');
+    expect(forbiddenDebugSwitch(['kine', '--remote-debugging-pipe'], true)).toBe('--remote-debugging-pipe');
+    expect(forbiddenDebugSwitch(['kine', '--inspect-brk'], true)).toBe('--inspect-brk');
+    expect(forbiddenDebugSwitch(['kine', '--', '--inspect=1'], true)).toBe('--inspect=1');
+  });
+  it('is null unpackaged or for ordinary argv', () => {
+    expect(forbiddenDebugSwitch(['kine', '--remote-debugging-port=9222'], false)).toBeNull();
+    expect(forbiddenDebugSwitch(['kine', '--no-sandbox', 'file.kine'], true)).toBeNull();
   });
 });

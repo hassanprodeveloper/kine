@@ -79,6 +79,8 @@ Flipped at package time by electron-builder v26 `electronFuses` (before signing;
 | `GrantFileProtocolExtraPrivileges` | off | app uses `app-media://`, not `file:` |
 | `LoadBrowserProcessSpecificV8Snapshot` | off (default) | |
 
+Fuses do not cover `--remote-debugging-*`. A packaged build whose argv holds a `--remote-debugging-*` or `--inspect*` switch logs it and exits 1 before `app.whenReady` (DL-V15-T09); dev and test builds are unchanged.
+
 CI asserts fuses with `npx @electron/fuses read --app <path>`.
 
 ## 5. Logs and crash reports
