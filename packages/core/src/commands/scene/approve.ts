@@ -37,3 +37,5 @@ export const command = defineCommand({
     });
   },
 });
+
+export const meta = { riskClass: 'lock', requiresApproval: true, reversible: false, spend: 'none' } as const;

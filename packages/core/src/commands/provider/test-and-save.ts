@@ -60,3 +60,5 @@ export const command = defineCommand({
     return { status, last4, testedAt: ctx.now };
   },
 });
+
+export const meta = { riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' } as const;

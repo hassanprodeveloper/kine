@@ -90,3 +90,5 @@ export function generateCard(
     },
   });
 }
+
+export const meta = { riskClass: 'spend', requiresApproval: true, reversible: false, spend: 'quote' } as const;

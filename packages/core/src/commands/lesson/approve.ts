@@ -9,3 +9,5 @@ export const command = defineCommand({
   stream: 'project',
   handle: (ctx, { lessonId }) => transitionLesson(ctx, lessonId, ['proposed'], 'approved'),
 });
+
+export const meta = { riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' } as const;

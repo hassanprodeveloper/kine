@@ -97,3 +97,5 @@ async function testAccessKey(
   })();
   return result.status === 'invalid' ? { status, testedAt: ctx.now, reason: result.code } : { status, testedAt: ctx.now };
 }
+
+export const meta = { riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' } as const;

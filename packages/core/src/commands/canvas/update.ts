@@ -23,3 +23,5 @@ export const command = defineCommand({
     return { id };
   },
 });
+
+export const meta = { riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' } as const;

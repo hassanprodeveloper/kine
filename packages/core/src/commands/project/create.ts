@@ -13,3 +13,5 @@ export const command = defineCommand({
     return engine.get('projects').create({ name: payload.name, root, brief: payload.brief, defaultVideoModel: payload.defaultVideoModel });
   },
 });
+
+export const meta = { riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' } as const;

@@ -21,3 +21,5 @@ export const command = defineCommand({
     return { subjectId: created.subjectId, nodeId: created.nodeId, lookId: created.lookId, cardId: created.cardId };
   },
 });
+
+export const meta = { riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' } as const;

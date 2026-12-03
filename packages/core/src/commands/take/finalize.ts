@@ -17,3 +17,5 @@ export const command = defineCommand({
     return project.tx((tx) => finalizeTake(tx, project, emitCtx, ctx.now, ctx.engine.get('catalog'), payload));
   },
 });
+
+export const meta = { riskClass: 'spend', requiresApproval: true, reversible: false, spend: 'none' } as const;

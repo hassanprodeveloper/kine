@@ -124,3 +124,5 @@ export const command = defineCommand({
     return project.tx((tx) => createSheetTake(ctx, project, tx, payload));
   },
 });
+
+export const meta = { riskClass: 'spend', requiresApproval: true, reversible: false, spend: 'quote' } as const;

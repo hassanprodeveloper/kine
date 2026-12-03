@@ -10,3 +10,5 @@ export const command = defineCommand({
   stream: 'project',
   handle: (ctx, { text }) => saveScriptVersion(ctx, text, 'edited'),
 });
+
+export const meta = { riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' } as const;

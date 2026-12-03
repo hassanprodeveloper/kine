@@ -60,3 +60,5 @@ export async function reviseSheet(ctx: HandlerCtx, payload: z.output<typeof Shee
     return { takeId: takeIds[0]! };
   }
 }
+
+export const meta = { riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' } as const;

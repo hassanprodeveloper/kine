@@ -97,3 +97,5 @@ export const command = defineCommand({
     return { prompt: (result.output as { prompt: string }).prompt };
   },
 });
+
+export const meta = { riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' } as const;

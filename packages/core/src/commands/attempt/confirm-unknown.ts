@@ -122,3 +122,5 @@ export const command = defineCommand({
     return { attemptId: payload.attemptId, state: 'failed' as const };
   },
 });
+
+export const meta = { riskClass: 'safe', requiresApproval: false, reversible: false, spend: 'none' } as const;

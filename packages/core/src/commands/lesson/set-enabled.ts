@@ -10,3 +10,5 @@ export const command = defineCommand({
   handle: (ctx, { lessonId, enabled }) =>
     enabled ? transitionLesson(ctx, lessonId, ['retired'], 'approved') : transitionLesson(ctx, lessonId, ['approved'], 'retired'),
 });
+
+export const meta = { riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' } as const;

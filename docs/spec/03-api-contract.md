@@ -156,6 +156,17 @@ Defined once here; built in V2. Core refuses a command file without `meta`.
 | `reversible` | `true` when undo/redo or a reopen restores the previous state. |
 | `spend` | `none`, or `quote`: the operation has a matching `<op>.quote` query. |
 
+Classification (V2-T01; every command file exports `meta`, checked by `packages/core/src/commands/meta.test.ts`):
+
+| Class | Commands | Reason |
+|---|---|---|
+| `safe`, reversible | settings, onboarding, canvas/node edits, film/style/scene/shot/script/subject/look/skill/lesson edits, studio attach/favorite, llm.*, project create/open/close/rename, sheet.upload/writePrompt/inspect/revise, take.reportIssue/analyzeIssue/select | no credits, no lock; an edit or reopen restores the state (LLM runs use the user's CLI subscription) |
+| `safe`, irreversible | `attempt.confirmUnknown` | resolves an unknown submit; cannot be taken back |
+| `spend`, approval | `attempt.retry`, `node.retry`, `look.registerIdentity`, `provider.resume`, `scene.generateVideos`, `shots.finalizeApproved`, `take.finalize`, `take.revise`, `studio.generate` | can use provider credits; `spend: none` until a later card adds their quote |
+| `spend`, `quote` | `card.generate`, `shots.generateDrafts`, `sheet.generate` | credits plus a `<op>.quote` query (V2-T06) |
+| `lock` | `scene.approve`, `script.approve`, `take.approve` (irreversible); `look.lock` (reversible, unlock exists) | approves or locks an entity |
+| `destructive` | `scene.delete`, `subject.delete`, `look.delete`, `skill.delete`, `provider.removeKey`; `project.trash` (reversible) | deletes user data or a key |
+
 | Query | Returns |
 |---|---|
 | `project.stages` | The stage ledger: every `stage_record` (stage, scope id, status, updated_at, reason when `needs_review`). |

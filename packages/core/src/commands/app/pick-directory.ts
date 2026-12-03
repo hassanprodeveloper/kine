@@ -12,3 +12,5 @@ export const command = defineCommand({
     return ctx.engine.get('hostRpc').call('dialog.openDirectory', {});
   },
 });
+
+export const meta = { riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' } as const;

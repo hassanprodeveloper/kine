@@ -96,3 +96,5 @@ export const command = defineCommand({
     return { lookId, locked: result.locked, ...(result.affectedShotIds !== undefined ? { affectedShotIds: result.affectedShotIds } : {}) };
   },
 });
+
+export const meta = { riskClass: 'lock', requiresApproval: true, reversible: true, spend: 'none' } as const;
