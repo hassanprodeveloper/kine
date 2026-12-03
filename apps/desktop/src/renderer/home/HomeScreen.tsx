@@ -9,7 +9,7 @@ import { usableModels } from '../settings/SettingsScreen';
 import { Button, Panel } from '../ui';
 import styles from './HomeScreen.module.css';
 import { isTakeOverQuestion, messageOf } from './ProjectList';
-import { NewFilmDialog, type NewFilmValues } from './NewFilmDialog';
+import { NewFilmDialog, type DialogProfile, type NewFilmValues } from './NewFilmDialog';
 import ReportIssue from '../overlay/ReportIssue';
 import { HomeA } from './studio/HomeA';
 import { useStudioComposer, useStudioHistory } from './studio/useStudio';
@@ -24,6 +24,7 @@ export default function HomeScreen() {
   const status = useStatusBar();
   const banners = useAppBanners({ setup: true });
   const [videoModels, setVideoModels] = useState<Array<{ id: string; name: string }>>([]);
+  const [profiles, setProfiles] = useState<DialogProfile[]>([]);
   const history = useStudioHistory();
   const [reportTakeId, setReportTakeId] = useState<string | null>(null);
   const composer = useStudioComposer({ onSent: history.reload, onError: setError });
@@ -46,6 +47,10 @@ export default function HomeScreen() {
       .query('catalog.models', {})
       .then((c) => setVideoModels(usableModels(c, 'video')))
       .catch(() => setVideoModels([]));
+    void getKine()
+      .query('director.profiles', {})
+      .then((r) => setProfiles(r.profiles))
+      .catch(() => setProfiles([]));
   }, [creating]);
 
   const open = useCallback(async (id: string, confirmed = false): Promise<void> => {
@@ -60,14 +65,21 @@ export default function HomeScreen() {
     }
   }, []);
 
-  const create = async ({ name, brief, defaultVideoModel }: NewFilmValues): Promise<void> => {
+  const create = async ({ name, brief, defaultVideoModel, videoType, preferences, custom }: NewFilmValues): Promise<void> => {
     setCreating(false);
     setError(null);
     try {
-      const made = await getKine().command('project.create', { name, brief, ...(defaultVideoModel !== undefined ? { defaultVideoModel } : {}) });
+      const made = await getKine().command('project.create', {
+        name,
+        brief,
+        ...(defaultVideoModel !== undefined ? { defaultVideoModel } : {}),
+        ...(profiles.length > 0 ? { videoType, preferences } : {}),
+      });
       await refresh();
       // project.create leaves the film closed; opening is a separate, explicit step (Q-1-77).
       await open(made.id);
+      // Custom fields are not part of project.create; they are saved once the film is open (A-V3-T07-1).
+      if (custom.length > 0) await getKine().command('project.setPreferences', { custom }, `project:${made.id}`);
     } catch (err) {
       setError(messageOf(err));
     }
@@ -114,7 +126,7 @@ export default function HomeScreen() {
       status={status}
     >
       <div className={styles['page']} data-screen="home">
-        {creating ? <NewFilmDialog videoModels={videoModels} onCreate={(v) => void create(v)} onClose={() => setCreating(false)} /> : null}
+        {creating ? <NewFilmDialog videoModels={videoModels} profiles={profiles} onCreate={(v) => void create(v)} onClose={() => setCreating(false)} /> : null}
         {error !== null ? (
           <Panel role="alert" className={styles['error']}>
             <span>{error}</span>

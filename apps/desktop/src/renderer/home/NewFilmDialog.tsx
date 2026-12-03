@@ -1,9 +1,10 @@
 // New film dialog (DL-97 (3), A-99): `Dialog` + k-field / k-input / k-sel / k-chip tiles. Labels are a renderer copy of the
 // ids in `packages/core/src/film/presets.ts` (core is not imported into the renderer).
 import { useState } from 'react';
-import type { FilmBrief } from '@kine/schema';
+import type { FilmBrief, VideoType } from '@kine/schema';
 import { Button, Input, TextArea } from '../ui';
 import { Dialog } from '../sheets/Dialog';
+import { customFields, fieldsFor, PreferenceFields, touchedFields, type CustomRow } from './PreferenceFields';
 import styles from './NewFilmDialog.module.css';
 
 type FilmType = FilmBrief['type'];
@@ -46,14 +47,58 @@ const LENGTHS: ReadonlyArray<{ id: FilmBrief['length']; label: string }> = [
   { id: 'long', label: 'Long' },
 ];
 
+/** One `director.profiles` entry: what the dialog needs of a video-type profile (V3-T07). */
+export interface DialogProfile {
+  id: string;
+  label: string;
+  inputs: Parameters<typeof fieldsFor>[0]['inputs'];
+  defaultLengthSec: number | null;
+  defaultAspectRatio: FilmBrief['aspectRatio'];
+}
+
 export interface NewFilmValues {
   name: string;
   brief: FilmBrief;
   defaultVideoModel?: string;
+  videoType: VideoType;
+  /** Touched common and profile fields only (plus `aspectRatio` when touched); the rest are stored as defaults. */
+  preferences: Record<string, unknown>;
+  /** The user's added fields, saved with `project.setPreferences` after create. */
+  custom: Array<{ key: string; label: string; value: string }>;
+}
+
+/** The aspect ratio shown and sent: the user's, or the profile's default until the user touches it. */
+export function effectiveRatio(profile: DialogProfile | undefined, touched: FilmBrief['aspectRatio'] | null): FilmBrief['aspectRatio'] {
+  return touched ?? profile?.defaultAspectRatio ?? '16:9';
+}
+
+/** The Video type tile grid (DL-111 (1)): one tile per profile, the chosen one pressed. */
+export function VideoTypeGrid({ profiles, value, onChange }: { profiles: readonly DialogProfile[]; value: string; onChange(id: VideoType): void }) {
+  return (
+    <div className="k-field" role="group" aria-label="Video type">
+      <span className="k-field__label">Video type</span>
+      <div className={styles['tiles']}>
+        {profiles.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            className={value === p.id ? `k-chip k-chip--selected ${styles['tile']}` : `k-chip ${styles['tile']}`}
+            aria-pressed={value === p.id}
+            data-video-type={p.id}
+            onClick={() => onChange(p.id as VideoType)}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export interface NewFilmDialogProps {
   videoModels: ReadonlyArray<{ id: string; name: string }>;
+  /** `director.profiles` (V3-T07); the Video type section shows once they are loaded. Not used in edit mode. */
+  profiles?: readonly DialogProfile[];
   onCreate?(values: NewFilmValues): void;
   onClose(): void;
   /** Edit mode (S17-T05): the form is prefilled from the stored brief (null = empty), has no name or video model, and saves the brief. */
@@ -63,7 +108,7 @@ export interface NewFilmDialogProps {
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function NewFilmDialog({ videoModels, onCreate, onClose, edit, onSave }: NewFilmDialogProps) {
+export function NewFilmDialog({ videoModels, profiles = [], onCreate, onClose, edit, onSave }: NewFilmDialogProps) {
   const init = edit?.brief ?? null;
   const [name, setName] = useState('');
   const [description, setDescription] = useState(init?.description ?? '');
@@ -72,7 +117,23 @@ export function NewFilmDialog({ videoModels, onCreate, onClose, edit, onSave }: 
   const [style, setStyle] = useState<VisualStyle | null>(init?.style ?? null);
   const [styleCustom, setStyleCustom] = useState(init?.styleCustom ?? '');
   const [more, setMore] = useState(false);
-  const [ratio, setRatio] = useState<FilmBrief['aspectRatio']>(init?.aspectRatio ?? '16:9');
+  const [videoType, setVideoType] = useState<VideoType>('custom');
+  const [touched, setTouched] = useState<Record<string, unknown>>({});
+  const [custom, setCustom] = useState<CustomRow[]>([]);
+  const [ratioTouched, setRatioTouched] = useState<FilmBrief['aspectRatio'] | null>(null);
+  const profile = profiles.find((p) => p.id === videoType);
+  const ratio = edit !== undefined ? (init?.aspectRatio ?? '16:9') : effectiveRatio(profile, ratioTouched);
+  const [editRatio, setEditRatio] = useState<FilmBrief['aspectRatio'] | null>(null);
+  const shownRatio = editRatio ?? ratio;
+  const setRatio = (r: FilmBrief['aspectRatio']): void => (edit !== undefined ? setEditRatio(r) : setRatioTouched(r));
+  const inputs = profile === undefined ? [] : fieldsFor(profile);
+  const touch = (key: string, value: unknown): void =>
+    setTouched((t) => {
+      const next = { ...t };
+      if (value === undefined) delete next[key];
+      else next[key] = value;
+      return next;
+    });
   const [tone, setTone] = useState<Tone[] | null>(init === null ? null : [...init.tone]);
   const [length, setLength] = useState<FilmBrief['length']>(init?.length ?? 'short');
   const [model, setModel] = useState('');
@@ -99,7 +160,7 @@ export function NewFilmDialog({ videoModels, onCreate, onClose, edit, onSave }: 
       ...(type === 'other' ? { typeOther: typeOther.trim() } : {}),
       style,
       ...(style === 'custom' ? { styleCustom: styleCustom.trim() } : {}),
-      aspectRatio: ratio,
+      aspectRatio: shownRatio,
       tone: [...tones],
       length,
     };
@@ -107,7 +168,15 @@ export function NewFilmDialog({ videoModels, onCreate, onClose, edit, onSave }: 
       onSave?.(brief);
       return;
     }
-    onCreate?.({ name: name.trim(), brief, ...(model !== '' ? { defaultVideoModel: model } : {}) });
+    const preferences = { ...touchedFields(inputs, touched), ...(ratioTouched !== null ? { aspectRatio: ratioTouched } : {}) };
+    onCreate?.({
+      name: name.trim(),
+      brief,
+      ...(model !== '' ? { defaultVideoModel: model } : {}),
+      videoType,
+      preferences,
+      custom: customFields(custom, [...inputs.map((i) => i.key), 'aspectRatio']),
+    });
   };
 
   return (
@@ -140,6 +209,8 @@ export function NewFilmDialog({ videoModels, onCreate, onClose, edit, onSave }: 
             onChange={(e) => setDescription(e.target.value)}
           />
         </div>
+        {edit === undefined && profiles.length > 0 ? <VideoTypeGrid profiles={profiles} value={videoType} onChange={setVideoType} /> : null}
+        {edit === undefined && profile !== undefined ? <PreferenceFields inputs={inputs} touched={touched} onTouch={touch} custom={custom} onCustom={setCustom} /> : null}
         <div className="k-field" role="group" aria-label="Film type">
           <span className="k-field__label">Film type</span>
           <div className={styles['tiles']}>
@@ -195,7 +266,7 @@ export function NewFilmDialog({ videoModels, onCreate, onClose, edit, onSave }: 
               <span className="k-field__label">Aspect ratio</span>
               <div className={styles['row']}>
                 {RATIOS.map((r) => (
-                  <button key={r} type="button" className={ratio === r ? 'k-chip k-chip--selected' : 'k-chip'} aria-pressed={ratio === r} onClick={() => setRatio(r)}>
+                  <button key={r} type="button" className={shownRatio === r ? 'k-chip k-chip--selected' : 'k-chip'} aria-pressed={shownRatio === r} onClick={() => setRatio(r)}>
                     {r}
                   </button>
                 ))}
