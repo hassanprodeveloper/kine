@@ -113,6 +113,8 @@ Model status (2026-12-01): `gemini-nano-banana-2.1` is new and "recommended for 
 
 Source (accessed 2026-12-01): https://docs.byteplus.com/docs/en/modelark/create-video-generation-task-api.md · https://docs.byteplus.com/docs/en/modelark/seedance-2-5.md · https://docs.byteplus.com/docs/en/modelark/seedance-2-0.md · https://docs.byteplus.com/docs/en/modelark/model-list.md · https://docs.byteplus.com/docs/en/modelark/video-generation-tutorial.md. The docs list no shutdown or deprecation for any Seedance or Seedream model (model-release-announcement page, 2026-12-01).
 
+**Draft (DL-V4-T09).** The `draft` param follows the take kind, which follows `ProjectSettings.draftDefault` or the per-generation `draft?` override. Shots: on → native draft where `capabilities.draft.kind === 'native'`, then `take.finalize`; off → a `standard` take at manifest defaults. Image drafts: a sheet on an image model with a `size` param makes a `draft` take at `1280x720` (921,600 px, the minimum of §1's Seedream 5.5 range 921,600–8,294,400; three-view thirds hold) and `take.finalize` makes the `final` at `SHEET_SIZE`; a model with no `size` param makes a standard take ("This model has no draft size"). See 03 `sheet`/`take`.
+
 Common params (shown only where the model supports them):
 
 | Param key | Options | providerField | Default | Models |
