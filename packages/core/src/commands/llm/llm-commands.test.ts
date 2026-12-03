@@ -133,9 +133,12 @@ describe('llm.* command handlers (Q-1-42)', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]!.args.slice(0, 2)).toEqual(['-a', 'Terminal']);
     const script = calls[0]!.args[2]!;
-    expect(script).toMatch(new RegExp(`^${TMP}/claude-login-\\d+\\.command$`));
+    // TMP holds backslashes on Windows: compare the directory and the file name separately, not as a regex.
+    expect(script.replace(/\\/g, '/')).toBe(`${TMP.replace(/\\/g, '/')}/${script.replace(/\\/g, '/').split('/').pop()}`);
+    expect(script).toMatch(/claude-login-\d+\.command$/);
     expect(existsSync(script)).toBe(true);
-    expect(statSync(script).mode & 0o777).toBe(0o700);
+    // Windows reports mode 0o666 for files (https://nodejs.org/api/fs.html#class-fsstats), so the mode assert is POSIX-only.
+    if (process.platform !== 'win32') expect(statSync(script).mode & 0o777).toBe(0o700);
     // the next call removes the previous file (now() is constant, so the name repeats and is recreated)
     await run(openLogin, ctx, {});
     expect(calls).toHaveLength(2);
