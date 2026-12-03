@@ -1,0 +1,178 @@
+// media.import (V14-T06): copy untouched, probe, attach as an imported take or a shot reference. The probe is faked for the
+// logic tests; the ProRes MOV test makes a real clip with ffmpeg and skips without it (like sample-frames.test.ts).
+import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { ulid } from 'ulid';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { commandSchemas, LOCAL_DESKTOP_CLIENT_ID, type Envelope } from '@kine/schema';
+import { fakeCredentials } from '../../../test/fake-credentials';
+import appDbModule from '../../app/app-db.module';
+import catalogModule from '../../catalog.module';
+import { createEngine, type Engine } from '../../engine';
+import type { HostPorts, Timers, Transport } from '../../host/ports';
+import { downloadProbe, FfmpegRunner } from '../../media/ffmpeg';
+import { defineModule } from '../../modules';
+import projectModule from '../../project/project.module';
+import type { OpenProject } from '../../project/service';
+import type { ProbeInfo } from '../../storage/download';
+import downloaderModule from '../../storage/downloader.module';
+import { discoverCommands } from '../registry';
+
+type Result = Extract<Envelope, { kind: 'result' }>;
+const migrations = resolve(__dirname, '../../../../../migrations');
+let dir: string;
+const engines: Engine[] = [];
+beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'kine-import-'))));
+afterEach(async () => {
+  for (const e of engines.splice(0)) await e.stop();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+interface Rig {
+  open: OpenProject;
+  probe: { fn: (file: string) => Promise<ProbeInfo | void> };
+  call(type: string, payload: unknown): Promise<Result>;
+  ok<T>(type: string, payload: unknown): Promise<T>;
+  shotId: string;
+  cardId: string;
+}
+
+async function boot(): Promise<Rig> {
+  const listeners = new Set<(m: unknown) => void>();
+  const sent: Envelope[] = [];
+  const transport: Transport = { onMessage: (cb) => (listeners.add(cb), () => listeners.delete(cb)), post: (m) => void sent.push(m as Envelope), onReset: () => () => undefined };
+  const timers: Timers = { setTimeout: () => ({}), clearTimeout: () => undefined };
+  const host = { process: { spawn: () => Promise.reject(new Error('no')) }, clock: { now: () => 5000 }, timers, transport } as unknown as HostPorts;
+  const rig = { probe: { fn: () => Promise.resolve({ width: 1920, height: 1080, durationMs: 2000, codec: 'prores', container: 'mov' }) } } as unknown as Rig;
+  let projects!: import('../../project/service').ProjectService;
+  const fakes = defineModule({
+    id: 'fakes',
+    dependsOn: ['project', 'downloader'],
+    init: (c) => {
+      projects = c.get('projects');
+      c.provide('credentials', fakeCredentials() as never);
+      c.get('downloader').setProbe((f) => rig.probe.fn(f));
+    },
+  });
+  const engine = await createEngine({
+    paths: { userData: join(dir, 'ud'), projectsRoot: join(dir, 'projects'), resources: dir, temp: dir, migrations },
+    host,
+    boot: { devFlags: [], testMode: true },
+    modules: [appDbModule, catalogModule, projectModule, downloaderModule, fakes],
+  });
+  engines.push(engine);
+  const call = async (type: string, payload: unknown, stream: string): Promise<Result> => {
+    const id = ulid();
+    listeners.forEach((cb) => cb({ kind: 'command', id, clientId: LOCAL_DESKTOP_CLIENT_ID, stream, type, payload, sentAt: 1 }));
+    for (let i = 0; i < 200; i++) {
+      const r = sent.find((m): m is Result => m.kind === 'result' && m.id === id);
+      if (r) return r;
+      await new Promise((res) => setTimeout(res, 2));
+    }
+    throw new Error(`no result for ${type}`);
+  };
+  const created = ((await call('project.create', { name: 'Imp' }, 'app')) as Extract<Result, { ok: true }>).data as { id: string };
+  await call('project.open', { id: created.id }, 'app');
+  rig.open = projects.current(created.id)!;
+  const stream = `project:${created.id}`;
+  rig.call = (type, payload) => call(type, payload, stream);
+  rig.ok = async <T>(type: string, payload: unknown) => {
+    const r = await call(type, payload, stream);
+    if (!r.ok) throw new Error(`${type} failed: ${r.error.code} ${r.error.message}`);
+    return r.data as T;
+  };
+  const scene = await rig.ok<{ id: string }>('scene.create', { slugline: 'INT. ROOM - DAY' });
+  await rig.ok('scene.approve', { sceneId: scene.id });
+  await rig.ok('scene.generateVideos', { sceneId: scene.id });
+  const shot = await rig.ok<{ shotId: string; cardId: string }>('shot.create', { sceneId: scene.id, prompt: 'A walk.', durationSec: 5 });
+  rig.shotId = shot.shotId;
+  rig.cardId = shot.cardId;
+  return rig;
+}
+
+const rows = (r: Rig, sql: string, ...args: unknown[]) => r.open.db.sqlite.prepare(sql).all(...args) as Record<string, unknown>[];
+const source = (name: string, bytes: Buffer): string => {
+  mkdirSync(join(dir, 'src'), { recursive: true });
+  const p = join(dir, 'src', name);
+  writeFileSync(p, bytes);
+  return p;
+};
+const sha = (b: Buffer): string => createHash('sha256').update(b).digest('hex');
+const filesUnder = (root: string): string[] =>
+  readdirSync(root, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name));
+
+describe('media.import', () => {
+  it('is registered on the project stream with schemas', () => {
+    expect(discoverCommands().get('media.import')?.stream).toBe('project');
+    expect(commandSchemas['media.import']).toBeDefined();
+  });
+
+  it('copies the bytes untouched and makes a ready imported take that take.approve accepts', async () => {
+    const r = await boot();
+    const bytes = Buffer.from('not really a mov, the probe is faked '.repeat(1000));
+    const out = await r.ok<{ assetId: string; takeId: string }>('media.import', { kind: 'video', role: 'take', target: { cardId: r.cardId }, path: source('a.mov', bytes) });
+    const a = rows(r, 'SELECT * FROM asset WHERE id = ?', out.assetId)[0]!;
+    expect(a).toMatchObject({ role: 'take', kind: 'video', origin: 'imported', state: 'ready', sha256: sha(bytes), size_bytes: bytes.length, width: 1920 });
+    expect(sha(readFileSync(join(r.open.root, a.rel_path as string)))).toBe(sha(bytes));
+    const t = rows(r, 'SELECT * FROM take WHERE id = ?', out.takeId)[0]!;
+    expect(t).toMatchObject({ status: 'ready', model_id: null, output_asset_id: out.assetId, number: 1 });
+    expect(rows(r, 'SELECT * FROM attempt WHERE take_id = ?', out.takeId)).toEqual([]);
+    expect(rows(r, 'SELECT current_take_id, take_count FROM card WHERE id = ?', r.cardId)[0]).toEqual({ current_take_id: out.takeId, take_count: 1 });
+    expect((await r.call('take.approve', { takeId: out.takeId })).ok).toBe(true);
+  });
+
+  it('refuses an undecodable file: no asset row, no take, no file left', async () => {
+    const r = await boot();
+    r.probe.fn = () => Promise.reject(new Error('Invalid data'));
+    const res = await r.call('media.import', { kind: 'video', role: 'take', target: { cardId: r.cardId }, path: source('bad.mp4', Buffer.from('junk')) });
+    expect(res.ok).toBe(false);
+    expect(rows(r, 'SELECT id FROM asset')).toEqual([]);
+    expect(rows(r, 'SELECT id FROM take')).toEqual([]);
+    expect(filesUnder(r.open.root).filter((f) => /\.(mp4|mov|part)$/.test(f))).toEqual([]);
+  });
+
+  it('adds an image as a shot reference that shows in the shot request references', async () => {
+    const r = await boot();
+    r.probe.fn = () => Promise.resolve({ width: 64, height: 64 });
+    const out = await r.ok<{ assetId: string }>('media.import', { kind: 'image', role: 'reference', target: { shotId: r.shotId }, path: source('ref.png', Buffer.from('png')) });
+    const spec = JSON.parse(rows(r, 'SELECT spec_json FROM shot WHERE id = ?', r.shotId)[0]!.spec_json as string) as { references: { assetId: string }[] };
+    expect(spec.references.map((x) => x.assetId)).toEqual([out.assetId]);
+    expect(rows(r, 'SELECT role FROM asset WHERE id = ?', out.assetId)[0]).toEqual({ role: 'import' });
+  });
+
+  it('rejects a look target and a mismatched role/target', async () => {
+    const r = await boot();
+    const path = source('a.mov', Buffer.from('x'));
+    for (const p of [
+      { kind: 'image', role: 'reference', target: { lookId: 'L' }, path },
+      { kind: 'video', role: 'take', target: { shotId: r.shotId }, path },
+    ]) {
+      const res = await r.call('media.import', p);
+      expect(res.ok ? 'ok' : res.error.code).toBe('invalid_request');
+    }
+  });
+});
+
+const exe = process.platform === 'win32' ? '.exe' : '';
+const bundleDir = process.env.KINE_FFMPEG_DIR ? join(process.env.KINE_FFMPEG_DIR, 'bin') : '';
+const works = (p: string) => spawnSync(p, ['-version']).status === 0;
+const ffmpegPath = bundleDir && works(join(bundleDir, `ffmpeg${exe}`)) ? join(bundleDir, `ffmpeg${exe}`) : works('ffmpeg') ? 'ffmpeg' : '';
+const ffprobePath = bundleDir && ffmpegPath.startsWith(bundleDir) ? join(bundleDir, `ffprobe${exe}`) : 'ffprobe';
+
+describe.skipIf(ffmpegPath === '')('media.import (real ffmpeg)', () => {
+  it('a lavfi ProRes MOV becomes a ready take with model_id null', async () => {
+    const r = await boot();
+    const mov = join(dir, 'src', 'pro.mov');
+    mkdirSync(join(dir, 'src'), { recursive: true });
+    expect(spawnSync(ffmpegPath, ['-y', '-f', 'lavfi', '-i', 'testsrc=size=320x180:rate=24:duration=1', '-c:v', 'prores_ks', '-profile:v', '2', mov]).status).toBe(0);
+    const process_ = { spawn: async (file: string, args: string[]) => { const x = spawnSync(file, args, { encoding: 'utf8' }); return { code: x.status, signal: null, stdout: x.stdout, stderr: x.stderr }; } };
+    const runner = new FfmpegRunner({ process: process_ as never, ffmpegPath, ffprobePath, platform: 'linux' });
+    r.probe.fn = downloadProbe(runner);
+    const out = await r.ok<{ assetId: string; takeId: string }>('media.import', { kind: 'video', role: 'take', target: { cardId: r.cardId }, path: mov });
+    expect(rows(r, 'SELECT model_id, status FROM take WHERE id = ?', out.takeId)[0]).toEqual({ model_id: null, status: 'ready' });
+    expect(existsSync(join(r.open.root, rows(r, 'SELECT rel_path FROM asset WHERE id = ?', out.assetId)[0]!.rel_path as string))).toBe(true);
+  });
+});

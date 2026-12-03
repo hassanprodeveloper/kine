@@ -662,6 +662,14 @@ export function sendCardCommand(v: Pick<CardView, 'projectId' | 'attemptId'>, ca
   return kine.command('attempt.confirmUnknown', { attemptId: v.attemptId, action: what }, stream);
 }
 
+/** V14-T06: the engine opens the file dialog; the picked MOV/MP4 becomes an imported take of this card (A-V14-T06-1). */
+export const importTake = (v: Pick<CardView, 'projectId'>, cardId: string): Promise<unknown> =>
+  getKine().command('media.import', { kind: 'video', role: 'take', target: { cardId } }, `project:${v.projectId}`);
+
+/** V14-T06: the picked image becomes a reference of the card's shot. */
+export const importReference = (v: Pick<CardView, 'projectId'>, shotId: string): Promise<unknown> =>
+  getKine().command('media.import', { kind: 'image', role: 'reference', target: { shotId } }, `project:${v.projectId}`);
+
 /** V13-T09 (Q-V13-8): Resubmit on an unknown card checks the provider first; only a non-match goes on to the DL-29 confirm. */
 export async function checkThenConfirm(v: Pick<CardView, 'projectId' | 'attemptId'>, cardId: string, openConfirm: () => void): Promise<void> {
   const r = (await sendCardCommand(v, cardId, 'check')) as { result?: string } | null;
@@ -799,7 +807,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
       onMouseLeave: stop,
       onDoubleClick: (e) => void (!inButton(e.target) && open()),
       onContextMenu: (e) => {
-        if (!canReport) return;
+        if (isSheet) return;
         e.preventDefault();
         setMenu({ x: e.clientX, y: e.clientY });
       },
@@ -812,9 +820,19 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
         {menu !== null
           ? createPortal(
           <div ref={menuRef} className={`k-menu ${styles['cardMenu']}`} role="menu" aria-label="Card menu" style={{ '--menu-x': `${menu.x}px`, '--menu-y': `${menu.y}px` } as CSSProperties} onMouseLeave={() => setMenu(null)}>
-            <button className="k-menu__item" type="button" role="menuitem" autoFocus onClick={reportIssue} onBlur={() => setMenu(null)}>
-              <span>Report issue</span>
+            {canReport ? (
+              <button className="k-menu__item" type="button" role="menuitem" autoFocus onClick={reportIssue} onBlur={() => setMenu(null)}>
+                <span>Report issue</span>
+              </button>
+            ) : null}
+            <button className="k-menu__item" type="button" role="menuitem" autoFocus={!canReport} onClick={() => { setMenu(null); run(() => importTake(v, cardId)); }}>
+              <span>Import video as take</span>
             </button>
+            {shotId !== undefined ? (
+              <button className="k-menu__item" type="button" role="menuitem" onClick={() => { setMenu(null); run(() => importReference(v, shotId)); }}>
+                <span>Import reference image</span>
+              </button>
+            ) : null}
           </div>,
           document.body,
         )

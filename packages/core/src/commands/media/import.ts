@@ -1,0 +1,143 @@
+// `media.import {kind, role, target, path?}` (03 §3, 10 §6, V14-T06): copy a picked MOV/MP4/image untouched into the film
+// (`.part` -> hash -> fsync -> rename), probe it (an undecodable file leaves no row and no file) and attach it as a ready
+// imported take of a video card (no attempt, no job, `model_id` NULL) or as a reference of a shot (`ShotSpec.references`).
+// Proxy and poster come from the media module reacting to the committed `asset.updated` of a ready video take.
+import { createHash, randomBytes } from 'node:crypto';
+import { closeSync, constants, fstatSync, fsyncSync, mkdirSync, openSync, readSync, renameSync, rmSync, writeSync } from 'node:fs';
+import { dirname, extname, isAbsolute } from 'node:path';
+import { MediaImportPayloadSchema, MediaImportResultSchema, ShotSpecSchema } from '@kine/schema';
+import { ulid } from 'ulid';
+import { takeLabel } from '../../domain/take';
+import { kineError } from '../../errors';
+import type { ProbeInfo } from '../../storage/download';
+import { resolveInside } from '../../storage/paths';
+import { defineCommand } from '../define';
+import { openUnlockedProject } from '../script/paste';
+
+export const IMPORT_FILTERS = [{ name: 'Video and images', extensions: ['mov', 'mp4', 'png', 'jpg', 'jpeg', 'webp'] }];
+const MIME: Record<string, string> = { mov: 'video/quicktime', mp4: 'video/mp4', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
+const VIDEO_EXT = ['mov', 'mp4'];
+const CHUNK = 1 << 20;
+
+export const command = defineCommand({
+  type: 'media.import',
+  payload: MediaImportPayloadSchema,
+  result: MediaImportResultSchema,
+  stream: 'project',
+  async handle(ctx, { kind, role, target, path }) {
+    const open = openUnlockedProject(ctx);
+    const bad = (message: string) => kineError('invalid_request', message, { at: ctx.now });
+    if ('lookId' in target) throw bad('look references are not supported yet');
+    if (role === 'take' ? !('cardId' in target) : !('shotId' in target)) throw bad(`a ${role} needs a ${role === 'take' ? 'cardId' : 'shotId'} target`);
+    if (role === 'take' && kind !== 'video') throw bad('only a video can be imported as a take');
+
+    const picked = path ?? (await ctx.engine.get('hostRpc').call('dialog.openFile', { filters: IMPORT_FILTERS })).path;
+    if (picked === null) return { assetId: null }; // dialog cancelled
+    if (!isAbsolute(picked)) throw bad('The picked file is not usable');
+    const ext = extname(picked).slice(1).toLowerCase();
+    if (MIME[ext] === undefined || VIDEO_EXT.includes(ext) !== (kind === 'video')) throw bad('Pick a MOV or MP4 video, or a PNG, JPG or WEBP image.');
+    const probe = ctx.engine.get('downloader').probe();
+    if (probe === undefined) throw bad('The media tools are not available, so this file cannot be checked');
+
+    const tmp = resolveInside(open.root, `tmp/import.${randomBytes(6).toString('hex')}.part`);
+    let finalAbs: string | undefined;
+    try {
+      mkdirSync(dirname(tmp), { recursive: true });
+      const hash = createHash('sha256');
+      let size = 0;
+      try {
+        const src = openSync(picked, constants.O_RDONLY);
+        try {
+          if (!fstatSync(src).isFile()) throw new Error('not a file');
+          const dst = openSync(tmp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0), 0o644);
+          try {
+            const buf = Buffer.alloc(CHUNK);
+            for (;;) {
+              const n = readSync(src, buf, 0, CHUNK, null);
+              if (n === 0) break;
+              size += n;
+              hash.update(buf.subarray(0, n));
+              for (let off = 0; off < n; ) off += writeSync(dst, buf, off, n - off);
+            }
+            if (size === 0) throw new Error('empty');
+            fsyncSync(dst);
+          } finally {
+            closeSync(dst);
+          }
+        } finally {
+          closeSync(src);
+        }
+      } catch {
+        throw bad('The picked file could not be read');
+      }
+      let info: ProbeInfo;
+      try {
+        info = (await probe(tmp)) ?? {};
+      } catch {
+        throw bad('The file could not be decoded');
+      }
+      const sha256 = hash.digest('hex');
+      const mime = MIME[ext]!;
+      const assetId = ulid(ctx.now);
+      const takeId = ulid(ctx.now);
+      const emitCtx = { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id };
+      const assetRole = role === 'take' ? 'take' : 'import';
+      try {
+        return open.tx((tx) => {
+          let relPath = `imports/${assetId}.${ext}`;
+          let card: { id: string; take_count: number } | undefined;
+          let number = 0;
+          if ('cardId' in target) {
+            const row = tx.sqlite
+              .prepare("SELECT c.id, c.take_count, s.folder_name AS shot_folder, sc.folder_name AS scene_folder FROM card c JOIN shot s ON s.id = c.shot_id JOIN scene sc ON sc.id = s.scene_id WHERE c.id = ? AND c.kind = 'shot_video' AND c.deleted_at IS NULL")
+              .get(target.cardId) as { id: string; take_count: number; shot_folder: string; scene_folder: string } | undefined;
+            if (row === undefined) throw bad(`unknown video card ${target.cardId}`);
+            card = row;
+            number = (tx.sqlite.prepare('SELECT COALESCE(MAX(number), 0) AS m FROM take WHERE card_id = ?').get(row.id) as { m: number }).m + 1;
+            relPath = `scenes/${row.scene_folder}/${row.shot_folder}/takes/${takeLabel(number)}_imported.${ext}`;
+          } else {
+            const shot = tx.sqlite.prepare('SELECT spec_json FROM shot WHERE id = ?').get(target.shotId) as { spec_json: string } | undefined;
+            if (shot === undefined) throw bad(`unknown shot ${target.shotId}`);
+          }
+          mkdirSync(dirname(resolveInside(open.root, relPath)), { recursive: true });
+          finalAbs = resolveInside(open.root, relPath);
+          renameSync(tmp, finalAbs);
+          tx.sqlite
+            .prepare(
+              "INSERT INTO asset (id, kind, role, rel_path, state, origin, mime, codec, container, width, height, duration_ms, fps, sha256, size_bytes, bytes_done, created_at) VALUES (?,?,?,?, 'ready','imported',?,?,?,?,?,?,?,?,?,?,?)",
+            )
+            .run(assetId, kind, assetRole, relPath, mime, info.codec ?? null, info.container ?? null, info.width ?? null, info.height ?? null, info.durationMs ?? null, info.fps ?? null, sha256, size, size, ctx.now);
+          const events: Parameters<typeof open.events.emit>[0] = [
+            { type: 'asset.updated', entityId: assetId, data: { kind, role: assetRole, rel_path: relPath, state: 'ready', origin: 'imported', mime, size_bytes: size, ...(info.width !== undefined ? { width: info.width } : {}), ...(info.height !== undefined ? { height: info.height } : {}), ...(info.durationMs !== undefined ? { duration_ms: info.durationMs } : {}) } },
+          ];
+          if (card !== undefined) {
+            tx.sqlite
+              .prepare("INSERT INTO take (id, card_id, number, variant_index, kind, model_id, provider, request_json, status, output_asset_id, created_at, finished_at) VALUES (?,?,?,0,'standard',NULL,NULL,?, 'ready', ?, ?, ?)")
+              .run(takeId, card.id, number, JSON.stringify({ imported: true }), assetId, ctx.now, ctx.now);
+            const takeCount = card.take_count + 1;
+            tx.sqlite.prepare('UPDATE card SET current_take_id = ?, take_count = ? WHERE id = ?').run(takeId, takeCount, card.id);
+            events.push(
+              { type: 'take.upserted', entityId: takeId, data: { card_id: card.id, number, variant_index: 0, kind: 'standard', parent_take_id: null, model_id: null, provider: null, status: 'ready', output_asset_id: assetId, created_at: ctx.now, finished_at: ctx.now } },
+              { type: 'card.upserted', entityId: card.id, data: { current_take_id: takeId, take_count: takeCount } },
+            );
+          } else if ('shotId' in target) {
+            const shot = tx.sqlite.prepare('SELECT spec_json FROM shot WHERE id = ?').get(target.shotId) as { spec_json: string };
+            const spec = ShotSpecSchema.parse(JSON.parse(shot.spec_json));
+            spec.references.push({ role: 'style', subjectId: null, lookId: null, assetId, purpose: 'imported' });
+            tx.sqlite.prepare('UPDATE shot SET spec_json = ? WHERE id = ?').run(JSON.stringify(spec), target.shotId);
+            events.push({ type: 'shot.upserted', entityId: target.shotId, data: { spec } });
+          }
+          open.events.emit(events, emitCtx);
+          return card !== undefined ? { assetId, takeId } : { assetId };
+        });
+      } catch (e) {
+        if (finalAbs !== undefined) rmSync(finalAbs, { force: true }); // the transaction rolled back
+        throw e;
+      }
+    } finally {
+      rmSync(tmp, { force: true });
+    }
+  },
+});
+
+export const meta = { riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' } as const;

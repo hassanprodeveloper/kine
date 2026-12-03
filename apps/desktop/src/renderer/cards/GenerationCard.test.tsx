@@ -13,6 +13,8 @@ import {
   mediaUrl,
   checkThenConfirm,
   sendCardCommand,
+  importTake,
+  importReference,
   setMediaResolver,
   badgeFor,
   formatElapsed,
@@ -49,6 +51,16 @@ const view = (over: Partial<CardView> = {}): CardView => ({
 
 beforeEach(() => {
   sent.commands.length = 0;
+});
+
+describe('importTake (V14-T06)', () => {
+  it('sends media.import for the card as a video take', () => {
+    void importTake(view(), 'c1');
+    void importReference(view(), 's1');
+    expect(sent.commands).toEqual([{ type: 'media.import', payload: { kind: 'video', role: 'take', target: { cardId: 'c1' } } },
+      { type: 'media.import', payload: { kind: 'image', role: 'reference', target: { shotId: 's1' } } },
+    ]);
+  });
 });
 
 describe('badgeFor (13 §4 table)', () => {
