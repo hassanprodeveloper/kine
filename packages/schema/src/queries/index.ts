@@ -20,3 +20,4 @@ export * from "./projectStages";
 export * from "./projectNext";
 export * from "./awaitStage";
 export * from "./project-preferences";
+export * from "./spend";

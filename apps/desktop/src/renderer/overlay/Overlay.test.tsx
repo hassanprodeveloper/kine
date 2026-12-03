@@ -35,6 +35,13 @@ describe('overlay helpers', () => {
 });
 
 describe('OverlayView', () => {
+  it('says so when the provider reported no usage, and shows reported units otherwise', () => {
+    expect(html()).toContain('No usage reported');
+    const out = html({ detail: { ...detail, usage: { tokens: 120 } } });
+    expect(out).toContain('Usage tokens');
+    expect(out).not.toContain('No usage reported');
+  });
+
   it('shows the player on the proxy, prompt, model, timing, job id, file and attempts with their error', () => {
     const out = html();
     expect(out).toContain('role="dialog"');

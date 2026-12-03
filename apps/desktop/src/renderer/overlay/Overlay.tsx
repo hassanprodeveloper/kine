@@ -191,9 +191,11 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
               <dd className={styles['mono']} data-testid="provider-job-id">
                 {time.providerJobId ?? 'Not assigned'}
               </dd>
-              {detail.usage !== null
-                ? Object.entries(detail.usage).map(([k, v]) => <Setting key={`usage-${k}`} name={`Usage ${k}`} value={v} />)
-                : null}
+              {detail.usage !== null ? (
+                Object.entries(detail.usage).map(([k, v]) => <Setting key={`usage-${k}`} name={`Usage ${k}`} value={v} />)
+              ) : (
+                <Setting name="Usage" value="No usage reported" />
+              )}
             </dl>
           </div>
 

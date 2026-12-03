@@ -25,7 +25,7 @@ Safe default everywhere: leave today's behavior unchanged and build nothing new.
 | U15 | Export dialog, export engine, storage tool | Film footer buttons inert | S4-T13 |
 | U16 | Skill pickers | Skills shown read-only in the sheet panel | S4-T04 |
 | U17 | film.md update, lessons | Not built | — |
-| U18 | Spend log | Not built | — |
+| U18 | Spend log | Built (V14-T07): `spend.summary`, take overlay usage line, scene panel totals (A-16) | — |
 | U19 | Resume buttons | Engine resume unchanged; no button | Built by V13-T13 (A-15): `ProjectRow` Resume beside the paused badge; Home wiring pending |
 | U20 | Idea input form | No Idea creation; Idea renders only if present; Edit/Regenerate inert | S4-T14 |
 | U21 | Deprecated-model flag | Not built | — |

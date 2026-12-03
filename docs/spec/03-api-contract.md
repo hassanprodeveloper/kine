@@ -134,7 +134,7 @@ Naming: `<namespace>.<verb>`. Each has a zod payload + zod result in `packages/s
 | `script.versions {versionId?}` (project) | every `script_version` row `{id, version, source, sha256, createdAt, approvedAt, text?}`; `text` (read from `script/vNNN.md` inside the project root) only for the latest version, the approved version and the requested `versionId`, so one result stays under the 4 MB cap (Q-1-99, Q-1-102) |
 | `sheet.promptPreview {lookId}` | `{prompt, modelId}` — editable default sheet prompt (template lives in core) |
 | `sheet.probeUpload {path?}` | `{path, width, height, ok}` — header check of a picked PNG/JPG; without `path` the engine opens the host file dialog (`path` null on cancel; S4-T02, A-31) |
-| `spend.summary {scope: project\|scene, id}` | provider-reported usage totals (DL-17) |
+| `spend.summary {scope: project\|scene\|take, id}` | `{units: {tokens?, images?, seconds?}, costs: [{currency, amount}], takesCounted, takesWithoutUsage}`: sums of provider-reported `take.usage_json` (units `tokens`, `images`, `seconds`; cost only from `cost_<currency>` keys, never added across currencies); deleted takes excluded, takes with no usage counted in `takesWithoutUsage`; nothing estimated (DL-17) |
 | `catalog.models` | all **visible** manifests (DL-36) + availability per saved key + health (`ok`\|`retired`, successor); a model listed in the setting `models.disabled` is not available (PV2) |
 | `catalog.modelForm {modelId, context}` | resolved form schema for a card (defaults applied) |
 | `storage.usage {projectId}` | `{categories:{originals,imports,proxies,posters,exports,tmp,backups}, totalBytes, scenes:[{folderName,bytes}]}` (bytes on disk, 10 §11) |

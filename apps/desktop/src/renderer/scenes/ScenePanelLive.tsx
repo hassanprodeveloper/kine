@@ -15,6 +15,7 @@ import type { SkillScope } from '../skills/useSkillSelection';
 import { ApproveSceneDialog } from './design/ApproveSceneDialog';
 import { ReopenSceneDialog } from './design/ReopenSceneDialog';
 import { StageStrip, useProjectStages } from './StageStrip';
+import { SpendLine, useSceneSpend } from './SpendLine';
 import { blockedReason, useProjectNext, useShotsQuoteLabel } from './blocked';
 import { ScenePanel, type SceneAsset, type SceneEditExchange, type SceneTextRun } from './design/ScenePanel';
 
@@ -301,6 +302,7 @@ export function ScenePanelBody({ detail, projectId }: { detail: SceneDetailResul
   const [reopening, setReopening] = useState(false);
   const [stagesVersion, setStagesVersion] = useState(0);
   const stages = useProjectStages(stagesVersion);
+  const spend = useSceneSpend(detail.id);
   const reopen = useMemo(
     () =>
       reopenFlow(
@@ -338,7 +340,12 @@ export function ScenePanelBody({ detail, projectId }: { detail: SceneDetailResul
         onUndo={(editId) => void edit.undo(editId)}
         onApprove={flow.open}
         onReopen={() => setReopening(true)}
-        stageStrip={<StageStrip stages={stages} />}
+        stageStrip={
+          <>
+            <StageStrip stages={stages} />
+            <SpendLine spend={spend} />
+          </>
+        }
         // A refusal is not shown here: the button is enabled only after approval, and no source draws an error line (Unspecified).
         generateBlockedReason={blockedReason(next, 'shots.generateDrafts', detail.id)}
         {...(generateQuote === null ? {} : { generateQuote })}
