@@ -200,6 +200,23 @@ describe('subject and look commands', () => {
     expect(rows(r, 'SELECT slug FROM subject WHERE id = ?', again.subjectId)[0]!['slug']).toBe('lamp-2');
   });
 
+  it('subject.delete: marks only the scenes that listed the subject needs_review and spends nothing (V13-T07)', async () => {
+    const r = await boot();
+    const c = await createSubject(r, 'prop', 'Lamp');
+    const a = await r.ok<{ id: string }>('scene.create', { slugline: 'INT. A - DAY' });
+    const b = await r.ok<{ id: string }>('scene.create', { slugline: 'INT. B - DAY' });
+    r.open.db.sqlite.prepare('INSERT INTO scene_subject (scene_id, subject_id) VALUES (?, ?)').run(a.id, c.subjectId);
+    const spend = ['take', 'attempt', 'job', 'llm_run'].map((t) => rows(r, `SELECT COUNT(*) AS n FROM ${t}`)[0]!['n']);
+    const seq = (rows(r, 'SELECT MAX(seq) AS m FROM event')[0]!['m'] as number) ?? 0;
+    await r.ok('subject.delete', { subjectId: c.subjectId });
+    const status = (id: string) => rows(r, "SELECT status, reason FROM stage_record WHERE subject_id = ? AND stage = 'scene'", id)[0];
+    expect(status(a.id)).toEqual({ status: 'needs_review', reason: 'invalidated' });
+    expect(status(b.id)).toMatchObject({ status: 'draft' });
+    const ev = rows(r, 'SELECT type, entity_id FROM event WHERE seq > ? ORDER BY seq', seq).map((e) => e['type']);
+    expect(ev.filter((t) => t === 'stage.updated')).toHaveLength(1);
+    expect(['take', 'attempt', 'job', 'llm_run'].map((t) => rows(r, `SELECT COUNT(*) AS n FROM ${t}`)[0]!['n'])).toEqual(spend);
+  });
+
   it('subject.delete: blocked with `locked` ("Used by N shots") while a shot_look references the subject', async () => {
     const r = await boot();
     const c = await createSubject(r, 'character', 'Ali');
