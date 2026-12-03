@@ -3,6 +3,7 @@
 // Presentational: every value and handler comes from props.
 import { Fragment, type ReactNode } from 'react';
 import { Icon } from '../../shell/icons';
+import { Tooltip } from '../../ui';
 
 /** One run of the scene text; bold runs render as `<b>` inside `k-doc` (sluglines, character cues). */
 export interface SceneTextRun {
@@ -62,6 +63,10 @@ export interface ScenePanelProps {
   /** ST-09: the stage strip, above the Edit with Claude section. */
   stageStrip?: ReactNode;
   onGenerateVideos(): void;
+  /** ST-10: why Generate videos is disabled (`project.next` blockedBy), shown as its tooltip. */
+  generateBlockedReason?: string;
+  /** ST-10: the quote label of Generate videos when it is enabled (V2-T06), shown as its tooltip. */
+  generateQuote?: string;
   onClose(): void;
   /** Q21: the Shots skill picker beside Generate videos (approved scene). */
   shotsSkill?: ReactNode;
@@ -261,10 +266,15 @@ export function ScenePanel(p: ScenePanelProps) {
           <>
             <div style={{ display: 'flex', gap: 8 }}>
               {p.shotsSkill}
-              <button type="button" className="k-btn k-btn--primary" style={{ flex: 1 }} onClick={p.onGenerateVideos}>
-                <Icon name="film" size={15} />
-                Generate videos
-              </button>
+              {(() => {
+                const btn = (
+                  <button type="button" className="k-btn k-btn--primary" style={{ flex: 1 }} onClick={p.onGenerateVideos}>
+                    <Icon name="film" size={15} />
+                    Generate videos
+                  </button>
+                );
+                return p.generateQuote === undefined ? btn : <Tooltip text={p.generateQuote}>{btn}</Tooltip>;
+              })()}
             </div>
             <div className="k-node__sub" style={{ textAlign: 'center', whiteSpace: 'normal' }}>
               Opens this scene&apos;s Shots node. Nothing is generated until you press Generate on a video card.
@@ -282,12 +292,14 @@ export function ScenePanel(p: ScenePanelProps) {
                 <Icon name="check" size={15} />
                 Approve scene
               </button>
-              <button type="button" className="k-btn k-btn--secondary" style={{ flex: 1 }} disabled aria-describedby="scene-generate-locked">
-                <Icon name="film" size={15} />
-                Generate videos
-              </button>
+              <Tooltip text={p.generateBlockedReason ?? 'Approve this scene first.'}>
+                <button type="button" className="k-btn k-btn--secondary" style={{ flex: 1 }} disabled>
+                  <Icon name="film" size={15} />
+                  Generate videos
+                </button>
+              </Tooltip>
             </div>
-            <div id="scene-generate-locked" className="k-node__sub" style={{ whiteSpace: 'normal' }}>
+            <div className="k-node__sub" style={{ whiteSpace: 'normal' }}>
               Generate videos unlocks after you approve this scene.
             </div>
           </>

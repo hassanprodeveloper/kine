@@ -59,3 +59,4 @@
 
 (Rows are added by builders as `A-<next>` per CONVENTIONS.)
 | A-11 | V2-T09 | Stage strip, needs-review badges and Reopen are not drawn. Strip: `k-badge` chips from `project.stages` in a `k-section` of the scene panel (`k-badge--warning` for `needs_review`). Reopen: a secondary `k-btn` under Generate videos on an approved scene, with a confirm dialog on the approve dialog's pattern saying nothing will rerun by itself. Q-O1 not ruled: V0 rows win. A refusal is not shown. |
+| A-12 | V2-T10 | Blocked and quote tooltips are not drawn: the scene panel's Generate videos button is wrapped in the existing `Tooltip` (blockedBy reason from `project.next` when disabled; `shots.quote` label when enabled and a Shots node exists). Other generate buttons keep their current behavior. |

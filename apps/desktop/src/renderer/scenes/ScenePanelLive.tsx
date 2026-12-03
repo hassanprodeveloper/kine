@@ -15,6 +15,7 @@ import type { SkillScope } from '../skills/useSkillSelection';
 import { ApproveSceneDialog } from './design/ApproveSceneDialog';
 import { ReopenSceneDialog } from './design/ReopenSceneDialog';
 import { StageStrip, useProjectStages } from './StageStrip';
+import { blockedReason, useProjectNext, useShotsQuoteLabel } from './blocked';
 import { ScenePanel, type SceneAsset, type SceneEditExchange, type SceneTextRun } from './design/ScenePanel';
 
 /** Where a scene's skill selections live (11 §5, Q21): target = the scene id, step `scene.splitShots` or `scene.edit`. */
@@ -309,6 +310,9 @@ export function ScenePanelBody({ detail, projectId }: { detail: SceneDetailResul
       ),
     [detail.id, projectId],
   );
+  const next = useProjectNext(detail.approved ? 1 : 0);
+  const shotsNodeId = useKine((s) => (s.entities['scenes']?.[detail.id] as { shots_node_id?: string | null } | undefined)?.shots_node_id ?? null);
+  const generateQuote = useShotsQuoteLabel(detail.approved ? shotsNodeId : null);
   const heading = sceneHeading(detail);
   // A-18 extended to the scene panel: upper-case lines (slugline, cues) are bold runs, as the reference `k-doc` draws them.
   const sceneText = useMemo<SceneTextRun[]>(() => previewRuns(detail.text ?? '').map((r) => ({ text: r.text, ...(r.strong === true ? { bold: true } : {}) })), [detail.text]);
@@ -336,6 +340,8 @@ export function ScenePanelBody({ detail, projectId }: { detail: SceneDetailResul
         onReopen={() => setReopening(true)}
         stageStrip={<StageStrip stages={stages} />}
         // A refusal is not shown here: the button is enabled only after approval, and no source draws an error line (Unspecified).
+        generateBlockedReason={blockedReason(next, 'shots.generateDrafts', detail.id)}
+        {...(generateQuote === null ? {} : { generateQuote })}
         onGenerateVideos={() => void generate().catch(() => undefined)}
         onClose={() => select(null)}
         shotsSkill={<SkillPicker label="Shots skill" scope={sceneSkillScope(projectId, detail.id, 'scene.splitShots')} />}
