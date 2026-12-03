@@ -180,6 +180,27 @@ export const shot = sqliteTable(
   ],
 );
 
+/** One viewing unit inside a shot (DL-105, V7-T01). Cuts tile the shot; one cut equals today's shot. */
+export const shotCut = sqliteTable(
+  'shot_cut',
+  {
+    id: text('id').primaryKey(),
+    shotId: text('shot_id')
+      .notNull()
+      .references(() => shot.id),
+    ord: integer('ord').notNull(),
+    startSec: real('start_sec').notNull(),
+    endSec: real('end_sec').notNull(),
+    framing: text('framing'),
+    angle: text('angle'),
+    move: text('move'),
+    action: text('action').notNull(),
+    dialogue: text('dialogue'),
+    refsJson: text('refs_json').notNull(),
+  },
+  (t) => [uniqueIndex('shot_cut_shot_ord_uq').on(t.shotId, t.ord)],
+);
+
 export const card = sqliteTable(
   'card',
   {

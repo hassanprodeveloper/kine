@@ -50,7 +50,12 @@ const expected: Record<string, string[]> = {
   shot_look: ['shot_id', 'subject_id', 'look_id'],
   guide_rev: ['id', 'rel_path', 'source', 'created_at'],
   dialogue_line: ['id', 'scene_id', 'shot_id', 'speaker_subject_id', 'order_key', 'text', 'parenthetical'],
+  // Migration 0015 (V7-T01, DL-105).
+  shot_cut: ['id', 'shot_id', 'ord', 'start_sec', 'end_sec', 'framing', 'angle', 'move', 'action', 'dialogue', 'refs_json'],
 };
+
+// Tables whose row schema is not in @kine/schema yet (shot_cut: V7-T02).
+const NO_ROW_SCHEMA = new Set(['shot_cut']);
 
 describe('project migrations 0000 + 0001 (Q-1-17, R-P1)', () => {
   it('creates every table with every column, and nothing else', () => {
@@ -60,7 +65,7 @@ describe('project migrations 0000 + 0001 (Q-1-17, R-P1)', () => {
   });
 
   it('has a row schema per table', () => {
-    expect(Object.keys(PROJECT_ROW_SCHEMAS).sort()).toEqual(Object.keys(expected).sort());
+    expect(Object.keys(PROJECT_ROW_SCHEMAS).sort()).toEqual(Object.keys(expected).filter((t) => !NO_ROW_SCHEMA.has(t)).sort());
     for (const [t, schema] of Object.entries(PROJECT_ROW_SCHEMAS)) {
       expect(Object.keys(schema.shape), t).toEqual(expected[t]);
     }
