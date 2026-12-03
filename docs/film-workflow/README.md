@@ -21,7 +21,9 @@ In scope (Layer 1):
 10. Sound, rhythm and director review: sound design plan, one timeline, pacing and coverage checks, rights and credits ledger (V12).
 11. Evaluation harness for the adopted rules (V10) and close-out (V11).
 
-Out of scope: **Layer 2 (the director agent)**, which gets its own plan once V2 has landed; the Video editor; export (PLAN 4.x); Home variant B; anything in `docs/redesign/` still open.
+Also in scope, **carried forward** from earlier plans after an audit of the PRD, PLAN and redesign docs (V13 to V16, `DECISIONS.md`): every planned-but-unbuilt feature, including export, voices, keyframes, import, spend log and release items.
+
+Out of scope: **Layer 2 (the director agent)**, which gets its own plan once V2 has landed; the built-in video editor (PLAN slice 10); the mobile remote; Home variant B; ElevenLabs redub.
 
 ## 2. Decisions this plan rests on (owner, 2026-12-03)
 
@@ -69,7 +71,7 @@ flowchart LR
   V4 --> V11
 ```
 
-Run order: V0 → V2 → V3 → V6 → V7 → V4 → V9 → V12 → V8 → V5 → V10 → V11. **V1 (fake engine) is paused by the owner (2026-12-03)** and rejoins right after V0 if resumed; V2 no longer depends on it. Each slice closes (`--close V<n>`) before the next starts. Reasons: V1 first because every later task's gate and demo walkthrough depend on it; V7 is the largest quality gain and is deterministic, so it is early; V5 and V8 change the largest structures and wait for data from earlier slices.
+Run order: V0 → V2 → V3 → V13 → V6 → V7 → V4 → V9 → V12 → V14 → V8 → V5 → V10 → V16 → V15 → V11. **V1 (fake engine) is paused by the owner (2026-12-03)** and rejoins right after V0 if resumed; V2 no longer depends on it. Each slice closes (`--close V<n>`) before the next starts. Reasons: V1 first because every later task's gate and demo walkthrough depend on it; V7 is the largest quality gain and is deterministic, so it is early; V5 and V8 change the largest structures and wait for data from earlier slices.
 
 | Slice | Title | Tasks | Cards |
 |---|---|---|---|
@@ -86,6 +88,10 @@ Run order: V0 → V2 → V3 → V6 → V7 → V4 → V9 → V12 → V8 → V5 �
 | [V10](tasks/V10.md) | Evaluation harness | 4 | rows |
 | [V11](tasks/V11.md) | Close-out | 4 | rows |
 | [V12](tasks/V12.md) | Sound, rhythm and director review | 7 | rows |
+| [V13](tasks/V13.md) | Carried-forward foundations (refs sent, shot prompts, lessons, ffmpeg, UI gaps) | 10 | rows |
+| [V14](tasks/V14.md) | Carried-forward production features (keyframes, voices, Idea node, import, spend log, ...) | 13 | rows |
+| [V15](tasks/V15.md) | Release hardening | 6 | rows |
+| [V16](tasks/V16.md) | Export and import (PLAN 4.x, S22) | 6 | rows |
 
 **Why V0–V2 have cards and V3–V11 have rows.** The redesign's later cards were revised after earlier slices taught something (it needed amendments 1–6). The rows below carry goal, files, dependencies and acceptance headline; a `kine-planner` run cuts each slice's rows into cards at the start of that slice (RUNBOOK §"Start a slice"), using what the previous slice's verification report found.
 

@@ -19,6 +19,10 @@
 | Q-O4 | Initial video types for the project-creation picker. Default: short film (narrative), commercial / ad, music video, explainer / educational, social short (vertical), documentary-style, and `custom`. Each gets a profile file in V3-T08; owner may add, drop or rename. | V3-T08 |
 | Q-O3 | May demo output be exported (export renders marked "DEMO" in the picture)? Default: yes, burned-in watermark text on every fake clip and image. | V1-T02 |
 
+| Q-O5 | Export (PLAN 4.x, S22) was excluded in the first draft and is now V16. Do you want it in this plan, and why is S22 marked blocked in the redesign ledger? Default: included as V16. | V16 |
+| Q-O6 | Lessons (PL-78): should lessons also be injected into first-generation steps, or only into `take.revise` as today? Default: only `take.revise`. | V13-T04 |
+| Q-O7 | V14-T13 bundles undo and autosave, multi-film tabs, List view, real-actor verification and cross-film lessons. Keep all, or drop some? Default: keep all as optional sub-cards. | V14 |
+
 ## 3. Assumptions (`A-xx`, DL-65 "not drawn = nearest pattern")
 
 | ID | Task | Assumption |
