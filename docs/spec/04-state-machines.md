@@ -183,6 +183,19 @@ Shot `approved` ⇔ it has a selected take with `approved_at` and kind ∈ {`fin
 | approved | approved, no shots node or no take started |
 | in_progress | ≥1 shot not approved and work started |
 | all_shots_approved | every shot approved |
+| reopened | approval was reopened (`scene.reopen`, DL-107); editable, downstream stages `needs_review` |
+
+```mermaid
+stateDiagram-v2
+    [*] --> not_approved
+    not_approved --> approved: scene.approve
+    approved --> in_progress: work started
+    in_progress --> all_shots_approved: every shot approved
+    approved --> reopened: scene.reopen
+    in_progress --> reopened: scene.reopen
+    all_shots_approved --> reopened: scene.reopen
+    reopened --> approved: scene.approve
+```
 
 Labels (W16): Not approved, Approved, In progress, All approved. An approved scene without a Shots node shows Generate videos (W20). There is no autopilot sub-state.
 
@@ -205,8 +218,10 @@ Labels (W16): Not approved, Approved, In progress, All approved. An approved sce
 | Change | "Edit" on a used locked look creates a new look (`derived_from_look_id`), unlocked; shots keep the old one until the user switches. |
 | Unlock | `look.lock {action:'unlock'}`; allowed only when no `shot_look` row and no approved scene (`scene.approved_at` set, `scene_subject.look_id` = the look) uses it. Otherwise `locked`, naming the shots and scenes and the next step (W14). Unlocking an unlocked look is a no-op. |
 
-### Scene lock (W19, S2-T09)
-`scene.approve {sceneId}` approves one scene and cannot be undone. From then on `scene.update` (slugline, summary, duration), `scene.delete`, `scene.reorder` of that scene and any change to its `scene_subject` rows are refused with `locked`. This includes scenes backfilled approved by migration 0002. A scene that is not approved stays editable (a shots node only locks the duration, as before). The old list approval (`scenes.approve`) is removed (S2-T11b); the Scenes node has no approval of its own.
+### Scene lock (W19, S2-T09; reopen DL-107)
+`scene.approve {sceneId}` approves one scene. From then on `scene.update` (slugline, summary, duration), `scene.delete`, `scene.reorder` of that scene and any change to its `scene_subject` rows are refused with `locked`. This includes scenes backfilled approved by migration 0002. A scene that is not approved stays editable (a shots node only locks the duration, as before). The old list approval (`scenes.approve`) is removed (S2-T11b); the Scenes node has no approval of its own.
+
+**Reopen (DL-107, supersedes "cannot be undone"):** `scene.reopen {sceneId, reason?}` takes an approved scene to `reopened` and lifts the `locked` refusals above, so the scene is editable again. In the same transaction every stage record downstream of the scene that has results becomes `needs_review` (§"Stage ledger and invalidation"), emitting `stage.invalidated` per stage and `scene.reopened` once. Takes, finals and files are kept. Nothing reruns and nothing spends: the human edits, re-approves with `scene.approve` (which freezes looks again) and regenerates by explicit command. Reopening a scene that is not approved answers `outcome: 'not_approved'`.
 
 ## 8. Chaining (DL-09 strict)
 
