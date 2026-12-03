@@ -56,7 +56,7 @@ async function boot(name = 'Gen'): Promise<Rig> {
   });
   engines.push(engine);
   const send = (m: unknown): void => listeners.forEach((cb) => cb(m));
-  const call = async (kind: 'command', type: string, payload: unknown, stream: string): Promise<Result> => {
+  const call = async (kind: 'command' | 'query', type: string, payload: unknown, stream: string): Promise<Result> => {
     const id = ulid();
     send({ kind, id, clientId: LOCAL_DESKTOP_CLIENT_ID, stream, type, payload, sentAt: 1 });
     for (let i = 0; i < 100; i++) {
