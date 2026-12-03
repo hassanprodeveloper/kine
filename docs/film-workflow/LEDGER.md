@@ -11,7 +11,8 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V0 Spec, decisions, tooling | todo | `verification/V0.md` |
 | V1 Fake engine and demo mode | **paused** (owner, 2026-12-03) | `verification/V1.md` |
 | V2 Operations contract, stage ledger, reopen | todo | `verification/V2.md` |
-| V3–V12, V15–V16 | todo (rows only; `plan-run.sh --cut V<n>` at slice start) | |
+| V3 Preferences and style lock | todo (cards cut 2026-12-03, 12 cards; T10 added, row T07 split into T07/T11/T12) | `verification/V3.md` |
+| V4–V12, V15–V16 | todo (rows only; `plan-run.sh --cut V<n>` at slice start) | |
 | V14 Carried-forward production features | todo (cards cut 2026-12-03, 17 cards; row T13 split into T13–T17) | `verification/V14.md` |
 | V13 Carried-forward foundations | todo (cards cut 2026-12-03, 15 cards) | `verification/V13.md` |
 
@@ -59,6 +60,18 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V2-T17 | done | kine-builder | kine-reviewer | d1d0db2e | 1 |
 | V2-T18 | done | kine-builder | kine-reviewer | 722614e0 | 1 |
 | V2-T19 | done | kine-builder | kine-reviewer | 4a34dcff | 1 |
+| V3-T10 | todo | | | | |
+| V3-T02 | todo | | | | |
+| V3-T01 | todo | | | | |
+| V3-T08 | todo | | | | |
+| V3-T09 | todo | | | | |
+| V3-T06 | todo | | | | |
+| V3-T03 | todo | | | | |
+| V3-T04 | todo | | | | |
+| V3-T05 | todo | | | | |
+| V3-T07 | todo | | | | |
+| V3-T11 | todo | | | | |
+| V3-T12 | todo | | | | |
 | V13-T01 | todo | | | | |
 | V13-T02 | todo | | | | |
 | V13-T03 | done | kine-builder | kine-reviewer | 26db2ad | 1 |
