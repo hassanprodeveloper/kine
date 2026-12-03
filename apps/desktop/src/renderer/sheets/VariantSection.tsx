@@ -14,6 +14,7 @@ import { Dialog } from './Dialog';
 import { GenerateSheetPanel } from './GenerateSheetPanel';
 import { IdentityBadge } from './IdentityBadge';
 import { RevisePanel } from './RevisePanel';
+import { CropEditor } from './CropEditor';
 import { LockDialog, REAL_PERSON_NOTICE, showRegisterToggle } from './LockDialog';
 import { ReplaceSheetDialog, SheetCompare, versionLabel, versionTitle, type SheetVersion } from './SheetCompare';
 import { SheetViewer } from './SheetViewer';
@@ -201,7 +202,7 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
     return { state: c.state, assetId: c.assetId, attemptId: c.attemptId, errorMessage: c.errorMessage };
   }));
   const access = useKine(registrationAvailable);
-  const [dialog, setDialog] = useState<'lock' | 'upload' | 'generate' | 'view' | 'remove' | 'compare' | 'replace' | 'inspect' | 'revise' | null>(null);
+  const [dialog, setDialog] = useState<'lock' | 'upload' | 'generate' | 'view' | 'remove' | 'compare' | 'replace' | 'inspect' | 'revise' | 'crops' | null>(null);
   const [picked, setPicked] = useState<SheetVersion | null>(null);
   const takes = useKine((st) => st.entities['takes']);
   const cards = useKine((st) => st.entities['cards']);
@@ -323,6 +324,11 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
             </button>
           </>
         ) : null}
+        {locked ? (
+          <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={() => setDialog('crops')}>
+            Crops
+          </button>
+        ) : null}
         {canRegisterNow ? (
           <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={() => run(() => getKine().command('look.registerIdentity', { lookId }, stream))}>
             Register identity
@@ -349,6 +355,7 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
       {dialog === 'lock' ? (
         <LockDialog projectId={projectId} lookId={lookId} cardId={v.cardId} currentTakeId={v.currentTakeId} canRegister={showRegisterToggle(kind, access)} onClose={() => setDialog(null)} />
       ) : null}
+      {dialog === 'crops' ? <CropEditor projectId={projectId} lookId={lookId} assetId={v.lockedAssetId} initial={v.panelCrops} onClose={() => setDialog(null)} /> : null}
       {dialog === 'upload' ? <UploadSheetPanel projectId={projectId} lookId={lookId} onClose={() => setDialog(null)} /> : null}
       {dialog === 'generate' ? (
         <GenerateSheetPanel projectId={projectId} subjectId={subjectId} subjectName={subjectName} kind={kind} lookId={lookId} variantName={v.name} lockedNames={lockedNames} onClose={() => setDialog(null)} />

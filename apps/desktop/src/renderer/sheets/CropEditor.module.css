@@ -1,0 +1,23 @@
+/* Layout the design does not cover (A-V14-T03-3): the locked sheet with its three crop boxes outlined, then one row of four numbers per box. */
+.stage {
+  position: relative;
+  width: 100%;
+  background: var(--surface-inset);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.image {
+  display: block;
+  width: 100%;
+}
+.box {
+  position: absolute;
+  border: 2px solid var(--accent);
+  pointer-events: none;
+}
+.row {
+  display: grid;
+  grid-template-columns: 6rem repeat(4, 1fr);
+  gap: var(--space-2);
+  align-items: center;
+}

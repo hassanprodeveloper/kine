@@ -62,6 +62,10 @@ export const LookLockPayloadSchema = z.discriminatedUnion("action", [
 ]);
 export const LookLockResultSchema = z.strictObject({ lookId: UlidSchema, locked: z.boolean(), affectedShotIds: z.array(UlidSchema).optional() });
 
+/** V14-T03: set the panel crops of a locked look's sheet; boxes are fractions of the sheet, so they stay inside the image. */
+export const LookSetCropsPayloadSchema = z.strictObject({ lookId: UlidSchema, crops: PanelCropsSchema });
+export const LookSetCropsResultSchema = z.strictObject({ lookId: UlidSchema });
+
 export const LookRegisterIdentityPayloadSchema = z.strictObject({ lookId: UlidSchema });
 export const LookRegisterIdentityResultSchema = z.strictObject({
   lookId: UlidSchema,
@@ -82,6 +86,7 @@ declare module "./map" {
     "look.update": { payload: z.input<typeof LookUpdatePayloadSchema>; result: z.output<typeof LookUpdateResultSchema> };
     "look.delete": { payload: z.input<typeof LookDeletePayloadSchema>; result: z.output<typeof LookDeleteResultSchema> };
     "look.lock": { payload: z.input<typeof LookLockPayloadSchema>; result: z.output<typeof LookLockResultSchema> };
+    "look.setCrops": { payload: z.input<typeof LookSetCropsPayloadSchema>; result: z.output<typeof LookSetCropsResultSchema> };
     "look.registerIdentity": {
       payload: z.input<typeof LookRegisterIdentityPayloadSchema>;
       result: z.output<typeof LookRegisterIdentityResultSchema>;
@@ -98,6 +103,7 @@ defineCommandSchemas({
   "look.update": { payload: LookUpdatePayloadSchema, result: LookUpdateResultSchema },
   "look.delete": { payload: LookDeletePayloadSchema, result: LookDeleteResultSchema },
   "look.lock": { payload: LookLockPayloadSchema, result: LookLockResultSchema },
+  "look.setCrops": { payload: LookSetCropsPayloadSchema, result: LookSetCropsResultSchema },
   "look.registerIdentity": { payload: LookRegisterIdentityPayloadSchema, result: LookRegisterIdentityResultSchema },
   "look.rerender": { payload: LookRerenderPayloadSchema, result: LookRerenderResultSchema },
 });

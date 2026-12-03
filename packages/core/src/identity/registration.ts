@@ -12,6 +12,8 @@ import type { OpenProject } from '../project/service';
 import { createAsset, createAssetGroup, getAsset, isCreateOutcomeUnknown } from '../providers/byteplus/assets';
 import type { ControlPlaneClient } from '../providers/byteplus/control-plane';
 import { BYTEPLUS_PROVIDER } from '../providers/byteplus/errors';
+import type { KlingClient } from '../providers/kling/client';
+import { registerElement, type ElementImages } from '../providers/kling/elements';
 import { createTokenBucket, type TokenBucket } from '../tracker/limiter';
 import { getResultUrl } from '../tracker/result-urls';
 
@@ -436,4 +438,45 @@ export function createIdentityRegistration(deps: RegistrationDeps): IdentityRegi
       for (const id of [...states.keys()]) this.closeProject(id);
     },
   };
+}
+
+/**
+ * Kling element identity (V14-T03, 05 §8): the `kling_element` row exists `pending` before any HTTP, then the element is created and
+ * polled from the headshot + body crops; the row ends `active` with the element id, or `failed` with a one-line reason.
+ */
+export async function registerKlingElement(
+  deps: { project: OpenProject; client: KlingClient; now(): number; sleep?(ms: number): Promise<void> },
+  a: { lookId: string; sourceAssetId: string; name: string; images: ElementImages; signal?: AbortSignal },
+): Promise<{ identityId: string; status: IdentityStatus }> {
+  const { project } = deps;
+  const at = deps.now();
+  const existing = project.db.sqlite.prepare("SELECT id, status FROM identity WHERE look_id = ? AND kind = 'kling_element'").get(a.lookId) as { id: string; status: IdentityStatus } | undefined;
+  if (existing?.status === 'active') return { identityId: existing.id, status: 'active' };
+  const id = existing?.id ?? ulid(at);
+  const write = (status: IdentityStatus, patch: { external_id?: string; error?: KineError | null } = {}): void =>
+    project.tx((tx) => {
+      const now = deps.now();
+      if (status === 'pending' && existing === undefined) {
+        tx.sqlite
+          .prepare("INSERT INTO identity (id, look_id, provider, kind, external_id, external_group_id, status, source_asset_id, error_json, created_at, updated_at) VALUES (?, ?, 'kling', 'kling_element', NULL, NULL, 'pending', ?, NULL, ?, ?)")
+          .run(id, a.lookId, a.sourceAssetId, now, now);
+      } else {
+        tx.sqlite
+          .prepare('UPDATE identity SET status = ?, external_id = COALESCE(?, external_id), error_json = ?, updated_at = ? WHERE id = ?')
+          .run(status, patch.external_id ?? null, patch.error ? JSON.stringify(patch.error) : null, now, id);
+      }
+      project.events.emit([{ type: 'identity.updated', entityId: id, data: { status, updated_at: now, ...(patch.external_id !== undefined ? { external_id: patch.external_id } : {}), ...(patch.error !== undefined ? { error: patch.error } : {}) } }]);
+    });
+  write('pending');
+  try {
+    const r = await registerElement(deps.client, { name: a.name, images: a.images, ...(a.signal ? { signal: a.signal } : {}), ...(deps.sleep ? { sleep: deps.sleep } : {}), now: deps.now });
+    if (r.status === 'active') {
+      write('active', { external_id: r.elementId, error: null });
+      return { identityId: id, status: 'active' };
+    }
+    write('failed', { error: kineError('provider_error', oneLine(r.status === 'failed' ? r.reason : 'Kling element failed'), { scope: 'provider', provider: 'kling', at: deps.now() }).kine });
+  } catch (e) {
+    write('failed', { error: sanitize(e, deps.now()) });
+  }
+  return { identityId: id, status: 'failed' };
 }

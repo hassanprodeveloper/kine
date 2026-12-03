@@ -11,7 +11,8 @@ import { StreamHub } from '../events/stream-hub';
 import type { Paths, Timers } from '../host/ports';
 import { createProjectService, type OpenProject, type ProjectService } from '../project/service';
 import type { ControlPlaneAction, ControlPlaneClient } from '../providers/byteplus/control-plane';
-import { createIdentityRegistration, ASSET_GROUP_KV_KEY, CREATE_OUTCOME_UNKNOWN, SHEET_LINK_EXPIRED, type IdentityRegistration } from './registration';
+import { createIdentityRegistration, ASSET_GROUP_KV_KEY, CREATE_OUTCOME_UNKNOWN, SHEET_LINK_EXPIRED, registerKlingElement, type IdentityRegistration } from './registration';
+import type { KlingClient } from '../providers/kling/client';
 
 const migrations = resolve(__dirname, '../../../../migrations');
 let dir: string;
@@ -485,5 +486,24 @@ describe('resume on project open', () => {
     expect(queue.length).toBe(0);
     await advance(60_000);
     expect(count('GetAsset')).toBe(0);
+  });
+});
+
+describe('registerKlingElement (V14-T03)', () => {
+  it('writes a pending kling_element row, polls to succeed and stores the element id', async () => {
+    const lookId = seedLook({ assetId: 'SHEET-K' });
+    const polls = ['processing', 'succeed'];
+    const client = {
+      request: async (method: string) =>
+        method === 'POST'
+          ? { status: 200, headers: {}, json: { data: { task_id: 'T1' } } }
+          : { status: 200, headers: {}, json: { data: { task_status: polls.shift(), task_result: { elements: [{ element_id: 'EL-1' }] } } } },
+    } as unknown as KlingClient;
+    const r = await registerKlingElement(
+      { project, client, now: () => clock, sleep: async () => undefined },
+      { lookId, sourceAssetId: 'SHEET-K', name: 'Ana', images: { frontal: 'h', refer: ['f', 'b'] } },
+    );
+    expect(r.status).toBe('active');
+    expect(identityRows()).toMatchObject([{ look_id: lookId, provider: 'kling', kind: 'kling_element', external_id: 'EL-1', status: 'active' }]);
   });
 });
