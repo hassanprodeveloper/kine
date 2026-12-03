@@ -73,6 +73,7 @@ const settings = (completed: boolean): AppSnapshot['settings'] => ({
   'dev.flags': {},
   'ui.outlineCollapsed': false,
   'ui.openTabs': [],
+  lastExportDir: null,
   'ui.rightPanelCollapsed': false,
   'models.disabled': [],
   'skills.disabled': [],

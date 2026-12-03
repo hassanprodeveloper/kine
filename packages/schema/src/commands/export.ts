@@ -21,10 +21,14 @@ export const ExportCancelPayloadSchema = z.strictObject({ exportId: z.string().m
 export const ExportStartResultSchema = z.strictObject({ exportId: z.string() });
 export const ExportCancelResultSchema = z.strictObject({});
 
+export const ExportChooseDestinationPayloadSchema = z.strictObject({});
+export const ExportChooseDestinationResultSchema = z.strictObject({ path: z.string().min(1).nullable() });
+
 declare module "./map" {
   interface CommandMap {
     "export.takes": { payload: z.input<typeof ExportTakesPayloadSchema>; result: z.output<typeof ExportStartResultSchema> };
     "export.timeline": { payload: z.input<typeof ExportTimelinePayloadSchema>; result: z.output<typeof ExportStartResultSchema> };
+    "export.chooseDestination": { payload: z.input<typeof ExportChooseDestinationPayloadSchema>; result: z.output<typeof ExportChooseDestinationResultSchema> };
     "export.cancel": { payload: z.input<typeof ExportCancelPayloadSchema>; result: z.output<typeof ExportCancelResultSchema> };
   }
 }
@@ -32,5 +36,6 @@ declare module "./map" {
 defineCommandSchemas({
   "export.takes": { payload: ExportTakesPayloadSchema, result: ExportStartResultSchema },
   "export.timeline": { payload: ExportTimelinePayloadSchema, result: ExportStartResultSchema },
+  "export.chooseDestination": { payload: ExportChooseDestinationPayloadSchema, result: ExportChooseDestinationResultSchema },
   "export.cancel": { payload: ExportCancelPayloadSchema, result: ExportCancelResultSchema },
 });

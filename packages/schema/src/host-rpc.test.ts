@@ -25,6 +25,7 @@ describe("host rpc schemas", () => {
 
   it("lists the Q-1-29 methods", () => {
     expect(Object.keys(mainRpcMethods).sort()).toEqual([
+      "dialog.chooseExportFolder",
       "dialog.openDirectory",
       "dialog.openFile",
       "notify",

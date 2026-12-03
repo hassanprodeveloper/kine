@@ -48,6 +48,8 @@ export const AppSettingsSchemas = {
   "ui.rightPanelCollapsed": z.boolean().default(false),
   /** V14-T14: project ids open as title-bar tabs, in tab order (Q19). */
   "ui.openTabs": z.array(z.string()).default([]),
+  /** DL-101 (1): the folder the user last delivered an export to; null until the first pick. */
+  lastExportDir: z.string().nullable().default(null),
   "tracker.latencyEwma": LatencyEwmaSchema.default({}),
   /** ModelArk project the asset library lives in; same on create and get (05 §8 "Scope"). Default UNVERIFIED (Q-2-67). */
   "provider.byteplus.assetProjectName": z.string().min(1).default("default"),

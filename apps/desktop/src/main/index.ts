@@ -11,7 +11,7 @@ import enginePath from '../engine/index?modulePath';
 import icon from '../../resources/icon.png?asset';
 import { showNotification } from './notifier';
 import { brokerPort, EngineSupervisor, PORT_LOST_CHANNEL } from './engine-supervisor';
-import { HostRpcServer } from './host-rpc';
+import { createExportFolderChooser, HostRpcServer } from './host-rpc';
 import { handleMediaRequest, MEDIA_SCHEME } from './media-protocol';
 import { SecretVault } from './secret-vault';
 import { installTestHooks } from './test-hooks';
@@ -94,6 +94,15 @@ const hostRpc = new HostRpcServer(
       const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
       return r.canceled ? null : (r.filePaths[0] ?? null);
     },
+    // DL-101 (2): the export folder picker; the engine only ever receives a path this dialog returned.
+    chooseExportFolder: createExportFolderChooser({
+      dialog: {
+        showOpenDialog: (win, o) => (win ? dialog.showOpenDialog(win as BrowserWindow, o as never) : dialog.showOpenDialog(o as never)),
+      },
+      app,
+      filmsRoot: resolveProjectsRoot({ env: process.env, platform: process.platform, userData: app.getPath('userData') }),
+      getWindow: () => BrowserWindow.getFocusedWindow(),
+    }),
     // Q-2-65: `{canceled, filePaths}`; a cancel or an empty list is "no file". Extensions carry no dots.
     openFile: async (filters) => {
       const win = BrowserWindow.getFocusedWindow();

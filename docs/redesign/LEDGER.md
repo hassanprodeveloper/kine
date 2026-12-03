@@ -287,8 +287,8 @@ From `python3 -I scripts/token-report.py --since <slice start>`; baseline in `do
 | S21-T06 | done | kine-builder | kine-reviewer | d06057c | 1 |
 | S21-T07 | done | kine-builder | kine-reviewer | 8d7db39 | 1 |
 | S21-T08 | done | kine-builder | kine-reviewer | 851f148 | 2 |
-| S22-T01 | blocked | | | | |
-| S22-T02 | blocked | | | | |
+| S22-T01 | done (absorbed V16-T04) | | | | |
+| S22-T02 | done (absorbed V16-T04) | | | | |
 | S22-T03 | blocked | | | | |
 | S22-T04 | blocked | | | | |
 | S22-T05 | blocked | | | | |

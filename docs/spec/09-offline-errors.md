@@ -93,6 +93,8 @@ No error popups for network loss. Home screen shows each project's `paused_reaso
 | `result_expired` | lost | no | 0 | — | `lost` | "Result link expired" | Regenerate |
 | `download_failed` | transient | yes | 5 | — | `downloading` | "Download failed — retrying" | Retry |
 | `disk_full` | resource | resumes | ∞ | app (downloads+submits) | `paused` (`disk_full`) | "Disk full" | free space / cleanup |
+| `export_destination_missing` | resource | no | 0 | — | export delivery fails (rendered files stay in `tmp/`) | "Export folder not found" | choose another folder |
+| `export_destination_unwritable` | resource | no | 0 | — | export delivery fails (rendered files stay in `tmp/`) | "Can't write to the export folder" | choose another folder |
 | `llm_not_installed` | llm | no | 0 | LLM | node `paused` (08 §1 rule: nodes using an unavailable backend pause; Q-1-98) | "Claude Code not found" | install → Recheck |
 | `llm_signed_out` | llm | no | 0 | LLM | node `paused` | "Claude Code signed out" | sign in → Recheck |
 | `llm_limit` | llm | at reset time | — | LLM | node `paused` | "Claude usage limit · resets <time>" | wait / Resume |

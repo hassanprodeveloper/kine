@@ -53,6 +53,11 @@ export const mainRpcMethods = {
     params: z.strictObject({}),
     result: z.strictObject({ path: z.string().min(1).nullable() }),
   },
+  // DL-101 (2): the export destination picker. `defaultPath` is the remembered folder; null lets main pick the OS videos folder.
+  "dialog.chooseExportFolder": {
+    params: z.strictObject({ defaultPath: z.string().min(1).nullable() }),
+    result: z.strictObject({ path: z.string().min(1).nullable() }),
+  },
   // Q-2-52 / Q-2-65: the engine names the file types; the picked path is the only thing that comes back.
   "dialog.openFile": {
     params: z.strictObject({

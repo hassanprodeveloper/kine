@@ -33,6 +33,8 @@ export interface HostRpcDeps {
     openExternal(url: string): Promise<void>;
   };
   openDirectory(): Promise<string | null>;
+  /** DL-101 (2): export folder picker starting at `defaultPath` (null = the OS videos folder); null when cancelled. */
+  chooseExportFolder(defaultPath: string | null): Promise<string | null>;
   /** Native file picker (Q-2-65); null when the user cancels. */
   openFile(filters: { name: string; extensions: string[] }[]): Promise<string | null>;
   /** V14-T08: show an OS notification (background-only is decided inside). */
@@ -74,6 +76,34 @@ function requireAbsolute(p: string): void {
   if (p.split(/[\\/]+/).includes('..')) throw new RpcFailure('invalid_request', 'path must not contain ..');
 }
 
+/** DL-101 (1): the dialog's start folder: the remembered one, else `app.getPath('videos')`, else the films root when that throws. */
+export function exportDialogDefault(remembered: string | null, app: { getPath(name: 'videos'): string }, filmsRoot: string): string {
+  if (remembered !== null && path.isAbsolute(remembered)) return remembered;
+  try {
+    return app.getPath('videos');
+  } catch {
+    return filmsRoot;
+  }
+}
+
+/** DL-101 (2): builds the dep behind `dialog.chooseExportFolder` with injected Electron parts; cancel or no pick is null. */
+export function createExportFolderChooser(opts: {
+  dialog: { showOpenDialog(win: unknown, o: Record<string, unknown>): Promise<{ canceled: boolean; filePaths: string[] }> };
+  app: { getPath(name: 'videos'): string };
+  filmsRoot: string;
+  getWindow(): unknown;
+}): (defaultPath: string | null) => Promise<string | null> {
+  return async (defaultPath) => {
+    const o = {
+      defaultPath: exportDialogDefault(defaultPath, opts.app, opts.filmsRoot),
+      properties: ['openDirectory', 'createDirectory'],
+    };
+    const r = await opts.dialog.showOpenDialog(opts.getWindow(), o);
+    const picked = r.canceled ? null : (r.filePaths[0] ?? null);
+    return picked !== null && path.isAbsolute(picked) ? picked : null;
+  };
+}
+
 export function createMainHandlers(deps: HostRpcDeps): MainHandlers {
   return {
     'secrets.encrypt': ({ plaintext }) => deps.vault.encrypt(plaintext),
@@ -106,6 +136,7 @@ export function createMainHandlers(deps: HostRpcDeps): MainHandlers {
       return null;
     },
     'dialog.openDirectory': async () => ({ path: await deps.openDirectory() }),
+    'dialog.chooseExportFolder': async ({ defaultPath }) => ({ path: await deps.chooseExportFolder(defaultPath) }),
     'dialog.openFile': async ({ filters }) => ({ path: await deps.openFile(filters) }),
   };
 }
