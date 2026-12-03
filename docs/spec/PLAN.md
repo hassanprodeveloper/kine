@@ -474,6 +474,8 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 
 ## Open items
 
+- Diagnostics file sink: pino transport writing `<userData>/logs/` rotated 10 × 10 MB (12 §5); the diagnostics service writes to an injected sink until then (Q-V15-6).
+
 | # | Item |
 |---|---|
 | PL-1 | Task estimates are not given; spikes are timeboxed only. **After S1 (2026-11-27):** S1 ran docs-only (DL-26, no key). S1.6 proposes lock-time asset-library registration, with trusted-output (05 §8 option c, UNVERIFIED) as fallback or default if the probe passes. Re-plan slice 2 tasks 2.10–2.12 **after the PL-4 probes** (`spikes/byteplus/assets.ts trusted-output`, `assets.ts register`), not before. Evidence: `docs/spikes/S1.md` § G-4 analysis. |
@@ -510,7 +512,7 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-20 | PRE-RELEASE-S1 add: record what the BytePlus `content.video_url` returns after expiry (HTTP status / redirect), to replace the Q-1-94 refresh-on-403/404/410 heuristic with the documented signal. |
 | PL-21 | From 1.18: the home e2e trashes into the real OS Trash via `shell.trashItem` (leaves a folder in the developer's Trash; headless Linux needs a trash backend). Revisit if Linux CI e2e is added. |
 | PL-22 | LLM runner concurrency is fixed at 2 (DL-27); add an app setting (and Settings UI) if users need to change it. |
-| PL-23 | Engine diagnostics: modules (tracker, downloader, journal) keep local scrubbed error counters; add an `EngineContext.diagnose` / logger port with 12 §5 redaction (Q-1-82) and route them there. |
+| PL-23 | ~~Engine diagnostics: modules (tracker, downloader, journal) keep local scrubbed error counters; add an `EngineContext.diagnose` / logger port with 12 §5 redaction (Q-1-82) and route them there.~~ Closed by V15-T08: `diagnostics` service + `redact`; tracker and recover route counters through it. |
 | PL-24 | Release CI rebuilds FFmpeg from source per mac job (slow); add a cache step once the cache action version is researched (kine-researcher). |
 | PL-25 | Release builds accept Chromium's `--remote-debugging-port` switch (fuses don't cover it; 12 §4 silent). Consider a main-process check rejecting `remote-debugging-*` switches in packaged builds (spec change). |
 | PL-26 | `scene.approved_at` (02) has no spec text saying what sets it; `scenes.approve` approves the node only (04 §7). Decide whether per-scene approval exists (spec change) — found in 1.23 review. **Closed:** per-scene approval exists (W17–W19, DL-53), built by `docs/redesign/PLAN.final.md` S2-T09. |

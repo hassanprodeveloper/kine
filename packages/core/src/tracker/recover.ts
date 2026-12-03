@@ -8,6 +8,8 @@ import { KineErrorSchema, type KineError } from '@kine/schema';
 import * as z from 'zod';
 import { ulid } from 'ulid';
 import { transitionAttempt, type AttemptEvent, type AttemptState } from '../domain/attempt';
+import type { Diagnostics } from '../diagnostics/diagnostics.module';
+import { scrubError } from '../diagnostics/redact';
 import { kineError } from '../errors';
 import type { OpenProject } from '../project/service';
 import type { ModelAdapter } from '../providers/types';
@@ -57,7 +59,6 @@ export interface RecoverContext {
 }
 
 /** Strips URLs: diagnostics never carry result or API URLs (07 §9 "URLs kept in memory only"). */
-const scrub = (e: unknown): string => (e instanceof Error ? e.message : String(e)).replace(/https?:\/\/\S+/gi, '<url>').slice(0, 300);
 
 export interface RecoverStats {
   /** Reports seen (scrubbed, no URLs): count and the last `where: message`. */
@@ -66,12 +67,13 @@ export interface RecoverStats {
 }
 
 /** A counter + last scrubbed message, mirroring the tracker's `stats().errors/lastError` (PL-23). */
-export function createRecoverDiagnostics(forward?: (where: string, e: unknown) => void): { onError(where: string, e: unknown): void; stats(): RecoverStats } {
+export function createRecoverDiagnostics(forward?: (where: string, e: unknown) => void, diagnostics?: Pick<Diagnostics, 'count'>): { onError(where: string, e: unknown): void; stats(): RecoverStats } {
   const diag: RecoverStats = { errors: 0, lastError: undefined };
   return {
     onError(where, e) {
       diag.errors++;
-      diag.lastError = `${where}: ${scrub(e)}`;
+      diagnostics?.count('recover', 'error');
+      diag.lastError = `${where}: ${scrubError(e)}`;
       try {
         forward?.(where, e);
       } catch {

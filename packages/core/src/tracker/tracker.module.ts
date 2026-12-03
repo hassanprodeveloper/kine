@@ -10,6 +10,8 @@ import { transitionAttempt, type AttemptState } from '../domain/attempt';
 import { kineError } from '../errors';
 import { createDraftBatcher, draftsReady, forwardNotifications, type DraftBatcher } from '../events/notify';
 import type { Notifier, Timers } from '../host/ports';
+import type { Diagnostics } from '../diagnostics/diagnostics.module';
+import { scrubError } from '../diagnostics/redact';
 import { defineModule } from '../modules';
 import type { OpenProject, ProjectService } from '../project/service';
 import { createProviderPauses, pausingCode, type ProviderPauses } from '../providers/pause';
@@ -66,6 +68,8 @@ export interface TrackerDeps {
   downloadDispatcher?: Dispatcher;
   /** Diagnostics hook (the engine's `diagnose` pattern); receives the raw error, the tracker also keeps a scrubbed copy. */
   onError?(where: string, e: unknown): void;
+  /** Engine diagnostics port (V15-T08): error counter per module; absent in unit rigs. */
+  diagnostics?: Pick<Diagnostics, 'count'>;
 }
 
 export interface TrackerStats {
@@ -180,8 +184,6 @@ function requestFacts(json: string): RequestFacts | undefined {
   return { resolution: r.data.settings.resolution ?? '', durationSec: r.data.durationSec ?? 0, relPath: r.data.relPath, role: role as AssetRole };
 }
 
-/** Strips URLs: diagnostics never carry result or API URLs (07 §9 "URLs kept in memory only"). */
-const scrub = (e: unknown): string => (e instanceof Error ? e.message : String(e)).replace(/https?:\/\/\S+/gi, '<url>').slice(0, 300);
 
 export function createTracker(deps: TrackerDeps): Tracker {
   const limits = deps.limits ?? manifestLimits;
@@ -193,7 +195,8 @@ export function createTracker(deps: TrackerDeps): Tracker {
   const diag: { errors: number; last: string | undefined } = { errors: 0, last: undefined };
   const report = (where: string, e: unknown) => {
     diag.errors++;
-    diag.last = `${where}: ${scrub(e)}`;
+    diag.last = `${where}: ${scrubError(e)}`;
+    deps.diagnostics?.count('tracker', 'error');
     try {
       deps.onError?.(where, e);
     } catch {
@@ -813,7 +816,7 @@ export function createTracker(deps: TrackerDeps): Tracker {
 
 export const trackerModule = defineModule({
   id: 'tracker',
-  dependsOn: ['project', 'app-db', 'catalog', 'byteplus', 'downloader'],
+  dependsOn: ['project', 'app-db', 'catalog', 'byteplus', 'downloader', 'diagnostics'],
   init(ctx) {
     const adapters = ctx.get('byteplusAdapters');
     const createPauses = () =>
@@ -832,6 +835,7 @@ export const trackerModule = defineModule({
       adapterFor: (id) => adapters.for(id),
       settings: ctx.get('settings'),
       downloader: ctx.get('downloader'),
+      ...(ctx.has('diagnostics') ? { diagnostics: ctx.get('diagnostics') } : {}),
       // Resolved at call time: the vault and app-stream modules are not tracker dependencies, and unit rigs omit them.
       pauses: {
         isPaused: (p) => ctx.has('credentials') && createPauses().isPaused(p),

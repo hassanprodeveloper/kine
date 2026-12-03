@@ -89,6 +89,7 @@ CI asserts fuses with `npx @electron/fuses read --app <path>`.
 | Redaction paths | `*.authorization`, `*.Authorization`, `*.apiKey`, `*.api_key`, `*.key`, `*.secret`, `*.token`, `*.accessKey`, `*.secretKey`, `headers.*`, `*.b64_json`, `*.image_url.url` |
 | Value scrubber | every decrypted secret registered in a scrubber set; any log string containing it is replaced with `***<last4>` |
 | Payloads | data URIs and base64 truncated to 64 chars; prompts logged at `debug` only, never with images; provider raw responses logged only with redaction and size cap 8 KB |
+| Implementation | `packages/core/src/diagnostics/redact.ts` `redact` (plus `capSerialized`, `scrubError`) and the `diagnostics` service (`log`, `count`, `counters`, `registerSecret`) in `diagnostics.module.ts`; the sink is injected (stderr at `warn` in the engine, no-op in tests); the file sink is a PLAN Open item |
 | Crash reports | `crashReporter.start({ uploadToServer: false })` — minidumps local only; "Open crash folder" in Settings; nothing reaches us |
 | Telemetry | none |
 
