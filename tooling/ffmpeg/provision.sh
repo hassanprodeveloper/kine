@@ -17,11 +17,11 @@ case "$PLATFORM" in
   *) echo "usage: $0 <darwin-arm64|darwin-x64|win32-x64>" >&2; exit 2 ;;
 esac
 
-# Q-1-69 (docs/research/2026-11-28/Q-1-69.md): BtbN dated autobuild, kept 14 days (re-pin to the month-end build before 1.35, PL-19).
-BTBN_TAG=autobuild-2026-11-27-12-42
-BTBN_ASSET=ffmpeg-n9.0.2-982-g836df4e858-win64-lgpl-shared-9.0.zip
+# Q-1-69 (docs/research/2026-11-28/Q-1-69.md), PL-19 (docs/research/2026-12-03/PL-19.md): BtbN month-end build, kept two years.
+BTBN_TAG=autobuild-2026-11-30-12-45
+BTBN_ASSET=ffmpeg-n9.1-7-gb19b76de55-win64-lgpl-shared-9.1.zip
 BTBN_URL="https://github.com/BtbN/FFmpeg-Builds/releases/download/${BTBN_TAG}/${BTBN_ASSET}"
-BTBN_SHA256=ab4b0718084667b20f8f83b6c32e3f5d5c1b14274fffdb3b24da0eb62a7b1460
+BTBN_SHA256=6a8af335105d39a89a4314b03d913e5e2d37a54301ba3c88e9d4a02b04fdced7
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$HERE/../.." && pwd)"
