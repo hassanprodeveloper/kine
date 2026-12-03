@@ -516,7 +516,7 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | PL-24 | Release CI rebuilds FFmpeg from source per mac job (slow); add a cache step once the cache action version is researched (kine-researcher). |
 | PL-25 | Release builds accept Chromium's `--remote-debugging-port` switch (fuses don't cover it; 12 §4 silent). Consider a main-process check rejecting `remote-debugging-*` switches in packaged builds (spec change). |
 | PL-26 | `scene.approved_at` (02) has no spec text saying what sets it; `scenes.approve` approves the node only (04 §7). Decide whether per-scene approval exists (spec change) — found in 1.23 review. **Closed:** per-scene approval exists (W17–W19, DL-53), built by `docs/redesign/PLAN.final.md` S2-T09. |
-| PL-27 | Scene folder numbers: `scene.create` uses max(living)+1, so deleting the highest scene reuses its number while its folder may still exist on disk (10 §3). Track a high-water mark — found in 1.23 review. |
+| PL-27 | **Closed (V15-T10).** Scene folder numbers: `scene.create` uses max(living)+1, so deleting the highest scene reuses its number while its folder may still exist on disk (10 §3). Track a high-water mark — found in 1.23 review. |
 | PL-28 | **Closed (V15-T11):** core tests are platform-aware and CI job `core-windows` runs `pnpm --filter @kine/core test` on Windows. The first Windows run is pending GATE-CI. |
 | PL-29 | Slice-1 offline e2e asserts only "no failure while the fake server is down, completion after restore"; the offline banner assertion is deferred to 3.22 (connectivity monitor 3.10) — 1.36 brief B ruling. |
 | PL-30 | The Windows ffmpeg bundle ships `ffplay.exe`, which Kine never runs; drop it from `provision.sh` (size + LGPL notice surface) — slice-1 verification. |

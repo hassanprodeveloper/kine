@@ -1,5 +1,5 @@
 // scene.create|update|delete|reorder (Task 1.23): fractional keys, fixed folders, 04 §7 lock rules.
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { ulid } from 'ulid';
@@ -157,6 +157,30 @@ describe('scene commands', () => {
     const locked = (await r.ok<{ id: string }>('scene.create', {})).id;
     const v = (id: string) => rows(r, 'SELECT script_version_id AS v FROM scene WHERE id = ?', id)[0]!['v'];
     expect([v(none), v(approved), v(locked)]).toEqual([null, 'sv1', 'sv2']);
+  });
+
+  it('create never reuses a scene folder number (high-water mark, PL-27)', async () => {
+    const folder = (id: string) => rows(r0, 'SELECT folder_name AS f FROM scene WHERE id = ?', id)[0]!['f'] as string;
+    const r0 = await boot();
+    const a = (await r0.ok<{ id: string }>('scene.create', {})).id;
+    const b = (await r0.ok<{ id: string }>('scene.create', {})).id;
+    expect([folder(a), folder(b)].map((f) => f.slice(0, 4))).toEqual(['S001', 'S002']);
+    await r0.ok('scene.delete', { id: b });
+    const c = (await r0.ok<{ id: string }>('scene.create', {})).id;
+    expect(folder(c).slice(0, 4)).toBe('S003');
+    expect(rows(r0, "SELECT value_json AS v FROM kv WHERE key = 'scene.folderHighWater'")[0]!['v']).toBe('3');
+  });
+
+  it('create with living rows S01, S04 and no key gives S05; a disk folder S07_x with no row gives S08', async () => {
+    const r1 = await boot();
+    const sql = r1.open.db.sqlite;
+    seed(r1, 1);
+    sql.prepare('INSERT INTO scene (id, order_key, folder_name) VALUES (?,?,?)').run(ulid(), 'zz', 'S004_b');
+    const n = (await r1.ok<{ id: string }>('scene.create', {})).id;
+    expect((rows(r1, 'SELECT folder_name AS f FROM scene WHERE id = ?', n)[0]!['f'] as string).slice(0, 4)).toBe('S005');
+    mkdirSync(join(r1.open.root, 'scenes', 'S007_x'), { recursive: true });
+    const m = (await r1.ok<{ id: string }>('scene.create', {})).id;
+    expect((rows(r1, 'SELECT folder_name AS f FROM scene WHERE id = ?', m)[0]!['f'] as string).slice(0, 4)).toBe('S008');
   });
 
   it('create inserts at the end, the front and after a scene with one new row each', async () => {

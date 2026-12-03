@@ -67,7 +67,7 @@
 | Proxy / poster | `proxies/{assetId}.mp4` / `.jpg` | |
 | Export clip | `S{scene}_SH{shot}_T{take}.{mp4\|mov}` (current order numbers, zero-padded 3/2/2) | `S012_SH03_T02.mov` |
 
-`model-short` = manifest `shortName` (e.g. `seedance-2-5`, `kling-3-0-omni`). Numbers in folder names are fixed at creation; export numbers use current order.
+`model-short` = manifest `shortName` (e.g. `seedance-2-5`, `kling-3-0-omni`). Numbers in folder names are fixed at creation; export numbers use current order. Scene folder numbers are never reused (`kv` `scene.folderHighWater`, also checked against `scenes/` on disk).
 
 ## 4. Atomic writes & downloads
 
