@@ -186,6 +186,13 @@ close() { # S<n>
   say "$s: docs sync"
   claude_call "$s" docs-sync "$wt" "$dir/docs.json" --agent kine-builder --max-turns 80 "${TOOLS_BUILD[@]}" \
     "Docs sync for slice $s per docs/kine-system-design-handoff/agents/docs-sync.md (write its report to $PD/DOC-SYNC.md). Slice notes: $PD/tasks/$s.md. One commit. Reply in at most 80 words."
+  say "$s: drift sweep"
+  mkdir -p "$wt/$PD/verification"
+  claude_call "$s" drift-sweep "$wt" "$dir/drift.json" --agent kine-builder --max-turns 80 "${TOOLS_BUILD[@]}" \
+    "Drift sweep for slice $s, so the Opus verifier sees clean docs. For every card $PD/tasks/$s-T*.md collect the spec files and DL rows it names. In docs/spec/*.md find every sentence describing this slice's work and check each against the code it describes (packages/core/src, packages/schema/src, apps/desktop/src). Fix names, payloads, error forms and citations so the spec states what the code does. Convert any path:line citation in those sentences to path + symbol name (function, schema, constant). Where the spec promises behaviour the code lacks, mark it '(not built)' and add a line to docs/spec/PLAN.md Open items. Never edit a DL row in docs/spec/README.md; never edit code or tests. Run bash scripts/guard.sh. Write a short report listing each change to $PD/verification/$s-drift.md. If you changed anything, commit it as one commit 'docs(spec): $s drift sweep' (stage only docs files and the report); if nothing changed, make no commit. Reply in at most 80 words."
+  if [ -n "$(git -C "$wt" status --porcelain)" ]; then   # the agent may leave edits uncommitted; keep the tree clean for the verifier
+    git -C "$wt" add -A docs && git -C "$wt" commit -q -m "docs(spec): $s drift sweep" || die "$s: drift sweep commit"
+  fi
   say "$s: slice verification (Opus)"
   claude_call "$s" verify "$wt" "$dir/verify.json" --agent kine-verifier --max-turns 120 "${TOOLS_READ[@]}" \
     "Verify slice $s per $PD/RUNBOOK.md (slice close). Conventions: $PD/CONVENTIONS.md. Cards: $PD/tasks/$s-*.md. Write $PD/verification/$s.md ending with RESULT: PASS or RESULT: FAIL and a fix list; list the live screenshots (out/gate/$s/*.live.png) with their percents for the owner. Reply in at most 80 words."

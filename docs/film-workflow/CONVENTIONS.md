@@ -59,10 +59,12 @@ New behavior IDs in this plan use the namespace `DM` (demo), `ST` (stages), `SL`
 - Cards marked parallel have disjoint files. Schema and migration tasks never run in parallel. Tasks that edit `docs/spec/README.md` (the DL table) never run in parallel.
 - One commit per task: `<type>(<scope>): <task-id> <title>`, body listing the IDs satisfied. Never `git commit -am`, never rewrite history, never skip hooks, no AI attribution. Run `git config core.hooksPath .githooks` once.
 - Docs the card lists are updated in the same commit.
+- Builders write only inside their row worktree (`.worktrees/<ID>`); never into the main checkout by absolute path.
 - Push only when the owner asks.
 
 ## Grounding
 
 - Provider, model and platform facts come from `docs/spec/05`, `06` (with their source URLs) or a `kine-researcher` file fetched **before** dispatch. Anything unconfirmed stays UNVERIFIED with a contract test. Fake manifests state `demo: true` and copy capability shapes from a real manifest; they never carry a real model id.
 - **Reference repos are idea sources, never text sources.** Toonflow-app: `package.json` says MIT, `LICENSE` unread. Lemo-Opuscar: Markdown docs are CC BY-NC 4.0 (non-commercial), so none of its wording is copied. Built-in skills, lint word lists and prompts are written fresh.
+- Spec text cites code as `path` + symbol name (function, schema, constant), never `path:line`; line numbers go stale as later rows land (DECISIONS 2026-12-03).
 - Claims about model behaviour taken from the reference app are **hypotheses**. They ship behind a switch, default as the card says, and V10 measures them.
