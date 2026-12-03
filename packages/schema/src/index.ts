@@ -31,3 +31,4 @@ export * from "./stage";
 export * from "./quote";
 export * from "./preferences";
 export * from "./director-profile";
+export * from "./shotspec";

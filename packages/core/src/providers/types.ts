@@ -1,5 +1,5 @@
 // Adapter contract types (05 §3). Contract for task 1.26; shapes not spelled out in 05 stay minimal.
-import type { KineError, ModelManifest } from '@kine/schema';
+import type { KineError, ModelManifest, ShotSpec } from '@kine/schema';
 
 export type Mode = 'async' | 'sync';
 
@@ -51,7 +51,7 @@ export type ProviderStatus = {
 };
 
 // Shapes owned by later tasks (ShotSpec 05 §5, formatter 05 §6, payload per provider adapter).
-export type ShotSpec = Record<string, unknown>;
+export type { ShotSpec };
 export type FormatContext = Record<string, unknown>;
 export interface FormattedPrompt {
   prompt: string;

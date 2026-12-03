@@ -1,7 +1,7 @@
 // shot.create (03 §3, 04 §2): one transaction writes the shot and its `shot_video` card on the scene's Shots node (cards
 // before jobs; W22: no `shot` node and no `scene:<id>` canvas). Thin path (Q-1-19): the manual prompt is
 // `shot.prompt_override`; `spec_json` holds a minimal valid ShotSpec.
-import { ShotCreatePayloadSchema, ShotCreateResultSchema, type ModelManifest } from '@kine/schema';
+import { ShotCreatePayloadSchema, ShotCreateResultSchema, type ModelManifest, type ShotSpec } from '@kine/schema';
 import { ulid } from 'ulid';
 import { orderKeyBetween } from '../../domain/order-key';
 import { resolveVideoModelFor } from '../../domain/video-model';
@@ -12,7 +12,7 @@ import { defineCommand, type HandlerCtx } from '../define';
 import { openUnlockedProject } from '../script/paste';
 
 /** All 05 §5 fields; the nullable ones stay null until a later slice (3.01) fills them. */
-export function minimalShotSpec(prompt: string, durationSec: number): Record<string, unknown> {
+export function minimalShotSpec(prompt: string, durationSec: number): ShotSpec {
   return {
     subjectAction: prompt,
     shotSize: null,

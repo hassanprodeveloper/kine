@@ -35,6 +35,10 @@ export const ShotSetLookResultSchema = z.strictObject({ shotId: UlidSchema, subj
 export const ShotPreflightPayloadSchema = z.strictObject({ shotId: UlidSchema });
 export const ShotPreflightResultSchema = z.strictObject({ issues: z.array(PreflightIssueSchema) });
 
+/** `shot.writePrompts` (03 §3, 08 §7): Claude fills the structured spec of every shot of one scene. */
+export const ShotWritePromptsPayloadSchema = z.strictObject({ sceneId: UlidSchema });
+export const ShotWritePromptsResultSchema = z.strictObject({ shotIds: z.array(UlidSchema) });
+
 declare module "./map" {
   interface CommandMap {
     "shot.create": { payload: z.input<typeof ShotCreatePayloadSchema>; result: z.output<typeof ShotCreateResultSchema> };
@@ -42,6 +46,7 @@ declare module "./map" {
     "shot.updateMany": { payload: z.input<typeof ShotUpdateManyPayloadSchema>; result: z.output<typeof ShotUpdateManyResultSchema> };
     "shot.setLook": { payload: z.input<typeof ShotSetLookPayloadSchema>; result: z.output<typeof ShotSetLookResultSchema> };
     "shot.preflight": { payload: z.input<typeof ShotPreflightPayloadSchema>; result: z.output<typeof ShotPreflightResultSchema> };
+    "shot.writePrompts": { payload: z.input<typeof ShotWritePromptsPayloadSchema>; result: z.output<typeof ShotWritePromptsResultSchema> };
   }
 }
 
@@ -51,4 +56,5 @@ defineCommandSchemas({
   "shot.updateMany": { payload: ShotUpdateManyPayloadSchema, result: ShotUpdateManyResultSchema },
   "shot.setLook": { payload: ShotSetLookPayloadSchema, result: ShotSetLookResultSchema },
   "shot.preflight": { payload: ShotPreflightPayloadSchema, result: ShotPreflightResultSchema },
+  "shot.writePrompts": { payload: ShotWritePromptsPayloadSchema, result: ShotWritePromptsResultSchema },
 });
