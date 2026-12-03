@@ -96,6 +96,7 @@ A profile is data, never enforced. One file per type: `packages/core/src/directo
 | voice_ref_asset_id | TEXT NULL | characters only (slice 5) |
 | derived_from_look_id | TEXT NULL | "changing a locked look creates a new look" |
 | panel_crops_json | TEXT NULL | front/back/headshot crop boxes on the sheet (for Kling elements, Gemini refs) |
+| references_json | TEXT NULL | JSON array of `import` asset ids attached to the look as reference images (V14-T18); `sheet.generate` sends them after any revise references, refused before submit over the model's reference limit |
 
 A look has no `source` column: whether the variant was generated or uploaded is derived from `asset.origin` of its locked sheet asset (W12 Upload / Generate with AI).
 

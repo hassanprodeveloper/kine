@@ -149,11 +149,48 @@ describe('media.import', () => {
     expect(rows(r, 'SELECT role FROM asset WHERE id = ?', out.assetId)[0]).toEqual({ role: 'import' });
   });
 
+  it('adds an image to a look: import asset stored, id in references_json, carried by sheet.generate', async () => {
+    const r = await boot();
+    r.probe.fn = () => Promise.resolve({ width: 64, height: 64 });
+    const c = await r.ok<{ lookId: string }>('subject.create', { kind: 'prop', name: 'Key' });
+    const a = await r.ok<{ assetId: string }>('media.import', { kind: 'image', role: 'reference', target: { lookId: c.lookId }, path: source('one.png', Buffer.from('one')) });
+    const b = await r.ok<{ assetId: string }>('media.import', { kind: 'image', role: 'reference', target: { lookId: c.lookId }, path: source('two.png', Buffer.from('two')) });
+    expect(rows(r, 'SELECT role, origin, state FROM asset WHERE id = ?', a.assetId)[0]).toEqual({ role: 'import', origin: 'imported', state: 'ready' });
+    expect(JSON.parse(rows(r, 'SELECT references_json AS j FROM look WHERE id = ?', c.lookId)[0]!.j as string)).toEqual([a.assetId, b.assetId]);
+    const { takeIds } = await r.ok<{ takeIds: string[] }>('sheet.generate', { lookId: c.lookId, modelId: 'seedream-5.5' });
+    const req = JSON.parse(rows(r, 'SELECT request_json FROM take WHERE id = ?', takeIds[0])[0]!.request_json as string) as { references: { assetId: string }[] };
+    expect(req.references.map((x) => x.assetId)).toEqual([a.assetId, b.assetId]);
+  });
+
+  it('refuses a look reference that is a video or for an unknown look, writing nothing', async () => {
+    const r = await boot();
+    r.probe.fn = () => Promise.resolve({ width: 64, height: 64 });
+    const before = rows(r, 'SELECT COUNT(*) AS n FROM asset')[0];
+    const res = await r.call('media.import', { kind: 'image', role: 'reference', target: { lookId: ulid() }, path: source('x.png', Buffer.from('x')) });
+    expect(res.ok ? 'ok' : res.error.code).toBe('invalid_request');
+    const c = await r.ok<{ lookId: string }>('subject.create', { kind: 'prop', name: 'Key' });
+    const tk = await r.call('media.import', { kind: 'image', role: 'take', target: { lookId: c.lookId }, path: source('y.png', Buffer.from('y')) });
+    expect(tk.ok ? 'ok' : tk.error.code).toBe('invalid_request');
+    expect(rows(r, 'SELECT COUNT(*) AS n FROM asset')[0]).toEqual(before);
+  });
+
+  it('sheet.generate refuses look references over the model limit before any take is made', async () => {
+    const r = await boot();
+    r.probe.fn = () => Promise.resolve({ width: 64, height: 64 });
+    const c = await r.ok<{ lookId: string }>('subject.create', { kind: 'prop', name: 'Key' });
+    for (let i = 0; i < 11; i++) await r.ok('media.import', { kind: 'image', role: 'reference', target: { lookId: c.lookId }, path: source(`r${i}.png`, Buffer.from(`r${i}`)) });
+    const res = await r.call('sheet.generate', { lookId: c.lookId, modelId: 'seedream-5.5' });
+    expect(res.ok).toBe(false);
+    expect(!res.ok && res.error).toMatchObject({ code: 'invalid_request', message: 'Seedream 5.5 accepts at most 10 reference images.' });
+    expect(rows(r, 'SELECT COUNT(*) AS n FROM take')[0]).toEqual({ n: 0 });
+  });
+
   it('rejects a look target and a mismatched role/target', async () => {
     const r = await boot();
     const path = source('a.mov', Buffer.from('x'));
     for (const p of [
       { kind: 'image', role: 'reference', target: { lookId: 'L' }, path },
+      { kind: 'image', role: 'reference', target: { cardId: r.cardId }, path },
       { kind: 'video', role: 'take', target: { shotId: r.shotId }, path },
     ]) {
       const res = await r.call('media.import', p);

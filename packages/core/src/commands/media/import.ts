@@ -1,6 +1,6 @@
 // `media.import {kind, role, target, path?}` (03 §3, 10 §6, V14-T06): copy a picked MOV/MP4/image untouched into the film
 // (`.part` -> hash -> fsync -> rename), probe it (an undecodable file leaves no row and no file) and attach it as a ready
-// imported take of a video card (no attempt, no job, `model_id` NULL) or as a reference of a shot (`ShotSpec.references`).
+// imported take of a video card (no attempt, no job, `model_id` NULL) or as a reference of a shot (`ShotSpec.references`) or of a look (`look.references_json`, V14-T18).
 // Proxy and poster come from the media module reacting to the committed `asset.updated` of a ready video take.
 import { createHash, randomBytes } from 'node:crypto';
 import { closeSync, constants, fstatSync, fsyncSync, mkdirSync, openSync, readSync, renameSync, rmSync, writeSync } from 'node:fs';
@@ -27,8 +27,9 @@ export const command = defineCommand({
   async handle(ctx, { kind, role, target, path }) {
     const open = openUnlockedProject(ctx);
     const bad = (message: string) => kineError('invalid_request', message, { at: ctx.now });
-    if ('lookId' in target) throw bad('look references are not supported yet');
-    if (role === 'take' ? !('cardId' in target) : !('shotId' in target)) throw bad(`a ${role} needs a ${role === 'take' ? 'cardId' : 'shotId'} target`);
+    if ('lookId' in target) {
+      if (role !== 'reference' || kind !== 'image') throw bad('a look reference must be an image');
+    } else if (role === 'take' ? !('cardId' in target) : !('shotId' in target)) throw bad(`a ${role} needs a ${role === 'take' ? 'cardId' : 'shotId'} target`);
     if (role === 'take' && kind !== 'video') throw bad('only a video can be imported as a take');
 
     const picked = path ?? (await ctx.engine.get('hostRpc').call('dialog.openFile', { filters: IMPORT_FILTERS })).path;
@@ -95,6 +96,8 @@ export const command = defineCommand({
             card = row;
             number = (tx.sqlite.prepare('SELECT COALESCE(MAX(number), 0) AS m FROM take WHERE card_id = ?').get(row.id) as { m: number }).m + 1;
             relPath = `scenes/${row.scene_folder}/${row.shot_folder}/takes/${takeLabel(number)}_imported.${ext}`;
+          } else if ('lookId' in target) {
+            if (tx.sqlite.prepare('SELECT 1 FROM look WHERE id = ?').get(target.lookId) === undefined) throw bad(`unknown look ${target.lookId}`);
           } else {
             const shot = tx.sqlite.prepare('SELECT spec_json FROM shot WHERE id = ?').get(target.shotId) as { spec_json: string } | undefined;
             if (shot === undefined) throw bad(`unknown shot ${target.shotId}`);
@@ -120,6 +123,10 @@ export const command = defineCommand({
               { type: 'take.upserted', entityId: takeId, data: { card_id: card.id, number, variant_index: 0, kind: 'standard', parent_take_id: null, model_id: null, provider: null, status: 'ready', output_asset_id: assetId, created_at: ctx.now, finished_at: ctx.now } },
               { type: 'card.upserted', entityId: card.id, data: { current_take_id: takeId, take_count: takeCount } },
             );
+          } else if ('lookId' in target) {
+            const row = tx.sqlite.prepare('SELECT references_json FROM look WHERE id = ?').get(target.lookId) as { references_json: string | null };
+            const ids = [...(row.references_json === null ? [] : (JSON.parse(row.references_json) as string[])), assetId];
+            tx.sqlite.prepare('UPDATE look SET references_json = ? WHERE id = ?').run(JSON.stringify(ids), target.lookId);
           } else if ('shotId' in target) {
             const shot = tx.sqlite.prepare('SELECT spec_json FROM shot WHERE id = ?').get(target.shotId) as { spec_json: string };
             const spec = ShotSpecSchema.parse(JSON.parse(shot.spec_json));

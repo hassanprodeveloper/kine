@@ -189,7 +189,7 @@ describe("slice-2 row schemas (02 §3)", () => {
   };
   const look = {
     id: "l1", subject_id: "s1", name: "default", slug: "default", description: "", locked_sheet_asset_id: null, locked_at: null,
-    voice_ref_asset_id: null, derived_from_look_id: null, panel_crops_json: null,
+    voice_ref_asset_id: null, derived_from_look_id: null, panel_crops_json: null, references_json: null,
   };
   const identity = {
     id: "i1", look_id: "l1", provider: "byteplus", kind: "byteplus_asset", external_id: null, external_group_id: null,

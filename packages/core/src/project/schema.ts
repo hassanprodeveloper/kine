@@ -551,6 +551,8 @@ export const look = sqliteTable('look', {
   voiceRefAssetId: text('voice_ref_asset_id'),
   derivedFromLookId: text('derived_from_look_id'),
   panelCropsJson: text('panel_crops_json'),
+  /** V14-T18: JSON array of `import` asset ids attached as references of this look's generations. */
+  referencesJson: text('references_json'),
 });
 
 export const identity = sqliteTable(

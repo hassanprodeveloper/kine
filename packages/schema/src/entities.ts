@@ -427,6 +427,8 @@ export const LookRowSchema = z.strictObject({
   voice_ref_asset_id: z.string().nullable(),
   derived_from_look_id: z.string().nullable(),
   panel_crops_json: jsonColumn(PanelCropsSchema).nullable(),
+  /** V14-T18: asset ids of imported images attached as references of this look's generations. */
+  references_json: jsonColumn(z.array(z.string())).nullable(),
 });
 export type LookRow = z.output<typeof LookRowSchema>;
 

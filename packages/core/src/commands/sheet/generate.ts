@@ -8,6 +8,7 @@ import { createTakes } from '../../domain/generate-takes';
 import { defaultSheetPrompt, loadLook, parseJson, resolveSheetModel } from '../../domain/sheet-prompt';
 export { defaultSheetPrompt, loadLook, resolveSheetModel };
 import { kineError } from '../../errors';
+import { evaluateRules } from '../../providers/rules';
 import type { SqliteDb } from '../../db/sqlite';
 import type { ProjectTx } from '../../project/hooks';
 import type { OpenProject } from '../../project/service';
@@ -36,6 +37,11 @@ export interface SheetReference {
   mime: string;
 }
 
+/** V14-T18: a look reference, resolved from its imported asset when the attempt is submitted. */
+export interface LookAssetReference {
+  assetId: string;
+}
+
 export interface SheetTakeInput {
   lookId: string;
   prompt?: string | undefined;
@@ -44,7 +50,7 @@ export interface SheetTakeInput {
   /** DL-98: the take this one revises. */
   parentTakeId?: string | undefined;
   /** DL-98: reference images, the primary first. */
-  references?: SheetReference[] | undefined;
+  references?: (SheetReference | LookAssetReference)[] | undefined;
   /** DL-98 (3) extend: the take goes on the look's companion card (created when missing) and `sheet_extend_vNN` files. */
   companion?: boolean | undefined;
   /** V2-T07: skip intent dedupe. */
@@ -89,6 +95,11 @@ export function createSheetTake(
   const settings: Record<string, unknown> = {};
   for (const p of manifest.params) if (p.default !== undefined) settings[p.key] = p.default;
   settings['size'] = SHEET_SIZE;
+  // V14-T18: the look's imported reference images ride after any revise references, within the model's limit (V13-T01 rule).
+  const lookRefs = (JSON.parse((tx.sqlite.prepare('SELECT references_json AS j FROM look WHERE id = ?').get(lookId) as { j: string | null }).j ?? '[]') as string[]).map((assetId) => ({ assetId }));
+  const references = [...(payload.references ?? []), ...lookRefs];
+  const block = evaluateRules(manifest, { modelId: manifest.id, modes: [], params: settings, refs: { images: references.length, videos: 0, audios: 0 } }).find((i) => i.severity === 'block');
+  if (block !== undefined) throw kineError('invalid_request', block.message, { at: ctx.now });
   const prompt = payload.prompt ?? defaultSheetPrompt(tx.sqlite, payload.description === undefined ? look : { ...look, description: payload.description });
   const version = companion ? highestTakeVersion(tx.sqlite, card.id) + 1 : Math.max(nextSheetVersion(tx, lookId), highestTakeVersion(tx.sqlite, card.id) + 1);
   const relPath = sheetRelPath({ kind: look.kind, subjectSlug: look.subject_slug, lookSlug: look.look_slug, version, ext: 'png' }).replace(
@@ -103,7 +114,7 @@ export function createSheetTake(
     provider: manifest.provider,
     now: ctx.now,
     force: payload.force,
-    ...(payload.parentTakeId === undefined ? { intent: { subject: card.id, prompt, inputs: { settings, references: payload.references ?? [], companion } } } : {}),
+    ...(payload.parentTakeId === undefined ? { intent: { subject: card.id, prompt, inputs: { settings, references, companion } } } : {}),
     ...(payload.parentTakeId !== undefined ? { parentTakeId: payload.parentTakeId } : {}),
     requestFor: () => ({
       prompt,
@@ -112,7 +123,7 @@ export function createSheetTake(
       settings,
       relPath,
       assetRole: 'sheet',
-      ...(payload.references !== undefined && payload.references.length > 0 ? { references: payload.references } : {}),
+      ...(references.length > 0 ? { references } : {}),
     }),
   });
   return { cardId: card.id, takeIds, ...(deduped === true ? { deduped } : {}) };
