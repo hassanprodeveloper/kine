@@ -12,6 +12,7 @@ import { resolveDefaultModel, useDefaultVideoModels, usableVideoModels, type Vid
 import type { BadgeSpec } from './design/Badge';
 import { GenerationForm } from './GenerationForm';
 import { ShotCutsLive } from './ShotCutsLive';
+import { ShotPromptLive } from './ShotPromptLive';
 import { Inspector, InspectorProp, InspectorPrompt, InspectorSection, InspectorTakes, type TakeThumb } from './design/Inspector';
 
 type Entity = Record<string, unknown>;
@@ -171,6 +172,7 @@ export function InspectorCardView({ data, catalog = null, defaults, onModel, onS
       <InspectorSection title="Prompt">
         <InspectorPrompt>{detail?.request.prompt ?? ''}</InspectorPrompt>
       </InspectorSection>
+      {data.shotId === '' ? null : <ShotPromptLive shotId={data.shotId} />}
       <InspectorSection title="References">
         {data.references.map((r, i) => (
           <InspectorProp key={`${i}:${r}`} label={`Image${i + 1}`}>
