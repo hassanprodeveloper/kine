@@ -173,6 +173,8 @@ stateDiagram-v2
   blocked --> ready_to_generate: previous shot approved (final)
 ```
 
+Cuts (`shot_cut`, DL-105) have no state of their own: the shot's status, takes and approval cover all its cuts, and editing a cut is a spec change to the shot.
+
 Shot `approved` ⇔ it has a selected take with `approved_at` and kind ∈ {`final`, `standard`}.
 
 ## 6. Scene

@@ -301,12 +301,27 @@ ShotSpec = z.object({
 });
 ```
 
+**ShotSpec v2 (DL-105).** One shot (one generation) holds one or more cuts, stored as `shot_cut` rows ([02](02-domain-model.md) `shot_cut`) and passed to the formatter beside the spec:
+
+```ts
+ShotCut = z.object({
+  ord: z.number().int(), startSec: z.number(), endSec: z.number(),   // absolute seconds from shot start
+  framing: z.enum(['ECU','CU','MCU','MS','MLS','LS','ELS','OTS','POV','INSERT']).nullable(),
+  angle: z.string().nullable(), move: z.string().nullable(),
+  action: z.string(),
+  dialogue: z.string().nullable(),
+  refs: z.array(/* same item as ShotSpec.references */),
+});
+```
+
+Rules: cuts tile `0 … durationSec` with no gap or overlap; `durationSec` = the last `endSec`. In v2 the per-cut fields (`subjectAction`, `shotSize`, `cameraAngle`, `cameraMovement`) live on the cut; the shot-level fields (lens, lighting, mood, environment, sound, references, continuityNotes, negative, `durationSec`) stay on the spec. A one-cut shot is identical to today's shot, so V7 migrates old specs by building one cut from them.
+
 ## 6. Prompt formatter
 
 Deterministic: the same spec, manifest and context always give the same prompt. It is unit-tested with snapshot tests per model.
 
 ```ts
-formatPrompt(spec, { manifest, style, sceneStyleOverride, refsOrdered, subjects }) →
+formatPrompt(spec, cuts, { manifest, style, sceneStyleOverride, refsOrdered, subjects }) →
   { prompt: string; negative?: string; refsOrdered: ResolvedRef[]; truncatedFields: string[]; chars: number }
 ```
 
@@ -315,6 +330,7 @@ formatPrompt(spec, { manifest, style, sceneStyleOverride, refsOrdered, subjects 
 | 1. Order refs | Order: keyframes and chain frame, then characters (in order of appearance), props, location, voice. Each ref gets its token index. |
 | 2. Tokens | `image_n_text`: "Image 1", "Video 1", "Audio 1". Seedance's portrait guide says to name assets as "Image 1", not by ID (https://docs.byteplus.com/en/docs/modelark/seedance-portrait-asset-guide). `bracket_image_n`: `[Image1]` (display in overlay). `at_name`: `@<element name>` for Kling elements (https://kling.ai/document-api/api/video/3-0-omni/video-omni). `none`: describe refs in words (OpenAI, Gemini). Audio refs (docs 2026-11-28, `docs/research/2026-11-28/Q-5-4.md`): `Audio n` (also `@Audio n`), numbered by audio upload order like images; asset IDs must not replace tokens (https://docs.byteplus.com/docs/en/modelark/seedance-2-5-prompt-guide.md, https://docs.byteplus.com/docs/en/modelark/seedance-2-0-prompt-guide.md). |
 | 3. Sections | Order: subject+action (with ref tokens) → shot size, angle, movement, lens → environment → lighting, mood → style block (scene override replaces the project style) → dialogue (native-audio models only; Seedance form per its prompt guide, docs 2026-11-28: one binding sentence per speaker with a voice ref, `[Image k depicts <Name> and] <Name> uses the voice timbre from Audio n.`, then each line `<delivery clause> <Name> says in <dialogueLanguage>: {<text>}` — lines in `{}`, language named for non-Chinese lines; exact template fixed by the formatter golden test) → sound (native-audio only) → continuity. |
+| 3a. Cuts (DL-105) | One cut: sections as in step 3, unchanged. Several cuts: the prompt lists the cuts in order, each prefixed with its time range (`0–3s:`), each carrying its own framing, angle, movement, action and dialogue; shot-level sections (environment, lighting, mood, style, sound, continuity) are written once. Cuts are always written into one prompt, never split into several generations. A manifest may declare native multi-cut input; the formatter then uses that form. Budget (step 5) never drops a cut's action. |
 | 4. Negative | `field` → separate param. `inline` → appended as "Avoid: …". `none` → dropped (listed in `truncatedFields`). |
 | 5. Budget | When `chars > prompt.maxChars` (or `recommendedChars` if set), drop or trim fields in order: sound → mood → continuity → lighting detail → environment detail → style free text. Never drop subjectAction, ref tokens or dialogue. If it is still too long, the prompt is blocked with `preflight_failed` and the user is told to shorten it. |
 | 6. Override | `shot.prompt_override` (user-edited) replaces the output of steps 1–5. The formatter then only validates length and token presence. |
