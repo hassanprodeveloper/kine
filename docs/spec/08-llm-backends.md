@@ -314,7 +314,7 @@ Every step starts a **fresh session** (`--session-id`); only the invalid-output 
 | `script.review` | V5-T05 | script, treatment | `ScriptReviewOutputSchema` (summary of problems; no rewrite) | `apps/desktop/resources/skills/script-review/SKILL.md` | §9 assembly, cap set in V5 | required |
 | `scene.plan` | V6-T02 | scene, scene bible, treatment, profile | `ScenePlanOutputSchema` (intent, coverage list, camera moves, signature shot candidate, move variety) | `apps/desktop/resources/skills/scene-plan/SKILL.md` | §9 assembly, cap set in V6 | required |
 | `scene.bible` | V6-T01 | scene, script context, subjects | `SceneBibleOutputSchema` (place, time, weather, light, who is present, what carries over) | `apps/desktop/resources/skills/scene-bible/SKILL.md` | §9 assembly, cap set in V6 | required |
-| `look.derive` | V3-T05 | reference or description text | `LookDeriveOutputSchema` (style axis texts) | `apps/desktop/resources/skills/look-derive/SKILL.md` | §9 assembly, cap set in V3 | required |
+| `look.derive` | V3-T05 | `{description?: string ≤ 2000 chars, imageAssetId?}` (at least one; image attached, vision, as `sheet.writePrompt`) | `LookDeriveOutputSchema` `{axes}` (lens, light, palette, filmLook, texture, pace); tools none; max 3 turns; effort `low` | none (inline instructions, as every built step; DL-111) | film preamble + description + one image | required |
 | `take.review` | V9-T02 | take frames, shot spec, rubric | `TakeReviewOutputSchema` (rubric scores per axis, issues) | `apps/desktop/resources/skills/take-review/SKILL.md` | §9 assembly, cap set in V9 | required |
 | `take.endState` | V8-T03 | take frames, shot spec | `TakeEndStateOutputSchema` (pose, position, light, props) | `apps/desktop/resources/skills/take-end-state/SKILL.md` | §9 assembly, cap set in V8 | required |
 | `sound.plan` | V12-T01 | scenes, scene bibles, shot actions, profile | `SoundPlanOutputSchema` (per section ambience bed, main foley, music state; an entry per visible action) | `apps/desktop/resources/skills/sound-plan/SKILL.md` | §9 assembly, cap set in V12 | required |
@@ -383,6 +383,8 @@ The film **guide** (`context/guide.md`, DL-97) is separate: user-owned, written 
 ## 9. Per-call context assembly
 
 **Film preamble (DL-97):** every step declares `scope` (`film`, `studio`, `app`) in `defineStep`; the runner prepends `filmPreamble` (guide.md + film.md when it exists + the style block + the "Follow the Film guide" instruction) to every `film` step, so rows below that list film.md get it from the preamble, and steps never assemble it themselves. `studio.refinePrompt` is `studio` scope. `film.md` is included **in the prompt text** (saves a tool turn). Images are passed as project-relative paths for `Read`.
+
+**Film preferences and benchmark (DL-111):** after the guide the preamble adds a "# Film preferences" block (video type label, then each field as `label: value`, custom fields last) and, when a benchmark is set, a "# Benchmark" block ("Learn: …", "Do not take: …").
 
 | Step | Gets | Excludes |
 |---|---|---|

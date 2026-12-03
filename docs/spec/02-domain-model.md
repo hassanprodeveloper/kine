@@ -44,13 +44,20 @@ erDiagram
 | schema_version | INTEGER | mirrors drizzle migration count |
 | settings_json | TEXT | `ProjectSettings`: default image/video model, aspect, resolution, duration, draft default, per-provider concurrency override, `timelineFps` (24\|25\|30, default 24; EDL/FCPXML), `dialogueLanguage` (default `English`; Seedance dialogue language clause), autoDraftReview (DL-10) |
 | style_json | TEXT | style block: lens, lighting, palette, filmLook, freeText (seeded from the brief's visual style on create, DL-97) |
-| style_policy_json | TEXT | `style_policy {inAssetImages: boolean, inVideoPrompts: boolean}`, default both `true` (DL-104): whether the formatter inserts the style text into asset-image prompts and into video prompts (05 §6) |
-| style_lock_json | TEXT NULL | `style_lock` (DL-104): the approved test image (media id) plus a fixed set of style axes as short text (e.g. lens, light, palette, film look, texture, pace); the words are reused verbatim by the formatter; null until the user approves a lock |
+| video_type | TEXT NOT NULL DEFAULT 'custom' | video type (DL-111): `short_video`, `short_film`, `drama_episode`, `long_form_film`, `music_video`, `explainer_documentary` or `custom`; separate from the brief's genre `type` |
+| preferences_json | TEXT NOT NULL DEFAULT '{}' | DL-111: `{fields: Record<key, {value, source: 'user'\|'default'\|'inferred'}>, custom: [{key, label, value}], profileOverrides: Record<setting, value>}` |
+| benchmark_json | TEXT NULL | DL-111: `{learn: string, avoid: string}`; references teach grammar only |
+| style_policy_json | TEXT NOT NULL DEFAULT '{"inAssetImages":true,"inVideoPrompts":true}' | `style_policy {inAssetImages: boolean, inVideoPrompts: boolean}`, default both `true` (DL-104): whether the formatter inserts the style text into asset-image prompts and into video prompts (05 §6) |
+| style_lock_json | TEXT NULL | `style_lock` (DL-104): `{version: int ≥ 1, imageAssetId, axes: {lens, light, palette, filmLook, texture, pace} (each 1–120 chars), lockedAt}`: the approved test image plus the style axes as short text; the words are reused verbatim by the formatter; null until the user approves a lock |
 | brief_json | TEXT NULL | film brief `FilmBriefSchema` (DL-97): description, type, typeOther, style, styleCustom, aspectRatio, tone[], length; null for films created without one |
 | script_locked_version_id | TEXT NULL | set on script approval; cleared by `script.duplicate` (DL-69) |
 | script_current_version_id | TEXT NULL | the version the Script node shows and edits; the newest (migration 0004, DL-69) |
 | paused_reason | TEXT NULL | for home screen |
 | created_at, updated_at | INTEGER | |
+
+### Video-type profiles (DL-111)
+
+A profile is data, never enforced. One file per type: `packages/core/src/director/profiles/<id>.json`, validated by `packages/schema/src/director-profile.ts`. Fields: `inputs[] = {key, label, type: 'text'|'number'|'boolean'|'choice'|'list', default, why, options?}`; default length and aspect; treatment structure options; shot rules; sound rules; pacing thresholds; applicable director checks; `skills` (empty until V3-T09). Values owned by later slices (structure V5, shot rules V6, sound, pacing and checks V12) ship empty or null. `custom` has no structure, rules or thresholds and applies only universal checks. The project's `profileOverrides` are applied over the file to give the effective profile; the file is never changed.
 
 ### idea
 | id | node_id | premise | genre | tone | target_length_min | audience | logline | synopsis | acts_json | updated_at |
