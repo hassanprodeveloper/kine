@@ -1,4 +1,4 @@
-// "What the director needs" (V3-T07, DL-111 (3), A-V3-T07-1): the video type's inputs as one form, every field optional.
+// "What the director needs" (V3-T07, DL-111 (3), A-19): the video type's inputs as one form, every field optional.
 // The component is controlled; the parent keeps only the keys the user touched, so untouched fields are stored as defaults.
 import type { ProfileInput } from '@kine/schema';
 import { Button, Input, TextArea } from '../ui';

@@ -16,6 +16,11 @@ import { useStudioComposer, useStudioHistory } from './studio/useStudio';
 
 const HOME_TABS = [{ id: 'home', label: 'Home', kind: 'home' }] as const;
 
+/** The `project.create` payload: the video type and touched preferences go only once the profiles loaded (custom rows are sent later). */
+export function createPayload({ name, brief, defaultVideoModel, videoType, preferences }: NewFilmValues, withProfiles: boolean) {
+  return { name, brief, ...(defaultVideoModel !== undefined ? { defaultVideoModel } : {}), ...(withProfiles ? { videoType, preferences } : {}) };
+}
+
 export default function HomeScreen() {
   const [projects, setProjects] = useState<ProjectRegistryEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -69,16 +74,11 @@ export default function HomeScreen() {
     setCreating(false);
     setError(null);
     try {
-      const made = await getKine().command('project.create', {
-        name,
-        brief,
-        ...(defaultVideoModel !== undefined ? { defaultVideoModel } : {}),
-        ...(profiles.length > 0 ? { videoType, preferences } : {}),
-      });
+      const made = await getKine().command('project.create', createPayload({ name, brief, defaultVideoModel, videoType, preferences, custom }, profiles.length > 0));
       await refresh();
       // project.create leaves the film closed; opening is a separate, explicit step (Q-1-77).
       await open(made.id);
-      // Custom fields are not part of project.create; they are saved once the film is open (A-V3-T07-1).
+      // Custom fields are not part of project.create; they are saved once the film is open (A-19).
       if (custom.length > 0) await getKine().command('project.setPreferences', { custom }, `project:${made.id}`);
     } catch (err) {
       setError(messageOf(err));

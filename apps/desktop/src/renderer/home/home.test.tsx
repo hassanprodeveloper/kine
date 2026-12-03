@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProjectRegistryEntry } from '@kine/schema';
-import HomeScreen from './HomeScreen';
+import HomeScreen, { createPayload } from './HomeScreen';
 import { formatLastOpened, isTakeOverQuestion, messageOf, ProjectRow, ProjectsBody, progressLabel, type ProjectRowProps } from './ProjectList';
 
 const project: ProjectRegistryEntry = {
@@ -120,5 +120,16 @@ describe('error helpers', () => {
     expect(messageOf(new Error('boom'))).toBe('boom');
     expect(messageOf(new Error(''))).toBe('Something went wrong');
     expect(messageOf(42)).toBe('Something went wrong');
+  });
+});
+
+describe('createPayload (V3-T07)', () => {
+  const brief = { type: 'drama', style: 'noir', aspectRatio: '9:16', tone: [], length: 'short' } as never;
+  const values = { name: 'N', brief, videoType: 'short_video' as const, preferences: { lengthSec: 45 }, custom: [{ key: 'mood', label: 'Mood', value: 'calm' }] };
+  it('sends videoType and the touched preferences, never custom', () => {
+    expect(createPayload(values, true)).toEqual({ name: 'N', brief, videoType: 'short_video', preferences: { lengthSec: 45 } });
+  });
+  it('sends neither before the profiles loaded', () => {
+    expect(createPayload(values, false)).toEqual({ name: 'N', brief });
   });
 });
