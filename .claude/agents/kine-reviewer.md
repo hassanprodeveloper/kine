@@ -17,7 +17,7 @@ Inputs: the card `<plan>/tasks/<ID>.md`, the diff command, and the gate summary 
 - behavior that differs from the cited IDs; missing or weakened tests; a raised row in `apps/desktop/tests/visual/baseline.tsv` (a new row above 2 % needs a reason in the commit body);
 - data-model, IPC or persistence changes outside the card's Data/IPC line; files outside the card's Files without a stated reason;
 - docs the card lists updated in the same commit;
-- each `A-xx` row added for something not drawn names the reference pattern it follows.
+- each `A-<TaskID>-<n>` row added (new DL rows are `DL-<TaskID>`) for something not drawn names the reference pattern it follows.
 Full tier (data model, IPC, migration, security): also apply `docs/process/review-checklists.md`.
 Write `<plan>/verification/<ID>.md` (each check, with `path:line` evidence), ending `RESULT: PASS` or `RESULT: FAIL` with a numbered fix list. Reply in at most 60 words. A gap in the plan, not in the code, is listed as "plan gap" and does not fail the row on its own.
 
