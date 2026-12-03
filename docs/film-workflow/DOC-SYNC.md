@@ -19,3 +19,8 @@
 
 ## V3 (V3-T12)
 - spec 08 lists `look.derive` in the built steps table; 13 names the New film Video type, Preferences and Style dialogs; each V3 command and query in 03 exists under `packages/core/src/commands/` or `queries/`.
+
+## V3 close: DL renumbering
+- `docs/spec/README.md` has no row with a task-named id; the V3 row (T10) is already DL-111. Nothing renumbered; no references changed in docs/, packages/ or apps/.
+- Left: `DL-V3-T10` in `CONVENTIONS.md:11` is a naming example, not a reference. `A-xx` ids unchanged.
+- Check: `grep -rnE 'DL-(V[0-9]+|T[0-9]+)' docs packages apps` matches only that example.
