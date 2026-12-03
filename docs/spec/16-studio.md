@@ -232,6 +232,7 @@ Backend-agnostic step (08 §7) run by the default LLM backend (V1 `claude-cli`).
 | existing | `take.finalize`, `attempt.retry`, `attempt.confirmUnknown`, `media.reveal`, `card.cancel` | reused unchanged for studio items |
 | query | `studio.history` | `{type: 'all' \| 'image' \| 'video', favorites: boolean, cursor?, limit≤60}` → `{items[{takeId, submissionId, modality, modelId, status, providerStatus, favorite, posterAssetId, outputAssetId, promptHead, createdAt}], nextCursor, total}` (`total` = filtered count, H12) |
 | query | `studio.item` | Overlay detail, held: Unspecified (owner): Q9. `{takeId}` → full detail (user/refined prompt, options, references, status timeline, usage, job id, file path for display) |
+| query | `studio.library` | `{}` → `{projectId}` (app stream): the library's project id; the engine opens `_studio` at start (idempotent). Home sends every `studio.*` call and the studio take's Report issue on `project:<projectId>` (PL-73) |
 | query | `studio.models` | `{modality}` → usable models (DL-44; saved-key providers only, grouped by provider) with their chip specs and defaults resolved from the manifest |
 | event | `studio.updated` | submission fields: `refineState`, `refineNote`, `refinedPrompt` (on done), `deletedAt` |
 | event | `take.upserted` | adds `favorite` |

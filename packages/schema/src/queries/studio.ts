@@ -48,14 +48,20 @@ export const StudioModelsItemSchema = z.strictObject({
 });
 export const StudioModelsResultSchema = z.strictObject({ models: z.array(StudioModelsItemSchema) });
 
+/** `studio.library {}` (spec 16 §8, app stream): the library's project id; Home runs every `studio.*` call on `project:<projectId>`. */
+export const StudioLibraryPayloadSchema = z.strictObject({});
+export const StudioLibraryResultSchema = z.strictObject({ projectId: UlidSchema });
+
 declare module "./map" {
   interface QueryMap {
     "studio.history": { payload: z.input<typeof StudioHistoryPayloadSchema>; result: z.output<typeof StudioHistoryResultSchema> };
+    "studio.library": { payload: z.input<typeof StudioLibraryPayloadSchema>; result: z.output<typeof StudioLibraryResultSchema> };
     "studio.models": { payload: z.input<typeof StudioModelsPayloadSchema>; result: z.output<typeof StudioModelsResultSchema> };
   }
 }
 
 defineQuerySchemas({
   "studio.history": { payload: StudioHistoryPayloadSchema, result: StudioHistoryResultSchema },
+  "studio.library": { payload: StudioLibraryPayloadSchema, result: StudioLibraryResultSchema },
   "studio.models": { payload: StudioModelsPayloadSchema, result: StudioModelsResultSchema },
 });

@@ -1,8 +1,10 @@
 // Home A data (S5-T11a): the History part. `studio.history` rows (spec 16 §8) as the grid's `GenItem`s, one query per filter (H12).
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CatalogModelsResult, QueryMap } from '@kine/schema';
+import type { CatalogModelsResult, CommandMap, KineClient, QueryMap } from '@kine/schema';
 import { mediaUrl } from '../../cards/GenerationCard';
 import { getKine } from '../../kine';
+import { connectProjectStream } from '../../store/project-stream';
+import { kineStore } from '../../store';
 import { tickerNow } from '../../store/ticker';
 import { kindFull, modelForType, reconcileOptions, setTag, type OptionValues } from './logic';
 import type { ComposerProps } from './Composer';
@@ -12,6 +14,29 @@ type HistoryRow = QueryMap['studio.history']['result']['items'][number];
 
 /** The Studio library project id in `app-media://p/<studioLibraryId>/<assetId>` (spec 16 §4); A-54. */
 export const STUDIO_LIBRARY_ID = '_studio';
+const libraryStreams = new WeakMap<object, Promise<`project:${string}`>>();
+
+/** The Studio library's `project:<id>` stream (spec 16 §8): asked once per client from the app-stream `studio.library`. */
+export function studioStream(client: Pick<KineClient, 'query'> = getKine()): Promise<`project:${string}`> {
+  let p = libraryStreams.get(client);
+  if (p === undefined) {
+    p = client.query('studio.library', {}).then((r) => `project:${r.projectId}` as const);
+    p.catch(() => libraryStreams.delete(client));
+    libraryStreams.set(client, p);
+  }
+  return p;
+}
+
+/** Every Home studio call, on the library stream. */
+export function studioCalls(client: KineClient = getKine()) {
+  return {
+    history: async (f: HistoryFilter, limit: number) => client.query('studio.history', { type: f.type, favorites: f.favorites, limit }, await studioStream(client)),
+    favorite: async (takeId: string, favorite: boolean) => client.command('studio.favorite', { takeId, favorite }, await studioStream(client)),
+    attach: async (path?: string) => client.command('studio.attach', path === undefined ? { source: 'file' } : { source: 'file', path }, await studioStream(client)),
+    generate: async (payload: CommandMap['studio.generate']['payload']) => client.command('studio.generate', payload, await studioStream(client)),
+  };
+}
+
 /** One page: the query's cap. */
 const PAGE = 60;
 const DEFAULT_FILTER: HistoryFilter = { type: 'all', favorites: false };
@@ -73,7 +98,7 @@ export function useStudioHistory(): StudioHistory {
 
   const load = useCallback(async (f: HistoryFilter, alive: () => boolean): Promise<void> => {
     try {
-      const r = await getKine().query('studio.history', { type: f.type, favorites: f.favorites, limit: PAGE });
+      const r = await studioCalls().history(f, PAGE);
       const now = tickerNow();
       if (alive()) setData({ items: r.items.map((row) => toGenItem(row, now)), total: r.total });
     } catch {
@@ -95,8 +120,8 @@ export function useStudioHistory(): StudioHistory {
       if (cur === undefined) return;
       const favorite = cur.favorite !== true;
       setData((d) => ({ ...d, items: d.items.map((g) => (g.id === id ? { ...g, favorite } : g)) }));
-      void getKine()
-        .command('studio.favorite', { takeId: id, favorite })
+      void studioCalls()
+        .favorite(id, favorite)
         .then(() => load(filter, () => true))
         .catch(() => load(filter, () => true));
     },
@@ -104,6 +129,23 @@ export function useStudioHistory(): StudioHistory {
   );
 
   const reload = useCallback((): void => void load(filter, () => true), [filter, load]);
+
+  // The Home renderer subscribes to the library stream at startup (spec 16 §8): attempt and take events reload the grid.
+  useEffect(() => {
+    let dispose: (() => void) | undefined;
+    let live = true;
+    void studioStream()
+      .then((stream) => {
+        if (!live) return;
+        const conn = connectProjectStream(getKine(), kineStore, stream.slice('project:'.length));
+        dispose = conn.dispose;
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+      dispose?.();
+    };
+  }, []);
 
   return { items: data.items, total: data.total, filter, setFilter, toggleFavorite, reload };
 }
@@ -186,7 +228,7 @@ export function useStudioComposer({ onSent, onError }: StudioComposerOptions): C
   /** H4: copy one file into the library (`studio.attach`; no path opens the host picker, A-56); a full kind blocks the tile. */
   const attach = useCallback(async (path?: string): Promise<void> => {
     try {
-      const r = await getKine().command('studio.attach', path === undefined ? { source: 'file' } : { source: 'file', path });
+      const r = await studioCalls().attach(path);
       if (r === null) return;
       if (kindFull(refsRef.current, modelRef.current, r.kind)) return setLimitHit(true);
       setLimitHit(false);
@@ -214,8 +256,8 @@ export function useStudioComposer({ onSent, onError }: StudioComposerOptions): C
     if (sending || text === '' || modelId === null) return;
     setSending(true);
     // The prompt and references stay after send (H7); the card appears through the history reload.
-    void getKine()
-      .command('studio.generate', { modality: type, modelId, prompt: text, options: values, references: [], refine })
+    void studioCalls()
+      .generate({ modality: type, modelId, prompt: text, options: values, references: [], refine })
       .then(onSent)
       .catch((err: unknown) => onError(err instanceof Error ? err.message : String(err)))
       .finally(() => setSending(false));

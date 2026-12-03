@@ -3,6 +3,7 @@
 // cost, Regenerate → `take.revise` with the ticked ids. The pin is optional: a click on an image or the current video time.
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Issue, Pin } from '@kine/schema';
+import { studioStream } from '../home/studio/useStudio';
 import { getKine } from '../kine';
 import { SuggestedLessons, type LessonItem } from '../lessons/SuggestedLessons';
 import { Button, Input, Progress, SectionHeader, TextArea } from '../ui';
@@ -150,7 +151,7 @@ export function ReportIssueView(p: ReportIssueViewProps) {
 }
 
 export interface ReportIssueProps {
-  /** Omitted for a studio take: the Home commands run on the default stream, like `studio.favorite`. */
+  /** Omitted for a studio take: its commands run on the Studio library stream (`studio.library`, spec 16 §8). */
   projectId?: string;
   takeId: string;
   pin: Pin | null;
@@ -161,7 +162,11 @@ export interface ReportIssueProps {
 }
 
 export default function ReportIssue({ projectId, takeId, pin, onClearPin, canPinTime, onPinTime, onClose }: ReportIssueProps) {
-  const stream = projectId === undefined ? undefined : (`project:${projectId}` as const);
+  const [libraryStream, setLibraryStream] = useState<`project:${string}` | undefined>(undefined);
+  useEffect(() => {
+    if (projectId === undefined) void studioStream().then(setLibraryStream, () => undefined);
+  }, [projectId]);
+  const stream = projectId === undefined ? libraryStream : (`project:${projectId}` as const);
   const [step, setStep] = useState<ReportStep>('write');
   const [note, setNote] = useState('');
   const [issues, setIssues] = useState<Issue[]>([]);

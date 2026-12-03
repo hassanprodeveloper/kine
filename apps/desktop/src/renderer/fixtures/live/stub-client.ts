@@ -46,6 +46,7 @@ export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): un
   if (type === 'scene.detail') return seed.sceneDetails?.[(payload as { sceneId?: string } | undefined)?.sceneId ?? ''];
   if (type === 'scene.edits') return seed.sceneEdits?.[(payload as { sceneId?: string } | undefined)?.sceneId ?? ''] ?? { edits: [] };
   if (type === 'projects.list' && seed.projects !== undefined) return { projects: seed.projects };
+  if (type === 'studio.library') return { projectId: '01FIXTURESTUDIO000000000000' };
   if (type === 'studio.history' && seed.studioHistory !== undefined) {
     const f = (payload ?? {}) as { type?: string; favorites?: boolean; limit?: number };
     const items = seed.studioHistory.filter((r) => (f.type === undefined || f.type === 'all' || r.modality === f.type) && (f.favorites !== true || r.favorite));
