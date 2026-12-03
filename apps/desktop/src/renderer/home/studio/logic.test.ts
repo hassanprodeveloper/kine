@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OptionSpec } from '@kine/schema';
-import { groupByProvider, modelMenu, reconcileOptions, matchesFilter, modelForType, refsCounter, kindFull, setTag, tagChoices } from './logic';
+import { groupByProvider, modelMenu, reconcileOptions, matchesFilter, modelForType, refsCounter, kindFull, setTag, tagChoices, toPayloadRefs } from './logic';
 import type { GenItem, StudioModel, StudioRef } from './types';
 
 const m = (id: string, provider: string, type: 'image' | 'video', first = false, last = false): StudioModel => ({
@@ -76,5 +76,20 @@ describe('kindFull (H4)', () => {
     expect(kindFull([ref('a', 'image'), ref('b', 'image')], model, 'image')).toBe(true);
     expect(kindFull([], model, 'audio')).toBe(true);
     expect(kindFull([], undefined, 'image')).toBe(true);
+  });
+});
+
+describe('toPayloadRefs (V13-T01)', () => {
+  it('sends the composer refs with the role the tag means, in order', () => {
+    const refs: StudioRef[] = [
+      { id: 'a1', kind: 'image', tag: 'first' },
+      { id: 'a2', kind: 'image', tag: 'ref' },
+      { id: 'a3', kind: 'image', tag: 'last' },
+    ];
+    expect(toPayloadRefs(refs)).toEqual([
+      { assetId: 'a1', role: 'first_frame' },
+      { assetId: 'a2', role: 'reference' },
+      { assetId: 'a3', role: 'last_frame' },
+    ]);
   });
 });

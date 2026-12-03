@@ -1,5 +1,5 @@
 // submitAttempt (Task 1.26): job saved with idem_key before HTTP, DL-29 create classification, never auto-retried.
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -393,5 +393,123 @@ describe('submitAttempt sync arm', () => {
     const base = r.ctx.adapterFor(manifest.id)!;
     const odd: ModelAdapter = Object.create(base, { submit: { value: async () => ({ kind: 'completed', result: { outputs: [{ url: 'https://x.invalid/a', mime: 'x' }] } }) } }) as ModelAdapter;
     expect(await submitAttempt({ ...r.ctx, adapterFor: () => odd }, r.attemptId)).toMatchObject({ state: 'unknown' });
+  });
+});
+
+// ---- references (V13-T01): saved request refs reach the payload and the per-model limits bite before any HTTP call ----
+describe('submitAttempt references', () => {
+  const PNG = Buffer.from('png-bytes');
+  const put = (r: Rig, rel: string, bytes: Buffer = PNG): void => {
+    mkdirSync(join(r.open.root, rel, '..'), { recursive: true });
+    writeFileSync(join(r.open.root, rel), bytes);
+  };
+  const setRefs = (r: Rig, references: unknown[]): void =>
+    r.open.tx((tx) => {
+      const row = tx.sqlite.prepare('SELECT request_json FROM take').get() as { request_json: string };
+      tx.sqlite.prepare('UPDATE take SET request_json = ?').run(JSON.stringify({ ...JSON.parse(row.request_json), references }));
+    });
+  const asset = (r: Rig, id: string, rel: string): void =>
+    void r.open.tx((tx) =>
+      tx.sqlite.prepare("INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at,mime,width,height,size_bytes) VALUES (?,'image','import',?,'ready','imported',1,'image/png',1000,1000,9)").run(id, rel),
+    );
+  let called = false;
+  const noCall = (r: Rig) => r.pool.intercept(IMAGES).reply(200, () => { called = true; return {}; });
+  const b64 = (b: Buffer) => `data:image/png;base64,${b.toString('base64')}`;
+
+  it('Seedream sheet revise sends the primary reference first as `image`', async () => {
+    const r = await bootSync();
+    put(r, 'sheets/a.png', Buffer.from('A'));
+    put(r, 'sheets/b.png', Buffer.from('B'));
+    r.open.tx((tx) => {
+      const row = tx.sqlite.prepare('SELECT request_json FROM take').get() as { request_json: string };
+      tx.sqlite.prepare('UPDATE take SET request_json = ?').run(JSON.stringify({ ...JSON.parse(row.request_json), references: [{ relPath: 'sheets/a.png', mime: 'image/png' }, { relPath: 'sheets/b.png', mime: 'image/png' }] }));
+    });
+    let body: { image?: unknown } = {};
+    r.pool.intercept(IMAGES).reply(200, (o) => {
+      body = JSON.parse(String(o.body));
+      return fxSd('submit-ok-url').response.body;
+    });
+    expect((await submitAttempt(r.ctx, r.attemptId)).state).toBe('completed');
+    expect(body.image).toEqual([b64(Buffer.from('A')), b64(Buffer.from('B'))]);
+  });
+
+  it('Seedream: more references than the manifest allows fails pre-flight: no job row, no HTTP call', async () => {
+    const r = await bootSync();
+    put(r, 'sheets/a.png');
+    noCall(r);
+    r.open.tx((tx) => {
+      const row = tx.sqlite.prepare('SELECT request_json FROM take').get() as { request_json: string };
+      const refs = Array.from({ length: 11 }, () => ({ relPath: 'sheets/a.png', mime: 'image/png' }));
+      tx.sqlite.prepare('UPDATE take SET request_json = ?').run(JSON.stringify({ ...JSON.parse(row.request_json), references: refs }));
+    });
+    const out = await submitAttempt(r.ctx, r.attemptId);
+    expect(out).toMatchObject({ state: 'failed', error: { code: 'invalid_request' } });
+    expect(r.rows('SELECT * FROM job')).toEqual([]);
+    expect(called).toBe(false);
+  });
+
+  it('a file over the per-file byte limit fails pre-flight with no job row', async () => {
+    const r = await bootSync();
+    put(r, 'sheets/big.png', Buffer.alloc(seedream.capabilities.refs.imageMaxBytes + 1));
+    noCall(r);
+    setRefs(r, [{ relPath: 'sheets/big.png', mime: 'image/png' }]);
+    const out = await submitAttempt(r.ctx, r.attemptId);
+    expect(out).toMatchObject({ state: 'failed', error: { code: 'invalid_request', message: expect.stringContaining('MB') } });
+    expect(r.rows('SELECT * FROM job')).toEqual([]);
+    expect(called).toBe(false);
+  });
+
+  it('a missing reference file fails the attempt with a plain message', async () => {
+    const r = await bootSync();
+    setRefs(r, [{ relPath: 'sheets/gone.png', mime: 'image/png' }]);
+    const out = await submitAttempt(r.ctx, r.attemptId);
+    expect(out).toMatchObject({ state: 'failed', error: { message: 'Image 1 is missing on disk, so the request was not sent' } });
+    expect(r.rows('SELECT * FROM job')).toEqual([]);
+  });
+
+  it('Seedance studio take sends reference_image items in token order', async () => {
+    const r = await boot();
+    put(r, 'refs/1.png', Buffer.from('1'));
+    put(r, 'refs/2.png', Buffer.from('2'));
+    asset(r, 'as1', 'refs/1.png');
+    asset(r, 'as2', 'refs/2.png');
+    setRefs(r, [{ assetId: 'as1', kind: 'image', role: 'reference' }, { assetId: 'as2', kind: 'image', role: 'reference' }]);
+    let body: { content?: unknown[] } = {};
+    r.pool.intercept(CREATE).reply(200, (o) => {
+      body = JSON.parse(String(o.body));
+      return ok200;
+    });
+    expect((await submitAttempt(r.ctx, r.attemptId)).state).toBe('generating');
+    expect(body.content?.slice(1)).toEqual([
+      { type: 'image_url', image_url: { url: b64(Buffer.from('1')) }, role: 'reference_image' },
+      { type: 'image_url', image_url: { url: b64(Buffer.from('2')) }, role: 'reference_image' },
+    ]);
+  });
+
+  async function characterSheet(withIdentity: boolean): Promise<unknown[]> {
+    const r = await boot();
+    put(r, 'refs/1.png');
+    asset(r, 'as1', 'refs/1.png');
+    r.open.tx((tx) => {
+      tx.sqlite.prepare("INSERT INTO subject (id,kind,name,slug,node_id) VALUES ('sub','character','Ali','ali','n1')").run();
+      tx.sqlite.prepare("INSERT INTO look (id,subject_id,name,slug,locked_sheet_asset_id) VALUES ('lk','sub','Default','default','as1')").run();
+      if (withIdentity)
+        tx.sqlite.prepare("INSERT INTO identity (id,look_id,provider,kind,external_id,status,source_asset_id,created_at,updated_at) VALUES ('id1','lk','byteplus','byteplus_asset','Asset-1','active','as1',1,1)").run();
+    });
+    setRefs(r, [{ assetId: 'as1', kind: 'image', role: 'reference' }]);
+    let body: { content: unknown[] } = { content: [] };
+    r.pool.intercept(CREATE).reply(200, (o) => {
+      body = JSON.parse(String(o.body));
+      return ok200;
+    });
+    const out = await submitAttempt(r.ctx, r.attemptId);
+    if (out.state === 'failed') throw new Error(out.error?.message);
+    return body.content;
+  }
+  it('Seedance: a character sheet without an active identity is omitted (DL-05)', async () => {
+    expect(await characterSheet(false)).toHaveLength(1); // text only
+  });
+  it('Seedance: a character sheet with an active identity goes as asset://', async () => {
+    expect((await characterSheet(true))[1]).toEqual({ type: 'image_url', image_url: { url: 'asset://Asset-1' }, role: 'reference_image' });
   });
 });

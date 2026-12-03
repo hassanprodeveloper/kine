@@ -100,3 +100,9 @@ export function reconcileOptions(specs: readonly OptionSpec[], current: Readonly
 export function kindFull(refs: readonly StudioRef[], model: StudioModel | undefined, kind: RefKind): boolean {
   return refs.filter((r) => r.kind === kind).length >= (model?.limits[kind] ?? 0);
 }
+
+const ROLE_OF_TAG = { first: 'first_frame', last: 'last_frame', ref: 'reference' } as const;
+/** The composer refs as `studio.generate` references (V13-T01): the tag becomes the role the engine validates. */
+export function toPayloadRefs(refs: readonly StudioRef[]): Array<{ assetId: string; role: string }> {
+  return refs.map((r) => ({ assetId: r.id, role: ROLE_OF_TAG[r.tag] }));
+}

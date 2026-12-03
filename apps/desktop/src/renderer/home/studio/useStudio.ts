@@ -6,7 +6,7 @@ import { getKine } from '../../kine';
 import { connectProjectStream } from '../../store/project-stream';
 import { kineStore } from '../../store';
 import { tickerNow } from '../../store/ticker';
-import { kindFull, modelForType, reconcileOptions, setTag, type OptionValues } from './logic';
+import { kindFull, modelForType, reconcileOptions, setTag, toPayloadRefs, type OptionValues } from './logic';
 import type { ComposerProps } from './Composer';
 import type { GenItem, GenState, HistoryFilter, MediaType, StudioModel, StudioRef } from './types';
 
@@ -257,7 +257,7 @@ export function useStudioComposer({ onSent, onError }: StudioComposerOptions): C
     setSending(true);
     // The prompt and references stay after send (H7); the card appears through the history reload.
     void studioCalls()
-      .generate({ modality: type, modelId, prompt: text, options: values, references: [], refine })
+      .generate({ modality: type, modelId, prompt: text, options: values, references: toPayloadRefs(refsRef.current), refine })
       .then(onSent)
       .catch((err: unknown) => onError(err instanceof Error ? err.message : String(err)))
       .finally(() => setSending(false));
