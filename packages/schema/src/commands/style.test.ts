@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { commandSchemas } from "../index";
-import { StyleLockPayloadSchema, SceneStyleOverridePayloadSchema, StyleBlockSchema, StyleUpdatePayloadSchema } from "./style";
+import { StyleLockPayloadSchema, StyleSetPolicyPayloadSchema, SceneStyleOverridePayloadSchema, StyleBlockSchema, StyleUpdatePayloadSchema } from "./style";
 
 const SCENE = "01HZX0000000000000000000AA";
 
@@ -32,5 +32,13 @@ describe("style commands (03 §3)", () => {
     expect(StyleLockPayloadSchema.safeParse({ imageAssetId: SCENE, axes: { ...axes, pace: "  " } }).success).toBe(false);
     expect(StyleLockPayloadSchema.safeParse({ imageAssetId: SCENE, axes: { ...axes, pace: "x".repeat(121) } }).success).toBe(false);
     expect(StyleLockPayloadSchema.safeParse({ imageAssetId: SCENE, axes: { lens: "a" } }).success).toBe(false);
+  });
+
+  it("style.setPolicy takes one or both flags and refuses an empty payload (SL-07)", () => {
+    expect(StyleSetPolicyPayloadSchema.safeParse({ inVideoPrompts: false }).success).toBe(true);
+    expect(StyleSetPolicyPayloadSchema.safeParse({ inAssetImages: true, inVideoPrompts: false }).success).toBe(true);
+    expect(StyleSetPolicyPayloadSchema.safeParse({}).success).toBe(false);
+    expect(StyleSetPolicyPayloadSchema.safeParse({ inAssetImages: "no" }).success).toBe(false);
+    expect(commandSchemas["style.setPolicy"]).toBeDefined();
   });
 });

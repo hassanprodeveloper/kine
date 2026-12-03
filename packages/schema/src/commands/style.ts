@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { UlidSchema } from "../ids";
-import { STYLE_AXES } from "../preferences";
+import { STYLE_AXES, StylePolicySchema } from "../preferences";
 import { defineCommandSchemas } from "./map";
 
 // Style commands (03 §3 `style`; DL-15, 02 §3 `project.style_json` / `scene.style_override_json`).
@@ -32,10 +32,17 @@ export const StyleLockPayloadSchema = z.strictObject({
 });
 export const StyleLockResultSchema = z.strictObject({ version: z.number().int().min(1), invalidatedCount: z.number().int().min(0) });
 
+/** `style.setPolicy` (DL-104): merges the given flags; at least one is required. */
+export const StyleSetPolicyPayloadSchema = z
+  .strictObject({ inAssetImages: z.boolean().optional(), inVideoPrompts: z.boolean().optional() })
+  .refine((v) => v.inAssetImages !== undefined || v.inVideoPrompts !== undefined, { message: "Give at least one style switch." });
+export const StyleSetPolicyResultSchema = z.strictObject({ stylePolicy: StylePolicySchema });
+
 declare module "./map" {
   interface CommandMap {
     "style.update": { payload: z.input<typeof StyleUpdatePayloadSchema>; result: z.output<typeof StyleUpdateResultSchema> };
     "style.lock": { payload: z.input<typeof StyleLockPayloadSchema>; result: z.output<typeof StyleLockResultSchema> };
+    "style.setPolicy": { payload: z.input<typeof StyleSetPolicyPayloadSchema>; result: z.output<typeof StyleSetPolicyResultSchema> };
     "scene.styleOverride": { payload: z.input<typeof SceneStyleOverridePayloadSchema>; result: z.output<typeof SceneStyleOverrideResultSchema> };
   }
 }
@@ -43,5 +50,6 @@ declare module "./map" {
 defineCommandSchemas({
   "style.update": { payload: StyleUpdatePayloadSchema, result: StyleUpdateResultSchema },
   "style.lock": { payload: StyleLockPayloadSchema, result: StyleLockResultSchema },
+  "style.setPolicy": { payload: StyleSetPolicyPayloadSchema, result: StyleSetPolicyResultSchema },
   "scene.styleOverride": { payload: SceneStyleOverridePayloadSchema, result: SceneStyleOverrideResultSchema },
 });

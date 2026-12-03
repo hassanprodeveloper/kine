@@ -96,7 +96,7 @@ function addScene(r: Rig): string {
 
 describe('style commands', () => {
   it('are registered on the project stream with schemas', () => {
-    for (const t of ['style.update', 'scene.styleOverride', 'style.lock']) {
+    for (const t of ['style.update', 'scene.styleOverride', 'style.lock', 'style.setPolicy']) {
       expect(discoverCommands().get(t)?.stream).toBe('project');
       expect(commandSchemas[t]).toBeDefined();
     }
@@ -243,3 +243,20 @@ describe('style.lock and style.candidates (SL-06)', () => {
   });
 });
 
+describe('style.setPolicy (SL-07)', () => {
+  const policy = (r: Rig) => JSON.parse(rows(r, 'SELECT style_policy_json AS p FROM project')[0]!['p'] as string);
+  it('merges flags, stores them, emits and shows in project.preferences', async () => {
+    const r = await boot();
+    expect((await r.query<{ stylePolicy: unknown }>('project.preferences', {})).stylePolicy).toEqual({ inAssetImages: true, inVideoPrompts: true });
+    expect(await r.ok('style.setPolicy', { inVideoPrompts: false })).toEqual({ stylePolicy: { inAssetImages: true, inVideoPrompts: false } });
+    expect(policy(r)).toEqual({ inAssetImages: true, inVideoPrompts: false });
+    expect(events(r, 'project.updated').at(-1)).toMatchObject({ stylePolicy: { inAssetImages: true, inVideoPrompts: false } });
+    expect((await r.query<{ stylePolicy: unknown }>('project.preferences', {})).stylePolicy).toEqual({ inAssetImages: true, inVideoPrompts: false });
+    await r.ok('style.setPolicy', { inAssetImages: false });
+    expect(policy(r)).toEqual({ inAssetImages: false, inVideoPrompts: false });
+  });
+  it('refuses an empty payload', async () => {
+    const r = await boot();
+    expect(code(await r.call('style.setPolicy', {}))).not.toBe('ok');
+  });
+});

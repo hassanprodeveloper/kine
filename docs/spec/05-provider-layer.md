@@ -335,7 +335,7 @@ formatPrompt(spec, cuts, { manifest, style, sceneStyleOverride, refsOrdered, sub
 | 5. Budget | When `chars > prompt.maxChars` (or `recommendedChars` if set), drop or trim fields in order: sound → mood → continuity → lighting detail → environment detail → style free text. Never drop subjectAction, ref tokens or dialogue. If it is still too long, the prompt is blocked with `preflight_failed` and the user is told to shorten it. |
 | 6. Override | `shot.prompt_override` (user-edited) replaces the output of steps 1–5. The formatter then only validates length and token presence. |
 
-**Style text per target (DL-104).** The formatter reads `project.style_policy` and the project's `style_lock` (02 `project`) and inserts the axis words verbatim, never reworded:
+**Style text per target (DL-104).** The formatter reads `project.style_policy` through `stylePolicyOf` (core `domain/style-policy`; missing or corrupt JSON reads as both on) and the project's `style_lock` (02 `project`) and inserts the axis words verbatim, never reworded:
 
 | Target | Where the style text goes | Included when |
 |---|---|---|
