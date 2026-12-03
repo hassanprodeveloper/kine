@@ -207,7 +207,7 @@ UNIQUE(project_id, subject_type, subject_id, stage): one row per stage and scope
 |---|---|---|
 | id | TEXT PK | |
 | node_id | TEXT FK | |
-| kind | TEXT | `sheet` \| `sheet_companion` (an extension version of a look, file `sheet_extend_vNN.png`; never the look's main sheet, DL-98 (3)) \| `shot_video` \| `studio` as the design shows (W24: no keyframe cards); whether `keyframe_start` \| `keyframe_end` stay is Unspecified (Q1) (Studio library, 16 §4; look_id/shot_id null) |
+| kind | TEXT | `sheet` \| `sheet_companion` (an extension version of a look, file `sheet_extend_vNN.png`; never the look's main sheet, DL-98 (3)) \| `shot_video` \| `studio` as the design shows (W24); `keyframe_start` \| `keyframe_end` stay: a shot's optional start/end image cards, made with the image model and approved like a take, sent as the first/last frame of the video request (V14-T01, Q1 answered) (Studio library, 16 §4; look_id/shot_id null) |
 | look_id / shot_id | TEXT NULL | exactly one set by kind |
 | selected_take_id | TEXT NULL | |
 | current_take_id | TEXT NULL | latest take (drives badge) |

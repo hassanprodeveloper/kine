@@ -11,8 +11,16 @@ export const CardGeneratePayloadSchema = z.strictObject({
 });
 export const CardGenerateResultSchema = z.strictObject({ takeIds: z.array(UlidSchema), deduped: z.literal(true).optional() });
 
+/** `card.createKeyframe` (V14-T01, U2): the shot's optional start or end keyframe card; a repeat answers `created: false`. */
+export const CardCreateKeyframePayloadSchema = z.strictObject({ shotId: UlidSchema, which: z.enum(["start", "end"]) });
+export const CardCreateKeyframeResultSchema = z.strictObject({ cardId: UlidSchema, created: z.boolean() });
+
 declare module "./map" {
   interface CommandMap {
+    "card.createKeyframe": {
+      payload: z.input<typeof CardCreateKeyframePayloadSchema>;
+      result: z.output<typeof CardCreateKeyframeResultSchema>;
+    };
     "card.generate": {
       payload: z.input<typeof CardGeneratePayloadSchema>;
       result: z.output<typeof CardGenerateResultSchema>;
@@ -21,5 +29,6 @@ declare module "./map" {
 }
 
 defineCommandSchemas({
+  "card.createKeyframe": { payload: CardCreateKeyframePayloadSchema, result: CardCreateKeyframeResultSchema },
   "card.generate": { payload: CardGeneratePayloadSchema, result: CardGenerateResultSchema },
 });

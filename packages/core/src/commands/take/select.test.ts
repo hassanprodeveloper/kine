@@ -155,4 +155,34 @@ describe('take.select', () => {
     expect(res).toMatchObject({ ok: false, error: { code: 'locked' } });
     expect((res as { error: { message: string } }).error.message).toContain('look.lock');
   });
+
+  // V14-T01 (6.04): selecting or approving a different take on shot N marks the chained shot N+1 stale.
+  const chainNext = (r: Rig, withTake: boolean) => {
+    r.open.tx((tx) => {
+      tx.sqlite.prepare("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,model_id,settings_json,spec_json,prompt_override,chain_prev) VALUES ('nx','s1','b','SH04',5,'seedance-2.5','{}','{}','p',1)").run();
+      tx.sqlite.prepare("INSERT INTO card (id,node_id,kind,shot_id,take_count) VALUES ('nxc','n1','shot_video','nx',?)").run(withTake ? 1 : 0);
+    });
+  };
+  const stale = (r: Rig) => rows(r, "SELECT stale_chain_at FROM shot WHERE id = 'nx'")[0];
+
+  it('sets stale_chain_at on the chained next shot that has a take when another take is selected', async () => {
+    const r = await boot();
+    const { cardId } = r.seed();
+    chainNext(r, true);
+    const a = addTake(r, cardId, 'ready');
+    const b = addTake(r, cardId, 'ready', 2);
+    await r.ok('take.select', { takeId: a });
+    expect(stale(r)).toEqual({ stale_chain_at: null }); // first selection: nothing changed
+    await r.ok('take.select', { takeId: b });
+    expect(stale(r)).toEqual({ stale_chain_at: 5000 });
+  });
+
+  it('does not mark a chained shot that has no take yet', async () => {
+    const r = await boot();
+    const { cardId } = r.seed();
+    chainNext(r, false);
+    await r.ok('take.select', { takeId: addTake(r, cardId, 'ready') });
+    await r.ok('take.select', { takeId: addTake(r, cardId, 'ready', 2) });
+    expect(stale(r)).toEqual({ stale_chain_at: null });
+  });
 });

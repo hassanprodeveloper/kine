@@ -39,8 +39,13 @@ export const ShotPreflightResultSchema = z.strictObject({ issues: z.array(Prefli
 export const ShotWritePromptsPayloadSchema = z.strictObject({ sceneId: UlidSchema });
 export const ShotWritePromptsResultSchema = z.strictObject({ shotIds: z.array(UlidSchema) });
 
+/** `shot.dismissStaleChain` (V14-T01, 6.04): clears `stale_chain_at` without regenerating. */
+export const ShotDismissStaleChainPayloadSchema = z.strictObject({ shotId: UlidSchema });
+export const ShotDismissStaleChainResultSchema = z.strictObject({ shotId: UlidSchema });
+
 declare module "./map" {
   interface CommandMap {
+    "shot.dismissStaleChain": { payload: z.input<typeof ShotDismissStaleChainPayloadSchema>; result: z.output<typeof ShotDismissStaleChainResultSchema> };
     "shot.create": { payload: z.input<typeof ShotCreatePayloadSchema>; result: z.output<typeof ShotCreateResultSchema> };
     "shot.update": { payload: z.input<typeof ShotUpdatePayloadSchema>; result: z.output<typeof ShotUpdateResultSchema> };
     "shot.updateMany": { payload: z.input<typeof ShotUpdateManyPayloadSchema>; result: z.output<typeof ShotUpdateManyResultSchema> };
@@ -51,6 +56,7 @@ declare module "./map" {
 }
 
 defineCommandSchemas({
+  "shot.dismissStaleChain": { payload: ShotDismissStaleChainPayloadSchema, result: ShotDismissStaleChainResultSchema },
   "shot.create": { payload: ShotCreatePayloadSchema, result: ShotCreateResultSchema },
   "shot.update": { payload: ShotUpdatePayloadSchema, result: ShotUpdateResultSchema },
   "shot.updateMany": { payload: ShotUpdateManyPayloadSchema, result: ShotUpdateManyResultSchema },

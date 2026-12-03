@@ -116,6 +116,17 @@ describe('SeedanceAdapter.buildPayload', () => {
     expect(p).not.toHaveProperty('omni_reference_task_type');
   });
 
+  it('frame mode drops look refs and sends ratio=adaptive (DL-34)', () => {
+    const refs: SeedanceRef[] = [
+      { kind: 'image', token: 'i', url: 'asset://look1' },
+      { kind: 'first_frame', token: 'f', url: 'https://example.invalid/f.png' },
+    ];
+    const p = setup().adapter.buildPayload(reqOf({ ratio: '16:9' }), refs) as { ratio: string; content: Array<{ role?: string }> };
+    expect(p.content.map((c) => c.role)).toEqual([undefined, 'first_frame']);
+    expect(p.ratio).toBe('adaptive');
+    expect(p).not.toHaveProperty('omni_reference_task_type');
+  });
+
   it('rejects invalid settings with invalid_request', () => {
     const { adapter } = setup();
     for (const bad of [{ resolution: '999p' }, { resolution: undefined }, { duration: 3 }, { duration: 2.5 }, { ratio: '5:4' }, { generate_audio: 'yes' }]) {

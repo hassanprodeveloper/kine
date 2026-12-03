@@ -206,7 +206,13 @@ export class SeedanceAdapter implements ModelAdapter {
     throw kineError('internal', 'Seedance formatPrompt is not implemented in slice 1', { at: this.now() });
   }
 
-  buildPayload(req: SeedanceRequest, refs: ResolvedRef[]): ProviderPayload {
+  buildPayload(req0: SeedanceRequest, refs0: ResolvedRef[]): ProviderPayload {
+    // DL-34: frame mode (a first and/or last frame) drops the look/reference refs and sends `ratio=adaptive` (SE-1, SE-2).
+    const frameMode = refs0.some((r) => r.kind === 'first_frame' || r.kind === 'last_frame');
+    const refs = frameMode ? refs0.filter((r) => r.kind === 'first_frame' || r.kind === 'last_frame') : refs0;
+    const req: SeedanceRequest = frameMode
+      ? { ...req0, params: { ...req0.params, ratio: 'adaptive' }, refs: { images: 0, videos: 0, audios: 0 }, refFiles: refs }
+      : req0;
     const block = this.validate({ ...req, refFiles: req.refFiles ?? refs }).find((i) => i.severity === 'block');
     if (block !== undefined) throw invalid(block.message, this.now());
     const fin = this.finalizeOf(req);

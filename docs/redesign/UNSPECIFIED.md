@@ -9,7 +9,7 @@ Safe default everywhere: leave today's behavior unchanged and build nothing new.
 | # | Item | Safe default in this plan | Limits |
 |---|---|---|---|
 | U1 | Scene autopilot | Not built; docs say "nothing generates automatically" (W21 is stated, so docs are not Unspecified) | none |
-| U2/Q1 | Keyframe cards; "Start and end frame are optional before generating" (node-spec note) | `CARD_KINDS` unchanged, no UI | S2-T15 |
+| U2/Q1 | Keyframe cards; "Start and end frame are optional before generating" (node-spec note) | Built by V14-T01 (keyframe slots on the shot video card, `card.createKeyframe`) | S2-T15 |
 | U3 | Last frame as next start; stale-chain warning | Not built; chain created by the split (A-7) | S4-T08 |
 | U4 | Generation form on canvas cards | Not built; inspector shows values read-only except Approve take and Finalize. **Built by V13-T08** (editable generation form in the inspector) | S4-T12, V13-T08 |
 | U5 | Reject with reasons, Compare, Re-roll, un-approve take | Rendered as drawn, inert | S4-T12 |

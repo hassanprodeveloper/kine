@@ -7,6 +7,8 @@ import { waitingOn, type ChainShot } from '../../domain/chain';
 import { createTakes } from '../../domain/generate-takes';
 import { takeRelPath, type TakeKind } from '../../domain/take';
 import { resolveVideoModelFor } from '../../domain/video-model';
+import { resolveSheetModel } from '../../domain/sheet-prompt';
+import { assertFrameSupport } from './create-keyframe';
 import type { ProjectTx } from '../../project/hooks';
 import type { OpenProject } from '../../project/service';
 import { defineCommand, type HandlerCtx } from '../define';
@@ -21,6 +23,7 @@ interface ShotRow {
   prompt_override: string | null;
   scene_folder: string;
 }
+const KEYFRAME_WHICH = { keyframe_start: 'start', keyframe_end: 'end' } as const;
 
 export const command = defineCommand({
   type: 'card.generate',
@@ -47,7 +50,8 @@ export function generateCard(
   const n = payload.variants ?? 1;
   const card = tx.sqlite.prepare('SELECT id, shot_id, kind, take_count FROM card WHERE id = ? AND deleted_at IS NULL').get(payload.cardId) as CardRow | undefined;
   if (card === undefined) throw bad(`unknown card ${payload.cardId}`);
-  if (card.kind !== 'shot_video' || card.shot_id === null) throw bad(`card ${card.id} is not a video card`);
+  const which = KEYFRAME_WHICH[card.kind as keyof typeof KEYFRAME_WHICH] as 'start' | 'end' | undefined;
+  if ((card.kind !== 'shot_video' && which === undefined) || card.shot_id === null) throw bad(`card ${card.id} is not a video or keyframe card`);
   const shot = tx.sqlite
     .prepare('SELECT s.id, s.folder_name, s.duration_sec, s.model_id, s.settings_json, s.prompt_override, sc.folder_name AS scene_folder FROM shot s JOIN scene sc ON sc.id = s.scene_id WHERE s.id = ?')
     .get(card.shot_id) as ShotRow | undefined;
@@ -60,6 +64,29 @@ export function generateCard(
   if (prev !== null) throw kineError('dependency_blocked', `${shot.folder_name} waits until ${prev} is approved.`, { at: ctx.now });
   // Q-1-19: the thin path's manual prompt is `shot.prompt_override`.
   if (shot.prompt_override === null || shot.prompt_override.trim() === '') throw bad('shot has no prompt');
+
+  const emitCtx = { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id };
+  if (which !== undefined) {
+    // V14-T01: a keyframe is an image take made with the shot's image model; it is approved like any take (take.approve).
+    assertFrameSupport(ctx, tx.sqlite, shot.model_id, which);
+    if (n > 1) throw bad('A keyframe is generated one take at a time');
+    const image = resolveSheetModel(ctx, tx.sqlite, undefined);
+    const imageSettings: Record<string, unknown> = {};
+    for (const p of image.params) if (p.default !== undefined) imageSettings[p.key] = p.default;
+    const version = String(card.take_count + 1).padStart(2, '0');
+    const relPath = `scenes/${shot.scene_folder}/${shot.folder_name}/keyframes/${which}_v${version}.png`;
+    return createTakes(tx, project, emitCtx, {
+      card,
+      n,
+      kind: 'standard',
+      modelId: image.id,
+      provider: image.provider,
+      now: ctx.now,
+      force: payload.force,
+      intent: { subject: card.id, prompt: shot.prompt_override, inputs: { n, settings: imageSettings, which } },
+      requestFor: () => ({ prompt: shot.prompt_override, modelId: image.id, provider: image.provider, settings: imageSettings, relPath, assetRole: 'keyframe' }),
+    });
+  }
 
   const manifest = resolveVideoModelFor(engine, tx.sqlite, shot.model_id);
   if (n > manifest.capabilities.variants.max) throw bad(`${manifest.displayName} allows at most ${manifest.capabilities.variants.max} variant(s) per request`);
@@ -76,7 +103,20 @@ export function generateCard(
   if (manifest.params.some((p) => p.key === 'draft')) settings.draft = kind === 'draft';
   const resolution = String(settings.resolution);
 
-  const emitCtx = { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id };
+  // An approved start/end keyframe goes out as the first/last frame (05 §7); only where the model supports it.
+  const frames = tx.sqlite
+    .prepare(
+      `SELECT c.kind, t.output_asset_id AS asset FROM card c JOIN take t ON t.id = c.selected_take_id
+       WHERE c.shot_id = ? AND c.kind IN ('keyframe_start','keyframe_end') AND c.deleted_at IS NULL AND t.approved_at IS NOT NULL AND t.output_asset_id IS NOT NULL`,
+    )
+    .all(shot.id) as { kind: keyof typeof KEYFRAME_WHICH; asset: string }[];
+  const references = frames
+    .filter((f) => (f.kind === 'keyframe_start' ? manifest.capabilities.frames.first : manifest.capabilities.frames.last))
+    .map((f) => ({ assetId: f.asset, role: f.kind === 'keyframe_start' ? 'first_frame' : 'last_frame' }));
+  // Regenerating answers the stale-chain warning (6.04).
+  if (tx.sqlite.prepare('UPDATE shot SET stale_chain_at = NULL WHERE id = ? AND stale_chain_at IS NOT NULL').run(shot.id).changes > 0) {
+    project.events.emit([{ type: 'shot.upserted', entityId: shot.id, data: { stale_chain_at: null } }], emitCtx);
+  }
   return createTakes(tx, project, emitCtx, {
     card,
     n,
@@ -85,10 +125,10 @@ export function generateCard(
     provider: manifest.provider,
     now: ctx.now,
     force: payload.force,
-    intent: { subject: card.id, prompt: shot.prompt_override, inputs: { n, settings, durationSec: shot.duration_sec } },
+    intent: { subject: card.id, prompt: shot.prompt_override, inputs: { n, settings, durationSec: shot.duration_sec, references } },
     requestFor: (number) => {
       const relPath = takeRelPath({ sceneFolder: shot.scene_folder, shotFolder: shot.folder_name, number, kind, resolution, modelId: manifest.id });
-      return { prompt: shot.prompt_override, modelId: manifest.id, provider: manifest.provider, durationSec: shot.duration_sec, settings, relPath };
+      return { prompt: shot.prompt_override, modelId: manifest.id, provider: manifest.provider, durationSec: shot.duration_sec, settings, relPath, ...(references.length > 0 ? { references } : {}) };
     },
   });
 }

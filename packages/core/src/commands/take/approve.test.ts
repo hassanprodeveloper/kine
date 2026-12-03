@@ -139,4 +139,26 @@ describe('take.approve', () => {
     expect(res.ok).toBe(false);
     expect(rows(r, 'SELECT status FROM shot WHERE id = ?', shotId)[0]).not.toMatchObject({ status: 'approved' });
   });
+
+  // V14-T01 (6.04): selecting or approving a different take on shot N marks the chained shot N+1 stale.
+  const chainNext = (r: Rig, withTake: boolean) => {
+    r.open.tx((tx) => {
+      tx.sqlite.prepare("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,model_id,settings_json,spec_json,prompt_override,chain_prev) VALUES ('nx','s1','b','SH04',5,'seedance-2.5','{}','{}','p',1)").run();
+      tx.sqlite.prepare("INSERT INTO card (id,node_id,kind,shot_id,take_count) VALUES ('nxc','n1','shot_video','nx',?)").run(withTake ? 1 : 0);
+    });
+  };
+  const stale = (r: Rig) => rows(r, "SELECT stale_chain_at FROM shot WHERE id = 'nx'")[0];
+
+  it('approving a different take than the selected one marks the chained next shot stale', async () => {
+    const r = await boot();
+    const { cardId } = r.seed();
+    chainNext(r, true);
+    const a = addTake(r, cardId, 'ready');
+    const t2 = ulid();
+    r.open.db.sqlite.prepare("INSERT INTO take (id,card_id,number,kind,request_json,status,created_at) VALUES (?,?,2,'standard','{}','ready',1)").run(t2, cardId);
+    await r.ok('take.approve', { takeId: a });
+    expect(stale(r)).toEqual({ stale_chain_at: null });
+    await r.ok('take.approve', { takeId: t2 });
+    expect(stale(r)).toEqual({ stale_chain_at: 5000 });
+  });
 });

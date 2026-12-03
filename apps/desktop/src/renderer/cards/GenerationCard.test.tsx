@@ -16,6 +16,10 @@ import {
   setMediaResolver,
   badgeFor,
   formatElapsed,
+  FrameStrip,
+  slotAction,
+  type FrameSlot,
+  type FrameStripProps,
   latestAttemptId,
   posterAssetId,
   selectCardView,
@@ -524,5 +528,44 @@ describe('model warning actions (DL-93 (3), PL-54)', () => {
   });
   it('no video model usable: only Open Providers', () => {
     expect(warningActions(0)).toEqual({ chooseModel: false, openProviders: true });
+  });
+});
+
+describe('keyframe slots and stale chain (V14-T01)', () => {
+  const none: FrameSlot = { cardId: '', takeId: '', state: '', approved: false };
+  const strip = (over: Partial<FrameStripProps> = {}): string =>
+    renderToStaticMarkup(
+      <FrameStrip supportsFirst supportsLast start={none} end={none} staleChain={false} busy={false} onSlot={() => undefined} onRegenerate={() => undefined} onDismiss={() => undefined} {...over} />,
+    );
+
+  it('shows the slots only when the model supports frames', () => {
+    expect(strip()).toContain('data-testid="frame-start"');
+    expect(strip()).toContain('data-testid="frame-end"');
+    expect(strip({ supportsLast: false })).not.toContain('frame-end');
+    expect(strip({ supportsFirst: false, supportsLast: false })).toBe('');
+  });
+
+  it('shows the stale warning with Regenerate and Dismiss', () => {
+    const html = strip({ supportsFirst: false, supportsLast: false, staleChain: true });
+    expect(html).toContain('data-testid="stale-chain"');
+    expect(html).toContain('Regenerate');
+    expect(html).toContain('Dismiss');
+    expect(strip()).not.toContain('stale-chain');
+  });
+
+  it('picks the slot action from the keyframe card state', () => {
+    const s = (state: string, approved = false): FrameSlot => ({ cardId: 'c', takeId: 't', state, approved });
+    expect([slotAction(none), slotAction(s('')), slotAction(s('ready')), slotAction(s('ready', true)), slotAction(s('generating')), slotAction(s('failed'))]).toEqual(['add', 'generate', 'approve', 'none', 'none', 'generate']);
+  });
+
+  it('selectCardView reads the keyframe card ids and the stale marker of the shot', () => {
+    const store = createKineStore();
+    store.setState({
+      entities: {
+        cards: { v1: { kind: 'shot_video', shot_id: 'h1' }, k1: { kind: 'keyframe_start', shot_id: 'h1' }, k2: { kind: 'keyframe_end', shot_id: 'other' } },
+        shots: { h1: { stale_chain_at: 7 } },
+      },
+    } as never);
+    expect(selectCardView(store.getState(), 'v1')).toMatchObject({ startCard: 'k1', endCard: '', staleChain: true });
   });
 });

@@ -14,7 +14,8 @@ import { Button, Progress, type BadgeTone } from '../ui';
 import { useDismiss } from '../ui/useDismiss';
 import { VideoCard, type VideoCardProps } from '../canvas/design/VideoCard';
 import { chainWaitText, clockLabel, pausedText, qualityOf, videoStateOf, waitingText } from './badge';
-import { ShotModelRow } from './ShotModel';
+import { ShotModelRow, resolveDefaultModel, useDefaultVideoModels, usableVideoModels } from './ShotModel';
+import type { CatalogModelsResult } from '@kine/schema';
 import { playerPool, type PlayerPool } from './player-pool';
 import styles from './GenerationCard.module.css';
 
@@ -59,6 +60,10 @@ export interface CardView {
   /** Id of the card's shot and its own `model_id` (DL-93); '' / null without a shot. */
   shotKey: string;
   shotModelId: string | null;
+  /** V14-T01: ids of the shot's start/end keyframe cards ('' when none) and the shot's `stale_chain_at` marker. */
+  startCard?: string;
+  endCard?: string;
+  staleChain?: boolean;
   /** Initials of the subjects whose looks the shot uses (`shot_look`, S4-T07), joined by `|`; '' when none. */
   avatars: string;
 }
@@ -143,6 +148,20 @@ function avatarsOf(s: KineState, shotId: unknown): string {
     .join('|');
 }
 
+/** V14-T01: a shot video card's keyframe card ids and stale-chain flag; empty for other cards. */
+function keyframeFields(s: KineState, card: Entity | undefined): Pick<CardView, 'startCard' | 'endCard' | 'staleChain'> {
+  if (card?.['kind'] !== 'shot_video' || typeof card['shot_id'] !== 'string') return { startCard: '', endCard: '', staleChain: false };
+  let startCard = '';
+  let endCard = '';
+  for (const [id, c] of Object.entries(s.entities['cards'] ?? {}) as [string, Entity][]) {
+    if (c['shot_id'] !== card['shot_id']) continue;
+    if (c['kind'] === 'keyframe_start') startCard = id;
+    else if (c['kind'] === 'keyframe_end') endCard = id;
+  }
+  const stale = (s.entities['shots']?.[card['shot_id']] as Entity | undefined)?.['stale_chain_at'];
+  return { startCard, endCard, staleChain: typeof stale === 'number' };
+}
+
 export function selectCardView(s: KineState, cardId: string): CardView {
   const card = s.entities['cards']?.[cardId] as Entity | undefined;
   const takeId = typeof card?.['current_take_id'] === 'string' ? card['current_take_id'] : '';
@@ -181,12 +200,132 @@ export function selectCardView(s: KineState, cardId: string): CardView {
     waitingOn: takeId === '' && card?.['kind'] === 'shot_video' ? prevShotOf(s, card['shot_id'], true) : '',
     prevShot: state === 'waiting' ? prevShotOf(s, card?.['shot_id']) : '',
     avatars: avatarsOf(s, card?.['shot_id']),
+    ...keyframeFields(s, card),
     shotKey: typeof card?.['shot_id'] === 'string' ? card['shot_id'] : '',
     shotModelId: ((): string | null => {
       const m = (s.entities['shots']?.[typeof card?.['shot_id'] === 'string' ? card['shot_id'] : ''] as Entity | undefined)?.['model_id'];
       return typeof m === 'string' && m !== '' ? m : null;
     })(),
   };
+}
+
+/** One keyframe slot as the strip shows it. */
+export interface FrameSlot {
+  /** '' when the keyframe card does not exist yet. */
+  cardId: string;
+  takeId: string;
+  state: string;
+  approved: boolean;
+}
+const NO_SLOT: FrameSlot = { cardId: '', takeId: '', state: '', approved: false };
+const BUSY_STATES = new Set(['waiting', 'submitting', 'submitted', 'generating', 'downloading']);
+
+/** What a slot's button does: add the card and generate, generate again, or approve the ready take. */
+export function slotAction(slot: FrameSlot): 'add' | 'generate' | 'approve' | 'none' {
+  if (slot.cardId === '') return 'add';
+  if (slot.approved) return 'none';
+  if (slot.state === 'ready') return 'approve';
+  return BUSY_STATES.has(slot.state) ? 'none' : 'generate';
+}
+
+export interface FrameStripProps {
+  /** H5: First/Last frame appear only when the model supports them. */
+  supportsFirst: boolean;
+  supportsLast: boolean;
+  start: FrameSlot;
+  end: FrameSlot;
+  staleChain: boolean;
+  busy: boolean;
+  onSlot(which: 'start' | 'end'): void;
+  onRegenerate(): void;
+  onDismiss(): void;
+}
+
+/** Start/end frame slots and the stale-chain warning of a shot video card (A-V14-T01-1, A-V14-T01-2). */
+export function FrameStrip(p: FrameStripProps) {
+  const slot = (which: 'start' | 'end', label: string, f: FrameSlot) => {
+    const action = slotAction(f);
+    const text = action === 'add' ? label : action === 'generate' ? `Generate ${label.toLowerCase()}` : action === 'approve' ? `Approve ${label.toLowerCase()}` : f.approved ? `${label} approved` : `${label} generating`;
+    return (
+      <Button key={which} className="k-btn--sm" variant="ghost" disabled={p.busy || action === 'none'} data-testid={`frame-${which}`} onClick={() => p.onSlot(which)}>
+        {text}
+      </Button>
+    );
+  };
+  if (!p.supportsFirst && !p.supportsLast && !p.staleChain) return null;
+  return (
+    <div className={`${styles['actions']} nodrag`} data-testid="frame-strip">
+      {p.supportsFirst ? slot('start', 'Start frame', p.start) : null}
+      {p.supportsLast ? slot('end', 'End frame', p.end) : null}
+      {p.staleChain ? (
+        <>
+          <span className={`caption ${styles['warn']}`} data-testid="stale-chain">
+            The previous shot changed
+          </span>
+          <Button className="k-btn--sm" disabled={p.busy} onClick={p.onRegenerate}>
+            Regenerate
+          </Button>
+          <Button className="k-btn--sm" variant="ghost" disabled={p.busy} onClick={p.onDismiss}>
+            Dismiss
+          </Button>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+const slotOf = (s: KineState, cardId: string): FrameSlot => {
+  if (cardId === '') return NO_SLOT;
+  const v = selectCardView(s, cardId);
+  return { cardId, takeId: v.takeId, state: v.state, approved: v.approved };
+};
+
+/** The strip wired to the store and the bridge; null for any card but a shot video card. */
+function ShotFrames({ v, cardId, stream }: { v: CardView; cardId: string; stream: `project:${string}` }) {
+  const start = useKine(useShallow((s: KineState) => slotOf(s, v.startCard ?? '')));
+  const end = useKine(useShallow((s: KineState) => slotOf(s, v.endCard ?? '')));
+  const defaults = useDefaultVideoModels();
+  const [catalog, setCatalog] = useState<CatalogModelsResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    getKine().query('catalog.models', {}, 'app').then((r) => void (live && setCatalog(r))).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (v.kind !== 'shot_video' || v.shotKey === '' || catalog === null) return null;
+  const id = v.shotModelId ?? resolveDefaultModel(usableVideoModels(catalog), defaults.film, defaults.app)?.id;
+  const frames = catalog.models.find((m) => m.id === id)?.capabilities.frames;
+  const run = (work: () => Promise<unknown>): void => {
+    setBusy(true);
+    work().catch(() => undefined).finally(() => setBusy(false));
+  };
+  const onSlot = (which: 'start' | 'end'): void => {
+    const f = which === 'start' ? start : end;
+    const action = slotAction(f);
+    if (action === 'approve') run(() => getKine().command('take.approve', { takeId: f.takeId }, stream));
+    else if (action === 'generate') run(() => getKine().command('card.generate', { cardId: f.cardId }, stream));
+    else if (action === 'add') {
+      run(async () => {
+        const made = (await getKine().command('card.createKeyframe', { shotId: v.shotKey, which }, stream)) as { cardId: string };
+        await getKine().command('card.generate', { cardId: made.cardId }, stream);
+      });
+    }
+  };
+  return (
+    <FrameStrip
+      supportsFirst={frames?.first === true}
+      supportsLast={frames?.last === true}
+      start={start}
+      end={end}
+      staleChain={v.staleChain === true}
+      busy={busy}
+      onSlot={onSlot}
+      onRegenerate={() => run(() => getKine().command('card.generate', { cardId }, stream))}
+      onDismiss={() => run(() => getKine().command('shot.dismissStaleChain', { shotId: v.shotKey }, stream))}
+    />
+  );
 }
 
 const PAUSE_TEXT: Record<string, string> = {
@@ -669,6 +808,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
     return (
       <>
         {v.state === 'generating' ? <GeneratingCard since={v.submittedAt} {...p} /> : <VideoCard {...p} />}
+        {lod ? null : <ShotFrames v={v} cardId={cardId} stream={stream} />}
         {menu !== null
           ? createPortal(
           <div ref={menuRef} className={`k-menu ${styles['cardMenu']}`} role="menu" aria-label="Card menu" style={{ '--menu-x': `${menu.x}px`, '--menu-y': `${menu.y}px` } as CSSProperties} onMouseLeave={() => setMenu(null)}>
@@ -804,6 +944,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
           </Button>
         </div>
       ) : null}
+      {lod ? null : <ShotFrames v={v} cardId={cardId} stream={stream} />}
       {error !== null ? (
         <div className={`caption ${styles['error']}`} role="alert">
           {error}
