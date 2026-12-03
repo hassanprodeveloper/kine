@@ -113,6 +113,18 @@ export function generateCard(
   const references = frames
     .filter((f) => (f.kind === 'keyframe_start' ? manifest.capabilities.frames.first : manifest.capabilities.frames.last))
     .map((f) => ({ assetId: f.asset, role: f.kind === 'keyframe_start' ? 'first_frame' : 'last_frame' }));
+  // V14-T02: a chained shot starts from the last frame of the previous shot's approved video take (04 §8); an approved start keyframe of its own wins.
+  if (self?.chain_prev && manifest.capabilities.frames.first && !references.some((r) => r.role === 'first_frame')) {
+    const prevId = chain.filter((o) => o.scene_id === self.scene_id && o.order_key < self.order_key).sort((a, b) => (a.order_key < b.order_key ? 1 : -1))[0]?.id;
+    const last = prevId === undefined ? undefined : (tx.sqlite
+      .prepare(
+        `SELECT k.id FROM card c JOIN take t ON t.card_id = c.id JOIN asset k ON k.parent_asset_id = t.output_asset_id AND k.role = 'keyframe' AND k.state = 'ready'
+         WHERE c.shot_id = ? AND c.kind = 'shot_video' AND c.deleted_at IS NULL AND t.approved_at IS NOT NULL AND t.deleted_at IS NULL
+         ORDER BY t.approved_at DESC, t.number DESC LIMIT 1`,
+      )
+      .get(prevId) as { id: string } | undefined);
+    if (last) references.push({ assetId: last.id, role: 'first_frame' });
+  }
   // Regenerating answers the stale-chain warning (6.04).
   if (tx.sqlite.prepare('UPDATE shot SET stale_chain_at = NULL WHERE id = ? AND stale_chain_at IS NOT NULL').run(shot.id).changes > 0) {
     project.events.emit([{ type: 'shot.upserted', entityId: shot.id, data: { stale_chain_at: null } }], emitCtx);

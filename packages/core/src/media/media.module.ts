@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { defineModule } from '../modules';
 import type { OpenProject } from '../project/service';
 import { FfmpegRunner, downloadProbe, ffmpegBinaries } from './ffmpeg';
+import { captureLastFrame } from './last-frame';
 import { makePoster } from './poster';
 import { sampleFrames, type SampleFramesResult } from './sample-frames';
 import { canMakeProxy, probeAndFillAsset, makeProxy, type MediaDeriveDeps } from './proxy';
@@ -29,13 +30,14 @@ declare module '../modules' {
   }
 }
 
-const PRIORITY = { probe: 0, poster: 1, proxy: 2 } as const;
+const PRIORITY = { probe: 0, poster: 1, lastFrame: 1, proxy: 2 } as const;
 
 export interface MissingWork {
   id: string;
   probe: boolean;
   poster: boolean;
   proxy: boolean;
+  lastFrame: boolean;
 }
 
 /**
@@ -50,15 +52,16 @@ export function findMissingWork(p: OpenProject, hasProxyEncoder: boolean): Missi
         .prepare(
           `SELECT a.id AS id, a.width IS NULL AS probe,
                   NOT EXISTS (SELECT 1 FROM asset c WHERE c.parent_asset_id = a.id AND c.role = 'poster') AS poster,
-                  NOT EXISTS (SELECT 1 FROM asset c WHERE c.parent_asset_id = a.id AND c.role = 'proxy') AS proxy
+                  NOT EXISTS (SELECT 1 FROM asset c WHERE c.parent_asset_id = a.id AND c.role = 'proxy') AS proxy,
+                  NOT EXISTS (SELECT 1 FROM asset c WHERE c.parent_asset_id = a.id AND c.role = 'keyframe') AS last_frame
            FROM asset a WHERE a.role = 'take' AND a.kind = 'video' AND a.state = 'ready'
            ORDER BY a.created_at, a.id`,
         )
-        .all() as { id: string; probe: number; poster: number; proxy: number }[],
+        .all() as { id: string; probe: number; poster: number; proxy: number; last_frame: number }[],
   );
   return rows
-    .map((r) => ({ id: r.id, probe: r.probe === 1, poster: r.poster === 1, proxy: r.proxy === 1 && hasProxyEncoder }))
-    .filter((r) => r.probe || r.poster || r.proxy);
+    .map((r) => ({ id: r.id, probe: r.probe === 1, poster: r.poster === 1, proxy: r.proxy === 1 && hasProxyEncoder, lastFrame: r.last_frame === 1 }))
+    .filter((r) => r.probe || r.poster || r.proxy || r.lastFrame);
 }
 
 export const mediaModule = defineModule({
@@ -78,12 +81,13 @@ export const mediaModule = defineModule({
     // Hardware H.264 or the VP9 fallback (Q-1-104): either one means a proxy can be made.
     const hasProxyEncoder = (): Promise<boolean> => canMakeProxy(runner, platform).catch(() => false);
 
-    const enqueueTake = async (p: OpenProject, assetId: string, need = { probe: true, poster: true, proxy: true }): Promise<void> => {
+    const enqueueTake = async (p: OpenProject, assetId: string, need = { probe: true, poster: true, proxy: true, lastFrame: true }): Promise<void> => {
       if (!available) return;
       const group = p.id;
       const proxy = need.proxy && (await hasProxyEncoder());
       if (need.probe) queue.add({ key: `${p.id}:probe:${assetId}`, priority: PRIORITY.probe, group, run: async (signal) => void (await probeAndFillAsset(deps(p), assetId, signal)) });
       if (need.poster) queue.add({ key: `${p.id}:poster:${assetId}`, priority: PRIORITY.poster, group, run: async (signal) => void (await makePoster(deps(p), assetId, { signal })) });
+      if (need.lastFrame) queue.add({ key: `${p.id}:last-frame:${assetId}`, priority: PRIORITY.lastFrame, group, run: async (signal) => void (await captureLastFrame(deps(p), assetId, { signal })) });
       if (proxy) queue.add({ key: `${p.id}:proxy:${assetId}`, priority: PRIORITY.proxy, group, run: async (signal) => void (await makeProxy(deps(p), assetId, { signal })) });
     };
     // idle() must also wait for enqueues still awaiting the encoder list.
@@ -123,7 +127,7 @@ export const mediaModule = defineModule({
       },
       enqueueProbe(projectId, assetId) {
         const p = open.get(projectId);
-        if (p) schedule(() => enqueueTake(p, assetId, { probe: true, poster: false, proxy: false }));
+        if (p) schedule(() => enqueueTake(p, assetId, { probe: true, poster: false, proxy: false, lastFrame: false }));
       },
       sampleFrames: (a) => sampleFrames(runner, a),
       idle: async () => {

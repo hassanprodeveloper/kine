@@ -350,7 +350,7 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 |---|---|---|---|---|---|
 | 6.01 | *Built by V14-T01 (film-workflow). Held by `docs/redesign/PLAN.final.md`: keyframes Unspecified (owner): U2/Q1.* Keyframe cards (start/end) | `core/commands/card/*`, `ShotCardNode` | Generate/approve start (and optional end) with image model | unit | `feat: generate shot keyframes` |
 | 6.02 | First/last frame roles (built by V14-T01) | adapters | Seedance first/last frame payloads; rules (ratio adaptive) | contract golden | `feat: send keyframes as first and last frames` |
-| 6.03 | Last-frame capture | `core/media/frames.ts` | `return_last_frame` where supported else ffmpeg | unit | `feat: capture last frame of takes` |
+| 6.03 | Last-frame capture | `core/media/frames.ts` | `return_last_frame` where supported else ffmpeg | unit | `feat: capture last frame of takes` (done: V14-T02) |
 | 6.04 | Strict chaining | `core/domain/chain.ts`, scheduler | Blocked until previous final approved (DL-09) | unit | `feat: chain shots on approved finals` |
 | 6.05 | *Stale-chain half built by V14-T01. Held by `docs/redesign/PLAN.final.md`: Unspecified (owner): U3; chaining stays (6.04, W23).* Use last frame as next start + stale chain | take commands, UI | Action + warning | unit + Playwright | `feat: reuse last frame and flag stale chains` |
 | 6.06 | Slice e2e | `e2e/continuity.spec.ts` | | e2e | `test(e2e): cover keyframes and chaining` |

@@ -151,6 +151,24 @@ describe('card.generate', () => {
     expect(rows(r, 'SELECT * FROM attempt')).toHaveLength(1);
   });
 
+  it('a chained shot starts from the previous shot approved take last-frame asset (V14-T02)', async () => {
+    const r = await boot();
+    const { cardId, shotId } = r.seed();
+    r.open.tx((tx) => {
+      const q = (sql: string, ...a: unknown[]) => void tx.sqlite.prepare(sql).run(...a);
+      q("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,model_id,settings_json,spec_json,prompt_override,status) VALUES ('prev','s1','0','SH02',5,'seedance-2.5','{}','{}','p','approved')");
+      q('UPDATE shot SET chain_prev = 1 WHERE id = ?', shotId);
+      q("INSERT INTO card (id,node_id,kind,shot_id) VALUES ('pc','n1','shot_video','prev')");
+      q("INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at) VALUES ('PV','video','take','scenes/S012_rooftop/SH02/takes/T01_std_480p_m.mp4','ready','generated',1)");
+      q("INSERT INTO asset (id,kind,role,rel_path,state,origin,parent_asset_id,created_at) VALUES ('PK','image','keyframe','scenes/S012_rooftop/SH02/keyframes/last_T01.png','ready','derived','PV',1)");
+      q("INSERT INTO take (id,card_id,number,kind,request_json,status,output_asset_id,approved_at,created_at) VALUES ('pt','pc',1,'standard','{}','ready','PV',1,1)");
+    });
+    await r.ok('card.generate', { cardId });
+    const req = JSON.parse(rows(r, 'SELECT request_json FROM take WHERE card_id = ?', cardId)[0]!.request_json as string);
+    expect(req.references).toEqual([{ assetId: 'PK', role: 'first_frame' }]);
+    expect(JSON.stringify(req)).not.toContain('last_frame_url');
+  });
+
   it('numbers later takes T02… per card and uses the manifest draft resolution', async () => {
     const r = await boot();
     const { cardId } = r.seed();
