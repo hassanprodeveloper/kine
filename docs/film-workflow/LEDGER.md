@@ -53,7 +53,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V2-T11 | done | kine-builder | kine-reviewer | a345065b | 1 |
 | V2-T12 | done | kine-builder | kine-reviewer | 475e0fb9 | 1 |
 | V2-T13 | done | kine-builder | kine-reviewer | bb2254a2 | 1 |
-| V2-T14 | todo | | | | |
+| V2-T14 | done | kine-builder | kine-reviewer | 708041b9 | 1 |
 | V13-T01 | todo | | | | |
 | V13-T02 | todo | | | | |
 | V13-T03 | done | kine-builder | kine-reviewer | 26db2ad | 1 |
