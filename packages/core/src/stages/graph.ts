@@ -11,7 +11,7 @@ export const STAGE_EDGES: ReadonlyArray<readonly [StageRef, StageRef]> = [
   [{ subjectType: 'project', stage: 'script' }, { subjectType: 'project', stage: 'scenes' }],
   [{ subjectType: 'project', stage: 'scenes' }, { subjectType: 'scene', stage: 'scene' }],
   [{ subjectType: 'scene', stage: 'scene' }, { subjectType: 'shot', stage: 'shot' }],
-  // V6 (DL-V6-T09): the scene bible and the director plan sit between the scene and its shots.
+  // V6 (DL-112): the scene bible and the director plan sit between the scene and its shots.
   [{ subjectType: 'scene', stage: 'scene' }, { subjectType: 'scene', stage: 'bible' }],
   [{ subjectType: 'scene', stage: 'bible' }, { subjectType: 'scene', stage: 'plan' }],
   [{ subjectType: 'scene', stage: 'plan' }, { subjectType: 'shot', stage: 'shot' }],
