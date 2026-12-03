@@ -44,6 +44,8 @@ erDiagram
 | schema_version | INTEGER | mirrors drizzle migration count |
 | settings_json | TEXT | `ProjectSettings`: default image/video model, aspect, resolution, duration, draft default, per-provider concurrency override, `timelineFps` (24\|25\|30, default 24; EDL/FCPXML), `dialogueLanguage` (default `English`; Seedance dialogue language clause), autoDraftReview (DL-10) |
 | style_json | TEXT | style block: lens, lighting, palette, filmLook, freeText (seeded from the brief's visual style on create, DL-97) |
+| style_policy_json | TEXT | `style_policy {inAssetImages: boolean, inVideoPrompts: boolean}`, default both `true` (DL-104): whether the formatter inserts the style text into asset-image prompts and into video prompts (05 §6) |
+| style_lock_json | TEXT NULL | `style_lock` (DL-104): the approved test image (media id) plus a fixed set of style axes as short text (e.g. lens, light, palette, film look, texture, pace); the words are reused verbatim by the formatter; null until the user approves a lock |
 | brief_json | TEXT NULL | film brief `FilmBriefSchema` (DL-97): description, type, typeOther, style, styleCustom, aspectRatio, tone[], length; null for films created without one |
 | script_locked_version_id | TEXT NULL | set on script approval; cleared by `script.duplicate` (DL-69) |
 | script_current_version_id | TEXT NULL | the version the Script node shows and edits; the newest (migration 0004, DL-69) |

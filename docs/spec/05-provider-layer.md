@@ -319,6 +319,16 @@ formatPrompt(spec, { manifest, style, sceneStyleOverride, refsOrdered, subjects 
 | 5. Budget | When `chars > prompt.maxChars` (or `recommendedChars` if set), drop or trim fields in order: sound → mood → continuity → lighting detail → environment detail → style free text. Never drop subjectAction, ref tokens or dialogue. If it is still too long, the prompt is blocked with `preflight_failed` and the user is told to shorten it. |
 | 6. Override | `shot.prompt_override` (user-edited) replaces the output of steps 1–5. The formatter then only validates length and token presence. |
 
+**Style text per target (DL-104).** The formatter reads `project.style_policy` and the project's `style_lock` (02 `project`) and inserts the axis words verbatim, never reworded:
+
+| Target | Where the style text goes | Included when |
+|---|---|---|
+| Asset image (subject, look, location) | After the subject or place description, as the last sentence block, before any negative | `style_policy.inAssetImages` |
+| Video prompt | In step 3's style block position (after lighting and mood, before dialogue); a scene style override replaces it | `style_policy.inVideoPrompts` |
+| Keyframe image | Same as the video prompt | `style_policy.inVideoPrompts` |
+
+The approved style-lock test image is also attached as a style reference where the model's manifest accepts a `style` ref. When a switch is off, the style block is omitted for that target and listed in `truncatedFields`. Step 5 trims style free text first; the lock's axis words are trimmed only after it.
+
 Claude rewrite runs only when a skill applies in mode `rewrite` (DL-14, [11](11-skills.md)). The rewritten prompt goes through steps 5–6. The take stores both prompts in `take.request_json.promptBeforeRewrite` and `.prompt`.
 
 ## 7. Reference assembly
