@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { ulid } from 'ulid';
-import type { FilmBrief } from '@kine/schema';
+import type { FilmBrief, VideoType } from '@kine/schema';
 import type { AppDb } from '../app/db';
 import { projects as projectsTable } from '../app/schema';
 import { SqliteCommandJournal, type CommandJournal } from '../events/command-journal';
@@ -19,7 +19,8 @@ import { cleanTmp } from '../storage/atomic';
 import { fitSlugToRoot, MAX_SLUG, slugify, slugRoom, uniqueSlug } from '../storage/slug';
 import { openProjectDb, PROJECT_DB_FILE, type ProjectDb } from './db';
 import { createProjectFolders } from './folders';
-import { COMMON_INPUTS, validateGiven, withDefaults } from './preferences';
+import { profileFor } from '../director/profiles';
+import { inputsFor, validateGiven, withDefaults } from './preferences';
 import { acquireLock, isPidAlive, type LockEnv, type LockHandle } from './lock';
 import {
   buildHooks,
@@ -79,7 +80,7 @@ export interface CreatedProject {
 
 export interface ProjectService {
   /** Creates the folder tree, project.db (migrated), the project row and the registry row. Leaves it closed. */
-  create(input: { name: string; root: string; brief?: FilmBrief; defaultVideoModel?: string; preferences?: Record<string, unknown> }): CreatedProject;
+  create(input: { name: string; root: string; brief?: FilmBrief; defaultVideoModel?: string; preferences?: Record<string, unknown>; videoType?: VideoType }): CreatedProject;
   /** Takes the lock, migrates, cleans `tmp/`, runs open hooks and starts the project stream. Re-entrant. */
   open(id: string, opts?: { takeOver?: boolean }): OpenProject;
   close(id: string): void;
@@ -136,10 +137,11 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
     emit: (inputs) => events.emit(inputs),
   });
 
-  function create({ name, root, brief: givenBrief, defaultVideoModel, preferences }: { name: string; root: string; brief?: FilmBrief; defaultVideoModel?: string; preferences?: Record<string, unknown> }): CreatedProject {
+  function create({ name, root, brief: givenBrief, defaultVideoModel, preferences, videoType = 'custom' }: { name: string; root: string; brief?: FilmBrief; defaultVideoModel?: string; preferences?: Record<string, unknown>; videoType?: VideoType }): CreatedProject {
     const cleanName = name.trim();
     if (cleanName === '') throw kineError('invalid_request', 'film name is empty', { at: clock.now() });
-    validateGiven(preferences ?? {}, COMMON_INPUTS, clock.now());
+    const inputs = inputsFor(profileFor(videoType));
+    validateGiven(preferences ?? {}, inputs, clock.now());
     // DL-111 (3): aspect and language answers write through so the brief and settings keep one value.
     const given = preferences ?? {};
     const aspect = given['aspectRatio'];
@@ -149,7 +151,7 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
       ...(defaultVideoModel === undefined ? {} : { defaultVideoModel }),
       ...(typeof language === 'string' ? { dialogueLanguage: language } : {}),
     };
-    const stored = { fields: withDefaults(given, COMMON_INPUTS, brief?.aspectRatio), custom: [], profileOverrides: {} };
+    const stored = { fields: withDefaults(given, inputs, brief?.aspectRatio), custom: [], profileOverrides: {} };
     mkdirSync(root, { recursive: true });
     const parent = resolve(root);
 
@@ -180,6 +182,7 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
               slug,
               schemaVersion: db.schemaVersion,
               settingsJson: JSON.stringify(settings),
+              videoType,
               preferencesJson: JSON.stringify(stored),
               styleJson: brief === undefined ? '{}' : JSON.stringify(styleSeedFor(brief)),
               briefJson: brief === undefined ? null : JSON.stringify(brief),

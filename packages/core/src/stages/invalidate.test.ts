@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { openProjectDb } from '../project/db';
 import { REAL_PROJECT_MIGRATIONS } from '../project/__fixtures__/v2-db';
-import { invalidateForAsset, invalidateForLook, invalidateForScene, invalidateForScript } from './invalidate';
+import { invalidateForAsset, invalidateForVideoType, invalidateForLook, invalidateForScene, invalidateForScript } from './invalidate';
 import { listStages, upsertStage } from './repo';
 
 let dir: string;
@@ -71,4 +71,12 @@ it('is idempotent and only emits and spends nothing', () => {
   expect(emit).not.toHaveBeenCalled();
   invalidateForScript(p.orm, env());
   for (const call of emit.mock.calls) for (const e of call[0]) expect(e.type).toBe('stage.updated');
+});
+
+it('a video-type switch marks the injected director-plan stages; the shipped list is empty', () => {
+  expect(invalidateForVideoType(p.orm, env())).toBe(0);
+  expect(status('project', 'p1', 'scenes')).toBe('confirmed');
+  expect(invalidateForVideoType(p.orm, env(), [{ subjectType: 'project', stage: 'scenes' }])).toBe(1);
+  expect(status('project', 'p1', 'scenes')).toBe('needs_review');
+  expect(status('shot', 'h1', 'shot')).toBe('confirmed');
 });

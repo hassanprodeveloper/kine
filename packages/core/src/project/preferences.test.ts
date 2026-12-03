@@ -1,6 +1,7 @@
 // Common director inputs (V3-T01, DL-111 (3)): defaults, resolution, validation and the preamble block.
 import { describe, expect, it } from 'vitest';
-import { COMMON_INPUTS, preferencesBlock, resolvePreferences, validateGiven, withDefaults } from './preferences';
+import { profileFor } from '../director/profiles';
+import { COMMON_INPUTS, inputsFor, preferencesBlock, resolvePreferences, validateGiven, withDefaults } from './preferences';
 
 describe('preferences', () => {
   it('lists the seven common fields with the Q-V3-2 defaults', () => {
@@ -44,5 +45,20 @@ describe('preferences', () => {
     for (const i of COMMON_INPUTS) expect(block).toContain(i.label);
     expect(block).toContain('Length (seconds): not set');
     expect(block.trimEnd().endsWith('- Mood: calm')).toBe(true);
+  });
+
+  it('inputsFor extends the common fields with the profile defaults and inputs', () => {
+    const ins = inputsFor(profileFor('music_video'));
+    expect(ins.map((i) => i.key)).toEqual([...COMMON_INPUTS.map((i) => i.key), 'trackLengthSec']);
+    const d = withDefaults({}, ins);
+    expect(d['lengthSec']).toEqual({ value: 210, source: 'default' });
+    expect(d['trackLengthSec']).toEqual({ value: null, source: 'default' });
+    expect(withDefaults({}, inputsFor(profileFor('short_video')))['aspectRatio']?.value).toBe('9:16');
+  });
+  it('lists a kept field of a lacking input under its old key, and prints the type label', () => {
+    const stored = { fields: { platform: { value: 'TikTok', source: 'user' as const } }, custom: [], profileOverrides: {} };
+    const r = resolvePreferences(stored, inputsFor(profileFor('short_film')));
+    expect(r.at(-1)).toMatchObject({ key: 'platform', value: 'TikTok', source: 'user' });
+    expect(preferencesBlock(r, [], 'Short film')).toContain('- Video type: Short film');
   });
 });

@@ -1,0 +1,20 @@
+{
+  "id": "short_video",
+  "label": "Short video",
+  "inputs": [
+    {
+      "key": "platform",
+      "label": "Platform",
+      "type": "text",
+      "default": null,
+      "why": "frame and pace for where it is watched"
+    }
+  ],
+  "defaultLengthSec": 60,
+  "defaultAspectRatio": "9:16",
+  "structureOptions": [],
+  "shotRules": [],
+  "soundRules": [],
+  "pacing": {},
+  "checks": []
+}

@@ -1,8 +1,9 @@
 // project.setPreferences (V3-T01, DL-111 (3)): given fields are stored with source `user`, the rest are untouched.
 // `aspectRatio` writes through to brief_json and `language` to settings_json.dialogueLanguage (one value for DL-97 and Seedance readers).
-import { parsePreferencesJson, ProjectSetPreferencesPayloadSchema, ProjectSetPreferencesResultSchema, type ProjectPreferences } from '@kine/schema';
+import { parsePreferencesJson, ProjectSetPreferencesPayloadSchema, ProjectSetPreferencesResultSchema, type ProjectPreferences, type VideoType } from '@kine/schema';
 import { kineError } from '../../errors';
-import { COMMON_INPUTS, validateGiven } from '../../project/preferences';
+import { effectiveProfile, isProfileSettingKey } from '../../director/profiles';
+import { inputsFor, validateGiven } from '../../project/preferences';
 import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
 
@@ -13,10 +14,15 @@ export const command = defineCommand({
   stream: 'project',
   handle(ctx, { fields = {}, custom, profileOverrides }) {
     const open = openUnlockedProject(ctx);
-    validateGiven(fields, COMMON_INPUTS, ctx.now);
+    const type = (open.db.sqlite.prepare('SELECT video_type AS v FROM project').get() as { v: VideoType }).v;
+    const inputs = inputsFor(effectiveProfile(type));
+    validateGiven(fields, inputs, ctx.now);
+    const badOverride = Object.keys(profileOverrides ?? {}).find((k) => !isProfileSettingKey(k));
+    if (badOverride !== undefined) throw kineError('invalid_request', `Unknown profile setting: ${badOverride}`, { at: ctx.now });
+    if (profileOverrides !== undefined) effectiveProfile(type, profileOverrides); // a bad value fails the profile schema
     if (custom !== undefined) {
       const keys = custom.map((c) => c.key);
-      const dup = keys.find((k, i) => keys.indexOf(k) !== i) ?? keys.find((k) => COMMON_INPUTS.some((i) => i.key === k));
+      const dup = keys.find((k, i) => keys.indexOf(k) !== i) ?? keys.find((k) => inputs.some((i) => i.key === k));
       if (dup !== undefined) throw kineError('invalid_request', `Custom field key is duplicated or reserved: ${dup}`, { at: ctx.now });
     }
     const emitCtx = { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id };

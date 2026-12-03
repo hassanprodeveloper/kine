@@ -4,7 +4,7 @@ import { type StageRecord } from '@kine/schema';
 import type { ProjectOrm } from '../project/db';
 import { look, scene, shot, shotLook, stageRecord } from '../project/schema';
 import { moveStage, type StageEmit } from './repo';
-import { downstreamStages, type StageRef } from './graph';
+import { DIRECTOR_PLAN_STAGES, downstreamStages, type StageRef } from './graph';
 
 export type { StageEmit } from './repo';
 
@@ -74,3 +74,7 @@ export function invalidateForAsset(db: ProjectOrm, env: InvalidateEnv, assetId: 
   const looks = db.select({ id: look.id }).from(look).where(or(eq(look.lockedSheetAssetId, assetId), eq(look.voiceRefAssetId, assetId))).all().map((r) => r.id);
   return mark(db, env, [{ subjectType: 'shot', subjectIds: shotIdsOfLooks(db, looks), stage: 'shot' }]);
 }
+
+/** The video type changed: the director-plan stages (own subject: the project) become `needs_review`; nothing is redone. */
+export const invalidateForVideoType = (db: ProjectOrm, env: InvalidateEnv, stages: StageRef[] = DIRECTOR_PLAN_STAGES): number =>
+  mark(db, env, stages.map((s) => ({ subjectType: s.subjectType, stage: s.stage, subjectIds: s.subjectType === 'project' ? [env.projectId] : ('all' as const) })));

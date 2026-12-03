@@ -13,6 +13,9 @@ export const STAGE_EDGES: ReadonlyArray<readonly [StageRef, StageRef]> = [
   [{ subjectType: 'scene', stage: 'scene' }, { subjectType: 'shot', stage: 'shot' }],
 ];
 
+/** Stages whose results follow the director's plan; V5+ fill this (empty until a director stage exists). A video-type switch marks them `needs_review`. */
+export const DIRECTOR_PLAN_STAGES: StageRef[] = [];
+
 const same = (a: StageRef, b: StageRef): boolean => a.subjectType === b.subjectType && a.stage === b.stage;
 
 /** Every stage reachable from `from` (excluding itself), breadth first. */

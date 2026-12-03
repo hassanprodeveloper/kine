@@ -1,6 +1,6 @@
 // Common director inputs (V3-T01, DL-111 (3)): the fields every film is asked once, their defaults (Q-V3-2),
 // resolution of stored values, validation of given values and the "# Film preferences" preamble block.
-import { ASPECT_RATIOS, type ProjectPreferences, type PreferenceValue } from '@kine/schema';
+import { ASPECT_RATIOS, type DirectorProfile, type ProjectPreferences, type PreferenceValue } from '@kine/schema';
 import { kineError } from '../errors';
 
 export type InputType = 'number' | 'text' | 'choice' | 'boolean' | 'list';
@@ -27,6 +27,15 @@ export const COMMON_INPUTS: readonly PreferenceInput[] = [
   { key: 'mustHaveShots', label: 'Must-have shots', type: 'list', default: [], why: 'Shots the film cannot go without.' },
   { key: 'brandRules', label: 'Brand rules', type: 'list', default: [], why: 'Colors, logos or wording to respect.' },
 ];
+
+/** Common inputs plus the profile's: `lengthSec` and `aspectRatio` default to the profile's, its own inputs follow (V3-T08). */
+export function inputsFor(profile: DirectorProfile): PreferenceInput[] {
+  const common = COMMON_INPUTS.map((i) =>
+    i.key === 'lengthSec' ? { ...i, default: profile.defaultLengthSec } : i.key === 'aspectRatio' ? { ...i, default: profile.defaultAspectRatio } : i,
+  );
+  const extra = profile.inputs.map((i) => ({ key: i.key, label: i.label, type: i.type, default: i.default ?? null, why: i.why, ...(i.options === undefined ? {} : { options: i.options }) }));
+  return [...common, ...extra];
+}
 
 export interface ResolvedField {
   key: string;
@@ -75,10 +84,19 @@ export function withDefaults(given: Record<string, unknown>, inputs: readonly Pr
 /** Stored values over defaults, in input order; a field never stored shows its default. */
 export function resolvePreferences(stored: ProjectPreferences, inputs: readonly PreferenceInput[], briefAspect?: string): ResolvedField[] {
   const defaults = withDefaults({}, inputs, briefAspect);
-  return inputs.map((i) => {
+  const own = inputs.map((i) => {
     const v = stored.fields[i.key] ?? defaults[i.key]!;
     return { key: i.key, label: i.label, type: i.type, why: i.why, value: v.value, source: v.source };
   });
+  // Fields of an input the current profile lacks (kept after a type switch) stay listed under their old key.
+  const kept = Object.entries(stored.fields)
+    .filter(([k]) => !inputs.some((i) => i.key === k))
+    .map(([k, v]): ResolvedField => ({ key: k, label: k, type: kindOf(v.value), why: '', value: v.value, source: v.source }));
+  return [...own, ...kept];
+}
+
+function kindOf(v: unknown): InputType {
+  return typeof v === 'number' ? 'number' : typeof v === 'boolean' ? 'boolean' : Array.isArray(v) ? 'list' : 'text';
 }
 
 function show(v: unknown): string {
@@ -88,8 +106,8 @@ function show(v: unknown): string {
   return String(v);
 }
 
-/** The preamble block: each field as `label: value`, custom fields last. */
-export function preferencesBlock(fields: readonly ResolvedField[], custom: ProjectPreferences['custom'] = []): string {
-  const lines = [...fields.map((f) => `${f.label}: ${show(f.value)}`), ...custom.map((c) => `${c.label}: ${show(c.value.value)}`)];
+/** The preamble block: the video type label (when given), each field as `label: value`, custom fields last. */
+export function preferencesBlock(fields: readonly ResolvedField[], custom: ProjectPreferences['custom'] = [], typeLabel?: string): string {
+  const lines = [...(typeLabel === undefined ? [] : [`Video type: ${typeLabel}`]), ...fields.map((f) => `${f.label}: ${show(f.value)}`), ...custom.map((c) => `${c.label}: ${show(c.value.value)}`)];
   return `${PREFERENCES_HEADING}\n\n${lines.map((l) => `- ${l}`).join('\n')}`;
 }

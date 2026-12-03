@@ -1,0 +1,12 @@
+{
+  "id": "custom",
+  "label": "Custom",
+  "inputs": [],
+  "defaultLengthSec": null,
+  "defaultAspectRatio": "16:9",
+  "structureOptions": [],
+  "shotRules": [],
+  "soundRules": [],
+  "pacing": {},
+  "checks": []
+}

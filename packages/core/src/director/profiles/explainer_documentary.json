@@ -1,0 +1,20 @@
+{
+  "id": "explainer_documentary",
+  "label": "Explainer / documentary",
+  "inputs": [
+    {
+      "key": "audience",
+      "label": "Audience",
+      "type": "text",
+      "default": null,
+      "why": "pitch the explanation to the viewer"
+    }
+  ],
+  "defaultLengthSec": 300,
+  "defaultAspectRatio": "16:9",
+  "structureOptions": [],
+  "shotRules": [],
+  "soundRules": [],
+  "pacing": {},
+  "checks": []
+}

@@ -1,0 +1,12 @@
+{
+  "id": "long_form_film",
+  "label": "Long-form film",
+  "inputs": [],
+  "defaultLengthSec": 5400,
+  "defaultAspectRatio": "16:9",
+  "structureOptions": [],
+  "shotRules": [],
+  "soundRules": [],
+  "pacing": {},
+  "checks": []
+}

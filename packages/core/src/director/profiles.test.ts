@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+import { VIDEO_TYPES } from '@kine/schema';
+import { buildProfiles, effectiveProfile, loadProfiles, profileFor } from './profiles';
+
+describe('director profiles', () => {
+  it('ships exactly the seven video types, each valid', () => {
+    expect([...loadProfiles().keys()].sort()).toEqual([...VIDEO_TYPES].sort());
+  });
+  it('carries the Q-V3-2 defaults and type inputs', () => {
+    expect(profileFor('short_video')).toMatchObject({ defaultLengthSec: 60, defaultAspectRatio: '9:16' });
+    expect(profileFor('custom').defaultLengthSec).toBeNull();
+    expect(profileFor('music_video').inputs.map((i) => i.key)).toEqual(['trackLengthSec']);
+    expect(profileFor('drama_episode').inputs.map((i) => i.key)).toEqual(['seriesTitle', 'episodeNumber']);
+  });
+  it('a broken file fails naming it', () => {
+    expect(() => buildProfiles({ './profiles/bad.json': { default: { id: 'bad' } } })).toThrow('./profiles/bad.json');
+  });
+  it('effectiveProfile applies an override and ignores a non-setting key', () => {
+    expect(effectiveProfile('short_film', { defaultLengthSec: 90 }).defaultLengthSec).toBe(90);
+    expect(effectiveProfile('short_film', { nope: 1 })).toEqual(profileFor('short_film'));
+  });
+  it('profileFor refuses an unknown id', () => {
+    expect(() => profileFor('zzz')).toThrow('zzz');
+  });
+});

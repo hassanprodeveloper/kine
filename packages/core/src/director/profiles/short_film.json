@@ -1,0 +1,12 @@
+{
+  "id": "short_film",
+  "label": "Short film",
+  "inputs": [],
+  "defaultLengthSec": 600,
+  "defaultAspectRatio": "16:9",
+  "structureOptions": [],
+  "shotRules": [],
+  "soundRules": [],
+  "pacing": {},
+  "checks": []
+}

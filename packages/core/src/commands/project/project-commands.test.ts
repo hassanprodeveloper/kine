@@ -323,6 +323,82 @@ describe('preferences (V3-T01, SL-02)', () => {
     expect(q.fields.find((f) => f.key === 'voice')).toMatchObject({ value: 'warm', source: 'user' });
     expect(q.fields.find((f) => f.key === 'aspectRatio')).toMatchObject({ value: '16:9', source: 'default' });
     expect(q.custom.map((c) => c.key)).toEqual(['mood']);
-    expect(q.profile).toBeNull();
+    expect(q.profile).toMatchObject({ id: 'custom' });
+  });
+});
+
+describe('video type (V3-T08, SL-03)', () => {
+  const brief = { type: 'drama', style: 'anime', aspectRatio: '16:9', tone: ['warm'], length: 'short' };
+  const stored = (r: Rig, id: string) => {
+    const sqlite = r.projects.current(id)!.db.sqlite;
+    const p = sqlite.prepare('SELECT video_type AS v, preferences_json AS p FROM project').get() as { v: string; p: string };
+    return { type: p.v, prefs: JSON.parse(p.p) as { fields: Record<string, { value: unknown; source: string }>; profileOverrides: Record<string, unknown> }, sqlite };
+  };
+  async function open(payload: Record<string, unknown>) {
+    const r = await boot();
+    const c = await r.ok<{ id: string }>('command', 'project.create', { name: 'Type', ...payload });
+    await r.ok('command', 'project.open', { id: c.id });
+    return { r, id: c.id, stream: `project:${c.id}` };
+  }
+
+  it('registers setVideoType and director.profiles', () => {
+    expect(discoverCommands().get('project.setVideoType')?.stream).toBe('project');
+    expect(discoverQueries().get('director.profiles')?.stream).toBe('app');
+  });
+
+  it('create with music_video stores the type and profile defaults', async () => {
+    const { r, id } = await open({ videoType: 'music_video' });
+    const s = stored(r, id);
+    expect(s.type).toBe('music_video');
+    expect(s.prefs.fields['lengthSec']).toEqual({ value: 210, source: 'default' });
+    expect(s.prefs.fields['trackLengthSec']).toEqual({ value: null, source: 'default' });
+  });
+
+  it('create defaults to custom', async () => {
+    const { r, id } = await open({});
+    expect(stored(r, id).type).toBe('custom');
+  });
+
+  it('setVideoType keeps user fields, re-defaults the rest, redoes nothing', async () => {
+    const { r, id, stream } = await open({ videoType: 'short_video', brief: { ...brief, aspectRatio: '9:16' } });
+    await r.ok('command', 'project.setPreferences', { fields: { lengthSec: 45, platform: 'TikTok' }, profileOverrides: { defaultLengthSec: 30 } }, stream);
+    const res = await r.ok<{ invalidatedCount: number }>('command', 'project.setVideoType', { videoType: 'drama_episode' }, stream);
+    expect(res.invalidatedCount).toBe(0);
+    const s = stored(r, id);
+    expect(s.type).toBe('drama_episode');
+    expect(s.prefs.fields['lengthSec']).toEqual({ value: 45, source: 'user' });
+    expect(s.prefs.fields['aspectRatio']).toEqual({ value: '16:9', source: 'default' });
+    expect(s.prefs.fields['platform']).toEqual({ value: 'TikTok', source: 'user' });
+    expect(s.prefs.fields['seriesTitle']).toEqual({ value: null, source: 'default' });
+    expect(s.prefs.profileOverrides).toEqual({ defaultLengthSec: 30 });
+    for (const t of ['job', 'attempt', 'llm_run']) expect((s.sqlite.prepare(`SELECT count(*) AS n FROM ${t}`).get() as { n: number }).n).toBe(0);
+    const q = await r.ok<{ videoType: string; fields: { key: string }[] }>('query', 'project.preferences', {}, stream);
+    expect(q.videoType).toBe('drama_episode');
+    expect(q.fields.map((f) => f.key)).toContain('platform');
+  });
+
+  it('the same type writes nothing', async () => {
+    const { r, id, stream } = await open({ videoType: 'short_film' });
+    const before = stored(r, id).sqlite.prepare('SELECT count(*) AS n FROM event').get();
+    const res = await r.ok<{ invalidatedCount: number }>('command', 'project.setVideoType', { videoType: 'short_film' }, stream);
+    expect(res.invalidatedCount).toBe(0);
+    expect(stored(r, id).sqlite.prepare('SELECT count(*) AS n FROM event').get()).toEqual(before);
+  });
+
+  it('setPreferences applies a profile override and refuses a bad key or value', async () => {
+    const { r, stream } = await open({ videoType: 'short_film' });
+    await r.ok('command', 'project.setPreferences', { profileOverrides: { defaultLengthSec: 90 } }, stream);
+    const q = await r.ok<{ profile: { defaultLengthSec: number } }>('query', 'project.preferences', {}, stream);
+    expect(q.profile.defaultLengthSec).toBe(90);
+    for (const bad of [{ nope: 1 }, { defaultLengthSec: 'x' }]) {
+      const res = await r.call('command', 'project.setPreferences', { profileOverrides: bad }, stream);
+      expect(res.ok).toBe(false);
+    }
+  });
+
+  it('director.profiles lists the seven profiles on the app stream', async () => {
+    const r = await boot();
+    const q = await r.ok<{ profiles: { id: string }[] }>('query', 'director.profiles', {});
+    expect(q.profiles).toHaveLength(7);
   });
 });

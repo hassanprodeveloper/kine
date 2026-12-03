@@ -1,8 +1,9 @@
 // project.preferences (V3-T01, DL-111): every common field resolved with value and source, custom fields,
-// benchmark, style policy and lock. `profile` is null until V3-T08.
+// benchmark, style policy and lock. `profile` is the effective video-type profile.
 import { parseBenchmarkJson, parsePreferencesJson, parseStyleLockJson, parseStylePolicyJson, FilmBriefSchema, ProjectPreferencesPayloadSchema, ProjectPreferencesResultSchema, type VideoType } from '@kine/schema';
 import { kineError } from '../errors';
-import { COMMON_INPUTS, resolvePreferences } from '../project/preferences';
+import { effectiveProfile } from '../director/profiles';
+import { inputsFor, resolvePreferences } from '../project/preferences';
 import { defineQuery } from './define';
 
 function briefAspect(text: string | null): string | undefined {
@@ -27,10 +28,11 @@ export const query = defineQuery({
       .prepare('SELECT video_type AS v, preferences_json AS p, benchmark_json AS b, style_policy_json AS sp, style_lock_json AS sl, brief_json AS br FROM project')
       .get() as { v: VideoType; p: string; b: string | null; sp: string; sl: string | null; br: string | null };
     const stored = parsePreferencesJson(row.p);
+    const profile = effectiveProfile(row.v, stored.profileOverrides);
     return {
       videoType: row.v,
-      profile: null,
-      fields: resolvePreferences(stored, COMMON_INPUTS, briefAspect(row.br)),
+      profile,
+      fields: resolvePreferences(stored, inputsFor(profile), briefAspect(row.br)),
       custom: stored.custom.map((c) => ({ key: c.key, label: c.label, value: c.value.value, source: c.value.source })),
       benchmark: parseBenchmarkJson(row.b),
       stylePolicy: parseStylePolicyJson(row.sp),

@@ -1,5 +1,6 @@
 // project.preferences query (DL-111): the director's inputs as resolved for this film, with their sources.
 import * as z from "zod";
+import { DirectorProfileSchema } from "../director-profile";
 import { BenchmarkSchema, PreferenceSourceSchema, StyleLockSchema, StylePolicySchema, VideoTypeSchema } from "../preferences";
 import { defineQuerySchemas } from "./map";
 
@@ -14,8 +15,8 @@ export const PreferenceFieldSchema = z.strictObject({
 });
 export const ProjectPreferencesResultSchema = z.strictObject({
   videoType: VideoTypeSchema,
-  /** The effective video-type profile; null until V3-T08. */
-  profile: z.record(z.string(), z.unknown()).nullable(),
+  /** The effective video-type profile (overrides applied). */
+  profile: DirectorProfileSchema,
   fields: z.array(PreferenceFieldSchema),
   custom: z.array(z.strictObject({ key: z.string(), label: z.string(), value: z.unknown(), source: PreferenceSourceSchema })),
   benchmark: BenchmarkSchema.nullable(),

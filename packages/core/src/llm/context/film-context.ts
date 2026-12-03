@@ -6,7 +6,8 @@ import { FILM_CONTEXT_REL_PATH } from '../../context/film';
 import { parsePreferencesJson } from '@kine/schema';
 import { parseStyleBlock, styleBlockText } from '../../domain/style';
 import { readGuide } from '../../film/guide';
-import { COMMON_INPUTS, preferencesBlock, resolvePreferences } from '../../project/preferences';
+import { effectiveProfile } from '../../director/profiles';
+import { inputsFor, preferencesBlock, resolvePreferences } from '../../project/preferences';
 import type { OpenProject } from '../../project/service';
 
 export const FILM_GUIDE_INSTRUCTION = "Follow the Film guide. Every prompt you write must state the film's visual style in the guide's words; never switch style.";
@@ -35,16 +36,18 @@ export function filmPreamble(project: OpenProject, opts: { sceneId?: string; les
   const sqlite = project.db.sqlite;
   const guide = readGuide(project)?.trim() ?? '';
   const filmMd = readFilmMd(project)?.trim() ?? '';
-  const proj = sqlite.prepare('SELECT style_json, preferences_json FROM project').get() as { style_json: string | null; preferences_json: string } | undefined;
+  const proj = sqlite.prepare('SELECT style_json, preferences_json, video_type FROM project').get() as { style_json: string | null; preferences_json: string; video_type: string } | undefined;
   // DL-111 (3): only a film that stored preferences gets the block (an older film keeps an empty preamble).
+  const videoType = proj?.video_type ?? 'custom';
   const prefs = parsePreferencesJson(proj?.preferences_json ?? null);
+  const profile = effectiveProfile(videoType, prefs.profileOverrides);
   const hasPrefs = Object.keys(prefs.fields).length > 0 || prefs.custom.length > 0;
   const scene =
     opts.sceneId === undefined ? undefined : (sqlite.prepare('SELECT style_override_json FROM scene WHERE id = ?').get(opts.sceneId) as { style_override_json: string | null } | undefined);
   const style = styleBlockText(parseStyleBlock(parseJson(proj?.style_json)), parseStyleBlock(parseJson(scene?.style_override_json)));
   const parts = [
     guide === '' ? null : `# Film guide\n\n${guide}`,
-    hasPrefs ? preferencesBlock(resolvePreferences(prefs, COMMON_INPUTS), prefs.custom) : null,
+    hasPrefs ? preferencesBlock(resolvePreferences(prefs, inputsFor(profile)), prefs.custom, profile.label) : null,
     opts.lessons === undefined || opts.lessons.length === 0 ? null : `${LESSONS_HEADING}\n\n${opts.lessons.map((t) => `- ${t}`).join('\n')}`,
     filmMd === '' ? null : `# Film context\n\n${filmMd}`,
     style === null ? null : style,

@@ -1,0 +1,27 @@
+{
+  "id": "drama_episode",
+  "label": "Drama episode",
+  "inputs": [
+    {
+      "key": "seriesTitle",
+      "label": "Series title",
+      "type": "text",
+      "default": null,
+      "why": "keep the series consistent"
+    },
+    {
+      "key": "episodeNumber",
+      "label": "Episode number",
+      "type": "number",
+      "default": null,
+      "why": "place the episode in the series"
+    }
+  ],
+  "defaultLengthSec": 1500,
+  "defaultAspectRatio": "16:9",
+  "structureOptions": [],
+  "shotRules": [],
+  "soundRules": [],
+  "pacing": {},
+  "checks": []
+}

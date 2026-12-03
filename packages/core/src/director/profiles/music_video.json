@@ -1,0 +1,20 @@
+{
+  "id": "music_video",
+  "label": "Music video",
+  "inputs": [
+    {
+      "key": "trackLengthSec",
+      "label": "Track length (seconds)",
+      "type": "number",
+      "default": null,
+      "why": "cut to the song's length"
+    }
+  ],
+  "defaultLengthSec": 210,
+  "defaultAspectRatio": "16:9",
+  "structureOptions": [],
+  "shotRules": [],
+  "soundRules": [],
+  "pacing": {},
+  "checks": []
+}

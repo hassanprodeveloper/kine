@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { UlidSchema } from "../ids";
+import { VideoTypeSchema } from "../preferences";
 import { FilmBriefSchema } from "../film-brief";
 import { defineCommandSchemas } from "./map";
 
@@ -14,6 +15,8 @@ export const ProjectCreatePayloadSchema = z.strictObject({
   defaultVideoModel: z.string().min(1).optional(),
   /** DL-111 (3): common-field answers; unanswered fields are written with their default and source `default`. */
   preferences: z.record(z.string(), z.unknown()).optional(),
+  /** DL-111 (1): the video type; default `custom`. */
+  videoType: VideoTypeSchema.optional(),
 });
 export const ProjectCreateResultSchema = z.strictObject({
   id: UlidSchema,
@@ -56,6 +59,9 @@ export const ProjectSetPreferencesResultSchema = z.strictObject({});
 /** `project.resume {projectId}` (V13-T13): restarts the open film's waiting and paused attempts in script order; a still-paused provider keeps its attempts. */
 export const ProjectResumePayloadSchema = z.strictObject({ projectId: UlidSchema });
 export const ProjectResumeResultSchema = z.strictObject({ resumed: z.number().int().nonnegative() });
+/** `project.setVideoType` (DL-111): re-defaults default-sourced fields, marks director-plan stages `needs_review`. */
+export const ProjectSetVideoTypePayloadSchema = z.strictObject({ videoType: VideoTypeSchema });
+export const ProjectSetVideoTypeResultSchema = z.strictObject({ invalidatedCount: z.number().int().nonnegative() });
 
 declare module "./map" {
   interface CommandMap {
@@ -70,6 +76,10 @@ declare module "./map" {
     "project.resume": {
       payload: z.input<typeof ProjectResumePayloadSchema>;
       result: z.output<typeof ProjectResumeResultSchema>;
+    };
+    "project.setVideoType": {
+      payload: z.input<typeof ProjectSetVideoTypePayloadSchema>;
+      result: z.output<typeof ProjectSetVideoTypeResultSchema>;
     };
     "project.open": {
       payload: z.input<typeof ProjectOpenPayloadSchema>;
@@ -94,6 +104,7 @@ defineCommandSchemas({
   "project.create": { payload: ProjectCreatePayloadSchema, result: ProjectCreateResultSchema },
   "project.setPreferences": { payload: ProjectSetPreferencesPayloadSchema, result: ProjectSetPreferencesResultSchema },
   "project.resume": { payload: ProjectResumePayloadSchema, result: ProjectResumeResultSchema },
+  "project.setVideoType": { payload: ProjectSetVideoTypePayloadSchema, result: ProjectSetVideoTypeResultSchema },
   "project.open": { payload: ProjectOpenPayloadSchema, result: ProjectOpenResultSchema },
   "project.close": { payload: ProjectClosePayloadSchema, result: ProjectCloseResultSchema },
   "project.rename": { payload: ProjectRenamePayloadSchema, result: ProjectRenameResultSchema },
