@@ -12,6 +12,12 @@ describe('director profiles', () => {
     expect(profileFor('music_video').inputs.map((i) => i.key)).toEqual(['trackLengthSec']);
     expect(profileFor('drama_episode').inputs.map((i) => i.key)).toEqual(['seriesTitle', 'episodeNumber']);
   });
+  it('every shipped profile has an empty skills slot, passed through the effective profile', () => {
+    for (const id of VIDEO_TYPES) {
+      expect(profileFor(id).skills).toEqual([]);
+      expect(effectiveProfile(id, { skills: [{ id: 'x', step: 'y' }] }).skills).toEqual([]);
+    }
+  });
   it('a broken file fails naming it', () => {
     expect(() => buildProfiles({ './profiles/bad.json': { default: { id: 'bad' } } })).toThrow('./profiles/bad.json');
   });

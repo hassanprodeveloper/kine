@@ -14,6 +14,11 @@ describe('DirectorProfileSchema', () => {
     expect(DirectorProfileSchema.safeParse({ ...ok, defaultAspectRatio: '4:3' }).success).toBe(false);
     expect(DirectorProfileSchema.safeParse({ ...ok, inputs: [{ key: 'k', label: 'K', type: 'date', default: null, why: 'w' }] }).success).toBe(false);
   });
+  it('skills slot: defaults empty, parses an entry, refuses a missing step', () => {
+    expect(DirectorProfileSchema.parse(ok).skills).toEqual([]);
+    expect(DirectorProfileSchema.safeParse({ ...ok, skills: [{ id: 'x', step: 'treatment.write' }] }).success).toBe(true);
+    expect(DirectorProfileSchema.safeParse({ ...ok, skills: [{ id: 'x' }] }).success).toBe(false);
+  });
   it('lists the overridable settings', () => {
     expect(PROFILE_SETTING_KEYS).toHaveLength(7);
   });

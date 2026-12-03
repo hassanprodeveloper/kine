@@ -24,6 +24,8 @@ export const DirectorProfileSchema = z.strictObject({
   soundRules: z.array(z.string()),
   pacing: z.record(z.string(), z.number().nullable()),
   checks: z.array(z.string()),
+  /** Hook only (V3-T09): SKILL.md package ids per LLM step; ships empty, nothing reads it in Layer 1. */
+  skills: z.array(z.strictObject({ id: z.string().min(1), step: z.string().min(1) })).default([]),
 });
 export type DirectorProfile = z.output<typeof DirectorProfileSchema>;
 

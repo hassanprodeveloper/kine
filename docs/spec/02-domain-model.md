@@ -57,7 +57,7 @@ erDiagram
 
 ### Video-type profiles (DL-111)
 
-A profile is data, never enforced. One file per type: `packages/core/src/director/profiles/<id>.json`, validated by `packages/schema/src/director-profile.ts`. Fields: `inputs[] = {key, label, type: 'text'|'number'|'boolean'|'choice'|'list', default, why, options?}`; default length and aspect; treatment structure options; shot rules; sound rules; pacing thresholds; applicable director checks; `skills` (empty until V3-T09). Values owned by later slices (structure V5, shot rules V6, sound, pacing and checks V12) ship empty or null. `custom` has no structure, rules or thresholds and applies only universal checks. The project's `profileOverrides` are applied over the file to give the effective profile; the file is never changed.
+A profile is data, never enforced. One file per type: `packages/core/src/director/profiles/<id>.json`, validated by `packages/schema/src/director-profile.ts`. Fields: `inputs[] = {key, label, type: 'text'|'number'|'boolean'|'choice'|'list', default, why, options?}`; default length and aspect; treatment structure options; shot rules; sound rules; pacing thresholds; applicable director checks; `skills[] = {id, step}` (`id` names a SKILL.md package, `step` the LLM step id it would apply to; ships empty and is unused in Layer 1; not overridable). Values owned by later slices (structure V5, shot rules V6, sound, pacing and checks V12) ship empty or null. `custom` has no structure, rules or thresholds and applies only universal checks. The project's `profileOverrides` are applied over the file to give the effective profile; the file is never changed.
 
 ### idea
 | id | node_id | premise | genre | tone | target_length_min | audience | logline | synopsis | acts_json | updated_at |
