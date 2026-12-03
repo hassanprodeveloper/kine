@@ -78,12 +78,12 @@ Event = { seq: number, ts: number, type: EventType, entityId: string, data: unkn
 | `export.updated` | exportId, state, progress, out_rel_path, error | ✓ |
 | `lesson.upserted` | lesson row fields (status `proposed`\|`approved`\|`dismissed`) | ✓ |
 | `catalog.updated` (app) | per-model health (`ok`\|`retired`, successor) | ✓ |
-| `stage.updated` | projectId, stage, subjectId, status, previousStatus, reason?: `invalidated`\|`reopened`\|`user`\|`engine` | ✓ |
+| `stage.invalidated` | subject `{type, id}`, stage, because; a stage record became `needs_review` (V2-T03; `packages/schema/src/events/stage.ts:6`) | ✓ |
 | `scene.reopened` | projectId, sceneId, invalidatedCount | ✓ |
 
 Events added 2026-11-28 (Phase 1 rulings): `idea.upserted`, `export.updated`, `lesson.upserted`, `catalog.updated`, following the `<entity>.upserted` pattern.
 
-Events added 2026-12-03 (DL-107, DL-109): `stage.updated`, `scene.reopened`.
+Events added 2026-12-03 (DL-107, DL-109): `stage.invalidated` (`packages/schema/src/events/stage.ts:6`), `scene.reopened` (`packages/schema/src/events/scene.ts:29`). The planned generic `stage.updated` is not built; only invalidation emits a stage event.
 
 ## 3. Commands (V1 catalogue)
 
@@ -174,7 +174,9 @@ Classification (V2-T01; every command file exports `meta`, checked by `packages/
 | `await.stage` | `{subject: {type, id}, stage, timeoutMs, until?}` → `{status}` (V2-T08, ST-08): long-poll on the stage ledger; resolves with the stage status once it is not `generating` or `not_started` (or is one of `until`), else `timeout`. `timeoutMs` is 1 to 60000. Stateless: it reads `stage_record`, so it works after an engine restart. |
 | `<op>.quote` (`card.quote`, `shots.quote`, `sheet.quote`; V2-T06) | `{amount, unit, confidence: 'exact'\|'estimate'\|'unknown', items}`; read-only, never calls a provider. Demo manifests cost demo credits (`exact`); a real model without a sourced price fact returns `amount: null`, `unknown`, shown as "price unknown". |
 
-Stage changes travel on the one event `stage.updated {projectId, stage, subjectId, status, previousStatus, reason?: 'invalidated' | 'reopened' | 'user' | 'engine'}`; invalidation emits it with `status: needs_review` and `reason: 'invalidated'`. `scene.reopen` also emits `scene.reopened {projectId, sceneId, invalidatedCount}` before its `stage.updated` rows. Both events are persisted and replayable like other entity events; invalidation emits one `stage.updated` per affected stage, in the same transaction as the change that caused it. Statuses are defined in 04 §"Stage ledger and invalidation".
+Stage changes travel on `stage.invalidated {subject: {type, id}, stage, because}` (`packages/schema/src/events/stage.ts:6`); invalidation emits one per affected stage, in the same transaction as the change that caused it (`packages/core/src/stages/invalidate.ts:53`). `scene.reopen` (`packages/core/src/commands/scene/reopen.ts:45`) also emits `scene.reopened {projectId, sceneId, invalidatedCount}` before those rows. Both events are persisted and replayable like other entity events. Statuses are defined in 04 §"Stage ledger and invalidation".
+
+Code locations (V2): `project.stages` `packages/core/src/queries/projectStages.ts:36`; `project.next` `projectNext.ts:19`; `await.stage` `awaitStage.ts:12`; `card.quote` `card-quote.ts:8`; `shots.quote` `shots-quote.ts:8`; `sheet.quote` `sheet-quote.ts:8`; `storage.usage` `storage-usage.ts:7` (all in `packages/core/src/queries/`); `storage.deleteUnselectedTakes` `packages/core/src/commands/storage/delete-unselected-takes.ts:23` and `storage.purgeProxies` `purge-proxies.ts:20` (destructive, approval); intent dedupe `packages/core/src/commands/dedupe.ts:15`; `meta` check `packages/core/src/commands/meta.test.ts:1`.
 
 ## 5. Resumable stream
 
