@@ -24,6 +24,18 @@ export function subjectIdsKey(s: KineState, kind: string): string {
     .join(',');
 }
 
+/** The Add button and, while `adding`, its dialog (a pure shell so the wiring is testable without a DOM). */
+export function ElementsAddControl({ adding, onOpen, onClose }: { adding: boolean; onOpen(): void; onClose(): void }) {
+  return (
+    <>
+      <Button variant="secondary" className="nodrag" data-testid="add-element" onClick={onOpen}>
+        Add element
+      </Button>
+      {adding && <AddElementDialog onClose={onClose} />}
+    </>
+  );
+}
+
 const ElementsNode = memo(function ElementsNode({ selected }: NodeProps) {
   const lod = useLowDetail();
   const keys = useKine((s) => SECTIONS.map((x) => subjectIdsKey(s, x.key)).join('|'));
@@ -40,17 +52,12 @@ const ElementsNode = memo(function ElementsNode({ selected }: NodeProps) {
     key: 'add',
     title: '',
     count: 1,
-    cards: (
-      <Button variant="secondary" className="nodrag" data-testid="add-element" onClick={() => setAdding(true)}>
-        Add element
-      </Button>
-    ),
+    cards: <ElementsAddControl adding={adding} onOpen={() => setAdding(true)} onClose={() => setAdding(false)} />,
   });
   const count = lists.reduce((n, l) => n + l.length, 0);
   return (
     <div data-testid="elements-node">
       <ElementsNodeView count={count} sections={sections} selected={selected === true} lod={lod} />
-      {adding && <AddElementDialog onClose={() => setAdding(false)} />}
     </div>
   );
 });

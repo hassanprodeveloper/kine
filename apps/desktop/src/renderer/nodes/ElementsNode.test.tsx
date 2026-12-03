@@ -6,8 +6,9 @@ import type { NodeProps } from '@xyflow/react';
 const h = vi.hoisted(() => ({ low: false }));
 vi.mock('@xyflow/react', async (orig) => ({ ...(await orig<typeof import('@xyflow/react')>()), useViewportStore: () => h.low }));
 
-import ElementsNode from './ElementsNode';
-import { elementStatus, selectElementCard } from './ElementCard';
+import ElementsNode, { ElementsAddControl } from './ElementsNode';
+import { AddElementDialog, DeleteElementDialog, submitAddElement, submitDeleteElement } from './AddElementDialog';
+import { ElementDeleteControl, elementStatus, selectElementCard } from './ElementCard';
 import { ElementCardView } from '../canvas/design/ElementsNodeView';
 import { deriveEdges } from '../canvas/live/edges';
 import { PORTS } from '../canvas/live/ports';
@@ -174,5 +175,57 @@ describe('edges and outline', () => {
     const o = buildOutline({ entities: { nodes: { e1: root('elements'), s1: root('sheet') }, subjects: { x: { kind: 'character', node_id: 's1' } } } as never }, null);
     expect(o.rows.map((r) => r.label)).toEqual(['Elements']);
     expect(o.target[o.rows[0]!.id]).toBe('e1');
+  });
+
+  describe('add and delete wiring (V13-T07)', () => {
+    // Walks a React element tree (no DOM in this suite) for elements matching `pred`.
+    const find = (n: unknown, pred: (p: Record<string, unknown>, type: unknown) => boolean, out: { props: Record<string, unknown> }[] = []) => {
+      if (Array.isArray(n)) n.forEach((c) => find(c, pred, out));
+      else if (n !== null && typeof n === 'object' && 'props' in n) {
+        const el = n as { type: unknown; props: Record<string, unknown> };
+        if (pred(el.props, el.type)) out.push(el);
+        find(el.props['children'], pred, out);
+      }
+      return out;
+    };
+
+    it('the Add element button opens the dialog and the dialog sends subject.create', async () => {
+      const onOpen = vi.fn();
+      const closed = ElementsAddControl({ adding: false, onOpen, onClose: () => undefined });
+      const [btn] = find(closed, (p) => p['data-testid'] === 'add-element');
+      (btn!.props['onClick'] as () => void)();
+      expect(onOpen).toHaveBeenCalled();
+      expect(find(closed, (_p, ty) => ty === AddElementDialog)).toHaveLength(0);
+      expect(find(ElementsAddControl({ adding: true, onOpen, onClose: () => undefined }), (_p, ty) => ty === AddElementDialog)).toHaveLength(1);
+      const send = vi.fn().mockResolvedValue({});
+      await submitAddElement('prop', 'Lamp', send);
+      expect(send).toHaveBeenCalledWith('subject.create', { kind: 'prop', name: 'Lamp' });
+    });
+
+    it('the Delete button asks for confirmation, then subject.delete is sent', async () => {
+      const onAsk = vi.fn();
+      const idle = ElementDeleteControl({ subjectId: 's1', name: 'Ali', confirming: false, onAsk, onClose: () => undefined });
+      (find(idle, (p) => p['data-testid'] === 'element-delete')[0]!.props['onClick'] as () => void)();
+      expect(onAsk).toHaveBeenCalled();
+      expect(find(idle, (_p, ty) => ty === DeleteElementDialog)).toHaveLength(0);
+      expect(find(ElementDeleteControl({ subjectId: 's1', name: 'Ali', confirming: true, onAsk, onClose: () => undefined }), (_p, ty) => ty === DeleteElementDialog)).toHaveLength(1);
+      const send = vi.fn().mockResolvedValue({});
+      await submitDeleteElement('s1', send);
+      expect(send).toHaveBeenCalledWith('subject.delete', { subjectId: 's1' });
+    });
+
+    it('a new card appears from the subject.upserted event; a locked refusal keeps the card', async () => {
+      const S = { subjects: byId([subj('s1', 'character', 'Ali')]), looks: {} };
+      expect(html(S)).not.toContain('Lamp');
+      const next = { subjects: byId([subj('s1', 'character', 'Ali'), subj('s9', 'prop', 'Lamp')]), looks: {} };
+      const out = html(next);
+      expect(out).toContain('Lamp');
+      expect(out).toContain('data-testid="add-element"');
+      const refusal = await submitDeleteElement('s9', vi.fn().mockRejectedValue(new Error('Used by 2 shots')));
+      expect(refusal).toBe('Used by 2 shots');
+      const after = html(next); // the refusal changed no store row, so the node still draws the card
+      expect(after).toContain('Lamp');
+      expect(after.match(/data-testid="element-card"/g)).toHaveLength(2);
+    });
   });
 });

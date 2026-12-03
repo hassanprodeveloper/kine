@@ -60,6 +60,16 @@ export function selectElementCard(s: KineState, subjectId: string): ElementCardD
   };
 }
 
+/** The Delete button and, while `confirming`, its confirm dialog (a pure shell so the wiring is testable without a DOM). */
+export function ElementDeleteControl({ subjectId, name, confirming, onAsk, onClose }: { subjectId: string; name: string; confirming: boolean; onAsk(): void; onClose(): void }) {
+  return (
+    <>
+      <IconButton className="nodrag" label={`Delete ${name}`} icon={<Icon name="trash" size={14} />} data-testid="element-delete" onClick={onAsk} />
+      {confirming && <DeleteElementDialog subjectId={subjectId} name={name} onClose={onClose} />}
+    </>
+  );
+}
+
 export const ElementCard = memo(function ElementCard({ subjectId }: { subjectId: string }) {
   const d = useKine(useShallow((s: KineState) => selectElementCard(s, subjectId)));
   const projectId = useKine((s) => s.ui.projectId);
@@ -85,8 +95,7 @@ export const ElementCard = memo(function ElementCard({ subjectId }: { subjectId:
           onPress={() => select({ kind: 'element', id: subjectId })}
         />
       </div>
-      <IconButton className="nodrag" label={`Delete ${d.name}`} icon={<Icon name="trash" size={14} />} data-testid="element-delete" onClick={() => setConfirming(true)} />
-      {confirming && <DeleteElementDialog subjectId={subjectId} name={d.name} onClose={() => setConfirming(false)} />}
+      <ElementDeleteControl subjectId={subjectId} name={d.name} confirming={confirming} onAsk={() => setConfirming(true)} onClose={() => setConfirming(false)} />
     </div>
   );
 });
