@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cutsTilingProblem, ShotCutInputSchema, ShotCutSchema, ShotSpecSchema } from './shotspec';
+import { cutsTilingProblem, PromptLintIssueSchema, ShotCutInputSchema, ShotCutSchema, ShotSpecSchema } from './shotspec';
 
 const spec = {
   subjectAction: 'Ana lights a lantern.', shotSize: 'MS', cameraAngle: null, cameraMovement: null, lens: null, lighting: null, mood: null,
@@ -37,5 +37,15 @@ describe('cutsTilingProblem and ShotCutSchema (DL-105 (2))', () => {
     expect(ShotCutSchema.safeParse({ ...c, action: '' }).success).toBe(false);
     expect(ShotCutSchema.safeParse({ ...c, ord: 0 }).success).toBe(false);
     expect(ShotCutSchema.safeParse({ ...c, id: 'x' }).success).toBe(false);
+  });
+});
+
+describe('PromptLintIssueSchema', () => {
+  it('accepts an issue and rejects an unknown code or extra key', () => {
+    const ok = { code: 'vague_word', severity: 'warn', message: 'm', match: 'nice' };
+    expect(PromptLintIssueSchema.safeParse(ok).success).toBe(true);
+    expect(PromptLintIssueSchema.safeParse({ ...ok, match: null }).success).toBe(true);
+    expect(PromptLintIssueSchema.safeParse({ ...ok, code: 'x' }).success).toBe(false);
+    expect(PromptLintIssueSchema.safeParse({ ...ok, extra: 1 }).success).toBe(false);
   });
 });

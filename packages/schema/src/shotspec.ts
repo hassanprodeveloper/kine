@@ -65,3 +65,14 @@ export function cutsTilingProblem(cuts: readonly Pick<ShotCut, "ord" | "startSec
   }
   return null;
 }
+
+/** One advisory finding of the prompt lint (spec 05 §6a); never blocks Generate. */
+export const PromptLintIssueSchema = z
+  .object({
+    code: z.enum(["too_long", "contradiction", "unowned_ref", "vague_word"]),
+    severity: z.enum(["warn", "error"]),
+    message: z.string(),
+    match: z.string().nullable(),
+  })
+  .strict();
+export type PromptLintIssue = z.infer<typeof PromptLintIssueSchema>;

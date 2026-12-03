@@ -1,0 +1,20 @@
+{
+  "contradictions": [
+    ["day", "night"],
+    ["static", "handheld"],
+    ["indoors", "outdoors"],
+    ["close-up", "wide shot"],
+    ["sunny", "rainy"],
+    ["silent", "loud"],
+    ["daylight", "moonlight"],
+    ["still", "frantic"],
+    ["dark", "bright"],
+    ["slow motion", "time-lapse"],
+    ["empty", "crowded"],
+    ["calm", "chaotic"]
+  ],
+  "vague": [
+    "beautiful", "amazing", "nice", "stunning", "epic", "cinematic", "very", "something", "somehow", "interesting",
+    "good", "great", "awesome", "really", "cool", "pretty", "some", "kind", "sort", "thing", "things", "gorgeous", "wonderful"
+  ]
+}
