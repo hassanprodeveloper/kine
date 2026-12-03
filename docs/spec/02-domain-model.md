@@ -120,6 +120,21 @@ UNIQUE(look_id, provider, kind)
 
 A project with no sequences gets one implicit sequence on migration; every scene points to exactly one sequence.
 
+### stage_record (DL-109, DL-107)
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | |
+| project_id | TEXT FK | |
+| stage | TEXT | stage name (script, scenes, looks, shots, …) |
+| subject_id | TEXT NULL | scope id: the scene or shot id; NULL for a project-scope stage |
+| status | TEXT | `draft` \| `awaiting_confirmation` \| `confirmed` \| `generating` \| `failed` \| `needs_review` \| `skipped` ([04](04-state-machines.md) §"Stage ledger") |
+| reason | TEXT NULL | set with `needs_review`: `invalidated` \| `reopened`; else NULL |
+| updated_at | INTEGER | |
+| reopened_at | TEXT NULL | ISO time of the last `scene.reopen`; NULL until reopened |
+| reopen_count | INTEGER | default 0; incremented by each `scene.reopen` |
+
+UNIQUE(project_id, stage, subject_id): one row per stage and scope. Written in the transaction of the change that moves it, with its `stage.updated` event.
+
 ### scene
 | Column | Type | Notes |
 |---|---|---|
