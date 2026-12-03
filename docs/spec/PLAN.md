@@ -474,6 +474,9 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 
 ## Open items
 
+- Native multi-cut input per manifest (Q-V7-1, DL-113): no manifest declares one, so every model gets the cuts in one prompt; a native form needs a `kine-researcher` file first.
+- Auto-attaching locked look sheets to shot requests (Q-V7-9, DL-113): `card.generate` sends only start/end keyframes and the chain frame (05 §7).
+- More prompt-lint languages (Q7, DL-113): word lists are English only, in `packages/core/src/lint/data/prompt.en.json`; another language is a new data file.
 - Diagnostics file sink: pino transport writing `<userData>/logs/` rotated 10 × 10 MB (12 §5); the diagnostics service writes to an injected sink until then (Q-V15-6).
 
 | # | Item |
