@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { UlidSchema } from "../ids";
+import { LOOK_DERIVE_DESCRIPTION_MAX, LookDeriveOutputSchema } from "../look-derive";
 import { STYLE_AXES, StylePolicySchema } from "../preferences";
 import { defineCommandSchemas } from "./map";
 
@@ -38,11 +39,18 @@ export const StyleSetPolicyPayloadSchema = z
   .refine((v) => v.inAssetImages !== undefined || v.inVideoPrompts !== undefined, { message: "Give at least one style switch." });
 export const StyleSetPolicyResultSchema = z.strictObject({ stylePolicy: StylePolicySchema });
 
+/** `style.derive {description?, imageAssetId?}` (V3-T05): at least one; returns proposed axis texts, stores nothing. */
+export const StyleDerivePayloadSchema = z
+  .strictObject({ description: z.string().trim().max(LOOK_DERIVE_DESCRIPTION_MAX).optional(), imageAssetId: z.string().min(1).optional() })
+  .refine((v) => (v.description !== undefined && v.description !== "") || v.imageAssetId !== undefined, { message: "Give a description or a reference image." });
+export const StyleDeriveResultSchema = LookDeriveOutputSchema;
+
 declare module "./map" {
   interface CommandMap {
     "style.update": { payload: z.input<typeof StyleUpdatePayloadSchema>; result: z.output<typeof StyleUpdateResultSchema> };
     "style.lock": { payload: z.input<typeof StyleLockPayloadSchema>; result: z.output<typeof StyleLockResultSchema> };
     "style.setPolicy": { payload: z.input<typeof StyleSetPolicyPayloadSchema>; result: z.output<typeof StyleSetPolicyResultSchema> };
+    "style.derive": { payload: z.input<typeof StyleDerivePayloadSchema>; result: z.output<typeof StyleDeriveResultSchema> };
     "scene.styleOverride": { payload: z.input<typeof SceneStyleOverridePayloadSchema>; result: z.output<typeof SceneStyleOverrideResultSchema> };
   }
 }
@@ -51,5 +59,6 @@ defineCommandSchemas({
   "style.update": { payload: StyleUpdatePayloadSchema, result: StyleUpdateResultSchema },
   "style.lock": { payload: StyleLockPayloadSchema, result: StyleLockResultSchema },
   "style.setPolicy": { payload: StyleSetPolicyPayloadSchema, result: StyleSetPolicyResultSchema },
+  "style.derive": { payload: StyleDerivePayloadSchema, result: StyleDeriveResultSchema },
   "scene.styleOverride": { payload: SceneStyleOverridePayloadSchema, result: SceneStyleOverrideResultSchema },
 });

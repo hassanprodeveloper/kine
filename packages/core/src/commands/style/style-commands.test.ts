@@ -12,6 +12,10 @@ import type { HostPorts, Timers, Transport } from '../../host/ports';
 import { defineModule } from '../../modules';
 import projectModule from '../../project/project.module';
 import type { OpenProject, ProjectService } from '../../project/service';
+import { writeGuide } from '../../film/guide';
+import { createFakeBackend, type FakeBackend } from '../../llm/backends/fake';
+import { createStepRunner } from '../../llm/runner';
+import { discoverSteps } from '../../llm/steps/registry';
 import { discoverCommands } from '../registry';
 
 type Result = Extract<Envelope, { kind: 'result' }>;
@@ -26,6 +30,7 @@ afterEach(async () => {
 
 interface Rig {
   projectId: string;
+  backend: FakeBackend;
   open: OpenProject;
   call(type: string, payload: unknown): Promise<Result>;
   ok<T>(type: string, payload: unknown): Promise<T>;
@@ -44,11 +49,21 @@ async function boot(name = 'Gen'): Promise<Rig> {
   const host = { process: { spawn: () => Promise.reject(new Error('no')) }, clock: { now: () => 5000 }, timers, transport } as unknown as HostPorts;
   let projects!: ProjectService;
   const probe = defineModule({ id: 'probe', dependsOn: ['project'], init: (c) => void (projects = c.get('projects')) });
+  const backend = createFakeBackend({ script: [] });
+  const runnerModule = defineModule({
+    id: 'llm-runner',
+    dependsOn: ['project'],
+    init(ctx) {
+      const runner = createStepRunner({ backend: () => backend, steps: discoverSteps(), clock: ctx.host.clock, timers: ctx.host.timers });
+      runner.attach(ctx.get('projects'));
+      ctx.provide('llmRunner', runner);
+    },
+  });
   const engine = await createEngine({
     paths: { userData: join(dir, 'ud'), projectsRoot: join(dir, 'projects'), resources: dir, temp: dir, migrations },
     host,
     boot: { devFlags: [], testMode: true },
-    modules: [appDbModule, catalogModule, projectModule, probe],
+    modules: [appDbModule, catalogModule, projectModule, probe, runnerModule],
   });
   engines.push(engine);
   const send = (m: unknown): void => listeners.forEach((cb) => cb(m));
@@ -68,6 +83,7 @@ async function boot(name = 'Gen'): Promise<Rig> {
   const stream = `project:${created.id}`;
   return {
     projectId: created.id,
+    backend,
     open,
     call: (type, payload) => call('command', type, payload, stream),
     async query<T>(type: string, payload: unknown) {
@@ -96,7 +112,7 @@ function addScene(r: Rig): string {
 
 describe('style commands', () => {
   it('are registered on the project stream with schemas', () => {
-    for (const t of ['style.update', 'scene.styleOverride', 'style.lock', 'style.setPolicy']) {
+    for (const t of ['style.update', 'scene.styleOverride', 'style.lock', 'style.setPolicy', 'style.derive']) {
       expect(discoverCommands().get(t)?.stream).toBe('project');
       expect(commandSchemas[t]).toBeDefined();
     }
@@ -258,5 +274,54 @@ describe('style.setPolicy (SL-07)', () => {
   it('refuses an empty payload', async () => {
     const r = await boot();
     expect(code(await r.call('style.setPolicy', {}))).not.toBe('ok');
+  });
+});
+
+describe('style.derive (SL-08)', () => {
+  const asset = (r: Rig, id: string, kind: string, state: string, createdAt: number) =>
+    r.open.db.sqlite.prepare("INSERT INTO asset (id,kind,role,rel_path,state,origin,mime,width,height,created_at) VALUES (?,?,'sheet',?,?,'generated','image/png',64,48,?)").run(id, kind, `${id}.png`, state, createdAt);
+  const axes = { lens: '35mm anamorphic', light: 'low sodium streetlight', palette: 'teal and amber', filmLook: 'faded 16mm print', texture: 'heavy grain', pace: 'slow held shots' };
+  const counts = (r: Rig) => ({
+    project: JSON.stringify(rows(r, 'SELECT * FROM project')),
+    events: rows(r, "SELECT seq FROM event WHERE type = 'project.updated'").length,
+  });
+  it('is safe, needs no approval and spends nothing', async () => {
+    const { meta } = await import('./derive');
+    expect(meta).toEqual({ riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' });
+  });
+  it('refuses neither input, a blank description and a missing or unfinished image before any run', async () => {
+    const r = await boot();
+    expect(code(await r.call('style.derive', {}))).not.toBe('ok');
+    expect(code(await r.call('style.derive', { description: '   ' }))).not.toBe('ok');
+    expect(code(await r.call('style.derive', { imageAssetId: 'nope' }))).toBe('invalid_request');
+    asset(r, 'pend', 'image', 'pending', 1);
+    expect(code(await r.call('style.derive', { imageAssetId: 'pend' }))).toBe('invalid_request');
+    expect(r.backend.calls).toHaveLength(0);
+    expect(rows(r, 'SELECT id FROM llm_run')).toHaveLength(0);
+  });
+  it('returns validated axes, logs a run and writes nothing to project', async () => {
+    const r = await boot();
+    writeGuide(r.open, '# Film guide\n\n## Visual style\n\nBlack-and-white noir.', 'user', 1);
+    r.backend.push({ kind: 'ok', output: { axes } } as never);
+    const before = counts(r);
+    expect(await r.ok('style.derive', { description: 'rainy night street' })).toEqual({ axes });
+    expect(counts(r)).toEqual(before);
+    expect(rows(r, 'SELECT id FROM llm_run')).toHaveLength(1);
+    const req = JSON.stringify(r.backend.calls[0]!.req);
+    expect(req).toContain('rainy night street');
+    expect(req).toContain('# Film guide');
+  });
+  it('attaches a ready image to the request', async () => {
+    const r = await boot();
+    asset(r, 'img1', 'image', 'ready', 1);
+    r.backend.push({ kind: 'ok', output: { axes } } as never);
+    expect(await r.ok('style.derive', { imageAssetId: 'img1' })).toEqual({ axes });
+    expect(r.backend.calls[0]!.req!.attachments).toHaveLength(1);
+  });
+  it('fails on an output with a missing axis', async () => {
+    const r = await boot();
+    const five: Record<string, string> = { ...axes }; delete five['pace'];
+    r.backend.push({ kind: 'ok', output: { axes: five } } as never);
+    expect(code(await r.call('style.derive', { description: 'x' }))).not.toBe('ok');
   });
 });
