@@ -7,7 +7,12 @@
   "structureOptions": [],
   "shotRules": [],
   "soundRules": [],
-  "pacing": {},
-  "checks": [],
+  "pacing": {
+    "minDistinctMoves": 4
+  },
+  "checks": [
+    "camera_variety",
+    "hero_per_sequence"
+  ],
   "skills": []
 }

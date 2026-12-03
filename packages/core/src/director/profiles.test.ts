@@ -18,6 +18,15 @@ describe('director profiles', () => {
       expect(effectiveProfile(id, { skills: [{ id: 'x', step: 'y' }] }).skills).toEqual([]);
     }
   });
+  it('carries the Q-V6-7 coverage thresholds and checks; custom runs none', () => {
+    const min = { short_video: 2, short_film: 4, drama_episode: 4, long_form_film: 5, music_video: 5, explainer_documentary: 2 } as const;
+    for (const [id, n] of Object.entries(min)) {
+      expect(profileFor(id).pacing.minDistinctMoves).toBe(n);
+      expect(profileFor(id).checks).toEqual(['camera_variety', 'hero_per_sequence']);
+    }
+    expect(profileFor('custom').checks).toEqual([]);
+    expect(profileFor('custom').pacing.minDistinctMoves).toBeUndefined();
+  });
   it('a broken file fails naming it', () => {
     expect(() => buildProfiles({ './profiles/bad.json': { default: { id: 'bad' } } })).toThrow('./profiles/bad.json');
   });
