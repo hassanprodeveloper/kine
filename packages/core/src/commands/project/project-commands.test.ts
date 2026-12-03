@@ -244,3 +244,85 @@ describe('project lifecycle over the engine', () => {
     expect(r.sent.find((m) => m.kind === 'result' && m.id === id)).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
   });
 });
+
+describe('preferences (V3-T01, SL-02)', () => {
+  const brief = { type: 'drama', style: 'anime', aspectRatio: '16:9', tone: ['warm'], length: 'short' };
+  const row = (r: Rig, id: string) => {
+    const sqlite = r.projects.current(id)!.db.sqlite;
+    const p = sqlite.prepare('SELECT preferences_json AS p, settings_json AS s, brief_json AS b FROM project').get() as { p: string; s: string; b: string | null };
+    return { prefs: JSON.parse(p.p) as { fields: Record<string, { value: unknown; source: string }>; custom: { key: string }[] }, settings: JSON.parse(p.s) as Record<string, unknown>, brief: p.b === null ? null : (JSON.parse(p.b) as Record<string, unknown>), sqlite };
+  };
+  async function open(payload: Record<string, unknown>) {
+    const r = await boot();
+    const c = await r.ok<{ id: string }>('command', 'project.create', { name: 'Pref', ...payload });
+    await r.ok('command', 'project.open', { id: c.id });
+    return { r, id: c.id, stream: `project:${c.id}` };
+  }
+
+  it('registers the command and query on the project stream', () => {
+    expect(discoverCommands().get('project.setPreferences')?.stream).toBe('project');
+    expect(commandSchemas['project.setPreferences']).toBeDefined();
+    expect(discoverQueries().get('project.preferences')?.stream).toBe('project');
+    expect(querySchemas['project.preferences']).toBeDefined();
+  });
+
+  it('create without preferences stores every common field as default', async () => {
+    const { r, id } = await open({});
+    const f = row(r, id).prefs.fields;
+    expect(Object.keys(f)).toHaveLength(7);
+    expect(Object.values(f).every((v) => v.source === 'default')).toBe(true);
+    expect(f['language']).toEqual({ value: 'English', source: 'default' });
+  });
+
+  it('create with {lengthSec: 90} marks only that field user', async () => {
+    const { r, id } = await open({ preferences: { lengthSec: 90 } });
+    const f = row(r, id).prefs.fields;
+    expect(f['lengthSec']).toEqual({ value: 90, source: 'user' });
+    expect(Object.entries(f).filter(([, v]) => v.source === 'user')).toHaveLength(1);
+  });
+
+  it('create refuses a bad preference before writing anything', async () => {
+    const r = await boot();
+    const res = await r.call('command', 'project.create', { name: 'Bad', preferences: { lengthSec: 'x' } });
+    expect(res.ok).toBe(false);
+    expect(existsSync(join(dir, 'projects', 'bad'))).toBe(false);
+  });
+
+  it('setPreferences changes only the named fields and writes aspect and language through', async () => {
+    const { r, id, stream } = await open({ brief });
+    await r.ok('command', 'project.setPreferences', { fields: { aspectRatio: '9:16', language: 'French' } }, stream);
+    const s = row(r, id);
+    expect(s.prefs.fields['aspectRatio']).toEqual({ value: '9:16', source: 'user' });
+    expect(s.prefs.fields['language']).toEqual({ value: 'French', source: 'user' });
+    expect(s.prefs.fields['subtitles']?.source).toBe('default');
+    expect(s.brief?.['aspectRatio']).toBe('9:16');
+    expect(s.settings['dialogueLanguage']).toBe('French');
+    const ev = s.sqlite.prepare("SELECT type FROM event WHERE type NOT IN ('project.created') ORDER BY seq").all() as { type: string }[];
+    expect(ev.filter((e) => e.type === 'project.updated').length).toBeGreaterThan(0);
+    for (const t of ['job', 'attempt', 'llm_run']) expect((s.sqlite.prepare(`SELECT count(*) AS n FROM ${t}`).get() as { n: number }).n).toBe(0);
+  });
+
+  it('refuses an unknown key, a wrong type and bad custom keys with nothing written', async () => {
+    const { r, id, stream } = await open({});
+    const before = JSON.stringify(row(r, id).prefs);
+    for (const payload of [{ fields: { nope: 1 } }, { fields: { subtitles: 'yes' } }, { fields: { aspectRatio: '4:3' } }, { custom: [{ key: 'a', label: 'A', value: 1 }, { key: 'a', label: 'B', value: 2 }] }, { custom: [{ key: 'voice', label: 'V', value: 1 }] }]) {
+      const res = await r.call('command', 'project.setPreferences', payload, stream);
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.error.code).toBe('invalid_request');
+    }
+    expect(JSON.stringify(row(r, id).prefs)).toBe(before);
+    const named = await r.call('command', 'project.setPreferences', { fields: { nope: 1 } }, stream);
+    expect(!named.ok && named.error.message).toContain('nope');
+  });
+
+  it('project.preferences lists all seven fields with sources and the custom list', async () => {
+    const { r, stream } = await open({ brief });
+    await r.ok('command', 'project.setPreferences', { fields: { voice: 'warm' }, custom: [{ key: 'mood', label: 'Mood', value: 'calm' }] }, stream);
+    const q = await r.ok<{ videoType: string; profile: unknown; fields: { key: string; source: string; value: unknown }[]; custom: { key: string }[] }>('query', 'project.preferences', {}, stream);
+    expect(q.fields).toHaveLength(7);
+    expect(q.fields.find((f) => f.key === 'voice')).toMatchObject({ value: 'warm', source: 'user' });
+    expect(q.fields.find((f) => f.key === 'aspectRatio')).toMatchObject({ value: '16:9', source: 'default' });
+    expect(q.custom.map((c) => c.key)).toEqual(['mood']);
+    expect(q.profile).toBeNull();
+  });
+});

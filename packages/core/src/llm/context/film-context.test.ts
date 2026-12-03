@@ -16,6 +16,7 @@ import { buildStepRegistry, discoverSteps } from '../steps/registry';
 import type { AnyStep } from '../steps/define';
 import { ensureNode } from '../../domain/node';
 import * as z from 'zod';
+import { COMMON_INPUTS } from '../../project/preferences';
 import { filmPreamble, FILM_GUIDE_INSTRUCTION } from './film-context';
 
 const migrations = resolve(__dirname, '../../../../../migrations');
@@ -50,8 +51,20 @@ afterEach(() => {
 });
 
 describe('filmPreamble', () => {
-  it('is empty for a film without guide, film.md and style', () => {
-    expect(filmPreamble(make(false))).toBe('');
+  it('is empty for a film without guide, film.md, style and stored preferences', () => {
+    const p = make(false);
+    expect(filmPreamble(p)).toContain('# Film preferences'); // a new film stores its common fields (V3-T01)
+    p.db.sqlite.prepare("UPDATE project SET preferences_json = '{}'").run();
+    expect(filmPreamble(p)).toBe('');
+  });
+
+  it('carries the film preferences block after the guide with every field label (V3-T01, SL-02)', () => {
+    const p = make(true);
+    writeGuide(p, 'GUIDE-MARK', 'llm');
+    const text = filmPreamble(p);
+    expect(text.indexOf('GUIDE-MARK')).toBeLessThan(text.indexOf('# Film preferences'));
+    for (const i of COMMON_INPUTS) expect(text).toContain(i.label);
+    expect(text).toContain('Length (seconds): not set');
   });
 
   it('adds the lessons block after the guide only when lessons are given', () => {
@@ -119,6 +132,7 @@ describe('step scopes', () => {
       const user = backend.calls[backend.calls.length - 1]?.req?.user ?? '';
       if (s.scope === 'film') {
         expect(user, s.id).toContain('## Visual style');
+        expect(user, s.id).toContain('# Film preferences');
         expect(user, s.id).toContain(FILM_GUIDE_INSTRUCTION);
         expect(user.endsWith('STEP-CONTEXT'), s.id).toBe(true);
       } else {

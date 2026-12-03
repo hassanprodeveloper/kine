@@ -19,3 +19,4 @@ export * from "./lessons";
 export * from "./projectStages";
 export * from "./projectNext";
 export * from "./awaitStage";
+export * from "./project-preferences";

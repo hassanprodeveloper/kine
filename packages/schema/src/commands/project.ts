@@ -12,6 +12,8 @@ export const ProjectCreatePayloadSchema = z.strictObject({
   brief: FilmBriefSchema.optional(),
   /** DL-93 level 2: saved to `settings_json.defaultVideoModel`. */
   defaultVideoModel: z.string().min(1).optional(),
+  /** DL-111 (3): common-field answers; unanswered fields are written with their default and source `default`. */
+  preferences: z.record(z.string(), z.unknown()).optional(),
 });
 export const ProjectCreateResultSchema = z.strictObject({
   id: UlidSchema,
@@ -43,11 +45,23 @@ export const ProjectRenameResultSchema = z.strictObject({ id: UlidSchema, name: 
 export const ProjectTrashPayloadSchema = z.strictObject({ id: UlidSchema });
 export const ProjectTrashResultSchema = z.strictObject({ id: UlidSchema });
 
+/** `project.setPreferences` (DL-111 (3)): given fields are stored with source `user`; `custom` replaces the list. */
+export const ProjectSetPreferencesPayloadSchema = z.strictObject({
+  fields: z.record(z.string(), z.unknown()).optional(),
+  custom: z.array(z.strictObject({ key: z.string().min(1), label: z.string(), value: z.unknown() })).optional(),
+  profileOverrides: z.record(z.string(), z.unknown()).optional(),
+});
+export const ProjectSetPreferencesResultSchema = z.strictObject({});
+
 declare module "./map" {
   interface CommandMap {
     "project.create": {
       payload: z.input<typeof ProjectCreatePayloadSchema>;
       result: z.output<typeof ProjectCreateResultSchema>;
+    };
+    "project.setPreferences": {
+      payload: z.input<typeof ProjectSetPreferencesPayloadSchema>;
+      result: z.output<typeof ProjectSetPreferencesResultSchema>;
     };
     "project.open": {
       payload: z.input<typeof ProjectOpenPayloadSchema>;
@@ -70,6 +84,7 @@ declare module "./map" {
 
 defineCommandSchemas({
   "project.create": { payload: ProjectCreatePayloadSchema, result: ProjectCreateResultSchema },
+  "project.setPreferences": { payload: ProjectSetPreferencesPayloadSchema, result: ProjectSetPreferencesResultSchema },
   "project.open": { payload: ProjectOpenPayloadSchema, result: ProjectOpenResultSchema },
   "project.close": { payload: ProjectClosePayloadSchema, result: ProjectCloseResultSchema },
   "project.rename": { payload: ProjectRenamePayloadSchema, result: ProjectRenameResultSchema },

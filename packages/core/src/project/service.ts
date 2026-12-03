@@ -19,6 +19,7 @@ import { cleanTmp } from '../storage/atomic';
 import { fitSlugToRoot, MAX_SLUG, slugify, slugRoom, uniqueSlug } from '../storage/slug';
 import { openProjectDb, PROJECT_DB_FILE, type ProjectDb } from './db';
 import { createProjectFolders } from './folders';
+import { COMMON_INPUTS, validateGiven, withDefaults } from './preferences';
 import { acquireLock, isPidAlive, type LockEnv, type LockHandle } from './lock';
 import {
   buildHooks,
@@ -78,7 +79,7 @@ export interface CreatedProject {
 
 export interface ProjectService {
   /** Creates the folder tree, project.db (migrated), the project row and the registry row. Leaves it closed. */
-  create(input: { name: string; root: string; brief?: FilmBrief; defaultVideoModel?: string }): CreatedProject;
+  create(input: { name: string; root: string; brief?: FilmBrief; defaultVideoModel?: string; preferences?: Record<string, unknown> }): CreatedProject;
   /** Takes the lock, migrates, cleans `tmp/`, runs open hooks and starts the project stream. Re-entrant. */
   open(id: string, opts?: { takeOver?: boolean }): OpenProject;
   close(id: string): void;
@@ -135,9 +136,20 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
     emit: (inputs) => events.emit(inputs),
   });
 
-  function create({ name, root, brief, defaultVideoModel }: { name: string; root: string; brief?: FilmBrief; defaultVideoModel?: string }): CreatedProject {
+  function create({ name, root, brief: givenBrief, defaultVideoModel, preferences }: { name: string; root: string; brief?: FilmBrief; defaultVideoModel?: string; preferences?: Record<string, unknown> }): CreatedProject {
     const cleanName = name.trim();
     if (cleanName === '') throw kineError('invalid_request', 'film name is empty', { at: clock.now() });
+    validateGiven(preferences ?? {}, COMMON_INPUTS, clock.now());
+    // DL-111 (3): aspect and language answers write through so the brief and settings keep one value.
+    const given = preferences ?? {};
+    const aspect = given['aspectRatio'];
+    const brief = givenBrief !== undefined && typeof aspect === 'string' ? ({ ...givenBrief, aspectRatio: aspect } as FilmBrief) : givenBrief;
+    const language = given['language'];
+    const settings: Record<string, unknown> = {
+      ...(defaultVideoModel === undefined ? {} : { defaultVideoModel }),
+      ...(typeof language === 'string' ? { dialogueLanguage: language } : {}),
+    };
+    const stored = { fields: withDefaults(given, COMMON_INPUTS, brief?.aspectRatio), custom: [], profileOverrides: {} };
     mkdirSync(root, { recursive: true });
     const parent = resolve(root);
 
@@ -167,7 +179,8 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
               name: cleanName,
               slug,
               schemaVersion: db.schemaVersion,
-              settingsJson: defaultVideoModel === undefined ? '{}' : JSON.stringify({ defaultVideoModel }),
+              settingsJson: JSON.stringify(settings),
+              preferencesJson: JSON.stringify(stored),
               styleJson: brief === undefined ? '{}' : JSON.stringify(styleSeedFor(brief)),
               briefJson: brief === undefined ? null : JSON.stringify(brief),
               createdAt: now,
