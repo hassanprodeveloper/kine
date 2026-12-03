@@ -1,7 +1,7 @@
 // project.db tables created by migration 0000 (02 §3 + §5, Q-1-17). This file is the only project.db
 // schema owner (R-P1): `drizzle-kit generate --config drizzle.project.config.ts` turns it into migrations/project.
 // Migration 0001 (slice 2, R-P1, R-P1a): subject, look, identity, scene_subject, shot_look, dialogue_line.
-// Not created yet: idea (8.01), export_job, skill_use, project_skill_version (B.00).
+// Not created yet: idea (8.01), skill_use, project_skill_version (B.00).
 import { sql, type SQL } from 'drizzle-orm';
 import {
   check,
@@ -23,6 +23,8 @@ import {
   ATTEMPT_STATES,
   ATTEMPT_TRIGGERS,
   CARD_KINDS,
+  EXPORT_KINDS,
+  EXPORT_STATES,
   FILM_CONTEXT_SOURCES,
   GUIDE_SOURCES,
   IDENTITY_KINDS,
@@ -643,5 +645,29 @@ export const stageRecord = sqliteTable(
     oneOf('stage_record_status_check', t.status, STAGE_STATUSES),
     oneOf('stage_record_subject_type_check', t.subjectType, STAGE_SUBJECT_TYPES),
     oneOf('stage_record_reason_check', t.reason, STAGE_REASONS),
+  ],
+);
+
+/** DL-101 (3): one export run. `out_dir` is the delivery destination; `tmp_rel_path` the render folder under the film root. */
+export const exportJob = sqliteTable(
+  'export_job',
+  {
+    id: text('id').primaryKey(),
+    kind: text('kind').notNull(),
+    paramsJson: text('params_json').notNull(),
+    state: text('state').notNull(),
+    progress: integer('progress').notNull().default(0),
+    outDir: text('out_dir'),
+    tmpRelPath: text('tmp_rel_path').notNull(),
+    outRelPath: text('out_rel_path'),
+    errorJson: text('error_json'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    finishedAt: integer('finished_at'),
+  },
+  (t) => [
+    oneOf('export_job_kind_check', t.kind, EXPORT_KINDS),
+    oneOf('export_job_state_check', t.state, EXPORT_STATES),
+    check('export_job_progress_check', sql`${t.progress} BETWEEN 0 AND 100`),
   ],
 );

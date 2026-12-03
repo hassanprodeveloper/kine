@@ -38,6 +38,7 @@ const samples: Record<string, unknown> = {
   "download.progress": { assetId: "a", bytesDone: 1, bytesTotal: 10 },
   "llm.progress": { runId: "r", phase: "thinking" },
   "export.progress": { exportId: "e", pct: 50 },
+  "export.updated": { exportId: "e", state: "done", progress: 100, out_rel_path: "film_all_20261204", error: null },
   "studio.updated": { refineState: "done", refineNote: null, refinedPrompt: "p", deletedAt: null },
 };
 

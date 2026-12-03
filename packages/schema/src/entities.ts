@@ -503,6 +503,27 @@ export const IssueRowSchema = z.strictObject({
 });
 export type IssueRow = z.output<typeof IssueRowSchema>;
 
+/** DL-101 (3): export job row. `out_dir` is the picked destination (NULL until delivery), `tmp_rel_path` the render folder under the film root. */
+export const EXPORT_KINDS = ["clips", "edl", "fcpxml"] as const;
+export const ExportKindSchema = z.enum(EXPORT_KINDS);
+export const EXPORT_STATES = ["queued", "running", "done", "failed", "cancelled"] as const;
+export const ExportStateSchema = z.enum(EXPORT_STATES);
+export const ExportJobRowSchema = z.strictObject({
+  id,
+  kind: ExportKindSchema,
+  params_json: z.string(),
+  state: ExportStateSchema,
+  progress: z.number().int().min(0).max(100),
+  out_dir: z.string().nullable(),
+  tmp_rel_path: z.string(),
+  out_rel_path: z.string().nullable(),
+  error_json: jsonColumn(KineErrorSchema).nullable(),
+  created_at: ms,
+  updated_at: ms,
+  finished_at: ms.nullable(),
+});
+export type ExportJobRow = z.output<typeof ExportJobRowSchema>;
+
 export const PROJECT_ROW_SCHEMAS = {
   project: ProjectRowSchema,
   node: NodeRowSchema,
@@ -533,4 +554,6 @@ export const PROJECT_ROW_SCHEMAS = {
   issue: IssueRowSchema,
   // V2-T02 (migration 0011, DL-109)
   stage_record: StageRecordRowSchema,
+  // V16-T07 (migration 0016, DL-101)
+  export_job: ExportJobRowSchema,
 } as const;

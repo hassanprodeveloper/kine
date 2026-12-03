@@ -1,0 +1,36 @@
+import * as z from "zod";
+import { UlidSchema } from "../ids";
+import { defineCommandSchemas } from "./map";
+
+/** Export formats (A-V16-T07-1): clip formats per 10 §8, timeline formats per 10 §8 Timeline. */
+export const EXPORT_CLIP_FORMATS = ["mp4_h264", "mp4_h265", "mov_prores_422", "mov_prores_422_hq"] as const;
+export const EXPORT_TIMELINE_FORMATS = ["edl", "fcpxml"] as const;
+export const ExportClipFormatSchema = z.enum(EXPORT_CLIP_FORMATS);
+export const ExportTimelineFormatSchema = z.enum(EXPORT_TIMELINE_FORMATS);
+
+export const ExportScopeSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("project") }),
+  z.strictObject({ kind: z.literal("scenes"), sceneIds: z.array(UlidSchema).min(1) }),
+  z.strictObject({ kind: z.literal("selection"), cardIds: z.array(UlidSchema).min(1) }),
+]);
+export type ExportScope = z.infer<typeof ExportScopeSchema>;
+
+export const ExportTakesPayloadSchema = z.strictObject({ scope: ExportScopeSchema, format: ExportClipFormatSchema });
+export const ExportTimelinePayloadSchema = z.strictObject({ format: ExportTimelineFormatSchema, scope: ExportScopeSchema });
+export const ExportCancelPayloadSchema = z.strictObject({ exportId: z.string().min(1) });
+export const ExportStartResultSchema = z.strictObject({ exportId: z.string() });
+export const ExportCancelResultSchema = z.strictObject({});
+
+declare module "./map" {
+  interface CommandMap {
+    "export.takes": { payload: z.input<typeof ExportTakesPayloadSchema>; result: z.output<typeof ExportStartResultSchema> };
+    "export.timeline": { payload: z.input<typeof ExportTimelinePayloadSchema>; result: z.output<typeof ExportStartResultSchema> };
+    "export.cancel": { payload: z.input<typeof ExportCancelPayloadSchema>; result: z.output<typeof ExportCancelResultSchema> };
+  }
+}
+
+defineCommandSchemas({
+  "export.takes": { payload: ExportTakesPayloadSchema, result: ExportStartResultSchema },
+  "export.timeline": { payload: ExportTimelinePayloadSchema, result: ExportStartResultSchema },
+  "export.cancel": { payload: ExportCancelPayloadSchema, result: ExportCancelResultSchema },
+});
