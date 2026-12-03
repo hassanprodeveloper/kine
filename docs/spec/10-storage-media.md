@@ -115,6 +115,7 @@ Spawn rules: `spawn(ffmpegPath, argsArray, {shell:false})` only; inputs/outputs 
 | MOV ProRes 422 | `prores_ks -profile:v 2`, PCM s16le 48 kHz | `prores_ks` |
 | MOV ProRes 422 HQ | `prores_ks -profile:v 3`, PCM | `prores_ks` |
 | Passthrough | if selected take already matches target codec/container → stream copy |
+| Availability | H.264/H.265 are "not available on this computer" where the OS encoder is missing (`checkEncoders` test-encodes 1 frame; no GPL software fallback, PL-18) |
 
 | Item | Decision |
 |---|---|
