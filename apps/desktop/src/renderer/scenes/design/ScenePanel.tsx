@@ -57,6 +57,10 @@ export interface ScenePanelProps {
   onSend(): void;
   onUndo(exchangeId: string): void;
   onApprove(): void;
+  /** ST-09: Reopen on an approved scene (opens its confirmation). */
+  onReopen?(): void;
+  /** ST-09: the stage strip, above the Edit with Claude section. */
+  stageStrip?: ReactNode;
   onGenerateVideos(): void;
   onClose(): void;
   /** Q21: the Shots skill picker beside Generate videos (approved scene). */
@@ -239,6 +243,7 @@ export function ScenePanel(p: ScenePanelProps) {
             <span className="k-prop__value">{p.filmLook}</span>
           </div>
         </div>
+        {p.stageStrip}
         {p.approved ? (
           <div className="k-section" data-scene="lock-note">
             <div className="k-overline">Edit with Claude</div>
@@ -264,6 +269,11 @@ export function ScenePanel(p: ScenePanelProps) {
             <div className="k-node__sub" style={{ textAlign: 'center', whiteSpace: 'normal' }}>
               Opens this scene&apos;s Shots node. Nothing is generated until you press Generate on a video card.
             </div>
+            {p.onReopen ? (
+              <button type="button" className="k-btn k-btn--secondary" onClick={p.onReopen}>
+                Reopen scene
+              </button>
+            ) : null}
           </>
         ) : (
           <>

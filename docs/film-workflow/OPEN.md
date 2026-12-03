@@ -58,3 +58,4 @@
 | A-10 | V14-T15 | The canvas context menu (right-click on the pane) is not drawn: built as a `k-menu` with one `k-menu__item` "Tidy up", positioned fixed at the pointer like the card menu. |
 
 (Rows are added by builders as `A-<next>` per CONVENTIONS.)
+| A-11 | V2-T09 | Stage strip, needs-review badges and Reopen are not drawn. Strip: `k-badge` chips from `project.stages` in a `k-section` of the scene panel (`k-badge--warning` for `needs_review`). Reopen: a secondary `k-btn` under Generate videos on an approved scene, with a confirm dialog on the approve dialog's pattern saying nothing will rerun by itself. Q-O1 not ruled: V0 rows win. A refusal is not shown. |

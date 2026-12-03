@@ -13,6 +13,8 @@ import { previewRuns } from '../nodes/script/preview';
 import { SkillPicker } from '../skills/SkillPicker';
 import type { SkillScope } from '../skills/useSkillSelection';
 import { ApproveSceneDialog } from './design/ApproveSceneDialog';
+import { ReopenSceneDialog } from './design/ReopenSceneDialog';
+import { StageStrip, useProjectStages } from './StageStrip';
 import { ScenePanel, type SceneAsset, type SceneEditExchange, type SceneTextRun } from './design/ScenePanel';
 
 /** Where a scene's skill selections live (11 §5, Q21): target = the scene id, step `scene.splitShots` or `scene.edit`. */
@@ -219,6 +221,23 @@ export function approveFlow(sceneId: string, send: (sceneId: string) => Promise<
   };
 }
 
+/** Reopen (ST-09): Confirm sends one `scene.reopen`; a refusal changes nothing; `done` runs after it settles OK so stages are read again. */
+export function reopenFlow(sceneId: string, send: (sceneId: string) => Promise<unknown>, done: () => void): () => Promise<void> {
+  let pending = false;
+  return async () => {
+    if (pending) return;
+    pending = true;
+    try {
+      await send(sceneId);
+      done();
+    } catch {
+      // not shown: no source draws a refusal line (A-11)
+    } finally {
+      pending = false;
+    }
+  };
+}
+
 /**
  * Generate videos of one scene (W20, C5, R5). With no Shots node it sends one `scene.generateVideos` (the node appears in
  * Preparing, nothing is generated); with one it sends nothing and focuses that node. `shotsNodeId` is read at press time, so a
@@ -278,6 +297,18 @@ export function ScenePanelBody({ detail, projectId }: { detail: SceneDetailResul
       ),
     [detail.id, projectId],
   );
+  const [reopening, setReopening] = useState(false);
+  const [stagesVersion, setStagesVersion] = useState(0);
+  const stages = useProjectStages(stagesVersion);
+  const reopen = useMemo(
+    () =>
+      reopenFlow(
+        detail.id,
+        (id) => getKine().command('scene.reopen', { sceneId: id }, `project:${projectId}`),
+        () => setStagesVersion((v) => v + 1),
+      ),
+    [detail.id, projectId],
+  );
   const heading = sceneHeading(detail);
   // A-18 extended to the scene panel: upper-case lines (slugline, cues) are bold runs, as the reference `k-doc` draws them.
   const sceneText = useMemo<SceneTextRun[]>(() => previewRuns(detail.text ?? '').map((r) => ({ text: r.text, ...(r.strong === true ? { bold: true } : {}) })), [detail.text]);
@@ -302,12 +333,24 @@ export function ScenePanelBody({ detail, projectId }: { detail: SceneDetailResul
         onSend={() => void edit.send()}
         onUndo={(editId) => void edit.undo(editId)}
         onApprove={flow.open}
+        onReopen={() => setReopening(true)}
+        stageStrip={<StageStrip stages={stages} />}
         // A refusal is not shown here: the button is enabled only after approval, and no source draws an error line (Unspecified).
         onGenerateVideos={() => void generate().catch(() => undefined)}
         onClose={() => select(null)}
         shotsSkill={<SkillPicker label="Shots skill" scope={sceneSkillScope(projectId, detail.id, 'scene.splitShots')} />}
         editSkill={<SkillPicker label="Skills" scope={sceneSkillScope(projectId, detail.id, 'scene.edit')} />}
       />
+      {reopening ? (
+        <ReopenSceneDialog
+          heading={heading}
+          onCancel={() => setReopening(false)}
+          onConfirm={() => {
+            setReopening(false);
+            void reopen();
+          }}
+        />
+      ) : null}
       {confirming ? <ApproveSceneDialog heading={heading} onCancel={flow.cancel} onConfirm={() => void flow.confirm()} /> : null}
     </>
   );
