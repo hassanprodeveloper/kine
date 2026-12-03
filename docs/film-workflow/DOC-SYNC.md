@@ -1,18 +1,18 @@
-# Doc sync, slice V0
+# Doc sync, slice V2
 
 ## Files changed
-- `docs/PRD.md` line 175: "irreversible confirmation" replaced by "confirmation; an approved scene can be reopened later (DL-107)".
+- None in this pass. V2 doc edits already landed with the cards: `docs/spec/02-domain-model.md`, `03-api-contract.md` (meta, risk classes, project.stages/next, scene.reopen, approve reversibility), `04-state-machines.md` (reopen, line 234), `PLAN.md` (V2-T16…T19). PRD line 175 was fixed in V0.
 
 ## Already in sync (checked, no edit)
-- Spec DL-103…DL-109 and 04 §6 reopen text agree. PRD links `workflow-requirements.md` (line 110) and the plan (line 3). AGENTS.md names the handoff folder, source order and gates.
+- PRD line 110 and AGENTS.md line 17 link `workflow-requirements.md` and the source order; no tables copied.
+- 03 §risk table marks `scene.approve` reversible (DL-107) and `attempt.confirmUnknown`/`script.approve`/`take.approve` irreversible; the scene status `reopened` is documented as not built.
 
 ## Left deliberately
-- `docs/spec/README.md` DL-53 "cannot be undone": the row is not edited; DL-107 amends it by cross-reference.
-- Handoff files (read-only): 13 contradicting lines are listed in `handoff-requests.md`.
-- No `docs/redesign/A2-docs.md` conflict fix belongs to V0.
+- DL-53 "cannot be undone" (spec/README.md:85): amended by DL-107 by cross-reference.
+- Handoff files are read-only: 10 contradicting lines remain in `handoff-requests.md` (rows 1-10 and later), owned by the human.
 
 ## Verification
-`grep -rniE "cannot be undone|three images per|irreversible" docs/spec docs/PRD.md AGENTS.md` leaves only DL-53 and the DL-107 and 04 §6 notes that supersede it.
+`grep -rniE "cannot be undone|three images per|irreversible|automatic(ally)? generat" docs/spec docs/PRD.md AGENTS.md` leaves only DL-53, the DL-107 and 04 §6 supersession notes, and the genuine irreversible rows in 03. Code not re-run in this pass.
 
 ## Open owner questions
-- Q-O1: apply the 13 handoff changes (V2-T04 / V2-T09).
+- Q-O1: apply the handoff changes in `handoff-requests.md` (rows tagged V2-T04 / V2-T09).
