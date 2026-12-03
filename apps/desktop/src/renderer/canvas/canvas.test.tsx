@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { kineStore } from '../store';
 import { buildNodeTypes, FallbackNode, nodeTypeForFile, nodeTypes, toneForState } from './nodeTypes';
 import { leaveProject } from './ProjectScreen';
-import { createPositionCommitter, POSITION_DEBOUNCE_MS, RootCanvas, TOOLBAR_ITEMS, toFlowNodes } from './RootCanvas';
+import { createGrowthTracker, createPositionCommitter, PaneMenu, POSITION_DEBOUNCE_MS, RootCanvas, TOOLBAR_ITEMS, toFlowNodes } from './RootCanvas';
 
 const row = (id: string, x: number, y: number, canvas = 'root', type = 'script') => ({ id, type, canvas, x, y });
 
@@ -178,5 +178,30 @@ describe('drag stop (DL-74)', () => {
     c.cancel('a');
     c.flush();
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe('canvas context menu (PL-42)', () => {
+  it('offers Tidy up, which runs the same action as the toolbar and closes the menu', () => {
+    const onTidy = vi.fn();
+    const onClose = vi.fn();
+    const el = PaneMenu({ x: 5, y: 6, onTidy, onClose });
+    expect(renderToStaticMarkup(el)).toContain('Tidy up');
+    expect(renderToStaticMarkup(el)).toContain('k-menu__item');
+    const item = (el.props as { children: { props: { onClick(): void } } }).children;
+    item.props.onClick();
+    expect(onTidy).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('growth overlap (DL-74 (3), PL-45)', () => {
+  const nd = (id: string, y: number, h: number) => ({ id, position: { x: 0, y }, data: {}, measured: { width: 100, height: h } });
+  it('names the lower node once when a grown node overlaps it, none otherwise', () => {
+    const t = createGrowthTracker();
+    expect(t.observe([nd('a', 0, 50), nd('b', 60, 50)])).toEqual([]);
+    expect(t.observe([nd('a', 0, 55), nd('b', 60, 50)])).toEqual([]);
+    expect(t.observe([nd('a', 0, 90), nd('b', 60, 50)])).toEqual(['b']);
+    expect(t.observe([nd('a', 0, 90), nd('b', 60, 50)])).toEqual([]);
   });
 });

@@ -1,6 +1,7 @@
 // Root canvas (13 §3, §8): renders the root nodes the store holds; nothing here knows which types exist (Q-1-48).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { ReactFlow, useNodesState, useReactFlow, useViewportStore, type Edge, type Node, type NodeChangeset } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
 import { getKine } from '../kine';
@@ -126,8 +127,67 @@ export const TOOLBAR_ITEMS: readonly CanvasToolbarItem[] = [
   { id: 'tidy', label: 'Tidy up', icon: 'tidy', keys: shortcutCaps('tidy') },
 ];
 
+/** A node's rect from its position and measured size, or null while it is not measured. */
+function rectOf(n: Pick<Node, 'id' | 'position' | 'measured' | 'width' | 'height'>) {
+  const s = sizeOf(n);
+  return s === null ? null : { id: n.id, x: n.position.x, y: n.position.y, w: s.w, h: s.h };
+}
+
+/**
+ * DL-74 (3), PL-45: a node that grew (a later measure larger than the one before) and now overlaps a neighbour.
+ * Returns the overlapped neighbours' ids; the caller sends `node.place` for each, and core moves it to the nearest free spot.
+ * A first measure is never growth (the place tracker handles new nodes).
+ */
+export function createGrowthTracker() {
+  const sizes = new Map<string, { w: number; h: number }>();
+  return {
+    observe(nodes: readonly Node[]): string[] {
+      const rects = nodes.flatMap((n) => rectOf(n) ?? []);
+      const out = new Set<string>();
+      for (const r of rects) {
+        const prev = sizes.get(r.id);
+        sizes.set(r.id, { w: r.w, h: r.h });
+        if (prev === undefined || (r.w <= prev.w && r.h <= prev.h)) continue;
+        for (const o of rects) {
+          if (o.id === r.id) continue;
+          if (r.x < o.x + o.w && o.x < r.x + r.w && r.y < o.y + o.h && o.y < r.y + r.h) out.add(o.id);
+        }
+      }
+      return [...out];
+    },
+  };
+}
+
+/** The canvas context menu (PL-42): one entry, the same action as the toolbar button and ⇧T. `k-menu` pattern, no drawn reference (A-10). */
+export function PaneMenu({ x, y, onTidy, onClose }: { x: number; y: number; onTidy(): void; onClose(): void }) {
+  return (
+    <div
+      className="k-menu"
+      role="menu"
+      aria-label="Canvas menu"
+      data-testid="pane-menu"
+      style={{ position: 'fixed', left: x, top: y, zIndex: 'var(--z-popover)' }}
+      onMouseLeave={onClose}
+    >
+      <button
+        className="k-menu__item"
+        type="button"
+        role="menuitem"
+        autoFocus
+        onBlur={onClose}
+        onClick={() => {
+          onClose();
+          onTidy();
+        }}
+      >
+        <span>Tidy up</span>
+      </button>
+    </div>
+  );
+}
+
 /** The toolbar and the zoom pill, floating over the pane (they need the React Flow instance, so they sit inside it). */
-function CanvasControls({ projectId, setArranging }: { projectId: string; setArranging(on: boolean): void }) {
+function CanvasControls({ projectId, setArranging, menu, closeMenu }: { projectId: string; setArranging(on: boolean): void; menu: { x: number; y: number } | null; closeMenu(): void }) {
   const flow = useReactFlow();
   // DL-74: Tidy up. One `canvas.arrange` with every measured node and the edges; the engine moves the nodes.
   const tidy = useCallback(() => {
@@ -195,6 +255,7 @@ function CanvasControls({ projectId, setArranging }: { projectId: string; setArr
           if (id === 'tidy') tidy();
         }}
       />
+      {menu !== null ? createPortal(<PaneMenu x={menu.x} y={menu.y} onTidy={tidy} onClose={closeMenu} />, document.body) : null}
       <ZoomControl
         level={zoom}
         onZoomOut={() => void flow.zoomOut({ duration: 0 })}
@@ -209,6 +270,12 @@ export function RootCanvas({ projectId }: { projectId: string }) {
   const stored = useKine((s) => s.entities['nodes']);
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(toFlowNodes(stored ?? {}));
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const onPaneContextMenu = useCallback((e: ReactMouseEvent | MouseEvent) => {
+    e.preventDefault();
+    setMenu({ x: e.clientX, y: e.clientY });
+  }, []);
   const moving = useMovingFlag<HTMLDivElement>();
   // DL-74: the class sits on the wrapper; the CSS reaches the nodes below it.
   const setArranging = useCallback((on: boolean) => moving.ref.current?.classList.toggle(ARRANGING_CLASS, on), [moving.ref]);
@@ -275,6 +342,14 @@ export function RootCanvas({ projectId }: { projectId: string }) {
       if (n) sendPlace(id, n.position.x, n.position.y);
     }
   }, [nodes, sendPlace]);
+  // DL-74 (3): a node that grew onto a neighbour pushes the neighbour to the nearest free spot (the same `node.place` rule).
+  const growth = useRef(createGrowthTracker());
+  useEffect(() => {
+    for (const id of growth.current.observe(nodes)) {
+      const n = nodes.find((x) => x.id === id);
+      if (n) sendPlace(id, n.position.x, n.position.y);
+    }
+  }, [nodes, sendPlace]);
 
   // C10: on a focused node, Enter opens it and the arrow keys move focus along the edges. Captured, so React Flow's own
   // arrow-key nudge of a selected node never runs.
@@ -322,12 +397,14 @@ export function RootCanvas({ projectId }: { projectId: string }) {
         edgeTypes={edgeTypes}
         onNodesChange={handleChanges}
         onNodeDragStop={onNodeDragStop}
+        onPaneContextMenu={onPaneContextMenu}
+        onPaneClick={closeMenu}
         onMoveStart={moving.onMoveStart}
         onMoveEnd={moving.onMoveEnd}
         {...CANVAS_FLOW_PROPS}
         {...openingViewProps()}
       >
-        <CanvasControls projectId={projectId} setArranging={setArranging} />
+        <CanvasControls projectId={projectId} setArranging={setArranging} menu={menu} closeMenu={closeMenu} />
       </ReactFlow>
     </div>
   );
