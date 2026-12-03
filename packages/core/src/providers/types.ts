@@ -1,5 +1,6 @@
 // Adapter contract types (05 §3). Contract for task 1.26; shapes not spelled out in 05 stay minimal.
-import type { KineError, ModelManifest, ShotSpec } from '@kine/schema';
+import type { KineError, ModelManifest, ShotCut, ShotSpec } from '@kine/schema';
+import type { ShotFormatContext } from '../prompt/format';
 
 export type Mode = 'async' | 'sync';
 
@@ -52,7 +53,6 @@ export type ProviderStatus = {
 
 // Shapes owned by later tasks (ShotSpec 05 §5, formatter 05 §6, payload per provider adapter).
 export type { ShotSpec };
-export type FormatContext = Record<string, unknown>;
 export interface FormattedPrompt {
   prompt: string;
   negative?: string;
@@ -71,7 +71,7 @@ export interface ModelAdapter {
   readonly manifest: ModelManifest;
   readonly mode: Mode;
   validate(req: GenerationRequest): PreflightIssue[];
-  formatPrompt(spec: ShotSpec, ctx: FormatContext): FormattedPrompt;
+  formatPrompt(spec: ShotSpec, cuts: readonly ShotCut[], ctx: ShotFormatContext): FormattedPrompt;
   buildPayload(req: GenerationRequest, refs: ResolvedRef[]): ProviderPayload;
   submit(
     p: ProviderPayload,

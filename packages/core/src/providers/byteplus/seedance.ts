@@ -2,9 +2,10 @@
 // One class per provider family, parameterized by manifest. Pure apart from submit/getStatus.
 // Create/get paths and the task-id field (`id ?? task_id`) are production-observed (Q-1-52); `return_last_frame`,
 // `execution_expires_after`, `content.last_frame_url`, `usage` and the list endpoint are docs-only, UNVERIFIED.
-import type { KineError, ModelManifest, ParamSpec } from '@kine/schema';
+import type { KineError, ModelManifest, ParamSpec, ShotCut, ShotSpec } from '@kine/schema';
 import { KineErrorException, kineError } from '../../errors';
 import type { SecretStore } from '../../host/ports';
+import { formatShotPrompt, type ShotFormatContext } from '../../prompt/format';
 import { tagMeta } from '../http';
 import { evaluateRules } from '../rules';
 import type {
@@ -201,9 +202,9 @@ export class SeedanceAdapter implements ModelAdapter {
     return issuesOut;
   }
 
-  formatPrompt(): FormattedPrompt {
-    // The formatter is slice 2 (05 §6); the thin path passes `shot.prompt_override` as `prompt` (Q-1-19).
-    throw kineError('internal', 'Seedance formatPrompt is not implemented in slice 1', { at: this.now() });
+  formatPrompt(spec: ShotSpec, cuts: readonly ShotCut[], ctx: ShotFormatContext): FormattedPrompt {
+    // The one formatter (05 §6); the shot's `prompt_override` travels in `ctx.promptOverride`.
+    return formatShotPrompt(spec, cuts, ctx);
   }
 
   buildPayload(req0: SeedanceRequest, refs0: ResolvedRef[]): ProviderPayload {

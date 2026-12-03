@@ -10,6 +10,7 @@ import type { SecretStore } from '../../host/ports';
 import { metaOf } from '../http';
 import { evaluateRules } from '../rules';
 import type { GenerationRequest, ProviderStatus } from '../types';
+import { formatShotPrompt, type ShotFormatContext } from '../../prompt/format';
 import { createBytePlusClient } from './client';
 import { manifest } from './models/seedance-2-5';
 import { createSeedanceAdapter, type SeedanceRef, type SeedanceRequest } from './seedance';
@@ -413,5 +414,13 @@ describe('SeedanceAdapter.listForReconcile (07, V13-T09)', () => {
       { providerJobId: 'in', createdAt: 1_000_000, resolution: '720p', ratio: '16:9', duration: 5, draft: false },
       { providerJobId: 'also-in', createdAt: 1_100_000, resolution: undefined, ratio: undefined, duration: undefined, draft: undefined },
     ]);
+  });
+});
+
+describe('SeedanceAdapter.formatPrompt (V7-T04)', () => {
+  it('equals formatShotPrompt for the same input', () => {
+    const spec = { subjectAction: 'A fox runs.', shotSize: 'MS', cameraAngle: null, cameraMovement: null, lens: null, lighting: null, mood: null, environment: null, dialogue: [], sound: null, durationSec: 5, references: [], continuityNotes: null, negative: 'blur' } as never;
+    const ctx: ShotFormatContext = { manifest, constants: null, refs: [], subjects: [], style: { inVideoPrompts: false, text: null, lockAxes: null }, cameraLock: null, dialogueLanguage: 'English', promptOverride: null };
+    expect(setup().adapter.formatPrompt(spec, [], ctx)).toEqual(formatShotPrompt(spec, [], ctx));
   });
 });

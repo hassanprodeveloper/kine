@@ -1,0 +1,11 @@
+The person in @Ana is Ana. The person in @Ben is Ben. The place in @Cellar is Cellar.
+0–3s: Ana lights the lantern. Shot: MS.
+3–6s: Ben steps out of the dark. Shot: MS.
+6–9s: They face each other. Shot: MS.
+Lens: 35mm.
+Environment: a dim cellar.
+Lighting: warm lantern glow.
+Mood: tense.
+Sound: dripping water.
+Continuity: lantern stays lit.
+Avoid: blur, text
