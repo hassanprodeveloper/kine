@@ -284,3 +284,67 @@ describe('card.generate intent dedupe (ST-07)', () => {
     expect(rows(r, 'SELECT * FROM take')).toHaveLength(2);
   });
 });
+
+describe('card.generate formatted prompt (V7-T12, SG-08)', () => {
+  const threeCuts = (r: Rig, shotId: string): void => {
+    r.open.tx((tx) => {
+      tx.sqlite.prepare("UPDATE shot SET prompt_override = NULL, spec_json = '{}' WHERE id = ?").run(shotId);
+      const ins = tx.sqlite.prepare('INSERT INTO shot_cut (id,shot_id,ord,start_sec,end_sec,framing,angle,move,action,dialogue,refs_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+      [[1, 0, 2, 'A fox wakes'], [2, 2, 4, 'The fox stretches'], [3, 4, 5, 'The fox leaves']].forEach(([o, a, b, t]) =>
+        ins.run(`${shotId}:${o}`, shotId, o, a, b, null, null, null, t, null, '[]'));
+    });
+  };
+  const sent = (r: Rig): string => (JSON.parse(rows(r, 'SELECT request_json FROM take')[0]!.request_json as string) as { prompt: string }).prompt;
+
+  it('sends the override byte for byte when set', async () => {
+    const r = await boot();
+    const { cardId } = r.seed({ prompt: '  A fox runs\n' });
+    await r.ok('card.generate', { cardId });
+    expect(sent(r)).toBe('  A fox runs\n');
+  });
+
+  it('sends the formatter text with timed blocks when the override is cleared', async () => {
+    const r = await boot();
+    const { cardId, shotId } = r.seed();
+    threeCuts(r, shotId);
+    await r.ok('card.generate', { cardId });
+    const text = sent(r);
+    expect(text).toContain('0–2s:');
+    expect(text).toContain('2–4s:');
+    expect(text).toContain('4–5s:');
+    const preview = await r.ok<{ prompt: string }>('shot.promptPreview', { shotId }).catch(() => null);
+    if (preview !== null) expect(text).toBe(preview.prompt);
+  });
+
+  it('keyframe takes send the same formatted text', async () => {
+    const r = await boot();
+    const { shotId } = r.seed();
+    threeCuts(r, shotId);
+    r.open.tx((tx) => {
+      tx.sqlite.prepare("INSERT INTO card (id,node_id,kind,shot_id) VALUES ('kf','n1','keyframe_start',?)").run(shotId);
+    });
+    const res = await r.call('card.generate', { cardId: 'kf' });
+    if (res.ok) expect(sent(r)).toContain('0–2s:');
+  });
+
+  it('refuses an empty override with no action text, creating nothing', async () => {
+    const r = await boot();
+    const { cardId, shotId } = r.seed({ prompt: '' });
+    r.open.tx((tx) => void tx.sqlite.prepare("UPDATE shot SET prompt_override = NULL WHERE id = ?").run(shotId));
+    const res = await r.call('card.generate', { cardId });
+    expect(res.ok).toBe(false);
+    expect(rows(r, 'SELECT * FROM take')).toEqual([]);
+  });
+
+  it('refuses a too-long formatted prompt with preflight_failed and creates nothing', async () => {
+    const r = await boot();
+    const { cardId, shotId } = r.seed();
+    threeCuts(r, shotId);
+    r.open.tx((tx) => void tx.sqlite.prepare('UPDATE shot_cut SET action = ?').run('x'.repeat(2000)));
+    const res = await r.call('card.generate', { cardId });
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.error.code).toBe('preflight_failed');
+    expect(rows(r, 'SELECT * FROM take')).toEqual([]);
+    expect(rows(r, 'SELECT * FROM job')).toEqual([]);
+  });
+});

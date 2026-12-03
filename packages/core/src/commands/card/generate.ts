@@ -3,6 +3,9 @@
 // reacts to the committed `attempt.updated` (Q-1-40). The job row is written later, in the submit transaction (07 §8).
 import { CardGeneratePayloadSchema, CardGenerateResultSchema } from '@kine/schema';
 import { kineError } from '../../errors';
+import { shotFormatContext, shotRequestRefs } from '../../prompt/context';
+import { formatShotPrompt } from '../../prompt/format';
+import { EMPTY_CUT_ACTION } from '../../domain/shot-cuts';
 import { waitingOn, type ChainShot } from '../../domain/chain';
 import { createTakes } from '../../domain/generate-takes';
 import { takeRelPath, type TakeKind } from '../../domain/take';
@@ -62,8 +65,20 @@ export function generateCard(
   const self = chain.find((r) => r.id === shot.id);
   const prev = self === undefined ? null : waitingOn(self, chain);
   if (prev !== null) throw kineError('dependency_blocked', `${shot.folder_name} waits until ${prev} is approved.`, { at: ctx.now });
-  // Q-1-19: the thin path's manual prompt is `shot.prompt_override`.
-  if (shot.prompt_override === null || shot.prompt_override.trim() === '') throw bad('shot has no prompt');
+  // V7-T12 (Q-V7-2): a non-empty override is sent verbatim (DL-105 (3)); otherwise the formatter's text, the same text shot.promptPreview shows.
+  const sendManifest = resolveVideoModelFor(engine, tx.sqlite, shot.model_id);
+  let sentPrompt: string;
+  let sentNegative: string | undefined;
+  if (shot.prompt_override !== null && shot.prompt_override.trim() !== '') {
+    sentPrompt = shot.prompt_override;
+  } else {
+    const built = shotFormatContext(tx.sqlite, shot.id, sendManifest);
+    if (built === null || built.cuts.every((c) => c.action === EMPTY_CUT_ACTION)) throw bad('shot has no prompt');
+    // A formatter `preflight_failed` (too long) propagates: Generate is refused and nothing is created. Lint never refuses.
+    const out = formatShotPrompt(built.spec, built.cuts, { ...built.ctx, promptOverride: null });
+    sentPrompt = out.prompt;
+    sentNegative = out.negative;
+  }
 
   const emitCtx = { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id };
   if (which !== undefined) {
@@ -83,12 +98,12 @@ export function generateCard(
       provider: image.provider,
       now: ctx.now,
       force: payload.force,
-      intent: { subject: card.id, prompt: shot.prompt_override, inputs: { n, settings: imageSettings, which } },
-      requestFor: () => ({ prompt: shot.prompt_override, modelId: image.id, provider: image.provider, settings: imageSettings, relPath, assetRole: 'keyframe' }),
+      intent: { subject: card.id, prompt: sentPrompt, inputs: { n, settings: imageSettings, which } },
+      requestFor: () => ({ prompt: sentPrompt, modelId: image.id, provider: image.provider, settings: imageSettings, relPath, assetRole: 'keyframe' }),
     });
   }
 
-  const manifest = resolveVideoModelFor(engine, tx.sqlite, shot.model_id);
+  const manifest = sendManifest;
   if (n > manifest.capabilities.variants.max) throw bad(`${manifest.displayName} allows at most ${manifest.capabilities.variants.max} variant(s) per request`);
 
   // Manifest defaults, then the shot's own settings; duration comes from the shot; `draft` follows the take kind (06 §3.1).
@@ -101,30 +116,15 @@ export function generateCard(
   if (draft && manifest.capabilities.draft.draftResolution !== undefined) settings.resolution = manifest.capabilities.draft.draftResolution;
   const kind: TakeKind = draft ? 'draft' : 'standard';
   if (manifest.params.some((p) => p.key === 'draft')) settings.draft = kind === 'draft';
+  // The formatter's negative goes where the manifest says: a `field` negative lands on the model's negative param.
+  if (sentNegative !== undefined) {
+    const negParam = manifest.params.find((p) => /negative/i.test(p.key));
+    if (negParam !== undefined) settings[negParam.key] = sentNegative;
+  }
   const resolution = String(settings.resolution);
 
-  // An approved start/end keyframe goes out as the first/last frame (05 §7); only where the model supports it.
-  const frames = tx.sqlite
-    .prepare(
-      `SELECT c.kind, t.output_asset_id AS asset FROM card c JOIN take t ON t.id = c.selected_take_id
-       WHERE c.shot_id = ? AND c.kind IN ('keyframe_start','keyframe_end') AND c.deleted_at IS NULL AND t.approved_at IS NOT NULL AND t.output_asset_id IS NOT NULL`,
-    )
-    .all(shot.id) as { kind: keyof typeof KEYFRAME_WHICH; asset: string }[];
-  const references = frames
-    .filter((f) => (f.kind === 'keyframe_start' ? manifest.capabilities.frames.first : manifest.capabilities.frames.last))
-    .map((f) => ({ assetId: f.asset, role: f.kind === 'keyframe_start' ? 'first_frame' : 'last_frame' }));
-  // V14-T02: a chained shot starts from the last frame of the previous shot's approved video take (04 §8); an approved start keyframe of its own wins.
-  if (self?.chain_prev && manifest.capabilities.frames.first && !references.some((r) => r.role === 'first_frame')) {
-    const prevId = chain.filter((o) => o.scene_id === self.scene_id && o.order_key < self.order_key).sort((a, b) => (a.order_key < b.order_key ? 1 : -1))[0]?.id;
-    const last = prevId === undefined ? undefined : (tx.sqlite
-      .prepare(
-        `SELECT k.id FROM card c JOIN take t ON t.card_id = c.id JOIN asset k ON k.parent_asset_id = t.output_asset_id AND k.role = 'keyframe' AND k.state = 'ready'
-         WHERE c.shot_id = ? AND c.kind = 'shot_video' AND c.deleted_at IS NULL AND t.approved_at IS NOT NULL AND t.deleted_at IS NULL
-         ORDER BY t.approved_at DESC, t.number DESC LIMIT 1`,
-      )
-      .get(prevId) as { id: string } | undefined);
-    if (last) references.push({ assetId: last.id, role: 'first_frame' });
-  }
+  // An approved start/end keyframe goes out as the first/last frame (05 §7); a chained shot's first frame is the previous shot's last (04 §8). One reader shared with shot.promptPreview.
+  const references = shotRequestRefs(tx.sqlite, shot.id, manifest).requests;
   // Regenerating answers the stale-chain warning (6.04).
   if (tx.sqlite.prepare('UPDATE shot SET stale_chain_at = NULL WHERE id = ? AND stale_chain_at IS NOT NULL').run(shot.id).changes > 0) {
     project.events.emit([{ type: 'shot.upserted', entityId: shot.id, data: { stale_chain_at: null } }], emitCtx);
@@ -137,10 +137,10 @@ export function generateCard(
     provider: manifest.provider,
     now: ctx.now,
     force: payload.force,
-    intent: { subject: card.id, prompt: shot.prompt_override, inputs: { n, settings, durationSec: shot.duration_sec, references } },
+    intent: { subject: card.id, prompt: sentPrompt, inputs: { n, settings, durationSec: shot.duration_sec, references } },
     requestFor: (number) => {
       const relPath = takeRelPath({ sceneFolder: shot.scene_folder, shotFolder: shot.folder_name, number, kind, resolution, modelId: manifest.id });
-      return { prompt: shot.prompt_override, modelId: manifest.id, provider: manifest.provider, durationSec: shot.duration_sec, settings, relPath, ...(references.length > 0 ? { references } : {}) };
+      return { prompt: sentPrompt, modelId: manifest.id, provider: manifest.provider, durationSec: shot.duration_sec, settings, relPath, ...(references.length > 0 ? { references } : {}) };
     },
   });
 }
