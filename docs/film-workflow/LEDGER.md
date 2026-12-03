@@ -23,7 +23,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V0-T03 | done | kine-builder | kine-reviewer | 20ecf49 | 1 |
 | V0-T04 | done | kine-builder | kine-reviewer | 855f8bd | 1 |
 | V0-T05 | done | kine-builder | kine-reviewer | ce84fd9 | 1 |
-| V0-T06 | todo | | | | |
+| V0-T06 | done | kine-builder | kine-reviewer | 48ece19 | 1 |
 | V0-T07 | todo | | | | |
 | V0-T08 | todo | | | | |
 | V0-T09 | done (planning session, see DECISIONS) | parent | dry-run diff | | 1 |
