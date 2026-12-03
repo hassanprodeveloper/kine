@@ -15,6 +15,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V4–V12, V15–V16 | todo (rows only; `plan-run.sh --cut V<n>` at slice start) | |
 | V14 Carried-forward production features | todo (cards cut 2026-12-03, 17 cards; row T13 split into T13–T17) | `verification/V14.md` |
 | V13 Carried-forward foundations | todo (cards cut 2026-12-03, 15 cards) | `verification/V13.md` |
+| V6 Scene bible and director plan | todo (cards cut 2026-12-03, 10 cards; T09 spec first, T11 split from T01, T10 split from T05, T07 deferred to V1 backfill) | `verification/V6.md` |
 
 ## Tasks
 
@@ -105,6 +106,16 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V14-T15 | done | kine-builder | kine-reviewer | e0670ffc | 1 |
 | V14-T16 | todo | | | | |
 | V14-T17 | todo | | | | |
+| V6-T09 | todo | | | | |
+| V6-T01 | todo | | | | |
+| V6-T11 | todo | | | | |
+| V6-T03 | todo | | | | |
+| V6-T02 | todo | | | | |
+| V6-T04 | todo | | | | |
+| V6-T06 | todo | | | | |
+| V6-T05 | todo | | | | |
+| V6-T10 | todo | | | | |
+| V6-T08 | todo | | | | |
 
 ## Token use per slice (owner fills from `out/run/usage.tsv` at slice close)
 
