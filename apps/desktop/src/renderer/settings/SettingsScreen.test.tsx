@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { SettingsView, usableModels } from './SettingsScreen';
+import { cleanupQuestion, SettingsView, usableModels } from './SettingsScreen';
 
 const drive = { path: '/Users/hassan/Kine', freeBytes: 412_000_000_000 };
 
@@ -35,5 +35,27 @@ describe('SettingsView (DL-102)', () => {
     const r = { models: [m('v1', 'video'), m('v2', 'video'), m('i1', 'image')], availability: [{ modelId: 'v1', available: true }, { modelId: 'v2', available: false }, { modelId: 'i1', available: true }], optionSpecs: {} };
     expect(usableModels(r as never, 'video').map((x) => x.id)).toEqual(['v1']);
     expect(usableModels(r as never, 'image').map((x) => x.id)).toEqual(['i1']);
+  });
+  describe('Storage tools (10 §11)', () => {
+    const usage = { categories: { originals: 5_000_000_000, imports: 0, proxies: 2_000_000_000, posters: 0, exports: 0, tmp: 0, backups: 0 }, totalBytes: 7_000_000_000, scenes: [] };
+    it('shows usage by category and the two tools', () => {
+      const html = renderToStaticMarkup(<SettingsView drive={null} usage={usage} />);
+      expect(html).toContain('data-storage-category="originals"');
+      expect(html).toContain('5.0 GB');
+      expect(html).toContain('Delete unselected takes');
+      expect(html).toContain('Purge proxies');
+    });
+    it('hides the tools when no film is open', () => {
+      expect(renderToStaticMarkup(<SettingsView drive={null} />)).not.toContain('Delete unselected takes');
+    });
+    it('the confirm shows the bytes before anything is deleted', () => {
+      const html = renderToStaticMarkup(<SettingsView drive={null} usage={usage} pending={{ kind: 'takes', count: 4, bytes: 3_000_000_000 }} />);
+      expect(html).toContain('Move 4 takes (3.0 GB) to the trash?');
+      expect(html).toContain('data-action="confirm-cleanup"');
+      expect(html).not.toContain('data-action="delete-unselected-takes"');
+    });
+    it('words the proxy purge', () => {
+      expect(cleanupQuestion({ kind: 'proxies', count: 1, bytes: 1_000_000 })).toContain('Delete 1 proxy');
+    });
   });
 });

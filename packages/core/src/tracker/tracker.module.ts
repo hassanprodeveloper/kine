@@ -70,7 +70,7 @@ export interface TrackerStats {
   polling: number;
   slotsInUse(slotKey: string): number;
   /** Why the tracker is paused (`offline`, H15), null while running. */
-  pauseReason: 'offline' | null;
+  pauseReason: 'offline' | 'disk_full' | null;
 }
 
 export interface Tracker {
@@ -92,7 +92,7 @@ export interface Tracker {
   /** Puts a `generating` attempt (e.g. one just matched by `attempt.confirmUnknown`) on the wheel, due now, holding its slot. */
   track(projectId: string, attemptId: string): boolean;
   /** Offline / provider paused (07 §3): the wheel and the queue make no calls. */
-  pause(reason?: 'offline'): void;
+  pause(reason?: 'offline' | 'disk_full'): void;
   resume(): void;
   /** `provider.resume` (PV4): releases that provider's `provider_paused` attempts to the scheduler in script order; returns how many. */
   releaseProvider(provider: string): number;
@@ -202,7 +202,7 @@ export function createTracker(deps: TrackerDeps): Tracker {
     schedulePump();
   };
   let paused = false;
-  let pauseReason: 'offline' | null = null;
+  let pauseReason: 'offline' | 'disk_full' | null = null;
   let pumpQueued = false;
   let pumpTimer: unknown;
   let pumpTimerArmed = false;
@@ -729,7 +729,7 @@ export function createTracker(deps: TrackerDeps): Tracker {
       const pt = projects.get(projectId);
       return pt !== undefined && track(pt, attemptId);
     },
-    pause(reason = 'offline') {
+    pause(reason: 'offline' | 'disk_full' = 'offline') {
       paused = true;
       pauseReason = reason;
       poller.pause();

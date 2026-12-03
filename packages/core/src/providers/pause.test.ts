@@ -62,3 +62,13 @@ describe('provider pause set', () => {
     expect(m.seen).toEqual([]);
   });
 });
+
+describe('disk-full pause flag', () => {
+  it('is true only while the tracker pause reason is disk_full', async () => {
+    const { isDiskFull, isOffline } = await import('./pause');
+    const eng = (r: string | null) => ({ get: () => ({ stats: () => ({ pauseReason: r }) }) }) as never;
+    expect(isDiskFull(eng('disk_full'))).toBe(true);
+    expect(isDiskFull(eng('offline'))).toBe(false);
+    expect(isOffline(eng('disk_full'))).toBe(false);
+  });
+});

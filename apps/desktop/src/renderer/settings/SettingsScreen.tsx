@@ -1,7 +1,7 @@
 // Settings page (DL-102): Defaults (default video and image model, DL-102 (1)), Storage (films folder, free space, Reveal data folder) and Setup (Run setup again). Sections are `k-section`
 // blocks holding `k-setup`-style rows (setup-spec.html "Check row states"); the page head is the Providers/Skills one (A-97).
 import { useEffect, useState } from 'react';
-import type { CatalogModelsResult } from '@kine/schema';
+import type { CatalogModelsResult, StorageUsageResult } from '@kine/schema';
 import { getKine } from '../kine';
 import { messageOf } from '../home/ProjectList';
 import { Mono } from '../onboarding/SetupRow';
@@ -25,7 +25,36 @@ export function usableModels(r: CatalogModelsResult, modality: 'video' | 'image'
   return r.models.filter((m) => m.modality === modality && usable.has(m.id)).map((m) => ({ id: m.id, name: m.displayName }));
 }
 
+/** A cleanup the user has not confirmed yet: what it would do and the bytes it frees (10 §11, dry run). */
+export interface PendingCleanup {
+  kind: 'takes' | 'proxies';
+  count: number;
+  bytes: number;
+}
+
+const CATEGORY_LABELS: Array<[keyof StorageUsageResult['categories'], string]> = [
+  ['originals', 'Originals'],
+  ['imports', 'Imports'],
+  ['proxies', 'Proxies'],
+  ['posters', 'Posters and frames'],
+  ['exports', 'Exports'],
+  ['tmp', 'Temporary files'],
+  ['backups', 'Backups'],
+];
+
+export function cleanupQuestion(c: PendingCleanup): string {
+  const n = `${c.count} ${c.kind === 'takes' ? (c.count === 1 ? 'take' : 'takes') : c.count === 1 ? 'proxy' : 'proxies'}`;
+  return c.kind === 'takes' ? `Move ${n} (${formatBytes(c.bytes)}) to the trash?` : `Delete ${n} (${formatBytes(c.bytes)})? They are rebuilt when needed.`;
+}
+
 export interface SettingsViewProps {
+  /** `storage.usage` of the film the tools act on; null when none is open. */
+  usage?: StorageUsageResult | null;
+  pending?: PendingCleanup | null;
+  onDeleteTakes?(): void;
+  onPurgeProxies?(): void;
+  onConfirmCleanup?(): void;
+  onCancelCleanup?(): void;
   /** Usable models for the two Defaults selects. */
   videoModels?: ModelOption[];
   imageModels?: ModelOption[];
@@ -60,7 +89,7 @@ function DefaultSelect({ id, label, options, value, onChange }: { id: string; la
   );
 }
 
-export function SettingsView({ drive, error = null, onReveal, onRunSetup, videoModels = [], imageModels = [], videoModel = null, imageModel = null, onDefault }: SettingsViewProps) {
+export function SettingsView({ usage = null, pending = null, onDeleteTakes, onPurgeProxies, onConfirmCleanup, onCancelCleanup, drive, error = null, onReveal, onRunSetup, videoModels = [], imageModels = [], videoModel = null, imageModel = null, onDefault }: SettingsViewProps) {
   return (
     <>
       <PageHead title="Settings" text="Default models, where Kine keeps your films, and the first-run setup." />
@@ -89,6 +118,49 @@ export function SettingsView({ drive, error = null, onReveal, onRunSetup, videoM
               Reveal data folder
             </button>
           </div>
+          {usage !== null ? (
+            <>
+              {CATEGORY_LABELS.map(([key, label]) => (
+                <div className="k-setup__row" key={key} data-storage-category={key}>
+                  <div className="k-setup__main">
+                    <div className="k-setup__title">{label}</div>
+                  </div>
+                  <Mono>{formatBytes(usage.categories[key])}</Mono>
+                </div>
+              ))}
+              <div className="k-setup__row">
+                <div className="k-setup__main">
+                  <div className="k-setup__title">Clean up</div>
+                  {pending !== null ? (
+                    <div className="k-setup__sub" role="alert" data-cleanup-confirm>
+                      {cleanupQuestion(pending)}
+                    </div>
+                  ) : (
+                    <div className="k-setup__sub">Selected, approved and chained takes stay.</div>
+                  )}
+                </div>
+                {pending !== null ? (
+                  <>
+                    <button type="button" className="k-btn k-btn--danger k-btn--sm" data-action="confirm-cleanup" onClick={onConfirmCleanup}>
+                      {pending.kind === 'takes' ? 'Move to trash' : 'Delete'}
+                    </button>
+                    <button type="button" className="k-btn k-btn--secondary k-btn--sm" data-action="cancel-cleanup" onClick={onCancelCleanup}>
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" className="k-btn k-btn--secondary k-btn--sm" data-action="delete-unselected-takes" onClick={onDeleteTakes}>
+                      Delete unselected takes
+                    </button>
+                    <button type="button" className="k-btn k-btn--secondary k-btn--sm" data-action="purge-proxies" onClick={onPurgeProxies}>
+                      Purge proxies
+                    </button>
+                  </>
+                )}
+              </div>
+            </>
+          ) : null}
         </div>
       </section>
       <section className="k-section" data-settings-section="setup">
@@ -113,6 +185,46 @@ export default function SettingsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<CatalogModelsResult | null>(null);
   const defaults = useKine((s) => s.app.settings?.defaults);
+  const openId = useKine((s) => s.ui.projectId);
+  const [usage, setUsage] = useState<StorageUsageResult | null>(null);
+  const [pending, setPending] = useState<(PendingCleanup & { run(): Promise<unknown> }) | null>(null);
+  const [projectId, setProjectId] = useState<string | null>(openId);
+  const refreshUsage = (id: string | null): void => {
+    if (id === null) return;
+    getKine()
+      .query('storage.usage', { projectId: id }, 'app')
+      .then(setUsage)
+      .catch(() => setUsage(null));
+  };
+  useEffect(() => {
+    let alive = true;
+    const pick = openId !== null ? Promise.resolve(openId) : getKine().query('projects.list', {}, 'app').then((r) => r.projects.find((p) => !p.missing)?.id ?? null);
+    pick.then((id) => alive && (setProjectId(id), refreshUsage(id))).catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [openId]);
+  const plan = (kind: 'takes' | 'proxies'): void => {
+    if (projectId === null) return;
+    setError(null);
+    const stream = `project:${projectId}` as const;
+    const dry = kind === 'takes'
+      ? getKine().command('storage.deleteUnselectedTakes', { scope: 'project', id: projectId, dryRun: true }, stream)
+      : getKine().command('storage.purgeProxies', { projectId, dryRun: true }, stream);
+    dry
+      .then((r) =>
+        setPending({
+          kind,
+          count: r.items.length,
+          bytes: r.bytes,
+          run: () =>
+            kind === 'takes'
+              ? getKine().command('storage.deleteUnselectedTakes', { scope: 'project', id: projectId, dryRun: false }, stream)
+              : getKine().command('storage.purgeProxies', { projectId, dryRun: false }, stream),
+        }),
+      )
+      .catch((e: unknown) => setError(messageOf(e)));
+  };
   useEffect(() => {
     let alive = true;
     getKine()
@@ -132,6 +244,16 @@ export default function SettingsScreen() {
       <SettingsView
         drive={drive}
         error={error}
+        usage={usage}
+        pending={pending}
+        onDeleteTakes={() => plan('takes')}
+        onPurgeProxies={() => plan('proxies')}
+        onCancelCleanup={() => setPending(null)}
+        onConfirmCleanup={() => {
+          const run = pending?.run;
+          setPending(null);
+          run?.().then(() => refreshUsage(projectId)).catch((e: unknown) => setError(messageOf(e)));
+        }}
         videoModels={catalog === null ? [] : usableModels(catalog, 'video')}
         imageModels={catalog === null ? [] : usableModels(catalog, 'image')}
         videoModel={defaults?.videoModel ?? null}
