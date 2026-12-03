@@ -124,4 +124,4 @@ Single-lane run order: V0 → V2 → V3 → V13 → V6 → V7 → V4 → V9 → 
 
 ## 7. Index of files
 
-[`CONVENTIONS.md`](CONVENTIONS.md) · [`RUNBOOK.md`](RUNBOOK.md) · [`LEDGER.md`](LEDGER.md) · [`DECISIONS.md`](DECISIONS.md) · [`OPEN.md`](OPEN.md) · [`tasks/`](tasks/) (slice notes `V<n>.md`, cards `V<n>-T<nn>.md`) · `verification/` (created by the run) · reference analysis: the Toonflow teardown and the Layer 1 plan artifact produced in the planning session.
+[`HANDOFF.md`](HANDOFF.md) (start here when resuming) · [`CONVENTIONS.md`](CONVENTIONS.md) · [`RUNBOOK.md`](RUNBOOK.md) · [`LEDGER.md`](LEDGER.md) · [`DECISIONS.md`](DECISIONS.md) · [`OPEN.md`](OPEN.md) · [`tasks/`](tasks/) (slice notes `V<n>.md`, cards `V<n>-T<nn>.md`) · `verification/` (created by the run) · reference analysis: the Toonflow teardown and the Layer 1 plan artifact produced in the planning session.
