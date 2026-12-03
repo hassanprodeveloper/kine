@@ -19,7 +19,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | ID | Status | Builder | Verifier | Commit | Attempts |
 |---|---|---|---|---|---|
 | V0-T01 | done | kine-builder | kine-reviewer | f884b1c | 1 |
-| V0-T02 | todo | | | | |
+| V0-T02 | done | kine-builder | kine-reviewer | 0460ef2 | 1 |
 | V0-T03 | todo | | | | |
 | V0-T04 | todo | | | | |
 | V0-T05 | todo | | | | |
