@@ -1,6 +1,6 @@
 // sheet.promptPreview (03 §4, Q-2-22): the editable default sheet prompt and the model sheet.generate would use.
 import { SheetPromptPreviewPayloadSchema, SheetPromptPreviewResultSchema } from '@kine/schema';
-import { defaultSheetPrompt, loadLook, resolveSheetModel } from '../commands/sheet/generate';
+import { defaultSheetPrompt, loadLook, resolveSheetModel } from '../domain/sheet-prompt';
 import { kineError } from '../errors';
 import { defineQuery } from './define';
 

@@ -1,16 +1,16 @@
 // sheet.generate (03 §3 "→ card.generate", Q-2-45): node-first take creation for a look's `sheet` card. The take, its first
 // attempt (`waiting`) and the events commit in one transaction; the committed `attempt.updated` starts the tracker as for
 // shots (Q-1-40) and Seedream's sync path finishes it (Q-2-47, 2.05). `n` is 1 per call (DL-16).
-import { SheetGeneratePayloadSchema, SheetGenerateResultSchema, SubjectFieldsSchema, type ModelManifest, type SubjectKind } from '@kine/schema';
+import { SheetGeneratePayloadSchema, SheetGenerateResultSchema } from '@kine/schema';
 import { lockedSheetMessage } from '../../domain/lock';
 import { lookUse } from '../../domain/subjects';
 import { createTakes } from '../../domain/generate-takes';
-import { parseStyleBlock, styleBlockText } from '../../domain/style';
+import { defaultSheetPrompt, loadLook, parseJson, resolveSheetModel } from '../../domain/sheet-prompt';
+export { defaultSheetPrompt, loadLook, resolveSheetModel };
 import { kineError } from '../../errors';
 import type { SqliteDb } from '../../db/sqlite';
 import type { ProjectTx } from '../../project/hooks';
 import type { OpenProject } from '../../project/service';
-import { sheetPrompt } from '../../llm/templates/sheet';
 import { nextSheetVersion, sheetRelPath } from '../../storage/sheet-path';
 import { ulid } from 'ulid';
 import { defineCommand, type HandlerCtx } from '../define';
@@ -18,59 +18,6 @@ import { openUnlockedProject } from '../script/paste';
 
 /** Q-2-17: 16:9, 3,686,400 px, inside Seedream 5.5's 921,600-8,294,400 range (06 §1), so the three-view thirds hold. */
 const SHEET_SIZE = '2560x1440';
-
-interface LookRow {
-  description: string;
-  locked_sheet_asset_id: string | null;
-  look_slug: string;
-  subject_name: string;
-  subject_slug: string;
-  kind: SubjectKind;
-  fields_json: string;
-}
-
-const parseJson = (json: string | null | undefined): unknown => {
-  try {
-    return json == null ? null : JSON.parse(json);
-  } catch {
-    return null;
-  }
-};
-
-/** The look with its subject, or `invalid_request` (Q-1-90). */
-export function loadLook(sqlite: SqliteDb, lookId: string, at: number): LookRow {
-  const row = sqlite
-    .prepare(
-      'SELECT l.description, l.locked_sheet_asset_id, l.slug AS look_slug, s.name AS subject_name, s.slug AS subject_slug, s.kind, s.fields_json FROM look l JOIN subject s ON s.id = l.subject_id WHERE l.id = ? AND s.deleted_at IS NULL',
-    )
-    .get(lookId) as LookRow | undefined;
-  if (row === undefined) throw kineError('invalid_request', `unknown look ${lookId}`, { at });
-  return row;
-}
-
-/** The default sheet prompt of a look: template + the project style block (Q-2-15, Q-2-23). */
-export function defaultSheetPrompt(sqlite: SqliteDb, look: LookRow): string {
-  const style = sqlite.prepare('SELECT style_json FROM project').get() as { style_json: string | null } | undefined;
-  const fields = SubjectFieldsSchema.safeParse(parseJson(look.fields_json));
-  return sheetPrompt({
-    kind: look.kind,
-    subject: { name: look.subject_name, fields: fields.success ? fields.data : {} },
-    look: { description: look.description },
-    style: styleBlockText(parseStyleBlock(parseJson(style?.style_json)), null),
-  });
-}
-
-/** payload model, else the project's default image model (02 §3 `settings_json`), else the app default image model. */
-export function resolveSheetModel(ctx: Pick<HandlerCtx, 'engine' | 'now'>, sqlite: SqliteDb, requested: string | undefined): ModelManifest {
-  const project = sqlite.prepare('SELECT settings_json FROM project').get() as { settings_json: string } | undefined;
-  const fromProject = (parseJson(project?.settings_json) as { defaultImageModel?: string | null } | null)?.defaultImageModel;
-  const id = requested ?? (fromProject != null && fromProject !== '' ? fromProject : ctx.engine.get('settings').get('defaults').imageModel);
-  if (id === null || id === undefined || id === '') throw kineError('invalid_request', 'no image model chosen', { at: ctx.now });
-  const manifest = ctx.engine.get('catalog').get(id);
-  if (manifest === undefined) throw kineError('model_unavailable', `unknown model ${id}`, { at: ctx.now });
-  if (manifest.modality !== 'image') throw kineError('invalid_request', `${manifest.displayName} is not an image model`, { at: ctx.now });
-  return manifest;
-}
 
 /** Highest `sheet_vNN` already promised by this card's takes (a take's file exists only after its download). */
 function highestTakeVersion(sqlite: SqliteDb, cardId: string): number {
