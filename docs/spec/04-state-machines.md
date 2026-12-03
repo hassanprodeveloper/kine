@@ -50,6 +50,8 @@ A **stage** is a step of the film workflow (for example script, scenes, looks, s
 
 **Invalidation rule:** when a confirmed stage is changed or reopened, every dependent stage that has results becomes `needs_review`. Results are kept, never deleted; nothing is redone silently. A human clears `needs_review` by confirming the stage again or by regenerating it. Every status change emits `stage.updated` (03 §"Operation metadata and readiness") in the transaction that caused it.
 
+**Dependency map and invalidation (V2-T03, ST-03):** `project:script → project:scenes → scene:scene → shot:shot`; scope narrows downward (a scene change reaches only that scene's shots). A look sheet or voice change marks the `shot` stage of shots using the look. Only `draft`, `awaiting_confirmation` and `confirmed` records become `needs_review` (`reason: invalidated`), so a second run changes nothing. Each change emits `stage.invalidated {subject: {type, id}, stage, because}` in the same transaction. The engine never deletes, starts work or calls a spend command. Hooks: `script.paste`, `script.edit`, `scene.update`, `subject.look-lock` (replace or unlock).
+
 ## 2. Node-first rule
 
 ```mermaid

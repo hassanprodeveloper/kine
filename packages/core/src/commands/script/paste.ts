@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { ScriptPastePayloadSchema, ScriptSaveResultSchema } from '@kine/schema';
 import { ulid } from 'ulid';
 import { kineError } from '../../errors';
+import { invalidateForScript } from '../../stages/invalidate';
 import type { OpenProject } from '../../project/service';
 import { writeTextAtomic } from '../../storage/atomic';
 import { defineCommand, type HandlerCtx } from '../define';
@@ -37,6 +38,7 @@ export function saveScriptVersion(ctx: HandlerCtx, text: string, source: ScriptS
       ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
       clientId: ctx.client.id,
     });
+    if (ctx.projectId !== undefined) invalidateForScript(tx.orm, { projectId: ctx.projectId, now: ctx.now, emit: (i) => open.events.emit(i, { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id }) });
     return { versionId: id, version };
   });
 }

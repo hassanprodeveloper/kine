@@ -11,6 +11,7 @@ const samples: Record<string, unknown> = {
   "subject.removed": {},
   "look.upserted": { subject_id: "s1", name: "default", locked_sheet_asset_id: null },
   "look.removed": { id: "l1", subjectId: "s1" },
+  "stage.invalidated": { subject: { type: "shot", id: "h1" }, stage: "shot", because: "asset:a1" },
   "identity.updated": { look_id: "l1", status: "pending", external_id: null },
   "scene.upserted": { order_key: "a0", slugline: "INT. ROOM", summary: null },
   "scene.removed": {},

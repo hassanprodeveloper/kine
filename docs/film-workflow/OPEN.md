@@ -52,5 +52,6 @@
 | A-4 | V1-T07 | The DEMO badge reuses the existing status-bar and top-bar badge pattern. |
 | A-5 | V0-T05 | `sequence.status` is `draft` or `approved`; approved only when all its scenes are approved (derived, spec 04 §6). |
 | A-6 | V2-T02 | Migration 0011 seeds one `stage_record` per scene: stage `scene`, subject_type `scene`, `confirmed` when `approved_at` is set else `draft`. Project-scope rows store the project id in `subject_id` (NOT NULL keeps the unique key effective). |
+| A-7 | V2-T03 | Stage names in the dependency map (`stages/graph.ts`): project `script` → project `scenes` → scene `scene` → shot `shot`; an asset or look change marks the `shot` stage of shots whose `shot_look` uses the look. Only `draft`, `awaiting_confirmation`, `confirmed` rows become `needs_review`. Event `stage.invalidated {subject:{type,id}, stage, because}` (`stage.updated` is not built yet). Hooks: `script.paste`/`script.edit`, `scene.update`, `subject.look-lock` (replace/unlock). |
 
 (Rows are added by builders as `A-<next>` per CONVENTIONS.)

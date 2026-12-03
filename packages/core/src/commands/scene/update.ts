@@ -2,6 +2,7 @@
 // only slugline and summary may change; `folder_name` is never touched. Blank text becomes NULL = missing (02).
 import { SceneUpdatePayloadSchema, SceneUpdateResultSchema } from '@kine/schema';
 import { kineError } from '../../errors';
+import { invalidateForScene } from '../../stages/invalidate';
 import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
 
@@ -33,6 +34,7 @@ export const command = defineCommand({
           clientId: ctx.client.id,
         });
       }
+      if (cols.length > 0 && ctx.projectId !== undefined) invalidateForScene(tx.orm, { projectId: ctx.projectId, now: ctx.now, emit: (i) => open.events.emit(i, { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id }) }, input.id);
       return { id: input.id };
     });
   },

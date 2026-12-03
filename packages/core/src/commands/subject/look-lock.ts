@@ -4,6 +4,7 @@
 import { LookLockPayloadSchema, LookLockResultSchema, type KineError } from '@kine/schema';
 import { canLock, canUnlock, lockedUseMessage, type LockTake } from '../../domain/lock';
 import { lookUse } from '../../domain/subjects';
+import { invalidateForLook } from '../../stages/invalidate';
 import { KineErrorException, kineError } from '../../errors';
 import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
@@ -44,6 +45,7 @@ export const command = defineCommand({
         check(canUnlock(lookUse(tx, lookId)));
         tx.sqlite.prepare('UPDATE look SET locked_sheet_asset_id = NULL, locked_at = NULL WHERE id = ?').run(lookId);
         open.events.emit([{ type: 'look.upserted', entityId: lookId, data: { locked_sheet_asset_id: null, locked_at: null } }], emitCtx);
+        if (ctx.projectId !== undefined) invalidateForLook(tx.orm, { projectId: ctx.projectId, now: ctx.now, emit: (i) => open.events.emit(i, emitCtx) }, lookId);
         return { locked: false, register: false };
       }
       const row = tx.sqlite
@@ -82,6 +84,7 @@ export const command = defineCommand({
         ],
         emitCtx,
       );
+      if (replacing && ctx.projectId !== undefined) invalidateForLook(tx.orm, { projectId: ctx.projectId, now: ctx.now, emit: (i) => open.events.emit(i, emitCtx) }, lookId);
       return { locked: true, affectedShotIds: replacing ? affectedShotIds : undefined, register: payload.registerIdentity === true && look.kind === 'character' };
     });
     if (result.register) {

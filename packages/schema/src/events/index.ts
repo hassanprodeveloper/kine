@@ -17,3 +17,4 @@ export * from "./look";
 export * from "./identity";
 export * from "./studio";
 export * from "./connectivity";
+export * from "./stage";
