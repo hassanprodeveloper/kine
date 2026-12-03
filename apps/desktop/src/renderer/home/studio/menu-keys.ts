@@ -1,11 +1,14 @@
 // G2 (behavior-and-motion.md §5): menus open on click, arrow keys move, Enter selects, Esc closes.
 // Enter selects through the focused k-menu__item button's native click. No open animation (fade is unspecified, §6).
-import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, type KeyboardEvent, type RefObject } from 'react';
+import { useDismiss } from '../../ui/useDismiss';
 
 const items = (menu: HTMLElement): HTMLElement[] => Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]'));
 
 export function useMenuKeys(open: boolean, close: () => void, opener: RefObject<HTMLElement | null>) {
   const menu = useRef<HTMLDivElement>(null);
+  const also = useMemo(() => [opener], [opener]); // the opener toggles the menu itself
+  useDismiss(menu, open, close, { also });
 
   useEffect(() => {
     const el = menu.current;

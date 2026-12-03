@@ -1,12 +1,13 @@
 // Claude Code usage menu (DL-81): `k-menu k-menu--wide` above the status bar item (13 §3 Status bar, M3, M8).
 import type { LlmUsageLimits } from '@kine/schema';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { getKine } from '../kine';
 import { useKine } from '../store';
 import { tickerNow } from '../store/ticker';
 import { Icon } from './icons';
 import { useFadeIn } from './menu-fade';
 import { Progress } from '../ui';
+import { useDismiss } from '../ui/useDismiss';
 import { resetsInLabel, updatedAgoLabel, usagePercent } from './live-status';
 import css from './UsageMenu.module.css';
 
@@ -68,21 +69,7 @@ export function UsageItem({ label, tone }: { label: string; tone: 'success' | 'w
   const [refreshing, setRefreshing] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    const onDown = (e: MouseEvent): void => {
-      if (ref.current !== null && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('mousedown', onDown);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('mousedown', onDown);
-    };
-  }, [open]);
+  useDismiss(ref, open, () => setOpen(false));
 
   const refresh = (): void => {
     setRefreshing(true);

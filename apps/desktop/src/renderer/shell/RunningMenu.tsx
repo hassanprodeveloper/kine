@@ -6,6 +6,7 @@ import { getKine } from '../kine';
 import { requestLook } from '../sheets/ElementPanelLive';
 import { kineStore, openDestination, openProject, select, useKine } from '../store';
 import { tickerNow } from '../store/ticker';
+import { useDismiss } from '../ui/useDismiss';
 import { Icon, type IconKey } from './icons';
 import { UsagePop } from './UsageMenu';
 import css from './UsageMenu.module.css';
@@ -100,21 +101,7 @@ export function RunningItem({ label }: { label: string }) {
       alive = false;
     };
   }, [open, attempts, studio]);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    const onDown = (e: MouseEvent): void => {
-      if (ref.current !== null && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('mousedown', onDown);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('mousedown', onDown);
-    };
-  }, [open]);
+  useDismiss(ref, open, () => setOpen(false));
 
   return (
     <div ref={ref} className={`k-statusbar__item ${css['anchor']}`}>

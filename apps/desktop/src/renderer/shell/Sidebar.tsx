@@ -1,5 +1,6 @@
 // Home sidebar (Sidebar.md, NavItem.md; markup from reference/home-a-history.html).
-import { useState, type MouseEvent } from 'react';
+import { useRef, useState, type MouseEvent } from 'react';
+import { useDismiss } from '../ui/useDismiss';
 import { Icon, type IconKey } from './icons';
 
 export interface SidebarProject {
@@ -45,6 +46,8 @@ export function projectMeta(progress: { approved: number; total: number } | null
 
 export function Sidebar({ active, projects, onDestination, onOpenProject, onNewProject, onImportProject, onRenameProject, onExportProject, onTrashProject }: SidebarProps) {
   const [menu, setMenu] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useDismiss(menuRef, menu !== null, () => setMenu(null));
   const ROW_ACTIONS = [
     { label: 'Rename film', run: onRenameProject },
     { label: 'Export film folder', run: onExportProject },
@@ -98,7 +101,7 @@ export function Sidebar({ active, projects, onDestination, onOpenProject, onNewP
             {p.meta !== null ? <span className="k-nav__meta">{p.meta}</span> : null}
           </a>
           {menu === p.id ? (
-            <div className="k-menu" role="menu" aria-label={`${p.name} actions`} onMouseLeave={() => setMenu(null)}>
+            <div ref={menuRef} className="k-menu" role="menu" aria-label={`${p.name} actions`} onMouseLeave={() => setMenu(null)}>
               {ROW_ACTIONS.map((a) => (
                 <button
                   key={a.label}

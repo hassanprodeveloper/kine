@@ -1,9 +1,10 @@
 // Skill picker (11 §5, DL-68, Q21; not drawn, composed from drawn controls): a `k-sel` trigger "Scenes skill · 2" opening a `k-menu` with one
 // `k-menu__item` per enabled skill, newest first, checked = `k-menu__item--on` + check. Choosing toggles and saves at once. Esc and an outside
 // click close it. `compact` shows only the count ("2 skills") for the script node.
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { openDestination } from '../store';
 import { Icon } from '../shell/icons';
+import { useDismiss } from '../ui/useDismiss';
 import type { SkillRowData } from './SkillList';
 import { compactLabel, enabledSkills, nextIndex, pickerLabel, selectedNames, useSkillSelection, type SkillScope } from './useSkillSelection';
 
@@ -28,14 +29,7 @@ export function SkillPickerView({ label, rows, names, compact = false, variant =
   const picked = selectedNames(rows, names);
   const text = compact ? compactLabel(picked.length) : pickerLabel(label, picked.length);
 
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent): void => {
-      if (root.current !== null && !root.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', away);
-    return () => document.removeEventListener('mousedown', away);
-  }, [open]);
+  useDismiss(root, open, () => setOpen(false), { escape: false }); // Escape below also returns focus to the trigger
 
   const items = (): HTMLButtonElement[] => Array.from(root.current?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]:not(:disabled)') ?? []);
   const close = (): void => {

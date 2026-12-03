@@ -1,7 +1,8 @@
 // Model chip (DL-93, A-93): a `k-chip` button that opens a `k-menu` of the usable video models, on the live video card.
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Icon } from '../../shell/icons';
 import { useFadeIn } from '../../shell/menu-fade';
+import { useDismiss } from '../../ui/useDismiss';
 import css from './ModelChip.module.css';
 
 export interface ModelChipItem {
@@ -29,21 +30,7 @@ function Pop({ children }: { children: ReactNode }) {
 
 export function ModelChip({ label, items, open, onOpenChange, onPick, disabled = false }: ModelChipProps) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onOpenChange(false);
-    };
-    const onDown = (e: MouseEvent): void => {
-      if (ref.current !== null && !ref.current.contains(e.target as Node)) onOpenChange(false);
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('mousedown', onDown);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('mousedown', onDown);
-    };
-  }, [open, onOpenChange]);
+  useDismiss(ref, open, () => onOpenChange(false));
   return (
     <div ref={ref} className={`nodrag ${css['anchor']}`}>
       <button type="button" className="k-chip" data-testid="model-chip" aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => onOpenChange(!open)}>

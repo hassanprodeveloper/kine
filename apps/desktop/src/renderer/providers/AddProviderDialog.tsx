@@ -1,6 +1,7 @@
 // Add provider dialog (providers-add-dialog.html, PV7): choose a provider without a key, paste its key, "Test and save".
 // The key goes to `provider.testAndSave` and nowhere else; a refusal keeps the dialog open with the provider-named reason (S6-T04).
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { useDismiss } from '../ui/useDismiss';
 import { getKine } from '../kine';
 import { testProviderKey } from '../onboarding/ProvidersStep';
 import { Icon } from '../shell/icons';
@@ -21,24 +22,30 @@ export interface AddProviderDialogProps {
   onClose(): void;
   /** The key was tested and saved. */
   onSaved(): void;
+  /** Tells the dialog shell whether a key has been typed, so a backdrop click keeps it open. */
+  onDirtyChange?(dirty: boolean): void;
 }
 
 export function AddProviderDialog(p: AddProviderDialogProps) {
+  const [dirty, setDirty] = useState(false);
   return (
-    <Dialog title="Add provider" onClose={p.onClose} width={520} belowTitleBar>
-      <AddProviderForm {...p} />
+    <Dialog title="Add provider" onClose={p.onClose} width={520} belowTitleBar dirty={dirty}>
+      <AddProviderForm {...p} onDirtyChange={setDirty} />
     </Dialog>
   );
 }
 
 /** The dialog's content: the provider select, the key field and the two buttons. */
-export function AddProviderForm({ providers, initialId, initialKey = '', onClose, onSaved }: AddProviderDialogProps) {
+export function AddProviderForm({ providers, initialId, initialKey = '', onClose, onSaved, onDirtyChange }: AddProviderDialogProps) {
   const [id, setId] = useState(initialId ?? providers[0]?.id ?? '');
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState(initialKey);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const keyId = useId();
+  const select = useRef<HTMLDivElement>(null);
+  useDismiss(select, open, () => setOpen(false), { escape: false }); // the dialog's Esc closes the whole dialog
+  useEffect(() => onDirtyChange?.(key !== initialKey), [key, initialKey, onDirtyChange]);
   const chosen = providers.find((p) => p.id === id) ?? providers[0];
   const name = chosen?.name ?? '';
 
@@ -65,7 +72,7 @@ export function AddProviderForm({ providers, initialId, initialKey = '', onClose
         <span className="k-field__label" id={`${keyId}-label`}>
           Provider
         </span>
-        <div style={{ position: 'relative' }}>
+        <div ref={select} style={{ position: 'relative' }}>
           <div
             className="k-sel"
             role="combobox"

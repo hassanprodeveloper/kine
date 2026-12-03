@@ -3,6 +3,7 @@
 // G1: Tab and Shift+Tab stay inside the dialog, Esc closes it, and focus returns to the opener. No open animation (M8).
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useDismiss } from '../ui/useDismiss';
 
 export interface DialogProps {
   title: string;
@@ -11,6 +12,8 @@ export interface DialogProps {
   width?: number | string;
   /** The scrim covers only the area between the title bar and the status bar (providers-add-dialog.html). */
   belowTitleBar?: boolean;
+  /** Unsaved input: a click on the backdrop then leaves the dialog open (Cancel and Esc still close it). */
+  dirty?: boolean;
   children: ReactNode;
 }
 
@@ -23,11 +26,13 @@ function focusables(root: HTMLElement): HTMLElement[] {
   );
 }
 
-export function Dialog({ title, onClose, width, belowTitleBar = false, children }: DialogProps) {
+export function Dialog({ title, onClose, width, belowTitleBar = false, dirty = false, children }: DialogProps) {
   const titleId = useId();
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  // A click on the backdrop (outside the dialog) closes it unless the dialog holds unsaved input. Esc is handled below.
+  useDismiss(ref, !dirty, () => close.current(), { escape: false });
 
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;

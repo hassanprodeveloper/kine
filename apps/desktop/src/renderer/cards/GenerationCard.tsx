@@ -11,6 +11,7 @@ import { Icon, type IconKey } from '../shell/icons';
 import { openOverlay, useKine, type KineState } from '../store';
 import { subscribeTicker, tickerStore } from '../store/ticker';
 import { Button, Progress, type BadgeTone } from '../ui';
+import { useDismiss } from '../ui/useDismiss';
 import { VideoCard, type VideoCardProps } from '../canvas/design/VideoCard';
 import { chainWaitText, clockLabel, pausedText, qualityOf, videoStateOf, waitingText } from './badge';
 import { ShotModelRow } from './ShotModel';
@@ -537,6 +538,8 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useDismiss(menuRef, menu !== null, () => setMenu(null));
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const live = useRef(true);
@@ -659,7 +662,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
         {v.state === 'generating' ? <GeneratingCard since={v.submittedAt} {...p} /> : <VideoCard {...p} />}
         {menu !== null
           ? createPortal(
-          <div className={`k-menu ${styles['cardMenu']}`} role="menu" aria-label="Card menu" style={{ '--menu-x': `${menu.x}px`, '--menu-y': `${menu.y}px` } as CSSProperties} onMouseLeave={() => setMenu(null)} onKeyDown={(e) => e.key === 'Escape' && setMenu(null)}>
+          <div ref={menuRef} className={`k-menu ${styles['cardMenu']}`} role="menu" aria-label="Card menu" style={{ '--menu-x': `${menu.x}px`, '--menu-y': `${menu.y}px` } as CSSProperties} onMouseLeave={() => setMenu(null)}>
             <button className="k-menu__item" type="button" role="menuitem" autoFocus onClick={reportIssue} onBlur={() => setMenu(null)}>
               <span>Report issue</span>
             </button>
