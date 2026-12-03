@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<fcpxml version="1.10">
+  <resources>
+    <format id="r1" name="Kine 24p" frameDuration="1/24s"/>
+    <asset id="a1" name="S01_SH01_T01.mp4" start="0s" duration="120/24s" hasVideo="1" format="r1">
+      <media-rep kind="original-media" src="./S01_SH01_T01.mp4"/>
+    </asset>
+    <asset id="a2" name="S01_SH02_T02.mp4" start="0s" duration="96/24s" hasVideo="1" format="r1">
+      <media-rep kind="original-media" src="./S01_SH02_T02.mp4"/>
+    </asset>
+    <asset id="a3" name="S02_SH03_T02.mp4" start="0s" duration="48/24s" hasVideo="1" format="r1">
+      <media-rep kind="original-media" src="./S02_SH03_T02.mp4"/>
+    </asset>
+  </resources>
+  <event name="Kine Demo">
+    <project name="Kine Demo">
+      <sequence format="r1" duration="264/24s" tcStart="3600s" tcFormat="NDF">
+        <spine>
+          <asset-clip name="S01_SH01_T01.mp4" ref="a1" offset="0/24s" start="0s" duration="120/24s">
+            <marker start="0s" duration="1/24s" value="Scene 1"/>
+          </asset-clip>
+          <asset-clip name="S01_SH02_T02.mp4" ref="a2" offset="120/24s" start="0s" duration="96/24s"/>
+          <asset-clip name="S02_SH03_T02.mp4" ref="a3" offset="216/24s" start="0s" duration="48/24s">
+            <marker start="0s" duration="1/24s" value="Scene 2"/>
+          </asset-clip>
+        </spine>
+      </sequence>
+    </project>
+  </event>
+</fcpxml>
