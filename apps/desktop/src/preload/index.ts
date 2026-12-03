@@ -4,12 +4,16 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
 const PORT_CHANNEL = 'kine:port';
 const PORT_LOST_CHANNEL = 'kine:port-lost';
+const ENGINE_FATAL_CHANNEL = 'kine:engine-fatal';
+const RELAUNCH_CHANNEL = 'kine:relaunch';
 
 let port: MessagePort | null = null;
 let everConnected = false;
 let queue: unknown[] = [];
 const messageListeners = new Set<(m: unknown) => void>();
 const resetListeners = new Set<() => void>();
+const fatalListeners = new Set<() => void>();
+let fatal = false;
 
 ipcRenderer.on(PORT_CHANNEL, (event) => {
   const next = event.ports[0];
@@ -33,6 +37,11 @@ ipcRenderer.on(PORT_LOST_CHANNEL, () => {
   port = null;
 });
 
+ipcRenderer.on(ENGINE_FATAL_CHANNEL, () => {
+  fatal = true;
+  for (const cb of [...fatalListeners]) cb();
+});
+
 contextBridge.exposeInMainWorld('kine', {
   post(envelope: unknown): void {
     if (port !== null) port.postMessage(envelope);
@@ -53,5 +62,17 @@ contextBridge.exposeInMainWorld('kine', {
     return () => {
       resetListeners.delete(cb);
     };
+  },
+  /** V15-T07: the engine crashed past its restart cap; fires at once when it already did. */
+  onEngineFatal(cb: () => void): () => void {
+    fatalListeners.add(cb);
+    if (fatal) cb();
+    return () => {
+      fatalListeners.delete(cb);
+    };
+  },
+  /** V15-T07: relaunch Kine (main: `app.relaunch()` + `app.exit(0)`). */
+  relaunch(): void {
+    ipcRenderer.send(RELAUNCH_CHANNEL);
   },
 });

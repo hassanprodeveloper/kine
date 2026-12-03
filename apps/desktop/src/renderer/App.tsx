@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { EngineStopped } from './app/EngineStopped';
 import { getKine } from './kine';
 import { kineStore, useKine } from './store';
 import { pruneTabs } from './store/tabs';
@@ -20,6 +21,8 @@ export function App() {
   const screen = useKine((s) => s.ui.screen);
   const loaded = useKine((s) => s.app.loaded);
   const openTabs = useKine((s) => s.ui.openTabs);
+  const [engineFatal, setEngineFatal] = useState(false);
+  useEffect(() => window.kine.onEngineFatal?.(() => setEngineFatal(true)), []);
   // V14-T14: drop tabs of trashed or missing films once on start, then persist every change of the tab list.
   useEffect(() => {
     if (loaded) void pruneTabs(getKine(), kineStore).catch(() => undefined);
@@ -30,6 +33,7 @@ export function App() {
       void getKine().command('settings.update', { patch: { 'ui.openTabs': openTabs } }).catch(() => undefined);
     }
   }, [loaded, openTabs]);
+  if (engineFatal) return <EngineStopped onRestart={() => window.kine.relaunch?.()} />;
   if (FixtureRoot && new URLSearchParams(window.location.search).has('fixture')) {
     return (
       <Suspense fallback={null}>

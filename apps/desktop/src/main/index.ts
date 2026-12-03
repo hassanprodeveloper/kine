@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, Menu, nativeImage, Tray, MessageChannelMain, nativeTheme, Notification, protocol, safeStorage, screen, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Tray, MessageChannelMain, nativeTheme, Notification, protocol, safeStorage, screen, shell, utilityProcess } from 'electron';
 import {
   APP_HOST,
   APP_SCHEME,
@@ -11,7 +11,7 @@ import enginePath from '../engine/index?modulePath';
 import icon from '../../resources/icon.png?asset';
 import { showNotification } from './notifier';
 import { createTrayController } from './tray';
-import { brokerPort, EngineSupervisor, PORT_LOST_CHANNEL } from './engine-supervisor';
+import { brokerPort, broadcastEngineFatal, EngineSupervisor, PORT_LOST_CHANNEL, RELAUNCH_CHANNEL } from './engine-supervisor';
 import { createExportFolderChooser, HostRpcServer } from './host-rpc';
 import { handleMediaRequest, MEDIA_SCHEME } from './media-protocol';
 import { SecretVault } from './secret-vault';
@@ -220,7 +220,12 @@ void app.whenReady().then(() => {
     for (const w of BrowserWindow.getAllWindows()) brokerPort(w.webContents, supervisor, devUrl);
   });
   supervisor.onFatal(() => {
-    dialog.showErrorBox('Kine engine stopped', 'The Kine engine crashed repeatedly and was not restarted. Please restart Kine.');
+    broadcastEngineFatal(BrowserWindow.getAllWindows());
+  });
+  // app.exit skips before-quit (Electron docs, V15-T05 research): the engine is already down, so no jobs are lost here.
+  ipcMain.on(RELAUNCH_CHANNEL, () => {
+    app.relaunch();
+    app.exit(0);
   });
   createWindow();
 });
