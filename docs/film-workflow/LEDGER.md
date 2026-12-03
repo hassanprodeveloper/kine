@@ -9,7 +9,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | Analysis (Toonflow teardown, Kine gap audit) | done | planning session artifacts; summary in `DECISIONS.md` |
 | Plan | done | this directory |
 | V0 Spec, decisions, tooling | todo | `verification/V0.md` |
-| V1 Fake engine and demo mode | todo | `verification/V1.md` |
+| V1 Fake engine and demo mode | **paused** (owner, 2026-12-03) | `verification/V1.md` |
 | V2 Operations contract, stage ledger, reopen | todo | `verification/V2.md` |
 | V3–V12 | todo (rows only; cards cut at slice start) | |
 

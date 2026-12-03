@@ -16,6 +16,7 @@
 | ID | Question | Needed by |
 |---|---|---|
 | Q-O2 | Should demo mode be offered during first-run setup and in Settings, or hidden behind a developer switch? Default: both, with a visible DEMO badge. | V1-T07 |
+| Q-O4 | Initial video types for the project-creation picker. Default: short film (narrative), commercial / ad, music video, explainer / educational, social short (vertical), documentary-style, and `custom`. Each gets a profile file in V3-T08; owner may add, drop or rename. | V3-T08 |
 | Q-O3 | May demo output be exported (export renders marked "DEMO" in the picture)? Default: yes, burned-in watermark text on every fake clip and image. | V1-T02 |
 
 ## 3. Assumptions (`A-xx`, DL-65 "not drawn = nearest pattern")

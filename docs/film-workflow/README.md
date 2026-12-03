@@ -12,7 +12,7 @@ In scope (Layer 1):
 1. **Fake engine and demo mode** (V1). First, so every later slice is testable without credits.
 2. Spec and decision-log changes for everything below (V0).
 3. Operations contract, stage ledger, invalidation and "reopen" (V2).
-4. Project preferences and style lock (V3), asset design cards, variants and identity test (V4).
+4. Project preferences, **video type with director profile** and style lock (V3), asset design cards, variants and identity test (V4).
 5. Story structure with a sequence level, idea → treatment → script (V5).
 6. Scene bible and director plan (V6).
 7. Segment spec: a generation holds several cuts; prompt formatter with ownership sentences, constants, camera lock and a free prompt lint (V7).
@@ -32,6 +32,7 @@ Out of scope: **Layer 2 (the director agent)**, which gets its own plan once V2 
 | Q5 | Add a **sequence level** between the script and scenes (acts and sequences). |
 | Q6 | Scene approval becomes **reopenable with invalidation**: reopening keeps every result, marks dependent work "needs review", and never redoes anything silently. |
 | Fake engine | Build an in-process fake engine (fake provider adapters, a demo LLM backend, a media synthesizer) selectable as **demo mode**, so the workflow can be tested end to end with zero credits. |
+| Video type | The director is not one fixed style. The user picks a video type at project creation; the type selects a director profile (data), and the director follows it. `custom` applies universal checks only (DECISIONS 2026-12-03). |
 | Autonomy | Human in the loop. Layer 1 only exposes the metadata an agent needs (risk class, approval flag, quote, blocked reason). Layer 2 and any DL-50 carve-out are a separate plan. |
 
 Answers still missing (Q3, Q4, Q7, Q8, Q9) run on stated defaults, listed in [`OPEN.md`](OPEN.md). Silence is not approval; each default is marked and is reported to the owner at the slice it first affects.
@@ -68,14 +69,14 @@ flowchart LR
   V4 --> V11
 ```
 
-Run order: V0 → V1 → V2 → V3 → V6 → V7 → V4 → V9 → V12 → V8 → V5 → V10 → V11. Each slice closes (`--close V<n>`) before the next starts. Reasons: V1 first because every later task's gate and demo walkthrough depend on it; V7 is the largest quality gain and is deterministic, so it is early; V5 and V8 change the largest structures and wait for data from earlier slices.
+Run order: V0 → V2 → V3 → V6 → V7 → V4 → V9 → V12 → V8 → V5 → V10 → V11. **V1 (fake engine) is paused by the owner (2026-12-03)** and rejoins right after V0 if resumed; V2 no longer depends on it. Each slice closes (`--close V<n>`) before the next starts. Reasons: V1 first because every later task's gate and demo walkthrough depend on it; V7 is the largest quality gain and is deterministic, so it is early; V5 and V8 change the largest structures and wait for data from earlier slices.
 
 | Slice | Title | Tasks | Cards |
 |---|---|---|---|
 | [V0](tasks/V0.md) | Spec, decisions, tooling | 9 | written |
-| [V1](tasks/V1.md) | Fake engine and demo mode | 10 | written |
+| [V1](tasks/V1.md) | Fake engine and demo mode (**paused**) | 10 | written, not scheduled |
 | [V2](tasks/V2.md) | Operations contract, stage ledger, reopen | 11 | written |
-| [V3](tasks/V3.md) | Preferences and style lock | 7 | rows; cards cut before the slice runs |
+| [V3](tasks/V3.md) | Preferences, video type and style lock | 8 | rows; cards cut before the slice runs |
 | [V4](tasks/V4.md) | Asset design cards, variants, identity test | 7 | rows |
 | [V5](tasks/V5.md) | Story structure (sequences, idea → script) | 8 | rows |
 | [V6](tasks/V6.md) | Scene bible and director plan | 8 | rows |
@@ -90,7 +91,8 @@ Run order: V0 → V1 → V2 → V3 → V6 → V7 → V4 → V9 → V12 → V8 �
 
 ## 5. Test strategy
 
-- **Demo-first.** From V1 on, no gate, behavior spec or walkthrough uses real credentials. Real-provider checks are recorded contract fixtures (spec 14 §4) and the V10 evaluation, which the owner runs by hand with a capped budget.
+- **Demo mode is paused.** Until V1 resumes, gates use unit tests, the existing HTTP fakes (`tooling/fake-provider`, `tooling/fake-claude`) and recorded fixtures; no gate calls a real provider. The points below describe the plan once V1 is back.
+- **Demo-first (when V1 runs).** From V1 on, no gate, behavior spec or walkthrough uses real credentials. Real-provider checks are recorded contract fixtures (spec 14 §4) and the V10 evaluation, which the owner runs by hand with a capped budget.
 - **The fake engine tests workflow, not image quality.** It verifies state, ordering, invalidation, quotes, failure handling and UI. It cannot tell whether a face stays consistent. Quality claims come only from V10.
 - **Every new LLM step ships a demo output** (`C/llm/steps/<name>.demo.ts`, convention in CONVENTIONS), and every new provider-touching operation works through the fake adapters.
 - **Walkthrough.** V11 adds one scripted run of the whole pipeline in demo mode (script → sequences → scenes → bible → segments → drafts → review → finals), headless, with a network guard that fails on any outbound provider request.

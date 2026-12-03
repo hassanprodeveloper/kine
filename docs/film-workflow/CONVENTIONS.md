@@ -4,6 +4,8 @@ Derived from `docs/redesign/CONVENTIONS.md` (DL-65). Same abbreviations as the p
 
 ## Authority and design rules
 
+- **Director rules are profile-driven, never hard-coded.** Any rule that reflects a style of film (structure, sound, camera variety, pacing thresholds) reads the project's video-type profile (V3-T08). Rules that hold for every video (rights, legibility, black frames, loudness) are universal.
+
 - Order: `docs/spec/README.md` decision log (including V0's DL rows) → `docs/spec/*.md` → the task card → `H/` for existing surfaces → `docs/PRD.md`. `H/` is read-only.
 - New UI (a panel, tab, strip or badge the handoff does not draw): build it from the nearest reference pattern with `k-*` classes and tokens only, add a row `A-<next>` to `FW/OPEN.md` §3 naming the task, and say so in the report. No new styling system, no hard-coded colors, sizes, radii or fonts, no `!important` (the design lints run in `pnpm verify`).
 - Copy strings: reuse the reference wording where a pattern exists; new strings are short, plain and listed in the report.
@@ -13,13 +15,15 @@ Derived from `docs/redesign/CONVENTIONS.md` (DL-65). Same abbreviations as the p
 ## No-credits rule (new)
 
 - No gate, spec or script in this plan may call a real provider or read a real key. Real-provider evidence is a recorded contract fixture or the V10 evaluation, run by the owner.
-- Demo mode is the only way tests exercise provider-shaped work end to end. A test that needs a provider uses the fake adapters (V1) or a recorded fixture, never the network.
-- A test that starts the demo engine asserts the network guard saw zero outbound provider requests.
+- A test that needs a provider uses the existing HTTP fakes (`tooling/fake-provider`, `tooling/fake-claude`), a recorded fixture or, once V1 exists, the demo adapters; never the network.
+- Once V1 exists, a test that starts the demo engine asserts the network guard saw zero outbound provider requests.
 
-## Demo output rule (new, from V1-T05 on)
+## Demo output rule (suspended while V1 is paused)
+
+Owner paused the fake engine on 2026-12-03. Until V1 resumes, cards do not add `.demo.ts` files or demo walkthrough entries; a backfill card does that when V1 is built. The rule below applies from then on.
 
 - Every new LLM step `C/llm/steps/<name>.ts` has a sibling `C/llm/steps/<name>.demo.ts` exporting `demoOutput(input): Output`. It is deterministic (same input, same output), derived from the input (not a constant), and validated against the step's zod output schema in the step's test.
-- Every new provider-touching command works against the fake adapters without a code change, and its card's acceptance says how.
+- (When V1 exists) every new provider-touching command works against the fake adapters without a code change, and its card's acceptance says how.
 - A card that adds a stage or operation adds the matching entry to the demo walkthrough (V11-T02).
 
 ## Gates
