@@ -35,6 +35,8 @@ export interface FilmNodeViewProps extends NodeViewProps {
   onExportTimeline?(): void;
   /** S17-T05 (A-100): the live Film node's "Edit brief"; absent in the static fixtures, which draw the reference footer only. */
   onEditBrief?(): void;
+  /** V3-T11: opens the Preferences dialog; shown next to Edit brief. */
+  onPreferences?(): void;
   /** S18-T06 (A-103): the live Film node's guide state line ("Guide: Basic" / "Writing…" / "Ready") and its Guide button; absent in the static fixtures. */
   guide?: { label: string; writing: boolean; onOpen(): void };
   /** S21-T07 (A-114): the live Film node's "Lessons" button with the proposed count; absent in the static fixtures. */
@@ -62,7 +64,7 @@ function Thumb({ t }: { t: FilmThumb }) {
   }
 }
 
-export function FilmNodeView({ sub, badge, rows, more, onExportClips, onExportTimeline, onEditBrief, guide, lessons, ...view }: FilmNodeViewProps) {
+export function FilmNodeView({ sub, badge, rows, more, onExportClips, onExportTimeline, onEditBrief, onPreferences, guide, lessons, ...view }: FilmNodeViewProps) {
   return (
     <NodeFrame {...view} kind="film" ports={{ in: true, out: true }} icon={null} title="Film" sub={sub} badge={badge}>
       <div>
@@ -98,6 +100,11 @@ export function FilmNodeView({ sub, badge, rows, more, onExportClips, onExportTi
           <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={onEditBrief}>
             Edit brief
           </button>
+          {onPreferences === undefined ? null : (
+            <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={onPreferences}>
+              Preferences
+            </button>
+          )}
           {guide === undefined ? null : (
             <>
               <span className="k-node__sub" data-testid="film-guide-state">

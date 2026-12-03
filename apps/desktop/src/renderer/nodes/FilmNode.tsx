@@ -8,6 +8,7 @@ import type { FilmBrief, QueryMap } from '@kine/schema';
 import type { Node, NodeProps } from '@xyflow/react';
 import { getKine } from '../kine';
 import { GuideDialog } from './GuideDialog';
+import { PreferencesDialog } from './PreferencesDialog';
 import { LessonsPanel } from '../lessons/LessonsPanel';
 import type { LessonItem } from '../lessons/SuggestedLessons';
 import { NewFilmDialog } from '../home/NewFilmDialog';
@@ -143,6 +144,7 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
   // The guide (S18-T06, A-102): refetched on mount, when film.updateGuide resolves and when a film.writeGuide run changes.
   const [guide, setGuide] = useState<QueryMap['film.guide']['result'] | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [prefsOpen, setPrefsOpen] = useState(false);
   const writeRuns = useKine((s) =>
     Object.values(s.entities['llmRuns'] ?? {})
       .filter((r) => (r as Entity)['step'] === 'film.writeGuide')
@@ -181,9 +183,10 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
   };
   return (
     <div data-testid="film-node" data-node-id={data.id}>
-      <FilmNodeView {...view} selected={selected === true} lod={lod} onEditBrief={() => setEditing(true)} guide={{ label: guideLabel, writing, onOpen: () => setGuideOpen(true) }} lessons={{ proposed: proposedCount, onOpen: () => setLessonsOpen(true) }} />
+      <FilmNodeView {...view} selected={selected === true} lod={lod} onEditBrief={() => setEditing(true)} onPreferences={() => setPrefsOpen(true)} guide={{ label: guideLabel, writing, onOpen: () => setGuideOpen(true) }} lessons={{ proposed: proposedCount, onOpen: () => setLessonsOpen(true) }} />
       {lessonsOpen ? <LessonsPanel lessons={lessons} stream={`project:${projectId ?? ''}`} onChanged={refetchLessons} onClose={() => setLessonsOpen(false)} /> : null}
       {guideOpen ? <GuideDialog markdown={guide?.markdown ?? ''} writing={writing} onSave={saveGuide} onClose={() => setGuideOpen(false)} /> : null}
+      {prefsOpen ? <PreferencesDialog onClose={() => setPrefsOpen(false)} /> : null}
       {editing ? <NewFilmDialog videoModels={[]} edit={{ brief }} onSave={save} onClose={() => setEditing(false)} /> : null}
       {pending !== null ? (
         <Dialog title="Apply the new style to the film's look?" onClose={() => setPending(null)} width={460}>

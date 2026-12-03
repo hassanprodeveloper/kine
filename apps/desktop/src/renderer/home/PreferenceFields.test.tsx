@@ -34,4 +34,15 @@ describe('PreferenceFields', () => {
       { key: 'mood_2', label: 'mood', value: 'b' },
     ]);
   });
+  it('shows a source badge for non-user values and Remove on custom rows when sources are given', () => {
+    const f = fieldsFor(music);
+    const h = renderToStaticMarkup(
+      <PreferenceFields inputs={f} touched={{ language: 'French' }} onTouch={() => undefined} custom={[{ id: 1, label: 'Mood', value: 'x' }]} onCustom={() => undefined} sources={{ lengthSec: 'default', language: 'default', voice: 'inferred', subtitles: 'user' }} />,
+    );
+    expect(h.match(/k-badge/g)).toHaveLength(2);
+    expect(h).toContain('>Default<');
+    expect(h).toContain('>Inferred<');
+    expect(h).toContain('>Remove<');
+    expect(renderToStaticMarkup(<PreferenceFields inputs={f} touched={{}} onTouch={() => undefined} custom={[]} onCustom={() => undefined} />)).not.toContain('k-badge');
+  });
 });

@@ -67,6 +67,8 @@ export interface PreferenceFieldsProps {
   onTouch(key: string, value: unknown): void;
   custom: readonly CustomRow[];
   onCustom(rows: CustomRow[]): void;
+  /** Where each field's value came from (V3-T11); a "Default" / "Inferred" badge shows next to non-user values. */
+  sources?: Readonly<Record<string, 'user' | 'default' | 'inferred'>>;
 }
 
 function Control({ input, value, onTouch }: { input: FieldInput; value: unknown; onTouch(key: string, value: unknown): void }) {
@@ -110,7 +112,7 @@ function Control({ input, value, onTouch }: { input: FieldInput; value: unknown;
   return <Input id={id} value={typeof value === 'string' ? value : ''} onChange={(e) => onTouch(key, e.target.value === '' ? undefined : e.target.value)} />;
 }
 
-export function PreferenceFields({ inputs, touched, onTouch, custom, onCustom }: PreferenceFieldsProps) {
+export function PreferenceFields({ inputs, touched, onTouch, custom, onCustom, sources }: PreferenceFieldsProps) {
   const patch = (id: number, p: Partial<CustomRow>): void => onCustom(custom.map((r) => (r.id === id ? { ...r, ...p } : r)));
   return (
     <div className="k-section" data-section="director-needs">
@@ -123,6 +125,11 @@ export function PreferenceFields({ inputs, touched, onTouch, custom, onCustom }:
             </label>
           )}
           <Control input={input} value={fieldValue(input, touched)} onTouch={onTouch} />
+          {sources === undefined || Object.hasOwn(touched, input.key) || (sources[input.key] ?? 'user') === 'user' ? null : (
+            <span className="k-badge" data-source={sources[input.key]}>
+              {sources[input.key] === 'inferred' ? 'Inferred' : 'Default'}
+            </span>
+          )}
           {input.why !== '' ? <span className="k-field__help">{input.why}</span> : null}
         </div>
       ))}
@@ -130,6 +137,11 @@ export function PreferenceFields({ inputs, touched, onTouch, custom, onCustom }:
         <div key={row.id} className={styles['customRow']} data-custom-row={row.id}>
           <Input aria-label="Field name" placeholder="Field name" value={row.label} onChange={(e) => patch(row.id, { label: e.target.value })} />
           <Input aria-label="Value" placeholder="Value" value={row.value} onChange={(e) => patch(row.id, { value: e.target.value })} />
+          {sources === undefined ? null : (
+            <Button type="button" variant="ghost" onClick={() => onCustom(custom.filter((r) => r.id !== row.id))}>
+              Remove
+            </Button>
+          )}
         </div>
       ))}
       <div>
