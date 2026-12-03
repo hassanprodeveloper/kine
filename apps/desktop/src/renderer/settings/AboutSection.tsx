@@ -1,6 +1,8 @@
 // Settings → About (V15-T01, A-V15-T01-1): version, MIT licence, third-party notices, the ffmpeg source offer and the
 // data-honesty paragraph (12 §8). Not drawn in the handoff; built from the Settings `k-section` / `k-setup` rows.
+import { getKine } from '../kine';
 import { Mono } from '../onboarding/SetupRow';
+import { useKine } from '../store';
 
 export const NOTICES_PATH = 'licenses/THIRD_PARTY_NOTICES.txt';
 export const FFMPEG_SOURCE_URL = 'https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz';
@@ -9,9 +11,20 @@ export const FFMPEG_SOURCE_SHA256 = '1a4d394ae63d190a526cd052eb4415c156b5c5e2df3
 export interface AboutSectionProps {
   /** `app.snapshot.appVersion`; null until loaded. */
   version?: string | null;
+  /** `owner/repo` of the public release page; null until Kine has a public release (GATE-PUBLIC). */
+  releaseRepo?: string | null;
+  /** Overrides the stored settings (tests); changes go to `onChange` instead of `settings.update`. */
+  updates?: { check: boolean; beta: boolean };
+  onChange?(patch: { 'updates.check'?: boolean; 'updates.channel'?: 'latest' | 'beta' }): void;
 }
 
-export function AboutSection({ version = null }: AboutSectionProps) {
+export function AboutSection({ version = null, releaseRepo = null, updates, onChange }: AboutSectionProps) {
+  const stored = useKine((s) => s.app.settings);
+  const check = updates?.check ?? stored?.['updates.check'] ?? true;
+  const beta = updates?.beta ?? (stored?.['updates.channel'] ?? 'latest') === 'beta';
+  const change =
+    onChange ??
+    ((patch: { 'updates.check'?: boolean; 'updates.channel'?: 'latest' | 'beta' }) => void getKine().command('settings.update', { patch }).catch(() => undefined));
   return (
     <section className="k-section" data-settings-section="about">
       <div className="k-setup">
@@ -19,6 +32,24 @@ export function AboutSection({ version = null }: AboutSectionProps) {
           <div className="k-setup__main">
             <div className="k-setup__title">Kine</div>
             <div className="k-setup__sub">{version !== null ? `Version ${version}` : 'Version unavailable'}</div>
+          </div>
+        </div>
+        <div className="k-setup__row" data-about="updates">
+          <div className="k-setup__main">
+            <div className="k-setup__title">Updates</div>
+            <div className="k-setup__sub">
+              {releaseRepo === null
+                ? 'Update checks start once Kine has a public release.'
+                : 'Kine looks for a newer version when it starts and every 6 hours. It never downloads or installs anything by itself.'}
+            </div>
+            <label className="k-check" data-about-toggle="check">
+              <input type="checkbox" checked={check} onChange={(e) => change({ 'updates.check': e.target.checked })} />
+              Check for updates
+            </label>
+            <label className="k-check" data-about-toggle="beta">
+              <input type="checkbox" checked={beta} disabled={!check} onChange={(e) => change({ 'updates.channel': e.target.checked ? 'beta' : 'latest' })} />
+              Include beta versions
+            </label>
           </div>
         </div>
         <div className="k-setup__row" data-about="license">

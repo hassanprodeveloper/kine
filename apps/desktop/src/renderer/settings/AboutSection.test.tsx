@@ -3,6 +3,20 @@ import { describe, expect, it } from 'vitest';
 import { AboutSection } from './AboutSection';
 import { SettingsView } from './SettingsScreen';
 
+describe('AboutSection updates (V15-T02)', () => {
+  it('has the two toggles and the no-release note', () => {
+    const html = renderToStaticMarkup(<AboutSection version="1.0.0" updates={{ check: true, beta: false }} />);
+    expect(html).toContain('Check for updates');
+    expect(html).toContain('Include beta versions');
+    expect(html).toContain('Update checks start once Kine has a public release');
+  });
+  it('reflects the settings and drops the note once there is a release repo', () => {
+    const html = renderToStaticMarkup(<AboutSection releaseRepo="o/r" updates={{ check: false, beta: true }} />);
+    expect(html).not.toContain('start once Kine has a public release');
+    expect(html).toContain('disabled');
+  });
+});
+
 describe('AboutSection (V15-T01)', () => {
   const html = renderToStaticMarkup(<AboutSection version="1.4.0" />);
   it('shows the version, MIT and the notices entry', () => {

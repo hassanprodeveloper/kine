@@ -1,4 +1,4 @@
-import { isVolatileEventType, type AppSettings } from '@kine/schema';
+import { isVolatileEventType, type AppSettings, type AppUpdateAvailableEvent } from '@kine/schema';
 import type { StoreApi } from 'zustand/vanilla';
 import { entitySlices, handlersByType } from './entities/_registry';
 import type { AppSlice, Draft, FrameLike, KineState } from './types';
@@ -38,6 +38,8 @@ export function applyFrame(store: StoreApi<KineState>, frame: FrameLike): void {
         // `changes` holds each changed key's whole new value (Q-1-95). Before the snapshot there is nothing to patch.
         const cur: AppSlice = app ?? state.app;
         if (cur.settings !== null) app = { ...cur, settings: { ...cur.settings, ...(ev.data as { changes: Partial<AppSettings> }).changes } };
+      } else if (ev.type === 'app.updateAvailable') {
+        app = { ...(app ?? state.app), updateAvailable: ev.data as AppUpdateAvailableEvent };
       } else if (ev.type === 'provider.status') {
         const d = ev.data as { provider: string; state: 'ok' | 'paused'; reason?: string | null };
         const cur: AppSlice = app ?? state.app;

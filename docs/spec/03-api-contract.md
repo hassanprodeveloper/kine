@@ -67,7 +67,7 @@ Event = { seq: number, ts: number, type: EventType, entityId: string, data: unkn
 | `settings.updated` (app) | changed keys with their new values (`settings.update`, `onboarding.complete`, `llm.setPath`); never `llm.status`/`tracker.latencyEwma` (own events) | ✓ |
 | `provider.status` (app) | provider, state (`ok`\|`paused`), reason | ✓ |
 | `connectivity.changed` (app) | device online, per-target reachability | ✓ |
-| `app.updateAvailable` (app) | `{version, channel, releaseUrl}` from the public GitHub Releases check (DL-30, task 9.10) | ✓ |
+| `app.updateAvailable` (app) | `{version, url, prerelease, publishedAt}` from the public GitHub Releases check (DL-30, V15-T02); sent once per newer version | ✓ |
 | `llm.status` (app) | backend, installed, version, compatibility (`ok`\|`outdated`, 08 §1 version rule and capability probe; `missingFlags[]` when outdated), auth (`signed_in`\|`signed_out`\|`limited`\|`not_required`), authMethod (08 §2 `auth status` values), loginExpiresAt + loginExpiresSoon (08 §2 expiry warning, < 10 days), resetAt, isDefault | ✓ |
 | `notification.raised` | kind (`drafts_ready`, `export_done`, `paused`), title, body, target `{projectId, nodeId?, sceneId?}`; engine forwards it to main over host RPC `notify` | ✓ |
 | `download.progress` | assetId, bytesDone, bytesTotal | volatile |

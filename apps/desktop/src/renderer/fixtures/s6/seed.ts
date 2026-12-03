@@ -83,6 +83,8 @@ const settings = (completed: boolean): AppSnapshot['settings'] => ({
   'provider.byteplus.assetProjectName': 'default',
   'provider.byteplus.assetTier': 'entry',
   'llm.concurrency': 2,
+  'updates.check': true,
+  'updates.channel': 'latest',
 });
 
 type KeyRow = AppSnapshot['providers'][number];

@@ -5,6 +5,7 @@ const samples: Record<string, unknown> = {
   "project.updated": { name: "A", paused_reason: null, settings: { timelineFps: 24 } },
   "node.upserted": { type: "script", state: "ready", approval: "none", x: 1, y: 2.5, state_reason: null },
   "node.removed": {},
+  "app.updateAvailable": { version: "1.2.0", url: "https://github.com/o/r/releases/tag/v1.2.0", prerelease: false, publishedAt: null },
   "script.version.added": { id: "s1", version: 1, approved_at: null },
   "script.approved": { id: "s1", version: 1, approved_at: 10 },
   "subject.upserted": { kind: "character", name: "Ali", slug: "ali", node_id: "n1" },
@@ -54,7 +55,7 @@ describe("event catalogue", () => {
   });
 
   it.each(Object.keys(samples))("%s rejects unknown fields (no passthrough, no raw provider data)", (type) => {
-    expect(eventSchemas[type]!.safeParse({ ...(samples[type] as object), url: "https://x" }).success).toBe(false);
+    expect(eventSchemas[type]!.safeParse({ ...(samples[type] as object), providerUrl: "https://x" }).success).toBe(false);
   });
 
   it("rejects values outside the status enums", () => {

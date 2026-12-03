@@ -22,3 +22,4 @@ export * from "./lesson";
 export * from "./notification";
 export * from "./export";
 export * from "./idea";
+export * from "./app-update";
