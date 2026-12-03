@@ -44,7 +44,12 @@ die() { say "STOP: $*"; exit 1; }
 claude_call() {
   local id=$1 role=$2 cwd=$3 out=$4; shift 4
   local prompt="${@: -1}"; set -- "${@:1:$#-1}"   # the last argument is the prompt; it goes after -- (variadic flags)
-  (cd "$cwd" && "${CL[@]}" "$@" -- "$prompt") < /dev/null > "$out" 2> "$out.err"
+  # opt-in: PLAN_PLUGIN_DIRS (space-separated dirs) loads plugins for build/fix/review calls only; usage role gets "+ponytail"
+  local pl=() d
+  case "$role" in build|fix|review)
+    if [ -n "${PLAN_PLUGIN_DIRS:-}" ]; then for d in $PLAN_PLUGIN_DIRS; do pl+=(--plugin-dir "$d"); done; role="$role+ponytail"; fi ;;
+  esac
+  (cd "$cwd" && "${CL[@]}" ${pl[@]+"${pl[@]}"} "$@" -- "$prompt") < /dev/null > "$out" 2> "$out.err"
   python3 -I - "$out" "$id" "$role" "$usage" <<'PY'
 import json, sys, time
 out, id_, role, usage = sys.argv[1:5]
