@@ -57,7 +57,7 @@ erDiagram
 
 ### Video-type profiles (DL-111)
 
-A profile is data, never enforced. One file per type: `packages/core/src/director/profiles/<id>.json`, validated by `packages/schema/src/director-profile.ts`. Fields: `inputs[] = {key, label, type: 'text'|'number'|'boolean'|'choice'|'list', default, why, options?}`; default length and aspect; treatment structure options; shot rules; sound rules; pacing thresholds; applicable director checks; `skills[] = {id, step}` (`id` names a SKILL.md package, `step` the LLM step id it would apply to; ships empty and is unused in Layer 1; not overridable). Values owned by later slices (structure V5, shot rules V6, sound, pacing and checks V12) ship empty or null. `custom` has no structure, rules or thresholds and applies only universal checks. The project's `profileOverrides` are applied over the file to give the effective profile; the file is never changed.
+A profile is data, never enforced. One file per type: `packages/core/src/director/profiles/<id>.json`, validated by `packages/schema/src/director-profile.ts`. Fields: `inputs[] = {key, label, type: 'text'|'number'|'boolean'|'choice'|'list', default, why, options?}`; default length and aspect; treatment structure options; shot rules; sound rules; pacing thresholds; applicable director checks; `skills[] = {id, step}` (`id` names a SKILL.md package, `step` the LLM step id it would apply to; ships empty and is unused in Layer 1; not overridable). Values owned by later slices (structure V5, shot rules V6, sound, pacing and checks V12) ship empty or null. `custom` has no structure, rules or thresholds and applies only universal checks. The project's `profileOverrides` are applied over the file to give the effective profile; the file is never changed. **V6 keys (DL-V6-T09):** `pacing.minDistinctMoves` (number or null) and the checks `camera_variety` and `hero_per_sequence` (read by `director.coverage`, 03); the shot rules stay owned by V6 and are not enforced (DL-111 (2)).
 
 ### idea
 | id | node_id | premise | genre | tone | target_length_min | audience | logline | synopsis | acts_json | updated_at |
@@ -159,8 +159,13 @@ UNIQUE(project_id, subject_type, subject_id, stage): one row per stage and scope
 | autopilot_json | TEXT NULL | `{stage: split\|prompts\|drafts\|done, status, updatedAt}`; no code writes it since migration 0002; kept (forward-only); `project.snapshot` still reads it (`queries/project-snapshot/scenes.ts:22`) |
 | script_version_id | TEXT NULL FK script_version | script version the scene was cut from (0002); set by `scene.create` and extraction to the locked version, else the approved one, else NULL |
 | text | TEXT NULL | the scene's script text (0002; written from S2-T07) |
+| bible_json | TEXT NULL | V6 (migration V6-T01): `SceneBible` JSON, null until set or written (`SceneBibleSchema`, `packages/schema/src/scene-bible.ts`) |
+| plan_json | TEXT NULL | V6 (same migration): `ScenePlan` JSON, null until set or written (`ScenePlanSchema`, `packages/schema/src/scene-plan.ts`) |
 
 `scene_subject(scene_id, subject_id, look_id NULL FK look, PK scene_id+subject_id)`. `look_id` (0002) is the look frozen when the scene is approved; NULL until then.
+
+**Scene bible and plan (V6, DL-V6-T09).** `SceneBible` (V6-T01): `{place, time, weather, light}` strings of 1–200 characters, `present: [{subjectId: string|null, name 1–80}]` (at most 20), `carriesOver: string(1–200)[]` (at most 10). `sceneConstantsBlock(bible)` (`packages/core/src/domain/scene-bible.ts`) returns the lines `Scene constants:`, `Place: …`, `Time: …`, `Weather: …`, `Light: …`, `Present: <names joined ", ">` (omitted when empty), `Carries over: <items joined "; ">` (omitted when empty). `CameraLock` (V6-T03, `packages/schema/src/camera-lock.ts`): `{kind: 'static'} | {kind: 'move', move: CameraMove}`; `CAMERA_MOVES` = `pan_left, pan_right, tilt_up, tilt_down, dolly_in, dolly_out, truck_left, truck_right, pedestal_up, pedestal_down, crane_up, crane_down, zoom_in, zoom_out, orbit, tracking, handheld`; one lock per planned shot (spec 05 `cameraMovement` stays free text). `ScenePlan` (V6-T02): `{intent 1–400, coverage: [{purpose 1–200, framing 1–40, camera: CameraLock, reason 1–200}] (1–30 items), signatureShot: {index, reason 1–200} | null, moveVariety 0–200}`; `signatureShot.index` must name a coverage item. `scene.delete` deletes both columns with the row.
+
 
 ### shot
 | Column | Type | Notes |
