@@ -172,7 +172,7 @@ Each node produces assets, and the user approves them before the next node unloc
 ### 6. Scenes
 
 - One list node with every scene Claude extracted: number, slugline, summary, characters present, location, estimated duration. Fields Claude couldn't fill are left empty for the user.
-- Each scene is reviewed in the scene panel and approved on its own, with an irreversible confirmation.
+- Each scene is reviewed in the scene panel and approved on its own, with a confirmation; an approved scene can be reopened later (DL-107).
 - After a scene is approved, its card shows a **Generate videos** button that creates the scene's Shots node (Preparing, then Claude splits the scene). A second press focuses it.
 - Per-scene status: not approved / approved / in progress / all shots approved.
 
