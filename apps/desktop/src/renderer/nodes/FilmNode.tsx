@@ -9,6 +9,7 @@ import type { Node, NodeProps } from '@xyflow/react';
 import { getKine } from '../kine';
 import { GuideDialog } from './GuideDialog';
 import { PreferencesDialog } from './PreferencesDialog';
+import { StyleDialog, styleLabel } from './StyleDialog';
 import { LessonsPanel } from '../lessons/LessonsPanel';
 import type { LessonItem } from '../lessons/SuggestedLessons';
 import { NewFilmDialog } from '../home/NewFilmDialog';
@@ -141,6 +142,15 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
     return p?.brief ?? null;
   });
   const [editing, setEditing] = useState(false);
+  // The style lock version (V3-T12): refetched on mount and after the Style dialog changes it.
+  const [styleOpen, setStyleOpen] = useState(false);
+  const [lock, setLock] = useState<QueryMap['project.preferences']['result']['styleLock']>(null);
+  const refetchLock = (): void => {
+    getKine()
+      .query('project.preferences', {}, `project:${projectId ?? ''}`)
+      .then((p) => setLock(p.styleLock), () => undefined);
+  };
+  useEffect(refetchLock, [projectId]);
   // The guide (S18-T06, A-102): refetched on mount, when film.updateGuide resolves and when a film.writeGuide run changes.
   const [guide, setGuide] = useState<QueryMap['film.guide']['result'] | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -183,9 +193,10 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
   };
   return (
     <div data-testid="film-node" data-node-id={data.id}>
-      <FilmNodeView {...view} selected={selected === true} lod={lod} onEditBrief={() => setEditing(true)} onPreferences={() => setPrefsOpen(true)} guide={{ label: guideLabel, writing, onOpen: () => setGuideOpen(true) }} lessons={{ proposed: proposedCount, onOpen: () => setLessonsOpen(true) }} />
+      <FilmNodeView {...view} selected={selected === true} lod={lod} onEditBrief={() => setEditing(true)} onPreferences={() => setPrefsOpen(true)} style={{ label: styleLabel(lock), onOpen: () => setStyleOpen(true) }} guide={{ label: guideLabel, writing, onOpen: () => setGuideOpen(true) }} lessons={{ proposed: proposedCount, onOpen: () => setLessonsOpen(true) }} />
       {lessonsOpen ? <LessonsPanel lessons={lessons} stream={`project:${projectId ?? ''}`} onChanged={refetchLessons} onClose={() => setLessonsOpen(false)} /> : null}
       {guideOpen ? <GuideDialog markdown={guide?.markdown ?? ''} writing={writing} onSave={saveGuide} onClose={() => setGuideOpen(false)} /> : null}
+      {styleOpen ? <StyleDialog onChanged={refetchLock} onClose={() => { setStyleOpen(false); refetchLock(); }} /> : null}
       {prefsOpen ? <PreferencesDialog onClose={() => setPrefsOpen(false)} /> : null}
       {editing ? <NewFilmDialog videoModels={[]} edit={{ brief }} onSave={save} onClose={() => setEditing(false)} /> : null}
       {pending !== null ? (

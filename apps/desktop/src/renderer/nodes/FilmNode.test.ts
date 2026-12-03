@@ -6,6 +6,7 @@ import { FilmNodeView } from '../canvas/design/FilmNodeView';
 import type { Event } from '@kine/schema';
 import { applyFrame } from '../store/apply-frame';
 import { createKineStore } from '../store';
+import { styleLabel } from './StyleDialog';
 import { filmKey, filmView, lessonItems, lessonsKeyOf } from './FilmNode';
 
 type E = Record<string, Record<string, unknown>>;
@@ -70,5 +71,14 @@ describe('Film node Preferences button (V3-T11)', () => {
     const h = view({ onPreferences: () => undefined });
     expect(h).toMatch(/Edit brief<\/button><button[^>]*>Preferences<\/button>/);
     expect(view({})).not.toContain('Preferences');
+  });
+});
+
+describe('Film node style state (V3-T12)', () => {
+  it('draws the label and a Style button', () => {
+    const v = filmView(data(base()), 'p');
+    const h = renderToStaticMarkup(createElement(FilmNodeView, { ...v, onEditBrief: () => undefined, style: { label: styleLabel({ version: 2 }), onOpen: () => undefined } }));
+    expect(h).toContain('Style: Locked v2');
+    expect(h).toContain('>Style<');
   });
 });

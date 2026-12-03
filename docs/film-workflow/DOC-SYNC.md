@@ -16,3 +16,6 @@
 
 ## Open owner questions
 - Q-O1: apply the handoff changes in `handoff-requests.md` (rows tagged V2-T04 / V2-T09).
+
+## V3 (V3-T12)
+- spec 08 lists `look.derive` in the built steps table; 13 names the New film Video type, Preferences and Style dialogs; each V3 command and query in 03 exists under `packages/core/src/commands/` or `queries/`.
