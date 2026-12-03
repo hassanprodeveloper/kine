@@ -48,6 +48,17 @@ jobs:
         run: brew install nasm pkgconf
       - name: Provision ffmpeg (builds the relocatable LGPL build, then runs build-mac.sh --check)
         run: bash tooling/ffmpeg/provision.sh "$PLATFORM"
+      - name: Third-party notices and FFmpeg LGPL text (spec 15 §5, §8)
+        shell: bash
+        run: |
+          node tooling/licenses/notices.mjs --check
+          node tooling/licenses/notices.mjs
+          curl -fsSL -o "$RUNNER_TEMP/ffmpeg-9.1.tar.xz" https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
+          echo "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433  $RUNNER_TEMP/ffmpeg-9.1.tar.xz" | shasum -a 256 -c -
+          tar -xJf "$RUNNER_TEMP/ffmpeg-9.1.tar.xz" -C "$RUNNER_TEMP" ffmpeg-9.1/COPYING.LGPLv2.1
+          cp "$RUNNER_TEMP/ffmpeg-9.1/COPYING.LGPLv2.1" licenses/ffmpeg/LGPL-2.1.txt
+          mkdir -p apps/desktop/resources/licenses
+          cp -R licenses/. apps/desktop/resources/licenses/
       - name: Build (release, no KINE_TEST_MODE)
         run: |
           test -z "${KINE_TEST_MODE:-}"
@@ -87,6 +98,17 @@ jobs:
         run: brew install nasm pkgconf
       - name: Provision ffmpeg (builds the relocatable LGPL build, then runs build-mac.sh --check)
         run: bash tooling/ffmpeg/provision.sh "$PLATFORM"
+      - name: Third-party notices and FFmpeg LGPL text (spec 15 §5, §8)
+        shell: bash
+        run: |
+          node tooling/licenses/notices.mjs --check
+          node tooling/licenses/notices.mjs
+          curl -fsSL -o "$RUNNER_TEMP/ffmpeg-9.1.tar.xz" https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
+          echo "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433  $RUNNER_TEMP/ffmpeg-9.1.tar.xz" | shasum -a 256 -c -
+          tar -xJf "$RUNNER_TEMP/ffmpeg-9.1.tar.xz" -C "$RUNNER_TEMP" ffmpeg-9.1/COPYING.LGPLv2.1
+          cp "$RUNNER_TEMP/ffmpeg-9.1/COPYING.LGPLv2.1" licenses/ffmpeg/LGPL-2.1.txt
+          mkdir -p apps/desktop/resources/licenses
+          cp -R licenses/. apps/desktop/resources/licenses/
       - name: Build (release, no KINE_TEST_MODE)
         run: |
           test -z "${KINE_TEST_MODE:-}"
@@ -125,6 +147,17 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Provision ffmpeg (pinned BtbN dated build, SHA-256 verified; never `latest`)
         run: bash tooling/ffmpeg/provision.sh "$PLATFORM"
+      - name: Third-party notices and FFmpeg LGPL text (spec 15 §5, §8)
+        shell: bash
+        run: |
+          node tooling/licenses/notices.mjs --check
+          node tooling/licenses/notices.mjs
+          curl -fsSL -o "$RUNNER_TEMP/ffmpeg-9.1.tar.xz" https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
+          echo "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433  $RUNNER_TEMP/ffmpeg-9.1.tar.xz" | shasum -a 256 -c -
+          tar -xJf "$RUNNER_TEMP/ffmpeg-9.1.tar.xz" -C "$RUNNER_TEMP" ffmpeg-9.1/COPYING.LGPLv2.1
+          cp "$RUNNER_TEMP/ffmpeg-9.1/COPYING.LGPLv2.1" licenses/ffmpeg/LGPL-2.1.txt
+          mkdir -p apps/desktop/resources/licenses
+          cp -R licenses/. apps/desktop/resources/licenses/
       - name: Build (release, no KINE_TEST_MODE)
         run: |
           test -z "${KINE_TEST_MODE:-}"

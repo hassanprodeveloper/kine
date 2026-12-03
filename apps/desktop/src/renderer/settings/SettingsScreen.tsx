@@ -1,4 +1,4 @@
-// Settings page (DL-102): Defaults (default video and image model, DL-102 (1)), Storage (films folder, free space, Reveal data folder) and Setup (Run setup again). Sections are `k-section`
+// Settings page (DL-102): Defaults (default video and image model, DL-102 (1)), Storage (films folder, free space, Reveal data folder), Setup (Run setup again) and About (V15-T01). Sections are `k-section`
 // blocks holding `k-setup`-style rows (setup-spec.html "Check row states"); the page head is the Providers/Skills one (A-97).
 import { useEffect, useState } from 'react';
 import type { CatalogModelsResult, StorageUsageResult } from '@kine/schema';
@@ -8,6 +8,7 @@ import { Mono } from '../onboarding/SetupRow';
 import { formatBytes } from '../onboarding/storage-check';
 import { DestinationShell, PageHead } from '../providers/DestinationShell';
 import { reopenSetup, useKine } from '../store';
+import { AboutSection } from './AboutSection';
 
 export interface DriveInfo {
   path: string;
@@ -66,6 +67,8 @@ export interface SettingsViewProps {
   error?: string | null;
   onReveal?(): void;
   onRunSetup?(): void;
+  /** `app.snapshot.appVersion` for the About section. */
+  appVersion?: string | null;
 }
 
 function DefaultSelect({ id, label, options, value, onChange }: { id: string; label: string; options: ModelOption[]; value: string | null; onChange?(v: string | null): void }) {
@@ -89,7 +92,7 @@ function DefaultSelect({ id, label, options, value, onChange }: { id: string; la
   );
 }
 
-export function SettingsView({ usage = null, pending = null, onDeleteTakes, onPurgeProxies, onConfirmCleanup, onCancelCleanup, drive, error = null, onReveal, onRunSetup, videoModels = [], imageModels = [], videoModel = null, imageModel = null, onDefault }: SettingsViewProps) {
+export function SettingsView({ usage = null, pending = null, onDeleteTakes, onPurgeProxies, onConfirmCleanup, onCancelCleanup, drive, error = null, onReveal, onRunSetup, videoModels = [], imageModels = [], videoModel = null, imageModel = null, onDefault, appVersion = null }: SettingsViewProps) {
   return (
     <>
       <PageHead title="Settings" text="Default models, where Kine keeps your films, and the first-run setup." />
@@ -176,6 +179,7 @@ export function SettingsView({ usage = null, pending = null, onDeleteTakes, onPu
           </div>
         </div>
       </section>
+      <AboutSection version={appVersion} />
     </>
   );
 }
@@ -184,6 +188,7 @@ export default function SettingsScreen() {
   const [drive, setDrive] = useState<DriveInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<CatalogModelsResult | null>(null);
+  const [appVersion, setAppVersion] = useState<string | null>(null);
   const defaults = useKine((s) => s.app.settings?.defaults);
   const openId = useKine((s) => s.ui.projectId);
   const [usage, setUsage] = useState<StorageUsageResult | null>(null);
@@ -232,6 +237,10 @@ export default function SettingsScreen() {
       .then((r) => alive && setCatalog(r))
       .catch(() => undefined);
     getKine()
+      .query('app.snapshot', {}, 'app')
+      .then((r) => alive && setAppVersion(r.appVersion ?? null))
+      .catch(() => undefined);
+    getKine()
       .query('storage.freeSpace', {})
       .then((r) => alive && setDrive(r))
       .catch((e: unknown) => alive && setError(messageOf(e)));
@@ -243,6 +252,7 @@ export default function SettingsScreen() {
     <DestinationShell destination="settings">
       <SettingsView
         drive={drive}
+        appVersion={appVersion}
         error={error}
         usage={usage}
         pending={pending}

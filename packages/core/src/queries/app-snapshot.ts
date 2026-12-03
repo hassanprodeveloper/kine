@@ -28,6 +28,7 @@ export const query = defineQuery({
       providers: rows.map((r) => ({ ...r, last4: r.last4 === '' ? null : r.last4 })),
       llm: settings['llm.status'],
       connectivity: null,
+      ...(engine.boot.appVersion !== undefined ? { appVersion: engine.boot.appVersion } : {}),
       lastSeq: engine.get('appEvents').store.lastSeq(),
     };
   },

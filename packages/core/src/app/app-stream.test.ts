@@ -22,7 +22,7 @@ afterEach(async () => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-async function boot(dir = mkdtempSync(join(tmpdir(), 'kine-appstream-'))) {
+async function boot(dir = mkdtempSync(join(tmpdir(), 'kine-appstream-')), appVersion?: string) {
   if (!dirs.includes(dir)) dirs.push(dir);
   const listeners = new Set<(m: unknown) => void>();
   const sent: Msg[] = [];
@@ -70,7 +70,7 @@ async function boot(dir = mkdtempSync(join(tmpdir(), 'kine-appstream-'))) {
   const engine = await createEngine({
     paths: { userData: dir, projectsRoot: dir, resources: dir, temp: dir, migrations: resolve(__dirname, '../../../../migrations') },
     host,
-    boot: { devFlags: [], testMode: true },
+    boot: { devFlags: [], testMode: true, ...(appVersion !== undefined ? { appVersion } : {}) },
     modules: [appDbModule, appStreamModule],
     defs: { commands: [act, fail], queries: [snapshotQuery] },
   });
@@ -186,6 +186,13 @@ async function snap(t: Awaited<ReturnType<typeof boot>>) {
 }
 
 describe('app.snapshot', () => {
+  it('returns appVersion from boot when set (V15-T01)', async () => {
+    const t = await boot(undefined, '1.2.3');
+    expect(((await snap(t)) as { appVersion?: string }).appVersion).toBe('1.2.3');
+    const u = await boot();
+    expect(((await snap(u)) as { appVersion?: string }).appVersion).toBeUndefined();
+  });
+
   it('lists provider metadata only, maps empty last4 to null, returns empty dev flags', async () => {
     const t = await boot();
     const { openAppDb } = await import('./db');

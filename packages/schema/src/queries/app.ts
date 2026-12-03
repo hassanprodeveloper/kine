@@ -34,6 +34,8 @@ export const AppSnapshotResultSchema = z.strictObject({
   providers: z.array(AppSnapshotProviderSchema),
   llm: LlmStatusSchema.nullable(),
   connectivity: z.null(),
+  /** V15-T01: the app version shown in Settings → About; absent when the host did not pass one. */
+  appVersion: z.string().optional(),
   lastSeq: z.number().int().nonnegative(),
 });
 export type AppSnapshot = z.output<typeof AppSnapshotResultSchema>;
