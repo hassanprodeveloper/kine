@@ -17,7 +17,7 @@ Safe default everywhere: leave today's behavior unchanged and build nothing new.
 | U7 | Draft expiry warning | Not built | S4-T11 |
 | U8 | Claude draft review, pre-flight Check | Not built | — |
 | U9 | Rule pre-flight messages on cards | Not built | — |
-| U10/Q7 | Panel crop editor (`task/02/2.09`) | Branch not merged; column kept | — |
+| U10/Q7 | Panel crop editor (`task/02/2.09`) | Built: `CropEditor`, `look.setCrops`, `C/media/crops.ts` | V14-T03 |
 | U11 | Derived look, re-render | Not built (2.08 derived part not taken) | S2-T06 |
 | U12 | Real-actor verification states | Existing identity flow restyled only | S2-T17 |
 | U13 | Voice upload/record, compare, dialogue lines | "Voice reference · m:ss" line shown when data exists; no upload | S2-T17 |
@@ -29,7 +29,7 @@ Safe default everywhere: leave today's behavior unchanged and build nothing new.
 | U19 | Resume buttons | Engine resume unchanged; no button | Built by V13-T13 (A-15): `ProjectRow` Resume beside the paused badge; Home wiring pending |
 | U20 | Idea input form | No Idea creation; Idea renders only if present; Edit/Regenerate inert | S4-T14 |
 | U21 | Deprecated-model flag | Not built | — |
-| U22 | Kling elements form | Not built | S5-T17 |
+| U22 | Kling elements form | Element create/poll and `kling_element` identity built (no form, no request wiring) | V14-T03 |
 | U23 | Add, edit, delete sheet nodes by hand; toolbar "Add node" / N | Inert, N unbound | S2-T19, S4-T17 |
 | U24 | Manual scene edit, delete, reorder; manual shot editor | UI removed from the nodes (the design rows replace it); engine commands kept | S2-T04b, S2-T11a |
 | U25/Q2 | Style data editing | Data and commands kept; film look shown read-only in the panel; no editor | S2-T02 |
