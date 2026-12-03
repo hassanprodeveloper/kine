@@ -1,5 +1,7 @@
 # PRD — Kine
 
+> **Product direction update (owner, 2026-12-03):** the canvas is a raw, expert video-making tool for any kind of video, short or long form; built-in skills per video type and an agent that drives the same workflow (Layer 2) come later. The user picks a video type at project creation and sets every input the director uses. Plan: [`docs/film-workflow/`](film-workflow/README.md).
+
 Nov 27, 2026 · @Muhammad Hassan · Status: Draft v0.1
 
 **Kine: script to final cut, with characters that stay the same in every shot.**

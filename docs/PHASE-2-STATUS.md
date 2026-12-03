@@ -1,5 +1,7 @@
 # Phase 2: status at pause (2026-11-28)
 
+> **Superseded (2026-12-03).** Status at HEAD lives in the active plan, [`docs/film-workflow/`](film-workflow/README.md). Everything this file lists as remaining was audited against the code and carried into slices V13–V16 there (`docs/film-workflow/DECISIONS.md`, 2026-12-03). Kept as history.
+
 Phase 2 (Build) is **paused** so the application can be redesigned. This file records:
 - what is built and verified;
 - what is half-built, and where it is parked;

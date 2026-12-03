@@ -1,5 +1,7 @@
 # Delivery plan — Kine V1
 
+> **2026-12-03:** rows not yet built and the open items below were audited against the code and carried into [`docs/film-workflow/`](../film-workflow/README.md) slices V13 (foundations), V14 (production features), V15 (release hardening) and V16 (export and import). Slice 10 (editor), the mobile remote and Layer 2 stay out. New open items go to the active plan's `OPEN.md`; this file is kept for row IDs.
+
 Slice 10 (editor) is v1.1 and not planned here.
 
 ## Phases
