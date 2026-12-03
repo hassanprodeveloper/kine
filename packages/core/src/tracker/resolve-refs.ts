@@ -67,6 +67,36 @@ export function planRefs(sqlite: Database.Database, references: readonly unknown
   return out;
 }
 
+export interface VoiceRefs {
+  /** One `voice` reference per speaker with a voice ref, in order of first appearance (05 §7 token order). */
+  refs: { assetId: string; role: 'voice' }[];
+  /** `PF-VOICE` (DL-33): the speaker's look in this shot had no voice ref, another look's was used. */
+  warnings: { ruleId: 'PF-VOICE'; subjectId: string; message: string }[];
+}
+
+/**
+ * Voice refs of the characters who speak in a shot (05 §7, DL-33). `speakers` are the `ShotSpec.dialogue` speaker ids.
+ * A speaker whose shot look has no voice ref gets the most recently added one of another look of the same subject; none -> skipped.
+ * The caller adds the result to the request references only for a native-audio model with `refs.audios > 0`; count and seconds
+ * are then checked by the manifest rules and `validateRefFiles` before any HTTP call.
+ */
+export function voiceRefsForShot(sqlite: Database.Database, shotId: string, speakers: readonly string[]): VoiceRefs {
+  const own = sqlite.prepare('SELECT l.voice_ref_asset_id AS id FROM shot_look sl JOIN look l ON l.id = sl.look_id WHERE sl.shot_id = ? AND sl.subject_id = ?');
+  const other = sqlite.prepare(
+    "SELECT l.voice_ref_asset_id AS id FROM look l JOIN asset a ON a.id = l.voice_ref_asset_id WHERE l.subject_id = ? AND a.state = 'ready' ORDER BY a.created_at DESC, a.id DESC LIMIT 1",
+  );
+  const out: VoiceRefs = { refs: [], warnings: [] };
+  for (const subjectId of new Set(speakers)) {
+    let id = (own.get(shotId, subjectId) as { id: string | null } | undefined)?.id ?? null;
+    if (id === null) {
+      id = (other.get(subjectId) as { id: string | null } | undefined)?.id ?? null;
+      if (id !== null) out.warnings.push({ ruleId: 'PF-VOICE', subjectId, message: 'This look has no voice reference, so another look of the same character is used' });
+    }
+    if (id !== null && !out.refs.some((r) => r.assetId === id)) out.refs.push({ assetId: id, role: 'voice' });
+  }
+  return out;
+}
+
 // Inline worker: reads one file and posts its base64.
 const WORKER = "const{parentPort,workerData}=require('node:worker_threads');parentPort.postMessage(require('node:fs').readFileSync(workerData).toString('base64'));";
 const encodeInWorker = (abs: string): Promise<string> =>

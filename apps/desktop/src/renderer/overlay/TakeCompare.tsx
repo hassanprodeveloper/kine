@@ -1,6 +1,6 @@
 // DL-99 (5): two takes side by side. Images sit next to each other; videos are two players kept in sync (play, pause and seek on one
 // drive the other). "Accept" selects the new take, "Keep previous" closes. Media is `app-media://` by asset id, never a path.
-import { useRef, type SyntheticEvent } from 'react';
+import { useRef, useState, type SyntheticEvent } from 'react';
 import type { TakeDetailResult } from '@kine/schema';
 import { Button } from '../ui';
 import styles from './Overlay.module.css';
@@ -23,6 +23,25 @@ export function mirror(event: 'play' | 'pause' | 'seeked', from: SyncPlayer, to:
   if (event === 'pause' && !to.paused) to.pause();
 }
 
+/** Reject reasons of 02 §3 `take.reject_reason`; `voice` is the one V14-T04 adds to the overlay. */
+export const REJECT_REASONS = [
+  ['face', 'Face'],
+  ['action', 'Action'],
+  ['camera', 'Camera'],
+  ['lighting', 'Lighting'],
+  ['voice', 'Voice'],
+  ['other', 'Other'],
+] as const;
+export type RejectReason = (typeof REJECT_REASONS)[number][0];
+
+/** Plays `which` from the start and stops the other, so reference and take are heard one after the other (A/B). */
+export function playOnly(which: 'a' | 'b', a: SyncPlayer, b: SyncPlayer): void {
+  const [on, off] = which === 'a' ? [a, b] : [b, a];
+  off.pause();
+  on.currentTime = 0;
+  void Promise.resolve(on.play()).catch(() => undefined);
+}
+
 export interface TakeCompareProps {
   projectId: string;
   /** The revised (or viewed) take: Accept selects it. */
@@ -33,13 +52,20 @@ export interface TakeCompareProps {
   onKeep(): void;
   busy?: boolean;
   error?: string | null;
+  /** The speaking character's voice reference asset (V14-T04): shows the voice A/B (reference against the new take's audio). */
+  voiceRefAssetId?: string;
+  /** Rejects the new take with a reason (A-V14-T04-3). */
+  onReject?(reason: RejectReason): void;
 }
 
 const url = (projectId: string, assetId: string): string => `app-media://p/${projectId}/${assetId}?v=original`;
 
-export default function TakeCompare({ projectId, next, current, onAccept, onKeep, busy = false, error = null }: TakeCompareProps) {
+export default function TakeCompare({ projectId, next, current, onAccept, onKeep, busy = false, error = null, voiceRefAssetId, onReject }: TakeCompareProps) {
   const a = useRef<HTMLVideoElement>(null);
   const b = useRef<HTMLVideoElement>(null);
+  const refAudio = useRef<HTMLAudioElement>(null);
+  const takeAudio = useRef<HTMLAudioElement>(null);
+  const [reason, setReason] = useState<RejectReason>('voice');
   const sync = (from: typeof a, to: typeof b) => (e: SyntheticEvent<HTMLVideoElement>) => {
     const type = e.type === 'seeked' || e.type === 'play' || e.type === 'pause' ? e.type : null;
     if (type !== null && from.current !== null && to.current !== null) mirror(type, from.current, to.current);
@@ -72,7 +98,29 @@ export default function TakeCompare({ projectId, next, current, onAccept, onKeep
         {pane(current, `v${current.take.number} (current)`, a, b)}
         {pane(next, `v${next.take.number} (new)`, b, a)}
       </div>
+      {voiceRefAssetId !== undefined && next.media !== null ? (
+        <div className={styles['compareActions']} data-testid="voice-compare">
+          <audio ref={refAudio} src={url(projectId, voiceRefAssetId)} preload="metadata" aria-label="Voice reference audio" />
+          <audio ref={takeAudio} src={url(projectId, next.media.assetId)} preload="metadata" aria-label="Take audio" />
+          <Button onClick={() => refAudio.current !== null && takeAudio.current !== null && playOnly('a', refAudio.current, takeAudio.current)}>Play reference</Button>
+          <Button onClick={() => refAudio.current !== null && takeAudio.current !== null && playOnly('b', refAudio.current, takeAudio.current)}>Play take</Button>
+        </div>
+      ) : null}
       <div className={styles['compareActions']}>
+        {onReject !== undefined ? (
+          <>
+            <select className="k-input" aria-label="Reject reason" value={reason} onChange={(e) => setReason(e.target.value as RejectReason)}>
+              {REJECT_REASONS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <Button disabled={busy} onClick={() => onReject(reason)}>
+              Reject
+            </Button>
+          </>
+        ) : null}
         {error !== null ? <span className={styles['error']} role="alert">{error}</span> : null}
         <Button onClick={onKeep}>Keep previous</Button>
         <Button variant="primary" disabled={busy} onClick={onAccept}>

@@ -330,10 +330,10 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 
 | ID | Goal | Files | Acceptance | Test | Commit |
 |---|---|---|---|---|---|
-| 5.01 | Voice ref upload/record | `core/commands/subject/*`, `desk/renderer/sheets/VoiceRef.tsx` | WAV/MP3/M4A/recording 2–15 s converted to WAV and stored as `sheets/characters/<subject>/<look>/voice_ref_vNN.wav` (10 §3); mic permission only for this | unit + Playwright | `feat: add character voice references` |
-| 5.02 | Dialogue lines per shot | `core/commands/shot/*` | Lines from extraction mapped to shots; editable | unit | `feat: attach dialogue lines to shots` |
-| 5.03 | Audio refs in requests | `core/domain/refs.ts`, seedance adapter | Speaking characters' refs attached within limits (2.5: ≤10, total ≤30 s) | contract golden | `feat: send voice references to native-audio models` |
-| 5.04 | Voice compare in overlay | overlay | A/B reference vs take audio; "voice" reject reason | Playwright | `feat(desktop): compare take voice with reference` |
+| 5.01 | Voice ref upload/record | `core/commands/subject/*`, `desk/renderer/sheets/VoiceRef.tsx` | WAV/MP3/M4A/recording 2–15 s converted to WAV and stored as `sheets/characters/<subject>/<look>/voice_ref_vNN.wav` (10 §3); mic permission only for this | unit + Playwright *Built by V14-T04 (`look.setVoiceRef`, `VoiceRef.tsx`).* | `feat: add character voice references` |
+| 5.02 | Dialogue lines per shot | `core/commands/shot/*` | Lines from extraction mapped to shots; editable | unit *Built by V14-T04: no new command, dialogue is edited through `shot.update` (DL-33).* | `feat: attach dialogue lines to shots` |
+| 5.03 | Audio refs in requests | `core/domain/refs.ts`, seedance adapter | Speaking characters' refs attached within limits (2.5: ≤10, total ≤30 s) | contract golden *Built by V14-T04 (`voiceRefsForShot`; no caller until the shot-request assembly exists, A-V14-T04-2). The manifest limit wins over this row (2.5: ≤10 refs).* | `feat: send voice references to native-audio models` |
+| 5.04 | Voice compare in overlay | overlay | A/B reference vs take audio; "voice" reject reason | Playwright *Built by V14-T04 (`TakeCompare` voice A/B and reject reasons; not yet wired in the overlay, A-V14-T04-3).* | `feat(desktop): compare take voice with reference` |
 | 5.05 | Slice e2e | `e2e/voices.spec.ts` | | e2e | `test(e2e): cover voices` |
 
 **Waves** (parallel within a wave, max 3 builders; [parallel-work](../process/parallel-work.md)). `kine-slice-plan` verifies disjoint **Owns** per wave.

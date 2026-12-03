@@ -19,7 +19,7 @@ Safe default everywhere: leave today's behavior unchanged and build nothing new.
 | U9 | Rule pre-flight messages on cards | Not built | — |
 | U10/Q7 | Panel crop editor (`task/02/2.09`) | Built: `CropEditor`, `look.setCrops`, `C/media/crops.ts` | V14-T03 |
 | U11 | Derived look, re-render | Not built (2.08 derived part not taken) | S2-T06 |
-| U12 | Real-actor verification states | Existing identity flow restyled only | S2-T17 |
+| U12 | Real-actor verification states | Existing identity flow restyled only | S2-T17; built by V14-T04 (upload, record, A/B compare, `voice` reject reason) |
 | U13 | Voice upload/record, compare, dialogue lines | "Voice reference · m:ss" line shown when data exists; no upload | S2-T17 |
 | U14 | Import media as take or reference | Not built | — |
 | U15 | Export dialog, export engine, storage tool | Film footer buttons inert | S4-T13 |

@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { TakeDetailResult } from '@kine/schema';
-import TakeCompare, { mirror, type SyncPlayer } from './TakeCompare';
+import TakeCompare, { REJECT_REASONS, mirror, playOnly, type SyncPlayer } from './TakeCompare';
 import TakeStrip from './TakeStrip';
 
 const d = (id: string, number: number, kind: 'video' | 'image'): TakeDetailResult => ({
@@ -46,5 +46,23 @@ describe('TakeStrip restore and compare', () => {
     expect(on('b')).toContain('Restore');
     expect(on('b')).toContain('Compare with Take 1');
     expect(on('a')).not.toContain('Restore');
+  });
+  it('voice A/B: with a voice reference both audio sources render and playOnly plays one and stops the other', () => {
+    const h = renderToStaticMarkup(<TakeCompare projectId="p" next={d('n', 3, 'video')} current={d('o', 2, 'video')} voiceRefAssetId="vr" onAccept={() => undefined} onKeep={() => undefined} />);
+    expect(h).toContain('app-media://p/p/vr?v=original');
+    expect(h.match(/<audio/g)).toHaveLength(2);
+    expect(renderToStaticMarkup(<TakeCompare projectId="p" next={d('n', 3, 'video')} current={d('o', 2, 'video')} onAccept={() => undefined} onKeep={() => undefined} />)).not.toContain('<audio');
+    const a = player(3, false);
+    const b = player(2, false);
+    playOnly('a', a, b);
+    expect(a.play).toHaveBeenCalled();
+    expect(a.currentTime).toBe(0);
+    expect(b.pause).toHaveBeenCalled();
+  });
+  it('offers the voice reject reason beside the others', () => {
+    expect(REJECT_REASONS.map(([v]) => v)).toEqual(['face', 'action', 'camera', 'lighting', 'voice', 'other']);
+    const h = renderToStaticMarkup(<TakeCompare projectId="p" next={d('n', 3, 'video')} current={d('o', 2, 'video')} onReject={() => undefined} onAccept={() => undefined} onKeep={() => undefined} />);
+    expect(h).toContain('<option value="voice"');
+    expect(h).toContain('Reject');
   });
 });

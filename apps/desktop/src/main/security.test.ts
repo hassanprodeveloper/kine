@@ -4,6 +4,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { WebContents } from 'electron';
 import {
+  allowMicrophoneCheck,
+  allowMicrophoneRequest,
   APP_ORIGIN,
   applySecurityHandlers,
   CSP,
@@ -62,7 +64,7 @@ describe('applySecurityHandlers', () => {
     const wc = {
       setWindowOpenHandler: () => {},
       on: (name: string, fn: (e: { url: string; preventDefault: () => void }) => void) => handlers.set(name, fn),
-      session: { setPermissionRequestHandler: () => {} },
+      session: { setPermissionRequestHandler: () => {}, setPermissionCheckHandler: () => {} },
     } as unknown as WebContents;
     applySecurityHandlers(wc);
     for (const name of ['will-navigate', 'will-frame-navigate', 'will-redirect']) {
@@ -126,5 +128,39 @@ describe('serveAppRequest', () => {
       const res = await serveAppRequest(root, u);
       expect(res.status).toBe(404);
     }
+  });
+});
+
+describe('microphone permission (12 §3, V14-T04)', () => {
+  const ok = { mediaTypes: ['audio'], securityOrigin: 'app://kine/', isMainFrame: true };
+  it('request: only media + audio-only + main frame + app origin', () => {
+    expect(allowMicrophoneRequest('media', ok)).toBe(true);
+    expect(allowMicrophoneRequest('media', { ...ok, mediaTypes: ['audio', 'video'] })).toBe(false);
+    expect(allowMicrophoneRequest('media', { ...ok, mediaTypes: ['video'] })).toBe(false);
+    expect(allowMicrophoneRequest('media', { ...ok, securityOrigin: 'https://example.com' })).toBe(false);
+    expect(allowMicrophoneRequest('media', { ...ok, isMainFrame: false })).toBe(false);
+    expect(allowMicrophoneRequest('geolocation', ok)).toBe(false);
+  });
+  it('check: only media + audio from the app origin', () => {
+    expect(allowMicrophoneCheck('media', 'app://kine/', { mediaType: 'audio' })).toBe(true);
+    expect(allowMicrophoneCheck('media', 'app://kine/', { mediaType: 'video' })).toBe(false);
+    expect(allowMicrophoneCheck('media', 'https://example.com', { mediaType: 'audio' })).toBe(false);
+    expect(allowMicrophoneCheck('notifications', 'app://kine/', {})).toBe(false);
+  });
+  it('installs both handlers; on macOS the OS answer decides, a denial stays denied', async () => {
+    let req!: (wc: unknown, p: string, cb: (ok: boolean) => void, d: unknown) => void;
+    let chk!: (wc: unknown, p: string, o: string, d: unknown) => boolean;
+    const wc = {
+      setWindowOpenHandler: () => {},
+      on: () => {},
+      session: { setPermissionRequestHandler: (f: typeof req) => (req = f), setPermissionCheckHandler: (f: typeof chk) => (chk = f) },
+    } as unknown as WebContents;
+    applySecurityHandlers(wc, undefined, { platform: 'darwin', askMicAccess: async () => false });
+    expect(chk(null, 'media', 'app://kine/', { mediaType: 'audio' })).toBe(true);
+    const answer = (p: string, d: unknown) => new Promise<boolean>((res) => req(null, p, res, d));
+    expect(await answer('media', ok)).toBe(false); // the OS said no
+    expect(await answer('media', { ...ok, mediaTypes: ['video'] })).toBe(false);
+    applySecurityHandlers(wc, undefined, { platform: 'win32' });
+    expect(await answer('media', ok)).toBe(true);
   });
 });

@@ -19,6 +19,7 @@ import { LockDialog, REAL_PERSON_NOTICE, showRegisterToggle } from './LockDialog
 import { ReplaceSheetDialog, SheetCompare, versionLabel, versionTitle, type SheetVersion } from './SheetCompare';
 import { SheetViewer } from './SheetViewer';
 import { UploadSheetPanel } from './UploadSheetPanel';
+import { VoiceRef } from './VoiceRef';
 import { readyTakes, registrationAvailable, selectLookView, sheetCardId } from './select';
 import css from './VariantSection.module.css';
 
@@ -340,12 +341,7 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
         </button>
       </div>
       <IdentityBadge status={v.identityStatus} error={v.identityError} />
-      {v.voiceRefAssetId !== '' ? (
-        <div className="k-node__line" data-testid="voice-reference">
-          <Icon name="mic" size={13} />
-          Voice reference
-        </div>
-      ) : null}
+      {kind === 'character' ? <VoiceRef projectId={projectId} lookId={lookId} assetId={v.voiceRefAssetId} /> : null}
       {canRegisterNow ? <div className="k-node__line">{REAL_PERSON_NOTICE}</div> : null}
       {error !== null ? (
         <div role="alert">

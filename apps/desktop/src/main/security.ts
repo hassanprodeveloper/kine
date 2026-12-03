@@ -98,8 +98,8 @@ export async function serveAppRequest(root: string, url: string): Promise<Respon
   }
 }
 
-/** 12 §3: window-open denied, navigation blocked off-origin, permissions denied. */
-export function applySecurityHandlers(webContents: WebContents, devUrl?: string): void {
+/** 12 §3: window-open denied, navigation blocked off-origin, permissions denied except the microphone (audio only, app origin). */
+export function applySecurityHandlers(webContents: WebContents, devUrl?: string, opts: { platform?: NodeJS.Platform; askMicAccess?: () => Promise<boolean> } = {}): void {
   webContents.setWindowOpenHandler(windowOpenHandler);
   const guard = (event: { url: string; preventDefault: () => void }): void => {
     if (!isAppOrigin(event.url, devUrl)) event.preventDefault();
@@ -107,7 +107,31 @@ export function applySecurityHandlers(webContents: WebContents, devUrl?: string)
   webContents.on('will-navigate', guard);
   webContents.on('will-frame-navigate', guard);
   webContents.on('will-redirect', guard);
-  webContents.session.setPermissionRequestHandler((_wc, _permission, callback) => {
-    callback(false);
+  const mic = opts.askMicAccess ?? defaultAskMicAccess;
+  const darwin = (opts.platform ?? process.platform) === 'darwin';
+  webContents.session.setPermissionRequestHandler((_wc, permission, callback, details) => {
+    if (!allowMicrophoneRequest(permission, details, devUrl)) return callback(false);
+    // macOS asks the OS once; a denied answer stays denied without a prompt (12 §3).
+    if (darwin) void mic().then(callback, () => callback(false));
+    else callback(true);
   });
+  // Whether getUserMedia consults the check handler is UNVERIFIED (12 §3), so it carries the same rule.
+  webContents.session.setPermissionCheckHandler((_wc, permission, requestingOrigin, details) => allowMicrophoneCheck(permission, requestingOrigin, details, devUrl));
 }
+
+/** 12 §3: only `media` for audio alone, asked by the main frame of the app origin. */
+export function allowMicrophoneRequest(permission: string, details: { mediaTypes?: readonly string[]; securityOrigin?: string; isMainFrame?: boolean }, devUrl?: string): boolean {
+  const types = details.mediaTypes;
+  return (
+    permission === 'media' &&
+    Array.isArray(types) && types.length === 1 && types[0] === 'audio' &&
+    details.isMainFrame === true &&
+    typeof details.securityOrigin === 'string' && isAppOrigin(details.securityOrigin, devUrl)
+  );
+}
+
+export function allowMicrophoneCheck(permission: string, requestingOrigin: string, details: { mediaType?: string }, devUrl?: string): boolean {
+  return permission === 'media' && details.mediaType === 'audio' && isAppOrigin(requestingOrigin, devUrl);
+}
+
+const defaultAskMicAccess = async (): Promise<boolean> => (await import('electron')).systemPreferences.askForMediaAccess('microphone');

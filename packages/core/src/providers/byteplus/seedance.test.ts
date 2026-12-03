@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { KineErrorException } from '../../errors';
 import type { SecretStore } from '../../host/ports';
 import { metaOf } from '../http';
+import { evaluateRules } from '../rules';
 import type { GenerationRequest, ProviderStatus } from '../types';
 import { createBytePlusClient } from './client';
 import { manifest } from './models/seedance-2-5';
@@ -164,6 +165,22 @@ describe('SeedanceAdapter.validate', () => {
     expect(blocks(withFiles([video(10, 200_000_001)]))).toHaveLength(1);
     expect(blocks(withFiles([video(10, 200_000_000)]))).toEqual([]);
     expect(blocks(withFiles([{ kind: 'video', token: 'V', url: 'asset://v' }]))).toHaveLength(2); // numbers missing
+  });
+
+  it('two speakers: both voice refs go out as reference_audio items in token order (V14-T04)', () => {
+    const refs = [audio(5, { token: 'Audio 1', url: 'asset://v1', format: 'wav' }), audio(6, { token: 'Audio 2', url: 'asset://v2', format: 'wav' })];
+    const { adapter } = setup();
+    const req = withFiles(refs);
+    expect(blocks(req)).toEqual([]);
+    const p = adapter.buildPayload(req, refs) as { content: Array<{ audio_url?: { url: string } }> };
+    expect(p.content.filter((c) => c.audio_url).map((c) => c.audio_url!.url)).toEqual(['asset://v1', 'asset://v2']);
+  });
+  it('voice refs over the manifest count or total seconds block before any HTTP call (V14-T04)', () => {
+    const wav = (n: number) => audio(n, { format: 'wav' });
+    expect(blocks(withFiles([wav(10), wav(10), wav(10), wav(2)])).length).toBeGreaterThan(0); // 32 s total
+    expect(blocks(withFiles([wav(15), wav(15), wav(15)]))).toHaveLength(1); // 45 s total
+    const eleven = withFiles(Array.from({ length: 11 }, () => wav(2))); // the manifest's count rule SE-6 (at most 3)
+    expect(evaluateRules(manifest, eleven).filter((i) => i.severity === 'block').map((i) => i.ruleId)).toContain('SE-6');
   });
 
   it('audio refs: wav|mp3, each 2-30 s, total <=30 s, <=15 MB', () => {

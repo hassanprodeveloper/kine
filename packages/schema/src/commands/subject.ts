@@ -66,6 +66,16 @@ export const LookLockResultSchema = z.strictObject({ lookId: UlidSchema, locked:
 export const LookSetCropsPayloadSchema = z.strictObject({ lookId: UlidSchema, crops: PanelCropsSchema });
 export const LookSetCropsResultSchema = z.strictObject({ lookId: UlidSchema });
 
+/**
+ * V14-T04 (PLAN 5.01, Q-V14-3): a character look's voice reference, from a file path or from recorded or picked bytes (base64, any
+ * container ffmpeg reads). The engine converts it to WAV and refuses clips outside 2-15 s.
+ */
+export const LookSetVoiceRefPayloadSchema = z.union([
+  z.strictObject({ lookId: UlidSchema, path: z.string().min(1) }),
+  z.strictObject({ lookId: UlidSchema, recordingBase64: z.string().min(1).max(40_000_000) }),
+]);
+export const LookSetVoiceRefResultSchema = z.strictObject({ lookId: UlidSchema, assetId: UlidSchema, durationSec: z.number() });
+
 export const LookRegisterIdentityPayloadSchema = z.strictObject({ lookId: UlidSchema });
 export const LookRegisterIdentityResultSchema = z.strictObject({
   lookId: UlidSchema,
@@ -87,6 +97,7 @@ declare module "./map" {
     "look.delete": { payload: z.input<typeof LookDeletePayloadSchema>; result: z.output<typeof LookDeleteResultSchema> };
     "look.lock": { payload: z.input<typeof LookLockPayloadSchema>; result: z.output<typeof LookLockResultSchema> };
     "look.setCrops": { payload: z.input<typeof LookSetCropsPayloadSchema>; result: z.output<typeof LookSetCropsResultSchema> };
+    "look.setVoiceRef": { payload: z.input<typeof LookSetVoiceRefPayloadSchema>; result: z.output<typeof LookSetVoiceRefResultSchema> };
     "look.registerIdentity": {
       payload: z.input<typeof LookRegisterIdentityPayloadSchema>;
       result: z.output<typeof LookRegisterIdentityResultSchema>;
@@ -104,6 +115,7 @@ defineCommandSchemas({
   "look.delete": { payload: LookDeletePayloadSchema, result: LookDeleteResultSchema },
   "look.lock": { payload: LookLockPayloadSchema, result: LookLockResultSchema },
   "look.setCrops": { payload: LookSetCropsPayloadSchema, result: LookSetCropsResultSchema },
+  "look.setVoiceRef": { payload: LookSetVoiceRefPayloadSchema, result: LookSetVoiceRefResultSchema },
   "look.registerIdentity": { payload: LookRegisterIdentityPayloadSchema, result: LookRegisterIdentityResultSchema },
   "look.rerender": { payload: LookRerenderPayloadSchema, result: LookRerenderResultSchema },
 });
