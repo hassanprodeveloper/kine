@@ -36,7 +36,7 @@ A scene's approval (`scene.approve`) also freezes its subjects: `subject.delete`
 
 ## Stage ledger and invalidation (DL-109)
 
-A **stage** is a step of the film workflow (for example script, scenes, looks, shots) at a scope (the project, one scene or one shot). The ledger is the table `stage_record` (project.db), one row per stage and scope; it records workflow progress and is separate from node state (§1) and card state (§3).
+A **stage** is a step of the film workflow (for example script, scenes, looks, shots) at a scope (the project, one scene or one shot). The ledger is the table `stage_record` (project.db), one row per stage and scope; it records workflow progress and is separate from node state (§1) and card state (§3). Reopened state is stored on the row as nullable `reopened_at` (ISO time) and `reopen_count` (integer, default 0).
 
 | Status | Meaning |
 |---|---|
@@ -225,7 +225,7 @@ Labels (W16): Not approved, Approved, In progress, All approved. An approved sce
 ### Scene lock (W19, S2-T09; reopen DL-107)
 `scene.approve {sceneId}` approves one scene. From then on `scene.update` (slugline, summary, duration), `scene.delete`, `scene.reorder` of that scene and any change to its `scene_subject` rows are refused with `locked`. This includes scenes backfilled approved by migration 0002. A scene that is not approved stays editable (a shots node only locks the duration, as before). The old list approval (`scenes.approve`) is removed (S2-T11b); the Scenes node has no approval of its own.
 
-**Reopen (DL-107, supersedes "cannot be undone"):** `scene.reopen {sceneId, reason?}` takes an approved scene to `reopened` and lifts the `locked` refusals above, so the scene is editable again. In the same transaction every stage record downstream of the scene that has results becomes `needs_review` (§"Stage ledger and invalidation"), emitting `stage.invalidated` per stage and `scene.reopened` once. Takes, finals and files are kept. Nothing reruns and nothing spends: the human edits, re-approves with `scene.approve` (which freezes looks again) and regenerates by explicit command. Reopening a scene that is not approved answers `outcome: 'not_approved'`.
+**Reopen (DL-107, supersedes "cannot be undone"):** `scene.reopen {sceneId, reason?}` takes an approved scene to `reopened` and lifts the `locked` refusals above, so the scene is editable again. In the same transaction every stage record downstream of the scene that has results becomes `needs_review` (§"Stage ledger and invalidation"), emitting `scene.reopened {projectId, sceneId, invalidatedCount}` once and then `stage.updated` per stage (`reason: 'reopened'`). The scene approval row returns to `draft`. Takes, finals and files are kept. Nothing reruns and nothing spends: the human edits, re-approves with `scene.approve` (which freezes looks again) and regenerates by explicit command. Reopening a scene that is not approved answers `outcome: 'not_approved'`.
 
 ## 8. Chaining (DL-09 strict)
 
