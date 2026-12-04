@@ -254,7 +254,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V17-T06 | todo | | | | 0 |
 | V17-T07 | todo | | | | 0 |
 | V17-T08 | todo | | | | 0 |
-| V17-T09 | blocked: review failed 3 times | kine-builder | kine-reviewer | a5ffe460 | 3 |
+| V17-T09 | done | kine-builder | kine-reviewer | 2c471810 | 1 |
 | V17-T10 | todo | | | | 0 |
 | V17-T11 | todo | | | | 0 |
 | V17-T12 | done | kine-builder | kine-reviewer | 24be756a | 1 |
