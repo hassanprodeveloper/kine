@@ -18,6 +18,7 @@ import { NodeFrame } from '../canvas/design/NodeFrame';
 import { ScriptNodeView as ScriptNodeDesign } from '../canvas/design/ScriptNodeView';
 import { previewRuns, scriptCounts } from './script/preview';
 import { APPROVED_BADGE, stateBadge, stateFrame } from './script/stateBadge';
+import { ScriptReview } from './script/ScriptReview';
 import { TreatmentDialog } from '../treatment/TreatmentDialog';
 import styles from './ScriptNode.module.css';
 
@@ -59,6 +60,8 @@ export interface ScriptNodeViewProps {
   onRetry?(): void;
   /** Opens the Treatment dialog (V5-T13). */
   onTreatment?(): void;
+  /** Mounts the script review section (V5-T14); off in static markup tests. */
+  reviewSection?: boolean;
 }
 
 /** The version shown: the newest once it is approved (it is the current one, DL-69), else the picked one, else the newest. */
@@ -164,6 +167,7 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
             </div>
           ) : null}
 
+          {shown !== undefined && !writing && p.reviewSection === true ? <ScriptReview /> : null}
         </div>
 
         {frame !== undefined && p.onRetry !== undefined ? (
@@ -340,6 +344,7 @@ export default function ScriptNode({ data, selected }: NodeProps<ScriptFlowNode>
     <ScriptNodeView
       state={state}
       onTreatment={() => setTreatmentOpen(true)}
+      reviewSection
       approval={approval}
       versions={versions}
       selectedId={selectedId}
