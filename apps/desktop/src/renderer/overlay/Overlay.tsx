@@ -316,9 +316,11 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
                     <span data-testid="expiry-warning">{expired ? 'This draft has expired and can no longer be finalized.' : `Finalize before ${new Date(detail.expiresAt).toLocaleDateString()}: the provider deletes drafts after 14 days.`}</span>
                   </Badge>
                 ) : null}
-                <Button disabled={expired || take.status !== 'ready'} onClick={onFinalize}>
+                {/* 04 §6: only an approved take finalizes (approved -> finalizing). */}
+                <Button disabled={expired || take.status !== 'ready' || take.approvedAt === null} onClick={onFinalize}>
                   Finalize
                 </Button>
+                {take.approvedAt === null && !expired ? <span className={styles['note']}>Approve this take to finalize it.</span> : null}
                 {finalizeError != null ? <Badge tone="danger">{finalizeError}</Badge> : null}
               </div>
             ) : null}
