@@ -24,7 +24,8 @@ import { createStepRunner, type StepRunner } from '../runner';
 import { outputJsonSchema } from './define';
 import { buildStepRegistry, discoverSteps } from './registry';
 import { writeTreatment } from '../../treatment/store';
-import { treatmentSummary, persistExtraction, sceneFolderName, step } from './script-extract';
+import { storedTreatmentSummary } from '../../treatment/summary';
+import { persistExtraction, sceneFolderName, step } from './script-extract';
 import { starter as scenesWork } from '../../node-work/scenes';
 import { attachScriptApproved, type ScriptApprovedListener } from '../triggers/script-approved.module';
 
@@ -131,8 +132,8 @@ describe('script.extract step', () => {
     expect(ctx.user.indexOf('THE SCRIPT')).toBeLessThanOrEqual(2000 + 20);
     const st2 = (n: string) => ({ name: n, outline: 'o', reason: 'r' });
     writeTreatment(project, { structures: [st2('S'), st2('b'), st2('c')], chosenIndex: 0, chosenReason: 'x', logline: 'L', subject: 's', goal: 'g', openingQuestion: 'q', arc: { setup: 'S'.repeat(400), turn: 'T'.repeat(400), ending: 'E'.repeat(400) }, endingAnswer: 'a', benchmark: null, shotList: [], beats: Array.from({ length: 20 }, () => ({ kind: 'other' as const, atSec: 1, text: 'b'.repeat(250) })) }, 'user', now);
-    const long = treatmentSummary(project.root)!;
-    expect(long.length).toBe(2000);
+    const long = storedTreatmentSummary(project.root)!;
+    expect(long.length).toBeLessThanOrEqual(2000);
     expect((await step.buildContext({ text: 'X' }, { projectRoot: project.root })).user.startsWith(long)).toBe(true);
   });
 

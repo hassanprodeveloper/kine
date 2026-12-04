@@ -11,7 +11,7 @@ import {
 } from '@kine/schema';
 import { readFileSync } from 'node:fs';
 import { ulid } from 'ulid';
-import { readTreatment } from '../../treatment/store';
+import { storedTreatmentSummary } from '../../treatment/summary';
 import { buildFilmMarkdown, orderedScenes, writeFilmContext } from '../../context/film';
 import { extractSubjects, persistSubjects } from '../../domain/extract-subjects';
 import { orderKeysBetween } from '../../domain/order-key';
@@ -56,22 +56,6 @@ export interface PersistedExtraction {
   subjectMissing: string[][];
   /** Plain-text warnings (a rejected sequence proposal). */
   warnings: string[];
-}
-
-const TREATMENT_MAX_CHARS = 2000;
-
-/** The treatment as context for sequence planning (Q-V5-9: at most 2,000 characters). */
-export function treatmentSummary(root: string): string | undefined {
-  const file = readTreatment(root);
-  if (file === null) return undefined;
-  const t = file.treatment;
-  const text = [
-    `Treatment. Logline: ${t.logline}`,
-    `Structure: ${t.structures[t.chosenIndex]?.name ?? ''}`,
-    `Arc: setup: ${t.arc.setup} Turn: ${t.arc.turn} Ending: ${t.arc.ending}`,
-    `Beats: ${t.beats.map((b) => `${b.kind} (${b.atSec}s) ${b.text}`).join('; ')}`,
-  ].join('\n');
-  return text.slice(0, TREATMENT_MAX_CHARS);
 }
 
 /** The scene-number runs of a valid proposal (a partition into contiguous runs in order), else null. */
@@ -165,7 +149,7 @@ export const step = defineStep<ScriptExtractInput, ScriptExtractOutput>({
   output: ScriptExtractOutputSchema,
   instructions: INSTRUCTIONS,
   buildContext: (input, env) => {
-    const treatment = input.treatment ?? treatmentSummary(env.projectRoot);
+    const treatment = input.treatment ?? storedTreatmentSummary(env.projectRoot);
     return { user: treatment === undefined ? input.text : `${treatment}\n\n---\n\n${input.text}` };
   },
   effort: 'high',

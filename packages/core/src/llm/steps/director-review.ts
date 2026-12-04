@@ -1,6 +1,7 @@
 // `director.review` (V12-T05, Q-V12-2, DL-118): one Claude pass over the whole film returning one batched fix list. Instructions inline;
-// film scope; no tools. The step stores nothing; the user opens each fix target and decides (DL-50). The treatment is added by V5.
+// film scope; no tools. The step stores nothing; the user opens each fix target and decides (DL-50). The treatment summary is added when one exists (V5-T15).
 import { DirectorReviewInputSchema, DirectorReviewOutputSchema, type DirectorReviewInput, type DirectorReviewOutput } from '@kine/schema';
+import { storedTreatmentSummary } from '../../treatment/summary';
 import { defineStep } from './define';
 
 export const DIRECTOR_REVIEW_STEP_ID = 'director.review';
@@ -20,7 +21,8 @@ export const step = defineStep<DirectorReviewInput, DirectorReviewOutput>({
   input: DirectorReviewInputSchema,
   output: DirectorReviewOutputSchema,
   instructions: INSTRUCTIONS,
-  buildContext: (input) => {
+  buildContext: (input, env) => {
+    const treatment = storedTreatmentSummary(env.projectRoot);
     const rules = (title: string, list: readonly string[]) => (list.length === 0 ? null : `${title}:\n${list.map((r) => `- ${r}`).join('\n')}`);
     const scenes = input.scenes.map((s, i) =>
       [
@@ -36,6 +38,7 @@ export const step = defineStep<DirectorReviewInput, DirectorReviewOutput>({
       user: [
         input.brief === null ? null : `Film brief: ${JSON.stringify(input.brief)}`,
         `Video type: ${input.videoType}`,
+        treatment === undefined ? null : `Treatment:\n${treatment}`,
         rules('Shot rules', input.profile.shotRules),
         rules('Sound rules', input.profile.soundRules),
         rules('Pacing thresholds', pacing),
