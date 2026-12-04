@@ -388,9 +388,9 @@ describe('shot.update modelId and settings, shot.updateMany (DL-93)', () => {
 });
 
 describe('scene queries (S2-T04e, W22)', () => {
-  it('has no sub-canvas scene query in the engine registry or the query map: only scene.detail (S2-T08), scene.edits (S4-T06) and scene.fixRoundQuote (V9-T06) remain', () => {
-    expect([...discoverQueries().keys()].filter((t) => t.startsWith('scene.')).sort()).toEqual(['scene.detail', 'scene.edits', 'scene.fixRoundQuote']);
-    expect(Object.keys(querySchemas).filter((t) => t.startsWith('scene.')).sort()).toEqual(['scene.detail', 'scene.edits', 'scene.fixRoundQuote']);
+  it('has no sub-canvas scene query in the engine registry or the query map: only scene.detail (S2-T08), scene.edits (S4-T06) scene.fixRoundQuote (V9-T06) and scene.packPreview (V8-T09) remain', () => {
+    expect([...discoverQueries().keys()].filter((t) => t.startsWith('scene.')).sort()).toEqual(['scene.detail', 'scene.edits', 'scene.fixRoundQuote', 'scene.packPreview']);
+    expect(Object.keys(querySchemas).filter((t) => t.startsWith('scene.')).sort()).toEqual(['scene.detail', 'scene.edits', 'scene.fixRoundQuote', 'scene.packPreview']);
     expect(discoverQueries().has('project.snapshot')).toBe(true);
   });
 });
