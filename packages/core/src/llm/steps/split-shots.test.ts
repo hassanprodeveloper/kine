@@ -321,14 +321,14 @@ describe('scene.generateVideos -> split (claude-cli against fake claude)', () =>
     r.projects.close(r.projectId);
     r.projects.open(r.projectId);
     const snap = await r.query<{
-      shots: { prompt_override: string; duration_sec: number; scene_id: string }[];
+      shots: { prompt_override: string | null; spec: { subjectAction: string }; duration_sec: number; scene_id: string }[];
       cards: { node_id: string; kind: string; take_count: number; selected_take_id: string | null }[];
     }>('project.snapshot', {});
     expect(snap.shots).toHaveLength(1);
-    expect(snap.shots[0]).toMatchObject({ prompt_override: 'A paper crane lands on the table.', duration_sec: 4, scene_id: r.sceneId });
+    expect(snap.shots[0]).toMatchObject({ prompt_override: null, duration_sec: 4, scene_id: r.sceneId });
     expect(snap.cards.filter((c) => c.kind === 'shot_video')).toEqual([expect.objectContaining({ node_id: shotsNodeId, take_count: 0, selected_take_id: null })]);
-    const rows = r.projects.current(r.projectId)!.db.sqlite.prepare('SELECT prompt_override AS p, duration_sec AS d FROM shot').all();
-    expect(rows).toEqual([{ p: 'A paper crane lands on the table.', d: 4 }]);
+    const rows = r.projects.current(r.projectId)!.db.sqlite.prepare('SELECT prompt_override AS p, duration_sec AS d, spec_json AS s FROM shot').all() as { p: string | null; d: number; s: string }[];
+    expect(rows.map((x) => [x.p, x.d, (JSON.parse(x.s) as { subjectAction: string }).subjectAction])).toEqual([[null, 4, 'A paper crane lands on the table.']]);
   });
 
   it('invalid scenario: the node is `failed` with a message and no shot', async () => {

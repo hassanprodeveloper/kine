@@ -49,7 +49,7 @@ export function shotDurationLimit(
 }
 
 /**
- * Writes the shot rows (the way `shot.create` does: `prompt_override`, `duration_sec`, `spec_json` from `minimalShotSpec`,
+ * Writes the shot rows (`prompt_override` stays NULL so card.generate uses the formatter, A-V17-9; `duration_sec`, `spec_json` from `minimalShotSpec`,
  * fixed `SHnn` folders after the highest one used) and one `shot_video` card each on the scene's Shots node, inside the
  * caller's transaction (nested calls join it).
  */
@@ -66,8 +66,8 @@ export function persistShots(project: OpenProject, input: SplitShotsInput, out: 
       const chainPrev = s.chainPrev && (i > 0 || existing.length > 0); // the first shot has nothing to chain to
       const spec = minimalShotSpec(s.prompt, s.durationSec);
       tx.sqlite
-        .prepare('INSERT INTO shot (id, scene_id, order_key, folder_name, duration_sec, model_id, settings_json, spec_json, prompt_override, status, chain_prev) VALUES (?,?,?,?,?,NULL,?,?,?,?,?)')
-        .run(shotId, input.sceneId, keys[i], folder, s.durationSec, '{}', JSON.stringify(spec), s.prompt, 'ready_to_generate', chainPrev ? 1 : 0);
+        .prepare('INSERT INTO shot (id, scene_id, order_key, folder_name, duration_sec, model_id, settings_json, spec_json, prompt_override, status, chain_prev) VALUES (?,?,?,?,?,NULL,?,?,NULL,?,?)')
+        .run(shotId, input.sceneId, keys[i], folder, s.durationSec, '{}', JSON.stringify(spec), 'ready_to_generate', chainPrev ? 1 : 0);
       writeCuts(tx, shotId, [firstCut(spec)]);
       tx.sqlite.prepare("INSERT INTO card (id, node_id, kind, shot_id) VALUES (?,?,'shot_video',?)").run(cardId, input.nodeId, shotId);
       moveStage(tx.orm, { projectId: project.id, now, emit: (e) => project.events.emit(e) }, { subjectType: 'shot', subjectId: shotId, stage: 'shot', status: 'draft', eventReason: 'engine' });
@@ -78,7 +78,7 @@ export function persistShots(project: OpenProject, input: SplitShotsInput, out: 
           entityId: shotId,
           data: {
             scene_id: input.sceneId, order_key: keys[i]!, folder_name: folder, duration_sec: s.durationSec, model_id: null, settings: {}, spec,
-            prompt_override: s.prompt, chain_prev: chainPrev, stale_chain_at: null, status: 'ready_to_generate', approved_at: null,
+            prompt_override: null, chain_prev: chainPrev, stale_chain_at: null, status: 'ready_to_generate', approved_at: null,
           },
         },
         { type: 'card.upserted', entityId: cardId, data: { node_id: input.nodeId, kind: 'shot_video', look_id: null, shot_id: shotId, selected_take_id: null, current_take_id: null, take_count: 0 } },

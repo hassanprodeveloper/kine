@@ -377,6 +377,21 @@ describe('card.generate formatted prompt (V7-T12, SG-08)', () => {
     expect(sent(r)).toBe('  A fox runs\n');
   });
 
+  it('a shot written by split (override NULL, text in spec) sends the formatter text with the constants block (V17-T09, A-V17-9)', async () => {
+    const r = await boot();
+    const { cardId, shotId } = r.seed();
+    r.open.tx((tx) => {
+      const bible = { place: 'Cellar', time: 'Night', weather: 'Rain', light: 'Warm lamp', present: [{ subjectId: null, name: 'Ana' }], carriesOver: [] };
+      tx.sqlite.prepare('UPDATE scene SET bible_json = ? WHERE id = ?').run(JSON.stringify(bible), 's1');
+      tx.sqlite.prepare("UPDATE shot SET prompt_override = NULL, spec_json = ? WHERE id = ?").run(JSON.stringify({ subjectAction: 'A fox runs', durationSec: 5 }), shotId);
+    });
+    await r.ok('card.generate', { cardId });
+    const text = sent(r);
+    expect(text).toContain('Scene constants:');
+    expect(text).toContain('Place: Cellar');
+    expect(text).toContain('A fox runs');
+  });
+
   it('sends the formatter text with timed blocks when the override is cleared', async () => {
     const r = await boot();
     const { cardId, shotId } = r.seed();
