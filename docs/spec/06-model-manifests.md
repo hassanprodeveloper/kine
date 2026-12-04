@@ -23,7 +23,7 @@ V1 ships **24 models: 11 image and 13 video** (DL-03). The PRD listed 25; the ch
 | 15 | `seedance-2.0-fast` | byteplus · `dreamina-seedance-2-0-fast-260128` | vid | 4–15 or auto | 480p, 720p | same | 9/3/3/0 | ✓/✓ | optional | none | off | UNVERIFIED | 180/600 · 3/10 | byteplus_asset |
 | 16 | `seedance-2.0-mini` | byteplus · `dreamina-seedance-2-0-mini-260615` | vid | 4–15 or auto | 480p, 720p | same | 9/3/3/0 | ✓/✓ | optional | none | off | UNVERIFIED | 180/600 · 3/10 | byteplus_asset |
 | 17 | `kling-4.0` | kling · `/text-to-video/kling-4.0`, `/image-to-video/kling-4.0`, `/omni-video/kling-4.0` | vid | 3–30 | 720p, 1080p, 4k (+10-bit HDR) | 21:9, 16:9, 1:1, 9:16, 4:3, 3:4, adaptive | omni: images ≤10, ref videos ≤5, elements ≤7 (≤3 video), voices ≤3, all ≤15 | ✓/✓ (+ multi-keyframe, not in V1) | omni `native`/`original`; T2V/I2V param **UNVERIFIED** | none | no | EN 26,000 / non-EN 11,000 | pack-dependent · 5 | kling_element |
-| 18 | `kling-4.0-flash` | kling · `/…/kling-4.0-flash` | vid | 3–20 | 720p | 21:9, 16:9, 9:16, 1:1, 4:3, 3:4 (T2V) | omni limits **UNVERIFIED** | first frame only (I2V) | **UNVERIFIED** | none | no | EN 26,000 / non-EN 11,000 | pack · 5 | kling_element |
+| 18 | `kling-4.0-flash` | kling · `/…/kling-4.0-flash` | vid | 3–20 | 720p | 21:9, 16:9, 9:16, 1:1, 4:3, 3:4 (T2V) | omni: images ≤10, videos ≤5 feature + 1 base, elements ≤7, combined ≤15 | first frame only (I2V) | omni native/original; none on T2V/I2V | none | no | EN 26,000 / non-EN 11,000 | pack · 5 | kling_element |
 | 19 | `kling-3.0` | kling · `/text-to-video/kling-3.0`, `/image-to-video/kling-3.0` | vid | 3–15 | 720p, 1080p, 4k | 16:9, 9:16, 1:1 | I2V: frames + ≤3 elements | ✓/✓ | native \| off (default off) | none | no | 3,072 (rec. 2,500) | pack · 5 | kling_element |
 | 20 | `kling-3.0-omni` | kling · `/omni-video/kling-3.0-omni` | vid | 3–15 | 720p, 1080p, 4k | 16:9, 9:16, 1:1 | images+elements ≤7 (no ref video); ≤4 with ref video; ≤3 elements with first frame; 1 ref video | ✓/✓ (no last-only) | native \| original \| off | none | no | 3,072 (rec. 2,500) | pack · 5 | kling_element |
 | 21 | `kling-3.0-turbo` | kling · `/…/kling-3.0-turbo` | vid | 3–15 | 720p, 1080p | 16:9, 9:16, 1:1 | first frame only | ✓/✗ | **UNVERIFIED** (capability map says native audio; no param on the T2V page) | none | no | 3,072 (rec. 2,500; I2V text 2,500) | pack · 5 | none (UNVERIFIED elements) |
@@ -173,14 +173,14 @@ Source (accessed 2026-12-01; the `.md` form of each page returns the text): http
 
 Name mapping: manifest IDs follow the **new API path names**. The PRD and legacy names are kept as `aliases` for display and import: `kling-v3` → `kling-3.0`, `kling-v3-omni` → `kling-3.0-omni`, `kling-video-o1` → `kling-o1`. The PRD's `kling-v2-6`, `kling-v2-5-turbo` and `kling-v2-1` are dropped (DL-02).
 
-Endpoint selection (adapter, from mode): no image refs → `/text-to-video/{m}`; first or first+last frame only → `/image-to-video/{m}`; elements or reference images/video → `/omni-video/{m}` (3.0-omni, o1, 4.0; 4.0-flash omni exists per the changelog but its page was not read: details **UNVERIFIED**, re-read https://kling.ai/document-api/api/video/4-0-flash/video-omni.md; 3.0-turbo has no omni page, **UNVERIFIED**). Body shape: T2V has a top-level `prompt`; I2V and omni take `contents[]` items `{type, text|url|element_id|voice_id, id?}` with types such as `prompt`, `first_frame`, `last_frame`, `refer_image`, `element` (frames are `contents[]` items, not body fields). The create answer is `data.id` (the custom id echoes as `data.external_id`); `GET /tasks?task_ids=a,b` and `?external_task_ids=` answer `data: [task]` (verified in docs/research/v18-kling-wire.md). The new API has no `mode` (std/pro) and no `model` body field; the model is in the path. 4.0: `settings.dynamic_range` sdr/hdr (hdr only on 1080p/4k); I2V (`kling-4.0` only; `kling-4.0-flash` takes `first_frame` only) takes `first_frame`, `middle_frame`, `last_frame`, up to 10 images; the omni `audio` is `native` (default) or `original` (needs a base/feature video; not with voice).
+Endpoint selection (adapter, from mode): no image refs → `/text-to-video/{m}`; first or first+last frame only → `/image-to-video/{m}`; elements or reference images/video → `/omni-video/{m}` (3.0-omni, o1, 4.0; 4.0-flash omni is `POST /omni-video/kling-4.0-flash` (720p, 3–20 s; types `prompt`, `first_frame`, `refer_image`, `feature_video`, `base_video`, `element`; no `middle_frame`, `last_frame` or `voice`; read 2026-12-05, docs/research/v18-kling-wire.md); 3.0-turbo has no omni page). Body shape: T2V has a top-level `prompt`; I2V and omni take `contents[]` items `{type, text|url|element_id|voice_id, id?}` with types such as `prompt`, `first_frame`, `last_frame`, `refer_image`, `element` (frames are `contents[]` items, not body fields). The create answer is `data.id` (the custom id echoes as `data.external_id`); `GET /tasks?task_ids=a,b` and `?external_task_ids=` answer `data: [task]` (verified in docs/research/v18-kling-wire.md). The new API has no `mode` (std/pro) and no `model` body field; the model is in the path. 4.0: `settings.dynamic_range` sdr/hdr (hdr only on 1080p/4k); I2V (`kling-4.0` only; `kling-4.0-flash` takes `first_frame` only) takes `first_frame`, `middle_frame`, `last_frame`, up to 10 images; the omni `audio` is `native` (default) or `original` (needs a base/feature video; not with voice).
 
 | Param key | Options | providerField | Default | Models |
 |---|---|---|---|---|
 | `resolution` | per model | `settings.resolution` | 1080p | all |
 | `aspect_ratio` | per model | `settings.aspect_ratio` (T2V and omni only; no field on I2V of 3.0, 3.0-turbo, 4.0, 4.0-flash) | project aspect | all (required without first frame / ref video) |
 | `duration` | int in range | `settings.duration` | shot duration | all |
-| `audio` | native, off (3.0); native, original, off (3.0-omni); original, off (o1) | `settings.audio` | native if dialogue present, else off | per model |
+| `audio` | native, off (3.0 T2V/I2V); native, original, off (3.0-omni); native, original (4.0 and 4.0-flash omni); original, off (o1). 3.0-turbo, 4.0 and 4.0-flash T2V/I2V have no audio field | `settings.audio` (omni and 3.0 only) | native if dialogue present, else off | per model |
 | `watermark` | fixed false | `options.watermark_info.enabled` | false | all |
 | `external_task_id` | hidden = `job.idem_key` | `options.external_task_id` | — | all |
 
@@ -201,11 +201,11 @@ No seed, `cfg_scale` or `camera_control` in the current docs (assumed unsupporte
 
 | Manifest | Durations | Resolutions | Ratios | Audio | UNVERIFIED |
 |---|---|---|---|---|---|
-| `kling-4.0` | 3–30 | 720p, 1080p, 4k, 10-bit HDR | 21:9, 16:9, 1:1, 9:16, 4:3, 3:4, adaptive (omni; I2V takes the image's ratio) | omni native/original | param paths, T2V/I2V audio param |
-| `kling-4.0-flash` | 3–20 | 720p | 21:9, 16:9, 9:16, 1:1, 4:3, 3:4 (T2V) | **UNVERIFIED** | audio param, omni details, param paths |
-| `kling-3.0` | 3–15 | 720p, 1080p, 4k | 16:9, 9:16, 1:1 | native/off (`settings.audio`, default off) | resolution/ratio/duration param paths |
+| `kling-4.0` | 3–30 | 720p, 1080p, 4k, 10-bit HDR | 21:9, 16:9, 1:1, 9:16, 4:3, 3:4, adaptive (omni; I2V takes the image's ratio) | omni native/original; no param on T2V/I2V | — |
+| `kling-4.0-flash` | 3–20 | 720p | 21:9, 16:9, 9:16, 1:1, 4:3, 3:4 (T2V) | omni native/original; no param on T2V/I2V | — |
+| `kling-3.0` | 3–15 | 720p, 1080p, 4k | 16:9, 9:16, 1:1 | native/off (`settings.audio`, default off) | — |
 | `kling-3.0-omni` | 3–15 | 720p, 1080p, 4k | 16:9, 9:16, 1:1 | native/original/off | — |
-| `kling-3.0-turbo` | 3–15 | 720p, 1080p | 16:9, 9:16, 1:1 | **UNVERIFIED** (capability map says native; no param on the page) | audio, elements, omni (first + last frame "not yet supported") |
+| `kling-3.0-turbo` | 3–15 | 720p, 1080p | 16:9, 9:16, 1:1 | no audio param on the page (capability map says native) | elements, omni, last frame ("not yet supported") |
 | `kling-o1` | 3–10 | 720p, 1080p | 16:9, 9:16, 1:1 | none | — |
 
 ### 3.3 MiniMax H3 (2 manifests)
