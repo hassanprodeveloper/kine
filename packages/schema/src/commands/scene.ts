@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { UlidSchema } from "../ids";
+import { QuoteSchema } from "../quote";
 import { SceneBibleSchema } from "../scene-bible";
 import { SoundPlanSchema } from "../sound-plan";
 import { ScenePlanSchema } from "../scene-plan";
@@ -90,6 +91,12 @@ export const SceneReopenPlanResultSchema = z.strictObject({ sceneId: UlidSchema,
 export const SceneWritePlanPayloadSchema = z.strictObject({ sceneId: UlidSchema });
 export const SceneWritePlanResultSchema = z.strictObject({ sceneId: UlidSchema, plan: ScenePlanSchema });
 
+/** V9-T06: one fix round per scene. `expectedQuote` is the quote the user confirmed. */
+export const SceneRunFixRoundPayloadSchema = z.strictObject({ sceneId: UlidSchema, takeIds: z.array(UlidSchema), expectedQuote: QuoteSchema });
+export const SceneRunFixRoundResultSchema = z.strictObject({ roundId: z.string(), newTakeIds: z.array(UlidSchema) });
+export const SceneRecheckFixRoundPayloadSchema = z.strictObject({ sceneId: UlidSchema, roundId: z.string() });
+export const SceneRecheckFixRoundResultSchema = z.strictObject({ reviewed: z.array(z.string()) });
+
 declare module "./map" {
   interface CommandMap {
     "scene.create": { payload: z.input<typeof SceneCreatePayloadSchema>; result: z.output<typeof SceneCreateResultSchema> };
@@ -108,6 +115,8 @@ declare module "./map" {
     "scene.setPlan": { payload: z.input<typeof SceneSetPlanPayloadSchema>; result: z.output<typeof SceneSetPlanResultSchema> };
     "scene.writePlan": { payload: z.input<typeof SceneWritePlanPayloadSchema>; result: z.output<typeof SceneWritePlanResultSchema> };
     "scene.confirmPlan": { payload: z.input<typeof SceneConfirmPlanPayloadSchema>; result: z.output<typeof SceneConfirmPlanResultSchema> };
+    "scene.runFixRound": { payload: z.input<typeof SceneRunFixRoundPayloadSchema>; result: z.output<typeof SceneRunFixRoundResultSchema> };
+    "scene.recheckFixRound": { payload: z.input<typeof SceneRecheckFixRoundPayloadSchema>; result: z.output<typeof SceneRecheckFixRoundResultSchema> };
     "scene.reopenPlan": { payload: z.input<typeof SceneReopenPlanPayloadSchema>; result: z.output<typeof SceneReopenPlanResultSchema> };
   }
 }
@@ -129,5 +138,7 @@ defineCommandSchemas({
   "scene.setPlan": { payload: SceneSetPlanPayloadSchema, result: SceneSetPlanResultSchema },
   "scene.writePlan": { payload: SceneWritePlanPayloadSchema, result: SceneWritePlanResultSchema },
   "scene.confirmPlan": { payload: SceneConfirmPlanPayloadSchema, result: SceneConfirmPlanResultSchema },
+  "scene.runFixRound": { payload: SceneRunFixRoundPayloadSchema, result: SceneRunFixRoundResultSchema },
+  "scene.recheckFixRound": { payload: SceneRecheckFixRoundPayloadSchema, result: SceneRecheckFixRoundResultSchema },
   "scene.reopenPlan": { payload: SceneReopenPlanPayloadSchema, result: SceneReopenPlanResultSchema },
 });

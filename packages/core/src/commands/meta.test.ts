@@ -7,7 +7,7 @@ const files = import.meta.glob<CommandFile>(['./*/*.ts', '!./*/*.test.ts'], { ea
 const commandFiles = Object.entries(files).filter(([, m]) => m.command !== undefined);
 
 // V2-T06 quote list (docs/film-workflow/tasks/V2-T06.md Files line).
-const QUOTE_LIST = ['card.generate', 'shots.generateDrafts', 'sheet.generate'];
+const QUOTE_LIST = ['card.generate', 'shots.generateDrafts', 'sheet.generate', 'scene.runFixRound']; // V9-T06 adds scene.runFixRound
 
 describe('command meta (ST-01)', () => {
   it('finds the command files', () => {
