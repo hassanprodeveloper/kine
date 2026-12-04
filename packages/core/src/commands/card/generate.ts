@@ -7,6 +7,7 @@ import { shotFormatContext, shotRequestRefs } from '../../prompt/context';
 import { formatShotPrompt } from '../../prompt/format';
 import { EMPTY_CUT_ACTION } from '../../domain/shot-cuts';
 import { waitingOn, type ChainShot } from '../../domain/chain';
+import { wantsDraftFor } from '../../domain/draft';
 import { createTakes } from '../../domain/generate-takes';
 import { takeRelPath, type TakeKind } from '../../domain/take';
 import { resolveVideoModelFor } from '../../domain/video-model';
@@ -46,7 +47,7 @@ export function generateCard(
   tx: ProjectTx,
   project: OpenProject,
   ctx: HandlerCtx,
-  payload: { cardId: string; variants?: number; force?: boolean | undefined },
+  payload: { cardId: string; variants?: number; force?: boolean | undefined; draft?: boolean | undefined },
 ): { takeIds: string[]; deduped?: true } {
   const bad = (msg: string) => kineError('invalid_request', msg, { at: ctx.now });
   const { engine } = ctx;
@@ -111,8 +112,9 @@ export function generateCard(
   for (const p of manifest.params) if (p.default !== undefined) settings[p.key] = p.default;
   Object.assign(settings, JSON.parse(shot.settings_json) as Record<string, unknown>);
   if (manifest.params.some((p) => p.key === 'duration')) settings.duration = shot.duration_sec;
-  // W21/W22: Generate makes a draft take (the manifest's draft resolution) where the manifest declares native drafts; else standard (DL-56).
-  const draft = manifest.capabilities.draft.kind === 'native';
+  // W21/W22: Generate makes a draft take (the manifest's draft resolution) where the manifest declares native drafts and draft first is on; else standard (DL-56).
+  // V4-T08: only when the call (override) or the project default wants a draft; else a standard take at the manifest defaults.
+  const draft = manifest.capabilities.draft.kind === 'native' && wantsDraftFor(tx.sqlite, payload.draft);
   if (draft && manifest.capabilities.draft.draftResolution !== undefined) settings.resolution = manifest.capabilities.draft.draftResolution;
   const kind: TakeKind = draft ? 'draft' : 'standard';
   if (manifest.params.some((p) => p.key === 'draft')) settings.draft = kind === 'draft';

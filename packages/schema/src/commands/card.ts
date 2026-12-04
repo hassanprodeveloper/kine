@@ -8,6 +8,8 @@ export const CardGeneratePayloadSchema = z.strictObject({
   variants: z.number().int().min(1).optional(),
   /** V2-T07: spend again even when a live take of the same intent exists. */
   force: z.boolean().optional(),
+  /** V4-T08: overrides the project's "Draft first" default for this call. */
+  draft: z.boolean().optional(),
 });
 export const CardGenerateResultSchema = z.strictObject({ takeIds: z.array(UlidSchema), deduped: z.literal(true).optional() });
 

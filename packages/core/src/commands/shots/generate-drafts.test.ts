@@ -126,6 +126,14 @@ describe('shots.generateDrafts', () => {
     expect(commandSchemas['shots.generateDrafts']).toBeDefined();
   });
 
+  it('uses the project default: draft first off makes standard takes (V4-T08)', async () => {
+    const r = await boot();
+    const { nodeId } = seedNode(r);
+    await r.ok('project.setDraftDefault', { draftFirst: false });
+    await r.ok('shots.generateDrafts', { shotsNodeId: nodeId });
+    expect(rows(r, 'SELECT kind FROM take').map((t) => t.kind)).toEqual(['standard', 'standard', 'standard']);
+  });
+
   it('makes draft takes (480p) in script order and skips the waiting chained card', async () => {
     const r = await boot();
     const { nodeId, card } = seedNode(r);

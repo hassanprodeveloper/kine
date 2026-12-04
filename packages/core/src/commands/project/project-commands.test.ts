@@ -458,3 +458,24 @@ describe('benchmark (V3-T06, SL-05)', () => {
     expect(JSON.parse(col(r, id)!)).toEqual({ learn: 'keep', avoid: '' });
   });
 });
+
+describe('draft default (V4-T08, AS-07)', () => {
+  it('registers, writes settings_json.draftDefault keeping other keys, and emits project.updated', async () => {
+    expect(discoverCommands().get('project.setDraftDefault')?.stream).toBe('project');
+    expect(commandSchemas['project.setDraftDefault']).toBeDefined();
+    const r = await boot();
+    const c = await r.ok<{ id: string }>('command', 'project.create', { name: 'Draft' });
+    await r.ok('command', 'project.open', { id: c.id });
+    const stream = `project:${c.id}`;
+    const sqlite = r.projects.current(c.id)!.db.sqlite;
+    sqlite.prepare("UPDATE project SET settings_json = '{\"timelineFps\":24}'").run();
+    await r.ok('command', 'project.setDraftDefault', { draftFirst: false }, stream);
+    const s = () => JSON.parse((sqlite.prepare('SELECT settings_json AS s FROM project').get() as { s: string }).s) as Record<string, unknown>;
+    expect(s()).toEqual({ timelineFps: 24, draftDefault: false });
+    await r.ok('command', 'project.setDraftDefault', { draftFirst: true }, stream);
+    expect(s().draftDefault).toBe(true);
+    const ev = sqlite.prepare("SELECT payload_json AS d FROM event WHERE type = 'project.updated'").all() as { d: string }[];
+    expect(ev.some((e) => e.d.includes('draftDefault'))).toBe(true);
+    expect((await r.call('command', 'project.setDraftDefault', { draftFirst: 'no' }, stream)).ok).toBe(false);
+  });
+});

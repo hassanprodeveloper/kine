@@ -195,6 +195,44 @@ describe('card.generate', () => {
     expect(JSON.parse(rows(r, 'SELECT request_json FROM take')[0]!.request_json as string).relPath).toContain('T01_draft_480p_');
   });
 
+  describe('draft first (V4-T08, AS-07)', () => {
+    const first = (r: Rig) => rows(r, 'SELECT kind, request_json FROM take')[0] as { kind: string; request_json: string };
+    const setDefault = (r: Rig, draftFirst: boolean) => r.ok('project.setDraftDefault', { draftFirst });
+
+    it('draftDefault false makes a standard take with no draft param at the manifest resolution', async () => {
+      const r = await boot();
+      const { cardId } = r.seed();
+      await setDefault(r, false);
+      await r.ok('card.generate', { cardId });
+      const t = first(r);
+      const req = JSON.parse(t.request_json) as { settings: Record<string, unknown>; relPath: string };
+      expect(t.kind).toBe('standard');
+      expect(req.settings.draft).toBe(false);
+      expect(req.settings.resolution).not.toBe('480p');
+      expect(req.relPath).toContain('_std_720p_');
+    });
+
+    it('card.generate {draft: true} overrides a false default, and {draft: false} a true one', async () => {
+      const r = await boot();
+      const a = r.seed();
+      await setDefault(r, false);
+      await r.ok('card.generate', { cardId: a.cardId, draft: true });
+      expect(first(r)).toMatchObject({ kind: 'draft' });
+      const r2 = await boot();
+      const b = r2.seed();
+      await setDefault(r2, true);
+      await r2.ok('card.generate', { cardId: b.cardId, draft: false });
+      expect(first(r2).kind).toBe('standard');
+    });
+
+    it('a model without native draft makes a standard take either way', async () => {
+      const r = await boot();
+      const { cardId } = r.seed({ modelId: 'seedance-2.0' });
+      await r.ok('card.generate', { cardId, draft: true });
+      expect(first(r).kind).toBe('standard');
+    });
+  });
+
   it('emits take.upserted, attempt.updated, card.upserted and stage.updated in one transaction', async () => {
     const r = await boot();
     const { cardId } = r.seed();
