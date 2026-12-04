@@ -25,6 +25,7 @@
   scenes/S012_<slug>/
     SH03/keyframes/               start_v01.png, end_v01.png, frames/ (review samples)
     SH03/takes/                   T02_draft_480p_seedance-2-5.mp4 (+ .json sidecar)
+    SH03/review/<takeId>/         contact.jpg, strip_01.jpg … strip_04.jpg (take.runQc, DL-V9-T10)
   audio/
     voices/<character>/
     dialogue/S012/
@@ -91,6 +92,17 @@ Bundled ffmpeg is an **LGPL** build ([§8](#8-ffmpeg-build--licensing)) — no l
 | Image thumbnail | JPEG 512 px long edge | `mjpeg` |
 | Review frame samples | 4 JPEGs at 10/35/65/90 % of duration, 1024 px long edge | `mjpeg` |
 | Last frame (chaining fallback) | PNG of last decodable frame (`-sseof -0.1 -update 1`) | `png` |
+
+**Media checks (DL-V9-T10).** `take.runQc` (free, ffmpeg only, `shot_video` takes, on demand) writes into `scenes/S…/SH…/review/<takeId>/`: `contact.jpg` (12 frames in a 4 × 3 grid, 320 px cells, JPEG; `packages/core/src/qc/sheet.ts`) and up to 4 action strips `strip_NN.jpg` (5 frames 0.2 s apart centred on each key moment: cut boundaries from `shot_cut` first, then the starts of timed findings; none → the middle). Each file is an `asset` row with role `frame_sample`, origin `derived` and `parent_asset_id` = the take's output asset, so the renderer shows it by `app-media://<id>`. Checks (`packages/core/src/qc/checks.ts`), thresholds universal data in `packages/core/src/qc/thresholds.ts`, no per-type override in V9:
+
+| Check | Severity | Fails when |
+|---|---|---|
+| `black_frames` | error | black ≥ 0.5 s at pixel threshold 0.10 |
+| `duration_mismatch` | error | \|probed duration − `shot.duration_sec`\| > 0.5 s |
+| `loudness_off` | warn | integrated loudness outside −16 LUFS ± 3 LU (only with an audio stream) |
+| `silence_gap` | warn | ≥ 1.0 s below −50 dB inside the take (only with an audio stream) |
+
+Findings are stored in `take.review_json.qc` ([02](02-domain-model.md)); they are not `issue` rows. The ffmpeg filter flags behind each check are UNVERIFIED until the V9 check card's test runs them on a fixture clip.
 
 Measured 2026-11-27 (macOS 26.7.1 Intel x86_64, FFmpeg 9.1 LGPL build, `h264_videotoolbox`, 1 min ProRes 422 HQ 1080p24 source, 3 runs): 8.2 to 9.5 s wall, 6.3 to 7.4x realtime, output 1280x720 H.264+AAC, 3144 kbps, `moov` before `mdat` (faststart OK). The build used `--disable-x86asm`, so ProRes decode and scaling were software and may be slower than a normal build. Windows `h264_mf`: NOT RUN (no Windows machine). Source: [S3.2](../spikes/S3.md#s32-prores-mov-to-h264-proxy-hardware-encoder).
 

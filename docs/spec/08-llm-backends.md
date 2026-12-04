@@ -69,7 +69,7 @@ LlmResult = { output: unknown /* validated by runner */, text?: string, session?
 | Capability | Runner behaviour |
 |---|---|
 | `structuredOutput` | `native-schema` → schema passed to backend; `json-mode` / `prompt-only` → runner appends the schema to the system text. **zod validation is always done by the runner.** |
-| `vision = false` | Steps with `requires.vision` (`draft.review`, image-aware `shot.writePrompts`, `preflight.check` with frames) are unavailable; UI shows "Not supported by <backend>"; code `llm_capability_missing`. |
+| `vision = false` | Steps with `requires.vision` (`take.review`, image-aware `shot.writePrompts`, `preflight.check` with frames) are unavailable; UI shows "Not supported by <backend>"; code `llm_capability_missing`. |
 | `fileAccess = 'inline-only'` | Backend inlines attachments (images base64, text) itself; steps always pass project-relative paths. |
 | `sessions = false` | Invalid-output retry = fresh run with issues appended instead of `continue`. |
 | `streaming = false` | No `llm.progress`; node shows indeterminate progress. |
@@ -300,7 +300,7 @@ Every step starts a **fresh session** (`--session-id`); only the invalid-output 
 | `shot.writePrompts` | per scene, batch | Read,Glob,Grep | 6 | high | `{shots[{shotId, spec: ShotSpec}]}` |
 | `prompt.rewriteWithSkills` | DL-14, skill mode rewrite | none | 3 | medium | `{prompt, negativePrompt?, charCount}` |
 | `preflight.check` | DL-10 (Check button) | Read,Glob,Grep | 4 | medium | `{ok, issues[{type: context_conflict\|content_risk\|continuity, severity, note, field?}]}` |
-| `draft.review` | DL-10 | Read,Glob,Grep | 8 | medium | `{verdict: pass\|warn\|fail, issues[{type: face\|outfit\|action\|camera\|lighting\|other, severity: low\|med\|high, note, frame?}]}` |
+| `take.review` (DL-V9-T10, replaces the unbuilt `draft.review`, DL-10) | `take.review` command, on press only (DL-50) | Read,Glob,Grep | 8 | medium | `{scores: {identity, action, camera, look, technical: 1–5}, issues[{axis, category, severity, description, fixInstruction, likelyCause, frame?}], summary}` (`TakeReviewOutputSchema` in `packages/schema/src/review.ts`; `category`, `severity`, `likelyCause` are the DL-100 values) |
 | `take.revise` (DL-99, replaces `take.reviseAfterReject`, all card kinds) | Regenerate from issues | Read,Glob,Grep | 4 | medium | `{prompt or spec, changeNote}` (only the parts the issues name change) |
 | `take.analyzeIssue` (DL-99) | Report issue | Read,Glob,Grep | 4 | medium | `{issues[{category, severity, description, fixInstruction, likelyCause}], summary}` |
 | `sheet.inspect` (DL-98) | Inspect sheet | Read,Glob,Grep | 4 | medium | `{issues[{category, severity, note, region?}], suggestions[]}` |
@@ -317,7 +317,7 @@ Every step starts a **fresh session** (`--session-id`); only the invalid-output 
 | `script.review` | V5-T05 | script, treatment | `ScriptReviewOutputSchema` (summary of problems; no rewrite) | `apps/desktop/resources/skills/script-review/SKILL.md` | §9 assembly, cap set in V5 | required |
 | `scene.plan` | built (V6-T02) | scene, scene bible, treatment, profile | `ScenePlanOutputSchema` (intent, coverage list, camera moves, signature shot candidate, move variety) | none (inline; instructions in `packages/core/src/llm/steps/scene-plan.ts`) | §9 assembly; this scene's slugline, summary, text, its bible, the effective profile's `shotRules`, the `CAMERA_MOVES` list; no other scene; effort `high`, max turns 3, tools none | required |
 | `scene.bible` | built (V6-T11) | scene, script context, subjects | `SceneBibleOutputSchema` (place, time, weather, light, who is present, what carries over) | none (inline; instructions in `packages/core/src/llm/steps/scene-bible.ts`) | §9 assembly; this scene's slugline, summary, text, its subjects (name, kind, description), the previous scene's bible by `order_key` when one exists; no other scene text; effort `medium`, max turns 3, tools none | required |
-| `take.review` | V9-T02 | take frames, shot spec, rubric | `TakeReviewOutputSchema` (rubric scores per axis, issues) | `apps/desktop/resources/skills/take-review/SKILL.md` | §9 assembly, cap set in V9 | required |
+| `take.review` | DL-V9-T10 (`packages/core/src/commands/take/review.ts`) | take frames, shot spec, cuts, sent prompt, locked sheets, rubric | `TakeReviewOutputSchema` (rubric scores per axis, issues) | none (inline; instructions in `packages/core/src/llm/steps/take-review.ts`) | §9 assembly; 6 sampled frames, the shot's ShotSpec and cuts, the prompt Generate sends (`shot.promptPreview` reader), the locked sheets of its subjects, the rubric text; vision, scope film, effort `medium`, max turns 8 (C-5), tools Read,Glob,Grep | required |
 | `take.endState` | V8-T03 | take frames, shot spec | `TakeEndStateOutputSchema` (pose, position, light, props) | `apps/desktop/resources/skills/take-end-state/SKILL.md` | §9 assembly, cap set in V8 | required |
 | `sound.plan` | V12-T01 | scenes, scene bibles, shot actions, profile | `SoundPlanOutputSchema` (per section ambience bed, main foley, music state; an entry per visible action) | `apps/desktop/resources/skills/sound-plan/SKILL.md` | §9 assembly, cap set in V12 | required |
 | `director.review` | V12-T05 | treatment, sound plan, pacing results | `DirectorReviewOutputSchema` (one batched fix list) | `apps/desktop/resources/skills/director-review/SKILL.md` | §9 assembly, cap set in V12 | required |
@@ -397,7 +397,7 @@ The film **guide** (`context/guide.md`, DL-97) is separate: user-owned, written 
 | shot.writePrompts | film.md, scene summary, approved specs of previous/next shot, referenced looks (descriptions + sheet paths), skills, capability card | other scenes |
 | prompt.rewriteWithSkills | formatted prompt, ShotSpec, skills (ordered), capability card | — |
 | preflight.check | film.md, ShotSpec, ref list | — |
-| draft.review | ShotSpec, frame paths, locked sheet paths per character | film.md except continuity rules |
+| take.review (DL-V9-T10) | 6 sampled frames, ShotSpec, its cuts, the prompt Generate sends, locked sheet paths of its subjects, the rubric text | film.md except continuity rules |
 | take.revise | source prompt/ShotSpec, the selected issues, capability card, matched lessons (preamble, unless "without lessons") | the raw user note |
 | take.analyzeIssue | output image or ~6 sampled frames, `request_json`, locked sheets of its subjects, guide Visual style, the note | full video |
 | scene.bible (V6) | this scene's slugline, summary, text; its subjects (name, kind, description); the previous scene's bible by `order_key` when one exists (for "carries over") | every other scene's text |
@@ -406,7 +406,7 @@ The film **guide** (`context/guide.md`, DL-97) is separate: user-owned, written 
 
 **Capability card** (generated from the manifest, [05](05-provider-layer.md)): `promptMaxChars`, reference syntax (e.g. `[Image1]`, `@name`, "Image 1"), duration range, aspect ratios, first/last frame support, native audio, negative-prompt mode, camera vocabulary.
 
-## 10. Draft review flow
+## 10. Take review flow
 
 ```mermaid
 sequenceDiagram
@@ -416,14 +416,16 @@ sequenceDiagram
   T->>M: draft take ready
   M->>M: ffmpeg frames at 10/35/65/90% → assets role=frame_sample
   alt user pressed Review (DL-10)
-    M->>L: draft.review(frames, sheets, ShotSpec)
+    M->>L: take.review(frames, sheets, ShotSpec, cuts, prompt, rubric)
     L->>L: claude -p (Read frames + sheets)
-    L-->>T: verdict → take.review_json
-    T-->>T: event take.upserted → card flag (warn/fail)
+    L-->>T: scores + issues → take.review_json, issue rows (source review)
+    T-->>T: event take.upserted → card flag (a pass or fail)
   else manual
-    Note over M,L: user presses "Review draft" → take.review
+    Note over M,L: user presses Review → take.review
   end
 ```
+
+Review runs only when the user presses Review (DL-50); no ready take is reviewed on its own. Pass means every rubric axis ≥ `RUBRIC_PASS_LINE` (3). Media checks (`take.runQc`) are free ffmpeg work and do not use this flow ([10-storage-media §5](10-storage-media.md#5-proxies-posters-frames)).
 
 ## 11. Logging
 

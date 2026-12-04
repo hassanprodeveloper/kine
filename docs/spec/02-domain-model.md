@@ -232,7 +232,7 @@ UNIQUE(kind, shot_id), UNIQUE(kind, look_id) where not deleted.
 | request_json | TEXT | full `GenerationRequest` snapshot: formatted prompt, prompt before rewrite, ShotSpec, refs (with roles & asset IDs/identity IDs), settings, skills (name@version+sha), seed if supported |
 | status | TEXT | mirrors current attempt state ([04](04-state-machines.md)) |
 | output_asset_id | TEXT NULL | |
-| review_json | TEXT NULL | Claude draft review result |
+| review_json | TEXT NULL | DL-V9-T10: `ReviewRecord {review: TakeReview\|null, qc: QcReport\|null, fixRound: {roundId, recheck: 'pending'\|'done'}\|null}` (`ReviewRecordSchema` in `packages/schema/src/review.ts`; read and written by `readReviewRecord` / `writeReviewRecord` in `packages/core/src/review/record.ts`). `TakeReview {scores: Record<axis, 1–5>, pass, issues, summary}`; axes `identity, action, camera, look, technical`; pass when every score ≥ `RUBRIC_PASS_LINE` (3); the rubric is universal (the same for every video type, so `custom` gets it). `QcReport {findings[{check, severity, atSec?, detail}], sheetAssetId, stripAssetIds}`. NULL until a review or QC runs; no migration (nothing wrote the column before) |
 | reject_reason | TEXT NULL | `face` \| `action` \| `camera` \| `lighting` \| `voice` \| `other` + note |
 | approved_at | INTEGER NULL | |
 | usage_json | TEXT NULL | provider-reported only (DL-17) |
@@ -300,7 +300,7 @@ One row per Studio submit: prompt, enhancement state, options, attachments. Colu
 | `film_context_rev` | id, rel_path (`context/history/NNN.md`), source (`llm`\|`user`), created_at | film.md history |
 | `guide_rev` | id, rel_path (`context/guide-history/NNN.md`), source (`template`\|`llm`\|`user`), created_at | film guide history (DL-97) |
 | `lesson` | id, take_id, text (one imperative sentence ≤ 25 words), status (`proposed`\|`approved`\|`dismissed`\|`retired`), category, scope_kind (`film`\|`subject`\|`look`\|`model`\|`card_kind`), scope_id, model_id, card_kind, evidence_count, applied_count, regress_count, created_at, updated_at, last_applied_at (DL-100) | Retrieved per run by scope, at most 5 / ~150 words; never written to film.md (DL-100) |
-| `issue` | id, take_id, card_kind, model_id, subject_ids_json, category, severity, description, fix_instruction, likely_cause (`prompt`\|`reference`\|`model_limit`\|`random`), source (`user`\|`inspect`\|`review`), note, pin_json, resolved_by_take_id, lesson_id, created_at (DL-99) | One reported or found problem on a take |
+| `issue` | id, take_id, card_kind, model_id, subject_ids_json, category, severity, description, fix_instruction, likely_cause (`prompt`\|`reference`\|`model_limit`\|`random`), source (`user`\|`inspect`\|`review`; `review` is written by `take.review`, DL-V9-T10), note, pin_json, resolved_by_take_id, lesson_id, created_at (DL-99) | One reported or found problem on a take |
 | `skill_use` | id, owner_type (`take`\|`llm_run`), owner_id, skill_name, scope, version, sha256, mode (`rewrite`\|`append`\|`system`) | Provenance |
 | `project_skill_version` | name, version, sha256, rel_path, created_at, renamed_from NULL; PK(name, version) | Project-scope skill history ([11](11-skills.md)); `renamed_from` set on the first version under a new name |
 | `event` | seq INTEGER PK AUTOINCREMENT, ts, type, entity_id, payload_json, command_id NULL | Resumable stream ([03](03-api-contract.md)) |
