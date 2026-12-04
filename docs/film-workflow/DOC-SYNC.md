@@ -25,3 +25,8 @@
 
 - Renumbered decision-log row `DL-V10-T05` to `DL-120` in `docs/spec/README.md` (next free after DL-119); every reference in docs/ (spec 02, 03, 05, 14, V10 cards, V10-T05 verification) replaced. No `DL-V10-T05` left in docs/, packages/ or apps/.
 - Left: `A-<TaskID>-<n>` ids; `DL-V5-T09`, `DL-V8-T08` (V8 was renumbered to DL-119 earlier; remaining text is card/verification history) and `DL-V3-T10` (no row in the log). No open owner questions.
+# DOC-SYNC (slice V10)
+
+- Renumbered decision-log row `DL-V10-T05` to `DL-120` (next free after DL-119) in `docs/spec/README.md`; references updated in spec 02, 03, 05, 14 and the V10-T05 verification file. No `DL-V10-*` id is left in `docs/` outside card text and this note.
+- Spec 02/03/05/14 V10 symbols (`PromptSwitchesSchema`, `promptSwitchesOf`, `ProjectSetPromptSwitchesPayloadSchema`, `prepareRun`, `collectRun`, `checkBudget`, `EVAL_SETTINGS`, `readReviewRecord`, `formatShotPrompt`, `sceneConstantsBlock`, `PRICE_FACTS`) grepped in the code; all exist, no edit needed. 14 §11 links `docs/eval/README.md`.
+- PLAN Open items gained four V10 entries; `FW/tasks/V1.md` backfill list gained the harness `ci` run. `A-<TaskID>-<n>` ids unchanged.
