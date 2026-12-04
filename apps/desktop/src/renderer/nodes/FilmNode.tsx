@@ -8,6 +8,7 @@ import type { FilmBrief, QueryMap } from '@kine/schema';
 import type { Node, NodeProps } from '@xyflow/react';
 import { getKine } from '../kine';
 import { GuideDialog } from './GuideDialog';
+import { FilmContextDialog } from './FilmContextDialog';
 import { PreferencesDialog } from './PreferencesDialog';
 import { StyleDialog, styleLabel } from './StyleDialog';
 import { CreditsDialog } from './CreditsDialog';
@@ -164,6 +165,7 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
   // The guide (S18-T06, A-102): refetched on mount, when film.updateGuide resolves and when a film.writeGuide run changes.
   const [guide, setGuide] = useState<QueryMap['film.guide']['result'] | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [contextOpen, setContextOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const writeRuns = useKine((s) =>
     Object.values(s.entities['llmRuns'] ?? {})
@@ -203,9 +205,10 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
   };
   return (
     <div data-testid="film-node" data-node-id={data.id}>
-      <FilmNodeView {...view} onExportClips={() => setExportMode('clips')} onExportTimeline={() => setExportMode('timeline')} selected={selected === true} lod={lod} onEditBrief={() => setEditing(true)} onPreferences={() => setPrefsOpen(true)} style={{ label: styleLabel(lock), onOpen: () => setStyleOpen(true) }} onCredits={() => setCreditsOpen(true)} onDirectorReview={() => setDirectorOpen(true)} guide={{ label: guideLabel, writing, onOpen: () => setGuideOpen(true) }} lessons={{ proposed: proposedCount, onOpen: () => setLessonsOpen(true) }} />
+      <FilmNodeView {...view} onExportClips={() => setExportMode('clips')} onExportTimeline={() => setExportMode('timeline')} selected={selected === true} lod={lod} onEditBrief={() => setEditing(true)} onPreferences={() => setPrefsOpen(true)} style={{ label: styleLabel(lock), onOpen: () => setStyleOpen(true) }} onCredits={() => setCreditsOpen(true)} onDirectorReview={() => setDirectorOpen(true)} guide={{ label: guideLabel, writing, onOpen: () => setGuideOpen(true), onOpenContext: () => setContextOpen(true) }} lessons={{ proposed: proposedCount, onOpen: () => setLessonsOpen(true) }} />
       {lessonsOpen ? <LessonsPanel lessons={lessons} stream={`project:${projectId ?? ''}`} onChanged={refetchLessons} onClose={() => setLessonsOpen(false)} /> : null}
       {guideOpen ? <GuideDialog markdown={guide?.markdown ?? ''} writing={writing} onSave={saveGuide} onClose={() => setGuideOpen(false)} /> : null}
+      {contextOpen ? <FilmContextDialog stream={`project:${projectId ?? ''}`} onClose={() => setContextOpen(false)} /> : null}
       {styleOpen ? <StyleDialog onChanged={refetchLock} onClose={() => { setStyleOpen(false); refetchLock(); }} /> : null}
       {creditsOpen ? <CreditsDialog onClose={() => setCreditsOpen(false)} /> : null}
       {directorOpen ? <DirectorReviewDialog onClose={() => setDirectorOpen(false)} onOpen={openReviewTarget} /> : null}

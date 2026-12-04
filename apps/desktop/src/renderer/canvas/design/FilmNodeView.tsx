@@ -44,7 +44,7 @@ export interface FilmNodeViewProps extends NodeViewProps {
   /** V3-T12: the style lock state line ("Style: Locked v2" / "Style: Not locked") and its Style button. */
   style?: { label: string; onOpen(): void };
   /** S18-T06 (A-103): the live Film node's guide state line ("Guide: Basic" / "Writing…" / "Ready") and its Guide button; absent in the static fixtures. */
-  guide?: { label: string; writing: boolean; onOpen(): void };
+  guide?: { label: string; writing: boolean; onOpen(): void; onOpenContext?(): void };
   /** S21-T07 (A-114): the live Film node's "Lessons" button with the proposed count; absent in the static fixtures. */
   lessons?: { proposed: number; onOpen(): void };
 }
@@ -140,6 +140,11 @@ export function FilmNodeView({ sub, badge, rows, more, onExportClips, onExportTi
               <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={guide.onOpen}>
                 Guide
               </button>
+              {guide.onOpenContext === undefined ? null : (
+                <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={guide.onOpenContext}>
+                  Film context
+                </button>
+              )}
             </>
           )}
           {lessons === undefined ? null : (
