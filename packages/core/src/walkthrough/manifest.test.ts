@@ -5,7 +5,7 @@ import { OperationMetaSchema } from '@kine/schema';
 import { describe, expect, it } from 'vitest';
 import { discoverCommands } from '../commands/registry';
 import { STAGE_ORDER } from '../queries/projectStages';
-import { EXCLUDED, SPEND, WALKTHROUGH, walkedQueries, walkedTypes } from './manifest';
+import { ALLOWED_REASONS, EXCLUDED, SPEND, WALKTHROUGH, walkedQueries, walkedTypes } from './manifest';
 
 const commands = [...discoverCommands().keys()];
 type CommandFile = { command?: { type: string }; meta?: unknown };
@@ -39,6 +39,9 @@ describe('walkthrough manifest (DM-12)', () => {
     const walked = new Set(walkedTypes());
     const spendExcluded = new Set(EXCLUDED.filter((x) => x.reason === SPEND).map((x) => x.type));
     for (const [type, spend] of spendOf) if (spend !== 'none' && !walked.has(type)) expect(spendExcluded.has(type), `${type} has spend ${spend}, is not walked and is not excluded as SPEND`).toBe(true);
+  });
+  it('excludes only for an allowed reason: spend, provider, OS, destroy or external process', () => {
+    for (const r of new Set(EXCLUDED.map((e) => e.reason))) expect(ALLOWED_REASONS, `reason not allowed: ${r}`).toContain(r);
   });
   it('walks the story and prompt queries', () => {
     for (const q of ['shot.promptPreview', 'director.story', 'treatment.differ']) expect(walkedQueries()).toContain(q);

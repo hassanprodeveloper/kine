@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GUIDE_HEADINGS, type Treatment } from '@kine/schema';
 import { STAGE_ORDER } from '../queries/projectStages';
 import { lastFrameRelPath } from '../media/last-frame';
+import { writeReviewRecord } from '../review/record';
 import { walkedQueries, walkedTypes } from './manifest';
 import { installNetGuard, type NetGuard } from './net-guard.testlib';
 import { createWalkRig, qcMeasured, until, type WalkRig } from './rig.testlib';
@@ -508,6 +509,62 @@ describe('walkthrough (DM-11)', () => {
     expect(rows('SELECT status FROM lesson WHERE id = ?', proposed.lessonId)).toEqual([{ status: 'proposed' }]);
     await rig.ok('lesson.dismiss', { lessonId: proposed.lessonId });
     expect(rows('SELECT status FROM lesson WHERE id = ?', proposed.lessonId)).toEqual([{ status: 'dismissed' }]);
+  });
+
+  it('seeded state: look, sheet, lesson, review and node commands run on rows a generation would have left (written by SQL; the tracker and the provider are not run)', async () => {
+    const sql = rig.open.db.sqlite;
+    const one = <T = Record<string, unknown>>(q: string, ...a: unknown[]) => rows<T>(q, ...a)[0]!;
+
+    // look.lock and look.setCrops on the Baker sheet take that the llm steps walk seeded
+    const look = one<{ id: string; card: string; take: string; asset: string }>(
+      "SELECT l.id, c.id AS card, t.id AS take, t.output_asset_id AS asset FROM look l JOIN card c ON c.look_id = l.id AND c.kind = 'sheet' JOIN take t ON t.card_id = c.id",
+    );
+    await rig.ok('look.lock', { action: 'lock', lookId: look.id, takeId: look.take });
+    expect(rows('SELECT locked_sheet_asset_id AS a FROM look WHERE id = ?', look.id)).toEqual([{ a: look.asset }]);
+    const crops = { front: { x: 0, y: 0, w: 0.5, h: 1 }, back: { x: 0.5, y: 0, w: 0.5, h: 1 }, headshot: { x: 0.2, y: 0, w: 0.2, h: 0.3 } };
+    await rig.ok('look.setCrops', { lookId: look.id, crops });
+    expect(JSON.parse(one<{ c: string }>('SELECT panel_crops_json AS c FROM look WHERE id = ?', look.id).c)).toEqual(crops);
+
+    // sheet.revise: Claude writes the delta prompt, a new take is created on the same card from the source take
+    rig.script({ kind: 'ok', output: { prompt: 'The baker, same apron, arms crossed.' } });
+    const revised = await rig.ok<{ takeId: string }>('sheet.revise', { lookId: look.id, fromTakeId: look.take, instruction: 'Cross the arms.', mode: 'revise' });
+    expect(rows('SELECT card_id AS c, parent_take_id AS p FROM take WHERE id = ?', revised.takeId)).toEqual([{ c: look.card, p: look.take }]);
+
+    // take.contentRewrite: a failed attempt that ended content_rejected, then one scripted rewrite run
+    const shotTake = one<{ id: string }>("SELECT t.id FROM take t JOIN card c ON c.id = t.card_id WHERE c.kind = 'shot_video' ORDER BY t.created_at, t.id LIMIT 1").id;
+    const error = { code: 'content_rejected', message: 'Rejected.', retryable: false, at: 1, providerMessage: 'The prompt was refused.' };
+    sql.prepare("INSERT INTO attempt (id, take_id, number, trigger, state, error_json, created_at) VALUES (?,?,99,'user','failed',?,1)").run(ulid(), shotTake, JSON.stringify(error));
+    rig.script({ kind: 'ok', output: { spec: { subjectAction: 'A calmer action', shotSize: 'MS', cameraAngle: null, cameraMovement: null, lens: null, lighting: null, mood: null, environment: null, dialogue: [], sound: null, durationSec: 4, references: [], continuityNotes: null, negative: null }, prompt: 'A calmer version of the action.', changeNote: 'Softened.' } });
+    const rewrite = await rig.ok<{ runId: string }>('take.contentRewrite', { takeId: shotTake });
+    expect(rows('SELECT id FROM llm_run WHERE id = ?', rewrite.runId)).toHaveLength(1);
+
+    // lesson.promoteToApp: a model-scoped lesson (a take that a model made) is approved, then copied to app.db
+    const modelTake = one<{ id: string; card: string }>("SELECT t.id, t.card_id AS card FROM take t JOIN card c ON c.id = t.card_id WHERE c.kind = 'shot_video' ORDER BY t.created_at DESC, t.id LIMIT 1");
+    sql.prepare("UPDATE take SET model_id = 'seedance-2.0', provider = 'byteplus' WHERE id = ?").run(modelTake.id);
+    const modelIssue = await rig.ok<{ issueId: string }>('take.reportIssue', { takeId: modelTake.id, note: 'The hands blur.' });
+    rig.script({ kind: 'ok', output: { issues: [{ category: 'anatomy_artifact', severity: 'low', description: 'Blurred hands.', fixInstruction: 'Keep the hands still.', likelyCause: 'model_limit' }], summary: 'Hands.' } });
+    await rig.ok('take.analyzeIssue', { issueId: modelIssue.issueId });
+    rig.script({ kind: 'ok', output: { lesson: 'Keep the hands still in the frame.' } });
+    const modelLesson = await rig.ok<{ lessonId: string }>('issue.remember', { issueId: modelIssue.issueId });
+    await rig.ok('lesson.approve', { lessonId: modelLesson.lessonId });
+    const promoted = await rig.ok<{ modelLessonId: string }>('lesson.promoteToApp', { lessonId: modelLesson.lessonId });
+    expect(promoted.modelLessonId.length).toBeGreaterThan(0);
+
+    // scene.recheckFixRound: a take of a past fix round is pending; QC and one review run, then the round is done
+    const round = one<{ id: string; scene: string }>("SELECT t.id, sh.scene_id AS scene FROM take t JOIN card c ON c.id = t.card_id JOIN shot sh ON sh.id = c.shot_id WHERE c.kind = 'shot_video' AND t.status = 'ready' AND t.review_json IS NOT NULL ORDER BY t.created_at, t.id LIMIT 1");
+    writeReviewRecord(sql, round.id, { fixRound: { roundId: 'walk-round', recheck: 'pending' } });
+    qcMeasured.durationMs = one<{ d: number }>('SELECT sh.duration_sec * 1000 AS d FROM take t JOIN card c ON c.id = t.card_id JOIN shot sh ON sh.id = c.shot_id WHERE t.id = ?', round.id).d;
+    rig.script({ kind: 'ok', output: review });
+    expect(await rig.ok('scene.recheckFixRound', { sceneId: round.scene, roundId: 'walk-round' })).toEqual({ reviewed: [round.id] });
+    expect(JSON.parse(one<{ j: string }>('SELECT review_json AS j FROM take WHERE id = ?', round.id).j).fixRound).toEqual({ roundId: 'walk-round', recheck: 'done' });
+
+    // node.retry: a failed Shots node of a new scene starts its split again (scripted) and ends ready
+    const fresh = await rig.ok<{ id: string }>('scene.create', { slugline: 'INT. CELLAR - NIGHT', summary: 'Retry.' });
+    const nodeId = ulid();
+    sql.prepare("INSERT INTO node (id, type, canvas, ref_id, idem_key, state, created_at, updated_at) VALUES (?, 'shots', 'root', ?, ?, 'failed', 1, 1)").run(nodeId, fresh.id, `shots:${fresh.id}`);
+    rig.script({ kind: 'ok', output: { shots: [{ order: 1, durationSec: 4, prompt: 'The cellar door opens.', chainPrev: false }] } });
+    expect(await rig.ok('node.retry', { id: nodeId })).toEqual({ id: nodeId });
+    await until(() => rows<{ state: string }>('SELECT state FROM node WHERE id = ?', nodeId)[0]!.state === 'ready' && rows('SELECT id FROM shot WHERE scene_id = ?', fresh.id).length === 1, 'the retried split');
   });
 
   it('shots: one model for a scene, a keyframe card, and a scene resume', async () => {

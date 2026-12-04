@@ -48,7 +48,7 @@ export const WALKTHROUGH: { stage: string; operations: string[]; queries: string
     operations: ['style.derive', 'shot.check', 'scene.editWithClaude', 'sheet.writePrompt', 'sheet.inspect', 'take.reportIssue', 'take.analyzeIssue', 'issue.remember'],
     queries: [],
   },
-  { stage: 'edits', operations: ['idea.skip', 'node.update', 'node.place', 'canvas.arrange', 'film.updateBrief', 'film.updateGuide', 'style.update', 'style.setPolicy', 'scene.styleOverride', 'project.setVideoType', 'lesson.update', 'lesson.approve', 'lesson.setEnabled', 'lesson.setUseAppLessons', 'scene.setSoundPlan', 'script.duplicate', 'script.edit', 'scene.undoEdit', 'scene.reopen', 'studio.favorite', 'studio.attach', 'style.lock', 'lesson.dismiss', 'shot.updateMany', 'card.createKeyframe', 'scene.resume'], queries: [] },
+  { stage: 'edits', operations: ['idea.skip', 'node.update', 'node.place', 'canvas.arrange', 'film.updateBrief', 'film.updateGuide', 'style.update', 'style.setPolicy', 'scene.styleOverride', 'project.setVideoType', 'lesson.update', 'lesson.approve', 'lesson.setEnabled', 'lesson.setUseAppLessons', 'scene.setSoundPlan', 'script.duplicate', 'script.edit', 'scene.undoEdit', 'scene.reopen', 'studio.favorite', 'studio.attach', 'style.lock', 'lesson.dismiss', 'look.lock', 'look.setCrops', 'sheet.revise', 'take.contentRewrite', 'lesson.promoteToApp', 'scene.recheckFixRound', 'node.retry', 'shot.updateMany', 'card.createKeyframe', 'scene.resume'], queries: [] },
   {
     stage: 'exports',
     operations: ['export.takes', 'export.timeline', 'export.cancel', 'export.retryDelivery'],
@@ -61,11 +61,12 @@ export const walkedTypes = (): string[] => WALKTHROUGH.flatMap((w) => w.operatio
 export const walkedQueries = (): string[] => [...new Set(WALKTHROUGH.flatMap((w) => w.queries))];
 
 export const SPEND = 'would spend on a provider; the walkthrough never calls one (a take is imported instead)';
-const OS = 'opens an OS dialog, the shell or the file manager; headless has none';
-const PROVIDER = 'needs a provider key or the real Claude CLI';
-const DESTROY = 'destroys or moves data outside the run (OS trash, a user-chosen folder)';
-const EXTERNAL = 'runs ffmpeg or another external process; the headless host has none';
-const OFF = 'not part of the script-to-shots pipeline; covered by its own unit test';
+export const OS = 'opens an OS dialog, the shell or the file manager; headless has none';
+export const PROVIDER = 'needs a provider key or the real Claude CLI';
+export const DESTROY = 'destroys or moves data outside the run (OS trash, a user-chosen folder)';
+export const EXTERNAL = 'runs ffmpeg or another external process; the headless host has none';
+/** The only reasons an entry of `EXCLUDED` may carry (spec 14 "Walkthrough (V11)"); manifest.test.ts enforces it. */
+export const ALLOWED_REASONS: readonly string[] = [SPEND, PROVIDER, OS, DESTROY, EXTERNAL];
 const ex = (reason: string, ...types: string[]): { type: string; reason: string }[] => types.map((type) => ({ type, reason }));
 
 export const EXCLUDED: { type: string; reason: string }[] = [
@@ -73,10 +74,6 @@ export const EXCLUDED: { type: string; reason: string }[] = [
   ...ex(OS, 'app.pickDirectory', 'app.revealDataFolder', 'media.reveal', 'export.reveal', 'export.chooseDestination', 'shell.openUrl', 'llm.openLogin', 'llm.detect', 'llm.setPath', 'project.locate', 'project.import', 'project.exportFolder', 'sheet.upload', 'skill.import'),
   ...ex(PROVIDER, 'provider.saveKey', 'provider.testAndSave', 'provider.testKey', 'llm.test', 'provider.removeKey', 'provider.resume', 'provider.updateSettings', 'attempt.confirmUnknown'),
   ...ex(DESTROY, 'project.trash', 'skill.delete'),
-  ...ex(
-    OFF,
-    'scene.recheckFixRound', 'take.contentRewrite', 'lesson.promoteToApp', 'look.lock', 'look.setCrops', 'node.retry', 'sheet.revise',
-  ),
   // The handler writes the waiting take or attempt; the tracker then submits it to a provider adapter, which the rig does not run.
   ...ex(PROVIDER, 'studio.generate', 'take.revise', 'attempt.retry', 'take.finalize', 'shots.finalizeApproved', 'look.registerIdentity'),
   ...ex(EXTERNAL, 'look.setVoiceRef'),

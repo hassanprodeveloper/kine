@@ -213,6 +213,13 @@ Commands:
 - `studio.attach`
 - `style.lock`
 - `lesson.dismiss`
+- `look.lock`
+- `look.setCrops`
+- `sheet.revise`
+- `take.contentRewrite`
+- `lesson.promoteToApp`
+- `scene.recheckFixRound`
+- `node.retry`
 - `shot.updateMany`
 - `card.createKeyframe`
 - `scene.resume`
@@ -238,7 +245,7 @@ Queries:
 
 ## Excluded
 
-Each command here would spend, need a provider, open an OS dialog, destroy data outside the run, runs an external process, or is not yet walked (own unit test; open under V11-T10).
+Each command here would spend, need a provider, open an OS dialog, destroy data outside the run, or runs an external process.
 
 | Command | Reason |
 |---|---|
@@ -270,17 +277,10 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `attempt.confirmUnknown` | needs a provider key or the real Claude CLI |
 | `project.trash` | destroys or moves data outside the run (OS trash, a user-chosen folder) |
 | `skill.delete` | destroys or moves data outside the run (OS trash, a user-chosen folder) |
-| `scene.recheckFixRound` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `studio.generate` | needs a provider key or the real Claude CLI |
 | `take.revise` | needs a provider key or the real Claude CLI |
-| `take.contentRewrite` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `attempt.retry` | needs a provider key or the real Claude CLI |
 | `take.finalize` | needs a provider key or the real Claude CLI |
 | `shots.finalizeApproved` | needs a provider key or the real Claude CLI |
-| `lesson.promoteToApp` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `look.lock` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `look.registerIdentity` | needs a provider key or the real Claude CLI |
-| `look.setCrops` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `look.setVoiceRef` | runs ffmpeg or another external process; the headless host has none |
-| `node.retry` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `sheet.revise` | not part of the script-to-shots pipeline; covered by its own unit test |
