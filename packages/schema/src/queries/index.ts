@@ -24,6 +24,7 @@ export * from "./spend";
 export * from "./director-profiles";
 export * from "./style-candidates";
 export * from "./director-coverage";
+export * from "./director-pacing";
 export * from "./director-sound";
 export * from "./shot";
 export * from "./export";
