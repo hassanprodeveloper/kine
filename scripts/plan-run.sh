@@ -190,7 +190,7 @@ close() { # S<n>
   (cd "$wt" && pnpm install --frozen-lockfile --prefer-offline > "$dir/install.log" 2>&1) || die "pnpm install"
   say "$s: docs sync"
   claude_call "$s" docs-sync "$wt" "$dir/docs.json" --agent kine-builder --max-turns 80 "${TOOLS_BUILD[@]}" \
-    "Docs sync for slice $s per docs/kine-system-design-handoff/agents/docs-sync.md (write its report to $PD/DOC-SYNC.md). Slice notes: $PD/tasks/$s.md. Renumber any decision-log row still named `DL-<TaskID>` in docs/spec/README.md to the next free sequential DL-<n> in the order the rows appear, and replace every reference to the old id across docs/, packages/ and apps/ (grep). Leave `A-<TaskID>-<n>` assumption ids unchanged. One commit. Reply in at most 80 words."
+    "Docs sync for slice $s per docs/kine-system-design-handoff/agents/docs-sync.md (write its report to $PD/DOC-SYNC.md). Slice notes: $PD/tasks/$s.md. Renumber any decision-log row still named 'DL-<TaskID>' in docs/spec/README.md to the next free sequential DL-<n> in the order the rows appear, and replace every reference to the old id across docs/, packages/ and apps/ (grep). Leave 'A-<TaskID>-<n>' assumption ids unchanged. One commit. Reply in at most 80 words."
   say "$s: drift sweep"
   mkdir -p "$wt/$PD/verification"
   claude_call "$s" drift-sweep "$wt" "$dir/drift.json" --agent kine-builder --max-turns 80 "${TOOLS_BUILD[@]}" \
