@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as z from 'zod';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScriptExtractOutputSchema, type ScriptExtractOutput } from '@kine/schema';
 import { openAppDb, type AppDb } from '../../app/db';
 import { command as approve } from '../../commands/script/approve';
@@ -24,7 +24,7 @@ import { createStepRunner, type StepRunner } from '../runner';
 import { outputJsonSchema } from './define';
 import { buildStepRegistry, discoverSteps } from './registry';
 import { writeTreatment } from '../../treatment/store';
-import { persistExtraction, sceneFolderName, step } from './script-extract';
+import { treatmentSummary, persistExtraction, sceneFolderName, step } from './script-extract';
 import { starter as scenesWork } from '../../node-work/scenes';
 import { attachScriptApproved, type ScriptApprovedListener } from '../triggers/script-approved.module';
 
@@ -129,6 +129,11 @@ describe('script.extract step', () => {
     expect(ctx.user).toContain('A door is found.');
     expect(ctx.user).toContain('Three acts');
     expect(ctx.user.indexOf('THE SCRIPT')).toBeLessThanOrEqual(2000 + 20);
+    const st2 = (n: string) => ({ name: n, outline: 'o', reason: 'r' });
+    writeTreatment(project, { structures: [st2('S'), st2('b'), st2('c')], chosenIndex: 0, chosenReason: 'x', logline: 'L', subject: 's', goal: 'g', openingQuestion: 'q', arc: { setup: 'S'.repeat(400), turn: 'T'.repeat(400), ending: 'E'.repeat(400) }, endingAnswer: 'a', benchmark: null, shotList: [], beats: Array.from({ length: 20 }, () => ({ kind: 'other' as const, atSec: 1, text: 'b'.repeat(250) })) }, 'user', now);
+    const long = treatmentSummary(project.root)!;
+    expect(long.length).toBe(2000);
+    expect((await step.buildContext({ text: 'X' }, { projectRoot: project.root })).user.startsWith(long)).toBe(true);
   });
 
   it('JSON Schema from zod carries the step id title and the S2.4 style', () => {
@@ -266,6 +271,18 @@ describe('approve -> extraction (FakeBackend)', () => {
     expect(members.slice(0, 2)).toEqual(['implicit_sequence', 'implicit_sequence']);
     expect(new Set(members.slice(2)).size).toBe(1);
     expect(members[2]).not.toBe('implicit_sequence');
+  });
+
+  it('logs one warning through onSuccess for a rejected proposal', () => {
+    open();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      step.onSuccess!(undefined as never, { ...five(), sequences: [seq('A', [1, 2]), seq('B', [2, 3, 4, 5])] }, { project, now } as never);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]?.[0])).toContain('script.extract');
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('puts every scene in the implicit sequence for an old output without sequences', () => {

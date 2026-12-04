@@ -68,11 +68,7 @@ export function mergeExtractResults(parts: ScriptExtractOutput[]): ScriptExtract
     for (const q of part.sequences ?? []) {
       const nums = q.sceneNumbers.map(globalOf);
       q.sceneNumbers.forEach((n) => listed.add(n));
-      const last = sequences.at(-1);
-      // 08 §7: a sequence continuing across a chunk border (same title and act label) joins the previous one.
-      if (last !== undefined && sequences.length > 0 && last.title === q.title && last.actLabel === q.actLabel && nums.length > 0 && last.sceneNumbers.at(-1) === offset) {
-        last.sceneNumbers.push(...nums);
-      } else sequences.push({ ...q, sceneNumbers: nums });
+      sequences.push({ ...q, sceneNumbers: nums }); // a sequence never spans two chunks (V5-T04)
     }
     // A scene listed in no sequence joins the sequence of the scene before it (the first when none).
     if (part.sequences !== undefined) {

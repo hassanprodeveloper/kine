@@ -172,7 +172,9 @@ export const step = defineStep<ScriptExtractInput, ScriptExtractOutput>({
   maxTurns: 3,
   timeoutMs: TIMEOUT_EXTRACT_MS,
   // Q-1-111: scene rows + film.md v1 commit with the node's `ready`.
-  onSuccess: (_tx, output, env) => void persistExtraction(env.project, output, env.now),
+  onSuccess: (_tx, output, env) => {
+    for (const w of persistExtraction(env.project, output, env.now).warnings) console.warn(`[kine] script.extract: ${w}`);
+  },
 });
 
 /**
