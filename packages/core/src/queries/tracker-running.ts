@@ -25,6 +25,7 @@ interface Row {
 }
 
 const PROMPT_LABEL = 48;
+const FRAME_WORD = { keyframe_start: 'Start frame', keyframe_end: 'End frame' } as const;
 
 function number(folder: string | null, prefix: string, orderedIds: string[], id: string | null): number {
   const m = folder === null ? null : new RegExp(`^${prefix}(\\d+)`).exec(folder);
@@ -66,9 +67,12 @@ export function runningItems(sqlite: SqliteDb, modelName: (id: string) => string
     const base = { attemptId: r.attempt_id, state: r.state, startedAt: r.created_at, modelName: r.model_id === null ? '' : (modelName(r.model_id) ?? r.model_id) };
     if (r.kind === 'sheet') {
       items.push({ ...base, kind: 'sheet', label: `${r.subject_name ?? ''} · ${r.look_name ?? ''}`, target: { subjectId: r.subject_id ?? '', lookId: r.look_id ?? '', cardId: r.card_id } });
-    } else if (r.kind === 'shot_video') {
+    } else if (r.kind === 'shot_video' || r.kind in FRAME_WORD) {
+      // A start/end frame is listed under its shot (it is counted by tracker.activity, so the list must show it too).
       const shotIds = (sqlite.prepare('SELECT id FROM shot WHERE scene_id = ? ORDER BY order_key, id').all(r.scene_id) as { id: string }[]).map((s) => s.id);
-      const label = `S${number(r.scene_folder, 'S', sceneOrder, r.scene_id)} · Shot ${number(r.shot_folder, 'SH', shotIds, r.shot_id)}`;
+      const shot = `S${number(r.scene_folder, 'S', sceneOrder, r.scene_id)} · Shot ${number(r.shot_folder, 'SH', shotIds, r.shot_id)}`;
+      const frame = FRAME_WORD[r.kind as keyof typeof FRAME_WORD];
+      const label = frame === undefined ? shot : `${shot} · ${frame}`;
       items.push({ ...base, kind: 'shot_video', label, target: { cardId: r.card_id, nodeId: r.shots_node_id ?? '' } });
     } else if (r.kind === 'studio') {
       items.push({ ...base, kind: 'studio', label: promptOf(r.request_json).slice(0, PROMPT_LABEL), target: { cardId: r.card_id } });

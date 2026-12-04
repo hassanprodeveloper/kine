@@ -63,6 +63,18 @@ describe('tracker.running (DL-83)', () => {
     ]);
   });
 
+  it('lists a running start or end frame under its shot, so the list matches the count', () => {
+    const db = seedProject();
+    card(db, 'c-end', 'keyframe_end', { shot: 'sh' });
+    card(db, 'c-start', 'keyframe_start', { shot: 'sh' });
+    attempt(db, 'c-end', 'generating', 30, 'known');
+    attempt(db, 'c-start', 'submitting', 40, 'known');
+    expect(runningItems(db.sqlite, names).slice(2)).toEqual([
+      { attemptId: 'a-c-end-30', kind: 'shot_video', label: 'S5 · Shot 2 · End frame', modelName: 'Known Model', state: 'generating', startedAt: 30, target: { cardId: 'c-end', nodeId: 'shots-node' } },
+      { attemptId: 'a-c-start-40', kind: 'shot_video', label: 'S5 · Shot 2 · Start frame', modelName: 'Known Model', state: 'submitting', startedAt: 40, target: { cardId: 'c-start', nodeId: 'shots-node' } },
+    ]);
+  });
+
   it('studio label is the first 48 characters of the prompt', () => {
     const [item] = runningItems(seedStudio().sqlite, names);
     expect(item).toMatchObject({ kind: 'studio', label: 'x'.repeat(48), modelName: 'Known Model', state: 'submitting', target: { cardId: 'c-st' } });
