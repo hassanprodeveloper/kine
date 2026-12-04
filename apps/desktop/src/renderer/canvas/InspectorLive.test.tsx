@@ -1,9 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { TakeDetailResult } from '@kine/schema';
 import type { KineState } from '../store';
 import type { CatalogModelsResult } from '@kine/schema';
 import { defaultOptionLabel, InspectorCardView, inspectorBadge, qualityLabel, selectInspectorCard } from './InspectorLive';
+
+vi.mock('./ShotCutsLive', () => ({ ShotCutsLive: () => <i data-mock="cuts" /> }));
+vi.mock('./ShotLookPicker', () => ({ ShotLookPicker: () => <i data-mock="looks" /> }));
 
 const state = (entities: KineState['entities']): KineState => ({ entities, ui: { projectId: 'p' } }) as unknown as KineState;
 const entities = {
@@ -81,6 +84,11 @@ describe('InspectorLive', () => {
     const d = { ...selectInspectorCard(state(entities), 'c1')!, shotId: '' };
     const html = renderToStaticMarkup(<InspectorCardView data={d} detail={detail} busy={false} error={null} onApprove={() => undefined} onFinalize={() => undefined} />);
     expect(html).toContain('Generation');
+    expect(html).not.toContain('data-mock="cuts"');
+    expect(html).not.toContain('data-mock="looks"');
+    const real = renderToStaticMarkup(<InspectorCardView data={{ ...d, shotId: 'sh' }} detail={detail} busy={false} error={null} onApprove={() => undefined} onFinalize={() => undefined} />);
+    expect(real).toContain('data-mock="cuts"');
+    expect(real).toContain('data-mock="looks"');
   });
   it('shows a refusal in the alert section', () => {
     const d = selectInspectorCard(state(entities), 'c1')!;
