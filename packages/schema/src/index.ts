@@ -43,3 +43,4 @@ export * from "./review";
 export * from "./credits";
 export * from "./pack";
 export * from "./director-review";
+export * from "./treatment";

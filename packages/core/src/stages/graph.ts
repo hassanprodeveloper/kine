@@ -18,7 +18,10 @@ export const STAGE_EDGES: ReadonlyArray<readonly [StageRef, StageRef]> = [
 ];
 
 /** Stages whose results follow the director's plan; the scene plan (V6-T04). A video-type switch marks them `needs_review`. */
-export const DIRECTOR_PLAN_STAGES: StageRef[] = [{ subjectType: 'scene', stage: 'plan' }];
+export const DIRECTOR_PLAN_STAGES: StageRef[] = [
+  { subjectType: 'scene', stage: 'plan' },
+  { subjectType: 'project', stage: 'treatment' },
+];
 
 const same = (a: StageRef, b: StageRef): boolean => a.subjectType === b.subjectType && a.stage === b.stage;
 
