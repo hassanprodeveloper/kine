@@ -14,7 +14,7 @@ export const command = defineCommand({
     const project = ctx.projectId === undefined ? undefined : ctx.engine.get('projects').current(ctx.projectId);
     if (project === undefined) throw kineError('invalid_request', 'No film is open', { at: ctx.now });
     const emitCtx = { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id };
-    return project.tx((tx) => finalizeTake(tx, project, emitCtx, ctx.now, ctx.engine.get('catalog'), payload));
+    return project.tx((tx) => finalizeTake(tx, project, emitCtx, ctx.now, ctx.engine.get('catalog'), payload, ctx));
   },
 });
 

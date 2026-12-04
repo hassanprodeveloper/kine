@@ -5,6 +5,9 @@ import { kineError } from '../errors';
 import type { EmitContext } from '../events/log';
 import type { ProjectTx } from '../project/hooks';
 import type { OpenProject } from '../project/service';
+import { createSheetTake } from '../commands/sheet/generate';
+import { sourceTakeImage } from '../commands/sheet/write-prompt';
+import type { HandlerCtx } from '../commands/define';
 import { createTakes } from './generate-takes';
 import { takeRelPath } from './take';
 
@@ -32,6 +35,7 @@ export function finalizeTake(
   now: number,
   catalog: { get(id: string): ModelManifest | undefined },
   input: { takeId: string; resolution?: string },
+  sheetCtx?: Pick<HandlerCtx, 'engine' | 'now' | 'commandId' | 'client'>,
 ): { takeId: string; draftTakeId: string; cardId: string; outcome: 'submitted' | 'already_finalizing' } {
   const bad = (m: string) => kineError('invalid_request', m, { at: now });
   const d = tx.sqlite
@@ -49,6 +53,18 @@ export function finalizeTake(
     .get(d.id) as { id: string } | undefined;
   if (existing !== undefined) return { takeId: existing.id, draftTakeId: d.id, cardId: d.card_id, outcome: 'already_finalizing' };
   if (d.status !== 'ready') throw bad(`take ${d.id} is ${d.status}; only a ready draft can be finalized`);
+  const sheet = tx.sqlite.prepare("SELECT look_id FROM card WHERE id = ? AND kind = 'sheet'").get(d.card_id) as { look_id: string } | undefined;
+  if (sheet !== undefined) {
+    // V4-T10 (DL-115): a sheet draft finalizes into a full-size sheet; the draft image is the primary reference, `resolution` is ignored.
+    if (sheetCtx === undefined) throw bad('a sheet draft is finalized through take.finalize');
+    const manifest = d.model_id === null ? undefined : catalog.get(d.model_id);
+    if (manifest === undefined) throw kineError('model_unavailable', `unknown model ${d.model_id ?? ''}`, { at: now });
+    if (manifest.modality !== 'image' || manifest.capabilities.refs.images < 1) throw bad(`${manifest.displayName} cannot use a reference image`);
+    const primary = sourceTakeImage(tx.sqlite, sheet.look_id, d.id, now);
+    const prompt = (JSON.parse(d.request_json) as { prompt?: string }).prompt ?? '';
+    const made = createSheetTake(sheetCtx, project as OpenProject, tx, { lookId: sheet.look_id, prompt, modelId: manifest.id, kind: 'final', parentTakeId: d.id, references: [primary] });
+    return { takeId: made.takeIds[0]!, draftTakeId: d.id, cardId: made.cardId, outcome: 'submitted' };
+  }
   if (d.shot_id === null || d.shot_status !== 'approved' || d.selected !== d.id) throw bad(`take ${d.id} is not the approved take of its shot`);
   const manifest = d.model_id === null ? undefined : catalog.get(d.model_id);
   if (manifest === undefined) throw kineError('model_unavailable', `unknown model ${d.model_id ?? ''}`, { at: now });

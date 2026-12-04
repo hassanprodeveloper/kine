@@ -3,6 +3,7 @@
 // shots (Q-1-40) and Seedream's sync path finishes it (Q-2-47, 2.05). `n` is 1 per call (DL-16).
 import { SheetGeneratePayloadSchema, SheetGenerateResultSchema } from '@kine/schema';
 import { lockedSheetMessage } from '../../domain/lock';
+import { wantsDraftFor } from '../../domain/draft';
 import { lookUse } from '../../domain/subjects';
 import { createTakes } from '../../domain/generate-takes';
 import { defaultSheetPrompt, loadLook, parseJson, resolveSheetModel } from '../../domain/sheet-prompt';
@@ -19,6 +20,8 @@ import { openUnlockedProject } from '../script/paste';
 
 /** Q-2-17: 16:9, 3,686,400 px, inside Seedream 5.5's 921,600-8,294,400 range (06 §1), so the three-view thirds hold. */
 const SHEET_SIZE = '2560x1440';
+/** V4-T10 (DL-115): the draft size, 16:9 at 921,600 px, the minimum of Seedream 5.5's 921,600-8,294,400 range (06 §1). */
+export const SHEET_DRAFT_SIZE = '1280x720';
 
 /** Highest `sheet_vNN` already promised by this card's takes (a take's file exists only after its download). */
 function highestTakeVersion(sqlite: SqliteDb, cardId: string): number {
@@ -53,6 +56,8 @@ export interface SheetTakeInput {
   references?: (SheetReference | LookAssetReference)[] | undefined;
   /** DL-98 (3) extend: the take goes on the look's companion card (created when missing) and `sheet_extend_vNN` files. */
   companion?: boolean | undefined;
+  /** V4-T10: `draft` asks for a cheap draft (falls back to `standard` when the model has no `size` param); `final` is a finalized draft. */
+  kind?: 'draft' | 'final' | 'standard' | undefined;
   /** V2-T07: skip intent dedupe. */
   force?: boolean | undefined;
 }
@@ -94,7 +99,8 @@ export function createSheetTake(
 
   const settings: Record<string, unknown> = {};
   for (const p of manifest.params) if (p.default !== undefined) settings[p.key] = p.default;
-  settings['size'] = SHEET_SIZE;
+  const kind = payload.kind === 'draft' && !manifest.params.some((p) => p.key === 'size') ? 'standard' : (payload.kind ?? 'standard');
+  settings['size'] = kind === 'draft' ? SHEET_DRAFT_SIZE : SHEET_SIZE;
   // V14-T18: the look's imported reference images ride after any revise references, within the model's limit (V13-T01 rule).
   const lookRefs = (JSON.parse((tx.sqlite.prepare('SELECT references_json AS j FROM look WHERE id = ?').get(lookId) as { j: string | null }).j ?? '[]') as string[]).map((assetId) => ({ assetId }));
   const references = [...(payload.references ?? []), ...lookRefs];
@@ -109,12 +115,12 @@ export function createSheetTake(
   const { takeIds, deduped } = createTakes(tx, project, emitCtx, {
     card,
     n: 1,
-    kind: 'standard',
+    kind,
     modelId: manifest.id,
     provider: manifest.provider,
     now: ctx.now,
     force: payload.force,
-    ...(payload.parentTakeId === undefined ? { intent: { subject: card.id, prompt, inputs: { settings, references, companion } } } : {}),
+    ...(payload.parentTakeId === undefined ? { intent: { subject: card.id, prompt, inputs: { settings, references, companion, kind } } } : {}),
     ...(payload.parentTakeId !== undefined ? { parentTakeId: payload.parentTakeId } : {}),
     requestFor: () => ({
       prompt,
@@ -136,7 +142,9 @@ export const command = defineCommand({
   stream: 'project',
   handle(ctx, payload) {
     const project = openUnlockedProject(ctx);
-    return project.tx((tx) => createSheetTake(ctx, project, tx, payload));
+    const { draft, ...rest } = payload;
+    const kind = wantsDraftFor(project.db.sqlite, draft) ? 'draft' : 'standard';
+    return project.tx((tx) => createSheetTake(ctx, project, tx, { ...rest, kind }));
   },
 });
 

@@ -11,6 +11,8 @@ export const SheetGenerateExistingSchema = z.strictObject({
   /** The look description typed in the Generate sheet dialog (DL-85); used for the default prompt when `prompt` is omitted. */
   description: z.string().trim().optional(),
   modelId: z.string().min(1).optional(),
+  /** V4-T10 (DL-115): make a cheap draft first; unset follows the project default. */
+  draft: z.boolean().optional(),
   /** V2-T07: spend again even when a live take of the same intent exists. */
   force: z.boolean().optional(),
 });

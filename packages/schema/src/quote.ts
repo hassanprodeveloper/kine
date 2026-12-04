@@ -24,7 +24,7 @@ export function quoteLabel(q: Pick<Quote, "amount" | "unit" | "confidence">): st
 
 export const CardQuotePayloadSchema = z.strictObject({ cardId: UlidSchema, variants: z.number().int().min(1).optional(), draft: z.boolean().optional() });
 export const ShotsQuotePayloadSchema = z.strictObject({ shotsNodeId: UlidSchema });
-export const SheetQuotePayloadSchema = z.strictObject({ lookId: UlidSchema, modelId: z.string().min(1).optional() });
+export const SheetQuotePayloadSchema = z.strictObject({ lookId: UlidSchema, modelId: z.string().min(1).optional(), draft: z.boolean().optional() });
 
 declare module "./queries/map" {
   interface QueryMap {
