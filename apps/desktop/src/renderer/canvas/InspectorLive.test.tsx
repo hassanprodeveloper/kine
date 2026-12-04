@@ -77,6 +77,11 @@ describe('InspectorLive', () => {
     expect(html).toContain('Generation');
     expect(html).not.toContain('Total');
   });
+  it('mounts the shot sections only for a real shot id (A-O22)', () => {
+    const d = { ...selectInspectorCard(state(entities), 'c1')!, shotId: '' };
+    const html = renderToStaticMarkup(<InspectorCardView data={d} detail={detail} busy={false} error={null} onApprove={() => undefined} onFinalize={() => undefined} />);
+    expect(html).toContain('Generation');
+  });
   it('shows a refusal in the alert section', () => {
     const d = selectInspectorCard(state(entities), 'c1')!;
     const html = renderToStaticMarkup(<InspectorCardView data={d} detail={detail} busy={false} error="not a usable model" onApprove={() => undefined} onFinalize={() => undefined} />);

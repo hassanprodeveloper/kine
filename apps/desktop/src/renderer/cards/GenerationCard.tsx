@@ -15,7 +15,7 @@ import { useDismiss } from '../ui/useDismiss';
 import { VideoCard, type VideoCardProps } from '../canvas/design/VideoCard';
 import { chainWaitText, modelHealthText, clockLabel, pausedText, qualityOf, videoStateOf, waitingText } from './badge';
 import { ShotModelRow, resolveDefaultModel, useDefaultVideoModels, usableVideoModels } from './ShotModel';
-import { PreflightCheckOutputSchema, type CatalogModelsResult, type PreflightCheckOutput } from '@kine/schema';
+import { PreflightCheckOutputSchema, type CatalogModelsResult, type PreflightCheckOutput, type PreflightIssueDto } from '@kine/schema';
 import { playerPool, type PlayerPool } from './player-pool';
 import styles from './GenerationCard.module.css';
 
@@ -287,6 +287,92 @@ const slotOf = (s: KineState, cardId: string): FrameSlot => {
   const v = selectCardView(s, cardId);
   return { cardId, takeId: v.takeId, state: v.state, approved: v.approved };
 };
+
+/** V17-T16 (C-06): the debounce after the last saved change of the shot before the rule pre-flight runs again (class B, one constant). */
+export const PREFLIGHT_DEBOUNCE_MS = 300;
+
+/** The first `block` issue's message, or null when nothing blocks. */
+export const blockingMessage = (issues: readonly PreflightIssueDto[]): string | null => issues.find((i) => i.severity === 'block')?.message ?? null;
+
+/**
+ * Runs `run` once now and once, `PREFLIGHT_DEBOUNCE_MS` after the last `change()`. A failed or stale query shows nothing and never blocks.
+ * `stop()` cancels the timer and drops any answer still in flight.
+ */
+export function createPreflightRunner(run: () => Promise<readonly PreflightIssueDto[]>, show: (issues: readonly PreflightIssueDto[]) => void) {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let seq = 0;
+  const go = (): void => {
+    const mine = ++seq;
+    run().then((r) => void (mine === seq && show(r)), () => void (mine === seq && show([])));
+  };
+  return {
+    start: go,
+    change(): void {
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        go();
+      }, PREFLIGHT_DEBOUNCE_MS);
+    },
+    stop(): void {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+      seq++;
+    },
+  };
+}
+
+/** `shot.preflight` for one shot: on mount and after each saved change of the shot (the `shot.upserted` patch). */
+function useShotPreflight(shotKey: string, projectId: string, enabled: boolean): readonly PreflightIssueDto[] {
+  const key = useKine((s) => JSON.stringify(s.entities['shots']?.[shotKey] ?? null));
+  const [issues, setIssues] = useState<readonly PreflightIssueDto[]>([]);
+  const first = useRef(true);
+  const runner = useRef<ReturnType<typeof createPreflightRunner> | null>(null);
+  useEffect(() => {
+    if (!enabled || shotKey === '') return;
+    const r = createPreflightRunner(
+      async () => ((await getKine().command('shot.preflight', { shotId: shotKey }, `project:${projectId}`)) as { issues: PreflightIssueDto[] }).issues,
+      setIssues,
+    );
+    runner.current = r;
+    first.current = true;
+    r.start();
+    return () => {
+      r.stop();
+      runner.current = null;
+    };
+  }, [shotKey, projectId, enabled]);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    runner.current?.change();
+  }, [key]);
+  return issues;
+}
+
+/** The pre-flight findings under the form: block = the form's error line, warn = the card's warning line. */
+export function PreflightLines({ issues }: { issues: readonly PreflightIssueDto[] }) {
+  if (issues.length === 0) return null;
+  return (
+    <div className="nodrag" data-testid="preflight-issues">
+      {issues.map((i, n) =>
+        i.severity === 'block' ? (
+          <div key={n} className="k-field k-field--error" data-testid="preflight-block">
+            <span className="k-field__help" role="alert">
+              {i.message}
+            </span>
+          </div>
+        ) : (
+          <div key={n} className="caption k-vcard__warn" data-testid="preflight-warn">
+            {i.message}
+          </div>
+        ),
+      )}
+    </div>
+  );
+}
 
 export interface CheckViewProps {
   busy: boolean;
@@ -584,6 +670,8 @@ export interface VideoCardCtx {
   error: string | null;
   /** The Generate error was `model_unavailable` (DL-93): the warning row replaces the plain error line. */
   modelUnavailable: boolean;
+  /** V17-T16: the rule pre-flight findings of the shot (empty until known). */
+  preflight?: readonly PreflightIssueDto[];
   act(): void;
   generate(): void;
   resolve(action: 'resubmit' | 'abandon'): void;
@@ -634,8 +722,10 @@ export function videoCardProps(v: CardView, o: VideoCardCtx): VideoCardProps | n
   if (o.playing) p.proxySrc = mediaUrl(v.projectId, v.assetId, 'proxy');
   if (o.canvasSelected) p.selected = true;
   if (o.lod) p.lod = true;
+  const blocked = blockingMessage(o.preflight ?? []);
   if (state === 'empty') {
-    p.showGenerate = true;
+    // A block issue swaps the design's Generate for a disabled one in the footer (its tooltip is the message).
+    p.showGenerate = blocked === null;
     p.onGenerate = o.generate;
   }
   if (state === 'failed') {
@@ -675,6 +765,14 @@ export function videoCardProps(v: CardView, o: VideoCardCtx): VideoCardProps | n
       ) : null}
       {v.kind === 'shot_video' && !o.lod && v.shotKey !== '' && v.modelHealth !== 'ok' ? <ModelHealthRow v={v} disabled={o.busy} /> : null}
       {v.kind === 'shot_video' && !o.lod && v.shotKey !== '' && MODEL_CHIP_STATES.has(state) ? <ShotCheck shotKey={v.shotKey} projectId={v.projectId} /> : null}
+      {v.kind === 'shot_video' && !o.lod && v.shotKey !== '' && MODEL_CHIP_STATES.has(state) ? <PreflightLines issues={o.preflight ?? []} /> : null}
+      {state === 'empty' && blocked !== null ? (
+        <div className={styles['actions']}>
+          <Button className="k-btn--sm" disabled title={blocked} data-testid="generate-blocked">
+            Generate
+          </Button>
+        </div>
+      ) : null}
       {o.error !== null && !(o.modelUnavailable && MODEL_CHIP_STATES.has(state)) ? (
         <div className={`caption ${styles['error']}`} role="alert">
           {o.error}
@@ -889,7 +987,9 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
 
   const posterKey = `${v.assetId}:${v.posterId}`;
   // The design's video card (S2-T15, canvas-node-spec.html "Video card: every state") for every shot card in a drawn state.
+  const preflight = useShotPreflight(v.shotKey, v.projectId, v.kind === 'shot_video' && !lod);
   const p = videoCardProps(v, {
+    preflight,
     shotId,
     prompt,
     durationSec,

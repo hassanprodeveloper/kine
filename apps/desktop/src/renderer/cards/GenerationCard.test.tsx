@@ -34,7 +34,7 @@ import {
   type VideoCardCtx,
 } from './GenerationCard';
 import { warningActions } from './ShotModel';
-import { CheckView, ModelHealthRow, applyReplacement } from './GenerationCard';
+import { CheckView, ModelHealthRow, applyReplacement, blockingMessage, createPreflightRunner, PREFLIGHT_DEBOUNCE_MS } from './GenerationCard';
 
 const sent = vi.hoisted(() => ({ commands: [] as Array<{ type: string; payload: unknown }>, reply: null as unknown }));
 vi.mock('../kine', () => ({
@@ -639,5 +639,43 @@ describe('model health flag (V14-T11)', () => {
     const html = renderToStaticMarkup(<ModelHealthRow v={view({ shotKey: 'h1', modelHealth: 'removed' })} disabled={false} />);
     expect(html).toContain('Model removed');
     expect(html).not.toContain('Use ');
+  });
+});
+
+describe('shot pre-flight (V17-T16, C-06)', () => {
+  const issue = (severity: 'block' | 'warn', message: string) => ({ ruleId: 'r', severity, message });
+  it('a block shows its message, disables Generate with it as tooltip; a warn leaves Generate enabled', () => {
+    const ctx = { canvasSelected: false, lod: false, playing: false, brokenPoster: null, confirming: false, busy: false, error: null, modelUnavailable: false, act() {}, generate() {}, resolve() {}, openConfirm() {}, cancelConfirm() {}, onPosterBroken() {} };
+    const v = view({ state: '', shotKey: 'sh' });
+    const blocked = videoCardProps(v, { ...ctx, preflight: [issue('block', 'Too long')] })!;
+    expect(blocked.showGenerate).toBe(false);
+    const html = renderToStaticMarkup(<>{blocked.footer}</>);
+    expect(html).toContain('Too long');
+    expect(html).toContain('title="Too long"');
+    expect(html).toMatch(/data-testid="generate-blocked"[^>]*disabled|disabled=""[^>]*data-testid="generate-blocked"/);
+    const warned = videoCardProps(v, { ...ctx, preflight: [issue('warn', 'Soft limit')] })!;
+    expect(warned.showGenerate).toBe(true);
+    expect(renderToStaticMarkup(<>{warned.footer}</>)).toContain('Soft limit');
+    expect(blockingMessage([issue('warn', 'x'), issue('block', 'first'), issue('block', 'second')])).toBe('first');
+  });
+  it('runs once on start and once per debounced change; a failure shows nothing', async () => {
+    vi.useFakeTimers();
+    const run = vi.fn().mockResolvedValue([]);
+    const show = vi.fn();
+    const r = createPreflightRunner(run, show);
+    r.start();
+    expect(run).toHaveBeenCalledTimes(1);
+    r.change();
+    vi.advanceTimersByTime(PREFLIGHT_DEBOUNCE_MS - 1);
+    r.change();
+    vi.advanceTimersByTime(PREFLIGHT_DEBOUNCE_MS - 1);
+    expect(run).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    expect(run).toHaveBeenCalledTimes(2);
+    run.mockRejectedValueOnce(new Error('x'));
+    r.start();
+    await vi.runAllTimersAsync();
+    expect(show).toHaveBeenLastCalledWith([]);
+    vi.useRealTimers();
   });
 });

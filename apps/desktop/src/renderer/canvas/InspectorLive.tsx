@@ -12,6 +12,7 @@ import { resolveDefaultModel, useDefaultVideoModels, usableVideoModels, type Vid
 import type { BadgeSpec } from './design/Badge';
 import { GenerationForm } from './GenerationForm';
 import { ShotCutsLive } from './ShotCutsLive';
+import { ShotLookPicker } from './ShotLookPicker';
 import { ShotPromptLive } from './ShotPromptLive';
 import { Inspector, InspectorProp, InspectorPrompt, InspectorSection, InspectorTakes, type TakeThumb } from './design/Inspector';
 
@@ -200,7 +201,8 @@ export function InspectorCardView({ data, catalog = null, defaults, onModel, onS
         <InspectorProp label="Duration">{duration === null ? '' : `${duration} s`}</InspectorProp>
         <InspectorProp label="Seed">{seed === undefined ? '' : <span className="k-code">{String(seed)}</span>}</InspectorProp>
       </InspectorSection>
-      <ShotCutsLive shotId={data.shotId} />
+      {data.shotId === '' ? null : <ShotLookPicker shotId={data.shotId} />}
+      {data.shotId === '' ? null : <ShotCutsLive shotId={data.shotId} />}
       {error !== null && (
         <div role="alert" className="k-section">
           {error}
