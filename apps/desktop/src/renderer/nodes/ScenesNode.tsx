@@ -20,6 +20,9 @@ import { RowPort } from '../canvas/live/ports';
 import { clock, generateVideosFlow, sceneNumber, storedShotsNodeId, useSceneDetail } from '../scenes/ScenePanelLive';
 import { flatten, groupScenes, type SequenceInfo } from '../sequences/group';
 import { ActHeading, HEADING_HEIGHT, SequenceHeading } from '../sequences/SequenceHeading';
+import { IconButton } from '../ui';
+import { useDismiss } from '../ui/useDismiss';
+import { Icon } from '../shell/icons';
 import { SequenceMenu, sequenceCommand, type SequenceAction } from '../sequences/SequenceMenu';
 import { APPROVED_BADGE, stateBadge, stateFrame } from './script/stateBadge';
 
@@ -83,6 +86,87 @@ export function rowMeta(d: SceneDetailResult | null, scene: Pick<SceneRowData, '
   return parts.join(' · ');
 }
 
+export type RowMove = 'up' | 'down';
+
+/** `scene.reorder {id, after}` for a move: up = behind the id two rows up (`null` from the second row), down = behind the next row; undefined at the ends. */
+export function reorderAfter(scenes: readonly Pick<SceneRowData, 'id'>[], id: string, dir: RowMove): string | null | undefined {
+  const at = scenes.findIndex((s) => s.id === id);
+  if (at < 0) return undefined;
+  if (dir === 'up') return at === 0 ? undefined : (scenes[at - 2]?.id ?? null);
+  return scenes[at + 1]?.id;
+}
+
+/** The engine refuses `scene.delete` for an approved scene or one with a Shots node (`C/commands/scene/delete.ts`). */
+export const canDeleteScene = (s: Pick<SceneRowData, 'approved_at' | 'shots_node_id'>): boolean => s.approved_at === null && s.shots_node_id === null;
+
+export interface RowMenuProps {
+  scene: SceneRowData;
+  first: boolean;
+  last: boolean;
+  onMove(id: string, dir: RowMove): void;
+  onDelete(id: string): void;
+  /** Start open / confirming (markup tests). */
+  initialOpen?: boolean;
+  initialConfirm?: boolean;
+}
+
+/** Row menu (A-V17-T17-2, the Sidebar `k-menu` pattern): Move up, Move down and Delete scene, which asks first. Items the engine would refuse are left out. */
+export function RowMenu({ scene, first, last, onMove, onDelete, initialOpen = false, initialConfirm = false }: RowMenuProps) {
+  const [open, setOpen] = useState(initialOpen);
+  const [confirm, setConfirm] = useState(initialConfirm);
+  const root = useRef<HTMLDivElement>(null);
+  useDismiss(root, open, () => {
+    setOpen(false);
+    setConfirm(false);
+  });
+  const close = (): void => {
+    setOpen(false);
+    setConfirm(false);
+  };
+  const item = (label: string, run: () => void) => (
+    <button key={label} type="button" role="menuitem" className="k-menu__item" onClick={run}>
+      <span>{label}</span>
+    </button>
+  );
+  const deletable = canDeleteScene(scene);
+  if (first && last && !deletable) return null;
+  return (
+    <div ref={root} className="nodrag" style={{ position: 'relative', display: 'inline-block' }} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <IconButton label="Scene actions" aria-haspopup="menu" aria-expanded={open} icon={<Icon name="sliders" size={16} />} onClick={() => (open ? close() : setOpen(true))} />
+      {open ? (
+        <div className="k-menu" role="menu" aria-label="Scene actions" style={{ position: 'absolute', top: '100%', right: 0, zIndex: 10 }}>
+          {confirm ? (
+            <div role="alertdialog" aria-label="Delete scene" className="body" style={{ padding: '6px 12px' }}>
+              <div>Delete this scene?</div>
+              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={() => setConfirm(false)}>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="k-btn k-btn--primary k-btn--sm"
+                  onClick={() => {
+                    close();
+                    onDelete(scene.id);
+                  }}
+                >
+                  Delete scene
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {first ? null : item('Move up', () => (close(), onMove(scene.id, 'up')))}
+              {last ? null : item('Move down', () => (close(), onMove(scene.id, 'down')))}
+              {deletable ? item('Delete scene', () => setConfirm(true)) : null}
+            </>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** R1: selects the scene, which opens the scene panel in the right slot (`rightPanelFor`). */
 export const openScene = (id: string): void => select({ kind: 'scene', id });
 
@@ -101,9 +185,11 @@ interface RowsProps {
   sequences?: readonly SequenceInfo[];
   sceneSequence?: Readonly<Record<string, string>>;
   onSequenceAction?(a: SequenceAction): void;
+  onMove?(id: string, dir: RowMove): void;
+  onDelete?(id: string): void;
 }
 
-function LiveRow({ nodeId, scene, index, onRow, onGenerateVideos, sequences, sceneSequence, onSequenceAction }: { nodeId: string; scene: SceneRowData; index: number } & Omit<RowsProps, 'scenes'>) {
+function LiveRow({ nodeId, scene, index, count, onRow, onGenerateVideos, sequences, sceneSequence, onSequenceAction, onMove, onDelete }: { nodeId: string; scene: SceneRowData; index: number; count: number } & Omit<RowsProps, 'scenes'>) {
   const selected = useKine((s) => s.ui.selection?.kind === 'scene' && s.ui.selection.id === scene.id);
   const detail = useSceneDetail(scene.id);
   const shotsNodeId = detail === null ? scene.shots_node_id : detail.shotsNodeId;
@@ -116,13 +202,18 @@ function LiveRow({ nodeId, scene, index, onRow, onGenerateVideos, sequences, sce
     port: shotsNodeId !== null,
     selected,
     ...(shotsNodeId !== null ? { handle: <RowPort nodeId={nodeId} sceneId={scene.id} /> } : {}),
-    ...(onSequenceAction !== undefined && sequences !== undefined
+    ...((onSequenceAction !== undefined && sequences !== undefined) || (onMove !== undefined && onDelete !== undefined)
       ? {
           action: (
-            <SequenceMenu
-              target={{ kind: 'scene', sceneId: scene.id, sequenceId: sceneSequence?.[scene.id] ?? '', sequences: sequences.map((q) => ({ id: q.id, title: q.title, actLabel: q.actLabel, summary: q.summary })) }}
-              onAction={onSequenceAction}
-            />
+            <>
+              {onSequenceAction !== undefined && sequences !== undefined ? (
+                <SequenceMenu
+                  target={{ kind: 'scene', sceneId: scene.id, sequenceId: sceneSequence?.[scene.id] ?? '', sequences: sequences.map((q) => ({ id: q.id, title: q.title, actLabel: q.actLabel, summary: q.summary })) }}
+                  onAction={onSequenceAction}
+                />
+              ) : null}
+              {onMove !== undefined && onDelete !== undefined ? <RowMenu scene={scene} first={index === 0} last={index === count - 1} onMove={onMove} onDelete={onDelete} /> : null}
+            </>
           ),
         }
       : {}),
@@ -131,7 +222,7 @@ function LiveRow({ nodeId, scene, index, onRow, onGenerateVideos, sequences, sce
 }
 
 /** The scene rows (with sequence heading rows from two sequences on) in a fixed-height scroller; only the window around the viewport is rendered. */
-function VirtualRows({ nodeId, scenes, onRow, onGenerateVideos, sequences = [], sceneSequence = {}, onSequenceAction }: RowsProps) {
+function VirtualRows({ nodeId, scenes, onRow, onGenerateVideos, sequences = [], sceneSequence = {}, onSequenceAction, onMove, onDelete }: RowsProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const items = useMemo(() => flatten(groupScenes(scenes.map((s) => ({ ...s, sequence_id: sceneSequence[s.id] ?? null })), sequences)), [scenes, sequences, sceneSequence]);
   const virtual = useVirtualizer({
@@ -161,7 +252,7 @@ function VirtualRows({ nodeId, scenes, onRow, onGenerateVideos, sequences = [], 
               {it.kind === 'act' ? <ActHeading label={it.label} /> : null}
               {it.kind === 'sequence' ? <SequenceHeading sequence={it.sequence} count={it.count} first={it.first} onAction={onAction} /> : null}
               {it.kind === 'scene' ? (
-                <LiveRow nodeId={nodeId} scene={it.scene} index={it.index} onRow={onRow} sequences={sequences} sceneSequence={sceneSequence} {...(onSequenceAction !== undefined ? { onSequenceAction } : {})} {...(onGenerateVideos !== undefined ? { onGenerateVideos } : {})} />
+                <LiveRow nodeId={nodeId} scene={it.scene} index={it.index} count={scenes.length} {...(onMove !== undefined ? { onMove } : {})} {...(onDelete !== undefined ? { onDelete } : {})} onRow={onRow} sequences={sequences} sceneSequence={sceneSequence} {...(onSequenceAction !== undefined ? { onSequenceAction } : {})} {...(onGenerateVideos !== undefined ? { onGenerateVideos } : {})} />
               ) : null}
             </div>
           );
@@ -200,6 +291,9 @@ export interface ScenesNodeViewProps {
   sequences?: readonly SequenceInfo[];
   sceneSequence?: Readonly<Record<string, string>>;
   onSequenceAction?(a: SequenceAction): void;
+  /** A-V17-T17-2: the row menu's Move up / Move down and Delete scene (after the confirm). */
+  onMove?(id: string, dir: RowMove): void;
+  onDelete?(id: string): void;
 }
 
 /** Presentation only; the container below owns the commands and the store. */
@@ -223,7 +317,7 @@ export function ScenesNodeView(p: ScenesNodeViewProps) {
           badge={badge}
           rows={[]}
           summary={`${n} ${n === 1 ? 'scene' : 'scenes'} · ${p.approvedCount} of ${n} approved`}
-          renderRows={() => <VirtualRows nodeId={p.nodeId} scenes={p.scenes} onRow={p.onRow} {...(p.sequences !== undefined ? { sequences: p.sequences } : {})} {...(p.sceneSequence !== undefined ? { sceneSequence: p.sceneSequence } : {})} {...(p.onSequenceAction !== undefined ? { onSequenceAction: p.onSequenceAction } : {})} {...(p.onGenerateVideos !== undefined ? { onGenerateVideos: p.onGenerateVideos } : {})} />}
+          renderRows={() => <VirtualRows nodeId={p.nodeId} scenes={p.scenes} onRow={p.onRow} {...(p.sequences !== undefined ? { sequences: p.sequences } : {})} {...(p.sceneSequence !== undefined ? { sceneSequence: p.sceneSequence } : {})} {...(p.onSequenceAction !== undefined ? { onSequenceAction: p.onSequenceAction } : {})} {...(p.onMove !== undefined ? { onMove: p.onMove } : {})} {...(p.onDelete !== undefined ? { onDelete: p.onDelete } : {})} {...(p.onGenerateVideos !== undefined ? { onGenerateVideos: p.onGenerateVideos } : {})} />}
           onAddScene={p.onAdd}
         />
         {p.error !== null ? (
@@ -366,6 +460,11 @@ export default function ScenesNode({ data, selected }: NodeProps<ScenesFlowNode>
       }
       onAdd={() => void run(async () => void (await command('scene.create', {}, stream)))}
       onRetry={() => void run(async () => void (await command('node.retry', { id }, stream)))}
+      onMove={(sceneId, dir) => {
+        const after = reorderAfter(scenes, sceneId, dir);
+        if (after !== undefined) void run(async () => void (await command('scene.reorder', { id: sceneId, after }, stream)));
+      }}
+      onDelete={(sceneId) => void run(async () => void (await command('scene.delete', { id: sceneId }, stream)))}
       sequences={sequences}
       sceneSequence={sceneSequence}
       onSequenceAction={(a) => {

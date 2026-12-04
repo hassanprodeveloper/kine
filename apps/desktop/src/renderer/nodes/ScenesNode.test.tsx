@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { ReactFlowProvider } from '@xyflow/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { SceneDetailResult } from '@kine/schema';
-import { countApproved, openScene, rowMeta, rowStatus, ScenesNodeView, sortedScenes, type SceneRowData, type ScenesNodeViewProps } from './ScenesNode';
+import { canDeleteScene, countApproved, openScene, reorderAfter, RowMenu, rowMeta, rowStatus, ScenesNodeView, sortedScenes, type SceneRowData, type ScenesNodeViewProps } from './ScenesNode';
 import { SceneRow } from '../canvas/design/ScenesNodeView';
 import { nodeTypeForFile } from '../canvas/nodeTypes';
 import { kineStore } from '../store';
@@ -229,5 +229,40 @@ describe('R1: a row press opens the scene panel', () => {
     openScene('s0005');
     expect(kineStore.getState().ui.selection).toEqual({ kind: 'scene', id: 's0005' });
     expect(kineStore.getState().ui.rightPanel).toBe('scene');
+  });
+});
+
+describe('row menu (V17-T17, A-V17-T17-2)', () => {
+  const rows = [scene(1), scene(2), scene(3), scene(4)];
+  it('Move up / Move down name the scene.reorder neighbour; the first row up and the last row down do nothing', () => {
+    expect(reorderAfter(rows, 's0004', 'up')).toBe('s0002');
+    expect(reorderAfter(rows, 's0002', 'up')).toBeNull();
+    expect(reorderAfter(rows, 's0001', 'up')).toBeUndefined();
+    expect(reorderAfter(rows, 's0002', 'down')).toBe('s0003');
+    expect(reorderAfter(rows, 's0004', 'down')).toBeUndefined();
+  });
+
+  it('Delete is offered only for a scene the engine would delete', () => {
+    expect(canDeleteScene(scene(1))).toBe(true);
+    expect(canDeleteScene(scene(1, { approved_at: 5 }))).toBe(false);
+    expect(canDeleteScene(scene(1, { shots_node_id: 'n' }))).toBe(false);
+  });
+
+  const menu = (s: SceneRowData, first = false, last = false, confirm = false) =>
+    renderToStaticMarkup(<RowMenu scene={s} first={first} last={last} onMove={() => undefined} onDelete={() => undefined} initialOpen initialConfirm={confirm} />);
+
+  it('shows Move up, Move down and Delete scene; an approved scene has no Delete; the ends lose one move', () => {
+    const out = menu(scene(2));
+    for (const t of ['Move up', 'Move down', 'Delete scene']) expect(out).toContain(t);
+    expect(menu(scene(2, { approved_at: 5 }))).not.toContain('Delete scene');
+    expect(menu(scene(1), true)).not.toContain('Move up');
+    expect(menu(scene(4), false, true)).not.toContain('Move down');
+  });
+
+  it('Delete scene asks first: the confirm shows Cancel and Delete scene, not the items', () => {
+    const out = menu(scene(2), false, false, true);
+    expect(out).toContain('alertdialog');
+    expect(out).toContain('Delete this scene?');
+    expect(out).not.toContain('Move up');
   });
 });

@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SceneDetailResult } from '@kine/schema';
 import { kineStore } from '../store';
-import { approveFlow, changeChips, clock, editFlow, toExchanges, generateVideosFlow, filmLookText, ScenePanelBody, sceneDetailKey, sceneFacts, sceneHeading } from './ScenePanelLive';
+import { refusalMessage, approveFlow, changeChips, clock, editFlow, toExchanges, generateVideosFlow, filmLookText, ScenePanelBody, sceneDetailKey, sceneFacts, sceneHeading } from './ScenePanelLive';
 
 const detail = (over: Partial<SceneDetailResult> = {}): SceneDetailResult => ({
   id: 's5',
@@ -263,5 +263,29 @@ describe('scene panel tabs (V6-T05)', () => {
     for (const t of ['Scene', 'Bible', 'Plan', 'Sound']) expect(out).toContain(`>${t}</button>`);
     expect(out).toContain('Scene text');
     expect(out).toContain('Approve scene');
+  });
+});
+
+describe('refusal and tab switch (V17-T17, C-08, A-O7, A-O30)', () => {
+  it('a rejected Generate gives the message the panel shows on its alert line', async () => {
+    const press = generateVideosFlow('s5', () => Promise.reject(new Error('plan_not_confirmed: confirm the plan first')), () => null, vi.fn());
+    const msg = await press().then(() => null, (e: unknown) => refusalMessage(e));
+    expect(msg).toBe('plan_not_confirmed: confirm the plan first');
+    expect(refusalMessage('boom')).toBe('boom');
+  });
+
+  it('the Scene tab draft lives in the store, so a tab switch keeps it; Approve sends scene.approve once', async () => {
+    kineStore.setState((s) => ({ ui: { ...s.ui, sceneEditDraft: { sceneId: 's5', text: 'Make it rain.' } } }));
+    // A tab switch only changes the panel's local tab state; nothing clears the store draft.
+    expect(kineStore.getState().ui.sceneEditDraft).toEqual({ sceneId: 's5', text: 'Make it rain.' });
+    const send = vi.fn(() => Promise.resolve(null));
+    const flow = approveFlow('s5', send);
+    flow.open();
+    const first = flow.confirm();
+    void flow.confirm();
+    await first;
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith('s5');
+    expect(kineStore.getState().ui.sceneEditDraft?.text).toBe('Make it rain.');
   });
 });

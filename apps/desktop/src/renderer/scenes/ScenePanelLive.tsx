@@ -22,6 +22,7 @@ import { blockedReason, planBlockReason, useProjectNext, useShotsQuoteLabel } fr
 import { BibleTab } from './BibleTab';
 import { PlanTab } from './PlanTab';
 import { SoundTab } from './SoundTab';
+import { SceneEditForm, durationText } from './SceneEditForm';
 import { ScenePanel, type ScenePanelTab, type SceneAsset, type SceneEditExchange, type SceneTextRun } from './design/ScenePanel';
 
 /** Where a scene's skill selections live (11 §5, Q21): target = the scene id, step `scene.splitShots` or `scene.edit`. */
@@ -270,12 +271,17 @@ export function generateVideosFlow(
   };
 }
 
+/** The text of a refused command (G9): the engine's message, else the error's text. */
+export const refusalMessage = (e: unknown): string => (e instanceof Error && e.message !== '' ? e.message : String(e));
+
 /** The scene's Shots node id from the store's scene row (`scene.upserted` patches set it). */
 export const storedShotsNodeId = (sceneId: string): string | null =>
   (kineStore.getState().entities['scenes']?.[sceneId] as { shots_node_id?: string | null } | undefined)?.shots_node_id ?? null;
 
 export function ScenePanelBody({ detail, projectId, onBibleChanged }: { detail: SceneDetailResult; projectId: string; onBibleChanged?: () => void }) {
   const [tab, setTab] = useState<ScenePanelTab>('Scene');
+  const [generateError, setGenerateError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const draft = useKine((s) => (s.ui.sceneEditDraft?.sceneId === detail.id ? s.ui.sceneEditDraft.text : ''));
   const [editsVersion, setEditsVersion] = useState(0);
   const edits = useSceneEdits(detail.id, editsVersion);
@@ -355,14 +361,31 @@ export function ScenePanelBody({ detail, projectId, onBibleChanged }: { detail: 
             <PackSection sceneId={detail.id} />
           </>
         }
-        // A refusal is not shown here: the button is enabled only after approval, and no source draws an error line (Unspecified).
         generateBlockedReason={blockedReason(next, 'shots.generateDrafts', detail.id)}
         {...(planReason !== null ? { generateQuote: planReason } : generateQuote === null ? {} : { generateQuote })}
-        onGenerateVideos={() => void generate().catch(() => undefined)}
+        onGenerateVideos={() => {
+          setGenerateError(null);
+          void generate().catch((e: unknown) => setGenerateError(refusalMessage(e)));
+        }}
+        {...(generateError === null ? {} : { generateError })}
+        sceneEdit={{
+          editing,
+          onEdit: () => setEditing(true),
+          form: (
+            <SceneEditForm
+              initial={{ slugline: detail.slugline ?? '', summary: detail.summary ?? '', duration: durationText(detail.estDurationSec) }}
+              onSave={(changes) => getKine().command('scene.update', { id: detail.id, ...changes }, `project:${projectId}`)}
+              onCancel={() => setEditing(false)}
+            />
+          ),
+        }}
         onClose={() => select(null)}
         tabs={{
           active: tab,
-          onChange: setTab,
+          onChange: (t) => {
+            setGenerateError(null);
+            setTab(t);
+          },
           body:
             tab === 'Bible' ? (
               <BibleTab sceneId={detail.id} projectId={projectId} bible={detail.bible ?? null} characters={detail.characters.map((c) => ({ subjectId: c.subjectId, name: c.name }))} onChanged={onBibleChanged ?? (() => undefined)} />

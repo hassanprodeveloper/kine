@@ -67,6 +67,10 @@ export interface ScenePanelProps {
   generateBlockedReason?: string;
   /** ST-10: the quote label of Generate videos when it is enabled (V2-T06), shown as its tooltip. */
   generateQuote?: string;
+  /** C-08: the refusal of the last Generate videos press, shown under the button. */
+  generateError?: string;
+  /** C-09 (A-V17-T17-1): manual editing of the Scene tab; `form` replaces the slugline, facts and summary while `editing`. */
+  sceneEdit?: { editing: boolean; form: ReactNode; onEdit(): void };
   onClose(): void;
   /** Q21: the Shots skill picker beside Generate videos (approved scene). */
   shotsSkill?: ReactNode;
@@ -229,24 +233,35 @@ export function ScenePanel(p: ScenePanelProps) {
       ) : (
       <>
       <div style={{ flex: 1 }}>
-        <div className="k-section">
-          <div className="k-overline">Scene</div>
-          <div className="k-code" style={{ fontWeight: 500, color: 'var(--text)' }}>
-            {p.slugline}
+        {p.sceneEdit?.editing === true ? (
+          p.sceneEdit.form
+        ) : (
+          <div className="k-section">
+            <div style={{ display: 'flex', alignItems: 'center' }}>
+              <div className="k-overline" style={{ flex: 1 }}>Scene</div>
+              {p.sceneEdit !== undefined && !p.approved ? (
+                <button type="button" className="k-btn k-btn--ghost k-btn--sm" onClick={p.sceneEdit.onEdit}>
+                  Edit
+                </button>
+              ) : null}
+            </div>
+            <div className="k-code" style={{ fontWeight: 500, color: 'var(--text)' }}>
+              {p.slugline}
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {p.facts.map((f) => (
+                <span key={f} className="k-mini">
+                  {f}
+                </span>
+              ))}
+            </div>
+            <div
+              style={{ font: '400 13px/19px var(--font-sans)', color: 'var(--text-secondary)' }} // kine-allow: ref scene-review.html (400 13px/19px, no exact type class)
+            >
+              {p.summary}
+            </div>
           </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {p.facts.map((f) => (
-              <span key={f} className="k-mini">
-                {f}
-              </span>
-            ))}
-          </div>
-          <div
-            style={{ font: '400 13px/19px var(--font-sans)', color: 'var(--text-secondary)' }} // kine-allow: ref scene-review.html (400 13px/19px, no exact type class)
-          >
-            {p.summary}
-          </div>
-        </div>
+        )}
         <div className="k-section">
           <div className="k-overline">Scene text</div>
           <div className="k-doc" style={{ whiteSpace: 'pre-wrap', maxHeight: 112 }}>
@@ -296,6 +311,13 @@ export function ScenePanel(p: ScenePanelProps) {
                 return p.generateQuote === undefined ? btn : <Tooltip text={p.generateQuote} style={{ flex: 1 }}>{btn}</Tooltip>;
               })()}
             </div>
+            {p.generateError === undefined ? null : (
+              <div className="k-field--error">
+                <div className="k-field__help" role="alert">
+                  {p.generateError}
+                </div>
+              </div>
+            )}
             <div className="k-node__sub" style={{ textAlign: 'center', whiteSpace: 'normal' }}>
               Opens this scene&apos;s Shots node. Nothing is generated until you press Generate on a video card.
             </div>
