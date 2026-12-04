@@ -1,0 +1,197 @@
+// V11-T01 (DM-11, Q-V11-2): the whole pipeline through the engine's own commands, headless. The LLM is the in-process fake backend, a
+// take is `media.import` of the fixture clip, and a network guard proves nothing left the machine. Unit test, no behavior spec file.
+import { resolve } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Treatment } from '@kine/schema';
+import { STAGE_ORDER } from '../queries/projectStages';
+import { installNetGuard, type NetGuard } from './net-guard.testlib';
+import { createWalkRig, qcMeasured, until, type WalkRig } from './rig.testlib';
+
+const CLIP = resolve(__dirname, '../../../../tooling/fake-provider/media/clip.mp4');
+const SCRIPT = 'INT. KITCHEN - NIGHT\n\nAna waits by the window.\n\nEXT. ROOF - DAWN\n\nAna looks at the city.\n';
+const st = { name: 'n', outline: 'o', reason: 'r' };
+const TREATMENT: Treatment = {
+  structures: [st, st, st], chosenIndex: 0, chosenReason: 'c', logline: 'Ana waits for dawn.', subject: 'Ana', goal: 'see the sunrise', openingQuestion: 'Will she stay?',
+  arc: { setup: 'a', turn: 'b', ending: 'c' }, endingAnswer: 'She stays.', benchmark: null, shotList: [{ shot: 'wide', reason: 'place', beatIndex: 0 }], beats: [{ kind: 'hook', atSec: 0, text: 'x' }],
+};
+const scene = (number: number, slugline: string, summary: string) => ({ number, slugline, summary, characters: ['Ana'], location: 'Home', estDurationSec: 10, dialogue: [] });
+const EXTRACT = {
+  sequences: [
+    { title: 'Night', actLabel: null, summary: null, sceneNumbers: [1] },
+    { title: 'Dawn', actLabel: null, summary: null, sceneNumbers: [2] },
+  ],
+  scenes: [scene(1, 'INT. KITCHEN - NIGHT', 'Ana waits.'), scene(2, 'EXT. ROOF - DAWN', 'Ana looks out.')],
+  subjects: [{ kind: 'character', name: 'Ana', role: 'Lead', ageRange: null, look: 'Grey coat', personality: 'Quiet', voiceDescription: null, firstSceneNumber: 1, inferred: [] }],
+};
+
+let rig: WalkRig;
+let guard: NetGuard;
+let sceneIds: string[] = [];
+const rows = <T = Record<string, unknown>>(sql: string, ...args: unknown[]) => rig.open.db.sqlite.prepare(sql).all(...args) as T[];
+const stageOf = (stage: string) => rig.query<{ stages: { stage: string; status: string }[] }>('project.stages').then((r) => r.stages.find((s) => s.stage === stage)?.status);
+
+describe('walkthrough (DM-11)', () => {
+  beforeAll(async () => {
+    guard = installNetGuard();
+    rig = await createWalkRig();
+  });
+  afterAll(async () => {
+    guard.uninstall();
+    await rig.stop();
+  });
+
+  it('script: paste then approve locks one version and starts the scenes node', async () => {
+    const pasted = await rig.ok<{ versionId: string }>('script.paste', { text: SCRIPT });
+    expect(await stageOf('script')).toBe('draft');
+    rig.script({ kind: 'ok', output: { treatment: TREATMENT } }, { kind: 'ok', output: EXTRACT });
+    await rig.ok('treatment.write', {});
+    expect((await rig.query<{ treatment: Treatment }>('treatment.get')).treatment.logline).toBe('Ana waits for dawn.');
+    await rig.ok('script.approve', { versionId: pasted.versionId });
+    expect(await stageOf('script')).toBe('confirmed');
+    sceneIds = (await until(() => (rows('SELECT id FROM scene').length === 2 ? rows<{ id: string }>('SELECT id FROM scene ORDER BY order_key') : false), 'two scenes')).map((r) => r.id);
+    expect(sceneIds).toHaveLength(2);
+  });
+
+  it('sequences: the extraction put one scene in each of two sequences', async () => {
+    expect(rows('SELECT title FROM sequence ORDER BY ord')).toEqual([{ title: 'Night' }, { title: 'Dawn' }]);
+  });
+
+  it('scenes: both scenes are approved one by one and the scenes stage settles', async () => {
+    for (const id of sceneIds) await rig.ok('scene.approve', { sceneId: id });
+    expect(rows('SELECT approved_at AS a FROM scene').every((r) => r['a'] !== null)).toBe(true);
+    expect(await stageOf('scenes')).toBe('confirmed');
+    expect((await rig.query<{ next: { command: string }[] }>('project.next')).next.map((n) => n.command)).not.toContain('scene.approve');
+  });
+
+  it('bible and plan: Claude writes both for every scene and the plan is confirmed', async () => {
+    const subjectId = rows<{ id: string }>('SELECT id FROM subject')[0]!.id;
+    const bible = { place: 'Kitchen', time: 'Night', weather: 'Rain', light: 'Lamp', present: [{ subjectId, name: 'Ana' }], carriesOver: [] };
+    const plan = {
+      intent: 'Ana waits alone.',
+      coverage: [
+        { purpose: 'Establish the room', framing: 'wide', camera: { kind: 'static' }, reason: 'Shows where she is.' },
+        { purpose: 'Her face', framing: 'close', camera: { kind: 'move', move: 'dolly_in' }, reason: 'The wait gets heavy.' },
+      ],
+      signatureShot: { index: 1, reason: 'The push is the scene.' },
+      moveVariety: 'One push, rest static.',
+    };
+    for (const id of sceneIds) {
+      rig.script({ kind: 'ok', output: { bible } }, { kind: 'ok', output: { plan } });
+      await rig.ok('scene.writeBible', { sceneId: id });
+      expect(rows('SELECT bible_json AS b FROM scene WHERE id = ?', id)[0]!['b']).not.toBeNull();
+      await rig.ok('scene.writePlan', { sceneId: id });
+      expect(rows("SELECT status FROM stage_record WHERE subject_id = ? AND stage = 'plan'", id)).toEqual([{ status: 'awaiting_confirmation' }]);
+      await rig.ok('scene.confirmPlan', { sceneId: id });
+      expect(rows("SELECT status FROM stage_record WHERE subject_id = ? AND stage = 'plan'", id)).toEqual([{ status: 'confirmed' }]);
+    }
+  });
+
+  it('segments: each scene is split into shots, one gets two cuts, the packer merges what fits', async () => {
+    const split = (n: number) => ({ shots: Array.from({ length: n }, (_, i) => ({ order: i + 1, durationSec: 4, prompt: `Shot ${i + 1} of the scene`, chainPrev: false })) });
+    rig.script({ kind: 'ok', output: split(2) });
+    const first = await rig.ok<{ shotsNodeId: string; created: boolean }>('scene.generateVideos', { sceneId: sceneIds[0] });
+    expect(first.created).toBe(true);
+    await until(() => rows('SELECT id FROM shot WHERE scene_id = ?', sceneIds[0]).length === 2, 'two shots of scene 1');
+    rig.script({ kind: 'ok', output: split(1) });
+    await rig.ok('scene.generateVideos', { sceneId: sceneIds[1] });
+    await until(() => rows('SELECT id FROM shot WHERE scene_id = ?', sceneIds[1]).length === 1, 'one shot of scene 2');
+    expect(rows('SELECT state FROM node WHERE type = ?', 'shots')).toEqual([{ state: 'ready' }, { state: 'ready' }]);
+
+    const shot = rows<{ id: string }>('SELECT id FROM shot WHERE scene_id = ? ORDER BY order_key', sceneIds[0])[1]!.id;
+    const cut = (ord: number, startSec: number, endSec: number) => ({ ord, startSec, endSec, framing: 'MS', angle: null, move: null, action: `Cut ${ord}`, dialogue: null, refs: [] });
+    expect(await rig.ok('shot.setCuts', { shotId: shot, cuts: [cut(1, 0, 2), cut(2, 2, 4)] })).toEqual({ shotId: shot, durationSec: 4 });
+    expect(rows('SELECT ord FROM shot_cut WHERE shot_id = ? ORDER BY ord', shot)).toEqual([{ ord: 1 }, { ord: 2 }]);
+
+    const preview = await rig.query<{ groups: { shotIds: string[] }[] }>('scene.packPreview', { sceneId: sceneIds[0] });
+    const groups = preview.groups.filter((g) => g.shotIds.length > 1).map((g) => g.shotIds);
+    const packed = await rig.ok<{ shotIds: string[]; removedShotIds: string[] }>('scene.pack', { sceneId: sceneIds[0], groups });
+    expect(rows('SELECT id FROM shot WHERE scene_id = ?', sceneIds[0])).toHaveLength(packed.shotIds.length);
+  });
+
+  it('prompts: Claude fills the spec of every shot', async () => {
+    for (const id of sceneIds) {
+      const shots = rows<{ id: string }>('SELECT id FROM shot WHERE scene_id = ? ORDER BY order_key', id);
+      const spec = (n: string) => ({ subjectAction: n, shotSize: 'MS', cameraAngle: null, cameraMovement: null, lens: null, lighting: null, mood: null, environment: null, dialogue: [], sound: null, durationSec: 4, references: [], continuityNotes: null, negative: null });
+      rig.script({ kind: 'ok', output: { shots: shots.map((h) => ({ shotId: h.id, spec: spec(`Action ${h.id}`) })) } });
+      expect((await rig.ok<{ shotIds: string[] }>('shot.writePrompts', { sceneId: id })).shotIds).toEqual(shots.map((h) => h.id));
+      for (const h of shots) expect(JSON.parse(rows<{ j: string }>('SELECT spec_json AS j FROM shot WHERE id = ?', h.id)[0]!.j).subjectAction).toBe(`Action ${h.id}`);
+    }
+  });
+
+  const cards = () => rows<{ id: string; shot_id: string }>("SELECT id, shot_id FROM card WHERE kind = 'shot_video' AND deleted_at IS NULL ORDER BY shot_id");
+  const review = { scores: { identity: 4, action: 4, camera: 4, look: 4, technical: 4 }, issues: [], summary: 'Clean take.' };
+
+  it('drafts: the clip is imported onto every shot card, checked by QC and reviewed', async () => {
+    expect(cards()).toHaveLength(rows('SELECT id FROM shot').length);
+    for (const c of cards()) {
+      const imported = await rig.ok<{ assetId: string | null }>('media.import', { kind: 'video', role: 'take', target: { cardId: c.id }, path: CLIP });
+      expect(imported.assetId).not.toBeNull();
+      const take = rows<{ id: string; status: string }>('SELECT id, status FROM take WHERE card_id = ?', c.id);
+      expect(take).toHaveLength(1);
+      expect(take[0]!.status).toBe('ready');
+      qcMeasured.durationMs = rows<{ d: number }>('SELECT duration_sec AS d FROM shot WHERE id = ?', c.shot_id)[0]!.d * 1000;
+      const qc = await rig.ok<{ findings: unknown[] }>('take.runQc', { takeId: take[0]!.id });
+      expect(qc.findings).toEqual([]);
+      rig.script({ kind: 'ok', output: review });
+      const reviewed = await rig.ok<{ pass: boolean }>('take.review', { takeId: take[0]!.id });
+      expect(reviewed.pass).toBe(true);
+      expect(JSON.parse(rows<{ j: string }>('SELECT review_json AS j FROM take WHERE id = ?', take[0]!.id)[0]!.j).review.pass).toBe(true);
+    }
+  });
+
+  it('finals: a second import per shot is reviewed, and one take per shot is approved', async () => {
+    for (const c of cards()) {
+      await rig.ok('media.import', { kind: 'video', role: 'take', target: { cardId: c.id }, path: CLIP });
+      const takes = rows<{ id: string }>('SELECT id FROM take WHERE card_id = ? ORDER BY number', c.id);
+      expect(takes).toHaveLength(2);
+      rig.script({ kind: 'ok', output: review });
+      qcMeasured.durationMs = rows<{ d: number }>('SELECT duration_sec AS d FROM shot WHERE id = ?', c.shot_id)[0]!.d * 1000;
+      await rig.ok('take.runQc', { takeId: takes[1]!.id });
+      await rig.ok('take.review', { takeId: takes[1]!.id });
+      const approved = await rig.ok<{ outcome: string }>('take.approve', { takeId: takes[1]!.id });
+      expect(approved.outcome).toBe('approved');
+      expect(rows('SELECT selected_take_id AS t FROM card WHERE id = ?', c.id)).toEqual([{ t: takes[1]!.id }]);
+      expect(rows("SELECT status FROM stage_record WHERE subject_id = ? AND stage = 'shot'", c.shot_id)).toEqual([{ status: 'confirmed' }]);
+    }
+  });
+
+  it('sound plan: Claude writes one per scene, listing its shots', async () => {
+    for (const id of sceneIds) {
+      const shots = rows<{ id: string }>('SELECT id FROM shot WHERE scene_id = ? ORDER BY order_key', id);
+      const plan = { ambience: 'Rain', foley: [], music: { state: 'hold', note: '' }, isTurn: false, silences: [], transitions: [], entries: shots.flatMap((h) => rows<{ ord: number }>('SELECT ord FROM shot_cut WHERE shot_id = ? ORDER BY ord', h.id).map((c) => ({ shotId: h.id, cutOrd: c.ord, sound: 'Door' }))) };
+      rig.script({ kind: 'ok', output: { plan } });
+      await rig.ok('scene.writeSoundPlan', { sceneId: id });
+      expect(JSON.parse(rows<{ j: string }>('SELECT sound_json AS j FROM scene WHERE id = ?', id)[0]!.j).entries).toEqual(plan.entries);
+      expect(plan.entries.length).toBeGreaterThanOrEqual(shots.length);
+    }
+  });
+
+  it('director review: returns a result and changes nothing', async () => {
+    const before = rows('SELECT COUNT(*) n FROM shot');
+    rig.script({ kind: 'ok', output: { summary: 'The film holds together.', fixes: [] } });
+    const res = await rig.ok<{ review: { summary: string; fixes: unknown[] } }>('director.review', {});
+    expect(res.review.summary).toBe('The film holds together.');
+    expect(rows('SELECT COUNT(*) n FROM shot')).toEqual(before);
+  });
+
+  it('end: every stage is confirmed or skipped, nothing is left to do, and nothing left the machine', async () => {
+    const { stages } = await rig.query<{ stages: { stage: string; status: string }[] }>('project.stages');
+    expect(stages.map((x) => x.stage)).toEqual(STAGE_ORDER.map((x) => x.stage));
+    for (const x of stages) expect(['confirmed', 'skipped'], x.stage).toContain(x.status);
+    const next = await rig.query<{ next: { command: string }[] }>('project.next');
+    expect(next.next.map((n) => n.command)).not.toContain('script.approve');
+    expect(guard.calls).toEqual([]);
+    expect(rig.hostCalls.spawn).toBe(0);
+  });
+});
+
+describe('net guard self-test (DM-11)', () => {
+  it('catches a fetch to https://example.invalid and restores it', async () => {
+    const g = installNetGuard();
+    const real = globalThis.fetch;
+    await expect(fetch('https://example.invalid')).rejects.toThrow(/net-guard/);
+    g.uninstall();
+    expect(g.calls).toEqual(['fetch https://example.invalid']);
+    expect(globalThis.fetch).not.toBe(real);
+  });
+});
