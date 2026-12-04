@@ -23,22 +23,27 @@ import type { LimitSpec } from './limiter';
 import { kineError } from '../errors';
 import { tagMeta } from '../providers/http';
 import type { ModelAdapter, ProviderStatus } from '../providers/types';
+import type { PollSettings } from '../providers/adapters';
 import { createPoller, type PollEntry, type Poller } from './poller';
 
-function harness(opts: { noAdapter?: boolean } = {}) {
+const BYTEPLUS_POLL: PollSettings = { qps: 10, idsPerCall: 1, list: { threshold: 8, maxIds: 500, qps: 1 } };
+
+function harness(opts: { noAdapter?: boolean; settings?: Record<string, PollSettings> } = {}) {
   let now = 1_000_000;
   const pending = new Map<number, { at: number; cb: () => void }>();
   let next = 1;
   const calls: string[][] = [];
   const statuses = new Map<string, ProviderStatus>();
   let failWith: unknown;
-  const adapter = {
+  const make = (provider: string) => ({
+    manifest: { provider },
     getStatus: async (ids: string[]) => {
       calls.push([...ids]);
       if (failWith !== undefined) throw failWith;
       return new Map(ids.flatMap((id) => (statuses.has(id) ? [[id, statuses.get(id)!] as const] : [])));
     },
-  } as unknown as ModelAdapter;
+  }) as unknown as ModelAdapter;
+  const adapters = { byteplus: make('byteplus'), kling: make('kling') };
   const log: string[] = [];
   const polled: Array<[string, string]> = [];
   const poller: Poller = createPoller({
@@ -52,7 +57,8 @@ function harness(opts: { noAdapter?: boolean } = {}) {
       },
       clearTimeout: (h: unknown) => void pending.delete(h as number),
     },
-    adapterFor: () => (opts.noAdapter ? undefined : adapter),
+    adapterFor: (id) => (opts.noAdapter ? undefined : id.startsWith('kl-') ? adapters.kling : adapters.byteplus),
+    pollSettingsFor: (p) => (opts.settings ?? { byteplus: BYTEPLUS_POLL })[p],
     onPoll: (e, s) => void polled.push([e.key, s.state]),
     onTerminal: (e, s) => void log.push(`terminal ${e.key} ${s.state}`),
     onTimeout: (e) => void log.push(`timeout ${e.key}`),
@@ -728,5 +734,33 @@ describe('tracker (in-engine)', () => {
     await r.advance(5_000); // full-jitter retry (random 0.5 x 2 s = 1 s)
     await r.advance(250);
     expect(r.rows('SELECT provider_status FROM job')[0]!.provider_status).toBe('running');
+  });
+
+  it('V18-T01: 120 due jobs of a provider with {qps 2, idsPerCall 50} take 3 status calls within the budget', async () => {
+    const h = harness({ settings: { kling: { qps: 2, idsPerCall: 50 } } });
+    for (let i = 0; i < 120; i++) {
+      h.statuses.set(`job-${i}`, st('running'));
+      h.poller.add(h.entry(`k${i}`, { modelId: 'kl-1', providerJobId: `job-${i}` }));
+    }
+    await h.advance(30_000);
+    expect(h.calls.map((c) => c.length)).toEqual([50, 50]);
+    await h.advance(1_000);
+    expect(h.calls.map((c) => c.length)).toEqual([50, 50, 20]);
+  });
+
+  it('V18-T01: each provider spends its own budget', async () => {
+    const h = harness({ settings: { byteplus: BYTEPLUS_POLL, kling: { qps: 1, idsPerCall: 50 } } });
+    for (let i = 0; i < 100; i++) {
+      h.statuses.set(`kj-${i}`, st('running'));
+      h.poller.add(h.entry(`k${i}`, { modelId: 'kl-1', providerJobId: `kj-${i}` }));
+    }
+    for (let i = 0; i < 5; i++) {
+      h.statuses.set(`bj-${i}`, st('running'));
+      h.poller.add(h.entry(`b${i}`, { modelId: 'm', providerJobId: `bj-${i}` }));
+    }
+    await h.advance(30_000);
+    // Kling used its single token (50 ids); the five BytePlus jobs were not starved by it.
+    expect(h.calls.filter((c) => c[0]!.startsWith('kj-')).map((c) => c.length)).toEqual([50]);
+    expect(h.calls.filter((c) => c[0]!.startsWith('bj-')).map((c) => c.length)).toEqual([5]);
   });
 });

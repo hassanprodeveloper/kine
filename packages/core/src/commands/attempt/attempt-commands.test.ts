@@ -52,7 +52,7 @@ async function boot(statuses: Record<string, ProviderStatus | Error> = {}, list?
     id: 'stubs',
     init(c) {
       c.provide('tracker', tracker);
-      c.provide('byteplusAdapters', { for: (id) => (id === 'seedance-2.5' ? adapter : undefined) });
+      c.provide('adapters', { for: (id) => (id === 'seedance-2.5' ? adapter : undefined), register: () => undefined, pollSettings: () => undefined });
     },
   });
   let projects!: ProjectService;

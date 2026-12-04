@@ -17,7 +17,7 @@ declare module '../modules' {
 
 export const recoverModule = defineModule({
   id: 'recover',
-  dependsOn: ['project', 'tracker', 'downloader', 'byteplus', 'diagnostics'],
+  dependsOn: ['project', 'tracker', 'downloader', 'adapters', 'diagnostics'],
   init(ctx) {
     const diag = createRecoverDiagnostics(undefined, ctx.has('diagnostics') ? ctx.get('diagnostics') : undefined);
     ctx.provide('recover', { stats: diag.stats });
@@ -25,7 +25,7 @@ export const recoverModule = defineModule({
     const offs = new Map<string, () => void>();
     projects.onOpened((project) => {
       if (project.readOnly) return;
-      const adapters = ctx.get('byteplusAdapters');
+      const adapters = ctx.get('adapters');
       const rc: RecoverContext = {
         project,
         now: () => ctx.now(),

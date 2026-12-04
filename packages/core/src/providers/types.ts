@@ -34,6 +34,11 @@ export interface ResolvedRef {
   mime?: string;
   bytes?: number;
   durationSec?: number;
+  /** The saved reference's `role` (e.g. `first_frame`, `character`); carried through planRefs and encodeRefs. */
+  role?: string;
+  /** Set by nothing yet; V18-T05 reads them (Q-V18-2). */
+  elementId?: string;
+  elementName?: string;
 }
 
 export type ProviderResult = {

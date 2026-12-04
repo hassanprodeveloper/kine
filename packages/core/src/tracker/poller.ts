@@ -1,24 +1,21 @@
 // Poller (07 §3, §12): one timer for the whole wheel, never per job. Collects every job due within the next second
-// into one batch, spends a per-provider status budget (GET 10 QPS, list 1 QPS), schedules the next check by phase
+// into one batch, spends a per-provider status budget (from the provider's registered `PollSettings`), schedules the next check by phase
 // with +-10 % jitter, and removes a job on a terminal status. A frozen wheel (offline / provider paused) makes no calls.
 import type { KineError } from '@kine/schema';
 import { KineErrorException } from '../errors';
 import type { Timers } from '../host/ports';
 import { metaOf } from '../providers/http';
-import { LIST_BY_IDS_THRESHOLD } from '../providers/byteplus/seedance';
+import type { PollSettings } from '../providers/adapters';
 import type { ModelAdapter, ProviderStatus } from '../providers/types';
 import { backoffDelayMs } from './backoff';
 import { jitter, nextPollDelayMs } from './interval';
 import { createTokenBucket, type TokenBucket } from './limiter';
 
 export const BATCH_WINDOW_MS = 1_000;
-/** BytePlus status budget: half of the documented 20 QPS for GET, the documented 1 QPS for list (07 §3). */
-export const GET_QPS = 10;
-export const LIST_QPS = 1;
+/** A provider without registered settings: one status GET per id, 1 QPS (V18-T01). */
+const DEFAULT_POLL: PollSettings = { qps: 1, idsPerCall: 1 };
 /** On resume every job is due at once, staggered over this window (07 §3). */
 export const RESUME_STAGGER_MS = 2_000;
-/** List-by-ids takes at most 500 ids per call (`page_size` <= 500, 07 §3). */
-export const LIST_MAX_IDS = 500;
 
 export interface PollEntry {
   key: string;
@@ -44,6 +41,8 @@ export interface PollerDeps {
   random(): number;
   timers: Timers;
   adapterFor(modelId: string): ModelAdapter | undefined;
+  /** The provider's registered status-poll settings (07 §3 "Budget"); `undefined` = default. */
+  pollSettingsFor?(provider: string): PollSettings | undefined;
   /** Every non-terminal status observed (entry already updated: pollCount, nextPollAt). */
   onPoll(entry: PollEntry, status: ProviderStatus): void;
   /** Terminal provider status; the entry is already off the wheel. */
@@ -77,8 +76,24 @@ function fatalError(e: unknown, singleGet: boolean): KineError | undefined {
 
 export function createPoller(deps: PollerDeps): Poller {
   const entries = new Map<string, PollEntry>();
-  const getBucket: TokenBucket = createTokenBucket({ ratePerSec: GET_QPS, capacity: GET_QPS, now: deps.now });
-  const listBucket: TokenBucket = createTokenBucket({ ratePerSec: LIST_QPS, capacity: LIST_QPS, now: deps.now });
+  interface Budget { settings: PollSettings; get: TokenBucket; list?: TokenBucket }
+  const budgets = new Map<string, Budget>();
+  /** One bucket (plus a list bucket where `list` is set) per provider, created on first use. */
+  const budgetOf = (provider: string): Budget => {
+    let b = budgets.get(provider);
+    if (b === undefined) {
+      const settings = deps.pollSettingsFor?.(provider) ?? DEFAULT_POLL;
+      b = {
+        settings,
+        get: createTokenBucket({ ratePerSec: settings.qps, capacity: settings.qps, now: deps.now }),
+        ...(settings.list !== undefined ? { list: createTokenBucket({ ratePerSec: settings.list.qps, capacity: settings.list.qps, now: deps.now }) } : {}),
+      };
+      budgets.set(provider, b);
+    }
+    return b;
+  };
+  /** Ids per status call before a failed call can no longer be pinned on one job. */
+  const chunkSize = (st: PollSettings): number => st.list?.threshold ?? st.idsPerCall;
   let timer: unknown;
   let armed = false;
   let frozen = false;
@@ -110,12 +125,26 @@ export function createPoller(deps: PollerDeps): Poller {
     e.nextPollAt = e.expiresAt !== undefined ? Math.min(t + delay, Math.max(e.expiresAt, t)) : t + delay;
   };
 
-  /** How many of `due` (nearest first) this model group may fetch now, and whether it is a list call. */
-  const spend = (count: number): number => {
-    if (count > LIST_BY_IDS_THRESHOLD && listBucket.tryTake()) return Math.min(count, LIST_MAX_IDS);
-    const n = Math.min(count, LIST_BY_IDS_THRESHOLD, getBucket.available());
-    for (let i = 0; i < n; i++) getBucket.tryTake();
-    return n;
+  /**
+   * How many of `count` due ids (nearest first) this model group may fetch now, and the size of each call.
+   * `list` set (BytePlus): a list call over a threshold, else one token per id (07 §3). Otherwise one token per call of
+   * up to `idsPerCall` ids.
+   */
+  const spend = (b: Budget, count: number): { n: number; chunk: number } => {
+    const { settings, get, list } = b;
+    if (settings.list !== undefined && list !== undefined) {
+      if (count > settings.list.threshold && list.tryTake()) {
+        const n = Math.min(count, settings.list.maxIds);
+        return { n, chunk: n };
+      }
+      const n = Math.min(count, settings.list.threshold, get.available());
+      for (let i = 0; i < n; i++) get.tryTake();
+      return { n, chunk: Math.max(n, 1) };
+    }
+    const per = Math.max(1, settings.idsPerCall);
+    const calls = Math.min(Math.ceil(count / per), get.available());
+    for (let i = 0; i < calls; i++) get.tryTake();
+    return { n: Math.min(count, calls * per), chunk: per };
   };
 
   /** One failed check for `e`: backoff (Retry-After wins), never later than the expiry check; past expiry it times out. */
@@ -130,8 +159,7 @@ export function createPoller(deps: PollerDeps): Poller {
     e.nextPollAt = e.expiresAt !== undefined ? Math.min(next, Math.max(e.expiresAt, t)) : next;
   };
 
-  async function pollGroup(modelId: string, group: PollEntry[]): Promise<void> {
-    const adapter = deps.adapterFor(modelId);
+  async function pollGroup(modelId: string, group: PollEntry[], adapter: ModelAdapter | undefined, soloLimit: number): Promise<void> {
     if (adapter === undefined) {
       // No adapter right now (not registered yet): retry with backoff, so the job still reaches its expiry.
       deps.onError?.(new Error(`no adapter for ${modelId}`));
@@ -139,7 +167,7 @@ export function createPoller(deps: PollerDeps): Poller {
       for (const e of group) if (entries.get(e.key) === e) failEntry(e, t);
       return;
     }
-    const singleGet = group.length === 1 && group.length <= LIST_BY_IDS_THRESHOLD;
+    const singleGet = group.length === 1;
     let statuses: Map<string, ProviderStatus>;
     try {
       statuses = await adapter.getStatus(group.map((e) => e.providerJobId));
@@ -155,7 +183,7 @@ export function createPoller(deps: PollerDeps): Poller {
           continue;
         }
         // A failed multi-GET cannot say which id caused it: poll them one by one from now on.
-        if (group.length > 1 && group.length <= LIST_BY_IDS_THRESHOLD) e.solo = true;
+        if (group.length > 1 && group.length <= soloLimit) e.solo = true;
         failEntry(e, t, retryAfterMs);
       }
       return;
@@ -202,9 +230,16 @@ export function createPoller(deps: PollerDeps): Poller {
       budgetResumeAt = 0;
       for (const group of byModel.values()) {
         const modelId = group[0]!.modelId;
-        const n = spend(group.length);
-        if (n < group.length) budgetResumeAt = Math.max(budgetResumeAt, t + (n === 0 ? Math.max(getBucket.msUntil(), 1) : getBucket.msUntil() || 1));
-        if (n > 0) await pollGroup(modelId, group.slice(0, n));
+        const adapter = deps.adapterFor(modelId);
+        if (adapter === undefined) {
+          await pollGroup(modelId, group, undefined, 0); // no call is made, so no budget is spent
+          continue;
+        }
+        const b = budgetOf(adapter.manifest.provider);
+        const { n, chunk } = spend(b, group.length);
+        if (n < group.length) budgetResumeAt = Math.max(budgetResumeAt, t + (n === 0 ? Math.max(b.get.msUntil(), 1) : b.get.msUntil() || 1));
+        const take = group.slice(0, n);
+        for (let i = 0; i < take.length; i += chunk) await pollGroup(modelId, take.slice(i, i + chunk), adapter, chunkSize(b.settings));
       }
     } catch (e) {
       deps.onError?.(e);

@@ -183,6 +183,8 @@ type ProviderResult = { outputs: Array<{ url?: string; b64?: string; mime: strin
 | `async` | Seedance, Kling, MiniMax | Submit returns a job ID, the tracker polls, then the result is downloaded. |
 | `sync` | Seedream, OpenAI, Gemini | Submit blocks until the image arrives. The limiter still counts it as a running job. A crash mid-request → `unknown` with no reconcile; the user confirms resubmit ([07](07-generation-tracker.md#unknown-submits)). |
 
+Adapters are reached through the `adapters` registry (`core/src/providers/adapters.ts`); each provider module registers its family factories and its status-poll settings (`PollSettings`); `for(modelId)` returns `undefined` for an unregistered family and the submit fails `model_unavailable`.
+
 Adapters are pure apart from `submit/getStatus/list/cancel`, which go through the provider client. One adapter class per **provider family** (e.g. `SeedanceAdapter`) is parameterized by manifest. Model-specific quirks are manifest rules (§4.3), not `if (model === …)`.
 
 ## 4. Model manifest
