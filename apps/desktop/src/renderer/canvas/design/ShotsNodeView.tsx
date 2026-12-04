@@ -44,6 +44,11 @@ export interface ShotsNodeViewProps extends NodeViewProps {
   /** Third footer button (A-V17-T13-1): Claude writes the shot prompts of the scene. */
   onWritePrompts?(): void;
   writePromptsBusy?: boolean;
+  /** A-V17-T18-1: footer Add shot button and the inline form it opens (live nodes only). */
+  onAddShot?(): void;
+  addForm?: ReactNode;
+  /** A-V17-T18-2: refusal of a card menu action. */
+  error?: string;
   /** Tooltip of Generate drafts (the blocked reason while disabled). */
   draftsTitle?: string;
   /** failed / interrupted: the footer shows Retry (`node.retry`); the strip keeps its output. */
@@ -53,7 +58,7 @@ export interface ShotsNodeViewProps extends NodeViewProps {
   frame?: 'failed' | 'interrupted';
 }
 
-export function ShotsNodeView({ title, sub, badge, cards, items, summary, actions, onGenerateDrafts, onFinalize, onWritePrompts, writePromptsBusy, draftsTitle, onRetry, retryBusy, frame, ...view }: ShotsNodeViewProps) {
+export function ShotsNodeView({ title, sub, badge, cards, items, summary, actions, onGenerateDrafts, onFinalize, onWritePrompts, writePromptsBusy, onAddShot, addForm, error, draftsTitle, onRetry, retryBusy, frame, ...view }: ShotsNodeViewProps) {
   const strip: readonly ShotsStripItem[] = items ?? cards.map(({ chained, ...card }) => ({ key: card.shotId, chained: chained === true, card: <VideoCard {...card} /> }));
   return (
     <NodeFrame {...view} {...(frame === undefined ? {} : { frame })} kind="shots" ports={{ in: true, out: true }} icon="film" title={title} sub={sub} badge={badge}>
@@ -67,6 +72,12 @@ export function ShotsNodeView({ title, sub, badge, cards, items, summary, action
           ))}
         </div>
       </div>
+      {addForm}
+      {error === undefined ? null : (
+        <div className="k-field__help k-field--error" role="alert">
+          {error}
+        </div>
+      )}
       <div className="k-node__foot">
         <span className="k-node__sub">{summary}</span>
         <span className="k-spacer" />
@@ -77,6 +88,13 @@ export function ShotsNodeView({ title, sub, badge, cards, items, summary, action
         )}
         {actions !== undefined && (
           <>
+            {onAddShot !== undefined && (
+              <>
+                <button className="k-btn k-btn--ghost k-btn--sm" type="button" onClick={onAddShot}>
+                  Add shot
+                </button>{' '}
+              </>
+            )}
             {onWritePrompts !== undefined && (
               <>
                 <button className="k-btn k-btn--ghost k-btn--sm" type="button" disabled={writePromptsBusy === true} onClick={onWritePrompts}>

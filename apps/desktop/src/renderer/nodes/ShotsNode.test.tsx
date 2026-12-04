@@ -8,7 +8,7 @@ import { GenerationCard } from '../cards/GenerationCard';
 import { ShotsNodeView } from '../canvas/design/ShotsNodeView';
 import { kineStore } from '../store';
 import { connectProjectStream, parseSnapshot, seedFromSnapshot } from '../store/project-stream';
-import ShotsNode, { createShotsFooter, draftableCount, finalizableCount, formatDuration, selectShotsSummary, shotsCardKey } from './ShotsNode';
+import ShotsNode, { ShotMenu, canDeleteShot, createShotEditing, shotAfter, createShotsFooter, draftableCount, finalizableCount, formatDuration, selectShotsSummary, shotsCardKey } from './ShotsNode';
 import { blockedReason } from '../scenes/blocked';
 
 const query = vi.hoisted(() => vi.fn());
@@ -249,5 +249,50 @@ describe('Shots node footer (V17-T13)', () => {
     expect(html).toContain('Needs review');
     expect(html).toContain('k-btn k-btn--ghost k-btn--sm');
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*title="Confirm this scene&#x27;s plan first\."[^>]*>Generate drafts/);
+  });
+});
+
+describe('manual shots (C-09, A-V17-T18-2)', () => {
+  const stream = 'project:p1' as const;
+  const ids = ['a', 'b', 'c'];
+
+  it('Move left / right send shot.reorder with the right after; nothing at the ends', async () => {
+    expect(shotAfter(ids, 'a', 'left')).toBeUndefined();
+    expect(shotAfter(ids, 'b', 'left')).toBeNull();
+    expect(shotAfter(ids, 'c', 'left')).toBe('a');
+    expect(shotAfter(ids, 'a', 'right')).toBe('b');
+    expect(shotAfter(ids, 'c', 'right')).toBeUndefined();
+    const command = vi.fn(() => Promise.resolve({}));
+    const ed = createShotEditing({ command } as never, stream, 'sc1', () => ids);
+    await ed.move('b', 'left');
+    expect(command).toHaveBeenCalledWith('shot.reorder', { id: 'b', after: null }, stream);
+    await ed.move('b', 'right');
+    expect(command).toHaveBeenLastCalledWith('shot.reorder', { id: 'b', after: 'c' }, stream);
+    await ed.move('c', 'right');
+    expect(command).toHaveBeenCalledTimes(2);
+  });
+
+  it('Add sends shot.create once; a refusal rejects with its message; Delete sends shot.delete', async () => {
+    const command = vi.fn(() => Promise.resolve({}));
+    const ed = createShotEditing({ command } as never, stream, 'sc1', () => ids);
+    await ed.add('Wide of the dock', 6);
+    expect(command).toHaveBeenCalledTimes(1);
+    expect(command).toHaveBeenCalledWith('shot.create', { sceneId: 'sc1', prompt: 'Wide of the dock', durationSec: 6 }, stream);
+    await ed.remove('b');
+    expect(command).toHaveBeenLastCalledWith('shot.delete', { id: 'b' }, stream);
+    const refuse = createShotEditing({ command: () => Promise.reject(new Error('preflight_failed: 7 seconds is not allowed')) } as never, stream, 'sc1', () => ids);
+    await expect(refuse.add('x', 7)).rejects.toThrow('not allowed');
+  });
+
+  it('Delete is offered only for an unapproved shot without a take', () => {
+    expect(canDeleteShot({ approved_at: null }, { take_count: 0 })).toBe(true);
+    expect(canDeleteShot({ approved_at: 5 }, { take_count: 0 })).toBe(false);
+    expect(canDeleteShot({ approved_at: null }, { take_count: 1 })).toBe(false);
+    const html = (deletable: boolean, confirm = false) => renderToStaticMarkup(<ShotMenu first={false} last={false} deletable={deletable} onMove={vi.fn()} onDelete={vi.fn()} initialOpen initialConfirm={confirm} />);
+    expect(html(true)).toContain('Delete shot');
+    expect(html(true)).toContain('Move left');
+    expect(html(false)).not.toContain('Delete shot');
+    expect(html(true, true)).toContain('alertdialog');
+    expect(html(true)).toContain('Move right');
   });
 });

@@ -4,7 +4,7 @@
 // `data = { id }` only (13 §8). The card ids come from the project snapshot's `shotsCards` (S2-T04a) and from live
 // `card.upserted` / `shot.upserted` patches; the shot, card, take and attempt rows come with the project snapshot (S2-T04d) and
 // its live patches, so the node sends no query. C7: below 40% zoom the node renders its header only.
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { quoteLabel } from '@kine/schema';
 import type { KineClient } from '@kine/schema/client';
 import type { Node, NodeProps } from '@xyflow/react';
@@ -20,6 +20,10 @@ import { sortedScenes } from './ScenesNode';
 import { Dialog } from '../sheets/Dialog';
 import { blockedReason, useProjectNext } from '../scenes/blocked';
 import { useProjectStages } from '../scenes/StageStrip';
+import { IconButton } from '../ui';
+import { useDismiss } from '../ui/useDismiss';
+import { Icon } from '../shell/icons';
+import { AddShotForm, useDefaultDurations } from './AddShotForm';
 
 interface ShotRow {
   scene_id?: string;
@@ -42,6 +46,101 @@ interface CardRow {
 interface TakeRow {
   kind?: string;
   status?: string;
+}
+
+export type ShotMove = 'left' | 'right';
+
+/** `shot.reorder {id, after}` for a move among the strip's shot ids: left = behind the id two places back (`null` from the second place), right = behind the next; undefined at the ends. */
+export function shotAfter(shotIds: readonly string[], id: string, dir: ShotMove): string | null | undefined {
+  const at = shotIds.indexOf(id);
+  if (at < 0) return undefined;
+  if (dir === 'left') return at === 0 ? undefined : (shotIds[at - 2] ?? null);
+  return shotIds[at + 1];
+}
+
+/** The engine refuses `shot.delete` (`locked`) for an approved shot or one with any take (A-V17-T18-2). */
+export const canDeleteShot = (shot: Pick<ShotRow, 'approved_at'> | undefined, card: Pick<CardRow, 'take_count'> | undefined): boolean =>
+  typeof shot?.approved_at !== 'number' && (card?.take_count ?? 0) === 0;
+
+/** Manual shot commands of one Shots node (A-V17-T18-1/2): each press sends its command once; a refusal rejects with the engine's message. */
+export function createShotEditing(client: Pick<KineClient, 'command'>, stream: `project:${string}`, sceneId: string | null, shotIds: () => readonly string[]) {
+  return {
+    add: async (prompt: string, durationSec: number): Promise<void> => {
+      if (sceneId === null) return;
+      await client.command('shot.create', { sceneId, prompt, durationSec }, stream);
+    },
+    move: async (id: string, dir: ShotMove): Promise<void> => {
+      const after = shotAfter(shotIds(), id, dir);
+      if (after !== undefined) await client.command('shot.reorder', { id, after }, stream);
+    },
+    remove: async (id: string): Promise<void> => {
+      await client.command('shot.delete', { id }, stream);
+    },
+  };
+}
+
+export interface ShotMenuProps {
+  first: boolean;
+  last: boolean;
+  deletable: boolean;
+  onMove(dir: ShotMove): void;
+  onDelete(): void;
+  /** Start open / confirming (markup tests). */
+  initialOpen?: boolean;
+  initialConfirm?: boolean;
+}
+
+/** Card menu (A-V17-T18-2, the Sidebar `k-menu` pattern): Move left, Move right, Delete shot (asks first). Items the engine would refuse are left out. */
+export function ShotMenu({ first, last, deletable, onMove, onDelete, initialOpen = false, initialConfirm = false }: ShotMenuProps) {
+  const [open, setOpen] = useState(initialOpen);
+  const [confirm, setConfirm] = useState(initialConfirm);
+  const root = useRef<HTMLDivElement>(null);
+  const close = (): void => {
+    setOpen(false);
+    setConfirm(false);
+  };
+  useDismiss(root, open, close);
+  if (first && last && !deletable) return null;
+  const item = (label: string, run: () => void) => (
+    <button key={label} type="button" role="menuitem" className="k-menu__item" onClick={run}>
+      <span>{label}</span>
+    </button>
+  );
+  return (
+    <div ref={root} className="nodrag" style={{ position: 'absolute', top: 4, right: 4, zIndex: 5 }} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <IconButton label="Shot actions" aria-haspopup="menu" aria-expanded={open} icon={<Icon name="sliders" size={16} />} onClick={() => (open ? close() : setOpen(true))} />
+      {open ? (
+        <div className="k-menu" role="menu" aria-label="Shot actions" style={{ position: 'absolute', top: '100%', right: 0, zIndex: 10 }}>
+          {confirm ? (
+            <div role="alertdialog" aria-label="Delete shot" className="body" style={{ padding: '6px 12px' }}>
+              <div>Delete this shot?</div>
+              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={() => setConfirm(false)}>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="k-btn k-btn--primary k-btn--sm"
+                  onClick={() => {
+                    close();
+                    onDelete();
+                  }}
+                >
+                  Delete shot
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {first ? null : item('Move left', () => (close(), onMove('left')))}
+              {last ? null : item('Move right', () => (close(), onMove('right')))}
+              {deletable ? item('Delete shot', () => setConfirm(true)) : null}
+            </>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 /** The "Needs review" node badge (V17-T13, the W16 label pattern). */
@@ -221,14 +320,22 @@ export function selectShotsSummary(s: Pick<KineState, 'entities'>, shotsNodeId: 
 }
 
 /** One card of the strip: the shot's id row, prompt and duration around its GenerationCard. */
-const ShotCard = memo(function ShotCard({ cardId, lod }: { cardId: string; lod: boolean }) {
+const ShotCard = memo(function ShotCard({ cardId, lod, first, last, onMove, onDelete }: { cardId: string; lod: boolean; first: boolean; last: boolean; onMove(shotId: string, dir: ShotMove): void; onDelete(shotId: string): void }) {
   const shotId = useEntity<CardRow, string>('cards', cardId, (c) => c?.shot_id ?? '');
   const folder = useEntity<ShotRow, string>('shots', shotId, (h) => h?.folder_name ?? 'Shot');
   const prompt = useEntity<ShotRow, string>('shots', shotId, (h) => h?.prompt_override ?? '');
   const duration = useEntity<ShotRow, number | undefined>('shots', shotId, (h) => h?.duration_sec);
   // W24, W27: a card selected on the canvas (store selection `card`) draws the selected ring.
   const canvasSelected = useKine((s) => s.ui.selection?.kind === 'card' && s.ui.selection.id === cardId);
-  return <GenerationCard cardId={cardId} shotId={folder} prompt={prompt} {...(duration === undefined ? {} : { durationSec: duration })} canvasSelected={canvasSelected} lod={lod} />;
+  const deletable = useKine((s) => canDeleteShot(s.entities['shots']?.[shotId] as ShotRow | undefined, s.entities['cards']?.[cardId] as CardRow | undefined));
+  const card = <GenerationCard cardId={cardId} shotId={folder} prompt={prompt} {...(duration === undefined ? {} : { durationSec: duration })} canvasSelected={canvasSelected} lod={lod} />;
+  if (lod) return card;
+  return (
+    <div style={{ position: 'relative', flex: 'none' }}>
+      {card}
+      <ShotMenu first={first} last={last} deletable={deletable} onMove={(d) => onMove(shotId, d)} onDelete={() => onDelete(shotId)} />
+    </div>
+  );
 });
 
 type ShotsFlowNode = Node<{ id: string }>;
@@ -266,7 +373,27 @@ export default memo(function ShotsNode({ data, selected }: NodeProps<ShotsFlowNo
   }, []);
 
   const ids = cardIdsOf(key);
-  const items: ShotsStripItem[] = ids.map((cardId, i) => ({ key: cardId, chained: chainKey[i] === '1', card: <ShotCard cardId={cardId} lod={lod} /> }));
+  const shotIdsKey = useKine((s) => ids.map((c) => (s.entities['cards']?.[c] as CardRow | undefined)?.shot_id ?? '').join(','));
+  const shotIdsRef = useRef<string[]>([]);
+  shotIdsRef.current = shotIdsKey === '' ? [] : shotIdsKey.split(',');
+  const editing = useMemo(() => createShotEditing(getKine(), `project:${projectId ?? ''}`, sceneId, () => shotIdsRef.current), [projectId, sceneId]);
+  const [adding, setAdding] = useState(false);
+  const [menuError, setMenuError] = useState<string | null>(null);
+  const durations = useDefaultDurations();
+  const edit = useCallback(
+    (work: Promise<void>) => {
+      setMenuError(null);
+      work.catch((e: unknown) => setMenuError(e instanceof Error ? e.message : String(e)));
+    },
+    [],
+  );
+  const onMove = useCallback((shotId: string, dir: ShotMove) => edit(editing.move(shotId, dir)), [editing, edit]);
+  const onDelete = useCallback((shotId: string) => edit(editing.remove(shotId)), [editing, edit]);
+  const items: ShotsStripItem[] = ids.map((cardId, i) => ({
+    key: cardId,
+    chained: chainKey[i] === '1',
+    card: <ShotCard cardId={cardId} lod={lod} first={i === 0} last={i === ids.length - 1} onMove={onMove} onDelete={onDelete} />,
+  }));
   const frame = stateFrame(state);
   const ready = state === 'ready';
   const blockedBy = sceneId === null ? undefined : next.find((n) => n.command === 'shots.generateDrafts' && n.scope.id === sceneId)?.blockedBy;
@@ -293,6 +420,22 @@ export default memo(function ShotsNode({ data, selected }: NodeProps<ShotsFlowNo
               onFinalize: () => run((c) => c.askFinalize()),
               onWritePrompts: () => run((c) => c.writePrompts()),
               writePromptsBusy: footer.promptsBusy,
+              onAddShot: () => setAdding((a) => !a),
+              ...(menuError === null ? {} : { error: menuError }),
+              ...(adding
+                ? {
+                    addForm: (
+                      <AddShotForm
+                        durations={durations}
+                        onAdd={async (prompt, durationSec) => {
+                          await editing.add(prompt, durationSec);
+                          setAdding(false);
+                        }}
+                        onCancel={() => setAdding(false)}
+                      />
+                    ),
+                  }
+                : {}),
             }
           : {})}
         {...(frame === undefined ? {} : { frame, onRetry: () => void getKine().command('node.retry', { id }, `project:${projectId ?? ''}`) })}
