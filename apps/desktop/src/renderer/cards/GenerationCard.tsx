@@ -13,7 +13,7 @@ import { subscribeTicker, tickerStore } from '../store/ticker';
 import { Button, Progress, type BadgeTone } from '../ui';
 import { useDismiss } from '../ui/useDismiss';
 import { VideoCard, type VideoCardProps } from '../canvas/design/VideoCard';
-import { chainWaitText, clockLabel, pausedText, qualityOf, videoStateOf, waitingText } from './badge';
+import { chainWaitText, modelHealthText, clockLabel, pausedText, qualityOf, videoStateOf, waitingText } from './badge';
 import { ShotModelRow, resolveDefaultModel, useDefaultVideoModels, usableVideoModels } from './ShotModel';
 import { PreflightCheckOutputSchema, type CatalogModelsResult, type PreflightCheckOutput } from '@kine/schema';
 import { playerPool, type PlayerPool } from './player-pool';
@@ -60,6 +60,9 @@ export interface CardView {
   /** Id of the card's shot and its own `model_id` (DL-93); '' / null without a shot. */
   shotKey: string;
   shotModelId: string | null;
+  /** V14-T11: the shot's model against the catalogue and the suggested replacement ('' when none). */
+  modelHealth: 'ok' | 'deprecated' | 'removed';
+  replacementModelId: string;
   /** V14-T01: ids of the shot's start/end keyframe cards ('' when none) and the shot's `stale_chain_at` marker. */
   startCard?: string;
   endCard?: string;
@@ -202,6 +205,11 @@ export function selectCardView(s: KineState, cardId: string): CardView {
     avatars: avatarsOf(s, card?.['shot_id']),
     ...keyframeFields(s, card),
     shotKey: typeof card?.['shot_id'] === 'string' ? card['shot_id'] : '',
+    modelHealth: ((): 'ok' | 'deprecated' | 'removed' => {
+      const h = card?.['modelHealth'];
+      return h === 'deprecated' || h === 'removed' ? h : 'ok';
+    })(),
+    replacementModelId: typeof card?.['replacementModelId'] === 'string' ? card['replacementModelId'] : '',
     shotModelId: ((): string | null => {
       const m = (s.entities['shots']?.[typeof card?.['shot_id'] === 'string' ? card['shot_id'] : ''] as Entity | undefined)?.['model_id'];
       return typeof m === 'string' && m !== '' ? m : null;
@@ -665,6 +673,7 @@ export function videoCardProps(v: CardView, o: VideoCardCtx): VideoCardProps | n
       {v.kind === 'shot_video' && !o.lod && v.shotKey !== '' && MODEL_CHIP_STATES.has(state) ? (
         <ShotModelRow shotKey={v.shotKey} projectId={v.projectId} modelId={v.shotModelId} unavailable={o.modelUnavailable ? o.error : null} disabled={o.busy} />
       ) : null}
+      {v.kind === 'shot_video' && !o.lod && v.shotKey !== '' && v.modelHealth !== 'ok' ? <ModelHealthRow v={v} disabled={o.busy} /> : null}
       {v.kind === 'shot_video' && !o.lod && v.shotKey !== '' && MODEL_CHIP_STATES.has(state) ? <ShotCheck shotKey={v.shotKey} projectId={v.projectId} /> : null}
       {o.error !== null && !(o.modelUnavailable && MODEL_CHIP_STATES.has(state)) ? (
         <div className={`caption ${styles['error']}`} role="alert">
@@ -674,6 +683,32 @@ export function videoCardProps(v: CardView, o: VideoCardCtx): VideoCardProps | n
     </>
   );
   return p;
+}
+
+/** V14-T11: switch the card's shot to the suggested replacement model. */
+export const applyReplacement = (v: Pick<CardView, 'shotKey' | 'projectId' | 'replacementModelId'>): Promise<unknown> =>
+  getKine().command('shot.update', { shotId: v.shotKey, modelId: v.replacementModelId }, `project:${v.projectId}`);
+
+/** V14-T11: the "Model deprecated" / "Model removed" flag with the "Use <model>" action (`shot.update {modelId}`). */
+export function ModelHealthRow({ v, disabled }: { v: CardView; disabled: boolean }) {
+  const [error, setError] = useState<string | null>(null);
+  const use = (): void => {
+    setError(null);
+    applyReplacement(v)
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
+  };
+  return (
+    <div className="nodrag" data-testid="model-health" role="alert">
+      <span className="caption k-vcard__warn">{error ?? modelHealthText(v.modelHealth)}</span>
+      {v.replacementModelId !== '' ? (
+        <div className={styles['actions']}>
+          <Button className="k-btn--sm" variant="secondary" disabled={disabled} onClick={use}>
+            Use {v.replacementModelId}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 /** The video-card states where the shot's model still decides the next generation (A-93). */

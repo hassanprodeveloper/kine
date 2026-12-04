@@ -416,7 +416,7 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | 9.06 | Kling 6 manifests | `kling/models/*` | | contract golden | `feat: add kling video models` |
 | 9.07 | Kling elements identity + custom form | `kling/elements.ts`, `form/custom/KlingElements.tsx` | Element from panel crops; `@name` refs. Create/poll and identity row built by V14-T03; `@name` refs wait for the Kling adapter (Q-V14-2). | contract + Playwright | `feat: register looks as kling elements` |
 | 9.08 | MiniMax client + 2 manifests | `core/providers/minimax/*` | V2 endpoints; reconcile heuristic | contract | `feat: add minimax h3 models` |
-| 9.09 | Model removed / deprecated detection | `core/catalog/health.ts` | Flags cards; offers replacement | unit | `feat: flag removed models and offer replacement` |
+| 9.09 | Model removed / deprecated detection | `core/catalog/health.ts` | Flags cards; offers replacement | unit | `feat: flag removed models and offer replacement` (built V14-T11) |
 | 9.10 | Update check (DL-30) | split 9.10a/9.10b, see plan | Public GitHub Releases checked; "Update available" + download link; no silent install; beta channel includes prereleases | manual + unit | `feat: check for updates on github releases` |
 | 9.11 | Data-honesty copy + licenses screen | README, About | Third-party notices, ffmpeg source offer | review | `docs: add data use and license notices` |
 | 9.12 | Perf soak sign-off | perf CI nightly | 8 h soak within memory budget | perf | `test(perf): add soak test` (workflow and sampler by V15-T04, `docs/film-workflow/tasks/V15-T04.md`) |

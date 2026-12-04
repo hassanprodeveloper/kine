@@ -35,6 +35,9 @@ export const CardSnapshotSchema = z.strictObject({
   take_count: z.number().int(),
   /** W23: folder name of the previous shot a chained card waits for ("SH02"), else null. */
   waitingOn: z.string().nullable().optional(),
+  /** V14-T11: the shot's model against the catalogue; `replacementModelId` is the same provider's newest `ga` model of the kind. */
+  modelHealth: z.enum(["ok", "deprecated", "removed"]).optional(),
+  replacementModelId: z.string().optional(),
 });
 export const TakeSnapshotSchema = z.strictObject({
   id: z.string(),

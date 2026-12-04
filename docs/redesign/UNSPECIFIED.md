@@ -28,7 +28,7 @@ Safe default everywhere: leave today's behavior unchanged and build nothing new.
 | U18 | Spend log | Built (V14-T07): `spend.summary`, take overlay usage line, scene panel totals (A-16) | — |
 | U19 | Resume buttons | Engine resume unchanged; no button | Built by V13-T13 (A-15): `ProjectRow` Resume beside the paused badge; Home wiring pending |
 | U20 | Idea input form | No Idea creation; Idea renders only if present; Edit/Regenerate inert. V14-T05: premise form, Expand idea, Write script and Skip below the card, see A-V14-T05-1 | S4-T14 |
-| U21 | Deprecated-model flag | Not built | — |
+| U21 | Deprecated-model flag | Built (V14-T11, A-V14-T11-1) | — |
 | U22 | Kling elements form | Element create/poll and `kling_element` identity built (no form, no request wiring) | V14-T03 |
 | U23 | Add, edit, delete sheet nodes by hand; toolbar "Add node" / N | Inert, N unbound | S2-T19, S4-T17 |
 | U24 | Manual scene edit, delete, reorder; manual shot editor | UI removed from the nodes (the design rows replace it); engine commands kept | S2-T04b, S2-T11a |

@@ -34,7 +34,7 @@ import {
   type VideoCardCtx,
 } from './GenerationCard';
 import { warningActions } from './ShotModel';
-import { CheckView } from './GenerationCard';
+import { CheckView, ModelHealthRow, applyReplacement } from './GenerationCard';
 
 const sent = vi.hoisted(() => ({ commands: [] as Array<{ type: string; payload: unknown }>, reply: null as unknown }));
 vi.mock('../kine', () => ({
@@ -48,7 +48,7 @@ vi.mock('../kine', () => ({
 
 const view = (over: Partial<CardView> = {}): CardView => ({
   projectId: 'p1', kind: 'shot_video', lookId: '', takeId: 't1', state: '', attemptId: 'a1', pauseReason: '', errorMessage: '', submittedAt: null,
-  assetId: '', posterId: '', takeCount: 1, selected: false, approved: false, pct: null, takeKind: '', preparing: false, prevShot: '', waitingOn: '', avatars: '', shotKey: '', shotModelId: null, ...over,
+  assetId: '', posterId: '', takeCount: 1, selected: false, approved: false, pct: null, takeKind: '', preparing: false, prevShot: '', waitingOn: '', avatars: '', shotKey: '', shotModelId: null, modelHealth: 'ok', replacementModelId: '', ...over,
 });
 
 beforeEach(() => {
@@ -623,5 +623,21 @@ describe('CheckView (V14-T10)', () => {
   });
   it('is disabled while checking', () => {
     expect(renderToStaticMarkup(<CheckView {...none} busy />)).toMatch(/disabled=""[^>]*>Checking…/);
+  });
+});
+
+describe('model health flag (V14-T11)', () => {
+  it('shows the flag text and a Use action that sends shot.update {modelId}', () => {
+    const v = view({ shotKey: 'h1', modelHealth: 'deprecated', replacementModelId: 'seedance-2.5' });
+    const html = renderToStaticMarkup(<ModelHealthRow v={v} disabled={false} />);
+    expect(html).toContain('Model deprecated');
+    expect(html).toContain('Use seedance-2.5');
+    void applyReplacement(v);
+    expect(sent.commands).toEqual([{ type: 'shot.update', payload: { shotId: 'h1', modelId: 'seedance-2.5' } }]);
+  });
+  it('removed without a replacement shows the flag and no action', () => {
+    const html = renderToStaticMarkup(<ModelHealthRow v={view({ shotKey: 'h1', modelHealth: 'removed' })} disabled={false} />);
+    expect(html).toContain('Model removed');
+    expect(html).not.toContain('Use ');
   });
 });
