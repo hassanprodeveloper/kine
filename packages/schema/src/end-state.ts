@@ -21,3 +21,7 @@ export function parseEndStateJson(raw: string | null): TakeEndState | null {
     return null;
   }
 }
+
+/** Output of step `take.endState` (V8-T11, DL-119): the end state Claude read from the take's last frame. */
+export const TakeEndStateOutputSchema = z.strictObject({ endState: TakeEndStateInputSchema });
+export type TakeEndStateOutput = z.output<typeof TakeEndStateOutputSchema>;
