@@ -134,7 +134,7 @@ describe('export runner (stubbed ffmpeg)', () => {
     await mk(stub().runner).start('e1');
     const p = outPath();
     expect(p.startsWith(join(dest(), `${basename(rig.open.root)}_all_`))).toBe(true);
-    expect(readdirSync(p).sort()).toEqual(['S001_SH01_T01.mp4', 'S002_SH01_T02.mp4']);
+    expect(readdirSync(p).sort()).toEqual(['Film_credits.txt', 'Film_cues.csv', 'S001_SH01_T01.mp4', 'S002_SH01_T02.mp4']);
     expect(existsSync(join(rig.open.root, 'tmp/export-e1'))).toBe(false);
     const last = events.filter((e) => e.type === 'export.updated').at(-1)!.data as { state: string; out_rel_path: string };
     expect(last).toMatchObject({ state: 'done', out_rel_path: p });
@@ -154,7 +154,7 @@ describe('export runner (stubbed ffmpeg)', () => {
     mkdirSync(missing);
     await ex.retryDelivery('e1');
     expect(row()['state']).toBe('done');
-    expect(readdirSync(outPath()).length).toBe(2);
+    expect(readdirSync(outPath()).length).toBe(4);
     expect(existsSync(join(rig.open.root, 'tmp/export-e1'))).toBe(false);
   });
 
@@ -162,6 +162,18 @@ describe('export runner (stubbed ffmpeg)', () => {
     job('clips', CLIPS, 'e1', null);
     await mk(stub().runner).start('e1');
     expect(JSON.parse(row()['error_json'] as string)).toMatchObject({ code: 'export_destination_missing' });
+  });
+
+  it('sidecars: a clips export writes the cue list and credits beside the video; sidecars:false and timeline jobs write none (V16-T06)', async () => {
+    job('clips', CLIPS, 'e1');
+    job('clips', { ...CLIPS, sidecars: false }, 'e2');
+    job('edl', { scope: { kind: 'project' }, format: 'edl' }, 'e3');
+    for (const id of ['e1', 'e2', 'e3']) await mk(stub().runner).start(id);
+    const names = (id: string) => readdirSync(outPath(id)).filter((n) => /_cues\.csv$|_credits\.txt$|\.srt$/.test(n)).sort();
+    expect(names('e1')).toEqual(['Film_credits.txt', 'Film_cues.csv']);
+    expect(readFileSync(join(outPath('e1'), 'Film_cues.csv'), 'utf8')).toMatch(/^start_sec,end_sec,kind/);
+    expect(names('e2')).toEqual([]);
+    expect(names('e3')).toEqual([]);
   });
 
   it('timeline job writes the EDL with the clip names and copies the clips', async () => {

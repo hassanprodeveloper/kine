@@ -8,6 +8,12 @@ import type { OpenProject } from '../project/service';
 import { deliverExport, type DeliverDeps } from '../storage/deliver';
 import { diskLevel, freeBytesAt } from '../storage/disk';
 import { writeEdl, type Timeline, type TimelineFps } from './edl';
+import { writeCreditsText } from '../export/credits-text';
+import { writeCueList } from '../export/cue-list';
+import { writeSrt } from '../export/subtitles';
+import { readCreditsLedger } from '../credits/ledger';
+import { readTimeline } from '../timeline/read';
+import type { Timeline as FilmTimeline } from '../timeline/types';
 import { exportArgs, exportClipName, type ExportFormat } from './export';
 import { writeFcpxml } from './fcpxml';
 import { selectedTakes, type ScopeEntry, type ScopeSkip } from './export-scope';
@@ -45,6 +51,8 @@ interface Params {
   scope: ExportScope;
   format: ExportFormat | 'edl' | 'fcpxml';
   skipped?: ScopeSkip[];
+  /** Write the SRT, cue list and credits beside the video (default true; V16-T06). Timeline-only jobs never do. */
+  sidecars?: boolean;
 }
 
 /** Scope word in the delivered folder name (A-V16-T09-1). */
@@ -123,6 +131,26 @@ export function createExportRunner(deps: ExportRunnerDeps): ExportRunner {
     void params;
   }
 
+  /** SRT + cue list + credits text into the temp folder; the scope's scenes in film order, each scene's clock appended (V16-T06). */
+  function writeSidecars(entries: ScopeEntry[], tmpAbs: string): void {
+    const sceneIds = [...new Set(entries.map((e) => e.sceneId))];
+    const { name, tl, ledger } = project.tx((tx) => {
+      const merged: FilmTimeline = { items: [], orphans: [], durationSec: 0 };
+      for (const id of sceneIds) {
+        const t = readTimeline(tx.sqlite, { sceneId: id });
+        const off = merged.durationSec;
+        merged.items.push(...t.items.map((i) => ({ ...i, start: i.start + off, end: i.end + off })));
+        merged.orphans.push(...t.orphans);
+        merged.durationSec += t.durationSec;
+      }
+      return { name: (tx.sqlite.prepare('SELECT name FROM project').get() as { name: string }).name, tl: merged, ledger: readCreditsLedger(tx.sqlite) };
+    });
+    const srt = writeSrt(tl);
+    if (srt !== null) writeFileSync(join(tmpAbs, `${name}.srt`), srt);
+    writeFileSync(join(tmpAbs, `${name}_cues.csv`), writeCueList(tl));
+    writeFileSync(join(tmpAbs, `${name}_credits.txt`), writeCreditsText(name, ledger));
+  }
+
   async function run(id: string, ac: AbortController): Promise<void> {
     const job = read(id);
     if (!job || job.state !== 'queued') return;
@@ -147,7 +175,10 @@ export function createExportRunner(deps: ExportRunnerDeps): ExportRunner {
         project.events.emitVolatile('export.progress', id, { exportId: id, pct });
         if (frac === 0) update(id, { state: 'running', progress: pct });
       };
-      if (job.kind === 'clips') await renderClips(job, params, entries, tmpAbs, ac.signal, tick);
+      if (job.kind === 'clips') {
+        await renderClips(job, params, entries, tmpAbs, ac.signal, tick);
+        if (params.sidecars !== false && !ac.signal.aborted) writeSidecars(entries, tmpAbs);
+      }
       else writeTimeline(job, params, entries, tmpAbs, ac.signal, tick);
       if (ac.signal.aborted) throw new Error('aborted');
       count = entries.length;
