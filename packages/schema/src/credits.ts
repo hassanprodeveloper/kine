@@ -37,3 +37,23 @@ export const CreditLedgerEntrySchema = z.strictObject({
 export const CreditFlagSchema = z.strictObject({ code: z.enum(CREDIT_FLAG_CODES), key: z.string(), message: z.string() });
 export const CreditsLedgerSchema = z.strictObject({ entries: z.array(CreditLedgerEntrySchema), flags: z.array(CreditFlagSchema) });
 export type CreditsLedger = z.output<typeof CreditsLedgerSchema>;
+
+// Deliverable manifest (V11-T03, spec 10 §7): the ledger plus the shots that use each model, written to `deliverable/manifest.json`.
+export const DeliverableEntrySchema = z.strictObject({
+  kind: z.enum(CREDIT_KINDS),
+  name: z.string(),
+  source: z.string().nullable(),
+  licence: z.string().nullable(),
+  ownership: z.enum(CREDIT_OWNERSHIP),
+  cleared: z.boolean(),
+  note: z.string().nullable(),
+  usedBy: z.array(z.string()),
+});
+export const DeliverableManifestSchema = z.strictObject({
+  version: z.literal(1),
+  film: z.string(),
+  writtenAt: z.number().int(),
+  entries: z.array(DeliverableEntrySchema),
+  flags: z.array(CreditFlagSchema),
+});
+export type DeliverableManifest = z.output<typeof DeliverableManifestSchema>;

@@ -176,6 +176,16 @@ describe('export runner (stubbed ffmpeg)', () => {
     expect(names('e3')).toEqual([]);
   });
 
+  it('a delivered clips export rewrites deliverable/manifest.json; an EDL export does not (V11-T03)', async () => {
+    job('edl', { scope: { kind: 'project' }, format: 'edl' }, 'e3');
+    await mk(stub().runner).start('e3');
+    expect(existsSync(join(rig.open.root, 'deliverable'))).toBe(false);
+    job('clips', CLIPS, 'e1');
+    await mk(stub().runner).start('e1');
+    expect(JSON.parse(readFileSync(join(rig.open.root, 'deliverable/manifest.json'), 'utf8'))).toMatchObject({ version: 1, film: 'Film' });
+    expect(existsSync(join(rig.open.root, 'deliverable/CREDITS.md'))).toBe(true);
+  });
+
   it('sidecar times follow the video: a skipped shot drops out, a selection scope keeps only its scenes, and the file name is sanitised (V16-T06)', async () => {
     rig.addShot({ scene: 'A', sceneKey: 'a0', shot: 's4', shotKey: 'a2', take: 3 });
     rig.open.tx((tx) => {

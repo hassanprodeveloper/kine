@@ -12,6 +12,7 @@ import { writeCreditsText } from '../export/credits-text';
 import { writeCueList } from '../export/cue-list';
 import { writeSrt } from '../export/subtitles';
 import { readCreditsLedger } from '../credits/ledger';
+import { buildDeliverableManifest, writeDeliverableManifest } from '../export/credits';
 import { readTimeline } from '../timeline/read';
 import type { Timeline as FilmTimeline } from '../timeline/types';
 import { exportArgs, exportClipName, type ExportFormat } from './export';
@@ -213,6 +214,16 @@ export function createExportRunner(deps: ExportRunnerDeps): ExportRunner {
   const toError = (err: unknown): KineError =>
     err instanceof KineErrorException ? err.kine : { code: 'internal', message: err instanceof Error ? err.message : String(err), retryable: false, at: deps.now() };
 
+  /** Rewrites deliverable/manifest.json after a delivered clips export (V11-T03); a failure never fails the delivered export. */
+  function refreshManifest(): void {
+    try {
+      const m = project.tx((tx) => buildDeliverableManifest(tx.sqlite, (tx.sqlite.prepare('SELECT name FROM project').get() as { name: string }).name, deps.now()));
+      writeDeliverableManifest(project.root, m);
+    } catch {
+      // The manifest can be rewritten with credits.writeManifest.
+    }
+  }
+
   /** Moves `tmp/export-<id>` to the job's destination; a failure keeps the temp output for a retry (DL-101 (3)). */
   async function deliver(job: JobRow, params: Params, count: number, progress: number): Promise<void> {
     const id = job.id;
@@ -225,6 +236,7 @@ export function createExportRunner(deps: ExportRunnerDeps): ExportRunner {
       );
       project.events.emitVolatile('export.progress', id, { exportId: id, pct: 100 });
       update(id, { state: 'done', progress: 100, outRel: path, params });
+      if (job.kind === 'clips') refreshManifest();
       project.tx(() =>
         project.events.emit([
           {

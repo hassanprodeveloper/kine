@@ -1,13 +1,15 @@
 // credits.upsert / credits.delete (V12-T06).
-import { readFileSync, readdirSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CreditsDeletePayloadSchema, CreditsUpsertPayloadSchema } from '@kine/schema';
+import { CreditsDeletePayloadSchema, CreditsUpsertPayloadSchema, CreditsWriteManifestPayloadSchema } from '@kine/schema';
 import type { HandlerCtx } from '../define';
 import { discoverCommands } from '../registry';
 import { command as upsert, meta as upsertMeta } from './upsert';
 import { command as del, meta as delMeta } from './delete';
+import { command as writeManifest, meta as writeManifestMeta } from './write-manifest';
 
 const DIR = resolve(__dirname, '../../../../../migrations/project');
 const SQL = readdirSync(DIR).filter((f) => f.endsWith('.sql')).sort().map((f) => readFileSync(resolve(DIR, f), 'utf8').replaceAll('--> statement-breakpoint', '')).join('\n');
@@ -50,5 +52,39 @@ describe('credits commands', () => {
     expect(() => del.handle(ctx(), CreditsDeletePayloadSchema.parse({ id: 'asset:a1' }))).toThrow(/unknown credit entry/);
     expect(del.handle(ctx(), { id })).toEqual({ id });
     expect(db.prepare('SELECT COUNT(*) AS n FROM credit_entry').get()).toEqual({ n: 0 });
+  });
+});
+
+describe('credits.writeManifest (V11-T03)', () => {
+  const withRoot = (readOnly: boolean, root: string): HandlerCtx => {
+    const open = { root, readOnly, db: { sqlite: db }, tx: <T>(fn: (t: { sqlite: unknown }) => T) => fn({ sqlite: db }) };
+    return { client: { id: 'c', permissions: [] }, now: 77, projectId: 'p', engine: { get: () => ({ current: () => open }) } } as unknown as HandlerCtx;
+  };
+  it('is discovered, safe and reversible', () => {
+    expect(discoverCommands().get('credits.writeManifest')).toBeDefined();
+    expect(writeManifestMeta).toEqual({ riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' });
+  });
+  it('writes both files and returns the entry count and ledger flags', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'kine-wm-'));
+    try {
+      db.exec("INSERT INTO project (id,name,slug,schema_version,created_at,updated_at) VALUES ('p','Film','film',1,1,1)");
+      const r = await writeManifest.handle(withRoot(false, root), CreditsWriteManifestPayloadSchema.parse({}));
+      expect(r).toMatchObject({ relPath: 'deliverable/manifest.json', entries: 1 });
+      expect(r.flags.length).toBeGreaterThan(0);
+      expect(readdirSync(join(root, 'deliverable')).sort()).toEqual(['CREDITS.md', 'manifest.json']);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+  it('refuses a read-only (locked or closed) project and writes nothing', () => {
+    const root = mkdtempSync(join(tmpdir(), 'kine-wm-'));
+    try {
+      expect(() => writeManifest.handle(withRoot(true, root), {})).toThrow(/read-only/);
+      const closed = { client: { id: 'c', permissions: [] }, now: 1, projectId: undefined, engine: { get: () => ({ current: () => undefined }) } } as unknown as HandlerCtx;
+      expect(() => writeManifest.handle(closed, {})).toThrow(/No film is open/);
+      expect(existsSync(join(root, 'deliverable'))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
