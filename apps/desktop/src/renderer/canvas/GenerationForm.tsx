@@ -1,7 +1,10 @@
 // The inspector's generation form (V13-T08, spec 05 §4.2 ParamSpec → form, §4.3 rules DSL, DL-07, DL-93, A-94, U4):
 // every user-facing manifest param of the shot's model. `fixed` and `hidden` are not rendered; `showWhen` gates a field;
 // `group: 'advanced'` sits under "More options"; a violated rule shows inline and disables nothing; settings the new model lacks are listed.
-import type { Cond, ModelManifest, ParamSpec } from '@kine/schema';
+import { useEffect, useState } from 'react';
+import { quoteLabel, type Cond, type ModelManifest, type ParamSpec, type Quote } from '@kine/schema';
+import { getKine } from '../kine';
+import { useKine } from '../store';
 import { InspectorProp } from './design/Inspector';
 
 export type SettingValue = string | number | boolean;
@@ -49,8 +52,98 @@ export function droppedKeys(m: ModelManifest, settings: Settings): string[] {
   return Object.keys(settings).filter((k) => !keys.has(k));
 }
 
+export const DRAFT_FIRST_LABEL = 'Draft first';
+export const DRAFT_FIRST_HELP = 'Make a cheap draft first, then finalize the one you like.';
+export const NO_DRAFT_SIZE_HINT = 'This model has no draft size';
+
+/** The project default for "Draft first" (`settings_json.draftDefault`, on unless the user turned it off; DL-115). */
+export function useDraftDefault(): boolean {
+  return useKine((s) => {
+    const id = s.ui.projectId;
+    const settings = id === null ? undefined : (s.entities['project']?.[id] as { settings?: { draftDefault?: boolean } } | undefined)?.settings;
+    return settings?.draftDefault ?? true;
+  });
+}
+
+/** True when the model makes a native draft (`capabilities.draft.kind`); the box is hidden otherwise. */
+export const hasNativeDraft = (m: ModelManifest): boolean => m.capabilities.draft.kind === 'native';
+
+/** The `draft` field of a generate or quote payload: only when the box differs from the project default. */
+export const draftOverride = (value: boolean, projectDefault: boolean): { draft?: boolean } => (value === projectDefault ? {} : { draft: value });
+
+/** The quote shown beside the button: the draft and final lines while Draft first is on, else the one total. */
+export function draftQuoteLines(q: Quote, draftOn: boolean): string[] {
+  if (draftOn && q.items.length >= 2) return q.items.map((i) => `${i.label}: ${quoteLabel(i)}`);
+  return [quoteLabel(q)];
+}
+
+/** The "Draft first" `k-check` row (A-14 pattern) and, when known, the quote lines under it. */
+export function DraftFirstCheck({ checked, onChange, lines = [], hint }: { checked: boolean; onChange: (v: boolean) => void; lines?: string[]; hint?: string }) {
+  return (
+    <div className="k-field" data-testid="draft-first">
+      <label className="k-field__label">
+        <input type="checkbox" aria-label={DRAFT_FIRST_LABEL} className="k-check" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+        {DRAFT_FIRST_LABEL}
+      </label>
+      <span className="k-field__help">{hint ?? DRAFT_FIRST_HELP}</span>
+      {lines.map((l) => (
+        <span key={l} className="k-field__help" data-testid="draft-quote-line">
+          {l}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** The slice of the bridge client the card generate row uses (a stub in tests). */
+export interface DraftClient {
+  query(name: 'card.quote', payload: { cardId: string; draft?: boolean }, stream: string): Promise<Quote>;
+  command(name: 'card.generate', payload: { cardId: string; draft?: boolean }, stream: string): Promise<unknown>;
+}
+
+export const quoteCard = (c: DraftClient, cardId: string, draft: boolean, projectDefault: boolean, stream: string): Promise<Quote> => c.query('card.quote', { cardId, ...draftOverride(draft, projectDefault) }, stream);
+export const generateCard = (c: DraftClient, cardId: string, draft: boolean, projectDefault: boolean, stream: string): Promise<unknown> =>
+  c.command('card.generate', { cardId, ...draftOverride(draft, projectDefault) }, stream);
+
+export interface CardGenerateProps {
+  manifest: ModelManifest;
+  cardId: string;
+  stream: string;
+  client?: DraftClient;
+}
+
+/** Draft first box, its quote and Generate for one card; the box starts at the project default and is hidden for a model without native draft. */
+export function CardGenerate({ manifest, cardId, stream, client }: CardGenerateProps) {
+  const kine = client ?? (getKine() as unknown as DraftClient);
+  const projectDefault = useDraftDefault();
+  const [draft, setDraft] = useState<boolean | null>(null);
+  const native = hasNativeDraft(manifest);
+  const on = native && (draft ?? projectDefault);
+  const [lines, setLines] = useState<string[]>([]);
+  useEffect(() => {
+    let live = true;
+    quoteCard(kine, cardId, on, projectDefault, stream).then(
+      (q) => live && setLines(draftQuoteLines(q, on)),
+      () => live && setLines([]),
+    );
+    return () => {
+      live = false;
+    };
+  }, [kine, cardId, on, projectDefault, stream]);
+  return (
+    <div data-testid="card-generate">
+      {native ? <DraftFirstCheck checked={on} onChange={setDraft} lines={lines} /> : lines.map((l) => <span key={l} className="k-field__help">{l}</span>)}
+      <button type="button" className="k-btn k-btn--primary k-btn--sm" onClick={() => void generateCard(kine, cardId, on, projectDefault, stream)}>
+        Generate
+      </button>
+    </div>
+  );
+}
+
 export interface GenerationFormProps {
   manifest: ModelManifest;
+  /** The shot card the Draft first row and Generate button act on; absent = settings only. */
+  generate?: { cardId: string; stream: string };
   /** The shot's saved settings (`shot.settings_json`). */
   settings: Settings;
   onChange: (key: string, value: SettingValue) => void;
@@ -87,7 +180,7 @@ function Control({ p, current, onChange }: { p: ParamSpec; current: unknown; onC
   );
 }
 
-export function GenerationForm({ manifest, settings, onChange }: GenerationFormProps) {
+export function GenerationForm({ manifest, settings, onChange, generate }: GenerationFormProps) {
   const value = (key: string): unknown => settings[key] ?? manifest.params.find((p) => p.key === key)?.default;
   const shown = editableParams(manifest).filter((p) => p.showWhen === undefined || evalCond(p.showWhen, value) === true);
   const row = (p: ParamSpec) => (
@@ -107,6 +200,7 @@ export function GenerationForm({ manifest, settings, onChange }: GenerationFormP
           {advanced.map(row)}
         </details>
       ) : null}
+      {generate === undefined ? null : <CardGenerate manifest={manifest} cardId={generate.cardId} stream={generate.stream} />}
       {problems.map((r) => (
         <div key={r.id} className="k-field k-field--error" role={r.severity === 'block' ? 'alert' : 'status'}>
           <span className="k-field__help">{r.message}</span>

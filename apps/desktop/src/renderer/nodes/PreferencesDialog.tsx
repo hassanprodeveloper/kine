@@ -1,6 +1,7 @@
 // The Film node's Preferences dialog (V3-T11, DL-111 (3)–(6), A-V3-T11-1): Video type, "What the director needs" with each value's
 // source, and the benchmark note. Save sends only touched fields. The load/save steps are plain functions over the bridge client.
-import { useEffect, useReducer } from 'react';
+import { useEffect, useReducer, useState } from 'react';
+import { useDraftDefault } from '../canvas/GenerationForm';
 import { VIDEO_TYPES, type QueryMap, type VideoType } from '@kine/schema';
 import { Button, TextArea } from '../ui';
 import { Dialog } from '../sheets/Dialog';
@@ -15,6 +16,7 @@ export interface PrefsClient {
   query(name: 'project.preferences', payload: Record<string, never>, stream: string): Promise<Prefs>;
   command(name: 'project.setPreferences', payload: { fields?: Record<string, unknown>; custom?: Array<{ key: string; label: string; value: unknown }> }): Promise<unknown>;
   command(name: 'project.setVideoType', payload: { videoType: VideoType }): Promise<unknown>;
+  command(name: 'project.setDraftDefault', payload: { draftFirst: boolean }): Promise<unknown>;
   command(name: 'project.setBenchmark', payload: { learn: string; avoid: string }): Promise<unknown>;
 }
 
@@ -59,6 +61,9 @@ export async function changeType(kine: PrefsClient, videoType: VideoType, stream
   await kine.command('project.setVideoType', { videoType });
   return kine.query('project.preferences', {}, stream);
 }
+
+/** The Draft first row (DL-115): a change is saved at once. */
+export const setDraftFirst = (kine: PrefsClient, draftFirst: boolean): Promise<unknown> => kine.command('project.setDraftDefault', { draftFirst });
 
 export const errorText = (err: unknown): string => (err instanceof Error && err.message !== '' ? err.message : 'The preferences could not be saved');
 
@@ -158,7 +163,7 @@ export function ConfirmView({ s, onCancel, onChange }: { s: DialogState; onCance
   );
 }
 
-export function PreferencesView({ s, dispatch, onSave, onClose }: { s: DialogState; dispatch(a: Action): void; onSave(): void; onClose(): void }) {
+export function PreferencesView({ s, dispatch, onSave, onClose, draftFirst = true, onDraftFirst }: { s: DialogState; dispatch(a: Action): void; onSave(): void; onClose(): void; draftFirst?: boolean; onDraftFirst?(v: boolean): void }) {
   const prefs = s.prefs;
   if (prefs === null) return s.error === null ? <p className="k-dialog__text">Loading…</p> : <Alert error={s.error} />;
   const { inputs, sources } = inputsOf(prefs);
@@ -177,6 +182,13 @@ export function PreferencesView({ s, dispatch, onSave, onClose }: { s: DialogSta
             </option>
           ))}
         </select>
+      </div>
+      <div className="k-field" data-section="draft-first">
+        <label className="k-field__label">
+          <input type="checkbox" aria-label="Draft first" className="k-check" checked={draftFirst} onChange={(e) => onDraftFirst?.(e.target.checked)} />
+          Draft first
+        </label>
+        <span className="k-field__help">Make a cheap draft first, then finalize the one you like.</span>
       </div>
       <PreferenceFields inputs={inputs} sources={sources} touched={s.touched} onTouch={(key, value) => dispatch({ t: 'touch', key, value })} custom={rows} onCustom={(r) => dispatch({ t: 'custom', rows: r })} />
       <div className="k-section" data-section="benchmark">
@@ -213,6 +225,8 @@ export function PreferencesDialog({ onClose, client }: { onClose(): void; client
   const projectId = useKine((st) => st.ui.projectId);
   const stream = `project:${projectId ?? ''}`;
   const [s, dispatch] = useReducer(reduce, initialState);
+  const projectDefault = useDraftDefault();
+  const [draftFirst, setDraftFirstState] = useState<boolean | null>(null);
   useEffect(() => {
     loadPrefs(kine, stream, dispatch);
   }, [kine, stream]);
@@ -225,7 +239,7 @@ export function PreferencesDialog({ onClose, client }: { onClose(): void; client
   }
   return (
     <Dialog title="Preferences" onClose={onClose} width={560}>
-      <PreferencesView s={s} dispatch={dispatch} onSave={() => void submit(kine, s, dispatch, onClose)} onClose={onClose} />
+      <PreferencesView s={s} dispatch={dispatch} onSave={() => void submit(kine, s, dispatch, onClose)} onClose={onClose} draftFirst={draftFirst ?? projectDefault} onDraftFirst={(v) => { setDraftFirstState(v); void setDraftFirst(kine, v).catch((e: unknown) => dispatch({ t: 'error', message: errorText(e) })); }} />
     </Dialog>
   );
 }

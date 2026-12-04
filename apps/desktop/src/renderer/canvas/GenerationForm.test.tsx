@@ -3,7 +3,7 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { ModelManifest } from '@kine/schema';
-import { droppedKeys, GenerationForm, ruleProblems } from './GenerationForm';
+import { draftQuoteLines, DraftFirstCheck, droppedKeys, generateCard, GenerationForm, hasNativeDraft, quoteCard, ruleProblems } from './GenerationForm';
 
 const p = (o: Record<string, unknown>) => ({ providerField: 'f', ...o });
 const A = {
@@ -71,5 +71,37 @@ describe('GenerationForm', () => {
     by('Audio')({ target: { checked: false } });
     by('Resolution')({ target: { value: '1080p' } });
     expect(onChange.mock.calls).toEqual([['fps', 30], ['audio', false], ['resolution', '1080p']]);
+  });
+});
+
+describe('Draft first (V4-T11, DL-115)', () => {
+  const q = { amount: 3, unit: 'credits', confidence: 'estimate' as const, items: [{ label: 'Draft', amount: 1, unit: 'credits', confidence: 'estimate' as const }, { label: 'Final', amount: 2, unit: 'credits', confidence: 'estimate' as const }] };
+  const client = () => ({ query: vi.fn(() => Promise.resolve(q)), command: vi.fn(() => Promise.resolve({})) });
+  it('sends draft only when the box differs from the project default; quote and generate agree', async () => {
+    const c = client();
+    await quoteCard(c, 'c1', false, true, 'project:p');
+    await generateCard(c, 'c1', false, true, 'project:p');
+    await generateCard(c, 'c1', true, true, 'project:p');
+    expect(c.query).toHaveBeenCalledWith('card.quote', { cardId: 'c1', draft: false }, 'project:p');
+    expect(c.command.mock.calls).toEqual([['card.generate', { cardId: 'c1', draft: false }, 'project:p'], ['card.generate', { cardId: 'c1' }, 'project:p']]);
+  });
+  it('quote shows draft and final lines when on, one total when off', () => {
+    expect(draftQuoteLines(q, true)).toEqual(['Draft: ~1 credits', 'Final: ~2 credits']);
+    expect(draftQuoteLines(q, false)).toEqual(['~3 credits']);
+  });
+  it('the box is checked and shows lines; a model without native draft hides it', () => {
+    const html = renderToStaticMarkup(<DraftFirstCheck checked onChange={() => undefined} lines={['Draft: ~1 credits']} />);
+    expect(html).toContain('Draft first');
+    expect(html).toContain('checked');
+    expect(html).toContain('Make a cheap draft first, then finalize the one you like.');
+    expect(html).toContain('Draft: ~1 credits');
+    expect(hasNativeDraft({ capabilities: { draft: { kind: 'native' } } } as unknown as ModelManifest)).toBe(true);
+    expect(hasNativeDraft({ capabilities: { draft: { kind: 'none' } } } as unknown as ModelManifest)).toBe(false);
+  });
+  it('unchecking calls onChange(false)', () => {
+    const onChange = vi.fn();
+    const box = hosts(<DraftFirstCheck checked onChange={onChange} />).find((e) => e.props['aria-label'] === 'Draft first')!;
+    (box.props['onChange'] as (e: unknown) => void)({ target: { checked: false } });
+    expect(onChange).toHaveBeenCalledWith(false);
   });
 });

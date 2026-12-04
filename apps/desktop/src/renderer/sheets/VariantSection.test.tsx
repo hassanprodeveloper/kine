@@ -22,7 +22,7 @@ vi.mock('react', async (orig) => {
 vi.mock('react-dom', async (orig) => ({ ...(await orig<typeof import('react-dom')>()), createPortal: (n: unknown) => n }));
 vi.mock('../kine', () => ({ getKine: () => ({ command: () => Promise.resolve({}), query: () => Promise.resolve({}) }) }));
 
-import { VariantSection } from './VariantSection';
+import { finalizableDraft, finalizePayload, VariantSection } from './VariantSection';
 
 const seed = (patch: Partial<ReturnType<typeof kineStore.getState>>): void => {
   kineStore.setState(patch);
@@ -69,5 +69,14 @@ describe('VariantSection compare (PL-71)', () => {
     const html = render({ id: 't2', number: 2, assetId: 'a2', model: '' });
     expect(html).toContain('Edit by prompt');
     expect(html.indexOf('version-strip')).toBeLessThan(html.indexOf('Edit by prompt'));
+  });
+});
+
+describe('Finalize a sheet draft (V4-T11)', () => {
+  it('names the newest ready draft take and sends take.finalize {takeId}', () => {
+    const takes = { a: { card_id: 'c', status: 'ready', output_asset_id: 'x', number: 1, kind: 'draft' }, b: { card_id: 'c', status: 'ready', output_asset_id: 'y', number: 2, kind: 'final' } };
+    expect(finalizableDraft({ a: takes.a }, 'c')).toBe('a');
+    expect(finalizableDraft(takes, 'c')).toBe('');
+    expect(finalizePayload('a')).toEqual({ takeId: 'a' });
   });
 });

@@ -48,6 +48,16 @@ export function versionsOf(takes: Record<string, unknown> | undefined, cardId: s
   });
 }
 
+/** The newest ready draft take of a sheet card with no later final (DL-115): the one "Finalize" acts on, or ''. */
+export function finalizableDraft(takes: Record<string, unknown> | undefined, cardId: string): string {
+  const ready = readyTakes(takes, cardId);
+  const last = ready[ready.length - 1];
+  return last !== undefined && (takes?.[last.id] as { kind?: string } | undefined)?.kind === 'draft' ? last.id : '';
+}
+
+/** The `take.finalize` payload of the Finalize button. */
+export const finalizePayload = (takeId: string) => ({ takeId });
+
 /** The id of the look's companion sheet card (extend, DL-98 (3)), or ''. */
 export function companionCardId(cards: Record<string, unknown> | undefined, lookId: string): string {
   for (const [id, c] of Object.entries(cards ?? {})) {
@@ -222,6 +232,7 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
   const companion = versionsOf(takes, companionCardId(cards, lookId));
   const lockedVersion = versions.find((x) => x.assetId === v.lockedAssetId) ?? companion.find((x) => x.assetId === v.lockedAssetId) ?? null;
   // Inspect and Revise work on the locked version, else the newest ready one.
+  const finalizable = finalizableDraft(takes, v.cardId);
   const reviseFrom = (lockedVersion ?? versions[versions.length - 1] ?? null)?.id ?? '';
   const pick = (x: SheetVersion): void => {
     setPicked(x);
@@ -305,6 +316,11 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
               Lock
             </button>
           )
+        ) : null}
+        {pk === 'image' && finalizable !== '' ? (
+          <button className="k-btn k-btn--primary k-btn--sm" type="button" disabled={busy} onClick={() => run(() => getKine().command('take.finalize', finalizePayload(finalizable), stream))}>
+            Finalize
+          </button>
         ) : null}
         {pk === 'image' && reviseFrom !== '' ? (
           <>

@@ -6,7 +6,7 @@ import { IdentityBadge } from './IdentityBadge';
 import { LookLockPayloadSchema, type CatalogModelsResult } from '@kine/schema';
 import { LockDialogView, lockPayload, REAL_PERSON_NOTICE, showRegisterToggle } from './LockDialog';
 import { nextVariantName, previewKind, SheetPreview, unlockPayload } from './VariantSection';
-import { defaultSheetModel, GenerateSheetPanelView, panelCopy, pickSheetModel } from './GenerateSheetPanel';
+import { defaultSheetModel, GenerateSheetPanelView, panelCopy, pickSheetModel, sheetDraftPart } from './GenerateSheetPanel';
 import { diffSubject, missingKeys, SubjectFieldsForm, toFieldsDraft, type StoredFields } from './SubjectFieldsForm';
 import { lookIdsKey, readyTakes, scenesUsingSubject, registrationAvailable, selectLookView, sheetCardId, sheetCardState, sheetStatus, subjectIdForNode } from './select';
 
@@ -253,5 +253,25 @@ describe('sheet panel model pick (PV2)', () => {
     expect(defaultSheetModel(ms, null, 'b')).toBe('b');
     expect(defaultSheetModel(ms, 'a', 'b')).toBe('a');
     expect(defaultSheetModel(ms, null, 'gone')).toBe('a');
+  });
+});
+
+describe('generate panel Draft first (V4-T11)', () => {
+  const draft = { description: 'x', modelId: null, prompt: 'p', status: 'ready' as const, error: null };
+  const base = { kind: 'character', draft, models: [{ id: 'm', name: 'M' }], modelId: 'm', lockedNames: [], onDescription: noop, onModel: noop, onPrompt: noop, onCancel: noop, onWritePrompt: noop, onGenerate: noop };
+  it('shows the box with the quote lines', () => {
+    const html = renderToStaticMarkup(<GenerateSheetPanelView {...base} draftFirst={{ checked: true, hasSize: true, lines: ['Draft: ~1 credits', 'Final: ~2 credits'], onChange: noop }} />);
+    expect(html).toContain('Draft first');
+    expect(html).toContain('Final: ~2 credits');
+    expect(html).not.toContain('This model has no draft size');
+  });
+  it('a model without a size param shows the hint and an unchecked box', () => {
+    const html = renderToStaticMarkup(<GenerateSheetPanelView {...base} draftFirst={{ checked: true, hasSize: false, lines: [], onChange: noop }} />);
+    expect(html).toContain('This model has no draft size');
+    expect(html).not.toMatch(/<input[^>]*checked/);
+  });
+  it('sheet payload carries draft only when it differs from the default', () => {
+    expect(sheetDraftPart(false, true)).toEqual({ draft: false });
+    expect(sheetDraftPart(true, true)).toEqual({});
   });
 });

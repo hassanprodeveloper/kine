@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { PreferenceFields } from '../home/PreferenceFields';
-import { changeType, confirmChange, ConfirmView, customRowsOf, errorText, initialState, inputsOf, loadPrefs, PreferencesView, reduce, saveEdits, submit, type Action, type DialogState, type Prefs, type PrefsClient } from './PreferencesDialog';
+import { changeType, confirmChange, ConfirmView, customRowsOf, errorText, initialState, inputsOf, loadPrefs, PreferencesView, reduce, setDraftFirst, saveEdits, submit, type Action, type DialogState, type Prefs, type PrefsClient } from './PreferencesDialog';
 
 const prefs = (over: Partial<Prefs> = {}): Prefs =>
   ({
@@ -134,5 +134,17 @@ describe('Preferences dialog logic', () => {
   it('shows an engine refusal message', () => {
     expect(errorText(new Error('lengthSec must be a number'))).toBe('lengthSec must be a number');
     expect(errorText('x')).toBe('The preferences could not be saved');
+  });
+});
+
+describe('Draft first row (V4-T11)', () => {
+  it('shows the box and the toggle sends project.setDraftDefault', async () => {
+    const { kine, command } = stub();
+    const s: DialogState = { ...initialState, prefs: prefs() };
+    const html = renderToStaticMarkup(<PreferencesView s={s} dispatch={() => undefined} onSave={() => undefined} onClose={() => undefined} />);
+    expect(html).toContain('Draft first');
+    expect(html).toContain('Make a cheap draft first, then finalize the one you like.');
+    await setDraftFirst(kine, false);
+    expect(command).toHaveBeenCalledWith('project.setDraftDefault', { draftFirst: false });
   });
 });

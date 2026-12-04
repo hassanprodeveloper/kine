@@ -13,6 +13,8 @@ import { useKine } from '../store';
 import { clearSheetDraft, lastSheetModelId, patchSheetDraft, rememberSheetModel, selectSheetDraft, writeSheetPrompt, type SheetDraft } from '../store/sheet-drafts';
 import { Badge, Progress, TextArea } from '../ui';
 import { Dialog } from './Dialog';
+import { DraftFirstCheck, draftOverride, draftQuoteLines, NO_DRAFT_SIZE_HINT, useDraftDefault } from '../canvas/GenerationForm';
+import { quoteLabel } from '@kine/schema';
 
 /** Output line per type (reference/canvas-node-spec.html). */
 export const OUTPUT: Record<string, string> = {
@@ -52,6 +54,8 @@ export interface GenerateSheetPanelViewProps {
   onCancel(): void;
   onWritePrompt(): void;
   onGenerate(): void;
+  /** Draft first (DL-115): the box, whether the model has a `size` param (else the hint) and the quote lines. */
+  draftFirst?: { checked: boolean; hasSize: boolean; lines: string[]; onChange(v: boolean): void };
   /** `sheet.generate` failure, shown with the draft's own error. */
   sendError?: string | null;
 }
@@ -71,6 +75,9 @@ export function pickSheetModel(r: CatalogModelsResult) {
 /** Default model (DL-85, DL-102): the last one used this session if still usable, else the Settings default image model if usable, else the first usable. */
 export const defaultSheetModel = (models: SheetModelOption[], last: string | null, configured: string | null = null): string | null =>
   (models.find((m) => m.id === last) ?? models.find((m) => m.id === configured) ?? models[0])?.id ?? null;
+
+/** The `sheet.generate` / `sheet.quote` payload parts for the Draft first box (only when it differs from the project default). */
+export const sheetDraftPart = draftOverride;
 
 export function GenerateSheetPanelView(p: GenerateSheetPanelViewProps) {
   const d = p.draft;
@@ -144,6 +151,14 @@ export function GenerateSheetPanelView(p: GenerateSheetPanelViewProps) {
             </span>
           )}
         </div>
+        {p.draftFirst === undefined ? null : (
+          <DraftFirstCheck
+            checked={p.draftFirst.hasSize && p.draftFirst.checked}
+            onChange={p.draftFirst.onChange}
+            lines={p.draftFirst.lines}
+            {...(p.draftFirst.hasSize ? {} : { hint: NO_DRAFT_SIZE_HINT })}
+          />
+        )}
         <div className="k-prop">
           <span className="k-prop__label">Output</span>
           <span className="k-prop__value">{OUTPUT[p.kind] ?? OUTPUT['character']}</span>
@@ -206,12 +221,30 @@ export function GenerateSheetPanel({ projectId, subjectId, subjectName, kind, lo
     };
   }, []);
 
+  const projectDefault = useDraftDefault();
+  const [draftPick, setDraftPick] = useState<boolean | null>(null);
+  const [hasSize, setHasSize] = useState(true);
+  const [lines, setLines] = useState<string[]>([]);
+  const draftOn = hasSize && (draftPick ?? projectDefault);
   const modelId = draft.modelId !== null && models.some((m) => m.id === draft.modelId) ? draft.modelId : defaultSheetModel(models, lastSheetModelId(), configured);
+  useEffect(() => {
+    if (modelId === null) return;
+    let live = true;
+    const k = getKine();
+    void k.query('catalog.models', {}, 'app').then((r) => live && setHasSize(r.models.find((m) => m.id === modelId)?.params.some((x) => x.key === 'size') ?? true), () => undefined);
+    k.query('sheet.quote', { lookId, modelId, ...draftOverride(draftOn, projectDefault) }, `project:${projectId}`).then(
+      (q) => live && setLines(draftQuoteLines(q, draftOn).length > 0 ? draftQuoteLines(q, draftOn) : [quoteLabel(q)]),
+      () => live && setLines([]),
+    );
+    return () => {
+      live = false;
+    };
+  }, [lookId, modelId, draftOn, projectDefault, projectId]);
   const send = (): void => {
     if (modelId === null || draft.prompt === null) return;
     setSendError(null);
     getKine()
-      .command('sheet.generate', { lookId, modelId, description: draft.description.trim(), prompt: draft.prompt.trim() }, `project:${projectId}`)
+      .command('sheet.generate', { lookId, modelId, description: draft.description.trim(), prompt: draft.prompt.trim(), ...draftOverride(draftOn, projectDefault) }, `project:${projectId}`)
       .then(() => {
         rememberSheetModel(modelId);
         clearSheetDraft(lookId);
@@ -237,6 +270,7 @@ export function GenerateSheetPanel({ projectId, subjectId, subjectName, kind, lo
           if (modelId !== null) void writeSheetPrompt(projectId, lookId, modelId);
         }}
         onGenerate={send}
+        draftFirst={{ checked: draftOn, hasSize, lines, onChange: setDraftPick }}
       />
     </Dialog>
   );
