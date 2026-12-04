@@ -29,3 +29,23 @@ export const TreatmentFileSchema = z.strictObject({
   treatment: TreatmentSchema,
 });
 export type TreatmentFile = z.output<typeof TreatmentFileSchema>;
+
+/** `treatment.write` step input (V5-T11, Q-V5-5): the context the command assembled; the step adds nothing else. */
+export const TreatmentWriteInputSchema = z.strictObject({
+  nodeId: z.string(),
+  idea: z.strictObject({ premise: z.string(), logline: z.string().nullable(), synopsis: z.string().nullable(), acts: z.array(z.strictObject({ name: z.string(), summary: z.string() })) }).nullable(),
+  script: z.strictObject({ text: z.string(), cut: z.boolean() }).nullable(),
+  brief: z.unknown().nullable(),
+  videoType: z.string(),
+  structureOptions: z.array(z.string()),
+  defaultLengthSec: z.number().nullable(),
+  preferences: z.strictObject({ lengthSec: z.number().nullable(), aspectRatio: z.string().nullable(), mustHaveShots: z.array(z.string()) }),
+  benchmark: z.strictObject({ learn: z.string(), avoid: z.string() }).nullable(),
+  styleLock: z.string().nullable(),
+  /** The film length the beats are checked against: preference, else profile default, else null (no check). */
+  filmLengthSec: z.number().nullable(),
+});
+export type TreatmentWriteInput = z.output<typeof TreatmentWriteInputSchema>;
+
+export const TreatmentWriteOutputSchema = z.strictObject({ treatment: TreatmentSchema });
+export type TreatmentWriteOutput = z.output<typeof TreatmentWriteOutputSchema>;

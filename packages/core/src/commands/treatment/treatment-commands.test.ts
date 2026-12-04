@@ -4,6 +4,7 @@ import { commandSchemas, type Treatment } from '@kine/schema';
 import { bootLlm, useTempDir, type Result } from '../llm-boot.testlib';
 import { discoverCommands } from '../registry';
 import { meta } from './update';
+import { meta as writeMeta } from './write';
 
 useTempDir('kine-treatment-');
 const st = { name: 'n', outline: 'o', reason: 'r' };
@@ -53,5 +54,54 @@ describe('treatment.update / treatment.get', () => {
     const after = all() as { t: string; stage: string; status: string }[];
     expect(after.find((s) => s.stage === 'treatment')?.status).toBe('needs_review');
     expect(after.filter((s) => s.stage !== 'treatment' && s.stage !== 'plan')).toEqual((before as typeof after).filter((s) => s.stage !== 'treatment' && s.stage !== 'plan'));
+  });
+});
+
+describe('treatment.write', () => {
+  const fileOf = (r: Awaited<ReturnType<typeof bootLlm>>) => r.query('treatment.get', {}).then((x) => (x as Extract<Result, { ok: true }>).data);
+  const idea = (r: Awaited<ReturnType<typeof bootLlm>>) => r.call('idea.update', { premise: { premise: 'A fox finds a door.' } });
+  const sentUser = (r: Awaited<ReturnType<typeof bootLlm>>) => JSON.stringify(r.backend.calls);
+
+  it('registers with safe meta', () => {
+    expect(discoverCommands().get('treatment.write')?.stream).toBe('project');
+    expect(writeMeta).toEqual({ riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' });
+  });
+
+  it('no_source: starts no run', async () => {
+    const r = await bootLlm([{ kind: 'ok', output: { treatment: t } }], null);
+    const res = await r.call('treatment.write', {});
+    expect(res.ok).toBe(false);
+    expect(JSON.stringify(res)).toContain('no_source:');
+    expect(r.sql.prepare('SELECT COUNT(*) n FROM llm_run').get()).toEqual({ n: 0 });
+  });
+
+  it('stores a validated treatment, one llm_run and a draft stage row; context holds idea and script', async () => {
+    const r = await bootLlm([{ kind: 'ok', output: { treatment: t } }], null);
+    await idea(r);
+    await r.call('script.paste', { text: 'INT. ROOF - DAY\nA fox waits.' });
+    const res = (await r.call('treatment.write', {})) as Extract<Result, { ok: true }>;
+    expect(res.ok).toBe(true);
+    expect((res.data as { runId: string }).runId).toBeTruthy();
+    expect(await fileOf(r)).toMatchObject({ source: 'llm', treatment: t });
+    expect(r.sql.prepare("SELECT COUNT(*) n FROM llm_run WHERE step = 'treatment.write'").get()).toEqual({ n: 1 });
+    expect(stages(r)).toEqual([{ t: 'project', stage: 'treatment', status: 'draft', reason: null }]);
+    const sent = sentUser(r);
+    expect(sent).toContain('A fox finds a door.');
+    expect(sent).toContain('A fox waits.');
+  });
+
+  it('a script alone is a source', async () => {
+    const r = await bootLlm([{ kind: 'ok', output: { treatment: t } }], null);
+    await r.call('script.paste', { text: 'A fox waits.' });
+    expect(((await r.call('treatment.write', {})) as Extract<Result, { ok: true }>).ok).toBe(true);
+  });
+
+  it('a backend failure leaves the previous file untouched', async () => {
+    const r = await bootLlm([{ kind: 'error', error: { code: 'llm_signed_out', message: 'x', retryable: false, at: 1 } as never }], null);
+    await idea(r);
+    await r.call('treatment.update', { treatment: { ...t, logline: 'KEEP' } });
+    const before = await fileOf(r);
+    expect((await r.call('treatment.write', {})).ok).toBe(false);
+    expect(await fileOf(r)).toEqual(before);
   });
 });
