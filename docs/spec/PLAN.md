@@ -606,3 +606,4 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 - GPT Image fan-out (Q-V18-1): `n` is fixed at 1; one take per output for `n > 1` needs a tracker change (`C/tracker/submitter.ts`, `tracker.module.ts`).
 - Look refs, crops and Kling elements in Generate (Q-V18-2): Generate attaches no look refs; `writeCropFiles` and `registerKlingElement` have no caller (adapters built in V18).
 - Kling 1303 slot lowering (07 §5): not built (V18-T04).
+- Kling element create (05 §8): `element_description` is not sent and the `element_image_list` nesting is unconfirmed; `createElement` posts flat `frontal_image`/`refer_images` (V18 drift).
