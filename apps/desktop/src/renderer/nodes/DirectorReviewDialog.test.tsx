@@ -1,8 +1,9 @@
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { createKineStore } from '../store';
 import { FilmNodeView, type FilmNodeViewProps } from '../canvas/design/FilmNodeView';
-import { DirectorReviewView, groupFixes, initialState, loadLast, reduce, runReview, type Action, type DirectorClient, type DirectorState, type Review } from './DirectorReviewDialog';
+import { DirectorReviewView, groupFixes, initialState, openReviewTarget, loadLast, reduce, runReview, type Action, type DirectorClient, type DirectorState, type Review } from './DirectorReviewDialog';
 
 const review = (): Review => ({
   summary: 'Solid film, two gaps.',
@@ -101,5 +102,21 @@ describe('FilmNodeView Director review button', () => {
     const withIt = html(<FilmNodeView {...base} onDirectorReview={() => undefined} />);
     expect(withIt).toContain('Director review');
     expect(withIt.indexOf('Credits')).toBeLessThan(withIt.indexOf('Director review'));
+  });
+});
+
+describe('openReviewTarget', () => {
+  it('selects the scene, and the shot card of a shot id', () => {
+    const store = createKineStore();
+    store.setState((s) => ({ entities: { ...s.entities, cards: { c9: { kind: 'shot_video', shot_id: 'h1' } } } }));
+    openReviewTarget({ kind: 'scene', id: 's1' }, store);
+    expect(store.getState().ui.selection).toEqual({ kind: 'scene', id: 's1' });
+    openReviewTarget({ kind: 'shot', id: 'h1' }, store);
+    expect(store.getState().ui.selection).toEqual({ kind: 'card', id: 'c9' });
+  });
+  it('leaves the selection unchanged for a shot with no card', () => {
+    const store = createKineStore();
+    openReviewTarget({ kind: 'shot', id: 'nope' }, store);
+    expect(store.getState().ui.selection).toBeNull();
   });
 });

@@ -11,13 +11,13 @@ import { GuideDialog } from './GuideDialog';
 import { PreferencesDialog } from './PreferencesDialog';
 import { StyleDialog, styleLabel } from './StyleDialog';
 import { CreditsDialog } from './CreditsDialog';
-import { DirectorReviewDialog, type OpenTarget } from './DirectorReviewDialog';
+import { DirectorReviewDialog, openReviewTarget } from './DirectorReviewDialog';
 import { LessonsPanel } from '../lessons/LessonsPanel';
 import type { LessonItem } from '../lessons/SuggestedLessons';
 import { NewFilmDialog } from '../home/NewFilmDialog';
 import { Dialog } from '../sheets/Dialog';
 import { ExportDialog, type ExportMode } from '../export/ExportDialog';
-import { useKine, select, kineStore, type KineState } from '../store';
+import { useKine, type KineState } from '../store';
 import { useLowDetail } from '../canvas/live/lod';
 import { mediaUrl } from '../cards/GenerationCard';
 import type { BadgeSpec } from '../canvas/design/Badge';
@@ -154,12 +154,6 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
   const [styleOpen, setStyleOpen] = useState(false);
   const [creditsOpen, setCreditsOpen] = useState(false);
   const [directorOpen, setDirectorOpen] = useState(false);
-  // A shot opens through its shot_video card's inspector (the card the Shots node draws); a scene opens its panel.
-  const openTarget = (t: OpenTarget): void => {
-    if (t.kind === 'scene') return select({ kind: 'scene', id: t.id });
-    const card = Object.entries(kineStore.getState().entities['cards'] ?? {}).find(([, c]) => (c as Entity)['kind'] === 'shot_video' && (c as Entity)['shot_id'] === t.id);
-    if (card !== undefined) select({ kind: 'card', id: card[0] });
-  };
   const [lock, setLock] = useState<QueryMap['project.preferences']['result']['styleLock']>(null);
   const refetchLock = (): void => {
     getKine()
@@ -214,7 +208,7 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
       {guideOpen ? <GuideDialog markdown={guide?.markdown ?? ''} writing={writing} onSave={saveGuide} onClose={() => setGuideOpen(false)} /> : null}
       {styleOpen ? <StyleDialog onChanged={refetchLock} onClose={() => { setStyleOpen(false); refetchLock(); }} /> : null}
       {creditsOpen ? <CreditsDialog onClose={() => setCreditsOpen(false)} /> : null}
-      {directorOpen ? <DirectorReviewDialog onClose={() => setDirectorOpen(false)} onOpen={openTarget} /> : null}
+      {directorOpen ? <DirectorReviewDialog onClose={() => setDirectorOpen(false)} onOpen={openReviewTarget} /> : null}
       {prefsOpen ? <PreferencesDialog onClose={() => setPrefsOpen(false)} /> : null}
       {editing ? <NewFilmDialog videoModels={[]} edit={{ brief }} onSave={save} onClose={() => setEditing(false)} /> : null}
       {exportMode !== null && projectId !== null ? <ExportDialog mode={exportMode} projectId={projectId} scenes={exportScenes} selectedCardId={selectedCardId} destination={lastExportDir} onClose={() => setExportMode(null)} /> : null}

@@ -5,7 +5,8 @@ import { DIRECTOR_REVIEW_AREAS, type CommandMap, type QueryMap } from '@kine/sch
 import { Button } from '../ui';
 import { Dialog } from '../sheets/Dialog';
 import { getKine } from '../kine';
-import { useKine } from '../store';
+import { useKine, select, kineStore, type KineState } from '../store';
+import type { StoreApi } from 'zustand';
 import { relativeTime } from '../home/studio/useStudio';
 
 export type Review = CommandMap['director.review']['result']['review'];
@@ -16,6 +17,15 @@ export type OpenTarget = { kind: 'scene' | 'shot'; id: string };
 export interface DirectorClient {
   query(name: 'director.lastReview', payload: Record<string, never>, stream: string): Promise<QueryMap['director.lastReview']['result']>;
   command(name: 'director.review', payload: Record<string, never>): Promise<CommandMap['director.review']['result']>;
+}
+
+/** Opens a review target: a scene opens its panel; a shot opens the inspector of its `shot_video` card (the store has no shot selection).
+ *  A shot with no card yet (no video card made) has nothing to open, so the selection is left unchanged. */
+export function openReviewTarget(t: OpenTarget, store: StoreApi<KineState> = kineStore): void {
+  if (t.kind === 'scene') return select({ kind: 'scene', id: t.id }, store);
+  const cards = (store.getState().entities['cards'] ?? {}) as Record<string, Record<string, unknown>>;
+  const hit = Object.entries(cards).find(([, c]) => c['kind'] === 'shot_video' && c['shot_id'] === t.id);
+  if (hit !== undefined) select({ kind: 'card', id: hit[0] }, store);
 }
 
 const AREA_LABEL: Record<(typeof DIRECTOR_REVIEW_AREAS)[number], string> = { story: 'Story', shots: 'Shots', sound: 'Sound', pacing: 'Pacing', rights: 'Rights' };
