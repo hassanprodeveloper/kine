@@ -1,6 +1,6 @@
 // take.detail (03 §4, 13 §6): everything the detail overlay shows for one take, from project.db only. Nothing here is a URL,
 // an absolute path or a key: media is addressed by asset id, the file location is `<project name>/<relative path>` (display only).
-import { KineErrorSchema, type KineError, TakeDetailPayloadSchema, TakeDetailResultSchema, type TakeDetailResult } from '@kine/schema';
+import { KineErrorSchema, type KineError, TakeDetailPayloadSchema, TakeDetailResultSchema, type TakeDetailResult, parseEndStateJson } from '@kine/schema';
 import { kineError } from '../errors';
 import { redactSecrets } from '../providers/http';
 import { readReviewRecord } from '../review/record';
@@ -20,6 +20,7 @@ interface TakeRow {
   approved_at: number | null;
   created_at: number;
   finished_at: number | null;
+  end_state_json: string | null;
 }
 interface AttemptRow {
   id: string;
@@ -174,6 +175,7 @@ export const query = defineQuery({
       expiresAt,
       expiryWarning,
       lessonsUsed,
+      endState: parseEndStateJson(take.end_state_json ?? null),
       review: ((r) => (r.review === null && r.qc === null && r.fixRound === null ? null : r))(readReviewRecord(db, takeId)),
     };
   },

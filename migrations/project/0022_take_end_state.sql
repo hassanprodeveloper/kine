@@ -1,0 +1,1 @@
+ALTER TABLE `take` ADD `end_state_json` text;

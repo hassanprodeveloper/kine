@@ -1,3 +1,4 @@
+import { TakeEndStateSchema } from "../end-state";
 import * as z from "zod";
 import { KineErrorSchema } from "../errors";
 import { ATTEMPT_STATES } from "../events/attempt";
@@ -66,6 +67,8 @@ export const TakeDetailResultSchema = z.strictObject({
   lessonsUsed: z.array(z.strictObject({ id: z.string(), text: z.string(), scope: z.string() })),
   /** V9-T02: the stored review record (review, QC, fix round); null when all three parts are null. */
   review: ReviewRecordSchema.nullable().optional(),
+  /** DL-V8-T08: the take's end state; null when unset. */
+  endState: TakeEndStateSchema.nullable().optional(),
 });
 export type TakeDetailResult = z.output<typeof TakeDetailResultSchema>;
 export type TakeDetailAttempt = z.output<typeof TakeDetailAttemptSchema>;

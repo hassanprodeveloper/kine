@@ -33,9 +33,9 @@ it('migration 0003 from a seeded v3 database keeps every row and adds Studio sto
   const p = openProjectDb(dir, { migrationsFolder: REAL_PROJECT_MIGRATIONS });
   const db = p.sqlite;
   try {
-    expect(all(db, 'SELECT * FROM __drizzle_migrations')).toHaveLength(22);
-    expect(p.schemaVersion).toBe(22);
-    expect(all(db, 'SELECT schema_version AS v FROM project')).toEqual([{ v: 22 }]);
+    expect(all(db, 'SELECT * FROM __drizzle_migrations')).toHaveLength(23);
+    expect(p.schemaVersion).toBe(23);
+    expect(all(db, 'SELECT schema_version AS v FROM project')).toEqual([{ v: 23 }]);
     expect(db.pragma('foreign_key_check')).toEqual([]);
     for (const t of Object.keys(V3_TABLES)) expect(keys(db, t), t).toEqual(before[t]);
 

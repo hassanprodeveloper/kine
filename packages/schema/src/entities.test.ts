@@ -103,7 +103,7 @@ describe("row schemas", () => {
     const take = {
       id: "t", card_id: "c", number: 1, variant_index: 0, kind: "draft", parent_take_id: null, model_id: null,
       provider: null, request_json: "{}", status: "ready", output_asset_id: null, review_json: null,
-      reject_reason: null, approved_at: null, usage_json: null, created_at: 1, finished_at: null, deleted_at: null, favorite: 0,
+      reject_reason: null, approved_at: null, usage_json: null, created_at: 1, finished_at: null, deleted_at: null, favorite: 0, end_state_json: null,
     };
     expect(TakeRowSchema.parse(take).model_id).toBeNull();
     expect(TakeRowSchema.safeParse({ ...take, request_json: "[]" }).success).toBe(false);

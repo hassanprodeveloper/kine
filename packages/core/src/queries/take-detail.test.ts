@@ -182,4 +182,15 @@ describe('take.detail', () => {
     expect(TakeDetailResultSchema.parse(r)).toEqual(r);
     expect(r.review).toEqual(rec);
   });
+
+  it('returns endState: null when unset and the stored end state when set (V8-T03)', () => {
+    db.exec('ALTER TABLE take ADD end_state_json TEXT');
+    seedTake();
+    expect(run(ctx(), { takeId: TAKE }).endState).toBeNull();
+    const es = { pose: 'standing', position: 'by the door', light: 'warm', props: ['cup'], source: 'user' };
+    db.prepare('UPDATE take SET end_state_json = ? WHERE id = ?').run(JSON.stringify(es), TAKE);
+    const r = run(ctx(), { takeId: TAKE });
+    expect(r.endState).toEqual(es);
+    expect(TakeDetailResultSchema.parse(r)).toEqual(r);
+  });
 });

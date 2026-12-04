@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { TakeEndStateInputSchema } from "../end-state";
 import { UlidSchema } from "../ids";
 import { PinSchema } from "../issue";
 import { QcFindingSchema } from "../review";
@@ -73,11 +74,16 @@ export const TakeContentRewriteResultSchema = z.strictObject({ runId: z.string()
 export const ContentRewriteOutputSchema = z.strictObject({ spec: ShotSpecSchema, prompt: z.string().min(1), changeNote: z.string() });
 export type ContentRewriteOutput = z.output<typeof ContentRewriteOutputSchema>;
 
+/** `take.setEndState` (DL-V8-T08): sets (source `user`) or clears (`null`) the end state of a shot video take. */
+export const TakeSetEndStatePayloadSchema = z.strictObject({ takeId: UlidSchema, endState: TakeEndStateInputSchema.nullable() });
+export const TakeSetEndStateResultSchema = z.strictObject({ takeId: UlidSchema });
+
 declare module "./map" {
   interface CommandMap {
     "take.approve": { payload: z.input<typeof TakeApprovePayloadSchema>; result: z.output<typeof TakeApproveResultSchema> };
     "take.finalize": { payload: z.input<typeof TakeFinalizePayloadSchema>; result: z.output<typeof TakeFinalizeResultSchema> };
     "take.reportIssue": { payload: z.input<typeof TakeReportIssuePayloadSchema>; result: z.output<typeof TakeReportIssueResultSchema> };
+    "take.setEndState": { payload: z.input<typeof TakeSetEndStatePayloadSchema>; result: z.output<typeof TakeSetEndStateResultSchema> };
     "take.analyzeIssue": { payload: z.input<typeof TakeAnalyzeIssuePayloadSchema>; result: z.output<typeof TakeAnalyzeIssueResultSchema> };
     "take.review": { payload: z.input<typeof TakeReviewPayloadSchema>; result: z.output<typeof TakeReviewResultSchema> };
     "take.runQc": { payload: z.input<typeof TakeRunQcPayloadSchema>; result: z.output<typeof TakeRunQcResultSchema> };
@@ -91,6 +97,7 @@ defineCommandSchemas({
   "take.approve": { payload: TakeApprovePayloadSchema, result: TakeApproveResultSchema },
   "take.finalize": { payload: TakeFinalizePayloadSchema, result: TakeFinalizeResultSchema },
   "take.reportIssue": { payload: TakeReportIssuePayloadSchema, result: TakeReportIssueResultSchema },
+  "take.setEndState": { payload: TakeSetEndStatePayloadSchema, result: TakeSetEndStateResultSchema },
   "take.analyzeIssue": { payload: TakeAnalyzeIssuePayloadSchema, result: TakeAnalyzeIssueResultSchema },
   "take.review": { payload: TakeReviewPayloadSchema, result: TakeReviewResultSchema },
   "take.runQc": { payload: TakeRunQcPayloadSchema, result: TakeRunQcResultSchema },
