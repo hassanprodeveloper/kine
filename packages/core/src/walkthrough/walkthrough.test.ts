@@ -1,9 +1,12 @@
 // V11-T01 (DM-11, Q-V11-2): the whole pipeline through the engine's own commands, headless. The LLM is the in-process fake backend, a
 // take is `media.import` of the fixture clip, and a network guard proves nothing left the machine. Unit test, no behavior spec file.
 import { resolve } from 'node:path';
+import { ulid } from 'ulid';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Treatment } from '@kine/schema';
 import { STAGE_ORDER } from '../queries/projectStages';
+import { lastFrameRelPath } from '../media/last-frame';
+import { walkedTypes } from './manifest';
 import { installNetGuard, type NetGuard } from './net-guard.testlib';
 import { createWalkRig, qcMeasured, until, type WalkRig } from './rig.testlib';
 
@@ -56,6 +59,12 @@ describe('walkthrough (DM-11)', () => {
     expect(rows('SELECT title FROM sequence ORDER BY ord')).toEqual([{ title: 'Night' }, { title: 'Dawn' }]);
   });
 
+  it('script review: Claude reviews the script and nothing changes', async () => {
+    rig.script({ kind: 'ok', output: { summary: 'A clear short script.', problems: [] } });
+    const res = await rig.ok<{ review: { summary: string } }>('script.review', {});
+    expect(res.review.summary).toBe('A clear short script.');
+  });
+
   it('scenes: both scenes are approved one by one and the scenes stage settles', async () => {
     for (const id of sceneIds) await rig.ok('scene.approve', { sceneId: id });
     expect(rows('SELECT approved_at AS a FROM scene').every((r) => r['a'] !== null)).toBe(true);
@@ -80,6 +89,10 @@ describe('walkthrough (DM-11)', () => {
       await rig.ok('scene.writeBible', { sceneId: id });
       expect(rows('SELECT bible_json AS b FROM scene WHERE id = ?', id)[0]!['b']).not.toBeNull();
       await rig.ok('scene.writePlan', { sceneId: id });
+      expect(rows("SELECT status FROM stage_record WHERE subject_id = ? AND stage = 'plan'", id)).toEqual([{ status: 'awaiting_confirmation' }]);
+      await rig.ok('scene.confirmPlan', { sceneId: id });
+      expect(rows("SELECT status FROM stage_record WHERE subject_id = ? AND stage = 'plan'", id)).toEqual([{ status: 'confirmed' }]);
+      await rig.ok('scene.reopenPlan', { sceneId: id });
       expect(rows("SELECT status FROM stage_record WHERE subject_id = ? AND stage = 'plan'", id)).toEqual([{ status: 'awaiting_confirmation' }]);
       await rig.ok('scene.confirmPlan', { sceneId: id });
       expect(rows("SELECT status FROM stage_record WHERE subject_id = ? AND stage = 'plan'", id)).toEqual([{ status: 'confirmed' }]);
@@ -136,6 +149,14 @@ describe('walkthrough (DM-11)', () => {
       const reviewed = await rig.ok<{ pass: boolean }>('take.review', { takeId: take[0]!.id });
       expect(reviewed.pass).toBe(true);
       expect(JSON.parse(rows<{ j: string }>('SELECT review_json AS j FROM take WHERE id = ?', take[0]!.id)[0]!.j).review.pass).toBe(true);
+      // The last frame is a derived file (ffmpeg is stubbed): add its asset row, then Claude writes the end state from it.
+      const video = rows<Record<string, unknown>>('SELECT a.* FROM asset a JOIN take t ON t.output_asset_id = a.id WHERE t.id = ?', take[0]!.id)[0]!;
+      const frame = { ...video, id: ulid(), kind: 'image', role: 'keyframe', parent_asset_id: video['id'], rel_path: lastFrameRelPath(video['rel_path'] as string), state: 'ready' };
+      const cols = Object.keys(frame);
+      rig.open.db.sqlite.prepare(`INSERT INTO asset (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).run(...Object.values(frame));
+      rig.script({ kind: 'ok', output: { endState: { pose: 'Standing', position: 'By the window', light: 'Lamp', props: [] } } });
+      await rig.ok('take.writeEndState', { takeId: take[0]!.id });
+      expect(JSON.parse(rows<{ j: string }>('SELECT end_state_json AS j FROM take WHERE id = ?', take[0]!.id)[0]!.j).source).toBe('claude');
     }
   });
 
@@ -182,6 +203,14 @@ describe('walkthrough (DM-11)', () => {
     expect(next.next.map((n) => n.command)).not.toContain('script.approve');
     expect(guard.calls).toEqual([]);
     expect(rig.hostCalls.spawn).toBe(0);
+  });
+});
+
+describe('walkthrough manifest agrees with the run (DM-12)', () => {
+  it('the dispatched command types equal the manifest, in order', () => {
+    const first = (xs: string[]) => xs.filter((x, i) => xs.indexOf(x) === i);
+    expect(first(rig.commands)).toEqual(first(walkedTypes()));
+    expect(new Set(rig.commands)).toEqual(new Set(walkedTypes()));
   });
 });
 
