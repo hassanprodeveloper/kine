@@ -251,6 +251,14 @@ function useCatalog(): CatalogModelsResult | null {
 
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
+/** The model every shot of the scene uses: `'mixed'` when they differ, `''` when the scene has no shots. */
+export function sharedShotModel(shots: Record<string, unknown> | undefined, sceneId: string): string {
+  const ids = new Set<string>();
+  for (const h of Object.values(shots ?? {}) as { scene_id?: string; model_id?: string | null }[]) if (h.scene_id === sceneId) ids.add(h.model_id ?? '');
+  if (ids.size === 0) return '';
+  return ids.size === 1 ? [...ids][0]! : 'mixed';
+}
+
 /** The inspector of a selected Shots node (DL-93): one "Model for all shots" select → `shot.updateMany`. */
 export function InspectorShotsNode({ nodeId }: { nodeId: string }) {
   const projectId = useKine((s) => s.ui.projectId);
@@ -260,12 +268,15 @@ export function InspectorShotsNode({ nodeId }: { nodeId: string }) {
     const i = sortedScenes(s.entities['scenes']).findIndex((x) => x.id === sceneId);
     return i < 0 ? 'Shots' : `S${pad2(i + 1)} · Shots`;
   });
+  const current = useKine((s) => (sceneId === null ? '' : sharedShotModel(s.entities['shots'], sceneId)));
   const catalog = useCatalog();
   const [error, setError] = useState<string | null>(null);
   if (!isShots || sceneId === null) return <aside className="k-inspector" style={{ flex: 'none' }} aria-label="Inspector" />;
   const models = catalog === null ? [] : usableVideoModels(catalog);
+  // The scene's current model stays visible even when it is no longer usable (e.g. its key was removed).
+  const listed = current === '' || current === 'mixed' || models.some((m) => m.id === current) ? models : [{ id: current, name: current }, ...models];
   const pick = (modelId: string): void => {
-    if (projectId === null || modelId === '') return;
+    if (projectId === null || modelId === '' || modelId === 'mixed') return;
     setError(null);
     getKine()
       .command('shot.updateMany', { sceneId, modelId }, `project:${projectId}`)
@@ -275,9 +286,10 @@ export function InspectorShotsNode({ nodeId }: { nodeId: string }) {
     <Inspector icon="play" title={title} badge={{ tone: 'neutral', icon: null, label: 'Shots' }}>
       <InspectorSection title="Generation">
         <InspectorProp label="Model for all shots">
-          <select aria-label="Model for all shots" className="k-sel" value="" disabled={models.length === 0} onChange={(e) => pick(e.target.value)}>
-            <option value="">Choose a model</option>
-            {models.map((m) => (
+          <select aria-label="Model for all shots" className="k-sel" value={current} disabled={models.length === 0} onChange={(e) => pick(e.target.value)}>
+            {current === '' && <option value="">Choose a model</option>}
+            {current === 'mixed' && <option value="mixed">Mixed models</option>}
+            {listed.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.name}
               </option>

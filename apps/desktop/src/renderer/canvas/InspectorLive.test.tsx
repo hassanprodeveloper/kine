@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { TakeDetailResult } from '@kine/schema';
 import type { KineState } from '../store';
 import type { CatalogModelsResult } from '@kine/schema';
-import { defaultOptionLabel, InspectorCardView, inspectorBadge, qualityLabel, selectInspectorCard } from './InspectorLive';
+import { defaultOptionLabel, InspectorCardView, inspectorBadge, qualityLabel, selectInspectorCard, sharedShotModel } from './InspectorLive';
 
 vi.mock('./ShotCutsLive', () => ({ ShotCutsLive: () => <i data-mock="cuts" /> }));
 vi.mock('./ShotLookPicker', () => ({ ShotLookPicker: () => <i data-mock="looks" /> }));
@@ -95,6 +95,16 @@ describe('InspectorLive', () => {
     const html = renderToStaticMarkup(<InspectorCardView data={d} detail={detail} busy={false} error="not a usable model" onApprove={() => undefined} onFinalize={() => undefined} />);
     expect(html).toContain('role="alert"');
     expect(html).toContain('not a usable model');
+  });
+});
+
+describe('sharedShotModel (DL-93)', () => {
+  it('is the model every shot of the scene uses, mixed when they differ, empty with no shots', () => {
+    const shots = { a: { scene_id: 's1', model_id: 'kling-3.0' }, b: { scene_id: 's1', model_id: 'kling-3.0' }, c: { scene_id: 's2', model_id: 'seedance-2.5' } };
+    expect(sharedShotModel(shots, 's1')).toBe('kling-3.0');
+    expect(sharedShotModel({ ...shots, d: { scene_id: 's1', model_id: 'seedance-2.5' } }, 's1')).toBe('mixed');
+    expect(sharedShotModel(shots, 's3')).toBe('');
+    expect(sharedShotModel(undefined, 's1')).toBe('');
   });
 });
 
