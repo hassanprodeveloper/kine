@@ -42,6 +42,15 @@ export const STYLE_OPTIONS: ReadonlyArray<{ id: VisualStyle; label: string }> = 
 const TONE_OPTIONS: readonly Tone[] = ['warm', 'tense', 'playful', 'dark', 'hopeful', 'epic', 'calm', 'quirky'];
 const RATIOS: readonly FilmBrief['aspectRatio'][] = ['16:9', '9:16', '1:1', '2.39:1'];
 
+/** The red asterisk after the label of a field that must be filled before Create film is enabled. */
+function Required() {
+  return (
+    <span className={styles['required']} aria-hidden="true">
+      {' *'}
+    </span>
+  );
+}
+
 /** One `director.profiles` entry: what the dialog needs of a video-type profile (V3-T07). */
 export interface DialogProfile {
   id: string;
@@ -191,6 +200,7 @@ export function NewFilmDialog({ videoModels, profiles = [], onCreate, onClose, e
         <div className="k-field">
           <label className="k-field__label" htmlFor="new-film-name">
             Film name
+            <Required />
           </label>
           <Input id="new-film-name" placeholder="Film name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </div>
@@ -210,7 +220,10 @@ export function NewFilmDialog({ videoModels, profiles = [], onCreate, onClose, e
         {edit === undefined && profiles.length > 0 ? <VideoTypeGrid profiles={profiles} value={videoType} onChange={setVideoType} /> : null}
         {edit === undefined && profile !== undefined ? <PreferenceFields inputs={inputs} touched={touched} onTouch={touch} custom={custom} onCustom={setCustom} /> : null}
         <div className="k-field" role="group" aria-label="Film type">
-          <span className="k-field__label">Film type</span>
+          <span className="k-field__label">
+            Film type
+            <Required />
+          </span>
           <div className={styles['tiles']}>
             {TYPE_OPTIONS.map((t) => (
               <button
@@ -233,7 +246,10 @@ export function NewFilmDialog({ videoModels, profiles = [], onCreate, onClose, e
           ) : null}
         </div>
         <div className="k-field" role="group" aria-label="Visual style">
-          <span className="k-field__label">Visual style</span>
+          <span className="k-field__label">
+            Visual style
+            <Required />
+          </span>
           <div className={styles['tiles']}>
             {STYLE_OPTIONS.map((s, i) => (
               <button
