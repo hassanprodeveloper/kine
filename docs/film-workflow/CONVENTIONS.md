@@ -61,6 +61,7 @@ New behavior IDs in this plan use the namespace `DM` (demo), `ST` (stages), `SL`
 - One commit per task: `<type>(<scope>): <task-id> <title>`, body listing the IDs satisfied. Never `git commit -am`, never rewrite history, never skip hooks, no AI attribution. Run `git config core.hooksPath .githooks` once.
 - Docs the card lists are updated in the same commit.
 - Builders write only inside their row worktree (`.worktrees/<ID>`); never into the main checkout by absolute path.
+- Two lanes share this machine. Never run `pkill`, `killall` or `kill` by name or pattern (for example `pkill -f task-gate`): it kills the other lane's gate. Stop only a PID you started yourself. Write gate and test logs inside your worktree (for example `out/gate-<ID>.log`), never to a shared path such as `/tmp/g.log`.
 - Push only when the owner asks.
 
 ## Grounding

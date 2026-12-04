@@ -18,6 +18,7 @@ These rules replace §1–§3 below for redesign work; §4 and §5 still apply.
 - **Context budget (DL-66).** Every turn re-sends everything you have read, so each file you print is paid for again on every later turn. Work like a surgeon:
   - Find before you read: `grep -n` for the symbol, then read only that range (`Read` with `offset`/`limit`, or `sed -n a,bp`), about 80 lines at a time. Print a whole file only when it is under 150 lines.
   - Read each range once. Keep the line numbers you need in your notes instead of re-reading.
+  - Never `pkill`/`killall`/`kill` by name or pattern (e.g. `pkill -f task-gate`): another lane's gate runs on this machine. Kill only a PID you started. Logs go inside your worktree, never `/tmp/g.log`.
   - Stay inside your worktree. Never read another session's scratchpad or `out/` files except your own gate logs.
   - Pipe long command output to a file and `tail`/`grep` it. The gate already prints a short summary.
   - Batch independent reads and searches into one turn.
