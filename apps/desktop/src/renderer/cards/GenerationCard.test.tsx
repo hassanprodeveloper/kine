@@ -628,6 +628,8 @@ describe('CheckView (V14-T10)', () => {
   it('lists issues with type, severity and field, or says nothing was found', () => {
     const out = renderToStaticMarkup(<CheckView {...none} result={{ ok: false, issues: [{ type: 'content_risk', severity: 'high', note: 'May be filtered', field: 'subjectAction' }] }} />);
     expect(out).toContain('high · content risk (subjectAction): May be filtered');
+    // The note must not sit in the fixed two-line warning slot (k-vcard__warn clips at 32px), or it is cut off.
+    expect(out).not.toContain('k-vcard__warn');
     expect(renderToStaticMarkup(<CheckView {...none} result={{ ok: true, issues: [] }} />)).toContain('No problems found');
   });
   it('is disabled while checking', () => {

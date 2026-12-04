@@ -414,7 +414,7 @@ export function CheckView({ busy, result, error, onCheck }: CheckViewProps) {
       {result !== null && result.issues.length > 0 ? (
         <ul data-testid="check-issues">
           {result.issues.map((i, n) => (
-            <li key={n} className="caption k-vcard__warn" data-testid="check-issue">
+            <li key={n} className={`caption ${styles['warn']}`} data-testid="check-issue">
               {`${i.severity} · ${i.type.replace('_', ' ')}${i.field !== undefined ? ` (${i.field})` : ''}: ${i.note}`}
             </li>
           ))}
