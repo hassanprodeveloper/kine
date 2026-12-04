@@ -78,6 +78,7 @@ flowchart LR
 - Lane B (carry-forward): V13 rows without schema (T11, T12, T03, T05, T06, T10 first) → the rest of V13 after V3 → V14 → V16 → V15.
 - V11 closes after both lanes.
 - V17 (final audit, after V11): lane A T01 → T09 → T05 → T06 → T08 → T04 → T07 → T02 → T11 → T10; lane B T03 → T12 → T21, T19 → T13 → T14 → T15 → T16 → T17 → T18 → T20 (dependencies in [`tasks/V17.md`](tasks/V17.md)).
+- V18 (provider adapters, owner request 2026-12-04): lane A T01 → T02 → T04 → T05 → T07; lane B T03 → T06 after T01 (dependencies in [`tasks/V18.md`](tasks/V18.md)).
 
 Single-lane run order: V0 → V2 → V3 → V13 → V6 → V7 → V4 → V9 → V12 → V14 → V8 → V5 → V10 → V16 → V15 → V11 → V17. **V1 (fake engine) is paused by the owner (2026-12-03)** and rejoins right after V0 if resumed; V2 no longer depends on it. Each slice closes (`--close V<n>`) before the next starts. Reasons: V1 first because every later task's gate and demo walkthrough depend on it; V7 is the largest quality gain and is deterministic, so it is early; V5 and V8 change the largest structures and wait for data from earlier slices.
 
