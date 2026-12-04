@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { FilmContextBody, acceptProposal, proposeContext, saveContextEdit, type ContextClient, type FilmContextBodyProps } from './FilmContextDialog';
+import { FilmContextBody, acceptProposal, cancelEdit, discardProposal, proposeContext, saveContextEdit, type ContextClient, type FilmContextBodyProps } from './FilmContextDialog';
 
+const S = 'project:p1' as const;
 const noop = () => undefined;
 const props: FilmContextBodyProps = { context: { markdown: '## Look\nWarm', rev: 3, source: 'llm' }, editing: false, draft: '', proposal: null, busy: false, error: null, onDraft: noop, onEdit: noop, onCancel: noop, onSave: noop, onUpdate: noop, onAccept: noop, onDiscard: noop, onClose: noop };
 const stub = () => {
@@ -42,23 +43,33 @@ describe('film context dialog', () => {
   });
   it('Accept sends one llm write; propose alone writes nothing', async () => {
     const c = stub();
-    const p = await proposeContext(c);
+    const p = await proposeContext(c, S);
     expect(c.command).toHaveBeenCalledTimes(1);
-    expect(c.command).toHaveBeenCalledWith('filmContext.update', { mode: 'propose' });
-    expect(c.query).toHaveBeenCalledWith('llm.runResult', { runId: 'r1' });
-    await acceptProposal(c, p);
+    expect(c.command).toHaveBeenCalledWith('filmContext.update', { mode: 'propose' }, S);
+    expect(c.query).toHaveBeenCalledWith('llm.runResult', { runId: 'r1' }, S);
+    await acceptProposal(c, S, p);
     expect(c.command).toHaveBeenCalledTimes(2);
-    expect(c.command).toHaveBeenLastCalledWith('filmContext.update', { mode: 'write', markdown: 'New text', source: 'llm' });
+    expect(c.command).toHaveBeenLastCalledWith('filmContext.update', { mode: 'write', markdown: 'New text', source: 'llm' }, S);
   });
   it('Save of a hand edit sends one user write', async () => {
     const c = stub();
-    await saveContextEdit(c, 'mine');
+    await saveContextEdit(c, S, 'mine');
     expect(c.command).toHaveBeenCalledTimes(1);
-    expect(c.command).toHaveBeenCalledWith('filmContext.update', { mode: 'write', markdown: 'mine', source: 'user' });
+    expect(c.command).toHaveBeenCalledWith('filmContext.update', { mode: 'write', markdown: 'mine', source: 'user' }, S);
+  });
+  it('Discard and Cancel send nothing', () => {
+    const c = stub();
+    const setP = vi.fn();
+    const setE = vi.fn();
+    discardProposal(setP, setE);
+    cancelEdit(setP, setE);
+    expect(setP).toHaveBeenCalledWith(null);
+    expect(c.command).not.toHaveBeenCalled();
+    expect(c.query).not.toHaveBeenCalled();
   });
   it('rejects an unreadable proposal', async () => {
     const c = stub();
     c.query.mockResolvedValueOnce(null as never);
-    await expect(proposeContext(c)).rejects.toThrow('nothing readable');
+    await expect(proposeContext(c, S)).rejects.toThrow('nothing readable');
   });
 });

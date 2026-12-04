@@ -139,3 +139,11 @@ describe('Film node footer (V16-T03)', () => {
     }
   });
 });
+
+describe('Film node Film context button (V17-T20)', () => {
+  const view = (extra: object) => renderToStaticMarkup(createElement(FilmNodeView, { sub: '', badge: { tone: 'brand', icon: 'loader', label: 'In progress' }, rows: [], onEditBrief: () => undefined, ...extra }));
+  it('sits after Guide when onOpenContext is given, and is absent otherwise', () => {
+    expect(view({ guide: { label: 'Guide: Basic', writing: false, onOpen: () => undefined, onOpenContext: () => undefined } })).toMatch(/>Guide<\/button><button[^>]*>Film context<\/button>/);
+    expect(view({ guide: { label: 'Guide: Basic', writing: false, onOpen: () => undefined } })).not.toContain('Film context');
+  });
+});

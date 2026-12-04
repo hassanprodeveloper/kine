@@ -9,14 +9,15 @@ import { getKine } from '../kine';
 import styles from './GuideDialog.module.css';
 
 export type FilmContext = QueryMap['film.context']['result'];
+export type Stream = `project:${string}`;
 export interface Proposal {
   markdown: string;
   changeSummary: string;
 }
 /** The slice of the bridge the dialog uses; tests pass a stub. */
 export interface ContextClient {
-  command(type: 'filmContext.update', payload: Record<string, unknown>): Promise<unknown>;
-  query(type: 'llm.runResult', payload: { runId: string }): Promise<unknown>;
+  command(type: 'filmContext.update', payload: Record<string, unknown>, stream: Stream): Promise<unknown>;
+  query(type: 'llm.runResult', payload: { runId: string }, stream: Stream): Promise<unknown>;
 }
 
 export const WAITING_LINE = 'The film context is written when you approve the script.';
@@ -29,24 +30,34 @@ export function wordCount(markdown: string): number {
 }
 
 /** Stores a hand edit once. */
-export async function saveContextEdit(c: ContextClient, markdown: string): Promise<{ words: number }> {
-  const res = (await c.command('filmContext.update', { mode: 'write', markdown, source: 'user' })) as { words?: number };
+export async function saveContextEdit(c: ContextClient, stream: Stream, markdown: string): Promise<{ words: number }> {
+  const res = (await c.command('filmContext.update', { mode: 'write', markdown, source: 'user' }, stream)) as { words?: number };
   return { words: res.words ?? wordCount(markdown) };
 }
 
 /** Runs the propose step and reads its result. */
-export async function proposeContext(c: ContextClient): Promise<Proposal> {
-  const res = (await c.command('filmContext.update', { mode: 'propose' })) as { runId?: string };
+export async function proposeContext(c: ContextClient, stream: Stream): Promise<Proposal> {
+  const res = (await c.command('filmContext.update', { mode: 'propose' }, stream)) as { runId?: string };
   if (res.runId === undefined) throw new Error('Claude returned no run');
-  const raw = (await c.query('llm.runResult', { runId: res.runId })) as Partial<Proposal> | null;
+  const raw = (await c.query('llm.runResult', { runId: res.runId }, stream)) as Partial<Proposal> | null;
   if (raw === null || typeof raw.markdown !== 'string' || typeof raw.changeSummary !== 'string') throw new Error('Claude returned nothing readable');
   return { markdown: raw.markdown, changeSummary: raw.changeSummary };
 }
 
 /** Stores the accepted proposal once. */
-export async function acceptProposal(c: ContextClient, p: Proposal): Promise<{ words: number }> {
-  const res = (await c.command('filmContext.update', { mode: 'write', markdown: p.markdown, source: 'llm' })) as { words?: number };
+export async function acceptProposal(c: ContextClient, stream: Stream, p: Proposal): Promise<{ words: number }> {
+  const res = (await c.command('filmContext.update', { mode: 'write', markdown: p.markdown, source: 'llm' }, stream)) as { words?: number };
   return { words: res.words ?? wordCount(p.markdown) };
+}
+
+/** Discard and Cancel only reset local state; they never touch the bridge. */
+export function discardProposal(setProposal: (p: Proposal | null) => void, setError: (e: string | null) => void): void {
+  setProposal(null);
+  setError(null);
+}
+export function cancelEdit(setEditing: (v: boolean) => void, setError: (e: string | null) => void): void {
+  setEditing(false);
+  setError(null);
 }
 
 export interface FilmContextBodyProps {
@@ -194,34 +205,28 @@ export function FilmContextDialog({ stream, onClose, client }: { stream: `projec
           setError(null);
           setEditing(true);
         }}
-        onCancel={() => {
-          setEditing(false);
-          setError(null);
-        }}
+        onCancel={() => cancelEdit(setEditing, setError)}
         onSave={() =>
           run(async () => {
-            await saveContextEdit(c, draft);
+            await saveContextEdit(c, stream, draft);
             setEditing(false);
             await refetch();
           }, 'The context could not be saved')
         }
         onUpdate={() =>
           run(async () => {
-            setProposal(await proposeContext(c));
+            setProposal(await proposeContext(c, stream));
           }, 'Claude could not update the context')
         }
         onAccept={() =>
           run(async () => {
             if (proposal === null) return;
-            await acceptProposal(c, proposal);
+            await acceptProposal(c, stream, proposal);
             setProposal(null);
             await refetch();
           }, 'The context could not be saved')
         }
-        onDiscard={() => {
-          setProposal(null);
-          setError(null);
-        }}
+        onDiscard={() => discardProposal(setProposal, setError)}
         onClose={onClose}
       />
     </Dialog>
