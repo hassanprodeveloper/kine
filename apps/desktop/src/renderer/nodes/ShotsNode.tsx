@@ -4,7 +4,9 @@
 // `data = { id }` only (13 §8). The card ids come from the project snapshot's `shotsCards` (S2-T04a) and from live
 // `card.upserted` / `shot.upserted` patches; the shot, card, take and attempt rows come with the project snapshot (S2-T04d) and
 // its live patches, so the node sends no query. C7: below 40% zoom the node renders its header only.
-import { memo } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { quoteLabel } from '@kine/schema';
+import type { KineClient } from '@kine/schema/client';
 import type { Node, NodeProps } from '@xyflow/react';
 import { useShallow } from 'zustand/react/shallow';
 import { useEntity, useKine, type KineState } from '../store';
@@ -15,6 +17,9 @@ import { ShotsNodeView, type ShotsStripItem } from '../canvas/design/ShotsNodeVi
 import { getKine } from '../kine';
 import { stateBadge, stateFrame } from './script/stateBadge';
 import { sortedScenes } from './ScenesNode';
+import { Dialog } from '../sheets/Dialog';
+import { blockedReason, useProjectNext } from '../scenes/blocked';
+import { useProjectStages } from '../scenes/StageStrip';
 
 interface ShotRow {
   scene_id?: string;
@@ -29,6 +34,87 @@ interface ShotRow {
 interface CardRow {
   kind?: string;
   shot_id?: string | null;
+  selected_take_id?: string | null;
+  current_take_id?: string | null;
+  take_count?: number;
+}
+
+interface TakeRow {
+  kind?: string;
+  status?: string;
+}
+
+/** The "Needs review" node badge (V17-T13, the W16 label pattern). */
+const NEEDS_REVIEW: BadgeSpec = { tone: 'warning', icon: null, label: 'Needs review' };
+
+/** Shots of the node that Finalize approved would run: approved, with a ready draft as the selected take (A-8). */
+export function finalizableCount(s: Pick<KineState, 'entities'>, key: string): number {
+  let n = 0;
+  for (const id of cardIdsOf(key)) {
+    const card = s.entities['cards']?.[id] as CardRow | undefined;
+    const shot = s.entities['shots']?.[card?.shot_id ?? ''] as ShotRow | undefined;
+    if (typeof shot?.approved_at !== 'number') continue;
+    const take = s.entities['takes']?.[card?.selected_take_id ?? card?.current_take_id ?? ''] as TakeRow | undefined;
+    if (take?.kind === 'draft' && take.status === 'ready') n += 1;
+  }
+  return n;
+}
+
+/** Cards of the node with no take yet: what Generate drafts will draft. */
+export function draftableCount(s: Pick<KineState, 'entities'>, key: string): number {
+  return cardIdsOf(key).filter((id) => ((s.entities['cards']?.[id] as CardRow | undefined)?.take_count ?? 0) === 0).length;
+}
+
+export interface FooterDialog {
+  kind: 'drafts' | 'finalize';
+  text: string;
+}
+
+/**
+ * The footer flow of one Shots node, no React: Generate drafts quotes first and sends only on `confirm`; Finalize approved
+ * asks with fixed copy (no quote query, Q-V17-1); Write prompts sends at once. Each command goes out once per press.
+ */
+export function createShotsFooter(
+  client: Pick<KineClient, 'query' | 'command'>,
+  stream: `project:${string}`,
+  shotsNodeId: string,
+  sceneId: string | null,
+  counts: () => { drafts: number; finalize: number },
+  set: (patch: { dialog?: FooterDialog | null; promptsBusy?: boolean }) => void,
+) {
+  let dialog: FooterDialog | null = null;
+  const show = (d: FooterDialog | null): void => {
+    dialog = d;
+    set({ dialog: d });
+  };
+  return {
+    async askDrafts(): Promise<void> {
+      const q = await client.query('shots.quote', { shotsNodeId }, stream);
+      const n = counts().drafts;
+      show({ kind: 'drafts', text: `This drafts ${n} ${n === 1 ? 'shot' : 'shots'} and spends ${quoteLabel(q)}.` });
+    },
+    askFinalize(): void {
+      const n = counts().finalize;
+      show({ kind: 'finalize', text: `Finalize ${n} approved ${n === 1 ? 'shot' : 'shots'}? This uses provider credits.` });
+    },
+    cancel: (): void => show(null),
+    async confirm(): Promise<void> {
+      const d = dialog;
+      if (d === null) return;
+      show(null);
+      if (d.kind === 'drafts') await client.command('shots.generateDrafts', { shotsNodeId }, stream);
+      else await client.command('shots.finalizeApproved', { shotsNodeId }, stream);
+    },
+    async writePrompts(): Promise<void> {
+      if (sceneId === null) return;
+      set({ promptsBusy: true });
+      try {
+        await client.command('shot.writePrompts', { sceneId }, stream);
+      } finally {
+        set({ promptsBusy: false });
+      }
+    },
+  };
 }
 
 /** The Shots node of reference/canvas-full-pipeline.html once every shot is approved. */
@@ -162,23 +248,68 @@ export default memo(function ShotsNode({ data, selected }: NodeProps<ShotsFlowNo
   );
   const projectId = useKine((s) => s.ui.projectId);
   const lod = useLowDetail(); // a flow node always renders inside React Flow
+  const sceneId = useKine((s) => (s.entities['nodes']?.[id] as { ref_id?: string | null } | undefined)?.ref_id ?? null);
+  const version = useKine((s) => (projectId === null ? 0 : (s.streams[`project:${projectId}`] ?? 0)));
+  const next = useProjectNext(version);
+  const stages = useProjectStages(version);
+  const drafts = useKine((s) => draftableCount(s, key));
+  const finalize = useKine((s) => finalizableCount(s, key));
+  const [footer, setFooter] = useState<{ dialog: FooterDialog | null; promptsBusy: boolean }>({ dialog: null, promptsBusy: false });
+  const countsRef = useRef({ drafts, finalize });
+  countsRef.current = { drafts, finalize };
+  const flow = useRef<ReturnType<typeof createShotsFooter> | null>(null);
+  useEffect(() => {
+    flow.current = createShotsFooter(getKine(), `project:${projectId ?? ''}`, id, sceneId, () => countsRef.current, (p) => setFooter((f) => ({ ...f, ...p })));
+  }, [projectId, id, sceneId]);
+  const run = useCallback((f: (c: NonNullable<typeof flow.current>) => unknown) => {
+    if (flow.current !== null) void Promise.resolve(f(flow.current)).catch(() => undefined);
+  }, []);
 
   const ids = cardIdsOf(key);
   const items: ShotsStripItem[] = ids.map((cardId, i) => ({ key: cardId, chained: chainKey[i] === '1', card: <ShotCard cardId={cardId} lod={lod} /> }));
   const frame = stateFrame(state);
+  const ready = state === 'ready';
+  const blockedBy = sceneId === null ? undefined : next.find((n) => n.command === 'shots.generateDrafts' && n.scope.id === sceneId)?.blockedBy;
+  const draftsReason = blockedBy === undefined ? undefined : blockedReason(next, 'shots.generateDrafts', sceneId ?? '');
+  const needsReview = stages.some((st) => st.stage === 'shot' && (st.counts.needs_review ?? 0) > 0);
+  const stateB = stateBadge(state);
+  const badge = allApproved ? ALL_APPROVED : needsReview && frame === undefined && state !== 'preparing' ? NEEDS_REVIEW : stateB;
   return (
     <div data-testid="shots-node" data-node-id={id}>
       <ShotsNodeView
         title={title}
         sub={sub}
-        badge={allApproved ? ALL_APPROVED : stateBadge(state)}
+        badge={badge}
         cards={[]}
         items={items}
         summary={summary}
         selected={selected === true}
         lod={lod}
+        {...(ready
+          ? {
+              actions: { draftsDisabled: draftsReason !== undefined, finalizeDisabled: finalize === 0, finalizeVariant: finalize > 0 ? ('outline' as const) : ('secondary' as const) },
+              ...(draftsReason === undefined ? {} : { draftsTitle: draftsReason }),
+              onGenerateDrafts: () => run((c) => c.askDrafts()),
+              onFinalize: () => run((c) => c.askFinalize()),
+              onWritePrompts: () => run((c) => c.writePrompts()),
+              writePromptsBusy: footer.promptsBusy,
+            }
+          : {})}
         {...(frame === undefined ? {} : { frame, onRetry: () => void getKine().command('node.retry', { id }, `project:${projectId ?? ''}`) })}
       />
+      {footer.dialog !== null && (
+        <Dialog title={footer.dialog.kind === 'drafts' ? 'Generate drafts?' : 'Finalize approved?'} onClose={() => run((c) => c.cancel())} width={460}>
+          <p className="k-dialog__text">{footer.dialog.text}</p>
+          <div className="k-dialog__actions">
+            <button type="button" className="k-btn k-btn--secondary" onClick={() => run((c) => c.cancel())}>
+              Cancel
+            </button>
+            <button type="button" className="k-btn k-btn--primary" onClick={() => run((c) => c.confirm())}>
+              {footer.dialog.kind === 'drafts' ? 'Generate drafts' : 'Finalize approved'}
+            </button>
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 });

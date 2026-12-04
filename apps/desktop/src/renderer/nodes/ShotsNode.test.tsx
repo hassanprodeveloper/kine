@@ -8,7 +8,8 @@ import { GenerationCard } from '../cards/GenerationCard';
 import { ShotsNodeView } from '../canvas/design/ShotsNodeView';
 import { kineStore } from '../store';
 import { connectProjectStream, parseSnapshot, seedFromSnapshot } from '../store/project-stream';
-import ShotsNode, { formatDuration, selectShotsSummary, shotsCardKey } from './ShotsNode';
+import ShotsNode, { createShotsFooter, draftableCount, finalizableCount, formatDuration, selectShotsSummary, shotsCardKey } from './ShotsNode';
+import { blockedReason } from '../scenes/blocked';
 
 const query = vi.hoisted(() => vi.fn());
 vi.mock('../kine', () => ({ getKine: () => ({ query, command: vi.fn(), subscribe: vi.fn() }) }));
@@ -182,5 +183,71 @@ describe('ShotsNodeView Retry (C6, W4)', () => {
   });
   it('shows no Retry on a ready node', () => {
     expect(renderToStaticMarkup(<ShotsNodeView {...props} onRetry={vi.fn()} />)).not.toContain('Retry');
+  });
+});
+
+// V17-T13: footer flow with a stub client (no DOM; the press handlers call these functions).
+describe('Shots node footer (V17-T13)', () => {
+  const stream = 'project:p1' as const;
+  const make = (counts = { drafts: 3, finalize: 2 }) => {
+    const q = vi.fn().mockResolvedValue({ amount: 4, unit: 'credits', confidence: 'exact' });
+    const cmd = vi.fn().mockResolvedValue({});
+    const dialogs: unknown[] = [];
+    const f = createShotsFooter({ query: q, command: cmd } as never, stream, NODE, 'sc1', () => counts, (p) => dialogs.push(p));
+    return { f, q, cmd, dialogs };
+  };
+  it('Generate drafts quotes, confirms, then sends once; Cancel sends nothing', async () => {
+    const a = make();
+    await a.f.askDrafts();
+    expect(a.q).toHaveBeenCalledWith('shots.quote', { shotsNodeId: NODE }, stream);
+    expect(a.dialogs[0]).toEqual({ dialog: { kind: 'drafts', text: 'This drafts 3 shots and spends 4 credits.' } });
+    a.f.cancel();
+    await a.f.confirm();
+    expect(a.cmd).not.toHaveBeenCalled();
+    await a.f.askDrafts();
+    await a.f.confirm();
+    await a.f.confirm();
+    expect(a.cmd.mock.calls).toEqual([['shots.generateDrafts', { shotsNodeId: NODE }, stream]]);
+  });
+  it('Finalize approved confirms with fixed copy then sends once', async () => {
+    const a = make();
+    a.f.askFinalize();
+    expect(a.dialogs[0]).toEqual({ dialog: { kind: 'finalize', text: 'Finalize 2 approved shots? This uses provider credits.' } });
+    await a.f.confirm();
+    expect(a.cmd.mock.calls).toEqual([['shots.finalizeApproved', { shotsNodeId: NODE }, stream]]);
+  });
+  it('Write prompts sends shot.writePrompts once and is busy meanwhile', async () => {
+    const a = make();
+    await a.f.writePrompts();
+    expect(a.cmd.mock.calls).toEqual([['shot.writePrompts', { sceneId: 'sc1' }, stream]]);
+    expect(a.dialogs).toEqual([{ promptsBusy: true }, { promptsBusy: false }]);
+  });
+  it('counts finalizable and draftable shots from the store', () => {
+    kineStore.setState((s) => ({
+      entities: {
+        ...s.entities,
+        ...base(),
+        takes: { t1: { kind: 'draft', status: 'ready' } },
+        cards: { c1: { id: 'c1', kind: 'shot_video', shot_id: 'h1', selected_take_id: 't1', take_count: 1 }, c0: { id: 'c0', kind: 'shot_video', shot_id: 'h0', take_count: 0 } },
+        shotsCards: {},
+      },
+    }));
+    expect(finalizableCount(kineStore.getState(), 'c0,c1')).toBe(1);
+    expect(draftableCount(kineStore.getState(), 'c0,c1')).toBe(1);
+    expect(finalizableCount(kineStore.getState(), 'c0')).toBe(0);
+  });
+  it('a blocked scene disables Generate drafts with the reason; the view shows the badge and Write prompts', () => {
+    const next = [{ command: 'shots.generateDrafts', scope: { type: 'scene' as const, id: 'sc1' }, blockedBy: { stage: 'plan', reason: 'Confirm this scene\'s plan first.' } }];
+    expect(blockedReason(next, 'shots.generateDrafts', 'sc1')).toBe('Confirm this scene\'s plan first.');
+    const html = renderToStaticMarkup(
+      <ShotsNodeView
+        title="t" sub="s" badge={{ tone: 'warning', icon: null, label: 'Needs review' }} cards={[]} items={[]} summary="x"
+        actions={{ draftsDisabled: true, finalizeDisabled: true, finalizeVariant: 'secondary' }}
+        draftsTitle="Confirm this scene's plan first." onWritePrompts={() => undefined} onGenerateDrafts={() => undefined}
+      />,
+    );
+    expect(html).toContain('Needs review');
+    expect(html).toContain('k-btn k-btn--ghost k-btn--sm');
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*title="Confirm this scene&#x27;s plan first\."[^>]*>Generate drafts/);
   });
 });

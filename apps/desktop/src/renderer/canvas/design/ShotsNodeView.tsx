@@ -41,6 +41,11 @@ export interface ShotsNodeViewProps extends NodeViewProps {
   actions?: ShotsActions;
   onGenerateDrafts?(): void;
   onFinalize?(): void;
+  /** Third footer button (A-V17-T13-1): Claude writes the shot prompts of the scene. */
+  onWritePrompts?(): void;
+  writePromptsBusy?: boolean;
+  /** Tooltip of Generate drafts (the blocked reason while disabled). */
+  draftsTitle?: string;
   /** failed / interrupted: the footer shows Retry (`node.retry`); the strip keeps its output. */
   onRetry?(): void;
   retryBusy?: boolean;
@@ -48,7 +53,7 @@ export interface ShotsNodeViewProps extends NodeViewProps {
   frame?: 'failed' | 'interrupted';
 }
 
-export function ShotsNodeView({ title, sub, badge, cards, items, summary, actions, onGenerateDrafts, onFinalize, onRetry, retryBusy, frame, ...view }: ShotsNodeViewProps) {
+export function ShotsNodeView({ title, sub, badge, cards, items, summary, actions, onGenerateDrafts, onFinalize, onWritePrompts, writePromptsBusy, draftsTitle, onRetry, retryBusy, frame, ...view }: ShotsNodeViewProps) {
   const strip: readonly ShotsStripItem[] = items ?? cards.map(({ chained, ...card }) => ({ key: card.shotId, chained: chained === true, card: <VideoCard {...card} /> }));
   return (
     <NodeFrame {...view} {...(frame === undefined ? {} : { frame })} kind="shots" ports={{ in: true, out: true }} icon="film" title={title} sub={sub} badge={badge}>
@@ -72,7 +77,14 @@ export function ShotsNodeView({ title, sub, badge, cards, items, summary, action
         )}
         {actions !== undefined && (
           <>
-            <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={actions.draftsDisabled} onClick={onGenerateDrafts}>
+            {onWritePrompts !== undefined && (
+              <>
+                <button className="k-btn k-btn--ghost k-btn--sm" type="button" disabled={writePromptsBusy === true} onClick={onWritePrompts}>
+                  Write prompts
+                </button>{' '}
+              </>
+            )}
+            <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={actions.draftsDisabled} title={draftsTitle} onClick={onGenerateDrafts}>
               Generate drafts
             </button>{' '}
             <button
