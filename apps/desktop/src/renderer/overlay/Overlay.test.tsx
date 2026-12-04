@@ -146,3 +146,21 @@ describe('Review section mount (V9-T09)', () => {
     expect(html()).not.toContain('take-review');
   });
 });
+
+describe('overlay close button', () => {
+  // closeOverlay(store = kineStore) is the real onClose: a click event passed through would be taken as the store and nothing closes.
+  it('calls onClose with no arguments, never the click event', () => {
+    const calls: unknown[][] = [];
+    const find = (n: unknown): { props: { onClick(e: unknown): void } } | null => {
+      if (n === null || typeof n !== 'object') return null;
+      if (Array.isArray(n)) return n.map(find).find((x) => x !== null) ?? null;
+      const el = n as { props?: { label?: string; children?: unknown } };
+      if (el.props?.label === 'Close') return el as { props: { onClick(e: unknown): void } };
+      return find(el.props?.children);
+    };
+    const close = find(OverlayView(props({ onClose: (...a: unknown[]) => void calls.push(a) })));
+    expect(close).not.toBeNull();
+    close!.props.onClick({ type: 'click' });
+    expect(calls).toEqual([[]]);
+  });
+});

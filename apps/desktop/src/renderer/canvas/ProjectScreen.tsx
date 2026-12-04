@@ -225,7 +225,7 @@ export default function ProjectScreen() {
       </AppShell>
       {projectId !== null && overlayTakeId !== null ? (
         <Suspense fallback={null}>
-          <Overlay key={overlayTakeId} projectId={projectId} takeId={overlayTakeId} onClose={closeOverlay} />
+          <Overlay key={overlayTakeId} projectId={projectId} takeId={overlayTakeId} onClose={() => closeOverlay()} />
         </Suspense>
       ) : null}
     </>
