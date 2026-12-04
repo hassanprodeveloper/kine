@@ -78,7 +78,7 @@ Event = { seq: number, ts: number, type: EventType, entityId: string, data: unkn
 | `idea.upserted` | idea row fields (changed only) | ✓ |
 | `export.updated` | exportId, state, progress, out_rel_path, error | ✓ |
 | `lesson.upserted` | lesson row fields, changed only (status `proposed`\|`approved`\|`dismissed`\|`retired`; `LessonUpsertedSchema` in `packages/schema/src/events/lesson.ts`); emitted by every lesson write: `lesson.approve`, `dismiss`, `setEnabled`, `update`, a proposal or merge from `take.analyzeIssue` / `issue.remember`, and the auto-retire in `take.analyzeIssue` (DL-100, DL-110) | ✓ |
-| ~~`catalog.updated` (app)~~ | struck (A-V17-1, DL-V17-T01): no code emits or handles it; model health comes from `catalog.models` | — |
+| ~~`catalog.updated` (app)~~ | struck (A-V17-1, DL-122): no code emits or handles it; model health comes from `catalog.models` | — |
 | `stage.updated` | `{projectId, stage, subjectId, status, previousStatus, reason?}`; a stage record was written or moved (`previousStatus` null for a new row; `reason`: `invalidated`, `reopened`, `user` or `engine`; `entityId` is the stage record id; `StageUpdatedSchema` in `packages/schema/src/events/stage.ts`) | ✓ |
 | `scene.reopened` | projectId, sceneId, invalidatedCount, `reason?` (the reopen reason, A-O17) | ✓ |
 

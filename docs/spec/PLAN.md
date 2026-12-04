@@ -490,7 +490,7 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 - QC on every ready take (Q-V9-3, DL-117): QC runs only on `take.runQc`; running it automatically after each take becomes ready needs an owner decision (DL-50).
 - Contact sheet as review input (Q-V9-4, DL-117): the sheet and strips are shown to the user but not sent to `take.review`; sending them needs a measured gain (V10).
 - `take.review` SKILL.md (Q-V9-2, DL-117): instructions are inline in `packages/core/src/llm/steps/take-review.ts`; move them to a `take-review/SKILL.md` if V10 shows they are too short.
-- `card.cancel` and `card.delete` (A-V17-2, DL-V17-T01): not built; a provider cancel needs per-provider facts not yet sourced; 04 §3 `generating → cancelled` is unreachable from the UI.
+- `card.cancel` and `card.delete` (A-V17-2, DL-122): not built; a provider cancel needs per-provider facts not yet sourced; 04 §3 `generating → cancelled` is unreachable from the UI.
 - `storage.scan` and `storage.resolveOrphans` (A-V17-1): not built; the Storage tool uses `storage.usage`, `storage.deleteUnselectedTakes`, `storage.purgeProxies`.
 - `llm.setDefault` and `llm.updateSettings` (A-V17-1): not built; V1 has one backend (`claude-cli`).
 - Step `prompt.rewriteWithSkills` (A-V17-1, DL-14): not built; the deterministic formatter is the only final-prompt path.

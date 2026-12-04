@@ -51,3 +51,7 @@
 - Spec 03 (`credits.writeManifest`), 10 §7 (`buildDeliverableManifest` in `export/credits.ts`) and 14 (`WALKTHROUGH`, `EXCLUDED`, `createFakeBackend`, `discoverCommands`, `STAGE_ORDER`) grepped in the code; all exist, no edit needed.
 - `FW/handoff-requests.md` gained a Status column: all 13 rows `waits for owner (Q-O1)`; the handoff text carries none of the proposed wording (grep for "reopen" in `design/docs` finds only onboarding O1).
 - PLAN Open items gained two V11 entries (demo-engine walkthrough, Write manifest control). `FW/tasks/V1.md` backfill entries mark the walkthrough as walked by V11-T01 with imports. `FW/README.md` §4 Cards column and §5 walkthrough note updated; repo README Develop line names the walkthrough test. `A-<TaskID>-<n>` ids unchanged.
+
+## V17 renumber
+
+- `docs/spec/README.md` row `DL-V17-T01` became `DL-122` (next free after DL-121; only task-named row left). Every reference replaced in `docs/` (spec 03, PLAN, DECISIONS, V17 notes/card, verification). `A-V17-n` ids unchanged. Grep `DL-V17` finds none.
