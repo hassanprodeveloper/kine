@@ -51,7 +51,7 @@ flowchart LR
 |---|---|
 | Home | First nav row; opens the Studio. Selected by default at launch |
 | Projects section | Header "Projects" with **Import project** and **New project** icon buttons (`aria-label`s as in `home-a-history.html`). One row per project (`app.db.projects`, `kind = 'project'` only), sorted by `last_opened_at`; shows name, paused badge, missing badge |
-| Project row actions | Click: open (focus its window if already open). Context menu: Rename, Export folder, Move to trash, Locate… (missing film only); Import film in the Films header (`project.import`, `project.locate`, V16-T10, DL-96). Same commands as the old Home (`project.*`, 13 §3); no Duplicate (DL-11) |
+| Project row actions | Click: open (focus its window if already open). Context menu: Rename, Export film folder…, Move to trash, Locate… (missing film only); Import film in the Films header (`project.import`, `project.locate`, V16-T10, DL-96). Same commands as the old Home (`project.*`, 13 §3); no Duplicate (DL-11) |
 | Progress | Film icon, project name and its progress as a percentage, or "Done" when complete (`home-a-history.html`; value from `progress_json`) |
 | Settings | Last nav row |
 
