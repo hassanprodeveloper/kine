@@ -26,6 +26,7 @@ export * from "./style-candidates";
 export * from "./director-coverage";
 export * from "./director-pacing";
 export * from "./director-sound";
+export * from "./director-story";
 export * from "./shot";
 export * from "./export";
 export * from "./review";
