@@ -1,7 +1,7 @@
 import * as z from "zod";
 import { defineEventSchemas } from "./map";
 
-/** DL-106 / DL-V5-T09: the sequence row fields, changed only; the entity id is the sequence id. */
+/** DL-106 / DL-121: the sequence row fields, changed only; the entity id is the sequence id. */
 export const SequenceUpsertedSchema = z.strictObject({
   ord: z.number().int().optional(),
   title: z.string().optional(),

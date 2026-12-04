@@ -1,4 +1,4 @@
-// Sequence membership helpers (DL-106, DL-V5-T09; 02 `sequence`, 04 §6). Every scene writer calls `syncSequences` in its transaction.
+// Sequence membership helpers (DL-106, DL-121; 02 `sequence`, 04 §6). Every scene writer calls `syncSequences` in its transaction.
 import type { SqliteDb } from '../db/sqlite';
 
 /** The fixed id of the sequence every scene joins in a film that has no sequences. */
