@@ -1,6 +1,7 @@
 import * as z from "zod";
 import { UlidSchema } from "../ids";
 import { PinSchema } from "../issue";
+import { QcFindingSchema } from "../review";
 import { ShotSpecSchema } from "../shotspec";
 import { defineCommandSchemas } from "./map";
 
@@ -45,6 +46,10 @@ export const TakeAnalyzeIssueResultSchema = z.strictObject({ issueIds: z.array(U
 export const TakeReviewPayloadSchema = z.strictObject({ takeId: UlidSchema });
 export const TakeReviewResultSchema = z.strictObject({ takeId: UlidSchema, pass: z.boolean(), issueIds: z.array(UlidSchema) });
 
+/** `take.runQc` (V9-T03, Q-V9-3): free deterministic media checks of a shot video take; the report is stored in `take.review_json`. */
+export const TakeRunQcPayloadSchema = z.strictObject({ takeId: UlidSchema });
+export const TakeRunQcResultSchema = z.strictObject({ takeId: UlidSchema, findings: z.array(QcFindingSchema) });
+
 /** `take.revise` (DL-99): a new take on the same card from the chosen issues; replaces `take.reviseAfterReject`. */
 export const TakeRevisePayloadSchema = z
   .strictObject({
@@ -75,6 +80,7 @@ declare module "./map" {
     "take.reportIssue": { payload: z.input<typeof TakeReportIssuePayloadSchema>; result: z.output<typeof TakeReportIssueResultSchema> };
     "take.analyzeIssue": { payload: z.input<typeof TakeAnalyzeIssuePayloadSchema>; result: z.output<typeof TakeAnalyzeIssueResultSchema> };
     "take.review": { payload: z.input<typeof TakeReviewPayloadSchema>; result: z.output<typeof TakeReviewResultSchema> };
+    "take.runQc": { payload: z.input<typeof TakeRunQcPayloadSchema>; result: z.output<typeof TakeRunQcResultSchema> };
     "take.revise": { payload: z.input<typeof TakeRevisePayloadSchema>; result: z.output<typeof TakeReviseResultSchema> };
     "take.select": { payload: z.input<typeof TakeSelectPayloadSchema>; result: z.output<typeof TakeSelectResultSchema> };
     "take.contentRewrite": { payload: z.input<typeof TakeContentRewritePayloadSchema>; result: z.output<typeof TakeContentRewriteResultSchema> };
@@ -87,6 +93,7 @@ defineCommandSchemas({
   "take.reportIssue": { payload: TakeReportIssuePayloadSchema, result: TakeReportIssueResultSchema },
   "take.analyzeIssue": { payload: TakeAnalyzeIssuePayloadSchema, result: TakeAnalyzeIssueResultSchema },
   "take.review": { payload: TakeReviewPayloadSchema, result: TakeReviewResultSchema },
+  "take.runQc": { payload: TakeRunQcPayloadSchema, result: TakeRunQcResultSchema },
   "take.revise": { payload: TakeRevisePayloadSchema, result: TakeReviseResultSchema },
   "take.select": { payload: TakeSelectPayloadSchema, result: TakeSelectResultSchema },
   "take.contentRewrite": { payload: TakeContentRewritePayloadSchema, result: TakeContentRewriteResultSchema },

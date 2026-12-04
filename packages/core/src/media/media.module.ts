@@ -13,6 +13,7 @@ import { makePoster } from './poster';
 import { sampleFrames, type SampleFramesResult } from './sample-frames';
 import { canMakeProxy, probeAndFillAsset, makeProxy, type MediaDeriveDeps } from './proxy';
 import { MediaQueue } from './queue';
+import { measureQc, type QcMeasured } from '../qc/checks';
 
 export interface MediaService {
   /** `ready` when the bundled ffmpeg was found; otherwise why not (the engine keeps playing originals). */
@@ -22,6 +23,8 @@ export interface MediaService {
   enqueueProbe(projectId: string, assetId: string): void;
   /** Review frames of a video take (DL-99 (2)); cached on disk. Needs the bundled ffmpeg. */
   sampleFrames(a: { videoAbs: string; framesDirAbs: string; durationMs: number; frameMs?: number; signal?: AbortSignal }): Promise<SampleFramesResult>;
+  /** Free deterministic checks of a video take (V9-T03): probe, black, silence, loudness. Needs the bundled ffmpeg (optional so older test stubs stay valid). */
+  runQc?(a: { videoAbs: string; signal?: AbortSignal }): Promise<QcMeasured>;
   /** Resolves when the queue is empty (tests). */
   idle(): Promise<void>;
 }
@@ -150,6 +153,7 @@ export const mediaModule = defineModule({
         if (p) schedule(() => enqueueTake(p, assetId, { probe: true, poster: false, proxy: false, lastFrame: false }));
       },
       sampleFrames: (a) => sampleFrames(runner, a),
+      runQc: (a) => measureQc({ runner, process: ctx.host.process, ffmpegPath: bins.ffmpeg }, a),
       idle: async () => {
         await pending;
         await queue.idle();
