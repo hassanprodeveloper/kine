@@ -595,3 +595,5 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 - V1 demo-engine run of the harness (Q-V10-4, DL-120): `ci` mode runs without the demo engine; running it against the demo engine waits for V1.
 - Example input UI for the differ (Q-V5-8, DL-121): `treatment.differ` accepts an `example` treatment but no screen sends one; the Treatment dialog calls it with `{}` (compares against other films only).
 - Sequence reorder as a whole (Q-V5-3, DL-121): sequences move only by `sequence.moveScene` per scene, split and merge; there is no command that moves a whole sequence.
+- Walkthrough on the demo engine (Q-V11-1): `packages/core/src/walkthrough/walkthrough.test.ts` imports the fixture clip in place of generation; when V1 resumes, the demo engine replaces the imports and the `.demo.ts` backfill list in `FW/tasks/V1.md` is built.
+- "Write manifest" control in the Credits dialog (Q-V11-3): `credits.writeManifest` runs after a delivered clips export and has no button yet.

@@ -85,20 +85,20 @@ Single-lane run order: V0 → V2 → V3 → V13 → V6 → V7 → V4 → V9 → 
 | [V0](tasks/V0.md) | Spec, decisions, tooling | 9 | written |
 | [V1](tasks/V1.md) | Fake engine and demo mode (**paused**) | 10 | written, not scheduled |
 | [V2](tasks/V2.md) | Operations contract, stage ledger, reopen | 11 | written |
-| [V3](tasks/V3.md) | Preferences, video type and style lock | 9 | rows; cards cut before the slice runs |
-| [V4](tasks/V4.md) | Asset design cards, variants, prompt edits, draft-first | 8 | rows |
+| [V3](tasks/V3.md) | Preferences, video type and style lock | 9 | cut |
+| [V4](tasks/V4.md) | Asset design cards, variants, prompt edits, draft-first | 8 | cut |
 | [V5](tasks/V5.md) | Story structure (sequences, idea → script) | 8 | built (DL-121); docs synced |
-| [V6](tasks/V6.md) | Scene bible and director plan | 8 | rows |
-| [V7](tasks/V7.md) | Segment spec, formatter, prompt lint | 10 | rows |
-| [V8](tasks/V8.md) | Packing and continuity state | 7 | rows |
-| [V9](tasks/V9.md) | Review rubric, media QC, contact sheets, retry ladder, lessons | 9 | rows |
-| [V10](tasks/V10.md) | Evaluation harness | 4 | rows |
-| [V11](tasks/V11.md) | Close-out | 4 | rows |
-| [V12](tasks/V12.md) | Sound, rhythm and director review | 7 | rows |
-| [V13](tasks/V13.md) | Carried-forward foundations and owner bugs (refs sent, shot prompts, lessons, ffmpeg, white flash, click-outside) | 12 | rows |
-| [V14](tasks/V14.md) | Carried-forward production features (keyframes, voices, Idea node, import, spend log, ...) | 13 | rows |
-| [V15](tasks/V15.md) | Release hardening | 6 | rows |
-| [V16](tasks/V16.md) | Export and import (PLAN 4.x, S22) | 6 | rows |
+| [V6](tasks/V6.md) | Scene bible and director plan | 8 | cut |
+| [V7](tasks/V7.md) | Segment spec, formatter, prompt lint | 10 | cut |
+| [V8](tasks/V8.md) | Packing and continuity state | 7 | cut |
+| [V9](tasks/V9.md) | Review rubric, media QC, contact sheets, retry ladder, lessons | 9 | cut |
+| [V10](tasks/V10.md) | Evaluation harness | 4 | cut |
+| [V11](tasks/V11.md) | Close-out | 5 | cut |
+| [V12](tasks/V12.md) | Sound, rhythm and director review | 7 | cut |
+| [V13](tasks/V13.md) | Carried-forward foundations and owner bugs (refs sent, shot prompts, lessons, ffmpeg, white flash, click-outside) | 12 | cut |
+| [V14](tasks/V14.md) | Carried-forward production features (keyframes, voices, Idea node, import, spend log, ...) | 13 | cut |
+| [V15](tasks/V15.md) | Release hardening | 6 | cut |
+| [V16](tasks/V16.md) | Export and import (PLAN 4.x, S22) | 6 | cut |
 
 **Why V0–V2 have cards and V3–V11 have rows.** The redesign's later cards were revised after earlier slices taught something (it needed amendments 1–6). The rows below carry goal, files, dependencies and acceptance headline; a `kine-planner` run cuts each slice's rows into cards at the start of that slice (RUNBOOK §"Start a slice"), using what the previous slice's verification report found.
 
@@ -108,7 +108,7 @@ Single-lane run order: V0 → V2 → V3 → V13 → V6 → V7 → V4 → V9 → 
 - **Demo-first (when V1 runs).** From V1 on, no gate, behavior spec or walkthrough uses real credentials. Real-provider checks are recorded contract fixtures (spec 14 §4) and the V10 evaluation, which the owner runs by hand with a capped budget.
 - **The fake engine tests workflow, not image quality.** It verifies state, ordering, invalidation, quotes, failure handling and UI. It cannot tell whether a face stays consistent. Quality claims come only from V10.
 - **Every new LLM step ships a demo output** (`C/llm/steps/<name>.demo.ts`, convention in CONVENTIONS), and every new provider-touching operation works through the fake adapters.
-- **Walkthrough.** V11 adds one scripted run of the whole pipeline in demo mode (script → sequences → scenes → bible → segments → drafts → review → finals), headless, with a network guard that fails on any outbound provider request.
+- **Walkthrough.** V11 adds one scripted run of the whole pipeline in demo mode (script → sequences → scenes → bible → segments → drafts → review → finals), headless, with a network guard that fails on any outbound provider request. While V1 is paused it runs without V1: `packages/core/src/walkthrough/walkthrough.test.ts` drives the engine commands with the in-process fake LLM backend and imports the fixture clip instead of generating (Q-V11-1); the demo-engine run replaces the imports when V1 resumes.
 - Unit and migration tests follow CONVENTIONS (TDD for core and schema, forward-only migrations with FK checks).
 
 ## 6. Risks

@@ -28,4 +28,4 @@ Kine is released under the [MIT licence](LICENSE). Third-party notices are gener
 
 ## Develop
 
-`pnpm install`, then `pnpm verify` (lint, typecheck, tests, build, guards). Project rules are in `AGENTS.md`; the specification is in `docs/spec/`.
+`pnpm install`, then `pnpm verify` (lint, typecheck, tests, build, guards). `pnpm verify` runs the headless walkthrough of every stage (`packages/core/src/walkthrough/walkthrough.test.ts`) with a guard that fails on any outbound provider request. Project rules are in `AGENTS.md`; the specification is in `docs/spec/`.

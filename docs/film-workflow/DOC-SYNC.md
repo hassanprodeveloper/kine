@@ -44,3 +44,10 @@
 - `DL-121` (renamed from `DL-V5-T09` in earlier passes) is already the sequential number; no `DL-V5-*` id is left outside history. `A-V5-T01-1`, `A-V5-T07-1/2`, `A-V5-T13-1`, `A-V5-T14-1` keep their `A-<TaskID>-<n>` ids (conventions: never renumbered). Comment in `sequences.test.ts` updated to `DL-121`.
 - Spec 02/03/04/08/13 V5 symbols (`implicit_sequence`, `recomputeSequenceStatus`, `renumberSequences`, `TreatmentSchema`, `storyLint`, `differ`, `hookWithinSec`, `structureOptions`, `treatmentSummary`, `lastReview`) grepped in the code; all exist, no edit needed.
 - PLAN Open items: treatment input to `director.review` marked done; two V5 entries added (differ example input UI, whole-sequence reorder). `FW/tasks/V1.md` backfill list gained the V5 demo outputs. No open owner questions.
+
+# DOC-SYNC (slice V11)
+
+- No `DL-V<n>-T<nn>` row id is left in `docs/spec/README.md` (grep `DL-V[0-9]+-T[0-9]+` finds none); V11 adds no decision-log row, so no renumber.
+- Spec 03 (`credits.writeManifest`), 10 §7 (`buildDeliverableManifest` in `export/credits.ts`) and 14 (`WALKTHROUGH`, `EXCLUDED`, `createFakeBackend`, `discoverCommands`, `STAGE_ORDER`) grepped in the code; all exist, no edit needed.
+- `FW/handoff-requests.md` gained a Status column: all 13 rows `waits for owner (Q-O1)`; the handoff text carries none of the proposed wording (grep for "reopen" in `design/docs` finds only onboarding O1).
+- PLAN Open items gained two V11 entries (demo-engine walkthrough, Write manifest control). `FW/tasks/V1.md` backfill entries mark the walkthrough as walked by V11-T01 with imports. `FW/README.md` §4 Cards column and §5 walkthrough note updated; repo README Develop line names the walkthrough test. `A-<TaskID>-<n>` ids unchanged.
