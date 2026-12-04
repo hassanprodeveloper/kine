@@ -12,6 +12,7 @@ import type { HostPorts, Timers, Transport } from '../../host/ports';
 import { defineModule } from '../../modules';
 import projectModule from '../../project/project.module';
 import type { OpenProject, ProjectService } from '../../project/service';
+import { finalizeTake } from '../../domain/finalize';
 import { discoverCommands } from '../registry';
 
 type Result = Extract<Envelope, { kind: 'result' }>;
@@ -269,6 +270,25 @@ describe('sheet draft first (V4-T10, DL-115)', () => {
     expect(f.prompt).toBe(req(r, 0).prompt);
     expect(f.references[0]).toMatchObject({ relPath: 'sheets/props/key/variant-1/sheet_v01.png' });
     expect(await r.ok('take.finalize', { takeId: draftId })).toMatchObject({ takeId: res.takeId, outcome: 'already_finalizing' });
+  });
+
+  it('a model with no size param makes a standard take and a one-line quote regardless of draft', async () => {
+    const r = await boot();
+    const c = await createSubject(r, 'prop', 'Key');
+    await r.ok('sheet.generate', { lookId: c.lookId, modelId: 'gemini-3-pro-image', draft: true });
+    expect(takes(r)[0]).toMatchObject({ kind: 'standard', model_id: 'gemini-3-pro-image' });
+    expect((await r.query<{ items: unknown[] }>('sheet.quote', { lookId: c.lookId, modelId: 'gemini-3-pro-image', draft: true })).items).toHaveLength(1);
+  });
+
+  it('refuses to finalize a draft whose model takes no reference image', async () => {
+    const r = await boot();
+    const { draftId } = await draftSheet(r);
+    makeReady(r, draftId);
+    const noRefs = { id: 'seedream-5.5', displayName: 'NoRef', modality: 'image', capabilities: { refs: { images: 0 } } };
+    expect(() =>
+      r.open.tx((tx) => finalizeTake(tx, r.open, { clientId: LOCAL_DESKTOP_CLIENT_ID }, 5000, { get: () => noRefs as never }, { takeId: draftId }, {} as never)),
+    ).toThrow(/NoRef cannot use a reference image/);
+    expect(takes(r)).toHaveLength(1);
   });
 
   it('quotes two lines for a draft and one without', async () => {
