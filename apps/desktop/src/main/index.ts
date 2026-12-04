@@ -13,7 +13,7 @@ import icon from '../../resources/icon.png?asset';
 import { showNotification } from './notifier';
 import { createTrayController } from './tray';
 import { brokerPort, broadcastEngineFatal, EngineSupervisor, PORT_LOST_CHANNEL, RELAUNCH_CHANNEL } from './engine-supervisor';
-import { createExportFolderChooser, HostRpcServer } from './host-rpc';
+import { createExportFolderChooser, HostRpcServer, videosFolder } from './host-rpc';
 import { handleMediaRequest, MEDIA_SCHEME } from './media-protocol';
 import { SecretVault } from './secret-vault';
 import { installTestHooks } from './test-hooks';
@@ -73,6 +73,7 @@ const supervisor = new EngineSupervisor({
       projectsRoot: resolveProjectsRoot({ env: process.env, platform: process.platform, userData: app.getPath('userData') }),
       legacyUserData: path.join(appDataDir, LEGACY_USER_DATA_NAME),
       resources: app.isPackaged ? process.resourcesPath : path.resolve(import.meta.dirname, '../../resources'),
+      ...(videosFolder(app) === null ? {} : { videos: videosFolder(app) as string }),
       temp: app.getPath('temp'),
       // Q-1-56 / Q-1-39: repo `migrations/` in dev and test, `<resources>/migrations` packaged.
       migrations: app.isPackaged

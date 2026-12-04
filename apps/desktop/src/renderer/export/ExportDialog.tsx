@@ -67,6 +67,11 @@ export async function changeDestination(client: ExportClient, current: string | 
   return r?.path ?? current;
 }
 
+/** Retry: re-delivers the rendered output to the folder shown; no destination is sent when none is known. */
+export function retryDelivery(client: ExportClient, exportId: string, destination: string | null, stream: `project:${string}`): Promise<unknown> {
+  return client.command('export.retryDelivery', { exportId, ...(destination === null ? {} : { destination }) }, stream);
+}
+
 export type Phase = 'form' | 'running' | 'done' | 'failed' | 'cancelled';
 export interface JobView {
   phase: Phase;
@@ -161,7 +166,7 @@ export function ExportDialogView(p: ExportDialogViewProps) {
       <div className="k-field">
         <span className="k-field__label">Destination</span>
         <div className="k-field__help" data-testid="export-destination">{p.destination ?? 'Not chosen yet'}</div>
-        {form ? (
+        {form || (p.job.phase === 'failed' && isDeliveryFailure(p.job.error)) ? (
           <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={p.onChange}>Change…</button>
         ) : null}
       </div>
@@ -175,7 +180,7 @@ export function ExportDialogView(p: ExportDialogViewProps) {
         {p.job.phase === 'failed' && isDeliveryFailure(p.job.error) ? <button type="button" className="k-btn k-btn--secondary" onClick={p.onRetry}>Retry</button> : null}
         {running ? null : <button type="button" className="k-btn k-btn--ghost" onClick={p.onClose}>{form ? 'Cancel' : 'Close'}</button>}
         {form ? (
-          <button type="button" className="k-btn k-btn--primary" disabled={scope === null || p.busy === true || p.format === ''} onClick={p.onExport}>Export</button>
+          <button type="button" className="k-btn k-btn--primary" disabled={scope === null || p.busy === true || p.format === '' || p.destination === null} onClick={p.onExport}>Export</button>
         ) : null}
       </div>
     </div>
@@ -263,7 +268,7 @@ export function ExportDialog({ mode, projectId, scenes, selectedCardId = null, d
   const retry = (): void => {
     if (exportId === null) return;
     setJob({ phase: 'running', pct: 0, error: null });
-    client.command('export.retryDelivery', { exportId, ...(destination === null ? {} : { destination }) }, stream).catch((e: unknown) => setError(e instanceof Error ? e.message : 'Failed'));
+    retryDelivery(client, exportId, destination, stream).catch((e: unknown) => setError(e instanceof Error ? e.message : 'Failed'));
   };
   const shown: JobView = job.phase === 'running' && tick !== undefined ? { ...job, pct: Math.max(job.pct, tick.pct) } : job;
   return (

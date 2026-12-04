@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createExportFolderChooser, exportDialogDefault, HostRpcCallError, HostRpcServer, type HostRpcChannel, type HostRpcDeps } from './host-rpc';
+import { createExportFolderChooser, exportDialogDefault, videosFolder, HostRpcCallError, HostRpcServer, type HostRpcChannel, type HostRpcDeps } from './host-rpc';
 import { SecretVaultError } from './secret-vault';
 
 function setup(over: Partial<HostRpcDeps> = {}) {
@@ -215,5 +215,13 @@ describe('export folder chooser (DL-101 (1)(2))', () => {
   it('a non-absolute pick is dropped', async () => {
     const choose = createExportFolderChooser({ dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: ['rel'] }) }, app: { getPath: () => '/v' }, filmsRoot: films, getWindow: () => null });
     expect(await choose(null)).toBeNull();
+  });
+});
+
+describe('videosFolder (DL-101 (1))', () => {
+  it('is the absolute Videos path, else null', () => {
+    expect(videosFolder({ getPath: () => '/Users/me/Movies' })).toBe('/Users/me/Movies');
+    expect(videosFolder({ getPath: () => 'rel' })).toBeNull();
+    expect(videosFolder({ getPath: () => { throw new Error('no'); } })).toBeNull();
   });
 });

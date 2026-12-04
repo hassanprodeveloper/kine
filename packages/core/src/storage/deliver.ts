@@ -56,18 +56,22 @@ export async function deliverExport(input: DeliverInput, over: Partial<DeliverDe
   const final = path.join(destination, name);
   const part = `${final}.part`;
   await rm(part, { recursive: true, force: true });
+  let moved = false; // the rendered files now live in `part` (renamed, not copied)
   try {
     try {
       await deps.rename(sourceDir, part);
+      moved = true;
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e;
       await mkdir(part);
       await cp(sourceDir, part, { recursive: true });
-      await rm(sourceDir, { recursive: true, force: true });
     }
     await deps.rename(part, final);
+    if (!moved) await rm(sourceDir, { recursive: true, force: true });
   } catch (e) {
-    await rm(part, { recursive: true, force: true }).catch(() => undefined);
+    // DL-101 (2): the temp output is kept; a failure after the move puts it back.
+    if (moved) await rename(part, sourceDir).catch(() => undefined);
+    else await rm(part, { recursive: true, force: true }).catch(() => undefined);
     if (e instanceof Error && e.name === 'KineErrorException') throw e;
     const code = (e as NodeJS.ErrnoException).code;
     if (code === 'ENOSPC') throw err('disk_full', 'Not enough free space in the export folder');

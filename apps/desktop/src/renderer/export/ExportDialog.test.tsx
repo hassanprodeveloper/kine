@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { FilmNodeView } from '../canvas/design/FilmNodeView';
-import { buildScope, changeDestination, ExportDialogView, firstAvailable, isDeliveryFailure, jobFromUpdate, startExport, CLIP_FORMATS, type ExportClient, type ExportDialogViewProps } from './ExportDialog';
+import { buildScope, changeDestination, ExportDialogView, firstAvailable, isDeliveryFailure, jobFromUpdate, retryDelivery, startExport, CLIP_FORMATS, type ExportClient, type ExportDialogViewProps } from './ExportDialog';
 
 const stub = (answers: Record<string, unknown> = {}) => {
   const sent: { type: string; payload: unknown }[] = [];
@@ -70,5 +70,29 @@ describe('Export dialog', () => {
     expect(view({ job: jobFromUpdate({ state: 'failed', progress: 100, error: err }) })).toContain('>Retry<');
     const other = { ...err, code: 'internal' };
     expect(view({ job: jobFromUpdate({ state: 'failed', progress: 100, error: other }) })).not.toContain('>Retry<');
+  });
+
+  it('Export is disabled while no destination is known, enabled with one', () => {
+    const none = view({ destination: null });
+    expect(none).toContain('Not chosen yet');
+    expect(none).toMatch(/<button[^>]*disabled=""[^>]*>Export<\/button>/);
+    expect(view({ destination: '/out' })).not.toMatch(/<button[^>]*disabled=""[^>]*>Export<\/button>/);
+  });
+
+  it('after a delivery failure Change… sits beside Retry; Retry sends the picked folder, none after a cancelled pick', async () => {
+    const err = { code: 'export_destination_missing', message: 'Export folder not found', retryable: true, at: 1 };
+    const failed = view({ job: jobFromUpdate({ state: 'failed', progress: 100, error: err }) });
+    expect(failed).toContain('>Change…<');
+    expect(failed).toContain('>Retry<');
+    expect(view({ job: jobFromUpdate({ state: 'failed', progress: 100, error: { ...err, code: 'internal' } }) })).not.toContain('>Change…<');
+    const a = stub({ 'export.chooseDestination': { path: '/picked' } });
+    const dest = await changeDestination(a.client, '/old');
+    expect(view({ destination: dest }) ).toContain('/picked');
+    await retryDelivery(a.client, 'e1', dest, 'project:p');
+    const b = stub({ 'export.chooseDestination': { path: null } });
+    const kept = await changeDestination(b.client, null);
+    await retryDelivery(b.client, 'e1', kept, 'project:p');
+    expect(a.sent.at(-1)).toEqual({ type: 'export.retryDelivery', payload: { exportId: 'e1', destination: '/picked' } });
+    expect(b.sent.at(-1)).toEqual({ type: 'export.retryDelivery', payload: { exportId: 'e1' } });
   });
 });

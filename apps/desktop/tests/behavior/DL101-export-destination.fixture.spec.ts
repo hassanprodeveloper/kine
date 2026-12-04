@@ -46,3 +46,15 @@ test('DL101 timeline mode sends export.timeline; a delivery failure offers Retry
   await dialog.getByRole('button', { name: 'Retry' }).click();
   expect((await sent(page)).find((c) => c.type === 'export.retryDelivery')?.payload).toEqual({ exportId: 'job1', destination: '/Users/me/Exports' });
 });
+
+test('DL101 a failed delivery shows Change… and Retry in the dialog', async ({ page }) => {
+  await page.goto('/?fixture=export-dialog');
+  await page.getByRole('button', { name: 'Export clips' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Export clips' });
+  await dialog.getByLabel('Format').selectOption('mov_prores_422');
+  await dialog.getByRole('button', { name: 'Export', exact: true }).click();
+  const error = { code: 'export_destination_missing', message: 'Export folder not found', retryable: true, at: 1 };
+  await push(page, { exportId: 'job1', state: 'failed', progress: 100, out_rel_path: null, error });
+  await expect(dialog.getByRole('button', { name: 'Change…' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Retry' })).toBeVisible();
+});

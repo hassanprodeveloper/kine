@@ -88,6 +88,16 @@ export function exportDialogDefault(remembered: string | null, app: { getPath(na
   }
 }
 
+/** DL-101 (1): the OS Videos folder passed to the engine in the init paths; null when it is unknown or not absolute. */
+export function videosFolder(app: { getPath(name: 'videos'): string }): string | null {
+  try {
+    const v = app.getPath('videos');
+    return path.isAbsolute(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 /** DL-101 (2): builds the dep behind `dialog.chooseExportFolder` with injected Electron parts; cancel or no pick is null. */
 export function createExportFolderChooser(opts: {
   dialog: { showOpenDialog(win: unknown, o: Record<string, unknown>): Promise<{ canceled: boolean; filePaths: string[] }> };

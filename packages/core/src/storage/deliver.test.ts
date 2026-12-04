@@ -41,6 +41,22 @@ describe('deliverExport (DL-101)', () => {
     await expect(stat(src)).rejects.toThrow();
     expect(await readdir(dest)).toEqual([FINAL]);
   });
+  it('keeps the rendered output when the final rename fails (same volume: moved back)', async () => {
+    const { rename } = await import('node:fs/promises');
+    let n = 0;
+    const over = { ...rich, rename: async (a: string, b: string) => { if (n++ === 1) throw Object.assign(new Error('x'), { code: 'EACCES' }); await rename(a, b); } };
+    await expect(deliverExport(base(), over)).rejects.toMatchObject({ kine: { code: 'export_destination_unwritable' } });
+    expect(await readFile(path.join(src, 'a.mp4'), 'utf8')).toBe('video');
+    expect(await readdir(dest)).toEqual([]);
+  });
+  it('keeps the rendered output when the final rename fails after an EXDEV copy', async () => {
+    const { rename } = await import('node:fs/promises');
+    let n = 0;
+    const over = { ...rich, rename: async (a: string, b: string) => { n++; if (n === 1) throw Object.assign(new Error('x'), { code: 'EXDEV' }); if (n === 2) throw Object.assign(new Error('x'), { code: 'EACCES' }); await rename(a, b); } };
+    await expect(deliverExport(base(), over)).rejects.toMatchObject({ kine: { code: 'export_destination_unwritable' } });
+    expect(await readFile(path.join(src, 'a.mp4'), 'utf8')).toBe('video');
+    expect(await readdir(dest)).toEqual([]);
+  });
   it('appends -2, -3 on a name collision', async () => {
     await mkdir(path.join(dest, FINAL));
     const r2 = await deliverExport(base(), rich);
