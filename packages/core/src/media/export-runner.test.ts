@@ -176,6 +176,23 @@ describe('export runner (stubbed ffmpeg)', () => {
     expect(names('e3')).toEqual([]);
   });
 
+  it('sidecar times follow the video: a skipped shot drops out, a selection scope keeps only its scenes, and the file name is sanitised (V16-T06)', async () => {
+    rig.addShot({ scene: 'A', sceneKey: 'a0', shot: 's4', shotKey: 'a2', take: 3 });
+    rig.open.tx((tx) => {
+      tx.sqlite.prepare("INSERT INTO shot_cut (id,shot_id,ord,start_sec,end_sec,action,dialogue,refs_json) VALUES ('s4:1','s4',1,0,4,'x','Hello there','[]')").run();
+      tx.sqlite.prepare("UPDATE project SET name = 'My/Film: v1'").run();
+    });
+    job('clips', { scope: { kind: 'scenes', sceneIds: ['A'] }, format: 'mp4_h264' });
+    await mk(stub().runner).start('e1');
+    expect(row()['state']).toBe('done');
+    // s1 (4 s) is in the video, s2 has no take, s4 follows s1 in the video: 4 s, not 8 s.
+    expect(readFileSync(join(outPath(), 'My_Film_ v1.srt'), 'utf8')).toBe('1\n00:00:04,000 --> 00:00:08,000\nHello there\n');
+    const cues = readFileSync(join(outPath(), 'My_Film_ v1_cues.csv'), 'utf8');
+    expect(cues).not.toContain(',s2,');
+    expect(cues).not.toContain('S_B');
+    expect(cues).toContain('4.000,8.000,cut,A,s4,1,');
+  });
+
   it('timeline job writes the EDL with the clip names and copies the clips', async () => {
     job('edl', { scope: { kind: 'project' }, format: 'edl' });
     await mk(stub().runner).start('e1');

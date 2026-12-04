@@ -133,22 +133,38 @@ export function createExportRunner(deps: ExportRunnerDeps): ExportRunner {
 
   /** SRT + cue list + credits text into the temp folder; the scope's scenes in film order, each scene's clock appended (V16-T06). */
   function writeSidecars(entries: ScopeEntry[], tmpAbs: string): void {
-    const sceneIds = [...new Set(entries.map((e) => e.sceneId))];
+    const inVideo = new Set(entries.map((e) => e.shotId));
+    const sceneIds = [...new Map(entries.map((e) => [e.sceneId, e.sceneOrder])).entries()].sort((x, y) => x[1] - y[1]).map(([id]) => id);
     const { name, tl, ledger } = project.tx((tx) => {
       const merged: FilmTimeline = { items: [], orphans: [], durationSec: 0 };
       for (const id of sceneIds) {
         const t = readTimeline(tx.sqlite, { sceneId: id });
+        // Only shots that are in the video count: others drop out and later shots move up by their planned duration.
+        const shots = tx.sqlite.prepare('SELECT id, duration_sec AS d FROM shot WHERE scene_id = ? ORDER BY order_key, id').all(id) as { id: string; d: number }[];
+        const shift = new Map<string, number>();
+        let dropped = 0;
+        let kept = 0;
+        for (const sh of shots) {
+          shift.set(sh.id, dropped);
+          if (inVideo.has(sh.id)) kept += sh.d;
+          else dropped += sh.d;
+        }
         const off = merged.durationSec;
-        merged.items.push(...t.items.map((i) => ({ ...i, start: i.start + off, end: i.end + off })));
-        merged.orphans.push(...t.orphans);
-        merged.durationSec += t.durationSec;
+        for (const i of t.items) {
+          if (!inVideo.has(i.shotId)) continue;
+          const d = (shift.get(i.shotId) ?? 0) - off;
+          merged.items.push({ ...i, start: i.start - d, end: i.end - d });
+        }
+        merged.durationSec += kept;
       }
+      merged.items.sort((a, b) => a.start - b.start);
       return { name: (tx.sqlite.prepare('SELECT name FROM project').get() as { name: string }).name, tl: merged, ledger: readCreditsLedger(tx.sqlite) };
     });
+    const base = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\.+/, '_') || 'film';
     const srt = writeSrt(tl);
-    if (srt !== null) writeFileSync(join(tmpAbs, `${name}.srt`), srt);
-    writeFileSync(join(tmpAbs, `${name}_cues.csv`), writeCueList(tl));
-    writeFileSync(join(tmpAbs, `${name}_credits.txt`), writeCreditsText(name, ledger));
+    if (srt !== null) writeFileSync(join(tmpAbs, `${base}.srt`), srt);
+    writeFileSync(join(tmpAbs, `${base}_cues.csv`), writeCueList(tl));
+    writeFileSync(join(tmpAbs, `${base}_credits.txt`), writeCreditsText(name, ledger));
   }
 
   async function run(id: string, ac: AbortController): Promise<void> {

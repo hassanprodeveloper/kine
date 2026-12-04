@@ -12,6 +12,3 @@ export function writeCueList(tl: Timeline): string {
   }
   return `${rows.join('\n')}\n`;
 }
-
-/** Cues in clock order (the order the file lists them). */
-export const cueCount = (tl: Timeline): number => tl.items.filter((i) => i.kind === 'cue').length;
