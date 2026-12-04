@@ -880,4 +880,63 @@ describe('scene commands', () => {
       expect(rows(r, "SELECT id FROM stage_record WHERE stage = 'plan'")).toEqual([]);
     });
   });
+  describe('scene.writeSoundPlan (V12-T09)', () => {
+    const mk = (shotId: string) => ({
+      ambience: 'Rain', foley: [], music: { state: 'hold', note: '' }, isTurn: false, silences: [], transitions: [],
+      entries: [{ shotId, cutOrd: 1, sound: 'Door' }],
+    });
+    async function rig(script: NonNullable<Parameters<typeof createFakeBackend>[0]>['script']) {
+      const backend = createFakeBackend({ script });
+      const r = await boot('Gen', backend);
+      const { ids } = seed(r, 3);
+      const sql = r.open.db.sqlite;
+      ids.forEach((id, i) => sql.prepare('UPDATE scene SET text = ? WHERE id = ?').run(['T-ONE', 'T-TWO', 'T-THREE'][i], id));
+      sql.prepare('INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES (?,?,?,?,4,?)').run('sh2', ids[1], 'a', 'sh2', JSON.stringify({ subjectAction: 'ACT-TWO' }));
+      sql.prepare('INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES (?,?,?,?,4,?)').run('sh3', ids[2], 'a', 'sh3', JSON.stringify({ subjectAction: 'ACT-THREE' }));
+      sql.prepare('UPDATE scene SET sound_json = ? WHERE id = ?').run(JSON.stringify({ ...mk('x'), entries: [], music: { state: 'swell', note: '' } }), ids[0]);
+      return { r, backend, ids };
+    }
+
+    it('is registered with meta', async () => {
+      const mod = await import('./write-sound-plan');
+      expect(discoverCommands().get('scene.writeSoundPlan')?.stream).toBe('project');
+      expect(mod.meta).toEqual({ riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' });
+    });
+
+    it('sends this scene and the previous music state only, stores the plan, writes one llm_run', async () => {
+      const { r, backend, ids } = await rig([{ kind: 'ok', output: { plan: mk('sh2') } } as never]);
+      const res = await r.ok<{ sceneId: string; plan: unknown }>('scene.writeSoundPlan', { sceneId: ids[1] });
+      expect(res).toEqual({ sceneId: ids[1], plan: mk('sh2') });
+      const user = backend.calls[0]!.req!.user;
+      expect(user).toContain('ACT-TWO');
+      expect(user).toContain('swell');
+      expect(user).not.toContain('ACT-THREE');
+      expect(user).not.toContain('T-ONE');
+      expect(JSON.parse(rows(r, 'SELECT sound_json AS j FROM scene WHERE id = ?', ids[1])[0]!['j'] as string)).toEqual(mk('sh2'));
+      expect(rows(r, "SELECT step, status FROM llm_run WHERE step = 'sound.plan'")).toEqual([{ step: 'sound.plan', status: 'succeeded' }]);
+    });
+
+    it('an unknown shot is refused after the retry and stores nothing', async () => {
+      const bad = { plan: mk('nope') };
+      const { r, ids } = await rig([{ kind: 'ok', output: bad } as never, { kind: 'ok', output: bad } as never]);
+      expect(code(await r.call('scene.writeSoundPlan', { sceneId: ids[1] }))).not.toBe('ok');
+      expect(rows(r, 'SELECT sound_json AS j FROM scene WHERE id = ?', ids[1])[0]!['j']).toBeNull();
+    });
+
+    it('a backend failure stores nothing', async () => {
+      const { r, ids } = await rig([]);
+      expect(code(await r.call('scene.writeSoundPlan', { sceneId: ids[1] }))).not.toBe('ok');
+      expect(rows(r, 'SELECT sound_json AS j FROM scene WHERE id = ?', ids[1])[0]!['j']).toBeNull();
+    });
+
+    it('a scene with no shots is refused no_shots: and starts no run', async () => {
+      const { r, backend, ids } = await rig([{ kind: 'ok', output: { plan: mk('sh2') } } as never]);
+      r.open.db.sqlite.prepare('DELETE FROM shot WHERE scene_id = ?').run(ids[1]);
+      const res = await r.call('scene.writeSoundPlan', { sceneId: ids[1] });
+      expect(code(res)).toBe('invalid_request');
+      expect(!res.ok && res.error.message).toMatch(/^no_shots:/);
+      expect(backend.calls).toHaveLength(0);
+      expect(rows(r, "SELECT id FROM llm_run WHERE step = 'sound.plan'")).toEqual([]);
+    });
+  });
 });

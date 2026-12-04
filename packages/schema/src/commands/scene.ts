@@ -70,6 +70,10 @@ export const SceneSetSoundPlanResultSchema = z.strictObject({ sceneId: UlidSchem
 export const SceneWriteBiblePayloadSchema = z.strictObject({ sceneId: UlidSchema });
 export const SceneWriteBibleResultSchema = z.strictObject({ sceneId: UlidSchema, bible: SceneBibleSchema });
 
+/** `scene.writeSoundPlan {sceneId}` (V12-T09): Claude drafts the sound plan from this scene only and stores it like `scene.setSoundPlan`; a scene with no shots is refused `no_shots:`. */
+export const SceneWriteSoundPlanPayloadSchema = z.strictObject({ sceneId: UlidSchema });
+export const SceneWriteSoundPlanResultSchema = z.strictObject({ sceneId: UlidSchema, plan: SoundPlanSchema });
+
 /** `scene.setPlan {sceneId, plan}` (V6-T02): writes the scene plan by hand; it then waits for confirmation (`scene:plan` `awaiting_confirmation`). */
 export const SceneSetPlanPayloadSchema = z.strictObject({ sceneId: UlidSchema, plan: ScenePlanSchema });
 export const SceneSetPlanResultSchema = z.strictObject({ sceneId: UlidSchema });
@@ -100,6 +104,7 @@ declare module "./map" {
     "scene.undoEdit": { payload: z.input<typeof SceneUndoEditPayloadSchema>; result: z.output<typeof SceneUndoEditResultSchema> };
     "scene.setBible": { payload: z.input<typeof SceneSetBiblePayloadSchema>; result: z.output<typeof SceneSetBibleResultSchema> };
     "scene.writeBible": { payload: z.input<typeof SceneWriteBiblePayloadSchema>; result: z.output<typeof SceneWriteBibleResultSchema> };
+    "scene.writeSoundPlan": { payload: z.input<typeof SceneWriteSoundPlanPayloadSchema>; result: z.output<typeof SceneWriteSoundPlanResultSchema> };
     "scene.setPlan": { payload: z.input<typeof SceneSetPlanPayloadSchema>; result: z.output<typeof SceneSetPlanResultSchema> };
     "scene.writePlan": { payload: z.input<typeof SceneWritePlanPayloadSchema>; result: z.output<typeof SceneWritePlanResultSchema> };
     "scene.confirmPlan": { payload: z.input<typeof SceneConfirmPlanPayloadSchema>; result: z.output<typeof SceneConfirmPlanResultSchema> };
@@ -120,6 +125,7 @@ defineCommandSchemas({
   "scene.undoEdit": { payload: SceneUndoEditPayloadSchema, result: SceneUndoEditResultSchema },
   "scene.setBible": { payload: SceneSetBiblePayloadSchema, result: SceneSetBibleResultSchema },
   "scene.writeBible": { payload: SceneWriteBiblePayloadSchema, result: SceneWriteBibleResultSchema },
+  "scene.writeSoundPlan": { payload: SceneWriteSoundPlanPayloadSchema, result: SceneWriteSoundPlanResultSchema },
   "scene.setPlan": { payload: SceneSetPlanPayloadSchema, result: SceneSetPlanResultSchema },
   "scene.writePlan": { payload: SceneWritePlanPayloadSchema, result: SceneWritePlanResultSchema },
   "scene.confirmPlan": { payload: SceneConfirmPlanPayloadSchema, result: SceneConfirmPlanResultSchema },

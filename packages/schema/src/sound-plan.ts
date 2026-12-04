@@ -37,3 +37,24 @@ export const SoundPlanSchema = z.strictObject({
   isTurn: z.boolean(),
 });
 export type SoundPlan = z.output<typeof SoundPlanSchema>;
+
+/** `sound.plan` step input (V12-T09, Q-V12-2): this scene only, its shots with their cuts, the profile's sound rules and the previous scene's music state. */
+export const SoundPlanInputSchema = z.strictObject({
+  nodeId: z.string(),
+  sceneId: z.string(),
+  slugline: z.string().nullable(),
+  summary: z.string().nullable(),
+  bible: z.string().nullable(),
+  shots: z.array(
+    z.strictObject({
+      shotId: z.string(),
+      cuts: z.array(z.strictObject({ ord: z.number().int(), startSec: z.number(), endSec: z.number(), action: z.string(), dialogue: z.string().nullable() })),
+    }),
+  ),
+  soundRules: z.array(z.string()),
+  previousMusicState: z.enum(MUSIC_STATES).nullable(),
+});
+export type SoundPlanInput = z.output<typeof SoundPlanInputSchema>;
+
+export const SoundPlanOutputSchema = z.strictObject({ plan: SoundPlanSchema });
+export type SoundPlanOutput = z.output<typeof SoundPlanOutputSchema>;
