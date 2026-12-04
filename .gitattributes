@@ -5,3 +5,4 @@ packages/schema/src/*/index.ts merge=union
 # Append-only plan logs: rows are only added at the end, so parallel lanes merge by union (DECISIONS 2026-12-03).
 docs/film-workflow/OPEN.md merge=union
 docs/film-workflow/DECISIONS.md merge=union
+docs/film-workflow/DOC-SYNC.md merge=union
