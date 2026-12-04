@@ -164,7 +164,7 @@ Unit, contract, e2e and perf coverage for the Studio is listed in [16 §11](16-s
 
 ## 11. Evaluation harness (V10)
 
-DL-V10-T05; source `docs/film-workflow/OPEN.md` Q-V10-1 … Q-V10-8. It measures the prompt alternatives the spec leaves as hypotheses. It never calls a provider and never reads a key (DL-50, the key rule in AGENTS); the real run is the owner's, in the app.
+DL-120; source `docs/film-workflow/OPEN.md` Q-V10-1 … Q-V10-8. It measures the prompt alternatives the spec leaves as hypotheses. It never calls a provider and never reads a key (DL-50, the key rule in AGENTS); the real run is the owner's, in the app.
 
 - **Cell.** One case × one setting = one project folder `<outDir>/<caseId>__<settingId>/`, built in-process by the engine's own commands. `prepareRun` (`packages/core/src/eval/harness.ts`) writes the cells and `<outDir>/plan.md` (cells, the steps the owner presses, the quote). `collectRun` reads each cell's `project.db` (`readReviewRecord` per `shot_video` take) into `<outDir>/results.md`.
 - **Entry.** `packages/core/src/eval/cli.eval.ts`, run through `packages/core/vitest.eval.config.ts` by `tooling/eval/run.sh <prepare|collect|ci> <config.json>` (core needs Vite globs; plain Node cannot run it). `ci` = prepare + formatter previews (`formatShotPrompt`) + collect on a temp dir, run in `pnpm verify` by `packages/core/src/eval/harness.test.ts`. Other files: `config.ts`, `table.ts`, `cases/*.json` (3 cases, written fresh; `takesPerCell` default 2).
