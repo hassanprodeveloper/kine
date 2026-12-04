@@ -14,13 +14,21 @@
   "defaultAspectRatio": "16:9",
   "structureOptions": [],
   "shotRules": [],
-  "soundRules": [],
+  "soundRules": [
+    "The narration leads; music and ambience sit under it at a low level.",
+    "Add a light sound cue where a new point or figure appears.",
+    "Keep the room tone steady between narrated lines."
+  ],
   "pacing": {
-    "minDistinctMoves": 2
+    "minDistinctMoves": 2,
+    "silencesBeforeTurn": null,
+    "minSubtitleHoldSec": 1.0,
+    "minTitleHoldSec": 2.0
   },
   "checks": [
     "camera_variety",
-    "hero_per_sequence"
+    "hero_per_sequence",
+    "sound_coverage"
   ],
   "skills": []
 }

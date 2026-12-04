@@ -6,13 +6,22 @@
   "defaultAspectRatio": "16:9",
   "structureOptions": [],
   "shotRules": [],
-  "soundRules": [],
+  "soundRules": [
+    "Dialogue scenes keep the ambience bed running under the lines.",
+    "Let music enter on a story beat, not at the start of every scene.",
+    "Plan the quiet moments on purpose, so they read as choices."
+  ],
   "pacing": {
-    "minDistinctMoves": 4
+    "minDistinctMoves": 4,
+    "silencesBeforeTurn": 2,
+    "minSubtitleHoldSec": 1.0,
+    "minTitleHoldSec": 2.0
   },
   "checks": [
     "camera_variety",
-    "hero_per_sequence"
+    "hero_per_sequence",
+    "sound_coverage",
+    "planned_silences"
   ],
   "skills": []
 }

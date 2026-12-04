@@ -21,13 +21,22 @@
   "defaultAspectRatio": "16:9",
   "structureOptions": [],
   "shotRules": [],
-  "soundRules": [],
+  "soundRules": [
+    "Dialogue scenes keep the ambience bed running under the lines.",
+    "Reuse the series theme and motifs so the episodes sound alike.",
+    "Plan the quiet moments before a key line on purpose."
+  ],
   "pacing": {
-    "minDistinctMoves": 4
+    "minDistinctMoves": 4,
+    "silencesBeforeTurn": 2,
+    "minSubtitleHoldSec": 1.0,
+    "minTitleHoldSec": 2.0
   },
   "checks": [
     "camera_variety",
-    "hero_per_sequence"
+    "hero_per_sequence",
+    "sound_coverage",
+    "planned_silences"
   ],
   "skills": []
 }

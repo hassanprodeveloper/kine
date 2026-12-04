@@ -14,13 +14,20 @@
   "defaultAspectRatio": "9:16",
   "structureOptions": [],
   "shotRules": [],
-  "soundRules": [],
+  "soundRules": [
+    "Open on sound, not silence: a hook sound or a music hit lands in the first second.",
+    "Keep one music bed under the whole piece and duck it under any line."
+  ],
   "pacing": {
-    "minDistinctMoves": 2
+    "minDistinctMoves": 2,
+    "silencesBeforeTurn": null,
+    "minSubtitleHoldSec": 1.0,
+    "minTitleHoldSec": 2.0
   },
   "checks": [
     "camera_variety",
-    "hero_per_sequence"
+    "hero_per_sequence",
+    "sound_coverage"
   ],
   "skills": []
 }

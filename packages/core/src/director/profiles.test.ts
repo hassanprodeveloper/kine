@@ -22,10 +22,27 @@ describe('director profiles', () => {
     const min = { short_video: 2, short_film: 4, drama_episode: 4, long_form_film: 5, music_video: 5, explainer_documentary: 2 } as const;
     for (const [id, n] of Object.entries(min)) {
       expect(profileFor(id).pacing.minDistinctMoves).toBe(n);
-      expect(profileFor(id).checks).toEqual(['camera_variety', 'hero_per_sequence']);
+      expect(profileFor(id).checks.slice(0, 2)).toEqual(['camera_variety', 'hero_per_sequence']);
     }
     expect(profileFor('custom').checks).toEqual([]);
     expect(profileFor('custom').pacing.minDistinctMoves).toBeUndefined();
+  });
+  it('carries the V12 sound and pacing values (Q-V12-3); custom has none', () => {
+    const silences = { short_video: null, short_film: 2, drama_episode: 2, long_form_film: 3, music_video: null, explainer_documentary: null } as const;
+    for (const [id, n] of Object.entries(silences)) {
+      const p = profileFor(id);
+      expect(p.pacing.silencesBeforeTurn).toBe(n);
+      expect(p.pacing.minSubtitleHoldSec).toBe(1.0);
+      expect(p.pacing.minTitleHoldSec).toBe(2.0);
+      expect(p.checks.includes('sound_coverage')).toBe(true);
+      expect(p.checks.includes('planned_silences')).toBe(n !== null);
+      expect(p.soundRules.length).toBeGreaterThanOrEqual(2);
+      expect(p.soundRules.length).toBeLessThanOrEqual(3);
+    }
+    const c = profileFor('custom');
+    expect(c.soundRules).toEqual([]);
+    expect(c.checks).toEqual([]);
+    expect(c.pacing).toEqual({});
   });
   it('a broken file fails naming it', () => {
     expect(() => buildProfiles({ './profiles/bad.json': { default: { id: 'bad' } } })).toThrow('./profiles/bad.json');
