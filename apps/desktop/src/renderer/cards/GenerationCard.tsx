@@ -224,6 +224,8 @@ export interface FrameSlot {
   takeId: string;
   state: string;
   approved: boolean;
+  /** Why the last keyframe take failed; absent or '' otherwise. */
+  error?: string;
 }
 const NO_SLOT: FrameSlot = { cardId: '', takeId: '', state: '', approved: false };
 const BUSY_STATES = new Set(['waiting', 'submitting', 'submitted', 'generating', 'downloading']);
@@ -244,6 +246,8 @@ export interface FrameStripProps {
   end: FrameSlot;
   staleChain: boolean;
   busy: boolean;
+  /** Why the last slot command was refused; absent or null when it was not. */
+  error?: string | null;
   onSlot(which: 'start' | 'end'): void;
   onRegenerate(): void;
   onDismiss(): void;
@@ -261,10 +265,17 @@ export function FrameStrip(p: FrameStripProps) {
     );
   };
   if (!p.supportsFirst && !p.supportsLast && !p.staleChain) return null;
+  const failure = (label: string, f: FrameSlot, on: boolean): string | null => (on && f.state === 'failed' && f.error ? `${label} failed: ${f.error}` : null);
+  const errors = [p.error ?? null, failure('Start frame', p.start, p.supportsFirst), failure('End frame', p.end, p.supportsLast)].filter((e): e is string => e !== null && e !== '');
   return (
     <div className={`${styles['actions']} nodrag`} data-testid="frame-strip">
       {p.supportsFirst ? slot('start', 'Start frame', p.start) : null}
       {p.supportsLast ? slot('end', 'End frame', p.end) : null}
+      {errors.map((e) => (
+        <span key={e} className={`caption ${styles['error']}`} data-testid="frame-error" title={e}>
+          {oneLine(e)}
+        </span>
+      ))}
       {p.staleChain ? (
         <>
           <span className={`caption ${styles['warn']}`} data-testid="stale-chain">
@@ -285,7 +296,7 @@ export function FrameStrip(p: FrameStripProps) {
 const slotOf = (s: KineState, cardId: string): FrameSlot => {
   if (cardId === '') return NO_SLOT;
   const v = selectCardView(s, cardId);
-  return { cardId, takeId: v.takeId, state: v.state, approved: v.approved };
+  return { cardId, takeId: v.takeId, state: v.state, approved: v.approved, error: v.errorMessage };
 };
 
 /** V17-T16 (C-06): the debounce after the last saved change of the shot before the rule pre-flight runs again (class B, one constant). */
@@ -442,6 +453,7 @@ function ShotFrames({ v, cardId, stream }: { v: CardView; cardId: string; stream
   const defaults = useDefaultVideoModels();
   const [catalog, setCatalog] = useState<CatalogModelsResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
     getKine().query('catalog.models', {}, 'app').then((r) => void (live && setCatalog(r))).catch(() => undefined);
@@ -454,7 +466,10 @@ function ShotFrames({ v, cardId, stream }: { v: CardView; cardId: string; stream
   const frames = catalog.models.find((m) => m.id === id)?.capabilities.frames;
   const run = (work: () => Promise<unknown>): void => {
     setBusy(true);
-    work().catch(() => undefined).finally(() => setBusy(false));
+    setError(null);
+    work()
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setBusy(false));
   };
   const onSlot = (which: 'start' | 'end'): void => {
     const f = which === 'start' ? start : end;
@@ -476,6 +491,7 @@ function ShotFrames({ v, cardId, stream }: { v: CardView; cardId: string; stream
       end={end}
       staleChain={v.staleChain === true}
       busy={busy}
+      error={error}
       onSlot={onSlot}
       onRegenerate={() => run(() => getKine().command('card.generate', { cardId }, stream))}
       onDismiss={() => run(() => getKine().command('shot.dismissStaleChain', { shotId: v.shotKey }, stream))}

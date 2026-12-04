@@ -592,6 +592,15 @@ describe('keyframe slots and stale chain (V14-T01)', () => {
     expect(strip()).not.toContain('stale-chain');
   });
 
+  it('says why a keyframe failed, and why a slot command was refused', () => {
+    const failed: FrameSlot = { cardId: 'c', takeId: 't', state: 'failed', approved: false, error: 'No adapter is available for gpt-image-2.5-flare' };
+    const html = strip({ start: failed });
+    expect(html).toContain('data-testid="frame-error"');
+    expect(html).toContain('Start frame failed: No adapter is available for gpt-image-2.5-flare');
+    expect(strip({ error: 'shot has no prompt' })).toContain('shot has no prompt');
+    expect(strip()).not.toContain('frame-error');
+  });
+
   it('picks the slot action from the keyframe card state', () => {
     const s = (state: string, approved = false): FrameSlot => ({ cardId: 'c', takeId: 't', state, approved });
     expect([slotAction(none), slotAction(s('')), slotAction(s('ready')), slotAction(s('ready', true)), slotAction(s('generating')), slotAction(s('failed'))]).toEqual(['add', 'generate', 'approve', 'none', 'none', 'generate']);
