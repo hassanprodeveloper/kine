@@ -84,7 +84,7 @@
 | Q-V4-5 | "Reference ownership" has no storage in spec 02, and Q-V7-9 keeps look sheets out of shot requests. Default: derived, no table; reader `imageOwner`/`lookReferenceSlots` in `C/assets/ownership.ts`, not wired into Generate until auto-attach (PLAN Open items). | V4-T05 |
 | Q-V4-6 | Which asset edits invalidate shots. Default: any `subject.update` field change (all looks of the subject), `look.update` description or variant kind, `look.setVoiceRef`; name and crop edits do not. | V4-T06 |
 | Q-V4-7 | Draft first: no command writes `settings.draftDefault`, no image manifest declares a draft, and no manifest names a draft model. Default: `project.setDraftDefault`; absent = on (today's behaviour); per-call `draft?` on `card.generate`/`sheet.generate` and their quotes (two lines when a draft would be made). Shots: on = native draft where declared, off = standard. Sheets: on + a `size` param = draft at `1280x720` (06 §1 minimum for Seedream 5.5), finalized by `take.finalize` into `2560x1440` with the draft as primary reference; no `size` param = standard. Draft models named in manifests wait for a `kine-researcher` file (pricing). Row V4-T08 split into T08 (shots), T10 (sheets), T11 (UI). | V4-T09, V4-T08, V4-T10, V4-T11 |
-| Q-V15-9 | PL-25 needs a spec change (12 §4 is silent). Default: V15-T09 adds row `DL-V15-T09` (packaged builds exit on `--remote-debugging-*` / `--inspect*`); the owner may reject it at slice close. | V15-T09 |
+| Q-V15-9 | PL-25 needs a spec change (12 §4 is silent). Default: V15-T09 adds row `DL-116` (packaged builds exit on `--remote-debugging-*` / `--inspect*`); the owner may reject it at slice close. | V15-T09 |
 
 ## 3. Assumptions (`A-xx`, DL-65 "not drawn = nearest pattern")
 

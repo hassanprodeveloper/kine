@@ -416,7 +416,7 @@ export const SubjectRowSchema = z.strictObject({
 });
 export type SubjectRow = z.output<typeof SubjectRowSchema>;
 
-/** DL-V4-T09: what a variant of an asset varies. */
+/** DL-115: what a variant of an asset varies. */
 export const VARIANT_KINDS = ["outfit", "age", "condition"] as const;
 export const VariantKindSchema = z.enum(VARIANT_KINDS);
 export type VariantKind = z.output<typeof VariantKindSchema>;

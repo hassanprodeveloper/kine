@@ -1,4 +1,4 @@
-// Migration 0019 (V4-T03, DL-V4-T09): nullable look.variant_kind with a CHECK; existing looks stay NULL, other tables untouched, FK check clean, second open a no-op.
+// Migration 0019 (V4-T03, DL-115): nullable look.variant_kind with a CHECK; existing looks stay NULL, other tables untouched, FK check clean, second open a no-op.
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

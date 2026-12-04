@@ -1,4 +1,4 @@
-// Design card fields per asset kind (V4-T01, DL-V4-T09): fixed description fields stored in `subject.fields_json`
+// Design card fields per asset kind (V4-T01, DL-115): fixed description fields stored in `subject.fields_json`
 // beside the extraction keys. One prompt writer (`designCardText` in core) builds every prompt about the asset from them.
 import type { SubjectKind } from "./entities";
 

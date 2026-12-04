@@ -1,4 +1,4 @@
-// project.setDraftDefault (V4-T08, DL-V4-T09): the project default for "Draft first"; writes settings_json.draftDefault.
+// project.setDraftDefault (V4-T08, DL-115): the project default for "Draft first"; writes settings_json.draftDefault.
 // Redoes nothing: no job, no attempt. card.generate and shots.generateDrafts read it on the next call.
 import { ProjectSetDraftDefaultPayloadSchema, ProjectSetDraftDefaultResultSchema } from '@kine/schema';
 import { defineCommand } from '../define';

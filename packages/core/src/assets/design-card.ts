@@ -1,4 +1,4 @@
-// The one prompt writer for an asset's design card (V4-T01, DL-V4-T09). Every prompt about a character, prop or location
+// The one prompt writer for an asset's design card (V4-T01, DL-115). Every prompt about a character, prop or location
 // is built from its fields by this function. Pure and deterministic; empty fields are skipped.
 import { DESIGN_FIELDS, DESIGN_FIELD_LABELS, type SubjectFields, type SubjectKind } from '@kine/schema';
 
@@ -13,7 +13,7 @@ const CHARACTER_EXTRACTION = [
 const sentence = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`);
 const valueOf = (fields: SubjectFields, key: string): string => fields[key]?.value?.trim() ?? '';
 
-/** With a `variantKind` and a look name, a first line `Variant: <kind> — <name>` (DL-V4-T09). Description part of a prompt: look description, design fields in `DESIGN_FIELDS` order, then (characters) the extraction keys. '' when all are empty. */
+/** With a `variantKind` and a look name, a first line `Variant: <kind> — <name>` (DL-115). Description part of a prompt: look description, design fields in `DESIGN_FIELDS` order, then (characters) the extraction keys. '' when all are empty. */
 export function designCardText(kind: SubjectKind, _name: string, fields: SubjectFields, look: { name: string; description: string; variantKind?: string | null }): string {
   const details: string[] = [];
   const description = look.description.trim();

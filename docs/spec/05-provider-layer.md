@@ -350,7 +350,7 @@ formatPrompt(spec, cuts, { manifest, style, sceneStyleOverride, refsOrdered, sub
 |---|---|---|
 | Asset image (subject, look, location) | After the subject or place description, as the last sentence block, before any negative | `style_policy.inAssetImages` |
 
-**Sheet prompt (DL-V4-T09).** The asset description is the design card text from `designCardText` (`packages/core/src/assets/design-card.ts`; 02 `subject`). When `style_policy.inAssetImages` is true the sheet prompt ends with the `styleBlockText` result and the line `Style lock: <label> <words>; …` (one helper, `styleLockText` in `packages/core/src/domain/style.ts`, the same text the shot formatter writes); false → neither.
+**Sheet prompt (DL-115).** The asset description is the design card text from `designCardText` (`packages/core/src/assets/design-card.ts`; 02 `subject`). When `style_policy.inAssetImages` is true the sheet prompt ends with the `styleBlockText` result and the line `Style lock: <label> <words>; …` (one helper, `styleLockText` in `packages/core/src/domain/style.ts`, the same text the shot formatter writes); false → neither.
 | Video prompt | In step 3's style block position (after lighting and mood, before dialogue); a scene style override replaces it | `style_policy.inVideoPrompts` |
 | Keyframe image | Same as the video prompt | `style_policy.inVideoPrompts` |
 

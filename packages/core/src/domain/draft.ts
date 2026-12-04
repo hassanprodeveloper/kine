@@ -1,4 +1,4 @@
-// Draft first (V4-T08, DL-V4-T09): the per-call override beats the project default; no setting means draft first.
+// Draft first (V4-T08, DL-115): the per-call override beats the project default; no setting means draft first.
 import type { ProjectSettings } from '@kine/schema';
 
 export function wantsDraft(settings: Pick<ProjectSettings, 'draftDefault'>, override?: boolean | undefined): boolean {

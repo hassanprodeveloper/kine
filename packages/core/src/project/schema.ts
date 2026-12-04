@@ -554,7 +554,7 @@ export const look = sqliteTable('look', {
   panelCropsJson: text('panel_crops_json'),
   /** V14-T18: JSON array of `import` asset ids attached as references of this look's generations. */
   referencesJson: text('references_json'),
-  /** DL-V4-T09: what this variant varies; NULL = unlabelled. */
+  /** DL-115: what this variant varies; NULL = unlabelled. */
   variantKind: text('variant_kind'),
 },
 (t) => [oneOf('look_variant_kind_check', t.variantKind, VARIANT_KINDS)],

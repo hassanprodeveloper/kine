@@ -67,7 +67,7 @@ export const ProjectSetVideoTypeResultSchema = z.strictObject({ invalidatedCount
 export const ProjectSetBenchmarkPayloadSchema = z.strictObject({ learn: z.string().trim().max(2000), avoid: z.string().trim().max(2000) });
 export const ProjectSetBenchmarkResultSchema = z.strictObject({});
 
-/** `project.setDraftDefault` (DL-V4-T09): the project default for "Draft first" (`settings_json.draftDefault`). */
+/** `project.setDraftDefault` (DL-115): the project default for "Draft first" (`settings_json.draftDefault`). */
 export const ProjectSetDraftDefaultPayloadSchema = z.strictObject({ draftFirst: z.boolean() });
 export const ProjectSetDraftDefaultResultSchema = z.strictObject({});
 

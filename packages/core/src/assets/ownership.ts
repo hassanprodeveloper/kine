@@ -1,4 +1,4 @@
-// V4-T05 (DL-V4-T09, Q-V7-9): which subject, look and slot an image or voice asset belongs to. Derived from existing rows
+// V4-T05 (DL-115, Q-V7-9): which subject, look and slot an image or voice asset belongs to. Derived from existing rows
 // (look.locked_sheet_asset_id, look.voice_ref_asset_id, take.output_asset_id of the look's sheet and companion cards); no table.
 // Not wired into card.generate or the formatter.
 import type { SqliteDb } from '../db/sqlite';

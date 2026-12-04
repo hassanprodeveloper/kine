@@ -42,7 +42,7 @@ erDiagram
 | id | TEXT PK | also in `app.db.projects` |
 | name, slug | TEXT | slug fixed at creation (folder name) |
 | schema_version | INTEGER | mirrors drizzle migration count |
-| settings_json | TEXT | `ProjectSettings`: default image/video model, aspect, resolution, duration, draft default (`draftDefault`, DL-V4-T09: absent = `true`; true makes shot and sheet generations draft first, false makes them standard takes; `card.generate`/`sheet.generate {draft?}` override it per call), per-provider concurrency override, `timelineFps` (24\|25\|30, default 24; EDL/FCPXML), `dialogueLanguage` (default `English`; Seedance dialogue language clause), autoDraftReview (DL-10) |
+| settings_json | TEXT | `ProjectSettings`: default image/video model, aspect, resolution, duration, draft default (`draftDefault`, DL-115: absent = `true`; true makes shot and sheet generations draft first, false makes them standard takes; `card.generate`/`sheet.generate {draft?}` override it per call), per-provider concurrency override, `timelineFps` (24\|25\|30, default 24; EDL/FCPXML), `dialogueLanguage` (default `English`; Seedance dialogue language clause), autoDraftReview (DL-10) |
 | style_json | TEXT | style block: lens, lighting, palette, filmLook, freeText (seeded from the brief's visual style on create, DL-97) |
 | video_type | TEXT NOT NULL DEFAULT 'custom' | video type (DL-111): `short_video`, `short_film`, `drama_episode`, `long_form_film`, `music_video`, `explainer_documentary` or `custom`; separate from the brief's genre `type` |
 | preferences_json | TEXT NOT NULL DEFAULT '{}' | DL-111: `{fields: Record<key, {value, source: 'user'\|'default'\|'inferred'}>, custom: [{key, label, value}], profileOverrides: Record<setting, value>}` |
@@ -80,7 +80,7 @@ A profile is data, never enforced. One file per type: `packages/core/src/directo
 | id | TEXT PK | |
 | kind | TEXT | `character` \| `prop` \| `location` |
 | name, slug | TEXT | slug fixed (folder) |
-| fields_json | TEXT | `{role, ageRange, look, personality, voiceDescription, …}`; each field `{value: string\|null, source: 'script'\|'inferred'\|'user', missing: bool}` (`inferred`: filled by extraction without a statement in the script, DL-86). **Design card (DL-V4-T09):** beside those keys, the design keys of `DESIGN_FIELDS` in `packages/schema/src/design-card.ts`: character `face, hair, build, costume, palette, marks`; prop `shape, material, palette, marks`; location `layout, era, palette, marks`. Same `{value, source, missing}` shape, source `user`; extraction does not fill them; no migration. `designCardText(kind, name, fields, look)` in `packages/core/src/assets/design-card.ts` is the one writer of the asset description used by `sheetPrompt`, `sheet.writePrompt` and `sheet.revise` |
+| fields_json | TEXT | `{role, ageRange, look, personality, voiceDescription, …}`; each field `{value: string\|null, source: 'script'\|'inferred'\|'user', missing: bool}` (`inferred`: filled by extraction without a statement in the script, DL-86). **Design card (DL-115):** beside those keys, the design keys of `DESIGN_FIELDS` in `packages/schema/src/design-card.ts`: character `face, hair, build, costume, palette, marks`; prop `shape, material, palette, marks`; location `layout, era, palette, marks`. Same `{value, source, missing}` shape, source `user`; extraction does not fill them; no migration. `designCardText(kind, name, fields, look)` in `packages/core/src/assets/design-card.ts` is the one writer of the asset description used by `sheetPrompt`, `sheet.writePrompt` and `sheet.revise` |
 | node_id | TEXT | the project's Elements node (DL-70); older files may point at a legacy `sheet` node |
 | deleted_at | INTEGER NULL | soft delete (blocked if used by a shot) |
 
@@ -94,12 +94,12 @@ A profile is data, never enforced. One file per type: `packages/core/src/directo
 | locked_sheet_asset_id | TEXT NULL FK asset | non-null = locked |
 | locked_at | INTEGER NULL | |
 | voice_ref_asset_id | TEXT NULL | characters only (slice 5) |
-| variant_kind | TEXT NULL | DL-V4-T09: `outfit` \| `age` \| `condition`; NULL = base look. A variant is a `look`; shots keep referencing it by `look.id` (`shot_look`, `shot.setLook`); `look.upserted` carries it |
+| variant_kind | TEXT NULL | DL-115: `outfit` \| `age` \| `condition`; NULL = base look. A variant is a `look`; shots keep referencing it by `look.id` (`shot_look`, `shot.setLook`); `look.upserted` carries it |
 | derived_from_look_id | TEXT NULL | "changing a locked look creates a new look" |
 | panel_crops_json | TEXT NULL | front/back/headshot crop boxes on the sheet (for Kling elements, Gemini refs) |
 | references_json | TEXT NULL | JSON array of `import` asset ids attached to the look as reference images (V14-T18); `sheet.generate` sends them after any revise references, refused before submit over the model's reference limit |
 
-**Reference ownership (DL-V4-T09).** Derived, no table: a sheet image belongs to the look whose sheet or companion card holds the take; a voice asset belongs to the look whose `voice_ref_asset_id` names it. Reader `imageOwner(sqlite, assetId)` in `packages/core/src/assets/ownership.ts` returns `{subjectId, lookId, kind, slot: 'sheet'|'sheet_companion'|'voice'} | null`.
+**Reference ownership (DL-115).** Derived, no table: a sheet image belongs to the look whose sheet or companion card holds the take; a voice asset belongs to the look whose `voice_ref_asset_id` names it. Reader `imageOwner(sqlite, assetId)` in `packages/core/src/assets/ownership.ts` returns `{subjectId, lookId, kind, slot: 'sheet'|'sheet_companion'|'voice'} | null`.
 
 A look has no `source` column: whether the variant was generated or uploaded is derived from `asset.origin` of its locked sheet asset (W12 Upload / Generate with AI).
 
