@@ -9,6 +9,7 @@ import { getKine } from '../kine';
 import { useKine } from '../store';
 import { Badge, Button, EmptyState, IconButton, Input, SectionHeader, type BadgeTone } from '../ui';
 import { REPORT_ON_OPEN_KEY } from './report-key';
+import TakeReview from './TakeReview';
 import ReportIssue, { pinFromClick, pinFromTime } from './ReportIssue';
 import TakeCompare from './TakeCompare';
 import TakeStrip, { type StripTake } from './TakeStrip';
@@ -191,10 +192,12 @@ export interface OverlayViewProps {
   /** V14-T10: Rewrite after a content rejection, and the open proposal. */
   onRewrite?(): void;
   rewritePanel?: ReactNode;
+  /** V9-T09: the Review section (a ready shot video take), below Report issue. */
+  reviewPanel?: ReactNode;
 }
 
 
-export function OverlayView({ projectId, detail, variant, onVariant, onClose, onReveal, revealBusy, revealError, videoRef, onLoaded, takes = [], onSelectTake, currentTakeId, onRestore, onCompare, onComparePrevious, selectError, compare, onReport, reportPanel, onImageClick, onRewrite, rewritePanel, onFinalize, finalizeError, now = Date.now() }: OverlayViewProps) {
+export function OverlayView({ projectId, detail, variant, onVariant, onClose, onReveal, revealBusy, revealError, videoRef, onLoaded, takes = [], onSelectTake, currentTakeId, onRestore, onCompare, onComparePrevious, selectError, compare, onReport, reportPanel, onImageClick, onRewrite, rewritePanel, reviewPanel, onFinalize, finalizeError, now = Date.now() }: OverlayViewProps) {
   const { take, request, media, attempts } = detail;
   const expired = detail.expiresAt != null && detail.expiresAt <= now;
   const time = timingOf(detail);
@@ -331,6 +334,7 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
             </div>
           ) : null}
           {rewritePanel}
+          {reviewPanel}
           <div className={styles['section']}>
             <SectionHeader>{`Attempts (${attempts.length})`}</SectionHeader>
             <ol className={styles['attempts']} data-testid="attempts">
@@ -379,6 +383,9 @@ export interface OverlayProps {
   takeId: string;
   onClose(): void;
 }
+
+/** V9-T09: the Review section belongs to a ready video take (a shot video take); an image take has none. */
+export const hasReviewSection = (d: TakeDetailResult): boolean => d.media?.kind === 'video' && d.take.status === 'ready';
 
 /** The overlay of one take: loads `take.detail` and reloads when the take's attempts change on the project stream. */
 export default function Overlay({ projectId, takeId: openedTakeId, onClose }: OverlayProps) {
@@ -508,6 +515,7 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
           videoRef={video}
           onReport={() => setReporting(true)}
           onRewrite={shotId === '' ? undefined : () => setRewriting(true)}
+          reviewPanel={hasReviewSection(detail) ? <TakeReview key={takeId} projectId={projectId} takeId={takeId} onClose={onClose} /> : null}
           rewritePanel={rewriting && shotId !== '' ? <RewritePanel key={takeId} projectId={projectId} takeId={takeId} shotId={shotId} onClose={() => setRewriting(false)} /> : null}
           onImageClick={(e) => {
             if (reporting) setPin(pinFromClick(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY));

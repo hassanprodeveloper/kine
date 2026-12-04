@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { TakeDetailResult } from '@kine/schema';
-import { OverlayView, RewriteProposalView, isContentRejected, formatDuration, mediaUrl, timingOf, toneForState, type OverlayViewProps } from './Overlay';
+import { OverlayView, hasReviewSection, RewriteProposalView, isContentRejected, formatDuration, mediaUrl, timingOf, toneForState, type OverlayViewProps } from './Overlay';
 
 const detail: TakeDetailResult = {
   take: { id: 't1', cardId: 'c1', number: 2, kind: 'standard', modelId: 'seedance-2.5', provider: 'byteplus', status: 'ready', createdAt: 1000, finishedAt: 62_000, approvedAt: null },
@@ -116,5 +116,16 @@ describe('Rewrite after a content rejection (V14-T10)', () => {
     );
     expect(out).toContain('Press Generate when you are ready');
     expect(out).toMatch(/disabled=""[^>]*>Accept/);
+  });
+});
+
+describe('Review section mount (V9-T09)', () => {
+  it('shows for a ready video take only, below the other sections', () => {
+    const video = { ...detail, take: { ...detail.take, status: 'ready' as const }, media: { assetId: 'a', kind: 'video' as const, hasProxy: true } };
+    expect(hasReviewSection(video)).toBe(true);
+    expect(hasReviewSection({ ...video, media: { assetId: 'a', kind: 'image', hasProxy: false } })).toBe(false);
+    expect(hasReviewSection({ ...video, take: { ...video.take, status: 'failed' as const } })).toBe(false);
+    expect(html({ reviewPanel: <section data-testid="take-review" /> })).toContain('data-testid="take-review"');
+    expect(html()).not.toContain('take-review');
   });
 });
