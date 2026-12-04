@@ -329,7 +329,7 @@ One row per Studio submit: prompt, enhancement state, options, attachments. Colu
 | `project_skill_version` | name, version, sha256, rel_path, created_at, renamed_from NULL; PK(name, version) | Project-scope skill history ([11](11-skills.md)); `renamed_from` set on the first version under a new name |
 | `event` | seq INTEGER PK AUTOINCREMENT, ts, type, entity_id, payload_json, command_id NULL | Resumable stream ([03](03-api-contract.md)) |
 | `command_log` | command_id PK, client_id, type, received_at, result_json | Idempotent command replay (kept 7 days) |
-| `export_job` | id, kind (`clips`\|`edl`\|`fcpxml`), params_json, state (`queued`\|`running`\|`done`\|`failed`\|`cancelled`), progress (0–100), out_dir NULL (the picked destination, DL-101), tmp_rel_path (render folder `tmp/export-<id>`), out_rel_path NULL (delivered folder name relative to `out_dir`), error_json NULL, created_at, updated_at, finished_at NULL | Export progress (persisted `export.updated`) |
+| `export_job` | id, kind (`clips`\|`edl`\|`fcpxml`), params_json, state (`queued`\|`running`\|`done`\|`failed`\|`cancelled`), progress (0–100), out_dir NULL (the picked destination, DL-101), tmp_rel_path (render folder `tmp/export-<id>`), out_rel_path NULL (the absolute delivered folder, A-V16-T09-1), error_json NULL, created_at, updated_at, finished_at NULL | Export progress (persisted `export.updated`) |
 | `kv` | key PK, value_json | small project flags |
 
 ## 4. `app.db` tables

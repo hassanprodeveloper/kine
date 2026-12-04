@@ -460,12 +460,28 @@ describe('import and locate (DL-96)', () => {
     expect(svc.open(r.id).root).toBe(copy);
   });
 
-  it('does not register an id twice', () => {
+  it('refuses a film already listed and present, leaving the registry unchanged', () => {
     const svc = make();
     const p = svc.create({ name: 'Orig', root: root() });
-    const r = svc.importFilm(copyOf(p.absPath, 'copy'));
-    expect(r).toEqual({ id: p.id, registered: false });
+    expect(reason(() => svc.importFilm(copyOf(p.absPath, 'copy')))).toBe('This film is already in your list');
     expect(registered()).toBe(1);
+    const row = appDb.sqlite.prepare('SELECT abs_path, missing FROM projects').get() as { abs_path: string; missing: number };
+    expect(row.abs_path).toBe(p.absPath);
+    expect(row.missing).toBe(0);
+  });
+
+  it('points to Locate… when the listed film is missing, registry untouched', () => {
+    const svc = make();
+    const p = svc.create({ name: 'Orig', root: root() });
+    const copy = copyOf(p.absPath, 'copy');
+    appDb.sqlite.prepare('UPDATE projects SET missing = 1').run();
+    expect(reason(() => svc.importFilm(copy))).toBe(
+      'This film is already in your list. Its folder is missing: use Locate… on it to link this folder.',
+    );
+    expect(registered()).toBe(1);
+    const row = appDb.sqlite.prepare('SELECT abs_path, missing FROM projects').get() as { abs_path: string; missing: number };
+    expect(row.abs_path).toBe(p.absPath);
+    expect(row.missing).toBe(1);
   });
 
   it('refuses a newer schema, an outside rel_path, invalid JSON and a folder without project.db; registers nothing', () => {

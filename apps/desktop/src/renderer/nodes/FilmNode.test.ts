@@ -1,13 +1,37 @@
 // Film rows are derived from selected takes (W27): scene then shot order, and the key changes only with a selected take.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FilmNodeView } from '../canvas/design/FilmNodeView';
 import type { Event } from '@kine/schema';
 import { applyFrame } from '../store/apply-frame';
 import { createKineStore } from '../store';
 import { styleLabel } from './StyleDialog';
-import { filmKey, filmView, lessonItems, lessonsKeyOf } from './FilmNode';
+import FilmNode, { filmKey, filmView, lessonItems, lessonsKeyOf } from './FilmNode';
+import { ExportDialog } from '../export/ExportDialog';
+
+// No DOM: while `h.on`, `useState` is shimmed, effects do nothing and the store/bridge are stubbed, so the real FilmNode runs as a function.
+const h = vi.hoisted(() => ({ on: false, slots: [] as unknown[], idx: 0, state: {} as unknown, sent: [] as unknown[] }));
+vi.mock('react', async (orig) => {
+  const real = await orig<typeof import('react')>();
+  return {
+    ...real,
+    useState: (init: unknown) => {
+      if (!h.on) return real.useState(init as never);
+      const i = h.idx++;
+      if (!(i in h.slots)) h.slots[i] = typeof init === 'function' ? (init as () => unknown)() : init;
+      return [h.slots[i], (v: unknown) => { h.slots[i] = typeof v === 'function' ? (v as (x: unknown) => unknown)(h.slots[i]) : v; }];
+    },
+    useEffect: (fn: () => void) => { if (!h.on) real.useEffect(fn); },
+    useMemo: (fn: () => unknown, deps: unknown[]) => (h.on ? fn() : real.useMemo(fn, deps)),
+  };
+});
+vi.mock('../store', async (orig) => {
+  const real = await orig<typeof import('../store')>();
+  return { ...real, useKine: (sel: (s: unknown) => unknown) => (h.on ? sel(h.state) : (real.useKine as (f: unknown) => unknown)(sel)) };
+});
+vi.mock('../canvas/live/lod', () => ({ useLowDetail: () => false }));
+vi.mock('../kine', () => ({ getKine: () => ({ query: () => { h.sent.push('query'); return new Promise(() => undefined); }, command: () => { h.sent.push('command'); return Promise.resolve({}); } }) }));
 
 type E = Record<string, Record<string, unknown>>;
 const base = (): E => ({
@@ -80,5 +104,38 @@ describe('Film node style state (V3-T12)', () => {
     const h = renderToStaticMarkup(createElement(FilmNodeView, { ...v, onEditBrief: () => undefined, style: { label: styleLabel({ version: 2 }), onOpen: () => undefined } }));
     expect(h).toContain('Style: Locked v2');
     expect(h).toContain('>Style<');
+  });
+});
+
+describe('Film node footer (V16-T03)', () => {
+  type El = { type: unknown; props: Record<string, unknown> };
+  const render = (): El => {
+    h.idx = 0;
+    const inner = (FilmNode as unknown as { type: (p: unknown) => El }).type;
+    return inner({ data: { id: 'film' }, selected: false });
+  };
+  const kids = (root: El): El[] => ([] as unknown[]).concat(root.props['children'] as never).filter((c): c is El => typeof c === 'object' && c !== null && 'type' in c);
+  const find = (root: El, type: unknown): El | undefined => kids(root).find((c) => c.type === type);
+
+  it('passes both export handlers, which open the Export dialog in clips or timeline mode and send nothing', () => {
+    h.on = true;
+    h.slots = [];
+    h.sent = [];
+    h.state = { entities: base(), ui: { projectId: 'p', selection: null }, app: { settings: { lastExportDir: '/Out' } } };
+    try {
+      const first = render();
+      const view = find(first, FilmNodeView)!;
+      expect(typeof view.props['onExportClips']).toBe('function');
+      expect(typeof view.props['onExportTimeline']).toBe('function');
+      expect(find(first, ExportDialog)).toBeUndefined();
+      (view.props['onExportClips'] as () => void)();
+      const clips = find(render(), ExportDialog)!;
+      expect(clips.props).toMatchObject({ mode: 'clips', projectId: 'p', destination: '/Out' });
+      (find(render(), FilmNodeView)!.props['onExportTimeline'] as () => void)();
+      expect(find(render(), ExportDialog)!.props['mode']).toBe('timeline');
+      expect(h.sent.filter((x) => x === 'command')).toEqual([]);
+    } finally {
+      h.on = false;
+    }
   });
 });

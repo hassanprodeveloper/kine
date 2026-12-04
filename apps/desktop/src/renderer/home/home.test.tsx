@@ -1,8 +1,45 @@
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProjectRegistryEntry } from '@kine/schema';
 import HomeScreen, { createPayload, exportFilmFolder } from './HomeScreen';
 import { formatLastOpened, isTakeOverQuestion, messageOf, ProjectRow, ProjectsBody, progressLabel, type ProjectRowProps } from './ProjectList';
+
+// No DOM: while `h.on`, HomeScreen runs as a plain function with `useState` shimmed, effects off, and the bridge and studio hooks stubbed.
+const h = vi.hoisted(() => ({ on: false, slots: [] as unknown[], idx: 0, sent: [] as string[], importError: null as Error | null }));
+vi.mock('react', async (orig) => {
+  const real = await orig<typeof import('react')>();
+  return {
+    ...real,
+    useState: (init: unknown) => {
+      if (!h.on) return real.useState(init as never);
+      const i = h.idx++;
+      if (!(i in h.slots)) h.slots[i] = typeof init === 'function' ? (init as () => unknown)() : init;
+      return [h.slots[i], (v: unknown) => { h.slots[i] = typeof v === 'function' ? (v as (x: unknown) => unknown)(h.slots[i]) : v; }];
+    },
+    useEffect: (fn: () => void) => { if (!h.on) real.useEffect(fn); },
+    useCallback: (fn: unknown, deps: unknown[]) => (h.on ? fn : real.useCallback(fn as never, deps)),
+  };
+});
+vi.mock('../kine', async (orig) => {
+  const real = await orig<typeof import('../kine')>();
+  return {
+    ...real,
+    getKine: () => (h.on ? { query: (t: string) => (h.sent.push(t), Promise.resolve({ projects: [] })), command: (t: string) => { h.sent.push(t); return h.importError ? Promise.reject(h.importError) : Promise.resolve({ projectId: null }); } } : real.getKine()),
+  };
+});
+vi.mock('./studio/useStudio', async (orig) => {
+  const real = await orig<typeof import('./studio/useStudio')>();
+  return {
+    ...real,
+    useStudioHistory: (...a: never[]) => (h.on ? ({ items: [], filter: 'all', total: 0, setFilter: () => undefined, reload: () => undefined, toggleFavorite: () => undefined } as never) : (real.useStudioHistory as (...x: never[]) => unknown)(...a)),
+    useStudioComposer: (...a: never[]) => (h.on ? ({} as never) : (real.useStudioComposer as (...x: never[]) => unknown)(...a)),
+  };
+});
+vi.mock('../shell/live-status', async (orig) => {
+  const real = await orig<typeof import('../shell/live-status')>();
+  return { ...real, useStatusBar: (...a: never[]) => (h.on ? (undefined as never) : (real.useStatusBar as (...x: never[]) => unknown)(...a)), useAppBanners: (...a: never[]) => (h.on ? ([] as never) : (real.useAppBanners as (...x: never[]) => unknown)(...a)) };
+});
 
 const project: ProjectRegistryEntry = {
   id: '01JZ0000000000000000000000',
@@ -149,5 +186,39 @@ describe('Export film folder… (DL-101 (4))', () => {
     const t = rig(null);
     expect(await exportFilmFolder(t.client, 'p1')).toBeNull();
     expect(t.sent.map((s) => s[0])).toEqual(['export.chooseDestination']);
+  });
+});
+
+describe('Import film refusal (Q-V16-4)', () => {
+  type El = { type: unknown; props: Record<string, ReactNode & Record<string, unknown>> };
+  const render = (): El => {
+    h.idx = 0;
+    return (HomeScreen as unknown as () => El)();
+  };
+  const alertText = (root: El): string | null => {
+    const page = (root.props['children'] as unknown as El);
+    const kids = ([] as unknown[]).concat(page.props['children']) as Array<El | null>;
+    const panel = kids.find((k) => k !== null && typeof k === 'object' && (k.props as Record<string, unknown>)['role'] === 'alert');
+    if (panel === undefined || panel === null) return null;
+    const span = ([] as unknown[]).concat(panel.props['children'] as never)[0] as El;
+    return String(span.props['children']);
+  };
+
+  it('puts the refusal message in the Home error line and does not refresh', async () => {
+    h.on = true;
+    h.slots = [];
+    h.sent = [];
+    h.importError = new Error('This film is already in your list');
+    try {
+      const sidebar = (render().props['left'] as unknown as El);
+      expect(alertText(render())).toBeNull();
+      (sidebar.props['onImportProject'] as unknown as () => void)();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(alertText(render())).toBe('This film is already in your list');
+      expect(h.sent).toEqual(['project.import']);
+    } finally {
+      h.on = false;
+      h.importError = null;
+    }
   });
 });

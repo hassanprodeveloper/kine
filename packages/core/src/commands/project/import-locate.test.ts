@@ -31,7 +31,7 @@ interface Rig {
   picks: (string | null)[];
 }
 
-async function boot(): Promise<Rig> {
+async function boot(userData = 'ud'): Promise<Rig> {
   const listeners = new Set<(m: unknown) => void>();
   const sent: Envelope[] = [];
   const transport: Transport = {
@@ -52,7 +52,7 @@ async function boot(): Promise<Rig> {
   } as unknown as HostRpcClient;
   const rpcModule = defineModule({ id: 'fake-rpc', init: (c) => c.provide('hostRpc', fakeRpc) });
   const engine = await createEngine({
-    paths: { userData: join(dir, 'ud'), projectsRoot: join(dir, 'projects'), resources: dir, temp: dir, migrations },
+    paths: { userData: join(dir, userData), projectsRoot: join(dir, 'projects'), resources: dir, temp: dir, migrations },
     host,
     boot: { devFlags: [], testMode: true },
     modules: [appDbModule, projectModule, rpcModule],
@@ -101,12 +101,12 @@ describe('project.import / project.locate (DL-96)', () => {
     const ex = await r.ok<{ path: string }>('project.exportFolder', { projectId: p.id, destination: out() });
     expect(await r.ok('project.import', {})).toEqual({ projectId: null });
     r.picks.push(ex.path);
-    // same id is already registered: no second row, the existing film is returned
-    expect(await r.ok('project.import', {})).toEqual({ projectId: p.id });
+    // same id is already registered: refused, no second row
+    await expect(r.ok('project.import', {})).rejects.toThrow(/already in your list/);
     const list = await r.ok<{ projects: { id: string }[] }>('projects.list', {}, 'query');
     expect(list.projects).toHaveLength(1);
     // a fresh registry (another machine) registers the copy and it opens
-    const r2 = await boot();
+    const r2 = await boot('ud2');
     r2.picks.push(ex.path);
     expect(await r2.ok('project.import', {})).toEqual({ projectId: p.id });
     await r2.ok('project.open', { id: p.id });

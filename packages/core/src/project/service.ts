@@ -335,7 +335,13 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
     const abs = resolve(dir);
     const film = inspectFilm(abs);
     const existing = registry(film.id);
-    if (existing !== undefined) return { id: film.id, registered: false };
+    if (existing !== undefined) {
+      // Q-V16-4: refuse; a missing listed film points the user to Locate…
+      const msg = existing.missing
+        ? 'This film is already in your list. Its folder is missing: use Locate… on it to link this folder.'
+        : 'This film is already in your list';
+      throw kineError('invalid_request', msg, { at: clock.now() });
+    }
     appDb.orm.insert(projectsTable).values({ id: film.id, name: film.name, absPath: abs, missing: false }).run();
     return { id: film.id, registered: true };
   }
