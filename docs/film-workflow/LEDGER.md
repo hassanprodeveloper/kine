@@ -182,7 +182,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V9-T09 | todo | | | | |
 | V9-T11 | todo | | | | |
 | V9-T12 | todo | | | | |
-| V12-T08 | todo | | | | |
+| V12-T08 | done | kine-builder | kine-reviewer | 318c4c90 | 1 |
 | V12-T10 | todo | | | | |
 | V12-T01 | todo | | | | |
 | V12-T02 | todo | | | | |
