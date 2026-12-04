@@ -4,6 +4,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useDismiss } from '../ui/useDismiss';
+import styles from './Dialog.module.css';
 
 export interface DialogProps {
   title: string;
@@ -74,11 +75,11 @@ export function Dialog({ title, onClose, width, belowTitleBar = false, dirty = f
 
   return createPortal(
     <div className="k-scrim" style={{ position: 'fixed', inset: belowTitleBar ? 'var(--layout-titlebar) 0 var(--layout-statusbar)' : 0, zIndex: 'var(--z-modal)' }}>
-      <div ref={ref} className="k-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} style={width === undefined ? undefined : { width }}>
+      <div ref={ref} className={`k-dialog ${styles['dialog']}`} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} style={width === undefined ? undefined : { width }}>
         <h2 className="k-dialog__title" id={titleId}>
           {title}
         </h2>
-        {children}
+        <div className={styles['body']}>{children}</div>
       </div>
     </div>,
     document.body,
