@@ -134,6 +134,46 @@ Queries:
 
 - `skill.list`
 
+## entities
+
+Commands:
+
+- `scene.create`
+- `scene.update`
+- `scene.reorder`
+- `scene.delete`
+- `subject.create`
+- `subject.update`
+- `look.create`
+- `look.update`
+- `look.delete`
+- `subject.delete`
+- `credits.upsert`
+- `credits.delete`
+
+## structure
+
+Commands:
+
+- `sequence.update`
+- `sequence.split`
+- `sequence.moveScene`
+- `sequence.merge`
+- `shot.create`
+- `shot.update`
+- `shot.dismissStaleChain`
+- `storage.deleteUnselectedTakes`
+- `storage.purgeProxies`
+
+## exports
+
+Commands:
+
+- `export.takes`
+- `export.timeline`
+- `export.cancel`
+- `export.retryDelivery`
+
 ## close
 
 Commands:
@@ -185,28 +225,17 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `take.reportIssue` | needs a provider key or the real Claude CLI |
 | `attempt.confirmUnknown` | needs a provider key or the real Claude CLI |
 | `project.trash` | destroys or moves data outside the run (OS trash, a user-chosen folder) |
+| `skill.delete` | destroys or moves data outside the run (OS trash, a user-chosen folder) |
 | `scene.recheckFixRound` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `studio.generate` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `take.revise` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `take.contentRewrite` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `card.createKeyframe` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `attempt.retry` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `export.takes` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `export.timeline` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `export.retryDelivery` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `take.finalize` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `shots.finalizeApproved` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `scene.delete` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `subject.delete` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `look.delete` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `skill.delete` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `credits.delete` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `storage.deleteUnselectedTakes` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `storage.purgeProxies` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `export.cancel` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `scene.undoEdit` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `canvas.arrange` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `credits.upsert` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `film.updateBrief` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `film.updateGuide` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `idea.skip` | not part of the script-to-shots pipeline; covered by its own unit test |
@@ -218,39 +247,25 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `lesson.setEnabled` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `lesson.setUseAppLessons` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `lesson.update` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `look.create` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `look.lock` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `look.registerIdentity` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `look.setCrops` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `look.setVoiceRef` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `look.update` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `node.place` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `node.retry` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `node.update` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `project.setVideoType` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `scene.create` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `scene.reopen` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `scene.reorder` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `scene.resume` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `scene.setSoundPlan` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `scene.styleOverride` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `scene.update` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `script.duplicate` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `script.edit` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `sequence.merge` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `sequence.moveScene` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `sequence.split` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `sequence.update` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `sheet.revise` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `shot.check` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `shot.create` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `shot.dismissStaleChain` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `shot.update` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `shot.updateMany` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `studio.attach` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `studio.favorite` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `style.lock` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `style.setPolicy` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `style.update` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `subject.create` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `subject.update` | not part of the script-to-shots pipeline; covered by its own unit test |

@@ -1,6 +1,6 @@
 // V11-T01 (DM-11, Q-V11-2): the whole pipeline through the engine's own commands, headless. The LLM is the in-process fake backend, a
 // take is `media.import` of the fixture clip, and a network guard proves nothing left the machine. Unit test, no behavior spec file.
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { ulid } from 'ulid';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -290,6 +290,75 @@ describe('walkthrough (DM-11)', () => {
     await rig.okApp('skill.setEnabled', { name: 'walk-skill', enabled: false });
     expect((await rig.queryApp<{ name: string; enabled: boolean }[]>('skill.list')).find((k) => k.name === 'walk-skill')?.enabled).toBe(false);
     expect(await rig.okApp('skill.select', { stepId: 'studio.refinePrompt', names: ['walk-skill'] })).toEqual({ names: ['walk-skill'] });
+  });
+
+  it('entities: a throwaway scene, subject, look and credit are created, changed and deleted', async () => {
+    const before = rows('SELECT id FROM scene').length;
+    const made = await rig.ok<{ id: string }>('scene.create', { slugline: 'INT. HALL - DAY', summary: 'A throwaway scene.' });
+    expect(rows('SELECT id FROM scene')).toHaveLength(before + 1);
+    await rig.ok('scene.update', { id: made.id, summary: 'Edited summary.' });
+    expect(rows('SELECT summary AS s FROM scene WHERE id = ?', made.id)).toEqual([{ s: 'Edited summary.' }]);
+    await rig.ok('scene.reorder', { id: made.id, after: null });
+    expect(rows<{ id: string }>('SELECT id FROM scene ORDER BY order_key')[0]!.id).toBe(made.id);
+    await rig.ok('scene.delete', { id: made.id });
+    expect(rows('SELECT id FROM scene WHERE id = ?', made.id)).toEqual([]);
+
+    const subject = await rig.ok<{ subjectId: string }>('subject.create', { kind: 'prop', name: 'Lantern' });
+    expect(rows('SELECT name FROM subject WHERE id = ?', subject.subjectId)).toEqual([{ name: 'Lantern' }]);
+    await rig.ok('subject.update', { subjectId: subject.subjectId, name: 'Old lantern' });
+    expect(rows('SELECT name FROM subject WHERE id = ?', subject.subjectId)).toEqual([{ name: 'Old lantern' }]);
+    const look = await rig.ok<{ lookId: string }>('look.create', { subjectId: subject.subjectId, name: 'Rusty' });
+    await rig.ok('look.update', { lookId: look.lookId, description: 'Rust and soot.' });
+    expect(JSON.stringify(rows('SELECT * FROM look WHERE id = ?', look.lookId))).toContain('Rust and soot.');
+    await rig.ok('look.delete', { lookId: look.lookId });
+    expect(rows('SELECT id FROM look WHERE id = ?', look.lookId)).toEqual([]);
+    await rig.ok('subject.delete', { subjectId: subject.subjectId });
+    expect(rows('SELECT id FROM subject WHERE id = ? AND deleted_at IS NULL', subject.subjectId)).toEqual([]);
+
+    const credit = await rig.ok<{ id: string }>('credits.upsert', { entry: { kind: 'music', name: 'Walk theme', ownership: 'user_owned' } });
+    expect(JSON.stringify(rows('SELECT * FROM credit_entry'))).toContain('Walk theme');
+    await rig.ok('credits.delete', { id: credit.id });
+    expect(JSON.stringify(rows('SELECT * FROM credit_entry'))).not.toContain('Walk theme');
+  });
+
+  it('structure: sequences are renamed, split, moved and merged, shots are added and edited, storage is previewed', async () => {
+    const [a, b] = sceneIds as [string, string];
+    const seq = (id: string) => rows<{ q: string }>('SELECT sequence_id AS q FROM scene WHERE id = ?', id)[0]!.q;
+    await rig.ok('sequence.update', { sequenceId: seq(a), title: 'Night (renamed)' });
+    expect(rows('SELECT title FROM sequence WHERE id = ?', seq(a))).toEqual([{ title: 'Night (renamed)' }]);
+    const extra = (await rig.ok<{ id: string }>('scene.create', { after: b, slugline: 'INT. HALL - DAY', summary: 'Throwaway.' })).id;
+    await rig.ok('sequence.split', { sceneId: extra, title: 'Extra' });
+    expect(rows('SELECT title FROM sequence WHERE id = ?', seq(extra))).toEqual([{ title: 'Extra' }]);
+    await rig.ok('sequence.moveScene', { sceneId: extra, sequenceId: seq(b) });
+    expect(seq(extra)).toBe(seq(b));
+    await rig.ok('sequence.split', { sceneId: extra, title: 'Extra again' });
+    await rig.ok('sequence.merge', { sequenceId: seq(extra) });
+    expect(seq(extra)).toBe(seq(b));
+
+    const made = await rig.ok<{ shotId: string }>('shot.create', { sceneId: a, prompt: 'A hall, empty.', durationSec: 4 });
+    await rig.ok('shot.update', { shotId: made.shotId, durationSec: 5 });
+    expect(rows('SELECT duration_sec AS d FROM shot WHERE id = ?', made.shotId)).toEqual([{ d: 5 }]);
+    await rig.ok('shot.dismissStaleChain', { shotId: made.shotId });
+
+    const dry = await rig.ok<{ items: unknown[] }>('storage.deleteUnselectedTakes', { scope: 'project', id: rig.projectId, dryRun: true });
+    expect(Array.isArray(dry.items)).toBe(true);
+    const purge = await rig.ok<{ items: unknown[]; bytes: number }>('storage.purgeProxies', { projectId: rig.projectId, dryRun: true });
+    expect(purge.bytes).toBe(0);
+  });
+
+  it('exports: clip and timeline exports are queued, one is cancelled, a failed one is re-delivered (no ffmpeg runs)', async () => {
+    const job = (id: string) => rows<{ state: string; kind: string }>('SELECT state, kind FROM export_job WHERE id = ?', id);
+    const clips = await rig.ok<{ exportId: string }>('export.takes', { scope: { kind: 'project' }, format: 'mp4_h264', destination: join(rig.open.root, 'tmp') });
+    expect(job(clips.exportId)).toEqual([{ state: 'queued', kind: 'clips' }]);
+    const edl = await rig.ok<{ exportId: string }>('export.timeline', { format: 'edl', scope: { kind: 'project' }, destination: join(rig.open.root, 'tmp') });
+    expect(job(edl.exportId)).toEqual([{ state: 'queued', kind: 'edl' }]);
+    await rig.ok('export.cancel', { exportId: clips.exportId });
+    // A job that failed after rendering keeps its output; delivery is tried again.
+    const tmpRel = rows<{ t: string }>('SELECT tmp_rel_path AS t FROM export_job WHERE id = ?', edl.exportId)[0]!.t;
+    mkdirSync(join(rig.open.root, tmpRel), { recursive: true });
+    rig.open.db.sqlite.prepare("UPDATE export_job SET state = 'failed' WHERE id = ?").run(edl.exportId);
+    expect(await rig.ok('export.retryDelivery', { exportId: edl.exportId })).toEqual({});
+    expect(job(edl.exportId)[0]!.state).toBe('failed');
   });
 
   it('close: the film closes and nothing was sent anywhere', async () => {

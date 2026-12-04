@@ -77,6 +77,8 @@ export async function createWalkRig(): Promise<WalkRig> {
         sampleFrames: async (a: { framesDirAbs: string }) => ({ reused: false, frames: [100, 300, 500].map((timeMs, index) => ({ index, timeMs, abs: join(a.framesDirAbs, `${index + 1}.jpg`) })) }),
         runQc: async () => ({ ...qcMeasured }),
       } as never);
+      // No ffmpeg in the headless host: an export job is created and queued, and nothing runs it.
+      c.provide('mediaExport', { startExport: () => undefined, retryDelivery: () => undefined, cancelExport: () => false, checkEncoders: async () => [], idle: async () => undefined } as never);
     },
   });
   const runnerModule = defineModule({
