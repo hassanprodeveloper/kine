@@ -44,6 +44,7 @@
 | Redaction | Keys, `Authorization`, signatures, result URLs → `<URL>`, base64 payloads → `<B64:sha256>`, task IDs stable-hashed; recorder fails if any known secret pattern survives |
 | Scenarios (each model where applicable) | submit ok · status transitions (queued→running→succeeded) · success result + usage · each mapped error code ([09](09-offline-errors.md)) · 429 with `Retry-After` · content rejection · auth invalid · quota · expired/lost URL · list/reconcile · cancel queued · draft → final (Seedance 2.5) |
 | Request goldens | For each model manifest + representative params, the built request body must equal a golden JSON (catches param mix-ups between models, DL-07) |
+| Live run | `KINE_LIVE_PROVIDERS=1` with `KINE_LIVE_<PROVIDER>_KEY`, `C/providers/<p>/live.test.ts`, owner-run, never in CI; writes redacted `live-*` fixtures |
 | Freshness | Fixtures carry `recordedAt`; CI warns when > 90 days old |
 
 ## 5. LLM layer tests
