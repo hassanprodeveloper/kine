@@ -1,0 +1,16 @@
+{
+  "_note": "Synthetic (Q-9-15), not recorded; shape per docs/research/v18-gemini-wire.md. No live provider calls.",
+  "response": {
+    "status": 200,
+    "body": {
+      "candidates": [
+        {
+          "finishReason": "IMAGE_SAFETY"
+        }
+      ],
+      "usageMetadata": {
+        "promptTokenCount": 12
+      }
+    }
+  }
+}

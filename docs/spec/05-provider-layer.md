@@ -41,7 +41,7 @@ Client rules:
 | Kling | `POST /text-to-video/{model}`, `/image-to-video/{model}`, `/omni-video/{model}` | `GET /tasks?task_ids=a,b` or `?external_task_ids=` (batch) | `POST /tasks` (body `start_time`/`end_time` in ms, default last 30 days; `cursor` set → times ignored; `limit` default 100, max 500; `filters[]` `status` or `product_type`) | none documented (**UNVERIFIED**; contract test: `POST /tasks/{id}/cancel` and `DELETE /tasks/{id}`, expect 404 / 1202) | `outputs[].url` (kept 30 days, hotlink-protected) |
 | MiniMax | `POST /v2/video_generation` | `GET /v2/query/video_generation/{task_id}` | `GET /v2/query/video_generation?filter.task_ids=…` (7 days; `page_num`, `page_size` max **UNVERIFIED**; contract test: `page_size` 1, 100, 1000) | `DELETE /v2/video_generation/{task_id}` (queued → `cancelled`, no charge; succeeded/failed → record deleted; running and cancelled → error, HTTP code **UNVERIFIED**; contract test: DELETE a running task, record HTTP and `error.type`) | `task.content.url` (TTL UNVERIFIED; re-query for a fresh URL) |
 | OpenAI | `POST /images/generations` (JSON) or `/images/edits` (JSON `images[]` of `{image_url\|file_id}`, or multipart `image[]`) (sync) | — | — | — | `data[].b64_json` (+ `usage`) |
-| Gemini | `POST /models/{model}:generateContent` (sync; Interactions equivalent `POST /v1beta/interactions`, not built) | — | — | — | `inlineData` parts (`{mimeType, data}` base64) |
+| Gemini | `POST /models/{model}:generateContent` (sync; Interactions equivalent `POST /v1beta/interactions`, not built) | — | — | — | `inlineData` parts (`{mimeType, data}` base64; official REST examples spell them `inline_data`/`mime_type`, proto3 JSON accepts both, Kine sends camelCase and reads either) |
 
 Fact (docs 2026-11-27, not exercised; `docs/research/2026-11-27/Q-S-4.md` §3): the 20 QPS (GET) and 1 QPS (list) figures are **not** on the GET/list task pages (UNVERIFIED there; 07 cites the tutorial page); `page_size` ≤500 is confirmed. The list takes `page_num` [1,500], `page_size` [1,500] default 20, `filter.status`, `filter.task_ids` (repeated), `filter.model` (exact, one value), `filter.service_tier`.
 
@@ -132,10 +132,11 @@ Rows S5-T17..T20 build `key-test.ts` from this table. Discovery: core globs `pac
 | OpenAI | `moderation_blocked` (type `image_generation_user_error`; user-correctable, no auto-retry; optional `moderation_details` `{moderation_stage, categories[]}`). HTTP status **UNVERIFIED** (assume 400; contract test: record a fixture with a policy-violating prompt) | `content_rejected` | https://developers.openai.com/api/docs/guides/image-generation (2026-12-01) |
 | OpenAI | 403 "Country, region, or territory not supported" | `permission_denied` | https://developers.openai.com/api/docs/guides/error-codes (2026-12-01) |
 | OpenAI | 403 org not verified ("API Organization Verification is needed before using GPT Image models" is documented; the exact 403 message/code is **UNVERIFIED**; match status 403 + message regex `/verif/i`; contract test: mock 403, or record a fixture from a real unverified org) | `permission_denied` (message: verify the organization) | https://developers.openai.com/api/docs/guides/image-generation (2026-12-01) |
-| Gemini | 429 `rate_limit_exceeded` (per-minute) / `too_many_requests` (legacy uppercase `RESOURCE_EXHAUSTED`, **UNVERIFIED** which form the service returns, P-6) | `rate_limited` | https://aistudio.google.com/docs/api-errors |
+| Gemini | 429 `rate_limit_exceeded` (per-minute) / `too_many_requests` (legacy `{code:429, status:'RESOURCE_EXHAUSTED'}`; the errors page shows only string snake_case codes, the troubleshooting page still cites `RESOURCE_EXHAUSTED`, **UNVERIFIED** which form the service returns, P-6; the mapper accepts both) | `rate_limited` | https://aistudio.google.com/docs/api-errors |
 | Gemini | 429 `quota_exceeded` (daily) | `quota_exhausted` | same |
 | Gemini | 400 `failed_precondition` (billing) | `quota_exhausted` | same |
 | Gemini | 400 `invalid_request` / `INVALID_ARGUMENT` | `invalid_request` | same |
+| Gemini | 401 `authentication` (missing, invalid or expired key) | `auth_invalid` | same (2026-12-05) |
 | Gemini | 403 `permission_denied` | `permission_denied` | same |
 | Gemini | 404 `not_found`, `model_not_found` | `model_not_enabled` | same (2026-12-01) |
 | Gemini | 500 `api_error` | `provider_error` | same |

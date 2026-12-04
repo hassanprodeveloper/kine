@@ -10,6 +10,7 @@ import { checkManifestConsistency, createCatalog } from '../../catalog';
 import type { SecretStore } from '../../host/ports';
 import type { EngineContext } from '../../modules';
 import { discoverAfterSaves, discoverKeyTests } from '../key-tests';
+import { createGeminiImageAdapter, GEMINI_FLASH_SLOTS, GEMINI_PRO_SLOTS } from './adapter';
 import { createGeminiClient, GOOGLE_BASE_URL } from './client';
 import { mapGeminiError, mapGeminiOutcome } from './errors';
 import { keyTest } from './key-test';
@@ -141,5 +142,62 @@ describe('gemini manifests (06 §2.3)', () => {
       createCatalog({ './google/models/a.ts': { manifest: pro } }).availability(credentials as never)[0]!.available;
     expect(cat([])).toBe(false);
     expect(cat([{ provider: 'google', status: 'valid' }])).toBe(true);
+  });
+});
+
+// ---- generateContent adapter (V18-T03); synthetic fixtures per manifest id (Q-9-15) ----
+const fxDir = join(fileURLToPath(new URL('.', import.meta.url)), '../../../test/fixtures/google');
+const fxResp = (id: string, name: string): object => (JSON.parse(readFileSync(join(fxDir, id, `${name}.json`), 'utf8')) as { response: { body: object } }).response.body;
+const genManifests = [
+  ['gemini-3-pro-image', pro, GEMINI_PRO_SLOTS],
+  ['gemini-3-1-flash-image', flash, GEMINI_FLASH_SLOTS],
+  ['gemini-nano-banana-2-1', nano, GEMINI_FLASH_SLOTS],
+] as const;
+
+describe.each(genManifests)('gemini adapter contract: %s', (dir, m, slots) => {
+  const path = `/v1beta${m.endpoint}`;
+  const run = async (replies: Array<{ status?: number; body: object }>) => {
+    const { pool, client } = setup();
+    let requests = 0;
+    let sent: unknown;
+    for (const r of replies)
+      pool.intercept({ path, method: 'POST' }).reply((o) => {
+        requests++;
+        sent = JSON.parse(String(o.body));
+        return { statusCode: r.status ?? 200, data: JSON.stringify(r.body), responseOptions: json };
+      });
+    const a = createGeminiImageAdapter(m, client, { slots });
+    const payload = a.buildPayload({ modelId: m.id, modes: [], params: { aspectRatio: '16:9', imageSize: '2K' }, refs: { images: 0, videos: 0, audios: 0 }, prompt: 'A fox' }, []);
+    const outcome = await a.submit(payload, { idemKey: 'k', signal: new AbortController().signal }).then(
+      (r) => ({ ok: r }),
+      (e: { kine?: { code: string } }) => ({ err: e }),
+    );
+    return { outcome, requests: () => requests, sent: () => sent };
+  };
+
+  it('success: inline image and raw usage; request carries the key header path and payload', async () => {
+    const r = await run([{ body: fxResp(dir, 'success') }]);
+    expect(r.outcome).toMatchObject({ ok: { kind: 'completed', result: { outputs: [{ mime: 'image/png' }], usage: { thoughtsTokenCount: 40, totalTokenCount: 1342 } } } });
+    expect(r.sent()).toMatchObject({ generationConfig: { imageConfig: { aspectRatio: '16:9', imageSize: '2K' } } });
+  });
+  it.each(['image-safety', 'blocked'])('%s -> content_rejected, one request', async (name) => {
+    const r = await run([{ body: fxResp(dir, name) }]);
+    expect(r.outcome).toMatchObject({ err: { kine: { code: 'content_rejected' } } });
+    expect(r.requests()).toBe(1);
+  });
+  it('NO_IMAGE then success: two requests, completed', async () => {
+    const r = await run([{ body: fxResp(dir, 'no-image') }, { body: fxResp(dir, 'success') }]);
+    expect(r.outcome).toHaveProperty('ok');
+    expect(r.requests()).toBe(2);
+  });
+  it('NO_IMAGE twice -> provider_error after exactly two requests', async () => {
+    const r = await run([{ body: fxResp(dir, 'no-image') }, { body: fxResp(dir, 'no-image') }]);
+    expect(r.outcome).toMatchObject({ err: { kine: { code: 'provider_error' } } });
+    expect(r.requests()).toBe(2);
+  });
+  it('429 -> rate_limited; legacy 401 body -> auth_invalid', async () => {
+    expect((await run([{ status: 429, body: fx.errors['429_rate']!.body as object }])).outcome).toMatchObject({ err: { kine: { code: 'rate_limited' } } });
+    expect((await run([{ status: 401, body: { error: { code: 'authentication', message: 'bad key' } } }])).outcome).toMatchObject({ err: { kine: { code: 'auth_invalid' } } });
+    expect((await run([{ status: 429, body: fx.errors['429_rate_legacy']!.body as object }])).outcome).toMatchObject({ err: { kine: { code: 'rate_limited' } } });
   });
 });
