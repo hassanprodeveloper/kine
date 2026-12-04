@@ -124,6 +124,23 @@ describe('scene.pack on a project', () => {
     expect(JSON.stringify(pp)).toMatch(/Action not written yet/);
     expect((await r.call('scene.pack', { sceneId: sc, groups: [ids] }))).toMatchObject({ ok: false });
   });
+  it('the previewed shot-id groups parse as a scene.pack payload and run; shot.promptPreview holds all three cut actions in order; counts unchanged', async () => {
+    const { r, sc, ids, q } = await seed(false);
+    const words = ['one', 'two', 'three'];
+    ids.forEach((id, i) => q.prepare("INSERT INTO shot_cut (id,shot_id,ord,start_sec,end_sec,action,refs_json) VALUES (?,?,1,0,5,?,'[]')").run(ulid(), id, `Action ${words[i]} here.`));
+    const count = () => ['job', 'attempt', 'take'].map((t) => (q.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n);
+    const n = count();
+    const prev = await r.query<{ groups: { shotIds: string[] }[] }>('scene.packPreview', { sceneId: sc });
+    const payload = commandSchemas['scene.pack'].payload.parse({ sceneId: sc, groups: prev.groups.map((g) => g.shotIds) });
+    const res = await r.call('scene.pack', payload);
+    expect(res.ok).toBe(true);
+    expect(res.ok && res.data).toEqual({ shotIds: [ids[0]], removedShotIds: [ids[1], ids[2]] });
+    const text = JSON.stringify(await r.query('shot.promptPreview', { shotId: ids[0] }));
+    const at = words.map((w) => text.indexOf(`Action ${w} here.`));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(count()).toEqual(n);
+  });
   it('refuses has_takes and pack_changed without writing', async () => {
     const { r, sc, ids, q } = await seed(true);
     const res = await r.call('scene.pack', { sceneId: sc, groups: [ids] });

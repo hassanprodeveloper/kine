@@ -1,11 +1,16 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { QueryMap } from '@kine/schema';
-import { INITIAL_PACK, NOTHING_TO_PACK_TEXT, PACK_CHANGED_TEXT, PackView, packController, type PackState } from './PackPreview';
+import { commandSchemas } from '@kine/schema';
+import { INITIAL_PACK, livePackBridge, NOTHING_TO_PACK_TEXT, PACK_CHANGED_TEXT, PackView, packController, type PackState } from './PackPreview';
 
 type ScenePackPreviewResult = QueryMap['scene.packPreview']['result'];
 vi.mock('../sheets/Dialog', () => ({ Dialog: ({ children }: { children: unknown }) => <div data-dialog>{children as never}</div> }));
-vi.mock('../kine', () => ({ getKine: () => ({}) }));
+const command = vi.fn().mockResolvedValue({});
+vi.mock('../kine', () => ({ getKine: () => ({ command, query: () => Promise.resolve(livePreview()) }) }));
+const U = ['01JABCDEFGHJKMNPQRSTVWXYZ0', '01JABCDEFGHJKMNPQRSTVWXYZ1', '01JABCDEFGHJKMNPQRSTVWXYZ2'];
+const SC = '01JABCDEFGHJKMNPQRSTVWXYZ9';
+const livePreview = () => ({ groups: [{ shotIds: [U[0], U[1]], durationSec: 10, cuts: 2, modelId: 'm', flags: [] }, { shotIds: [U[2]], durationSec: 5, cuts: 1, modelId: 'm', flags: [] }], current: q(3), packed: q(2), changed: true });
 const q = (amount: number) => ({ amount, unit: 'credits', confidence: 'exact', items: [] }) as never;
 const full = (over: Partial<ScenePackPreviewResult> = {}): ScenePackPreviewResult => ({
   groups: [
@@ -51,9 +56,23 @@ describe('pack preview (CT-04)', () => {
     t.ctl.askPack();
     expect(view(t.state())).toContain('replaced by the formatted prompt');
     await t.ctl.confirm();
-    expect(t.bridge.pack).toHaveBeenCalledWith({ sceneId: 's1', groups: p.groups });
+    expect(t.bridge.pack).toHaveBeenCalledWith({ sceneId: 's1', groups: [['shot-aa01', 'shot-bb02'], ['shot-cc03']] });
     expect(t.bridge.load).toHaveBeenCalledTimes(2);
     expect(t.state().confirming).toBe(false);
+  });
+  it('the live bridge sends a scene.pack payload of shot-id groups the command schema accepts', async () => {
+    command.mockClear();
+    let last: PackState = INITIAL_PACK;
+    const ctl = packController(SC, livePackBridge('project:p1'), (s) => (last = s));
+    await ctl.open();
+    ctl.askPack();
+    await ctl.confirm();
+    expect(last.message).toBeNull();
+    expect(command).toHaveBeenCalledTimes(1);
+    const [type, payload, scope] = command.mock.calls[0]!;
+    expect([type, scope]).toEqual(['scene.pack', 'project:p1']);
+    expect(payload).toEqual({ sceneId: SC, groups: [[U[0], U[1]], [U[2]]] });
+    expect(commandSchemas['scene.pack'].payload.safeParse(payload).success).toBe(true);
   });
   it('pack_changed refusal shows the text and refetches', async () => {
     const t = setup(full(), { pack: vi.fn().mockRejectedValue(new Error('pack_changed: x')) });

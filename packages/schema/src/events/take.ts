@@ -14,7 +14,7 @@ export const TakeUpsertedSchema = z.strictObject({
   status: z.enum(ATTEMPT_STATES).optional(),
   output_asset_id: z.string().nullable().optional(),
   review: z.record(z.string(), z.unknown()).nullable().optional(),
-  /** V8-T03: the end state JSON (DL-V8-T08). */
+  /** V8-T03: the end state JSON (DL-119). */
   end_state_json: z.string().nullable().optional(),
   approved_at: z.number().nullable().optional(),
   usage: z.record(z.string(), z.unknown()).nullable().optional(),

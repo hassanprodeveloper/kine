@@ -1,4 +1,4 @@
-// take.setEndState (V8-T03, DL-V8-T08): sets or clears a shot video take's end state.
+// take.setEndState (V8-T03, DL-119): sets or clears a shot video take's end state.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';

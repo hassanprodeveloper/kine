@@ -1,6 +1,6 @@
 import * as z from "zod";
 
-/** DL-V8-T08 end state (Q-V8-3): how a shot video take ends, so the next shot can carry it on. */
+/** DL-119 end state (Q-V8-3): how a shot video take ends, so the next shot can carry it on. */
 export const TakeEndStateInputSchema = z.strictObject({
   pose: z.string().min(1).max(200),
   position: z.string().min(1).max(200),

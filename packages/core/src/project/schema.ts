@@ -252,7 +252,7 @@ export const take = sqliteTable(
     status: text('status').notNull(),
     outputAssetId: text('output_asset_id'),
     reviewJson: text('review_json'),
-    /** V8-T03: DL-V8-T08 end state (TakeEndState JSON); NULL = none. */
+    /** V8-T03: DL-119 end state (TakeEndState JSON); NULL = none. */
     endStateJson: text('end_state_json'),
     rejectReason: text('reject_reason'),
     approvedAt: integer('approved_at'),

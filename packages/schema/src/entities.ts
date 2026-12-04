@@ -265,7 +265,7 @@ export const TakeRowSchema = z.strictObject({
   deleted_at: ms.nullable(),
   /** 0 | 1; used by Studio (16 §4), harmless in projects. */
   favorite: z.number().int().min(0).max(1),
-  /** V8-T03: TakeEndState JSON (DL-V8-T08); NULL = none. */
+  /** V8-T03: TakeEndState JSON (DL-119); NULL = none. */
   end_state_json: z.string().nullable(),
 });
 export type TakeRow = z.output<typeof TakeRowSchema>;

@@ -1,4 +1,4 @@
-// take.setEndState (DL-V8-T08): the user sets or clears the end state of a shot video take. Stored as `take.end_state_json`
+// take.setEndState (DL-119): the user sets or clears the end state of a shot video take. Stored as `take.end_state_json`
 // with source `user`; emits `take.upserted`. No job, attempt or take is created.
 import { TakeSetEndStatePayloadSchema, TakeSetEndStateResultSchema, type TakeEndState } from '@kine/schema';
 import { kineError } from '../../errors';

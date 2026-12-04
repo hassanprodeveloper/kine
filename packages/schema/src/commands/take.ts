@@ -74,7 +74,7 @@ export const TakeContentRewriteResultSchema = z.strictObject({ runId: z.string()
 export const ContentRewriteOutputSchema = z.strictObject({ spec: ShotSpecSchema, prompt: z.string().min(1), changeNote: z.string() });
 export type ContentRewriteOutput = z.output<typeof ContentRewriteOutputSchema>;
 
-/** `take.setEndState` (DL-V8-T08): sets (source `user`) or clears (`null`) the end state of a shot video take. */
+/** `take.setEndState` (DL-119): sets (source `user`) or clears (`null`) the end state of a shot video take. */
 export const TakeSetEndStatePayloadSchema = z.strictObject({ takeId: UlidSchema, endState: TakeEndStateInputSchema.nullable() });
 export const TakeSetEndStateResultSchema = z.strictObject({ takeId: UlidSchema });
 

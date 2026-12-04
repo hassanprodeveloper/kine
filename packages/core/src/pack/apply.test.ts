@@ -37,6 +37,7 @@ beforeEach(() => {
 });
 afterEach(() => db.close());
 
+const ref = (id: string) => ({ role: 'character', subjectId: `s-${id}`, lookId: `l-${id}`, assetId: `a-${id}`, purpose: 'identity' });
 const tx = () => ({ sqlite: db as never, orm: drizzle(db, { schema }) as never });
 
 describe('applyPack', () => {
@@ -66,5 +67,28 @@ describe('applyPack', () => {
     expect(one("SELECT status FROM stage_record WHERE subject_id = 'sc'")).toEqual({ status: 'needs_review' });
     expect(events.map((e) => e.type)).toContain('shot.upserted');
     expect(one('SELECT COUNT(*) AS n FROM take')).toEqual({ n: 0 });
+  });
+  it('soft-deleted cards emit shot_id null; the merged shot needs review; cuts keep dialogue and refs', () => {
+    for (const id of ['a', 'b', 'c']) {
+      db.prepare("INSERT INTO shot_cut (id,shot_id,ord,start_sec,end_sec,action,dialogue,refs_json) VALUES (?,?,1,0,5,?,?,?)").run(`k${id}`, id, `act ${id}`, `line ${id}`, JSON.stringify([ref(id)]));
+    }
+    applyPack(tx(), env, 'sc', [['a', 'b', 'c']]);
+    const ups = events.filter((e) => e.type === 'card.upserted');
+    expect(ups.map((e) => [e.entityId, e.data])).toEqual([['cb', { shot_id: null }], ['cc', { shot_id: null }]]);
+    expect(one('SELECT deleted_at, shot_id FROM card WHERE id = ?', 'cb')).toEqual({ deleted_at: 9, shot_id: null });
+    expect(one("SELECT status FROM stage_record WHERE subject_type = 'shot' AND subject_id = 'a'")).toEqual({ status: 'needs_review' });
+    const cuts = all('SELECT dialogue, refs_json FROM shot_cut WHERE shot_id = ? ORDER BY ord', 'a');
+    expect(cuts.map((c) => c['dialogue'])).toEqual(['line a', 'line b', 'line c']);
+    expect(cuts.map((c) => JSON.parse(c['refs_json'] as string))).toEqual([[ref('a')], [ref('b')], [ref('c')]]);
+  });
+  it('leaves a single-shot group untouched and creates no job, attempt or take', () => {
+    db.prepare("INSERT INTO shot_cut (id,shot_id,ord,start_sec,end_sec,action,refs_json) VALUES ('ks','a',1,0,5,'solo act','[]')").run();
+    const snap = () => [one("SELECT * FROM shot WHERE id = 'a'"), all("SELECT * FROM shot_cut WHERE shot_id = 'a'"), all("SELECT * FROM card WHERE shot_id = 'a'"), all("SELECT status FROM stage_record WHERE subject_id = 'a'")];
+    const count = () => ['job', 'attempt', 'take'].map((t) => (one(`SELECT COUNT(*) AS n FROM ${t}`) as { n: number }).n);
+    const before = snap();
+    const n = count();
+    expect(applyPack(tx(), env, 'sc', [['a'], ['b', 'c']])).toEqual({ shotIds: ['b'], removedShotIds: ['c'] });
+    expect(snap()).toEqual(before);
+    expect(count()).toEqual(n);
   });
 });

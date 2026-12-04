@@ -1,11 +1,12 @@
 // Packing preview in the scene panel (V8-T02, DL-119, A-V8-T02-1). Not drawn in the handoff: a `k-section` like the fix round.
 import { useEffect, useRef, useState } from 'react';
-import { quoteLabel, type PackFlag, type PackGroup, type QueryMap } from '@kine/schema';
+import { quoteLabel, type CommandMap, type PackFlag, type PackGroup, type QueryMap } from '@kine/schema';
 import { getKine } from '../kine';
 import { useKine } from '../store';
 import { Dialog } from '../sheets/Dialog';
 
 type ScenePackPreviewResult = QueryMap['scene.packPreview']['result'];
+type ScenePackPayload = CommandMap['scene.pack']['payload'];
 
 export const PACK_FLAG_LABELS: Record<PackFlag, string> = {
   fixed: 'Has takes',
@@ -18,7 +19,7 @@ export const PACK_CHANGED_TEXT = 'The shots changed. Check the preview again.';
 
 export interface PackBridge {
   load(sceneId: string): Promise<ScenePackPreviewResult>;
-  pack(payload: { sceneId: string; groups: PackGroup[] }): Promise<unknown>;
+  pack(payload: ScenePackPayload): Promise<unknown>;
 }
 export interface PackState {
   preview: ScenePackPreviewResult | null;
@@ -52,7 +53,7 @@ export function packController(sceneId: string, bridge: PackBridge, onChange: (s
       if (state.busy || p === null || !p.changed) return;
       set({ busy: true });
       try {
-        await bridge.pack({ sceneId, groups: p.groups });
+        await bridge.pack({ sceneId, groups: p.groups.map((g) => g.shotIds) });
         set({ confirming: false, message: null });
       } catch (e) {
         const text = refusal(e);
@@ -128,6 +129,13 @@ export function PackView({ state, opened, onOpen, onAskPack, onCancel, onConfirm
   );
 }
 
+export function livePackBridge(scope: `project:${string}`): PackBridge {
+  return {
+    load: (id) => getKine().query('scene.packPreview', { sceneId: id }, scope),
+    pack: (p) => getKine().command('scene.pack', p, scope),
+  };
+}
+
 export function PackSection({ sceneId }: { sceneId: string }) {
   const projectId = useKine((s) => s.ui.projectId);
   const [state, setState] = useState(INITIAL_PACK);
@@ -136,14 +144,7 @@ export function PackSection({ sceneId }: { sceneId: string }) {
   useEffect(() => {
     if (projectId === null) return;
     const scope = `project:${projectId}` as const;
-    ctl.current = packController(
-      sceneId,
-      {
-        load: (id) => getKine().query('scene.packPreview', { sceneId: id }, scope),
-        pack: (p) => getKine().command('scene.pack', p as never, scope),
-      },
-      setState,
-    );
+    ctl.current = packController(sceneId, livePackBridge(scope), setState);
     setOpened(false);
     setState(INITIAL_PACK);
   }, [projectId, sceneId]);

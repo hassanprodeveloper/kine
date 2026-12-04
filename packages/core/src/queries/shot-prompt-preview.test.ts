@@ -128,6 +128,15 @@ describe('shot.promptPreview', () => {
     const warn = run(SHOT2).lint.find((i) => i.message === 'The last frame of SH01 is not ready yet.');
     expect(warn?.severity).toBe('warn');
   });
+  it('shows the continuity block when the previous shot has an approved take with an end state; the switch off hides it (V8-T04)', () => {
+    ins('shot', { id: SHOT2, scene_id: 's', order_key: 'b', folder_name: 'SH02', duration_sec: 5, spec_json: spec(), prompt_override: null });
+    ins('node', { id: 'n1', type: 'shots', canvas: 'c', idem_key: 'k', state: 'ready', created_at: 1, updated_at: 1 });
+    ins('card', { id: 'cv', node_id: 'n1', kind: 'shot_video', shot_id: SHOT });
+    ins('take', { id: 'tk', card_id: 'cv', number: 1, kind: 'standard', request_json: '{}', status: 'ready', created_at: 1, approved_at: 1, end_state_json: JSON.stringify({ pose: 'crouched', position: 'left third', light: 'cold rim', props: [], source: 'claude' }) });
+    expect(run(SHOT2).prompt).toContain('Continuity from the previous shot:\nPose: crouched');
+    db.prepare("UPDATE project SET settings_json = '{\"carryContinuity\":false}'").run();
+    expect(run(SHOT2).prompt).not.toContain('Continuity from the previous shot:');
+  });
   it('refuses an unknown shot', () => {
     expect(() => run('01JABCDEFGHJKMNPQRSTVWXYZ9')).toThrow(/unknown shot/);
   });
