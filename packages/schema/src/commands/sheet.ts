@@ -41,7 +41,8 @@ export const SheetUploadResultSchema = z.strictObject({ lookId: UlidSchema, card
 /** DL-98: revise or extend a sheet take; a new take is created. */
 export const SheetRevisePayloadSchema = z.strictObject({
   lookId: UlidSchema,
-  fromTakeId: UlidSchema,
+  /** Omitted = edit by prompt (V4-T04): the take whose image is the look's locked sheet. */
+  fromTakeId: UlidSchema.optional(),
   instruction: z.string().trim().min(1),
   issueIds: z.array(UlidSchema).optional(),
   mode: z.enum(["revise", "extend"]),

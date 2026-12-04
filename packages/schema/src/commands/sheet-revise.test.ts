@@ -18,7 +18,7 @@ describe("DL-98 sheet revise / inspect / relock contracts", () => {
     expect(c.payload.safeParse({ lookId: A, fromTakeId: B, instruction: "fix hands", mode: "revise" }).success).toBe(true);
     expect(c.payload.safeParse({ lookId: A, fromTakeId: B, instruction: "x", mode: "extend", issueIds: [A], modelId: "m" }).success).toBe(true);
     expect(c.payload.safeParse({ lookId: A, fromTakeId: B, instruction: "x", mode: "new" }).success).toBe(false);
-    expect(c.payload.safeParse({ lookId: A, instruction: "x", mode: "revise" }).success).toBe(false);
+    expect(c.payload.safeParse({ lookId: A, instruction: "x", mode: "revise" }).success).toBe(true); // V4-T04: no fromTakeId = edit by prompt
     expect(c.result.safeParse({ takeId: B }).success).toBe(true);
   });
   it("sheet.inspect", () => {

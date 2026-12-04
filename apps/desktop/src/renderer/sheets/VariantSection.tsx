@@ -12,6 +12,7 @@ import { REPORT_ON_OPEN_KEY } from '../overlay/report-key';
 import { Badge, Button, Progress } from '../ui';
 import { Dialog } from './Dialog';
 import { GenerateSheetPanel } from './GenerateSheetPanel';
+import { EditByPrompt } from './EditByPrompt';
 import { IdentityBadge } from './IdentityBadge';
 import { RevisePanel } from './RevisePanel';
 import { CropEditor } from './CropEditor';
@@ -283,6 +284,7 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
       />
       <VersionStrip label="Versions" versions={versions} lockedAssetId={v.lockedAssetId} src={(a) => imageUrl(projectId, a)} onPick={pick} />
       <VersionStrip label="Companion sheet versions" versions={companion} lockedAssetId={v.lockedAssetId} src={(a) => imageUrl(projectId, a)} onPick={pick} />
+      {pk === 'image' ? <EditByPrompt projectId={projectId} lookId={lookId} locked={locked} /> : null}
       <div className={`nodrag ${css['actions']}`}>
         <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy || locked} onClick={() => setDialog('upload')}>
           <Icon name="upload" size={15} />

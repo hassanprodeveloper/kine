@@ -64,4 +64,10 @@ describe('VariantSection compare (PL-71)', () => {
     expect(html).toContain('Compare v01');
     expect(html).not.toContain('Use this version');
   });
+
+  it('a locked look shows Edit by prompt under the version strip', () => {
+    const html = render({ id: 't2', number: 2, assetId: 'a2', model: '' });
+    expect(html).toContain('Edit by prompt');
+    expect(html.indexOf('version-strip')).toBeLessThan(html.indexOf('Edit by prompt'));
+  });
 });

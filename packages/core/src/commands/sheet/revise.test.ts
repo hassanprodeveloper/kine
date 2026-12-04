@@ -156,4 +156,23 @@ describe('sheet.revise', () => {
     expect(r.sql.prepare('SELECT deleted_at FROM card WHERE id = ?').get(comp.id)).not.toEqual({ deleted_at: null });
     expect(ev(comp.id).length).toBeGreaterThan(had);
   });
+
+  it('edit by prompt (V4-T04): no fromTakeId revises from the locked take, keeps the lock, and an unlocked look says not_locked:', async () => {
+    const r = await boot();
+    const none = await r.call('sheet.revise', { lookId: r.lookId, instruction: 'shorter hair', mode: 'revise' });
+    expect(!none.ok && none.error.code).toBe('invalid_request');
+    expect(!none.ok && none.error.message).toMatch(/^not_locked:/);
+    expect(r.backend.calls).toHaveLength(0);
+    r.sql.prepare("UPDATE look SET locked_sheet_asset_id = 'a1', locked_at = 1 WHERE id = ?").run(r.lookId);
+    const res = await r.call('sheet.revise', { lookId: r.lookId, instruction: 'shorter hair', mode: 'revise' });
+    expect(res.ok).toBe(true);
+    const req = r.backend.calls[0]!.req!;
+    expect(req.attachments[0]).toMatchObject({ relPath: 'sheets/characters/ali/variant-1/sheet_v01.png' });
+    expect(req.user).toContain('Instruction: shorter hair');
+    expect(req.user).toContain('Ali');
+    const takes = r.sql.prepare('SELECT * FROM take WHERE card_id = ? ORDER BY number').all(r.cardId) as Record<string, unknown>[];
+    expect(takes).toHaveLength(2);
+    expect(takes[1]).toMatchObject({ number: 2, parent_take_id: T1 });
+    expect(r.sql.prepare('SELECT locked_sheet_asset_id AS a FROM look WHERE id = ?').get(r.lookId)).toEqual({ a: 'a1' });
+  });
 });
