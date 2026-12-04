@@ -87,3 +87,41 @@
 .frameGlyph {
   position: relative;
 }
+
+/* DL-124: the issues chip, last in the poster's top-right stack; a click opens the inspector. No reference draws it. */
+.issues {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 18px;
+  min-width: 32px;
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-xs);
+  background: var(--scrim);
+  font: inherit;
+  cursor: pointer;
+}
+
+.issues:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.issuesDanger {
+  color: var(--danger-text);
+}
+
+.issuesWarning {
+  color: var(--warning-text);
+}
+
+.issueList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

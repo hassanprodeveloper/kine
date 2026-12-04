@@ -20,11 +20,9 @@ import {
   badgeFor,
   formatElapsed,
   FrameChips,
-  FrameStrip,
   slotAction,
   type FrameSlot,
   type FrameChipsProps,
-  type FrameStripProps,
   latestAttemptId,
   posterAssetId,
   selectCardView,
@@ -574,11 +572,6 @@ describe('model warning actions (DL-93 (3), PL-54)', () => {
 
 describe('keyframe slots and stale chain (V14-T01)', () => {
   const none: FrameSlot = { cardId: '', takeId: '', state: '', approved: false };
-  const strip = (over: Partial<FrameStripProps> = {}): string =>
-    renderToStaticMarkup(
-      <FrameStrip supportsFirst supportsLast start={none} end={none} staleChain={false} busy={false} onRegenerate={() => undefined} onDismiss={() => undefined} {...over} />,
-    );
-
   const chips = (over: Partial<FrameChipsProps> = {}): string =>
     renderToStaticMarkup(<FrameChips projectId="p1" supportsFirst supportsLast start={none} end={none} busy={false} onSlot={() => undefined} {...over} />);
 
@@ -600,26 +593,15 @@ describe('keyframe slots and stale chain (V14-T01)', () => {
     expect(chips({ start: { cardId: 'c', takeId: 't', state: 'generating', approved: false } })).toMatch(/aria-label="Start frame generating"[^>]*disabled=""|disabled=""[^>]*aria-label="Start frame generating"/);
   });
 
-  it('the strip under the card keeps only frame errors and the stale warning', () => {
-    expect(strip()).toBe('');
-    expect(strip()).not.toContain('frame-start');
-  });
-
-  it('shows the stale warning with Regenerate and Dismiss', () => {
-    const html = strip({ supportsFirst: false, supportsLast: false, staleChain: true });
-    expect(html).toContain('data-testid="stale-chain"');
-    expect(html).toContain('Regenerate');
-    expect(html).toContain('Dismiss');
-    expect(strip()).not.toContain('stale-chain');
-  });
-
-  it('says why a keyframe failed, and why a slot command was refused', () => {
-    const failed: FrameSlot = { cardId: 'c', takeId: 't', state: 'failed', approved: false, error: 'No adapter is available for gpt-image-2.5-flare' };
-    const html = strip({ start: failed });
-    expect(html).toContain('data-testid="frame-error"');
-    expect(html).toContain('Start frame failed: No adapter is available for gpt-image-2.5-flare');
-    expect(strip({ error: 'shot has no prompt' })).toContain('shot has no prompt');
-    expect(strip()).not.toContain('frame-error');
+  it('the stack holds the issues chip even when the model has no frames (DL-124)', () => {
+    const html = renderToStaticMarkup(
+      <FrameChips projectId="p1" supportsFirst={false} supportsLast={false} start={none} end={none} busy={false} onSlot={() => undefined}>
+        <i data-testid="issues-chip" />
+      </FrameChips>,
+    );
+    expect(html).toContain('data-testid="frame-chips"');
+    expect(html).toContain('issues-chip');
+    expect(html).not.toContain('frame-start');
   });
 
   it('picks the slot action from the keyframe card state', () => {
@@ -646,11 +628,9 @@ describe('CheckView (V14-T10)', () => {
     expect(out).toContain('>Check<');
     expect(out).not.toContain('check-issues');
   });
-  it('lists issues with type, severity and field, or says nothing was found', () => {
+  it('leaves the findings to the Issues list (DL-124), or says nothing was found', () => {
     const out = renderToStaticMarkup(<CheckView {...none} result={{ ok: false, issues: [{ type: 'content_risk', severity: 'high', note: 'May be filtered', field: 'subjectAction' }] }} />);
-    expect(out).toContain('high · content risk (subjectAction): May be filtered');
-    // The note must not sit in the fixed two-line warning slot (k-vcard__warn clips at 32px), or it is cut off.
-    expect(out).not.toContain('k-vcard__warn');
+    expect(out).not.toContain('May be filtered');
     expect(renderToStaticMarkup(<CheckView {...none} result={{ ok: true, issues: [] }} />)).toContain('No problems found');
   });
   it('is disabled while checking', () => {
@@ -682,12 +662,12 @@ describe('shot pre-flight (V17-T16, C-06)', () => {
     const blocked = videoCardProps(v, { ...ctx, preflight: [issue('block', 'Too long')] })!;
     expect(blocked.showGenerate).toBe(false);
     const html = renderToStaticMarkup(<>{blocked.footer}</>);
-    expect(html).toContain('Too long');
+    // DL-124: the message is the disabled Generate's tooltip; the issue itself is counted in the poster and listed in the inspector.
     expect(html).toContain('title="Too long"');
     expect(html).toMatch(/data-testid="generate-blocked"[^>]*disabled|disabled=""[^>]*data-testid="generate-blocked"/);
     const warned = videoCardProps(v, { ...ctx, preflight: [issue('warn', 'Soft limit')] })!;
     expect(warned.showGenerate).toBe(true);
-    expect(renderToStaticMarkup(<>{warned.footer}</>)).toContain('Soft limit');
+    expect(renderToStaticMarkup(<>{warned.footer}</>)).not.toContain('Soft limit');
     expect(blockingMessage([issue('warn', 'x'), issue('block', 'first'), issue('block', 'second')])).toBe('first');
   });
   it('runs once on start and once per debounced change; a failure shows nothing', async () => {
