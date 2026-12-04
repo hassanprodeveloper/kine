@@ -21,6 +21,11 @@
   background: var(--bg-topbar);
 }
 
+/* The header covers the title bar: leave the window-controls cell free, as TitleBar does (three 12px dots from 14px). */
+.header {
+  padding-left: 80px;
+}
+
 .heading {
   flex: 1;
   min-width: 0;

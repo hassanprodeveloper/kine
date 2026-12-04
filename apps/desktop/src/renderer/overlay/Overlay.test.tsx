@@ -83,6 +83,17 @@ describe('OverlayView', () => {
     expect(out).toMatch(/<button[^>]*disabled=""[^>]*>Finalize<\/button>/);
     expect(out).toContain('Approve this take to finalize it.');
   });
+  it('the header is its own drag region, so its buttons stay clickable over the title bar', () => {
+    expect(html()).toMatch(/<header[^>]*data-drag-region=""/);
+  });
+  it('a ready unapproved take offers Approve; an approved one shows Approved instead', () => {
+    const out = html({ onApprove: () => undefined });
+    expect(out).toMatch(/<button[^>]*>Approve<\/button>/);
+    const approved = html({ onApprove: () => undefined, detail: { ...detail, take: { ...detail.take, approvedAt: 5 } } });
+    expect(approved).not.toMatch(/<button[^>]*>Approve<\/button>/);
+    expect(approved).toContain('Approved');
+    expect(html({ onApprove: () => undefined, approveError: 'nope' })).toContain('nope');
+  });
   it('a take without media shows an empty state and no player', () => {
     const out = html({ detail: { ...detail, media: null, take: { ...detail.take, status: 'generating', finishedAt: null } } });
     expect(out).toContain('No video yet');

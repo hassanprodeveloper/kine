@@ -181,6 +181,9 @@ export interface OverlayViewProps {
   /** V14-T08, 04 §6: Finalize a native draft; disabled once `detail.expiresAt` has passed. `now` is a test seam. */
   onFinalize?(): void;
   finalizeError?: string | null;
+  /** `take.approve` from the overlay: a ready take is approved here, then Finalize unlocks (04 §6). */
+  onApprove?(): void;
+  approveError?: string | null;
   now?: number;
   /** A failed Restore or Accept. */
   selectError?: string | null;
@@ -198,17 +201,21 @@ export interface OverlayViewProps {
 }
 
 
-export function OverlayView({ projectId, detail, variant, onVariant, onClose, onReveal, revealBusy, revealError, videoRef, onLoaded, takes = [], onSelectTake, currentTakeId, onRestore, onCompare, onComparePrevious, selectError, compare, onReport, reportPanel, onImageClick, onRewrite, rewritePanel, reviewPanel, onFinalize, finalizeError, now = Date.now() }: OverlayViewProps) {
+export function OverlayView({ projectId, detail, variant, onVariant, onClose, onReveal, revealBusy, revealError, videoRef, onLoaded, takes = [], onSelectTake, currentTakeId, onRestore, onCompare, onComparePrevious, selectError, compare, onReport, reportPanel, onImageClick, onRewrite, rewritePanel, reviewPanel, onFinalize, finalizeError, onApprove, approveError, now = Date.now() }: OverlayViewProps) {
   const { take, request, media, attempts } = detail;
   const expired = detail.expiresAt != null && detail.expiresAt <= now;
   const time = timingOf(detail);
   const settings = Object.entries(request.settings);
   return (
     <div className={styles['backdrop']} role="dialog" aria-modal="true" aria-label={`Take ${take.number} detail`} data-testid="take-overlay" tabIndex={-1} onKeyDown={trapTab}>
-      <header className={styles['header']}>
+      {/* Its own drag region: the app title bar under it would otherwise swallow these buttons' clicks. */}
+      <header className={styles['header']} data-drag-region="">
         <h2 className={styles['heading']}>{`Take ${take.number}`}</h2>
         <Badge tone={toneForState(take.status)}>{take.status}</Badge>
+        {take.approvedAt !== null ? <Badge tone="success">Approved</Badge> : null}
+        {approveError != null ? <Badge tone="danger">{approveError}</Badge> : null}
         <span className={styles['hint']}>Esc to close</span>
+        {onApprove !== undefined && take.status === 'ready' && take.approvedAt === null ? <Button variant="primary" onClick={onApprove}>Approve</Button> : null}
         {onComparePrevious !== undefined && media !== null && take.status === 'ready' ? <Button onClick={onComparePrevious}>Compare</Button> : null}
         {onReport !== undefined && media !== null && take.status === 'ready' ? <Button onClick={onReport}>Report issue</Button> : null}
         <IconButton icon={<X {...ICON} />} label="Close" onClick={onClose} />
@@ -407,6 +414,7 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
   const [revealBusy, setRevealBusy] = useState(false);
   const [revealError, setRevealError] = useState<string | null>(null);
   const [finalizeError, setFinalizeError] = useState<string | null>(null);
+  const [approveError, setApproveError] = useState<string | null>(null);
   const [reporting, setReporting] = useState(() => (globalThis as Record<string, unknown>)[REPORT_ON_OPEN_KEY] === openedTakeId);
   const [pin, setPin] = useState<Pin | null>(null);
   const [compareWith, setCompareWith] = useState<{ next: TakeDetailResult; current: TakeDetailResult } | null>(null);
@@ -498,6 +506,14 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
       .catch((err: unknown) => setFinalizeError(err instanceof Error ? err.message : String(err)));
   };
 
+  const approve = (): void => {
+    setApproveError(null);
+    getKine()
+      .command('take.approve', { takeId }, `project:${projectId}`)
+      .then(() => setAttempt((n) => n + 1)) // approved_at is not in `live`: reload the detail
+      .catch((err: unknown) => setApproveError(err instanceof Error ? err.message : String(err)));
+  };
+
   return (
     <div ref={root}>
       {detail !== null ? (
@@ -513,6 +529,8 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
           onReveal={reveal}
           onFinalize={finalize}
           finalizeError={finalizeError}
+          onApprove={approve}
+          approveError={approveError}
           revealBusy={revealBusy}
           revealError={revealError}
           videoRef={video}
@@ -574,7 +592,7 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
         />
       ) : (
         <div className={styles['backdrop']} role="dialog" aria-modal="true" aria-label="Take detail" data-testid="take-overlay" tabIndex={-1} onKeyDown={trapTab}>
-          <header className={styles['header']}>
+          <header className={styles['header']} data-drag-region="">
             <h2 className={styles['heading']}>Take</h2>
             <IconButton icon={<X {...ICON} />} label="Close" onClick={onClose} />
           </header>
