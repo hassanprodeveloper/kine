@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { discoverCommands } from '../commands/registry';
 import { STAGE_ORDER } from '../queries/projectStages';
-import { EXCLUDED, WALKTHROUGH, walkedTypes } from './manifest';
+import { EXCLUDED, WALKTHROUGH, walkedQueries, walkedTypes } from './manifest';
 
 const commands = [...discoverCommands().keys()];
 const doc = readFileSync(resolve(__dirname, '../../../../docs/film-workflow/WALKTHROUGH.md'), 'utf8');
@@ -30,10 +30,14 @@ describe('walkthrough manifest (DM-12)', () => {
     }
     for (const t of walkedTypes()) expect(commands, `walked ${t} is no command`).toContain(t);
   });
+  it('walks the story and prompt queries', () => {
+    for (const q of ['shot.promptPreview', 'director.story', 'treatment.differ']) expect(walkedQueries()).toContain(q);
+  });
   it('is written out in docs/film-workflow/WALKTHROUGH.md', () => {
     for (const w of WALKTHROUGH) {
       expect(doc, `heading ${w.stage}`).toContain(`## ${w.stage}`);
       for (const op of w.operations) expect(doc, op).toContain(`\`${op}\``);
+      for (const q of w.queries) expect(doc, q).toContain(`\`${q}\``);
     }
     for (const e of EXCLUDED) expect(doc, e.type).toContain(`\`${e.type}\``);
   });

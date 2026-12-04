@@ -1,49 +1,121 @@
 # Walkthrough manifest (V11-T02)
 
-The headless run `packages/core/src/walkthrough/walkthrough.test.ts` dispatches exactly the commands below, in this order. Source: `packages/core/src/walkthrough/manifest.ts`; a test keeps this file, the manifest, the command list and the run in step. A card that adds a stage or command adds its entry in both places.
+The headless run `packages/core/src/walkthrough/walkthrough.test.ts` dispatches exactly the commands and queries below (commands in this order, queries as a set). Source: `packages/core/src/walkthrough/manifest.ts`; a test keeps this file, the manifest, the command list and the run in step. A card that adds a stage or command adds its entry in both places.
 
 ## project
+
+Commands:
 
 - `project.create`
 - `project.open`
 
 ## script
 
+Commands:
+
 - `script.paste`
 - `treatment.write`
+- `treatment.update`
 - `script.approve`
 - `script.review`
 
+Queries:
+
+- `project.stages`
+- `treatment.get`
+- `director.story`
+- `treatment.differ`
+- `project.next`
+
 ## scenes
+
+Commands:
 
 - `scene.approve`
 
+Queries:
+
+- `project.stages`
+- `project.next`
+
 ## scene
 
+Commands:
+
 - `scene.writeBible`
+- `scene.setBible`
 - `scene.writePlan`
+- `scene.setPlan`
 - `scene.confirmPlan`
 - `scene.reopenPlan`
 
+Queries:
+
+- `project.next`
+
 ## shot
+
+Commands:
 
 - `scene.generateVideos`
 - `shot.setCuts`
+- `undo`
+- `redo`
 - `scene.pack`
 - `shot.writePrompts`
 - `media.import`
 - `take.runQc`
 - `take.review`
 - `take.writeEndState`
+- `take.setEndState`
+- `take.select`
 - `take.approve`
+
+Queries:
+
+- `scene.packPreview`
+- `shot.promptPreview`
+- `project.next`
 
 ## sound plan
 
+Commands:
+
 - `scene.writeSoundPlan`
+
+Queries:
+
+- `project.next`
 
 ## director review
 
+Commands:
+
 - `director.review`
+
+Queries:
+
+- `project.next`
+
+## credits
+
+Commands:
+
+- `credits.writeManifest`
+
+Queries:
+
+- `project.next`
+
+## close
+
+Commands:
+
+- `project.close`
+
+Queries:
+
+- `project.stages`
 
 ## Excluded
 
@@ -97,7 +169,6 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `take.analyzeIssue` | needs a provider key or the real Claude CLI |
 | `take.reportIssue` | needs a provider key or the real Claude CLI |
 | `project.trash` | destroys or moves data outside the run |
-| `project.close` | destroys or moves data outside the run |
 | `scene.delete` | destroys or moves data outside the run |
 | `subject.delete` | destroys or moves data outside the run |
 | `look.delete` | destroys or moves data outside the run |
@@ -106,12 +177,9 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `storage.deleteUnselectedTakes` | destroys or moves data outside the run |
 | `storage.purgeProxies` | destroys or moves data outside the run |
 | `export.cancel` | destroys or moves data outside the run |
-| `undo` | destroys or moves data outside the run |
-| `redo` | destroys or moves data outside the run |
 | `scene.undoEdit` | destroys or moves data outside the run |
 | `canvas.arrange` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `credits.upsert` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `credits.writeManifest` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `film.updateBrief` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `film.updateGuide` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `idea.skip` | not part of the script-to-shots pipeline; covered by its own unit test |
@@ -145,8 +213,6 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `scene.reopen` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `scene.reorder` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `scene.resume` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `scene.setBible` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `scene.setPlan` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `scene.setSoundPlan` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `scene.styleOverride` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `scene.update` | not part of the script-to-shots pipeline; covered by its own unit test |
@@ -174,6 +240,3 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `style.update` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `subject.create` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `subject.update` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `take.select` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `take.setEndState` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `treatment.update` | not part of the script-to-shots pipeline; covered by its own unit test |

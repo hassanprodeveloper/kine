@@ -1,20 +1,32 @@
 // V11-T02 (DM-12): every stage and every command type is walked by walkthrough.test.ts or excluded here with a reason.
 // A card that adds a command or a stage adds its entry here and in docs/film-workflow/WALKTHROUGH.md (CONVENTIONS "Demo output rule").
 // Operations are listed in the order the run first dispatches them.
-export const WALKTHROUGH: { stage: string; operations: string[] }[] = [
-  { stage: 'project', operations: ['project.create', 'project.open'] },
-  { stage: 'script', operations: ['script.paste', 'treatment.write', 'script.approve', 'script.review'] },
-  { stage: 'scenes', operations: ['scene.approve'] },
-  { stage: 'scene', operations: ['scene.writeBible', 'scene.writePlan', 'scene.confirmPlan', 'scene.reopenPlan'] },
+export const WALKTHROUGH: { stage: string; operations: string[]; queries: string[] }[] = [
+  { stage: 'project', operations: ['project.create', 'project.open'], queries: [] },
+  {
+    stage: 'script',
+    operations: ['script.paste', 'treatment.write', 'treatment.update', 'script.approve', 'script.review'],
+    queries: ['project.stages', 'treatment.get', 'director.story', 'treatment.differ', 'project.next'],
+  },
+  { stage: 'scenes', operations: ['scene.approve'], queries: ['project.stages', 'project.next'] },
+  {
+    stage: 'scene',
+    operations: ['scene.writeBible', 'scene.setBible', 'scene.writePlan', 'scene.setPlan', 'scene.confirmPlan', 'scene.reopenPlan'],
+    queries: ['project.next'],
+  },
   {
     stage: 'shot',
-    operations: ['scene.generateVideos', 'shot.setCuts', 'scene.pack', 'shot.writePrompts', 'media.import', 'take.runQc', 'take.review', 'take.writeEndState', 'take.approve'],
+    operations: ['scene.generateVideos', 'shot.setCuts', 'undo', 'redo', 'scene.pack', 'shot.writePrompts', 'media.import', 'take.runQc', 'take.review', 'take.writeEndState', 'take.setEndState', 'take.select', 'take.approve'],
+    queries: ['scene.packPreview', 'shot.promptPreview', 'project.next'],
   },
-  { stage: 'sound plan', operations: ['scene.writeSoundPlan'] },
-  { stage: 'director review', operations: ['director.review'] },
+  { stage: 'sound plan', operations: ['scene.writeSoundPlan'], queries: ['project.next'] },
+  { stage: 'director review', operations: ['director.review'], queries: ['project.next'] },
+  { stage: 'credits', operations: ['credits.writeManifest'], queries: ['project.next'] },
+  { stage: 'close', operations: ['project.close'], queries: ['project.stages'] },
 ];
 
 export const walkedTypes = (): string[] => WALKTHROUGH.flatMap((w) => w.operations);
+export const walkedQueries = (): string[] => [...new Set(WALKTHROUGH.flatMap((w) => w.queries))];
 
 const SPEND = 'would spend on a provider; the walkthrough never calls one (a take is imported instead)';
 const OS = 'opens an OS dialog, the shell or the file manager; headless has none';
@@ -27,17 +39,17 @@ export const EXCLUDED: { type: string; reason: string }[] = [
   ...ex(SPEND, 'card.generate', 'sheet.generate', 'shots.generateDrafts', 'scene.runFixRound', 'scene.recheckFixRound', 'studio.generate', 'take.revise', 'take.contentRewrite', 'card.createKeyframe', 'attempt.retry', 'attempt.confirmUnknown', 'export.takes', 'export.timeline', 'export.retryDelivery', 'take.finalize', 'shots.finalizeApproved'),
   ...ex(OS, 'app.pickDirectory', 'app.revealDataFolder', 'media.reveal', 'export.reveal', 'export.chooseDestination', 'shell.openUrl', 'llm.openLogin', 'llm.detect', 'llm.setPath', 'project.locate', 'project.import', 'project.exportFolder', 'sheet.upload', 'skill.import'),
   ...ex(PROVIDER, 'provider.saveKey', 'provider.testAndSave', 'provider.testKey', 'llm.test', 'sheet.inspect', 'provider.removeKey', 'provider.resume', 'provider.updateSettings', 'script.generate', 'idea.expand', 'style.derive', 'sheet.writePrompt', 'scene.editWithClaude', 'take.analyzeIssue', 'take.reportIssue'),
-  ...ex(DESTROY, 'project.trash', 'project.close', 'scene.delete', 'subject.delete', 'look.delete', 'skill.delete', 'credits.delete', 'storage.deleteUnselectedTakes', 'storage.purgeProxies', 'export.cancel', 'undo', 'redo', 'scene.undoEdit'),
+  ...ex(DESTROY, 'project.trash', 'scene.delete', 'subject.delete', 'look.delete', 'skill.delete', 'credits.delete', 'storage.deleteUnselectedTakes', 'storage.purgeProxies', 'export.cancel', 'scene.undoEdit'),
   ...ex(
     OFF,
-    'canvas.arrange', 'credits.upsert', 'credits.writeManifest', 'film.updateBrief', 'film.updateGuide', 'idea.skip', 'idea.update', 'issue.remember',
+    'canvas.arrange', 'credits.upsert', 'film.updateBrief', 'film.updateGuide', 'idea.skip', 'idea.update', 'issue.remember',
     'lesson.approve', 'lesson.dismiss', 'lesson.promoteToApp', 'lesson.setEnabled', 'lesson.setUseAppLessons', 'lesson.update',
     'look.create', 'look.lock', 'look.registerIdentity', 'look.setCrops', 'look.setVoiceRef', 'look.update',
     'node.place', 'node.retry', 'node.update', 'onboarding.complete', 'project.rename', 'project.resume', 'project.setBenchmark', 'project.setCarryContinuity',
     'project.setDraftDefault', 'project.setPreferences', 'project.setPromptSwitches', 'project.setVideoType',
-    'scene.create', 'scene.reopen', 'scene.reorder', 'scene.resume', 'scene.setBible', 'scene.setPlan', 'scene.setSoundPlan', 'scene.styleOverride', 'scene.update',
+    'scene.create', 'scene.reopen', 'scene.reorder', 'scene.resume', 'scene.setSoundPlan', 'scene.styleOverride', 'scene.update',
     'script.duplicate', 'script.edit', 'sequence.merge', 'sequence.moveScene', 'sequence.split', 'sequence.update', 'settings.update', 'sheet.revise',
     'shot.check', 'shot.create', 'shot.dismissStaleChain', 'shot.update', 'shot.updateMany', 'skill.duplicate', 'skill.save', 'skill.select', 'skill.setEnabled',
-    'studio.attach', 'studio.favorite', 'style.lock', 'style.setPolicy', 'style.update', 'subject.create', 'subject.update', 'take.select', 'take.setEndState', 'treatment.update',
+    'studio.attach', 'studio.favorite', 'style.lock', 'style.setPolicy', 'style.update', 'subject.create', 'subject.update', 
   ),
 ];

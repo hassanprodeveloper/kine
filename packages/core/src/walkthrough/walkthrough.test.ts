@@ -1,12 +1,13 @@
 // V11-T01 (DM-11, Q-V11-2): the whole pipeline through the engine's own commands, headless. The LLM is the in-process fake backend, a
 // take is `media.import` of the fixture clip, and a network guard proves nothing left the machine. Unit test, no behavior spec file.
-import { resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { ulid } from 'ulid';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Treatment } from '@kine/schema';
 import { STAGE_ORDER } from '../queries/projectStages';
 import { lastFrameRelPath } from '../media/last-frame';
-import { walkedTypes } from './manifest';
+import { walkedQueries, walkedTypes } from './manifest';
 import { installNetGuard, type NetGuard } from './net-guard.testlib';
 import { createWalkRig, qcMeasured, until, type WalkRig } from './rig.testlib';
 
@@ -31,6 +32,8 @@ let rig: WalkRig;
 let guard: NetGuard;
 let sceneIds: string[] = [];
 const rows = <T = Record<string, unknown>>(sql: string, ...args: unknown[]) => rig.open.db.sqlite.prepare(sql).all(...args) as T[];
+/** The command `project.next` puts first, or null when nothing is left. */
+const nextCommand = () => rig.query<{ next: { command: string }[] }>('project.next').then((r) => r.next[0]?.command ?? null);
 const stageOf = (stage: string) => rig.query<{ stages: { stage: string; status: string }[] }>('project.stages').then((r) => r.stages.find((s) => s.stage === stage)?.status);
 
 describe('walkthrough (DM-11)', () => {
@@ -49,20 +52,33 @@ describe('walkthrough (DM-11)', () => {
     rig.script({ kind: 'ok', output: { treatment: TREATMENT } }, { kind: 'ok', output: EXTRACT });
     await rig.ok('treatment.write', {});
     expect((await rig.query<{ treatment: Treatment }>('treatment.get')).treatment.logline).toBe('Ana waits for dawn.');
+    // V5 "check story": the stored treatment has no turn beat, so the story lint names one finding.
+    const story = await rig.query<{ findings: { code: string }[] }>('director.story');
+    expect(story.findings.map((f) => f.code)).toContain('turn_count');
+    // The same treatment as its own example is a copied structure.
+    const stored = (await rig.query<{ treatment: Treatment }>('treatment.get')).treatment;
+    const differ = await rig.query<{ compared: number; findings: { code: string }[] }>('treatment.differ', { example: stored });
+    expect(differ.compared).toBe(1);
+    expect(differ.findings.map((f) => f.code)).toContain('copied_structure');
+    await rig.ok('treatment.update', { treatment: { ...stored, logline: 'Ana waits, then stays.' } });
+    expect((await rig.query<{ treatment: Treatment }>('treatment.get')).treatment.logline).toBe('Ana waits, then stays.');
     await rig.ok('script.approve', { versionId: pasted.versionId });
     expect(await stageOf('script')).toBe('confirmed');
     sceneIds = (await until(() => (rows('SELECT id FROM scene').length === 2 ? rows<{ id: string }>('SELECT id FROM scene ORDER BY order_key') : false), 'two scenes')).map((r) => r.id);
     expect(sceneIds).toHaveLength(2);
+    expect(await nextCommand(), 'next after script').toBe('scene.approve');
   });
 
   it('sequences: the extraction put one scene in each of two sequences', async () => {
     expect(rows('SELECT title FROM sequence ORDER BY ord')).toEqual([{ title: 'Night' }, { title: 'Dawn' }]);
+    expect(await nextCommand(), 'next after sequences').toBe('scene.approve');
   });
 
   it('script review: Claude reviews the script and nothing changes', async () => {
     rig.script({ kind: 'ok', output: { summary: 'A clear short script.', problems: [] } });
     const res = await rig.ok<{ review: { summary: string } }>('script.review', {});
     expect(res.review.summary).toBe('A clear short script.');
+    expect(await nextCommand(), 'next after script review').toBe('scene.approve');
   });
 
   it('scenes: both scenes are approved one by one and the scenes stage settles', async () => {
@@ -70,6 +86,7 @@ describe('walkthrough (DM-11)', () => {
     expect(rows('SELECT approved_at AS a FROM scene').every((r) => r['a'] !== null)).toBe(true);
     expect(await stageOf('scenes')).toBe('confirmed');
     expect((await rig.query<{ next: { command: string }[] }>('project.next')).next.map((n) => n.command)).not.toContain('scene.approve');
+    expect(await nextCommand(), 'next after scenes').toBe('shots.generateDrafts');
   });
 
   it('bible and plan: Claude writes both for every scene and the plan is confirmed', async () => {
@@ -88,7 +105,12 @@ describe('walkthrough (DM-11)', () => {
       rig.script({ kind: 'ok', output: { bible } }, { kind: 'ok', output: { plan } });
       await rig.ok('scene.writeBible', { sceneId: id });
       expect(rows('SELECT bible_json AS b FROM scene WHERE id = ?', id)[0]!['b']).not.toBeNull();
+      const edited = { ...bible, weather: 'Clear' };
+      await rig.ok('scene.setBible', { sceneId: id, bible: edited });
+      expect(JSON.parse(rows<{ b: string }>('SELECT bible_json AS b FROM scene WHERE id = ?', id)[0]!.b).weather).toBe('Clear');
       await rig.ok('scene.writePlan', { sceneId: id });
+      await rig.ok('scene.setPlan', { sceneId: id, plan: { ...plan, intent: 'Ana waits alone, by hand.' } });
+      expect(JSON.stringify(rows('SELECT * FROM scene WHERE id = ?', id))).toContain('Ana waits alone, by hand.');
       expect(rows("SELECT status FROM stage_record WHERE subject_id = ? AND stage = 'plan'", id)).toEqual([{ status: 'awaiting_confirmation' }]);
       await rig.ok('scene.confirmPlan', { sceneId: id });
       expect(rows("SELECT status FROM stage_record WHERE subject_id = ? AND stage = 'plan'", id)).toEqual([{ status: 'confirmed' }]);
@@ -97,6 +119,7 @@ describe('walkthrough (DM-11)', () => {
       await rig.ok('scene.confirmPlan', { sceneId: id });
       expect(rows("SELECT status FROM stage_record WHERE subject_id = ? AND stage = 'plan'", id)).toEqual([{ status: 'confirmed' }]);
     }
+    expect(await nextCommand(), 'next after bible and plan').toBe('shots.generateDrafts');
   });
 
   it('segments: each scene is split into shots, one gets two cuts, the packer merges what fits', async () => {
@@ -114,11 +137,18 @@ describe('walkthrough (DM-11)', () => {
     const cut = (ord: number, startSec: number, endSec: number) => ({ ord, startSec, endSec, framing: 'MS', angle: null, move: null, action: `Cut ${ord}`, dialogue: null, refs: [] });
     expect(await rig.ok('shot.setCuts', { shotId: shot, cuts: [cut(1, 0, 2), cut(2, 2, 4)] })).toEqual({ shotId: shot, durationSec: 4 });
     expect(rows('SELECT ord FROM shot_cut WHERE shot_id = ? ORDER BY ord', shot)).toEqual([{ ord: 1 }, { ord: 2 }]);
+    // undo and redo replay the edit just made.
+    const undone = await rig.ok<{ applied: string; canRedo: boolean }>('undo', { projectId: rig.projectId });
+    expect(undone).toMatchObject({ applied: 'shot.setCuts', canRedo: true });
+    expect(rows('SELECT ord FROM shot_cut WHERE shot_id = ?', shot)).toEqual([{ ord: 1 }]);
+    expect(await rig.ok('redo', { projectId: rig.projectId })).toMatchObject({ applied: 'shot.setCuts', canRedo: false });
+    expect(rows('SELECT ord FROM shot_cut WHERE shot_id = ? ORDER BY ord', shot)).toEqual([{ ord: 1 }, { ord: 2 }]);
 
     const preview = await rig.query<{ groups: { shotIds: string[] }[] }>('scene.packPreview', { sceneId: sceneIds[0] });
     const groups = preview.groups.filter((g) => g.shotIds.length > 1).map((g) => g.shotIds);
     const packed = await rig.ok<{ shotIds: string[]; removedShotIds: string[] }>('scene.pack', { sceneId: sceneIds[0], groups });
     expect(rows('SELECT id FROM shot WHERE scene_id = ?', sceneIds[0])).toHaveLength(packed.shotIds.length);
+    expect(await nextCommand(), 'next after segments').toBe('shots.generateDrafts');
   });
 
   it('prompts: Claude fills the spec of every shot', async () => {
@@ -128,7 +158,14 @@ describe('walkthrough (DM-11)', () => {
       rig.script({ kind: 'ok', output: { shots: shots.map((h) => ({ shotId: h.id, spec: spec(`Action ${h.id}`) })) } });
       expect((await rig.ok<{ shotIds: string[] }>('shot.writePrompts', { sceneId: id })).shotIds).toEqual(shots.map((h) => h.id));
       for (const h of shots) expect(JSON.parse(rows<{ j: string }>('SELECT spec_json AS j FROM shot WHERE id = ?', h.id)[0]!.j).subjectAction).toBe(`Action ${h.id}`);
+      // V7 "preview the formatted prompt": a shot without cuts shows its subject action; a shot with cuts shows each cut's action (the formatter reads the cuts, 05 DL-105).
+      for (const h of shots) {
+        const preview = await rig.query<{ prompt: string; formatted: string; source: string }>('shot.promptPreview', { shotId: h.id });
+        const cutActions = rows<{ action: string }>('SELECT action FROM shot_cut WHERE shot_id = ? ORDER BY ord', h.id).map((c) => c.action);
+        for (const text of cutActions.length === 0 ? [`Action ${h.id}`] : cutActions) expect(preview.formatted, h.id).toContain(text);
+      }
     }
+    expect(await nextCommand(), 'next after prompts').toBe('shots.generateDrafts');
   });
 
   const cards = () => rows<{ id: string; shot_id: string }>("SELECT id, shot_id FROM card WHERE kind = 'shot_video' AND deleted_at IS NULL ORDER BY shot_id");
@@ -157,7 +194,10 @@ describe('walkthrough (DM-11)', () => {
       rig.script({ kind: 'ok', output: { endState: { pose: 'Standing', position: 'By the window', light: 'Lamp', props: [] } } });
       await rig.ok('take.writeEndState', { takeId: take[0]!.id });
       expect(JSON.parse(rows<{ j: string }>('SELECT end_state_json AS j FROM take WHERE id = ?', take[0]!.id)[0]!.j).source).toBe('claude');
+      await rig.ok('take.setEndState', { takeId: take[0]!.id, endState: { pose: 'Sitting', position: 'At the table', light: 'Dawn', props: [] } });
+      expect(JSON.parse(rows<{ j: string }>('SELECT end_state_json AS j FROM take WHERE id = ?', take[0]!.id)[0]!.j)).toMatchObject({ pose: 'Sitting', source: 'user' });
     }
+    expect(await nextCommand(), 'next after drafts').toBe('shots.generateDrafts');
   });
 
   it('finals: a second import per shot is reviewed, and one take per shot is approved', async () => {
@@ -169,11 +209,14 @@ describe('walkthrough (DM-11)', () => {
       qcMeasured.durationMs = rows<{ d: number }>('SELECT duration_sec AS d FROM shot WHERE id = ?', c.shot_id)[0]!.d * 1000;
       await rig.ok('take.runQc', { takeId: takes[1]!.id });
       await rig.ok('take.review', { takeId: takes[1]!.id });
+      await rig.ok('take.select', { takeId: takes[0]!.id });
+      expect(rows('SELECT selected_take_id AS t FROM card WHERE id = ?', c.id)).toEqual([{ t: takes[0]!.id }]);
       const approved = await rig.ok<{ outcome: string }>('take.approve', { takeId: takes[1]!.id });
       expect(approved.outcome).toBe('approved');
       expect(rows('SELECT selected_take_id AS t FROM card WHERE id = ?', c.id)).toEqual([{ t: takes[1]!.id }]);
       expect(rows("SELECT status FROM stage_record WHERE subject_id = ? AND stage = 'shot'", c.shot_id)).toEqual([{ status: 'confirmed' }]);
     }
+    expect(await nextCommand(), 'next after finals').toBe('shots.generateDrafts');
   });
 
   it('sound plan: Claude writes one per scene, listing its shots', async () => {
@@ -185,6 +228,7 @@ describe('walkthrough (DM-11)', () => {
       expect(JSON.parse(rows<{ j: string }>('SELECT sound_json AS j FROM scene WHERE id = ?', id)[0]!.j).entries).toEqual(plan.entries);
       expect(plan.entries.length).toBeGreaterThanOrEqual(shots.length);
     }
+    expect(await nextCommand(), 'next after sound plan').toBe('shots.generateDrafts');
   });
 
   it('director review: returns a result and changes nothing', async () => {
@@ -193,6 +237,15 @@ describe('walkthrough (DM-11)', () => {
     const res = await rig.ok<{ review: { summary: string; fixes: unknown[] } }>('director.review', {});
     expect(res.review.summary).toBe('The film holds together.');
     expect(rows('SELECT COUNT(*) n FROM shot')).toEqual(before);
+    expect(await nextCommand(), 'next after director review').toBe('shots.generateDrafts');
+  });
+
+  it('credits: the manifest and CREDITS.md are written from the ledger', async () => {
+    const res = await rig.ok<{ relPath: string; entries: number }>('credits.writeManifest', {});
+    expect(res.relPath).toBe('deliverable/manifest.json');
+    expect(existsSync(join(rig.open.root, res.relPath))).toBe(true);
+    expect(existsSync(join(rig.open.root, 'deliverable/CREDITS.md'))).toBe(true);
+    expect(await nextCommand(), 'next after credits').toBe('shots.generateDrafts');
   });
 
   it('end: every stage is confirmed or skipped, nothing is left to do, and nothing left the machine', async () => {
@@ -201,6 +254,14 @@ describe('walkthrough (DM-11)', () => {
     for (const x of stages) expect(['confirmed', 'skipped'], x.stage).toContain(x.status);
     const next = await rig.query<{ next: { command: string }[] }>('project.next');
     expect(next.next.map((n) => n.command)).not.toContain('script.approve');
+    expect(await nextCommand(), 'next at the end').toBe('shots.generateDrafts');
+    expect(guard.calls).toEqual([]);
+    expect(rig.hostCalls.spawn).toBe(0);
+  });
+
+  it('close: the film closes and nothing was sent anywhere', async () => {
+    await rig.okApp('project.close', { id: rig.projectId });
+    await expect(rig.query('project.stages')).rejects.toThrow();
     expect(guard.calls).toEqual([]);
     expect(rig.hostCalls.spawn).toBe(0);
   });
@@ -212,15 +273,18 @@ describe('walkthrough manifest agrees with the run (DM-12)', () => {
     expect(first(rig.commands)).toEqual(first(walkedTypes()));
     expect(new Set(rig.commands)).toEqual(new Set(walkedTypes()));
   });
+  it('the dispatched query types equal the manifest', () => {
+    expect(new Set(rig.queries)).toEqual(new Set(walkedQueries()));
+  });
 });
 
 describe('net guard self-test (DM-11)', () => {
   it('catches a fetch to https://example.invalid and restores it', async () => {
+    const before = globalThis.fetch;
     const g = installNetGuard();
-    const real = globalThis.fetch;
     await expect(fetch('https://example.invalid')).rejects.toThrow(/net-guard/);
     g.uninstall();
     expect(g.calls).toEqual(['fetch https://example.invalid']);
-    expect(globalThis.fetch).not.toBe(real);
+    expect(globalThis.fetch).toBe(before);
   });
 });

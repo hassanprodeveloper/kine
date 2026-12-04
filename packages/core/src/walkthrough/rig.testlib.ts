@@ -37,6 +37,8 @@ export interface WalkRig {
   script(...steps: unknown[]): void;
   call(type: string, payload: unknown): Promise<Result>;
   ok<T = unknown>(type: string, payload: unknown): Promise<T>;
+  /** A command on the app stream (project.close and other app-level commands). */
+  okApp<T = unknown>(type: string, payload: unknown): Promise<T>;
   query<T = unknown>(type: string, payload?: unknown): Promise<T>;
   stop(): Promise<void>;
 }
@@ -117,6 +119,7 @@ export async function createWalkRig(): Promise<WalkRig> {
     script: (...steps) => backend.push(...(steps as FakeStep[])),
     call: (type, payload) => call('command', type, payload, stream),
     ok: async <T>(type: string, payload: unknown) => unwrap<T>(type, await call('command', type, payload, stream)),
+    okApp: async <T>(type: string, payload: unknown) => unwrap<T>(type, await call('command', type, payload, 'app')),
     query: async <T>(type: string, payload: unknown = {}) => unwrap<T>(type, await call('query', type, payload, stream)),
     stop: async () => {
       await engine.stop();
