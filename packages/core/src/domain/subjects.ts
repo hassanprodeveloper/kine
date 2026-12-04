@@ -1,7 +1,7 @@
 // Subjects and looks (02 §3; Q-2-12, Q-2-44): node-first creation of a subject's sheet node, its first look "Variant 1" (DL-85) and the
 // look's `sheet` card, all inside the caller's transaction. Folders are created by the caller after the commit (Q-2-14).
 import { ulid } from 'ulid';
-import { ALL_DESIGN_KEYS, DESIGN_FIELDS, SUBJECT_FIELD_KEYS, type DesignKey, type SubjectFields, type SubjectKind } from '@kine/schema';
+import { ALL_DESIGN_KEYS, DESIGN_FIELDS, SUBJECT_FIELD_KEYS, type DesignKey, type SubjectFields, type SubjectKind, type VariantKind } from '@kine/schema';
 import { kineError } from '../errors';
 import type { EmitInput } from '../events/log';
 import type { ProjectTx } from '../project/hooks';
@@ -73,7 +73,7 @@ const liveSubject = (tx: ProjectTx, subjectId: string): SubjectRef => {
 export function createLook(
   tx: ProjectTx,
   ctx: SubjectCtx,
-  input: { subjectId: string; name: string; description?: string; derivedFromLookId?: string | null },
+  input: { subjectId: string; name: string; description?: string; derivedFromLookId?: string | null; variantKind?: VariantKind | null },
 ): CreatedLook {
   const subject = liveSubject(tx, input.subjectId);
   const taken = (tx.sqlite.prepare('SELECT slug FROM look WHERE subject_id = ?').all(input.subjectId) as { slug: string }[]).map((r) => r.slug);
@@ -82,9 +82,10 @@ export function createLook(
   const cardId = ulid(ctx.now);
   const description = input.description ?? '';
   const derived = input.derivedFromLookId ?? null;
+  const variantKind = input.variantKind ?? null;
   tx.sqlite
-    .prepare('INSERT INTO look (id, subject_id, name, slug, description, derived_from_look_id) VALUES (?,?,?,?,?,?)')
-    .run(lookId, input.subjectId, input.name, slug, description, derived);
+    .prepare('INSERT INTO look (id, subject_id, name, slug, description, derived_from_look_id, variant_kind) VALUES (?,?,?,?,?,?,?)')
+    .run(lookId, input.subjectId, input.name, slug, description, derived, variantKind);
   tx.sqlite.prepare("INSERT INTO card (id, node_id, kind, look_id, take_count) VALUES (?, ?, 'sheet', ?, 0)").run(cardId, subject.node_id, lookId);
   ctx.emit([
     {
@@ -100,6 +101,7 @@ export function createLook(
         voice_ref_asset_id: null,
         derived_from_look_id: derived,
         panel_crops: null,
+        variant_kind: variantKind,
       },
     },
     {

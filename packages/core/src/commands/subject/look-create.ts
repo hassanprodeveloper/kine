@@ -11,11 +11,11 @@ export const command = defineCommand({
   payload: LookCreatePayloadSchema,
   result: LookCreateResultSchema,
   stream: 'project',
-  handle(ctx, { subjectId, name, description }) {
+  handle(ctx, { subjectId, name, description, variantKind }) {
     const open = openUnlockedProject(ctx);
     const emitCtx = { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id };
     const created = open.tx((tx) =>
-      createLook(tx, { now: ctx.now, emit: (inputs) => open.events.emit(inputs, emitCtx) }, { subjectId, name, ...(description !== undefined ? { description } : {}) }),
+      createLook(tx, { now: ctx.now, emit: (inputs) => open.events.emit(inputs, emitCtx) }, { subjectId, name, ...(description !== undefined ? { description } : {}), ...(variantKind !== undefined ? { variantKind } : {}) }),
     );
     ensureSheetFolder(open.root, created.sheetFolder);
     return { lookId: created.lookId, cardId: created.cardId };

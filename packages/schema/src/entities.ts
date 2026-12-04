@@ -416,6 +416,11 @@ export const SubjectRowSchema = z.strictObject({
 });
 export type SubjectRow = z.output<typeof SubjectRowSchema>;
 
+/** DL-V4-T09: what a variant of an asset varies. */
+export const VARIANT_KINDS = ["outfit", "age", "condition"] as const;
+export const VariantKindSchema = z.enum(VARIANT_KINDS);
+export type VariantKind = z.output<typeof VariantKindSchema>;
+
 export const LookRowSchema = z.strictObject({
   id,
   subject_id: id,
@@ -429,6 +434,7 @@ export const LookRowSchema = z.strictObject({
   panel_crops_json: jsonColumn(PanelCropsSchema).nullable(),
   /** V14-T18: asset ids of imported images attached as references of this look's generations. */
   references_json: jsonColumn(z.array(z.string())).nullable(),
+  variant_kind: VariantKindSchema.nullable(),
 });
 export type LookRow = z.output<typeof LookRowSchema>;
 

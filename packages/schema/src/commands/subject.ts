@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { ALL_DESIGN_KEYS, type DesignKey } from "../design-card";
-import { IDENTITY_STATUSES, SUBJECT_FIELD_KEYS } from "../entities";
+import { IDENTITY_STATUSES, SUBJECT_FIELD_KEYS, VariantKindSchema } from "../entities";
 import { UlidSchema } from "../ids";
 import { SUBJECT_KINDS } from "../llm/script-extract";
 import { PanelCropsSchema } from "../panel-crops";
@@ -40,6 +40,7 @@ export const LookCreatePayloadSchema = z.strictObject({
   subjectId: UlidSchema,
   name: NameSchema,
   description: z.string().optional(),
+  variantKind: VariantKindSchema.nullable().optional(),
 });
 export const LookCreateResultSchema = z.strictObject({ lookId: UlidSchema, cardId: UlidSchema });
 
@@ -49,6 +50,8 @@ export const LookUpdatePayloadSchema = z.strictObject({
   name: NameSchema.optional(),
   description: z.string().optional(),
   panelCrops: PanelCropsSchema.optional(),
+  /** `null` clears the label. */
+  variantKind: VariantKindSchema.nullable().optional(),
 });
 export const LookUpdateResultSchema = z.strictObject({ lookId: UlidSchema, derived: z.boolean() });
 

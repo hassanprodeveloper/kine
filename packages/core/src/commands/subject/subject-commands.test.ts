@@ -294,6 +294,30 @@ describe('subject and look commands', () => {
     expect(await r.ok('look.update', { lookId: c.lookId, description: 'free edit' })).toEqual({ lookId: c.lookId, derived: false });
   });
 
+  it('variantKind (V4-T03): create stores and emits it, an unknown kind is refused, update sets/clears it even on a locked, used look, snapshot carries it with the shot look', async () => {
+    const r = await boot();
+    const c = await createSubject(r, 'character', 'Ali');
+    expect(rows(r, 'SELECT variant_kind FROM look')[0]!['variant_kind']).toBeNull();
+    const v = await r.ok<{ lookId: string }>('look.create', { subjectId: c.subjectId, name: 'Winter coat', variantKind: 'outfit' });
+    expect(rows(r, 'SELECT variant_kind FROM look WHERE id = ?', v.lookId)[0]!['variant_kind']).toBe('outfit');
+    const ev = rows(r, "SELECT payload_json FROM event WHERE type = 'look.upserted' AND entity_id = ?", v.lookId).map((x) => JSON.parse(x["payload_json"] as string));
+    expect(ev[0]).toMatchObject({ variant_kind: 'outfit' });
+    expect(code(await r.call('look.create', { subjectId: c.subjectId, name: 'Bad', variantKind: 'mood' }))).not.toBe('ok');
+    expect(code(await r.call('look.update', { lookId: v.lookId, variantKind: 'mood' }))).not.toBe('ok');
+    // locked and used: a label is still editable
+    const sql = r.open.db.sqlite;
+    sql.exec("INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at) VALUES ('as','image','sheet','sheets/characters/ali/v/sheet_v01.png','ready','generated',1)");
+    sql.prepare("UPDATE look SET locked_sheet_asset_id = 'as', locked_at = 1 WHERE id = ?").run(v.lookId);
+    useLook(r, { ...c, lookId: v.lookId });
+    await r.ok('look.update', { lookId: v.lookId, variantKind: 'age' });
+    expect(rows(r, 'SELECT variant_kind FROM look WHERE id = ?', v.lookId)[0]!['variant_kind']).toBe('age');
+    const snap = await r.query<{ looks: { id: string; variant_kind: string | null }[]; shotLooks: { look_id: string }[] }>('project.snapshot', {});
+    expect(snap.looks.find((l) => l.id === v.lookId)?.variant_kind).toBe('age');
+    expect(snap.shotLooks.map((x) => x.look_id)).toContain(v.lookId);
+    await r.ok('look.update', { lookId: v.lookId, variantKind: null });
+    expect(rows(r, 'SELECT variant_kind FROM look WHERE id = ?', v.lookId)[0]!['variant_kind']).toBeNull();
+  });
+
   describe('look.delete (DL-80)', () => {
     it('removes an unused extra look, its identity rows, soft-deletes the sheet card, keeps the folder', async () => {
       const r = await boot();

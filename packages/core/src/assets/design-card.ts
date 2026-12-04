@@ -13,8 +13,8 @@ const CHARACTER_EXTRACTION = [
 const sentence = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`);
 const valueOf = (fields: SubjectFields, key: string): string => fields[key]?.value?.trim() ?? '';
 
-/** Description part of a prompt: look description, design fields in `DESIGN_FIELDS` order, then (characters) the extraction keys. '' when all are empty. */
-export function designCardText(kind: SubjectKind, _name: string, fields: SubjectFields, look: { name: string; description: string }): string {
+/** With a `variantKind` and a look name, a first line `Variant: <kind> — <name>` (DL-V4-T09). Description part of a prompt: look description, design fields in `DESIGN_FIELDS` order, then (characters) the extraction keys. '' when all are empty. */
+export function designCardText(kind: SubjectKind, _name: string, fields: SubjectFields, look: { name: string; description: string; variantKind?: string | null }): string {
   const details: string[] = [];
   const description = look.description.trim();
   if (description !== '') details.push(description);
@@ -28,5 +28,7 @@ export function designCardText(kind: SubjectKind, _name: string, fields: Subject
       if (v !== '') details.push(`${label} ${v}`);
     }
   }
-  return details.length === 0 ? '' : sentence(details.join('; '));
+  const text = details.length === 0 ? '' : sentence(details.join('; '));
+  const variant = look.variantKind != null && look.name.trim() !== '' ? `Variant: ${look.variantKind} — ${look.name.trim()}` : '';
+  return variant === '' ? text : text === '' ? variant : `${variant}\n${text}`;
 }

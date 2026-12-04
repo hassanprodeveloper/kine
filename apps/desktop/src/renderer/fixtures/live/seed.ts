@@ -189,7 +189,7 @@ function sheetRows(
       locked_at: null,
       voice_ref_asset_id: null,
       derived_from_look_id: null,
-      panel_crops: null,
+      panel_crops: null, variant_kind: null,
     })),
   );
   return { subjects, looks };
@@ -733,7 +733,7 @@ function danielSeed(): LiveSeed {
   const base = pipelineSeed();
   const subjectId = ulid(90);
   const look = (n: number, name: string, slug: string): ProjectSnapshot['looks'][number] => ({
-    id: ulid(91 + n), subject_id: subjectId, name, slug, description: '', locked_sheet_asset_id: null, locked_at: null, voice_ref_asset_id: null, derived_from_look_id: null, panel_crops: null,
+    id: ulid(91 + n), subject_id: subjectId, name, slug, description: '', locked_sheet_asset_id: null, locked_at: null, voice_ref_asset_id: null, derived_from_look_id: null, panel_crops: null, variant_kind: null,
   });
   const elements = base.snapshot.nodes.find((n) => n.type === 'elements')!;
   const shot = base.snapshot.shots[0]!;
@@ -756,7 +756,7 @@ function sarahSeed(): LiveSeed {
   const base = pipelineSeed();
   const subjectId = ulid(95);
   const look = (n: number): ProjectSnapshot['looks'][number] => ({
-    id: ulid(96 + n), subject_id: subjectId, name: `Variant ${n + 1}`, slug: `variant-${n + 1}`, description: '', locked_sheet_asset_id: null, locked_at: null, voice_ref_asset_id: null, derived_from_look_id: null, panel_crops: null,
+    id: ulid(96 + n), subject_id: subjectId, name: `Variant ${n + 1}`, slug: `variant-${n + 1}`, description: '', locked_sheet_asset_id: null, locked_at: null, voice_ref_asset_id: null, derived_from_look_id: null, panel_crops: null, variant_kind: null,
   });
   const elements = base.snapshot.nodes.find((n) => n.type === 'elements')!;
   const [cardId, takeId, attemptId, assetId] = [ulid(980), ulid(981), ulid(982), ulid(983)];
@@ -807,7 +807,7 @@ function tessSeed(): LiveSeed {
     snapshot: {
       ...base.snapshot,
       subjects: [...base.snapshot.subjects, { id: subjectId, kind: 'character', name: 'Tess', slug: 'tess', fields: {}, node_id: elements.id }],
-      looks: [...base.snapshot.looks, { id: lookId, subject_id: subjectId, name: 'Variant 1', slug: 'variant-1', description: '', locked_sheet_asset_id: asset1, locked_at: T, voice_ref_asset_id: null, derived_from_look_id: null, panel_crops: null }],
+      looks: [...base.snapshot.looks, { id: lookId, subject_id: subjectId, name: 'Variant 1', slug: 'variant-1', description: '', locked_sheet_asset_id: asset1, locked_at: T, voice_ref_asset_id: null, derived_from_look_id: null, panel_crops: null, variant_kind: null }],
       cards: [...base.snapshot.cards, { id: cardId, node_id: elements.id, kind: 'sheet', look_id: lookId, shot_id: null, selected_take_id: take1, current_take_id: take2, take_count: 2 }],
       takes: [...base.snapshot.takes, take(take1, 1, asset1), take(take2, 2, asset2)],
       attempts: [...base.snapshot.attempts, attempt(att1, take1), attempt(att2, take2)],

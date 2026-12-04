@@ -11,7 +11,7 @@ describe("slice-2 snapshot sections (Q-2-41, Q-2-42)", () => {
     expect(s["subjects"]!.safeParse([{ id: "s", kind: "prop", name: "Lamp", slug: "lamp", fields: { role: field }, node_id: "n" }]).success).toBe(true);
     expect(s["looks"]!.safeParse([{
       id: "l", subject_id: "s", name: "default", slug: "default", description: "", locked_sheet_asset_id: null, locked_at: null,
-      voice_ref_asset_id: null, derived_from_look_id: null, panel_crops: null,
+      voice_ref_asset_id: null, derived_from_look_id: null, panel_crops: null, variant_kind: null,
     }]).success).toBe(true);
     expect(s["identities"]!.safeParse([{
       id: "i", look_id: "l", provider: "byteplus", kind: "byteplus_asset", external_id: null, external_group_id: null, status: "pending",

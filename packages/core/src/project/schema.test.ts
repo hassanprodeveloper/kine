@@ -46,7 +46,7 @@ const expected: Record<string, string[]> = {
   stage_record: ['id', 'project_id', 'subject_type', 'subject_id', 'stage', 'status', 'reason', 'updated_at', 'reopened_at', 'reopen_count'],
   // Migration 0001 (slice 2, R-P1, R-P1a), 02 §3.
   subject: ['id', 'kind', 'name', 'slug', 'fields_json', 'node_id', 'deleted_at'],
-  look: ['id', 'subject_id', 'name', 'slug', 'description', 'locked_sheet_asset_id', 'locked_at', 'voice_ref_asset_id', 'derived_from_look_id', 'panel_crops_json', 'references_json'],
+  look: ['id', 'subject_id', 'name', 'slug', 'description', 'locked_sheet_asset_id', 'locked_at', 'voice_ref_asset_id', 'derived_from_look_id', 'panel_crops_json', 'references_json', 'variant_kind'],
   identity: ['id', 'look_id', 'provider', 'kind', 'external_id', 'external_group_id', 'status', 'source_asset_id', 'error_json', 'created_at', 'updated_at'],
   scene_subject: ['scene_id', 'subject_id', 'look_id'],
   shot_look: ['shot_id', 'subject_id', 'look_id'],

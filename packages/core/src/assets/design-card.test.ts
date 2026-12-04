@@ -18,4 +18,9 @@ describe('designCardText (V4-T01)', () => {
   it('ignores keys of another kind and extraction keys for non-characters', () => {
     expect(designCardText('prop', 'Key', { hair: f('x'), role: f('y'), era: f('z') }, look)).toBe('');
   });
+  it('adds a first line `Variant: <kind> — <name>` when the kind is set (V4-T03)', () => {
+    const fields = { shape: f('round') };
+    expect(designCardText('prop', 'Key', fields, { name: 'Rusty', description: '', variantKind: 'condition' })).toBe('Variant: condition — Rusty\nshape round.');
+    expect(designCardText('prop', 'Key', fields, { name: 'Rusty', description: '', variantKind: null })).toBe('shape round.');
+  });
 });

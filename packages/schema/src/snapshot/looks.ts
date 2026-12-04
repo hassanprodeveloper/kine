@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { VariantKindSchema } from "../entities";
 import { PanelCropsSchema } from "../panel-crops";
 import { defineSnapshotSections } from "./map";
 
@@ -14,6 +15,7 @@ export const LookSnapshotSchema = z.strictObject({
   voice_ref_asset_id: z.string().nullable(),
   derived_from_look_id: z.string().nullable(),
   panel_crops: PanelCropsSchema.nullable(),
+  variant_kind: VariantKindSchema.nullable(),
 });
 export type LookSnapshot = z.output<typeof LookSnapshotSchema>;
 
