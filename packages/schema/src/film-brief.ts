@@ -13,6 +13,12 @@ export const ToneSchema = z.enum(TONES);
 export const AspectRatioSchema = z.enum(ASPECT_RATIOS);
 export const FilmLengthSchema = z.enum(FILM_LENGTHS);
 
+/** The brief's coarse length from the exact length in seconds: up to 10 minutes short, up to 1 hour medium, longer long; no length means short. */
+export function filmLengthFor(lengthSec: number | null | undefined): (typeof FILM_LENGTHS)[number] {
+  if (lengthSec === null || lengthSec === undefined || lengthSec <= 600) return "short";
+  return lengthSec <= 3600 ? "medium" : "long";
+}
+
 export const FilmBriefSchema = z
   .strictObject({
     description: z.string().max(500).optional(),

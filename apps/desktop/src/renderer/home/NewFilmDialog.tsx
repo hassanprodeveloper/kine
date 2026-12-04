@@ -1,10 +1,10 @@
 // New film dialog (DL-97 (3), A-99): `Dialog` + k-field / k-input / k-sel / k-chip tiles. Labels are a renderer copy of the
 // ids in `packages/core/src/film/presets.ts` (core is not imported into the renderer).
 import { useState } from 'react';
-import type { FilmBrief, VideoType } from '@kine/schema';
+import { filmLengthFor, type FilmBrief, type VideoType } from '@kine/schema';
 import { Button, Input, TextArea } from '../ui';
 import { Dialog } from '../sheets/Dialog';
-import { customFields, fieldsFor, PreferenceFields, touchedFields, type CustomRow } from './PreferenceFields';
+import { customFields, fieldsFor, fieldValue, PreferenceFields, touchedFields, type CustomRow } from './PreferenceFields';
 import styles from './NewFilmDialog.module.css';
 
 type FilmType = FilmBrief['type'];
@@ -41,11 +41,6 @@ export const STYLE_OPTIONS: ReadonlyArray<{ id: VisualStyle; label: string }> = 
 
 const TONE_OPTIONS: readonly Tone[] = ['warm', 'tense', 'playful', 'dark', 'hopeful', 'epic', 'calm', 'quirky'];
 const RATIOS: readonly FilmBrief['aspectRatio'][] = ['16:9', '9:16', '1:1', '2.39:1'];
-const LENGTHS: ReadonlyArray<{ id: FilmBrief['length']; label: string }> = [
-  { id: 'short', label: 'Short' },
-  { id: 'medium', label: 'Medium' },
-  { id: 'long', label: 'Long' },
-];
 
 /** One `director.profiles` entry: what the dialog needs of a video-type profile (V3-T07). */
 export interface DialogProfile {
@@ -127,6 +122,9 @@ export function NewFilmDialog({ videoModels, profiles = [], onCreate, onClose, e
   const shownRatio = editRatio ?? ratio;
   const setRatio = (r: FilmBrief['aspectRatio']): void => (edit !== undefined ? setEditRatio(r) : setRatioTouched(r));
   const inputs = profile === undefined ? [] : fieldsFor(profile);
+  const lengthInput = inputs.find((i) => i.key === 'lengthSec');
+  const lengthValue = lengthInput === undefined ? null : fieldValue(lengthInput, touched);
+  const lengthSec = typeof lengthValue === 'number' ? lengthValue : null;
   const touch = (key: string, value: unknown): void =>
     setTouched((t) => {
       const next = { ...t };
@@ -135,7 +133,6 @@ export function NewFilmDialog({ videoModels, profiles = [], onCreate, onClose, e
       return next;
     });
   const [tone, setTone] = useState<Tone[] | null>(init === null ? null : [...init.tone]);
-  const [length, setLength] = useState<FilmBrief['length']>(init?.length ?? 'short');
   const [model, setModel] = useState('');
 
   const tones: readonly Tone[] = tone ?? TYPE_OPTIONS.find((t) => t.id === type)?.tones ?? [];
@@ -162,7 +159,8 @@ export function NewFilmDialog({ videoModels, profiles = [], onCreate, onClose, e
       ...(style === 'custom' ? { styleCustom: styleCustom.trim() } : {}),
       aspectRatio: shownRatio,
       tone: [...tones],
-      length,
+      // The coarse length follows the exact one; an edit keeps the stored value (the exact length is not edited here).
+      length: edit !== undefined && init !== null ? init.length : filmLengthFor(lengthSec),
     };
     if (edit !== undefined) {
       onSave?.(brief);
@@ -278,16 +276,6 @@ export function NewFilmDialog({ videoModels, profiles = [], onCreate, onClose, e
                 {TONE_OPTIONS.map((t) => (
                   <button key={t} type="button" className={tones.includes(t) ? 'k-chip k-chip--selected' : 'k-chip'} aria-pressed={tones.includes(t)} onClick={() => toggleTone(t)}>
                     {cap(t)}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="k-field" role="group" aria-label="Target length">
-              <span className="k-field__label">Target length</span>
-              <div className={styles['row']}>
-                {LENGTHS.map((l) => (
-                  <button key={l.id} type="button" className={length === l.id ? 'k-chip k-chip--selected' : 'k-chip'} aria-pressed={length === l.id} onClick={() => setLength(l.id)}>
-                    {l.label}
                   </button>
                 ))}
               </div>

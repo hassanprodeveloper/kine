@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ASPECT_RATIOS, FILM_LENGTHS, FILM_TYPES, FilmBriefSchema, TONES, VISUAL_STYLES } from "./film-brief";
+import { ASPECT_RATIOS, FILM_LENGTHS, FILM_TYPES, FilmBriefSchema, filmLengthFor, TONES, VISUAL_STYLES } from "./film-brief";
 import { ProjectCreatePayloadSchema } from "./commands/project";
 import { FilmUpdateBriefPayloadSchema } from "./commands/film";
 
@@ -33,5 +33,16 @@ describe("film brief (DL-97)", () => {
     expect(ProjectCreatePayloadSchema.safeParse({ name: "A", brief: base, defaultVideoModel: "m" }).success).toBe(true);
     expect(FilmUpdateBriefPayloadSchema.safeParse({ brief: base, applyStyle: true }).success).toBe(true);
     expect(FilmUpdateBriefPayloadSchema.safeParse({ brief: base }).success).toBe(false);
+  });
+});
+
+describe('filmLengthFor', () => {
+  it('maps the exact length to the coarse one', () => {
+    expect(filmLengthFor(null)).toBe('short');
+    expect(filmLengthFor(300)).toBe('short');
+    expect(filmLengthFor(600)).toBe('short');
+    expect(filmLengthFor(601)).toBe('medium');
+    expect(filmLengthFor(3600)).toBe('medium');
+    expect(filmLengthFor(5400)).toBe('long');
   });
 });
