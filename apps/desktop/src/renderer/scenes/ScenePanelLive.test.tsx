@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SceneDetailResult } from '@kine/schema';
 import { kineStore } from '../store';
+import { ScenePanel } from './design/ScenePanel';
 import { refusalMessage, approveFlow, changeChips, clock, editFlow, toExchanges, generateVideosFlow, filmLookText, ScenePanelBody, sceneDetailKey, sceneFacts, sceneHeading } from './ScenePanelLive';
 
 const detail = (over: Partial<SceneDetailResult> = {}): SceneDetailResult => ({
@@ -287,5 +288,19 @@ describe('refusal and tab switch (V17-T17, C-08, A-O7, A-O30)', () => {
     expect(send).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledWith('s5');
     expect(kineStore.getState().ui.sceneEditDraft?.text).toBe('Make it rain.');
+  });
+});
+
+describe('generate refusal line renders (V17-T17, C-08)', () => {
+  const noop = () => undefined;
+  const panel = (generateError?: string) =>
+    renderToStaticMarkup(
+      <ScenePanel heading="S05" approved slugline="" facts={[]} summary="" sceneText={[]} characters={[]} locationAndProps={[]} filmLook="" exchanges={[]} draft="" onDraftChange={noop} onSend={noop} onUndo={noop} onApprove={noop} onGenerateVideos={noop} onClose={noop} {...(generateError === undefined ? {} : { generateError })} />,
+    );
+  it('the message shows on the alert line under Generate videos, and not otherwise', () => {
+    const out = panel('plan_not_confirmed: confirm the plan first');
+    expect(out).toContain('role="alert"');
+    expect(out).toContain('plan_not_confirmed: confirm the plan first');
+    expect(panel()).not.toContain('role="alert"');
   });
 });

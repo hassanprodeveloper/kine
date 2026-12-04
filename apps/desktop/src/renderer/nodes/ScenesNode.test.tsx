@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { ReactFlowProvider } from '@xyflow/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { SceneDetailResult } from '@kine/schema';
-import { canDeleteScene, countApproved, openScene, reorderAfter, RowMenu, rowMeta, rowStatus, ScenesNodeView, sortedScenes, type SceneRowData, type ScenesNodeViewProps } from './ScenesNode';
+import { canDeleteScene, countApproved, openScene, reorderAfter, rowHandlers, RowMenu, rowMeta, rowStatus, ScenesNodeView, sortedScenes, type SceneRowData, type ScenesNodeViewProps } from './ScenesNode';
 import { SceneRow } from '../canvas/design/ScenesNodeView';
 import { nodeTypeForFile } from '../canvas/nodeTypes';
 import { kineStore } from '../store';
@@ -264,5 +264,30 @@ describe('row menu (V17-T17, A-V17-T17-2)', () => {
     expect(out).toContain('alertdialog');
     expect(out).toContain('Delete this scene?');
     expect(out).not.toContain('Move up');
+  });
+});
+
+describe('row handlers reach the command sender (V17-T17)', () => {
+  const rows = [scene(1), scene(2), scene(3)];
+  it('Move sends scene.reorder {id, after}; Delete sends scene.delete {id}; an end move sends nothing', () => {
+    const send = vi.fn();
+    const h = rowHandlers(rows, send);
+    h.onMove('s0003', 'up');
+    expect(send).toHaveBeenLastCalledWith('scene.reorder', { id: 's0003', after: 's0001' });
+    h.onMove('s0001', 'down');
+    expect(send).toHaveBeenLastCalledWith('scene.reorder', { id: 's0001', after: 's0002' });
+    h.onMove('s0001', 'up');
+    expect(send).toHaveBeenCalledTimes(2);
+    h.onDelete('s0002');
+    expect(send).toHaveBeenLastCalledWith('scene.delete', { id: 's0002' });
+  });
+
+  it('the menu shows no Delete button until Delete scene is pressed: the open menu has one "Delete scene" item, the confirm has the only button that deletes', () => {
+    const noop = () => undefined;
+    const open = renderToStaticMarkup(<RowMenu scene={rows[1]!} first={false} last={false} onMove={noop} onDelete={noop} initialOpen />);
+    expect(open.match(/Delete scene/g)).toHaveLength(1);
+    expect(open).not.toContain('alertdialog');
+    const confirm = renderToStaticMarkup(<RowMenu scene={rows[1]!} first={false} last={false} onMove={noop} onDelete={noop} initialOpen initialConfirm />);
+    expect(confirm).toContain('alertdialog');
   });
 });

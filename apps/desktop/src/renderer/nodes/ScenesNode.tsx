@@ -99,6 +99,17 @@ export function reorderAfter(scenes: readonly Pick<SceneRowData, 'id'>[], id: st
 /** The engine refuses `scene.delete` for an approved scene or one with a Shots node (`C/commands/scene/delete.ts`). */
 export const canDeleteScene = (s: Pick<SceneRowData, 'approved_at' | 'shots_node_id'>): boolean => s.approved_at === null && s.shots_node_id === null;
 
+/** The row menu's handlers over a command sender: Move sends `scene.reorder {id, after}` (nothing at the ends); Delete sends `scene.delete {id}` (the menu calls it only from its confirm button). */
+export function rowHandlers(scenes: readonly Pick<SceneRowData, 'id'>[], send: (type: 'scene.reorder' | 'scene.delete', payload: { id: string; after?: string | null }) => void): { onMove(id: string, dir: RowMove): void; onDelete(id: string): void } {
+  return {
+    onMove(id, dir) {
+      const after = reorderAfter(scenes, id, dir);
+      if (after !== undefined) send('scene.reorder', { id, after });
+    },
+    onDelete: (id) => send('scene.delete', { id }),
+  };
+}
+
 export interface RowMenuProps {
   scene: SceneRowData;
   first: boolean;
@@ -439,6 +450,7 @@ export default function ScenesNode({ data, selected }: NodeProps<ScenesFlowNode>
   };
   const command = getKine().command.bind(getKine());
 
+  const rows = rowHandlers(scenes, (type, payload) => void run(async () => void (await (command as (t: string, p: unknown, s?: string) => Promise<unknown>)(type, payload, stream))));
   return (
     <ScenesNodeView
       nodeId={id}
@@ -460,11 +472,8 @@ export default function ScenesNode({ data, selected }: NodeProps<ScenesFlowNode>
       }
       onAdd={() => void run(async () => void (await command('scene.create', {}, stream)))}
       onRetry={() => void run(async () => void (await command('node.retry', { id }, stream)))}
-      onMove={(sceneId, dir) => {
-        const after = reorderAfter(scenes, sceneId, dir);
-        if (after !== undefined) void run(async () => void (await command('scene.reorder', { id: sceneId, after }, stream)));
-      }}
-      onDelete={(sceneId) => void run(async () => void (await command('scene.delete', { id: sceneId }, stream)))}
+      onMove={rows.onMove}
+      onDelete={rows.onDelete}
       sequences={sequences}
       sceneSequence={sceneSequence}
       onSequenceAction={(a) => {
