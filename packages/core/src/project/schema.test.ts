@@ -40,6 +40,7 @@ const expected: Record<string, string[]> = {
   film_context_rev: ['id', 'rel_path', 'source', 'created_at'],
   lesson: ['id', 'take_id', 'text', 'status', 'category', 'scope_kind', 'scope_id', 'model_id', 'card_kind', 'evidence_count', 'applied_count', 'regress_count', 'created_at', 'updated_at', 'last_applied_at'],
   idea: ['id', 'node_id', 'premise', 'genre', 'tone', 'target_length_min', 'audience', 'logline', 'synopsis', 'acts_json', 'updated_at'],
+  credit_entry: ['id', 'kind', 'name', 'source', 'licence', 'ownership', 'asset_id', 'model_id', 'cleared', 'note', 'created_at', 'updated_at'],
   export_job: ['id', 'kind', 'params_json', 'state', 'progress', 'out_dir', 'tmp_rel_path', 'out_rel_path', 'error_json', 'created_at', 'updated_at', 'finished_at'],
   issue: ['id', 'take_id', 'card_kind', 'model_id', 'subject_ids_json', 'category', 'severity', 'description', 'fix_instruction', 'likely_cause', 'source', 'note', 'pin_json', 'resolved_by_take_id', 'lesson_id', 'created_at'],
   kv: ['key', 'value_json'],

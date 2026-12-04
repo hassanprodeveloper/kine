@@ -148,6 +148,13 @@
       "when": 1796348683463,
       "tag": "0020_scene_sound_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1796351906472,
+      "tag": "0021_credit_entry",
+      "breakpoints": true
     }
   ]
 }

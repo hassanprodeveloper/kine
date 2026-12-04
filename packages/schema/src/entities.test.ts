@@ -49,7 +49,7 @@ describe("row schemas", () => {
     expect(Object.keys(PROJECT_ROW_SCHEMAS)).toEqual([
       "project", "node", "script_version", "scene", "shot", "card", "take", "studio_submission", "attempt", "job", "asset",
       "llm_run", "event", "command_log", "film_context_rev", "lesson", "kv",
-      "subject", "look", "identity", "scene_subject", "shot_look", "dialogue_line", "guide_rev", "issue", "stage_record", "export_job", "idea",
+      "subject", "look", "identity", "scene_subject", "shot_look", "dialogue_line", "guide_rev", "issue", "stage_record", "export_job", "idea", "credit_entry",
     ]);
   });
 

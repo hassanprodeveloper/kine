@@ -2,6 +2,7 @@
 // A row schema describes one database row as better-sqlite3 returns it (column names as in 02);
 // every `*_json` column is validated on read: the output holds the parsed value.
 import * as z from "zod";
+import { CREDIT_KINDS, CREDIT_OWNERSHIP } from "./credits";
 import { KineErrorSchema } from "./errors";
 import { FilmBriefSchema } from "./film-brief";
 import { VideoTypeSchema } from "./preferences";
@@ -552,6 +553,23 @@ export const IdeaRowSchema = z.strictObject({
 });
 export type IdeaRow = z.output<typeof IdeaRowSchema>;
 
+/** V12-T06 (02 `credit_entry`): one row per stored ledger entry. */
+export const CreditEntryRowSchema = z.strictObject({
+  id,
+  kind: z.enum(CREDIT_KINDS),
+  name: z.string(),
+  source: z.string().nullable(),
+  licence: z.string().nullable(),
+  ownership: z.enum(CREDIT_OWNERSHIP),
+  asset_id: z.string().nullable(),
+  model_id: z.string().nullable(),
+  cleared: z.number().int().min(0).max(1),
+  note: z.string().nullable(),
+  created_at: ms,
+  updated_at: ms,
+});
+export type CreditEntryRow = z.output<typeof CreditEntryRowSchema>;
+
 export const PROJECT_ROW_SCHEMAS = {
   project: ProjectRowSchema,
   node: NodeRowSchema,
@@ -586,4 +604,6 @@ export const PROJECT_ROW_SCHEMAS = {
   export_job: ExportJobRowSchema,
   // V14-T05 (migration 0017)
   idea: IdeaRowSchema,
+  // V12-T06 (migration 0021)
+  credit_entry: CreditEntryRowSchema,
 } as const;

@@ -29,3 +29,4 @@ export * from "./director-sound";
 export * from "./shot";
 export * from "./export";
 export * from "./review";
+export * from "./credits";

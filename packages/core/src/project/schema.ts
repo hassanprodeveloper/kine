@@ -52,6 +52,8 @@ import {
   TAKE_KINDS,
   VARIANT_KINDS,
   VIDEO_TYPES,
+  CREDIT_KINDS,
+  CREDIT_OWNERSHIP,
 } from '@kine/schema';
 
 /** `CHECK (<col> IN (...))` for an enum column; NULL passes (nullable columns). */
@@ -700,4 +702,28 @@ export const idea = sqliteTable(
     actsJson: text('acts_json'),
     updatedAt: integer('updated_at').notNull(),
   },
+);
+
+/** V12-T06 (02 `credit_entry`): the rights and credits ledger, one row per stored entry. */
+export const creditEntry = sqliteTable(
+  'credit_entry',
+  {
+    id: text('id').primaryKey(),
+    kind: text('kind').notNull(),
+    name: text('name').notNull(),
+    source: text('source'),
+    licence: text('licence'),
+    ownership: text('ownership').notNull(),
+    assetId: text('asset_id').references(() => asset.id, { onDelete: 'set null' }),
+    modelId: text('model_id'),
+    cleared: integer('cleared').notNull().default(0),
+    note: text('note'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    oneOf('credit_entry_kind_check', t.kind, CREDIT_KINDS),
+    oneOf('credit_entry_ownership_check', t.ownership, CREDIT_OWNERSHIP),
+    check('credit_entry_cleared_check', sql`${t.cleared} IN (0, 1)`),
+  ],
 );
