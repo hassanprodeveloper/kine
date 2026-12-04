@@ -10,6 +10,7 @@ import { useKine } from '../store';
 import { Badge, Button, EmptyState, IconButton, Input, SectionHeader, type BadgeTone } from '../ui';
 import { REPORT_ON_OPEN_KEY } from './report-key';
 import TakeReview from './TakeReview';
+import TakeEndState from './TakeEndState';
 import ReportIssue, { pinFromClick, pinFromTime } from './ReportIssue';
 import TakeCompare from './TakeCompare';
 import TakeStrip, { type StripTake } from './TakeStrip';
@@ -515,7 +516,14 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
           videoRef={video}
           onReport={() => setReporting(true)}
           onRewrite={shotId === '' ? undefined : () => setRewriting(true)}
-          reviewPanel={hasReviewSection(detail) ? <TakeReview key={takeId} projectId={projectId} takeId={takeId} onClose={onClose} /> : null}
+          reviewPanel={
+            hasReviewSection(detail) ? (
+              <>
+                <TakeReview key={takeId} projectId={projectId} takeId={takeId} onClose={onClose} />
+                <TakeEndState key={`end-${takeId}`} projectId={projectId} takeId={takeId} />
+              </>
+            ) : null
+          }
           rewritePanel={rewriting && shotId !== '' ? <RewritePanel key={takeId} projectId={projectId} takeId={takeId} shotId={shotId} onClose={() => setRewriting(false)} /> : null}
           onImageClick={(e) => {
             if (reporting) setPin(pinFromClick(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY));
