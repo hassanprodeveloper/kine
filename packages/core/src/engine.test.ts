@@ -247,7 +247,8 @@ describe('createEngine', () => {
         throw new TypeError('db password=hunter2');
       },
     });
-    const e = await boot({ commands: [locked], queries: [leak] });
+    const seen: [string, unknown][] = [];
+    const e = await boot({ commands: [locked], queries: [leak], onDiagnostic: (w, err) => seen.push([w, err]) });
     const a = { ...queryEnv('test.locked', {}), kind: 'command', sentAt: 1 };
     const b = queryEnv('test.leak', {});
     e.send(a);
@@ -258,6 +259,10 @@ describe('createEngine', () => {
     const leaked = byId(b.id);
     expect(leaked).toMatchObject({ ok: false, error: { code: 'internal', message: 'internal error' } });
     expect(JSON.stringify(leaked)).not.toMatch(/hunter2|TypeError|at .*\.ts/);
+    // The hidden cause is logged to diagnostics (not the client); a KineError is not, and neither counts as a journal error.
+    expect(seen.map(([w]) => w)).toEqual(['handler:test.leak']);
+    expect(seen[0]![1]).toBeInstanceOf(TypeError);
+    expect(e.engine.diagnostics.journalErrors).toBe(0);
   });
 
   it('gives handlers client, commandId, now and the project id', async () => {

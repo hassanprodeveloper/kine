@@ -225,11 +225,12 @@ export async function createEngine(opts: EngineOptions): Promise<Engine> {
   });
   const inflight = new Map<string, Promise<Outcome>>();
   const diagnostics: EngineDiagnostics = { journalErrors: 0 };
-  const diagnose = (where: string, err: unknown): void => {
-    diagnostics.journalErrors++;
+  const diagnose = (where: string, err: unknown, countAsJournal = true): void => {
+    if (countAsJournal) diagnostics.journalErrors++;
     try {
       if (ctx.has('diagnostics')) {
-        ctx.get('diagnostics').log('error', { where, err: err instanceof Error ? err.message : String(err) });
+        const stack = !countAsJournal && err instanceof Error && err.stack !== undefined ? { stack: err.stack } : {};
+        ctx.get('diagnostics').log('error', { where, err: err instanceof Error ? err.message : String(err), ...stack });
       }
     } catch {
       // logging never breaks command handling
@@ -304,7 +305,10 @@ export async function createEngine(opts: EngineOptions): Promise<Engine> {
         if (!result.success) return failure('internal', `invalid result from ${env.type}`);
         return { ok: true, data: result.data };
       } catch (e) {
-        return { ok: false, error: toKineError(e, ctx.now()) };
+        const error = toKineError(e, ctx.now());
+        // The client only sees "internal error"; the real cause goes to the (redacted) diagnostics log.
+        if (error.code === 'internal' && !(e instanceof KineErrorException)) diagnose(`handler:${env.type}`, e, false);
+        return { ok: false, error };
       }
     })();
     if (journal === undefined) {
