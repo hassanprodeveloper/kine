@@ -6,6 +6,7 @@ import { lockedUseMessage } from '../../domain/lock';
 import { lookUse } from '../../domain/subjects';
 import { kineError } from '../../errors';
 import { defineCommand } from '../define';
+import { invalidateForLook } from '../../stages/invalidate';
 import { openUnlockedProject } from '../script/paste';
 
 export const command = defineCommand({
@@ -37,10 +38,11 @@ export const command = defineCommand({
       tx.sqlite
         .prepare('UPDATE look SET name = ?, description = ?, panel_crops_json = ?, variant_kind = ? WHERE id = ?')
         .run(patch.name ?? row.name, patch.description ?? row.description, patch.panel_crops !== undefined ? JSON.stringify(patch.panel_crops) : row.crops, patch.variant_kind !== undefined ? patch.variant_kind : row.kind, lookId);
-      open.events.emit([{ type: 'look.upserted', entityId: lookId, data: patch }], {
-        ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
-        clientId: ctx.client.id,
-      });
+      const emitCtx = { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id };
+      open.events.emit([{ type: 'look.upserted', entityId: lookId, data: patch }], emitCtx);
+      // A description or variant-kind change outdates the shots using the look (DL-109); name and crops do not.
+      if ((patch.description !== undefined || patch.variant_kind !== undefined) && ctx.projectId !== undefined)
+        invalidateForLook(tx.orm, { projectId: ctx.projectId, now: ctx.now, emit: (i) => open.events.emit(i, emitCtx) }, lookId);
       return { lookId, derived: false };
     });
   },

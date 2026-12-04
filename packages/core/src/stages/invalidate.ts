@@ -80,6 +80,12 @@ export function invalidateForBible(db: ProjectOrm, env: InvalidateEnv, sceneId: 
 export const invalidateForLook = (db: ProjectOrm, env: InvalidateEnv, lookId: string): number =>
   mark(db, env, [{ subjectType: 'shot', subjectIds: shotIdsOfLooks(db, [lookId]), stage: 'shot' }]);
 
+/** A subject's design card changed: the shots that use any of its looks. */
+export function invalidateForSubject(db: ProjectOrm, env: InvalidateEnv, subjectId: string): number {
+  const looks = db.select({ id: look.id }).from(look).where(eq(look.subjectId, subjectId)).all().map((r) => r.id);
+  return mark(db, env, [{ subjectType: 'shot', subjectIds: shotIdsOfLooks(db, looks), stage: 'shot' }]);
+}
+
 /** An asset changed: the shots whose looks reference it. */
 export function invalidateForAsset(db: ProjectOrm, env: InvalidateEnv, assetId: string): number {
   const looks = db.select({ id: look.id }).from(look).where(or(eq(look.lockedSheetAssetId, assetId), eq(look.voiceRefAssetId, assetId))).all().map((r) => r.id);

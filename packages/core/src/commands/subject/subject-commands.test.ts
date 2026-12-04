@@ -318,6 +318,48 @@ describe('subject and look commands', () => {
     expect(rows(r, 'SELECT variant_kind FROM look WHERE id = ?', v.lookId)[0]!['variant_kind']).toBeNull();
   });
 
+  it('asset edits mark dependent shots needs_review (V4-T06, DL-109)', async () => {
+    const r = await boot();
+    const c = await createSubject(r, 'character', 'Ali');
+    const other = await createSubject(r, 'prop', 'Lamp');
+    useLook(r, c);
+    const sql = r.open.db.sqlite;
+    const otherShot = ulid();
+    sql.prepare("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES (?, 'sc', 'a2', 'SH03', 5, '{}')").run(otherShot);
+    sql.prepare('INSERT INTO shot_look (shot_id,subject_id,look_id) VALUES (?,?,?)').run(otherShot, other.subjectId, other.lookId);
+    const shots = rows(r, 'SELECT shot_id, subject_id FROM shot_look');
+    const mine = shots.find((x) => x['subject_id'] === c.subjectId)!['shot_id'] as string;
+    const theirs = shots.find((x) => x['subject_id'] === other.subjectId)!['shot_id'] as string;
+    const draftShot = ulid();
+    sql.prepare("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES (?, 'sc', 'a1', 'SH02', 5, '{}')").run(draftShot);
+    sql.prepare('INSERT INTO shot_look (shot_id,subject_id,look_id) VALUES (?,?,?)').run(draftShot, c.subjectId, c.lookId);
+    const stage = (id: string, status: string) =>
+      sql.prepare("INSERT INTO stage_record (id,project_id,subject_type,subject_id,stage,status,updated_at) VALUES (?,?,'shot',?,'shot',?,1)").run(ulid(), r.projectId, id, status);
+    stage(mine, 'confirmed');
+    stage(theirs, 'confirmed');
+    const st = (id: string) => rows(r, "SELECT status, reason FROM stage_record WHERE subject_id = ? AND stage = 'shot'", id)[0];
+    const count = () => rows(r, "SELECT 1 FROM event WHERE type = 'stage.updated'").length;
+    const reset = () => sql.prepare("UPDATE stage_record SET status = 'confirmed', reason = NULL WHERE subject_id = ?").run(mine);
+
+    await r.ok('subject.update', { subjectId: c.subjectId, fields: { hair: 'short' } });
+    expect(st(mine)).toEqual({ status: 'needs_review', reason: 'invalidated' });
+    expect(st(theirs)).toMatchObject({ status: 'confirmed' });
+    expect(count()).toBe(1);
+    expect(rows(r, 'SELECT 1 FROM stage_record WHERE subject_id = ?', draftShot)).toHaveLength(0);
+
+    reset();
+    await r.ok('subject.update', { subjectId: c.subjectId, fields: { hair: 'short' } }); // identical value
+    await r.ok('subject.update', { subjectId: c.subjectId, name: 'Ali B' });
+    await r.ok('look.update', { lookId: c.lookId, name: 'Renamed' });
+    expect(st(mine)).toMatchObject({ status: 'confirmed' });
+
+    await r.ok('look.update', { lookId: c.lookId, variantKind: 'outfit' });
+    expect(st(mine)).toEqual({ status: 'needs_review', reason: 'invalidated' });
+    reset();
+    await r.ok('look.update', { lookId: c.lookId, description: 'New coat' });
+    expect(st(mine)).toMatchObject({ status: 'needs_review' });
+  });
+
   describe('look.delete (DL-80)', () => {
     it('removes an unused extra look, its identity rows, soft-deletes the sheet card, keeps the folder', async () => {
       const r = await boot();

@@ -12,6 +12,7 @@ import { FfmpegRunner, ffmpegBinaries } from '../../media/ffmpeg';
 import { VOICE_INPUT_EXTENSIONS, convertVoiceRef } from '../../media/voice-ref';
 import { resolveInside } from '../../storage/paths';
 import { sheetFolderRel } from '../../storage/sheet-path';
+import { invalidateForLook } from '../../stages/invalidate';
 import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
 
@@ -61,6 +62,7 @@ export const command = defineCommand({
       const wav = readFileSync(outTmp);
       const sha256 = createHash('sha256').update(wav).digest('hex');
       const assetId = ulid(ctx.now);
+      const emitCtx = { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id };
       const out = open.tx((tx) => {
         const folder = sheetFolderRel({ kind: look.kind, subjectSlug: look.subject_slug, lookSlug: look.look_slug });
         const prefix = `${folder}/`;
@@ -83,8 +85,9 @@ export const command = defineCommand({
             { type: 'asset.updated', entityId: assetId, data: { kind: 'audio', role: 'voice_ref', rel_path: relPath, state: 'ready', origin: 'imported', mime: 'audio/wav', size_bytes: wav.length, duration_ms: durationMs } },
             { type: 'look.upserted', entityId: payload.lookId, data: { voice_ref_asset_id: assetId } },
           ],
-          { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id },
+          emitCtx,
         );
+        if (ctx.projectId !== undefined) invalidateForLook(tx.orm, { projectId: ctx.projectId, now: ctx.now, emit: (i) => open.events.emit(i, emitCtx) }, payload.lookId);
         return { lookId: payload.lookId, assetId, durationSec };
       });
       return out;

@@ -5,6 +5,7 @@ import { applyFieldEdits, assertDesignKeys } from '../../domain/subjects';
 import { kineError } from '../../errors';
 import { defineCommand } from '../define';
 import { recordInverse } from '../../history/stack';
+import { invalidateForSubject } from '../../stages/invalidate';
 import { openUnlockedProject } from '../script/paste';
 
 export const command = defineCommand({
@@ -46,10 +47,10 @@ export const command = defineCommand({
       tx.sqlite
         .prepare('UPDATE subject SET name = ?, fields_json = ? WHERE id = ?')
         .run(patch.name ?? row.name, patch.fields !== undefined ? JSON.stringify(patch.fields) : row.fields_json, subjectId);
-      open.events.emit([{ type: 'subject.upserted', entityId: subjectId, data: patch }], {
-        ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
-        clientId: ctx.client.id,
-      });
+      const emitCtx = { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id };
+      open.events.emit([{ type: 'subject.upserted', entityId: subjectId, data: patch }], emitCtx);
+      // A design-card change outdates the shots using the subject's looks (DL-109); a name-only edit does not.
+      if (patch.fields !== undefined && ctx.projectId !== undefined) invalidateForSubject(tx.orm, { projectId: ctx.projectId, now: ctx.now, emit: (i) => open.events.emit(i, emitCtx) }, subjectId);
       return { subjectId };
     });
   },

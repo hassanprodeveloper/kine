@@ -130,4 +130,19 @@ describe('look.setVoiceRef', () => {
     expect((await r.call('look.setVoiceRef', { lookId: p.lookId, path: mp3 })).ok).toBe(false);
     expect(rows(r, "SELECT 1 FROM asset WHERE role = 'voice_ref'")).toHaveLength(0);
   });
+
+  it('marks the shots using the look needs_review (V4-T06)', async () => {
+    const r = await boot();
+    writeFileSync(mp3, 'x');
+    fakeSec = 4;
+    const c = await r.ok<{ lookId: string; subjectId: string }>('subject.create', { kind: 'character', name: 'Ana' });
+    const sql = r.open.db.sqlite;
+    sql.exec("INSERT INTO scene (id,order_key,folder_name) VALUES ('sc','a0','S001_x')");
+    sql.exec("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES ('sh','sc','a0','SH01',5,'{}')");
+    sql.prepare('INSERT INTO shot_look (shot_id,subject_id,look_id) VALUES (?,?,?)').run('sh', c.subjectId, c.lookId);
+    sql.prepare("INSERT INTO stage_record (id,project_id,subject_type,subject_id,stage,status,updated_at) VALUES (?,?,'shot','sh','shot','confirmed',1)").run(ulid(), r.projectId);
+    await r.ok('look.setVoiceRef', { lookId: c.lookId, path: mp3 });
+    expect(rows(r, "SELECT status, reason FROM stage_record WHERE subject_id = 'sh'")[0]).toEqual({ status: 'needs_review', reason: 'invalidated' });
+    expect(rows(r, "SELECT 1 FROM event WHERE type = 'stage.updated'")).toHaveLength(1);
+  });
 });

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { openProjectDb } from '../project/db';
 import { REAL_PROJECT_MIGRATIONS } from '../project/__fixtures__/v2-db';
-import { invalidateForAsset, invalidateForBible, invalidateForVideoType, invalidateForLook, invalidateForScene, invalidateForScript, invalidateForStyle } from './invalidate';
+import { invalidateForAsset, invalidateForBible, invalidateForVideoType, invalidateForLook, invalidateForScene, invalidateForScript, invalidateForStyle, invalidateForSubject } from './invalidate';
 import { listStages, upsertStage } from './repo';
 
 let dir: string;
@@ -104,4 +104,11 @@ it('a bible change marks an existing plan with results and, through it, its shot
   expect(status('shot', 'h1', 'shot')).toBe('needs_review');
   expect(status('shot', 'h3', 'shot')).toBe('confirmed');
   expect(invalidateForBible(p.orm, env(), 's1')).toBe(0);
+});
+
+it('editing a subject marks the shots that use any of its looks, nothing else', () => {
+  expect(invalidateForSubject(p.orm, env(), 'c1')).toBe(1);
+  expect(status('shot', 'h1', 'shot')).toBe('needs_review');
+  expect(status('shot', 'h2', 'shot')).toBe('confirmed');
+  expect(invalidateForSubject(p.orm, env(), 'nobody')).toBe(0);
 });
