@@ -10,6 +10,7 @@ import { getKine } from '../kine';
 import { GuideDialog } from './GuideDialog';
 import { PreferencesDialog } from './PreferencesDialog';
 import { StyleDialog, styleLabel } from './StyleDialog';
+import { CreditsDialog } from './CreditsDialog';
 import { LessonsPanel } from '../lessons/LessonsPanel';
 import type { LessonItem } from '../lessons/SuggestedLessons';
 import { NewFilmDialog } from '../home/NewFilmDialog';
@@ -150,6 +151,7 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
   const exportScenes = useMemo(() => (JSON.parse(key) as FilmData).rows.map((r) => ({ id: r.id, no: r.no, title: r.title })), [key]);
   // The style lock version (V3-T12): refetched on mount and after the Style dialog changes it.
   const [styleOpen, setStyleOpen] = useState(false);
+  const [creditsOpen, setCreditsOpen] = useState(false);
   const [lock, setLock] = useState<QueryMap['project.preferences']['result']['styleLock']>(null);
   const refetchLock = (): void => {
     getKine()
@@ -199,10 +201,11 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
   };
   return (
     <div data-testid="film-node" data-node-id={data.id}>
-      <FilmNodeView {...view} onExportClips={() => setExportMode('clips')} onExportTimeline={() => setExportMode('timeline')} selected={selected === true} lod={lod} onEditBrief={() => setEditing(true)} onPreferences={() => setPrefsOpen(true)} style={{ label: styleLabel(lock), onOpen: () => setStyleOpen(true) }} guide={{ label: guideLabel, writing, onOpen: () => setGuideOpen(true) }} lessons={{ proposed: proposedCount, onOpen: () => setLessonsOpen(true) }} />
+      <FilmNodeView {...view} onExportClips={() => setExportMode('clips')} onExportTimeline={() => setExportMode('timeline')} selected={selected === true} lod={lod} onEditBrief={() => setEditing(true)} onPreferences={() => setPrefsOpen(true)} style={{ label: styleLabel(lock), onOpen: () => setStyleOpen(true) }} onCredits={() => setCreditsOpen(true)} guide={{ label: guideLabel, writing, onOpen: () => setGuideOpen(true) }} lessons={{ proposed: proposedCount, onOpen: () => setLessonsOpen(true) }} />
       {lessonsOpen ? <LessonsPanel lessons={lessons} stream={`project:${projectId ?? ''}`} onChanged={refetchLessons} onClose={() => setLessonsOpen(false)} /> : null}
       {guideOpen ? <GuideDialog markdown={guide?.markdown ?? ''} writing={writing} onSave={saveGuide} onClose={() => setGuideOpen(false)} /> : null}
       {styleOpen ? <StyleDialog onChanged={refetchLock} onClose={() => { setStyleOpen(false); refetchLock(); }} /> : null}
+      {creditsOpen ? <CreditsDialog onClose={() => setCreditsOpen(false)} /> : null}
       {prefsOpen ? <PreferencesDialog onClose={() => setPrefsOpen(false)} /> : null}
       {editing ? <NewFilmDialog videoModels={[]} edit={{ brief }} onSave={save} onClose={() => setEditing(false)} /> : null}
       {exportMode !== null && projectId !== null ? <ExportDialog mode={exportMode} projectId={projectId} scenes={exportScenes} selectedCardId={selectedCardId} destination={lastExportDir} onClose={() => setExportMode(null)} /> : null}
