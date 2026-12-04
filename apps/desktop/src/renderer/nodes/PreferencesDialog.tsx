@@ -2,7 +2,7 @@
 // source, and the benchmark note. Save sends only touched fields. The load/save steps are plain functions over the bridge client.
 import { useEffect, useReducer, useState } from 'react';
 import { useDraftDefault } from '../canvas/GenerationForm';
-import { VIDEO_TYPES, type QueryMap, type VideoType } from '@kine/schema';
+import { parsePromptSwitches, VIDEO_TYPES, type PromptSwitches, type QueryMap, type VideoType } from '@kine/schema';
 import { Button, TextArea } from '../ui';
 import { Dialog } from '../sheets/Dialog';
 import { getKine } from '../kine';
@@ -17,6 +17,8 @@ export interface PrefsClient {
   command(name: 'project.setPreferences', payload: { fields?: Record<string, unknown>; custom?: Array<{ key: string; label: string; value: unknown }> }): Promise<unknown>;
   command(name: 'project.setVideoType', payload: { videoType: VideoType }): Promise<unknown>;
   command(name: 'project.setDraftDefault', payload: { draftFirst: boolean }): Promise<unknown>;
+  command(name: 'project.setCarryContinuity', payload: { on: boolean }): Promise<unknown>;
+  command(name: 'project.setPromptSwitches', payload: { ownershipSentences?: boolean; constantsBlock?: boolean }): Promise<unknown>;
   command(name: 'project.setBenchmark', payload: { learn: string; avoid: string }): Promise<unknown>;
 }
 
@@ -64,6 +66,19 @@ export async function changeType(kine: PrefsClient, videoType: VideoType, stream
 
 /** The Draft first row (DL-115): a change is saved at once. */
 export const setDraftFirst = (kine: PrefsClient, draftFirst: boolean): Promise<unknown> => kine.command('project.setDraftDefault', { draftFirst });
+
+/** Carry continuity (DL-119) and the two prompt switches (Q-V10-2): each change is saved at once. */
+export const setCarryContinuity = (kine: PrefsClient, on: boolean): Promise<unknown> => kine.command('project.setCarryContinuity', { on });
+export const setPromptSwitch = (kine: PrefsClient, key: keyof PromptSwitches, on: boolean): Promise<unknown> => kine.command('project.setPromptSwitches', { [key]: on });
+
+/** The project's `settings_json` as the store holds it: carry continuity (absent = on) and the prompt switches (absent = on). */
+function useProjectSwitches(): { carry: boolean; switches: PromptSwitches } {
+  const settings = useKine((st) => {
+    const id = st.ui.projectId;
+    return id === null ? undefined : (st.entities['project']?.[id] as { settings?: { carryContinuity?: boolean } } | undefined)?.settings;
+  });
+  return { carry: settings?.carryContinuity ?? true, switches: parsePromptSwitches(settings) };
+}
 
 export const errorText = (err: unknown): string => (err instanceof Error && err.message !== '' ? err.message : 'The preferences could not be saved');
 
@@ -163,7 +178,7 @@ export function ConfirmView({ s, onCancel, onChange }: { s: DialogState; onCance
   );
 }
 
-export function PreferencesView({ s, dispatch, onSave, onClose, draftFirst = true, onDraftFirst }: { s: DialogState; dispatch(a: Action): void; onSave(): void; onClose(): void; draftFirst?: boolean; onDraftFirst?(v: boolean): void }) {
+export function PreferencesView({ s, dispatch, onSave, onClose, draftFirst = true, onDraftFirst, carry = true, onCarry, switches = { ownershipSentences: true, constantsBlock: true }, onSwitch }: { s: DialogState; dispatch(a: Action): void; onSave(): void; onClose(): void; draftFirst?: boolean; onDraftFirst?(v: boolean): void; carry?: boolean; onCarry?(v: boolean): void; switches?: PromptSwitches; onSwitch?(key: keyof PromptSwitches, v: boolean): void }) {
   const prefs = s.prefs;
   if (prefs === null) return s.error === null ? <p className="k-dialog__text">Loading…</p> : <Alert error={s.error} />;
   const { inputs, sources } = inputsOf(prefs);
@@ -189,6 +204,23 @@ export function PreferencesView({ s, dispatch, onSave, onClose, draftFirst = tru
           Draft first
         </label>
         <span className="k-field__help">Make a cheap draft first, then finalize the one you like.</span>
+      </div>
+      <div className="k-field" data-section="carry-continuity">
+        <label className="k-field__label">
+          <input type="checkbox" aria-label="Carry continuity" className="k-check" checked={carry} onChange={(e) => onCarry?.(e.target.checked)} />
+          Carry continuity
+        </label>
+        <span className="k-field__help">Carry the previous shot's end state into the next shot's prompt.</span>
+      </div>
+      <div className="k-field" data-section="prompt-switches">
+        <label className="k-field__label">
+          <input type="checkbox" aria-label="Ownership sentences" className="k-check" checked={switches.ownershipSentences} onChange={(e) => onSwitch?.('ownershipSentences', e.target.checked)} />
+          Ownership sentences
+        </label>
+        <label className="k-field__label">
+          <input type="checkbox" aria-label="Constants block" className="k-check" checked={switches.constantsBlock} onChange={(e) => onSwitch?.('constantsBlock', e.target.checked)} />
+          Constants block
+        </label>
       </div>
       <PreferenceFields inputs={inputs} sources={sources} touched={s.touched} onTouch={(key, value) => dispatch({ t: 'touch', key, value })} custom={rows} onCustom={(r) => dispatch({ t: 'custom', rows: r })} />
       <div className="k-section" data-section="benchmark">
@@ -227,6 +259,10 @@ export function PreferencesDialog({ onClose, client }: { onClose(): void; client
   const [s, dispatch] = useReducer(reduce, initialState);
   const projectDefault = useDraftDefault();
   const [draftFirst, setDraftFirstState] = useState<boolean | null>(null);
+  const stored = useProjectSwitches();
+  const [carryOv, setCarryOv] = useState<boolean | null>(null);
+  const [swOv, setSwOv] = useState<Partial<PromptSwitches>>({});
+  const fail = (e: unknown): void => dispatch({ t: 'error', message: errorText(e) });
   useEffect(() => {
     loadPrefs(kine, stream, dispatch);
   }, [kine, stream]);
@@ -239,7 +275,7 @@ export function PreferencesDialog({ onClose, client }: { onClose(): void; client
   }
   return (
     <Dialog title="Preferences" onClose={onClose} width={560}>
-      <PreferencesView s={s} dispatch={dispatch} onSave={() => void submit(kine, s, dispatch, onClose)} onClose={onClose} draftFirst={draftFirst ?? projectDefault} onDraftFirst={(v) => { setDraftFirstState(v); void setDraftFirst(kine, v).catch((e: unknown) => dispatch({ t: 'error', message: errorText(e) })); }} />
+      <PreferencesView s={s} dispatch={dispatch} onSave={() => void submit(kine, s, dispatch, onClose)} onClose={onClose} draftFirst={draftFirst ?? projectDefault} carry={carryOv ?? stored.carry} onCarry={(v) => { setCarryOv(v); void setCarryContinuity(kine, v).catch(fail); }} switches={{ ...stored.switches, ...swOv }} onSwitch={(k, v) => { setSwOv((o) => ({ ...o, [k]: v })); void setPromptSwitch(kine, k, v).catch(fail); }} onDraftFirst={(v) => { setDraftFirstState(v); void setDraftFirst(kine, v).catch((e: unknown) => dispatch({ t: 'error', message: errorText(e) })); }} />
     </Dialog>
   );
 }

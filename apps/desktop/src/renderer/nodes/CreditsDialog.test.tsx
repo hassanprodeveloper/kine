@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { CreditEntryInputSchema } from '@kine/schema';
 import { FilmNodeView, type FilmNodeViewProps } from '../canvas/design/FilmNodeView';
-import { deleteEntry, emptyForm, entryOf, formOf, initialState, loadLedger, reduce, saveEntry, CreditsView, type Action, type CreditsClient, type CreditsState, type Ledger } from './CreditsDialog';
+import { deleteEntry, emptyForm, entryOf, formOf, initialState, loadLedger, reduce, saveEntry, writeManifest, CreditsView, type Action, type CreditsClient, type CreditsState, type Ledger } from './CreditsDialog';
 
 const ledger = (): Ledger => ({
   entries: [
@@ -109,5 +109,19 @@ describe('FilmNodeView Credits button', () => {
     const base = html(<FilmNodeView {...props} />);
     expect(base).not.toContain('Credits');
     expect(html(<FilmNodeView {...props} onCredits={() => undefined} />)).toContain('Credits');
+  });
+});
+
+describe('Write manifest (A-V17-T19-2)', () => {
+  it('sends credits.writeManifest once and shows the written path', async () => {
+    const { kine, command } = stub();
+    const d = drive();
+    await loadLedger(kine, 'project:p', d.dispatch);
+    expect(view(d.get())).toContain('Write manifest');
+    expect(view(d.get())).not.toContain('Written to deliverable/manifest.json');
+    await writeManifest(kine, d.dispatch);
+    expect(command).toHaveBeenCalledTimes(1);
+    expect(command).toHaveBeenCalledWith('credits.writeManifest', {});
+    expect(view(d.get())).toContain('Written to deliverable/manifest.json');
   });
 });

@@ -1,12 +1,13 @@
 // Root canvas (13 §3, §8): renders the root nodes the store holds; nothing here knows which types exist (Q-1-48).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ReactFlow, useNodesState, useReactFlow, useViewportStore, type Edge, type Node, type NodeChangeset } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
 import { getKine } from '../kine';
 import { kineStore, select, useKine } from '../store';
 import { Badge, EmptyState } from '../ui';
+import { useDismiss } from '../ui/useDismiss';
 import { deriveEdges, edgeTypes } from './live/edges';
 import { CANVAS_FLOW_PROPS, FIT_VIEW_OPTIONS, MAX_ZOOM, RESET_ZOOM, openingViewProps } from './live/flow';
 import { registerNodeFocuser } from './live/focus';
@@ -126,14 +127,31 @@ export function sendHistory(send: (type: 'undo' | 'redo', payload: { projectId: 
 }
 
 /**
- * canvas-app-view.html toolbar, in order (DL-72: no Select or Hand); Fit fits the view. No Undo/Redo buttons (DL-90; the keys work, 04 §9); DL-77: no Add node.
+ * canvas-app-view.html toolbar, in order (DL-72: no Select or Hand); Fit fits the view. Undo and Redo follow Tidy up (DL-90 amended, A-V17-5; the keys work too, 04 §9); DL-77: no Add node.
  * The glyph of DL-79: Fit draws `fit`, Tidy up `tidy`.
- * DL-74: Tidy up sits between Fit and Redo, with a ⇧T tooltip.
+ * DL-74: Tidy up sits after Fit, with a ⇧T tooltip; Undo and Redo are disabled from `history.state` flags.
  */
 export const TOOLBAR_ITEMS: readonly CanvasToolbarItem[] = [
   { id: 'fit', label: 'Fit to screen', icon: 'fit', keys: shortcutCaps('fit') },
   { id: 'tidy', label: 'Tidy up', icon: 'tidy', keys: shortcutCaps('tidy') },
+  { id: 'undo', label: 'Undo', icon: 'undo', keys: shortcutCaps('undo') },
+  { id: 'redo', label: 'Redo', icon: 'redo', keys: shortcutCaps('redo') },
 ];
+
+export interface HistoryFlags {
+  canUndo: boolean;
+  canRedo: boolean;
+}
+
+/** The toolbar items with Undo and Redo disabled from the stack flags. */
+export const toolbarItems = (flags: HistoryFlags): readonly CanvasToolbarItem[] =>
+  TOOLBAR_ITEMS.map((t) => (t === 'sep' ? t : t.id === 'undo' ? { ...t, disabled: !flags.canUndo } : t.id === 'redo' ? { ...t, disabled: !flags.canRedo } : t));
+
+/** A toolbar press of Undo or Redo: one `undo`/`redo` command; its result carries the new flags. */
+export async function pressHistory(send: Parameters<typeof sendHistory>[0], projectId: string, action: 'undo' | 'redo', onFlags: (f: HistoryFlags) => void): Promise<void> {
+  const r = (await sendHistory(send, projectId, action)) as Partial<HistoryFlags> | undefined;
+  if (r !== undefined && typeof r.canUndo === 'boolean' && typeof r.canRedo === 'boolean') onFlags({ canUndo: r.canUndo, canRedo: r.canRedo });
+}
 
 /** A node's rect from its position and measured size, or null while it is not measured. */
 function rectOf(n: Pick<Node, 'id' | 'position' | 'measured' | 'width' | 'height'>) {
@@ -167,22 +185,21 @@ export function createGrowthTracker() {
 }
 
 /** The canvas context menu (PL-42): one entry, the same action as the toolbar button and ⇧T. `k-menu` pattern, no drawn reference (A-10). */
-export function PaneMenu({ x, y, onTidy, onClose }: { x: number; y: number; onTidy(): void; onClose(): void }) {
+export function PaneMenuView({ x, y, onTidy, onClose, menuRef }: { x: number; y: number; onTidy(): void; onClose(): void; menuRef?: RefObject<HTMLDivElement | null> }) {
   return (
     <div
+      ref={menuRef}
       className="k-menu"
       role="menu"
       aria-label="Canvas menu"
       data-testid="pane-menu"
       style={{ position: 'fixed', left: x, top: y, zIndex: 'var(--z-popover)' }}
-      onMouseLeave={onClose}
     >
       <button
         className="k-menu__item"
         type="button"
         role="menuitem"
         autoFocus
-        onBlur={onClose}
         onClick={() => {
           onClose();
           onTidy();
@@ -192,6 +209,13 @@ export function PaneMenu({ x, y, onTidy, onClose }: { x: number; y: number; onTi
       </button>
     </div>
   );
+}
+
+/** Closes on Escape and an outside pointer-down through `useDismiss` (V13-T12), not on mouse-leave or blur. */
+export function PaneMenu(props: { x: number; y: number; onTidy(): void; onClose(): void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useDismiss(ref, true, props.onClose);
+  return <PaneMenuView {...props} menuRef={ref} />;
 }
 
 /** The toolbar and the zoom pill, floating over the pane (they need the React Flow instance, so they sit inside it). */
@@ -226,6 +250,17 @@ function CanvasControls({ projectId, setArranging, menu, closeMenu }: { projectI
         }),
     }).catch(() => undefined);
   }, [flow, setArranging, projectId]);
+  // A-V17-5: the flags come from `history.state` on mount, after every undo/redo result and after each project frame (the stream seq moves once per frame).
+  const [flags, setFlags] = useState<HistoryFlags>({ canUndo: false, canRedo: false });
+  const seq = useKine((st) => st.streams[`project:${projectId}`]);
+  useEffect(() => {
+    let live = true;
+    void (getKine().query('history.state', { projectId }, `project:${projectId}`) as Promise<HistoryFlags>).then((f) => live && setFlags({ canUndo: f.canUndo, canRedo: f.canRedo }), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [projectId, seq]);
+  const send = useCallback((t: 'undo' | 'redo', p: { projectId: string }, st: `project:${string}`) => getKine().command(t, p, st), []);
   const zoom = useViewportStore((s) => s.transform[2]);
   // W3, C5: a second press of Generate videos pans to the existing node (no animation, C1) and selects it.
   useEffect(
@@ -249,19 +284,20 @@ function CanvasControls({ projectId, setArranging, menu, closeMenu }: { projectI
       e.preventDefault();
       if (a === 'fit') void flow.fitView(FIT_VIEW_OPTIONS);
       if (a === 'tidy') tidy();
-      if (a === 'undo' || a === 'redo') void sendHistory((t, p, st) => getKine().command(t, p, st), projectId, a).catch(() => undefined);
+      if (a === 'undo' || a === 'redo') void pressHistory(send, projectId, a, setFlags).catch(() => undefined);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [flow, tidy, projectId]);
+  }, [flow, tidy, projectId, send]);
   return (
     <>
       <MinimapLive />
       <CanvasToolbar
-        items={TOOLBAR_ITEMS}
+        items={toolbarItems(flags)}
         onPress={(id) => {
           if (id === 'fit') void flow.fitView(FIT_VIEW_OPTIONS);
           if (id === 'tidy') tidy();
+          if (id === 'undo' || id === 'redo') void pressHistory(send, projectId, id, setFlags).catch(() => undefined);
         }}
       />
       {menu !== null ? createPortal(<PaneMenu x={menu.x} y={menu.y} onTidy={tidy} onClose={closeMenu} />, document.body) : null}

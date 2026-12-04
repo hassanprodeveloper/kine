@@ -17,6 +17,7 @@ export interface CreditsClient {
   query(name: 'credits.ledger', payload: Record<string, never>, stream: string): Promise<Ledger>;
   command(name: 'credits.upsert', payload: CommandMap['credits.upsert']['payload']): Promise<CommandMap['credits.upsert']['result']>;
   command(name: 'credits.delete', payload: CommandMap['credits.delete']['payload']): Promise<CommandMap['credits.delete']['result']>;
+  command(name: 'credits.writeManifest', payload: CommandMap['credits.writeManifest']['payload']): Promise<CommandMap['credits.writeManifest']['result']>;
 }
 
 /** The three red lines (same text as `RED_LINES` in core; the renderer cannot import core, and the ledger result does not carry them). */
@@ -74,12 +75,15 @@ export interface CreditsState {
   deleting: string | null;
   error: string | null;
   busy: boolean;
+  /** Set once `credits.writeManifest` succeeded (Q-V11-3). */
+  written?: boolean;
 }
 export const initialState: CreditsState = { ledger: null, form: null, deleting: null, error: null, busy: false };
 export type Action =
   | { t: 'loaded'; ledger: Ledger }
   | { t: 'error'; message: string }
   | { t: 'busy' }
+  | { t: 'written' }
   | { t: 'edit'; form: Form }
   | { t: 'field'; patch: Partial<Form> }
   | { t: 'cancel' }
@@ -93,6 +97,8 @@ export function reduce(s: CreditsState, a: Action): CreditsState {
       return { ...s, error: a.message, busy: false };
     case 'busy':
       return { ...s, busy: true, error: null };
+    case 'written':
+      return { ...s, written: true, busy: false, error: null };
     case 'edit':
       return { ...s, form: a.form, deleting: null, error: null };
     case 'field':
@@ -127,6 +133,17 @@ export async function saveEntry(kine: CreditsClient, s: CreditsState, stream: st
 }
 
 /** `credits.delete` (after the inline confirm), then the refetched ledger. */
+/** Write manifest (Q-V11-3): `credits.writeManifest {}` once; success shows the written path. */
+export async function writeManifest(kine: CreditsClient, dispatch: (a: Action) => void): Promise<void> {
+  dispatch({ t: 'busy' });
+  try {
+    await kine.command('credits.writeManifest', {});
+    dispatch({ t: 'written' });
+  } catch (e) {
+    dispatch({ t: 'error', message: errorText(e, 'The manifest could not be written') });
+  }
+}
+
 export async function deleteEntry(kine: CreditsClient, id: string, stream: string, dispatch: (a: Action) => void): Promise<void> {
   dispatch({ t: 'busy' });
   try {
@@ -191,7 +208,7 @@ export function EntryForm({ s, dispatch, onSave }: { s: CreditsState; dispatch(a
   );
 }
 
-export function CreditsView({ s, dispatch, onSave, onDelete, onClose }: { s: CreditsState; dispatch(a: Action): void; onSave(): void; onDelete(id: string): void; onClose(): void }) {
+export function CreditsView({ s, dispatch, onSave, onDelete, onClose, onWriteManifest }: { s: CreditsState; dispatch(a: Action): void; onSave(): void; onDelete(id: string): void; onClose(): void; onWriteManifest?(): void }) {
   const ledger = s.ledger;
   if (ledger === null) return s.error === null ? <p className="k-dialog__text">Loading…</p> : <Alert error={s.error} />;
   const flagsOf = (key: string): string[] => ledger.flags.filter((x) => x.key === key).map((x) => x.code);
@@ -230,8 +247,10 @@ export function CreditsView({ s, dispatch, onSave, onDelete, onClose }: { s: Cre
       ))}
       <EntryForm s={s} dispatch={dispatch} onSave={onSave} />
       <Alert error={s.error} />
+      {s.written === true ? <span className="k-field__help" role="status">Written to deliverable/manifest.json</span> : null}
       <div className="k-dialog__actions">
         <button type="button" className="k-btn k-btn--secondary" onClick={() => dispatch({ t: 'edit', form: emptyForm() })}>Add entry</button>
+        <button type="button" className="k-btn k-btn--secondary" disabled={s.busy} onClick={onWriteManifest}>Write manifest</button>
         <span className="k-spacer" />
         <button type="button" className="k-btn k-btn--ghost" onClick={onClose}>Close</button>
       </div>
@@ -249,7 +268,7 @@ export function CreditsDialog({ onClose, client }: { onClose(): void; client?: C
   }, [kine, stream]);
   return (
     <Dialog title="Credits and rights" onClose={onClose} width={620}>
-      <CreditsView s={s} dispatch={dispatch} onSave={() => void saveEntry(kine, s, stream, dispatch)} onDelete={(id) => void deleteEntry(kine, id, stream, dispatch)} onClose={onClose} />
+      <CreditsView s={s} dispatch={dispatch} onSave={() => void saveEntry(kine, s, stream, dispatch)} onDelete={(id) => void deleteEntry(kine, id, stream, dispatch)} onClose={onClose} onWriteManifest={() => void writeManifest(kine, dispatch)} />
     </Dialog>
   );
 }

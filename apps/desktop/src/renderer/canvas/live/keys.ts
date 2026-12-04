@@ -1,4 +1,4 @@
-// Canvas keys (C2, DL-72, DL-74): ⇧1 fit, ⇧T tidy up, ⌘/Ctrl+Z undo, ⇧⌘/Ctrl+Shift+Z redo (04 §9; no toolbar buttons, DL-90). V and H are gone (Select and Hand were removed).
+// Canvas keys (C2, DL-72, DL-74): ⇧1 fit, ⇧T tidy up, ⌘/Ctrl+Z undo, ⇧⌘/Ctrl+Shift+Z redo (04 §9; the toolbar has Undo and Redo buttons too: DL-90 amended, A-V17-5). V and H are gone (Select and Hand were removed).
 // ⌘K (Command) and N (add node) have no designed target (UNSPECIFIED §8): not bound, not shown.
 export type CanvasKeyAction = 'fit' | 'tidy' | 'undo' | 'redo';
 

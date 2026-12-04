@@ -33,3 +33,4 @@ export * from "./review";
 export * from "./credits";
 export * from "./director-last-review";
 export * from "./treatment";
+export * from "./history";

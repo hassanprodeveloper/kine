@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { PreferenceFields } from '../home/PreferenceFields';
-import { changeType, confirmChange, ConfirmView, customRowsOf, errorText, initialState, inputsOf, loadPrefs, PreferencesView, reduce, setDraftFirst, saveEdits, submit, type Action, type DialogState, type Prefs, type PrefsClient } from './PreferencesDialog';
+import { changeType, confirmChange, ConfirmView, customRowsOf, errorText, initialState, inputsOf, loadPrefs, PreferencesView, reduce, setCarryContinuity, setDraftFirst, setPromptSwitch, saveEdits, submit, type Action, type DialogState, type Prefs, type PrefsClient } from './PreferencesDialog';
 
 const prefs = (over: Partial<Prefs> = {}): Prefs =>
   ({
@@ -146,5 +146,24 @@ describe('Draft first row (V4-T11)', () => {
     expect(html).toContain('Make a cheap draft first, then finalize the one you like.');
     await setDraftFirst(kine, false);
     expect(command).toHaveBeenCalledWith('project.setDraftDefault', { draftFirst: false });
+  });
+});
+
+describe('Carry continuity and prompt switches (A-V17-T19-1)', () => {
+  it('render as three switches and each sends its command once with the toggled value', async () => {
+    const { kine, command } = stub();
+    const d = drive();
+    d.dispatch({ t: 'loaded', prefs: prefs() });
+    const h = html(<PreferencesView s={d.get()} dispatch={d.dispatch} onSave={noop} onClose={noop} carry={false} switches={{ ownershipSentences: true, constantsBlock: false }} />);
+    expect(h).toContain('aria-label="Carry continuity"');
+    expect(h).toContain('aria-label="Ownership sentences"');
+    expect(h).toContain('aria-label="Constants block"');
+    await setCarryContinuity(kine, true);
+    expect(command).toHaveBeenLastCalledWith('project.setCarryContinuity', { on: true });
+    await setPromptSwitch(kine, 'ownershipSentences', false);
+    expect(command).toHaveBeenLastCalledWith('project.setPromptSwitches', { ownershipSentences: false });
+    await setPromptSwitch(kine, 'constantsBlock', false);
+    expect(command).toHaveBeenLastCalledWith('project.setPromptSwitches', { constantsBlock: false });
+    expect(command).toHaveBeenCalledTimes(3);
   });
 });

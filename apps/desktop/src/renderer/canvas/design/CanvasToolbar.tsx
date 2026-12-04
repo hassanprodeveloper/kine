@@ -13,6 +13,8 @@ export interface CanvasTool {
   icon: IconKey | null;
   /** Key caps shown in the tooltip (G10: the tooltip repeats the label and adds only the key). */
   keys?: readonly string[];
+  /** Disabled button (Undo and Redo while their stack is empty). */
+  disabled?: boolean;
 }
 
 /** Tools in order; 'sep' draws a k-ctoolbar__sep. */
@@ -48,6 +50,7 @@ export function CanvasToolbar({ items, onPress }: CanvasToolbarProps) {
                 type="button"
                 className="k-iconbtn"
                 aria-label={t.label}
+                disabled={t.disabled === true}
                 onClick={() => onPress(t.id)}
               >
                 {t.icon !== null && <Icon name={t.icon} size={18} />}
