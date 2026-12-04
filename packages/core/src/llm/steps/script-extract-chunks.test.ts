@@ -236,3 +236,24 @@ describe('chunked extraction (FakeBackend)', () => {
     expect(scenes()).toHaveLength(30);
   });
 });
+
+describe('mergeExtractResults sequences (V5-T04)', () => {
+  const sc = (number: number) => ({ number, slugline: null, summary: null, characters: [], location: null, estDurationSec: null, dialogue: [] });
+  const part = (n: number, sequences?: { title: string; actLabel: string | null; summary: string | null; sceneNumbers: number[] }[]) => ({
+    ...(sequences === undefined ? {} : { sequences }),
+    scenes: Array.from({ length: n }, (_, i) => sc(i + 1)),
+    subjects: [],
+  });
+  it('keeps each chunk\'s sequences separate and renumbered by the scene offset', () => {
+    const m = mergeExtractResults([
+      part(3, [{ title: 'A', actLabel: null, summary: null, sceneNumbers: [1, 2] }, { title: 'B', actLabel: null, summary: null, sceneNumbers: [3] }]),
+      part(2, [{ title: 'C', actLabel: 'Act II', summary: null, sceneNumbers: [1, 2] }]),
+    ]);
+    expect(m.sequences?.map((q) => [q.title, q.sceneNumbers])).toEqual([['A', [1, 2]], ['B', [3]], ['C', [4, 5]]]);
+  });
+  it('omits sequences when no chunk has them, and adds an unlisted scene to the scene before it', () => {
+    expect(mergeExtractResults([part(2), part(1)]).sequences).toBeUndefined();
+    const m = mergeExtractResults([part(3, [{ title: 'A', actLabel: null, summary: null, sceneNumbers: [1, 3] }])]);
+    expect(m.sequences?.[0]?.sceneNumbers).toEqual([1, 2, 3]);
+  });
+});

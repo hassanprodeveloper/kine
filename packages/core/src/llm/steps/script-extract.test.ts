@@ -23,6 +23,7 @@ import type { LlmBackend } from '../backend';
 import { createStepRunner, type StepRunner } from '../runner';
 import { outputJsonSchema } from './define';
 import { buildStepRegistry, discoverSteps } from './registry';
+import { writeTreatment } from '../../treatment/store';
 import { persistExtraction, sceneFolderName, step } from './script-extract';
 import { starter as scenesWork } from '../../node-work/scenes';
 import { attachScriptApproved, type ScriptApprovedListener } from '../triggers/script-approved.module';
@@ -113,11 +114,28 @@ describe('script.extract step', () => {
     expect(step.instructions).toMatch(/null/);
   });
 
+  it('adds the treatment summary to the context only when a treatment exists (Q-V5-9)', async () => {
+    const withIt = await step.buildContext({ text: 'THE SCRIPT', treatment: 'Treatment. Logline: L' }, { projectRoot: '/x' });
+    expect(withIt.user).toContain('Logline: L');
+    expect(withIt.user).toContain('THE SCRIPT');
+    expect((await step.buildContext({ text: 'THE SCRIPT' }, { projectRoot: '/x' })).user).toBe('THE SCRIPT');
+  });
+
+  it('reads the stored treatment: logline, structure, arc and beats, within 2,000 characters', async () => {
+    open();
+    const st = (n: string) => ({ name: n, outline: 'o', reason: 'r' });
+    writeTreatment(project, { structures: [st('Three acts'), st('b'), st('c')], chosenIndex: 0, chosenReason: 'x', logline: 'A door is found.', subject: 's', goal: 'g', openingQuestion: 'q', arc: { setup: 'S', turn: 'T', ending: 'E' }, endingAnswer: 'a', benchmark: null, shotList: [], beats: [{ kind: 'hook', atSec: 0, text: 'open'.repeat(70) }, { kind: 'ending', atSec: 9, text: 'end' }] }, 'user', now);
+    const ctx = await step.buildContext({ text: 'THE SCRIPT' }, { projectRoot: project.root });
+    expect(ctx.user).toContain('A door is found.');
+    expect(ctx.user).toContain('Three acts');
+    expect(ctx.user.indexOf('THE SCRIPT')).toBeLessThanOrEqual(2000 + 20);
+  });
+
   it('JSON Schema from zod carries the step id title and the S2.4 style', () => {
     const js = outputJsonSchema(step) as { title: string; additionalProperties: boolean; required: string[] };
     expect(js.title).toBe('script.extract');
     expect(js.additionalProperties).toBe(false);
-    expect(js.required).toEqual(['scenes', 'subjects']);
+    expect(js.required).toEqual(['scenes', 'subjects']); // sequences stays optional
   });
 });
 
@@ -230,6 +248,43 @@ describe('approve -> extraction (FakeBackend)', () => {
     persistExtraction(project, out([scene(1), scene(2)]), now);
     expect(q('SELECT DISTINCT sequence_id AS q FROM scene')).toEqual([{ q: 'implicit_sequence' }]);
     expect(q('SELECT status FROM sequence')).toEqual([{ status: 'draft' }]);
+  });
+
+  const five = () => out([1, 2, 3, 4, 5].map((n) => scene(n)));
+  const seq = (title: string, sceneNumbers: number[], actLabel: string | null = null) => ({ title, actLabel, summary: `${title} sum`, sceneNumbers });
+
+  it('writes two proposed sequences over five scenes with ords, act labels and membership (SQ-07)', () => {
+    open();
+    const r = persistExtraction(project, { ...five(), sequences: [seq('Arrival', [1, 2], 'Act I'), seq('Chase', [3, 4, 5], 'Act II')] }, now);
+    expect(r.warnings).toEqual([]);
+    expect(q('SELECT title, act_label, summary, ord FROM sequence ORDER BY ord')).toEqual([
+      { title: 'Arrival', act_label: 'Act I', summary: 'Arrival sum', ord: 0 },
+      { title: 'Chase', act_label: 'Act II', summary: 'Chase sum', ord: 1 },
+    ]);
+    expect(q("SELECT id FROM sequence WHERE ord = 0")).toEqual([{ id: 'implicit_sequence' }]);
+    const members = q('SELECT s.sequence_id AS sid FROM scene s ORDER BY s.order_key').map((r) => r.sid);
+    expect(members.slice(0, 2)).toEqual(['implicit_sequence', 'implicit_sequence']);
+    expect(new Set(members.slice(2)).size).toBe(1);
+    expect(members[2]).not.toBe('implicit_sequence');
+  });
+
+  it('puts every scene in the implicit sequence for an old output without sequences', () => {
+    open();
+    expect(persistExtraction(project, five(), now).warnings).toEqual([]);
+    expect(q('SELECT DISTINCT sequence_id AS q FROM scene')).toEqual([{ q: 'implicit_sequence' }]);
+    expect(q('SELECT COUNT(*) AS n FROM sequence')).toEqual([{ n: 1 }]);
+  });
+
+  it('falls back with one warning for an overlapping, gapped or out-of-order proposal', () => {
+    for (const bad of [[seq('A', [1, 2, 3]), seq('B', [3, 4, 5])], [seq('A', [1, 2]), seq('B', [4, 5])], [seq('A', [3, 4, 5]), seq('B', [1, 2])]]) {
+      open();
+      const r = persistExtraction(project, { ...five(), sequences: bad }, now);
+      expect(r.warnings).toHaveLength(1);
+      expect(q('SELECT DISTINCT sequence_id AS q FROM scene')).toEqual([{ q: 'implicit_sequence' }]);
+      expect(q('SELECT COUNT(*) AS n FROM sequence')).toEqual([{ n: 1 }]);
+      svc.close(project.id);
+      project = undefined as never;
+    }
   });
 
   it('keeps null fields as NULL columns and computes missing[] in code, ignoring the model', () => {
