@@ -171,6 +171,8 @@ Commands:
 - `shot.update`
 - `shot.preflight`
 - `shot.dismissStaleChain`
+- `shot.reorder`
+- `shot.delete`
 - `storage.deleteUnselectedTakes`
 - `storage.purgeProxies`
 

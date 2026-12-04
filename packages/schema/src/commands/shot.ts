@@ -69,8 +69,18 @@ export const ShotDismissStaleChainResultSchema = z.strictObject({ shotId: UlidSc
 export const ShotSetCutsPayloadSchema = z.strictObject({ shotId: UlidSchema, cuts: z.array(ShotCutInputSchema).min(1) });
 export const ShotSetCutsResultSchema = z.strictObject({ shotId: UlidSchema, durationSec: z.number().positive() });
 
+/** `shot.delete {id}` (B-M1, V17-T07): refused `locked` for an approved shot or one with any take. */
+export const ShotDeletePayloadSchema = z.strictObject({ id: UlidSchema });
+export const ShotDeleteResultSchema = z.strictObject({ id: UlidSchema });
+
+/** `shot.reorder {id, after}`: `after` = the shot it goes behind (same scene), `null` = first. Clears `chain_prev` around the move. */
+export const ShotReorderPayloadSchema = z.strictObject({ id: UlidSchema, after: UlidSchema.nullable() });
+export const ShotReorderResultSchema = z.strictObject({ id: UlidSchema });
+
 declare module "./map" {
   interface CommandMap {
+    "shot.delete": { payload: z.input<typeof ShotDeletePayloadSchema>; result: z.output<typeof ShotDeleteResultSchema> };
+    "shot.reorder": { payload: z.input<typeof ShotReorderPayloadSchema>; result: z.output<typeof ShotReorderResultSchema> };
     "shot.setCuts": { payload: z.input<typeof ShotSetCutsPayloadSchema>; result: z.output<typeof ShotSetCutsResultSchema> };
     "shot.dismissStaleChain": { payload: z.input<typeof ShotDismissStaleChainPayloadSchema>; result: z.output<typeof ShotDismissStaleChainResultSchema> };
     "shot.create": { payload: z.input<typeof ShotCreatePayloadSchema>; result: z.output<typeof ShotCreateResultSchema> };
@@ -84,6 +94,8 @@ declare module "./map" {
 }
 
 defineCommandSchemas({
+  "shot.delete": { payload: ShotDeletePayloadSchema, result: ShotDeleteResultSchema },
+  "shot.reorder": { payload: ShotReorderPayloadSchema, result: ShotReorderResultSchema },
   "shot.dismissStaleChain": { payload: ShotDismissStaleChainPayloadSchema, result: ShotDismissStaleChainResultSchema },
   "shot.setCuts": { payload: ShotSetCutsPayloadSchema, result: ShotSetCutsResultSchema },
   "shot.create": { payload: ShotCreatePayloadSchema, result: ShotCreateResultSchema },

@@ -25,6 +25,8 @@ const samples: Record<string, unknown> = {
   "scene.reordered": { order_key: "a1" },
   "scene.reopened": { projectId: "p1", sceneId: "s1", invalidatedCount: 2 },
   "shot.upserted": { scene_id: "x", duration_sec: 5, chain_prev: false, status: "draft_spec" },
+  "shot.removed": {},
+  "shot.reordered": { order_key: "a0" },
   "card.upserted": { kind: "shot_video", take_count: 2, selected_take_id: null },
   "take.upserted": { kind: "draft", status: "downloading", usage: { tokens: 3 }, approved_at: null },
   "attempt.updated": {

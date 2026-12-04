@@ -354,6 +354,11 @@ describe('walkthrough (DM-11)', () => {
     expect(rows('SELECT duration_sec AS d FROM shot WHERE id = ?', made.shotId)).toEqual([{ d: 5 }]);
     expect(await rig.ok('shot.preflight', { shotId: made.shotId })).toEqual({ issues: expect.any(Array) });
     await rig.ok('shot.dismissStaleChain', { shotId: made.shotId });
+    const hand = await rig.ok<{ shotId: string }>('shot.create', { sceneId: a, prompt: 'A door, closed.', durationSec: 4 });
+    await rig.ok('shot.reorder', { id: hand.shotId, after: null });
+    expect(rows('SELECT id FROM shot WHERE scene_id = ? ORDER BY order_key, id', a)[0]).toEqual({ id: hand.shotId });
+    await rig.ok('shot.delete', { id: hand.shotId });
+    expect(rows('SELECT id FROM shot WHERE id = ?', hand.shotId)).toEqual([]);
 
     const dry = await rig.ok<{ items: unknown[] }>('storage.deleteUnselectedTakes', { scope: 'project', id: rig.projectId, dryRun: true });
     expect(Array.isArray(dry.items)).toBe(true);

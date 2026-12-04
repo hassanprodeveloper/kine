@@ -60,3 +60,13 @@ describe("shot.setCuts (DL-113)", () => {
     expect(c.result.safeParse({ shotId: ULID, durationSec: 5 }).success).toBe(true);
   });
 });
+
+describe("shot.delete / shot.reorder (V17-T07)", () => {
+  const id = "01HZX0000000000000000000AA";
+  it("takes {id} and {id, after|null}, strictly", () => {
+    expect(commandSchemas["shot.delete"].payload.safeParse({ id }).success).toBe(true);
+    expect(commandSchemas["shot.delete"].payload.safeParse({ id, x: 1 }).success).toBe(false);
+    expect(commandSchemas["shot.reorder"].payload.safeParse({ id, after: null }).success).toBe(true);
+    expect(commandSchemas["shot.reorder"].payload.safeParse({ id }).success).toBe(false);
+  });
+});
