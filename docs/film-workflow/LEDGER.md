@@ -25,6 +25,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V13 Carried-forward foundations | todo (cards cut 2026-12-03, 15 cards) | `verification/V13.md` |
 | V7 Segment spec, formatter, prompt lint | todo (cards cut 2026-12-04, 13 cards; T11 spec first, T13 split from T02, T14 and T12 split from T03/T06, T09 deferred to V1 backfill) | `verification/V7.md` |
 | V6 Scene bible and director plan | todo (cards cut 2026-12-03, 10 cards; T09 spec first, T11 split from T01, T10 split from T05, T07 deferred to V1 backfill) | `verification/V6.md` |
+| V17 Final audit fixes | todo (rows planned 2026-12-04 from the HANDOFF §6 audit, 21 rows; T01 spec first; cut with `--cut V17`) | `verification/V17.md` |
 
 ## Tasks
 
@@ -245,6 +246,27 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V10-T02 | done | kine-builder | kine-reviewer | 14b13e15 | 1 |
 | V10-T03 | done | kine-builder | kine-reviewer | 08ca37b9 | 1 |
 | V10-T04 | done | kine-builder | kine-reviewer | 19c52658 | 1 |
+| V17-T01 | todo | | | | 0 |
+| V17-T02 | todo | | | | 0 |
+| V17-T03 | todo | | | | 0 |
+| V17-T04 | todo | | | | 0 |
+| V17-T05 | todo | | | | 0 |
+| V17-T06 | todo | | | | 0 |
+| V17-T07 | todo | | | | 0 |
+| V17-T08 | todo | | | | 0 |
+| V17-T09 | todo | | | | 0 |
+| V17-T10 | todo | | | | 0 |
+| V17-T11 | todo | | | | 0 |
+| V17-T12 | todo | | | | 0 |
+| V17-T13 | todo | | | | 0 |
+| V17-T14 | todo | | | | 0 |
+| V17-T15 | todo | | | | 0 |
+| V17-T16 | todo | | | | 0 |
+| V17-T17 | todo | | | | 0 |
+| V17-T18 | todo | | | | 0 |
+| V17-T19 | todo | | | | 0 |
+| V17-T20 | todo | | | | 0 |
+| V17-T21 | todo | | | | 0 |
 
 ## Token use per slice (owner fills from `out/run/usage.tsv` at slice close)
 

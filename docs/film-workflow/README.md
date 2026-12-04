@@ -77,8 +77,9 @@ flowchart LR
 - Lane A (core): V0 → V2 → V3 → V6 → V7 → V4 → V9 → V12 → V8 → V5 → V10.
 - Lane B (carry-forward): V13 rows without schema (T11, T12, T03, T05, T06, T10 first) → the rest of V13 after V3 → V14 → V16 → V15.
 - V11 closes after both lanes.
+- V17 (final audit, after V11): lane A T01 → T09 → T05 → T06 → T08 → T04 → T07 → T02 → T11 → T10; lane B T03 → T12 → T21, T19 → T13 → T14 → T15 → T16 → T17 → T18 → T20 (dependencies in [`tasks/V17.md`](tasks/V17.md)).
 
-Single-lane run order: V0 → V2 → V3 → V13 → V6 → V7 → V4 → V9 → V12 → V14 → V8 → V5 → V10 → V16 → V15 → V11. **V1 (fake engine) is paused by the owner (2026-12-03)** and rejoins right after V0 if resumed; V2 no longer depends on it. Each slice closes (`--close V<n>`) before the next starts. Reasons: V1 first because every later task's gate and demo walkthrough depend on it; V7 is the largest quality gain and is deterministic, so it is early; V5 and V8 change the largest structures and wait for data from earlier slices.
+Single-lane run order: V0 → V2 → V3 → V13 → V6 → V7 → V4 → V9 → V12 → V14 → V8 → V5 → V10 → V16 → V15 → V11 → V17. **V1 (fake engine) is paused by the owner (2026-12-03)** and rejoins right after V0 if resumed; V2 no longer depends on it. Each slice closes (`--close V<n>`) before the next starts. Reasons: V1 first because every later task's gate and demo walkthrough depend on it; V7 is the largest quality gain and is deterministic, so it is early; V5 and V8 change the largest structures and wait for data from earlier slices.
 
 | Slice | Title | Tasks | Cards |
 |---|---|---|---|
@@ -99,6 +100,7 @@ Single-lane run order: V0 → V2 → V3 → V13 → V6 → V7 → V4 → V9 → 
 | [V14](tasks/V14.md) | Carried-forward production features (keyframes, voices, Idea node, import, spend log, ...) | 13 | cut |
 | [V15](tasks/V15.md) | Release hardening | 6 | cut |
 | [V16](tasks/V16.md) | Export and import (PLAN 4.x, S22) | 6 | cut |
+| [V17](tasks/V17.md) | Final audit fixes (HANDOFF §6 audit: catalogue gaps, Shots/Studio/Home wiring, film context, reopened status) | 21 | rows; cut at slice start |
 
 **Why V0–V2 have cards and V3–V11 have rows.** The redesign's later cards were revised after earlier slices taught something (it needed amendments 1–6). The rows below carry goal, files, dependencies and acceptance headline; a `kine-planner` run cuts each slice's rows into cards at the start of that slice (RUNBOOK §"Start a slice"), using what the previous slice's verification report found.
 
