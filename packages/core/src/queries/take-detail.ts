@@ -3,6 +3,7 @@
 import { KineErrorSchema, type KineError, TakeDetailPayloadSchema, TakeDetailResultSchema, type TakeDetailResult } from '@kine/schema';
 import { kineError } from '../errors';
 import { redactSecrets } from '../providers/http';
+import { readReviewRecord } from '../review/record';
 import { defineQuery } from './define';
 
 interface TakeRow {
@@ -173,6 +174,7 @@ export const query = defineQuery({
       expiresAt,
       expiryWarning,
       lessonsUsed,
+      review: ((r) => (r.review === null && r.qc === null && r.fixRound === null ? null : r))(readReviewRecord(db, takeId)),
     };
   },
 });

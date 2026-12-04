@@ -169,4 +169,17 @@ describe('take.detail', () => {
       { id: 'L1', text: 'Keep the jacket red.', scope: 'film' },
     ]);
   });
+  it('review: null until a record part exists, then the stored record (V9-T02)', () => {
+    seedTake();
+    expect(run(ctx(), { takeId: TAKE }).review).toBeNull();
+    const rec = {
+      review: { scores: { identity: 4, action: 4, camera: 4, look: 4, technical: 4 }, pass: true, summary: 'ok', issueIds: [], runId: 'r1', reviewedAt: 5 },
+      qc: null,
+      fixRound: null,
+    };
+    db.prepare('UPDATE take SET review_json = ? WHERE id = ?').run(JSON.stringify(rec), TAKE);
+    const r = run(ctx(), { takeId: TAKE });
+    expect(TakeDetailResultSchema.parse(r)).toEqual(r);
+    expect(r.review).toEqual(rec);
+  });
 });

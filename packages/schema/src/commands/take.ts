@@ -41,6 +41,10 @@ export const TakeReportIssueResultSchema = z.strictObject({ issueId: UlidSchema 
 export const TakeAnalyzeIssuePayloadSchema = z.strictObject({ issueId: UlidSchema });
 export const TakeAnalyzeIssueResultSchema = z.strictObject({ issueIds: z.array(UlidSchema), summary: z.string() });
 
+/** `take.review` (V9-T02, 08 §7): Claude scores a shot video take on the rubric and files each problem as a `review` issue. */
+export const TakeReviewPayloadSchema = z.strictObject({ takeId: UlidSchema });
+export const TakeReviewResultSchema = z.strictObject({ takeId: UlidSchema, pass: z.boolean(), issueIds: z.array(UlidSchema) });
+
 /** `take.revise` (DL-99): a new take on the same card from the chosen issues; replaces `take.reviseAfterReject`. */
 export const TakeRevisePayloadSchema = z
   .strictObject({
@@ -70,6 +74,7 @@ declare module "./map" {
     "take.finalize": { payload: z.input<typeof TakeFinalizePayloadSchema>; result: z.output<typeof TakeFinalizeResultSchema> };
     "take.reportIssue": { payload: z.input<typeof TakeReportIssuePayloadSchema>; result: z.output<typeof TakeReportIssueResultSchema> };
     "take.analyzeIssue": { payload: z.input<typeof TakeAnalyzeIssuePayloadSchema>; result: z.output<typeof TakeAnalyzeIssueResultSchema> };
+    "take.review": { payload: z.input<typeof TakeReviewPayloadSchema>; result: z.output<typeof TakeReviewResultSchema> };
     "take.revise": { payload: z.input<typeof TakeRevisePayloadSchema>; result: z.output<typeof TakeReviseResultSchema> };
     "take.select": { payload: z.input<typeof TakeSelectPayloadSchema>; result: z.output<typeof TakeSelectResultSchema> };
     "take.contentRewrite": { payload: z.input<typeof TakeContentRewritePayloadSchema>; result: z.output<typeof TakeContentRewriteResultSchema> };
@@ -81,6 +86,7 @@ defineCommandSchemas({
   "take.finalize": { payload: TakeFinalizePayloadSchema, result: TakeFinalizeResultSchema },
   "take.reportIssue": { payload: TakeReportIssuePayloadSchema, result: TakeReportIssueResultSchema },
   "take.analyzeIssue": { payload: TakeAnalyzeIssuePayloadSchema, result: TakeAnalyzeIssueResultSchema },
+  "take.review": { payload: TakeReviewPayloadSchema, result: TakeReviewResultSchema },
   "take.revise": { payload: TakeRevisePayloadSchema, result: TakeReviseResultSchema },
   "take.select": { payload: TakeSelectPayloadSchema, result: TakeSelectResultSchema },
   "take.contentRewrite": { payload: TakeContentRewritePayloadSchema, result: TakeContentRewriteResultSchema },

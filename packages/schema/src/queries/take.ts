@@ -2,6 +2,7 @@ import * as z from "zod";
 import { KineErrorSchema } from "../errors";
 import { ATTEMPT_STATES } from "../events/attempt";
 import { UlidSchema } from "../ids";
+import { ReviewRecordSchema } from "../review";
 import { defineQuerySchemas } from "./map";
 
 // `take.detail {takeId}` (03 §4, 13 §6): everything the detail overlay shows, from project.db only. The renderer never
@@ -63,6 +64,8 @@ export const TakeDetailResultSchema = z.strictObject({
   expiryWarning: z.boolean().optional(),
   /** DL-100: the lessons the run that wrote this take's prompt was given (from `llm_run.lessons_json`); empty when none. */
   lessonsUsed: z.array(z.strictObject({ id: z.string(), text: z.string(), scope: z.string() })),
+  /** V9-T02: the stored review record (review, QC, fix round); null when all three parts are null. */
+  review: ReviewRecordSchema.nullable().optional(),
 });
 export type TakeDetailResult = z.output<typeof TakeDetailResultSchema>;
 export type TakeDetailAttempt = z.output<typeof TakeDetailAttemptSchema>;
