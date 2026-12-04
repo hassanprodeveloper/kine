@@ -96,7 +96,7 @@ A profile is data, never enforced. One file per type: `packages/core/src/directo
 | voice_ref_asset_id | TEXT NULL | characters only (slice 5) |
 | variant_kind | TEXT NULL | DL-115: `outfit` \| `age` \| `condition`; NULL = base look. A variant is a `look`; shots keep referencing it by `look.id` (`shot_look`, `shot.setLook`); `look.upserted` carries it |
 | derived_from_look_id | TEXT NULL | "changing a locked look creates a new look" |
-| panel_crops_json | TEXT NULL | front/back/headshot crop boxes on the sheet (for Kling elements, Gemini refs) |
+| panel_crops_json | TEXT NULL | front/back/headshot crop boxes on the sheet, each `{x, y, w, h}` as fractions of the image (`PanelCropsSchema`; set by `look.setCrops`; for Kling elements, Gemini refs) |
 | references_json | TEXT NULL | JSON array of `import` asset ids attached to the look as reference images (V14-T18); `sheet.generate` sends them after any revise references, refused before submit over the model's reference limit |
 
 **Reference ownership (DL-115).** Derived, no table: a sheet image belongs to the look whose sheet or companion card holds the take; a voice asset belongs to the look whose `voice_ref_asset_id` names it. Reader `imageOwner(sqlite, assetId)` in `packages/core/src/assets/ownership.ts` returns `{subjectId, lookId, kind, slot: 'sheet'|'sheet_companion'|'voice'} | null`.
