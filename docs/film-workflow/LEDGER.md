@@ -273,7 +273,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V18-T03 | done | kine-builder | kine-reviewer | a56d6c82 | 1 |
 | V18-T04 | done | kine-builder | kine-reviewer | 0dddb3d9 | 2 |
 | V18-T05 | todo | | | | |
-| V18-T06 | todo | | | | |
+| V18-T06 | done | kine-builder | kine-reviewer | 95acb8b2 | 1 |
 | V18-T07 | todo | | | | |
 
 ## Token use per slice (owner fills from `out/run/usage.tsv` at slice close)
