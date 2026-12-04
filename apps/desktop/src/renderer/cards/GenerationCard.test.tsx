@@ -19,9 +19,11 @@ import {
   setMediaResolver,
   badgeFor,
   formatElapsed,
+  FrameChips,
   FrameStrip,
   slotAction,
   type FrameSlot,
+  type FrameChipsProps,
   type FrameStripProps,
   latestAttemptId,
   posterAssetId,
@@ -574,14 +576,33 @@ describe('keyframe slots and stale chain (V14-T01)', () => {
   const none: FrameSlot = { cardId: '', takeId: '', state: '', approved: false };
   const strip = (over: Partial<FrameStripProps> = {}): string =>
     renderToStaticMarkup(
-      <FrameStrip supportsFirst supportsLast start={none} end={none} staleChain={false} busy={false} onSlot={() => undefined} onRegenerate={() => undefined} onDismiss={() => undefined} {...over} />,
+      <FrameStrip supportsFirst supportsLast start={none} end={none} staleChain={false} busy={false} onRegenerate={() => undefined} onDismiss={() => undefined} {...over} />,
     );
 
-  it('shows the slots only when the model supports frames', () => {
-    expect(strip()).toContain('data-testid="frame-start"');
-    expect(strip()).toContain('data-testid="frame-end"');
-    expect(strip({ supportsLast: false })).not.toContain('frame-end');
-    expect(strip({ supportsFirst: false, supportsLast: false })).toBe('');
+  const chips = (over: Partial<FrameChipsProps> = {}): string =>
+    renderToStaticMarkup(<FrameChips projectId="p1" supportsFirst supportsLast start={none} end={none} busy={false} onSlot={() => undefined} {...over} />);
+
+  it('draws the frame chips in the poster well only when the model supports frames (DL-123)', () => {
+    expect(chips()).toContain('data-testid="frame-chips"');
+    expect(chips()).toContain('data-testid="frame-start"');
+    expect(chips()).toContain('data-testid="frame-end"');
+    expect(chips({ supportsLast: false })).not.toContain('frame-end');
+    expect(chips({ supportsFirst: false, supportsLast: false })).toBe('');
+  });
+
+  it('a chip shows the frame image once it has one, and names its action', () => {
+    const ready: FrameSlot = { cardId: 'c', takeId: 't', state: 'ready', approved: false, assetId: 'img1' };
+    const html = chips({ start: ready });
+    expect(html).toContain('src="app-media://p/p1/img1"');
+    expect(html).toContain('aria-label="Approve start frame"');
+    expect(html).toContain('aria-label="Generate end frame"');
+    expect(chips({ end: { ...ready, approved: true } })).toContain('aria-label="End frame approved"');
+    expect(chips({ start: { cardId: 'c', takeId: 't', state: 'generating', approved: false } })).toMatch(/aria-label="Start frame generating"[^>]*disabled=""|disabled=""[^>]*aria-label="Start frame generating"/);
+  });
+
+  it('the strip under the card keeps only frame errors and the stale warning', () => {
+    expect(strip()).toBe('');
+    expect(strip()).not.toContain('frame-start');
   });
 
   it('shows the stale warning with Regenerate and Dismiss', () => {

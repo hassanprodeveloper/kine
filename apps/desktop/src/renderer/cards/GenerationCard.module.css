@@ -31,3 +31,59 @@
   top: var(--menu-y);
   z-index: var(--z-popover);
 }
+
+/* DL-123: start/end frame chips, stacked in the poster well's top-right (the badge holds the top-left, the pills the bottom). No reference draws them. */
+.frames {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.frame {
+  position: relative;
+  width: 32px;
+  height: 18px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--scrim);
+  color: var(--on-brand);
+  cursor: pointer;
+}
+
+.frame:disabled {
+  cursor: default;
+}
+
+.frame:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.frameReady {
+  border-color: var(--brand);
+}
+
+.frameApproved {
+  border-color: var(--success);
+}
+
+.frameImg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.frameGlyph {
+  position: relative;
+}
