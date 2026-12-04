@@ -67,6 +67,17 @@ describe('ElementPanel (DL-71)', () => {
     expect(sheetsTabLabel('prop')).toBe('Sheets');
   });
 
+  it('Details shows the design card: six fields for a character, four for a location (V4-T07)', () => {
+    const count = (html: string): number => (html.match(/<div class="k-section" data-testid="design-card">/g) ?? []).length;
+    const c = panel('c1', 'details');
+    expect(count(c)).toBe(1);
+    for (const l of ['Face', 'Hair', 'Build', 'Costume', 'Palette', 'Marks']) expect(c).toContain(`>${l}<`);
+    expect(c).not.toContain('>Shape<');
+    const loc = panel('l1', 'details');
+    for (const l of ['Layout', 'Era', 'Palette', 'Marks']) expect(loc).toContain(`>${l}<`);
+    expect(loc).not.toContain('>Face<');
+  });
+
   it('Details shows the subject fields form with the subject name', () => {
     const html = panel('c1', 'details');
     expect(html).toContain('data-testid="subject-fields"');

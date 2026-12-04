@@ -11,7 +11,7 @@ import { Icon } from '../shell/icons';
 import { SkillPicker } from '../skills/SkillPicker';
 import { useKine } from '../store';
 import { clearSheetDraft, lastSheetModelId, patchSheetDraft, rememberSheetModel, selectSheetDraft, writeSheetPrompt, type SheetDraft } from '../store/sheet-drafts';
-import { Badge, Progress, TextArea } from '../ui';
+import { Badge, Progress, TextArea, Tooltip } from '../ui';
 import { Dialog } from './Dialog';
 import { DraftFirstCheck, draftOverride, draftQuoteLines, NO_DRAFT_SIZE_HINT, useDraftDefault } from '../canvas/GenerationForm';
 import { quoteLabel } from '@kine/schema';
@@ -23,6 +23,7 @@ export const OUTPUT: Record<string, string> = {
   location: 'One wide establishing image, 16:9',
 };
 
+export const NO_IMAGE_MODEL = 'No image model chosen';
 export const NO_MODEL_HINT = 'Add an image provider key in Settings → Providers';
 export const WRITING_PLACEHOLDER = 'Claude is writing the prompt…';
 
@@ -83,6 +84,17 @@ export function GenerateSheetPanelView(p: GenerateSheetPanelViewProps) {
   const d = p.draft;
   const writing = d.status === 'writing';
   const noModel = p.models.length === 0;
+  const generateBtn = (
+    <button
+      className="k-btn k-btn--primary k-btn--sm"
+      type="button"
+      disabled={noModel || writing || d.prompt === null || d.prompt.trim() === ''}
+      onClick={p.onGenerate}
+    >
+      <Icon name="sparkle" size={15} />
+      Generate sheet
+    </button>
+  );
   const showPrompt = writing || d.prompt !== null;
   const error = p.sendError ?? d.error;
   return (
@@ -176,15 +188,11 @@ export function GenerateSheetPanelView(p: GenerateSheetPanelViewProps) {
         <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={noModel || writing || d.description.trim() === ''} onClick={p.onWritePrompt}>
           Generate prompt
         </button>
-        <button
-          className="k-btn k-btn--primary k-btn--sm"
-          type="button"
-          disabled={noModel || writing || d.prompt === null || d.prompt.trim() === ''}
-          onClick={p.onGenerate}
-        >
-          <Icon name="sparkle" size={15} />
-          Generate sheet
-        </button>
+        {noModel ? (
+          <Tooltip text={NO_IMAGE_MODEL} placement="top">{generateBtn}</Tooltip>
+        ) : (
+          generateBtn
+        )}
       </div>
     </>
   );

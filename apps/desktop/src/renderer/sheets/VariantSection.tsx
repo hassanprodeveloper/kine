@@ -4,6 +4,7 @@
 // re-renders exactly that section (Q-1-106). Upload and Generate with AI open their dialogs for this `lookId`.
 import { memo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { VARIANT_KINDS } from '@kine/schema';
 import { imageUrl, selectCardView, sendCardCommand } from '../cards/GenerationCard';
 import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
@@ -207,6 +208,11 @@ export function showRegisterIdentity(kind: string, locked: boolean, identityStat
   return accessAvailable && kind === 'character' && locked && identityStatus !== 'active' && identityStatus !== 'processing' && identityStatus !== 'pending';
 }
 
+/** The kind select's options; Base is no label (`variantKind: null`). */
+export const VARIANT_KIND_OPTIONS: { value: string; label: string }[] = [{ value: '', label: 'Base' }, ...VARIANT_KINDS.map((k) => ({ value: k, label: k[0]!.toUpperCase() + k.slice(1) }))];
+/** The `look.update` payload of a kind change: Base sends `null`. */
+export const variantKindPayload = (lookId: string, value: string) => ({ lookId, variantKind: value === '' ? null : (value as (typeof VARIANT_KINDS)[number]) });
+
 export const VariantSection = memo(function VariantSection({ projectId, subjectId, lookId, kind, subjectName, lockedNames, onRemoved }: VariantSectionProps) {
   const v = useKine(useShallow((s) => selectLookView(s, lookId)));
   const card = useKine(useShallow((s) => {
@@ -214,6 +220,7 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
     return { state: c.state, assetId: c.assetId, attemptId: c.attemptId, errorMessage: c.errorMessage };
   }));
   const access = useKine(registrationAvailable);
+  const variantKind = useKine((st) => ((st.entities['looks']?.[lookId] as { variant_kind?: string | null } | undefined)?.variant_kind) ?? '');
   const [dialog, setDialog] = useState<'lock' | 'upload' | 'generate' | 'view' | 'remove' | 'compare' | 'replace' | 'inspect' | 'revise' | 'crops' | null>(null);
   const [picked, setPicked] = useState<SheetVersion | null>(null);
   const takes = useKine((st) => st.entities['takes']);
@@ -284,6 +291,24 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
   return (
     <section className={css['stack']} data-testid="variant-section" data-look-id={lookId} data-locked={locked ? 'true' : 'false'} aria-label={v.name}>
       <h3 className="k-node__title">{v.name}</h3>
+      <div className="k-field nodrag">
+        <label className="k-field__label" htmlFor={`variant-kind-${lookId}`}>
+          Kind
+        </label>
+        <select
+          id={`variant-kind-${lookId}`}
+          className="k-sel"
+          value={variantKind}
+          disabled={busy}
+          onChange={(e) => run(() => getKine().command('look.update', variantKindPayload(lookId, e.target.value), stream))}
+        >
+          {VARIANT_KIND_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </div>
       <SheetPreview
         kind={pk}
         src={src}

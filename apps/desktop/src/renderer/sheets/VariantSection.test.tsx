@@ -22,7 +22,7 @@ vi.mock('react', async (orig) => {
 vi.mock('react-dom', async (orig) => ({ ...(await orig<typeof import('react-dom')>()), createPortal: (n: unknown) => n }));
 vi.mock('../kine', () => ({ getKine: () => ({ command: () => Promise.resolve({}), query: () => Promise.resolve({}) }) }));
 
-import { finalizableDraft, finalizePayload, VariantSection } from './VariantSection';
+import { finalizableDraft, finalizePayload, VariantSection, variantKindPayload, VARIANT_KIND_OPTIONS } from './VariantSection';
 
 const seed = (patch: Partial<ReturnType<typeof kineStore.getState>>): void => {
   kineStore.setState(patch);
@@ -78,5 +78,13 @@ describe('Finalize a sheet draft (V4-T11)', () => {
     expect(finalizableDraft({ a: takes.a }, 'c')).toBe('a');
     expect(finalizableDraft(takes, 'c')).toBe('');
     expect(finalizePayload('a')).toEqual({ takeId: 'a' });
+  });
+});
+
+describe('Variant kind (V4-T07)', () => {
+  it('Kind select lists Base, Outfit, Age, Condition; a change sends variantKind, Base sends null', () => {
+    expect(VARIANT_KIND_OPTIONS.map((o) => o.label)).toEqual(['Base', 'Outfit', 'Age', 'Condition']);
+    expect(variantKindPayload('k1', 'age')).toEqual({ lookId: 'k1', variantKind: 'age' });
+    expect(variantKindPayload('k1', '')).toEqual({ lookId: 'k1', variantKind: null });
   });
 });

@@ -26,6 +26,7 @@ describe('EditByPrompt (V4-T04)', () => {
   it('an unlocked look shows the disabled state with the tooltip', () => {
     const html = renderToStaticMarkup(<EditByPromptView {...base} locked={false} instruction="x" />);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Edit/);
-    expect(html).toContain(`title="${LOCK_FIRST}"`);
+    expect(html).toContain(`role="tooltip"`);
+    expect(html).toContain(LOCK_FIRST);
   });
 });

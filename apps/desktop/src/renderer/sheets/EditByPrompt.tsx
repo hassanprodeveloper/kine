@@ -5,11 +5,15 @@
 import { useEffect, useState } from 'react';
 import { quoteLabel } from '@kine/schema';
 import { getKine } from '../kine';
-import { Button, TextArea } from '../ui';
+import { Button, TextArea, Tooltip } from '../ui';
 import { referenceModels } from './RevisePanel';
 import css from './VariantSection.module.css';
 
 export const LOCK_FIRST = 'Lock a version first.';
+export const NO_REFERENCE_MODEL = 'Pick a model that takes a reference image';
+
+/** Why Edit is disabled for a reason other than an empty instruction or a busy engine (V4-T07, A-12). */
+export const editDisabledReason = (locked: boolean, modelCount: number): string | null => (!locked ? LOCK_FIRST : modelCount === 0 ? NO_REFERENCE_MODEL : null);
 
 /** The `sheet.revise` payload of an edit by prompt: no `fromTakeId`. */
 export function editPayload(lookId: string, instruction: string, modelId: string | null) {
@@ -30,7 +34,8 @@ export interface EditByPromptViewProps {
 }
 
 export function EditByPromptView(p: EditByPromptViewProps) {
-  const ready = p.locked && p.instruction.trim() !== '' && !p.busy;
+  const reason = editDisabledReason(p.locked, p.models.length);
+  const ready = reason === null && p.instruction.trim() !== '' && !p.busy;
   return (
     <div className={`nodrag ${css['stack']}`} data-testid="edit-by-prompt">
       <div className="k-overline">Edit by prompt</div>
@@ -50,11 +55,17 @@ export function EditByPromptView(p: EditByPromptViewProps) {
         </select>
       </div>
       <div className={css['actions']}>
-        <span title={p.locked ? undefined : LOCK_FIRST}>
+        {reason !== null ? (
+          <Tooltip text={reason}>
+            <Button variant="secondary" disabled={!ready} onClick={p.onEdit}>
+              Edit
+            </Button>
+          </Tooltip>
+        ) : (
           <Button variant="secondary" disabled={!ready} onClick={p.onEdit}>
             Edit
           </Button>
-        </span>
+        )}
         {p.quote !== null ? <span className="k-field__help">{p.quote}</span> : null}
       </div>
       {p.error !== null ? (

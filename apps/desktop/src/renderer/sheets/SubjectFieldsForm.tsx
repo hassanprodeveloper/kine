@@ -3,6 +3,7 @@
 // The design has no fields form on the sheet node (MIGRATION.md §7): it is drawn with `k-field` (TextField.md), the
 // missing mark is a warning `k-badge`, and Save fields is a small primary `k-btn`.
 import { useState } from 'react';
+import { ALL_DESIGN_KEYS, DESIGN_FIELD_LABELS, DESIGN_FIELDS, type DesignKey, type SubjectKind } from '@kine/schema';
 import { Badge, Button, Input, TextArea } from '../ui';
 
 export const FIELD_KEYS = ['role', 'ageRange', 'look', 'personality', 'voiceDescription'] as const;
@@ -31,17 +32,20 @@ export function missingKeys(fields: StoredFields | undefined): FieldKey[] {
   });
 }
 
-export type FieldsDraft = Record<FieldKey, string>;
+/** Extraction keys and design-card keys (V4-T07, DL-115) share one draft; both live in `subject.fields_json`. */
+export type AnyFieldKey = FieldKey | DesignKey;
+const ALL_KEYS: readonly AnyFieldKey[] = [...FIELD_KEYS, ...ALL_DESIGN_KEYS];
+export type FieldsDraft = Record<AnyFieldKey, string>;
 
 export function toFieldsDraft(fields: StoredFields | undefined): FieldsDraft {
   const out = {} as FieldsDraft;
-  for (const k of FIELD_KEYS) out[k] = fields?.[k]?.value ?? '';
+  for (const k of ALL_KEYS) out[k] = fields?.[k]?.value ?? '';
   return out;
 }
 
 export interface SubjectPatch {
   name?: string;
-  fields?: Partial<Record<FieldKey, string | null>>;
+  fields?: Partial<Record<AnyFieldKey, string | null>>;
 }
 
 /** Only what changed; a cleared field is sent as null. Null when nothing changed or the name is blank. */
@@ -50,7 +54,7 @@ export function diffSubject(stored: { name: string; fields: StoredFields | undef
   if (draft.name.trim() === '') return null;
   if (draft.name.trim() !== stored.name) patch.name = draft.name.trim();
   const base = toFieldsDraft(stored.fields);
-  for (const k of FIELD_KEYS) {
+  for (const k of ALL_KEYS) {
     if (draft.fields[k].trim() === base[k].trim()) continue;
     (patch.fields ??= {})[k] = draft.fields[k].trim() === '' ? null : draft.fields[k];
   }
@@ -71,6 +75,7 @@ export function SubjectFieldsForm(p: SubjectFieldsFormProps) {
   const [draft, setDraft] = useState<{ name: string; fields: FieldsDraft } | null>(null);
   const current = draft ?? { name: p.name, fields: toFieldsDraft(p.fields) };
   const patch = draft === null ? null : diffSubject({ name: p.name, fields: p.fields }, draft);
+  const designKeys: readonly DesignKey[] = p.kind in DESIGN_FIELDS ? DESIGN_FIELDS[p.kind as SubjectKind] : [];
   const missing = new Set<string>(missingKeys(p.fields));
   return (
     <div className="nodrag nowheel" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }} data-testid="subject-fields">
@@ -101,6 +106,17 @@ export function SubjectFieldsForm(p: SubjectFieldsFormProps) {
           </label>
         );
       })}
+      {designKeys.length > 0 ? (
+        <div className="k-section" data-testid="design-card">
+          <div className="k-overline">Design card</div>
+          {designKeys.map((k) => (
+            <label key={k} className="k-field">
+              <span className="k-field__label">{DESIGN_FIELD_LABELS[k]}</span>
+              <Input value={current.fields[k]} disabled={p.busy} onChange={(e) => setDraft({ ...current, fields: { ...current.fields, [k]: e.target.value } })} />
+            </label>
+          ))}
+        </div>
+      ) : null}
       {p.error !== null ? (
         <div role="alert">
           <Badge tone="danger">{p.error}</Badge>

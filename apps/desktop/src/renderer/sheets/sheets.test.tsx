@@ -28,7 +28,8 @@ describe('SubjectFieldsForm', () => {
   it('every field is an input, null ones too; an inferred field shows its hint until edited (DL-86)', () => {
     const inferred: StoredFields = { ...fields, look: { value: 'red jacket', source: 'inferred', missing: false } };
     const html = renderToStaticMarkup(<SubjectFieldsForm kind="character" name="Esme" fields={inferred} busy={false} error={null} onSave={() => Promise.resolve(true)} />);
-    expect(html.match(/<input|<textarea/g)).toHaveLength(6);
+    // 6 extraction inputs + 6 design-card inputs (V4-T07)
+    expect(html.match(/<input|<textarea/g)).toHaveLength(12);
     expect(html.match(/Inferred from the script/g)).toHaveLength(1);
     expect(html).toContain('data-testid="inferred-look"');
     expect(renderToStaticMarkup(<SubjectFieldsForm kind="character" name="Esme" fields={fields} busy={false} error={null} onSave={() => Promise.resolve(true)} />)).not.toContain('Inferred from the script');
@@ -118,6 +119,7 @@ describe('other views', () => {
     expect(none).toContain('Providers');
     expect(none).toMatch(/<button[^>]*disabled[^>]*>Generate prompt<\/button>/);
     expect(none).toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>).)*Generate sheet<\/button>/);
+    expect(none).toContain('No image model chosen');
     expect(renderToStaticMarkup(<GenerateSheetPanelView {...p} kind="prop" />)).toContain('Describe the variant');
     expect(panelCopy('character', 'Ali', 'Variant 2').title).toBe('Generate sheet · Ali · Variant 2');
   });
