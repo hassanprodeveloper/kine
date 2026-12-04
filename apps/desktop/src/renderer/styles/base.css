@@ -61,3 +61,15 @@ select {
 [data-drag-region] input {
   -webkit-app-region: no-drag;
 }
+
+/* No spinner arrows on any number input; values are typed. */
+input[type='number'] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+}
