@@ -3,6 +3,7 @@
 // Operations are listed in the order the run first dispatches them.
 export const WALKTHROUGH: { stage: string; operations: string[]; queries: string[] }[] = [
   { stage: 'project', operations: ['project.create', 'project.open'], queries: [] },
+  { stage: 'idea', operations: ['idea.update', 'idea.expand', 'script.generate'], queries: [] },
   {
     stage: 'script',
     operations: ['script.paste', 'treatment.write', 'treatment.update', 'script.approve', 'script.review'],
@@ -43,6 +44,11 @@ export const WALKTHROUGH: { stage: string; operations: string[]; queries: string
     queries: [],
   },
   {
+    stage: 'llm steps',
+    operations: ['style.derive', 'shot.check', 'scene.editWithClaude', 'sheet.writePrompt', 'sheet.inspect', 'take.reportIssue', 'take.analyzeIssue', 'issue.remember'],
+    queries: [],
+  },
+  {
     stage: 'exports',
     operations: ['export.takes', 'export.timeline', 'export.cancel', 'export.retryDelivery'],
     queries: [],
@@ -63,19 +69,19 @@ const ex = (reason: string, ...types: string[]): { type: string; reason: string 
 export const EXCLUDED: { type: string; reason: string }[] = [
   ...ex(SPEND, 'card.generate', 'sheet.generate', 'shots.generateDrafts', 'scene.runFixRound'),
   ...ex(OS, 'app.pickDirectory', 'app.revealDataFolder', 'media.reveal', 'export.reveal', 'export.chooseDestination', 'shell.openUrl', 'llm.openLogin', 'llm.detect', 'llm.setPath', 'project.locate', 'project.import', 'project.exportFolder', 'sheet.upload', 'skill.import'),
-  ...ex(PROVIDER, 'provider.saveKey', 'provider.testAndSave', 'provider.testKey', 'llm.test', 'sheet.inspect', 'provider.removeKey', 'provider.resume', 'provider.updateSettings', 'script.generate', 'idea.expand', 'style.derive', 'sheet.writePrompt', 'scene.editWithClaude', 'take.analyzeIssue', 'take.reportIssue', 'attempt.confirmUnknown'),
+  ...ex(PROVIDER, 'provider.saveKey', 'provider.testAndSave', 'provider.testKey', 'llm.test', 'provider.removeKey', 'provider.resume', 'provider.updateSettings', 'attempt.confirmUnknown'),
   ...ex(DESTROY, 'project.trash', 'skill.delete'),
   ...ex(
     OFF,
     'scene.recheckFixRound', 'studio.generate', 'take.revise', 'take.contentRewrite', 'card.createKeyframe', 'attempt.retry', 'take.finalize', 'shots.finalizeApproved', 'scene.undoEdit',
-    'canvas.arrange', 'film.updateBrief', 'film.updateGuide', 'idea.skip', 'idea.update', 'issue.remember',
+    'canvas.arrange', 'film.updateBrief', 'film.updateGuide', 'idea.skip',
     'lesson.approve', 'lesson.dismiss', 'lesson.promoteToApp', 'lesson.setEnabled', 'lesson.setUseAppLessons', 'lesson.update',
     'look.lock', 'look.registerIdentity', 'look.setCrops', 'look.setVoiceRef',
     'node.place', 'node.retry', 'node.update',
     'project.setVideoType',
     'scene.reopen', 'scene.resume', 'scene.setSoundPlan', 'scene.styleOverride',
     'script.duplicate', 'script.edit', 'sheet.revise',
-    'shot.check', 'shot.updateMany',
+    'shot.updateMany',
     'studio.attach', 'studio.favorite', 'style.lock', 'style.setPolicy', 'style.update',
   ),
 ];

@@ -46,6 +46,18 @@ describe('walkthrough (DM-11)', () => {
     await rig.stop();
   });
 
+  it('idea: Claude expands the premise and drafts a script version (the script is not approved yet)', async () => {
+    const idea = await rig.ok<{ ideaId: string; nodeId: string }>('idea.update', { premise: { premise: 'A baker and a flood' } });
+    const acts = [{ name: 'Rise', summary: 'Rain starts.' }];
+    rig.script({ kind: 'ok', output: { logline: 'A baker fights a flood.', synopsis: 'She saves the shop.', acts } });
+    await rig.ok('idea.expand', { ideaId: idea.ideaId });
+    expect(rows('SELECT logline, synopsis FROM idea WHERE id = ?', idea.ideaId)).toEqual([{ logline: 'A baker fights a flood.', synopsis: 'She saves the shop.' }]);
+    rig.script({ kind: 'ok', output: { title: 'The Flood', markdown: 'INT. BAKERY - NIGHT\n\nWater rises.\n' } });
+    const gen = await rig.ok<{ versionId: string }>('script.generate', { ideaId: idea.ideaId });
+    expect(rows('SELECT id FROM script_version WHERE id = ?', gen.versionId)).toHaveLength(1);
+
+  });
+
   it('script: paste then approve locks one version and starts the scenes node', async () => {
     const pasted = await rig.ok<{ versionId: string }>('script.paste', { text: SCRIPT });
     expect(await stageOf('script')).toBe('draft');
@@ -344,6 +356,54 @@ describe('walkthrough (DM-11)', () => {
     expect(Array.isArray(dry.items)).toBe(true);
     const purge = await rig.ok<{ items: unknown[]; bytes: number }>('storage.purgeProxies', { projectId: rig.projectId, dryRun: true });
     expect(purge.bytes).toBe(0);
+  });
+
+  it('llm steps: each command that runs one LLM step is walked with a scripted fake-backend output and shows its effect', async () => {
+    // style.derive: description only (an image input would go to a provider)
+    const axes = { lens: '35mm', light: 'Low key', palette: 'Muted', filmLook: 'Grainy', texture: 'Soft', pace: 'Slow' };
+    rig.script({ kind: 'ok', output: { axes } });
+    expect(await rig.ok('style.derive', { description: 'A quiet noir.' })).toEqual({ axes });
+    expect(rows("SELECT state FROM node WHERE type = 'film'")).toEqual([{ state: 'ready' }]);
+
+    // shot.check: the preflight run is stored
+    const shotId = cards()[0]!.shot_id;
+    rig.script({ kind: 'ok', output: { ok: true, issues: [] } });
+    const check = await rig.ok<{ runId: string }>('shot.check', { shotId });
+    expect(rows('SELECT id FROM llm_run WHERE id = ?', check.runId)).toHaveLength(1);
+
+    // scene.editWithClaude: an unapproved throwaway scene
+    const edited = await rig.ok<{ id: string }>('scene.create', { slugline: 'INT. HALL - DAY', summary: 'Before.' });
+    rig.script({ kind: 'ok', output: { reply: 'Shortened it.', summary: 'After the edit.' } });
+    await rig.ok('scene.editWithClaude', { sceneId: edited.id, request: 'Make the summary shorter.' });
+    expect(rows('SELECT summary AS s FROM scene WHERE id = ?', edited.id)).toEqual([{ s: 'After the edit.' }]);
+
+    // sheet.writePrompt and sheet.inspect: a character with one sheet take (ffmpeg and the provider are not involved)
+    const subject = await rig.ok<{ lookId: string; cardId: string }>('subject.create', { kind: 'character', name: 'Baker' });
+    rig.script({ kind: 'ok', output: { prompt: 'A baker in a flour-dusted apron, full body.' } });
+    expect(await rig.ok('sheet.writePrompt', { lookId: subject.lookId, modelId: 'seedream-5.0-lite' })).toEqual({ prompt: 'A baker in a flour-dusted apron, full body.' });
+    const assetId = ulid();
+    const sheetTake = ulid();
+    const sheetRel = 'sheets/characters/baker/variant-1/sheet_v01.png';
+    const sql = rig.open.db.sqlite;
+    sql.prepare("INSERT INTO asset (id, kind, role, rel_path, state, origin, mime, created_at) VALUES (?,'image','sheet',?,'ready','generated','image/png',1)").run(assetId, sheetRel);
+    sql
+      .prepare("INSERT INTO take (id, card_id, number, variant_index, kind, model_id, provider, request_json, status, output_asset_id, created_at) VALUES (?,?,1,0,'standard','seedream-5.5','byteplus','{}','ready',?,1)")
+      .run(sheetTake, subject.cardId, assetId);
+    rig.script({ kind: 'ok', output: { issues: [{ category: 'composition', severity: 'low', note: 'Cropped at the feet.' }], suggestions: ['Show the full body.'] } });
+    expect(await rig.ok('sheet.inspect', { lookId: subject.lookId, takeId: sheetTake })).toMatchObject({ suggestions: ['Show the full body.'] });
+
+    // take.reportIssue (stores the note), take.analyzeIssue (fills it), issue.remember (proposes a lesson)
+    const take = rows<{ id: string }>('SELECT id FROM take WHERE card_id = ? ORDER BY number', cards()[0]!.id)[0]!.id;
+    const reported = await rig.ok<{ issueId: string }>('take.reportIssue', { takeId: take, note: 'The door moves by itself.' });
+    expect(rows('SELECT category, note FROM issue WHERE id = ?', reported.issueId)).toEqual([{ category: null, note: 'The door moves by itself.' }]);
+    const item = { category: 'visual_artifact', severity: 'medium', description: 'The door drifts.', fixInstruction: 'Hold the door still.', likelyCause: 'model_limit' };
+    rig.script({ kind: 'ok', output: { issues: [item], summary: 'One artifact.' } });
+    const analysed = await rig.ok<{ issueIds: string[]; summary: string }>('take.analyzeIssue', { issueId: reported.issueId });
+    expect(analysed).toEqual({ issueIds: [reported.issueId], summary: 'One artifact.' });
+    expect(rows('SELECT category, severity FROM issue WHERE id = ?', reported.issueId)).toEqual([{ category: 'visual_artifact', severity: 'medium' }]);
+    rig.script({ kind: 'ok', output: { lesson: 'Describe fixed objects as static.' } });
+    const remembered = await rig.ok<{ lessonId: string }>('issue.remember', { issueId: reported.issueId });
+    expect(rows('SELECT id FROM lesson WHERE id = ?', remembered.lessonId)).toHaveLength(1);
   });
 
   it('exports: clip and timeline exports are queued, one is cancelled, a failed one is re-delivered (no ffmpeg runs)', async () => {

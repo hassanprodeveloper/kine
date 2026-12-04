@@ -9,6 +9,14 @@ Commands:
 - `project.create`
 - `project.open`
 
+## idea
+
+Commands:
+
+- `idea.update`
+- `idea.expand`
+- `script.generate`
+
 ## script
 
 Commands:
@@ -165,6 +173,19 @@ Commands:
 - `storage.deleteUnselectedTakes`
 - `storage.purgeProxies`
 
+## llm steps
+
+Commands:
+
+- `style.derive`
+- `shot.check`
+- `scene.editWithClaude`
+- `sheet.writePrompt`
+- `sheet.inspect`
+- `take.reportIssue`
+- `take.analyzeIssue`
+- `issue.remember`
+
 ## exports
 
 Commands:
@@ -212,17 +233,9 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `provider.testAndSave` | needs a provider key or the real Claude CLI |
 | `provider.testKey` | needs a provider key or the real Claude CLI |
 | `llm.test` | needs a provider key or the real Claude CLI |
-| `sheet.inspect` | needs a provider key or the real Claude CLI |
 | `provider.removeKey` | needs a provider key or the real Claude CLI |
 | `provider.resume` | needs a provider key or the real Claude CLI |
 | `provider.updateSettings` | needs a provider key or the real Claude CLI |
-| `script.generate` | needs a provider key or the real Claude CLI |
-| `idea.expand` | needs a provider key or the real Claude CLI |
-| `style.derive` | needs a provider key or the real Claude CLI |
-| `sheet.writePrompt` | needs a provider key or the real Claude CLI |
-| `scene.editWithClaude` | needs a provider key or the real Claude CLI |
-| `take.analyzeIssue` | needs a provider key or the real Claude CLI |
-| `take.reportIssue` | needs a provider key or the real Claude CLI |
 | `attempt.confirmUnknown` | needs a provider key or the real Claude CLI |
 | `project.trash` | destroys or moves data outside the run (OS trash, a user-chosen folder) |
 | `skill.delete` | destroys or moves data outside the run (OS trash, a user-chosen folder) |
@@ -239,8 +252,6 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `film.updateBrief` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `film.updateGuide` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `idea.skip` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `idea.update` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `issue.remember` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `lesson.approve` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `lesson.dismiss` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `lesson.promoteToApp` | not part of the script-to-shots pipeline; covered by its own unit test |
@@ -262,7 +273,6 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `script.duplicate` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `script.edit` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `sheet.revise` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `shot.check` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `shot.updateMany` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `studio.attach` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `studio.favorite` | not part of the script-to-shots pipeline; covered by its own unit test |
