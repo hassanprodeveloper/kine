@@ -25,7 +25,7 @@
   scenes/S012_<slug>/
     SH03/keyframes/               start_v01.png, end_v01.png, frames/ (review samples)
     SH03/takes/                   T02_draft_480p_seedance-2-5.mp4 (+ .json sidecar)
-    SH03/review/<takeId>/         contact.jpg, strip_01.jpg … strip_04.jpg (take.runQc, DL-V9-T10)
+    SH03/review/<takeId>/         contact.jpg, strip_01.jpg … strip_04.jpg (take.runQc, DL-117)
   audio/
     voices/<character>/
     dialogue/S012/
@@ -93,7 +93,7 @@ Bundled ffmpeg is an **LGPL** build ([§8](#8-ffmpeg-build--licensing)) — no l
 | Review frame samples | 4 JPEGs at 10/35/65/90 % of duration, 1024 px long edge | `mjpeg` |
 | Last frame (chaining fallback) | PNG of last decodable frame (`-sseof -0.1 -update 1`) | `png` |
 
-**Media checks (DL-V9-T10).** `take.runQc` (free, ffmpeg only, `shot_video` takes, on demand) writes into `scenes/S…/SH…/review/<takeId>/`: `contact.jpg` (12 frames in a 4 × 3 grid, 320 px cells, JPEG; `packages/core/src/qc/sheet.ts`) and up to 4 action strips `strip_NN.jpg` (5 frames 0.2 s apart centred on each key moment: cut boundaries from `shot_cut` first, then the starts of timed findings; none → the middle). Each file is an `asset` row with role `frame_sample`, origin `derived` and `parent_asset_id` = the take's output asset, so the renderer shows it by `app-media://<id>`. Checks (`packages/core/src/qc/checks.ts`), thresholds universal data in `packages/core/src/qc/thresholds.ts`, no per-type override in V9:
+**Media checks (DL-117).** `take.runQc` (free, ffmpeg only, `shot_video` takes, on demand) writes into `scenes/S…/SH…/review/<takeId>/`: `contact.jpg` (12 frames in a 4 × 3 grid, 320 px cells, JPEG; `packages/core/src/qc/sheet.ts`) and up to 4 action strips `strip_NN.jpg` (5 frames 0.2 s apart centred on each key moment: cut boundaries from `shot_cut` first, then the starts of timed findings; none → the middle). Each file is an `asset` row with role `frame_sample`, origin `derived` and `parent_asset_id` = the take's output asset, so the renderer shows it by `app-media://<id>`. Checks (`packages/core/src/qc/checks.ts`), thresholds universal data in `packages/core/src/qc/thresholds.ts`, no per-type override in V9:
 
 | Check | Severity | Fails when |
 |---|---|---|

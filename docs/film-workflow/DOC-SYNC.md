@@ -1,7 +1,5 @@
-# DOC-SYNC V14
+# DOC-SYNC (slice V4)
 
-- `docs/spec/README.md` has no decision-log row named `DL-<TaskID>`. The last row is DL-116, and all rows are numeric. Nothing was renumbered.
-- A grep of `docs/`, `packages/` and `apps/` for `DL-V<n>` finds no live references. The only hits are quotes of old ids in the earlier V15 report, which this file replaces.
-- `A-<TaskID>-<n>` assumption ids unchanged.
-- Files changed: this report only.
-- Open owner questions: none.
+- Renumbered decision-log row `DL-V9-T10` to `DL-117` (next free after DL-116) in `docs/spec/README.md`.
+- References updated in spec 02, 03, 08, 10 and the cards/verification files of V9-T10, V9-T12, V12-T05, V12-T08.
+- `A-<TaskID>-<n>` ids unchanged. No other statements changed; no open owner questions.
