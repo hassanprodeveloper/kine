@@ -39,6 +39,7 @@ Run `bash scripts/task-gate.sh <ID> [--static <screen>]... [--live <screen>]...`
 | Live-seeded screen | recorded only; the owner signs off the live look once per slice |
 
 New behavior IDs in this plan use the namespace `DM` (demo), `ST` (stages), `SL` (style), `AS` (assets), `SQ` (sequences), `SB` (scene bible), `SG` (segments), `CT` (continuity), `RV` (review). A card's `IDs:` line lists them; the spec file is named `<ID>-<slug>.spec.ts`.
+A UI card also lists the desktop-UX rows it touches (`DUX<n>`, `docs/spec/17-desktop-ux.md`), after any handoff G/M ID the row maps to; the gate then runs a `DUX<n>-*.spec.ts` when one exists.
 
 ## Tests
 
