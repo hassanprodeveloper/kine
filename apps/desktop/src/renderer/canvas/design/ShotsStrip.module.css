@@ -1,0 +1,12 @@
+/* W22: the Shots strip scrolls sideways (bundle.css .k-vstrip clips it). The fade stays until the last card is in view. */
+.scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+.scroll[data-at-end='true'] {
+  -webkit-mask-image: none;
+  mask-image: none;
+}

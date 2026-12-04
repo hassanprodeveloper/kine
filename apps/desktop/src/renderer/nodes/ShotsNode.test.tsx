@@ -68,7 +68,7 @@ describe('Shots node strip (W22)', () => {
       />,
     );
     expect(html).toMatch(/^<div class="k-node k-node--shots"/);
-    const strip = /<div class="k-vstrip" data-testid="shots-strip">(.*)<\/div><\/div><div class="k-node__foot">/s.exec(html)?.[1] ?? '';
+    const strip = /<div class="k-vstrip [^"]* nodrag" data-testid="shots-strip">(.*)<\/div><\/div><div class="k-node__foot">/s.exec(html)?.[1] ?? '';
     expect([...strip.matchAll(/data-card-id="([^"]+)"/g)].map((m) => m[1])).toEqual(['c0', 'c1']);
     expect(strip).toMatch(/<span class="k-vlink"><svg/);
     expect(html).toContain('<span class="k-node__sub">1 of 2 approved</span>');
