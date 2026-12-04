@@ -1,0 +1,15 @@
+/* Length input: the number on the left, the unit dropdown on the right, inside one k-input box. */
+.duration input[type='number'] {
+  appearance: textfield;
+}
+
+.unit {
+  flex: 0 0 auto;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: 400 13px/20px var(--font-sans);
+  cursor: pointer;
+  padding: 0 var(--space-1);
+}

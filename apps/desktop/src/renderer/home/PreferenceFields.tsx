@@ -1,7 +1,9 @@
 // "What the director needs" (V3-T07, DL-111 (3), A-19): the video type's inputs as one form, every field optional.
 // The component is controlled; the parent keeps only the keys the user touched, so untouched fields are stored as defaults.
 import type { ProfileInput } from '@kine/schema';
+import { useState } from 'react';
 import { Button, Input, TextArea } from '../ui';
+import fieldStyles from './PreferenceFields.module.css';
 import styles from './NewFilmDialog.module.css';
 
 export type FieldInput = Pick<ProfileInput, 'key' | 'label' | 'type' | 'why' | 'options'> & { default: unknown };
@@ -13,7 +15,7 @@ export interface CustomRow {
 
 /** The common inputs (a renderer copy of `COMMON_INPUTS` in core; core is not imported here) except `aspectRatio`, which stays in More options. */
 const COMMON: readonly FieldInput[] = [
-  { key: 'lengthSec', label: 'Length (seconds)', type: 'number', default: null, why: 'Sets how much story the film can hold.' },
+  { key: 'lengthSec', label: 'Length', type: 'number', default: null, why: 'Sets how much story the film can hold.' },
   { key: 'language', label: 'Language', type: 'text', default: 'English', why: 'Dialogue and on-screen text use it.' },
   { key: 'voice', label: 'Voice', type: 'text', default: null, why: 'How the narrator or speakers should sound.' },
   { key: 'subtitles', label: 'Subtitles', type: 'boolean', default: false, why: 'Whether the export burns in or ships captions.' },
@@ -71,6 +73,57 @@ export interface PreferenceFieldsProps {
   sources?: Readonly<Record<string, 'user' | 'default' | 'inferred'>>;
 }
 
+export type DurationUnit = 'seconds' | 'minutes' | 'hours';
+export const UNIT_SECONDS: Readonly<Record<DurationUnit, number>> = { seconds: 1, minutes: 60, hours: 3600 };
+
+/** A seconds value shown in `unit`, at most 2 decimals, no trailing zeros. */
+export function showIn(seconds: number, unit: DurationUnit): string {
+  return String(Math.round((seconds / UNIT_SECONDS[unit]) * 100) / 100);
+}
+
+/** Length input: the stored value is always seconds; the unit only changes how it is typed and shown. */
+function DurationControl({ id, value, onChange }: { id: string; value: number | undefined; onChange(seconds: number | undefined): void }) {
+  const [unit, setUnit] = useState<DurationUnit>('seconds');
+  const [text, setText] = useState<string | null>(null);
+  // The typed text wins while it still maps to the stored value; otherwise (default, inference) show the stored value.
+  const typed = text === null || text === '' ? NaN : Number(text);
+  const consistent = text !== null && (value === undefined ? text === '' : Math.round(typed * UNIT_SECONDS[unit]) === value);
+  const shown = consistent ? (text as string) : value === undefined ? '' : showIn(value, unit);
+  const changeUnit = (next: DurationUnit): void => {
+    setUnit(next);
+    if (value === undefined) return setText(null);
+    // Convert the existing value; a larger unit that would show less than 1 is reset instead.
+    if (next !== 'seconds' && value / UNIT_SECONDS[next] < 1) {
+      setText('');
+      onChange(undefined);
+      return;
+    }
+    setText(showIn(value, next));
+  };
+  return (
+    <Input
+      id={id}
+      type="number"
+      min={0}
+      step="any"
+      className={fieldStyles['duration']}
+      value={shown}
+      onChange={(e) => {
+        setText(e.target.value);
+        const n = Number(e.target.value);
+        onChange(e.target.value === '' || Number.isNaN(n) ? undefined : Math.round(n * UNIT_SECONDS[unit]));
+      }}
+      after={
+        <select aria-label="Length unit" className={fieldStyles['unit']} value={unit} onChange={(e) => changeUnit(e.target.value as DurationUnit)}>
+          <option value="seconds">seconds</option>
+          <option value="minutes">minutes</option>
+          <option value="hours">hours</option>
+        </select>
+      }
+    />
+  );
+}
+
 function Control({ input, value, onTouch }: { input: FieldInput; value: unknown; onTouch(key: string, value: unknown): void }) {
   const id = `pref-${input.key}`;
   const key = input.key;
@@ -98,6 +151,9 @@ function Control({ input, value, onTouch }: { input: FieldInput; value: unknown;
     const lines = Array.isArray(value) ? (value as string[]) : [];
     return <TextArea id={id} placeholder="One per line" value={lines.join('\n')} onChange={(e) => onTouch(key, e.target.value === '' ? undefined : e.target.value.split('\n'))} />;
   }
+  if (key === 'lengthSec' && input.type === 'number') {
+    return <DurationControl id={id} value={typeof value === 'number' ? value : undefined} onChange={(v) => onTouch(key, v)} />;
+  }
   if (input.type === 'number') {
     return (
       <Input
@@ -121,7 +177,7 @@ export function PreferenceFields({ inputs, touched, onTouch, custom, onCustom, s
         <div key={input.key} className="k-field" data-pref={input.key}>
           {input.type === 'boolean' ? null : (
             <label className="k-field__label" htmlFor={`pref-${input.key}`}>
-              {input.label}
+              {input.key === 'lengthSec' ? 'Length' : input.label}
             </label>
           )}
           <Control input={input} value={fieldValue(input, touched)} onTouch={onTouch} />
