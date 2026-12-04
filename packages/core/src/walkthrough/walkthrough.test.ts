@@ -352,6 +352,7 @@ describe('walkthrough (DM-11)', () => {
     const made = await rig.ok<{ shotId: string }>('shot.create', { sceneId: a, prompt: 'A hall, empty.', durationSec: 4 });
     await rig.ok('shot.update', { shotId: made.shotId, durationSec: 5 });
     expect(rows('SELECT duration_sec AS d FROM shot WHERE id = ?', made.shotId)).toEqual([{ d: 5 }]);
+    expect(await rig.ok('shot.preflight', { shotId: made.shotId })).toEqual({ issues: expect.any(Array) });
     await rig.ok('shot.dismissStaleChain', { shotId: made.shotId });
 
     const dry = await rig.ok<{ items: unknown[] }>('storage.deleteUnselectedTakes', { scope: 'project', id: rig.projectId, dryRun: true });

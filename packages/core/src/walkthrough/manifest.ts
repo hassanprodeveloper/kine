@@ -40,7 +40,7 @@ export const WALKTHROUGH: { stage: string; operations: string[]; queries: string
   },
   {
     stage: 'structure',
-    operations: ['sequence.update', 'sequence.split', 'sequence.moveScene', 'sequence.merge', 'shot.create', 'shot.update', 'shot.dismissStaleChain', 'storage.deleteUnselectedTakes', 'storage.purgeProxies'],
+    operations: ['sequence.update', 'sequence.split', 'sequence.moveScene', 'sequence.merge', 'shot.create', 'shot.update', 'shot.preflight', 'shot.dismissStaleChain', 'storage.deleteUnselectedTakes', 'storage.purgeProxies'],
     queries: [],
   },
   {

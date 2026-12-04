@@ -169,6 +169,7 @@ Commands:
 - `sequence.merge`
 - `shot.create`
 - `shot.update`
+- `shot.preflight`
 - `shot.dismissStaleChain`
 - `storage.deleteUnselectedTakes`
 - `storage.purgeProxies`
