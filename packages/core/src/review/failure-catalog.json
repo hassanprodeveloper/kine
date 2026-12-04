@@ -1,0 +1,20 @@
+{
+  "entries": [
+    { "key": "character_inconsistency", "source": "review", "label": "Character does not match", "defaultRung": "reference_swap" },
+    { "key": "outfit_or_prop_drift", "source": "review", "label": "Outfit or prop changed", "defaultRung": "reference_swap" },
+    { "key": "missing_object", "source": "review", "label": "Object is missing", "defaultRung": "prompt_edit" },
+    { "key": "extra_object", "source": "review", "label": "Unwanted object appears", "defaultRung": "prompt_edit" },
+    { "key": "composition", "source": "review", "label": "Framing is wrong", "defaultRung": "prompt_edit" },
+    { "key": "camera_motion", "source": "review", "label": "Camera move is wrong", "defaultRung": "prompt_edit" },
+    { "key": "anatomy_artifact", "source": "review", "label": "Body looks wrong", "defaultRung": "model_change" },
+    { "key": "visual_artifact", "source": "review", "label": "Visual glitch", "defaultRung": "model_change" },
+    { "key": "style_drift", "source": "review", "label": "Style drifts", "defaultRung": "prompt_edit" },
+    { "key": "text_or_watermark", "source": "review", "label": "Text or watermark shows", "defaultRung": "prompt_edit" },
+    { "key": "prompt_ambiguity", "source": "review", "label": "Prompt was unclear", "defaultRung": "prompt_edit" },
+    { "key": "model_limit", "source": "review", "label": "Model cannot do this", "defaultRung": "model_change" },
+    { "key": "black_frames", "source": "qc", "label": "Black frames", "defaultRung": "prompt_edit" },
+    { "key": "duration_mismatch", "source": "qc", "label": "Wrong duration", "defaultRung": "model_change" },
+    { "key": "loudness_off", "source": "qc", "label": "Loudness is off", "defaultRung": "prompt_edit" },
+    { "key": "silence_gap", "source": "qc", "label": "Silent gap", "defaultRung": "prompt_edit" }
+  ]
+}
