@@ -1,0 +1,1 @@
+{ "_note": "Synthetic; flat response_format and the 'success' spelling (A-V18-T06-1).", "response": { "status": 200, "body": { "id": "mm-task-1", "status": "success", "content": { "url": "https://result.example.invalid/mm/video-1.mp4" } } } }

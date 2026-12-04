@@ -1,0 +1,10 @@
+{
+  "_note": "Synthetic golden: first+last frame forces ratio adaptive (MM-5).",
+  "input": { "prompt": "The fox leaps", "params": { "resolution": "768P", "ratio": "16:9", "duration": 6, "generate_audio": false }, "refs": [
+    { "kind": "first_frame", "token": "Frame 1", "url": "data:image/png;base64,iVBORw0KGgo=", "mime": "image/png" },
+    { "kind": "last_frame", "token": "Frame 2", "url": "data:image/png;base64,iVBORw0KGgo=", "mime": "image/png" } ] },
+  "payload": { "model": "MiniMax-H3", "content": [
+    { "type": "text", "text": "The fox leaps" },
+    { "type": "image_url", "image_url": { "url": "data:image/png;base64,iVBORw0KGgo=" }, "role": "first_frame" },
+    { "type": "image_url", "image_url": { "url": "data:image/png;base64,iVBORw0KGgo=" }, "role": "last_frame" } ], "resolution": "768P", "ratio": "adaptive", "duration": 6, "generate_audio": false }
+}

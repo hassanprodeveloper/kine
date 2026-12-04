@@ -1,0 +1,4 @@
+{ "_note": "Synthetic list response (wire §2): two tasks of MiniMax-H3, creation times in unix seconds.", "response": { "status": 200, "body": { "total": 3, "items": [
+  { "id": "mm-a", "model": "MiniMax-H3", "status": "running", "created_at": 1000, "resolution": "768P", "duration": 5, "ratio": "16:9" },
+  { "id": "mm-b", "model": "MiniMax-H3", "status": "succeeded", "created_at": 1005, "resolution": "768P", "duration": 5, "ratio": "" },
+  { "id": "mm-old", "model": "MiniMax-H3", "status": "succeeded", "created_at": 10, "resolution": "480P", "duration": 8, "ratio": "9:16" } ] } } }

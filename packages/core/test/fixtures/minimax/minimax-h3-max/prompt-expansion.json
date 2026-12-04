@@ -1,0 +1,5 @@
+{
+  "_note": "Synthetic golden: extra.prompt_expansion_mode only on Max.",
+  "input": { "prompt": "A fox runs", "params": { "resolution": "768P", "ratio": "16:9", "duration": 5, "generate_audio": true, "prompt_expansion_mode": "quality" }, "refs": [] },
+  "payload": { "model": "MiniMax-H3-Max", "content": [{ "type": "text", "text": "A fox runs" }], "resolution": "768P", "ratio": "16:9", "duration": 5, "generate_audio": true, "extra": { "prompt_expansion_mode": "quality" } }
+}
