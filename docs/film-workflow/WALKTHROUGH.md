@@ -199,6 +199,8 @@ Commands:
 - `canvas.arrange`
 - `film.updateBrief`
 - `film.updateGuide`
+- `filmContext.update`
+- `filmContext.update`
 - `style.update`
 - `style.setPolicy`
 - `scene.styleOverride`
@@ -227,6 +229,10 @@ Commands:
 - `card.createKeyframe`
 - `scene.resume`
 - `shot.setLook`
+
+Queries:
+
+- `film.context`
 
 ## exports
 

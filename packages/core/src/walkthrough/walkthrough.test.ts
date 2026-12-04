@@ -439,6 +439,17 @@ describe('walkthrough (DM-11)', () => {
     const saved = await rig.ok<{ rev: number }>('film.updateGuide', { markdown: guide });
     expect(saved.rev).toBeGreaterThan(0);
 
+    // film context: propose stores nothing, write stores a revision
+    const ctxBefore = rows<{ n: number }>('SELECT COUNT(*) AS n FROM film_context_rev')[0]!.n;
+    const proposal = { markdown: '# Film context\n\n## Scenes\n\nS001 Walk.', changeSummary: 'Added the scene.' };
+    rig.script({ kind: 'ok', output: proposal });
+    const ctxRun = await rig.ok<{ runId: string }>('filmContext.update', { mode: 'propose' });
+    expect(rows('SELECT id FROM llm_run WHERE id = ?', ctxRun.runId)).toHaveLength(1);
+    expect(rows<{ n: number }>('SELECT COUNT(*) AS n FROM film_context_rev')[0]!.n).toBe(ctxBefore);
+    const written = await rig.ok<{ rev: number; words: number }>('filmContext.update', { mode: 'write', markdown: proposal.markdown, source: 'llm' });
+    expect(written.rev).toBe(ctxBefore + 1);
+    expect(await rig.query('film.context', {})).toMatchObject({ rev: written.rev, source: 'llm' });
+
     // style
     const block = { lens: '50mm', lighting: 'Soft', palette: 'Warm', filmLook: 'Clean', freeText: 'Walk look' };
     await rig.ok('style.update', { style: block });
