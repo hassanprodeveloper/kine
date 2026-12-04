@@ -33,13 +33,13 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-async function boot() {
+async function boot(script?: NonNullable<Parameters<typeof createFakeBackend>[0]>['script']) {
   const listeners = new Set<(m: unknown) => void>();
   const sent: Envelope[] = [];
   const transport: Transport = { onMessage: (cb) => (listeners.add(cb), () => listeners.delete(cb)), post: (m) => void sent.push(m as Envelope), onReset: () => () => undefined };
   const timers: Timers = { setTimeout: () => ({}), clearTimeout: () => undefined };
   const host = { process: { spawn: () => Promise.reject(new Error('no')) }, clock: { now: () => 5000 }, timers, transport } as unknown as HostPorts;
-  const backend = createFakeBackend({ script: [{ kind: 'ok', output: recorded }, { kind: 'ok', output: second }, { kind: 'error', error: { code: 'internal', message: 'boom', retryable: false, at: 1 } }] });
+  const backend = createFakeBackend({ script: script ?? [{ kind: 'ok', output: recorded }, { kind: 'ok', output: second }, { kind: 'error', error: { code: 'internal', message: 'boom', retryable: false, at: 1 } }] });
   let projects!: ProjectService;
   const sampled: { videoAbs: string; framesDirAbs: string; durationMs: number; frameMs?: number }[] = [];
   const probe = defineModule({ id: 'probe', dependsOn: ['project'], init: (c) => void (projects = c.get('projects')) });
@@ -178,5 +178,49 @@ describe('take.review', () => {
     expect(res.ok).toBe(false);
     expect(count(r.sql, 'issue')).toBe(before);
     expect((r.sql.prepare("SELECT review_json AS j FROM take WHERE id = '01JZZZZZZZZZZZZZZZZZZZZZ12'").get() as { j: string }).j).toBe(recBefore);
+  });
+
+  describe('lessons from review issues (V9-T07, DL-100)', () => {
+    const TV2 = '01JZZZZZZZZZZZZZZZZZZZZZ14';
+    const reviewOut = { scores: { identity: 2, action: 4, camera: 4, look: 4, technical: 4 }, issues: [{ axis: 'identity', category: 'character_inconsistency', severity: 'high', description: 'Hair differs.', fixInstruction: 'Long dark hair.', likelyCause: 'reference', frame: 2 }], summary: 'Identity drifts.' };
+    const lessonOut = { lesson: 'Keep her hair long and dark.' };
+    const addTake = (r: Awaited<ReturnType<typeof boot>>, id = TV2, request = '{"prompt":"b"}') =>
+      r.sql.prepare("INSERT INTO take (id,card_id,number,kind,model_id,request_json,status,output_asset_id,created_at) VALUES (?,'cv',2,'standard','seedance-2.5',?,'ready','av',2)").run(id, request);
+
+    it('two reviews of one subject make one proposed lesson that lists both takes; one review makes none', async () => {
+      const r = await boot([{ kind: 'ok', output: reviewOut }, { kind: 'ok', output: reviewOut }, { kind: 'ok', output: lessonOut }]);
+      addTake(r);
+      await r.call('take.review', { takeId: TV });
+      expect(count(r.sql, 'lesson')).toBe(0);
+      const res = await r.call('take.review', { takeId: TV2 });
+      expect(res.ok).toBe(true);
+      const lessons = r.sql.prepare('SELECT id, status, category FROM lesson').all() as { id: string; status: string; category: string }[];
+      expect(lessons).toHaveLength(1);
+      expect(lessons[0]).toMatchObject({ status: 'proposed', category: 'character_inconsistency' });
+      const linked = r.sql.prepare('SELECT DISTINCT lesson_id AS l FROM issue').all();
+      expect(linked).toEqual([{ l: lessons[0]!.id }]);
+      const evidence = (r.sql.prepare('SELECT DISTINCT take_id AS t FROM issue WHERE lesson_id = ? ORDER BY take_id').all(lessons[0]!.id) as { t: string }[]).map((x) => x.t);
+      expect(evidence).toEqual([TV, TV2]);
+    });
+
+    it('counts a regression when a revised take given an approved lesson gets the same category', async () => {
+      const r = await boot([{ kind: 'ok', output: reviewOut }]);
+      r.sql.exec(`INSERT INTO llm_run (id,step,backend,status,lessons_json,started_at) VALUES ('run1','take.revise','fake','done','["La"]',1);
+        INSERT INTO lesson (id,text,status,category,scope_kind,evidence_count,regress_count,created_at,updated_at) VALUES ('La','x','approved','character_inconsistency','film',1,0,1,1);`);
+      addTake(r, TV2, '{"prompt":"b","revise":{"runId":"run1"}}');
+      expect((await r.call('take.review', { takeId: TV2 })).ok).toBe(true);
+      expect(r.sql.prepare("SELECT regress_count AS n FROM lesson WHERE id = 'La'").get()).toEqual({ n: 1 });
+    });
+
+    it('a failing lesson.propose leaves the review stored', async () => {
+      const r = await boot([{ kind: 'ok', output: reviewOut }, { kind: 'ok', output: reviewOut }, { kind: 'error', error: { code: 'internal', message: 'boom', retryable: false, at: 1 } }]);
+      addTake(r);
+      await r.call('take.review', { takeId: TV });
+      const res = await r.call('take.review', { takeId: TV2 });
+      expect(res.ok).toBe(true);
+      expect(count(r.sql, 'lesson')).toBe(0);
+      expect(count(r.sql, 'issue')).toBe(2);
+      expect((r.sql.prepare("SELECT review_json AS j FROM take WHERE id = ?").get(TV2) as { j: string }).j).toContain('Identity drifts');
+    });
   });
 });

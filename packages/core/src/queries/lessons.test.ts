@@ -36,6 +36,16 @@ describe('lessons.list', () => {
     expect((query.handle(ctx(), { status: 'approved' }) as { lessons: unknown[] }).lessons).toHaveLength(1);
   });
 
+  it('lists the distinct takes that taught a lesson, oldest first', () => {
+    db.exec(`INSERT INTO node (id,type,canvas,idem_key,state,approval,created_at,updated_at) VALUES ('n','shots','c','k','ready','none',1,1);
+      INSERT INTO card (id,node_id,kind) VALUES ('c1','n','shot_video');
+      INSERT INTO take (id,card_id,number,kind,request_json,status,created_at) VALUES ('tB','c1',2,'standard','{}','ready',9),('tA','c1',1,'standard','{}','ready',3);
+      INSERT INTO lesson (id,text,status) VALUES ('L','x','proposed');`);
+    for (const [id, t] of [['i1', 'tB'], ['i2', 'tA'], ['i3', 'tA']]) db.prepare("INSERT INTO issue (id,take_id,card_kind,subject_ids_json,source,created_at,lesson_id) VALUES (?,?,'shot_video','[]','review',1,'L')").run(id, t);
+    const out = query.handle(ctx(), {}) as { lessons: { evidenceTakeIds: string[] }[] };
+    expect(out.lessons[0]!.evidenceTakeIds).toEqual(['tA', 'tB']);
+  });
+
   it('reports the per-film opt-in to app lessons (default off)', () => {
     expect((query.handle(ctx(), {}) as { useAppLessons: boolean }).useAppLessons).toBe(false);
     db.prepare('UPDATE project SET settings_json = ?').run('{"lessons":{"useAppLessons":true}}');

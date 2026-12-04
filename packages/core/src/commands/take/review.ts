@@ -8,6 +8,7 @@ import { KineErrorException, kineError } from '../../errors';
 import { resolveVideoModelFor } from '../../domain/video-model';
 import { TAKE_REVIEW_STEP_ID, type TakeReviewInput } from '../../llm/steps/take-review';
 import { shotFormatContext } from '../../prompt/context';
+import { afterReviewIssues } from '../../review/lessons';
 import { writeReviewRecord } from '../../review/record';
 import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
@@ -82,7 +83,7 @@ export const command = defineCommand({
     const out = result.output as TakeReviewOutput;
     const cardKind = take.card_kind;
 
-    return open.tx((tx) => {
+    const stored = open.tx((tx) => {
       const ids: string[] = [];
       for (const it of out.issues) {
         const id = ulid();
@@ -103,6 +104,9 @@ export const command = defineCommand({
       });
       return { takeId, pass, issueIds: ids };
     });
+    // DL-100 (2)(5): review issues count like reported ones; a failed proposal leaves the stored review as it is.
+    await afterReviewIssues(ctx, open, takeId, stored.issueIds, out.issues.map((it) => it.category));
+    return stored;
   },
 });
 
