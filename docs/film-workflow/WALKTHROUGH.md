@@ -280,6 +280,7 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `studio.generate` | needs a provider key or the real Claude CLI |
 | `take.revise` | needs a provider key or the real Claude CLI |
 | `attempt.retry` | needs a provider key or the real Claude CLI |
+| `studio.retry` | needs a provider key or the real Claude CLI |
 | `take.finalize` | needs a provider key or the real Claude CLI |
 | `shots.finalizeApproved` | needs a provider key or the real Claude CLI |
 | `look.registerIdentity` | needs a provider key or the real Claude CLI |

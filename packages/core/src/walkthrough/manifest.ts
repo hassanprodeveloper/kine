@@ -75,6 +75,6 @@ export const EXCLUDED: { type: string; reason: string }[] = [
   ...ex(PROVIDER, 'provider.saveKey', 'provider.testAndSave', 'provider.testKey', 'llm.test', 'provider.removeKey', 'provider.resume', 'provider.updateSettings', 'attempt.confirmUnknown'),
   ...ex(DESTROY, 'project.trash', 'skill.delete'),
   // The handler writes the waiting take or attempt; the tracker then submits it to a provider adapter, which the rig does not run.
-  ...ex(PROVIDER, 'studio.generate', 'take.revise', 'attempt.retry', 'take.finalize', 'shots.finalizeApproved', 'look.registerIdentity'),
+  ...ex(PROVIDER, 'studio.generate', 'studio.retry', 'take.revise', 'attempt.retry', 'take.finalize', 'shots.finalizeApproved', 'look.registerIdentity'),
   ...ex(EXTERNAL, 'look.setVoiceRef'),
 ];
