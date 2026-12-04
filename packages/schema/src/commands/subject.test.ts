@@ -38,11 +38,8 @@ describe("subject / look commands (03 §3, Q-2-26, Q-2-64)", () => {
     expect(payload("look.lock", { action: "lock", lookId: ULID }).success).toBe(false);
     expect(payload("look.lock", { action: "unlock", lookId: ULID, takeId: ULID2 }).success).toBe(false);
   });
-  it("look.registerIdentity and look.rerender", () => {
+  it("look.registerIdentity", () => {
     expect(payload("look.registerIdentity", { lookId: ULID }).success).toBe(true);
-    expect(payload("look.rerender", { lookId: ULID }).success).toBe(true);
-    expect(commandSchemas["look.rerender"]!.result.safeParse({ lookId: ULID, cardId: ULID2, takeIds: [ULID] }).success).toBe(true);
-    expect(commandSchemas["look.rerender"]!.result.safeParse({ lookId: ULID }).success).toBe(false);
   });
   it("results", () => {
     expect(commandSchemas["subject.create"]!.result.safeParse({ subjectId: ULID, nodeId: ULID, lookId: ULID2, cardId: ULID2 }).success).toBe(true);

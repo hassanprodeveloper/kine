@@ -70,11 +70,9 @@ export const ALLOWED_REASONS: readonly string[] = [SPEND, PROVIDER, OS, DESTROY,
 const ex = (reason: string, ...types: string[]): { type: string; reason: string }[] => types.map((type) => ({ type, reason }));
 
 export const EXCLUDED: { type: string; reason: string }[] = [
-  ...ex(SPEND, 'card.generate', 'sheet.generate', 'shots.generateDrafts', 'scene.runFixRound'),
+  ...ex(SPEND, 'card.generate', 'sheet.generate', 'shots.generateDrafts', 'scene.runFixRound', 'studio.generate', 'studio.retry', 'take.revise', 'attempt.retry', 'take.finalize', 'shots.finalizeApproved', 'look.registerIdentity', 'provider.resume'),
   ...ex(OS, 'app.pickDirectory', 'app.revealDataFolder', 'media.reveal', 'export.reveal', 'export.chooseDestination', 'shell.openUrl', 'llm.openLogin', 'llm.detect', 'llm.setPath', 'project.locate', 'project.import', 'project.exportFolder', 'sheet.upload', 'skill.import'),
-  ...ex(PROVIDER, 'provider.saveKey', 'provider.testAndSave', 'provider.testKey', 'llm.test', 'provider.removeKey', 'provider.resume', 'provider.updateSettings', 'attempt.confirmUnknown'),
+  ...ex(PROVIDER, 'provider.saveKey', 'provider.testAndSave', 'provider.testKey', 'llm.test', 'provider.removeKey', 'provider.updateSettings', 'attempt.confirmUnknown'),
   ...ex(DESTROY, 'project.trash', 'skill.delete'),
-  // The handler writes the waiting take or attempt; the tracker then submits it to a provider adapter, which the rig does not run.
-  ...ex(PROVIDER, 'studio.generate', 'studio.retry', 'take.revise', 'attempt.retry', 'take.finalize', 'shots.finalizeApproved', 'look.registerIdentity'),
   ...ex(EXTERNAL, 'look.setVoiceRef'),
 ];

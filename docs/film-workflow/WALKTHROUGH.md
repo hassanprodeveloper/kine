@@ -257,6 +257,14 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `sheet.generate` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
 | `shots.generateDrafts` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
 | `scene.runFixRound` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
+| `studio.generate` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
+| `studio.retry` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
+| `take.revise` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
+| `attempt.retry` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
+| `take.finalize` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
+| `shots.finalizeApproved` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
+| `look.registerIdentity` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
+| `provider.resume` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
 | `app.pickDirectory` | opens an OS dialog, the shell or the file manager; headless has none |
 | `app.revealDataFolder` | opens an OS dialog, the shell or the file manager; headless has none |
 | `media.reveal` | opens an OS dialog, the shell or the file manager; headless has none |
@@ -276,16 +284,8 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `provider.testKey` | needs a provider key or the real Claude CLI |
 | `llm.test` | needs a provider key or the real Claude CLI |
 | `provider.removeKey` | needs a provider key or the real Claude CLI |
-| `provider.resume` | needs a provider key or the real Claude CLI |
 | `provider.updateSettings` | needs a provider key or the real Claude CLI |
 | `attempt.confirmUnknown` | needs a provider key or the real Claude CLI |
 | `project.trash` | destroys or moves data outside the run (OS trash, a user-chosen folder) |
 | `skill.delete` | destroys or moves data outside the run (OS trash, a user-chosen folder) |
-| `studio.generate` | needs a provider key or the real Claude CLI |
-| `take.revise` | needs a provider key or the real Claude CLI |
-| `attempt.retry` | needs a provider key or the real Claude CLI |
-| `studio.retry` | needs a provider key or the real Claude CLI |
-| `take.finalize` | needs a provider key or the real Claude CLI |
-| `shots.finalizeApproved` | needs a provider key or the real Claude CLI |
-| `look.registerIdentity` | needs a provider key or the real Claude CLI |
 | `look.setVoiceRef` | runs ffmpeg or another external process; the headless host has none |

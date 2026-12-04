@@ -87,10 +87,6 @@ export const LookRegisterIdentityResultSchema = z.strictObject({
   status: z.enum(IDENTITY_STATUSES),
 });
 
-/** Q-2-64 (03 §3): derived look with a fresh Seedream sheet. */
-export const LookRerenderPayloadSchema = z.strictObject({ lookId: UlidSchema });
-export const LookRerenderResultSchema = z.strictObject({ lookId: UlidSchema, cardId: UlidSchema, takeIds: z.array(UlidSchema) });
-
 declare module "./map" {
   interface CommandMap {
     "subject.create": { payload: z.input<typeof SubjectCreatePayloadSchema>; result: z.output<typeof SubjectCreateResultSchema> };
@@ -106,7 +102,6 @@ declare module "./map" {
       payload: z.input<typeof LookRegisterIdentityPayloadSchema>;
       result: z.output<typeof LookRegisterIdentityResultSchema>;
     };
-    "look.rerender": { payload: z.input<typeof LookRerenderPayloadSchema>; result: z.output<typeof LookRerenderResultSchema> };
   }
 }
 
@@ -121,5 +116,4 @@ defineCommandSchemas({
   "look.setCrops": { payload: LookSetCropsPayloadSchema, result: LookSetCropsResultSchema },
   "look.setVoiceRef": { payload: LookSetVoiceRefPayloadSchema, result: LookSetVoiceRefResultSchema },
   "look.registerIdentity": { payload: LookRegisterIdentityPayloadSchema, result: LookRegisterIdentityResultSchema },
-  "look.rerender": { payload: LookRerenderPayloadSchema, result: LookRerenderResultSchema },
 });

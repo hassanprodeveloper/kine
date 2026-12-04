@@ -70,4 +70,4 @@ export async function reviseSheet(ctx: HandlerCtx, payload: z.output<typeof Shee
   }
 }
 
-export const meta = { riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' } as const;
+export const meta = { riskClass: 'spend', requiresApproval: true, reversible: false, spend: 'quote' } as const;

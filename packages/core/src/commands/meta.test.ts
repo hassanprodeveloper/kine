@@ -1,13 +1,20 @@
 // V2-T01 (ST-01): every command file declares `meta` (03 §"Operation metadata and readiness").
 import { OperationMetaSchema } from '@kine/schema';
 import { describe, expect, it } from 'vitest';
+import { discoverQueries } from '../queries/registry';
 
 type CommandFile = { command?: { type: string }; meta?: unknown };
 const files = import.meta.glob<CommandFile>(['./*/*.ts', '!./*/*.test.ts'], { eager: true });
 const commandFiles = Object.entries(files).filter(([, m]) => m.command !== undefined);
 
-// V2-T06 quote list (docs/film-workflow/tasks/V2-T06.md Files line).
-const QUOTE_LIST = ['card.generate', 'shots.generateDrafts', 'sheet.generate', 'scene.runFixRound']; // V9-T06 adds scene.runFixRound
+// V17-T02 (A-O29): each quoted spend command and the query that quotes it.
+const QUOTE_MAP: Record<string, string> = {
+  'card.generate': 'card.quote',
+  'shots.generateDrafts': 'shots.quote',
+  'sheet.generate': 'sheet.quote',
+  'sheet.revise': 'sheet.quote',
+  'scene.runFixRound': 'scene.fixRoundQuote',
+};
 
 describe('command meta (ST-01)', () => {
   it('finds the command files', () => {
@@ -26,12 +33,23 @@ describe('command meta (ST-01)', () => {
     }
   });
 
-  it('spend: quote commands are exactly those in the V2-T06 quote list', () => {
-    const quoted = commandFiles
-      .filter(([, m]) => OperationMetaSchema.parse(m.meta).spend === 'quote')
-      .map(([, m]) => m.command!.type)
-      .sort();
-    expect(quoted).toEqual([...QUOTE_LIST].sort());
+  it('every spend: quote command is in the quote map and its query is registered', () => {
+    const queries = discoverQueries();
+    for (const [file, m] of commandFiles) {
+      if (OperationMetaSchema.parse(m.meta).spend !== 'quote') continue;
+      const type = m.command!.type;
+      expect(QUOTE_MAP[type], `${file} (${type}) is quoted but not in the quote map`).toBeDefined();
+      expect(queries.has(QUOTE_MAP[type]!), `${QUOTE_MAP[type]} is not a registered query`).toBe(true);
+    }
+  });
+
+  it('every quote-map entry is a command with riskClass spend', () => {
+    const byType = new Map(commandFiles.map(([, m]) => [m.command!.type, OperationMetaSchema.parse(m.meta)]));
+    for (const type of Object.keys(QUOTE_MAP)) {
+      expect(byType.has(type), `${type} is no command`).toBe(true);
+      expect(byType.get(type)!.riskClass, type).toBe('spend');
+      expect(byType.get(type)!.spend, type).toBe('quote');
+    }
   });
 
   it('the schema rejects a missing field', () => {

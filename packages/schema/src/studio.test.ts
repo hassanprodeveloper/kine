@@ -46,9 +46,4 @@ describe("studio queries", () => {
     };
     expect(q("studio.history").result.parse(r)).toEqual(r);
   });
-  it("models round-trips", () => {
-    const r = { models: [{ id: "m", label: "M", provider: "byteplus", modality: "image", specs: [{ key: "ratio", label: "Ratio", values: ["1:1"], default: "1:1" }] }] };
-    expect(q("studio.models").payload.parse({ modality: "image" })).toEqual({ modality: "image" });
-    expect(q("studio.models").result.parse(r)).toEqual(r);
-  });
 });

@@ -10,7 +10,7 @@ import { ALLOWED_REASONS, EXCLUDED, SPEND, WALKTHROUGH, walkedQueries, walkedTyp
 const commands = [...discoverCommands().keys()];
 type CommandFile = { command?: { type: string }; meta?: unknown };
 const files = import.meta.glob<CommandFile>(['../commands/*/*.ts', '!../commands/*/*.test.ts'], { eager: true });
-const spendOf = new Map(Object.values(files).filter((m) => m.command !== undefined).map((m) => [m.command!.type, OperationMetaSchema.parse(m.meta).spend]));
+const riskOf = new Map(Object.values(files).filter((m) => m.command !== undefined).map((m) => [m.command!.type, OperationMetaSchema.parse(m.meta).riskClass]));
 const doc = readFileSync(resolve(__dirname, '../../../../docs/film-workflow/WALKTHROUGH.md'), 'utf8');
 
 describe('walkthrough manifest (DM-12)', () => {
@@ -34,11 +34,11 @@ describe('walkthrough manifest (DM-12)', () => {
     }
     for (const t of walkedTypes()) expect(commands, `walked ${t} is no command`).toContain(t);
   });
-  it('excludes with SPEND exactly the commands whose meta.spend is not none (V11-T07)', () => {
-    for (const e of EXCLUDED.filter((x) => x.reason === SPEND)) expect(spendOf.get(e.type), `${e.type} is excluded as SPEND but its meta.spend is 'none'`).not.toBe('none');
+  it('excludes with SPEND exactly the unwalked commands whose riskClass is spend (V17-T02)', () => {
+    for (const e of EXCLUDED.filter((x) => x.reason === SPEND)) expect(riskOf.get(e.type), `${e.type} is excluded as SPEND but its riskClass is not 'spend'`).toBe('spend');
     const walked = new Set(walkedTypes());
     const spendExcluded = new Set(EXCLUDED.filter((x) => x.reason === SPEND).map((x) => x.type));
-    for (const [type, spend] of spendOf) if (spend !== 'none' && !walked.has(type)) expect(spendExcluded.has(type), `${type} has spend ${spend}, is not walked and is not excluded as SPEND`).toBe(true);
+    for (const [type, risk] of riskOf) if (risk === 'spend' && !walked.has(type)) expect(spendExcluded.has(type), `${type} has riskClass spend, is not walked and is not excluded as SPEND`).toBe(true);
   });
   it('excludes only for an allowed reason: spend, provider, OS, destroy or external process', () => {
     for (const r of new Set(EXCLUDED.map((e) => e.reason))) expect(ALLOWED_REASONS, `reason not allowed: ${r}`).toContain(r);
