@@ -478,6 +478,10 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 - Auto-attaching locked look sheets to shot requests (Q-V7-9, DL-113): `card.generate` sends only start/end keyframes and the chain frame (05 §7).
 - More prompt-lint languages (Q7, DL-113): word lists are English only, in `packages/core/src/lint/data/prompt.en.json`; another language is a new data file.
 - Diagnostics file sink: pino transport writing `<userData>/logs/` rotated 10 × 10 MB (12 §5); the diagnostics service writes to an injected sink until then (Q-V15-6).
+- QC thresholds per video type (Q-V9-3, DL-117): `packages/core/src/qc/thresholds.ts` holds one universal set; a per-type override reads the director profile (V3-T08) and needs a spec change.
+- QC on every ready take (Q-V9-3, DL-117): QC runs only on `take.runQc`; running it automatically after each take becomes ready needs an owner decision (DL-50).
+- Contact sheet as review input (Q-V9-4, DL-117): the sheet and strips are shown to the user but not sent to `take.review`; sending them needs a measured gain (V10).
+- `take.review` SKILL.md (Q-V9-2, DL-117): instructions are inline in `packages/core/src/llm/steps/take-review.ts`; move them to a `take-review/SKILL.md` if V10 shows they are too short.
 - Persisted undo across sessions (PRD asks for it; spec 04 §9 and Q-V14-9 keep undo per project session, not persisted): needs an owner decision and a spec change.
 - Undo/redo toolbar buttons (ruling 2026-12-03: shortcuts only; DL-90 keeps the toolbar to Fit + Tidy up): buttons wait for the owner.
 
