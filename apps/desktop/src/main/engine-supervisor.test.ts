@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { brokerPort, broadcastEngineFatal, ENGINE_FATAL_CHANNEL, EngineSupervisor, type EngineChild } from './engine-supervisor';
+import { brokerPort, broadcastEngineFatal, createRelaunchGate, ENGINE_FATAL_CHANNEL, EngineSupervisor, type EngineChild } from './engine-supervisor';
 
 class FakeChild implements EngineChild {
   static seq = 100;
@@ -197,5 +197,14 @@ describe('broadcastEngineFatal (V15-T07)', () => {
     expect(a.webContents.send).toHaveBeenCalledWith(ENGINE_FATAL_CHANNEL);
     expect(c.webContents.send).toHaveBeenCalledWith(ENGINE_FATAL_CHANNEL);
     expect(b.webContents.send).not.toHaveBeenCalled();
+  });
+});
+
+describe('relaunch gate (C-13)', () => {
+  it('ignores relaunch before the engine went fatal and allows it after markFatal()', () => {
+    const gate = createRelaunchGate();
+    expect(gate.allow()).toBe(false);
+    gate.markFatal();
+    expect(gate.allow()).toBe(true);
   });
 });

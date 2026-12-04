@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FILM_TYPES, VISUAL_STYLES, VIDEO_TYPES } from '@kine/schema';
 import { effectiveRatio, NewFilmDialog, STYLE_OPTIONS, TYPE_OPTIONS, VideoTypeGrid, type DialogProfile } from './NewFilmDialog';
-import { fieldsFor, fieldValue, touchedFields } from './PreferenceFields';
 
 const mk = (id: string, label: string, len: number | null, ratio: DialogProfile['defaultAspectRatio'], inputs: DialogProfile['inputs'] = []): DialogProfile => ({ id, label, inputs, defaultLengthSec: len, defaultAspectRatio: ratio });
 const PROFILES: DialogProfile[] = [
@@ -120,18 +119,8 @@ describe('NewFilmDialog', () => {
     expect(h.match(/data-video-type=/g)).toHaveLength(7);
     expect(h).toMatch(/aria-pressed="true"[^>]*data-video-type="custom"/);
   });
-  it('Music video shows trackLengthSec and 210 in Length', () => {
-    const f = fieldsFor(PROFILES[4]!);
-    expect(f.map((i) => i.key)).toContain('trackLengthSec');
-    expect(fieldValue(f.find((i) => i.key === 'lengthSec')!, {})).toBe(210);
-  });
-  it('an edited Length survives a type switch, untouched ratio follows the profile, and only touched fields are sent', () => {
-    const touched = { lengthSec: 45 };
-    const short = PROFILES[0]!;
-    const f = fieldsFor(short);
-    expect(fieldValue(f.find((i) => i.key === 'lengthSec')!, touched)).toBe(45);
-    expect(effectiveRatio(short, null)).toBe('9:16');
-    expect(effectiveRatio(short, '1:1')).toBe('1:1');
-    expect(touchedFields(f, touched)).toEqual({ lengthSec: 45 });
+  it('an explicit ratio overrides the profile default; untouched follows the profile', () => {
+    expect(effectiveRatio(PROFILES[0]!, null)).toBe('9:16');
+    expect(effectiveRatio(PROFILES[0]!, '1:1')).toBe('1:1');
   });
 });

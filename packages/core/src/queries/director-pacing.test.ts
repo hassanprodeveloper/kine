@@ -54,7 +54,7 @@ describe('director.pacing', () => {
     expect(all).toContain('cue_orphan:a');
     expect(run({ sceneId: 'b' }).every((f) => f.sceneId === 'b')).toBe(true);
   });
-  it('custom runs the universal checks; a profile override removes subtitle_hold', () => {
+  it('a short_film profile override removes subtitle_hold', () => {
     seed();
     db.prepare('UPDATE project SET video_type = ?, preferences_json = ?').run('short_film', JSON.stringify({ fields: {}, custom: [], profileOverrides: { pacing: { minSubtitleHoldSec: 0.5 } } }));
     expect(run().map((f) => f.code)).not.toContain('subtitle_hold');

@@ -34,6 +34,16 @@ describe('stage strip (ST-09)', () => {
     expect(done2).not.toHaveBeenCalled();
   });
 
+  it('after reopenFlow runs, the re-read stage list renders the needs_review badge', async () => {
+    let stages: StageItem[] = [item('shot', 'approved' as StageItem['status'], 'shot')];
+    await reopenFlow('s', () => Promise.resolve({}), () => {
+      stages = [item('shot', 'needs_review', 'shot')];
+    })();
+    const out = renderToStaticMarkup(<StageStrip stages={stages} />);
+    expect(out).toContain('k-badge--warning');
+    expect(out).toContain('Needs review');
+  });
+
   it('the dialog says nothing will rerun by itself', () => {
     // The dialog renders this text in a portal, which static markup cannot draw.
     expect(REOPEN_TEXT).toContain('Nothing will rerun by itself');

@@ -37,6 +37,11 @@ export function tabTarget<T>(items: readonly T[], active: unknown, shift: boolea
   return null;
 }
 
+/** Gives focus back to the element that had it when the dialog opened, if it is still in the document. */
+export function restoreFocus(opener: { isConnected: boolean; focus(): void } | null): void {
+  if (opener !== null && opener.isConnected) opener.focus();
+}
+
 export function Dialog({ title, onClose, width, belowTitleBar = false, dirty = false, children }: DialogProps) {
   const titleId = useId();
   const ref = useRef<HTMLDivElement>(null);
@@ -69,7 +74,7 @@ export function Dialog({ title, onClose, width, belowTitleBar = false, dirty = f
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
-      if (opener !== null && opener.isConnected) opener.focus();
+      restoreFocus(opener);
     };
   }, []);
 

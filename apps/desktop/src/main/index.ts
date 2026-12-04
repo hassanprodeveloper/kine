@@ -12,7 +12,7 @@ import enginePath from '../engine/index?modulePath';
 import icon from '../../resources/icon.png?asset';
 import { showNotification } from './notifier';
 import { createTrayController } from './tray';
-import { brokerPort, broadcastEngineFatal, EngineSupervisor, PORT_LOST_CHANNEL, RELAUNCH_CHANNEL } from './engine-supervisor';
+import { brokerPort, broadcastEngineFatal, EngineSupervisor, createRelaunchGate, PORT_LOST_CHANNEL, RELAUNCH_CHANNEL } from './engine-supervisor';
 import { createExportFolderChooser, HostRpcServer, videosFolder } from './host-rpc';
 import { handleMediaRequest, MEDIA_SCHEME } from './media-protocol';
 import { SecretVault } from './secret-vault';
@@ -226,11 +226,14 @@ void app.whenReady().then(() => {
   supervisor.onRestart(() => {
     for (const w of BrowserWindow.getAllWindows()) brokerPort(w.webContents, supervisor, devUrl);
   });
+  const relaunchGate = createRelaunchGate();
   supervisor.onFatal(() => {
+    relaunchGate.markFatal();
     broadcastEngineFatal(BrowserWindow.getAllWindows());
   });
   // app.exit skips before-quit (Electron docs, V15-T05 research): the engine is already down, so no jobs are lost here.
-  ipcMain.on(RELAUNCH_CHANNEL, () => {
+  ipcMain.on(RELAUNCH_CHANNEL, (e) => {
+    if (!relaunchGate.allow() || BrowserWindow.fromWebContents(e.sender) === null) return;
     app.relaunch();
     app.exit(0);
   });

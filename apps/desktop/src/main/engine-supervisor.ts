@@ -147,6 +147,17 @@ export const ENGINE_FATAL_CHANNEL = 'kine:engine-fatal';
 /** V15-T07: renderer asks main to relaunch the app (`app.relaunch()` + `app.exit(0)`). */
 export const RELAUNCH_CHANNEL = 'kine:relaunch';
 
+/** C-13: main accepts the `relaunch` message only after the engine went fatal. */
+export function createRelaunchGate(): { markFatal(): void; allow(): boolean } {
+  let fatal = false;
+  return {
+    markFatal: () => {
+      fatal = true;
+    },
+    allow: () => fatal,
+  };
+}
+
 /** Sends the fatal notice to every live window. */
 export function broadcastEngineFatal(windows: Array<{ isDestroyed(): boolean; webContents: { send(channel: string): void } }>): void {
   for (const w of windows) if (!w.isDestroyed()) w.webContents.send(ENGINE_FATAL_CHANNEL);

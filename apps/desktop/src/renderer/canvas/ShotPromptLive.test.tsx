@@ -57,4 +57,12 @@ describe('ShotPromptLive (V7-T06, SG-09)', () => {
     expect(shotPromptKey({ ...a, prompt_override: 'x' })).not.toBe(shotPromptKey(a));
     expect(shotPromptKey({ ...a, duration_sec: 6 })).not.toBe(shotPromptKey(a));
   });
+  it('a non-shot card shows no section, and a store change refetches once', () => {
+    expect(renderToStaticMarkup(<ShotPromptView preview={null} error={null} />)).toBe('');
+    expect(shotPromptKey(undefined)).toBe('');
+    const a = { spec: '{"a":1}', duration_sec: 5, prompt_override: null, model_id: 'm' };
+    const keys = [a, { ...a, updated_at: 2 }, { ...a, updated_at: 3 }, { ...a, duration_sec: 6 }].map(shotPromptKey);
+    // The effect depends on the key: one refetch per distinct value, none for an unrelated field.
+    expect(new Set(keys).size).toBe(2);
+  });
 });

@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { ShotCut } from '@kine/schema';
-import { saveCutsFlow, ShotCutsForm, ShotCutsView } from './ShotCutsLive';
+import { ShotCutsLive, saveCutsFlow, ShotCutsForm, ShotCutsView } from './ShotCutsLive';
 import { removeCut, resizeCut, splitLast } from './shot-cuts';
 
 const cut = (ord: number, startSec: number, endSec: number): ShotCut => ({ ord, startSec, endSec, framing: ord === 1 ? 'CU' : null, angle: null, move: null, action: `Action ${ord}`, dialogue: null, refs: [] });
@@ -56,5 +56,8 @@ describe('ShotCutsLive (V7-T07)', () => {
     const send = vi.fn();
     renderToStaticMarkup(<ShotCutsForm draft={three} error={null} busy={false} onChange={vi.fn()} onSave={vi.fn()} onCancel={onCancel} />);
     expect(send).not.toHaveBeenCalled();
+  });
+  it('a non-shot card (no shot id) renders no Cuts section before data arrives', () => {
+    expect(renderToStaticMarkup(<ShotCutsLive shotId="" />)).toBe('');
   });
 });

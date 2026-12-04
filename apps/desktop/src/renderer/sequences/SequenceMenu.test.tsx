@@ -1,6 +1,13 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { attachDismiss, type DismissDoc } from '../ui/useDismiss';
 import { SequenceMenu, menuItems, sequenceCommand, textAction, type MenuTarget, type SequenceAction } from './SequenceMenu';
+
+const dismiss = vi.hoisted(() => ({ calls: [] as Array<{ active: boolean; onDismiss(): void; opts: { escape?: boolean } | undefined }> }));
+vi.mock('../ui/useDismiss', async (orig) => ({
+  ...(await orig<typeof import('../ui/useDismiss')>()),
+  useDismiss: (_root: unknown, active: boolean, onDismiss: () => void, opts?: { escape?: boolean }) => void dismiss.calls.push({ active, onDismiss, opts }),
+}));
 
 const q = { id: 's2', title: 'Chase', actLabel: 'Act II', summary: 'Rooftops' };
 const sceneTarget: MenuTarget = { kind: 'scene', sceneId: 'sc1', sequenceId: 's1', sequences: [{ ...q, id: 's1' }, q] };
@@ -34,5 +41,25 @@ describe('SequenceMenu', () => {
   it('an empty title is not sent', () => {
     expect(textAction('split', sceneTarget, '  ')).toBeNull();
     expect(textAction('rename', seqTarget, '')).toBeNull();
+  });
+  it('while open it listens for Escape and an outside click and closes; closed it does not listen', () => {
+    dismiss.calls.length = 0;
+    renderToStaticMarkup(<SequenceMenu target={seqTarget} onAction={() => undefined} />);
+    expect(dismiss.calls[0]?.active).toBe(false);
+    dismiss.calls.length = 0;
+    renderToStaticMarkup(<SequenceMenu target={seqTarget} onAction={() => undefined} initialOpen />);
+    const call = dismiss.calls[0]!;
+    expect(call.active).toBe(true);
+    expect(call.opts?.escape).not.toBe(false);
+    const handlers = new Map<string, (e: never) => void>();
+    const doc: DismissDoc = { addEventListener: (t, fn) => void handlers.set(t, fn), removeEventListener: () => undefined };
+    const inside = {};
+    const onDismiss = vi.fn();
+    attachDismiss(doc, () => [{ contains: (n) => n === inside }], onDismiss, call.opts?.escape);
+    handlers.get('pointerdown')!({ target: inside } as never);
+    expect(onDismiss).not.toHaveBeenCalled();
+    handlers.get('pointerdown')!({ target: {} } as never);
+    handlers.get('keydown')!({ key: 'Escape' } as never);
+    expect(onDismiss).toHaveBeenCalledTimes(2);
   });
 });

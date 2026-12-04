@@ -33,6 +33,7 @@ export function Edge({ from, to, active = false, dashed = false, id }: EdgeProps
   );
 }
 
+// Kept: `R/fixtures/CanvasFullPipeline.tsx` renders EdgeLayer for the static canvas screen diff (C-14).
 /** The SVG layer the edges are drawn in, under the nodes (reference/canvas-full-pipeline.html). */
 export function EdgeLayer({ width, height, children }: { width: number; height: number; children: ReactNode }) {
   return (

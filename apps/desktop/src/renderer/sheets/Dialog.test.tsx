@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { tabTarget } from './Dialog';
+import { describe, expect, it, vi } from 'vitest';
+import { restoreFocus, tabTarget } from './Dialog';
 
 // No DOM in the renderer unit tests (no Electron, no jsdom): the trap's decision is a pure function over the focusable list.
 describe('Dialog focus trap', () => {
@@ -15,4 +15,16 @@ describe('Dialog focus trap', () => {
     expect(tabTarget(items, 'b', true, true)).toBeNull();
   });
   it('no focusable element: nothing to move to', () => expect(tabTarget([], null, false, true)).toBeNull());
+});
+
+describe('Dialog focus return (A-O3)', () => {
+  it('focuses the opener on close; a detached or missing opener is left alone', () => {
+    const focus = vi.fn();
+    restoreFocus({ isConnected: true, focus });
+    expect(focus).toHaveBeenCalledOnce();
+    const gone = vi.fn();
+    restoreFocus({ isConnected: false, focus: gone });
+    restoreFocus(null);
+    expect(gone).not.toHaveBeenCalled();
+  });
 });
