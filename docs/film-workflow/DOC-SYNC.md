@@ -14,3 +14,9 @@
 
 - Renumbered decision-log rows `DL-V12-T08` to `DL-118` and `DL-V8-T08` to `DL-119` in `docs/spec/README.md` (order of appearance); every reference in docs/, packages/ and apps/ replaced.
 - Left: `A-<TaskID>-<n>` ids; `DL-V5-T09` and `DL-V3-T10` (references only, no row in the log). No open owner questions.
+
+# DOC-SYNC (slice V12)
+
+- `DL-118` (renamed from `DL-V12-T08` in the V9 renumber pass) is already the next sequential number; no `DL-V12-*` id is left in `docs/spec/`. No renumber needed.
+- Spec 13 gained "Scene panel: Sound tab, Credits and Director review"; PLAN Open items gained six V12 entries; `FW/tasks/V1.md` backfill list gained `sound-plan.demo.ts` and `director-review.demo.ts`; `FW/tasks/V5.md` notes the treatment input to `director.review`.
+- `readTimeline` and `readCreditsLedger` match the names V16-T06 and V11 cite (no edit). Every V12 symbol in spec 02/03/08/13 was grepped in the code; all exist. `A-<TaskID>-<n>` ids unchanged.

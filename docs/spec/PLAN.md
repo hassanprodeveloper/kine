@@ -478,6 +478,12 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 - Auto-attaching locked look sheets to shot requests (Q-V7-9, DL-113): `card.generate` sends only start/end keyframes and the chain frame (05 §7).
 - More prompt-lint languages (Q7, DL-113): word lists are English only, in `packages/core/src/lint/data/prompt.en.json`; another language is a new data file.
 - Diagnostics file sink: pino transport writing `<userData>/logs/` rotated 10 × 10 MB (12 §5); the diagnostics service writes to an injected sink until then (Q-V15-6).
+- Title entity and title hold data source (Q-V12-4, DL-118): the one timeline has no title entity, so the minimum title hold has no source until one exists.
+- Reading rates beyond `en` (Q-V12-5, DL-118): `packages/core/src/lint/data/reading.json` holds `en` only; other languages are data additions.
+- Timeline on probed take durations (Q-V12-4, DL-118): `readTimeline` uses planned durations; probed take durations need an owner decision.
+- Treatment input to `director.review` (Q-V12-2, DL-118): the step reads no treatment until V5 lands; V5 adds it.
+- Persisting dismissed review items (Q-V12-6, DL-118): `director.review` keeps no table, so dismissed fixes return on the next run.
+- Sound plan at sequence level (Q-V12-1, DL-118): the plan is per scene; it moves up once `sequence` exists.
 - QC thresholds per video type (Q-V9-3, DL-117): `packages/core/src/qc/thresholds.ts` holds one universal set; a per-type override reads the director profile (V3-T08) and needs a spec change.
 - QC on every ready take (Q-V9-3, DL-117): QC runs only on `take.runQc`; running it automatically after each take becomes ready needs an owner decision (DL-50).
 - Contact sheet as review input (Q-V9-4, DL-117): the sheet and strips are shown to the user but not sent to `take.review`; sending them needs a measured gain (V10).
