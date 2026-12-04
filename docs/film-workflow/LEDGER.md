@@ -14,7 +14,8 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V3 Preferences and style lock | todo (cards cut 2026-12-03, 12 cards; T10 added, row T07 split into T07/T11/T12) | `verification/V3.md` |
 | V4 Asset design cards, variants, edit by prompt, draft first | todo (cards cut 2026-12-04, 11 cards; T09 spec first, row T08 split into T08/T10/T11) | `verification/V4.md` |
 | V5 Story structure | todo (cards cut 2026-12-04, 15 cards; T09 spec first, row T01 split into T01/T10, T02 into T02/T11, T07 into T07/T13/T14, T12 profile values, T15 treatment in director contexts; demo outputs deferred to V1 backfill) | `verification/V5.md` |
-| V10, V11 | todo (rows only; `plan-run.sh --cut V<n>` at slice start) | |
+| V10 Evaluation harness | todo (cards cut 2026-12-04, 6 cards; T05 spec first, T06 prompt switches added; demo-engine CI run deferred to V1 backfill) | `verification/V10.md` |
+| V11 | todo (rows only; `plan-run.sh --cut V<n>` at slice start) | |
 | V8 Packing and continuity state | todo (cards cut 2026-12-04, 12 cards; T08 spec first, row T01 split into T01/T09/T10, T03 into T03/T11, T12 overlay UI added; `take.endState` demo deferred to V1 backfill) | `verification/V8.md` |
 | V12 Sound, rhythm and director review | todo (cards cut 2026-12-04, 13 cards; T08 spec first, T10 profile values, row T01 split into T01/T09, T06 into T06/T11, T07 into T07/T12/T13; demo outputs deferred to V1 backfill; only T05 waits for V9) | `verification/V12.md` |
 | V9 Review rubric, media QC, contact sheets, retry ladder, lessons | todo (cards cut 2026-12-04, 12 cards; T10 spec first, row T09 split into T09/T11/T12, T08 before T05, `take.review` demo deferred to V1 backfill) | `verification/V9.md` |
@@ -225,6 +226,12 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V5-T15 | todo | | | | |
 | V5-T13 | todo | | | | |
 | V5-T08 | todo | | | | |
+| V10-T05 | todo | | | | |
+| V10-T06 | todo | | | | |
+| V10-T01 | todo | | | | |
+| V10-T02 | todo | | | | |
+| V10-T03 | todo | | | | |
+| V10-T04 | todo | | | | |
 
 ## Token use per slice (owner fills from `out/run/usage.tsv` at slice close)
 
