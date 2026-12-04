@@ -255,6 +255,9 @@ describe('row menu (V17-T17, A-V17-T17-2)', () => {
     const out = menu(scene(2));
     for (const t of ['Move up', 'Move down', 'Delete scene']) expect(out).toContain(t);
     expect(menu(scene(2, { approved_at: 5 }))).not.toContain('Delete scene');
+    const approved = menu(scene(2, { approved_at: 5 }));
+    expect(approved).not.toContain('Move up');
+    expect(approved).not.toContain('Move down');
     expect(menu(scene(1), true)).not.toContain('Move up');
     expect(menu(scene(4), false, true)).not.toContain('Move down');
   });

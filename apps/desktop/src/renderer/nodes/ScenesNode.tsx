@@ -140,7 +140,7 @@ export function RowMenu({ scene, first, last, onMove, onDelete, initialOpen = fa
     </button>
   );
   const deletable = canDeleteScene(scene);
-  if (first && last && !deletable) return null;
+  if ((first && last && !deletable) || (scene.approved_at !== null && !deletable)) return null;
   return (
     <div ref={root} className="nodrag" style={{ position: 'relative', display: 'inline-block' }} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       <IconButton label="Scene actions" aria-haspopup="menu" aria-expanded={open} icon={<Icon name="sliders" size={16} />} onClick={() => (open ? close() : setOpen(true))} />
@@ -167,8 +167,8 @@ export function RowMenu({ scene, first, last, onMove, onDelete, initialOpen = fa
             </div>
           ) : (
             <>
-              {first ? null : item('Move up', () => (close(), onMove(scene.id, 'up')))}
-              {last ? null : item('Move down', () => (close(), onMove(scene.id, 'down')))}
+              {first || scene.approved_at !== null ? null : item('Move up', () => (close(), onMove(scene.id, 'up')))}
+              {last || scene.approved_at !== null ? null : item('Move down', () => (close(), onMove(scene.id, 'down')))}
               {deletable ? item('Delete scene', () => setConfirm(true)) : null}
             </>
           )}
