@@ -3,6 +3,7 @@
 import type * as z from 'zod';
 import { OperationMetaSchema, ProjectNextPayloadSchema, ProjectNextResultSchema, type OperationMeta } from '@kine/schema';
 import { kineError } from '../errors';
+import { providerName } from '../providers/names';
 import { defineQuery } from './define';
 
 type Item = z.output<typeof ProjectNextResultSchema>['next'][number];
@@ -37,6 +38,38 @@ export const query = defineQuery({
     const scenesStage = status('project', projectId, 'scenes');
     const out: Item[] = [];
 
+    // Provider readiness (A-O8): status column only; no key decrypt, no provider call. Services are read lazily and a
+    // missing one means no provider block (the hint is advisory).
+    const providerBlock = (sceneId: string): { stage: string; reason: string } | undefined => {
+      let catalog: { get(id: string): { provider: string } | undefined };
+      let creds: { provider: string; status: string }[];
+      let projectDefault: string | null | undefined;
+      let appDefault: string | null;
+      try {
+        catalog = ctx.engine.get('catalog') as typeof catalog;
+        creds = ctx.engine.has('credentials') ? (ctx.engine.get('credentials') as { list(): typeof creds }).list() : [];
+        const row = sqlite.prepare('SELECT settings_json AS s FROM project').get() as { s: string } | undefined;
+        projectDefault = (JSON.parse(row?.s ?? '{}') as { defaultVideoModel?: string | null }).defaultVideoModel;
+        appDefault = (ctx.engine.get('settings') as { get(k: 'defaults'): { videoModel: string | null } }).get('defaults').videoModel;
+        catalog.get('');
+      } catch {
+        return undefined;
+      }
+      const shotModels = (sqlite.prepare('SELECT model_id AS m FROM shot WHERE scene_id = ? ORDER BY order_key, id').all(sceneId) as { m: string | null }[]).map((r) => r.m);
+      const ids = shotModels.length === 0 ? [null] : shotModels;
+      for (const id of ids) {
+        const model = [id, projectDefault, appDefault].find((x) => x !== null && x !== undefined && x !== '');
+        const provider = model === undefined || model === null ? undefined : catalog.get(model)?.provider;
+        if (provider === undefined) continue;
+        const rows = creds.filter((c) => c.provider === provider);
+        const name = providerName(provider);
+        if (rows.length === 0) return { stage: 'provider', reason: `Add a ${name} key in Providers first.` };
+        if (rows.some((c) => c.status === 'invalid')) return { stage: 'provider', reason: `${name} is paused: the key was rejected. Resume it in Providers.` };
+        if (rows.some((c) => c.status === 'quota')) return { stage: 'provider', reason: `${name} is paused: its quota is used up. Resume it in Providers.` };
+      }
+      return undefined;
+    };
+
     // 1. Approve the script.
     if (status('project', projectId, 'script') !== 'confirmed') {
       out.push({
@@ -66,7 +99,10 @@ export const query = defineQuery({
         meta: meta('shots.generateDrafts'),
         ...(SATISFIED.has(st)
           ? SATISFIED.has(status('scene', s.id, 'plan') ?? 'confirmed')
-            ? {}
+            ? (() => {
+                const b = providerBlock(s.id);
+                return b === undefined ? {} : { blockedBy: b };
+              })()
             : { blockedBy: { stage: 'plan', reason: "Confirm this scene's plan first." } }
           : { blockedBy: { stage: 'scene', reason: 'Approve this scene first.' } }),
       });
