@@ -4,6 +4,7 @@ import { parsePreferencesJson } from '@kine/schema';
 import type { SqliteDb } from '../db/sqlite';
 import { readCuts } from '../domain/shot-cuts';
 import { parseStyleBlock, styleBlockText, styleLockText } from '../domain/style';
+import { promptSwitchesOf } from '../domain/prompt-switches';
 import { stylePolicyOf } from '../domain/style-policy';
 import { readBible, sceneConstantsBlock } from '../scene/bible';
 import { readPlan, readPlanStage } from '../scene/plan';
@@ -104,6 +105,7 @@ export function shotFormatContext(sqlite: SqliteDb, shotId: string, manifest: Pi
       continuity: prevEnd === null ? null : continuityBlock(prevEnd),
       refs,
       subjects,
+      switches: promptSwitchesOf(sqlite),
       style: {
         inVideoPrompts: stylePolicyOf(sqlite).inVideoPrompts,
         text: styleBlockText(parseStyleBlock(json(project?.style_json)), parseStyleBlock(json(sceneRow?.o))),

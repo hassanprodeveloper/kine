@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { UlidSchema } from "../ids";
-import { VideoTypeSchema } from "../preferences";
+import { PromptSwitchesSchema, VideoTypeSchema } from "../preferences";
 import { FilmBriefSchema } from "../film-brief";
 import { defineCommandSchemas } from "./map";
 
@@ -71,6 +71,10 @@ export const ProjectSetBenchmarkResultSchema = z.strictObject({});
 export const ProjectSetDraftDefaultPayloadSchema = z.strictObject({ draftFirst: z.boolean() });
 export const ProjectSetDraftDefaultResultSchema = z.strictObject({});
 
+/** `project.setPromptSwitches` (V10-T06): ownership sentences and constants block on/off (`settings_json.promptSwitches`); an omitted key keeps its value. */
+export const ProjectSetPromptSwitchesPayloadSchema = z.strictObject({ ownershipSentences: z.boolean().optional(), constantsBlock: z.boolean().optional() });
+export const ProjectSetPromptSwitchesResultSchema = z.strictObject({ promptSwitches: PromptSwitchesSchema });
+
 /** `project.setCarryContinuity` (DL-119): the continuity-block switch (`settings_json.carryContinuity`, absent = on). */
 export const ProjectSetCarryContinuityPayloadSchema = z.strictObject({ on: z.boolean() });
 export const ProjectSetCarryContinuityResultSchema = z.strictObject({});
@@ -106,6 +110,10 @@ declare module "./map" {
     "project.setDraftDefault": {
       payload: z.input<typeof ProjectSetDraftDefaultPayloadSchema>;
       result: z.output<typeof ProjectSetDraftDefaultResultSchema>;
+    };
+    "project.setPromptSwitches": {
+      payload: z.input<typeof ProjectSetPromptSwitchesPayloadSchema>;
+      result: z.output<typeof ProjectSetPromptSwitchesResultSchema>;
     };
     "project.setCarryContinuity": {
       payload: z.input<typeof ProjectSetCarryContinuityPayloadSchema>;
@@ -154,6 +162,7 @@ defineCommandSchemas({
   "project.create": { payload: ProjectCreatePayloadSchema, result: ProjectCreateResultSchema },
   "project.setPreferences": { payload: ProjectSetPreferencesPayloadSchema, result: ProjectSetPreferencesResultSchema },
   "project.setBenchmark": { payload: ProjectSetBenchmarkPayloadSchema, result: ProjectSetBenchmarkResultSchema },
+  "project.setPromptSwitches": { payload: ProjectSetPromptSwitchesPayloadSchema, result: ProjectSetPromptSwitchesResultSchema },
   "project.setDraftDefault": { payload: ProjectSetDraftDefaultPayloadSchema, result: ProjectSetDraftDefaultResultSchema },
   "project.setCarryContinuity": { payload: ProjectSetCarryContinuityPayloadSchema, result: ProjectSetCarryContinuityResultSchema },
   "project.resume": { payload: ProjectResumePayloadSchema, result: ProjectResumeResultSchema },

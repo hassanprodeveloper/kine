@@ -23,6 +23,20 @@ export type ProjectPreferences = z.output<typeof ProjectPreferencesSchema>;
 export const StylePolicySchema = z.strictObject({ inAssetImages: z.boolean(), inVideoPrompts: z.boolean() });
 export type StylePolicy = z.output<typeof StylePolicySchema>;
 
+/** Per-project prompt switches (V10-T06, DL-113 (2)): `settings_json.promptSwitches`; absent reads as both on. */
+export const PromptSwitchesSchema = z.strictObject({ ownershipSentences: z.boolean(), constantsBlock: z.boolean() });
+export type PromptSwitches = z.output<typeof PromptSwitchesSchema>;
+export const DEFAULT_PROMPT_SWITCHES: PromptSwitches = { ownershipSentences: true, constantsBlock: true };
+/** Reads the parsed `project.settings_json`; anything unusable per key reads as on. */
+export function parsePromptSwitches(settings: unknown): PromptSwitches {
+  const raw = typeof settings === "object" && settings !== null ? (settings as { promptSwitches?: unknown }).promptSwitches : undefined;
+  const o = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
+  return {
+    ownershipSentences: o.ownershipSentences !== false,
+    constantsBlock: o.constantsBlock !== false,
+  };
+}
+
 export const STYLE_AXES = ["lens", "light", "palette", "filmLook", "texture", "pace"] as const;
 export const StyleAxisSchema = z.enum(STYLE_AXES);
 export const StyleAxesSchema = z.strictObject({

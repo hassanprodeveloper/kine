@@ -1,6 +1,6 @@
 // Per-provider golden tests for the shot prompt formatter (SG-05, V7-T04): one three-cut shot, two characters and a location, each real manifest.
 import { describe, expect, it } from 'vitest';
-import type { ModelManifest, ShotCut, ShotSpec } from '@kine/schema';
+import { DEFAULT_PROMPT_SWITCHES, type ModelManifest, type ShotCut, type ShotSpec } from '@kine/schema';
 import { manifest as seedance25 } from '../providers/byteplus/models/seedance-2-5';
 import { manifest as seedance20 } from '../providers/byteplus/models/seedance-2-0';
 import { manifest as kling30 } from '../providers/kling/models/kling-3-0-omni';
@@ -20,7 +20,7 @@ const ref = (role: FormatRef['role'], id: string, name: string): FormatRef => ({
 const refs = [ref('character', 'ana', 'Ana'), ref('character', 'ben', 'Ben'), ref('location', 'cel', 'Cellar')];
 const subjects = [{ id: 'ana', name: 'Ana', kind: 'character' }, { id: 'ben', name: 'Ben', kind: 'character' }, { id: 'cel', name: 'Cellar', kind: 'location' }];
 const ctxFor = (m: ModelManifest, over: Partial<ShotFormatContext> = {}): ShotFormatContext => ({
-  manifest: m, constants: null, continuity: null, refs, subjects, style: { inVideoPrompts: false, text: null, lockAxes: null }, cameraLock: null, dialogueLanguage: 'English', promptOverride: null, ...over,
+  manifest: m, constants: null, continuity: null, switches: DEFAULT_PROMPT_SWITCHES, refs, subjects, style: { inVideoPrompts: false, text: null, lockAxes: null }, cameraLock: null, dialogueLanguage: 'English', promptOverride: null, ...over,
 });
 const golden = (n: string) => `./__golden__/providers/${n}.txt`;
 const withCaps = (m: ModelManifest, caps: Record<string, unknown>) => ({ ...m, capabilities: { ...m.capabilities, ...caps } }) as ModelManifest;

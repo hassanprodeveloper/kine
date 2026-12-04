@@ -80,6 +80,12 @@ describe('shot.promptPreview', () => {
     setBible();
     expect(run().prompt.startsWith('Scene constants:\nPlace: Cellar')).toBe(true);
   });
+  it('follows the stored prompt switch (V10-T06)', () => {
+    setBible();
+    expect(run().prompt).toContain('Scene constants:');
+    db.prepare('UPDATE project SET settings_json = ?').run(JSON.stringify({ promptSwitches: { constantsBlock: false } }));
+    expect(run().prompt).not.toContain('Scene constants:');
+  });
   it('adds the camera lock sentence only for a confirmed plan, by position among the scene shots', () => {
     setPlan('confirmed', { kind: 'static' });
     expect(run().prompt).toContain('Camera: static, no movement.');

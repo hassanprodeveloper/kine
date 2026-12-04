@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ShotCut, ShotSpec } from '@kine/schema';
+import { DEFAULT_PROMPT_SWITCHES, type ShotCut, type ShotSpec } from '@kine/schema';
 import { manifest as seedance } from '../providers/byteplus/models/seedance-2-5';
 import { styleBlockText } from '../domain/style';
 import { continuityBlock } from './continuity';
@@ -12,7 +12,7 @@ const spec: ShotSpec = {
 const caps = (over: Record<string, unknown> = {}) => ({ capabilities: { ...seedance.capabilities, ...over } }) as unknown as ShotFormatContext['manifest'];
 const base = (over: Partial<ShotFormatContext> = {}): ShotFormatContext => ({
   manifest: caps({ nativeAudio: 'optional', negativePrompt: 'inline', prompt: { maxChars: 4000, refSyntax: 'image_n_text' } }),
-  constants: null, continuity: null, refs: [], subjects: [{ id: 'ana', name: 'Ana', kind: 'character' }, { id: 'cel', name: 'Cellar', kind: 'location' }, { id: 'ben', name: 'Ben', kind: 'character' }],
+  constants: null, continuity: null, switches: DEFAULT_PROMPT_SWITCHES, refs: [], subjects: [{ id: 'ana', name: 'Ana', kind: 'character' }, { id: 'cel', name: 'Cellar', kind: 'location' }, { id: 'ben', name: 'Ben', kind: 'character' }],
   style: { inVideoPrompts: true, text: null, lockAxes: null }, cameraLock: null, dialogueLanguage: 'English', promptOverride: null, ...over,
 });
 const ref = (role: FormatRef['role'], subjectId: string, name: string, kind: FormatRef['ref']['kind'] = 'image'): FormatRef => ({ role, subjectId, name, ref: { kind, assetId: `a-${subjectId}` } });
@@ -41,6 +41,15 @@ describe('formatShotPrompt (05 §6)', () => {
     await expect(r.prompt).toMatchFileSnapshot(golden('ownership'));
     const none = formatShotPrompt(spec, [], base({ refs, manifest: caps({ nativeAudio: 'optional', negativePrompt: 'inline', prompt: { maxChars: 4000, refSyntax: 'none' } }) }));
     expect(none.prompt).not.toContain('The person in');
+  });
+  it('(V10-T06) switches drop only their own text; both on equals the default', () => {
+    const constants = 'Scene constants:\nPlace: cellar';
+    const full = formatShotPrompt(spec, [], base({ constants, refs })).prompt;
+    const noConst = formatShotPrompt(spec, [], base({ constants, refs, switches: { ownershipSentences: true, constantsBlock: false } })).prompt;
+    expect(noConst).toBe(full.replace(`${constants}\n`, ''));
+    const noOwn = formatShotPrompt(spec, [], base({ constants, refs, switches: { ownershipSentences: false, constantsBlock: true } })).prompt;
+    expect(noOwn).toBe(full.replace('The person in Image 1 is Ana. The person in Image 2 is Ben. The place in Image 3 is Cellar.\n', ''));
+    expect(noOwn).not.toMatch(/The (person|object|place) in /);
   });
   it('(d) camera lock on every cut', async () => {
     const cuts = [cut(1, 0, 3, 'A'), cut(2, 3, 6, 'B', 'whip pan')];

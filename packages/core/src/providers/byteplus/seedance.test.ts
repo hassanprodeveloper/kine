@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { ModelManifest } from '@kine/schema';
+import { DEFAULT_PROMPT_SWITCHES, type ModelManifest } from '@kine/schema';
 import { MockAgent } from 'undici';
 import { describe, expect, it } from 'vitest';
 import { KineErrorException } from '../../errors';
@@ -420,7 +420,7 @@ describe('SeedanceAdapter.listForReconcile (07, V13-T09)', () => {
 describe('SeedanceAdapter.formatPrompt (V7-T04)', () => {
   it('equals formatShotPrompt for the same input', () => {
     const spec = { subjectAction: 'A fox runs.', shotSize: 'MS', cameraAngle: null, cameraMovement: null, lens: null, lighting: null, mood: null, environment: null, dialogue: [], sound: null, durationSec: 5, references: [], continuityNotes: null, negative: 'blur' } as never;
-    const ctx: ShotFormatContext = { manifest, constants: null, continuity: null, refs: [], subjects: [], style: { inVideoPrompts: false, text: null, lockAxes: null }, cameraLock: null, dialogueLanguage: 'English', promptOverride: null };
+    const ctx: ShotFormatContext = { manifest, constants: null, continuity: null, refs: [], subjects: [], switches: DEFAULT_PROMPT_SWITCHES, style: { inVideoPrompts: false, text: null, lockAxes: null }, cameraLock: null, dialogueLanguage: 'English', promptOverride: null };
     expect(setup().adapter.formatPrompt(spec, [], ctx)).toEqual(formatShotPrompt(spec, [], ctx));
   });
 });

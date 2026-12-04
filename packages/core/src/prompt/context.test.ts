@@ -88,7 +88,7 @@ describe('shotFormatContext', () => {
     const a = shotFormatContext(db as never, 'a', seedance);
     expect(a?.spec.subjectAction).toBe('Ana walks.');
     expect(a?.spec.durationSec).toBe(5);
-    expect(a?.ctx).toMatchObject({ dialogueLanguage: 'English', constants: null, cameraLock: null, promptOverride: null, style: { inVideoPrompts: true, text: null, lockAxes: null } });
+    expect(a?.ctx).toMatchObject({ dialogueLanguage: 'English', constants: null, switches: { ownershipSentences: true, constantsBlock: true }, cameraLock: null, promptOverride: null, style: { inVideoPrompts: true, text: null, lockAxes: null } });
     db.prepare('UPDATE project SET preferences_json = ?').run(JSON.stringify({ fields: { language: { value: 'Spanish', source: 'user' } }, custom: [], profileOverrides: {} }));
     expect(shotFormatContext(db as never, 'a', seedance)?.ctx.dialogueLanguage).toBe('Spanish');
   });

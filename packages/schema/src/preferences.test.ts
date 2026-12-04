@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BenchmarkSchema, PREFERENCE_SOURCES, PreferenceValueSchema, ProjectPreferencesSchema, STYLE_AXES, StyleLockSchema,
   VIDEO_TYPES, parseBenchmarkJson, parsePreferencesJson, parseStyleLockJson, parseStylePolicyJson,
+  DEFAULT_PROMPT_SWITCHES, parsePromptSwitches,
 } from './preferences';
 
 const axes = { lens: 'a', light: 'b', palette: 'c', filmLook: 'd', texture: 'e', pace: 'f' };
@@ -45,5 +46,15 @@ describe('preferences contracts', () => {
     expect(parseStyleLockJson(JSON.stringify(lock))).toEqual(lock);
     expect(parseBenchmarkJson(null)).toBeNull();
     expect(parseBenchmarkJson('{"learn":"a","avoid":"b"}')).toEqual({ learn: 'a', avoid: 'b' });
+  });
+});
+
+describe('prompt switches (V10-T06)', () => {
+  it('reads anything unusable as both on and keeps the other key on a partial object', () => {
+    const on = { ownershipSentences: true, constantsBlock: true };
+    expect(DEFAULT_PROMPT_SWITCHES).toEqual(on);
+    for (const v of [{}, null, 'x', { promptSwitches: { constantsBlock: 'no' } }]) expect(parsePromptSwitches(v)).toEqual(on);
+    expect(parsePromptSwitches({ promptSwitches: { constantsBlock: false } })).toEqual({ ownershipSentences: true, constantsBlock: false });
+    expect(parsePromptSwitches({ promptSwitches: { ownershipSentences: false, constantsBlock: false } })).toEqual({ ownershipSentences: false, constantsBlock: false });
   });
 });

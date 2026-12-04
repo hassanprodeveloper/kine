@@ -1,5 +1,5 @@
 // Shot prompt formatter (spec 05 §6 steps 0-6, DL-105, DL-104, DL-113). Pure: no DB, files, clock or env; same input, same bytes.
-import type { CameraLock, ModelManifest, ShotCut, ShotSpec } from '@kine/schema';
+import type { CameraLock, ModelManifest, PromptSwitches, ShotCut, ShotSpec } from '@kine/schema';
 import { kineError } from '../errors';
 import type { FormattedPrompt, ResolvedRef } from '../providers/types';
 
@@ -23,6 +23,8 @@ export interface ShotFormatContext {
   subjects: { id: string; name: string; kind: string }[];
   /** `text` comes from `styleBlockText(project, sceneOverride)`, so a scene override has already replaced the project style. */
   style: { inVideoPrompts: boolean; text: string | null; lockAxes: string | null };
+  /** V10-T06: `promptSwitchesOf(sqlite)`; off drops the constants block (step 0) or the ownership sentences (step 1a). */
+  switches: PromptSwitches;
   cameraLock: CameraLock | null;
   dialogueLanguage: string;
   promptOverride: string | null;
@@ -97,7 +99,7 @@ export function formatShotPrompt(spec: ShotSpec, cuts: readonly ShotCut[], ctx: 
 
   // Step 1a: ownership sentences.
   const ownership: string[] = [];
-  if (syntax !== 'none') {
+  if (syntax !== 'none' && ctx.switches.ownershipSentences) {
     for (const { ref, token } of tokens) {
       const noun = OWNED[ref.role];
       const name = nameOf(ref);
@@ -162,7 +164,7 @@ export function formatShotPrompt(spec: ShotSpec, cuts: readonly ShotCut[], ctx: 
   const render = (): string => {
     const f = (k: keyof typeof fields): string | null => (dropped.has(k) ? null : fields[k] ?? null);
     const blocks = [
-      ctx.constants,
+      ctx.switches.constantsBlock ? ctx.constants : null,
       ctx.continuity,
       ownership.length > 0 ? ownership.join(' ') : null,
       cutText.join('\n'),
