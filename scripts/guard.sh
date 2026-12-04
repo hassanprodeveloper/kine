@@ -70,6 +70,31 @@ else
   echo "  ok  G10 type"
 fi
 
+# G11–G14 desktop UX checklist (17-desktop-ux.md, DL-123). Tests are exempt; the rows' behavior specs cover runtime.
+# G11 (DUX1) overlays dismiss through one shared path: no document/window-level mousedown/pointerdown listener elsewhere.
+rule G11 "document-level mousedown/pointerdown listener outside R/ui/useDismiss.ts (DUX1)" \
+  "(document|window|doc|ownerDocument)\.addEventListener\(['\"](mousedown|pointerdown)['\"]" \
+  "apps/desktop/src/renderer/ui/useDismiss\.ts:|\.test\.|\.spec\." apps/desktop/src/renderer
+# G12 (DUX8) no browser alert/confirm/prompt; confirmations are handoff dialogs.
+rule G12 "alert()/confirm()/prompt() in the renderer (use R/sheets/Dialog.tsx, DUX8)" \
+  "(^|[^.[:alnum:]_])(window\.)?(alert|confirm|prompt)\([[:space:]]*['\"\`]" \
+  "\.test\.|\.spec\." apps/desktop/src/renderer
+# G13 (DUX11) programmatic scrolling jumps; no smooth scroll in code or CSS.
+g13_hits=$(grep -rnE --include='*.ts' --include='*.tsx' --include='*.css' "${EXCL[@]}" -- "behavior:[[:space:]]*['\"]smooth|scroll-behavior:[[:space:]]*smooth" apps/desktop/src/renderer 2>/dev/null | grep -vE '\.test\.|\.spec\.' || true)
+if [ -n "$g13_hits" ]; then
+  echo "✗ G13: smooth programmatic scroll in renderer (DUX11)"; printf '%s\n' "$g13_hits" | head -20 | sed 's/^/    /'; fail=1
+else
+  echo "  ok  G13"
+fi
+# G14 (DUX9, handoff G8) the window minimum stays 1100 by 700 and createWindow applies it.
+if grep -qE "MIN_WINDOW_SIZE = \{ width: 1100, height: 700 \}" apps/desktop/src/main/window-state.ts 2>/dev/null \
+  && grep -qE "minWidth: MIN_WINDOW_SIZE\.width" apps/desktop/src/main/index.ts \
+  && grep -qE "minHeight: MIN_WINDOW_SIZE\.height" apps/desktop/src/main/index.ts; then
+  echo "  ok  G14"
+else
+  echo "✗ G14: window minimum is not 1100x700 via MIN_WINDOW_SIZE in main/window-state.ts + main/index.ts (DUX9)"; fail=1
+fi
+
 # G6 no secrets in source (12-security)
 rule G6 "possible hard-coded secret" \
   "(sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|(api[_-]?key|secret[_-]?key|access[_-]?key)['\"]?[[:space:]]*[:=][[:space:]]*['\"][A-Za-z0-9_\-]{20,}['\"])" \
