@@ -1,10 +1,12 @@
 // Home A data (S5-T11a): the History part. `studio.history` rows (spec 16 §8) as the grid's `GenItem`s, one query per filter (H12).
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useStore } from 'zustand';
 import type { CatalogModelsResult, CommandMap, KineClient, QueryMap } from '@kine/schema';
 import { mediaUrl } from '../../cards/GenerationCard';
 import { getKine } from '../../kine';
 import { connectProjectStream } from '../../store/project-stream';
 import { kineStore } from '../../store';
+import { selectStudioTakes } from '../../store/studio-stream';
 import { tickerNow } from '../../store/ticker';
 import { kindFull, modelForType, reconcileOptions, setTag, toPayloadRefs, type OptionValues } from './logic';
 import type { ComposerProps } from './Composer';
@@ -33,6 +35,7 @@ export function studioCalls(client: KineClient = getKine()) {
     history: async (f: HistoryFilter, limit: number) => client.query('studio.history', { type: f.type, favorites: f.favorites, limit }, await studioStream(client)),
     favorite: async (takeId: string, favorite: boolean) => client.command('studio.favorite', { takeId, favorite }, await studioStream(client)),
     attach: async (path?: string) => client.command('studio.attach', path === undefined ? { source: 'file' } : { source: 'file', path }, await studioStream(client)),
+    retry: async (takeId: string) => client.command('studio.retry', { takeId }, await studioStream(client)),
     generate: async (payload: CommandMap['studio.generate']['payload']) => client.command('studio.generate', payload, await studioStream(client)),
   };
 }
@@ -81,6 +84,33 @@ export function toGenItem(row: HistoryRow, now: number): GenItem {
   return item;
 }
 
+/** Terminal states: one history re-query fetches what a patch lacks (poster, duration, reason). */
+const TERMINAL = new Set<GenState>(['ready', 'failed']);
+
+interface TakePatch {
+  status?: HistoryRow['status'];
+}
+
+/**
+ * H9: overlay the live `takes` patches (`take.upserted` on the library stream) on the queried cards: no query per event.
+ * A patch changes the card's state in place; a card that reaches a terminal state is re-queried once (see `useStudioHistory`).
+ */
+export function mergeTakePatches(items: readonly GenItem[], takes: Record<string, unknown>): GenItem[] {
+  return items.map((it) => {
+    const patch = takes[it.id] as TakePatch | undefined;
+    if (patch?.status === undefined) return it;
+    const state = STATE[patch.status];
+    if (state === it.state) return it;
+    // A ready card keeps its queried poster only when it was ready already; a fresh ready card waits for the re-query.
+    return { ...it, state };
+  });
+}
+
+/** A retry refusal on the card's alert line (G9); `busy` ids are in flight. */
+export function withRetryErrors(items: readonly GenItem[], errors: Readonly<Record<string, string>>): GenItem[] {
+  return items.map((it) => (errors[it.id] === undefined ? it : { ...it, reason: errors[it.id] }));
+}
+
 export interface StudioHistory {
   items: GenItem[];
   /** The filtered count (H12). */
@@ -88,21 +118,69 @@ export interface StudioHistory {
   filter: HistoryFilter;
   setFilter(f: HistoryFilter): void;
   toggleFavorite(id: string): void;
-  /** Re-run the current query (after a send). */
-  reload(): void;
+  /** Re-run the current query (after a send). Resolves when the grid holds the result. */
+  reload(): Promise<void>;
+  /** The last history query failed: show the alert, not the empty state. */
+  error: boolean;
+  /** Local pending cards (H7); the returned function drops the card. */
+  addPending(item: GenItem): () => void;
+  /** `studio.retry {takeId}` once per click; a refusal shows on the card. */
+  retry(id: string): void;
+  busy: ReadonlySet<string>;
+}
+
+/** The pending card shown before `studio.generate` resolves (H7): its prompt, model and status "Queued" (A-V17-T14-1). */
+export function pendingItem(localId: string, prompt: string, modelName: string, type: MediaType, now: number): GenItem {
+  return { id: localId, state: 'waiting', type, prompt, meta: modelName, time: relativeTime(now, now) };
+}
+
+/** The send flow (H7): pending card first, replaced by the history reload on the result, removed on refusal. */
+export async function runGenerate(opts: {
+  payload: CommandMap['studio.generate']['payload'];
+  generate(payload: CommandMap['studio.generate']['payload']): Promise<unknown>;
+  pending?: GenItem;
+  onPending?(item: GenItem): () => void;
+  onSent(): void | Promise<void>;
+  onError(message: string): void;
+}): Promise<void> {
+  const drop = opts.pending !== undefined ? opts.onPending?.(opts.pending) : undefined;
+  try {
+    await opts.generate(opts.payload);
+  } catch (err) {
+    drop?.();
+    opts.onError(err instanceof Error ? err.message : String(err));
+    return;
+  }
+  try {
+    await opts.onSent();
+  } finally {
+    drop?.();
+  }
 }
 
 export function useStudioHistory(): StudioHistory {
   const [filter, setFilter] = useState<HistoryFilter>(DEFAULT_FILTER);
   const [data, setData] = useState<{ items: GenItem[]; total: number }>({ items: [], total: 0 });
+  const [error, setError] = useState(false);
+  const [pending, setPending] = useState<GenItem[]>([]);
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  const [retryErrors, setRetryErrors] = useState<Record<string, string>>({});
+  const takes = useStore(kineStore, selectStudioTakes);
+  const requeried = useRef(new Set<string>());
 
   const load = useCallback(async (f: HistoryFilter, alive: () => boolean): Promise<void> => {
     try {
       const r = await studioCalls().history(f, PAGE);
       const now = tickerNow();
-      if (alive()) setData({ items: r.items.map((row) => toGenItem(row, now)), total: r.total });
+      if (alive()) {
+        setData({ items: r.items.map((row) => toGenItem(row, now)), total: r.total });
+        setError(false);
+      }
     } catch {
-      if (alive()) setData({ items: [], total: 0 });
+      if (alive()) {
+        setData({ items: [], total: 0 });
+        setError(true);
+      }
     }
   }, []);
 
@@ -113,6 +191,22 @@ export function useStudioHistory(): StudioHistory {
       live = false;
     };
   }, [filter, load]);
+
+  const merged = useMemo(() => mergeTakePatches(data.items, takes), [data.items, takes]);
+
+  // A card that a patch moved to ready or failed is queried once for its poster, duration and reason.
+  useEffect(() => {
+    let need = false;
+    for (const it of merged) {
+      const queried = data.items.find((g) => g.id === it.id);
+      const key = `${it.id}:${it.state}`;
+      if (queried !== undefined && queried.state !== it.state && TERMINAL.has(it.state) && !requeried.current.has(key)) {
+        requeried.current.add(key);
+        need = true;
+      }
+    }
+    if (need) void load(filter, () => true);
+  }, [merged, data.items, filter, load]);
 
   const toggleFavorite = useCallback(
     (id: string): void => {
@@ -128,7 +222,31 @@ export function useStudioHistory(): StudioHistory {
     [data.items, filter, load],
   );
 
-  const reload = useCallback((): void => void load(filter, () => true), [filter, load]);
+  const reload = useCallback((): Promise<void> => load(filter, () => true), [filter, load]);
+
+  const addPending = useCallback((item: GenItem): (() => void) => {
+    setPending((p) => [item, ...p]);
+    return () => setPending((p) => p.filter((x) => x.id !== item.id));
+  }, []);
+
+  const busyRef = useRef(new Set<string>());
+  const retry = useCallback(
+    (id: string): void => {
+      if (busyRef.current.has(id)) return;
+      busyRef.current.add(id);
+      setBusy(new Set(busyRef.current));
+      setRetryErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => k !== id)));
+      void studioCalls()
+        .retry(id)
+        .then(() => load(filter, () => true))
+        .catch((err: unknown) => setRetryErrors((e) => ({ ...e, [id]: err instanceof Error ? err.message : String(err) })))
+        .finally(() => {
+          busyRef.current.delete(id);
+          setBusy(new Set(busyRef.current));
+        });
+    },
+    [filter, load],
+  );
 
   // The Home renderer subscribes to the library stream at startup (spec 16 §8): attempt and take events reload the grid.
   useEffect(() => {
@@ -147,7 +265,8 @@ export function useStudioHistory(): StudioHistory {
     };
   }, []);
 
-  return { items: data.items, total: data.total, filter, setFilter, toggleFavorite, reload };
+  const items = useMemo(() => [...pending, ...withRetryErrors(merged, retryErrors)], [pending, merged, retryErrors]);
+  return { items, total: data.total + pending.length, filter, setFilter, toggleFavorite, reload, error, addPending, retry, busy };
 }
 
 const PROVIDER_NAME: Record<string, string> = { byteplus: 'BytePlus', kling: 'Kling', minimax: 'MiniMax', openai: 'OpenAI', google: 'Google' };
@@ -184,12 +303,14 @@ export function usableModels(c: CatalogModelsResult): StudioModel[] {
 }
 
 export interface StudioComposerOptions {
-  onSent(): void;
+  onSent(): void | Promise<void>;
   onError(message: string): void;
+  /** Adds the pending card (H7); returns the function that drops it. */
+  onPending?(item: GenItem): () => void;
 }
 
 /** The live composer (S5-T11b): type, model, options, Refine, prompt and references. H7: send keeps prompt and references. */
-export function useStudioComposer({ onSent, onError }: StudioComposerOptions): ComposerProps {
+export function useStudioComposer({ onSent, onError, onPending }: StudioComposerOptions): ComposerProps {
   const [models, setModels] = useState<readonly StudioModel[]>([]);
   const [type, setType] = useState<MediaType>('video');
   const [modelId, setModelId] = useState<string | null>(null);
@@ -256,12 +377,16 @@ export function useStudioComposer({ onSent, onError }: StudioComposerOptions): C
     if (sending || text === '' || modelId === null) return;
     setSending(true);
     // The prompt and references stay after send (H7); the card appears through the history reload.
-    void studioCalls()
-      .generate({ modality: type, modelId, prompt: text, options: values, references: toPayloadRefs(refsRef.current), refine })
-      .then(onSent)
-      .catch((err: unknown) => onError(err instanceof Error ? err.message : String(err)))
-      .finally(() => setSending(false));
-  }, [prompt, sending, modelId, type, values, refine, onSent, onError]);
+    const now = tickerNow();
+    void runGenerate({
+      payload: { modality: type, modelId, prompt: text, options: values, references: toPayloadRefs(refsRef.current), refine },
+      generate: studioCalls().generate,
+      pending: pendingItem(`pending-${now}-${Math.random().toString(36).slice(2)}`, text, modelRef.current?.name ?? modelId, type, now),
+      onPending,
+      onSent,
+      onError,
+    }).finally(() => setSending(false));
+  }, [prompt, sending, modelId, type, values, refine, onSent, onError, onPending]);
 
   return {
     type,

@@ -39,7 +39,7 @@ export default function HomeScreen() {
   const [profiles, setProfiles] = useState<DialogProfile[]>([]);
   const history = useStudioHistory();
   const [reportTakeId, setReportTakeId] = useState<string | null>(null);
-  const composer = useStudioComposer({ onSent: history.reload, onError: setError });
+  const composer = useStudioComposer({ onSent: history.reload, onError: setError, onPending: history.addPending });
 
   const refresh = useCallback(async (): Promise<void> => {
     try {
@@ -191,6 +191,10 @@ export default function HomeScreen() {
           onFilter={history.setFilter}
           countOf={() => history.total}
           onToggleFavorite={history.toggleFavorite}
+          onRetry={history.retry}
+          busyIds={history.busy}
+          historyError={history.error}
+          onReloadHistory={() => void history.reload()}
           onReport={setReportTakeId}
           reportPanel={
             reportTakeId === null ? null : (

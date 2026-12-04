@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { GenCard } from './GenCard';
 import type { GenItem, GenState } from './types';
 
+// The click tests call GenCard as a plain function (no DOM), so the hover hook is stubbed.
+vi.mock('./useHoverPlayer', () => ({ useHoverPlayer: () => ({ playing: false, onEnter: () => undefined, onLeave: () => undefined }) }));
+
 const item = (state: GenState, extra: Partial<GenItem> = {}): GenItem => ({ id: 't1', state, type: 'video', prompt: 'A prompt', meta: 'Seedance 2.5 · 10 s', time: '1 min ago', ...extra });
 const html = (i: GenItem): string => renderToStaticMarkup(<GenCard item={i} onRetry={vi.fn()} />);
 
@@ -40,5 +43,31 @@ describe('GenCard states (H8)', () => {
     const h = html(item('paused'));
     expect(h).toContain('Offline. Resumes when you reconnect.');
     expect(h).not.toContain('Retry');
+  });
+});
+
+type El = { type?: unknown; props?: { children?: unknown; onClick?: () => void; disabled?: boolean } };
+function findButtons(node: unknown, out: El[] = []): El[] {
+  if (node === null || typeof node !== 'object') return out;
+  if (Array.isArray(node)) return node.forEach((n) => findButtons(n, out)), out;
+  const el = node as El;
+  if (el.type === 'button') out.push(el);
+  findButtons(el.props?.children, out);
+  return out;
+}
+
+describe('GenCard Retry (V17-T14)', () => {
+  it('Retry on a failed card sends one onRetry with the take id; busy disables it', () => {
+    const onRetry = vi.fn();
+    const btn = findButtons(GenCard({ item: item('failed', { reason: 'x' }), onRetry }))[0]!;
+    btn.props?.onClick?.();
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(onRetry).toHaveBeenCalledWith('t1');
+    expect(findButtons(GenCard({ item: item('failed', { reason: 'x' }), onRetry, busy: true }))[0]!.props?.disabled).toBe(true);
+  });
+  it('an unknown card shows a refusal on its alert line', () => {
+    const h = html(item('unknown', { reason: 'Provider says no.' }));
+    expect(h).toContain('role="alert"');
+    expect(h).toContain('Provider says no.');
   });
 });

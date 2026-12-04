@@ -17,13 +17,17 @@ export interface HomeAProps {
   countOf?(f: HistoryFilter, filtered: readonly GenItem[]): number;
   onToggleFavorite?(id: string): void;
   onRetry?(id: string): void;
+  busyIds?: ReadonlySet<string>;
+  /** The history query failed (shows the alert, not How it works). */
+  historyError?: boolean;
+  onReloadHistory?(): void;
   onReport?(id: string): void;
   /** Shown between the history header and the grid (the DL-99 report panel). */
   reportPanel?: ReactNode;
   onNewProject?(): void;
 }
 
-export function HomeA({ composer, history, filter, onFilter, countOf, onToggleFavorite, onRetry, onReport, reportPanel, onNewProject }: HomeAProps) {
+export function HomeA({ composer, history, filter, onFilter, countOf, onToggleFavorite, onRetry, busyIds, historyError, onReloadHistory, onReport, reportPanel, onNewProject }: HomeAProps) {
   const filtered = history.filter((g) => matchesFilter(g, filter));
   return (
     <div style={{ maxWidth: 920, margin: '0 auto', padding: '48px 0 40px' }}>
@@ -35,13 +39,13 @@ export function HomeA({ composer, history, filter, onFilter, countOf, onToggleFa
       </div>
       <Composer {...composer} />
       <div style={{ height: 36 }} />
-      {history.length === 0 && filter.type === 'all' && !filter.favorites ? (
+      {history.length === 0 && historyError !== true && filter.type === 'all' && !filter.favorites ? (
         <HowItWorks onNewProject={onNewProject} />
       ) : (
         <>
           <HistoryHeader count={countOf?.(filter, filtered) ?? filtered.length} filter={filter} onFilter={onFilter} />
           {reportPanel}
-          <HistoryGrid items={filtered} onToggleFavorite={onToggleFavorite} onRetry={onRetry} onReport={onReport} />
+          <HistoryGrid items={filtered} onToggleFavorite={onToggleFavorite} onRetry={onRetry} busyIds={busyIds} onReport={onReport} error={historyError} onReload={onReloadHistory} />
         </>
       )}
     </div>

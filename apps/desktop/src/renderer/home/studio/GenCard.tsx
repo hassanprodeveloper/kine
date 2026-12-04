@@ -40,11 +40,13 @@ export interface GenCardProps {
   item: GenItem;
   onToggleFavorite?(id: string): void;
   onRetry?(id: string): void;
+  /** A retry is in flight: the button is disabled. */
+  busy?: boolean;
   /** DL-99: Report issue on a ready take (A-xx: no reference draws it; nearest pattern is the card's Retry button). */
   onReport?(id: string): void;
 }
 
-export function GenCard({ item, onToggleFavorite, onRetry, onReport }: GenCardProps) {
+export function GenCard({ item, onToggleFavorite, onRetry, busy, onReport }: GenCardProps) {
   const badge = BADGE[item.state];
   const typeIcon: IconKey = item.type === 'video' ? 'film' : 'image';
   const caption = CAPTION[item.state];
@@ -53,7 +55,7 @@ export function GenCard({ item, onToggleFavorite, onRetry, onReport }: GenCardPr
   const player = useHoverPlayer(item.id, item.state === 'ready' && item.type === 'video' && item.proxySrc !== undefined);
   const retry = (
     <div style={{ display: 'flex', gap: 6 }}>
-      <button className="k-btn k-btn--outline k-btn--sm" onClick={() => onRetry?.(item.id)}>
+      <button className="k-btn k-btn--outline k-btn--sm" disabled={busy === true} aria-busy={busy === true} onClick={() => onRetry?.(item.id)}>
         <Icon name="refresh" size={15} />
         Retry
       </button>
@@ -128,6 +130,12 @@ export function GenCard({ item, onToggleFavorite, onRetry, onReport }: GenCardPr
         ) : (
           <div className="k-gen__prompt">{item.prompt}</div>
         )}
+        {item.state === 'unknown' && item.reason !== undefined ? (
+          <div className="k-gen__error" role="alert">
+            <Icon name="alert" size={13} />
+            <span>{item.reason}</span>
+          </div>
+        ) : null}
         {item.state === 'unknown' ? retry : null}
         {item.state === 'ready' && onReport !== undefined ? (
           <div style={{ display: 'flex', gap: 6 }}>
