@@ -99,7 +99,7 @@ A profile is data, never enforced. One file per type: `packages/core/src/directo
 | panel_crops_json | TEXT NULL | front/back/headshot crop boxes on the sheet, each `{x, y, w, h}` as fractions of the image (`PanelCropsSchema`; set by `look.setCrops`; for Kling elements, Gemini refs) |
 | references_json | TEXT NULL | JSON array of `import` asset ids attached to the look as reference images (V14-T18); `sheet.generate` sends them after any revise references, refused before submit over the model's reference limit |
 
-**Reference ownership (DL-115).** Derived, no table: a sheet image belongs to the look whose sheet or companion card holds the take; a voice asset belongs to the look whose `voice_ref_asset_id` names it. Reader `imageOwner(sqlite, assetId)` in `packages/core/src/assets/ownership.ts` returns `{subjectId, lookId, kind, slot: 'sheet'|'sheet_companion'|'voice'} | null`.
+**Reference ownership (DL-115).** Derived, no table: a sheet image belongs to the look whose sheet or companion card holds the take; a voice asset belongs to the look whose `voice_ref_asset_id` names it. Reader `imageOwner(sqlite, assetId)` in `packages/core/src/assets/ownership.ts` returns `{subjectId, lookId, kind, name, slot: 'sheet'|'sheet_companion'|'voice'} | null` (null for shot assets, unknown ids and assets of a soft-deleted subject); `lookReferenceSlots(sqlite, lookId)` returns the look's sheet, sheetCompanion and voice asset ids. Not wired into `card.generate` or the formatter (PLAN Open items).
 
 A look has no `source` column: whether the variant was generated or uploaded is derived from `asset.origin` of its locked sheet asset (W12 Upload / Generate with AI).
 
