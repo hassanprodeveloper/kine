@@ -7,7 +7,7 @@ export interface SheetPromptInput {
   kind: SubjectKind;
   subject: { name: string; fields: SubjectFields };
   look: { description: string };
-  /** The `styleBlockText` result, or null when the project has no style (Q-2-15). */
+  /** The `styleBlockText` result, then the `styleLockText` line, or null when none applies (Q-2-15, DL-104). */
   style: string | null;
 }
 

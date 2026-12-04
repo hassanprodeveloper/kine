@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeStyle, styleBlockText } from './style';
+import { normalizeStyle, styleBlockText, styleLockText } from './style';
 
 describe('styleBlockText (Q-2-15, Q-2-2)', () => {
   it('no style and no override gives no block', () => {
@@ -37,5 +37,16 @@ describe('normalizeStyle', () => {
   it('trims, drops blank and null fields, keeps the field order', () => {
     expect(normalizeStyle({ freeText: ' x ', lens: ' 50mm ', palette: '', lighting: null })).toEqual({ lens: '50mm', freeText: 'x' });
     expect(Object.keys(normalizeStyle({ freeText: 'x', lens: 'y' }))).toEqual(['lens', 'freeText']);
+  });
+});
+
+describe('styleLockText (DL-104)', () => {
+  const axes = { lens: '35mm', light: '', palette: 'teal', filmLook: 'noir', texture: ' ', pace: '' };
+  it('lists the non-blank axes with their labels', () => {
+    expect(styleLockText({ version: 1, imageAssetId: 'a', axes, lockedAt: 1 })).toBe('Style lock: lens 35mm; palette teal; film look noir.');
+  });
+  it('is null without a lock or with all axes blank', () => {
+    expect(styleLockText(null)).toBeNull();
+    expect(styleLockText({ version: 1, imageAssetId: 'a', axes: { ...axes, lens: '', palette: '', filmLook: '' }, lockedAt: 1 })).toBeNull();
   });
 });

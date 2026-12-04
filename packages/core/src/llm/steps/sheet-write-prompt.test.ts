@@ -42,6 +42,7 @@ const baseInput = {
   aspectRatio: null,
   references: [{ relPath: 'refs/a.png', mime: 'image/png' }],
   lockedVariants: [{ name: 'default', relPath: 'sheets/characters/ali/default/sheet_v01.png', mime: 'image/png' }],
+  style: null,
   skillIds: ['noir'],
 };
 
@@ -137,5 +138,14 @@ describe('sheet.writePrompt command', () => {
     const req = backend.calls[0]!.req!;
     expect(req.attachments.map((a) => a.relPath)).toEqual(['sheets/locations/dock/default/sheet_v01.png']);
     expect(req.user).toContain('Aspect ratio: 16:9');
+  });
+});
+
+describe('sheet.writePrompt style line (V4-T02)', () => {
+  it('adds the Style line only when non-null, words verbatim', () => {
+    const none = step.buildContext(baseInput, { projectRoot: dir }) as { user: string };
+    expect(none.user).not.toContain('Style');
+    const some = step.buildContext({ ...baseInput, style: 'Style: palette teal. Style lock: lens 35mm.' }, { projectRoot: dir }) as { user: string };
+    expect(some.user).toContain('Style (use these words verbatim): Style: palette teal. Style lock: lens 35mm.');
   });
 });

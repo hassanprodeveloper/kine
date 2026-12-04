@@ -4,7 +4,9 @@ import type { SqliteDb } from '../db/sqlite';
 import type { HandlerCtx } from '../commands/define';
 import { kineError } from '../errors';
 import { sheetPrompt } from '../llm/templates/sheet';
-import { parseStyleBlock, styleBlockText } from './style';
+import { parseStyleBlock, styleBlockText, styleLockText } from './style';
+import { stylePolicyOf } from './style-policy';
+import { parseStyleLockJson } from '@kine/schema';
 
 export interface LookRow {
   description: string;
@@ -35,15 +37,22 @@ export function loadLook(sqlite: SqliteDb, lookId: string, at: number): LookRow 
   return row;
 }
 
-/** The default sheet prompt of a look: template + the project style block (Q-2-15, Q-2-23). */
+/** The style block then the lock line, or null when `style_policy.inAssetImages` is off or neither is set (DL-104 (1)(2)). */
+export function sheetStyleText(sqlite: SqliteDb): string | null {
+  if (!stylePolicyOf(sqlite).inAssetImages) return null;
+  const row = sqlite.prepare('SELECT style_json, style_lock_json FROM project').get() as { style_json: string | null; style_lock_json: string | null } | undefined;
+  const parts = [styleBlockText(parseStyleBlock(parseJson(row?.style_json)), null), styleLockText(parseStyleLockJson(row?.style_lock_json ?? null))].filter((p): p is string => p !== null);
+  return parts.length === 0 ? null : parts.join(' ');
+}
+
+/** The default sheet prompt of a look: template + the project style block and lock line when the policy allows (Q-2-15, DL-104). */
 export function defaultSheetPrompt(sqlite: SqliteDb, look: LookRow): string {
-  const style = sqlite.prepare('SELECT style_json FROM project').get() as { style_json: string | null } | undefined;
   const fields = SubjectFieldsSchema.safeParse(parseJson(look.fields_json));
   return sheetPrompt({
     kind: look.kind,
     subject: { name: look.subject_name, fields: fields.success ? fields.data : {} },
     look: { description: look.description },
-    style: styleBlockText(parseStyleBlock(parseJson(style?.style_json)), null),
+    style: sheetStyleText(sqlite),
   });
 }
 

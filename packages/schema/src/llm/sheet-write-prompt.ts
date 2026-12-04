@@ -21,6 +21,8 @@ export const SheetWritePromptInputSchema = z.strictObject({
   references: z.array(z.strictObject({ relPath: z.string(), mime: z.string() })),
   /** The subject's locked variants, attached automatically (name + sheet path). */
   lockedVariants: z.array(z.strictObject({ name: z.string(), relPath: z.string(), mime: z.string() })),
+  /** The project style block and lock line (DL-104), null when the policy `inAssetImages` is off or none is set. */
+  style: z.string().nullable(),
   skillIds: z.array(z.string()),
   /** DL-98 (3): `revise` writes a delta prompt from `primary` (the source take, attached first). Absent = a new sheet. An extension is a revise with the extend instruction (sheet.revise `mode: extend` stays on the command), so the step has no `extend` mode. */
   mode: z.enum(["new", "revise"]).optional(),

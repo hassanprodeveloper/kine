@@ -89,7 +89,7 @@ describe('film guide reaches every film step (DL-97 (5))', () => {
     await runner.runStep(ctx, {
       stepId: 'sheet.writePrompt',
       nodeId: node(p, 'sheet', 'sheet:1'),
-      input: { nodeId: 'n', subjectId: 's', kind: 'character', subjectName: 'Mara', name: 'Default', description: 'a lamp maker', designCard: '', outputSpec: 'front, side, back', aspectRatio: null, references: [], lockedVariants: [], skillIds: [] },
+      input: { nodeId: 'n', subjectId: 's', kind: 'character', subjectName: 'Mara', name: 'Default', description: 'a lamp maker', designCard: '', outputSpec: 'front, side, back', aspectRatio: null, references: [], lockedVariants: [], style: null, skillIds: [] },
     });
     const userSheet = lastUser();
 

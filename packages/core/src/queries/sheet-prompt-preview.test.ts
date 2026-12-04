@@ -50,6 +50,20 @@ describe('sheet.promptPreview', () => {
     });
   });
 
+  it('adds the style block then the lock line when inAssetImages is on; neither when off (DL-104)', () => {
+    setSettings({ defaultImageModel: 'seedream-5.5' });
+    db.prepare('UPDATE project SET style_json = ?, style_lock_json = ?').run(
+      JSON.stringify({ palette: 'teal' }),
+      JSON.stringify({ version: 1, imageAssetId: 'a', axes: { lens: '35mm', light: '', palette: '', filmLook: '', texture: '', pace: '' }, lockedAt: 1 }),
+    );
+    const base = 'One wide establishing image of Rooftop. Wet concrete at dusk.';
+    expect((query.handle(ctx(), { lookId: LOOK }) as { prompt: string }).prompt).toBe(`${base} Style: palette teal. Style lock: lens 35mm.`);
+    db.prepare('UPDATE project SET style_policy_json = ?').run(JSON.stringify({ inAssetImages: false, inVideoPrompts: true }));
+    expect((query.handle(ctx(), { lookId: LOOK }) as { prompt: string }).prompt).toBe(base);
+    db.prepare('UPDATE project SET style_policy_json = ?, style_lock_json = NULL').run(JSON.stringify({ inAssetImages: true, inVideoPrompts: true }));
+    expect((query.handle(ctx(), { lookId: LOOK }) as { prompt: string }).prompt).toBe(`${base} Style: palette teal.`);
+  });
+
   it('falls back to the app default image model', () => {
     expect(query.handle(ctx({ appModel: 'seedream-5.5' }), { lookId: LOOK })).toMatchObject({ modelId: 'seedream-5.5' });
   });

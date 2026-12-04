@@ -4,6 +4,7 @@ import { SheetWritePromptPayloadSchema, SheetWritePromptResultSchema, SubjectFie
 import { KineErrorException, kineError } from '../../errors';
 import type { SqliteDb } from '../../db/sqlite';
 import { designCardText } from '../../assets/design-card';
+import { sheetStyleText } from '../../domain/sheet-prompt';
 import { sheetOutputSpec } from '../../llm/templates/sheet';
 import { SHEET_WRITE_PROMPT_STEP_ID, sheetAspectRatio } from '../../llm/steps/sheet-write-prompt';
 import { defineCommand } from '../define';
@@ -55,6 +56,7 @@ export function buildWritePromptInput(
     aspectRatio: aspectOf(subject.kind),
     references,
     lockedVariants: locked.map((l) => ({ name: l.name, relPath: l.rel_path, mime: mimeOf(l.rel_path, l.mime) })),
+    style: sheetStyleText(sqlite),
     skillIds: p.skillIds,
     ...(p.revise === undefined
       ? {}

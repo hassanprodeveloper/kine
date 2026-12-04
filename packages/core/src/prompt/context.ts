@@ -3,7 +3,7 @@ import { parseStyleLockJson, ShotSpecSchema, type CameraLock, type ModelManifest
 import { parsePreferencesJson } from '@kine/schema';
 import type { SqliteDb } from '../db/sqlite';
 import { readCuts } from '../domain/shot-cuts';
-import { parseStyleBlock, styleBlockText } from '../domain/style';
+import { parseStyleBlock, styleBlockText, styleLockText } from '../domain/style';
 import { stylePolicyOf } from '../domain/style-policy';
 import { readBible, sceneConstantsBlock } from '../scene/bible';
 import { readPlan, readPlanStage } from '../scene/plan';
@@ -54,8 +54,6 @@ export function shotRequestRefs(sqlite: SqliteDb, shotId: string, manifest: Pick
   return { requests, refs };
 }
 
-const AXIS_LABELS = [['lens', 'lens'], ['light', 'light'], ['palette', 'palette'], ['filmLook', 'film look'], ['texture', 'texture'], ['pace', 'pace']] as const;
-
 /** The shot's spec (stored JSON, gaps filled), its cuts and the formatter context. Null for an unknown shot. */
 export function shotFormatContext(sqlite: SqliteDb, shotId: string, manifest: Pick<ModelManifest, 'capabilities'>): { spec: ShotSpec; cuts: ShotCut[]; ctx: ShotFormatContext } | null {
   const shot = sqlite.prepare('SELECT scene_id, order_key, duration_sec, spec_json, prompt_override FROM shot WHERE id = ?').get(shotId) as
@@ -81,7 +79,6 @@ export function shotFormatContext(sqlite: SqliteDb, shotId: string, manifest: Pi
     { style_json: string | null; style_lock_json: string | null; preferences_json: string; settings_json: string } | undefined;
   const sceneRow = sqlite.prepare('SELECT style_override_json AS o FROM scene WHERE id = ?').get(shot.scene_id) as { o: string | null } | undefined;
   const lock = parseStyleLockJson(project?.style_lock_json ?? null);
-  const axes = lock === null ? [] : AXIS_LABELS.filter(([k]) => lock.axes[k].trim() !== '').map(([k, label]) => `${label} ${lock.axes[k].trim()}`);
 
   const prefLanguage = parsePreferencesJson(project?.preferences_json ?? null).fields['language']?.value;
   const settings = json(project?.settings_json);
@@ -102,7 +99,7 @@ export function shotFormatContext(sqlite: SqliteDb, shotId: string, manifest: Pi
       style: {
         inVideoPrompts: stylePolicyOf(sqlite).inVideoPrompts,
         text: styleBlockText(parseStyleBlock(json(project?.style_json)), parseStyleBlock(json(sceneRow?.o))),
-        lockAxes: axes.length === 0 ? null : `Style lock: ${axes.join('; ')}.`,
+        lockAxes: styleLockText(lock),
       },
       cameraLock,
       dialogueLanguage,
