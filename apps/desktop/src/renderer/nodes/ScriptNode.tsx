@@ -18,6 +18,7 @@ import { NodeFrame } from '../canvas/design/NodeFrame';
 import { ScriptNodeView as ScriptNodeDesign } from '../canvas/design/ScriptNodeView';
 import { previewRuns, scriptCounts } from './script/preview';
 import { APPROVED_BADGE, stateBadge, stateFrame } from './script/stateBadge';
+import { TreatmentDialog } from '../treatment/TreatmentDialog';
 import styles from './ScriptNode.module.css';
 
 /** 13 §8: the editor is a heavy panel, loaded on first use. */
@@ -56,6 +57,8 @@ export interface ScriptNodeViewProps {
   onDuplicate?(): void;
   /** failed / interrupted: Retry in the footer (`node.retry`); the versions stay. */
   onRetry?(): void;
+  /** Opens the Treatment dialog (V5-T13). */
+  onTreatment?(): void;
 }
 
 /** The version shown: the newest once it is approved (it is the current one, DL-69), else the picked one, else the newest. */
@@ -85,18 +88,26 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
   if (locked) {
     // Read-only (W6): no picker, editor or approval controls; Open is drawn and inert (its target is Unspecified).
     const text = shown?.text;
+    const design = (
+      <ScriptNodeDesign
+        badge={APPROVED_BADGE}
+        preview={text === undefined ? [{ text: 'Loading…' }] : previewRuns(text)}
+        counts={[...(p.counts ?? []), ...(p.skillCount !== undefined && p.skillCount > 0 ? [compactLabel(p.skillCount)] : [])]}
+        locked
+        {...(p.onDuplicate !== undefined ? { onDuplicate: p.onDuplicate } : { duplicate: false })}
+        previewClass={`${styles['preview']} nodrag nowheel`}
+        selected={p.selected ?? false}
+        lod={p.lod ?? false}
+      />
+    );
+    // The Treatment action sits under the approved node (V5-T13); without a handler the markup is the design alone.
+    if (p.onTreatment === undefined || (p.lod ?? false)) return <div data-testid="script-node">{design}</div>;
     return (
       <div data-testid="script-node">
-        <ScriptNodeDesign
-          badge={APPROVED_BADGE}
-          preview={text === undefined ? [{ text: 'Loading…' }] : previewRuns(text)}
-          counts={[...(p.counts ?? []), ...(p.skillCount !== undefined && p.skillCount > 0 ? [compactLabel(p.skillCount)] : [])]}
-          locked
-          {...(p.onDuplicate !== undefined ? { onDuplicate: p.onDuplicate } : { duplicate: false })}
-          previewClass={`${styles['preview']} nodrag nowheel`}
-          selected={p.selected ?? false}
-          lod={p.lod ?? false}
-        />
+        {design}
+        <div className="nodrag" style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <Button className="k-btn--sm" onClick={p.onTreatment}>Treatment</Button>
+        </div>
       </div>
     );
   }
@@ -187,6 +198,11 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
             <Button className="k-btn--sm" disabled={p.busy} onClick={() => p.onMode('paste')}>
               Paste new
             </Button>
+            {p.onTreatment !== undefined ? (
+              <Button className="k-btn--sm" onClick={p.onTreatment}>
+                Treatment
+              </Button>
+            ) : null}
           </div>
         )}
       </NodeFrame>
@@ -262,6 +278,7 @@ export default function ScriptNode({ data, selected }: NodeProps<ScriptFlowNode>
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [treatmentOpen, setTreatmentOpen] = useState(false);
   // Counts from the project snapshot (scene and subject rows); no new query.
   const sceneCount = useKine((s) => Object.keys(s.entities['scenes'] ?? {}).length);
   const subjects = useKine((s) => s.entities['subjects']);
@@ -319,8 +336,10 @@ export default function ScriptNode({ data, selected }: NodeProps<ScriptFlowNode>
   };
 
   return (
+    <>
     <ScriptNodeView
       state={state}
+      onTreatment={() => setTreatmentOpen(true)}
       approval={approval}
       versions={versions}
       selectedId={selectedId}
@@ -359,5 +378,7 @@ export default function ScriptNode({ data, selected }: NodeProps<ScriptFlowNode>
         })
       }
     />
+    {treatmentOpen && projectId !== null ? <TreatmentDialog projectId={projectId} onClose={() => setTreatmentOpen(false)} /> : null}
+    </>
   );
 }
