@@ -14,6 +14,7 @@ import { sampleFrames, type SampleFramesResult } from './sample-frames';
 import { canMakeProxy, probeAndFillAsset, makeProxy, type MediaDeriveDeps } from './proxy';
 import { MediaQueue } from './queue';
 import { measureQc, type QcMeasured } from '../qc/checks';
+import { writeReviewSheets, type ReviewSheetsResult } from './review-sheets';
 
 export interface MediaService {
   /** `ready` when the bundled ffmpeg was found; otherwise why not (the engine keeps playing originals). */
@@ -25,6 +26,8 @@ export interface MediaService {
   sampleFrames(a: { videoAbs: string; framesDirAbs: string; durationMs: number; frameMs?: number; signal?: AbortSignal }): Promise<SampleFramesResult>;
   /** Free deterministic checks of a video take (V9-T03): probe, black, silence, loudness. Needs the bundled ffmpeg (optional so older test stubs stay valid). */
   runQc?(a: { videoAbs: string; signal?: AbortSignal }): Promise<QcMeasured>;
+  /** Contact sheet and action strips of a video take (V9-T04); atomic, existing files reused. Optional like `runQc`. */
+  writeReviewSheets?(a: { videoAbs: string; dirAbs: string; durationMs: number; momentsMs: readonly number[]; signal?: AbortSignal }): Promise<ReviewSheetsResult>;
   /** Resolves when the queue is empty (tests). */
   idle(): Promise<void>;
 }
@@ -153,6 +156,7 @@ export const mediaModule = defineModule({
         if (p) schedule(() => enqueueTake(p, assetId, { probe: true, poster: false, proxy: false, lastFrame: false }));
       },
       sampleFrames: (a) => sampleFrames(runner, a),
+      writeReviewSheets: (a) => writeReviewSheets(runner, a),
       runQc: (a) => measureQc({ runner, process: ctx.host.process, ffmpegPath: bins.ffmpeg }, a),
       idle: async () => {
         await pending;

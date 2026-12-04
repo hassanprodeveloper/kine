@@ -1,5 +1,5 @@
 // take.runQc (V9-T03): media service stubbed; stores the QC report, keeps an existing review, refuses non-video takes.
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { ulid } from 'ulid';
@@ -27,7 +27,7 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-async function boot(available = true) {
+async function boot(available = true, sheets = false) {
   const listeners = new Set<(m: unknown) => void>();
   const sent: Envelope[] = [];
   const transport: Transport = { onMessage: (cb) => (listeners.add(cb), () => listeners.delete(cb)), post: (m) => void sent.push(m as Envelope), onReset: () => () => undefined };
@@ -35,6 +35,7 @@ async function boot(available = true) {
   const host = { process: { spawn: () => Promise.reject(new Error('no')) }, clock: { now: () => 5000 }, timers, transport } as unknown as HostPorts;
   let projects!: ProjectService;
   const ran: string[] = [];
+  const sheetCalls: number[][] = [];
   const measured: QcMeasured = { durationMs: 5000, hasAudio: true, black: [{ startMs: 2400, durationMs: 800 }], silences: [], integratedLufs: -16 };
   const probe = defineModule({ id: 'probe', dependsOn: ['project'], init: (c) => void (projects = c.get('projects')) });
   const mediaStub = defineModule({
@@ -46,6 +47,14 @@ async function boot(available = true) {
         enqueueProbe: () => undefined,
         idle: async () => undefined,
         sampleFrames: async () => ({ reused: false, frames: [] }),
+        ...(sheets ? { async writeReviewSheets(a: { dirAbs: string; momentsMs: readonly number[] }) {
+          mkdirSync(a.dirAbs, { recursive: true });
+          const contactSheet = join(a.dirAbs, 'contact.jpg');
+          const strips = a.momentsMs.map((_, i) => join(a.dirAbs, `strip_${String(i + 1).padStart(2, '0')}.jpg`));
+          for (const f of [contactSheet, ...strips]) writeFileSync(f, 'x');
+          sheetCalls.push([...a.momentsMs]);
+          return { contactSheet, strips };
+        } } : {}),
         async runQc(a) {
           ran.push(a.videoAbs);
           return measured;
@@ -85,7 +94,7 @@ async function boot(available = true) {
     INSERT INTO take (id,card_id,number,kind,model_id,request_json,status,output_asset_id,created_at) VALUES ('${TI}','ci',1,'standard','img','{}','ready','ai',1);
     INSERT INTO take (id,card_id,number,kind,model_id,request_json,status,output_asset_id,created_at) VALUES ('${TV}','cv',1,'standard','seedance-2.5','{}','ready','av',1);
   `);
-  return { call: (t: string, p: unknown) => call(t, p, `project:${created.id}`), sql, ran, root: open.root, open };
+  return { call: (t: string, p: unknown) => call(t, p, `project:${created.id}`), sql, ran, sheetCalls, root: open.root, open };
 }
 const count = (sql: { prepare(s: string): { get(): unknown } }, t: string): number => (sql.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n;
 
@@ -124,5 +133,24 @@ describe('take.runQc', () => {
     const off = await boot(false);
     expect(JSON.stringify(await off.call('take.runQc', { takeId: TV }))).toContain('ffmpeg');
     expect(off.ran).toEqual([]);
+  });
+
+  it('writes the contact sheet and strips as ready frame_sample assets, and a second run adds no asset row', async () => {
+    const r = await boot(true, true);
+    expect((await r.call('take.runQc', { takeId: TV })).ok).toBe(true);
+    const rec = () => (JSON.parse((r.sql.prepare('SELECT review_json AS j FROM take WHERE id = ?').get(TV) as { j: string }).j) as { qc: { contactSheet: { assetId: string; relPath: string }; strips: { assetId: string; relPath: string }[] } }).qc;
+    const dir = 'scenes/S012_roof/SH03/review/' + TV;
+    const q = rec();
+    expect(q.contactSheet.relPath).toBe(`${dir}/contact.jpg`);
+    expect(q.strips.map((x) => x.relPath)).toEqual([`${dir}/strip_01.jpg`]);
+    expect(r.sheetCalls).toEqual([[2400]]);
+    expect(existsSync(join(r.root, q.contactSheet.relPath))).toBe(true);
+    const rows = r.sql.prepare("SELECT role, state, origin, parent_asset_id AS p, mime FROM asset WHERE role = 'frame_sample'").all() as { role: string; state: string; origin: string; p: string; mime: string }[];
+    expect(rows).toHaveLength(2);
+    expect(rows.every((x) => x.state === 'ready' && x.origin === 'derived' && x.p === 'av' && x.mime === 'image/jpeg')).toBe(true);
+    const n = count(r.sql, 'asset');
+    await r.call('take.runQc', { takeId: TV });
+    expect(count(r.sql, 'asset')).toBe(n);
+    expect(rec().contactSheet.assetId).toBe(q.contactSheet.assetId);
   });
 });
