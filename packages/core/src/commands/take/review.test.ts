@@ -1,5 +1,5 @@
-// take.review (S20-T04, DL-99 (2)): fake backend; an image take attaches the image, a video take 6 frames; the output is
-// stored as issue rows (first replaces the reported row, the rest are added, all source `user`).
+// take.review (V9-T02): fake backend; the review record is stored on the take and one issue row is written per issue.
+// No job, attempt or take is created.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';

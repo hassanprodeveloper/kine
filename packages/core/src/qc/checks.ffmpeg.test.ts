@@ -1,4 +1,4 @@
-// Real ffmpeg (skipped without it): pins the filter log formats the parsers rely on. Clips are made with `lavfi`.
+// Real ffmpeg (skipped without ffmpeg and ffprobe): pins the filter log formats the parsers rely on. Clips are made with `lavfi`.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,8 +11,10 @@ import { QC_THRESHOLDS } from './thresholds';
 const works = (p: string) => spawnSync(p, ['-version']).status === 0;
 const bundleDir = process.env['KINE_FFMPEG_DIR'] ?? '';
 const exe = process.platform === 'win32' ? '.exe' : '';
-const ffmpegPath = bundleDir && works(join(bundleDir, `ffmpeg${exe}`)) ? join(bundleDir, `ffmpeg${exe}`) : works('ffmpeg') ? 'ffmpeg' : '';
-const ffprobePath = bundleDir && ffmpegPath.startsWith(bundleDir) ? join(bundleDir, `ffprobe${exe}`) : 'ffprobe';
+const pick = (name: string) => (bundleDir && works(join(bundleDir, `${name}${exe}`)) ? join(bundleDir, `${name}${exe}`) : works(name) ? name : '');
+const ffmpegPath = pick('ffmpeg');
+const ffprobePath = pick('ffprobe');
+const haveFfmpeg = ffmpegPath !== '' && ffprobePath !== '';
 const dir = mkdtempSync(join(tmpdir(), 'kine-qc-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -30,7 +32,7 @@ const qc = async (file: string, shotSec: number) => {
 };
 const SINE = ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=3'];
 
-describe.skipIf(ffmpegPath === '')('qc checks (real ffmpeg)', () => {
+describe.skipIf(!haveFfmpeg)('qc checks (real ffmpeg)', () => {
   it('finds 1 s of black in the middle of a 3 s clip', async () => {
     const f = make('black.mp4', ['-f', 'lavfi', '-i', 'color=c=gray:size=320x180:rate=24:duration=3', '-vf', "drawbox=x=0:y=0:w=iw:h=ih:color=black:t=fill:enable='between(t,1,2)'"]);
     const { findings } = await qc(f, 3);
@@ -48,7 +50,7 @@ describe.skipIf(ffmpegPath === '')('qc checks (real ffmpeg)', () => {
     expect(findings.map((x) => x.check)).toContain('silence_gap');
   });
   it('a clean clip has no finding', async () => {
-    const f = make('clean.mp4', ['-f', 'lavfi', '-i', 'testsrc=size=320x180:rate=24:duration=3', ...SINE.slice(0, 2), '-i', 'sine=frequency=440:duration=3,volume=0.25', '-shortest']);
+    const f = make('clean.mp4', ['-f', 'lavfi', '-i', 'testsrc=size=320x180:rate=24:duration=3', ...SINE.slice(0, 2), '-i', 'sine=frequency=440:duration=3,volume=2', '-shortest']);
     const { m, findings } = await qc(f, 3);
     expect(m.integratedLufs).not.toBeNull();
     expect(findings).toEqual([]);

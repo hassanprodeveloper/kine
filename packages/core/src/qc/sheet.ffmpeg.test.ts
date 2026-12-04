@@ -1,4 +1,4 @@
-// Real ffmpeg (skipped without it): a 3 s testsrc clip gives a 1280 px contact sheet and a 1600 px strip, no .tmp left.
+// Real ffmpeg (skipped without ffmpeg and ffprobe): a 3 s testsrc clip gives a 1280 px contact sheet and a 1600 px strip, no .tmp left.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,13 +10,15 @@ import { writeReviewSheets } from '../media/review-sheets';
 const works = (p: string) => spawnSync(p, ['-version']).status === 0;
 const bundleDir = process.env['KINE_FFMPEG_DIR'] ?? '';
 const exe = process.platform === 'win32' ? '.exe' : '';
-const ffmpegPath = bundleDir && works(join(bundleDir, `ffmpeg${exe}`)) ? join(bundleDir, `ffmpeg${exe}`) : works('ffmpeg') ? 'ffmpeg' : '';
-const ffprobePath = bundleDir && ffmpegPath.startsWith(bundleDir) ? join(bundleDir, `ffprobe${exe}`) : 'ffprobe';
+const pick = (name: string) => (bundleDir && works(join(bundleDir, `${name}${exe}`)) ? join(bundleDir, `${name}${exe}`) : works(name) ? name : '');
+const ffmpegPath = pick('ffmpeg');
+const ffprobePath = pick('ffprobe');
+const haveFfmpeg = ffmpegPath !== '' && ffprobePath !== '';
 const dir = mkdtempSync(join(tmpdir(), 'kine-sheet-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 const proc = { spawn: async (file: string, args: string[]) => { const x = spawnSync(file, args, { encoding: 'utf8' }); return { code: x.status, signal: null, stdout: x.stdout, stderr: x.stderr }; } };
 
-describe.skipIf(ffmpegPath === '')('review sheets (real ffmpeg)', () => {
+describe.skipIf(!haveFfmpeg)('review sheets (real ffmpeg)', () => {
   it('writes contact.jpg (1280 wide) and strip_01.jpg (1600 wide) atomically', async () => {
     const runner = new FfmpegRunner({ process: proc as never, ffmpegPath, ffprobePath, platform: 'linux' });
     const video = join(dir, 'in.mp4');
