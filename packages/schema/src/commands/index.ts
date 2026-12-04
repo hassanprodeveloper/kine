@@ -28,3 +28,4 @@ export * from "./idea";
 export * from "./credits";
 export * from "./director";
 export * from "./treatment";
+export * from "./sequence";
