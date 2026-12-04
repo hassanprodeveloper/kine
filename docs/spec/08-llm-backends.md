@@ -78,7 +78,7 @@ LlmResult = { output: unknown /* validated by runner */, text?: string, session?
 
 | Item | Decision |
 |---|---|
-| Default backend | `app.db.settings.llm.default` = `claude-cli` (only registered backend in V1). |
+| Default backend | `app.db.settings.llm.default` = `claude-cli` (only registered backend in V1). `llm.setDefault` and `llm.updateSettings` are not built (PLAN Open item, A-V17-1). |
 | Per-step override | Field `llm.stepOverrides` reserved in schema; hidden in V1 UI. |
 | Settings | Per backend namespace `llm.<id>.*`, form rendered from `settingsSchema`. claude-cli: path, model, effort, inheritUserConfig, configDir (§3–§4). No `inheritAuthEnv` (DL-28). |
 | Credentials | API-key backends (future) store keys in the SecretVault as `credentials(provider='llm:<id>')`, same rules as media provider keys ([12](12-security.md)). claude-cli stores none. |
@@ -293,19 +293,19 @@ Every step starts a **fresh session** (`--session-id`); only the invalid-output 
 | `idea.expand` | Idea node | none | 3 | medium | `{logline, synopsis, acts[{name, summary}]}` |
 | `script.write` | Idea → Script (command `script.generate`, V14-T05; each run adds a `generated` script version) | none | 3 | high | `{title, markdown}` |
 | `script.extract` | `script.approve` | none | 3 | high | `{sequences[], scenes[], subjects[]}` (below; sequences DL-106) |
-| `scene.splitShots` | "Generate videos" (`scene.generateVideos`, Shots node created) | none | 3 | high | `{shots[{order, durationSec, prompt}]}` (S2-T13; the example below is the fuller target schema); the input carries `maxDurationSec` from the manifests (A-15) and a longer shot fails validation; when the scene has a bible the input also carries `constants` = `sceneConstantsBlock(bible)` and the context repeats it verbatim (V6-T11) |
+| `scene.splitShots` | "Generate videos" (`scene.generateVideos`, Shots node created) | none | 3 | high | `{shots[{order, durationSec, prompt}]}` (S2-T13; the example below is the fuller target schema); the input carries `maxDurationSec` from the manifests (A-15) and a longer shot fails validation; when the scene has a bible the input also carries `constants` = `sceneConstantsBlock(bible)` and the context repeats it verbatim (V6-T11); the shot text goes into `spec_json` only, never `prompt_override` (A-V17-9) |
 | `sheet.writePrompt` | `sheet.writePrompt` command (S4-T03, W12): Claude writes the sheet prompt of a new variant | none (images attached; vision) | 3 | medium | `{prompt}`; the input carries the subject's locked variants (auto-attached), picked references, skills and the per-type output wording (location asks 16:9 when the manifest has a `size` param) |
 | `studio.refinePrompt` | Studio submit with Refine with Claude on (S5-T05, H8, 16 §7) | none | 3 | medium | `{prompt, negativePrompt?, charCount, notes?}`; 60 s timeout; the input carries the model capability card, options and reference kinds/roles; `postValidate` rejects a prompt over `promptMaxChars`; on timeout, invalid output, failure or an unavailable backend the raw prompt is sent and the card shows the note |
 | `scene.edit` | `scene.editWithClaude` command (S4-T05, W18/R2): Claude edits one unapproved scene at the user's request | none | 3 | medium | `{reply, slugline?, summary?, locationSubjectId?, characters?}` (absent = keep; ids only from the input's subject and look list, checked by `postValidate`); the run is recorded on the scenes node; the command applies it and stores the replaced values for Undo |
 | `shot.writePrompts` | per scene, batch | Read,Glob,Grep | 6 | high | `{shots[{shotId, spec: ShotSpec}]}` |
-| `prompt.rewriteWithSkills` | DL-14, skill mode rewrite | none | 3 | medium | `{prompt, negativePrompt?, charCount}` |
+| ~~`prompt.rewriteWithSkills`~~ (not built, PLAN Open item, A-V17-1; DL-14's Claude rewrite path has no step) | DL-14, skill mode rewrite | none | 3 | medium | `{prompt, negativePrompt?, charCount}` |
 | `preflight.check` | DL-10 (Check button) | Read,Glob,Grep | 4 | medium | `{ok, issues[{type: context_conflict\|content_risk\|continuity, severity, note, field?}]}` |
 | `take.review` (DL-117, replaces the unbuilt `draft.review`, DL-10) | `take.review` command, on press only (DL-50) | Read,Glob,Grep | 8 | medium | `{scores: {identity, action, camera, look, technical: 1–5}, issues[{axis, category, severity, description, fixInstruction, likelyCause, frame?}], summary}` (`TakeReviewOutputSchema` in `packages/schema/src/review.ts`; `category`, `severity`, `likelyCause` are the DL-100 values) |
 | `take.revise` (DL-99, replaces `take.reviseAfterReject`, all card kinds) | Regenerate from issues | Read,Glob,Grep | 4 | medium | `{prompt or spec, changeNote}` (only the parts the issues name change) |
 | `take.analyzeIssue` (DL-99) | Report issue | Read,Glob,Grep | 4 | medium | `{issues[{category, severity, description, fixInstruction, likelyCause}], summary}` |
 | `sheet.inspect` (DL-98) | Inspect sheet | Read,Glob,Grep | 4 | medium | `{issues[{category, severity, note, region?}], suggestions[]}` |
 | `content.rewrite` | after `content_rejected` | none | 3 | medium | `{spec: ShotSpec, prompt, changeNote}` |
-| `filmContext.update` | after script / sheets / scenes approval | none | 3 | low | `{markdown, changeSummary}` |
+| `filmContext.update` | on press (Film context dialog; A-V17-3) | none | 3 | low | `{markdown, changeSummary}` |
 | `lesson.propose` | grouped issues reach the DL-100 rule, or "Remember this" | none | 2 | low | `{lessonId?: string, lesson: string \| null}` (returns the existing id when it already covers the issues) |
 | `look.derive` (DL-111) | `style.derive` command (V3-T05): Claude proposes the six style-axis texts; nothing is stored, the user edits and locks them | none | 3 | low | `{axes: {lens, light, palette, filmLook, texture, pace}}`, each 1–120 chars; input `{description?: string ≤ 2000 chars, imageAssetId?}` (at least one; the image is attached, vision, as `sheet.writePrompt`); instructions inline in `packages/core/src/llm/steps/look-derive.ts`; the run is logged on the root film node |
 
@@ -377,7 +377,7 @@ The film **guide** (`context/guide.md`, DL-97) is separate: user-owned, written 
 | Rule | Decision |
 |---|---|
 | Size | target < 2,000 words; `filmContext.update` instructed to stay under; engine warns > 2,500 |
-| Updates | after script approval, sheet lock, scenes approval → `filmContext.update`; diff shown, applied on user accept |
+| Updates | no automatic run after script, sheet or scenes approval (PLAN Open item); the Film node's "Film context" dialog runs `filmContext.update {mode: 'propose'}` on press, shows the proposal and its change summary, and writes only on Accept (`mode: 'write'`, source `llm`); a size warning above 2,500 words is shown in the dialog (A-V17-3) |
 | History | each revision saved to `context/history/NNN.md`, row in `film_context_rev` |
 | User edits | allowed any time (`filmContext.update` command, source `user`) |
 | Lessons | `lesson.propose` → `lesson(status=proposed)`; `lesson.approve` makes it retrievable by scope (DL-100); nothing is appended to film.md |

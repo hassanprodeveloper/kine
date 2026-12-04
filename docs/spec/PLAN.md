@@ -246,10 +246,10 @@ Critical chain: 1.01 → 1.04 → 1.17 → 1.19 → 1.20 → 1.22 → 1.23 → 1
 | 3.12 | Unknown-submit reconcile | `core/tracker/reconcile.ts` | Heuristic auto-match or user confirm UI | unit with list fixtures | `feat: reconcile unconfirmed submits` (V13-T09: also runs from `attempt.confirmUnknown {action:'check'}` and on recovery of `unknown` attempts; card Resubmit checks first) |
 | 3.13 | Frame samples + Claude draft review | `core/media/frames.ts`, `core/llm/steps/draft-review.ts` | Review on demand only (W21, DL-50); flag on card | unit | `feat: review drafts with claude` |
 | 3.14 | Revise after reject | `core/llm/steps/revise.ts` | Reason → revised ShotSpec → reroll | unit | `feat: revise prompt from rejection reason` |
-| 3.15 | Claude pre-flight check | `core/llm/steps/preflight-check.ts` | "Check" button, on demand only (W21, DL-50) | unit | `feat: add claude preflight check` |
+| 3.15 | Claude pre-flight check | `core/llm/steps/preflight-check.ts` | "Check" button, on demand only (W21, DL-50) | unit | `feat: add claude preflight check` Done (V14-T10). |
 | 3.17 | Resume buttons + home paused state | `core/commands/project/*`, home UI | Project/scene Resume from first unfinished card. *Redesign: engine resume stays; UI placement Unspecified (owner): U19 (home is generation, DL-57). V13-T13 built `project.resume` / `scene.resume` (`{resumed}`) and the row button.* | unit | `feat: resume project and scene work` |
-| 3.18 | Notifications as events | `core/events/notify.ts`, main notifier | "Drafts ready" OS notification | unit | `feat: notify when drafts are ready` |
-| 3.19 | Spend log | `core/spend.ts`, overlay, scene/project totals | Only provider-reported usage | unit | `feat: show provider-reported usage` |
+| 3.18 | Notifications as events | `core/events/notify.ts`, main notifier | "Drafts ready" OS notification | unit | `feat: notify when drafts are ready` Done (V14-T08). |
+| 3.19 | Spend log | `core/spend.ts`, overlay, scene/project totals | Only provider-reported usage | unit | `feat: show provider-reported usage` Done (V14-T07). |
 | 3.20 | Full detail overlay | overlay | All PRD fields/actions incl. errors, Retry as is / Submit with changes | Playwright | `feat(desktop): complete detail overlay` — *Submit with changes = `take.revise` in S20 (DL-99)* |
 | 3.21 | Perf budgets enforced | `apps/desktop/e2e/perf/*` | 100 in-flight simulated; budgets fail CI | perf CI | `test(perf): enforce generation tracking budgets` (budgets enforced by V15-T04, `docs/film-workflow/tasks/V15-T04.md`) |
 | 3.22 | Slice e2e | `e2e/shot-planning.spec.ts` | Generate drafts, finalize, approve; offline mid-run | e2e | `test(e2e): cover shot planning` |
@@ -437,7 +437,7 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 | 9.00 | Manifest contract for slice 9: resolution-scoped limits, successor, DL-36 visibility | see plan | see plan | unit | `feat(core): add resolution-scoped limits, model successor and visibility checks to manifests` |
 | 9.14 | Slice e2e: each additional provider thin path (14 §7) | see plan | see plan | e2e | `test(e2e): cover additional provider thin paths` |
 | 9.15 | Skill picker on the `script.write` step | `desk/renderer/nodes/script/slots/ScriptGenerateSlot.tsx` | selection via `skill.select`; runs record `skill_use` (mode `system`) | unit + Playwright | `feat: add skill picker to script writing` |
-| 9.16 | `content.rewrite` after a content rejection (08 §7) | see plan | rewrite proposed, user accepts/edits, never auto-submitted | unit + Playwright | `feat: rewrite prompts after content rejection` |
+| 9.16 | `content.rewrite` after a content rejection (08 §7) | see plan | rewrite proposed, user accepts/edits, never auto-submitted | unit + Playwright | `feat: rewrite prompts after content rejection` Done (V14-T10). |
 | 9.17 | *Replaced by DL-100 (scoped lessons, redesign S21): lessons are never appended to film.md* | — | — | — | — |
 
 ## Phase 3 — Studio (unit H)
@@ -477,7 +477,6 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 - Native multi-cut input per manifest (Q-V7-1, DL-113): no manifest declares one, so every model gets the cuts in one prompt; a native form needs a `kine-researcher` file first.
 - Auto-attaching locked look sheets to shot requests (Q-V7-9, DL-113): `card.generate` sends only start/end keyframes and the chain frame (05 §7).
 - More prompt-lint languages (Q7, DL-113): word lists are English only, in `packages/core/src/lint/data/prompt.en.json`; another language is a new data file.
-- Diagnostics file sink: pino transport writing `<userData>/logs/` rotated 10 × 10 MB (12 §5); the diagnostics service writes to an injected sink until then (Q-V15-6).
 - Title entity and title hold data source (Q-V12-4, DL-118): the one timeline has no title entity, so the minimum title hold has no source until one exists.
 - Reading rates beyond `en` (Q-V12-5, DL-118): `packages/core/src/lint/data/reading.json` holds `en` only; other languages are data additions.
 - Timeline on probed take durations (Q-V12-4, DL-118): `readTimeline` uses planned durations; probed take durations need an owner decision.
@@ -491,8 +490,15 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 - QC on every ready take (Q-V9-3, DL-117): QC runs only on `take.runQc`; running it automatically after each take becomes ready needs an owner decision (DL-50).
 - Contact sheet as review input (Q-V9-4, DL-117): the sheet and strips are shown to the user but not sent to `take.review`; sending them needs a measured gain (V10).
 - `take.review` SKILL.md (Q-V9-2, DL-117): instructions are inline in `packages/core/src/llm/steps/take-review.ts`; move them to a `take-review/SKILL.md` if V10 shows they are too short.
+- `card.cancel` and `card.delete` (A-V17-2, DL-V17-T01): not built; a provider cancel needs per-provider facts not yet sourced; 04 §3 `generating → cancelled` is unreachable from the UI.
+- `storage.scan` and `storage.resolveOrphans` (A-V17-1): not built; the Storage tool uses `storage.usage`, `storage.deleteUnselectedTakes`, `storage.purgeProxies`.
+- `llm.setDefault` and `llm.updateSettings` (A-V17-1): not built; V1 has one backend (`claude-cli`).
+- Step `prompt.rewriteWithSkills` (A-V17-1, DL-14): not built; the deterministic formatter is the only final-prompt path.
+- `studio.preflight` (A-V17-1): not built; the Studio box has no live pre-flight query.
+- Auto-run of `filmContext.update` after script, sheet or scenes approval (A-V17-3): not built; the Film context dialog runs it on press (DL-50).
+- OS-theme window background (A-O5): `apps/desktop/src/main/window-background.ts` does not follow the OS theme; needs an owner decision.
 - Persisted undo across sessions (PRD asks for it; spec 04 §9 and Q-V14-9 keep undo per project session, not persisted): needs an owner decision and a spec change.
-- Undo/redo toolbar buttons (ruling 2026-12-03: shortcuts only; DL-90 keeps the toolbar to Fit + Tidy up): buttons wait for the owner.
+- Undo/redo toolbar buttons: decided in V17 (A-V17-5, DL-90 amended); built by V17-T19.
 
 | # | Item |
 |---|---|

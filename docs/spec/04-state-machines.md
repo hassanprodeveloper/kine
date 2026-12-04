@@ -17,6 +17,7 @@ stateDiagram-v2
   interrupted --> working: Retry
   ready --> working: Regenerate / more work
   preparing --> interrupted: app quit before work started
+  preparing --> failed: preparation failed (approved script missing or unreadable, unknown version)
 ```
 
 | State | Meaning | UI |
@@ -83,6 +84,7 @@ sequenceDiagram
 |---|---|
 | Node before work | Handler commits the node row, then schedules work after commit. |
 | No duplicates | `node.idem_key` UNIQUE; keys: `idea`, `script`, `scenes:<scriptVersionId>`, `elements:root` (DL-70; `sheet:<subjectId>` is no longer created), `shots:<sceneId>`, `film`, `editor`. There is no `style` or `shot` key (W1, W22). |
+| Scenes node | `script.approve` inserts `scenes:<scriptVersionId>` in `preparing`; when its preparation throws (approved script missing or unreadable, unknown version) the node turns `failed` with the error reason (§1 `preparing → failed`, Q-V17-2). |
 | Shots node | `scene.generateVideos` inserts `shots:<sceneId>` in `preparing` (was `ready`, Q-1-93; S2-T13) and starts the `scene.splitShots` run after commit; the node turns `ready` with the shot rows and their cards, or `failed` (Retry = `node.retry`). |
 | Cards before jobs | `card.generate` commits take + attempt(`waiting`) before the limiter may submit. |
 | Relaunch | On project open, `preparing`/`working` nodes whose LLM run has no live process → `interrupted`. Cards follow §3 recovery. |
@@ -156,7 +158,7 @@ stateDiagram-v2
   active --> ready: attempt ready
   active --> failed: last attempt failed (retry possible)
   ready --> approved: take.approve
-  ready --> rejected: take.reject(reason)
+  %% ready --> rejected: not reachable; take.reject is superseded by DL-99 take.reportIssue / take.revise (A-V17-1)
   approved --> finalizing: take.finalize (native-draft models only)
   note right of finalizing: creates child take kind=final, parent_take_id=draft
 ```
@@ -168,7 +170,7 @@ stateDiagram-v2
 
 `shots.generateDrafts` (Shots node footer, W21/W22/W25): on press only, one `draft` take (480p) per not-generated card in script order; chained cards still waiting get none.
 
-`take.reroll` = same request, new take; seed field omitted unless manifest `seed.supported`.
+`take.reroll` (superseded by DL-99 `take.revise`, A-V17-1; the "same request, new take" rule below stays for `attempt.retry`) = same request, new take; seed field omitted unless manifest `seed.supported`.
 
 ## 5. Shot
 
@@ -201,7 +203,7 @@ A sequence (DL-106) has no machine of its own: it is a grouping of scenes, and i
 | approved | approved, no shots node or no take started |
 | in_progress | ≥1 shot not approved and work started |
 | all_shots_approved | every shot approved |
-| reopened (not built in V2) | `approved_at IS NULL AND reopen_count > 0` (the scene's `stage_record`); shown in the UI as reopened; editable, downstream stages `needs_review` (`scene.reopen`, DL-107) |
+| reopened (built, derived; A-V17-7) | `approved_at IS NULL AND reopen_count > 0` on the scene's `stage_record` (subject `scene`, stage `scene`); label "Reopened"; editable, downstream stages `needs_review` (`scene.reopen`, DL-107) |
 
 ```mermaid
 stateDiagram-v2
@@ -209,15 +211,15 @@ stateDiagram-v2
     not_approved --> approved: scene.approve
     approved --> in_progress: work started
     in_progress --> all_shots_approved: every shot approved
-    approved --> reopened: (not built) scene.reopen
-    in_progress --> reopened: (not built) scene.reopen
-    all_shots_approved --> reopened: (not built) scene.reopen
-    reopened --> approved: (not built) scene.approve
+    approved --> reopened: scene.reopen
+    in_progress --> reopened: scene.reopen
+    all_shots_approved --> reopened: scene.reopen
+    reopened --> approved: scene.approve
 ```
 
-**Not built in V2:** the scene row status `reopened`. `SCENE_ROW_STATUSES` (`packages/schema/src/queries/scene.ts`) and `sceneStatus` (`packages/core/src/domain/scene-status.ts`) report a reopened scene as `not_approved`; the reopen shows through `stage_record.reopen_count`/`reopened_at` and the downstream `needs_review` badges (open item PL-80).
+**Built in V17 (A-V17-7):** the scene row status `reopened`, derived with no migration. Before V17 it was not built: `SCENE_ROW_STATUSES` (`packages/schema/src/queries/scene.ts`) and `sceneStatus` (`packages/core/src/domain/scene-status.ts`) report a reopened scene as `not_approved`; the reopen shows through `stage_record.reopen_count`/`reopened_at` and the downstream `needs_review` badges (open item PL-80).
 
-Labels (W16): Not approved, Approved, In progress, All approved. An approved scene without a Shots node shows Generate videos (W20). There is no autopilot sub-state.
+Labels (W16): Not approved, Approved, In progress, All approved, Reopened. An approved scene without a Shots node shows Generate videos (W20). There is no autopilot sub-state.
 
 ## 7. Locking
 
@@ -241,7 +243,7 @@ Labels (W16): Not approved, Approved, In progress, All approved. An approved sce
 ### Scene lock (W19, S2-T09; reopen DL-107)
 `scene.approve {sceneId}` approves one scene. From then on `scene.update` (slugline, summary, duration), `scene.delete`, `scene.reorder` of that scene and any change to its `scene_subject` rows are refused with `locked`. This includes scenes backfilled approved by migration 0002. A scene that is not approved stays editable (a shots node only locks the duration, as before). The old list approval (`scenes.approve`) is removed (S2-T11b); the Scenes node has no approval of its own.
 
-**Reopen (DL-107, supersedes "cannot be undone"):** `scene.reopen {sceneId, reason?}` takes an approved scene to `reopened` and lifts the `locked` refusals above, so the scene is editable again. In the same transaction every stage record downstream of the scene that has results becomes `needs_review` (§"Stage ledger and invalidation"), emitting `scene.reopened {projectId, sceneId, invalidatedCount}` once and then `stage.updated` per stage (`reason: reopened`) (`packages/core/src/commands/scene/reopen.ts`). `scene.reopen` **clears `scene.approved_at`** (the scene status returns to `draft`), increments `stage_record.reopen_count` and sets `stage_record.reopened_at`; while reopened the look is unlocked and the `locked` refusals keyed on `approved_at` do not apply. A later `scene.approve` sets `approved_at` again, relocks the look and does not answer `already_approved`. Takes, finals and files are kept. Nothing reruns and nothing spends: the human edits, re-approves with `scene.approve` (which freezes looks again) and regenerates by explicit command. Reopening a scene that is not approved is refused `invalid_request` with a message starting `not_approved:` (`packages/core/src/commands/scene/reopen.ts`, the `not_approved:` error).
+**Reopen (DL-107, supersedes "cannot be undone"):** `scene.reopen {sceneId, reason?}` takes an approved scene to `reopened` and lifts the `locked` refusals above, so the scene is editable again. In the same transaction every stage record downstream of the scene that has results becomes `needs_review` (§"Stage ledger and invalidation"), emitting `scene.reopened {projectId, sceneId, invalidatedCount, reason?}` once (`reason` is the optional reopen reason, A-O17) and then `stage.updated` per stage (`reason: reopened`) (`packages/core/src/commands/scene/reopen.ts`). `scene.reopen` **clears `scene.approved_at`** (the row status becomes `reopened`, derived, §6; A-O18), increments `stage_record.reopen_count` and sets `stage_record.reopened_at`; while reopened the look is unlocked and the `locked` refusals keyed on `approved_at` do not apply. A later `scene.approve` sets `approved_at` again, relocks the look and does not answer `already_approved`. Takes, finals and files are kept. Nothing reruns and nothing spends: the human edits, re-approves with `scene.approve` (which freezes looks again) and regenerates by explicit command. Reopening a scene that is not approved is refused `invalid_request` with a message starting `not_approved:` (`packages/core/src/commands/scene/reopen.ts`, the `not_approved:` error).
 
 ## 8. Chaining (DL-09 strict)
 
@@ -258,7 +260,7 @@ Labels (W16): Not approved, Approved, In progress, All approved. An approved sce
 
 ## 9. Undo / redo
 
-Engine-side per project session (not persisted, API-1). Covers: node move, scene/shot reorder, field edits (scene, shot spec, prompt override, subject fields, style). Commands `undo` / `redo` (03 §3 `history`) replay the newest recorded inverse; a new edit clears redo; closing the project clears both. Not undoable: generations, approvals, locks, deletes of takes (they have explicit confirm).
+Engine-side per project session (not persisted, API-1). Covers: node move, scene/shot reorder, field edits (scene, shot spec, prompt override, subject fields, style). Commands `undo` / `redo` (03 §3 `history`) replay the newest recorded inverse; a new edit clears redo; closing the project clears both. Query `history.state {projectId}` → `{canUndo, canRedo}` (03 §4) drives the canvas toolbar Undo and Redo buttons (A-V17-5); undo stays per session. Shot reorder is undoable; `shot.delete` is not (03 §3). Not undoable: generations, approvals, locks, deletes of takes (they have explicit confirm).
 
 ## Open items
 
