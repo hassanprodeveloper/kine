@@ -210,6 +210,9 @@ Commands:
 - `scene.undoEdit`
 - `scene.reopen`
 - `studio.favorite`
+- `studio.attach`
+- `style.lock`
+- `lesson.dismiss`
 - `shot.updateMany`
 - `card.createKeyframe`
 - `scene.resume`
@@ -235,7 +238,7 @@ Queries:
 
 ## Excluded
 
-Each command here would spend, need a provider, open an OS dialog, destroy data outside the run, or is outside the script-to-shots pipeline (own unit test).
+Each command here would spend, need a provider, open an OS dialog, destroy data outside the run, runs an external process, or is not yet walked (own unit test; open under V11-T10).
 
 | Command | Reason |
 |---|---|
@@ -268,19 +271,16 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `project.trash` | destroys or moves data outside the run (OS trash, a user-chosen folder) |
 | `skill.delete` | destroys or moves data outside the run (OS trash, a user-chosen folder) |
 | `scene.recheckFixRound` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `studio.generate` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `take.revise` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `studio.generate` | needs a provider key or the real Claude CLI |
+| `take.revise` | needs a provider key or the real Claude CLI |
 | `take.contentRewrite` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `attempt.retry` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `take.finalize` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `shots.finalizeApproved` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `lesson.dismiss` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `attempt.retry` | needs a provider key or the real Claude CLI |
+| `take.finalize` | needs a provider key or the real Claude CLI |
+| `shots.finalizeApproved` | needs a provider key or the real Claude CLI |
 | `lesson.promoteToApp` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `look.lock` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `look.registerIdentity` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `look.registerIdentity` | needs a provider key or the real Claude CLI |
 | `look.setCrops` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `look.setVoiceRef` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `look.setVoiceRef` | runs ffmpeg or another external process; the headless host has none |
 | `node.retry` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `sheet.revise` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `studio.attach` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `style.lock` | not part of the script-to-shots pipeline; covered by its own unit test |

@@ -48,7 +48,7 @@ export const WALKTHROUGH: { stage: string; operations: string[]; queries: string
     operations: ['style.derive', 'shot.check', 'scene.editWithClaude', 'sheet.writePrompt', 'sheet.inspect', 'take.reportIssue', 'take.analyzeIssue', 'issue.remember'],
     queries: [],
   },
-  { stage: 'edits', operations: ['idea.skip', 'node.update', 'node.place', 'canvas.arrange', 'film.updateBrief', 'film.updateGuide', 'style.update', 'style.setPolicy', 'scene.styleOverride', 'project.setVideoType', 'lesson.update', 'lesson.approve', 'lesson.setEnabled', 'lesson.setUseAppLessons', 'scene.setSoundPlan', 'script.duplicate', 'script.edit', 'scene.undoEdit', 'scene.reopen', 'studio.favorite', 'shot.updateMany', 'card.createKeyframe', 'scene.resume'], queries: [] },
+  { stage: 'edits', operations: ['idea.skip', 'node.update', 'node.place', 'canvas.arrange', 'film.updateBrief', 'film.updateGuide', 'style.update', 'style.setPolicy', 'scene.styleOverride', 'project.setVideoType', 'lesson.update', 'lesson.approve', 'lesson.setEnabled', 'lesson.setUseAppLessons', 'scene.setSoundPlan', 'script.duplicate', 'script.edit', 'scene.undoEdit', 'scene.reopen', 'studio.favorite', 'studio.attach', 'style.lock', 'lesson.dismiss', 'shot.updateMany', 'card.createKeyframe', 'scene.resume'], queries: [] },
   {
     stage: 'exports',
     operations: ['export.takes', 'export.timeline', 'export.cancel', 'export.retryDelivery'],
@@ -64,6 +64,7 @@ export const SPEND = 'would spend on a provider; the walkthrough never calls one
 const OS = 'opens an OS dialog, the shell or the file manager; headless has none';
 const PROVIDER = 'needs a provider key or the real Claude CLI';
 const DESTROY = 'destroys or moves data outside the run (OS trash, a user-chosen folder)';
+const EXTERNAL = 'runs ffmpeg or another external process; the headless host has none';
 const OFF = 'not part of the script-to-shots pipeline; covered by its own unit test';
 const ex = (reason: string, ...types: string[]): { type: string; reason: string }[] => types.map((type) => ({ type, reason }));
 
@@ -74,9 +75,9 @@ export const EXCLUDED: { type: string; reason: string }[] = [
   ...ex(DESTROY, 'project.trash', 'skill.delete'),
   ...ex(
     OFF,
-    'scene.recheckFixRound', 'studio.generate', 'take.revise', 'take.contentRewrite', 'attempt.retry', 'take.finalize', 'shots.finalizeApproved',
-    'lesson.dismiss', 'lesson.promoteToApp',
-    'look.lock', 'look.registerIdentity', 'look.setCrops', 'look.setVoiceRef',
-    'node.retry', 'sheet.revise', 'studio.attach', 'style.lock',
+    'scene.recheckFixRound', 'take.contentRewrite', 'lesson.promoteToApp', 'look.lock', 'look.setCrops', 'node.retry', 'sheet.revise',
   ),
+  // The handler writes the waiting take or attempt; the tracker then submits it to a provider adapter, which the rig does not run.
+  ...ex(PROVIDER, 'studio.generate', 'take.revise', 'attempt.retry', 'take.finalize', 'shots.finalizeApproved', 'look.registerIdentity'),
+  ...ex(EXTERNAL, 'look.setVoiceRef'),
 ];

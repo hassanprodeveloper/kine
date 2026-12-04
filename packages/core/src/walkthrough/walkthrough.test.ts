@@ -1,6 +1,7 @@
 // V11-T01 (DM-11, Q-V11-2): the whole pipeline through the engine's own commands, headless. The LLM is the in-process fake backend, a
 // take is `media.import` of the fixture clip, and a network guard proves nothing left the machine. Unit test, no behavior spec file.
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { ulid } from 'ulid';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -485,6 +486,28 @@ describe('walkthrough (DM-11)', () => {
     const takeId = one<{ id: string }>('SELECT id FROM take ORDER BY number LIMIT 1').id;
     await rig.ok('studio.favorite', { takeId, favorite: true });
     expect(rows('SELECT favorite AS f FROM take WHERE id = ?', takeId)).toEqual([{ f: 1 }]);
+
+    // studio.attach copies a picked image into the library; style.lock approves it with six axis texts (a first lock invalidates nothing)
+    const dir = mkdtempSync(join(tmpdir(), 'kine-walk-img-'));
+    const png = join(dir, 'ref.png');
+    writeFileSync(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64'));
+    const attached = await rig.ok<{ assetId: string; kind: string }>('studio.attach', { source: 'file', path: png });
+    rmSync(dir, { recursive: true, force: true });
+    expect(attached.kind).toBe('image');
+    expect(rows('SELECT kind, role, state FROM asset WHERE id = ?', attached.assetId)).toEqual([{ kind: 'image', role: 'import', state: 'ready' }]);
+    const axes = { lens: '35mm', light: 'Soft', palette: 'Warm', filmLook: 'Clean', texture: 'Fine', pace: 'Slow' };
+    expect(await rig.ok('style.lock', { imageAssetId: attached.assetId, axes })).toEqual({ version: 1, invalidatedCount: 0 });
+    expect(JSON.parse(rows<{ s: string }>('SELECT style_lock_json AS s FROM project')[0]!.s)).toMatchObject({ version: 1, imageAssetId: attached.assetId });
+
+    // lesson.dismiss: a second analysed issue (another category) proposes a lesson, which is dismissed
+    const second = await rig.ok<{ issueId: string }>('take.reportIssue', { takeId, note: 'The framing is off.' });
+    rig.script({ kind: 'ok', output: { issues: [{ category: 'composition', severity: 'low', description: 'Off centre.', fixInstruction: 'Centre the subject.', likelyCause: 'prompt' }], summary: 'Framing.' } });
+    await rig.ok('take.analyzeIssue', { issueId: second.issueId });
+    rig.script({ kind: 'ok', output: { lesson: 'Centre the subject in the frame.' } });
+    const proposed = await rig.ok<{ lessonId: string }>('issue.remember', { issueId: second.issueId });
+    expect(rows('SELECT status FROM lesson WHERE id = ?', proposed.lessonId)).toEqual([{ status: 'proposed' }]);
+    await rig.ok('lesson.dismiss', { lessonId: proposed.lessonId });
+    expect(rows('SELECT status FROM lesson WHERE id = ?', proposed.lessonId)).toEqual([{ status: 'dismissed' }]);
   });
 
   it('shots: one model for a scene, a keyframe card, and a scene resume', async () => {
