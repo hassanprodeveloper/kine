@@ -19,6 +19,5 @@ playwright-report/
 *.tsbuildinfo
 # provisioned ffmpeg bundles (tooling/ffmpeg/provision.sh, Q-1-41) — never committed
 apps/desktop/resources/ffmpeg/*/
-graphify-out/
 # builder gate logs left in a worktree root must not block a merge
 out-gate*.log

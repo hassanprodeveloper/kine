@@ -44,12 +44,7 @@ die() { say "STOP: $*"; exit 1; }
 claude_call() {
   local id=$1 role=$2 cwd=$3 out=$4; shift 4
   local prompt="${@: -1}"; set -- "${@:1:$#-1}"   # the last argument is the prompt; it goes after -- (variadic flags)
-  # opt-in: PLAN_PLUGIN_DIRS (space-separated dirs) loads plugins for build/fix/review calls only; usage role gets "+ponytail"
-  local pl=() d
-  case "$role" in build|fix|review)
-    if [ -n "${PLAN_PLUGIN_DIRS:-}" ]; then for d in $PLAN_PLUGIN_DIRS; do pl+=(--plugin-dir "$d"); done; role="$role+ponytail"; fi ;;
-  esac
-  (cd "$cwd" && "${CL[@]}" ${pl[@]+"${pl[@]}"} "$@" -- "$prompt") < /dev/null > "$out" 2> "$out.err"
+  (cd "$cwd" && "${CL[@]}" "$@" -- "$prompt") < /dev/null > "$out" 2> "$out.err"
   python3 -I - "$out" "$id" "$role" "$usage" <<'PY'
 import json, sys, time
 out, id_, role, usage = sys.argv[1:5]
@@ -221,7 +216,7 @@ cut() { # <slice>: cut the slice's rows into cards on the plan branch (no worktr
   trap 'rmdir "$run/merge.lock" 2>/dev/null' EXIT
   say "$s: cutting cards (kine-planner)"
   claude_call "$s" cut "$root" "$dir/cut.json" --agent kine-planner --max-turns 120 --allowedTools Bash Read Write Edit Glob Grep \
-    "Cut slice $s of the plan in $PD into cards, per $PD/RUNBOOK.md 'Start a slice' and its card format. Slice notes: $PD/tasks/$s.md. Read $PD/CONVENTIONS.md, $PD/DECISIONS.md (grep), $PD/OPEN.md and the code the rows touch (graphify query first). Write one $PD/tasks/<ID>.md per row, add the rows to $PD/LEDGER.md as todo, mark parallel groups with disjoint files on each card's Parallel line. Questions you cannot settle under DL-65: append them to $PD/OPEN.md section 2 with a default and proceed on the default. Do not commit (the runner commits $PD). Reply in at most 80 words."
+    "Cut slice $s of the plan in $PD into cards, per $PD/RUNBOOK.md 'Start a slice' and its card format. Slice notes: $PD/tasks/$s.md. Read $PD/CONVENTIONS.md, $PD/DECISIONS.md (grep), $PD/OPEN.md and the code the rows touch. Write one $PD/tasks/<ID>.md per row, add the rows to $PD/LEDGER.md as todo, mark parallel groups with disjoint files on each card's Parallel line. Questions you cannot settle under DL-65: append them to $PD/OPEN.md section 2 with a default and proceed on the default. Do not commit (the runner commits $PD). Reply in at most 80 words."
   field "$dir/cut.json" result
   if [ -n "$(git -C "$root" status --porcelain -- "$PD")" ]; then   # the planner may not commit; the runner does
     git -C "$root" add -- "$PD" && git -C "$root" commit -q -m "docs($scope): cut $s cards" || die "$s: cut commit"
