@@ -251,6 +251,22 @@ describe('scene.detail', () => {
       ins('take', { id: 't1', card_id: 'c1', number: 1, variant_index: 0, kind: 'draft', request_json: '{}', status: 'generating', created_at: 1 });
       expect(run('s1').status).toBe('in_progress');
     });
+    it('reopened while approved_at is null and the scene stage record was reopened; approving again clears it (A-V17-7)', () => {
+      const rec = (n: number): void => {
+        db.prepare("DELETE FROM stage_record WHERE subject_id = 's1'").run();
+        db.prepare("INSERT INTO stage_record (id, project_id, subject_type, subject_id, stage, status, updated_at, reopen_count) VALUES ('sr1', (SELECT id FROM project LIMIT 1), 'scene', 's1', 'scene', 'draft', 1, ?)").run(n);
+      };
+      db.prepare('UPDATE scene SET approved_at = 9').run();
+      expect(run('s1').status).toBe('approved');
+      db.prepare('UPDATE scene SET approved_at = NULL').run();
+      rec(1);
+      expect(run('s1').status).toBe('reopened');
+      db.prepare('UPDATE scene SET approved_at = 12').run();
+      expect(run('s1').status).toBe('approved');
+      db.prepare('UPDATE scene SET approved_at = NULL').run();
+      rec(0);
+      expect(run('s1').status).toBe('not_approved');
+    });
     it('all_shots_approved when every shot is approved', () => {
       db.prepare('UPDATE scene SET approved_at = 9').run();
       shot('h1', 'approved');

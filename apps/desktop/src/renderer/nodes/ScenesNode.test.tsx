@@ -79,6 +79,7 @@ describe('ScenesNode helpers', () => {
     expect(rowStatus('not_approved', s, null)).toMatchObject({ label: 'Not approved' });
     expect(rowStatus('in_progress', s, 'n1')).toMatchObject({ label: 'In progress' });
     expect(rowStatus('all_shots_approved', s, 'n1')).toMatchObject({ label: 'All approved' });
+    expect(rowStatus('reopened', s, 'n1')).toMatchObject({ label: 'Reopened', tone: 'warning' });
     expect(rowStatus('approved', s, 'n1')).toMatchObject({ label: 'Approved' });
     // An approved scene without a Shots node shows the row button, not a badge.
     expect(rowStatus('approved', s, null)).toBe('generate');

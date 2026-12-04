@@ -73,7 +73,7 @@ export const AttemptSnapshotSchema = z.strictObject({
 // asset id (`app-media://`); nothing here is a URL, a path or a key.
 export const SceneDetailPayloadSchema = z.strictObject({ sceneId: UlidSchema });
 
-export const SCENE_ROW_STATUSES = ["not_approved", "approved", "in_progress", "all_shots_approved"] as const;
+export const SCENE_ROW_STATUSES = ["not_approved", "reopened", "approved", "in_progress", "all_shots_approved"] as const;
 
 /** The look a scene uses for a subject: `scene_subject.look_id` once frozen, else the first locked look (A-6), else null. */
 export const SceneLookUsedSchema = z.strictObject({

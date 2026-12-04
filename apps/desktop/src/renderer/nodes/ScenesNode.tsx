@@ -55,6 +55,7 @@ export function sortedScenes(entities: Record<string, unknown> | undefined): Sce
 }
 
 const NOT_APPROVED: BadgeSpec = { tone: 'neutral', icon: 'clock', label: 'Not approved' };
+const REOPENED: BadgeSpec = { tone: 'warning', icon: 'clock', label: 'Reopened' };
 const APPROVED: BadgeSpec = { tone: 'success', icon: 'check', label: 'Approved' };
 const IN_PROGRESS: BadgeSpec = { tone: 'brand', icon: 'loader', label: 'In progress' };
 const ALL_APPROVED: BadgeSpec = { tone: 'success', icon: 'check', label: 'All approved' };
@@ -66,6 +67,7 @@ const ALL_APPROVED: BadgeSpec = { tone: 'success', icon: 'check', label: 'All ap
 export function rowStatus(status: SceneDetailResult['status'] | null, scene: Pick<SceneRowData, 'approved_at' | 'shots_node_id'>, shotsNodeId: string | null): SceneRowSpec['status'] {
   const s = status ?? (scene.approved_at === null ? 'not_approved' : 'approved');
   if (s === 'not_approved') return NOT_APPROVED;
+  if (s === 'reopened') return REOPENED;
   if (s === 'in_progress') return IN_PROGRESS;
   if (s === 'all_shots_approved') return ALL_APPROVED;
   return shotsNodeId === null ? 'generate' : APPROVED;
