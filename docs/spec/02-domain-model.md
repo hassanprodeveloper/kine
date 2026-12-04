@@ -131,7 +131,7 @@ UNIQUE(look_id, provider, kind)
 
 A project with no sequences gets one implicit sequence on migration; every scene points to exactly one sequence.
 
-**Mechanics (V5, DL-121).** The migration creates `sequence` and one row with the fixed id `implicit_sequence` (`ord` 0, `title` = `project.name` or '', no `act_label`, `summary` '', `status` derived). A sequence is a contiguous run of scenes in `scene.order_key` order. `ord` is recomputed in each writing transaction from the sequence's first scene (empty sequences last) by `renumberSequences` (`packages/core/src/domain/sequences.ts`). `status` is written by `recomputeSequenceStatus` (same file) in the transaction of every scene approve, reopen, create, delete, reorder and sequence change: `approved` iff the sequence has at least one scene and all are approved (A-5; 04 §6). Schema `SequenceSchema` in `packages/schema/src/sequence.ts`. Commands: 03 `sequence`.
+**Mechanics (V5, DL-121).** The migration creates `sequence` and one row with the fixed id `implicit_sequence` (`ord` 0, `title` = `project.name` or '', no `act_label`, `summary` '', `status` derived). A sequence is a contiguous run of scenes in `scene.order_key` order. `ord` is recomputed in each writing transaction from the sequence's first scene (empty sequences last) by `renumberSequences` (`packages/core/src/domain/sequences.ts`). `status` is written by `recomputeSequenceStatus` (same file) in the transaction of every scene approve, reopen, create, delete, reorder and sequence change: `approved` iff the sequence has at least one scene and all are approved (A-5; 04 §6). Event schema `SequenceUpsertedSchema` in `packages/schema/src/events/sequence.ts`. Commands: 03 `sequence`.
 
 ### stage_record (DL-109, DL-107)
 | Column | Type | Notes |
