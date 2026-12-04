@@ -21,6 +21,8 @@ export interface SceneRowSpec {
   selected?: boolean;
   /** The row's source handle (live: a React Flow handle with the scene id as its id), drawn with the port. */
   handle?: ReactNode;
+  /** The live row's sequence menu (V5-T07); absent in the drawn specimens. */
+  action?: ReactNode;
 }
 
 export interface ScenesNodeViewProps extends NodeViewProps {
@@ -77,6 +79,7 @@ export function SceneRow({ row: r, generateLabel = 'Generate videos', onRow, onG
       ) : (
         <Badge {...r.status} />
       )}
+      {r.action}
       {r.port && <span className="k-port" />}
       {r.port && r.handle}
     </div>

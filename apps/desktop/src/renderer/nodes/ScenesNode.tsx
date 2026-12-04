@@ -18,6 +18,9 @@ import { SceneRow, ScenesNodeView as ScenesNodeDesign, type SceneRowSpec } from 
 import { focusNode } from '../canvas/live/focus';
 import { RowPort } from '../canvas/live/ports';
 import { clock, generateVideosFlow, sceneNumber, storedShotsNodeId, useSceneDetail } from '../scenes/ScenePanelLive';
+import { flatten, groupScenes, type SequenceInfo } from '../sequences/group';
+import { ActHeading, HEADING_HEIGHT, SequenceHeading } from '../sequences/SequenceHeading';
+import { SequenceMenu, sequenceCommand, type SequenceAction } from '../sequences/SequenceMenu';
 import { APPROVED_BADGE, stateBadge, stateFrame } from './script/stateBadge';
 
 export interface SceneRowData {
@@ -92,9 +95,13 @@ interface RowsProps {
   scenes: readonly SceneRowData[];
   onRow(id: string): void;
   onGenerateVideos?(id: string): void;
+  /** Sequences in `ord` order and each scene's sequence id; headings show from two sequences on (DL-106 (6)). */
+  sequences?: readonly SequenceInfo[];
+  sceneSequence?: Readonly<Record<string, string>>;
+  onSequenceAction?(a: SequenceAction): void;
 }
 
-function LiveRow({ nodeId, scene, index, onRow, onGenerateVideos }: { nodeId: string; scene: SceneRowData; index: number } & Omit<RowsProps, 'scenes'>) {
+function LiveRow({ nodeId, scene, index, onRow, onGenerateVideos, sequences, sceneSequence, onSequenceAction }: { nodeId: string; scene: SceneRowData; index: number } & Omit<RowsProps, 'scenes'>) {
   const selected = useKine((s) => s.ui.selection?.kind === 'scene' && s.ui.selection.id === scene.id);
   const detail = useSceneDetail(scene.id);
   const shotsNodeId = detail === null ? scene.shots_node_id : detail.shotsNodeId;
@@ -107,34 +114,56 @@ function LiveRow({ nodeId, scene, index, onRow, onGenerateVideos }: { nodeId: st
     port: shotsNodeId !== null,
     selected,
     ...(shotsNodeId !== null ? { handle: <RowPort nodeId={nodeId} sceneId={scene.id} /> } : {}),
+    ...(onSequenceAction !== undefined && sequences !== undefined
+      ? {
+          action: (
+            <SequenceMenu
+              target={{ kind: 'scene', sceneId: scene.id, sequenceId: sceneSequence?.[scene.id] ?? '', sequences: sequences.map((q) => ({ id: q.id, title: q.title, actLabel: q.actLabel, summary: q.summary })) }}
+              onAction={onSequenceAction}
+            />
+          ),
+        }
+      : {}),
   };
   return <SceneRow row={spec} onRow={onRow} {...(onGenerateVideos !== undefined ? { onGenerateVideos: onGenerateVideos } : {})} />;
 }
 
-/** The scene rows in a fixed-height scroller; only the window around the viewport is rendered. */
-function VirtualRows({ nodeId, scenes, onRow, onGenerateVideos }: RowsProps) {
+/** The scene rows (with sequence heading rows from two sequences on) in a fixed-height scroller; only the window around the viewport is rendered. */
+function VirtualRows({ nodeId, scenes, onRow, onGenerateVideos, sequences = [], sceneSequence = {}, onSequenceAction }: RowsProps) {
   const scroller = useRef<HTMLDivElement>(null);
+  const items = useMemo(() => flatten(groupScenes(scenes.map((s) => ({ ...s, sequence_id: sceneSequence[s.id] ?? null })), sequences)), [scenes, sequences, sceneSequence]);
   const virtual = useVirtualizer({
-    count: scenes.length,
+    count: items.length,
     getScrollElement: () => scroller.current,
-    estimateSize: () => ROW_HEIGHT,
+    estimateSize: (i) => (items[i]?.kind === 'scene' ? ROW_HEIGHT : HEADING_HEIGHT),
     overscan: 4,
     initialRect: { width: 0, height: LIST_HEIGHT },
-    getItemKey: (i) => scenes[i]?.id ?? i,
+    getItemKey: (i) => {
+      const it = items[i];
+      return it === undefined ? i : it.kind === 'scene' ? it.scene.id : it.kind === 'sequence' ? `seq:${it.sequence.id}` : `act:${i}`;
+    },
   });
+  const onAction = onSequenceAction ?? (() => undefined);
   return (
     <div ref={scroller} className="nodrag nowheel" data-testid="scenes-list" style={{ maxHeight: LIST_HEIGHT, overflowY: 'auto', overflowX: 'hidden' }} hidden={scenes.length === 0}>
       <div style={{ position: 'relative', width: '100%', height: virtual.getTotalSize() }}>
-        {virtual.getVirtualItems().map((item) => (
-          <div
-            key={item.key}
-            data-index={item.index}
-            data-testid="scene-row"
-            style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${item.start}px)` }}
-          >
-            <LiveRow nodeId={nodeId} scene={scenes[item.index]!} index={item.index} onRow={onRow} {...(onGenerateVideos !== undefined ? { onGenerateVideos } : {})} />
-          </div>
-        ))}
+        {virtual.getVirtualItems().map((item) => {
+          const it = items[item.index]!;
+          return (
+            <div
+              key={item.key}
+              data-index={item.index}
+              data-testid={it.kind === 'scene' ? 'scene-row' : 'heading-row'}
+              style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${item.start}px)` }}
+            >
+              {it.kind === 'act' ? <ActHeading label={it.label} /> : null}
+              {it.kind === 'sequence' ? <SequenceHeading sequence={it.sequence} count={it.count} first={it.first} onAction={onAction} /> : null}
+              {it.kind === 'scene' ? (
+                <LiveRow nodeId={nodeId} scene={it.scene} index={it.index} onRow={onRow} sequences={sequences} sceneSequence={sceneSequence} {...(onSequenceAction !== undefined ? { onSequenceAction } : {})} {...(onGenerateVideos !== undefined ? { onGenerateVideos } : {})} />
+              ) : null}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -165,6 +194,10 @@ export interface ScenesNodeViewProps {
   onGenerateVideos?: (id: string) => void;
   onAdd(): void;
   onRetry(): void;
+  /** Sequences in `ord` order, each scene's sequence id, and the menu's action (V5-T07). */
+  sequences?: readonly SequenceInfo[];
+  sceneSequence?: Readonly<Record<string, string>>;
+  onSequenceAction?(a: SequenceAction): void;
 }
 
 /** Presentation only; the container below owns the commands and the store. */
@@ -188,7 +221,7 @@ export function ScenesNodeView(p: ScenesNodeViewProps) {
           badge={badge}
           rows={[]}
           summary={`${n} ${n === 1 ? 'scene' : 'scenes'} · ${p.approvedCount} of ${n} approved`}
-          renderRows={() => <VirtualRows nodeId={p.nodeId} scenes={p.scenes} onRow={p.onRow} {...(p.onGenerateVideos !== undefined ? { onGenerateVideos: p.onGenerateVideos } : {})} />}
+          renderRows={() => <VirtualRows nodeId={p.nodeId} scenes={p.scenes} onRow={p.onRow} {...(p.sequences !== undefined ? { sequences: p.sequences } : {})} {...(p.sceneSequence !== undefined ? { sceneSequence: p.sceneSequence } : {})} {...(p.onSequenceAction !== undefined ? { onSequenceAction: p.onSequenceAction } : {})} {...(p.onGenerateVideos !== undefined ? { onGenerateVideos: p.onGenerateVideos } : {})} />}
           onAddScene={p.onAdd}
         />
         {p.error !== null ? (
@@ -248,6 +281,20 @@ export function ScenesNodeView(p: ScenesNodeViewProps) {
   );
 }
 
+/** The sequences of the store map in `ord` order (a row built from patches reads missing fields as empty). */
+export function sequenceInfos(entities: Record<string, unknown> | undefined): SequenceInfo[] {
+  return (Object.entries(entities ?? {}) as [string, { ord?: number; title?: string; act_label?: string | null; summary?: string }][])
+    .map(([id, q]) => ({ id, ord: q.ord ?? 0, title: q.title ?? '', actLabel: q.act_label ?? null, summary: q.summary ?? '' }))
+    .sort((a, b) => a.ord - b.ord || (a.id < b.id ? -1 : 1));
+}
+
+/** Scene id -> sequence id from the scenes slice. */
+export function sceneSequences(entities: Record<string, unknown> | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [id, s] of Object.entries(entities ?? {}) as [string, { sequence_id?: string }][]) if (typeof s.sequence_id === 'string') out[id] = s.sequence_id;
+  return out;
+}
+
 /** Scenes the user approved (`approved_at` set), for the footer "<a> of <n> approved" (DL-91). */
 export function countApproved(scenes: readonly SceneRowData[]): number {
   return scenes.filter((s) => s.approved_at !== null).length;
@@ -273,6 +320,9 @@ export default function ScenesNode({ data, selected }: NodeProps<ScenesFlowNode>
   const entities = useKine((s) => s.entities['scenes']);
   const scenes = useMemo(() => sortedScenes(entities), [entities]);
   const approvedCount = useMemo(() => countApproved(scenes), [scenes]);
+  const seqEntities = useKine((s) => s.entities['sequences']);
+  const sequences = useMemo(() => sequenceInfos(seqEntities), [seqEntities]);
+  const sceneSequence = useMemo(() => sceneSequences(entities), [entities]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const live = useRef(true);
@@ -314,6 +364,12 @@ export default function ScenesNode({ data, selected }: NodeProps<ScenesFlowNode>
       }
       onAdd={() => void run(async () => void (await command('scene.create', {}, stream)))}
       onRetry={() => void run(async () => void (await command('node.retry', { id }, stream)))}
+      sequences={sequences}
+      sceneSequence={sceneSequence}
+      onSequenceAction={(a) => {
+        const c = sequenceCommand(a);
+        void run(async () => void (await (command as (t: string, p: unknown, s?: string) => Promise<unknown>)(c.type, c.payload, stream)));
+      }}
     />
   );
 }
