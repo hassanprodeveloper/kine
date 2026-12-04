@@ -44,6 +44,20 @@ describe('director profiles', () => {
     expect(c.checks).toEqual([]);
     expect(c.pacing).toEqual({});
   });
+  it('carries the V5 structure options, hook time and story checks (Q-V5-6); custom has none', () => {
+    const hook = { short_video: 3, short_film: 20, drama_episode: 60, long_form_film: 300, music_video: 10, explainer_documentary: 15 } as const;
+    for (const [id, sec] of Object.entries(hook)) {
+      const p = profileFor(id);
+      expect(p.structureOptions).toHaveLength(3);
+      expect(new Set(p.structureOptions).size).toBe(3);
+      expect(p.pacing.hookWithinSec).toBe(sec);
+      for (const c of ['story_hook', 'story_turn', 'story_ending', 'story_focus']) expect(p.checks).toContain(c);
+    }
+    const c = profileFor('custom');
+    expect(c.structureOptions).toEqual([]);
+    expect(c.pacing.hookWithinSec).toBeUndefined();
+    expect(c.checks.some((k) => k.startsWith('story_'))).toBe(false);
+  });
   it('a broken file fails naming it', () => {
     expect(() => buildProfiles({ './profiles/bad.json': { default: { id: 'bad' } } })).toThrow('./profiles/bad.json');
   });

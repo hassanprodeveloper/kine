@@ -19,7 +19,11 @@
   ],
   "defaultLengthSec": 1500,
   "defaultAspectRatio": "16:9",
-  "structureOptions": [],
+  "structureOptions": [
+    "cold open, three acts, tag",
+    "A and B plots joined at the turn",
+    "setup, escalation, open ending"
+  ],
   "shotRules": [],
   "soundRules": [
     "Dialogue scenes keep the ambience bed running under the lines.",
@@ -29,14 +33,19 @@
   "pacing": {
     "minDistinctMoves": 4,
     "silencesBeforeTurn": 2,
-    "minSubtitleHoldSec": 1.0,
-    "minTitleHoldSec": 2.0
+    "minSubtitleHoldSec": 1,
+    "minTitleHoldSec": 2,
+    "hookWithinSec": 60
   },
   "checks": [
     "camera_variety",
     "hero_per_sequence",
     "sound_coverage",
-    "planned_silences"
+    "planned_silences",
+    "story_hook",
+    "story_turn",
+    "story_ending",
+    "story_focus"
   ],
   "skills": []
 }

@@ -12,7 +12,11 @@
   ],
   "defaultLengthSec": 210,
   "defaultAspectRatio": "16:9",
-  "structureOptions": [],
+  "structureOptions": [
+    "performance intercut with one story",
+    "one continuous journey across the track",
+    "motifs that repeat and grow with each chorus"
+  ],
   "shotRules": [],
   "soundRules": [
     "The track carries the rhythm: cut and move on its beats and phrases.",
@@ -21,13 +25,18 @@
   "pacing": {
     "minDistinctMoves": 5,
     "silencesBeforeTurn": null,
-    "minSubtitleHoldSec": 1.0,
-    "minTitleHoldSec": 2.0
+    "minSubtitleHoldSec": 1,
+    "minTitleHoldSec": 2,
+    "hookWithinSec": 10
   },
   "checks": [
     "camera_variety",
     "hero_per_sequence",
-    "sound_coverage"
+    "sound_coverage",
+    "story_hook",
+    "story_turn",
+    "story_ending",
+    "story_focus"
   ],
   "skills": []
 }
