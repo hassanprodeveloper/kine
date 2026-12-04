@@ -151,6 +151,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V16-T10 | done | kine-builder | kine-reviewer | b87a35bf | 2 |
 | V16-T06 | done | kine-builder | kine-reviewer | 3c8e4e8b | 2 |
 | V16-T11 | done | kine-builder | kine-reviewer | 6adccd01 | 1 |
+| V16-T12 | todo | | | | |
 | V15-T01 | done | kine-builder | kine-reviewer | 57cb473d | 1 |
 | V15-T04 | done | kine-builder | kine-reviewer | df401f9d | 2 |
 | V15-T06 | done | kine-builder | kine-reviewer | 58779b8b | 1 |
@@ -212,7 +213,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V8-T02 | done | kine-builder | kine-reviewer | d681c3d7 | 1 |
 | V8-T12 | done | kine-builder | kine-reviewer | 0fe8a1c8 | 1 |
 | V8-T07 | done | kine-builder | kine-reviewer | 169cfa5f | 1 |
-| V8-T13 | todo | | | | |
+| V8-T13 | blocked: review failed 3 times | kine-builder | kine-reviewer | 5c47cff4 | 3 |
 | V5-T09 | todo | | | | |
 | V5-T01 | todo | | | | |
 | V5-T10 | todo | | | | |
