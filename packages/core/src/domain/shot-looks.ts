@@ -23,3 +23,19 @@ export function writeShotLooks(db: SqliteDb, sceneId: string, shotId: string): n
   }
   return written;
 }
+
+/** True when the scene uses the subject (a `scene_subject` row, or the scene's location subject). */
+export function sceneUsesSubject(db: SqliteDb, sceneId: string, subjectId: string): boolean {
+  return (
+    db.prepare('SELECT 1 FROM scene_subject WHERE scene_id = ? AND subject_id = ?').get(sceneId, subjectId) !== undefined ||
+    db.prepare('SELECT 1 FROM scene WHERE id = ? AND location_subject_id = ?').get(sceneId, subjectId) !== undefined
+  );
+}
+
+/** Sets (or, with null, clears) one subject's look on a shot; returns the previous look id, null when there was no row. */
+export function setShotLook(db: SqliteDb, shotId: string, subjectId: string, lookId: string | null): string | null {
+  const prev = db.prepare('SELECT look_id AS lookId FROM shot_look WHERE shot_id = ? AND subject_id = ?').get(shotId, subjectId) as { lookId: string } | undefined;
+  if (lookId === null) db.prepare('DELETE FROM shot_look WHERE shot_id = ? AND subject_id = ?').run(shotId, subjectId);
+  else db.prepare('INSERT INTO shot_look (shot_id, subject_id, look_id) VALUES (?, ?, ?) ON CONFLICT (shot_id, subject_id) DO UPDATE SET look_id = excluded.look_id').run(shotId, subjectId, lookId);
+  return prev?.lookId ?? null;
+}

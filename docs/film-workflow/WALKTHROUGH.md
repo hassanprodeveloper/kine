@@ -223,6 +223,7 @@ Commands:
 - `shot.updateMany`
 - `card.createKeyframe`
 - `scene.resume`
+- `shot.setLook`
 
 ## exports
 

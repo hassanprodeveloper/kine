@@ -577,6 +577,21 @@ describe('walkthrough (DM-11)', () => {
     expect(rows('SELECT kind FROM card WHERE id = ?', key.cardId)).toEqual([{ kind: 'keyframe_start' }]);
     // Nothing is waiting for a provider, so nothing is resumed.
     expect(await rig.ok('scene.resume', { sceneId: sceneIds[0] })).toEqual({ resumed: 0 });
+    const target = rows<{ id: string }>('SELECT id FROM shot WHERE approved_at IS NULL AND scene_id = ? ORDER BY order_key', sceneIds[0])[0]!.id;
+    // A shot switches one subject to another look; undo and redo replay it.
+    const ana = rows<{ id: string }>("SELECT id FROM subject WHERE name = 'Ana'")[0]!.id;
+    const day = (await rig.ok<{ lookId: string }>('look.create', { subjectId: ana, name: 'Day' })).lookId;
+    const dusk = (await rig.ok<{ lookId: string }>('look.create', { subjectId: ana, name: 'Dusk' })).lookId;
+    const setLook = (lookId: string | null) => rig.ok('shot.setLook', { shotId: target, subjectId: ana, lookId });
+    const lookOf = () => rows<{ l: string }>('SELECT look_id AS l FROM shot_look WHERE shot_id = ? AND subject_id = ?', target, ana)[0]?.l ?? null;
+    rig.open.db.sqlite.prepare('INSERT OR IGNORE INTO scene_subject (scene_id, subject_id) VALUES (?, ?)').run(sceneIds[0], ana);
+    await setLook(day);
+    expect(await setLook(dusk)).toEqual({ shotId: target, subjectId: ana, lookId: dusk });
+    expect(lookOf()).toBe(dusk);
+    expect(await rig.ok('undo', { projectId: rig.projectId })).toMatchObject({ applied: 'shot.setLook' });
+    expect(lookOf()).toBe(day);
+    expect(await rig.ok('redo', { projectId: rig.projectId })).toMatchObject({ applied: 'shot.setLook' });
+    expect(lookOf()).toBe(dusk);
   });
 
   it('exports: clip and timeline exports are queued, one is cancelled, a failed one is re-delivered (no ffmpeg runs)', async () => {
