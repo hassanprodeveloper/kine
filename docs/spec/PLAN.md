@@ -484,6 +484,9 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 - Treatment input to `director.review` (Q-V12-2, DL-118): the step reads no treatment until V5 lands; V5 adds it.
 - Persisting dismissed review items (Q-V12-6, DL-118): `director.review` keeps no table, so dismissed fixes return on the next run.
 - Sound plan at sequence level (Q-V12-1, DL-118): the plan is per scene; it moves up once `sequence` exists.
+- Packing at split time (Q-V8-1, DL-119): `scene.pack` merges take-less shots after the split; packing while `scene.splitShots` writes the shots would avoid the merge step and needs an owner decision.
+- UI for `carryContinuity` (Q-V8-4, DL-119): `project.setCarryContinuity` exists and the default is on; no settings control sends it yet.
+- Per-model `PACK_MAX_CUTS` (Q-V8-2, DL-119): `packages/core/src/pack/limits.ts` holds one cut cap for every model; V10 measures it per model.
 - QC thresholds per video type (Q-V9-3, DL-117): `packages/core/src/qc/thresholds.ts` holds one universal set; a per-type override reads the director profile (V3-T08) and needs a spec change.
 - QC on every ready take (Q-V9-3, DL-117): QC runs only on `take.runQc`; running it automatically after each take becomes ready needs an owner decision (DL-50).
 - Contact sheet as review input (Q-V9-4, DL-117): the sheet and strips are shown to the user but not sent to `take.review`; sending them needs a measured gain (V10).
