@@ -479,3 +479,22 @@ describe('draft default (V4-T08, AS-07)', () => {
     expect((await r.call('command', 'project.setDraftDefault', { draftFirst: 'no' }, stream)).ok).toBe(false);
   });
 });
+
+describe('carry continuity switch (V8-T04, CT-07)', () => {
+  it('registers, writes settings_json.carryContinuity keeping other keys', async () => {
+    expect(discoverCommands().get('project.setCarryContinuity')?.stream).toBe('project');
+    expect(commandSchemas['project.setCarryContinuity']).toBeDefined();
+    const r = await boot();
+    const c = await r.ok<{ id: string }>('command', 'project.create', { name: 'Carry' });
+    await r.ok('command', 'project.open', { id: c.id });
+    const stream = `project:${c.id}`;
+    const sqlite = r.projects.current(c.id)!.db.sqlite;
+    sqlite.prepare("UPDATE project SET settings_json = '{\"timelineFps\":24}'").run();
+    await r.ok('command', 'project.setCarryContinuity', { on: false }, stream);
+    const s = () => JSON.parse((sqlite.prepare('SELECT settings_json AS s FROM project').get() as { s: string }).s) as Record<string, unknown>;
+    expect(s()).toEqual({ timelineFps: 24, carryContinuity: false });
+    await r.ok('command', 'project.setCarryContinuity', { on: true }, stream);
+    expect(s().carryContinuity).toBe(true);
+    expect((await r.call('command', 'project.setCarryContinuity', { on: 'no' }, stream)).ok).toBe(false);
+  });
+});

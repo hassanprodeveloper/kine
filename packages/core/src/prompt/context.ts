@@ -7,6 +7,7 @@ import { parseStyleBlock, styleBlockText, styleLockText } from '../domain/style'
 import { stylePolicyOf } from '../domain/style-policy';
 import { readBible, sceneConstantsBlock } from '../scene/bible';
 import { readPlan, readPlanStage } from '../scene/plan';
+import { continuityBlock, previousEndState } from './continuity';
 import type { FormatRef, ShotFormatContext } from './format';
 
 /** A request reference as `card.generate` sends it. */
@@ -91,12 +92,16 @@ export function shotFormatContext(sqlite: SqliteDb, shotId: string, manifest: Pi
   const subjects = sqlite.prepare('SELECT id, name, kind FROM subject WHERE deleted_at IS NULL').all() as { id: string; name: string; kind: string }[];
   const { refs } = shotRequestRefs(sqlite, shotId, manifest);
 
+  const carry = (settings as { carryContinuity?: unknown } | null)?.carryContinuity !== false;
+  const prevEnd = carry ? previousEndState(sqlite, shotId) : null;
+
   return {
     spec,
     cuts,
     ctx: {
       manifest,
       constants: bible === null ? null : sceneConstantsBlock(bible),
+      continuity: prevEnd === null ? null : continuityBlock(prevEnd),
       refs,
       subjects,
       style: {

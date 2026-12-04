@@ -17,6 +17,8 @@ export interface ShotFormatContext {
   manifest: Pick<ModelManifest, 'capabilities'>;
   /** `sceneConstantsBlock(bible)` text, or null when the scene has no bible. */
   constants: string | null;
+  /** `continuityBlock(endState)` text of the previous shot, or null (first shot, no end state, switch off). Never trimmed. */
+  continuity: string | null;
   refs: FormatRef[];
   subjects: { id: string; name: string; kind: string }[];
   /** `text` comes from `styleBlockText(project, sceneOverride)`, so a scene override has already replaced the project style. */
@@ -161,6 +163,7 @@ export function formatShotPrompt(spec: ShotSpec, cuts: readonly ShotCut[], ctx: 
     const f = (k: keyof typeof fields): string | null => (dropped.has(k) ? null : fields[k] ?? null);
     const blocks = [
       ctx.constants,
+      ctx.continuity,
       ownership.length > 0 ? ownership.join(' ') : null,
       cutText.join('\n'),
       lensLine,

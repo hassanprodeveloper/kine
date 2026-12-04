@@ -5,6 +5,7 @@ import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { manifest as seedance } from '../providers/byteplus/models/seedance-2-5';
 import { formatShotPrompt } from './format';
+import { continuityBlock } from './continuity';
 import { shotFormatContext, shotRequestRefs } from './context';
 
 const DIR = resolve(__dirname, '../../../../migrations/project');
@@ -99,5 +100,35 @@ describe('shotFormatContext', () => {
   it('feeds the formatter with the same text the query shows', () => {
     const c = shotFormatContext(db as never, 'a', seedance);
     expect(formatShotPrompt(c!.spec, c!.cuts, c!.ctx).prompt).toContain('Ana walks.');
+  });
+});
+
+describe('continuity (V8-T04, CT-07)', () => {
+  const END = { pose: 'crouched', position: 'left third', light: 'cold rim', props: ['rope'], source: 'claude' };
+  const setup = (endState: unknown = END, approvedAt: number | null = 1): void => {
+    shot('b', 'b');
+    asset('v1', { kind: 'video', role: 'take' });
+    ins('card', { id: 'cv', node_id: 'ncv', kind: 'shot_video', shot_id: 'a', selected_take_id: 'tcv' });
+    ins('take', { id: 'tcv', card_id: 'cv', number: 1, kind: 'standard', request_json: '{}', status: 'ready', created_at: 1, approved_at: approvedAt, output_asset_id: 'v1', end_state_json: endState === null ? null : JSON.stringify(endState) });
+  };
+  const text = (id: string): string | null => shotFormatContext(db as never, id, seedance)!.ctx.continuity;
+  it('fills the block from the previous shot approved take end state; byte-same text twice', () => {
+    setup();
+    expect(text('b')).toBe(continuityBlock(END));
+    expect(text('b')).toBe(text('b'));
+    const { spec, cuts, ctx } = shotFormatContext(db as never, 'b', seedance)!;
+    expect(formatShotPrompt(spec, cuts, ctx).prompt).toContain('Continuity from the previous shot:\nPose: crouched\nPosition: left third\nLight: cold rim\nProps: rope');
+  });
+  it('is null for the first shot, an unapproved take, a take without end state, or when the switch is off', () => {
+    setup();
+    expect(text('a')).toBeNull();
+    db.prepare('UPDATE take SET approved_at = NULL').run();
+    expect(text('b')).toBeNull();
+    db.prepare('UPDATE take SET approved_at = 1, end_state_json = NULL').run();
+    expect(text('b')).toBeNull();
+    db.prepare('UPDATE take SET end_state_json = ?').run(JSON.stringify(END));
+    expect(text('b')).not.toBeNull();
+    db.prepare("UPDATE project SET settings_json = '{\"carryContinuity\":false}'").run();
+    expect(text('b')).toBeNull();
   });
 });

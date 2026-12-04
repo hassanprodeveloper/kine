@@ -71,6 +71,10 @@ export const ProjectSetBenchmarkResultSchema = z.strictObject({});
 export const ProjectSetDraftDefaultPayloadSchema = z.strictObject({ draftFirst: z.boolean() });
 export const ProjectSetDraftDefaultResultSchema = z.strictObject({});
 
+/** `project.setCarryContinuity` (DL-119): the continuity-block switch (`settings_json.carryContinuity`, absent = on). */
+export const ProjectSetCarryContinuityPayloadSchema = z.strictObject({ on: z.boolean() });
+export const ProjectSetCarryContinuityResultSchema = z.strictObject({});
+
 /**
  * `project.exportFolder` (DL-101 (4)): copies the whole film folder (no `tmp/`, no lock file) into `destination`
  * (from `export.chooseDestination`); without one the engine asks the folder picker itself. `path` is null when the pick is cancelled.
@@ -102,6 +106,10 @@ declare module "./map" {
     "project.setDraftDefault": {
       payload: z.input<typeof ProjectSetDraftDefaultPayloadSchema>;
       result: z.output<typeof ProjectSetDraftDefaultResultSchema>;
+    };
+    "project.setCarryContinuity": {
+      payload: z.input<typeof ProjectSetCarryContinuityPayloadSchema>;
+      result: z.output<typeof ProjectSetCarryContinuityResultSchema>;
     };
     "project.resume": {
       payload: z.input<typeof ProjectResumePayloadSchema>;
@@ -147,6 +155,7 @@ defineCommandSchemas({
   "project.setPreferences": { payload: ProjectSetPreferencesPayloadSchema, result: ProjectSetPreferencesResultSchema },
   "project.setBenchmark": { payload: ProjectSetBenchmarkPayloadSchema, result: ProjectSetBenchmarkResultSchema },
   "project.setDraftDefault": { payload: ProjectSetDraftDefaultPayloadSchema, result: ProjectSetDraftDefaultResultSchema },
+  "project.setCarryContinuity": { payload: ProjectSetCarryContinuityPayloadSchema, result: ProjectSetCarryContinuityResultSchema },
   "project.resume": { payload: ProjectResumePayloadSchema, result: ProjectResumeResultSchema },
   "project.exportFolder": { payload: ProjectExportFolderPayloadSchema, result: ProjectExportFolderResultSchema },
   "project.import": { payload: ProjectImportPayloadSchema, result: ProjectImportResultSchema },

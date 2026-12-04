@@ -94,6 +94,8 @@ export const ProjectSettingsSchema = z.looseObject({
   resolution: z.string().nullable().optional(),
   duration: z.number().nullable().optional(),
   draftDefault: z.boolean().optional(),
+  /** DL-119: carry the previous shot's end state into the next shot's prompt (absent = on). */
+  carryContinuity: z.boolean().optional(),
   providerConcurrency: z.record(z.string(), z.number().int().positive()).optional(),
   timelineFps: z.union([z.literal(24), z.literal(25), z.literal(30)]).optional(),
   dialogueLanguage: z.string().optional(),

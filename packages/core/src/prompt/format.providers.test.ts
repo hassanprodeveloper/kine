@@ -20,7 +20,7 @@ const ref = (role: FormatRef['role'], id: string, name: string): FormatRef => ({
 const refs = [ref('character', 'ana', 'Ana'), ref('character', 'ben', 'Ben'), ref('location', 'cel', 'Cellar')];
 const subjects = [{ id: 'ana', name: 'Ana', kind: 'character' }, { id: 'ben', name: 'Ben', kind: 'character' }, { id: 'cel', name: 'Cellar', kind: 'location' }];
 const ctxFor = (m: ModelManifest, over: Partial<ShotFormatContext> = {}): ShotFormatContext => ({
-  manifest: m, constants: null, refs, subjects, style: { inVideoPrompts: false, text: null, lockAxes: null }, cameraLock: null, dialogueLanguage: 'English', promptOverride: null, ...over,
+  manifest: m, constants: null, continuity: null, refs, subjects, style: { inVideoPrompts: false, text: null, lockAxes: null }, cameraLock: null, dialogueLanguage: 'English', promptOverride: null, ...over,
 });
 const golden = (n: string) => `./__golden__/providers/${n}.txt`;
 const withCaps = (m: ModelManifest, caps: Record<string, unknown>) => ({ ...m, capabilities: { ...m.capabilities, ...caps } }) as ModelManifest;

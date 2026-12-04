@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ShotCut, ShotSpec } from '@kine/schema';
 import { manifest as seedance } from '../providers/byteplus/models/seedance-2-5';
 import { styleBlockText } from '../domain/style';
+import { continuityBlock } from './continuity';
 import { formatShotPrompt, cutFromSpec, type ShotFormatContext, type FormatRef } from './format';
 
 const spec: ShotSpec = {
@@ -11,7 +12,7 @@ const spec: ShotSpec = {
 const caps = (over: Record<string, unknown> = {}) => ({ capabilities: { ...seedance.capabilities, ...over } }) as unknown as ShotFormatContext['manifest'];
 const base = (over: Partial<ShotFormatContext> = {}): ShotFormatContext => ({
   manifest: caps({ nativeAudio: 'optional', negativePrompt: 'inline', prompt: { maxChars: 4000, refSyntax: 'image_n_text' } }),
-  constants: null, refs: [], subjects: [{ id: 'ana', name: 'Ana', kind: 'character' }, { id: 'cel', name: 'Cellar', kind: 'location' }, { id: 'ben', name: 'Ben', kind: 'character' }],
+  constants: null, continuity: null, refs: [], subjects: [{ id: 'ana', name: 'Ana', kind: 'character' }, { id: 'cel', name: 'Cellar', kind: 'location' }, { id: 'ben', name: 'Ben', kind: 'character' }],
   style: { inVideoPrompts: true, text: null, lockAxes: null }, cameraLock: null, dialogueLanguage: 'English', promptOverride: null, ...over,
 });
 const ref = (role: FormatRef['role'], subjectId: string, name: string, kind: FormatRef['ref']['kind'] = 'image'): FormatRef => ({ role, subjectId, name, ref: { kind, assetId: `a-${subjectId}` } });
@@ -100,5 +101,22 @@ describe('formatShotPrompt (05 §6)', () => {
     expect(r.refsOrdered.map((x) => x.token)).toEqual(['', 'Image 1', 'Audio 1']);
     expect(r.negative).toBe('blur');
     await expect(r.prompt).toMatchFileSnapshot(golden('dialogue'));
+  });
+  it('(CT-07) continuity block follows the constants block, comes first without a bible, is never trimmed', async () => {
+    const constants = 'Scene constants:\nPlace: cellar';
+    const continuity = continuityBlock({ pose: 'crouched', position: 'left third', light: 'cold rim', props: ['rope', 'lamp'] });
+    const r = formatShotPrompt(spec, [], base({ constants, continuity }));
+    expect(r.prompt.startsWith(`${constants}\n${continuity}\n`)).toBe(true);
+    await expect(r.prompt).toMatchFileSnapshot(golden('continuity'));
+    const none = formatShotPrompt(spec, [], base({ continuity }));
+    expect(none.prompt.startsWith(`${continuity}\n`)).toBe(true);
+    await expect(none.prompt).toMatchFileSnapshot(golden('continuity-no-bible'));
+    expect(continuityBlock({ pose: 'a', position: 'b', light: 'c', props: [] })).toBe('Continuity from the previous shot:\nPose: a\nPosition: b\nLight: c');
+    expect(formatShotPrompt(spec, [], base({ continuity: null })).prompt).toBe(formatShotPrompt(spec, [], base()).prompt);
+    expect(formatShotPrompt(spec, [], base({ constants, continuity })).prompt).toBe(r.prompt);
+    const full = formatShotPrompt(spec, [], base({ constants, continuity, refs, style: { inVideoPrompts: true, text: 'Style: ' + 'x'.repeat(60), lockAxes: null } }));
+    const tight = formatShotPrompt(spec, [], base({ constants, continuity, refs, style: { inVideoPrompts: true, text: 'Style: ' + 'x'.repeat(60), lockAxes: null }, manifest: caps({ nativeAudio: 'optional', negativePrompt: 'inline', prompt: { maxChars: full.chars - 5, refSyntax: 'image_n_text' } }) }));
+    expect(tight.truncatedFields.length).toBeGreaterThan(0);
+    expect(tight.prompt).toContain(continuity);
   });
 });
