@@ -439,6 +439,22 @@ describe('createEngine command replay (Q-1-79)', () => {
     }
   });
 
+  it('logs a journal failure through the diagnostics service', async () => {
+    const { def } = counted();
+    const base = new MemoryCommandJournal();
+    const bad: CommandJournal = { ...base, get: (i) => base.get(i), put: () => { throw new Error('disk'); }, prune: (b) => base.prune(b) };
+    const logged: Array<[string, Record<string, unknown>]> = [];
+    const diag = defineModule({
+      id: 'diagnostics',
+      init: (c) => c.provide('diagnostics', { log: (l, o) => void logged.push([l, o]), count() {}, counters: () => ({}), registerSecret() {} }),
+    });
+    const e = await boot({ modules: [diag, journalModule(bad)], commands: [def] });
+    e.send(cmdEnv('x.do', ULIDX));
+    await new Promise((r) => setTimeout(r, 15));
+    expect(e.engine.diagnostics.journalErrors).toBe(1);
+    expect(logged).toEqual([['error', { where: 'journal.put', err: 'disk' }]]);
+  });
+
   it('does not dedupe without a registered journal', async () => {
     const { calls, def } = counted();
     const e = await boot({ commands: [def] });

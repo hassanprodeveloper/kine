@@ -27,3 +27,21 @@ describe('diagnostics service', () => {
     expect(lines[1]![1]).toContain('secret story');
   });
 });
+
+describe('diagnosticsModule sinks', () => {
+  it('writes info+ to <userData>/logs/engine.log outside test mode', async () => {
+    const { mkdtempSync, readFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { diagnosticsModule } = await import('./diagnostics.module');
+    const userData = mkdtempSync(join(tmpdir(), 'kine-diag-'));
+    let svc: ReturnType<typeof createDiagnostics> | undefined;
+    await diagnosticsModule.init({
+      paths: { userData },
+      boot: { devFlags: [], testMode: false },
+      provide: (_k: string, v: unknown) => void (svc = v as never),
+    } as never);
+    svc!.log('info', { a: 1 }, 'hello');
+    expect(readFileSync(join(userData, 'logs', 'engine.log'), 'utf8')).toBe('{"a":1,"msg":"hello"}\n');
+  });
+});

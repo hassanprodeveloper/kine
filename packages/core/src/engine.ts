@@ -17,6 +17,8 @@ import { KineErrorException } from './errors';
 import { discoverCommands } from './commands/registry';
 import type { HostPorts, Paths } from './host/ports';
 import type { EngineContext, EngineModule, EngineServices } from './modules';
+// Type-only: pulls in the `diagnostics` EngineServices declaration merge.
+import type {} from './diagnostics/diagnostics.module';
 import type { QueryDef } from './queries/define';
 import { discoverQueries } from './queries/registry';
 import { createStreamRegistry, type StreamSink } from './streams';
@@ -222,10 +224,16 @@ export async function createEngine(opts: EngineOptions): Promise<Engine> {
     error: { code, message, retryable: false, at: ctx.now() },
   });
   const inflight = new Map<string, Promise<Outcome>>();
-  // TODO(logger): route through the pino logger port once it exists; until then a counter + optional hook.
   const diagnostics: EngineDiagnostics = { journalErrors: 0 };
   const diagnose = (where: string, err: unknown): void => {
     diagnostics.journalErrors++;
+    try {
+      if (ctx.has('diagnostics')) {
+        ctx.get('diagnostics').log('error', { where, err: err instanceof Error ? err.message : String(err) });
+      }
+    } catch {
+      // logging never breaks command handling
+    }
     try {
       opts.onDiagnostic?.(where, err);
     } catch {

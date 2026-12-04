@@ -1,5 +1,7 @@
 // Engine diagnostics port (spec 12 §5): redacted logging to an injected sink + per-module error counters.
+import { join } from 'node:path';
 import { defineModule } from '../modules';
+import { createFileSink } from './file-sink';
 import { capSerialized, redact } from './redact';
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
@@ -19,7 +21,7 @@ declare module '../modules' {
 }
 
 const RANK: Record<LogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 };
-/** Engine default: stderr at `warn` and above. No file sink yet (PLAN Open items). */
+/** stderr at `warn` and above. */
 export const stderrSink: LogSink = (level, line) => {
   if (RANK[level] >= RANK.warn) process.stderr.write(`${line}\n`);
 };
@@ -50,7 +52,21 @@ export function createDiagnostics(sink: LogSink = noopSink): Diagnostics {
 export const diagnosticsModule = defineModule({
   id: 'diagnostics',
   init(ctx) {
-    ctx.provide('diagnostics', createDiagnostics(ctx.boot.testMode ? undefined : stderrSink));
+    if (ctx.boot.testMode) {
+      ctx.provide('diagnostics', createDiagnostics());
+      return;
+    }
+    // info+ goes to <userData>/logs/engine.log; warn+ also to stderr.
+    const holder: { d?: Diagnostics } = {};
+    const file = createFileSink(join(ctx.paths.userData, 'logs'), {
+      onError: () => holder.d?.count('diagnostics', 'sink_error'),
+    });
+    const d = createDiagnostics((level, line) => {
+      stderrSink(level, line);
+      if (RANK[level] >= RANK.info) file(level, line);
+    });
+    holder.d = d;
+    ctx.provide('diagnostics', d);
   },
 });
 
