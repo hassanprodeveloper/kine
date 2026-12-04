@@ -220,7 +220,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V5-T12 | done | kine-builder | kine-reviewer | 5fdd6362 | 1 |
 | V5-T02 | done | kine-builder | kine-reviewer | 46d02902 | 1 |
 | V5-T11 | todo | | | | |
-| V5-T07 | todo | | | | |
+| V5-T07 | done | kine-builder | kine-reviewer | c4d07288 | 1 |
 | V5-T03 | todo | | | | |
 | V5-T04 | done | kine-builder | kine-reviewer | 9d0a2cc2 | 2 |
 | V5-T05 | todo | | | | |
