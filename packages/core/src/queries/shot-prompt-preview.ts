@@ -4,7 +4,7 @@ import { lintPrompt } from '../lint/prompt';
 import { kineError, KineErrorException } from '../errors';
 import { resolveVideoModelFor } from '../domain/video-model';
 import { formatShotPrompt } from '../prompt/format';
-import { shotFormatContext } from '../prompt/context';
+import { shotFormatContext, shotRequestRefs } from '../prompt/context';
 import type { FormattedPrompt } from '../providers/types';
 import { defineQuery } from './define';
 
@@ -46,6 +46,8 @@ export const query = defineQuery({
     if (shown.failed !== null && !lint.some((i) => i.code === 'too_long' && i.severity === 'error')) {
       lint.unshift({ code: 'too_long', severity: 'error', message: shown.failed, match: null });
     }
+    const missing = shotRequestRefs(sqlite, shotId, manifest).chainMissing;
+    if (missing !== null) lint.push({ code: 'unowned_ref', severity: 'warn', message: `The last frame of ${missing.folderName} is not ready yet.`, match: missing.folderName });
     return {
       source: hasOverride ? ('override' as const) : ('formatted' as const),
       prompt: shown.out.prompt,

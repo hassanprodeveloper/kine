@@ -156,7 +156,13 @@ describe('shots.generateDrafts', () => {
     const { nodeId, card } = seedNode(r, { generated: ['S1.SH01'] });
     const first = await r.ok<{ submitted: { cardId: string }[] }>('shots.generateDrafts', { shotsNodeId: nodeId });
     expect(first.submitted.map((s) => s.cardId)).toEqual([card['S1.SH02'], card['S2.SH01']]);
-    r.open.tx((tx) => void tx.sqlite.prepare("UPDATE shot SET status = 'approved' WHERE folder_name = 'SH02' AND scene_id = 'sa'").run());
+    r.open.tx((tx) => {
+      tx.sqlite.prepare("UPDATE shot SET status = 'approved' WHERE folder_name = 'SH02' AND scene_id = 'sa'").run();
+      // V8-T05: the approved take needs a ready last-frame asset before the chained shot may generate.
+      tx.sqlite.prepare("INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at) VALUES ('PV','video','take','v.mp4','ready','generated',1)").run();
+      tx.sqlite.prepare("INSERT INTO asset (id,kind,role,rel_path,state,origin,parent_asset_id,created_at) VALUES ('PK','image','keyframe','k.png','ready','derived','PV',1)").run();
+      tx.sqlite.prepare('UPDATE take SET approved_at = 1, output_asset_id = ? WHERE card_id = ?').run('PV', card['S1.SH02']);
+    });
     const second = await r.ok<{ submitted: { cardId: string }[] }>('shots.generateDrafts', { shotsNodeId: nodeId });
     expect(second.submitted.map((s) => s.cardId)).toEqual([card['S1.SH03']]);
   });

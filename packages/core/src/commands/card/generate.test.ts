@@ -152,7 +152,15 @@ describe('card.generate', () => {
     expect(rows(r, 'SELECT * FROM take')).toEqual([]);
     expect(rows(r, 'SELECT * FROM attempt')).toEqual([]);
     expect(rows(r, 'SELECT * FROM job')).toEqual([]);
-    r.open.tx((tx) => void tx.sqlite.prepare("UPDATE shot SET status = 'approved' WHERE id = 'prev'").run());
+    r.open.tx((tx) => {
+      const q = (sql: string, ...a: unknown[]) => void tx.sqlite.prepare(sql).run(...a);
+      q("UPDATE shot SET status = 'approved' WHERE id = 'prev'");
+      // V8-T05: an approved previous shot also needs its ready last-frame asset.
+      q("INSERT INTO card (id,node_id,kind,shot_id) VALUES ('pc','n1','shot_video','prev')");
+      q("INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at) VALUES ('PV','video','take','scenes/S012_rooftop/SH02/takes/T01_std_480p_m.mp4','ready','generated',1)");
+      q("INSERT INTO asset (id,kind,role,rel_path,state,origin,parent_asset_id,created_at) VALUES ('PK','image','keyframe','scenes/S012_rooftop/SH02/keyframes/last_T01.png','ready','derived','PV',1)");
+      q("INSERT INTO take (id,card_id,number,kind,request_json,status,output_asset_id,approved_at,created_at) VALUES ('pt','pc',1,'standard','{}','ready','PV',1,1)");
+    });
     expect(rows(r, 'SELECT * FROM attempt')).toEqual([]); // approving creates nothing
     await r.ok('card.generate', { cardId });
     expect(rows(r, 'SELECT * FROM attempt')).toHaveLength(1);
@@ -174,6 +182,27 @@ describe('card.generate', () => {
     const req = JSON.parse(rows(r, 'SELECT request_json FROM take WHERE card_id = ?', cardId)[0]!.request_json as string);
     expect(req.references).toEqual([{ assetId: 'PK', role: 'first_frame' }]);
     expect(JSON.stringify(req)).not.toContain('last_frame_url');
+  });
+
+  it('refuses a chained shot whose previous approved take has no ready last frame (V8-T05)', async () => {
+    const r = await boot();
+    const { cardId, shotId } = r.seed();
+    r.open.tx((tx) => {
+      const q = (sql: string, ...a: unknown[]) => void tx.sqlite.prepare(sql).run(...a);
+      q("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,model_id,settings_json,spec_json,prompt_override,status) VALUES ('prev','s1','0','SH02',5,'seedance-2.5','{}','{}','p','approved')");
+      q('UPDATE shot SET chain_prev = 1 WHERE id = ?', shotId);
+      q("INSERT INTO card (id,node_id,kind,shot_id) VALUES ('pc','n1','shot_video','prev')");
+      q("INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at) VALUES ('PV','video','take','scenes/S012_rooftop/SH02/takes/T01_std_480p_m.mp4','ready','generated',1)");
+      q("INSERT INTO take (id,card_id,number,kind,request_json,status,output_asset_id,approved_at,created_at) VALUES ('pt','pc',1,'standard','{}','ready','PV',1,1)");
+    });
+    const res = await r.call('card.generate', { cardId });
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error.code).toBe('dependency_blocked');
+      expect(res.error.message).toBe('The last frame of SH02 is not ready yet.');
+    }
+    expect(rows(r, 'SELECT * FROM take WHERE card_id = ?', cardId)).toHaveLength(0);
+    expect(rows(r, 'SELECT * FROM attempt')).toHaveLength(0);
   });
 
   it('numbers later takes T02… per card and uses the manifest draft resolution', async () => {

@@ -115,6 +115,13 @@ describe('shot.promptPreview', () => {
     expect(r.lint.some((i) => i.code === 'too_long' && i.severity === 'error')).toBe(true);
     expect(r.formatted.length).toBeGreaterThan(6000);
   });
+  it('warns when the chained previous shot is approved but its last frame is missing (V8-T05)', () => {
+    ins('shot', { id: SHOT2, scene_id: 's', order_key: 'b', folder_name: 'SH02', duration_sec: 5, spec_json: spec(), prompt_override: null, chain_prev: 1 });
+    expect(run(SHOT2).lint.some((i) => i.severity === 'warn' && i.message.includes('last frame'))).toBe(false);
+    db.prepare("UPDATE shot SET status = 'approved' WHERE id = ?").run(SHOT);
+    const warn = run(SHOT2).lint.find((i) => i.message === 'The last frame of SH01 is not ready yet.');
+    expect(warn?.severity).toBe('warn');
+  });
   it('refuses an unknown shot', () => {
     expect(() => run('01JABCDEFGHJKMNPQRSTVWXYZ9')).toThrow(/unknown shot/);
   });

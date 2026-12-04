@@ -34,7 +34,7 @@ afterEach(() => db.close());
 
 describe('shotRequestRefs', () => {
   it('has no refs without approved frames', () => {
-    expect(shotRequestRefs(db as never, 'a', seedance)).toEqual({ requests: [], refs: [] });
+    expect(shotRequestRefs(db as never, 'a', seedance)).toEqual({ requests: [], refs: [], chainMissing: null });
   });
   it('an approved start keyframe is the first-frame request and an unnumbered keyframe_start ref', () => {
     asset('k1');
@@ -58,6 +58,24 @@ describe('shotRequestRefs', () => {
     asset('k2');
     approved('c2', 'keyframe_start', 'b', 'k2');
     expect(shotRequestRefs(db as never, 'b', seedance).requests).toEqual([{ assetId: 'k2', role: 'first_frame' }]);
+  });
+});
+
+describe('shotRequestRefs chainMissing (V8-T05)', () => {
+  it('names the previous shot when it is approved but its last frame is not ready; keyframe wins; unapproved is not missing', () => {
+    shot('b', 'b', { chain_prev: 1 });
+    asset('v1', { kind: 'video', role: 'take' });
+    approved('cv', 'shot_video', 'a', 'v1');
+    expect(shotRequestRefs(db as never, 'b', seedance).chainMissing).toBeNull();
+    db.prepare("UPDATE shot SET status = 'approved' WHERE id = 'a'").run();
+    expect(shotRequestRefs(db as never, 'b', seedance).chainMissing).toEqual({ folderName: 'SHa' });
+    asset('f1', { role: 'keyframe', parent_asset_id: 'v1', state: 'pending' });
+    expect(shotRequestRefs(db as never, 'b', seedance).chainMissing).toEqual({ folderName: 'SHa' });
+    const noFirst = { capabilities: { ...seedance.capabilities, frames: { first: false, last: false, lastOnly: false } } };
+    expect(shotRequestRefs(db as never, 'b', noFirst).chainMissing).toBeNull();
+    asset('k2');
+    approved('c2', 'keyframe_start', 'b', 'k2');
+    expect(shotRequestRefs(db as never, 'b', seedance).chainMissing).toBeNull();
   });
 });
 

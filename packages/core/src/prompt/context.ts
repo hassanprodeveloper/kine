@@ -21,7 +21,7 @@ const json = (text: string | null | undefined): unknown => {
  * The first/last-frame and chain-frame references `card.generate` builds (05 §7, DL-34, Q-V7-9): approved start/end keyframes where the model takes
  * them, else the chain frame of the previous shot's approved video take. `requests` is the Generate shape; `refs` is the formatter's.
  */
-export function shotRequestRefs(sqlite: SqliteDb, shotId: string, manifest: Pick<ModelManifest, 'capabilities'>): { requests: RequestRef[]; refs: FormatRef[] } {
+export function shotRequestRefs(sqlite: SqliteDb, shotId: string, manifest: Pick<ModelManifest, 'capabilities'>): { requests: RequestRef[]; refs: FormatRef[]; chainMissing: { folderName: string } | null } {
   const frames = sqlite
     .prepare(
       `SELECT c.kind, t.output_asset_id AS asset FROM card c JOIN take t ON t.id = c.selected_take_id
@@ -39,9 +39,10 @@ export function shotRequestRefs(sqlite: SqliteDb, shotId: string, manifest: Pick
       push(f.asset, f.kind, f.kind === 'keyframe_start' ? 'first_frame' : 'last_frame');
     }
   }
+  let chainMissing: { folderName: string } | null = null;
   const self = sqlite.prepare('SELECT scene_id, order_key, chain_prev FROM shot WHERE id = ?').get(shotId) as { scene_id: string; order_key: string; chain_prev: number } | undefined;
   if (self !== undefined && self.chain_prev === 1 && manifest.capabilities.frames.first && !requests.some((r) => r.role === 'first_frame')) {
-    const prev = sqlite.prepare('SELECT id FROM shot WHERE scene_id = ? AND order_key < ? ORDER BY order_key DESC LIMIT 1').get(self.scene_id, self.order_key) as { id: string } | undefined;
+    const prev = sqlite.prepare('SELECT id, folder_name, status FROM shot WHERE scene_id = ? AND order_key < ? ORDER BY order_key DESC LIMIT 1').get(self.scene_id, self.order_key) as { id: string; folder_name: string; status: string } | undefined;
     const last = prev === undefined ? undefined : (sqlite
       .prepare(
         `SELECT k.id FROM card c JOIN take t ON t.card_id = c.id JOIN asset k ON k.parent_asset_id = t.output_asset_id AND k.role = 'keyframe' AND k.state = 'ready'
@@ -50,8 +51,10 @@ export function shotRequestRefs(sqlite: SqliteDb, shotId: string, manifest: Pick
       )
       .get(prev.id) as { id: string } | undefined);
     if (last !== undefined) push(last.id, 'chain_frame', 'first_frame');
+    // The previous shot is approved but its last frame is not ready: Generate refuses, the preview warns (V8-T05).
+    else if (prev !== undefined && prev.status === 'approved') chainMissing = { folderName: prev.folder_name };
   }
-  return { requests, refs };
+  return { requests, refs, chainMissing };
 }
 
 /** The shot's spec (stored JSON, gaps filled), its cuts and the formatter context. Null for an unknown shot. */

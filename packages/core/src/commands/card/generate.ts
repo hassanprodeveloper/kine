@@ -125,7 +125,9 @@ export function generateCard(
   const resolution = String(settings.resolution);
 
   // An approved start/end keyframe goes out as the first/last frame (05 §7); a chained shot's first frame is the previous shot's last (04 §8). One reader shared with shot.promptPreview.
-  const references = shotRequestRefs(tx.sqlite, shot.id, manifest).requests;
+  const frameRefs = shotRequestRefs(tx.sqlite, shot.id, manifest);
+  if (frameRefs.chainMissing !== null) throw kineError('dependency_blocked', `The last frame of ${frameRefs.chainMissing.folderName} is not ready yet.`, { at: ctx.now });
+  const references = frameRefs.requests;
   // Regenerating answers the stale-chain warning (6.04).
   if (tx.sqlite.prepare('UPDATE shot SET stale_chain_at = NULL WHERE id = ? AND stale_chain_at IS NOT NULL').run(shot.id).changes > 0) {
     project.events.emit([{ type: 'shot.upserted', entityId: shot.id, data: { stale_chain_at: null } }], emitCtx);
