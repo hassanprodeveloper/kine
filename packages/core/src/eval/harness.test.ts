@@ -7,6 +7,7 @@ import { openProjectDb } from '../project/db';
 import { writeReviewRecord } from '../review/record';
 import { EVAL_CASES } from './cases';
 import { RunConfigSchema, type RunConfig } from './config';
+import { quoteRun } from './budget';
 import { cellsOf, collectRun, createEvalRig, prepareRun } from './harness';
 import { EVAL_SETTINGS } from './settings';
 import { resultsMarkdown } from './table';
@@ -23,7 +24,7 @@ const config = (over: Record<string, unknown> = {}): RunConfig =>
     videoModelId: 'seedance-2.0',
     imageModelId: 'seedream-5.0-lite',
     cap: { amount: 1000, unit: 'test' },
-    prices: {},
+    prices: { 'seedance-2.0': { amount: 1, unit: 'test', source: 'https://example.invalid/x' }, 'seedream-5.0-lite': { amount: 1, unit: 'test', source: 'https://example.invalid/x' } },
     ...over,
   });
 
@@ -48,13 +49,27 @@ describe('cellsOf', () => {
   });
 });
 
+describe('budget refusal', () => {
+  it('writes nothing when the quote is not confirmed or a price is missing', async () => {
+    const rig = await createEvalRig(join(dir, 'rig'));
+    try {
+      const cfg = config();
+      await expect(prepareRun(rig, cfg, null)).rejects.toMatchObject({ message: expect.stringContaining('not_confirmed') });
+      await expect(prepareRun(rig, config({ prices: {} }), 1)).rejects.toMatchObject({ message: expect.stringContaining('price_missing') });
+      expect(existsSync(cfg.outDir)).toBe(false);
+    } finally {
+      await rig.stop();
+    }
+  }, 60_000);
+});
+
 describe('ci path', () => {
   it('prepares one folder per cell, reads reviews back, and makes no provider call', async () => {
     const cfg = config();
     const rig = await createEvalRig(join(dir, 'rig'));
     let prepared;
     try {
-      prepared = await prepareRun(rig, cfg);
+      prepared = await prepareRun(rig, cfg, quoteRun(cfg, cellsOf(cfg)).amount);
       expect(rig.hostCalls.spawn).toBe(0);
     } finally {
       await rig.stop();

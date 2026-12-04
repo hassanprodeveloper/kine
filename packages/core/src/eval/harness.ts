@@ -3,6 +3,8 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { ulid } from 'ulid';
+import { kineError } from '../errors';
+import { checkBudget, type Quote } from './budget';
 import { LOCAL_DESKTOP_CLIENT_ID, RUBRIC_AXES, type Envelope, type RubricAxis } from '@kine/schema';
 import appDbModule from '../app/app-db.module';
 import catalogModule, { catalogModules } from '../catalog.module';
@@ -171,10 +173,14 @@ async function prepareCell(rig: EvalRig, config: RunConfig, cell: Cell): Promise
 }
 
 /** Writes one project folder per cell under `config.outDir`; the rig's projects root must be a different folder. */
-export async function prepareRun(rig: EvalRig, config: RunConfig): Promise<{ cells: PreparedCell[] }> {
+export async function prepareRun(rig: EvalRig, config: RunConfig, confirm: number | null): Promise<{ cells: PreparedCell[]; quote: Quote }> {
+  const all = cellsOf(config);
+  // The quote is checked first: a refusal writes nothing (V10-T02).
+  const budget = checkBudget(config, all, confirm);
+  if (!budget.ok) throw kineError('invalid_request', `${budget.reason}: ${budget.message}`);
   const out: PreparedCell[] = [];
-  for (const cell of cellsOf(config)) out.push(await prepareCell(rig, config, cell));
-  return { cells: out };
+  for (const cell of all) out.push(await prepareCell(rig, config, cell));
+  return { cells: out, quote: budget.quote };
 }
 
 interface CellFile {
