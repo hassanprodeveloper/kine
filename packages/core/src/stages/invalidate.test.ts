@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { openProjectDb } from '../project/db';
 import { REAL_PROJECT_MIGRATIONS } from '../project/__fixtures__/v2-db';
-import { invalidateForAsset, invalidateForBible, invalidateForVideoType, invalidateForLook, invalidateForScene, invalidateForScript, invalidateForStyle, invalidateForSubject } from './invalidate';
+import { invalidateForChain, invalidateForAsset, invalidateForBible, invalidateForVideoType, invalidateForLook, invalidateForScene, invalidateForScript, invalidateForStyle, invalidateForSubject } from './invalidate';
 import { listStages, upsertStage } from './repo';
 
 let dir: string;
@@ -111,4 +111,32 @@ it('editing a subject marks the shots that use any of its looks, nothing else', 
   expect(status('shot', 'h1', 'shot')).toBe('needs_review');
   expect(status('shot', 'h2', 'shot')).toBe('confirmed');
   expect(invalidateForSubject(p.orm, env(), 'nobody')).toBe(0);
+});
+
+const chainRig = (): void => {
+  p.sqlite.prepare("INSERT INTO scene (id,order_key,folder_name) VALUES ('s3','s3','s3')").run();
+  for (const [id, chain] of [['k1', 0], ['k2', 1], ['k3', 1], ['k4', 0]] as const)
+    p.sqlite.prepare("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json,chain_prev) VALUES (?,?,?,?,4,'{}',?)").run(id, 's3', id, id, chain);
+  for (const id of ['k1', 'k2', 'k3', 'k4']) upsertStage(p.orm, { projectId: 'p1', subjectType: 'shot', subjectId: id, stage: 'shot', status: 'confirmed', now: 1 });
+};
+
+it('CT-09 chain change marks the chained run after the shot, not the unchained shot', () => {
+  chainRig();
+  expect(invalidateForChain(p.orm, env(), 'k1', { chain: true, continuity: true })).toBe(2);
+  expect(['k1', 'k2', 'k3', 'k4'].map((id) => status('shot', id, 'shot'))).toEqual(['confirmed', 'needs_review', 'needs_review', 'confirmed']);
+  expect(emit).toHaveBeenCalledTimes(2);
+});
+
+it('CT-09 continuity alone marks only the next shot, even when unchained; chain off + continuity off marks nothing', () => {
+  chainRig();
+  expect(invalidateForChain(p.orm, env(), 'k3', { chain: false, continuity: true })).toBe(1);
+  expect(status('shot', 'k4', 'shot')).toBe('needs_review');
+  expect(invalidateForChain(p.orm, env(), 'k1', { chain: false, continuity: false })).toBe(0);
+});
+
+it('CT-09 a shot without stage results is left alone (no row created)', () => {
+  chainRig();
+  p.sqlite.prepare("DELETE FROM stage_record WHERE subject_id = 'k2'").run();
+  expect(invalidateForChain(p.orm, env(), 'k1', { chain: true, continuity: true })).toBe(1);
+  expect(status('shot', 'k2', 'shot')).toBeUndefined();
 });

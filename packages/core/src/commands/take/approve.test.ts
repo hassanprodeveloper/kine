@@ -161,4 +161,26 @@ describe('take.approve', () => {
     await r.ok('take.approve', { takeId: t2 });
     expect(stale(r)).toEqual({ stale_chain_at: 5000 });
   });
+
+  it('CT-09 replacing an approved take marks the chained run and the next shot needs_review; a first approval marks nothing', async () => {
+    const r = await boot();
+    const { cardId, shotId } = r.seed();
+    r.open.tx((tx) => {
+      for (const [id, key, chain] of [['sh2', 'b', 1], ['sh3', 'c', 1], ['sh4', 'd', 0]] as const) {
+        tx.sqlite.prepare("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json,chain_prev) VALUES (?,?,?,?,4,'{}',?)").run(id, 's1', key, id, chain);
+        tx.sqlite.prepare("INSERT INTO stage_record (id,project_id,subject_type,subject_id,stage,status,updated_at) VALUES (?,?,?,?,?,?,1)").run(`st-${id}`, r.projectId, 'shot', id, 'shot', 'confirmed');
+      }
+    });
+    const stages = () => rows(r, "SELECT subject_id AS id, status FROM stage_record WHERE subject_id IN ('sh2','sh3','sh4') ORDER BY subject_id");
+    const t1 = addTake(r, cardId, 'ready');
+    await r.ok('take.approve', { takeId: t1 });
+    expect(stages().map((s) => s['status'])).toEqual(['confirmed', 'confirmed', 'confirmed']);
+    const t2 = ulid();
+    r.open.tx((tx) => void tx.sqlite.prepare("INSERT INTO take (id,card_id,number,kind,request_json,status,created_at) VALUES (?,?,2,'standard','{}','ready',1)").run(t2, cardId));
+    const before = counts(r);
+    await r.ok('take.approve', { takeId: t2 });
+    expect(stages().map((s) => s['status'])).toEqual(['needs_review', 'needs_review', 'confirmed']);
+    expect(counts(r)).toEqual(before);
+    expect(shotId).toBeDefined();
+  });
 });

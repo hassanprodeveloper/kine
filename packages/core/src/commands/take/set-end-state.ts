@@ -4,6 +4,7 @@ import { TakeSetEndStatePayloadSchema, TakeSetEndStateResultSchema, type TakeEnd
 import { kineError } from '../../errors';
 import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
+import { carryContinuityOn, invalidateForChain } from '../../stages/invalidate';
 
 interface Row { card_kind: string; shot_id: string | null; kind: string | null }
 
@@ -31,6 +32,11 @@ export const command = defineCommand({
         ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
         clientId: ctx.client.id,
       });
+      const takeRow = tx.sqlite.prepare('SELECT approved_at FROM take WHERE id = ?').get(takeId) as { approved_at: number | null };
+      if (takeRow.approved_at !== null && ctx.projectId !== undefined && carryContinuityOn(tx.sqlite)) {
+        const emitCtx = { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id };
+        invalidateForChain(tx.orm, { projectId: ctx.projectId, now: ctx.now, emit: (i) => open.events.emit(i, emitCtx) }, row.shot_id, { chain: false, continuity: true });
+      }
       return { takeId };
     });
   },

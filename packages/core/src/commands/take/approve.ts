@@ -7,6 +7,7 @@ import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
 import { markNextChainedStale } from './select';
 import { syncShotStage } from '../../stages/shot-stage';
+import { carryContinuityOn, invalidateForChain } from '../../stages/invalidate';
 
 interface Row { kind: string; card_id: string; status: string; approved_at: number | null; shot_id: string | null; shot_status: string | null }
 
@@ -66,7 +67,10 @@ export const command = defineCommand({
       );
       if (selected !== null && selected !== takeId) markNextChainedStale(tx, open.events, emitCtx, row.shot_id, ctx.now);
       if (ctx.projectId !== undefined) {
-        syncShotStage(tx, { projectId: ctx.projectId, now: ctx.now, emit: (i) => open.events.emit(i, { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id }) }, row.shot_id, 'approve');
+        const env = { projectId: ctx.projectId, now: ctx.now, emit: (i: Parameters<typeof open.events.emit>[0]) => open.events.emit(i, emitCtx) };
+        syncShotStage(tx, env, row.shot_id, 'approve');
+        // DL-109 (4): a replaced approval outdates the chained run after this shot and the next shot (results kept).
+        if (before.length > 0) invalidateForChain(tx.orm, env, row.shot_id, { chain: true, continuity: carryContinuityOn(tx.sqlite) });
       }
       return { takeId, cardId: row.card_id, outcome: 'approved' as const };
     });

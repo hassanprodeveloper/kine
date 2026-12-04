@@ -141,4 +141,34 @@ describe('take.setEndState', () => {
     expect(!c.ok && c.error.code).toBe('invalid_request');
     expect(rows(r, 'SELECT COUNT(*) AS n FROM take WHERE end_state_json IS NOT NULL')[0]).toEqual({ n: 0 });
   });
+
+  const chainSeed = (r: Rig, approve: boolean) => {
+    const { cardId } = r.seed();
+    const takeId = addTake(r, cardId, 'seedance-2.5');
+    withVideo(r, takeId);
+    if (approve) exec(r, 'UPDATE take SET approved_at = 1 WHERE id = ?', takeId);
+    exec(r, "INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json,chain_prev) VALUES ('sh3','s1','b','SH04',4,'{}',1)");
+    exec(r, "INSERT INTO stage_record (id,project_id,subject_type,subject_id,stage,status,updated_at) VALUES ('st3',?,'shot','sh3','shot','confirmed',1)", r.projectId);
+    return takeId;
+  };
+  const st3 = (r: Rig) => rows(r, "SELECT status FROM stage_record WHERE id = 'st3'")[0]!['status'];
+
+  it('CT-09 an end-state change on the approved take marks the next shot needs_review', async () => {
+    const r = await boot();
+    const takeId = chainSeed(r, true);
+    await r.ok('take.setEndState', { takeId, endState: ES });
+    expect(st3(r)).toBe('needs_review');
+  });
+
+  it('CT-09 nothing is marked with carryContinuity off or on a non-approved take', async () => {
+    const r = await boot();
+    const takeId = chainSeed(r, true);
+    await r.ok('project.setCarryContinuity', { on: false });
+    await r.ok('take.setEndState', { takeId, endState: ES });
+    expect(st3(r)).toBe('confirmed');
+    const r2 = await boot('Gen2');
+    const t2 = chainSeed(r2, false);
+    await r2.ok('take.setEndState', { takeId: t2, endState: ES });
+    expect(st3(r2)).toBe('confirmed');
+  });
 });

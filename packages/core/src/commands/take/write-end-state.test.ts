@@ -157,4 +157,20 @@ describe('take.writeEndState', () => {
     expect(r.backend.calls).toHaveLength(0);
     expect(endOf(r)).toBeNull();
   });
+
+  it('CT-09 writing the end state of the approved take marks the next shot needs_review (off: nothing)', async () => {
+    const r = await boot([{ kind: 'ok', output: good }, { kind: 'ok', output: good }]);
+    r.sql.exec(`
+      UPDATE take SET approved_at = 1 WHERE id = '${TV}';
+      INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json,chain_prev) VALUES ('sh3','s1','b','SH04',4,'{}',1);
+      INSERT INTO stage_record (id,project_id,subject_type,subject_id,stage,status,updated_at) VALUES ('st3',(SELECT id FROM project),'shot','sh3','shot','confirmed',1);
+    `);
+    const st3 = () => (r.sql.prepare("SELECT status FROM stage_record WHERE id = 'st3'").get() as { status: string }).status;
+    r.sql.prepare("UPDATE project SET settings_json = json_set(settings_json,'$.carryContinuity',json('false'))").run();
+    expect((await r.call('take.writeEndState', { takeId: TV })).ok).toBe(true);
+    expect(st3()).toBe('confirmed');
+    r.sql.prepare("UPDATE project SET settings_json = json_set(settings_json,'$.carryContinuity',json('true'))").run();
+    expect((await r.call('take.writeEndState', { takeId: TV })).ok).toBe(true);
+    expect(st3()).toBe('needs_review');
+  });
 });

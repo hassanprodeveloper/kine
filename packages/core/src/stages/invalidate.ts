@@ -98,3 +98,25 @@ export const invalidateForVideoType = (db: ProjectOrm, env: InvalidateEnv, stage
 
 /** The style lock changed (relock): every `shot` stage of the project that has results. Asset stages join with V4. */
 export const invalidateForStyle = (db: ProjectOrm, env: InvalidateEnv): number => mark(db, env, [{ subjectType: 'shot', subjectIds: 'all', stage: 'shot' }]);
+
+/**
+ * Frame or end state a later shot was built from changed on `shotId` (DL-109 (4), DL-119): `chain` marks the run of `chain_prev`
+ * shots right after it in its scene; `continuity` marks the next shot (chained or not). Shots without stage results stay untouched.
+ */
+export function invalidateForChain(db: ProjectOrm, env: InvalidateEnv, shotId: string, opts: { chain: boolean; continuity: boolean }): number {
+  const me = db.select({ sceneId: shot.sceneId, orderKey: shot.orderKey }).from(shot).where(eq(shot.id, shotId)).get();
+  if (me === undefined) return 0;
+  const later = db.select({ id: shot.id, chainPrev: shot.chainPrev, orderKey: shot.orderKey }).from(shot).where(eq(shot.sceneId, me.sceneId)).all()
+    .filter((s) => s.orderKey > me.orderKey)
+    .sort((a, b) => (a.orderKey < b.orderKey ? -1 : 1));
+  const ids = new Set<string>();
+  if (opts.continuity && later[0] !== undefined) ids.add(later[0].id);
+  if (opts.chain) for (const s of later) { if (!s.chainPrev) break; ids.add(s.id); }
+  return mark(db, env, [{ subjectType: 'shot', subjectIds: [...ids], stage: 'shot' }]);
+}
+
+/** `carryContinuity` project setting (absent = on, V8-T04). */
+export function carryContinuityOn(sqlite: { prepare(sql: string): { get(): unknown } }): boolean {
+  const r = sqlite.prepare('SELECT settings_json AS s FROM project').get() as { s: string } | undefined;
+  return r === undefined || (JSON.parse(r.s) as { carryContinuity?: unknown }).carryContinuity !== false;
+}
