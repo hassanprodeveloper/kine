@@ -34,4 +34,7 @@
 # DOC-SYNC (slice V10, renumber pass)
 
 - Renumbered decision-log row `DL-V5-T09` to `DL-121` (next free after DL-120) in `docs/spec/README.md`; every reference in docs/, packages/ and apps/ replaced (earlier DOC-SYNC notes keep the old id as history).
+# DOC-SYNC (slice V16, renumber pass)
+
+- Renumbered decision-log row `DL-V5-T09` to `DL-121` (next free after DL-120) in `docs/spec/README.md`; every reference in docs/, packages/ and apps/ replaced (earlier notes above keep the old id as history).
 - Left: `A-<TaskID>-<n>` ids; `DL-V3-T10` (no row in the log). No open owner questions.
