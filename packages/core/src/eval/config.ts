@@ -42,7 +42,7 @@ export const EvalCaseSchema = z.strictObject({
 export type EvalCase = z.output<typeof EvalCaseSchema>;
 
 export const EvalSettingSchema = z.strictObject({
-  id: z.string().regex(/^[a-z0-9-]+$/),
+  id: z.string().regex(/^[a-z0-9_-]+$/),
   label: z.string().min(1),
   hypothesis: z.enum(['H1', 'H2', 'H3']).nullable(),
   stylePolicy: StylePolicySchema,

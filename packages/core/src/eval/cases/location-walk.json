@@ -1,0 +1,29 @@
+{
+  "id": "location-walk",
+  "title": "A walk through the salt flats",
+  "film": { "name": "White Ground", "videoType": "short_film" },
+  "style": { "text": "Bleached high-key daylight, desaturated sand and pale turquoise palette, anamorphic lens, soft lens flare." },
+  "subjects": [
+    { "key": "ravi", "kind": "character", "name": "Ravi", "description": "A lean man in his forties with a shaved head, a faded orange shirt and a canvas backpack." },
+    { "key": "flats", "kind": "location", "name": "Salt flats", "description": "A vast cracked white salt plain with a shallow turquoise pool and a distant line of dark hills under a hazy sky." }
+  ],
+  "scene": {
+    "heading": "EXT. SALT FLATS - NOON",
+    "bible": {
+      "place": "A vast white salt flat with a shallow turquoise pool",
+      "time": "Midday",
+      "weather": "Clear and hot, a faint haze",
+      "light": "Harsh overhead sun, bright reflected glare from the salt",
+      "present": [{ "subjectId": "ravi", "name": "Ravi" }],
+      "carriesOver": ["Ravi carries a canvas backpack on one shoulder"]
+    }
+  },
+  "shot": {
+    "subjectAction": "Ravi walks slowly from the left of frame past the turquoise pool toward the distant hills, his shadow short beneath him.",
+    "shotSize": "LS",
+    "cameraAngle": "low angle",
+    "cameraMovement": "slow tracking right",
+    "durationSec": 8,
+    "dialogue": []
+  }
+}

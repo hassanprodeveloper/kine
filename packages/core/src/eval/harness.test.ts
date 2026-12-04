@@ -92,12 +92,13 @@ describe('ci path', () => {
         db.close();
       }
       const p = prepared.cells.find((c) => c.cellId === cell.cellId)!;
-      expect(p.promptPreview).toContain('Scene constants:');
-      expect(p.promptPreview).toContain(cell.evalCase.scene.bible.place);
+      if (cell.setting.promptSwitches.constantsBlock) expect(p.promptPreview).toContain('Scene constants:');
+      else expect(p.promptPreview).not.toContain('Scene constants:');
+      if (cell.setting.promptSwitches.constantsBlock) expect(p.promptPreview).toContain(cell.evalCase.scene.bible.place);
     }
 
     const fresh = collectRun(cfg);
-    expect(fresh.every((r) => r.status === 'not run' && r.takesReviewed === 0 && r.passRate === null)).toBe(true);
+    expect(fresh.every((r) => r.status === (r.hypothesis === 'H2' ? 'not measurable' : 'not run') && r.takesReviewed === 0 && r.passRate === null)).toBe(true);
 
     const target = cells[0]!;
     const db = openProjectDb(target.root, { migrationsFolder: migrations });
@@ -110,7 +111,7 @@ describe('ci path', () => {
     }
     const rows = collectRun(cfg);
     expect(rows[0]).toMatchObject({ cellId: target.cellId, status: 'ok', takesReviewed: 1, passRate: 1, qcErrors: 0, meanScores: { identity: 4, action: 4, camera: 3, look: 5, technical: 4 } });
-    expect(rows.slice(1).every((r) => r.status === 'not run')).toBe(true);
+    expect(rows.slice(1).every((r) => r.status === (r.hypothesis === 'H2' ? 'not measurable' : 'not run'))).toBe(true);
     expect(resultsMarkdown(rows)).toBe(resultsMarkdown(collectRun(cfg)));
   }, 60_000);
 });
