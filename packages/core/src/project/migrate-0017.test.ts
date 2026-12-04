@@ -28,7 +28,7 @@ function seed0016(): void {
 }
 
 const dump = (p: { sqlite: { prepare(s: string): { all(): Record<string, unknown>[] } } }) =>
-  JSON.stringify(['scene', 'shot', 'take', 'card'].map((t) => p.sqlite.prepare(`SELECT * FROM ${t} ORDER BY 1`).all()).map((rows) => rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'sound_json'))))); // sound_json is added by the later migration 0020
+  JSON.stringify(['scene', 'shot', 'take', 'card'].map((t) => p.sqlite.prepare(`SELECT * FROM ${t} ORDER BY 1`).all()).map((rows) => rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'sound_json' && k !== 'sequence_id'))))); // sound_json (0020) and sequence_id (0023) are added by later migrations
 
 it('adds an empty idea table, leaves data unchanged, FK check clean', () => {
   seed0016();

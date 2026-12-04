@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { SceneCreatePayloadSchema, SceneCreateResultSchema } from '@kine/schema';
 import { ulid } from 'ulid';
 import { orderKeyBetween } from '../../domain/order-key';
+import { sequenceOfPlace, syncSequences } from '../../domain/sequences';
 import { approvedScriptVersionId } from '../../domain/script-version';
 import { kineError } from '../../errors';
 import { sceneFolderName } from '../../llm/steps/script-extract';
@@ -22,7 +23,7 @@ export const command = defineCommand({
   handle(ctx, input) {
     const open = openUnlockedProject(ctx);
     return open.tx((tx) => {
-      const keys = (tx.sqlite.prepare('SELECT id, order_key AS k FROM scene ORDER BY order_key, id').all() as { id: string; k: string }[]);
+      const keys = (tx.sqlite.prepare('SELECT id, order_key AS k, sequence_id FROM scene ORDER BY order_key, id').all() as { id: string; k: string; sequence_id: string }[]);
       let lo: string | null;
       let hi: string | null;
       if (input.after === undefined) {
@@ -49,11 +50,12 @@ export const command = defineCommand({
       const summary = blankToNull(input.summary);
       const est = input.estDurationSec ?? null;
       const id = ulid(ctx.now);
+      const sequenceId = sequenceOfPlace(keys, input.after);
       tx.sqlite
-        .prepare('INSERT INTO scene (id, order_key, folder_name, slugline, summary, est_duration_sec, script_version_id) VALUES (?,?,?,?,?,?,?)')
-        .run(id, orderKey, folder, slugline, summary, est, approvedScriptVersionId(tx.sqlite));
+        .prepare('INSERT INTO scene (id, order_key, sequence_id, folder_name, slugline, summary, est_duration_sec, script_version_id) VALUES (?,?,?,?,?,?,?,?)')
+        .run(id, orderKey, sequenceId, folder, slugline, summary, est, approvedScriptVersionId(tx.sqlite));
       open.events.emit(
-        [{ type: 'scene.upserted', entityId: id, data: { order_key: orderKey, folder_name: folder, slugline, summary, location_subject_id: null, est_duration_sec: est } }],
+        [{ type: 'scene.upserted', entityId: id, data: { order_key: orderKey, sequence_id: sequenceId, folder_name: folder, slugline, summary, location_subject_id: null, est_duration_sec: est } }],
         { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id },
       );
       if (ctx.projectId !== undefined) {
@@ -61,6 +63,8 @@ export const command = defineCommand({
         moveStage(tx.orm, env, { subjectType: 'scene', subjectId: id, stage: 'scene', status: 'draft', eventReason: 'user' });
         recomputeScenesStage(tx.orm, env, 'user');
       }
+      const seqEvents = syncSequences(tx.sqlite);
+      if (seqEvents.length > 0) open.events.emit(seqEvents, { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id });
       return { id };
     });
   },

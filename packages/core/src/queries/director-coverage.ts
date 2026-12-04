@@ -16,8 +16,11 @@ export const query = defineQuery({
     const { sqlite } = open.db;
     const row = sqlite.prepare('SELECT video_type AS v, preferences_json AS p FROM project').get() as { v: VideoType; p: string };
     const profile = effectiveProfile(row.v, parsePreferencesJson(row.p).profileOverrides);
-    const plans: ScenePlan[] = (sqlite.prepare('SELECT plan_json AS j FROM scene WHERE plan_json IS NOT NULL ORDER BY order_key').all() as { j: string }[]).map((r) => ScenePlanSchema.parse(JSON.parse(r.j)));
-    // No sequence table yet (DL-106): the whole film is one implicit sequence.
-    return coverageLint(plans, profile, [{ sequenceId: null, plans: plans.map((_, i) => i) }]);
+    const scenes = sqlite.prepare('SELECT plan_json AS j, sequence_id AS q FROM scene WHERE plan_json IS NOT NULL ORDER BY order_key, id').all() as { j: string; q: string }[];
+    const plans: ScenePlan[] = scenes.map((r) => ScenePlanSchema.parse(JSON.parse(r.j)));
+    // One group per real sequence (DL-106), in film order.
+    const groups = new Map<string, number[]>();
+    scenes.forEach((r, i) => groups.set(r.q, [...(groups.get(r.q) ?? []), i]));
+    return coverageLint(plans, profile, [...groups].map(([sequenceId, idx]) => ({ sequenceId, plans: idx })));
   },
 });

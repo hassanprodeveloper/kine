@@ -20,6 +20,8 @@ const samples: Record<string, unknown> = {
   "identity.updated": { look_id: "l1", status: "pending", external_id: null },
   "scene.upserted": { order_key: "a0", slugline: "INT. ROOM", summary: null },
   "scene.removed": {},
+  "sequence.upserted": { ord: 1, status: "approved", act_label: null },
+  "sequence.removed": {},
   "scene.reordered": { order_key: "a1" },
   "scene.reopened": { projectId: "p1", sceneId: "s1", invalidatedCount: 2 },
   "shot.upserted": { scene_id: "x", duration_sec: 5, chain_prev: false, status: "draft_spec" },

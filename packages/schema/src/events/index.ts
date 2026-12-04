@@ -3,6 +3,7 @@ export * from "./project";
 export * from "./node";
 export * from "./script";
 export * from "./scene";
+export * from "./sequence";
 export * from "./shot";
 export * from "./card";
 export * from "./take";

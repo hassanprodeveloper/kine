@@ -191,9 +191,22 @@ export const ScriptVersionRowSchema = z.strictObject({
 });
 export type ScriptVersionRow = z.output<typeof ScriptVersionRowSchema>;
 
+/** DL-106 `sequence` (02): a run of scenes; `implicit_sequence` holds every scene of a film without sequences. */
+export const SequenceRowSchema = z.strictObject({
+  id,
+  project_id: z.string(),
+  ord: z.number().int(),
+  title: z.string(),
+  act_label: z.string().nullable(),
+  summary: z.string(),
+  status: z.enum(["draft", "approved"]),
+});
+export type SequenceRow = z.output<typeof SequenceRowSchema>;
+
 export const SceneRowSchema = z.strictObject({
   id,
   order_key: z.string(),
+  sequence_id: z.string(),
   folder_name: z.string(),
   slugline: z.string().nullable(),
   summary: z.string().nullable(),
@@ -578,6 +591,7 @@ export const PROJECT_ROW_SCHEMAS = {
   project: ProjectRowSchema,
   node: NodeRowSchema,
   script_version: ScriptVersionRowSchema,
+  sequence: SequenceRowSchema,
   scene: SceneRowSchema,
   shot: ShotRowSchema,
   card: CardRowSchema,

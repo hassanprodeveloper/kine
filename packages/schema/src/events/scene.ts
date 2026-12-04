@@ -4,6 +4,7 @@ import { defineEventSchemas } from "./map";
 /** 02 §3 scene row fields (changed only). */
 export const SceneUpsertedSchema = z.strictObject({
   order_key: z.string().optional(),
+  sequence_id: z.string().optional(),
   folder_name: z.string().optional(),
   slugline: z.string().nullable().optional(),
   summary: z.string().nullable().optional(),

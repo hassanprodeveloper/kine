@@ -133,11 +133,27 @@ export const scriptVersion = sqliteTable(
   ],
 );
 
+/** DL-106: a run of scenes; `implicit_sequence` holds every scene of a film that has no sequences (migration 0023). */
+export const sequence = sqliteTable(
+  'sequence',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id').notNull(),
+    ord: integer('ord').notNull(),
+    title: text('title').notNull(),
+    actLabel: text('act_label'),
+    summary: text('summary').notNull().default(''),
+    status: text('status').notNull().default('draft'),
+  },
+  (t) => [oneOf('sequence_status_check', t.status, ['draft', 'approved'])],
+);
+
 export const scene = sqliteTable(
   'scene',
   {
     id: text('id').primaryKey(),
     orderKey: text('order_key').notNull(),
+    sequenceId: text('sequence_id').notNull().default('implicit_sequence').references(() => sequence.id),
     folderName: text('folder_name').notNull().unique(),
     slugline: text('slugline'),
     summary: text('summary'),
@@ -158,7 +174,7 @@ export const scene = sqliteTable(
     /** `SoundPlan` JSON (V12-T01); null until set or written. */
     soundJson: text('sound_json'),
   },
-  (t) => [index('scene_order_idx').on(t.orderKey)],
+  (t) => [index('scene_order_idx').on(t.orderKey), index('scene_sequence_idx').on(t.sequenceId)],
 );
 
 export const shot = sqliteTable(

@@ -14,6 +14,7 @@ import { ulid } from 'ulid';
 import { buildFilmMarkdown, orderedScenes, writeFilmContext } from '../../context/film';
 import { extractSubjects, persistSubjects } from '../../domain/extract-subjects';
 import { orderKeysBetween } from '../../domain/order-key';
+import { IMPLICIT_SEQUENCE_ID, syncSequences } from '../../domain/sequences';
 import { cutSceneTexts } from '../../domain/scene-text';
 import { approvedScriptVersionId } from '../../domain/script-version';
 import type { SqliteDb } from '../../db/sqlite';
@@ -80,23 +81,25 @@ export function persistExtraction(project: OpenProject, out: ScriptExtractOutput
     const versionId = approvedScriptVersionId(tx.sqlite);
     const texts = cutSceneTexts(readScriptText(project, tx.sqlite, versionId), scenes.map((s) => s.slugline));
     const stageEnv = { projectId: project.id, now, emit: (i: Parameters<typeof project.events.emit>[0]) => project.events.emit(i) };
-    const insert = tx.sqlite.prepare('INSERT INTO scene (id, order_key, folder_name, slugline, summary, est_duration_sec, script_version_id, text) VALUES (?,?,?,?,?,?,?,?)');
+    const insert = tx.sqlite.prepare('INSERT INTO scene (id, order_key, sequence_id, folder_name, slugline, summary, est_duration_sec, script_version_id, text) VALUES (?,?,?,?,?,?,?,?,?)');
     scenes.forEach((s, i) => {
       const id = ulid(now);
       const est = s.estDurationSec === null ? null : Math.round(s.estDurationSec);
       const folder = sceneFolderName(i + 1, s);
-      insert.run(id, keys[i], folder, s.slugline, s.summary, est, versionId, texts[i]);
+      insert.run(id, keys[i], IMPLICIT_SEQUENCE_ID, folder, s.slugline, s.summary, est, versionId, texts[i]);
       sceneIds.push(id);
       moveStage(tx.orm, stageEnv, { subjectType: 'scene', subjectId: id, stage: 'scene', status: 'draft', eventReason: 'engine' });
       project.events.emit([
         {
           type: 'scene.upserted',
           entityId: id,
-          data: { order_key: keys[i]!, folder_name: folder, slugline: s.slugline, summary: s.summary, location_subject_id: null, est_duration_sec: est },
+          data: { order_key: keys[i]!, sequence_id: IMPLICIT_SEQUENCE_ID, folder_name: folder, slugline: s.slugline, summary: s.summary, location_subject_id: null, est_duration_sec: est },
         },
       ]);
     });
     recomputeScenesStage(tx.orm, stageEnv, 'engine', true);
+    const seqEvents = syncSequences(tx.sqlite);
+    if (seqEvents.length > 0) project.events.emit(seqEvents);
     persistSubjects(tx, { now, emit: (i) => project.events.emit(i) }, extractSubjects(out), scenes.map((scene, i) => ({ id: sceneIds[i]!, scene })));
     const briefRow = tx.sqlite.prepare('SELECT brief_json FROM project').get() as { brief_json: string | null } | undefined;
     const brief = briefRow?.brief_json == null ? undefined : FilmBriefSchema.safeParse(JSON.parse(briefRow.brief_json));

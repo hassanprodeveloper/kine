@@ -1,6 +1,7 @@
 export * from "./map";
 export * from "./nodes";
 export * from "./scenes";
+export * from "./sequences";
 export * from "./subjects";
 export * from "./looks";
 export * from "./identities";

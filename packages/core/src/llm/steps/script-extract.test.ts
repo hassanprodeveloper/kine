@@ -225,6 +225,13 @@ describe('approve -> extraction (FakeBackend)', () => {
     expect(q("SELECT status FROM stage_record WHERE subject_type = 'project' AND stage = 'scenes'")).toEqual([{ status: 'draft' }]);
   });
 
+  it('puts every extracted scene in the implicit sequence (V5-T01)', () => {
+    open();
+    persistExtraction(project, out([scene(1), scene(2)]), now);
+    expect(q('SELECT DISTINCT sequence_id AS q FROM scene')).toEqual([{ q: 'implicit_sequence' }]);
+    expect(q('SELECT status FROM sequence')).toEqual([{ status: 'draft' }]);
+  });
+
   it('keeps null fields as NULL columns and computes missing[] in code, ignoring the model', () => {
     open();
     const modelSays = { ...scene(2, { slugline: null, estDurationSec: null }), missing: ['summary'] };

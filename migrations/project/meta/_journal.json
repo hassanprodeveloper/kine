@@ -162,6 +162,13 @@
       "when": 1796354427435,
       "tag": "0022_take_end_state",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1796363708321,
+      "tag": "0023_sequence",
+      "breakpoints": true
     }
   ]
 }

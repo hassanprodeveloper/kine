@@ -46,6 +46,13 @@ describe('slice-2 snapshot contributors', () => {
     expect(() => buildContributors({ a: { contributor: subjects }, b: { contributor: subjects } })).toThrow(/duplicate/);
   });
 
+  it('sequences: a new project lists the implicit sequence, validated by its section schema', async () => {
+    const { contributor } = await import('./sequences');
+    const rows = contributor.read(db) as unknown[];
+    expect(rows).toEqual([{ id: 'implicit_sequence', project_id: '', ord: 0, title: '', act_label: null, summary: '', status: 'draft' }]);
+    expect(snapshotSectionSchemas['sequences']!.safeParse(rows).success).toBe(true);
+  });
+
   it('are empty on a new project', () => {
     for (const c of [subjects, looks, identities, cards, takes, attempts]) expect(c.read(db), c.key).toEqual([]);
   });

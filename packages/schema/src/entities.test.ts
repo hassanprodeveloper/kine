@@ -8,6 +8,7 @@ import {
   PROJECT_ROW_SCHEMAS,
   ProjectRowSchema,
   SceneRowSchema,
+  SequenceRowSchema,
   SubjectRowSchema,
   LookRowSchema,
   IdentityRowSchema,
@@ -47,7 +48,7 @@ describe("jsonColumn", () => {
 describe("row schemas", () => {
   it("covers exactly the Q-1-17 tables plus the six slice-2 tables (R-P1, Q-2-39)", () => {
     expect(Object.keys(PROJECT_ROW_SCHEMAS)).toEqual([
-      "project", "node", "script_version", "scene", "shot", "card", "take", "studio_submission", "attempt", "job", "asset",
+      "project", "node", "script_version", "sequence", "scene", "shot", "card", "take", "studio_submission", "attempt", "job", "asset",
       "llm_run", "event", "command_log", "film_context_rev", "lesson", "kv",
       "subject", "look", "identity", "scene_subject", "shot_look", "dialogue_line", "guide_rev", "issue", "stage_record", "export_job", "idea", "credit_entry",
     ]);
@@ -72,11 +73,18 @@ describe("row schemas", () => {
     expect(NodeRowSchema.safeParse({ ...node, state_reason_json: '{"code":1}' }).success).toBe(false);
   });
 
+  it("sequence: row parses, status limited to draft|approved; scene row requires sequence_id", () => {
+    const row = { id: "implicit_sequence", project_id: "p", ord: 0, title: "T", act_label: null, summary: "", status: "draft" };
+    expect(SequenceRowSchema.parse(row).status).toBe("draft");
+    expect(SequenceRowSchema.safeParse({ ...row, status: "x" }).success).toBe(false);
+    expect(SequenceRowSchema.safeParse({ ...row, extra: 1 }).success).toBe(false);
+  });
   it("scene: autopilot_json and style_override_json validated", () => {
     const scene = {
-      id: "s", order_key: "a0", folder_name: "S001_x", slugline: null, summary: null, location_subject_id: null,
+      id: "s", order_key: "a0", sequence_id: "implicit_sequence", folder_name: "S001_x", slugline: null, summary: null, location_subject_id: null,
       est_duration_sec: null, style_override_json: null, approved_at: null, shots_node_id: null, autopilot_json: null, script_version_id: null, text: null, bible_json: null, plan_json: null, sound_json: null,
     };
+    expect(SceneRowSchema.safeParse({ ...scene, sequence_id: undefined }).success).toBe(false);
     expect(SceneRowSchema.parse(scene).autopilot_json).toBeNull();
     const ok = '{"stage":"split","status":"running","updatedAt":5}';
     expect(SceneRowSchema.parse({ ...scene, autopilot_json: ok }).autopilot_json?.stage).toBe("split");
@@ -161,7 +169,7 @@ describe("project contracts", () => {
     expect(querySchemas["project.snapshot"]).toBeDefined();
   });
   it("registers the nodes and scenes snapshot sections", () => {
-    expect(Object.keys(snapshotSectionSchemas).sort()).toEqual(["attempts", "cards", "ideas", "identities", "lessons", "looks", "nodes", "sceneSubjects", "scenes", "shotLooks", "shots", "shotsCards", "subjects", "takes"]);
+    expect(Object.keys(snapshotSectionSchemas).sort()).toEqual(["attempts", "cards", "ideas", "identities", "lessons", "looks", "nodes", "sceneSubjects", "scenes", "sequences", "shotLooks", "shots", "shotsCards", "subjects", "takes"]);
   });
   it("project.snapshot result = base + sections, strict", () => {
     const project = {
@@ -169,7 +177,7 @@ describe("project contracts", () => {
       script_locked_version_id: null, brief: null, paused_reason: null, created_at: 1, updated_at: 1,
       video_type: "custom", preferences: { fields: {}, custom: [], profileOverrides: {} }, benchmark: null, style_policy: { inAssetImages: true, inVideoPrompts: true }, style_lock: null,
     };
-    const ok = { project, lastSeq: 0, nodes: [], scenes: [], subjects: [], looks: [], identities: [], ideas: [], lessons: [], cards: [], takes: [], attempts: [], shots: [], shotsCards: {}, shotLooks: [], sceneSubjects: [] };
+    const ok = { project, lastSeq: 0, nodes: [], scenes: [], sequences: [], subjects: [], looks: [], identities: [], ideas: [], lessons: [], cards: [], takes: [], attempts: [], shots: [], shotsCards: {}, shotLooks: [], sceneSubjects: [] };
     expect(projectSnapshotSchema().safeParse(ok).success).toBe(true);
     expect(projectSnapshotSchema().safeParse({ ...ok, nodes: undefined }).success).toBe(false);
     expect(projectSnapshotSchema().safeParse({ ...ok, extra: 1 }).success).toBe(false);

@@ -939,4 +939,57 @@ describe('scene commands', () => {
       expect(rows(r, "SELECT id FROM llm_run WHERE step = 'sound.plan'")).toEqual([]);
     });
   });
+
+  describe('sequence membership (V5-T01, SQ-01)', () => {
+    const seqEvents = (r: Rig) => rows(r, "SELECT entity_id AS id, payload_json AS p FROM event WHERE type = 'sequence.upserted' ORDER BY seq").map((x) => ({ id: x['id'], ...(JSON.parse(x['p'] as string) as object) }));
+    const seqOf = (r: Rig, id: string) => rows(r, 'SELECT sequence_id AS q FROM scene WHERE id = ?', id)[0]!['q'];
+
+    it('approving the last unapproved scene flips the sequence to approved with one event; reopen returns it to draft', async () => {
+      const r = await boot();
+      const { ids } = seed(r, 2);
+      await r.ok('scene.approve', { sceneId: ids[0] });
+      expect(seqEvents(r)).toEqual([]);
+      await r.ok('scene.approve', { sceneId: ids[1] });
+      expect(seqEvents(r)).toEqual([{ id: 'implicit_sequence', status: 'approved' }]);
+      expect(rows(r, 'SELECT status FROM sequence')).toEqual([{ status: 'approved' }]);
+      await r.ok('scene.reopen', { sceneId: ids[1] });
+      expect(rows(r, 'SELECT status FROM sequence')).toEqual([{ status: 'draft' }]);
+      expect(seqEvents(r).at(-1)).toEqual({ id: 'implicit_sequence', status: 'draft' });
+    });
+
+    it('create lands in the sequence of the scene before it; a new scene makes an approved sequence draft', async () => {
+      const r = await boot();
+      const { ids } = seed(r, 2);
+      r.open.db.sqlite.prepare("INSERT INTO sequence (id, project_id, ord, title) VALUES ('B', 'p', 1, 'B')").run();
+      r.open.db.sqlite.prepare("UPDATE scene SET sequence_id = 'B' WHERE id = ?").run(ids[1]);
+      const mid = (await r.ok<{ id: string }>('scene.create', { after: ids[0] })).id;
+      const end = (await r.ok<{ id: string }>('scene.create', {})).id;
+      expect([seqOf(r, mid), seqOf(r, end)]).toEqual(['implicit_sequence', 'B']);
+      const front = (await r.ok<{ id: string }>('scene.create', { after: null })).id;
+      expect(seqOf(r, front)).toBe('implicit_sequence');
+    });
+
+    it('create into an approved sequence reopens it to draft', async () => {
+      const r = await boot();
+      const { ids } = seed(r, 1);
+      await r.ok('scene.approve', { sceneId: ids[0] });
+      await r.ok('scene.create', { after: ids[0] });
+      expect(rows(r, 'SELECT status FROM sequence')).toEqual([{ status: 'draft' }]);
+    });
+
+    it('reorder re-homes the moved scene and renumbers; delete of the only unapproved scene approves the rest', async () => {
+      const r = await boot();
+      const { ids } = seed(r, 3);
+      const sql = r.open.db.sqlite;
+      sql.prepare("INSERT INTO sequence (id, project_id, ord, title) VALUES ('B', 'p', 1, 'B')").run();
+      sql.prepare("UPDATE scene SET sequence_id = 'B' WHERE id = ?").run(ids[2]);
+      await r.ok('scene.reorder', { id: ids[0], after: ids[2] });
+      expect(seqOf(r, ids[0]!)).toBe('B');
+      expect(rows(r, 'SELECT id, ord FROM sequence ORDER BY ord')).toEqual([{ id: 'implicit_sequence', ord: 0 }, { id: 'B', ord: 1 }]);
+      await r.ok('scene.approve', { sceneId: ids[1] });
+      await r.ok('scene.approve', { sceneId: ids[2] });
+      await r.ok('scene.delete', { id: ids[0] });
+      expect(rows(r, 'SELECT id, status FROM sequence ORDER BY ord')).toEqual([{ id: 'implicit_sequence', status: 'approved' }, { id: 'B', status: 'approved' }]);
+    });
+  });
 });

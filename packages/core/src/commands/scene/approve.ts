@@ -3,6 +3,7 @@
 // A repeat answers `already_approved`; after a reopen `approved_at` is NULL, so it approves again and changes and announces nothing.
 import { SceneApprovePayloadSchema, SceneApproveResultSchema } from '@kine/schema';
 import { kineError } from '../../errors';
+import { syncSequences } from '../../domain/sequences';
 import { lookUsed } from '../../domain/look-used';
 import { moveStage, recomputeScenesStage } from '../../stages/repo';
 import { defineCommand } from '../define';
@@ -22,6 +23,8 @@ export const command = defineCommand({
         const env = { projectId: ctx.projectId, now: ctx.now, emit: (i: Parameters<typeof open.events.emit>[0]) => open.events.emit(i, emitCtx) };
         moveStage(tx.orm, env, { subjectType: 'scene', subjectId: sceneId, stage: 'scene', status: 'confirmed', eventReason: 'user' });
         recomputeScenesStage(tx.orm, env, 'user');
+        const seqEvents = syncSequences(tx.sqlite);
+        if (seqEvents.length > 0) open.events.emit(seqEvents, emitCtx);
       };
       const scene = tx.sqlite.prepare('SELECT approved_at AS a FROM scene WHERE id = ?').get(sceneId) as { a: number | null } | undefined;
       if (scene === undefined) throw kineError('invalid_request', `unknown scene ${sceneId}`, { at: ctx.now });

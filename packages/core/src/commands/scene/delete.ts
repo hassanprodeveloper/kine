@@ -1,5 +1,6 @@
 // scene.delete (03 §3, 04 §7): an approved scene, or one whose shots node exists, is `locked` (its work hangs off that node).
 import { SceneDeletePayloadSchema, SceneDeleteResultSchema } from '@kine/schema';
+import { syncSequences } from '../../domain/sequences';
 import { kineError } from '../../errors';
 import { deleteStage, recomputeScenesStage } from '../../stages/repo';
 import { defineCommand } from '../define';
@@ -28,6 +29,8 @@ export const command = defineCommand({
         ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
         clientId: ctx.client.id,
       });
+      const seqEvents = syncSequences(tx.sqlite);
+      if (seqEvents.length > 0) open.events.emit(seqEvents, { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id });
       return { id };
     });
   },

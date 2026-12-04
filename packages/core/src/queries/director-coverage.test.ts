@@ -53,6 +53,16 @@ describe('director.coverage', () => {
     expect(r.warnings.map((w) => w.code)).toEqual(['few_moves', 'no_hero']);
     expect(db.prepare('SELECT total_changes() AS n').get()).toEqual(before);
   });
+  it('returns one no_hero per sequence that lacks a signature shot', () => {
+    setProject('short_film', { fields: {}, custom: [], profileOverrides: { pacing: { minDistinctMoves: 1 } } });
+    db.prepare("INSERT INTO sequence (id, project_id, ord, title) VALUES ('B','p',1,'B'), ('C','p',2,'C')").run();
+    addScene('a', plan(['orbit'], false));
+    addScene('b', plan(['orbit'], true));
+    addScene('c', plan(['orbit'], false));
+    db.prepare("UPDATE scene SET sequence_id = 'B' WHERE id = 'b'").run();
+    db.prepare("UPDATE scene SET sequence_id = 'C' WHERE id = 'c'").run();
+    expect(run().warnings.map((w) => [w.code, w.sequenceId])).toEqual([['no_hero', 'implicit_sequence'], ['no_hero', 'C']]);
+  });
   it('an override clears few_moves; custom has no warnings', () => {
     addScene('a', plan(['orbit'], true));
     setProject('short_film', { fields: {}, custom: [], profileOverrides: { pacing: { minDistinctMoves: 1 } } });

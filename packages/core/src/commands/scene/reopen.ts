@@ -3,6 +3,7 @@
 // files stay; nothing starts and nothing spends. Re-approval is `scene.approve`.
 import { SceneReopenPayloadSchema, SceneReopenResultSchema } from '@kine/schema';
 import { kineError } from '../../errors';
+import { syncSequences } from '../../domain/sequences';
 import { invalidateForScene } from '../../stages/invalidate';
 import { moveStage, recomputeScenesStage } from '../../stages/repo';
 import { defineCommand } from '../define';
@@ -36,6 +37,8 @@ export const command = defineCommand({
         opts,
       );
       if (held.length > 0) open.events.emit(held, opts);
+      const seqEvents = syncSequences(tx.sqlite);
+      if (seqEvents.length > 0) open.events.emit(seqEvents, opts);
       return { id: sceneId, invalidatedCount };
     });
   },
