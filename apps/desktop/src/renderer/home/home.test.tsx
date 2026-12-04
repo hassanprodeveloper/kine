@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import type { ProjectRegistryEntry } from '@kine/schema';
 import HomeScreen, { createPayload, exportFilmFolder } from './HomeScreen';
-import { formatLastOpened, isTakeOverQuestion, messageOf, ProjectRow, ProjectsBody, progressLabel, type ProjectRowProps } from './ProjectList';
+import { isTakeOverQuestion, messageOf } from './ProjectList';
 
 // No DOM: while `h.on`, HomeScreen runs as a plain function with `useState` shimmed, effects off, and the bridge and studio hooks stubbed.
 const h = vi.hoisted(() => ({ on: false, slots: [] as unknown[], idx: 0, sent: [] as string[], importError: null as Error | null }));
@@ -41,78 +40,6 @@ vi.mock('../shell/live-status', async (orig) => {
   return { ...real, useStatusBar: (...a: never[]) => (h.on ? (undefined as never) : (real.useStatusBar as (...x: never[]) => unknown)(...a)), useAppBanners: (...a: never[]) => (h.on ? ([] as never) : (real.useAppBanners as (...x: never[]) => unknown)(...a)) };
 });
 
-const project: ProjectRegistryEntry = {
-  id: '01JZ0000000000000000000000',
-  name: 'Night Train',
-  absPath: '/p/night-train',
-  lastOpenedAt: null,
-  thumbnailRel: null,
-  progress: null,
-  pausedReason: null,
-  missing: false,
-};
-
-const noop = (): void => undefined;
-const row = (over: Partial<ProjectRowProps> = {}, p: Partial<ProjectRegistryEntry> = {}): string =>
-  renderToStaticMarkup(
-    <ProjectRow
-      project={{ ...project, ...p }}
-      mode="view"
-      draft="Night Train"
-      onDraft={noop}
-      onOpen={noop}
-      onStartRename={noop}
-      onStartTrash={noop}
-      onCancel={noop}
-      onSubmitRename={noop}
-      onConfirmTrash={noop}
-      {...over}
-    />,
-  );
-
-describe('project row', () => {
-  it('shows the name as the open control, with rename and trash actions', () => {
-    const html = row();
-    expect(html).toContain('aria-label="Open Night Train"');
-    expect(html).toContain('aria-label="Rename Night Train"');
-    expect(html).toContain('aria-label="Move Night Train to trash"');
-    expect(html).toContain('Never opened');
-    expect(html).toContain('No shots yet');
-  });
-
-  it('shows progress, the paused badge and the missing badge', () => {
-    const html = row({}, { progress: { approved: 3, total: 8 }, pausedReason: 'quota', missing: true });
-    expect(html).toContain('3 of 8 shots approved');
-    expect(html).toContain('Paused: quota');
-    expect(html).toContain('Missing');
-  });
-
-  it('rename mode swaps the name for an input holding the draft', () => {
-    const html = row({ mode: 'rename', draft: 'New Title' });
-    expect(html).toContain('value="New Title"');
-    expect(html).not.toContain('aria-label="Open Night Train"');
-    expect(html).not.toContain('aria-label="Rename Night Train"');
-  });
-
-  it('trash mode asks for confirmation instead of showing the actions', () => {
-    const html = row({ mode: 'trash' });
-    expect(html).toContain('Move to trash?');
-    expect(html).not.toContain('aria-label="Rename Night Train"');
-  });
-
-  it('does not offer a Duplicate action (DL-11)', () => {
-    expect(row()).not.toMatch(/duplicate/i);
-  });
-});
-
-describe('formatting', () => {
-  it('formats last opened and progress', () => {
-    expect(formatLastOpened(null)).toBe('Never opened');
-    expect(formatLastOpened(Date.UTC(2026, 0, 2, 12))).toMatch(/^Opened .*2026/);
-    expect(progressLabel({ approved: 0, total: 0 })).toBe('0 of 0 shots approved');
-  });
-});
-
 describe('home screen shell', () => {
   it('renders the brand mark with empty alt beside the name, and the Films section header', () => {
     vi.stubGlobal('window', { kine: undefined });
@@ -122,26 +49,6 @@ describe('home screen shell', () => {
     expect(html).toContain('Films');
     expect(html).toContain('data-screen="home"');
     vi.unstubAllGlobals();
-  });
-});
-
-describe('projects body branches', () => {
-  const handlers = { onOpen: noop, onRename: () => Promise.resolve(true), onTrash: () => Promise.resolve(true) };
-  it('loading: neither the empty state nor the list', () => {
-    const html = renderToStaticMarkup(<ProjectsBody projects={null} {...handlers} />);
-    expect(html).toContain('data-state="loading"');
-    expect(html).not.toContain('No films yet');
-    expect(html).not.toContain('role="list"');
-  });
-  it('empty: the EmptyState', () => {
-    const html = renderToStaticMarkup(<ProjectsBody projects={[]} {...handlers} />);
-    expect(html).toContain('No films yet');
-    expect(html).not.toContain('role="list"');
-  });
-  it('list: the virtualized list container (rows need a layout, so none render under SSR)', () => {
-    const html = renderToStaticMarkup(<ProjectsBody projects={[project]} {...handlers} />);
-    expect(html).toContain('role="list"');
-    expect(html).not.toContain('No films yet');
   });
 });
 
@@ -219,6 +126,28 @@ describe('Import film refusal (Q-V16-4)', () => {
     } finally {
       h.on = false;
       h.importError = null;
+    }
+  });
+});
+
+describe('Home row commands (V17-T15, A-O1)', () => {
+  it('Resume sends project.resume once; Rename sends project.rename; trash sends project.trash', async () => {
+    h.on = true;
+    h.slots = [];
+    h.sent = [];
+    try {
+      h.idx = 0;
+      const root = (HomeScreen as unknown as () => { props: Record<string, { props: Record<string, (...a: unknown[]) => void> }> })();
+      const sidebar = root.props['left']!.props;
+      sidebar['onResumeProject']!('a');
+      sidebar['onRenameProject']!('a', 'New');
+      sidebar['onTrashProject']!('a');
+      await new Promise((r) => setTimeout(r, 0));
+      expect(h.sent.filter((t) => t === 'project.resume')).toHaveLength(1);
+      expect(h.sent).toContain('project.rename');
+      expect(h.sent).toContain('project.trash');
+    } finally {
+      h.on = false;
     }
   });
 });

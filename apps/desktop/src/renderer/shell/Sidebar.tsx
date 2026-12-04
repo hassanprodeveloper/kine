@@ -10,6 +10,8 @@ export interface SidebarProject {
   meta: string | null;
   /** DL-96: the film folder is gone; the row shows a badge and its menu offers Locate…. */
   missing?: boolean;
+  /** V17-T15: why the film is paused (`projects.list` `pausedReason`); null or absent when it runs. */
+  pausedReason?: string | null;
 }
 
 export type Destination = 'home' | 'skills' | 'providers' | 'settings';
@@ -28,6 +30,8 @@ export interface SidebarProps {
   onExportFolder?(id: string): void;
   /** Locate… (DL-96): offered on a missing film; the caller picks the folder, then runs `project.locate`. */
   onLocateProject?(id: string): void;
+  /** Resume (C-05): offered on a paused film; the caller sends `project.resume`. */
+  onResumeProject?(id: string): void;
 }
 
 export interface FilmRowMenuProps {
@@ -35,12 +39,14 @@ export interface FilmRowMenuProps {
   onRename?(): void;
   onExportFolder?(): void;
   onLocate?(): void;
+  onResume?(): void;
   onTrash?(): void;
 }
 
 /** The film row menu (A-98, DL-101 (4), DL-96): only the actions that have a handler. */
-export function FilmRowMenu({ name, onRename, onExportFolder, onLocate, onTrash }: FilmRowMenuProps) {
+export function FilmRowMenu({ name, onRename, onExportFolder, onLocate, onResume, onTrash }: FilmRowMenuProps) {
   const actions = [
+    { label: 'Resume', run: onResume },
     { label: 'Locate…', run: onLocate },
     { label: 'Rename film', run: onRename },
     { label: 'Export film folder…', run: onExportFolder },
@@ -113,7 +119,7 @@ export function projectMeta(progress: { approved: number; total: number } | null
   return `${Math.floor((progress.approved / progress.total) * 100)}%`;
 }
 
-export function Sidebar({ active, projects, onDestination, onOpenProject, onNewProject, onImportProject, onRenameProject, onTrashProject, onExportFolder, onLocateProject }: SidebarProps) {
+export function Sidebar({ active, projects, onDestination, onOpenProject, onNewProject, onImportProject, onRenameProject, onTrashProject, onExportFolder, onLocateProject, onResumeProject }: SidebarProps) {
   const [menu, setMenu] = useState<string | null>(null);
   const [mode, setMode] = useState<{ id: string; kind: 'rename' | 'trash' } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -176,6 +182,16 @@ export function Sidebar({ active, projects, onDestination, onOpenProject, onNewP
               {p.missing === true ? <span className="k-nav__meta" data-missing="true">Missing</span> : p.meta !== null ? <span className="k-nav__meta">{p.meta}</span> : null}
             </a>
           )}
+          {p.pausedReason != null && mode?.id !== p.id ? (
+            <div className="k-nav__meta" data-paused="true" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 12px 4px 41px' }}>
+              <span style={{ flex: 1 }}>{`Paused: ${p.pausedReason}`}</span>
+              {onResumeProject === undefined ? null : (
+                <button type="button" className="k-btn k-btn--secondary k-btn--sm" aria-label={`Resume ${p.name}`} onClick={() => onResumeProject(p.id)}>
+                  Resume
+                </button>
+              )}
+            </div>
+          ) : null}
           {mode?.id === p.id && mode.kind === 'trash' ? (
             <TrashConfirm
               name={p.name}
@@ -190,6 +206,7 @@ export function Sidebar({ active, projects, onDestination, onOpenProject, onNewP
             <div ref={menuRef} onMouseLeave={() => setMenu(null)}>
               <FilmRowMenu
                 name={p.name}
+                onResume={p.pausedReason == null || onResumeProject === undefined ? undefined : () => { setMenu(null); onResumeProject(p.id); }}
                 onLocate={p.missing !== true || onLocateProject === undefined ? undefined : () => { setMenu(null); onLocateProject(p.id); }}
                 onRename={onRenameProject === undefined ? undefined : () => { setMenu(null); setMode({ id: p.id, kind: 'rename' }); }}
                 onExportFolder={onExportFolder === undefined ? undefined : () => { setMenu(null); onExportFolder(p.id); }}

@@ -144,6 +144,17 @@ export default function HomeScreen() {
     }
   };
 
+  // Resume (C-05): one `project.resume`, then the list shows the film running.
+  const resume = async (projectId: string): Promise<void> => {
+    setError(null);
+    try {
+      await getKine().command('project.resume', { projectId });
+      await refresh();
+    } catch (err) {
+      setError(messageOf(err));
+    }
+  };
+
   const list = projects ?? [];
 
   return (
@@ -154,7 +165,7 @@ export default function HomeScreen() {
         <Sidebar
           active="home"
           onDestination={(d) => openDestination(d)}
-          projects={list.map((p) => ({ id: p.id, name: p.name, meta: projectMeta(p.progress), missing: p.missing }))}
+          projects={list.map((p) => ({ id: p.id, name: p.name, meta: projectMeta(p.progress), missing: p.missing, pausedReason: p.pausedReason }))}
           onOpenProject={(id) => void open(id)}
           onNewProject={() => setCreating(true)}
           onImportProject={() => void importFilm()}
@@ -162,6 +173,7 @@ export default function HomeScreen() {
           onTrashProject={(id) => void trash(id)}
           onExportFolder={(id) => void exportFolder(id)}
           onLocateProject={(id) => void locate(id)}
+          onResumeProject={(id) => void resume(id)}
         />
       }
       status={status}
