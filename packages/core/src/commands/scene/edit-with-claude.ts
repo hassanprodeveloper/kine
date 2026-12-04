@@ -6,6 +6,7 @@ import { ulid } from 'ulid';
 import { SceneEditWithClaudePayloadSchema, SceneEditWithClaudeResultSchema, type SceneEditInput, type SceneEditOutput } from '@kine/schema';
 import { KineErrorException, kineError } from '../../errors';
 import type { SqliteDb } from '../../db/sqlite';
+import { invalidateForScene } from '../../stages/invalidate';
 import { SCENE_EDIT_STEP_ID } from '../../llm/steps/scene-edit';
 import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
@@ -40,6 +41,9 @@ export function writeSnapshot(sqlite: SqliteDb, sceneId: string, snap: SceneEdit
   const ins = sqlite.prepare('INSERT INTO scene_subject (scene_id, subject_id, look_id) VALUES (?,?,?)');
   for (const s of snap.subjects) ins.run(sceneId, s.subjectId, s.lookId);
 }
+
+/** Fields that make a scene's shots stale (as `scene.update` does for slugline and summary; location and characters shape the shots too). */
+export const SHOT_AFFECTING = new Set(['slugline', 'summary', 'location', 'characters', 'looks']);
 
 /** Names of the fields that differ between two snapshots. */
 export function changedFields(a: SceneEditSnapshot, b: SceneEditSnapshot): string[] {
@@ -130,6 +134,9 @@ export const command = defineCommand({
       const record: SceneEditRecord = { request, reply: out.reply, before, after, changed, at: ctx.now, undoneAt: null };
       tx.sqlite.prepare('INSERT INTO kv (key, value_json) VALUES (?, ?)').run(sceneEditKey(sceneId, editId), JSON.stringify({ ...record, runId: result.runId ?? null }));
       if (changed.length > 0) {
+        if (changed.some((f) => SHOT_AFFECTING.has(f)) && ctx.projectId !== undefined) {
+          invalidateForScene(tx.orm, { projectId: ctx.projectId, now: ctx.now, emit: (i) => open.events.emit(i, { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id }) }, sceneId);
+        }
         open.events.emit([{ type: 'scene.upserted', entityId: sceneId, data: { slugline: after.slugline, summary: after.summary, location_subject_id: after.locationSubjectId } }], {
           ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
           clientId: ctx.client.id,

@@ -15,6 +15,7 @@ import { createFakeBackend, type FakeBackend, type FakeStep } from '../llm/backe
 import { createStepRunner } from '../llm/runner';
 import { discoverSteps } from '../llm/steps/registry';
 import { scriptApprovedModule } from '../llm/triggers/script-approved.module';
+import { diagnosticsModule } from '../diagnostics/diagnostics.module';
 import type { QcMeasured } from '../qc/checks';
 import { defineModule } from '../modules';
 import projectModule from '../project/project.module';
@@ -94,7 +95,7 @@ export async function createWalkRig(): Promise<WalkRig> {
     paths: { userData: join(dir, 'ud'), projectsRoot: join(dir, 'projects'), resources: dir, temp: dir, migrations },
     host,
     boot: { devFlags: [], testMode: true },
-    modules: [appDbModule, appStreamModule, catalogModule, projectModule, downloaderModule, fakes, runnerModule, scriptApprovedModule],
+    modules: [appDbModule, appStreamModule, catalogModule, projectModule, downloaderModule, fakes, runnerModule, diagnosticsModule, scriptApprovedModule],
   });
   const call = async (kind: 'command' | 'query', type: string, payload: unknown, stream: string): Promise<Result> => {
     const id = ulid();

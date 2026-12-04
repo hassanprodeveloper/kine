@@ -29,9 +29,9 @@ export function buildWritePromptInput(
 ): SheetWritePromptInput {
   const subject = sqlite
     .prepare(
-      'SELECT s.id, s.node_id, s.name, s.kind, l.name AS look_name, l.description, s.fields_json FROM look l JOIN subject s ON s.id = l.subject_id WHERE l.id = ? AND s.deleted_at IS NULL',
+      'SELECT s.id, s.node_id, s.name, s.kind, l.name AS look_name, l.description, l.variant_kind, s.fields_json FROM look l JOIN subject s ON s.id = l.subject_id WHERE l.id = ? AND s.deleted_at IS NULL',
     )
-    .get(p.lookId) as { id: string; node_id: string; name: string; kind: SubjectKind; look_name: string; description: string; fields_json: string } | undefined;
+    .get(p.lookId) as { id: string; node_id: string; name: string; kind: SubjectKind; look_name: string; description: string; variant_kind?: string | null; fields_json: string } | undefined;
   if (subject === undefined) throw kineError('invalid_request', `unknown look ${p.lookId}`, { at });
   const description = p.description ?? subject.description;
   const fields = SubjectFieldsSchema.parse(JSON.parse(subject.fields_json));
@@ -51,7 +51,7 @@ export function buildWritePromptInput(
     subjectName: subject.name,
     name: subject.look_name,
     description,
-    designCard: designCardText(subject.kind, subject.name, fields, { name: subject.look_name, description }),
+    designCard: designCardText(subject.kind, subject.name, fields, { name: subject.look_name, description, variantKind: subject.variant_kind ?? null }),
     outputSpec: sheetOutputSpec(subject.kind),
     aspectRatio: aspectOf(subject.kind),
     references,

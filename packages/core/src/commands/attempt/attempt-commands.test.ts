@@ -283,6 +283,22 @@ describe('attempt.confirmUnknown', () => {
     expect(rs.ok && rs.data).toMatchObject({ state: 'unknown', result: 'none' });
   });
 
+  it.each([
+    ['resolution', { resolution: '480p' }],
+    ['ratio', { ratio: '1:1' }],
+    ['duration', { duration: 9 }],
+  ])('check (A-O2): the one candidate in the window with a different %s is not matched; the attempt stays unknown', async (_k, differ) => {
+    const cand = { providerJobId: 'cgt-diff', createdAt: 1000, resolution: '1080p', ratio: '16:9', duration: 5, ...differ } as ReconcileCandidate;
+    const b = await boot({}, [cand]);
+    const { attemptId, takeId } = b.seed('unknown', { job: true });
+    b.open.tx((tx) => tx.sqlite.prepare('UPDATE take SET request_json = ? WHERE id = ?').run(JSON.stringify({ settings: { resolution: '1080p', ratio: '16:9' }, durationSec: 5 }), takeId));
+    const r = await b.call('attempt.confirmUnknown', { attemptId, action: 'check' });
+    expect(r.ok && r.data).toEqual({ attemptId, state: 'unknown', result: 'none' });
+    expect(b.rows('SELECT state FROM attempt WHERE id = ?', attemptId)[0]!.state).toBe('unknown');
+    expect(b.rows('SELECT provider_job_id FROM job WHERE attempt_id = ?', attemptId)[0]).toEqual({ provider_job_id: null });
+    expect(b.tracker.track).not.toHaveBeenCalled();
+  });
+
   it('abandon: failed with a note, job terminal, slot released', async () => {
     const b = await boot();
     const { attemptId } = b.seed('unknown', { job: true });

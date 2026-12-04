@@ -95,7 +95,7 @@ describe('project.import / project.locate (DL-96)', () => {
     expect(locateCmd.meta).toMatchObject({ riskClass: 'safe', spend: 'none' });
   });
 
-  it('round trip: exportFolder then import of the copy opens with the same scenes; a cancelled pick imports nothing', async () => {
+  it('round trip: exportFolder then import of the copy registers and opens it with the same node count; a cancelled pick imports nothing, a registered id is refused', async () => {
     const r = await boot();
     const p = await r.ok<Created>('project.create', { name: 'Round' });
     const ex = await r.ok<{ path: string }>('project.exportFolder', { projectId: p.id, destination: out() });

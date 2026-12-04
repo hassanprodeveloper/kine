@@ -67,8 +67,17 @@ it.each([
   ['v3', () => buildV3Db(dir)],
 ])('%s fixture: every shot gets exactly one cut', (_n, build) => {
   build();
+  const raw = openSqlite(join(dir, 'project.db'));
+  const beforeRows = raw.prepare('SELECT * FROM shot ORDER BY id').all() as Record<string, unknown>[];
+  raw.close();
   const p = openProjectDb(dir, { migrationsFolder: REAL_PROJECT_MIGRATIONS });
   try {
+    // Every pre-existing `shot` column value is byte-identical after the migration (A-O30).
+    const afterRows = p.sqlite.prepare('SELECT * FROM shot ORDER BY id').all() as Record<string, unknown>[];
+    expect(afterRows).toHaveLength(beforeRows.length);
+    afterRows.forEach((row, i) => {
+      for (const [col, v] of Object.entries(beforeRows[i]!)) expect(row[col], `shot ${String(row['id'])}.${col}`).toEqual(v);
+    });
     const shots = (p.sqlite.prepare('SELECT COUNT(*) AS n FROM shot').get() as { n: number }).n;
     expect(shots).toBeGreaterThan(0);
     expect(p.sqlite.prepare('SELECT shot_id, COUNT(*) AS n, MIN(ord) AS o, MIN(start_sec) AS s FROM shot_cut GROUP BY shot_id').all().every((r) => (r as { n: number; o: number; s: number }).n === 1 && (r as { o: number }).o === 1)).toBe(true);

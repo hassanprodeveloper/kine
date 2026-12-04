@@ -35,4 +35,9 @@ describe('buildWritePromptInput', () => {
     const input = buildWritePromptInput(sqlite, { lookId: 'L', referenceAssetIds: [], skillIds: [] }, () => null, 1);
     expect(input.description).toBe('');
   });
+  it('a variant look\'s variant_kind reaches the design card as the Variant line (A-O21, DL-115)', () => {
+    const db = { prepare: (sql: string) => ({ get: () => (sql.includes('FROM look l JOIN subject') ? { ...row, variant_kind: 'outfit' } : undefined), all: () => [] }) } as unknown as SqliteDb;
+    expect(buildWritePromptInput(db, { lookId: 'L', referenceAssetIds: [], skillIds: [] }, () => null, 1).designCard).toBe('Variant: outfit — Variant 1\nmaterial brass.');
+    expect(buildWritePromptInput(sqlite, { lookId: 'L', referenceAssetIds: [], skillIds: [] }, () => null, 1).designCard).toBe('material brass.');
+  });
 });
