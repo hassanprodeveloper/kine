@@ -16,6 +16,16 @@ function pair() {
 }
 
 describe('HostRpcClient', () => {
+  it('a call-only client on a shared channel never answers main requests, so the serving client does', async () => {
+    const p = pair();
+    createHostRpcClient(p.channel, { serve: false }); // registered first, like the engine's notify client
+    const server = createHostRpcClient(p.channel);
+    server.handle('media.resolve', () => ({ absPath: '/p/a.jpg', mime: 'image/jpeg' }));
+    p.deliver({ kind: 'rpc', id: 'm1', method: 'media.resolve', params: { projectId: 'P', assetId: 'A', variant: 'default' } });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(p.toMain).toEqual([{ kind: 'rpc.result', id: 'm1', ok: true, data: { absPath: '/p/a.jpg', mime: 'image/jpeg' } }]);
+  });
+
   it('sends a request and resolves with the validated result', async () => {
     const p = pair();
     const c = createHostRpcClient(p.channel);

@@ -39,6 +39,11 @@ export interface HostRpcClientOptions {
   /** Default 30 s. */
   timeoutMs?: number;
   now?: () => number;
+  /**
+   * Default true. False = a call-only client: it ignores main -> engine requests. Every client on a
+   * channel sees every request, so only the one that holds the handlers may answer them.
+   */
+  serve?: boolean;
 }
 
 
@@ -67,6 +72,7 @@ export function createHostRpcClient(channel: HostRpcChannel, opts: HostRpcClient
       return;
     }
     // main -> engine request
+    if (opts.serve === false) return;
     const reply = (ok: boolean, payload: { data?: unknown; error?: unknown }): void =>
       post({ kind: 'rpc.result', id: msg.id, ok, ...payload });
     const fail = (code: ErrorCode, message: string): void =>

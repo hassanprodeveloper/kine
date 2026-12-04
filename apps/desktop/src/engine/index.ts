@@ -31,7 +31,8 @@ const hostChannel: HostRpcChannel = {
   },
 };
 
-const notifyRpc = createHostRpcClient(hostChannel);
+// Call-only: the vault's client serves main's requests (`media.resolve`); this one must not answer them first.
+const notifyRpc = createHostRpcClient(hostChannel, { serve: false });
 let started = false;
 
 /** Q-1-2: unpackaged builds load the Electron-ABI binding built by scripts/build-native.mjs; packaged builds pass none. */
