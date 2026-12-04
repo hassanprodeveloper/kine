@@ -57,7 +57,7 @@ erDiagram
 
 ### Video-type profiles (DL-111)
 
-A profile is data, never enforced. One file per type: `packages/core/src/director/profiles/<id>.json`, validated by `packages/schema/src/director-profile.ts`. Fields: `inputs[] = {key, label, type: 'text'|'number'|'boolean'|'choice'|'list', default, why, options?}`; default length and aspect; treatment structure options; shot rules; sound rules; pacing thresholds; applicable director checks; `skills[] = {id, step}` (`id` names a SKILL.md package, `step` the LLM step id it would apply to; ships empty and is unused in Layer 1; not overridable). Values owned by later slices (structure V5, shot rules V6, sound, pacing and checks V12) ship empty or null. `custom` has no structure, rules or thresholds and applies only universal checks. The project's `profileOverrides` are applied over the file to give the effective profile; the file is never changed. **V6 keys (DL-112):** `pacing.minDistinctMoves` (number or null) and the checks `camera_variety` and `hero_per_sequence` (read by `director.coverage`, 03); the shot rules stay owned by V6 and are not enforced (DL-111 (2)).
+A profile is data, never enforced. One file per type: `packages/core/src/director/profiles/<id>.json`, validated by `packages/schema/src/director-profile.ts`. Fields: `inputs[] = {key, label, type: 'text'|'number'|'boolean'|'choice'|'list', default, why, options?}`; default length and aspect; treatment structure options; shot rules; sound rules; pacing thresholds; applicable director checks; `skills[] = {id, step}` (`id` names a SKILL.md package, `step` the LLM step id it would apply to; ships empty and is unused in Layer 1; not overridable). Values owned by later slices (structure V5, shot rules V6, sound, pacing and checks V12) ship empty or null. `custom` has no structure, rules or thresholds and applies only universal checks. The project's `profileOverrides` are applied over the file to give the effective profile; the file is never changed. **V6 keys (DL-112):** `pacing.minDistinctMoves` (number or null) and the checks `camera_variety` and `hero_per_sequence` (read by `director.coverage`, 03); the shot rules stay owned by V6 and are not enforced (DL-111 (2)). **V12 keys (DL-V12-T08):** `soundRules` (2–3 fresh sentences per non-custom type, read by `sound.plan`); `pacing.silencesBeforeTurn` (number or null: short_film 2, drama_episode 2, long_form_film 3, others null), `pacing.minSubtitleHoldSec` (1.0) and `pacing.minTitleHoldSec` (2.0) for every non-custom type; the profile checks `sound_coverage` (all non-custom types) and `planned_silences` (where `silencesBeforeTurn` is a number). The universal checks `cue_off_cut`, `cue_orphan`, `transition_invalid`, `subtitle_hold`, `reading_time` and `title_hold` run for every type, `custom` included, and are never listed in `checks`; when `minSubtitleHoldSec` or `minTitleHoldSec` is null or absent they fall back to 1.0 and 2.0 (`PACING_FALLBACKS` in `packages/core/src/lint/pacing.ts`). Rules in `soundLint` (`packages/core/src/lint/sound.ts`) and `pacingLint`; profile files filled by V12-T10.
 
 ### idea
 | id | node_id | premise | genre | tone | target_length_min | audience | logline | synopsis | acts_json | updated_at |
@@ -165,11 +165,14 @@ UNIQUE(project_id, subject_type, subject_id, stage): one row per stage and scope
 | text | TEXT NULL | the scene's script text (0002; written from S2-T07) |
 | bible_json | TEXT NULL | V6 (migration V6-T01): `SceneBible` JSON, null until set or written (`SceneBibleSchema`, `packages/schema/src/scene-bible.ts`) |
 | plan_json | TEXT NULL | V6 (same migration): `ScenePlan` JSON, null until set or written (`ScenePlanSchema`, `packages/schema/src/scene-plan.ts`) |
+| sound_json | TEXT NULL | V12 (migration V12-T01): `SoundPlan` JSON, null until set or written (`SoundPlanSchema`, `packages/schema/src/sound-plan.ts`) |
 
 `scene_subject(scene_id, subject_id, look_id NULL FK look, PK scene_id+subject_id)`. `look_id` (0002) is the look frozen when the scene is approved; NULL until then.
 
 **Scene bible and plan (V6, DL-112).** `SceneBible` (V6-T01): `{place, time, weather, light}` strings of 1–200 characters, `present: [{subjectId: string|null, name 1–80}]` (at most 20), `carriesOver: string(1–200)[]` (at most 10). `sceneConstantsBlock(bible)` (`packages/core/src/scene/bible.ts`) returns the lines `Scene constants:`, `Place: …`, `Time: …`, `Weather: …`, `Light: …`, `Present: <names joined ", ">` (omitted when empty), `Carries over: <items joined "; ">` (omitted when empty). `CameraLock` (V6-T03, `packages/schema/src/camera.ts`): `{kind: 'static'} | {kind: 'move', move: CameraMove}`; `CAMERA_MOVES` = `pan_left, pan_right, tilt_up, tilt_down, dolly_in, dolly_out, truck_left, truck_right, pedestal_up, pedestal_down, crane_up, crane_down, zoom_in, zoom_out, orbit, tracking, handheld`; one lock per planned shot (spec 05 `cameraMovement` stays free text). `ScenePlan` (V6-T02): `{intent 1–400, coverage: [{purpose 1–200, framing 1–40, camera: CameraLock, reason 1–200}] (1–30 items), signatureShot: {index, reason 1–200} | null, moveVariety string up to 200, may be empty}`; `signatureShot.index` must name a coverage item. `scene.delete` deletes both columns with the row.
 
+
+**Sound plan (V12, DL-V12-T08).** "Section" means scene (no `sequence` plan yet, DL-106). `SoundPlan` (`SoundPlanSchema` in `packages/schema/src/sound-plan.ts`): `ambience` string 1–200; `foley` string(1–120)[] (at most 8); `music {state: 'none'|'enter'|'hold'|'swell'|'exit', note ≤ 200}`; `entries: [{shotId, cutOrd (int ≥ 1), sound 1–200}]` (at most 200); `silences: [{shotId, cutOrd, durationSec 0.2–10, reason ≤ 200}]` (at most 20); `transitions: [{kind: 'j_cut'|'l_cut', fromShotId, toShotId, leadSec 0.1–5}]` (at most 50); `isTurn: boolean`. Read and write in `readSoundPlan` / `writeSoundPlan` (`packages/core/src/scene/sound-plan.ts`). No stage row, no gate, no invalidation: an entry whose shot or cut is gone is a lint finding (`cue_orphan`).
 
 ### shot
 | Column | Type | Notes |
@@ -289,6 +292,24 @@ UNIQUE(kind, shot_id), UNIQUE(kind, look_id) where not deleted.
 | sha256 | TEXT NULL | |
 | bytes_done | INTEGER NULL | download progress |
 | created_at | INTEGER | |
+
+### credit_entry (V12, DL-V12-T08)
+Rights and credits ledger, one row per entry the user stored (migration V12-T06).
+
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | |
+| kind | TEXT | `model`\|`asset`\|`music`\|`voice`\|`font`\|`other` |
+| name | TEXT | 1–200 |
+| source, licence | TEXT NULL | each ≤ 300; no licence text or URL is invented, a model's licence stays null until the user writes it |
+| ownership | TEXT | `user_owned`\|`third_party`\|`generated` |
+| asset_id | TEXT NULL FK asset | |
+| model_id | TEXT NULL | |
+| cleared | INTEGER | 0/1; 1 = the user confirms the entry crosses none of the rights red lines (no copied characters, no logos, no copied melodies; fixed text in `packages/core/src/credits/red-lines.ts`) |
+| note | TEXT NULL | ≤ 500 |
+| created_at, updated_at | INTEGER | |
+
+`credits.ledger` (03) adds derived rows that are not stored: one per distinct `take.model_id` + provider (kind `model`, ownership `generated`) and one per `asset` with origin `imported` (kind `asset`, ownership `user_owned`). A derived row becomes stored on its first `credits.upsert`. Code: `readCreditsLedger` in `packages/core/src/credits/ledger.ts`; schema `packages/schema/src/credits.ts`.
 
 ### studio_submission (Studio library only, DL-41)
 One row per Studio submit: prompt, enhancement state, options, attachments. Columns and indexes: [16 §4](16-studio.md#4-data-studio-library-dl-41). Lives in the Studio library's `project.db`; projects never write it (the table exists in every project.db because the schema is shared).
