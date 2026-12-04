@@ -162,6 +162,19 @@ Demo mode runs the whole workflow with zero credits and zero network use. It is 
 
 Unit, contract, e2e and perf coverage for the Studio is listed in [16 §11](16-studio.md#11-tests-14); the e2e scenarios run headless as core tests (`studio/scenarios.test.ts`: send, refine on/off and fallback, references and roles, filters and favorites, restart mid-generation), and the history budget is a core query benchmark (`queries/studio-history.bench.test.ts`) on 10,000 items seeded by `tooling/seed/studio.ts`. A `--studio 10000` option on the seeded perf generator (§8) is not built.
 
+## 11. Evaluation harness (V10)
+
+DL-V10-T05; source `docs/film-workflow/OPEN.md` Q-V10-1 … Q-V10-8. It measures the prompt alternatives the spec leaves as hypotheses. It never calls a provider and never reads a key (DL-50, the key rule in AGENTS); the real run is the owner's, in the app.
+
+- **Cell.** One case × one setting = one project folder `<outDir>/<caseId>__<settingId>/`, built in-process by the engine's own commands. `prepareRun` (`packages/core/src/eval/harness.ts`) writes the cells and `<outDir>/plan.md` (cells, the steps the owner presses, the quote). `collectRun` reads each cell's `project.db` (`readReviewRecord` per `shot_video` take) into `<outDir>/results.md`.
+- **Entry.** `packages/core/src/eval/cli.eval.ts`, run through `packages/core/vitest.eval.config.ts` by `tooling/eval/run.sh <prepare|collect|ci> <config.json>` (core needs Vite globs; plain Node cannot run it). `ci` = prepare + formatter previews (`formatShotPrompt`) + collect on a temp dir, run in `pnpm verify` by `packages/core/src/eval/harness.test.ts`. Other files: `config.ts`, `table.ts`, `cases/*.json` (3 cases, written fresh; `takesPerCell` default 2).
+- **Real run.** The owner imports each cell (`project.import`) and presses Generate, Review (`take.review`) and Run checks (`take.runQc`); then runs `collect`. The harness never generates.
+- **Budget.** The run config holds `cap {amount, unit}` and `prices {<modelId>: {amount, unit, source}}` (https source). Quote = (video takes per cell + look-sheet takes for cells with style in asset images) × price. `checkBudget` (`eval/budget.ts`) makes `prepare` refuse, before writing anything, on a missing price, differing units, a quote over the cap, or a `--confirm <amount>` that is not the quote. Prices are owner-supplied facts and are never added to `PRICE_FACTS` (`packages/core/src/quotes/quote.ts`, `quoteFor`).
+- **Settings.** `EVAL_SETTINGS` (`eval/settings.ts`): `baseline` (all on), `style_assets_only`, `style_video_only`, `style_none`, `ownership_off`, `constants_off`; each differs from `baseline` in one switch group (`style_policy` or `promptSwitches`).
+- **Hypotheses.** H1 style placement (DL-104 (4)); H2 ownership sentences; H3 constants block. H2 is reported "not measurable" while Generate sends no character refs (Q-V10-5, Q-V7-9), and its decision defaults to `defer`.
+- **What a fake cannot prove.** As in Demo mode (DL-108): `ci` shows that cells build and previews differ by setting, not that a model follows the prompt; only the owner's real run measures that.
+- **Report.** `docs/eval/README.md` (procedure) and `docs/eval/REPORT-TEMPLATE.md`; one decision line per hypothesis (keep / change default / defer); filled copies `docs/eval/<YYYY-MM-DD>-report.md`. A changed default needs a new DL row. Behavior ID namespace `EV`: unit tests only, no behavior spec files.
+
 ## Open items
 
 | # | Item |
