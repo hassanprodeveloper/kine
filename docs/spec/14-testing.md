@@ -118,6 +118,8 @@ Demo mode runs the whole workflow with zero credits and zero network use. It is 
 | Faults | Scenarios (timeout, content filter, quota, unknown submit) set by a setting or a prompt directive such as `[demo:fault=quota]` |
 | Keys | The vault is never read and no key is needed |
 
+**Walkthrough (V11).** While V1 (the demo engine) is paused, one headless core test (`packages/core/src/walkthrough/walkthrough.test.ts`) runs every stage through engine commands with the in-process fake LLM backend (`createFakeBackend`), a fake vault and `media.import` of the fixture clip `tooling/fake-provider/media/clip.mp4` in place of generation. A network guard on `fetch`, `http(s).request/get` and `net.connect` asserts zero outbound requests. The manifest `packages/core/src/walkthrough/manifest.ts` lists every stage and command, either walked (`WALKTHROUGH`) or excluded with a reason (`EXCLUDED`, e.g. spend, provider, OS dialog), checked against `discoverCommands()` and `STAGE_ORDER`. Behavior IDs DM-11 (walkthrough) and DM-12 (manifest) are unit tests, no behavior spec files. The demo-engine run replaces the imports when V1 lands.
+
 **What it cannot prove:** image or video quality, prompt adherence, real provider latency, real limits or error text. Those stay with recorded contract fixtures ([§4](#4-contract-tests-per-adapter)) and the owner's pre-release live checks.
 
 **Kept out of release paths:** demo uses in-process adapters, so it needs **no base-URL override**; the `KINE_TEST_MODE` override of §7 stays test-build only and is not compiled into a release build. The `demo` ids are registered only when `app.mode` is `demo`; a live-mode registry contains none.
