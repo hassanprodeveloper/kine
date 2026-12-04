@@ -1,7 +1,7 @@
-# DOC-SYNC V15
+# DOC-SYNC V14
 
-- Decision-log rows still named by task id in `docs/spec/README.md` were renumbered in row order: `DL-V14-T16` → `DL-114`, `DL-V4-T09` → `DL-115`, `DL-V15-T09` → `DL-116`.
-- Every reference in `docs/`, `packages/` and `apps/` (spec files, cards, OPEN, verification notes, code comments) now uses the new id.
+- `docs/spec/README.md` has no decision-log row named `DL-<TaskID>`. The last row is DL-116, and all rows are numeric. Nothing was renumbered.
+- A grep of `docs/`, `packages/` and `apps/` for `DL-V<n>` finds no live references. The only hits are quotes of old ids in the earlier V15 report, which this file replaces.
 - `A-<TaskID>-<n>` assumption ids unchanged.
-- Left on purpose: `DL-V3-T10` example in `CONVENTIONS.md:11` and this report's quotes of old ids.
+- Files changed: this report only.
 - Open owner questions: none.
