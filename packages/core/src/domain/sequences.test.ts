@@ -1,4 +1,4 @@
-// DL-106 / DL-V5-T09: sequence membership helpers. Pure SQL over an in-memory project.db.
+// DL-106 / DL-121: sequence membership helpers. Pure SQL over an in-memory project.db.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

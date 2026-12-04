@@ -481,7 +481,7 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 - Title entity and title hold data source (Q-V12-4, DL-118): the one timeline has no title entity, so the minimum title hold has no source until one exists.
 - Reading rates beyond `en` (Q-V12-5, DL-118): `packages/core/src/lint/data/reading.json` holds `en` only; other languages are data additions.
 - Timeline on probed take durations (Q-V12-4, DL-118): `readTimeline` uses planned durations; probed take durations need an owner decision.
-- Treatment input to `director.review` (Q-V12-2, DL-118): the step reads no treatment until V5 lands; V5 adds it.
+- Treatment input to `director.review` (Q-V12-2, DL-118): done in V5 (DL-121); the step reads the treatment summary.
 - Persisting dismissed review items (Q-V12-6, DL-118): `director.review` keeps no table, so dismissed fixes return on the next run.
 - Sound plan at sequence level (Q-V12-1, DL-118): the plan is per scene; it moves up once `sequence` exists.
 - Packing at split time (Q-V8-1, DL-119): `scene.pack` merges take-less shots after the split; packing while `scene.splitShots` writes the shots would avoid the merge step and needs an owner decision.
@@ -593,3 +593,5 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 - H2 once look sheets are attached to shot requests (Q-V10-5, DL-120): the ownership hypothesis is not measurable until Generate sends character refs.
 - Further eval settings (Q-V10-7, DL-120): `carryContinuity`, `PACK_MAX_CUTS` and the contact sheet as review input are later settings of the harness.
 - V1 demo-engine run of the harness (Q-V10-4, DL-120): `ci` mode runs without the demo engine; running it against the demo engine waits for V1.
+- Example input UI for the differ (Q-V5-8, DL-121): `treatment.differ` accepts an `example` treatment but no screen sends one; the Treatment dialog calls it with `{}` (compares against other films only).
+- Sequence reorder as a whole (Q-V5-3, DL-121): sequences move only by `sequence.moveScene` per scene, split and merge; there is no command that moves a whole sequence.

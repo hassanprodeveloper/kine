@@ -38,3 +38,9 @@
 
 - Renumbered decision-log row `DL-V5-T09` to `DL-121` (next free after DL-120) in `docs/spec/README.md`; every reference in docs/, packages/ and apps/ replaced (earlier notes above keep the old id as history).
 - Left: `A-<TaskID>-<n>` ids; `DL-V3-T10` (no row in the log). No open owner questions.
+
+# DOC-SYNC (slice V5)
+
+- `DL-121` (renamed from `DL-V5-T09` in earlier passes) is already the sequential number; no `DL-V5-*` id is left outside history. `A-V5-T01-1`, `A-V5-T07-1/2`, `A-V5-T13-1`, `A-V5-T14-1` keep their `A-<TaskID>-<n>` ids (conventions: never renumbered). Comment in `sequences.test.ts` updated to `DL-121`.
+- Spec 02/03/04/08/13 V5 symbols (`implicit_sequence`, `recomputeSequenceStatus`, `renumberSequences`, `TreatmentSchema`, `storyLint`, `differ`, `hookWithinSec`, `structureOptions`, `treatmentSummary`, `lastReview`) grepped in the code; all exist, no edit needed.
+- PLAN Open items: treatment input to `director.review` marked done; two V5 entries added (differ example input UI, whole-sequence reorder). `FW/tasks/V1.md` backfill list gained the V5 demo outputs. No open owner questions.

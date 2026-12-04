@@ -87,7 +87,7 @@ Single-lane run order: V0 → V2 → V3 → V13 → V6 → V7 → V4 → V9 → 
 | [V2](tasks/V2.md) | Operations contract, stage ledger, reopen | 11 | written |
 | [V3](tasks/V3.md) | Preferences, video type and style lock | 9 | rows; cards cut before the slice runs |
 | [V4](tasks/V4.md) | Asset design cards, variants, prompt edits, draft-first | 8 | rows |
-| [V5](tasks/V5.md) | Story structure (sequences, idea → script) | 8 | rows |
+| [V5](tasks/V5.md) | Story structure (sequences, idea → script) | 8 | built (DL-121); docs synced |
 | [V6](tasks/V6.md) | Scene bible and director plan | 8 | rows |
 | [V7](tasks/V7.md) | Segment spec, formatter, prompt lint | 10 | rows |
 | [V8](tasks/V8.md) | Packing and continuity state | 7 | rows |
