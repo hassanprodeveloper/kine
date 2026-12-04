@@ -92,6 +92,8 @@ export const SceneWritePlanPayloadSchema = z.strictObject({ sceneId: UlidSchema 
 export const SceneWritePlanResultSchema = z.strictObject({ sceneId: UlidSchema, plan: ScenePlanSchema });
 
 /** V9-T06: one fix round per scene. `expectedQuote` is the quote the user confirmed. */
+export const ScenePackPayloadSchema = z.strictObject({ sceneId: UlidSchema, groups: z.array(z.array(UlidSchema).min(1)) });
+export const ScenePackResultSchema = z.strictObject({ shotIds: z.array(UlidSchema), removedShotIds: z.array(UlidSchema) });
 export const SceneRunFixRoundPayloadSchema = z.strictObject({ sceneId: UlidSchema, takeIds: z.array(UlidSchema), expectedQuote: QuoteSchema });
 export const SceneRunFixRoundResultSchema = z.strictObject({ roundId: z.string(), newTakeIds: z.array(UlidSchema) });
 export const SceneRecheckFixRoundPayloadSchema = z.strictObject({ sceneId: UlidSchema, roundId: z.string() });
@@ -115,6 +117,7 @@ declare module "./map" {
     "scene.setPlan": { payload: z.input<typeof SceneSetPlanPayloadSchema>; result: z.output<typeof SceneSetPlanResultSchema> };
     "scene.writePlan": { payload: z.input<typeof SceneWritePlanPayloadSchema>; result: z.output<typeof SceneWritePlanResultSchema> };
     "scene.confirmPlan": { payload: z.input<typeof SceneConfirmPlanPayloadSchema>; result: z.output<typeof SceneConfirmPlanResultSchema> };
+    "scene.pack": { payload: z.input<typeof ScenePackPayloadSchema>; result: z.output<typeof ScenePackResultSchema> };
     "scene.runFixRound": { payload: z.input<typeof SceneRunFixRoundPayloadSchema>; result: z.output<typeof SceneRunFixRoundResultSchema> };
     "scene.recheckFixRound": { payload: z.input<typeof SceneRecheckFixRoundPayloadSchema>; result: z.output<typeof SceneRecheckFixRoundResultSchema> };
     "scene.reopenPlan": { payload: z.input<typeof SceneReopenPlanPayloadSchema>; result: z.output<typeof SceneReopenPlanResultSchema> };
@@ -138,6 +141,7 @@ defineCommandSchemas({
   "scene.setPlan": { payload: SceneSetPlanPayloadSchema, result: SceneSetPlanResultSchema },
   "scene.writePlan": { payload: SceneWritePlanPayloadSchema, result: SceneWritePlanResultSchema },
   "scene.confirmPlan": { payload: SceneConfirmPlanPayloadSchema, result: SceneConfirmPlanResultSchema },
+  "scene.pack": { payload: ScenePackPayloadSchema, result: ScenePackResultSchema },
   "scene.runFixRound": { payload: SceneRunFixRoundPayloadSchema, result: SceneRunFixRoundResultSchema },
   "scene.recheckFixRound": { payload: SceneRecheckFixRoundPayloadSchema, result: SceneRecheckFixRoundResultSchema },
   "scene.reopenPlan": { payload: SceneReopenPlanPayloadSchema, result: SceneReopenPlanResultSchema },
