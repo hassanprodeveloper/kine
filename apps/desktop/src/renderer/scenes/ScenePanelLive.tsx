@@ -17,6 +17,7 @@ import { ReopenSceneDialog } from './design/ReopenSceneDialog';
 import { StageStrip, useProjectStages } from './StageStrip';
 import { SpendLine, useSceneSpend } from './SpendLine';
 import { FixRoundSection } from './FixRound';
+import { PackSection } from './PackPreview';
 import { blockedReason, planBlockReason, useProjectNext, useShotsQuoteLabel } from './blocked';
 import { BibleTab } from './BibleTab';
 import { PlanTab } from './PlanTab';
@@ -351,6 +352,7 @@ export function ScenePanelBody({ detail, projectId, onBibleChanged }: { detail: 
             <StageStrip stages={stages} />
             <SpendLine spend={spend} />
             <FixRoundSection sceneId={detail.id} />
+            <PackSection sceneId={detail.id} />
           </>
         }
         // A refusal is not shown here: the button is enabled only after approval, and no source draws an error line (Unspecified).
