@@ -20,6 +20,7 @@ import { FixRoundSection } from './FixRound';
 import { blockedReason, planBlockReason, useProjectNext, useShotsQuoteLabel } from './blocked';
 import { BibleTab } from './BibleTab';
 import { PlanTab } from './PlanTab';
+import { SoundTab } from './SoundTab';
 import { ScenePanel, type ScenePanelTab, type SceneAsset, type SceneEditExchange, type SceneTextRun } from './design/ScenePanel';
 
 /** Where a scene's skill selections live (11 §5, Q21): target = the scene id, step `scene.splitShots` or `scene.edit`. */
@@ -365,6 +366,8 @@ export function ScenePanelBody({ detail, projectId, onBibleChanged }: { detail: 
               <BibleTab sceneId={detail.id} projectId={projectId} bible={detail.bible ?? null} characters={detail.characters.map((c) => ({ subjectId: c.subjectId, name: c.name }))} onChanged={onBibleChanged ?? (() => undefined)} />
             ) : tab === 'Plan' ? (
               <PlanTab sceneId={detail.id} projectId={projectId} plan={detail.plan ?? null} planStage={detail.planStage ?? null} hasBible={(detail.bible ?? null) !== null} onChanged={onBibleChanged ?? (() => undefined)} />
+            ) : tab === 'Sound' ? (
+              <SoundTab sceneId={detail.id} projectId={projectId} soundPlan={detail.soundPlan ?? null} onChanged={onBibleChanged ?? (() => undefined)} />
             ) : (
               <></>
             ),

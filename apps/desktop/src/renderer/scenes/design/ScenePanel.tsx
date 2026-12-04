@@ -76,8 +76,8 @@ export interface ScenePanelProps {
   tabs?: { active: ScenePanelTab; onChange(tab: ScenePanelTab): void; body: ReactNode };
 }
 
-export type ScenePanelTab = 'Scene' | 'Bible' | 'Plan';
-export const SCENE_PANEL_TABS: readonly ScenePanelTab[] = ['Scene', 'Bible', 'Plan'];
+export type ScenePanelTab = 'Scene' | 'Bible' | 'Plan' | 'Sound';
+export const SCENE_PANEL_TABS: readonly ScenePanelTab[] = ['Scene', 'Bible', 'Plan', 'Sound'];
 
 function AssetRow({ asset }: { asset: SceneAsset }) {
   return (
