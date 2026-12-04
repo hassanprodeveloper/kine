@@ -392,6 +392,18 @@ describe('card.generate formatted prompt (V7-T12, SG-08)', () => {
     expect(text).toContain('A fox runs');
   });
 
+  it('a split-written shot that references a character sends the ownership sentence (V17-T09)', async () => {
+    const r = await boot();
+    const { cardId, shotId } = r.seed();
+    r.open.tx((tx) => {
+      tx.sqlite.prepare("INSERT INTO subject (id,kind,name,slug,node_id) VALUES ('ana','character','Ana','ana','n1')").run();
+      const spec = { subjectAction: 'Ana runs', durationSec: 5, references: [{ role: 'character', subjectId: 'ana', lookId: null, assetId: 'asset-ana', purpose: null }] };
+      tx.sqlite.prepare('UPDATE shot SET prompt_override = NULL, spec_json = ? WHERE id = ?').run(JSON.stringify(spec), shotId);
+    });
+    await r.ok('card.generate', { cardId });
+    expect(sent(r)).toMatch(/The person in .+ is Ana\./);
+  });
+
   it('sends the formatter text with timed blocks when the override is cleared', async () => {
     const r = await boot();
     const { cardId, shotId } = r.seed();

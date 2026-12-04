@@ -92,6 +92,12 @@ export function shotFormatContext(sqlite: SqliteDb, shotId: string, manifest: Pi
 
   const subjects = sqlite.prepare('SELECT id, name, kind FROM subject WHERE deleted_at IS NULL').all() as { id: string; name: string; kind: string }[];
   const { refs } = shotRequestRefs(sqlite, shotId, manifest);
+  // V17-T09: the spec's character/prop/location references that carry an asset reach the formatter, so ownership sentences appear.
+  for (const r of spec.references) {
+    if ((r.role === 'character' || r.role === 'prop' || r.role === 'location') && r.assetId !== null) {
+      refs.push({ role: r.role, subjectId: r.subjectId, name: null, ref: { kind: 'image', assetId: r.assetId } });
+    }
+  }
 
   const carry = (settings as { carryContinuity?: unknown } | null)?.carryContinuity !== false;
   const prevEnd = carry ? previousEndState(sqlite, shotId) : null;

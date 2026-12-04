@@ -92,6 +92,20 @@ describe('shotFormatContext', () => {
     db.prepare('UPDATE project SET preferences_json = ?').run(JSON.stringify({ fields: { language: { value: 'Spanish', source: 'user' } }, custom: [], profileOverrides: {} }));
     expect(shotFormatContext(db as never, 'a', seedance)?.ctx.dialogueLanguage).toBe('Spanish');
   });
+  it('maps spec character/prop/location references that carry an asset into refs; others are skipped (V17-T09)', () => {
+    const refs = [
+      { role: 'character', subjectId: 'ana', lookId: null, assetId: 'x1', purpose: null },
+      { role: 'location', subjectId: null, lookId: null, assetId: 'x2', purpose: null },
+      { role: 'character', subjectId: 'ben', lookId: null, assetId: null, purpose: null },
+      { role: 'style', subjectId: null, lookId: null, assetId: 'x3', purpose: null },
+    ];
+    db.prepare('UPDATE shot SET spec_json = ? WHERE id = ?').run(JSON.stringify({ subjectAction: 'Ana walks.', references: refs }), 'a');
+    const built = shotFormatContext(db as never, 'a', seedance)!;
+    expect(built.ctx.refs).toEqual([
+      { role: 'character', subjectId: 'ana', name: null, ref: { kind: 'image', assetId: 'x1' } },
+      { role: 'location', subjectId: null, name: null, ref: { kind: 'image', assetId: 'x2' } },
+    ]);
+  });
   it('a scene style override replaces the project style text', () => {
     db.prepare('UPDATE project SET style_json = ?').run(JSON.stringify({ lens: '35mm' }));
     db.prepare("UPDATE scene SET style_override_json = ? WHERE id = 's'").run(JSON.stringify({ lens: '85mm' }));
