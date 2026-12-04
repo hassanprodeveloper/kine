@@ -4,7 +4,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { ulid } from 'ulid';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Treatment } from '@kine/schema';
+import { GUIDE_HEADINGS, type Treatment } from '@kine/schema';
 import { STAGE_ORDER } from '../queries/projectStages';
 import { lastFrameRelPath } from '../media/last-frame';
 import { walkedQueries, walkedTypes } from './manifest';
@@ -404,6 +404,99 @@ describe('walkthrough (DM-11)', () => {
     rig.script({ kind: 'ok', output: { lesson: 'Describe fixed objects as static.' } });
     const remembered = await rig.ok<{ lessonId: string }>('issue.remember', { issueId: reported.issueId });
     expect(rows('SELECT id FROM lesson WHERE id = ?', remembered.lessonId)).toHaveLength(1);
+  });
+
+  it('edits: canvas, film, style, lesson, sound plan, script and scene commands that run no LLM step change their rows', async () => {
+    const one = <T = Record<string, unknown>>(sql: string, ...a: unknown[]) => rows<T>(sql, ...a)[0]!;
+    const proj = () => one<{ brief_json: string | null; style_json: string | null; style_policy_json: string | null; video_type: string; settings_json: string }>('SELECT brief_json, style_json, style_policy_json, video_type, settings_json FROM project');
+    // idea.skip: the script node exists and its id is returned
+    const skipped = await rig.ok<{ scriptNodeId: string }>('idea.skip', {});
+    expect(rows('SELECT id FROM node WHERE id = ?', skipped.scriptNodeId)).toHaveLength(1);
+
+    // canvas: node.update, node.place and canvas.arrange move root nodes
+    const nodes = rows<{ id: string }>("SELECT id FROM node WHERE canvas = 'root' ORDER BY created_at, id");
+    const nodeId = nodes[0]!.id;
+    await rig.ok('node.update', { id: nodeId, x: 321, y: 123 });
+    expect(rows('SELECT x, y FROM node WHERE id = ?', nodeId)).toEqual([{ x: 321, y: 123 }]);
+    const placed = await rig.ok<{ id: string; x: number; y: number }>('node.place', { id: nodeId, x: 400, y: 300, nodes: [{ id: nodeId, w: 100, h: 80 }] });
+    expect(rows('SELECT x, y FROM node WHERE id = ?', nodeId)).toEqual([{ x: placed.x, y: placed.y }]);
+    const arranged = await rig.ok<{ moved: number }>('canvas.arrange', { nodes: nodes.map((n) => ({ id: n.id, w: 200, h: 100 })), edges: [] });
+    expect(arranged.moved).toBeGreaterThanOrEqual(0);
+
+    // film brief and guide
+    const brief = { type: 'drama', style: 'noir', aspectRatio: '16:9', tone: ['calm'], length: 'short' };
+    await rig.ok('film.updateBrief', { brief, applyStyle: true });
+    expect(JSON.parse(proj().brief_json!)).toMatchObject({ type: 'drama', style: 'noir' });
+    const guide = GUIDE_HEADINGS.map((h) => `## ${h}\n\nShort.`).join('\n\n');
+    const saved = await rig.ok<{ rev: number }>('film.updateGuide', { markdown: guide });
+    expect(saved.rev).toBeGreaterThan(0);
+
+    // style
+    const block = { lens: '50mm', lighting: 'Soft', palette: 'Warm', filmLook: 'Clean', freeText: 'Walk look' };
+    await rig.ok('style.update', { style: block });
+    expect(JSON.parse(proj().style_json!)).toMatchObject({ lens: '50mm' });
+    expect(await rig.ok('style.setPolicy', { inVideoPrompts: false })).toMatchObject({ stylePolicy: { inVideoPrompts: false } });
+    expect(JSON.parse(proj().style_policy_json!)).toMatchObject({ inVideoPrompts: false });
+    const loose = await rig.ok<{ id: string }>('scene.create', { slugline: 'INT. SHED - DAY', summary: 'Style override.' });
+    await rig.ok('scene.styleOverride', { sceneId: loose.id, style: { lens: '85mm' } });
+    expect(rows<{ s: string }>('SELECT style_override_json AS s FROM scene WHERE id = ?', loose.id)[0]!.s).toContain('85mm');
+
+    // video type (a different type; the stage invalidation count is returned)
+    const typed = await rig.ok<{ invalidatedCount: number }>('project.setVideoType', { videoType: 'short_video' });
+    expect(typed.invalidatedCount).toBeGreaterThanOrEqual(0);
+    expect(proj().video_type).toBe('short_video');
+
+    // lessons: the one issue.remember proposed
+    const lessonId = one<{ id: string }>('SELECT id FROM lesson').id;
+    await rig.ok('lesson.update', { lessonId, text: 'Describe fixed objects as static, always.' });
+    expect(rows('SELECT text FROM lesson WHERE id = ?', lessonId)).toEqual([{ text: 'Describe fixed objects as static, always.' }]);
+    await rig.ok('lesson.approve', { lessonId });
+    expect(rows('SELECT status FROM lesson WHERE id = ?', lessonId)).toEqual([{ status: 'approved' }]);
+    await rig.ok('lesson.setEnabled', { lessonId, enabled: false });
+    expect(rows('SELECT status FROM lesson WHERE id = ?', lessonId)).toEqual([{ status: 'retired' }]);
+    await rig.ok('lesson.setEnabled', { lessonId, enabled: true });
+    expect(rows('SELECT status FROM lesson WHERE id = ?', lessonId)).toEqual([{ status: 'approved' }]);
+    await rig.ok('lesson.setUseAppLessons', { enabled: true });
+    expect(JSON.parse(proj().settings_json)).toMatchObject({ lessons: { useAppLessons: true } });
+
+    // sound plan by hand on a scene that has shots
+    const plan = { ambience: 'Wind', foley: [], music: { state: 'hold', note: '' }, isTurn: false, silences: [], transitions: [], entries: [] };
+    await rig.ok('scene.setSoundPlan', { sceneId: sceneIds[0], plan });
+    expect(JSON.parse(rows<{ j: string }>('SELECT sound_json AS j FROM scene WHERE id = ?', sceneIds[0])[0]!.j).ambience).toBe('Wind');
+
+    // script: duplicate the approved version, then edit the copy
+    const approved = one<{ id: string }>('SELECT id FROM script_version WHERE approved_at IS NOT NULL').id;
+    const copy = await rig.ok<{ versionId: string }>('script.duplicate', { versionId: approved });
+    expect(rows('SELECT id FROM script_version WHERE id = ?', copy.versionId)).toHaveLength(1);
+    const edit = await rig.ok<{ versionId: string }>('script.edit', { text: SCRIPT + '\nEXT. HILL - DAY\n\nThe end.\n' });
+    expect(rows('SELECT source FROM script_version WHERE id = ?', edit.versionId)).toEqual([{ source: 'edited' }]);
+
+    // scene: undo a Claude edit, then approve and reopen a throwaway scene
+    rig.script({ kind: 'ok', output: { reply: 'Shortened it.', summary: 'Changed.' } });
+    const done = await rig.ok<{ editId: string }>('scene.editWithClaude', { sceneId: loose.id, request: 'Change the summary.' });
+    await rig.ok('scene.undoEdit', { sceneId: loose.id, editId: done.editId });
+    expect(rows('SELECT summary AS s FROM scene WHERE id = ?', loose.id)).toEqual([{ s: 'Style override.' }]);
+    await rig.ok('scene.approve', { sceneId: loose.id });
+    const reopened = await rig.ok<{ id: string }>('scene.reopen', { sceneId: loose.id, reason: 'walk' });
+    expect(reopened.id).toBe(loose.id);
+    expect(rows('SELECT approved_at AS a FROM scene WHERE id = ?', loose.id)).toEqual([{ a: null }]);
+
+    // studio.favorite on a take
+    const takeId = one<{ id: string }>('SELECT id FROM take ORDER BY number LIMIT 1').id;
+    await rig.ok('studio.favorite', { takeId, favorite: true });
+    expect(rows('SELECT favorite AS f FROM take WHERE id = ?', takeId)).toEqual([{ f: 1 }]);
+  });
+
+  it('shots: one model for a scene, a keyframe card, and a scene resume', async () => {
+    const shotIds = rows<{ id: string }>('SELECT id FROM shot WHERE scene_id = ? ORDER BY order_key', sceneIds[0]).map((r) => r.id);
+    const set = await rig.ok<{ shotIds: string[] }>('shot.updateMany', { sceneId: sceneIds[0], modelId: 'seedance-2.0' });
+    expect(set.shotIds).toEqual(shotIds);
+    expect(rows('SELECT DISTINCT model_id AS m FROM shot WHERE scene_id = ?', sceneIds[0])).toEqual([{ m: 'seedance-2.0' }]);
+    const key = await rig.ok<{ cardId: string; created: boolean }>('card.createKeyframe', { shotId: shotIds[0], which: 'start' });
+    expect(key.created).toBe(true);
+    expect(rows('SELECT kind FROM card WHERE id = ?', key.cardId)).toEqual([{ kind: 'keyframe_start' }]);
+    // Nothing is waiting for a provider, so nothing is resumed.
+    expect(await rig.ok('scene.resume', { sceneId: sceneIds[0] })).toEqual({ resumed: 0 });
   });
 
   it('exports: clip and timeline exports are queued, one is cancelled, a failed one is re-delivered (no ffmpeg runs)', async () => {

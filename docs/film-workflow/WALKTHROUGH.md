@@ -186,6 +186,34 @@ Commands:
 - `take.analyzeIssue`
 - `issue.remember`
 
+## edits
+
+Commands:
+
+- `idea.skip`
+- `node.update`
+- `node.place`
+- `canvas.arrange`
+- `film.updateBrief`
+- `film.updateGuide`
+- `style.update`
+- `style.setPolicy`
+- `scene.styleOverride`
+- `project.setVideoType`
+- `lesson.update`
+- `lesson.approve`
+- `lesson.setEnabled`
+- `lesson.setUseAppLessons`
+- `scene.setSoundPlan`
+- `script.duplicate`
+- `script.edit`
+- `scene.undoEdit`
+- `scene.reopen`
+- `studio.favorite`
+- `shot.updateMany`
+- `card.createKeyframe`
+- `scene.resume`
+
 ## exports
 
 Commands:
@@ -243,39 +271,16 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `studio.generate` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `take.revise` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `take.contentRewrite` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `card.createKeyframe` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `attempt.retry` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `take.finalize` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `shots.finalizeApproved` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `scene.undoEdit` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `canvas.arrange` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `film.updateBrief` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `film.updateGuide` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `idea.skip` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `lesson.approve` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `lesson.dismiss` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `lesson.promoteToApp` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `lesson.setEnabled` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `lesson.setUseAppLessons` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `lesson.update` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `look.lock` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `look.registerIdentity` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `look.setCrops` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `look.setVoiceRef` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `node.place` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `node.retry` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `node.update` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `project.setVideoType` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `scene.reopen` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `scene.resume` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `scene.setSoundPlan` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `scene.styleOverride` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `script.duplicate` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `script.edit` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `sheet.revise` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `shot.updateMany` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `studio.attach` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `studio.favorite` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `style.lock` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `style.setPolicy` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `style.update` | not part of the script-to-shots pipeline; covered by its own unit test |

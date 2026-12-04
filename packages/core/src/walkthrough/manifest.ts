@@ -48,6 +48,7 @@ export const WALKTHROUGH: { stage: string; operations: string[]; queries: string
     operations: ['style.derive', 'shot.check', 'scene.editWithClaude', 'sheet.writePrompt', 'sheet.inspect', 'take.reportIssue', 'take.analyzeIssue', 'issue.remember'],
     queries: [],
   },
+  { stage: 'edits', operations: ['idea.skip', 'node.update', 'node.place', 'canvas.arrange', 'film.updateBrief', 'film.updateGuide', 'style.update', 'style.setPolicy', 'scene.styleOverride', 'project.setVideoType', 'lesson.update', 'lesson.approve', 'lesson.setEnabled', 'lesson.setUseAppLessons', 'scene.setSoundPlan', 'script.duplicate', 'script.edit', 'scene.undoEdit', 'scene.reopen', 'studio.favorite', 'shot.updateMany', 'card.createKeyframe', 'scene.resume'], queries: [] },
   {
     stage: 'exports',
     operations: ['export.takes', 'export.timeline', 'export.cancel', 'export.retryDelivery'],
@@ -73,15 +74,9 @@ export const EXCLUDED: { type: string; reason: string }[] = [
   ...ex(DESTROY, 'project.trash', 'skill.delete'),
   ...ex(
     OFF,
-    'scene.recheckFixRound', 'studio.generate', 'take.revise', 'take.contentRewrite', 'card.createKeyframe', 'attempt.retry', 'take.finalize', 'shots.finalizeApproved', 'scene.undoEdit',
-    'canvas.arrange', 'film.updateBrief', 'film.updateGuide', 'idea.skip',
-    'lesson.approve', 'lesson.dismiss', 'lesson.promoteToApp', 'lesson.setEnabled', 'lesson.setUseAppLessons', 'lesson.update',
+    'scene.recheckFixRound', 'studio.generate', 'take.revise', 'take.contentRewrite', 'attempt.retry', 'take.finalize', 'shots.finalizeApproved',
+    'lesson.dismiss', 'lesson.promoteToApp',
     'look.lock', 'look.registerIdentity', 'look.setCrops', 'look.setVoiceRef',
-    'node.place', 'node.retry', 'node.update',
-    'project.setVideoType',
-    'scene.reopen', 'scene.resume', 'scene.setSoundPlan', 'scene.styleOverride',
-    'script.duplicate', 'script.edit', 'sheet.revise',
-    'shot.updateMany',
-    'studio.attach', 'studio.favorite', 'style.lock', 'style.setPolicy', 'style.update',
+    'node.retry', 'sheet.revise', 'studio.attach', 'style.lock',
   ),
 ];
