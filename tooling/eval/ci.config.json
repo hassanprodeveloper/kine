@@ -1,0 +1,12 @@
+{
+  "mode": "ci",
+  "outDir": "out/eval-ci",
+  "videoModelId": "seedance-2.0",
+  "imageModelId": "seedream-5.0-lite",
+  "takesPerCell": 2,
+  "cap": { "amount": 1000, "unit": "test" },
+  "prices": {
+    "seedance-2.0": { "amount": 1, "unit": "test", "source": "https://example.invalid/test-fixture" },
+    "seedream-5.0-lite": { "amount": 1, "unit": "test", "source": "https://example.invalid/test-fixture" }
+  }
+}
