@@ -1,0 +1,18 @@
+{
+  "recordedAt": null,
+  "synthetic": true,
+  "model": "gpt-image-2.5-flare",
+  "scenario": "org-not-verified",
+  "response": {
+    "status": 403,
+    "headers": {},
+    "body": {
+      "error": {
+        "message": "Your organization must be verified. API Organization Verification is needed before using GPT Image models",
+        "type": "invalid_request_error",
+        "code": null
+      }
+    }
+  },
+  "expectCode": "permission_denied"
+}
