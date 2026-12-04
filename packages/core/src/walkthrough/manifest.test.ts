@@ -1,12 +1,16 @@
 // V11-T02 (DM-12): the walkthrough list is complete. Every stage and every discovered command is walked or excluded with a reason.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { OperationMetaSchema } from '@kine/schema';
 import { describe, expect, it } from 'vitest';
 import { discoverCommands } from '../commands/registry';
 import { STAGE_ORDER } from '../queries/projectStages';
-import { EXCLUDED, WALKTHROUGH, walkedQueries, walkedTypes } from './manifest';
+import { EXCLUDED, SPEND, WALKTHROUGH, walkedQueries, walkedTypes } from './manifest';
 
 const commands = [...discoverCommands().keys()];
+type CommandFile = { command?: { type: string }; meta?: unknown };
+const files = import.meta.glob<CommandFile>(['../commands/*/*.ts', '!../commands/*/*.test.ts'], { eager: true });
+const spendOf = new Map(Object.values(files).filter((m) => m.command !== undefined).map((m) => [m.command!.type, OperationMetaSchema.parse(m.meta).spend]));
 const doc = readFileSync(resolve(__dirname, '../../../../docs/film-workflow/WALKTHROUGH.md'), 'utf8');
 
 describe('walkthrough manifest (DM-12)', () => {
@@ -29,6 +33,12 @@ describe('walkthrough manifest (DM-12)', () => {
       seen.add(e.type);
     }
     for (const t of walkedTypes()) expect(commands, `walked ${t} is no command`).toContain(t);
+  });
+  it('excludes with SPEND exactly the commands whose meta.spend is not none (V11-T07)', () => {
+    for (const e of EXCLUDED.filter((x) => x.reason === SPEND)) expect(spendOf.get(e.type), `${e.type} is excluded as SPEND but its meta.spend is 'none'`).not.toBe('none');
+    const walked = new Set(walkedTypes());
+    const spendExcluded = new Set(EXCLUDED.filter((x) => x.reason === SPEND).map((x) => x.type));
+    for (const [type, spend] of spendOf) if (spend !== 'none' && !walked.has(type)) expect(spendExcluded.has(type), `${type} has spend ${spend}, is not walked and is not excluded as SPEND`).toBe(true);
   });
   it('walks the story and prompt queries', () => {
     for (const q of ['shot.promptPreview', 'director.story', 'treatment.differ']) expect(walkedQueries()).toContain(q);

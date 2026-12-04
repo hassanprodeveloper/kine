@@ -22,34 +22,45 @@ export const WALKTHROUGH: { stage: string; operations: string[]; queries: string
   { stage: 'sound plan', operations: ['scene.writeSoundPlan'], queries: ['project.next'] },
   { stage: 'director review', operations: ['director.review'], queries: ['project.next'] },
   { stage: 'credits', operations: ['credits.writeManifest'], queries: ['project.next'] },
+  {
+    stage: 'workspace',
+    operations: ['project.setBenchmark', 'project.setDraftDefault', 'project.setPromptSwitches', 'project.setCarryContinuity', 'project.setPreferences', 'project.rename'],
+    queries: [],
+  },
+  {
+    stage: 'app level',
+    operations: ['settings.update', 'onboarding.complete', 'project.resume', 'skill.save', 'skill.duplicate', 'skill.setEnabled', 'skill.select'],
+    queries: ['skill.list'],
+  },
   { stage: 'close', operations: ['project.close'], queries: ['project.stages'] },
 ];
 
 export const walkedTypes = (): string[] => WALKTHROUGH.flatMap((w) => w.operations);
 export const walkedQueries = (): string[] => [...new Set(WALKTHROUGH.flatMap((w) => w.queries))];
 
-const SPEND = 'would spend on a provider; the walkthrough never calls one (a take is imported instead)';
+export const SPEND = 'would spend on a provider; the walkthrough never calls one (a take is imported instead)';
 const OS = 'opens an OS dialog, the shell or the file manager; headless has none';
 const PROVIDER = 'needs a provider key or the real Claude CLI';
-const DESTROY = 'destroys or moves data outside the run';
+const DESTROY = 'destroys or moves data outside the run (OS trash, a user-chosen folder)';
 const OFF = 'not part of the script-to-shots pipeline; covered by its own unit test';
 const ex = (reason: string, ...types: string[]): { type: string; reason: string }[] => types.map((type) => ({ type, reason }));
 
 export const EXCLUDED: { type: string; reason: string }[] = [
-  ...ex(SPEND, 'card.generate', 'sheet.generate', 'shots.generateDrafts', 'scene.runFixRound', 'scene.recheckFixRound', 'studio.generate', 'take.revise', 'take.contentRewrite', 'card.createKeyframe', 'attempt.retry', 'attempt.confirmUnknown', 'export.takes', 'export.timeline', 'export.retryDelivery', 'take.finalize', 'shots.finalizeApproved'),
+  ...ex(SPEND, 'card.generate', 'sheet.generate', 'shots.generateDrafts', 'scene.runFixRound'),
   ...ex(OS, 'app.pickDirectory', 'app.revealDataFolder', 'media.reveal', 'export.reveal', 'export.chooseDestination', 'shell.openUrl', 'llm.openLogin', 'llm.detect', 'llm.setPath', 'project.locate', 'project.import', 'project.exportFolder', 'sheet.upload', 'skill.import'),
-  ...ex(PROVIDER, 'provider.saveKey', 'provider.testAndSave', 'provider.testKey', 'llm.test', 'sheet.inspect', 'provider.removeKey', 'provider.resume', 'provider.updateSettings', 'script.generate', 'idea.expand', 'style.derive', 'sheet.writePrompt', 'scene.editWithClaude', 'take.analyzeIssue', 'take.reportIssue'),
-  ...ex(DESTROY, 'project.trash', 'scene.delete', 'subject.delete', 'look.delete', 'skill.delete', 'credits.delete', 'storage.deleteUnselectedTakes', 'storage.purgeProxies', 'export.cancel', 'scene.undoEdit'),
+  ...ex(PROVIDER, 'provider.saveKey', 'provider.testAndSave', 'provider.testKey', 'llm.test', 'sheet.inspect', 'provider.removeKey', 'provider.resume', 'provider.updateSettings', 'script.generate', 'idea.expand', 'style.derive', 'sheet.writePrompt', 'scene.editWithClaude', 'take.analyzeIssue', 'take.reportIssue', 'attempt.confirmUnknown'),
+  ...ex(DESTROY, 'project.trash'),
   ...ex(
     OFF,
+    'scene.recheckFixRound', 'studio.generate', 'take.revise', 'take.contentRewrite', 'card.createKeyframe', 'attempt.retry', 'export.takes', 'export.timeline', 'export.retryDelivery', 'take.finalize', 'shots.finalizeApproved', 'scene.delete', 'subject.delete', 'look.delete', 'skill.delete', 'credits.delete', 'storage.deleteUnselectedTakes', 'storage.purgeProxies', 'export.cancel', 'scene.undoEdit',
     'canvas.arrange', 'credits.upsert', 'film.updateBrief', 'film.updateGuide', 'idea.skip', 'idea.update', 'issue.remember',
     'lesson.approve', 'lesson.dismiss', 'lesson.promoteToApp', 'lesson.setEnabled', 'lesson.setUseAppLessons', 'lesson.update',
     'look.create', 'look.lock', 'look.registerIdentity', 'look.setCrops', 'look.setVoiceRef', 'look.update',
-    'node.place', 'node.retry', 'node.update', 'onboarding.complete', 'project.rename', 'project.resume', 'project.setBenchmark', 'project.setCarryContinuity',
-    'project.setDraftDefault', 'project.setPreferences', 'project.setPromptSwitches', 'project.setVideoType',
+    'node.place', 'node.retry', 'node.update', 
+    'project.setVideoType',
     'scene.create', 'scene.reopen', 'scene.reorder', 'scene.resume', 'scene.setSoundPlan', 'scene.styleOverride', 'scene.update',
-    'script.duplicate', 'script.edit', 'sequence.merge', 'sequence.moveScene', 'sequence.split', 'sequence.update', 'settings.update', 'sheet.revise',
-    'shot.check', 'shot.create', 'shot.dismissStaleChain', 'shot.update', 'shot.updateMany', 'skill.duplicate', 'skill.save', 'skill.select', 'skill.setEnabled',
+    'script.duplicate', 'script.edit', 'sequence.merge', 'sequence.moveScene', 'sequence.split', 'sequence.update', 'sheet.revise',
+    'shot.check', 'shot.create', 'shot.dismissStaleChain', 'shot.update', 'shot.updateMany', 
     'studio.attach', 'studio.favorite', 'style.lock', 'style.setPolicy', 'style.update', 'subject.create', 'subject.update', 
   ),
 ];

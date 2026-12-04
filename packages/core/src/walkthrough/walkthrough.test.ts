@@ -259,6 +259,39 @@ describe('walkthrough (DM-11)', () => {
     expect(rig.hostCalls.spawn).toBe(0);
   });
 
+  it('workspace: project settings and the name are changed and read back', async () => {
+    const proj = () => rows<{ name: string; benchmark_json: string | null; settings_json: string; preferences_json: string }>('SELECT name, benchmark_json, settings_json, preferences_json FROM project')[0]!;
+    await rig.ok('project.setBenchmark', { learn: 'Slow pacing', avoid: 'Jump cuts' });
+    expect(proj().benchmark_json).toContain('Slow pacing');
+    await rig.ok('project.setDraftDefault', { draftFirst: false });
+    expect(JSON.parse(proj().settings_json)).toMatchObject({ draftDefault: false });
+    await rig.ok('project.setPromptSwitches', { ownershipSentences: true });
+    expect(proj().settings_json).toContain('ownershipSentences');
+    await rig.ok('project.setCarryContinuity', { on: true });
+    expect(proj().settings_json).toContain('"carryContinuity":true');
+    await rig.ok('project.setPreferences', { custom: [{ key: 'mood', label: 'Mood', value: 'quiet' }] });
+    expect(proj().preferences_json).toContain('quiet');
+    await rig.okApp('project.rename', { id: rig.projectId, name: 'Walkthrough film' });
+    expect(proj().name).toBe('Walkthrough film');
+  });
+
+  it('app level: settings, onboarding, resume and skills are changed and read back', async () => {
+    const settings = await rig.okApp<{ settings: Record<string, unknown> }>('settings.update', { patch: { 'ui.outlineCollapsed': true, 'llm.concurrency': 2 } });
+    expect(settings.settings).toMatchObject({ 'ui.outlineCollapsed': true, 'llm.concurrency': 2 });
+    const done = await rig.okApp<{ completedAt: number }>('onboarding.complete', {});
+    expect(done.completedAt).toBeGreaterThan(0);
+    expect(await rig.okApp('onboarding.complete', {})).toEqual(done);
+    expect(await rig.okApp('project.resume', { projectId: rig.projectId })).toEqual({ resumed: 0 });
+    const names = async () => (await rig.queryApp<{ name: string; enabled?: boolean }[]>('skill.list')).map((k) => k.name);
+    await rig.okApp('skill.save', { name: 'walk-skill', description: 'A walkthrough skill', instructions: 'Keep it short.' });
+    expect(await names()).toContain('walk-skill');
+    await rig.okApp('skill.duplicate', { name: 'walk-skill' });
+    expect((await names()).filter((n) => n.startsWith('walk-skill'))).toHaveLength(2);
+    await rig.okApp('skill.setEnabled', { name: 'walk-skill', enabled: false });
+    expect((await rig.queryApp<{ name: string; enabled: boolean }[]>('skill.list')).find((k) => k.name === 'walk-skill')?.enabled).toBe(false);
+    expect(await rig.okApp('skill.select', { stepId: 'studio.refinePrompt', names: ['walk-skill'] })).toEqual({ names: ['walk-skill'] });
+  });
+
   it('close: the film closes and nothing was sent anywhere', async () => {
     await rig.okApp('project.close', { id: rig.projectId });
     await expect(rig.query('project.stages')).rejects.toThrow();

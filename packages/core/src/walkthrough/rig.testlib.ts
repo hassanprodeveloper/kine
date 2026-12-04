@@ -7,6 +7,7 @@ import { ulid } from 'ulid';
 import { LOCAL_DESKTOP_CLIENT_ID, type Envelope } from '@kine/schema';
 import { fakeCredentials } from '../../test/fake-credentials';
 import appDbModule from '../app/app-db.module';
+import { appStreamModule } from '../app/app-stream.module';
 import catalogModule from '../catalog.module';
 import { createEngine, type Engine } from '../engine';
 import type { HostPorts, Timers, Transport } from '../host/ports';
@@ -40,6 +41,8 @@ export interface WalkRig {
   /** A command on the app stream (project.close and other app-level commands). */
   okApp<T = unknown>(type: string, payload: unknown): Promise<T>;
   query<T = unknown>(type: string, payload?: unknown): Promise<T>;
+  /** A query on the app stream (skill.list and other app-level queries). */
+  queryApp<T = unknown>(type: string, payload?: unknown): Promise<T>;
   stop(): Promise<void>;
 }
 
@@ -89,7 +92,7 @@ export async function createWalkRig(): Promise<WalkRig> {
     paths: { userData: join(dir, 'ud'), projectsRoot: join(dir, 'projects'), resources: dir, temp: dir, migrations },
     host,
     boot: { devFlags: [], testMode: true },
-    modules: [appDbModule, catalogModule, projectModule, downloaderModule, fakes, runnerModule, scriptApprovedModule],
+    modules: [appDbModule, appStreamModule, catalogModule, projectModule, downloaderModule, fakes, runnerModule, scriptApprovedModule],
   });
   const call = async (kind: 'command' | 'query', type: string, payload: unknown, stream: string): Promise<Result> => {
     const id = ulid();
@@ -121,6 +124,7 @@ export async function createWalkRig(): Promise<WalkRig> {
     ok: async <T>(type: string, payload: unknown) => unwrap<T>(type, await call('command', type, payload, stream)),
     okApp: async <T>(type: string, payload: unknown) => unwrap<T>(type, await call('command', type, payload, 'app')),
     query: async <T>(type: string, payload: unknown = {}) => unwrap<T>(type, await call('query', type, payload, stream)),
+    queryApp: async <T>(type: string, payload: unknown = {}) => unwrap<T>(type, await call('query', type, payload, 'app')),
     stop: async () => {
       await engine.stop();
       rmSync(dir, { recursive: true, force: true });

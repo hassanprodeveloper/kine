@@ -107,6 +107,33 @@ Queries:
 
 - `project.next`
 
+## workspace
+
+Commands:
+
+- `project.setBenchmark`
+- `project.setDraftDefault`
+- `project.setPromptSwitches`
+- `project.setCarryContinuity`
+- `project.setPreferences`
+- `project.rename`
+
+## app level
+
+Commands:
+
+- `settings.update`
+- `onboarding.complete`
+- `project.resume`
+- `skill.save`
+- `skill.duplicate`
+- `skill.setEnabled`
+- `skill.select`
+
+Queries:
+
+- `skill.list`
+
 ## close
 
 Commands:
@@ -127,18 +154,6 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `sheet.generate` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
 | `shots.generateDrafts` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
 | `scene.runFixRound` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
-| `scene.recheckFixRound` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
-| `studio.generate` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
-| `take.revise` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
-| `take.contentRewrite` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
-| `card.createKeyframe` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
-| `attempt.retry` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
-| `attempt.confirmUnknown` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
-| `export.takes` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
-| `export.timeline` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
-| `export.retryDelivery` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
-| `take.finalize` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
-| `shots.finalizeApproved` | would spend on a provider; the walkthrough never calls one (a take is imported instead) |
 | `app.pickDirectory` | opens an OS dialog, the shell or the file manager; headless has none |
 | `app.revealDataFolder` | opens an OS dialog, the shell or the file manager; headless has none |
 | `media.reveal` | opens an OS dialog, the shell or the file manager; headless has none |
@@ -168,16 +183,28 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `scene.editWithClaude` | needs a provider key or the real Claude CLI |
 | `take.analyzeIssue` | needs a provider key or the real Claude CLI |
 | `take.reportIssue` | needs a provider key or the real Claude CLI |
-| `project.trash` | destroys or moves data outside the run |
-| `scene.delete` | destroys or moves data outside the run |
-| `subject.delete` | destroys or moves data outside the run |
-| `look.delete` | destroys or moves data outside the run |
-| `skill.delete` | destroys or moves data outside the run |
-| `credits.delete` | destroys or moves data outside the run |
-| `storage.deleteUnselectedTakes` | destroys or moves data outside the run |
-| `storage.purgeProxies` | destroys or moves data outside the run |
-| `export.cancel` | destroys or moves data outside the run |
-| `scene.undoEdit` | destroys or moves data outside the run |
+| `attempt.confirmUnknown` | needs a provider key or the real Claude CLI |
+| `project.trash` | destroys or moves data outside the run (OS trash, a user-chosen folder) |
+| `scene.recheckFixRound` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `studio.generate` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `take.revise` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `take.contentRewrite` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `card.createKeyframe` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `attempt.retry` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `export.takes` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `export.timeline` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `export.retryDelivery` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `take.finalize` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `shots.finalizeApproved` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `scene.delete` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `subject.delete` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `look.delete` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `skill.delete` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `credits.delete` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `storage.deleteUnselectedTakes` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `storage.purgeProxies` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `export.cancel` | not part of the script-to-shots pipeline; covered by its own unit test |
+| `scene.undoEdit` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `canvas.arrange` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `credits.upsert` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `film.updateBrief` | not part of the script-to-shots pipeline; covered by its own unit test |
@@ -200,14 +227,6 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `node.place` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `node.retry` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `node.update` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `onboarding.complete` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `project.rename` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `project.resume` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `project.setBenchmark` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `project.setCarryContinuity` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `project.setDraftDefault` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `project.setPreferences` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `project.setPromptSwitches` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `project.setVideoType` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `scene.create` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `scene.reopen` | not part of the script-to-shots pipeline; covered by its own unit test |
@@ -222,17 +241,12 @@ Each command here would spend, need a provider, open an OS dialog, destroy data 
 | `sequence.moveScene` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `sequence.split` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `sequence.update` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `settings.update` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `sheet.revise` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `shot.check` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `shot.create` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `shot.dismissStaleChain` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `shot.update` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `shot.updateMany` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `skill.duplicate` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `skill.save` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `skill.select` | not part of the script-to-shots pipeline; covered by its own unit test |
-| `skill.setEnabled` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `studio.attach` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `studio.favorite` | not part of the script-to-shots pipeline; covered by its own unit test |
 | `style.lock` | not part of the script-to-shots pipeline; covered by its own unit test |
