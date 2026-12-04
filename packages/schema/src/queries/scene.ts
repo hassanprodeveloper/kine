@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { SceneBibleSchema } from "../scene-bible";
+import { SoundPlanSchema } from "../sound-plan";
 import { ScenePlanSchema } from "../scene-plan";
 import { StageStatusSchema } from "../stage";
 import { UlidSchema } from "../ids";
@@ -124,6 +125,8 @@ export const SceneDetailResultSchema = z.strictObject({
   /** V6-T02: the director plan and the status of its `scene:plan` row; null without one. Optional for the same reason as `bible`. */
   plan: ScenePlanSchema.nullable().optional(),
   planStage: StageStatusSchema.nullable().optional(),
+  /** V12-T01: the sound plan; null when unset or stored invalid. Optional for the same reason as `bible`. */
+  soundPlan: SoundPlanSchema.nullable().optional(),
 });
 export type SceneDetailResult = z.output<typeof SceneDetailResultSchema>;
 export type SceneSubjectUse = z.output<typeof SceneSubjectUseSchema>;

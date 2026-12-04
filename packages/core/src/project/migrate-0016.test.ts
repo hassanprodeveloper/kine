@@ -27,8 +27,8 @@ function seed0015(): void {
   db.close();
 }
 
-const dump = (p: { sqlite: { prepare(s: string): { all(): unknown[] } } }) =>
-  JSON.stringify(['scene', 'shot', 'take', 'card'].map((t) => p.sqlite.prepare(`SELECT * FROM ${t} ORDER BY 1`).all()));
+const dump = (p: { sqlite: { prepare(s: string): { all(): Record<string, unknown>[] } } }) =>
+  JSON.stringify(['scene', 'shot', 'take', 'card'].map((t) => p.sqlite.prepare(`SELECT * FROM ${t} ORDER BY 1`).all()).map((rows) => rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'sound_json'))))); // sound_json is added by the later migration 0020
 
 it('adds an empty export_job table, leaves data unchanged, FK check clean', () => {
   seed0015();

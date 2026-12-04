@@ -104,6 +104,17 @@ describe('scene.detail', () => {
     expect(run('s1')).toMatchObject({ plan, planStage: 'awaiting_confirmation' });
   });
 
+  it('returns the sound plan, null when unset or stored invalid', () => {
+    scene();
+    expect(run('s1').soundPlan).toBeNull();
+    const plan = { ambience: 'Rain', foley: [], music: { state: 'none', note: '' }, entries: [], silences: [], transitions: [], isTurn: false };
+    db.prepare("UPDATE scene SET sound_json = ? WHERE id = 's1'").run(JSON.stringify(plan));
+    expect(run('s1').soundPlan).toEqual(plan);
+    db.prepare("UPDATE scene SET sound_json = '{\"bad\":1}' WHERE id = 's1'").run();
+    expect(run('s1').soundPlan).toBeNull();
+    expect(db.prepare("SELECT sound_json AS j FROM scene WHERE id = 's1'").get()).toEqual({ j: '{"bad":1}' });
+  });
+
   describe('look used', () => {
     beforeEach(() => {
       scene();

@@ -205,6 +205,8 @@ export const SceneRowSchema = z.strictObject({
   /** V6-T01: `SceneBible` / `ScenePlan` JSON, kept as stored text (parsed by `readBible`). */
   bible_json: z.string().nullable(),
   plan_json: z.string().nullable(),
+  /** V12-T01: `SoundPlan` JSON, kept as stored text (parsed by `readSoundPlan`). */
+  sound_json: z.string().nullable(),
 });
 export type SceneRow = z.output<typeof SceneRowSchema>;
 

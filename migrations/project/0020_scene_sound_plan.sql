@@ -1,0 +1,1 @@
+ALTER TABLE `scene` ADD `sound_json` text;

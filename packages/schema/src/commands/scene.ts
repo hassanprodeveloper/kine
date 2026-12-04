@@ -1,6 +1,7 @@
 import * as z from "zod";
 import { UlidSchema } from "../ids";
 import { SceneBibleSchema } from "../scene-bible";
+import { SoundPlanSchema } from "../sound-plan";
 import { ScenePlanSchema } from "../scene-plan";
 import { defineCommandSchemas } from "./map";
 
@@ -60,6 +61,10 @@ export const SceneUndoEditResultSchema = z.strictObject({ editId: UlidSchema, re
 /** `scene.setBible {sceneId, bible}` (V6-T01): writes the scene bible by hand; allowed on an approved scene. `present[].subjectId` must be linked to the scene or null. */
 export const SceneSetBiblePayloadSchema = z.strictObject({ sceneId: UlidSchema, bible: SceneBibleSchema });
 export const SceneSetBibleResultSchema = z.strictObject({ sceneId: UlidSchema });
+
+/** `scene.setSoundPlan {sceneId, plan}` (V12-T01): writes the sound plan by hand. Every `shotId` must be a shot of the scene (`unknown_shot:`). */
+export const SceneSetSoundPlanPayloadSchema = z.strictObject({ sceneId: UlidSchema, plan: SoundPlanSchema });
+export const SceneSetSoundPlanResultSchema = z.strictObject({ sceneId: UlidSchema });
 
 /** `scene.writeBible {sceneId}` (V6-T11): Claude drafts the bible from this scene only and stores it like `scene.setBible`. */
 export const SceneWriteBiblePayloadSchema = z.strictObject({ sceneId: UlidSchema });

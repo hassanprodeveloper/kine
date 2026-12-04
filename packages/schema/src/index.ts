@@ -34,6 +34,7 @@ export * from "./preferences";
 export * from "./director-profile";
 export * from "./shotspec";
 export * from "./scene-bible";
+export * from "./sound-plan";
 export * from "./scene-plan";
 export * from "./camera";
 export * from "./idea";

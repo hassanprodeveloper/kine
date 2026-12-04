@@ -153,6 +153,8 @@ export const scene = sqliteTable(
     bibleJson: text('bible_json'),
     /** `ScenePlan` JSON (V6-T02); null until set or written. */
     planJson: text('plan_json'),
+    /** `SoundPlan` JSON (V12-T01); null until set or written. */
+    soundJson: text('sound_json'),
   },
   (t) => [index('scene_order_idx').on(t.orderKey)],
 );

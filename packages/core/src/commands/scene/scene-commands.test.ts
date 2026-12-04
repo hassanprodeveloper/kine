@@ -539,6 +539,48 @@ describe('scene commands', () => {
     });
   });
 
+  describe('scene.setSoundPlan (V12-T01, SD-02)', () => {
+    const base = { ambience: 'Rain', foley: ['Steps'], music: { state: 'hold', note: '' }, entries: [] as unknown[], silences: [] as unknown[], transitions: [] as unknown[], isTurn: false };
+    async function rig() {
+      const r = await boot();
+      const { ids } = seed(r, 2);
+      const sql = r.open.db.sqlite;
+      sql.prepare('INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES (?,?,?,?,4,?)').run('h1', ids[0], 'a', 'h1', '{}');
+      sql.prepare('INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES (?,?,?,?,4,?)').run('h2', ids[1], 'a', 'h2', '{}');
+      return { r, id: ids[0]! };
+    }
+
+    it('is registered with meta', async () => {
+      const mod = await import('./set-sound-plan');
+      expect(discoverCommands().get('scene.setSoundPlan')?.stream).toBe('project');
+      expect(mod.meta).toEqual({ riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' });
+    });
+
+    it('round-trips through scene.detail, accepts a cutOrd beyond the cuts, emits scene.upserted only', async () => {
+      const { r, id } = await rig();
+      const plan = { ...base, entries: [{ shotId: 'h1', cutOrd: 9, sound: 'Door' }], silences: [{ shotId: 'h1', cutOrd: 1, durationSec: 1, reason: '' }], transitions: [{ kind: 'j_cut', fromShotId: 'h1', toShotId: 'h1', leadSec: 1 }] };
+      expect(await r.ok('scene.setSoundPlan', { sceneId: id, plan })).toEqual({ sceneId: id });
+      expect((await r.query<{ soundPlan: unknown }>('scene.detail', { sceneId: id })).soundPlan).toEqual(plan);
+      expect(eventTypes(r)).toContain('scene.upserted');
+      expect(rows(r, 'SELECT count(*) AS n FROM stage_record')).toEqual([{ n: 0 }]);
+    });
+
+    it('refuses a shot of another scene (any list) and writes nothing', async () => {
+      const { r, id } = await rig();
+      for (const patch of [{ entries: [{ shotId: 'h2', cutOrd: 1, sound: 'x' }] }, { silences: [{ shotId: 'h2', cutOrd: 1, durationSec: 1, reason: '' }] }, { transitions: [{ kind: 'l_cut', fromShotId: 'h1', toShotId: 'h2', leadSec: 1 }] }]) {
+        const res = await r.call('scene.setSoundPlan', { sceneId: id, plan: { ...base, ...patch } });
+        expect(code(res)).toBe('invalid_request');
+        expect(JSON.stringify(res)).toContain('unknown_shot:');
+      }
+      expect(rows(r, 'SELECT sound_json AS j FROM scene WHERE id = ?', id)).toEqual([{ j: null }]);
+    });
+
+    it('refuses an unknown scene', async () => {
+      const { r } = await rig();
+      expect(code(await r.call('scene.setSoundPlan', { sceneId: ulid(), plan: base }))).toBe('invalid_request');
+    });
+  });
+
   describe('scene.setBible (V6-T01, SB-01)', () => {
     const bible = { place: 'Kitchen', time: 'Night', weather: 'Rain', light: 'Lamp', present: [{ subjectId: 'u1', name: 'Ana' }], carriesOver: ['Coffee'] };
     const counts = (r: Rig) => ['job', 'attempt', 'llm_run'].map((t) => rows(r, `SELECT count(*) AS n FROM ${t}`)[0]!['n']);
