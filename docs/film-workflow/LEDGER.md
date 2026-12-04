@@ -13,7 +13,8 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V2 Operations contract, stage ledger, reopen | todo | `verification/V2.md` |
 | V3 Preferences and style lock | todo (cards cut 2026-12-03, 12 cards; T10 added, row T07 split into T07/T11/T12) | `verification/V3.md` |
 | V4 Asset design cards, variants, edit by prompt, draft first | todo (cards cut 2026-12-04, 11 cards; T09 spec first, row T08 split into T08/T10/T11) | `verification/V4.md` |
-| V5, V8, V10, V11 | todo (rows only; `plan-run.sh --cut V<n>` at slice start) | |
+| V5, V10, V11 | todo (rows only; `plan-run.sh --cut V<n>` at slice start) | |
+| V8 Packing and continuity state | todo (cards cut 2026-12-04, 12 cards; T08 spec first, row T01 split into T01/T09/T10, T03 into T03/T11, T12 overlay UI added; `take.endState` demo deferred to V1 backfill) | `verification/V8.md` |
 | V12 Sound, rhythm and director review | todo (cards cut 2026-12-04, 13 cards; T08 spec first, T10 profile values, row T01 split into T01/T09, T06 into T06/T11, T07 into T07/T12/T13; demo outputs deferred to V1 backfill; only T05 waits for V9) | `verification/V12.md` |
 | V9 Review rubric, media QC, contact sheets, retry ladder, lessons | todo (cards cut 2026-12-04, 12 cards; T10 spec first, row T09 split into T09/T11/T12, T08 before T05, `take.review` demo deferred to V1 backfill) | `verification/V9.md` |
 | V15 Release hardening | todo (cards cut 2026-12-04, 12 cards; row T05 split into T05/T07–T11, T04 split into T04/T12; T06 owner-run procedure) | `verification/V15.md` |
@@ -195,6 +196,18 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V12-T11 | todo | | | | |
 | V12-T12 | todo | | | | |
 | V12-T13 | todo | | | | |
+| V8-T08 | todo | | | | |
+| V8-T01 | todo | | | | |
+| V8-T03 | todo | | | | |
+| V8-T05 | todo | | | | |
+| V8-T09 | todo | | | | |
+| V8-T11 | todo | | | | |
+| V8-T04 | todo | | | | |
+| V8-T10 | todo | | | | |
+| V8-T06 | todo | | | | |
+| V8-T02 | todo | | | | |
+| V8-T12 | todo | | | | |
+| V8-T07 | todo | | | | |
 
 ## Token use per slice (owner fills from `out/run/usage.tsv` at slice close)
 
