@@ -109,7 +109,7 @@ export function RunningItem({ label }: { label: string }) {
         {label}
       </button>
       {open ? (
-        <UsagePop>
+        <UsagePop align="end">
           <RunningMenu
             groups={groups}
             now={tickerNow()}

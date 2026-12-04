@@ -95,8 +95,8 @@ export function UsageItem({ label, tone }: { label: string; tone: 'success' | 'w
   );
 }
 
-/** The popover wrapper above a status bar item; it fades in (M3). */
-export function UsagePop({ children }: { children: ReactNode }) {
+/** The popover wrapper above a status bar item; it fades in (M3). `align="end"` pins its right edge to the item, for items at the window's right edge. */
+export function UsagePop({ children, align = 'start' }: { children: ReactNode; align?: 'start' | 'end' }) {
   const on = useFadeIn();
-  return <div className={`${css['pop']} ${on ? css['popOn'] : ''}`}>{children}</div>;
+  return <div data-testid="status-pop" data-align={align} className={`${css['pop']} ${align === 'end' ? css['popEnd'] : ''} ${on ? css['popOn'] : ''}`}>{children}</div>;
 }
