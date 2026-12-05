@@ -4,8 +4,8 @@ import { openHomeLive } from './home-a-live';
 // H6 on the live Home: Remove (x) on a tile removes it immediately and the counter follows.
 test('H6 live: the x on a reference tile removes that tile at once', async ({ page }) => {
   await openHomeLive(page);
-  const tiles = page.locator('.k-refs .k-ref:not(.k-ref--add)');
-  for (let i = 0; i < 2; i++) await page.locator('.k-ref--add').click();
+  const tiles = page.getByRole('grid', { name: 'References' }).getByRole('row');
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(tiles).toHaveCount(2);
   await expect(page.getByTestId('refs-counter')).toHaveText(/^2 of \d+ images/);
   const first = tiles.first();

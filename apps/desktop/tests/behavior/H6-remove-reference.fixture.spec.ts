@@ -4,7 +4,7 @@ import { openHomeA } from './home-a';
 // H6: Remove (x) on a tile removes it immediately.
 test('H6 the x on a reference tile removes that tile at once', async ({ page }) => {
   await openHomeA(page);
-  const tiles = page.locator('.k-refs .k-ref:not(.k-ref--add)');
+  const tiles = page.getByRole('grid', { name: 'References' }).getByRole('row');
   await expect(tiles).toHaveCount(6);
   await expect(page.getByTestId('refs-counter')).toHaveText('4 of 9 images · 1 of 3 videos · 1 of 3 audio');
   await page.locator('[data-ref="r2"]').getByRole('button', { name: 'Remove' }).click();

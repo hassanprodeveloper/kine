@@ -1,0 +1,129 @@
+/* References strip on the kit GridList and DropZone (A-U3-T06-1): the kit's card look (shadow, column layout, 250px cap,
+   selection ring, dashed-free zone box) is flattened with Kine tokens only, to the handoff k-ref tile. */
+.zone.zone {
+  display: block;
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.zone.zone[data-drop-target] {
+  background: transparent;
+  outline: 2px solid var(--brand-mark);
+  outline-offset: 2px;
+}
+
+.strip.strip {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.list.list.list.list {
+  display: flex;
+  flex-direction: row;
+  gap: var(--space-2);
+  padding: 0;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  max-height: none;
+  overflow: hidden;
+  border-radius: 0;
+}
+
+.tile.tile {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 72px;
+  height: 72px;
+  max-width: none;
+  padding: 0;
+  gap: 0;
+  position: relative;
+  overflow: hidden;
+  transform: none;
+  --kit-shadow: none;
+  border-radius: var(--radius-md);
+  background: var(--surface-inset);
+  color: var(--text-muted);
+}
+
+.tile.tile::after {
+  display: none;
+}
+
+.tile.tile[data-focus-visible] {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
+.add.add {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.tag.tag.tag {
+  font-size: calc(1em * 10 / 14); /* the handoff k-ref__tag type, a ratio of the body size (A-P0-6) */
+  line-height: normal;
+  --kit-shadow: none;
+  gap: 0;
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  height: 18px;
+  min-height: 0;
+  padding: 0 6px;
+  border-radius: var(--radius-xs);
+  background: var(--scrim);
+  color: var(--on-brand);
+  white-space: nowrap;
+}
+
+.tagFrame.tagFrame.tagFrame {
+  background: var(--brand);
+}
+
+.x.x.x {
+  --kit-shadow: none;
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 18px;
+  height: 18px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: var(--radius-full);
+  background: var(--scrim);
+  color: var(--on-brand);
+}
+
+.poster {
+  position: absolute;
+  inset: 0;
+}
+
+.glyph {
+  position: relative;
+  color: var(--on-brand);
+}
+
+.danger {
+  color: var(--danger-text);
+}
