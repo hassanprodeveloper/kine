@@ -12,7 +12,7 @@ test('G5 every focusable shell element shows a 2px focus-ring outline with 2px o
       const el = document.activeElement as HTMLElement | null;
       if (!el || el === document.body) return null;
       // A k-input draws the ring on its wrapper (:focus-within).
-      const target = /^react-aria-(Input|TextArea)$/.test(el.className.split(' ')[0] ?? '') || el.classList.contains('react-aria-Input') || el.classList.contains('react-aria-TextArea') ? el : (el.closest('.k-input') ?? el);
+      const target = el.classList.contains('react-aria-Input') || el.classList.contains('react-aria-TextArea') ? el : (el.closest('.k-input') ?? el);
       const cs = getComputedStyle(target);
       const hex = (c: string) => '#' + (c.match(/\d+/g) ?? []).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, '0')).join('');
       return { who: target.outerHTML.slice(0, 60), style: cs.outlineStyle, width: cs.outlineWidth, offset: cs.outlineOffset, color: hex(cs.outlineColor), inset: Array.from(target.classList).some((c) => /^react-aria-(Tab|Tag|TagGroup|ListBox|ListBoxItem|GridList|GridListItem|Table|Row|Cell|Column|Tree|TreeItem)$/.test(c)) };
