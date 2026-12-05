@@ -27,7 +27,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U0-T01 | done | kine-builder | kine-reviewer | e72ae8bb | 1 |
 | U0-T02 | done | kine-builder | kine-reviewer | 55f299eb | 2 |
 | U0-T03 | done | kine-builder | kine-reviewer | 9d92eb6f | 3 |
-| U0-T04 | blocked: gate failed 3 times | kine-builder | kine-reviewer | 818a8c49 | 3 |
+| U0-T04 | done | kine-builder | kine-reviewer | 9f9a13dd | 3 |
 | U0-T05 | done | kine-builder | kine-reviewer | 25e8485a | 1 |
 | U0-T06 | done | kine-builder | kine-reviewer | f1ca110b | 1 |
 | U0-T07 | todo | kine-builder | kine-reviewer | — | 0 |
