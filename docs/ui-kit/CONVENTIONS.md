@@ -42,3 +42,4 @@ Derived from `docs/film-workflow/CONVENTIONS.md`; where this file is silent, tha
 ## Shots (every card that names shots)
 
 - `task-gate.sh` deletes `out/gate/<ID>/` when it starts. Take the card's shots after the gate is green: full page (height = measured `document.documentElement.scrollHeight` at the card's width, reported), dark and light, with `H/scripts/shot.mjs`. Copy them into `UK/verification/<ID>-shots/`, commit them with the card, and list the paths in the report. A row whose report has no shots fails review.
+- **Report:** the builder writes and commits `docs/ui-kit/verification/<ID>.report.md` in its row commit. The report holds the keyboard check, the G15 counts before and after, the commands it ran with their output, and a reason for every `baseline.tsv` change. The reviewer reads only committed files, so a report left only in the final message counts as missing.
