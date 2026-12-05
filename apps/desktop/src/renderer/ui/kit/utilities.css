@@ -150,7 +150,7 @@
   /* utility for form fields and slider/progress tracks: field surface with a 1px control border (P0-5: flat, no inner shadow, no heavier grey fill) */
   .inset {
     --inset-background: var(--field-background);
-    --inset-border: var(--border-color);
+    --inset-border: var(--field-border-color);
     --inset-border-size: 1px;
 
     background: var(--inset-background);

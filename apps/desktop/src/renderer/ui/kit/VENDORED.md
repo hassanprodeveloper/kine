@@ -28,7 +28,7 @@ U0-T02 added the same-SHA starter files Breadcrumbs, Disclosure, DropZone, Meter
 - U0-T04 `theme.css`: one `@media (prefers-reduced-motion: reduce)` block sets `transition: none; animation: none` under `[class*='react-aria-']` and `.button-base` (M5).
 - U0-T04 focus (G5): fields (Input, TextArea, ComboBox trigger, Slider input, DropZone, Breadcrumb, Disclosure, SearchField clear) ring on `[data-focus-visible]` only, 2 px solid, offset 2 px; NumberField draws it on its group (`:has(input focus-visible)`). Collection items (ListBox, GridList, Table, Tree, Tab) keep the starter's inset offsets (A-U0-T04-1).
 - U0-T04 cursor/select: every `cursor: pointer` removed except `Breadcrumbs.css` link; `user-select: none` on control chrome in `theme.css` (F1, F2); no `::-webkit-scrollbar` rule exists.
-- U0-T04 `.inset` (P0-5): flat field surface with a 1 px `--border-color` (control border); inner shadow and the light track grey fill removed.
+- U0-T04 `.inset` (P0-5): flat field surface with a 1 px `--field-border-color`; inner shadow and the light track grey fill removed. `theme.css` maps light fields (`--field-background`, `--field-border-color`) to `--surface-card` / `--border-strong`; the Select trigger uses them too; dark unchanged.
 
 ## Starter variable → Kine token (theme.css)
 

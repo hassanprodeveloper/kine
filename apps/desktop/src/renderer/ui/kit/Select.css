@@ -7,6 +7,8 @@
 
   .react-aria-Button {
     --button-color: var(--gray);
+    --button-face: var(--field-background);
+    --button-edge: var(--field-border-color);
     padding: 0 var(--spacing-2) 0 var(--spacing-3);
     width: 100%;
     min-width: 0;
