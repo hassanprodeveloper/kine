@@ -6,6 +6,10 @@ type Probe = { text: [number, number, number]; face: [number, number, number]; f
 const probe = (page: Page, theme: 'dark' | 'light', name: string): Promise<Probe> =>
   page.evaluate(
     ([t, n]) => {
+      // The kit Button fades its face over 120 ms; read the settled value, not a mid-fade one.
+      const still = document.createElement('style');
+      still.textContent = '*{transition:none!important}';
+      document.head.appendChild(still);
       document.documentElement.setAttribute('data-theme', t);
       const btn = Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.trim() === n);
       if (btn === undefined) throw new Error(`no button ${n}`);

@@ -8,6 +8,7 @@ for (const screen of SCREENS) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/?fixture=${screen}&source=live`);
     await page.waitForLoadState('networkidle');
+    await page.locator('button, [tabindex="0"], a[href], input').first().waitFor();
     const ring = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--focus-ring').trim());
     let stops = 0;
     for (let i = 0; i < 40; i++) {
