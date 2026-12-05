@@ -31,3 +31,17 @@ test('DL97 Edit brief with only a description change sends no confirm', async ({
   const cmd = (await sent(page)).find((c) => c.type === 'film.updateBrief');
   expect(cmd?.payload).toMatchObject({ applyStyle: false, brief: { description: 'Changed.' } });
 });
+
+test('DL97 Escape closes the style confirm without sending and focus returns to Edit brief (G1)', async ({ page }) => {
+  await page.goto('/?fixture=canvas-full-pipeline&source=live');
+  await page.getByRole('button', { name: 'Edit brief' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit brief' });
+  await dialog.locator('[data-style="noir"]').click();
+  await dialog.getByRole('button', { name: 'Save brief' }).click();
+  const confirm = page.getByRole('alertdialog', { name: "Apply the new style to the film's look?" });
+  await expect(confirm).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(confirm).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Edit brief' })).toBeFocused();
+  expect((await sent(page)).find((c) => c.type === 'film.updateBrief')).toBeUndefined();
+});
