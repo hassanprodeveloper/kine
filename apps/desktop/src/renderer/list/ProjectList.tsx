@@ -85,9 +85,10 @@ export function ProjectList() {
   }
   const selected = selection !== null && rows.some((r) => r.id === selection.id && !r.disabled) ? [selection.id] : [];
   return (
-    <div role="region" aria-label="Film list" style={{ height: '100%', overflow: 'auto', padding: 'var(--space-4)', paddingTop: 'var(--space-8)', boxSizing: 'border-box' }}>
+    <div role="region" aria-label="Film list" style={{ height: '100%', overflow: 'auto', padding: 'var(--space-4)', paddingTop: 'var(--space-12)', boxSizing: 'border-box' }}>
       <Table
         aria-label="Film list"
+        style={{ tableLayout: 'fixed' }}
         selectionMode="single"
         selectionBehavior="replace"
         selectedKeys={selected}
@@ -98,22 +99,22 @@ export function ProjectList() {
         }}
       >
         <TableHeader>
-          <Column id="name" isRowHeader>
+          <Column id="name" isRowHeader width="1fr">
             Scene / shot
           </Column>
-          <Column id="status">Status</Column>
-          <Column id="take">Selected take</Column>
-          <Column id="model">Model</Column>
+          <Column id="status" width={150}>Status</Column>
+          <Column id="take" width={140}>Selected take</Column>
+          <Column id="model" width={160}>Model</Column>
         </TableHeader>
         <TableBody items={rows}>
           {(r) => (
             <Row id={r.id}>
               <Cell>
-                <span style={{ fontWeight: r.kind === 'scene' ? 600 : undefined, paddingLeft: r.indent ? 'var(--space-5)' : undefined }}>{r.cells[0]}</span>
+                <span style={{ fontWeight: r.kind === 'scene' ? 600 : undefined, paddingLeft: r.indent ? 'var(--space-5)' : undefined, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block' }}>{r.cells[0]}</span>
               </Cell>
-              <Cell>{r.cells[1]}</Cell>
-              <Cell>{r.cells[2]}</Cell>
-              <Cell>{r.cells[3]}</Cell>
+              <Cell><span style={{ whiteSpace: 'nowrap' }}>{r.cells[1]}</span></Cell>
+              <Cell><span style={{ whiteSpace: 'nowrap' }}>{r.cells[2]}</span></Cell>
+              <Cell><span style={{ whiteSpace: 'nowrap' }}>{r.cells[3]}</span></Cell>
             </Row>
           )}
         </TableBody>

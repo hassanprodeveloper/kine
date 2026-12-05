@@ -3,7 +3,7 @@
 // On a sequence heading: Rename, Act label, Summary (each asks for text) and Merge into previous. Escape closes one layer and returns focus to the trigger.
 import { useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { Button, Dialog, Form, IconButton, Menu, MenuItem, MenuTrigger, Popover, SubmenuTrigger, TextField } from '../ui/kit';
+import { Button, Dialog, Form, Heading, IconButton, Menu, MenuItem, MenuTrigger, Popover, SubmenuTrigger, TextField } from '../ui/kit';
 
 export interface SequenceRef {
   id: string;
@@ -149,6 +149,7 @@ export function SequenceMenu({ target, onAction, initialOpen = false, initialSte
       <Popover triggerRef={root} isOpen={field !== null} onOpenChange={(o) => !o && close()} placement="bottom end">
         {field !== null ? (
           <Dialog aria-label={items.find((i) => i.step === step)?.label ?? field.label}>
+            <Heading slot="title">{items.find((i) => i.step === step)?.label ?? field.label}</Heading>
             <Form
               onSubmit={(e) => {
                 e.preventDefault();
