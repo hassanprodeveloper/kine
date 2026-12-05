@@ -12,7 +12,7 @@ test('DL96 Import film sends project.import; a film that is present has no Locat
   await expect
     .poll(async () => (await page.evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands)).map((c) => c.type))
     .toContain('project.import');
-  await side.locator('[data-film-id]').first().locator('a').click({ button: 'right' });
+  await side.getByRole('row').first().click({ button: 'right' });
   await expect(page.getByRole('menuitem', { name: 'Rename film' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Locate…' })).toHaveCount(0);
 });

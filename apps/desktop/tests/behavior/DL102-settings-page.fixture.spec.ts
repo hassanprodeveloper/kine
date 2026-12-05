@@ -4,8 +4,8 @@ import { expect, test } from '@playwright/test';
 test('DL102 settings page: sidebar entry, Storage and Setup', async ({ page }) => {
   await page.goto('/?fixture=settings-page&source=live');
   await expect(page.locator('[data-shell="sidebar"]').getByText('Settings')).toBeVisible();
-  await page.locator('[data-shell="sidebar"]').getByText('Providers').click();
-  await page.locator('[data-shell="sidebar"]').getByText('Settings').click();
+  await page.locator('[data-shell="sidebar"]').getByRole('option', { name: 'Providers' }).click();
+  await page.locator('[data-shell="sidebar"]').getByRole('option', { name: 'Settings' }).click();
   const storage = page.locator('[data-settings-section="storage"]');
   await expect(storage).toContainText('/Users/hassan/Kine');
   await expect(storage).toContainText('GB free on this drive');

@@ -4,7 +4,7 @@ export { Button, type ButtonProps } from './Button';
 export { Checkbox } from './Checkbox';
 export { ComboBox, ComboBoxListBox, ComboBoxItem, type ComboBoxProps } from './ComboBox';
 export { Heading, Text } from './Content';
-export { Dialog, DialogTrigger } from './Dialog';
+export { Dialog, DialogTrigger, DialogBody, DialogFooter } from './Dialog';
 export { Disclosure, DisclosureHeader, DisclosurePanel, DisclosureGroup } from './Disclosure';
 export { DropZone } from './DropZone';
 export { FileTrigger } from './FileTrigger';

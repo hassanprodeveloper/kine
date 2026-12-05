@@ -1,7 +1,10 @@
 // Home sidebar (Sidebar.md, NavItem.md; markup from reference/home-a-history.html).
-import { useRef, useState, type MouseEvent } from 'react';
-import { useDismiss } from '../ui/useDismiss';
-import { Icon, type IconKey } from './icons';
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import type { Key } from 'react-aria-components/ListBox';
+import {
+  Button, Dialog, DialogFooter, GridList, GridListItem, Heading, IconButton, ListBox, ListBoxItem, Menu, MenuItem, Modal, Popover, SearchField, TextField,
+} from '../ui/kit';
+import { Icon, ICONS, type IconKey } from './icons';
 
 export interface SidebarProject {
   id: string;
@@ -54,49 +57,52 @@ export function FilmRowMenu({ name, onRename, onExportFolder, onLocate, onResume
   ].filter((a) => a.run !== undefined);
   if (actions.length === 0) return null;
   return (
-    <div className="k-menu" role="menu" aria-label={`${name} actions`}>
+    <Menu aria-label={`${name} actions`} autoFocus>
       {actions.map((a) => (
-        <button key={a.label} type="button" role="menuitem" className="k-menu__item" onClick={a.run}>
+        <MenuItem key={a.label} id={a.label} onAction={a.run}>
           {a.label}
-        </button>
+        </MenuItem>
       ))}
-    </div>
+    </Menu>
   );
 }
 
-/** Inline rename: Enter saves, Escape cancels. */
+/** Inline rename: Enter saves, Escape cancels; Enter during IME composition does nothing (DUX13). */
 export function RenameField({ name, onSave, onCancel }: { name: string; onSave(name: string): void; onCancel(): void }) {
   const [value, setValue] = useState(name);
   return (
-    <label className="k-input" style={{ margin: '2px 0' }}>
-      <input
-        autoFocus
-        aria-label="Film name"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') onCancel();
-          if (e.key === 'Enter' && value.trim() !== '') onSave(value.trim());
-        }}
-      />
-    </label>
+    <TextField
+      autoFocus
+      aria-label="Film name"
+      value={value}
+      onChange={setValue}
+      onKeyDown={(e) => {
+        // The film list must not treat typing in the field as navigation or type-ahead.
+        e.stopPropagation();
+        if (e.nativeEvent.isComposing) return;
+        if (e.key === 'Escape') onCancel();
+        if (e.key === 'Enter' && value.trim() !== '') onSave(value.trim());
+      }}
+    />
   );
 }
 
-/** Confirmation before a film is moved to the trash. */
+/** Confirmation before a film is moved to the trash (A-U1-T02-2). */
 export function TrashConfirm({ name, onConfirm, onCancel }: { name: string; onConfirm(): void; onCancel(): void }) {
   return (
-    <div role="alertdialog" aria-label={`Move ${name} to trash`} className="body" style={{ padding: '6px 12px' }}>
-      <div>{`Move “${name}” to the trash?`}</div>
-      <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-        <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={onCancel}>
-          Cancel
-        </button>
-        <button type="button" className="k-btn k-btn--primary k-btn--sm" onClick={onConfirm}>
-          Move to trash
-        </button>
-      </div>
-    </div>
+    <Modal isOpen onOpenChange={(open) => { if (!open) onCancel(); }}>
+      <Dialog role="alertdialog">
+        <Heading slot="title">{`Move “${name}” to the trash?`}</Heading>
+        <DialogFooter>
+          <Button variant="secondary" onPress={onCancel}>
+            Cancel
+          </Button>
+          <Button variant="danger" onPress={onConfirm}>
+            Move to trash
+          </Button>
+        </DialogFooter>
+      </Dialog>
+    </Modal>
   );
 }
 
@@ -107,11 +113,6 @@ const DESTINATIONS: ReadonlyArray<{ id: Destination; label: string; icon: IconKe
   { id: 'settings', label: 'Settings', icon: 'settings' },
 ];
 
-const go = (fn: (() => void) | undefined) => (e: MouseEvent): void => {
-  e.preventDefault();
-  fn?.();
-};
-
 /** Approved/total shots as the reference shows them: a percentage, "Done" when every shot is approved. */
 export function projectMeta(progress: { approved: number; total: number } | null): string | null {
   if (progress === null || progress.total <= 0) return progress === null ? null : '0%';
@@ -119,103 +120,141 @@ export function projectMeta(progress: { approved: number; total: number } | null
   return `${Math.floor((progress.approved / progress.total) * 100)}%`;
 }
 
+const rowOf = (target: EventTarget | null): HTMLElement | null => (target instanceof Element ? target.closest<HTMLElement>('[data-film-id]') : null);
+
 export function Sidebar({ active, projects, onDestination, onOpenProject, onNewProject, onImportProject, onRenameProject, onTrashProject, onExportFolder, onLocateProject, onResumeProject }: SidebarProps) {
   const [menu, setMenu] = useState<string | null>(null);
   const [mode, setMode] = useState<{ id: string; kind: 'rename' | 'trash' } | null>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  useDismiss(menuRef, menu !== null, () => setMenu(null));
+  const anchor = useRef<HTMLElement | null>(null);
+  const restore = useRef<string | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  // Focus returns to the row after a dialog or rename ends (the menu item that opened it is gone).
+  useEffect(() => {
+    if (mode !== null || restore.current === null) return;
+    const id = restore.current;
+    restore.current = null;
+    requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>(`[data-film-id="${id}"]`)?.focus());
+  }, [mode]);
+  const openMenu = (row: HTMLElement | null): boolean => {
+    const id = row?.getAttribute('data-film-id');
+    if (row === null || id === null || id === undefined) return false;
+    anchor.current = row;
+    setMenu(id);
+    return true;
+  };
+  const end = (id: string): void => {
+    restore.current = id;
+    setMode(null);
+  };
+  const onContextMenu = (e: MouseEvent): void => {
+    if (openMenu(rowOf(e.target))) e.preventDefault();
+  };
+  const onKeyDown = (e: KeyboardEvent): void => {
+    if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') {
+      if (openMenu(rowOf(e.target))) e.preventDefault();
+    }
+  };
+  const menuFilm = projects.find((p) => p.id === menu);
   return (
     <aside className="k-sidebar" style={{ flex: 'none' }} data-shell="sidebar">
-      <label className="k-input k-input--search">
-        <Icon name="search" size={16} />
-        <input placeholder="Search" aria-label="Search" />
-      </label>
+      <SearchField aria-label="Search" placeholder="Search" />
       <div style={{ height: 8 }} />
-      {DESTINATIONS.map((d) => (
-        <a
-          key={d.id}
-          className={d.id === active ? 'k-nav k-nav--active' : 'k-nav'}
-          href="#"
-          aria-current={d.id === active ? 'page' : undefined}
-          onClick={go(() => onDestination?.(d.id))}
-        >
-          <Icon name={d.icon} size={17} />
-          <span className="k-nav__label">{d.label}</span>
-        </a>
-      ))}
+      <ListBox
+        aria-label="Destinations"
+        selectionMode="single"
+        disallowEmptySelection
+        selectedKeys={active === null ? [] : [active]}
+        onSelectionChange={(keys: 'all' | Set<Key>) => {
+          if (keys === 'all') return;
+          const [id] = [...keys];
+          if (id !== undefined) onDestination?.(id as Destination);
+        }}
+      >
+        {DESTINATIONS.map((d) => (
+          <ListBoxItem key={d.id} id={d.id} textValue={d.label}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Icon name={d.icon} size={17} />
+              <span>{d.label}</span>
+            </div>
+          </ListBoxItem>
+        ))}
+      </ListBox>
       <div style={{ height: 1, background: 'var(--border)', margin: '10px -12px 4px' }} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, height: 32, padding: '0 4px 0 12px', color: 'var(--text-secondary)' }}>
         <Icon name="chevd" size={14} />
         <span className="body-strong" style={{ flex: 1 }}>
           Films
         </span>
-        <button className="k-iconbtn" aria-label="Import film" onClick={onImportProject} disabled={onImportProject === undefined}>
-          <Icon name="folderplus" size={16} />
-        </button>
-        <button className="k-iconbtn" aria-label="New film" onClick={onNewProject} disabled={onNewProject === undefined}>
-          <Icon name="plus" size={16} />
-        </button>
+        <IconButton icon={ICONS.folderplus} aria-label="Import film" onPress={onImportProject} isDisabled={onImportProject === undefined} />
+        <IconButton icon={ICONS.plus} aria-label="New film" onPress={onNewProject} isDisabled={onNewProject === undefined} />
       </div>
-      {projects.map((p) => (
-        <div key={p.id} style={{ position: 'relative' }} data-film-id={p.id}>
-          {mode?.id === p.id && mode.kind === 'rename' ? (
-            <RenameField
-              name={p.name}
-              onCancel={() => setMode(null)}
-              onSave={(name) => {
-                setMode(null);
-                onRenameProject?.(p.id, name);
-              }}
-            />
-          ) : (
-            <a
-              className="k-nav"
-              href="#"
-              onClick={go(() => onOpenProject(p.id))}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                setMenu(menu === p.id ? null : p.id);
-              }}
-            >
-              <Icon name="film" size={17} />
-              <span className="k-nav__label">{p.name}</span>
-              {p.missing === true ? <span className="k-nav__meta" data-missing="true">Missing</span> : p.meta !== null ? <span className="k-nav__meta">{p.meta}</span> : null}
-            </a>
-          )}
-          {p.pausedReason != null && mode?.id !== p.id ? (
-            <div className="k-nav__meta" data-paused="true" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 12px 4px 41px' }}>
-              <span style={{ flex: 1 }}>{`Paused: ${p.pausedReason}`}</span>
-              {onResumeProject === undefined ? null : (
-                <button type="button" className="k-btn k-btn--secondary k-btn--sm" aria-label={`Resume ${p.name}`} onClick={() => onResumeProject(p.id)}>
-                  Resume
-                </button>
+      <div ref={listRef} onContextMenu={onContextMenu} onKeyDown={onKeyDown}>
+        <GridList aria-label="Films" onAction={(key) => onOpenProject(String(key))}>
+          {projects.map((p) => (
+            <GridListItem key={p.id} id={p.id} textValue={p.name} data-film-id={p.id}>
+              {mode?.id === p.id && mode.kind === 'rename' ? (
+                <RenameField
+                  name={p.name}
+                  onCancel={() => end(p.id)}
+                  onSave={(name) => {
+                    end(p.id);
+                    onRenameProject?.(p.id, name);
+                  }}
+                />
+              ) : (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                  <Icon name="film" size={17} />
+                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
+                  {p.missing === true ? (
+                    <span style={{ color: 'var(--text-secondary)' }} data-missing="true">Missing</span>
+                  ) : p.meta !== null ? (
+                    <span style={{ color: 'var(--text-secondary)' }}>{p.meta}</span>
+                  ) : null}
+                </div>
               )}
-            </div>
-          ) : null}
-          {mode?.id === p.id && mode.kind === 'trash' ? (
-            <TrashConfirm
-              name={p.name}
-              onCancel={() => setMode(null)}
-              onConfirm={() => {
-                setMode(null);
-                onTrashProject?.(p.id);
-              }}
-            />
-          ) : null}
-          {menu === p.id ? (
-            <div ref={menuRef} onMouseLeave={() => setMenu(null)}>
-              <FilmRowMenu
-                name={p.name}
-                onResume={p.pausedReason == null || onResumeProject === undefined ? undefined : () => { setMenu(null); onResumeProject(p.id); }}
-                onLocate={p.missing !== true || onLocateProject === undefined ? undefined : () => { setMenu(null); onLocateProject(p.id); }}
-                onRename={onRenameProject === undefined ? undefined : () => { setMenu(null); setMode({ id: p.id, kind: 'rename' }); }}
-                onExportFolder={onExportFolder === undefined ? undefined : () => { setMenu(null); onExportFolder(p.id); }}
-                onTrash={onTrashProject === undefined ? undefined : () => { setMenu(null); setMode({ id: p.id, kind: 'trash' }); }}
-              />
-            </div>
-          ) : null}
-        </div>
-      ))}
+              {p.pausedReason != null && mode?.id !== p.id ? (
+                <div data-paused="true" style={{ display: 'flex', alignItems: 'center', gap: 6, paddingLeft: 25, color: 'var(--text-secondary)' }}>
+                  <span style={{ flex: 1 }}>{`Paused: ${p.pausedReason}`}</span>
+                  {onResumeProject === undefined ? null : (
+                    <Button size="sm" aria-label={`Resume ${p.name}`} onPress={() => onResumeProject(p.id)}>
+                      Resume
+                    </Button>
+                  )}
+                </div>
+              ) : null}
+            </GridListItem>
+          ))}
+        </GridList>
+      </div>
+      <Popover
+        triggerRef={anchor}
+        isOpen={menuFilm !== undefined}
+        onOpenChange={(open) => { if (!open) setMenu(null); }}
+        placement="bottom start"
+        hideArrow
+      >
+        {menuFilm === undefined ? null : (
+          <FilmRowMenu
+            name={menuFilm.name}
+            onResume={menuFilm.pausedReason == null || onResumeProject === undefined ? undefined : () => { setMenu(null); onResumeProject(menuFilm.id); }}
+            onLocate={menuFilm.missing !== true || onLocateProject === undefined ? undefined : () => { setMenu(null); onLocateProject(menuFilm.id); }}
+            onRename={onRenameProject === undefined ? undefined : () => { setMenu(null); setMode({ id: menuFilm.id, kind: 'rename' }); }}
+            onExportFolder={onExportFolder === undefined ? undefined : () => { setMenu(null); onExportFolder(menuFilm.id); }}
+            onTrash={onTrashProject === undefined ? undefined : () => { setMenu(null); setMode({ id: menuFilm.id, kind: 'trash' }); }}
+          />
+        )}
+      </Popover>
+      {mode?.kind === 'trash' ? (
+        <TrashConfirm
+          name={projects.find((p) => p.id === mode.id)?.name ?? ''}
+          onCancel={() => end(mode.id)}
+          onConfirm={() => {
+            const id = mode.id;
+            end(id);
+            onTrashProject?.(id);
+          }}
+        />
+      ) : null}
     </aside>
   );
 }

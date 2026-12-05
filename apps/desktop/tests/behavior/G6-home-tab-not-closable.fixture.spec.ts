@@ -31,5 +31,5 @@ test('G6 live Home: Home is the only tab, active, with no close control', async 
   await expect(tabs).toHaveText(['Home']);
   await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
   await expect(tabs.first().getByRole('button')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: /The Last Ferry/ })).toBeVisible();
+  await expect(page.locator('[data-shell="sidebar"]').getByRole('row', { name: /The Last Ferry/ })).toBeVisible();
 });

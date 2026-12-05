@@ -1,136 +1,155 @@
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
-// No DOM: while `h.on`, hooks are shimmed so Sidebar runs as a plain function and its element tree can be walked.
-const h = vi.hoisted(() => ({ on: false, slots: [] as unknown[], idx: 0 }));
-vi.mock('react', async (orig) => {
-  const real = await orig<typeof import('react')>();
-  return {
-    ...real,
-    useState: (init: unknown) => {
-      if (!h.on) return real.useState(init as never);
-      const i = h.idx++;
-      if (!(i in h.slots)) h.slots[i] = init;
-      return [h.slots[i], (v: unknown) => { h.slots[i] = v; }];
-    },
-    useRef: (init: unknown) => (h.on ? { current: init } : real.useRef(init as never)),
-  };
-});
-vi.mock('../ui/useDismiss', () => ({ useDismiss: () => undefined }));
+// @vitest-environment jsdom
+// U1-T02: the sidebar on the kit, selected by role and accessible name.
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FilmRowMenu, RenameField, Sidebar, TrashConfirm } from './Sidebar';
+
+afterEach(cleanup);
+const noop = (): void => undefined;
+const night = { id: 'a', name: 'Night', meta: null, pausedReason: 'quota' };
 
 describe('film row menu (PL-58)', () => {
   it('shows Rename film, Export film folder… and Move film to trash, not Locate on a film that is present', () => {
-    const html = renderToStaticMarkup(<FilmRowMenu name="A" onRename={() => undefined} onExportFolder={() => undefined} onTrash={() => undefined} />);
-    expect(html).toContain('Rename film');
-    expect(html).toContain('Export film folder…');
-    expect(html).toContain('Move film to trash');
-    expect(html).not.toContain('Locate');
+    render(<FilmRowMenu name="A" onRename={noop} onExportFolder={noop} onTrash={noop} />);
+    const menu = screen.getByRole('menu', { name: 'A actions' });
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Rename film', 'Export film folder…', 'Move film to trash']);
   });
-  it('hides an action that has no handler', () => {
-    const html = renderToStaticMarkup(<FilmRowMenu name="A" onRename={() => undefined} />);
-    expect(html).not.toContain('Move film to trash');
-    expect(renderToStaticMarkup(<FilmRowMenu name="A" onRename={() => undefined} />)).not.toContain('Export film folder');
-    expect(renderToStaticMarkup(<FilmRowMenu name="A" />)).toBe('');
+  it('hides an action that has no handler, and renders nothing with none', () => {
+    const { container } = render(<FilmRowMenu name="A" />);
+    expect(container.innerHTML).toBe('');
+    cleanup();
+    render(<FilmRowMenu name="A" onRename={noop} />);
+    expect(screen.queryByRole('menuitem', { name: 'Move film to trash' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Export film folder/ })).toBeNull();
   });
-  it('rename is an inline field and trash asks for confirmation', () => {
-    expect(renderToStaticMarkup(<RenameField name="Old" onSave={() => undefined} onCancel={() => undefined} />)).toContain('value="Old"');
-    const confirm = renderToStaticMarkup(<TrashConfirm name="Old" onConfirm={() => undefined} onCancel={() => undefined} />);
-    expect(confirm).toContain('Move to trash');
-    expect(confirm).toContain('Cancel');
+  it('offers Locate… and Resume only with their handlers', () => {
+    render(<FilmRowMenu name="A" onLocate={noop} onResume={noop} />);
+    expect(screen.getByRole('menuitem', { name: 'Locate…' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Resume' })).toBeTruthy();
   });
 });
 
-describe('import and locate (DL-96)', () => {
-  it('the menu offers Locate… when a handler is given', () => {
-    expect(renderToStaticMarkup(<FilmRowMenu name="A" onLocate={() => undefined} />)).toContain('Locate…');
+describe('rename and trash confirm', () => {
+  it('rename is a field named Film name holding the old name; Enter saves the trimmed value, Escape cancels', async () => {
+    const onSave = vi.fn();
+    const onCancel = vi.fn();
+    const user = userEvent.setup();
+    render(<RenameField name="Old" onSave={onSave} onCancel={onCancel} />);
+    const field = screen.getByRole('textbox', { name: 'Film name' });
+    expect((field as HTMLInputElement).value).toBe('Old');
+    await user.clear(field);
+    await user.type(field, '  New  {Enter}');
+    expect(onSave).toHaveBeenCalledWith('New');
+    await user.keyboard('{Escape}');
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
-  it('Import film is enabled with a handler; a missing film shows its badge', () => {
-    const html = renderToStaticMarkup(
-      <Sidebar active="home" projects={[{ id: 'a', name: 'Gone', meta: '10%', missing: true }, { id: 'b', name: 'Here', meta: '20%' }]} onOpenProject={() => undefined} onImportProject={() => undefined} />,
+  it('trash confirm is an alertdialog with Cancel and Move to trash', async () => {
+    const onCancel = vi.fn();
+    const onConfirm = vi.fn();
+    const user = userEvent.setup();
+    render(<TrashConfirm name="Old" onConfirm={onConfirm} onCancel={onCancel} />);
+    const dialog = screen.getByRole('alertdialog');
+    expect(within(dialog).getByText('Move “Old” to the trash?')).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    await user.click(within(dialog).getByRole('button', { name: 'Move to trash' }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('import, locate and +', () => {
+  it('Import film is enabled with a handler; a missing film shows its badge instead of its meta', () => {
+    render(
+      <Sidebar active="home" projects={[{ id: 'a', name: 'Gone', meta: '10%', missing: true }, { id: 'b', name: 'Here', meta: '20%' }]} onOpenProject={noop} onImportProject={noop} />,
     );
-    expect(html).toMatch(/aria-label="Import film"(?![^>]*disabled)/);
-    expect(html).toContain('Missing');
-    expect(html).not.toContain('10%');
-    expect(html).toContain('20%');
+    expect((screen.getByRole('button', { name: 'Import film' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'New film' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('Missing')).toBeTruthy();
+    expect(screen.queryByText('10%')).toBeNull();
+    expect(screen.getByText('20%')).toBeTruthy();
+  });
+  it('the + beside Films calls onNewProject', async () => {
+    const onNew = vi.fn();
+    render(<Sidebar active="providers" projects={[]} onOpenProject={noop} onNewProject={onNew} />);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'New film' }));
+    expect(onNew).toHaveBeenCalledTimes(1);
   });
 });
 
-describe('sidebar +', () => {
-  it('New film is enabled when a handler is given', () => {
-    const on = renderToStaticMarkup(<Sidebar active="providers" projects={[]} onOpenProject={() => undefined} onNewProject={() => undefined} />);
-    expect(on).toMatch(/aria-label="New film"(?![^>]*disabled)/);
+describe('destinations', () => {
+  it('marks the active one selected and calls onDestination on a click', async () => {
+    const onDestination = vi.fn();
+    render(<Sidebar active="home" projects={[]} onOpenProject={noop} onDestination={onDestination} />);
+    const list = screen.getByRole('listbox', { name: 'Destinations' });
+    expect(within(list).getByRole('option', { name: 'Home' }).getAttribute('aria-selected')).toBe('true');
+    await userEvent.setup().click(within(list).getByRole('option', { name: 'Skills' }));
+    expect(onDestination).toHaveBeenCalledWith('skills');
+  });
+  it('arrow keys and type-ahead move focus, Enter opens the focused destination', async () => {
+    const onDestination = vi.fn();
+    const user = userEvent.setup();
+    render(<Sidebar active="home" projects={[]} onOpenProject={noop} onDestination={onDestination} />);
+    screen.getByRole('option', { name: 'Home' }).focus();
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(screen.getByRole('option', { name: 'Skills' }));
+    await user.keyboard('p');
+    expect(document.activeElement).toBe(screen.getByRole('option', { name: 'Providers' }));
+    await user.keyboard('{Enter}');
+    expect(onDestination).toHaveBeenCalledWith('providers');
   });
 });
-
-type El = { type: unknown; props: Record<string, unknown> };
-/** Expands function components and collects every element (host or not) with its props. */
-function collect(node: unknown, out: El[] = []): El[] {
-  if (node === null || typeof node !== 'object') return out;
-  if (Array.isArray(node)) { node.forEach((n) => collect(n, out)); return out; }
-  const e = node as El;
-  if (e.props === undefined) return out;
-  out.push(e);
-  if (typeof e.type === 'function') collect((e.type as (p: unknown) => unknown)(e.props), out);
-  else collect(e.props['children'], out);
-  return out;
-}
-const textOf = (n: unknown): string => (typeof n === 'string' ? n : Array.isArray(n) ? n.map(textOf).join('') : n !== null && typeof n === 'object' ? textOf((n as El).props?.['children']) : '');
-const click = (els: El[], pred: (e: El) => boolean): void => {
-  const hit = els.find(pred);
-  expect(hit).toBeDefined();
-  (hit!.props['onClick'] as () => void)();
-};
-const withHooks = <T,>(fn: () => T): T => { h.on = true; h.slots = []; try { return fn(); } finally { h.on = false; } };
-const render = (props: Partial<Parameters<typeof Sidebar>[0]>) => { h.idx = 0; return collect(Sidebar({ active: 'home', projects: [{ id: 'a', name: 'Night', meta: null, pausedReason: 'quota' }], onOpenProject: () => undefined, ...props })); };
 
 describe('paused films and Resume (V17-T15)', () => {
   it('a paused row shows "Paused: <reason>"; a running one does not', () => {
-    const html = renderToStaticMarkup(<Sidebar active="home" projects={[{ id: 'a', name: 'Night', meta: null, pausedReason: 'quota' }, { id: 'b', name: 'Day', meta: null, pausedReason: null }]} onOpenProject={() => undefined} onResumeProject={() => undefined} />);
-    expect(html).toContain('Paused: quota');
-    expect(html.match(/Paused:/g)).toHaveLength(1);
-    expect(html).toContain('aria-label="Resume Night"');
+    render(<Sidebar active="home" projects={[night, { id: 'b', name: 'Day', meta: null, pausedReason: null }]} onOpenProject={noop} onResumeProject={noop} />);
+    expect(screen.getAllByText(/Paused:/)).toHaveLength(1);
+    expect(screen.getByText('Paused: quota')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Resume Night' })).toBeTruthy();
   });
-  it('the row Resume button calls onResumeProject once with the film id', () => {
+  it('the row Resume button calls onResumeProject once with the film id and does not open the film', async () => {
     const onResume = vi.fn();
-    withHooks(() => click(render({ onResumeProject: onResume }), (e) => e.props['aria-label'] === 'Resume Night'));
+    const onOpen = vi.fn();
+    render(<Sidebar active="home" projects={[night]} onOpenProject={onOpen} onResumeProject={onResume} />);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Resume Night' }));
     expect(onResume).toHaveBeenCalledTimes(1);
     expect(onResume).toHaveBeenCalledWith('a');
-  });
-  it('the row menu offers Resume only for a paused film with a handler', () => {
-    expect(renderToStaticMarkup(<FilmRowMenu name="A" onResume={() => undefined} />)).toContain('Resume');
-    expect(renderToStaticMarkup(<FilmRowMenu name="A" onRename={() => undefined} />)).not.toContain('Resume');
+    expect(onOpen).not.toHaveBeenCalled();
   });
 });
 
 describe('row actions (A-O1)', () => {
-  it('Rename saves the trimmed name through onRenameProject', () => {
-    const onRename = vi.fn();
-    withHooks(() => {
-      h.idx = 0;
-      const open = collect(Sidebar({ active: 'home', projects: [{ id: 'a', name: 'Night', meta: null }], onOpenProject: () => undefined, onRenameProject: onRename }));
-      (open.find((e) => typeof e.props['onContextMenu'] === 'function')!.props['onContextMenu'] as (x: unknown) => void)({ preventDefault: () => undefined });
-      h.idx = 0;
-      click(collect(Sidebar({ active: 'home', projects: [{ id: 'a', name: 'Night', meta: null }], onOpenProject: () => undefined, onRenameProject: onRename })), (e) => e.props['role'] === 'menuitem' && textOf(e) === 'Rename film');
-      h.idx = 0;
-      const field = collect(Sidebar({ active: 'home', projects: [{ id: 'a', name: 'Night', meta: null }], onOpenProject: () => undefined, onRenameProject: onRename })).find((e) => e.props['aria-label'] === 'Film name')!;
-      (field.props['onKeyDown'] as (x: unknown) => void)({ key: 'Enter' });
-    });
-    expect(onRename).toHaveBeenCalledWith('a', 'Night');
+  it('a click on a film row opens it', async () => {
+    const onOpen = vi.fn();
+    render(<Sidebar active="home" projects={[{ id: 'a', name: 'Night', meta: null }]} onOpenProject={onOpen} />);
+    await userEvent.setup().click(screen.getByRole('row', { name: /Night/ }));
+    expect(onOpen).toHaveBeenCalledWith('a');
   });
-  it('Move to trash calls onTrashProject only after the confirm', () => {
+  it('right-click opens the row menu; Rename saves the trimmed name through onRenameProject', async () => {
+    const onRename = vi.fn();
+    const user = userEvent.setup();
+    render(<Sidebar active="home" projects={[{ id: 'a', name: 'Night', meta: null }]} onOpenProject={noop} onRenameProject={onRename} />);
+    await user.pointer({ keys: '[MouseRight]', target: screen.getByRole('row', { name: /Night/ }) });
+    await user.click(await screen.findByRole('menuitem', { name: 'Rename film' }));
+    const field = await screen.findByRole('textbox', { name: 'Film name' });
+    await user.type(field, ' x{Enter}');
+    expect(onRename).toHaveBeenCalledWith('a', 'Night x');
+  });
+  it('Move to trash calls onTrashProject only after the confirm', async () => {
     const onTrash = vi.fn();
-    const sidebar = (): El[] => { h.idx = 0; return collect(Sidebar({ active: 'home', projects: [{ id: 'a', name: 'Night', meta: null }], onOpenProject: () => undefined, onTrashProject: onTrash })); };
-    withHooks(() => {
-      (sidebar().find((e) => typeof e.props['onContextMenu'] === 'function')!.props['onContextMenu'] as (x: unknown) => void)({ preventDefault: () => undefined });
-      click(sidebar(), (e) => e.props['role'] === 'menuitem' && textOf(e) === 'Move film to trash');
-      expect(onTrash).not.toHaveBeenCalled();
-      click(sidebar(), (e) => textOf(e) === 'Move to trash' && e.props['onClick'] !== undefined);
-    });
+    const user = userEvent.setup();
+    render(<Sidebar active="home" projects={[{ id: 'a', name: 'Night', meta: null }]} onOpenProject={noop} onTrashProject={onTrash} />);
+    await user.pointer({ keys: '[MouseRight]', target: screen.getByRole('row', { name: /Night/ }) });
+    await user.click(await screen.findByRole('menuitem', { name: 'Move film to trash' }));
+    expect(onTrash).not.toHaveBeenCalled();
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Move to trash' }));
     expect(onTrash).toHaveBeenCalledWith('a');
   });
-  it('the + beside Films calls onNewProject (the Providers destination wires it to the New film dialog)', () => {
-    const onNew = vi.fn();
-    withHooks(() => click(render({ active: 'providers', projects: [], onNewProject: onNew }), (e) => e.props['aria-label'] === 'New film'));
-    expect(onNew).toHaveBeenCalledTimes(1);
+  it('Shift+F10 on a focused row opens its menu', async () => {
+    const user = userEvent.setup();
+    render(<Sidebar active="home" projects={[{ id: 'a', name: 'Night', meta: null }]} onOpenProject={noop} onTrashProject={noop} />);
+    screen.getByRole('row', { name: /Night/ }).focus();
+    await user.keyboard('{Shift>}{F10}{/Shift}');
+    expect(await screen.findByRole('menu', { name: 'Night actions' })).toBeTruthy();
   });
 });

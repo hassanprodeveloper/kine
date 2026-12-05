@@ -8,7 +8,7 @@ test('DL101 Export film folder… asks for a folder, then sends project.exportFo
   const side = page.locator('[data-shell="sidebar"]');
   const row = side.locator('[data-film-id]').first();
   const id = await row.getAttribute('data-film-id');
-  await row.locator('a').click({ button: 'right' });
+  await side.getByRole('row').first().click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Export film folder…' }).click();
   await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands)).map((c) => c.type)).toEqual(['export.chooseDestination', 'project.exportFolder']);
   const sent = await page.evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands);
