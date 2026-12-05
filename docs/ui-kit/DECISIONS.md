@@ -40,3 +40,4 @@ The U1 verification (G4) found `home-spec full` at 5.63 % against a 5.61 % limit
 
 ## U3-T03: Composer toolbar overlap (supervisor ruling)
 - `Composer.tsx` belongs to U3-T01 (merged) and is outside U3-T03's Files. U3-T03 does not edit it. It notes the overlap in its report and re-shoots only at 1-minute load below 40. If the U3 close confirms the overlap, the fix goes to a new card, U3-T07.
+- (g) U5-T02 disabled tooltips. On a disabled Undo or Redo the tooltip holds only the label and the key caps, with no reason why the button is disabled, so a missing tooltip loses nothing. Accept the kit's behavior: a spec asserts that hovering a disabled Undo either opens the tooltip or does not, whichever the kit actually does, and the report records which. Do not add a hover span. Recorded as A-U5-T02-5. A-U1-T05-2 stays open for the disabled-reason tooltips (PlanTab and others).
