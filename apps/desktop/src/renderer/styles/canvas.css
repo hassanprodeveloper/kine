@@ -31,3 +31,6 @@
 /* U5-T01 (A-U5-T01-3, G5, DUX12): keyboard focus on a node is the kit ring, separate from the brand-mark selection outline. */
 .react-flow__node:focus { outline: none; }
 .react-flow__node:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+/* U5-T02 (DECISIONS U5-T02 (f)): the canvas toolbar, zoom pill and minimap frame share one radius; surface, border and shadow stay in bundle.css. */
+.k-ctoolbar, .k-zoom, .k-minimap { border-radius: var(--kit-radius-lg); }
