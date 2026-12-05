@@ -4,6 +4,7 @@ import type { Key } from 'react-aria-components/ListBox';
 import {
   Button, Dialog, DialogFooter, GridList, GridListItem, Heading, IconButton, ListBox, ListBoxItem, Menu, MenuItem, Modal, Popover, SearchField, TextField,
 } from '../ui/kit';
+import './Sidebar.css';
 import { Icon, ICONS, type IconKey } from './icons';
 
 export interface SidebarProject {
@@ -189,7 +190,7 @@ export function Sidebar({ active, projects, onDestination, onOpenProject, onNewP
         <IconButton icon={ICONS.plus} aria-label="New film" onPress={onNewProject} isDisabled={onNewProject === undefined} />
       </div>
       <div ref={listRef} onContextMenu={onContextMenu} onKeyDown={onKeyDown}>
-        <GridList aria-label="Films" onAction={(key) => onOpenProject(String(key))}>
+        <GridList aria-label="Films" layout="stack" onAction={(key) => onOpenProject(String(key))}>
           {projects.map((p) => (
             <GridListItem key={p.id} id={p.id} textValue={p.name} data-film-id={p.id}>
               {mode?.id === p.id && mode.kind === 'rename' ? (
