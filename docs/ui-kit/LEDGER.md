@@ -9,7 +9,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | P0 Spike | done, owner go 2026-12-05 | owner go/no-go in `DECISIONS.md` |
 | U0 | cut: 7 cards; order T01 → T02 → T03 → {T04 ∥ T05 ∥ T06} → T07 (after T04) | verifier PASS (DL-125) |
 | U1 | cut: 8 cards; order T01 → {T02 ∥ T03 ∥ T04} → {T05 ∥ T08} → T07 → T06 | verifier PASS (DL-125) |
-| U2 | rows (cut after P0 go) | owner-approved shots |
+| U2 | cut: 4 cards; order T01 → T02 → T03 → T04 (all touch setup rows of `baseline.tsv`, A-U2-1) | verifier PASS (DL-125) |
 | U3 | rows (cut after P0 go) | owner-approved shots |
 | U4 | rows (cut after P0 go) | owner-approved shots |
 | U5 | rows (cut after P0 go) | owner-approved shots |
@@ -39,6 +39,10 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U1-T08 | todo | kine-builder | kine-reviewer | | 0 |
 | U1-T07 | todo | kine-builder | kine-reviewer | | 0 |
 | U1-T06 | todo | kine-builder | kine-reviewer | | 0 |
+| U2-T01 | todo | kine-builder | kine-reviewer | | 0 |
+| U2-T02 | todo | kine-builder | kine-reviewer | | 0 |
+| U2-T03 | todo | kine-builder | kine-reviewer | | 0 |
+| U2-T04 | todo | kine-builder | kine-reviewer | | 0 |
 
 ## Token use per slice (owner fills from `out/run/usage.tsv` at slice close)
 
