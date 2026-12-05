@@ -51,7 +51,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U3-T05 | todo | kine-builder | kine-reviewer | | 0 |
 | U5-T01 | done | kine-builder | kine-reviewer | 30c25955 | 2 |
 | U5-T02 | done | kine-builder | kine-reviewer | 8f51a540 | 2 |
-| U5-T03 | blocked: gate failed 3 times | kine-builder | kine-reviewer | 3d335259 | 3 |
+| U5-T03 | done | kine-builder | kine-reviewer | 633c5745 | 3 |
 | U5-T04 | done | kine-builder | kine-reviewer | 2bce8cb5 | 2 |
 | U5-T05 | done | kine-builder | kine-reviewer | d6e59746 | 2 |
 | U5-T07 | todo | kine-builder | kine-reviewer | | 0 |
