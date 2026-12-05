@@ -6,7 +6,8 @@ Kine is an open-source Electron desktop AI film studio (script → shots → exp
 
 Every plan in this repo runs the same way, whatever its name. A **plan directory** holds `README.md` (index, slices, order), `CONVENTIONS.md` (rules for every task), `RUNBOOK.md`, `LEDGER.md` (row status), `DECISIONS.md` (append-only rulings), `OPEN.md` (questions with defaults, `A-xx` assumptions) and `tasks/` (slice notes `<slice>.md`, one card per task `<ID>.md`). `scripts/plan-run.sh` runs it: a script orchestrates, headless agents build and review one card each, `scripts/task-gate.sh` decides, the Opus verifier closes each slice. The active plan and its branch are in `docs/process/active-plan`.
 
-- **Active plan:** `docs/film-workflow/` (Layer 1 workflow v2, branch `feature/film-workflow-v2`). Its README lists the slices, run order and parallel lanes.
+- **Active plan:** `docs/ui-kit/` (React Aria component system, DL-124, branch `feature/ui-redesign-using-react-aria`). Its README lists the slices, run order and parallel lanes.
+- **Finished plans:** `docs/film-workflow/` (Layer 1 workflow v2, V0–V17).
 - **Finished/paused plans:** `docs/redesign/` (redesign S1–S23; `scripts/redesign-run.sh` pins it).
 - **A new plan** copies that layout, gets a line in `docs/process/active-plan`, and is cut into cards with `bash scripts/plan-run.sh --cut <slice>` before its rows run.
 - **A builder's task is one card**, `<plan>/tasks/<ID>.md`, with the shared rules in `<plan>/CONVENTIONS.md`. Read the card, the conventions and the files the card cites; plan history stays out of tasks (DL-65).
@@ -14,7 +15,7 @@ Every plan in this repo runs the same way, whatever its name. A **plan directory
 
 ## Sources of truth (higher wins; report a conflict)
 
-0. **UI, workflow, behavior:** `docs/kine-system-design-handoff/` (read-only): `design/reference/*.html` → `design/components/bundle.css` + `design/tokens/tokens.css` → `design/docs/behavior-and-motion.md` + `workflow-requirements.md` → other handoff docs → PNGs (checking only) (DL-49).
+0. **Components:** the React Aria kit in `apps/desktop/src/renderer/ui/kit/`, themed with handoff tokens (DL-124). **UI, workflow, behavior otherwise:** `docs/kine-system-design-handoff/` (read-only): `design/reference/*.html` → `design/components/bundle.css` + `design/tokens/tokens.css` → `design/docs/behavior-and-motion.md` + `workflow-requirements.md` → other handoff docs → PNGs (checking only) (DL-49).
 1. `docs/spec/README.md` decision log (DL-xx).
 2. `docs/spec/*.md`, the technical spec.
 3. The task: a card of the active plan (`<plan>/tasks/<ID>.md`), or a row in `docs/spec/PLAN.md` / `docs/plans/slice-<N>.md` for the original Kine slices.
