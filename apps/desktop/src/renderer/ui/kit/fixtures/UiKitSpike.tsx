@@ -6,7 +6,7 @@ import { Button } from '../Button';
 import { IconButton } from '../IconButton';
 import { Checkbox } from '../Checkbox';
 import { ComboBox, ComboBoxItem } from '../ComboBox';
-import { Dialog, DialogTrigger, Heading } from '../Dialog';
+import { Dialog, DialogBody, DialogFooter, DialogTrigger, Heading } from '../Dialog';
 import { GridList, GridListItem } from '../GridList';
 import { ListBox, ListBoxItem } from '../ListBox';
 import { Menu, MenuItem, MenuTrigger } from '../Menu';
@@ -40,6 +40,66 @@ import './UiKitSpike.css';
 const TAKES = ['Take 1', 'Take 2', 'Take 3', 'Take 4'];
 const SHOT_ROWS = [['s1', 'Shot 01', 'Wide', '4 s'], ['s2', 'Shot 02', 'Medium', '6 s'], ['s3', 'Shot 03', 'Close-up', '3 s'], ['s4', 'Shot 04', 'Wide', '5 s']];
 const SHOTS = ['Wide', 'Medium', 'Close-up'];
+
+// U0-T07: a dirty-aware Modal with a field, a Menu inside it and a Cancel/Save DialogFooter.
+function RenameShotModal() {
+  const [name, setName] = useState('');
+  return (
+    <DialogTrigger onOpenChange={(o) => { if (o) setName(''); }}>
+      <Button variant="secondary">Rename shot</Button>
+      <Modal isDirty={name !== ''}>
+        <Dialog>
+          {({ close }) => (
+            <>
+              <Heading slot="title">Rename shot</Heading>
+              <DialogBody>
+                <TextField label="Shot name" value={name} onChange={setName} />
+                <MenuTrigger>
+                  <Button variant="quiet">Shot actions</Button>
+                  <Menu aria-label="Shot actions">
+                    <MenuItem id="dup">Duplicate shot</MenuItem>
+                    <MenuItem id="del">Delete shot</MenuItem>
+                  </Menu>
+                </MenuTrigger>
+              </DialogBody>
+              <DialogFooter>
+                <Button variant="secondary" onPress={close}>Cancel</Button>
+                <Button variant="primary" onPress={close}>Save</Button>
+              </DialogFooter>
+            </>
+          )}
+        </Dialog>
+      </Modal>
+    </DialogTrigger>
+  );
+}
+
+// U0-T07 (DUX5): a body longer than the window scrolls inside the dialog.
+function LongNotesModal() {
+  return (
+    <DialogTrigger>
+      <Button variant="secondary">Long notes</Button>
+      <Modal>
+        <Dialog>
+          {({ close }) => (
+            <>
+              <Heading slot="title">Long notes</Heading>
+              <DialogBody>
+                {Array.from({ length: 40 }, (_, i) => (
+                  <p key={i}>Note {i + 1}. The camera holds on the harbour while the light fades and the crowd thins out.</p>
+                ))}
+              </DialogBody>
+              <DialogFooter>
+                <Button variant="secondary" onPress={close}>Cancel</Button>
+                <Button variant="primary" onPress={close}>Done</Button>
+              </DialogFooter>
+            </>
+          )}
+        </Dialog>
+      </Modal>
+    </DialogTrigger>
+  );
+}
 
 export default function UiKitSpike() {
   const readTheme = (): 'dark' | 'light' => (document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
@@ -136,16 +196,20 @@ export default function UiKitSpike() {
                   {({ close }) => (
                     <>
                       <Heading slot="title">Approve S05 · Night crossing?</Heading>
-                      <p>Approving locks the scene text, characters, looks and location.</p>
-                      <div className="spike__row">
+                      <DialogBody>
+                        <p>Approving locks the scene text, characters, looks and location.</p>
+                      </DialogBody>
+                      <DialogFooter>
                         <Button variant="secondary" onPress={close}>Cancel</Button>
                         <Button variant="primary" onPress={close}>Approve scene</Button>
-                      </div>
+                      </DialogFooter>
                     </>
                   )}
                 </Dialog>
               </Modal>
             </DialogTrigger>
+            <RenameShotModal />
+            <LongNotesModal />
           </div>
           <Select label="Model" defaultSelectedKey="veo">
             <SelectItem id="veo">Veo</SelectItem>

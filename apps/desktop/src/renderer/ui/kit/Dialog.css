@@ -1,14 +1,38 @@
 @import './theme.css';
 
+/* DUX5: a column. Heading and footer are fixed; the body scrolls. */
 .react-aria-Dialog {
   outline: none;
   max-height: inherit;
   box-sizing: border-box;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   padding: var(--spacing-10);
 
   .react-aria-Heading[slot='title'] {
+    flex: none;
     margin-top: 0;
     margin-bottom: 1em;
+  }
+
+  /* A dialog without DialogBody/DialogFooter still scrolls as a whole. */
+  > :not(.react-aria-Heading, .kit-DialogFooter) {
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+
+  .kit-DialogBody {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  .kit-DialogFooter {
+    flex: none;
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--spacing-2);
+    padding-top: var(--spacing-4);
   }
 }

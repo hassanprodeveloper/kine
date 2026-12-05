@@ -1,5 +1,7 @@
 // V13-T12: the one place overlays (menus, drop-downs, tooltips, popovers, modals) learn about an outside pointer-down
 // and Escape. No overlay registers its own document listener for this.
+// U0-T07: kit overlays (K/ Modal, Dialog, Popover, Menu, Tooltip) dismiss through React Aria and do not use this.
+// It stays, unchanged, for the surfaces not yet on the kit: hand-built menus, tooltips and dialogs, until U1-U8 move them.
 import { useEffect, useRef, type RefObject } from 'react';
 
 /** The slice of `document` the helper needs; a test passes a plain EventTarget. */

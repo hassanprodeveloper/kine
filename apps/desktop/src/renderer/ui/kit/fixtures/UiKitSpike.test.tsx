@@ -72,6 +72,18 @@ describe('ui-kit-spike keyboard and roles', () => {
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(expect.arrayContaining(['Mara', 'Idris', 'Noor']));
   });
 
+  it('has the Rename shot and Long notes modals, with a DialogFooter and a scrolling body', async () => {
+    const user = userEvent.setup();
+    render(<UiKitSpike />);
+    await user.click(screen.getByRole('button', { name: 'Long notes' }));
+    const dialog = screen.getByRole('dialog', { name: 'Long notes' });
+    expect(within(dialog).getAllByText(/^Note \d+\./).length).toBe(40);
+    expect(within(dialog).getByRole('button', { name: 'Done' }).parentElement?.className).toContain('kit-DialogFooter');
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Rename shot' }));
+    expect(within(screen.getByRole('dialog', { name: 'Rename shot' })).getByRole('textbox', { name: 'Shot name' })).toBeTruthy();
+  });
+
   it('names the theme the toggle switches to, from the document data-theme', async () => {
     render(<UiKitSpike />);
     expect(screen.getByRole('button', { name: 'Light theme' })).toBeTruthy();

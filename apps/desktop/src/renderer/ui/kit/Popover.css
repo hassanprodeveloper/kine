@@ -12,6 +12,8 @@
   font: var(--font-size) var(--font-sans);
   padding: 8px;
   overflow: auto;
+  /* A-U0-T07-1: above a modal, so a popover opened inside a dialog shows. */
+  z-index: calc(var(--z-modal) + 1);
 
   &[data-trigger='MenuTrigger'],
   &[data-trigger='SubmenuTrigger'] {

@@ -32,6 +32,8 @@
 | A-U0-T03-1 | Kit Button default `variant` is `secondary` (the starter defaults to `primary`), so a screen never gets a second primary by omission. Icon size comes from `R/ui/icon.ts` `ICON` (16, stroke 1.75): the handoff has no icon-size token. |
 | A-U0-T04-1 | Collection items (ListBox, GridList, Table, Tree, Tab, Tag) draw the 2 px `--focus-ring` ring inset (offset -2 px), because their scroll containers clip an outside ring (DECISIONS 2026-12-05). Every other control keeps the 2 px outside offset. |
 | A-U0-T07-1 | Kit modal overlay starts below the title bar (`--layout-titlebar`, 44 px) so the window stays draggable and the macOS traffic lights usable while a modal is open; popovers and tooltips sit at `calc(var(--z-modal) + 1)` so they show above dialogs (token `--z-popover` 40 is below `--z-modal` 50). |
+| A-U0-T07-2 | `K/Dialog.tsx` also exports `DialogBody` (the scrolling middle of the Dialog column); DUX5 needs a body element to scroll between the fixed heading and `DialogFooter`. |
+| A-U0-T07-3 | The kit modal overlay is `position: fixed` below the title bar (`inset: var(--layout-titlebar) 0 0`) and the Modal's max size is `100%` of it minus `2 × var(--space-6)`: React Aria's `--page-width/--page-height` are the whole scrolling page, not the window, so they cannot size a window-fit dialog. |
 
 ## 3. New UI rows (`A-<TaskID>-<n>`)
 

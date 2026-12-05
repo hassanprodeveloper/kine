@@ -8,6 +8,7 @@
   color: var(--highlight-foreground);
   forced-color-adjust: none;
   outline: none;
+  z-index: calc(var(--z-modal) + 1);
   padding: var(--spacing-1) var(--spacing-2);
   max-width: 150px;
   /* fixes FF gap */
