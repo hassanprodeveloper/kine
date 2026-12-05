@@ -22,14 +22,15 @@ test.describe('fixture', () => {
   });
 });
 
-// DL-90 on the live ProjectScreen (live-seeded fixture): no Outline/Assets switch and no Share (DL-77).
+// DL-90 on the live ProjectScreen (live-seeded fixture): no Outline/Assets switch and no Share (DL-77). The Canvas/List switch is product since V14-T16.
 test('M8 live-seeded: no shell switch and no Share', async ({ page }) => {
   await page.goto('/?fixture=canvas-app-view&source=live');
   const inspector = page.getByRole('complementary', { name: 'Inspector' });
   await expect(inspector).toBeVisible();
   await expect(page.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Assets', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'List', exact: true })).toHaveCount(0);
   await expect(inspector).toBeVisible();
-  expect(await page.evaluate(() => (window as unknown as { __kineFixtureCommands: unknown[] }).__kineFixtureCommands)).toEqual([]);
+  // Opening the canvas sends no user command: only the read-only `shot.preflight` each shot card runs on mount (V17-T16).
+  const sent = await page.evaluate(() => (window as unknown as { __kineFixtureCommands: { type: string }[] }).__kineFixtureCommands.map((c) => c.type));
+  expect(sent.filter((t) => t !== 'shot.preflight')).toEqual([]);
 });

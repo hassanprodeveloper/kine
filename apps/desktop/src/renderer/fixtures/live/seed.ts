@@ -643,7 +643,11 @@ function homeCatalog(): CatalogModelsResult {
       resolutions: RES[m.id]!,
       refs: { images: m.limits.image ?? 0, videos: m.limits.video ?? 0, audios: m.limits.audio ?? 0 },
       frames: m.frames,
+      nativeAudio: 'none',
+      draft: { kind: 'none' },
     },
+    params: [],
+    rules: [],
   }));
   const seedance: CatalogModelsResult['optionSpecs'][string] = [
     { key: 'aspect', type: 'enum', label: 'Aspect', default: '16:9', options: [{ value: '16:9', label: '16:9' }, { value: '9:16', label: '9:16' }, { value: '1:1', label: '1:1' }] },

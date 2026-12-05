@@ -656,3 +656,15 @@ describe('report-issue seed (DL-99, S20-T07)', () => {
     expect(port.commands.map((c) => c.type)).toEqual(['take.reportIssue', 'take.revise']);
   });
 });
+
+describe('live catalog manifests feed the generation form (U0-T08)', () => {
+  it.each(['canvas-full-pipeline', 'home-a-history'])('%s: every catalog model has params, rules and a draft capability', (name) => {
+    const r = answerQuery(LIVE_SEEDS[name]!, 'catalog.models') as { models: { params?: unknown; rules?: unknown; capabilities: { draft?: { kind?: string } } }[] };
+    expect(r.models.length).toBeGreaterThan(0);
+    for (const m of r.models) {
+      expect(Array.isArray(m.params)).toBe(true);
+      expect(Array.isArray(m.rules)).toBe(true);
+      expect(['native', 'none']).toContain(m.capabilities.draft?.kind);
+    }
+  });
+});
