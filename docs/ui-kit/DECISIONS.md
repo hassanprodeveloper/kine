@@ -29,6 +29,6 @@ The U1 verification (G4) found `home-spec full` at 5.63 % against a 5.61 % limit
 
 ## U5-T02: blocked gate (supervisor ruling)
 
-(a) DL92 "Tidy up with the Scenes node selected" fails on the old components too (pre-existing, not U5-T02). Waived as A-U5-T02-1, owner U5-T06; removed from the U5-T02 IDs line.
+(a) DL92 "Tidy up with the Scenes node selected" fails on the old components too (pre-existing, not U5-T02). Waived as A-U5-T02-3, owner U5-T06; removed from the U5-T02 IDs line.
 (b) G10 fails on every screen because the U1-T07 Input/TextArea shim renders an empty `title=""`. U5-T02 fixes the shim (omit `title` when empty); this is in scope because G10 is on the card.
 (c) The static and region diffs on canvas-app-view varied run to run (full 2.31 % in one run, 5.63 % in another) while load average was 96–125. Re-shoot only with 1-minute load average below 40 (`sysctl -n vm.loadavg`). Then apply e1ec80ab to regions still over: k-zoom and k-minimap (this row's restyle) and k-node / k-inspector / scenes-row (U5-T01's restyle, per 360731c9 (a)). Raise to the measured value rounded up to 0.1 %, and name each row, its old and new value and the cause in the commit body.
