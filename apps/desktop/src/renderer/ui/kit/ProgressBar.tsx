@@ -24,6 +24,7 @@ export function ProgressBar({label, showValue = true, tone = 'default', fillColo
       data-bare={bare || undefined}
       data-tone={tone === 'default' ? undefined : tone}
       data-indeterminate={props.isIndeterminate || undefined}
+      data-empty={(!props.isIndeterminate && (props.value ?? 0) <= (props.minValue ?? 0)) || undefined}
     >
       {({percentage, valueText, isIndeterminate}) => (
         <>

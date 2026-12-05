@@ -87,6 +87,11 @@
     width: 100%;
   }
 
+  /* An empty bar shows no fill (no sliver from the margin and ring). */
+  &[data-empty] .fill {
+    visibility: hidden;
+  }
+
   &[data-tone='success'] .fill {
     --tint: var(--success);
     --tint-900: oklch(from var(--success) 35% c h);
@@ -96,6 +101,13 @@
   &[data-indeterminate] .fill {
     width: 35%;
     animation: k-progress-slide 1.2s ease-in-out infinite;
+    /* One fill treatment: the same sheen as determinate bars, not the starter's diagonal stripes. */
+    background-image: linear-gradient(
+      to right,
+      oklch(from var(--tint) 58% c h) 0px,
+      oklch(from var(--tint) 72% c h) 20px,
+      oklch(from var(--tint) 58% c h) 40px
+    );
 
     @media (prefers-reduced-motion: reduce) {
       animation: none;
