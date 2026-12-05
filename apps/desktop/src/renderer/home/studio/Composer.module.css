@@ -1,0 +1,30 @@
+/* U3-T07: the bar keeps each control's natural width and wraps when space runs out; the prompt gets a Kine-token inset
+   (bundle.css `.k-composer textarea` sets padding 0 4px at lower specificity than this module's doubled class). */
+.bar.bar {
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+}
+.bar.bar > * {
+  flex: none;
+  white-space: nowrap;
+}
+.bar.bar > .spacer {
+  flex: 1 0 0;
+}
+.prompt.prompt textarea {
+  padding: var(--space-2) var(--space-3);
+  box-sizing: border-box;
+}
+/* The kit treats a button whose only element child is an svg as icon-only (Button.css `:has(> svg:only-child)`, width
+   --spacing-6), which also catches a text chip with a chevron, and a toggle with an icon. Labelled text buttons keep
+   their natural width and padding; the aria-label buttons (More options, Refine, Generate) stay icon-only (A-U3-T07-1). */
+.bar.bar button:not([aria-label]),
+.bar.bar button:not([aria-label]):has(> svg:only-child),
+.bar.bar button:not([aria-label]):has(> span > svg:only-child) {
+  width: auto;
+  padding: 0 var(--space-3);
+  gap: var(--space-1);
+}
+.bar.bar button[data-size='sm']:not([aria-label]) {
+  padding: 0 var(--space-2);
+}

@@ -7,6 +7,7 @@ import { SkillPicker } from '../../skills/SkillPicker';
 import { toast } from '../../ui/Toast';
 import { Button, IconButton, Menu, MenuItem, MenuSection, MenuTrigger, Separator, TextArea, ToggleButton, ToggleButtonGroup, Header } from '../../ui/kit';
 import { groupByProvider, reconcileOptions, type OptionValues } from './logic';
+import css from './Composer.module.css';
 import { RefsStrip } from './RefsStrip';
 import type { MediaType, RefTag, StudioModel, StudioRef } from './types';
 
@@ -102,8 +103,8 @@ export function Composer(p: ComposerProps) {
   return (
     <div className="k-composer">
       <RefsStrip refs={p.refs} model={model} type={p.type} onAdd={p.onAddRef} onDropFiles={p.onDropFiles} limitHit={p.limitHit} onRemove={p.onRemoveRef} onTag={p.onTagRef} />
-      <TextArea aria-label="Prompt" placeholder="Describe what to generate" value={p.prompt} onChange={p.onPrompt} />
-      <div className="k-composer__bar">
+      <TextArea className={css.prompt} aria-label="Prompt" placeholder="Describe what to generate" value={p.prompt} onChange={p.onPrompt} />
+      <div className={`k-composer__bar ${css.bar}`}>
         <ToggleButtonGroup
           aria-label="Type"
           selectionMode="single"
@@ -174,7 +175,7 @@ export function Composer(p: ComposerProps) {
         <Button size="sm" aria-label="More options">
           <Icon name="sliders" size={14} />
         </Button>
-        <span className="k-composer__spacer" />
+        <span className={`k-composer__spacer ${css.spacer}`} />
         {p.showSkills === true ? <SkillPicker label="Skills" scope={{ stepId: 'studio.refinePrompt' }} /> : null}
         <ToggleButton variant="secondary" aria-label="Refine prompt with Claude" isSelected={p.refine === true} onChange={() => p.onRefine?.()}>
           <Icon name="sparkle" size={16} />
