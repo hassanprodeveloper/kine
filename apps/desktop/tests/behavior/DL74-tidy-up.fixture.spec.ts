@@ -37,7 +37,7 @@ function expectNoOverlap(bs: Box[]): void {
 
 test('DL74 Tidy up leaves no two nodes intersecting', async ({ page }) => {
   await ready(page);
-  await page.locator('.k-ctoolbar').getByRole('button', { name: 'Tidy up' }).click();
+  await page.getByRole('toolbar', { name: 'Canvas tools' }).getByRole('button', { name: 'Tidy up' }).click();
   await settle(page);
   const bs = await boxes(page);
   expectNoOverlap(bs);

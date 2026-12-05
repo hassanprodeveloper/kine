@@ -10,8 +10,8 @@ test('DL74 dragging a node onto another leaves the two boxes apart', async ({ pa
   await exposeLayout(page);
   await page.goto('/?fixture=canvas-app-view&source=live');
   await expect(page.locator('.react-flow__node').first()).toBeAttached({ timeout: 15_000 });
-  await page.locator('.k-ctoolbar').getByRole('button', { name: 'Fit to screen' }).click();
-  await page.locator('.k-zoom').getByRole('button', { name: 'Zoom out' }).click();
+  await page.getByRole('toolbar', { name: 'Canvas tools' }).getByRole('button', { name: 'Fit to screen' }).click();
+  await page.getByRole('toolbar', { name: 'Zoom' }).getByRole('button', { name: 'Zoom out' }).click();
   let prev = '';
   await expect
     .poll(async () => {

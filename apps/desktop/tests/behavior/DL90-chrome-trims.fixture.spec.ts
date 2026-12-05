@@ -8,19 +8,19 @@ async function ready(page: Page): Promise<void> {
   await expect(page.locator('.react-flow__node').first()).toBeAttached({ timeout: 15_000 });
 }
 
-test('the Outline aside has no Assets tab and the toolbar has two items', async ({ page }) => {
+test('the Outline aside has no Assets tab and the toolbar has Fit, Tidy up, Undo and Redo (A-V17-5)', async ({ page }) => {
   await ready(page);
   await expect(page.getByRole('button', { name: 'Assets', exact: true })).toHaveCount(0);
   await expect(page.getByRole('complementary', { name: 'Outline' }).getByText('Pipeline')).toBeVisible();
   const tools = page.getByRole('toolbar', { name: 'Canvas tools' }).getByRole('button');
-  await expect(tools).toHaveCount(2);
-  await expect(page.getByRole('button', { name: 'Redo', exact: true })).toHaveCount(0);
+  await expect(tools).toHaveCount(4);
+  await expect(page.getByRole('button', { name: 'Redo', exact: true })).toHaveCount(1);
 });
 
 test('the toolbar sits 12 px right of the minimap, bottom-aligned', async ({ page }) => {
   await ready(page);
   const mm = (await page.locator('.k-minimap').boundingBox())!;
-  const tb = (await page.locator('.k-ctoolbar').boundingBox())!;
+  const tb = (await page.getByRole('toolbar', { name: 'Canvas tools' }).boundingBox())!;
   expect(Math.round(tb.x - (mm.x + mm.width))).toBe(12);
   expect(Math.round(tb.y + tb.height)).toBe(Math.round(mm.y + mm.height));
 });

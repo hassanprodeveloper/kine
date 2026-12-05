@@ -3,7 +3,7 @@
 import { Icon, type IconKey } from '../../shell/icons';
 import { MINIMAP_MIN_WINDOW } from './Minimap';
 import { useEffect, useState } from 'react';
-import { Tooltip } from '../../ui/Tooltip';
+import { Button, Keyboard, Separator, Toolbar, Tooltip, TooltipTrigger } from '../../ui/kit';
 
 export interface CanvasTool {
   id: string;
@@ -39,27 +39,25 @@ export function CanvasToolbar({ items, onPress }: CanvasToolbarProps) {
   }, []);
   return (
     <div style={{ position: 'absolute', left: wide ? LEFT_BESIDE_MINIMAP : LEFT_NO_MINIMAP, bottom: 16, zIndex: 'var(--z-canvas-ui)' }}>
-      <div>
-        <div className="k-ctoolbar" role="toolbar" aria-label="Canvas tools">
-          {items.map((t, i) =>
-            t === 'sep' ? (
-              <span key={`sep-${i}`} className="k-ctoolbar__sep" />
-            ) : (
-              <Tooltip key={t.id} text={t.label} keys={t.keys} placement="top">
-              <button
-                type="button"
-                className="k-iconbtn"
-                aria-label={t.label}
-                disabled={t.disabled === true}
-                onClick={() => onPress(t.id)}
-              >
+      <Toolbar className="k-ctoolbar" aria-label="Canvas tools">
+        {items.map((t, i) =>
+          t === 'sep' ? (
+            <Separator key={`sep-${i}`} orientation="vertical" />
+          ) : (
+            <TooltipTrigger key={t.id}>
+              <Button variant="quiet" data-icon-only="" aria-label={t.label} isDisabled={t.disabled === true} onPress={() => onPress(t.id)}>
                 {t.icon !== null && <Icon name={t.icon} size={18} />}
-              </button>
+              </Button>
+              <Tooltip placement="top">
+                {t.label}
+                {t.keys?.map((k, ki) => (
+                  <Keyboard key={k} style={ki === 0 ? { marginInlineStart: 'var(--spacing-2)' } : undefined}>{k}</Keyboard>
+                ))}
               </Tooltip>
-            ),
-          )}
-        </div>
-      </div>
+            </TooltipTrigger>
+          ),
+        )}
+      </Toolbar>
     </div>
   );
 }

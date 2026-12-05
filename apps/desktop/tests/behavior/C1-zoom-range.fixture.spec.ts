@@ -32,7 +32,7 @@ async function emptyPoint(page: Page): Promise<{ x: number; y: number }> {
 
 test('C1 canvas-app-view (live-seeded) pill reads 100 % and a click on the level resets after a zoom out', async ({ page }) => {
   await ready(page);
-  const pill = page.locator('.k-zoom');
+  const pill = page.getByRole('toolbar', { name: 'Zoom' });
   await expect(pill).toContainText('100%');
   await pill.getByRole('button', { name: 'Zoom out' }).click();
   await expect.poll(() => scale(page)).toBeLessThan(1);
@@ -68,8 +68,8 @@ test('C1 wheel zoom stops at 400% and at 10%, and moves only the viewport transf
 
 test('C1 Zoom in raises the level and Fit returns to the fitted level', async ({ page }) => {
   await ready(page);
-  const pill = page.locator('.k-zoom');
-  await page.locator('.k-ctoolbar').getByRole('button', { name: 'Fit to screen' }).click();
+  const pill = page.getByRole('toolbar', { name: 'Zoom' });
+  await page.getByRole('toolbar', { name: 'Canvas tools' }).getByRole('button', { name: 'Fit to screen' }).click();
   await expect.poll(() => scale(page)).not.toBe(1);
   const fitted = await scale(page);
 
@@ -79,7 +79,7 @@ test('C1 Zoom in raises the level and Fit returns to the fitted level', async ({
   await pill.getByRole('button', { name: 'Zoom out' }).click();
   await expect.poll(() => scale(page)).toBeLessThan(fitted);
 
-  await page.locator('.k-ctoolbar').getByRole('button', { name: 'Fit to screen' }).click();
+  await page.getByRole('toolbar', { name: 'Canvas tools' }).getByRole('button', { name: 'Fit to screen' }).click();
   await expect.poll(() => scale(page)).toBeCloseTo(fitted, 5);
 });
 
