@@ -1,6 +1,6 @@
 // The canvas outline, k-tree (OutlineTree.md; markup from reference/canvas-app-view.html).
 // Pipeline stages, then scenes, then shots, indented 16px per level, a state dot at the right.
-// Kit Tree (single selection, type-ahead). Selecting a row and asks the canvas to pan to that node (C8).
+// Kit Tree (single selection, type-ahead). Selecting a row asks the canvas to pan to that node (C8).
 import { useMemo, useState } from 'react';
 import type { Key, Selection } from 'react-aria-components';
 import { Tree, TreeItem, TreeItemContent } from '../../ui/kit';
@@ -10,6 +10,9 @@ import { Icon, type IconKey } from '../../shell/icons';
 export type OutlineState = 'ok' | 'run';
 
 const DOT: Record<OutlineState, string> = { ok: 'var(--success)', run: 'var(--brand-mark)' };
+
+/** The rows' own disclosure glyphs: the kit Tree draws the one chevron, on rows that have children. */
+const DISCLOSURE: ReadonlySet<IconKey> = new Set<IconKey>(['chevr', 'chevd']);
 
 export interface OutlineRow {
   /** The canvas node this row stands for; passed to `onSelect`. */
@@ -60,13 +63,13 @@ function parentIds(nodes: readonly OutlineNode[], out: string[] = []): string[] 
 function renderNode(n: OutlineNode) {
   const r = n.row;
   return (
-    <TreeItem key={r.id} id={r.id} textValue={r.label} data-outline={r.id}>
+    <TreeItem key={r.id} id={r.id} textValue={r.label} hasChildItems={n.children.length > 0} data-outline={r.id}>
       <TreeItemContent>
-        {r.icon !== null && <Icon name={r.icon} size={15} />}
+        {r.icon !== null && !DISCLOSURE.has(r.icon) && <Icon name={r.icon} size={15} />}
         <span className="k-tree__label">{r.label}</span>
         {r.state !== undefined && <span className="k-dot" style={{ color: DOT[r.state] }} />}
       </TreeItemContent>
-      {n.children.map(renderNode)}
+      {n.children.length > 0 ? n.children.map(renderNode) : null}
     </TreeItem>
   );
 }
