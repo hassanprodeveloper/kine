@@ -1,17 +1,14 @@
 // Hero composer, k-composer (Composer.md; markup from home-a-history.html; model menu from home-spec.html). H1, H3, G2.
 // The send key is Unspecified (behavior-and-motion.md §6): the textarea has no key handler. Model-menu search: not built.
-import { Fragment, useRef, useState } from 'react';
+import { ArrowUp } from 'lucide-react';
 import type { OptionSpec } from '@kine/schema';
 import { Icon } from '../../shell/icons';
 import { SkillPicker } from '../../skills/SkillPicker';
 import { toast } from '../../ui/Toast';
+import { Button, IconButton, Menu, MenuItem, MenuSection, MenuTrigger, Separator, TextArea, ToggleButton, ToggleButtonGroup, Header } from '../../ui/kit';
 import { groupByProvider, reconcileOptions, type OptionValues } from './logic';
-import { useMenuKeys } from './menu-keys';
 import { RefsStrip } from './RefsStrip';
 import type { MediaType, RefTag, StudioModel, StudioRef } from './types';
-
-const chipStyle = { whiteSpace: 'nowrap', gap: 6 } as const;
-const segStyle = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, whiteSpace: 'nowrap' } as const;
 
 export interface ComposerProps {
   type: MediaType;
@@ -58,169 +55,131 @@ export function fallbackToast(specs: readonly OptionSpec[], current: Readonly<Re
   return { title: parts.join(', ') };
 }
 
-/** One option chip (H2): a switch toggles on click; a list opens a k-menu (G2 keys). */
+/** One option chip (H2): a switch is a toggle; a list opens a kit menu (G2 keys). */
 function OptionChip({ spec, value, onChange }: { spec: OptionSpec; value: unknown; onChange(v: string | number | boolean): void }) {
-  const [open, setOpen] = useState(false);
-  const chip = useRef<HTMLButtonElement>(null);
-  const keys = useMenuKeys(open, () => setOpen(false), chip);
+  const label = optionLabel(spec, value);
+  if (spec.type === 'bool') {
+    return (
+      <ToggleButton variant="secondary" data-option={spec.key} isSelected={value === true} onChange={(on) => onChange(on)}>
+        {value === true && spec.key === 'audio' ? <Icon name="mic" size={14} /> : null}
+        {label}
+      </ToggleButton>
+    );
+  }
   const choices = spec.options ?? [];
-  const onClick = (): void => {
-    if (spec.type === 'bool') onChange(value !== true);
-    else if (choices.length > 0) setOpen((o) => !o);
-  };
+  const chip = (
+    <Button size="sm" data-option={spec.key}>
+      {label}
+      <Icon name="chevd" size={13} />
+    </Button>
+  );
+  if (choices.length === 0) return chip;
   return (
-    <span style={{ position: 'relative', display: 'inline-flex' }}>
-      <button ref={chip} className="k-chip" style={chipStyle} aria-haspopup={spec.type === 'bool' ? undefined : 'menu'} aria-expanded={spec.type === 'bool' ? undefined : open} data-option={spec.key} onClick={onClick}>
-        {spec.type === 'bool' && value === true && spec.key === 'audio' ? <Icon name="mic" size={14} /> : null}
-        {optionLabel(spec, value)}
-        {spec.type === 'bool' ? null : <Icon name="chevd" size={13} />}
-      </button>
-      {open ? (
-        <div ref={keys.menu} className="k-menu" role="menu" aria-label={spec.label} onKeyDown={keys.onKeyDown} style={{ position: 'absolute', left: 0, top: '100%', zIndex: 'var(--z-popover)' }}>
-          {choices.map((o) => (
-            <button
-              key={String(o.value)}
-              className={o.value === value ? 'k-menu__item k-menu__item--on' : 'k-menu__item'}
-              role="menuitem"
-              onClick={() => {
-                onChange(o.value);
-                setOpen(false);
-                chip.current?.focus();
-              }}
-            >
-              <span>{o.label}</span>
-              {o.value === value ? <Icon name="check" size={14} /> : null}
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </span>
+    <MenuTrigger>
+      {chip}
+      <Menu aria-label={spec.label} selectionMode="single" selectedKeys={[String(value)]}>
+        {choices.map((o) => (
+          <MenuItem key={String(o.value)} id={String(o.value)} textValue={o.label} onAction={() => onChange(o.value)}>
+            {o.label}
+          </MenuItem>
+        ))}
+      </Menu>
+    </MenuTrigger>
   );
 }
 
 export function Composer(p: ComposerProps) {
   const model = p.models.find((m) => m.id === p.modelId);
-  const [open, setOpen] = useState(false);
-  const chip = useRef<HTMLButtonElement>(null);
-  const keys = useMenuKeys(open, () => setOpen(false), chip);
 
-  const onChip = (): void => {
-    // H1: with no model of this type configured, the chip reads "No model" and opens Manage providers.
-    if (model === undefined) return p.onManageProviders?.();
-    setOpen((o) => !o);
-  };
+  const chipContent = (
+    <>
+      {model !== undefined ? <span className="k-dot" style={{ color: 'var(--success)' }} /> : null}
+      {model?.name ?? 'No model'}
+      <Icon name="chevd" size={13} />
+    </>
+  );
 
   return (
     <div className="k-composer">
       <RefsStrip refs={p.refs} model={model} type={p.type} onAdd={p.onAddRef} onDropFiles={p.onDropFiles} limitHit={p.limitHit} onRemove={p.onRemoveRef} onTag={p.onTagRef} />
-      <textarea aria-label="Prompt" placeholder="Describe what to generate" value={p.prompt} onChange={(e) => p.onPrompt(e.target.value)} />
+      <TextArea aria-label="Prompt" placeholder="Describe what to generate" value={p.prompt} onChange={p.onPrompt} />
       <div className="k-composer__bar">
-        <div className="k-seg" role="group" aria-label="Type">
+        <ToggleButtonGroup
+          aria-label="Type"
+          selectionMode="single"
+          disallowEmptySelection
+          selectedKeys={[p.type]}
+          onSelectionChange={(keys) => {
+            const t = [...keys][0];
+            if (t === 'image' || t === 'video') p.onType(t);
+          }}
+        >
           {(['image', 'video'] as const).map((t) => (
-            <button
-              key={t}
-              className={p.type === t ? 'k-seg__item k-seg__item--on' : 'k-seg__item'}
-              aria-pressed={p.type === t}
-              style={segStyle}
-              onClick={() => p.onType(t)}
-            >
+            <ToggleButton key={t} id={t} variant="secondary">
               <Icon name={t === 'image' ? 'image' : 'film'} size={14} />
               {t === 'image' ? 'Image' : 'Video'}
-            </button>
+            </ToggleButton>
           ))}
-        </div>
-        <span style={{ position: 'relative', display: 'inline-flex' }}>
-          <button
-            ref={chip}
-            className="k-chip"
-            style={chipStyle}
-            aria-haspopup="menu"
-            aria-expanded={open}
-            data-testid="model-chip"
-            onClick={onChip}
-          >
-            {model !== undefined ? <span className="k-dot" style={{ color: 'var(--success)' }} /> : null}
-            {model?.name ?? 'No model'}
-            <Icon name="chevd" size={13} />
-          </button>
-          {open && model !== undefined ? (
-            <div
-              ref={keys.menu}
-              className="k-menu k-menu--wide"
-              role="menu"
-              aria-label="Model"
-              onKeyDown={keys.onKeyDown}
-              style={{ position: 'absolute', left: 0, top: '100%', zIndex: 'var(--z-popover)' }}
-            >
+        </ToggleButtonGroup>
+        {model === undefined ? (
+          // H1: with no model of this type configured, the chip reads "No model" and opens Manage providers.
+          <Button size="sm" data-testid="model-chip" onPress={() => p.onManageProviders?.()}>
+            {chipContent}
+          </Button>
+        ) : (
+          <MenuTrigger>
+            <Button size="sm" data-testid="model-chip">
+              {chipContent}
+            </Button>
+            <Menu aria-label="Model" selectionMode="single" selectedKeys={p.modelId === null ? [] : [p.modelId]}>
               {groupByProvider(p.models, p.type).map((g) => (
-                <Fragment key={g.provider}>
-                  <div className="k-menu__head">{g.provider}</div>
-                  {g.models.map((m) => {
-                    const on = m.id === p.modelId;
-                    return (
-                      <button
-                        key={m.id}
-                        className={on ? 'k-menu__item k-menu__item--on' : 'k-menu__item'}
-                        role="menuitem"
-                        onClick={() => {
-                          const t = fallbackToast(m.specs ?? [], p.options ?? {});
-                          if (t !== null && m.id !== p.modelId) toast(t);
-                          p.onModel(m.id);
-                          setOpen(false);
-                          chip.current?.focus();
-                        }}
-                      >
-                        <i className="k-dot" style={{ color: 'var(--success)', flex: 'none' }} />
-                        <span>{m.name}</span>
-                        <span className="k-node__sub">{m.sub}</span>
-                        {on ? <Icon name="check" size={14} /> : null}
-                      </button>
-                    );
-                  })}
-                </Fragment>
+                <MenuSection key={g.provider}>
+                  <Header>{g.provider}</Header>
+                  {g.models.map((m) => (
+                    <MenuItem
+                      key={m.id}
+                      id={m.id}
+                      textValue={m.name}
+                      onAction={() => {
+                        const t = fallbackToast(m.specs ?? [], p.options ?? {});
+                        if (t !== null && m.id !== p.modelId) toast(t);
+                        p.onModel(m.id);
+                      }}
+                    >
+                      <i className="k-dot" style={{ color: 'var(--success)', flex: 'none' }} />
+                      <span>{m.name}</span>
+                      <span className="k-node__sub">{m.sub}</span>
+                    </MenuItem>
+                  ))}
+                </MenuSection>
               ))}
-              <div className="k-menu__sep" />
-              <button
-                className="k-menu__item"
-                role="menuitem"
-                onClick={() => {
-                  setOpen(false);
-                  p.onManageProviders?.();
-                }}
-              >
+              <Separator />
+              <MenuItem id="manage-providers" textValue="Manage providers" onAction={() => p.onManageProviders?.()}>
                 <Icon name="key" size={15} />
                 <span>Manage providers</span>
-              </button>
-            </div>
-          ) : null}
-        </span>
+              </MenuItem>
+            </Menu>
+          </MenuTrigger>
+        )}
         {(model?.specs ?? []).map((sp) => (
           <OptionChip key={sp.key} spec={sp} value={p.options?.[sp.key] ?? sp.default} onChange={(v) => p.onOption?.(sp.key, v)} />
         ))}
         {(model?.specs !== undefined ? [] : (model?.options ?? [])).map((o) => (
-          <button key={o.label} className="k-chip" style={chipStyle}>
+          <Button key={o.label} size="sm">
             {o.icon !== undefined ? <Icon name={o.icon} size={14} /> : null}
             {o.label}
             <Icon name="chevd" size={13} />
-          </button>
+          </Button>
         ))}
-        <button className="k-chip" style={{ ...chipStyle, padding: '0 10px' }} aria-label="More options">
+        <Button size="sm" aria-label="More options">
           <Icon name="sliders" size={14} />
-        </button>
+        </Button>
         <span className="k-composer__spacer" />
         {p.showSkills === true ? <SkillPicker label="Skills" scope={{ stepId: 'studio.refinePrompt' }} /> : null}
-        <button
-          className={p.refine === true ? 'k-iconbtn k-iconbtn--active' : 'k-iconbtn'}
-          style={{ border: '1px solid var(--border-control)' }}
-          aria-label="Refine prompt with Claude"
-          aria-pressed={p.refine === true}
-          onClick={p.onRefine}
-        >
+        <ToggleButton variant="secondary" aria-label="Refine prompt with Claude" isSelected={p.refine === true} onChange={() => p.onRefine?.()}>
           <Icon name="sparkle" size={16} />
-        </button>
-        <button className="k-iconbtn k-iconbtn--round k-iconbtn--send" aria-label={p.type === 'video' ? 'Generate video' : 'Generate image'} disabled={p.canSend === false} onClick={p.onSend}>
-          <Icon name="arrowup" size={18} />
-        </button>
+        </ToggleButton>
+        <IconButton variant="primary" icon={ArrowUp} aria-label={p.type === 'video' ? 'Generate video' : 'Generate image'} isDisabled={p.canSend === false} onPress={p.onSend} />
       </div>
     </div>
   );

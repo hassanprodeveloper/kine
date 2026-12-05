@@ -27,7 +27,7 @@ test('H7 live: option chips change what is sent', async ({ page }) => {
   await openHomeLive(page);
   await page.locator('[data-option="audio"]').click();
   await page.locator('[data-option="aspect"]').click();
-  await page.getByRole('menuitem', { name: '9:16' }).click();
+  await page.getByRole('menuitemradio', { name: '9:16' }).click();
   await page.getByRole('textbox', { name: 'Prompt' }).fill('x');
   await page.getByRole('button', { name: 'Generate video' }).click();
   await expect.poll(async () => (await sentCommands(page)).map((c) => c.type)).toContain('studio.generate');
