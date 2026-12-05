@@ -69,3 +69,4 @@ U0-T02 added the same-SHA starter files Breadcrumbs, Disclosure, DropZone, Meter
 
 - The forced-colors override block of the starter theme is dropped; the component files keep their own.
 - Tab and switch indicator slides and modal and progress animations are gone (motion lint).
+- `PlayerBar` (U8-T01) is a Kine addition, not vendored: a video transport bar built from kit `IconButton` and `Slider`; keys per OPEN.md F7.

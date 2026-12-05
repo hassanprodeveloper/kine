@@ -34,11 +34,19 @@ describe('ui-kit-spike keyboard and roles', () => {
       expect(names.some((x) => x.includes(n))).toBe(true);
     }
     expect(names.indexOf('Play')).toBeLessThan(names.indexOf('Fullscreen'));
-    expect(seen.filter((e) => e.getAttribute('role') === 'slider' || e.getAttribute('type') === 'range').length).toBeGreaterThanOrEqual(2);
+    expect(seen.filter((e) => e.getAttribute('role') === 'slider' || e.getAttribute('type') === 'range').length).toBeGreaterThanOrEqual(1); // the Seek slider is disabled until the clip's metadata loads (not in jsdom)
     // the kit styles the ring on [data-focus-visible]; keyboard focus must set it
     await user.tab({ shift: true });
     const focused = document.activeElement as HTMLElement;
     expect(focused.closest('[data-focus-visible]') ?? focused.hasAttribute('data-focus-visible')).toBeTruthy();
+  });
+
+  it('has a Player section: PlayerBar over the sample clip', () => {
+    render(<UiKitSpike />);
+    expect(screen.getByRole('heading', { name: 'Player' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Player' })).toBeTruthy();
+    expect(screen.getByRole('slider', { name: 'Seek' })).toBeTruthy();
+    expect(document.querySelector('video')?.getAttribute('src')).toBeTruthy();
   });
 
   it('shows the More components by role and name', () => {

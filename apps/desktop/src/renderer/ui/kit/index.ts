@@ -16,6 +16,7 @@ export { MenuTrigger, Menu, MenuLoadMoreItem, MenuItem, MenuSection, SubmenuTrig
 export { Meter, type MeterProps } from './Meter';
 export { Modal } from './Modal';
 export { NumberField, type NumberFieldProps } from './NumberField';
+export { PlayerBar, type PlayerBarProps } from './PlayerBar';
 export { Popover, type PopoverProps } from './Popover';
 export { ProgressBar, type ProgressBarProps } from './ProgressBar';
 export { ProgressCircle, type ProgressCircleProps } from './ProgressCircle';

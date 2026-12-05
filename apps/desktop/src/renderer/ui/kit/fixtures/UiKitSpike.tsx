@@ -1,7 +1,9 @@
 // `?fixture=ui-kit-spike` (P0-T01): every kit component on Kine tokens, one canvas node and one video bar built from kit parts.
 // Static data, no bridge calls. Spike only: no production screen imports ui/kit.
-import { useEffect, useState } from 'react';
-import { X, Plus, Bold, Italic, Link2, ChevronLeft, ChevronRight, Ellipsis, Maximize, Moon, Play, Sun, Volume2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import clipUrl from '../../../../../../../tooling/fake-provider/media/clip.mp4?url';
+import { PlayerBar } from '../PlayerBar';
+import { X, Plus, Bold, Italic, Link2, Ellipsis, Moon, Sun } from 'lucide-react';
 import { Button } from '../Button';
 import { IconButton } from '../IconButton';
 import { Checkbox } from '../Checkbox';
@@ -106,6 +108,7 @@ export default function UiKitSpike() {
   if (document.documentElement.getAttribute('data-theme') === null) document.documentElement.setAttribute('data-theme', 'dark');
   const [theme, setTheme] = useState<'dark' | 'light'>(readTheme);
   const [open, setOpen] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
   // P0-6: the label follows the document's data-theme, also when a script sets it directly.
   useEffect(() => {
     const obs = new MutationObserver(() => setTheme(readTheme()));
@@ -270,17 +273,15 @@ export default function UiKitSpike() {
               <Button variant="primary">Generate</Button>
             </div>
           </div>
+        </section>
+
+        <section className="spike__section" aria-labelledby="spike-player">
+          <h2 id="spike-player" className="heading">Player</h2>
           <div className="spike__player">
-            <div className="spike__screen" />
-            <div className="spike__controls">
-              <Button variant="quiet" aria-label="Play"><Play size={16} aria-hidden /></Button>
-              <Button variant="quiet" aria-label="Back one frame"><ChevronLeft size={16} aria-hidden /></Button>
-              <Button variant="quiet" aria-label="Forward one frame"><ChevronRight size={16} aria-hidden /></Button>
-              <Slider aria-label="Scrubber" className="spike__scrub" defaultValue={30} minValue={0} maxValue={100} />
-              <span className="spike__time caption">00:02 / 00:06</span>
-              <Button variant="quiet" aria-label="Mute"><Volume2 size={16} aria-hidden /></Button>
-              <Button variant="quiet" aria-label="Fullscreen"><Maximize size={16} aria-hidden /></Button>
+            <div className="spike__screen">
+              <video ref={videoRef} src={clipUrl} tabIndex={0} aria-label="Sample clip" loop playsInline preload="metadata" />
             </div>
+            <PlayerBar videoRef={videoRef} />
           </div>
         </section>
 
