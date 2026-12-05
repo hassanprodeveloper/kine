@@ -1,0 +1,1 @@
+{ "_note": "Synthetic (v18-kling-wire.md §3); failure carries only a message (A-V18-T04-2).", "code": 0, "message": "", "request_id": "r-fail", "data": [ { "id": "kt-2", "status": "failed", "message": "generation failed", "create_time": 1781080778802, "update_time": 1781080800000, "external_id": "idem-2", "outputs": [] } ] }

@@ -29,6 +29,11 @@
   opacity: 1;
 }
 
+.popEnd {
+  left: auto;
+  right: 0;
+}
+
 .scroll {
   max-height: calc(8 * var(--space-8));
   overflow-y: auto;

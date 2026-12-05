@@ -141,7 +141,7 @@ export async function submitAttempt(rawCtx: SubmitContext, attemptId: string): P
       if (row === undefined || adapter === undefined) return undefined;
       const { references } = parseRequest(row.request_json);
       if (references === undefined || references.length === 0) return undefined;
-      return { adapter, list: planRefs(tx.sqlite, references, { seedance: adapter.manifest.modality === 'video' }) };
+      return { adapter, list: planRefs(tx.sqlite, references, { seedance: adapter.manifest.provider === 'byteplus' && adapter.manifest.modality === 'video' }) };
     });
     if (plan !== undefined) resolved = { refs: await encodeRefs(ctx.project.root, plan.list, { imageMaxBytes: plan.adapter.manifest.capabilities.refs.imageMaxBytes }) };
   } catch (e) {

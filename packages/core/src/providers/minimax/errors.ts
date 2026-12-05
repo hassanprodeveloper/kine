@@ -1,21 +1,32 @@
 // MiniMax error mapper (05 §2 "Provider code → ErrorCode" MiniMax rows; sources
 // https://platform.minimax.io/docs/api-reference/video-generation-v2-create and .../errorcode, 2026-12-01).
-// Body shape `{ error: { type, code?, message } }` is read leniently: the spec names `error.type` and the internal code, not the envelope (A-58).
+// Error bodies: `{type:'error', error:{type, message, http_code}}`; `http_code` is a string and the internal code is only a
+// trailing "(NNNN)" in `error.message` (docs/research/v18-minimax-wire.md §4, 2026-12-05). `error.code` (a failed task's
+// `task.error.code`, a string) and `base_resp.status_code` are read too.
 import type { ErrorCode, KineError } from '@kine/schema';
 import { kineError } from '../../errors';
 import { redactSecrets, tagMeta, type HttpPhase } from '../http';
 
 export const MINIMAX_PROVIDER = 'minimax';
 
-export function parseMinimaxBody(body: unknown): { type?: string; code?: number; message?: string } {
-  const e = (body as { error?: unknown } | null | undefined)?.error;
-  if (typeof e !== 'object' || e === null) return {};
-  const b = e as { type?: unknown; code?: unknown; message?: unknown };
-  const out: { type?: string; code?: number; message?: string } = {};
+const numeric = (v: unknown): number | undefined => {
+  const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
+  return typeof n === 'number' && Number.isFinite(n) ? n : undefined;
+};
+
+export function parseMinimaxBody(body: unknown): { type?: string; code?: number; message?: string; httpCode?: number } {
+  const root = (typeof body === 'object' && body !== null ? body : {}) as { error?: unknown; base_resp?: { status_code?: unknown } | null };
+  const e = root.error;
+  const b = (typeof e === 'object' && e !== null ? e : {}) as { type?: unknown; code?: unknown; message?: unknown; http_code?: unknown };
+  const out: { type?: string; code?: number; message?: string; httpCode?: number } = {};
   if (typeof b.type === 'string') out.type = b.type;
-  const n = typeof b.code === 'string' ? Number(b.code) : b.code;
-  if (typeof n === 'number' && Number.isFinite(n)) out.code = n;
   if (typeof b.message === 'string') out.message = b.message;
+  const inMessage = typeof b.message === 'string' ? /\((\d{3,5})\)\s*$/.exec(b.message) : null;
+  const base = numeric(root.base_resp?.status_code);
+  const code = numeric(b.code) ?? (inMessage !== null ? Number(inMessage[1]) : undefined) ?? (base !== undefined && base !== 0 ? base : undefined);
+  if (code !== undefined) out.code = code;
+  const http = numeric(b.http_code);
+  if (http !== undefined) out.httpCode = http;
   return out;
 }
 
@@ -74,8 +85,10 @@ export function mapMinimaxError(
   secrets: readonly string[] = [],
 ): KineError {
   const raw = parseMinimaxBody(body);
+  // A failed task arrives in a 200 response: fall back to the body's own `http_code` when the HTTP status is not an error.
+  const effective = status >= 400 ? status : (raw.httpCode ?? status);
   const message = raw.message === undefined ? undefined : redactSecrets(raw.message, secrets);
-  const code = codeFor(status, raw.type, raw.code);
+  const code = codeFor(effective, raw.type, raw.code);
   const scope = PROVIDER_SCOPE.has(code) ? 'provider' : CARD_SCOPE.has(code) ? 'card' : undefined;
   const providerCode = raw.code !== undefined ? String(raw.code) : raw.type;
   const kine = kineError(code, message && message.length > 0 ? message : `MiniMax request failed (HTTP ${status})`, {

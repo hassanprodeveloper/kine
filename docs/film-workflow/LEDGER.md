@@ -26,6 +26,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V7 Segment spec, formatter, prompt lint | todo (cards cut 2026-12-04, 13 cards; T11 spec first, T13 split from T02, T14 and T12 split from T03/T06, T09 deferred to V1 backfill) | `verification/V7.md` |
 | V6 Scene bible and director plan | todo (cards cut 2026-12-03, 10 cards; T09 spec first, T11 split from T01, T10 split from T05, T07 deferred to V1 backfill) | `verification/V6.md` |
 | V17 Final audit fixes | todo (rows planned 2026-12-04 from the HANDOFF §6 audit, 21 rows; T01 spec first; cut with `--cut V17`) | `verification/V17.md` |
+| V18 Provider adapters: every listed model can generate | todo (cards cut 2026-12-05, 7 cards; lanes A T01→T02→T04→T05→T07, B T03→T06 after T01) | `verification/V18.md` |
 
 ## Tasks
 
@@ -267,6 +268,13 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-workflow-v2` · base `c
 | V17-T19 | done | kine-builder | kine-reviewer | 1204fa04 | 1 |
 | V17-T20 | done | kine-builder | kine-reviewer | 5a375c9f | 2 |
 | V17-T21 | done | kine-builder | kine-reviewer | 94e03d2f | 1 |
+| V18-T01 | done | kine-builder | kine-reviewer | 86a43e2b | 1 |
+| V18-T02 | done | kine-builder | kine-reviewer | c6ee1ad3 | 1 |
+| V18-T03 | done | kine-builder | kine-reviewer | a56d6c82 | 1 |
+| V18-T04 | done | kine-builder | kine-reviewer | 0dddb3d9 | 2 |
+| V18-T05 | done | kine-builder | kine-reviewer | 0a44aed8 | 2 |
+| V18-T06 | done | kine-builder | kine-reviewer | 95acb8b2 | 1 |
+| V18-T07 | done | kine-builder | kine-reviewer | f77d4d79 | 1 |
 
 ## Token use per slice (owner fills from `out/run/usage.tsv` at slice close)
 

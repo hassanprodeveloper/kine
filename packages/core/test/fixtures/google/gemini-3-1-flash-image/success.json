@@ -1,0 +1,33 @@
+{
+  "_note": "Synthetic (Q-9-15), not recorded; shape per docs/research/v18-gemini-wire.md. No live provider calls.",
+  "response": {
+    "status": 200,
+    "body": {
+      "candidates": [
+        {
+          "content": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Here is the image."
+              },
+              {
+                "inlineData": {
+                  "mimeType": "image/png",
+                  "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+                }
+              }
+            ]
+          },
+          "finishReason": "STOP"
+        }
+      ],
+      "usageMetadata": {
+        "promptTokenCount": 12,
+        "candidatesTokenCount": 1290,
+        "thoughtsTokenCount": 40,
+        "totalTokenCount": 1342
+      }
+    }
+  }
+}

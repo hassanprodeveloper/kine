@@ -6,6 +6,6 @@ Same as `docs/film-workflow/RUNBOOK.md` (run rows, stops, `--answer`, `--finish`
 bash scripts/plan-run.sh P0-T01
 ```
 
-P0 has no slice close: the owner opens the spike screenshots (`out/gate/P0-T01/`) or `pnpm fixtures` → `?fixture=ui-kit-spike`, and records go or no-go in `DECISIONS.md`. On go: `bash scripts/plan-run.sh --cut R0`.
+P0 has no slice close: the owner opens the spike screenshots (`out/gate/P0-T01/`) or `pnpm fixtures` → `?fixture=ui-kit-spike`, and records go or no-go in `DECISIONS.md`. On go: `bash scripts/plan-run.sh --cut U0`.
 
-Slice close for R1 onward: the owner approves the screenshots the verifier lists; approved shots become the screens' rows in `apps/desktop/tests/visual/baseline.tsv` (DL-124 (4)).
+Slice close for U1 onward: the owner approves the screenshots the verifier lists; approved shots become the screens' rows in `apps/desktop/tests/visual/baseline.tsv` (DL-124 (4)).

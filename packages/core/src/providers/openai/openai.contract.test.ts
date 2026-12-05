@@ -109,11 +109,11 @@ describe('openai manifests (06 §2.1)', () => {
   it('has the four documented ids and no shut-down model', () => {
     expect(all.map((m) => m.providerModelId)).toEqual(['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare', 'gpt-image-2.5-sunburst', 'gpt-image-2.5-flare']);
   });
-  it('refs 1-16 via edits, no seed, n up to 10', () => {
+  it('refs 1-16 via edits, no seed, n fixed at 1 and hidden (Q-V18-1)', () => {
     for (const m of all) {
       expect(m.capabilities.refs.images).toBe(16);
       expect(m.capabilities.seed.supported).toBe(false);
-      expect(m.params.find((p) => p.key === 'n')).toMatchObject({ min: 1, max: 10 });
+      expect(m.params.find((p) => p.key === 'n')).toMatchObject({ min: 1, max: 1, default: 1, hidden: true });
     }
   });
   it('2.5 limits are 20 IPM at the Build tier; 2.6 limits are UNVERIFIED', () => {

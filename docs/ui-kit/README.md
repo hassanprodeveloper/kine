@@ -14,18 +14,54 @@ Abbreviations: `R/` = `apps/desktop/src/renderer/`, `K/` = `R/ui/kit/`, `H/` = `
 
 Builders never load the two review skills (context budget). A builder needing a React Aria fact the card and `OPEN.md` do not give asks; the parent sends `kine-researcher`.
 
-## Slices (vertical; each ends with owner-approved screenshots)
+## Goal
 
-| Slice | Covers | Cards (est.) | Status |
+The whole renderer looks and behaves like one native desktop app built from one component system: React Aria Components with the Vanilla CSS starter, in Kine's brand colours and type, with Kine's layout, workflow and copy unchanged. "Feel" is part of the goal: keyboard, focus, overlays, motion, selection, loading and window behavior follow `docs/spec/17-desktop-ux.md` and the decisions in `OPEN.md` §1 F-rows.
+
+Out of scope: workflow, engine, schema and IPC changes; new features; a new layout for any screen (the handoff keeps layout, DL-124 (2)).
+
+## Slices (vertical: each takes a set of screens from code to owner-approved screenshots)
+
+| Slice | Covers (renderer dirs) | Rows | Notes |
 |---|---|---|---|
-| P0 Spike | Kit copied and themed, shown on a fixture screen only; owner go/no-go | 1 | cut |
-| R0 Foundation | `K/` complete, import rules, guard and lint updates, G11/DUX1 amendment, test helpers | 5–6 | rows after P0 go |
-| R1 App shell | Title bar, sidebar, status bar, menus, tooltips, settings dialogs | 6–8 | — |
-| R2 Home and film setup | Project list, New film, onboarding, preferences | 6–8 | — |
-| R3 Panels | Scene, Shots and Element panels, inspectors, forms, tabs | 10–12 | — |
-| R4 Canvas and nodes | Node contents from kit parts, toolbar, context menu, edges on tokens | 6–8 | — |
-| R5 Media | Player controls, timeline controls, crop editor toolbar, take strip and gallery (GridList) | 6–8 | — |
-| R6 Overlays and export | Take overlay, review, export and import dialogs | 6–8 | — |
-| R7 Cleanup | Remove `k-*` component use, `legacy-aliases.css`, duplicate module CSS; guard bans raw controls outside `K/`; new baselines | 3–4 | — |
+| [P0](tasks/P0.md) Spike | kit vendored and themed on one fixture | 1 | owner go/no-go |
+| [U0](tasks/U0.md) Foundation | `K/` complete, kit API, motion and feel base, overlay layer, test helpers, guard G15 (warn), spec sync | 7 | no production screen |
+| [U1](tasks/U1.md) App shell | `shell/`, `app/`, `ui/` shims | 6 | shims make untouched screens take the kit look early |
+| [U2](tasks/U2.md) Setup | `onboarding/` | 4 | |
+| [U3](tasks/U3.md) Home | `home/`, `home/studio/`, `list/`, `sequences/` | 5 | |
+| [U4](tasks/U4.md) Destinations | `settings/`, `providers/`, `skills/`, `lessons/` | 5 | |
+| [U5](tasks/U5.md) Canvas and nodes | `canvas/`, `canvas/design/`, `nodes/` views, `nodes/script/` | 6 | React Flow stays; node chrome on kit spacing |
+| [U6](tasks/U6.md) Node dialogs and forms | `nodes/*Dialog`, forms, `treatment/` | 4 | |
+| [U7](tasks/U7.md) Scene and Element panels | `scenes/`, `scenes/design/`, `sheets/` panels | 6 | |
+| [U8](tasks/U8.md) Media | kit PlayerBar, `cards/`, `overlay/`, crop, cuts, `export/` | 6 | `<video>`, crop handles, cut lane custom |
+| [U9](tasks/U9.md) Native feel | keyboard map, initial focus, loading threshold, selection, tray | 6 | app-wide, after the screens |
+| [U10](tasks/U10.md) Cleanup and lock | remove old `ui/` and `k-*` control use, G15 to error, all specs on roles, final baselines | 4 | |
 
-R1 onward are cut with `bash scripts/plan-run.sh --cut <slice>` only after the owner's P0 go. Lanes: at most two, disjoint files (R3 and R5 can run beside each other; R4 after R0).
+61 rows. A cut may split a row, so expect 65–80 cards.
+
+## Order and lanes
+
+```
+P0 ─ go ─ U0 ─ U1 ─┬─ lane A: U2 ─ U3 ─ U4 ─────────────┐
+                   └─ lane B: U5 ─ U6 ─ U7 ─ U8(T02–T06) ┴─ U9 ─ U10
+                      lane K: U8-T01 (PlayerBar) right after U0
+```
+
+- U0 and U1 run alone: everything else builds on the kit API and the shims.
+- Lanes A and B touch disjoint directories. Only lane K edits `K/` after U0; a lane that needs a kit change stops with a question and the parent adds a K card (CONVENTIONS).
+- U9 and U10 run alone after both lanes close.
+
+## Gates per slice
+
+1. Each row: `bash scripts/task-gate.sh <ID>` green (lints, guard, the row's behavior specs on role selectors).
+2. Each row: the reviewer's desktop-UX pass (apple-design, native-feel) on changed screens.
+3. Slice close: `kine-verifier` (Opus) checks every row and lists the shots; the owner approves the dark and light shots; approved shots replace the screens' rows in `baseline.tsv` (DL-124 (4)).
+
+## Estimate (from Film Workflow V2: 167 cards in about 24–25 h, about $1.10 per card)
+
+| | Cards | Runner time | Cost |
+|---|---|---|---|
+| P0 | 1 | under 30 min | about $2 |
+| U0–U10 | 65–80 | 10–13 h at about 7 cards/h with two lanes | $75–120 (UI cards with spec moves run heavier than average) |
+
+Plus owner time: one go/no-go and eleven slice screenshot reviews. 103 of 165 behavior specs select by `k-*` classes today; each slice moves its own, U10 moves the rest.

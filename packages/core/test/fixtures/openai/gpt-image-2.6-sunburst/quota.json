@@ -1,0 +1,18 @@
+{
+  "recordedAt": null,
+  "synthetic": true,
+  "model": "gpt-image-2.6-sunburst",
+  "scenario": "quota",
+  "response": {
+    "status": 429,
+    "headers": {},
+    "body": {
+      "error": {
+        "message": "You exceeded your current quota",
+        "type": "insufficient_quota",
+        "code": "credit_balance_exhausted"
+      }
+    }
+  },
+  "expectCode": "quota_exhausted"
+}

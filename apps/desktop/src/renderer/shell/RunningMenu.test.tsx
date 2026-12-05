@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { elapsedLabel, RunningMenu } from './RunningMenu';
+import { UsagePop } from './UsageMenu';
 
 const NOW = 1_700_000_000_000;
 const item = (o: object) => ({ attemptId: 'a', kind: 'sheet' as const, label: 'Ali · default', modelName: 'Seedream 4.0', state: 'generating' as const, startedAt: NOW - 2 * 60_000, target: {}, ...o });
@@ -24,6 +25,10 @@ describe('RunningMenu (DL-83)', () => {
     expect(h).toContain('>2m<');
     expect(h).toContain('>1h<');
     expect(h.match(/data-testid="running-row"/g)).toHaveLength(3);
+  });
+  it('the popover can pin its right edge to the item, so it stays inside the window', () => {
+    expect(renderToStaticMarkup(<UsagePop align="end">x</UsagePop>)).toContain('data-align="end"');
+    expect(renderToStaticMarkup(<UsagePop>x</UsagePop>)).toContain('data-align="start"');
   });
   it('says so when nothing runs', () => {
     expect(html([])).toContain('No generations running');

@@ -23,6 +23,7 @@ import { createDirtyFlusher, type DirtyFlusher } from './flusher';
 import { durationBucket, expectedSec, jitter, latencyKey, nextPollDelayMs, seedLatencySec, updateEwma } from './interval';
 import { createLimiter, manifestLimits, settingsLimits, type ProviderLimits } from './limiter';
 import { createProviderSettingsRepo } from '../app/provider-settings';
+import type { PollSettings } from '../providers/adapters';
 import { createPoller, type PollEntry } from './poller';
 import { clearResultUrls, rememberResultUrl } from './result-urls';
 import { submitAttempt } from './submitter';
@@ -60,8 +61,10 @@ export interface TrackerDeps {
   draftWindowMs?: number;
   projects: Pick<ProjectService, 'onOpened' | 'onClosed'>;
   catalog: Pick<Catalog, 'get'>;
-  /** From `ctx.get('byteplusAdapters').for` (Q-1-100). */
+  /** From `ctx.get('adapters').for` (Q-1-100). */
   adapterFor(modelId: string): ModelAdapter | undefined;
+  /** From `ctx.get('adapters').pollSettings`; absent = every provider polls with the default settings. */
+  pollSettingsFor?(provider: string): PollSettings | undefined;
   settings: Pick<SettingsRepo, 'get' | 'set'>;
   downloader: Pick<Downloader, 'download'> & Partial<Pick<Downloader, 'probe'>>;
   limits?: ProviderLimits;
@@ -491,6 +494,7 @@ export function createTracker(deps: TrackerDeps): Tracker {
     random: deps.random,
     timers: deps.timers,
     adapterFor: deps.adapterFor,
+    ...(deps.pollSettingsFor !== undefined ? { pollSettingsFor: deps.pollSettingsFor } : {}),
     onError: (e) => {
       report('poller', e);
       // A poll answered with quota / auth pauses the provider's new submits; running jobs keep polling (09 §3).
@@ -832,9 +836,9 @@ export function createTracker(deps: TrackerDeps): Tracker {
 
 export const trackerModule = defineModule({
   id: 'tracker',
-  dependsOn: ['project', 'app-db', 'catalog', 'byteplus', 'downloader', 'diagnostics'],
+  dependsOn: ['project', 'app-db', 'catalog', 'adapters', 'downloader', 'diagnostics'],
   init(ctx) {
-    const adapters = ctx.get('byteplusAdapters');
+    const adapters = ctx.get('adapters');
     const createPauses = () =>
       createProviderPauses({
         credentials: ctx.get('credentials'),
@@ -850,6 +854,7 @@ export const trackerModule = defineModule({
       projects: ctx.get('projects'),
       catalog: ctx.get('catalog'),
       adapterFor: (id) => adapters.for(id),
+      pollSettingsFor: (p) => adapters.pollSettings(p),
       settings: ctx.get('settings'),
       limits: settingsLimits((p, f) => createProviderSettingsRepo(ctx.get('appDb')).get(p, f)?.concurrency),
       downloader: ctx.get('downloader'),

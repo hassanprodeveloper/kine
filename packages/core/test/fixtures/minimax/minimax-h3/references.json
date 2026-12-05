@@ -1,0 +1,14 @@
+{
+  "_note": "Synthetic golden: reference mode with 3 images and 1 audio.",
+  "input": { "prompt": "Image 1 and Image 2 walk, Image 3 watches", "params": { "resolution": "480P", "ratio": "9:16", "duration": 8, "generate_audio": true }, "refs": [
+    { "kind": "image", "token": "Image 1", "url": "data:image/png;base64,iVBORw0KGgo=", "mime": "image/png" },
+    { "kind": "image", "token": "Image 2", "url": "data:image/png;base64,iVBORw0KGgo=", "mime": "image/png" },
+    { "kind": "image", "token": "Image 3", "url": "data:image/png;base64,iVBORw0KGgo=", "mime": "image/png" },
+    { "kind": "audio", "token": "Audio 1", "url": "data:audio/wav;base64,UklGRg==", "mime": "audio/wav" } ] },
+  "payload": { "model": "MiniMax-H3", "content": [
+    { "type": "text", "text": "Image 1 and Image 2 walk, Image 3 watches" },
+    { "type": "image_url", "image_url": { "url": "data:image/png;base64,iVBORw0KGgo=" }, "role": "reference_image" },
+    { "type": "image_url", "image_url": { "url": "data:image/png;base64,iVBORw0KGgo=" }, "role": "reference_image" },
+    { "type": "image_url", "image_url": { "url": "data:image/png;base64,iVBORw0KGgo=" }, "role": "reference_image" },
+    { "type": "audio_url", "audio_url": { "url": "data:audio/wav;base64,UklGRg==" }, "role": "reference_audio" } ], "resolution": "480P", "ratio": "9:16", "duration": 8, "generate_audio": true }
+}

@@ -53,3 +53,23 @@ describe('voiceRefsForShot (V14-T04, DL-33)', () => {
     expect(v.warnings.map((w) => [w.ruleId, w.subjectId])).toEqual([['PF-VOICE', 'A']]);
   });
 });
+
+describe('planRefs for a non-BytePlus video request (V18-T01)', () => {
+  it('keeps a video ref and its role when the Seedance-only rules are off', async () => {
+    const db = new Database(':memory:');
+    db.exec(`CREATE TABLE asset (id TEXT PRIMARY KEY, kind TEXT, rel_path TEXT, mime TEXT, width INT, height INT, duration_ms INT, size_bytes INT, state TEXT, created_at INT);
+      CREATE TABLE look (id TEXT PRIMARY KEY, locked_sheet_asset_id TEXT);
+      CREATE TABLE identity (look_id TEXT, provider TEXT, kind TEXT, status TEXT, external_id TEXT);`);
+    db.prepare("INSERT INTO asset VALUES ('v1','video','v1.mp4','video/mp4',NULL,NULL,4000,10,'ready',1)").run();
+    const plan = planRefs(db, [{ assetId: 'v1', role: 'reference_video' }], { seedance: false });
+    expect(plan).toHaveLength(1);
+    expect(plan[0]).toMatchObject({ kind: 'video', assetId: 'v1', role: 'reference_video' });
+    const root = mkdtempSync(join(tmpdir(), 'kine-refs-'));
+    writeFileSync(join(root, 'v1.mp4'), 'x');
+    const enc = await encodeRefs(root, plan, {});
+    expect(enc[0]).toMatchObject({ kind: 'video', role: 'reference_video' });
+    rmSync(root, { recursive: true, force: true });
+    // BytePlus video: the video ref is dropped (05 §7 P-2).
+    expect(planRefs(db, [{ assetId: 'v1' }], { seedance: true })).toEqual([]);
+  });
+});

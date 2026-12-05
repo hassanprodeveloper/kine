@@ -19,6 +19,7 @@ export interface RefPlan {
   height?: number;
   durationSec?: number;
   bytes?: number;
+  role?: string;
 }
 export type EncodedRef = ResolvedRef & { width?: number; height?: number };
 
@@ -27,7 +28,7 @@ interface AssetRow { kind: 'image' | 'video' | 'audio'; rel_path: string; mime: 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const s = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined);
 
-/** `seedance`: video refs have no base64 route (05 §7 P-2) and a character sheet is sent only as its `asset://` identity (DL-05). */
+/** `seedance` (BytePlus video only, V18-T01): video refs have no base64 route (05 §7 P-2) and a character sheet is sent only as its `asset://` identity (DL-05). */
 export function planRefs(sqlite: Database.Database, references: readonly unknown[], opts: { seedance: boolean }): RefPlan[] {
   const asset = sqlite.prepare('SELECT kind, rel_path, mime, width, height, duration_ms, size_bytes, state FROM asset WHERE id = ?');
   const identity = sqlite.prepare(
@@ -58,6 +59,7 @@ export function planRefs(sqlite: Database.Database, references: readonly unknown
       kind,
       relPath: a.rel_path,
       assetId,
+      ...(role !== undefined ? { role } : {}),
       ...(a.mime ? { mime: a.mime } : {}),
       ...(a.width ? { width: a.width } : {}),
       ...(a.height ? { height: a.height } : {}),
@@ -122,6 +124,7 @@ export async function encodeRefs(root: string, plan: readonly RefPlan[], limits:
       ...(p.height ? { height: p.height } : {}),
       ...(p.durationSec ? { durationSec: p.durationSec } : {}),
       ...(p.bytes ? { bytes: p.bytes } : {}),
+      ...(p.role !== undefined ? { role: p.role } : {}),
     };
     if (p.url !== undefined) {
       out.push({ ...base, url: p.url });

@@ -218,7 +218,7 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
         {onApprove !== undefined && take.status === 'ready' && take.approvedAt === null ? <Button variant="primary" onClick={onApprove}>Approve</Button> : null}
         {onComparePrevious !== undefined && media !== null && take.status === 'ready' ? <Button onClick={onComparePrevious}>Compare</Button> : null}
         {onReport !== undefined && media !== null && take.status === 'ready' ? <Button onClick={onReport}>Report issue</Button> : null}
-        <IconButton icon={<X {...ICON} />} label="Close" onClick={onClose} />
+        <IconButton icon={<X {...ICON} />} label="Close" onClick={() => onClose()} />
       </header>
       {compare !== undefined && compare !== null ? compare : null}
       <div className={styles['body']} hidden={compare !== undefined && compare !== null}>
@@ -594,7 +594,7 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
         <div className={styles['backdrop']} role="dialog" aria-modal="true" aria-label="Take detail" data-testid="take-overlay" tabIndex={-1} onKeyDown={trapTab}>
           <header className={styles['header']} data-drag-region="">
             <h2 className={styles['heading']}>Take</h2>
-            <IconButton icon={<X {...ICON} />} label="Close" onClick={onClose} />
+            <IconButton icon={<X {...ICON} />} label="Close" onClick={() => onClose()} />
           </header>
           {loadError !== null ? (
             <div className={styles['problem']} role="alert">

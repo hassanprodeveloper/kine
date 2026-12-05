@@ -410,12 +410,12 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 |---|---|---|---|---|---|
 | 9.01 | Remaining Seedance manifests (2.5 flash, 2.0, 2.0 fast, 2.0 mini) | `byteplus/models/*` | Per-model limits/rules incl. 4K concurrency 1 | unit + contract | `feat: add remaining seedance models` |
 | 9.02 | Remaining Seedream manifests (5.0 pro, 5.0 lite, 5.0 flash) | same | | contract | `feat: add remaining seedream models` |
-| 9.03 | OpenAI client + 4 manifests | `core/providers/openai/*` | generations/edits sync; no seed; moderation mapping | contract | `feat: add openai gpt image models` |
-| 9.04 | Gemini client + 3 manifests | `core/providers/google/*` | generateContent; imageConfig; safety mapping | contract | `feat: add gemini image models` |
-| 9.05 | Kling client + batch poller | `core/providers/kling/*` | API-key auth; `/tasks` batch; external_task_id reconcile | contract | `feat: add kling client` |
-| 9.06 | Kling 6 manifests | `kling/models/*` | | contract golden | `feat: add kling video models` |
+| 9.03 | OpenAI client + 4 manifests | `core/providers/openai/*` | generations/edits sync; no seed; moderation mapping | contract | `feat: add openai gpt image models` Done (V18-T02) |
+| 9.04 | Gemini client + 3 manifests | `core/providers/google/*` | generateContent; imageConfig; safety mapping | contract | `feat: add gemini image models` Done (V18-T03) |
+| 9.05 | Kling client + batch poller | `core/providers/kling/*` | API-key auth; `/tasks` batch; external_task_id reconcile | contract | `feat: add kling client` Done (V18-T04) |
+| 9.06 | Kling 6 manifests | `kling/models/*` | | contract golden | `feat: add kling video models` Done (V18-T05) |
 | 9.07 | Kling elements identity + custom form | `kling/elements.ts`, `form/custom/KlingElements.tsx` | Element from panel crops; `@name` refs. Create/poll and identity row built by V14-T03; `@name` refs wait for the Kling adapter (Q-V14-2). | contract + Playwright | `feat: register looks as kling elements` |
-| 9.08 | MiniMax client + 2 manifests | `core/providers/minimax/*` | V2 endpoints; reconcile heuristic | contract | `feat: add minimax h3 models` |
+| 9.08 | MiniMax client + 2 manifests | `core/providers/minimax/*` | V2 endpoints; reconcile heuristic | contract | `feat: add minimax h3 models` Done (V18-T06) |
 | 9.09 | Model removed / deprecated detection | `core/catalog/health.ts` | Flags cards; offers replacement | unit | `feat: flag removed models and offer replacement` (built V14-T11) |
 | 9.10 | Update check (DL-30) | split 9.10a/9.10b, see plan | Public GitHub Releases checked; "Update available" + download link; no silent install; beta channel includes prereleases | manual + unit | `feat: check for updates on github releases` |
 | 9.11 | Data-honesty copy + licenses screen | README, About | Third-party notices, ffmpeg source offer | review | `docs: add data use and license notices` |
@@ -604,3 +604,7 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 - Sequence reorder as a whole (Q-V5-3, DL-121): sequences move only by `sequence.moveScene` per scene, split and merge; there is no command that moves a whole sequence.
 - Walkthrough on the demo engine (Q-V11-1): `packages/core/src/walkthrough/walkthrough.test.ts` imports the fixture clip in place of generation; when V1 resumes, the demo engine replaces the imports and the `.demo.ts` backfill list in `FW/tasks/V1.md` is built.
 - "Write manifest" control in the Credits dialog (Q-V11-3): `credits.writeManifest` runs after a delivered clips export and has no button yet.
+- GPT Image fan-out (Q-V18-1): `n` is fixed at 1; one take per output for `n > 1` needs a tracker change (`C/tracker/submitter.ts`, `tracker.module.ts`).
+- Look refs, crops and Kling elements in Generate (Q-V18-2): Generate attaches no look refs; `writeCropFiles` and `registerKlingElement` have no caller (adapters built in V18).
+- Kling 1303 slot lowering (07 §5): not built (V18-T04).
+- Kling element create (05 §8): `element_description` is not sent and the `element_image_list` nesting is unconfirmed; `createElement` posts flat `frontal_image`/`refer_images` (V18 drift).

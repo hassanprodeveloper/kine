@@ -367,14 +367,21 @@ describe('SeedanceAdapter.getStatus / extractResult', () => {
 
 describe('byteplus module adapter registry', () => {
   it('serves a SeedanceAdapter for seedance manifests only', async () => {
-    const { createByteplusAdapters } = await import('./byteplus.module');
-    const client = createBytePlusClient({ secrets: { get: async () => KEY } });
+    const { createAdapterRegistry } = await import('../adapters');
+    const { default: bytePlusModule } = await import('./byteplus.module');
     const catalog = { get: (id: string) => (id === manifest.id ? manifest : undefined), models: () => [manifest], availability: () => [] };
-    const reg = createByteplusAdapters(() => catalog, client, { get: async () => KEY });
+    const reg = createAdapterRegistry(() => catalog);
+    const services = { adapters: reg, secretStore: { get: async () => KEY } } as Record<string, unknown>;
+    bytePlusModule.init({
+      boot: { testMode: false },
+      get: (k: string) => services[k],
+      provide: (k: string, v: unknown) => void (services[k] = v),
+    } as never);
     const a = reg.for('seedance-2.5');
     expect(a?.manifest.id).toBe('seedance-2.5');
     expect(reg.for('seedance-2.5')).toBe(a);
     expect(reg.for('nope')).toBeUndefined();
+    expect(reg.pollSettings('byteplus')).toEqual({ qps: 10, idsPerCall: 1, list: { threshold: 8, maxIds: 500, qps: 1 } });
   });
 });
 

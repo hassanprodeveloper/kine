@@ -17,9 +17,22 @@ Derived from `docs/film-workflow/CONVENTIONS.md`; where this file is silent, tha
 - Guard G10 (no colour literals, no literal font-size/line-height in `R/`) applies to `K/` as well.
 - Theming goes through one file, `K/theme.css`, mapping the kit's custom properties to Kine tokens. Kit component CSS is not edited for colour or type except to point at those properties.
 
+## Lanes and the kit
+
+- After U0 only lane K edits `K/`. A row in lane A or B that needs a kit component, variant or fix stops and asks (`docs/process/question-protocol.md`); it never adds styling for a control outside `K/`.
+- `R/ui/*` are shims over `K/` from U1 until U10 deletes them; new code imports from `K/`.
+
+## Feel (every UI row)
+
+- `docs/spec/17-desktop-ux.md` DUX rows hold on every changed screen; `OPEN.md` F-rows are the defaults until the owner rules.
+- Overlays come from the kit (Dialog, Modal, Popover, Menu, Tooltip); no hand-made dismissal. One Escape closes one layer.
+- Motion: menus and tooltips fade 120 ms; dialogs, panels and page changes are instant; reduced motion removes fades.
+- Keyboard: every action reachable by Tab, Enter, Space, arrows and Escape; lists use kit selection and type-ahead.
+
 ## Tests
 
-- Behavior specs and unit tests select by role and accessible name (`getByRole`), not by `k-*` class.
+- Behavior specs and unit tests select by role and accessible name (`getByRole`), not by `k-*` class. A row moves every spec that covers its files, using `apps/desktop/tests/behavior/helpers/kit.ts` (U0-T05).
+- Visual: a restyled screen's static diff rows are dropped by the row; its new shots go to `out/gate/<ID>/`, and the slice close turns the owner-approved ones into `baseline.tsv` rows.
 - Never launch Electron; no e2e (owner rule). Screens are checked on the fixtures server (`pnpm fixtures`) with `H/scripts/shot.mjs`.
 
 ## Commits

@@ -1,0 +1,1 @@
+{ "_note": "Synthetic; the string 'expired' is not quoted in the docs (A-V18-T06-1).", "response": { "status": 200, "body": { "task": { "id": "mm-task-1", "model": "MiniMax-H3", "status": "expired", "created_at": 1000 } } } }

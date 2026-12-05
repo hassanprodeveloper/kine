@@ -75,7 +75,6 @@ function cleanId(raw: string): string | null {
   } catch {
     return null;
   }
-  // eslint-disable-next-line no-control-regex -- control characters are rejected on purpose
   if (id === '' || /^\.+$/.test(id) || /[/\\\u0000-\u001f]/.test(id)) return null;
   return id;
 }

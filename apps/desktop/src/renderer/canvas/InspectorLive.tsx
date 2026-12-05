@@ -14,6 +14,7 @@ import { GenerationForm } from './GenerationForm';
 import { ShotCutsLive } from './ShotCutsLive';
 import { ShotLookPicker } from './ShotLookPicker';
 import { ShotPromptLive } from './ShotPromptLive';
+import { ShotIssuesLive } from './ShotIssuesLive';
 import { Inspector, InspectorProp, InspectorPrompt, InspectorSection, InspectorTakes, type TakeThumb } from './design/Inspector';
 
 type Entity = Record<string, unknown>;
@@ -157,6 +158,7 @@ export function InspectorCardView({ data, catalog = null, defaults, onModel, onS
         </>
       }
     >
+      {data.shotId === '' ? null : <ShotIssuesLive cardId={data.cardId} />}
       <InspectorSection title="Takes">
         <InspectorTakes takes={thumbs} />
         <div style={{ display: 'flex', gap: 8 }}>

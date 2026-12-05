@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { FilmNodeView } from '../canvas/design/FilmNodeView';
-import { buildScope, changeDestination, ExportDialogView, firstAvailable, isDeliveryFailure, jobFromUpdate, retryDelivery, startExport, CLIP_FORMATS, type ExportClient, type ExportDialogViewProps } from './ExportDialog';
+import { buildScope, changeDestination, loadFormats, ExportDialogView, firstAvailable, isDeliveryFailure, jobFromUpdate, retryDelivery, startExport, CLIP_FORMATS, type ExportClient, type ExportDialogViewProps } from './ExportDialog';
 
 const stub = (answers: Record<string, unknown> = {}) => {
   const sent: { type: string; payload: unknown }[] = [];
@@ -26,6 +26,15 @@ describe('Export dialog', () => {
     expect(view()).not.toMatch(/<option value="mp4_h265" disabled/);
     expect(firstAvailable(CLIP_FORMATS, formats)).toBe('mp4_h265');
     expect(firstAvailable(CLIP_FORMATS, CLIP_FORMATS.map((f) => ({ format: f.id, available: false })))).toBeNull();
+  });
+
+  it('asks for the formats on the app stream (the query is app-scoped); a failed query gives no rows', async () => {
+    const asked: string[] = [];
+    const ok = { query: (_t: string, _p: unknown, stream: string) => (asked.push(stream), Promise.resolve({ formats })) } as unknown as ExportClient;
+    expect(await loadFormats(ok)).toEqual(formats);
+    expect(asked).toEqual(['app']);
+    const bad = { query: () => Promise.reject(new Error('x')) } as unknown as ExportClient;
+    expect(await loadFormats(bad)).toEqual([]);
   });
 
   it('timeline mode lists EDL and FCPXML and the 24/25/30 fps', () => {

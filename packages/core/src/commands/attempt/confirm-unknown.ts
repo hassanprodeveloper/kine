@@ -50,7 +50,7 @@ export const command = defineCommand({
     let checked: 'matched' | undefined;
     if (payload.action === 'check') {
       // V13-T09 / Q-V13-8: reconcile against the provider's list before anyone resubmits; nothing is submitted here.
-      const adapter = first.model_id === null ? undefined : engine.get('byteplusAdapters').for(first.model_id);
+      const adapter = first.model_id === null ? undefined : engine.get('adapters').for(first.model_id);
       let out;
       try {
         out = await reconcileAttempt(project, adapter, payload.attemptId);
@@ -70,7 +70,7 @@ export const command = defineCommand({
       const claimed = project.db.sqlite.prepare('SELECT 1 AS x FROM job WHERE provider_job_id = ? AND attempt_id <> ?').get(jobId, payload.attemptId);
       if (claimed !== undefined) throw bad('That provider job already belongs to another card');
       if (!checked) {
-        const adapter = first.model_id === null ? undefined : engine.get('byteplusAdapters').for(first.model_id);
+        const adapter = first.model_id === null ? undefined : engine.get('adapters').for(first.model_id);
         if (adapter === undefined) throw kineError('model_unavailable', `No adapter is available for ${first.model_id ?? 'this take'}`, { at: ctx.now });
         // One status GET proves the provider has this task (07 "Unknown submits": Match).
         let found: boolean;

@@ -1,0 +1,1 @@
+{ "_note": "Synthetic.", "response": { "status": 200, "body": { "task": { "id": "mm-task-1", "model": "MiniMax-H3", "status": "queued", "created_at": 1000, "updated_at": 1001, "resolution": "768P", "duration": 5, "ratio": "16:9" } } } }

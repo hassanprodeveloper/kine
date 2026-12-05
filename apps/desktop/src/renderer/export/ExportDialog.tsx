@@ -46,6 +46,11 @@ export function firstAvailable<T extends string>(list: readonly { id: T }[], row
   return list.find((f) => rows.find((r) => r.format === f.id)?.available !== false)?.id ?? null;
 }
 
+/** The formats this computer can write. `export.formats` is an app-stream query; a failed query gives no rows (every format then counts as writable and the engine judges it on Export). */
+export function loadFormats(client: Pick<ExportClient, 'query'>): Promise<readonly FormatRow[]> {
+  return client.query('export.formats', {}, 'app').then((r) => r?.formats ?? [], () => []);
+}
+
 export interface StartArgs {
   mode: ExportMode;
   scope: NonNullable<ReturnType<typeof buildScope>>;
@@ -219,15 +224,11 @@ export function ExportDialog({ mode, projectId, scenes, selectedCardId = null, d
   // Formats are queried on open (a query, nothing runs); the first writable one is preselected.
   useEffect(() => {
     let live = true;
-    client.query('export.formats', {}, stream).then(
-      (r) => {
-        if (!live) return;
-        const rows = r?.formats ?? [];
-        setFormats(rows);
-        setFormat((cur) => cur || (firstAvailable(mode === 'clips' ? CLIP_FORMATS : TIMELINE_FORMATS, rows) ?? ''));
-      },
-      () => undefined,
-    );
+    void loadFormats(client).then((rows) => {
+      if (!live) return;
+      setFormats(rows);
+      setFormat((cur) => cur || (firstAvailable(mode === 'clips' ? CLIP_FORMATS : TIMELINE_FORMATS, rows) ?? ''));
+    });
     return () => {
       live = false;
       unsub.current?.();

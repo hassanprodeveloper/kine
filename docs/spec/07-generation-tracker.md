@@ -62,7 +62,7 @@ Sync jobs: request runs in-process under the limiter with a 180 s client timeout
 | Rule | Decision |
 |---|---|
 | Jitter | ±10 % on every interval |
-| Budget | Per-provider token bucket on status calls: BytePlus GET 10 QPS (half of documented 20), list 1 QPS; Kling batch ≤ 2 QPS; MiniMax ≤ 2 QPS. If the wheel is behind budget, nearest-due jobs first. |
+| Budget | Per-provider token bucket on status calls, from the provider's registered poll settings (`PollSettings`, `core/src/providers/adapters.ts`; a provider without settings polls one GET per id at 1 QPS): BytePlus GET 10 QPS (half of documented 20), list 1 QPS; Kling batch ≤ 2 QPS; MiniMax ≤ 2 QPS. If the wheel is behind budget, nearest-due jobs first. |
 | Batching | Each poller tick collects all jobs due in the next 1 s into one batch call (provider-specific batch size: Kling 50 ids, BytePlus list 500, MiniMax 20). |
 | Stop | On terminal provider status the job is removed from the wheel, `terminal=1`, timers cleared. |
 | Offline | Wheel frozen (no calls); `next_poll_at` untouched; on resume, every job is due immediately (staggered over 2 s). |

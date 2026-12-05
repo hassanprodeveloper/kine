@@ -59,6 +59,8 @@ export interface VideoCardProps {
   retryControl?: ReactNode;
   /** Live card: rows under the bottom row (the resubmit confirm, an error line). */
   footer?: ReactNode;
+  /** Live shot card (DL-123): the start/end frame chips, drawn in the poster well's top-right corner (not at low zoom). */
+  posterOverlay?: ReactNode;
   /** C7: below 40% zoom the poster well holds only the badge (no image, glyph, pills or centre text). */
   lod?: boolean;
   /** Live card: test hooks, focus and pointer handlers of the root. */
@@ -105,6 +107,7 @@ function Poster(p: VideoCardProps) {
         <Badge {...BADGES[state]} />
       </span>
       {lod ? null : <PosterBody {...p} playing={proxy} />}
+      {lod ? null : p.posterOverlay}
     </div>
   );
 }

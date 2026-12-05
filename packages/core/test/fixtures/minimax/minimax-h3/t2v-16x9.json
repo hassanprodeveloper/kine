@@ -1,0 +1,5 @@
+{
+  "_note": "Synthetic golden (V18-T06): request fields -> POST /v2/video_generation body. Shapes from docs/research/v18-minimax-wire.md §1.",
+  "input": { "prompt": "A fox runs over a rooftop", "params": { "resolution": "768P", "ratio": "16:9", "duration": 5, "generate_audio": true }, "refs": [] },
+  "payload": { "model": "MiniMax-H3", "content": [{ "type": "text", "text": "A fox runs over a rooftop" }], "resolution": "768P", "ratio": "16:9", "duration": 5, "generate_audio": true }
+}

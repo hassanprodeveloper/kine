@@ -10,7 +10,10 @@ import { checkManifestConsistency } from '../../catalog';
 import type { SecretStore } from '../../host/ports';
 import type { EngineContext } from '../../modules';
 import { discoverAfterSaves, discoverKeyTests } from '../key-tests';
+import type { GenerationRequest } from '../types';
+import { createKlingAdapter } from './adapter';
 import { createKlingClient, KLING_BASE_URL } from './client';
+import { createKlingTasks } from './tasks';
 import { createElement, elementName, registerElement } from './elements';
 import { mapKlingError } from './errors';
 import { keyTest } from './key-test';
@@ -203,5 +206,51 @@ describe('kling elements (05 §8; response shape UNVERIFIED, A-V14-T03-2)', () =
     const { client } = setup();
     await expect(createElement(client, { name: 'a', images: { frontal: 'h', refer: [] } })).rejects.toMatchObject({ kine: { code: 'invalid_request' } });
     await expect(createElement(client, { name: 'a', images: { frontal: 'h', refer: ['1', '2', '3', '4'] } })).rejects.toMatchObject({ kine: { code: 'invalid_request' } });
+  });
+});
+
+describe('kling adapter scenarios (V18-T05; synthetic, task shape UNVERIFIED A-V18-T04-1)', () => {
+  const rigAdapter = () => {
+    const { pool, client } = setup();
+    return { pool, adapter: createKlingAdapter(k30, createKlingTasks(client, { now: () => NOW }), () => NOW) };
+  };
+  const task = (status: string, extra: object = {}) => ({ code: 0, message: '', request_id: 'r', data: [{ id: 'kt-1', status, ...extra }] });
+  const sig = new AbortController().signal;
+
+  it('submit ok answers the task id; the key is sent as Bearer', async () => {
+    const { pool, adapter } = rigAdapter();
+    let auth: unknown;
+    pool.intercept({ path: '/text-to-video/kling-3.0', method: 'POST' }).reply((o) => {
+      auth = (o.headers as Record<string, string>)['authorization'];
+      return { statusCode: 200, data: JSON.stringify({ code: 0, data: { id: 'kt-1', status: 'submitted' } }), responseOptions: json };
+    });
+    const p = adapter.buildPayload({ modelId: k30.id, modes: [], params: { resolution: '720p', aspect_ratio: '16:9', duration: 5, audio: 'off' }, refs: { images: 0, videos: 0, audios: 0 }, prompt: 'p' } as GenerationRequest, []);
+    expect(await adapter.submit(p, { idemKey: 'i', signal: sig })).toEqual({ kind: 'accepted', providerJobId: 'kt-1' });
+    expect(auth).toBe(`Bearer ${KEY}`);
+  });
+
+  it('queued → running → succeeded, and the success carries the video url', async () => {
+    const { pool, adapter } = rigAdapter();
+    const q = { path: '/tasks?task_ids=kt-1', method: 'GET' as const };
+    pool.intercept(q).reply(200, task('submitted'), json);
+    pool.intercept(q).reply(200, task('processing'), json);
+    pool.intercept(q).reply(200, task('succeeded', { outputs: [{ type: 'video', url: 'https://cdn.example.test/v.mp4' }] }), json);
+    const states: string[] = [];
+    let last!: Awaited<ReturnType<typeof adapter.getStatus>>;
+    for (let i = 0; i < 3; i++) {
+      last = await adapter.getStatus(['kt-1']);
+      states.push(last.get('kt-1')!.state);
+    }
+    expect(states).toEqual(['queued', 'running', 'succeeded']);
+    expect(adapter.extractResult(last.get('kt-1')!).outputs).toEqual([{ url: 'https://cdn.example.test/v.mp4', mime: 'video/mp4' }]);
+  });
+
+  it('1303 on submit is rate_limited and retryable', async () => {
+    const { pool, adapter } = rigAdapter();
+    pool.intercept({ path: '/text-to-video/kling-3.0', method: 'POST' }).reply(429, { code: 1303, message: 'parallel task over resource pack limit', request_id: 'r' }, json);
+    const p = { path: '/text-to-video/kling-3.0', body: { prompt: 'p' } };
+    const e = (await adapter.submit(p, { idemKey: 'i', signal: sig }).catch((x: unknown) => x)) as { kine: { code: string; retryable?: boolean } };
+    expect(e.kine.code).toBe('rate_limited');
+    expect(e.kine.retryable).toBe(true);
   });
 });
