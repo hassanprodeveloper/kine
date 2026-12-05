@@ -25,7 +25,7 @@ describe('GenCard states (H8)', () => {
     expect(html(item(state, { poster: 'red', duration: '10 s' }))).toContain(label);
   });
   it('only ready cards carry the star (H11)', () => {
-    for (const [state] of badges) expect(html(item(state, { poster: 'red' })).includes('k-fav')).toBe(state === 'ready');
+    for (const [state] of badges) expect(html(item(state, { poster: 'red' })).includes('aria-label="Favorite"')).toBe(state === 'ready');
   });
   it('failed has the red border, the reason and Retry (H13)', () => {
     const h = html(item('failed', { reason: 'Content filter rejected the prompt.' }));
@@ -46,12 +46,12 @@ describe('GenCard states (H8)', () => {
   });
 });
 
-type El = { type?: unknown; props?: { children?: unknown; onClick?: () => void; disabled?: boolean } };
+type El = { type?: unknown; props?: { children?: unknown; onPress?: () => void; isDisabled?: boolean } };
 function findButtons(node: unknown, out: El[] = []): El[] {
   if (node === null || typeof node !== 'object') return out;
   if (Array.isArray(node)) return node.forEach((n) => findButtons(n, out)), out;
   const el = node as El;
-  if (el.type === 'button') out.push(el);
+  if (typeof el.props?.onPress === 'function') out.push(el);
   findButtons(el.props?.children, out);
   return out;
 }
@@ -60,10 +60,10 @@ describe('GenCard Retry (V17-T14)', () => {
   it('Retry on a failed card sends one onRetry with the take id; busy disables it', () => {
     const onRetry = vi.fn();
     const btn = findButtons(GenCard({ item: item('failed', { reason: 'x' }), onRetry }))[0]!;
-    btn.props?.onClick?.();
+    btn.props?.onPress?.();
     expect(onRetry).toHaveBeenCalledTimes(1);
     expect(onRetry).toHaveBeenCalledWith('t1');
-    expect(findButtons(GenCard({ item: item('failed', { reason: 'x' }), onRetry, busy: true }))[0]!.props?.disabled).toBe(true);
+    expect(findButtons(GenCard({ item: item('failed', { reason: 'x' }), onRetry, busy: true }))[0]!.props?.isDisabled).toBe(true);
   });
   it('an unknown card shows a refusal on its alert line', () => {
     const h = html(item('unknown', { reason: 'Provider says no.' }));

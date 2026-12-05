@@ -96,8 +96,8 @@ describe('history error (G9)', () => {
     const h = renderToStaticMarkup(<HistoryGrid items={[]} error onReload={onReload} />);
     expect(h).toContain('Could not load your history.');
     expect(h).toContain('role="alert"');
-    const btn = tree.props.children.find((c) => (c as { type?: unknown })?.type === 'button') as { props: { onClick(): void } };
-    btn.props.onClick();
+    const btn = tree.props.children.find((c) => typeof (c as { props?: { onPress?: unknown } })?.props?.onPress === 'function') as { props: { onPress(): void } };
+    btn.props.onPress();
     expect(onReload).toHaveBeenCalledTimes(1);
   });
 });

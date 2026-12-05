@@ -12,18 +12,16 @@ test('H11 the star toggles favorite with aria-pressed and a warning-coloured fil
 
   await star.click();
   await expect(star).toHaveAttribute('aria-pressed', 'true');
-  await expect(star).toHaveClass(/k-fav--on/);
   await expect(star.locator('svg')).toHaveAttribute('fill', 'currentColor');
   await expect(star).toHaveCSS('color', warning);
 
   await star.click();
   await expect(star).toHaveAttribute('aria-pressed', 'false');
-  await expect(star).not.toHaveClass(/k-fav--on/);
 });
 
 test('H11 only ready cards carry a star', async ({ page }) => {
   await openHomeA(page);
-  await expect(page.locator('.k-gen:not([data-state="ready"]) .k-fav')).toHaveCount(0);
+  await expect(page.locator('.k-gen:not([data-state="ready"]) button[aria-label="Favorite"]')).toHaveCount(0);
   const ready = await page.locator('.k-gen[data-state="ready"]').count();
-  await expect(page.locator('.k-gen[data-state="ready"] .k-fav')).toHaveCount(ready);
+  await expect(page.locator('.k-gen[data-state="ready"] button[aria-label="Favorite"]')).toHaveCount(ready);
 });

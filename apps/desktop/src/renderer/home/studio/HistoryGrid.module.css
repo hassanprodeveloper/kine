@@ -1,0 +1,40 @@
+/* Flat GridList history cards (A-U3-T02-2): the kit GridList gives the grid, focus and arrow keys; the k-gen surface stays the card. Kit tokens only. */
+.grid {
+  grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)) !important;
+  gap: var(--spacing-4);
+  padding: 0;
+  max-height: none;
+  min-height: 0;
+  overflow: visible;
+  justify-content: stretch;
+}
+
+.grid .item {
+  max-width: none;
+  padding-bottom: 0;
+  gap: 0;
+  background: transparent;
+  --kit-shadow: none;
+  border-radius: var(--radius-lg);
+  overflow: visible;
+  transform: none;
+}
+
+.grid .item::after {
+  display: none;
+}
+
+.grid .item :global(.k-gen) {
+  width: auto;
+}
+
+/* The Favorite toggle sits on the thumb where k-fav sat. */
+.fav {
+  position: absolute;
+  right: var(--spacing-2);
+  top: var(--spacing-2);
+}
+
+.fav :global(.react-aria-ToggleButton)[data-selected] {
+  color: var(--warning);
+}

@@ -1,7 +1,8 @@
 // History card, k-gen (GenerationCard.md; markup from reference/home-a-history.html and home-spec.html card states).
 // H11 star on ready cards, H13 failed, H14 unknown, H15 paused. Card click is Unspecified (behavior-and-motion.md §6).
 import { Icon, type IconKey } from '../../shell/icons';
-import { Progress } from '../../ui';
+import { Button, ProgressBar, ToggleButton } from '../../ui/kit';
+import styles from './HistoryGrid.module.css';
 import { useHoverPlayer } from './useHoverPlayer';
 import type { GenItem, GenState } from './types';
 
@@ -55,10 +56,10 @@ export function GenCard({ item, onToggleFavorite, onRetry, busy, onReport }: Gen
   const player = useHoverPlayer(item.id, item.state === 'ready' && item.type === 'video' && item.proxySrc !== undefined);
   const retry = (
     <div style={{ display: 'flex', gap: 6 }}>
-      <button className="k-btn k-btn--outline k-btn--sm" disabled={busy === true} aria-busy={busy === true} onClick={() => onRetry?.(item.id)}>
+      <Button size="sm" isDisabled={busy === true} aria-busy={busy === true} onPress={() => onRetry?.(item.id)}>
         <Icon name="refresh" size={15} />
         Retry
-      </button>
+      </Button>
     </div>
   );
   return (
@@ -103,14 +104,11 @@ export function GenCard({ item, onToggleFavorite, onRetry, busy, onReport }: Gen
                 Image
               </span>
             )}
-            <button
-              className={fav ? 'k-fav k-fav--on' : 'k-fav'}
-              aria-label="Favorite"
-              aria-pressed={fav}
-              onClick={() => onToggleFavorite?.(item.id)}
-            >
-              <Icon name="star" size={15} fill={fav ? 'currentColor' : 'none'} />
-            </button>
+            <span className={styles.fav}>
+              <ToggleButton variant="quiet" aria-label="Favorite" isSelected={fav} onChange={() => onToggleFavorite?.(item.id)}>
+                <Icon name="star" size={15} fill={fav ? 'currentColor' : 'none'} />
+              </ToggleButton>
+            </span>
           </>
         ) : null}
       </div>
@@ -139,16 +137,16 @@ export function GenCard({ item, onToggleFavorite, onRetry, busy, onReport }: Gen
         {item.state === 'unknown' ? retry : null}
         {item.state === 'ready' && onReport !== undefined ? (
           <div style={{ display: 'flex', gap: 6 }}>
-            <button className="k-btn k-btn--outline k-btn--sm" onClick={() => onReport(item.id)}>
+            <Button size="sm" onPress={() => onReport(item.id)}>
               Report issue
-            </button>
+            </Button>
           </div>
         ) : null}
         {item.state === 'refining' ? (
-          <Progress indeterminate label="Refining" />
+          <ProgressBar aria-label="Refining" showValue={false} isIndeterminate />
         ) : null}
         {item.state === 'submitting' || item.state === 'generating' || item.state === 'downloading' ? (
-          <Progress value={item.progress ?? 0} label="Generating" />
+          <ProgressBar aria-label="Generating" showValue={false} value={Math.min(100, Math.max(0, item.progress ?? 0))} />
         ) : null}
         <div className="k-gen__row">
           <Icon name={typeIcon} size={12} />
