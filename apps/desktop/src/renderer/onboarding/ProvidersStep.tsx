@@ -65,7 +65,7 @@ export function KeyField(p: KeyFieldProps) {
   const act = p.replace ? p.onReplace : p.onTest;
   return (
     <div data-key-field={p.id} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-      <div style={{ flex: 1 }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
         <TextField
           label={`${p.name} key`}
           type="password"
@@ -87,7 +87,7 @@ export function KeyField(p: KeyFieldProps) {
         />
       </div>
       {/* Aligned with the input row: the label's line plus its margin (kit Label). */}
-      <div style={{ marginTop: 'calc(var(--text-sm-lh) + var(--space-2))' }}>
+      <div style={{ flexShrink: 0, marginTop: 'calc(var(--text-sm-lh) + var(--space-2))' }}>
         <Button
           variant="secondary"
           size="sm"
@@ -96,7 +96,8 @@ export function KeyField(p: KeyFieldProps) {
           onPress={act}
         >
           {p.testing ? <Icon name="loader" size={15} /> : null}
-          {p.button}
+          {/* A span, so the kit's icon-only rule (svg:only-child) does not shrink the Testing button. */}
+          <span>{p.button}</span>
         </Button>
       </div>
     </div>
