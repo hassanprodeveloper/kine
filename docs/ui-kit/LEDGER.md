@@ -37,6 +37,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | Slice | Tokens | Notes |
 |---|---|---|
 | U0-T08 | done | kine-builder | kine-reviewer | 9800c837 | 1 |
+| U0-T09 | done | kine-builder | kine-reviewer | 100bb1ed | 3 |
 
 ## Guard G15 baseline (U0-T06)
 
