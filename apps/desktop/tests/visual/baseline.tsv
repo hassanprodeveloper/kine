@@ -6,7 +6,7 @@ canvas-app-view	k-node--film.0	0.23
 canvas-app-view	k-node--shots.0	2.18
 canvas-app-view	k-node--shots.1	0.38
 canvas-app-view	k-node--shots.2	0.21
-canvas-app-view	k-zoom.0	0.30
+canvas-app-view	k-zoom.0	8.4
 canvas-app-view	scenes-row.1	3.87
 canvas-full-pipeline	full	1.8
 canvas-full-pipeline	k-node--editor.0	6.9

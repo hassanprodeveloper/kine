@@ -8,7 +8,9 @@ export type InputProps = InputHTMLAttributes<HTMLInputElement> & {
 
 /** Shim over the kit bare field (A-U1-T07-1); every prop goes to the input. */
 export function Input({ after, ...rest }: InputProps) {
-  const field = <FieldInput {...rest} />;
+  const { title, ...props } = rest;
+  // An empty title would be a `title=""` attribute (G10); omit it.
+  const field = <FieldInput {...props} {...(title === undefined || title === '' ? {} : { title })} />;
   if (after === undefined || after === null) return field;
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>

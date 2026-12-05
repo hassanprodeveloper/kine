@@ -7,7 +7,8 @@ export interface TextAreaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaE
 }
 
 export function TextArea(props: TextAreaProps) {
-  const { size, ...rest } = props;
+  const { size, title, ...rest } = props;
   void size; // no size modifier exists in the design
-  return <FieldTextArea {...rest} />;
+  // An empty title would be a `title=""` attribute (G10); omit it.
+  return <FieldTextArea {...rest} {...(title === undefined || title === '' ? {} : { title })} />;
 }
