@@ -55,7 +55,7 @@ Ruling: **Adopt** (kept as written), **Adapt** (kept in Kine's terms), **Handoff
 | 1 | Hotkey to visible window under 200 ms warm, 600 ms cold | Adapt: Kine has no global hotkey; launch and open budgets live in 13 §10 | per 13 §10 |
 | 2 | No white or black flash before content | Adopt: DUX10 | DUX10 |
 | 3 | Window opens at the remembered position, multi-monitor aware | Adopt: DUX9 | spec G8 |
-| 4 | Initial focus in the most likely input | Open: the handoff names no initial focus | review (advisory) |
+| 4 | Initial focus in the most likely input | Open: the handoff names no initial focus. Setup steps are built: each step focuses its primary action on open (`OnboardingScreen`, `focusTarget`; U2-T04). Launch and opening a film are not built | review (advisory) |
 | 5 | No "loading…" placeholder in a normal launch | Adapt: loading follows `states-and-feedback.md` | review |
 | 6 | Dock and taskbar show the app icon, not Electron's | Adopt: 13 §13, DL-76 | eye |
 | 7 | Menu-bar or tray icon is monochrome on macOS | Open: the tray (DL-18) uses the colour app icon resized to 16 px (`main/index.ts` `createTray`), not a template image | eye |
@@ -172,7 +172,7 @@ Ruling: **Adopt** (kept as written), **Adapt** (kept in Kine's terms), **Handoff
 
 Owner decisions the checklist needs before these become rows (also in `PLAN.md` → Open items):
 
-- **DUX-O1** Initial focus on launch and after opening a film (audit 4).
+- **DUX-O1** Initial focus on launch and after opening a film (audit 4); the setup steps are built (U2-T04), launch and film are not built.
 - **DUX-O2** App-wide `user-select: none` on chrome labels and headings (audit 22).
 - **DUX-O3** Type-ahead in lists outside React Aria components (audit 30).
 - **DUX-O4** Home keeps its scroll position after a film closes (audit 45).
