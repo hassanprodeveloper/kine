@@ -9,6 +9,9 @@ const TYPES: ReadonlyArray<{ id: TypeFilter; label: string; icon?: IconKey }> = 
   { id: 'video', label: 'Videos', icon: 'film' },
 ];
 
+/** Icon and label with the token gap (the kit gap does not reach text inside its span). */
+const LABEL = { display: 'inline-flex', alignItems: 'center', gap: 'var(--spacing-2)', whiteSpace: 'nowrap' } as const;
+
 export interface HistoryHeaderProps {
   /** Generations in the filtered set (H12). */
   count: number;
@@ -37,15 +40,20 @@ export function HistoryHeader({ count, filter, onFilter }: HistoryHeaderProps) {
         }}
       >
         {TYPES.map((t) => (
-          <ToggleButton key={t.id} id={t.id} variant="secondary">
-            {t.icon !== undefined ? <Icon name={t.icon} size={14} /> : null}
-            <span>{t.label}</span>
+          // Arrow keys move focus in the kit group; focus selects, so arrows switch the filter (A-U3-T02-3).
+          <ToggleButton key={t.id} id={t.id} variant="secondary" onFocus={() => (filter.type === t.id ? undefined : onFilter({ ...filter, type: t.id }))}>
+            <span style={LABEL}>
+              {t.icon !== undefined ? <Icon name={t.icon} size={14} /> : null}
+              {t.label}
+            </span>
           </ToggleButton>
         ))}
       </ToggleButtonGroup>
       <ToggleButton variant="secondary" isSelected={filter.favorites} onChange={(on) => onFilter({ ...filter, favorites: on })}>
-        <Icon name="star" size={14} />
-        <span>Favorites</span>
+        <span style={LABEL}>
+          <Icon name="star" size={14} />
+          Favorites
+        </span>
       </ToggleButton>
     </div>
   );

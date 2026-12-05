@@ -25,7 +25,7 @@ export function HistoryGrid({ items, onToggleFavorite, onRetry, busyIds, onRepor
         <span>Could not load your history.</span>
         <Button size="sm" onPress={() => onReload?.()}>
           <Icon name="refresh" size={15} />
-          Retry
+          <span>Retry</span>
         </Button>
       </div>
     );

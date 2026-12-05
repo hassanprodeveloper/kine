@@ -58,7 +58,7 @@ export function GenCard({ item, onToggleFavorite, onRetry, busy, onReport }: Gen
     <div style={{ display: 'flex', gap: 6 }}>
       <Button size="sm" isDisabled={busy === true} aria-busy={busy === true} onPress={() => onRetry?.(item.id)}>
         <Icon name="refresh" size={15} />
-        Retry
+        <span>Retry</span>
       </Button>
     </div>
   );

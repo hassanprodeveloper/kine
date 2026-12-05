@@ -7,7 +7,7 @@
   min-height: 0;
   overflow: visible;
   justify-content: stretch;
-  grid-auto-rows: auto;
+  grid-auto-rows: 1fr;
   align-items: stretch;
 }
 
@@ -38,6 +38,18 @@
   top: var(--spacing-2);
 }
 
+.fav :global(.react-aria-ToggleButton) {
+  --button-face: var(--scrim);
+  --button-face-hover: var(--scrim);
+  --button-edge: transparent;
+  --button-text: var(--on-brand);
+  border-radius: var(--radius-full);
+}
+
+/* H11 / reference k-fav--on: the on state changes only the star (warning, filled), never the chip, so the page keeps one selected fill. */
 .fav :global(.react-aria-ToggleButton)[data-selected] {
-  color: var(--warning);
+  --button-face: var(--scrim);
+  --button-face-hover: var(--scrim);
+  --button-edge: transparent;
+  --button-text: var(--warning);
 }
