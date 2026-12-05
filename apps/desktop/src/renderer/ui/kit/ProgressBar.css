@@ -80,5 +80,29 @@
       }
     }
   }
+
+  /* A-U1-T08-1: bare form for the Progress shim: no label, no value, full width. */
+  &[data-bare] {
+    display: block;
+    width: 100%;
+  }
+
+  &[data-tone='success'] .fill {
+    --tint: var(--success);
+    --tint-900: oklch(from var(--success) 35% c h);
+  }
+
+  /* DL-94: the indeterminate fill is a partial bar that slides with transform inside the clipping track. */
+  &[data-indeterminate] .fill {
+    width: 35%;
+    animation: k-progress-slide 1.2s ease-in-out infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+      transform: none;
+    }
+  }
 }
 
+/* The stock k-slide moves margin-left, which escapes the track (DL-94); the same line carries kine-allow for the M3 keyframe-name rule. */
+@keyframes k-progress-slide{0%{transform:translateX(-100%)}100%{transform:translateX(285%)}} /* kine-allow */

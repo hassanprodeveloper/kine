@@ -111,7 +111,8 @@ describe('other views', () => {
     expect(renderToStaticMarkup(<GenerateSheetPanelView {...p} draft={{ ...draft, description: ' ' }} />)).toMatch(/<button[^>]*disabled[^>]*>Generate prompt<\/button>/);
     const writing = renderToStaticMarkup(<GenerateSheetPanelView {...p} draft={{ ...draft, status: 'writing' }} />);
     expect(writing).toContain('Claude is writing the prompt…');
-    expect(writing).toContain('k-progress--indeterminate');
+    expect(writing).toContain('role="progressbar"');
+    expect(writing).toContain('data-indeterminate="true"');
     const ready = renderToStaticMarkup(<GenerateSheetPanelView {...p} draft={{ ...draft, status: 'ready', prompt: 'A sheet of Ali' }} />);
     expect(ready).toContain('A sheet of Ali');
     expect(ready).not.toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>).)*Generate sheet<\/button>/);
@@ -138,7 +139,8 @@ describe('other views', () => {
     const p = { src: 'x.png', name: 'Variant 2', onOpen: noop, onRetry: noop };
     expect(renderToStaticMarkup(<SheetPreview {...p} kind="empty" />)).toContain('No sheet yet');
     const gen = renderToStaticMarkup(<SheetPreview {...p} kind="generating" />);
-    expect(gen).toContain('k-progress--indeterminate');
+    expect(gen).toContain('role="progressbar"');
+    expect(gen).toContain('data-indeterminate="true"');
     expect(gen).toContain('Generating');
     expect(renderToStaticMarkup(<SheetPreview {...p} kind="failed" errorMessage="Provider error" />)).toMatch(/Provider error[\s\S]*Retry/);
     const img = renderToStaticMarkup(<SheetPreview {...p} kind="image" />);

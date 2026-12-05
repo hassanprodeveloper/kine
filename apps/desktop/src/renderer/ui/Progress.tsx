@@ -1,5 +1,4 @@
-import type { CSSProperties } from 'react';
-import { cx } from './cx';
+import { ProgressBar } from './kit/ProgressBar';
 
 export interface ProgressProps {
   /** 0–100, clamped. Ignored when indeterminate. */
@@ -16,22 +15,17 @@ export function clampPercent(v: number): number {
   return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 0;
 }
 
-/** DL-94: the one progress bar. The track clips its fill (styles/progress.css). */
+/** DL-94: the one progress bar, the kit ProgressBar in its bare form (A-U1-T08-1). The label is the accessible name only. */
 export function Progress({ value = 0, tone = 'default', indeterminate = false, label, fillTestId, fillColor }: ProgressProps) {
-  const pct = clampPercent(value);
-  const fillStyle: CSSProperties | undefined = indeterminate
-    ? undefined
-    : { width: `${pct}%`, ...(fillColor !== undefined ? { background: fillColor } : {}) };
   return (
-    <div
-      className={cx('k-progress', tone === 'success' && 'k-progress--success', indeterminate && 'k-progress--indeterminate')}
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={indeterminate ? undefined : pct}
-    >
-      <div className="k-progress__fill" data-testid={fillTestId} style={fillStyle} />
-    </div>
+    <ProgressBar
+      aria-label={label ?? 'Progress'}
+      showValue={false}
+      value={clampPercent(value)}
+      isIndeterminate={indeterminate}
+      tone={tone}
+      fillColor={fillColor}
+      fillTestId={fillTestId}
+    />
   );
 }

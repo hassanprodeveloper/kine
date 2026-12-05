@@ -25,9 +25,9 @@ describe('UsageMenu (DL-81)', () => {
     expect(c.textContent).toContain('Weekly');
     expect(c.textContent).toContain('resets in 3d 4h');
     expect(screen.getByRole('button', { name: 'Refresh' })).toBeTruthy();
-    const fills = screen.getAllByRole('progressbar').map((b) => b.querySelector('.k-progress__fill') as HTMLElement);
-    expect(fills[0]?.style.width).toBe('42%');
-    expect(fills[1]?.style.width).toBe('100%');
+    const fills = screen.getAllByRole('progressbar').map((b) => b.querySelector('[data-testid="usage-fill"]') as HTMLElement);
+    expect(fills[0]?.style.getPropertyValue('--percent')).toBe('42%');
+    expect(fills[1]?.style.getPropertyValue('--percent')).toBe('100%');
     expect(fills[1]?.getAttribute('style')).toContain('var(--danger)');
   });
   it('replaces the Refresh label with a spinner while refreshing', () => {

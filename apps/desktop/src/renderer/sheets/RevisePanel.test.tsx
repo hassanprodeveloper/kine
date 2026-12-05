@@ -29,7 +29,8 @@ describe('RevisePanel (DL-98, S19-T07)', () => {
   it('shows the inspecting loader', () => {
     const html = renderToStaticMarkup(<RevisePanelView {...base} inspecting />);
     expect(html).toContain(INSPECTING);
-    expect(html).toContain('k-progress');
+    expect(html).toContain('role="progressbar"');
+    expect(html).toContain('data-indeterminate="true"');
   });
 
   it('lists issues as a checklist with suggestions, and the extend presets as toggles', () => {

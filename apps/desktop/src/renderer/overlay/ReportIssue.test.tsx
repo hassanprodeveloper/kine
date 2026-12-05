@@ -44,7 +44,8 @@ describe('ReportIssueView', () => {
   });
   it('shows an indeterminate progress while Claude looks', () => {
     const out = html({ step: 'analysing', note: 'x' });
-    expect(out).toContain('k-progress--indeterminate');
+    expect(out).toContain('role="progressbar"');
+    expect(out).toContain('data-indeterminate="true"');
     expect(out).toContain('Claude is looking at it…');
   });
   it('lists the issues, the estimate and the lessons switch; a random cause adds the re-roll note', () => {

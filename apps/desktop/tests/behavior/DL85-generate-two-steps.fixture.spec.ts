@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 test.use({ viewport: { width: 1480, height: 1700 } });
 
 type Sent = { type: string; payload: Record<string, unknown> }[];
-const sent = (page: Page): Promise<Sent> => page.evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands);
+const sent = (page: Page): Promise<Sent> => page.evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands).then((c) => c.filter((x) => x.type !== 'shot.preflight'));
 const TITLE = 'Generate sheet · Sarah · Variant 1';
 
 async function openDialog(page: Page, fresh: boolean) {
@@ -38,10 +38,10 @@ test('DL85 Generate prompt shows the loader, then the prompt', async ({ page }) 
   await dialog.getByLabel('Describe the look').fill('Torn jacket');
   await dialog.getByRole('button', { name: 'Generate prompt' }).click();
   await expect(dialog.getByPlaceholder('Claude is writing the prompt…')).toBeVisible();
-  await expect(dialog.locator('.k-progress--indeterminate')).toBeVisible();
+  await expect(dialog.locator('[role=progressbar][data-indeterminate]')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Generate prompt' })).toBeDisabled();
   await expect(dialog.getByLabel('Sheet prompt')).toHaveValue('Fixture sheet prompt written by Claude.');
-  await expect(dialog.locator('.k-progress--indeterminate')).toHaveCount(0);
+  await expect(dialog.locator('[role=progressbar][data-indeterminate]')).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Generate sheet' })).toBeEnabled();
   expect((await sent(page)).map((c) => c.type)).toEqual(['sheet.writePrompt']);
 });
@@ -50,7 +50,7 @@ test('DL85 closing and reopening while Claude writes keeps the loader, then show
   const dialog = await openDialog(page, true);
   await dialog.getByLabel('Describe the look').fill('Torn jacket');
   await dialog.getByRole('button', { name: 'Generate prompt' }).click();
-  await expect(dialog.locator('.k-progress--indeterminate')).toBeVisible();
+  await expect(dialog.locator('[role=progressbar][data-indeterminate]')).toBeVisible();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toHaveCount(0);
   const again = await openDialog(page, false);

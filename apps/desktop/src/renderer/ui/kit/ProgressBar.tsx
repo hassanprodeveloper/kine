@@ -8,19 +8,39 @@ import './ProgressBar.css';
 
 export interface ProgressBarProps extends AriaProgressBarProps {
   label?: string;
+  /** false hides the value text; with no `label` the bar is bare (A-U1-T08-1). Default true. */
+  showValue?: boolean;
+  tone?: 'default' | 'success';
+  /** Fill colour override, a token string such as `var(--danger)`. */
+  fillColor?: string;
+  fillTestId?: string;
 }
 
-export function ProgressBar({label, ...props}: ProgressBarProps) {
+export function ProgressBar({label, showValue = true, tone = 'default', fillColor, fillTestId, ...props}: ProgressBarProps) {
+  const bare = !label && !showValue;
   return (
-    <AriaProgressBar {...props}>
+    <AriaProgressBar
+      {...props}
+      data-bare={bare || undefined}
+      data-tone={tone === 'default' ? undefined : tone}
+      data-indeterminate={props.isIndeterminate || undefined}
+    >
       {({percentage, valueText, isIndeterminate}) => (
         <>
-          <Label>{label}</Label>
-          <span className="value">{valueText}</span>
+          {label ? <Label>{label}</Label> : null}
+          {showValue ? <span className="value">{valueText}</span> : null}
           <div className="track inset">
             <div
               className="fill"
-              style={{'--percent': (isIndeterminate ? 100 : percentage) + '%'} as React.CSSProperties}
+              data-testid={fillTestId}
+              style={
+                {
+                  '--percent': (isIndeterminate ? 100 : percentage) + '%',
+                  ...(fillColor !== undefined
+                    ? {'--tint': fillColor, '--tint-900': `oklch(from ${fillColor} 35% c h)`}
+                    : {})
+                } as React.CSSProperties
+              }
             />
           </div>
         </>

@@ -11,7 +11,7 @@ test('DL81 pressing the Claude Code item shows both usage rows and bars; Esc clo
   await expect(menu).toContainText('Claude Code usage');
   await expect(menu.getByTestId('usage-row-session')).toContainText('5-hour session');
   await expect(menu.getByTestId('usage-row-weekly')).toContainText('Weekly');
-  await expect(menu.getByTestId('usage-row-session').locator('.k-progress__fill')).toHaveCSS('width', /^[1-9]/);
+  await expect(menu.getByTestId('usage-row-session').getByTestId('usage-fill')).toHaveCSS('width', /^[1-9]/);
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
 });
