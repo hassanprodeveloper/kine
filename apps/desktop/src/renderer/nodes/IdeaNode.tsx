@@ -72,12 +72,12 @@ export function IdeaControlsView(p: IdeaControlsProps) {
   return (
     <div className="k-node" data-testid="idea-controls">
       <div className="k-node__body">
-        <TextArea aria-label="Premise" placeholder="Premise: who wants what, and what stands in the way" value={p.premise} isDisabled={p.busy} onChange={(v) => p.onField('premise', v)} />
+        <TextArea className={styles.field} aria-label="Premise" placeholder="Premise: who wants what, and what stands in the way" value={p.premise} isDisabled={p.busy} onChange={(v) => p.onField('premise', v)} />
         <div className={styles.fields}>
-          <TextField aria-label="Genre" placeholder="Genre" value={p.genre} isDisabled={p.busy} onChange={(v) => p.onField('genre', v)} />
-          <TextField aria-label="Tone" placeholder="Tone" value={p.tone} isDisabled={p.busy} onChange={(v) => p.onField('tone', v)} />
-          <TextField aria-label="Target length (minutes)" placeholder="Minutes" inputMode="numeric" value={p.length} isDisabled={p.busy} onChange={(v) => p.onField('length', v)} />
-          <TextField aria-label="Audience" placeholder="Audience" value={p.audience} isDisabled={p.busy} onChange={(v) => p.onField('audience', v)} />
+          <TextField className={styles.field} aria-label="Genre" placeholder="Genre" value={p.genre} isDisabled={p.busy} onChange={(v) => p.onField('genre', v)} />
+          <TextField className={styles.field} aria-label="Tone" placeholder="Tone" value={p.tone} isDisabled={p.busy} onChange={(v) => p.onField('tone', v)} />
+          <TextField className={styles.field} aria-label="Target length (minutes)" placeholder="Minutes" inputMode="numeric" value={p.length} isDisabled={p.busy} onChange={(v) => p.onField('length', v)} />
+          <TextField className={styles.field} aria-label="Audience" placeholder="Audience" value={p.audience} isDisabled={p.busy} onChange={(v) => p.onField('audience', v)} />
         </div>
         {p.error === null ? null : <div role="alert">{p.error}</div>}
       </div>
