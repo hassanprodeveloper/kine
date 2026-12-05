@@ -79,7 +79,10 @@ function DefaultSelect({ id, label, options, value, onChange }: { id: string; la
   const shown = value !== null && options.some((o) => o.id === value) ? value : '';
   return (
     <div className="k-setup__row">
-      <Select id={id} label={label} selectedKey={shown} onSelectionChange={(k) => onChange?.(k === '' ? null : String(k))}>
+      <div className="k-setup__main">
+        <div className="k-setup__title">{label}</div>
+      </div>
+      <Select id={id} aria-label={label} selectedKey={shown} onSelectionChange={(k) => onChange?.(k === '' ? null : String(k))}>
         <SelectItem id="">None</SelectItem>
         {options.map((o) => (
           <SelectItem key={o.id} id={o.id}>
@@ -101,7 +104,10 @@ export function SettingsView({ usage = null, pending = null, onDeleteTakes, onPu
           <DefaultSelect id="settings-default-video" label="Default video model" options={videoModels} value={videoModel} onChange={(v) => onDefault?.('videoModel', v)} />
           <DefaultSelect id="settings-default-image" label="Default image model" options={imageModels} value={imageModel} onChange={(v) => onDefault?.('imageModel', v)} />
           <div className="k-setup__row" data-settings-llm>
-            <Select id="settings-llm-concurrency" label="Script steps at once" selectedKey={String(llmConcurrency)} onSelectionChange={(k) => onLlmConcurrency?.(Number(k))}>
+            <div className="k-setup__main">
+              <div className="k-setup__title">Script steps at once</div>
+            </div>
+            <Select id="settings-llm-concurrency" aria-label="Script steps at once" selectedKey={String(llmConcurrency)} onSelectionChange={(k) => onLlmConcurrency?.(Number(k))}>
               {[1, 2, 3, 4].map((n) => (
                 <SelectItem key={n} id={String(n)}>
                   {n}
