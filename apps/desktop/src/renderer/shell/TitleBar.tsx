@@ -1,5 +1,5 @@
 // Title bar (app-shell.md, TitleTab.md; markup from reference/home-a-history.html and canvas-app-view.html).
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { getKine } from '../kine';
 import { useKine } from '../store';
 import { closeTab, switchTab } from '../store/tabs';
@@ -31,6 +31,10 @@ export interface TitleBarProps {
     onToggleRight(): void;
   };
 }
+
+// Selected panel toggle: the tab strip's one selected treatment (accent, no solid fill); the kit's :where([data-selected]) fill is overridden through its custom properties.
+const QUIET_ON = { '--button-face': 'transparent', '--button-edge': 'transparent', '--button-text': 'var(--brand-text)' } as CSSProperties;
+const QUIET_OFF = { '--button-text': 'var(--text-muted)' } as CSSProperties;
 
 const TAB_ICON: Record<TabSpec['kind'], IconKey> = { home: 'home', project: 'film', providers: 'key', skills: 'skills', settings: 'settings' };
 
@@ -108,7 +112,7 @@ export function TitleBar({ cellWidth, tabs: destTabs, activeId: destActiveId, on
       {panels ? (
         <ToggleButton
           variant="quiet"
-          style={{ alignSelf: 'center', margin: '0 var(--space-1)' }}
+          style={({ isSelected }) => ({ alignSelf: 'center', margin: '0 var(--space-1)', ...(isSelected ? QUIET_ON : QUIET_OFF) })}
           aria-label={panels.outlineShown ? 'Hide outline' : 'Show outline'}
           isSelected={panels.outlineShown}
           onChange={panels.onToggleOutline}
@@ -119,10 +123,10 @@ export function TitleBar({ cellWidth, tabs: destTabs, activeId: destActiveId, on
       <Tabs selectedKey={activeId} onSelectionChange={(k) => onSelect(String(k))} style={{ flex: 1, minWidth: 0 }}>
         <TabList aria-label="Open tabs" items={tabs} style={{ border: 0 }}>
           {(t) => (
-            <Tab key={t.id} id={t.id} style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+            <Tab key={t.id} id={t.id} style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-1)' }}>
               <Icon name={TAB_ICON[t.kind]} size={14} />
               <span>{t.label}</span>
-              {t.kind === 'project' ? <IconButton size="sm" icon={ICONS.x} aria-label={`Close ${t.label}`} onPress={() => onClose(t.id)} /> : null}
+              {t.kind === 'project' ? <IconButton variant="quiet" size="sm" style={{ color: 'var(--text-muted)', marginInlineEnd: 'calc(var(--space-1) * -1)' }} icon={ICONS.x} aria-label={`Close ${t.label}`} onPress={() => onClose(t.id)} /> : null}
             </Tab>
           )}
         </TabList>
@@ -130,7 +134,7 @@ export function TitleBar({ cellWidth, tabs: destTabs, activeId: destActiveId, on
       {panels?.rightVisible ? (
         <ToggleButton
           variant="quiet"
-          style={{ alignSelf: 'center', margin: '0 var(--space-1)' }}
+          style={({ isSelected }) => ({ alignSelf: 'center', margin: '0 var(--space-1)', ...(isSelected ? QUIET_ON : QUIET_OFF) })}
           aria-label={panels.rightShown ? 'Hide panel' : 'Show panel'}
           isSelected={panels.rightShown}
           onChange={panels.onToggleRight}
