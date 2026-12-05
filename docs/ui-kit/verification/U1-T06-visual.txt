@@ -504,5 +504,5 @@ FAIL visual
 WAIVED (supervisor ruling U1-T06 review attempt 2; rows left unchanged, A-U1-T06-2):
 - scene-review full 3.40 % (limit 3.34), scene-approve-confirm k-dialog.0 9.09, dialog-part.0-3 12.43/15.26/16.90/12.96, scene-approved full 3.34 % (limit 3.28): owner U7.
 - setup-a2-claude-code k-banner.0 94.04 %: owner U2-T02 (timing race; the banner is absent in the shot).
-NOT WAIVED, reported: canvas-full-pipeline k-node--scenes/shots, scenes-head, scenes-row.0-5 (2.10-3.18 %) fail in this run only; they pass in other runs under load changes, rows are U5-T01's and left as they are (DECISIONS). providers-list k-banner.0 showed the same absent-banner race once (95.5 %) in another run.
+WAIVED (owner U5-T06, A-U1-T06-2, supervisor ruling after resume): canvas-full-pipeline k-node--scenes/shots, scenes-head, scenes-row.0-5 (2.10-3.18 %) fail in this run only; they pass in other runs under load changes, rows are U5-T01's and left as they are (DECISIONS). providers-list k-banner.0 showed the same absent-banner race once (95.5 %) in another run.
 FINDINGS for others: Canvas|List switcher overlap -> U5-T06; inspector native model select -> U5-T03.
