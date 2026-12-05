@@ -117,7 +117,7 @@ export function GenCard({ item, onToggleFavorite, onRetry, busy, onReport }: Gen
           <>
             <div className="k-gen__error">
               <Icon name="alert" size={13} />
-              <span>{item.reason !== undefined && item.reason.trim() !== '' ? item.reason : 'Generation failed.'}</span>
+              <span>{item.reason !== undefined && item.reason.trim() !== '' ? item.reason : 'Generation failed. Try again.'}</span>
             </div>
             {retry}
           </>

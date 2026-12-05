@@ -36,10 +36,10 @@ describe('GenCard states (H8)', () => {
   it('failed with an empty reason shows the fallback line, never a bare icon (U3-T11)', () => {
     for (const reason of ['', '  ', undefined]) {
       const h = html(item('failed', reason === undefined ? {} : { reason }));
-      expect(h).toContain('Generation failed.');
+      expect(h).toContain('Generation failed. Try again.');
       expect(h).toContain('Retry');
     }
-    expect(html(item('failed', { reason: 'Quota hit.' }))).not.toContain('Generation failed.');
+    expect(html(item('failed', { reason: 'Quota hit.' }))).not.toContain('Generation failed. Try again.');
   });
   it('unknown says Submit not confirmed with Retry (H14), not a failed border', () => {
     const h = html(item('unknown'));
