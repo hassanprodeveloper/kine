@@ -30,7 +30,7 @@
 | A-U0-T02-1 | ColorSwatch is not vendored: the renderer's only swatch (`R/home/NewFilmDialog.tsx`) is a decorative `aria-hidden` span, not a control (U0 notes: "only if used"). |
 | A-U0-T02-2 | The starter has no FileTrigger and its Disclosure file has no DisclosureGroup: `K/FileTrigger.tsx` and `DisclosureGroup` in `K/Disclosure.tsx` re-export the React Aria components unstyled. |
 | A-U0-T03-1 | Kit Button default `variant` is `secondary` (the starter defaults to `primary`), so a screen never gets a second primary by omission. Icon size comes from `R/ui/icon.ts` `ICON` (16, stroke 1.75): the handoff has no icon-size token. |
-| A-U0-T04-1 | Collection items (ListBox, GridList, Table, Tree, Tab, Tag) now use the same 2 px solid ring with 2 px offset as controls; inside scroll containers an outside ring can be clipped at the container edge, so a screen leaves 2 px padding around such lists. |
+| A-U0-T04-1 | Collection items (ListBox, GridList, Table, Tree, Tab, Tag) draw the 2 px `--focus-ring` ring inset (offset -2 px), because their scroll containers clip an outside ring (DECISIONS 2026-12-05). Every other control keeps the 2 px outside offset. |
 | A-U0-T07-1 | Kit modal overlay starts below the title bar (`--layout-titlebar`, 44 px) so the window stays draggable and the macOS traffic lights usable while a modal is open; popovers and tooltips sit at `calc(var(--z-modal) + 1)` so they show above dialogs (token `--z-popover` 40 is below `--z-modal` 50). |
 
 ## 3. New UI rows (`A-<TaskID>-<n>`)

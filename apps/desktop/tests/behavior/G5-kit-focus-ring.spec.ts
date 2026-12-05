@@ -4,8 +4,8 @@ import { expect, test, type Page } from '@playwright/test';
 // on keyboard focus; a mouse click shows none.
 type Ring = { who: string; ok: boolean; seen: string };
 
-const ringOfFocused = (page: Page): Promise<Ring | null> =>
-  page.evaluate(() => {
+const ringOfFocused = (page: Page, offset = '2px'): Promise<Ring | null> =>
+  page.evaluate((want2) => {
     const el = document.activeElement as HTMLElement | null;
     if (el === null || el === document.body) return null;
     const probe = document.createElement('div');
@@ -21,12 +21,12 @@ const ringOfFocused = (page: Page): Promise<Ring | null> =>
     for (const c of candidates) {
       const cs = getComputedStyle(c);
       seen = `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineOffset} ${cs.outlineColor}`;
-      if (cs.outlineStyle === 'solid' && cs.outlineWidth === '2px' && cs.outlineOffset === '2px' && cs.outlineColor === want) {
+      if (cs.outlineStyle === 'solid' && cs.outlineWidth === '2px' && cs.outlineOffset === want2 && cs.outlineColor === want) {
         return { who: el.outerHTML.slice(0, 70), ok: true, seen };
       }
     }
     return { who: el.outerHTML.slice(0, 70), ok: false, seen };
-  });
+  }, offset);
 
 test('G5 kit: Tab through Controls and Overlays draws the 2px ring with 2px offset', async ({ page }) => {
   await page.goto('/?fixture=ui-kit-spike');
@@ -51,7 +51,7 @@ test('G5 kit: Tab through Controls and Overlays draws the 2px ring with 2px offs
   }
 });
 
-test('G5 kit: Tab and arrow focus in Lists and More draws the same ring', async ({ page }) => {
+test('G5 kit: Tab and arrow focus in Lists and More draws the 2px ring inset (-2px offset, A-U0-T04-1)', async ({ page }) => {
   await page.goto('/?fixture=ui-kit-spike');
   await page.getByRole('button', { name: 'Open dialog' }).waitFor();
   const roles = new Set<string>();
@@ -59,14 +59,14 @@ test('G5 kit: Tab and arrow focus in Lists and More draws the same ring', async 
     await page.getByRole('tab', { name }).focus();
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Tab');
-    const r = await ringOfFocused(page);
+    const r = await ringOfFocused(page, '-2px');
     expect(r?.ok, `tab ${name}: ${r?.seen}`).toBe(true);
     roles.add('tab');
   }
   for (const [role, name] of [['listbox', 'Locations'], ['grid', 'Takes'], ['grid', 'Shots'], ['treegrid', 'Film outline']] as const) {
     await page.getByRole(role, { name }).focus();
     await page.keyboard.press('ArrowDown');
-    const r = await ringOfFocused(page);
+    const r = await ringOfFocused(page, '-2px');
     expect(r?.ok, `${role} ${name}: ${r?.seen}`).toBe(true);
     roles.add(role);
   }

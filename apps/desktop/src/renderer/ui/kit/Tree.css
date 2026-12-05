@@ -29,7 +29,7 @@
 
   &[data-focus-visible] {
     outline: 2px solid var(--focus-ring-color);
-    outline-offset: 2px;
+    outline-offset: -2px;
   }
 
   &[data-empty] {
@@ -49,7 +49,7 @@
 
   &[data-drop-target] {
     outline: 2px solid var(--highlight-background);
-    outline-offset: -1px;
+    outline-offset: -2px;
     background: var(--highlight-overlay);
   }
 
@@ -103,7 +103,7 @@
 
   &[data-focus-visible] {
     outline: 2px solid var(--focus-ring-color);
-    outline-offset: 2px;
+    outline-offset: -2px;
   }
 
   &[data-pressed] {
@@ -118,7 +118,7 @@
 
     &[data-focus-visible] {
       outline-color: var(--highlight-foreground);
-      outline-offset: -4px;
+      outline-offset: -2px;
     }
 
     &:has(+ [data-selected]),
@@ -214,7 +214,7 @@
     &[data-focus-visible] {
       border-radius: var(--kit-radius-sm);
       outline: 2px solid var(--focus-ring-color);
-      outline-offset: 2px;
+      outline-offset: -2px;
     }
   }
 }
