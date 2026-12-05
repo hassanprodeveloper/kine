@@ -41,12 +41,16 @@
     "@electron/rebuild": "4.2.1",
     "@kine/eslint-config": "workspace:*",
     "@playwright/test": "1.65.1",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.14",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
     "electron": "45.5.0",
     "electron-builder": "26.18.1",
     "electron-vite": "6.0.0",
+    "jsdom": "31.0.1",
     "playwright": "1.65.1",
     "vite": "8.4.0"
   }

@@ -1,35 +1,43 @@
-// P0-T01: role and accessible-name checks of the ui-kit-spike fixture. The package has no DOM test environment,
-// so the fixture is rendered to static markup and the roles are read from it; Tab order is document order of tabbable elements.
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+// P0-T01: role-based keyboard checks of the ui-kit-spike fixture.
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it } from 'vitest';
 import UiKitSpike from './UiKitSpike';
 
-// jsdom-free stand-in for `document.documentElement` used by the fixture's theme toggle
-(globalThis as { document?: unknown }).document = {
-  documentElement: { getAttribute: () => 'dark', setAttribute: () => undefined },
-};
+afterEach(cleanup);
 
-const html = renderToStaticMarkup(<UiKitSpike />);
-const tags = (re: RegExp): string[] => [...html.matchAll(re)].map((m) => m[0]);
-
-describe('ui-kit-spike roles', () => {
-  it('exposes named buttons', () => {
-    for (const name of ['Primary', 'Secondary', 'Quiet', 'Open dialog', 'Generate', 'Play', 'Mute', 'Fullscreen']) {
-      expect(html).toMatch(new RegExp(`<button[^>]*>(<[^>]+>)*[^<]*${name}|<button[^>]*aria-label="${name}"`));
+describe('ui-kit-spike keyboard and roles', () => {
+  it('finds controls by role and accessible name', () => {
+    render(<UiKitSpike />);
+    for (const name of ['Primary', 'Secondary', 'Quiet', 'Open dialog', 'Generate', 'Play', 'Back one frame', 'Forward one frame', 'Mute', 'Fullscreen']) {
+      expect(screen.getByRole('button', { name })).toBeTruthy();
     }
-    expect(html).toContain('aria-label="Back one frame"');
-    expect(html).toContain('aria-label="Forward one frame"');
+    expect(screen.getAllByRole('slider').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Script', 'Shots', 'Takes']);
+    expect(screen.getByRole('progressbar')).toBeTruthy();
   });
-  it('exposes sliders, tabs, a progress bar and a checkbox', () => {
-    expect(tags(/<input[^>]*type="range"[^>]*>/g).length).toBeGreaterThanOrEqual(2);
-    expect(tags(/role="tab"/g)).toHaveLength(3);
-    expect(html).toContain('role="progressbar"');
-    expect(html).toMatch(/<input[^>]*type="checkbox"/);
-  });
-  it('keeps every control in the tab sequence (no positive tabindex)', () => {
-    expect(html).not.toMatch(/tabindex="[1-9]/);
-    const order = tags(/<(button|input|a)\b[^>]*>/g);
-    expect(order.length).toBeGreaterThan(15);
-    expect(order[0]).toContain('<button');
+
+  it('Tab reaches the controls in document order and shows the focus ring', async () => {
+    const user = userEvent.setup();
+    render(<UiKitSpike />);
+    const seen: Element[] = [];
+    for (let i = 0; i < 40; i++) {
+      await user.tab();
+      const el = document.activeElement;
+      if (el === null || el === document.body || seen.includes(el)) break;
+      seen.push(el);
+    }
+    const names = seen.map((e) => e.getAttribute('aria-label') ?? e.textContent ?? '');
+    expect(names[0]).toContain('theme');
+    for (const n of ['Primary', 'Secondary', 'Quiet', 'Open dialog', 'Play', 'Back one frame', 'Forward one frame', 'Mute', 'Fullscreen']) {
+      expect(names.some((x) => x.includes(n))).toBe(true);
+    }
+    expect(names.indexOf('Play')).toBeLessThan(names.indexOf('Fullscreen'));
+    expect(seen.filter((e) => e.getAttribute('role') === 'slider' || e.getAttribute('type') === 'range').length).toBeGreaterThanOrEqual(2);
+    // the kit styles the ring on [data-focus-visible]; keyboard focus must set it
+    await user.tab({ shift: true });
+    const focused = document.activeElement as HTMLElement;
+    expect(focused.closest('[data-focus-visible]') ?? focused.hasAttribute('data-focus-visible')).toBeTruthy();
   });
 });
