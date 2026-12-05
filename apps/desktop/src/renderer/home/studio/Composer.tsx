@@ -175,12 +175,13 @@ export function Composer(p: ComposerProps) {
         <Button size="sm" aria-label="More options">
           <Icon name="sliders" size={14} />
         </Button>
-        <span className={`k-composer__spacer ${css.spacer}`} />
-        {p.showSkills === true ? <SkillPicker label="Skills" scope={{ stepId: 'studio.refinePrompt' }} /> : null}
-        <ToggleButton variant="secondary" aria-label="Refine prompt with Claude" isSelected={p.refine === true} onChange={() => p.onRefine?.()}>
-          <Icon name="sparkle" size={16} />
-        </ToggleButton>
-        <IconButton variant="primary" icon={ArrowUp} aria-label={p.type === 'video' ? 'Generate video' : 'Generate image'} isDisabled={p.canSend === false} onPress={p.onSend} />
+        <div className={css.trail}>
+          {p.showSkills === true ? <SkillPicker label="Skills" scope={{ stepId: 'studio.refinePrompt' }} /> : null}
+          <ToggleButton variant="secondary" aria-label="Refine prompt with Claude" isSelected={p.refine === true} onChange={() => p.onRefine?.()}>
+            <Icon name="sparkle" size={16} />
+          </ToggleButton>
+          <IconButton variant="primary" icon={ArrowUp} aria-label={p.type === 'video' ? 'Generate video' : 'Generate image'} isDisabled={p.canSend === false} onPress={p.onSend} />
+        </div>
       </div>
     </div>
   );
