@@ -39,7 +39,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U1-T08 | done | kine-builder | kine-reviewer | b01ff158 | 2 |
 | U1-T07 | done | kine-builder | kine-reviewer | d0b14c8d | 1 |
 | U1-T06 | done | kine-builder | kine-reviewer | 54caa3ab | 3 |
-| U2-T01 | todo | kine-builder | kine-reviewer | | 0 |
+| U2-T01 | blocked: gate failed 3 times | kine-builder | kine-reviewer | 925ae465 | 3 |
 | U2-T02 | todo | kine-builder | kine-reviewer | | 0 |
 | U2-T03 | todo | kine-builder | kine-reviewer | | 0 |
 | U2-T04 | todo | kine-builder | kine-reviewer | | 0 |
@@ -47,7 +47,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U3-T02 | done | kine-builder | kine-reviewer | f62d02cb | 3 |
 | U3-T06 | done | kine-builder | kine-reviewer | f1e98eb1 | 2 |
 | U3-T03 | done | kine-builder | kine-reviewer | a81388fd | 2 |
-| U3-T04 | blocked: review failed 3 times | kine-builder | kine-reviewer | bf64837e | 3 |
+| U3-T04 | done | kine-builder | kine-reviewer | c136aa26 | 2 |
 | U3-T05 | todo | kine-builder | kine-reviewer | | 0 |
 | U5-T01 | done | kine-builder | kine-reviewer | 30c25955 | 2 |
 | U5-T02 | done | kine-builder | kine-reviewer | 8f51a540 | 2 |
