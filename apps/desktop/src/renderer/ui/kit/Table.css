@@ -20,6 +20,7 @@
 
   &[data-focus-visible] {
     outline: 2px solid var(--focus-ring-color);
+    outline-offset: 2px;
   }
 
   &[data-drop-target] {
@@ -61,7 +62,7 @@
 
   &[data-focus-visible] {
     outline: 2px solid var(--focus-ring-color);
-    outline-offset: -2px;
+    outline-offset: 2px;
   }
 
   &[data-pressed] {
@@ -94,8 +95,6 @@
     color: var(--text-color-disabled);
   }
 
-  &[data-href] {
-  }
 
   &[data-dragging] {
     opacity: 0.6;
@@ -141,6 +140,7 @@
     &[data-focus-visible] {
       border-radius: var(--kit-radius-sm);
       outline: 2px solid var(--focus-ring-color);
+      outline-offset: 2px;
     }
   }
 
@@ -175,7 +175,7 @@
 
   &[data-focus-visible] {
     outline: 2px solid var(--focus-ring-color);
-    outline-offset: -2px;
+    outline-offset: 2px;
   }
 }
 
@@ -267,7 +267,7 @@
   &[data-focus-visible] {
     background-color: var(--focus-ring-color);
     outline: 2px solid var(--focus-ring-color);
-    outline-offset: -2px;
+    outline-offset: 2px;
   }
 
   &[data-resizing] {

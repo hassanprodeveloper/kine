@@ -55,7 +55,7 @@
     --button-face: var(--button-face-hover);
   }
 
-    &[data-focus-visible] {
+  &[data-focus-visible] {
     outline: 2px solid var(--focus-ring-color);
     outline-offset: 2px;
   }

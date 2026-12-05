@@ -28,7 +28,7 @@
 
   &[data-drop-target] {
     outline: 2px solid var(--focus-ring-color);
-    outline-offset: -1px;
+    outline-offset: 2px;
   }
 
   &[data-drop-target] {

@@ -44,7 +44,7 @@
     padding: 0 var(--spacing-1) 0 var(--spacing-2);
   }
 
-    &[data-href] {
+  &[data-href] {
     text-decoration: none;
   }
 
@@ -84,9 +84,9 @@
       color: ButtonText;
     }
 
-        &[data-focus-visible] {
+    &[data-focus-visible] {
       outline: 2px solid var(--focus-ring-color);
-      outline-offset: -1px;
+      outline-offset: 2px;
     }
   }
 

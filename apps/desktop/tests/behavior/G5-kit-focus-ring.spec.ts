@@ -51,6 +51,28 @@ test('G5 kit: Tab through Controls and Overlays draws the 2px ring with 2px offs
   }
 });
 
+test('G5 kit: Tab and arrow focus in Lists and More draws the same ring', async ({ page }) => {
+  await page.goto('/?fixture=ui-kit-spike');
+  await page.getByRole('button', { name: 'Open dialog' }).waitFor();
+  const roles = new Set<string>();
+  for (const name of ['Script', 'Shots']) {
+    await page.getByRole('tab', { name }).focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    const r = await ringOfFocused(page);
+    expect(r?.ok, `tab ${name}: ${r?.seen}`).toBe(true);
+    roles.add('tab');
+  }
+  for (const [role, name] of [['listbox', 'Locations'], ['grid', 'Takes'], ['grid', 'Shots'], ['treegrid', 'Film outline']] as const) {
+    await page.getByRole(role, { name }).focus();
+    await page.keyboard.press('ArrowDown');
+    const r = await ringOfFocused(page);
+    expect(r?.ok, `${role} ${name}: ${r?.seen}`).toBe(true);
+    roles.add(role);
+  }
+  expect(roles.size).toBe(4);
+});
+
 test('G5 kit: a mouse click shows no ring', async ({ page }) => {
   await page.goto('/?fixture=ui-kit-spike');
   await page.getByRole('button', { name: 'Open dialog' }).waitFor();

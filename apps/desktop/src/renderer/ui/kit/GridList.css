@@ -85,6 +85,7 @@
 
   &[data-focus-visible] {
     outline: 2px solid var(--focus-ring-color);
+    outline-offset: 2px;
   }
 
   &[data-empty] {
@@ -138,7 +139,7 @@
     outline-offset: 2px;
   }
 
-    &::after {
+  &::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -156,8 +157,6 @@
     }
   }
 
-  &[data-href] {
-  }
 
   &[data-disabled] {
     color: var(--text-color-disabled);
@@ -259,6 +258,7 @@
     &[data-focus-visible] {
       border-radius: var(--radius-xs);
       outline: 2px solid var(--focus-ring-color);
+      outline-offset: 2px;
     }
   }
 

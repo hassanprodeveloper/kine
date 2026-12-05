@@ -29,7 +29,7 @@
 
   &[data-focus-visible] {
     outline: 2px solid var(--focus-ring-color);
-    outline-offset: -1px;
+    outline-offset: 2px;
   }
 
   &[data-empty] {
@@ -103,7 +103,7 @@
 
   &[data-focus-visible] {
     outline: 2px solid var(--focus-ring-color);
-    outline-offset: -2px;
+    outline-offset: 2px;
   }
 
   &[data-pressed] {
@@ -135,8 +135,6 @@
     }
   }
 
-  &[data-href] {
-  }
 
   &[data-disabled] {
     color: var(--text-color-disabled);
@@ -216,6 +214,7 @@
     &[data-focus-visible] {
       border-radius: var(--kit-radius-sm);
       outline: 2px solid var(--focus-ring-color);
+      outline-offset: 2px;
     }
   }
 }
