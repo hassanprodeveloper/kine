@@ -34,8 +34,7 @@
   display: flex;
   align-items: center;
   gap: var(--spacing-1);
-  transition-property: scale, background, border-color, box-shadow, text-shadow;
-  transition-duration: 200ms;
+  transition: background-color 120ms, border-color 120ms;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -45,13 +44,8 @@
     padding: 0 var(--spacing-1) 0 var(--spacing-2);
   }
 
-  &[data-pressed] {
-    scale: 0.96;
-  }
-
-  &[data-href] {
+    &[data-href] {
     text-decoration: none;
-    cursor: pointer;
   }
 
   .remove-button {
@@ -72,8 +66,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    transition-property: background, color, scale;
-    transition-duration: 200ms;
+    transition: background-color 120ms, color 120ms;
     -webkit-tap-highlight-color: transparent;
 
     svg {
@@ -91,11 +84,7 @@
       color: ButtonText;
     }
 
-    &[data-pressed] {
-      scale: 0.9;
-    }
-
-    &[data-focus-visible] {
+        &[data-focus-visible] {
       outline: 2px solid var(--focus-ring-color);
       outline-offset: -1px;
     }

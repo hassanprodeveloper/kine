@@ -9,9 +9,6 @@
   border-radius: var(--kit-radius-lg);
   background: var(--background-color);
   color: var(--text-color);
-  transition:
-    transform 200ms,
-    opacity 200ms;
   font: var(--font-size) var(--font-sans);
   padding: 8px;
   overflow: auto;
@@ -29,14 +26,23 @@
     stroke-width: 2px;
   }
 
-  &[data-entering],
-  &[data-exiting] {
-    transform: var(--origin);
-    opacity: 0;
+  /* M3: menus, selects and combo boxes fade in 120 ms; they leave without animation. Other popovers are instant. */
+  &[data-trigger='MenuTrigger'],
+  &[data-trigger='SubmenuTrigger'],
+  &[data-trigger='Select'],
+  &[data-trigger='ComboBox'] {
+    transition: opacity 120ms ease-out;
+
+    &[data-entering] {
+      opacity: 0;
+    }
+
+    &[data-exiting] {
+      transition: none;
+    }
   }
 
   &[data-placement='top'] {
-    --origin: translateY(8px);
 
     &:has(.react-aria-OverlayArrow) {
       margin-bottom: 6px;
@@ -44,7 +50,6 @@
   }
 
   &[data-placement='bottom'] {
-    --origin: translateY(-8px);
 
     &:has(.react-aria-OverlayArrow) {
       margin-top: 6px;
@@ -56,7 +61,6 @@
   }
 
   &[data-placement='right'] {
-    --origin: translateX(-8px);
 
     &:has(.react-aria-OverlayArrow) {
       margin-left: 6px;
@@ -68,7 +72,6 @@
   }
 
   &[data-placement='left'] {
-    --origin: translateX(8px);
 
     &:has(.react-aria-OverlayArrow) {
       margin-right: 6px;

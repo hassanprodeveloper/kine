@@ -73,8 +73,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition-property: scale, background;
-  transition-duration: 200ms;
+  transition: background-color 120ms;
   -webkit-tap-highlight-color: transparent;
 
   svg {
@@ -92,11 +91,7 @@
     color: HighlightText;
   }
 
-  &[data-pressed] {
-    scale: 0.9;
-  }
-
-  &[data-focus-visible] {
+    &[data-focus-visible] {
     outline: 2px solid var(--focus-ring-color);
     outline-offset: 2px;
   }

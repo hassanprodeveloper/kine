@@ -79,8 +79,7 @@
   font: var(--font-size) var(--font-sans);
   position: relative;
   transform: translateZ(0);
-  transition-property: background, color, border-radius;
-  transition-duration: 200ms;
+  transition: background-color 120ms, color 120ms;
   -webkit-tap-highlight-color: transparent;
   --chevron-width: var(--spacing-5);
 
@@ -137,7 +136,6 @@
   }
 
   &[data-href] {
-    cursor: pointer;
   }
 
   &[data-disabled] {
@@ -173,7 +171,6 @@
 
     svg {
       rotate: 0deg;
-      transition: rotate 200ms;
       fill: none;
       stroke: currentColor;
       stroke-width: 3px;

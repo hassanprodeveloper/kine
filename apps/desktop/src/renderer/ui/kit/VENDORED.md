@@ -23,6 +23,12 @@ U0-T02 added the same-SHA starter files Breadcrumbs, Disclosure, DropZone, Meter
 - Motion: `modal-fade`, `modal-zoom`, `progress-fill` keyframes removed; `transition: all` limited to colour properties; Tabs/Switch indicator translate/width transitions dropped; tab panel height transition dropped.
 
 - U0-T03: `Button` takes `variant` primary|secondary|quiet|danger (default secondary) and `size` sm|md; `Button.css` no longer uses `.button-base` and sets faces from tokens (brand, surface-field, danger). `.button-base` (ToggleButton, Tag, Table column) is rewritten onto tokens: field surface, selected = `--highlight-background` / `--highlight-foreground`. Per-component accent overrides removed (Table sort `--tint-200`, TagGroup `--button-color`, Switch handle `oklch(from var(--tint)…)`). New files `IconButton.tsx` (not upstream) and `index.ts`.
+- U0-T04 motion: Popover (Menu/Submenu/Select/ComboBox triggers) and Tooltip fade `opacity` 120 ms ease-out on `[data-entering]`, leave instantly; translate/scale entry transforms removed; Modal and Dialog stay instant (M3, M8).
+- U0-T04 transitions: every other kit transition is background-color/color/border-color at ≤ 200 ms; scale, rotate, opacity and box-shadow transitions and pressed-scale shrink removed.
+- U0-T04 `theme.css`: one `@media (prefers-reduced-motion: reduce)` block sets `transition: none; animation: none` under `[class*='react-aria-']` and `.button-base` (M5).
+- U0-T04 focus (G5): fields (Input, TextArea, ComboBox trigger, Slider input, DropZone, Breadcrumb, Disclosure, SearchField clear) ring on `[data-focus-visible]` only, 2 px solid, offset 2 px; NumberField draws it on its group (`:has(input focus-visible)`). Collection items (ListBox, GridList, Table, Tree, Tab) keep the starter's inset offsets (A-U0-T04-1).
+- U0-T04 cursor/select: every `cursor: pointer` removed except `Breadcrumbs.css` link; `user-select: none` on control chrome in `theme.css` (F1, F2); no `::-webkit-scrollbar` rule exists.
+- U0-T04 `.inset` (P0-5): flat field surface with a 1 px `--border-color` (control border); inner shadow and the light track grey fill removed.
 
 ## Starter variable → Kine token (theme.css)
 

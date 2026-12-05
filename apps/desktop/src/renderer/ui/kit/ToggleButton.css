@@ -16,8 +16,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition-property: background, box-shadow, text-shadow, scale;
-  transition-duration: 200ms;
+  transition: background-color 120ms, color 120ms;
   -webkit-tap-highlight-color: transparent;
 
   > span {
@@ -37,7 +36,4 @@
     border-radius: var(--radius-full);
   }
 
-  &[data-pressed] {
-    scale: 0.95;
   }
-}

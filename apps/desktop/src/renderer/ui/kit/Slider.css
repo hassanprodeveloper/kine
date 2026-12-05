@@ -43,9 +43,9 @@
       font-variant-numeric: tabular-nums;
       text-align: center;
 
-      &[data-focused] {
+      &[data-focus-visible] {
         outline: 2px solid var(--focus-ring-color);
-        outline-offset: -1px;
+        outline-offset: 2px;
       }
     }
   }
@@ -59,9 +59,9 @@
     padding: 0 var(--spacing-2);
     min-height: var(--spacing-7);
 
-    &[data-focus-within] {
+    &:has(.react-aria-Input[data-focus-visible]) {
       outline: 2px solid var(--focus-ring-color);
-      outline-offset: -1px;
+      outline-offset: 2px;
     }
 
     .react-aria-Input {

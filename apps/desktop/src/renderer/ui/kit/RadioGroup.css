@@ -67,7 +67,6 @@
       inset: 1px;
       border-radius: inherit;
       background: transparent;
-      transition: scale 200ms;
       scale: 0;
     }
   }

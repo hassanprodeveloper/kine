@@ -175,3 +175,36 @@
   --kit-font-size-sm: calc(1em * 13 / 14);
   --kit-font-size-lg: calc(1em * 15 / 14);
 }
+
+/* F2 (kit part): control chrome is not selectable; text fields, text areas and Table/GridList cell text stay selectable. */
+.react-aria-Button,
+.react-aria-ToggleButton,
+.react-aria-Tab,
+.react-aria-Label,
+.react-aria-Tooltip,
+.react-aria-Heading,
+.react-aria-ListBoxItem,
+.react-aria-MenuItem,
+.react-aria-TreeItem,
+.react-aria-Tag,
+.react-aria-Column,
+.react-aria-Checkbox,
+.react-aria-Radio,
+.react-aria-Switch,
+.react-aria-Breadcrumbs,
+.react-aria-DisclosureHeader,
+.button-base,
+.dropdown-item {
+  user-select: none;
+}
+
+/* M5: reduced motion removes every fade and animation in the kit. One block. */
+@media (prefers-reduced-motion: reduce) {
+  [class*='react-aria-'],
+  [class*='react-aria-'] *,
+  .button-base,
+  .button-base * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

@@ -81,8 +81,7 @@
   min-height: var(--spacing-8);
   box-sizing: border-box;
   position: relative;
-  transition-property: background, color, border-radius;
-  transition-duration: 200ms;
+  transition: background-color 120ms, color 120ms;
   -webkit-tap-highlight-color: transparent;
 
   --border-color: var(--gray-300);
@@ -133,7 +132,6 @@
 
   &[href] {
     text-decoration: none;
-    cursor: pointer;
     -webkit-touch-callout: none;
   }
 
@@ -350,6 +348,5 @@
 
   &[href] {
     text-decoration: none;
-    cursor: pointer;
   }
 }

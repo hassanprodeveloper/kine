@@ -52,8 +52,7 @@
   color: var(--text-color);
   position: relative;
   transform: scale(1);
-  transition-property: background, color;
-  transition-duration: 200ms;
+  transition: background-color 120ms, color 120ms;
   -webkit-tap-highlight-color: transparent;
 
   tr:last-child& {
@@ -96,7 +95,6 @@
   }
 
   &[data-href] {
-    cursor: pointer;
   }
 
   &[data-dragging] {
@@ -312,7 +310,6 @@
 
     svg {
       rotate: 0deg;
-      transition: rotate 200ms;
       fill: none;
       stroke: currentColor;
       stroke-width: 3px;

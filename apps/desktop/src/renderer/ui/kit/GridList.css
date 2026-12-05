@@ -131,8 +131,6 @@
   overflow: clip;
   position: relative;
   transform: translateZ(0);
-  transition-property: scale;
-  transition-duration: 200ms;
   -webkit-tap-highlight-color: transparent;
 
   &[data-focus-visible] {
@@ -140,11 +138,7 @@
     outline-offset: 2px;
   }
 
-  &[data-pressed] {
-    scale: 0.98;
-  }
-
-  &::after {
+    &::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -154,7 +148,6 @@
     outline: 2px solid light-dark(color-mix(in oklab, var(--kit-white) 70%, transparent), color-mix(in oklab, var(--kit-ink) 70%, transparent));
     outline-offset: -4px;
     opacity: 0;
-    transition: opacity 200ms;
   }
 
   &[data-selected] {
@@ -164,7 +157,6 @@
   }
 
   &[data-href] {
-    cursor: pointer;
   }
 
   &[data-disabled] {

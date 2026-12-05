@@ -22,14 +22,9 @@
       outline: 1px solid var(--invalid-color);
     }
 
-    &[data-focus-within]::after {
-      content: '';
-      position: absolute;
-      inset: 1px;
-      z-index: 2;
-      pointer-events: none;
-      border-radius: inherit;
+    &:has(.react-aria-Input[data-focus-visible]) {
       outline: 2px solid var(--focus-ring-color);
+      outline-offset: 2px;
     }
   }
 
@@ -54,6 +49,11 @@
   .react-aria-Input {
     z-index: 1;
     outline: none;
+
+    /* the ring is drawn on the group (G5, A-76 pattern) */
+    &[data-focus-visible] {
+      outline: none;
+    }
     width: 5.25rem;
     flex: 1;
 

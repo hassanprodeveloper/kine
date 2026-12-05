@@ -26,8 +26,7 @@
   --kit-shadow: inset 0 0 0 1px var(--button-edge);
   box-shadow:var(--kit-shadow);
   outline: none;
-  transition-property: background, color, scale, box-shadow;
-  transition-duration: 120ms;
+  transition: background-color 120ms, color 120ms;
   forced-color-adjust: none;
   -webkit-tap-highlight-color: transparent;
 
@@ -56,11 +55,7 @@
     --button-face: var(--button-face-hover);
   }
 
-  &[data-pressed] {
-    scale: 0.95;
-  }
-
-  &[data-focus-visible] {
+    &[data-focus-visible] {
     outline: 2px solid var(--focus-ring-color);
     outline-offset: 2px;
   }

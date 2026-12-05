@@ -75,7 +75,6 @@
 
   .react-aria-SelectionIndicator {
     position: absolute;
-    transition-duration: 200ms;
     border-radius: var(--radius-xs);
 
     @media (prefers-reduced-motion: reduce) {
@@ -103,7 +102,6 @@
 
   &[href] {
     text-decoration: none;
-    cursor: pointer;
   }
 }
 
@@ -124,8 +122,6 @@
   border-radius: var(--radius);
   outline: none;
   box-sizing: border-box;
-  transition: opacity 200ms;
-
   &[data-focus-visible] {
     outline: 2px solid var(--focus-ring-color);
   }

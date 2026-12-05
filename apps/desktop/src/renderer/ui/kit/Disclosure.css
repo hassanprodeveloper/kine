@@ -22,10 +22,7 @@
     gap: var(--spacing-1);
     padding: var(--spacing-2) var(--spacing-3);
     border-radius: var(--radius);
-    transition:
-      background 200ms,
-      color 200ms,
-      scale 200ms;
+    transition: background-color 120ms, color 120ms;
     outline: none;
     -webkit-tap-highlight-color: transparent;
 
@@ -35,12 +32,9 @@
       color: var(--text-color-hover);
     }
 
-    &[data-pressed] {
-      scale: 0.97;
-    }
-
-    &[data-focus-visible] {
+        &[data-focus-visible] {
       outline: 2px solid var(--focus-ring-color);
+      outline-offset: 2px;
     }
 
     &[data-disabled] {
@@ -49,7 +43,6 @@
 
     svg {
       rotate: 0deg;
-      transition: rotate 200ms;
       fill: none;
       stroke: currentColor;
       stroke-width: 3px;

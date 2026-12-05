@@ -103,7 +103,6 @@
 
   &[href] {
     text-decoration: none;
-    cursor: pointer;
   }
 
   &[data-disabled] {

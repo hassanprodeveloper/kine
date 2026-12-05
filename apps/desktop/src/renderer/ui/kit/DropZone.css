@@ -21,7 +21,11 @@
   justify-content: center;
   text-wrap: balance;
 
-  &[data-focus-visible],
+  &[data-focus-visible] {
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: 2px;
+  }
+
   &[data-drop-target] {
     outline: 2px solid var(--focus-ring-color);
     outline-offset: -1px;
