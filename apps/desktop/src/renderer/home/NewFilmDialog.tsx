@@ -288,7 +288,7 @@ export function NewFilmDialog({ videoModels, profiles = [], onCreate, onClose, e
             {style === 'custom' ? (
               <TextField aria-label="Describe the visual style" placeholder="Describe the visual style" value={styleCustom} onChange={setStyleCustom} />
             ) : null}
-            <Disclosure className={styles['disclosure']}>
+            <Disclosure className={`react-aria-Disclosure ${styles['disclosure'] ?? ''}`}>
               <DisclosureHeader>More options</DisclosureHeader>
               <DisclosurePanel>
                 <div className={styles['more']}>

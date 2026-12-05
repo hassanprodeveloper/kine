@@ -29,8 +29,17 @@
   font-weight: 600;
 }
 
-.disclosure {
+.disclosure.disclosure {
   width: 100%;
+}
+
+/* The kit pads every div inside a DisclosurePanel; the panel content aligns with the dialog body instead. */
+.disclosure :global(.react-aria-DisclosurePanel) div {
+  padding: 0;
+}
+
+.disclosure :global(.react-aria-DisclosurePanel) > div {
+  padding-top: var(--space-3);
 }
 
 /* Tiles are separate buttons in a grid, not a joined segmented strip. */
