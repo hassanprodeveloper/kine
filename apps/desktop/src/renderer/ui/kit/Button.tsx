@@ -16,13 +16,18 @@ export interface ButtonProps extends RACButtonProps {
   variant?: 'primary' | 'secondary' | 'quiet' | 'danger';
   /** @default 'md' */
   size?: 'sm' | 'md';
+  /** Native tooltip text; React Aria's Button drops it, so it is forwarded here. */
+  title?: string;
+  'aria-busy'?: boolean | 'true' | 'false';
 }
 
-export function Button({variant = 'secondary', size = 'md', ...props}: ButtonProps) {
+export function Button({variant = 'secondary', size = 'md', className, title, 'aria-busy': ariaBusy, ...props}: ButtonProps) {
+  // React Aria's Button drops title and aria-busy; its `render` prop puts them on the DOM button (client and SSR).
   return (
     <RACButton
       {...props}
-      className="react-aria-Button"
+      render={(domProps) => <button {...domProps} title={title} aria-busy={ariaBusy} />}
+      className={typeof className === 'string' ? `react-aria-Button ${className}` : 'react-aria-Button'}
       data-variant={variant}
       data-size={size}>
       {composeRenderProps(props.children, (children, {isPending}) => (

@@ -40,6 +40,14 @@ function hosts(node: ReactNode, out: El[] = []): El[] {
   }
   return out;
 }
+// A kit Button is a React Aria element here: it is pressed through `onPress`, and its children are a render function.
+const press = (el: El): void => (el.props['onPress'] as () => void)();
+const buttonText = (p: Record<string, unknown>): unknown => {
+  const c = p['children'];
+  if (typeof c !== 'function') return c;
+  const out = (c as (v: { isPending: boolean }) => ReactElement<{ children?: ReactNode }>)({ isPending: false });
+  return out.props.children instanceof Array ? out.props.children.find((x: unknown) => typeof x === 'string') : out.props.children;
+};
 let tree: El[] = [];
 let created: Array<Record<string, unknown>> = [];
 function mount(props: Partial<React.ComponentProps<typeof NewFilmDialog>> = {}): void {
@@ -72,7 +80,7 @@ describe('NewFilmDialog flows (V3-T07)', () => {
     change('pref-lengthSec', { target: { value: '45' } });
     type('short_video');
     expect(by((p) => p['id'] === 'pref-lengthSec').props['value']).toBe('45');
-    (by((p) => p['aria-expanded'] === false).props['onClick'] as () => void)();
+    press(by((p) => p['aria-expanded'] === false));
     expect(chip('9:16').props['aria-pressed']).toBe(true);
     change('new-film-name', { target: { value: 'N' } });
     (by((p) => p['data-type'] === 'drama').props['onClick'] as () => void)();
@@ -86,7 +94,7 @@ describe('NewFilmDialog flows (V3-T07)', () => {
   });
   it('a custom row is sent in custom', () => {
     mount();
-    (by((p) => p['children'] === 'Add field').props['onClick'] as () => void)();
+    press(by((p) => buttonText(p) === 'Add field'));
     change('Field name', { target: { value: 'Mood' } });
     change('Value', { target: { value: 'calm' } });
     change('new-film-name', { target: { value: 'N' } });

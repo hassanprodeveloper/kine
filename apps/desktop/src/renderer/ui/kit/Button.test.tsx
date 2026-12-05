@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // U0-T03: Button variants, sizes and disabled state, found by role and name.
 import { cleanup, render, screen } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Button } from './index';
 
@@ -29,5 +30,26 @@ describe('Button', () => {
   it('disables', () => {
     render(<Button isDisabled>Off</Button>);
     expect((screen.getByRole('button', { name: 'Off' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('appends a string className after react-aria-Button', () => {
+    render(<Button className="nodrag">Go</Button>);
+    expect(screen.getByRole('button', { name: 'Go' }).className).toBe('react-aria-Button nodrag');
+  });
+
+  it('forwards title to the DOM button', () => {
+    render(<Button title="Why not">Go</Button>);
+    expect(screen.getByRole('button', { name: 'Go' }).getAttribute('title')).toBe('Why not');
+  });
+
+  it('forwards aria-busy to the DOM button', () => {
+    render(<Button aria-busy>Go</Button>);
+    expect(screen.getByRole('button', { name: 'Go' }).getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('forwards title and aria-busy in server markup', () => {
+    const html = renderToStaticMarkup(<Button title="Why" aria-busy>Go</Button>);
+    expect(html).toContain('title="Why"');
+    expect(html).toContain('aria-busy="true"');
   });
 });

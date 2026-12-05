@@ -44,7 +44,7 @@ describe('Style dialog', () => {
     expect(canLock(d.get())).toBe(false);
     d.dispatch({ t: 'image', id: 'a2' });
     expect(canLock(d.get())).toBe(false);
-    expect(html(view(d.get()))).toMatch(/disabled="">Lock style/);
+    expect(html(view(d.get()))).toMatch(/<button(?=[^>]*\bdisabled="")[^>]*>Lock style/);
     d.dispatch({ t: 'axes', axes: AXES });
     expect(canLock(d.get())).toBe(true);
     expect(axesComplete({ ...AXES, pace: ' ' })).toBe(false);

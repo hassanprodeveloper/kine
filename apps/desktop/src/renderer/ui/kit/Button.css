@@ -50,10 +50,6 @@
     }
   }
 
-  &[data-hovered],
-  &[data-pressed] {
-    --button-face: var(--button-face-hover);
-  }
 
   &[data-focus-visible] {
     outline: 2px solid var(--focus-ring-color);
@@ -94,6 +90,12 @@
       --button-text: var(--danger-text);
       --button-edge: var(--danger-subtle);
     }
+  }
+
+  /* After the variants so a variant's rest face does not win over its hover face. */
+  &[data-hovered],
+  &[data-pressed] {
+    --button-face: var(--button-face-hover);
   }
 
   /* Disabled: dimmed text, no hover or press response, same in every variant */

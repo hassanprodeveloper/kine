@@ -1,15 +1,43 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Tooltip } from './Tooltip';
 import { Badge, Button, EmptyState, ICON, IconButton, Input, NavRow, SectionHeader, TextArea } from './index';
+
+afterEach(cleanup);
 
 const html = (el: React.ReactElement): string => renderToStaticMarkup(el);
 
 describe('ui primitives render the design system classes', () => {
-  it('Button maps primary, secondary and ghost onto k-btn', () => {
-    expect(html(<Button variant="primary">Go</Button>)).toBe('<button type="button" class="k-btn k-btn--primary">Go</button>');
-    expect(html(<Button>Go</Button>)).toBe('<button type="button" class="k-btn k-btn--secondary">Go</button>');
-    expect(html(<Button variant="ghost">Go</Button>)).toBe('<button type="button" class="k-btn">Go</button>');
+  it('Button maps primary, secondary and ghost onto kit variants', () => {
+    const { rerender } = render(<Button variant="primary">Go</Button>);
+    expect(screen.getByRole('button', { name: 'Go' }).getAttribute('data-variant')).toBe('primary');
+    rerender(<Button>Go</Button>);
+    expect(screen.getByRole('button', { name: 'Go' }).getAttribute('data-variant')).toBe('secondary');
+    rerender(<Button variant="ghost">Go</Button>);
+    expect(screen.getByRole('button', { name: 'Go' }).getAttribute('data-variant')).toBe('quiet');
+  });
+
+  it('Button turns k-btn--sm into size sm, keeps other classes and passes attributes through', () => {
+    render(<Button className="k-btn--sm nodrag" title="Tip" data-testid="b" aria-label="Named">x</Button>);
+    const b = screen.getByRole('button', { name: 'Named' });
+    expect(b.getAttribute('data-size')).toBe('sm');
+    expect(b.className).toContain('nodrag');
+    expect(b.className).not.toContain('k-btn');
+    expect(b.getAttribute('type')).toBe('button');
+    expect(b.getAttribute('title')).toBe('Tip');
+    expect(b.getAttribute('data-testid')).toBe('b');
+  });
+
+  it('Button press calls onClick once; disabled does not', () => {
+    const fn = vi.fn();
+    const { rerender } = render(<Button onClick={fn}>Go</Button>);
+    fireEvent.click(screen.getByRole('button', { name: 'Go' }));
+    expect(fn).toHaveBeenCalledTimes(1);
+    rerender(<Button disabled onClick={fn}>Go</Button>);
+    fireEvent.click(screen.getByRole('button', { name: 'Go' }));
+    expect(fn).toHaveBeenCalledTimes(1);
   });
 
   it('Badge carries a dot beside its word, one modifier per tone', () => {
@@ -20,8 +48,18 @@ describe('ui primitives render the design system classes', () => {
     expect(html(<Badge>Waiting</Badge>)).toContain('class="k-badge"><span class="k-dot"');
   });
 
-  it('IconButton is a labelled k-iconbtn', () => {
-    expect(html(<IconButton icon={<i />} label="Delete" />)).toBe('<button type="button" class="k-iconbtn" aria-label="Delete"><i></i></button>');
+  it('IconButton is a labelled quiet icon-only kit button', () => {
+    const fn = vi.fn();
+    render(<IconButton icon={<i />} label="Delete" aria-haspopup="menu" aria-expanded={false} data-testid="d" className="nodrag" onClick={fn} />);
+    const b = screen.getByRole('button', { name: 'Delete' });
+    expect(b.getAttribute('data-variant')).toBe('quiet');
+    expect(b.hasAttribute('data-icon-only')).toBe(true);
+    expect(b.getAttribute('aria-haspopup')).toBe('menu');
+    expect(b.getAttribute('aria-expanded')).toBe('false');
+    expect(b.getAttribute('data-testid')).toBe('d');
+    expect(b.className).toContain('nodrag');
+    fireEvent.click(b);
+    expect(fn).toHaveBeenCalledTimes(1);
   });
 
   it('Input and TextArea wrap the control in k-input; disabled adds k-input--disabled', () => {
@@ -34,7 +72,10 @@ describe('ui primitives render the design system classes', () => {
     expect(html(<EmptyState icon={<i />} title="No takes yet" subtitle="Generate a draft." />)).toBe(
       '<div class="k-empty"><div class="k-empty__icon"><i></i></div><h2 class="k-empty__title">No takes yet</h2><p class="k-empty__text">Generate a draft.</p></div>',
     );
-    expect(html(<NavRow selected>Home</NavRow>)).toBe('<button type="button" class="k-nav k-nav--active" aria-current="page"><span class="k-nav__label">Home</span></button>');
+    render(<NavRow selected icon={<i />}>Home</NavRow>);
+    const row = screen.getByRole('button', { name: 'Home' });
+    expect(row.getAttribute('aria-current')).toBe('page');
+    expect(row.getAttribute('data-variant')).toBe('quiet');
     expect(html(<SectionHeader>Prompt</SectionHeader>)).toBe('<h3 class="k-overline">Prompt</h3>');
   });
 

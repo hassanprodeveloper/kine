@@ -1,17 +1,18 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { cx } from './cx';
+import { Button as KitButton, type ButtonProps as KitButtonProps } from './kit';
 
-export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
+export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'onClick'> {
   /** A lucide icon element, e.g. `<Plus {...ICON} />`. */
   icon: ReactNode;
   /** Accessible name (`aria-label`). */
   label: string;
+  onClick?: () => void;
 }
 
-export function IconButton({ icon, label, className, type = 'button', ...rest }: IconButtonProps) {
+export function IconButton({ icon, label, className, type = 'button', disabled, onClick, ...rest }: IconButtonProps) {
   return (
-    <button type={type} className={cx('k-iconbtn', className)} aria-label={label} {...rest}>
+    <KitButton {...(rest as unknown as KitButtonProps)} type={type} variant="quiet" data-icon-only="" aria-label={label} className={className || undefined} isDisabled={disabled} onPress={onClick}>
       {icon}
-    </button>
+    </KitButton>
   );
 }
