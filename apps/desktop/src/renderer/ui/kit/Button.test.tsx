@@ -25,6 +25,7 @@ describe('Button', () => {
     expect(b.getAttribute('data-size')).toBe('md');
   });
 
+  // jest-dom is not a dependency, so toBeDisabled() is unavailable: assert the disabled property.
   it('disables', () => {
     render(<Button isDisabled>Off</Button>);
     expect((screen.getByRole('button', { name: 'Off' }) as HTMLButtonElement).disabled).toBe(true);
