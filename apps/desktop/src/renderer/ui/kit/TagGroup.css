@@ -49,10 +49,6 @@
     scale: 0.96;
   }
 
-  &[data-selected] {
-    --button-color: var(--tint);
-  }
-
   &[data-href] {
     text-decoration: none;
     cursor: pointer;

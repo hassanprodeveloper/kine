@@ -201,10 +201,8 @@
   }
 
   &[data-sort-direction] {
-    --button-color: var(--tint);
-
     &[data-pressed] {
-      background: var(--tint-200);
+      background: var(--gray-200);
     }
   }
 

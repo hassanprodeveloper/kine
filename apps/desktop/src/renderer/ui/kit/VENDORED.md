@@ -22,6 +22,8 @@ U0-T02 added the same-SHA starter files Breadcrumbs, Disclosure, DropZone, Meter
 - ComboBox (P0-3): `.field-Button` inside `.react-aria-ComboBox` is transparent with a muted chevron and a hover highlight (the starter's filled tint square is dropped); the spike passes a placeholder.
 - Motion: `modal-fade`, `modal-zoom`, `progress-fill` keyframes removed; `transition: all` limited to colour properties; Tabs/Switch indicator translate/width transitions dropped; tab panel height transition dropped.
 
+- U0-T03: `Button` takes `variant` primary|secondary|quiet|danger (default secondary) and `size` sm|md; `Button.css` no longer uses `.button-base` and sets faces from tokens (brand, surface-field, danger). `.button-base` (ToggleButton, Tag, Table column) is rewritten onto tokens: field surface, selected = `--highlight-background` / `--highlight-foreground`. Per-component accent overrides removed (Table sort `--tint-200`, TagGroup `--button-color`, Switch handle `oklch(from var(--tint)…)`). New files `IconButton.tsx` (not upstream) and `index.ts`.
+
 ## Starter variable → Kine token (theme.css)
 
 | Starter variable | Kine token |
@@ -54,6 +56,5 @@ U0-T02 added the same-SHA starter files Breadcrumbs, Disclosure, DropZone, Meter
 
 ## Not themed
 
-- Primary buttons and other `.button-base` faces derive by `oklch` from `--tint`, so they are dimmer than Kine's brand fill.
 - The forced-colors override block of the starter theme is dropped; the component files keep their own.
 - Tab and switch indicator slides and modal and progress animations are gone (motion lint).

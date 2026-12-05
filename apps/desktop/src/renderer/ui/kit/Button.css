@@ -2,6 +2,11 @@
 @import './utilities.css';
 
 .react-aria-Button {
+  --button-face: var(--surface-field);
+  --button-face-hover: var(--surface-hover);
+  --button-text: var(--text);
+  --button-edge: var(--border-control);
+
   border: none;
   border-radius: var(--radius);
   appearance: none;
@@ -16,22 +21,100 @@
   justify-content: center;
   gap: var(--spacing-1);
   flex-shrink: 0;
+  background: var(--button-face);
+  color: var(--button-text);
+  --kit-shadow: inset 0 0 0 1px var(--button-edge);
+  box-shadow:var(--kit-shadow);
+  outline: none;
+  transition-property: background, color, scale, box-shadow;
+  transition-duration: 120ms;
+  forced-color-adjust: none;
   -webkit-tap-highlight-color: transparent;
+
+  &[data-size='sm'] {
+    height: var(--spacing-6);
+    padding: 0 var(--spacing-2);
+  }
 
   > svg {
     width: calc(var(--spacing) * 4.5);
     height: calc(var(--spacing) * 4.5);
   }
 
-  &:has(> svg:only-child) {
+  &:has(> svg:only-child),
+  &[data-icon-only] {
     width: var(--spacing-8);
-    flex-shrink: 0;
     padding: 0;
-    border-radius: var(--radius-full);
+
+    &[data-size='sm'] {
+      width: var(--spacing-6);
+    }
+  }
+
+  &[data-hovered],
+  &[data-pressed] {
+    --button-face: var(--button-face-hover);
   }
 
   &[data-pressed] {
     scale: 0.95;
+  }
+
+  &[data-focus-visible] {
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: 2px;
+  }
+
+  /* Primary: solid brand fill */
+  &[data-variant='primary'] {
+    --button-face: var(--brand);
+    --button-face-hover: var(--brand-hover);
+    --button-text: var(--on-brand);
+    --button-edge: var(--brand);
+  }
+
+  /* Secondary: field surface, control border (the base look) */
+
+  /* Quiet: no border, no fill until hover */
+  &[data-variant='quiet'] {
+    --button-face: transparent;
+    --button-face-hover: var(--highlight-hover);
+    --button-edge: transparent;
+    &[data-pressed] {
+      --button-face: var(--highlight-pressed);
+    }
+  }
+
+  /* Danger: solid danger fill */
+  &[data-variant='danger'] {
+    --button-face: var(--danger);
+    --button-face-hover: color-mix(in oklab, var(--danger) 85%, var(--kit-ink));
+    --button-text: var(--on-brand);
+    --button-edge: var(--danger);
+  }
+
+  /* Disabled: dimmed text, no hover or press response, same in every variant */
+  &[data-disabled] {
+    --button-face: transparent;
+    --button-face-hover: transparent;
+    --button-text: var(--text-disabled);
+    --button-edge: var(--border);
+    scale: 1;
+
+    &[data-variant='quiet'] {
+      --button-edge: transparent;
+    }
+  }
+
+  @media (forced-colors: active) {
+    --button-face: ButtonFace;
+    --button-text: ButtonText;
+    --button-edge: ButtonBorder;
+
+    &[data-disabled] {
+      --button-text: GrayText;
+      --button-edge: GrayText;
+    }
   }
 
   .react-aria-ProgressBar {

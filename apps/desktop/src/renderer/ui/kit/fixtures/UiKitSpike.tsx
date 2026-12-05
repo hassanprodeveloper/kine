@@ -1,8 +1,9 @@
 // `?fixture=ui-kit-spike` (P0-T01): every kit component on Kine tokens, one canvas node and one video bar built from kit parts.
 // Static data, no bridge calls. Spike only: no production screen imports ui/kit.
 import { useEffect, useState } from 'react';
-import { Bold, Italic, Link2, ChevronLeft, ChevronRight, Ellipsis, Maximize, Moon, Play, Sun, Volume2 } from 'lucide-react';
+import { X, Plus, Bold, Italic, Link2, ChevronLeft, ChevronRight, Ellipsis, Maximize, Moon, Play, Sun, Volume2 } from 'lucide-react';
 import { Button } from '../Button';
+import { IconButton } from '../IconButton';
 import { Checkbox } from '../Checkbox';
 import { ComboBox, ComboBoxItem } from '../ComboBox';
 import { Dialog, DialogTrigger, Heading } from '../Dialog';
@@ -75,6 +76,24 @@ export default function UiKitSpike() {
             <Button variant="secondary">Secondary</Button>
             <Button variant="quiet">Quiet</Button>
             <Button variant="primary" isDisabled>Disabled</Button>
+          </div>
+          <div className="spike__row">
+            <Button variant="danger">Danger</Button>
+            <Button variant="secondary" isDisabled>Disabled secondary</Button>
+            <Button variant="quiet" isDisabled>Disabled quiet</Button>
+            <Button variant="danger" isDisabled>Disabled danger</Button>
+          </div>
+          <div className="spike__row">
+            <Button variant="primary" size="sm">Primary sm</Button>
+            <Button variant="secondary" size="sm">Secondary sm</Button>
+            <Button variant="quiet" size="sm">Quiet sm</Button>
+            <Button variant="danger" size="sm">Danger sm</Button>
+          </div>
+          <div className="spike__row">
+            <IconButton icon={X} aria-label="Close icon" />
+            <IconButton icon={Plus} aria-label="Add icon" variant="secondary" />
+            <IconButton icon={Plus} aria-label="Add icon small" size="sm" />
+            <IconButton icon={X} aria-label="Close icon disabled" isDisabled />
           </div>
           <ToggleButtonGroup aria-label="Shot size" defaultSelectedKeys={['Wide']} selectionMode="single">
             {SHOTS.map((s) => (

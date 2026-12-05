@@ -1,45 +1,28 @@
 @layer utilities {
-  /* utility that creates a button-like element, which can be optionally selected */
+  /* utility that creates a button-like element, which can be optionally selected (U0-T03: Kine tokens, one accent) */
   .button-base {
-    --button-color: var(--tint);
-    --button-background: oklch(from var(--button-color) var(--lightness-100) var(--chroma-100) h);
-    --button-gradient: oklch(from var(--button-color) var(--lightness-200) var(--chroma-200) h);
-    --button-border: oklch(from var(--button-color) var(--lightness-300) var(--chroma-300) h);
-    --button-highlight: color-mix(in oklab, var(--kit-white) 80%, transparent);
-    --button-shadow: oklch(from var(--button-color) var(--lightness-400) var(--chroma-400) h);
-    --button-border-size: 1px;
-    --button-text: oklch(from var(--button-color) var(--lightness-1400) var(--chroma-1400) h);
-    --button-gradient-size: 8px;
+    --button-face: var(--surface-field);
+    --button-face-hover: var(--surface-hover);
+    --button-text: var(--text);
+    --button-edge: var(--border-control);
 
-    background: var(--button-background);
+    background: var(--button-face);
     color: var(--button-text);
-    --kit-shadow: inset 0 -1px 0 var(--button-shadow),
-      /* bottom shadow */ inset 0 0 0 var(--button-border-size) var(--button-border),
-      /* border */ inset 0px calc(var(--button-border-size) + 1px) 0px var(--button-highlight),
-      /* top specular highlight */ inset 0px calc(-1 * var(--button-gradient-size))
-        var(--button-gradient-size) -2px var(--button-gradient);
-    box-shadow:var(--kit-shadow); /* inner gradient */
+    --kit-shadow: inset 0 0 0 1px var(--button-edge);
+    box-shadow:var(--kit-shadow);
     outline: none;
     transition-property: background, color, scale, box-shadow;
-    transition-duration: 200ms;
+    transition-duration: 120ms;
     will-change: scale;
     forced-color-adjust: none;
     -webkit-tap-highlight-color: transparent;
 
-    :root[data-theme="dark"] & {
-      --button-shadow: oklch(from var(--button-color) var(--lightness-200) var(--chroma-200) h);
-      --button-highlight: color-mix(in oklab, var(--kit-white) 15%, transparent);
-      --kit-shadow: inset 0 var(--button-border-size) 0 var(--button-highlight),
-        /* top specular highlight */ inset 0 calc(-1 * var(--button-border-size)) 0
-          var(--button-shadow),
-        /* bottom shadow */ inset 0 0 0 var(--button-border-size) var(--button-border),
-        /* border */ inset 0 var(--button-gradient-size) var(--button-gradient-size) -2px
-          var(--button-gradient);
-      box-shadow:var(--kit-shadow); /* inner gradient */
+    &:where([data-hovered]) {
+      --button-face: var(--button-face-hover);
     }
 
     &:where([data-pressed]) {
-      --button-background: oklch(from var(--button-color) var(--lightness-200) var(--chroma-200) h);
+      --button-face: var(--button-face-hover);
     }
 
     &:where([data-focus-visible]) {
@@ -47,93 +30,39 @@
       outline-offset: 2px;
     }
 
-    &:where([data-variant='secondary']) {
-      --button-color: var(--gray);
-    }
-
-    &:where([data-variant='quiet']) {
-      --button-background: none;
-      --button-text: var(--text-color);
-      --kit-shadow: 0 0 0 1px transparent;
-      box-shadow:var(--kit-shadow);
-
-      &:where([data-hovered], [data-pressed]) {
-        --button-background: var(--tint-200);
-        --button-text: var(--tint-1400);
-        --kit-shadow: 0 0 0 1px var(--tint-200);
-        box-shadow:var(--kit-shadow);
-      }
-    }
-
     &:where([data-selected]) {
-      --button-background: oklch(from var(--button-color) 55% c h);
-      --button-border: oklch(from var(--button-color) 50% c h);
-      --button-gradient: var(--button-border);
-      --button-highlight: color-mix(in oklab, var(--kit-white) 20%, transparent);
-      --button-shadow: oklch(from var(--button-color) 30% c h);
+      --button-face: var(--highlight-background);
+      --button-face-hover: var(--highlight-background-pressed);
+      --button-edge: var(--highlight-background);
       --button-text: var(--highlight-foreground);
 
-      --kit-shadow: inset 0 -1px 0 var(--button-shadow),
-        /* bottom shadow */ inset 0 0 0 1px var(--button-border),
-        /* border */ inset 0 2px 0 var(--button-highlight),
-        /* top specular highlight */ inset 0 calc(-1 * var(--button-gradient-size))
-          var(--button-gradient-size) var(--button-gradient);
-      box-shadow:var(--kit-shadow); /* inner gradient */
-
-      :root[data-theme="dark"] & {
-        --button-highlight: color-mix(in oklab, var(--kit-white) 40%, transparent);
-        --button-gradient: color-mix(in oklab, var(--kit-white) 20%, transparent);
-        --button-shadow: var(--button-border);
-        --kit-shadow: inset 0 1px 0 var(--button-highlight),
-          /* top specular highlight */ inset 0 var(--button-gradient-size)
-            var(--button-gradient-size) var(--button-gradient),
-          /* inner gradient */ inset 0 0 0 1px var(--button-border);
-        box-shadow:var(--kit-shadow); /* border */
-      }
-
-      &:where([data-pressed]) {
-        --button-background: oklch(from var(--button-color) 50% c h);
+      &:where([data-hovered], [data-pressed]) {
+        --button-face: var(--highlight-background-pressed);
       }
     }
 
     &:where([data-disabled]) {
-      box-shadow:none;
-      --button-background: var(--border-color-disabled);
+      --button-face: var(--surface-field);
+      --button-face-hover: var(--surface-field);
+      --button-edge: var(--border-color-disabled);
       --button-text: var(--text-color-disabled);
-
-      &:where([data-variant='quiet']) {
-        --button-background: none;
-      }
+      scale: 1;
     }
 
     @media (forced-colors: active) {
-      --button-background: ButtonFace;
+      --button-face: ButtonFace;
       --button-text: ButtonText;
-      --button-border: ButtonBorder;
-      --kit-shadow: inset 0 0 0 var(--button-border-size) var(--button-border);
-      box-shadow:var(--kit-shadow);
-
-      &:where([data-variant='quiet']) {
-        --button-border: transparent;
-        &:where([data-hovered], [data-pressed]) {
-          --button-border: ButtonBorder;
-        }
-      }
+      --button-edge: ButtonBorder;
 
       &:where([data-selected]) {
-        --button-background: Highlight;
+        --button-face: Highlight;
         --button-text: HighlightText;
-        --button-border: Highlight;
+        --button-edge: Highlight;
       }
 
       &:where([data-disabled]) {
-        --button-background: ButtonFace;
         --button-text: GrayText;
-        --button-border: GrayText;
-
-        &:where([data-variant='quiet']) {
-          --button-border: transparent;
-        }
+        --button-edge: GrayText;
       }
     }
   }

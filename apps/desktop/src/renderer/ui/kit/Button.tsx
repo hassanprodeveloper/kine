@@ -7,21 +7,24 @@ import {composeRenderProps} from 'react-aria-components/composeRenderProps';
 import {ProgressCircle} from './ProgressCircle';
 import './Button.css';
 
-interface ButtonProps extends RACButtonProps {
+export interface ButtonProps extends RACButtonProps {
   /**
-   * The visual style of the button (Vanilla CSS implementation specific).
+   * The visual style of the button. A forgotten variant is `secondary`, never a second primary.
    *
-   * @default 'primary'
+   * @default 'secondary'
    */
-  variant?: 'primary' | 'secondary' | 'quiet';
+  variant?: 'primary' | 'secondary' | 'quiet' | 'danger';
+  /** @default 'md' */
+  size?: 'sm' | 'md';
 }
 
-export function Button(props: ButtonProps) {
+export function Button({variant = 'secondary', size = 'md', ...props}: ButtonProps) {
   return (
     <RACButton
       {...props}
-      className="react-aria-Button button-base"
-      data-variant={props.variant || 'primary'}>
+      className="react-aria-Button"
+      data-variant={variant}
+      data-size={size}>
       {composeRenderProps(props.children, (children, {isPending}) => (
         <>
           {!isPending && children}
