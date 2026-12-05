@@ -39,3 +39,25 @@ test('O1 keyboard: Providers focuses Continue; typing a key and Enter tests it; 
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('Kling key', { exact: true })).toHaveValue('draft-key-5678');
 });
+
+// U2-T06: Ready focuses Open Kine once the step settles; a cold open shows no ring, a key-reached step does.
+test('O1 focus: Ready focuses Open Kine, not Add a provider', async ({ page }) => {
+  await page.goto('/?fixture=setup-a5-ready&source=live');
+  await expect(page.getByRole('button', { name: 'Open Kine' })).toBeFocused();
+});
+
+test('O1 focus: a cold open focuses Get started without the focus ring', async ({ page }) => {
+  await page.goto('/?fixture=setup-a1-welcome&source=live');
+  const b = page.getByRole('button', { name: 'Get started' });
+  await expect(b).toBeFocused();
+  await expect(b).not.toHaveAttribute('data-focus-visible', /.*/);
+});
+
+test('O1 focus: Enter on Get started shows the ring on Check again', async ({ page }) => {
+  await page.goto('/?fixture=setup-a1-welcome&source=live');
+  await expect(page.getByRole('button', { name: 'Get started' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  const b = page.getByRole('button', { name: /Check again/ }).first();
+  await expect(b).toBeFocused();
+  await expect(b).toHaveAttribute('data-focus-visible', 'true');
+});

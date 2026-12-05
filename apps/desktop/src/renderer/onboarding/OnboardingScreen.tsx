@@ -1,5 +1,6 @@
 // First-run setup (13 §2, wizard per the handoff, C-1): Welcome, Claude Code, Providers, Ready, in a full window with no tabs.
 // Entered values are held here so Back keeps them (O7); step changes are instant (no transition class, M rules).
+import { setInteractionModality } from 'react-aria-components';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { closeProject, openProject, skipSetup } from '../store';
 import { CliStep } from './CliStep';
@@ -28,6 +29,8 @@ function focusTarget(root: HTMLElement): HTMLElement | null {
     case 'providers':
       return on('[data-action="continue"]') ?? q('[data-key-field] input:not([readonly])');
     case 'done':
+      // Wait for the provider list and drive: Open Kine is disabled until they load (D1).
+      if (!root.querySelector('[data-step="done"][data-settled]')) return null;
       return on('[data-action="open-kine"]') ?? on('[data-action="add-provider"]');
     default:
       return null;
@@ -52,6 +55,21 @@ export default function OnboardingScreen({ initialStep = 'welcome', initialValue
   }, []);
   // Initial focus, once per step open; waits (MutationObserver, no timer) for the step to settle and stops for good once the user presses a key or the pointer.
   const root = useRef<HTMLDivElement>(null);
+  // Set once the user has pressed a key or the pointer; a step reached before that is a cold open (D2).
+  const touched = useRef(false);
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return undefined;
+    const touch = () => {
+      touched.current = true;
+    };
+    el.addEventListener('keydown', touch, true);
+    el.addEventListener('pointerdown', touch, true);
+    return () => {
+      el.removeEventListener('keydown', touch, true);
+      el.removeEventListener('pointerdown', touch, true);
+    };
+  }, []);
   useEffect(() => {
     const el = root.current;
     if (!el) return undefined;
@@ -66,11 +84,13 @@ export default function OnboardingScreen({ initialStep = 'welcome', initialValue
       if (done) return;
       const t = focusTarget(el);
       if (!t) return;
+      // Cold open: mark the focus as pointer-like so the default button shows its fill, not the ring. After a key the ring stays.
+      if (!touched.current) setInteractionModality('pointer');
       t.focus();
       stop();
     };
     const mo = new MutationObserver(place);
-    mo.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'data-action', 'readonly'] });
+    mo.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'data-action', 'readonly', 'data-settled'] });
     el.addEventListener('keydown', stop, true);
     el.addEventListener('pointerdown', stop, true);
     place();
