@@ -2,10 +2,10 @@
 @import './utilities.css';
 
 .react-aria-Button {
-  --button-face: var(--surface-field);
-  --button-face-hover: var(--surface-hover);
+  --button-face: var(--button-background);
+  --button-face-hover: var(--button-background-pressed);
   --button-text: var(--text);
-  --button-edge: var(--border-control);
+  --button-edge: var(--button-border-color);
 
   border: none;
   border-radius: var(--radius);
@@ -86,6 +86,14 @@
     --button-face-hover: color-mix(in oklab, var(--danger) 85%, var(--kit-ink));
     --button-text: var(--on-brand);
     --button-edge: var(--danger);
+
+    /* D1: dark uses the handoff pair (--danger-subtle fill, --danger-text) */
+    :root[data-theme='dark'] & {
+      --button-face: var(--danger-subtle);
+      --button-face-hover: color-mix(in oklab, var(--danger-subtle) 85%, var(--danger-text));
+      --button-text: var(--danger-text);
+      --button-edge: var(--danger-subtle);
+    }
   }
 
   /* Disabled: dimmed text, no hover or press response, same in every variant */

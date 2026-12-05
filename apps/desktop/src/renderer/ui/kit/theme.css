@@ -142,6 +142,7 @@
   --field-background: var(--surface-field);
   --field-border-color: var(--border-control);
   --button-background: var(--surface-field);
+  --button-border-color: var(--border-control);
   --button-background-pressed: var(--surface-hover);
   --highlight-background: var(--brand);
   --highlight-background-pressed: var(--brand-hover);
@@ -214,4 +215,11 @@
 :root[data-theme='light'] {
   --field-background: var(--surface-card);
   --field-border-color: var(--border-strong);
+}
+
+/* D2: light secondary face is card white with a 1px --border edge; dark is unchanged. */
+:root[data-theme='light'] {
+  --button-background: var(--surface-card);
+  --button-background-pressed: var(--surface-hover);
+  --button-border-color: var(--border);
 }
