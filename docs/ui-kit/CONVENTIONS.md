@@ -31,7 +31,7 @@ Derived from `docs/film-workflow/CONVENTIONS.md`; where this file is silent, tha
 
 ## Tests
 
-- Behavior specs and unit tests select by role and accessible name (`getByRole`), not by `k-*` class. A row moves every spec that covers its files, using `apps/desktop/tests/behavior/helpers/kit.ts` (U0-T05).
+- Behavior specs and unit tests select by role and accessible name (`getByRole`), not by `k-*` class. A row moves every spec that covers its files, using `apps/desktop/tests/behavior/helpers/kit.ts` (U0-T05): `openMenu`, `pickMenuItem`, `openSelect`, `pickOption`, `fillField`, `closeDialog`.
 - Visual: a restyled screen's static diff rows are dropped by the row; its new shots go to `out/gate/<ID>/`, and the slice close turns the owner-approved ones into `baseline.tsv` rows.
 - Never launch Electron; no e2e (owner rule). Screens are checked on the fixtures server (`pnpm fixtures`) with `H/scripts/shot.mjs`.
 
