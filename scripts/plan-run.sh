@@ -93,13 +93,14 @@ build_prompt() { # <id> <screens>
   cat <<EOF
 Build $1. Card: $PD/tasks/$1.md. You are in your own worktree on branch task/$1; stay in it.
 Gate before committing: bash scripts/task-gate.sh $1$2
+Shots the card names: take them after the gate is green, copy them into $PD/verification/$1-shots/ and commit them with the task (CONVENTIONS "Shots").
 One Conventional Commit for the task. Reply in at most 100 words: Status (DONE, NEEDS_CONTEXT or BLOCKED), commit, gate summary lines, A-xx rows added, not-covered items. With NEEDS_CONTEXT, list numbered questions and stop before writing code.
 EOF
 }
 
 review_prompt() { # <id> <base>
   cat <<EOF
-Review $1. Card: $PD/tasks/$1.md. Diff: git diff $2..HEAD (run it here). Gate: out/gate/$1/summary.txt (already run; do not rebuild or re-run gates).
+Review $1. Card: $PD/tasks/$1.md. Diff: git diff $2..HEAD (run it here). Gate: out/gate/$1/summary.txt (already run; do not rebuild or re-run gates). Shots: $PD/verification/$1-shots/ (or out/gate/$1/); open every one the card names.
 Write $PD/verification/$1.md ending with RESULT: PASS or RESULT: FAIL and a numbered fix list. Reply in at most 60 words.
 EOF
 }

@@ -22,7 +22,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root"
 PORT="${FIXTURE_PORT:-5180}"; export FIXTURE_PORT="$PORT"
 id="${1:-}"; [ -z "$id" ] && { sed -n 2,16p "$0"; exit 2; }; shift
 H="$root/docs/kine-system-design-handoff"; REF="$H/design/reference/png"; DESK="$root/apps/desktop"
-out="$root/out/gate/$id"; rm -rf "$out"; mkdir -p "$out"
+out="$root/out/gate/$id"; mkdir -p "$out"; find "$out" -mindepth 1 -type f ! -name '*.png' -delete  # keep the card's shots across gate runs
 statics=(); lives=(); do_verify=1; do_behavior=1; record=0
 while [ $# -gt 0 ]; do
   case "$1" in
