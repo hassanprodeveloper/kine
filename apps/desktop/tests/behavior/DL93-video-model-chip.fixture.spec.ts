@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { openMenu } from './helpers/kit';
 
+// The kit menu is labelled by its trigger (React Aria), so its role name is the chip's label; aria-label "Video model" stays as the fallback.
 // DL-93 (3), headless, live-seeded `canvas-full-pipeline`: the not-generated card (SH05, no model) shows a chip with the default
 // model; its menu lists only usable video models; choosing one sends `shot.update` with that modelId and the chip shows it. The
 // shot set to an unusable model (SH04) shows the warning row with "Choose model", which opens the same menu.
@@ -13,11 +15,9 @@ test('DL93 the chip shows the default, lists usable video models, and a pick sen
   await expect(card).toBeVisible({ timeout: 15_000 });
   const chip = card.getByTestId('model-chip');
   await expect(chip).toHaveText('Default · Seedance 2.5');
-  await chip.click();
-  const menu = card.getByTestId('model-menu');
-  const items = menu.getByRole('menuitem');
-  await expect(items).toHaveText(['Seedance 2.5Default', 'Kling 3.0']);
-  await items.nth(1).click();
+  const menu = await openMenu(page, chip, 'Default · Seedance 2.5');
+  await expect(menu.getByRole('menuitemradio')).toHaveText(['Seedance 2.5Default', 'Kling 3.0']);
+  await menu.getByRole('menuitemradio', { name: 'Kling 3.0' }).click();
   await expect(menu).toHaveCount(0);
   await expect(chip).toHaveText('Kling 3.0');
   const sent = await page.evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands);
@@ -31,7 +31,7 @@ test('DL93 a shot with an unusable model shows the warning row; Choose model ope
   const warning = page.getByTestId('model-warning');
   await expect(warning).toHaveCount(1, { timeout: 15_000 });
   await expect(warning).toContainText('is not available');
-  await expect(warning.getByRole('button', { name: 'Open Providers' })).toBeVisible();
+  await expect(warning.getByRole('button', { name: 'Open Providers' })).toHaveCount(0); // usable models exist: only Choose model (ShotModel warningActions)
   await warning.getByRole('button', { name: 'Choose model' }).click();
-  await expect(page.getByTestId('model-menu')).toBeVisible();
+  await expect(page.getByRole('menu')).toBeVisible();
 });

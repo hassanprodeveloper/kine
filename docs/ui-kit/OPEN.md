@@ -85,3 +85,4 @@
 
 | ID | Task | What | Pattern followed |
 |---|---|---|---|
+| A-U5-T01-4 | **Kit menu is named by its trigger.** React Aria sets `aria-labelledby` to the trigger on a `MenuTrigger` menu, which wins over `aria-label="Video model"`; DL93 specs find the menu by the chip label. Single selection makes items `menuitemradio`; the DL93 spec also drops its stale `Open Providers` assertion (ShotModel `warningActions`: only Choose model when models exist). | U5-T01 |

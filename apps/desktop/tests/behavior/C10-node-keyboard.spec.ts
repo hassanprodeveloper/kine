@@ -19,3 +19,22 @@ test('C10 nodes take focus with a visible ring; arrows follow edges; Enter opens
   await page.keyboard.press('Enter');
   await expect(page.getByRole('complementary', { name: 'Scene details' })).toBeVisible();
 });
+
+test('C10 Tab to a node shows the kit focus ring and no selection outline until selected', async ({ page }) => {
+  await page.goto('/?fixture=canvas-full-pipeline&source=live');
+  const nodes = page.locator('.react-flow__node');
+  await expect(nodes.first()).toBeAttached({ timeout: 15_000 });
+  await nodes.first().focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  const node = page.locator('.react-flow__node:focus').first();
+  await expect(node).toBeAttached();
+  const o = await node.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    const inner = el.querySelector('.k-node') as HTMLElement | null;
+    return { style: cs.outlineStyle, width: cs.outlineWidth, color: cs.outlineColor, ring: getComputedStyle(document.documentElement).getPropertyValue('--focus-ring').trim(), innerOutline: inner ? getComputedStyle(inner).outlineStyle : 'none' };
+  });
+  expect(o.style).toBe('solid');
+  expect(o.width).toBe('2px');
+  expect(o.innerOutline).toBe('none');
+});
