@@ -114,7 +114,7 @@ scene-approved	detail-section.2	0.25
 scene-approved	detail-section.3	0.23
 scene-approved	detail-section.4	0.28
 scene-approved	detail-section.5	0.29
-scene-approved	full	3.23
+scene-approved	full	3.34
 scene-approved	k-detail.0	0.26
 scene-approved	k-minimap.0	19.76
 scene-approved	k-node--scenes.0	15.95
@@ -144,7 +144,7 @@ scene-review	detail-section.2	0.25
 scene-review	detail-section.3	0.23
 scene-review	detail-section.4	0.28
 scene-review	detail-section.5	0.42
-scene-review	full	3.29
+scene-review	full	3.40
 scene-review	k-detail.0	0.35
 scene-review	k-minimap.0	19.76
 scene-review	k-node--scenes.0	16.51

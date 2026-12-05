@@ -10,7 +10,8 @@ import { useProjectStream } from '../store/project-stream';
 import { AppShell } from '../shell/AppShell';
 import { Icon } from '../shell/icons';
 import { useAppBanners, useStatusBar } from '../shell/live-status';
-import { Badge, Button, EmptyState } from '../ui';
+import { Badge, EmptyState } from '../ui';
+import { Button, ToggleButton, ToggleButtonGroup } from '../ui/kit';
 import { ScenePanelLive } from '../scenes/ScenePanelLive';
 import { ElementPanelLive } from '../sheets/ElementPanelLive';
 import { InspectorLive, InspectorShotsNode } from './InspectorLive';
@@ -79,16 +80,23 @@ export function ProjectLayout({ panel, rightCollapsed = false, children }: { pan
   );
 }
 
-/** V14-T16 (PL-43): the Canvas/List switch, a `k-seg` at the canvas top-left (A-V14-T16-1). */
+/** V14-T16 (PL-43): the Canvas/List switch, a kit ToggleButtonGroup at the canvas top-left (A-V14-T16-1). */
 export function ViewSwitch({ view, onChange }: { view: 'canvas' | 'list'; onChange(v: 'canvas' | 'list'): void }) {
   return (
-    <div className="k-seg" role="group" aria-label="View" style={{ position: 'absolute', top: 'var(--space-3)', left: 'var(--space-3)', zIndex: 1 }}>
-      {(['canvas', 'list'] as const).map((v) => (
-        <button key={v} className={view === v ? 'k-seg__item k-seg__item--on' : 'k-seg__item'} aria-pressed={view === v} onClick={() => onChange(v)}>
-          {v === 'canvas' ? 'Canvas' : 'List'}
-        </button>
-      ))}
-    </div>
+    <ToggleButtonGroup
+      aria-label="View"
+      selectionMode="single"
+      disallowEmptySelection
+      selectedKeys={[view]}
+      onSelectionChange={(keys) => {
+        const k = [...keys][0];
+        if ((k === 'canvas' || k === 'list') && k !== view) onChange(k);
+      }}
+      style={{ position: 'absolute', top: 'var(--space-3)', left: 'var(--space-3)', zIndex: 1 }}
+    >
+      <ToggleButton id="canvas" variant="secondary">Canvas</ToggleButton>
+      <ToggleButton id="list" variant="secondary">List</ToggleButton>
+    </ToggleButtonGroup>
   );
 }
 
@@ -170,7 +178,7 @@ export default function ProjectScreen() {
         style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--space-3)', padding: 'var(--space-5)' }}
       >
         <EmptyState icon={<Icon name="alert" size={16} />} title="Couldn't load the film" subtitle={error.message} />
-        <Button onClick={retry}>Retry</Button>
+        <Button onPress={retry}>Retry</Button>
       </div>
     );
   } else {

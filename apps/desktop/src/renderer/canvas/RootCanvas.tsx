@@ -1,13 +1,12 @@
 // Root canvas (13 §3, §8): renders the root nodes the store holds; nothing here knows which types exist (Q-1-48).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, RefObject } from 'react';
-import { createPortal } from 'react-dom';
+import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react';
 import { ReactFlow, useNodesState, useReactFlow, useViewportStore, type Edge, type Node, type NodeChangeset } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
 import { getKine } from '../kine';
 import { kineStore, select, useKine } from '../store';
 import { Badge, EmptyState } from '../ui';
-import { useDismiss } from '../ui/useDismiss';
+import { Keyboard, Menu, MenuItem, Popover, Text } from '../ui/kit';
 import { deriveEdges, edgeTypes } from './live/edges';
 import { CANVAS_FLOW_PROPS, FIT_VIEW_OPTIONS, MAX_ZOOM, RESET_ZOOM, openingViewProps } from './live/flow';
 import { registerNodeFocuser } from './live/focus';
@@ -184,38 +183,31 @@ export function createGrowthTracker() {
   };
 }
 
-/** The canvas context menu (PL-42): one entry, the same action as the toolbar button and ⇧T. `k-menu` pattern, no drawn reference (A-10). */
-export function PaneMenuView({ x, y, onTidy, onClose, menuRef }: { x: number; y: number; onTidy(): void; onClose(): void; menuRef?: RefObject<HTMLDivElement | null> }) {
+/** The canvas context menu (PL-42): one entry, the same action as the toolbar button and ⇧T. A kit Menu in a kit Popover anchored at the pointer (no drawn reference, A-10). */
+export function PaneMenuView({ x, y, onTidy, onClose }: { x: number; y: number; onTidy(): void; onClose(): void }) {
+  const anchor = useRef<HTMLDivElement>(null);
   return (
-    <div
-      ref={menuRef}
-      className="k-menu"
-      role="menu"
-      aria-label="Canvas menu"
-      data-testid="pane-menu"
-      style={{ position: 'fixed', left: x, top: y, zIndex: 'var(--z-popover)' }}
-    >
-      <button
-        className="k-menu__item"
-        type="button"
-        role="menuitem"
-        autoFocus
-        onClick={() => {
-          onClose();
-          onTidy();
-        }}
-      >
-        <span>Tidy up</span>
-      </button>
-    </div>
+    <>
+      <div ref={anchor} aria-hidden="true" style={{ position: 'fixed', left: x, top: y, width: 0, height: 0, pointerEvents: 'none' }} />
+      <Popover triggerRef={anchor} placement="bottom start" isOpen hideArrow onOpenChange={(open) => (open ? undefined : onClose())}>
+        <Menu aria-label="Canvas menu" data-testid="pane-menu" autoFocus="first" onAction={() => { onClose(); onTidy(); }}>
+          <MenuItem id="tidy" textValue="Tidy up">
+            <Text slot="label">Tidy up</Text>
+            <Keyboard>{shortcutCaps('tidy').join('')}</Keyboard>
+          </MenuItem>
+        </Menu>
+      </Popover>
+    </>
   );
 }
 
-/** Closes on Escape and an outside pointer-down through `useDismiss` (V13-T12), not on mouse-leave or blur. */
-export function PaneMenu(props: { x: number; y: number; onTidy(): void; onClose(): void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useDismiss(ref, true, props.onClose);
-  return <PaneMenuView {...props} menuRef={ref} />;
+/** Closes on Escape and an outside press through the kit Popover (V13-T12), not on mouse-leave or blur. */
+export const PaneMenu = PaneMenuView;
+
+/** Shift+F10 or the ContextMenu key (C2): where the menu opens for a key press, the focused node's top-left else the pane's centre. */
+export function isMenuKey(e: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ctrlKey' | 'metaKey' | 'altKey'>): boolean {
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  return e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10');
 }
 
 /** The toolbar and the zoom pill, floating over the pane (they need the React Flow instance, so they sit inside it). */
@@ -224,6 +216,8 @@ function CanvasControls({ projectId, setArranging, menu, closeMenu }: { projectI
   // DL-74: Tidy up. One `canvas.arrange` with every measured node and the edges; the engine moves the nodes.
   const tidy = useCallback(() => {
     const before = new Map(flow.getNodes().map((n) => [n.id, sizeOf(n)]));
+    // A-U5-T06-2: a node picked on the canvas is selected in React Flow, not in the store; it wins over the store's selection.
+    const picked = flow.getNodes().find((n) => n.selected === true)?.id;
     void runArrange({
       nodes: flow.getNodes(),
       edges: flow.getEdges(),
@@ -238,7 +232,7 @@ function CanvasControls({ projectId, setArranging, menu, closeMenu }: { projectI
           const nodes = tidyNodes(stored, sizes, before);
           const cards = (st.entities['cards'] ?? {}) as Record<string, { node_id?: string | null }>;
           const t = tidyViewport({
-            selection: st.ui.selection,
+            selection: picked === undefined ? st.ui.selection : { kind: 'node', id: picked },
             nodes,
             zoom: flow.getZoom(),
             maxZoom: MAX_ZOOM,
@@ -300,7 +294,7 @@ function CanvasControls({ projectId, setArranging, menu, closeMenu }: { projectI
           if (id === 'undo' || id === 'redo') void pressHistory(send, projectId, id, setFlags).catch(() => undefined);
         }}
       />
-      {menu !== null ? createPortal(<PaneMenu x={menu.x} y={menu.y} onTidy={tidy} onClose={closeMenu} />, document.body) : null}
+      {menu !== null ? <PaneMenu x={menu.x} y={menu.y} onTidy={tidy} onClose={closeMenu} /> : null}
       <ZoomControl
         level={zoom}
         onZoomOut={() => void flow.zoomOut({ duration: 0 })}
@@ -401,6 +395,14 @@ export function RootCanvas({ projectId }: { projectId: string }) {
   const onNodeKeys = useCallback(
     (e: ReactKeyboardEvent<HTMLDivElement>) => {
       const el = e.target as HTMLElement;
+      if (isMenuKey(e.nativeEvent) && !isTypingTarget(e.target)) {
+        // C2: the same menu from the keyboard, at the focused node's top-left, else the pane's centre.
+        const node = el.closest?.('.react-flow__node') ?? null;
+        const r = (node ?? e.currentTarget).getBoundingClientRect();
+        e.preventDefault();
+        setMenu(node === null ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: r.left, y: r.top });
+        return;
+      }
       if (!el.classList?.contains('react-flow__node')) return;
       if (e.key === 'Enter') {
         if (openFocusedNode(el)) e.preventDefault();

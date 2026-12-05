@@ -277,7 +277,6 @@ export function FrameChips(p: FrameChipsProps) {
         type="button"
         className={`${styles['frame']} ${ring}`}
         aria-label={text}
-        title={text}
         disabled={p.busy || action === 'none'}
         data-testid={`frame-${which}`}
         onClick={(e) => {

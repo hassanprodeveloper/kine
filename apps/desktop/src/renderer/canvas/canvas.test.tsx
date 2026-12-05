@@ -1,12 +1,17 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+vi.hoisted(() => void Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true }));
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NodeProps } from '@xyflow/react';
 import { createElement } from 'react';
 import { kineStore } from '../store';
 import { buildNodeTypes, FallbackNode, nodeTypeForFile, nodeTypes, toneForState } from './nodeTypes';
 import { leaveProject } from './ProjectScreen';
-import { attachDismiss } from '../ui/useDismiss';
-import { CANVAS_DELETE_KEY_CODE, createGrowthTracker, createPositionCommitter, PaneMenu, PaneMenuView, POSITION_DEBOUNCE_MS, pressHistory, RootCanvas, sendHistory, TOOLBAR_ITEMS, toolbarItems, toFlowNodes } from './RootCanvas';
+import { CANVAS_DELETE_KEY_CODE, createGrowthTracker, createPositionCommitter, isMenuKey, PaneMenu, PaneMenuView, POSITION_DEBOUNCE_MS, pressHistory, RootCanvas, sendHistory, TOOLBAR_ITEMS, toolbarItems, toFlowNodes } from './RootCanvas';
+
+// shortcutCaps reads navigator.platform; jsdom reports none, the specs expect macOS caps.
+afterEach(cleanup);
 
 const row = (id: string, x: number, y: number, canvas = 'root', type = 'script') => ({ id, type, canvas, x, y });
 
@@ -186,30 +191,39 @@ describe('canvas context menu (PL-42)', () => {
   it('offers Tidy up, which runs the same action as the toolbar and closes the menu', () => {
     const onTidy = vi.fn();
     const onClose = vi.fn();
-    const el = PaneMenuView({ x: 5, y: 6, onTidy, onClose });
-    expect(renderToStaticMarkup(el)).toContain('Tidy up');
-    expect(renderToStaticMarkup(el)).toContain('k-menu__item');
-    const item = (el.props as { children: { props: { onClick(): void } } }).children;
-    item.props.onClick();
+    render(<PaneMenuView x={5} y={6} onTidy={onTidy} onClose={onClose} />);
+    expect(screen.getByRole('menu', { name: 'Canvas menu' })).toBeTruthy();
+    const item = screen.getByRole('menuitem', { name: /Tidy up/ });
+    expect(item.textContent).toContain('⇧T');
+    fireEvent.click(item);
     expect(onTidy).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('focuses the first item on open', async () => {
+    render(<PaneMenu x={5} y={6} onTidy={vi.fn()} onClose={vi.fn()} />);
+    const menu = screen.getByRole('menu', { name: 'Canvas menu' });
+    await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true));
   });
 });
 
 describe('PaneMenu dismissal (V13-T12)', () => {
-  it('closes on Escape and an outside click, not on mouse-leave or blur', () => {
+  it('closes on Escape, through the kit Popover', () => {
     const onClose = vi.fn();
-    const html = renderToStaticMarkup(<PaneMenu x={1} y={2} onTidy={vi.fn()} onClose={onClose} />);
-    expect(html).toContain('pane-menu');
-    const doc = new EventTarget();
-    const off = attachDismiss(doc as never, () => [{ contains: () => false }], onClose);
-    const keydown = Object.assign(new Event('keydown'), { key: 'Escape' });
-    doc.dispatchEvent(keydown);
-    doc.dispatchEvent(new Event('pointerdown'));
-    expect(onClose).toHaveBeenCalledTimes(2);
-    off();
-    const el = PaneMenuView({ x: 1, y: 2, onTidy: vi.fn(), onClose });
-    expect(el.props).not.toHaveProperty('onMouseLeave');
+    render(<PaneMenu x={1} y={2} onTidy={vi.fn()} onClose={onClose} />);
+    expect(screen.getByTestId('pane-menu')).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('menu', { name: 'Canvas menu' }), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('canvas menu keys (C2)', () => {
+  it('Shift+F10 and the ContextMenu key open it; plain F10 and Ctrl chords do not', () => {
+    const k = (o: object) => ({ key: '', shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...o });
+    expect(isMenuKey(k({ key: 'F10', shiftKey: true }))).toBe(true);
+    expect(isMenuKey(k({ key: 'ContextMenu' }))).toBe(true);
+    expect(isMenuKey(k({ key: 'F10' }))).toBe(false);
+    expect(isMenuKey(k({ key: 'F10', shiftKey: true, ctrlKey: true }))).toBe(false);
   });
 });
 

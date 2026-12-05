@@ -61,3 +61,15 @@ test('C2 N and ⌘K are not bound; the toolbar tooltips show only label and key'
     { text: 'Tidy up', keys: ['⇧', 'T'] },
   ]);
 });
+
+test('C2 Shift+F10 on the focused canvas opens the Canvas menu and Escape closes it', async ({ page }) => {
+  const node = page.locator('.react-flow__node').first();
+  await node.focus();
+  await page.keyboard.press('Shift+F10');
+  const menu = page.getByRole('menu', { name: 'Canvas menu' });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: /Tidy up/ })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(node).toBeFocused();
+});
