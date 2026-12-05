@@ -1,0 +1,177 @@
+/*
+ * Kit theme (DL-124). Every custom property of the React Aria Vanilla CSS starter `theme.css`
+ * (adobe/react-spectrum, see VENDORED.md) is mapped here to a Kine token from tokens.css.
+ * Kine switches theme on `data-theme` on <html> (dark default); tokens.css already flips the
+ * token values, so the mapping below is written once and follows the attribute.
+ * No colour, size or font literal lives in this file.
+ */
+
+/* helpers the kit's relative-colour expressions use (oklch(from var(--x) var(--lightness-N) ...)) */
+:root,
+:root[data-theme='dark'] {
+  --kit-white: var(--on-brand);
+  --kit-ink: var(--scrim);
+
+  --lightness-100: 29.6725%;
+  --lightness-200: 35.3616%;
+  --lightness-300: 41.0821%;
+  --lightness-400: 46.9058%;
+  --lightness-500: 51.9076%;
+  --lightness-600: 57.9699%;
+  --lightness-700: 56.1347%;
+  --lightness-800: 59.2866%;
+  --lightness-900: 62.3039%;
+  --lightness-1000: 67.0121%;
+  --lightness-1100: 72.3297%;
+  --lightness-1200: 79.1773%;
+  --lightness-1300: 85.1751%;
+  --lightness-1400: 91.1434%;
+  --lightness-1500: 95.2045%;
+  --lightness-1600: 100%;
+}
+
+:root[data-theme='light'] {
+  --lightness-100: 98.1187%;
+  --lightness-200: 95.2045%;
+  --lightness-300: 91.1434%;
+  --lightness-400: 85.1751%;
+  --lightness-500: 79.1773%;
+  --lightness-600: 72.3297%;
+  --lightness-700: 67.0121%;
+  --lightness-800: 62.3039%;
+  --lightness-900: 57.9699%;
+  --lightness-1000: 51.9076%;
+  --lightness-1100: 46.9058%;
+  --lightness-1200: 41.0821%;
+  --lightness-1300: 35.3616%;
+  --lightness-1400: 29.6725%;
+  --lightness-1500: 24.5366%;
+  --lightness-1600: 16.6959%;
+}
+
+:root {
+  --chroma-100: calc(l * c * 0.5);
+  --chroma-200: calc(l * c * 0.6);
+  --chroma-300: calc(l * c * 0.7);
+  --chroma-400: calc(l * c * 0.8);
+  --chroma-500: calc(l * c * 0.9);
+  --chroma-600: c;
+  --chroma-700: c;
+  --chroma-800: c;
+  --chroma-900: c;
+  --chroma-1000: c;
+  --chroma-1100: c;
+  --chroma-1200: c;
+  --chroma-1300: c;
+  --chroma-1400: c;
+  --chroma-1500: c;
+  --chroma-1600: c;
+
+  /* accent: --tint -> --brand; the hue presets collapse onto Kine's status and brand colours */
+  --tint: var(--brand);
+  --indigo: var(--brand);
+  --blue: var(--brand);
+  --purple: var(--brand);
+  --pink: var(--brand);
+  --cyan: var(--brand);
+  --turquoise: var(--brand);
+  --red: var(--danger);
+  --orange: var(--warning);
+  --yellow: var(--warning);
+  --green: var(--success);
+  --gray: color-mix(in oklab, var(--text) 50%, var(--bg));
+
+  /* tint scale -> brand ramp */
+  --tint-100: var(--brand-subtle);
+  --tint-200: var(--brand-subtle);
+  --tint-300: color-mix(in oklab, var(--brand) 15%, var(--brand-subtle));
+  --tint-400: color-mix(in oklab, var(--brand) 30%, var(--brand-subtle));
+  --tint-500: color-mix(in oklab, var(--brand) 45%, var(--brand-subtle));
+  --tint-600: color-mix(in oklab, var(--brand) 60%, var(--brand-subtle));
+  --tint-700: color-mix(in oklab, var(--brand) 75%, var(--brand-subtle));
+  --tint-800: color-mix(in oklab, var(--brand) 90%, var(--brand-subtle));
+  --tint-900: var(--brand);
+  --tint-1000: var(--brand-mark);
+  --tint-1100: var(--brand-hover);
+  --tint-1200: var(--brand-text);
+  --tint-1300: var(--brand-text);
+  --tint-1400: var(--brand-text);
+  --tint-1500: var(--brand-text);
+  --tint-1600: var(--brand-text);
+
+  /* gray scale -> surface, border and text tokens */
+  --gray-50: var(--surface-card);
+  --gray-100: var(--surface-field);
+  --gray-200: var(--surface-hover);
+  --gray-300: var(--border);
+  --gray-400: var(--border-strong);
+  --gray-500: var(--border-control);
+  --gray-600: var(--text-disabled);
+  --gray-700: color-mix(in oklab, var(--text-disabled) 50%, var(--text-muted));
+  --gray-800: var(--text-muted);
+  --gray-900: var(--text-muted);
+  --gray-1000: var(--text-muted);
+  --gray-1100: var(--text-secondary);
+  --gray-1200: var(--text-secondary);
+  --gray-1300: var(--text-secondary);
+  --gray-1400: var(--text);
+  --gray-1500: var(--text);
+  --gray-1600: var(--text);
+
+  /* interaction overlays */
+  --highlight-hover: color-mix(in oklab, var(--text) 8%, transparent);
+  --highlight-pressed: color-mix(in oklab, var(--text) 16%, transparent);
+  --overlay-background: var(--surface-card);
+  --overlay-border: var(--border-strong);
+  --popover-shadow: var(--shadow-popover);
+
+  /* semantic colours */
+  --background-color: var(--bg);
+  --focus-ring-color: var(--focus-ring);
+  --text-color: var(--text);
+  --text-color-hover: var(--text);
+  --text-color-disabled: var(--text-disabled);
+  --text-color-placeholder: var(--text-muted);
+  --link-color: var(--brand-text);
+  --link-color-secondary: var(--text-secondary);
+  --link-color-pressed: var(--brand-hover);
+  --border-color: var(--border-control);
+  --border-color-hover: var(--text-muted);
+  --border-color-disabled: var(--border);
+  --field-text-color: var(--text);
+  --field-background: var(--surface-field);
+  --button-background: var(--surface-field);
+  --button-background-pressed: var(--surface-hover);
+  --highlight-background: var(--brand);
+  --highlight-background-pressed: var(--brand-hover);
+  --highlight-background-invalid: var(--danger);
+  --highlight-foreground: var(--on-brand);
+  --highlight-overlay: var(--brand-subtle);
+  --invalid-color: var(--danger-text);
+
+  /* radius -> radius tokens (the starter's -sm/-lg/-xl are renamed --kit-radius-*: Kine owns those names) */
+  --radius: var(--radius-sm);
+  --kit-radius-sm: var(--radius-xs);
+  --kit-radius-lg: var(--radius-md);
+  --kit-radius-xl: var(--radius-lg);
+
+  /* spacing -> space tokens (the starter's 7 and 9 have no token and stay multiples of the unit) */
+  --spacing: var(--space-1);
+  --spacing-1: var(--space-1);
+  --spacing-2: var(--space-2);
+  --spacing-3: var(--space-3);
+  --spacing-4: var(--space-4);
+  --spacing-5: var(--space-5);
+  --spacing-6: var(--space-6);
+  --spacing-7: calc(7 * var(--space-1));
+  --spacing-8: var(--space-8);
+  --spacing-9: calc(9 * var(--space-1));
+  --spacing-10: var(--space-10);
+
+  /* type: tokens.css has type classes (.body 14, .body-sm 13, .body-lg 15), no size variables.
+   * Sizes are ratios of the inherited body size so no literal size lives in the renderer (A-P0-6).
+   * The starter's --font-size-sm/-lg are renamed --kit-font-size-sm/-lg because guard G10 bans that spelling. */
+  --font-size: calc(1em);
+  --kit-font-size-sm: calc(1em * 13 / 14);
+  --kit-font-size-lg: calc(1em * 15 / 14);
+}

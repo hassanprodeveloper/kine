@@ -1,0 +1,45 @@
+@import './theme.css';
+
+.react-aria-ModalOverlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--page-width);
+  height: var(--page-height);
+  background: color-mix(in oklab, var(--kit-ink) 50%, transparent);
+  overflow: clip;
+  z-index: 100;
+  font-family:var(--font-sans);
+  font-size: var(--font-size);
+
+  &[data-entering] {
+  }
+
+  &[data-exiting] {
+  }
+}
+
+.react-aria-Modal {
+  position: sticky;
+  max-height: calc(var(--visual-viewport-height) * 0.9);
+  top: calc(var(--visual-viewport-height) / 2);
+  margin-left: 50vw;
+  translate: -50% -50%;
+  --kit-shadow: 0 8px 32px color-mix(in oklab, var(--kit-ink) 20%, transparent);
+  box-shadow:var(--kit-shadow);
+  border-radius: var(--kit-radius-xl);
+  background: var(--overlay-background);
+  color: var(--text-color);
+  outline: 1px solid var(--overlay-border);
+  width: max-content;
+  max-width: min(500px, 90vw);
+
+  &[data-entering] {
+  }
+
+  .react-aria-TextField {
+    margin-bottom: 8px;
+  }
+}
+
+

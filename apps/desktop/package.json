@@ -29,8 +29,10 @@
     "@tanstack/react-virtual": "3.14.26",
     "@xyflow/react": "13.0.0",
     "better-sqlite3": "13.1.1",
+    "clsx": "2.1.1",
     "lucide-react": "1.73.0",
     "react": "19.3.1",
+    "react-aria-components": "1.23.0",
     "react-dom": "19.3.1",
     "zustand": "5.1.0"
   },

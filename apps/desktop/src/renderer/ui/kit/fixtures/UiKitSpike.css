@@ -1,0 +1,109 @@
+/* Layout for the ui-kit-spike fixture only. Colours, radii and spacing come from tokens and the kit's --spacing-*. */
+.spike {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: var(--spacing-6);
+  background: var(--bg);
+  color: var(--text);
+  font-family:var(--font-sans);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-6);
+}
+.spike__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.spike__title {
+  margin: 0;
+}
+.spike__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-6);
+}
+.spike__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  padding: var(--spacing-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+}
+.spike__section > h2 {
+  margin: 0;
+}
+.spike__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-3);
+}
+.spike__thumbs {
+  width: 100%;
+  --grid-item-size: 120px;
+}
+.spike__thumb {
+  display: block;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+}
+.spike__node {
+  width: var(--node-width);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  box-shadow:var(--shadow-node);
+}
+.spike__node-head,
+.spike__node-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--spacing-2) var(--spacing-3);
+}
+.spike__node-head {
+  border-bottom: 1px solid var(--border);
+}
+.spike__node-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3);
+}
+.spike__node-foot {
+  justify-content: flex-end;
+  border-top: 1px solid var(--border);
+}
+.spike__player {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+.spike__screen {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  border-radius: var(--radius-md);
+  background: var(--canvas-bg);
+  border: 1px solid var(--border);
+}
+.spike__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+.spike__scrub {
+  flex: 1;
+}
+.spike__time {
+  font-family:var(--font-mono);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
