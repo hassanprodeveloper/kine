@@ -69,6 +69,7 @@
 
 .tiles > button > span {
   justify-content: flex-start;
+  text-align: start;
   gap: var(--space-2);
 }
 
