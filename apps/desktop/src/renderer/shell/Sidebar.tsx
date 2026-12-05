@@ -159,7 +159,7 @@ export function Sidebar({ active, projects, onDestination, onOpenProject, onNewP
   return (
     <aside className="k-sidebar" style={{ flex: 'none' }} data-shell="sidebar">
       <SearchField aria-label="Search" placeholder="Search" />
-      <div style={{ height: 8 }} />
+      <div style={{ height: 'var(--space-2)' }} />
       <ListBox
         aria-label="Destinations"
         selectionMode="single"
@@ -173,15 +173,15 @@ export function Sidebar({ active, projects, onDestination, onOpenProject, onNewP
       >
         {DESTINATIONS.map((d) => (
           <ListBoxItem key={d.id} id={d.id} textValue={d.label}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
               <Icon name={d.icon} size={17} />
               <span>{d.label}</span>
             </div>
           </ListBoxItem>
         ))}
       </ListBox>
-      <div style={{ height: 1, background: 'var(--border)', margin: '10px -12px 4px' }} />
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, height: 32, padding: '0 4px 0 12px', color: 'var(--text-secondary)' }}>
+      <div style={{ height: 1, background: 'var(--border)', margin: 'var(--space-3) calc(-1 * var(--space-3)) var(--space-1)' }} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', height: 'var(--space-8)', padding: '0 var(--space-1) 0 var(--space-3)', color: 'var(--text-secondary)' }}>
         <Icon name="chevd" size={14} />
         <span className="body-strong" style={{ flex: 1 }}>
           Films
@@ -203,7 +203,7 @@ export function Sidebar({ active, projects, onDestination, onOpenProject, onNewP
                   }}
                 />
               ) : (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', minWidth: 0 }}>
                   <Icon name="film" size={17} />
                   <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
                   {p.missing === true ? (
@@ -214,7 +214,7 @@ export function Sidebar({ active, projects, onDestination, onOpenProject, onNewP
                 </div>
               )}
               {p.pausedReason != null && mode?.id !== p.id ? (
-                <div data-paused="true" style={{ display: 'flex', alignItems: 'center', gap: 6, paddingLeft: 25, color: 'var(--text-secondary)' }}>
+                <div data-paused="true" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', paddingLeft: 'calc(var(--space-6) + var(--space-1))', paddingBottom: 'var(--space-1)', color: 'var(--text-secondary)' }}>
                   <span style={{ flex: 1 }}>{`Paused: ${p.pausedReason}`}</span>
                   {onResumeProject === undefined ? null : (
                     <Button size="sm" aria-label={`Resume ${p.name}`} onPress={() => onResumeProject(p.id)}>
