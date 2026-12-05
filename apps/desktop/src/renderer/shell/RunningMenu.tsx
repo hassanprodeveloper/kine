@@ -1,15 +1,17 @@
-// Running generations menu (DL-83): `k-menu k-menu--wide` above the status bar item, grouped by project (13 §3, M3).
+// Running generations menu (DL-83): kit MenuTrigger + Menu above the status bar item, grouped by project (13 §3, M3).
 import type { TrackerRunningResult } from '@kine/schema';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { panToNode } from '../canvas/live/focus';
 import { getKine } from '../kine';
 import { requestLook } from '../sheets/ElementPanelLive';
 import { kineStore, openDestination, openProject, select, useKine } from '../store';
 import { tickerNow } from '../store/ticker';
-import { useDismiss } from '../ui/useDismiss';
+import { Button, Header, Text, Menu, MenuItem, MenuSection, MenuTrigger } from '../ui/kit';
 import { Icon, type IconKey } from './icons';
-import { UsagePop } from './UsageMenu';
 import css from './UsageMenu.module.css';
+
+/** The Menu's name: the trigger's label would otherwise win over `aria-label` (RAC), so the title names it. */
+const TITLE_ID = 'running-menu-title';
 
 type Item = TrackerRunningResult['groups'][number]['items'][number];
 
@@ -39,26 +41,44 @@ function glyph(item: Item, subjectKind?: (id: string) => string | undefined): Ic
 export function RunningMenu({ groups, now, subjectKind, onPick }: RunningMenuProps) {
   const shown = groups.filter((g) => g.items.length > 0);
   return (
-    <div className="k-menu k-menu--wide" role="menu" aria-label="Running generations" data-testid="running-menu">
-      <div className="k-menu__head">Running generations</div>
-      {shown.length === 0 ? <div className={css['empty']}>No generations running</div> : null}
-      <div className={css['scroll']}>
-        {shown.map((g) => (
-          <div key={g.projectId} data-testid="running-group">
-            <div className="k-menu__head">{g.projectName}</div>
-            {g.items.map((it) => (
-              <button key={it.attemptId} type="button" role="menuitem" className={`k-menu__item ${css['runRow']}`} data-testid="running-row" data-kind={it.kind} onClick={() => onPick(g.projectId, it)}>
-                <Icon name={glyph(it, subjectKind)} size={14} />
-                <span className={css['label']}>{it.label}</span>
-                <span className={css['meta']}>{it.modelName}</span>
-                <span className={css['meta']}>{STATE_WORD[it.state]}</span>
-                <span className={css['meta']}>{elapsedLabel(it.startedAt, now)}</span>
-              </button>
-            ))}
+    <Menu
+      aria-label="Running generations"
+      aria-labelledby={TITLE_ID}
+      data-testid="running-menu"
+      className={css['menu']}
+      renderEmptyState={() => (
+        <div className={css['empty']}>
+          <div className={css['head']} id={TITLE_ID}>
+            Running generations
           </div>
-        ))}
-      </div>
-    </div>
+          No generations running
+        </div>
+      )}
+    >
+      {shown.length > 0 ? (
+        <MenuSection>
+          <Header id={TITLE_ID}>Running generations</Header>
+        </MenuSection>
+      ) : null}
+      {shown.map((g) => (
+        <MenuSection key={g.projectId} data-testid="running-group">
+          <Header>{g.projectName}</Header>
+          {g.items.map((it) => (
+            <MenuItem key={it.attemptId} id={it.attemptId} textValue={it.label} data-testid="running-row" data-kind={it.kind} onAction={() => onPick(g.projectId, it)}>
+              <Icon name={glyph(it, subjectKind)} size={14} />
+              <Text slot="label" className={css['label']}>
+                {it.label}
+              </Text>
+              <span className={css['end']}>
+                <span>{it.modelName}</span>
+                <span>{STATE_WORD[it.state]}</span>
+                <span>{elapsedLabel(it.startedAt, now)}</span>
+              </span>
+            </MenuItem>
+          ))}
+        </MenuSection>
+      ))}
+    </Menu>
   );
 }
 
@@ -81,13 +101,12 @@ export async function goToRunning(projectId: string, item: Item): Promise<void> 
   }
 }
 
-/** The status bar's running item: a button that toggles the menu; Esc or an outside click closes it. */
+/** The status bar's running item: a quiet button that opens the menu; Esc or an outside click closes it (kit). */
 export function RunningItem({ label }: { label: string }) {
   const [open, setOpen] = useState(false);
   const [groups, setGroups] = useState<TrackerRunningResult['groups']>([]);
   const attempts = useKine((s) => s.entities['attempts']);
   const studio = useKine((s) => s.entities['studio']);
-  const ref = useRef<HTMLDivElement>(null);
   const subjects = useKine((s) => s.entities['subjects']);
 
   useEffect(() => {
@@ -101,26 +120,23 @@ export function RunningItem({ label }: { label: string }) {
       alive = false;
     };
   }, [open, attempts, studio]);
-  useDismiss(ref, open, () => setOpen(false));
 
   return (
-    <div ref={ref} className={`k-statusbar__item ${css['anchor']}`}>
-      <button type="button" className={css['trigger']} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        {label}
-      </button>
-      {open ? (
-        <UsagePop align="end">
-          <RunningMenu
-            groups={groups}
-            now={tickerNow()}
-            subjectKind={(id) => (subjects?.[id] as { kind?: string } | undefined)?.kind}
-            onPick={(p, it) => {
-              setOpen(false);
-              void goToRunning(p, it).catch(() => undefined);
-            }}
-          />
-        </UsagePop>
-      ) : null}
+    <div className="k-statusbar__item">
+      <MenuTrigger isOpen={open} onOpenChange={setOpen}>
+        <Button variant="quiet" size="sm">
+          {label}
+        </Button>
+        <RunningMenu
+          groups={groups}
+          now={tickerNow()}
+          subjectKind={(id) => (subjects?.[id] as { kind?: string } | undefined)?.kind}
+          onPick={(p, it) => {
+            setOpen(false);
+            void goToRunning(p, it).catch(() => undefined);
+          }}
+        />
+      </MenuTrigger>
     </div>
   );
 }

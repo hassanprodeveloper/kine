@@ -1,55 +1,34 @@
-.anchor {
-  position: relative;
+.panel {
   display: flex;
-  align-items: center;
-}
-
-.trigger {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.pop {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + var(--space-2));
-  z-index: var(--z-panel);
-  opacity: 0;
-  transition: opacity 120ms ease-out;
-}
-
-.popOn {
-  opacity: 1;
-}
-
-.popEnd {
-  left: auto;
-  right: 0;
-}
-
-.scroll {
-  max-height: calc(8 * var(--space-8));
+  flex-direction: column;
+  min-width: calc(8 * var(--space-8));
+  max-height: 100%;
   overflow-y: auto;
 }
 
-.runRow {
-  width: 100%;
+.head {
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-muted);
 }
 
-.meta {
+.menu {
+  min-width: calc(8 * var(--space-8));
+}
+
+.dialog.dialog {
+  padding: var(--space-2) 0;
+}
+
+.end {
+  grid-area: end;
+  display: flex;
+  gap: var(--space-3);
+  margin-inline-start: var(--space-4);
   color: var(--text-muted);
   white-space: nowrap;
 }
 
 .label {
-  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

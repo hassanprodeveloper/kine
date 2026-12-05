@@ -1,13 +1,11 @@
-// Claude Code usage menu (DL-81): `k-menu k-menu--wide` above the status bar item (13 §3 Status bar, M3, M8).
+// Claude Code usage popover (DL-81): kit DialogTrigger + Popover + Dialog above the status bar item (13 §3 Status bar, M3, M8; A-U1-T03-1).
 import type { LlmUsageLimits } from '@kine/schema';
-import { useRef, useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { getKine } from '../kine';
 import { useKine } from '../store';
 import { tickerNow } from '../store/ticker';
-import { Icon } from './icons';
-import { useFadeIn } from './menu-fade';
 import { Progress } from '../ui';
-import { useDismiss } from '../ui/useDismiss';
+import { Button, Dialog, DialogTrigger, Popover } from '../ui/kit';
 import { resetsInLabel, updatedAgoLabel, usagePercent } from './live-status';
 import css from './UsageMenu.module.css';
 
@@ -26,8 +24,8 @@ export interface UsageMenuProps {
 export function UsageMenu({ usage, now, refreshing, onRefresh }: UsageMenuProps) {
   const windows = usage?.windows ?? [];
   return (
-    <div className="k-menu k-menu--wide" role="menu" aria-label="Claude Code usage" data-testid="usage-menu">
-      <div className="k-menu__head">Claude Code usage</div>
+    <div className={css['panel']} data-testid="usage-menu">
+      <div className={css['head']}>Claude Code usage</div>
       {usage === null || windows.length === 0 ? (
         <div className={css['empty']}>No usage yet. It appears after Claude Code&apos;s next run.</div>
       ) : (
@@ -53,23 +51,18 @@ export function UsageMenu({ usage, now, refreshing, onRefresh }: UsageMenuProps)
         </>
       )}
       <div className={css['foot']}>
-        <button type="button" className="k-btn k-btn--secondary" onClick={onRefresh} disabled={refreshing}>
-          {refreshing ? <Icon name="loader" size={14} className="k-spin" /> : null}
+        <Button variant="secondary" size="sm" onPress={onRefresh} isPending={refreshing}>
           Refresh
-        </button>
+        </Button>
       </div>
     </div>
   );
 }
 
-/** The status bar's Claude Code item: a button that toggles the menu; Esc or an outside click closes it. */
+/** The status bar's Claude Code item: a quiet button that opens the usage popover; Esc or an outside click closes it (kit). */
 export function UsageItem({ label, tone }: { label: string; tone: 'success' | 'warning' | 'danger' }) {
   const usage = useKine((s) => s.app.usage);
-  const [open, setOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useDismiss(ref, open, () => setOpen(false));
 
   const refresh = (): void => {
     setRefreshing(true);
@@ -81,22 +74,18 @@ export function UsageItem({ label, tone }: { label: string; tone: 'success' | 'w
   };
 
   return (
-    <div ref={ref} className={`k-statusbar__item ${css['anchor']}`}>
-      <button type="button" className={css['trigger']} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <span className="k-dot" style={{ color: `var(--${tone})` }} />
-        {label}
-      </button>
-      {open ? (
-        <UsagePop>
-          <UsageMenu usage={usage} now={tickerNow()} refreshing={refreshing} onRefresh={refresh} />
-        </UsagePop>
-      ) : null}
+    <div className="k-statusbar__item">
+      <DialogTrigger>
+        <Button variant="quiet" size="sm">
+          <span className="k-dot" style={{ color: `var(--${tone})` }} />
+          {label}
+        </Button>
+        <Popover placement="top start" hideArrow>
+          <Dialog aria-label="Claude Code usage" className={css['dialog']}>
+            <UsageMenu usage={usage} now={tickerNow()} refreshing={refreshing} onRefresh={refresh} />
+          </Dialog>
+        </Popover>
+      </DialogTrigger>
     </div>
   );
-}
-
-/** The popover wrapper above a status bar item; it fades in (M3). `align="end"` pins its right edge to the item, for items at the window's right edge. */
-export function UsagePop({ children, align = 'start' }: { children: ReactNode; align?: 'start' | 'end' }) {
-  const on = useFadeIn();
-  return <div data-testid="status-pop" data-align={align} className={`${css['pop']} ${align === 'end' ? css['popEnd'] : ''} ${on ? css['popOn'] : ''}`}>{children}</div>;
 }
