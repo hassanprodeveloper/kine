@@ -563,6 +563,14 @@ function reportIssueSeed(withRevised = false): LiveSeed {
   const lesson = (id: string, status: 'proposed' | 'approved', text: string, evidenceCount: number, lastAppliedAt: number | null): QueryMap['lessons.list']['result']['lessons'][number] => ({
     id, text, status, category: 'character_inconsistency', scopeKind: 'film', scopeId: null, modelId: null, cardKind: null, evidenceCount, appliedCount: lastAppliedAt === null ? 0 : 1, regressCount: 0, createdAt: T, updatedAt: T, lastAppliedAt,
   });
+  // A-U4-T05-1: the Film node counts lessons from the snapshot, so the same two lessons are snapshot rows too.
+  const lessonRows = [
+    { id: SEED_LESSON_IDS.proposed, status: 'proposed' as const, text: 'Keep the ferry railing steady between frames.', ev: 2, last: null },
+    { id: SEED_LESSON_IDS.approved, status: 'approved' as const, text: "Keep Ali's jacket the same color in every shot.", ev: 3, last: T },
+  ].map((l) => ({
+    id: l.id, take_id: null, text: l.text, status: l.status, category: 'character_inconsistency' as const, scope_kind: 'film' as const, scope_id: null, model_id: null, card_kind: null,
+    evidence_count: l.ev, applied_count: l.last === null ? 0 : 1, regress_count: 0, created_at: T, updated_at: T, last_applied_at: l.last,
+  }));
   const revisedDetail = detail(REVISED_VIDEO_TAKE_ID, videoTake.card_id, videoTake.output_asset_id, 'video');
   const withChild = (snapshot: LiveSeed['snapshot']): LiveSeed['snapshot'] =>
     withRevised
@@ -570,7 +578,7 @@ function reportIssueSeed(withRevised = false): LiveSeed {
       : snapshot;
   return {
     ...base,
-    snapshot: withChild(base.snapshot),
+    snapshot: { ...withChild(base.snapshot), lessons: lessonRows },
     takeDetails: {
       ...(withRevised ? { [REVISED_VIDEO_TAKE_ID]: { ...revisedDetail, take: { ...revisedDetail.take, number: 2 } } } : {}),
       [videoTakeId]: detail(videoTakeId, videoTake.card_id, videoTake.output_asset_id, 'video'),

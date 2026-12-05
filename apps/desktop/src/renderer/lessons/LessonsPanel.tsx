@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { LessonItem } from './SuggestedLessons';
 import { SuggestedLessons } from './SuggestedLessons';
-import { Dialog } from '../sheets/Dialog';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, Switch } from '../ui/kit';
 import { getKine } from '../kine';
 import styles from './Lessons.module.css';
 
@@ -43,11 +43,13 @@ export function LessonsPanelBody({ lessons, stream, onChanged, onClose, useAppLe
   };
   return (
     <>
-      <div className={styles['scroll']}>
+      <DialogBody className={styles['scroll']}>
         {onUseAppLessons === undefined ? null : (
           <div className={styles['row']}>
             <span className={styles['grow']}>Use lessons from other films</span>
-            <button className="k-switch" type="button" role="switch" aria-checked={useAppLessons} aria-label="Use lessons from other films" onClick={() => onUseAppLessons(!useAppLessons)} />
+            <Switch aria-label="Use lessons from other films" isSelected={useAppLessons} onChange={onUseAppLessons}>
+              {null}
+            </Switch>
           </div>
         )}
         <SuggestedLessons lessons={proposed} stream={stream} onChanged={onChanged} />
@@ -59,11 +61,13 @@ export function LessonsPanelBody({ lessons, stream, onChanged, onClose, useAppLe
               <li key={l.id} className={styles['item']} data-testid="lesson-row">
                 <div className={styles['row']}>
                   <span className={styles['grow']}>{l.text}</span>
-                  <button className="k-switch" type="button" role="switch" aria-checked={l.status === 'approved'} aria-label={`Enable: ${l.text}`} onClick={() => toggle(l)} />
+                  <Switch aria-label={`Enable: ${l.text}`} isSelected={l.status === 'approved'} onChange={() => toggle(l)}>
+                    {null}
+                  </Switch>
                   {canPromote(l) ? (
-                    <button type="button" className="k-btn k-btn--ghost" onClick={() => promote(l)}>
+                    <Button variant="quiet" size="sm" onPress={() => promote(l)}>
                       Promote
-                    </button>
+                    </Button>
                   ) : null}
                 </div>
                 <span className={styles['note']}>{`${scopeLabel(l)} · seen in ${l.evidenceCount} ${l.evidenceCount === 1 ? 'take' : 'takes'} · ${lastUsedLabel(l.lastAppliedAt)}${l.status === 'retired' ? ' · Retired' : ''}`}</span>
@@ -71,12 +75,12 @@ export function LessonsPanelBody({ lessons, stream, onChanged, onClose, useAppLe
             ))}
           </ul>
         )}
-      </div>
-      <div className="k-dialog__actions">
-        <button type="button" className="k-btn k-btn--ghost" onClick={onClose}>
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="secondary" size="sm" onPress={onClose}>
           Close
-        </button>
-      </div>
+        </Button>
+      </DialogFooter>
     </>
   );
 }
@@ -93,8 +97,11 @@ export function LessonsPanel(p: LessonsPanelProps) {
     void getKine().command('lesson.setUseAppLessons', { enabled }, p.stream).catch(() => setUseApp(!enabled));
   };
   return (
-    <Dialog title="Lessons" onClose={p.onClose} width={560}>
-      <LessonsPanelBody {...p} useAppLessons={useApp} onUseAppLessons={change} />
-    </Dialog>
+    <Modal isOpen onOpenChange={(o) => (o ? undefined : p.onClose())} className={`react-aria-Modal ${styles['modal'] ?? ''}`}>
+      <Dialog aria-label="Lessons">
+        <Heading slot="title">Lessons</Heading>
+        <LessonsPanelBody {...p} useAppLessons={useApp} onUseAppLessons={change} />
+      </Dialog>
+    </Modal>
   );
 }

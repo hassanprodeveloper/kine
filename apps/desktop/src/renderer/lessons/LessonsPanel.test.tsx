@@ -22,8 +22,7 @@ describe('LessonsPanel', () => {
     expect(html).toContain('Approved one.');
     expect(html).toContain('Retired one.');
     expect(html.match(/role="switch"/g)).toHaveLength(2);
-    expect(html).toContain('aria-checked="true"');
-    expect(html).toContain('aria-checked="false"');
+    expect(html.match(/ checked=""/g)).toHaveLength(1);
     expect(html).toContain('Retired');
   });
   it('shows Promote only on approved model-scoped lessons', () => {
@@ -39,6 +38,6 @@ describe('LessonsPanel', () => {
   it('shows the per-film opt-in switch', () => {
     const html = renderToStaticMarkup(<LessonsPanelBody lessons={[]} useAppLessons onUseAppLessons={() => undefined} onChanged={() => undefined} onClose={() => undefined} />);
     expect(html).toContain('Use lessons from other films');
-    expect(html).toContain('aria-checked="true"');
+    expect(html).toContain('checked=""');
   });
 });

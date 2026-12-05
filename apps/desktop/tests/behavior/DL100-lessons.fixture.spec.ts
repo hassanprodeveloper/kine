@@ -15,7 +15,10 @@ test('DL100 the Film node Lessons dialog approves a suggestion and switches an a
   await expect(dialog.getByTestId('suggested-lesson')).toHaveCount(1);
   await expect(dialog.getByTestId('lesson-row')).toHaveCount(1);
   await dialog.getByRole('button', { name: 'Approve' }).click();
-  await dialog.getByRole('switch', { name: /Jacket|jacket/ }).click();
+  // The kit Switch's input is visually hidden under its track: drive it by keyboard.
+  const sw = dialog.getByRole('switch', { name: /Jacket|jacket/ });
+  await sw.focus();
+  await sw.press('Space');
   const commands = await sent(page);
   expect(commands).toContainEqual({ type: 'lesson.approve', payload: { lessonId: '01JFX000000000000000009301' }, stream: expect.any(String) });
   expect(commands.find((c) => c.type === 'lesson.setEnabled')?.payload).toEqual({ lessonId: '01JFX000000000000000009302', enabled: false });
