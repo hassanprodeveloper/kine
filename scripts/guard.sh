@@ -70,7 +70,7 @@ else
   echo "  ok  G10 type"
 fi
 
-# G11–G14 desktop UX checklist (17-desktop-ux.md, DL-123). Tests are exempt; the rows' behavior specs cover runtime.
+# G11–G14 desktop UX checklist (17-desktop-ux.md, DL-127). Tests are exempt; the rows' behavior specs cover runtime.
 # G11 (DUX1) overlays dismiss through one shared path: no document/window-level mousedown/pointerdown listener elsewhere.
 rule G11 "document-level mousedown/pointerdown listener outside R/ui/useDismiss.ts (DUX1)" \
   "(document|window|doc|ownerDocument)\.addEventListener\(['\"](mousedown|pointerdown)['\"]" \

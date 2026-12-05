@@ -1,6 +1,6 @@
 # 17 — Desktop UX checklist
 
-Decision: **DL-123**. One list of the desktop rules every UI change must keep. It joins Kine's own overlay and window rules (§1) with the 75-item ship audit from `native-feel` (§2), adapted to Kine's fixed Electron architecture.
+Decision: **DL-127**. One list of the desktop rules every UI change must keep. It joins Kine's own overlay and window rules (§1) with the 75-item ship audit from `native-feel` (§2), adapted to Kine's fixed Electron architecture.
 
 ## 0. How to use it
 
@@ -27,10 +27,10 @@ Sources: handoff `behavior-and-motion.md` §1 and §5, `accessibility.md`, `elec
 
 | ID | Handoff | Rule | Check |
 |---|---|---|---|
-| DUX1 | G2, G10 | Every menu, drop-down, popover and tooltip closes on a pointer-down outside it and on Escape, through one shared path (today `R/ui/useDismiss.ts`; a UI library's own overlay dismissal counts as that path). No component adds its own document-level `mousedown` or `pointerdown` listener. | guard G11; unit `useDismiss.test.tsx`; review |
+| DUX1 | G2, G10 | Every menu, drop-down, popover and tooltip closes on a pointer-down outside it and on Escape, through one shared path: the kit overlays (Menu, Popover, Select, ComboBox, Tooltip, Modal; DL-126) dismiss through React Aria, and `R/ui/useDismiss.ts` stays for surfaces not yet on the kit. No component adds its own document-level `mousedown` or `pointerdown` listener. | guard G11; unit `useDismiss.test.tsx`; review |
 | DUX2 | — | A modal closes on a backdrop click unless it holds unsaved input. Cancel always closes it. | unit `useDismiss.test.tsx`; spec DUX2 (not written) |
-| DUX3 | G1 | Dialogs trap focus, close on Esc and return focus to the opener. | spec G1 |
-| DUX4 | G2 | Menus open on click, support arrow keys, select on Enter and close on Esc. | spec G2 |
+| DUX3 | G1 | Dialogs (kit `Dialog` in a kit `Modal`) trap focus, close on Esc and return focus to the opener. | spec G1 |
+| DUX4 | G2 | Menus (kit `Menu`) open on click, support arrow keys, select on Enter and close on Esc. | spec G2 |
 | DUX5 | G8 | Every overlay fits the window at the 1100 by 700 minimum: never cut by the window edge; a long body scrolls inside the overlay while its header and actions stay visible. Progress bars and other fixed-width marks stay inside their container at every window size. | spec DUX5 (not written); review |
 | DUX6 | — | Escape closes the topmost overlay first; with no overlay open it closes the Element panel (13 §11). One press closes one layer. | spec G1, G2; review |
 | DUX7 | M3, M8 | Only menus and tooltips fade (120 ms ease-out). Dialogs, panels and page changes are instant. | spec M3, M8 |
@@ -75,21 +75,21 @@ Ruling: **Adopt** (kept as written), **Adapt** (kept in Kine's terms), **Handoff
 | 16 | Opens on the active screen | Adapt: DUX9 restores the remembered display and clamps to an attached one | spec G8 |
 | 17 | Fullscreen is native fullscreen | Adopt: no maximize-as-fullscreen | review |
 | 18 | Settings in a separate window, ⌘, | Handoff wins: Settings is a screen in the main window (DL-102). Binding ⌘, to it is Open | — |
-| 19 | No DOM overlays posing as modal dialogs | Handoff wins: dialogs are handoff `k-dialog` (DUX3). File pickers are native: Electron `dialog` through main, or `<input type="file">`, which opens the OS panel | review |
+| 19 | No DOM overlays posing as modal dialogs | Adopt: dialogs are kit `Dialog` in kit `Modal` (DUX3). File pickers are native: Electron `dialog` through main, or `<input type="file">`, which opens the OS panel | review |
 | 20 | Launcher hides when focus is lost | —: not a launcher | — |
 
 ### C. Input and cursor
 
 | # | Item | Ruling | Check |
 |---|---|---|---|
-| 21 | No `cursor: pointer` on rows, buttons, tabs | Handoff wins: `bundle.css` sets `cursor: pointer` on `k-*` controls and is never overridden (13 §14) | — |
+| 21 | No `cursor: pointer` on rows, buttons, tabs | Adopt (OPEN F1): kit default cursor, arrow on buttons, tabs and rows; `pointer` only on real links (DL-126) | review |
 | 22 | Labels, headings and button text not selectable | Open: the handoff is silent; app-wide `user-select` is an owner call | — |
 | 23 | No WebKit context menu | Adopt: Electron shows none by default; any context menu is a handoff `k-menu` (16, project row actions) | review |
 | 24 | No link previews on force touch | —: no link previews in Electron; external links open through `shell.openExternal` (12) | — |
 | 25 | No spell-check underlines on chrome | Adapt: DUX14 | review |
 | 26 | IME composition works | Adopt: DUX13 | review |
 | 27 | Every action reachable with Tab and Enter | Adopt: handoff `accessibility.md` Keyboard | spec G5 |
-| 28 | Focus rings visible, platform-styled | Handoff wins on the style (G5, 2px `focus-ring`); DUX12 keeps it visible | spec G5 |
+| 28 | Focus rings visible, platform-styled | Adopt: kit focus ring via `data-focus-visible` on the `--focus-ring` token, 2 px (G5); DUX12 keeps it visible | spec G5 |
 | 29 | Escape always does something | Adopt: DUX6 | spec G1, G2 |
 | 30 | Type-ahead in lists | Adapt: kept where a library component already gives it; no custom code. Adding it elsewhere is Open | review |
 
@@ -181,4 +181,4 @@ Owner decisions the checklist needs before these become rows (also in `PLAN.md` 
 - **DUX-O7** A text-size or zoom test at the minimum window (audit 69).
 - **DUX-O8** ⌘, (Ctrl+,) opens Settings (audit 18).
 - **DUX-O9** Template (monochrome) tray icon on macOS (audit 7).
-- **DUX-O10** Behavior specs `DUX2` (dirty modal stays open on backdrop click) and `DUX5` (overlays fit at 1100 by 700), each a builder card.
+- **DUX-O10** Behavior specs `DUX2` (dirty modal stays open on backdrop click) and `DUX5` (overlays fit at 1100 by 700), each a builder card; U0-T07 writes DUX2 and DUX5.

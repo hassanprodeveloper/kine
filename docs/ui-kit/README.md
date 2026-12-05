@@ -1,4 +1,4 @@
-# UI kit plan: React Aria component system (DL-124)
+# UI kit plan: React Aria component system (DL-126)
 
 Owner request 2026-12-05. Every renderer control moves to React Aria Components styled by the React Aria Vanilla CSS starter kit, themed with Kine tokens. Branch `feature/ui-redesign-using-react-aria`. Runner `scripts/plan-run.sh` (reads `docs/process/active-plan`). Same plan layout and workflow as `docs/film-workflow/` (DL-65, DL-66).
 
@@ -18,7 +18,7 @@ Builders never load the two review skills (context budget). A builder needing a 
 
 The whole renderer looks and behaves like one native desktop app built from one component system: React Aria Components with the Vanilla CSS starter, in Kine's brand colours and type, with Kine's layout, workflow and copy unchanged. "Feel" is part of the goal: keyboard, focus, overlays, motion, selection, loading and window behavior follow `docs/spec/17-desktop-ux.md` and the decisions in `OPEN.md` §1 F-rows.
 
-Out of scope: workflow, engine, schema and IPC changes; new features; a new layout for any screen (the handoff keeps layout, DL-124 (2)).
+Out of scope: workflow, engine, schema and IPC changes; new features; a new layout for any screen (the handoff keeps layout, DL-126 (2)).
 
 ## Slices (vertical: each takes a set of screens from code to owner-approved screenshots)
 

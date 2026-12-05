@@ -1,5 +1,5 @@
 /*
- * Kit theme (DL-124). Every custom property of the React Aria Vanilla CSS starter `theme.css`
+ * Kit theme (DL-126). Every custom property of the React Aria Vanilla CSS starter `theme.css`
  * (adobe/react-spectrum, see VENDORED.md) is mapped here to a Kine token from tokens.css.
  * Kine switches theme on `data-theme` on <html> (dark default); tokens.css already flips the
  * token values, so the mapping below is written once and follows the attribute.

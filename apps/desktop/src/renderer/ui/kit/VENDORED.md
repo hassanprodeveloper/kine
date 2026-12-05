@@ -1,4 +1,4 @@
-# Vendored UI kit (DL-124, P0-T01)
+# Vendored UI kit (DL-126, P0-T01)
 
 - Source: https://github.com/adobe/react-spectrum, folder `starters/docs/src/` (the React Aria Vanilla CSS starter; the label "Vanilla" is inferred, A-P0-2)
 - Commit SHA: 944367b885a082ad63b680f5152724af54f12dc0

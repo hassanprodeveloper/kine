@@ -4,7 +4,7 @@
 Abbreviations `R/`, `K/`, `H/`, `UK/` are defined in `README.md`.
 Derived from `docs/film-workflow/CONVENTIONS.md`; where this file is silent, that file applies.
 
-## Authority (DL-124)
+## Authority (DL-126)
 
 - Components: the kit in `K/` (React Aria Components + the Vanilla CSS starter, themed with `H/design/tokens/tokens.css`) outranks `bundle.css` `k-*` classes and the component look in `H/design/reference/*.html`.
 - Everything else stays with the handoff: screen layout, workflow (W-IDs), copy, which elements a screen shows, lucide icons, tokens, motion M1–M8, theme (dark default, light supported via `data-theme`).

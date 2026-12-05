@@ -19,7 +19,7 @@ Inputs: the card `<plan>/tasks/<ID>.md`, the diff command, and the gate summary 
 - docs the card lists updated in the same commit;
 - each `A-<TaskID>-<n>` row added (new DL rows are `DL-<TaskID>`) for something not drawn names the reference pattern it follows.
 Full tier (data model, IPC, migration, security): also apply `docs/process/review-checklists.md`.
-Desktop-UX pass (`docs/spec/17-desktop-ux.md` §0, DL-123), only when the diff touches renderer `.tsx`/`.css` (`apps/desktop/src/renderer/**`) or window code in `apps/desktop/src/main/`:
+Desktop-UX pass (`docs/spec/17-desktop-ux.md` §0, DL-127), only when the diff touches renderer `.tsx`/`.css` (`apps/desktop/src/renderer/**`) or window code in `apps/desktop/src/main/`:
 - check the DUX rows (and the handoff G/M IDs they point to) that match the diff; a broken row with check `spec`/`unit`/`review` fails the row like any other check;
 - then read `.claude/skills/apple-design/SKILL.md` (Lenses 1, 2 and 4 only, at most 6 of its `references/` pages) and `.claude/skills/native-feel/references/06-native-conventions.md`, and apply them to the changed screens;
 - drop a skill finding the handoff or 17 §2 rules out (`Handoff wins`, `—`); a finding with no DUX row is listed as "advisory" and does not fail the row. Builders never load these skills.
