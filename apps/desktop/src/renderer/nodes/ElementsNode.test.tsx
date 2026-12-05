@@ -146,7 +146,7 @@ describe('element card', () => {
   it('a card press sets the `element` selection and opens the Element panel (DL-71)', () => {
     const onPress = vi.fn();
     const out = ElementCardView({ name: 'Ali', icon: 'user', badge: { tone: 'neutral', icon: null, label: 'No sheet' }, thumbSrc: '', onPress });
-    (out.props as { onClick(): void }).onClick();
+    (out.props as { onAction(): void }).onAction();
     expect(onPress).toHaveBeenCalled();
     const store = createKineStore();
     select({ kind: 'element', id: 's1' }, store);
@@ -158,7 +158,9 @@ describe('element card', () => {
 
   it('a pressed card has the brand-mark border', () => {
     const out = ElementCardView({ name: 'Ali', icon: null, badge: { tone: 'neutral', icon: null, label: 'x' }, thumbSrc: '', pressed: true });
-    expect(JSON.stringify((out.props as { style: unknown }).style)).toContain('var(--brand-mark)');
+    // The brand-mark border is the module rule on `data-pressed` (ElementsNodeView.module.css).
+    const item = (out.props as { render(dom: object): { props: Record<string, unknown> } }).render({});
+    expect(item.props['data-pressed']).toBe('true');
   });
 });
 
@@ -193,7 +195,7 @@ describe('edges and outline', () => {
       const onOpen = vi.fn();
       const closed = ElementsAddControl({ adding: false, onOpen, onClose: () => undefined });
       const [btn] = find(closed, (p) => p['data-testid'] === 'add-element');
-      (btn!.props['onClick'] as () => void)();
+      (btn!.props['onPress'] as () => void)();
       expect(onOpen).toHaveBeenCalled();
       expect(find(closed, (_p, ty) => ty === AddElementDialog)).toHaveLength(0);
       expect(find(ElementsAddControl({ adding: true, onOpen, onClose: () => undefined }), (_p, ty) => ty === AddElementDialog)).toHaveLength(1);
@@ -205,7 +207,7 @@ describe('edges and outline', () => {
     it('the Delete button asks for confirmation, then subject.delete is sent', async () => {
       const onAsk = vi.fn();
       const idle = ElementDeleteControl({ subjectId: 's1', name: 'Ali', confirming: false, onAsk, onClose: () => undefined });
-      (find(idle, (p) => p['data-testid'] === 'element-delete')[0]!.props['onClick'] as () => void)();
+      (find(idle, (p) => p['data-testid'] === 'element-delete')[0]!.props['onPress'] as () => void)();
       expect(onAsk).toHaveBeenCalled();
       expect(find(idle, (_p, ty) => ty === DeleteElementDialog)).toHaveLength(0);
       expect(find(ElementDeleteControl({ subjectId: 's1', name: 'Ali', confirming: true, onAsk, onClose: () => undefined }), (_p, ty) => ty === DeleteElementDialog)).toHaveLength(1);

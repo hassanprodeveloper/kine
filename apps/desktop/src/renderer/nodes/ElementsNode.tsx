@@ -5,7 +5,7 @@ import { type NodeProps } from '@xyflow/react';
 import { ElementsNodeView, type ElementsSection } from '../canvas/design/ElementsNodeView';
 import { useLowDetail } from '../canvas/live/lod';
 import { useKine, type KineState } from '../store';
-import { Button } from '../ui';
+import { Button } from '../ui/kit';
 import { AddElementDialog } from './AddElementDialog';
 import { ElementCard } from './ElementCard';
 
@@ -28,7 +28,7 @@ export function subjectIdsKey(s: KineState, kind: string): string {
 export function ElementsAddControl({ adding, onOpen, onClose }: { adding: boolean; onOpen(): void; onClose(): void }) {
   return (
     <>
-      <Button variant="secondary" className="nodrag" data-testid="add-element" onClick={onOpen}>
+      <Button variant="secondary" className="nodrag" data-testid="add-element" onPress={onOpen}>
         Add element
       </Button>
       {adding && <AddElementDialog onClose={onClose} />}

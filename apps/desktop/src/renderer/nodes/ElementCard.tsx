@@ -3,8 +3,8 @@
 // the store by subject id (the memo pattern of SheetNode), so editing one subject re-renders only its card.
 import { memo, useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { IconButton } from '../ui';
-import { Icon } from '../shell/icons';
+import { IconButton } from '../ui/kit';
+import { ICONS } from '../shell/icons';
 import { DeleteElementDialog } from './AddElementDialog';
 import { ElementCardView } from '../canvas/design/ElementsNodeView';
 import type { BadgeSpec } from '../canvas/design/Badge';
@@ -64,7 +64,7 @@ export function selectElementCard(s: KineState, subjectId: string): ElementCardD
 export function ElementDeleteControl({ subjectId, name, confirming, onAsk, onClose }: { subjectId: string; name: string; confirming: boolean; onAsk(): void; onClose(): void }) {
   return (
     <>
-      <IconButton className="nodrag" label={`Delete ${name}`} icon={<Icon name="trash" size={14} />} data-testid="element-delete" onClick={onAsk} />
+      <IconButton className="nodrag" aria-label={`Delete ${name}`} icon={ICONS.trash} data-testid="element-delete" onPress={onAsk} />
       {confirming && <DeleteElementDialog subjectId={subjectId} name={name} onClose={onClose} />}
     </>
   );
@@ -84,18 +84,14 @@ export const ElementCard = memo(function ElementCard({ subjectId }: { subjectId:
     }
   });
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <ElementCardView
-          name={d.name}
-          icon={GLYPH[d.kind] ?? null}
-          badge={BADGE[d.status]}
-          thumbSrc={d.assetId === '' || projectId === null ? '' : imageUrl(projectId, d.assetId)}
-          pressed={pressed}
-          onPress={() => select({ kind: 'element', id: subjectId })}
-        />
-      </div>
-      <ElementDeleteControl subjectId={subjectId} name={d.name} confirming={confirming} onAsk={() => setConfirming(true)} onClose={() => setConfirming(false)} />
-    </div>
+    <ElementCardView
+      name={d.name}
+      icon={GLYPH[d.kind] ?? null}
+      badge={BADGE[d.status]}
+      thumbSrc={d.assetId === '' || projectId === null ? '' : imageUrl(projectId, d.assetId)}
+      pressed={pressed}
+      onPress={() => select({ kind: 'element', id: subjectId })}
+      action={<ElementDeleteControl subjectId={subjectId} name={d.name} confirming={confirming} onAsk={() => setConfirming(true)} onClose={() => setConfirming(false)} />}
+    />
   );
 });

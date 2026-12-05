@@ -3,9 +3,11 @@
 // Design: `k-node` frame (the sheet width, A-79), header glyph-less "Elements" with the count as its badge, a `k-overline`
 // title per section, cards from `k-thumb` + `k-badge`, `k-node__line` for a card's note. A pressed card has the brand-mark border.
 import type { ReactNode } from 'react';
+import { GridList, GridListItem } from '../../ui/kit';
 import { Icon, type IconKey } from '../../shell/icons';
 import { Badge, type BadgeSpec } from './Badge';
 import { NodeFrame, type NodeViewProps } from './NodeFrame';
+import css from './ElementsNodeView.module.css';
 
 export interface ElementsSection {
   key: string;
@@ -26,12 +28,18 @@ export function ElementsNodeView({ count, sections, ...view }: ElementsNodeViewP
       <div className="k-node__body">
         {sections
           .filter((s) => s.count > 0)
-          .map((s) => (
+          .map((s) =>
+            s.title === '' ? (
+              <div key={s.key}>{s.cards}</div>
+            ) : (
             <div key={s.key} data-testid="elements-section" data-section={s.key} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div className="k-overline">{s.title}</div>
-              {s.cards}
+              <GridList aria-label={s.title} layout="stack" selectionMode="none" className={`react-aria-GridList ${css['list'] ?? ''}`}>
+                {s.cards}
+              </GridList>
             </div>
-          ))}
+            ),
+          )}
       </div>
     </NodeFrame>
   );
@@ -46,38 +54,30 @@ export interface ElementCardViewProps {
   thumbSrc: string;
   pressed?: boolean;
   onPress?(): void;
+  /** A control at the end of the card (the live card's Delete button). */
+  action?: ReactNode;
 }
 
-export function ElementCardView({ name, icon, badge, thumbSrc, pressed = false, onPress }: ElementCardViewProps) {
+export function ElementCardView({ name, icon, badge, thumbSrc, pressed = false, onPress, action }: ElementCardViewProps) {
   return (
-    <button
-      type="button"
-      className="nodrag"
+    <GridListItem
+      id={name}
+      textValue={name}
+      className={`react-aria-GridListItem nodrag ${css['card'] ?? ''}`}
       data-testid="element-card"
-      data-pressed={pressed ? 'true' : undefined}
-      onClick={onPress}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 8,
-        width: '100%',
-        padding: 6,
-        textAlign: 'left',
-        cursor: 'pointer',
-        background: 'var(--surface-card)',
-        color: 'var(--text)',
-        border: `1px solid ${pressed ? 'var(--brand-mark)' : 'var(--border)'}`,
-        borderRadius: 'var(--radius-sm)',
-      }}
+      // RAC writes its own transient `data-pressed` after the props; the card's selected mark is set on the DOM item here.
+      render={(dom) => <div {...dom} data-pressed={pressed ? 'true' : undefined} />}
+      {...(onPress !== undefined ? { onAction: onPress } : {})}
     >
       <span className="k-thumb" data-testid="element-thumb" data-src={thumbSrc === '' ? undefined : thumbSrc}>
         {thumbSrc === '' ? <Icon name="image" size={14} /> : <img src={thumbSrc} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }} />}
       </span>
-      <span className="k-node__line" style={{ flex: 1, minWidth: 0 }}>
+      <span className={`k-node__line ${css['name'] ?? ''}`}>
         {icon !== null && <Icon name={icon} size={13} />}
         {name}
       </span>
       <Badge {...badge} />
-    </button>
+      {action !== undefined && <span className={css['action']}>{action}</span>}
+    </GridListItem>
   );
 }

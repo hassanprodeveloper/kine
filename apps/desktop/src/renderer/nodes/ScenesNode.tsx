@@ -11,7 +11,7 @@ import { useLowDetail } from '../canvas/live/lod';
 import type { SceneDetailResult } from '@kine/schema';
 import { getKine } from '../kine';
 import { select, useEntity, useKine } from '../store';
-import { Button } from '../ui';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, IconButton, Menu, MenuItem, MenuTrigger, Modal } from '../ui/kit';
 import { Badge, type BadgeSpec } from '../canvas/design/Badge';
 import { NodeFrame } from '../canvas/design/NodeFrame';
 import { SceneRow, ScenesNodeView as ScenesNodeDesign, type SceneRowSpec } from '../canvas/design/ScenesNodeView';
@@ -20,9 +20,7 @@ import { RowPort } from '../canvas/live/ports';
 import { clock, generateVideosFlow, sceneNumber, storedShotsNodeId, useSceneDetail } from '../scenes/ScenePanelLive';
 import { flatten, groupScenes, type SequenceInfo } from '../sequences/group';
 import { ActHeading, HEADING_HEIGHT, SequenceHeading } from '../sequences/SequenceHeading';
-import { IconButton } from '../ui';
-import { useDismiss } from '../ui/useDismiss';
-import { Icon } from '../shell/icons';
+import { ICONS } from '../shell/icons';
 import { SequenceMenu, sequenceCommand, type SequenceAction } from '../sequences/SequenceMenu';
 import { APPROVED_BADGE, stateBadge, stateFrame } from './script/stateBadge';
 
@@ -121,58 +119,59 @@ export interface RowMenuProps {
   initialConfirm?: boolean;
 }
 
-/** Row menu (A-V17-T17-2, the Sidebar `k-menu` pattern): Move up, Move down and Delete scene, which asks first. Items the engine would refuse are left out. */
+/** The labels the row menu offers, in order: Move up / Move down (not on the ends or an approved scene) and Delete scene (only where the engine would delete). */
+export function rowMenuItems(scene: SceneRowData, first: boolean, last: boolean): string[] {
+  const out: string[] = [];
+  if (!first && scene.approved_at === null) out.push('Move up');
+  if (!last && scene.approved_at === null) out.push('Move down');
+  if (canDeleteScene(scene)) out.push('Delete scene');
+  return out;
+}
+
+/** Row menu (A-V17-T17-2): a kit Menu with Move up, Move down and Delete scene, which asks in a dialog first. Items the engine would refuse are left out. */
 export function RowMenu({ scene, first, last, onMove, onDelete, initialOpen = false, initialConfirm = false }: RowMenuProps) {
   const [open, setOpen] = useState(initialOpen);
   const [confirm, setConfirm] = useState(initialConfirm);
-  const root = useRef<HTMLDivElement>(null);
-  useDismiss(root, open, () => {
-    setOpen(false);
-    setConfirm(false);
-  });
-  const close = (): void => {
-    setOpen(false);
-    setConfirm(false);
-  };
-  const item = (label: string, run: () => void) => (
-    <button key={label} type="button" role="menuitem" className="k-menu__item" onClick={run}>
-      <span>{label}</span>
-    </button>
-  );
   const deletable = canDeleteScene(scene);
   if ((first && last && !deletable) || (scene.approved_at !== null && !deletable)) return null;
+  const run = (label: string): void => {
+    if (label === 'Move up') onMove(scene.id, 'up');
+    else if (label === 'Move down') onMove(scene.id, 'down');
+    else setConfirm(true);
+  };
   return (
-    <div ref={root} className="nodrag" style={{ position: 'relative', display: 'inline-block' }} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-      <IconButton label="Scene actions" aria-haspopup="menu" aria-expanded={open} icon={<Icon name="sliders" size={16} />} onClick={() => (open ? close() : setOpen(true))} />
-      {open ? (
-        <div className="k-menu" role="menu" aria-label="Scene actions" style={{ position: 'absolute', top: '100%', right: 0, zIndex: 10 }}>
-          {confirm ? (
-            <div role="alertdialog" aria-label="Delete scene" className="body" style={{ padding: '6px 12px' }}>
-              <div>Delete this scene?</div>
-              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-                <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={() => setConfirm(false)}>
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className="k-btn k-btn--primary k-btn--sm"
-                  onClick={() => {
-                    close();
-                    onDelete(scene.id);
-                  }}
-                >
-                  Delete scene
-                </button>
-              </div>
-            </div>
-          ) : (
-            <>
-              {first || scene.approved_at !== null ? null : item('Move up', () => (close(), onMove(scene.id, 'up')))}
-              {last || scene.approved_at !== null ? null : item('Move down', () => (close(), onMove(scene.id, 'down')))}
-              {deletable ? item('Delete scene', () => setConfirm(true)) : null}
-            </>
-          )}
-        </div>
+    <div className="nodrag" style={{ position: 'relative', display: 'inline-block' }} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <MenuTrigger isOpen={open} onOpenChange={setOpen}>
+        <IconButton aria-label="Scene actions" icon={ICONS.sliders} />
+        <Menu aria-label="Scene actions" onAction={(key) => run(String(key))}>
+          {rowMenuItems(scene, first, last).map((label) => (
+            <MenuItem key={label} id={label}>
+              {label}
+            </MenuItem>
+          ))}
+        </Menu>
+      </MenuTrigger>
+      {confirm ? (
+        <Modal isOpen onOpenChange={(o) => { if (!o) setConfirm(false); }}>
+          <Dialog role="alertdialog" aria-label="Delete scene">
+            <Heading slot="title">Delete scene</Heading>
+            <DialogBody>Delete this scene?</DialogBody>
+            <DialogFooter>
+              <Button variant="secondary" onPress={() => setConfirm(false)}>
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                onPress={() => {
+                  setConfirm(false);
+                  onDelete(scene.id);
+                }}
+              >
+                Delete scene
+              </Button>
+            </DialogFooter>
+          </Dialog>
+        </Modal>
       ) : null}
     </div>
   );
@@ -365,11 +364,11 @@ export function ScenesNodeView(p: ScenesNodeViewProps) {
             <span className="k-node__sub">{`${n} scenes`}</span>
             <span className="k-spacer" />
             {signedOut && p.onSignIn !== undefined ? (
-              <Button variant="secondary" className="k-btn--sm" onClick={p.onSignIn}>
+              <Button variant="secondary" size="sm" onPress={p.onSignIn}>
                 Sign in
               </Button>
             ) : null}
-            <Button variant="primary" className="k-btn--sm" disabled={p.busy} onClick={p.onRetry}>
+            <Button variant="primary" size="sm" isDisabled={p.busy} onPress={p.onRetry}>
               Retry
             </Button>
           </div>
@@ -378,7 +377,7 @@ export function ScenesNodeView(p: ScenesNodeViewProps) {
           <div className="k-node__foot">
             <span className="k-node__sub">{`${n} scenes`}</span>
             <span className="k-spacer" />
-            <Button variant="primary" className="k-btn--sm" disabled={p.busy} onClick={p.onRetry}>
+            <Button variant="primary" size="sm" isDisabled={p.busy} onPress={p.onRetry}>
               Retry
             </Button>
           </div>
