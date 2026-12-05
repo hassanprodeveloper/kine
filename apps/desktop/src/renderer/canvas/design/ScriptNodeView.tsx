@@ -1,5 +1,6 @@
 // Script node (canvas-nodes.md): mono preview, counts, read-only note once approved. In and out ports.
 import { Icon } from '../../shell/icons';
+import { Button } from '../../ui/kit';
 import type { BadgeSpec } from './Badge';
 import { NodeFrame, type NodeViewProps } from './NodeFrame';
 
@@ -53,14 +54,14 @@ export function ScriptNodeView({ badge, preview, counts, locked, duplicate = tru
         <span className="k-spacer" />
         {duplicate && (
           <>
-            <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={onDuplicate}>
+            <Button size="sm" onPress={onDuplicate}>
               Duplicate as new version
-            </button>{' '}
+            </Button>{' '}
           </>
         )}
-        <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={onOpen}>
+        <Button size="sm" onPress={onOpen}>
           Open
-        </button>
+        </Button>
       </div>
     </NodeFrame>
   );

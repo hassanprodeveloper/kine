@@ -16,7 +16,7 @@ import { DirectorReviewDialog, openReviewTarget } from './DirectorReviewDialog';
 import { LessonsPanel } from '../lessons/LessonsPanel';
 import type { LessonItem } from '../lessons/SuggestedLessons';
 import { NewFilmDialog } from '../home/NewFilmDialog';
-import { Dialog } from '../sheets/Dialog';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal } from '../ui/kit';
 import { ExportDialog, type ExportMode } from '../export/ExportDialog';
 import { useKine, type KineState } from '../store';
 import { useLowDetail } from '../canvas/live/lod';
@@ -216,17 +216,22 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
       {editing ? <NewFilmDialog videoModels={[]} edit={{ brief }} onSave={save} onClose={() => setEditing(false)} /> : null}
       {exportMode !== null && projectId !== null ? <ExportDialog mode={exportMode} projectId={projectId} scenes={exportScenes} selectedCardId={selectedCardId} destination={lastExportDir} onClose={() => setExportMode(null)} /> : null}
       {pending !== null ? (
-        <Dialog title="Apply the new style to the film's look?" onClose={() => setPending(null)} width={460}>
-          <p className="k-dialog__text">The style changed. Apply it to the film's look, or keep the look you have.</p>
-          <div className="k-dialog__actions">
-            <button type="button" className="k-btn k-btn--ghost" onClick={() => send(pending, false)}>
-              Keep look
-            </button>
-            <button type="button" className="k-btn k-btn--primary" onClick={() => send(pending, true)}>
-              Apply
-            </button>
-          </div>
-        </Dialog>
+        <Modal isOpen isDismissable onOpenChange={(open) => { if (!open) setPending(null); }}>
+          <Dialog role="alertdialog">
+            <Heading slot="title">Apply the new style to the film's look?</Heading>
+            <DialogBody>
+              <p>The style changed. Apply it to the film's look, or keep the look you have.</p>
+            </DialogBody>
+            <DialogFooter>
+              <Button variant="quiet" onPress={() => send(pending, false)}>
+                Keep look
+              </Button>
+              <Button variant="primary" onPress={() => send(pending, true)}>
+                Apply
+              </Button>
+            </DialogFooter>
+          </Dialog>
+        </Modal>
       ) : null}
     </div>
   );

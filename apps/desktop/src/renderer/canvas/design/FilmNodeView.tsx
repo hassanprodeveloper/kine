@@ -2,6 +2,7 @@
 // of every shot, in shot order. Footer: Export clips, Export timeline. The header glyph (paperclip) has no
 // SCREEN-MAP key, so none is drawn.
 import { Icon } from '../../shell/icons';
+import { Button } from '../../ui/kit';
 import type { BadgeSpec } from './Badge';
 import { NodeFrame, type NodeViewProps } from './NodeFrame';
 
@@ -103,31 +104,31 @@ export function FilmNodeView({ sub, badge, rows, more, onExportClips, onExportTi
       </div>
       {onEditBrief === undefined ? null : (
         <div className="k-node__foot">
-          <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={onEditBrief}>
+          <Button size="sm" onPress={onEditBrief}>
             Edit brief
-          </button>
+          </Button>
           {onPreferences === undefined ? null : (
-            <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={onPreferences}>
+            <Button size="sm" onPress={onPreferences}>
               Preferences
-            </button>
+            </Button>
           )}
           {style === undefined ? null : (
             <>
               <span className="k-node__sub" data-testid="film-style-state">
                 {style.label}
               </span>
-              <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={style.onOpen}>
+              <Button size="sm" onPress={style.onOpen}>
                 Style
-              </button>
+              </Button>
               {onCredits === undefined ? null : (
-                <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={onCredits}>
+                <Button size="sm" onPress={onCredits}>
                   Credits
-                </button>
+                </Button>
               )}
               {onDirectorReview === undefined ? null : (
-                <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={onDirectorReview}>
+                <Button size="sm" onPress={onDirectorReview}>
                   Director review
-                </button>
+                </Button>
               )}
             </>
           )}
@@ -137,33 +138,33 @@ export function FilmNodeView({ sub, badge, rows, more, onExportClips, onExportTi
                 {guide.writing ? <Icon name="loader" size={12} className="k-spin" /> : null} {guide.label}
               </span>
               <span className="k-spacer" />
-              <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={guide.onOpen}>
+              <Button size="sm" onPress={guide.onOpen}>
                 Guide
-              </button>
+              </Button>
               {guide.onOpenContext === undefined ? null : (
-                <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={guide.onOpenContext}>
+                <Button size="sm" onPress={guide.onOpenContext}>
                   Film context
-                </button>
+                </Button>
               )}
             </>
           )}
           {lessons === undefined ? null : (
-            <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={lessons.onOpen}>
+            <Button size="sm" onPress={lessons.onOpen}>
               {lessons.proposed > 0 ? `Lessons (${lessons.proposed})` : 'Lessons'}
-            </button>
+            </Button>
           )}
         </div>
       )}
       <div className="k-node__foot">
-        <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={onExportClips}>
+        <Button size="sm" onPress={onExportClips}>
           <Icon name="download" size={15} />
-          Export clips
-        </button>
+          <span>Export clips</span>
+        </Button>
         <span className="k-spacer" />
-        <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={onExportTimeline}>
+        <Button size="sm" onPress={onExportTimeline}>
           <Icon name="download" size={15} />
-          Export timeline
-        </button>
+          <span>Export timeline</span>
+        </Button>
       </div>
     </NodeFrame>
   );

@@ -2,7 +2,7 @@
 // the problems, major first. It never edits or rewrites the script (DL-50); the human decides.
 import { useEffect, useReducer } from 'react';
 import { SCRIPT_REVIEW_AREAS, type CommandMap, type QueryMap } from '@kine/schema';
-import { Button } from '../../ui';
+import { Button } from '../../ui/kit';
 import { getKine } from '../../kine';
 import { select, useKine } from '../../store';
 import { sortedScenes } from '../ScenesNode';
@@ -97,7 +97,7 @@ export function ScriptReviewView({ s, sceneIds, onRun, onOpenScene }: { s: Revie
                   {AREA_LABEL[p.area]}
                   {p.sceneNumber === null ? null : ' · '}
                   {p.sceneNumber === null ? null : sceneId !== undefined ? (
-                    <button type="button" className="k-btn k-btn--ghost k-btn--sm" onClick={() => onOpenScene(sceneId)}>{`Scene ${p.sceneNumber}`}</button>
+                    <Button variant="quiet" size="sm" onPress={() => onOpenScene(sceneId)}>{`Scene ${p.sceneNumber}`}</Button>
                   ) : (
                     `Scene ${p.sceneNumber}`
                   )}
@@ -109,7 +109,7 @@ export function ScriptReviewView({ s, sceneIds, onRun, onOpenScene }: { s: Revie
         </>
       )}
       {s.error === null ? null : <span className="k-field__help k-field--error" role="alert">{s.error}</span>}
-      <Button className="k-btn--sm" aria-busy={s.running} disabled={s.running} onClick={onRun}>{s.running ? 'Reviewing…' : s.review === null ? 'Review script' : 'Review again'}</Button>
+      <Button size="sm" aria-busy={s.running} isDisabled={s.running} onPress={onRun}>{s.running ? 'Reviewing…' : s.review === null ? 'Review script' : 'Review again'}</Button>
     </div>
   );
 }

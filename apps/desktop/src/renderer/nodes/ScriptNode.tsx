@@ -9,7 +9,7 @@ import type { ScriptVersionEntry } from '@kine/schema';
 import type { KineClient } from '@kine/schema/client';
 import { getKine } from '../kine';
 import { kineStore, useEntity, useKine } from '../store';
-import { Button, TextArea } from '../ui';
+import { Button, TextArea, ToggleButton, ToggleButtonGroup } from '../ui/kit';
 import { SkillPickerView } from '../skills/SkillPicker';
 import { compactLabel, selectedNames, useSkillSelection, type SkillScope } from '../skills/useSkillSelection';
 import { openDestination } from '../store';
@@ -109,7 +109,7 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
       <div data-testid="script-node">
         {design}
         <div className="nodrag" style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Button className="k-btn--sm" onClick={p.onTreatment}>Treatment</Button>
+          <Button size="sm" onPress={p.onTreatment}>Treatment</Button>
         </div>
       </div>
     );
@@ -129,22 +129,25 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
       >
         <div className="k-node__body">
           {p.versions.length > 1 ? (
-            <div className="k-seg" role="group" aria-label="Versions">
+            <ToggleButtonGroup
+              aria-label="Versions"
+              selectionMode="single"
+              disallowEmptySelection
+              selectedKeys={shown === undefined ? [] : [shown.id]}
+              onSelectionChange={(keys) => {
+                const id = [...keys][0];
+                if (id !== undefined) p.onSelect(String(id));
+              }}
+            >
               {p.versions.map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  className={v.id === shown?.id ? 'k-seg__item k-seg__item--on' : 'k-seg__item'}
-                  aria-pressed={v.id === shown?.id}
-                  onClick={() => p.onSelect(v.id)}
-                >{`v${v.version}`}</button>
+                <ToggleButton key={v.id} id={v.id} variant="secondary">{`v${v.version}`}</ToggleButton>
               ))}
-            </div>
+            </ToggleButtonGroup>
           ) : null}
 
           {writing && !editing ? (
             <div className="nodrag nowheel">
-              <TextArea aria-label="Paste script" placeholder="Paste your script here" value={p.draft} disabled={p.busy} onChange={(e) => p.onDraft(e.target.value)} />
+              <TextArea aria-label="Paste script" placeholder="Paste your script here" value={p.draft} isDisabled={p.busy} onChange={p.onDraft} />
             </div>
           ) : writing ? (
             <div className="nodrag nowheel">
@@ -173,18 +176,18 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
         {frame !== undefined && p.onRetry !== undefined ? (
           <div className="k-node__foot">
             <span className="k-spacer" />
-            <Button variant="primary" className="k-btn--sm" disabled={p.busy} onClick={p.onRetry}>
+            <Button variant="primary" size="sm" isDisabled={p.busy} onPress={p.onRetry}>
               Retry
             </Button>
           </div>
         ) : writing ? (
           <div className="k-node__foot">
             <span className="k-spacer" />
-            <Button variant="primary" className="k-btn--sm" disabled={p.busy || p.draft.trim() === ''} onClick={p.onSave}>
+            <Button variant="primary" size="sm" isDisabled={p.busy || p.draft.trim() === ''} onPress={p.onSave}>
               {editing ? 'Save as new version' : 'Save script'}
             </Button>
             {shown !== undefined ? (
-              <Button className="k-btn--sm" disabled={p.busy} onClick={() => p.onMode('view')}>
+              <Button size="sm" isDisabled={p.busy} onPress={() => p.onMode('view')}>
                 Cancel
               </Button>
             ) : null}
@@ -193,17 +196,17 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
           <div className="k-node__foot">
             <span className="k-spacer" />
             {p.skillPicker}
-            <Button variant="primary" className="k-btn--sm" disabled={p.busy} onClick={p.onApprove}>
+            <Button variant="primary" size="sm" isDisabled={p.busy} onPress={p.onApprove}>
               Approve
             </Button>
-            <Button className="k-btn--sm" disabled={p.busy || shown?.text === undefined} onClick={() => p.onMode('edit')}>
+            <Button size="sm" isDisabled={p.busy || shown?.text === undefined} onPress={() => p.onMode('edit')}>
               Edit
             </Button>
-            <Button className="k-btn--sm" disabled={p.busy} onClick={() => p.onMode('paste')}>
+            <Button size="sm" isDisabled={p.busy} onPress={() => p.onMode('paste')}>
               Paste new
             </Button>
             {p.onTreatment !== undefined ? (
-              <Button className="k-btn--sm" onClick={p.onTreatment}>
+              <Button size="sm" onPress={p.onTreatment}>
                 Treatment
               </Button>
             ) : null}

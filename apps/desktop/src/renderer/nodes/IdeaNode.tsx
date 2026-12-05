@@ -10,7 +10,7 @@ import { IdeaNode as IdeaNodeView } from '../canvas/design/IdeaNode';
 import type { BadgeSpec } from '../canvas/design/Badge';
 import { SkillPickerView } from '../skills/SkillPicker';
 import { selectedNames, useSkillSelection, type SkillSelection } from '../skills/useSkillSelection';
-import { Button, Input, TextArea } from '../ui';
+import { Button, TextArea, TextField } from '../ui/kit';
 import { SCRIPT_PASTE_EVENT } from './ScriptNode';
 import styles from './IdeaNode.module.css';
 
@@ -72,31 +72,31 @@ export function IdeaControlsView(p: IdeaControlsProps) {
   return (
     <div className="k-node" data-testid="idea-controls">
       <div className="k-node__body">
-        <TextArea aria-label="Premise" placeholder="Premise: who wants what, and what stands in the way" value={p.premise} disabled={p.busy} onChange={(e) => p.onField('premise', e.target.value)} />
+        <TextArea aria-label="Premise" placeholder="Premise: who wants what, and what stands in the way" value={p.premise} isDisabled={p.busy} onChange={(v) => p.onField('premise', v)} />
         <div className={styles.fields}>
-          <Input aria-label="Genre" placeholder="Genre" value={p.genre} disabled={p.busy} onChange={(e) => p.onField('genre', e.target.value)} />
-          <Input aria-label="Tone" placeholder="Tone" value={p.tone} disabled={p.busy} onChange={(e) => p.onField('tone', e.target.value)} />
-          <Input aria-label="Target length (minutes)" placeholder="Minutes" inputMode="numeric" value={p.length} disabled={p.busy} onChange={(e) => p.onField('length', e.target.value)} />
-          <Input aria-label="Audience" placeholder="Audience" value={p.audience} disabled={p.busy} onChange={(e) => p.onField('audience', e.target.value)} />
+          <TextField aria-label="Genre" placeholder="Genre" value={p.genre} isDisabled={p.busy} onChange={(v) => p.onField('genre', v)} />
+          <TextField aria-label="Tone" placeholder="Tone" value={p.tone} isDisabled={p.busy} onChange={(v) => p.onField('tone', v)} />
+          <TextField aria-label="Target length (minutes)" placeholder="Minutes" inputMode="numeric" value={p.length} isDisabled={p.busy} onChange={(v) => p.onField('length', v)} />
+          <TextField aria-label="Audience" placeholder="Audience" value={p.audience} isDisabled={p.busy} onChange={(v) => p.onField('audience', v)} />
         </div>
         {p.error === null ? null : <div role="alert">{p.error}</div>}
       </div>
       <div className="k-node__foot">
         {p.expandPicker}
-        <Button className="k-btn--sm" disabled={p.busy || p.premise.trim() === ''} onClick={p.onExpand}>
+        <Button size="sm" isDisabled={p.busy || p.premise.trim() === ''} onPress={p.onExpand}>
           Expand idea
         </Button>
         <span className="k-spacer" />
         {p.writePicker}
-        <Button className="k-btn--sm" disabled={p.busy || p.premise.trim() === ''} onClick={p.onWrite}>
+        <Button size="sm" isDisabled={p.busy || p.premise.trim() === ''} onPress={p.onWrite}>
           Write script
         </Button>
-        <Button className="k-btn--sm" disabled={p.busy} onClick={p.onSkip}>
+        <Button size="sm" isDisabled={p.busy} onPress={p.onSkip}>
           Skip to script
         </Button>
       </div>
       <div className="k-node__foot">
-        <Button className="k-btn--sm" disabled={p.busy} onClick={p.onSave}>
+        <Button size="sm" isDisabled={p.busy} onPress={p.onSave}>
           Save premise
         </Button>
       </div>

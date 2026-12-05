@@ -14,7 +14,7 @@ test('DL97 Edit brief shows the stored values and confirms a style change', asyn
   await expect(dialog.locator('[data-style="cinematic_realism"]')).toHaveAttribute('aria-pressed', 'true');
   await dialog.locator('[data-style="noir"]').click();
   await dialog.getByRole('button', { name: 'Save brief' }).click();
-  const confirm = page.getByRole('dialog', { name: "Apply the new style to the film's look?" });
+  const confirm = page.getByRole('alertdialog', { name: "Apply the new style to the film's look?" });
   await expect(confirm).toBeVisible();
   await confirm.getByRole('button', { name: 'Apply' }).click();
   const cmd = (await sent(page)).find((c) => c.type === 'film.updateBrief');

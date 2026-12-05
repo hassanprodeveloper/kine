@@ -1,5 +1,6 @@
 // Idea node (canvas-nodes.md): logline, structure, chips; Edit, Regenerate. Out port only.
 import { Icon } from '../../shell/icons';
+import { Button } from '../../ui/kit';
 import type { BadgeSpec } from './Badge';
 import { NodeFrame, type NodeViewProps } from './NodeFrame';
 
@@ -36,13 +37,13 @@ export function IdeaNode({ badge, logline, structure, chips, onEdit, onRegenerat
       </div>
       <div className="k-node__foot">
         <span className="k-spacer" />
-        <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={onEdit}>
+        <Button size="sm" onPress={onEdit}>
           Edit
-        </button>{' '}
-        <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={onRegenerate}>
+        </Button>{' '}
+        <Button size="sm" onPress={onRegenerate}>
           <Icon name="refresh" size={15} />
-          Regenerate
-        </button>
+          <span>Regenerate</span>
+        </Button>
       </div>
     </NodeFrame>
   );
