@@ -2,6 +2,7 @@
 // between cards (link glyph when the card is chained to the previous shot). Footer: approved count, actions.
 import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import { Icon } from '../../shell/icons';
+import { Button } from '../../ui/kit';
 import type { BadgeSpec } from './Badge';
 import { NodeFrame, type NodeViewProps } from './NodeFrame';
 import styles from './ShotsStrip.module.css';
@@ -126,37 +127,28 @@ export function ShotsNodeView({ title, sub, badge, cards, items, summary, action
         <span className="k-node__sub">{summary}</span>
         <span className="k-spacer" />
         {frame !== undefined && onRetry !== undefined && (
-          <button className="k-btn k-btn--primary k-btn--sm" type="button" disabled={retryBusy === true} onClick={onRetry}>
+          <Button variant="primary" size="sm" isDisabled={retryBusy === true} onPress={onRetry}>
             Retry
-          </button>
+          </Button>
         )}
         {actions !== undefined && (
           <>
             {onAddShot !== undefined && (
-              <>
-                <button className="k-btn k-btn--ghost k-btn--sm" type="button" onClick={onAddShot}>
-                  Add shot
-                </button>{' '}
-              </>
+              <Button variant="quiet" size="sm" onPress={onAddShot}>
+                Add shot
+              </Button>
             )}
             {onWritePrompts !== undefined && (
-              <>
-                <button className="k-btn k-btn--ghost k-btn--sm" type="button" disabled={writePromptsBusy === true} onClick={onWritePrompts}>
-                  Write prompts
-                </button>{' '}
-              </>
+              <Button variant="quiet" size="sm" isDisabled={writePromptsBusy === true} onPress={onWritePrompts}>
+                Write prompts
+              </Button>
             )}
-            <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={actions.draftsDisabled} title={draftsTitle} onClick={onGenerateDrafts}>
+            <Button variant="secondary" size="sm" isDisabled={actions.draftsDisabled} {...(draftsTitle === undefined ? {} : { title: draftsTitle })} onPress={onGenerateDrafts}>
               Generate drafts
-            </button>{' '}
-            <button
-              className={`k-btn k-btn--${actions.finalizeVariant} k-btn--sm`}
-              type="button"
-              disabled={actions.finalizeDisabled}
-              onClick={onFinalize}
-            >
+            </Button>
+            <Button variant={actions.finalizeVariant === 'outline' ? 'primary' : 'secondary'} size="sm" isDisabled={actions.finalizeDisabled} onPress={onFinalize}>
               Finalize approved
-            </button>
+            </Button>
           </>
         )}
       </div>

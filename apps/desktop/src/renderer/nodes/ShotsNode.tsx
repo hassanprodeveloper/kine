@@ -17,12 +17,10 @@ import { ShotsNodeView, type ShotsStripItem } from '../canvas/design/ShotsNodeVi
 import { getKine } from '../kine';
 import { stateBadge, stateFrame } from './script/stateBadge';
 import { sortedScenes } from './ScenesNode';
-import { Dialog } from '../sheets/Dialog';
 import { blockedReason, useProjectNext } from '../scenes/blocked';
 import { useProjectStages } from '../scenes/StageStrip';
-import { IconButton } from '../ui';
-import { useDismiss } from '../ui/useDismiss';
-import { Icon } from '../shell/icons';
+import { SlidersHorizontal } from 'lucide-react';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, IconButton, Menu, MenuItem, MenuTrigger, Modal } from '../ui/kit';
 import { AddShotForm, useDefaultDurations } from './AddShotForm';
 
 interface ShotRow {
@@ -90,55 +88,67 @@ export interface ShotMenuProps {
   initialConfirm?: boolean;
 }
 
-/** Card menu (A-V17-T18-2, the Sidebar `k-menu` pattern): Move left, Move right, Delete shot (asks first). Items the engine would refuse are left out. */
+const ALERT = 'alertdialog' as const;
+
+export interface ShotMenuItem {
+  id: 'left' | 'right' | 'delete';
+  label: string;
+}
+
+/** The items the menu offers; those the engine would refuse are left out (pure, so tests need no portal). */
+export function shotMenuItems({ first, last, deletable }: Pick<ShotMenuProps, 'first' | 'last' | 'deletable'>): ShotMenuItem[] {
+  return [
+    ...(first ? [] : [{ id: 'left' as const, label: 'Move left' }]),
+    ...(last ? [] : [{ id: 'right' as const, label: 'Move right' }]),
+    ...(deletable ? [{ id: 'delete' as const, label: 'Delete shot…' }] : []),
+  ];
+}
+
+/** Card menu (A-V17-T18-2): Move left, Move right, Delete shot… (asks first). Items the engine would refuse are left out. */
 export function ShotMenu({ first, last, deletable, onMove, onDelete, initialOpen = false, initialConfirm = false }: ShotMenuProps) {
-  const [open, setOpen] = useState(initialOpen);
   const [confirm, setConfirm] = useState(initialConfirm);
-  const root = useRef<HTMLDivElement>(null);
-  const close = (): void => {
-    setOpen(false);
-    setConfirm(false);
-  };
-  useDismiss(root, open, close);
   if (first && last && !deletable) return null;
-  const item = (label: string, run: () => void) => (
-    <button key={label} type="button" role="menuitem" className="k-menu__item" onClick={run}>
-      <span>{label}</span>
-    </button>
-  );
+  const items = shotMenuItems({ first, last, deletable });
   return (
-    <div ref={root} className="nodrag" style={{ position: 'absolute', top: 4, right: 4, zIndex: 5 }} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-      <IconButton label="Shot actions" aria-haspopup="menu" aria-expanded={open} icon={<Icon name="sliders" size={16} />} onClick={() => (open ? close() : setOpen(true))} />
-      {open ? (
-        <div className="k-menu" role="menu" aria-label="Shot actions" style={{ position: 'absolute', top: '100%', right: 0, zIndex: 10 }}>
-          {confirm ? (
-            <div role="alertdialog" aria-label="Delete shot" className="body" style={{ padding: '6px 12px' }}>
-              <div>Delete this shot?</div>
-              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-                <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={() => setConfirm(false)}>
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className="k-btn k-btn--primary k-btn--sm"
-                  onClick={() => {
-                    close();
-                    onDelete();
-                  }}
-                >
-                  Delete shot
-                </button>
-              </div>
-            </div>
-          ) : (
-            <>
-              {first ? null : item('Move left', () => (close(), onMove('left')))}
-              {last ? null : item('Move right', () => (close(), onMove('right')))}
-              {deletable ? item('Delete shot', () => setConfirm(true)) : null}
-            </>
-          )}
-        </div>
-      ) : null}
+    <div className="nodrag" style={{ position: 'absolute', top: 4, right: 4, zIndex: 5 }} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <MenuTrigger defaultOpen={initialOpen}>
+        <IconButton icon={SlidersHorizontal} aria-label="Shot actions" size="sm" />
+        <Menu
+          aria-label="Shot actions"
+          onAction={(key) => {
+            if (key === 'left' || key === 'right') onMove(key);
+            else setConfirm(true);
+          }}
+        >
+          {items.map((i) => (
+            <MenuItem key={i.id} id={i.id}>
+              {i.label}
+            </MenuItem>
+          ))}
+        </Menu>
+      </MenuTrigger>
+      <Modal isOpen={confirm} isDismissable onOpenChange={setConfirm}>
+        <Dialog role={ALERT} aria-label="Delete shot">
+          <Heading slot="title">Delete shot</Heading>
+          <DialogBody>
+            <p>Delete this shot?</p>
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="secondary" onPress={() => setConfirm(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              onPress={() => {
+                setConfirm(false);
+                onDelete();
+              }}
+            >
+              Delete shot
+            </Button>
+          </DialogFooter>
+        </Dialog>
+      </Modal>
     </div>
   );
 }
@@ -441,17 +451,22 @@ export default memo(function ShotsNode({ data, selected }: NodeProps<ShotsFlowNo
         {...(frame === undefined ? {} : { frame, onRetry: () => void getKine().command('node.retry', { id }, `project:${projectId ?? ''}`) })}
       />
       {footer.dialog !== null && (
-        <Dialog title={footer.dialog.kind === 'drafts' ? 'Generate drafts?' : 'Finalize approved?'} onClose={() => run((c) => c.cancel())} width={460}>
-          <p className="k-dialog__text">{footer.dialog.text}</p>
-          <div className="k-dialog__actions">
-            <button type="button" className="k-btn k-btn--secondary" onClick={() => run((c) => c.cancel())}>
-              Cancel
-            </button>
-            <button type="button" className="k-btn k-btn--primary" onClick={() => run((c) => c.confirm())}>
-              {footer.dialog.kind === 'drafts' ? 'Generate drafts' : 'Finalize approved'}
-            </button>
-          </div>
-        </Dialog>
+        <Modal isOpen isDismissable onOpenChange={(open) => { if (!open) run((c) => c.cancel()); }}>
+          <Dialog role={ALERT}>
+            <Heading slot="title">{footer.dialog.kind === 'drafts' ? 'Generate drafts?' : 'Finalize approved?'}</Heading>
+            <DialogBody>
+              <p>{footer.dialog.text}</p>
+            </DialogBody>
+            <DialogFooter>
+              <Button variant="secondary" onPress={() => run((c) => c.cancel())}>
+                Cancel
+              </Button>
+              <Button variant="primary" onPress={() => run((c) => c.confirm())}>
+                {footer.dialog.kind === 'drafts' ? 'Generate drafts' : 'Finalize approved'}
+              </Button>
+            </DialogFooter>
+          </Dialog>
+        </Modal>
       )}
     </div>
   );

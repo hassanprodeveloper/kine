@@ -8,7 +8,7 @@ import { GenerationCard } from '../cards/GenerationCard';
 import { ShotsNodeView } from '../canvas/design/ShotsNodeView';
 import { kineStore } from '../store';
 import { connectProjectStream, parseSnapshot, seedFromSnapshot } from '../store/project-stream';
-import ShotsNode, { ShotMenu, canDeleteShot, createShotEditing, shotAfter, createShotsFooter, draftableCount, finalizableCount, formatDuration, selectShotsSummary, shotsCardKey } from './ShotsNode';
+import ShotsNode, { ShotMenu, shotMenuItems, canDeleteShot, createShotEditing, shotAfter, createShotsFooter, draftableCount, finalizableCount, formatDuration, selectShotsSummary, shotsCardKey } from './ShotsNode';
 import { blockedReason } from '../scenes/blocked';
 
 const query = vi.hoisted(() => vi.fn());
@@ -247,7 +247,7 @@ describe('Shots node footer (V17-T13)', () => {
       />,
     );
     expect(html).toContain('Needs review');
-    expect(html).toContain('k-btn k-btn--ghost k-btn--sm');
+    expect(html).toMatch(/data-variant="quiet"[^>]*data-size="sm"|data-size="sm"[^>]*data-variant="quiet"/);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*title="Confirm this scene&#x27;s plan first\."[^>]*>Generate drafts/);
   });
 });
@@ -288,11 +288,15 @@ describe('manual shots (C-09, A-V17-T18-2)', () => {
     expect(canDeleteShot({ approved_at: null }, { take_count: 0 })).toBe(true);
     expect(canDeleteShot({ approved_at: 5 }, { take_count: 0 })).toBe(false);
     expect(canDeleteShot({ approved_at: null }, { take_count: 1 })).toBe(false);
-    const html = (deletable: boolean, confirm = false) => renderToStaticMarkup(<ShotMenu first={false} last={false} deletable={deletable} onMove={vi.fn()} onDelete={vi.fn()} initialOpen initialConfirm={confirm} />);
-    expect(html(true)).toContain('Delete shot');
-    expect(html(true)).toContain('Move left');
-    expect(html(false)).not.toContain('Delete shot');
-    expect(html(true, true)).toContain('alertdialog');
-    expect(html(true)).toContain('Move right');
+    const labels = (deletable: boolean, first = false, last = false) => shotMenuItems({ first, last, deletable }).map((i) => i.label);
+    expect(labels(true)).toEqual(['Move left', 'Move right', 'Delete shot…']);
+    expect(labels(false)).toEqual(['Move left', 'Move right']);
+    expect(labels(true, true, true)).toEqual(['Delete shot…']);
+    expect(labels(false, true, true)).toEqual([]);
+    // the trigger renders closed; the menu and the confirm live in portals
+    const trigger = renderToStaticMarkup(<ShotMenu first={false} last={false} deletable onMove={vi.fn()} onDelete={vi.fn()} />);
+    expect(trigger).toContain('aria-label="Shot actions"');
+    expect(trigger).toContain('aria-haspopup="true"');
+    expect(renderToStaticMarkup(<ShotMenu first last deletable={false} onMove={vi.fn()} onDelete={vi.fn()} />)).toBe('');
   });
 });
