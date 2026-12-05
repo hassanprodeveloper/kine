@@ -11,10 +11,10 @@ canvas-app-view	scenes-row.1	3.87
 canvas-full-pipeline	full	1.8
 canvas-full-pipeline	k-node--editor.0	6.9
 canvas-full-pipeline	k-node--film.0	0.41
-canvas-full-pipeline	k-node--idea.0	8.1
+canvas-full-pipeline	k-node--idea.0	8.5
 canvas-full-pipeline	k-node--planned.0	6.9
-canvas-full-pipeline	k-node--scenes.0	5.0
-canvas-full-pipeline	k-node--script.0	6.3
+canvas-full-pipeline	k-node--scenes.0	5
+canvas-full-pipeline	k-node--script.0	6.8
 canvas-full-pipeline	k-node--shots.0	0.36
 canvas-full-pipeline	k-node--shots.1	0.38
 canvas-full-pipeline	k-node--shots.2	0.09

@@ -3,7 +3,7 @@
 // the store and are serialized to one string, so a node re-renders only when a selected take (or a shot's duration, a scene's
 // name or order) changes. Export clips / Export timeline open the Export dialog (V16-T03).
 // `data = { id }` only (13 §8). C7: below 40% zoom the node renders its header only.
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { FilmBrief, QueryMap } from '@kine/schema';
 import type { Node, NodeProps } from '@xyflow/react';
 import { getKine } from '../kine';
@@ -193,8 +193,17 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
   const refetchLessons = (): void => undefined;
   const proposedCount = lessons.filter((l) => l.status === 'proposed').length;
   const [pending, setPending] = useState<FilmBrief | null>(null);
-  const send = (next: FilmBrief, applyStyle: boolean): void => {
+  const nodeRef = useRef<HTMLDivElement>(null);
+  // The Edit brief dialog that opened the confirm is already gone, so focus goes back to the node's Edit brief button (G1).
+  const closePending = (): void => {
     setPending(null);
+    requestAnimationFrame(() => {
+      const open = Array.from(nodeRef.current?.querySelectorAll('button') ?? []).find((b) => b.textContent === 'Edit brief');
+      open?.focus();
+    });
+  };
+  const send = (next: FilmBrief, applyStyle: boolean): void => {
+    closePending();
     void getKine().command('film.updateBrief', { brief: next, applyStyle });
   };
   const save = (next: FilmBrief): void => {
@@ -204,7 +213,7 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
     else send(next, false);
   };
   return (
-    <div data-testid="film-node" data-node-id={data.id}>
+    <div ref={nodeRef} data-testid="film-node" data-node-id={data.id}>
       <FilmNodeView {...view} onExportClips={() => setExportMode('clips')} onExportTimeline={() => setExportMode('timeline')} selected={selected === true} lod={lod} onEditBrief={() => setEditing(true)} onPreferences={() => setPrefsOpen(true)} style={{ label: styleLabel(lock), onOpen: () => setStyleOpen(true) }} onCredits={() => setCreditsOpen(true)} onDirectorReview={() => setDirectorOpen(true)} guide={{ label: guideLabel, writing, onOpen: () => setGuideOpen(true), onOpenContext: () => setContextOpen(true) }} lessons={{ proposed: proposedCount, onOpen: () => setLessonsOpen(true) }} />
       {lessonsOpen ? <LessonsPanel lessons={lessons} stream={`project:${projectId ?? ''}`} onChanged={refetchLessons} onClose={() => setLessonsOpen(false)} /> : null}
       {guideOpen ? <GuideDialog markdown={guide?.markdown ?? ''} writing={writing} onSave={saveGuide} onClose={() => setGuideOpen(false)} /> : null}
@@ -216,7 +225,7 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
       {editing ? <NewFilmDialog videoModels={[]} edit={{ brief }} onSave={save} onClose={() => setEditing(false)} /> : null}
       {exportMode !== null && projectId !== null ? <ExportDialog mode={exportMode} projectId={projectId} scenes={exportScenes} selectedCardId={selectedCardId} destination={lastExportDir} onClose={() => setExportMode(null)} /> : null}
       {pending !== null ? (
-        <Modal isOpen isDismissable onOpenChange={(open) => { if (!open) setPending(null); }}>
+        <Modal isOpen isDismissable onOpenChange={(open) => { if (!open) closePending(); }}>
           <Dialog role="alertdialog">
             <Heading slot="title">Apply the new style to the film's look?</Heading>
             <DialogBody>

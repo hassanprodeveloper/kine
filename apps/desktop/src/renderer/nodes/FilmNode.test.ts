@@ -24,6 +24,7 @@ vi.mock('react', async (orig) => {
     },
     useEffect: (fn: () => void) => { if (!h.on) real.useEffect(fn); },
     useMemo: (fn: () => unknown, deps: unknown[]) => (h.on ? fn() : real.useMemo(fn, deps)),
+    useRef: (init: unknown) => (h.on ? { current: init } : real.useRef(init as never)),
   };
 });
 vi.mock('../store', async (orig) => {
