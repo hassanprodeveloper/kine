@@ -5,9 +5,9 @@ test('DL87 Tidy up tooltip opens above the toolbar and misses the status bar', a
   await page.goto('/?fixture=canvas-app-view&source=live');
   const toolbar = page.getByRole('toolbar', { name: 'Canvas tools' });
   await expect(toolbar).toBeVisible({ timeout: 15_000 });
-  await toolbar.getByRole('button', { name: 'Tidy up' }).focus();
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Tab');
+  // Keyboard focus by arrow from the neighbouring tool (as C2 does); a programmatic focus plus Tab round trip is flaky under load.
+  await toolbar.getByRole('button', { name: 'Fit to screen' }).focus();
+  await page.keyboard.press('ArrowRight');
   const tip = page.getByRole('tooltip', { name: /Tidy up/ });
   await expect(tip).toBeVisible();
   const t = (await tip.boundingBox())!;
