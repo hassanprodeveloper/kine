@@ -1,6 +1,7 @@
 // Home variant A content (home-a-history.html, home-a-empty.html): hero, composer, then History or How it works.
 // Presentational and prop-driven (MIGRATION.md D2): the caller owns composer, history and filter state.
 import type { ReactNode } from 'react';
+import styles from './HomeA.module.css';
 import { Composer, type ComposerProps } from './Composer';
 import { HistoryGrid } from './HistoryGrid';
 import { HistoryHeader } from './HistoryHeader';
@@ -30,15 +31,15 @@ export interface HomeAProps {
 export function HomeA({ composer, history, filter, onFilter, countOf, onToggleFavorite, onRetry, busyIds, historyError, onReloadHistory, onReport, reportPanel, onNewProject }: HomeAProps) {
   const filtered = history.filter((g) => matchesFilter(g, filter));
   return (
-    <div style={{ maxWidth: 920, margin: '0 auto', padding: '48px 0 40px' }}>
-      <div style={{ textAlign: 'center', marginBottom: 24 }}>
+    <div className={styles['page']}>
+      <div className={styles['hero']}>
         <div className="display">What do you want to generate?</div>
-        <div className="body-lg" style={{ color: 'var(--text-muted)', marginTop: 6 }}>
+        <div className={`body-lg ${styles['sub']}`}>
           One image or video, no film needed. Use a film when you want a whole story.
         </div>
       </div>
       <Composer {...composer} />
-      <div style={{ height: 36 }} />
+      <div className={styles['gap']} />
       {history.length === 0 && historyError !== true && filter.type === 'all' && !filter.favorites ? (
         <HowItWorks onNewProject={onNewProject} />
       ) : (

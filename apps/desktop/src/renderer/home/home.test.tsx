@@ -18,6 +18,8 @@ vi.mock('react', async (orig) => {
     },
     useEffect: (fn: () => void) => { if (!h.on) real.useEffect(fn); },
     useCallback: (fn: unknown, deps: unknown[]) => (h.on ? fn : real.useCallback(fn as never, deps)),
+    useRef: (init: unknown) => (h.on ? { current: init } : real.useRef(init as never)),
+    useLayoutEffect: (fn: () => void) => { if (!h.on) real.useLayoutEffect(fn); },
   };
 });
 vi.mock('../kine', async (orig) => {

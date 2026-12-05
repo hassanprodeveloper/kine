@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ProjectRegistryEntry } from '@kine/schema';
 import { getKine } from '../kine';
 import { openDestination, openProject } from '../store';
@@ -6,7 +6,9 @@ import { AppShell } from '../shell/AppShell';
 import { useAppBanners, useStatusBar } from '../shell/live-status';
 import { projectMeta, Sidebar } from '../shell/Sidebar';
 import { usableModels } from '../settings/SettingsScreen';
-import { Button, Panel } from '../ui';
+import { Panel } from '../ui';
+import { Button } from '../ui/kit';
+import { homeScroll, saveHomeScroll } from './scroll-memory';
 import styles from './HomeScreen.module.css';
 import { isTakeOverQuestion, messageOf } from './ProjectList';
 import { NewFilmDialog, type DialogProfile, type NewFilmValues } from './NewFilmDialog';
@@ -14,6 +16,7 @@ import ReportIssue from '../overlay/ReportIssue';
 import { HomeA } from './studio/HomeA';
 import { useStudioComposer, useStudioHistory } from './studio/useStudio';
 
+const INPUTS = ['wheel', 'keydown', 'pointerdown', 'touchstart'] as const;
 const HOME_TABS = [{ id: 'home', label: 'Home', kind: 'home' }] as const;
 
 /** The `project.create` payload: the video type and touched preferences go only once the profiles loaded (custom rows are sent later). */
@@ -157,6 +160,48 @@ export default function HomeScreen() {
 
   const list = projects ?? [];
 
+  // F6: Home unmounts when a film opens; keep the AppShell `main` scroll for the session and jump back once the history first renders.
+  const pageRef = useRef<HTMLDivElement>(null);
+  const restored = useRef(false);
+  const restoring = useRef(false);
+  // AppShell is inside this screen, so `main` is already detached at unmount: track the offset as it scrolls.
+  useEffect(() => {
+    const main = pageRef.current?.closest('main') ?? null;
+    if (main === null) return;
+    const onScroll = () => {
+      if (!restoring.current) saveHomeScroll(main.scrollTop);
+    };
+    main.addEventListener('scroll', onScroll, { passive: true });
+    return () => main.removeEventListener('scroll', onScroll);
+  }, []);
+  // The grid grows as its cards lay out, so the jump retries for a few frames until the offset is reachable; a user input stops it.
+  useLayoutEffect(() => {
+    if (restored.current || history.items.length === 0) return;
+    restored.current = true;
+    const main = pageRef.current?.closest('main');
+    const top = homeScroll();
+    if (!main || top <= 0 || main.scrollTop !== 0) return;
+    restoring.current = true;
+    let frames = 0;
+    let raf = 0;
+    const stop = () => {
+      restoring.current = false;
+      cancelAnimationFrame(raf);
+      for (const t of INPUTS) main.removeEventListener(t, stop);
+    };
+    for (const t of INPUTS) main.addEventListener(t, stop, { once: true, passive: true });
+    const step = () => {
+      main.scrollTo({ top, behavior: 'instant' });
+      if (Math.abs(main.scrollTop - top) <= 1 || ++frames >= 60) {
+        saveHomeScroll(main.scrollTop);
+        stop();
+        return;
+      }
+      raf = requestAnimationFrame(step);
+    };
+    step();
+  }, [history.items.length]);
+
   return (
     <AppShell
       banners={banners}
@@ -178,12 +223,12 @@ export default function HomeScreen() {
       }
       status={status}
     >
-      <div className={styles['page']} data-screen="home">
+      <div ref={pageRef} className={styles['page']} data-screen="home">
         {creating ? <NewFilmDialog videoModels={videoModels} profiles={profiles} onCreate={(v) => void create(v)} onClose={() => setCreating(false)} /> : null}
         {error !== null ? (
           <Panel role="alert" className={styles['error']}>
             <span>{error}</span>
-            <Button variant="ghost" onClick={() => setError(null)}>
+            <Button variant="quiet" onPress={() => setError(null)}>
               Dismiss
             </Button>
           </Panel>
@@ -191,7 +236,7 @@ export default function HomeScreen() {
         {takeOver !== null ? (
           <Panel role="alert" className={styles['error']}>
             <span>{takeOver.question}</span>
-            <Button variant="primary" onClick={() => void open(takeOver.id, true)}>
+            <Button variant="primary" onPress={() => void open(takeOver.id, true)}>
               Open anyway
             </Button>
           </Panel>
