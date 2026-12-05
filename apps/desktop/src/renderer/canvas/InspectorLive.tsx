@@ -19,7 +19,7 @@ import { ShotIssuesLive } from './ShotIssuesLive';
 import { Inspector, InspectorProp, InspectorPrompt, InspectorSection, InspectorTakes, type TakeThumb } from './design/Inspector';
 
 /** Icon buttons wrap their label in a span: the kit Button treats a lone svg child as icon-only (K/Button.css `:has(> svg:only-child)`), fixing its width.
- * Button labels stay on one line, as the handoff `.k-btn` (bundle.css:9). */
+ * Button labels stay on one line, as the handoff button (bundle.css:9). */
 const NOWRAP = { whiteSpace: 'nowrap' } as const;
 
 type Entity = Record<string, unknown>;
