@@ -7,7 +7,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | Phase | Status | Output |
 |---|---|---|
 | P0 Spike | done, owner go 2026-12-05 | owner go/no-go in `DECISIONS.md` |
-| U0 | rows (cut after P0 go) | owner-approved shots |
+| U0 | cut: 7 cards; order T01 → T02 → T03 → {T04 ∥ T05 ∥ T06} → T07 (after T04) | verifier PASS (DL-125) |
 | U1 | rows (cut after P0 go) | owner-approved shots |
 | U2 | rows (cut after P0 go) | owner-approved shots |
 | U3 | rows (cut after P0 go) | owner-approved shots |
@@ -24,6 +24,13 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | ID | Status | Builder | Verifier | Commit | Attempts |
 |---|---|---|---|---|---|
 | P0-T01 | done | kine-builder | kine-reviewer | 53d51cab | 3 |
+| U0-T01 | todo | kine-builder | kine-reviewer | — | 0 |
+| U0-T02 | todo | kine-builder | kine-reviewer | — | 0 |
+| U0-T03 | todo | kine-builder | kine-reviewer | — | 0 |
+| U0-T04 | todo | kine-builder | kine-reviewer | — | 0 |
+| U0-T05 | todo | kine-builder | kine-reviewer | — | 0 |
+| U0-T06 | todo | kine-builder | kine-reviewer | — | 0 |
+| U0-T07 | todo | kine-builder | kine-reviewer | — | 0 |
 
 ## Token use per slice (owner fills from `out/run/usage.tsv` at slice close)
 
