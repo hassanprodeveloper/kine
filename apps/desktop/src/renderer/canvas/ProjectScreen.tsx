@@ -92,7 +92,6 @@ export function ViewSwitch({ view, onChange }: { view: 'canvas' | 'list'; onChan
         const k = [...keys][0];
         if ((k === 'canvas' || k === 'list') && k !== view) onChange(k);
       }}
-      style={{ position: 'absolute', top: 'var(--space-3)', left: 'var(--space-3)', zIndex: 1 }}
     >
       <ToggleButton id="canvas" variant="secondary">Canvas</ToggleButton>
       <ToggleButton id="list" variant="secondary">List</ToggleButton>
@@ -183,10 +182,13 @@ export default function ProjectScreen() {
     );
   } else {
     body = (
-      <>
-        {view === 'list' ? <ProjectList /> : <RootCanvas projectId={projectId} />}
-        <ViewSwitch view={view} onChange={setView} />
-      </>
+      <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+        {/* A-U5-T06-3: the switch has its own header strip above the canvas, so it overlaps no node. */}
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', padding: 'var(--space-2) var(--space-3)', borderBottom: '1px solid var(--border)' }}>
+          <ViewSwitch view={view} onChange={setView} />
+        </div>
+        <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>{view === 'list' ? <ProjectList /> : <RootCanvas projectId={projectId} />}</div>
+      </div>
     );
   }
 
