@@ -12,7 +12,7 @@ test('O2 signed out: Continue is disabled beside "Sign in to continue"', async (
 
 test('O2 installed and signed in: Continue is enabled and moves to Providers only when pressed', async ({ page }) => {
   await page.goto('/?fixture=setup-a3-providers&source=live');
-  await page.getByRole('list', { name: 'Setup steps' }).getByRole('listitem').filter({ hasText: 'Claude Code' }).click();
+  await page.getByRole('list', { name: 'Setup steps' }).getByRole('button', { name: 'Claude Code' }).click();
   await expect(page.locator('[data-step="cli"]')).toBeVisible();
   const cont = page.getByRole('button', { name: 'Continue' });
   await expect(cont).toBeEnabled();

@@ -8,7 +8,7 @@ test('O1 Welcome fills the window under a title bar with no tabs and no left pan
   await expect(page.getByRole('tab')).toHaveCount(0);
   await expect(page.getByRole('tablist')).toHaveCount(0);
   await expect(page.getByText('Make a film from a script')).toBeVisible();
-  await expect(page.locator('.k-steps')).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Setup steps' })).toHaveCount(0);
   const box = await page.locator('[data-screen="onboarding"]').boundingBox();
   expect(box?.width).toBe(1440);
   expect(box?.height).toBe(900);

@@ -1,6 +1,7 @@
 // Setup welcome (setup-a1-welcome.html): what stays here, what goes to providers, what goes to Anthropic (O8). Copy exactly as drawn (Q30).
 import mark from '../assets/brand/kine-icon.svg';
 import { Icon, type IconKey } from '../shell/icons';
+import { Button } from '../ui/kit';
 
 export const WELCOME_FACTS: ReadonlyArray<{ icon: IconKey; title: string; text: string }> = [
   { icon: 'folder', title: 'Stays on this computer', text: 'Films, generated media and your keys are saved here.' },
@@ -24,9 +25,9 @@ export function WelcomeStep({ onContinue, onSkip }: WelcomeStepProps) {
       <div className="body-lg" style={{ color: 'var(--text-muted)', marginTop: 8, maxWidth: 560 }}>
         Claude drafts, you approve. Kine runs on this computer and uses the provider keys you bring.
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginTop: 32 }} data-testid="welcome-facts">
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginTop: 32 }} data-testid="welcome-facts" role="list" aria-label="Where your data goes">
         {WELCOME_FACTS.map((f) => (
-          <div key={f.title} className="k-fact">
+          <div key={f.title} className="k-fact" role="listitem">
             <div style={{ color: 'var(--text-secondary)' }}>
               <Icon name={f.icon} size={20} />
             </div>
@@ -38,13 +39,13 @@ export function WelcomeStep({ onContinue, onSkip }: WelcomeStepProps) {
         ))}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 32 }}>
-        <button type="button" className="k-btn k-btn--primary k-btn--lg" data-action="get-started" onClick={onContinue}>
+        <Button variant="primary" data-action="get-started" onPress={onContinue}>
           <Icon name="chevr" size={16} />
-          Get started
-        </button>
-        <button type="button" className="k-btn k-btn--ghost k-btn--lg" data-action="skip-setup" onClick={onSkip}>
+          <span>Get started</span>
+        </Button>
+        <Button variant="quiet" data-action="skip-setup" onPress={onSkip}>
           Skip for now
-        </button>
+        </Button>
         <span style={{ flex: 1 }} />
         <span className="k-node__sub" style={{ font: '400 13px/16px var(--font-sans)' }}>
           Setup takes about two minutes.

@@ -2,6 +2,7 @@
 // Every state is a word plus an icon, never color alone.
 import type { ReactNode } from 'react';
 import { Icon, type IconKey } from '../shell/icons';
+import { Button } from '../ui/kit';
 
 export type SetupRowState = 'checking' | 'pass' | 'fail' | 'needed' | 'paused' | 'idle';
 
@@ -64,10 +65,10 @@ export function SetupRow({ state, title, sub, passWord = 'Pass', action, more, i
           <div className="k-setup__sub">{sub}</div>
         </div>
         {state === 'fail' && action ? (
-          <button type="button" className="k-btn k-btn--outline k-btn--sm" data-action="check-again" onClick={action.onClick} disabled={action.disabled}>
+          <Button variant="secondary" size="sm" data-action="check-again" onPress={action.onClick} isDisabled={action.disabled}>
             <Icon name="refresh" size={16} />
-            {action.label}
-          </button>
+            <span>{action.label}</span>
+          </Button>
         ) : (
           <span className={badge.tone === '' ? 'k-badge' : `k-badge k-badge--${badge.tone}`}>
             {badge.icon === null ? null : <Icon name={badge.icon} size={12} strokeWidth={2} />}

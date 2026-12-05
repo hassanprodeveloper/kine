@@ -1,9 +1,10 @@
 // The setup's full window (setup-a1-welcome.html, setup-a2-claude-code.html): title bar without tabs, then Welcome centered or the left panel
 // with the stepper beside the step. A view: everything arrives as props (S6 rule 5).
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import mark from '../assets/brand/kine-icon.svg';
 import { PlainTitleBar } from '../shell/TitleBar';
 import { Icon } from '../shell/icons';
+import { Button } from '../ui/kit';
 
 export type SetupStepId = 'welcome' | 'cli' | 'providers' | 'done';
 export type StepperStepId = Exclude<SetupStepId, 'welcome'>;
@@ -21,13 +22,6 @@ export interface SetupStepsProps {
   onOpen?(id: StepperStepId): void;
 }
 
-const activate = (e: KeyboardEvent, fn: () => void): void => {
-  if (e.key === 'Enter' || e.key === ' ') {
-    e.preventDefault();
-    fn();
-  }
-};
-
 /** `k-steps`: done (check on a success disc), current (filled), upcoming (outline). */
 export function SetupSteps({ current, onOpen }: SetupStepsProps) {
   const at = STEPPER_STEPS.findIndex((s) => s.id === current);
@@ -36,7 +30,6 @@ export function SetupSteps({ current, onOpen }: SetupStepsProps) {
       {STEPPER_STEPS.map((s, i) => {
         const state = i < at ? 'done' : i === at ? 'current' : 'upcoming';
         const cls = state === 'done' ? 'k-step k-step--done' : state === 'current' ? 'k-step k-step--current' : 'k-step';
-        const open = state === 'done' && onOpen !== undefined ? () => onOpen(s.id) : undefined;
         return (
           <div
             key={s.id}
@@ -46,12 +39,15 @@ export function SetupSteps({ current, onOpen }: SetupStepsProps) {
             data-step-state={state}
             aria-current={state === 'current' ? 'step' : undefined}
             aria-disabled={state === 'upcoming' ? true : undefined}
-            {...(open !== undefined
-              ? { tabIndex: 0, onClick: open, onKeyDown: (e: KeyboardEvent) => activate(e, open) }
-              : {})}
           >
             <span className="k-step__n">{state === 'done' ? <Icon name="check" size={13} strokeWidth={2.25} /> : i + 1}</span>
-            {s.label}
+            {state === 'done' && onOpen !== undefined ? (
+              <Button variant="quiet" size="sm" onPress={() => onOpen(s.id)}>
+                {s.label}
+              </Button>
+            ) : (
+              s.label
+            )}
           </div>
         );
       })}

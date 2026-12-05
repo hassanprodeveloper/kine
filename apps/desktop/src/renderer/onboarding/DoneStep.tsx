@@ -3,6 +3,7 @@ import type { KineClient } from '@kine/schema/client';
 import { useEffect, useRef, useState } from 'react';
 import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
+import { Button } from '../ui/kit';
 import { useKine } from '../store';
 import { NOT_INSTALLED_TITLE, UNSUPPORTED_TITLE } from './CliStep';
 import { connectedCount, NO_PROVIDER_REASON, type SetupProvider } from './ProvidersStep';
@@ -94,9 +95,9 @@ export function DoneStepView(p: DoneStepViewProps) {
           statusIcon={unwritable ? 'alert' : 'folder'}
           title="Storage"
           more={
-            <button type="button" className="k-btn k-btn--secondary k-btn--sm" data-action="reveal-data-folder" onClick={p.onRevealDataFolder}>
+            <Button variant="secondary" size="sm" data-action="reveal-data-folder" onPress={p.onRevealDataFolder} style={{ alignSelf: 'flex-start' }}>
               Reveal data folder
-            </button>
+            </Button>
           }
           sub={
             <>
@@ -117,22 +118,22 @@ export function DoneStepView(p: DoneStepViewProps) {
         </div>
       ) : null}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 32 }}>
-        <button type="button" className="k-btn k-btn--ghost k-btn--lg" data-action="back" onClick={p.onBack}>
+        <Button variant="quiet" data-action="back" onPress={p.onBack}>
           Back
-        </button>
+        </Button>
         <span style={{ flex: 1 }} />
         {blocker ? (
           <span className="k-node__sub" style={{ font: '400 13px/16px var(--font-sans)' }} data-testid="open-reason">
             {blocker}
           </span>
         ) : null}
-        <button type="button" className="k-btn k-btn--outline k-btn--lg" data-action="add-provider" onClick={p.onAddProvider}>
+        <Button variant="secondary" data-action="add-provider" onPress={p.onAddProvider}>
           Add a provider
-        </button>
-        <button type="button" className="k-btn k-btn--primary k-btn--lg" data-action="open-kine" disabled={blocker !== null || p.busy} onClick={p.onOpen}>
+        </Button>
+        <Button variant="primary" data-action="open-kine" isDisabled={blocker !== null || p.busy} onPress={p.onOpen}>
           <Icon name="chevr" size={16} />
-          Open Kine
-        </button>
+          <span>Open Kine</span>
+        </Button>
       </div>
     </div>
   );

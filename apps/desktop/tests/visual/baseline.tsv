@@ -167,9 +167,9 @@ scene-review	scenes-row.4	82.91
 scene-review	scenes-row.5	3.74
 scene-review	scenes-row.6	1.26
 setup-a1-welcome	full	0.16
-setup-a1-welcome	k-fact.0	4.7
-setup-a1-welcome	k-fact.1	4.5
-setup-a1-welcome	k-fact.2	4.6
+setup-a1-welcome	k-fact.0	5.83
+setup-a1-welcome	k-fact.1	6.35
+setup-a1-welcome	k-fact.2	6.34
 setup-a2-claude-code	full	2.67
 setup-a2-claude-code	k-banner.0	1.84
 setup-a2-claude-code	k-steps.0	2.35
@@ -201,7 +201,7 @@ setup-spec	full	3.71
 setup-spec	k-steps.0	4.12
 setup-spec	setup-row.0	10.36
 setup-spec	setup-row.1	10.73
-setup-spec	setup-row.2	10.26
+setup-spec	setup-row.2	10.46
 setup-spec	setup-row.3	10.16
 setup-spec	setup-row.4	12.31
 setup-spec	step.0	6.30
