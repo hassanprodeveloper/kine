@@ -10,7 +10,8 @@ for (const screen of SCREENS) {
     await page.goto(`/?fixture=${screen}&source=live`);
     await page.waitForLoadState('networkidle');
     const res = await page.evaluate(() => {
-      const titles = [...document.querySelectorAll('[title]')].map((e) => `${e.tagName}:${e.getAttribute('title')}`);
+      // Ruling (d), DECISIONS.md U5-T02: the kit's fields add an empty `title=""` at runtime; only a non-empty title is a tooltip.
+      const titles = [...document.querySelectorAll('[title]:not([title=""])')].map((e) => `${e.tagName}:${e.getAttribute('title')}`);
       const orphans: string[] = [];
       for (const tip of document.querySelectorAll('[role="tooltip"]')) {
         const text = [...tip.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent ?? '').join('').trim().toLowerCase();
