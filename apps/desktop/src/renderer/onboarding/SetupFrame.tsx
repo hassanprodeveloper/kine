@@ -5,6 +5,7 @@ import mark from '../assets/brand/kine-icon.svg';
 import { PlainTitleBar } from '../shell/TitleBar';
 import { Icon } from '../shell/icons';
 import { Button } from '../ui/kit';
+import styles from './SetupFrame.module.css';
 
 export type SetupStepId = 'welcome' | 'cli' | 'providers' | 'done';
 export type StepperStepId = Exclude<SetupStepId, 'welcome'>;
@@ -42,7 +43,7 @@ export function SetupSteps({ current, onOpen }: SetupStepsProps) {
           >
             <span className="k-step__n">{state === 'done' ? <Icon name="check" size={13} strokeWidth={2.25} /> : i + 1}</span>
             {state === 'done' && onOpen !== undefined ? (
-              <Button variant="quiet" size="sm" onPress={() => onOpen(s.id)}>
+              <Button variant="quiet" size="sm" className={styles.stepButton} onPress={() => onOpen(s.id)}>
                 {s.label}
               </Button>
             ) : (

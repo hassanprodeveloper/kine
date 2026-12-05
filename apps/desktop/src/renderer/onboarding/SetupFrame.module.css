@@ -1,0 +1,5 @@
+/* The done step's quiet Button keeps its kit padding (hover and focus ring stay roomy); a negative inline margin of
+   the same size puts its label at the same x as the current and upcoming labels (U2-T07). */
+.stepButton.stepButton[data-size] {
+  margin-inline: calc(var(--spacing-2) * -1);
+}
