@@ -28,7 +28,7 @@ export { Switch, type SwitchProps } from './Switch';
 export { Table, Column, TableHeader, Row, TableBody, TableFooter, Cell, TableLoadMoreItem } from './Table';
 export { Tabs, TabList, Tab, TabPanels, TabPanel } from './Tabs';
 export { TagGroup, Tag, type TagGroupProps } from './TagGroup';
-export { TextField, TextArea, type TextFieldProps } from './TextField';
+export { TextField, TextArea, FieldInput, FieldTextArea, type TextFieldProps } from './TextField';
 export { ToggleButton } from './ToggleButton';
 export { ToggleButtonGroup } from './ToggleButtonGroup';
 export { Toolbar } from './Toolbar';

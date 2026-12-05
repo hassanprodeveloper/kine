@@ -57,3 +57,12 @@ export function TextArea({
     </AriaTextField>
   );
 }
+
+/** Bare fields (A-U1-T07-1): the primitives with the kit classes, forwarding native props and events (`onChange(e)`, `id`, `data-*`). */
+export function FieldInput({className, ...props}: React.ComponentProps<typeof Input>) {
+  return <Input {...props} className={['react-aria-Input inset', className].filter(Boolean).join(' ')} />;
+}
+
+export function FieldTextArea({className, ...props}: React.ComponentProps<typeof AriaTextArea>) {
+  return <AriaTextArea {...props} className={['react-aria-TextArea inset', className].filter(Boolean).join(' ')} />;
+}

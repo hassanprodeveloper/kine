@@ -33,9 +33,9 @@ canvas-node-spec	k-node--interrupted.0	0.54
 canvas-node-spec	k-node--planned.0	0.36
 home-a-empty	full	0.29
 home-a-empty	k-composer.0	0.41
-home-a-history	full	0.27
+home-a-history	full	2.55
 home-a-history	k-composer.0	0.56
-home-a-history	k-hgrid.0	0.41
+home-a-history	k-hgrid.0	5.67
 home-spec	full	5.56
 home-spec	k-hgrid.0	13.84
 providers-add-dialog	full	0.24

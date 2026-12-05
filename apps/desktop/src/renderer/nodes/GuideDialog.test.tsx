@@ -18,7 +18,7 @@ describe('GuideDialogBody', () => {
   });
   it('edits in a textarea and shows a refusal under the field', () => {
     const h = renderToStaticMarkup(<GuideDialogBody {...props} editing draft="x" error="The guide cannot be saved: empty" />);
-    expect(h).toContain('k-input--area');
+    expect(h).toContain('<textarea');
     expect(h).toContain('k-field--error');
     expect(h).toContain('The guide cannot be saved: empty');
     expect(h).toMatch(/>Save<\/button>/);

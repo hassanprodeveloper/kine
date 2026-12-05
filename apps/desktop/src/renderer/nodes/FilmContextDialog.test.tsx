@@ -37,7 +37,7 @@ describe('film context dialog', () => {
   });
   it('edit mode shows Save and Cancel', () => {
     const h = renderToStaticMarkup(<FilmContextBody {...props} editing draft="x" />);
-    expect(h).toContain('k-input--area');
+    expect(h).toContain('<textarea');
     expect(h).toMatch(/>Save<\/button>/);
     expect(h).toMatch(/>Cancel<\/button>/);
   });

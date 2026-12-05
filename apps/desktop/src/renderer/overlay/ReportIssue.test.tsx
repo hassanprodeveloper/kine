@@ -38,7 +38,7 @@ describe('report issue helpers', () => {
 
 describe('ReportIssueView', () => {
   it('writes a note in the area field; Analyse waits for a note', () => {
-    expect(html({})).toContain('k-input--area');
+    expect(html({})).toContain('<textarea');
     expect(html({})).toMatch(/<button[^>]*disabled[^>]*>Analyse/);
     expect(html({ note: 'Ali is wrong' })).not.toMatch(/<button[^>]*disabled[^>]*>Analyse/);
   });

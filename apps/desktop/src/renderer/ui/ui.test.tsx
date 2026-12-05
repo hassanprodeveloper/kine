@@ -62,10 +62,25 @@ describe('ui primitives render the design system classes', () => {
     expect(fn).toHaveBeenCalledTimes(1);
   });
 
-  it('Input and TextArea wrap the control in k-input; disabled adds k-input--disabled', () => {
-    expect(html(<Input aria-label="Name" />)).toBe('<div class="k-input"><input aria-label="Name"/></div>');
-    expect(html(<Input disabled />)).toBe('<div class="k-input k-input--disabled"><input disabled=""/></div>');
-    expect(html(<TextArea size="lg" aria-label="Script" />)).toBe('<div class="k-input k-input--area"><textarea aria-label="Script"></textarea></div>');
+  it('Input and TextArea render kit fields that forward props and call onChange with an event', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<Input aria-label="Name" id="n" data-x="1" maxLength={9} onChange={(e) => onChange(e.target.value)} />);
+    const box = screen.getByRole('textbox', { name: 'Name' });
+    expect(box.id).toBe('n');
+    expect(box.getAttribute('data-x')).toBe('1');
+    expect(box.getAttribute('maxlength')).toBe('9');
+    expect(box.className).toContain('react-aria-Input');
+    fireEvent.change(box, { target: { value: 'abc' } });
+    expect(onChange).toHaveBeenCalledWith('abc');
+    rerender(<Input aria-label="Name" disabled />);
+    expect((screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).disabled).toBe(true);
+    rerender(<TextArea size="lg" rows={3} aria-label="Script" onChange={(e) => onChange(e.target.value)} />);
+    const area = screen.getByRole('textbox', { name: 'Script' });
+    expect(area.tagName).toBe('TEXTAREA');
+    expect(area.getAttribute('rows')).toBe('3');
+    expect(area.className).toContain('react-aria-TextArea');
+    fireEvent.change(area, { target: { value: 'int. day' } });
+    expect(onChange).toHaveBeenCalledWith('int. day');
   });
 
   it('EmptyState, NavRow and SectionHeader use k-empty, k-nav and k-overline', () => {

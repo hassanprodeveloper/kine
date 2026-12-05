@@ -1,16 +1,18 @@
 import type { InputHTMLAttributes, ReactNode } from 'react';
-import { cx } from './cx';
+import { FieldInput } from './kit';
 
 export type InputProps = InputHTMLAttributes<HTMLInputElement> & {
   /** Content inside the same box, after the input (a unit dropdown). */
   after?: ReactNode;
 };
 
-/** TextField.md: the `k-input` wrapper draws the field and its focus ring; every other prop goes to the `<input>`. */
-export function Input({ className, after, ...rest }: InputProps) {
+/** Shim over the kit bare field (A-U1-T07-1); every prop goes to the input. */
+export function Input({ after, ...rest }: InputProps) {
+  const field = <FieldInput {...rest} />;
+  if (after === undefined || after === null) return field;
   return (
-    <div className={cx('k-input', rest.disabled === true && 'k-input--disabled', className)}>
-      <input {...rest} />
+    <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+      {field}
       {after}
     </div>
   );
