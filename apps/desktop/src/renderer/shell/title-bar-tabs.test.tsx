@@ -16,7 +16,7 @@ describe('title bar film tabs (V14-T14)', () => {
     openProject('a');
     openProject('b');
     const h = renderToStaticMarkup(<TitleBar cellWidth={240} tabs={[{ id: 'home', label: 'Home', kind: 'home' }]} activeId="b" onSelect={noop} onClose={noop} />);
-    expect(h.indexOf('k-tab__label">Home<')).toBeLessThan(h.indexOf('k-tab__label">Film<'));
+    expect(h.indexOf('<span>Home</span>')).toBeLessThan(h.indexOf('<span>Film</span>'));
     expect(h.match(/aria-label="Close /g)).toHaveLength(2);
     expect(h.match(/aria-selected="true"/g)).toHaveLength(1);
     kineStore.setState((s) => ({ ui: { ...s.ui, openTabs: [] } }));

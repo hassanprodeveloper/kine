@@ -1,10 +1,11 @@
 // Title bar (app-shell.md, TitleTab.md; markup from reference/home-a-history.html and canvas-app-view.html).
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { getKine } from '../kine';
 import { useKine } from '../store';
 import { closeTab, switchTab } from '../store/tabs';
 import mark from '../assets/brand/kine-icon.svg';
-import { Icon, type IconKey } from './icons';
+import { IconButton, Tab, TabList, Tabs, ToggleButton } from '../ui/kit';
+import { Icon, ICONS, type IconKey } from './icons';
 
 export interface TabSpec {
   id: string;
@@ -32,14 +33,6 @@ export interface TitleBarProps {
 }
 
 const TAB_ICON: Record<TabSpec['kind'], IconKey> = { home: 'home', project: 'film', providers: 'key', skills: 'skills', settings: 'settings' };
-
-const activate = (e: KeyboardEvent, fn: () => void): void => {
-  if (e.key === 'Enter' || e.key === ' ') {
-    e.preventDefault();
-    e.stopPropagation();
-    fn();
-  }
-};
 
 /** The no-tabs bar of the setup (setup-a1-welcome.html): window controls and the Kine mark, one cell, no sidebar divider. */
 export function PlainTitleBar() {
@@ -82,7 +75,9 @@ export function TitleBar({ cellWidth, tabs: destTabs, activeId: destActiveId, on
   const { openTabs, names } = useFilmTabs();
   const tabs: TabSpec[] = [
     ...destTabs.filter((t) => t.kind !== 'project'),
-    ...openTabs.map((id) => ({ id, label: names[id] ?? 'Film', kind: 'project' as const })),
+    ...openTabs.map((id) => ({ id, label: names[id] ?? destTabs.find((t) => t.id === id)?.label ?? 'Film', kind: 'project' as const })),
+    // A-U1-T01-2: a project tab the screen passes that the store has not opened (fixtures) still shows.
+    ...destTabs.filter((t) => t.kind === 'project' && !openTabs.includes(t.id)),
   ];
   const activeId = destActiveId;
   const film = (id: string): boolean => openTabs.includes(id);
@@ -111,61 +106,37 @@ export function TitleBar({ cellWidth, tabs: destTabs, activeId: destActiveId, on
         </span>
       </div>
       {panels ? (
-        <button
-          type="button"
-          className={panels.outlineShown ? 'k-iconbtn k-iconbtn--active' : 'k-iconbtn'}
+        <ToggleButton
+          variant="quiet"
           style={{ alignSelf: 'center', margin: '0 var(--space-1)' }}
           aria-label={panels.outlineShown ? 'Hide outline' : 'Show outline'}
-          aria-pressed={panels.outlineShown}
-          onClick={panels.onToggleOutline}
+          isSelected={panels.outlineShown}
+          onChange={panels.onToggleOutline}
         >
           <Icon name="panelleft" size={16} />
-        </button>
+        </ToggleButton>
       ) : null}
-      <div style={{ display: 'flex', flex: 1, minWidth: 0 }} role="tablist">
-        {tabs.map((t) => {
-          const active = t.id === activeId;
-          return (
-            <div
-              key={t.id}
-              className={active ? 'k-tab k-tab--active' : 'k-tab'}
-              role="tab"
-              aria-selected={active}
-              tabIndex={0}
-              onClick={() => onSelect(t.id)}
-              onKeyDown={(e) => activate(e, () => onSelect(t.id))}
-            >
+      <Tabs selectedKey={activeId} onSelectionChange={(k) => onSelect(String(k))} style={{ flex: 1, minWidth: 0 }}>
+        <TabList aria-label="Open tabs" items={tabs} style={{ border: 0 }}>
+          {(t) => (
+            <Tab key={t.id} id={t.id} style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
               <Icon name={TAB_ICON[t.kind]} size={14} />
-              <span className="k-tab__label">{t.label}</span>
-              {t.kind === 'project' ? (
-                <Icon
-                  name="x"
-                  size={13}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Close ${t.label}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onClose(t.id);
-                  }}
-                  onKeyDown={(e) => activate(e, () => onClose(t.id))}
-                />
-              ) : null}
-            </div>
-          );
-        })}
-      </div>
+              <span>{t.label}</span>
+              {t.kind === 'project' ? <IconButton size="sm" icon={ICONS.x} aria-label={`Close ${t.label}`} onPress={() => onClose(t.id)} /> : null}
+            </Tab>
+          )}
+        </TabList>
+      </Tabs>
       {panels?.rightVisible ? (
-        <button
-          type="button"
-          className={panels.rightShown ? 'k-iconbtn k-iconbtn--active' : 'k-iconbtn'}
+        <ToggleButton
+          variant="quiet"
           style={{ alignSelf: 'center', margin: '0 var(--space-1)' }}
           aria-label={panels.rightShown ? 'Hide panel' : 'Show panel'}
-          aria-pressed={panels.rightShown}
-          onClick={panels.onToggleRight}
+          isSelected={panels.rightShown}
+          onChange={panels.onToggleRight}
         >
           <Icon name="panelright" size={16} />
-        </button>
+        </ToggleButton>
       ) : null}
     </div>
   );

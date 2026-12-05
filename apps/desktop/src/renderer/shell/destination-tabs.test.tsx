@@ -10,12 +10,12 @@ const bar = (kind: 'home' | 'providers', label: string): string =>
 describe('first tab labels the destination (G6, rule 7)', () => {
   it('Home is labelled Home and not closable', () => {
     const h = bar('home', 'Home');
-    expect(h).toContain('k-tab__label">Home<');
+    expect(h).toContain('<span>Home</span>');
     expect(h).not.toContain('aria-label="Close');
   });
   it('Providers is labelled Providers and not closable', () => {
     const h = bar('providers', 'Providers');
-    expect(h).toContain('k-tab__label">Providers<');
+    expect(h).toContain('<span>Providers</span>');
     expect(h).not.toContain('aria-label="Close');
   });
   it('openDestination switches the screen and drops the open project', () => {
