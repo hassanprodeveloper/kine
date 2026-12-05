@@ -37,3 +37,6 @@ The U1 verification (G4) found `home-spec full` at 5.63 % against a 5.61 % limit
 
 ## U5-T02: canvas chrome radius (supervisor ruling)
 - (f) The card already settles the review's question: the toolbar, the zoom pill and the minimap share one surface, radius and border. Give the minimap frame (`k-minimap`) and the canvas toolbar `--kit-radius-lg` in `R/styles/canvas.css`, then re-shoot. The handoff's radius tokens stay as they are; this only picks one of them for these three surfaces.
+
+## U3-T03: Composer toolbar overlap (supervisor ruling)
+- `Composer.tsx` belongs to U3-T01 (merged) and is outside U3-T03's Files. U3-T03 does not edit it. It notes the overlap in its report and re-shoots only at 1-minute load below 40. If the U3 close confirms the overlap, the fix goes to a new card, U3-T07.
