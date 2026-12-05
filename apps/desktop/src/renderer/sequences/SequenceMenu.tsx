@@ -148,7 +148,7 @@ export function SequenceMenu({ target, onAction, initialOpen = false, initialSte
       </MenuTrigger>
       <Popover triggerRef={root} isOpen={field !== null} onOpenChange={(o) => !o && close()} placement="bottom end">
         {field !== null ? (
-          <Dialog aria-label={items.find((i) => i.step === step)?.label ?? field.label}>
+          <Dialog aria-label={items.find((i) => i.step === step)?.label ?? field.label} style={{ padding: 'var(--space-4)' }}>
             <Heading slot="title">{items.find((i) => i.step === step)?.label ?? field.label}</Heading>
             <Form
               onSubmit={(e) => {
