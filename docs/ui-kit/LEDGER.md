@@ -36,3 +36,30 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 
 | Slice | Tokens | Notes |
 |---|---|---|
+
+## Guard G15 baseline (U0-T06)
+
+Date: 2026-12-05. Total raw 428, k-* 536 (matching lines).
+
+```
+  warn G15 raw controls outside K/ (DL-126, until U10):
+  app  raw 3  k-* 2
+  canvas  raw 61  k-* 74
+  cards  raw 10  k-* 19
+  export  raw 10  k-* 16
+  home  raw 33  k-* 23
+  lessons  raw 9  k-* 8
+  nodes  raw 52  k-* 89
+  onboarding  raw 14  k-* 15
+  overlay  raw 26  k-* 25
+  providers  raw 18  k-* 24
+  scenes  raw 76  k-* 100
+  sequences  raw 5  k-* 4
+  settings  raw 10  k-* 10
+  sheets  raw 35  k-* 54
+  shell  raw 18  k-* 15
+  skills  raw 19  k-* 17
+  treatment  raw 22  k-* 31
+  ui  raw 7  k-* 10
+  total  raw 428  k-* 536
+```

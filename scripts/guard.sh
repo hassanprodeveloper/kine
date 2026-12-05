@@ -72,9 +72,9 @@ fi
 
 # G11–G14 desktop UX checklist (17-desktop-ux.md, DL-127). Tests are exempt; the rows' behavior specs cover runtime.
 # G11 (DUX1) overlays dismiss through one shared path: no document/window-level mousedown/pointerdown listener elsewhere.
-rule G11 "document-level mousedown/pointerdown listener outside R/ui/useDismiss.ts (DUX1)" \
+rule G11 "document-level mousedown/pointerdown listener outside kit overlays (K/) or R/ui/useDismiss.ts, the shared dismiss path (DUX1)" \
   "(document|window|doc|ownerDocument)\.addEventListener\(['\"](mousedown|pointerdown)['\"]" \
-  "apps/desktop/src/renderer/ui/useDismiss\.ts:|\.test\.|\.spec\." apps/desktop/src/renderer
+  "apps/desktop/src/renderer/ui/useDismiss\.ts:|apps/desktop/src/renderer/ui/kit/|\.test\.|\.spec\." apps/desktop/src/renderer
 # G12 (DUX8) no browser alert/confirm/prompt; confirmations are handoff dialogs.
 rule G12 "alert()/confirm()/prompt() in the renderer (use R/sheets/Dialog.tsx, DUX8)" \
   "(^|[^.[:alnum:]_])(window\.)?(alert|confirm|prompt)\([[:space:]]*['\"\`]" \
@@ -93,6 +93,26 @@ if grep -qE "MIN_WINDOW_SIZE = \{ width: 1100, height: 700 \}" apps/desktop/src/
   echo "  ok  G14"
 else
   echo "✗ G14: window minimum is not 1100x700 via MIN_WINDOW_SIZE in main/window-state.ts + main/index.ts (DUX9)"; fail=1
+fi
+
+# G15 (DL-126, warn only until U10) raw controls and k-* control classes outside the kit (K/).
+G15_RAW='<(button|input|select|textarea)\b|role=("menu"|"dialog"|\{.(menu|dialog).\})'
+G15_CLS='\bk-(btn|field|input|sel|menu|dialog|check|iconbtn)\b'
+g15_files() { grep -rEn --include='*.tsx' "${EXCL[@]}" -- "$1" apps/desktop/src/renderer 2>/dev/null | grep -vE 'renderer/ui/kit/|\.test\.|\.spec\.' || true; }
+g15_raw=$(g15_files "$G15_RAW"); g15_cls=$(g15_files "$G15_CLS")
+g15_n() { if [ -n "$1" ]; then printf '%s\n' "$1" | wc -l | tr -d ' '; else echo 0; fi; }
+g15_tr=$(g15_n "$g15_raw"); g15_tc=$(g15_n "$g15_cls")
+if [ "$g15_tr" -eq 0 ] && [ "$g15_tc" -eq 0 ]; then
+  echo "  ok  G15"
+else
+  echo "  warn G15 raw controls outside K/ (DL-126, until U10):"
+  g15_dirs=$( { printf '%s\n' "$g15_raw"; printf '%s\n' "$g15_cls"; } | sed -n 's#^apps/desktop/src/renderer/\([^/:]*\).*#\1#p' | sort -u)
+  for d in $g15_dirs; do
+    r=$(printf '%s\n' "$g15_raw" | grep -c "^apps/desktop/src/renderer/$d[/:]" || true)
+    c=$(printf '%s\n' "$g15_cls" | grep -c "^apps/desktop/src/renderer/$d[/:]" || true)
+    echo "  $d  raw $r  k-* $c"
+  done
+  echo "  total  raw $g15_tr  k-* $g15_tc"
 fi
 
 # G6 no secrets in source (12-security)
