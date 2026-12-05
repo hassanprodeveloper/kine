@@ -1,5 +1,6 @@
 // References strip (home-a-history.html k-refs; tag menu from home-spec.html). H4 drop, H5 tag menu, H6 remove.
 // Wheel scroll and drag-to-reorder are Unspecified (behavior-and-motion.md §6): not built.
+import { useEffect, useRef } from 'react';
 import { Plus, X } from 'lucide-react';
 import { Icon } from '../../shell/icons';
 import { Button, DropZone, GridList, GridListItem, IconButton, Menu, MenuItem, MenuTrigger, Separator } from '../../ui/kit';
@@ -25,6 +26,23 @@ export interface RefsStripProps {
 export function RefsStrip({ refs, model, type, onAdd, onDropFiles, limitHit, onRemove, onTag }: RefsStripProps) {
   // H5: the tag menu is never shown in Image mode.
   const tagsActive = type === 'video';
+  // H6: removing a tile keeps focus in the strip (the neighbour tile, or Add when none is left).
+  const strip = useRef<HTMLDivElement>(null);
+  const pending = useRef<number | null>(null);
+  const remove = (id: string): void => {
+    pending.current = refs.findIndex((r) => r.id === id);
+    onRemove(id);
+  };
+  useEffect(() => {
+    const at = pending.current;
+    if (at === null) return;
+    pending.current = null;
+    const raf = requestAnimationFrame(() => {
+      const rows = strip.current?.querySelectorAll<HTMLElement>('[role="row"]') ?? [];
+      (rows[Math.min(at, rows.length - 1)] ?? strip.current?.querySelector<HTMLElement>('button'))?.focus();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [refs]);
 
   const tagClass = (r: StudioRef): string => `k-ref__tag ${css['tag'] ?? ''}${r.tag === 'ref' ? '' : ` k-ref__tag--frame ${css['tagFrame'] ?? ''}`}`;
 
@@ -50,6 +68,7 @@ export function RefsStrip({ refs, model, type, onAdd, onDropFiles, limitHit, onR
       >
         {/* A-U3-T06-2: React Aria drops a synthetic drop (no webkitGetAsEntry), so the native handlers stay on this child. */}
         <div
+          ref={strip}
           className={`k-refs ${css['strip'] ?? ''}`}
           onDragOver={(e) => {
             if (onDropFiles !== undefined) e.preventDefault();
@@ -93,7 +112,7 @@ export function RefsStrip({ refs, model, type, onAdd, onDropFiles, limitHit, onR
                         </MenuItem>
                       ))}
                       <Separator />
-                      <MenuItem id="remove" textValue="Remove" className={`react-aria-MenuItem ${css['danger'] ?? ''}`} onAction={() => onRemove(r.id)}>
+                      <MenuItem id="remove" textValue="Remove" className={`react-aria-MenuItem ${css['danger'] ?? ''}`} onAction={() => remove(r.id)}>
                         Remove
                       </MenuItem>
                     </Menu>
@@ -101,7 +120,7 @@ export function RefsStrip({ refs, model, type, onAdd, onDropFiles, limitHit, onR
                 ) : (
                   <span className={tagClass(r)}>{TAG_LABEL[r.tag]}</span>
                 )}
-                <IconButton icon={X} aria-label="Remove" size="sm" className={`k-ref__x ${css['x'] ?? ''}`} onPress={() => onRemove(r.id)} />
+                <IconButton icon={X} aria-label="Remove" size="sm" className={`k-ref__x ${css['x'] ?? ''}`} onPress={() => remove(r.id)} />
               </GridListItem>
             ))}
           </GridList>
