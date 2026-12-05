@@ -65,3 +65,12 @@ test('G5 kit: light Secondary face is not the field grey; dark keeps it', async 
   const dark = await probe(page, 'dark', 'Secondary');
   expect(dark.faceRaw).toBe(dark.token);
 });
+
+test('G5 kit: dark disabled Danger is not filled; light toggle face is not the field grey', async ({ page }) => {
+  await page.goto('/?fixture=ui-kit-spike');
+  await page.getByRole('button', { name: 'Danger', exact: true }).waitFor();
+  const dis = await probe(page, 'dark', 'Disabled danger');
+  expect(dis.faceRaw).toBe('rgba(0, 0, 0, 0)');
+  const tog = await probe(page, 'light', 'Close-up');
+  expect(tog.faceRaw).not.toBe(tog.token);
+});

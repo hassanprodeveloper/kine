@@ -88,7 +88,7 @@
     --button-edge: var(--danger);
 
     /* D1: dark uses the handoff pair (--danger-subtle fill, --danger-text) */
-    :root[data-theme='dark'] & {
+    :root[data-theme='dark'] &:not([data-disabled]) {
       --button-face: var(--danger-subtle);
       --button-face-hover: color-mix(in oklab, var(--danger-subtle) 85%, var(--danger-text));
       --button-text: var(--danger-text);

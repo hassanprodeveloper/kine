@@ -1,10 +1,10 @@
 @layer utilities {
   /* utility that creates a button-like element, which can be optionally selected (U0-T03: Kine tokens, one accent) */
   .button-base {
-    --button-face: var(--surface-field);
-    --button-face-hover: var(--surface-hover);
+    --button-face: var(--button-background);
+    --button-face-hover: var(--button-background-pressed);
     --button-text: var(--text);
-    --button-edge: var(--border-control);
+    --button-edge: var(--button-border-color);
 
     background: var(--button-face);
     color: var(--button-text);
@@ -40,8 +40,8 @@
     }
 
     &:where([data-disabled]) {
-      --button-face: var(--surface-field);
-      --button-face-hover: var(--surface-field);
+      --button-face: var(--button-background);
+      --button-face-hover: var(--button-background);
       --button-edge: var(--border-color-disabled);
       --button-text: var(--text-color-disabled);
       scale: 1;

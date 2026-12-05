@@ -31,6 +31,7 @@ U0-T02 added the same-SHA starter files Breadcrumbs, Disclosure, DropZone, Meter
 - U0-T04 `.inset` (P0-5): flat field surface with a 1 px `--field-border-color`; inner shadow and the light track grey fill removed. `theme.css` maps light fields (`--field-background`, `--field-border-color`) to `--surface-card` / `--border-strong`; the Select trigger uses them too; dark unchanged.
 - U0-T09 D1: danger Button in dark = `--danger-subtle` fill, `--danger-text` text (handoff pair); light unchanged.
 - U0-T09 D2: Button face/edge read `--button-background` / `--button-border-color`; `theme.css` maps light to `--surface-card` / `--border` (secondary, IconButton, NumberField steppers); dark unchanged.
+- U0-T09 review fix: dark danger pair applies `:not([data-disabled])` so disabled stays transparent; `utilities.css` `.button-base` (toggle, tag, column) reads `--button-background` / `-pressed` / `--button-border-color` so the light toggle is card white.
 - U0-T09 D3: `DropZone.css` gets `gap: var(--spacing-2)` and wraps.
 - U0-T09 D4: `Separator.css` is a 1 px `--border` hairline, both orientations.
 
