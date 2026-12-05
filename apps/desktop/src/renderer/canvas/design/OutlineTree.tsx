@@ -84,7 +84,7 @@ export function OutlineTree({ rows, selectedId, onSelect }: OutlineTreeProps) {
   return (
     <Tree
       aria-label="Outline"
-      style={{ width: '100%', maxHeight: 'none' }} // the aside sets the width (240 px, F9); the kit default is 250 px / 300 px
+      style={{ width: '100%', maxHeight: 'none', border: 0, background: 'transparent', padding: 0 }} // the aside is the panel surface and sets the width (240 px, F9); the kit card frame (250 px, 300 px, border, fill) is not drawn
       selectionMode="single"
       selectionBehavior="replace"
       selectedKeys={selectedId === null ? [] : [selectedId]}
