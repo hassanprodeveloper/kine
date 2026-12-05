@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import type { AppUpdateAvailableEvent } from '@kine/schema';
 import { getKine } from '../kine';
-import { Icon } from '../shell/icons';
+import { Icon, ICONS } from '../shell/icons';
+import { Button, IconButton } from '../ui/kit';
 import { useKine } from '../store';
 
 export interface UpdateBannerViewProps {
@@ -17,12 +18,10 @@ export function UpdateBannerView({ update, onDownload, onDismiss }: UpdateBanner
     <div className="k-banner" role="status" data-shell="banner" data-banner="update-available">
       <Icon name="download" size={16} />
       <span className="k-banner__text">Update available — v{update.version}</span>
-      <button type="button" data-action="download-update" onClick={() => onDownload(update.url)}>
+      <Button variant="secondary" size="sm" data-action="download-update" onPress={() => onDownload(update.url)}>
         Download
-      </button>
-      <button type="button" data-action="dismiss-update" aria-label="Dismiss" onClick={onDismiss}>
-        Dismiss
-      </button>
+      </Button>
+      <IconButton icon={ICONS.x} size="sm" data-action="dismiss-update" aria-label="Dismiss" onPress={onDismiss} />
     </div>
   );
 }

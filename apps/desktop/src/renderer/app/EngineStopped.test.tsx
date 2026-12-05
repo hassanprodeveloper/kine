@@ -1,6 +1,10 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EngineStopped } from './EngineStopped';
+
+afterEach(cleanup);
 
 describe('EngineStopped (V15-T07)', () => {
   it('renders the title, body and Restart Kine', () => {
@@ -11,9 +15,10 @@ describe('EngineStopped (V15-T07)', () => {
   });
   it('Restart Kine calls the relaunch callback', () => {
     const onRestart = vi.fn();
-    const el = EngineStopped({ onRestart });
-    const btn = (el.props.children as Array<{ props: { 'data-action'?: string; onClick?(): void } }>).find((c) => c.props['data-action'] === 'restart-kine');
-    btn?.props.onClick?.();
+    render(<EngineStopped onRestart={onRestart} />);
+    const btn = screen.getByRole('button', { name: 'Restart Kine' });
+    expect(document.activeElement).toBe(btn);
+    fireEvent.click(btn);
     expect(onRestart).toHaveBeenCalledOnce();
   });
 });

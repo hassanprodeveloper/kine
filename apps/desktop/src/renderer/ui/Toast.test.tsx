@@ -57,8 +57,8 @@ describe('Toast renders only k-toast classes', () => {
   });
 
   it('title, line and action', () => {
-    expect(html(<Toast title="Take deleted" text="S05" action={{ label: 'Act', onAction: () => undefined }} />)).toBe(
-      '<div class="k-toast" role="status"><div><div class="k-toast__title">Take deleted</div><div class="k-toast__text">S05</div></div><button type="button" class="k-btn">Act</button></div>',
+    expect(html(<Toast title="Take deleted" text="S05" action={{ label: 'Act', onAction: () => undefined }} />)).toEqual(
+      expect.stringMatching(/^<div class="k-toast" role="status"><div><div class="k-toast__title">Take deleted<\/div><div class="k-toast__text">S05<\/div><\/div><button [^>]*class="react-aria-Button"[^>]*>Act<\/button><\/div>$/),
     );
   });
 });

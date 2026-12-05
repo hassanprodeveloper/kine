@@ -1,10 +1,14 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { kineStore } from '../store';
 import { applyFrame } from '../store/apply-frame';
 import { UpdateBanner, UpdateBannerView } from './UpdateBanner';
 
 const update = { version: '1.4.0', url: 'https://github.com/o/r/releases/tag/v1.4.0', prerelease: false, publishedAt: null };
+
+afterEach(cleanup);
 
 describe('UpdateBanner (V15-T02)', () => {
   it('shows the version, Download and Dismiss', () => {
@@ -16,10 +20,9 @@ describe('UpdateBanner (V15-T02)', () => {
   it('Download passes the release url to the open path; Dismiss calls back', () => {
     const onDownload = vi.fn();
     const onDismiss = vi.fn();
-    const el = UpdateBannerView({ update, onDownload, onDismiss });
-    const buttons = (el.props.children as unknown[]).filter((c): c is { props: { 'data-action': string; onClick(): void } } => typeof c === 'object' && c !== null && 'props' in c && typeof (c as { props: Record<string, unknown> }).props['data-action'] === 'string');
-    buttons.find((b) => b.props['data-action'] === 'download-update')?.props.onClick();
-    buttons.find((b) => b.props['data-action'] === 'dismiss-update')?.props.onClick();
+    render(<UpdateBannerView update={update} onDownload={onDownload} onDismiss={onDismiss} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(onDownload).toHaveBeenCalledWith(update.url);
     expect(onDismiss).toHaveBeenCalledOnce();
   });

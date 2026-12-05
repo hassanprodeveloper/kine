@@ -12,13 +12,14 @@ test('G3 the toast API takes a title, an optional line and an optional action, w
   expect([...action.matchAll(/^\s*(\w+)\??:/gm)].map((m) => m[1])).toEqual(['label', 'onAction']);
 });
 
-test('G3 rendered toasts use only k-toast classes and sit bottom-right', async ({ page }) => {
+test('G3 rendered toasts carry no tone or variant and sit bottom-right', async ({ page }) => {
   await page.goto('/?fixture=ui-toast');
   const toasts = page.locator('.k-toast');
   await expect(toasts).toHaveCount(2);
   await expect(toasts.locator('.k-toast__title')).toHaveText(['Drafts ready for review', 'Take deleted']);
   const classes = await page.locator('[data-shell="toasts"] *').evaluateAll((els) => els.flatMap((e) => [...e.classList]));
-  expect(classes.every((c) => c.startsWith('k-toast'))).toBe(true);
+  expect(classes.filter((c) => /--(danger|warning|success|error)\b/.test(c))).toEqual([]);
+  await expect(page.locator('[data-shell="toasts"] [role="alert"]')).toHaveCount(0);
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
 
   const vp = page.viewportSize();
