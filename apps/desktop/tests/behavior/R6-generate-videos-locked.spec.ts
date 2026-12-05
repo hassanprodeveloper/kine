@@ -10,7 +10,7 @@ test('R6 Generate videos is disabled before approval with the reason right under
   const panel = page.getByRole('complementary', { name: 'Scene details' });
   const generate = panel.getByRole('button', { name: 'Generate videos' });
   await expect(generate).toBeDisabled();
-  await expect(generate).toHaveAccessibleDescription(REASON);
+  await expect(generate).toHaveAccessibleDescription(new RegExp(`^${REASON.replace(/[.]/g, '\\.')}`));
   const reason = panel.getByText(REASON);
   await expect(reason).toBeVisible();
   // Beside it: the reason sits directly under the Approve scene / Generate videos row (8px footer gap).

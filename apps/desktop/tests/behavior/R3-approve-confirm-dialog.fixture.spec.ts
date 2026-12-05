@@ -11,7 +11,10 @@ const TEXT =
 const TITLE = 'Approve S05 · EXT. OPEN WATER - NIGHT?';
 
 type Sent = { type: string; payload: { sceneId?: string } }[];
-const sent = (page: Page): Promise<Sent> => page.evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands);
+const sent = (page: Page): Promise<Sent> => page
+    .evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands)
+    // Read-only shot.preflight calls (V17-T16) are not commands the dialog sends.
+    .then((all) => all.filter((c) => c.type !== 'shot.preflight'));
 const approveSceneId = (page: Page): Promise<string | null> =>
   page.evaluate(() => (window as unknown as { __kineStore: { getState(): { ui: { approveSceneId: string | null } } } }).__kineStore.getState().ui.approveSceneId);
 
