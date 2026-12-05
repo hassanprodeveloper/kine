@@ -6,9 +6,9 @@ const commands = (page: import('@playwright/test').Page) =>
 
 test('O5 saved keys show the last four only and nothing is tested on open', async ({ page }) => {
   await page.goto('/?fixture=setup-a3-providers&source=live');
-  await expect(page.getByTestId('key-byteplus')).toHaveValue('••••••••••••a91f');
-  await expect(page.getByTestId('key-minimax')).toHaveValue('••••••••••••3c07');
-  await expect(page.getByTestId('key-help-byteplus')).toHaveText('Ends in a91f. Tested just now.');
+  await expect(page.getByLabel('BytePlus key', { exact: true })).toHaveValue('••••••••••••a91f');
+  await expect(page.getByLabel('MiniMax key', { exact: true })).toHaveValue('••••••••••••3c07');
+  await expect(page.locator('[data-provider="byteplus"]').getByText('Ends in a91f. Tested just now.')).toBeVisible();
   await expect(page.getByTestId('connected-count')).toHaveText('1 of 3 connected');
   await page.waitForTimeout(500);
   expect((await commands(page)).filter((c) => c.type.startsWith('provider.'))).toEqual([]);
@@ -16,7 +16,7 @@ test('O5 saved keys show the last four only and nothing is tested on open', asyn
 
 test('O5 a pasted key is tested once, on Test key, through provider.testAndSave', async ({ page }) => {
   await page.goto('/?fixture=setup-a3-providers&source=live');
-  const field = page.getByTestId('key-kling');
+  const field = page.getByLabel('Kling key', { exact: true });
   await field.fill('kling-key-123456');
   await page.waitForTimeout(300);
   expect((await commands(page)).filter((c) => c.type.startsWith('provider.'))).toEqual([]);

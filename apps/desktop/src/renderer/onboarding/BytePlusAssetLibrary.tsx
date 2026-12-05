@@ -6,7 +6,9 @@ import { useState } from 'react';
 import { getKine } from '../kine';
 import { useKine } from '../store';
 import { CHARACTERS_FLAG, useDevFlag } from '../store/dev-flags';
-import { Badge, Button, ICON, Input, type BadgeTone } from '../ui';
+import { Badge, ICON, type BadgeTone } from '../ui';
+import { Button } from '../ui/kit/Button';
+import { TextField } from '../ui/kit/TextField';
 import styles from './BytePlusAssetLibrary.module.css';
 
 const BYTEPLUS = 'byteplus';
@@ -89,12 +91,12 @@ export function BytePlusAssetLibraryView(p: BytePlusAssetLibraryViewProps) {
       ) : null}
       <div className={styles['actions']}>
         {p.ak !== null || p.sk !== null ? (
-          <Button variant="ghost" data-action="remove-asset-keys" aria-label="Remove Access Key and Secret Key" onClick={p.onRemove} disabled={p.busy}>
+          <Button variant="quiet" data-action="remove-asset-keys" aria-label="Remove Access Key and Secret Key" onPress={p.onRemove} isDisabled={p.busy === true}>
             <Trash2 {...ICON} />
             Remove
           </Button>
         ) : null}
-        <Button variant="secondary" data-action="test-asset-keys" onClick={p.onTest} disabled={!canTest}>
+        <Button variant="secondary" data-action="test-asset-keys" onPress={p.onTest} isDisabled={!canTest}>
           <Check {...ICON} />
           Test
         </Button>
@@ -117,15 +119,15 @@ function KeyField(p: { label: string; saved: SavedPart | null; draft: string; bu
           </>
         ) : null}
         <div className={styles['grow']}>
-          <Input
+          <TextField
             type="password"
             autoComplete="off"
-            spellCheck={false}
+            spellCheck="false"
             aria-label={`BytePlus ${p.label}`}
             placeholder={p.saved !== null ? `Paste a new ${p.label} to replace it` : `Paste your ${p.label}`}
             value={p.draft}
-            disabled={p.busy}
-            onChange={(e) => p.onDraft?.(e.target.value)}
+            isDisabled={p.busy}
+            onChange={(v) => p.onDraft?.(v)}
           />
         </div>
       </div>
