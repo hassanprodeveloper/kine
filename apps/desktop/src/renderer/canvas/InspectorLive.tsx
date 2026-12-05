@@ -18,6 +18,10 @@ import { ShotPromptLive } from './ShotPromptLive';
 import { ShotIssuesLive } from './ShotIssuesLive';
 import { Inspector, InspectorProp, InspectorPrompt, InspectorSection, InspectorTakes, type TakeThumb } from './design/Inspector';
 
+/** Icon buttons wrap their label in a span: the kit Button treats a lone svg child as icon-only (K/Button.css `:has(> svg:only-child)`), fixing its width.
+ * Button labels stay on one line, as the handoff `.k-btn` (bundle.css:9). */
+const NOWRAP = { whiteSpace: 'nowrap' } as const;
+
 type Entity = Record<string, unknown>;
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 
@@ -149,11 +153,11 @@ export function InspectorCardView({ data, catalog = null, defaults, onModel, onS
       badge={inspectorBadge(data)}
       actions={
         <>
-          <Button variant="primary" size="sm" isDisabled={busy || !ready || data.approved} onPress={onApprove}>
+          <Button variant="primary" size="sm" style={NOWRAP} isDisabled={busy || !ready || data.approved} onPress={onApprove}>
             <Icon name="check" size={15} />
-            Approve take
+            <span>Approve take</span>
           </Button>
-          <Button variant="secondary" size="sm" isDisabled={busy || !ready || !data.approved || data.takeKind !== 'draft'} onPress={onFinalize}>
+          <Button variant="secondary" size="sm" style={NOWRAP} isDisabled={busy || !ready || !data.approved || data.takeKind !== 'draft'} onPress={onFinalize}>
             Finalize
           </Button>
         </>
@@ -164,11 +168,11 @@ export function InspectorCardView({ data, catalog = null, defaults, onModel, onS
         <InspectorTakes takes={thumbs} />
         <div style={{ display: 'flex', gap: 8 }}>
           {/* Re-roll and Compare have no specified behavior (U5): drawn, do nothing. */}
-          <Button variant="secondary" size="sm">
+          <Button variant="secondary" size="sm" style={NOWRAP}>
             <Icon name="refresh" size={15} />
-            Re-roll
+            <span>Re-roll</span>
           </Button>
-          <Button variant="secondary" size="sm">
+          <Button variant="secondary" size="sm" style={NOWRAP}>
             Compare
           </Button>
         </div>
