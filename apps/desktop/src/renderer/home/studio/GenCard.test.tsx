@@ -71,3 +71,11 @@ describe('GenCard Retry (V17-T14)', () => {
     expect(h).toContain('Provider says no.');
   });
 });
+
+describe('GenCard video thumb pill (U3-T08)', () => {
+  it('shows the duration pill when there is a duration and none when empty', () => {
+    expect(html(item('ready', { poster: 'red', duration: '10 s' }))).toContain('k-pill k-pill--l">10 s');
+    expect(html(item('ready', { poster: 'red' }))).not.toContain('k-pill');
+    expect(html(item('ready', { poster: 'red', duration: '' }))).not.toContain('k-pill');
+  });
+});

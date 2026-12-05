@@ -53,3 +53,18 @@
   --button-edge: transparent;
   --button-text: var(--warning);
 }
+
+/* Card footer actions (Retry, Report issue): kit small Button at the card's text scale (12-13px body), icon at the card's 15px. */
+.actions {
+  display: flex;
+  gap: var(--spacing-2);
+}
+
+.actions :global(.react-aria-Button) {
+  font-size: var(--kit-font-size-sm);
+}
+
+.actions :global(.react-aria-Button) > svg {
+  width: var(--spacing-4);
+  height: var(--spacing-4);
+}

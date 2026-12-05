@@ -55,9 +55,9 @@ export function GenCard({ item, onToggleFavorite, onRetry, busy, onReport }: Gen
   const fav = item.favorite === true;
   const player = useHoverPlayer(item.id, item.state === 'ready' && item.type === 'video' && item.proxySrc !== undefined);
   const retry = (
-    <div style={{ display: 'flex', gap: 6 }}>
+    <div className={styles.actions}>
       <Button size="sm" isDisabled={busy === true} aria-busy={busy === true} onPress={() => onRetry?.(item.id)}>
-        <Icon name="refresh" size={15} />
+        <Icon name="refresh" size={14} />
         <span>Retry</span>
       </Button>
     </div>
@@ -97,7 +97,7 @@ export function GenCard({ item, onToggleFavorite, onRetry, busy, onReport }: Gen
                 <span className="k-play" style={{ position: 'relative' }}>
                   <Icon name="play" size={14} />
                 </span>
-                <span className="k-pill k-pill--l">{item.duration}</span>
+                {item.duration !== undefined && item.duration !== '' ? <span className="k-pill k-pill--l">{item.duration}</span> : null}
               </>
             ) : (
               <span className="k-pill k-pill--l" style={{ fontFamily: 'var(--font-sans)' }}>
@@ -136,7 +136,7 @@ export function GenCard({ item, onToggleFavorite, onRetry, busy, onReport }: Gen
         ) : null}
         {item.state === 'unknown' ? retry : null}
         {item.state === 'ready' && onReport !== undefined ? (
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div className={styles.actions}>
             <Button size="sm" onPress={() => onReport(item.id)}>
               Report issue
             </Button>
