@@ -72,7 +72,9 @@ describe('InspectorLive', () => {
     expect(html).not.toContain('Hailuo 02');
     expect(html).toContain('aria-label="Resolution"');
     expect(html).toContain('aria-label="Audio"'); // every user-facing param, not only resolution and ratio (V13-T08)
-    expect(html.match(/class="k-sel"/g)).toHaveLength(2);
+    expect(html.match(/aria-label="Model"/g)?.length).toBeGreaterThan(0); // the kit Select
+    expect(html).not.toContain('<select aria-label="Model"');
+    expect(html.match(/class="k-sel"/g)).toHaveLength(1); // Resolution stays native until U6-T01
   });
   it('mounts the Cuts section after Generation (renders nothing until shot.cuts loads)', () => {
     const d = selectInspectorCard(state(entities), 'c1')!;

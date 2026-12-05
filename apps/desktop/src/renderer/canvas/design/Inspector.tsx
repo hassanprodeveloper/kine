@@ -27,7 +27,7 @@ export function Inspector({ icon, title, badge, children, actions }: InspectorPr
         <Badge {...badge} />
       </div>
       {children}
-      {actions !== undefined && <div style={{ padding: '14px 16px', display: 'flex', gap: 8, marginTop: 'auto' }}>{actions}</div>}
+      {actions !== undefined && <div style={{ padding: 'var(--spacing-3) var(--spacing-4)', display: 'flex', gap: 'var(--spacing-2)', marginTop: 'auto' }}>{actions}</div>}
     </aside>
   );
 }

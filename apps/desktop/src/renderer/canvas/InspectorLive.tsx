@@ -6,6 +6,7 @@ import type { CatalogModelsResult, ModelManifest, TakeDetailResult } from '@kine
 import { getKine } from '../kine';
 import { badgeFor, selectCardView } from '../cards/GenerationCard';
 import { Icon } from '../shell/icons';
+import { Button, Select, SelectItem } from '../ui/kit';
 import { useKine, type KineState } from '../store';
 import { sortedScenes } from '../nodes/ScenesNode';
 import { resolveDefaultModel, useDefaultVideoModels, usableVideoModels, type VideoModelOption } from '../cards/ShotModel';
@@ -148,13 +149,13 @@ export function InspectorCardView({ data, catalog = null, defaults, onModel, onS
       badge={inspectorBadge(data)}
       actions={
         <>
-          <button type="button" className="k-btn k-btn--primary k-btn--sm" disabled={busy || !ready || data.approved} onClick={onApprove}>
+          <Button variant="primary" size="sm" isDisabled={busy || !ready || data.approved} onPress={onApprove}>
             <Icon name="check" size={15} />
             Approve take
-          </button>
-          <button type="button" className="k-btn k-btn--secondary k-btn--sm" disabled={busy || !ready || !data.approved || data.takeKind !== 'draft'} onClick={onFinalize}>
+          </Button>
+          <Button variant="secondary" size="sm" isDisabled={busy || !ready || !data.approved || data.takeKind !== 'draft'} onPress={onFinalize}>
             Finalize
-          </button>
+          </Button>
         </>
       }
     >
@@ -163,13 +164,13 @@ export function InspectorCardView({ data, catalog = null, defaults, onModel, onS
         <InspectorTakes takes={thumbs} />
         <div style={{ display: 'flex', gap: 8 }}>
           {/* Re-roll and Compare have no specified behavior (U5): drawn, do nothing. */}
-          <button type="button" className="k-btn k-btn--secondary k-btn--sm">
+          <Button variant="secondary" size="sm">
             <Icon name="refresh" size={15} />
             Re-roll
-          </button>
-          <button type="button" className="k-btn k-btn--secondary k-btn--sm">
+          </Button>
+          <Button variant="secondary" size="sm">
             Compare
-          </button>
+          </Button>
         </div>
       </InspectorSection>
       <InspectorSection title="Prompt">
@@ -188,14 +189,14 @@ export function InspectorCardView({ data, catalog = null, defaults, onModel, onS
           <InspectorProp label="Model">{modelId}</InspectorProp>
         ) : (
           <InspectorProp label="Model">
-            <select aria-label="Model" className="k-sel" value={modelId} onChange={(e) => onModel?.(e.target.value)}>
-              {modelId === '' ? <option value="">{defaultOptionLabel(models, defaults)}</option> : null}
+            <Select aria-label="Model" style={{ width: '100%' }} selectedKey={modelId} onSelectionChange={(k) => onModel?.(String(k))}>
+              {modelId === '' ? <SelectItem id="">{defaultOptionLabel(models, defaults)}</SelectItem> : null}
               {options.map((m) => (
-                <option key={m.id} value={m.id}>
+                <SelectItem key={m.id} id={m.id}>
                   {m.name}
-                </option>
+                </SelectItem>
               ))}
-            </select>
+            </Select>
           </InspectorProp>
         )}
         {manifest === undefined ? null : <GenerationForm manifest={manifest} settings={formSettings} onChange={(k, v) => onSetting?.(k, v)} />}
@@ -288,15 +289,15 @@ export function InspectorShotsNode({ nodeId }: { nodeId: string }) {
     <Inspector icon="play" title={title} badge={{ tone: 'neutral', icon: null, label: 'Shots' }}>
       <InspectorSection title="Generation">
         <InspectorProp label="Model for all shots">
-          <select aria-label="Model for all shots" className="k-sel" value={current} disabled={models.length === 0} onChange={(e) => pick(e.target.value)}>
-            {current === '' && <option value="">Choose a model</option>}
-            {current === 'mixed' && <option value="mixed">Mixed models</option>}
+          <Select aria-label="Model for all shots" style={{ width: '100%' }} selectedKey={current} isDisabled={models.length === 0} onSelectionChange={(k) => pick(String(k))}>
+            {current === '' && <SelectItem id="">Choose a model</SelectItem>}
+            {current === 'mixed' && <SelectItem id="mixed">Mixed models</SelectItem>}
             {listed.map((m) => (
-              <option key={m.id} value={m.id}>
+              <SelectItem key={m.id} id={m.id}>
                 {m.name}
-              </option>
+              </SelectItem>
             ))}
-          </select>
+          </Select>
         </InspectorProp>
       </InspectorSection>
       {error !== null && (

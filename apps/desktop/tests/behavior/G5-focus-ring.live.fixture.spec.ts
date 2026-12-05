@@ -19,11 +19,11 @@ for (const screen of SCREENS) {
         const target = el.classList.contains('react-aria-Input') || el.classList.contains('react-aria-TextArea') ? el : (el.tagName === 'TEXTAREA' ? el.closest('.k-composer, .k-input') : el.closest('.k-input')) ?? el;
         const cs = getComputedStyle(target);
         const hex = (c: string) => '#' + (c.match(/\d+/g) ?? []).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, '0')).join('');
-        return { who: target.outerHTML.slice(0, 80), style: cs.outlineStyle, width: cs.outlineWidth, offset: cs.outlineOffset, color: hex(cs.outlineColor), inset: Array.from(target.classList).some((c) => /^react-aria-(Tab|Tag|TagGroup|ListBox|ListBoxItem|GridList|GridListItem|Table|Row|Cell|Column|Tree|TreeItem)$/.test(c)) };
+        return { selectedRow: target.hasAttribute('data-selected') && target.classList.contains('react-aria-TreeItem'), who: target.outerHTML.slice(0, 80), style: cs.outlineStyle, width: cs.outlineWidth, offset: cs.outlineOffset, color: hex(cs.outlineColor), inset: Array.from(target.classList).some((c) => /^react-aria-(Tab|Tag|TagGroup|ListBox|ListBoxItem|GridList|GridListItem|Table|Row|Cell|Column|Tree|TreeItem)$/.test(c)) };
       });
       if (r === null) continue;
       stops++;
-      expect(r, `${screen}: ${r.who}`).toMatchObject({ style: 'solid', width: '2px', offset: r.inset ? '-2px' : '2px', color: ring.toLowerCase() });
+      expect(r, `${screen}: ${r.who}`).toMatchObject({ style: 'solid', width: '2px', offset: r.inset ? '-2px' : '2px', color: r.selectedRow ? '#ffffff' : ring.toLowerCase() }); // A-U5-T03-1: a selected kit Tree row draws its ring in --highlight-foreground (K/Tree.css:116)
     }
     expect(stops).toBeGreaterThan(0);
   });
