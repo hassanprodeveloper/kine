@@ -1,4 +1,4 @@
-# Vendored UI kit (DL-126, P0-T01)
+# Vendored UI kit (DL-126, P0-T01, U0-T02)
 
 - Source: https://github.com/adobe/react-spectrum, folder `starters/docs/src/` (the React Aria Vanilla CSS starter; the label "Vanilla" is inferred, A-P0-2)
 - Commit SHA: 944367b885a082ad63b680f5152724af54f12dc0
@@ -7,7 +7,9 @@
 
 ## Copied files (`X.tsx` + `X.css` unless noted)
 
-Button, Checkbox, ComboBox, Content (css), Dialog, Form, GridList, ListBox, Menu, Modal, Popover, ProgressBar, ProgressCircle (tsx only), RadioGroup, Select, Slider, Switch, Tabs, TextField, ToggleButton, ToggleButtonGroup, Tooltip, `utilities.css`, `theme.css`.
+Breadcrumbs, Button, Checkbox, ComboBox, Content (css), Dialog, Disclosure, DropZone, Form, GridList, ListBox, Menu, Meter, Modal, NumberField, Popover, ProgressBar, ProgressCircle (tsx only), RadioGroup, SearchField, Select, Separator, Slider, Switch, Table, Tabs, TagGroup, TextField, ToggleButton, ToggleButtonGroup, Toolbar, Tooltip, Tree, `utilities.css`, `theme.css`.
+
+U0-T02 added the same-SHA starter files Breadcrumbs, Disclosure, DropZone, Meter, NumberField, SearchField, Separator, Table, TagGroup, Toolbar, Tree. TextArea is the starter's `TextArea` export in `TextField.tsx` (no separate file upstream). The starter has no FileTrigger and no `DisclosureGroup` wrapper: `FileTrigger.tsx` and `DisclosureGroup` (in `Disclosure.tsx`) re-export the React Aria components (A-U0-T02-2). ColorSwatch is not copied (A-U0-T02-1).
 
 ## Local changes
 
@@ -16,6 +18,8 @@ Button, Checkbox, ComboBox, Content (css), Dialog, Form, GridList, ListBox, Menu
 - `@media (prefers-color-scheme: dark|light)` blocks became `:root[data-theme="…"] &`.
 - Colour literals became `color-mix()` of `--kit-white` / `--kit-ink`; multi-layer `box-shadow` lists moved into `--kit-shadow` and `box-shadow:var(--kit-shadow)` (no space: lint-tokens flags `box-shadow: var(`).
 - `font: … system-ui` and `font-family: system-ui` now use `var(--font-sans)`; `9999px` radii use `--radius-full`.
+- U0-T02 files: `9999px`/`4px`/`1px` radii → `--radius-full`/`--kit-radius-sm`/`--radius-xs`; `rgb(255 255 255 / n)` → `color-mix()` of `--kit-white`; literal `12px`/`1rem` sizes → `--kit-font-size-sm`/`--font-size`; `--font-size-sm/-lg` → `--kit-font-size-*`; `system-ui` → `--font-sans`; `box-shadow: none` written `box-shadow:none` (lint-tokens regex); Meter and NumberField shadows moved into `--kit-shadow`; the Disclosure panel `height` transition (250 ms) removed.
+- ComboBox (P0-3): `.field-Button` inside `.react-aria-ComboBox` is transparent with a muted chevron and a hover highlight (the starter's filled tint square is dropped); the spike passes a placeholder.
 - Motion: `modal-fade`, `modal-zoom`, `progress-fill` keyframes removed; `transition: all` limited to colour properties; Tabs/Switch indicator translate/width transitions dropped; tab panel height transition dropped.
 
 ## Starter variable → Kine token (theme.css)

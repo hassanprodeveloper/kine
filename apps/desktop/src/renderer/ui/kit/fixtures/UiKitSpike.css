@@ -107,3 +107,7 @@
   color: var(--text-secondary);
   white-space: nowrap;
 }
+
+.spike__section--wide {
+  grid-column: 1 / -1;
+}

@@ -1,7 +1,7 @@
 // `?fixture=ui-kit-spike` (P0-T01): every kit component on Kine tokens, one canvas node and one video bar built from kit parts.
 // Static data, no bridge calls. Spike only: no production screen imports ui/kit.
-import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Ellipsis, Maximize, Moon, Play, Sun, Volume2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Bold, Italic, Link2, ChevronLeft, ChevronRight, Ellipsis, Maximize, Moon, Play, Sun, Volume2 } from 'lucide-react';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
 import { ComboBox, ComboBoxItem } from '../ComboBox';
@@ -20,20 +20,42 @@ import { TextField } from '../TextField';
 import { ToggleButton } from '../ToggleButton';
 import { ToggleButtonGroup } from '../ToggleButtonGroup';
 import { Tooltip, TooltipTrigger } from '../Tooltip';
+import { Table, TableHeader, Column, TableBody, Row, Cell } from '../Table';
+import { Tree, TreeItem } from '../Tree';
+import { Disclosure, DisclosureGroup, DisclosureHeader, DisclosurePanel } from '../Disclosure';
+import { Toolbar } from '../Toolbar';
+import { NumberField } from '../NumberField';
+import { SearchField } from '../SearchField';
+import { TextArea } from '../TextField';
+import { Meter } from '../Meter';
+import { DropZone, Text } from '../DropZone';
+import { FileTrigger } from '../FileTrigger';
+import { Tag, TagGroup } from '../TagGroup';
+import { Breadcrumb, Breadcrumbs } from '../Breadcrumbs';
+import { Separator } from '../Separator';
 import './../theme.css';
 import './UiKitSpike.css';
 
 const TAKES = ['Take 1', 'Take 2', 'Take 3', 'Take 4'];
+const SHOT_ROWS = [['s1', 'Shot 01', 'Wide', '4 s'], ['s2', 'Shot 02', 'Medium', '6 s'], ['s3', 'Shot 03', 'Close-up', '3 s'], ['s4', 'Shot 04', 'Wide', '5 s']];
 const SHOTS = ['Wide', 'Medium', 'Close-up'];
 
 export default function UiKitSpike() {
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const readTheme = (): 'dark' | 'light' => (document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
+  if (document.documentElement.getAttribute('data-theme') === null) document.documentElement.setAttribute('data-theme', 'dark');
+  const [theme, setTheme] = useState<'dark' | 'light'>(readTheme);
   const [open, setOpen] = useState(false);
+  // P0-6: the label follows the document's data-theme, also when a script sets it directly.
+  useEffect(() => {
+    const obs = new MutationObserver(() => setTheme(readTheme()));
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    setTheme(readTheme());
+    return () => obs.disconnect();
+  }, []);
   const setT = (t: 'dark' | 'light') => {
     document.documentElement.setAttribute('data-theme', t);
     setTheme(t);
   };
-  if (document.documentElement.getAttribute('data-theme') === null) document.documentElement.setAttribute('data-theme', 'dark');
 
   return (
     <div className="spike">
@@ -111,7 +133,7 @@ export default function UiKitSpike() {
             <SelectItem id="kling">Kling</SelectItem>
             <SelectItem id="sora">Sora</SelectItem>
           </Select>
-          <ComboBox label="Character" defaultInputValue="">
+          <ComboBox label="Character" placeholder="Choose a character">
             <ComboBoxItem id="mara">Mara</ComboBoxItem>
             <ComboBoxItem id="idris">Idris</ComboBoxItem>
             <ComboBoxItem id="noor">Noor</ComboBoxItem>
@@ -177,6 +199,74 @@ export default function UiKitSpike() {
               <Button variant="quiet" aria-label="Fullscreen"><Maximize size={16} aria-hidden /></Button>
             </div>
           </div>
+        </section>
+
+        <section className="spike__section spike__section--wide" aria-labelledby="spike-more">
+          <h2 id="spike-more" className="heading">More</h2>
+          <Breadcrumbs>
+            <Breadcrumb href="#">Films</Breadcrumb>
+            <Breadcrumb href="#">Night crossing</Breadcrumb>
+            <Breadcrumb>Scene S05</Breadcrumb>
+          </Breadcrumbs>
+          <Toolbar aria-label="Text tools">
+            <Button variant="quiet" aria-label="Bold"><Bold size={16} aria-hidden /></Button>
+            <Button variant="quiet" aria-label="Italic"><Italic size={16} aria-hidden /></Button>
+            <Separator orientation="vertical" />
+            <Button variant="quiet" aria-label="Link"><Link2 size={16} aria-hidden /></Button>
+          </Toolbar>
+          <Separator />
+          <Table aria-label="Shots" selectionMode="single" defaultSelectedKeys={['s2']}>
+            <TableHeader>
+              <Column id="shot" isRowHeader>Shot</Column>
+              <Column id="size">Size</Column>
+              <Column id="dur">Duration</Column>
+            </TableHeader>
+            <TableBody>
+              {SHOT_ROWS.map(([id, shot, size, dur]) => (
+                <Row key={id} id={id}>
+                  <Cell>{shot}</Cell>
+                  <Cell>{size}</Cell>
+                  <Cell>{dur}</Cell>
+                </Row>
+              ))}
+            </TableBody>
+          </Table>
+          <Tree aria-label="Film outline" defaultExpandedKeys={['act1']}>
+            <TreeItem id="act1" title="Act 1">
+              <TreeItem id="s01" title="S01 · Arrival" />
+              <TreeItem id="s02" title="S02 · Harbour" />
+            </TreeItem>
+            <TreeItem id="act2" title="Act 2">
+              <TreeItem id="s03" title="S03 · Night crossing" />
+            </TreeItem>
+          </Tree>
+          <DisclosureGroup>
+            <Disclosure id="look">
+              <DisclosureHeader>Look</DisclosureHeader>
+              <DisclosurePanel>Cold, wet, low key.</DisclosurePanel>
+            </Disclosure>
+            <Disclosure id="sound">
+              <DisclosureHeader>Sound</DisclosureHeader>
+              <DisclosurePanel>Harbour ambience, distant bell.</DisclosurePanel>
+            </Disclosure>
+          </DisclosureGroup>
+          <div className="spike__row">
+            <NumberField label="Shots" defaultValue={4} minValue={1} maxValue={20} />
+            <SearchField label="Find" placeholder="Search shots" />
+          </div>
+          <TextArea label="Notes" defaultValue="Keep the lantern in frame." />
+          <Meter label="Budget used" value={64} />
+          <DropZone aria-label="Reference files">
+            <Text slot="label">Drop reference images here</Text>
+            <FileTrigger acceptedFileTypes={['image/*']}>
+              <Button variant="secondary">Choose files</Button>
+            </FileTrigger>
+          </DropZone>
+          <TagGroup label="Moods" selectionMode="multiple" defaultSelectedKeys={['tense']}>
+            <Tag id="tense">Tense</Tag>
+            <Tag id="calm">Calm</Tag>
+            <Tag id="wet">Wet</Tag>
+          </TagGroup>
         </section>
       </div>
     </div>

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // P0-T01: role-based keyboard checks of the ui-kit-spike fixture.
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import UiKitSpike from './UiKitSpike';
@@ -39,5 +39,45 @@ describe('ui-kit-spike keyboard and roles', () => {
     await user.tab({ shift: true });
     const focused = document.activeElement as HTMLElement;
     expect(focused.closest('[data-focus-visible]') ?? focused.hasAttribute('data-focus-visible')).toBeTruthy();
+  });
+
+  it('shows the More components by role and name', () => {
+    render(<UiKitSpike />);
+    expect(screen.getByRole('grid', { name: 'Shots' })).toBeTruthy();
+    expect(within(screen.getByRole('grid', { name: 'Shots' })).getAllByRole('row', { selected: true }).length).toBe(1);
+    expect(screen.getByRole('treegrid', { name: 'Film outline' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Look' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sound' })).toBeTruthy();
+    expect(screen.getByRole('toolbar', { name: 'Text tools' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Bold' })).toBeTruthy();
+    // react-aria-components 1.23 exposes the NumberField input as a textbox with aria-roledescription "Number field"
+    expect(screen.getByRole('textbox', { name: 'Shots' }).getAttribute('aria-roledescription')).toBe('Number field');
+    expect(screen.getByRole('searchbox', { name: 'Find' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Notes' })).toBeTruthy();
+    expect(screen.getByRole('meter', { name: 'Budget used' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Reference files/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Choose files' })).toBeTruthy();
+    expect(screen.getByRole('grid', { name: 'Moods' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Films' })).toBeTruthy();
+    expect(screen.getAllByRole('separator').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('opens the ComboBox with Mara, Idris and Noor and shows its placeholder', async () => {
+    const user = userEvent.setup();
+    render(<UiKitSpike />);
+    const input = screen.getByRole('combobox', { name: 'Character' });
+    expect(input.getAttribute('placeholder')).toBe('Choose a character');
+    await user.click(input);
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(expect.arrayContaining(['Mara', 'Idris', 'Noor']));
+  });
+
+  it('names the theme the toggle switches to, from the document data-theme', async () => {
+    render(<UiKitSpike />);
+    expect(screen.getByRole('button', { name: 'Light theme' })).toBeTruthy();
+    document.documentElement.setAttribute('data-theme', 'light');
+    expect(await screen.findByRole('button', { name: 'Dark theme' })).toBeTruthy();
+    document.documentElement.setAttribute('data-theme', 'dark');
+    expect(await screen.findByRole('button', { name: 'Light theme' })).toBeTruthy();
   });
 });

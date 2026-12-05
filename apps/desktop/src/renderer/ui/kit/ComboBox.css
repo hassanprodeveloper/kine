@@ -19,6 +19,22 @@
     padding: 0 calc(var(--spacing-3) + var(--spacing-6)) 0 var(--spacing-3);
   }
 
+  /* P0-3: quiet chevron trigger in the field, not the starter's filled tint square */
+  .field-Button {
+    background: transparent;
+    color: var(--text-color-placeholder);
+
+    &:where([data-hovered], [data-pressed]) {
+      background: var(--highlight-hover);
+      color: var(--text-color);
+    }
+
+    &[data-focus-visible] {
+      outline: 2px solid var(--focus-ring-color);
+      outline-offset: -1px;
+    }
+  }
+
   .react-aria-ComboBoxValue {
     margin-top: var(--spacing-1);
     font: var(--kit-font-size-sm) var(--font-sans);
