@@ -44,13 +44,13 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U2-T03 | todo | kine-builder | kine-reviewer | | 0 |
 | U2-T04 | todo | kine-builder | kine-reviewer | | 0 |
 | U3-T01 | done | kine-builder | kine-reviewer | 1fc02166 | 2 |
-| U3-T02 | todo | kine-builder | kine-reviewer | | 0 |
+| U3-T02 | done | kine-builder | kine-reviewer | f62d02cb | 3 |
 | U3-T06 | todo | kine-builder | kine-reviewer | | 0 |
 | U3-T03 | todo | kine-builder | kine-reviewer | | 0 |
 | U3-T04 | todo | kine-builder | kine-reviewer | | 0 |
 | U3-T05 | todo | kine-builder | kine-reviewer | | 0 |
 | U5-T01 | done | kine-builder | kine-reviewer | 30c25955 | 2 |
-| U5-T02 | todo | kine-builder | kine-reviewer | | 0 |
+| U5-T02 | blocked: gate failed 3 times | kine-builder | kine-reviewer | f31d1c63 | 3 |
 | U5-T03 | todo | kine-builder | kine-reviewer | | 0 |
 | U5-T04 | done | kine-builder | kine-reviewer | 2bce8cb5 | 2 |
 | U5-T05 | done | kine-builder | kine-reviewer | d6e59746 | 2 |
