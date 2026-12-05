@@ -55,7 +55,7 @@ P0 ─ go ─ U0 ─ U1 ─┬─ lane A: U2 ─ U3 ─ U4 ───────
 
 1. Each row: `bash scripts/task-gate.sh <ID>` green (lints, guard, the row's behavior specs on role selectors).
 2. Each row: the reviewer's desktop-UX pass (apple-design, native-feel) on changed screens.
-3. Slice close: `kine-verifier` (Opus) checks every row and lists the shots; the owner approves the dark and light shots; approved shots replace the screens' rows in `baseline.tsv` (DL-124 (4)).
+3. Slice close: `kine-verifier` (Opus) checks every row and judges the dark and light full-page shots against the kit design system and the apple-design and native-feel guidelines; PASS closes the slice with no owner stop, and the passing shots replace the screens' rows in `baseline.tsv` (DL-125). The owner reviews the whole UI once after U10.
 
 ## Estimate (from Film Workflow V2: 167 cards in about 24–25 h, about $1.10 per card)
 
@@ -64,4 +64,4 @@ P0 ─ go ─ U0 ─ U1 ─┬─ lane A: U2 ─ U3 ─ U4 ───────
 | P0 | 1 | under 30 min | about $2 |
 | U0–U10 | 65–80 | 10–13 h at about 7 cards/h with two lanes | $75–120 (UI cards with spec moves run heavier than average) |
 
-Plus owner time: one go/no-go and eleven slice screenshot reviews. 103 of 165 behavior specs select by `k-*` classes today; each slice moves its own, U10 moves the rest.
+Plus owner time: one review of the finished UI after U10. 103 of 165 behavior specs select by `k-*` classes today; each slice moves its own, U10 moves the rest.
