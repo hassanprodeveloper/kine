@@ -17,6 +17,11 @@ const base: BackendStatus = {
 const view = (state: CliState, status: BackendStatus | null, platform: CliPlatform = 'mac') =>
   renderToStaticMarkup(<CliStepView state={state} status={status} platform={platform} />);
 
+const continueDisabled = (html: string): boolean => {
+  const tag = /<button\b[^>]*data-action="continue"[^>]*>|<button\b(?=[^>]*data-action="continue")[^>]*>/.exec(html)?.[0] ?? '';
+  return /\bdisabled\b/.test(tag);
+};
+
 describe('cliStateOf', () => {
   it('maps detect results to the 13 §2 states', () => {
     expect(cliStateOf({ ...base, auth: 'signed_in' })).toBe('signed_in');
@@ -37,13 +42,13 @@ describe('CliStepView', () => {
     const html = view('detecting', null);
     expect(html.match(/Checking/g)!.length).toBeGreaterThanOrEqual(4);
     expect(html).not.toContain('k-banner');
-    expect(html).toMatch(/data-action="continue"[^>]*disabled/);
+    expect(continueDisabled(html)).toBe(true);
   });
   it('signed_in: both rows pass, Continue enabled, no reason, no Skip', () => {
     const html = view('signed_in', { ...base, auth: 'signed_in' });
     expect(html).toContain('Found at');
     expect(html).toContain('Signed in');
-    expect(html).not.toMatch(/data-action="continue"[^>]*disabled/);
+    expect(continueDisabled(html)).toBe(false);
     expect(html).not.toContain('continue-reason');
     expect(html).not.toContain('data-action="skip"');
     expect(html).not.toContain('k-banner');
@@ -56,7 +61,7 @@ describe('CliStepView', () => {
     expect(html).toContain('Check again');
     expect(html).toContain('Claude Code is required. Kine uses it to draft ideas, scripts, scenes and shots.');
     expect(html).toContain('Sign in to continue');
-    expect(html).toMatch(/data-action="continue"[^>]*disabled/);
+    expect(continueDisabled(html)).toBe(true);
     expect(html).not.toContain('open-terminal');
   });
   it('not_installed: a Fail row with today strings, commands for the platform, reason is the row title', () => {
@@ -70,6 +75,12 @@ describe('CliStepView', () => {
     expect(html).toContain('Check again');
     expect(html).toContain('k-setup k-setup--bad');
     expect(html).toMatch(/continue-reason[^>]*>Not installed</);
+  });
+  it('not_installed: the path field is not spell-checked or autofilled', () => {
+    const html = view('not_installed', { ...base, status: 'not_installed', path: null }, 'mac');
+    const tag = /<input\b[^>]*aria-label="Path to claude"[^>]*>/.exec(html)?.[0] ?? '';
+    expect(tag.toLowerCase()).toContain('spellcheck="false"');
+    expect(tag.toLowerCase()).toContain('autocomplete="off"');
   });
   it('not_installed on Windows shows the PowerShell commands', () => {
     const html = view('not_installed', { ...base, status: 'not_installed', path: null }, 'win');

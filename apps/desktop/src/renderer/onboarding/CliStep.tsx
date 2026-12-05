@@ -6,7 +6,9 @@ import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
-import { Badge, Button, Input } from '../ui';
+import { Badge } from '../ui';
+import { Button } from '../ui/kit/Button';
+import { TextField } from '../ui/kit/TextField';
 import { Mono, SetupRow } from './SetupRow';
 import styles from './OnboardingScreen.module.css';
 
@@ -74,7 +76,7 @@ function CommandRow({ text, copied, onCopy }: { text: string; copied: boolean; o
   return (
     <div className={styles['command']}>
       <code>{text}</code>
-      <Button variant="ghost" aria-label={`Copy ${text}`} onClick={() => onCopy?.(text)}>
+      <Button variant="quiet" size="sm" aria-label={`Copy ${text}`} onPress={() => onCopy?.(text)}>
         {copied ? <Check {...ICON} /> : <Copy {...ICON} />}
         {copied ? 'Copied' : 'Copy'}
       </Button>
@@ -114,13 +116,20 @@ export function CliStepView(p: CliStepViewProps) {
   const pathForm =
     state === 'not_installed' || state === 'unsupported_version' ? (
       <div className={styles['row']}>
-        <Input
-          placeholder="Absolute path to claude"
+        <TextField
           aria-label="Path to claude"
+          placeholder="Absolute path to claude"
           value={p.pathDraft ?? ''}
-          onChange={(e) => p.onPathDraft?.(e.target.value)}
+          onChange={(v) => p.onPathDraft?.(v)}
+          spellCheck="false"
+          autoComplete="off"
+          onKeyDown={(e) => {
+            // DUX13: Enter submits, but never while an IME composition is open.
+            if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+            if (!p.busy && (p.pathDraft ?? '').trim()) p.onUsePath?.();
+          }}
         />
-        <Button onClick={p.onUsePath} disabled={p.busy || !(p.pathDraft ?? '').trim()}>
+        <Button variant="secondary" onPress={p.onUsePath} isDisabled={p.busy || !(p.pathDraft ?? '').trim()}>
           Use this path
         </Button>
       </div>
@@ -218,9 +227,9 @@ export function CliStepView(p: CliStepViewProps) {
       {shim ? (
         <div className={styles['stack']} data-testid="shim-hint" style={{ marginTop: 16 }}>
           <Badge tone="warning">{SHIM_HINT}</Badge>
-          <button type="button" className={styles['linkButton']} data-action="open-docs" onClick={() => p.onOpenUrl?.(INSTALL_DOCS_URL)}>
+          <Button variant="quiet" data-action="open-docs" onPress={() => p.onOpenUrl?.(INSTALL_DOCS_URL)}>
             Open the Claude Code install docs
-          </button>
+          </Button>
         </div>
       ) : null}
       {p.error && state !== 'error' ? (
@@ -229,18 +238,18 @@ export function CliStepView(p: CliStepViewProps) {
         </p>
       ) : null}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 32 }}>
-        <button type="button" className="k-btn k-btn--ghost k-btn--lg" data-action="back" onClick={p.onBack}>
+        <Button variant="quiet" data-action="back" onPress={p.onBack}>
           Back
-        </button>
+        </Button>
         <span style={{ flex: 1 }} />
         {ready ? null : (
           <span className="k-node__sub" style={{ font: '400 13px/16px var(--font-sans)' }} data-testid="continue-reason">
             {CONTINUE_REASON[state as Exclude<CliState, 'signed_in'>]}
           </span>
         )}
-        <button type="button" className="k-btn k-btn--primary k-btn--lg" data-action="continue" disabled={!ready} onClick={p.onContinue}>
+        <Button variant="primary" data-action="continue" isDisabled={!ready} onPress={p.onContinue}>
           Continue
-        </button>
+        </Button>
       </div>
     </div>
   );

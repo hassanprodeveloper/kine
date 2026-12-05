@@ -63,13 +63,3 @@
 .error {
   color: var(--danger);
 }
-
-.linkButton {
-  padding: 0;
-  background: none;
-  border: 0;
-  color: var(--accent-soft);
-  text-decoration: underline;
-  cursor: pointer;
-  font: inherit;
-}
