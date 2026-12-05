@@ -10,8 +10,8 @@ test('DL97 Edit brief shows the stored values and confirms a style change', asyn
   await page.getByRole('button', { name: 'Edit brief' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit brief' });
   await expect(dialog.getByLabel('Description (optional)')).toHaveValue('Two strangers on the last ferry.');
-  await expect(dialog.locator('[data-type="drama"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(dialog.locator('[data-style="cinematic_realism"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.locator('[data-type="drama"]')).toHaveAttribute('data-selected', 'true');
+  await expect(dialog.locator('[data-style="cinematic_realism"]')).toHaveAttribute('data-selected', 'true');
   await dialog.locator('[data-style="noir"]').click();
   await dialog.getByRole('button', { name: 'Save brief' }).click();
   const confirm = page.getByRole('alertdialog', { name: "Apply the new style to the film's look?" });

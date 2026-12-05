@@ -2,9 +2,8 @@
 // The component is controlled; the parent keeps only the keys the user touched, so untouched fields are stored as defaults.
 import type { ProfileInput } from '@kine/schema';
 import { useState } from 'react';
-import { Button, Input, TextArea } from '../ui';
+import { Button, NumberField, Select, SelectItem, Switch, TextArea, TextField } from '../ui/kit';
 import fieldStyles from './PreferenceFields.module.css';
-import styles from './NewFilmDialog.module.css';
 
 export type FieldInput = Pick<ProfileInput, 'key' | 'label' | 'type' | 'why' | 'options'> & { default: unknown };
 export interface CustomRow {
@@ -82,126 +81,103 @@ export function showIn(seconds: number, unit: DurationUnit): string {
 }
 
 /** Length input: the stored value is always seconds; the unit only changes how it is typed and shown. */
-function DurationControl({ id, value, onChange }: { id: string; value: number | undefined; onChange(seconds: number | undefined): void }) {
+function DurationControl({ id, label, description, value, onChange }: { id: string; label: string; description?: string; value: number | undefined; onChange(seconds: number | undefined): void }) {
   const [unit, setUnit] = useState<DurationUnit>('seconds');
-  const [text, setText] = useState<string | null>(null);
-  // The typed text wins while it still maps to the stored value; otherwise (default, inference) show the stored value.
-  const typed = text === null || text === '' ? NaN : Number(text);
-  const consistent = text !== null && (value === undefined ? text === '' : Math.round(typed * UNIT_SECONDS[unit]) === value);
-  const shown = consistent ? (text as string) : value === undefined ? '' : showIn(value, unit);
   const changeUnit = (next: DurationUnit): void => {
     setUnit(next);
-    if (value === undefined) return setText(null);
-    // Convert the existing value; a larger unit that would show less than 1 is reset instead.
-    if (next !== 'seconds' && value / UNIT_SECONDS[next] < 1) {
-      setText('');
-      onChange(undefined);
-      return;
-    }
-    setText(showIn(value, next));
+    // A larger unit that would show less than 1 resets the value; otherwise the stored seconds are shown in the new unit.
+    if (value !== undefined && next !== 'seconds' && value / UNIT_SECONDS[next] < 1) onChange(undefined);
   };
   return (
-    <Input
-      id={id}
-      type="number"
-      min={0}
-      step="any"
-      className={fieldStyles['duration']}
-      value={shown}
-      onChange={(e) => {
-        setText(e.target.value);
-        const n = Number(e.target.value);
-        onChange(e.target.value === '' || Number.isNaN(n) ? undefined : Math.round(n * UNIT_SECONDS[unit]));
-      }}
-      after={
-        <select aria-label="Length unit" className={fieldStyles['unit']} value={unit} onChange={(e) => changeUnit(e.target.value as DurationUnit)}>
-          <option value="seconds">seconds</option>
-          <option value="minutes">minutes</option>
-          <option value="hours">hours</option>
-        </select>
-      }
-    />
+    <div className={fieldStyles['duration']}>
+      <NumberField
+        id={id}
+        label={label}
+        {...(description === undefined ? {} : { description })}
+        minValue={0}
+        formatOptions={{ maximumFractionDigits: 2 }}
+        value={value === undefined ? Number.NaN : Number(showIn(value, unit))}
+        onChange={(n) => onChange(Number.isNaN(n) ? undefined : Math.round(n * UNIT_SECONDS[unit]))}
+      />
+      <Select aria-label="Length unit" selectedKey={unit} onSelectionChange={(k) => changeUnit(String(k) as DurationUnit)}>
+        <SelectItem id="seconds">seconds</SelectItem>
+        <SelectItem id="minutes">minutes</SelectItem>
+        <SelectItem id="hours">hours</SelectItem>
+      </Select>
+    </div>
   );
 }
+
+const NONE = '__none';
 
 function Control({ input, value, onTouch }: { input: FieldInput; value: unknown; onTouch(key: string, value: unknown): void }) {
   const id = `pref-${input.key}`;
   const key = input.key;
+  const label = key === 'lengthSec' ? 'Length' : input.label;
+  const description = input.why !== '' ? input.why : undefined;
+  const d = description === undefined ? {} : { description };
   if (input.type === 'boolean') {
     return (
-      <label className="k-check">
-        <input id={id} type="checkbox" checked={value === true} onChange={(e) => onTouch(key, e.target.checked)} />
+      <Switch id={id} isSelected={value === true} onChange={(on) => onTouch(key, on)} {...d}>
         {input.label}
-      </label>
+      </Switch>
     );
   }
   if (input.type === 'choice') {
     return (
-      <select id={id} className="k-sel" value={typeof value === 'string' ? value : ''} onChange={(e) => onTouch(key, e.target.value === '' ? undefined : e.target.value)}>
-        <option value="">None</option>
+      <Select id={id} label={label} selectedKey={typeof value === 'string' ? value : NONE} onSelectionChange={(k) => onTouch(key, k === NONE ? undefined : String(k))} {...d}>
+        <SelectItem id={NONE}>None</SelectItem>
         {(input.options ?? []).map((o) => (
-          <option key={o} value={o}>
+          <SelectItem key={o} id={o}>
             {o}
-          </option>
+          </SelectItem>
         ))}
-      </select>
+      </Select>
     );
   }
   if (input.type === 'list') {
     const lines = Array.isArray(value) ? (value as string[]) : [];
-    return <TextArea id={id} placeholder="One per line" value={lines.join('\n')} onChange={(e) => onTouch(key, e.target.value === '' ? undefined : e.target.value.split('\n'))} />;
+    return <TextArea id={id} label={label} placeholder="One per line" value={lines.join('\n')} onChange={(v) => onTouch(key, v === '' ? undefined : v.split('\n'))} {...d} />;
   }
   if (key === 'lengthSec' && input.type === 'number') {
-    return <DurationControl id={id} value={typeof value === 'number' ? value : undefined} onChange={(v) => onTouch(key, v)} />;
+    return <DurationControl id={id} label={label} {...(description === undefined ? {} : { description })} value={typeof value === 'number' ? value : undefined} onChange={(v) => onTouch(key, v)} />;
   }
   if (input.type === 'number') {
     return (
-      <Input
-        id={id}
-        type="number"
-        min={0}
-        value={typeof value === 'number' ? String(value) : ''}
-        onChange={(e) => onTouch(key, e.target.value === '' || Number.isNaN(Number(e.target.value)) ? undefined : Number(e.target.value))}
-      />
+      <NumberField id={id} label={label} minValue={0} value={typeof value === 'number' ? value : Number.NaN} onChange={(n) => onTouch(key, Number.isNaN(n) ? undefined : n)} {...d} />
     );
   }
-  return <Input id={id} value={typeof value === 'string' ? value : ''} onChange={(e) => onTouch(key, e.target.value === '' ? undefined : e.target.value)} />;
+  return <TextField id={id} label={label} value={typeof value === 'string' ? value : ''} onChange={(v) => onTouch(key, v === '' ? undefined : v)} {...d} />;
 }
 
 export function PreferenceFields({ inputs, touched, onTouch, custom, onCustom, sources }: PreferenceFieldsProps) {
   const patch = (id: number, p: Partial<CustomRow>): void => onCustom(custom.map((r) => (r.id === id ? { ...r, ...p } : r)));
   return (
-    <div className="k-section" data-section="director-needs">
-      <span className="k-field__label">What the director needs</span>
+    <div className={fieldStyles['section']} data-section="director-needs">
+      <span className={fieldStyles['title']}>What the director needs</span>
       {inputs.map((input) => (
-        <div key={input.key} className="k-field" data-pref={input.key}>
-          {input.type === 'boolean' ? null : (
-            <label className="k-field__label" htmlFor={`pref-${input.key}`}>
-              {input.key === 'lengthSec' ? 'Length' : input.label}
-            </label>
-          )}
+        <div key={input.key} className={fieldStyles['field']} data-pref={input.key}>
           <Control input={input} value={fieldValue(input, touched)} onTouch={onTouch} />
           {sources === undefined || Object.hasOwn(touched, input.key) || (sources[input.key] ?? 'user') === 'user' ? null : (
             <span className="k-badge" data-source={sources[input.key]}>
               {sources[input.key] === 'inferred' ? 'Inferred' : 'Default'}
             </span>
           )}
-          {input.why !== '' ? <span className="k-field__help">{input.why}</span> : null}
         </div>
       ))}
       {custom.map((row) => (
-        <div key={row.id} className={styles['customRow']} data-custom-row={row.id}>
-          <Input aria-label="Field name" placeholder="Field name" value={row.label} onChange={(e) => patch(row.id, { label: e.target.value })} />
-          <Input aria-label="Value" placeholder="Value" value={row.value} onChange={(e) => patch(row.id, { value: e.target.value })} />
+        <div key={row.id} className={fieldStyles['customRow']} data-custom-row={row.id}>
+          <TextField aria-label="Field name" placeholder="Field name" value={row.label} onChange={(v) => patch(row.id, { label: v })} />
+          <TextField aria-label="Value" placeholder="Value" value={row.value} onChange={(v) => patch(row.id, { value: v })} />
           {sources === undefined ? null : (
-            <Button type="button" variant="ghost" onClick={() => onCustom(custom.filter((r) => r.id !== row.id))}>
+            <Button variant="quiet" onPress={() => onCustom(custom.filter((r) => r.id !== row.id))}>
               Remove
             </Button>
           )}
         </div>
       ))}
       <div>
-        <Button type="button" variant="ghost" onClick={() => onCustom([...custom, { id: Math.max(0, ...custom.map((r) => r.id)) + 1, label: '', value: '' }])}>
+        <Button variant="quiet" onPress={() => onCustom([...custom, { id: Math.max(0, ...custom.map((r) => r.id)) + 1, label: '', value: '' }])}>
           Add field
         </Button>
       </div>

@@ -16,7 +16,7 @@ const PROFILES: DialogProfile[] = [
 ];
 
 // No DOM here: `useState` is shimmed so the real dialog re-renders on each change, the element tree is expanded by hand and handlers are called.
-const h = vi.hoisted(() => ({ slots: [] as unknown[], idx: 0, rerender: () => undefined as void, dialog: null as null | { onClose(): void; dirty?: boolean } }));
+const h = vi.hoisted(() => ({ slots: [] as unknown[], idx: 0, rerender: () => undefined as void }));
 vi.mock('react', async (orig) => ({
   ...(await orig<typeof import('react')>()),
   useState: (init: unknown) => {
@@ -25,7 +25,6 @@ vi.mock('react', async (orig) => ({
     return [h.slots[i], (v: unknown) => { h.slots[i] = typeof v === 'function' ? (v as (x: unknown) => unknown)(h.slots[i]) : v; h.rerender(); }];
   },
 }));
-vi.mock('../sheets/Dialog', () => ({ Dialog: (p: { children: ReactNode; onClose(): void; dirty?: boolean }) => { h.dialog = p; return p.children; } }));
 
 type El = ReactElement<Record<string, unknown>>;
 function hosts(node: ReactNode, out: El[] = []): El[] {
@@ -59,9 +58,12 @@ function mount(props: Partial<React.ComponentProps<typeof NewFilmDialog>> = {}):
   h.rerender();
 }
 const by = (pred: (p: Record<string, unknown>) => boolean): El => tree.find((e) => pred(e.props))!;
-const type = (id: string): void => (by((p) => p['data-video-type'] === id).props['onClick'] as () => void)();
-const change = (label: string, e: unknown): void => (by((p) => p['aria-label'] === label || p['id'] === label).props['onChange'] as (e: unknown) => void)(e);
-const chip = (ratio: string): El => by((p) => p['aria-pressed'] !== undefined && (p as { children?: unknown })['children'] === ratio);
+// A tile group is a kit ToggleButtonGroup: picking a tile is `onSelectionChange` with the new key set.
+const pick = (group: string, id: string): void => (by((p) => p['aria-label'] === group && p['onSelectionChange'] !== undefined).props['onSelectionChange'] as (k: Set<string>) => void)(new Set([id]));
+const type = (id: string): void => pick('Video type', id);
+const change = (label: string, v: unknown): void => (by((p) => p['aria-label'] === label || p['id'] === label).props['onChange'] as (v: unknown) => void)(v);
+const selected = (group: string): unknown => by((p) => p['aria-label'] === group && p['selectedKeys'] !== undefined).props['selectedKeys'];
+const modal = (): El => by((p) => p['onOpenChange'] !== undefined);
 
 describe('NewFilmDialog flows (V3-T07)', () => {
   beforeEach(() => {
@@ -69,22 +71,21 @@ describe('NewFilmDialog flows (V3-T07)', () => {
   });
   it('Music video shows trackLengthSec and 210 in Length, Custom is preselected', () => {
     mount();
-    expect(by((p) => p['data-video-type'] === 'custom').props['aria-pressed']).toBe(true);
+    expect(selected('Video type')).toEqual(['custom']);
     type('music_video');
     expect(by((p) => p['id'] === 'pref-trackLengthSec')).toBeDefined();
-    expect(by((p) => p['id'] === 'pref-lengthSec').props['value']).toBe('210');
+    expect(by((p) => p['id'] === 'pref-lengthSec').props['value']).toBe(210);
   });
   it('editing Length then switching to Short video keeps it, the ratio becomes 9:16, and Create sends only touched fields', () => {
     mount();
     type('music_video');
-    change('pref-lengthSec', { target: { value: '45' } });
+    change('pref-lengthSec', 45);
     type('short_video');
-    expect(by((p) => p['id'] === 'pref-lengthSec').props['value']).toBe('45');
-    press(by((p) => p['aria-expanded'] === false));
-    expect(chip('9:16').props['aria-pressed']).toBe(true);
-    change('new-film-name', { target: { value: 'N' } });
-    (by((p) => p['data-type'] === 'drama').props['onClick'] as () => void)();
-    (by((p) => p['data-style'] === 'noir').props['onClick'] as () => void)();
+    expect(by((p) => p['id'] === 'pref-lengthSec').props['value']).toBe(45);
+    expect(selected('Aspect ratio')).toEqual(['9:16']);
+    change('new-film-name', 'N');
+    pick('Film type', 'drama');
+    pick('Visual style', 'noir');
     const submit = by((p) => p['data-testid'] === 'new-film-dialog').props['onSubmit'] as (e: unknown) => void;
     submit({ preventDefault: () => undefined });
     expect(created).toHaveLength(1);
@@ -95,11 +96,11 @@ describe('NewFilmDialog flows (V3-T07)', () => {
   it('a custom row is sent in custom', () => {
     mount();
     press(by((p) => buttonText(p) === 'Add field'));
-    change('Field name', { target: { value: 'Mood' } });
-    change('Value', { target: { value: 'calm' } });
-    change('new-film-name', { target: { value: 'N' } });
-    (by((p) => p['data-type'] === 'drama').props['onClick'] as () => void)();
-    (by((p) => p['data-style'] === 'noir').props['onClick'] as () => void)();
+    change('Field name', 'Mood');
+    change('Value', 'calm');
+    change('new-film-name', 'N');
+    pick('Film type', 'drama');
+    pick('Visual style', 'noir');
     (by((p) => p['data-testid'] === 'new-film-dialog').props['onSubmit'] as (e: unknown) => void)({ preventDefault: () => undefined });
     expect(created[0]).toMatchObject({ videoType: 'custom', preferences: {}, custom: [{ key: 'mood', label: 'Mood', value: 'calm' }] });
   });
@@ -107,12 +108,28 @@ describe('NewFilmDialog flows (V3-T07)', () => {
     mount({ edit: { brief: null } });
     expect(tree.some((e) => e.props['data-video-type'] !== undefined || e.props['data-section'] === 'director-needs')).toBe(false);
   });
-  it('closes through the Dialog (Escape and backdrop live there) and is never marked dirty', () => {
+  it('DUX2: clean is dismissable by backdrop, a typed name makes it dirty; close goes to onClose', () => {
     const onClose = vi.fn();
     mount({ onClose });
-    h.dialog!.onClose();
+    expect(modal().props['isDismissable']).toBe(true);
+    change('new-film-name', 'N');
+    expect(modal().props['isDismissable']).toBe(false);
+    (modal().props['onOpenChange'] as (o: boolean) => void)(false);
     expect(onClose).toHaveBeenCalledOnce();
-    expect(h.dialog!.dirty).toBeUndefined();
+  });
+  it('DUX2 edit: unchanged is clean, a changed description is dirty', () => {
+    mount({ edit: { brief: { type: 'drama', style: 'noir', aspectRatio: '16:9', tone: ['warm'], length: 'short', description: 'A' } } });
+    expect(modal().props['isDismissable']).toBe(true);
+    change('new-film-description', 'B');
+    expect(modal().props['isDismissable']).toBe(false);
+  });
+  it('Tone keeps a maximum of 3', () => {
+    mount();
+    const tone = by((p) => p['aria-label'] === 'Tone').props['onSelectionChange'] as (k: Set<string>) => void;
+    tone(new Set(['warm', 'tense', 'epic']));
+    expect(selected('Tone')).toEqual(['warm', 'tense', 'epic']);
+    (by((p) => p['aria-label'] === 'Tone').props['onSelectionChange'] as (k: Set<string>) => void)(new Set(['warm', 'tense', 'epic', 'calm']));
+    expect(selected('Tone')).toEqual(['warm', 'tense', 'epic']);
   });
 });
 
@@ -121,11 +138,11 @@ describe('NewFilmDialog', () => {
     expect(TYPE_OPTIONS.map((t) => t.id)).toEqual([...FILM_TYPES]);
     expect(STYLE_OPTIONS.map((s) => s.id)).toEqual([...VISUAL_STYLES]);
   });
-  it('renders the seven video type tiles from the profiles, Custom pressed', () => {
+  it('renders the seven video type tiles from the profiles, Custom selected', () => {
     const h = renderToStaticMarkup(<VideoTypeGrid profiles={PROFILES} value="custom" onChange={() => undefined} />);
     for (const id of VIDEO_TYPES) expect(h).toContain(`data-video-type="${id}"`);
     expect(h.match(/data-video-type=/g)).toHaveLength(7);
-    expect(h).toMatch(/aria-pressed="true"[^>]*data-video-type="custom"/);
+    expect(h).toMatch(/data-video-type="custom"[^>]*data-selected="true"|data-selected="true"[^>]*data-video-type="custom"/);
   });
   it('an explicit ratio overrides the profile default; untouched follows the profile', () => {
     expect(effectiveRatio(PROFILES[0]!, null)).toBe('9:16');

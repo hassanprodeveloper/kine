@@ -1,23 +1,65 @@
+/* Width 640 from the reference; the kit Modal caps at 500. */
+/* `react-aria-Modal` stays on the element: a className prop replaces the kit's default class. */
+.modal.modal {
+  width: 640px;
+  max-width: min(640px, calc(100% - 2 * var(--space-6)));
+}
+
 .form {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-4);
+  padding: var(--space-1);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.label {
+  font-weight: 600;
+}
+
+.disclosure {
+  width: 100%;
+}
+
+/* Tiles are separate buttons in a grid, not a joined segmented strip. */
+.tiles,
+.row {
+  gap: var(--space-2);
 }
 
 .tiles {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.tile {
-  justify-content: flex-start;
-  min-width: 0;
 }
 
 .row {
   display: flex;
   flex-wrap: wrap;
+}
+
+.group.group.group[data-orientation] > button {
+  margin: 0;
+  border-radius: var(--radius-md);
+}
+
+.group > button {
+  min-width: 0;
+}
+
+.tiles > button > span {
+  justify-content: flex-start;
   gap: var(--space-2);
 }
 

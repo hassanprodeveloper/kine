@@ -1,9 +1,25 @@
-// New film dialog (DL-97 (3), A-99): `Dialog` + k-field / k-input / k-sel / k-chip tiles. Labels are a renderer copy of the
+// New film dialog (DL-97 (3), A-99): kit Modal, Dialog, Form and ToggleButtonGroup tiles. Labels are a renderer copy of the
 // ids in `packages/core/src/film/presets.ts` (core is not imported into the renderer).
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { filmLengthFor, type FilmBrief, type VideoType } from '@kine/schema';
-import { Button, Input, TextArea } from '../ui';
-import { Dialog } from '../sheets/Dialog';
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogFooter,
+  Disclosure,
+  DisclosureHeader,
+  DisclosurePanel,
+  Form,
+  Heading,
+  Modal,
+  Select,
+  SelectItem,
+  TextArea,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+} from '../ui/kit';
 import { customFields, fieldsFor, fieldValue, PreferenceFields, touchedFields, type CustomRow } from './PreferenceFields';
 import styles from './NewFilmDialog.module.css';
 
@@ -42,15 +58,6 @@ export const STYLE_OPTIONS: ReadonlyArray<{ id: VisualStyle; label: string }> = 
 const TONE_OPTIONS: readonly Tone[] = ['warm', 'tense', 'playful', 'dark', 'hopeful', 'epic', 'calm', 'quirky'];
 const RATIOS: readonly FilmBrief['aspectRatio'][] = ['16:9', '9:16', '1:1', '2.39:1'];
 
-/** The red asterisk after the label of a field that must be filled before Create film is enabled. */
-function Required() {
-  return (
-    <span className={styles['required']} aria-hidden="true">
-      {' *'}
-    </span>
-  );
-}
-
 /** One `director.profiles` entry: what the dialog needs of a video-type profile (V3-T07). */
 export interface DialogProfile {
   id: string;
@@ -76,26 +83,50 @@ export function effectiveRatio(profile: DialogProfile | undefined, touched: Film
   return touched ?? profile?.defaultAspectRatio ?? '16:9';
 }
 
-/** The Video type tile grid (DL-111 (1)): one tile per profile, the chosen one pressed. */
+/** The red asterisk after the label of a field that must be filled before Create film is enabled. */
+function Required() {
+  return (
+    <span className={styles['required']} aria-hidden="true">
+      {' *'}
+    </span>
+  );
+}
+
+/** A labelled single-choice tile group (kit ToggleButtonGroup); a press on the chosen tile keeps it chosen. */
+function TileGroup({ label, required, className, value, onChange, children }: { label: string; required?: boolean; className: string; value: string | null; onChange(id: string): void; children: ReactNode }) {
+  return (
+    <div className={styles['field']}>
+      <span className={styles['label']}>
+        {label}
+        {required === true ? <Required /> : null}
+      </span>
+      <ToggleButtonGroup
+        aria-label={label}
+        className={`${styles['group'] ?? ''} ${className}`}
+        selectionMode="single"
+        disallowEmptySelection
+        selectedKeys={value === null ? [] : [value]}
+        onSelectionChange={(keys) => {
+          const id = [...keys][0];
+          if (id !== undefined) onChange(String(id));
+        }}
+      >
+        {children}
+      </ToggleButtonGroup>
+    </div>
+  );
+}
+
+/** The Video type tile grid (DL-111 (1)): one tile per profile, the chosen one selected. */
 export function VideoTypeGrid({ profiles, value, onChange }: { profiles: readonly DialogProfile[]; value: string; onChange(id: VideoType): void }) {
   return (
-    <div className="k-field" role="group" aria-label="Video type">
-      <span className="k-field__label">Video type</span>
-      <div className={styles['tiles']}>
-        {profiles.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            className={value === p.id ? `k-chip k-chip--selected ${styles['tile']}` : `k-chip ${styles['tile']}`}
-            aria-pressed={value === p.id}
-            data-video-type={p.id}
-            onClick={() => onChange(p.id as VideoType)}
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
-    </div>
+    <TileGroup label="Video type" className={styles['tiles'] ?? ''} value={value} onChange={(id) => onChange(id as VideoType)}>
+      {profiles.map((p) => (
+        <ToggleButton key={p.id} id={p.id} variant="secondary" data-video-type={p.id}>
+          {p.label}
+        </ToggleButton>
+      ))}
+    </TileGroup>
   );
 }
 
@@ -110,6 +141,7 @@ export interface NewFilmDialogProps {
   onSave?(brief: FilmBrief): void;
 }
 
+const NONE = '__none';
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function NewFilmDialog({ videoModels, profiles = [], onCreate, onClose, edit, onSave }: NewFilmDialogProps) {
@@ -120,7 +152,6 @@ export function NewFilmDialog({ videoModels, profiles = [], onCreate, onClose, e
   const [typeOther, setTypeOther] = useState(init?.typeOther ?? '');
   const [style, setStyle] = useState<VisualStyle | null>(init?.style ?? null);
   const [styleCustom, setStyleCustom] = useState(init?.styleCustom ?? '');
-  const [more, setMore] = useState(false);
   const [videoType, setVideoType] = useState<VideoType>('custom');
   const [touched, setTouched] = useState<Record<string, unknown>>({});
   const [custom, setCustom] = useState<CustomRow[]>([]);
@@ -152,10 +183,15 @@ export function NewFilmDialog({ videoModels, profiles = [], onCreate, onClose, e
     (type !== 'other' || typeOther.trim() !== '') &&
     (style !== 'custom' || styleCustom.trim() !== '');
 
-  const toggleTone = (t: Tone): void => {
-    if (tones.includes(t)) setTone(tones.filter((x) => x !== t));
-    else if (tones.length < 3) setTone([...tones, t]);
+  // A fourth tone is ignored (max 3).
+  const setTones = (next: readonly Tone[]): void => {
+    if (next.length <= 3) setTone([...next]);
   };
+
+  // DUX2 (A-U3-T05-1): dirty = any value differs from the opening state (Edit brief: the stored brief).
+  const snapshot = JSON.stringify([name, description, type, typeOther, style, styleCustom, tones, shownRatio, model, videoType, touched, custom]);
+  const [opening] = useState(snapshot);
+  const dirty = snapshot !== opening;
 
   const submit = (): void => {
     if (!ready || type === null || style === null) return;
@@ -186,142 +222,128 @@ export function NewFilmDialog({ videoModels, profiles = [], onCreate, onClose, e
     });
   };
 
+  const title = edit === undefined ? 'New film' : 'Edit brief';
   return (
-    <Dialog title={edit === undefined ? 'New film' : 'Edit brief'} onClose={onClose} width={640}>
-      <form
-        className={styles['form']}
-        data-testid="new-film-dialog"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        {edit === undefined ? (
-        <div className="k-field">
-          <label className="k-field__label" htmlFor="new-film-name">
-            Film name
-            <Required />
-          </label>
-          <Input id="new-film-name" placeholder="Film name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-        </div>
-        ) : null}
-        <div className="k-field">
-          <label className="k-field__label" htmlFor="new-film-description">
-            Description (optional)
-          </label>
-          <TextArea
-            id="new-film-description"
-            placeholder="What is it about? Who is it for?"
-            maxLength={500}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-          />
-        </div>
-        {edit === undefined && profiles.length > 0 ? <VideoTypeGrid profiles={profiles} value={videoType} onChange={setVideoType} /> : null}
-        {edit === undefined && profile !== undefined ? <PreferenceFields inputs={inputs} touched={touched} onTouch={touch} custom={custom} onCustom={setCustom} /> : null}
-        <div className="k-field" role="group" aria-label="Film type">
-          <span className="k-field__label">
-            Film type
-            <Required />
-          </span>
-          <div className={styles['tiles']}>
-            {TYPE_OPTIONS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                className={type === t.id ? `k-chip k-chip--selected ${styles['tile']}` : `k-chip ${styles['tile']}`}
-                aria-pressed={type === t.id}
-                data-type={t.id}
-                onClick={() => {
-                  setType(t.id);
-                  setTone(null);
-                }}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-          {type === 'other' ? (
-            <Input aria-label="Describe the film type" placeholder="Describe the film type" value={typeOther} onChange={(e) => setTypeOther(e.target.value)} />
-          ) : null}
-        </div>
-        <div className="k-field" role="group" aria-label="Visual style">
-          <span className="k-field__label">
-            Visual style
-            <Required />
-          </span>
-          <div className={styles['tiles']}>
-            {STYLE_OPTIONS.map((s, i) => (
-              <button
-                key={s.id}
-                type="button"
-                className={style === s.id ? `k-chip k-chip--selected ${styles['tile']}` : `k-chip ${styles['tile']}`}
-                aria-pressed={style === s.id}
-                data-style={s.id}
-                onClick={() => setStyle(s.id)}
-              >
-                <span className={`${styles['swatch']} ${styles[`swatch${i}`] ?? ''}`} aria-hidden="true" />
-                {s.label}
-              </button>
-            ))}
-          </div>
-          {style === 'custom' ? (
-            <Input aria-label="Describe the visual style" placeholder="Describe the visual style" value={styleCustom} onChange={(e) => setStyleCustom(e.target.value)} />
-          ) : null}
-        </div>
-        <div>
-          <Button type="button" variant="ghost" aria-expanded={more} onClick={() => setMore(!more)}>
-            More options
-          </Button>
-        </div>
-        {more ? (
-          <div className={styles['more']}>
-            <div className="k-field" role="group" aria-label="Aspect ratio">
-              <span className="k-field__label">Aspect ratio</span>
-              <div className={styles['row']}>
-                {RATIOS.map((r) => (
-                  <button key={r} type="button" className={shownRatio === r ? 'k-chip k-chip--selected' : 'k-chip'} aria-pressed={shownRatio === r} onClick={() => setRatio(r)}>
-                    {r}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="k-field" role="group" aria-label="Tone">
-              <span className="k-field__label">Tone</span>
-              <div className={styles['row']}>
-                {TONE_OPTIONS.map((t) => (
-                  <button key={t} type="button" className={tones.includes(t) ? 'k-chip k-chip--selected' : 'k-chip'} aria-pressed={tones.includes(t)} onClick={() => toggleTone(t)}>
-                    {cap(t)}
-                  </button>
-                ))}
-              </div>
-            </div>
+    <Modal isOpen isDirty={dirty} onOpenChange={(o) => { if (!o) onClose(); }} className={`react-aria-Modal ${styles['modal'] ?? ''}`}>
+      <Dialog aria-label={title}>
+        <Heading slot="title">{title}</Heading>
+        <Form
+          className={styles['form']}
+          data-testid="new-film-dialog"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
+          <DialogBody className={styles['body']}>
             {edit === undefined ? (
-            <div className="k-field">
-              <label className="k-field__label" htmlFor="new-film-video-model">
-                Default video model
-              </label>
-              <select id="new-film-video-model" className="k-sel" value={model} onChange={(e) => setModel(e.target.value)}>
-                <option value="">None</option>
-                {videoModels.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+              <TextField
+                id="new-film-name"
+                label="Film name"
+                isRequired
+                autoFocus
+                placeholder="Film name"
+                value={name}
+                onChange={setName}
+              />
             ) : null}
-          </div>
-        ) : null}
-        <div className="k-dialog__actions">
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" variant="primary" disabled={!ready}>
-            {edit === undefined ? 'Create film' : 'Save brief'}
-          </Button>
-        </div>
-      </form>
-    </Dialog>
+            <TextArea
+              id="new-film-description"
+              label="Description (optional)"
+              placeholder="What is it about? Who is it for?"
+              maxLength={500}
+              autoFocus={edit !== undefined}
+              value={description}
+              onChange={setDescription}
+            />
+            {edit === undefined && profiles.length > 0 ? <VideoTypeGrid profiles={profiles} value={videoType} onChange={setVideoType} /> : null}
+            {edit === undefined && profile !== undefined ? <PreferenceFields inputs={inputs} touched={touched} onTouch={touch} custom={custom} onCustom={setCustom} /> : null}
+            <TileGroup
+              label="Film type"
+              required
+              className={styles['tiles'] ?? ''}
+              value={type}
+              onChange={(id) => {
+                setType(id as FilmType);
+                setTone(null);
+              }}
+            >
+              {TYPE_OPTIONS.map((t) => (
+                <ToggleButton key={t.id} id={t.id} variant="secondary" data-type={t.id}>
+                  {t.label}
+                </ToggleButton>
+              ))}
+            </TileGroup>
+            {type === 'other' ? (
+              <TextField aria-label="Describe the film type" placeholder="Describe the film type" value={typeOther} onChange={setTypeOther} />
+            ) : null}
+            <TileGroup label="Visual style" required className={styles['tiles'] ?? ''} value={style} onChange={(id) => setStyle(id as VisualStyle)}>
+              {STYLE_OPTIONS.map((s, i) => (
+                <ToggleButton key={s.id} id={s.id} variant="secondary" data-style={s.id}>
+                  <span className={`${styles['swatch']} ${styles[`swatch${i}`] ?? ''}`} aria-hidden="true" />
+                  {s.label}
+                </ToggleButton>
+              ))}
+            </TileGroup>
+            {style === 'custom' ? (
+              <TextField aria-label="Describe the visual style" placeholder="Describe the visual style" value={styleCustom} onChange={setStyleCustom} />
+            ) : null}
+            <Disclosure className={styles['disclosure']}>
+              <DisclosureHeader>More options</DisclosureHeader>
+              <DisclosurePanel>
+                <div className={styles['more']}>
+                  <TileGroup label="Aspect ratio" className={styles['row'] ?? ''} value={shownRatio} onChange={(id) => setRatio(id as FilmBrief['aspectRatio'])}>
+                    {RATIOS.map((r) => (
+                      <ToggleButton key={r} id={r} variant="secondary">
+                        {r}
+                      </ToggleButton>
+                    ))}
+                  </TileGroup>
+                  <div className={styles['field']}>
+                    <span className={styles['label']}>Tone</span>
+                    <ToggleButtonGroup
+                      aria-label="Tone"
+                      className={`${styles['group'] ?? ''} ${styles['row'] ?? ''}`}
+                      selectionMode="multiple"
+                      selectedKeys={tones}
+                      onSelectionChange={(keys) => setTones([...keys].map((k) => String(k) as Tone))}
+                    >
+                      {TONE_OPTIONS.map((t) => (
+                        <ToggleButton key={t} id={t} variant="secondary">
+                          {cap(t)}
+                        </ToggleButton>
+                      ))}
+                    </ToggleButtonGroup>
+                  </div>
+                  {edit === undefined ? (
+                    <Select
+                      id="new-film-video-model"
+                      label="Default video model"
+                      selectedKey={model === '' ? NONE : model}
+                      onSelectionChange={(k) => setModel(k === NONE ? '' : String(k))}
+                    >
+                      <SelectItem id={NONE}>None</SelectItem>
+                      {videoModels.map((m) => (
+                        <SelectItem key={m.id} id={m.id}>
+                          {m.name}
+                        </SelectItem>
+                      ))}
+                    </Select>
+                  ) : null}
+                </div>
+              </DisclosurePanel>
+            </Disclosure>
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="secondary" onPress={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" isDisabled={!ready}>
+              {edit === undefined ? 'Create film' : 'Save brief'}
+            </Button>
+          </DialogFooter>
+        </Form>
+      </Dialog>
+    </Modal>
   );
 }

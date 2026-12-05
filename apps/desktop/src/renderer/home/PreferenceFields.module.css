@@ -1,11 +1,39 @@
-/* Length input: the number on the left, the unit dropdown on the right, inside one k-input box. */
-.unit {
-  flex: 0 0 auto;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--text-secondary);
-  font: 400 var(--text-body)/var(--text-body-lh) var(--font-sans);
-  cursor: pointer;
-  padding: 0 var(--space-1);
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.title {
+  font-weight: 600;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.field > * {
+  align-self: stretch;
+}
+
+/* Length: the number field beside its unit dropdown. */
+.duration {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.duration > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.customRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  gap: var(--space-2);
+  align-items: start;
 }

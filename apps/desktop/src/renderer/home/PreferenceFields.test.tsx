@@ -16,7 +16,7 @@ describe('PreferenceFields', () => {
       { key: 'pick', label: 'Pick one', type: 'choice', default: 'b', why: 'because', options: ['a', 'b'] },
     ];
     const h = renderToStaticMarkup(<PreferenceFields inputs={inputs} touched={{}} onTouch={() => undefined} custom={[{ id: 1, label: '', value: '' }]} onCustom={() => undefined} />);
-    for (const w of ['What the director needs', 'type="number"', 'value="210"', 'Track length (seconds)', "cut to the song&#x27;s length", 'type="checkbox"', 'k-sel', '<textarea', 'Add field', 'Field name', 'Value']) expect(h).toContain(w);
+    for (const w of ['What the director needs', 'inputMode="numeric"', 'value="210"', 'Track length (seconds)', "cut to the song&#x27;s length", 'type="checkbox"', '<textarea', 'Add field', 'Field name', 'Value']) expect(h).toContain(w);
   });
   it('shows a touched value over the default', () => {
     const f = fieldsFor(music);
