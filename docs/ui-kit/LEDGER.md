@@ -42,7 +42,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U2-T01 | done | kine-builder | kine-reviewer | a87e1c75 | 2 |
 | U2-T02 | done | kine-builder | kine-reviewer | 60cceec4 | 3 |
 | U2-T03 | done | kine-builder | kine-reviewer | a0236ec6 | 3 |
-| U2-T04 | todo | kine-builder | kine-reviewer | | 0 |
+| U2-T04 | done | kine-builder | kine-reviewer | bfbf63f1 | 2 |
 | U3-T01 | done | kine-builder | kine-reviewer | 1fc02166 | 2 |
 | U3-T02 | done | kine-builder | kine-reviewer | f62d02cb | 3 |
 | U3-T06 | done | kine-builder | kine-reviewer | f1e98eb1 | 2 |
@@ -60,7 +60,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U5-T04 | done | kine-builder | kine-reviewer | 2bce8cb5 | 2 |
 | U5-T05 | done | kine-builder | kine-reviewer | d6e59746 | 2 |
 | U5-T07 | done | kine-builder | kine-reviewer | 4521cee4 | 2 |
-| U5-T06 | blocked: review failed 3 times | kine-builder | kine-reviewer | ed107a8d | 3 |
+| U5-T06 | blocked: gate failed 3 times | kine-builder | kine-reviewer | ded87e64 | 3 |
 
 ## Token use per slice (owner fills from `out/run/usage.tsv` at slice close)
 
