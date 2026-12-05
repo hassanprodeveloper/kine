@@ -11,7 +11,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U1 | cut: 8 cards; order T01 → {T02 ∥ T03 ∥ T04} → {T05 ∥ T08} → T07 → T06 | verifier PASS (DL-125) |
 | U2 | cut: 4 cards; order T01 → T02 → T03 → T04 (all touch setup rows of `baseline.tsv`, A-U2-1) | verifier PASS (DL-125) |
 | U3 | cut: 6 cards; order T01 → {T02 ∥ T06} → T03 → {T04 ∥ T05} (A-U3-1, A-U3-2) | verifier PASS (DL-125) |
-| U4 | rows (cut after P0 go) | owner-approved shots |
+| U4 | cut: 5 cards; order T01 → {T02 ∥ T05} → {T03 ∥ T04} (A-U4-1) | verifier PASS (DL-125) |
 | U5 | cut: 7 cards; order T01 → {T02 ∥ T03 ∥ T04 ∥ T05 ∥ T07} → T06 (A-U5-2, A-U5-3) | verifier PASS (DL-125) |
 | U6 | rows (cut after P0 go) | owner-approved shots |
 | U7 | rows (cut after P0 go) | owner-approved shots |
@@ -49,6 +49,11 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U3-T03 | done | kine-builder | kine-reviewer | a81388fd | 2 |
 | U3-T04 | done | kine-builder | kine-reviewer | c136aa26 | 2 |
 | U3-T05 | done | kine-builder | kine-reviewer | d68c7b0d | 2 |
+| U4-T01 | todo | kine-builder | kine-reviewer | | 0 |
+| U4-T02 | todo | kine-builder | kine-reviewer | | 0 |
+| U4-T05 | todo | kine-builder | kine-reviewer | | 0 |
+| U4-T03 | todo | kine-builder | kine-reviewer | | 0 |
+| U4-T04 | todo | kine-builder | kine-reviewer | | 0 |
 | U5-T01 | done | kine-builder | kine-reviewer | 30c25955 | 2 |
 | U5-T02 | done | kine-builder | kine-reviewer | 8f51a540 | 2 |
 | U5-T03 | done | kine-builder | kine-reviewer | 633c5745 | 3 |

@@ -92,6 +92,15 @@
 | A-U3-T06-1 | **References Add is a kit Button, not FileTrigger.** Add calls `studio.attach` with no path so the engine opens the host picker (`useStudio.ts:365`); a renderer file input would bypass that. |
 | A-U3-T06-2 | **Refs drop via kit DropZone.** `onDrop` reads file items with `getFile()` and passes them to `onDropFiles`. If React Aria ignores H4's synthetic drop even after dragenter/dragover, the native handlers stay on the DropZone's child and the report says so. |
 | A-U5-T07-1 | **No GridList in the Shots strip in U5.** The strip's cards are `VideoCard`/`GenerationCard` (U8-T02 files) and the strip must keep its sideways wheel scroll (W22); any card-level kit selection is U8-T02's. |
+| A-U4-1 | **U4 runs T01 → {T02 ∥ T05} → {T03 ∥ T04}.** T01 first (fixture stub `projects.list`, needed for clean live shots). T02 before T04: both edit `R/fixtures/s6/providers-skills-spec.tsx` and its `baseline.tsv` rows, and T02 widens the G5 dialog helper that T03 and T04 rely on. T03 depends on T02 (same screen). Alternative: all five in sequence. |
+| A-U4-T01-1 | **Settings sections stay plain `k-section`/`k-setup` rows, no Disclosure.** Settings is not drawn in the handoff (`SettingsScreen.tsx:1-2`, `AboutSection.tsx:1-2`); collapsing sections would be new UI (README Goal). Labels left, kit control right, as today. |
+| A-U4-T01-2 | **About update toggles are kit Switches**, not Checkboxes (U4 notes "fields as kit Switch"; settings apply at once; A-U3-T05-3). Role changes from `checkbox` to `switch`; no spec reads it. |
+| A-U4-T01-3 | **Storage clean-up confirm stays inline** in its row (`role="alert"` question, Move to trash/Delete + Cancel as kit Buttons); a modal would be a layout change. |
+| A-U4-T02-1 | **Provider and skill rows are kit GridList items**, not ListBox options: rows hold Resume/Add key buttons and enable Switches, which a ListBox option cannot contain (A-U1-T02-1). Not-connected provider rows do not select (as today). |
+| A-U4-T02-2 | **Single-tab strip alignment** (DECISIONS U1-T06 resume (3)) is fixed by U4-T02 in `DestinationShell` (title bar `cellWidth` vs sidebar width) or, only if the cause is there, in `R/shell/TitleBar.tsx`; the report names the cause. |
+| A-U4-T03-1 | **Add provider's provider picker is a kit Select** (hand-built `role="combobox"` today) with the model summary as each item's description; the key field drops the mono font (A-U2-T03-3). |
+| A-U4-T04-1 | **SkillPicker is a kit MenuTrigger + Menu `selectionMode="multiple"`, not a ComboBox** as the U4 notes say: it toggles several skills and ends with a "Manage skills" action (11 §5, SK1 reads `menuitemcheckbox`); a ComboBox is single-select text entry. |
+| A-U4-T05-1 | **DL100 test 1 is fixed in the fixture**: `reportIssueSeed` also puts its two lessons into the project snapshot `lessons` (the Film node reads entities, `FilmNode.tsx:59-73`); no product change. Closes A-U5-T04-1. |
 
 ## 3. New UI rows (`A-<TaskID>-<n>`)
 
