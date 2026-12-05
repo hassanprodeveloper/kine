@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { CatalogModelsResult, StorageUsageResult } from '@kine/schema';
 import { getKine } from '../kine';
 import { messageOf } from '../home/ProjectList';
+import { Button, Select, SelectItem } from '../ui/kit';
 import { Mono } from '../onboarding/SetupRow';
 import { formatBytes } from '../onboarding/storage-check';
 import { DestinationShell, PageHead } from '../providers/DestinationShell';
@@ -78,19 +79,14 @@ function DefaultSelect({ id, label, options, value, onChange }: { id: string; la
   const shown = value !== null && options.some((o) => o.id === value) ? value : '';
   return (
     <div className="k-setup__row">
-      <div className="k-setup__main">
-        <label className="k-setup__title" htmlFor={id}>
-          {label}
-        </label>
-      </div>
-      <select id={id} className="k-sel" value={shown} onChange={(e) => onChange?.(e.target.value === '' ? null : e.target.value)}>
-        <option value="">None</option>
+      <Select id={id} label={label} selectedKey={shown} onSelectionChange={(k) => onChange?.(k === '' ? null : String(k))}>
+        <SelectItem id="">None</SelectItem>
         {options.map((o) => (
-          <option key={o.id} value={o.id}>
+          <SelectItem key={o.id} id={o.id}>
             {o.name}
-          </option>
+          </SelectItem>
         ))}
-      </select>
+      </Select>
     </div>
   );
 }
@@ -99,24 +95,19 @@ export function SettingsView({ usage = null, pending = null, onDeleteTakes, onPu
   return (
     <>
       <PageHead title="Settings" text="Default models, where Kine keeps your films, and the first-run setup." />
-      {error !== null ? <div role="alert" className="body" style={{ color: 'var(--danger)', marginBottom: 12 }}>{error}</div> : null}
+      {error !== null ? <div role="alert" className="body" style={{ color: 'var(--danger)', marginBottom: 'var(--space-3)' }}>{error}</div> : null}
       <section className="k-section" data-settings-section="defaults">
         <div className="k-setup">
           <DefaultSelect id="settings-default-video" label="Default video model" options={videoModels} value={videoModel} onChange={(v) => onDefault?.('videoModel', v)} />
           <DefaultSelect id="settings-default-image" label="Default image model" options={imageModels} value={imageModel} onChange={(v) => onDefault?.('imageModel', v)} />
           <div className="k-setup__row" data-settings-llm>
-            <div className="k-setup__main">
-              <label className="k-setup__title" htmlFor="settings-llm-concurrency">
-                Script steps at once
-              </label>
-            </div>
-            <select id="settings-llm-concurrency" className="k-sel" value={llmConcurrency} onChange={(e) => onLlmConcurrency?.(Number(e.target.value))}>
+            <Select id="settings-llm-concurrency" label="Script steps at once" selectedKey={String(llmConcurrency)} onSelectionChange={(k) => onLlmConcurrency?.(Number(k))}>
               {[1, 2, 3, 4].map((n) => (
-                <option key={n} value={n}>
+                <SelectItem key={n} id={String(n)}>
                   {n}
-                </option>
+                </SelectItem>
               ))}
-            </select>
+            </Select>
           </div>
         </div>
       </section>
@@ -134,9 +125,9 @@ export function SettingsView({ usage = null, pending = null, onDeleteTakes, onPu
                 ) : null}
               </div>
             </div>
-            <button type="button" className="k-btn k-btn--secondary k-btn--sm" data-action="reveal-data-folder" onClick={onReveal}>
+            <Button variant="secondary" size="sm" data-action="reveal-data-folder" onPress={onReveal}>
               Reveal data folder
-            </button>
+            </Button>
           </div>
           {usage !== null ? (
             <>
@@ -161,21 +152,21 @@ export function SettingsView({ usage = null, pending = null, onDeleteTakes, onPu
                 </div>
                 {pending !== null ? (
                   <>
-                    <button type="button" className="k-btn k-btn--danger k-btn--sm" data-action="confirm-cleanup" onClick={onConfirmCleanup}>
+                    <Button variant="danger" size="sm" data-action="confirm-cleanup" onPress={onConfirmCleanup}>
                       {pending.kind === 'takes' ? 'Move to trash' : 'Delete'}
-                    </button>
-                    <button type="button" className="k-btn k-btn--secondary k-btn--sm" data-action="cancel-cleanup" onClick={onCancelCleanup}>
+                    </Button>
+                    <Button variant="secondary" size="sm" data-action="cancel-cleanup" onPress={onCancelCleanup}>
                       Cancel
-                    </button>
+                    </Button>
                   </>
                 ) : (
                   <>
-                    <button type="button" className="k-btn k-btn--secondary k-btn--sm" data-action="delete-unselected-takes" onClick={onDeleteTakes}>
+                    <Button variant="secondary" size="sm" data-action="delete-unselected-takes" onPress={onDeleteTakes}>
                       Delete unselected takes
-                    </button>
-                    <button type="button" className="k-btn k-btn--secondary k-btn--sm" data-action="purge-proxies" onClick={onPurgeProxies}>
+                    </Button>
+                    <Button variant="secondary" size="sm" data-action="purge-proxies" onPress={onPurgeProxies}>
                       Purge proxies
-                    </button>
+                    </Button>
                   </>
                 )}
               </div>
@@ -190,9 +181,9 @@ export function SettingsView({ usage = null, pending = null, onDeleteTakes, onPu
               <div className="k-setup__title">Setup</div>
               <div className="k-setup__sub">Check Claude Code and your providers again.</div>
             </div>
-            <button type="button" className="k-btn k-btn--secondary k-btn--sm" data-action="run-setup" onClick={onRunSetup}>
+            <Button variant="secondary" size="sm" data-action="run-setup" onPress={onRunSetup}>
               Run setup again
-            </button>
+            </Button>
           </div>
         </div>
       </section>

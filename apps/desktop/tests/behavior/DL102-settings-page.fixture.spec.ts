@@ -14,13 +14,13 @@ test('DL102 settings page: sidebar entry, Storage and Setup', async ({ page }) =
 
 test('DL102 Reveal data folder sends app.revealDataFolder', async ({ page }) => {
   await page.goto('/?fixture=settings-page&source=live');
-  await page.locator('[data-action="reveal-data-folder"]').click();
+  await page.getByRole('button', { name: 'Reveal data folder' }).click();
   const sent = await page.evaluate(() => (window as unknown as { __kineFixtureCommands: { type: string }[] }).__kineFixtureCommands);
   expect(sent.map((c) => c.type)).toContain('app.revealDataFolder');
 });
 
 test('DL102 Run setup again shows the Welcome step', async ({ page }) => {
   await page.goto('/?fixture=settings-page&source=live');
-  await page.locator('[data-action="run-setup"]').click();
+  await page.getByRole('button', { name: 'Run setup again' }).click();
   await expect(page.getByText('Stays on this computer')).toBeVisible();
 });

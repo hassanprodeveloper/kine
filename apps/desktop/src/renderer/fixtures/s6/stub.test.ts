@@ -22,6 +22,11 @@ describe('S6 stub port', () => {
     expect(answerS6Query(seed, 'skill.list')).toBe(seed.skills);
   });
 
+  it('answers projects.list with no projects', async () => {
+    const client = createKineClient(createS6StubPort(seed));
+    await expect(client.query('projects.list', {})).resolves.toEqual({ projects: [] });
+  });
+
   it('rejects an unseeded query through the base stub', async () => {
     const client = createKineClient(createS6StubPort(seed));
     await expect(client.query('project.snapshot', { projectId: 'x' } as never)).rejects.toThrow(/no seed/);

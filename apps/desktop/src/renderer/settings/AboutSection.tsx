@@ -1,6 +1,7 @@
 // Settings → About (V15-T01, A-V15-T01-1): version, MIT licence, third-party notices, the ffmpeg source offer and the
 // data-honesty paragraph (12 §8). Not drawn in the handoff; built from the Settings `k-section` / `k-setup` rows.
 import { getKine } from '../kine';
+import { Switch } from '../ui/kit';
 import { Mono } from '../onboarding/SetupRow';
 import { useKine } from '../store';
 
@@ -42,14 +43,16 @@ export function AboutSection({ version = null, releaseRepo = null, updates, onCh
                 ? 'Update checks start once Kine has a public release.'
                 : 'Kine looks for a newer version when it starts and every 6 hours. It never downloads or installs anything by itself.'}
             </div>
-            <label className="k-check" data-about-toggle="check">
-              <input type="checkbox" checked={check} onChange={(e) => change({ 'updates.check': e.target.checked })} />
-              Check for updates
-            </label>
-            <label className="k-check" data-about-toggle="beta">
-              <input type="checkbox" checked={beta} disabled={!check} onChange={(e) => change({ 'updates.channel': e.target.checked ? 'beta' : 'latest' })} />
-              Include beta versions
-            </label>
+            <div data-about-toggle="check">
+              <Switch isSelected={check} onChange={(v) => change({ 'updates.check': v })}>
+                Check for updates
+              </Switch>
+            </div>
+            <div data-about-toggle="beta">
+              <Switch isSelected={beta} isDisabled={!check} onChange={(v) => change({ 'updates.channel': v ? 'beta' : 'latest' })}>
+                Include beta versions
+              </Switch>
+            </div>
           </div>
         </div>
         <div className="k-setup__row" data-about="license">

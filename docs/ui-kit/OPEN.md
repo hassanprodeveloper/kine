@@ -98,6 +98,7 @@
 | A-U4-T01-1 | **Settings sections stay plain `k-section`/`k-setup` rows, no Disclosure.** Settings is not drawn in the handoff (`SettingsScreen.tsx:1-2`, `AboutSection.tsx:1-2`); collapsing sections would be new UI (README Goal). Labels left, kit control right, as today. |
 | A-U4-T01-2 | **About update toggles are kit Switches**, not Checkboxes (U4 notes "fields as kit Switch"; settings apply at once; A-U3-T05-3). Role changes from `checkbox` to `switch`; no spec reads it. |
 | A-U4-T01-3 | **Storage clean-up confirm stays inline** in its row (`role="alert"` question, Move to trash/Delete + Cancel as kit Buttons); a modal would be a layout change. |
+| A-U4-T01-4 | **Select label sits above the control**, not in a left column: the kit Select stacks its `label`; moving it needs `K/` CSS (lane K). The `k-setup__row` is kept. |
 | A-U4-T02-1 | **Provider and skill rows are kit GridList items**, not ListBox options: rows hold Resume/Add key buttons and enable Switches, which a ListBox option cannot contain (A-U1-T02-1). Not-connected provider rows do not select (as today). |
 | A-U4-T02-2 | **Single-tab strip alignment** (DECISIONS U1-T06 resume (3)) is fixed by U4-T02 in `DestinationShell` (title bar `cellWidth` vs sidebar width) or, only if the cause is there, in `R/shell/TitleBar.tsx`; the report names the cause. |
 | A-U4-T03-1 | **Add provider's provider picker is a kit Select** (hand-built `role="combobox"` today) with the model summary as each item's description; the key field drops the mono font (A-U2-T03-3). |

@@ -8,8 +8,7 @@ describe('SettingsView LLM concurrency (V14-T09)', () => {
   it('offers 1 to 4 with the current value selected and reports a change', () => {
     const html = renderToStaticMarkup(<SettingsView drive={null} llmConcurrency={3} />);
     expect(html).toContain('Script steps at once');
-    expect(html).toMatch(/<option value="3" selected/);
-    expect(html).not.toContain('<option value="5"');
+    expect(html).toMatch(/Script steps at once[\s\S]*>3</);
     const calls: number[] = [];
     const out = SettingsView({ drive: null, onLlmConcurrency: (n) => calls.push(n) });
     expect(JSON.stringify(out)).toContain('settings-llm-concurrency');
@@ -23,7 +22,7 @@ describe('SettingsView (DL-102)', () => {
     expect(html).toContain('/Users/hassan/Kine</span> · 412 GB free on this drive');
     expect(html).toContain('Reveal data folder');
     expect(html).toContain('Run setup again');
-    expect(html).toContain('k-btn--secondary k-btn--sm');
+    expect(html).toContain('data-variant="secondary"');
   });
   it('wires both buttons', () => {
     const out = SettingsView({ drive: null, onReveal: () => undefined, onRunSetup: () => undefined });
@@ -34,9 +33,10 @@ describe('SettingsView (DL-102)', () => {
       <SettingsView drive={null} videoModels={[{ id: 'v1', name: 'Vid 1' }]} imageModels={[{ id: 'i1', name: 'Img 1' }]} imageModel="i1" />,
     );
     expect(html.indexOf('data-settings-section="defaults"')).toBeLessThan(html.indexOf('data-settings-section="storage"'));
-    expect(html).toContain('<option value="">None</option>');
-    expect(html).toContain('Vid 1');
-    expect(html).toMatch(/<option value="i1" selected/);
+    expect(html).toContain('Default video model');
+    expect(html).toContain('Default image model');
+    expect(html).toContain('None');
+    expect(html).toMatch(/Default image model[\s\S]*Img 1/);
   });
   it('renders both default selects (the None → null payload is in the behavior spec)', () => {
     const out = SettingsView({ drive: null, onDefault: () => undefined });
