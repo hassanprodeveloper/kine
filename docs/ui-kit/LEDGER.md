@@ -60,7 +60,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U5-T04 | done | kine-builder | kine-reviewer | 2bce8cb5 | 2 |
 | U5-T05 | done | kine-builder | kine-reviewer | d6e59746 | 2 |
 | U5-T07 | done | kine-builder | kine-reviewer | 4521cee4 | 2 |
-| U5-T06 | todo | kine-builder | kine-reviewer | | 0 |
+| U5-T06 | blocked: review failed 3 times | kine-builder | kine-reviewer | ed107a8d | 3 |
 
 ## Token use per slice (owner fills from `out/run/usage.tsv` at slice close)
 
@@ -71,6 +71,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U8-T01 | done | kine-builder | kine-reviewer | e8f67561 | 1 |
 | U3-T07 | done | kine-builder | kine-reviewer | 08f8ee43 | 2 |
 | U3-T09 | done | kine-builder | kine-reviewer | c90501a4 | 2 |
+| U3-T08 | done | kine-builder | kine-reviewer | 92b99ef8 | 2 |
 
 ## Guard G15 baseline (U0-T06)
 
