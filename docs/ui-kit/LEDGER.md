@@ -6,7 +6,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 
 | Phase | Status | Output |
 |---|---|---|
-| P0 Spike | todo (1 card, cut 2026-12-05) | owner go/no-go in `DECISIONS.md` |
+| P0 Spike | done, owner go 2026-12-05 | owner go/no-go in `DECISIONS.md` |
 | U0 | rows (cut after P0 go) | owner-approved shots |
 | U1 | rows (cut after P0 go) | owner-approved shots |
 | U2 | rows (cut after P0 go) | owner-approved shots |
