@@ -182,6 +182,9 @@ passed() { [ "$(grep -E '^RESULT: (PASS|FAIL)[[:space:]]*$' "$1" 2>/dev/null | t
 close() { # S<n>
   local s=$1 wt="$root/.worktrees/close-$1" dir="$run/close-$1"
   mkdir -p "$dir"
+  if [ -d "$wt" ] && git -C "$root" rev-parse -q --verify "close/$s" >/dev/null; then   # resume a stopped close: docs sync and drift sweep are already committed
+  say "$s: resuming close in $wt (verification only)"
+  else
   git -C "$root" worktree add -q "$wt" -b "close/$s" "$BR" || die "close worktree"
   (cd "$wt" && pnpm install --frozen-lockfile --prefer-offline > "$dir/install.log" 2>&1) || die "pnpm install"
   say "$s: docs sync"
@@ -193,6 +196,7 @@ close() { # S<n>
     "Drift sweep for slice $s, so the Opus verifier sees clean docs. For every card $PD/tasks/$s-T*.md collect the spec files and DL rows it names. In docs/spec/*.md find every sentence describing this slice's work and check each against the code it describes (packages/core/src, packages/schema/src, apps/desktop/src). Fix names, payloads, error forms and citations so the spec states what the code does. Convert any path:line citation in those sentences to path + symbol name (function, schema, constant). Where the spec promises behaviour the code lacks, mark it '(not built)' and add a line to docs/spec/PLAN.md Open items. Never edit a DL row in docs/spec/README.md; never edit code or tests. Run bash scripts/guard.sh. Write a short report listing each change to $PD/verification/$s-drift.md. If you changed anything, commit it as one commit 'docs(spec): $s drift sweep' (stage only docs files and the report); if nothing changed, make no commit. Reply in at most 80 words."
   if [ -n "$(git -C "$wt" status --porcelain)" ]; then   # the agent may leave edits uncommitted; keep the tree clean for the verifier
     git -C "$wt" add -A docs && git -C "$wt" commit -q -m "docs(spec): $s drift sweep" || die "$s: drift sweep commit"
+  fi
   fi
   say "$s: slice verification (Opus)"
   claude_call "$s" verify "$wt" "$dir/verify.json" --agent kine-verifier --max-turns 120 "${TOOLS_READ[@]}" \
