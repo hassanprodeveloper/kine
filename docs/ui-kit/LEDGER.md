@@ -49,7 +49,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U3-T03 | todo | kine-builder | kine-reviewer | | 0 |
 | U3-T04 | todo | kine-builder | kine-reviewer | | 0 |
 | U3-T05 | todo | kine-builder | kine-reviewer | | 0 |
-| U5-T01 | todo | kine-builder | kine-reviewer | | 0 |
+| U5-T01 | done | kine-builder | kine-reviewer | 30c25955 | 2 |
 | U5-T02 | todo | kine-builder | kine-reviewer | | 0 |
 | U5-T03 | todo | kine-builder | kine-reviewer | | 0 |
 | U5-T04 | todo | kine-builder | kine-reviewer | | 0 |
