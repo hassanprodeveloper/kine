@@ -35,3 +35,24 @@ test('DL93 a shot with an unusable model shows the warning row; Choose model ope
   await warning.getByRole('button', { name: 'Choose model' }).click();
   await expect(page.getByRole('menu')).toBeVisible();
 });
+
+test('DL93 keyboard: Enter opens the chip menu, arrows move, Enter picks, Escape closes and returns focus to the chip', async ({ page }) => {
+  await page.goto('/?fixture=canvas-full-pipeline&source=live');
+  const chip = page.locator('.k-vcard--empty[data-shot="SH05"]').getByTestId('model-chip');
+  await expect(chip).toBeVisible({ timeout: 15_000 });
+  await chip.focus();
+  await page.keyboard.press('Enter');
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitemradio').nth(1)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(chip).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(menu).toHaveCount(0);
+  await expect(chip).toHaveText('Kling 3.0');
+});

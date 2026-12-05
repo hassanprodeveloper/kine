@@ -29,12 +29,29 @@ test('C10 Tab to a node shows the kit focus ring and no selection outline until 
   await page.keyboard.press('Tab');
   const node = page.locator('.react-flow__node:focus').first();
   await expect(node).toBeAttached();
-  const o = await node.evaluate((el) => {
+  const probe = (el: Element) => {
+    const rgb = (v: string) => { const d = document.createElement('i'); d.style.color = v; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; };
     const cs = getComputedStyle(el);
-    const inner = el.querySelector('.k-node') as HTMLElement | null;
-    return { style: cs.outlineStyle, width: cs.outlineWidth, color: cs.outlineColor, ring: getComputedStyle(document.documentElement).getPropertyValue('--focus-ring').trim(), innerOutline: inner ? getComputedStyle(inner).outlineStyle : 'none' };
-  });
+    const inner = el.querySelector('.k-node');
+    const ics = inner ? getComputedStyle(inner) : null;
+    return {
+      style: cs.outlineStyle, width: cs.outlineWidth, color: cs.outlineColor, offset: cs.outlineOffset,
+      ring: rgb(getComputedStyle(document.documentElement).getPropertyValue('--focus-ring').trim()),
+      mark: rgb(getComputedStyle(document.documentElement).getPropertyValue('--brand-mark').trim()),
+      innerStyle: ics ? ics.outlineStyle : 'none', innerColor: ics ? ics.outlineColor : '',
+    };
+  };
+  const o = await node.evaluate(probe);
   expect(o.style).toBe('solid');
   expect(o.width).toBe('2px');
-  expect(o.innerOutline).toBe('none');
+  expect(o.offset).toBe('2px');
+  expect(o.color).toBe(o.ring);
+  expect(o.innerStyle).toBe('none');
+  await page.keyboard.press('Space');
+  const sel = node.locator('.k-node--selected');
+  await expect(sel).toHaveCount(1);
+  const s2 = await node.evaluate((el) => { const i = el.querySelector('.k-node--selected') as HTMLElement; const cs = getComputedStyle(i); return { style: cs.outlineStyle, width: cs.outlineWidth, color: cs.outlineColor }; });
+  expect(s2.style).toBe('solid');
+  expect(s2.width).toBe('2px');
+  expect(s2.color).toBe(o.mark);
 });
