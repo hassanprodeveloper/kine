@@ -28,5 +28,7 @@ test('G1 live-seeded: the approve dialog traps Tab, closes on Esc and returns fo
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
   await expect(panel.locator('.k-inspector__head .k-badge')).toHaveText('Not approved');
-  expect(await page.evaluate(() => (window as unknown as { __kineFixtureCommands: unknown[] }).__kineFixtureCommands)).toEqual([]);
+  // Only the read-only `shot.preflight` each shot card runs on mount (V17-T16) may have been sent; no user command.
+  const sent = await page.evaluate(() => (window as unknown as { __kineFixtureCommands: { type: string }[] }).__kineFixtureCommands.map((c) => c.type));
+  expect(sent.filter((t) => t !== 'shot.preflight')).toEqual([]);
 });
