@@ -1,10 +1,9 @@
-// Sequence menu (DL-106 (3); not drawn, composed from the drawn `k-menu`, `k-input`, `k-btn`): a trigger opening a `k-menu`.
+// Sequence menu (DL-106 (3); kit MenuTrigger + Menu, text steps in a kit Popover Dialog, A-U3-T04-2).
 // On a scene: Split here (starts a sequence at this scene, asks for a title) and Move to… (lists the other sequences).
-// On a sequence heading: Rename, Act label, Summary (each asks for text) and Merge into previous. Esc and an outside click close it (V13-T12).
+// On a sequence heading: Rename, Act label, Summary (each asks for text) and Merge into previous. Escape closes one layer and returns focus to the trigger.
 import { useRef, useState } from 'react';
-import { Icon } from '../shell/icons';
-import { IconButton } from '../ui';
-import { useDismiss } from '../ui/useDismiss';
+import { ChevronDown } from 'lucide-react';
+import { Button, Dialog, Form, IconButton, Menu, MenuItem, MenuTrigger, Popover, SubmenuTrigger, TextField } from '../ui/kit';
 
 export interface SequenceRef {
   id: string;
@@ -91,67 +90,79 @@ export interface SequenceMenuProps {
   initialStep?: Step;
 }
 
+type TextStep = 'split' | 'rename' | 'actLabel' | 'summary';
+const isText = (s: Step): s is TextStep => s !== 'menu' && s !== 'move';
+
 export function SequenceMenu({ target, onAction, initialOpen = false, initialStep = 'menu' }: SequenceMenuProps) {
-  const [open, setOpen] = useState(initialOpen);
   const [step, setStep] = useState<Step>(initialStep);
-  const [text, setText] = useState('');
-  const root = useRef<HTMLDivElement>(null);
-  useDismiss(root, open, () => setOpen(false));
+  const [text, setText] = useState(() => (isText(initialStep) ? FIELD[initialStep].initial(target) : ''));
+  const root = useRef<HTMLSpanElement>(null);
 
   const close = (): void => {
-    setOpen(false);
     setStep('menu');
+    setTimeout(() => root.current?.querySelector('button')?.focus(), 0);
   };
   const send = (a: SequenceAction | null): void => {
     if (a === null) return;
-    close();
+    setStep('menu');
     onAction(a);
   };
-  const go = (item: MenuItem): void => {
+  const items = menuItems(target);
+  const others = target.kind === 'scene' ? target.sequences.filter((s) => s.id !== target.sequenceId) : [];
+  const pick = (key: React.Key): void => {
+    const item = items.find((i) => i.step === key);
+    if (item === undefined) return;
     if (item.step === 'merge') return send(target.kind === 'sequence' ? { kind: 'merge', sequenceId: target.sequence.id } : null);
-    if (item.step === 'move') return setStep('move');
+    if (item.step === 'move') return;
     setText(FIELD[item.step].initial(target));
     setStep(item.step);
   };
 
   const label = target.kind === 'scene' ? 'Scene sequence menu' : 'Sequence menu';
+  const field = isText(step) ? FIELD[step] : null;
+  const action = isText(step) ? textAction(step, target, text) : null;
   return (
-    <div ref={root} className="nodrag" style={{ position: 'relative', display: 'inline-block' }} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-      <IconButton label={label} aria-haspopup="menu" aria-expanded={open} icon={<Icon name="chevd" size={16} />} onClick={() => (open ? close() : setOpen(true))} />
-      {open ? (
-        <div className="k-menu" role="menu" aria-label={label} style={{ position: 'absolute', top: '100%', right: 0, zIndex: 10 }}>
-          {step === 'menu'
-            ? menuItems(target).map((i) => (
-                <button key={i.step} type="button" className="k-menu__item" role="menuitem" disabled={i.disabled === true} onClick={() => go(i)}>
-                  <span>{i.label}</span>
-                </button>
-              ))
-            : null}
-          {step === 'move' && target.kind === 'scene'
-            ? target.sequences
-                .filter((s) => s.id !== target.sequenceId)
-                .map((s) => (
-                  <button key={s.id} type="button" className="k-menu__item" role="menuitem" onClick={() => send({ kind: 'move', sceneId: target.sceneId, sequenceId: s.id })}>
-                    <span>{s.title === '' ? 'Untitled' : s.title}</span>
-                  </button>
-                ))
-            : null}
-          {step !== 'menu' && step !== 'move' ? (
-            <form
-              className="k-section"
+    <span ref={root} className="nodrag" style={{ display: 'inline-block' }} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <MenuTrigger defaultOpen={initialOpen && !isText(initialStep)}>
+        <IconButton aria-label={label} icon={ChevronDown} />
+        <Menu aria-label={label} onAction={pick} disabledKeys={items.filter((i) => i.disabled === true).map((i) => i.step)}>
+          {items.map((i) =>
+            i.step === 'move' ? (
+              <SubmenuTrigger key={i.step}>
+                <MenuItem id={i.step}>{i.label}</MenuItem>
+                <Menu aria-label={i.label} onAction={(k) => target.kind === 'scene' && send({ kind: 'move', sceneId: target.sceneId, sequenceId: String(k) })}>
+                  {others.map((s) => (
+                    <MenuItem key={s.id} id={s.id}>
+                      {s.title === '' ? 'Untitled' : s.title}
+                    </MenuItem>
+                  ))}
+                </Menu>
+              </SubmenuTrigger>
+            ) : (
+              <MenuItem key={i.step} id={i.step}>
+                {i.label}
+              </MenuItem>
+            ),
+          )}
+        </Menu>
+      </MenuTrigger>
+      <Popover triggerRef={root} isOpen={field !== null} onOpenChange={(o) => !o && close()} placement="bottom end">
+        {field !== null ? (
+          <Dialog aria-label={items.find((i) => i.step === step)?.label ?? field.label}>
+            <Form
               onSubmit={(e) => {
                 e.preventDefault();
-                send(textAction(step, target, text));
+                send(action);
               }}
             >
-              <input className="k-input" aria-label={FIELD[step].label} placeholder={FIELD[step].label} value={text} autoFocus onChange={(e) => setText(e.target.value)} />
-              <button type="submit" className="k-btn k-btn--primary k-btn--sm" disabled={textAction(step, target, text) === null}>
+              <TextField label={field.label} value={text} onChange={setText} autoFocus />
+              <Button type="submit" variant="primary" size="sm" isDisabled={action === null}>
                 Save
-              </button>
-            </form>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
+              </Button>
+            </Form>
+          </Dialog>
+        ) : null}
+      </Popover>
+    </span>
   );
 }

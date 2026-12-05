@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ReactElement } from 'react';
 import { createKineStore, kineStore, select, setView } from '../store';
-import { ListRows, buildList } from './ProjectList';
+import { buildList, listRows } from './ProjectList';
 
 const entities = {
   scenes: { sB: { order_key: 'b', slugline: 'INT. B', approved_at: null }, sA: { order_key: 'a', slugline: 'INT. A', approved_at: 1 } },
@@ -41,13 +40,13 @@ describe('project list (PL-43)', () => {
 });
 
 describe('row clicks', () => {
-  it('a scene row and a shot row call select and open their panels; no command is involved', () => {
-    const [scene] = buildList({ entities });
-    const frag = ListRows({ scene: scene!, selectedId: null }) as ReactElement<{ children: ReactElement<{ onClick?: () => void }>[] | ReactElement<{ onClick?: () => void }> }>;
-    const [sceneRow, shotRows] = frag.props.children as [ReactElement<{ onClick: () => void }>, ReactElement<{ onClick: () => void }>[]];
-    sceneRow.props.onClick();
+  it('listRows gives a scene row and shot rows (no card: disabled) whose id and kind select the right panel; no command is involved', () => {
+    const rows = listRows(buildList({ entities }));
+    expect(rows.map((r) => [r.id, r.kind, r.disabled])).toEqual([['sA', 'scene', false], ['c1', 'card', false], ['h2', 'card', true], ['sB', 'scene', false]]);
+    expect(rows[2]!.cells).toEqual(['SH02', 'draft spec', '—', '—']);
+    select({ kind: rows[0]!.kind, id: rows[0]!.id });
     expect(kineStore.getState().ui).toMatchObject({ selection: { kind: 'scene', id: 'sA' }, rightPanel: 'scene' });
-    shotRows[0]!.props.onClick();
+    select({ kind: rows[1]!.kind, id: rows[1]!.id });
     expect(kineStore.getState().ui).toMatchObject({ selection: { kind: 'card', id: 'c1' }, rightPanel: 'inspector' });
   });
 });
