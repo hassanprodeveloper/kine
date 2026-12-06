@@ -191,7 +191,7 @@ function EditWithClaude(p: Pick<ScenePanelProps, 'exchanges' | 'draft' | 'onDraf
             </div>
             <div style={{ display: 'flex', gap: 'var(--spacing-2)', flexWrap: 'wrap' }}>
               {x.changed.map((c) => (
-                <span key={c} className="k-mini">
+                <span key={c} className="k-mini" data-scene="chip">
                   {c}
                 </span>
               ))}
@@ -228,14 +228,14 @@ export function ScenePanel(p: ScenePanelProps) {
         <span style={{ color: 'var(--text-secondary)' }}>
           <Icon name="film" size={17} />
         </span>
-        <span className="k-inspector__title">{p.heading}</span>
+        <span className="k-inspector__title" data-panel="title">{p.heading}</span>
         {p.approved ? (
-          <span className="k-badge k-badge--success">
+          <span className="k-badge k-badge--success" data-panel="approval">
             <Icon name="check" size={12} strokeWidth={2} />
             Approved
           </span>
         ) : (
-          <span className="k-badge">
+          <span className="k-badge" data-panel="approval">
             <Icon name="clock" size={12} strokeWidth={2} />
             Not approved
           </span>

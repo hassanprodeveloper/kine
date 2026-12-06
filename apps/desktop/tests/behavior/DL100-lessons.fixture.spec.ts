@@ -26,7 +26,7 @@ test('DL100 the Film node Lessons dialog approves a suggestion and switches an a
 
 test('DL100 the take overlay lists the lesson its run was given', async ({ page }) => {
   await page.goto('/?fixture=report-issue&source=live');
-  const card = page.locator('[data-testid="generation-card"].k-vcard--ready').filter({ hasText: 'SH02' }).first();
+  const card = page.locator('[data-testid="generation-card"][data-state="ready"]').filter({ hasText: 'SH02' }).filter({ hasNot: page.getByTestId('card-badge') }).first();
   await expect(card).toBeVisible({ timeout: 15_000 });
   await card.click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Report issue' }).click();

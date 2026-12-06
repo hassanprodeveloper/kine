@@ -12,7 +12,7 @@ async function openTess(page: Page): Promise<void> {
   await page.goto('/?fixture=elements-tess&source=live');
   await expect(page.getByTestId('elements-node')).toBeAttached({ timeout: 15_000 });
   await page.getByTestId('elements-node').getByTestId('element-card').filter({ hasText: 'Tess' }).click();
-  await expect(panel(page).locator('.k-inspector__title')).toHaveText('Tess');
+  await expect(panel(page).locator('[data-panel="title"]')).toHaveText('Tess');
 }
 
 test('DL98 the strip shows v01 locked and v02; Compare opens both', async ({ page }) => {

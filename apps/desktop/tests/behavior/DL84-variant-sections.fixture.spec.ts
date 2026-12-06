@@ -11,7 +11,7 @@ async function openSarah(page: Page): Promise<void> {
   await page.goto('/?fixture=elements-sarah&source=live');
   await expect(page.getByTestId('elements-node')).toBeAttached({ timeout: 15_000 });
   await page.getByTestId('elements-node').getByTestId('element-card').filter({ hasText: 'Sarah' }).click();
-  await expect(panel(page).locator('.k-inspector__title')).toHaveText('Sarah');
+  await expect(panel(page).locator('[data-panel="title"]')).toHaveText('Sarah');
 }
 
 test('DL84 the tab is "Character sheets" with two sections, Variant 1 empty and Variant 2 with its image', async ({ page }) => {
@@ -38,7 +38,7 @@ test('DL84 Add variant adds a third section named Variant 3', async ({ page }) =
 test('DL84 pressing the image opens the viewer titled with the variant; Esc closes it; the preview has no badge', async ({ page }) => {
   await openSarah(page);
   const preview = panel(page).getByTestId('variant-section').nth(1).getByTestId('sheet-preview');
-  await expect(preview.locator('.k-badge')).toHaveCount(0);
+  await expect(preview).toHaveText('');
   await expect(preview).not.toContainText(/take/i);
   await preview.click();
   const viewer = page.getByRole('dialog', { name: 'Variant 2' });
@@ -52,5 +52,5 @@ test('DL84 the Elements card shows Sarah\'s sheet, not the placeholder', async (
   await openSarah(page);
   const card = page.getByTestId('elements-node').getByTestId('element-card').filter({ hasText: 'Sarah' });
   await expect(card.locator('img')).toBeVisible();
-  await expect(card.locator('.k-badge')).toHaveText('Ready');
+  await expect(card.getByText('Ready', { exact: true })).toBeVisible();
 });

@@ -11,11 +11,11 @@ const sent = (page: Page): Promise<Sent> => page.evaluate(() => (window as unkno
 test('R2 live-seeded: the exchange, its chips, Undo and the draft are shown', async ({ page }) => {
   await page.goto('/?fixture=scene-review&source=live');
   const edit = page.getByRole('complementary', { name: 'Scene details' }).locator('[data-scene="edit"]');
-  await expect(edit.locator('.k-overline')).toHaveText('Edit with Claude');
+  await expect(edit.getByText('Edit with Claude', { exact: true })).toBeVisible();
   await expect(edit.locator('[data-scene="request"]')).toHaveText('Move the engine failure to the start and make it rain.');
   const reply = edit.locator('[data-scene="reply"]');
   await expect(reply).toContainText('Updated the scene. The engine fails in the first line and the weather is rain.');
-  await expect(reply.locator('.k-mini')).toHaveText(['Scene text', 'Weather: rain']);
+  await expect(reply.locator('[data-scene="chip"]')).toHaveText(['Scene text', 'Weather: rain']);
   await expect(reply.getByRole('button', { name: 'Undo' })).toBeEnabled();
   await expect(edit.getByRole('textbox')).toHaveValue('Give Mara a line about the radio.');
   await expect(edit).toContainText('Claude can edit the text, characters, looks and location of this scene only.');

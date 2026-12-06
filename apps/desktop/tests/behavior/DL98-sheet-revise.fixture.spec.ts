@@ -12,7 +12,7 @@ test('DL98 Inspect lists the issues; Revise sends the ticked issue and the instr
   await page.goto('/?fixture=elements-tess&source=live');
   await expect(page.getByTestId('elements-node')).toBeAttached({ timeout: 15_000 });
   await page.getByTestId('elements-node').getByTestId('element-card').filter({ hasText: 'Tess' }).click();
-  await expect(panel(page).locator('.k-inspector__title')).toHaveText('Tess');
+  await expect(panel(page).locator('[data-panel="title"]')).toHaveText('Tess');
   await panel(page).getByRole('button', { name: 'Inspect', exact: true }).first().click();
   const dialog = page.getByRole('dialog', { name: /Revise sheet/ });
   await expect(dialog.getByText('Claude is inspecting…').first()).toBeVisible();

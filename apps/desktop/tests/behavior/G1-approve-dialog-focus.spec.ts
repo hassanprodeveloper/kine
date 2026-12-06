@@ -32,5 +32,5 @@ test('G1 the approve dialog traps Tab, closes on Esc and returns focus to Approv
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
   // Esc cancels: nothing changed.
-  await expect(panel.locator('.k-inspector__head .k-badge')).toHaveText('Not approved');
+  await expect(panel.locator('[data-panel="approval"]')).toHaveText('Not approved');
 });

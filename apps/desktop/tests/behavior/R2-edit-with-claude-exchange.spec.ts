@@ -7,11 +7,11 @@ test.use({ viewport: { width: 1440, height: 1640 } });
 test('R2 the Edit with Claude section keeps the request, the reply, the changed-field chips and Undo', async ({ page }) => {
   await page.goto('/?fixture=scene-review');
   const edit = page.getByRole('complementary', { name: 'Scene details' }).locator('[data-scene="edit"]');
-  await expect(edit.locator('.k-overline')).toHaveText('Edit with Claude');
+  await expect(edit.getByText('Edit with Claude', { exact: true })).toBeVisible();
   await expect(edit.locator('[data-scene="request"]')).toHaveText('Move the engine failure to the start and make it rain.');
   const reply = edit.locator('[data-scene="reply"]');
   await expect(reply).toContainText('Updated the scene. The engine fails in the first line and the weather is rain.');
-  await expect(reply.locator('.k-mini')).toHaveText(['Scene text', 'Weather: rain']);
+  await expect(reply.locator('[data-scene="chip"]')).toHaveText(['Scene text', 'Weather: rain']);
   await expect(reply.getByRole('button', { name: 'Undo' })).toBeEnabled();
 
   const box = edit.getByRole('textbox');

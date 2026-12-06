@@ -23,11 +23,11 @@ test('R3 Approve scene opens the irreversible confirmation; Cancel changes nothi
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toHaveCount(0);
   expect(await panel.innerText()).toBe(before);
-  await expect(panel.locator('.k-inspector__head .k-badge')).toHaveText('Not approved');
+  await expect(panel.locator('[data-panel="approval"]')).toHaveText('Not approved');
 
   await panel.getByRole('button', { name: 'Approve scene' }).click();
   await dialog.getByRole('button', { name: 'Approve scene' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(panel.locator('.k-inspector__head .k-badge')).toHaveText('Approved');
+  await expect(panel.locator('[data-panel="approval"]')).toHaveText('Approved');
   await expect(panel.getByRole('button', { name: 'Approve scene' })).toHaveCount(0);
 });

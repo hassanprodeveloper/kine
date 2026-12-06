@@ -17,5 +17,5 @@ test('DL89 scene panel rows show the subject sheet or the "No sheet" placeholder
   await expect(ben.getByTestId('scene-asset-empty')).toContainText('No sheet');
   await sarah.click();
   const panel = page.getByRole('complementary', { name: 'Element details' });
-  await expect(panel.locator('.k-inspector__title')).toHaveText('Sarah');
+  await expect(panel.locator('[data-panel="title"]')).toHaveText('Sarah');
 });

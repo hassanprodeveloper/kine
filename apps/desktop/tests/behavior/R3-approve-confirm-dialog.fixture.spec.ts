@@ -37,7 +37,7 @@ test('R3 live-seeded: Approve scene opens the confirmation and sends nothing; Ca
   await expect(dialog).toHaveCount(0);
   expect(await approveSceneId(page)).toBeNull();
   expect(await sent(page)).toEqual([]);
-  await expect(panel.locator('.k-inspector__head .k-badge')).toHaveText('Not approved');
+  await expect(panel.locator('[data-panel="approval"]')).toHaveText('Not approved');
 });
 
 test('R3 live-seeded: Confirm sends one scene.approve for the selected scene and closes the confirmation', async ({ page }) => {

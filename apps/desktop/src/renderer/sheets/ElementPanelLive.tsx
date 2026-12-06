@@ -179,7 +179,7 @@ export function ElementPanel({ projectId, subjectId, initialTab = 'looks' }: { p
             <Icon name="user" size={17} />
           </span>
         ) : null}
-        <span className="k-inspector__title">{sub.name}</span>
+        <span className="k-inspector__title" data-panel="title">{sub.name}</span>
         <IconButton aria-label="Close" icon={ICONS.x} onPress={() => select(null)} />
       </div>
       <div style={{ flex: 1 }}>

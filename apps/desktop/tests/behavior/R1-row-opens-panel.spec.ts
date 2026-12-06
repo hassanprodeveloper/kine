@@ -8,7 +8,7 @@ test('R1 live-seeded: a Scenes row press opens the scene panel with that scene',
   await page.goto('/?fixture=scene-review&source=live');
   const panel = page.getByRole('complementary', { name: 'Scene details' });
   await expect(panel).toBeVisible();
-  await expect(panel.locator('.k-inspector__title')).toHaveText('S05 · EXT. OPEN WATER - NIGHT');
+  await expect(panel.locator('[data-panel="title"]')).toHaveText('S05 · EXT. OPEN WATER - NIGHT');
 
   await page.evaluate(() => (window as unknown as StoreWin).__kineStore.setState((s) => ({ ui: { ...s.ui, selection: null, rightPanel: null } })));
   await expect(panel).toHaveCount(0);
@@ -16,7 +16,7 @@ test('R1 live-seeded: a Scenes row press opens the scene panel with that scene',
   // Row 4 of the Scenes node ("The last ferry" in the reference; the seed's own slugline is shown).
   await page.getByTestId('scenes-node').getByTestId('scene-row').nth(3).getByRole('button').first().click();
   await expect(panel).toBeVisible();
-  await expect(panel.locator('.k-inspector__title')).toContainText('S04 ·');
+  await expect(panel.locator('[data-panel="title"]')).toContainText('S04 ·');
   expect(await panel.evaluate((el) => el.getBoundingClientRect().width)).toBe(420);
   const ui = await page.evaluate(() => (window as unknown as StoreWin).__kineStore.getState().ui);
   expect(ui.rightPanel).toBe('scene');

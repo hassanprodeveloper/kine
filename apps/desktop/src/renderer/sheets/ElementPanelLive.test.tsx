@@ -51,7 +51,7 @@ describe('ElementPanel (DL-71)', () => {
 
   it('opens on the sheets tab: head with the name and a close button, the three tabs, one section per variant, Add variant', () => {
     const html = panel('c1');
-    expect(html).toContain('class="k-inspector__title">Ali<');
+    expect(html).toContain('class="k-inspector__title" data-panel="title">Ali<');
     expect(html).toContain('aria-label="Close"');
     expect(html).toContain('aria-label="Element tabs"');
     expect(html).toMatch(/aria-selected="true"[^>]*>Character sheets</);

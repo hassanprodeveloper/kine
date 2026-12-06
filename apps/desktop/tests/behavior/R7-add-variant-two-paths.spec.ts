@@ -13,7 +13,7 @@ const openElement = async (page: Page, name: string) => {
   await page.goto('/?fixture=canvas-node-spec&source=live');
   await page.getByTestId('element-card').filter({ hasText: name }).click();
   const panel = page.getByRole('complementary', { name: 'Element details' });
-  await expect(panel.locator('.k-inspector__title')).toHaveText(name);
+  await expect(panel.locator('[data-panel="title"]')).toHaveText(name);
   return panel;
 };
 

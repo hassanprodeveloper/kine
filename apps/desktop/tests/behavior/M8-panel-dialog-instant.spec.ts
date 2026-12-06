@@ -4,12 +4,12 @@ import { expect, test } from '@playwright/test';
 test.describe('fixture', () => {
   test.use({ viewport: { width: 1440, height: 1640 } });
 
-  test('M8 .k-detail and the kit ModalOverlay, Modal and Dialog have no transition or animation and show at full opacity', async ({ page }) => {
+  test('M8 the scene panel and the kit ModalOverlay, Modal and Dialog have no transition or animation and show at full opacity', async ({ page }) => {
     await page.goto('/?fixture=scene-review');
     await page.getByRole('complementary', { name: 'Scene details' }).getByRole('button', { name: 'Approve scene' }).click();
     // Read in the same task as the click lands: the dialog must already be at its final state.
     const motion = await page.evaluate(() =>
-      ['.k-detail', '.react-aria-ModalOverlay', '.react-aria-Modal', '.react-aria-Dialog'].map((s) => {
+      ['aside[aria-label="Scene details"]', '.react-aria-ModalOverlay', '.react-aria-Modal', '.react-aria-Dialog'].map((s) => {
         const el = document.querySelector(s);
         if (el === null) return { s, present: false, still: false, opacity: '' };
         const cs = getComputedStyle(el);

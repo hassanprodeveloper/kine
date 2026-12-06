@@ -8,7 +8,7 @@ test.use({ viewport: { width: 3528, height: 1560 } });
 
 test('DL99 report on a take sends both commands, shows the issues and revises the ticked ones', async ({ page }) => {
   await page.goto('/?fixture=report-issue&source=live');
-  const card = page.locator('[data-testid="generation-card"].k-vcard--ready').filter({ hasText: 'SH02' }).first();
+  const card = page.locator('[data-testid="generation-card"][data-state="ready"]').filter({ hasText: 'SH02' }).filter({ hasNot: page.getByTestId('card-badge') }).first();
   await expect(card).toBeVisible({ timeout: 15_000 });
   await card.click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Report issue' }).click();

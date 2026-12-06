@@ -28,18 +28,18 @@ test('M8 live-seeded: the Outline aside and the inspector open instantly', async
   await page.goto('/?fixture=canvas-app-view&source=live');
   await expect(page.getByRole('complementary', { name: 'Outline' })).toBeVisible();
   await stillAfter(page, { selection: null, rightPanel: null }, []);
-  await expect(page.locator('.k-inspector')).toHaveCount(0);
-  const inspector = await stillAfter(page, { selection: { kind: 'node', id: 'n1' }, rightPanel: 'inspector' }, ['aside[aria-label="Outline"]', '.k-inspector']);
+  await expect(page.getByRole('complementary', { name: 'Inspector' })).toHaveCount(0);
+  const inspector = await stillAfter(page, { selection: { kind: 'node', id: 'n1' }, rightPanel: 'inspector' }, ['aside[aria-label="Outline"]', 'aside[aria-label="Inspector"]']);
   for (const m of inspector) expect(m).toEqual({ s: m.s, present: true, still: true, opacity: '1' });
 });
 
-// The scene panel frame (S2-T11a): on the live-seeded scene-review the `.k-detail` frame is at its final state as soon as a
+// The scene panel frame (S2-T11a): on the live-seeded scene-review the scene panel frame is at its final state as soon as a
 // scene is selected (no transition, no animation, opacity 1); its content follows the `scene.detail` query.
 test('M8 live-seeded: the scene panel frame opens instantly', async ({ page }) => {
   await page.goto('/?fixture=scene-review&source=live');
-  await expect(page.locator('.k-detail')).toHaveCount(1);
+  await expect(page.getByRole('complementary', { name: 'Scene details' })).toHaveCount(1);
   await stillAfter(page, { selection: null, rightPanel: null }, []);
-  await expect(page.locator('.k-detail')).toHaveCount(0);
-  const panel = await stillAfter(page, { selection: { kind: 'scene', id: 's1' }, rightPanel: 'scene' }, ['.k-detail']);
+  await expect(page.getByRole('complementary', { name: 'Scene details' })).toHaveCount(0);
+  const panel = await stillAfter(page, { selection: { kind: 'scene', id: 's1' }, rightPanel: 'scene' }, ['aside[aria-label="Scene details"]']);
   for (const m of panel) expect(m).toEqual({ s: m.s, present: true, still: true, opacity: '1' });
 });

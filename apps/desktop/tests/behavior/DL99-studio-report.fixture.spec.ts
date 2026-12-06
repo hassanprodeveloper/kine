@@ -10,7 +10,7 @@ test.use({ viewport: { width: 1440, height: 1480 } });
 
 test('DL99 report an issue on a ready studio image sends take.reportIssue with that take id', async ({ page }) => {
   await page.goto('/?fixture=home-a-history&source=live');
-  const card = page.locator('.k-gen[data-state="ready"]').filter({ hasText: 'Harbour at dawn' });
+  const card = page.locator('[data-state="ready"]').filter({ hasText: 'Harbour at dawn' });
   await expect(card).toBeVisible({ timeout: 15_000 });
   await card.getByRole('button', { name: 'Report issue' }).click();
   const panel = page.getByTestId('report-issue');

@@ -5,7 +5,7 @@ test.use({ viewport: { width: 3528, height: 1560 } });
 
 test('G1 Esc closes the overlay and focus returns to the card', async ({ page }) => {
   await page.goto('/?fixture=canvas-full-pipeline&source=live');
-  const card = page.locator('[data-testid="generation-card"]:not(.k-vcard--waiting)').filter({ hasText: 'SH01' }).first();
+  const card = page.locator('[data-testid="generation-card"]:not([data-state="none"])').filter({ hasText: 'SH01' }).first();
   await expect(card).toBeVisible({ timeout: 15_000 });
   await card.focus();
   await page.keyboard.press('Enter');
