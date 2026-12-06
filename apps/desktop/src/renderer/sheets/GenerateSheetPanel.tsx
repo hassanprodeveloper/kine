@@ -130,7 +130,7 @@ export function GenerateSheetPanelView(p: GenerateSheetPanelViewProps) {
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <Button variant="secondary" size="sm" isDisabled>
               <Icon name="plus" size={16} />
-              Add
+              <span>Add</span>
             </Button>
           </div>
           <span className="k-field__help">
@@ -183,7 +183,7 @@ export function GenerateSheetPanelView(p: GenerateSheetPanelViewProps) {
           onPress={p.onGenerate}
         >
           <Icon name="sparkle" size={15} />
-          Generate sheet
+          <span>Generate sheet</span>
         </Button>
       </DialogFooter>
     </>

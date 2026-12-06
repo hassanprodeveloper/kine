@@ -106,7 +106,7 @@ describe('other views', () => {
     expect(html).toContain('The locked Jacket sheet is attached automatically.');
     expect(html).toContain('One image: front (no head), back, face');
     expect(html).not.toContain('Sheet prompt');
-    expect(html).toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>).)*Generate sheet<\/button>/);
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>).)*Generate sheet(?:<\/span>)?<\/button>/);
     expect(html).not.toMatch(/<button[^>]*disabled[^>]*>Generate prompt<\/button>/);
     expect(renderToStaticMarkup(<GenerateSheetPanelView {...p} draft={{ ...draft, description: ' ' }} />)).toMatch(/<button[^>]*disabled[^>]*>Generate prompt<\/button>/);
     const writing = renderToStaticMarkup(<GenerateSheetPanelView {...p} draft={{ ...draft, status: 'writing' }} />);
@@ -115,11 +115,11 @@ describe('other views', () => {
     expect(writing).toContain('data-indeterminate="true"');
     const ready = renderToStaticMarkup(<GenerateSheetPanelView {...p} draft={{ ...draft, status: 'ready', prompt: 'A sheet of Ali' }} />);
     expect(ready).toContain('A sheet of Ali');
-    expect(ready).not.toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>).)*Generate sheet<\/button>/);
+    expect(ready).not.toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>).)*Generate sheet(?:<\/span>)?<\/button>/);
     const none = renderToStaticMarkup(<GenerateSheetPanelView {...p} models={[]} modelId={null} />);
     expect(none).toContain('Providers');
     expect(none).toMatch(/<button[^>]*disabled[^>]*>Generate prompt<\/button>/);
-    expect(none).toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>).)*Generate sheet<\/button>/);
+    expect(none).toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>).)*Generate sheet(?:<\/span>)?<\/button>/);
     expect(none).toContain('No image model chosen');
     expect(renderToStaticMarkup(<GenerateSheetPanelView {...p} kind="prop" />)).toContain('Describe the variant');
     expect(panelCopy('character', 'Ali', 'Variant 2').title).toBe('Generate sheet · Ali · Variant 2');

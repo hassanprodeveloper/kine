@@ -41,7 +41,7 @@ export function UploadSheetPanelView(p: UploadSheetPanelViewProps) {
           <span className="k-field__help">PNG or JPG. One image holding every view.</span>
           <Button variant="secondary" size="sm" isDisabled={p.busy} onPress={p.onChoose}>
             <Icon name="image" size={15} />
-            Choose file
+            <span>Choose file</span>
           </Button>
         </div>
         {p.file !== null && p.file.ok ? (
