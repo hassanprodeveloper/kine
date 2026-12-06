@@ -6,3 +6,6 @@ packages/schema/src/*/index.ts merge=union
 docs/film-workflow/OPEN.md merge=union
 docs/film-workflow/DECISIONS.md merge=union
 docs/film-workflow/DOC-SYNC.md merge=union
+# append-only plan files: concurrent rows add rows at the end, keep both sides on rebase
+docs/ui-kit/OPEN.md merge=union
+docs/ui-kit/DECISIONS.md merge=union
