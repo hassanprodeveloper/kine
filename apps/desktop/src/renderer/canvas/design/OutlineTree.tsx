@@ -12,7 +12,7 @@ export type OutlineState = 'ok' | 'run';
 
 const DOT: Record<OutlineState, string> = { ok: 'var(--success)', run: 'var(--brand-mark)' };
 
-/** The rows' own disclosure glyphs: the kit Tree draws the one chevron on rows that have children; a row without children keeps its glyph in the icon slot as the cue. */
+/** The rows' own disclosure glyphs: the kit Tree draws the one chevron on rows that have children; a row without children draws its own icon in that same column (no chevron: it cannot expand). */
 const DISCLOSURE: ReadonlySet<IconKey> = new Set<IconKey>(['chevr', 'chevd']);
 
 export interface OutlineRow {
@@ -66,9 +66,11 @@ function renderNode(n: OutlineNode) {
   return (
     <TreeItem key={r.id} id={r.id} textValue={r.label} hasChildItems={n.children.length > 0} data-outline={r.id}>
       <TreeItemContent>
-        <span className={styles['slot']} aria-hidden="true">
-          {r.icon !== null && (!DISCLOSURE.has(r.icon) || n.children.length === 0) && <Icon name={r.icon} size={15} />}
-        </span>
+        {n.children.length === 0 && r.icon !== null && !DISCLOSURE.has(r.icon) && (
+          <span className={styles['slot']} aria-hidden="true">
+            <Icon name={r.icon} size={15} />
+          </span>
+        )}
         <span className="k-tree__label">{r.label}</span>
         {r.state !== undefined && <span className="k-dot" style={{ color: DOT[r.state] }} />}
       </TreeItemContent>
