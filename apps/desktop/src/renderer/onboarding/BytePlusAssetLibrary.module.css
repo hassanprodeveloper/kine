@@ -4,7 +4,7 @@
   flex-direction: column;
   gap: var(--space-3);
   padding-top: var(--space-3);
-  border-top: var(--border-width) solid var(--divider);
+  border-top: 1px solid var(--border);
 }
 
 .header {
@@ -15,15 +15,11 @@
 }
 
 .title {
-  font-size: var(--text-sm);
-  line-height: var(--text-sm-lh);
-  font-weight: var(--weight-semibold);
-  color: var(--text-strong);
+  font-weight: 600;
+  color: var(--text);
 }
 
 .help {
-  font-size: var(--text-xs);
-  line-height: var(--text-xs-lh);
   color: var(--text-muted);
 }
 
@@ -44,15 +40,13 @@
 }
 
 .label {
-  font-size: var(--text-xs);
-  line-height: var(--text-xs-lh);
-  font-weight: var(--weight-medium);
+  font-weight: 500;
   color: var(--text-secondary);
 }
 
 .mask {
   font-family:var(--font-mono);
-  color: var(--text-primary);
+  color: var(--text);
 }
 
 .actions {

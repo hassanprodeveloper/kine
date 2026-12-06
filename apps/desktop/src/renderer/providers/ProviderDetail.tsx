@@ -122,7 +122,7 @@ export function ProviderDetail({ row, models, offline = false, busy = null, erro
               style={{ flex: 1 }}
             />
             {/* Aligned with the input row: the label's line plus its margin (kit Label). */}
-            <div style={{ flexShrink: 0, marginTop: 'calc(var(--text-sm-lh) + var(--space-2))' }}>
+            <div style={{ flexShrink: 0, marginTop: 'calc(var(--space-5) + var(--space-2))' }}>
               <Button variant="secondary" size="sm" isDisabled={busy !== null || draft.trim() === ''} onPress={send}>
                 {busy === 'replace' ? 'Testing' : 'Test key'}
               </Button>

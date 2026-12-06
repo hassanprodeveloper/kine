@@ -38,7 +38,7 @@ export function SuggestedLessons({ lessons, stream, onChanged }: SuggestedLesson
               <span>{l.text}</span>
             )}
             <div className={styles['row']}>
-              <span className={`${styles['note']} ${styles['grow']}`}>{`Seen in ${l.evidenceCount} ${l.evidenceCount === 1 ? 'take' : 'takes'}`}</span>
+              <span className={`${styles['note']} caption ${styles['grow']}`}>{`Seen in ${l.evidenceCount} ${l.evidenceCount === 1 ? 'take' : 'takes'}`}</span>
               {editing?.id === l.id ? (
                 <>
                   <Button variant="quiet" size="sm" onPress={() => setEditing(null)}>

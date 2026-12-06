@@ -76,8 +76,8 @@ export function RewriteProposalView({ proposal, editing, draft, busy, error, sav
       <SectionHeader>Proposed rewrite</SectionHeader>
       <p data-testid="rewrite-note">{proposal.changeNote}</p>
       {editing ? <TextField aria-label="Rewritten prompt" value={draft} onChange={onDraft} /> : <p data-testid="rewrite-prompt">{draft}</p>}
-      {saved ? <span className={styles['attemptMeta']}>Saved to the shot. Press Generate when you are ready.</span> : null}
-      {error !== null ? <span className={styles['error']} role="alert">{error}</span> : null}
+      {saved ? <span className={`${styles['attemptMeta']} caption caption`}>Saved to the shot. Press Generate when you are ready.</span> : null}
+      {error !== null ? <span className={`${styles['error']} caption caption`} role="alert">{error}</span> : null}
       <div className={styles['location']}>
         <Button variant="primary" isDisabled={busy || saved || draft.trim() === ''} onPress={onAccept}>Accept</Button>
         <Button isDisabled={busy || saved || editing} onPress={onEdit}>Edit</Button>
@@ -128,7 +128,7 @@ export function RewritePanel({ projectId, takeId, shotId, onClose }: { projectId
   if (proposal === null) {
     return (
       <div className={styles['section']} data-testid="rewrite-pending">
-        {error === null ? <span className={styles['attemptMeta']}>Claude is rewriting the prompt…</span> : <span className={styles['error']} role="alert">{error}</span>}
+        {error === null ? <span className={`${styles['attemptMeta']} caption caption`}>Claude is rewriting the prompt…</span> : <span className={`${styles['error']} caption caption`} role="alert">{error}</span>}
         {error !== null ? <Button variant="quiet" onPress={onClose}>Dismiss</Button> : null}
       </div>
     );
@@ -188,11 +188,11 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
   return (
       <Dialog aria-label={`Take ${take.number} detail`} data-testid="take-overlay" className={`react-aria-Dialog ${styles['dialog']}`}>
       <header className={styles['header']}>
-        <Heading slot="title" level={2} className={styles['heading']}>{`Take ${take.number}`}</Heading>
+        <Heading slot="title" level={2} className={`${styles['heading']} body-strong body-strong`}>{`Take ${take.number}`}</Heading>
         <Badge tone={toneForState(take.status)}>{take.status}</Badge>
         {take.approvedAt !== null ? <Badge tone="success">Approved</Badge> : null}
         {approveError != null ? <Badge tone="danger">{approveError}</Badge> : null}
-        <span className={styles['hint']}>Esc to close</span>
+        <span className={`${styles['hint']} overline overline`}>Esc to close</span>
         {onApprove !== undefined && take.status === 'ready' && take.approvedAt === null ? <Button variant="primary" onPress={onApprove}>Approve</Button> : null}
         {onComparePrevious !== undefined && media !== null && take.status === 'ready' ? <Button onPress={onComparePrevious}>Compare</Button> : null}
         {onReport !== undefined && media !== null && take.status === 'ready' ? <Button onPress={onReport}>Report issue</Button> : null}
@@ -218,7 +218,7 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
                 <ToggleButton id="proxy" isDisabled={!media.hasProxy}>Proxy</ToggleButton>
                 <ToggleButton id="original">Original</ToggleButton>
               </ToggleButtonGroup>
-              <span className={styles['note']}>{media.hasProxy ? 'Proxy is the small preview copy; Original is the file as generated.' : 'No proxy for this take: Original plays.'}</span>
+              <span className={`${styles['note']} caption caption`}>{media.hasProxy ? 'Proxy is the small preview copy; Original is the file as generated.' : 'No proxy for this take: Original plays.'}</span>
             </div>
           ) : null}
         </section>
@@ -227,12 +227,12 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
           {reportPanel}
           <div className={styles['section']}>
             <SectionHeader>Prompt</SectionHeader>
-            <pre className={styles['prompt']}>{request.prompt === '' ? 'No prompt' : request.prompt}</pre>
+            <pre className={`${styles['prompt']} caption caption`}>{request.prompt === '' ? 'No prompt' : request.prompt}</pre>
           </div>
 
           <div className={styles['section']}>
             <SectionHeader>Model</SectionHeader>
-            <dl className={styles['facts']}>
+            <dl className={`${styles['facts']} body-sm body-sm`}>
               <dt>Model</dt>
               <dd>{take.modelId ?? 'Unknown'}</dd>
               <dt>Provider</dt>
@@ -254,7 +254,7 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
           {detail.lessonsUsed.length === 0 ? null : (
             <div className={styles['section']} data-testid="lessons-used">
               <SectionHeader>Lessons used</SectionHeader>
-              <ul className={styles['prompt']}>
+              <ul className={`${styles['prompt']} caption caption`}>
                 {detail.lessonsUsed.map((l) => (
                   <li key={l.id}>{l.text}</li>
                 ))}
@@ -264,7 +264,7 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
 
           <div className={styles['section']}>
             <SectionHeader>Timing</SectionHeader>
-            <dl className={styles['facts']}>
+            <dl className={`${styles['facts']} body-sm body-sm`}>
               <dt>Submitted</dt>
               <dd>{time.submittedAt === null ? 'Not yet' : stamp(time.submittedAt)}</dd>
               <dt>Finished</dt>
@@ -272,7 +272,7 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
               <dt>Duration</dt>
               <dd>{time.durationMs === null ? 'Not yet' : formatDuration(time.durationMs)}</dd>
               <dt>Job ID</dt>
-              <dd className={styles['mono']} data-testid="provider-job-id">
+              <dd className={`${styles['mono']} caption caption`} data-testid="provider-job-id">
                 {time.providerJobId ?? 'Not assigned'}
               </dd>
               {detail.usage !== null ? (
@@ -286,7 +286,7 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
           <div className={styles['section']}>
             <SectionHeader>File</SectionHeader>
             <div className={styles['location']}>
-              <span className={styles['mono']} data-testid="file-location">
+              <span className={`${styles['mono']} caption caption`} data-testid="file-location">
                 {detail.file?.displayPath ?? 'Not saved yet'}
               </span>
               <Button isDisabled={media === null || revealBusy} onPress={onReveal}>
@@ -305,7 +305,7 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
                 <Button isDisabled={expired || take.status !== 'ready' || take.approvedAt === null} onPress={onFinalize}>
                   Finalize
                 </Button>
-                {take.approvedAt === null && !expired ? <span className={styles['note']}>Approve this take to finalize it.</span> : null}
+                {take.approvedAt === null && !expired ? <span className={`${styles['note']} caption caption`}>Approve this take to finalize it.</span> : null}
                 {finalizeError != null ? <Badge tone="danger">{finalizeError}</Badge> : null}
               </div>
             ) : null}
@@ -327,15 +327,15 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
             <SectionHeader>{`Attempts (${attempts.length})`}</SectionHeader>
             <ol className={styles['attempts']} data-testid="attempts">
               {attempts.map((a) => (
-                <li key={a.id} className={styles['attempt']} data-testid="attempt">
+                <li key={a.id} className={`${styles['attempt']} body-sm body-sm`} data-testid="attempt">
                   <div className={styles['attemptHead']}>
                     <span>{`Attempt ${a.number}`}</span>
                     <Badge tone={toneForState(a.state)}>{a.state}</Badge>
-                    <span className={styles['attemptMeta']}>{a.trigger === 'user' ? 'by you' : a.trigger.replace('_', ' ')}</span>
+                    <span className={`${styles['attemptMeta']} caption caption`}>{a.trigger === 'user' ? 'by you' : a.trigger.replace('_', ' ')}</span>
                   </div>
-                  <span className={styles['attemptMeta']}>{`Started ${stamp(a.createdAt)}`}</span>
+                  <span className={`${styles['attemptMeta']} caption caption`}>{`Started ${stamp(a.createdAt)}`}</span>
                   {a.error !== null ? (
-                    <span className={styles['error']} data-testid="attempt-error">{`${a.error.code}: ${a.error.message} (${stamp(a.error.at)})`}</span>
+                    <span className={`${styles['error']} caption caption`} data-testid="attempt-error">{`${a.error.code}: ${a.error.message} (${stamp(a.error.at)})`}</span>
                   ) : null}
                 </li>
               ))}
@@ -584,7 +584,7 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
       ) : (
           <Dialog aria-label="Take detail" data-testid="take-overlay" className={`react-aria-Dialog ${styles['dialog']}`}>
           <header className={styles['header']}>
-            <Heading slot="title" level={2} className={styles['heading']}>Take</Heading>
+            <Heading slot="title" level={2} className={`${styles['heading']} body-strong body-strong`}>Take</Heading>
             <IconButton icon={X} aria-label="Close" onPress={() => onClose()} />
           </header>
           {loadError !== null ? (

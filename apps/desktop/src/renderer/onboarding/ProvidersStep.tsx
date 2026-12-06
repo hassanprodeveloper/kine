@@ -87,7 +87,7 @@ export function KeyField(p: KeyFieldProps) {
         />
       </div>
       {/* Aligned with the input row: the label's line plus its margin (kit Label). */}
-      <div style={{ flexShrink: 0, marginTop: 'calc(var(--text-sm-lh) + var(--space-2))' }}>
+      <div style={{ flexShrink: 0, marginTop: 'calc(var(--space-5) + var(--space-2))' }}>
         <Button
           variant="secondary"
           size="sm"

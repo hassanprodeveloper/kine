@@ -17,6 +17,4 @@
   justify-content: space-between;
   gap: var(--space-3);
   color: var(--danger);
-  font-size: var(--text-body);
-  line-height: var(--text-body-lh);
 }

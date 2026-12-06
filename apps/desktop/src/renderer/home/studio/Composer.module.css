@@ -76,7 +76,7 @@
 }
 .prompt.prompt textarea {
   height: 52px;
-  font: 400 var(--text-sm) / 20px var(--font-sans);
+  font: 400 14px / 20px var(--font-sans); /* kine-allow: owner lane (A-U10-5), value of the retired --text-sm */
 }
 .card.card .bar {
   margin-top: 0; /* the card's gap spaces its rows (CONVENTIONS Spacing 2) */

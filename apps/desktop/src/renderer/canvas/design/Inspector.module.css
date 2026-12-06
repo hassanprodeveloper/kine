@@ -41,7 +41,7 @@
 .promptBox {
   max-height: 96px;
   overflow-y: auto;
-  line-height: var(--text-sm-lh);
+  line-height: 20px; /* kine-allow: owner lane (A-U10-5), value of the retired --text-sm-lh */
   padding: var(--spacing-2) var(--spacing-8) var(--spacing-2) var(--spacing-3);
   white-space: normal;
   overscroll-behavior: contain;
@@ -65,7 +65,7 @@
 .promptFull {
   max-height: 60vh;
   overflow-y: auto;
-  line-height: var(--text-body-lh);
+  line-height: 20px; /* kine-allow: shot work (A-U10-5), value of the retired --text-body-lh */
   padding: var(--spacing-3);
   white-space: pre-wrap;
 }

@@ -37,8 +37,6 @@
 }
 
 .note {
-  font-size: var(--text-xs);
-  line-height: var(--text-xs-lh);
   color: var(--text-secondary);
 }
 
@@ -61,7 +59,5 @@
 }
 
 .error {
-  font-size: var(--text-xs);
-  line-height: var(--text-xs-lh);
   color: var(--danger-text);
 }

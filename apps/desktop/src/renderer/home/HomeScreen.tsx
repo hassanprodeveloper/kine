@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ProjectRegistryEntry } from '@kine/schema';
+import { dialogOpen } from '../app/overlayOpen';
 import { getKine } from '../kine';
 import { openDestination, openProject } from '../store';
 import { AppShell } from '../shell/AppShell';
@@ -179,7 +180,7 @@ export default function HomeScreen() {
     let raf = 0;
     let frames = 0;
     const tryFocus = (): void => {
-      if (document.querySelector('[role="dialog"]') !== null) return;
+      if (dialogOpen()) return;
       const el = pageRef.current?.querySelector<HTMLTextAreaElement>('textarea[aria-label="Prompt"]');
       if (el) el.focus({ preventScroll: true });
       else if (++frames < 60) raf = requestAnimationFrame(tryFocus);
@@ -239,7 +240,7 @@ export default function HomeScreen() {
       <div ref={pageRef} className={styles['page']} data-screen="home">
         {creating ? <NewFilmDialog videoModels={videoModels} profiles={profiles} onCreate={(v) => void create(v)} onClose={() => setCreating(false)} /> : null}
         {error !== null ? (
-          <Panel role="alert" className={styles['error']}>
+          <Panel role="alert" className={`${styles['error']} body-sm body-sm`}>
             <span>{error}</span>
             <Button variant="quiet" onPress={() => setError(null)}>
               Dismiss
@@ -247,7 +248,7 @@ export default function HomeScreen() {
           </Panel>
         ) : null}
         {takeOver !== null ? (
-          <Panel role="alert" className={styles['error']}>
+          <Panel role="alert" className={`${styles['error']} body-sm body-sm`}>
             <span>{takeOver.question}</span>
             <Button variant="primary" onPress={() => void open(takeOver.id, true)}>
               Open anyway

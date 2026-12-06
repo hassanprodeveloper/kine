@@ -91,7 +91,7 @@
   background: var(--surface-inset);
   color: var(--text-muted);
   font-size: var(--kit-font-size-sm);
-  line-height: var(--text-sm-lh);
+  line-height: 20px; /* kine-allow: owner lane (A-U10-5), value of the retired --text-sm-lh */
 }
 .popover.popover .list.list section header {
   --kit-shadow: none;

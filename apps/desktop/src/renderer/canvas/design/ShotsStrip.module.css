@@ -83,9 +83,9 @@
   height: 16px;
   gap: 3px;
   padding: 0 5px;
-  font-size: var(--text-2xs);
+  font-size: 11px; /* kine-allow: shot work (A-U10-5), value of the retired --text-2xs */
   font-weight: 500;
-  line-height: var(--text-2xs-lh);
+  line-height: 16px; /* kine-allow: shot work (A-U10-5) */
 }
 
 .scroll :global(.k-vcard__row .k-badge svg) {

@@ -1,6 +1,6 @@
 .panel {
   padding: var(--space-4);
-  background: var(--bg-elevated);
-  border: var(--border-width) solid var(--border-subtle);
+  background: var(--surface-card);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
 }

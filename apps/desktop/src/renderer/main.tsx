@@ -2,7 +2,6 @@ import { createRoot } from 'react-dom/client';
 // DL-48: the design system's only CSS vocabulary, imported once, then the app globals.
 import '@design/tokens/tokens.css';
 import '@design/components/bundle.css';
-import './styles/legacy-aliases.css';
 import './styles/base.css';
 import './styles/canvas.css';
 import { App } from './App';

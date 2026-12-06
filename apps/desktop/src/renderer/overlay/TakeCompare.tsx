@@ -72,9 +72,9 @@ export default function TakeCompare({ projectId, next, current, onAccept, onKeep
   };
   const pane = (d: TakeDetailResult, label: string, self: typeof a, other: typeof b) => (
     <figure className={styles['comparePane']} data-testid="compare-pane">
-      <figcaption className={styles['compareLabel']}>{label}</figcaption>
+      <figcaption className={`${styles['compareLabel']} caption caption`}>{label}</figcaption>
       {d.media === null ? (
-        <span className={styles['note']}>{`This take is ${d.take.status}.`}</span>
+        <span className={`${styles['note']} caption caption`}>{`This take is ${d.take.status}.`}</span>
       ) : d.media.kind === 'image' ? (
         <img className={styles['media']} src={url(projectId, d.media.assetId)} alt={label} />
       ) : (
@@ -123,7 +123,7 @@ export default function TakeCompare({ projectId, next, current, onAccept, onKeep
             </Button>
           </>
         ) : null}
-        {error !== null ? <span className={styles['error']} role="alert">{error}</span> : null}
+        {error !== null ? <span className={`${styles['error']} caption caption`} role="alert">{error}</span> : null}
         <Button onPress={onKeep}>Keep previous</Button>
         <Button variant="primary" isDisabled={busy} onPress={onAccept}>
           Accept

@@ -134,7 +134,7 @@ export function TakeReviewView(p: TakeReviewViewProps) {
         </Button>
       </div>
       {p.error !== null ? (
-        <span className={styles['error']} role="alert">
+        <span className={`${styles['error']} caption caption`} role="alert">
           {p.error}
         </span>
       ) : null}
@@ -158,7 +158,7 @@ export function TakeReviewView(p: TakeReviewViewProps) {
                     {i.severity !== null ? <Badge tone={i.severity === 'high' ? 'danger' : 'warning'}>{i.severity}</Badge> : null}
                   </span>
                   <span>{i.description}</span>
-                  {i.fixInstruction !== null ? <span className={styles['note']}>{i.fixInstruction}</span> : null}
+                  {i.fixInstruction !== null ? <span className={`${styles['note']} caption caption`}>{i.fixInstruction}</span> : null}
                 </li>
               ))}
             </ul>
@@ -169,7 +169,7 @@ export function TakeReviewView(p: TakeReviewViewProps) {
         <>
           <SectionHeader>Media checks</SectionHeader>
           {findings.length === 0 ? (
-            <span className={styles['note']}>No problems found</span>
+            <span className={`${styles['note']} caption caption`}>No problems found</span>
           ) : (
             <ul className={styles['list']} data-testid="qc-findings">
               {findings.map((f, i) => (
@@ -185,7 +185,7 @@ export function TakeReviewView(p: TakeReviewViewProps) {
       ) : null}
       {d?.action != null ? (
         <div className={styles['row']} data-testid="next-fix">
-          <span className={styles['note']}>Next fix</span>
+          <span className={`${styles['note']} caption caption`}>Next fix</span>
           {p.step == null ? (
             <Button variant="primary" size="sm" isDisabled={p.fixBusy === true} onPress={p.onFix}>
               {FIX_LABEL[fixKey(d.action)]}
@@ -195,7 +195,7 @@ export function TakeReviewView(p: TakeReviewViewProps) {
       ) : null}
       {p.step?.kind === 'quote' ? (
         <div className={styles['row']} data-testid="fix-quote">
-          <span className={styles['note']}>{p.step.estimate !== null ? estimateLabel(p.step.estimate) : 'Cost not known'}</span>
+          <span className={`${styles['note']} caption caption`}>{p.step.estimate !== null ? estimateLabel(p.step.estimate) : 'Cost not known'}</span>
           <Button variant="quiet" size="sm" onPress={p.onCancel}>
             Cancel
           </Button>

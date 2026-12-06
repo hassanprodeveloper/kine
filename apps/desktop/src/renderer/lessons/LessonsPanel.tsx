@@ -70,7 +70,7 @@ export function LessonsPanelBody({ lessons, stream, onChanged, onClose, useAppLe
                     </Button>
                   ) : null}
                 </div>
-                <span className={styles['note']}>{`${scopeLabel(l)} · seen in ${l.evidenceCount} ${l.evidenceCount === 1 ? 'take' : 'takes'} · ${lastUsedLabel(l.lastAppliedAt)}${l.status === 'retired' ? ' · Retired' : ''}`}</span>
+                <span className={`${styles['note']} caption caption`}>{`${scopeLabel(l)} · seen in ${l.evidenceCount} ${l.evidenceCount === 1 ? 'take' : 'takes'} · ${lastUsedLabel(l.lastAppliedAt)}${l.status === 'retired' ? ' · Retired' : ''}`}</span>
               </li>
             ))}
           </ul>
