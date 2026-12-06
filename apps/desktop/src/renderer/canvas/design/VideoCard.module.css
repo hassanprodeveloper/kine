@@ -1,11 +1,16 @@
-/* U5-T09 (F2): the generating card's progress bar overlays the poster's bottom edge, so every card keeps the node spec's 160x193. */
+/* U5-T09 (F2): the generating card's progress bar overlays the poster's bottom edge, so every card keeps the node spec's height.
+   Reference bundle.css `.k-vcard .k-progress`: inset 8 px each side, 4 px high, below the duration and take chips (they end 6 px above the edge). */
 .progress {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 8px;
+  right: 8px;
+  bottom: 1px;
 }
 
 .progress > * {
   width: 100%;
+}
+
+.progress :global(.track) {
+  height: 4px;
 }
