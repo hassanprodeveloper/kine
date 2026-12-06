@@ -54,6 +54,9 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U4-T05 | done | kine-builder | kine-reviewer | de9cfd58 | 2 |
 | U4-T03 | done | kine-builder | kine-reviewer | cafb8f04 | 2 |
 | U4-T04 | done | kine-builder | kine-reviewer | 9f44c33d | 1 |
+| U4-T06 | todo | kine-builder | kine-reviewer | | 0 |
+| U4-T07 | todo | kine-builder | kine-reviewer | | 0 |
+| U4-T08 | todo | kine-builder | kine-reviewer | | 0 |
 | U5-T01 | done | kine-builder | kine-reviewer | 30c25955 | 2 |
 | U5-T02 | done | kine-builder | kine-reviewer | 8f51a540 | 2 |
 | U5-T03 | done | kine-builder | kine-reviewer | 633c5745 | 3 |
@@ -66,6 +69,8 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U5-T10 | done | kine-builder | kine-reviewer | c82e8de4 | 1 |
 | U5-T11 | done | kine-builder | kine-reviewer | 1234f1ce | 2 |
 | U5-T12 | done | kine-builder | kine-reviewer | 1e3a984c | 2 |
+| U5-T13 | todo | kine-builder | kine-reviewer | | 0 |
+| U5-T14 | todo | kine-builder | kine-reviewer | | 0 |
 | U6-T05 | todo | kine-builder | kine-reviewer | | 0 |
 | U6-T02 | todo | kine-builder | kine-reviewer | | 0 |
 | U6-T01 | todo | kine-builder | kine-reviewer | | 0 |
