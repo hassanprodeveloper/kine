@@ -57,9 +57,19 @@ export const PreflightCheckOutputSchema = z.strictObject({
 });
 export type PreflightCheckOutput = z.output<typeof PreflightCheckOutputSchema>;
 
-/** `shot.writePrompts` (03 §3, 08 §7): Claude fills the structured spec of every shot of one scene. */
-export const ShotWritePromptsPayloadSchema = z.strictObject({ sceneId: UlidSchema });
+/** `shot.writePrompts` (03 §3, 08 §7): Claude fills the structured spec of every shot of one scene, or only of `shotIds` (DL-131 (1)). */
+export const ShotWritePromptsPayloadSchema = z.strictObject({ sceneId: UlidSchema, shotIds: z.array(UlidSchema).min(1).optional() });
 export const ShotWritePromptsResultSchema = z.strictObject({ shotIds: z.array(UlidSchema) });
+
+/** `shot.fixIssues` (03 §3, 08 §7, DL-131 (2)): Claude rewrites only the spec fields the chosen issues name; one undoable write. */
+export const ShotFixIssueSchema = z.strictObject({ source: z.enum(["lint", "check"]), code: z.string().optional(), message: z.string(), field: z.string().optional() });
+export const ShotFixIssuesPayloadSchema = z.strictObject({ shotId: UlidSchema, issues: z.array(ShotFixIssueSchema).min(1) });
+export const ShotFixIssuesResultSchema = z.strictObject({
+  shotId: UlidSchema,
+  changedFields: z.array(z.string()),
+  unresolved: z.array(z.strictObject({ message: z.string(), reason: z.string() })),
+  overrideProposal: z.string().nullable(),
+});
 
 /** `shot.dismissStaleChain` (V14-T01, 6.04): clears `stale_chain_at` without regenerating. */
 export const ShotDismissStaleChainPayloadSchema = z.strictObject({ shotId: UlidSchema });
@@ -90,6 +100,7 @@ declare module "./map" {
     "shot.preflight": { payload: z.input<typeof ShotPreflightPayloadSchema>; result: z.output<typeof ShotPreflightResultSchema> };
     "shot.check": { payload: z.input<typeof ShotCheckPayloadSchema>; result: z.output<typeof ShotCheckResultSchema> };
     "shot.writePrompts": { payload: z.input<typeof ShotWritePromptsPayloadSchema>; result: z.output<typeof ShotWritePromptsResultSchema> };
+    "shot.fixIssues": { payload: z.input<typeof ShotFixIssuesPayloadSchema>; result: z.output<typeof ShotFixIssuesResultSchema> };
   }
 }
 
@@ -105,4 +116,5 @@ defineCommandSchemas({
   "shot.preflight": { payload: ShotPreflightPayloadSchema, result: ShotPreflightResultSchema },
   "shot.check": { payload: ShotCheckPayloadSchema, result: ShotCheckResultSchema },
   "shot.writePrompts": { payload: ShotWritePromptsPayloadSchema, result: ShotWritePromptsResultSchema },
+  "shot.fixIssues": { payload: ShotFixIssuesPayloadSchema, result: ShotFixIssuesResultSchema },
 });

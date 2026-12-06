@@ -1,6 +1,6 @@
 // Shots node (canvas-nodes.md): one per scene, a k-vstrip of video cards in script order with a k-vlink
 // between cards (link glyph when the card is chained to the previous shot). Footer: approved count, actions.
-import { Fragment, useEffect, useRef, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Icon } from '../../shell/icons';
 import { Button } from '../../ui/kit';
 import type { BadgeSpec } from './Badge';
@@ -64,7 +64,8 @@ type StripBox = { scrollWidth: number; clientWidth: number; scrollLeft: number }
 
 /** W22: the sideways amount a wheel event scrolls the strip by; 0 leaves the event to the canvas (vertical pan, strip fits, already at that end). */
 export function stripWheelDelta(e: { deltaX: number; deltaY: number; shiftKey: boolean }, box: StripBox): number {
-  const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
+  // A thumb swipe is rarely level, so a sideways lean is enough (|dx| > |dy| / 2); anything steeper is a vertical pan.
+  const dx = e.deltaX !== 0 && Math.abs(e.deltaX) * 2 > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
   const max = box.scrollWidth - box.clientWidth;
   if (dx === 0 || max <= 0) return 0;
   if ((dx < 0 && box.scrollLeft <= 0) || (dx > 0 && box.scrollLeft >= max - 1)) return 0;
@@ -74,11 +75,11 @@ export function stripWheelDelta(e: { deltaX: number; deltaY: number; shiftKey: b
 /** The last card is in view (or everything fits): the right-edge fade is dropped. */
 export const stripAtEnd = (box: StripBox): boolean => box.scrollLeft >= box.scrollWidth - box.clientWidth - 1;
 
-/** The strip's own wheel listener runs before the canvas pane's (bubbling), so a sideways swipe scrolls the strip, not the canvas. */
+/** The strip's own wheel listener runs before the canvas pane's (bubbling), so a sideways swipe scrolls the strip, not the canvas.
+ *  The strip is not rendered below 40% zoom (C7), so the listener follows the element: a callback ref, not a mount-time effect. */
 function useSidewaysStrip() {
-  const ref = useRef<HTMLDivElement>(null);
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
-    const el = ref.current;
     if (el === null) return;
     const mark = (): void => el.setAttribute('data-at-end', String(stripAtEnd(el)));
     const onWheel = (e: WheelEvent): void => {
@@ -98,8 +99,8 @@ function useSidewaysStrip() {
       el.removeEventListener('scroll', mark);
       ro?.disconnect();
     };
-  }, []);
-  return ref;
+  }, [el]);
+  return setEl;
 }
 
 export function ShotsNodeView({ title, sub, badge, cards, items, summary, actions, onGenerateDrafts, onFinalize, onWritePrompts, writePromptsBusy, onAddShot, addForm, error, draftsTitle, onRetry, retryBusy, frame, ...view }: ShotsNodeViewProps) {

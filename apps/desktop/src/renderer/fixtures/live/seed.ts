@@ -1,7 +1,7 @@
 // Live-seeded fixtures (`?fixture=<name>&source=live`): the fixture data as a `project.snapshot` result, so the live
 // ProjectScreen renders it through the real store. Dev and test builds only (FixtureRoot is gated in App.tsx).
 // Ids are fixed ULIDs; times are fixed so every shot is the same.
-import type { CatalogModelsResult, LlmUsageLimits, ProjectSnapshot, QueryMap, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
+import type { CatalogModelsResult, LlmUsageLimits, PreflightIssueDto, ProjectSnapshot, QueryMap, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
 import { EMPTY_SHEETS, IDEA, POS, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
 import { HOME_A_HISTORY, HOME_A_MODELS, HOME_A_TOTAL, POSTER_SHADE } from '../home-a-data';
 import { SCENE_APPROVED, SCENE_REVIEW, type SceneAssetData, type SceneData } from '../scene-data';
@@ -62,6 +62,14 @@ export interface LiveSeed {
   promptPreviews?: Record<string, QueryMap['shot.promptPreview']['result']>;
   /** The `shot.cuts` answers by shot id (U8-T05): the inspector's Cuts section; the stub answers only where this is set. */
   shotCuts?: Record<string, QueryMap['shot.cuts']['result']>;
+  /** The `shot.preflight` issues by shot id (SA2-T02): the stub answers them and `shot.fixIssues` removes the named ones. */
+  shotIssues?: Record<string, PreflightIssueDto[]>;
+  /** SA2-T03 (DL-131 (4)): `shot.fixIssues` answers this `overrideProposal` and changes nothing else; `shot.update {prompt}` applies it. */
+  shotOverrideProposal?: string;
+  /** SA2-T03: `shot.update {prompt}` is refused with this message (a `multi_cut:` shot). */
+  shotUpdateRefuses?: string;
+  /** `shot.fixIssues` is refused (SA2-T02): the Issues section shows the alert. */
+  shotFixFails?: boolean;
   /** The `film.context` answer (U6-T05): the Film context dialog's markdown. */
   filmContext?: QueryMap['film.context']['result'];
   /** The `project.preferences` answer (U6-T05): the Preferences and Style dialogs and the Film node's style chip. */
@@ -990,7 +998,58 @@ function shotCutsSeed(): LiveSeed {
   return { ...base, shotCuts: { [shotId]: { cuts: [cut(1, 0, 2, 'MS', 'Ali walks to the rail.'), cut(2, 2, 5, 'CU', 'He looks back at the dock.')] } } };
 }
 
+/** SA2-T02 (DL-131 (3)): SH03 of S02 carries two lint issues and a stale chain; `fails` makes `shot.fixIssues` answer an error. */
+function fixIssuesSeed(fails: boolean, override?: { proposal: string; refuses?: string }): LiveSeed {
+  const shot = pipelineSeed().snapshot.shots.filter((s) => s.folder_name === 'SH03')[1];
+  if (shot === undefined) throw new Error('live seed: no S02 SH03');
+  const base = pipelineSeed({ kind: 'card', id: pipelineSeed().snapshot.cards.find((c) => c.shot_id === shot.id)!.id });
+  const lint = (word: string, code: string) => ({ ruleId: `lint.${code}`, severity: 'warn' as const, message: `"${word}" is vague; say what is seen.` });
+  const issues = [lint('cool', 'vague_word'), lint('nice', 'vague_word')];
+  const lintItem = (i: PreflightIssueDto) => ({ code: 'vague_word' as const, severity: 'warn' as const, message: i.message, match: i.message.split('"')[1] ?? '' });
+  const promptPreviews: NonNullable<LiveSeed['promptPreviews']> = {
+    [shot.id]: { source: 'override' as const, prompt: 'A cool, nice crossing.', formatted: 'A cool, nice crossing.', negative: null, truncatedFields: [], chars: 22, maxChars: 2000, modelId: 'seedance-2.5', lint: issues.map(lintItem) },
+  };
+  return {
+    ...base,
+    snapshot: { ...base.snapshot, shots: base.snapshot.shots.map((s) => (s.id === shot.id ? { ...s, stale_chain_at: T } : s)) },
+    shotIssues: { [shot.id]: issues },
+    promptPreviews,
+    shotFixFails: fails,
+    ...(override === undefined ? {} : { shotOverrideProposal: override.proposal, ...(override.refuses === undefined ? {} : { shotUpdateRefuses: override.refuses }) }),
+  };
+}
+
+/** The card id of the card `shotRows` numbers for `SHOTS[node].cards[index]`. */
+function cardIdAt(node: number, index: number): string {
+  const before = SHOTS.slice(0, node).reduce((sum, nd) => sum + nd.cards.length, 0) + index;
+  return ulid(1000 + before * 10 + 2);
+}
+
+/**
+ * SA1-T02 (A-SA1-T02-1): the not-generated card of S02 (no take) selected, so the inspector's Prompt is empty. `withSpec` gives its shot a
+ * spec, so the Prompt says "No take yet…" and offers no button; without one the Prompt and the Next prompt offer "Write prompt".
+ * The stub's `shot.writePrompts` fills the spec and the preview (a `?fail=writePrompts` query makes it fail).
+ */
+function writePromptSeed(withSpec: boolean): LiveSeed {
+  const base = pipelineSeed({ kind: 'card', id: cardIdAt(1, 4) });
+  const shotId = base.snapshot.cards.find((c) => c.id === cardIdAt(1, 4))?.shot_id;
+  if (shotId == null) throw new Error('live seed: the not-generated card has no shot');
+  const shots = base.snapshot.shots.map((r) => (r.id === shotId ? { ...r, spec: withSpec ? { subjectAction: 'Ali walks to the rail.' } : {} } : r));
+  const prompt = withSpec ? 'Medium shot. Ali walks to the rail.' : '';
+  return {
+    ...base,
+    snapshot: { ...base.snapshot, shots },
+    promptPreviews: { [shotId]: { source: 'formatted', prompt, formatted: prompt, negative: null, truncatedFields: [], chars: prompt.length, maxChars: 2000, modelId: 'seedance-2.5', lint: [] } },
+  };
+}
+
 export const LIVE_SEEDS: Record<string, LiveSeed> = {
+  'shot-fix-issues': fixIssuesSeed(false),
+  'shot-fix-issues-fails': fixIssuesSeed(true),
+  'shot-fix-override': fixIssuesSeed(false, { proposal: 'A cool, nice crossing at dusk.' }),
+  'shot-fix-override-refused': fixIssuesSeed(false, { proposal: 'A cool, nice crossing at dusk.', refuses: 'multi_cut: this shot has cuts; edit the cuts instead' }),
+  'shot-write-prompt': writePromptSeed(false),
+  'shot-write-prompt-spec': writePromptSeed(true),
   'shot-cuts': shotCutsSeed(),
   'node-retry': retrySeed(),
   'report-issue': reportIssueSeed(),

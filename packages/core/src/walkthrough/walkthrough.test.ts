@@ -379,6 +379,11 @@ describe('walkthrough (DM-11)', () => {
     const check = await rig.ok<{ runId: string }>('shot.check', { shotId });
     expect(rows('SELECT id FROM llm_run WHERE id = ?', check.runId)).toHaveLength(1);
 
+    // shot.fixIssues: only the field the issue names changes (DL-131)
+    rig.script({ kind: 'ok', output: { spec: { mood: 'tense' }, unresolved: [] } });
+    const fixed = await rig.ok<{ changedFields: string[] }>('shot.fixIssues', { shotId, issues: [{ source: 'check', message: 'The mood is vague.', field: 'mood' }] });
+    expect(fixed.changedFields).toEqual(['mood']);
+
     // scene.editWithClaude: an unapproved throwaway scene
     const edited = await rig.ok<{ id: string }>('scene.create', { slugline: 'INT. HALL - DAY', summary: 'Before.' });
     rig.script({ kind: 'ok', output: { reply: 'Shortened it.', summary: 'After the edit.' } });

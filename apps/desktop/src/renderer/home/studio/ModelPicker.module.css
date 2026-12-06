@@ -91,7 +91,7 @@
   background: var(--surface-inset);
   color: var(--text-muted);
   font-size: var(--kit-font-size-sm);
-  line-height: 18px;
+  line-height: var(--text-sm-lh);
 }
 .popover.popover .list.list section header {
   --kit-shadow: none;

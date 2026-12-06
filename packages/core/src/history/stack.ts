@@ -8,6 +8,8 @@ import type { OpenProject } from '../project/service';
 export interface Step {
   type: string;
   payload: unknown;
+  /** In-memory only: when set, undo/redo runs this instead of replaying the command (the stacks are never persisted). */
+  apply?: (ctx: HandlerCtx) => void | Promise<void>;
 }
 interface Entry {
   type: string;
@@ -50,13 +52,13 @@ export async function stepHistory(ctx: HandlerCtx, open: OpenProject, dir: 'undo
   const entry = from.pop();
   if (entry === undefined) return { applied: null, ...historyFlags(open) };
   const step = dir === 'undo' ? entry.undo : entry.redo;
-  const def = discoverCommands().get(step.type);
-  if (def === undefined) throw kineError('internal', `history: unknown command ${step.type}`, { at: ctx.now });
+  const def = step.apply === undefined ? discoverCommands().get(step.type) : undefined;
+  if (def === undefined && step.apply === undefined) throw kineError('internal', `history: unknown command ${step.type}`, { at: ctx.now });
   const rest: HandlerCtx = { client: ctx.client, now: ctx.now, engine: ctx.engine, ...(ctx.projectId !== undefined ? { projectId: ctx.projectId } : {}) };
   s.replaying = true;
-  let pending: ReturnType<typeof def.handle>;
+  let pending: unknown;
   try {
-    pending = def.handle(rest, def.payload.parse(step.payload));
+    pending = step.apply !== undefined ? step.apply(rest) : def!.handle(rest, def!.payload.parse(step.payload));
   } finally {
     s.replaying = false; // handlers record synchronously, so the flag only needs to cover the call itself
   }

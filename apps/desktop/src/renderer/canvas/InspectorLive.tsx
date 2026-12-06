@@ -14,7 +14,7 @@ import type { BadgeSpec } from './design/Badge';
 import { GenerationForm } from './GenerationForm';
 import { ShotCutsLive } from './ShotCutsLive';
 import { ShotLookPicker } from './ShotLookPicker';
-import { ShotPromptLive } from './ShotPromptLive';
+import { PromptEmptyLive, ShotPromptLive } from './ShotPromptLive';
 import { ShotIssuesLive } from './ShotIssuesLive';
 import { ShotGenerateLive, ShotVideoLive } from './ShotVideoLive';
 import { Inspector, InspectorProp, InspectorPrompt, InspectorSection } from './design/Inspector';
@@ -165,7 +165,7 @@ export function InspectorCardView({ data, catalog = null, defaults, onModel, onS
       {data.shotId === '' ? null : <ShotIssuesLive cardId={data.cardId} />}
       {data.shotId === '' ? null : <ShotVideoLive cardId={data.cardId} />}
       <InspectorSection title="Prompt">
-        <InspectorPrompt>{detail?.request.prompt ?? ''}</InspectorPrompt>
+        <InspectorPrompt empty={data.shotId === '' ? undefined : <PromptEmptyLive shotId={data.shotId} />}>{detail?.request.prompt ?? ''}</InspectorPrompt>
       </InspectorSection>
       {data.shotId === '' ? null : <ShotPromptLive shotId={data.shotId} />}
       <InspectorSection title="References">

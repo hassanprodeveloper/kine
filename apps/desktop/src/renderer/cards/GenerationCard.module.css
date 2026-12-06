@@ -133,3 +133,24 @@
   padding: 0;
   list-style: none;
 }
+
+/* SA2-T03: the replace-prompt confirm, the reopen-scene dialog's surface (scene-approve-confirm.html: 460 wide). */
+.confirm.confirm {
+  width: 460px;
+  max-width: min(460px, calc(100% - 2 * var(--space-6)));
+}
+
+.confirm.confirm :global(.k-dialog) {
+  width: auto;
+  background: var(--overlay-background);
+  border: 1px solid var(--overlay-background);
+  border-radius: var(--kit-radius-xl);
+  padding: calc(var(--spacing-10) - 1px);
+}
+
+.proposal {
+  display: block;
+  margin-top: var(--spacing-4);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

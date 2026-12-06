@@ -13,8 +13,8 @@ Plan: [`README.md`](README.md) · BRANCH = a branch cut from `feature/ui-redesig
 
 | ID | Status | Builder | Verifier | Commit | Attempts |
 |---|---|---|---|---|---|
-| SA1-T01 | todo | | | | |
-| SA1-T02 | todo | | | | |
-| SA2-T01 | todo | | | | |
-| SA2-T02 | todo | | | | |
-| SA2-T03 | todo | | | | |
+| SA1-T01 | done | kine-builder | kine-reviewer | 77fa61c9 | 1 |
+| SA1-T02 | done | kine-builder | kine-reviewer | d5dc9c03 | 1 |
+| SA2-T01 | done | kine-builder | kine-reviewer | 5e2d81cb | 2 |
+| SA2-T02 | done | kine-builder | kine-reviewer | 3f684b74 | 1 |
+| SA2-T03 | done | kine-builder | kine-reviewer | e4c125ad | 1 |

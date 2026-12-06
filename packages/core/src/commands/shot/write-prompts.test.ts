@@ -121,4 +121,50 @@ describe('shot.writePrompts', () => {
     expect(res.ok).toBe(false);
     expect((r.sql.prepare("SELECT spec_json AS s FROM shot WHERE id = '01JZZZZZZZZZZZZZZZZZZZZZ11'").get() as { s: string }).s).toBe('{}');
   });
+
+  describe('shotIds (DL-131 (1))', () => {
+    const A = '01JZZZZZZZZZZZZZZZZZZZZZ11', B = '01JZZZZZZZZZZZZZZZZZZZZZ12', C = '01JZZZZZZZZZZZZZZZZZZZZZ14', F = '01JZZZZZZZZZZZZZZZZZZZZZ13';
+    const addC = (r: Awaited<ReturnType<typeof boot>>) =>
+      r.sql.prepare("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,settings_json,spec_json,prompt_override) VALUES (?,?,?,?,?,?,?,?)").run(C, SC, 'c', 'SH03', 2, '{}', '{}', 'Ana leaves.');
+    const specOf = (r: Awaited<ReturnType<typeof boot>>, id: string) => (r.sql.prepare('SELECT spec_json AS s FROM shot WHERE id = ?').get(id) as { s: string }).s;
+    const onlyB = { shots: [{ shotId: B, spec: spec('Ana turns.') }] };
+
+    it('writes only the listed shot, keeps its scene position and sends the others as context', async () => {
+      const r = await boot([{ kind: 'ok', output: onlyB }]);
+      addC(r);
+      const res = await r.call('shot.writePrompts', { sceneId: SC, shotIds: [B] });
+      expect((res as Extract<Result, { ok: true }>).data).toEqual({ shotIds: [B] });
+      expect(JSON.parse(specOf(r, B))).toMatchObject({ subjectAction: 'Ana turns.', durationSec: 3 });
+      expect(specOf(r, A)).toBe('{}');
+      expect(specOf(r, C)).toBe('{}');
+      const user = r.backend.calls[0]!.req!.user;
+      expect(user).toContain(`- ${B} (shot 2, 3 s)`);
+      expect(user).toContain('Other shots (do not write)');
+      expect(user).toContain(`- ${A} (shot 1, 4 s): Ana on the roof.`);
+      expect(user).toContain(`- ${C} (shot 3, 2 s): Ana leaves.`);
+    });
+
+    it('refuses an unknown, foreign-scene or duplicate id', async () => {
+      const r = await boot([{ kind: 'ok', output: onlyB }]);
+      for (const ids of [['01JZZZZZZZZZZZZZZZZZZZZZ99'], [F], [B, B]]) {
+        const res = await r.call('shot.writePrompts', { sceneId: SC, shotIds: ids });
+        expect(res).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
+      }
+      expect(r.backend.calls).toHaveLength(0);
+    });
+
+    it('an empty shotIds array is a schema error', async () => {
+      const r = await boot([]);
+      expect((await r.call('shot.writePrompts', { sceneId: SC, shotIds: [] })).ok).toBe(false);
+    });
+
+    it('one-cut sync writes cut 1 of the written shot only', async () => {
+      const r = await boot([{ kind: 'ok', output: onlyB }]);
+      for (const sh of [A, B]) r.sql.prepare('INSERT INTO shot_cut (id, shot_id, ord, start_sec, end_sec, action, refs_json) VALUES (?,?,?,?,?,?,?)').run(`c-${sh}`, sh, 1, 0, 1, 'old', '[]');
+      await r.call('shot.writePrompts', { sceneId: SC, shotIds: [B] });
+      const act = (id: string) => (r.sql.prepare('SELECT action FROM shot_cut WHERE shot_id = ?').get(id) as { action: string }).action;
+      expect(act(B)).toBe('Ana turns.');
+      expect(act(A)).toBe('old');
+    });
+  });
 });
