@@ -1,5 +1,6 @@
 // The Film node's Credits dialog (V12-T11, A-V12-T11-1): the rights and credits ledger. One row per entry (derived or stored) with its
 // flags; Edit/Add open a form (`credits.upsert`, then a refetch of `credits.ledger`); Delete (stored rows only) asks first.
+import { Delayed } from '../app/useDelayedFlag';
 import { useEffect, useReducer } from 'react';
 import { CREDIT_KINDS, CREDIT_OWNERSHIP, type CommandMap, type CreditEntryInput, type QueryMap } from '@kine/schema';
 import { Badge } from '../ui';
@@ -192,7 +193,7 @@ export function EntryForm({ s, dispatch, onSave }: { s: CreditsState; dispatch(a
 export function CreditsView({ s, dispatch, onSave, onDelete, onClose, onWriteManifest }: { s: CreditsState; dispatch(a: Action): void; onSave(): void; onDelete(id: string): void; onClose(): void; onWriteManifest?(): void }) {
   const ledger = s.ledger;
   if (ledger === null) {
-    return <DialogBody>{s.error === null ? <p>Loading…</p> : <Alert error={s.error} />}</DialogBody>;
+    return <DialogBody>{s.error === null ? <Delayed><p>Loading…</p></Delayed> : <Alert error={s.error} />}</DialogBody>;
   }
   const flagsOf = (key: string): string[] => ledger.flags.filter((x) => x.key === key).map((x) => x.code);
   return (

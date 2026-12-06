@@ -1,5 +1,6 @@
 // Treatment dialog (spec 13, V5-T13): reads `treatment.get`, writes with `treatment.write`, edits through `treatment.update`,
 // and lists the story and differ findings beside it. Advisory only. Opened from the Script node.
+import { Delayed } from '../app/useDelayedFlag';
 import { useCallback, useEffect, useState } from 'react';
 import type { Treatment } from '@kine/schema';
 import { getKine } from '../kine';
@@ -75,7 +76,7 @@ export function TreatmentDialogView(p: TreatmentDialogViewProps) {
   let body;
   let footer = null;
   if (p.treatment === undefined) {
-    body = <div className="k-node__sub">Loading…</div>;
+    body = <div className="k-node__sub"><Delayed>Loading…</Delayed></div>;
   } else if (p.treatment === null) {
     body = (
       <div className="k-section" data-testid="treatment-empty">

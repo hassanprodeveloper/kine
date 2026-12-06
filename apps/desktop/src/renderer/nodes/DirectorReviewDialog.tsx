@@ -1,5 +1,6 @@
 // The Film node's Director review dialog (V12-T12, A-V12-T12-1): run `director.review`, read one batched fix list, open each scene or
 // shot target. Nothing is applied (DL-50); Dismiss only hides an item for this session.
+import { Delayed } from '../app/useDelayedFlag';
 import { useEffect, useReducer } from 'react';
 import { DIRECTOR_REVIEW_AREAS, type CommandMap, type QueryMap } from '@kine/schema';
 import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal } from '../ui/kit';
@@ -95,7 +96,7 @@ export function groupFixes(review: Review, dismissed: readonly number[]): { area
 }
 
 export function DirectorReviewView({ s, now, onRun, onOpen, onDismiss, onClose }: { s: DirectorState; now: number; onRun(): void; onOpen(t: OpenTarget): void; onDismiss(index: number): void; onClose(): void }) {
-  if (!s.loaded && s.error === null) return <DialogBody><p className="k-dialog__text">Loading…</p></DialogBody>;
+  if (!s.loaded && s.error === null) return <DialogBody><Delayed><p className="k-dialog__text">Loading…</p></Delayed></DialogBody>;
   const groups = s.review === null ? [] : groupFixes(s.review, s.dismissed);
   return (
     <>

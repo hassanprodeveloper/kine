@@ -1,4 +1,5 @@
 // Advisory findings beside the treatment (spec 13): `director.story` and `treatment.differ`. Nothing blocks. Nearest pattern: PlanTab CoverageNotes.
+import { Delayed } from '../app/useDelayedFlag';
 import type { KineClient } from '@kine/schema/client';
 import { useEffect, useState } from 'react';
 
@@ -20,7 +21,7 @@ function List({ title, empty, items, error, testId }: { title: string; empty: st
       {error !== null ? (
         <div className="k-node__sub" role="status" style={{ whiteSpace: 'normal' }}>{error}</div>
       ) : items === null ? (
-        <div className="k-node__sub">Loading…</div>
+        <div className="k-node__sub"><Delayed>Loading…</Delayed></div>
       ) : items.length === 0 ? (
         <div className="k-node__sub" style={{ whiteSpace: 'normal' }}>{empty}</div>
       ) : (

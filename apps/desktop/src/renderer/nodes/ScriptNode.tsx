@@ -2,6 +2,7 @@
 // ScriptNodeView (canvas-nodes.md, reference/canvas-full-pipeline.html): mono preview, counts, read-only note, Open.
 // "Duplicate as new version" (W6, DL-69) copies the approved text into a new editable version. Header only below 40% zoom (C7).
 // The pre-approval paste, picker and edit states have no design (Unspecified): today's controls, k-* only.
+import { Delayed } from '../app/useDelayedFlag';
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { type Node, type NodeProps } from '@xyflow/react';
 import { useLowDetail } from '../canvas/live/lod';
@@ -94,7 +95,7 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
     const design = (
       <ScriptNodeDesign
         badge={APPROVED_BADGE}
-        preview={text === undefined ? [{ text: 'Loading…' }] : previewRuns(text)}
+        preview={text === undefined ? [] : previewRuns(text)}
         counts={[...(p.counts ?? []), ...(p.skillCount !== undefined && p.skillCount > 0 ? [compactLabel(p.skillCount)] : [])]}
         locked
         {...(p.onDuplicate !== undefined ? { onDuplicate: p.onDuplicate } : { duplicate: false })}
@@ -151,7 +152,7 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
             </div>
           ) : writing ? (
             <div className="nodrag nowheel">
-              <Suspense fallback={<div className="k-node__line">Loading editor…</div>}>
+              <Suspense fallback={<Delayed><div className="k-node__line">Loading editor…</div></Delayed>}>
                 <ScriptEditor value={p.draft} disabled={p.busy} onChange={p.onDraft} />
               </Suspense>
             </div>
@@ -159,7 +160,7 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
             // Never HTML (12 §1): React text plus <b> runs for sluglines and cues (A-18). Whole text, bounded and scrolling.
             <div className={`${styles['preview']} nodrag nowheel`}>
               <div className="k-doc" data-testid="script-preview">
-                {shown.text === undefined ? 'Loading…' : previewRuns(shown.text).map((r, i) => (r.strong === true ? <b key={i}>{r.text}</b> : r.text))}
+                {shown.text === undefined ? <Delayed>Loading…</Delayed> : previewRuns(shown.text).map((r, i) => (r.strong === true ? <b key={i}>{r.text}</b> : r.text))}
               </div>
             </div>
           ) : null}

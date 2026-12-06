@@ -1,5 +1,7 @@
+// @vitest-environment jsdom
+import { act, render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Findings, NO_SOURCE_TEXT, findingsError } from './Findings';
 
 describe('Treatment findings (SQ-12)', () => {
@@ -15,7 +17,12 @@ describe('Treatment findings (SQ-12)', () => {
     const out = renderToStaticMarkup(<Findings story={[]} differ={[]} />);
     expect(out).toContain('No story findings.');
     expect(out).toContain('No similar films found.');
-    expect(renderToStaticMarkup(<Findings story={null} differ={null} />)).toContain('Loading…');
+    vi.useFakeTimers();
+    const { container } = render(<Findings story={null} differ={null} />);
+    expect(container.textContent).not.toContain('Loading…');
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(container.textContent).toContain('Loading…');
+    vi.useRealTimers();
   });
   it('no_source shows the hint', () => {
     expect(findingsError(new Error('no_source: nothing'))).toBe(NO_SOURCE_TEXT);

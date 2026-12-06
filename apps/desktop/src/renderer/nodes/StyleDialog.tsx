@@ -1,6 +1,7 @@
 // The Film node's Style dialog (V3-T12, DL-104, DL-111, A-V3-T12-1): pick the test image from `style.candidates`, fill or derive the
 // six axis texts, lock the style (`style.lock`, a confirm when a lock exists) and switch style text for asset images and video prompts
 // (`style.setPolicy`). The state machine is `reduce`; the effects are plain functions over the bridge client.
+import { Delayed } from '../app/useDelayedFlag';
 import { useEffect, useReducer } from 'react';
 import { STYLE_AXES, type CommandMap, type QueryMap } from '@kine/schema';
 import { Badge } from '../ui';
@@ -186,7 +187,7 @@ export function StyleView({ s, projectId, dispatch, onSuggest, onLock, onPolicy,
   if (s.prefs === null) {
     return (
       <DialogBody>
-        {s.error === null ? <p>Loading…</p> : <Alert error={s.error} />}
+        {s.error === null ? <Delayed><p>Loading…</p></Delayed> : <Alert error={s.error} />}
       </DialogBody>
     );
   }

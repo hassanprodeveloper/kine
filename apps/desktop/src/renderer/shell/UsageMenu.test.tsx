@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UsageMenu } from './UsageMenu';
 
 const NOW = 1_700_000_000_000 + 3 * 60_000;
@@ -31,8 +31,12 @@ describe('UsageMenu (DL-81)', () => {
     expect(fills[1]?.getAttribute('style')).toContain('var(--danger)');
   });
   it('replaces the Refresh label with a spinner while refreshing', () => {
+    vi.useFakeTimers();
     show(usage, true);
+    expect(screen.getByRole('button').hasAttribute('data-pending')).toBe(false);
+    act(() => { vi.advanceTimersByTime(200); });
     expect(screen.getByRole('button').hasAttribute('data-pending')).toBe(true);
+    vi.useRealTimers();
   });
   it('says so with no reading and still offers Refresh', () => {
     const c = show(null);

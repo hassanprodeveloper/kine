@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+import { act, render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { ScriptVersionEntry } from '@kine/schema';
@@ -86,8 +88,13 @@ describe('ScriptNode view', () => {
 
   it('an older version without text shows a loading hint and cannot be edited yet', () => {
     const old = bare(1);
+    vi.useFakeTimers();
+    const { container } = render(<ScriptNodeView {...base} versions={[old]} selectedId={old.id} />);
+    expect(container.textContent).not.toContain('Loading…');
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(container.textContent).toContain('Loading…');
+    vi.useRealTimers();
     const out = html({ versions: [old], selectedId: old.id });
-    expect(out).toContain('Loading…');
     expect(out).toMatch(/<button[^>]*disabled[^>]*>Edit<\/button>/);
   });
 

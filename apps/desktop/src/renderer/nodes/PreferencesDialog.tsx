@@ -1,5 +1,6 @@
 // The Film node's Preferences dialog (V3-T11, DL-111 (3)–(6), A-V3-T11-1): Video type, "What the director needs" with each value's
 // source, and the benchmark note. Save sends only touched fields. The load/save steps are plain functions over the bridge client.
+import { Delayed } from '../app/useDelayedFlag';
 import { useEffect, useReducer, useState } from 'react';
 import { useDraftDefault } from '../canvas/GenerationForm';
 import { parsePromptSwitches, VIDEO_TYPES, type PromptSwitches, type QueryMap, type VideoType } from '@kine/schema';
@@ -186,7 +187,7 @@ export function PreferencesView({ s, dispatch, onSave, onClose, draftFirst = tru
   if (prefs === null) {
     return (
       <DialogBody>
-        {s.error === null ? <p className={styles.text}>Loading…</p> : <Alert error={s.error} />}
+        {s.error === null ? <Delayed><p className={styles.text}>Loading…</p></Delayed> : <Alert error={s.error} />}
       </DialogBody>
     );
   }

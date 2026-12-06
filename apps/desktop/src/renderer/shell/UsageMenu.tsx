@@ -1,4 +1,5 @@
 // Claude Code usage popover (DL-81): kit DialogTrigger + Popover + Dialog above the status bar item (13 §3 Status bar, M3, M8; A-U1-T03-1).
+import { useDelayedFlag } from '../app/useDelayedFlag';
 import type { LlmUsageLimits } from '@kine/schema';
 import { useState } from 'react';
 import { getKine } from '../kine';
@@ -22,6 +23,7 @@ export interface UsageMenuProps {
 }
 
 export function UsageMenu({ usage, now, refreshing, onRefresh }: UsageMenuProps) {
+  const pending = useDelayedFlag(refreshing);
   const windows = usage?.windows ?? [];
   return (
     <div className={css['panel']} data-testid="usage-menu">
@@ -51,7 +53,7 @@ export function UsageMenu({ usage, now, refreshing, onRefresh }: UsageMenuProps)
         </>
       )}
       <div className={css['foot']}>
-        <Button variant="secondary" size="sm" onPress={onRefresh} isPending={refreshing}>
+        <Button variant="secondary" size="sm" onPress={onRefresh} isPending={pending}>
           Refresh
         </Button>
       </div>
@@ -65,6 +67,7 @@ export function UsageItem({ label, tone }: { label: string; tone: 'success' | 'w
   const [refreshing, setRefreshing] = useState(false);
 
   const refresh = (): void => {
+    if (refreshing) return;
     setRefreshing(true);
     // The new reading arrives as the `llm.usageLimits` event; the loader stays until the test returns.
     getKine()
