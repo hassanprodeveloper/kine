@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { cutsTilingProblem, SHOT_SIZES, type ShotCut } from '@kine/schema';
 import { getKine } from '../kine';
+import { Button, NumberField, Select, SelectItem, TextArea, TextField } from '../ui/kit';
 import { useKine } from '../store';
 import { InspectorSection } from './design/Inspector';
 import { MIN_CUT_SEC, removeCut, resizeCut, splitLast, totalSec } from './shot-cuts';
@@ -35,14 +36,15 @@ export function ShotCutsView({ cuts, onEdit }: { cuts: readonly ShotCut[]; onEdi
       ))}
       <div className="k-node__sub">Total {fmt(totalSec(cuts))}s</div>
       <div>
-        <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={onEdit}>
+        <Button variant="secondary" size="sm" onPress={() => onEdit?.()}>
           Edit
-        </button>
+        </Button>
       </div>
     </InspectorSection>
   );
 }
 
+const NONE = '__none';
 const text = (v: string): string | null => (v === '' ? null : v);
 
 export function ShotCutsForm({ draft, error, busy, onChange, onSave, onCancel }: { draft: readonly ShotCut[]; error: string | null; busy: boolean; onChange(c: ShotCut[]): void; onSave(): void; onCancel(): void }) {
@@ -55,62 +57,34 @@ export function ShotCutsForm({ draft, error, busy, onChange, onSave, onCancel }:
           <div className="k-node__sub">
             Cut {c.ord} · {fmt(c.startSec)}–{fmt(c.endSec)}s
           </div>
-          <label className="k-field">
-            <span className="k-field__label">Length (s)</span>
-            <span className="k-input">
-              <input aria-label={`Length ${c.ord}`} type="number" min={MIN_CUT_SEC} step={0.5} value={c.endSec - c.startSec} onChange={(e) => onChange(resizeCut(draft, i, Number(e.target.value)))} />
-            </span>
-          </label>
-          <label className="k-field">
-            <span className="k-field__label">Framing</span>
-            <select aria-label={`Framing ${c.ord}`} className="k-sel" value={c.framing ?? ''} onChange={(e) => patch(i, { framing: e.target.value === '' ? null : (e.target.value as ShotCut['framing']) })}>
-              <option value="">None</option>
-              {SHOT_SIZES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="k-field">
-            <span className="k-field__label">Angle</span>
-            <span className="k-input">
-              <input aria-label={`Angle ${c.ord}`} value={c.angle ?? ''} onChange={(e) => patch(i, { angle: text(e.target.value) })} />
-            </span>
-          </label>
-          <label className="k-field">
-            <span className="k-field__label">Move</span>
-            <span className="k-input">
-              <input aria-label={`Move ${c.ord}`} value={c.move ?? ''} onChange={(e) => patch(i, { move: text(e.target.value) })} />
-            </span>
-          </label>
-          <label className="k-field">
-            <span className="k-field__label">Action</span>
-            <span className="k-input" style={{ height: 'auto' }}>
-              <textarea aria-label={`Action ${c.ord}`} rows={3} value={c.action} onChange={(e) => patch(i, { action: e.target.value })} />
-            </span>
-          </label>
-          <label className="k-field">
-            <span className="k-field__label">Dialogue</span>
-            <span className="k-input">
-              <input aria-label={`Dialogue ${c.ord}`} value={c.dialogue ?? ''} onChange={(e) => patch(i, { dialogue: text(e.target.value) })} />
-            </span>
-          </label>
+          <NumberField label="Length (s)" aria-label={`Length ${c.ord}`} minValue={MIN_CUT_SEC} step={0.5} value={c.endSec - c.startSec} onChange={(n) => { if (Number.isFinite(n)) onChange(resizeCut(draft, i, n)); }} />
+          <Select
+            label="Framing"
+            aria-label={`Framing ${c.ord}`}
+            selectedKey={c.framing ?? NONE}
+            onSelectionChange={(k) => patch(i, { framing: k === NONE ? null : (k as ShotCut['framing']) })}
+          >
+            <SelectItem id={NONE}>—</SelectItem>
+            {SHOT_SIZES.map((sz) => (
+              <SelectItem key={sz} id={sz}>
+                {sz}
+              </SelectItem>
+            ))}
+          </Select>
+          <TextField label="Angle" aria-label={`Angle ${c.ord}`} value={c.angle ?? ''} onChange={(v) => patch(i, { angle: text(v) })} />
+          <TextField label="Move" aria-label={`Move ${c.ord}`} value={c.move ?? ''} onChange={(v) => patch(i, { move: text(v) })} />
+          <TextArea label="Action" aria-label={`Action ${c.ord}`} value={c.action} onChange={(v) => patch(i, { action: v })} />
+          <TextField label="Dialogue" aria-label={`Dialogue ${c.ord}`} value={c.dialogue ?? ''} onChange={(v) => patch(i, { dialogue: text(v) })} />
           {draft.length > 1 && (
             <div>
-              <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={() => onChange(removeCut(draft, i))}>
+              <Button variant="secondary" size="sm" onPress={() => onChange(removeCut(draft, i))}>
                 Remove
-              </button>
+              </Button>
             </div>
           )}
         </div>
       ))}
-      <label className="k-field">
-        <span className="k-field__label">Total {fmt(totalSec(draft))}s</span>
-        <span className="k-input">
-          <input aria-label="Total" type="number" min={MIN_CUT_SEC} step={0.5} value={totalSec(draft)} onChange={(e) => onChange(resizeCut(draft, last, Number(e.target.value) - (draft[last]?.startSec ?? 0)))} />
-        </span>
-      </label>
+      <NumberField label={`Total ${fmt(totalSec(draft))}s`} aria-label="Total" minValue={MIN_CUT_SEC} step={0.5} value={totalSec(draft)} onChange={(n) => { if (Number.isFinite(n)) onChange(resizeCut(draft, last, n - (draft[last]?.startSec ?? 0))); }} />
       {error === null ? null : (
         <div className="k-field k-field--error">
           <span className="k-field__help" role="alert">
@@ -119,15 +93,15 @@ export function ShotCutsForm({ draft, error, busy, onChange, onSave, onCancel }:
         </div>
       )}
       <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" className="k-btn k-btn--secondary k-btn--sm" disabled={busy} onClick={() => onChange(splitLast(draft))}>
+        <Button variant="secondary" size="sm" isDisabled={busy} onPress={() => onChange(splitLast(draft))}>
           Add cut
-        </button>
-        <button type="button" className="k-btn k-btn--primary k-btn--sm" disabled={busy} onClick={onSave}>
+        </Button>
+        <Button variant="primary" size="sm" isDisabled={busy} onPress={onSave}>
           Save
-        </button>
-        <button type="button" className="k-btn k-btn--secondary k-btn--sm" disabled={busy} onClick={onCancel}>
+        </Button>
+        <Button variant="secondary" size="sm" isDisabled={busy} onPress={onCancel}>
           Cancel
-        </button>
+        </Button>
       </div>
     </InspectorSection>
   );

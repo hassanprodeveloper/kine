@@ -17,7 +17,7 @@ import { answerQuery, createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
   it('covers the six seeded screens, the C6 retry seed and the Home seed', () => {
-    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review']);
+    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review', 'shot-cuts']);
   });
 
   for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
@@ -696,5 +696,16 @@ describe('node dialog answers (U6-T05, A-U6-1)', () => {
   it('a seed without the fields still answers undefined', () => {
     const seed = LIVE_SEEDS['scene-review']!;
     for (const q of ['shot.promptPreview', 'film.context', 'project.preferences', 'style.candidates', 'credits.ledger', 'director.lastReview', 'treatment.get', 'director.story', 'treatment.differ']) expect(answerQuery(seed, q, { shotId: 'x' })).toBeUndefined();
+  });
+});
+
+describe('shot-cuts seed (A-U8-T05-1)', () => {
+  const seed = LIVE_SEEDS['shot-cuts']!;
+  it('carries two tiling cuts for the selected shot, answered only by this seed', () => {
+    const shotId = Object.keys(seed.shotCuts ?? {})[0]!;
+    expect(seed.snapshot.cards.find((c) => c.shot_id === shotId)?.id).toBe(seed.selection?.id);
+    const r = answerQuery(seed, 'shot.cuts', { shotId }) as { cuts: { startSec: number; endSec: number }[] };
+    expect(r.cuts.map((c) => [c.startSec, c.endSec])).toEqual([[0, 2], [2, 5]]);
+    expect(answerQuery(LIVE_SEEDS['canvas-full-pipeline']!, 'shot.cuts', { shotId })).toBeUndefined();
   });
 });

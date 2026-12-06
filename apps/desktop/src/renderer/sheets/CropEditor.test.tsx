@@ -11,6 +11,7 @@ describe('CropEditor (V14-T03)', () => {
     const html = renderToStaticMarkup(<CropEditorView src="x.png" crops={DEFAULT_CROPS} busy={false} error={null} onChange={noop} onReset={noop} onSave={noop} onCancel={noop} />);
     expect(html.match(/data-testid="crop-box"/g)).toHaveLength(3);
     expect(html).toContain('Save');
+    expect(html.match(/aria-label="(Headshot|Front body|Back) [xywh] %"/g)).toHaveLength(12);
   });
   it('Save sends look.setCrops with the three boxes', () => {
     expect(LookSetCropsPayloadSchema.safeParse(cropsPayload(L, DEFAULT_CROPS)).success).toBe(true);

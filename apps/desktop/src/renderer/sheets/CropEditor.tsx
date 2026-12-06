@@ -4,7 +4,8 @@ import { useState } from 'react';
 import type { PanelCrops } from '@kine/schema';
 import { imageUrl } from '../cards/GenerationCard';
 import { getKine } from '../kine';
-import { Badge, Button } from '../ui';
+import { Badge } from '../ui';
+import { Button, NumberField } from '../ui/kit';
 import { Dialog } from './Dialog';
 import css from './CropEditor.module.css';
 
@@ -52,17 +53,17 @@ export function CropEditorView(p: CropEditorViewProps) {
           <div key={key} className={css['row']}>
             <span>{label}</span>
             {FIELDS.map((f) => (
-              <input
+              <NumberField
                 key={f}
-                className="k-input"
-                type="number"
-                min={0}
-                max={100}
-                step={0.1}
                 aria-label={`${label} ${f} %`}
+                minValue={0}
+                maxValue={100}
+                step={0.1}
                 value={pct(p.crops[key][f])}
-                disabled={p.busy}
-                onChange={(e) => p.onChange(key, f, Number(e.target.value) / 100)}
+                isDisabled={p.busy}
+                onChange={(n) => {
+                  if (Number.isFinite(n)) p.onChange(key, f, n / 100);
+                }}
               />
             ))}
           </div>
@@ -74,13 +75,13 @@ export function CropEditorView(p: CropEditorViewProps) {
         ) : null}
       </div>
       <div className="k-dialog__actions">
-        <Button variant="secondary" disabled={p.busy} onClick={p.onReset}>
+        <Button variant="secondary" isDisabled={p.busy} onPress={p.onReset}>
           Reset to thirds
         </Button>
-        <Button variant="secondary" onClick={p.onCancel}>
+        <Button variant="secondary" onPress={p.onCancel}>
           Cancel
         </Button>
-        <Button variant="primary" disabled={p.busy} onClick={p.onSave}>
+        <Button variant="primary" isDisabled={p.busy} onPress={p.onSave}>
           Save
         </Button>
       </div>
@@ -100,6 +101,8 @@ export function CropEditor(p: CropEditorProps) {
   const [crops, setCrops] = useState<PanelCrops>(p.initial ?? DEFAULT_CROPS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const opening = p.initial ?? DEFAULT_CROPS;
+  const dirty = PANELS.some(([k]) => FIELDS.some((f) => crops[k][f] !== opening[k][f]));
   const save = async (): Promise<void> => {
     setBusy(true);
     setError(null);
@@ -112,7 +115,7 @@ export function CropEditor(p: CropEditorProps) {
     }
   };
   return (
-    <Dialog title="Crop panels" onClose={p.onClose}>
+    <Dialog title="Crop panels" onClose={p.onClose} dirty={dirty} width={760}>
       <CropEditorView
         src={imageUrl(p.projectId, p.assetId)}
         crops={crops}

@@ -16,8 +16,9 @@ describe('ShotCutsLive (V7-T07)', () => {
   it('the form lists the fields, and hides Remove with one cut', () => {
     const noop = vi.fn();
     const form = renderToStaticMarkup(<ShotCutsForm draft={three} error={null} busy={false} onChange={noop} onSave={noop} onCancel={noop} />);
-    for (const w of ['Length (s)', 'Framing', 'Angle', 'Move', 'Action', 'Dialogue', 'Add cut', 'Save', 'Cancel', 'None']) expect(form).toContain(w);
+    for (const w of ['Length (s)', 'Framing', 'Angle', 'Move', 'Action', 'Dialogue', 'Add cut', 'Save', 'Cancel', '—']) expect(form).toContain(w);
     expect(form.match(/>Remove</g)).toHaveLength(3);
+    for (const n of [1, 2, 3]) for (const l of ['Length', 'Framing', 'Angle', 'Move', 'Action', 'Dialogue']) expect(form).toContain(`aria-label="${l} ${n}"`);
     const one = renderToStaticMarkup(<ShotCutsForm draft={[cut(1, 0, 5)]} error={null} busy={false} onChange={noop} onSave={noop} onCancel={noop} />);
     expect(one).not.toContain('>Remove<');
   });

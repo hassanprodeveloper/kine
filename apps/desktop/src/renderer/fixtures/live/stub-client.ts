@@ -47,6 +47,7 @@ export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): un
   if (type === 'scene.edits') return seed.sceneEdits?.[(payload as { sceneId?: string } | undefined)?.sceneId ?? ''] ?? { edits: [] };
   // The node dialogs' and inspector's read-only queries (A-U6-1, U6-T05): answered only where the seed carries them.
   if (type === 'shot.promptPreview' && seed.promptPreviews !== undefined) return seed.promptPreviews[(payload as { shotId?: string } | undefined)?.shotId ?? ''];
+  if (type === 'shot.cuts' && seed.shotCuts !== undefined) return seed.shotCuts[(payload as { shotId?: string } | undefined)?.shotId ?? ''];
   if (type === 'film.context') return seed.filmContext;
   if (type === 'project.preferences') return seed.preferences;
   if (type === 'style.candidates') return seed.styleCandidates;

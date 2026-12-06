@@ -60,6 +60,8 @@ export interface LiveSeed {
   reviseEstimate?: QueryMap['take.reviseEstimate']['result'];
   /** The `shot.promptPreview` answers by shot id (U6-T05): the inspector's Next prompt section. */
   promptPreviews?: Record<string, QueryMap['shot.promptPreview']['result']>;
+  /** The `shot.cuts` answers by shot id (U8-T05): the inspector's Cuts section; the stub answers only where this is set. */
+  shotCuts?: Record<string, QueryMap['shot.cuts']['result']>;
   /** The `film.context` answer (U6-T05): the Film context dialog's markdown. */
   filmContext?: QueryMap['film.context']['result'];
   /** The `project.preferences` answer (U6-T05): the Preferences and Style dialogs and the Film node's style chip. */
@@ -979,7 +981,17 @@ function mayaSeed(): LiveSeed {
 }
 
 /** Seeds by fixture name; the scene seed puts the scene-review scene (S05) into the Scenes node and selects it. */
+/** U8-T05 (A-U8-T05-1): the pipeline plus two cuts on the selected shot, so the inspector's Cuts section shows on a fixture. */
+function shotCutsSeed(): LiveSeed {
+  const base = pipelineSeed({ kind: 'card', id: selectedShotCardId() });
+  const shotId = base.snapshot.cards.find((c) => c.id === selectedShotCardId())?.shot_id;
+  if (shotId == null) throw new Error('live seed: the selected card has no shot');
+  const cut = (ord: number, startSec: number, endSec: number, framing: 'MS' | 'CU', action: string) => ({ ord, startSec, endSec, framing, angle: null, move: null, action, dialogue: null, refs: [] });
+  return { ...base, shotCuts: { [shotId]: { cuts: [cut(1, 0, 2, 'MS', 'Ali walks to the rail.'), cut(2, 2, 5, 'CU', 'He looks back at the dock.')] } } };
+}
+
 export const LIVE_SEEDS: Record<string, LiveSeed> = {
+  'shot-cuts': shotCutsSeed(),
   'node-retry': retrySeed(),
   'report-issue': reportIssueSeed(),
   'compare-takes': reportIssueSeed(true),
