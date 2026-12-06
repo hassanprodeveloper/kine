@@ -5,6 +5,7 @@ import type { TakeEndState, TakeEndStateInput } from '@kine/schema';
 import { getKine } from '../kine';
 import { useKine } from '../store';
 import { SectionHeader } from '../ui';
+import { Button, TextArea, TextField } from '../ui/kit';
 import styles from './TakeReview.module.css';
 
 type Bridge = ReturnType<typeof getKine>;
@@ -65,22 +66,19 @@ export interface TakeEndStateViewProps {
 export function TakeEndStateView(p: TakeEndStateViewProps) {
   const e = p.endState;
   const field = (key: keyof EndStateDraft, label: string, multi = false) => (
-    <label className="k-field">
-      <span className="k-field__label">{label}</span>
-      {multi ? (
-        <textarea className="k-input" rows={3} aria-label={label} value={p.draft[key]} onChange={(ev) => p.onDraft({ ...p.draft, [key]: ev.target.value })} />
-      ) : (
-        <input className="k-input" aria-label={label} maxLength={200} value={p.draft[key]} onChange={(ev) => p.onDraft({ ...p.draft, [key]: ev.target.value })} />
-      )}
-    </label>
+    multi ? (
+      <TextArea label={label} value={p.draft[key]} onChange={(v) => p.onDraft({ ...p.draft, [key]: v })} />
+    ) : (
+      <TextField label={label} maxLength={200} value={p.draft[key]} onChange={(v) => p.onDraft({ ...p.draft, [key]: v })} />
+    )
   );
   return (
     <section className={styles['panel']} aria-label="End state" data-testid="take-end-state">
       <SectionHeader>End state</SectionHeader>
       {p.error !== null ? (
-        <div className="k-field k-field--error" role="alert">
-          <span className="k-field__help">{p.error}</span>
-        </div>
+        <span className={styles['error']} role="alert">
+          {p.error}
+        </span>
       ) : null}
       {p.editing ? (
         <>
@@ -89,24 +87,24 @@ export function TakeEndStateView(p: TakeEndStateViewProps) {
           {field('light', 'Light')}
           {field('props', 'Props (one per line, at most 10)', true)}
           <div className={styles['row']}>
-            <button type="button" className="k-btn k-btn--ghost k-btn--sm" onClick={p.onCancel}>
+            <Button variant="quiet" size="sm" onPress={p.onCancel}>
               Cancel
-            </button>
-            <button type="button" className="k-btn k-btn--primary k-btn--sm" disabled={p.busy !== null || !draftValid(p.draft)} onClick={p.onSave}>
+            </Button>
+            <Button variant="primary" size="sm" isDisabled={p.busy !== null || !draftValid(p.draft)} onPress={p.onSave}>
               Save
-            </button>
+            </Button>
           </div>
         </>
       ) : e === null ? (
         <>
           <span className={styles['note']}>No end state yet.</span>
           <div className={styles['row']}>
-            <button type="button" className="k-btn k-btn--secondary k-btn--sm" disabled={p.busy !== null} aria-busy={p.busy === 'write'} onClick={p.onWrite}>
+            <Button variant="secondary" size="sm" isDisabled={p.busy !== null} aria-busy={p.busy === 'write'} onPress={p.onWrite}>
               {p.busy === 'write' ? 'Writing…' : 'Write with Claude'}
-            </button>
-            <button type="button" className="k-btn k-btn--ghost k-btn--sm" disabled={p.busy !== null} onClick={p.onEdit}>
+            </Button>
+            <Button variant="quiet" size="sm" isDisabled={p.busy !== null} onPress={p.onEdit}>
               Set by hand
-            </button>
+            </Button>
           </div>
         </>
       ) : (
@@ -119,15 +117,15 @@ export function TakeEndStateView(p: TakeEndStateViewProps) {
           </ul>
           <span className="k-mini">{e.source === 'user' ? 'By you' : 'By Claude'}</span>
           <div className={styles['row']}>
-            <button type="button" className="k-btn k-btn--secondary k-btn--sm" disabled={p.busy !== null} aria-busy={p.busy === 'write'} onClick={p.onWrite}>
+            <Button variant="secondary" size="sm" isDisabled={p.busy !== null} aria-busy={p.busy === 'write'} onPress={p.onWrite}>
               {p.busy === 'write' ? 'Writing…' : 'Write with Claude'}
-            </button>
-            <button type="button" className="k-btn k-btn--ghost k-btn--sm" disabled={p.busy !== null} onClick={p.onEdit}>
+            </Button>
+            <Button variant="quiet" size="sm" isDisabled={p.busy !== null} onPress={p.onEdit}>
               Edit
-            </button>
-            <button type="button" className="k-btn k-btn--ghost k-btn--sm" disabled={p.busy !== null} onClick={p.onClear}>
+            </Button>
+            <Button variant="quiet" size="sm" isDisabled={p.busy !== null} onPress={p.onClear}>
               Clear
-            </button>
+            </Button>
           </div>
         </>
       )}

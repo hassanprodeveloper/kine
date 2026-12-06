@@ -6,13 +6,15 @@ import { RUBRIC_AXES, type Issue, type LadderAction, type LadderRung, type QcFin
 import type { CatalogModelsResult } from '@kine/schema';
 import { usableVideoModels } from '../cards/ShotModel';
 import { getKine } from '../kine';
-import { Dialog } from '../sheets/Dialog';
 import { ReopenSceneDialog } from '../scenes/design/ReopenSceneDialog';
 import { REOPEN_PLAN_TEXT } from '../scenes/PlanTab';
 import { kineStore, select, useKine } from '../store';
 import { Badge, SectionHeader } from '../ui';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, Select, SelectItem } from '../ui/kit';
 import { estimateLabel } from './ReportIssue';
 import styles from './TakeReview.module.css';
+
+const ROLE = 'alertdialog' as const;
 
 type Bridge = ReturnType<typeof getKine>;
 type Stream = `project:${string}`;
@@ -124,17 +126,17 @@ export function TakeReviewView(p: TakeReviewViewProps) {
     <section className={styles['panel']} aria-label="Review" data-testid="take-review">
       <SectionHeader>Review</SectionHeader>
       <div className={styles['row']}>
-        <button type="button" className="k-btn k-btn--secondary k-btn--sm" disabled={p.busy !== null} aria-busy={p.busy === 'review'} onClick={p.onReview}>
+        <Button variant="secondary" size="sm" isDisabled={p.busy !== null} aria-busy={p.busy === 'review'} onPress={p.onReview}>
           {p.busy === 'review' ? 'Reviewing…' : 'Review'}
-        </button>
-        <button type="button" className="k-btn k-btn--secondary k-btn--sm" disabled={p.busy !== null} aria-busy={p.busy === 'qc'} onClick={p.onCheckMedia}>
+        </Button>
+        <Button variant="secondary" size="sm" isDisabled={p.busy !== null} aria-busy={p.busy === 'qc'} onPress={p.onCheckMedia}>
           {p.busy === 'qc' ? 'Checking…' : 'Check media'}
-        </button>
+        </Button>
       </div>
       {p.error !== null ? (
-        <div className="k-field k-field--error" role="alert">
-          <span className="k-field__help">{p.error}</span>
-        </div>
+        <span className={styles['error']} role="alert">
+          {p.error}
+        </span>
       ) : null}
       {d?.review != null ? (
         <>
@@ -185,39 +187,40 @@ export function TakeReviewView(p: TakeReviewViewProps) {
         <div className={styles['row']} data-testid="next-fix">
           <span className={styles['note']}>Next fix</span>
           {p.step == null ? (
-            <button type="button" className="k-btn k-btn--primary k-btn--sm" disabled={p.fixBusy === true} onClick={p.onFix}>
+            <Button variant="primary" size="sm" isDisabled={p.fixBusy === true} onPress={p.onFix}>
               {FIX_LABEL[fixKey(d.action)]}
-            </button>
+            </Button>
           ) : null}
         </div>
       ) : null}
       {p.step?.kind === 'quote' ? (
         <div className={styles['row']} data-testid="fix-quote">
           <span className={styles['note']}>{p.step.estimate !== null ? estimateLabel(p.step.estimate) : 'Cost not known'}</span>
-          <button type="button" className="k-btn k-btn--ghost k-btn--sm" onClick={p.onCancel}>
+          <Button variant="quiet" size="sm" onPress={p.onCancel}>
             Cancel
-          </button>
-          <button type="button" className="k-btn k-btn--primary k-btn--sm" disabled={p.fixBusy === true} onClick={p.onConfirm}>
+          </Button>
+          <Button variant="primary" size="sm" isDisabled={p.fixBusy === true} onPress={p.onConfirm}>
             Regenerate
-          </button>
+          </Button>
         </div>
       ) : null}
       {p.step?.kind === 'model' ? (
         <div className={styles['row']} data-testid="fix-model">
-          <select className="k-sel" aria-label="Model" value={p.pickedModel ?? ''} onChange={(e) => p.onPickModel?.(e.target.value)}>
-            <option value="">Choose a model</option>
-            {p.step.models.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-          <button type="button" className="k-btn k-btn--ghost k-btn--sm" onClick={p.onCancel}>
+          <Select
+            aria-label="Model"
+            placeholder="Choose a model"
+            items={p.step.models}
+            selectedKey={p.pickedModel === '' ? null : (p.pickedModel ?? null)}
+            onSelectionChange={(k) => p.onPickModel?.(String(k))}
+          >
+            {(m) => <SelectItem id={m.id}>{m.name}</SelectItem>}
+          </Select>
+          <Button variant="quiet" size="sm" onPress={p.onCancel}>
             Cancel
-          </button>
-          <button type="button" className="k-btn k-btn--primary k-btn--sm" disabled={p.fixBusy === true || (p.pickedModel ?? '') === ''} onClick={p.onConfirm}>
+          </Button>
+          <Button variant="primary" size="sm" isDisabled={p.fixBusy === true || (p.pickedModel ?? '') === ''} onPress={p.onConfirm}>
             Change model
-          </button>
+          </Button>
         </div>
       ) : null}
     </section>
@@ -303,17 +306,20 @@ export default function TakeReview({ projectId, takeId, onClose }: TakeReviewPro
       />
       {step?.kind === 'reopen' ? (
         step.plan ? (
-          <Dialog title="Reopen plan?" onClose={cancel} width={460}>
-            <p className="k-dialog__text">{REOPEN_PLAN_TEXT}</p>
-            <div className="k-dialog__actions">
-              <button type="button" className="k-btn k-btn--secondary" onClick={cancel}>
-                Cancel
-              </button>
-              <button type="button" className="k-btn k-btn--primary" onClick={confirm}>
-                Reopen plan
-              </button>
-            </div>
-          </Dialog>
+          <Modal isOpen onOpenChange={(o) => { if (!o) cancel(); }} className={`react-aria-Modal ${styles['confirm'] ?? ''}`}>
+            <Dialog role={ROLE}>
+              <Heading slot="title">Reopen plan?</Heading>
+              <DialogBody>{REOPEN_PLAN_TEXT}</DialogBody>
+              <DialogFooter>
+                <Button variant="secondary" autoFocus onPress={cancel}>
+                  Cancel
+                </Button>
+                <Button variant="primary" onPress={confirm}>
+                  Reopen plan
+                </Button>
+              </DialogFooter>
+            </Dialog>
+          </Modal>
         ) : (
           <ReopenSceneDialog heading="the scene" onCancel={cancel} onConfirm={confirm} />
         )

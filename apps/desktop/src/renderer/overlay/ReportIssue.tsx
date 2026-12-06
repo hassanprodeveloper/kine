@@ -6,7 +6,8 @@ import type { Issue, Pin } from '@kine/schema';
 import { studioStream } from '../home/studio/useStudio';
 import { getKine } from '../kine';
 import { SuggestedLessons, type LessonItem } from '../lessons/SuggestedLessons';
-import { Button, Input, Progress, SectionHeader, TextArea } from '../ui';
+import { SectionHeader } from '../ui';
+import { Button, Checkbox, ProgressBar, Switch, TextArea, TextField } from '../ui/kit';
 import styles from './ReportIssue.module.css';
 
 /** The pin a click on an image makes: the position inside the image, 0..1. */
@@ -72,16 +73,14 @@ export function ReportIssueView(p: ReportIssueViewProps) {
           <ul className={styles['list']} data-testid="issue-list">
             {p.issues.map((i) => (
               <li key={i.id} className={styles['item']}>
-                <label className="k-check">
-                  <input type="checkbox" checked={!p.off.has(i.id)} onChange={() => p.onToggle(i.id)} aria-label={`Fix: ${i.description ?? i.category ?? 'issue'}`} />
-                </label>
+                <Checkbox isSelected={!p.off.has(i.id)} onChange={() => p.onToggle(i.id)} aria-label={`Fix: ${i.description ?? i.category ?? 'issue'}`} />
                 <span className={styles['grow']}>
-                  <Input aria-label="Issue description" value={p.descriptions[i.id] ?? i.description ?? ''} onChange={(e) => p.onDescription(i.id, e.target.value)} />
+                  <TextField aria-label="Issue description" value={p.descriptions[i.id] ?? i.description ?? ''} onChange={(v) => p.onDescription(i.id, v)} />
                 </span>
                 {p.onRemember === undefined || i.lessonId !== null ? null : (
-                  <button type="button" className="k-btn k-btn--ghost k-btn--sm" onClick={() => p.onRemember?.(i.id)}>
+                  <Button variant="quiet" size="sm" onPress={() => p.onRemember?.(i.id)}>
                     Remember this for this film
-                  </button>
+                  </Button>
                 )}
               </li>
             ))}
@@ -94,25 +93,26 @@ export function ReportIssueView(p: ReportIssueViewProps) {
             </span>
           ) : null}
           <div className={styles['row']}>
-            <button className="k-switch" type="button" role="switch" aria-checked={p.withoutLessons} aria-label="Revise without lessons" onClick={() => p.onWithoutLessons(!p.withoutLessons)} />
-            <span>Revise without lessons</span>
+            <Switch isSelected={p.withoutLessons} onChange={p.onWithoutLessons}>
+              Revise without lessons
+            </Switch>
           </div>
         </>
       ) : (
         <>
-          <TextArea aria-label="What is wrong with this take?" placeholder="What is wrong with this take?" value={p.note} disabled={p.step === 'analysing'} onChange={(e) => p.onNote(e.target.value)} />
+          <TextArea label="What is wrong with this take?" placeholder="What is wrong with this take?" value={p.note} isDisabled={p.step === 'analysing'} onChange={p.onNote} />
           <div className={styles['row']}>
             {p.pin !== null ? (
               <>
                 <span className={styles['note']} data-testid="pin-label">
                   {pinLabel(p.pin)}
                 </span>
-                <Button variant="ghost" onClick={p.onClearPin}>
+                <Button variant="quiet" size="sm" onPress={p.onClearPin}>
                   Clear pin
                 </Button>
               </>
             ) : p.canPinTime ? (
-              <Button variant="ghost" onClick={p.onPinTime}>
+              <Button variant="quiet" size="sm" onPress={p.onPinTime}>
                 Pin this moment
               </Button>
             ) : (
@@ -121,7 +121,7 @@ export function ReportIssueView(p: ReportIssueViewProps) {
           </div>
           {p.step === 'analysing' ? (
             <>
-              <Progress indeterminate label="Analysing" />
+              <ProgressBar isIndeterminate label="Analysing" showValue={false} />
               <span className={styles['note']}>Claude is looking at it…</span>
             </>
           ) : null}
@@ -133,15 +133,15 @@ export function ReportIssueView(p: ReportIssueViewProps) {
         </span>
       ) : null}
       <div className={styles['row']}>
-        <Button variant="ghost" onClick={p.onCancel}>
+        <Button variant="quiet" size="sm" onPress={p.onCancel}>
           Cancel
         </Button>
         {p.step === 'review' ? (
-          <Button variant="primary" disabled={p.busy || ticked.length === 0} onClick={p.onRegenerate}>
+          <Button variant="primary" size="sm" isDisabled={p.busy || ticked.length === 0} onPress={p.onRegenerate}>
             Regenerate
           </Button>
         ) : (
-          <Button variant="primary" disabled={p.busy || p.step === 'analysing' || p.note.trim() === ''} onClick={p.onAnalyse}>
+          <Button variant="primary" size="sm" isDisabled={p.busy || p.step === 'analysing' || p.note.trim() === ''} onPress={p.onAnalyse}>
             Analyse
           </Button>
         )}

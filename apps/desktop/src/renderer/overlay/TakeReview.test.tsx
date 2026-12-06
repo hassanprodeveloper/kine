@@ -117,7 +117,7 @@ describe('take review section', () => {
     const out = html({ data: data({ recommended: 'prompt_edit', action: reviseAction }), error: 'Claude is not signed in' });
     expect(out).toContain('Next fix');
     expect(out).toContain('Regenerate with the fixes');
-    expect(out).toContain('k-field--error');
+    expect(out).toContain('role="alert"');
     expect(out).toContain('Claude is not signed in');
   });
 

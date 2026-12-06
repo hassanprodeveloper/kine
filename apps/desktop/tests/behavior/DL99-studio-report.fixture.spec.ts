@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { fillField } from './helpers/kit';
 // `STUDIO_REPORT_TAKE_ID` of `src/renderer/fixtures/live/seed.ts` (ulid(2005)); spelled out because the behavior tsconfig has no JSX.
 const STUDIO_REPORT_TAKE_ID = '01JFX000000000000000002005';
 
@@ -14,7 +15,7 @@ test('DL99 report an issue on a ready studio image sends take.reportIssue with t
   await card.getByRole('button', { name: 'Report issue' }).click();
   const panel = page.getByTestId('report-issue');
   await expect(panel).toBeVisible();
-  await panel.getByLabel('What is wrong with this take?').fill('Horizon is crooked');
+  await fillField(page, 'What is wrong with this take?', 'Horizon is crooked');
   await panel.getByRole('button', { name: 'Analyse' }).click();
   await expect(panel.getByTestId('issue-list').getByRole('textbox', { name: 'Issue description' })).toHaveCount(1);
   const sent = await page.evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands);
