@@ -10,7 +10,7 @@ const ALERT = 'alertdialog' as const;
 
 export function DeleteSkillDialog({ name, busy = false, onCancel, onConfirm }: { name: string; busy?: boolean; onCancel(): void; onConfirm(): void }) {
   return (
-    <Modal isOpen isDismissable onOpenChange={(open) => { if (!open) onCancel(); }} className={styles.dialog}>
+    <Modal isOpen isDismissable onOpenChange={(open) => { if (!open) onCancel(); }} className={`react-aria-Modal ${styles.dialog}`}>
       <Dialog role={ALERT}>
         <Heading slot="title">{deleteSkillTitle(name)}</Heading>
         <DialogBody>

@@ -59,7 +59,7 @@ export function SkillPickerView({ label, rows, names, compact = false, variant =
           )}
         </MenuSection>
         <Separator />
-        <MenuSection selectionMode="none">
+        <MenuSection selectionMode="none" className={`react-aria-MenuSection ${styles.manage}`}>
           <MenuItem id="__manage" onAction={onManage}>
             Manage skills
           </MenuItem>

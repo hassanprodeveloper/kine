@@ -67,8 +67,14 @@
   margin-top: var(--spacing-1);
 }
 
-.dialog {
+/* `react-aria-Modal` stays on the element: a className prop replaces the kit's default class. Doubled class beats the kit's max-width cap. */
+.dialog.dialog {
   width: 440px;
+}
+
+/* "Manage skills" keeps the check column the skill items use, so both start at one text x (F4). */
+.manage.manage {
+  --check-width: var(--spacing-6);
 }
 
 .chips {
