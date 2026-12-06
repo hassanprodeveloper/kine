@@ -114,6 +114,9 @@
 }
 /* Image and Video: a gap between the two pills (the kit joins them with a -1px margin and square inner corners). */
 .type.type.type[data-orientation='horizontal'] {
+  /* `className` replaces the kit's own class, so the flex row is restated here. */
+  display: flex;
+  flex-direction: row;
   gap: var(--space-2);
 }
 .type.type.type[data-orientation='horizontal'] > button,
