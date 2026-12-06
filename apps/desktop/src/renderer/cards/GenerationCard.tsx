@@ -2,16 +2,16 @@
 // the poster, and the muted proxy preview on hover. A plain memoized component `GenerationCard {cardId}`, not a flow node.
 // It reads its own fields with one shallow-compared selector, so one attempt update re-renders exactly this card (13 §10).
 // Drawn as the design's video card, k-vcard (canvas-nodes.md "Video card", reference/canvas-node-spec.html, DL-48).
-import { createPortal } from 'react-dom';
 import { REPORT_ON_OPEN_KEY } from '../overlay/report-key';
-import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { getKine } from '../kine';
 import { Icon, type IconKey } from '../shell/icons';
 import { openOverlay, select, useKine, type KineState } from '../store';
 import { subscribeTicker, tickerStore } from '../store/ticker';
-import { Button, Progress, type BadgeTone } from '../ui';
-import { useDismiss } from '../ui/useDismiss';
+import type { BadgeTone } from '../ui/Badge';
+import { Button, IconButton, Menu, MenuItem, Popover, ProgressBar } from '../ui/kit';
 import { VideoCard, type VideoCardProps } from '../canvas/design/VideoCard';
 import { chainWaitText, modelHealthText, clockLabel, pausedText, qualityOf, videoStateOf, waitingText } from './badge';
 import { ShotModelRow, resolveDefaultModel, useDefaultVideoModels, usableVideoModels } from './ShotModel';
@@ -272,22 +272,18 @@ export function FrameChips(p: FrameChipsProps) {
     const ring = f.approved ? styles['frameApproved'] : action === 'approve' ? styles['frameReady'] : '';
     const image = f.assetId !== undefined && f.assetId !== '';
     return (
-      <button
+      <Button
         key={which}
-        type="button"
+        variant="quiet"
         className={`${styles['frame']} ${ring}`}
         aria-label={text}
-        disabled={p.busy || action === 'none'}
+        isDisabled={p.busy || action === 'none'}
         data-testid={`frame-${which}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          p.onSlot(which);
-        }}
-        onDoubleClick={(e) => e.stopPropagation()}
+        onPress={() => p.onSlot(which)}
       >
         {image ? <img className={styles['frameImg']} src={imageUrl(p.projectId, f.assetId ?? '')} alt="" draggable={false} /> : null}
         {BUSY_STATES.has(f.state) ? <Icon name="loader" size={10} className={`k-spin ${styles['frameGlyph']}`} /> : image ? null : <Icon name="plus" size={10} className={styles['frameGlyph']} />}
-      </button>
+      </Button>
     );
   };
   return (
@@ -381,7 +377,7 @@ export function CheckView({ busy, result, error, onCheck }: CheckViewProps) {
   return (
     <div className="nodrag" data-testid="shot-check">
       <div className={styles['actions']}>
-        <Button className="k-btn--sm" variant="secondary" disabled={busy} onClick={onCheck}>
+        <Button size="sm" variant="secondary" isDisabled={busy} onPress={onCheck}>
           {busy ? 'Checking…' : 'Check'}
         </Button>
       </div>
@@ -693,16 +689,12 @@ export function videoCardProps(v: CardView, o: VideoCardCtx): VideoCardProps | n
   }
   if (state === 'failed') {
     p.retryControl = (
-      <button className="k-iconbtn" type="button" aria-label="Retry" disabled={o.busy} onClick={o.act}>
-        <Icon name="refresh" size={15} />
-      </button>
+      <IconButton icon={RefreshCw} aria-label="Retry" isDisabled={o.busy} onPress={o.act} />
     );
   } else if (state === 'unknown' && !o.confirming) {
     // The drawn glyph is the unknown card's single control; it only opens the confirm (H14, Q18).
     p.retryControl = (
-      <button className="k-iconbtn" type="button" aria-label="Resubmit" disabled={o.busy} onClick={o.openConfirm}>
-        <Icon name="refresh" size={15} />
-      </button>
+      <IconButton icon={RefreshCw} aria-label="Resubmit" isDisabled={o.busy} onPress={o.openConfirm} />
     );
   }
   p.footer = (
@@ -711,13 +703,13 @@ export function videoCardProps(v: CardView, o: VideoCardCtx): VideoCardProps | n
         <div className="nodrag" data-testid="confirm-resubmit">
           <span className="caption k-vcard__warn">This may charge twice</span>
           <div className={styles['actions']}>
-            <Button className="k-btn--sm" variant="primary" disabled={o.busy} onClick={() => o.resolve('resubmit')}>
+            <Button size="sm" variant="primary" isDisabled={o.busy} onPress={() => o.resolve('resubmit')}>
               Confirm
             </Button>
-            <Button className="k-btn--sm" variant="ghost" disabled={o.busy} onClick={() => o.resolve('abandon')}>
+            <Button size="sm" variant="quiet" isDisabled={o.busy} onPress={() => o.resolve('abandon')}>
               Abandon
             </Button>
-            <Button className="k-btn--sm" variant="ghost" onClick={o.cancelConfirm}>
+            <Button size="sm" variant="quiet" onPress={o.cancelConfirm}>
               Cancel
             </Button>
           </div>
@@ -729,7 +721,7 @@ export function videoCardProps(v: CardView, o: VideoCardCtx): VideoCardProps | n
       {v.kind === 'shot_video' && !o.lod && v.shotKey !== '' && v.modelHealth !== 'ok' ? <ModelHealthRow v={v} disabled={o.busy} /> : null}
       {state === 'empty' && blocked !== null ? (
         <div className={styles['actions']}>
-          <Button className="k-btn--sm" disabled title={blocked} data-testid="generate-blocked">
+          <Button size="sm" isDisabled title={blocked} data-testid="generate-blocked">
             Generate
           </Button>
         </div>
@@ -761,7 +753,7 @@ export function ModelHealthRow({ v, disabled }: { v: CardView; disabled: boolean
       <span className="caption k-vcard__warn">{error ?? modelHealthText(v.modelHealth)}</span>
       {v.replacementModelId !== '' ? (
         <div className={styles['actions']}>
-          <Button className="k-btn--sm" variant="secondary" disabled={disabled} onClick={use}>
+          <Button size="sm" variant="secondary" isDisabled={disabled} onPress={use}>
             Use {v.replacementModelId}
           </Button>
         </div>
@@ -827,18 +819,12 @@ export const importReference = (v: Pick<CardView, 'projectId'>, shotId: string):
   getKine().command('media.import', { kind: 'image', role: 'reference', target: { shotId } }, `project:${v.projectId}`);
 
 /** V14-T06: the import entries of a shot video card's menu; the file dialog is opened by the engine. */
-export function ImportMenuItems({ v, cardId, shotId, autoFocus, close, run }: { v: Pick<CardView, 'projectId' | 'kind'>; cardId: string; shotId?: string | undefined; autoFocus: boolean; close: () => void; run: (work: () => Promise<unknown>) => void }) {
+export function ImportMenuItems({ v, cardId, shotId, close, run }: { v: Pick<CardView, 'projectId' | 'kind'>; cardId: string; shotId?: string | undefined; autoFocus: boolean; close: () => void; run: (work: () => Promise<unknown>) => void }) {
   if (v.kind !== 'shot_video') return null;
   return (
     <>
-      <button className="k-menu__item" type="button" role="menuitem" autoFocus={autoFocus} onClick={() => { close(); run(() => importTake(v, cardId)); }}>
-        <span>Import video as take</span>
-      </button>
-      {shotId !== undefined ? (
-        <button className="k-menu__item" type="button" role="menuitem" onClick={() => { close(); run(() => importReference(v, shotId)); }}>
-          <span>Import reference image</span>
-        </button>
-      ) : null}
+      <MenuItem id="import-take" onAction={() => { close(); run(() => importTake(v, cardId)); }}>Import video as take</MenuItem>
+      {shotId !== undefined ? <MenuItem id="import-reference" onAction={() => { close(); run(() => importReference(v, shotId)); }}>Import reference image</MenuItem> : null}
     </>
   );
 }
@@ -867,8 +853,31 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  useDismiss(menuRef, menu !== null, () => setMenu(null));
+  const menuAnchor = useRef<HTMLDivElement>(null);
+  // C2 (A-U1-T02-3): Shift+F10 and the ContextMenu key on the focused card open the card menu at the card's top-left. The canvas
+  // opens its own pane menu on a capture keydown at its root, so this listens on the window's capture phase, ahead of it, and
+  // only for a key pressed on this card itself.
+  const canMenu = v.kind === 'shot_video' || (v.state === 'ready' && v.takeId !== '' && v.kind !== 'sheet');
+  useEffect(() => {
+    if (!canMenu) return;
+    const on = (e: globalThis.KeyboardEvent): void => {
+      const t = e.target;
+      if (!(t instanceof HTMLElement) || t.dataset['cardId'] !== cardId || t.dataset['testid'] !== 'generation-card') return;
+      if (e.ctrlKey || e.metaKey || e.altKey || !(e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const r = t.getBoundingClientRect();
+      cardEl.current = t;
+      setMenu({ x: r.left, y: r.top });
+    };
+    window.addEventListener('keydown', on, true);
+    return () => window.removeEventListener('keydown', on, true);
+  }, [canMenu, cardId]);
+  const cardEl = useRef<HTMLElement | null>(null);
+  const closeMenu = (): void => {
+    setMenu(null);
+    cardEl.current?.focus({ preventScroll: true });
+  };
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const live = useRef(true);
@@ -895,14 +904,15 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
   const onEnter = (): void => hover.current?.enter(playable);
 
   // Retry, Regenerate and the Needs-check controls are buttons: their clicks and keys never open the overlay.
-  const inButton = (t: EventTarget): boolean => t instanceof Element && t.closest('button') !== null;
-  const inControl = (t: EventTarget): boolean => t instanceof Element && t.closest('button, select, input, textarea, a, [role="menu"]') !== null;
+  const inButton = (t: EventTarget): boolean => t instanceof Element && t.closest('button, [role=menu]') !== null;
+  const inControl = (t: EventTarget): boolean => t instanceof Element && t.closest('button, select, input, textarea, a, [role=menu], [data-react-aria-pressable]') !== null;
   const open = (): void => {
     if (v.takeId !== '' && !isSheet) openOverlay(v.takeId); // the detail overlay plays video takes
   };
   // DL-99: "Report issue" opens the take's overlay with its report panel open (the overlay reads the key on mount).
   const reportIssue = (): void => {
     setMenu(null);
+    cardEl.current = null;
     (globalThis as Record<string, unknown>)[REPORT_ON_OPEN_KEY] = v.takeId;
     openOverlay(v.takeId);
   };
@@ -990,6 +1000,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
       onContextMenu: (e) => {
         if (!canReport && v.kind !== 'shot_video') return;
         e.preventDefault();
+        cardEl.current = e.currentTarget;
         setMenu({ x: e.clientX, y: e.clientY });
       },
       onKeyDown,
@@ -997,19 +1008,17 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
     return (
       <>
         {v.state === 'generating' ? <GeneratingCard since={v.submittedAt} {...p} /> : <VideoCard {...p} />}
-        {menu !== null
-          ? createPortal(
-          <div ref={menuRef} className={`k-menu ${styles['cardMenu']}`} role="menu" aria-label="Card menu" style={{ '--menu-x': `${menu.x}px`, '--menu-y': `${menu.y}px` } as CSSProperties} onMouseLeave={() => setMenu(null)}>
-            {canReport ? (
-              <button className="k-menu__item" type="button" role="menuitem" autoFocus onClick={reportIssue} onBlur={() => setMenu(null)}>
-                <span>Report issue</span>
-              </button>
-            ) : null}
-            <ImportMenuItems v={v} cardId={cardId} shotId={shotId} autoFocus={!canReport} close={() => setMenu(null)} run={run} />
-          </div>,
-          document.body,
-        )
-          : null}
+        {menu !== null ? (
+          <>
+            <div ref={menuAnchor} aria-hidden="true" className={styles['cardMenu']} style={{ left: menu.x, top: menu.y }} />
+            <Popover triggerRef={menuAnchor} placement="bottom start" isOpen hideArrow onOpenChange={(o) => (o ? undefined : closeMenu())}>
+              <Menu aria-label="Card menu" autoFocus="first">
+                {canReport ? <MenuItem id="report" onAction={reportIssue}>Report issue</MenuItem> : null}
+                <ImportMenuItems v={v} cardId={cardId} shotId={shotId} autoFocus={!canReport} close={closeMenu} run={run} />
+              </Menu>
+            </Popover>
+          </>
+        ) : null}
       </>
     );
   }
@@ -1081,10 +1090,11 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
         {pills && v.takeCount > 0 ? <span className="k-pill k-pill--r">{takesLabel(v.takeCount)}</span> : null}
       </div>
       {WITH_PROGRESS.has(v.state) ? (
-        <Progress
-          indeterminate={!(v.state === 'downloading' && v.pct !== null)}
+        <ProgressBar
+          aria-label="Progress"
+          showValue={false}
+          isIndeterminate={!(v.state === 'downloading' && v.pct !== null)}
           value={v.state === 'downloading' && v.pct !== null ? v.pct : 0}
-          label="Progress"
         />
       ) : null}
       {shotId !== undefined ? (
@@ -1102,25 +1112,23 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
       {badge.action === 'retry' ? (
         <div className="k-vcard__row nodrag">
           <span style={{ marginLeft: 'auto', color: 'var(--text-secondary)' }}>
-            <button className="k-iconbtn" type="button" aria-label="Retry" disabled={busy} onClick={act}>
-              <Icon name="refresh" size={15} />
-            </button>
+            <IconButton icon={RefreshCw} aria-label="Retry" isDisabled={busy} onPress={act} />
           </span>
         </div>
       ) : null}
       {badge.action === 'regenerate' ? (
         <div className={`${styles['actions']} nodrag`}>
-          <Button className="k-btn--sm" disabled={busy || v.lookLocked === true} onClick={act}>
+          <Button size="sm" isDisabled={busy || v.lookLocked === true} onPress={act}>
             Regenerate
           </Button>
         </div>
       ) : null}
       {badge.action === 'resolve' && !confirming ? (
         <div className={`${styles['actions']} nodrag`}>
-          <Button className="k-btn--sm" disabled={busy} onClick={() => run(() => checkThenConfirm(v, cardId, () => setConfirming(true)))}>
+          <Button size="sm" isDisabled={busy} onPress={() => run(() => checkThenConfirm(v, cardId, () => setConfirming(true)))}>
             Resubmit
           </Button>
-          <Button className="k-btn--sm" variant="ghost" disabled={busy} onClick={() => resolve('abandon')}>
+          <Button size="sm" variant="quiet" isDisabled={busy} onPress={() => resolve('abandon')}>
             Abandon
           </Button>
         </div>
@@ -1128,10 +1136,10 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
       {badge.action === 'resolve' && confirming ? (
         <div className={`${styles['actions']} nodrag`} data-testid="confirm-resubmit">
           <span className={`caption ${styles['warn']}`}>This may charge twice</span>
-          <Button className="k-btn--sm" variant="primary" disabled={busy} onClick={() => resolve('resubmit')}>
+          <Button size="sm" variant="primary" isDisabled={busy} onPress={() => resolve('resubmit')}>
             Confirm
           </Button>
-          <Button className="k-btn--sm" variant="ghost" onClick={() => setConfirming(false)}>
+          <Button size="sm" variant="quiet" onPress={() => setConfirming(false)}>
             Cancel
           </Button>
         </div>

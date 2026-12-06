@@ -71,14 +71,14 @@ describe('ImportMenuItems (V14-T06)', () => {
     const el = ImportMenuItems({ v: { projectId: 'p1', kind }, cardId: 'c1', shotId: 's1', autoFocus: true, close: () => undefined, run: (w) => void runs.push(w) }) as ReactElement | null;
     return { el, runs };
   };
-  const buttonsOf = (el: ReactElement | null): ReactElement<{ onClick: () => void; children: ReactElement<{ children: string }> }>[] =>
+  const buttonsOf = (el: ReactElement | null): ReactElement<{ onAction: () => void; children: string }>[] =>
     (el === null ? [] : (el.props as { children: unknown[] }).children.flat()).filter(isValidElement) as never;
 
   it('clicking each entry sends media.import with the chosen target', async () => {
     const { el, runs } = items('shot_video');
     const b = buttonsOf(el);
-    expect(b.map((x) => x.props.children.props.children)).toEqual(['Import video as take', 'Import reference image']);
-    b.forEach((x) => x.props.onClick());
+    expect(b.map((x) => x.props.children)).toEqual(['Import video as take', 'Import reference image']);
+    b.forEach((x) => x.props.onAction());
     await Promise.all(runs.map((r) => r()));
     expect(sent.commands.map((c) => c.payload)).toEqual([
       { kind: 'video', role: 'take', target: { cardId: 'c1' } },
@@ -407,7 +407,7 @@ describe('the unknown card has one control (H14, Q18)', () => {
       if (Array.isArray(n)) n.forEach(walk);
       else if (isValidElement(n)) {
         const el = n as ReactElement<{ children?: ReactNode; 'aria-label'?: string }>;
-        if (el.type === 'button' || (typeof el.type === 'function' && (el.type as { name?: string }).name === 'Button')) found.push(el);
+        if (el.type === 'button' || (typeof el.type === 'function' && ['Button', 'IconButton'].includes((el.type as { name?: string }).name ?? ''))) found.push(el);
         else if (typeof el.type === 'function') {
           // a Fragment-like wrapper is not used; function components other than Button are not expanded
         }
@@ -450,7 +450,7 @@ describe('the unknown card has one control (H14, Q18)', () => {
   it('pressing the glyph sends no command and opens the confirm, which hides the glyph', () => {
     const { v, ctx, calls } = harness();
     const closed = videoCardProps(v, ctx(false))!;
-    (buttons(closed.retryControl)[0]!.props as { onClick(): void }).onClick();
+    (buttons(closed.retryControl)[0]!.props as { onPress(): void }).onPress();
     expect(calls).toEqual(['open']);
     expect(sent.commands).toEqual([]);
     const open = videoCardProps(v, ctx(true))!;
@@ -476,26 +476,26 @@ describe('the unknown card has one control (H14, Q18)', () => {
 
   it('Cancel sends nothing; Confirm sends exactly one resubmit; Abandon sends abandon; no other control submits', () => {
     const { v, ctx, calls } = harness();
-    const [confirm, abandon, cancel] = buttons(videoCardProps(v, ctx(true))!.footer) as Array<ReactElement<{ onClick(): void }>>;
-    cancel!.props.onClick();
+    const [confirm, abandon, cancel] = buttons(videoCardProps(v, ctx(true))!.footer) as Array<ReactElement<{ onPress(): void }>>;
+    cancel!.props.onPress();
     expect(calls).toEqual(['cancel']);
     expect(sent.commands).toEqual([]);
-    confirm!.props.onClick();
+    confirm!.props.onPress();
     expect(sent.commands).toEqual([{ type: 'attempt.confirmUnknown', payload: { attemptId: 'a1', action: 'resubmit' } }]);
-    abandon!.props.onClick();
+    abandon!.props.onPress();
     expect(sent.commands.at(-1)).toEqual({ type: 'attempt.confirmUnknown', payload: { attemptId: 'a1', action: 'abandon' } });
     expect(sent.commands.map((c) => c.type)).toEqual(['attempt.confirmUnknown', 'attempt.confirmUnknown']);
   });
 
   it('the glyph never sends retry, match or resubmit; a failed card\'s glyph is still the Retry button', () => {
     const { v, ctx } = harness();
-    (buttons(videoCardProps(v, ctx(false))!.retryControl)[0]!.props as { onClick(): void }).onClick();
+    (buttons(videoCardProps(v, ctx(false))!.retryControl)[0]!.props as { onPress(): void }).onPress();
     expect(sent.commands).toEqual([]);
     const failed = liveView(rowsFor('failed', { error: 'boom' }));
     const p = videoCardProps(failed, ctxFor({ act: () => void sendCardCommand(failed, 'c1', 'retry') }))!;
     const [retry] = buttons(p.retryControl);
     expect(nameOf(retry!)).toBe('Retry');
-    (retry!.props as { onClick(): void }).onClick();
+    (retry!.props as { onPress(): void }).onPress();
     expect(sent.commands).toEqual([{ type: 'attempt.retry', payload: { attemptId: 'a1', asIs: true } }]);
   });
 });
