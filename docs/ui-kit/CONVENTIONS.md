@@ -9,6 +9,7 @@ Derived from `docs/film-workflow/CONVENTIONS.md`; where this file is silent, tha
 - Components: the kit in `K/` (React Aria Components + the Vanilla CSS starter, themed with `H/design/tokens/tokens.css`) outranks `bundle.css` `k-*` classes and the component look in `H/design/reference/*.html`.
 - Everything else stays with the handoff: screen layout, workflow (W-IDs), copy, which elements a screen shows, lucide icons, tokens, motion M1–M8, theme (dark default, light supported via `data-theme`).
 - Screens combine kit components. A control the kit lacks is built from React Aria Components inside `K/`, in the kit's file and CSS pattern, and gets an `A-<TaskID>-<n>` row in `UK/OPEN.md`.
+- Kit components everywhere (DL-128): no custom components, no new styled controls. A design problem is solved with kit components, their props and slots, and tokens. If the kit cannot do it, stop with NEEDS_CONTEXT and the parent adds a lane K card.
 - Custom layout is allowed (canvas, node placement, timeline lanes, crop handles, `<video>`); custom controls are not.
 
 ## Styling

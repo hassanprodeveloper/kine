@@ -51,3 +51,6 @@ The scene-approved static diff (3.65 % vs 3.39 %, repeated across runs) shows th
 
 ## DL-U5-T09: card heights per state (builder ruling, F2)
 The reference itself renders the Shots cards at 190 px (approved, ready, generating, waiting, submitting, downloading, paused), 192 px (failed, unknown), 200 px (empty, and any card with a Generate button) and 182 px (preparing), measured in `canvas-app-view.html` and `canvas-node-spec.html`. The node spec's "193" is a nominal figure; no state renders 193. "Every card at 193" is therefore waived: U5-T09 only guarantees that the progress bar adds no height (generating = 190 = its approved/ready siblings). Heights by state follow the reference.
+
+## DL-128 (owner ruling 2026-12-06): closes fail only on blockers; kit components only
+A close fails only on a red gate, a card acceptance line not met, spec drift, a Lens 1 accessibility failure or an overlay without a surface. All other design findings are advisory (`verification/<slice>.advisory.md`) and are worked through in U10. U4-T10 (F6 disabled-off Switch accent in light, F7 nested-scope Switch specificity, F8 Menu separator weight) is dropped to U4's advisory list; U4 closes again with no fix row. No custom components: design problems are solved with kit components, props, slots and tokens.

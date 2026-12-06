@@ -2,6 +2,8 @@
 
 The Opus closer (RUNBOOK "Verifier design check", DL-125) judges shots in dark and light against the kit, apple-design Lenses 1, 2 and 4, and native-feel 06. Every finding from the U0–U5 closes was one of the rules below. Build to them, measure them, and write the numbers in the report. `scripts/design-probe.mjs` (run by `task-gate.sh`, output in `out/gate/<ID>/probe.txt`) measures rules 1–4 and 9 on every screen the card names; read it before the commit and fix every non-advisory line.
 
+DL-128: of these rules only an overlay without a surface (rule 4), an accessibility failure (rule 1 for essential text, rule 8 for ARIA) and an unmet card acceptance fail a row or a close. A builder still builds to all ten. The closer lists the other findings as advisory and the row or slice passes. Solve every finding with kit components, props, slots and tokens; never with a custom component.
+
 ## Rules (each was a close finding)
 
 1. **Text contrast.** Body text ≥ 4.5:1 against its real fill, large text ≥ 3:1, in both themes. Controls: the off, disabled and hover states too. The one background a child sits on is the nearest opaque ancestor, so check text on thumbnails and chips. (F6 take label, F7 white-on-white buttons, D1 danger.)
