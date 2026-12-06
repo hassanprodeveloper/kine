@@ -64,7 +64,7 @@ export interface KeyFieldProps {
 export function KeyField(p: KeyFieldProps) {
   const act = p.replace ? p.onReplace : p.onTest;
   return (
-    <div data-key-field={p.id} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+    <div data-key-field={p.id} style={{ display: 'flex', gap: 'var(--spacing-2)', alignItems: 'flex-start' }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <TextField
           label={`${p.name} key`}
@@ -199,10 +199,10 @@ export function ProvidersStepView(p: ProvidersStepViewProps) {
   return (
     <div data-step="providers" data-llm={p.llmEnabled === false ? 'off' : 'on'}>
       <div className="title-lg">Add provider keys</div>
-      <div className="body-lg" style={{ color: 'var(--text-muted)', margin: '6px 0 24px' }}>
+      <div className="body-lg" style={{ color: 'var(--text-muted)', margin: '6px 0 var(--spacing-6)' }} /* kine-allow: reference lead offset 6px (region diff) */>
         Bring your own keys. Kine lists only the models from providers you connect.
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-3)' }}>
         {p.rows.map((r) => (
           <div key={r.id}>
             <ProviderRowView
@@ -220,15 +220,16 @@ export function ProvidersStepView(p: ProvidersStepViewProps) {
           </div>
         ))}
       </div>
-      <div className="k-node__sub" style={{ marginTop: 12, whiteSpace: 'normal', font: '400 13px/18px var(--font-sans)' }}>
+      <div className="k-node__sub" style={{ marginTop: 'var(--spacing-3)', whiteSpace: 'normal',
+        font: '400 13px/18px var(--font-sans)' }}>
         {ADD_PROVIDER_LINE}
       </div>
       {p.platform === 'win' ? (
-        <div className="k-node__sub" style={{ marginTop: 8, whiteSpace: 'normal' }} data-testid="dpapi-notice">
+        <div className="k-node__sub" style={{ marginTop: 'var(--spacing-2)', whiteSpace: 'normal' }} data-testid="dpapi-notice">
           On Windows, saved keys are {DPAPI_NOTICE}.
         </div>
       ) : null}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 32 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-3)', marginTop: 'var(--spacing-8)' }}>
         <Button variant="quiet" data-action="back" onPress={p.onBack}>
           Back
         </Button>

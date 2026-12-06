@@ -70,10 +70,10 @@ export function DoneStepView(p: DoneStepViewProps) {
   return (
     <div data-step="done" data-settled={p.settled === false ? undefined : ''}>
       <div className="title-lg">Kine is ready</div>
-      <div className="body-lg" style={{ color: 'var(--text-muted)', margin: '6px 0 24px' }} data-testid="ready-lead">
+      <div className="body-lg" style={{ color: 'var(--text-muted)', margin: '6px 0 var(--spacing-6)' }} data-testid="ready-lead" /* kine-allow: reference lead offset 6px (region diff) */>
         {readyLead(p.providers)}
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-3)' }}>
         <SetupRow
           id="claude"
           state={p.claude === 'ready' ? 'pass' : 'fail'}
@@ -115,11 +115,11 @@ export function DoneStepView(p: DoneStepViewProps) {
         />
       </div>
       {p.error ? (
-        <div className="k-node__sub" role="alert" style={{ marginTop: 12, whiteSpace: 'normal' }}>
+        <div className="k-node__sub" role="alert" style={{ marginTop: 'var(--spacing-3)', whiteSpace: 'normal' }}>
           {p.error}
         </div>
       ) : null}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 32 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-3)', marginTop: 'var(--spacing-8)' }}>
         <Button variant="quiet" data-action="back" onPress={p.onBack}>
           Back
         </Button>

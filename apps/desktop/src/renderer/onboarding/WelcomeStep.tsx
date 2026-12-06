@@ -19,13 +19,13 @@ export function WelcomeStep({ onContinue, onSkip }: WelcomeStepProps) {
   return (
     <div style={{ width: 760, textAlign: 'left' }} data-step="welcome">
       <img src={mark} alt="" width={56} height={56} style={{ flex: 'none' }} />
-      <div className="display" style={{ marginTop: 20 }}>
+      <div className="display" style={{ marginTop: 'var(--spacing-5)' }}>
         Make a film from a script
       </div>
-      <div className="body-lg" style={{ color: 'var(--text-muted)', marginTop: 8, maxWidth: 560 }}>
+      <div className="body-lg" style={{ color: 'var(--text-muted)', marginTop: 'var(--spacing-2)', maxWidth: 560 }}>
         Claude drafts, you approve. Kine runs on this computer and uses the provider keys you bring.
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginTop: 32 }} data-testid="welcome-facts" role="list" aria-label="Where your data goes">
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 'var(--spacing-4)', marginTop: 'var(--spacing-8)' }} data-testid="welcome-facts" role="list" aria-label="Where your data goes">
         {WELCOME_FACTS.map((f) => (
           <div key={f.title} className="k-fact" role="listitem">
             <div style={{ color: 'var(--text-secondary)' }}>
@@ -38,7 +38,7 @@ export function WelcomeStep({ onContinue, onSkip }: WelcomeStepProps) {
           </div>
         ))}
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 32 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-3)', marginTop: 'var(--spacing-8)' }}>
         <Button variant="primary" data-action="get-started" onPress={onContinue}>
           <Icon name="chevr" size={16} />
           <span>Get started</span>

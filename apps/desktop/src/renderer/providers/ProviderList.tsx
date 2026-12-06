@@ -139,19 +139,19 @@ export function ProviderList({ rows, selectedId, offlineIds, offline, onSelect, 
 /** The empty state (providers-empty.html): no key saved yet. */
 export function ProvidersEmpty({ available, onAdd }: { available: readonly string[]; onAdd?(): void }) {
   return (
-    <div className="k-empty" style={{ marginTop: 96 }}>
+    <div className="k-empty" style={{ marginTop: 'calc(24 * var(--spacing))' }}>
       <div className="k-empty__icon">
         <Icon name="key" size={28} />
       </div>
       <div className="k-empty__title">No providers yet</div>
       <div className="k-empty__text">Add a provider key to generate images and video. Keys stay on this computer and are sent only to the provider they belong to.</div>
-      <div style={{ marginTop: 12 }}>
+      <div style={{ marginTop: 'var(--spacing-3)' }}>
         <Button variant="primary" onPress={onAdd}>
           <Icon name="plus" size={16} />
           <span>Add provider</span>
         </Button>
       </div>
-      <div className="k-node__sub" style={{ marginTop: 12, fontSize: 13 }} /* kine-allow: ref providers-empty.html (13px help line) */>
+      <div className="k-node__sub" style={{ marginTop: 'var(--spacing-3)', fontSize: 13 }} /* kine-allow: ref providers-empty.html (13px help line) */>
         {`Available: ${available.join(', ')}`}
       </div>
     </div>

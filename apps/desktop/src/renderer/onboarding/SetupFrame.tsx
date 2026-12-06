@@ -73,9 +73,9 @@ export function SetupFrame({ step, onOpenStep, children }: SetupFrameProps) {
           ) : (
             <>
               <aside
-                style={{ width: 320, flex: 'none', background: 'var(--surface-sidebar)', borderRight: '1px solid var(--border)', padding: '32px 24px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 24 }}
+                style={{ width: 320, flex: 'none', background: 'var(--surface-sidebar)', borderRight: '1px solid var(--border)', padding: 'var(--spacing-8) var(--spacing-6)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-6)' }}
               >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-3)' }}>
                   <img src={mark} alt="" width={40} height={40} style={{ flex: 'none' }} />
                   <div className="title">Set up Kine</div>
                   <div className="body" style={{ color: 'var(--text-muted)' }}>
@@ -88,7 +88,7 @@ export function SetupFrame({ step, onOpenStep, children }: SetupFrameProps) {
                   You can leave and finish later in Settings, under Setup checklist.
                 </div>
               </aside>
-              <main data-setup-main="" style={{ flex: 1, minWidth: 0, padding: '64px 80px', boxSizing: 'border-box', overflow: 'auto' }}>
+              <main data-setup-main="" style={{ flex: 1, minWidth: 0, padding: 'calc(16 * var(--spacing)) calc(20 * var(--spacing))', boxSizing: 'border-box', overflow: 'auto' }}>
                 <div style={{ maxWidth: 640 }}>{children}</div>
               </main>
             </>

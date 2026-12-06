@@ -44,14 +44,16 @@ export function PlainTitleBar() {
     <div
       data-drag-region=""
       data-shell="titlebar"
-      style={{ height: 'var(--layout-titlebar)', flex: 'none', display: 'flex', alignItems: 'center', gap: 8, padding: '0 14px', background: 'var(--surface-sidebar)', borderBottom: '1px solid var(--border)' }}
+      style={{ height: 'var(--layout-titlebar)', flex: 'none', display: 'flex', alignItems: 'center', gap: 'var(--spacing-2)', padding: '0 var(--spacing-3)', background: 'var(--surface-sidebar)',
+        borderBottom: '1px solid var(--border)' }}
     >
       <span aria-hidden="true" style={{ width: 12, height: 12 }} />
       <span aria-hidden="true" style={{ width: 12, height: 12 }} />
       <span aria-hidden="true" style={{ width: 12, height: 12 }} />
       <span
         // kine-allow: ref setup-a1-welcome.html (600 14px/20px has no exact type class)
-        style={{ marginLeft: 10, display: 'flex', alignItems: 'center', gap: 8, font: '600 14px/20px var(--font-sans)' }}
+        style={{ marginLeft: 'var(--spacing-2)', display: 'flex', alignItems: 'center', gap: 'var(--spacing-2)',
+          font: '600 14px/20px var(--font-sans)' }}
       >
         <img src={mark} alt="" width={18} height={18} style={{ flex: 'none' }} />
         Kine
@@ -95,7 +97,8 @@ export function TitleBar({ cellWidth, tabs: destTabs, activeId: destActiveId, on
       style={{ height: 'var(--layout-titlebar)', flex: 'none', display: 'flex', background: 'var(--surface-sidebar)', borderBottom: '1px solid var(--border)' }}
     >
       <div
-        style={{ width: cellWidth, flex: 'none', display: 'flex', alignItems: 'center', gap: 8, padding: '0 14px', boxSizing: 'border-box', borderRight: '1px solid var(--border)' }}
+        style={{ width: cellWidth, flex: 'none', display: 'flex', alignItems: 'center', gap: 'var(--spacing-2)', padding: '0 var(--spacing-3)', boxSizing: 'border-box',
+          borderRight: '1px solid var(--border)' }}
       >
         {/* The OS draws the traffic lights here (titleBarStyle hiddenInset); these keep their reference footprint. */}
         <span aria-hidden="true" style={{ width: 12, height: 12 }} />
@@ -103,7 +106,8 @@ export function TitleBar({ cellWidth, tabs: destTabs, activeId: destActiveId, on
         <span aria-hidden="true" style={{ width: 12, height: 12 }} />
         <span
           // kine-allow: ref home-a-history.html (600 14px/20px has no exact type class)
-          style={{ marginLeft: 10, display: 'flex', alignItems: 'center', gap: 8, font: '600 14px/20px var(--font-sans)' }}
+          style={{ marginLeft: 'var(--spacing-2)', display: 'flex', alignItems: 'center', gap: 'var(--spacing-2)',
+            font: '600 14px/20px var(--font-sans)' }}
         >
           <img src={mark} alt="" width={18} height={18} style={{ flex: 'none' }} />
           Kine

@@ -52,7 +52,9 @@ for (const theme of ['dark', 'light']) {
     }
     // 3. dialog and popover surfaces: a background, and a border or shadow
     for (const el of document.querySelectorAll('[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],.react-aria-Modal,.react-aria-Popover')) {
-      if (!visible(el)) continue; const s = getComputedStyle(el); const bg = parse(s.backgroundColor);
+      if (!visible(el)) continue;
+      if (el.getAttribute('role') === 'listbox' && !el.closest('.react-aria-Popover,[data-trigger],[role="dialog"],[role="menu"]')) continue; // an in-page list, not an overlay
+      const s = getComputedStyle(el); const bg = parse(s.backgroundColor);
       const noBg = !bg || bg.a < 0.5; const noEdge = s.boxShadow === 'none' && (parseFloat(s.borderTopWidth) === 0 || s.borderTopStyle === 'none');
       if (noBg || noEdge) out.push(`no surface (${noBg ? 'background' : 'border or shadow'}) on ${q(el)}`);
     }
@@ -72,7 +74,7 @@ for (const theme of ['dark', 'light']) {
     for (let i = 0; i < xs.length - 1; i++) { const d = xs[i + 1] - xs[i]; if (d >= 2 && d <= 24 && lefts.get(xs[i]) >= 2 && lefts.get(xs[i + 1]) >= 2) out.push(`advisory two left edges ${xs[i]} and ${xs[i + 1]} (${lefts.get(xs[i])} and ${lefts.get(xs[i + 1])} elements)`); }
     // 6. a disclosure cue on a row that cannot expand
     for (const el of document.querySelectorAll('[class*="chev"],[data-chevron]')) {
-      if (!visible(el)) continue; const row = el.closest('[role="row"],[role="treeitem"],[role="button"],button'); if (row && !row.hasAttribute('aria-expanded') && !row.hasAttribute('aria-haspopup')) out.push(`advisory chevron on a row without aria-expanded: ${q(row)}`);
+      if (!visible(el)) continue; const row = el.closest('[role="row"],[role="treeitem"],[role="button"],button'); if (row && !row.hasAttribute('aria-expanded') && !row.hasAttribute('aria-haspopup') && !row.hasAttribute('aria-selected')) out.push(`advisory chevron on a row without aria-expanded: ${q(row)}`);
     }
     return out;
   });

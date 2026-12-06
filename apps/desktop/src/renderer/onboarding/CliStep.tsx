@@ -211,21 +211,21 @@ export function CliStepView(p: CliStepViewProps) {
   return (
     <div data-step="cli" data-cli-state={state}>
       <div className="title-lg">Connect Claude Code</div>
-      <div className="body-lg" style={{ color: 'var(--text-muted)', margin: '6px 0 24px' }}>
+      <div className="body-lg" style={{ color: 'var(--text-muted)', margin: '6px 0 var(--spacing-6)' }} /* kine-allow: reference lead offset 6px (region diff) */>
         Kine needs the Claude Code command line tool, signed in on this computer.
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-3)' }}>
         {first}
         {second}
       </div>
       {!ready && state !== 'detecting' ? (
-        <div className="k-banner k-banner--warning" style={{ marginTop: 16, borderRadius: 'var(--radius-md)', border: 0 }} data-testid="cli-required">
+        <div className="k-banner k-banner--warning" style={{ marginTop: 'var(--spacing-4)', borderRadius: 'var(--radius-md)', border: 0 }} data-testid="cli-required">
           <Icon name="alert" size={16} />
           <span className="k-banner__text">Claude Code is required. Kine uses it to draft ideas, scripts, scenes and shots.</span>
         </div>
       ) : null}
       {shim ? (
-        <div className={styles['stack']} data-testid="shim-hint" style={{ marginTop: 16 }}>
+        <div className={styles['stack']} data-testid="shim-hint" style={{ marginTop: 'var(--spacing-4)' }}>
           <Badge tone="warning">{SHIM_HINT}</Badge>
           <Button variant="quiet" data-action="open-docs" onPress={() => p.onOpenUrl?.(INSTALL_DOCS_URL)}>
             Open the Claude Code install docs
@@ -237,7 +237,7 @@ export function CliStepView(p: CliStepViewProps) {
           {p.error}
         </p>
       ) : null}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 32 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-3)', marginTop: 'var(--spacing-8)' }}>
         <Button variant="quiet" data-action="back" onPress={p.onBack}>
           Back
         </Button>
