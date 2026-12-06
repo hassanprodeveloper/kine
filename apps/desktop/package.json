@@ -21,7 +21,7 @@
     "fixtures": "vite --config vite.fixtures.config.ts --bypass-lock",
     "visual": "bash tests/visual/all.sh",
     "behavior": "playwright test -c playwright.behavior.config.ts",
-    "design:lint": "node ../../docs/kine-system-design-handoff/scripts/lint-tokens.mjs src/renderer && node ../../docs/kine-system-design-handoff/scripts/lint-motion.mjs src/renderer"
+    "design:lint": "bash ../../scripts/design-lint.sh"
   },
   "dependencies": {
     "@kine/core": "workspace:*",
