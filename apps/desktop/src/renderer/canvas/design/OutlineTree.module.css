@@ -1,0 +1,18 @@
+/* The outline is a source list: no row hairlines (the kit Tree draws one under every row). */
+.outline > * {
+  --border-color: transparent;
+}
+
+.outline [role='row']::after {
+  display: none;
+}
+
+/* One icon slot per row, so every label starts at the same x. */
+.slot {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+}

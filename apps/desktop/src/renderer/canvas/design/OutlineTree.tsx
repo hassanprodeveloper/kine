@@ -5,13 +5,14 @@ import { useMemo, useState } from 'react';
 import type { Key, Selection } from 'react-aria-components';
 import { Tree, TreeItem, TreeItemContent } from '../../ui/kit';
 import { Icon, type IconKey } from '../../shell/icons';
+import styles from './OutlineTree.module.css';
 
 /** Dot colour per state, as the reference draws it: ready `success`, running `brand-mark`. No dot when absent. */
 export type OutlineState = 'ok' | 'run';
 
 const DOT: Record<OutlineState, string> = { ok: 'var(--success)', run: 'var(--brand-mark)' };
 
-/** The rows' own disclosure glyphs: the kit Tree draws the one chevron, on rows that have children. */
+/** The rows' own disclosure glyphs: the kit Tree draws the one chevron on rows that have children; a row without children keeps its glyph in the icon slot as the cue. */
 const DISCLOSURE: ReadonlySet<IconKey> = new Set<IconKey>(['chevr', 'chevd']);
 
 export interface OutlineRow {
@@ -65,7 +66,9 @@ function renderNode(n: OutlineNode) {
   return (
     <TreeItem key={r.id} id={r.id} textValue={r.label} hasChildItems={n.children.length > 0} data-outline={r.id}>
       <TreeItemContent>
-        {r.icon !== null && !DISCLOSURE.has(r.icon) && <Icon name={r.icon} size={15} />}
+        <span className={styles['slot']} aria-hidden="true">
+          {r.icon !== null && (!DISCLOSURE.has(r.icon) || n.children.length === 0) && <Icon name={r.icon} size={15} />}
+        </span>
         <span className="k-tree__label">{r.label}</span>
         {r.state !== undefined && <span className="k-dot" style={{ color: DOT[r.state] }} />}
       </TreeItemContent>
@@ -87,6 +90,7 @@ export function OutlineTree({ rows, selectedId, onSelect }: OutlineTreeProps) {
   return (
     <Tree
       aria-label="Outline"
+      className={styles['outline']}
       style={{ width: '100%', maxHeight: 'none', border: 0, background: 'transparent', padding: 0 }} // the aside is the panel surface and sets the width (240 px, F9); the kit card frame (250 px, 300 px, border, fill) is not drawn
       selectionMode="single"
       selectionBehavior="replace"

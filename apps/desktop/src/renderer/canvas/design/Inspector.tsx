@@ -54,6 +54,9 @@ export function InspectorProp({ label, children }: { label: string; children?: R
 
 /** A prompt in k-code, as the reference draws it inside a section. */
 export function InspectorPrompt({ children }: { children: ReactNode }) {
+  if (children === '' || children === null || children === undefined) {
+    return <div style={{ font: '400 12px/18px var(--font-sans)', color: 'var(--text-muted)', padding: '8px 10px' }}>No prompt yet</div>;
+  }
   return (
     <div className="k-code" style={{ lineHeight: '18px', padding: '8px 10px', whiteSpace: 'normal' }}>
       {children}
