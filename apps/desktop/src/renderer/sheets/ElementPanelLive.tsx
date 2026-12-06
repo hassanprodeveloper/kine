@@ -124,7 +124,7 @@ function AddVariant({ projectId, subjectId, names }: { projectId: string; subjec
   return (
     <div className={`nodrag ${css['stack']}`}>
       <div>
-        <Button variant="secondary" size="sm" isDisabled={busy} onPress={add}>
+        <Button variant="secondary" size="sm" isPending={busy} onPress={add}>
           <Icon name="plus" size={15} />
           <span>Add variant</span>
         </Button>
