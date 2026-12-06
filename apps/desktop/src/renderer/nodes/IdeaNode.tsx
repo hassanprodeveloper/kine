@@ -81,12 +81,13 @@ export function IdeaControlsView(p: IdeaControlsProps) {
         </div>
         {p.error === null ? null : <div role="alert">{p.error}</div>}
       </div>
-      <div className="k-node__foot">
+      <div className={`k-node__foot ${styles.foot}`}>
         {p.expandPicker}
         <Button size="sm" isDisabled={p.busy || p.premise.trim() === ''} onPress={p.onExpand}>
           Expand idea
         </Button>
-        <span className="k-spacer" />
+      </div>
+      <div className={`k-node__foot ${styles.foot}`}>
         {p.writePicker}
         <Button size="sm" isDisabled={p.busy || p.premise.trim() === ''} onPress={p.onWrite}>
           Write script

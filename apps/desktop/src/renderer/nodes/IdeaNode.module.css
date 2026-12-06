@@ -10,3 +10,9 @@
   width: 100%;
   min-width: 0;
 }
+
+/* A footer row stays inside the node: controls wrap onto a new line instead of running past the border. */
+.foot {
+  flex-wrap: wrap;
+  min-width: 0;
+}
