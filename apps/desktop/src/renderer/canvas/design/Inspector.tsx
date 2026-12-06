@@ -59,10 +59,10 @@ export function InspectorProp({ label, children }: { label: string; children?: R
 }
 
 /** A prompt in k-code, as the reference draws it inside a section: a small box with its own vertical scroll and an icon button that previews the whole prompt in a dialog. */
-export function InspectorPrompt({ children, title = 'Prompt' }: { children: ReactNode; title?: string }) {
+export function InspectorPrompt({ children, title = 'Prompt', empty }: { children: ReactNode; title?: string; empty?: ReactNode }) {
   const [open, setOpen] = useState(false);
   if (children === '' || children === null || children === undefined) {
-    return <div className={`caption ${styles['empty']}`}>No prompt yet</div>;
+    return <div className={`caption ${styles['empty']}`}>{empty ?? 'No prompt yet'}</div>;
   }
   return (
     <div className={styles['prompt']}>

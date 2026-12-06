@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { QueryMap } from '@kine/schema';
 type ShotPromptPreviewResult = QueryMap['shot.promptPreview']['result'];
-import { clearOverrideFlow, ShotPromptView, shotPromptKey } from './ShotPromptLive';
+import { clearOverrideFlow, hasShotSpec, NO_TAKE_YET, PromptEmptyView, ShotPromptView, shotPromptKey, WritePromptView, writePromptFlow } from './ShotPromptLive';
 
 const base: ShotPromptPreviewResult = {
   source: 'formatted',
@@ -64,5 +64,42 @@ describe('ShotPromptLive (V7-T06, SG-09)', () => {
     const keys = [a, { ...a, updated_at: 2 }, { ...a, updated_at: 3 }, { ...a, duration_sec: 6 }].map(shotPromptKey);
     // The effect depends on the key: one refetch per distinct value, none for an unrelated field.
     expect(new Set(keys).size).toBe(2);
+  });
+});
+
+describe('Write prompt (SA1-T02, DL-131 (1))', () => {
+  it('a spec is text in subjectAction; {} and an empty action are none', () => {
+    expect(hasShotSpec({})).toBe(false);
+    expect(hasShotSpec({ subjectAction: '  ' })).toBe(false);
+    expect(hasShotSpec(undefined)).toBe(false);
+    expect(hasShotSpec({ subjectAction: 'Ali walks.' })).toBe(true);
+  });
+  it('no spec: "No prompt yet" and the button; a spec: the No take yet text and no button', () => {
+    const button = <WritePromptView busy={false} spinner={false} unavailable={false} error={null} />;
+    const none = renderToStaticMarkup(<PromptEmptyView specified={false} write={button} />);
+    expect(none).toContain('No prompt yet');
+    expect(none).toContain('Write prompt');
+    const some = renderToStaticMarkup(<PromptEmptyView specified write={button} />);
+    expect(some).toContain(NO_TAKE_YET);
+    expect(some).not.toContain('Write prompt');
+  });
+  it('an empty Next prompt renders the button; a filled one does not', () => {
+    const write = <WritePromptView busy={false} spinner={false} unavailable={false} error={null} />;
+    expect(renderToStaticMarkup(<ShotPromptView preview={{ ...base, prompt: '', chars: 0, lint: [] }} error={null} write={write} />)).toContain('Write prompt');
+    expect(renderToStaticMarkup(<ShotPromptView preview={{ ...base, lint: [] }} error={null} write={write} />)).not.toContain('Write prompt');
+  });
+  it('busy, unavailable and error states', () => {
+    const busy = renderToStaticMarkup(<WritePromptView busy spinner={false} unavailable={false} error={null} />);
+    expect(busy).toContain('aria-busy="true"');
+    const off = renderToStaticMarkup(<WritePromptView busy={false} spinner={false} unavailable error={null} />);
+    expect(off).toContain('Claude unavailable');
+    expect(off).toContain('disabled');
+    expect(renderToStaticMarkup(<WritePromptView busy={false} spinner={false} unavailable={false} error="boom" />)).toContain('role="alert"');
+  });
+  it('sends exactly {sceneId, shotIds:[shotId]} and returns the error text on failure', async () => {
+    const send = vi.fn().mockResolvedValue({});
+    expect(await writePromptFlow('sc', 'sh', send)).toEqual({ ok: true });
+    expect(send).toHaveBeenCalledWith('shot.writePrompts', { sceneId: 'sc', shotIds: ['sh'] });
+    expect(await writePromptFlow('sc', 'sh', vi.fn().mockRejectedValue(new Error('no claude')))).toEqual({ error: 'no claude' });
   });
 });

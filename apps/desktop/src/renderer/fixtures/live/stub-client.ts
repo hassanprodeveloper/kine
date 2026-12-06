@@ -240,6 +240,23 @@ export function createStubPort(seed: LiveSeed): StubPort {
           bumpSpec(m, f.shotId);
           return;
         }
+        // `shot.writePrompts` (SA1-T02): fills the shots' specs and the next prompt, then sends `shot.upserted` like the engine; `?fail=writePrompts` refuses it.
+        if (m.type === 'shot.writePrompts') {
+          const ids = (m.payload as { shotIds?: string[] } | undefined)?.shotIds ?? [];
+          if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('fail') === 'writePrompts') {
+            setTimeout(() => reply({ kind: 'result', id: m.id, ok: false, error: { code: 'llm_failed', message: 'Claude could not write the prompt', retryable: true, at: 0 } }), 50);
+            return;
+          }
+          const spec = { subjectAction: 'Ali walks to the rail.' };
+          const prompt = 'Medium shot. Ali walks to the rail.';
+          setTimeout(() => {
+            for (const id of ids) seed.promptPreviews = { ...seed.promptPreviews, [id]: { source: 'formatted', prompt, formatted: prompt, negative: null, truncatedFields: [], chars: prompt.length, maxChars: 2000, modelId: 'seedance-2.5', lint: [] } };
+            reply({ kind: 'result', id: m.id, ok: true, data: { shotIds: ids } });
+            seq += 1;
+            reply({ kind: 'frame', stream: m.stream ?? 'app', fromSeq: seq, toSeq: seq, events: ids.map((id) => ({ seq, ts: 0, type: 'shot.upserted', entityId: id, data: { spec } })) });
+          }, 400);
+          return;
+        }
         if (m.type === 'look.create') {
           createLook(m);
           return;
