@@ -1,8 +1,8 @@
-# DOC-SYNC — slice U8
+# DOC-SYNC — slice U10
 
 ## DL renumber
-- `docs/spec/README.md` has no row named `DL-<TaskID>` (rows run to DL-131, all numeric). No renumber, no reference edits (grep for `DL-U8` across docs/, packages/, apps/ finds nothing).
-- `A-U8-<n>` assumption ids are unchanged.
+- `docs/spec/README.md` has no row named `DL-<TaskID>` (rows run to DL-131, all numeric). No renumber. Grep for `DL-U10` across docs/, packages/, apps/ finds nothing.
+- `A-U10-<n>` assumption ids are unchanged.
 
 ## Files changed
 - This report only.
@@ -11,7 +11,7 @@
 - None.
 
 ## Statements deliberately left
-- `DL-U5-T09` and `DL-V*` plan-local ids.
+- Plan-local ids (`DL-U5-T09`, `DL-V*`).
 
 ## Open owner questions
-- Promote plan-local `DL-U5-T09` to a spec log row? Not done.
+- None.
