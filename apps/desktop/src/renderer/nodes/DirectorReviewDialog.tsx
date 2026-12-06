@@ -2,8 +2,8 @@
 // shot target. Nothing is applied (DL-50); Dismiss only hides an item for this session.
 import { useEffect, useReducer } from 'react';
 import { DIRECTOR_REVIEW_AREAS, type CommandMap, type QueryMap } from '@kine/schema';
-import { Button } from '../ui';
-import { Dialog } from '../sheets/Dialog';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal } from '../ui/kit';
+import styles from './DirectorReviewDialog.module.css';
 import { getKine } from '../kine';
 import { useKine, select, kineStore, type KineState } from '../store';
 import type { StoreApi } from 'zustand';
@@ -95,43 +95,45 @@ export function groupFixes(review: Review, dismissed: readonly number[]): { area
 }
 
 export function DirectorReviewView({ s, now, onRun, onOpen, onDismiss, onClose }: { s: DirectorState; now: number; onRun(): void; onOpen(t: OpenTarget): void; onDismiss(index: number): void; onClose(): void }) {
-  if (!s.loaded && s.error === null) return <p className="k-dialog__text">Loading…</p>;
+  if (!s.loaded && s.error === null) return <DialogBody><p className="k-dialog__text">Loading…</p></DialogBody>;
   const groups = s.review === null ? [] : groupFixes(s.review, s.dismissed);
   return (
     <>
-      {s.review === null ? (
-        <p className="k-dialog__text">No review yet.</p>
-      ) : (
-        <>
-          <p className="k-dialog__text" data-section="review-summary">{s.review.summary}</p>
-          {s.finishedAt === null ? null : <p className="k-node__sub">Reviewed {relativeTime(s.finishedAt, now)}</p>}
-          {groups.length === 0 ? <p className="k-dialog__text">Nothing to fix.</p> : null}
-          {groups.map((g) => (
-            <div className="k-section" key={g.area} data-section={`area-${g.area}`}>
-              <div className="k-field__label">{AREA_LABEL[g.area]}</div>
-              {g.items.map(({ fix, index }) => (
-                <div className="k-frow" key={index} data-testid="review-fix" data-severity={fix.severity}>
-                  <span className="k-node__sub">
-                    {fix.severity === 'major' ? 'Major · ' : ''}
-                    {fix.problem} — {fix.fix}
-                  </span>
-                  <span className="k-spacer" />
-                  {fix.target.kind !== 'film' && fix.target.id !== null ? (
-                    <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={() => onOpen({ kind: fix.target.kind as 'scene' | 'shot', id: fix.target.id as string })}>Open</button>
-                  ) : null}
-                  <button type="button" className="k-btn k-btn--ghost k-btn--sm" onClick={() => onDismiss(index)}>Dismiss</button>
-                </div>
-              ))}
-            </div>
-          ))}
-        </>
-      )}
-      {s.error === null ? null : <span className="k-field__help k-field--error" role="alert">{s.error}</span>}
-      <div className="k-dialog__actions">
-        <Button variant="secondary" aria-busy={s.running} disabled={s.running} onClick={onRun}>{s.running ? 'Reviewing…' : s.review === null ? 'Run review' : 'Run again'}</Button>
+      <DialogBody>
+        {s.review === null ? (
+          <p className="k-dialog__text">No review yet.</p>
+        ) : (
+          <>
+            <p className="k-dialog__text" data-section="review-summary">{s.review.summary}</p>
+            {s.finishedAt === null ? null : <p className="k-node__sub">Reviewed {relativeTime(s.finishedAt, now)}</p>}
+            {groups.length === 0 ? <p className="k-dialog__text">Nothing to fix.</p> : null}
+            {groups.map((g) => (
+              <div className="k-section" key={g.area} data-section={`area-${g.area}`}>
+                <div className="k-field__label">{AREA_LABEL[g.area]}</div>
+                {g.items.map(({ fix, index }) => (
+                  <div className={`k-frow ${styles['fix']}`} key={index} data-testid="review-fix" data-severity={fix.severity}>
+                    <span className="k-node__sub">
+                      {fix.severity === 'major' ? 'Major · ' : ''}
+                      {fix.problem} — {fix.fix}
+                    </span>
+                    <span className="k-spacer" />
+                    {fix.target.kind !== 'film' && fix.target.id !== null ? (
+                      <Button variant="secondary" size="sm" onPress={() => onOpen({ kind: fix.target.kind as 'scene' | 'shot', id: fix.target.id as string })}>Open</Button>
+                    ) : null}
+                    <Button variant="quiet" size="sm" onPress={() => onDismiss(index)}>Dismiss</Button>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </>
+        )}
+        {s.error === null ? null : <span className="k-field__help k-field--error" role="alert">{s.error}</span>}
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="secondary" aria-busy={s.running} isDisabled={s.running} onPress={onRun}>{s.running ? 'Reviewing…' : s.review === null ? 'Run review' : 'Run again'}</Button>
         <span className="k-spacer" />
-        <button type="button" className="k-btn k-btn--ghost" onClick={onClose}>Close</button>
-      </div>
+        <Button variant="secondary" onPress={onClose}>Close</Button>
+      </DialogFooter>
     </>
   );
 }
@@ -145,8 +147,10 @@ export function DirectorReviewDialog({ onClose, onOpen, client }: { onClose(): v
     void loadLast(kine, stream, dispatch);
   }, [kine, stream]);
   return (
-    <Dialog title="Director review" onClose={onClose} width={620}>
-      <DirectorReviewView
+    <Modal isOpen onOpenChange={(o) => { if (!o) onClose(); }} className={`react-aria-Modal ${styles['modal']}`}>
+      <Dialog aria-label="Director review">
+        <Heading slot="title">Director review</Heading>
+        <DirectorReviewView
         s={s}
         now={Date.now()}
         onRun={() => void runReview(kine, Date.now, dispatch)}
@@ -156,7 +160,8 @@ export function DirectorReviewDialog({ onClose, onOpen, client }: { onClose(): v
         }}
         onDismiss={(index) => dispatch({ t: 'dismiss', index })}
         onClose={onClose}
-      />
-    </Dialog>
+        />
+      </Dialog>
+    </Modal>
   );
 }

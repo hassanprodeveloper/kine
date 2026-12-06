@@ -1,0 +1,44 @@
+/* Treatment (DUX5): 720 px wide, never larger than the overlay area; header and footer fixed, body scrolls. */
+.modal.modal {
+  width: 720px;
+  max-width: min(720px, calc(100% - 2 * var(--space-6)));
+}
+
+/* One left edge: sections sit flush with the heading (the bundle's 16 px section padding is for panels). */
+.modal :global(.k-section) {
+  padding-inline: 0;
+}
+
+.actions {
+  gap: var(--spacing-2);
+}
+
+/* One form row: a check or select, fields that share the width, and a trailing button. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.row > :global(.react-aria-TextField) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.row > :global(.react-aria-NumberField) {
+  flex: none;
+  width: 8rem;
+}
+
+.row > :global(.react-aria-TextField) {
+  margin-bottom: 0;
+}
+
+.row > :global(.react-aria-NumberField) {
+  width: 10rem;
+}
+
+.row > :global(.react-aria-Select) {
+  flex: none;
+  width: 9rem;
+}

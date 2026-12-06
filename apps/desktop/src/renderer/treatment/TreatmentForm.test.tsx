@@ -28,7 +28,7 @@ describe('Treatment form (SQ-12)', () => {
     for (const l of ['Logline', 'Subject', 'Goal', 'Opening question', 'Arc: setup', 'Arc: turn', 'Arc: ending', 'Ending answer', 'Why this structure', 'Learn', 'Avoid', 'Shot list', 'Beat sheet']) expect(out).toContain(l);
     expect(out.match(/data-testid="treatment-structure"/g)).toHaveLength(3);
     expect(out.match(/data-testid="treatment-beat"/g)).toHaveLength(2);
-    expect(out).toMatch(/aria-label="Chosen structure 2"[^>]*checked/);
+    expect(out).toMatch(/<input[^>]*aria-label="Chosen structure 2"[^>]*checked|<input[^>]*checked[^>]*aria-label="Chosen structure 2"/);
     expect(out).not.toMatch(/<button[^>]*disabled=""[^>]*>Save/);
   });
 

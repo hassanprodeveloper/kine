@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Treatment } from '@kine/schema';
 import { getKine } from '../kine';
-import { Dialog } from '../sheets/Dialog';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal } from '../ui/kit';
+import styles from './TreatmentDialog.module.css';
 import { Findings, useFindings, type DifferFinding, type StoryFinding } from './Findings';
 import { TreatmentForm, blankTreatment, saveTreatment } from './TreatmentForm';
 
@@ -64,40 +65,46 @@ export interface TreatmentDialogViewProps {
 }
 
 export function TreatmentDialogView(p: TreatmentDialogViewProps) {
-  let body;
+  const findings = <Findings story={p.story} differ={p.differ} storyError={p.storyError ?? null} differError={p.differError ?? null} />;
   if (p.draft !== null) {
-    body = <TreatmentForm draft={p.draft} error={p.error} busy={p.busy} onChange={p.onDraft} onSave={p.onSave} onCancel={p.onCancel} />;
-  } else if (p.treatment === undefined) {
+    return <TreatmentForm draft={p.draft} error={p.error} busy={p.busy} onChange={p.onDraft} onSave={p.onSave} onCancel={p.onCancel}>{findings}</TreatmentForm>;
+  }
+  const err = p.error !== null ? (
+    <div className="k-field k-field--error"><span className="k-field__help" role="alert">{p.error}</span></div>
+  ) : null;
+  let body;
+  let footer = null;
+  if (p.treatment === undefined) {
     body = <div className="k-node__sub">Loading…</div>;
   } else if (p.treatment === null) {
     body = (
       <div className="k-section" data-testid="treatment-empty">
         <div className="k-node__sub" style={{ whiteSpace: 'normal' }}>No treatment yet.</div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" className="k-btn k-btn--primary" disabled={p.busy} aria-busy={p.busy} onClick={p.onWrite}>{p.busy ? 'Writing…' : 'Write with Claude'}</button>
-          <button type="button" className="k-btn k-btn--secondary" disabled={p.busy} onClick={p.onStartBlank}>Start blank</button>
-        </div>
       </div>
     );
+    footer = (
+      <DialogFooter className={styles['actions']}>
+        <Button variant="secondary" isDisabled={p.busy} onPress={p.onStartBlank}>Start blank</Button>
+        <Button variant="primary" isDisabled={p.busy} aria-busy={p.busy} onPress={p.onWrite}>{p.busy ? 'Writing…' : 'Write with Claude'}</Button>
+      </DialogFooter>
+    );
   } else {
-    body = (
-      <>
-        <TreatmentView treatment={p.treatment} />
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" className="k-btn k-btn--secondary" disabled={p.busy} onClick={p.onEdit}>Edit</button>
-          <button type="button" className="k-btn k-btn--secondary" disabled={p.busy} onClick={p.onWrite}>{p.busy ? 'Writing…' : 'Write with Claude'}</button>
-        </div>
-      </>
+    body = <TreatmentView treatment={p.treatment} />;
+    footer = (
+      <DialogFooter className={styles['actions']}>
+        <Button variant="secondary" isDisabled={p.busy} onPress={p.onEdit}>Edit</Button>
+        <Button variant="secondary" isDisabled={p.busy} aria-busy={p.busy} onPress={p.onWrite}>{p.busy ? 'Writing…' : 'Write with Claude'}</Button>
+      </DialogFooter>
     );
   }
-  const err = p.draft === null && p.error !== null ? (
-    <div className="k-field k-field--error"><span className="k-field__help" role="alert">{p.error}</span></div>
-  ) : null;
   return (
     <>
-      {body}
-      {err}
-      <Findings story={p.story} differ={p.differ} storyError={p.storyError ?? null} differError={p.differError ?? null} />
+      <DialogBody>
+        {body}
+        {err}
+        {findings}
+      </DialogBody>
+      {footer}
     </>
   );
 }
@@ -124,8 +131,10 @@ export function TreatmentDialog({ projectId, onClose }: { projectId: string; onC
     setVersion((v) => v + 1);
   };
   return (
-    <Dialog title="Treatment" onClose={onClose} width={720} dirty={draft !== null}>
-      <TreatmentDialogView
+    <Modal isOpen isDirty={draft !== null} onOpenChange={(o) => { if (!o) onClose(); }} className={`react-aria-Modal ${styles['modal']}`}>
+      <Dialog aria-label="Treatment">
+        <Heading slot="title">Treatment</Heading>
+        <TreatmentDialogView
         treatment={treatment}
         draft={draft}
         busy={busy}
@@ -163,7 +172,8 @@ export function TreatmentDialog({ projectId, onClose }: { projectId: string; onC
             })
             .finally(() => setBusy(false));
         }}
-      />
-    </Dialog>
+        />
+      </Dialog>
+    </Modal>
   );
 }

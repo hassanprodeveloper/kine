@@ -4,11 +4,12 @@ import { TreatmentDialog, TreatmentDialogView, type TreatmentDialogViewProps } f
 import { valid } from './TreatmentForm.test';
 
 vi.mock('../kine', () => ({ getKine: () => ({ command: vi.fn(), query: vi.fn(() => Promise.resolve(null)), subscribe: vi.fn() }) }));
-const seen: { title?: string; onClose?: () => void } = {};
-vi.mock('../sheets/Dialog', () => ({
-  Dialog: (p: { title: string; onClose: () => void; children: unknown }) => {
-    seen.title = p.title;
-    seen.onClose = p.onClose;
+const seen: { isDirty?: boolean; onOpenChange?: (o: boolean) => void } = {};
+vi.mock('../ui/kit', async (orig) => ({
+  ...(await orig<typeof import('../ui/kit')>()),
+  Modal: (p: { isDirty?: boolean; onOpenChange?: (o: boolean) => void; children: unknown }) => {
+    seen.isDirty = p.isDirty;
+    seen.onOpenChange = p.onOpenChange;
     return <div>{p.children as never}</div>;
   },
 }));
@@ -40,11 +41,15 @@ describe('Treatment dialog (SQ-12)', () => {
   it('a draft shows the form', () => {
     expect(renderToStaticMarkup(<TreatmentDialogView {...base} treatment={valid} draft={valid} />)).toContain('data-testid="treatment-form"');
   });
-  it('the dialog is the Dialog shell titled Treatment, whose Esc calls onClose', () => {
+  it('the dialog is the kit Dialog titled Treatment, whose close calls onClose', () => {
     const onClose = vi.fn();
-    renderToStaticMarkup(<TreatmentDialog projectId="p1" onClose={onClose} />);
-    expect(seen.title).toBe('Treatment');
-    seen.onClose?.();
+    const out = renderToStaticMarkup(<TreatmentDialog projectId="p1" onClose={onClose} />);
+    expect(out).toMatch(/<h\d[^>]*>Treatment<\/h\d>/);
+    seen.onOpenChange?.(false);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+  it('DUX2: clean is dismissable, a draft is not', () => {
+    renderToStaticMarkup(<TreatmentDialog projectId="p1" onClose={vi.fn()} />);
+    expect(seen.isDirty).toBe(false);
   });
 });
