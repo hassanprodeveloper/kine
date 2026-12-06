@@ -15,6 +15,7 @@
 | F7 | Player keys. | Space play/pause, ←/→ one frame when paused, J/K/L shuttle, M mute, F fullscreen, active only while the player has focus (U8-T01). |
 | F8 | Template tray icon on macOS (DUX-O9). | Yes (U9-T06). |
 | F9 | Density: kit sizes or handoff sizes? | Kit component sizes and padding, Kine type scale through tokens; screen layout widths stay the handoff's. |
+| Q-U11-1 | Seed for real models. | Hidden: the field ships (U11-T04) but no manifest declares `seed`. Enabling it needs `node spikes/byteplus/seedance.ts seed-check` with a BytePlus key (send `seed:42` twice, compare the echoed seed), then a `kine-spec-change` and a manifest param + adapter send (`seedance.ts:248` drops it today). |
 | F10 | Crash reporting (DUX-O6), text-size test (DUX-O7). | Out of this plan; stay Open in 17. |
 
 ## 2. Assumptions

@@ -35,6 +35,7 @@ Out of scope: workflow, engine, schema and IPC changes; new features; a new layo
 | [U7](tasks/U7.md) Scene and Element panels | `scenes/`, `scenes/design/`, `sheets/` panels | 6 | |
 | [U8](tasks/U8.md) Media | kit PlayerBar, `cards/`, `overlay/`, crop, cuts, `export/` | 6 | `<video>`, crop handles, cut lane custom |
 | [U9](tasks/U9.md) Native feel | keyboard map, initial focus, loading threshold, selection, tray | 6 | app-wide, after the screens |
+| [U11](tasks/U11.md) Studio composer v2 | compact composer, searchable model picker, per-model settings panel, seed field (DL-130) | 4 | runs after U9, before U10 |
 | [U10](tasks/U10.md) Cleanup and lock | remove old `ui/` and `k-*` control use, G15 to error, all specs on roles, final baselines | 4 | |
 
 61 rows. A cut may split a row, so expect 65–80 cards.

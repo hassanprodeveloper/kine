@@ -54,3 +54,4 @@ The reference itself renders the Shots cards at 190 px (approved, ready, generat
 
 ## DL-128 (owner ruling 2026-12-06): closes fail only on blockers; kit components only
 A close fails only on a red gate, a card acceptance line not met, spec drift, a Lens 1 accessibility failure or an overlay without a surface. All other design findings are advisory (`verification/<slice>.advisory.md`) and are worked through in U10. U4-T10 (F6 disabled-off Switch accent in light, F7 nested-scope Switch specificity, F8 Menu separator weight) is dropped to U4's advisory list; U4 closes again with no fix row. No custom components: design problems are solved with kit components, props, slots and tokens.
+- 2026-12-06 Owner: Home composer v2 (Pollo-style compact box, searchable model picker, per-model settings panel, seed field) added as slice U11 between U9 and U10 (DL-130). Seed field is built but hidden until a manifest declares `seed` (Q-U11-1).
