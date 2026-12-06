@@ -1,5 +1,41 @@
+/* Width 640 from the reference; the kit Modal caps at 500. `react-aria-Modal` stays on the element: a className prop replaces the kit's default class. */
+.modal.modal {
+  width: 640px;
+  max-width: min(640px, calc(100% - 2 * var(--space-6)));
+}
+
 .text {
-  max-height: 360px;
-  overflow: auto;
+  margin: 0;
   white-space: pre-wrap;
+  font: var(--font-size) var(--font-sans);
+  color: var(--text-color);
+}
+
+/* The 16-row field of the old dialog. */
+.field.field textarea {
+  min-height: calc(16 * 1lh);
+}
+
+.error {
+  display: block;
+  margin-top: var(--spacing-1);
+  font: var(--kit-font-size-sm) var(--font-sans);
+  color: var(--invalid-color);
+}
+
+.waiting {
+  margin: 0;
+  color: var(--text-color);
+}
+
+.meta {
+  margin: 0 0 var(--spacing-2);
+  color: var(--text-color);
+}
+
+.warning {
+  display: block;
+  margin-top: var(--spacing-2);
+  font: var(--kit-font-size-sm) var(--font-sans);
+  color: var(--warning-text);
 }

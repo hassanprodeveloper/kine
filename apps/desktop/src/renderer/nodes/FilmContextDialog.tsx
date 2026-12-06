@@ -3,8 +3,7 @@
 // (source 'llm') and Discard drops without sending anything. Errors show on the alert line.
 import { useEffect, useState } from 'react';
 import type { QueryMap } from '@kine/schema';
-import { Button, TextArea } from '../ui';
-import { Dialog } from '../sheets/Dialog';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, TextArea } from '../ui/kit';
 import { getKine } from '../kine';
 import styles from './GuideDialog.module.css';
 
@@ -83,35 +82,28 @@ export function FilmContextBody(p: FilmContextBodyProps) {
   const long = wordCount(shown) > MAX_WORDS;
   const err =
     p.error === null ? null : (
-      <span className="k-field__help" role="alert">
+      <span className={styles.error} role="alert">
         {p.error}
       </span>
     );
   let main;
   if (p.context === null && p.proposal === null) {
-    main = <p className="k-dialog__text" data-testid="context-waiting">{WAITING_LINE}</p>;
+    main = <p className={styles.waiting} data-testid="context-waiting">{WAITING_LINE}</p>;
   } else if (p.editing) {
-    main = (
-      <div className={p.error === null ? 'k-field' : 'k-field k-field--error'}>
-        <label className="k-field__label" htmlFor="film-context-text">
-          Film context
-        </label>
-        <TextArea id="film-context-text" rows={16} value={p.draft} disabled={p.busy} onChange={(e) => p.onDraft(e.target.value)} />
-      </div>
-    );
+    main = <TextArea className={styles.field} autoFocus label="Film context" value={p.draft} isDisabled={p.busy} isInvalid={p.error !== null} onChange={p.onDraft} />;
   } else {
     main = (
       <>
         {p.proposal === null && p.context !== null ? (
-          <p className="k-dialog__text" data-testid="context-meta">
+          <p className={styles.meta} data-testid="context-meta">
             Revision {p.context.rev} · {p.context.source === 'llm' ? 'Written by Claude' : 'Edited by you'}
           </p>
         ) : (
-          <p className="k-dialog__text" data-testid="context-summary">
+          <p className={styles.meta} data-testid="context-summary">
             Proposed by Claude: {p.proposal?.changeSummary}
           </p>
         )}
-        <pre className={`k-dialog__text ${styles.text}`} data-testid="context-text">
+        <pre className={styles.text} data-testid="context-text">
           {shown}
         </pre>
       </>
@@ -119,50 +111,55 @@ export function FilmContextBody(p: FilmContextBodyProps) {
   }
   return (
     <>
-      {main}
-      {long ? (
-        <span className="k-field__help" data-testid="context-long">
-          {LONG_WARNING}
-        </span>
-      ) : null}
-      {p.editing ? null : err}
-      {p.editing && err !== null ? err : null}
-      <div className="k-dialog__actions">
+      <DialogBody>
+        {main}
+        {long ? (
+          <span className={styles.warning} data-testid="context-long">
+            {LONG_WARNING}
+          </span>
+        ) : null}
+        {err}
+      </DialogBody>
+      <DialogFooter>
         {p.proposal !== null ? (
           <>
-            <button type="button" className="k-btn k-btn--ghost" disabled={p.busy} onClick={p.onDiscard}>
+            <Button variant="secondary" autoFocus isDisabled={p.busy} onPress={p.onDiscard}>
               Discard
-            </button>
-            <Button variant="primary" disabled={p.busy} onClick={p.onAccept}>
+            </Button>
+            <Button variant="primary" isDisabled={p.busy} onPress={p.onAccept}>
               Accept
             </Button>
           </>
         ) : p.editing ? (
           <>
-            <button type="button" className="k-btn k-btn--ghost" disabled={p.busy} onClick={p.onCancel}>
+            <Button variant="secondary" isDisabled={p.busy} onPress={p.onCancel}>
               Cancel
-            </button>
-            <Button variant="primary" disabled={p.busy} onClick={p.onSave}>
+            </Button>
+            <Button variant="primary" isDisabled={p.busy} onPress={p.onSave}>
               Save
             </Button>
           </>
         ) : (
           <>
-            <button type="button" className="k-btn k-btn--ghost" onClick={p.onClose}>
+            <Button variant="secondary" autoFocus onPress={p.onClose}>
               Close
-            </button>
-            <Button variant="secondary" disabled={p.busy || p.context === null} onClick={p.onEdit}>
+            </Button>
+            <Button variant="secondary" isDisabled={p.busy || p.context === null} onPress={p.onEdit}>
               Edit
             </Button>
-            <Button variant="primary" disabled={p.busy || p.context === null} onClick={p.onUpdate}>
+            <Button variant="primary" isDisabled={p.busy || p.context === null} onPress={p.onUpdate}>
               {p.busy ? 'Claude is writing…' : 'Update with Claude'}
             </Button>
           </>
         )}
-      </div>
+      </DialogFooter>
     </>
   );
 }
+
+/** DUX2 (A-U6-4): editing with changed text, or a proposal waiting. */
+export const contextDirty = (editing: boolean, draft: string, context: FilmContext, proposal: Proposal | null): boolean =>
+  (editing && draft !== (context?.markdown ?? '')) || proposal !== null;
 
 export function FilmContextDialog({ stream, onClose, client }: { stream: `project:${string}`; onClose(): void; client?: ContextClient }) {
   const c: ContextClient = client ?? (getKine() as unknown as ContextClient);
@@ -190,9 +187,12 @@ export function FilmContextDialog({ stream, onClose, client }: { stream: `projec
       },
     );
   };
+  const dirty = contextDirty(editing, draft, context, proposal);
   return (
-    <Dialog title="Film context" onClose={onClose} width={640}>
-      <FilmContextBody
+    <Modal isOpen isDirty={dirty} className={`react-aria-Modal ${styles.modal}`} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <Dialog>
+        <Heading slot="title">Film context</Heading>
+        <FilmContextBody
         context={context}
         editing={editing}
         draft={draft}
@@ -228,7 +228,8 @@ export function FilmContextDialog({ stream, onClose, client }: { stream: `projec
         }
         onDiscard={() => discardProposal(setProposal, setError)}
         onClose={onClose}
-      />
-    </Dialog>
+        />
+      </Dialog>
+    </Modal>
   );
 }

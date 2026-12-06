@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { FilmContextBody, acceptProposal, cancelEdit, discardProposal, proposeContext, saveContextEdit, type ContextClient, type FilmContextBodyProps } from './FilmContextDialog';
+import { FilmContextBody, contextDirty, acceptProposal, cancelEdit, discardProposal, proposeContext, saveContextEdit, type ContextClient, type FilmContextBodyProps } from './FilmContextDialog';
 
 const S = 'project:p1' as const;
 const noop = () => undefined;
@@ -71,5 +71,12 @@ describe('film context dialog', () => {
     const c = stub();
     c.query.mockResolvedValueOnce(null as never);
     await expect(proposeContext(c, S)).rejects.toThrow('nothing readable');
+  });
+  it('DUX2: dismissable while clean, not while edited or a proposal waits', () => {
+    const ctx = { markdown: 'a', rev: 1, source: 'user' as const };
+    expect(contextDirty(false, '', ctx, null)).toBe(false);
+    expect(contextDirty(true, 'a', ctx, null)).toBe(false);
+    expect(contextDirty(true, 'b', ctx, null)).toBe(true);
+    expect(contextDirty(false, '', ctx, { markdown: 'n', changeSummary: 's' })).toBe(true);
   });
 });

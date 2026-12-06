@@ -3,10 +3,10 @@
 import { useEffect, useReducer, useState } from 'react';
 import { useDraftDefault } from '../canvas/GenerationForm';
 import { parsePromptSwitches, VIDEO_TYPES, type PromptSwitches, type QueryMap, type VideoType } from '@kine/schema';
-import { Button, TextArea } from '../ui';
-import { Dialog } from '../sheets/Dialog';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, Select, SelectItem, Switch, TextArea } from '../ui/kit';
 import { getKine } from '../kine';
 import { useKine } from '../store';
+import styles from './PreferencesDialog.module.css';
 import { customFields, PreferenceFields, touchedFields, type CustomRow, type FieldInput } from '../home/PreferenceFields';
 
 export type Prefs = QueryMap['project.preferences']['result'];
@@ -158,98 +158,98 @@ export async function submit(kine: PrefsClient, s: DialogState, dispatch: (a: Ac
   }
 }
 
-const Alert = ({ error }: { error: string | null }) => (error === null ? null : <span className="k-field__help" role="alert">{error}</span>);
+const Alert = ({ error }: { error: string | null }) => (error === null ? null : <span className={styles.error} role="alert">{error}</span>);
 
-/** The confirm shown after picking another video type. */
+/** The confirm shown after picking another video type: its Escape is its Cancel (back to Preferences). */
 export function ConfirmView({ s, onCancel, onChange }: { s: DialogState; onCancel(): void; onChange(): void }) {
   return (
-    <>
-      <p className="k-dialog__text">Change the video type? Director plans made so far will be marked for review. Nothing is redone.</p>
-      <Alert error={s.error} />
-      <div className="k-dialog__actions">
-        <button type="button" className="k-btn k-btn--ghost" onClick={onCancel}>
+    <Dialog role="alertdialog">
+      <Heading slot="title">Change the video type?</Heading>
+      <DialogBody>
+        <p className={styles.text}>Change the video type? Director plans made so far will be marked for review. Nothing is redone.</p>
+        <Alert error={s.error} />
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="secondary" onPress={onCancel}>
           Cancel
-        </button>
-        <Button variant="primary" disabled={s.busy} onClick={onChange}>
+        </Button>
+        <Button variant="primary" isDisabled={s.busy} onPress={onChange}>
           Change
         </Button>
-      </div>
-    </>
+      </DialogFooter>
+    </Dialog>
   );
 }
 
 export function PreferencesView({ s, dispatch, onSave, onClose, draftFirst = true, onDraftFirst, carry = true, onCarry, switches = { ownershipSentences: true, constantsBlock: true }, onSwitch }: { s: DialogState; dispatch(a: Action): void; onSave(): void; onClose(): void; draftFirst?: boolean; onDraftFirst?(v: boolean): void; carry?: boolean; onCarry?(v: boolean): void; switches?: PromptSwitches; onSwitch?(key: keyof PromptSwitches, v: boolean): void }) {
   const prefs = s.prefs;
-  if (prefs === null) return s.error === null ? <p className="k-dialog__text">Loading…</p> : <Alert error={s.error} />;
+  if (prefs === null) {
+    return (
+      <DialogBody>
+        {s.error === null ? <p className={styles.text}>Loading…</p> : <Alert error={s.error} />}
+      </DialogBody>
+    );
+  }
   const { inputs, sources } = inputsOf(prefs);
   const rows = s.custom ?? customRowsOf(prefs);
   const bv = s.bench ?? { learn: prefs.benchmark?.learn ?? '', avoid: prefs.benchmark?.avoid ?? '' };
   return (
     <>
-      <div className="k-field">
-        <label className="k-field__label" htmlFor="pref-video-type">
-          Video type
-        </label>
-        <select id="pref-video-type" className="k-sel" value={prefs.videoType} onChange={(e) => e.target.value !== prefs.videoType && dispatch({ t: 'ask', type: e.target.value as VideoType })}>
-          {VIDEO_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {typeLabel(t)}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="k-field" data-section="draft-first">
-        <label className="k-field__label">
-          <input type="checkbox" aria-label="Draft first" className="k-check" checked={draftFirst} onChange={(e) => onDraftFirst?.(e.target.checked)} />
-          Draft first
-        </label>
-        <span className="k-field__help">Make a cheap draft first, then finalize the one you like.</span>
-      </div>
-      <div className="k-field" data-section="carry-continuity">
-        <label className="k-field__label">
-          <input type="checkbox" aria-label="Carry continuity" className="k-check" checked={carry} onChange={(e) => onCarry?.(e.target.checked)} />
-          Carry continuity
-        </label>
-        <span className="k-field__help">Carry the previous shot's end state into the next shot's prompt.</span>
-      </div>
-      <div className="k-field" data-section="prompt-switches">
-        <label className="k-field__label">
-          <input type="checkbox" aria-label="Ownership sentences" className="k-check" checked={switches.ownershipSentences} onChange={(e) => onSwitch?.('ownershipSentences', e.target.checked)} />
-          Ownership sentences
-        </label>
-        <label className="k-field__label">
-          <input type="checkbox" aria-label="Constants block" className="k-check" checked={switches.constantsBlock} onChange={(e) => onSwitch?.('constantsBlock', e.target.checked)} />
-          Constants block
-        </label>
-      </div>
-      <PreferenceFields inputs={inputs} sources={sources} touched={s.touched} onTouch={(key, value) => dispatch({ t: 'touch', key, value })} custom={rows} onCustom={(r) => dispatch({ t: 'custom', rows: r })} />
-      <div className="k-section" data-section="benchmark">
-        <span className="k-field__label">Benchmark</span>
-        <div className="k-field">
-          <label className="k-field__label" htmlFor="pref-bench-learn">
-            What to learn from references
-          </label>
-          <TextArea id="pref-bench-learn" value={bv.learn} onChange={(e) => dispatch({ t: 'bench', value: { ...bv, learn: e.target.value } })} />
+      <DialogBody>
+        <div className={styles.body}>
+          <Select
+            label="Video type"
+            autoFocus
+            selectedKey={prefs.videoType}
+            onSelectionChange={(k) => k !== prefs.videoType && dispatch({ t: 'ask', type: String(k) as VideoType })}
+          >
+            {VIDEO_TYPES.map((t) => (
+              <SelectItem key={t} id={t}>
+                {typeLabel(t)}
+              </SelectItem>
+            ))}
+          </Select>
+          <div data-section="draft-first">
+            <Switch aria-label="Draft first" isSelected={draftFirst} onChange={(v) => onDraftFirst?.(v)} description="Make a cheap draft first, then finalize the one you like.">
+              Draft first
+            </Switch>
+          </div>
+          <div data-section="carry-continuity">
+            <Switch aria-label="Carry continuity" isSelected={carry} onChange={(v) => onCarry?.(v)} description="Carry the previous shot's end state into the next shot's prompt.">
+              Carry continuity
+            </Switch>
+          </div>
+          <div className={styles.switches} data-section="prompt-switches">
+            <Switch aria-label="Ownership sentences" isSelected={switches.ownershipSentences} onChange={(v) => onSwitch?.('ownershipSentences', v)}>
+              Ownership sentences
+            </Switch>
+            <Switch aria-label="Constants block" isSelected={switches.constantsBlock} onChange={(v) => onSwitch?.('constantsBlock', v)}>
+              Constants block
+            </Switch>
+          </div>
+          <PreferenceFields inputs={inputs} sources={sources} touched={s.touched} onTouch={(key, value) => dispatch({ t: 'touch', key, value })} custom={rows} onCustom={(r) => dispatch({ t: 'custom', rows: r })} />
+          <div className={styles.section} data-section="benchmark">
+            <span className={styles.sectionTitle}>Benchmark</span>
+            <TextArea label="What to learn from references" value={bv.learn} onChange={(v) => dispatch({ t: 'bench', value: { ...bv, learn: v } })} />
+            <TextArea label="What not to take" value={bv.avoid} onChange={(v) => dispatch({ t: 'bench', value: { ...bv, avoid: v } })} />
+          </div>
+          <Alert error={s.error} />
         </div>
-        <div className="k-field">
-          <label className="k-field__label" htmlFor="pref-bench-avoid">
-            What not to take
-          </label>
-          <TextArea id="pref-bench-avoid" value={bv.avoid} onChange={(e) => dispatch({ t: 'bench', value: { ...bv, avoid: e.target.value } })} />
-        </div>
-      </div>
-      <Alert error={s.error} />
-      <div className="k-dialog__actions">
-        <button type="button" className="k-btn k-btn--ghost" onClick={onClose}>
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="secondary" onPress={onClose}>
           Cancel
-        </button>
-        <Button variant="primary" disabled={s.busy} onClick={onSave}>
+        </Button>
+        <Button variant="primary" isDisabled={s.busy} onPress={onSave}>
           Save
         </Button>
-      </div>
+      </DialogFooter>
     </>
   );
 }
+
+/** DUX2 (A-U6-4): touched fields, an edited custom list or an edited benchmark differ from the loaded state. */
+export const prefsDirty = (s: DialogState): boolean => Object.keys(s.touched).length > 0 || s.custom !== null || s.bench !== null;
 
 /** Opens by loading `project.preferences`; the state machine is `reduce`, the effects are `confirmChange` and `submit`. */
 export function PreferencesDialog({ onClose, client }: { onClose(): void; client?: PrefsClient }) {
@@ -266,16 +266,20 @@ export function PreferencesDialog({ onClose, client }: { onClose(): void; client
   useEffect(() => {
     loadPrefs(kine, stream, dispatch);
   }, [kine, stream]);
-  if (s.pendingType !== null) {
-    return (
-      <Dialog title="Change the video type?" onClose={() => dispatch({ t: 'cancel' })} width={460}>
-        <ConfirmView s={s} onCancel={() => dispatch({ t: 'cancel' })} onChange={() => void confirmChange(kine, s, stream, dispatch)} />
-      </Dialog>
-    );
-  }
+  const dirty = prefsDirty(s);
   return (
-    <Dialog title="Preferences" onClose={onClose} width={560}>
-      <PreferencesView s={s} dispatch={dispatch} onSave={() => void submit(kine, s, dispatch, onClose)} onClose={onClose} draftFirst={draftFirst ?? projectDefault} carry={carryOv ?? stored.carry} onCarry={(v) => { setCarryOv(v); void setCarryContinuity(kine, v).catch(fail); }} switches={{ ...stored.switches, ...swOv }} onSwitch={(k, v) => { setSwOv((o) => ({ ...o, [k]: v })); void setPromptSwitch(kine, k, v).catch(fail); }} onDraftFirst={(v) => { setDraftFirstState(v); void setDraftFirst(kine, v).catch((e: unknown) => dispatch({ t: 'error', message: errorText(e) })); }} />
-    </Dialog>
+    <>
+      <Modal isOpen isDirty={dirty} className={`react-aria-Modal ${styles.modal}`} onOpenChange={(open) => { if (!open) onClose(); }}>
+        <Dialog>
+          <Heading slot="title">Preferences</Heading>
+          <PreferencesView s={s} dispatch={dispatch} onSave={() => void submit(kine, s, dispatch, onClose)} onClose={onClose} draftFirst={draftFirst ?? projectDefault} carry={carryOv ?? stored.carry} onCarry={(v) => { setCarryOv(v); void setCarryContinuity(kine, v).catch(fail); }} switches={{ ...stored.switches, ...swOv }} onSwitch={(k, v) => { setSwOv((o) => ({ ...o, [k]: v })); void setPromptSwitch(kine, k, v).catch(fail); }} onDraftFirst={(v) => { setDraftFirstState(v); void setDraftFirst(kine, v).catch((e: unknown) => dispatch({ t: 'error', message: errorText(e) })); }} />
+        </Dialog>
+      </Modal>
+      {s.pendingType !== null ? (
+        <Modal isOpen className={`react-aria-Modal ${styles.confirm}`} onOpenChange={(open) => { if (!open) dispatch({ t: 'cancel' }); }}>
+          <ConfirmView s={s} onCancel={() => dispatch({ t: 'cancel' })} onChange={() => void confirmChange(kine, s, stream, dispatch)} />
+        </Modal>
+      ) : null}
+    </>
   );
 }

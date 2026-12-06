@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { PreferenceFields } from '../home/PreferenceFields';
-import { changeType, confirmChange, ConfirmView, customRowsOf, errorText, initialState, inputsOf, loadPrefs, PreferencesView, reduce, setCarryContinuity, setDraftFirst, setPromptSwitch, saveEdits, submit, type Action, type DialogState, type Prefs, type PrefsClient } from './PreferencesDialog';
+import { changeType, confirmChange, ConfirmView, customRowsOf, errorText, initialState, inputsOf, loadPrefs, PreferencesView, prefsDirty, reduce, setCarryContinuity, setDraftFirst, setPromptSwitch, saveEdits, submit, type Action, type DialogState, type Prefs, type PrefsClient } from './PreferencesDialog';
 
 const prefs = (over: Partial<Prefs> = {}): Prefs =>
   ({
@@ -165,5 +165,14 @@ describe('Carry continuity and prompt switches (A-V17-T19-1)', () => {
     await setPromptSwitch(kine, 'constantsBlock', false);
     expect(command).toHaveBeenLastCalledWith('project.setPromptSwitches', { constantsBlock: false });
     expect(command).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('DUX2 dirty rule', () => {
+  it('is clean until a field, the custom list or the benchmark is edited', () => {
+    expect(prefsDirty(initialState)).toBe(false);
+    expect(prefsDirty({ ...initialState, touched: { lengthSec: 5 } })).toBe(true);
+    expect(prefsDirty({ ...initialState, custom: [] })).toBe(true);
+    expect(prefsDirty({ ...initialState, bench: { learn: 'a', avoid: '' } })).toBe(true);
   });
 });
