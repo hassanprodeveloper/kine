@@ -95,7 +95,7 @@ else
   echo "✗ G14: window minimum is not 1100x700 via MIN_WINDOW_SIZE in main/window-state.ts + main/index.ts (DUX9)"; fail=1
 fi
 
-# G15 (DL-126, warn only until U10) raw controls and k-* control classes outside the kit (K/).
+# G15 (DL-126) raw controls and k-* control classes outside the kit (K/).
 G15_RAW='<(button|input|select|textarea)\b|role=("menu"|"dialog"|\{.(menu|dialog).\})'
 G15_CLS='\bk-(btn|field|input|sel|menu|dialog|check|iconbtn)\b'
 g15_files() { grep -rEn --include='*.tsx' "${EXCL[@]}" -- "$1" apps/desktop/src/renderer 2>/dev/null | grep -vE 'renderer/ui/kit/|\.test\.|\.spec\.' || true; }
@@ -105,14 +105,9 @@ g15_tr=$(g15_n "$g15_raw"); g15_tc=$(g15_n "$g15_cls")
 if [ "$g15_tr" -eq 0 ] && [ "$g15_tc" -eq 0 ]; then
   echo "  ok  G15"
 else
-  echo "  warn G15 raw controls outside K/ (DL-126, until U10):"
-  g15_dirs=$( { printf '%s\n' "$g15_raw"; printf '%s\n' "$g15_cls"; } | sed -n 's#^apps/desktop/src/renderer/\([^/:]*\).*#\1#p' | sort -u)
-  for d in $g15_dirs; do
-    r=$(printf '%s\n' "$g15_raw" | grep -c "^apps/desktop/src/renderer/$d[/:]" || true)
-    c=$(printf '%s\n' "$g15_cls" | grep -c "^apps/desktop/src/renderer/$d[/:]" || true)
-    echo "  $d  raw $r  k-* $c"
-  done
-  echo "  total  raw $g15_tr  k-* $g15_tc"
+  echo "✗ G15 raw controls or k-* control classes outside K/ (DL-126):"
+  { printf '%s\n' "$g15_raw"; printf '%s\n' "$g15_cls"; } | grep -v '^$' | sed -E 's/^([^:]+:[0-9]+):.*/\1/' | sort -u | sed 's/^/    /'
+  fail=1
 fi
 
 # G6 no secrets in source (12-security)
