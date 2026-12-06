@@ -182,6 +182,7 @@ Commands:
 
 - `style.derive`
 - `shot.check`
+- `shot.fixIssues`
 - `scene.editWithClaude`
 - `sheet.writePrompt`
 - `sheet.inspect`

@@ -45,7 +45,7 @@ export const WALKTHROUGH: { stage: string; operations: string[]; queries: string
   },
   {
     stage: 'llm steps',
-    operations: ['style.derive', 'shot.check', 'scene.editWithClaude', 'sheet.writePrompt', 'sheet.inspect', 'take.reportIssue', 'take.analyzeIssue', 'issue.remember'],
+    operations: ['style.derive', 'shot.check', 'shot.fixIssues', 'scene.editWithClaude', 'sheet.writePrompt', 'sheet.inspect', 'take.reportIssue', 'take.analyzeIssue', 'issue.remember'],
     queries: [],
   },
   { stage: 'edits', operations: ['idea.skip', 'node.update', 'node.place', 'canvas.arrange', 'film.updateBrief', 'film.updateGuide', 'filmContext.update', 'filmContext.update', 'style.update', 'style.setPolicy', 'scene.styleOverride', 'project.setVideoType', 'lesson.update', 'lesson.approve', 'lesson.setEnabled', 'lesson.setUseAppLessons', 'scene.setSoundPlan', 'script.duplicate', 'script.edit', 'scene.undoEdit', 'scene.reopen', 'studio.favorite', 'studio.attach', 'style.lock', 'lesson.dismiss', 'look.lock', 'look.setCrops', 'sheet.revise', 'take.contentRewrite', 'lesson.promoteToApp', 'scene.recheckFixRound', 'node.retry', 'shot.updateMany', 'card.createKeyframe', 'scene.resume', 'shot.setLook'], queries: ['film.context'] },
