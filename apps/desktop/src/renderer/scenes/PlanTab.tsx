@@ -3,8 +3,10 @@
 import { useEffect, useState } from 'react';
 import { CAMERA_MOVES, CAMERA_MOVE_LABELS, CAMERA_STATIC_LABEL, ScenePlanSchema, cameraLockLabel, type CameraLock, type CameraMove, type ScenePlan } from '@kine/schema';
 import { getKine } from '../kine';
-import { Dialog } from '../sheets/Dialog';
-import { Tooltip } from '../ui';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, Radio, RadioGroup, Select, SelectItem, TextField, Text, Tooltip, TooltipTrigger } from '../ui/kit';
+import css from './PlanTab.module.css';
+
+const ALERT_DIALOG = 'alertdialog' as const;
 
 export interface PlanRow {
   purpose: string;
@@ -145,52 +147,43 @@ export function PlanForm({ draft, error, busy, onChange, onSave, onCancel }: { d
   return (
     <div className="k-section" data-scene="plan-form">
       <div className="k-overline">Plan</div>
-      <label className="k-field">
-        <span className="k-field__label">Intent</span>
-        <span className="k-input">
-          <input value={draft.intent} onChange={(e) => onChange({ ...draft, intent: e.target.value })} />
-        </span>
-      </label>
-      {draft.rows.map((r, i) => (
-        <div key={i} className="k-field" data-testid="plan-form-row">
-          <span className="k-field__label">Shot {i + 1}</span>
-          <span className="k-input"><input aria-label={`Purpose ${i + 1}`} placeholder="Purpose" value={r.purpose} onChange={(e) => setRow(i, { purpose: e.target.value })} /></span>
-          <span className="k-input"><input aria-label={`Framing ${i + 1}`} placeholder="Framing" value={r.framing} onChange={(e) => setRow(i, { framing: e.target.value })} /></span>
-          <span className="k-sel">
-            <select aria-label={`Camera ${i + 1}`} value={lockValue(r.camera)} onChange={(e) => setRow(i, { camera: lockFromValue(e.target.value) })}>
-              <option value="static">{CAMERA_STATIC_LABEL}</option>
-              {CAMERA_MOVES.map((m) => (
-                <option key={m} value={m}>{CAMERA_MOVE_LABELS[m]}</option>
-              ))}
-            </select>
-          </span>
-          <span className="k-input"><input aria-label={`Reason ${i + 1}`} placeholder="Reason" value={r.reason} onChange={(e) => setRow(i, { reason: e.target.value })} /></span>
-          <label className="k-check">
-            <input type="radio" name="plan-signature" aria-label={`Signature ${i + 1}`} checked={draft.signature === i} onChange={() => onChange({ ...draft, signature: i })} />
-            <span>Signature</span>
-          </label>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <button type="button" className="k-btn k-btn--secondary k-btn--sm" disabled={i === 0} onClick={() => onChange(moveRow(draft, i, -1))}>Move up</button>
-            <button type="button" className="k-btn k-btn--secondary k-btn--sm" disabled={i === draft.rows.length - 1} onClick={() => onChange(moveRow(draft, i, 1))}>Move down</button>
-            <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={() => onChange(removeRow(draft, i))}>Remove</button>
-          </div>
+      <TextField label="Intent" value={draft.intent} onChange={(v) => onChange({ ...draft, intent: v })} />
+      <RadioGroup aria-label="Signature shot" value={draft.signature === null ? '' : String(draft.signature)} onChange={(v) => onChange({ ...draft, signature: Number(v) })}>
+        <div className={css['rows']}>
+          {draft.rows.map((r, i) => (
+            <div key={i} className={css['row']} data-testid="plan-form-row">
+              <span className="k-field__label">Shot {i + 1}</span>
+              <TextField aria-label={`Purpose ${i + 1}`} placeholder="Purpose" value={r.purpose} onChange={(v) => setRow(i, { purpose: v })} />
+              <TextField aria-label={`Framing ${i + 1}`} placeholder="Framing" value={r.framing} onChange={(v) => setRow(i, { framing: v })} />
+              <Select aria-label={`Camera ${i + 1}`} selectedKey={lockValue(r.camera)} onSelectionChange={(k) => setRow(i, { camera: lockFromValue(String(k)) })}>
+                <SelectItem id="static" textValue={CAMERA_STATIC_LABEL}>{CAMERA_STATIC_LABEL}</SelectItem>
+                {CAMERA_MOVES.map((m) => (
+                  <SelectItem key={m} id={m} textValue={CAMERA_MOVE_LABELS[m]}>{CAMERA_MOVE_LABELS[m]}</SelectItem>
+                ))}
+              </Select>
+              <TextField aria-label={`Reason ${i + 1}`} placeholder="Reason" value={r.reason} onChange={(v) => setRow(i, { reason: v })} />
+              <Radio value={String(i)} aria-label={`Signature ${i + 1}`}>Signature</Radio>
+              <div className={css['actions']}>
+                <Button variant="secondary" size="sm" isDisabled={i === 0} onPress={() => onChange(moveRow(draft, i, -1))}>Move up</Button>
+                <Button variant="secondary" size="sm" isDisabled={i === draft.rows.length - 1} onPress={() => onChange(moveRow(draft, i, 1))}>Move down</Button>
+                <Button variant="secondary" size="sm" onPress={() => onChange(removeRow(draft, i))}>Remove</Button>
+              </div>
+            </div>
+          ))}
         </div>
-      ))}
+      </RadioGroup>
       <div>
-        <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={() => onChange({ ...draft, rows: [...draft.rows, emptyPlanRow()] })}>Add</button>
+        <Button variant="secondary" size="sm" onPress={() => onChange({ ...draft, rows: [...draft.rows, emptyPlanRow()] })}>Add</Button>
       </div>
-      <label className="k-field">
-        <span className="k-field__label">Move variety</span>
-        <span className="k-input"><input value={draft.moveVariety} onChange={(e) => onChange({ ...draft, moveVariety: e.target.value })} /></span>
-      </label>
+      <TextField label="Move variety" value={draft.moveVariety} onChange={(v) => onChange({ ...draft, moveVariety: v })} />
       {error === null ? null : (
         <div className="k-field k-field--error">
           <span className="k-field__help" role="alert">{error}</span>
         </div>
       )}
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" className="k-btn k-btn--primary" disabled={busy} onClick={onSave}>Save</button>
-        <button type="button" className="k-btn k-btn--secondary" onClick={onCancel}>Cancel</button>
+      <div className={css['actions']}>
+        <Button variant="primary" isDisabled={busy} onPress={onSave}>Save</Button>
+        <Button variant="secondary" onPress={onCancel}>Cancel</Button>
       </div>
     </div>
   );
@@ -198,13 +191,18 @@ export function PlanForm({ draft, error, busy, onChange, onSave, onCancel }: { d
 
 export function PlanConfirmDialog({ confirmed, onCancel, onConfirm }: { confirmed: boolean; onCancel(): void; onConfirm(): void }) {
   return (
-    <Dialog title={confirmed ? 'Reopen plan?' : 'Confirm plan?'} onClose={onCancel} width={460}>
-      <p className="k-dialog__text">{confirmed ? REOPEN_PLAN_TEXT : CONFIRM_TEXT}</p>
-      <div className="k-dialog__actions">
-        <button type="button" className="k-btn k-btn--secondary" onClick={onCancel}>Cancel</button>
-        <button type="button" className="k-btn k-btn--primary" onClick={onConfirm}>{confirmed ? 'Reopen plan' : 'Confirm plan'}</button>
-      </div>
-    </Dialog>
+    <Modal isOpen onOpenChange={(o) => { if (!o) onCancel(); }} className={`react-aria-Modal ${css['confirm'] ?? ''}`}>
+      <Dialog role={ALERT_DIALOG}>
+        <Heading slot="title">{confirmed ? 'Reopen plan?' : 'Confirm plan?'}</Heading>
+        <DialogBody>
+          <Text>{confirmed ? REOPEN_PLAN_TEXT : CONFIRM_TEXT}</Text>
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="secondary" autoFocus onPress={onCancel}>Cancel</Button>
+          <Button variant="primary" onPress={onConfirm}>{confirmed ? 'Reopen plan' : 'Confirm plan'}</Button>
+        </DialogFooter>
+      </Dialog>
+    </Modal>
   );
 }
 
@@ -254,9 +252,9 @@ export function PlanTab({ sceneId, projectId, plan, planStage, hasBible, onChang
   }
   if (plan === null) {
     const writeBtn = (
-      <button type="button" className="k-btn k-btn--primary" disabled={busy || !hasBible} aria-busy={busy} onClick={() => void run(() => planCommand('scene.writePlan', { sceneId }, send, done))}>
+      <Button variant="primary" isDisabled={busy || !hasBible} aria-busy={busy} onPress={() => void run(() => planCommand('scene.writePlan', { sceneId }, send, done))}>
         {busy ? 'Writing…' : 'Write with Claude'}
-      </button>
+      </Button>
     );
     return (
       <>
@@ -264,8 +262,13 @@ export function PlanTab({ sceneId, projectId, plan, planStage, hasBible, onChang
           <div className="k-overline">Plan</div>
           <div className="k-node__sub" style={{ whiteSpace: 'normal' }}>No plan yet.</div>
           <div style={{ display: 'flex', gap: 8 }}>
-            {hasBible ? writeBtn : <Tooltip text="Write the scene bible first.">{writeBtn}</Tooltip>}
-            <button type="button" className="k-btn k-btn--secondary" disabled={busy} onClick={() => setDraft(emptyPlanDraft())}>Write by hand</button>
+            {hasBible ? writeBtn : (
+              <TooltipTrigger>
+                {writeBtn}
+                <Tooltip>Write the scene bible first.</Tooltip>
+              </TooltipTrigger>
+            )}
+            <Button variant="secondary" isDisabled={busy} onPress={() => setDraft(emptyPlanDraft())}>Write by hand</Button>
           </div>
           {errorLine}
         </div>
@@ -278,11 +281,11 @@ export function PlanTab({ sceneId, projectId, plan, planStage, hasBible, onChang
       <PlanView plan={plan} status={planStage === null ? null : (PLAN_STATUS[planStage] ?? null)} />
       <div className="k-section">
         <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" className="k-btn k-btn--secondary" onClick={() => setDraft(draftFromPlan(plan))}>Edit</button>
+          <Button variant="secondary" onPress={() => setDraft(draftFromPlan(plan))}>Edit</Button>
           {confirmed ? (
-            <button type="button" className="k-btn k-btn--secondary" disabled={busy} onClick={() => setDialog(true)}>Reopen plan</button>
+            <Button variant="secondary" isDisabled={busy} onPress={() => setDialog(true)}>Reopen plan</Button>
           ) : (
-            <button type="button" className="k-btn k-btn--primary" disabled={busy} onClick={() => setDialog(true)}>Confirm plan</button>
+            <Button variant="primary" isDisabled={busy} onPress={() => setDialog(true)}>Confirm plan</Button>
           )}
         </div>
         {errorLine}

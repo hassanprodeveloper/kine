@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { MUSIC_STATES, SoundPlanSchema, TRANSITION_KINDS, type SoundPlan } from '@kine/schema';
 import { getKine } from '../kine';
+import css from './PlanTab.module.css';
+import { Button, Checkbox, Select, SelectItem, TextField } from '../ui/kit';
 import { useKine } from '../store';
 
 export interface CutRef {
@@ -182,7 +184,7 @@ export function SoundView({ plan, cuts }: { plan: SoundPlan; cuts: readonly CutR
 }
 
 const Btn = ({ label, onClick }: { label: string; onClick(): void }) => (
-  <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={onClick}>{label}</button>
+  <Button variant="secondary" size="sm" onPress={onClick}>{label}</Button>
 );
 
 export function SoundForm({ draft, cuts, error, busy, onChange, onSave, onCancel }: { draft: SoundDraft; cuts: readonly CutRef[]; error: string | null; busy: boolean; onChange(d: SoundDraft): void; onSave(): void; onCancel(): void }) {
@@ -194,22 +196,18 @@ export function SoundForm({ draft, cuts, error, busy, onChange, onSave, onCancel
     return { shotId, cutOrd: Number(ord) };
   };
   const cutSel = (label: string, shotId: string, ord: number, set: (v: { shotId: string; cutOrd: number }) => void) => (
-    <span className="k-sel">
-      <select aria-label={label} value={cutValue(shotId, ord)} onChange={(e) => set(parseCut(e.target.value))}>
-        {cuts.map((c) => (
-          <option key={`${c.shotId}:${c.ord}`} value={cutValue(c.shotId, c.ord)}>Shot {c.shotNo} · Cut {c.ord}</option>
-        ))}
-      </select>
-    </span>
+    <Select aria-label={label} selectedKey={cutValue(shotId, ord)} onSelectionChange={(k) => set(parseCut(String(k)))}>
+      {cuts.map((c) => (
+        <SelectItem key={`${c.shotId}:${c.ord}`} id={cutValue(c.shotId, c.ord)} textValue={`Shot ${c.shotNo} · Cut ${c.ord}`}>Shot {c.shotNo} · Cut {c.ord}</SelectItem>
+      ))}
+    </Select>
   );
   const shotSel = (label: string, value: string, set: (v: string) => void) => (
-    <span className="k-sel">
-      <select aria-label={label} value={value} onChange={(e) => set(e.target.value)}>
-        {ids.map((id) => (
-          <option key={id} value={id}>{shotLabel(cuts, id)}</option>
-        ))}
-      </select>
-    </span>
+    <Select aria-label={label} selectedKey={value} onSelectionChange={(k) => set(String(k))}>
+      {ids.map((id) => (
+        <SelectItem key={id} id={id} textValue={shotLabel(cuts, id)}>{shotLabel(cuts, id)}</SelectItem>
+      ))}
+    </Select>
   );
   const upd = <K extends 'entries' | 'silences' | 'transitions'>(k: K, i: number, patch: Partial<SoundDraft[K][number]>): void =>
     onChange({ ...draft, [k]: draft[k].map((r, j) => (j === i ? { ...r, ...patch } : r)) });
@@ -217,65 +215,55 @@ export function SoundForm({ draft, cuts, error, busy, onChange, onSave, onCancel
   return (
     <div className="k-section" data-scene="sound-form">
       <div className="k-overline">Sound</div>
-      <label className="k-field">
-        <span className="k-field__label">Ambience</span>
-        <span className="k-input"><input value={draft.ambience} onChange={(e) => onChange({ ...draft, ambience: e.target.value })} /></span>
-      </label>
+      <TextField label="Ambience" value={draft.ambience} onChange={(v) => onChange({ ...draft, ambience: v })} />
       <div className="k-overline">Foley</div>
       {draft.foley.map((f, i) => (
-        <div key={i} className="k-field" data-testid="sound-foley-row">
-          <span className="k-input"><input aria-label={`Foley ${i + 1}`} value={f} onChange={(e) => onChange({ ...draft, foley: draft.foley.map((x, j) => (j === i ? e.target.value : x)) })} /></span>
+        <div key={i} className={css['row']} data-testid="sound-foley-row">
+          <TextField aria-label={`Foley ${i + 1}`} value={f} onChange={(v) => onChange({ ...draft, foley: draft.foley.map((x, j) => (j === i ? v : x)) })} />
           <Btn label="Remove" onClick={() => del('foley', i)} />
         </div>
       ))}
       <div><Btn label="Add" onClick={() => onChange({ ...draft, foley: [...draft.foley, ''] })} /></div>
-      <label className="k-field">
+      <div className={css['row']}>
         <span className="k-field__label">Music</span>
-        <span className="k-sel">
-          <select aria-label="Music state" value={draft.musicState} onChange={(e) => onChange({ ...draft, musicState: e.target.value as Music })}>
-            {MUSIC_STATES.map((m) => (
-              <option key={m} value={m}>{MUSIC_LABELS[m]}</option>
-            ))}
-          </select>
-        </span>
-        <span className="k-input"><input aria-label="Music note" placeholder="Note" value={draft.musicNote} onChange={(e) => onChange({ ...draft, musicNote: e.target.value })} /></span>
-      </label>
-      <label className="k-check">
-        <input type="checkbox" checked={draft.isTurn} onChange={(e) => onChange({ ...draft, isTurn: e.target.checked })} />
-        <span>This scene is the turn</span>
-      </label>
+        <Select aria-label="Music state" selectedKey={draft.musicState} onSelectionChange={(k) => onChange({ ...draft, musicState: String(k) as Music })}>
+          {MUSIC_STATES.map((m) => (
+            <SelectItem key={m} id={m} textValue={MUSIC_LABELS[m]}>{MUSIC_LABELS[m]}</SelectItem>
+          ))}
+        </Select>
+        <TextField aria-label="Music note" placeholder="Note" value={draft.musicNote} onChange={(v) => onChange({ ...draft, musicNote: v })} />
+      </div>
+      <Checkbox isSelected={draft.isTurn} onChange={(v) => onChange({ ...draft, isTurn: v })}>This scene is the turn</Checkbox>
       <div className="k-overline">Sounds</div>
       {draft.entries.map((e, i) => (
-        <div key={i} className="k-field" data-testid="sound-entry-row">
+        <div key={i} className={css['row']} data-testid="sound-entry-row">
           {cutSel(`Sound cut ${i + 1}`, e.shotId, e.cutOrd, (v) => upd('entries', i, v))}
-          <span className="k-input"><input aria-label={`Sound ${i + 1}`} placeholder="Sound" value={e.sound} onChange={(ev) => upd('entries', i, { sound: ev.target.value })} /></span>
+          <TextField aria-label={`Sound ${i + 1}`} placeholder="Sound" value={e.sound} onChange={(v) => upd('entries', i, { sound: v })} />
           <Btn label="Remove" onClick={() => del('entries', i)} />
         </div>
       ))}
       <div>{first === undefined ? null : <Btn label="Add" onClick={() => onChange({ ...draft, entries: [...draft.entries, { shotId: first.shotId, cutOrd: first.ord, sound: '' }] })} />}</div>
       <div className="k-overline">Silences</div>
       {draft.silences.map((s, i) => (
-        <div key={i} className="k-field" data-testid="sound-silence-row">
+        <div key={i} className={css['row']} data-testid="sound-silence-row">
           {cutSel(`Silence cut ${i + 1}`, s.shotId, s.cutOrd, (v) => upd('silences', i, v))}
-          <span className="k-input"><input aria-label={`Silence seconds ${i + 1}`} placeholder="Seconds" value={s.durationSec} onChange={(e) => upd('silences', i, { durationSec: e.target.value })} /></span>
-          <span className="k-input"><input aria-label={`Silence reason ${i + 1}`} placeholder="Reason" value={s.reason} onChange={(e) => upd('silences', i, { reason: e.target.value })} /></span>
+          <TextField aria-label={`Silence seconds ${i + 1}`} placeholder="Seconds" inputMode="decimal" value={s.durationSec} onChange={(v) => upd('silences', i, { durationSec: v })} />
+          <TextField aria-label={`Silence reason ${i + 1}`} placeholder="Reason" value={s.reason} onChange={(v) => upd('silences', i, { reason: v })} />
           <Btn label="Remove" onClick={() => del('silences', i)} />
         </div>
       ))}
       <div>{first === undefined ? null : <Btn label="Add" onClick={() => onChange({ ...draft, silences: [...draft.silences, { shotId: first.shotId, cutOrd: first.ord, durationSec: '1', reason: '' }] })} />}</div>
       <div className="k-overline">J/L cuts</div>
       {draft.transitions.map((t, i) => (
-        <div key={i} className="k-field" data-testid="sound-transition-row">
-          <span className="k-sel">
-            <select aria-label={`Kind ${i + 1}`} value={t.kind} onChange={(e) => upd('transitions', i, { kind: e.target.value as Kind })}>
-              {TRANSITION_KINDS.map((k) => (
-                <option key={k} value={k}>{KIND_LABELS[k]}</option>
-              ))}
-            </select>
-          </span>
+        <div key={i} className={css['row']} data-testid="sound-transition-row">
+          <Select aria-label={`Kind ${i + 1}`} selectedKey={t.kind} onSelectionChange={(k) => upd('transitions', i, { kind: String(k) as Kind })}>
+            {TRANSITION_KINDS.map((k) => (
+              <SelectItem key={k} id={k} textValue={KIND_LABELS[k]}>{KIND_LABELS[k]}</SelectItem>
+            ))}
+          </Select>
           {shotSel(`From shot ${i + 1}`, t.fromShotId, (v) => upd('transitions', i, { fromShotId: v }))}
           {shotSel(`To shot ${i + 1}`, t.toShotId, (v) => upd('transitions', i, { toShotId: v }))}
-          <span className="k-input"><input aria-label={`Seconds ${i + 1}`} placeholder="Seconds" value={t.leadSec} onChange={(e) => upd('transitions', i, { leadSec: e.target.value })} /></span>
+          <TextField aria-label={`Seconds ${i + 1}`} placeholder="Seconds" inputMode="decimal" value={t.leadSec} onChange={(v) => upd('transitions', i, { leadSec: v })} />
           <Btn label="Remove" onClick={() => del('transitions', i)} />
         </div>
       ))}
@@ -285,9 +273,9 @@ export function SoundForm({ draft, cuts, error, busy, onChange, onSave, onCancel
           <span className="k-field__help" role="alert">{error}</span>
         </div>
       )}
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" className="k-btn k-btn--primary" disabled={busy} onClick={onSave}>Save</button>
-        <button type="button" className="k-btn k-btn--secondary" onClick={onCancel}>Cancel</button>
+      <div className={css['actions']}>
+        <Button variant="primary" isDisabled={busy} onPress={onSave}>Save</Button>
+        <Button variant="secondary" onPress={onCancel}>Cancel</Button>
       </div>
     </div>
   );
@@ -341,10 +329,10 @@ export function SoundTab({ sceneId, projectId, soundPlan, onChanged }: { sceneId
           <div className="k-overline">Sound</div>
           <div className="k-node__sub" style={{ whiteSpace: 'normal' }}>No sound plan yet.</div>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" className="k-btn k-btn--primary" disabled={busy} aria-busy={busy} onClick={() => void run(() => soundCommand('scene.writeSoundPlan', { sceneId }, send, done))}>
+            <Button variant="primary" isDisabled={busy} aria-busy={busy} onPress={() => void run(() => soundCommand('scene.writeSoundPlan', { sceneId }, send, done))}>
               {busy ? 'Writing…' : 'Write with Claude'}
-            </button>
-            <button type="button" className="k-btn k-btn--secondary" disabled={busy} onClick={() => setDraft(emptySoundDraft())}>Write by hand</button>
+            </Button>
+            <Button variant="secondary" isDisabled={busy} onPress={() => setDraft(emptySoundDraft())}>Write by hand</Button>
           </div>
           {errorLine}
         </div>
@@ -357,7 +345,7 @@ export function SoundTab({ sceneId, projectId, soundPlan, onChanged }: { sceneId
       <SoundView plan={soundPlan} cuts={cuts} />
       <div className="k-section">
         <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" className="k-btn k-btn--secondary" disabled={busy} onClick={() => setDraft(draftFromSoundPlan(soundPlan))}>Edit</button>
+          <Button variant="secondary" isDisabled={busy} onPress={() => setDraft(draftFromSoundPlan(soundPlan))}>Edit</Button>
         </div>
         {errorLine}
       </div>

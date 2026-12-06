@@ -1,9 +1,11 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { ScenePlanSchema, type ScenePlan } from '@kine/schema';
 import { CONFIRM_TEXT, CoverageNotes, PlanConfirmDialog, PlanForm, PlanTab, PlanView, REOPEN_PLAN_TEXT, draftFromPlan, emptyPlanDraft, moveRow, planCommand, removeRow, savePlanFlow } from './PlanTab';
 
-vi.mock('../sheets/Dialog', () => ({ Dialog: ({ children }: { children: unknown }) => <div>{children as never}</div> }));
 vi.mock('../kine', () => ({ getKine: () => ({ command: vi.fn(), query: vi.fn(() => Promise.resolve({ warnings: [] })) }) }));
 
 const plan: ScenePlan = {
@@ -25,7 +27,7 @@ describe('Plan tab (SB-08)', () => {
     expect(on).not.toMatch(/<button[^>]*disabled=""[^>]*>Write with Claude/);
     const off = renderToStaticMarkup(<PlanTab sceneId="s1" projectId="p1" plan={null} planStage={null} hasBible={false} onChanged={vi.fn()} />);
     expect(off).toMatch(/<button[^>]*disabled=""[^>]*>Write with Claude/);
-    expect(off).toContain('Write the scene bible first.');
+    expect(off).not.toContain('Write the scene bible first.'); // the Tooltip text renders on hover/focus only (kit TooltipTrigger)
   });
 
   it('Write with Claude sends scene.writePlan {sceneId} then refetches', async () => {
@@ -62,9 +64,8 @@ describe('Plan tab (SB-08)', () => {
     expect('error' in (await savePlanFlow('s1', emptyPlanDraft(), send2, done))).toBe(true);
     expect(send2).not.toHaveBeenCalled();
     const form = renderToStaticMarkup(<PlanForm draft={draftFromPlan(plan)} error={null} busy={false} onChange={vi.fn()} onSave={vi.fn()} onCancel={vi.fn()} />);
-    expect(form.match(/<select/g)).toHaveLength(2);
+    expect(form.match(/aria-label="Camera \d"/g)).toHaveLength(2);
     expect(form).toContain('Static camera');
-    expect(form).toContain('Zoom out');
     expect(form.match(/type="radio"/g)).toHaveLength(2);
     expect(form).toContain('Move up');
   });
@@ -76,9 +77,17 @@ describe('Plan tab (SB-08)', () => {
     expect(removeRow(d, 1).signature).toBeNull();
   });
 
-  it('the dialogs say the drawn words; Confirm/Reopen buttons follow the status', () => {
-    expect(renderToStaticMarkup(<PlanConfirmDialog confirmed={false} onCancel={vi.fn()} onConfirm={vi.fn()} />)).toContain(CONFIRM_TEXT);
-    expect(renderToStaticMarkup(<PlanConfirmDialog confirmed onCancel={vi.fn()} onConfirm={vi.fn()} />)).toContain(REOPEN_PLAN_TEXT);
+  it('the dialogs say the drawn words; Confirm/Reopen buttons follow the status', async () => {
+    for (const [confirmed, text, title] of [[false, CONFIRM_TEXT, 'Confirm plan?'], [true, REOPEN_PLAN_TEXT, 'Reopen plan?']] as const) {
+      const host = document.createElement('div');
+      document.body.append(host);
+      const root = createRoot(host);
+      await act(async () => root.render(<PlanConfirmDialog confirmed={confirmed} onCancel={vi.fn()} onConfirm={vi.fn()} />));
+      const dlg = document.querySelector('[role="alertdialog"]');
+      expect(dlg?.textContent).toContain(text);
+      expect(dlg?.textContent).toContain(title);
+      await act(async () => root.unmount());
+    }
     const waiting = renderToStaticMarkup(<PlanTab sceneId="s1" projectId="p1" plan={plan} planStage="awaiting_confirmation" hasBible onChanged={vi.fn()} />);
     expect(waiting).toContain('Confirm plan');
     expect(waiting).not.toContain('Reopen plan');
