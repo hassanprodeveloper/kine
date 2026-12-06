@@ -39,17 +39,7 @@
   flex: 1;
 }
 
-/* Selects in a Prop row (Model, Resolution, Looks) take the control column; the tighter padding and 16px chevron free
-   16px so "Default · Seedance 2.5" fits (A-U6-T01-4). The Model select is drawn by InspectorLive, hence the global scope. */
+/* Selects in a Prop row (Model, Resolution, Looks) take the control column; the Model select is drawn by InspectorLive, hence the global scope. */
 :global(.k-prop__value):global(.k-prop__value) :global(.react-aria-Select) {
   width: 100%;
-}
-
-:global(.k-prop__value):global(.k-prop__value) :global(.react-aria-Select) :global(.react-aria-Button) {
-  padding: 0 var(--spacing-1);
-}
-
-:global(.k-prop__value):global(.k-prop__value) :global(.react-aria-Select) :global(.react-aria-Button) svg {
-  width: 16px; /* kine-allow: chevron size, matches the 16px Disclosure chevron */
-  height: 16px; /* kine-allow: chevron size */
 }
