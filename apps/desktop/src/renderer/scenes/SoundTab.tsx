@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { MUSIC_STATES, SoundPlanSchema, TRANSITION_KINDS, type SoundPlan } from '@kine/schema';
 import { getKine } from '../kine';
 import css from './PlanTab.module.css';
-import { Button, Checkbox, Select, SelectItem, TextField } from '../ui/kit';
+import { Button, Checkbox, Select, SelectItem, TextField, FormMessage } from '../ui/kit';
 import { useKine } from '../store';
 
 export interface CutRef {
@@ -269,9 +269,7 @@ export function SoundForm({ draft, cuts, error, busy, onChange, onSave, onCancel
       ))}
       <div>{first === undefined ? null : <Btn label="Add" onClick={() => onChange({ ...draft, transitions: [...draft.transitions, { kind: 'j_cut', fromShotId: first.shotId, toShotId: ids[1] ?? first.shotId, leadSec: '1' }] })} />}</div>
       {error === null ? null : (
-        <div className="k-field k-field--error">
-          <span className="k-field__help" role="alert">{error}</span>
-        </div>
+        <FormMessage>{error}</FormMessage>
       )}
       <div className={css['actions']}>
         <Button variant="primary" isDisabled={busy} onPress={onSave}>Save</Button>
@@ -315,9 +313,7 @@ export function SoundTab({ sceneId, projectId, soundPlan, onChanged }: { sceneId
     else after?.();
   };
   const errorLine = error === null ? null : (
-    <div className="k-field k-field--error">
-      <span className="k-field__help" role="alert">{error}</span>
-    </div>
+    <FormMessage>{error}</FormMessage>
   );
   if (draft !== null) {
     return <SoundForm draft={draft} cuts={cuts} error={error} busy={busy} onChange={setDraft} onCancel={() => { setDraft(null); setError(null); }} onSave={() => void run(() => saveSoundFlow(sceneId, draft, send, done), () => setDraft(null))} />;

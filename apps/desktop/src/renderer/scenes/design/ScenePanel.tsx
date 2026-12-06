@@ -3,7 +3,7 @@
 // Presentational: every value and handler comes from props.
 import { Fragment, type ReactNode } from 'react';
 import { Icon, ICONS } from '../../shell/icons';
-import { Button, GridList, GridListItem, IconButton, Tab, TabList, TabPanel, Tabs, TextArea } from '../../ui/kit';
+import { Button, GridList, GridListItem, IconButton, Tab, TabList, TabPanel, Tabs, TextArea, FormMessage } from '../../ui/kit';
 import css from './ScenePanel.module.css';
 
 /** One run of the scene text; bold runs render as `<b>` inside `k-doc` (sluglines, character cues). */
@@ -337,11 +337,7 @@ export function ScenePanel(p: ScenePanelProps) {
                   </div>
                 )}
                 {p.generateError === undefined ? null : (
-                  <div className="k-field--error">
-                    <div className="k-field__help" role="alert">
-                      {p.generateError}
-                    </div>
-                  </div>
+                  <FormMessage>{p.generateError}</FormMessage>
                 )}
                 <div className="k-node__sub" style={{ textAlign: 'center', whiteSpace: 'normal' }}>
                   Opens this scene&apos;s Shots node. Nothing is generated until you press Generate on a video card.
@@ -483,11 +479,7 @@ export function ScenePanel(p: ScenePanelProps) {
                           </div>
                         )}
                         {p.generateError === undefined ? null : (
-                          <div className="k-field--error">
-                            <div className="k-field__help" role="alert">
-                              {p.generateError}
-                            </div>
-                          </div>
+                          <FormMessage>{p.generateError}</FormMessage>
                         )}
                         <div className="k-node__sub" style={{ textAlign: 'center', whiteSpace: 'normal' }}>
                           Opens this scene&apos;s Shots node. Nothing is generated until you press Generate on a video card.

@@ -242,7 +242,7 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
   // Closing the remove confirm returns focus to the Remove button that opened it (G1).
   const sectionRef = useRef<HTMLElement>(null);
   const wasRemove = useRef(false);
-  // The project screen's Escape handler only knows `role="dialog"`; while the alertdialog is open its Escape closes just the dialog (A-U7-T04-1).
+  // The project screen's Escape handler only knows the kit dialog; while the alertdialog is open its Escape closes just the dialog (A-U7-T04-1).
   useEffect(() => {
     if (dialog !== 'remove') return;
     const own = (e: KeyboardEvent): void => {

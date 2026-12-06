@@ -30,7 +30,7 @@ export function Dialog({ title, onClose, width, dirty = false, role = 'dialog', 
   const size = width === undefined ? undefined : { width, maxWidth: width === 'fit-content' ? undefined : width };
   return (
     <Modal isOpen onOpenChange={(open) => { if (!open) onClose(); }} isDirty={dirty} className={`react-aria-Modal ${styles['modal']}`} style={size}>
-      <KitDialog role={role} className={`k-dialog ${styles['dialog']}`}>
+      <KitDialog role={role} className={styles['dialog']}>
         <Heading slot="title" className="k-dialog__title">
           {title}
         </Heading>

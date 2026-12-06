@@ -8,7 +8,7 @@ import { getKine } from '../kine';
 import { useKine } from '../store';
 import { Dialog } from '../sheets/Dialog';
 import styles from './ExportDialog.module.css';
-import { Button, Checkbox, ProgressBar, Radio, RadioGroup, Select, SelectItem } from '../ui/kit';
+import { Button, Checkbox, ProgressBar, Radio, RadioGroup, Select, SelectItem, FormMessage } from '../ui/kit';
 
 export type ExportMode = 'clips' | 'timeline';
 export type ScopeKind = 'project' | 'scenes' | 'selection';
@@ -131,7 +131,7 @@ export function ExportDialogView(p: ExportDialogViewProps) {
       <p className="k-dialog__text">{p.mode === 'clips' ? 'Export the selected takes as video files.' : 'Export the cut as an editing timeline.'}</p>
       {form ? (
         <>
-          <div className="k-field">
+          <div className={styles['field']}>
             <RadioGroup label="Scope" orientation="horizontal" value={p.scopeKind} onChange={(v) => p.onScope?.(v as ScopeKind)}>
               <Radio value="project">Whole film</Radio>
               <Radio value="scenes">Scenes</Radio>
@@ -139,13 +139,13 @@ export function ExportDialogView(p: ExportDialogViewProps) {
             </RadioGroup>
           </div>
           {p.scopeKind === 'scenes' ? (
-            <div className="k-field" role="group" aria-label="Scenes">
+            <div className={styles['field']} role="group" aria-label="Scenes">
               {p.scenes.map((s) => (
                 <Checkbox key={s.id} isSelected={p.sceneIds.includes(s.id)} onChange={() => p.onScene?.(s.id)}>{`${s.no} ${s.title}`}</Checkbox>
               ))}
             </div>
           ) : null}
-          <div className="k-field">
+          <div className={styles['field']}>
             <Select
               label="Format"
               selectedKey={p.format === '' ? null : p.format}
@@ -157,7 +157,7 @@ export function ExportDialogView(p: ExportDialogViewProps) {
             </Select>
           </div>
           {p.mode === 'timeline' ? (
-            <div className="k-field">
+            <div className={styles['field']}>
               <Select label="Timeline fps" isDisabled selectedKey={String(p.fps)} items={[24, 25, 30].map((n) => ({ id: String(n) }))}>
                 {(n) => <SelectItem id={n.id}>{n.id}</SelectItem>}
               </Select>
@@ -165,7 +165,7 @@ export function ExportDialogView(p: ExportDialogViewProps) {
           ) : null}
         </>
       ) : null}
-      <div className="k-field">
+      <div className={styles['field']}>
         <span className="k-field__label">Destination</span>
         <div className="k-field__help" data-testid="export-destination">{p.destination ?? 'Not chosen yet'}</div>
         {form || (p.job.phase === 'failed' && isDeliveryFailure(p.job.error)) ? (
@@ -174,7 +174,7 @@ export function ExportDialogView(p: ExportDialogViewProps) {
       </div>
       {running ? <ProgressBar value={p.job.pct} label="Export progress" /> : null}
       {p.job.phase === 'done' ? <ProgressBar value={100} tone="success" label="Export done" /> : null}
-      {p.job.phase === 'failed' && p.job.error !== null ? <div role="alert" className="k-field__help k-field--error">{p.job.error.message}</div> : null}
+      {p.job.phase === 'failed' && p.job.error !== null ? <FormMessage>{p.job.error.message}</FormMessage> : null}
       {p.job.phase === 'cancelled' ? <div className="k-field__help">Export cancelled.</div> : null}
       <div className="k-dialog__actions">
         {running ? <Button variant="quiet" onPress={p.onCancel}>Cancel</Button> : null}
@@ -293,7 +293,7 @@ export function ExportDialog({ mode, projectId, scenes, selectedCardId = null, d
         onRetry={retry}
         onClose={onClose}
       />
-      {error !== null ? <div role="alert" className="k-field__help k-field--error">{error}</div> : null}
+      {error !== null ? <FormMessage>{error}</FormMessage> : null}
     </Dialog>
   );
 }

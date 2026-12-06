@@ -4,7 +4,7 @@ import { Delayed } from '../app/useDelayedFlag';
 import { useCallback, useEffect, useState } from 'react';
 import type { Treatment } from '@kine/schema';
 import { getKine } from '../kine';
-import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal } from '../ui/kit';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, FormMessage } from '../ui/kit';
 import styles from './TreatmentDialog.module.css';
 import { Findings, useFindings, type DifferFinding, type StoryFinding } from './Findings';
 import { TreatmentForm, blankTreatment, saveTreatment } from './TreatmentForm';
@@ -31,10 +31,10 @@ export function TreatmentView({ treatment }: { treatment: Treatment }) {
         ['Arc: ending', treatment.arc.ending],
         ['Ending answer', treatment.endingAnswer],
       ] as const).map(([label, text]) => (
-        <div key={label} className="k-field"><span className="k-field__label">{label}</span><div className="k-node__sub" style={{ whiteSpace: 'normal' }}>{text}</div></div>
+        <div key={label} className={styles['field']}><span className="k-field__label">{label}</span><div className="k-node__sub" style={{ whiteSpace: 'normal' }}>{text}</div></div>
       ))}
       {treatment.benchmark === null ? null : (
-        <div className="k-field"><span className="k-field__label">Benchmark</span><div className="k-node__sub" style={{ whiteSpace: 'normal' }}>Learn: {treatment.benchmark.learn} · Avoid: {treatment.benchmark.avoid}</div></div>
+        <div className={styles['field']}><span className="k-field__label">Benchmark</span><div className="k-node__sub" style={{ whiteSpace: 'normal' }}>Learn: {treatment.benchmark.learn} · Avoid: {treatment.benchmark.avoid}</div></div>
       )}
       <div className="k-overline">Shot list</div>
       {treatment.shotList.map((s, i) => (
@@ -71,7 +71,7 @@ export function TreatmentDialogView(p: TreatmentDialogViewProps) {
     return <TreatmentForm draft={p.draft} error={p.error} busy={p.busy} onChange={p.onDraft} onSave={p.onSave} onCancel={p.onCancel}>{findings}</TreatmentForm>;
   }
   const err = p.error !== null ? (
-    <div className="k-field k-field--error"><span className="k-field__help" role="alert">{p.error}</span></div>
+    <FormMessage>{p.error}</FormMessage>
   ) : null;
   let body;
   let footer = null;

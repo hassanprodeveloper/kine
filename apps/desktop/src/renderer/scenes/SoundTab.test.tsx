@@ -37,7 +37,7 @@ describe('Sound tab (SD-09)', () => {
     const bad = vi.fn().mockRejectedValue({ code: 'invalid_request', message: 'no_shots: add shots first' });
     expect(await soundCommand('scene.writeSoundPlan', { sceneId: 's1' }, bad, done)).toEqual({ error: 'no_shots: add shots first' });
     expect(done).toHaveBeenCalledTimes(1);
-    expect(renderToStaticMarkup(<SoundForm draft={emptySoundDraft()} cuts={cuts} error="no_shots: add shots first" busy={false} onChange={vi.fn()} onSave={vi.fn()} onCancel={vi.fn()} />)).toContain('k-field--error');
+    expect(renderToStaticMarkup(<SoundForm draft={emptySoundDraft()} cuts={cuts} error="no_shots: add shots first" busy={false} onChange={vi.fn()} onSave={vi.fn()} onCancel={vi.fn()} />)).toContain('role="alert"');
   });
 
   it('the plan shows props, one row per cut with "No sound yet", silences and J/L cuts', () => {

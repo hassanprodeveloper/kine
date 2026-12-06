@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { quoteLabel, type CommandMap, type PackFlag, type PackGroup, type QueryMap } from '@kine/schema';
 import { getKine } from '../kine';
 import { useKine } from '../store';
-import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal } from '../ui/kit';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, FormMessage } from '../ui/kit';
 import styles from './SceneSections.module.css';
 
 const ALERT = 'alertdialog' as const;
@@ -112,7 +112,7 @@ export function PackView({ state, opened, onOpen, onAskPack, onCancel, onConfirm
           )}
         </>
       )}
-      {state.message !== null ? <div className="k-field--error">{state.message}</div> : null}
+      {state.message !== null ? <FormMessage>{state.message}</FormMessage> : null}
       {state.confirming && p !== null ? (
         <Modal isOpen onOpenChange={(o) => { if (!o) onCancel(); }} className={`react-aria-Modal ${styles.confirm}`}>
           <Dialog role={ALERT}>

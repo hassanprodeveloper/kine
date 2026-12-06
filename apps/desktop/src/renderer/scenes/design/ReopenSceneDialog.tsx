@@ -10,7 +10,7 @@ const ROLE = 'alertdialog' as const;
 export function ReopenSceneDialog({ heading, onCancel, onConfirm }: { heading: string; onCancel(): void; onConfirm(): void }) {
   return (
     <Modal isOpen onOpenChange={(o) => { if (!o) onCancel(); }} className={`react-aria-Modal ${styles['confirm'] ?? ''}`}>
-      <Dialog role={ROLE} className="react-aria-Dialog k-dialog">
+      <Dialog role={ROLE} className="react-aria-Dialog">
         <Heading slot="title">{`Reopen ${heading}?`}</Heading>
         <DialogBody>
           <Text>{REOPEN_TEXT}</Text>

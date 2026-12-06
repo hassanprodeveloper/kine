@@ -1,8 +1,8 @@
 // Treatment field editors (spec 13 Treatment dialog, V5-T13). Not drawn in the handoff: nearest pattern is PlanForm
-// (`k-field` + `k-input`). Save is enabled only when the draft passes `TreatmentSchema`; it sends the whole validated object.
+// (kit fields). Save is enabled only when the draft passes `TreatmentSchema`; it sends the whole validated object.
 import type { ReactNode } from 'react';
 import { TREATMENT_BEAT_KINDS, TreatmentSchema, type Treatment } from '@kine/schema';
-import { Button, DialogBody, DialogFooter, NumberField, Radio, RadioGroup, Select, SelectItem, TextField } from '../ui/kit';
+import { Button, DialogBody, DialogFooter, NumberField, Radio, RadioGroup, Select, SelectItem, TextField, FormMessage } from '../ui/kit';
 import styles from './TreatmentDialog.module.css';
 
 export type TreatmentSend = (type: 'treatment.update', payload: { treatment: Treatment }) => Promise<unknown>;
@@ -116,9 +116,7 @@ export function TreatmentForm({ draft, error, busy, onChange, onSave, onCancel, 
           ))}
           <div><Button variant="secondary" size="sm" onPress={() => set('beats', [...draft.beats, { kind: 'other', atSec: 0, text: '' }])}>Add beat</Button></div>
           {error === null ? null : (
-            <div className="k-field k-field--error">
-              <span className="k-field__help" role="alert">{error}</span>
-            </div>
+            <FormMessage>{error}</FormMessage>
           )}
         </div>
         {children}

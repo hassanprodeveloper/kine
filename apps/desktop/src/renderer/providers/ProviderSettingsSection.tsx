@@ -1,5 +1,5 @@
 // Provider settings (V14-T09, PL-22, DL-08): per model family, concurrency up to the documented maximum and the account tier.
-// Not drawn in the handoff: built from the detail panel's k-section / k-prop / k-input pattern (A-V14-T09-1).
+// Not drawn in the handoff: built from the detail panel's k-section / k-prop pattern (A-V14-T09-1).
 import { useState } from 'react';
 import { NumberField, TextField } from '../ui/kit';
 

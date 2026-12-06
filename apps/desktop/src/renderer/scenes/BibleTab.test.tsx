@@ -45,7 +45,7 @@ describe('Bible tab (SB-07)', () => {
     const view = renderToStaticMarkup(<BibleView bible={bible} />);
     for (const t of ['Place', 'Time', 'Weather', 'Light', 'Present', 'Carries over', 'Open water', 'Wet coat']) expect(view).toContain(t);
     const form = renderToStaticMarkup(<BibleForm draft={draftFromBible(bible)} characters={chars} error="Scene has no text." busy={false} onChange={vi.fn()} onSave={vi.fn()} onCancel={vi.fn()} />);
-    expect(form).toContain('k-field--error');
+    expect(form).toContain('role="alert"');
     expect(form).toContain('Scene has no text.');
     expect(form).toContain('Mara');
     expect(form).toContain('Save');

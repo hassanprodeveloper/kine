@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { SceneBibleSchema, type SceneBible } from '@kine/schema';
 import { getKine } from '../kine';
-import { Button, TextField, ToggleButton, ToggleButtonGroup } from '../ui/kit';
+import { Button, TextField, ToggleButton, ToggleButtonGroup, FormMessage } from '../ui/kit';
 import styles from './SceneSections.module.css';
 
 export interface BibleCharacter {
@@ -113,7 +113,7 @@ export function BibleForm({
       {FIELDS.map(([k, label]) => (
         <TextField key={k} label={label} value={draft[k]} onChange={(v) => onChange({ ...draft, [k]: v })} />
       ))}
-      <div className="k-field">
+      <div className={styles.field}>
         <span className="k-field__label" id="bible-present-label">Present</span>
         <ToggleButtonGroup
           aria-label="Present in this scene"
@@ -133,7 +133,7 @@ export function BibleForm({
           ))}
         </ToggleButtonGroup>
       </div>
-      <div className="k-field">
+      <div className={styles.field}>
         <span className="k-field__label">Carries over</span>
         {draft.carriesOver.map((row, i) => (
           <div key={i} className={styles.row}>
@@ -155,11 +155,7 @@ export function BibleForm({
         </div>
       </div>
       {error === null ? null : (
-        <div className="k-field k-field--error">
-          <span className="k-field__help" role="alert">
-            {error}
-          </span>
-        </div>
+        <FormMessage>{error}</FormMessage>
       )}
       <div className={styles.actions}>
         <Button variant="primary" isDisabled={busy} onPress={onSave}>
@@ -219,9 +215,7 @@ export function BibleTab({ sceneId, projectId, bible, characters, onChanged }: {
           </Button>
         </div>
         {error === null ? null : (
-          <div className="k-field k-field--error">
-            <span className="k-field__help" role="alert">{error}</span>
-          </div>
+          <FormMessage>{error}</FormMessage>
         )}
       </div>
     );

@@ -11,9 +11,8 @@
   gap: var(--space-4);
 }
 
-/* `k-dialog` stays on the Dialog only so the visual measure finds it (A-U7-T03-1); the Modal draws the surface, so the
-   handoff box rules of that class are cancelled here. */
-.confirm.confirm :global(.k-dialog) {
+/* The kit Dialog carries the surface (background, border, radius, padding from the kit tokens). */
+.confirm.confirm :global(.react-aria-Dialog) {
   width: auto;
   background: var(--overlay-background);
   border: 1px solid var(--overlay-background);

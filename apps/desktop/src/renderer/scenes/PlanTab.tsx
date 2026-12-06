@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { CAMERA_MOVES, CAMERA_MOVE_LABELS, CAMERA_STATIC_LABEL, ScenePlanSchema, cameraLockLabel, type CameraLock, type CameraMove, type ScenePlan } from '@kine/schema';
 import { getKine } from '../kine';
-import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, Radio, RadioGroup, Select, SelectItem, TextField, Text, Tooltip, TooltipTrigger } from '../ui/kit';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, Radio, RadioGroup, Select, SelectItem, TextField, Text, Tooltip, TooltipTrigger, FormMessage } from '../ui/kit';
 import css from './PlanTab.module.css';
 
 const ALERT_DIALOG = 'alertdialog' as const;
@@ -177,9 +177,7 @@ export function PlanForm({ draft, error, busy, onChange, onSave, onCancel }: { d
       </div>
       <TextField label="Move variety" value={draft.moveVariety} onChange={(v) => onChange({ ...draft, moveVariety: v })} />
       {error === null ? null : (
-        <div className="k-field k-field--error">
-          <span className="k-field__help" role="alert">{error}</span>
-        </div>
+        <FormMessage>{error}</FormMessage>
       )}
       <div className={css['actions']}>
         <Button variant="primary" isDisabled={busy} onPress={onSave}>Save</Button>
@@ -241,9 +239,7 @@ export function PlanTab({ sceneId, projectId, plan, planStage, hasBible, onChang
   };
   const confirmed = planStage === 'confirmed';
   const errorLine = error === null ? null : (
-    <div className="k-field k-field--error">
-      <span className="k-field__help" role="alert">{error}</span>
-    </div>
+    <FormMessage>{error}</FormMessage>
   );
   if (draft !== null) {
     return (

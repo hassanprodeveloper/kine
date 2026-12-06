@@ -1,4 +1,4 @@
-// Compare two sheet versions and switch (DL-98 (1), (4), (5)): a `k-dialog` showing the chosen version beside the locked one, with
+// Compare two sheet versions and switch (DL-98 (1), (4), (5)): a kit dialog showing the chosen version beside the locked one, with
 // "Use this version" and "Keep current"; and the confirm a replace needs when shots use the look ("Replace sheet?"). Both sit on the
 // shared `Dialog` (reference/scene-approve-confirm.html pattern, A-85).
 import { Button } from '../ui/kit';

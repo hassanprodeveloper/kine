@@ -9,7 +9,7 @@
   margin: 0;
 }
 
-.view > :global(.k-field) {
+.view > .field {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -26,7 +26,7 @@
   width: 100%;
 }
 
-.view > :global(.k-field) > :global(.react-aria-Button) {
+.view > .field > :global(.react-aria-Button) {
   align-self: flex-start;
 }
 

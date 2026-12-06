@@ -1,7 +1,7 @@
 // Manual scene editing (C-09, A-V17-T17-1): an inline form on the Scene tab for the fields `scene.update` takes
 // (slugline, summary, estimated duration). Built from kit text fields; the location stays with Edit with Claude.
 import { useState } from 'react';
-import { Button, TextArea, TextField } from '../ui/kit';
+import { Button, TextArea, TextField, FormMessage } from '../ui/kit';
 import styles from './SceneSections.module.css';
 
 export interface SceneEditValues {
@@ -67,7 +67,8 @@ export function SceneEditForm({ initial, onSave, onCancel }: SceneEditFormProps)
   };
   return (
     <form
-      className={error === null ? 'k-section' : 'k-section k-field--error'}
+      className="k-section"
+      data-invalid={error === null ? undefined : true}
       aria-label="Edit scene"
       onSubmit={(e) => {
         e.preventDefault();
@@ -78,9 +79,7 @@ export function SceneEditForm({ initial, onSave, onCancel }: SceneEditFormProps)
       <TextArea label="Summary" value={values.summary} onChange={(v) => set('summary', v)} />
       <TextField label="Estimated duration (seconds)" inputMode="numeric" value={values.duration} onChange={(v) => set('duration', v)} />
       {error === null ? null : (
-        <div className="k-field__help" role="alert">
-          {error}
-        </div>
+        <FormMessage>{error}</FormMessage>
       )}
       <div className={styles.actionsEnd}>
         <Button variant="secondary" size="sm" onPress={onCancel}>

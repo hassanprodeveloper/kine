@@ -16,7 +16,7 @@ const ROLE = 'alertdialog' as const;
 export function ApproveSceneDialog({ heading, onCancel, onConfirm }: ApproveSceneDialogProps) {
   return (
     <Modal isOpen onOpenChange={(o) => { if (!o) onCancel(); }} className={`react-aria-Modal ${styles['confirm'] ?? ''}`}>
-      <Dialog role={ROLE} className="react-aria-Dialog k-dialog">
+      <Dialog role={ROLE} className="react-aria-Dialog">
         <Heading slot="title">{`Approve ${heading}?`}</Heading>
         <DialogBody className={styles['body']}>
           <Text>
