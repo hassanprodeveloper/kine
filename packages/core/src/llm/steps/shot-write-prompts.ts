@@ -18,6 +18,8 @@ export const ShotWritePromptsInputSchema = z.strictObject({
   subjects: z.array(z.strictObject({ id: z.string(), name: z.string() })),
   /** The scene's shots in order, with the text each already has. */
   shots: z.array(z.strictObject({ shotId: z.string(), order: z.number().int(), durationSec: z.number(), prompt: z.string() })).min(1),
+  /** The scene's other shots when only some are written: read-only context, never written (DL-131 (1)). */
+  context: z.array(z.strictObject({ shotId: z.string(), order: z.number().int(), durationSec: z.number(), prompt: z.string() })).optional(),
 });
 export type ShotWritePromptsInput = z.infer<typeof ShotWritePromptsInputSchema>;
 
@@ -28,7 +30,7 @@ export type ShotWritePromptsOutput = z.infer<typeof ShotWritePromptsOutputSchema
 
 const INSTRUCTIONS = `You write the structured fields of every shot of one scene for a film production tool.
 
-Read the scene and its shots the user sends and return one JSON object that matches the schema: one entry per listed shot (same shotId, none missing, none added), each with a "spec":
+Read the scene and its shots the user sends and return one JSON object that matches the schema: one entry per shot under "Shots" (same shotId, none missing, none added; never one for "Other shots (do not write)", which is context only), each with a "spec":
 - subjectAction: who does what, in one or two plain sentences.
 - shotSize, cameraAngle, cameraMovement, lens, lighting, mood, environment, sound, continuityNotes, negative: fill what the shot needs; null when nothing applies.
 - dialogue: lines spoken in the shot. speakerSubjectId must be the id of a listed subject. Empty when nobody speaks.
@@ -49,6 +51,7 @@ export const step = defineStep<ShotWritePromptsInput, ShotWritePromptsOutput>({
       input.summary === null ? null : `Summary: ${input.summary}`,
       input.subjects.length === 0 ? null : `Subjects:\n${input.subjects.map((s) => `- ${s.id}: ${s.name}`).join('\n')}`,
       `Shots:\n${input.shots.map((s) => `- ${s.shotId} (shot ${s.order}, ${s.durationSec} s): ${s.prompt}`).join('\n')}`,
+      input.context === undefined || input.context.length === 0 ? null : `Other shots (do not write):\n${input.context.map((s) => `- ${s.shotId} (shot ${s.order}, ${s.durationSec} s): ${s.prompt}`).join('\n')}`,
     ]
       .filter((l): l is string => l !== null)
       .join('\n\n'),

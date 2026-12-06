@@ -11,7 +11,7 @@ export const command = defineCommand({
   payload: ShotWritePromptsPayloadSchema,
   result: ShotWritePromptsResultSchema,
   stream: 'project',
-  async handle(ctx, { sceneId }) {
+  async handle(ctx, { sceneId, shotIds }) {
     const open = openUnlockedProject(ctx);
     if (!ctx.engine.has('llmRunner')) throw kineError('internal', 'the LLM runner is not available', { at: ctx.now });
     const sqlite = open.db.sqlite;
@@ -21,6 +21,13 @@ export const command = defineCommand({
     if (node === undefined) throw kineError('invalid_request', `scene ${sceneId} has no Shots node`, { at: ctx.now });
     const rows = sqlite.prepare('SELECT id, duration_sec AS d, prompt_override AS p FROM shot WHERE scene_id = ? ORDER BY order_key, id').all(sceneId) as { id: string; d: number; p: string | null }[];
     if (rows.length === 0) throw kineError('invalid_request', `scene ${sceneId} has no shots`, { at: ctx.now });
+    if (shotIds !== undefined) {
+      const inScene = new Set(rows.map((r) => r.id));
+      const bad = shotIds.find((id, i) => !inScene.has(id) || shotIds.indexOf(id) !== i);
+      if (bad !== undefined) throw kineError('invalid_request', `shot ${bad} is not a distinct shot of scene ${sceneId}`, { at: ctx.now });
+    }
+    const chosen = shotIds === undefined ? null : new Set<string>(shotIds);
+    const all = rows.map((r, i) => ({ shotId: r.id, order: i + 1, durationSec: r.d, prompt: r.p ?? '' }));
     const subjects = sqlite.prepare("SELECT id, name FROM subject WHERE kind = 'character' AND deleted_at IS NULL ORDER BY id").all() as { id: string; name: string }[];
     const input: ShotWritePromptsInput = {
       sceneId,
@@ -28,14 +35,15 @@ export const command = defineCommand({
       slugline: scene.slugline,
       summary: scene.summary,
       subjects,
-      shots: rows.map((r, i) => ({ shotId: r.id, order: i + 1, durationSec: r.d, prompt: r.p ?? '' })),
+      shots: chosen === null ? all : all.filter((s) => chosen.has(s.shotId)),
+      ...(chosen === null ? {} : { context: all.filter((s) => !chosen.has(s.shotId)) }),
     };
     const result = await ctx.engine.get('llmRunner').runStep(
       { project: open, ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id },
       { stepId: SHOT_WRITE_PROMPTS_STEP_ID, nodeId: node.id, skillsTargetId: sceneId, input },
     );
     if (!result.ok) throw new KineErrorException(result.error);
-    return { shotIds: rows.map((r) => r.id) };
+    return { shotIds: input.shots.map((s) => s.shotId) };
   },
 });
 

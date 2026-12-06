@@ -26,4 +26,11 @@ describe('shot.writePrompts step', () => {
     const o = ShotWritePromptsOutputSchema.parse({ shots: [{ shotId: 'other', spec: minimalShotSpec('x', 1) }] });
     expect(step.postValidate!(o, input)).toHaveLength(2);
   });
+  it('lists context shots under the do-not-write heading and rejects a spec for one', async () => {
+    const withCtx: ShotWritePromptsInput = { ...input, context: [{ shotId: 'sh0', order: 2, durationSec: 3, prompt: 'Close on Ana.' }] };
+    const user = ((await step.buildContext(withCtx, {} as never)) as { user: string }).user;
+    expect(user).toContain('Other shots (do not write):\n- sh0 (shot 2, 3 s): Close on Ana.');
+    const o = ShotWritePromptsOutputSchema.parse({ shots: [...out().shots, { shotId: 'sh0', spec: minimalShotSpec('x', 3) }] });
+    expect(step.postValidate!(o, withCtx)).toEqual(['unknown shot sh0']);
+  });
 });

@@ -57,8 +57,8 @@ export const PreflightCheckOutputSchema = z.strictObject({
 });
 export type PreflightCheckOutput = z.output<typeof PreflightCheckOutputSchema>;
 
-/** `shot.writePrompts` (03 §3, 08 §7): Claude fills the structured spec of every shot of one scene. */
-export const ShotWritePromptsPayloadSchema = z.strictObject({ sceneId: UlidSchema });
+/** `shot.writePrompts` (03 §3, 08 §7): Claude fills the structured spec of every shot of one scene, or only of `shotIds` (DL-131 (1)). */
+export const ShotWritePromptsPayloadSchema = z.strictObject({ sceneId: UlidSchema, shotIds: z.array(UlidSchema).min(1).optional() });
 export const ShotWritePromptsResultSchema = z.strictObject({ shotIds: z.array(UlidSchema) });
 
 /** `shot.dismissStaleChain` (V14-T01, 6.04): clears `stale_chain_at` without regenerating. */
