@@ -83,7 +83,10 @@
   height: 16px;
   gap: 3px;
   padding: 0 5px;
-  font: 500 9.5px/14px var(--font-sans);
+  font-family: var(--font-sans);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  line-height: var(--text-2xs-lh);
 }
 
 .scroll :global(.k-vcard__row .k-badge svg) {
