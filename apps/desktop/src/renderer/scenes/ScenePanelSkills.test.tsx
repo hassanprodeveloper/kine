@@ -36,6 +36,6 @@ describe('scene panel skill pickers (Q21)', () => {
     expect(on.indexOf('data-t="shots"')).toBeLessThan(on.indexOf('Generate videos'));
     const off = renderToStaticMarkup(<ScenePanel {...base} approved={false} editSkill={<i data-t="edit" />} />);
     expect(off).toContain('data-t="edit"');
-    expect(off.indexOf('data-t="edit"')).toBeLessThan(off.indexOf('Send</button>'));
+    expect(off.indexOf('data-t="edit"')).toBeLessThan(off.indexOf('<span>Send</span>'));
   });
 });

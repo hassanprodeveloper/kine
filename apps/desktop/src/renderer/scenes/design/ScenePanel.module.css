@@ -1,0 +1,78 @@
+/* Scene panel on kit controls (U7-T01). The kit GridList item's card look (shadow, column layout, 250px cap,
+   selection ring) is flattened with Kine tokens, as in A-U5-T05-2. */
+.tabs.tabs {
+  flex: 1;
+  min-height: 0;
+  gap: 0;
+}
+
+.tabList.tabList {
+  /* The first tab's label starts on the section edge (--space-4). */
+  padding: 0 var(--space-4) 0 calc(var(--space-4) - 10px);
+}
+
+.panel.panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-radius: 0;
+}
+
+.body {
+  flex: 1;
+}
+
+.list.list.list[data-layout] {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: var(--spacing-3);
+  padding: 0;
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+  border-radius: 0;
+}
+
+.row.row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--spacing-3);
+  max-width: none;
+  width: 100%;
+  padding: 0;
+  overflow: visible;
+  transform: none;
+  --kit-shadow: none;
+  background: transparent;
+  border-radius: var(--radius-sm);
+}
+
+.row.row[data-hovered] {
+  background: var(--surface-hover);
+}
+
+.row.row[data-focus-visible] {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
+.row.row::after {
+  display: none;
+}
+
+.draft textarea {
+  min-height: calc(2lh + var(--spacing-4));
+}
+
+.grow.grow {
+  flex: 1;
+}
+
+.footerRow {
+  display: flex;
+  gap: var(--spacing-2);
+}

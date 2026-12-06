@@ -261,7 +261,7 @@ describe('scene panel tabs (V6-T05)', () => {
   it('the live panel draws Scene, Bible, Plan and Sound with the Scene tab on', () => {
     const out = html(detail());
     expect(out).toContain('aria-label="Scene tabs"');
-    for (const t of ['Scene', 'Bible', 'Plan', 'Sound']) expect(out).toContain(`>${t}</button>`);
+    for (const t of ['Scene', 'Bible', 'Plan', 'Sound']) expect(out).toMatch(new RegExp(`role="tab"[^>]*>${t}<`));
     expect(out).toContain('Scene text');
     expect(out).toContain('Approve scene');
   });

@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 test.use({ viewport: { width: 1440, height: 1640 } });
 
 type Sent = { type: string; payload: Record<string, string> }[];
-const sent = (page: Page): Promise<Sent> => page.evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands);
+const sent = (page: Page): Promise<Sent> => page.evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands).then((c) => c.filter((x) => x.type !== 'shot.preflight')); // read-only preflight each shot card runs on mount (V17-T16)
 
 test('R2 live-seeded: the exchange, its chips, Undo and the draft are shown', async ({ page }) => {
   await page.goto('/?fixture=scene-review&source=live');

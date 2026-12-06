@@ -4,9 +4,8 @@ import { expect, test } from '@playwright/test';
 // control (or visible text), and no element relies on a `title` attribute.
 const SCREENS = ['canvas-full-pipeline', 'canvas-app-view', 'canvas-node-spec', 'home-a-history', 'home-a-empty', 'setup-a1-welcome', 'setup-a3-providers', 'providers-list', 'providers-add-dialog', 'skills-list-editor', 'scene-review'];
 
-// A-U5-T02-4 (DECISIONS.md U5-T02 (e)): scene-review fails G10 today (orphan tooltip in ScenePanel, owner U7); the owner removes the mark when it fixes the screen.
 // canvas-full-pipeline was fixed in U5-T06 (titles removed from the Generate start/end frame buttons).
-const WAIVED = new Set(['scene-review']);
+const WAIVED = new Set<string>();
 
 for (const screen of SCREENS) {
   test(`G10 ${screen}: tooltips repeat visible or labelled text; no title attributes`, async ({ page }) => {

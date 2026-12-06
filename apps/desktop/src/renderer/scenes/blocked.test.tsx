@@ -21,19 +21,17 @@ describe('blocked-reason tooltips (ST-10)', () => {
   it('a disabled Generate videos button shows its reason', () => {
     const out = renderToStaticMarkup(<ScenePanel {...base} approved={false} generateBlockedReason="Check the scenes first." />);
     expect(out).toContain('disabled');
-    expect(out).toContain('role="tooltip"');
-    expect(out).toContain('Check the scenes first.');
-    expect(out).toMatch(/aria-describedby="scene-generate-locked [^"]+"/);
+    expect(out).not.toContain('role="tooltip"');
+    expect(out).toMatch(/id="scene-generate-reason"[^>]*>Check the scenes first\./);
+    expect(out).toContain('aria-describedby="scene-generate-locked scene-generate-reason"');
     expect(out).toContain('id="scene-generate-locked"');
-    expect(out).toMatch(/<span[^>]*style="flex:1"/);
-    expect(out).toContain('display:inline-flex;flex:1');
   });
 
   it('an enabled Generate videos button shows the quote', () => {
     const out = renderToStaticMarkup(<ScenePanel {...base} approved generateQuote="price unknown" />);
-    expect(out).toContain('price unknown');
-    expect(out).toContain('role="tooltip"');
-    expect(out).toMatch(/<span[^>]*style="flex:1"/);
+    expect(out).toMatch(/id="scene-generate-quote"[^>]*>price unknown/);
+    expect(out).toContain('aria-describedby="scene-generate-quote"');
+    expect(out).not.toContain('role="tooltip"');
   });
 });
 
@@ -54,7 +52,7 @@ describe('provider block reason (V17-T10)', () => {
     const shown = blockedReason(next, 'shots.generateDrafts', 's1');
     expect(shown).toBe(reason);
     const out = renderToStaticMarkup(<ScenePanel {...base} approved={false} generateBlockedReason={shown} />);
-    expect(out).toContain('role="tooltip"');
+    expect(out).not.toContain('role="tooltip"');
     expect(out).toContain(reason);
   });
 });

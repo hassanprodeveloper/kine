@@ -15,7 +15,7 @@ async function expectApproved(page: Page): Promise<void> {
   await expect(panel.getByRole('button', { name: 'Undo' })).toHaveCount(0);
   const generate = panel.getByRole('button', { name: 'Generate videos' });
   await expect(generate).toBeEnabled();
-  await expect(generate).toHaveClass('k-btn k-btn--primary');
+  await expect(generate).toHaveAttribute('data-variant', 'primary');
   await expect(panel).toContainText(FOOT);
   await expect(panel).not.toContainText('Generate videos unlocks after you approve this scene.');
 }

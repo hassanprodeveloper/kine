@@ -17,7 +17,7 @@ test('R4 live-seeded: the approved scene shows the lock note and an enabled prim
   await expect(panel.getByRole('button', { name: 'Approve scene' })).toHaveCount(0);
   const generate = panel.getByRole('button', { name: 'Generate videos' });
   await expect(generate).toBeEnabled();
-  await expect(generate).toHaveClass('k-btn k-btn--primary');
+  await expect(generate).toHaveAttribute('data-variant', 'primary');
   await expect(panel).toContainText(FOOT);
   await expect(panel).not.toContainText('Generate videos unlocks after you approve this scene.');
 });

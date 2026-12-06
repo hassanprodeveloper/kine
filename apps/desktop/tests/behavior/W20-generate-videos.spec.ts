@@ -14,7 +14,7 @@ test('W20 live-seeded: disabled before approval with the note', async ({ page })
 test('W20 live-seeded: after approval it is primary in the panel and on the approved row without a Shots node', async ({ page }) => {
   await page.goto('/?fixture=scene-approved&source=live');
   const panel = page.getByRole('complementary', { name: 'Scene details' });
-  await expect(panel.getByRole('button', { name: 'Generate videos' })).toHaveClass('k-btn k-btn--primary');
+  await expect(panel.getByRole('button', { name: 'Generate videos' })).toHaveAttribute('data-variant', 'primary');
   const rows = page.getByTestId('scenes-node').getByTestId('scene-row');
   await expect(rows.filter({ has: page.getByRole('button', { name: 'Generate videos' }) })).toHaveCount(1);
   await expect(rows.nth(3).getByRole('button', { name: 'Generate videos' })).toBeVisible();
