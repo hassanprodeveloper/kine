@@ -15,7 +15,7 @@ test('stepper marks exactly one current step (SetupFrame.tsx:48)', async ({ page
 test('every k-setup row reads its state as a word (PV1)', async ({ page }) => {
   await open(page, 'providers-list');
   const rows = page.locator('[data-provider-row]');
-  expect(await rows.count()).toBeGreaterThan(0);
+  await expect(rows.first()).toBeVisible();
   for (let i = 0; i < (await rows.count()); i++) {
     const label = (await rows.nth(i).getAttribute('aria-label')) ?? '';
     expect(label, `row ${i}`).toMatch(/: (Connected|Paused|Rejected|Not connected)$/);
