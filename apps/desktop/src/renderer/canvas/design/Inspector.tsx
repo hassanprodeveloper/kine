@@ -32,7 +32,7 @@ export function Inspector({ icon, title, badge, children, actions }: InspectorPr
       {children}
       {actions !== undefined && (
         // Pinned to the bottom of the panel: it stays in view while a long panel scrolls.
-        <div style={{ position: 'sticky', bottom: 0, zIndex: 1, marginTop: 'auto', padding: 'var(--spacing-3) var(--spacing-4)', display: 'flex', flexWrap: 'wrap', gap: 'var(--spacing-2)', background: 'var(--surface-sidebar)', borderTop: '1px solid var(--border)' }}>{actions}</div>
+        <div style={{ position: 'sticky', bottom: 0, zIndex: 1, marginTop: 'auto', padding: 'var(--spacing-3) var(--spacing-4)', display: 'flex', flexWrap: 'wrap', gap: 'var(--spacing-2)', background: 'var(--surface-sidebar)', borderTop: '1px solid var(--border)' /* kine-allow: hairline */ }}>{actions}</div>
       )}
     </aside>
   );

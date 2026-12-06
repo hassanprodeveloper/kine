@@ -213,7 +213,7 @@ export default function ProjectScreen() {
           {view === 'list' ? <ProjectList /> : <RootCanvas projectId={projectId} />}
           <div
             data-testid="view-switch"
-            style={{ position: 'absolute', top: 'var(--spacing-3)', left: 'var(--spacing-3)', zIndex: 10, padding: 'var(--spacing-1)', background: 'var(--surface-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-node)' }}
+            style={{ position: 'absolute', top: 'var(--spacing-3)', left: 'var(--spacing-3)', zIndex: 10, padding: 'var(--spacing-1)', background: 'var(--surface-card)', border: '1px solid var(--border)', /* kine-allow: hairline */ borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-node)' }}
           >
             <ViewSwitch view={view} onChange={setView} />
           </div>
