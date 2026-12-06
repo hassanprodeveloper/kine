@@ -60,7 +60,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U5-T04 | done | kine-builder | kine-reviewer | 2bce8cb5 | 2 |
 | U5-T05 | done | kine-builder | kine-reviewer | d6e59746 | 2 |
 | U5-T07 | done | kine-builder | kine-reviewer | 4521cee4 | 2 |
-| U5-T06 | blocked: gate failed 3 times | kine-builder | kine-reviewer | 56777ba1 | 3 |
+| U5-T06 | done | kine-builder | kine-reviewer | 2182e368 | 1 |
 
 ## Token use per slice (owner fills from `out/run/usage.tsv` at slice close)
 
