@@ -12,7 +12,7 @@ const open = async (page: import('@playwright/test').Page, name: string) => {
 
 test('SK4 editing sends nothing until Save skill; Cancel restores', async ({ page }) => {
   await open(page, 'Seedance prompt style');
-  await expect(page.getByText('Edit skill')).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Edit skill' })).toBeVisible();
   const desc = page.getByLabel('Description');
   const was = await desc.inputValue();
   await desc.fill('changed');
@@ -29,19 +29,19 @@ test('SK4 editing sends nothing until Save skill; Cancel restores', async ({ pag
 test('SK4 Delete asks first, then sends skill.delete', async ({ page }) => {
   await open(page, 'Seedance prompt style');
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(page.getByText('Delete Seedance prompt style?')).toBeVisible();
+  await expect(page.getByRole('alertdialog', { name: 'Delete Seedance prompt style?' })).toBeVisible();
   expect(await cmds(page, 'skill.delete')).toHaveLength(0);
-  await page.getByRole('button', { name: 'Cancel' }).last().click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
   expect(await cmds(page, 'skill.delete')).toHaveLength(0);
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await page.locator('.k-dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click();
   await expect.poll(async () => (await cmds(page, 'skill.delete')).length).toBe(1);
 });
 
 test('SK4 New skill: invalid name shows name_format and sends nothing; a valid one sends one save', async ({ page }) => {
   await page.goto('/?fixture=skills-list-editor&source=live');
   await page.getByRole('button', { name: 'New skill' }).click();
-  await expect(page.locator('.k-inspector__title')).toHaveText('New skill');
+  await expect(page.getByRole('complementary', { name: 'New skill' })).toBeVisible();
   await page.getByLabel('Name').fill('Bad Name');
   await page.getByLabel('Description').fill('A description');
   await page.getByRole('button', { name: 'Save skill' }).click();

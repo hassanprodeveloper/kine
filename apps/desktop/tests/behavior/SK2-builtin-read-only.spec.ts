@@ -17,15 +17,15 @@ test('SK2 list: five rows in order, badges, filter, no Used for badge', async ({
   await expect(page.getByText('Prompt rewrite')).toHaveCount(0);
   await expect(page.getByText('Sheet prompts')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Built-in', exact: true }).click();
+  await page.getByRole('radio', { name: 'Built-in', exact: true }).click();
   await expect(rows).toHaveCount(3);
-  await page.getByRole('button', { name: 'Yours', exact: true }).click();
+  await page.getByRole('radio', { name: 'Yours', exact: true }).click();
   await expect(rows).toHaveCount(2);
-  await expect(page.getByRole('button', { name: 'Yours', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'Yours', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('radio', { name: 'All', exact: true }).click();
   await expect(rows).toHaveCount(5);
   await rows.nth(1).click();
-  await expect(rows.nth(1)).toHaveClass(/k-setup--sel/);
+  await expect(rows.nth(1)).toHaveAttribute('aria-selected', 'true');
 });
 
 test('SK2 first tab is labelled Skills with no close control; status bar reads the seeded rows', async ({ page }) => {

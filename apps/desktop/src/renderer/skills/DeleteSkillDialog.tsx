@@ -1,21 +1,30 @@
 // Delete skill confirmation (SK4). Not drawn: built from the Remove key dialog pattern and the reference's words (A-23).
-import { Dialog } from '../sheets/Dialog';
+// Kit Modal + alertdialog Dialog (A-U1-T02-2).
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal } from '../ui/kit';
+import styles from './Skills.module.css';
 
 export const deleteSkillTitle = (name: string): string => `Delete ${name}?`;
 export const DELETE_SKILL_TEXT = 'The skill folder moves to the trash. Picks that named it stop using it.';
 
+const ALERT = 'alertdialog' as const;
+
 export function DeleteSkillDialog({ name, busy = false, onCancel, onConfirm }: { name: string; busy?: boolean; onCancel(): void; onConfirm(): void }) {
   return (
-    <Dialog title={deleteSkillTitle(name)} onClose={onCancel} width={440}>
-      <div className="k-dialog__text">{DELETE_SKILL_TEXT}</div>
-      <div className="k-dialog__actions">
-        <button type="button" className="k-btn k-btn--ghost k-btn--sm" onClick={onCancel}>
-          Cancel
-        </button>
-        <button type="button" className="k-btn k-btn--danger k-btn--sm" disabled={busy} onClick={onConfirm}>
-          Delete
-        </button>
-      </div>
-    </Dialog>
+    <Modal isOpen isDismissable onOpenChange={(open) => { if (!open) onCancel(); }} className={styles.dialog}>
+      <Dialog role={ALERT}>
+        <Heading slot="title">{deleteSkillTitle(name)}</Heading>
+        <DialogBody>
+          <p>{DELETE_SKILL_TEXT}</p>
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="quiet" size="sm" onPress={onCancel}>
+            Cancel
+          </Button>
+          <Button variant="danger" size="sm" isDisabled={busy} onPress={onConfirm}>
+            Delete
+          </Button>
+        </DialogFooter>
+      </Dialog>
+    </Modal>
   );
 }

@@ -3,6 +3,7 @@
 import type { CSSProperties } from 'react';
 import { GridList } from '../../ui/kit';
 import styles from '../../providers/Providers.module.css';
+import skillStyles from '../../skills/Skills.module.css';
 import { ProviderRow, type ProviderRowData } from '../../providers/ProviderList';
 import { removeKeyText, removeKeyTitle } from '../../providers/RemoveKeyDialog';
 import { SkillRow, type SkillRowData } from '../../skills/SkillList';
@@ -43,6 +44,15 @@ const SPECIMENS: ReadonlyArray<{ name: string; note: string; row: ProviderRowDat
 ];
 
 const SKILL: SkillRowData = { name: '', description: '', instructions: '', builtIn: false, enabled: true, addedAt: '' };
+
+/** One skill row in its own one-item kit GridList (a GridList item needs a parent); `selected` shows the selected treatment. */
+function Specimen({ row, selected = false }: { row: SkillRowData; selected?: boolean }) {
+  return (
+    <GridList aria-label={row.name} selectionMode="single" layout="stack" selectedKeys={selected ? [row.name] : []} className={skillStyles.list}>
+      <SkillRow row={row} />
+    </GridList>
+  );
+}
 
 const Caption = ({ name, note }: { name: string; note: string }) => (
   <>
@@ -87,15 +97,15 @@ export default function ProvidersSkillsSpec() {
           <div style={intro} />
           <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'flex-start' }}>
             <div style={{ width: 460 }}>
-              <SkillRow row={{ ...SKILL, name: 'Cinematic shot prompts', description: 'Turns a shot idea into camera, light and lens language.', builtIn: true }} />
+              <Specimen row={{ ...SKILL, name: 'Cinematic shot prompts', description: 'Turns a shot idea into camera, light and lens language.', builtIn: true }} />
               <Caption name="Built-in, on" note="Lock badge. Read-only." />
             </div>
             <div style={{ width: 460 }}>
-              <SkillRow row={{ ...SKILL, name: 'Dialogue-free scenes', description: 'Keeps shots silent and describes action only.', enabled: false }} />
+              <Specimen row={{ ...SKILL, name: 'Dialogue-free scenes', description: 'Keeps shots silent and describes action only.', enabled: false }} />
               <Caption name="Yours, off" note="Disabled skills leave the pickers." />
             </div>
             <div style={{ width: 460 }}>
-              <SkillRow selected row={{ ...SKILL, name: 'Seedance prompt style', description: 'One paragraph, one beat per shot.' }} />
+              <Specimen selected row={{ ...SKILL, name: 'Seedance prompt style', description: 'One paragraph, one beat per shot.' }} />
               <Caption name="Selected" note="Brand border. Opens the editor." />
             </div>
             <div style={{ width: 440 }}>

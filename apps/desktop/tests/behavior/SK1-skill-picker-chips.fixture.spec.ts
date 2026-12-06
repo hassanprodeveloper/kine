@@ -10,7 +10,7 @@ test('SK1 the chips row opens the menu and a toggle sends one skill.select for t
   const row = page.locator('[data-specimen="chips"]');
   await expect(row.locator('.k-mini--on')).toHaveCount(1);
   await row.getByRole('button', { name: 'Skills' }).click();
-  const items = row.getByRole('menuitemcheckbox');
+  const items = page.getByRole('menuitemcheckbox');
   await items.nth(1).click();
   await expect(row.locator('.k-mini--on')).toHaveCount(2);
   const sent = await page.evaluate(() => ((window as unknown as { __kineFixtureCommands: Cmd[] }).__kineFixtureCommands).filter((c) => c.type === 'skill.select'));

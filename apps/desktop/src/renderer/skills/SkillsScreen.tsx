@@ -6,6 +6,7 @@ import { getKine } from '../kine';
 import { messageOf } from '../home/ProjectList';
 import { DestinationShell, PageHead } from '../providers/DestinationShell';
 import { Icon } from '../shell/icons';
+import { Button } from '../ui/kit';
 import { DeleteSkillDialog } from './DeleteSkillDialog';
 import { SkillEditor, fieldError, type FieldError, type SkillDraft } from './SkillEditor';
 import { SKILLS_HELP, SkillFilterBar, SkillList, visibleSkills, type SkillFilter, type SkillRowData } from './SkillList';
@@ -134,26 +135,25 @@ export default function SkillsScreen() {
         title="Skills"
         text={SKILLS_HELP}
         action={
-          <>
-            <button className="k-btn k-btn--outline k-btn--sm" disabled={busy} onClick={importFolder}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-2)', flex: 'none' }}>
+            <Button variant="secondary" size="sm" isDisabled={busy} onPress={importFolder}>
               <Icon name="upload" size={16} />
-              Import
-            </button>
-            <span style={{ width: 8 }} />
-            <button className="k-btn k-btn--primary k-btn--sm" onClick={() => choose(null, true)}>
+              <span>Import</span>
+            </Button>
+            <Button variant="primary" size="sm" onPress={() => choose(null, true)}>
               <Icon name="plus" size={16} />
-              New skill
-            </button>
-          </>
+              <span>New skill</span>
+            </Button>
+          </div>
         }
       />
       {banner !== null ? (
-        <div className="k-banner k-banner--danger" role="alert" data-testid="import-banner" style={{ marginBottom: 12 }}>
+        <div role="alert" data-testid="import-banner" className="k-banner k-banner--danger" style={{ marginBottom: 'var(--spacing-3)' }}>
           <span className="k-banner__text">{banner}</span>
         </div>
       ) : null}
       {error !== null ? (
-        <div role="alert" className="body" style={{ color: 'var(--danger)', marginBottom: 12 }}>
+        <div role="alert" className="body" style={{ color: 'var(--danger)', marginBottom: 'var(--spacing-3)' }}>
           {error}
         </div>
       ) : null}

@@ -1,7 +1,9 @@
 // Skill editor panel (skills-list-editor.html "Edit skill"; SK2, SK4). Name, Description, Instructions; Save skill is explicit, Cancel
 // discards, Delete asks first. A built-in opens read-only with Duplicate. The drawn "Used for" field is not built (DL-68 (2)).
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Icon } from '../shell/icons';
+import { Button, TextArea, TextField } from '../ui/kit';
+import styles from './Skills.module.css';
 import type { SkillRowData } from './SkillList';
 
 export interface SkillDraft {
@@ -70,18 +72,10 @@ export function SkillEditor({ skill, busy = false, error = null, onSave, onCance
     setLocal(null);
     onCancel();
   };
-  const err = (f: SkillField | null): ReactNode => {
-    const m = message(shown, f);
-    return m === null ? null : (
-      <div role="alert" className="body" style={{ color: 'var(--danger)', marginTop: 4 }}>
-        {m}
-      </div>
-    );
-  };
   return (
     <aside className="k-detail" style={{ flex: 'none' }} aria-label={isNew ? 'New skill' : 'Edit skill'}>
       <div className="k-inspector__head">
-        <span style={{ color: 'var(--text-secondary)' }}>
+        <span className={styles.headIcon}>
           <Icon name="skills" size={17} />
         </span>
         <span className="k-inspector__title">{isNew ? 'New skill' : readOnly ? 'Skill' : 'Edit skill'}</span>
@@ -95,51 +89,38 @@ export function SkillEditor({ skill, busy = false, error = null, onSave, onCance
         )}
       </div>
       <div className="k-section">
-        <div className="k-field">
-          <label className="k-field__label" htmlFor="skill-name">Name</label>
-          <div className="k-input">
-            <input id="skill-name" value={draft.name} readOnly={readOnly} onChange={(e) => set({ name: e.target.value })} />
+        <TextField label="Name" value={draft.name} isReadOnly={readOnly} isInvalid={message(shown, 'name') !== null} errorMessage={message(shown, 'name') ?? ''} onChange={(v) => set({ name: v })} />
+        <TextField label="Description" value={draft.description} isReadOnly={readOnly} isInvalid={message(shown, 'description') !== null} errorMessage={message(shown, 'description') ?? ''} onChange={(v) => set({ description: v })} />
+        <TextArea label="Instructions" value={draft.instructions} isReadOnly={readOnly} onChange={(v) => set({ instructions: v })} inputRef={(el) => { if (el) el.rows = 7; }} />
+        {message(shown, null) === null ? null : (
+          <div role="alert" className={`body ${styles.error}`}>
+            {message(shown, null)}
           </div>
-          {err('name')}
-        </div>
-        <div className="k-field">
-          <label className="k-field__label" htmlFor="skill-description">Description</label>
-          <div className="k-input">
-            <input id="skill-description" value={draft.description} readOnly={readOnly} onChange={(e) => set({ description: e.target.value })} />
-          </div>
-          {err('description')}
-        </div>
-        <div className="k-field">
-          <label className="k-field__label" htmlFor="skill-instructions">Instructions</label>
-          <div className="k-input k-input--area">
-            <textarea id="skill-instructions" rows={7} style={{ height: 168 }} value={draft.instructions} readOnly={readOnly} onChange={(e) => set({ instructions: e.target.value })} />
-          </div>
-          {err(null)}
-        </div>
+        )}
       </div>
-      <div style={{ flex: 1 }} />
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 16px', borderTop: '1px solid var(--border)' }}>
+      <div className={styles.spacer} />
+      <div className={styles.foot}>
         {readOnly ? (
           <>
-            <span style={{ flex: 1 }} />
-            <button type="button" className="k-btn k-btn--primary k-btn--sm" disabled={busy} onClick={onDuplicate}>
+            <span className={styles.spacer} />
+            <Button variant="primary" size="sm" isDisabled={busy} onPress={onDuplicate}>
               Duplicate
-            </button>
+            </Button>
           </>
         ) : (
           <>
             {isNew ? null : (
-              <button type="button" className="k-btn k-btn--danger k-btn--sm" disabled={busy} onClick={onDelete}>
+              <Button variant="danger" size="sm" isDisabled={busy} onPress={onDelete}>
                 Delete
-              </button>
+              </Button>
             )}
-            <span style={{ flex: 1 }} />
-            <button type="button" className="k-btn k-btn--ghost k-btn--sm" onClick={cancel}>
+            <span className={styles.spacer} />
+            <Button variant="quiet" size="sm" onPress={cancel}>
               Cancel
-            </button>
-            <button type="button" className="k-btn k-btn--primary k-btn--sm" disabled={busy} onClick={save}>
+            </Button>
+            <Button variant="primary" size="sm" isDisabled={busy} onPress={save}>
               Save skill
-            </button>
+            </Button>
           </>
         )}
       </div>
