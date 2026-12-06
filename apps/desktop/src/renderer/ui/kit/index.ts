@@ -8,7 +8,7 @@ export { Dialog, DialogTrigger, DialogBody, DialogFooter } from './Dialog';
 export { Disclosure, DisclosureHeader, DisclosurePanel, DisclosureGroup } from './Disclosure';
 export { DropZone } from './DropZone';
 export { FileTrigger } from './FileTrigger';
-export { Form, Label, FieldError, Description, FieldButton } from './Form';
+export { Form, Label, FieldError, Description, FieldButton, FormMessage } from './Form';
 export { GridList, GridListItem, GridListLoadMoreItem, GridListSection, GridListHeader } from './GridList';
 export { IconButton, type IconButtonProps } from './IconButton';
 export { ListBox, ListBoxItem, ListBoxSection, ListBoxLoadMoreItem, DropdownListBox, DropdownItem, Header } from './ListBox';

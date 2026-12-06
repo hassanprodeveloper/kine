@@ -111,6 +111,14 @@
     }
   }
 
+  /* U10-T06: a disabled primary keeps a muted brand fill, distinct from a disabled secondary. */
+  &[data-disabled][data-variant='primary'] {
+    --button-face: color-mix(in oklab, var(--brand) 40%, transparent);
+    --button-face-hover: var(--button-face);
+    --button-text: color-mix(in oklab, var(--on-brand) 70%, transparent);
+    --button-edge: transparent;
+  }
+
   @media (forced-colors: active) {
     --button-face: ButtonFace;
     --button-text: ButtonText;

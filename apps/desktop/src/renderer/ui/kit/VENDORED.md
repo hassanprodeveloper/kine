@@ -74,3 +74,9 @@ U0-T02 added the same-SHA starter files Breadcrumbs, Disclosure, DropZone, Meter
 - `Button.css`: the `[data-hovered]`/`[data-pressed]` face rule moves after the variant blocks; before, each variant's rest `--button-face` outranked it and primary never changed on hover (M7).
 - `ProgressBar` (A-U1-T08-1): bare form (no `label` and `showValue={false}` draws no Label or value, full width), `tone="success"`, `fillColor` (token on the fill) and `fillTestId`; DL-94 kept: the track clips (`overflow: clip`) and an indeterminate bar slides a 35 % fill with `transform` (`k-progress-slide`, 1.2 s, still under reduced motion).
 - `FieldInput` and `FieldTextArea` (A-U1-T07-1): bare React Aria `Input`/`TextArea` with the kit classes, exported from `TextField.tsx` for the `R/ui` shims; they forward native props and `onChange(e)`.
+- `FormMessage` (A-U10-3, `Form.tsx`/`Form.css`): standalone `Text` with `tone` `'error'` (default, `role="alert"`) or `'help'`; the starter's boxed `[role='alert']` rule is scoped `:not(.react-aria-FormMessage)`.
+- `theme.css` Switch rules (U4 F6/F7): off and disabled-off looks read scope properties (`--switch-off-knob` etc.), one rule each, so nested `[data-theme]` scopes work both ways; disabled-off is an empty track with a `--border` edge and `--border-strong` knob in both themes.
+- `Menu.css`: separator is a 1 px `--border` hairline.
+- `Disclosure.css` (A-U6-T01-1): width 100 % of its container; the panel (not nested divs) is padded; header font set on the header; focus ring inset (`outline-offset: -2px`).
+- `NumberField.css` (A-U6-T01-2): Group `width: 100%`, Input `flex: 1` with `min-width: 0`.
+- `Button.css`: disabled primary keeps a muted brand fill (`--brand` 40 %) with `--on-brand` 70 % text and no edge, distinct from disabled secondary.

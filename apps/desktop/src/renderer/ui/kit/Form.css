@@ -10,7 +10,7 @@
   }
 }
 
-.react-aria-Form [role='alert'] {
+.react-aria-Form [role='alert']:not(.react-aria-FormMessage) {
   border: 2px solid var(--invalid-color);
   background: var(--overlay-background);
   border-radius: var(--radius-xs);
@@ -47,6 +47,17 @@
   color: var(--invalid-color);
   margin-top: var(--spacing-1);
   contain: inline-size;
+}
+
+.react-aria-FormMessage {
+  display: block;
+  margin: 0;
+  font: var(--kit-font-size-sm) var(--font-sans);
+  color: var(--invalid-color);
+
+  &[data-tone='help'] {
+    color: var(--text-color);
+  }
 }
 
 .field-description {

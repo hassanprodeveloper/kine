@@ -36,6 +36,7 @@ import { FileTrigger } from '../FileTrigger';
 import { Tag, TagGroup } from '../TagGroup';
 import { Breadcrumb, Breadcrumbs } from '../Breadcrumbs';
 import { Separator } from '../Separator';
+import { FormMessage } from '../Form';
 import './../theme.css';
 import './UiKitSpike.css';
 
@@ -168,6 +169,13 @@ export default function UiKitSpike() {
             <Checkbox defaultSelected>Lock script</Checkbox>
             <Switch defaultSelected>Auto-generate</Switch>
           </div>
+          <div className="spike__row">
+            <Switch>Off</Switch>
+            <Switch isDisabled>Disabled off</Switch>
+            <Switch isDisabled defaultSelected>Disabled on</Switch>
+          </div>
+          <FormMessage>Provider key is invalid.</FormMessage>
+          <FormMessage tone="help">Keys stay in the OS vault.</FormMessage>
           <RadioGroup label="Aspect ratio" defaultValue="16:9" orientation="horizontal">
             <Radio value="16:9">16:9</Radio>
             <Radio value="9:16">9:16</Radio>

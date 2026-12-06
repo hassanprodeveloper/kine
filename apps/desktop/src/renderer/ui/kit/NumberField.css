@@ -6,7 +6,7 @@
 
   .react-aria-Group {
     display: flex;
-    width: fit-content;
+    width: 100%;
     border-radius: var(--radius);
     position: relative;
     --kit-shadow: 0 1px 0 var(--gray-50);
@@ -54,7 +54,7 @@
     &[data-focus-visible] {
       outline: none;
     }
-    width: 5.25rem;
+    min-width: 0;
     flex: 1;
 
     &:not(:only-child) {
