@@ -34,7 +34,7 @@ Sources: handoff `behavior-and-motion.md` §1 and §5, `accessibility.md`, `elec
 | DUX5 | G8 | Every overlay fits the window at the 1100 by 700 minimum: never cut by the window edge; a long body scrolls inside the overlay while its header and actions stay visible. Progress bars and other fixed-width marks stay inside their container at every window size. | spec DUX5; review |
 | DUX6 | — | Escape closes the topmost overlay first; with no overlay open it closes the Element panel (13 §11). One press closes one layer. | spec G1, G2; review |
 | DUX7 | M3, M8 | Only menus and tooltips fade (120 ms ease-out). Dialogs, panels and page changes are instant. | spec M3, M8 |
-| DUX8 | G1 | No `alert()`, `confirm()` or `prompt()` in the renderer. A confirmation is a handoff dialog (`R/sheets/Dialog.tsx`). | guard G12 |
+| DUX8 | G1 | No `alert()`, `confirm()` or `prompt()` in the renderer. A confirmation is a kit `Dialog` in a kit `Modal`, directly or through the `Dialog` wrapper in `R/sheets/Dialog.tsx` (`role="alertdialog"` for destructive ones). | guard G12 |
 | DUX9 | G8 | Window minimum 1100 by 700 (`MIN_WINDOW_SIZE`, `main/window-state.ts`); size and position are remembered and clamped to an attached display. | spec G8; guard G14 |
 | DUX10 | G7 | The window background matches the theme from the first frame, and moving between Home and a film shows no white flash (V13-T11). | unit `main/window-background`; eye |
 | DUX11 | — | Scrolling done by code jumps; it never uses `behavior: 'smooth'` or `scroll-behavior: smooth`. | guard G13 |
