@@ -162,6 +162,20 @@ describe('shot.fixIssues', () => {
     expect(r.cuts(A)).toEqual(cutsBefore);
   });
 
+  it('(f2) undo and redo of a multi-cut fix restore the spec and leave the cuts', async () => {
+    const r = await boot([{ kind: 'ok', output: { spec: { shotSize: 'CU', mood: 'tense' }, unresolved: [] } }]);
+    r.addCuts(A, 2);
+    const cutsBefore = r.cuts(A);
+    await r.call('shot.fixIssues', { shotId: A, issues: [{ source: 'check', message: 'The shot size and mood do not fit.' }] });
+    const fixed = r.spec(A);
+    expect(await r.call('undo', { projectId: r.projectId })).toMatchObject({ ok: true });
+    expect(r.spec(A)).toBe(specJson);
+    expect(r.cuts(A)).toEqual(cutsBefore);
+    expect(await r.call('redo', { projectId: r.projectId })).toMatchObject({ ok: true });
+    expect(r.spec(A)).toBe(fixed);
+    expect(r.cuts(A)).toEqual(cutsBefore);
+  });
+
   it('(g) a read-only film is refused and the backend is not called', async () => {
     const r = await boot([{ kind: 'ok', output: { spec: { mood: 'x' }, unresolved: [] } }]);
     (r.open as { readOnly: boolean }).readOnly = true;

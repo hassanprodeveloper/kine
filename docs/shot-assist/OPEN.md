@@ -13,3 +13,5 @@
 | ID | Assumption |
 |---|---|
 | A-SA-1 | `lintPrompt` runs on the formatted prompt (`C/lint/prompt.ts`), whose text comes from the spec, so a spec rewrite clears most lint issues. Issues the spec cannot clear come back as `unresolved`. |
+| A-SA2-T01-1 | `shot.fixIssues` undo and redo write the stored `spec_json` and cut rows back directly, through an in-memory `apply` on the history step (`history/stack.ts`), so a multi-cut shot is undoable too and cut 1 is restored byte for byte. No spec line changes: the stacks are never persisted (04 §9). |
+| A-SA2-T01-2 | The fields an issue names (`fixableFields`) are its `field`, or a ShotSpec field name written as a whole word in its message; an issue naming none lets the step change nothing and report it `unresolved`. Recorded step fixtures are not added: the tests script the fake backend inline, as `write-prompts.test.ts` does. |

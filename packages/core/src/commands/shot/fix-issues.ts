@@ -14,9 +14,31 @@ type Issue = { message: string; field?: string | undefined };
 const SPEC_FIELDS = Object.keys(ShotSpecSchema.shape).filter((k) => !(FIX_FORBIDDEN_FIELDS as readonly string[]).includes(k));
 
 /** The spec fields an issue names: its `field`, or a field's name written in its message (camelCase or spaced, any case). */
+const wordIn = (text: string, w: string): boolean => new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu').test(text);
+
 function namedFields(issues: Issue[]): string[] {
   const words = (k: string): string => k.replace(/([A-Z])/g, ' $1').toLowerCase();
-  return SPEC_FIELDS.filter((k) => issues.some((i) => i.field === k || i.message.toLowerCase().includes(k.toLowerCase()) || i.message.toLowerCase().includes(words(k))));
+  return SPEC_FIELDS.filter((k) => issues.some((i) => i.field === k || wordIn(i.message, k) || wordIn(i.message, words(k))));
+}
+
+interface Snap { specJson: string; cuts: Record<string, unknown>[] }
+type Sql = { prepare(sql: string): { all(...a: unknown[]): unknown[]; get(...a: unknown[]): unknown; run(...a: unknown[]): unknown } };
+const snapshot = (sqlite: Sql, shotId: string): Snap => ({
+  specJson: (sqlite.prepare('SELECT spec_json FROM shot WHERE id = ?').get(shotId) as { spec_json: string }).spec_json,
+  cuts: sqlite.prepare('SELECT * FROM shot_cut WHERE shot_id = ? ORDER BY ord').all(shotId) as Record<string, unknown>[],
+});
+
+/** Puts a snapshot's spec_json and cut rows back, in one transaction. */
+function restore(open: ReturnType<typeof openUnlockedProject>, shotId: string, snap: Snap): void {
+  open.tx((tx) => {
+    tx.sqlite.prepare('UPDATE shot SET spec_json = ? WHERE id = ?').run(snap.specJson, shotId);
+    tx.sqlite.prepare('DELETE FROM shot_cut WHERE shot_id = ?').run(shotId);
+    for (const c of snap.cuts) {
+      const cols = Object.keys(c);
+      tx.sqlite.prepare(`INSERT INTO shot_cut (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).run(...cols.map((k) => c[k]));
+    }
+    open.events.emit([{ type: 'shot.upserted', entityId: shotId, data: { spec: JSON.parse(snap.specJson) as unknown } }]);
+  });
 }
 
 export const command = defineCommand({
@@ -57,6 +79,7 @@ export const command = defineCommand({
       const cur = tx.sqlite.prepare('SELECT spec_json FROM shot WHERE id = ?').get(shotId) as { spec_json: string } | undefined;
       if (cur === undefined) throw kineError('invalid_request', `unknown shot ${shotId}`, { at: ctx.now });
       const old = JSON.parse(cur.spec_json) as Record<string, unknown>;
+      const before = snapshot(tx.sqlite, shotId);
       const merged: Record<string, unknown> = { ...old };
       for (const [k, v] of Object.entries(patch)) {
         if (v === undefined) continue;
@@ -73,11 +96,9 @@ export const command = defineCommand({
         const s = full.data;
         writeCuts(tx, shotId, [{ ...cuts[0]!, framing: s.shotSize, angle: s.cameraAngle, move: s.cameraMovement, action: s.subjectAction === '' ? cuts[0]!.action : s.subjectAction, refs: s.references }]);
       }
-      // shortcut: undo goes through `shot.update {spec}`, which a multi-cut shot refuses (`multi_cut:`), so only a one-cut (or cut-less) shot with a full stored spec records it
-      const was = ShotSpecSchema.safeParse(old);
-      if (was.success && (cuts === null || cuts.length <= 1)) {
-        recordInverse(open, 'shot.fixIssues', { type: 'shot.update', payload: { shotId, spec: was.data } }, { type: 'shot.update', payload: { shotId, spec: full.success ? full.data : merged } });
-      }
+      // Undo/redo write the stored spec_json and cut rows back directly (spec only on a multi-cut shot: its cuts were never touched).
+      const after = snapshot(tx.sqlite, shotId);
+      recordInverse(open, 'shot.fixIssues', { type: 'shot.fixIssues', payload: null, apply: () => restore(open, shotId, before) }, { type: 'shot.fixIssues', payload: null, apply: () => restore(open, shotId, after) });
       open.events.emit([{ type: 'shot.upserted', entityId: shotId, data: { spec: merged } }], {
         ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
         clientId: ctx.client.id,
