@@ -13,6 +13,20 @@
   gap: var(--spacing-2);
 }
 
+/* Form rhythm: each group's overline gets the same space above it, after fields or action buttons alike. */
+.form :global(.k-overline) {
+  margin-top: var(--spacing-3);
+}
+
+.form :global(.k-overline):first-child {
+  margin-top: 0;
+}
+
+/* A quiet button's text lines up with the field edge above it. */
+.quietStart {
+  margin-inline-start: calc(-1 * var(--spacing-2));
+}
+
 /* One form row: a check or select, fields that share the width, and a trailing button. */
 .row {
   display: flex;
@@ -23,22 +37,15 @@
 .row > :global(.react-aria-TextField) {
   flex: 1 1 0;
   min-width: 0;
-}
-
-.row > :global(.react-aria-NumberField) {
-  flex: none;
-  width: 8rem;
-}
-
-.row > :global(.react-aria-TextField) {
   margin-bottom: 0;
 }
 
 .row > :global(.react-aria-NumberField) {
+  flex: none;
   width: 10rem;
 }
 
 .row > :global(.react-aria-Select) {
   flex: none;
-  width: 9rem;
+  width: 7rem;
 }

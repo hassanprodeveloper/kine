@@ -63,7 +63,7 @@ export function TreatmentForm({ draft, error, busy, onChange, onSave, onCancel, 
   return (
     <>
       <DialogBody>
-        <div className="k-section" data-testid="treatment-form">
+        <div className={`k-section ${styles['form']}`} data-testid="treatment-form">
           <div className="k-overline">Structures</div>
           <RadioGroup aria-label="Chosen structure" value={String(draft.chosenIndex)} onChange={(v) => set('chosenIndex', Number(v))}>
             {draft.structures.map((s, i) => (
@@ -91,7 +91,7 @@ export function TreatmentForm({ draft, error, busy, onChange, onSave, onCancel, 
             <>
               <Text label="Learn" value={bench.learn} onChange={(v) => set('benchmark', { ...bench, learn: v })} />
               <Text label="Avoid" value={bench.avoid} onChange={(v) => set('benchmark', { ...bench, avoid: v })} />
-              <div><Button variant="quiet" size="sm" onPress={() => set('benchmark', null)}>Remove benchmark</Button></div>
+              <div><Button variant="quiet" size="sm" className={styles['quietStart']} onPress={() => set('benchmark', null)}>Remove benchmark</Button></div>
             </>
           )}
           <div className="k-overline">Shot list</div>
