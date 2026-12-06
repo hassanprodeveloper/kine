@@ -155,7 +155,6 @@ function Control({ p, current, onChange }: { p: ParamSpec; current: unknown; onC
     return (
       <Select
         aria-label={p.label}
-        style={{ width: '100%' }}
         selectedKey={String(current ?? '')}
         onSelectionChange={(k) => onChange(p.key, p.options?.find((o) => String(o.value) === String(k))?.value ?? String(k))}
       >

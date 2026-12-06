@@ -59,7 +59,7 @@ export function ShotLookPickerView({ rows, error, busy = false, onPick }: { rows
     <InspectorSection title="Looks">
       {rows.map((r) => (
         <InspectorProp key={r.subjectId} label={r.name}>
-          <Select aria-label={`${r.name} look`} style={{ width: '100%' }} selectedKey={r.value} isDisabled={busy} onSelectionChange={(k) => onPick?.(r.subjectId, String(k))}>
+          <Select aria-label={`${r.name} look`} selectedKey={r.value} isDisabled={busy} onSelectionChange={(k) => onPick?.(r.subjectId, String(k))}>
             <SelectItem id={SCENE_LOOK}>Scene look</SelectItem>
             {r.options.map((o) => (
               <SelectItem key={o.id} id={o.id}>
