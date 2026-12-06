@@ -6,9 +6,10 @@
  * No colour, size or font literal lives in this file.
  */
 
+/* F7: every mapping is applied under each theme scope (not only :root) so a nested scope, e.g. a dark artboard in a light root, resolves var() against its own tokens. */
 /* helpers the kit's relative-colour expressions use (oklch(from var(--x) var(--lightness-N) ...)) */
 :root,
-:root[data-theme='dark'] {
+[data-theme='dark'] {
   --kit-white: var(--on-brand);
   --kit-ink: var(--scrim);
 
@@ -30,7 +31,7 @@
   --lightness-1600: 100%;
 }
 
-:root[data-theme='light'] {
+[data-theme='light'] {
   --lightness-100: 98.1187%;
   --lightness-200: 95.2045%;
   --lightness-300: 91.1434%;
@@ -49,7 +50,9 @@
   --lightness-1600: 16.6959%;
 }
 
-:root {
+:root,
+[data-theme='dark'],
+[data-theme='light'] {
   --chroma-100: calc(l * c * 0.5);
   --chroma-200: calc(l * c * 0.6);
   --chroma-300: calc(l * c * 0.7);
@@ -212,13 +215,13 @@
 }
 
 /* P0-5: light theme fields are card white with a 1px strong border; dark is unchanged. */
-:root[data-theme='light'] {
+[data-theme='light'] {
   --field-background: var(--surface-card);
   --field-border-color: var(--border-strong);
 }
 
 /* D2: light secondary face is card white with a 1px --border edge; dark is unchanged. */
-:root[data-theme='light'] {
+[data-theme='light'] {
   --button-background: var(--surface-card);
   --button-background-pressed: var(--surface-hover);
   --button-border-color: var(--border);
