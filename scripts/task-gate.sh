@@ -74,10 +74,16 @@ if [ $((${#statics[@]} + ${#lives[@]})) -gt 0 ]; then
   # one screens phase at a time across every worktree: parallel rows shooting at once loaded the machine
   # (load > 100) and caused blank or half-loaded shots. Builders still run in parallel; only shots queue.
   # A lock older than 30 min is stale (its gate died) and is taken over.
-  slock="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)/kine-screens.lock"
-  until mkdir "$slock" 2>/dev/null; do
-    [ -n "$(find "$slock" -maxdepth 0 -mmin +30 2>/dev/null)" ] && { rmdir "$slock" 2>/dev/null; continue; }
-    sleep 5
+  gc="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)"
+  # three screen phases may run at once (16 cores); a slot older than 30 min is stale (its gate died)
+  slock=""
+  while [ -z "$slock" ]; do
+    for n in 1 2 3; do
+      c="$gc/kine-screens.lock.$n"
+      if mkdir "$c" 2>/dev/null; then slock="$c"; break; fi
+      [ -n "$(find "$c" -maxdepth 0 -mmin +30 2>/dev/null)" ] && rmdir "$c" 2>/dev/null
+    done
+    [ -z "$slock" ] && sleep 5
   done
   # a fixtures server this worktree's builder left running on our port is ours to stop
   for pid in $(lsof -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null); do
