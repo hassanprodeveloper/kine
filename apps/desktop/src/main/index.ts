@@ -10,8 +10,10 @@ import {
 } from './security';
 import enginePath from '../engine/index?modulePath';
 import icon from '../../resources/icon.png?asset';
+import trayTemplate1x from '../../resources/trayTemplate.png?asset';
+import trayTemplate2x from '../../resources/trayTemplate@2x.png?asset';
 import { showNotification } from './notifier';
-import { createTrayController } from './tray';
+import { createTrayController, trayIconKind } from './tray';
 import { brokerPort, broadcastEngineFatal, EngineSupervisor, createRelaunchGate, PORT_LOST_CHANNEL, RELAUNCH_CHANNEL } from './engine-supervisor';
 import { createExportFolderChooser, HostRpcServer, videosFolder } from './host-rpc';
 import { handleMediaRequest, MEDIA_SCHEME } from './media-protocol';
@@ -89,8 +91,17 @@ if (__KINE_TEST_MODE__) installTestHooks(supervisor);
 // Host RPC (Q-1-29): the engine reaches safeStorage, shell and dialogs only through this server.
 // V15-T05: tray keep-alive while generations run; Quit with jobs in flight asks first.
 let quitApproved = false;
+// DUX21 / A-U9-5: macOS template image (1x + 2x representations); other platforms keep the colour icon.
+function trayImage(): Electron.NativeImage {
+  if (trayIconKind(process.platform) === 'colour') return nativeImage.createFromPath(icon).resize({ width: 16, height: 16 });
+  const img = nativeImage.createEmpty();
+  img.addRepresentation({ scaleFactor: 1, width: 16, height: 16, buffer: fs.readFileSync(trayTemplate1x) });
+  img.addRepresentation({ scaleFactor: 2, width: 32, height: 32, buffer: fs.readFileSync(trayTemplate2x) });
+  img.setTemplateImage(true);
+  return img;
+}
 const trayCtl = createTrayController({
-  createTray: () => new Tray(nativeImage.createFromPath(icon).resize({ width: 16, height: 16 })),
+  createTray: () => new Tray(trayImage()),
   buildMenu: (t) => Menu.buildFromTemplate(t as Electron.MenuItemConstructorOptions[]),
   confirmQuit: async (n) => {
     const r = await dialog.showMessageBox({

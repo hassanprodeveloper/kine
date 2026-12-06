@@ -27,6 +27,11 @@ export interface TrayDeps {
   quit(): void;
 }
 
+/** DUX21: macOS gets a monochrome template image (adapts to light/dark menu bars); others keep the colour icon. */
+export function trayIconKind(platform: NodeJS.Platform): 'template' | 'colour' {
+  return platform === 'darwin' ? 'template' : 'colour';
+}
+
 export function jobsLabel(count: number): string {
   if (count <= 0) return 'No jobs running';
   return count === 1 ? '1 job running' : `${count} jobs running`;

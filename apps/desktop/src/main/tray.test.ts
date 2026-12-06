@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createTrayController, jobsLabel, trayMenuModel, type TrayLike } from './tray';
+import { createTrayController, jobsLabel, trayIconKind, trayMenuModel, type TrayLike } from './tray';
 
 function rig(over: { confirm?: boolean; windows?: number } = {}) {
   const menus: unknown[][] = [];
@@ -87,5 +87,13 @@ describe('createTrayController', () => {
     const r = rig();
     expect(await r.ctl.confirmQuitIfBusy()).toBe(true);
     expect(r.deps.confirmQuit).not.toHaveBeenCalled();
+  });
+});
+
+describe('trayIconKind', () => {
+  it('uses the template image on macOS and the colour icon elsewhere', () => {
+    expect(trayIconKind('darwin')).toBe('template');
+    expect(trayIconKind('win32')).toBe('colour');
+    expect(trayIconKind('linux')).toBe('colour');
   });
 });
