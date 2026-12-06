@@ -1,8 +1,8 @@
 # Design checks: what the slice closer fails, as rules a builder can measure first
 
-The Opus closer (RUNBOOK "Verifier design check", DL-125) judges shots in dark and light against the kit, apple-design Lenses 1, 2 and 4, and native-feel 06. Every finding from the U0–U5 closes was one of the rules below. Build to them, measure them, and write the numbers in the report. `scripts/design-probe.mjs` (run by `task-gate.sh`, output in `out/gate/<ID>/probe.txt`) measures rules 1–4 and 9 on every screen the card names; read it before the commit and fix every non-advisory line.
+The Opus closer (RUNBOOK "Verifier design check", DL-125) judges shots in dark and light against the kit, apple-design Lenses 1, 2 and 4, and native-feel 06. Every finding from the U0–U5 closes was one of the rules below. Build to them, measure them, and write the numbers in the report. `scripts/design-probe.mjs` (run by `task-gate.sh`, output in `out/gate/<ID>/probe.txt`) measures rules 1–4 and 9 on every screen (rule 11 is measured by hand) the card names; read it before the commit and fix every non-advisory line.
 
-DL-128: of these rules only an overlay without a surface (rule 4), an accessibility failure (rule 1 for essential text, rule 8 for ARIA) and an unmet card acceptance fail a row or a close. A builder still builds to all ten. The closer lists the other findings as advisory and the row or slice passes. Solve every finding with kit components, props, slots and tokens; never with a custom component.
+DL-128: of these rules only an overlay without a surface (rule 4), an accessibility failure (rule 1 for essential text, rule 8 for ARIA) and an unmet card acceptance fail a row or a close. A builder still builds to all eleven. The closer lists the other findings as advisory and the row or slice passes. Solve every finding with kit components, props, slots and tokens; never with a custom component.
 
 ## Rules (each was a close finding)
 
@@ -16,6 +16,8 @@ DL-128: of these rules only an overlay without a surface (rule 4), an accessibil
 8. **No false affordance.** A chevron, caret or drag handle appears only on rows that expand, open or drag, with `aria-expanded`, `aria-haspopup` or the matching role set. (F5.)
 9. **Theme scopes.** Anything coloured by a kit property works inside a nested `[data-theme]` scope (a dark artboard inside a light page). Check the light shot of every dark-pinned artboard. (F7.)
 10. **One accent, one selected treatment, clear button kinds.** Primary, secondary, quiet and disabled read differently at a glance. A separator is a 1 px hairline on the border token. (D4.)
+
+11. **Consistent spacing.** Gaps between components follow `CONVENTIONS.md` "Spacing": every gap, padding and margin is a `--spacing-N` token (multiple of 4 px), set by the parent's `gap`, and the same relationship has the same value on every screen. Measure the px between each pair of neighbours; a value off the 4 px scale, or two equal relationships with different gaps, is a finding.
 
 ## Per-page contract (copy it into the report for every UI row)
 

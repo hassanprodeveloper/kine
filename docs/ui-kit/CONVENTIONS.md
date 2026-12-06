@@ -18,6 +18,30 @@ Derived from `docs/film-workflow/CONVENTIONS.md`; where this file is silent, tha
 - Guard G10 (no colour literals, no literal font-size/line-height in `R/`) applies to `K/` as well.
 - Theming goes through one file, `K/theme.css`, mapping the kit's custom properties to Kine tokens. Kit component CSS is not edited for colour or type except to point at those properties.
 
+## Spacing (the starter's scale, DL-126)
+
+Every gap, padding and margin on a screen comes from one 4 px scale, the starter's `--spacing-N` in `K/theme.css` (`--spacing-N` = N × 4 px, mapped to the `--space-*` tokens). Not a literal, not a one-off value. Spacing between components is decided by the *relationship* of the two things, not by taste:
+
+| Relationship | Token | Starter source |
+|---|---|---|
+| Icon ↔ its label, items in a toolbar or tab list, button row | `--spacing-2` (8) | `Tabs.css`, `Dialog.css` footer |
+| Label ↔ its field, field ↔ its description or error | `--spacing-1` / `--spacing-2` (4 / 8) | `Form.css` |
+| Field ↔ next field (a form, a settings list) | `--spacing-6` (24) | `Form.css` `gap` |
+| Control inline padding (field, button, menu item) | `--spacing-3` (12), block `--spacing-1`/`--spacing-2` | `TextField.css`, `Menu.css`, `ListBox.css` |
+| Inside a card or panel | `--spacing-4` (16) | |
+| Inside a dialog; heading ↔ body | `--spacing-10` (40) padding; `1em` heading margin | `Dialog.css` |
+| Body ↔ footer actions | `--spacing-4` above the row, `--spacing-2` between buttons | `Dialog.css` |
+| Section ↔ section on a page | `--spacing-6` or `--spacing-8` | |
+
+Rules:
+
+1. **Scale only.** Allowed: `--spacing` (4), `--spacing-1`…`--spacing-10`, `0`, `auto`, `calc()` of those. A `px`/`rem` literal in `gap`, `padding`, `margin` or `inset` is a finding; the exception is a 1 px hairline offset, with a `kine-allow: <reason>` line.
+2. **One owner per gap.** The parent spaces its children with `gap` on a flex or grid container (`display: flex; flex-direction: column; gap: …`). Children never carry `margin-top`/`margin-bottom` to push a sibling away, and no spacer `<div>`.
+3. **Same relationship, same token.** Two label+field pairs, two cards in a row or two button rows on any screen use the same value. Before writing a gap, grep the kit and the neighbouring screens for the same relationship and reuse its token.
+4. **Spacing tightens with grouping.** Gaps inside a group are smaller than the gap between groups (4 < 8 < 16 < 24). If two gaps look equal, the grouping is lost.
+5. **Do not restyle a kit component's own spacing.** Use its props and slots; space *between* kit components with the parent's `gap`. Kit CSS spacing changes go to lane K.
+6. **Measure.** The report's per-page contract lists the gap in px between each pair of neighbouring elements (`getBoundingClientRect` differences) and the token it maps to; every value is a multiple of 4.
+
 ## Lanes and the kit
 
 - After U0 only lane K edits `K/`. A row in lane A or B that needs a kit component, variant or fix stops and asks (`docs/process/question-protocol.md`); it never adds styling for a control outside `K/`.
