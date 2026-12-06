@@ -18,7 +18,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U8 | rows (cut after P0 go) | owner-approved shots |
 | U9 | cut: 6 cards; order T01 → {T02 ∥ T03 ∥ T04 ∥ T05 ∥ T06}, at most two at once (A-U9-1…A-U9-7) | verifier PASS (DL-125) |
 | U11 | rows (cut after U9 closes; DL-130) | verifier PASS (DL-125) |
-| U10 | rows (cut after P0 go) | owner-approved shots |
+| U10 | cut: 12 cards; order {T06 ∥ T01} → {T08 ∥ T09} → T07 → T02 → {T05 ∥ T11} → {T03 ∥ T12 ∥ T10, at most two} → T04 (A-U10-1…A-U10-9) | owner-approved shots |
 
 ## Tasks
 
@@ -100,6 +100,18 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U9-T04 | done | kine-builder | kine-reviewer | aff46a07 | 1 |
 | U9-T05 | done | kine-builder | kine-reviewer | 4536465e | 1 |
 | U9-T06 | done | kine-builder | kine-reviewer | 5af635bc | 1 |
+| U10-T01 | todo | kine-builder | kine-reviewer | | 0 |
+| U10-T02 | todo | kine-builder | kine-reviewer | | 0 |
+| U10-T03 | todo | kine-builder | kine-reviewer | | 0 |
+| U10-T04 | todo | kine-builder | kine-reviewer | | 0 |
+| U10-T05 | todo | kine-builder | kine-reviewer | | 0 |
+| U10-T06 | todo | kine-builder | kine-reviewer | | 0 |
+| U10-T07 | todo | kine-builder | kine-reviewer | | 0 |
+| U10-T08 | todo | kine-builder | kine-reviewer | | 0 |
+| U10-T09 | todo | kine-builder | kine-reviewer | | 0 |
+| U10-T10 | todo | kine-builder | kine-reviewer | | 0 |
+| U10-T11 | todo | kine-builder | kine-reviewer | | 0 |
+| U10-T12 | todo | kine-builder | kine-reviewer | | 0 |
 
 ## Token use per slice (owner fills from `out/run/usage.tsv` at slice close)
 
