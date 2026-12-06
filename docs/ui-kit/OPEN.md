@@ -152,3 +152,6 @@
 | A-U6-T02-1 | Kit `TextArea` has no `rows` prop; the Add shot Prompt uses the native default of 2 rows. |
 | A-U6-T02-2 | Kit `FieldError` carries no `role="alert"`; the Add element refusal shows as `errorMessage` with `isInvalid` (A-U2-T03-2). |
 | A-U6-T02-3 | Static markup draws a closed Select's options as `value=` only and a ToggleButton label inside a `<span>`; the tests assert `value="5"`, `aria-checked="true"` and `<span>Prop`. |
+| A-U6-T01-1 | Kit defect (lane K at U10): `K/Disclosure.css` fixes `.react-aria-Disclosure` at 200px and its `.react-aria-DisclosurePanel div` rule pads every nested div, and the header font is 1em. U6-T01 works around it in `R/canvas/GenerationForm.module.css` with doubled-class selectors. | U6-T01 |
+| A-U6-T01-2 | Kit defect (lane K at U10): `K/NumberField.css` sets the Group to `width: fit-content` and the Input to 5.25rem, so a NumberField is narrower than a Select in a form row. Worked around in `GenerationForm.module.css`. | U6-T01 |
+| A-U6-T01-3 | `fixtures/live/seed.ts` gives the catalog models six params (resolution, fps, audio, negative, guidance, seed) so the shot inspector's Generation form draws in `canvas-full-pipeline`; the shots in `verification/U6-T01-shots/` show it. | U6-T01 |

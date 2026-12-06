@@ -5,7 +5,9 @@ import { useEffect, useState } from 'react';
 import { quoteLabel, type Cond, type ModelManifest, type ParamSpec, type Quote } from '@kine/schema';
 import { getKine } from '../kine';
 import { useKine } from '../store';
+import { Button, Checkbox, Disclosure, DisclosureHeader, DisclosurePanel, NumberField, Select, SelectItem, Switch, TextField } from '../ui/kit';
 import { InspectorProp } from './design/Inspector';
+import styles from './GenerationForm.module.css';
 
 export type SettingValue = string | number | boolean;
 export type Settings = Record<string, SettingValue>;
@@ -77,14 +79,13 @@ export function draftQuoteLines(q: Quote, draftOn: boolean): string[] {
   return [quoteLabel(q)];
 }
 
-/** The "Draft first" `k-check` row (A-14 pattern) and, when known, the quote lines under it. */
+/** The "Draft first" checkbox (a per-run choice before Generate, A-U6-3) and, when known, the quote lines under it. */
 export function DraftFirstCheck({ checked, onChange, lines = [], hint }: { checked: boolean; onChange: (v: boolean) => void; lines?: string[]; hint?: string }) {
   return (
     <div className="k-field" data-testid="draft-first">
-      <label className="k-field__label">
-        <input type="checkbox" aria-label={DRAFT_FIRST_LABEL} className="k-check" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <Checkbox isSelected={checked} onChange={onChange}>
         {DRAFT_FIRST_LABEL}
-      </label>
+      </Checkbox>
       <span className="k-field__help">{hint ?? DRAFT_FIRST_HELP}</span>
       {lines.map((l) => (
         <span key={l} className="k-field__help" data-testid="draft-quote-line">
@@ -133,9 +134,9 @@ export function CardGenerate({ manifest, cardId, stream, client }: CardGenerateP
   return (
     <div data-testid="card-generate">
       {native ? <DraftFirstCheck checked={on} onChange={setDraft} lines={lines} /> : lines.map((l) => <span key={l} className="k-field__help">{l}</span>)}
-      <button type="button" className="k-btn k-btn--primary k-btn--sm" onClick={() => void generateCard(kine, cardId, on, projectDefault, stream)}>
+      <Button variant="primary" size="sm" onPress={() => void generateCard(kine, cardId, on, projectDefault, stream)}>
         Generate
-      </button>
+      </Button>
     </div>
   );
 }
@@ -152,28 +153,37 @@ export interface GenerationFormProps {
 function Control({ p, current, onChange }: { p: ParamSpec; current: unknown; onChange: GenerationFormProps['onChange'] }) {
   if (p.type === 'enum') {
     return (
-      <select aria-label={p.label} className="k-sel" value={String(current ?? '')} onChange={(e) => onChange(p.key, p.options?.find((o) => String(o.value) === e.target.value)?.value ?? e.target.value)}>
+      <Select
+        aria-label={p.label}
+        style={{ width: '100%' }}
+        selectedKey={String(current ?? '')}
+        onSelectionChange={(k) => onChange(p.key, p.options?.find((o) => String(o.value) === String(k))?.value ?? String(k))}
+      >
         {(p.options ?? []).map((o) => (
-          <option key={String(o.value)} value={String(o.value)}>
+          <SelectItem key={String(o.value)} id={String(o.value)}>
             {o.label}
-          </option>
+          </SelectItem>
         ))}
-      </select>
+      </Select>
     );
   }
-  if (p.type === 'bool') return <input type="checkbox" aria-label={p.label} className="k-check" checked={current === true} onChange={(e) => onChange(p.key, e.target.checked)} />;
-  if (p.type === 'string') return <input type="text" aria-label={p.label} className="k-input" value={String(current ?? '')} onChange={(e) => onChange(p.key, e.target.value)} />;
+  if (p.type === 'bool') {
+    return (
+      <Switch aria-label={p.label} isSelected={current === true} onChange={(v) => onChange(p.key, v)}>
+        {null}
+      </Switch>
+    );
+  }
+  if (p.type === 'string') return <TextField aria-label={p.label} value={String(current ?? '')} onChange={(v) => onChange(p.key, v)} />;
+  const step = p.step ?? (p.type === 'int' ? 1 : undefined);
   return (
-    <input
-      type="number"
+    <NumberField
       aria-label={p.label}
-      className="k-input"
-      value={current === undefined || current === null ? '' : String(current)}
-      {...(p.min !== undefined ? { min: p.min } : {})}
-      {...(p.max !== undefined ? { max: p.max } : {})}
-      step={p.step ?? (p.type === 'int' ? 1 : 'any')}
-      onChange={(e) => {
-        const n = e.target.value === '' ? NaN : Number(e.target.value);
+      value={typeof current === 'number' ? current : NaN}
+      {...(p.min !== undefined ? { minValue: p.min } : {})}
+      {...(p.max !== undefined ? { maxValue: p.max } : {})}
+      {...(step !== undefined ? { step } : {})}
+      onChange={(n) => {
         if (Number.isFinite(n)) onChange(p.key, n);
       }}
     />
@@ -192,13 +202,13 @@ export function GenerationForm({ manifest, settings, onChange, generate }: Gener
   const problems = ruleProblems(manifest, value);
   const dropped = droppedKeys(manifest, settings);
   return (
-    <div data-testid="generation-form">
+    <div data-testid="generation-form" className={styles.form}>
       {shown.filter((p) => p.group !== 'advanced').map(row)}
       {advanced.length > 0 ? (
-        <details>
-          <summary className="k-overline">More options</summary>
-          {advanced.map(row)}
-        </details>
+        <Disclosure>
+          <DisclosureHeader>More options</DisclosureHeader>
+          <DisclosurePanel>{advanced.map(row)}</DisclosurePanel>
+        </Disclosure>
       ) : null}
       {generate === undefined ? null : <CardGenerate manifest={manifest} cardId={generate.cardId} stream={generate.stream} />}
       {problems.map((r) => (

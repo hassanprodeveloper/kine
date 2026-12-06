@@ -23,12 +23,13 @@ const A = {
 } as unknown as ModelManifest;
 const B = { displayName: 'Beta', rules: [], params: [p({ key: 'resolution', type: 'enum', label: 'Resolution', default: '480p', options: [{ value: '480p', label: '480p' }] })] } as unknown as ModelManifest;
 
-/** Every host element of the tree, function components expanded. */
+/** Every element of the tree; the form's own function components are expanded, kit controls (Select, Switch, ...) are kept as elements so their props can be called. */
+const KIT = new Set(['Select', 'Switch', 'TextField', 'NumberField', 'Checkbox', 'Button', 'Disclosure', 'DisclosureHeader', 'DisclosurePanel', 'SelectItem']);
 function hosts(node: ReactNode, out: ReactElement<Record<string, unknown>>[] = []): ReactElement<Record<string, unknown>>[] {
   if (Array.isArray(node)) node.forEach((n) => hosts(n, out));
   else if (isValidElement(node)) {
     const el = node as ReactElement<Record<string, unknown>>;
-    if (typeof el.type === 'function') hosts((el.type as (x: unknown) => ReactNode)(el.props), out);
+    if (typeof el.type === 'function' && !KIT.has(el.type.name)) hosts((el.type as (x: unknown) => ReactNode)(el.props), out);
     else {
       out.push(el);
       hosts(el.props['children'] as ReactNode, out);
@@ -41,7 +42,7 @@ const html = (m: ModelManifest, settings = {}) => renderToStaticMarkup(<Generati
 describe('GenerationForm', () => {
   it('renders every editable param with its label, options and bounds', () => {
     const h = html(A);
-    for (const w of ['Resolution', '1080p', 'Frame rate', 'min="12"', 'max="60"', 'Guidance', 'step="0.5"', 'type="checkbox"', 'Negative prompt', 'type="text"', 'More options', 'Seed']) expect(h).toContain(w);
+    for (const w of ['Resolution', '1080p', 'Frame rate', 'Guidance', 'role="switch"', 'Negative prompt', 'type="text"', 'More options', 'Seed']) expect(h).toContain(w);
   });
   it('omits fixed and hidden params', () => {
     const h = html(A);
@@ -66,10 +67,13 @@ describe('GenerationForm', () => {
   it('a change calls onChange once with the typed value', () => {
     const onChange = vi.fn();
     const tree = hosts(<GenerationForm manifest={A} settings={{}} onChange={onChange} />);
-    const by = (label: string) => tree.find((e) => e.props['aria-label'] === label)!.props['onChange'] as (e: unknown) => void;
-    by('Frame rate')({ target: { value: '30' } });
-    by('Audio')({ target: { checked: false } });
-    by('Resolution')({ target: { value: '1080p' } });
+    const el = (label: string) => tree.find((e) => e.props['aria-label'] === label)!.props;
+    (el('Frame rate')['onChange'] as (v: number) => void)(30);
+    (el('Audio')['onChange'] as (v: boolean) => void)(false);
+    (el('Resolution')['onSelectionChange'] as (k: string) => void)('1080p');
+    expect(el('Frame rate')).toMatchObject({ minValue: 12, maxValue: 60, step: 1 });
+    expect(el('Guidance')).toMatchObject({ step: 0.5 });
+    (el('Frame rate')['onChange'] as (v: number) => void)(NaN);
     expect(onChange.mock.calls).toEqual([['fps', 30], ['audio', false], ['resolution', '1080p']]);
   });
 });
@@ -100,8 +104,8 @@ describe('Draft first (V4-T11, DL-115)', () => {
   });
   it('unchecking calls onChange(false)', () => {
     const onChange = vi.fn();
-    const box = hosts(<DraftFirstCheck checked onChange={onChange} />).find((e) => e.props['aria-label'] === 'Draft first')!;
-    (box.props['onChange'] as (e: unknown) => void)({ target: { checked: false } });
+    const box = hosts(<DraftFirstCheck checked onChange={onChange} />).find((e) => typeof e.type === 'function' && e.type.name === 'Checkbox')!;
+    (box.props['onChange'] as (v: boolean) => void)(false);
     expect(onChange).toHaveBeenCalledWith(false);
   });
 });

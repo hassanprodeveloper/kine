@@ -1,0 +1,40 @@
+/* The generation form on kit controls (U6-T01). Doubled-class selectors beat the kit's own rules without editing K/;
+   the kit defects behind them are A-U6-T01-1 and A-U6-T01-2 (OPEN.md). */
+.form.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  width: 100%;
+}
+
+/* A-U6-T01-1: Disclosure is a fixed 200px and its panel pads every nested div. */
+.form.form :global(.react-aria-Disclosure) {
+  width: 100%;
+}
+
+.form.form :global(.disclosure-button) {
+  font-size: calc(1em * 13 / 16); /* the 13px of the Prop labels; the kit header inherits a 16px 1em */
+  padding-inline: 0;
+}
+
+.form.form :global(.react-aria-DisclosurePanel) div {
+  padding: 0;
+}
+
+.form.form :global(.react-aria-DisclosurePanel) > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+/* A-U6-T01-2: NumberField is fit-content with a 5.25rem input; take the row's width like the selects. */
+.form.form :global(.react-aria-NumberField),
+.form.form :global(.react-aria-NumberField) :global(.react-aria-Group) {
+  width: 100%;
+}
+
+.form.form :global(.react-aria-NumberField) :global(.react-aria-Input) {
+  width: auto;
+  min-width: 0;
+  flex: 1;
+}

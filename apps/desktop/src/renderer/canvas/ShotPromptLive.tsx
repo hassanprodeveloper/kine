@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { QueryMap } from '@kine/schema';
 import { getKine } from '../kine';
 import { useKine } from '../store';
+import { Button } from '../ui/kit';
 import { InspectorPrompt, InspectorSection } from './design/Inspector';
 
 type ShotPromptPreviewResult = QueryMap['shot.promptPreview']['result'];
@@ -39,11 +40,11 @@ export function ShotPromptView({ preview, error, busy = false, onUseFormatted }:
             {preview.chars} / {preview.maxChars} characters
           </div>
           {preview.source === 'override' && (
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 'var(--spacing-2)', alignItems: 'center' }}>
               <span className="k-badge">Edited</span>
-              <button type="button" className="k-btn k-btn--secondary k-btn--sm" disabled={busy} onClick={onUseFormatted}>
+              <Button variant="secondary" size="sm" isDisabled={busy} onPress={onUseFormatted}>
                 Use formatted prompt
-              </button>
+              </Button>
             </div>
           )}
           {preview.lint.map((issue, i) =>

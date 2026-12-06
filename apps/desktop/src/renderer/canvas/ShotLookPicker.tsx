@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { SceneDetailResult } from '@kine/schema';
 import { getKine } from '../kine';
 import { useKine, type KineState } from '../store';
+import { Select, SelectItem } from '../ui/kit';
 import { InspectorProp, InspectorSection } from './design/Inspector';
 
 type Entity = Record<string, unknown>;
@@ -58,14 +59,14 @@ export function ShotLookPickerView({ rows, error, busy = false, onPick }: { rows
     <InspectorSection title="Looks">
       {rows.map((r) => (
         <InspectorProp key={r.subjectId} label={r.name}>
-          <select aria-label={`${r.name} look`} className="k-sel" value={r.value} disabled={busy} onChange={(e) => onPick?.(r.subjectId, e.target.value)}>
-            <option value={SCENE_LOOK}>Scene look</option>
+          <Select aria-label={`${r.name} look`} style={{ width: '100%' }} selectedKey={r.value} isDisabled={busy} onSelectionChange={(k) => onPick?.(r.subjectId, String(k))}>
+            <SelectItem id={SCENE_LOOK}>Scene look</SelectItem>
             {r.options.map((o) => (
-              <option key={o.id} value={o.id}>
+              <SelectItem key={o.id} id={o.id}>
                 {o.name}
-              </option>
+              </SelectItem>
             ))}
-          </select>
+          </Select>
         </InspectorProp>
       ))}
       {error === null ? null : (

@@ -774,7 +774,14 @@ function homeCatalog(): CatalogModelsResult {
       nativeAudio: 'none',
       draft: { kind: 'none' },
     },
-    params: [],
+    params: [
+      { key: 'resolution', type: 'enum', label: 'Resolution', default: '720p', providerField: 'resolution', options: ['480p', '720p', '1080p'].map((v) => ({ value: v, label: v })) },
+      { key: 'fps', type: 'int', label: 'Frame rate', default: 24, min: 12, max: 60, providerField: 'fps' },
+      { key: 'audio', type: 'bool', label: 'Audio', default: true, providerField: 'audio' },
+      { key: 'negative', type: 'string', label: 'Negative prompt', default: '', providerField: 'negative_prompt' },
+      { key: 'guidance', type: 'number', label: 'Guidance', default: 1.5, min: 0, max: 10, step: 0.5, group: 'advanced', providerField: 'guidance' },
+      { key: 'seed', type: 'int', label: 'Seed', default: 0, group: 'advanced', providerField: 'seed' },
+    ],
     rules: [],
   }));
   const seedance: CatalogModelsResult['optionSpecs'][string] = [
