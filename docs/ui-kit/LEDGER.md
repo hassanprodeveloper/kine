@@ -85,6 +85,13 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U7-T03 | todo | kine-builder | kine-reviewer | | 0 |
 | U7-T05 | todo | kine-builder | kine-reviewer | | 0 |
 | U7-T06 | todo | kine-builder | kine-reviewer | | 0 |
+| U8-T02 | todo | kine-builder | kine-reviewer | | 0 |
+| U8-T05 | todo | kine-builder | kine-reviewer | | 0 |
+| U8-T06 | todo | kine-builder | kine-reviewer | | 0 |
+| U8-T07 | todo | kine-builder | kine-reviewer | | 0 |
+| U8-T03 | todo | kine-builder | kine-reviewer | | 0 |
+| U8-T08 | todo | kine-builder | kine-reviewer | | 0 |
+| U8-T04 | todo | kine-builder | kine-reviewer | | 0 |
 
 ## Token use per slice (owner fills from `out/run/usage.tsv` at slice close)
 
