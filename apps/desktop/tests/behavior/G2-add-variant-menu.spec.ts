@@ -32,7 +32,7 @@ test('G2 add variant: one section per look, the button after the last; Enter add
 test('G2 add variant: a section Upload opens its dialog for that variant; Esc closes it and focus returns to Upload; Add sends sheet.upload', async ({ page }) => {
   const panel = await openElement(page, 'Ferry ticket');
   const section = panel.getByTestId('variant-section').nth(1);
-  const upload = section.getByRole('button', { name: 'Upload' });
+  const upload = section.getByRole('button', { name: 'Upload', exact: true });
   await upload.click();
   const dialog = page.getByRole('dialog', { name: 'Upload sheet' });
   await expect(dialog).toBeVisible();

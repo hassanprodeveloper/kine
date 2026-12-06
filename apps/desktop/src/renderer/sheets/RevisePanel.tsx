@@ -1,13 +1,14 @@
 // Inspect and revise a sheet (DL-98 (2), (3); A-106): one `Dialog` on the shared shell. "Inspect" runs `sheet.inspect` (Claude looks at the
 // sheet; `Progress` indeterminate and "Claude is inspecting…" while it runs) and lists the issues as a checklist with the suggestions.
-// The instruction is a `k-input--area`; the extend presets are `k-btn--sm` toggles (a preset sends mode `extend`); the model `k-sel`
+// The instruction is a kit TextArea; the extend presets are one kit ToggleButtonGroup (a preset sends mode `extend`); the kit Model select
 // lists image models that take a reference image. "Revise sheet" sends `sheet.revise`.
 import { useEffect, useState } from 'react';
 import type { CatalogModelsResult, SheetInspectOutput } from '@kine/schema';
 import { getKine } from '../kine';
-import { Badge, Button, Progress, TextArea } from '../ui';
-import { Dialog } from './Dialog';
+import { Badge, Progress } from '../ui';
+import { Button, Checkbox, Dialog, DialogBody, DialogFooter, Heading, Modal, Select, SelectItem, TextArea, ToggleButton, ToggleButtonGroup } from '../ui/kit';
 import css from './VariantSection.module.css';
+import styles from './SheetPanels.module.css';
 
 export const INSPECTING = 'Claude is inspecting…';
 
@@ -81,80 +82,75 @@ export function RevisePanelView(p: RevisePanelViewProps) {
   const ready = (p.preset !== null || p.instruction.trim() !== '') && !p.busy;
   return (
     <>
-      <div className="k-section">
-        <div className="k-overline">Inspect</div>
-        {p.inspecting ? (
-          <div className={css['stack']}>
-            <span>{INSPECTING}</span>
-            <Progress indeterminate label={INSPECTING} />
-          </div>
-        ) : p.result !== null ? (
-          <div className={css['stack']} data-testid="inspect-result">
-            {p.result.issues.length === 0 ? <span className="k-field__help">No issues found.</span> : null}
-            {p.result.issues.map((issue, n) => (
-              <label key={n} className="k-check" data-testid="inspect-issue">
-                <input type="checkbox" checked={p.ticked.has(n)} onChange={(e) => p.onTick(n, e.target.checked)} />
-                <span>{issue.note}</span>
-                <Badge tone={issue.severity === 'high' ? 'danger' : 'neutral'}>{issue.severity}</Badge>
-              </label>
-            ))}
-            {p.result.suggestions.length > 0 ? (
-              <ul className="k-field__help" data-testid="inspect-suggestions">
-                {p.result.suggestions.map((s, n) => (
-                  <li key={n}>{s}</li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        ) : (
-          <Button variant="secondary" onClick={p.onInspect}>
-            Inspect
-          </Button>
-        )}
-        {p.inspectError !== null ? <span className="k-field__help" role="alert">{p.inspectError}</span> : null}
-      </div>
-      <div className="k-section">
-        <div className="k-field">
-          <label className="k-field__label" htmlFor="revise-instruction">
-            What should change?
-          </label>
-          <TextArea id="revise-instruction" rows={4} value={p.instruction} disabled={p.preset !== null || p.busy} onChange={(e) => p.onInstruction(e.target.value)} />
+      <DialogBody className={styles['body']}>
+        <div className={styles['section']}>
+          <div className="k-overline">Inspect</div>
+          {p.inspecting ? (
+            <div className={css['stack']}>
+              <span>{INSPECTING}</span>
+              <Progress indeterminate label={INSPECTING} />
+            </div>
+          ) : p.result !== null ? (
+            <div className={css['stack']} data-testid="inspect-result">
+              {p.result.issues.length === 0 ? <span className="k-field__help">No issues found.</span> : null}
+              {p.result.issues.map((issue, n) => (
+                <div key={n} className={styles['row']} data-testid="inspect-issue">
+                  <Checkbox isSelected={p.ticked.has(n)} onChange={(on) => p.onTick(n, on)}>
+                    {issue.note}
+                  </Checkbox>
+                  <Badge tone={issue.severity === 'high' ? 'danger' : 'neutral'}>{issue.severity}</Badge>
+                </div>
+              ))}
+              {p.result.suggestions.length > 0 ? (
+                <ul className="k-field__help" data-testid="inspect-suggestions">
+                  {p.result.suggestions.map((s, n) => (
+                    <li key={n}>{s}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : (
+            <Button variant="secondary" onPress={p.onInspect}>
+              Inspect
+            </Button>
+          )}
+          {p.inspectError !== null ? <span className="k-field__help" role="alert">{p.inspectError}</span> : null}
         </div>
-        <div className="k-overline">Extend</div>
-        <div className={css['actions']} role="group" aria-label="Extend presets">
-          {EXTEND_PRESETS.map((x) => (
-            <button key={x.id} type="button" className="k-btn k-btn--secondary k-btn--sm" aria-pressed={p.preset === x.id} data-preset={x.id} disabled={p.busy} onClick={() => p.onPreset(p.preset === x.id ? null : x.id)}>
-              {x.label}
-            </button>
-          ))}
-        </div>
-        <div className="k-field">
-          <label className="k-field__label" htmlFor="revise-model">
-            Model
-          </label>
-          <select id="revise-model" className="k-sel" value={p.modelId ?? ''} disabled={p.models.length === 0 || p.busy} onChange={(e) => p.onModel(e.target.value)}>
-            {p.models.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
+        <div className={styles['section']}>
+          <TextArea id="revise-instruction" label="What should change?" value={p.instruction} isDisabled={p.preset !== null || p.busy} onChange={p.onInstruction} />
+          <div className="k-overline">Extend</div>
+          <ToggleButtonGroup
+            aria-label="Extend"
+            selectionMode="single"
+            isDisabled={p.busy}
+            selectedKeys={p.preset !== null ? [p.preset] : []}
+            onSelectionChange={(keys) => p.onPreset([...keys][0] !== undefined ? String([...keys][0]) : null)}
+          >
+            {EXTEND_PRESETS.map((x) => (
+              <ToggleButton key={x.id} id={x.id} variant="secondary" data-preset={x.id}>
+                {x.label}
+              </ToggleButton>
             ))}
-          </select>
+          </ToggleButtonGroup>
+          <Select id="revise-model" label="Model" items={p.models} selectedKey={p.modelId} isDisabled={p.models.length === 0 || p.busy} onSelectionChange={(k) => { if (k !== null) p.onModel(String(k)); }}>
+            {(m) => <SelectItem id={m.id} textValue={m.name}>{m.name}</SelectItem>}
+          </Select>
           {p.models.length === 0 ? <span className="k-field__help">No listed image model takes a reference image; the default model is used.</span> : null}
+          {p.error !== null ? (
+            <span className="k-field__help" role="alert">
+              {p.error}
+            </span>
+          ) : null}
         </div>
-        {p.error !== null ? (
-          <span className="k-field__help" role="alert">
-            {p.error}
-          </span>
-        ) : null}
-      </div>
-      <div className="k-dialog__actions">
-        <Button variant="secondary" onClick={p.onCancel}>
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="secondary" onPress={p.onCancel}>
           Cancel
         </Button>
-        <Button variant="primary" disabled={!ready} onClick={p.onRevise}>
+        <Button variant="primary" isDisabled={!ready} onPress={p.onRevise}>
           Revise sheet
         </Button>
-      </div>
+      </DialogFooter>
     </>
   );
 }
@@ -220,8 +216,10 @@ export function RevisePanel({ projectId, lookId, fromTakeId, variantName, autoIn
   };
 
   return (
-    <Dialog title={`Revise sheet · ${variantName}`} onClose={onClose}>
-      <RevisePanelView
+    <Modal isOpen isDirty={instruction.trim() !== '' || preset !== null || ticked.size > 0} className={`react-aria-Modal ${styles['modal']}`} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <Dialog>
+        <Heading slot="title">{`Revise sheet · ${variantName}`}</Heading>
+        <RevisePanelView
         inspecting={inspecting}
         result={result}
         inspectError={inspectError}
@@ -240,6 +238,7 @@ export function RevisePanel({ projectId, lookId, fromTakeId, variantName, autoIn
         onCancel={onClose}
         onRevise={revise}
       />
-    </Dialog>
+      </Dialog>
+    </Modal>
   );
 }

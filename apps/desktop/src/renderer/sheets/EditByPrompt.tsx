@@ -1,11 +1,11 @@
 // Edit an element by prompt (V4-T04, DL-98 (3)(4)(5), A-V4-T04-1): under a locked variant's version strip, one instruction field and
 // an **Edit** button sending `sheet.revise {lookId, instruction, mode: 'revise'}` (no `fromTakeId`: the engine revises from the locked
-// sheet and adds a new version; the locked one stays locked until "Use this version"). The model `k-sel` lists reference-capable
+// sheet and adds a new version; the locked one stays locked until "Use this version"). The kit Model select lists reference-capable
 // image models as in `RevisePanel`; the `sheet.quote` label shows the cost.
 import { useEffect, useState } from 'react';
 import { quoteLabel } from '@kine/schema';
 import { getKine } from '../kine';
-import { Button, TextArea, Tooltip } from '../ui';
+import { Button, Select, SelectItem, TextArea } from '../ui/kit';
 import { referenceModels } from './RevisePanel';
 import css from './VariantSection.module.css';
 
@@ -39,35 +39,21 @@ export function EditByPromptView(p: EditByPromptViewProps) {
   return (
     <div className={`nodrag ${css['stack']}`} data-testid="edit-by-prompt">
       <div className="k-overline">Edit by prompt</div>
-      <div className="k-field">
-        <label className="k-field__label" htmlFor="edit-by-prompt-text">
-          Describe the change
-        </label>
-        <TextArea id="edit-by-prompt-text" rows={2} value={p.instruction} disabled={!p.locked || p.busy} onChange={(e) => p.onInstruction(e.target.value)} />
-      </div>
-      <div className="k-field">
-        <select className="k-sel" aria-label="Model" value={p.modelId ?? ''} disabled={!p.locked || p.models.length === 0 || p.busy} onChange={(e) => p.onModel(e.target.value)}>
-          {p.models.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-      </div>
+      <TextArea id="edit-by-prompt-text" label="Describe the change" value={p.instruction} isDisabled={!p.locked || p.busy} onChange={p.onInstruction} />
+      <Select aria-label="Model" items={p.models} selectedKey={p.modelId} isDisabled={!p.locked || p.models.length === 0 || p.busy} onSelectionChange={(k) => { if (k !== null) p.onModel(String(k)); }}>
+        {(m) => <SelectItem id={m.id} textValue={m.name}>{m.name}</SelectItem>}
+      </Select>
       <div className={css['actions']}>
-        {reason !== null ? (
-          <Tooltip text={reason}>
-            <Button variant="secondary" disabled={!ready} onClick={p.onEdit}>
-              Edit
-            </Button>
-          </Tooltip>
-        ) : (
-          <Button variant="secondary" disabled={!ready} onClick={p.onEdit}>
-            Edit
-          </Button>
-        )}
+        <Button variant="secondary" isDisabled={!ready} aria-describedby={reason !== null ? 'edit-by-prompt-reason' : undefined} onPress={p.onEdit}>
+          Edit
+        </Button>
         {p.quote !== null ? <span className="k-field__help">{p.quote}</span> : null}
       </div>
+      {reason !== null ? (
+        <span id="edit-by-prompt-reason" className="k-field__help">
+          {reason}
+        </span>
+      ) : null}
       {p.error !== null ? (
         <span className="k-field__help" role="alert">
           {p.error}

@@ -1,0 +1,46 @@
+/* Kit Modal sizes for the sheet panels: a doubled class beats the kit's .react-aria-Modal max-width (DUX5 keeps the margin). */
+.modal.modal {
+  width: 560px;
+  max-width: min(560px, calc(100% - 2 * var(--space-6)));
+}
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  /* room for the focus rings of the first and last controls */
+  padding: var(--space-1);
+  margin: calc(-1 * var(--space-1));
+}
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.well {
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  text-align: center;
+}
+.hint {
+  color: var(--text-secondary);
+}
+.footer {
+  align-items: center;
+}
+/* the kit button keeps its label on one line inside the centred well */
+.well button {
+  white-space: nowrap;
+  flex: none;
+}

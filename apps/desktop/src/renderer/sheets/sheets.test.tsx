@@ -100,7 +100,7 @@ describe('other views', () => {
     const p = { kind: 'character', draft, models, modelId: 'nano-banana', lockedNames: ['Jacket'], onDescription: noop, onModel: noop, onPrompt: noop, onCancel: noop, onWritePrompt: noop, onGenerate: noop };
     const html = renderToStaticMarkup(<GenerateSheetPanelView {...p} />);
     expect(html).not.toContain('Look name');
-    expect(html).toContain('k-sel');
+    expect(html).toContain('react-aria-Select');
     expect(html).toContain('Nano Banana');
     expect(html).toContain('Describe the look');
     expect(html).toContain('The locked Jacket sheet is attached automatically.');

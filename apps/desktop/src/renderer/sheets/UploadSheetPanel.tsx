@@ -5,8 +5,9 @@
 import { useState } from 'react';
 import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
-import { Badge, Button } from '../ui';
-import { Dialog } from './Dialog';
+import { Badge } from '../ui';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal } from '../ui/kit';
+import styles from './SheetPanels.module.css';
 
 export interface PickedFile {
   path: string;
@@ -33,52 +34,41 @@ export function UploadSheetPanelView(p: UploadSheetPanelViewProps) {
   const ready = p.file !== null && p.file.ok;
   return (
     <>
-      <div
-        style={{
-          border: '1px dashed var(--border-strong)',
-          borderRadius: 'var(--radius-md)',
-          padding: 20,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: 8,
-          color: 'var(--text-secondary)',
-          font: '400 13px/18px var(--font-sans)',
-          textAlign: 'center',
-        }}
-      >
-        <Icon name="upload" size={26} />
-        <div>Choose a sheet from this computer</div>
-        <span className="k-field__help">PNG or JPG. One image holding every view.</span>
-        <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={p.busy} onClick={p.onChoose}>
-          <Icon name="image" size={15} />
-          Choose file
-        </button>
-      </div>
-      {p.file !== null && p.file.ok ? (
-        <div className="k-section" data-testid="upload-selected">
-          <div className="k-overline">Selected file</div>
-          <div>
-            <div className="k-code">{baseName(p.file.path)}</div>
-            <div className="k-node__sub" style={{ marginTop: 4 }}>
-              {p.file.width !== null && p.file.height !== null ? `${p.file.width} × ${p.file.height} · ` : ''}copied into the film folder
+      <DialogBody className={styles['body']}>
+        <div className={styles['well']}>
+          <Icon name="upload" size={26} />
+          <div>Choose a sheet from this computer</div>
+          <span className="k-field__help">PNG or JPG. One image holding every view.</span>
+          <Button variant="secondary" size="sm" isDisabled={p.busy} onPress={p.onChoose}>
+            <Icon name="image" size={15} />
+            Choose file
+          </Button>
+        </div>
+        {p.file !== null && p.file.ok ? (
+          <div className={styles['section']} data-testid="upload-selected">
+            <div className="k-overline">Selected file</div>
+            <div>
+              <div className="k-code">{baseName(p.file.path)}</div>
+              <div className="k-node__sub" style={{ marginTop: 4 }}>
+                {p.file.width !== null && p.file.height !== null ? `${p.file.width} × ${p.file.height} · ` : ''}copied into the film folder
+              </div>
             </div>
           </div>
-        </div>
-      ) : null}
-      {p.error !== null ? (
-        <div role="alert">
-          <Badge tone="danger">{p.error}</Badge>
-        </div>
-      ) : null}
-      <div className="k-dialog__actions">
-        <Button variant="secondary" onClick={p.onCancel}>
+        ) : null}
+        {p.error !== null ? (
+          <div role="alert">
+            <Badge tone="danger">{p.error}</Badge>
+          </div>
+        ) : null}
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="secondary" onPress={p.onCancel}>
           Cancel
         </Button>
-        <Button variant="primary" disabled={p.busy || !ready} onClick={p.onAdd}>
+        <Button variant="primary" isDisabled={p.busy || !ready} onPress={p.onAdd}>
           Add
         </Button>
-      </div>
+      </DialogFooter>
     </>
   );
 }
@@ -121,8 +111,11 @@ export function UploadSheetPanel({ projectId, lookId, onClose }: UploadSheetPane
       });
   };
   return (
-    <Dialog title="Upload sheet" onClose={onClose}>
-      <UploadSheetPanelView file={file} busy={busy} error={error} onChoose={choose} onCancel={onClose} onAdd={add} />
-    </Dialog>
+    <Modal isOpen isDirty={file !== null && file.ok} className={`react-aria-Modal ${styles['modal']}`} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <Dialog>
+        <Heading slot="title">Upload sheet</Heading>
+        <UploadSheetPanelView file={file} busy={busy} error={error} onChoose={choose} onCancel={onClose} onAdd={add} />
+      </Dialog>
+    </Modal>
   );
 }

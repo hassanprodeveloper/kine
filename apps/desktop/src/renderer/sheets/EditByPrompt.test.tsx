@@ -23,10 +23,12 @@ describe('EditByPrompt (V4-T04)', () => {
     expect(html).toContain('Describe the change');
   });
 
-  it('an unlocked look shows the disabled state with the tooltip', () => {
+  it('an unlocked look shows the disabled state with a visible reason line', () => {
     const html = renderToStaticMarkup(<EditByPromptView {...base} locked={false} instruction="x" />);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Edit/);
-    expect(html).toContain(`role="tooltip"`);
+    expect(html).not.toContain('role="tooltip"');
+    expect(html).toContain('aria-describedby="edit-by-prompt-reason"');
+    expect(html).toMatch(/id="edit-by-prompt-reason"[^>]*>Lock a version first\./);
     expect(html).toContain(LOCK_FIRST);
   });
 });

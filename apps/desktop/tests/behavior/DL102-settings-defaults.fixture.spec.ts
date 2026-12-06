@@ -67,5 +67,5 @@ test('DL102 the Generate sheet dialog opens on the default image model', async (
   await panel.getByTestId('variant-section').nth(0).getByRole('button', { name: 'Generate with AI' }).click();
   const dialog = page.getByRole('dialog', { name: 'Generate sheet · Sarah · Variant 1' });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByLabel('Model')).toHaveValue('nano-banana');
+  await expect(dialog.getByRole('button', { name: /Model/ })).toContainText('Nano Banana');
 });

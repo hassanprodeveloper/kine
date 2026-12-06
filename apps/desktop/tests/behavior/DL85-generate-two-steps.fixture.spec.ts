@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pickOption } from './helpers/kit';
 
 // DL-85 (headless, live-seeded `elements-sarah`): "Generate with AI" on Sarah's Variant 1 opens "Generate sheet · Sarah · Variant 1" with a
 // model select and a required description. "Generate prompt" shows the loader (the stub engine answers after a delay), then the prompt;
@@ -62,7 +63,8 @@ test('DL85 closing and reopening while Claude writes keeps the loader, then show
 
 test('DL85 Generate sheet sends the chosen model and the prompt, then closes', async ({ page }) => {
   const dialog = await openDialog(page, true);
-  await dialog.getByLabel('Model').selectOption({ label: 'Nano Banana' });
+  await dialog.getByRole('button', { name: /Model/ }).click();
+  await pickOption(page.getByRole('listbox', { name: 'Model' }), 'Nano Banana');
   await dialog.getByLabel('Describe the look').fill('Torn jacket');
   await dialog.getByRole('button', { name: 'Generate prompt' }).click();
   await expect(dialog.getByLabel('Sheet prompt')).toHaveValue('Fixture sheet prompt written by Claude.');

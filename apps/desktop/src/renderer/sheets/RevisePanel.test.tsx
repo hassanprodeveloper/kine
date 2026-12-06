@@ -40,12 +40,12 @@ describe('RevisePanel (DL-98, S19-T07)', () => {
     expect(html).toContain('Show both hands');
     expect(html).toContain('checked');
     expect(html).toContain('data-preset="poses"');
-    expect(html).toContain('aria-pressed="true"');
+    expect(html).toMatch(/aria-checked="true"[^>]*data-preset="poses"|data-preset="poses"[^>]*aria-checked="true"|data-selected="true"[^>]*data-preset="poses"|data-preset="poses"[^>]*data-selected="true"/);
     expect(html).toContain('Revise sheet');
   });
 
   it('Revise sheet is disabled without an instruction or preset', () => {
-    expect(renderToStaticMarkup(<RevisePanelView {...base} />)).toMatch(/<button[^>]*disabled=""[^>]*>Revise sheet/);
+    expect(renderToStaticMarkup(<RevisePanelView {...base} />)).toMatch(/<button[^>]*disabled=""[^>]*>(?:<span>)?Revise sheet/);
     expect(renderToStaticMarkup(<RevisePanelView {...base} instruction="red jacket" />)).not.toMatch(/disabled=""[^>]*>Revise sheet/);
   });
 
