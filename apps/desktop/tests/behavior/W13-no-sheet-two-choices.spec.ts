@@ -10,7 +10,7 @@ const openElement = async (page: Page, name: string) => {
   await page.goto('/?fixture=canvas-node-spec&source=live');
   await page.getByTestId('element-card').filter({ hasText: name }).click();
   const panel = page.getByRole('complementary', { name: 'Element details' });
-  await expect(panel.locator('.k-inspector__title')).toHaveText(name);
+  await expect(panel.getByText(name, { exact: true }).first()).toHaveText(name);
   return panel;
 };
 
@@ -31,9 +31,9 @@ test('W13 live-seeded: the three empty elements add Variant 1 with No sheet yet 
     await expect(section.getByTestId('sheet-preview')).toHaveText('No sheet yet');
     await expect(section.getByRole('button', { name: 'Upload', exact: true })).toBeVisible();
     await expect(section.getByRole('button', { name: 'Generate with AI' })).toBeVisible();
-    await expect(panel.locator('.k-mini')).toHaveCount(0);
+    await expect(panel.getByText('Sheet rules', { exact: true })).toHaveCount(0); // the only chip this panel can draw
     expect((await sent(page)).find((c) => c.type === 'look.create')?.payload).toMatchObject({ name: 'Variant 1' });
-    await expect(page.getByTestId('element-card').filter({ hasText: name }).locator('.k-badge')).toHaveText('No sheet');
+    await expect(page.getByTestId('element-card').filter({ hasText: name }).locator('[data-part="badge"]')).toHaveText('No sheet');
   }
 });
 

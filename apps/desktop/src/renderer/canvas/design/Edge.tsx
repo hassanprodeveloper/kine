@@ -29,6 +29,7 @@ export function Edge({ from, to, active = false, dashed = false, id }: EdgeProps
       d={edgePath(from, to)}
       strokeDasharray={dashed ? '5 5' : undefined}
       data-edge={id}
+      data-active={active}
     />
   );
 }

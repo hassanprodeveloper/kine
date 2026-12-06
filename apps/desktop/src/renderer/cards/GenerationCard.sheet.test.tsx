@@ -40,7 +40,7 @@ describe('GenerationCard on a sheet card (Q-2-57)', () => {
 
   it('a shot card is the design video card: no badge unless approved (DL-131), duration pill, shot id and prompt', () => {
     const html = render(<GenerationCard cardId="vc1" shotId="SH01" prompt="A paper crane lands." durationSec={4} />);
-    expect(html).toMatch(/<div class="k-vcard k-vcard--ready" data-shot="SH01" data-testid="generation-card"/);
+    expect(html).toMatch(/<div class="k-vcard k-vcard--ready" data-shot="SH01" data-card-state="ready" data-selected="false" data-testid="generation-card"/);
     expect(html).not.toContain('card-badge'); // a ready (not approved) card shows no state badge
     expect(html).toContain('<span class="k-pill k-pill--l">4 s</span>');
     expect(html).toContain('data-testid="card-meta">1 take</span>'); // DL-131: the take count is in the meta line, not a pill

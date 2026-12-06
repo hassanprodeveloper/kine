@@ -8,7 +8,7 @@ test('W7 live-seeded: Open editor is disabled, the node is planned, and Tab skip
   await page.goto('/?fixture=canvas-full-pipeline&source=live');
   const editor = page.getByTestId('editor-node');
   await expect(editor).toContainText('Planned · v1.1');
-  await expect(editor.locator('.k-node')).toHaveClass(/k-node--planned/);
+  await expect(editor.locator('[data-kind]')).toHaveAttribute('data-frame', 'planned');
   const open = editor.getByRole('button', { name: 'Open editor' });
   await expect(open).toBeDisabled();
   const film = page.getByTestId('film-node');

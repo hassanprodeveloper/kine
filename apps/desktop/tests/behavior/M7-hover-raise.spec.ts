@@ -4,7 +4,7 @@ import { openHomeA, tokenColor } from './home-a';
 // M7: hover raises a border from border to border-strong and a surface to surface-hover. No scale, lift or glow.
 test('M7 history card hover raises the border to border-strong without transform or shadow', async ({ page }) => {
   await openHomeA(page);
-  const card = page.locator('.k-gen[data-state="waiting"]');
+  const card = page.locator('[data-state="waiting"]');
   await expect(card).toHaveCSS('border-top-color', await tokenColor(page, '--border'));
   await card.hover();
   await expect(card).toHaveCSS('border-top-color', await tokenColor(page, '--border-strong'));
@@ -12,9 +12,9 @@ test('M7 history card hover raises the border to border-strong without transform
   await expect(card).toHaveCSS('box-shadow', 'none');
 });
 
-test('M7 kit button and k-chip hover change the surface with no transform or shadow', async ({ page }) => {
+test('M7 kit button and filter chip hover change the surface with no transform or shadow', async ({ page }) => {
   await openHomeA(page);
-  const retry = page.locator('.k-gen[data-state="failed"]').getByRole('button', { name: 'Retry' });
+  const retry = page.locator('[data-state="failed"]').getByRole('button', { name: 'Retry' });
   const chip = page.getByRole('button', { name: 'Favorites' });
   const bg = (el: typeof chip) => el.evaluate((n) => getComputedStyle(n).backgroundColor);
   const restRetry = await bg(retry);

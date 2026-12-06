@@ -10,7 +10,7 @@ type Sent = { type: string; payload: Record<string, unknown> }[];
 
 test('DL93 the card has no model chip; the panel shows the default, lists usable video models, and a pick sends shot.update', async ({ page }) => {
   await page.goto('/?fixture=canvas-full-pipeline&source=live');
-  const card = page.locator('.k-vcard--empty[data-shot="SH05"]');
+  const card = page.locator('[data-card-state="empty"][data-shot="SH05"]');
   await expect(card).toBeVisible({ timeout: 15_000 });
   await expect(card.getByTestId('model-chip')).toHaveCount(0);
   await card.click({ position: { x: 20, y: 10 } });
@@ -29,7 +29,7 @@ test('DL93 the card has no model chip; the panel shows the default, lists usable
 
 test('DL93 a shot with an unusable model shows the warning row in its panel, not on the card', async ({ page }) => {
   await page.goto('/?fixture=canvas-full-pipeline&source=live');
-  const card = page.locator('.k-vcard--waiting[data-shot="SH04"]');
+  const card = page.locator('[data-card-state="waiting"][data-shot="SH04"]');
   await expect(card).toBeVisible({ timeout: 15_000 });
   await expect(card.getByTestId('model-warning')).toHaveCount(0);
   await card.click({ position: { x: 20, y: 10 } });

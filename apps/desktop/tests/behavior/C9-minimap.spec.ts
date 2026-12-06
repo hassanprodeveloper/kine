@@ -6,7 +6,7 @@ const URL = '/?fixture=canvas-app-view&source=live';
 test('C9 live: the minimap is hidden below a 1100px window width', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(URL);
-  const minimap = page.locator('.k-minimap');
+  const minimap = page.getByLabel('Canvas overview', { exact: true });
   await expect(minimap).toBeVisible();
   await page.setViewportSize({ width: 1099, height: 900 });
   await expect(minimap).toHaveCount(0);

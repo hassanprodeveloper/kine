@@ -10,7 +10,7 @@ test('W5 live-seeded: the Idea node renders its content and its buttons do nothi
   await expect(idea).toContainText('Optional');
   await expect(idea).toContainText('A ferry pilot on her last crossing');
   await expect(idea).toContainText('3 acts · 9 beats');
-  for (const chip of ['Drama', 'Quiet', '24 min', 'Adults']) await expect(idea.locator('.k-mini', { hasText: chip })).toBeVisible();
+  for (const chip of ['Drama', 'Quiet', '24 min', 'Adults']) await expect(idea.getByText(chip, { exact: true })).toBeVisible();
   const before = await page.evaluate(() => (window as unknown as { __kineFixtureCommands: unknown[] }).__kineFixtureCommands.length);
   await idea.getByRole('button', { name: 'Edit' }).click();
   await idea.getByRole('button', { name: 'Regenerate' }).click();

@@ -91,7 +91,7 @@ function Poster(p: VideoCardProps) {
   const lod = p.lod === true;
   const proxy = !lod && p.proxySrc !== undefined;
   return (
-    <div className="k-poster">
+    <div className="k-poster" data-part="poster">
       {!lod && WITH_POSTER.has(state) && p.posterSrc !== undefined && (
         <img key={p.posterKey} style={MEDIA} src={p.posterSrc} alt="" draggable={false} onError={p.onPosterError} />
       )}
@@ -175,7 +175,7 @@ export function VideoCard(p: VideoCardProps) {
   const cls = `k-vcard${modifier}${selected ? ' k-vcard--selected' : ''}`;
   if (state === 'preparing') {
     return (
-      <div className={cls} data-shot={shotId} {...rootProps}>
+      <div className={cls} data-shot={shotId} data-card-state={state} data-selected={selected} {...rootProps}>
         <Poster {...p} />
         <div className="k-vcard__row">
           <span className="k-vcard__id">{shotId}</span>
@@ -189,7 +189,7 @@ export function VideoCard(p: VideoCardProps) {
   // DL-131: only the unknown card keeps a control (Resubmit); Retry and Generate live in the details panel.
   const retry = state === 'unknown';
   return (
-    <div className={cls} data-shot={shotId} {...rootProps}>
+    <div className={cls} data-shot={shotId} data-card-state={state} data-selected={selected} {...rootProps}>
       <Poster {...p} />
       <div className="k-vcard__row">
         <span className="k-vcard__id">{shotId}</span>
@@ -198,9 +198,9 @@ export function VideoCard(p: VideoCardProps) {
         </span>
       </div>
       {state === 'failed' ? (
-        <div className="k-vcard__err" data-testid="card-note">{p.message}</div>
+        <div className="k-vcard__err" data-part="error" data-testid="card-note">{p.message}</div>
       ) : state === 'paused' || state === 'unknown' ? (
-        <div className="k-vcard__warn" data-testid="card-note">{p.message}</div>
+        <div className="k-vcard__warn" data-part="warning" data-testid="card-note">{p.message}</div>
       ) : (p.prompt ?? '') !== '' ? (
         <div className="k-vcard__prompt">{p.prompt}</div>
       ) : null}

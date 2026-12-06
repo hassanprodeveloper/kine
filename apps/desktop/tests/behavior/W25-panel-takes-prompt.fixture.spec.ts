@@ -6,7 +6,7 @@ test.use({ viewport: { width: 3528, height: 1560 } });
 
 test('The Takes section, Re-roll, Compare and Move left/right are hidden for now (PLAN Open items)', async ({ page }) => {
   await page.goto('/?fixture=compare-takes&source=live');
-  const card = page.locator('[data-testid="generation-card"].k-vcard--ready').filter({ hasText: 'SH02' }).first();
+  const card = page.locator('[data-testid="generation-card"][data-card-state="ready"]').filter({ hasText: 'SH02' }).first();
   await expect(card).toBeVisible({ timeout: 15_000 });
   await card.click({ position: { x: 20, y: 10 } });
   const panel = page.getByRole('complementary', { name: 'Inspector' });
@@ -19,7 +19,7 @@ test('The Takes section, Re-roll, Compare and Move left/right are hidden for now
 
 test('a prompt is a small scrolling box; the icon button previews it in a dialog', async ({ page }) => {
   await page.goto('/?fixture=canvas-full-pipeline&source=live');
-  await page.locator('.k-vcard--ready').first().click({ position: { x: 20, y: 10 } });
+  await page.locator('[data-card-state="ready"]').first().click({ position: { x: 20, y: 10 } });
   const panel = page.getByRole('complementary', { name: 'Inspector' });
   const box = panel.getByTestId('prompt-box').first();
   await expect(box).toBeVisible();

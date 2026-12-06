@@ -122,7 +122,7 @@ export function ShotsNodeView({ title, sub, badge, cards, items, summary, action
       {error === undefined ? null : (
         <FormMessage>{error}</FormMessage>
       )}
-      <div className="k-node__foot">
+      <div className="k-node__foot" data-part="foot">
         <span className="k-node__sub">{summary}</span>
         <span className="k-spacer" />
         {frame !== undefined && onRetry !== undefined && (

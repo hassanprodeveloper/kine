@@ -11,7 +11,7 @@ test.use({ viewport: { width: 3528, height: 1560 } }); // the canvas-full-pipeli
 
 test('C11 live-seeded: the waiting card has Generate disabled, approval enables it and submits nothing', async ({ page }) => {
   await page.goto('/?fixture=canvas-full-pipeline&source=live');
-  const waiting = page.locator('.k-vcard--waiting', { hasText: 'SH04' });
+  const waiting = page.locator('[data-card-state="waiting"]', { hasText: 'SH04' });
   await expect(waiting).toHaveCount(1);
   await expect(waiting.getByTestId('card-note')).toHaveText('After SH03 is approved');
   // DL-131: Generate is in the details panel; the card has none.
@@ -32,7 +32,7 @@ test('C11 live-seeded: the waiting card has Generate disabled, approval enables 
       return { entities: { ...s.entities, shots: { ...shots, [id]: { ...shots[id]!, status: 'approved' } } } };
     });
   });
-  const empty = page.locator('.k-vcard--empty', { hasText: 'SH04' });
+  const empty = page.locator('[data-card-state="empty"]', { hasText: 'SH04' });
   await expect(empty).toHaveCount(1);
   expect(await page.evaluate(() => ((window as unknown as Win).__kineFixtureCommands as { type: string }[]).filter((c) => !['shot.preflight', 'node.place'].includes(c.type)))).toEqual([]); // approving submits nothing
   await expect(generate).toBeEnabled();

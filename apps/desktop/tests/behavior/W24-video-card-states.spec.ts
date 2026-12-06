@@ -8,7 +8,7 @@ const REFRESH = 'svg.lucide-refresh-cw';
 
 test('W24 static specimen: every state, its badge, its line and the single refresh glyph on unknown', async ({ page }) => {
   await page.goto('/?fixture=canvas-node-spec');
-  const card = (state: string) => page.locator(`.k-vcard--${state}`).first();
+  const card = (state: string) => page.locator(`[data-card-state="${state}"]`).first();
   const badges: Record<string, string> = {
     preparing: 'Preparing',
     empty: 'Not generated',
@@ -24,38 +24,38 @@ test('W24 static specimen: every state, its badge, its line and the single refre
   };
   // DL-131: only an approved card shows a state badge, under the shot name; the other states show their line or poster text.
   for (const [state, text] of Object.entries(badges)) {
-    if (state === 'approved') await expect(card(state).getByTestId('card-badge').locator('.k-badge'), state).toHaveText(text);
+    if (state === 'approved') await expect(card(state).getByTestId('card-badge').locator('[data-part="badge"]'), state).toHaveText(text);
     else await expect(card(state).getByTestId('card-badge'), state).toHaveCount(0);
   }
 
-  await expect(card('empty').locator('.k-poster')).toContainText('No video yet');
-  await expect(card('waiting').locator('.k-poster')).toContainText('After SH03 is approved');
-  await expect(card('submitting').locator('.k-poster')).toContainText('Sending to provider');
-  await expect(card('paused').locator('.k-vcard__warn')).toHaveText('Offline. Resumes when you reconnect.');
-  await expect(card('failed').locator('.k-vcard__err')).toHaveText('Content filter rejected the prompt.');
-  await expect(card('unknown').locator('.k-vcard__warn')).toHaveText('Submit not confirmed. Check status.');
-  await expect(card('failed')).toHaveClass(/k-vcard--failed/);
+  await expect(card('empty').locator('[data-part="poster"]')).toContainText('No video yet');
+  await expect(card('waiting').locator('[data-part="poster"]')).toContainText('After SH03 is approved');
+  await expect(card('submitting').locator('[data-part="poster"]')).toContainText('Sending to provider');
+  await expect(card('paused').locator('[data-part="warning"]')).toHaveText('Offline. Resumes when you reconnect.');
+  await expect(card('failed').locator('[data-part="error"]')).toHaveText('Content filter rejected the prompt.');
+  await expect(card('unknown').locator('[data-part="warning"]')).toHaveText('Submit not confirmed. Check status.');
+  await expect(card('failed')).toHaveAttribute('data-card-state', 'failed');
 
   // DL-131: the refresh glyph appears once in the specimen row, on the unknown card (Retry of a failed card is in the details panel).
-  const withGlyph = await page.locator('.k-vcard').evaluateAll((cards, d) => cards.filter((c) => c.querySelector(d) !== null).map((c) => c.className), REFRESH);
+  const withGlyph = await page.locator('[data-card-state]').evaluateAll((cards, d) => cards.filter((c) => c.querySelector(d) !== null).map((c) => c.getAttribute('data-card-state')), REFRESH);
   expect(withGlyph).toHaveLength(1);
-  expect(withGlyph[0]).toContain('k-vcard--unknown');
+  expect(withGlyph[0]).toBe('unknown');
 });
 
 test('W24 live-seeded: the Shots strips show the seeded cards in the states their rows name', async ({ page }) => {
   await page.goto('/?fixture=canvas-full-pipeline&source=live');
   const strips = page.getByTestId('shots-node');
   await expect(strips).toHaveCount(3);
-  const states = (i: number) => strips.nth(i).locator('[data-testid="generation-card"], .k-vcard--preparing').evaluateAll((els) => els.map((e) => e.className.split(' ').find((c: string) => c.startsWith('k-vcard--')) ?? ''));
-  await expect(strips.nth(0).locator('.k-vcard')).toHaveCount(5);
-  await expect(strips.nth(1).locator('.k-vcard')).toHaveCount(5);
-  await expect(strips.nth(2).locator('.k-vcard')).toHaveCount(3);
-  expect(await states(2)).toEqual(['k-vcard--preparing', 'k-vcard--preparing', 'k-vcard--preparing']);
-  expect(await states(1)).toEqual(['k-vcard--approved', 'k-vcard--ready', 'k-vcard--generating', 'k-vcard--waiting', 'k-vcard--empty']);
-  await expect(strips.nth(1).locator('.k-vcard--waiting .k-poster')).toContainText('After SH03 is approved');
+  const states = (i: number) => strips.nth(i).locator('[data-testid="generation-card"], [data-card-state="preparing"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-card-state') ?? ''));
+  await expect(strips.nth(0).locator('[data-card-state]')).toHaveCount(5);
+  await expect(strips.nth(1).locator('[data-card-state]')).toHaveCount(5);
+  await expect(strips.nth(2).locator('[data-card-state]')).toHaveCount(3);
+  expect(await states(2)).toEqual(['preparing', 'preparing', 'preparing']);
+  expect(await states(1)).toEqual(['approved', 'ready', 'generating', 'waiting', 'empty']);
+  await expect(strips.nth(1).locator('[data-card-state="waiting"] [data-part="poster"]')).toContainText('After SH03 is approved');
   // DL-131: no control on the card; Generate is in the details panel.
-  await expect(strips.nth(1).locator('.k-vcard--empty').getByRole('button')).toHaveCount(0);
-  await expect(strips.nth(1).locator('.k-vcard--generating [data-testid="card-elapsed"]')).toHaveText(/^\d+:\d{2}$/);
+  await expect(strips.nth(1).locator('[data-card-state="empty"]').getByRole('button')).toHaveCount(0);
+  await expect(strips.nth(1).locator('[data-card-state="generating"] [data-testid="card-elapsed"]')).toHaveText(/^\d+:\d{2}$/);
   // The seeded posters are served: an image is drawn in a ready card.
-  await expect(strips.nth(1).locator('.k-vcard--ready .k-poster img').first()).toBeVisible();
+  await expect(strips.nth(1).locator('[data-card-state="ready"] [data-part="poster"] img').first()).toBeVisible();
 });

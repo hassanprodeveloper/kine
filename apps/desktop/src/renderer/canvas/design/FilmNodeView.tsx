@@ -54,20 +54,20 @@ function Thumb({ t }: { t: FilmThumb }) {
   switch (t.type) {
     case 'clip':
       return (
-        <div className="k-thumb" style={t.src !== undefined ? { backgroundImage: `url("${t.src}")`, backgroundSize: 'cover' } : { background: t.color }}>
+        <div className="k-thumb" data-part="thumb" style={t.src !== undefined ? { backgroundImage: `url("${t.src}")`, backgroundSize: 'cover' } : { background: t.color }}>
           <span style={t.src === undefined && t.color === undefined ? { color: 'var(--text-secondary)', textShadow: 'none' } : undefined}>{t.n}</span>
         </div>
       );
     case 'pending':
       return (
-        <div className="k-thumb">
+        <div className="k-thumb" data-part="thumb">
           <Icon name="loader" size={14} />
         </div>
       );
     case 'more':
-      return <div className="k-thumb k-thumb--more">{t.label}</div>;
+      return <div className="k-thumb k-thumb--more" data-part="thumb">{t.label}</div>;
     case 'gap':
-      return <div className="k-thumb k-thumb--gap" style={{ width: '100%' }} />;
+      return <div className="k-thumb k-thumb--gap" data-part="thumb" data-gap style={{ width: '100%' }} />;
   }
 }
 
@@ -77,14 +77,14 @@ export function FilmNodeView({ sub, badge, rows, more, onExportClips, onExportTi
       <div>
         {rows.map((r) => (
           <div className="k-frow" key={r.id}>
-            <div className="k-frow__head">
+            <div className="k-frow__head" data-part="scene-head">
               <span className="k-srow__no">{r.no}</span>
               {r.title}
               <span className="k-node__sub" style={{ marginLeft: 'auto' }}>
                 {r.meta}
               </span>
             </div>
-            <div className="k-fstrip">
+            <div className="k-fstrip" data-part="strip">
               {r.thumbs.map((t, i) => (
                 <Thumb t={t} key={i} />
               ))}
@@ -103,7 +103,7 @@ export function FilmNodeView({ sub, badge, rows, more, onExportClips, onExportTi
         </span>
       </div>
       {onEditBrief === undefined ? null : (
-        <div className="k-node__foot">
+        <div className="k-node__foot" data-part="foot">
           <Button size="sm" onPress={onEditBrief}>
             Edit brief
           </Button>
@@ -155,7 +155,7 @@ export function FilmNodeView({ sub, badge, rows, more, onExportClips, onExportTi
           )}
         </div>
       )}
-      <div className="k-node__foot">
+      <div className="k-node__foot" data-part="foot">
         <Button size="sm" onPress={onExportClips}>
           <Icon name="download" size={15} />
           <span>Export clips</span>

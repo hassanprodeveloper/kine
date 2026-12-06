@@ -48,16 +48,16 @@ export function NodeFrame(props: NodeFrameProps) {
     }
   }
   return (
-    <div className={cls.join(' ')} style={style} data-node={id} data-lod={lod ? '' : undefined}>
+    <div className={cls.join(' ')} style={style} data-node={id} data-kind={kind} data-frame={frame} data-selected={selected} data-lod={lod ? '' : undefined}>
       {ports.in === true && <Handle side="in" />}
       {ports.out === true && <Handle side="out" />}
-      <div className="k-node__head">
+      <div className="k-node__head" data-part="head">
         {icon !== null && (
           <span style={{ color: 'var(--text-secondary)' }}>
             <Icon name={icon} size={16} />
           </span>
         )}
-        <span className="k-node__title">{title}</span>
+        <span className="k-node__title" data-part="title">{title}</span>
         {sub !== undefined && !lod && <span className="k-node__sub">{sub}</span>}
         <Badge {...badge} />
       </div>

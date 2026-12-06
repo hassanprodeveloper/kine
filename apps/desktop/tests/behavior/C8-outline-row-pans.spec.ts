@@ -18,12 +18,12 @@ test('C8 clicking an outline row selects its node and pans the canvas to it', as
   const selected = tree.getByRole('row', { selected: true });
   await expect(selected).toHaveCount(1);
   await expect(selected).toHaveText('Film');
-  await expect(page.locator('.react-flow__node.selected .k-node--film')).toHaveCount(1);
+  await expect(page.locator('.react-flow__node.selected [data-kind="film"]')).toHaveCount(1);
   expect(await viewport(page)).not.toBe(before);
 
   // Keyboard activation does the same.
   await tree.getByRole('row', { name: 'Script', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(selected).toHaveText('Script');
-  await expect(page.locator('.react-flow__node.selected .k-node--script')).toHaveCount(1);
+  await expect(page.locator('.react-flow__node.selected [data-kind="script"]')).toHaveCount(1);
 });

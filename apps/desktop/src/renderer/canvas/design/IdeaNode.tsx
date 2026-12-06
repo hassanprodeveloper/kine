@@ -29,13 +29,13 @@ export function IdeaNode({ badge, logline, structure, chips, onEdit, onRegenerat
         </div>
         <div style={{ display: 'flex', gap: 'var(--spacing-2)', flexWrap: 'wrap' }}>
           {chips.map((c) => (
-            <span className="k-mini" key={c}>
+            <span className="k-mini" data-part="mini" key={c}>
               {c}
             </span>
           ))}
         </div>
       </div>
-      <div className="k-node__foot">
+      <div className="k-node__foot" data-part="foot">
         <span className="k-spacer" />
         <Button size="sm" onPress={onEdit}>
           Edit

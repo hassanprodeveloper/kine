@@ -41,8 +41,8 @@ export function Inspector({ icon, title, badge, children, actions }: InspectorPr
 /** One k-section: an overline title and its content. */
 export function InspectorSection({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="k-section">
-      <div className="k-overline">{title}</div>
+    <div className="k-section" data-part="section">
+      <div className="k-overline" data-part="overline">{title}</div>
       {children}
     </div>
   );

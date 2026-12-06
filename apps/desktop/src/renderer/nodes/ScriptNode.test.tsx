@@ -126,7 +126,7 @@ describe('ScriptNode view', () => {
     const out = html({ approval: 'locked', versions: [v(1, 'INT. DECK - DAWN\nAli waits.', 10)], counts: ['2 scenes', '1 character', '1 location'] });
     expect(out).toContain('k-node k-node--script');
     expect(out).toContain('<div class="k-doc" data-testid="script-preview"><b>INT. DECK - DAWN</b>\nAli waits.</div>');
-    for (const c of ['2 scenes', '1 character', '1 location']) expect(out).toContain(`<span class="k-mini">${c}</span>`);
+    for (const c of ['2 scenes', '1 character', '1 location']) expect(out).toContain(`<span class="k-mini" data-part="mini">${c}</span>`);
     expect(out).toContain('Read-only after approval. Duplicate to change the story.');
     expect(out).toContain('Approved');
     expect(out).toContain('>Open</button>');

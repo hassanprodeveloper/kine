@@ -18,7 +18,7 @@ test('W6 live-seeded: Duplicate as new version sends script.duplicate for the ap
 
 test('W6 static: the drawn Script footer has Duplicate as new version and Open', async ({ page }) => {
   await page.goto('/?fixture=canvas-full-pipeline');
-  const node = page.locator('.k-node--script').first();
+  const node = page.locator('[data-kind="script"]').first();
   await expect(node.getByRole('button', { name: 'Duplicate as new version' })).toBeVisible();
   await expect(node.getByRole('button', { name: 'Open' })).toBeVisible();
 });

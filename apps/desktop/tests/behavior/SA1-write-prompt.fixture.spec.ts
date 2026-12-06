@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // SA1-T02 (DL-131 (1)): the shot inspector's "Write prompt". The seeded card is S02's not-generated shot (A-SA1-T02-1).
-const section = (page: Page, title: string) => page.locator('.k-section').filter({ has: page.getByText(title, { exact: true }) });
+const section = (page: Page, title: string) => page.locator('[data-part="section"]').filter({ has: page.getByText(title, { exact: true }) });
 
 test('a shot with no spec offers Write prompt; pressing it fills Next prompt and removes the buttons', async ({ page }) => {
   await page.goto('/?fixture=shot-write-prompt&source=live');

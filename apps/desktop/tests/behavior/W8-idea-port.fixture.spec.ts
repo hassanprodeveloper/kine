@@ -7,9 +7,9 @@ test('W8 Idea out port is at the drawn out-port and the controls match its width
   await expect(page.locator('.react-flow__node-idea')).toBeAttached({ timeout: 15_000 });
   const r = await page.evaluate(() => {
     const node = document.querySelector('.react-flow__node-idea')!;
-    const card = node.querySelector('.k-node--idea')!.getBoundingClientRect();
+    const card = node.querySelector('[data-kind="idea"]')!.getBoundingClientRect();
     const port = node.querySelector('[data-port="out"]')!.getBoundingClientRect();
-    const drawn = node.querySelector('.k-handle--out')!.getBoundingClientRect();
+    const drawn = node.querySelector('[data-handle="out"]')!.getBoundingClientRect();
     const ctl = node.querySelector('[data-testid="idea-controls"]')?.getBoundingClientRect();
     const c = (b: DOMRect) => b.top + b.height / 2;
     return { dyDrawn: c(port) - c(drawn), cardW: card.width, ctlW: ctl?.width ?? card.width };

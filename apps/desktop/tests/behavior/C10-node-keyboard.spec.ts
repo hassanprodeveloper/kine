@@ -32,7 +32,7 @@ test('C10 Tab to a node shows the kit focus ring and no selection outline until 
   const probe = (el: Element) => {
     const rgb = (v: string) => { const d = document.createElement('i'); d.style.color = v; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; };
     const cs = getComputedStyle(el);
-    const inner = el.querySelector('.k-node');
+    const inner = el.querySelector('[data-kind]');
     const ics = inner ? getComputedStyle(inner) : null;
     return {
       style: cs.outlineStyle, width: cs.outlineWidth, color: cs.outlineColor, offset: cs.outlineOffset,
@@ -48,9 +48,9 @@ test('C10 Tab to a node shows the kit focus ring and no selection outline until 
   expect(o.color).toBe(o.ring);
   expect(o.innerStyle).toBe('none');
   await page.keyboard.press('Space');
-  const sel = node.locator('.k-node--selected');
+  const sel = node.locator('[data-kind][data-selected="true"]');
   await expect(sel).toHaveCount(1);
-  const s2 = await node.evaluate((el) => { const i = el.querySelector('.k-node--selected') as HTMLElement; const cs = getComputedStyle(i); return { style: cs.outlineStyle, width: cs.outlineWidth, color: cs.outlineColor }; });
+  const s2 = await node.evaluate((el) => { const i = el.querySelector('[data-kind][data-selected="true"]') as HTMLElement; const cs = getComputedStyle(i); return { style: cs.outlineStyle, width: cs.outlineWidth, color: cs.outlineColor }; });
   expect(s2.style).toBe('solid');
   expect(s2.width).toBe('2px');
   expect(s2.color).toBe(o.mark);

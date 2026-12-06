@@ -22,7 +22,7 @@ export function EditorNodeView(view: NodeViewProps) {
         </div>
         <div>Multi-track editor. Opens with the film already assembled from the Film node.</div>
       </div>
-      <div className="k-node__foot">
+      <div className="k-node__foot" data-part="foot">
         <span className="k-spacer" />
         <Button variant="secondary" size="sm" isDisabled>
           Open editor

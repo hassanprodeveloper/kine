@@ -154,6 +154,7 @@
 | A-U10-7 | **Overlay-open checks use roles, not `k-*` classes**: `R/app/overlayOpen.ts` exports `dialogOpen()` and `dialogOrMenuOpen()` (`[role="dialog"]`, `[role="menu"]`); HomeScreen and ProjectScreen call them, so G15's `role="dialog"` pattern has no product hit. |
 | A-U10-8 | **G15 self-test** (U10-T02): a throwaway `home/__g15probe.tsx` with a raw `<button>` must make `guard.sh` fail; the probe is deleted before commit and never staged. |
 | A-U10-9 | **Spec cards change selectors, not behavior.** T03/T10/T12 select by role and name, then text/label, then existing `data-*`/test ids, then React Flow classes; product code may gain only `data-*`/`aria-*` attributes written from the value that picks the class (no visual change). No assertion is weakened; one that cannot be kept stops with NEEDS_CONTEXT. |
+| A-U10-10 | **Shot card has no transition (U10-T03).** Dropped `transition: background-color 0.12s` on `.k-vcard` in `canvas/design/ShotsStrip.module.css`; it broke M4 (no node or card animation). The hover tint stays, instant. Supervisor ruling; the only edit to a shot-work file beyond A-U10-5 swaps. M4 is not amended. |
 
 ## 3. New UI rows (`A-<TaskID>-<n>`)
 

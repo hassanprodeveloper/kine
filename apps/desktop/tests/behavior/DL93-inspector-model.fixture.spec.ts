@@ -27,7 +27,7 @@ test('DL93 the inspector Model select lists usable video models and a change sen
 
 test('DL93 a selected Shots node offers Model for all shots and sends shot.updateMany', async ({ page }) => {
   await page.goto('/?fixture=canvas-full-pipeline&source=live');
-  await expect(page.locator('.k-vcard').first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('[data-card-state]').first()).toBeVisible({ timeout: 15_000 });
   // The outline's scene row focuses and selects that scene's Shots node.
   await page.getByRole('treegrid', { name: 'Outline' }).getByRole('row', { name: /^S01/ }).click();
   await expect(page.getByRole('complementary', { name: 'Inspector' }).getByRole('button', { name: /Model for all shots/ })).toBeVisible();

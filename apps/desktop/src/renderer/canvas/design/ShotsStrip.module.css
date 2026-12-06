@@ -20,7 +20,6 @@
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius-lg);
-  transition: background-color 0.12s ease-out;
 }
 
 .scroll :global(.k-vcard:hover) {

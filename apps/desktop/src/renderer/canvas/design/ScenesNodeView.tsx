@@ -107,7 +107,7 @@ export function ScenesNodeView({ badge, rows, more, summary, generateLabel, rend
           </div>
         )}
       </div>
-      <div className="k-node__foot">
+      <div className="k-node__foot" data-part="foot">
         <span className="k-node__sub">{summary}</span>
         <span className="k-spacer" />
         <Button variant="secondary" size="sm" style={NO_WRAP} onPress={onAddScene}>

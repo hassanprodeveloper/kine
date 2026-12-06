@@ -10,7 +10,7 @@ test.use({ viewport: { width: 3528, height: 1560 } });
 test('W21 live-seeded: opening and selecting submit nothing', async ({ page }) => {
   await page.goto('/?fixture=canvas-full-pipeline&source=live');
   await expect(page.getByTestId('shots-node').first()).toBeVisible();
-  await page.locator('.k-vcard', { hasText: 'SH02' }).first().click();
+  await page.locator('[data-card-state]', { hasText: 'SH02' }).first().click();
   const sent = await page.evaluate(() => (window as unknown as Win).__kineFixtureCommands);
   expect(sent.filter((c) => c.type === 'card.generate' || c.type === 'shots.generateDrafts')).toEqual([]);
 });

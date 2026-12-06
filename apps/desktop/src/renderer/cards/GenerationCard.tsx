@@ -1004,6 +1004,8 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
       data-testid="generation-card"
       data-card-id={cardId}
       data-state={v.state === '' ? 'none' : v.state}
+      data-card-state={modifier ?? 'none'}
+      data-selected={canvasSelected}
       tabIndex={0}
       role="group"
       aria-label={isSheet ? 'Sheet' : 'Shot video'}
@@ -1013,7 +1015,7 @@ export const GenerationCard = memo(function GenerationCard({ cardId, shotId, pro
       onDoubleClick={(e) => void (!inButton(e.target) && open())}
       onKeyDown={onKeyDown}
     >
-      <div className="k-poster">
+      <div className="k-poster" data-part="poster">
         {showPoster ? (
           <img
             key={posterKey}
