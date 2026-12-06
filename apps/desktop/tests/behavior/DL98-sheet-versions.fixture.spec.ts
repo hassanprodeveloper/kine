@@ -33,7 +33,7 @@ test('DL98 Use this version on the in-use look lists the shot; Replace re-sends 
   await openTess(page);
   await panel(page).getByTestId('version-strip').first().locator('[data-version="v02"]').click();
   await page.getByRole('dialog', { name: 'Compare v02' }).getByRole('button', { name: 'Use this version' }).click();
-  const confirm = page.getByRole('dialog', { name: 'Replace sheet' });
+  const confirm = page.getByRole('alertdialog', { name: 'Replace sheet' });
   await expect(confirm).toContainText('Replace sheet? These shots keep their finished takes; new generations use the new sheet.');
   await expect(confirm.getByTestId('affected-shots').locator('li')).toHaveCount(1);
   await confirm.getByRole('button', { name: 'Replace' }).click();

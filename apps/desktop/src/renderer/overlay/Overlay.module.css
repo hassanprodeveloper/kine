@@ -260,6 +260,11 @@
   overflow: hidden;
 }
 
+.comparePlayer {
+  align-self: stretch;
+  padding: 0 var(--space-2) var(--space-2);
+}
+
 .compareLabel {
   font-size: var(--text-xs);
   line-height: var(--text-xs-lh);

@@ -33,6 +33,7 @@ test('DL99 compare shows both takes, the players stay in sync and Accept selects
     v.dispatchEvent(new Event('seeked'));
   });
   expect(await b.evaluate((v: HTMLVideoElement) => v.currentTime)).toBe(3);
+  await expect(compare.getByRole('slider', { name: 'Seek' })).toHaveCount(2);
   await compare.getByRole('button', { name: 'Accept' }).click();
   expect((await sent(page)).find((c) => c.type === 'take.select')?.payload).toEqual({ takeId: CHILD });
   await expect(compare).toBeHidden();

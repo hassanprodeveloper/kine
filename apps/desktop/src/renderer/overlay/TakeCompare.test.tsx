@@ -21,6 +21,8 @@ describe('TakeCompare', () => {
     expect(v).toContain('v3 (new)');
     expect(v).toContain('v2 (current)');
     expect(v.match(/<video/g)).toHaveLength(2);
+    expect(v).not.toMatch(/<video[^>]*\bcontrols\b/);
+    expect(v.match(/aria-label="Seek"/g)).toHaveLength(2);
     expect(v).toContain('Accept');
     expect(v).toContain('Keep previous');
     const i = renderToStaticMarkup(<TakeCompare projectId="p" next={d('n', 3, 'image')} current={d('o', 2, 'image')} onAccept={() => undefined} onKeep={() => undefined} />);
@@ -62,7 +64,8 @@ describe('TakeStrip restore and compare', () => {
   it('offers the voice reject reason beside the others', () => {
     expect(REJECT_REASONS.map(([v]) => v)).toEqual(['face', 'action', 'camera', 'lighting', 'voice', 'other']);
     const h = renderToStaticMarkup(<TakeCompare projectId="p" next={d('n', 3, 'video')} current={d('o', 2, 'video')} onReject={() => undefined} onAccept={() => undefined} onKeep={() => undefined} />);
-    expect(h).toContain('<option value="voice"');
+    expect(h).toContain('Reject reason');
+    expect(h).toContain('Voice');
     expect(h).toContain('Reject');
   });
 });
