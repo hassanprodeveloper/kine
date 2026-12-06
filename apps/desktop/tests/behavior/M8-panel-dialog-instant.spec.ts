@@ -9,7 +9,7 @@ test.describe('fixture', () => {
     await page.getByRole('complementary', { name: 'Scene details' }).getByRole('button', { name: 'Approve scene' }).click();
     // Read in the same task as the click lands: the dialog must already be at its final state.
     const motion = await page.evaluate(() =>
-      ['.k-detail', '.k-scrim', '.k-dialog'].map((s) => {
+      ['.k-detail', '.react-aria-ModalOverlay', '.k-dialog'].map((s) => {
         const el = document.querySelector(s);
         if (el === null) return { s, present: false, still: false, opacity: '' };
         const cs = getComputedStyle(el);

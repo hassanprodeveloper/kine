@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { getKine } from '../kine';
 import { useKine } from '../store';
-import { Badge, Button } from '../ui';
+import { Badge } from '../ui';
+import { Button, Checkbox, Select, SelectItem } from '../ui/kit';
 import { Dialog } from './Dialog';
 import { readyTakes, type TakeOption } from './select';
 
@@ -33,21 +34,17 @@ export function LockDialogView(p: LockDialogViewProps) {
         {p.takes.length === 0 ? (
           <div>No ready sheet to lock yet. Generate or upload one first.</div>
         ) : (
-          <label className="k-field">
-            Take
-            <select className="k-sel" aria-label="Take" value={p.takeId} disabled={p.busy} onChange={(e) => p.onTake(e.target.value)}>
-              {p.takes.map((t) => (
-                <option key={t.id} value={t.id}>{`Take ${t.number}`}</option>
-              ))}
-            </select>
-          </label>
+          <Select label="Take" aria-label="Take" selectedKey={p.takeId} isDisabled={p.busy} onSelectionChange={(k) => p.onTake(String(k))}>
+            {p.takes.map((t) => (
+              <SelectItem key={t.id} id={t.id}>{`Take ${t.number}`}</SelectItem>
+            ))}
+          </Select>
         )}
         {p.canRegister ? (
           <>
-            <label className="k-check">
-              <input type="checkbox" checked={p.register} disabled={p.busy} onChange={(e) => p.onRegister(e.target.checked)} />
+            <Checkbox isSelected={p.register} isDisabled={p.busy} onChange={p.onRegister}>
               Register for Seedance
-            </label>
+            </Checkbox>
             <div className="k-field__help">{REAL_PERSON_NOTICE}</div>
           </>
         ) : null}
@@ -58,10 +55,10 @@ export function LockDialogView(p: LockDialogViewProps) {
         ) : null}
       </div>
       <div className="k-dialog__actions">
-        <Button variant="secondary" onClick={p.onCancel}>
+        <Button variant="secondary" onPress={p.onCancel}>
           Cancel
         </Button>
-        <Button variant="primary" disabled={p.busy || p.takeId === ''} onClick={p.onLock}>
+        <Button variant="primary" isDisabled={p.busy || p.takeId === ''} onPress={p.onLock}>
           Lock
         </Button>
       </div>

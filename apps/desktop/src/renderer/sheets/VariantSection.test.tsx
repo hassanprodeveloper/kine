@@ -18,8 +18,11 @@ vi.mock('react', async (orig) => {
     }) as typeof actual.useState,
   };
 });
-// Dialog portals into document.body, which a server render has not got: render it in place.
-vi.mock('react-dom', async (orig) => ({ ...(await orig<typeof import('react-dom')>()), createPortal: (n: unknown) => n }));
+// The kit Modal renders nothing on the server (it portals on the client): render the wrapper's children in place.
+vi.mock('./Dialog', async () => {
+  const { createElement, Fragment } = await import('react');
+  return { Dialog: ({ title, children }: { title: string; children: unknown }) => createElement(Fragment, null, createElement('h2', null, title), children as never) };
+});
 vi.mock('../kine', () => ({ getKine: () => ({ command: () => Promise.resolve({}), query: () => Promise.resolve({}) }) }));
 
 import { finalizableDraft, finalizePayload, VariantSection, variantKindPayload, VARIANT_KIND_OPTIONS } from './VariantSection';

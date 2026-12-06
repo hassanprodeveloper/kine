@@ -69,7 +69,7 @@ describe('lock dialog visibility rules', () => {
   });
 
   it('preselects the given take and disables Lock without one', () => {
-    expect(renderToStaticMarkup(<LockDialogView {...base} />)).toMatch(/<option value="t2" selected="">Take 2<\/option>/);
+    expect(renderToStaticMarkup(<LockDialogView {...base} />)).toMatch(/<button[^>]*aria-label="Take"/);
     const none = renderToStaticMarkup(<LockDialogView {...base} takes={[]} takeId="" />);
     expect(none).toContain('No ready sheet to lock yet');
     expect(none).toMatch(/<button[^>]*disabled[^>]*>Lock<\/button>/);

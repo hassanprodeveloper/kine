@@ -18,12 +18,14 @@ test('M7 kit button and k-chip hover change the surface with no transform or sha
   const chip = page.getByRole('button', { name: 'Favorites' });
   const bg = (el: typeof chip) => el.evaluate((n) => getComputedStyle(n).backgroundColor);
   const restRetry = await bg(retry);
+  const restShadow = await retry.evaluate((n) => getComputedStyle(n).boxShadow); // the kit Button draws its edge as an inset 1px shadow
   await retry.hover();
   await expect.poll(() => bg(retry)).not.toBe(restRetry);
   await expect(retry).toHaveCSS('transform', 'none');
-  await expect(retry).toHaveCSS('box-shadow', 'none');
+  await expect(retry).toHaveCSS('box-shadow', restShadow); // hover adds no lift or glow
+  const restChip = await chip.evaluate((n) => getComputedStyle(n).boxShadow);
   await chip.hover();
   await expect(chip).toHaveCSS('background-color', await tokenColor(page, '--surface-hover'));
   await expect(chip).toHaveCSS('transform', 'none');
-  await expect(chip).toHaveCSS('box-shadow', 'none');
+  await expect(chip).toHaveCSS('box-shadow', restChip);
 });

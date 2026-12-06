@@ -1,15 +1,23 @@
-/* Scrolling shell for every modal: the dialog is at most 80% of the window high, the title and the actions row stay
-   put and only the body scrolls. Overrides bundle.css `.k-dialog` (read-only handoff) from outside. */
-.dialog {
-  display: flex;
-  flex-direction: column;
+/* Scrolling shell for every modal: the kit modal is at most 80% of the window high, the title and the actions row stay
+   put and only the body scrolls. The kit modal draws the surface; the handoff `.k-dialog` rules on the dialog element
+   keep their type and spacing, but its own surface, size and padding are dropped. */
+.modal.modal {
+  width: 440px;
   max-height: 80vh;
-  max-width: 100%;
+}
+
+.dialog.dialog {
+  width: auto;
+  max-height: inherit;
   padding: 0;
+  border: 0;
+  border-radius: inherit;
+  box-shadow:none;
+  background: transparent;
   overflow: hidden;
 }
 
-.dialog > :global(.k-dialog__title) {
+.dialog.dialog > :global(.k-dialog__title) {
   flex: 0 0 auto;
   margin: 0;
   padding: var(--space-5) var(--space-5) var(--space-2);
@@ -29,7 +37,7 @@
   z-index: 1;
   margin: 0 calc(-1 * var(--space-5));
   padding: var(--space-3) var(--space-5) var(--space-5);
-  background: var(--surface-card);
+  background: var(--overlay-background);
 }
 
 /* Bottom padding for dialogs with no actions row (viewers, bare content). */
