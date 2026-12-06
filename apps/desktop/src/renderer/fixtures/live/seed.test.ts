@@ -258,8 +258,7 @@ describe('shot card seed (S2-T15)', () => {
 
   it('serves every seeded poster as its POSTER placeholder through the poster URL, and today\'s URL without the override', () => {
     const { seed } = shotsNodes('canvas-full-pipeline');
-    const styleIds = new Set((seed.styleCandidates?.assets ?? []).map((a) => a.id)); // the Style dialog's two test images are posters too (U6-T05)
-    const posters = Object.entries(seed.media ?? {}).filter(([id, m]) => m.kind === 'poster' && !styleIds.has(id));
+    const posters = Object.entries(seed.media ?? {}).filter(([, m]) => m.kind === 'poster');
     expect(posters).toHaveLength(7); // five approved on S01, SH01 approved and SH02 ready on S02
     const [assetId, spec] = posters[0]!;
     expect(spec).toEqual({ kind: 'poster', color: POSTER.a, shade: POSTER_SHADE });

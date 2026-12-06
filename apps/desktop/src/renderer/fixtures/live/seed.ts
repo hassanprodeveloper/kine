@@ -2,7 +2,7 @@
 // ProjectScreen renders it through the real store. Dev and test builds only (FixtureRoot is gated in App.tsx).
 // Ids are fixed ULIDs; times are fixed so every shot is the same.
 import type { CatalogModelsResult, LlmUsageLimits, ProjectSnapshot, QueryMap, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
-import { EMPTY_SHEETS, IDEA, POS, POSTER, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
+import { EMPTY_SHEETS, IDEA, POS, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
 import { HOME_A_HISTORY, HOME_A_MODELS, HOME_A_TOTAL, POSTER_SHADE } from '../home-a-data';
 import { SCENE_APPROVED, SCENE_REVIEW, type SceneAssetData, type SceneData } from '../scene-data';
 import type { Selection } from '../../store';
@@ -502,7 +502,7 @@ function dialogSeed(base: LiveSeed): LiveSeed {
   const shotId = base.snapshot.cards.find((c) => c.id === selectedShotCardId())?.shot_id;
   if (shotId == null) throw new Error('live seed: the selected card has no shot');
   const styleAssets = [ulid(9701), ulid(9702)];
-  const media: SeedMedia = { ...base.media, [styleAssets[0]!]: { kind: 'poster', color: POSTER.a, shade: POSTER_SHADE }, [styleAssets[1]!]: { kind: 'poster', color: POSTER.b, shade: POSTER_SHADE } };
+  const media: SeedMedia = { ...base.media, [styleAssets[0]!]: { kind: 'sheet', image: SCENE_REVIEW.characters[0]!.image }, [styleAssets[1]!]: { kind: 'sheet', image: SCENE_REVIEW.locationAndProps[0]!.image } };
   const structures = [
     { name: 'Three acts', outline: 'Boarding, the crossing, the landing.', reason: 'Fits a single crossing.' },
     { name: 'Single take', outline: 'One unbroken ride.', reason: 'Strong but hard to cover.' },
