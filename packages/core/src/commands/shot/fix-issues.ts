@@ -37,7 +37,7 @@ function restore(open: ReturnType<typeof openUnlockedProject>, shotId: string, s
       const cols = Object.keys(c);
       tx.sqlite.prepare(`INSERT INTO shot_cut (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).run(...cols.map((k) => c[k]));
     }
-    open.events.emit([{ type: 'shot.upserted', entityId: shotId, data: { spec: JSON.parse(snap.specJson) as unknown } }]);
+    open.events.emit([{ type: 'shot.upserted', entityId: shotId, data: { spec: JSON.parse(snap.specJson) as Record<string, unknown> } }]);
   });
 }
 
