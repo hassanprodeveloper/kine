@@ -5,6 +5,7 @@ import type { HTMLAttributes, ReactNode } from 'react';
 import { Icon } from '../../shell/icons';
 import { Progress } from '../../ui';
 import { Badge, type BadgeSpec } from './Badge';
+import styles from './VideoCard.module.css';
 
 export type VideoCardState =
   | 'preparing'
@@ -108,6 +109,11 @@ function Poster(p: VideoCardProps) {
       </span>
       {lod ? null : <PosterBody {...p} playing={proxy} />}
       {lod ? null : p.posterOverlay}
+      {WITH_PROGRESS.has(state) && (
+        <div className={styles.progress}>
+          <Progress indeterminate={p.progress === undefined} value={p.progress ?? 0} label="Generating" />
+        </div>
+      )}
     </div>
   );
 }
@@ -186,9 +192,6 @@ export function VideoCard(p: VideoCardProps) {
   return (
     <div className={cls} data-shot={shotId} {...rootProps}>
       <Poster {...p} />
-      {WITH_PROGRESS.has(state) && (
-        <Progress indeterminate={p.progress === undefined} value={p.progress ?? 0} label="Generating" />
-      )}
       <div className="k-vcard__row">
         <span className="k-vcard__id">{shotId}</span>
       </div>

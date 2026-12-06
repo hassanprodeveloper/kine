@@ -1,0 +1,11 @@
+/* U5-T09 (F2): the generating card's progress bar overlays the poster's bottom edge, so every card keeps the node spec's 160x193. */
+.progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
+.progress > * {
+  width: 100%;
+}

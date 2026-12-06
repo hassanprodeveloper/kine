@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 // C6/W4 on the live-seeded canvas: a failed or interrupted Shots node keeps its cards, takes the red or amber frame and
 // shows Retry in its footer; a ready node shows none. Retry sends `node.retry`. The card's fake claude `invalid` run needs Electron (e2e is skipped, owner rule): not covered; the failed state comes from the seed.
-test.use({ viewport: { width: 1440, height: 1640 } });
+test.use({ viewport: { width: 3528, height: 1560 } });
 
 test('C6 failed and interrupted Shots nodes keep their output and show Retry', async ({ page }) => {
   await page.goto('/?fixture=node-retry&source=live');
