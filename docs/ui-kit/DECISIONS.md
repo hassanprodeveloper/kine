@@ -59,3 +59,7 @@ A close fails only on a red gate, a card acceptance line not met, spec drift, a 
 ## 2026-12-06: design lint skips the U11 studio composer (owner ruling)
 
 U11 (DL-130, studio composer) is outside the U0-U10 plan, and its commits kept the branch's token lint red, which blocked U7-T05 and the U8 close. Owner ruled option 1: `design:lint` runs through `scripts/design-lint.sh`, which lints `src/renderer` without `home/studio/`. Temporary; U10 removes the exception (or U11 fixes its files first) and restores the direct handoff lint.
+
+## 2026-12-06: canvas shots-node baselines raised for the owner's video-card redesign
+
+The owner's direct commits `ca3e43e7`, `9d172ed9`, `14207d72` and `1c83f51c` (YouTube-style video card, floating Canvas/List switch, Generate pinned in the details panel, Takes/Re-roll/Compare/Move hidden) changed the shots node on the canvas statics. U8 close measured the new values; baseline.tsv rows raised, old → new: canvas-full-pipeline full 1.8 → 3.7, k-node--shots.0 2.1 → 21.0, k-node--shots.1 3.5 → 17.1; canvas-app-view full 5.7 → 7.8, k-node--shots.0 4.8 → 13.4, k-node--shots.1 10.4 → 17.1. Reason: intended redesign outside U0-U10, not a U8 regression.
