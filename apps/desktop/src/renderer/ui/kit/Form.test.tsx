@@ -22,12 +22,13 @@ describe('FormMessage', () => {
     expect(screen.getByRole('status')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
-  it('renders inside a Form and the boxed alert rule excludes it', async () => {
+  it('renders inside a Form and the boxed alert rule excludes it', () => {
     render(<Form><FormMessage>Bad</FormMessage></Form>);
     expect(screen.getByRole('alert').className).toContain('react-aria-FormMessage');
-    // vitest serves empty CSS text, so the stylesheet is read from disk (test-only Node access).
-    const { readFile } = await import('node:fs/promises');
-    const css = await readFile('src/renderer/ui/kit/Form.css', 'utf8');
+    // vitest serves empty CSS text for css imports, so the stylesheet is read from disk (test-only).
+    const proc = (globalThis as unknown as { process: { getBuiltinModule(id: string): { readFileSync(p: string, e: string): string } } }).process;
+    const fs = proc.getBuiltinModule('node:fs');
+    const css = fs.readFileSync('src/renderer/ui/kit/Form.css', 'utf8');
     expect(css).toContain(".react-aria-Form [role='alert']:not(.react-aria-FormMessage)");
   });
 });
