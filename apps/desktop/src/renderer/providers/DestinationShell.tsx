@@ -71,9 +71,9 @@ export function DestinationShell({ destination, banners, aside, children }: { de
       status={status}
     >
       <div style={{ display: 'flex', height: '100%' }}>
-        <div data-screen={destination} style={{ flex: 1, minWidth: 0, overflow: 'auto', padding: '40px 48px', boxSizing: 'border-box' }}>
+        <div data-screen={destination} style={{ flex: 1, minWidth: 0, overflow: 'auto', padding: 'var(--space-10) var(--space-12)', boxSizing: 'border-box' }}>
           {creating ? <NewFilmDialog videoModels={videoModels} onCreate={(v) => void create(v)} onClose={() => setCreating(false)} /> : null}
-          {error !== null ? <div role="alert" className="body" style={{ color: 'var(--danger)', marginBottom: 12 }}>{error}</div> : null}
+          {error !== null ? <div role="alert" className="body" style={{ color: 'var(--danger)', marginBottom: 'var(--space-3)' }}>{error}</div> : null}
           {children}
         </div>
         {aside}
@@ -85,10 +85,10 @@ export function DestinationShell({ destination, banners, aside, children }: { de
 /** The page heading (providers-list.html): title, one line of help and the action slot at the right. */
 export function PageHead({ title, text, action }: { title: string; text: string; action?: ReactNode }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, marginBottom: 24 }}>
+    <div style={{ display: 'flex', alignItems: 'flex-end', gap: 'var(--space-4)', marginBottom: 'var(--space-6)' }}>
       <div>
         <div className="title-lg">{title}</div>
-        <div className="body" style={{ color: 'var(--text-muted)', marginTop: 4, maxWidth: 560 }}>
+        <div className="body" style={{ color: 'var(--text-muted)', marginTop: 'var(--space-1)', maxWidth: 560 }}>
           {text}
         </div>
       </div>

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { relativeTime } from '../home/studio/useStudio';
 import { Icon } from '../shell/icons';
+import { Button, Switch, TextField } from '../ui/kit';
 import { STATE_WORD, type ProviderRowData } from './ProviderList';
 import { ProviderSettingsSection, type ProviderSettingsPatch } from './ProviderSettingsSection';
 
@@ -89,41 +90,45 @@ export function ProviderDetail({ row, models, offline = false, busy = null, erro
           <span className="k-code">{`••••••••${row.last4 ?? ''}`}</span>
         </Prop>
         <Prop label="Last tested">{lastTested(row.testedAt, now ?? Date.now())}</Prop>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="k-btn k-btn--outline k-btn--sm" disabled={busy !== null} onClick={onTest}>
+        <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
+          <Button variant="secondary" size="sm" isDisabled={busy !== null} onPress={() => onTest?.()}>
             <Icon name="refresh" size={16} />
-            {busy === 'test' ? 'Testing' : 'Test key'}
-          </button>
-          <button type="button" className="k-btn k-btn--outline k-btn--sm" onClick={() => setReplacing((v) => !v)}>
+            <span>{busy === 'test' ? 'Testing' : 'Test key'}</span>
+          </Button>
+          <Button variant="secondary" size="sm" onPress={() => setReplacing((v) => !v)}>
             Replace
-          </button>
-          <button type="button" className="k-btn k-btn--danger k-btn--sm" onClick={onRemove}>
+          </Button>
+          <Button variant="danger" size="sm" onPress={() => onRemove?.()}>
             Remove key
-          </button>
+          </Button>
         </div>
-        {replacing || busy === 'replace' ? (
-          <div className={error != null ? 'k-field k-field--error' : 'k-field'}>
-            <label className="k-field__label" htmlFor={`replace-${row.id}`}>{`${row.name} key`}</label>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <div className="k-input" style={{ flex: 1 }}>
-                <input
-                  id={`replace-${row.id}`}
-                  type="password"
-                  autoComplete="off"
-                  placeholder={`Paste your ${row.name} key`}
-                  value={draft}
-                  style={{ fontFamily: 'var(--font-mono)' }}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && send()}
-                />
-              </div>
-              <button type="button" className="k-btn k-btn--outline k-btn--sm" disabled={busy !== null || draft.trim() === ''} onClick={send}>
+        {replacing || busy === 'replace' || error != null ? (
+          <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'flex-start' }}>
+            <TextField
+              label={`${row.name} key`}
+              type="password"
+              autoComplete="off"
+              spellCheck="false"
+              placeholder={`Paste your ${row.name} key`}
+              value={draft}
+              isInvalid={error != null}
+              {...(error != null ? { errorMessage: error } : {})}
+              onChange={setDraft}
+              onKeyDown={(e) => {
+                // DUX13: Enter runs Test key, never during IME composition (A-U2-T04-1).
+                if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+                if (busy === null) send();
+              }}
+              style={{ flex: 1 }}
+            />
+            {/* Aligned with the input row: the label's line plus its margin (kit Label). */}
+            <div style={{ flexShrink: 0, marginTop: 'calc(var(--text-sm-lh) + var(--space-2))' }}>
+              <Button variant="secondary" size="sm" isDisabled={busy !== null || draft.trim() === ''} onPress={send}>
                 {busy === 'replace' ? 'Testing' : 'Test key'}
-              </button>
+              </Button>
             </div>
           </div>
         ) : null}
-        {error != null ? <div className="k-field__help">{error}</div> : null}
         {offline ? <div className="k-node__sub" style={note}>{"You're offline. Test the key when you're back online."}</div> : null}
       </div>
       <div className="k-section">
@@ -132,7 +137,9 @@ export function ProviderDetail({ row, models, offline = false, busy = null, erro
           <div className="k-model" key={m.id}>
             <span className="k-model__name">{m.name}</span>
             <span className="k-badge">{m.kind}</span>
-            <button type="button" className="k-switch" role="switch" aria-checked={m.on} aria-label={`Use ${m.name}`} onClick={() => onToggleModel?.(m.id, !m.on)} />
+            <Switch aria-label={`Use ${m.name}`} isSelected={m.on} onChange={(on) => onToggleModel?.(m.id, on)}>
+              {null}
+            </Switch>
           </div>
         ))}
         <div className="k-node__sub" style={note}>Turned-off models are hidden from the model menus.</div>

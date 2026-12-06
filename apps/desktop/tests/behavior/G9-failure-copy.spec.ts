@@ -25,7 +25,7 @@ test('G9 every visible error or alert on the live screens names something to do 
   for (const s of ['providers-list', 'providers-add-dialog', 'setup-a3-providers', 'home-a-history']) {
     await page.goto(`/?fixture=${s}&source=live`);
     await page.waitForLoadState('networkidle');
-    const texts = await page.locator('.k-field--error .k-field__help, [role="alert"], .k-gen__error').allTextContents();
+    const texts = await page.locator('.react-aria-FieldError, [role="alert"], .k-gen__error').allTextContents();
     for (const t of texts.filter((x) => x.trim() !== '' && !x.startsWith('fixture stub:'))) expect(t.trim(), `${s}: ${t}`).toMatch(/\b(again|retry|try|check|paste|create|wait|resume|add|reconnect)\b/i);
   }
 });

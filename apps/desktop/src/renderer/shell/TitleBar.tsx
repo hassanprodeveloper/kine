@@ -121,7 +121,8 @@ export function TitleBar({ cellWidth, tabs: destTabs, activeId: destActiveId, on
         </ToggleButton>
       ) : null}
       <Tabs selectedKey={activeId} onSelectionChange={(k) => onSelect(String(k))} style={{ flex: 1, minWidth: 0 }}>
-        <TabList aria-label="Open tabs" items={tabs} style={{ border: 0 }}>
+        {/* A-U4-T02-2: a lone tab (no close button) was 37 px tall against 44 px for a closable one, so its underline sat above the bar's bottom edge; every strip is now at least the title bar's height. */}
+        <TabList aria-label="Open tabs" items={tabs} style={{ border: 0, minHeight: 'var(--layout-titlebar)' }}>
           {(t) => (
             <Tab key={t.id} id={t.id} style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-1)' }}>
               <Icon name={TAB_ICON[t.kind]} size={14} />

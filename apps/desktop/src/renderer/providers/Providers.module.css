@@ -1,0 +1,45 @@
+/* Provider rows as kit GridList items (A-U4-T02-1, A-U4-T02-3): the kit gives selection, arrows and type-ahead; the k-setup surface stays the row. Kit tokens only. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  padding: 0;
+  max-height: none;
+  min-height: 0;
+  overflow: visible;
+  justify-content: flex-start;
+}
+
+.item {
+  max-width: none;
+  padding-bottom: 0;
+  gap: 0;
+  --kit-shadow: none;
+  overflow: visible;
+  transform: none;
+  background: var(--surface-card);
+  border-radius: var(--radius-lg);
+}
+
+.item::after {
+  display: none;
+}
+
+/* In-content selection is a tint and the brand border; focus is the kit ring, a separate state. */
+.item[data-selected] {
+  border-color: var(--brand-mark);
+  background: color-mix(in oklab, var(--brand-mark) 10%, var(--surface-card));
+}
+
+.item[data-hovered]:not([data-selected]) {
+  background: var(--highlight-hover);
+}
+
+.item[data-disabled] {
+  color: inherit;
+}
+
+.item[data-focus-visible] {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
+}

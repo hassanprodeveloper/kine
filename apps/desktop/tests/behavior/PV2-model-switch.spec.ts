@@ -13,13 +13,13 @@ test('PV2 the detail lists the provider models, a switch each, and turning one o
   await expect(rows.nth(1)).toContainText('Seedream 4.0');
   await expect(page.getByText('Turned-off models are hidden from the model menus.')).toBeVisible();
   const sw = page.getByRole('switch', { name: 'Use Seedream 4.0' });
-  await expect(sw).toHaveAttribute('aria-checked', 'true');
-  await sw.click();
-  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await expect(sw).toBeChecked();
+  await sw.click({ force: true }); // the kit's visual track covers the hidden input; the click lands on the track
+  await expect(sw).not.toBeChecked();
   const sent = await cmds(page, 'settings.update');
   expect(sent).toHaveLength(1);
   expect(sent[0]?.payload).toEqual({ patch: { 'models.disabled': ['seedream-4.0'] } });
-  await sw.click();
-  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await sw.click({ force: true }); // the kit's visual track covers the hidden input; the click lands on the track
+  await expect(sw).toBeChecked();
   expect((await cmds(page, 'settings.update')).at(-1)?.payload).toEqual({ patch: { 'models.disabled': [] } });
 });

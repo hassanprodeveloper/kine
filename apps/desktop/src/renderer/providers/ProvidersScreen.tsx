@@ -7,6 +7,7 @@ import { getKine } from '../kine';
 import { messageOf } from '../home/ProjectList';
 import { testProviderKey } from '../onboarding/ProvidersStep';
 import { Icon } from '../shell/icons';
+import { Button } from '../ui/kit';
 import { providerPausedBanner } from '../shell/live-status';
 import { useKine } from '../store';
 import { AddProviderDialog } from './AddProviderDialog';
@@ -169,10 +170,10 @@ export default function ProvidersScreen() {
         text={PROVIDERS_HELP}
         action={
           empty ? undefined : (
-            <button type="button" className="k-btn k-btn--primary k-btn--sm" onClick={() => setAdding('')}>
+            <Button variant="primary" size="sm" onPress={() => setAdding('')}>
               <Icon name="plus" size={16} />
-              Add provider
-            </button>
+              <span>Add provider</span>
+            </Button>
           )
         }
       />

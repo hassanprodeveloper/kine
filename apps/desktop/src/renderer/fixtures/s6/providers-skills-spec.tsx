@@ -1,6 +1,8 @@
 // Static view of reference/providers-skills-spec.html (1480x1780): the rules of the Providers and Skills pages and the specimens.
 // Provider row states: S6-T13 (this file); the Remove key dialog text is S6-T14's RemoveKeyDialog and the skill rows S6-T15's, drawn here as specimens. Copy exactly as drawn.
 import type { CSSProperties } from 'react';
+import { GridList } from '../../ui/kit';
+import styles from '../../providers/Providers.module.css';
 import { ProviderRow, type ProviderRowData } from '../../providers/ProviderList';
 import { removeKeyText, removeKeyTitle } from '../../providers/RemoveKeyDialog';
 import { SkillRow, type SkillRowData } from '../../skills/SkillList';
@@ -72,7 +74,9 @@ export default function ProvidersSkillsSpec() {
           <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'flex-start' }}>
             {SPECIMENS.map((s) => (
               <div key={s.name} style={{ width: 460 }}>
-                <ProviderRow row={s.row} offline={s.offline} />
+                <GridList aria-label={s.name} selectionMode="none" layout="stack" className={styles.list}>
+                  <ProviderRow row={s.row} offline={s.offline} />
+                </GridList>
                 <Caption name={s.name} note={s.note} />
               </div>
             ))}

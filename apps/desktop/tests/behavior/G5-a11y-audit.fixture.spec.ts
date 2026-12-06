@@ -28,7 +28,7 @@ test('key field and model switches have labels', async ({ page }) => {
     const name = await input.evaluate((el) => (el as HTMLInputElement).labels?.[0]?.textContent ?? el.getAttribute('aria-label') ?? '');
     expect(name.trim()).not.toBe('');
   }
-  const sw = page.locator('[role="switch"]');
+  const sw = page.getByRole('switch');
   for (let i = 0; i < (await sw.count()); i++) expect(((await sw.nth(i).getAttribute('aria-label')) ?? '').trim()).not.toBe('');
 });
 
@@ -48,7 +48,8 @@ const dialogFocus = async (page: Page, openerName: string, dialogName: string) =
   const opener = page.getByRole('button', { name: openerName, exact: true }).first();
   await opener.focus();
   await opener.click();
-  const dialog = page.getByRole('dialog');
+  // A confirm may be a dialog or an alertdialog (U4-T03, U4-T04).
+  const dialog = page.getByRole('dialog').or(page.getByRole('alertdialog'));
   await expect(dialog).toBeVisible();
   expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
   for (let i = 0; i < 8; i++) {

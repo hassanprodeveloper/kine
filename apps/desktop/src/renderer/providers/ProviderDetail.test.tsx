@@ -28,8 +28,10 @@ describe('detail panel (PV2, PV3)', () => {
     expect(h).toContain('••••••••a91f');
     expect(h).toContain('Just now');
     expect(h.match(/class="k-model"/g)).toHaveLength(2);
-    expect(h).toContain('aria-checked="true"');
-    expect(h).toContain('aria-checked="false"');
+    expect(h).toContain('aria-label="Use Seedance 2.5"');
+    expect(h).toContain('aria-label="Use Seedream 4.0"');
+    expect(h.match(/role="switch"/g)).toHaveLength(2);
+    expect(h.match(/type="checkbox"[^>]*checked=""|checked=""[^>]*type="checkbox"/g)).toHaveLength(1);
     expect(h).toContain('Turned-off models are hidden from the model menus.');
     for (const w of ['Test key', 'Replace', 'Remove key']) expect(h).toContain(w);
   });

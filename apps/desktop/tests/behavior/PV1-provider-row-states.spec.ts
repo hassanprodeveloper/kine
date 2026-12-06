@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-// PV1 on the live-seeded Providers page (S6-T13): every provider row shows a state word and an icon, the selected row is k-setup--sel,
+// PV1 on the live-seeded Providers page (S6-T13): every provider row shows a state word and an icon, the selected row is the kit's selected item (aria-selected),
 // the empty state draws its copy, the first tab is labelled Providers and cannot be closed, and the status bar reads the seeded rows.
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -8,7 +8,8 @@ test('PV1 list: Connected, Paused, Rejected and Not connected rows, each with a 
   await page.goto('/?fixture=providers-list&source=live');
   const row = (id: string) => page.locator(`[data-provider-row="${id}"]`);
   await expect(row('byteplus')).toContainText('Key works');
-  await expect(row('byteplus')).toHaveClass(/k-setup--sel/);
+  await expect(row('byteplus')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('grid', { name: 'Providers' })).toHaveCount(1);
   await expect(row('kling')).toContainText('Out of credits. 3 jobs are waiting.');
   await expect(row('kling').getByRole('button', { name: 'Resume' })).toBeVisible();
   await expect(row('minimax')).toContainText('Key rejected by MiniMax. Paste it again.');
