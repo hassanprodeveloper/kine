@@ -79,6 +79,10 @@ if [ $((${#statics[@]} + ${#lives[@]})) -gt 0 ]; then
     [ -n "$(find "$slock" -maxdepth 0 -mmin +30 2>/dev/null)" ] && { rmdir "$slock" 2>/dev/null; continue; }
     sleep 5
   done
+  # a fixtures server this worktree's builder left running on our port is ours to stop
+  for pid in $(lsof -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null); do
+    case "$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')" in "$root"/*|"$root") kill "$pid" 2>/dev/null; sleep 1;; esac
+  done
   if curl -s -o /dev/null "http://localhost:$PORT/"; then line FAIL screens "port $PORT busy (set FIXTURE_PORT)"; rmdir "$slock"; exit 1; fi
   (cd "$DESK" && exec pnpm fixtures) > "$out/fixtures.log" 2>&1 & server=$!
   for _ in $(seq 60); do curl -sf "http://localhost:$PORT/?fixture=" > /dev/null && break; sleep 1; done
