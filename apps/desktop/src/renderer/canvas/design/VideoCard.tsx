@@ -4,6 +4,7 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import { Icon } from '../../shell/icons';
 import { Progress } from '../../ui';
+import { Button } from '../../ui/kit';
 import { Badge, type BadgeSpec } from './Badge';
 import styles from './VideoCard.module.css';
 
@@ -208,10 +209,10 @@ export function VideoCard(p: VideoCardProps) {
           <span style={{ marginLeft: 'auto', color: 'var(--text-secondary)' }}>{p.retryControl === undefined ? <Icon name="refresh" size={15} /> : p.retryControl}</span>
         ) : generate ? (
           <span style={{ marginLeft: 'auto' }}>
-            <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={state === 'waiting'} onClick={p.onGenerate}>
+            <Button variant="secondary" size="sm" isDisabled={state === 'waiting'} onPress={p.onGenerate}>
               <Icon name="sparkle" size={15} />
-              Generate
-            </button>
+              <span>Generate</span>
+            </Button>
           </span>
         ) : (
           <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, color: 'var(--text-muted)' }}>

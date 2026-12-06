@@ -4,7 +4,7 @@
 import { useSyncExternalStore } from 'react';
 import { PreflightCheckOutputSchema, type PreflightCheckOutput, type PreflightIssueDto } from '@kine/schema';
 import { Icon } from '../shell/icons';
-import { Button } from '../ui';
+import { Button } from '../ui/kit';
 import type { FrameSlot } from './GenerationCard';
 import styles from './GenerationCard.module.css';
 
@@ -68,21 +68,18 @@ export function issueSummary(issues: readonly ShotIssue[]): IssueSummary | null 
 /** The issues chip in the poster's top-right stack; a click opens the inspector (the caller selects the card). */
 export function IssuesChip({ summary, onOpen }: { summary: IssueSummary; onOpen(): void }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="quiet"
+      size="sm"
       className={`${styles['issues']} ${summary.tone === 'danger' ? styles['issuesDanger'] : styles['issuesWarning']}`}
       aria-label={summary.label}
-      title={summary.label}
       data-testid="issues-chip"
-      onClick={(e) => {
-        e.stopPropagation();
-        onOpen();
-      }}
+      onPress={onOpen}
       onDoubleClick={(e) => e.stopPropagation()}
     >
       <Icon name="alert" size={10} />
       <span>{summary.count}</span>
-    </button>
+    </Button>
   );
 }
 
@@ -96,10 +93,10 @@ export function IssuesList({ issues, busy, onRegenerate, onDismiss }: { issues: 
           {i.text}
           {i.kind === 'stale' ? (
             <span className={styles['actions']}>
-              <Button className="k-btn--sm" disabled={busy} onClick={onRegenerate}>
+              <Button variant="secondary" size="sm" isDisabled={busy} onPress={onRegenerate}>
                 Regenerate
               </Button>
-              <Button className="k-btn--sm" variant="ghost" disabled={busy} onClick={onDismiss}>
+              <Button variant="quiet" size="sm" isDisabled={busy} onPress={onDismiss}>
                 Dismiss
               </Button>
             </span>

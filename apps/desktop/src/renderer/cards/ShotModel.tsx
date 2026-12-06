@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { getKine } from '../kine';
 import { ModelChip, type ModelChipItem } from '../canvas/design/ModelChip';
 import { openDestination, useKine, type KineState } from '../store';
-import { Button } from '../ui';
+import { Button } from '../ui/kit';
 import styles from './GenerationCard.module.css';
 
 export interface VideoModelOption {
@@ -128,12 +128,12 @@ export function ShotModelRow({ shotKey, projectId, modelId, unavailable, disable
           <span className="caption k-vcard__warn">{text}</span>
           <div className={styles['actions']}>
             {actions.chooseModel ? (
-              <Button className="k-btn--sm" variant="secondary" onClick={() => setOpen(true)}>
+              <Button variant="secondary" size="sm" onPress={() => setOpen(true)}>
                 Choose model
               </Button>
             ) : null}
             {actions.openProviders ? (
-              <Button className="k-btn--sm" variant="ghost" onClick={() => openDestination('providers')}>
+              <Button variant="quiet" size="sm" onPress={() => openDestination('providers')}>
                 Open Providers
               </Button>
             ) : null}

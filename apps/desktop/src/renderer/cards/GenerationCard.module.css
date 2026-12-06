@@ -89,7 +89,7 @@
 }
 
 /* DL-124: the issues chip, last in the poster's top-right stack; a click opens the inspector. No reference draws it. */
-.issues {
+.issues.issues[data-size] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -100,20 +100,21 @@
   border: 1px solid currentColor;
   border-radius: var(--radius-xs);
   background: var(--scrim);
+  --kit-shadow: none;
   font: inherit;
   cursor: pointer;
 }
 
-.issues:focus-visible {
+.issues.issues[data-focus-visible] {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
-.issuesDanger {
+.issuesDanger.issuesDanger {
   color: var(--danger-text);
 }
 
-.issuesWarning {
+.issuesWarning.issuesWarning {
   color: var(--warning-text);
 }
 

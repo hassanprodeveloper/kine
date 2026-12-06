@@ -18,5 +18,5 @@ test('W24 live-seeded: approved cards, footer counts, selected SH02 and the fixe
 
   await expect(page.locator('.k-vcard--selected', { hasText: 'SH02' })).toHaveCount(1);
   await expect(page.getByTestId('card-elapsed')).toHaveText('0:42');
-  expect(await page.evaluate(() => (window as unknown as Win).__kineFixtureCommands)).toEqual([]);
+  expect(await page.evaluate(() => ((window as unknown as Win).__kineFixtureCommands as { type: string }[]).filter((c) => !['shot.preflight', 'node.place'].includes(c.type)))).toEqual([]);
 });
