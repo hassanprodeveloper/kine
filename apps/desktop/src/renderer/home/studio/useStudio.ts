@@ -283,9 +283,13 @@ export function toStudioModel(m: CatalogModel, specs: StudioModel['specs']): Stu
   if (r.images > 0) limits.image = r.images;
   if (r.videos > 0) limits.video = r.videos;
   if (r.audios > 0) limits.audio = r.audios;
+  const facts: NonNullable<StudioModel['facts']> = {};
+  if (res.length > 0) facts.resolution = res[res.length - 1]!;
+  if (d !== null && m.modality === 'video') facts.duration = d.min === d.max ? `${d.max}s` : `${d.min}-${d.max}s`;
   return {
     id: m.id,
     name: m.displayName,
+    facts,
     provider: PROVIDER_NAME[m.provider] ?? m.provider,
     type: m.modality,
     sub,

@@ -13,7 +13,7 @@ test('H1 switching type selects the first configured model of that type', async 
   await expect(page.getByRole('button', { name: 'Generate image' })).toBeVisible();
 
   await chip.click();
-  await page.getByRole('menuitemradio', { name: /Nano Banana/ }).click();
+  await page.getByRole('option', { name: /Nano Banana/ }).click();
   await expect(chip).toHaveText('Nano Banana');
   await page.getByRole('radio', { name: 'Video', exact: true }).click();
   await expect(chip).toHaveText('Seedance 2.5');

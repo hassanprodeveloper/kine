@@ -1,12 +1,13 @@
 // Hero composer, k-composer (Composer.md; markup from home-a-history.html; model menu from home-spec.html). H1, H3, G2.
-// The send key is Unspecified (behavior-and-motion.md §6): the textarea has no key handler. Model-menu search: not built.
+// The send key is Unspecified (behavior-and-motion.md §6): the textarea has no key handler. Model-menu search: ModelPicker (U11-T02).
 import { ArrowUp } from 'lucide-react';
 import type { OptionSpec } from '@kine/schema';
 import { Icon } from '../../shell/icons';
 import { SkillPicker } from '../../skills/SkillPicker';
 import { toast } from '../../ui/Toast';
-import { Button, IconButton, Menu, MenuItem, MenuSection, MenuTrigger, Separator, TextArea, ToggleButton, ToggleButtonGroup, Header } from '../../ui/kit';
-import { groupByProvider, reconcileOptions, type OptionValues } from './logic';
+import { Button, IconButton, Menu, MenuItem, MenuTrigger, TextArea, ToggleButton, ToggleButtonGroup } from '../../ui/kit';
+import { reconcileOptions, type OptionValues } from './logic';
+import { ModelPicker } from './ModelPicker';
 import css from './Composer.module.css';
 import { RefsStrip } from './RefsStrip';
 import type { MediaType, RefTag, StudioModel, StudioRef } from './types';
@@ -132,39 +133,17 @@ export function Composer(p: ComposerProps) {
             {chipContent}
           </Button>
         ) : (
-          <MenuTrigger>
-            <Button size="sm" data-testid="model-chip">
-              {chipContent}
-            </Button>
-            <Menu aria-label="Model" selectionMode="single" selectedKeys={p.modelId === null ? [] : [p.modelId]}>
-              {groupByProvider(p.models, p.type).map((g) => (
-                <MenuSection key={g.provider}>
-                  <Header>{g.provider}</Header>
-                  {g.models.map((m) => (
-                    <MenuItem
-                      key={m.id}
-                      id={m.id}
-                      textValue={m.name}
-                      onAction={() => {
-                        const t = fallbackToast(m.specs ?? [], p.options ?? {});
-                        if (t !== null && m.id !== p.modelId) toast(t);
-                        p.onModel(m.id);
-                      }}
-                    >
-                      <i className="k-dot" style={{ color: 'var(--success)', flex: 'none' }} />
-                      <span>{m.name}</span>
-                      <span className="k-node__sub">{m.sub}</span>
-                    </MenuItem>
-                  ))}
-                </MenuSection>
-              ))}
-              <Separator />
-              <MenuItem id="manage-providers" textValue="Manage providers" onAction={() => p.onManageProviders?.()}>
-                <Icon name="key" size={15} />
-                <span>Manage providers</span>
-              </MenuItem>
-            </Menu>
-          </MenuTrigger>
+          <ModelPicker
+            models={p.models}
+            type={p.type}
+            selectedId={p.modelId}
+            onManageProviders={p.onManageProviders}
+            onPick={(m) => {
+              const t = fallbackToast(m.specs ?? [], p.options ?? {});
+              if (t !== null && m.id !== p.modelId) toast(t);
+              p.onModel(m.id);
+            }}
+          />
         )}
         {(model?.specs ?? []).map((sp) => (
           <OptionChip key={sp.key} spec={sp} value={p.options?.[sp.key] ?? sp.default} onChange={(v) => p.onOption?.(sp.key, v)} />

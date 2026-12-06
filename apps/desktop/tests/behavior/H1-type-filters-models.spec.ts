@@ -11,7 +11,7 @@ test('H1 live: switching type selects the first available model of that type', a
   await expect(chip).toHaveText('Seedream 4.0');
   await expect(page.getByRole('button', { name: 'Generate image' })).toBeVisible();
   await chip.click();
-  await page.getByRole('menuitemradio', { name: /Nano Banana/ }).click();
+  await page.getByRole('option', { name: /Nano Banana/ }).click();
   await expect(chip).toHaveText('Nano Banana');
   await page.getByRole('radio', { name: 'Video', exact: true }).click();
   await expect(chip).toHaveText('Seedance 2.5');

@@ -1,0 +1,105 @@
+/* U11-T02: searchable model popover. Width and spacing from Kine tokens only. */
+.popover.popover {
+  width: 380px;
+  max-width: calc(100vw - var(--space-6));
+  padding: var(--space-2);
+}
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  outline: none;
+}
+/* K/ListBox forwards no ref, so a wrapper scrolls and is searched for the first option. */
+.scroll {
+  max-height: 320px;
+  overflow: auto;
+}
+.list.list {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.row.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.empty {
+  padding: var(--space-3);
+  color: var(--text-muted);
+  text-align: center;
+}
+/* Provider headings read as quiet overlines, not the kit's filled section header; rows get comfortable height. */
+.list.list header {
+  background: transparent;
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--kit-font-size-sm);
+  font-weight: 500;
+}
+.row.row {
+  min-height: 56px;
+  padding: var(--space-2);
+  border-radius: var(--kit-radius-sm);
+}
+.manage.manage,
+.manage.manage:has(> svg:only-child) {
+  width: 100%;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  white-space: nowrap;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 var(--kit-radius-sm) var(--kit-radius-sm);
+}
+
+/* Pollo-style row: icon tile, name over small fact chips, check at the end (DL-130). */
+.tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--surface-inset);
+  color: var(--text-muted);
+}
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.fact {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-xs);
+  background: var(--surface-inset);
+  color: var(--text-muted);
+  font-size: var(--kit-font-size-sm);
+  line-height: 18px;
+}
+.list.list header {
+  box-shadow: none;
+  background-image: none;
+  backdrop-filter: none;
+}
+.inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}

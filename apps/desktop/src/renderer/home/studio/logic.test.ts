@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OptionSpec } from '@kine/schema';
-import { groupByProvider, modelMenu, reconcileOptions, matchesFilter, modelForType, refsCounter, kindFull, setTag, tagChoices, toPayloadRefs } from './logic';
+import { filterModelGroups, groupByProvider, modelMenu, reconcileOptions, matchesFilter, modelForType, refsCounter, kindFull, setTag, tagChoices, toPayloadRefs } from './logic';
 import type { GenItem, StudioModel, StudioRef } from './types';
 
 const m = (id: string, provider: string, type: 'image' | 'video', first = false, last = false): StudioModel => ({
@@ -91,5 +91,27 @@ describe('toPayloadRefs (V13-T01)', () => {
       { assetId: 'a2', role: 'reference' },
       { assetId: 'a3', role: 'last_frame' },
     ]);
+  });
+});
+
+describe('filterModelGroups (U11-T02)', () => {
+  const m = (id: string, name: string, provider: string): StudioModel => ({ id, name, provider, type: 'video', sub: '', frames: { first: false, last: false }, limits: {}, options: [] });
+  const groups = [
+    { provider: 'BytePlus', models: [m('a', 'Seedance 2.5', 'BytePlus'), m('b', 'Seedance 2.0 Fast', 'BytePlus')] },
+    { provider: 'Kling', models: [m('c', 'Kling 3.0', 'Kling')] },
+  ];
+  it('returns the groups untouched for an empty or blank query', () => {
+    expect(filterModelGroups(groups, '')).toBe(groups);
+    expect(filterModelGroups(groups, '  ')).toBe(groups);
+  });
+  it('matches the model name, case-insensitively, and drops empty groups', () => {
+    expect(filterModelGroups(groups, 'KLING').map((g) => g.provider)).toEqual(['Kling']);
+    expect(filterModelGroups(groups, 'fast')[0]?.models.map((x) => x.id)).toEqual(['b']);
+  });
+  it('matches the provider name and keeps all of its models', () => {
+    expect(filterModelGroups(groups, 'byteplus')[0]?.models).toHaveLength(2);
+  });
+  it('returns no groups when nothing matches', () => {
+    expect(filterModelGroups(groups, 'zzz')).toEqual([]);
   });
 });

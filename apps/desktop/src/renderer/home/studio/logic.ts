@@ -17,6 +17,16 @@ export function groupByProvider(models: readonly StudioModel[], type: MediaType)
   return groups;
 }
 
+/** U11-T02: the model picker's search. A blank query keeps every group; otherwise a model stays when its name or its provider contains the query (case-insensitive), and a group with no model left is dropped. */
+export function filterModelGroups<G extends { provider: string; models: StudioModel[] }>(groups: readonly G[], query: string): readonly G[] {
+  const q = query.trim().toLowerCase();
+  if (q === '') return groups;
+  const providerHit = (g: G): boolean => g.provider.toLowerCase().includes(q);
+  return groups
+    .map((g) => (providerHit(g) ? g : { ...g, models: g.models.filter((m) => m.name.toLowerCase().includes(q)) }))
+    .filter((g) => g.models.length > 0);
+}
+
 /** H1: keep the selection when it is of the new type, else the first configured model of that type, else none. */
 export function modelForType(models: readonly StudioModel[], selectedId: string | null, type: MediaType): string | null {
   const current = models.find((m) => m.id === selectedId);

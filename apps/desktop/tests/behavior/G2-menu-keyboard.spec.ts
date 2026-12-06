@@ -4,34 +4,7 @@ import { openMenu } from './helpers/kit';
 
 const refTag = (page: Page, id: string) => page.locator(`[data-ref="${id}"]`).getByRole('button', { name: /^(First frame|Last frame|Reference)$/ });
 
-// G2: menus open on click, support arrow keys, Enter selects, Esc closes.
-test('G2 model menu: click opens, arrows move, Enter selects, Esc closes', async ({ page }) => {
-  await openHomeA(page);
-  const chip = page.getByTestId('model-chip');
-  const menu = page.getByRole('menu');
-  await chip.click();
-  await expect(menu).toBeVisible();
-  await expect(page.getByRole('menuitemradio', { name: /Seedance 2.5/ })).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('menuitemradio', { name: /Kling 3.0/ })).toBeFocused();
-  await page.keyboard.press('ArrowUp');
-  await page.keyboard.press('ArrowUp');
-  await expect(page.getByRole('menuitemradio', { name: 'Manage providers' })).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('menuitemradio', { name: /Kling 3.0/ })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(menu).toHaveCount(0);
-  await expect(chip).toHaveText('Kling 3.0');
-
-  await chip.click();
-  await expect(menu).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(menu).toHaveCount(0);
-  await expect(chip).toBeFocused();
-  await expect(chip).toHaveText('Kling 3.0');
-});
-
+// G2: menus open on click, support arrow keys, Enter selects, Esc closes. The model picker is covered by G2-model-menu.spec.ts (U11-T02).
 test('G2 tag menu: click opens, arrows move, Enter selects, Esc closes', async ({ page }) => {
   await openHomeA(page);
   const menu = await openMenu(page, refTag(page, 'r4'), 'Tag');
