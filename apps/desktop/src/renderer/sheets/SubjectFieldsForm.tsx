@@ -1,10 +1,12 @@
 // Subject fields form (13 §4 `sheet`): the fields extraction fills, missing ones marked, edits go to `subject.update`
 // with `source: 'user'` set by the engine (Q-2-10: `missing` is computed there, never sent).
-// The design has no fields form on the sheet node (MIGRATION.md §7): it is drawn with `k-field` (TextField.md), the
-// missing mark is a warning `k-badge`, and Save fields is a small primary `k-btn`.
+// The design has no fields form on the sheet node (MIGRATION.md §7): it is drawn with kit TextField / TextArea, the
+// missing mark is a warning badge beside the label, and Save fields is a small primary kit Button (U7-T04).
 import { useState } from 'react';
 import { ALL_DESIGN_KEYS, DESIGN_FIELD_LABELS, DESIGN_FIELDS, type DesignKey, type SubjectKind } from '@kine/schema';
-import { Badge, Button, Input, TextArea } from '../ui';
+import { Badge } from '../ui';
+import { Button, TextArea, TextField } from '../ui/kit';
+import css from './VariantSection.module.css';
 
 export const FIELD_KEYS = ['role', 'ageRange', 'look', 'personality', 'voiceDescription'] as const;
 export type FieldKey = (typeof FIELD_KEYS)[number];
@@ -79,41 +81,33 @@ export function SubjectFieldsForm(p: SubjectFieldsFormProps) {
   const missing = new Set<string>(missingKeys(p.fields));
   return (
     <div className="nodrag nowheel" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }} data-testid="subject-fields">
-      <label className="k-field">
-        <span className="k-field__label">Name</span>
-        <Input value={current.name} disabled={p.busy} onChange={(e) => setDraft({ ...current, name: e.target.value })} />
-      </label>
+      <TextField label="Name" value={current.name} isDisabled={p.busy} onChange={(v) => setDraft({ ...current, name: v })} />
       {FIELD_KEYS.map((k) => {
         const isMissing = missing.has(k);
         // DL-86: a field the extraction inferred says so until the user edits it (the draft differs from what is stored).
         const inferred = p.fields?.[k]?.source === 'inferred' && current.fields[k] === (p.fields[k]?.value ?? '');
+        const Field = k === 'personality' || k === 'voiceDescription' ? TextArea : TextField;
         return (
-          <label key={k} className="k-field" data-missing={isMissing ? 'true' : 'false'}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-              <span className="k-field__label">{FIELD_LABELS[k]}</span>
-              {isMissing ? <Badge tone="warning">Missing</Badge> : null}
-            </span>
-            {k === 'personality' || k === 'voiceDescription' ? (
-              <TextArea value={current.fields[k]} disabled={p.busy} onChange={(e) => setDraft({ ...current, fields: { ...current.fields, [k]: e.target.value } })} />
-            ) : (
-              <Input value={current.fields[k]} disabled={p.busy} onChange={(e) => setDraft({ ...current, fields: { ...current.fields, [k]: e.target.value } })} />
-            )}
+          <div key={k} className={css['field']} data-missing={isMissing ? 'true' : 'false'}>
+            <Field label={FIELD_LABELS[k]} value={current.fields[k]} isDisabled={p.busy} onChange={(v) => setDraft({ ...current, fields: { ...current.fields, [k]: v } })} />
+            {isMissing ? (
+              <span className={css['badge']}>
+                <Badge tone="warning">Missing</Badge>
+              </span>
+            ) : null}
             {inferred ? (
               <span className="k-field__help" data-testid={`inferred-${k}`}>
                 Inferred from the script
               </span>
             ) : null}
-          </label>
+          </div>
         );
       })}
       {designKeys.length > 0 ? (
         <div className="k-section" data-testid="design-card">
           <div className="k-overline">Design card</div>
           {designKeys.map((k) => (
-            <label key={k} className="k-field">
-              <span className="k-field__label">{DESIGN_FIELD_LABELS[k]}</span>
-              <Input value={current.fields[k]} disabled={p.busy} onChange={(e) => setDraft({ ...current, fields: { ...current.fields, [k]: e.target.value } })} />
-            </label>
+            <TextField key={k} label={DESIGN_FIELD_LABELS[k]} value={current.fields[k]} isDisabled={p.busy} onChange={(v) => setDraft({ ...current, fields: { ...current.fields, [k]: v } })} />
           ))}
         </div>
       ) : null}
@@ -125,9 +119,9 @@ export function SubjectFieldsForm(p: SubjectFieldsFormProps) {
       <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
         <Button
           variant="primary"
-          className="k-btn--sm"
-          disabled={p.busy || patch === null}
-          onClick={() => {
+          size="sm"
+          isDisabled={p.busy || patch === null}
+          onPress={() => {
             if (patch === null) return;
             void p.onSave(patch).then((ok) => {
               if (ok) setDraft(null);

@@ -2,7 +2,7 @@
 // failed with Retry, or the image, which opens the viewer); then Upload, Generate with AI, Lock / Unlock, Register identity
 // (characters, when locked) and Remove (DL-80 confirm). Reads its own fields with one shallow selector, so one `look.upserted`
 // re-renders exactly that section (Q-1-106). Upload and Generate with AI open their dialogs for this `lookId`.
-import { memo, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { VARIANT_KINDS } from '@kine/schema';
 import { imageUrl, selectCardView, sendCardCommand } from '../cards/GenerationCard';
@@ -10,8 +10,8 @@ import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
 import { kineStore, openOverlay, useKine } from '../store';
 import { REPORT_ON_OPEN_KEY } from '../overlay/report-key';
-import { Badge, Button, Progress } from '../ui';
-import { Dialog } from './Dialog';
+import { Badge, Progress } from '../ui';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, Select, SelectItem, ToggleButton, ToggleButtonGroup, Tooltip, TooltipTrigger } from '../ui/kit';
 import { GenerateSheetPanel } from './GenerateSheetPanel';
 import { EditByPrompt } from './EditByPrompt';
 import { IdentityBadge } from './IdentityBadge';
@@ -91,21 +91,33 @@ export interface VersionStripProps {
 /** A strip of versions (`k-takes`/`k-take`, TakeStrip pattern): the locked one is marked; the title carries label and model. */
 export function VersionStrip(p: VersionStripProps) {
   if (p.versions.length === 0) return null;
+  const locked = p.versions.find((v) => v.assetId === p.lockedAssetId);
   return (
-    <div className="k-takes" role="group" aria-label={p.label} data-testid="version-strip">
+    <ToggleButtonGroup
+      aria-label={p.label}
+      selectionMode="single"
+      selectedKeys={locked === undefined ? [] : [locked.id]}
+      className={`react-aria-ToggleButtonGroup k-takes ${css['takes']}`}
+      data-testid="version-strip"
+    >
       {p.versions.map((v) => {
         const isLocked = v.assetId === p.lockedAssetId;
         return (
-          <button key={v.id} type="button" className={isLocked ? 'k-take k-take--selected' : 'k-take'} aria-pressed={isLocked} title={versionTitle(v)} data-version={versionLabel(v.number)} onClick={() => p.onPick(v)}>
-            <span className="k-take__thumb" aria-hidden="true">
-              <img className={css['thumb']} src={p.src(v.assetId)} alt="" />
-            </span>
-            <span>{versionLabel(v.number)}</span>
-            <span>{isLocked ? 'Locked' : 'Version'}</span>
-          </button>
+          <TooltipTrigger key={v.id}>
+            <ToggleButton id={v.id} variant="quiet" aria-label={versionTitle(v)} data-version={versionLabel(v.number)} onPress={() => p.onPick(v)}>
+              <span className={`${isLocked ? 'k-take k-take--selected' : 'k-take'} ${css['take']}`}>
+                <span className="k-take__thumb" aria-hidden="true">
+                  <img className={css['thumb']} src={p.src(v.assetId)} alt="" />
+                </span>
+                <span>{versionLabel(v.number)}</span>
+                <span>{isLocked ? 'Locked' : 'Version'}</span>
+              </span>
+            </ToggleButton>
+            <Tooltip>{versionTitle(v)}</Tooltip>
+          </TooltipTrigger>
         );
       })}
-    </div>
+    </ToggleButtonGroup>
   );
 }
 
@@ -132,9 +144,9 @@ export interface PreviewProps {
 export function SheetPreview(p: PreviewProps) {
   if (p.kind === 'image') {
     return (
-      <button type="button" className={css['preview']} aria-label={`Open ${p.name}`} data-testid="sheet-preview" onClick={p.onOpen}>
+      <Button variant="quiet" className={css['preview']} aria-label={`Open ${p.name}`} data-testid="sheet-preview" onPress={p.onOpen}>
         <img className={css['image']} src={p.src} alt={p.name} />
-      </button>
+      </Button>
     );
   }
   if (p.kind === 'generating') {
@@ -152,10 +164,10 @@ export function SheetPreview(p: PreviewProps) {
       <div className={css['preview']} data-testid="sheet-preview">
         <div className={css['stack']}>
           <span>{p.errorMessage !== undefined && p.errorMessage !== '' ? p.errorMessage : 'Generation failed'}</span>
-          <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={p.busy} onClick={p.onRetry}>
+          <Button variant="secondary" size="sm" isDisabled={p.busy} onPress={p.onRetry}>
             <Icon name="refresh" size={15} />
-            Retry
-          </button>
+            <span>Retry</span>
+          </Button>
         </div>
       </div>
     );
@@ -186,22 +198,26 @@ export interface RemoveLookDialogProps {
   onRemove(): void;
 }
 
-/** `k-dialog` confirm (reference/scene-approve-confirm.html pattern, A-85). */
+/** The remove confirm's body and footer (A-U7-4): inside the kit alertdialog; Cancel takes focus (G1). */
 export function RemoveLookDialogView(p: RemoveLookDialogProps) {
   return (
     <>
-      <p className="k-dialog__text">{`Remove ${p.name}? Its sheet images stay in the film folder.`}</p>
-      <div className="k-dialog__actions">
-        <Button variant="secondary" onClick={p.onCancel}>
+      <DialogBody>
+        <p>{`Remove ${p.name}? Its sheet images stay in the film folder.`}</p>
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="secondary" autoFocus onPress={p.onCancel}>
           Cancel
         </Button>
-        <Button variant="primary" disabled={p.busy} onClick={p.onRemove}>
+        <Button variant="danger" isDisabled={p.busy} onPress={p.onRemove}>
           Remove
         </Button>
-      </div>
+      </DialogFooter>
     </>
   );
 }
+
+const ALERT = 'alertdialog' as const;
 
 /** Register identity: a locked character look not yet registered, and only with BytePlus access (otherwise the engine would answer with an error). */
 export function showRegisterIdentity(kind: string, locked: boolean, identityStatus: string, accessAvailable: boolean): boolean {
@@ -223,6 +239,25 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
   const variantKind = useKine((st) => ((st.entities['looks']?.[lookId] as { variant_kind?: string | null } | undefined)?.variant_kind) ?? '');
   const [dialog, setDialog] = useState<'lock' | 'upload' | 'generate' | 'view' | 'remove' | 'compare' | 'replace' | 'inspect' | 'revise' | 'crops' | null>(null);
   const [picked, setPicked] = useState<SheetVersion | null>(null);
+  // Closing the remove confirm returns focus to the Remove button that opened it (G1).
+  const sectionRef = useRef<HTMLElement>(null);
+  const wasRemove = useRef(false);
+  // The project screen's Escape handler only knows `role="dialog"`; while the alertdialog is open its Escape closes just the dialog (A-U7-T04-1).
+  useEffect(() => {
+    if (dialog !== 'remove') return;
+    const own = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') e.preventDefault();
+    };
+    window.addEventListener('keydown', own, true);
+    return () => window.removeEventListener('keydown', own, true);
+  }, [dialog]);
+  useEffect(() => {
+    const restore = dialog === null && wasRemove.current;
+    wasRemove.current = dialog === 'remove';
+    // After the modal's own focus scope has let go (it restores on the next frame).
+    const t = restore ? setTimeout(() => sectionRef.current?.querySelector<HTMLElement>('[data-action="remove"]')?.focus(), 50) : undefined;
+    return () => clearTimeout(t);
+  }, [dialog]);
   const takes = useKine((st) => st.entities['takes']);
   const cards = useKine((st) => st.entities['cards']);
   const [affected, setAffected] = useState<string[]>([]);
@@ -289,26 +324,21 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
   };
 
   return (
-    <section className={css['stack']} data-testid="variant-section" data-look-id={lookId} data-locked={locked ? 'true' : 'false'} aria-label={v.name}>
+    <section ref={sectionRef} className={css['stack']} data-testid="variant-section" data-look-id={lookId} data-locked={locked ? 'true' : 'false'} aria-label={v.name}>
       <h3 className="k-node__title">{v.name}</h3>
-      <div className="k-field nodrag">
-        <label className="k-field__label" htmlFor={`variant-kind-${lookId}`}>
-          Kind
-        </label>
-        <select
-          id={`variant-kind-${lookId}`}
-          className="k-sel"
-          value={variantKind}
-          disabled={busy}
-          onChange={(e) => run(() => getKine().command('look.update', variantKindPayload(lookId, e.target.value), stream))}
-        >
-          {VARIANT_KIND_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <Select
+        label="Kind"
+        className={`react-aria-Select nodrag ${css['kind']}`}
+        selectedKey={variantKind === '' ? 'base' : variantKind}
+        isDisabled={busy}
+        onSelectionChange={(k) => run(() => getKine().command('look.update', variantKindPayload(lookId, k === 'base' ? '' : String(k)), stream))}
+      >
+        {VARIANT_KIND_OPTIONS.map((o) => (
+          <SelectItem key={o.value} id={o.value === '' ? 'base' : o.value} textValue={o.label}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </Select>
       <SheetPreview
         kind={pk}
         src={src}
@@ -322,66 +352,66 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
       <VersionStrip label="Companion sheet versions" versions={companion} lockedAssetId={v.lockedAssetId} src={(a) => imageUrl(projectId, a)} onPick={pick} />
       {pk === 'image' ? <EditByPrompt projectId={projectId} lookId={lookId} locked={locked} /> : null}
       <div className={`nodrag ${css['actions']}`}>
-        <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy || locked} onClick={() => setDialog('upload')}>
+        <Button variant="secondary" size="sm" isDisabled={busy || locked} onPress={() => setDialog('upload')}>
           <Icon name="upload" size={15} />
-          Upload
-        </button>
-        <button className="k-btn k-btn--outline k-btn--sm" type="button" disabled={busy || locked} onClick={() => setDialog('generate')}>
+          <span>Upload</span>
+        </Button>
+        <Button variant="secondary" size="sm" isDisabled={busy || locked} onPress={() => setDialog('generate')}>
           <Icon name="sparkle" size={15} />
-          Generate with AI
-        </button>
+          <span>Generate with AI</span>
+        </Button>
         {pk === 'image' ? (
           locked ? (
-            <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={() => run(() => getKine().command('look.lock', unlockPayload(lookId), stream))}>
+            <Button variant="secondary" size="sm" isDisabled={busy} onPress={() => run(() => getKine().command('look.lock', unlockPayload(lookId), stream))}>
               Unlock
-            </button>
+            </Button>
           ) : (
-            <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={openLock}>
+            <Button variant="secondary" size="sm" isDisabled={busy} onPress={openLock}>
               <Icon name="lock" size={15} />
-              Lock
-            </button>
+              <span>Lock</span>
+            </Button>
           )
         ) : null}
         {pk === 'image' && finalizable !== '' ? (
-          <button className="k-btn k-btn--primary k-btn--sm" type="button" disabled={busy} onClick={() => run(() => getKine().command('take.finalize', finalizePayload(finalizable), stream))}>
+          <Button variant="primary" size="sm" isDisabled={busy} onPress={() => run(() => getKine().command('take.finalize', finalizePayload(finalizable), stream))}>
             Finalize
-          </button>
+          </Button>
         ) : null}
         {pk === 'image' && reviseFrom !== '' ? (
           <>
-            <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={() => setDialog('inspect')}>
+            <Button variant="secondary" size="sm" isDisabled={busy} onPress={() => setDialog('inspect')}>
               Inspect
-            </button>
-            <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={() => setDialog('revise')}>
+            </Button>
+            <Button variant="secondary" size="sm" isDisabled={busy} onPress={() => setDialog('revise')}>
               Revise
-            </button>
-            <button
-              className="k-btn k-btn--secondary k-btn--sm"
-              type="button"
-              disabled={busy}
-              onClick={() => {
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              isDisabled={busy}
+              onPress={() => {
                 (globalThis as Record<string, unknown>)[REPORT_ON_OPEN_KEY] = reviseFrom;
                 openOverlay(reviseFrom);
               }}
             >
               Report issue
-            </button>
+            </Button>
           </>
         ) : null}
         {locked ? (
-          <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={() => setDialog('crops')}>
+          <Button variant="secondary" size="sm" isDisabled={busy} onPress={() => setDialog('crops')}>
             Crops
-          </button>
+          </Button>
         ) : null}
         {canRegisterNow ? (
-          <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={() => run(() => getKine().command('look.registerIdentity', { lookId }, stream))}>
+          <Button variant="secondary" size="sm" isDisabled={busy} onPress={() => run(() => getKine().command('look.registerIdentity', { lookId }, stream))}>
             Register identity
-          </button>
+          </Button>
         ) : null}
-        <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={() => setDialog('remove')}>
+        <Button data-action="remove" variant="secondary" size="sm" isDisabled={busy} onPress={() => setDialog('remove')}>
           <Icon name="trash" size={15} />
-          Remove
-        </button>
+          <span>Remove</span>
+        </Button>
       </div>
       <IdentityBadge status={v.identityStatus} error={v.identityError} />
       {kind === 'character' ? <VoiceRef projectId={projectId} lookId={lookId} assetId={v.voiceRefAssetId} /> : null}
@@ -401,7 +431,7 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
       ) : null}
       {dialog === 'compare' && picked !== null ? (
         <SheetCompare
-          title={`Compare ${versionLabel(picked.number)}`}
+          {...{ title: `Compare ${versionLabel(picked.number)}` }}
           chosen={picked}
           locked={lockedVersion}
           src={(a) => imageUrl(projectId, a)}
@@ -416,11 +446,14 @@ export const VariantSection = memo(function VariantSection({ projectId, subjectI
       {dialog === 'inspect' || dialog === 'revise' ? (
         <RevisePanel projectId={projectId} lookId={lookId} fromTakeId={reviseFrom} variantName={v.name} autoInspect={dialog === 'inspect'} onClose={() => setDialog(null)} />
       ) : null}
-      {dialog === 'view' ? <SheetViewer title={v.name} src={src} onClose={() => setDialog(null)} /> : null}
+      {dialog === 'view' ? <SheetViewer {...{ title: v.name }} src={src} onClose={() => setDialog(null)} /> : null}
       {dialog === 'remove' ? (
-        <Dialog title="Remove variant" onClose={() => setDialog(null)}>
-          <RemoveLookDialogView name={v.name} busy={busy} onCancel={() => setDialog(null)} onRemove={remove} />
-        </Dialog>
+        <Modal isOpen onOpenChange={(open) => { if (!open) setDialog(null); }} className={`react-aria-Modal ${css['dialog']}`}>
+          <Dialog role={ALERT}>
+            <Heading slot="title">Remove variant</Heading>
+            <RemoveLookDialogView name={v.name} busy={busy} onCancel={() => setDialog(null)} onRemove={remove} />
+          </Dialog>
+        </Modal>
       ) : null}
     </section>
   );

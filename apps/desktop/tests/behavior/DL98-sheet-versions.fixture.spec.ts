@@ -18,9 +18,9 @@ async function openTess(page: Page): Promise<void> {
 test('DL98 the strip shows v01 locked and v02; Compare opens both', async ({ page }) => {
   await openTess(page);
   const strip = panel(page).getByTestId('version-strip').first();
-  await expect(strip.locator('.k-take')).toHaveCount(2);
-  await expect(strip.locator('[data-version="v01"]')).toHaveClass(/k-take--selected/);
-  await expect(strip.locator('[data-version="v02"]')).not.toHaveClass(/k-take--selected/);
+  await expect(strip.locator('[data-version]')).toHaveCount(2);
+  await expect(strip.locator('[data-version="v01"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(strip.locator('[data-version="v02"]')).toHaveAttribute('aria-checked', 'false');
   await strip.locator('[data-version="v02"]').click();
   const dialog = page.getByRole('dialog', { name: 'Compare v02' });
   await expect(dialog.getByTestId('compare-side')).toHaveCount(2);

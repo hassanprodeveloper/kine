@@ -4,7 +4,7 @@ import { diffSubject, SubjectFieldsForm, toFieldsDraft } from './SubjectFieldsFo
 
 const noop = () => Promise.resolve(true);
 const form = (kind: string): string => renderToStaticMarkup(<SubjectFieldsForm kind={kind} name="A" fields={{}} busy={false} error={null} onSave={noop} />);
-const labels = (html: string): string[] => [...html.matchAll(/k-field__label">([^<]+)</g)].map((m) => m[1]!);
+const labels = (html: string): string[] => [...html.matchAll(/<label[^>]*>([^<]+)<\/label>/g)].map((m) => m[1]!);
 
 describe('SubjectFieldsForm design card (V4-T07)', () => {
   it('renders the kind\'s design fields: six, four, four', () => {

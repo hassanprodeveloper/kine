@@ -53,7 +53,9 @@ describe('ElementPanel (DL-71)', () => {
     const html = panel('c1');
     expect(html).toContain('class="k-inspector__title">Ali<');
     expect(html).toContain('aria-label="Close"');
-    expect(html).toMatch(/k-seg__item k-seg__item--on" aria-pressed="true">Character sheets</);
+    expect(html).toContain('aria-label="Element tabs"');
+    expect(html).toMatch(/aria-selected="true"[^>]*>Character sheets</);
+    expect(html.match(/aria-selected="true"/g)).toHaveLength(1);
     expect(html).not.toContain('>Looks<');
     expect(html).toContain('>Details<');
     expect(html).toContain('>Scenes<');
@@ -63,7 +65,7 @@ describe('ElementPanel (DL-71)', () => {
     expect(html).toContain('No sheet yet');
     expect(html).toContain('Add variant');
     expect(html).not.toContain('k-mini');
-    expect(panel('l1')).toMatch(/aria-pressed="true">Sheets</);
+    expect(panel('l1')).toMatch(/aria-selected="true"[^>]*>Sheets</);
     expect(sheetsTabLabel('prop')).toBe('Sheets');
   });
 
@@ -90,7 +92,8 @@ describe('ElementPanel (DL-71)', () => {
     expect(scenesOfSubject(kineStore.getState(), 'c1').map((u) => [u.no, u.title])).toEqual([['S01', 'INT. HALL'], ['S03', 'INT. CABIN']]);
     expect(scenesOfSubject(kineStore.getState(), 'l1').map((u) => u.id)).toEqual(['s2']);
     const html = panel('c1', 'scenes');
-    expect(html.match(/class="k-srow"/g)).toHaveLength(2);
+    expect(html).toContain('aria-label="Scenes"');
+    expect(html.match(/data-scene="/g)).toHaveLength(2);
     expect(html.indexOf('INT. HALL')).toBeLessThan(html.indexOf('INT. CABIN'));
     expect(panel('l1', 'scenes')).toContain('EXT. DECK');
   });

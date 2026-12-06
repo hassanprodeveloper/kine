@@ -5,10 +5,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { panToNode } from '../canvas/live/focus';
 import { getKine } from '../kine';
-import { Icon } from '../shell/icons';
+import { Icon, ICONS } from '../shell/icons';
 import { kineStore, select, useKine, type KineState } from '../store';
-import { pressKey } from '../ui/pressKey';
 import { Badge } from '../ui';
+import { Button, GridList, GridListItem, IconButton, Tab, TabList, TabPanel, Tabs } from '../ui/kit';
 import { lookIdsKey } from './select';
 import { nextVariantName, VariantSection } from './VariantSection';
 import css from './VariantSection.module.css';
@@ -54,14 +54,16 @@ function ScenesTab({ subjectId }: { subjectId: string }) {
   if (uses.length === 0) return <div className="k-node__line">Not used in any scene yet</div>;
   return (
     <div data-testid="element-scenes">
-      {uses.map((u) => (
-        <div key={u.id} className="k-srow" data-scene={u.id} role="button" tabIndex={0} onClick={() => openSceneFromElement(u.id)} onKeyDown={(e) => pressKey(e, () => openSceneFromElement(u.id))}>
-          <span className="k-srow__no">{u.no}</span>
-          <div className="k-srow__main">
-            <div className="k-srow__title">{u.title}</div>
-          </div>
-        </div>
-      ))}
+      <GridList aria-label="Scenes" layout="stack" selectionMode="none" className={`react-aria-GridList ${css['rows']}`}>
+        {uses.map((u) => (
+          <GridListItem key={u.id} id={u.id} textValue={u.title} className={`react-aria-GridListItem k-srow ${css['srow']}`} data-scene={u.id} onAction={() => openSceneFromElement(u.id)}>
+            <span className="k-srow__no">{u.no}</span>
+            <div className="k-srow__main">
+              <div className="k-srow__title">{u.title}</div>
+            </div>
+          </GridListItem>
+        ))}
+      </GridList>
     </div>
   );
 }
@@ -122,10 +124,10 @@ function AddVariant({ projectId, subjectId, names }: { projectId: string; subjec
   return (
     <div className={`nodrag ${css['stack']}`}>
       <div>
-        <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={busy} onClick={add}>
+        <Button variant="secondary" size="sm" isDisabled={busy} onPress={add}>
           <Icon name="plus" size={15} />
-          Add variant
-        </button>
+          <span>Add variant</span>
+        </Button>
       </div>
       {error !== null ? (
         <div role="alert">
@@ -169,11 +171,6 @@ export function ElementPanel({ projectId, subjectId, initialTab = 'looks' }: { p
     return { name: r?.name ?? '', kind: r?.kind ?? '' };
   }));
   const [tab, setTab] = useState<Tab>(initialTab);
-  const body = useMemo(() => {
-    if (tab === 'details') return <DetailsTab projectId={projectId} subjectId={subjectId} />;
-    if (tab === 'scenes') return <ScenesTab subjectId={subjectId} />;
-    return <LooksTab projectId={projectId} subjectId={subjectId} />;
-  }, [tab, projectId, subjectId]);
   return (
     <aside className="k-detail" aria-label="Element details" data-subject-id={subjectId}>
       <div className="k-inspector__head">
@@ -183,20 +180,26 @@ export function ElementPanel({ projectId, subjectId, initialTab = 'looks' }: { p
           </span>
         ) : null}
         <span className="k-inspector__title">{sub.name}</span>
-        <button type="button" className="k-iconbtn" aria-label="Close" onClick={() => select(null)}>
-          <Icon name="x" size={16} />
-        </button>
+        <IconButton aria-label="Close" icon={ICONS.x} onPress={() => select(null)} />
       </div>
       <div style={{ flex: 1 }}>
         <div className="k-section">
-          <div className="k-seg" role="group" aria-label="Element tabs">
-            {(['looks', 'details', 'scenes'] as const).map((id) => (
-              <button key={id} type="button" className={tab === id ? 'k-seg__item k-seg__item--on' : 'k-seg__item'} aria-pressed={tab === id} onClick={() => setTab(id)}>
-                {id === 'looks' ? sheetsTabLabel(sub.kind) : id === 'details' ? 'Details' : 'Scenes'}
-              </button>
-            ))}
-          </div>
-          {body}
+          <Tabs selectedKey={tab} onSelectionChange={(k) => setTab(k as Tab)} className={`react-aria-Tabs ${css['tabs']}`}>
+            <TabList aria-label="Element tabs" className={`react-aria-TabList ${css['tabList']}`}>
+              <Tab id="looks">{sheetsTabLabel(sub.kind)}</Tab>
+              <Tab id="details">Details</Tab>
+              <Tab id="scenes">Scenes</Tab>
+            </TabList>
+            <TabPanel id="looks" className={`react-aria-TabPanel ${css['tabPanel']}`}>
+              <LooksTab projectId={projectId} subjectId={subjectId} />
+            </TabPanel>
+            <TabPanel id="details" className={`react-aria-TabPanel ${css['tabPanel']}`}>
+              <DetailsTab projectId={projectId} subjectId={subjectId} />
+            </TabPanel>
+            <TabPanel id="scenes" className={`react-aria-TabPanel ${css['tabPanel']}`}>
+              <ScenesTab subjectId={subjectId} />
+            </TabPanel>
+          </Tabs>
         </div>
       </div>
     </aside>

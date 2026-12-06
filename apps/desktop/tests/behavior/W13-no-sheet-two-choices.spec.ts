@@ -22,14 +22,14 @@ const NODES = ['Nadia', 'Lantern', 'Customs'];
 test('W13 live-seeded: the three empty elements add Variant 1 with No sheet yet and both choices', async ({ page }) => {
   for (const name of NODES) {
     const panel = await openElement(page, name);
-    await expect(panel.locator('.k-seg__item--on')).toHaveText(name === 'Nadia' ? 'Character sheets' : 'Sheets');
+    await expect(panel.getByRole('tab', { selected: true })).toHaveText(name === 'Nadia' ? 'Character sheets' : 'Sheets');
     await expect(panel.getByText('No variants yet')).toBeVisible();
     await panel.getByRole('button', { name: 'Add variant' }).click();
     const section = panel.getByTestId('variant-section');
     await expect(section).toHaveCount(1);
     await expect(section.getByRole('heading')).toHaveText('Variant 1');
     await expect(section.getByTestId('sheet-preview')).toHaveText('No sheet yet');
-    await expect(section.getByRole('button', { name: 'Upload' })).toBeVisible();
+    await expect(section.getByRole('button', { name: 'Upload', exact: true })).toBeVisible();
     await expect(section.getByRole('button', { name: 'Generate with AI' })).toBeVisible();
     await expect(panel.locator('.k-mini')).toHaveCount(0);
     expect((await sent(page)).find((c) => c.type === 'look.create')?.payload).toMatchObject({ name: 'Variant 1' });
@@ -40,7 +40,7 @@ test('W13 live-seeded: the three empty elements add Variant 1 with No sheet yet 
 test('W13 live-seeded: Upload opens the Upload sheet panel; the fields form is on the Details tab only', async ({ page }) => {
   const panel = await openElement(page, 'Nadia');
   await panel.getByRole('button', { name: 'Add variant' }).click();
-  await panel.getByRole('button', { name: 'Upload' }).click();
+  await panel.getByRole('button', { name: 'Upload', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Upload sheet' })).toBeVisible();
   expect((await sent(page)).filter((c) => c.type === 'look.create')).toHaveLength(1);
   await expect(page.getByText('Save fields')).toHaveCount(0);

@@ -16,7 +16,7 @@ async function openSarah(page: Page): Promise<void> {
 
 test('DL84 the tab is "Character sheets" with two sections, Variant 1 empty and Variant 2 with its image', async ({ page }) => {
   await openSarah(page);
-  await expect(panel(page).locator('.k-seg__item--on')).toHaveText('Character sheets');
+  await expect(panel(page).getByRole('tab', { selected: true })).toHaveText('Character sheets');
   const sections = panel(page).getByTestId('variant-section');
   await expect(sections).toHaveCount(2);
   await expect(sections.nth(0).getByRole('heading')).toHaveText('Variant 1');

@@ -1,11 +1,12 @@
 // Voice reference of a character look (V14-T04, PLAN 5.01; A-V14-T04-1): the "Voice reference · m:ss" line plus Upload and Record.
 // The renderer writes nothing: a picked or recorded clip goes to the engine as base64 in `look.setVoiceRef` (OPEN Q-V14-3); the engine
 // converts it to WAV and refuses a clip outside 2-15 s with a plain message.
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useRef, useState } from 'react';
 import { LookSetVoiceRefPayloadSchema } from '@kine/schema';
 import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
 import { Badge } from '../ui';
+import { Button, FileTrigger } from '../ui/kit';
 
 /** Same bound the engine enforces (core `VOICE_MAX_SEC`); recording stops here. */
 export const VOICE_MAX_SEC = 15;
@@ -39,7 +40,6 @@ export interface VoiceRefViewProps {
 }
 
 export function VoiceRefView(p: VoiceRefViewProps) {
-  const input = useRef<HTMLInputElement>(null);
   return (
     <>
       {p.hasRef ? (
@@ -49,26 +49,22 @@ export function VoiceRefView(p: VoiceRefViewProps) {
         </div>
       ) : null}
       <div className="k-node__line">
-        <input
-          ref={input}
-          hidden
-          type="file"
-          accept=".wav,.mp3,.m4a,audio/wav,audio/mpeg,audio/mp4"
-          aria-label="Voice file"
-          onChange={(e: ChangeEvent<HTMLInputElement>) => {
-            const f = e.target.files?.[0];
-            e.target.value = '';
+        <FileTrigger
+          acceptedFileTypes={['.wav', '.mp3', '.m4a', 'audio/wav', 'audio/mpeg', 'audio/mp4']}
+          onSelect={(files) => {
+            const f = files?.[0];
             if (f !== undefined) p.onUpload(f);
           }}
-        />
-        <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={p.busy || p.recording} onClick={() => input.current?.click()}>
-          <Icon name="upload" size={15} />
-          {p.hasRef ? 'Replace voice' : 'Upload voice'}
-        </button>
-        <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={p.busy} onClick={p.onRecord}>
+        >
+          <Button variant="secondary" size="sm" isDisabled={p.busy || p.recording}>
+            <Icon name="upload" size={15} />
+            <span>{p.hasRef ? 'Replace voice' : 'Upload voice'}</span>
+          </Button>
+        </FileTrigger>
+        <Button variant="secondary" size="sm" isDisabled={p.busy} onPress={p.onRecord}>
           <Icon name="mic" size={15} />
-          {p.recording ? 'Stop' : 'Record voice'}
-        </button>
+          <span>{p.recording ? 'Stop' : 'Record voice'}</span>
+        </Button>
       </div>
       {p.error !== null ? (
         <div role="alert">
