@@ -1,0 +1,23 @@
+/* Width from scene-approve-confirm.html (460); the kit Modal caps at 500. `react-aria-Modal` stays on the element. */
+.confirm.confirm {
+  width: 460px;
+  max-width: min(460px, calc(100% - 2 * var(--space-6)));
+}
+
+/* The body gap tokens space the text and the info line; no negative margins. */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* `k-dialog` stays on the Dialog only so the visual measure finds it (A-U7-T03-1); the Modal draws the surface, so the
+   handoff box rules of that class are cancelled here. */
+.confirm.confirm :global(.k-dialog) {
+  width: auto;
+  background: var(--overlay-background);
+  border: 1px solid var(--overlay-background);
+  border-radius: var(--kit-radius-xl);
+  box-shadow:none;
+  padding: calc(var(--spacing-10) - 1px);
+}

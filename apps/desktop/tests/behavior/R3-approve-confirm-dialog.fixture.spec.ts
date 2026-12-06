@@ -21,13 +21,13 @@ const approveSceneId = (page: Page): Promise<string | null> =>
 test('R3 live-seeded: Approve scene opens the confirmation and sends nothing; Cancel closes it and sends nothing', async ({ page }) => {
   await page.goto('/?fixture=scene-review&source=live');
   const panel = page.getByRole('complementary', { name: 'Scene details' });
-  const dialog = page.getByRole('dialog', { name: TITLE });
+  const dialog = page.getByRole('alertdialog', { name: TITLE });
   await expect(panel).toBeVisible();
   await expect(dialog).toHaveCount(0);
 
   await panel.getByRole('button', { name: 'Approve scene' }).click();
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator('.k-dialog__text')).toHaveText(TEXT);
+  await expect(dialog.getByText(TEXT, { exact: true })).toBeVisible();
   await expect(dialog).toContainText('Next: Generate videos opens the Shots node for this scene.');
   await expect(dialog.getByRole('button')).toHaveText(['Cancel', 'Approve scene']);
   expect(await approveSceneId(page)).not.toBeNull();
@@ -42,7 +42,7 @@ test('R3 live-seeded: Approve scene opens the confirmation and sends nothing; Ca
 
 test('R3 live-seeded: Confirm sends one scene.approve for the selected scene and closes the confirmation', async ({ page }) => {
   await page.goto('/?fixture=scene-approve-confirm&source=live');
-  const dialog = page.getByRole('dialog', { name: TITLE });
+  const dialog = page.getByRole('alertdialog', { name: TITLE });
   await expect(dialog).toBeVisible();
   const id = await approveSceneId(page);
   expect(id).not.toBeNull();

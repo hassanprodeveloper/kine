@@ -31,7 +31,7 @@ test('R4 confirming approval replaces the edit section and unlocks Generate vide
   const panel = page.getByRole('complementary', { name: 'Scene details' });
   await expect(panel.locator('[data-scene="edit"]')).toBeVisible();
   await panel.getByRole('button', { name: 'Approve scene' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Approve scene' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Approve scene' }).click();
   await expect(panel.locator('[data-scene="edit"]')).toHaveCount(0);
   await expectApproved(page);
 });

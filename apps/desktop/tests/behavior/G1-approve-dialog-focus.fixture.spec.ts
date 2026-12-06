@@ -10,11 +10,16 @@ test('G1 live-seeded: the approve dialog traps Tab, closes on Esc and returns fo
   const opener = panel.getByRole('button', { name: 'Approve scene' });
   await opener.focus();
   await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('alertdialog');
   await expect(dialog).toBeVisible();
 
-  const inDialog = () => page.evaluate(() => document.activeElement?.closest('[role="dialog"]') != null);
+  const inDialog = () => page.evaluate(() => document.activeElement?.closest('[role="alertdialog"]') != null);
   expect(await inDialog()).toBe(true);
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Approve scene' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
   for (let i = 0; i < 5; i++) {
     await page.keyboard.press('Tab');
     expect(await inDialog()).toBe(true);
