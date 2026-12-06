@@ -45,6 +45,16 @@ export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): un
   if (type === 'skill.selection') return { names: seed.skillSelection ?? [] };
   if (type === 'scene.detail') return seed.sceneDetails?.[(payload as { sceneId?: string } | undefined)?.sceneId ?? ''];
   if (type === 'scene.edits') return seed.sceneEdits?.[(payload as { sceneId?: string } | undefined)?.sceneId ?? ''] ?? { edits: [] };
+  // The node dialogs' and inspector's read-only queries (A-U6-1, U6-T05): answered only where the seed carries them.
+  if (type === 'shot.promptPreview' && seed.promptPreviews !== undefined) return seed.promptPreviews[(payload as { shotId?: string } | undefined)?.shotId ?? ''];
+  if (type === 'film.context') return seed.filmContext;
+  if (type === 'project.preferences') return seed.preferences;
+  if (type === 'style.candidates') return seed.styleCandidates;
+  if (type === 'credits.ledger') return seed.creditsLedger;
+  if (type === 'director.lastReview') return seed.directorLastReview;
+  if (type === 'treatment.get') return seed.treatment;
+  if (type === 'director.story') return seed.directorStory;
+  if (type === 'treatment.differ') return seed.treatmentDiffer;
   if (type === 'projects.list' && seed.projects !== undefined) return { projects: seed.projects };
   if (type === 'studio.library') return { projectId: '01FIXTURESTUDIO000000000000' };
   if (type === 'studio.history' && seed.studioHistory !== undefined) {

@@ -2,7 +2,7 @@
 // ProjectScreen renders it through the real store. Dev and test builds only (FixtureRoot is gated in App.tsx).
 // Ids are fixed ULIDs; times are fixed so every shot is the same.
 import type { CatalogModelsResult, LlmUsageLimits, ProjectSnapshot, QueryMap, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
-import { EMPTY_SHEETS, IDEA, POS, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
+import { EMPTY_SHEETS, IDEA, POS, POSTER, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
 import { HOME_A_HISTORY, HOME_A_MODELS, HOME_A_TOTAL, POSTER_SHADE } from '../home-a-data';
 import { SCENE_APPROVED, SCENE_REVIEW, type SceneAssetData, type SceneData } from '../scene-data';
 import type { Selection } from '../../store';
@@ -58,6 +58,24 @@ export interface LiveSeed {
   lessons?: QueryMap['lessons.list']['result']['lessons'];
   /** The `take.reviseEstimate` answer (S20-T07). */
   reviseEstimate?: QueryMap['take.reviseEstimate']['result'];
+  /** The `shot.promptPreview` answers by shot id (U6-T05): the inspector's Next prompt section. */
+  promptPreviews?: Record<string, QueryMap['shot.promptPreview']['result']>;
+  /** The `film.context` answer (U6-T05): the Film context dialog's markdown. */
+  filmContext?: QueryMap['film.context']['result'];
+  /** The `project.preferences` answer (U6-T05): the Preferences and Style dialogs and the Film node's style chip. */
+  preferences?: QueryMap['project.preferences']['result'];
+  /** The `style.candidates` answer (U6-T05): the Style dialog's test images. */
+  styleCandidates?: QueryMap['style.candidates']['result'];
+  /** The `credits.ledger` answer (U6-T05): the Credits dialog's entries and red-line flags. */
+  creditsLedger?: QueryMap['credits.ledger']['result'];
+  /** The `director.lastReview` answer (U6-T05): the Director review dialog's last review. */
+  directorLastReview?: QueryMap['director.lastReview']['result'];
+  /** The `treatment.get` answer (U6-T05): the Treatment dialog's stored treatment. */
+  treatment?: QueryMap['treatment.get']['result'];
+  /** The `director.story` answer (U6-T05): the Treatment dialog's story findings. */
+  directorStory?: QueryMap['director.story']['result'];
+  /** The `treatment.differ` answer (U6-T05): the Treatment dialog's comparison findings. */
+  treatmentDiffer?: QueryMap['treatment.differ']['result'];
 }
 
 const T = 1_700_000_000_000;
@@ -479,6 +497,108 @@ function briefSeed(base: LiveSeed): LiveSeed {
   return { ...base, guide: { markdown: SEED_GUIDE_MARKDOWN, rev: 1, source: 'template', state: 'basic' }, snapshot: { ...base.snapshot, project: { ...base.snapshot.project, brief: SEED_BRIEF } } };
 }
 
+/** U6-T05: answers for the node dialogs and the shot inspector's Next prompt, so a live-seeded canvas shows content instead of "fixture stub: no seed for …" (A-U6-1). Fixture copy only. */
+function dialogSeed(base: LiveSeed): LiveSeed {
+  const shotId = base.snapshot.cards.find((c) => c.id === selectedShotCardId())?.shot_id;
+  if (shotId == null) throw new Error('live seed: the selected card has no shot');
+  const styleAssets = [ulid(9701), ulid(9702)];
+  const media: SeedMedia = { ...base.media, [styleAssets[0]!]: { kind: 'poster', color: POSTER.a, shade: POSTER_SHADE }, [styleAssets[1]!]: { kind: 'poster', color: POSTER.b, shade: POSTER_SHADE } };
+  const structures = [
+    { name: 'Three acts', outline: 'Boarding, the crossing, the landing.', reason: 'Fits a single crossing.' },
+    { name: 'Single take', outline: 'One unbroken ride.', reason: 'Strong but hard to cover.' },
+    { name: 'Reverse', outline: 'Start at the landing and look back.', reason: 'Gives away the ending.' },
+  ];
+  const treatment: NonNullable<QueryMap['treatment.get']['result']> = {
+    source: 'llm',
+    updatedAt: T,
+    treatment: {
+      structures,
+      chosenIndex: 0,
+      chosenReason: 'Three acts keep the crossing readable for a short film.',
+      logline: 'Two strangers share the last ferry and one honest conversation.',
+      subject: 'Ali and Nadia',
+      goal: 'Reach the far shore before the last light.',
+      openingQuestion: 'Will they speak before the ferry lands?',
+      arc: { setup: 'Ali boards with a ticket that is not his.', turn: 'Nadia notices and says nothing.', ending: 'They part with the truth between them.' },
+      endingAnswer: 'They speak, once, at the rail.',
+      benchmark: { learn: 'The patience of a single held two-shot.', avoid: 'Explaining the ticket in dialogue.' },
+      shotList: [
+        { shot: 'Wide of the ferry deck at dusk', reason: 'Sets the place.', beatIndex: 0 },
+        { shot: 'Close on the ticket in Ali\'s hand', reason: 'Plants the secret.', beatIndex: 1 },
+      ],
+      beats: [
+        { kind: 'hook', atSec: 0, text: 'The ferry horn sounds over an empty deck.' },
+        { kind: 'turn', atSec: 40, text: 'Nadia sees the name on the ticket.' },
+        { kind: 'ending', atSec: 90, text: 'The ramp lowers and they walk apart.' },
+      ],
+    },
+  };
+  return {
+    ...base,
+    media,
+    promptPreviews: {
+      [shotId]: {
+        source: 'override',
+        prompt: 'Medium shot of Ali at the ferry rail, wind in his coat, a slow push-in as the horn sounds.',
+        formatted: 'Medium shot. Ali at the ferry rail, wind in his coat. Slow push-in. Dusk light, cinematic realism.',
+        negative: null,
+        truncatedFields: [],
+        chars: 91,
+        maxChars: 2000,
+        modelId: 'seedance-2.5',
+        lint: [{ code: 'vague_word', severity: 'warn', message: '"cinematic" is vague; name the light or lens instead.', match: 'cinematic' }],
+      },
+    },
+    filmContext: { markdown: ['# The Last Ferry', '', 'Two strangers share the last ferry of the night.', '', '## Look', 'Dusk light, cold blues against warm deck lamps.', '', '## Rules', '- Keep Ali in the navy coat.', '- No dialogue before the crossing.', ''].join('\n'), rev: 1, source: 'llm' },
+    preferences: {
+      videoType: 'short_film',
+      profile: {
+        id: 'short_film',
+        label: 'Short film',
+        inputs: [],
+        defaultLengthSec: 180,
+        defaultAspectRatio: '16:9',
+        structureOptions: ['Three acts', 'Single take'],
+        shotRules: ['Cover every scene with a wide and a close.'],
+        soundRules: ['Keep ambience under dialogue.'],
+        pacing: { avgShotSec: 4 },
+        checks: ['coverage'],
+        skills: [],
+      },
+      fields: [
+        { key: 'lengthSec', label: 'Length (seconds)', type: 'number', why: 'The film length the beats are checked against.', value: 180, source: 'default' },
+        { key: 'aspectRatio', label: 'Aspect ratio', type: 'choice', why: 'The frame every shot is made in.', value: '16:9', source: 'default' },
+      ],
+      custom: [],
+      benchmark: null,
+      stylePolicy: { inAssetImages: true, inVideoPrompts: true },
+      styleLock: null,
+    },
+    styleCandidates: { assets: styleAssets.map((id, i) => ({ id, createdAt: T + i * 60_000, width: 1920, height: 1080 })) },
+    creditsLedger: {
+      entries: [
+        { key: 'model:seedance-2.5', stored: true, id: ulid(9711), kind: 'model', name: 'Seedance 2.5', source: 'BytePlus', licence: 'Commercial use allowed', ownership: 'generated', assetId: null, modelId: 'seedance-2.5', cleared: true, note: null },
+        { key: 'music:harbour-theme', stored: true, id: ulid(9712), kind: 'music', name: 'Harbour theme', source: 'Stock library', licence: null, ownership: 'third_party', assetId: null, modelId: null, cleared: false, note: 'Licence to be confirmed' },
+      ],
+      flags: [{ code: 'licence_missing', key: 'music:harbour-theme', message: 'Harbour theme has no licence recorded.' }],
+    },
+    directorLastReview: {
+      runId: ulid(9721),
+      finishedAt: T,
+      review: {
+        summary: 'The film reads clearly; two areas need a fix before export.',
+        fixes: [
+          { area: 'shots', target: { kind: 'film', id: null }, problem: 'The crossing has no wide establishing shot.', fix: 'Add a wide of the ferry deck before the first close.', severity: 'major' },
+          { area: 'sound', target: { kind: 'film', id: null }, problem: 'Ambience drops out between scenes.', fix: 'Carry the engine hum across the cuts.', severity: 'minor' },
+        ],
+      },
+    },
+    treatment,
+    directorStory: { findings: [{ code: 'no_hook', message: 'The first ten seconds do not raise a question.' }] },
+    treatmentDiffer: { compared: 1, findings: [{ code: 'similar_logline', against: { kind: 'example' }, score: 0.42, message: 'The logline resembles the example treatment.' }] },
+  };
+}
+
 /** The `canvas-full-pipeline` seed with the video catalog (Seedance and Kling usable, Hailuo not) and the waiting SH04 set to the unusable Hailuo (DL-93, A-93). */
 function videoModelSeed(base: LiveSeed): LiveSeed {
   const catalog = homeCatalog();
@@ -868,9 +988,9 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'canvas-node-spec': { ...nodeSpecSeed(), catalog: homeCatalog() },
   // The reference selects SH02 of S02 (a ready card, `selected: true` in canvas-data.ts): its card id as `shotRows` numbers it.
   // DL-93: the video model chip. Hailuo 02 has no usable key; SH04 (waiting) was set to it, SH05 (not generated) has no model.
-  'canvas-full-pipeline': briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))),
+  'canvas-full-pipeline': dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))),
   // The reference selects a shot in S02, so the inspector frame is open (its content comes in S4).
-  'canvas-app-view': pipelineSeed({ kind: 'node', id: ulid(41) }),
+  'canvas-app-view': dialogSeed(pipelineSeed({ kind: 'node', id: ulid(41) })),
   // The reference has the S05 panel open: a `scene` selection opens the right slot's scene panel (R1).
   'scene-review': pipelineSeed({ kind: 'scene', id: ulid(50 + REVIEW_INDEX) }, { index: REVIEW_INDEX, data: SCENE_REVIEW }),
   // The same screen with the approve confirmation open over it (R3): S05 selected, `ui.approveSceneId` = S05.

@@ -1,4 +1,4 @@
-import { LessonsListResultSchema, TakeDetailResultSchema, TakeIssuesResultSchema, TakeReviseEstimateResultSchema, CatalogModelsResultSchema, ProjectsListResultSchema, StudioHistoryResultSchema, ProjectSnapshotResultSchema, ProviderListResultSchema, StorageFreeSpaceResultSchema, TrackerActivityResultSchema, TrackerRunningResultSchema, SceneDetailResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
+import { ShotPromptPreviewResultSchema, FilmContextResultSchema, ProjectPreferencesResultSchema, StyleCandidatesResultSchema, CreditsLedgerSchema, DirectorLastReviewResultSchema, TreatmentGetResultSchema, DirectorStoryResultSchema, TreatmentDifferResultSchema, LessonsListResultSchema, TakeDetailResultSchema, TakeIssuesResultSchema, TakeReviseEstimateResultSchema, CatalogModelsResultSchema, ProjectsListResultSchema, StudioHistoryResultSchema, ProjectSnapshotResultSchema, ProviderListResultSchema, StorageFreeSpaceResultSchema, TrackerActivityResultSchema, TrackerRunningResultSchema, SceneDetailResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
 import { createKineClient } from '@kine/schema/client';
 import { ReactFlowProvider } from '@xyflow/react';
 import { createElement } from 'react';
@@ -258,7 +258,8 @@ describe('shot card seed (S2-T15)', () => {
 
   it('serves every seeded poster as its POSTER placeholder through the poster URL, and today\'s URL without the override', () => {
     const { seed } = shotsNodes('canvas-full-pipeline');
-    const posters = Object.entries(seed.media ?? {}).filter(([, m]) => m.kind === 'poster');
+    const styleIds = new Set((seed.styleCandidates?.assets ?? []).map((a) => a.id)); // the Style dialog's two test images are posters too (U6-T05)
+    const posters = Object.entries(seed.media ?? {}).filter(([id, m]) => m.kind === 'poster' && !styleIds.has(id));
     expect(posters).toHaveLength(7); // five approved on S01, SH01 approved and SH02 ready on S02
     const [assetId, spec] = posters[0]!;
     expect(spec).toEqual({ kind: 'poster', color: POSTER.a, shade: POSTER_SHADE });
@@ -666,5 +667,35 @@ describe('live catalog manifests feed the generation form (U0-T08)', () => {
       expect(Array.isArray(m.rules)).toBe(true);
       expect(['native', 'none']).toContain(m.capabilities.draft?.kind);
     }
+  });
+});
+
+describe('node dialog answers (U6-T05, A-U6-1)', () => {
+  const full = ['canvas-full-pipeline', 'canvas-app-view'];
+  it.each(full)('%s: every new answer parses with its schema result', (name) => {
+    const seed = LIVE_SEEDS[name]!;
+    const shotId = Object.keys(seed.promptPreviews ?? {})[0]!;
+    const preview = ShotPromptPreviewResultSchema.parse(answerQuery(seed, 'shot.promptPreview', { shotId }));
+    expect(preview).toMatchObject({ source: 'override' });
+    expect(preview.chars).toBeLessThan(preview.maxChars);
+    expect(preview.lint.filter((l) => l.severity === 'warn')).toHaveLength(1);
+    const ctx = FilmContextResultSchema.parse(answerQuery(seed, 'film.context'));
+    expect(ctx!.markdown.split(/\s+/).length).toBeLessThan(2500);
+    expect(ProjectPreferencesResultSchema.parse(answerQuery(seed, 'project.preferences'))).toMatchObject({ styleLock: null });
+    const cands = StyleCandidatesResultSchema.parse(answerQuery(seed, 'style.candidates'));
+    expect(cands.assets).toHaveLength(2);
+    for (const a of cands.assets) expect(seed.media?.[a.id]).toBeDefined();
+    const ledger = CreditsLedgerSchema.parse(answerQuery(seed, 'credits.ledger'));
+    expect(ledger.entries.map((e) => e.cleared)).toEqual([true, false]);
+    expect(ledger.flags.map((f) => f.code)).toEqual(['licence_missing']);
+    expect(DirectorLastReviewResultSchema.parse(answerQuery(seed, 'director.lastReview'))!.review.fixes.map((f) => f.area)).toEqual(['shots', 'sound']);
+    const t = TreatmentGetResultSchema.parse(answerQuery(seed, 'treatment.get'))!.treatment;
+    expect([t.structures.length, t.benchmark !== null, t.shotList.length, t.beats.length]).toEqual([3, true, 2, 3]);
+    expect(DirectorStoryResultSchema.parse(answerQuery(seed, 'director.story')).findings).toHaveLength(1);
+    expect(TreatmentDifferResultSchema.parse(answerQuery(seed, 'treatment.differ')).findings).toHaveLength(1);
+  });
+  it('a seed without the fields still answers undefined', () => {
+    const seed = LIVE_SEEDS['scene-review']!;
+    for (const q of ['shot.promptPreview', 'film.context', 'project.preferences', 'style.candidates', 'credits.ledger', 'director.lastReview', 'treatment.get', 'director.story', 'treatment.differ']) expect(answerQuery(seed, q, { shotId: 'x' })).toBeUndefined();
   });
 });
