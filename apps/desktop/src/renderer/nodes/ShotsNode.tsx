@@ -77,10 +77,11 @@ export function createShotEditing(client: Pick<KineClient, 'command'>, stream: `
 }
 
 export interface ShotActionsProps {
-  first: boolean;
-  last: boolean;
+  /** At the first / last place of the scene (default true). Move left / Move right are offered only with `onMove`, which the details panel hides for now (PLAN Open items). */
+  first?: boolean;
+  last?: boolean;
   deletable: boolean;
-  onMove(dir: ShotMove): void;
+  onMove?(dir: ShotMove): void;
   onDelete(): void;
   /** Start confirming (markup tests). */
   initialConfirm?: boolean;
@@ -94,7 +95,7 @@ export interface ShotMenuItem {
 }
 
 /** The actions offered; those the engine would refuse are left out (pure, so tests need no portal). */
-export function shotMenuItems({ first, last, deletable }: Pick<ShotActionsProps, 'first' | 'last' | 'deletable'>): ShotMenuItem[] {
+export function shotMenuItems({ first, last, deletable }: { first: boolean; last: boolean; deletable: boolean }): ShotMenuItem[] {
   return [
     ...(first ? [] : [{ id: 'left' as const, label: 'Move left' }]),
     ...(last ? [] : [{ id: 'right' as const, label: 'Move right' }]),
@@ -103,14 +104,15 @@ export function shotMenuItems({ first, last, deletable }: Pick<ShotActionsProps,
 }
 
 /** DL-131: the shot's Move left, Move right and Delete shot… (asks first) in the details panel. Actions the engine would refuse are left out. */
-export function ShotActions({ first, last, deletable, onMove, onDelete, initialConfirm = false }: ShotActionsProps) {
+export function ShotActions({ first = true, last = true, deletable, onMove, onDelete, initialConfirm = false }: ShotActionsProps) {
   const [confirm, setConfirm] = useState(initialConfirm);
-  if (first && last && !deletable) return null;
-  const items = shotMenuItems({ first, last, deletable });
+  const movable = onMove !== undefined;
+  const items = shotMenuItems({ first: first || !movable, last: last || !movable, deletable });
+  if (items.length === 0) return null;
   return (
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} data-testid="shot-actions">
       {items.map((i) => (
-        <Button key={i.id} variant="secondary" size="sm" style={{ whiteSpace: 'nowrap' }} onPress={() => (i.id === 'delete' ? setConfirm(true) : onMove(i.id))}>
+        <Button key={i.id} variant="secondary" size="sm" style={{ whiteSpace: 'nowrap' }} onPress={() => (i.id === 'delete' ? setConfirm(true) : onMove?.(i.id))}>
           {i.label}
         </Button>
       ))}

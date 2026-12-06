@@ -42,9 +42,12 @@ describe('InspectorLive', () => {
   it('renders the sections and gates the actions', () => {
     const d = selectInspectorCard(state(entities), 'c1')!;
     const html = renderToStaticMarkup(<InspectorCardView data={d} detail={detail} busy={false} error={null} onApprove={() => undefined} onFinalize={() => undefined} />);
-    for (const w of ['S02 · SH02', 'T1', 'T2', 'Re-roll', 'Compare', 'Close on Mara', 'Image1', 'Ali · Jacket', 'Draft · 480p · 16:9', '10 s', '48213907', 'Approve take', 'Finalize']) expect(html).toContain(w);
+    for (const w of ['S02 · SH02',  'Close on Mara', 'Image1', 'Ali · Jacket', 'Draft · 480p · 16:9', '10 s', '48213907', 'Approve take', 'Finalize']) expect(html).toContain(w);
     expect(html).toMatch(/Finalize/);
-    expect(html.match(/disabled=""/g)).toHaveLength(3); // approved=false: Finalize disabled, Approve enabled; Re-roll and Compare are drawn disabled without handlers
+    expect(html).not.toContain('Takes'); // the Takes section is hidden for now, see PLAN Open items
+    expect(html).not.toContain('Re-roll'); // Re-roll and Compare are hidden for now, see PLAN Open items
+    expect(html).not.toContain('Compare');
+    expect(html.match(/disabled=""/g)).toHaveLength(1); // approved=false: Finalize disabled, Approve enabled
   });
   it('draws the Model and param selects from the catalog, only for usable models and enum resolution/ratio', () => {
     const catalog = {
