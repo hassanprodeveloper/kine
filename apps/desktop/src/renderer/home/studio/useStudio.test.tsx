@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { HistoryGrid } from './HistoryGrid';
 import { toPayloadRefs } from './logic';
-import { mergeTakePatches, pendingItem, runGenerate, studioCalls, withRetryErrors } from './useStudio';
+import { mergeTakePatches, pendingItem, runGenerate, studioCalls, studioLibraryId, studioStream, withRetryErrors } from './useStudio';
 import type { GenItem, StudioRef } from './types';
 
 const LIB = '01HLIBRARY00000000000000000';
@@ -99,5 +99,13 @@ describe('history error (G9)', () => {
     const btn = tree.props.children.find((c) => typeof (c as { props?: { onPress?: unknown } })?.props?.onPress === 'function') as { props: { onPress(): void } };
     btn.props.onPress();
     expect(onReload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('studioLibraryId', () => {
+  it('is the project id `studio.library` answers, so app-media URLs name a project the engine has open', async () => {
+    const client = { query: vi.fn().mockResolvedValue({ projectId: '01LIBRARYULID' }) } as unknown as Pick<KineClient, 'query'>;
+    expect(await studioStream(client)).toBe('project:01LIBRARYULID');
+    expect(studioLibraryId()).toBe('01LIBRARYULID');
   });
 });

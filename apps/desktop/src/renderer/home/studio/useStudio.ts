@@ -16,13 +16,20 @@ type HistoryRow = QueryMap['studio.history']['result']['items'][number];
 
 /** The Studio library project id in `app-media://p/<studioLibraryId>/<assetId>` (spec 16 §4); A-54. */
 export const STUDIO_LIBRARY_ID = '_studio';
+/** The library's real project id (a ULID, 16 §4), learned from `studio.library`. `app-media` resolves a project by that id, so `_studio` alone 404s;
+ *  it stays only as the value before the first answer (the stub engines in the fixtures answer with their own id). */
+let libraryProjectId = STUDIO_LIBRARY_ID;
+export const studioLibraryId = (): string => libraryProjectId;
 const libraryStreams = new WeakMap<object, Promise<`project:${string}`>>();
 
 /** The Studio library's `project:<id>` stream (spec 16 §8): asked once per client from the app-stream `studio.library`. */
 export function studioStream(client: Pick<KineClient, 'query'> = getKine()): Promise<`project:${string}`> {
   let p = libraryStreams.get(client);
   if (p === undefined) {
-    p = client.query('studio.library', {}).then((r) => `project:${r.projectId}` as const);
+    p = client.query('studio.library', {}).then((r) => {
+      libraryProjectId = r.projectId;
+      return `project:${r.projectId}` as const;
+    });
     p.catch(() => libraryStreams.delete(client));
     libraryStreams.set(client, p);
   }
@@ -79,8 +86,8 @@ export function toGenItem(row: HistoryRow, now: number): GenItem {
     time: relativeTime(row.createdAt, now),
     favorite: row.favorite,
   };
-  if (state === 'ready' && row.posterAssetId !== null) item.poster = `url("${mediaUrl(STUDIO_LIBRARY_ID, row.posterAssetId, 'poster')}") center / cover`;
-  if (state === 'ready' && row.modality === 'video' && row.outputAssetId !== null) item.proxySrc = mediaUrl(STUDIO_LIBRARY_ID, row.outputAssetId, 'proxy');
+  if (state === 'ready' && row.posterAssetId !== null) item.poster = `url("${mediaUrl(studioLibraryId(), row.posterAssetId, 'poster')}") center / cover`;
+  if (state === 'ready' && row.modality === 'video' && row.outputAssetId !== null) item.proxySrc = mediaUrl(studioLibraryId(), row.outputAssetId, 'proxy');
   return item;
 }
 
@@ -358,7 +365,7 @@ export function useStudioComposer({ onSent, onError, onPending }: StudioComposer
       if (kindFull(refsRef.current, modelRef.current, r.kind)) return setLimitHit(true);
       setLimitHit(false);
       // An image tile shows the file itself (an attached image has no derived poster); a video tile its poster. `cover` fills the tile.
-      const poster = r.kind === 'audio' ? undefined : r.kind === 'image' ? `url("app-media://p/${STUDIO_LIBRARY_ID}/${r.assetId}?v=original") center / cover no-repeat` : `url("${mediaUrl(STUDIO_LIBRARY_ID, r.assetId, 'poster')}") center / cover no-repeat`;
+      const poster = r.kind === 'audio' ? undefined : r.kind === 'image' ? `url("app-media://p/${studioLibraryId()}/${r.assetId}?v=original") center / cover no-repeat` : `url("${mediaUrl(studioLibraryId(), r.assetId, 'poster')}") center / cover no-repeat`;
       const next: StudioRef = { id: r.assetId, kind: r.kind, tag: 'ref', ...(poster !== undefined ? { poster } : {}) };
       refsRef.current = [...refsRef.current, next];
       setRefs(refsRef.current);

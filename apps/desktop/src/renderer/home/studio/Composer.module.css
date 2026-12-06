@@ -106,11 +106,15 @@
 }
 
 /* No outline, ring or shadow on the prompt box (owner, 2026-12-06); focus shows only as the card's border colour. */
+.card.card {
+  border-color: transparent;
+}
 .card.card,
 .card.card:has(textarea:focus-visible),
 .card.card:focus-within {
   outline: none;
   box-shadow: none;
+  border-color: transparent; /* no border at rest or on focus: the card is a fill only */
 }
 /* Image and Video: a gap between the two pills (the kit joins them with a -1px margin and square inner corners). */
 .type.type.type[data-orientation='horizontal'] {
