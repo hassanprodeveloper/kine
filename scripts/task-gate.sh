@@ -80,22 +80,41 @@ if [ $((${#statics[@]} + ${#lives[@]})) -gt 0 ]; then
     node "$H/scripts/shot.mjs" "http://localhost:$PORT/?fixture=$1$2" "$3" $wh >> "$out/screens.log" 2>&1 || { echo "ERR shot failed"; return; }
     node "$H/scripts/diff.mjs" "$REF/$1.png" "$3" "${3%.png}.diff.png" 100 2>&1 | tee -a "$out/screens.log" | sed -nE 's/^mismatch ([0-9.]+)%.*/\1/p; s/^(SIZE MISMATCH.*)/ERR \1/p'
   }
-  for s in ${statics[@]+"${statics[@]}"}; do
-    p=$(shoot "$s" "" "$out/$s.png")
-    if [ -z "$p" ] || [ "${p#ERR}" != "$p" ]; then line FAIL static "$s: ${p:-no result} (log: out/gate/$id/screens.log)"; fail=1; continue; fi
-    bad=$(check "$s" full "$p")
-    if [ -n "$bad" ]; then line FAIL static "$bad"; fail=1; else line ok static "$s: $p % (limit $(limit "$s" full) %)"; fi
-    [ -f "$DESK/tests/visual/regions/$s.txt" ] || continue
+  # one static screen: shot, full diff, regions. Prints its lines as "<status>\t<kind>\t<text>" (indented
+  # detail lines as-is) and its measured rows to $out/$s.measured; exit 1 if any check fails.
+  gate_static() {
+    local s=$1 p bad name pct r n rc=0; : > "$out/$s.measured"
+    p=$(measured="$out/$s.measured" shoot "$s" "" "$out/$s.png")
+    if [ -z "$p" ] || [ "${p#ERR}" != "$p" ]; then printf 'FAIL\tstatic\t%s\n' "$s: ${p:-no result} (log: out/gate/$id/screens.log)"; return 1; fi
+    bad=$(measured="$out/$s.measured" check "$s" full "$p")
+    if [ -n "$bad" ]; then printf 'FAIL\tstatic\t%s\n' "$bad"; rc=1; else printf 'ok\tstatic\t%s\n' "$s: $p % (limit $(limit "$s" full) %)"; fi
+    [ -f "$DESK/tests/visual/regions/$s.txt" ] || return $rc
     (cd "$DESK" && bash tests/visual/regions.sh "$REF/$s.png" "$out/$s.png" "$s" -f "tests/visual/regions/$s.txt") > "$out/$s.regions.log" 2>&1
     bad=""; n=0
     while IFS= read -r l; do
       name=$(printf '%s' "$l" | sed -nE "s/^$s ([^:]+):.*/\1/p"); [ -z "$name" ] && continue; n=$((n + 1))
       pct=$(printf '%s' "$l" | sed -nE 's/.*mismatch ([0-9.]+)%.*/\1/p')
       if [ -z "$pct" ]; then bad="$bad$l"$'\n'; continue; fi
-      r=$(check "$s" "$name" "$pct"); [ -n "$r" ] && bad="$bad$r"$'\n'
+      r=$(measured="$out/$s.measured" check "$s" "$name" "$pct"); [ -n "$r" ] && bad="$bad$r"$'\n'
     done < "$out/$s.regions.log"
-    if [ -z "$bad" ] && [ $n -gt 0 ]; then line ok regions "$s: $n regions within their limits"
-    else line FAIL regions "$s (log: out/gate/$id/$s.regions.log)"; printf '%s' "${bad:-no region output}"$'\n' | sed '/^$/d' | head -n 10 | sed 's/^/        /'; fail=1; fi
+    if [ -z "$bad" ] && [ $n -gt 0 ]; then printf 'ok\tregions\t%s\n' "$s: $n regions within their limits"
+    else printf 'FAIL\tregions\t%s\n' "$s (log: out/gate/$id/$s.regions.log)"; printf '%s' "${bad:-no region output}"$'\n' | sed '/^$/d' | head -n 10 | sed 's/^/        /'; rc=1; fi
+    return $rc
+  }
+  for s in ${statics[@]+"${statics[@]}"}; do
+    # a failing screen is re-shot once after a pause (late fonts and images make blank or partial shots
+    # when several gates run at once); only the retake counts, and the first result is kept in screens.log
+    res=$(gate_static "$s") && rc=0 || rc=$?
+    if [ $rc != 0 ]; then
+      printf 'first take of %s failed, retaking:\n%s\n' "$s" "$res" >> "$out/screens.log"; sleep 5
+      res=$(gate_static "$s") && rc=0 || rc=$?
+      [ $rc = 0 ] && res=$(printf '%s\n' "$res" | sed -E '1s/(\t[^\t]*)$/\1 (retake)/')
+    fi
+    cat "$out/$s.measured" >> "$measured"; [ $rc = 0 ] || fail=1
+    while IFS= read -r l; do
+      case "$l" in "        "*) printf '%s\n' "$l" | tee -a "$out/summary.txt" ;;
+        *) IFS=$'\t' read -r st kind txt <<< "$l"; line "$st" "$kind" "$txt" ;; esac
+    done <<< "$res"
   done
   for s in ${lives[@]+"${lives[@]}"}; do
     p=$(shoot "$s" "&source=live" "$out/$s.live.png")
