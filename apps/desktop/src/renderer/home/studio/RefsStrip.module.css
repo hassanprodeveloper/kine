@@ -72,7 +72,7 @@
   width: 56px;
   height: 56px;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-1);
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-md);
   background: transparent;
@@ -85,11 +85,11 @@
   --kit-shadow: none;
   gap: 0;
   position: absolute;
-  left: 4px;
-  bottom: 4px;
+  left: var(--space-1);
+  bottom: var(--space-1);
   height: 18px;
   min-height: 0;
-  padding: 0 6px;
+  padding: 0 var(--space-2);
   border-radius: var(--radius-xs);
   background: color-mix(in oklab, var(--scrim), black 55%); /* stays dark on a light tile */
   color: var(--on-brand);
@@ -103,8 +103,8 @@
 .x.x.x {
   --kit-shadow: none;
   position: absolute;
-  right: 4px;
-  top: 4px;
+  right: var(--space-1);
+  top: var(--space-1);
   width: 18px;
   height: 18px;
   min-width: 0;
