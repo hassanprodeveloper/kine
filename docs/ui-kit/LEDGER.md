@@ -84,14 +84,14 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U7-T02 | done | kine-builder | kine-reviewer | 06035e27 | 1 |
 | U7-T07 | done | kine-builder | kine-reviewer | 9a34189d | 1 |
 | U7-T03 | done | kine-builder | kine-reviewer | 299b8589 | 1 |
-| U7-T05 | todo | kine-builder | kine-reviewer | | 0 |
+| U7-T05 | blocked: gate failed 3 times | kine-builder | kine-reviewer | ab269206 | 3 |
 | U7-T06 | done | kine-builder | kine-reviewer | 235f2193 | 1 |
 | U8-T02 | done | kine-builder | kine-reviewer | f0741561 | 1 |
 | U8-T05 | done | kine-builder | kine-reviewer | 49a303b2 | 1 |
 | U8-T06 | done | kine-builder | kine-reviewer | c29ef301 | 1 |
 | U8-T07 | done | kine-builder | kine-reviewer | 5b0d532b | 1 |
 | U8-T03 | done | kine-builder | kine-reviewer | 30887335 | 1 |
-| U8-T08 | todo | kine-builder | kine-reviewer | | 0 |
+| U8-T08 | done | kine-builder | kine-reviewer | 244403cf | 2 |
 | U8-T04 | todo | kine-builder | kine-reviewer | | 0 |
 | U9-T01 | done | kine-builder | kine-reviewer | f9e98e53 | 1 |
 | U9-T02 | done | kine-builder | kine-reviewer | fddd8a98 | 1 |
