@@ -1,0 +1,5 @@
+/* The empty Prompt: a quiet line, not a bare bar. */
+.empty {
+  color: var(--text-muted);
+  padding: var(--spacing-2) var(--spacing-3);
+}
