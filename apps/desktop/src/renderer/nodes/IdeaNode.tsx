@@ -70,7 +70,7 @@ export interface IdeaControlsProps {
 /** Premise fields and the three action buttons. Pure markup: the node owns the state and the commands. */
 export function IdeaControlsView(p: IdeaControlsProps) {
   return (
-    <div className="k-node" data-testid="idea-controls">
+    <div className={`k-node ${styles.controls}`} data-testid="idea-controls">
       <div className="k-node__body">
         <TextArea className={styles.field} aria-label="Premise" placeholder="Premise: who wants what, and what stands in the way" value={p.premise} isDisabled={p.busy} onChange={(v) => p.onField('premise', v)} />
         <div className={styles.fields}>
@@ -154,9 +154,10 @@ export default memo(function IdeaNode({ data, selected }: NodeProps<IdeaFlowNode
   };
   const content = ideaContent(idea);
   return (
-    <div data-testid="idea-node" data-node-id={data.id}>
+    <div className={styles.root} data-testid="idea-node" data-node-id={data.id}>
       <IdeaNodeView selected={selected === true} lod={lod} badge={READY} logline={content.logline} structure={content.structure} chips={content.chips} />
       {lod ? null : (
+        <div className={styles.below}>
         <IdeaControlsView
           premise={value('premise')}
           genre={value('genre')}
@@ -178,6 +179,7 @@ export default memo(function IdeaNode({ data, selected }: NodeProps<IdeaFlowNode
             })
           }
         />
+        </div>
       )}
     </div>
   );

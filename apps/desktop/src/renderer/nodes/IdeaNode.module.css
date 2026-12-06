@@ -16,3 +16,23 @@
   flex-wrap: wrap;
   min-width: 0;
 }
+
+/* The node wrapper is the Idea card only (300 px, k-node--idea), so React Flow's out handle sits at the card's vertical middle
+   (W8, DL-87), on the drawn out-port. The controls hang below it, out of flow, at the same width. */
+.root {
+  position: relative;
+  width: 300px;
+}
+
+.below {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  margin-top: var(--space-2);
+}
+
+.controls {
+  width: 100%;
+  box-sizing: border-box;
+}
