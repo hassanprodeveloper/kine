@@ -73,3 +73,29 @@ input[type='number']::-webkit-outer-spin-button {
   appearance: none;
   margin: 0;
 }
+
+/* F2 / DUX16 (app part): chrome text is not selectable; content stays selectable. */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+label,
+legend,
+[role='toolbar'],
+[role='tablist'],
+nav,
+[data-shell='titlebar'],
+[data-shell='statusbar'],
+[data-shell='sidebar'],
+.k-node__title {
+  user-select: none;
+}
+
+input,
+textarea,
+[contenteditable='true'],
+.react-flow__node .nodrag {
+  user-select: text;
+}
