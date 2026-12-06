@@ -71,13 +71,21 @@ check() { # <screen> <region> <percent>; prints nothing when within the limit
 if [ $((${#statics[@]} + ${#lives[@]})) -gt 0 ]; then
   size() { sed -nE "s/.*\`$1\.html\` *\| *([0-9]+)x([0-9]+).*/\1 \2/p" "$H/design/SCREEN-MAP.md" | head -1; }
   server=""
-  if curl -s -o /dev/null "http://localhost:$PORT/"; then line FAIL screens "port $PORT busy (set FIXTURE_PORT)"; exit 1; fi
+  # one screens phase at a time across every worktree: parallel rows shooting at once loaded the machine
+  # (load > 100) and caused blank or half-loaded shots. Builders still run in parallel; only shots queue.
+  # A lock older than 30 min is stale (its gate died) and is taken over.
+  slock="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)/kine-screens.lock"
+  until mkdir "$slock" 2>/dev/null; do
+    [ -n "$(find "$slock" -maxdepth 0 -mmin +30 2>/dev/null)" ] && { rmdir "$slock" 2>/dev/null; continue; }
+    sleep 5
+  done
+  if curl -s -o /dev/null "http://localhost:$PORT/"; then line FAIL screens "port $PORT busy (set FIXTURE_PORT)"; rmdir "$slock"; exit 1; fi
   (cd "$DESK" && exec pnpm fixtures) > "$out/fixtures.log" 2>&1 & server=$!
   for _ in $(seq 60); do curl -sf "http://localhost:$PORT/?fixture=" > /dev/null && break; sleep 1; done
-  trap 'if [ -n "$server" ]; then pkill -P $server 2>/dev/null; kill $server 2>/dev/null; wait $server 2>/dev/null; fi' EXIT
+  trap 'if [ -n "$server" ]; then pkill -P $server 2>/dev/null; kill $server 2>/dev/null; wait $server 2>/dev/null; fi; rmdir "$slock" 2>/dev/null' EXIT
   shoot() { # <screen> <query> <png> -> prints the mismatch percent, or ERR <reason>
     local wh; wh=$(size "$1"); [ -z "$wh" ] && { echo "ERR no SCREEN-MAP size"; return; }
-    node "$H/scripts/shot.mjs" "http://localhost:$PORT/?fixture=$1$2" "$3" $wh >> "$out/screens.log" 2>&1 || { echo "ERR shot failed"; return; }
+    node "$root/scripts/shot-stable.mjs" "http://localhost:$PORT/?fixture=$1$2" "$3" $wh >> "$out/screens.log" 2>&1 || { echo "ERR shot failed"; return; }
     node "$H/scripts/diff.mjs" "$REF/$1.png" "$3" "${3%.png}.diff.png" 100 2>&1 | tee -a "$out/screens.log" | sed -nE 's/^mismatch ([0-9.]+)%.*/\1/p; s/^(SIZE MISMATCH.*)/ERR \1/p'
   }
   # one static screen: shot, full diff, regions. Prints its lines as "<status>\t<kind>\t<text>" (indented

@@ -101,6 +101,7 @@ EOF
 review_prompt() { # <id> <base>
   cat <<EOF
 Review $1. Card: $PD/tasks/$1.md. Diff: git diff $2..HEAD (run it here). Gate: out/gate/$1/summary.txt (already run; do not rebuild or re-run gates). Shots: $PD/verification/$1-shots/ (or out/gate/$1/); open every one the card names.
+Judge the shots as the slice verifier will at close ($PD/RUNBOOK.md slice close: the design standard, apple-design Lenses 1, 2, 4, native-feel 06): anything it would fail, fail now, because a finding caught at close costs a fix card and a second Opus close. Check rulings in $PD/DECISIONS.md and $PD/OPEN.md before failing a raised baseline row or a waived item. If the diff changes user-visible copy or a shared component, grep apps/desktop/tests/behavior for specs that assert it outside this card's IDs and say whether they still hold.
 Write $PD/verification/$1.md ending with RESULT: PASS or RESULT: FAIL and a numbered fix list. Reply in at most 60 words.
 EOF
 }
@@ -118,10 +119,10 @@ row() { # <id> [answer]
     (cd "$wt" && pnpm install --frozen-lockfile --prefer-offline > "$dir/install.log" 2>&1) || die "$id: pnpm install (log $dir/install.log)"
     git -C "$wt" rev-parse HEAD > "$dir/base"
     say "$id: building${screens:+ (screens:$screens)}"
-    claude_call "$id" build "$wt" "$dir/build.json" --agent kine-builder --max-turns 80 "${TOOLS_BUILD[@]}" "$(build_prompt "$id" "$screens")"
+    claude_call "$id" build "$wt" "$dir/build.json" --agent kine-builder --max-turns 120 "${TOOLS_BUILD[@]}" "$(build_prompt "$id" "$screens")"
   else
     say "$id: resuming the builder with your answer"
-    claude_call "$id" build "$wt" "$dir/build.json" --resume "$(cat "$dir/session")" --agent kine-builder --max-turns 80 "${TOOLS_BUILD[@]}" "Answers: $answer"
+    claude_call "$id" build "$wt" "$dir/build.json" --resume "$(cat "$dir/session")" --agent kine-builder --max-turns 120 "${TOOLS_BUILD[@]}" "Answers: $answer"
   fi
   base=$(cat "$dir/base")
   sid=$(field "$dir/build.json" session_id); [ -n "$sid" ] && echo "$sid" > "$dir/session"
@@ -137,7 +138,7 @@ row() { # <id> [answer]
       say "$id: gate FAIL (attempt $attempt)"; grep -E '^(FAIL| {8})' "$dir/gate.txt" | head -12
       [ $attempt -ge 3 ] && { ledger "$id" "blocked: gate failed 3 times" "$(git -C "$wt" rev-parse --short HEAD)" "$attempt"; die "$id: blocked after 3 attempts; worktree kept at $wt"; }
       attempt=$((attempt + 1))
-      claude_call "$id" fix "$wt" "$dir/build.json" --resume "$sid" --agent kine-builder --max-turns 60 "${TOOLS_BUILD[@]}" \
+      claude_call "$id" fix "$wt" "$dir/build.json" --resume "$sid" --agent kine-builder --max-turns 80 "${TOOLS_BUILD[@]}" \
         "The gate failed. Summary (logs in out/gate/$id/):
 $(cat "$wt/out/gate/$id/summary.txt" 2>/dev/null)
 Fix it with a new commit, re-run the gate, reply in at most 60 words."
@@ -150,7 +151,7 @@ Fix it with a new commit, re-run the gate, reply in at most 60 words."
     [ $attempt -ge 3 ] && { ledger "$id" "blocked: review failed 3 times" "$(git -C "$wt" rev-parse --short HEAD)" "$attempt"; die "$id: blocked after 3 attempts; worktree kept at $wt"; }
     mv "$wt/$PD/verification/$id.md" "$wt/$PD/verification/$id.attempt$attempt.md"
     attempt=$((attempt + 1))
-    claude_call "$id" fix "$wt" "$dir/build.json" --resume "$sid" --agent kine-builder --max-turns 60 "${TOOLS_BUILD[@]}" \
+    claude_call "$id" fix "$wt" "$dir/build.json" --resume "$sid" --agent kine-builder --max-turns 80 "${TOOLS_BUILD[@]}" \
       "The review failed. Fix list: $PD/verification/$id.attempt$((attempt - 1)).md (end of file). Fix with a new commit, re-run the gate, reply in at most 60 words."
   done
   git -C "$wt" add $PD/verification/"$id"*.md && git -C "$wt" commit -q -m "docs($scope): record $id review" || die "$id: review commit"
