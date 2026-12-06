@@ -1,11 +1,11 @@
 // DL-124: the Issues section of a shot video card's inspector: every issue of the shot in full (pre-flight, Check, failed
 // start/end frames, the stale chain with Regenerate and Dismiss) and the Check button. Nothing runs on open (DL-50).
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { getKine } from '../kine';
 import { useKine, type KineState } from '../store';
 import { CheckView, selectCardView, slotOf, useShotPreflight } from '../cards/GenerationCard';
-import { collectShotIssues, IssuesList, markFixed, runShotCheck, unmarkFixed, useShotSession, type ClaudeIssue, type ShotIssue } from '../cards/shot-issues';
+import { collectShotIssues, IssuesList, markFixed, OverrideConfirm, replaceOverride, runShotCheck, unmarkFixed, useShotSession, type ClaudeIssue, type ShotIssue } from '../cards/shot-issues';
 import { toast } from '../ui/Toast';
 import { sendHistory } from './RootCanvas';
 import { InspectorSection } from './design/Inspector';
@@ -27,6 +27,10 @@ export function ShotIssuesLive({ cardId }: { cardId: string }) {
   const [fixBusy, setFixBusy] = useState(false);
   const [fixError, setFixError] = useState<string | null>(null);
   const [unresolved, setUnresolved] = useState<readonly { message: string; reason: string }[]>([]);
+  const [pending, setPending] = useState<string | null>(null);
+  const [replaceBusy, setReplaceBusy] = useState(false);
+  const [replaceError, setReplaceError] = useState<string | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const llm = useKine((s: KineState) => s.app.llm);
   if (!on) return null;
   const stream = `project:${v.projectId}` as const;
@@ -44,11 +48,17 @@ export function ShotIssuesLive({ cardId }: { cardId: string }) {
     setFixBusy(true);
     setFixError(null);
     setUnresolved([]);
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     getKine()
       .command('shot.fixIssues', { shotId: v.shotKey, issues: [...list] }, stream)
       .then((r) => {
-        const res = r as { changedFields: string[]; unresolved: { message: string; reason: string }[] };
+        const res = r as { changedFields: string[]; unresolved: { message: string; reason: string }[]; overrideProposal?: string | null };
         setUnresolved(res.unresolved);
+        // DL-131 (4): the proposal for a custom prompt is applied only after the confirm.
+        if (typeof res.overrideProposal === 'string' && res.overrideProposal !== '') {
+          setReplaceError(null);
+          setPending(res.overrideProposal);
+        }
         const left = new Set(res.unresolved.map((u) => u.message));
         const fixed = list.filter((f) => !left.has(f.message));
         if (res.changedFields.length === 0 || fixed.length === 0) return;
@@ -60,6 +70,26 @@ export function ShotIssuesLive({ cardId }: { cardId: string }) {
       })
       .catch((err: unknown) => setFixError(err instanceof Error ? err.message : String(err)))
       .finally(() => setFixBusy(false));
+  };
+  const closeConfirm = (): void => {
+    setPending(null);
+    setReplaceError(null);
+    const back = opener.current;
+    // The Fix button was disabled while Claude ran, so the browser's own restore has nothing to return to.
+    setTimeout(() => {
+      const target = back !== null && back.isConnected ? back : document.querySelector<HTMLElement>('[data-testid="shot-issues"] button:not([disabled])');
+      target?.focus();
+    }, 0);
+  };
+  const replace = (): void => {
+    if (pending === null || replaceBusy) return;
+    setReplaceBusy(true);
+    setReplaceError(null);
+    void replaceOverride((shotId, prompt) => getKine().command('shot.update', { shotId, prompt }, stream), v.shotKey, pending).then((r) => {
+      setReplaceBusy(false);
+      if ('error' in r) setReplaceError(r.error);
+      else closeConfirm();
+    });
   };
   const fixOne = (i: ShotIssue): void => fix(i.fix === undefined ? [] : [i.fix]);
   const fixAll = (): void => fix(issues.flatMap((i) => (i.fix === undefined ? [] : [i.fix])));
@@ -94,6 +124,7 @@ export function ShotIssuesLive({ cardId }: { cardId: string }) {
         )}
         <CheckView busy={session.checkBusy} result={session.checkResult} error={session.checkError} onCheck={() => void runShotCheck(getKine(), v.shotKey, v.projectId)} />
       </div>
+      {pending === null ? null : <OverrideConfirm proposal={pending} busy={replaceBusy} error={replaceError} onCancel={closeConfirm} onReplace={replace} />}
     </InspectorSection>
   );
 }

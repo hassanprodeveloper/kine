@@ -167,10 +167,10 @@ export function createStubPort(seed: LiveSeed): StubPort {
   };
   const fixes: { shotId: string; issues: PreflightIssueDto[]; lint: QueryMap['shot.promptPreview']['result']['lint'] }[] = [];
   let specRev = 0;
-  const bumpSpec = (m: Request, shotId: string): void => {
+  const bumpSpec = (m: Request, shotId: string, extra: Record<string, unknown> = {}): void => {
     seq += 1;
     specRev += 1;
-    reply({ kind: 'frame', stream: m.stream ?? 'app', fromSeq: seq, toSeq: seq, events: [{ seq, ts: 0, type: 'shot.upserted', entityId: shotId, data: { spec: { fixtureRev: specRev } } }] });
+    reply({ kind: 'frame', stream: m.stream ?? 'app', fromSeq: seq, toSeq: seq, events: [{ seq, ts: 0, type: 'shot.upserted', entityId: shotId, data: { spec: { fixtureRev: specRev }, ...extra } }] });
   };
   return {
     commands,
@@ -205,6 +205,10 @@ export function createStubPort(seed: LiveSeed): StubPort {
             reply({ kind: 'result', id: m.id, ok: false, error: { code: 'internal', message: 'Claude could not fix these issues.', retryable: true, at: 0 } });
             return;
           }
+          if (seed.shotOverrideProposal !== undefined) {
+            reply({ kind: 'result', id: m.id, ok: true, data: { shotId: pl.shotId, changedFields: [], unresolved: [], overrideProposal: seed.shotOverrideProposal } });
+            return;
+          }
           const names = new Set(pl.issues.map((i) => i.message));
           const open = seed.shotIssues[pl.shotId] ?? [];
           const preview = seed.promptPreviews?.[pl.shotId];
@@ -213,6 +217,19 @@ export function createStubPort(seed: LiveSeed): StubPort {
           if (preview !== undefined) preview.lint = preview.lint.filter((l) => !names.has(l.message));
           reply({ kind: 'result', id: m.id, ok: true, data: { shotId: pl.shotId, changedFields: ['mood'], unresolved: [], overrideProposal: null } });
           bumpSpec(m, pl.shotId);
+          return;
+        }
+        // SA2-T03: `shot.update {prompt}` replaces the custom prompt (the preview stays `override`, so the Edited badge stays) or is refused.
+        if (m.type === 'shot.update' && seed.shotOverrideProposal !== undefined) {
+          const pl = m.payload as { shotId: string; prompt?: string };
+          if (seed.shotUpdateRefuses !== undefined) {
+            reply({ kind: 'result', id: m.id, ok: false, error: { code: 'invalid_request', message: seed.shotUpdateRefuses, retryable: false, at: 0 } });
+            return;
+          }
+          const preview = seed.promptPreviews?.[pl.shotId];
+          if (preview !== undefined && pl.prompt !== undefined) Object.assign(preview, { prompt: pl.prompt, formatted: pl.prompt, chars: pl.prompt.length, lint: [] });
+          reply({ kind: 'result', id: m.id, ok: true, data: { id: pl.shotId } });
+          bumpSpec(m, pl.shotId, { prompt_override: pl.prompt ?? null });
           return;
         }
         if (m.type === 'undo' && fixes.length > 0) {

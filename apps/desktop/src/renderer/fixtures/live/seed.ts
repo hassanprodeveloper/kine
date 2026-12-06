@@ -64,6 +64,10 @@ export interface LiveSeed {
   shotCuts?: Record<string, QueryMap['shot.cuts']['result']>;
   /** The `shot.preflight` issues by shot id (SA2-T02): the stub answers them and `shot.fixIssues` removes the named ones. */
   shotIssues?: Record<string, PreflightIssueDto[]>;
+  /** SA2-T03 (DL-131 (4)): `shot.fixIssues` answers this `overrideProposal` and changes nothing else; `shot.update {prompt}` applies it. */
+  shotOverrideProposal?: string;
+  /** SA2-T03: `shot.update {prompt}` is refused with this message (a `multi_cut:` shot). */
+  shotUpdateRefuses?: string;
   /** `shot.fixIssues` is refused (SA2-T02): the Issues section shows the alert. */
   shotFixFails?: boolean;
   /** The `film.context` answer (U6-T05): the Film context dialog's markdown. */
@@ -995,7 +999,7 @@ function shotCutsSeed(): LiveSeed {
 }
 
 /** SA2-T02 (DL-131 (3)): SH03 of S02 carries two lint issues and a stale chain; `fails` makes `shot.fixIssues` answer an error. */
-function fixIssuesSeed(fails: boolean): LiveSeed {
+function fixIssuesSeed(fails: boolean, override?: { proposal: string; refuses?: string }): LiveSeed {
   const shot = pipelineSeed().snapshot.shots.filter((s) => s.folder_name === 'SH03')[1];
   if (shot === undefined) throw new Error('live seed: no S02 SH03');
   const base = pipelineSeed({ kind: 'card', id: pipelineSeed().snapshot.cards.find((c) => c.shot_id === shot.id)!.id });
@@ -1011,12 +1015,15 @@ function fixIssuesSeed(fails: boolean): LiveSeed {
     shotIssues: { [shot.id]: issues },
     promptPreviews,
     shotFixFails: fails,
+    ...(override === undefined ? {} : { shotOverrideProposal: override.proposal, ...(override.refuses === undefined ? {} : { shotUpdateRefuses: override.refuses }) }),
   };
 }
 
 export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'shot-fix-issues': fixIssuesSeed(false),
   'shot-fix-issues-fails': fixIssuesSeed(true),
+  'shot-fix-override': fixIssuesSeed(false, { proposal: 'A cool, nice crossing at dusk.' }),
+  'shot-fix-override-refused': fixIssuesSeed(false, { proposal: 'A cool, nice crossing at dusk.', refuses: 'multi_cut: this shot has cuts; edit the cuts instead' }),
   'shot-cuts': shotCutsSeed(),
   'node-retry': retrySeed(),
   'report-issue': reportIssueSeed(),

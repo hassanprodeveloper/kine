@@ -4,7 +4,7 @@
 import { useSyncExternalStore } from 'react';
 import { PreflightCheckOutputSchema, type PreflightCheckOutput, type PreflightIssueDto } from '@kine/schema';
 import { Icon } from '../shell/icons';
-import { Button } from '../ui/kit';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, Text } from '../ui/kit';
 import type { FrameSlot } from './GenerationCard';
 import styles from './GenerationCard.module.css';
 
@@ -216,4 +216,52 @@ export async function runShotCheck(kine: CheckBridge, shotId: string, projectId:
   } catch (err) {
     patch(shotId, { checkBusy: false, checkError: err instanceof Error ? err.message : String(err) });
   }
+}
+
+/** DL-131 (4): Replace sends `shot.update {shotId, prompt}`; a refusal (`multi_cut:` ...) comes back as the dialog's caption. */
+export async function replaceOverride(send: (shotId: string, prompt: string) => Promise<unknown>, shotId: string, proposal: string): Promise<{ error: string } | { ok: true }> {
+  try {
+    await send(shotId, proposal);
+    return { ok: true };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+const ALERT = 'alertdialog' as const;
+
+export interface OverrideConfirmProps {
+  proposal: string;
+  busy: boolean;
+  error: string | null;
+  onCancel(): void;
+  onReplace(): void;
+}
+
+/** DL-131 (4): the kit Modal + alertdialog (the reopen-scene pattern); Cancel is focused first and Escape cancels. */
+export function OverrideConfirm({ proposal, busy, error, onCancel, onReplace }: OverrideConfirmProps) {
+  return (
+    <Modal isOpen onOpenChange={(o) => { if (!o) onCancel(); }} className={`react-aria-Modal ${styles['confirm'] ?? ''}`}>
+      <Dialog role={ALERT} className="react-aria-Dialog k-dialog">
+        <Heading slot="title">Replace your custom prompt?</Heading>
+        <DialogBody>
+          <Text>Claude proposes this prompt in place of the one you wrote. Replace is one undoable change.</Text>
+          <Text data-testid="override-proposal" className={styles['proposal']}>{proposal}</Text>
+          {error === null ? null : (
+            <div className="caption" role="alert">
+              {error}
+            </div>
+          )}
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="secondary" autoFocus onPress={onCancel}>
+            Cancel
+          </Button>
+          <Button variant="primary" isDisabled={busy} onPress={onReplace}>
+            Replace
+          </Button>
+        </DialogFooter>
+      </Dialog>
+    </Modal>
+  );
 }

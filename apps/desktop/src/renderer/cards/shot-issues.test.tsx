@@ -126,3 +126,14 @@ describe('shot issues (DL-124)', () => {
     expect(getShotSession('shot-y').checkError).toBe('The check returned nothing readable');
   });
 });
+
+describe('replace a custom prompt (DL-131 (4))', () => {
+  it('sends the proposal and reports a refusal as the dialog caption', async () => {
+    const { replaceOverride } = await import('./shot-issues');
+    const send = vi.fn().mockResolvedValue({});
+    expect(await replaceOverride(send, 'sh1', 'New prompt')).toEqual({ ok: true });
+    expect(send).toHaveBeenCalledWith('sh1', 'New prompt');
+    const refused = vi.fn().mockRejectedValue(new Error('multi_cut: edit the cuts'));
+    expect(await replaceOverride(refused, 'sh1', 'New prompt')).toEqual({ error: 'multi_cut: edit the cuts' });
+  });
+});
