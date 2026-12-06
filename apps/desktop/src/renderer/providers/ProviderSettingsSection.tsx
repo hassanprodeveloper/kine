@@ -1,6 +1,7 @@
 // Provider settings (V14-T09, PL-22, DL-08): per model family, concurrency up to the documented maximum and the account tier.
 // Not drawn in the handoff: built from the detail panel's k-section / k-prop / k-input pattern (A-V14-T09-1).
 import { useState } from 'react';
+import { NumberField, TextField } from '../ui/kit';
 
 export interface FamilySettingsRow {
   family: string;
@@ -49,21 +50,24 @@ function FamilyRow({ row, onUpdate }: { row: FamilySettingsRow; onUpdate?(family
     const p = tierPatch(row, tier);
     if (p !== null) onUpdate?.(row.family, p);
   };
+  const onEnter = (commit: () => void) => (e: { key: string; continuePropagation(): void }): void => {
+    if (e.key === 'Enter') commit();
+    else e.continuePropagation();
+  };
   return (
     <div data-family-settings={row.family}>
-      <div className={bad ? 'k-field k-field--error' : 'k-field'}>
-        <label className="k-field__label" htmlFor={`conc-${row.family}`}>{`${row.family} at once`}</label>
-        <div className="k-input">
-          <input id={`conc-${row.family}`} type="number" min={1} max={row.concurrencyMax ?? undefined} value={conc} onChange={(e) => setConc(e.target.value)} onBlur={commitConc} onKeyDown={(e) => e.key === 'Enter' && commitConc()} />
-        </div>
-        <div className="k-field__help">{concurrencyHelp(row)}</div>
-      </div>
-      <div className="k-field">
-        <label className="k-field__label" htmlFor={`tier-${row.family}`}>{`${row.family} account tier`}</label>
-        <div className="k-input">
-          <input id={`tier-${row.family}`} type="text" autoComplete="off" value={tier} onChange={(e) => setTier(e.target.value)} onBlur={commitTier} onKeyDown={(e) => e.key === 'Enter' && commitTier()} />
-        </div>
-      </div>
+      <NumberField
+        label={`${row.family} at once`}
+        minValue={1}
+        maxValue={row.concurrencyMax ?? undefined}
+        value={Number.isFinite(n) ? n : NaN}
+        onChange={(v) => setConc(Number.isNaN(v) ? '' : String(v))}
+        onBlur={commitConc}
+        onKeyDown={onEnter(commitConc)}
+        description={concurrencyHelp(row)}
+        isInvalid={bad}
+      />
+      <TextField label={`${row.family} account tier`} autoComplete="off" value={tier} onChange={setTier} onBlur={commitTier} onKeyDown={onEnter(commitTier)} />
     </div>
   );
 }

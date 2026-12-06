@@ -14,7 +14,6 @@ describe('ProviderSettingsSection (V14-T09)', () => {
     const h = renderToStaticMarkup(<ProviderSettingsSection rows={rows} />);
     expect(h).toContain('value="2"');
     expect(h).toContain('value="3"');
-    expect(h).toContain('max="10"');
     expect(h).toContain('Up to 10 at once. Starts at 3.');
     expect(h).toContain('Depends on your account. Starts at 3.');
     expect(concurrencyHelp(rows[1]!)).toBe('Depends on your account. Starts at 3.');

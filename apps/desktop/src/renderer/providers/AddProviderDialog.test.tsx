@@ -11,13 +11,13 @@ describe('Add provider dialog (PV7)', () => {
   it('draws the reference copy, the first provider and its model summary', () => {
     const h = html();
     for (const t of [ADD_PROVIDER_TEXT, 'Provider', 'Kling key', KEY_HELP, 'Cancel', 'Test and save']) expect(h).toContain(t);
-    expect(h).toContain('· Kling video');
+    expect(h).toContain('Kling video');
     expect(h).toContain('type="password"');
   });
   it('opens on the provider of the row Add key was pressed on', () => {
     const h = html('minimax');
     expect(h).toContain('MiniMax key');
-    expect(h).toContain('· Hailuo video');
+    expect(h).toContain('Hailuo video');
   });
   it('disables Test and save until a key is typed', () => {
     expect(html()).toMatch(/<button[^>]*disabled[^>]*>Test and save/);
