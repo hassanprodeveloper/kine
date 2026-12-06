@@ -9,7 +9,7 @@ test('G1 Esc closes the overlay and focus returns to the card', async ({ page })
   await expect(card).toBeVisible({ timeout: 15_000 });
   await card.focus();
   await page.keyboard.press('Enter');
-  const dialog = page.getByTestId('take-overlay');
+  const dialog = page.getByRole('dialog', { name: /^Take( \d+)? detail$/ });
   await expect(dialog).toBeVisible();
   await expect(dialog).toBeFocused();
   for (let i = 0; i < 4; i++) {

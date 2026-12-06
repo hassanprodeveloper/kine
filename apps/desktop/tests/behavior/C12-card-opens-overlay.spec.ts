@@ -8,7 +8,7 @@ test('C12 clicking a video card opens the detail overlay and Esc closes it', asy
   const card = page.locator('[data-testid="generation-card"]:not(.k-vcard--waiting)').filter({ hasText: 'SH01' }).first();
   await expect(card).toBeVisible({ timeout: 15_000 });
   await card.dblclick({ position: { x: 20, y: 20 } }); // opens as today: double click (Enter by key)
-  const dialog = page.getByTestId('take-overlay');
+  const dialog = page.getByRole('dialog', { name: /^Take( \d+)? detail$/ });
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveAttribute('role', 'dialog');
   await page.keyboard.press('Escape');

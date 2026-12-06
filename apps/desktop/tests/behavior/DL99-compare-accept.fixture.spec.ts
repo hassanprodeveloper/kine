@@ -40,7 +40,9 @@ test('DL99 compare shows both takes, the players stay in sync and Accept selects
 
 test('DL99 Restore on the parent sends take.select with the parent', async ({ page }) => {
   await openOverlay(page);
-  await page.getByTestId('take-strip').getByRole('button', { name: /Take 1/ }).click();
+  const row = page.getByTestId('take-strip').getByRole('row', { name: /Take 1/ });
+  await row.click();
+  await expect(row).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('button', { name: 'Restore' }).click();
   const select = (await sent(page)).find((c) => c.type === 'take.select');
   expect(select?.payload).toEqual({ takeId: PARENT });

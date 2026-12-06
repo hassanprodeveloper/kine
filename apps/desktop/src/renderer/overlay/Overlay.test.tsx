@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { TakeDetailResult } from '@kine/schema';
@@ -16,7 +17,9 @@ const detail: TakeDetailResult = {
   ],
 };
 const props = (over: Partial<OverlayViewProps> = {}): OverlayViewProps => ({ projectId: 'p1', detail, variant: 'proxy', onVariant: () => undefined, onClose: () => undefined, onReveal: () => undefined, revealBusy: false, revealError: null, ...over });
-const html = (over: Partial<OverlayViewProps> = {}): string => renderToStaticMarkup(<OverlayView {...props(over)} />);
+// The kit Modal (in `Overlay`) portals and renders nothing on the server: `OverlayView` is the Dialog, so render the Dialog's content.
+const dialogOf = (over: Partial<OverlayViewProps> = {}): ReactElement<{ children: unknown; [k: string]: unknown }> => OverlayView(props(over)) as ReactElement<{ children: unknown; [k: string]: unknown }>;
+const html = (over: Partial<OverlayViewProps> = {}): string => renderToStaticMarkup(<>{dialogOf(over).props.children as never}</>);
 
 describe('overlay helpers', () => {
   it('addresses media by asset id and variant only', () => {
@@ -44,7 +47,8 @@ describe('OverlayView', () => {
 
   it('shows the player on the proxy, prompt, model, timing, job id, file and attempts with their error', () => {
     const out = html();
-    expect(out).toContain('role="dialog"');
+    expect(dialogOf().props['aria-label']).toBe('Take 2 detail');
+    expect(dialogOf().props['data-testid']).toBe('take-overlay');
     expect(out).toContain('src="app-media://p/p1/a1?v=proxy"');
     for (const text of ['A fox runs across a rooftop', 'seedance-2.5', 'byteplus', '720p', 'cgt-abc', '55.0 s'.replace('55.0', '55'), 'Rooftop Film/scenes/S001_rooftop/SH01/takes/T02.mp4', 'Attempt 1', 'provider_error: Generation failed']) {
       expect(out).toContain(text);
@@ -61,11 +65,11 @@ describe('OverlayView', () => {
   });
   it('disables Proxy when the take has none, and Reveal while busy or without a file', () => {
     const noProxy = html({ detail: { ...detail, media: { assetId: 'a1', kind: 'video', hasProxy: false } } });
-    expect(noProxy).toMatch(/<button[^>]*disabled=""[^>]*>Proxy<\/button>/);
-    expect(html()).not.toMatch(/<button[^>]*disabled=""[^>]*>Proxy<\/button>/);
-    expect(html({ revealBusy: true })).toMatch(/disabled=""[^>]*>(<svg[^>]*>.*?<\/svg>)?Reveal/s);
-    expect(html({ detail: { ...detail, media: null } })).toMatch(/disabled=""[^>]*>(<svg[^>]*>.*?<\/svg>)?Reveal/s);
-    expect(html()).not.toMatch(/disabled=""[^>]*>(<svg[^>]*>.*?<\/svg>)?Reveal/s);
+    expect(noProxy).toMatch(/<button[^>]*disabled=""[^>]*><span>Proxy<\/span><\/button>/);
+    expect(html()).not.toMatch(/<button[^>]*disabled=""[^>]*><span>Proxy<\/span><\/button>/);
+    expect(html({ revealBusy: true })).toMatch(/disabled=""[^>]*>(<svg[^>]*>.*?<\/svg>)?<span>Reveal/s);
+    expect(html({ detail: { ...detail, media: null } })).toMatch(/disabled=""[^>]*>(<svg[^>]*>.*?<\/svg>)?<span>Reveal/s);
+    expect(html()).not.toMatch(/disabled=""[^>]*>(<svg[^>]*>.*?<\/svg>)?<span>Reveal/s);
   });
   it('a draft past expiresAt shows the warning and a disabled Finalize; before day 12 it shows neither warning nor a disabled button (V14-T08)', () => {
     const draft = { ...detail, take: { ...detail.take, kind: 'draft' as const, status: 'ready' as const, approvedAt: 1 } };
@@ -83,8 +87,17 @@ describe('OverlayView', () => {
     expect(out).toMatch(/<button[^>]*disabled=""[^>]*>Finalize<\/button>/);
     expect(out).toContain('Approve this take to finalize it.');
   });
-  it('the header is its own drag region, so its buttons stay clickable over the title bar', () => {
-    expect(html()).toMatch(/<header[^>]*data-drag-region=""/);
+  it('the overlay sits below the title bar, so its header is not a drag region (A-U8-T03-1)', () => {
+    expect(html()).toMatch(/<header/);
+    expect(html()).not.toContain('data-drag-region');
+  });
+  it('the player has the kit PlayerBar under it and no native controls; Playback source is a single-select group', () => {
+    const out = html();
+    expect(out).toContain('aria-label="Take 2 player"');
+    expect(out).not.toMatch(/<video[^>]*controls/);
+    expect(out).toContain('aria-label="Seek"');
+    expect(out).toContain('aria-label="Playback source"');
+    expect(out).toMatch(/aria-pressed|aria-checked/);
   });
   it('a ready unapproved take offers Approve; an approved one shows Approved instead', () => {
     const out = html({ onApprove: () => undefined });
@@ -149,18 +162,18 @@ describe('Review section mount (V9-T09)', () => {
 
 describe('overlay close button', () => {
   // closeOverlay(store = kineStore) is the real onClose: a click event passed through would be taken as the store and nothing closes.
-  it('calls onClose with no arguments, never the click event', () => {
+  it('calls onClose with no arguments, never the press event', () => {
     const calls: unknown[][] = [];
-    const find = (n: unknown): { props: { onClick(e: unknown): void } } | null => {
+    const find = (n: unknown): { props: { onPress(): void } } | null => {
       if (n === null || typeof n !== 'object') return null;
       if (Array.isArray(n)) return n.map(find).find((x) => x !== null) ?? null;
-      const el = n as { props?: { label?: string; children?: unknown } };
-      if (el.props?.label === 'Close') return el as { props: { onClick(e: unknown): void } };
+      const el = n as { props?: { 'aria-label'?: string; children?: unknown } };
+      if (el.props?.['aria-label'] === 'Close') return el as { props: { onPress(): void } };
       return find(el.props?.children);
     };
-    const close = find(OverlayView(props({ onClose: (...a: unknown[]) => void calls.push(a) })));
+    const close = find(dialogOf({ onClose: (...a: unknown[]) => void calls.push(a) }));
     expect(close).not.toBeNull();
-    close!.props.onClick({ type: 'click' });
+    close!.props.onPress();
     expect(calls).toEqual([[]]);
   });
 });
