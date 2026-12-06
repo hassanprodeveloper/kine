@@ -80,7 +80,7 @@ export function ProjectLayout({ panel, rightCollapsed = false, children }: { pan
   );
 }
 
-/** V14-T16 (PL-43): the Canvas/List switch, a kit ToggleButtonGroup at the canvas top-left (A-V14-T16-1). */
+/** V14-T16 (PL-43): the Canvas/List switch, a kit ToggleButtonGroup floating at the canvas top-left (A-V14-T16-1). */
 export function ViewSwitch({ view, onChange }: { view: 'canvas' | 'list'; onChange(v: 'canvas' | 'list'): void }) {
   return (
     <ToggleButtonGroup
@@ -207,11 +207,16 @@ export default function ProjectScreen() {
   } else {
     body = (
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
-        {/* A-U5-T06-3: the switch has its own header strip above the canvas, so it overlaps no node. */}
-        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', padding: 'var(--space-2) var(--space-3)', borderBottom: '1px solid var(--border)' }}>
-          <ViewSwitch view={view} onChange={setView} />
+        {/* The Canvas/List switch floats over the top-left of the canvas (owner 2026-12-06, amends A-U5-T06-3). */}
+        <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
+          {view === 'list' ? <ProjectList /> : <RootCanvas projectId={projectId} />}
+          <div
+            data-testid="view-switch"
+            style={{ position: 'absolute', top: 'var(--space-3)', left: 'var(--space-3)', zIndex: 10, padding: 'var(--space-1)', background: 'var(--surface-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-node)' }}
+          >
+            <ViewSwitch view={view} onChange={setView} />
+          </div>
         </div>
-        <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>{view === 'list' ? <ProjectList /> : <RootCanvas projectId={projectId} />}</div>
       </div>
     );
   }

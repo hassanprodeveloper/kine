@@ -85,7 +85,7 @@ export function ProjectList() {
   }
   const selected = selection !== null && rows.some((r) => r.id === selection.id && !r.disabled) ? [selection.id] : [];
   return (
-    <div role="region" aria-label="Film list" style={{ height: '100%', overflow: 'auto', padding: 'var(--space-4)', paddingTop: 'var(--space-12)', boxSizing: 'border-box' }}>
+    <div role="region" aria-label="Film list" style={{ height: '100%', overflow: 'auto', padding: 'var(--space-4)', paddingTop: 'var(--space-16)', boxSizing: 'border-box' }}>
       <Table
         aria-label="Film list"
         style={{ tableLayout: 'fixed' }}
