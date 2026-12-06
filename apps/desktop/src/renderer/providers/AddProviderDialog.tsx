@@ -66,7 +66,7 @@ export function AddProviderForm({ providers, initialId, initialKey = '', onClose
     <>
       <DialogBody className={styles['body']}>
         <Text>{ADD_PROVIDER_TEXT}</Text>
-        <Select label="Provider" items={providers} selectedKey={chosen?.id ?? null} onSelectionChange={(k) => pick(String(k))}>
+        <Select className={`react-aria-Select ${styles['select'] ?? ''}`} label="Provider" items={providers} selectedKey={chosen?.id ?? null} onSelectionChange={(k) => pick(String(k))}>
           {(p) => (
             <SelectItem id={p.id} textValue={p.name}>
               <Text slot="label">{p.name}</Text>

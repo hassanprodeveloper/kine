@@ -42,8 +42,8 @@ function FamilyRow({ row, onUpdate }: { row: FamilySettingsRow; onUpdate?(family
   const [tier, setTier] = useState(row.accountTier ?? '');
   const n = Number(conc);
   const bad = !Number.isInteger(n) || n < 1 || (row.concurrencyMax !== null && n > row.concurrencyMax);
-  const commitConc = (): void => {
-    const p = concurrencyPatch(row, conc);
+  const commitConc = (text: string): void => {
+    const p = concurrencyPatch(row, text);
     if (p !== null) onUpdate?.(row.family, p);
   };
   const commitTier = (): void => {
@@ -61,9 +61,12 @@ function FamilyRow({ row, onUpdate }: { row: FamilySettingsRow; onUpdate?(family
         minValue={1}
         maxValue={row.concurrencyMax ?? undefined}
         value={Number.isFinite(n) ? n : NaN}
-        onChange={(v) => setConc(Number.isNaN(v) ? '' : String(v))}
-        onBlur={commitConc}
-        onKeyDown={onEnter(commitConc)}
+        onChange={(v) => {
+          // react-aria's NumberField calls onChange when it commits (blur, Enter, stepper), so the patch goes out here.
+          const text = Number.isNaN(v) ? '' : String(v);
+          setConc(text);
+          commitConc(text);
+        }}
         description={concurrencyHelp(row)}
         isInvalid={bad}
       />
