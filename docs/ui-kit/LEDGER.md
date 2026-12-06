@@ -16,7 +16,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U6 | cut: 6 cards; order {T05 ∥ T02} → {T01 ∥ T03 ∥ T04 ∥ T06} (A-U6-1, A-U6-5) | verifier PASS (DL-125) |
 | U7 | cut: 7 cards; order lane S T01 → {T02 ∥ T07 ∥ T03}, lane E T04 → T05 → T06 (A-U7-1, A-U7-2) | verifier PASS (DL-125) |
 | U8 | rows (cut after P0 go) | owner-approved shots |
-| U9 | rows (cut after P0 go) | owner-approved shots |
+| U9 | cut: 6 cards; order T01 → {T02 ∥ T03 ∥ T04 ∥ T05 ∥ T06}, at most two at once (A-U9-1…A-U9-7) | verifier PASS (DL-125) |
 | U10 | rows (cut after P0 go) | owner-approved shots |
 
 ## Tasks
@@ -93,6 +93,12 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U8-T03 | todo | kine-builder | kine-reviewer | | 0 |
 | U8-T08 | todo | kine-builder | kine-reviewer | | 0 |
 | U8-T04 | todo | kine-builder | kine-reviewer | | 0 |
+| U9-T01 | todo | kine-builder | kine-reviewer | | 0 |
+| U9-T02 | todo | kine-builder | kine-reviewer | | 0 |
+| U9-T03 | todo | kine-builder | kine-reviewer | | 0 |
+| U9-T04 | todo | kine-builder | kine-reviewer | | 0 |
+| U9-T05 | todo | kine-builder | kine-reviewer | | 0 |
+| U9-T06 | todo | kine-builder | kine-reviewer | | 0 |
 
 ## Token use per slice (owner fills from `out/run/usage.tsv` at slice close)
 
