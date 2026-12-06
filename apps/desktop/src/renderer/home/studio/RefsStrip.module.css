@@ -43,8 +43,8 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 72px;
-  height: 72px;
+  width: 56px;
+  height: 56px;
   max-width: none;
   padding: 0;
   gap: 0;
@@ -68,8 +68,8 @@
 
 .add.add {
   flex: none;
-  width: 72px;
-  height: 72px;
+  width: 56px;
+  height: 56px;
   flex-direction: column;
   gap: 2px;
   border: 1px dashed var(--border-strong);
@@ -126,4 +126,24 @@
 
 .danger {
   color: var(--danger-text);
+}
+
+/* U11-T01: compact strip; the counter sits after the tiles, or is visually hidden while empty. */
+.root {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.counter {
+  font-size: var(--kit-font-size-sm);
+  white-space: nowrap;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

@@ -101,27 +101,31 @@ export function Composer(p: ComposerProps) {
   );
 
   return (
-    <div className="k-composer">
-      <RefsStrip refs={p.refs} model={model} type={p.type} onAdd={p.onAddRef} onDropFiles={p.onDropFiles} limitHit={p.limitHit} onRemove={p.onRemoveRef} onTag={p.onTagRef} />
-      <TextArea className={css.prompt} aria-label="Prompt" placeholder="Describe what to generate" value={p.prompt} onChange={p.onPrompt} />
+    <div className={css['wrap']}>
+      <ToggleButtonGroup
+        className={css['type']}
+        aria-label="Type"
+        selectionMode="single"
+        disallowEmptySelection
+        selectedKeys={[p.type]}
+        onSelectionChange={(keys) => {
+          const t = [...keys][0];
+          if (t === 'image' || t === 'video') p.onType(t);
+        }}
+      >
+        {(['image', 'video'] as const).map((t) => (
+          <ToggleButton key={t} id={t} variant="secondary">
+            <Icon name={t === 'image' ? 'image' : 'film'} size={14} />
+            {t === 'image' ? 'Image' : 'Video'}
+          </ToggleButton>
+        ))}
+      </ToggleButtonGroup>
+      <div className={`k-composer ${css['card']}`}>
+        <div className={css['top']} data-stacked={p.refs.length > 0 || undefined}>
+          <RefsStrip refs={p.refs} model={model} type={p.type} onAdd={p.onAddRef} onDropFiles={p.onDropFiles} limitHit={p.limitHit} onRemove={p.onRemoveRef} onTag={p.onTagRef} />
+          <TextArea className={css.prompt} aria-label="Prompt" placeholder="Describe what to generate" value={p.prompt} onChange={p.onPrompt} />
+        </div>
       <div className={`k-composer__bar ${css.bar}`}>
-        <ToggleButtonGroup
-          aria-label="Type"
-          selectionMode="single"
-          disallowEmptySelection
-          selectedKeys={[p.type]}
-          onSelectionChange={(keys) => {
-            const t = [...keys][0];
-            if (t === 'image' || t === 'video') p.onType(t);
-          }}
-        >
-          {(['image', 'video'] as const).map((t) => (
-            <ToggleButton key={t} id={t} variant="secondary">
-              <Icon name={t === 'image' ? 'image' : 'film'} size={14} />
-              {t === 'image' ? 'Image' : 'Video'}
-            </ToggleButton>
-          ))}
-        </ToggleButtonGroup>
         {model === undefined ? (
           // H1: with no model of this type configured, the chip reads "No model" and opens Manage providers.
           <Button size="sm" data-testid="model-chip" onPress={() => p.onManageProviders?.()}>
@@ -182,6 +186,7 @@ export function Composer(p: ComposerProps) {
           </ToggleButton>
           <IconButton variant="primary" icon={ArrowUp} aria-label={p.type === 'video' ? 'Generate video' : 'Generate image'} isDisabled={p.canSend === false} onPress={p.onSend} />
         </div>
+      </div>
       </div>
     </div>
   );

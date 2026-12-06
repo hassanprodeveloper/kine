@@ -47,14 +47,7 @@ export function RefsStrip({ refs, model, type, onAdd, onDropFiles, limitHit, onR
   const tagClass = (r: StudioRef): string => `k-ref__tag ${css['tag'] ?? ''}${r.tag === 'ref' ? '' : ` k-ref__tag--frame ${css['tagFrame'] ?? ''}`}`;
 
   return (
-    <>
-      <div style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }}>
-        <span className="k-overline">References</span>
-        <span style={{ flex: 1 }} />
-        <span className="k-node__sub" data-testid="refs-counter" style={limitHit === true ? { color: 'var(--warning-text)' } : undefined}>
-          {refsCounter(refs, model)}
-        </span>
-      </div>
+    <div className={css['root']}>
       <DropZone
         aria-label="Add references"
         data-testid="refs"
@@ -80,9 +73,8 @@ export function RefsStrip({ refs, model, type, onAdd, onDropFiles, limitHit, onR
             onDropFiles([...e.dataTransfer.files]);
           }}
         >
-          <Button variant="quiet" className={`k-ref k-ref--add ${css['add'] ?? ''}`} onPress={() => onAdd?.()}>
+          <Button variant="quiet" aria-label="Add" className={`k-ref k-ref--add ${css['add'] ?? ''}`} onPress={() => onAdd?.()}>
             <Plus size={18} aria-hidden />
-            <span>Add</span>
           </Button>
           <GridList aria-label="References" layout="grid" selectionMode="none" className={`react-aria-GridList ${css['list'] ?? ''}`}>
             {refs.map((r) => (
@@ -126,6 +118,14 @@ export function RefsStrip({ refs, model, type, onAdd, onDropFiles, limitHit, onR
           </GridList>
         </div>
       </DropZone>
-    </>
+      {/* U11-T01: the counter reads next to the tiles once there are references; empty, it stays for assistive tech only. */}
+      <span
+        className={`k-node__sub ${refs.length === 0 && limitHit !== true ? (css['sr'] ?? '') : (css['counter'] ?? '')}`}
+        data-testid="refs-counter"
+        style={limitHit === true ? { color: 'var(--warning-text)' } : undefined}
+      >
+        {refsCounter(refs, model)}
+      </span>
+    </div>
   );
 }
