@@ -48,3 +48,6 @@ The `scene-approve-confirm` dialog regions (`k-dialog.0`, `dialog-part.0-3`) fai
 
 ## U5-T06: scene-approved / scene-review full rows (supervisor ruling)
 The scene-approved static diff (3.65 % vs 3.39 %, repeated across runs) shows the title-bar tab strip drawn twice (the "Film" / "The Last Ferry" tab labels overlap). U5-T06 does not touch the tab strip. Tab-strip alignment is U4-T02's (A-U4-T02-2). U5-T06 may raise the scene-approved and scene-review `full` rows, plus any of their regions that fail in two consecutive gate runs at load < 30, to the measured values, naming each row (old → new) in its report. This waiver is carried by OPEN.md A-U5-T06-5: U4-T02 restores these rows after fixing the tab strip.
+
+## DL-U5-T09: card heights per state (builder ruling, F2)
+The reference itself renders the Shots cards at 190 px (approved, ready, generating, waiting, submitting, downloading, paused), 192 px (failed, unknown), 200 px (empty, and any card with a Generate button) and 182 px (preparing), measured in `canvas-app-view.html` and `canvas-node-spec.html`. The node spec's "193" is a nominal figure; no state renders 193. "Every card at 193" is therefore waived: U5-T09 only guarantees that the progress bar adds no height (generating = 190 = its approved/ready siblings). Heights by state follow the reference.
