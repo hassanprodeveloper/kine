@@ -1,0 +1,20 @@
+# Shot assist ledger
+
+Plan: [`README.md`](README.md) · BRANCH = a branch cut from `feature/ui-redesign-using-react-aria` after ui-kit U10 (set in `docs/process/active-plan` when it starts)
+
+## Phases
+
+| Phase | Status | Output |
+|---|---|---|
+| SA1 | rows (cut when the plan starts) | verifier PASS |
+| SA2 | rows (cut after SA1-T01) | verifier PASS |
+
+## Tasks
+
+| ID | Status | Builder | Verifier | Commit | Attempts |
+|---|---|---|---|---|---|
+| SA1-T01 | todo | | | | |
+| SA1-T02 | todo | | | | |
+| SA2-T01 | todo | | | | |
+| SA2-T02 | todo | | | | |
+| SA2-T03 | todo | | | | |
