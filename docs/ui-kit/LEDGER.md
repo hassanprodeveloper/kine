@@ -13,7 +13,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U3 | cut: 6 cards; order T01 → {T02 ∥ T06} → T03 → {T04 ∥ T05} (A-U3-1, A-U3-2) | verifier PASS (DL-125) |
 | U4 | cut: 5 cards; order T01 → {T02 ∥ T05} → {T03 ∥ T04} (A-U4-1) | verifier PASS (DL-125) |
 | U5 | cut: 7 cards; order T01 → {T02 ∥ T03 ∥ T04 ∥ T05 ∥ T07} → T06 (A-U5-2, A-U5-3) | verifier PASS (DL-125) |
-| U6 | rows (cut after P0 go) | owner-approved shots |
+| U6 | cut: 6 cards; order {T05 ∥ T02} → {T01 ∥ T03 ∥ T04 ∥ T06} (A-U6-1, A-U6-5) | verifier PASS (DL-125) |
 | U7 | rows (cut after P0 go) | owner-approved shots |
 | U8 | rows (cut after P0 go) | owner-approved shots |
 | U9 | rows (cut after P0 go) | owner-approved shots |
@@ -61,6 +61,12 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U5-T05 | done | kine-builder | kine-reviewer | d6e59746 | 2 |
 | U5-T07 | done | kine-builder | kine-reviewer | 4521cee4 | 2 |
 | U5-T06 | done | kine-builder | kine-reviewer | 2182e368 | 1 |
+| U6-T05 | todo | kine-builder | kine-reviewer | | 0 |
+| U6-T02 | todo | kine-builder | kine-reviewer | | 0 |
+| U6-T01 | todo | kine-builder | kine-reviewer | | 0 |
+| U6-T03 | todo | kine-builder | kine-reviewer | | 0 |
+| U6-T04 | todo | kine-builder | kine-reviewer | | 0 |
+| U6-T06 | todo | kine-builder | kine-reviewer | | 0 |
 
 ## Token use per slice (owner fills from `out/run/usage.tsv` at slice close)
 
