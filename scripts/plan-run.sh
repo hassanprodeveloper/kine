@@ -34,7 +34,17 @@ TOOLS_READ=(--allowedTools Bash Read Write Glob Grep)
 dry=0
 # a free fixtures port for every gate this run starts (task-gate.sh refuses a busy one)
 if [ -z "${FIXTURE_PORT:-}" ]; then
-  for p in 5391 5392 5393 5394 5395 5396 5397 5398 5399; do lsof -nP -iTCP:$p -sTCP:LISTEN > /dev/null 2>&1 || { export FIXTURE_PORT=$p; break; }; done
+  # reserve the port in out/run/ports/<p> (holds the owning run's pid) so rows started together never share one
+  mkdir -p "$root/out/run/ports"
+  for p in 5391 5392 5393 5394 5395 5396 5397 5398 5399 5400 5401 5402 5403 5404 5405; do
+    lsof -nP -iTCP:$p -sTCP:LISTEN > /dev/null 2>&1 && continue
+    if ! mkdir "$root/out/run/ports/$p" 2>/dev/null; then
+      owner="$(cat "$root/out/run/ports/$p/pid" 2>/dev/null)"
+      { [ -n "$owner" ] && kill -0 "$owner" 2>/dev/null; } && continue
+      echo $$ > "$root/out/run/ports/$p/pid"; export FIXTURE_PORT=$p; break
+    fi
+    echo $$ > "$root/out/run/ports/$p/pid"; export FIXTURE_PORT=$p; break
+  done
 fi
 
 say() { printf '\033[1m[%s]\033[0m %s\n' "$(date +%H:%M)" "$*"; }
