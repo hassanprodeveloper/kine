@@ -1,18 +1,17 @@
-# DOC-SYNC — slice U7
+# DOC-SYNC — slice U8
 
 ## DL renumber
-- `docs/spec/README.md` has no row named `DL-<TaskID>` (rows run to DL-131, all numeric). No renumber, no reference edits.
-- `DL-U5-T09` is only a plan-local heading in `docs/ui-kit/DECISIONS.md` and U5-T09 verification files. Left unchanged.
-- `A-U7-<n>` assumption ids are unchanged.
+- `docs/spec/README.md` has no row named `DL-<TaskID>` (rows run to DL-131, all numeric). No renumber, no reference edits (grep for `DL-U8` across docs/, packages/, apps/ finds nothing).
+- `A-U8-<n>` assumption ids are unchanged.
 
 ## Files changed
 - This report only.
 
 ## Statements replaced
-- None. `docs/ui-kit/tasks/U7.md` holds no statement that contradicts the spec.
+- None.
 
 ## Statements deliberately left
-- `DL-U5-T09`; `DL-V*` mentions in `docs/film-workflow/` are history notes.
+- `DL-U5-T09` and `DL-V*` plan-local ids.
 
 ## Open owner questions
 - Promote plan-local `DL-U5-T09` to a spec log row? Not done.
