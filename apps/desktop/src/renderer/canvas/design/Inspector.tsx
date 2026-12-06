@@ -30,7 +30,10 @@ export function Inspector({ icon, title, badge, children, actions }: InspectorPr
         <Badge {...badge} />
       </div>
       {children}
-      {actions !== undefined && <div style={{ padding: 'var(--spacing-3) var(--spacing-4)', display: 'flex', gap: 'var(--spacing-2)', marginTop: 'auto' }}>{actions}</div>}
+      {actions !== undefined && (
+        // Pinned to the bottom of the panel: it stays in view while a long panel scrolls.
+        <div style={{ position: 'sticky', bottom: 0, zIndex: 1, marginTop: 'auto', padding: 'var(--spacing-3) var(--spacing-4)', display: 'flex', flexWrap: 'wrap', gap: 'var(--spacing-2)', background: 'var(--surface-sidebar)', borderTop: '1px solid var(--border)' }}>{actions}</div>
+      )}
     </aside>
   );
 }

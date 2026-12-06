@@ -30,11 +30,8 @@ const message = (err: unknown): string => (err instanceof Error ? err.message : 
 export function ShotVideoLive({ cardId }: { cardId: string }) {
   const v = useKine(useShallow((s: KineState) => selectCardView(s, cardId)));
   const on = v.kind === 'shot_video' && v.shotKey !== '';
-  const preflight = useShotPreflight(v.shotKey, v.projectId, on);
   const frames = useShotFrames(v, on);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [errorCode, setErrorCode] = useState<string | null>(null);
   // The scene's shots in order, for the Move left and Move right ends.
   const order = useKine(
     useShallow((s: KineState) => {
@@ -50,6 +47,39 @@ export function ShotVideoLive({ cardId }: { cardId: string }) {
   const stream = `project:${v.projectId}` as const;
   const editing = (): ReturnType<typeof createShotEditing> => createShotEditing(getKine(), stream, null, () => order);
   if (!on) return null;
+  const run = (work: Promise<unknown>): void => {
+    setError(null);
+    work.catch((err: unknown) => setError(message(err)));
+  };
+  const at = order.indexOf(v.shotKey);
+  return (
+    <InspectorSection title="Video">
+      <FrameSlots {...frames} />
+      <ShotActions
+        first={at <= 0}
+        last={at < 0 || at === order.length - 1}
+        deletable={deletable}
+        onMove={(dir: ShotMove) => run(editing().move(v.shotKey, dir))}
+        onDelete={() => run(editing().remove(v.shotKey))}
+      />
+      {error === null ? null : (
+        <div className="caption" role="alert">
+          {error}
+        </div>
+      )}
+    </InspectorSection>
+  );
+}
+
+/** DL-131: the Generate / Regenerate / Retry button of a shot video card, pinned at the bottom of the details panel with its block reason, model warning and error. */
+export function ShotGenerateLive({ cardId }: { cardId: string }) {
+  const v = useKine(useShallow((s: KineState) => selectCardView(s, cardId)));
+  const on = v.kind === 'shot_video' && v.shotKey !== '';
+  const preflight = useShotPreflight(v.shotKey, v.projectId, on);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
+  if (!on) return null;
   const action = videoAction(v.state, v.preparing, v.waitingOn);
   const blocked = action?.label === 'Generate' ? blockingMessage(preflight) : null;
   const run = (work: Promise<unknown>): void => {
@@ -63,14 +93,19 @@ export function ShotVideoLive({ cardId }: { cardId: string }) {
       })
       .finally(() => setBusy(false));
   };
-  const at = order.indexOf(v.shotKey);
   return (
-    <InspectorSection title="Video">
+    <div style={{ flexBasis: '100%', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-2)' }} data-testid="shot-generate-bar">
+      <ShotModelWarning modelId={v.shotModelId} unavailable={error !== null && errorCode === 'model_unavailable' ? error : null} />
+      {v.modelHealth !== 'ok' ? <ModelHealthRow v={v} disabled={busy} /> : null}
+      {error === null || errorCode === 'model_unavailable' ? null : (
+        <div className="caption" role="alert">
+          {error}
+        </div>
+      )}
       {action === null ? null : (
         <Button
           variant="primary"
-          size="sm"
-          style={NOWRAP}
+          style={{ ...NOWRAP, width: '100%' }}
           isDisabled={busy || action.disabled || blocked !== null}
           data-testid={blocked === null ? 'shot-generate' : 'generate-blocked'}
           {...(blocked === null ? {} : { title: blocked })}
@@ -80,21 +115,6 @@ export function ShotVideoLive({ cardId }: { cardId: string }) {
           <span>{action.label}</span>
         </Button>
       )}
-      <ShotModelWarning modelId={v.shotModelId} unavailable={error !== null && errorCode === 'model_unavailable' ? error : null} />
-      {v.modelHealth !== 'ok' ? <ModelHealthRow v={v} disabled={busy} /> : null}
-      <FrameSlots {...frames} />
-      <ShotActions
-        first={at <= 0}
-        last={at < 0 || at === order.length - 1}
-        deletable={deletable}
-        onMove={(dir: ShotMove) => run(editing().move(v.shotKey, dir))}
-        onDelete={() => run(editing().remove(v.shotKey))}
-      />
-      {error === null || errorCode === 'model_unavailable' ? null : (
-        <div className="caption" role="alert">
-          {error}
-        </div>
-      )}
-    </InspectorSection>
+    </div>
   );
 }

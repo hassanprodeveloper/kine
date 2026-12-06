@@ -17,7 +17,7 @@ import { ShotCutsLive } from './ShotCutsLive';
 import { ShotLookPicker } from './ShotLookPicker';
 import { ShotPromptLive } from './ShotPromptLive';
 import { ShotIssuesLive } from './ShotIssuesLive';
-import { ShotVideoLive } from './ShotVideoLive';
+import { ShotGenerateLive, ShotVideoLive } from './ShotVideoLive';
 import { Inspector, InspectorProp, InspectorPrompt, InspectorSection, InspectorTakes, type TakeThumb } from './design/Inspector';
 
 /** Icon buttons wrap their label in a span: the kit Button treats a lone svg child as icon-only (K/Button.css `:has(> svg:only-child)`), fixing its width.
@@ -171,6 +171,7 @@ export function InspectorCardView({ data, catalog = null, defaults, onModel, onS
       badge={inspectorBadge(data)}
       actions={
         <>
+          {data.shotId === '' ? null : <ShotGenerateLive cardId={data.cardId} />}
           <Button variant="primary" size="sm" style={NOWRAP} isDisabled={busy || !ready || data.approved} onPress={onApprove}>
             <Icon name="check" size={15} />
             <span>Approve take</span>
