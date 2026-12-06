@@ -93,10 +93,17 @@
   font-size: var(--kit-font-size-sm);
   line-height: 18px;
 }
-.list.list header {
+.popover.popover .list.list section header {
+  --kit-shadow: none;
   box-shadow: none;
-  background-image: none;
-  backdrop-filter: none;
+  border: 0;
+  background: transparent;
+}
+/* Keyboard focus is a background, not an outline (the outline was cropped by the scroll box). */
+.row.row[data-focus-visible],
+.row.row[data-focused] {
+  outline: none;
+  background: var(--highlight-hover);
 }
 .inner {
   display: flex;

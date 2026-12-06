@@ -116,3 +116,35 @@ const ROLE_OF_TAG = { first: 'first_frame', last: 'last_frame', ref: 'reference'
 export function toPayloadRefs(refs: readonly StudioRef[]): Array<{ assetId: string; role: string }> {
   return refs.map((r) => ({ assetId: r.id, role: ROLE_OF_TAG[r.tag] }));
 }
+
+export type SpecControl = 'tiles' | 'select' | 'slider' | 'text';
+
+/** U11-T03: the control a settings-panel section uses for an option spec. */
+export function controlFor(spec: OptionSpec): SpecControl {
+  if (spec.type === 'string') return 'text';
+  const n = spec.options?.length ?? 0;
+  if (n > 0) return n <= 7 ? 'tiles' : 'select';
+  if ((spec.type === 'int' || spec.type === 'number') && spec.min !== undefined && spec.max !== undefined) return 'slider';
+  return 'tiles';
+}
+
+/** U11-T03: the specs the settings panel draws. Switches stay on the composer bar. */
+export function panelSpecs(specs: readonly OptionSpec[]): OptionSpec[] {
+  return specs.filter((s) => s.type !== 'bool');
+}
+
+/** U11-T03: the summary chip text, "16:9 · 10 s · 720p": each panel option's label for its current value. */
+export function settingsSummary(specs: readonly OptionSpec[], values: Readonly<Record<string, unknown>>): string {
+  return panelSpecs(specs)
+    .map((s) => {
+      const v = values[s.key] ?? s.default;
+      return s.options?.find((o) => o.value === v)?.label ?? String(v);
+    })
+    .join(' · ');
+}
+
+/** U11-T03: width and height of an aspect-ratio value like "16:9"; null for words such as "auto". */
+export function ratioGlyph(value: unknown): { w: number; h: number } | null {
+  const m = typeof value === 'string' ? /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(value) : null;
+  return m === null ? null : { w: Number(m[1]), h: Number(m[2]) };
+}

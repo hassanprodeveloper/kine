@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OptionSpec } from '@kine/schema';
-import { filterModelGroups, groupByProvider, modelMenu, reconcileOptions, matchesFilter, modelForType, refsCounter, kindFull, setTag, tagChoices, toPayloadRefs } from './logic';
+import { controlFor, filterModelGroups, groupByProvider, panelSpecs, ratioGlyph, settingsSummary, modelMenu, reconcileOptions, matchesFilter, modelForType, refsCounter, kindFull, setTag, tagChoices, toPayloadRefs } from './logic';
 import type { GenItem, StudioModel, StudioRef } from './types';
 
 const m = (id: string, provider: string, type: 'image' | 'video', first = false, last = false): StudioModel => ({
@@ -113,5 +113,40 @@ describe('filterModelGroups (U11-T02)', () => {
   });
   it('returns no groups when nothing matches', () => {
     expect(filterModelGroups(groups, 'zzz')).toEqual([]);
+  });
+});
+
+describe('settings panel rules (U11-T03)', () => {
+  const opts = (n: number) => Array.from({ length: n }, (_, i) => ({ value: `v${i}`, label: `V${i}` }));
+  const enumSpec = (key: string, n: number): OptionSpec => ({ key, type: 'enum', label: key, default: 'v0', options: opts(n) });
+  it('draws a short list as tiles and a long list as a select', () => {
+    expect(controlFor(enumSpec('aspect', 7))).toBe('tiles');
+    expect(controlFor(enumSpec('size', 8))).toBe('select');
+  });
+  it('draws a numeric range without a list as a slider, with a list as tiles', () => {
+    expect(controlFor({ key: 'fps', type: 'int', label: 'FPS', default: 24, min: 12, max: 60 })).toBe('slider');
+    expect(controlFor({ key: 'duration', type: 'int', label: 'Duration', default: 5, options: [{ value: 5, label: '5 s' }] })).toBe('tiles');
+  });
+  it('draws a string as text', () => {
+    expect(controlFor({ key: 'negative', type: 'string', label: 'Negative', default: '' })).toBe('text');
+  });
+  it('keeps switches out of the panel (they stay on the bar)', () => {
+    const specs: OptionSpec[] = [enumSpec('a', 2), { key: 'audio', type: 'bool', label: 'Audio', default: true }];
+    expect(panelSpecs(specs).map((s) => s.key)).toEqual(['a']);
+  });
+  it('summarises the current values by option label, in spec order', () => {
+    const specs: OptionSpec[] = [
+      { key: 'aspect', type: 'enum', label: 'Aspect', default: '16:9', options: [{ value: '16:9', label: '16:9' }] },
+      { key: 'duration', type: 'int', label: 'Duration', default: 10, options: [{ value: 10, label: '10 s' }] },
+      { key: 'audio', type: 'bool', label: 'Audio', default: true },
+    ];
+    expect(settingsSummary(specs, { aspect: '16:9', duration: 10, audio: true })).toBe('16:9 · 10 s');
+    expect(settingsSummary([], {})).toBe('');
+  });
+  it('reads a ratio glyph from "w:h" and nothing from other values', () => {
+    expect(ratioGlyph('16:9')).toEqual({ w: 16, h: 9 });
+    expect(ratioGlyph('9:16')).toEqual({ w: 9, h: 16 });
+    expect(ratioGlyph('auto')).toBeNull();
+    expect(ratioGlyph('adaptive')).toBeNull();
   });
 });

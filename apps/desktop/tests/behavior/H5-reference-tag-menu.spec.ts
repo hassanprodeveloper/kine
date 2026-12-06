@@ -30,7 +30,7 @@ test('H5 live: a model with both frames lists every tag and choosing a frame tag
 test('H5 live: a model without Last frame support offers First frame only', async ({ page }) => {
   await openHomeLive(page);
   await page.getByTestId('model-chip').click();
-  await page.getByRole('menuitemradio', { name: /Hailuo 02/ }).click();
+  await page.getByRole('option', { name: /Hailuo 02/ }).click();
   await add(page, 1);
   await tag(page, 0).click();
   await expect(menuItems(page, 'Tag')).toHaveText(['First frame', 'Reference', 'Remove']);

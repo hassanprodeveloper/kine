@@ -44,7 +44,7 @@ test('H4 live: dropping files attaches each by its path and skips a file with no
 test('H4 live: past the model limit the add is blocked and the counter turns to warning-text', async ({ page }) => {
   await openHomeLive(page);
   await page.getByTestId('model-chip').click();
-  await page.getByRole('menuitemradio', { name: /Hailuo 02/ }).click(); // one image
+  await page.getByRole('option', { name: /Hailuo 02/ }).click(); // one image
   await expect(counter(page)).toHaveText('0 of 1 images');
   await add(page).click();
   await expect(tiles(page)).toHaveCount(1);

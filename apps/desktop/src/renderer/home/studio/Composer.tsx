@@ -8,6 +8,7 @@ import { toast } from '../../ui/Toast';
 import { Button, IconButton, Menu, MenuItem, MenuTrigger, TextArea, ToggleButton, ToggleButtonGroup } from '../../ui/kit';
 import { reconcileOptions, type OptionValues } from './logic';
 import { ModelPicker } from './ModelPicker';
+import { SettingsPanel } from './SettingsPanel';
 import css from './Composer.module.css';
 import { RefsStrip } from './RefsStrip';
 import type { MediaType, RefTag, StudioModel, StudioRef } from './types';
@@ -145,9 +146,14 @@ export function Composer(p: ComposerProps) {
             }}
           />
         )}
-        {(model?.specs ?? []).map((sp) => (
-          <OptionChip key={sp.key} spec={sp} value={p.options?.[sp.key] ?? sp.default} onChange={(v) => p.onOption?.(sp.key, v)} />
-        ))}
+        {model?.specs !== undefined ? (
+          <SettingsPanel specs={model.specs} values={{ ...Object.fromEntries(model.specs.map((x) => [x.key, x.default])), ...p.options } as OptionValues} onChange={(k, v) => p.onOption?.(k, v)} />
+        ) : null}
+        {(model?.specs ?? [])
+          .filter((sp) => sp.type === 'bool')
+          .map((sp) => (
+            <OptionChip key={sp.key} spec={sp} value={p.options?.[sp.key] ?? sp.default} onChange={(v) => p.onOption?.(sp.key, v)} />
+          ))}
         {(model?.specs !== undefined ? [] : (model?.options ?? [])).map((o) => (
           <Button key={o.label} size="sm">
             {o.icon !== undefined ? <Icon name={o.icon} size={14} /> : null}
@@ -155,9 +161,6 @@ export function Composer(p: ComposerProps) {
             <Icon name="chevd" size={13} />
           </Button>
         ))}
-        <Button size="sm" aria-label="More options">
-          <Icon name="sliders" size={14} />
-        </Button>
         <div className={css.trail}>
           {p.showSkills === true ? <SkillPicker label="Skills" scope={{ stepId: 'studio.refinePrompt' }} /> : null}
           <ToggleButton variant="secondary" aria-label="Refine prompt with Claude" isSelected={p.refine === true} onChange={() => p.onRefine?.()}>

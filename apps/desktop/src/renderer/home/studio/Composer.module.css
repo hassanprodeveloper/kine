@@ -55,6 +55,7 @@
 .card.card {
   width: 100%;
   box-sizing: border-box;
+  position: relative; /* anchors the references counter at the top right */
   padding: var(--space-3);
 }
 .top {
@@ -87,4 +88,20 @@
 }
 .top[data-stacked] {
   gap: var(--space-2);
+}
+
+/* Image and Video are two pills with a gap between them. */
+.type.type {
+  gap: var(--space-2);
+}
+/* Minimal borders: the prompt has no frame of its own (the card carries focus), and bar chips sit on a fill instead of an outline. */
+.prompt.prompt textarea {
+  border: 0;
+  box-shadow: none;
+  outline: none;
+  background: transparent;
+}
+.bar.bar button[data-size='sm']:not([aria-pressed='true']) {
+  border-color: transparent;
+  background: var(--surface-inset);
 }

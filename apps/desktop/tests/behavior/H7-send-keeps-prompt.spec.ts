@@ -26,8 +26,9 @@ test('H7 live: send sends studio.generate and the prompt stays', async ({ page }
 test('H7 live: option chips change what is sent', async ({ page }) => {
   await openHomeLive(page);
   await page.locator('[data-option="audio"]').click();
-  await page.locator('[data-option="aspect"]').click();
-  await page.getByRole('menuitemradio', { name: '9:16' }).click();
+  await page.getByTestId('settings-chip').click();
+  await page.getByRole('radio', { name: '9:16' }).click();
+  await page.keyboard.press('Escape');
   await page.getByRole('textbox', { name: 'Prompt' }).fill('x');
   await page.getByRole('button', { name: 'Generate video' }).click();
   await expect.poll(async () => (await sentCommands(page)).map((c) => c.type)).toContain('studio.generate');

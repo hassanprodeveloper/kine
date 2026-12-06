@@ -109,9 +109,7 @@ export function RefsStrip({ refs, model, type, onAdd, onDropFiles, limitHit, onR
                       </MenuItem>
                     </Menu>
                   </MenuTrigger>
-                ) : (
-                  <span className={tagClass(r)}>{TAG_LABEL[r.tag]}</span>
-                )}
+                ) : null}
                 <IconButton icon={X} aria-label="Remove" size="sm" className={`k-ref__x ${css['x'] ?? ''}`} onPress={() => remove(r.id)} />
               </GridListItem>
             ))}
