@@ -17,6 +17,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U7 | cut: 7 cards; order lane S T01 → {T02 ∥ T07 ∥ T03}, lane E T04 → T05 → T06 (A-U7-1, A-U7-2) | verifier PASS (DL-125) |
 | U8 | rows (cut after P0 go) | owner-approved shots |
 | U9 | cut: 6 cards; order T01 → {T02 ∥ T03 ∥ T04 ∥ T05 ∥ T06}, at most two at once (A-U9-1…A-U9-7) | verifier PASS (DL-125) |
+| U11 | rows (cut after U9 closes; DL-130) | verifier PASS (DL-125) |
 | U10 | rows (cut after P0 go) | owner-approved shots |
 
 ## Tasks
@@ -92,7 +93,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U8-T07 | done | kine-builder | kine-reviewer | 5b0d532b | 1 |
 | U8-T03 | done | kine-builder | kine-reviewer | 30887335 | 1 |
 | U8-T08 | done | kine-builder | kine-reviewer | 244403cf | 2 |
-| U8-T04 | todo | kine-builder | kine-reviewer | | 0 |
+| U8-T04 | done | kine-builder | kine-reviewer | eee2708a | 2 |
 | U9-T01 | done | kine-builder | kine-reviewer | f9e98e53 | 1 |
 | U9-T02 | done | kine-builder | kine-reviewer | fddd8a98 | 1 |
 | U9-T03 | done | kine-builder | kine-reviewer | 5fda08f4 | 1 |
