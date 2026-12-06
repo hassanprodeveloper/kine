@@ -780,7 +780,6 @@ function homeCatalog(): CatalogModelsResult {
       { key: 'audio', type: 'bool', label: 'Audio', default: true, providerField: 'audio' },
       { key: 'negative', type: 'string', label: 'Negative prompt', default: '', providerField: 'negative_prompt' },
       { key: 'guidance', type: 'number', label: 'Guidance', default: 1.5, min: 0, max: 10, step: 0.5, group: 'advanced', providerField: 'guidance' },
-      { key: 'seed', type: 'int', label: 'Seed', default: 0, group: 'advanced', providerField: 'seed' },
     ],
     rules: [],
   }));
