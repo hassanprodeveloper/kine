@@ -240,3 +240,32 @@
     background: var(--surface-card);
   }
 }
+
+/* U4-T09 (F5): dark off Switch matches the light structure: neutral --border-control track (>= 3:1 on
+   the card) and a light neutral --text knob with no accent ring. Disabled-off is an empty track with a
+   1px --border edge and a muted knob, no accent. On state unchanged. */
+:root:not([data-theme='light']) .react-aria-SwitchButton:not([data-selected]):not([data-disabled]) .track,
+[data-theme='dark'] .react-aria-SwitchButton:not([data-selected]):not([data-disabled]) .track {
+  --indicator-background: var(--border-control);
+  --indicator-border: var(--border-control);
+  --kit-shadow: inset 0 0 0 1px var(--border-control);
+  background: var(--border-control);
+
+  .handle {
+    --kit-shadow: 0 0 0 0 transparent;
+    background: var(--text);
+  }
+}
+
+:root:not([data-theme='light']) .react-aria-SwitchButton[data-disabled]:not([data-selected]) .track,
+[data-theme='dark'] .react-aria-SwitchButton[data-disabled]:not([data-selected]) .track {
+  --indicator-background: transparent;
+  --indicator-border: var(--border);
+  --kit-shadow: inset 0 0 0 1px var(--border);
+  background: transparent;
+
+  .handle {
+    --kit-shadow: 0 0 0 0 transparent;
+    background: var(--border-strong);
+  }
+}
