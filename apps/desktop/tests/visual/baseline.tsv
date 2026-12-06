@@ -38,11 +38,11 @@ home-a-history	k-composer.0	11.1
 home-a-history	k-hgrid.0	21.3
 home-spec	full	5.7
 home-spec	k-hgrid.0	13.84
-providers-add-dialog	full	2.10
+providers-add-dialog	full	2.5
 providers-add-dialog	k-dialog.0	7.02
 providers-add-dialog	k-empty.0	3.00
-providers-add-dialog	k-sidebar.0	4.09
-providers-add-dialog	k-statusbar.0	2.01
+providers-add-dialog	k-sidebar.0	4.5
+providers-add-dialog	k-statusbar.0	2.9
 providers-empty	full	0.12
 providers-empty	k-empty.0	2.1
 providers-empty	k-sidebar.0	4.63
