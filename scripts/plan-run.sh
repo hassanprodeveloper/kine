@@ -103,6 +103,7 @@ build_prompt() { # <id> <screens>
   cat <<EOF
 Build $1. Card: $PD/tasks/$1.md. You are in your own worktree on branch task/$1; stay in it.
 Gate before committing: bash scripts/task-gate.sh $1$2
+Design: read $PD/DESIGN-CHECKS.md before coding. Write the per-page contract (reference values) first, build to it, and put the reference and built values side by side in your report; read out/gate/$1/probe.txt after the gate and fix every non-advisory line before the commit.
 Shots the card names: take them after the gate is green, copy them into $PD/verification/$1-shots/ and commit them with the task (CONVENTIONS "Shots").
 One Conventional Commit for the task. Reply in at most 100 words: Status (DONE, NEEDS_CONTEXT or BLOCKED), commit, gate summary lines, A-xx rows added, not-covered items. With NEEDS_CONTEXT, list numbered questions and stop before writing code.
 EOF
@@ -111,7 +112,7 @@ EOF
 review_prompt() { # <id> <base>
   cat <<EOF
 Review $1. Card: $PD/tasks/$1.md. Diff: git diff $2..HEAD (run it here). Gate: out/gate/$1/summary.txt (already run; do not rebuild or re-run gates). Shots: $PD/verification/$1-shots/ (or out/gate/$1/); open every one the card names.
-Judge the shots as the slice verifier will at close ($PD/RUNBOOK.md slice close: the design standard, apple-design Lenses 1, 2, 4, native-feel 06): anything it would fail, fail now, because a finding caught at close costs a fix card and a second Opus close. Check rulings in $PD/DECISIONS.md and $PD/OPEN.md before failing a raised baseline row or a waived item. If the diff changes user-visible copy or a shared component, grep apps/desktop/tests/behavior for specs that assert it outside this card's IDs and say whether they still hold.
+Read $PD/DESIGN-CHECKS.md and out/gate/$1/probe.txt: a non-advisory probe line in this card's screens, or reported values that differ from the reference by more than the file allows, fails the row. Judge the shots as the slice verifier will at close ($PD/RUNBOOK.md slice close: the design standard, apple-design Lenses 1, 2, 4, native-feel 06): anything it would fail, fail now, because a finding caught at close costs a fix card and a second Opus close. Check rulings in $PD/DECISIONS.md and $PD/OPEN.md before failing a raised baseline row or a waived item. If the diff changes user-visible copy or a shared component, grep apps/desktop/tests/behavior for specs that assert it outside this card's IDs and say whether they still hold.
 Write $PD/verification/$1.md ending with RESULT: PASS or RESULT: FAIL and a numbered fix list. Reply in at most 60 words.
 EOF
 }
@@ -211,7 +212,7 @@ close() { # S<n>
   fi
   say "$s: slice verification (Opus)"
   claude_call "$s" verify "$wt" "$dir/verify.json" --agent kine-verifier --max-turns 120 "${TOOLS_READ[@]}" \
-    "Verify slice $s per $PD/RUNBOOK.md (slice close). Conventions: $PD/CONVENTIONS.md. Cards: $PD/tasks/$s-*.md. Write $PD/verification/$s.md ending with RESULT: PASS or RESULT: FAIL and a fix list; list the live screenshots (out/gate/$s/*.live.png) with their percents for the owner. Reply in at most 80 words."
+    "Verify slice $s per $PD/RUNBOOK.md (slice close). Conventions: $PD/CONVENTIONS.md. Cards: $PD/tasks/$s-*.md. Judge design by the rules in $PD/DESIGN-CHECKS.md, which the builders built to: each finding names its rule number and a measured value (quote the probe lines in out/gate/<ID>/probe.txt and re-measure from the shots); raise nothing outside those rules except an accessibility failure (Lens 1). Find everything in one pass over every screen of the slice in both themes, so a fix round is the last. Write $PD/verification/$s.md ending with RESULT: PASS or RESULT: FAIL and a fix list; list the live screenshots (out/gate/$s/*.live.png) with their percents for the owner. Reply in at most 80 words."
   field "$dir/verify.json" result
   git -C "$wt" add $PD/verification/"$s".md && git -C "$wt" commit -q -m "docs($scope): record $s slice verification"
   passed "$wt/$PD/verification/$s.md" || die "$s: verification FAIL; worktree kept at $wt (fix rows with new cards, then close again)"

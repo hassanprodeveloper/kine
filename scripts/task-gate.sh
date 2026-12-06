@@ -132,6 +132,15 @@ if [ $((${#statics[@]} + ${#lives[@]})) -gt 0 ]; then
     p=$(shoot "$s" "&source=live" "$out/$s.live.png")
     line rec live "$s: ${p:-no result} % (recorded, not gated; shot out/gate/$id/$s.live.png)"
   done
+  # the closer's measurable design checks (docs/ui-kit/DESIGN-CHECKS.md), recorded for the builder and the reviewer
+  : > "$out/probe.txt"
+  for s in ${statics[@]+"${statics[@]}"} ${lives[@]+"${lives[@]}"}; do
+    case " ${lives[*]-} " in *" $s "*) q="&source=live";; *) q="";; esac
+    wh=$(size "$s"); [ -z "$wh" ] && continue
+    printf '== %s%s\n' "$s" "$q" >> "$out/probe.txt"
+    node "$root/scripts/design-probe.mjs" "http://localhost:$PORT/?fixture=$s$q" $wh >> "$out/probe.txt" 2>&1 || true
+  done
+  line rec probe "$(grep -c '^\[' "$out/probe.txt" || true) lines in out/gate/$id/probe.txt (hard findings are fixed or ruled before the commit; advisory ones are read)"
 fi
 
 # 4. --record: add missing rows, lower improved rows, never raise
