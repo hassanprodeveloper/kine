@@ -1,4 +1,4 @@
-// DL-100 (8.5): the film's lessons in a `k-dialog` opened from the Film node: the suggested ones first, then the approved and
+// DL-100 (8.5): the film's lessons in a kit Modal dialog opened from the Film node: the suggested ones first, then the approved and
 // retired ones with scope, evidence, last used and an enable switch (`lesson.setEnabled`; off retires, on approves again).
 import { useEffect, useState } from 'react';
 import type { LessonItem } from './SuggestedLessons';
