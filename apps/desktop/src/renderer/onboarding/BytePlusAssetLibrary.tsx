@@ -62,12 +62,12 @@ export function BytePlusAssetLibraryView(p: BytePlusAssetLibraryViewProps) {
   return (
     <div className={styles['section']} data-section="byteplus-asset-library">
       <div className={styles['header']}>
-        <span className={`${styles['title']} body-strong body-strong`}>Asset library (Advanced Creation Rights)</span>
+        <span className={`${styles['title']} body-strong`}>Asset library (Advanced Creation Rights)</span>
         <span data-testid="asset-key-status" data-status={p.status}>
           <Badge tone={TONE[p.status]}>{LABEL[p.status]}</Badge>
         </span>
       </div>
-      <p className={`${styles['help']} caption caption`}>
+      <p className={`${styles['help']} caption`}>
         Optional. An Access Key and Secret Key let Kine register a character’s locked look with BytePlus so Seedance keeps the same face. They are stored like your API key.
       </p>
       <KeyField
@@ -108,7 +108,7 @@ export function BytePlusAssetLibraryView(p: BytePlusAssetLibraryViewProps) {
 function KeyField(p: { label: string; saved: SavedPart | null; draft: string; busy: boolean; onDraft: ((v: string) => void) | undefined; testid: string }) {
   return (
     <div className={styles['field']}>
-      <span className={`${styles['label']} caption caption`}>{p.label}</span>
+      <span className={`${styles['label']} caption`}>{p.label}</span>
       <div className={styles['fieldRow']}>
         {p.saved !== null ? (
           <>

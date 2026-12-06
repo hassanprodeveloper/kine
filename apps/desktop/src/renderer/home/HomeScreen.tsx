@@ -240,7 +240,7 @@ export default function HomeScreen() {
       <div ref={pageRef} className={styles['page']} data-screen="home">
         {creating ? <NewFilmDialog videoModels={videoModels} profiles={profiles} onCreate={(v) => void create(v)} onClose={() => setCreating(false)} /> : null}
         {error !== null ? (
-          <Panel role="alert" className={`${styles['error']} body-sm body-sm`}>
+          <Panel role="alert" className={`${styles['error']} body-sm`}>
             <span>{error}</span>
             <Button variant="quiet" onPress={() => setError(null)}>
               Dismiss
@@ -248,7 +248,7 @@ export default function HomeScreen() {
           </Panel>
         ) : null}
         {takeOver !== null ? (
-          <Panel role="alert" className={`${styles['error']} body-sm body-sm`}>
+          <Panel role="alert" className={`${styles['error']} body-sm`}>
             <span>{takeOver.question}</span>
             <Button variant="primary" onPress={() => void open(takeOver.id, true)}>
               Open anyway

@@ -86,9 +86,9 @@ export function ReportIssueView(p: ReportIssueViewProps) {
             ))}
           </ul>
           {p.suggested}
-          {randomCause ? <span className={`${styles['note']} caption caption`}>A plain re-roll may be enough: some of these look random.</span> : null}
+          {randomCause ? <span className={`${styles['note']} caption`}>A plain re-roll may be enough: some of these look random.</span> : null}
           {p.estimate !== null ? (
-            <span className={`${styles['note']} caption caption`} data-testid="revise-estimate">
+            <span className={`${styles['note']} caption`} data-testid="revise-estimate">
               {estimateLabel(p.estimate)}
             </span>
           ) : null}
@@ -104,7 +104,7 @@ export function ReportIssueView(p: ReportIssueViewProps) {
           <div className={styles['row']}>
             {p.pin !== null ? (
               <>
-                <span className={`${styles['note']} caption caption`} data-testid="pin-label">
+                <span className={`${styles['note']} caption`} data-testid="pin-label">
                   {pinLabel(p.pin)}
                 </span>
                 <Button variant="quiet" size="sm" onPress={p.onClearPin}>
@@ -116,13 +116,13 @@ export function ReportIssueView(p: ReportIssueViewProps) {
                 Pin this moment
               </Button>
             ) : (
-              <span className={`${styles['note']} caption caption`}>Click the image to pin a spot (optional).</span>
+              <span className={`${styles['note']} caption`}>Click the image to pin a spot (optional).</span>
             )}
           </div>
           {p.step === 'analysing' ? (
             <>
               <ProgressBar isIndeterminate label="Analysing" showValue={false} />
-              <span className={`${styles['note']} caption caption`}>Claude is looking at it…</span>
+              <span className={`${styles['note']} caption`}>Claude is looking at it…</span>
             </>
           ) : null}
         </>

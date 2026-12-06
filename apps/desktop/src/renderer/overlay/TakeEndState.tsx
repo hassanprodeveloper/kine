@@ -76,7 +76,7 @@ export function TakeEndStateView(p: TakeEndStateViewProps) {
     <section className={styles['panel']} aria-label="End state" data-testid="take-end-state">
       <SectionHeader>End state</SectionHeader>
       {p.error !== null ? (
-        <span className={`${styles['error']} caption caption`} role="alert">
+        <span className={`${styles['error']} caption`} role="alert">
           {p.error}
         </span>
       ) : null}
@@ -97,7 +97,7 @@ export function TakeEndStateView(p: TakeEndStateViewProps) {
         </>
       ) : e === null ? (
         <>
-          <span className={`${styles['note']} caption caption`}>No end state yet.</span>
+          <span className={`${styles['note']} caption`}>No end state yet.</span>
           <div className={styles['row']}>
             <Button variant="secondary" size="sm" isDisabled={p.busy !== null} aria-busy={p.busy === 'write'} onPress={p.onWrite}>
               {p.busy === 'write' ? 'Writing…' : 'Write with Claude'}
