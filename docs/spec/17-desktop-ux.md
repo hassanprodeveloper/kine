@@ -1,6 +1,6 @@
 # 17 — Desktop UX checklist
 
-Decision: **DL-127**. One list of the desktop rules every UI change must keep. It joins Kine's own overlay and window rules (§1) with the 75-item ship audit from `native-feel` (§2), adapted to Kine's fixed Electron architecture.
+Decision: **DL-127**, DL-129. One list of the desktop rules every UI change must keep. It joins Kine's own overlay and window rules (§1) with the 75-item ship audit from `native-feel` (§2), adapted to Kine's fixed Electron architecture.
 
 ## 0. How to use it
 
@@ -41,6 +41,13 @@ Sources: handoff `behavior-and-motion.md` §1 and §5, `accessibility.md`, `elec
 | DUX12 | G5 | The focus ring is never removed. An `outline: none` or `outline: 0` is allowed only where the ring is drawn on a wrapping element instead (the `base.css` composer pattern, A-76). | spec G5; review |
 | DUX13 | — | An Enter handler on a text field does nothing while an IME composition is open (`event.nativeEvent.isComposing`). | review |
 | DUX14 | — | Fields holding keys, IDs, URLs or model names set `spellCheck={false}`. Prose fields (prompts, script, notes) keep spell check. | review |
+| DUX15 | G1 | Initial focus: Home focuses the composer Prompt field when it mounts (with `preventScroll`, so the Home scroll restore of DUX18 holds); opening a film focuses the first canvas node; each setup step focuses its primary action (U2-T04). Focus never moves while a dialog is open; dialogs return focus to the opener (DUX3). | spec DUX15; spec G1 |
+| DUX16 | — | Chrome is not selectable: `user-select: none` on controls, labels, headings, navigation, title bar, status bar and toolbars. Text fields, text areas, script, prompts, logs, card and panel body text stay selectable. | spec DUX16 |
+| DUX17 | — | Lists built on kit ListBox, GridList, Menu, Select, ComboBox and Tree get React Aria type-ahead; no custom type-ahead code elsewhere. | review |
+| DUX18 | — | Home keeps its scroll position after a film closes (built, U3-T03). | spec F6 |
+| DUX19 | — | A loading placeholder or spinner for a request-driven wait shows only after 200 ms (`useDelayedFlag`); a job's generating state is not a loading wait and shows at once. | unit useDelayedFlag.test.ts; spec DUX19 |
+| DUX20 | — | ⌘, on macOS and Ctrl+, on Windows open Settings from Home, a film or a destination screen; ignored during setup and while a dialog is open. The standard window, edit and app menu roles stay Electron's default menu. | spec DUX20; eye |
+| DUX21 | — | The tray icon on macOS is a monochrome template image; other platforms keep the colour icon. | unit tray.test.ts; eye |
 
 ## 2. Ship audit, adapted
 
@@ -55,10 +62,10 @@ Ruling: **Adopt** (kept as written), **Adapt** (kept in Kine's terms), **Handoff
 | 1 | Hotkey to visible window under 200 ms warm, 600 ms cold | Adapt: Kine has no global hotkey; launch and open budgets live in 13 §10 | per 13 §10 |
 | 2 | No white or black flash before content | Adopt: DUX10 | DUX10 |
 | 3 | Window opens at the remembered position, multi-monitor aware | Adopt: DUX9 | spec G8 |
-| 4 | Initial focus in the most likely input | Open: the handoff names no initial focus. Setup steps are built: each step focuses its primary action on open (`OnboardingScreen`, `focusTarget`; U2-T04). Launch and opening a film are not built | review (advisory) |
+| 4 | Initial focus in the most likely input | Adopt: DUX15 (Home Prompt, first canvas node, each setup step's primary action) | spec DUX15 |
 | 5 | No "loading…" placeholder in a normal launch | Adapt: loading follows `states-and-feedback.md` | review |
 | 6 | Dock and taskbar show the app icon, not Electron's | Adopt: 13 §13, DL-76 | eye |
-| 7 | Menu-bar or tray icon is monochrome on macOS | Open: the tray (DL-18) uses the colour app icon resized to 16 px (`main/index.ts` `createTray`), not a template image | eye |
+| 7 | Menu-bar or tray icon is monochrome on macOS | Adopt: DUX21 | unit tray.test.ts; eye |
 | 8 | Global hotkey works on first launch | —: no global hotkey | — |
 | 9 | Login item only on opt-in | Adopt: Kine never registers a login item; adding one needs an opt-in setting | review |
 | 10 | Quit leaves no process behind | Adapt: DL-18 keeps the engine while jobs run and Quit asks first; after Quit no engine, ffmpeg or `claude` child remains | eye |
@@ -74,7 +81,7 @@ Ruling: **Adopt** (kept as written), **Adapt** (kept in Kine's terms), **Handoff
 | 15 | Window remembers size and position | Adopt: DUX9 | spec G8 |
 | 16 | Opens on the active screen | Adapt: DUX9 restores the remembered display and clamps to an attached one | spec G8 |
 | 17 | Fullscreen is native fullscreen | Adopt: no maximize-as-fullscreen | review |
-| 18 | Settings in a separate window, ⌘, | Handoff wins: Settings is a screen in the main window (DL-102). Binding ⌘, to it is Open | — |
+| 18 | Settings in a separate window, ⌘, | Adapt: Settings stays a screen in the main window (DL-102); ⌘, opens it (DUX20) | spec DUX20; eye |
 | 19 | No DOM overlays posing as modal dialogs | Adopt: dialogs are kit `Dialog` in kit `Modal` (DUX3). File pickers are native: Electron `dialog` through main, or `<input type="file">`, which opens the OS panel | review |
 | 20 | Launcher hides when focus is lost | —: not a launcher | — |
 
@@ -83,7 +90,7 @@ Ruling: **Adopt** (kept as written), **Adapt** (kept in Kine's terms), **Handoff
 | # | Item | Ruling | Check |
 |---|---|---|---|
 | 21 | No `cursor: pointer` on rows, buttons, tabs | Adopt (OPEN F1): kit default cursor, arrow on buttons, tabs and rows; `pointer` only on real links (DL-126) | review |
-| 22 | Labels, headings and button text not selectable | Open: the handoff is silent; app-wide `user-select` is an owner call | — |
+| 22 | Labels, headings and button text not selectable | Adopt: DUX16 | spec DUX16 |
 | 23 | No WebKit context menu | Adopt: Electron shows none by default; any context menu is a handoff `k-menu` (16, project row actions) | review |
 | 24 | No link previews on force touch | —: no link previews in Electron; external links open through `shell.openExternal` (12) | — |
 | 25 | No spell-check underlines on chrome | Adapt: DUX14 | review |
@@ -91,7 +98,7 @@ Ruling: **Adopt** (kept as written), **Adapt** (kept in Kine's terms), **Handoff
 | 27 | Every action reachable with Tab and Enter | Adopt: handoff `accessibility.md` Keyboard | spec G5 |
 | 28 | Focus rings visible, platform-styled | Adopt: kit focus ring via `data-focus-visible` on the `--focus-ring` token, 2 px (G5); DUX12 keeps it visible | spec G5 |
 | 29 | Escape always does something | Adopt: DUX6 | spec G1, G2 |
-| 30 | Type-ahead in lists | Adapt: kept where a library component already gives it; no custom code. Adding it elsewhere is Open | review |
+| 30 | Type-ahead in lists | Adopt: DUX17 | review |
 
 ### D. Visual and material
 
@@ -116,7 +123,7 @@ Ruling: **Adopt** (kept as written), **Adapt** (kept in Kine's terms), **Handoff
 | 42 | Thin scrollbars on Windows 11 | Adopt: as 41 | review |
 | 43 | No smooth programmatic scroll | Adopt: DUX11 | guard G13 |
 | 44 | Native scroll inertia | Adopt: no wheel handler re-implements scrolling; canvas pan and zoom (React Flow) is the exception | review |
-| 45 | Scroll position kept across navigation | Open: the handoff does not say whether Home keeps its scroll after a film is closed | — |
+| 45 | Scroll position kept across navigation | Adopt: DUX18 | spec F6 |
 
 ### F. Performance
 
@@ -131,7 +138,7 @@ Ruling: **Adopt** (kept as written), **Adapt** (kept in Kine's terms), **Handoff
 | 52 | Indexer does not pin a core | Adapt: heavy work (ffmpeg, downloads, LLM) stays in the engine, never the renderer (01) | review |
 | 53 | A plugin crash does not take the app down | Adapt: an engine or skill failure surfaces as a Banner or a failed card (09); the window survives | review |
 | 54 | Network timeouts shown within 10 s | Adapt: 09 owns timeout values and copy; this file sets none | per 09 |
-| 55 | Loading state over 200 ms, none under | Adapt: loading follows `states-and-feedback.md`; the 200 ms threshold is Open | review |
+| 55 | Loading state over 200 ms, none under | Adopt: DUX19 | unit useDelayedFlag.test.ts; spec DUX19 |
 
 ### G. System integration
 
@@ -172,13 +179,13 @@ Ruling: **Adopt** (kept as written), **Adapt** (kept in Kine's terms), **Handoff
 
 Owner decisions the checklist needs before these become rows (also in `PLAN.md` → Open items):
 
-- **DUX-O1** Initial focus on launch and after opening a film (audit 4); the setup steps are built (U2-T04), launch and film are not built.
-- **DUX-O2** App-wide `user-select: none` on chrome labels and headings (audit 22).
-- **DUX-O3** Type-ahead in lists outside React Aria components (audit 30).
-- **DUX-O4** Home keeps its scroll position after a film closes (audit 45).
-- **DUX-O5** A 200 ms threshold before any loading state shows (audit 55).
+- **DUX-O1** Initial focus on launch and after opening a film (audit 4); the setup steps are built (U2-T04), launch and film are not built. → DUX15. **Done.**
+- **DUX-O2** App-wide `user-select: none` on chrome labels and headings (audit 22). → DUX16. **Done.**
+- **DUX-O3** Type-ahead in lists outside React Aria components (audit 30). → DUX17. **Done.**
+- **DUX-O4** Home keeps its scroll position after a film closes (audit 45). → DUX18. **Done.**
+- **DUX-O5** A 200 ms threshold before any loading state shows (audit 55). → DUX19. **Done.**
 - **DUX-O6** Crash reporting (audit 63).
 - **DUX-O7** A text-size or zoom test at the minimum window (audit 69).
-- **DUX-O8** ⌘, (Ctrl+,) opens Settings (audit 18).
-- **DUX-O9** Template (monochrome) tray icon on macOS (audit 7).
+- **DUX-O8** ⌘, (Ctrl+,) opens Settings (audit 18). → DUX20. **Done.**
+- **DUX-O9** Template (monochrome) tray icon on macOS (audit 7). → DUX21. **Done.**
 - **DUX-O10** Behavior specs `DUX2` (dirty modal stays open on backdrop click) and `DUX5` (overlays fit at 1100 by 700), each a builder card; U0-T07 writes DUX2 and DUX5. **Done.**
