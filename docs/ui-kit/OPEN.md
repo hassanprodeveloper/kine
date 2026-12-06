@@ -149,3 +149,6 @@
 | A-U5-T06-5 | **scene-approved / scene-review rows waived to U4-T02.** The title-bar tab strip renders its labels twice on these fixtures; U5-T06 raised the failing rows to the measured values (DECISIONS "U5-T06: scene-approved / scene-review full rows"). U4-T02 fixes the tab strip and restores the limits (scene-approved full 3.34, scene-review full 3.40). | U4-T02 | DECISIONS U5-T06 |
 | A-U5-T10-1 | Quiet empty-Prompt line uses `--text-muted`: the handoff tokens define no `--k-text-3`. Leaf outline rows with a collapsed glyph keep that glyph in the icon slot (no children, so no aria-expanded). | U5-T10 |
 | A-U4-T07-1 | **Settings sections use `R/settings/Settings.module.css` through `SettingsSection.tsx`.** `route-background.test.ts` forbids a `.module.css` import in `SettingsScreen.tsx`, so the wrapper owns it; sections have no inset and no rule, the `k-setup` card is the only boundary (F2). |
+| A-U6-T02-1 | Kit `TextArea` has no `rows` prop; the Add shot Prompt uses the native default of 2 rows. |
+| A-U6-T02-2 | Kit `FieldError` carries no `role="alert"`; the Add element refusal shows as `errorMessage` with `isInvalid` (A-U2-T03-2). |
+| A-U6-T02-3 | Static markup draws a closed Select's options as `value=` only and a ToggleButton label inside a `<span>`; the tests assert `value="5"`, `aria-checked="true"` and `<span>Prop`. |
