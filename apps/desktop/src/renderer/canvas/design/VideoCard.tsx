@@ -3,7 +3,8 @@
 // reference carries; only --selected, --failed, --paused, --unknown and --empty have rules in bundle.css.
 import type { HTMLAttributes, ReactNode } from 'react';
 import { Icon } from '../../shell/icons';
-import { Progress } from '../../ui';
+import { clampPercent } from '../../app/clampPercent';
+import { ProgressBar } from '../../ui/kit';
 import { Badge, type BadgeSpec } from './Badge';
 import styles from './VideoCard.module.css';
 
@@ -110,7 +111,7 @@ function Poster(p: VideoCardProps) {
       {lod ? null : <PosterBody {...p} playing={proxy} />}
       {WITH_PROGRESS.has(state) && (
         <div className={styles.progress}>
-          <Progress indeterminate={p.progress === undefined} value={p.progress ?? 0} label="Generating" />
+          <ProgressBar aria-label="Generating" showValue={false} isIndeterminate={p.progress === undefined} value={clampPercent(p.progress ?? 0)} />
         </div>
       )}
     </div>

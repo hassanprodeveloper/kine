@@ -11,8 +11,8 @@ import { Icon } from '../shell/icons';
 import { SkillPicker } from '../skills/SkillPicker';
 import { useKine } from '../store';
 import { clearSheetDraft, lastSheetModelId, patchSheetDraft, rememberSheetModel, selectSheetDraft, writeSheetPrompt, type SheetDraft } from '../store/sheet-drafts';
-import { Badge, Progress } from '../ui';
-import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, Select, SelectItem, TextArea } from '../ui/kit';
+import { Badge } from '../ui';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, ProgressBar, Select, SelectItem, TextArea } from '../ui/kit';
 import styles from './SheetPanels.module.css';
 import { DraftFirstCheck, draftOverride, draftQuoteLines, NO_DRAFT_SIZE_HINT, useDraftDefault } from '../canvas/GenerationForm';
 import { quoteLabel } from '@kine/schema';
@@ -121,7 +121,7 @@ export function GenerateSheetPanelView(p: GenerateSheetPanelViewProps) {
                 isDisabled={writing}
                 onChange={p.onPrompt}
               />
-              {writing ? <Progress indeterminate label={WRITING_PLACEHOLDER} /> : null}
+              {writing ? <ProgressBar aria-label={WRITING_PLACEHOLDER} showValue={false} isIndeterminate /> : null}
             </>
           ) : null}
         </div>

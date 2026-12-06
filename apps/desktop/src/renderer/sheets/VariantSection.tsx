@@ -10,8 +10,8 @@ import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
 import { kineStore, openOverlay, useKine } from '../store';
 import { REPORT_ON_OPEN_KEY } from '../overlay/report-key';
-import { Badge, Progress } from '../ui';
-import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, Select, SelectItem, ToggleButton, ToggleButtonGroup, Tooltip, TooltipTrigger } from '../ui/kit';
+import { Badge } from '../ui';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, ProgressBar, Select, SelectItem, ToggleButton, ToggleButtonGroup, Tooltip, TooltipTrigger } from '../ui/kit';
 import { GenerateSheetPanel } from './GenerateSheetPanel';
 import { EditByPrompt } from './EditByPrompt';
 import { IdentityBadge } from './IdentityBadge';
@@ -154,7 +154,7 @@ export function SheetPreview(p: PreviewProps) {
       <div className={css['preview']} data-testid="sheet-preview">
         <div className={css['stack']}>
           <span>Generating</span>
-          <Progress indeterminate label="Generating" />
+          <ProgressBar aria-label="Generating" showValue={false} isIndeterminate />
         </div>
       </div>
     );

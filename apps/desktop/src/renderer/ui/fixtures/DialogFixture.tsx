@@ -2,7 +2,7 @@
 // Drives tests/behavior/G1-dialog-focus.spec.ts and M7-hover-border-surface.spec.ts.
 import { useState } from 'react';
 import { Dialog } from '../../sheets/Dialog';
-import { Button } from '../Button';
+import { Button } from '../kit';
 
 export default function DialogFixture() {
   const [open, setOpen] = useState(false);

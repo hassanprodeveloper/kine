@@ -5,8 +5,8 @@
 import { useEffect, useState } from 'react';
 import type { CatalogModelsResult, SheetInspectOutput } from '@kine/schema';
 import { getKine } from '../kine';
-import { Badge, Progress } from '../ui';
-import { Button, Checkbox, Dialog, DialogBody, DialogFooter, Heading, Modal, Select, SelectItem, TextArea, ToggleButton, ToggleButtonGroup } from '../ui/kit';
+import { Badge } from '../ui';
+import { Button, Checkbox, Dialog, DialogBody, DialogFooter, Heading, Modal, ProgressBar, Select, SelectItem, TextArea, ToggleButton, ToggleButtonGroup } from '../ui/kit';
 import css from './VariantSection.module.css';
 import styles from './SheetPanels.module.css';
 
@@ -88,7 +88,7 @@ export function RevisePanelView(p: RevisePanelViewProps) {
           {p.inspecting ? (
             <div className={css['stack']}>
               <span>{INSPECTING}</span>
-              <Progress indeterminate label={INSPECTING} />
+              <ProgressBar aria-label={INSPECTING} showValue={false} isIndeterminate />
             </div>
           ) : p.result !== null ? (
             <div className={css['stack']} data-testid="inspect-result">

@@ -1,5 +1,5 @@
 // Inline script editor (13 §8: heavy panels load lazily). Lives under nodes/script/ so the `*Node.tsx` glob skips it.
-import { TextArea } from '../../ui';
+import { FieldTextArea } from '../../ui/kit';
 
 export interface ScriptEditorProps {
   value: string;
@@ -8,5 +8,5 @@ export interface ScriptEditorProps {
 }
 
 export default function ScriptEditor({ value, disabled, onChange }: ScriptEditorProps) {
-  return <TextArea size="lg" aria-label="Edit script" placeholder="Edit the script" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} />;
+  return <FieldTextArea aria-label="Edit script" placeholder="Edit the script" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} />;
 }

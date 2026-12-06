@@ -34,8 +34,6 @@ function Screen({ name }: { name: ScreenName }) {
 }
 // Compile-time test flag (Q-1-26, Q-1-81): true only for KINE_TEST_MODE=1 builds; release builds drop the chunk.
 declare const __KINE_TEST_MODE__: boolean;
-// Test-only primitive showcase (e2e/ui.spec.ts), reachable at #ui-gallery.
-const Gallery = __KINE_TEST_MODE__ ? lazy(() => import('./ui/Gallery')) : null;
 // Reference fixtures (DL-48): `?fixture=<name>`, dev and test builds only.
 const FixtureRoot = __KINE_TEST_MODE__ || import.meta.env.DEV ? lazy(() => import('./fixtures/FixtureRoot')) : null;
 
@@ -64,13 +62,6 @@ export function App() {
     return (
       <Suspense fallback={null}>
         <FixtureRoot />
-      </Suspense>
-    );
-  }
-  if (Gallery && window.location.hash === '#ui-gallery') {
-    return (
-      <Suspense fallback={null}>
-        <Gallery />
       </Suspense>
     );
   }

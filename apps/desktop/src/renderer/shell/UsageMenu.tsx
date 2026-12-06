@@ -5,8 +5,8 @@ import { useState } from 'react';
 import { getKine } from '../kine';
 import { useKine } from '../store';
 import { tickerNow } from '../store/ticker';
-import { Progress } from '../ui';
-import { Button, Dialog, DialogTrigger, Popover } from '../ui/kit';
+import { clampPercent } from '../app/clampPercent';
+import { Button, Dialog, DialogTrigger, Popover, ProgressBar } from '../ui/kit';
 import { resetsInLabel, updatedAgoLabel, usagePercent } from './live-status';
 import css from './UsageMenu.module.css';
 
@@ -46,7 +46,7 @@ export function UsageMenu({ usage, now, refreshing, onRefresh }: UsageMenuProps)
                   </span>
                   <span>{pct}%</span>
                 </div>
-                <Progress value={pct} label={r.title} fillTestId="usage-fill" fillColor={w.status === 'rejected' ? 'var(--danger)' : undefined} />
+                <ProgressBar aria-label={r.title} showValue={false} value={clampPercent(pct)} fillTestId="usage-fill" fillColor={w.status === 'rejected' ? 'var(--danger)' : undefined} />
               </div>
             );
           })}
