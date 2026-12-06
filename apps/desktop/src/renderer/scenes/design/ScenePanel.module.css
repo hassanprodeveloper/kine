@@ -8,7 +8,7 @@
 
 .tabList.tabList {
   /* The first tab's label starts on the section edge (--space-4). */
-  padding: 0 var(--space-4) 0 calc(var(--space-4) - 10px);
+  padding: 0 var(--space-4) 0 calc(var(--space-4) - 10px); /* kine-allow: hairline, tab label optical offset */
 }
 
 .panel.panel {

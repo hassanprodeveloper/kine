@@ -15,7 +15,7 @@ describe('ProjectScreen layout', () => {
     expect(html).toMatch(/^<aside aria-label="Outline" class="[^"]*" style="width:240px;/);
     expect(html).not.toContain('k-seg');
     expect(html).not.toContain('Assets');
-    expect(html).toContain('<div class="k-overline" style="padding:4px 8px 0">Pipeline</div>');
+    expect(html).toContain('<div class="k-overline" style="padding:var(--spacing-1) var(--spacing-2) 0">Pipeline</div>');
   });
 
   it('draws the Canvas/List switch as a View group with the current view checked (PL-43)', () => {

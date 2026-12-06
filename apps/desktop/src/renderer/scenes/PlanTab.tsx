@@ -121,7 +121,7 @@ export function PlanView({ plan, status }: { plan: ScenePlan; status: string | n
         <span className="k-prop__value">{plan.intent}</span>
       </div>
       <div className="k-overline">Coverage</div>
-      <ol style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <ol style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 'var(--spacing-2)' }}>
         {plan.coverage.map((c, i) => (
           <li key={i} data-testid="plan-row">
             <div>
@@ -257,7 +257,7 @@ export function PlanTab({ sceneId, projectId, plan, planStage, hasBible, onChang
         <div className="k-section" data-scene="plan-empty">
           <div className="k-overline">Plan</div>
           <div className="k-node__sub" style={{ whiteSpace: 'normal' }}>No plan yet.</div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 'var(--spacing-2)' }}>
             {hasBible ? writeBtn : (
               <TooltipTrigger>
                 {writeBtn}
@@ -276,7 +276,7 @@ export function PlanTab({ sceneId, projectId, plan, planStage, hasBible, onChang
     <>
       <PlanView plan={plan} status={planStage === null ? null : (PLAN_STATUS[planStage] ?? null)} />
       <div className="k-section">
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 'var(--spacing-2)' }}>
           <Button variant="secondary" onPress={() => setDraft(draftFromPlan(plan))}>Edit</Button>
           {confirmed ? (
             <Button variant="secondary" isDisabled={busy} onPress={() => setDialog(true)}>Reopen plan</Button>

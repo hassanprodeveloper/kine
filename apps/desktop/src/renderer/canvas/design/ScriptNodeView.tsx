@@ -36,7 +36,7 @@ export function ScriptNodeView({ badge, preview, counts, locked, duplicate = tru
       <div className="k-node__body">
         {/* Plain text on purpose: the script is never rendered as HTML (12 §1). */}
         {previewClass === undefined ? doc : <div className={previewClass}>{doc}</div>}
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 'var(--spacing-2)', flexWrap: 'wrap' }}>
           {counts.map((c) => (
             <span className="k-mini" key={c}>
               {c}

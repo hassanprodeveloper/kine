@@ -49,7 +49,7 @@ export function UploadSheetPanelView(p: UploadSheetPanelViewProps) {
             <div className="k-overline">Selected file</div>
             <div>
               <div className="k-code">{baseName(p.file.path)}</div>
-              <div className="k-node__sub" style={{ marginTop: 4 }}>
+              <div className="k-node__sub" style={{ marginTop: 'var(--spacing-1)' }}>
                 {p.file.width !== null && p.file.height !== null ? `${p.file.width} × ${p.file.height} · ` : ''}copied into the film folder
               </div>
             </div>

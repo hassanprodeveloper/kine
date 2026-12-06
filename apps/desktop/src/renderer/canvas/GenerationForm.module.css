@@ -1,5 +1,4 @@
-/* The generation form on kit controls (U6-T01). Doubled-class selectors beat the kit's own rules without editing K/;
-   the kit defects behind them are A-U6-T01-1 and A-U6-T01-2 (OPEN.md). */
+/* The generation form on kit controls (U6-T01); the kit's Disclosure and NumberField fixes landed in U10-T06. */
 .form.form {
   display: flex;
   flex-direction: column;
@@ -7,11 +6,7 @@
   width: 100%;
 }
 
-/* A-U6-T01-1: Disclosure is a fixed 200px and its panel pads every nested div. */
-.form.form :global(.react-aria-Disclosure) {
-  width: 100%;
-}
-
+/* The kit Disclosure (U10-T06) is full width; the header takes the Prop label size. */
 .form.form :global(.disclosure-button) {
   font-size: calc(1em * 13 / 16); /* the 13px of the Prop labels; the kit header inherits a 16px 1em */
   padding-inline: 0;
@@ -27,18 +22,6 @@
   gap: var(--spacing-2);
 }
 
-/* A-U6-T01-2: NumberField is fit-content with a 5.25rem input; take the row's width like the selects. */
-.form.form :global(.react-aria-NumberField),
-.form.form :global(.react-aria-NumberField) :global(.react-aria-Group) {
-  width: 100%;
-}
-
-.form.form :global(.react-aria-NumberField) :global(.react-aria-Input) {
-  width: auto;
-  min-width: 0;
-  flex: 1;
-}
-
 /* Selects in a Prop row (Model, Resolution, Looks) take the control column; the Model select is drawn by InspectorLive, hence the global scope. */
 :global(.k-prop__value):global(.k-prop__value) :global(.react-aria-Select) {
   width: 100%;
@@ -48,4 +31,15 @@
   display: flex;
   flex-direction: column;
   gap: var(--spacing-1);
+}
+
+/* The Model select takes the whole row (label above): "Default · Seedance 2.5" no longer truncates in the control column (DESIGN-CHECKS 3). */
+.modelRow.modelRow :global(.k-prop) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--spacing-1);
+}
+
+.modelRow.modelRow :global(.k-prop__label) {
+  width: auto;
 }

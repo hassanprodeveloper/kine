@@ -110,7 +110,7 @@ export function ShotActions({ first = true, last = true, deletable, onMove, onDe
   const items = shotMenuItems({ first: first || !movable, last: last || !movable, deletable });
   if (items.length === 0) return null;
   return (
-    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} data-testid="shot-actions">
+    <div style={{ display: 'flex', gap: 'var(--spacing-2)', flexWrap: 'wrap' }} data-testid="shot-actions">
       {items.map((i) => (
         <Button key={i.id} variant="secondary" size="sm" style={{ whiteSpace: 'nowrap' }} onPress={() => (i.id === 'delete' ? setConfirm(true) : onMove?.(i.id))}>
           {i.label}

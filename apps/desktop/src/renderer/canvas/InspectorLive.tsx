@@ -7,6 +7,7 @@ import { getKine } from '../kine';
 import { badgeFor, selectCardView } from '../cards/GenerationCard';
 import { Icon } from '../shell/icons';
 import { Button, Select, SelectItem } from '../ui/kit';
+import formStyles from './GenerationForm.module.css';
 import { useKine, type KineState } from '../store';
 import { sortedScenes } from '../nodes/ScenesNode';
 import { resolveDefaultModel, useDefaultVideoModels, usableVideoModels, type VideoModelOption } from '../cards/ShotModel';
@@ -179,16 +180,18 @@ export function InspectorCardView({ data, catalog = null, defaults, onModel, onS
         {catalog === null ? (
           <InspectorProp label="Model">{modelId}</InspectorProp>
         ) : (
-          <InspectorProp label="Model">
-            <Select aria-label="Model" style={{ width: '100%' }} selectedKey={modelId} onSelectionChange={(k) => onModel?.(String(k))}>
-              {modelId === '' ? <SelectItem id="">{defaultOptionLabel(models, defaults)}</SelectItem> : null}
-              {options.map((m) => (
-                <SelectItem key={m.id} id={m.id}>
-                  {m.name}
-                </SelectItem>
-              ))}
-            </Select>
-          </InspectorProp>
+          <div className={formStyles['modelRow']}>
+            <InspectorProp label="Model">
+              <Select aria-label="Model" style={{ width: '100%' }} selectedKey={modelId} onSelectionChange={(k) => onModel?.(String(k))}>
+                {modelId === '' ? <SelectItem id="">{defaultOptionLabel(models, defaults)}</SelectItem> : null}
+                {options.map((m) => (
+                  <SelectItem key={m.id} id={m.id}>
+                    {m.name}
+                  </SelectItem>
+                ))}
+              </Select>
+            </InspectorProp>
+          </div>
         )}
         {manifest === undefined ? null : <GenerationForm manifest={manifest} settings={formSettings} onChange={(k, v) => onSetting?.(k, v)} />}
         <InspectorProp label="Quality">{qualityLabel(data.takeKind, settings)}</InspectorProp>

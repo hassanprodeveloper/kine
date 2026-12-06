@@ -161,7 +161,7 @@ const Alert = ({ error }: { error: string | null }) => (error === null ? null : 
 /** DUX2 (A-U6-4): dirty while an entry form is open. */
 export const creditsDirty = (s: CreditsState): boolean => s.form !== null;
 
-export function EntryForm({ s, dispatch, onSave }: { s: CreditsState; dispatch(a: Action): void; onSave(): void }) {
+export function EntryForm({ s, dispatch }: { s: CreditsState; dispatch(a: Action): void }) {
   const f = s.form;
   if (f === null) return null;
   const set = (patch: Partial<Form>): void => dispatch({ t: 'field', patch });
@@ -182,10 +182,6 @@ export function EntryForm({ s, dispatch, onSave }: { s: CreditsState; dispatch(a
       </Select>
       <TextField label="Note" value={f.note} onChange={(note) => set({ note })} />
       <Checkbox isSelected={f.cleared} onChange={(cleared) => set({ cleared })}>None of the red lines apply</Checkbox>
-      <div className={styles.formActions}>
-        <Button variant="secondary" onPress={() => dispatch({ t: 'cancel' })}>Cancel</Button>
-        <Button variant="primary" isDisabled={s.busy || f.name.trim() === ''} onPress={onSave}>Save</Button>
-      </div>
     </div>
   );
 }
@@ -237,15 +233,25 @@ export function CreditsView({ s, dispatch, onSave, onDelete, onClose, onWriteMan
             </div>
           </div>
         ))}
-        <EntryForm s={s} dispatch={dispatch} onSave={onSave} />
+        <EntryForm s={s} dispatch={dispatch} />
         <Alert error={s.error} />
         {s.written === true ? <span className="k-field__help" role="status">Written to deliverable/manifest.json</span> : null}
       </DialogBody>
       <DialogFooter className={styles.footer}>
-        <Button variant="secondary" onPress={() => dispatch({ t: 'edit', form: emptyForm() })}>Add entry</Button>
-        <Button variant="secondary" isDisabled={s.busy} onPress={onWriteManifest}>Write manifest</Button>
-        <span className="k-spacer" />
-        <Button variant="secondary" onPress={onClose}>Close</Button>
+        {s.form === null ? (
+          <>
+            <Button variant="secondary" onPress={() => dispatch({ t: 'edit', form: emptyForm() })}>Add entry</Button>
+            <Button variant="secondary" isDisabled={s.busy} onPress={onWriteManifest}>Write manifest</Button>
+            <span className="k-spacer" />
+            <Button variant="secondary" onPress={onClose}>Close</Button>
+          </>
+        ) : (
+          <>
+            <span className="k-spacer" />
+            <Button variant="secondary" onPress={() => dispatch({ t: 'cancel' })}>Cancel</Button>
+            <Button variant="primary" isDisabled={s.busy || s.form.name.trim() === ''} onPress={onSave}>Save</Button>
+          </>
+        )}
       </DialogFooter>
     </>
   );

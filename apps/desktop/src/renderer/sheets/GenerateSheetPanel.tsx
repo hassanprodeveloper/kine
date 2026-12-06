@@ -127,7 +127,7 @@ export function GenerateSheetPanelView(p: GenerateSheetPanelViewProps) {
         </div>
         <div className={styles['section']}>
           <div className="k-overline">Reference images</div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 'var(--spacing-2)', flexWrap: 'wrap' }}>
             <Button variant="secondary" size="sm" isDisabled>
               <Icon name="plus" size={16} />
               <span>Add</span>
@@ -143,11 +143,13 @@ export function GenerateSheetPanelView(p: GenerateSheetPanelViewProps) {
           <div className="k-overline">Generation</div>
           <div className="k-prop">
             <span className="k-prop__label">Skills</span>
-            {p.skills ?? (
-              <span style={{ display: 'flex', gap: 6 }}>
-                <span className="k-mini k-mini--on">Sheet rules</span>
-              </span>
-            )}
+            <span className="k-prop__value">
+              {p.skills ?? (
+                <span style={{ display: 'flex', gap: 'var(--spacing-2)' }}>
+                  <span className="k-mini k-mini--on">Sheet rules</span>
+                </span>
+              )}
+            </span>
           </div>
           {p.draftFirst === undefined ? null : (
             <DraftFirstCheck

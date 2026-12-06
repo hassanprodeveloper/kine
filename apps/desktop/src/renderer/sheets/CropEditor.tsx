@@ -55,6 +55,7 @@ export function CropEditorView(p: CropEditorViewProps) {
             {FIELDS.map((f) => (
               <NumberField
                 key={f}
+                label={f}
                 aria-label={`${label} ${f} %`}
                 minValue={0}
                 maxValue={100}

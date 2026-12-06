@@ -39,7 +39,7 @@ export function StageStrip({ stages }: { stages: readonly StageItem[] }) {
   return (
     <div className="k-section" data-scene="stage-strip">
       <div className="k-overline">Stages</div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--spacing-2)' }}>
         {stages.map((s) => (
           <span key={`${s.scope}:${s.stage}`} className={badgeClass(s.status)} data-stage-status={s.status}>
             {stageName(s.stage)} · {stageStatusLabel(s.status)}

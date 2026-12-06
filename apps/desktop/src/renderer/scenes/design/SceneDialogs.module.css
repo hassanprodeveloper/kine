@@ -18,5 +18,5 @@
   border: 1px solid var(--overlay-background);
   border-radius: var(--kit-radius-xl);
   box-shadow:none;
-  padding: calc(var(--spacing-10) - 1px);
+  padding: calc(var(--spacing-10) - 1px); /* kine-allow: hairline, border compensation */
 }

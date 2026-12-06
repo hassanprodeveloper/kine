@@ -21,13 +21,13 @@ export function IdeaNode({ badge, logline, structure, chips, onEdit, onRegenerat
       <div className="k-node__body">
         <div>
           <div className="k-overline">Logline</div>
-          <div style={{ marginTop: 4 }}>{logline}</div>
+          <div style={{ marginTop: 'var(--spacing-1)' }}>{logline}</div>
         </div>
         <div>
           <div className="k-overline">Structure</div>
-          <div style={{ marginTop: 4 }}>{structure}</div>
+          <div style={{ marginTop: 'var(--spacing-1)' }}>{structure}</div>
         </div>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 'var(--spacing-2)', flexWrap: 'wrap' }}>
           {chips.map((c) => (
             <span className="k-mini" key={c}>
               {c}

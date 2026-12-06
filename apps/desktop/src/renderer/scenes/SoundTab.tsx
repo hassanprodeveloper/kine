@@ -324,7 +324,7 @@ export function SoundTab({ sceneId, projectId, soundPlan, onChanged }: { sceneId
         <div className="k-section" data-scene="sound-empty">
           <div className="k-overline">Sound</div>
           <div className="k-node__sub" style={{ whiteSpace: 'normal' }}>No sound plan yet.</div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 'var(--spacing-2)' }}>
             <Button variant="primary" isDisabled={busy} aria-busy={busy} onPress={() => void run(() => soundCommand('scene.writeSoundPlan', { sceneId }, send, done))}>
               {busy ? 'Writing…' : 'Write with Claude'}
             </Button>
@@ -340,7 +340,7 @@ export function SoundTab({ sceneId, projectId, soundPlan, onChanged }: { sceneId
     <>
       <SoundView plan={soundPlan} cuts={cuts} />
       <div className="k-section">
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 'var(--spacing-2)' }}>
           <Button variant="secondary" isDisabled={busy} onPress={() => setDraft(draftFromSoundPlan(soundPlan))}>Edit</Button>
         </div>
         {errorLine}

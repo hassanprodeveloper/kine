@@ -32,7 +32,7 @@ export function ElementsNodeView({ count, sections, ...view }: ElementsNodeViewP
             s.title === '' ? (
               <div key={s.key}>{s.cards}</div>
             ) : (
-            <div key={s.key} data-testid="elements-section" data-section={s.key} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div key={s.key} data-testid="elements-section" data-section={s.key} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-2)' }}>
               <div className="k-overline">{s.title}</div>
               <GridList aria-label={s.title} layout="stack" selectionMode="none" className={`react-aria-GridList ${css['list'] ?? ''}`}>
                 {s.cards}

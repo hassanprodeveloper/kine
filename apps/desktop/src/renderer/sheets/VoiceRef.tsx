@@ -7,6 +7,7 @@ import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
 import { Badge } from '../ui';
 import { Button, FileTrigger } from '../ui/kit';
+import css from './VariantSection.module.css';
 
 /** Same bound the engine enforces (core `VOICE_MAX_SEC`); recording stops here. */
 export const VOICE_MAX_SEC = 15;
@@ -48,7 +49,7 @@ export function VoiceRefView(p: VoiceRefViewProps) {
           {p.durationSec !== null ? `Voice reference · ${formatDuration(p.durationSec)}` : 'Voice reference'}
         </div>
       ) : null}
-      <div className="k-node__line">
+      <div className={`nodrag ${css['actions']}`}>
         <FileTrigger
           acceptedFileTypes={['.wav', '.mp3', '.m4a', 'audio/wav', 'audio/mpeg', 'audio/mp4']}
           onSelect={(files) => {

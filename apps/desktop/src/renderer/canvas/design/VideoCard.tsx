@@ -123,7 +123,7 @@ function PosterBody(p: VideoCardProps & { playing: boolean }) {
   return (
     <>
       {state === 'preparing' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '70%' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-2)', width: '70%' }}>
           <div className="k-skel" />
           <div className="k-skel" style={{ width: '60%' }} />
         </div>
@@ -180,7 +180,7 @@ export function VideoCard(p: VideoCardProps) {
         <div className="k-vcard__row">
           <span className="k-vcard__id">{shotId}</span>
         </div>
-        <div className="k-skel" style={{ marginTop: 4 }} />
+        <div className="k-skel" style={{ marginTop: 'var(--spacing-1)' }} />
         <div className="k-skel" style={{ width: '80%' }} />
         <div className="k-skel" style={{ width: '50%' }} />
       </div>
@@ -208,7 +208,7 @@ export function VideoCard(p: VideoCardProps) {
         <span className="k-vcard__q" style={{ margin: 0 }} data-testid="card-meta">
           {[p.quality, p.takes].filter((x) => x !== undefined && x !== '').join(' · ')}
         </span>
-        <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
+        <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 'var(--spacing-2)' }}>
           {state === 'approved' && p.lod !== true ? (
             <span data-testid="card-badge">
               <Badge {...BADGES[state]} />

@@ -67,7 +67,7 @@ export function TreatmentForm({ draft, error, busy, onChange, onSave, onCancel, 
           <div className="k-overline">Structures</div>
           <RadioGroup aria-label="Chosen structure" value={String(draft.chosenIndex)} onChange={(v) => set('chosenIndex', Number(v))}>
             {draft.structures.map((s, i) => (
-              <div key={i} className={styles['row']} data-testid="treatment-structure">
+              <div key={i} className={`${styles['row']} ${styles['structureRow']}`} data-testid="treatment-structure">
                 <Radio value={String(i)} aria-label={`Chosen structure ${i + 1}`}>Chosen</Radio>
                 <TextField aria-label={`Structure name ${i + 1}`} placeholder="Name" value={s.name} onChange={(v) => setStructure(i, { name: v })} />
                 <TextField aria-label={`Structure outline ${i + 1}`} placeholder="Outline" value={s.outline} onChange={(v) => setStructure(i, { outline: v })} />

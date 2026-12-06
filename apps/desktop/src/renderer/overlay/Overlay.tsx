@@ -193,7 +193,7 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
         {take.approvedAt !== null ? <Badge tone="success">Approved</Badge> : null}
         {approveError != null ? <Badge tone="danger">{approveError}</Badge> : null}
         <span className={`${styles['hint']} overline`}>Esc to close</span>
-        {onApprove !== undefined && take.status === 'ready' && take.approvedAt === null ? <Button variant="primary" onPress={onApprove}>Approve</Button> : null}
+        {onApprove !== undefined && take.status === 'ready' && take.approvedAt === null ? <Button variant={compare !== undefined && compare !== null ? 'secondary' : 'primary'} onPress={onApprove}>Approve</Button> : null}
         {onComparePrevious !== undefined && media !== null && take.status === 'ready' ? <Button onPress={onComparePrevious}>Compare</Button> : null}
         {onReport !== undefined && media !== null && take.status === 'ready' ? <Button onPress={onReport}>Report issue</Button> : null}
         <IconButton icon={X} aria-label="Close" onPress={() => onClose()} />

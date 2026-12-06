@@ -55,7 +55,7 @@ function Thumb({ t }: { t: FilmThumb }) {
     case 'clip':
       return (
         <div className="k-thumb" style={t.src !== undefined ? { backgroundImage: `url("${t.src}")`, backgroundSize: 'cover' } : { background: t.color }}>
-          <span>{t.n}</span>
+          <span style={t.src === undefined && t.color === undefined ? { color: 'var(--text-secondary)', textShadow: 'none' } : undefined}>{t.n}</span>
         </div>
       );
     case 'pending':
@@ -92,12 +92,12 @@ export function FilmNodeView({ sub, badge, rows, more, onExportClips, onExportTi
           </div>
         ))}
         {more !== undefined && (
-          <div className="k-frow caption" style={{ padding: '8px 14px', color: 'var(--text-muted)' }}>
+          <div className="k-frow caption" style={{ padding: 'var(--spacing-2) var(--spacing-4)', color: 'var(--text-muted)' }}>
             {more}
           </div>
         )}
       </div>
-      <div className="k-frow" style={{ borderBottom: 0, padding: '8px 14px' }}>
+      <div className="k-frow" style={{ borderBottom: 0, padding: 'var(--spacing-2) var(--spacing-4)' }}>
         <span className="k-node__line">
           <Icon name="info" size={12} /> Order: scene, then shot. Selected takes only.
         </span>

@@ -42,10 +42,10 @@ export function OutlineAside({ tree = false }: { tree?: boolean }) {
       className={styles.aside}
       style={{
         width: 240, flex: 'none', background: 'var(--surface-sidebar)', borderRight: '1px solid var(--border)', display: 'flex',
-        flexDirection: 'column', padding: 12, gap: 10, boxSizing: 'border-box',
+        flexDirection: 'column', padding: 'var(--spacing-3)', gap: 'var(--spacing-3)', boxSizing: 'border-box',
       }}
     >
-      <div className="k-overline" style={{ padding: '4px 8px 0' }}>
+      <div className="k-overline" style={{ padding: 'var(--spacing-1) var(--spacing-2) 0' }}>
         Pipeline
       </div>
       {tree ? <OutlineLive /> : null}
@@ -199,7 +199,7 @@ export default function ProjectScreen() {
     body = (
       <div
         role="alert"
-        style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--space-3)', padding: 'var(--space-5)' }}
+        style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--spacing-3)', padding: 'var(--spacing-5)' }}
       >
         <EmptyState icon={<Icon name="alert" size={16} />} title="Couldn't load the film" subtitle={error.message} />
         <Button onPress={retry}>Retry</Button>
@@ -213,7 +213,7 @@ export default function ProjectScreen() {
           {view === 'list' ? <ProjectList /> : <RootCanvas projectId={projectId} />}
           <div
             data-testid="view-switch"
-            style={{ position: 'absolute', top: 'var(--space-3)', left: 'var(--space-3)', zIndex: 10, padding: 'var(--space-1)', background: 'var(--surface-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-node)' }}
+            style={{ position: 'absolute', top: 'var(--spacing-3)', left: 'var(--spacing-3)', zIndex: 10, padding: 'var(--spacing-1)', background: 'var(--surface-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-node)' }}
           >
             <ViewSwitch view={view} onChange={setView} />
           </div>
@@ -254,7 +254,7 @@ export default function ProjectScreen() {
         {/* The content area is a column: an alert row when present, then the canvas and right slot filling the rest. */}
         <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
           {closeError !== null ? (
-            <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', padding: 'var(--space-2) var(--space-4)' }}>
+            <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-2)', padding: 'var(--space-2) var(--space-4)' }}>
               <Badge tone="danger">{`Couldn't close the film: ${closeError}`}</Badge>
             </div>
           ) : null}

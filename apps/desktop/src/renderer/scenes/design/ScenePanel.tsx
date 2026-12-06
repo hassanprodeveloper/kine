@@ -113,10 +113,10 @@ function AssetBody({ asset }: { asset: SceneAsset }) {
         >
           {asset.name}
         </div>
-        <div className="k-node__sub" style={{ margin: '2px 0 6px' }}>
+        <div className="k-node__sub" style={{ margin: 'var(--spacing-1) 0 var(--spacing-2)' }}>
           {asset.sub}
         </div>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 'var(--spacing-2)', flexWrap: 'wrap' }}>
           {asset.look !== '' && <span className="k-mini k-mini--on">{asset.look}</span>}
           {asset.locked !== false && (
             <span className="k-badge k-badge--success">
@@ -144,9 +144,9 @@ function AssetList({ assets, label }: { assets: readonly SceneAsset[]; label: st
     );
   }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-4)' }}>
       {assets.map((a) => (
-        <div key={a.id} style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+        <div key={a.id} style={{ display: 'flex', gap: 'var(--spacing-3)', alignItems: 'center' }}>
           <AssetBody asset={a} />
         </div>
       ))}
@@ -156,7 +156,7 @@ function AssetList({ assets, label }: { assets: readonly SceneAsset[]; label: st
 
 function EditWithClaude(p: Pick<ScenePanelProps, 'exchanges' | 'draft' | 'onDraftChange' | 'onSend' | 'onUndo' | 'editSkill'>) {
   return (
-    <div className="k-section" style={{ gap: 12 }} data-scene="edit">
+    <div className="k-section" style={{ gap: 'var(--spacing-3)' }} data-scene="edit">
       <div className="k-overline">Edit with Claude</div>
       {p.exchanges.map((x) => (
         <Fragment key={x.id}>
@@ -169,7 +169,7 @@ function EditWithClaude(p: Pick<ScenePanelProps, 'exchanges' | 'draft' | 'onDraf
               background: 'var(--brand-subtle)',
               color: 'var(--brand-text)',
               borderRadius: 12, // kine-allow: ref scene-review.html (12px radius, no exact token)
-              padding: '8px 12px',
+              padding: 'var(--spacing-2) var(--spacing-3)',
             }}
           >
             {x.request}
@@ -179,17 +179,17 @@ function EditWithClaude(p: Pick<ScenePanelProps, 'exchanges' | 'draft' | 'onDraf
             style={{
               border: '1px solid var(--border)',
               borderRadius: 12, // kine-allow: ref scene-review.html (12px radius, no exact token)
-              padding: '10px 12px',
+              padding: 'var(--spacing-3)',
               background: 'var(--surface-card)',
               display: 'flex',
               flexDirection: 'column',
-              gap: 8,
+              gap: 'var(--spacing-2)',
             }} // kine-allow: ref scene-review.html (12px radius, no exact token)
           >
             <div className="body-sm" style={{ color: 'var(--text-secondary)' }}>
               {x.reply}
             </div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 'var(--spacing-2)', flexWrap: 'wrap' }}>
               {x.changed.map((c) => (
                 <span key={c} className="k-mini">
                   {c}
@@ -212,7 +212,7 @@ function EditWithClaude(p: Pick<ScenePanelProps, 'exchanges' | 'draft' | 'onDraf
           Claude can edit the text, characters, looks and location of this scene only.
         </span>
         {p.editSkill}
-        <Button variant="primary" size="sm" {...(p.editSkill === undefined ? {} : { style: { marginLeft: 8 } })} onPress={p.onSend}>
+        <Button variant="primary" size="sm" {...(p.editSkill === undefined ? {} : { style: { marginLeft: 'var(--spacing-2)' } })} onPress={p.onSend}>
           <Icon name="arrowup" size={15} />
           <span>Send</span>
         </Button>
@@ -262,7 +262,7 @@ export function ScenePanel(p: ScenePanelProps) {
                 <div className="k-code" style={{ fontWeight: 500, color: 'var(--text)' }}>
                   {p.slugline}
                 </div>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: 'var(--spacing-2)', flexWrap: 'wrap' }}>
                   {p.facts.map((f) => (
                     <span key={f} className="k-mini">
                       {f}
@@ -315,7 +315,7 @@ export function ScenePanel(p: ScenePanelProps) {
           </div>
           <div
             style={{
-              padding: '14px 16px',
+              padding: 'var(--spacing-4)',
               display: 'flex',
               flexDirection: 'column',
               gap: 'var(--spacing-2)',
@@ -404,7 +404,7 @@ export function ScenePanel(p: ScenePanelProps) {
                         <div className="k-code" style={{ fontWeight: 500, color: 'var(--text)' }}>
                           {p.slugline}
                         </div>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', gap: 'var(--spacing-2)', flexWrap: 'wrap' }}>
                           {p.facts.map((f) => (
                             <span key={f} className="k-mini">
                               {f}
@@ -457,7 +457,7 @@ export function ScenePanel(p: ScenePanelProps) {
                   </div>
                   <div
                     style={{
-                      padding: '14px 16px',
+                      padding: 'var(--spacing-4)',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: 'var(--spacing-2)',

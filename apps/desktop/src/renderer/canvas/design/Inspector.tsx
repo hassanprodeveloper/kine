@@ -98,7 +98,7 @@ export interface TakeThumb {
 /** The take thumbnails row of the Takes section (64×36). */
 export function InspectorTakes({ takes }: { takes: readonly TakeThumb[] }) {
   return (
-    <div style={{ display: 'flex', gap: 8 }}>
+    <div style={{ display: 'flex', gap: 'var(--spacing-2)' }}>
       {takes.map((t) => (
         <div
           key={t.id}

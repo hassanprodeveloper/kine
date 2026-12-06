@@ -88,7 +88,7 @@ export function ShotCutsForm({ draft, error, busy, onChange, onSave, onCancel }:
       {error === null ? null : (
         <FormMessage>{error}</FormMessage>
       )}
-      <div style={{ display: 'flex', gap: 8 }}>
+      <div style={{ display: 'flex', gap: 'var(--spacing-2)' }}>
         <Button variant="secondary" size="sm" isDisabled={busy} onPress={() => onChange(splitLast(draft))}>
           Add cut
         </Button>
