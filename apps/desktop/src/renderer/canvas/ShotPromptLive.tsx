@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { QueryMap } from '@kine/schema';
 import { getKine } from '../kine';
 import { useKine } from '../store';
-import { Button } from '../ui/kit';
+import { Button, FormMessage } from '../ui/kit';
 import { InspectorPrompt, InspectorSection } from './design/Inspector';
 
 type ShotPromptPreviewResult = QueryMap['shot.promptPreview']['result'];
@@ -131,9 +131,7 @@ export function ShotPromptView({ preview, error, busy = false, onUseFormatted, w
           )}
           {preview.lint.map((issue, i) =>
             issue.severity === 'error' ? (
-              <div key={i} className="k-field k-field--error" data-scene="lint-issue">
-                <span className="k-field__help">{issue.message}</span>
-              </div>
+              <FormMessage key={i} role="status" data-scene="lint-issue">{issue.message}</FormMessage>
             ) : (
               <div key={i} className="k-node__sub" style={{ whiteSpace: 'normal' }} data-scene="lint-issue">
                 <span className="k-badge k-badge--warning">Check</span> {issue.message}
@@ -143,11 +141,7 @@ export function ShotPromptView({ preview, error, busy = false, onUseFormatted, w
         </>
       )}
       {error === null ? null : (
-        <div className="k-field k-field--error">
-          <span className="k-field__help" role="alert">
-            {error}
-          </span>
-        </div>
+        <FormMessage>{error}</FormMessage>
       )}
     </InspectorSection>
   );

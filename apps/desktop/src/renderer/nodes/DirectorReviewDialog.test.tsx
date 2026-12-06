@@ -90,7 +90,7 @@ describe('Director review dialog', () => {
     await runReview({ query: vi.fn(), command } as unknown as DirectorClient, () => 1, d.dispatch);
     const h = view(d.get());
     expect(h).toContain('no_scenes: the film has no scenes to review');
-    expect(h).toContain('k-field--error');
+    expect(h).toContain('react-aria-FormMessage');
   });
 });
 

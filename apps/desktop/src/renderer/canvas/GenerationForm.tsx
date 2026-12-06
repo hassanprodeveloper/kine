@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { quoteLabel, type Cond, type ModelManifest, type ParamSpec, type Quote } from '@kine/schema';
 import { getKine } from '../kine';
 import { useKine } from '../store';
-import { Button, Checkbox, Disclosure, DisclosureHeader, DisclosurePanel, NumberField, Select, SelectItem, Switch, TextField } from '../ui/kit';
+import { Button, Checkbox, Disclosure, DisclosureHeader, DisclosurePanel, FormMessage, NumberField, Select, SelectItem, Switch, TextField } from '../ui/kit';
 import { InspectorProp } from './design/Inspector';
 import styles from './GenerationForm.module.css';
 
@@ -82,7 +82,7 @@ export function draftQuoteLines(q: Quote, draftOn: boolean): string[] {
 /** The "Draft first" checkbox (a per-run choice before Generate, A-U6-3) and, when known, the quote lines under it. */
 export function DraftFirstCheck({ checked, onChange, lines = [], hint }: { checked: boolean; onChange: (v: boolean) => void; lines?: string[]; hint?: string }) {
   return (
-    <div className="k-field" data-testid="draft-first">
+    <div className={styles['stack']} data-testid="draft-first">
       <Checkbox isSelected={checked} onChange={onChange}>
         {DRAFT_FIRST_LABEL}
       </Checkbox>
@@ -211,14 +211,10 @@ export function GenerationForm({ manifest, settings, onChange, generate }: Gener
       ) : null}
       {generate === undefined ? null : <CardGenerate manifest={manifest} cardId={generate.cardId} stream={generate.stream} />}
       {problems.map((r) => (
-        <div key={r.id} className="k-field k-field--error" role={r.severity === 'block' ? 'alert' : 'status'}>
-          <span className="k-field__help">{r.message}</span>
-        </div>
+        <FormMessage key={r.id} role={r.severity === 'block' ? 'alert' : 'status'}>{r.message}</FormMessage>
       ))}
       {dropped.length > 0 ? (
-        <div className="k-field">
-          <span className="k-field__help">{dropped.map((k) => `${k}: not supported by ${manifest.displayName}`).join('. ')}</span>
-        </div>
+        <FormMessage tone="help">{dropped.map((k) => `${k}: not supported by ${manifest.displayName}`).join('. ')}</FormMessage>
       ) : null}
     </div>
   );

@@ -99,7 +99,7 @@ describe('Credits dialog', () => {
     d.dispatch({ t: 'field', patch: { name: 'x' } });
     await saveEntry(kine, d.get(), 's', d.dispatch);
     expect(d.get().error).toBe('name is required');
-    expect(view({ ...d.get(), ledger: ledger() })).toContain('k-field--error');
+    expect(view({ ...d.get(), ledger: ledger() })).toContain('react-aria-FormMessage');
   });
 });
 

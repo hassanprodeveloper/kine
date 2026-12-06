@@ -242,7 +242,7 @@ export interface OverrideConfirmProps {
 export function OverrideConfirm({ proposal, busy, error, onCancel, onReplace }: OverrideConfirmProps) {
   return (
     <Modal isOpen onOpenChange={(o) => { if (!o) onCancel(); }} className={`react-aria-Modal ${styles['confirm'] ?? ''}`}>
-      <Dialog role={ALERT} className="react-aria-Dialog k-dialog">
+      <Dialog role={ALERT} className="react-aria-Dialog">
         <Heading slot="title">Replace your custom prompt?</Heading>
         <DialogBody>
           <Text>Claude proposes this prompt in place of the one you wrote. Replace is one undoable change.</Text>

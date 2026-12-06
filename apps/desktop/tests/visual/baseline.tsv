@@ -1,9 +1,9 @@
 screen	region	percent
-canvas-app-view	full	7.8
+canvas-app-view	full	8.1
 canvas-app-view	k-inspector.0	4.5
 canvas-app-view	k-minimap.0	19.8
 canvas-app-view	k-node--film.0	4.7
-canvas-app-view	k-node--shots.0	13.4
+canvas-app-view	k-node--shots.0	13.5
 canvas-app-view	k-node--shots.1	17.1
 canvas-app-view	k-node--shots.2	5.5
 canvas-app-view	k-zoom.0	8.5

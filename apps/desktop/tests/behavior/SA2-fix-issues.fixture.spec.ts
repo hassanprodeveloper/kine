@@ -27,7 +27,7 @@ test('SA2 Fix removes the issue from the list and Next prompt, and Undo restores
   await expect(inspector.getByText(NICE)).toHaveCount(2);
   await expect(page.getByText('Fixed 1 issue')).toBeVisible();
   expect((await sent(page)).find((c) => c.type === 'shot.fixIssues')!.payload.issues).toEqual([{ source: 'lint', code: 'vague_word', message: COOL }]);
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: 'Undo' }).filter({ hasText: 'Undo' }).click();
   await expect(inspector.getByText(COOL)).toHaveCount(2);
 });
 

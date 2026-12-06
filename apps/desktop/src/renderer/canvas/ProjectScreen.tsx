@@ -18,6 +18,7 @@ import { InspectorLive, InspectorShotsNode } from './InspectorLive';
 import { OutlineLive } from './OutlineLive';
 import { RootCanvas } from './RootCanvas';
 import { ProjectList } from '../list/ProjectList';
+import { dialogOrMenuOpen } from '../app/overlayOpen';
 
 // The detail overlay is lazy-loaded (13 §8); a shot's video card opens it through the store (Q-1-119).
 const Overlay = lazy(() => import('../overlay/Overlay'));
@@ -160,7 +161,7 @@ export default function ProjectScreen() {
       const active = document.activeElement;
       const lost = active === null || active === document.body;
       if (!lost && !(focused && active.classList.contains('react-flow__node'))) return;
-      if (document.querySelector('[role="dialog"], [role="menu"]') !== null || overlayOpen.current) return;
+      if (dialogOrMenuOpen() || overlayOpen.current) return;
       const node = document.querySelector<HTMLElement>('[data-testid="root-canvas"] .react-flow__node');
       if (node && lost) {
         node.focus({ preventScroll: true });
@@ -177,7 +178,7 @@ export default function ProjectScreen() {
     if (overlayTakeId === null && rightPanel !== 'element') return;
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
-      const target = escapeTarget(overlayTakeId, rightPanel, document.querySelector('[role="dialog"], [role="menu"]') !== null);
+      const target = escapeTarget(overlayTakeId, rightPanel, dialogOrMenuOpen());
       if (target === 'overlay') closeOverlay();
       else if (target === 'element') select(null);
     };

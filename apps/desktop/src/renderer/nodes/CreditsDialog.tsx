@@ -4,7 +4,7 @@ import { Delayed } from '../app/useDelayedFlag';
 import { useEffect, useReducer } from 'react';
 import { CREDIT_KINDS, CREDIT_OWNERSHIP, type CommandMap, type CreditEntryInput, type QueryMap } from '@kine/schema';
 import { Badge } from '../ui';
-import { Button, Checkbox, Dialog, DialogBody, DialogFooter, Heading, Modal, Select, SelectItem, TextField } from '../ui/kit';
+import { Button, Checkbox, Dialog, DialogBody, DialogFooter, FormMessage, Heading, Modal, Select, SelectItem, TextField } from '../ui/kit';
 import { getKine } from '../kine';
 import { useKine } from '../store';
 import styles from './CreditsDialog.module.css';
@@ -156,7 +156,7 @@ export async function deleteEntry(kine: CreditsClient, id: string, stream: strin
   }
 }
 
-const Alert = ({ error }: { error: string | null }) => (error === null ? null : <span className="k-field__help k-field--error" role="alert">{error}</span>);
+const Alert = ({ error }: { error: string | null }) => (error === null ? null : <FormMessage>{error}</FormMessage>);
 
 /** DUX2 (A-U6-4): dirty while an entry form is open. */
 export const creditsDirty = (s: CreditsState): boolean => s.form !== null;

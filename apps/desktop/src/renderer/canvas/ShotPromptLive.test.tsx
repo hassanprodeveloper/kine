@@ -22,7 +22,7 @@ const base: ShotPromptPreviewResult = {
 describe('ShotPromptLive (V7-T06, SG-09)', () => {
   it('a formatted preview shows the text, count and two lint issues with their classes', () => {
     const html = renderToStaticMarkup(<ShotPromptView preview={base} error={null} />);
-    for (const w of ['Next prompt', 'A wide shot of a harbour', '24 / 500 characters', 'k-badge--warning', 'Check', 'Vague word: nice', 'k-field--error', 'Over the limit']) expect(html).toContain(w);
+    for (const w of ['Next prompt', 'A wide shot of a harbour', '24 / 500 characters', 'k-badge--warning', 'Check', 'Vague word: nice', 'react-aria-FormMessage', 'Over the limit']) expect(html).toContain(w);
     expect(html.match(/data-scene="lint-issue"/g)).toHaveLength(2);
     expect(html).not.toContain('Edited');
     expect(html).not.toContain('Use formatted prompt');
@@ -48,7 +48,7 @@ describe('ShotPromptLive (V7-T06, SG-09)', () => {
   });
   it('a query error shows its message as field error text', () => {
     const html = renderToStaticMarkup(<ShotPromptView preview={null} error="shot not found" />);
-    expect(html).toContain('k-field--error');
+    expect(html).toContain('react-aria-FormMessage');
     expect(html).toContain('shot not found');
   });
   it('the refetch key changes with the prompt fields only', () => {

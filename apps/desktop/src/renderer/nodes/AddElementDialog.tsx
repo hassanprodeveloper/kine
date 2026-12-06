@@ -1,4 +1,4 @@
-// Add element dialog (V13-T07, PL-40, A-13): kind chips + name field in the `k-dialog` shell; Add sends `subject.create {kind, name}` and a
+// Add element dialog (V13-T07, PL-40, A-13): kind chips + name field in the kit dialog shell; Add sends `subject.create {kind, name}` and a
 // refusal shows under the name field. The new card appears from the `subject.upserted` event, not from this component.
 import { useState } from 'react';
 import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, TextField, ToggleButton, ToggleButtonGroup } from '../ui/kit';

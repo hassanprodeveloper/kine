@@ -2,7 +2,7 @@
 // between cards (link glyph when the card is chained to the previous shot). Footer: approved count, actions.
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Icon } from '../../shell/icons';
-import { Button } from '../../ui/kit';
+import { Button, FormMessage } from '../../ui/kit';
 import type { BadgeSpec } from './Badge';
 import { NodeFrame, type NodeViewProps } from './NodeFrame';
 import styles from './ShotsStrip.module.css';
@@ -120,9 +120,7 @@ export function ShotsNodeView({ title, sub, badge, cards, items, summary, action
       </div>
       {addForm}
       {error === undefined ? null : (
-        <div className="k-field__help k-field--error" role="alert">
-          {error}
-        </div>
+        <FormMessage>{error}</FormMessage>
       )}
       <div className="k-node__foot">
         <span className="k-node__sub">{summary}</span>

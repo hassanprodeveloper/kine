@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { cutsTilingProblem, SHOT_SIZES, type ShotCut } from '@kine/schema';
 import { getKine } from '../kine';
-import { Button, NumberField, Select, SelectItem, TextArea, TextField } from '../ui/kit';
+import { Button, FormMessage, NumberField, Select, SelectItem, TextArea, TextField } from '../ui/kit';
 import { useKine } from '../store';
 import { InspectorSection } from './design/Inspector';
 import { MIN_CUT_SEC, removeCut, resizeCut, splitLast, totalSec } from './shot-cuts';
@@ -86,11 +86,7 @@ export function ShotCutsForm({ draft, error, busy, onChange, onSave, onCancel }:
       ))}
       <NumberField label={`Total ${fmt(totalSec(draft))}s`} aria-label="Total" minValue={MIN_CUT_SEC} step={0.5} value={totalSec(draft)} onChange={(n) => { if (Number.isFinite(n)) onChange(resizeCut(draft, last, n - (draft[last]?.startSec ?? 0))); }} />
       {error === null ? null : (
-        <div className="k-field k-field--error">
-          <span className="k-field__help" role="alert">
-            {error}
-          </span>
-        </div>
+        <FormMessage>{error}</FormMessage>
       )}
       <div style={{ display: 'flex', gap: 8 }}>
         <Button variant="secondary" size="sm" isDisabled={busy} onPress={() => onChange(splitLast(draft))}>

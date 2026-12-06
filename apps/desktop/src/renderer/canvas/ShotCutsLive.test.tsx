@@ -45,7 +45,7 @@ describe('ShotCutsLive (V7-T07)', () => {
     expect(done).not.toHaveBeenCalled();
     const noop = vi.fn();
     const form = renderToStaticMarkup(<ShotCutsForm draft={three} error={'error' in r ? r.error : null} busy={false} onChange={noop} onSave={noop} onCancel={noop} />);
-    expect(form).toContain('k-field--error');
+    expect(form).toContain('react-aria-FormMessage');
     expect(form).toContain('cuts_tiling: the first cut must start at 0');
     const gap = vi.fn();
     const bad = await saveCutsFlow('sh', [cut(1, 0, 2), cut(2, 3, 5)], gap, done);

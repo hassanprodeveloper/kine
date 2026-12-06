@@ -76,7 +76,8 @@ export function AddShotForm({ durations, onAdd, onCancel }: AddShotFormProps) {
   };
   return (
     <Form
-      className={error === null ? 'k-section nodrag' : 'k-section nodrag k-field--error'}
+      className="k-section nodrag"
+      data-invalid={error === null ? undefined : true}
       aria-label="Add shot"
       onSubmit={(e) => {
         e.preventDefault();

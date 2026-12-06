@@ -2,7 +2,7 @@
 // the problems, major first. It never edits or rewrites the script (DL-50); the human decides.
 import { useEffect, useReducer } from 'react';
 import { SCRIPT_REVIEW_AREAS, type CommandMap, type QueryMap } from '@kine/schema';
-import { Button } from '../../ui/kit';
+import { Button, FormMessage } from '../../ui/kit';
 import { getKine } from '../../kine';
 import { select, useKine } from '../../store';
 import { sortedScenes } from '../ScenesNode';
@@ -108,7 +108,7 @@ export function ScriptReviewView({ s, sceneIds, onRun, onOpenScene }: { s: Revie
           })}
         </>
       )}
-      {s.error === null ? null : <span className="k-field__help k-field--error" role="alert">{s.error}</span>}
+      {s.error === null ? null : <FormMessage>{s.error}</FormMessage>}
       <Button size="sm" aria-busy={s.running} isDisabled={s.running} onPress={onRun}>{s.running ? 'Reviewing…' : s.review === null ? 'Review script' : 'Review again'}</Button>
     </div>
   );

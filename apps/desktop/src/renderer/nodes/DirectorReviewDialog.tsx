@@ -3,7 +3,7 @@
 import { Delayed } from '../app/useDelayedFlag';
 import { useEffect, useReducer } from 'react';
 import { DIRECTOR_REVIEW_AREAS, type CommandMap, type QueryMap } from '@kine/schema';
-import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal } from '../ui/kit';
+import { Button, Dialog, DialogBody, DialogFooter, FormMessage, Heading, Modal } from '../ui/kit';
 import styles from './DirectorReviewDialog.module.css';
 import { getKine } from '../kine';
 import { useKine, select, kineStore, type KineState } from '../store';
@@ -128,7 +128,7 @@ export function DirectorReviewView({ s, now, onRun, onOpen, onDismiss, onClose }
             ))}
           </>
         )}
-        {s.error === null ? null : <span className="k-field__help k-field--error" role="alert">{s.error}</span>}
+        {s.error === null ? null : <FormMessage>{s.error}</FormMessage>}
       </DialogBody>
       <DialogFooter>
         <Button variant="secondary" aria-busy={s.running} isDisabled={s.running} onPress={onRun}>{s.running ? 'Reviewing…' : s.review === null ? 'Run review' : 'Run again'}</Button>

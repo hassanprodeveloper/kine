@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { SceneDetailResult } from '@kine/schema';
 import { getKine } from '../kine';
 import { useKine, type KineState } from '../store';
-import { Select, SelectItem } from '../ui/kit';
+import { FormMessage, Select, SelectItem } from '../ui/kit';
 import { InspectorProp, InspectorSection } from './design/Inspector';
 
 type Entity = Record<string, unknown>;
@@ -70,11 +70,7 @@ export function ShotLookPickerView({ rows, error, busy = false, onPick }: { rows
         </InspectorProp>
       ))}
       {error === null ? null : (
-        <div className="k-field k-field--error">
-          <span className="k-field__help" role="alert">
-            {error}
-          </span>
-        </div>
+        <FormMessage>{error}</FormMessage>
       )}
     </InspectorSection>
   );
