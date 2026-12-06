@@ -7,7 +7,7 @@ const noop = () => undefined;
 describe('AddElementDialog', () => {
   it('draws kind chips, the name field and Add disabled while the name is empty', () => {
     const h = renderToStaticMarkup(<AddElementBody kind="prop" name="" error={null} busy={false} onKind={noop} onName={noop} onCancel={noop} onAdd={noop} />);
-    expect(h).toMatch(/aria-pressed="true"[^>]*>Prop</);
+    expect(h).toMatch(/aria-checked="true"[^>]*><span>Prop</);
     expect(h).toContain('Character');
     expect(h).toMatch(/<button[^>]*disabled[^>]*>Add<\/button>/);
   });

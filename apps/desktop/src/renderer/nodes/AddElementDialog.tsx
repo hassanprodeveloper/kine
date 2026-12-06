@@ -1,8 +1,7 @@
 // Add element dialog (V13-T07, PL-40, A-13): kind chips + name field in the `k-dialog` shell; Add sends `subject.create {kind, name}` and a
 // refusal shows under the name field. The new card appears from the `subject.upserted` event, not from this component.
 import { useState } from 'react';
-import { Button, Input } from '../ui';
-import { Dialog } from '../sheets/Dialog';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, TextField, ToggleButton, ToggleButtonGroup } from '../ui/kit';
 import { getKine } from '../kine';
 
 export type ElementKind = 'character' | 'location' | 'prop';
@@ -49,38 +48,50 @@ export interface AddElementBodyProps {
   onAdd(): void;
 }
 
+const ALERT = 'alertdialog' as const;
+
 export function AddElementBody(p: AddElementBodyProps) {
+  const canAdd = !p.busy && p.name.trim() !== '';
   return (
     <>
-      <div className="k-field">
-        <span className="k-field__label">Kind</span>
-        <div style={{ display: 'flex', gap: 8 }}>
+      <DialogBody style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-3)' }}>
+        <ToggleButtonGroup
+          aria-label="Kind"
+          selectionMode="single"
+          disallowEmptySelection
+          selectedKeys={[p.kind]}
+          onSelectionChange={(keys) => {
+            const k = KINDS.find((x) => x.key === [...keys][0]);
+            if (k !== undefined) p.onKind(k.key);
+          }}
+        >
           {KINDS.map((k) => (
-            <button key={k.key} type="button" className={p.kind === k.key ? 'k-chip k-chip--selected' : 'k-chip'} aria-pressed={p.kind === k.key} onClick={() => p.onKind(k.key)}>
+            <ToggleButton key={k.key} id={k.key} variant="secondary">
               {k.label}
-            </button>
+            </ToggleButton>
           ))}
-        </div>
-      </div>
-      <div className={p.error === null ? 'k-field' : 'k-field k-field--error'}>
-        <label className="k-field__label" htmlFor="add-element-name">
-          Name
-        </label>
-        <Input id="add-element-name" value={p.name} disabled={p.busy} onChange={(e) => p.onName(e.target.value)} />
-        {p.error === null ? null : (
-          <span className="k-field__help" role="alert">
-            {p.error}
-          </span>
-        )}
-      </div>
-      <div className="k-dialog__actions">
-        <button type="button" className="k-btn k-btn--ghost" onClick={p.onCancel}>
+        </ToggleButtonGroup>
+        <TextField
+          label="Name"
+          autoFocus
+          value={p.name}
+          isDisabled={p.busy}
+          isInvalid={p.error !== null}
+          errorMessage={p.error ?? undefined}
+          onChange={p.onName}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing && canAdd) p.onAdd();
+          }}
+        />
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="secondary" onPress={p.onCancel}>
           Cancel
-        </button>
-        <Button variant="primary" disabled={p.busy || p.name.trim() === ''} onClick={p.onAdd}>
+        </Button>
+        <Button variant="primary" isDisabled={!canAdd} onPress={p.onAdd}>
           Add
         </Button>
-      </div>
+      </DialogFooter>
     </>
   );
 }
@@ -100,29 +111,34 @@ export function AddElementDialog({ onClose }: { onClose(): void }) {
     });
   };
   return (
-    <Dialog title="Add element" onClose={onClose} dirty={name !== ''}>
-      <AddElementBody kind={kind} name={name} error={error} busy={busy} onKind={setKind} onName={setName} onCancel={onClose} onAdd={add} />
-    </Dialog>
+    <Modal isOpen isDirty={name !== ''} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <Dialog aria-label="Add element">
+        <Heading slot="title">Add element</Heading>
+        <AddElementBody kind={kind} name={name} error={error} busy={busy} onKind={setKind} onName={setName} onCancel={onClose} onAdd={add} />
+      </Dialog>
+    </Modal>
   );
 }
 
 export function DeleteElementBody({ name, error, busy, onCancel, onDelete }: { name: string; error: string | null; busy: boolean; onCancel(): void; onDelete(): void }) {
   return (
     <>
-      <p className="k-dialog__text">Delete {name}? Scenes that list it will need review.</p>
-      {error === null ? null : (
-        <span className="k-field__help" role="alert">
-          {error}
-        </span>
-      )}
-      <div className="k-dialog__actions">
-        <button type="button" className="k-btn k-btn--ghost" onClick={onCancel}>
+      <DialogBody>
+        <p>Delete {name}? Scenes that list it will need review.</p>
+        {error === null ? null : (
+          <span className="k-field__help" role="alert">
+            {error}
+          </span>
+        )}
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="secondary" autoFocus onPress={onCancel}>
           Cancel
-        </button>
-        <Button variant="primary" disabled={busy} onClick={onDelete}>
+        </Button>
+        <Button variant="danger" isDisabled={busy} onPress={onDelete}>
           Delete
         </Button>
-      </div>
+      </DialogFooter>
     </>
   );
 }
@@ -140,8 +156,11 @@ export function DeleteElementDialog({ subjectId, name, onClose }: { subjectId: s
     });
   };
   return (
-    <Dialog title="Delete element" onClose={onClose}>
-      <DeleteElementBody name={name} error={error} busy={busy} onCancel={onClose} onDelete={del} />
-    </Dialog>
+    <Modal isOpen onOpenChange={(o) => { if (!o) onClose(); }}>
+      <Dialog role={ALERT} aria-label="Delete element">
+        <Heading slot="title">Delete element</Heading>
+        <DeleteElementBody name={name} error={error} busy={busy} onCancel={onClose} onDelete={del} />
+      </Dialog>
+    </Modal>
   );
 }

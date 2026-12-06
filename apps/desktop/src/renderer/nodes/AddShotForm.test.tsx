@@ -17,6 +17,6 @@ describe('add shot form (C-09, A-V17-T18-1)', () => {
 
   it('renders prompt, duration choices, Add shot and Cancel', () => {
     const out = renderToStaticMarkup(<AddShotForm durations={[5, 10]} onAdd={() => Promise.resolve()} onCancel={() => undefined} />);
-    for (const t of ['Prompt', 'Duration', '>5<', '>10<', 'Add shot', 'Cancel']) expect(out).toContain(t);
+    for (const t of ['Prompt', 'Duration', 'value="5"', 'value="10"', 'Add shot', 'Cancel']) expect(out).toContain(t);
   });
 });

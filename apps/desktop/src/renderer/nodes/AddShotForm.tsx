@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { CatalogModelsResult } from '@kine/schema';
 import { getKine } from '../kine';
+import { Button, Form, Select, SelectItem, TextArea } from '../ui/kit';
 import { resolveDefaultModel, usableVideoModels, useDefaultVideoModels } from '../cards/ShotModel';
 
 interface Durations {
@@ -74,7 +75,7 @@ export function AddShotForm({ durations, onAdd, onCancel }: AddShotFormProps) {
     }
   };
   return (
-    <form
+    <Form
       className={error === null ? 'k-section nodrag' : 'k-section nodrag k-field--error'}
       aria-label="Add shot"
       onSubmit={(e) => {
@@ -82,35 +83,23 @@ export function AddShotForm({ durations, onAdd, onCancel }: AddShotFormProps) {
         void submit();
       }}
     >
-      <div className="k-field">
-        <label className="k-field__label" htmlFor="add-shot-prompt">Prompt</label>
-        <div className="k-input k-input--area">
-          <textarea id="add-shot-prompt" rows={2} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
-        </div>
-      </div>
-      <div className="k-field">
-        <label className="k-field__label" htmlFor="add-shot-duration">Duration (seconds)</label>
-        <select id="add-shot-duration" className="k-input" value={chosen ?? ''} onChange={(e) => setDuration(Number(e.target.value))}>
-          {durations.map((d) => (
-            <option key={d} value={d}>
-              {d}
-            </option>
-          ))}
-        </select>
-      </div>
+      <TextArea label="Prompt" value={prompt} onChange={setPrompt} />
+      <Select label="Duration (seconds)" items={durations.map((d) => ({ id: d }))} selectedKey={chosen} onSelectionChange={(k) => setDuration(Number(k))}>
+        {(d) => <SelectItem id={d.id}>{d.id}</SelectItem>}
+      </Select>
       {error === null ? null : (
         <div className="k-field__help" role="alert">
           {error}
         </div>
       )}
-      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-        <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={onCancel}>
+      <div style={{ display: 'flex', gap: 'var(--spacing-2)', justifyContent: 'flex-end' }}>
+        <Button variant="secondary" size="sm" onPress={onCancel}>
           Cancel
-        </button>
-        <button type="submit" className="k-btn k-btn--primary k-btn--sm" disabled={busy || chosen === null || prompt.trim() === ''}>
+        </Button>
+        <Button type="submit" variant="primary" size="sm" isDisabled={busy || chosen === null || prompt.trim() === ''}>
           Add shot
-        </button>
+        </Button>
       </div>
-    </form>
+    </Form>
   );
 }
