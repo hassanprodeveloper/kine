@@ -18,7 +18,7 @@
     "package:mac": "CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg zip --${KINE_MAC_ARCH:-x64} --publish never",
     "package:win": "electron-builder --win nsis --x64 --publish never",
     "e2e:packaged": "playwright test e2e/packaged.spec.ts",
-    "fixtures": "vite --config vite.fixtures.config.ts",
+    "fixtures": "vite --config vite.fixtures.config.ts --bypass-lock",
     "visual": "bash tests/visual/all.sh",
     "behavior": "playwright test -c playwright.behavior.config.ts",
     "design:lint": "node ../../docs/kine-system-design-handoff/scripts/lint-tokens.mjs src/renderer && node ../../docs/kine-system-design-handoff/scripts/lint-motion.mjs src/renderer"
