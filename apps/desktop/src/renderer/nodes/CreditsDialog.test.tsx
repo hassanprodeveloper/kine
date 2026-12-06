@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { CreditEntryInputSchema } from '@kine/schema';
 import { FilmNodeView, type FilmNodeViewProps } from '../canvas/design/FilmNodeView';
-import { deleteEntry, emptyForm, entryOf, formOf, initialState, loadLedger, reduce, saveEntry, writeManifest, CreditsView, type Action, type CreditsClient, type CreditsState, type Ledger } from './CreditsDialog';
+import { creditsDirty, deleteEntry, emptyForm, entryOf, formOf, initialState, loadLedger, reduce, saveEntry, writeManifest, CreditsView, type Action, type CreditsClient, type CreditsState, type Ledger } from './CreditsDialog';
 
 const ledger = (): Ledger => ({
   entries: [
@@ -100,6 +100,17 @@ describe('Credits dialog', () => {
     await saveEntry(kine, d.get(), 's', d.dispatch);
     expect(d.get().error).toBe('name is required');
     expect(view({ ...d.get(), ledger: ledger() })).toContain('k-field--error');
+  });
+});
+
+describe('Credits dialog DUX2', () => {
+  it('is dirty only while an entry form is open (A-U6-4)', () => {
+    const d = drive();
+    expect(creditsDirty(d.get())).toBe(false);
+    d.dispatch({ t: 'edit', form: emptyForm() });
+    expect(creditsDirty(d.get())).toBe(true);
+    d.dispatch({ t: 'cancel' });
+    expect(creditsDirty(d.get())).toBe(false);
   });
 });
 

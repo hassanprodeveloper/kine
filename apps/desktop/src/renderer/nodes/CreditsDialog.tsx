@@ -2,10 +2,11 @@
 // flags; Edit/Add open a form (`credits.upsert`, then a refetch of `credits.ledger`); Delete (stored rows only) asks first.
 import { useEffect, useReducer } from 'react';
 import { CREDIT_KINDS, CREDIT_OWNERSHIP, type CommandMap, type CreditEntryInput, type QueryMap } from '@kine/schema';
-import { Badge, Button, Input } from '../ui';
-import { Dialog } from '../sheets/Dialog';
+import { Badge } from '../ui';
+import { Button, Checkbox, Dialog, DialogBody, DialogFooter, Heading, Modal, Select, SelectItem, TextField } from '../ui/kit';
 import { getKine } from '../kine';
 import { useKine } from '../store';
+import styles from './CreditsDialog.module.css';
 
 export type Ledger = QueryMap['credits.ledger']['result'];
 export type LedgerEntry = Ledger['entries'][number];
@@ -156,53 +157,33 @@ export async function deleteEntry(kine: CreditsClient, id: string, stream: strin
 
 const Alert = ({ error }: { error: string | null }) => (error === null ? null : <span className="k-field__help k-field--error" role="alert">{error}</span>);
 
+/** DUX2 (A-U6-4): dirty while an entry form is open. */
+export const creditsDirty = (s: CreditsState): boolean => s.form !== null;
+
 export function EntryForm({ s, dispatch, onSave }: { s: CreditsState; dispatch(a: Action): void; onSave(): void }) {
   const f = s.form;
   if (f === null) return null;
   const set = (patch: Partial<Form>): void => dispatch({ t: 'field', patch });
   return (
-    <div className="k-section" data-section="credit-form">
-      <div className="k-field">
-        <label className="k-field__label" htmlFor="credit-name">Name</label>
-        <Input id="credit-name" value={f.name} onChange={(e) => set({ name: e.target.value })} />
-      </div>
-      <div className="k-field">
-        <label className="k-field__label" htmlFor="credit-kind">Kind</label>
-        <select id="credit-kind" className="k-sel" value={f.kind} onChange={(e) => set({ kind: e.target.value as Kind })}>
-          {CREDIT_KINDS.map((k) => (
-            <option key={k} value={k}>{cap(k)}</option>
-          ))}
-        </select>
-      </div>
-      <div className="k-field">
-        <label className="k-field__label" htmlFor="credit-source">Source</label>
-        <Input id="credit-source" value={f.source} onChange={(e) => set({ source: e.target.value })} />
-      </div>
-      <div className="k-field">
-        <label className="k-field__label" htmlFor="credit-licence">Licence</label>
-        <Input id="credit-licence" value={f.licence} onChange={(e) => set({ licence: e.target.value })} />
-      </div>
-      <div className="k-field">
-        <label className="k-field__label" htmlFor="credit-ownership">Ownership</label>
-        <select id="credit-ownership" className="k-sel" value={f.ownership} onChange={(e) => set({ ownership: e.target.value as Ownership })}>
-          {CREDIT_OWNERSHIP.map((o) => (
-            <option key={o} value={o}>{cap(o)}</option>
-          ))}
-        </select>
-      </div>
-      <div className="k-field">
-        <label className="k-field__label" htmlFor="credit-note">Note</label>
-        <Input id="credit-note" value={f.note} onChange={(e) => set({ note: e.target.value })} />
-      </div>
-      <div className="k-field">
-        <label className="k-field__label">
-          <input type="checkbox" className="k-check" checked={f.cleared} onChange={(e) => set({ cleared: e.target.checked })} />
-          None of the red lines apply
-        </label>
-      </div>
-      <div className="k-dialog__actions">
-        <button type="button" className="k-btn k-btn--ghost" onClick={() => dispatch({ t: 'cancel' })}>Cancel</button>
-        <Button variant="primary" disabled={s.busy || f.name.trim() === ''} onClick={onSave}>Save</Button>
+    <div className={styles.form} data-section="credit-form">
+      <TextField label="Name" autoFocus value={f.name} onChange={(name) => set({ name })} />
+      <Select label="Kind" selectedKey={f.kind} onSelectionChange={(k) => set({ kind: k as Kind })}>
+        {CREDIT_KINDS.map((k) => (
+          <SelectItem key={k} id={k} textValue={cap(k)}>{cap(k)}</SelectItem>
+        ))}
+      </Select>
+      <TextField label="Source" value={f.source} onChange={(source) => set({ source })} />
+      <TextField label="Licence" value={f.licence} onChange={(licence) => set({ licence })} />
+      <Select label="Ownership" selectedKey={f.ownership} onSelectionChange={(k) => set({ ownership: k as Ownership })}>
+        {CREDIT_OWNERSHIP.map((o) => (
+          <SelectItem key={o} id={o} textValue={cap(o)}>{cap(o)}</SelectItem>
+        ))}
+      </Select>
+      <TextField label="Note" value={f.note} onChange={(note) => set({ note })} />
+      <Checkbox isSelected={f.cleared} onChange={(cleared) => set({ cleared })}>None of the red lines apply</Checkbox>
+      <div className={styles.formActions}>
+        <Button variant="secondary" onPress={() => dispatch({ t: 'cancel' })}>Cancel</Button>
+        <Button variant="primary" isDisabled={s.busy || f.name.trim() === ''} onPress={onSave}>Save</Button>
       </div>
     </div>
   );
@@ -210,50 +191,61 @@ export function EntryForm({ s, dispatch, onSave }: { s: CreditsState; dispatch(a
 
 export function CreditsView({ s, dispatch, onSave, onDelete, onClose, onWriteManifest }: { s: CreditsState; dispatch(a: Action): void; onSave(): void; onDelete(id: string): void; onClose(): void; onWriteManifest?(): void }) {
   const ledger = s.ledger;
-  if (ledger === null) return s.error === null ? <p className="k-dialog__text">Loading…</p> : <Alert error={s.error} />;
+  if (ledger === null) {
+    return <DialogBody>{s.error === null ? <p>Loading…</p> : <Alert error={s.error} />}</DialogBody>;
+  }
   const flagsOf = (key: string): string[] => ledger.flags.filter((x) => x.key === key).map((x) => x.code);
   return (
     <>
-      <p className="k-dialog__text" data-section="red-lines">
-        Before you publish, confirm for each entry: {RED_LINE_TEXT.join(' ')}
-      </p>
-      {ledger.entries.length === 0 ? <p className="k-dialog__text">Nothing to credit yet.</p> : null}
-      {ledger.entries.map((e) => (
-        <div className="k-frow" key={e.key} data-testid="credit-row">
-          <Badge>{cap(e.kind)}</Badge>
-          <span className="k-node__sub">
-            {e.name}
-            {e.source === null ? '' : ` · ${e.source}`} · {e.licence ?? 'Licence not set'} · {cap(e.ownership)}
-          </span>
-          {flagsOf(e.key).map((c) => (
-            <Badge key={c} tone="warning">{FLAG_LABEL[c] ?? c}</Badge>
-          ))}
-          <span className="k-spacer" />
-          {s.deleting !== null && s.deleting === e.id ? (
-            <>
-              <span className="k-node__sub">Delete this entry?</span>
-              <button type="button" className="k-btn k-btn--ghost k-btn--sm" onClick={() => dispatch({ t: 'cancel' })}>Keep</button>
-              <button type="button" className="k-btn k-btn--danger k-btn--sm" onClick={() => e.id !== null && onDelete(e.id)}>Delete</button>
-            </>
-          ) : (
-            <>
-              <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={() => dispatch({ t: 'edit', form: formOf(e) })}>Edit</button>
-              {e.stored && e.id !== null ? (
-                <button type="button" className="k-btn k-btn--ghost k-btn--sm" onClick={() => dispatch({ t: 'ask', id: e.id as string })}>Delete</button>
-              ) : null}
-            </>
-          )}
-        </div>
-      ))}
-      <EntryForm s={s} dispatch={dispatch} onSave={onSave} />
-      <Alert error={s.error} />
-      {s.written === true ? <span className="k-field__help" role="status">Written to deliverable/manifest.json</span> : null}
-      <div className="k-dialog__actions">
-        <button type="button" className="k-btn k-btn--secondary" onClick={() => dispatch({ t: 'edit', form: emptyForm() })}>Add entry</button>
-        <button type="button" className="k-btn k-btn--secondary" disabled={s.busy} onClick={onWriteManifest}>Write manifest</button>
+      <DialogBody className={styles.body}>
+        <p className={styles.text} data-section="red-lines">
+          Before you publish, confirm for each entry: {RED_LINE_TEXT.join(' ')}
+        </p>
+        {ledger.entries.length === 0 ? <p className={styles.text}>Nothing to credit yet.</p> : null}
+        {ledger.entries.map((e) => (
+          <div className={styles.row} key={e.key} data-testid="credit-row">
+            <div className={styles.rowMain}>
+              <Badge>{cap(e.kind)}</Badge>
+              <div className={styles.rowText}>
+                <span className={styles.sub}>
+                  {e.name}
+                  {e.source === null ? '' : ` · ${e.source}`} · {e.licence ?? 'Licence not set'} · {cap(e.ownership)}
+                </span>
+                <div className={styles.flags}>
+                  {flagsOf(e.key).map((c) => (
+                    <Badge key={c} tone="warning">{FLAG_LABEL[c] ?? c}</Badge>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className={styles.rowActions}>
+              {s.deleting !== null && s.deleting === e.id ? (
+                <>
+                  <span className={styles.sub}>Delete this entry?</span>
+                  <Button variant="secondary" size="sm" onPress={() => dispatch({ t: 'cancel' })}>Keep</Button>
+                  <Button variant="danger" size="sm" onPress={() => e.id !== null && onDelete(e.id)}>Delete</Button>
+                </>
+              ) : (
+                <>
+                  <Button variant="secondary" size="sm" onPress={() => dispatch({ t: 'edit', form: formOf(e) })}>Edit</Button>
+                  {e.stored && e.id !== null ? (
+                    <Button variant="quiet" size="sm" onPress={() => dispatch({ t: 'ask', id: e.id as string })}>Delete</Button>
+                  ) : null}
+                </>
+              )}
+            </div>
+          </div>
+        ))}
+        <EntryForm s={s} dispatch={dispatch} onSave={onSave} />
+        <Alert error={s.error} />
+        {s.written === true ? <span className="k-field__help" role="status">Written to deliverable/manifest.json</span> : null}
+      </DialogBody>
+      <DialogFooter className={styles.footer}>
+        <Button variant="secondary" onPress={() => dispatch({ t: 'edit', form: emptyForm() })}>Add entry</Button>
+        <Button variant="secondary" isDisabled={s.busy} onPress={onWriteManifest}>Write manifest</Button>
         <span className="k-spacer" />
-        <button type="button" className="k-btn k-btn--ghost" onClick={onClose}>Close</button>
-      </div>
+        <Button variant="secondary" onPress={onClose}>Close</Button>
+      </DialogFooter>
     </>
   );
 }
@@ -267,8 +259,11 @@ export function CreditsDialog({ onClose, client }: { onClose(): void; client?: C
     void loadLedger(kine, stream, dispatch);
   }, [kine, stream]);
   return (
-    <Dialog title="Credits and rights" onClose={onClose} width={620}>
-      <CreditsView s={s} dispatch={dispatch} onSave={() => void saveEntry(kine, s, stream, dispatch)} onDelete={(id) => void deleteEntry(kine, id, stream, dispatch)} onClose={onClose} onWriteManifest={() => void writeManifest(kine, dispatch)} />
-    </Dialog>
+    <Modal isOpen isDirty={creditsDirty(s)} className={`react-aria-Modal ${styles.modal}`} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <Dialog>
+        <Heading slot="title">Credits and rights</Heading>
+        <CreditsView s={s} dispatch={dispatch} onSave={() => void saveEntry(kine, s, stream, dispatch)} onDelete={(id) => void deleteEntry(kine, id, stream, dispatch)} onClose={onClose} onWriteManifest={() => void writeManifest(kine, dispatch)} />
+      </Dialog>
+    </Modal>
   );
 }

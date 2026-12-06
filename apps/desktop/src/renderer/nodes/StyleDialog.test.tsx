@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { axesComplete, canLock, ConfirmView, initialState, loadStyle, lockStyle, reduce, requestLock, setPolicy, StyleView, styleLabel, suggestAxes, type Action, type Prefs, type StyleClient, type StyleState } from './StyleDialog';
+import { axesComplete, canLock, styleDirty, ConfirmView, initialState, loadStyle, lockStyle, reduce, requestLock, setPolicy, StyleView, styleLabel, suggestAxes, type Action, type Prefs, type StyleClient, type StyleState } from './StyleDialog';
 
 const AXES = { lens: '35mm', light: 'soft', palette: 'warm', filmLook: 'grain', texture: 'matte', pace: 'slow' };
 const prefs = (lock: boolean): Prefs => ({ stylePolicy: { inAssetImages: true, inVideoPrompts: false }, styleLock: lock ? { version: 2, imageAssetId: 'a1', axes: AXES, lockedAt: 1 } : null }) as unknown as Prefs;
@@ -101,6 +101,33 @@ describe('Style dialog', () => {
     await setPolicy(kine, 'inVideoPrompts', true, d.dispatch);
     expect(command).toHaveBeenNthCalledWith(1, 'style.setPolicy', { inAssetImages: false });
     expect(command).toHaveBeenNthCalledWith(2, 'style.setPolicy', { inVideoPrompts: true });
+  });
+});
+
+describe('Style dialog DUX2 and test-image grid', () => {
+  it('is clean when loaded and dirty once the description or an axis differs (A-U6-4)', async () => {
+    const { kine } = stub(true);
+    const d = drive();
+    await loadStyle(kine, 'project:p', d.dispatch);
+    expect(styleDirty(d.get())).toBe(false);
+    d.dispatch({ t: 'image', id: 'a2' });
+    expect(styleDirty(d.get())).toBe(false);
+    d.dispatch({ t: 'axis', key: 'lens', value: '50mm' });
+    expect(styleDirty(d.get())).toBe(true);
+    d.dispatch({ t: 'axis', key: 'lens', value: '35mm' });
+    expect(styleDirty(d.get())).toBe(false);
+    d.dispatch({ t: 'description', value: 'x' });
+    expect(styleDirty(d.get())).toBe(true);
+  });
+  it('the test images are a single-select grid list with the chosen one selected', async () => {
+    const { kine } = stub(true);
+    const d = drive();
+    await loadStyle(kine, 'project:p', d.dispatch);
+    const h = html(view(d.get()));
+    expect(h).toContain('aria-label="Test image"');
+    expect(h).toContain('aria-label="Test image 1"');
+    expect(h).toMatch(/aria-selected="true"[^>]*>(?:(?!aria-selected).)*app-media:\/\/p\/p\/a1/s);
+    expect(h).not.toContain('aria-pressed');
   });
 });
 

@@ -3,8 +3,8 @@
 // (`style.setPolicy`). The state machine is `reduce`; the effects are plain functions over the bridge client.
 import { useEffect, useReducer } from 'react';
 import { STYLE_AXES, type CommandMap, type QueryMap } from '@kine/schema';
-import { Badge, Button, Input, TextArea } from '../ui';
-import { Dialog } from '../sheets/Dialog';
+import { Badge } from '../ui';
+import { Button, Dialog, DialogBody, DialogFooter, GridList, GridListItem, Heading, Modal, Switch, TextArea, TextField } from '../ui/kit';
 import { getKine } from '../kine';
 import { useKine } from '../store';
 import { imageUrl } from '../cards/GenerationCard';
@@ -142,21 +142,32 @@ export async function setPolicy(kine: StyleClient, flag: keyof Policy, on: boole
   }
 }
 
+const ALERT = 'alertdialog' as const;
 const Alert = ({ error }: { error: string | null }) => (error === null ? null : <span className="k-field__help" role="alert">{error}</span>);
+
+/** DUX2 (A-U6-4): dirty when the description or an axis differs from the loaded state. */
+export const styleDirty = (s: StyleState): boolean => {
+  if (s.prefs === null) return false;
+  const loaded = s.prefs.styleLock?.axes ?? EMPTY_AXES;
+  const axes = s.axes ?? EMPTY_AXES;
+  return s.description !== '' || STYLE_AXES.some((k) => axes[k] !== loaded[k]);
+};
 
 export function ConfirmView({ s, onCancel, onLock }: { s: StyleState; onCancel(): void; onLock(): void }) {
   return (
     <>
-      <p className="k-dialog__text">Lock this style? Shots made so far will be marked for review. Nothing is regenerated.</p>
-      <Alert error={s.error} />
-      <div className="k-dialog__actions">
-        <button type="button" className="k-btn k-btn--ghost" onClick={onCancel}>
+      <DialogBody>
+        <p>Lock this style? Shots made so far will be marked for review. Nothing is regenerated.</p>
+        <Alert error={s.error} />
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="secondary" autoFocus onPress={onCancel}>
           Cancel
-        </button>
-        <Button variant="primary" disabled={s.busy} onClick={onLock}>
+        </Button>
+        <Button variant="primary" isDisabled={s.busy} onPress={onLock}>
           Lock style
         </Button>
-      </div>
+      </DialogFooter>
     </>
   );
 }
@@ -172,67 +183,79 @@ export interface StyleViewProps {
 }
 
 export function StyleView({ s, projectId, dispatch, onSuggest, onLock, onPolicy, onClose }: StyleViewProps) {
-  if (s.prefs === null) return s.error === null ? <p className="k-dialog__text">Loading…</p> : <Alert error={s.error} />;
+  if (s.prefs === null) {
+    return (
+      <DialogBody>
+        {s.error === null ? <p>Loading…</p> : <Alert error={s.error} />}
+      </DialogBody>
+    );
+  }
   const lock = s.prefs.styleLock;
   const axes = s.axes ?? EMPTY_AXES;
   const policy = s.policy ?? s.prefs.stylePolicy;
   return (
     <>
-      <div className="k-section" data-section="test-image">
-        <span className="k-field__label">Test image</span>
-        {s.candidates.length === 0 ? (
-          <p className="k-dialog__text">Make or upload an image in this film first.</p>
-        ) : (
-          <div className={styles.grid}>
-            {s.candidates.map((c) => (
-              <button key={c.id} type="button" className={styles.thumb} aria-pressed={s.imageId === c.id} aria-label="Test image" onClick={() => dispatch({ t: 'image', id: c.id })}>
-                <img className={styles.img} src={imageUrl(projectId, c.id)} alt="" />
-                {lock?.imageAssetId === c.id ? <span className={styles.mark}><Badge tone="accent">Locked</Badge></span> : null}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-      <div className="k-section" data-section="axes">
-        <span className="k-field__label">Style axes</span>
-        <div className="k-field">
-          <label className="k-field__label" htmlFor="style-description">
-            Describe the look
-          </label>
-          <TextArea id="style-description" value={s.description} onChange={(e) => dispatch({ t: 'description', value: e.target.value })} />
-          <Button variant="secondary" disabled={s.busy || (s.description.trim() === '' && s.imageId === null)} onClick={onSuggest}>
-            {s.busy ? 'Working…' : 'Suggest axes'}
-          </Button>
+      <DialogBody className={styles.body}>
+        <div className={styles.section} data-section="test-image">
+          <span className={styles.label}>Test image</span>
+          {s.candidates.length === 0 ? (
+            <p>Make or upload an image in this film first.</p>
+          ) : (
+            <GridList
+              className={`react-aria-GridList ${styles.grid}`}
+              aria-label="Test image"
+              layout="grid"
+              selectionMode="single"
+              disallowEmptySelection
+              escapeKeyBehavior="none"
+              selectedKeys={s.imageId === null ? [] : [s.imageId]}
+              onSelectionChange={(keys) => {
+                const id = keys === 'all' ? undefined : [...keys][0];
+                if (typeof id === 'string') dispatch({ t: 'image', id });
+              }}
+            >
+              {s.candidates.map((c, i) => (
+                <GridListItem key={c.id} id={c.id} textValue={`Test image ${i + 1}`} className={`react-aria-GridListItem ${styles.item}`}>
+                  <img className={styles.img} src={imageUrl(projectId, c.id)} alt="" />
+                  {lock?.imageAssetId === c.id ? <span className={styles.mark}><Badge tone="accent">Locked</Badge></span> : null}
+                </GridListItem>
+              ))}
+            </GridList>
+          )}
         </div>
-        {STYLE_AXES.map((k) => (
-          <div className="k-field" key={k}>
-            <label className="k-field__label" htmlFor={`style-axis-${k}`}>
-              {AXIS_LABEL[k]}
-            </label>
-            <Input id={`style-axis-${k}`} maxLength={120} value={axes[k]} onChange={(e) => dispatch({ t: 'axis', key: k, value: e.target.value })} />
+        <div className={styles.section} data-section="axes">
+          <span className={styles.label}>Style axes</span>
+          <TextArea label="Describe the look" value={s.description} onChange={(value) => dispatch({ t: 'description', value })} />
+          <div>
+            <Button variant="secondary" isDisabled={s.busy || (s.description.trim() === '' && s.imageId === null)} onPress={onSuggest}>
+              {s.busy ? 'Working…' : 'Suggest axes'}
+            </Button>
           </div>
-        ))}
-      </div>
-      <div className="k-section" data-section="policy">
-        <span className="k-field__label">Use style text in</span>
-        <label className="k-field__label">
-          <input type="checkbox" checked={policy.inAssetImages} disabled={s.busy} onChange={(e) => onPolicy('inAssetImages', e.target.checked)} /> Element and location images
-        </label>
-        <label className="k-field__label">
-          <input type="checkbox" checked={policy.inVideoPrompts} disabled={s.busy} onChange={(e) => onPolicy('inVideoPrompts', e.target.checked)} /> Video prompts
-        </label>
-      </div>
-      <Alert error={s.error} />
-      <div className="k-dialog__actions">
+          {STYLE_AXES.map((k) => (
+            <TextField key={k} label={AXIS_LABEL[k]} maxLength={120} value={axes[k]} onChange={(value) => dispatch({ t: 'axis', key: k, value })} />
+          ))}
+        </div>
+        <div className={styles.section} data-section="policy">
+          <span className={styles.label}>Use style text in</span>
+          <Switch isSelected={policy.inAssetImages} isDisabled={s.busy} onChange={(on) => onPolicy('inAssetImages', on)}>
+            Element and location images
+          </Switch>
+          <Switch isSelected={policy.inVideoPrompts} isDisabled={s.busy} onChange={(on) => onPolicy('inVideoPrompts', on)}>
+            Video prompts
+          </Switch>
+        </div>
+        <Alert error={s.error} />
+      </DialogBody>
+      <DialogFooter className={styles.footer}>
         {lock === null ? null : <span className="k-field__help">Locked v{lock.version}</span>}
         <span className="k-spacer" />
-        <button type="button" className="k-btn k-btn--ghost" onClick={onClose}>
+        <Button variant="secondary" onPress={onClose}>
           Close
-        </button>
-        <Button variant="primary" disabled={s.busy || !canLock(s)} onClick={onLock}>
+        </Button>
+        <Button variant="primary" isDisabled={s.busy || !canLock(s)} onPress={onLock}>
           Lock style
         </Button>
-      </div>
+      </DialogFooter>
     </>
   );
 }
@@ -250,14 +273,20 @@ export function StyleDialog({ onClose, onChanged, client }: { onClose(): void; o
   };
   if (s.confirming) {
     return (
-      <Dialog title="Lock this style?" onClose={() => dispatch({ t: 'cancel' })} width={460}>
-        <ConfirmView s={s} onCancel={() => dispatch({ t: 'cancel' })} onLock={lock} />
-      </Dialog>
+      <Modal isOpen className={`react-aria-Modal ${styles.confirm}`} onOpenChange={(o) => { if (!o) dispatch({ t: 'cancel' }); }}>
+        <Dialog role={ALERT}>
+          <Heading slot="title">Lock this style?</Heading>
+          <ConfirmView s={s} onCancel={() => dispatch({ t: 'cancel' })} onLock={lock} />
+        </Dialog>
+      </Modal>
     );
   }
   return (
-    <Dialog title="Style" onClose={onClose} width={560}>
-      <StyleView s={s} projectId={projectId} dispatch={dispatch} onSuggest={() => void suggestAxes(kine, s, dispatch)} onLock={() => requestLock(s, dispatch, lock)} onPolicy={(f, on) => void setPolicy(kine, f, on, dispatch)} onClose={onClose} />
-    </Dialog>
+    <Modal isOpen isDirty={styleDirty(s)} className={`react-aria-Modal ${styles.modal}`} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <Dialog>
+        <Heading slot="title">Style</Heading>
+        <StyleView s={s} projectId={projectId} dispatch={dispatch} onSuggest={() => void suggestAxes(kine, s, dispatch)} onLock={() => requestLock(s, dispatch, lock)} onPolicy={(f, on) => void setPolicy(kine, f, on, dispatch)} onClose={onClose} />
+      </Dialog>
+    </Modal>
   );
 }
