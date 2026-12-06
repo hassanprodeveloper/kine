@@ -34,12 +34,48 @@ describe('shot issues (DL-124)', () => {
     ]);
   });
 
+  it('marks lint and Check issues fixable with their Claude payload; blocks, frames and the stale chain are not', () => {
+    const issues = collectShotIssues({
+      preflight: [
+        { ruleId: 'lint.vague_word', severity: 'warn', message: '"cool" is vague; say what is seen.' },
+        { ruleId: 'duration', severity: 'block', message: 'Too long' },
+      ],
+      check: { ok: false, issues: [{ type: 'context_conflict', severity: 'medium', note: 'Repeats the action', field: 'prompt' }] },
+      start: { ...none, cardId: 'k', state: 'failed', error: 'No adapter' },
+      end: none,
+      staleChain: true,
+      slotError: null,
+    });
+    expect(issues.map((i) => [i.kind, i.fixable])).toEqual([['preflight', true], ['preflight', false], ['frame', false], ['stale', false], ['check', true]]);
+    expect(issues[0]!.fix).toEqual({ source: 'lint', code: 'vague_word', message: '"cool" is vague; say what is seen.' });
+    expect(issues[4]!.fix).toEqual({ source: 'check', code: 'context_conflict', message: 'Repeats the action', field: 'prompt' });
+  });
+
+  it('a Check issue Claude fixed leaves the list', () => {
+    const check = { ok: false, issues: [{ type: 'context_conflict' as const, severity: 'medium' as const, note: 'Repeats the action' }] };
+    const base = { preflight: [], check, start: none, end: none, staleChain: false, slotError: null };
+    expect(collectShotIssues({ ...base, fixedChecks: ['Repeats the action'] })).toEqual([]);
+  });
+
+  it('the list offers Fix on fixable issues and Fix all, none on the stale chain; Claude unavailable disables them', () => {
+    const issues: ShotIssue[] = [
+      { id: 'a', kind: 'preflight', tone: 'warning', text: 'x', fixable: true },
+      { id: 'b', kind: 'stale', tone: 'warning', text: 'The previous shot changed', fixable: false },
+    ];
+    const html = renderToStaticMarkup(<IssuesList issues={issues} busy={false} onRegenerate={() => undefined} onDismiss={() => undefined} onFix={() => undefined} onFixAll={() => undefined} />);
+    expect(html.match(/>Fix</g)).toHaveLength(1);
+    expect(html).toContain('Fix all with Claude');
+    const off = renderToStaticMarkup(<IssuesList issues={issues} busy={false} onRegenerate={() => undefined} onDismiss={() => undefined} onFix={() => undefined} onFixAll={() => undefined} unavailable />);
+    expect(off).toContain('Claude unavailable');
+    expect(off).toContain('disabled');
+  });
+
   it('has nothing to show for a clean shot', () => {
     expect(collectShotIssues({ preflight: [], check: null, start: none, end: none, staleChain: false, slotError: null })).toEqual([]);
   });
 
   it('summarises the count and the worst tone', () => {
-    const w: ShotIssue = { id: 'a', kind: 'preflight', tone: 'warning', text: 'x' };
+    const w: ShotIssue = { id: 'a', kind: 'preflight', tone: 'warning', text: 'x', fixable: false };
     expect(issueSummary([])).toBeNull();
     expect(issueSummary([w])).toEqual({ count: 1, tone: 'warning', label: '1 issue, show details' });
     expect(issueSummary([w, { ...w, id: 'b', tone: 'danger' }])).toEqual({ count: 2, tone: 'danger', label: '2 issues, show details' });
@@ -57,8 +93,8 @@ describe('shot issues (DL-124)', () => {
     const html = renderToStaticMarkup(
       <IssuesList
         issues={[
-          { id: 'a', kind: 'check', tone: 'warning', text: long },
-          { id: 'b', kind: 'stale', tone: 'warning', text: 'The previous shot changed' },
+          { id: 'a', kind: 'check', tone: 'warning', text: long, fixable: false },
+          { id: 'b', kind: 'stale', tone: 'warning', text: 'The previous shot changed', fixable: false },
         ]}
         busy={false}
         onRegenerate={() => undefined}

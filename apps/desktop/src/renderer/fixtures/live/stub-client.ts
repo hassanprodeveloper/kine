@@ -1,5 +1,6 @@
 // Stub engine port for live-seeded fixtures (dev and test builds only): it stands where the preload's `window.kine`
 // would, answers queries from the seed, records every command and acknowledges it with `null`, and sends no frames.
+import type { PreflightIssueDto, QueryMap } from '@kine/schema';
 import type { ClientPort } from '@kine/schema/client';
 import { tickerNow } from '../../store/ticker';
 import type { LiveSeed } from './seed';
@@ -164,6 +165,13 @@ export function createStubPort(seed: LiveSeed): StubPort {
       events: [{ seq, ts: 0, type: 'look.upserted', entityId: lookId, data: { subject_id: p.subjectId ?? '', name, slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), description: '', locked_sheet_asset_id: null, locked_at: null, voice_ref_asset_id: null, derived_from_look_id: null, panel_crops: null } }],
     });
   };
+  const fixes: { shotId: string; issues: PreflightIssueDto[]; lint: QueryMap['shot.promptPreview']['result']['lint'] }[] = [];
+  let specRev = 0;
+  const bumpSpec = (m: Request, shotId: string): void => {
+    seq += 1;
+    specRev += 1;
+    reply({ kind: 'frame', stream: m.stream ?? 'app', fromSeq: seq, toSeq: seq, events: [{ seq, ts: 0, type: 'shot.upserted', entityId: shotId, data: { spec: { fixtureRev: specRev } } }] });
+  };
   return {
     commands,
     post(raw) {
@@ -182,6 +190,37 @@ export function createStubPort(seed: LiveSeed): StubPort {
         }
         if (m.type === 'project.exportFolder') {
           reply({ kind: 'result', id: m.id, ok: true, data: { path: '/Users/me/Exports/film_film_20261204-120000' } });
+          return;
+        }
+        // DL-131 (3), SA2-T02: `shot.preflight` answers the seeded issues still open; `shot.fixIssues` "rewrites" the fixture spec (drops the
+        // named lint issues from the pre-flight list and the Next prompt lint, then a `shot.upserted` frame bumps the spec); `undo` restores the last fix.
+        if (m.type === 'shot.preflight' && seed.shotIssues !== undefined) {
+          const id = (m.payload as { shotId?: string } | undefined)?.shotId ?? '';
+          reply({ kind: 'result', id: m.id, ok: true, data: { issues: seed.shotIssues[id] ?? [] } });
+          return;
+        }
+        if (m.type === 'shot.fixIssues' && seed.shotIssues !== undefined) {
+          const pl = m.payload as { shotId: string; issues: { source: string; message: string }[] };
+          if (seed.shotFixFails === true) {
+            reply({ kind: 'result', id: m.id, ok: false, error: { code: 'internal', message: 'Claude could not fix these issues.', retryable: true, at: 0 } });
+            return;
+          }
+          const names = new Set(pl.issues.map((i) => i.message));
+          const open = seed.shotIssues[pl.shotId] ?? [];
+          const preview = seed.promptPreviews?.[pl.shotId];
+          fixes.push({ shotId: pl.shotId, issues: open, lint: preview?.lint ?? [] });
+          seed.shotIssues[pl.shotId] = open.filter((i) => !names.has(i.message));
+          if (preview !== undefined) preview.lint = preview.lint.filter((l) => !names.has(l.message));
+          reply({ kind: 'result', id: m.id, ok: true, data: { shotId: pl.shotId, changedFields: ['mood'], unresolved: [], overrideProposal: null } });
+          bumpSpec(m, pl.shotId);
+          return;
+        }
+        if (m.type === 'undo' && fixes.length > 0) {
+          const f = fixes.pop()!;
+          seed.shotIssues![f.shotId] = f.issues;
+          if (seed.promptPreviews?.[f.shotId] !== undefined) seed.promptPreviews[f.shotId]!.lint = f.lint;
+          reply({ kind: 'result', id: m.id, ok: true, data: { applied: 'shot.fixIssues', canUndo: fixes.length > 0, canRedo: true } });
+          bumpSpec(m, f.shotId);
           return;
         }
         if (m.type === 'look.create') {
