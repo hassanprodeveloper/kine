@@ -63,10 +63,10 @@ export function GenCard({ item, onToggleFavorite, onRetry, busy, onReport }: Gen
     </div>
   );
   return (
-    <div className={item.state === 'failed' ? 'k-gen k-gen--failed' : 'k-gen'} data-state={item.state}>
-      <div className="k-gen__thumb" onMouseEnter={player.onEnter} onMouseMove={player.onEnter} onMouseLeave={player.onLeave}>
+    <div className={item.state === 'failed' ? 'k-gen k-gen--failed' : 'k-gen'} data-state={item.state} data-testid="gen-card">
+      <div className="k-gen__thumb" data-testid="gen-thumb" onMouseEnter={player.onEnter} onMouseMove={player.onEnter} onMouseLeave={player.onLeave}>
         <span className="k-gen__badge">
-          <span className={`k-badge${badge.tone}`}>
+          <span className={`k-badge${badge.tone}`} data-testid="gen-badge">
             <Icon name={badge.icon} size={12} />
             {badge.label}
           </span>
@@ -94,7 +94,7 @@ export function GenCard({ item, onToggleFavorite, onRetry, busy, onReport }: Gen
             ) : null}
             {item.type === 'video' ? (
               <>
-                <span className="k-play" style={{ position: 'relative' }}>
+                <span className="k-play" data-testid="gen-play" style={{ position: 'relative' }}>
                   <Icon name="play" size={14} />
                 </span>
                 {item.duration !== undefined && item.duration !== '' ? <span className="k-pill k-pill--l">{item.duration}</span> : null}
@@ -115,21 +115,21 @@ export function GenCard({ item, onToggleFavorite, onRetry, busy, onReport }: Gen
       <div className="k-gen__body">
         {item.state === 'failed' ? (
           <>
-            <div className="k-gen__error">
+            <div className="k-gen__error" data-testid="gen-error">
               <Icon name="alert" size={13} />
               <span>{item.reason !== undefined && item.reason.trim() !== '' ? item.reason : 'Generation failed. Try again.'}</span>
             </div>
             {retry}
           </>
         ) : note !== undefined ? (
-          <div className="k-gen__prompt" style={{ color: 'var(--warning-text)' }}>
+          <div className="k-gen__prompt" data-testid="gen-prompt" style={{ color: 'var(--warning-text)' }}>
             {note}
           </div>
         ) : (
-          <div className="k-gen__prompt">{item.prompt}</div>
+          <div className="k-gen__prompt" data-testid="gen-prompt">{item.prompt}</div>
         )}
         {item.state === 'unknown' && item.reason !== undefined ? (
-          <div className="k-gen__error" role="alert">
+          <div className="k-gen__error" role="alert" data-testid="gen-error">
             <Icon name="alert" size={13} />
             <span>{item.reason}</span>
           </div>

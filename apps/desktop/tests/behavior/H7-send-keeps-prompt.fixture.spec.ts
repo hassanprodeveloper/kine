@@ -7,10 +7,10 @@ test('H7 send adds a card first and keeps the prompt and references', async ({ p
   const prompt = page.getByRole('textbox', { name: 'Prompt' });
   const text = await prompt.inputValue();
   const refs = await page.locator('[data-ref]').count();
-  const cards = await page.locator('.k-gen').count();
+  const cards = await page.getByTestId('gen-card').count();
   await page.getByRole('button', { name: 'Generate video' }).click();
-  await expect(page.locator('.k-gen')).toHaveCount(cards + 1);
-  await expect(page.locator('.k-gen').first()).toContainText(text);
+  await expect(page.getByTestId('gen-card')).toHaveCount(cards + 1);
+  await expect(page.getByTestId('gen-card').first()).toContainText(text);
   await expect(prompt).toHaveValue(text);
   await expect(page.locator('[data-ref]')).toHaveCount(refs);
 });
@@ -22,5 +22,5 @@ test('H7 the Refine toggle is a pressed button and the card starts Refining', as
   await refine.click();
   await expect(refine).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Generate video' }).click();
-  await expect(page.locator('.k-gen').first()).toHaveAttribute('data-state', 'refining');
+  await expect(page.getByTestId('gen-card').first()).toHaveAttribute('data-state', 'refining');
 });

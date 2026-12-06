@@ -75,6 +75,7 @@ export function RefsStrip({ refs, model, type, onAdd, onDropFiles, limitHit, onR
         <div
           ref={strip}
           className={`k-refs ${css['strip'] ?? ''}`}
+          data-testid="refs-strip"
           onDragOver={(e) => {
             if (onDropFiles !== undefined) e.preventDefault();
           }}
@@ -106,7 +107,7 @@ export function RefsStrip({ refs, model, type, onAdd, onDropFiles, limitHit, onR
                 {r.kind === 'audio' ? <Icon name="wave" size={24} /> : null}
                 {tagsActive ? (
                   <MenuTrigger>
-                    <Button variant="quiet" size="sm" className={tagClass(r)}>
+                    <Button variant="quiet" size="sm" className={tagClass(r)} data-testid="ref-tag">
                       {TAG_LABEL[r.tag]}
                     </Button>
                     <Menu id={`tag-menu-${r.id}`} aria-label="Tag" aria-labelledby={`tag-menu-${r.id}`} selectionMode="single" selectedKeys={[r.tag]}>

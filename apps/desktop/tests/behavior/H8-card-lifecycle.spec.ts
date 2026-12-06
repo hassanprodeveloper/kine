@@ -16,19 +16,19 @@ const STATES: [string, string][] = [
 
 test('H8 each state shows its badge label', async ({ page }) => {
   await openHomeA(page);
-  for (const [state, label] of STATES) await expect(card(page, state).first().locator('.k-badge')).toContainText(label);
+  for (const [state, label] of STATES) await expect(card(page, state).first().getByTestId('gen-badge')).toContainText(label);
 });
 
 test('H8 live-seeded: the states the history row carries show their badge label', async ({ page }) => {
   await openHomeLive(page);
-  for (const [state, label] of STATES.filter(([s]) => s !== 'refining')) await expect(card(page, state).first().locator('.k-badge')).toContainText(label);
+  for (const [state, label] of STATES.filter(([s]) => s !== 'refining')) await expect(card(page, state).first().getByTestId('gen-badge')).toContainText(label);
 });
 
 test('H8 a sent generation adds a card at the top without replacing the others', async ({ page }) => {
   await openHomeA(page);
-  const before = await page.locator('.k-gen').count();
-  const firstPrompt = await page.locator('.k-gen').first().locator('.k-gen__prompt').innerText();
+  const before = await page.getByTestId('gen-card').count();
+  const firstPrompt = await page.getByTestId('gen-card').first().getByTestId('gen-prompt').innerText();
   await page.getByRole('button', { name: 'Generate video' }).click();
-  await expect(page.locator('.k-gen')).toHaveCount(before + 1);
-  await expect(page.locator('.k-gen').nth(1).locator('.k-gen__prompt')).toHaveText(firstPrompt);
+  await expect(page.getByTestId('gen-card')).toHaveCount(before + 1);
+  await expect(page.getByTestId('gen-card').nth(1).getByTestId('gen-prompt')).toHaveText(firstPrompt);
 });

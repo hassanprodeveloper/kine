@@ -18,6 +18,6 @@ export async function tokenColor(page: Page, token: string): Promise<string> {
   }, token);
 }
 
-export const card = (page: Page, state: string): Locator => page.locator(`.k-gen[data-state="${state}"]`);
-export const refTag = (page: Page, id: string): Locator => page.locator(`[data-ref="${id}"] .k-ref__tag`);
+export const card = (page: Page, state: string): Locator => page.locator(`[data-testid="gen-card"][data-state="${state}"]`);
+export const refTag = (page: Page, id: string): Locator => page.locator(`[data-ref="${id}"] [data-testid="ref-tag"]`);
 export const menuItems = (page: Page, name: string): Locator => page.getByRole('menu', { name }).getByRole('menuitem');

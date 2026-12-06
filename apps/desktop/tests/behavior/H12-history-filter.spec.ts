@@ -8,7 +8,7 @@ test('H12 type filter and Favorites combine and the count follows the filtered s
   const filter = page.getByRole('radiogroup', { name: 'Filter' });
   const favorites = page.getByRole('button', { name: 'Favorites' });
   const count = page.getByTestId('history-count');
-  const cards = page.getByTestId('history-grid').locator('.k-gen');
+  const cards = page.getByTestId('history-grid').getByTestId('gen-card');
 
   await expect(count).toHaveText('128 generations · saved on this computer');
   await expect(cards).toHaveCount(12);

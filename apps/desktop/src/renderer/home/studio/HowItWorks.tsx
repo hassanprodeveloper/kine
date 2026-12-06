@@ -20,14 +20,14 @@ export function HowItWorks({ onNewProject }: HowItWorksProps) {
         <div className="k-empty__icon">
           <Icon name="sparkle" size={26} />
         </div>
-        <div className="k-empty__title">Nothing generated yet</div>
+        <div className="k-empty__title" data-testid="how-title">Nothing generated yet</div>
         <div className="k-empty__text">Generate a single image or video without a film. Results are saved here.</div>
       </div>
       <div className={styles['steps']}>
         {STEPS.map((s) => (
           <div key={s.n} className={styles['step']}>
             <div className={styles['stepHead']}>
-              <span className="k-mini">{s.n}</span>
+              <span className="k-mini" data-testid="how-step">{s.n}</span>
               <Icon name={s.icon} size={16} />
             </div>
             {/* kine-allow: ref home-a-empty.html (600 14px/20px has no exact type class) */}

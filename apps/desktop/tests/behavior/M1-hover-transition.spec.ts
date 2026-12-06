@@ -11,7 +11,7 @@ async function transition(el: Locator) {
 
 test('M1 kit button hover is a 120 ms background transition with no transform', async ({ page }) => {
   await openHomeA(page);
-  const btn = page.locator('.k-gen[data-state="failed"]').getByRole('button', { name: 'Retry' });
+  const btn = page.locator('[data-testid="gen-card"][data-state="failed"]').getByRole('button', { name: 'Retry' });
   // The kit Button (K/Button.css) transitions background-color and color over 120 ms.
   const t = await transition(btn);
   expect(t.property).toContain('background-color');

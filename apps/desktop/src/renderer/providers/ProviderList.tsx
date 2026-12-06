@@ -63,12 +63,12 @@ export function ProviderRow({ row, offline = false, onResume, onAddKey }: Provid
   return (
     <GridListItem id={row.id} textValue={row.name} aria-label={`${row.name}: ${STATE_WORD[state]}`} className={cls} data-provider-row={row.id} data-row-state={state}>
       <div className="k-setup__row">
-        <span className={status}>
+        <span className={status} data-testid="provider-status">
           <Icon name={glyph} size={15} strokeWidth={2} />
         </span>
         <div className="k-setup__main">
           <div className="k-setup__title">{row.name}</div>
-          <div className={state === 'rejected' ? 'k-setup__sub k-setup__sub--bad' : 'k-setup__sub'}>{providerSub(row, offline)}</div>
+          <div className={state === 'rejected' ? 'k-setup__sub k-setup__sub--bad' : 'k-setup__sub'} data-testid="provider-sub">{providerSub(row, offline)}</div>
         </div>
         {state === 'connected' ? (
           <span className="k-badge k-badge--success">

@@ -13,7 +13,7 @@ async function drop(page: Page, names: string[], paths: Record<string, string>):
       (window as unknown as { kine: { getPathForFile?: (f: File) => string } }).kine.getPathForFile = (f) => (p as Record<string, string>)[f.name] ?? '';
       const dt = new DataTransfer();
       for (const name of n as string[]) dt.items.add(new File(['x'], name));
-      const zone = document.querySelector('[data-testid="refs"] .k-refs')!;
+      const zone = document.querySelector('[data-testid="refs-strip"]')!;
       for (const type of ['dragenter', 'dragover', 'drop']) zone.dispatchEvent(new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true }));
     },
     [names, paths] as const,

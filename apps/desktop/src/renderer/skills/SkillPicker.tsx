@@ -31,7 +31,7 @@ export function SkillPickerView({ label, rows, names, compact = false, variant =
         <Button variant="quiet" aria-label={label}>
           <span className={styles.chips}>
             {picked.map((n) => (
-              <span key={n} className="k-mini k-mini--on">
+              <span key={n} className="k-mini k-mini--on" data-testid="skill-chip">
                 {n}
               </span>
             ))}

@@ -117,7 +117,7 @@ export function Composer(p: ComposerProps) {
           </ToggleButton>
         ))}
       </ToggleButtonGroup>
-      <div className={`k-composer ${css['card']}`}>
+      <div className={`k-composer ${css['card']}`} data-testid="composer">
         <div className={css['top']} data-stacked={p.refs.length > 0 || undefined}>
           <RefsStrip refs={p.refs} model={model} type={p.type} onAdd={p.onAddRef} onDropFiles={p.onDropFiles} limitHit={p.limitHit} onRemove={p.onRemoveRef} onTag={p.onTagRef} onReorder={p.onReorderRefs} />
           <TextArea className={css.prompt} aria-label="Prompt" placeholder="Describe what to generate" value={p.prompt} onChange={p.onPrompt} />

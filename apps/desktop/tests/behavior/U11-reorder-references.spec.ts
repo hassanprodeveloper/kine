@@ -22,7 +22,7 @@ test('U11 the references strip has no scrollbar and a plain Reference tag is hid
   await openHomeA(page);
   const list = page.getByRole('grid', { name: 'References' });
   expect(await list.evaluate((e) => getComputedStyle(e).scrollbarWidth)).toBe('none');
-  const tag = page.locator('[data-ref="r3"] .k-ref__tag');
+  const tag = page.locator('[data-ref="r3"] [data-testid="ref-tag"]');
   await expect(tag).toHaveCSS('opacity', '0');
   await page.locator('[data-ref="r3"]').hover();
   await expect(tag).toHaveCSS('opacity', '1');

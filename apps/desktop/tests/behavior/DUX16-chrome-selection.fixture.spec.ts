@@ -22,7 +22,7 @@ test('DUX16 home: heading, sidebar option and title-bar tab are not selectable; 
 
 test('DUX16 canvas: a node title is not selectable; the script preview is', async ({ page }) => {
   await page.goto('/?fixture=canvas-full-pipeline&source=live');
-  const title = page.locator('.k-node__title').first();
+  const title = page.locator('[data-part="title"]').first();
   await expect(title).toBeAttached({ timeout: 15_000 });
   expect(await userSelect(title)).toBe('none');
   const preview = page.getByTestId('script-preview');
@@ -36,4 +36,8 @@ test('DUX16 settings: a field and section text are selectable', async ({ page })
   const storage = page.locator('[data-settings-section="storage"]');
   await expect(storage).toContainText('/Users/hassan/Kine');
   expect(await userSelect(storage.getByText('/Users/hassan/Kine').first())).not.toBe('none');
+  // A-U10-T10-1: the Settings page draws no `textbox`; the only text field on it is the sidebar's Search (role searchbox).
+  const field = page.getByRole('textbox').or(page.getByRole('searchbox')).first();
+  await expect(field).toBeVisible();
+  expect(await userSelect(field)).not.toBe('none');
 });

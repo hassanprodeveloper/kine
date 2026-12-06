@@ -134,7 +134,7 @@ export function ProviderDetail({ row, models, offline = false, busy = null, erro
       <div className="k-section">
         <div className="k-overline">Models</div>
         {models.map((m) => (
-          <div className="k-model" key={m.id}>
+          <div className="k-model" key={m.id} data-testid="model-row">
             <span className="k-model__name">{m.name}</span>
             <span className="k-badge">{m.kind}</span>
             <Switch aria-label={`Use ${m.name}`} isSelected={m.on} onChange={(on) => onToggleModel?.(m.id, on)}>

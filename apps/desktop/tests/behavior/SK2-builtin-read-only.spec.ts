@@ -32,6 +32,6 @@ test('SK2 first tab is labelled Skills with no close control; status bar reads t
   await page.goto('/?fixture=skills-list-editor&source=live');
   await expect(page.getByRole('tab')).toHaveText(['Skills']);
   await expect(page.getByRole('button', { name: /^Close/ })).toHaveCount(0);
-  const bar = page.locator('.k-statusbar');
+  const bar = page.locator('[data-shell="statusbar"]');
   for (const t of ['Claude Code', 'BytePlus', 'Kling: paused', '412 GB free', '2 generations running']) await expect(bar).toContainText(t);
 });

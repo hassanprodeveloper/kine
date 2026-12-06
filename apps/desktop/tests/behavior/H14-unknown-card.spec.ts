@@ -5,8 +5,8 @@ import { card, openHomeA } from './home-a';
 test('H14 unknown card shows Submit not confirmed with a warning badge and Retry', async ({ page }) => {
   await openHomeA(page);
   const unknown = card(page, 'unknown');
-  await expect(unknown.locator('.k-badge--warning')).toHaveText('Unknown');
-  await expect(unknown.locator('.k-gen__prompt')).toHaveText('Submit not confirmed. Check status before retrying.');
-  await expect(unknown).not.toHaveClass(/k-gen--failed/);
+  await expect(unknown.getByTestId('gen-badge')).toHaveText('Unknown');
+  await expect(unknown.getByTestId('gen-prompt')).toHaveText('Submit not confirmed. Check status before retrying.');
+  await expect(unknown).not.toHaveAttribute('data-state', 'failed');
   await expect(unknown.getByRole('button', { name: 'Retry' })).toBeVisible();
 });
