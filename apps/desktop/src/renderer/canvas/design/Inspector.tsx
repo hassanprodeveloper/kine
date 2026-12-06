@@ -81,20 +81,10 @@ export function InspectorTakes({ takes }: { takes: readonly TakeThumb[] }) {
         <div
           key={t.id}
           data-take={t.id}
-          style={{
-            width: 64,
-            height: 36,
-            borderRadius: 'var(--radius-xs)',
-            background: t.poster,
-            ...(t.selected === true ? { outline: '2px solid var(--brand-mark)', outlineOffset: 1 } : {}),
-            position: 'relative',
-            flex: 'none',
-          }}
+          className={t.selected === true ? `${styles.take} ${styles.takeSelected}` : styles.take}
+          style={{ background: t.poster }}
         >
-          <span
-            // kine-allow: ref canvas-app-view.html (500 10px/14px mono has no exact type class)
-            style={{ position: 'absolute', left: 4, top: 2, font: '500 10px/14px var(--font-mono)', color: 'var(--on-brand)' }}
-          >
+          <span className={styles.takeLabel}>
             {t.label}
           </span>
         </div>
