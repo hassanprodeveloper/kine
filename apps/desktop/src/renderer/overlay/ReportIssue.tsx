@@ -100,7 +100,7 @@ export function ReportIssueView(p: ReportIssueViewProps) {
         </>
       ) : (
         <>
-          <TextArea label="What is wrong with this take?" placeholder="What is wrong with this take?" value={p.note} isDisabled={p.step === 'analysing'} onChange={p.onNote} />
+          <TextArea aria-label="What is wrong with this take?" placeholder="What is wrong with this take?" value={p.note} isDisabled={p.step === 'analysing'} onChange={p.onNote} />
           <div className={styles['row']}>
             {p.pin !== null ? (
               <>
