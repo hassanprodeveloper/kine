@@ -176,8 +176,17 @@ Fix it with a new commit, re-run the gate, reply in at most 60 words."
   until mkdir "$run/merge.lock" 2>/dev/null; do sleep 5; done
   trap 'rmdir "$run/merge.lock" 2>/dev/null' EXIT
   if ! git -C "$wt" merge-base --is-ancestor "$BR" "$base"; then
+    # files this row changed and files the branch changed since the row's base (docs/ui-kit bookkeeping excluded)
+    rowfiles=$(git -C "$wt" diff --name-only "$base"..HEAD -- . ':!docs/ui-kit' | sort)
+    brfiles=$(git -C "$root" diff --name-only "$base".."$BR" -- . ':!docs/ui-kit' | sort)
+    overlap=$(comm -12 <(printf '%s\n' "$rowfiles") <(printf '%s\n' "$brfiles"))
     git -C "$wt" rebase -q "$BR" || die "$id: rebase conflict in $wt"
-    (cd "$wt" && bash scripts/task-gate.sh "$id" $screens) > "$dir/gate-rebased.txt" 2>&1 || die "$id: gate red after rebase ($dir/gate-rebased.txt)"
+    if [ -n "$overlap" ]; then
+      say "$id: branch moved and shares files with this row; re-gating after the rebase"
+      (cd "$wt" && bash scripts/task-gate.sh "$id" $screens) > "$dir/gate-rebased.txt" 2>&1 || die "$id: gate red after rebase ($dir/gate-rebased.txt)"
+    else
+      say "$id: branch moved with no shared files; merging without a second gate (the slice close re-checks)"
+    fi
   fi
   [ "$(git -C "$root" symbolic-ref --short HEAD)" = "$BR" ] || die "main checkout is not on $BR"
   git -C "$root" merge -q --ff-only "task/$id" || die "$id: ff-merge refused"
