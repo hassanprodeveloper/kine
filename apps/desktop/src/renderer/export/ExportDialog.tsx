@@ -7,7 +7,8 @@ import type { KineClient } from '@kine/schema/client';
 import { getKine } from '../kine';
 import { useKine } from '../store';
 import { Dialog } from '../sheets/Dialog';
-import { Progress } from '../ui';
+import styles from './ExportDialog.module.css';
+import { Button, Checkbox, ProgressBar, Radio, RadioGroup, Select, SelectItem } from '../ui/kit';
 
 export type ExportMode = 'clips' | 'timeline';
 export type ScopeKind = 'project' | 'scenes' | 'selection';
@@ -121,49 +122,45 @@ export function ExportDialogView(p: ExportDialogViewProps) {
   const running = p.job.phase === 'running';
   const scope = buildScope(p.scopeKind, p.sceneIds, p.hasSelection ? 'x' : null);
   const form = p.job.phase === 'form';
+  const items = list.map((f) => {
+    const off = p.formats.find((r) => r.format === f.id)?.available === false;
+    return { id: f.id, off, text: off ? `${f.label} · ${UNAVAILABLE}` : f.label };
+  });
   return (
-    <div data-testid="export-dialog" data-mode={p.mode} data-phase={p.job.phase}>
+    <div className={styles['view']} data-testid="export-dialog" data-mode={p.mode} data-phase={p.job.phase}>
       <p className="k-dialog__text">{p.mode === 'clips' ? 'Export the selected takes as video files.' : 'Export the cut as an editing timeline.'}</p>
       {form ? (
         <>
           <div className="k-field">
-            <label className="k-field__label" htmlFor="export-scope">Scope</label>
-            <select id="export-scope" className="k-sel" value={p.scopeKind} onChange={(e) => p.onScope?.(e.target.value as ScopeKind)}>
-              <option value="project">Whole film</option>
-              <option value="scenes">Scenes</option>
-              <option value="selection" disabled={!p.hasSelection}>Selection</option>
-            </select>
+            <RadioGroup label="Scope" orientation="horizontal" value={p.scopeKind} onChange={(v) => p.onScope?.(v as ScopeKind)}>
+              <Radio value="project">Whole film</Radio>
+              <Radio value="scenes">Scenes</Radio>
+              <Radio value="selection" isDisabled={!p.hasSelection}>Selection</Radio>
+            </RadioGroup>
           </div>
           {p.scopeKind === 'scenes' ? (
             <div className="k-field" role="group" aria-label="Scenes">
               {p.scenes.map((s) => (
-                <label key={s.id} className="k-field__help">
-                  <input type="checkbox" checked={p.sceneIds.includes(s.id)} onChange={() => p.onScene?.(s.id)} /> {s.no} {s.title}
-                </label>
+                <Checkbox key={s.id} isSelected={p.sceneIds.includes(s.id)} onChange={() => p.onScene?.(s.id)}>{`${s.no} ${s.title}`}</Checkbox>
               ))}
             </div>
           ) : null}
           <div className="k-field">
-            <label className="k-field__label" htmlFor="export-format">Format</label>
-            <select id="export-format" className="k-sel" value={p.format} onChange={(e) => p.onFormat?.(e.target.value)}>
-              {list.map((f) => {
-                const off = p.formats.find((r) => r.format === f.id)?.available === false;
-                return (
-                  <option key={f.id} value={f.id} disabled={off}>
-                    {off ? `${f.label} · ${UNAVAILABLE}` : f.label}
-                  </option>
-                );
-              })}
-            </select>
+            <Select
+              label="Format"
+              selectedKey={p.format === '' ? null : p.format}
+              onSelectionChange={(k) => p.onFormat?.(String(k))}
+              disabledKeys={items.filter((f) => f.off).map((f) => f.id)}
+              items={items}
+            >
+              {(f) => <SelectItem id={f.id} textValue={f.text}>{f.text}</SelectItem>}
+            </Select>
           </div>
           {p.mode === 'timeline' ? (
             <div className="k-field">
-              <label className="k-field__label" htmlFor="export-fps">Timeline fps</label>
-              <select id="export-fps" className="k-sel" value={p.fps} disabled>
-                {[24, 25, 30].map((n) => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </select>
+              <Select label="Timeline fps" isDisabled selectedKey={String(p.fps)} items={[24, 25, 30].map((n) => ({ id: String(n) }))}>
+                {(n) => <SelectItem id={n.id}>{n.id}</SelectItem>}
+              </Select>
             </div>
           ) : null}
         </>
@@ -172,20 +169,20 @@ export function ExportDialogView(p: ExportDialogViewProps) {
         <span className="k-field__label">Destination</span>
         <div className="k-field__help" data-testid="export-destination">{p.destination ?? 'Not chosen yet'}</div>
         {form || (p.job.phase === 'failed' && isDeliveryFailure(p.job.error)) ? (
-          <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={p.onChange}>Change…</button>
+          <Button variant="secondary" size="sm" onPress={p.onChange}>Change…</Button>
         ) : null}
       </div>
-      {running ? <Progress value={p.job.pct} label="Export progress" /> : null}
-      {p.job.phase === 'done' ? <Progress value={100} tone="success" label="Export done" /> : null}
+      {running ? <ProgressBar value={p.job.pct} label="Export progress" /> : null}
+      {p.job.phase === 'done' ? <ProgressBar value={100} tone="success" label="Export done" /> : null}
       {p.job.phase === 'failed' && p.job.error !== null ? <div role="alert" className="k-field__help k-field--error">{p.job.error.message}</div> : null}
       {p.job.phase === 'cancelled' ? <div className="k-field__help">Export cancelled.</div> : null}
       <div className="k-dialog__actions">
-        {running ? <button type="button" className="k-btn k-btn--ghost" onClick={p.onCancel}>Cancel</button> : null}
-        {p.job.phase === 'done' ? <button type="button" className="k-btn k-btn--secondary" onClick={p.onReveal}>Reveal</button> : null}
-        {p.job.phase === 'failed' && isDeliveryFailure(p.job.error) ? <button type="button" className="k-btn k-btn--secondary" onClick={p.onRetry}>Retry</button> : null}
-        {running ? null : <button type="button" className="k-btn k-btn--ghost" onClick={p.onClose}>{form ? 'Cancel' : 'Close'}</button>}
+        {running ? <Button variant="quiet" onPress={p.onCancel}>Cancel</Button> : null}
+        {p.job.phase === 'done' ? <Button variant="secondary" onPress={p.onReveal}>Reveal</Button> : null}
+        {p.job.phase === 'failed' && isDeliveryFailure(p.job.error) ? <Button variant="secondary" onPress={p.onRetry}>Retry</Button> : null}
+        {running ? null : <Button variant="quiet" onPress={p.onClose}>{form ? 'Cancel' : 'Close'}</Button>}
         {form ? (
-          <button type="button" className="k-btn k-btn--primary" disabled={scope === null || p.busy === true || p.format === '' || p.destination === null} onClick={p.onExport}>Export</button>
+          <Button variant="primary" isDisabled={scope === null || p.busy === true || p.format === '' || p.destination === null} onPress={p.onExport}>Export</Button>
         ) : null}
       </div>
     </div>
@@ -273,7 +270,7 @@ export function ExportDialog({ mode, projectId, scenes, selectedCardId = null, d
   };
   const shown: JobView = job.phase === 'running' && tick !== undefined ? { ...job, pct: Math.max(job.pct, tick.pct) } : job;
   return (
-    <Dialog title={mode === 'clips' ? 'Export clips' : 'Export timeline'} onClose={onClose} width={460}>
+    <Dialog title={mode === 'clips' ? 'Export clips' : 'Export timeline'} onClose={onClose} width={460} dirty={shown.phase === 'running'}>
       <ExportDialogView
         mode={mode}
         scenes={scenes}

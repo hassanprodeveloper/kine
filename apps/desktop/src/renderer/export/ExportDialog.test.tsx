@@ -22,8 +22,8 @@ describe('Export dialog', () => {
   });
 
   it('a disabled format cannot be picked and says why; the first writable one is preselected', () => {
-    expect(view()).toMatch(/<option value="mp4_h264" disabled="">MP4 H\.264 · Not available on this computer/);
-    expect(view()).not.toMatch(/<option value="mp4_h265" disabled/);
+    expect(view()).toMatch(/<option value="mp4_h264">MP4 H\.264 · Not available on this computer<\/option>/);
+    expect(view()).toMatch(/<option value="mp4_h265" selected="">MP4 H\.265<\/option>/);
     expect(firstAvailable(CLIP_FORMATS, formats)).toBe('mp4_h265');
     expect(firstAvailable(CLIP_FORMATS, CLIP_FORMATS.map((f) => ({ format: f.id, available: false })))).toBeNull();
   });
@@ -40,7 +40,8 @@ describe('Export dialog', () => {
   it('timeline mode lists EDL and FCPXML and the 24/25/30 fps', () => {
     const html = view({ mode: 'timeline', format: 'edl' });
     expect(html).toContain('FCPXML');
-    expect(html).toMatch(/>24<\/option><option value="25">25<\/option><option value="30">30/);
+    expect(html).toMatch(/<option value="24" selected="">24<\/option><option value="25">25<\/option><option value="30">30/);
+    expect(html).toMatch(/<select tabindex="-1" disabled="">/);
     expect(html).not.toContain('MP4 H.264');
   });
 
@@ -86,6 +87,16 @@ describe('Export dialog', () => {
     expect(none).toContain('Not chosen yet');
     expect(none).toMatch(/<button[^>]*disabled=""[^>]*>Export<\/button>/);
     expect(view({ destination: '/out' })).not.toMatch(/<button[^>]*disabled=""[^>]*>Export<\/button>/);
+  });
+
+  it('Scope is a radio group (Selection disabled without a selection); scenes are checkboxes', () => {
+    const html = view({ scenes: [{ id: 's1', no: 'S01', title: 'Kitchen' }], scopeKind: 'scenes' });
+    expect(html).toMatch(/type="radio"[^>]*value="project"/);
+    expect(html).toMatch(/<input[^>]*type="radio"[^>]*disabled=""[^>]*value="selection"/);
+    expect(view({ hasSelection: true })).not.toMatch(/disabled=""[^>]*value="selection"/);
+    expect(html).toMatch(/role="group" aria-label="Scenes"/);
+    expect(html).toMatch(/type="checkbox"/);
+    expect(html).toContain('S01 Kitchen');
   });
 
   it('after a delivery failure Change… sits beside Retry; Retry sends the picked folder, none after a cancelled pick', async () => {
