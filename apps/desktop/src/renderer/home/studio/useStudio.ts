@@ -8,7 +8,7 @@ import { connectProjectStream } from '../../store/project-stream';
 import { kineStore } from '../../store';
 import { selectStudioTakes } from '../../store/studio-stream';
 import { tickerNow } from '../../store/ticker';
-import { kindFull, modelForType, reconcileOptions, setTag, toPayloadRefs, type OptionValues } from './logic';
+import { kindFull, modelForType, moveRefs, reconcileOptions, setTag, toPayloadRefs, type OptionValues } from './logic';
 import type { ComposerProps } from './Composer';
 import type { GenItem, GenState, HistoryFilter, MediaType, StudioModel, StudioRef } from './types';
 
@@ -357,7 +357,8 @@ export function useStudioComposer({ onSent, onError, onPending }: StudioComposer
       if (r === null) return;
       if (kindFull(refsRef.current, modelRef.current, r.kind)) return setLimitHit(true);
       setLimitHit(false);
-      const poster = r.kind === 'audio' ? undefined : `url("${mediaUrl(STUDIO_LIBRARY_ID, r.assetId, 'poster')}") center / cover`;
+      // An image tile shows the file itself (an attached image has no derived poster); a video tile its poster. `cover` fills the tile.
+      const poster = r.kind === 'audio' ? undefined : r.kind === 'image' ? `url("app-media://p/${STUDIO_LIBRARY_ID}/${r.assetId}?v=original") center / cover no-repeat` : `url("${mediaUrl(STUDIO_LIBRARY_ID, r.assetId, 'poster')}") center / cover no-repeat`;
       const next: StudioRef = { id: r.assetId, kind: r.kind, tag: 'ref', ...(poster !== undefined ? { poster } : {}) };
       refsRef.current = [...refsRef.current, next];
       setRefs(refsRef.current);
@@ -412,6 +413,7 @@ export function useStudioComposer({ onSent, onError, onPending }: StudioComposer
       setRefs((r) => r.filter((x) => x.id !== id));
     },
     onTagRef: (id, tag) => setRefs((r) => setTag(r, id, tag)),
+    onReorderRefs: (keys, target, position) => setRefs((r) => [...moveRefs(r, keys, target, position)]),
     prompt,
     onPrompt: setPrompt,
     refine,

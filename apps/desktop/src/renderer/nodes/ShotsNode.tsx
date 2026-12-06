@@ -19,8 +19,7 @@ import { stateBadge, stateFrame } from './script/stateBadge';
 import { sortedScenes } from './ScenesNode';
 import { blockedReason, useProjectNext } from '../scenes/blocked';
 import { useProjectStages } from '../scenes/StageStrip';
-import { SlidersHorizontal } from 'lucide-react';
-import { Button, Dialog, DialogBody, DialogFooter, Heading, IconButton, Menu, MenuItem, MenuTrigger, Modal } from '../ui/kit';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal } from '../ui/kit';
 import { AddShotForm, useDefaultDurations } from './AddShotForm';
 
 interface ShotRow {
@@ -77,14 +76,13 @@ export function createShotEditing(client: Pick<KineClient, 'command'>, stream: `
   };
 }
 
-export interface ShotMenuProps {
+export interface ShotActionsProps {
   first: boolean;
   last: boolean;
   deletable: boolean;
   onMove(dir: ShotMove): void;
   onDelete(): void;
-  /** Start open / confirming (markup tests). */
-  initialOpen?: boolean;
+  /** Start confirming (markup tests). */
   initialConfirm?: boolean;
 }
 
@@ -95,8 +93,8 @@ export interface ShotMenuItem {
   label: string;
 }
 
-/** The items the menu offers; those the engine would refuse are left out (pure, so tests need no portal). */
-export function shotMenuItems({ first, last, deletable }: Pick<ShotMenuProps, 'first' | 'last' | 'deletable'>): ShotMenuItem[] {
+/** The actions offered; those the engine would refuse are left out (pure, so tests need no portal). */
+export function shotMenuItems({ first, last, deletable }: Pick<ShotActionsProps, 'first' | 'last' | 'deletable'>): ShotMenuItem[] {
   return [
     ...(first ? [] : [{ id: 'left' as const, label: 'Move left' }]),
     ...(last ? [] : [{ id: 'right' as const, label: 'Move right' }]),
@@ -104,29 +102,18 @@ export function shotMenuItems({ first, last, deletable }: Pick<ShotMenuProps, 'f
   ];
 }
 
-/** Card menu (A-V17-T18-2): Move left, Move right, Delete shot… (asks first). Items the engine would refuse are left out. */
-export function ShotMenu({ first, last, deletable, onMove, onDelete, initialOpen = false, initialConfirm = false }: ShotMenuProps) {
+/** DL-131: the shot's Move left, Move right and Delete shot… (asks first) in the details panel. Actions the engine would refuse are left out. */
+export function ShotActions({ first, last, deletable, onMove, onDelete, initialConfirm = false }: ShotActionsProps) {
   const [confirm, setConfirm] = useState(initialConfirm);
   if (first && last && !deletable) return null;
   const items = shotMenuItems({ first, last, deletable });
   return (
-    <div className="nodrag" style={{ position: 'absolute', top: 4, right: 4, zIndex: 5 }} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-      <MenuTrigger defaultOpen={initialOpen}>
-        <IconButton icon={SlidersHorizontal} aria-label="Shot actions" size="sm" />
-        <Menu
-          aria-label="Shot actions"
-          onAction={(key) => {
-            if (key === 'left' || key === 'right') onMove(key);
-            else setConfirm(true);
-          }}
-        >
-          {items.map((i) => (
-            <MenuItem key={i.id} id={i.id}>
-              {i.label}
-            </MenuItem>
-          ))}
-        </Menu>
-      </MenuTrigger>
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} data-testid="shot-actions">
+      {items.map((i) => (
+        <Button key={i.id} variant="secondary" size="sm" style={{ whiteSpace: 'nowrap' }} onPress={() => (i.id === 'delete' ? setConfirm(true) : onMove(i.id))}>
+          {i.label}
+        </Button>
+      ))}
       <Modal isOpen={confirm} isDismissable onOpenChange={setConfirm}>
         <Dialog role={ALERT} aria-label="Delete shot">
           <Heading slot="title">Delete shot</Heading>
@@ -329,23 +316,15 @@ export function selectShotsSummary(s: Pick<KineState, 'entities'>, shotsNodeId: 
   };
 }
 
-/** One card of the strip: the shot's id row, prompt and duration around its GenerationCard. */
-const ShotCard = memo(function ShotCard({ cardId, lod, first, last, onMove, onDelete }: { cardId: string; lod: boolean; first: boolean; last: boolean; onMove(shotId: string, dir: ShotMove): void; onDelete(shotId: string): void }) {
+/** One card of the strip: the shot's id row, prompt and duration around its GenerationCard. Actions live in the details panel (DL-131). */
+const ShotCard = memo(function ShotCard({ cardId, lod }: { cardId: string; lod: boolean }) {
   const shotId = useEntity<CardRow, string>('cards', cardId, (c) => c?.shot_id ?? '');
   const folder = useEntity<ShotRow, string>('shots', shotId, (h) => h?.folder_name ?? 'Shot');
   const prompt = useEntity<ShotRow, string>('shots', shotId, (h) => h?.prompt_override ?? '');
   const duration = useEntity<ShotRow, number | undefined>('shots', shotId, (h) => h?.duration_sec);
   // W24, W27: a card selected on the canvas (store selection `card`) draws the selected ring.
   const canvasSelected = useKine((s) => s.ui.selection?.kind === 'card' && s.ui.selection.id === cardId);
-  const deletable = useKine((s) => canDeleteShot(s.entities['shots']?.[shotId] as ShotRow | undefined, s.entities['cards']?.[cardId] as CardRow | undefined));
-  const card = <GenerationCard cardId={cardId} shotId={folder} prompt={prompt} {...(duration === undefined ? {} : { durationSec: duration })} canvasSelected={canvasSelected} lod={lod} />;
-  if (lod) return card;
-  return (
-    <div style={{ position: 'relative', flex: 'none' }}>
-      {card}
-      <ShotMenu first={first} last={last} deletable={deletable} onMove={(d) => onMove(shotId, d)} onDelete={() => onDelete(shotId)} />
-    </div>
-  );
+  return <GenerationCard cardId={cardId} shotId={folder} prompt={prompt} {...(duration === undefined ? {} : { durationSec: duration })} canvasSelected={canvasSelected} lod={lod} />;
 });
 
 type ShotsFlowNode = Node<{ id: string }>;
@@ -383,26 +362,13 @@ export default memo(function ShotsNode({ data, selected }: NodeProps<ShotsFlowNo
   }, []);
 
   const ids = cardIdsOf(key);
-  const shotIdsKey = useKine((s) => ids.map((c) => (s.entities['cards']?.[c] as CardRow | undefined)?.shot_id ?? '').join(','));
-  const shotIdsRef = useRef<string[]>([]);
-  shotIdsRef.current = shotIdsKey === '' ? [] : shotIdsKey.split(',');
-  const editing = useMemo(() => createShotEditing(getKine(), `project:${projectId ?? ''}`, sceneId, () => shotIdsRef.current), [projectId, sceneId]);
+  const editing = useMemo(() => createShotEditing(getKine(), `project:${projectId ?? ''}`, sceneId, () => []), [projectId, sceneId]);
   const [adding, setAdding] = useState(false);
-  const [menuError, setMenuError] = useState<string | null>(null);
   const durations = useDefaultDurations();
-  const edit = useCallback(
-    (work: Promise<void>) => {
-      setMenuError(null);
-      work.catch((e: unknown) => setMenuError(e instanceof Error ? e.message : String(e)));
-    },
-    [],
-  );
-  const onMove = useCallback((shotId: string, dir: ShotMove) => edit(editing.move(shotId, dir)), [editing, edit]);
-  const onDelete = useCallback((shotId: string) => edit(editing.remove(shotId)), [editing, edit]);
   const items: ShotsStripItem[] = ids.map((cardId, i) => ({
     key: cardId,
     chained: chainKey[i] === '1',
-    card: <ShotCard cardId={cardId} lod={lod} first={i === 0} last={i === ids.length - 1} onMove={onMove} onDelete={onDelete} />,
+    card: <ShotCard cardId={cardId} lod={lod} />,
   }));
   const frame = stateFrame(state);
   const ready = state === 'ready';
@@ -431,7 +397,6 @@ export default memo(function ShotsNode({ data, selected }: NodeProps<ShotsFlowNo
               onWritePrompts: () => run((c) => c.writePrompts()),
               writePromptsBusy: footer.promptsBusy,
               onAddShot: () => setAdding((a) => !a),
-              ...(menuError === null ? {} : { error: menuError }),
               ...(adding
                 ? {
                     addForm: (

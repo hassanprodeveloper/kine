@@ -78,7 +78,6 @@ export function IssuesChip({ summary, onOpen }: { summary: IssueSummary; onOpen(
       onDoubleClick={(e) => e.stopPropagation()}
     >
       <Icon name="alert" size={10} />
-      <span>{summary.count}</span>
     </Button>
   );
 }

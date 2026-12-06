@@ -19,10 +19,10 @@ import {
   setMediaResolver,
   badgeFor,
   formatElapsed,
-  FrameChips,
+  FrameSlots,
   slotAction,
   type FrameSlot,
-  type FrameChipsProps,
+  type FrameSlotsProps,
   latestAttemptId,
   posterAssetId,
   selectCardView,
@@ -304,8 +304,8 @@ const liveView = (events: unknown[], extra: unknown[] = []): CardView => {
 
 const noop = (): void => undefined;
 const ctxFor = (over: Partial<VideoCardCtx> = {}): VideoCardCtx => ({
-  canvasSelected: false, lod: false, playing: false, brokenPoster: null, confirming: false, busy: false, error: null, modelUnavailable: false,
-  act: noop, generate: noop, resolve: noop, openConfirm: noop, cancelConfirm: noop, onPosterBroken: noop, ...over,
+  canvasSelected: false, lod: false, playing: false, brokenPoster: null, confirming: false, busy: false, error: null,
+  act: noop, resolve: noop, openConfirm: noop, cancelConfirm: noop, onPosterBroken: noop, ...over,
 });
 
 describe('the live card renders VideoCard with the design props of its state (S2-T15, W24)', () => {
@@ -429,7 +429,6 @@ describe('the unknown card has one control (H14, Q18)', () => {
         confirming,
         shotId: 'SH05',
         act: () => void sendCardCommand(v, 'c1', 'retry'),
-        generate: () => void sendCardCommand(v, 'c1', 'generate'),
         resolve: (a) => void sendCardCommand(v, 'c1', a),
         openConfirm: () => void calls.push('open'),
         cancelConfirm: () => void calls.push('cancel'),
@@ -487,16 +486,14 @@ describe('the unknown card has one control (H14, Q18)', () => {
     expect(sent.commands.map((c) => c.type)).toEqual(['attempt.confirmUnknown', 'attempt.confirmUnknown']);
   });
 
-  it('the glyph never sends retry, match or resubmit; a failed card\'s glyph is still the Retry button', () => {
+  it('the glyph never sends retry, match or resubmit; a failed card has no Retry control (DL-131: it is in the details panel)', () => {
     const { v, ctx } = harness();
     (buttons(videoCardProps(v, ctx(false))!.retryControl)[0]!.props as { onPress(): void }).onPress();
     expect(sent.commands).toEqual([]);
     const failed = liveView(rowsFor('failed', { error: 'boom' }));
-    const p = videoCardProps(failed, ctxFor({ act: () => void sendCardCommand(failed, 'c1', 'retry') }))!;
-    const [retry] = buttons(p.retryControl);
-    expect(nameOf(retry!)).toBe('Retry');
-    (retry!.props as { onPress(): void }).onPress();
-    expect(sent.commands).toEqual([{ type: 'attempt.retry', payload: { attemptId: 'a1', asIs: true } }]);
+    const p = videoCardProps(failed, ctxFor())!;
+    expect(p.retryControl).toBeUndefined();
+    expect(p.message).toBe('boom');
   });
 });
 
@@ -551,11 +548,10 @@ describe('H10: the hover proxy cap', () => {
 
 describe('chained card waits (W23, C11)', () => {
   const ctx = ctxFor({ shotId: 'SH04' });
-  it('shows Waiting with a disabled Generate while the previous shot is not approved, Not generated after', () => {
+  it('shows Waiting while the previous shot is not approved, Not generated after', () => {
     const waiting = videoCardProps(view({ state: '', takeCount: 0, waitingOn: 'SH03' }), ctx)!;
     expect(waiting.state).toBe('waiting');
     expect(waiting.waitingFor).toBe('After SH03 is approved');
-    expect(waiting.showGenerate).toBe(true);
     const after = videoCardProps(view({ state: '', takeCount: 0, waitingOn: '' }), ctx)!;
     expect(after.state).toBe('empty');
   });
@@ -572,11 +568,11 @@ describe('model warning actions (DL-93 (3), PL-54)', () => {
 
 describe('keyframe slots and stale chain (V14-T01)', () => {
   const none: FrameSlot = { cardId: '', takeId: '', state: '', approved: false };
-  const chips = (over: Partial<FrameChipsProps> = {}): string =>
-    renderToStaticMarkup(<FrameChips projectId="p1" supportsFirst supportsLast start={none} end={none} busy={false} onSlot={() => undefined} {...over} />);
+  const chips = (over: Partial<FrameSlotsProps> = {}): string =>
+    renderToStaticMarkup(<FrameSlots projectId="p1" supportsFirst supportsLast start={none} end={none} busy={false} onSlot={() => undefined} {...over} />);
 
-  it('draws the frame chips in the poster well only when the model supports frames (DL-123)', () => {
-    expect(chips()).toContain('data-testid="frame-chips"');
+  it('draws the frame slots in the details panel only when the model supports frames (DL-131)', () => {
+    expect(chips()).toContain('data-testid="frame-slots"');
     expect(chips()).toContain('data-testid="frame-start"');
     expect(chips()).toContain('data-testid="frame-end"');
     expect(chips({ supportsLast: false })).not.toContain('frame-end');
@@ -593,15 +589,10 @@ describe('keyframe slots and stale chain (V14-T01)', () => {
     expect(chips({ start: { cardId: 'c', takeId: 't', state: 'generating', approved: false } })).toMatch(/aria-label="Start frame generating"[^>]*disabled=""|disabled=""[^>]*aria-label="Start frame generating"/);
   });
 
-  it('the stack holds the issues chip even when the model has no frames (DL-124)', () => {
-    const html = renderToStaticMarkup(
-      <FrameChips projectId="p1" supportsFirst={false} supportsLast={false} start={none} end={none} busy={false} onSlot={() => undefined}>
-        <i data-testid="issues-chip" />
-      </FrameChips>,
-    );
-    expect(html).toContain('data-testid="frame-chips"');
-    expect(html).toContain('issues-chip');
-    expect(html).not.toContain('frame-start');
+  it('the card itself draws no frame chip, model row or Generate (DL-131)', () => {
+    const p = videoCardProps(view({ state: '', takeCount: 0, shotKey: 'sh' }), ctxFor({ shotId: 'SH01' }))!;
+    const html = renderToStaticMarkup(<>{p.posterOverlay}{p.retryControl}{p.footer}</>);
+    expect(html).not.toMatch(/frame-|model-row|generate|Generate/);
   });
 
   it('picks the slot action from the keyframe card state', () => {
@@ -656,18 +647,10 @@ describe('model health flag (V14-T11)', () => {
 
 describe('shot pre-flight (V17-T16, C-06)', () => {
   const issue = (severity: 'block' | 'warn', message: string) => ({ ruleId: 'r', severity, message });
-  it('a block shows its message, disables Generate with it as tooltip; a warn leaves Generate enabled', () => {
-    const ctx = { canvasSelected: false, lod: false, playing: false, brokenPoster: null, confirming: false, busy: false, error: null, modelUnavailable: false, act() {}, generate() {}, resolve() {}, openConfirm() {}, cancelConfirm() {}, onPosterBroken() {} };
+  it('the card draws no Generate for a block or a warn; the message lives in the panel (DL-131)', () => {
     const v = view({ state: '', shotKey: 'sh' });
-    const blocked = videoCardProps(v, { ...ctx, preflight: [issue('block', 'Too long')] })!;
-    expect(blocked.showGenerate).toBe(false);
-    const html = renderToStaticMarkup(<>{blocked.footer}</>);
-    // DL-124: the message is the disabled Generate's tooltip; the issue itself is counted in the poster and listed in the inspector.
-    expect(html).toContain('title="Too long"');
-    expect(html).toMatch(/data-testid="generate-blocked"[^>]*disabled|disabled=""[^>]*data-testid="generate-blocked"/);
-    const warned = videoCardProps(v, { ...ctx, preflight: [issue('warn', 'Soft limit')] })!;
-    expect(warned.showGenerate).toBe(true);
-    expect(renderToStaticMarkup(<>{warned.footer}</>)).not.toContain('Soft limit');
+    const p = videoCardProps(v, ctxFor({ shotId: 'SH01' }))!;
+    expect(renderToStaticMarkup(<>{p.footer}</>)).not.toContain('Generate');
     expect(blockingMessage([issue('warn', 'x'), issue('block', 'first'), issue('block', 'second')])).toBe('first');
   });
   it('runs once on start and once per debounced change; a failure shows nothing', async () => {

@@ -44,7 +44,7 @@ describe('InspectorLive', () => {
     const html = renderToStaticMarkup(<InspectorCardView data={d} detail={detail} busy={false} error={null} onApprove={() => undefined} onFinalize={() => undefined} />);
     for (const w of ['S02 · SH02', 'T1', 'T2', 'Re-roll', 'Compare', 'Close on Mara', 'Image1', 'Ali · Jacket', 'Draft · 480p · 16:9', '10 s', '48213907', 'Approve take', 'Finalize']) expect(html).toContain(w);
     expect(html).toMatch(/Finalize/);
-    expect(html.match(/disabled=""/g)).toHaveLength(1); // approved=false: Finalize disabled, Approve enabled
+    expect(html.match(/disabled=""/g)).toHaveLength(3); // approved=false: Finalize disabled, Approve enabled; Re-roll and Compare are drawn disabled without handlers
   });
   it('draws the Model and param selects from the catalog, only for usable models and enum resolution/ratio', () => {
     const catalog = {

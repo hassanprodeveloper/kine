@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { Plus, X } from 'lucide-react';
 import { Icon } from '../../shell/icons';
+import { useDragAndDrop } from 'react-aria-components';
 import { Button, DropZone, GridList, GridListItem, IconButton, Menu, MenuItem, MenuTrigger, Separator } from '../../ui/kit';
 import { refsCounter, tagChoices } from './logic';
 import type { MediaType, RefTag, StudioModel, StudioRef } from './types';
@@ -21,9 +22,19 @@ export interface RefsStripProps {
   limitHit?: boolean;
   onRemove(id: string): void;
   onTag(id: string, tag: RefTag): void;
+  /** Drag-to-reorder: the moved ids land before or after the target. */
+  onReorder?(keys: readonly string[], target: string, position: 'before' | 'after'): void;
 }
 
-export function RefsStrip({ refs, model, type, onAdd, onDropFiles, limitHit, onRemove, onTag }: RefsStripProps) {
+export function RefsStrip({ refs, model, type, onAdd, onDropFiles, limitHit, onRemove, onTag, onReorder }: RefsStripProps) {
+  // Horizontal drag-to-reorder. The kit item draws one drag button; CSS stretches it over the whole tile so the tile is the handle.
+  const { dragAndDropHooks } = useDragAndDrop({
+    getItems: (keys) => [...keys].map((k) => ({ 'text/plain': String(k) })),
+    onReorder: (e) => {
+      if (e.target.dropPosition === 'on') return;
+      onReorder?.([...e.keys].map(String), String(e.target.key), e.target.dropPosition);
+    },
+  });
   // H5: the tag menu is never shown in Image mode.
   const tagsActive = type === 'video';
   // H6: removing a tile keeps focus in the strip (the neighbour tile, or Add when none is left).
@@ -44,7 +55,8 @@ export function RefsStrip({ refs, model, type, onAdd, onDropFiles, limitHit, onR
     return () => cancelAnimationFrame(raf);
   }, [refs]);
 
-  const tagClass = (r: StudioRef): string => `k-ref__tag ${css['tag'] ?? ''}${r.tag === 'ref' ? '' : ` k-ref__tag--frame ${css['tagFrame'] ?? ''}`}`;
+  // A plain Reference tag stays hidden until the tile is hovered or focused; First and Last frame always show (they change what is sent).
+  const tagClass = (r: StudioRef): string => `k-ref__tag ${css['tag'] ?? ''}${r.tag === 'ref' ? ` ${css['tagQuiet'] ?? ''}` : ` k-ref__tag--frame ${css['tagFrame'] ?? ''}`}`;
 
   return (
     <div className={css['root']}>
@@ -76,7 +88,7 @@ export function RefsStrip({ refs, model, type, onAdd, onDropFiles, limitHit, onR
           <Button variant="quiet" aria-label="Add" className={`k-ref k-ref--add ${css['add'] ?? ''}`} onPress={() => onAdd?.()}>
             <Plus size={18} aria-hidden />
           </Button>
-          <GridList aria-label="References" layout="grid" selectionMode="none" className={`react-aria-GridList ${css['list'] ?? ''}`}>
+          <GridList aria-label="References" layout="grid" orientation="horizontal" dragAndDropHooks={dragAndDropHooks} selectionMode="none" className={`react-aria-GridList ${css['list'] ?? ''}`}>
             {refs.map((r) => (
               <GridListItem
                 key={r.id}
@@ -85,7 +97,7 @@ export function RefsStrip({ refs, model, type, onAdd, onDropFiles, limitHit, onR
                 data-ref={r.id}
                 className={`react-aria-GridListItem k-ref ${css['tile'] ?? ''}`}
               >
-                {r.kind !== 'audio' ? <div className={css['poster']} style={{ background: r.poster }} /> : null}
+                {r.kind !== 'audio' ? <div className={css['poster']} data-poster style={{ background: r.poster }} /> : null}
                 {r.kind === 'video' ? (
                   <span className={css['glyph']}>
                     <Icon name="play" size={16} />

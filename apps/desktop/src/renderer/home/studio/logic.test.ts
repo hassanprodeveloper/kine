@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OptionSpec } from '@kine/schema';
-import { controlFor, filterModelGroups, groupByProvider, panelSpecs, ratioGlyph, settingsSummary, modelMenu, reconcileOptions, matchesFilter, modelForType, refsCounter, kindFull, setTag, tagChoices, toPayloadRefs } from './logic';
+import { controlFor, moveRefs, filterModelGroups, groupByProvider, panelSpecs, ratioGlyph, settingsSummary, modelMenu, reconcileOptions, matchesFilter, modelForType, refsCounter, kindFull, setTag, tagChoices, toPayloadRefs } from './logic';
 import type { GenItem, StudioModel, StudioRef } from './types';
 
 const m = (id: string, provider: string, type: 'image' | 'video', first = false, last = false): StudioModel => ({
@@ -148,5 +148,22 @@ describe('settings panel rules (U11-T03)', () => {
     expect(ratioGlyph('9:16')).toEqual({ w: 9, h: 16 });
     expect(ratioGlyph('auto')).toBeNull();
     expect(ratioGlyph('adaptive')).toBeNull();
+  });
+});
+
+describe('moveRefs (U11 reorder)', () => {
+  const r = (id: string): StudioRef => ({ id, kind: 'image', tag: 'ref' });
+  const ids = (x: readonly StudioRef[]) => x.map((i) => i.id);
+  const list = [r('a'), r('b'), r('c'), r('d')];
+  it('moves a tile before or after a target', () => {
+    expect(ids(moveRefs(list, ['d'], 'a', 'before'))).toEqual(['d', 'a', 'b', 'c']);
+    expect(ids(moveRefs(list, ['a'], 'c', 'after'))).toEqual(['b', 'c', 'a', 'd']);
+  });
+  it('moves several tiles together keeping their order', () => {
+    expect(ids(moveRefs(list, ['d', 'b'], 'a', 'before'))).toEqual(['b', 'd', 'a', 'c']);
+  });
+  it('leaves the list alone when the target is one of the moved tiles or unknown', () => {
+    expect(moveRefs(list, ['b'], 'b', 'before')).toBe(list);
+    expect(moveRefs(list, ['b'], 'zz', 'after')).toBe(list);
   });
 });

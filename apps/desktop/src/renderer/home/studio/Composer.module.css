@@ -104,7 +104,39 @@
   outline: none;
   background: transparent;
 }
-.bar.bar button[data-size='sm']:not([aria-pressed='true']) {
+
+/* No outline, ring or shadow on the prompt box (owner, 2026-12-06); focus shows only as the card's border colour. */
+.card.card,
+.card.card:has(textarea:focus-visible),
+.card.card:focus-within {
+  outline: none;
+  box-shadow: none;
+}
+/* Image and Video: a gap between the two pills (the kit joins them with a -1px margin and square inner corners). */
+.type.type.type[data-orientation='horizontal'] {
+  gap: var(--space-2);
+}
+.type.type.type[data-orientation='horizontal'] > button,
+.type.type.type[data-orientation='horizontal'] > button:first-child,
+.type.type.type[data-orientation='horizontal'] > button:last-child {
+  margin-inline-start: 0;
+  border-radius: var(--kit-radius-lg);
+}
+/* The options row reads as plain text separated by hairlines: no chip border, fill, chevron or dot. */
+.bar.bar {
+  gap: var(--space-3);
+}
+.bar.bar > button {
   border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+}
+.bar.bar > button:hover {
   background: var(--surface-inset);
+}
+.bar.bar > button + button {
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+  padding-left: var(--space-3);
 }

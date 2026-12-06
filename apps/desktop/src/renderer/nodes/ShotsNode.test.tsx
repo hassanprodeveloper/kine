@@ -8,7 +8,7 @@ import { GenerationCard } from '../cards/GenerationCard';
 import { ShotsNodeView } from '../canvas/design/ShotsNodeView';
 import { kineStore } from '../store';
 import { connectProjectStream, parseSnapshot, seedFromSnapshot } from '../store/project-stream';
-import ShotsNode, { ShotMenu, shotMenuItems, canDeleteShot, createShotEditing, shotAfter, createShotsFooter, draftableCount, finalizableCount, formatDuration, selectShotsSummary, shotsCardKey } from './ShotsNode';
+import ShotsNode, { ShotActions, shotMenuItems, canDeleteShot, createShotEditing, shotAfter, createShotsFooter, draftableCount, finalizableCount, formatDuration, selectShotsSummary, shotsCardKey } from './ShotsNode';
 import { blockedReason } from '../scenes/blocked';
 
 const query = vi.hoisted(() => vi.fn());
@@ -293,10 +293,9 @@ describe('manual shots (C-09, A-V17-T18-2)', () => {
     expect(labels(false)).toEqual(['Move left', 'Move right']);
     expect(labels(true, true, true)).toEqual(['Delete shot…']);
     expect(labels(false, true, true)).toEqual([]);
-    // the trigger renders closed; the menu and the confirm live in portals
-    const trigger = renderToStaticMarkup(<ShotMenu first={false} last={false} deletable onMove={vi.fn()} onDelete={vi.fn()} />);
-    expect(trigger).toContain('aria-label="Shot actions"');
-    expect(trigger).toContain('aria-haspopup="true"');
-    expect(renderToStaticMarkup(<ShotMenu first last deletable={false} onMove={vi.fn()} onDelete={vi.fn()} />)).toBe('');
+    const html = renderToStaticMarkup(<ShotActions first={false} last={false} deletable onMove={vi.fn()} onDelete={vi.fn()} />);
+    expect(html).toContain('data-testid="shot-actions"');
+    for (const l of ['Move left', 'Move right', 'Delete shot…']) expect(html).toContain(l);
+    expect(renderToStaticMarkup(<ShotActions first last deletable={false} onMove={vi.fn()} onDelete={vi.fn()} />)).toBe('');
   });
 });

@@ -1,7 +1,6 @@
 // U11-T03 (DL-130): the per-model settings panel. One summary chip ("16:9 · 10 s · 720p") opens a popover with a
 // section for each of the selected model's option specs (DL-44: only declared options). Switches stay on the bar.
 import type { OptionSpec } from '@kine/schema';
-import { Icon } from '../../shell/icons';
 import { Button, Dialog, DialogTrigger, Popover, Select, SelectItem, Slider, TextField, ToggleButton, ToggleButtonGroup } from '../../ui/kit';
 import { controlFor, panelSpecs, ratioGlyph, settingsSummary, type OptionValues } from './logic';
 import css from './SettingsPanel.module.css';
@@ -88,8 +87,7 @@ export function SettingsPanel({ specs, values, onChange }: SettingsPanelProps) {
   return (
     <DialogTrigger>
       <Button size="sm" data-testid="settings-chip">
-        {settingsSummary(specs, values)}
-        <Icon name="chevd" size={13} />
+        {settingsSummary(specs, values, ' | ')}
       </Button>
       <Popover placement="bottom start" hideArrow className={css['popover']}>
         <Dialog aria-label="Settings" className={css['dialog']}>

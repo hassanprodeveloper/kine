@@ -1,7 +1,7 @@
 // Shared Home A fixture: the Home-tab shell around HomeA, with the state a backend would own held locally (D2).
 // `&models=video` drops the image models: H1 "No model" test input.
 import { useState, type CSSProperties } from 'react';
-import { modelForType, setTag } from '../home/studio/logic';
+import { modelForType, moveRefs, setTag } from '../home/studio/logic';
 import { HomeA } from '../home/studio/HomeA';
 import type { GenItem, HistoryFilter, MediaType } from '../home/studio/types';
 import { AppShell } from '../shell/AppShell';
@@ -60,6 +60,7 @@ export function HomeAFixture({ history: initialHistory, prompt: initialPrompt, t
             refs,
             onRemoveRef: (id) => setRefs((r) => r.filter((x) => x.id !== id)),
             onTagRef: (id, tag) => setRefs((r) => setTag(r, id, tag)),
+            onReorderRefs: (keys, target, position) => setRefs((r) => [...moveRefs(r, keys, target, position)]),
             prompt,
             onPrompt: setPrompt,
             refine,

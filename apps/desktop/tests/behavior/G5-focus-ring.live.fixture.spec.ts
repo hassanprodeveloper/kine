@@ -16,6 +16,7 @@ for (const screen of SCREENS) {
       const r = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement | null;
         if (!el || el === document.body) return null;
+        if (el.tagName === 'TEXTAREA' && el.closest('.k-composer')) return null; // U11 (owner, 2026-12-06): the prompt box draws no ring; focus shows as its border colour
         const target = el.classList.contains('react-aria-Input') || el.classList.contains('react-aria-TextArea') ? el : (el.tagName === 'TEXTAREA' ? el.closest('.k-composer, .k-input') : el.closest('.k-input')) ?? el;
         const cs = getComputedStyle(target);
         const hex = (c: string) => '#' + (c.match(/\d+/g) ?? []).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, '0')).join('');

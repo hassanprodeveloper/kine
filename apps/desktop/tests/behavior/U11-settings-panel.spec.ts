@@ -5,7 +5,7 @@ import { openHomeLive, sentCommands } from './home-a-live';
 test('U11 live: the summary chip shows the current values and the panel lists one section per option', async ({ page }) => {
   await openHomeLive(page);
   const chip = page.getByTestId('settings-chip');
-  await expect(chip).toHaveText('16:9 · 10 s · 720p');
+  await expect(chip).toHaveText('16:9 | 10 s | 720p');
   await chip.click();
   const panel = page.getByRole('dialog', { name: 'Settings' });
   await expect(panel.getByRole('group')).toHaveCount(3);
@@ -21,7 +21,7 @@ test('U11 live: choosing in the panel updates the chip and what is sent; Audio s
   await page.getByRole('radio', { name: '1080p' }).click();
   await page.getByRole('radio', { name: '5 s', exact: true }).click();
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('settings-chip')).toHaveText('16:9 · 5 s · 1080p');
+  await expect(page.getByTestId('settings-chip')).toHaveText('16:9 | 5 s | 1080p');
   await expect(page.locator('[data-option="audio"]')).toBeVisible();
   await page.getByRole('textbox', { name: 'Prompt' }).fill('x');
   await page.getByRole('button', { name: 'Generate video' }).click();

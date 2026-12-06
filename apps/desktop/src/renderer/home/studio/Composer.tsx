@@ -1,6 +1,6 @@
 // Hero composer, k-composer (Composer.md; markup from home-a-history.html; model menu from home-spec.html). H1, H3, G2.
 // The send key is Unspecified (behavior-and-motion.md §6): the textarea has no key handler. Model-menu search: ModelPicker (U11-T02).
-import { ArrowUp } from 'lucide-react';
+import { ArrowUp, Volume2, VolumeX } from 'lucide-react';
 import type { OptionSpec } from '@kine/schema';
 import { Icon } from '../../shell/icons';
 import { SkillPicker } from '../../skills/SkillPicker';
@@ -29,6 +29,8 @@ export interface ComposerProps {
   limitHit?: boolean;
   onRemoveRef(id: string): void;
   onTagRef(id: string, tag: RefTag): void;
+  /** U11: drag-to-reorder; the moved tile ids land before or after the target. */
+  onReorderRefs?(keys: readonly string[], target: string, position: 'before' | 'after'): void;
   prompt: string;
   onPrompt(text: string): void;
   /** Current option values by spec key (H2); only used when the model carries `specs`. */
@@ -63,9 +65,9 @@ function OptionChip({ spec, value, onChange }: { spec: OptionSpec; value: unknow
   const label = optionLabel(spec, value);
   if (spec.type === 'bool') {
     return (
-      <ToggleButton variant="secondary" data-option={spec.key} isSelected={value === true} onChange={(on) => onChange(on)}>
-        {value === true && spec.key === 'audio' ? <Icon name="mic" size={14} /> : null}
-        {label}
+      // U11: audio is a speaker icon (on or off); its name still reads "Audio on" / "Audio off".
+      <ToggleButton variant="secondary" data-option={spec.key} aria-label={spec.key === 'audio' ? label : undefined} isSelected={value === true} onChange={(on) => onChange(on)}>
+        {spec.key === 'audio' ? value === true ? <Volume2 size={16} /> : <VolumeX size={16} /> : label}
       </ToggleButton>
     );
   }
@@ -73,7 +75,6 @@ function OptionChip({ spec, value, onChange }: { spec: OptionSpec; value: unknow
   const chip = (
     <Button size="sm" data-option={spec.key}>
       {label}
-      <Icon name="chevd" size={13} />
     </Button>
   );
   if (choices.length === 0) return chip;
@@ -94,13 +95,7 @@ function OptionChip({ spec, value, onChange }: { spec: OptionSpec; value: unknow
 export function Composer(p: ComposerProps) {
   const model = p.models.find((m) => m.id === p.modelId);
 
-  const chipContent = (
-    <>
-      {model !== undefined ? <span className="k-dot" style={{ color: 'var(--success)' }} /> : null}
-      {model?.name ?? 'No model'}
-      <Icon name="chevd" size={13} />
-    </>
-  );
+  const chipContent = <>{model?.name ?? 'No model'}</>;
 
   return (
     <div className={css['wrap']}>
@@ -124,7 +119,7 @@ export function Composer(p: ComposerProps) {
       </ToggleButtonGroup>
       <div className={`k-composer ${css['card']}`}>
         <div className={css['top']} data-stacked={p.refs.length > 0 || undefined}>
-          <RefsStrip refs={p.refs} model={model} type={p.type} onAdd={p.onAddRef} onDropFiles={p.onDropFiles} limitHit={p.limitHit} onRemove={p.onRemoveRef} onTag={p.onTagRef} />
+          <RefsStrip refs={p.refs} model={model} type={p.type} onAdd={p.onAddRef} onDropFiles={p.onDropFiles} limitHit={p.limitHit} onRemove={p.onRemoveRef} onTag={p.onTagRef} onReorder={p.onReorderRefs} />
           <TextArea className={css.prompt} aria-label="Prompt" placeholder="Describe what to generate" value={p.prompt} onChange={p.onPrompt} />
         </div>
       <div className={`k-composer__bar ${css.bar}`}>
@@ -158,7 +153,6 @@ export function Composer(p: ComposerProps) {
           <Button key={o.label} size="sm">
             {o.icon !== undefined ? <Icon name={o.icon} size={14} /> : null}
             {o.label}
-            <Icon name="chevd" size={13} />
           </Button>
         ))}
         <div className={css.trail}>

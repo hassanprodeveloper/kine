@@ -20,9 +20,14 @@ test('C13 live-seeded: rendering, selecting and opening nodes and cards sends no
   expect(await commands(page)).toEqual([]);
 });
 
-test('C13 live-seeded: only pressing Generate on the not-generated card sends a command, and exactly one', async ({ page }) => {
+test('C13 live-seeded: only pressing Generate in the details panel sends a command, and exactly one', async ({ page }) => {
   await page.goto('/?fixture=canvas-full-pipeline&source=live');
-  const generate = page.locator('.k-vcard--empty').getByRole('button', { name: 'Generate', exact: true });
+  const empty = page.locator('.k-vcard--empty');
+  await expect(empty).toHaveCount(1);
+  // DL-131: the card has no Generate button; selecting it opens the panel, which starts nothing.
+  await expect(empty.getByRole('button', { name: 'Generate', exact: true })).toHaveCount(0);
+  await empty.click({ position: { x: 20, y: 10 } });
+  const generate = page.getByRole('complementary', { name: 'Inspector' }).getByRole('button', { name: 'Generate', exact: true });
   await expect(generate).toBeVisible();
   expect(await commands(page)).toEqual([]);
   await generate.click();

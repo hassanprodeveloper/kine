@@ -194,7 +194,7 @@ export const SHOTS: readonly Shots[] = [
         state: 'waiting', shotId: 'SH04', chained: true, prompt: PROMPTS.wide, waitingFor: 'After SH03 is approved',
         avatars: AVATARS, quality: 'Draft 480p',
       },
-      { state: 'empty', shotId: 'SH05', chained: true, prompt: PROMPTS.close, avatars: AVATARS, showGenerate: true },
+      { state: 'empty', shotId: 'SH05', chained: true, prompt: PROMPTS.close, avatars: AVATARS },
     ],
     summary: '1 of 6 approved',
     actions: { draftsDisabled: false, finalizeDisabled: false, finalizeVariant: 'outline' },

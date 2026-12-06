@@ -4,7 +4,6 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import { Icon } from '../../shell/icons';
 import { Progress } from '../../ui';
-import { Button } from '../../ui/kit';
 import { Badge, type BadgeSpec } from './Badge';
 import styles from './VideoCard.module.css';
 
@@ -47,9 +46,6 @@ export interface VideoCardProps {
   waitingFor?: string;
   /** Paused / unknown warning, or failed error text. */
   message?: string;
-  /** Empty card: show the Generate button instead of the model quality. */
-  showGenerate?: boolean;
-  onGenerate?(): void;
   /** Live card (S2-T15): the resolved poster image, drawn inside `.k-poster` on the states that draw a poster. */
   posterSrc?: string;
   onPosterError?(): void;
@@ -57,7 +53,7 @@ export interface VideoCardProps {
   posterKey?: string;
   /** Live card: the muted hover proxy, drawn over the poster in place of the play glyph. */
   proxySrc?: string;
-  /** Live card: replaces the refresh glyph of the failed and unknown cards (the Retry / Resubmit `k-iconbtn`). */
+  /** Live card: the unknown card's Resubmit control (DL-131: Retry and Generate live in the details panel). */
   retryControl?: ReactNode;
   /** Live card: rows under the bottom row (the resubmit confirm, an error line). */
   footer?: ReactNode;
@@ -188,8 +184,8 @@ export function VideoCard(p: VideoCardProps) {
       </div>
     );
   }
-  const retry = state === 'failed' || state === 'unknown';
-  const generate = (state === 'empty' || state === 'waiting') && p.showGenerate === true;
+  // DL-131: only the unknown card keeps a control (Resubmit); Retry and Generate live in the details panel.
+  const retry = state === 'unknown';
   return (
     <div className={cls} data-shot={shotId} {...rootProps}>
       <Poster {...p} />
@@ -203,17 +199,10 @@ export function VideoCard(p: VideoCardProps) {
       ) : (
         <div className="k-vcard__prompt">{p.prompt}</div>
       )}
-      <div className={retry || generate ? 'k-vcard__row nodrag' : 'k-vcard__row'}>
+      <div className={retry ? 'k-vcard__row nodrag' : 'k-vcard__row'}>
         <Avatars letters={p.avatars ?? []} />
         {retry ? (
           <span style={{ marginLeft: 'auto', color: 'var(--text-secondary)' }}>{p.retryControl === undefined ? <Icon name="refresh" size={15} /> : p.retryControl}</span>
-        ) : generate ? (
-          <span style={{ marginLeft: 'auto' }}>
-            <Button variant="secondary" size="sm" isDisabled={state === 'waiting'} onPress={p.onGenerate}>
-              <Icon name="sparkle" size={15} />
-              <span>Generate</span>
-            </Button>
-          </span>
         ) : (
           <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, color: 'var(--text-muted)' }}>
             <Icon name="mic" size={12} />

@@ -33,3 +33,28 @@
   font-size: calc(1em * 10 / 14);
   line-height:calc(1em * 14 / 10);
 }
+
+/* A prompt: a small box with its own vertical scroll; the preview button sits in its top-right corner. */
+.prompt {
+  position: relative;
+}
+.promptBox {
+  max-height: 96px;
+  overflow-y: auto;
+  line-height: 18px;
+  padding: var(--spacing-2) var(--spacing-8) var(--spacing-2) var(--spacing-3);
+  white-space: normal;
+  overscroll-behavior: contain;
+}
+.promptPreview {
+  position: absolute;
+  top: var(--spacing-1);
+  right: var(--spacing-1);
+}
+.promptFull {
+  max-height: 60vh;
+  overflow-y: auto;
+  line-height: 20px;
+  padding: var(--spacing-3);
+  white-space: pre-wrap;
+}

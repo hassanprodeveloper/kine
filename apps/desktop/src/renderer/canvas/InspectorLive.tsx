@@ -6,7 +6,8 @@ import type { CatalogModelsResult, ModelManifest, TakeDetailResult } from '@kine
 import { getKine } from '../kine';
 import { badgeFor, selectCardView } from '../cards/GenerationCard';
 import { Icon } from '../shell/icons';
-import { Button, Select, SelectItem } from '../ui/kit';
+import { Button, Dialog, Modal, Select, SelectItem } from '../ui/kit';
+import TakeCompare from '../overlay/TakeCompare';
 import { useKine, type KineState } from '../store';
 import { sortedScenes } from '../nodes/ScenesNode';
 import { resolveDefaultModel, useDefaultVideoModels, usableVideoModels, type VideoModelOption } from '../cards/ShotModel';
@@ -16,6 +17,7 @@ import { ShotCutsLive } from './ShotCutsLive';
 import { ShotLookPicker } from './ShotLookPicker';
 import { ShotPromptLive } from './ShotPromptLive';
 import { ShotIssuesLive } from './ShotIssuesLive';
+import { ShotVideoLive } from './ShotVideoLive';
 import { Inspector, InspectorProp, InspectorPrompt, InspectorSection, InspectorTakes, type TakeThumb } from './design/Inspector';
 
 /** Icon buttons wrap their label in a span: the kit Button treats a lone svg child as icon-only (K/Button.css `:has(> svg:only-child)`), fixing its width.
@@ -127,7 +129,23 @@ export interface InspectorCardViewProps {
   error: string | null;
   onApprove: () => void;
   onFinalize: () => void;
+  /** Re-roll: the same request as a new take (`card.generate`). Omitted = drawn disabled (markup tests, fixtures). */
+  onReroll?: () => void;
+  /** Compare: the newest take beside the current one. */
+  onCompare?: () => void;
 }
+
+/** What Compare shows: the newest take against the selected one, or against the one before it when the newest is selected. Null with fewer than two takes. */
+export function comparePair(takes: readonly { id: string; number: number; selected: boolean }[]): { next: string; current: string } | null {
+  if (takes.length < 2) return null;
+  const sorted = [...takes].sort((a, b) => a.number - b.number);
+  const latest = sorted[sorted.length - 1]!;
+  const current = latest.selected ? sorted[sorted.length - 2]! : (sorted.find((t) => t.selected) ?? sorted[sorted.length - 2]!);
+  return { next: latest.id, current: current.id };
+}
+
+/** Takes in these states can be generated again. */
+const REROLL_STATES: ReadonlySet<string> = new Set(['ready', 'cancelled', 'lost']);
 
 /** The inspector's empty-model option: "Default · <name>" once the resolved default is known (DL-93 (1)). */
 export function defaultOptionLabel(models: readonly VideoModelOption[], defaults?: { film: string | null; app: string | null }): string {
@@ -135,7 +153,7 @@ export function defaultOptionLabel(models: readonly VideoModelOption[], defaults
   return def === undefined ? 'Default' : `Default · ${def.name}`;
 }
 
-export function InspectorCardView({ data, catalog = null, defaults, onModel, onSetting, detail, busy, error, onApprove, onFinalize }: InspectorCardViewProps) {
+export function InspectorCardView({ data, catalog = null, defaults, onModel, onSetting, detail, busy, error, onApprove, onFinalize, onReroll, onCompare }: InspectorCardViewProps) {
   const thumbs: TakeThumb[] = data.takes.map((t) => ({ id: t.id, label: `T${t.number}`, poster: TAKE_POSTER, selected: t.selected }));
   const settings = detail?.request.settings ?? {};
   const duration = detail?.request.durationSec ?? data.duration;
@@ -164,15 +182,15 @@ export function InspectorCardView({ data, catalog = null, defaults, onModel, onS
       }
     >
       {data.shotId === '' ? null : <ShotIssuesLive cardId={data.cardId} />}
+      {data.shotId === '' ? null : <ShotVideoLive cardId={data.cardId} />}
       <InspectorSection title="Takes">
         <InspectorTakes takes={thumbs} />
         <div style={{ display: 'flex', gap: 8 }}>
-          {/* Re-roll and Compare have no specified behavior (U5): drawn, do nothing. */}
-          <Button variant="secondary" size="sm" style={NOWRAP}>
+          <Button variant="secondary" size="sm" style={NOWRAP} isDisabled={busy || onReroll === undefined || !REROLL_STATES.has(data.state)} onPress={onReroll}>
             <Icon name="refresh" size={15} />
             <span>Re-roll</span>
           </Button>
-          <Button variant="secondary" size="sm" style={NOWRAP}>
+          <Button variant="secondary" size="sm" style={NOWRAP} isDisabled={onCompare === undefined || comparePair(data.takes) === null} onPress={onCompare}>
             Compare
           </Button>
         </div>
@@ -323,6 +341,8 @@ export function InspectorLive({ cardId }: { cardId: string }) {
   const catalog = useCatalog();
   const defaults = useDefaultVideoModels();
   const projectId = useKine((s) => s.ui.projectId);
+  const [compare, setCompare] = useState<{ next: TakeDetailResult; current: TakeDetailResult } | null>(null);
+  const [compareBusy, setCompareBusy] = useState(false);
   const detail = useTakeDetail(data?.takeId ?? '', `${data?.state ?? ''}:${data?.approved === true}`);
   if (data === null) return <aside className="k-inspector" style={{ flex: 'none' }} aria-label="Inspector" />;
   const run = (name: 'take.approve' | 'take.finalize'): void => {
@@ -340,7 +360,35 @@ export function InspectorLive({ cardId }: { cardId: string }) {
       .command('shot.update', { shotId: data.shotId, ...payload }, `project:${projectId}`)
       .catch((err: unknown) => setError(message(err)));
   };
+  const stream = `project:${projectId ?? ''}` as const;
+  const reroll = (): void => {
+    setBusy(true);
+    setError(null);
+    getKine()
+      .command('card.generate', { cardId: data.cardId }, stream)
+      .catch((err: unknown) => setError(message(err)))
+      .finally(() => setBusy(false));
+  };
+  const openCompare = (): void => {
+    const pair = comparePair(data.takes);
+    if (pair === null || projectId === null) return;
+    setError(null);
+    const q = (takeId: string) => getKine().query('take.detail', { takeId }, stream);
+    Promise.all([q(pair.next), q(pair.current)])
+      .then(([next, current]) => setCompare({ next, current }))
+      .catch((err: unknown) => setError(message(err)));
+  };
+  const accept = (): void => {
+    if (compare === null) return;
+    setCompareBusy(true);
+    getKine()
+      .command('take.select', { takeId: compare.next.take.id }, stream)
+      .then(() => setCompare(null))
+      .catch((err: unknown) => setError(message(err)))
+      .finally(() => setCompareBusy(false));
+  };
   return (
+    <>
     <InspectorCardView
       data={data}
       catalog={catalog}
@@ -351,6 +399,14 @@ export function InspectorLive({ cardId }: { cardId: string }) {
       error={error}
       onApprove={() => run('take.approve')}
       onFinalize={() => run('take.finalize')}
+      onReroll={reroll}
+      onCompare={openCompare}
     />
+    <Modal isOpen={compare !== null} isDismissable onOpenChange={(o) => (o ? undefined : setCompare(null))}>
+      <Dialog aria-label="Compare takes" data-testid="take-compare-dialog">
+        {compare === null ? null : <TakeCompare projectId={projectId ?? ''} next={compare.next} current={compare.current} busy={compareBusy} error={error} onKeep={() => setCompare(null)} onAccept={accept} />}
+      </Dialog>
+    </Modal>
+    </>
   );
 }

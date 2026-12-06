@@ -14,7 +14,11 @@ test('C11 live-seeded: the waiting card has Generate disabled, approval enables 
   const waiting = page.locator('.k-vcard--waiting', { hasText: 'SH04' });
   await expect(waiting).toHaveCount(1);
   await expect(waiting.getByTestId('card-note')).toHaveText('After SH03 is approved');
-  const generate = waiting.getByRole('button', { name: 'Generate', exact: true });
+  // DL-131: Generate is in the details panel; the card has none.
+  await expect(waiting.getByRole('button', { name: 'Generate', exact: true })).toHaveCount(0);
+  await waiting.click({ position: { x: 20, y: 10 } });
+  const panel = page.getByRole('complementary', { name: 'Inspector' });
+  const generate = panel.getByRole('button', { name: 'Generate', exact: true });
   await expect(generate).toBeDisabled();
   await generate.dispatchEvent('click');
   expect(await page.evaluate(() => ((window as unknown as Win).__kineFixtureCommands as { type: string }[]).filter((c) => !['shot.preflight', 'node.place'].includes(c.type)))).toEqual([]);
@@ -31,7 +35,7 @@ test('C11 live-seeded: the waiting card has Generate disabled, approval enables 
   const empty = page.locator('.k-vcard--empty', { hasText: 'SH04' });
   await expect(empty).toHaveCount(1);
   expect(await page.evaluate(() => ((window as unknown as Win).__kineFixtureCommands as { type: string }[]).filter((c) => !['shot.preflight', 'node.place'].includes(c.type)))).toEqual([]); // approving submits nothing
-  await expect(empty.getByRole('button', { name: 'Generate', exact: true })).toBeEnabled();
-  await empty.getByRole('button', { name: 'Generate', exact: true }).click();
+  await expect(generate).toBeEnabled();
+  await generate.click();
   await expect.poll(() => page.evaluate(() => ((window as unknown as Win).__kineFixtureCommands as { type: string }[]).filter((c) => !['shot.preflight', 'node.place'].includes(c.type)).length)).toBe(1);
 });

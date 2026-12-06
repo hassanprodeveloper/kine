@@ -35,7 +35,7 @@ export function ShotPromptView({ preview, error, busy = false, onUseFormatted }:
     <InspectorSection title="Next prompt">
       {preview === null ? null : (
         <>
-          <InspectorPrompt>{preview.prompt}</InspectorPrompt>
+          <InspectorPrompt title="Next prompt">{preview.prompt}</InspectorPrompt>
           <div className="k-node__sub">
             {preview.chars} / {preview.maxChars} characters
           </div>

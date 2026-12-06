@@ -1,8 +1,8 @@
-// The shot card's model chip and the no-model warning row (DL-93 (3), A-93).
+// The shot's video-model helpers and the no-model warning row of its details panel (DL-93 (3), A-93, DL-131).
 import type { CatalogModelsResult } from '@kine/schema';
 import { useEffect, useState } from 'react';
 import { getKine } from '../kine';
-import { ModelChip, type ModelChipItem } from '../canvas/design/ModelChip';
+import type { ModelChipItem } from '../canvas/design/ModelChip';
 import { openDestination, useKine, type KineState } from '../store';
 import { Button } from '../ui/kit';
 import styles from './GenerationCard.module.css';
@@ -71,22 +71,21 @@ export function warningActions(usableModelCount: number): { chooseModel: boolean
   return usableModelCount === 0 ? { chooseModel: false, openProviders: true } : { chooseModel: true, openProviders: false };
 }
 
-export interface ShotModelRowProps {
-  shotKey: string;
-  projectId: string;
+export interface ShotModelWarningProps {
   /** `shot.model_id` from the store. */
   modelId: string | null;
   /** A `model_unavailable` result of Generate (its message). */
   unavailable: string | null;
-  disabled: boolean;
 }
 
-export function ShotModelRow({ shotKey, projectId, modelId, unavailable, disabled }: ShotModelRowProps) {
+/**
+ * DL-131: the warning row of the shot's details panel (it was the card's model row): the shot's own model is not a usable
+ * video model, or Generate was refused with `model_unavailable`. The Model select of the panel's Generation section changes
+ * it; Open Providers only when no video model is usable (DL-93 (3)).
+ */
+export function ShotModelWarning({ modelId, unavailable }: ShotModelWarningProps) {
   const defaults = useDefaultVideoModels();
   const [catalog, setCatalog] = useState<CatalogModelsResult | null>(null);
-  const [open, setOpen] = useState(false);
-  const [picked, setPicked] = useState<string | null | undefined>(undefined);
-  const [pickError, setPickError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
     getKine()
@@ -100,51 +99,21 @@ export function ShotModelRow({ shotKey, projectId, modelId, unavailable, disable
     };
   }, []);
   if (catalog === null) return null;
-  const current = picked === undefined ? modelId : picked;
   const models = usableVideoModels(catalog);
   const all = catalog.models.filter((m) => m.modality === 'video').map((m) => ({ id: m.id, name: m.displayName }));
-  const view = shotModelView(models, current, all, defaults.film, defaults.app);
-  const pick = (id: string): void => {
-    setOpen(false);
-    setPickError(null);
-    getKine()
-      .command('shot.update', { shotId: shotKey, modelId: id }, `project:${projectId}`)
-      .then(() => {
-        setPicked(id);
-        return undefined;
-      })
-      .catch((err: unknown) => setPickError(err instanceof Error ? err.message : String(err)));
-  };
-  const warn = view.unusable || unavailable !== null;
-  const actions = warningActions(models.length);
+  const view = shotModelView(models, modelId, all, defaults.film, defaults.app);
   const text = unavailable ?? (view.unusable ? `${view.label} is not available. Choose another model.` : null);
+  if (text === null) return null;
   return (
-    <>
-      <div className="k-vcard__row nodrag" data-testid="model-row">
-        <ModelChip label={view.label} items={view.items} open={open} onOpenChange={setOpen} onPick={pick} disabled={disabled} />
-      </div>
-      {warn && text !== null ? (
-        <div className="nodrag" data-testid="model-warning" role="alert">
-          <span className="caption k-vcard__warn">{text}</span>
-          <div className={styles['actions']}>
-            {actions.chooseModel ? (
-              <Button variant="secondary" size="sm" onPress={() => setOpen(true)}>
-                Choose model
-              </Button>
-            ) : null}
-            {actions.openProviders ? (
-              <Button variant="quiet" size="sm" onPress={() => openDestination('providers')}>
-                Open Providers
-              </Button>
-            ) : null}
-          </div>
+    <div data-testid="model-warning" role="alert">
+      <span className="caption k-vcard__warn">{text}</span>
+      {warningActions(models.length).openProviders ? (
+        <div className={styles['actions']}>
+          <Button variant="quiet" size="sm" onPress={() => openDestination('providers')}>
+            Open Providers
+          </Button>
         </div>
       ) : null}
-      {pickError !== null ? (
-        <div className={`caption ${styles['error']}`} role="alert">
-          {pickError}
-        </div>
-      ) : null}
-    </>
+    </div>
   );
 }

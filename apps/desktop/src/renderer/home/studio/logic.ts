@@ -134,17 +134,26 @@ export function panelSpecs(specs: readonly OptionSpec[]): OptionSpec[] {
 }
 
 /** U11-T03: the summary chip text, "16:9 · 10 s · 720p": each panel option's label for its current value. */
-export function settingsSummary(specs: readonly OptionSpec[], values: Readonly<Record<string, unknown>>): string {
+export function settingsSummary(specs: readonly OptionSpec[], values: Readonly<Record<string, unknown>>, sep = ' · '): string {
   return panelSpecs(specs)
     .map((s) => {
       const v = values[s.key] ?? s.default;
       return s.options?.find((o) => o.value === v)?.label ?? String(v);
     })
-    .join(' · ');
+    .join(sep);
 }
 
 /** U11-T03: width and height of an aspect-ratio value like "16:9"; null for words such as "auto". */
 export function ratioGlyph(value: unknown): { w: number; h: number } | null {
   const m = typeof value === 'string' ? /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(value) : null;
   return m === null ? null : { w: Number(m[1]), h: Number(m[2]) };
+}
+
+/** U11: drag-to-reorder for the references strip. The moved tiles keep their relative order and land before or after the target. */
+export function moveRefs(refs: readonly StudioRef[], keys: readonly string[], target: string, position: 'before' | 'after'): readonly StudioRef[] {
+  if (keys.includes(target) || !refs.some((r) => r.id === target)) return refs;
+  const moved = refs.filter((r) => keys.includes(r.id));
+  const rest = refs.filter((r) => !keys.includes(r.id));
+  const at = rest.findIndex((r) => r.id === target) + (position === 'after' ? 1 : 0);
+  return [...rest.slice(0, at), ...moved, ...rest.slice(at)];
 }

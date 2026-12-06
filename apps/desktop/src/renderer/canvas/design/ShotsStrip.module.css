@@ -10,3 +10,35 @@
   -webkit-mask-image: none;
   mask-image: none;
 }
+
+/* DL-131: the minimal shot card. A larger 16:9 poster (the reference card is 160 px), an extra-small badge, a small play button. */
+.scroll :global(.k-vcard) {
+  width: 232px;
+}
+
+.scroll :global(.k-poster) {
+  width: 214px;
+  height: 120px;
+}
+
+.scroll :global(.k-poster__tl .k-badge) {
+  height: 16px;
+  gap: 3px;
+  padding: 0 5px;
+  font: 500 9.5px/14px var(--font-sans);
+}
+
+.scroll :global(.k-poster__tl .k-badge svg) {
+  width: 9px;
+  height: 9px;
+}
+
+.scroll :global(.k-play) {
+  width: 20px;
+  height: 20px;
+}
+
+.scroll :global(.k-play svg) {
+  width: 10px;
+  height: 10px;
+}

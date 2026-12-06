@@ -35,9 +35,7 @@ export function ModelPicker({ models, type, selectedId, onPick, onManageProvider
       }}
     >
       <Button size="sm" data-testid="model-chip">
-        {selected !== undefined ? <span className="k-dot" style={{ color: 'var(--success)' }} /> : null}
         {selected?.name ?? 'No model'}
-        <Icon name="chevd" size={13} />
       </Button>
       <Popover placement="bottom start" hideArrow className={css['popover']}>
         <Dialog aria-label="Model" className={css['dialog']}>

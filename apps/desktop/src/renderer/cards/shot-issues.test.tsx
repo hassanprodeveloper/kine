@@ -45,11 +45,11 @@ describe('shot issues (DL-124)', () => {
     expect(issueSummary([w, { ...w, id: 'b', tone: 'danger' }])).toEqual({ count: 2, tone: 'danger', label: '2 issues, show details' });
   });
 
-  it('the poster chip shows the count and names what it does', () => {
+  it('the poster glyph names the count and what it does', () => {
     const html = renderToStaticMarkup(<IssuesChip summary={{ count: 3, tone: 'danger', label: '3 issues, show details' }} onOpen={() => undefined} />);
     expect(html).toContain('data-testid="issues-chip"');
     expect(html).toContain('aria-label="3 issues, show details"');
-    expect(html).toContain('>3<');
+    expect(html).not.toContain('>3<'); // DL-131: glyph only
   });
 
   it('the list shows each issue in full, with Regenerate and Dismiss on the stale chain', () => {
