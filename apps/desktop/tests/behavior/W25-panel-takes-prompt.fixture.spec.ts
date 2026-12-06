@@ -26,7 +26,7 @@ test('Compare is disabled with one take; with two it shows both and Accept selec
   await expect(panel.getByRole('button', { name: 'Compare' })).toBeDisabled();
 
   await page.goto('/?fixture=compare-takes&source=live');
-  const card = page.locator('[data-testid="generation-card"]:not(.k-vcard--waiting)').filter({ hasText: 'SH02' }).filter({ hasText: 'Ready' }).first();
+  const card = page.locator('[data-testid="generation-card"].k-vcard--ready').filter({ hasText: 'SH02' }).first();
   await expect(card).toBeVisible({ timeout: 15_000 });
   await card.click({ position: { x: 20, y: 10 } });
   const compare = panel.getByRole('button', { name: 'Compare' });

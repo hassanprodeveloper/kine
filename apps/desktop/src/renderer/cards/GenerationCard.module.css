@@ -32,12 +32,8 @@
   pointer-events: none;
 }
 
-/* DL-131: the poster's top-right warning glyph (the shot's issues). No reference draws it. */
+/* DL-131: the warning glyph (the shot's issues), in the meta line under the poster. No reference draws it. */
 .overlay {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  z-index: 1;
   display: flex;
 }
 
@@ -110,7 +106,7 @@
   padding: 0;
   border: 0;
   border-radius: var(--radius-full);
-  background: var(--scrim);
+  background: transparent;
   --kit-shadow: none;
   font: inherit;
   cursor: pointer;

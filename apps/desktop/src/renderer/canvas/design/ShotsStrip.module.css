@@ -11,24 +11,82 @@
   mask-image: none;
 }
 
-/* DL-131: the minimal shot card. A larger 16:9 poster (the reference card is 160 px), an extra-small badge, a small play button. */
+/* DL-131: the minimal shot card, drawn like a video list item: a large 16:9 poster on the strip, then the shot id and a meta line
+   below it, no box around it until the pointer is over it (then a soft tint). The reference card is a boxed 160 px card. */
 .scroll :global(.k-vcard) {
-  width: 232px;
+  width: 288px;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  transition: background-color 0.12s ease-out;
+}
+
+.scroll :global(.k-vcard:hover) {
+  background: var(--surface-field);
+}
+
+.scroll :global(.k-vcard--failed) {
+  border-color: var(--danger);
+}
+
+.scroll :global(.k-vcard--paused),
+.scroll :global(.k-vcard--unknown) {
+  border-color: var(--warning);
+}
+
+/* An empty card keeps its dashed outline, on the poster. */
+.scroll :global(.k-vcard--empty) {
+  background: transparent;
+  border-style: solid;
+  border-color: transparent;
+}
+
+.scroll :global(.k-vcard--empty .k-poster) {
+  border: 1px dashed var(--border-strong);
 }
 
 .scroll :global(.k-poster) {
-  width: 214px;
-  height: 120px;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-md);
 }
 
-.scroll :global(.k-poster__tl .k-badge) {
+.scroll :global(.k-vcard .k-progress) {
+  top: auto;
+  bottom: 1px;
+}
+
+/* The duration sits bottom-right of the poster, as on a video list. */
+.scroll :global(.k-pill--l) {
+  left: auto;
+  right: 6px;
+}
+
+.scroll :global(.k-vcard__prompt) {
+  height: auto;
+}
+
+.scroll :global(.k-vcard__err),
+.scroll :global(.k-vcard__warn) {
+  height: auto;
+  max-height: 32px;
+}
+
+.scroll :global(.k-vcard__q) {
+  color: var(--text-secondary);
+}
+
+.scroll :global(.k-vcard__row .k-badge) {
   height: 16px;
   gap: 3px;
   padding: 0 5px;
   font: 500 9.5px/14px var(--font-sans);
 }
 
-.scroll :global(.k-poster__tl .k-badge svg) {
+.scroll :global(.k-vcard__row .k-badge svg) {
   width: 9px;
   height: 9px;
 }

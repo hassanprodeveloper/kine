@@ -7,7 +7,7 @@ test.use({ viewport: { width: 3528, height: 1560 } });
 
 async function openOverlay(page: import('@playwright/test').Page): Promise<void> {
   await page.goto('/?fixture=compare-takes&source=live');
-  const card = page.locator('[data-testid="generation-card"]:not(.k-vcard--waiting)').filter({ hasText: 'SH02' }).filter({ hasText: 'Ready' }).first();
+  const card = page.locator('[data-testid="generation-card"].k-vcard--ready').filter({ hasText: 'SH02' }).first();
   await expect(card).toBeVisible({ timeout: 15_000 });
   await card.click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Report issue' }).click();

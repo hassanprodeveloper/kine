@@ -22,7 +22,11 @@ test('W24 static specimen: every state, its badge, its line and the single refre
     failed: 'Failed',
     unknown: 'Unknown',
   };
-  for (const [state, text] of Object.entries(badges)) await expect(card(state).locator('.k-poster__tl .k-badge'), state).toHaveText(text);
+  // DL-131: only an approved card shows a state badge, under the shot name; the other states show their line or poster text.
+  for (const [state, text] of Object.entries(badges)) {
+    if (state === 'approved') await expect(card(state).getByTestId('card-badge').locator('.k-badge'), state).toHaveText(text);
+    else await expect(card(state).getByTestId('card-badge'), state).toHaveCount(0);
+  }
 
   await expect(card('empty').locator('.k-poster')).toContainText('No video yet');
   await expect(card('waiting').locator('.k-poster')).toContainText('After SH03 is approved');
