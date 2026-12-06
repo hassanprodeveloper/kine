@@ -6,7 +6,7 @@
 
 /* U5-T12 (F6): a take thumbnail and its label chip. The chip carries its own opaque
    surface and text colour, so the label reads on any poster in both themes
-   (text on surface-card: 15.9:1 dark, 16.9:1 light). */
+   (text on surface-card: 14.4:1 dark, 17.9:1 light). */
 .take {
   position: relative;
   flex: none;
