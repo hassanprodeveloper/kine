@@ -148,6 +148,30 @@ export default function ProjectScreen() {
   }, [projectId]);
   const banners = useAppBanners();
 
+  const overlayOpen = useRef(false);
+  overlayOpen.current = overlayTakeId !== null;
+  // DUX15: opening a film focuses its first node once. Nodes render after the stream loads and may re-mount while it settles, so a lost focus (back on body) is retried for a short window; a dialog, overlay or focus elsewhere ends it.
+  useEffect(() => {
+    if (projectId === null) return;
+    let raf = 0;
+    let frames = 0;
+    let focused = false;
+    const tryFocus = (): void => {
+      const active = document.activeElement;
+      const lost = active === null || active === document.body;
+      if (!lost && !(focused && active.classList.contains('react-flow__node'))) return;
+      if (document.querySelector('[role="dialog"], [role="menu"]') !== null || overlayOpen.current) return;
+      const node = document.querySelector<HTMLElement>('[data-testid="root-canvas"] .react-flow__node');
+      if (node && lost) {
+        node.focus({ preventScroll: true });
+        focused = true;
+      }
+      if (++frames < 90) raf = requestAnimationFrame(tryFocus);
+    };
+    tryFocus();
+    return () => cancelAnimationFrame(raf);
+  }, [projectId]);
+
   // Esc closes the overlay first (13 §6), else the Element panel (DL-71). A dialog or field handling its own Esc is left alone.
   useEffect(() => {
     if (overlayTakeId === null && rightPanel !== 'element') return;

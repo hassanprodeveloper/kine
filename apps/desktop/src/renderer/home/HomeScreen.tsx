@@ -174,6 +174,19 @@ export default function HomeScreen() {
     main.addEventListener('scroll', onScroll, { passive: true });
     return () => main.removeEventListener('scroll', onScroll);
   }, []);
+  // DUX15: focus the Prompt once on mount (the studio can render a frame late); never over a dialog; preventScroll keeps the F6 restore.
+  useEffect(() => {
+    let raf = 0;
+    let frames = 0;
+    const tryFocus = (): void => {
+      if (document.querySelector('[role="dialog"]') !== null) return;
+      const el = pageRef.current?.querySelector<HTMLTextAreaElement>('textarea[aria-label="Prompt"]');
+      if (el) el.focus({ preventScroll: true });
+      else if (++frames < 60) raf = requestAnimationFrame(tryFocus);
+    };
+    tryFocus();
+    return () => cancelAnimationFrame(raf);
+  }, []);
   // The grid grows as its cards lay out, so the jump retries for a few frames until the offset is reachable; a user input stops it.
   useLayoutEffect(() => {
     if (restored.current || history.items.length === 0) return;
