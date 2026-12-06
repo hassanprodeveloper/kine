@@ -1,5 +1,6 @@
 // Settings → About (V15-T01, A-V15-T01-1): version, MIT licence, third-party notices, the ffmpeg source offer and the
-// data-honesty paragraph (12 §8). Not drawn in the handoff; built from the Settings `k-section` / `k-setup` rows.
+// data-honesty paragraph (12 §8). Not drawn in the handoff; built from the Settings section / `k-setup` rows.
+import { SettingsSection } from './SettingsSection';
 import { getKine } from '../kine';
 import { Switch } from '../ui/kit';
 import { Mono } from '../onboarding/SetupRow';
@@ -27,7 +28,7 @@ export function AboutSection({ version = null, releaseRepo = null, updates, onCh
     onChange ??
     ((patch: { 'updates.check'?: boolean; 'updates.channel'?: 'latest' | 'beta' }) => void getKine().command('settings.update', { patch }).catch(() => undefined));
   return (
-    <section className="k-section" data-settings-section="about">
+    <SettingsSection name="about">
       <div className="k-setup">
         <div className="k-setup__row" data-about="version">
           <div className="k-setup__main">
@@ -86,6 +87,6 @@ export function AboutSection({ version = null, releaseRepo = null, updates, onCh
           </div>
         </div>
       </div>
-    </section>
+    </SettingsSection>
   );
 }

@@ -1,7 +1,8 @@
-// Settings page (DL-102): Defaults (default video and image model, DL-102 (1)), Storage (films folder, free space, Reveal data folder), Setup (Run setup again) and About (V15-T01). Sections are `k-section`
+// Settings page (DL-102): Defaults (default video and image model, DL-102 (1)), Storage (films folder, free space, Reveal data folder), Setup (Run setup again) and About (V15-T01). Sections are section
 // blocks holding `k-setup`-style rows (setup-spec.html "Check row states"); the page head is the Providers/Skills one (A-97).
 import { useEffect, useState } from 'react';
 import type { CatalogModelsResult, StorageUsageResult } from '@kine/schema';
+import { SettingsSection } from './SettingsSection';
 import { getKine } from '../kine';
 import { messageOf } from '../home/ProjectList';
 import { Button, Select, SelectItem } from '../ui/kit';
@@ -99,7 +100,7 @@ export function SettingsView({ usage = null, pending = null, onDeleteTakes, onPu
     <>
       <PageHead title="Settings" text="Default models, where Kine keeps your films, and the first-run setup." />
       {error !== null ? <div role="alert" className="body" style={{ color: 'var(--danger)', marginBottom: 'var(--space-3)' }}>{error}</div> : null}
-      <section className="k-section" data-settings-section="defaults">
+      <SettingsSection name="defaults">
         <div className="k-setup">
           <DefaultSelect id="settings-default-video" label="Default video model" options={videoModels} value={videoModel} onChange={(v) => onDefault?.('videoModel', v)} />
           <DefaultSelect id="settings-default-image" label="Default image model" options={imageModels} value={imageModel} onChange={(v) => onDefault?.('imageModel', v)} />
@@ -116,8 +117,8 @@ export function SettingsView({ usage = null, pending = null, onDeleteTakes, onPu
             </Select>
           </div>
         </div>
-      </section>
-      <section className="k-section" data-settings-section="storage">
+      </SettingsSection>
+      <SettingsSection name="storage">
         <div className="k-setup">
           <div className="k-setup__row">
             <div className="k-setup__main">
@@ -179,8 +180,8 @@ export function SettingsView({ usage = null, pending = null, onDeleteTakes, onPu
             </>
           ) : null}
         </div>
-      </section>
-      <section className="k-section" data-settings-section="setup">
+      </SettingsSection>
+      <SettingsSection name="setup">
         <div className="k-setup">
           <div className="k-setup__row">
             <div className="k-setup__main">
@@ -192,7 +193,7 @@ export function SettingsView({ usage = null, pending = null, onDeleteTakes, onPu
             </Button>
           </div>
         </div>
-      </section>
+      </SettingsSection>
       <AboutSection version={appVersion} />
     </>
   );
