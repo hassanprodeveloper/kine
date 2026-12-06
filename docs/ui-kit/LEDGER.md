@@ -14,7 +14,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U4 | cut: 5 cards; order T01 → {T02 ∥ T05} → {T03 ∥ T04} (A-U4-1) | verifier PASS (DL-125) |
 | U5 | cut: 7 cards; order T01 → {T02 ∥ T03 ∥ T04 ∥ T05 ∥ T07} → T06 (A-U5-2, A-U5-3) | verifier PASS (DL-125) |
 | U6 | cut: 6 cards; order {T05 ∥ T02} → {T01 ∥ T03 ∥ T04 ∥ T06} (A-U6-1, A-U6-5) | verifier PASS (DL-125) |
-| U7 | rows (cut after P0 go) | owner-approved shots |
+| U7 | cut: 7 cards; order lane S T01 → {T02 ∥ T07 ∥ T03}, lane E T04 → T05 → T06 (A-U7-1, A-U7-2) | verifier PASS (DL-125) |
 | U8 | rows (cut after P0 go) | owner-approved shots |
 | U9 | rows (cut after P0 go) | owner-approved shots |
 | U10 | rows (cut after P0 go) | owner-approved shots |
@@ -57,6 +57,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U4-T06 | done | kine-builder | kine-reviewer | 655aa701 | 2 |
 | U4-T07 | done | kine-builder | kine-reviewer | fb2ca123 | 2 |
 | U4-T08 | done | kine-builder | kine-reviewer | 4e82112a | 1 |
+| U4-T09 | todo | kine-builder | kine-reviewer | | 0 |
 | U5-T01 | done | kine-builder | kine-reviewer | 30c25955 | 2 |
 | U5-T02 | done | kine-builder | kine-reviewer | 8f51a540 | 2 |
 | U5-T03 | done | kine-builder | kine-reviewer | 633c5745 | 3 |
@@ -77,6 +78,13 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U6-T03 | todo | kine-builder | kine-reviewer | | 0 |
 | U6-T04 | todo | kine-builder | kine-reviewer | | 0 |
 | U6-T06 | todo | kine-builder | kine-reviewer | | 0 |
+| U7-T01 | todo | kine-builder | kine-reviewer | | 0 |
+| U7-T04 | todo | kine-builder | kine-reviewer | | 0 |
+| U7-T02 | todo | kine-builder | kine-reviewer | | 0 |
+| U7-T07 | todo | kine-builder | kine-reviewer | | 0 |
+| U7-T03 | todo | kine-builder | kine-reviewer | | 0 |
+| U7-T05 | todo | kine-builder | kine-reviewer | | 0 |
+| U7-T06 | todo | kine-builder | kine-reviewer | | 0 |
 
 ## Token use per slice (owner fills from `out/run/usage.tsv` at slice close)
 
