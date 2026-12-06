@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { SceneBibleSchema, type SceneBible } from '@kine/schema';
 import { getKine } from '../kine';
+import { Button, TextField, ToggleButton, ToggleButtonGroup } from '../ui/kit';
+import styles from './SceneSections.module.css';
 
 export interface BibleCharacter {
   subjectId: string;
@@ -109,42 +111,47 @@ export function BibleForm({
     <div className="k-section" data-scene="bible-form">
       <div className="k-overline">Scene bible</div>
       {FIELDS.map(([k, label]) => (
-        <label key={k} className="k-field">
-          <span className="k-field__label">{label}</span>
-          <span className="k-input">
-            <input value={draft[k]} onChange={(e) => onChange({ ...draft, [k]: e.target.value })} />
-          </span>
-        </label>
+        <TextField key={k} label={label} value={draft[k]} onChange={(v) => onChange({ ...draft, [k]: v })} />
       ))}
       <div className="k-field">
-        <span className="k-field__label">Present</span>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {characters.map((c) => {
-            const on = draft.present.some((p) => p.subjectId === c.subjectId);
-            return (
-              <button key={c.subjectId} type="button" className={on ? 'k-chip k-chip--selected' : 'k-chip'} aria-pressed={on} onClick={() => onChange({ ...draft, present: togglePresent(draft.present, c) })}>
-                {c.name}
-              </button>
-            );
-          })}
-        </div>
+        <span className="k-field__label" id="bible-present-label">Present</span>
+        <ToggleButtonGroup
+          aria-label="Present in this scene"
+          selectionMode="multiple"
+          className={styles.present}
+          selectedKeys={new Set(draft.present.flatMap((p) => (p.subjectId === null ? [] : [p.subjectId])))}
+          onSelectionChange={(keys) => {
+            let present = draft.present;
+            for (const c of characters) if (keys.has(c.subjectId) !== present.some((p) => p.subjectId === c.subjectId)) present = togglePresent(present, c);
+            onChange({ ...draft, present });
+          }}
+        >
+          {characters.map((c) => (
+            <ToggleButton key={c.subjectId} id={c.subjectId} variant="secondary">
+              {c.name}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
       </div>
       <div className="k-field">
         <span className="k-field__label">Carries over</span>
         {draft.carriesOver.map((row, i) => (
-          <div key={i} style={{ display: 'flex', gap: 6 }}>
-            <span className="k-input" style={{ flex: 1 }}>
-              <input aria-label={`Carries over ${i + 1}`} value={row} onChange={(e) => onChange({ ...draft, carriesOver: draft.carriesOver.map((r, j) => (j === i ? e.target.value : r)) })} />
-            </span>
-            <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={() => onChange({ ...draft, carriesOver: draft.carriesOver.filter((_, j) => j !== i) })}>
+          <div key={i} className={styles.row}>
+            <TextField
+              aria-label={`Carries over ${i + 1}`}
+              className={styles.grow}
+              value={row}
+              onChange={(v) => onChange({ ...draft, carriesOver: draft.carriesOver.map((r, j) => (j === i ? v : r)) })}
+            />
+            <Button variant="secondary" size="sm" onPress={() => onChange({ ...draft, carriesOver: draft.carriesOver.filter((_, j) => j !== i) })}>
               Remove
-            </button>
+            </Button>
           </div>
         ))}
         <div>
-          <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={() => onChange({ ...draft, carriesOver: [...draft.carriesOver, ''] })}>
+          <Button variant="secondary" size="sm" onPress={() => onChange({ ...draft, carriesOver: [...draft.carriesOver, ''] })}>
             Add
-          </button>
+          </Button>
         </div>
       </div>
       {error === null ? null : (
@@ -154,13 +161,13 @@ export function BibleForm({
           </span>
         </div>
       )}
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" className="k-btn k-btn--primary" disabled={busy} onClick={onSave}>
+      <div className={styles.actions}>
+        <Button variant="primary" isDisabled={busy} onPress={onSave}>
           Save
-        </button>
-        <button type="button" className="k-btn k-btn--secondary" onClick={onCancel}>
+        </Button>
+        <Button variant="secondary" onPress={onCancel}>
           Cancel
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -203,13 +210,13 @@ export function BibleTab({ sceneId, projectId, bible, characters, onChanged }: {
       <div className="k-section" data-scene="bible-empty">
         <div className="k-overline">Scene bible</div>
         <div className="k-node__sub" style={{ whiteSpace: 'normal' }}>No scene bible yet.</div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" className="k-btn k-btn--primary" disabled={busy} aria-busy={busy} onClick={() => void write()}>
+        <div className={styles.actions}>
+          <Button variant="primary" isDisabled={busy} aria-busy={busy} onPress={() => void write()}>
             {busy ? 'Writing…' : 'Write with Claude'}
-          </button>
-          <button type="button" className="k-btn k-btn--secondary" disabled={busy} onClick={() => setDraft(emptyBibleDraft())}>
+          </Button>
+          <Button variant="secondary" isDisabled={busy} onPress={() => setDraft(emptyBibleDraft())}>
             Write by hand
-          </button>
+          </Button>
         </div>
         {error === null ? null : (
           <div className="k-field k-field--error">
@@ -224,9 +231,9 @@ export function BibleTab({ sceneId, projectId, bible, characters, onChanged }: {
       <BibleView bible={current} />
       <div className="k-section">
         <div>
-          <button type="button" className="k-btn k-btn--secondary" onClick={() => setDraft(draftFromBible(current))}>
+          <Button variant="secondary" onPress={() => setDraft(draftFromBible(current))}>
             Edit
-          </button>
+          </Button>
         </div>
       </div>
     </>

@@ -5,7 +5,6 @@ import { commandSchemas } from '@kine/schema';
 import { INITIAL_PACK, livePackBridge, NOTHING_TO_PACK_TEXT, PACK_CHANGED_TEXT, PackView, packController, type PackState } from './PackPreview';
 
 type ScenePackPreviewResult = QueryMap['scene.packPreview']['result'];
-vi.mock('../sheets/Dialog', () => ({ Dialog: ({ children }: { children: unknown }) => <div data-dialog>{children as never}</div> }));
 const command = vi.fn().mockResolvedValue({});
 vi.mock('../kine', () => ({ getKine: () => ({ command, query: () => Promise.resolve(livePreview()) }) }));
 const U = ['01JABCDEFGHJKMNPQRSTVWXYZ0', '01JABCDEFGHJKMNPQRSTVWXYZ1', '01JABCDEFGHJKMNPQRSTVWXYZ2'];
@@ -47,14 +46,15 @@ describe('pack preview (CT-04)', () => {
     await t.ctl.open();
     const html = view(t.state());
     expect(html).toContain(NOTHING_TO_PACK_TEXT);
-    expect(html).not.toContain('k-btn--primary');
+    expect(html).not.toContain('data-variant="primary"');
   });
   it('confirm dialog warns and sends the preview groups, then refetches', async () => {
     const p = full();
     const t = setup(p);
     await t.ctl.open();
     t.ctl.askPack();
-    expect(view(t.state())).toContain('replaced by the formatted prompt');
+    // The kit Modal portals, so static markup cannot show the dialog; the confirm state and the keyboard check cover it (A-U7-T07-1).
+    expect(t.state().confirming).toBe(true);
     await t.ctl.confirm();
     expect(t.bridge.pack).toHaveBeenCalledWith({ sceneId: 's1', groups: [['shot-aa01', 'shot-bb02'], ['shot-cc03']] });
     expect(t.bridge.load).toHaveBeenCalledTimes(2);

@@ -3,7 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { quoteLabel, type CommandMap, type PackFlag, type PackGroup, type QueryMap } from '@kine/schema';
 import { getKine } from '../kine';
 import { useKine } from '../store';
-import { Dialog } from '../sheets/Dialog';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal } from '../ui/kit';
+import styles from './SceneSections.module.css';
+
+const ALERT = 'alertdialog' as const;
 
 type ScenePackPreviewResult = QueryMap['scene.packPreview']['result'];
 type ScenePackPayload = CommandMap['scene.pack']['payload'];
@@ -85,9 +88,9 @@ export function PackView({ state, opened, onOpen, onAskPack, onCancel, onConfirm
     <div className="k-section" data-scene="pack-preview">
       <div className="k-overline">Pack shots</div>
       {!opened ? (
-        <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={onOpen}>
+        <Button variant="secondary" size="sm" onPress={onOpen}>
           Preview packing
-        </button>
+        </Button>
       ) : p === null ? null : (
         <>
           {p.groups.map((g) => (
@@ -101,9 +104,9 @@ export function PackView({ state, opened, onOpen, onAskPack, onCancel, onConfirm
           <div>Now: {quoteLabel(p.current)}</div>
           <div>Packed: {quoteLabel(p.packed)}</div>
           {p.changed ? (
-            <button type="button" className="k-btn k-btn--primary k-btn--sm" disabled={state.busy} onClick={onAskPack}>
+            <Button variant="primary" size="sm" isDisabled={state.busy} onPress={onAskPack}>
               Pack shots
-            </button>
+            </Button>
           ) : (
             <div>{NOTHING_TO_PACK_TEXT}</div>
           )}
@@ -111,19 +114,22 @@ export function PackView({ state, opened, onOpen, onAskPack, onCancel, onConfirm
       )}
       {state.message !== null ? <div className="k-field--error">{state.message}</div> : null}
       {state.confirming && p !== null ? (
-        <Dialog title="Pack shots?" onClose={onCancel} width={460}>
-          <p className="k-dialog__text">
-            Edited prompts of the merged shots are replaced by the formatted prompt. Nothing generates.
-          </p>
-          <div className="k-dialog__actions">
-            <button type="button" className="k-btn k-btn--secondary" onClick={onCancel}>
-              Cancel
-            </button>
-            <button type="button" className="k-btn k-btn--primary" disabled={state.busy} onClick={onConfirm}>
-              Pack shots
-            </button>
-          </div>
-        </Dialog>
+        <Modal isOpen onOpenChange={(o) => { if (!o) onCancel(); }} className={`react-aria-Modal ${styles.confirm}`}>
+          <Dialog role={ALERT}>
+            <Heading slot="title">Pack shots?</Heading>
+            <DialogBody>
+              Edited prompts of the merged shots are replaced by the formatted prompt. Nothing generates.
+            </DialogBody>
+            <DialogFooter>
+              <Button variant="secondary" size="sm" autoFocus onPress={onCancel}>
+                Cancel
+              </Button>
+              <Button variant="primary" size="sm" isDisabled={state.busy} onPress={onConfirm}>
+                Pack shots
+              </Button>
+            </DialogFooter>
+          </Dialog>
+        </Modal>
       ) : null}
     </div>
   );

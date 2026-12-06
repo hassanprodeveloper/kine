@@ -4,7 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import { quoteLabel, type LadderRung, type SceneFixRoundQuoteResult } from '@kine/schema';
 import { getKine } from '../kine';
 import { useKine } from '../store';
-import { Dialog } from '../sheets/Dialog';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal } from '../ui/kit';
+import styles from './SceneSections.module.css';
+
+const ALERT = 'alertdialog' as const;
 
 export const RUNG_LABELS: Record<LadderRung, string> = {
   prompt_edit: 'Edit the prompt',
@@ -101,9 +104,9 @@ export function FixRoundView({ state, opened, onOpen, onAskRun, onCancel, onConf
     <div className="k-section" data-scene="fix-round">
       <div className="k-overline">Fix round</div>
       {!opened ? (
-        <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={onOpen}>
+        <Button variant="secondary" size="sm" onPress={onOpen}>
           Fix round
-        </button>
+        </Button>
       ) : q === null ? null : (
         <>
           {q.items.length === 0 && q.needsYou.length === 0 && q.openRound === null ? <div>{EMPTY_TEXT}</div> : null}
@@ -122,32 +125,35 @@ export function FixRoundView({ state, opened, onOpen, onAskRun, onCancel, onConf
           {q.openRound !== null ? (
             <>
               <div>Fix round running</div>
-              <button type="button" className="k-btn k-btn--secondary k-btn--sm" disabled={state.busy} onClick={onRecheck}>
+              <Button variant="secondary" size="sm" isDisabled={state.busy} onPress={onRecheck}>
                 Re-check
-              </button>
+              </Button>
             </>
           ) : q.items.length > 0 ? (
-            <button type="button" className="k-btn k-btn--primary k-btn--sm" disabled={state.busy} onClick={onAskRun}>
+            <Button variant="primary" size="sm" isDisabled={state.busy} onPress={onAskRun}>
               Run fix round
-            </button>
+            </Button>
           ) : null}
         </>
       )}
       {state.message !== null ? <div className="k-field--error">{state.message}</div> : null}
       {state.confirming && q !== null ? (
-        <Dialog title="Run fix round?" onClose={onCancel} width={460}>
-          <p className="k-dialog__text">
-            This revises {q.items.length} {q.items.length === 1 ? 'take' : 'takes'} and spends {quoteLabel(q.quote)}.
-          </p>
-          <div className="k-dialog__actions">
-            <button type="button" className="k-btn k-btn--secondary" onClick={onCancel}>
-              Cancel
-            </button>
-            <button type="button" className="k-btn k-btn--primary" disabled={state.busy} onClick={onConfirm}>
-              Run fix round
-            </button>
-          </div>
-        </Dialog>
+        <Modal isOpen onOpenChange={(o) => { if (!o) onCancel(); }} className={`react-aria-Modal ${styles.confirm}`}>
+          <Dialog role={ALERT}>
+            <Heading slot="title">Run fix round?</Heading>
+            <DialogBody>
+              This revises {q.items.length} {q.items.length === 1 ? 'take' : 'takes'} and spends {quoteLabel(q.quote)}.
+            </DialogBody>
+            <DialogFooter>
+              <Button variant="secondary" size="sm" autoFocus onPress={onCancel}>
+                Cancel
+              </Button>
+              <Button variant="primary" size="sm" isDisabled={state.busy} onPress={onConfirm}>
+                Run fix round
+              </Button>
+            </DialogFooter>
+          </Dialog>
+        </Modal>
       ) : null}
     </div>
   );

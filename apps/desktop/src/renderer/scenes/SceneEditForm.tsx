@@ -1,6 +1,8 @@
 // Manual scene editing (C-09, A-V17-T17-1): an inline form on the Scene tab for the fields `scene.update` takes
-// (slugline, summary, estimated duration). Built from `k-field` / `k-input`; the location stays with Edit with Claude.
+// (slugline, summary, estimated duration). Built from kit text fields; the location stays with Edit with Claude.
 import { useState } from 'react';
+import { Button, TextArea, TextField } from '../ui/kit';
+import styles from './SceneSections.module.css';
 
 export interface SceneEditValues {
   slugline: string;
@@ -72,32 +74,21 @@ export function SceneEditForm({ initial, onSave, onCancel }: SceneEditFormProps)
         void save();
       }}
     >
-      <div className="k-field">
-        <label className="k-field__label" htmlFor="scene-edit-slugline">Slugline</label>
-        <input id="scene-edit-slugline" className="k-input" value={values.slugline} onChange={(e) => set('slugline', e.target.value)} />
-      </div>
-      <div className="k-field">
-        <label className="k-field__label" htmlFor="scene-edit-summary">Summary</label>
-        <div className="k-input k-input--area">
-          <textarea id="scene-edit-summary" rows={3} value={values.summary} onChange={(e) => set('summary', e.target.value)} />
-        </div>
-      </div>
-      <div className="k-field">
-        <label className="k-field__label" htmlFor="scene-edit-duration">Estimated duration (seconds)</label>
-        <input id="scene-edit-duration" className="k-input" inputMode="numeric" value={values.duration} onChange={(e) => set('duration', e.target.value)} />
-      </div>
+      <TextField label="Slugline" value={values.slugline} onChange={(v) => set('slugline', v)} />
+      <TextArea label="Summary" value={values.summary} onChange={(v) => set('summary', v)} />
+      <TextField label="Estimated duration (seconds)" inputMode="numeric" value={values.duration} onChange={(v) => set('duration', v)} />
       {error === null ? null : (
         <div className="k-field__help" role="alert">
           {error}
         </div>
       )}
-      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-        <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={onCancel}>
+      <div className={styles.actionsEnd}>
+        <Button variant="secondary" size="sm" onPress={onCancel}>
           Cancel
-        </button>
-        <button type="submit" className="k-btn k-btn--primary k-btn--sm" disabled={busy}>
+        </Button>
+        <Button type="submit" variant="primary" size="sm" isDisabled={busy}>
           Save
-        </button>
+        </Button>
       </div>
     </form>
   );
