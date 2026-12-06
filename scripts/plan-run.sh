@@ -184,6 +184,7 @@ Fix it with a new commit, re-run the gate, reply in at most 60 words."
   head=$(git -C "$root" rev-parse --short HEAD)
   ledger "$id" done "$head" "$attempt"
   git -C "$root" add $PD/LEDGER.md && git -C "$root" commit -q -m "docs($scope): record $id" || die "$id: ledger commit"
+  pkill -f "$wt/" 2>/dev/null || true   # a fixtures server this row left behind would hold its port for the next rows
   git -C "$root" worktree remove --force "$wt" && git -C "$root" branch -q -D "task/$id"
   rmdir "$run/merge.lock" 2>/dev/null
   say "$id: merged ($head, $attempt attempt(s)); $(awk -F'\t' -v i="$id" '$2==i {n+=$5+$6+$7; u+=$10} END {printf "%.1fM input tokens, %.2f API-USD equivalent", n/1e6, u}' "$usage")"
@@ -214,7 +215,7 @@ close() { # S<n>
   claude_call "$s" verify "$wt" "$dir/verify.json" --agent kine-verifier --max-turns 120 "${TOOLS_READ[@]}" \
     "Verify slice $s per $PD/RUNBOOK.md (slice close). Conventions: $PD/CONVENTIONS.md. Cards: $PD/tasks/$s-*.md. Judge design by the rules in $PD/DESIGN-CHECKS.md and DL-128: the close FAILS only on a blocker (a red gate, a card acceptance line not met, spec drift, a Lens 1 accessibility failure, or an overlay without a surface). Write every other finding (rule number, screen, measured value) to $PD/verification/$s.advisory.md; they never fail the slice or become fix rows. No blocker is RESULT: PASS. Write $PD/verification/$s.md ending with RESULT: PASS or RESULT: FAIL and a fix list; list the live screenshots (out/gate/$s/*.live.png) with their percents for the owner. Reply in at most 80 words."
   field "$dir/verify.json" result
-  git -C "$wt" add $PD/verification/"$s".md && git -C "$wt" commit -q -m "docs($scope): record $s slice verification"
+  git -C "$wt" add -A $PD/verification && git -C "$wt" commit -q -m "docs($scope): record $s slice verification"
   passed "$wt/$PD/verification/$s.md" || die "$s: verification FAIL; worktree kept at $wt (fix rows with new cards, then close again)"
   until mkdir "$run/merge.lock" 2>/dev/null; do sleep 5; done
   trap 'rmdir "$run/merge.lock" 2>/dev/null' EXIT
