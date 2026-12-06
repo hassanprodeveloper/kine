@@ -22,8 +22,12 @@ describe('FormMessage', () => {
     expect(screen.getByRole('status')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
-  it('renders inside a Form (the :not rule is checked in the live page, see the report)', () => {
+  it('renders inside a Form and the boxed alert rule excludes it', async () => {
     render(<Form><FormMessage>Bad</FormMessage></Form>);
     expect(screen.getByRole('alert').className).toContain('react-aria-FormMessage');
+    // vitest serves empty CSS text, so the stylesheet is read from disk (test-only Node access).
+    const { readFile } = await import('node:fs/promises');
+    const css = await readFile('src/renderer/ui/kit/Form.css', 'utf8');
+    expect(css).toContain(".react-aria-Form [role='alert']:not(.react-aria-FormMessage)");
   });
 });
