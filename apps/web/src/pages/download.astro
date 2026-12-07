@@ -4,11 +4,11 @@ import Downloads from '../components/Downloads.astro';
 const description = 'Download Kine for macOS (Apple Silicon and Intel) and Windows. Install steps, first-launch warnings and checksums.';
 ---
 <Base title="Download" description={description}>
-  <section>
+  <section class="field f-ink">
     <div class="wrap prose">
-      <h1>Download Kine</h1>
-      <p>Kine is free. Choose the installer that matches your computer.</p>
-      <Downloads />
+      <h1 class="d">Download<br />Kine</h1>
+      <p class="sub" style="margin-bottom:32px">Kine is free. Choose the installer that matches your computer.</p>
+      <Downloads level="h2" />
       <h2>Installing on macOS</h2>
       <ol>
         <li>Open the <code>.dmg</code> and drag Kine to Applications.</li>

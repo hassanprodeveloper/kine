@@ -2,26 +2,20 @@
 // All of it is skipped (content shows in its final state) when the visitor prefers reduced motion.
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Headroom nav
-const header = document.querySelector<HTMLElement>('header.site');
-if (header && !reduce) {
-  let last = scrollY;
-  let ticking = false;
-  addEventListener(
-    'scroll',
-    () => {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(() => {
-        const y = scrollY;
-        header.classList.toggle('is-hidden', y > last && y > 160);
-        last = y;
-        ticking = false;
-      });
-    },
-    { passive: true },
-  );
-  header.addEventListener('focusin', () => header.classList.remove('is-hidden'));
+// Timecode: scroll position scrubs a 2-hour runtime at 24 fps (decorative, aria-hidden).
+const tc = document.querySelector<HTMLElement>('[data-tc] b');
+if (tc) {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  let queued = false;
+  const paint = () => {
+    queued = false;
+    const max = document.documentElement.scrollHeight - innerHeight;
+    const p = max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0;
+    const f = Math.round(p * 7200 * 24);
+    tc.textContent = `${pad(Math.floor(f / 86400))}:${pad(Math.floor(f / 1440) % 60)}:${pad(Math.floor(f / 24) % 60)}:${pad(f % 24)}`;
+  };
+  addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(paint); } }, { passive: true });
+  paint();
 }
 
 // Scroll reveal (hidden start state exists only when <html class="reveal-ready">, set in <head> if motion is allowed)

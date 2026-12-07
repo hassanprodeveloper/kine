@@ -37,25 +37,36 @@ const jsonLd = [
   },
 ];
 ---
-<Base title="Kine" description={description} jsonLd={jsonLd}>
-  <section class="hero">
+<Base title="Kine" description={description} jsonLd={jsonLd} timecode>
+  <section class="field f-violet hero">
     <div class="wrap">
-      <h1 data-in style="--i:0">Script to final cut, with characters that stay the same.</h1>
-      <p class="lead" data-in style="--i:1">
-        Kine is an open-source AI film studio that runs on your computer. Plan a story, build your cast, generate every shot and
-        export a finished film, for long-form work from 20 minutes to 2 hours.
-      </p>
-      <div class="cta" data-in style="--i:2">
-        <a class="btn" href="/download">Download for macOS or Windows</a>
-        <a class="btn secondary" href={REPO_URL}>View on GitHub</a>
+      <div class="slate mono" data-in style="--i:0" aria-label="Project details">
+        <div>Prod<b>Kine</b></div><div>Scene<b>01</b></div><div>Take<b>01</b></div><div>Format<b>16:9</b></div><div>Licence<b>MIT</b></div>
       </div>
-      <p class="fine" data-in style="--i:3">Free · MIT licensed · Apple Silicon, Intel Mac and Windows</p>
-      <div class="shot" data-in>
+      <h1 class="d">
+        <span class="line"><span style="--i:0">Script to</span></span>
+        <span class="line"><span style="--i:1">final cut.</span></span>
+      </h1>
+      <div class="intro">
+        <div>
+          <p class="lead" data-in style="--i:1">
+            Kine is an open-source AI film studio that runs on your computer. Plan the story, build a cast that stays the same in every shot,
+            generate each scene, and export a finished film from 20 minutes to 2 hours.
+          </p>
+          <p class="meta" data-in style="--i:2">Free · Apple Silicon, Intel Mac and Windows · no account</p>
+        </div>
+        <div class="cta" data-in style="--i:2">
+          <a class="btn" href="/download">Download Kine</a>
+          <a class="btn ghost" href={REPO_URL}>View on GitHub</a>
+        </div>
+      </div>
+      <div class="monitor">
+        <span class="burn" aria-hidden="true">S02 · SH03 · TC 00:14:22:06</span>
         <Image
           src={canvas}
           alt="The Kine canvas: a film's pipeline in the sidebar, scenes laid out as rows of shot cards with approval and generation status, and a shot inspector on the right."
           widths={[640, 1024, 1440]}
-          sizes="(min-width: 1080px) 1040px, 100vw"
+          sizes="(min-width: 1280px) 1100px, 100vw"
           loading="eager"
           fetchpriority="high"
           format="webp"
@@ -64,23 +75,13 @@ const jsonLd = [
     </div>
   </section>
 
-  <section style="padding-top:24px">
+  <section class="field f-ink" id="flow">
     <div class="wrap">
-      <div class="stats" data-reveal>
-        <div><b class="mono" data-count="25">25</b><span>models across five provider families</span></div>
-        <div><b class="mono" data-count="5">5</b><span>providers: BytePlus, Kling, MiniMax, Google, OpenAI</span></div>
-        <div><b class="mono">240–720</b><span>shots in one hour of film, kept in order on one canvas</span></div>
-        <div><b class="mono" data-count="0">0</b><span>bytes sent to Kine's authors. No server, no telemetry</span></div>
-      </div>
-    </div>
-  </section>
-
-  <section id="flow">
-    <div class="wrap">
-      <h2 data-reveal>Watch a scene come together</h2>
-      <p class="sub" data-reveal>Every film moves through the same visible pipeline. Inside a scene, you draft cheaply, review, and approve shot by shot.</p>
-      <ol class="pipe" data-reveal aria-label="Kine pipeline: Idea, Script, Elements, Scenes, Shots, Film">
-        {['Idea', 'Script', 'Elements', 'Scenes', 'Shots', 'Film'].map((n, i) => (<li class="on" style={`--n:${i}`}><i></i><span>{n}</span></li>))}
+      <p class="kicker" data-reveal>Reel 1 · The pipeline</p>
+      <h2 class="d" data-reveal>Watch a scene<br />come together</h2>
+      <p class="sub" data-reveal>Every film follows the same visible pipeline. Inside a scene you draft cheaply, review, and approve shot by shot. Nothing renders until you press Generate.</p>
+      <ol class="reel" data-reveal aria-label="Pipeline: Idea, Script, Elements, Scenes, Shots, Film">
+        {['Idea', 'Script', 'Elements', 'Scenes', 'Shots', 'Film'].map((n, i) => (<li>{n}<sup>{`0${i + 1}`}</sup></li>))}
       </ol>
       <div class="demo" data-demo data-scene="approved" data-reveal>
         <div class="demo-head">
@@ -91,11 +92,11 @@ const jsonLd = [
           {[['SH01', 'Close on Mara at the gangway'], ['SH02', 'Over-shoulder on Ali, harbour lights'], ['SH03', 'Medium, Ali turns from the rail'], ['SH04', 'Wide on the ferry deck at dawn']].map(([id, d]) => (
             <div class="sc" data-state="approved">
               <div class="frame" role="img" aria-label={`${id}: ${d}`}>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
                 <div class="bar"><i></i></div>
               </div>
-              <div class="row"><span class="id mono">{id}</span><span class="chip">Approved</span></div>
-              <div class="row"><span class="time mono"></span></div>
+              <div class="row"><span class="id">{id}</span><span class="chip">Approved</span></div>
+              <div class="row"><span class="time"></span></div>
             </div>
           ))}
         </div>
@@ -108,53 +109,57 @@ const jsonLd = [
           </span>
         </div>
       </div>
-      <p class="note">An illustration of the scene review flow; real shots, takes and models are chosen inside Kine.</p>
+      <p class="note">An illustration of the scene review flow. Real shots, takes and models are chosen inside Kine.</p>
     </div>
   </section>
 
-  <section id="features">
+  <section class="field f-cream" id="features">
     <div class="wrap">
-      <h2 data-reveal>Made for films, not clips</h2>
-      <p class="sub" data-reveal>One hour of film is hundreds of shots. Kine keeps all of them organised, in order, and consistent.</p>
-      <div class="bento">
-        <div class="card" data-reveal><span class="tag">CAST</span><h3>Characters that stay the same</h3><p>Build character sheets once and reuse them in every shot, so your cast looks like your cast from the first scene to the last.</p></div>
-        <div class="card" data-reveal><span class="tag">CONTROL</span><h3>You approve each step</h3><p>You approve the script, the sheets and each scene. A video generates only when you press Generate.</p></div>
-        <div class="card" data-reveal><span class="tag">CANVAS</span><h3>A pipeline you can see</h3><p>Idea, script, elements, scenes, shots, film. Every step is a node, saved before its work begins.</p></div>
-        <div class="card" data-reveal><span class="tag">SCALE</span><h3>Built for long form</h3><p>Many generations run in parallel without slowing the canvas, with per-provider limits and retries handled for you.</p></div>
-        <div class="card" data-reveal><span class="tag">WRITING</span><h3>Claude Code as your writing room</h3><p>Kine uses the Claude Code CLI you already have, with your own sign-in.</p></div>
-        <div class="card" data-reveal><span class="tag">EXPORT</span><h3>Export to your editor</h3><p>Export clips with an EDL / FCPXML timeline. Import, preview and export MOV, including ProRes.</p></div>
-      </div>
+      <p class="kicker" data-reveal>Reel 2 · The call sheet</p>
+      <h2 class="d" data-reveal>Made for films,<br />not clips</h2>
+      <p class="sub" data-reveal>One hour of film is 240 to 720 shots. Kine keeps every one of them in order, in one place, and consistent.</p>
+      <ol class="sheet">
+        <li data-reveal><span class="n">01</span><h3>Characters that stay the same</h3><p>Build character sheets once and reuse them in every shot, so your cast looks like your cast from the first scene to the last.</p></li>
+        <li data-reveal><span class="n">02</span><h3>You approve each step</h3><p>You approve the script, the sheets and each scene. A video generates only when you press Generate.</p></li>
+        <li data-reveal><span class="n">03</span><h3>A pipeline you can see</h3><p>Idea, script, elements, scenes, shots, film. Every step is a node on the canvas, saved before its work begins.</p></li>
+        <li data-reveal><span class="n">04</span><h3>Built for long form</h3><p>Many generations run in parallel without slowing the canvas, across <span data-count="25">25</span> models from five providers, with limits and retries handled for you.</p></li>
+        <li data-reveal><span class="n">05</span><h3>Claude Code writes with you</h3><p>Kine uses the Claude Code CLI you already have, with your own sign-in. Nothing to host.</p></li>
+        <li data-reveal><span class="n">06</span><h3>Export to your editor</h3><p>Export clips with an EDL / FCPXML timeline. Import, preview and export MOV, including ProRes.</p></li>
+      </ol>
     </div>
   </section>
 
-  <section id="privacy">
+  <section class="field f-violet" id="privacy">
     <div class="wrap">
-      <p class="statement" data-reveal>Nothing is sent to us. <em>There is no “us” server.</em></p>
+      <p class="kicker" data-reveal>Reel 3 · Your footage</p>
+      <p class="d statement" data-reveal>Nothing is sent to us.</p>
       <p class="sub" data-reveal>Kine has no server and no telemetry. Your prompts and media go only to the services you choose.</p>
       <table class="priv" data-reveal>
         <thead><tr><th>Destination</th><th>What is sent</th><th>When</th></tr></thead>
         <tbody>
-          <tr><td>Image and video providers (BytePlus, Kling, MiniMax, OpenAI, Google)</td><td>Prompts, reference media, settings</td><td>Each generation</td></tr>
+          <tr><td>Image and video providers: BytePlus, Kling, MiniMax, OpenAI, Google</td><td>Prompts, reference media, settings</td><td>Each generation</td></tr>
           <tr><td>Anthropic, through your own Claude Code account</td><td>Script text, film context, shot specs</td><td>Each writing step</td></tr>
-          <tr><td>Kine authors</td><td><strong>Nothing</strong></td><td>Never</td></tr>
+          <tr class="zero"><td>Kine's authors</td><td>Nothing</td><td>Never</td></tr>
         </tbody>
       </table>
       <p class="fine">Provider keys live in your operating system's protected storage (macOS Keychain, Windows DPAPI), never in project folders or logs.</p>
     </div>
   </section>
 
-  <section id="get">
+  <section class="field f-ink" id="get">
     <div class="wrap">
-      <h2 data-reveal>Download Kine</h2>
+      <p class="kicker" data-reveal>Reel 4 · Take it home</p>
+      <h2 class="d" data-reveal>Download Kine</h2>
       <p class="sub" data-reveal>Free for macOS and Windows. Pick the build for your computer.</p>
       <div data-reveal><Downloads /></div>
       <p class="fine"><a href="/download">Install steps and first-launch warnings</a></p>
     </div>
   </section>
 
-  <section>
+  <section class="field f-cream">
     <div class="wrap">
-      <h2 data-reveal>Questions</h2>
+      <p class="kicker" data-reveal>Reel 5 · Questions</p>
+      <h2 class="d" data-reveal style="margin-bottom:40px">Before you press record</h2>
       {faq.map((f) => (<details data-reveal><summary>{f.q}</summary><p>{f.a}</p></details>))}
     </div>
   </section>
