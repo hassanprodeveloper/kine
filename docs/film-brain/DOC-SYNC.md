@@ -13,3 +13,11 @@
 - Statements replaced: none.
 - Deliberately left: other plans' docs.
 - Open owner questions: none.
+
+# DOC-SYNC: slice FB2
+
+- Files changed: none besides this report.
+- DL renumbering: `docs/spec/README.md` has no row named `DL-<TaskID>`; DL-130 to DL-137 are numeric and sequential. A grep for `DL-FB` in docs/, packages/ and apps/ finds only this report. Nothing renumbered.
+- `A-<TaskID>-<n>` assumption ids: unchanged.
+- Statements replaced: none. Deliberately left: all.
+- Open owner questions: none.
