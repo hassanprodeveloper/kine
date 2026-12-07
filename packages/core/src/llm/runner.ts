@@ -41,6 +41,7 @@ import { skillsJson, type ResolvedSkill } from '../skills/resolve';
 import { RunLog, runPidRelPath } from './run-log';
 import { BRAIN_TOKEN_CAP, WARM_MODE_ON, contextModeFor } from './brain/warm-gate';
 import { buildPack } from './brain/pack';
+import { buildTranscript, switchedFrom, transcriptBudget } from './brain/transcript';
 import { createFilmSessions, type PreparedTurn } from './brain/session';
 import { outputJsonSchema, type AnyStep } from './steps/define';
 import type { StepRegistry } from './steps/registry';
@@ -543,6 +544,16 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
     };
     const journaled = step.scope === 'film' && chunk === undefined;
     if (inSession) startTurn();
+    // FB3-T03 (spec 18 §5): the film's first turn on a `replay` backend after a provider switch records `brain.switch` and carries a bounded transcript.
+    if (journaled && contextMode === 'replay' && caps.contextMode === 'replay') {
+      const from = switchedFrom(project, backend.id);
+      if (from !== undefined) {
+        const at = deps.clock.now();
+        project.tx((tx) => appendTurn(tx, project, { sessionId: null, runId: null, step: 'brain.switch', role: 'user', content: { from, to: backend.id }, now: at }));
+        const transcript = buildTranscript(project, { budgetBytes: transcriptBudget(caps.maxInputTokens, system, user) });
+        if (transcript !== '') user = `${preamble}\n\n${transcript}\n\n${built.user}`.replace(/^\n+/, '');
+      }
+    }
     // The step's own text for the journal: never the preamble.
     let turnMessage = built.user;
 

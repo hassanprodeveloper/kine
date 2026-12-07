@@ -10,6 +10,7 @@ import { BRAIN_TOKEN_CAP } from './warm-gate';
 import { appendTurn, type TurnTokens } from './journal';
 import type { Pack, PackPartId } from './pack';
 import { journalSummary, type SummaryTurn } from './summary';
+import { otherBackendSince } from './transcript';
 
 /** Fixed English strings shown in the Brain row (spec 18 §4.4). */
 export type RebuildReason = string;
@@ -134,7 +135,7 @@ export function createFilmSessions(deps: { clock: Clock; newSessionId: () => str
       const r = lastTurn(project, row.id, "step = 'brain.stale'");
       return typeof r?.reason === 'string' ? r.reason : 'context reset';
     }
-    if (row.backend !== input.backend.id) return 'provider changed';
+    if (row.backend !== input.backend.id || otherBackendSince(project, row.id, row.backend)) return 'provider changed';
     if (row.model !== input.model) return 'model changed';
     const stored = lastTurn(project, row.id, "step = 'brain.rebuild'");
     const was = new Map(((stored?.packParts ?? []) as { id: PackPartId; hash: string }[]).map((p) => [p.id, p.hash]));
