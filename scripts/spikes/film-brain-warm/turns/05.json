@@ -1,0 +1,40 @@
+{
+  "step": "sound.plan",
+  "prompt": "Plan the sound for scene two: ambience, three effects with a rough second mark each, and the score note.",
+  "schema": {
+    "title": "sound.plan",
+    "type": "object",
+    "properties": {
+      "ambience": {
+        "type": "string"
+      },
+      "effects": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "atSecond": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "name",
+            "atSecond"
+          ]
+        }
+      },
+      "score": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "ambience",
+      "effects",
+      "score"
+    ],
+    "additionalProperties": false
+  }
+}

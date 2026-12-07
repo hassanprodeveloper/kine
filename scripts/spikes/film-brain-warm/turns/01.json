@@ -1,0 +1,25 @@
+{
+  "step": "treatment.write",
+  "prompt": "Write a one-paragraph treatment of the film in the pack, plus a logline and a tone line.",
+  "schema": {
+    "title": "treatment.write",
+    "type": "object",
+    "properties": {
+      "logline": {
+        "type": "string"
+      },
+      "treatment": {
+        "type": "string"
+      },
+      "tone": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "logline",
+      "treatment",
+      "tone"
+    ],
+    "additionalProperties": false
+  }
+}
