@@ -11,6 +11,7 @@ import { writeGuide } from '../film/guide';
 import type { Paths, Timers } from '../host/ports';
 import { createProjectService, type OpenProject, type ProjectService } from '../project/service';
 import { createFakeBackend, fakeError, type FakeBackend, type FakeStep } from './backends/fake';
+import { LESSONS_HEADING } from './context/film-context';
 import { writeBrain } from './brain/film-brain';
 import { createStepRunner, type StepRunner } from './runner';
 import type { AnyStep } from './steps/define';
@@ -237,6 +238,18 @@ describe('film session in the runner (FB2-T04a)', () => {
     await r.run('test.film');
     await r.run('test.other');
     for (const c of r.backend.calls) expect(c.req!.system).not.toContain('INSTR');
+  });
+
+  it('lessons appear in the step message under their heading, never in system', async () => {
+    const r = rig({ script: [ok()] });
+    r.p.db.sqlite.prepare("INSERT INTO lesson (id, text, status, scope_kind, evidence_count, updated_at) VALUES ('l1','LESSON-TEXT-1','approved','film',1,1)").run();
+    const node = r.p.tx((tx) => ensureNode(tx, { now, emit: (i) => r.p.events.emit(i) }, { type: 'script', canvas: 'root', refId: null, idemKey: 'lk', x: 0, y: 0 }).nodeId);
+    const res = await r.runner.runStep({ project: r.p }, { stepId: 'test.film', nodeId: node, input: {}, lessons: { filmId: 'f', subjectIds: [], lookIds: [], modelId: null, cardKind: 'shot' } });
+    expect(res).toMatchObject({ ok: true });
+    const req = r.backend.calls[0]!.req!;
+    expect(req.user).toContain(`${LESSONS_HEADING}\n\n- LESSON-TEXT-1`);
+    expect(req.system).not.toContain('LESSON-TEXT-1');
+    expect(req.system).not.toContain(LESSONS_HEADING);
   });
 
   it('a turn reporting another CLI version marks the session stale: next step rebuilds with "CLI updated"', async () => {
