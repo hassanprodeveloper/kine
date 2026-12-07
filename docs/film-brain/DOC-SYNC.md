@@ -1,3 +1,10 @@
+# DOC-SYNC: slice FB1
+
+- Files changed: none besides this report.
+- Renumbering: `docs/spec/README.md` has no decision-log row named `DL-<TaskID>`. The log runs DL-1 to DL-137, all numeric. A grep for `DL-FB1` across docs/, packages/ and apps/ found nothing. No ids were renumbered.
+- `A-<TaskID>-<n>` ids: left unchanged.
+- Statements deliberately left: all.
+
 # DOC-SYNC: slice FB4 (Skills import)
 
 - Files changed: none besides this report.
