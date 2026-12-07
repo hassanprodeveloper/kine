@@ -327,7 +327,7 @@ One row per Studio submit: prompt, enhancement state, options, attachments. Colu
 |---|---|---|
 | `llm_run` | id, node_id, step, backend (`claude-cli`, …), backend_version, model, status, input_hash, skills_json, lessons_json (DL-100), session_id, result_rel_path, error_json, cost_estimate_usd (CLI-reported estimate, labelled as such), started_at, finished_at, attempt | Every LLM call, any backend ([08](08-llm-backends.md)) |
 | `brain_session` | id, backend, native_id, model, effort, backend_version, pack_hash, est_tokens, turns, state (`warm`\|`stale`\|`reset`), created_at, last_turn_at; at most one live row | The film's one warm session (DL-135, [18](18-film-brain.md) §4.2) |
-| `brain_turn` | id, session_id, run_id, step, role (`user`\|`assistant`), content_rel_path (`context/brain/<session>/<n>.json`), input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, created_at; append-only | The film's turn journal (DL-135) |
+| `brain_turn` | id, session_id (NULL for a `replay` turn), run_id, step, role (`user`\|`assistant`), content_rel_path (`context/brain/<session>/<n>.json`), input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, created_at; append-only | The film's turn journal (DL-135) |
 | `llm_run` additions (DL-135) | context_mode (`session`\|`replay`\|`fresh`), input_tokens, output_tokens, cache_read_tokens, cache_write_tokens (null when the backend reports none) | Token meter ([18](18-film-brain.md) §4.6) |
 | `film_context_rev` | id, rel_path (`context/history/NNN.md`), source (`llm`\|`user`), created_at | film.md history |
 | `guide_rev` | id, rel_path (`context/guide-history/NNN.md`), source (`template`\|`llm`\|`user`), created_at | film guide history (DL-97) |

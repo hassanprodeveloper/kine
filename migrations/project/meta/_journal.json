@@ -176,6 +176,13 @@
       "when": 1796664824875,
       "tag": "0024_workable_zaran",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1796671195811,
+      "tag": "0025_brain_journal",
+      "breakpoints": true
     }
   ]
 }

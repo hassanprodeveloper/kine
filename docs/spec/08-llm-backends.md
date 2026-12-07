@@ -62,7 +62,9 @@ LlmRequest = { stepId, runId, sessionId, system: string /* step instructions */,
                workingDir /* project root, read-only */, timeoutMs, maxTurns? }
 
 LlmResult = { output: unknown /* validated by runner */, text?: string, session?: string,
-              usage?: object, costEstimateUsd?: number, backendVersion: string, model?: string }
+              usage?: object, costEstimateUsd?: number,
+              tokens?: { input, output, cacheRead, cacheWrite } /* non-negative integers; absent when the backend reports none (18 §4.6) */,
+              cacheLifetimeMs?: number /* how long the backend keeps its prompt cache warm */, backendVersion: string, model?: string }
 ```
 
 ### Capability matching
@@ -249,6 +251,8 @@ Stream handling: read stdout line by line; each line is one JSON event. `init` �
 | `session_id` | stored on `llm_run` | VERIFIED |
 | `total_cost_usd` | stored as `cost_estimate_usd`, labelled "CLI estimate" (client-side, not billing) | VERIFIED |
 | `usage`, `modelUsage` | stored in run folder | VERIFIED |
+| `usage.input_tokens`, `usage.output_tokens`, `usage.cache_read_input_tokens`, `usage.cache_creation_input_tokens` | `LlmResult.tokens` `input`, `output`, `cacheRead`, `cacheWrite`; `tokens` only when all four are numbers (a missing field gives none, never a 0); stored on `llm_run` as reported (per run or cumulative on a resumed run is UNVERIFIED, UV-FB-3) | VERIFIED (2.1.330, `fixtures/schema-stream.ndjson`) |
+| `usage.cache_creation.ephemeral_1h_input_tokens` / `ephemeral_5m_input_tokens` | `LlmResult.cacheLifetimeMs` = 3600000 when the 1h count is > 0, else 300000 when the 5m count is > 0, else absent | VERIFIED (1h seen in the fixture; 5m is the documented default, RF/ A2) |
 | `type` = `rate_limit_event` | a line before the result: `rate_limit_info` → `LlmUsageLimits` through `ctx.onUsageLimits` (DL-81). `status`, `resetsAt`, `utilization` documented (SDK `SDKRateLimitEvent`); `rateLimitType`, `unifiedWindows.{five_hour,seven_day}` observed on 2.1.333 only | VERIFIED (docs + local spike) / UNVERIFIED (unifiedWindows) |
 | `num_turns`, `duration_ms` | present on every success run seen (S2.2–S2.4); also `terminal_reason`, `stop_reason`, `permission_denials`. `num_turns` is 2 for a text step (one turn is the `StructuredOutput` call) and 3 for a one-`Read` step | VERIFIED 2026-11-27 |
 

@@ -387,6 +387,12 @@ export const LlmRunRowSchema = z.strictObject({
   attempt: z.number().int(),
   /** DL-100: lesson ids the run was given (JSON text). */
   lessons_json: z.string().nullable(),
+  /** FB2-T02: `session` | `replay` | `fresh`; NULL on rows from before migration 0025. */
+  context_mode: z.string().nullable(),
+  input_tokens: z.number().int().nullable(),
+  output_tokens: z.number().int().nullable(),
+  cache_read_tokens: z.number().int().nullable(),
+  cache_write_tokens: z.number().int().nullable(),
 });
 export type LlmRunRow = z.output<typeof LlmRunRowSchema>;
 

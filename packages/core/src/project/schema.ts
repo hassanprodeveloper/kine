@@ -435,8 +435,56 @@ export const llmRun = sqliteTable(
     startedAt: integer('started_at').notNull(),
     finishedAt: integer('finished_at'),
     attempt: integer('attempt').notNull().default(1),
+    /** FB2-T02 (spec 18 §4.2): how the run got its context; NULL on rows from before 0025. */
+    contextMode: text('context_mode'),
+    inputTokens: integer('input_tokens'),
+    outputTokens: integer('output_tokens'),
+    cacheReadTokens: integer('cache_read_tokens'),
+    cacheWriteTokens: integer('cache_write_tokens'),
   },
-  (t) => [index('llm_run_node_started_idx').on(t.nodeId, t.startedAt)],
+  (t) => [
+    index('llm_run_node_started_idx').on(t.nodeId, t.startedAt),
+    check('llm_run_context_mode_check', sql`${t.contextMode} IS NULL OR ${t.contextMode} IN ('session', 'replay', 'fresh')` as SQL),
+  ],
+);
+
+/** The film's one warm session (DL-135, spec 18 §4.2). */
+export const brainSession = sqliteTable(
+  'brain_session',
+  {
+    id: text('id').primaryKey(),
+    backend: text('backend').notNull(),
+    nativeId: text('native_id').notNull(),
+    model: text('model'),
+    effort: text('effort'),
+    backendVersion: text('backend_version'),
+    packHash: text('pack_hash').notNull(),
+    estTokens: integer('est_tokens').notNull().default(0),
+    turns: integer('turns').notNull().default(0),
+    state: text('state').notNull(),
+    createdAt: integer('created_at').notNull(),
+    lastTurnAt: integer('last_turn_at'),
+  },
+  (t) => [oneOf('brain_session_state_check', t.state, ['warm', 'stale', 'reset'])],
+);
+
+/** The film's append-only turn journal (FB-R2). `session_id` is NULL for a replay turn (A-FB2-T02-1). */
+export const brainTurn = sqliteTable(
+  'brain_turn',
+  {
+    id: text('id').primaryKey(),
+    sessionId: text('session_id').references(() => brainSession.id),
+    runId: text('run_id').references(() => llmRun.id),
+    step: text('step').notNull(),
+    role: text('role').notNull(),
+    contentRelPath: text('content_rel_path').notNull(),
+    inputTokens: integer('input_tokens'),
+    outputTokens: integer('output_tokens'),
+    cacheReadTokens: integer('cache_read_tokens'),
+    cacheWriteTokens: integer('cache_write_tokens'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [oneOf('brain_turn_role_check', t.role, ['user', 'assistant']), index('brain_turn_session_created_idx').on(t.sessionId, t.createdAt)],
 );
 
 export const event = sqliteTable('event', {

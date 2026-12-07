@@ -44,6 +44,17 @@ export const LlmResultSchema = z.object({
   session: z.string().optional(),
   usage: z.record(z.string(), z.unknown()).optional(),
   costEstimateUsd: z.number().optional(),
+  /** Vendor-neutral token counts for the run (spec 18 §4.6); absent when the backend reports none. */
+  tokens: z
+    .object({
+      input: z.number().int().nonnegative(),
+      output: z.number().int().nonnegative(),
+      cacheRead: z.number().int().nonnegative(),
+      cacheWrite: z.number().int().nonnegative(),
+    })
+    .optional(),
+  /** How long the backend keeps its prompt cache warm, in ms; absent when unknown. */
+  cacheLifetimeMs: z.number().optional(),
   backendVersion: z.string(),
   model: z.string().optional(),
 });

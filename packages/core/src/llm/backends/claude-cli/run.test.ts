@@ -60,6 +60,8 @@ describe('claude-cli run against fake claude', () => {
   it('spawns the 08 §4 argv in the project root, with the UUID session id and the stream-json user line', async () => {
     const r = await backendOf().run(req(), ctx());
     expect(r).toMatchObject({ output: { firstLine: 'kine-spike-notes-first-line-7f3a' }, session: req().sessionId, model: 'claude-opus-5-5', backendVersion: '2.1.330', costEstimateUsd: 0.05 });
+    expect(r.tokens).toEqual({ input: 4, output: 188, cacheRead: 5647, cacheWrite: 5789 }); // recorded usage line (FB2-T02)
+    expect(r.cacheLifetimeMs).toBe(3_600_000);
     const [c] = streamCalls();
     expect(c!.argv.slice(0, 7)).toEqual(['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--session-id']);
     expect(arg(c!.argv, '--session-id')).toMatch(UUID);

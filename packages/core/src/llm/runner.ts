@@ -24,6 +24,7 @@
 import { filmPreamble } from './context/film-context';
 import { lessonsFor, type LessonsForKey } from '../lessons/lessons-for';
 import { readBrain } from './brain/film-brain';
+import { appendTurn } from './brain/journal';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -488,6 +489,11 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
     let user = context.user;
     let continueWith: { session: string; message: string } | undefined;
     let sessionId = newSessionId();
+    // FB2-T02 (spec 18 §4.2): every `film` step is still `replay` until FB0-T02 opens warm mode (FB-R4).
+    const contextMode = step.scope === 'film' ? 'replay' : 'fresh';
+    const journaled = step.scope === 'film' && chunk === undefined;
+    // The step's own text for the journal: never the preamble.
+    let turnMessage = built.user;
 
     for (;;) {
       if (flight.controller.signal.aborted) return abortedResult();
@@ -499,8 +505,8 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
       log.writeInputs(system, prompt);
       write(ctx, (tx, emit) => {
         tx.sqlite
-          .prepare('INSERT INTO llm_run (id, node_id, step, backend, status, input_hash, skills_json, lessons_json, session_id, started_at, attempt) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-          .run(runId, req.nodeId, step.id, backend.id, 'running', inputHash, skillsRecord, lessonsRecord, continueWith?.session ?? sessionId, startedAt, attempt);
+          .prepare('INSERT INTO llm_run (id, node_id, step, backend, status, input_hash, skills_json, lessons_json, session_id, started_at, attempt, context_mode) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+          .run(runId, req.nodeId, step.id, backend.id, 'running', inputHash, skillsRecord, lessonsRecord, continueWith?.session ?? sessionId, startedAt, attempt, contextMode);
         if (attempt === 1) for (const l of applied) tx.sqlite.prepare('UPDATE lesson SET applied_count = applied_count + 1, last_applied_at = ? WHERE id = ?').run(startedAt, l.id);
         emit([{ type: 'llm.run.updated', entityId: runId, data: { node_id: req.nodeId, step: step.id, backend: backend.id, status: 'running', error: null, started_at: startedAt, finished_at: null } }]);
       });
@@ -555,7 +561,7 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
         write(ctx, (tx, emit) => {
           tx.sqlite
             .prepare(
-              'UPDATE llm_run SET status = ?, backend_version = ?, model = ?, session_id = COALESCE(?, session_id), result_rel_path = ?, error_json = ?, cost_estimate_usd = ?, finished_at = ? WHERE id = ?',
+              'UPDATE llm_run SET status = ?, backend_version = ?, model = ?, session_id = COALESCE(?, session_id), result_rel_path = ?, error_json = ?, cost_estimate_usd = ?, finished_at = ?, input_tokens = ?, output_tokens = ?, cache_read_tokens = ?, cache_write_tokens = ? WHERE id = ?',
             )
             .run(
               status,
@@ -566,8 +572,22 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
               fields.error === undefined ? null : JSON.stringify(fields.error),
               fields.result?.costEstimateUsd ?? null,
               finishedAt,
+              fields.result?.tokens?.input ?? null,
+              fields.result?.tokens?.output ?? null,
+              fields.result?.tokens?.cacheRead ?? null,
+              fields.result?.tokens?.cacheWrite ?? null,
               runId,
             );
+          if (journaled) {
+            const at = { sessionId: null, runId, step: step.id, now: finishedAt };
+            appendTurn(tx, project, { ...at, role: 'user', content: { step: step.id, message: turnMessage } });
+            appendTurn(tx, project, {
+              ...at,
+              role: 'assistant',
+              content: fields.result !== undefined ? { output: fields.result.output } : { error: fields.error },
+              tokens: fields.result?.tokens,
+            });
+          }
           emit([{ type: 'llm.run.updated', entityId: runId, data: { status, error: fields.error ?? null, finished_at: finishedAt } }]);
         });
       };
@@ -624,6 +644,7 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
       // Retry once (08 §5): `continue` with only the issues when the backend has sessions, else a fresh run with them appended.
       attempt++;
       const message = retryMessage(issues);
+      turnMessage = `${built.user}\n\n${message}`;
       if (caps.sessions && backend.continue !== undefined && result.session !== undefined) {
         continueWith = { session: result.session, message };
       } else {

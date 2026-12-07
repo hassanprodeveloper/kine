@@ -11,7 +11,7 @@ import { childEnv } from './env';
 import { classifyRun } from './map-error';
 import { systemWithSkills } from './skills-dir';
 import { spawnTarget } from './spawn-target';
-import { MalformedEvent, NdjsonSplitter, findResult, initInfo, parseUsageLimits, phaseOf } from './stream';
+import { MalformedEvent, NdjsonSplitter, findResult, initInfo, parseUsageLimits, phaseOf, usageOf } from './stream';
 
 /** DL-39 hint: shown by detect and carried by the `llm_incompatible` that a step run on an npm shim fails with. */
 export const NPM_SHIM_HINT =
@@ -126,6 +126,7 @@ export async function runClaude(d: RunDeps, req: LlmRequest, ctx: LlmRunCtx, mod
     };
     if (result?.result !== undefined) out.text = result.result;
     if (result?.usage !== undefined) out.usage = result.usage;
+    if (result !== undefined) Object.assign(out, usageOf(result));
     // The CLI's client-side estimate, not billing (08 §5).
     if (result?.total_cost_usd !== undefined) out.costEstimateUsd = result.total_cost_usd;
     if (init.model !== undefined) out.model = init.model;
