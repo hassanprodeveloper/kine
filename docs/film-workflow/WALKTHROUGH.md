@@ -201,6 +201,7 @@ Commands:
 - `film.updateBrief`
 - `film.updateGuide`
 - `film.setBrain`
+- `brain.reset`
 - `filmContext.update`
 - `filmContext.update`
 - `style.update`

@@ -447,6 +447,7 @@ describe('walkthrough (DM-11)', () => {
     // film brain (DL-134)
     await rig.ok('film.setBrain', { backend: 'fake', model: 'sonnet' });
     expect(await rig.query('brain.state', {})).toMatchObject({ brain: { backend: 'fake', model: 'sonnet' } });
+    expect(await rig.ok('brain.reset', {})).toEqual({ state: 'none' });
 
     // film context: propose stores nothing, write stores a revision
     const ctxBefore = rows<{ n: number }>('SELECT COUNT(*) AS n FROM film_context_rev')[0]!.n;

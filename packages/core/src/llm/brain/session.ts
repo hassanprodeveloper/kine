@@ -224,3 +224,15 @@ export function createFilmSessions(deps: { clock: Clock; newSessionId: () => str
 
   return { lock, prepareTurn, recordTurn, markStale };
 }
+
+/**
+ * Marks the film's live session `reset` and journals a `brain.reset` turn (spec 18 §4.4, DL-135). Returns whether a live
+ * session existed; the caller emits `brain.updated` (it shares the transaction).
+ */
+export function resetSession(tx: Tx, project: OpenProject, now: number): boolean {
+  const live = tx.sqlite.prepare("SELECT id FROM brain_session WHERE state IN ('warm','stale') ORDER BY created_at DESC, rowid DESC LIMIT 1").get() as { id: string } | undefined;
+  if (live === undefined) return false;
+  tx.sqlite.prepare("UPDATE brain_session SET state = 'reset' WHERE id = ?").run(live.id);
+  appendTurn(tx, project, { sessionId: live.id, runId: null, step: 'brain.reset', role: 'user', content: {}, now });
+  return true;
+}
