@@ -21,3 +21,12 @@
 - `A-<TaskID>-<n>` assumption ids: unchanged.
 - Statements replaced: none. Deliberately left: all.
 - Open owner questions: none.
+
+# DOC-SYNC: slice FB3 (Provider seam)
+
+- Files changed: none besides this report.
+- DL renumbering: `docs/spec/README.md` has no row named `DL-<TaskID>`; DL-130 to DL-137 are numeric and sequential (FB3 is DL-136). A grep for `DL-FB` finds only DOC-SYNC reports; the other `DL-<letter>` hits are in docs/film-workflow and docs/ui-kit (other plans). Nothing renumbered.
+- `A-<TaskID>-<n>` assumption ids: unchanged.
+- Statements replaced: none. FB3-T04 already updated spec 18 §5 and spec 08.
+- Deliberately left: other plans' docs.
+- Open owner questions: none.
