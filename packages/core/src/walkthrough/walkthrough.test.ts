@@ -444,6 +444,10 @@ describe('walkthrough (DM-11)', () => {
     const saved = await rig.ok<{ rev: number }>('film.updateGuide', { markdown: guide });
     expect(saved.rev).toBeGreaterThan(0);
 
+    // film brain (DL-134)
+    await rig.ok('film.setBrain', { backend: 'fake', model: 'sonnet' });
+    expect(await rig.query('brain.state', {})).toMatchObject({ brain: { backend: 'fake', model: 'sonnet' } });
+
     // film context: propose stores nothing, write stores a revision
     const ctxBefore = rows<{ n: number }>('SELECT COUNT(*) AS n FROM film_context_rev')[0]!.n;
     const proposal = { markdown: '# Film context\n\n## Scenes\n\nS001 Walk.', changeSummary: 'Added the scene.' };

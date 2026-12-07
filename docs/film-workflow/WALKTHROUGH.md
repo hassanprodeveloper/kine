@@ -200,6 +200,7 @@ Commands:
 - `canvas.arrange`
 - `film.updateBrief`
 - `film.updateGuide`
+- `film.setBrain`
 - `filmContext.update`
 - `filmContext.update`
 - `style.update`
@@ -234,6 +235,7 @@ Commands:
 Queries:
 
 - `film.context`
+- `brain.state`
 
 ## exports
 

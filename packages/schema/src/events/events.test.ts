@@ -12,6 +12,7 @@ const samples: Record<string, unknown> = {
   "subject.removed": {},
   "idea.upserted": { node_id: "n1", logline: "L" },
   "lesson.upserted": { status: "retired", regress_count: 2 },
+  "brain.updated": { projectId: "01J00000000000000000000000", state: "none", estTokens: 0, turns: 0 },
   "look.upserted": { subject_id: "s1", name: "default", locked_sheet_asset_id: null },
   "look.removed": { id: "l1", subjectId: "s1" },
   "stage.updated": { projectId: "p1", stage: "shot", subjectId: "h1", status: "needs_review", previousStatus: null, reason: "invalidated" },

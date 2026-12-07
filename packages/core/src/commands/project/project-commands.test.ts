@@ -11,6 +11,7 @@ import { createEngine, type Engine } from '../../engine';
 import type { HostPorts, Timers, Transport } from '../../host/ports';
 import { defineModule } from '../../modules';
 import { LOCK_REL } from '../../project/lock';
+import llmModule from '../../llm/llm.module';
 import projectModule from '../../project/project.module';
 import type { ProjectService } from '../../project/service';
 import { discoverCommands } from '../registry';
@@ -64,7 +65,7 @@ async function boot(): Promise<Rig> {
     paths: { userData: join(dir, 'ud'), projectsRoot: join(dir, 'projects'), resources: dir, temp: dir, migrations },
     host,
     boot: { devFlags: [], testMode: true },
-    modules: [appDbModule, projectModule, probe],
+    modules: [appDbModule, llmModule, projectModule, probe],
   });
   engines.push(engine);
   const send = (m: unknown): void => listeners.forEach((cb) => cb(m));
@@ -85,6 +86,36 @@ async function boot(): Promise<Rig> {
   };
   return { engine, send, sent, projects, runTimers: () => pending.splice(0).forEach((t) => t.cb()), call, ok };
 }
+
+describe('project.create brain (DL-134)', () => {
+  const brainOf = (r: Rig, id: string): string => (r.projects.current(id)!.db.sqlite.prepare('SELECT brain_json AS j FROM project').get() as { j: string }).j;
+
+  it('stores the given brain', async () => {
+    const r = await boot();
+    const brain = { backend: 'claude-cli', model: 'sonnet', effort: 'high' };
+    const created = await r.ok<{ id: string }>('command', 'project.create', { name: 'With brain', brain });
+    await r.ok('command', 'project.open', { id: created.id });
+    expect(JSON.parse(brainOf(r, created.id))).toEqual(brain);
+  });
+
+  it("keeps '{}' without a brain", async () => {
+    const r = await boot();
+    const created = await r.ok<{ id: string }>('command', 'project.create', { name: 'No brain' });
+    await r.ok('command', 'project.open', { id: created.id });
+    expect(brainOf(r, created.id)).toBe('{}');
+  });
+
+  it('refuses an invalid brain and creates nothing', async () => {
+    const r = await boot();
+    for (const brain of [{ backend: 'claude-cli', model: 'nope', effort: 'high' }, { backend: 'unknown', model: 'opus', effort: 'high' }, { backend: 'claude-cli', model: 'opus', effort: 'Bad' }]) {
+      const res = await r.call('command', 'project.create', { name: 'Bad', brain });
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.error.code).toBe('invalid_request');
+    }
+    const list = await r.ok<{ projects?: unknown[] } | unknown[]>('query', 'projects.list', {});
+    expect(Array.isArray(list) ? list : (list.projects ?? [])).toHaveLength(0);
+  });
+});
 
 describe('contracts', () => {
   it('registers project.create/open/close with schemas from @kine/schema', () => {

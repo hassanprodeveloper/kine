@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import * as z from 'zod';
 import { eq } from 'drizzle-orm';
 import { ulid } from 'ulid';
-import { FilmBriefSchema, type FilmBrief, type VideoType } from '@kine/schema';
+import { FilmBriefSchema, type BrainSettings, type FilmBrief, type VideoType } from '@kine/schema';
 import type { AppDb } from '../app/db';
 import { projects as projectsTable } from '../app/schema';
 import { SqliteCommandJournal, type CommandJournal } from '../events/command-journal';
@@ -82,7 +82,7 @@ export interface CreatedProject {
 
 export interface ProjectService {
   /** Creates the folder tree, project.db (migrated), the project row and the registry row. Leaves it closed. */
-  create(input: { name: string; root: string; brief?: FilmBrief; defaultVideoModel?: string; preferences?: Record<string, unknown>; videoType?: VideoType }): CreatedProject;
+  create(input: { name: string; root: string; brief?: FilmBrief; defaultVideoModel?: string; preferences?: Record<string, unknown>; videoType?: VideoType; brain?: BrainSettings }): CreatedProject;
   /** Takes the lock, migrates, cleans `tmp/`, runs open hooks and starts the project stream. Re-entrant. */
   open(id: string, opts?: { takeOver?: boolean }): OpenProject;
   close(id: string): void;
@@ -158,7 +158,7 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
     emit: (inputs) => events.emit(inputs),
   });
 
-  function create({ name, root, brief: givenBrief, defaultVideoModel, preferences, videoType = 'custom' }: { name: string; root: string; brief?: FilmBrief; defaultVideoModel?: string; preferences?: Record<string, unknown>; videoType?: VideoType }): CreatedProject {
+  function create({ name, root, brief: givenBrief, defaultVideoModel, preferences, videoType = 'custom', brain }: { name: string; root: string; brief?: FilmBrief; defaultVideoModel?: string; preferences?: Record<string, unknown>; videoType?: VideoType; brain?: BrainSettings }): CreatedProject {
     const cleanName = name.trim();
     if (cleanName === '') throw kineError('invalid_request', 'film name is empty', { at: clock.now() });
     const inputs = inputsFor(profileFor(videoType));
@@ -207,6 +207,7 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
               preferencesJson: JSON.stringify(stored),
               styleJson: brief === undefined ? '{}' : JSON.stringify(styleSeedFor(brief)),
               briefJson: brief === undefined ? null : JSON.stringify(brief),
+              brainJson: brain === undefined ? '{}' : JSON.stringify(brain),
               createdAt: now,
               updatedAt: now,
             })
