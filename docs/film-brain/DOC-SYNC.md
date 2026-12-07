@@ -30,3 +30,12 @@
 - Statements replaced: none. FB3-T04 already updated spec 18 §5 and spec 08.
 - Deliberately left: other plans' docs.
 - Open owner questions: none.
+
+# DOC-SYNC: slice FB0 (Facts and spikes)
+
+- Files changed: none besides this report.
+- DL renumbering: `docs/spec/README.md` has no row named `DL-<TaskID>`; the log is numeric (DL-1 to DL-137). A grep for `DL-FB0` across docs/, packages/ and apps/ finds nothing. Nothing renumbered.
+- `A-<TaskID>-<n>` assumption ids: unchanged.
+- Statements replaced: none. Spec 18 already states warm mode off and UV-FB-1/UV-FB-5 UNVERIFIED pending the owner-run spikes (`docs/spikes/film-brain-warm.md`, `film-brain-skills.md`); that matches the code.
+- Deliberately left: all.
+- Open owner questions: run the FB0-T02 and FB0-T03 spikes and paste the results into `docs/film-brain/DECISIONS.md`.
