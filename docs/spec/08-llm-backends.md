@@ -378,7 +378,7 @@ The film **guide** (`context/guide.md`, DL-97) is separate: user-owned, written 
 | Rule | Decision |
 |---|---|
 | Size | target < 2,000 words; `filmContext.update` instructed to stay under; engine warns > 2,500 |
-| Updates | no automatic run after script, sheet or scenes approval (PLAN Open item); the Film node's "Film context" dialog runs `filmContext.update {mode: 'propose'}` on press, shows the proposal and its change summary, and writes only on Accept (`mode: 'write'`, source `llm`); a size warning above 2,500 words is shown in the dialog (A-V17-3) |
+| Updates | no automatic run after script, sheet or scenes approval (PLAN Open item); the Film settings node's "Film context" dialog (DL-132) runs `filmContext.update {mode: 'propose'}` on press, shows the proposal and its change summary, and writes only on Accept (`mode: 'write'`, source `llm`); a size warning above 2,500 words is shown in the dialog (A-V17-3) |
 | History | each revision saved to `context/history/NNN.md`, row in `film_context_rev` |
 | User edits | allowed any time (`filmContext.update` command, source `user`) |
 | Lessons | `lesson.propose` → `lesson(status=proposed)`; `lesson.approve` makes it retrievable by scope (DL-100); nothing is appended to film.md |
