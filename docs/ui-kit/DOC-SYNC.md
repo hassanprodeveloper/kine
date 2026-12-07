@@ -1,8 +1,8 @@
-# DOC-SYNC — slice U10
+# DOC-SYNC — slice U12
 
 ## DL renumber
-- `docs/spec/README.md` has no row named `DL-<TaskID>` (rows run to DL-131, all numeric). No renumber. Grep for `DL-U10` across docs/, packages/, apps/ finds nothing.
-- `A-U10-<n>` assumption ids are unchanged.
+- `docs/spec/README.md` has no row named `DL-<TaskID>` (rows run to DL-133, all numeric). No renumber, no reference changes in docs/, packages/ or apps/.
+- `A-U12-<n>` assumption ids are unchanged.
 
 ## Files changed
 - This report only.
