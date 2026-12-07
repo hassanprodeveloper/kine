@@ -50,6 +50,7 @@ LlmCapabilities = {
   vision: boolean                            // can look at images (draft review, sheets)
   fileAccess: 'tool-read' | 'inline-only'    // reads project files itself, or needs attachments inlined
   sessions: boolean, streaming: boolean
+  contextMode: 'session' | 'replay'          // DL-135: one warm session per film, or the pack replayed per step (18 §4)
   effortLevels?: string[], models: string[] | 'free-text'
   maxInputTokens?: number
   usage: 'tokens' | 'cost-estimate' | 'none'
@@ -78,7 +79,7 @@ LlmResult = { output: unknown /* validated by runner */, text?: string, session?
 
 | Item | Decision |
 |---|---|
-| Default backend | `app.db.settings.llm.default` = `claude-cli` (only registered backend in V1). `llm.setDefault` and `llm.updateSettings` are not built (PLAN Open item, A-V17-1). |
+| Default backend | `app.db.settings.llm.default` = `claude-cli` (only registered backend in V1). `llm.setDefault` and `llm.updateSettings` are not built (PLAN Open item, A-V17-1). A film's backend comes from its brain (DL-134, DL-136, [18](18-film-brain.md) §2, §5); `llm.default` serves `studio`/`app` scope and new films. |
 | Per-step override | Field `llm.stepOverrides` reserved in schema; hidden in V1 UI. |
 | Settings | Per backend namespace `llm.<id>.*`, form rendered from `settingsSchema`. claude-cli: path, model, effort, inheritUserConfig, configDir (§3–§4). No `inheritAuthEnv` (DL-28). |
 | Credentials | API-key backends (future) store keys in the SecretVault as `credentials(provider='llm:<id>')`, same rules as media provider keys ([12](12-security.md)). claude-cli stores none. |
@@ -99,6 +100,7 @@ Backend id `demo` is registered only when `app.mode = 'demo'`. It needs no CLI, 
 | `codex-cli` | User's own Codex CLI login | Same subscription-through-CLI model, other vendor | Post-V1; flags UNVERIFIED |
 | `openai-compatible` | API key + base URL | OpenAI, Gemini, OpenRouter, self-hosted gateways | Post-V1 |
 | `local` | none | Models on the user's own hardware (Ollama, LM Studio, llama.cpp); private/offline | Post-V1; vision and structured output depend on the model |
+| `acp` | the agent's own login | One generic backend for CLI agents that speak the Agent Client Protocol (Gemini CLI, Droid, OpenCode, Antigravity and similar), with a small launch spec per agent (DL-136) | Post-V1; transport and resume VERIFIED, no structured-output field so `prompt-only`, per-turn usage Draft ([18](18-film-brain.md) §5) |
 
 ### Rules that keep it pluggable (enforced)
 
@@ -286,7 +288,7 @@ Exit codes, measured 2026-11-27 on 2.1.330 (S2.2, S2.3; `fixtures/auth-status-si
 
 Step definitions declare `requires.files` / `requires.vision`; the **Tools** and **Effort** columns below are the `claude-cli` mapping (`--tools`, `--effort`). Other backends map the same requirements their own way.
 
-Every step starts a **fresh session** (`--session-id`); only the invalid-output retry resumes. This keeps the "assembled, not dumped" context rule (§9). Effort defaults are starting points. Measured 2026-11-27 (S2.4, 13 runs, denominators 5/5, 5/5, 3/5 of the planned 15; runs 4–5 at 120 min NOT RUN): `script.extract` at `--tools ""`, max turns 3, effort `high` returned a valid object first try in 13/13 runs with no invented names, locations or attributes; `num_turns` 2; latency about 36 s / 212 s / 755 s for 5 / 30 / 120 scenes (about 7 s per scene); `missing[]` was inconsistent with the null fields in 1 of 13 runs; chunking and code-computed `missing[]` adopted by DL-27 (§6). Other steps: not measured.
+**Context modes (DL-135, [18](18-film-brain.md) §4):** in `replay` mode (the default until the warm-mode gate, 18 §4.7) every step starts a **fresh session** (`--session-id`) and only the invalid-output retry resumes; in `session` mode `film`-scope text steps share the film's one warm session, while independent checks, `runChunks` and `studio`/`app` steps still start fresh. Either way the context is assembled, not dumped (§9). Effort defaults are starting points. Measured 2026-11-27 (S2.4, 13 runs, denominators 5/5, 5/5, 3/5 of the planned 15; runs 4–5 at 120 min NOT RUN): `script.extract` at `--tools ""`, max turns 3, effort `high` returned a valid object first try in 13/13 runs with no invented names, locations or attributes; `num_turns` 2; latency about 36 s / 212 s / 755 s for 5 / 30 / 120 scenes (about 7 s per scene); `missing[]` was inconsistent with the null fields in 1 of 13 runs; chunking and code-computed `missing[]` adopted by DL-27 (§6). Other steps: not measured.
 
 | Step | Trigger | Tools | Max turns | Effort | Output (summary) |
 |---|---|---|---|---|---|
@@ -384,6 +386,8 @@ The film **guide** (`context/guide.md`, DL-97) is separate: user-owned, written 
 | Lessons | `lesson.propose` → `lesson(status=proposed)`; `lesson.approve` makes it retrievable by scope (DL-100); nothing is appended to film.md |
 
 ## 9. Per-call context assembly
+
+**Film session (DL-135):** in `session` mode `filmPreamble` is sent once as the context pack ([18](18-film-brain.md) §3) and each later step sends only the rows of the table below; the lessons block (DL-100) and the treatment summary always travel in the step's own message.
 
 **Treatment summary (V5, DL-121).** `treatmentSummary(treatment)` adds the treatment's logline, chosen structure name, arc and beats, at most 2,000 characters, to the contexts of `scene.plan`, `director.review` and `script.extract` when `context/treatment.json` exists; without a treatment those contexts are unchanged.
 

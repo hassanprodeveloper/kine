@@ -47,6 +47,7 @@ erDiagram
 | video_type | TEXT NOT NULL DEFAULT 'custom' | video type (DL-111): `short_video`, `short_film`, `drama_episode`, `long_form_film`, `music_video`, `explainer_documentary` or `custom`; separate from the brief's genre `type` |
 | preferences_json | TEXT NOT NULL DEFAULT '{}' | DL-111: `{fields: Record<key, {value, source: 'user'\|'default'\|'inferred'}>, custom: [{key, label, value}], profileOverrides: Record<setting, value>}` |
 | benchmark_json | TEXT NULL | DL-111: `{learn: string, avoid: string}`; references teach grammar only |
+| brain_json | TEXT NOT NULL DEFAULT '{}' | DL-134: `{backend, model, effort}`; `'{}'` resolves to the default brain (`claude-cli`, Opus, `medium`) in code |
 | style_policy_json | TEXT NOT NULL DEFAULT '{"inAssetImages":true,"inVideoPrompts":true}' | `style_policy {inAssetImages: boolean, inVideoPrompts: boolean}`, default both `true` (DL-104): whether the formatter inserts the style text into asset-image prompts and into video prompts (05 §6) |
 | style_lock_json | TEXT NULL | `style_lock` (DL-104): `{version: int ≥ 1, imageAssetId, axes: {lens, light, palette, filmLook, texture, pace} (each 1–120 chars), lockedAt}`: the approved test image plus the style axes as short text; the words are reused verbatim by the formatter; null until the user approves a lock |
 | brief_json | TEXT NULL | film brief `FilmBriefSchema` (DL-97): description, type, typeOther, style, styleCustom, aspectRatio, tone[], length; null for films created without one |
@@ -325,6 +326,9 @@ One row per Studio submit: prompt, enhancement state, options, attachments. Colu
 | Table | Columns (key) | Purpose |
 |---|---|---|
 | `llm_run` | id, node_id, step, backend (`claude-cli`, …), backend_version, model, status, input_hash, skills_json, lessons_json (DL-100), session_id, result_rel_path, error_json, cost_estimate_usd (CLI-reported estimate, labelled as such), started_at, finished_at, attempt | Every LLM call, any backend ([08](08-llm-backends.md)) |
+| `brain_session` | id, backend, native_id, model, effort, backend_version, pack_hash, est_tokens, turns, state (`warm`\|`stale`\|`reset`), created_at, last_turn_at; at most one live row | The film's one warm session (DL-135, [18](18-film-brain.md) §4.2) |
+| `brain_turn` | id, session_id, run_id, step, role (`user`\|`assistant`), content_rel_path (`context/brain/<session>/<n>.json`), input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, created_at; append-only | The film's turn journal (DL-135) |
+| `llm_run` additions (DL-135) | context_mode (`session`\|`replay`\|`fresh`), input_tokens, output_tokens, cache_read_tokens, cache_write_tokens (null when the backend reports none) | Token meter ([18](18-film-brain.md) §4.6) |
 | `film_context_rev` | id, rel_path (`context/history/NNN.md`), source (`llm`\|`user`), created_at | film.md history |
 | `guide_rev` | id, rel_path (`context/guide-history/NNN.md`), source (`template`\|`llm`\|`user`), created_at | film guide history (DL-97) |
 | `lesson` | id, take_id, text (one imperative sentence ≤ 25 words), status (`proposed`\|`approved`\|`dismissed`\|`retired`), category, scope_kind (`film`\|`subject`\|`look`\|`model`\|`card_kind`), scope_id, model_id, card_kind, evidence_count, applied_count, regress_count, created_at, updated_at, last_applied_at (DL-100) | Retrieved per run by scope, at most 5 / ~150 words; never written to film.md (DL-100) |
@@ -346,6 +350,7 @@ One row per Studio submit: prompt, enhancement state, options, attachments. Colu
 | `provider_settings` | provider, family (e.g. `seedance`, `seedream`), concurrency, account_tier, enabled; PK(provider, family) | DL-08 (one documented maximum per family) |
 | `model_lesson` | id, model_id, text, source_project_id, source_lesson_id, enabled, created_at, updated_at | PL-51, DL-100 (5): an app-wide lesson promoted by hand from an approved model-scoped film lesson; joins retrieval for that model only in films with `settings.lessons.useAppLessons` on, under the same cap of 5 / ~150 words; never written to film.md |
 | `skill_version` | name, version, sha256, rel_path, created_at, renamed_from NULL; PK(name, version) | App-scope skill history |
+| `skill_index` | id (hash of real path), source, plugin_name NULL, name, description, path, sha256, mtime, relevance (`pending`\|`relevant`\|`hidden`), reason, triaged_sha, override (`show`\|`hide`\|NULL), triaged_at | Index of the user's Claude Code skills; no bodies (DL-137, [18](18-film-brain.md) §6) |
 | `event` / `command_log` | as project | app stream (keys, CLI status, connectivity, registry) |
 
 ## 5. Indexes

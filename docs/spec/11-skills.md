@@ -34,7 +34,7 @@ No Kine-only field is written into `SKILL.md`. Kine's own state lives in app set
 | Rule | Decision |
 |---|---|
 | Store | App scope only: `<userData>/skills/<name>/`. No project scope in V1 |
-| User's Claude Code folders | Kine never writes to `~/.claude/skills` or a project's `.claude/skills`; Import copies from them (§4) |
+| User's Claude Code folders | Kine never writes to `~/.claude/skills` or a project's `.claude/skills`. It may read `<claudeConfigDir>/skills` and the skills of enabled plugins, read-only, to list and copy them (DL-137, [18](18-film-brain.md) §6); Import copies from them (§4) |
 | Built-in skills | Read-only, from `apps/desktop/resources/skills/` (none ship until the owner supplies them, Q22); Duplicate copies one into the store |
 | Versions | None in V1: Save overwrites `SKILL.md`; no `.history`, no `skill_version` table, no version UI (DL-60) |
 | Delete | Moves the folder to the OS trash (`shell.trashItem` via host) after the renderer's confirmation |
@@ -57,7 +57,8 @@ No Kine-only field is written into `SKILL.md`. Kine's own state lives in app set
 | Create | New skill opens the same form empty; Save writes a valid `SKILL.md` (frontmatter `name`, `description`, then the body) |
 | Rename | Changing Name on save moves the folder; selections that named the old name are updated |
 | Delete | Confirmation dialog, then OS trash |
-| Import | One skill folder at a time, picked with the host folder picker (`dialog.openDirectory`), for example a folder from `~/.claude/skills/`. No bulk import, no `.zip`. Checks before copy: `SKILL.md` present at the top with valid frontmatter (§1); ≤ 5 MB and ≤ 50 files; no symlinks; no entry resolving outside the folder; name not taken. On any refusal nothing is written |
+| Import | One skill folder at a time, picked with the host folder picker (`dialog.openDirectory`), for example a folder from `~/.claude/skills/`. No `.zip`; bulk add only from the From Claude Code list below (DL-137). Checks before copy: `SKILL.md` present at the top with valid frontmatter (§1); ≤ 5 MB and ≤ 50 files; no symlinks; no entry resolving outside the folder; name not taken. On any refusal nothing is written |
+| From Claude Code (DL-137) | A **From Claude Code** group in the list: skills found in the user's Claude Code home and enabled plugins, sorted by a relevance triage (Haiku, name and description only); `relevant` listed, `hidden` behind "N hidden" with a Show override, `pending` under "Not sorted yet". **Add to Kine** per row and **Add all relevant** copy folders into the store through the Import checks above; provenance `skills.imported`; **Update available** is manual. Rules, index and triage step: [18](18-film-brain.md) §6 |
 | Export | Not in V1 |
 
 Validation errors (shown inline, block save or import):
