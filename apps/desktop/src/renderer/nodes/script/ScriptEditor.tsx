@@ -8,5 +8,5 @@ export interface ScriptEditorProps {
 }
 
 export default function ScriptEditor({ value, disabled, onChange }: ScriptEditorProps) {
-  return <FieldTextArea aria-label="Edit script" placeholder="Edit the script" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} />;
+  return <FieldTextArea autoFocus aria-label="Edit script" placeholder="Edit the script" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} />;
 }

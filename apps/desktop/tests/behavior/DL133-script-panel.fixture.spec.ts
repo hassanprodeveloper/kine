@@ -133,3 +133,12 @@ test('U13-T03 Cancel in the duplicated draft returns to view mode on v2', async 
   await expect(panel.getByRole('textbox')).toHaveCount(0);
   for (const name of ['Approve', 'Edit', 'Paste new']) await expect(panel.getByRole('button', { name })).toBeVisible();
 });
+
+test('U13-T04 Enter on Duplicate moves focus into the "Edit script" textbox of the new draft', async ({ page }) => {
+  await page.goto('/?fixture=canvas-full-pipeline&source=live');
+  const node = page.getByTestId('script-node');
+  await node.getByRole('button', { name: 'Duplicate as new version' }).focus();
+  await page.keyboard.press('Enter');
+  const panel = page.getByRole('complementary', { name: 'Script panel' });
+  await expect(panel.getByRole('textbox', { name: 'Edit script' })).toBeFocused({ timeout: 15_000 });
+});
