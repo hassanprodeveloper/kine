@@ -82,7 +82,7 @@ LlmResult = { output: unknown /* validated by runner */, text?: string, session?
 
 | Item | Decision |
 |---|---|
-| Default backend | `app.db.settings.llm.default` = `claude-cli` (only registered backend in V1). `llm.setDefault` and `llm.updateSettings` are not built (PLAN Open item, A-V17-1). A film's backend comes from its brain (DL-134, DL-136, [18](18-film-brain.md) §2, §5); `llm.default` serves `studio`/`app` scope and new films. |
+| Default backend | `app.db.settings.llm.default` = `claude-cli` (only registered backend in V1). `llm.setDefault` and `llm.updateSettings` are not built (PLAN Open item, A-V17-1). A film's backend comes from its brain (DL-134, DL-136, [18](18-film-brain.md) §2, §5); `llm.default` serves `studio`/`app` scope and new films. Per-film resolution built (FB3-T02a). |
 | Per-step override | Field `llm.stepOverrides` reserved in schema; hidden in V1 UI. |
 | Settings | Per backend namespace `llm.<id>.*`, form rendered from `settingsSchema`. claude-cli: path, model, effort, inheritUserConfig, configDir (§3–§4). No `inheritAuthEnv` (DL-28). |
 | Credentials | API-key backends (future) store keys in the SecretVault as `credentials(provider='llm:<id>')`, same rules as media provider keys ([12](12-security.md)). claude-cli stores none. |

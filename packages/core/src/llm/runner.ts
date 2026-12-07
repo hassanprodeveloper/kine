@@ -1,6 +1,6 @@
 // Backend-agnostic step runner (08 "Responsibilities"): `llm_run` rows, capability matching, zod validation with one
 // retry, error -> node state mapping, concurrency, timeouts and run logs. It never spawns a process or calls a vendor
-// API: that is the backend's job (`LlmBackend.run`), selected from the registry by `settings.llm.default`.
+// API: that is the backend's job (`LlmBackend.run`), selected from the registry: a `film` step by its film's brain (`brain_json.backend`), `studio`/`app` by `settings.llm.default`.
 //
 // Contract with backends (1.21b implements `run()` against this):
 //  * `run`/`continue` resolve with an `LlmResult` or reject. The runner validates `output` itself (zod + postValidate).
@@ -36,7 +36,7 @@ import type { EmitInput } from '../events/log';
 import { NodeProcessRunner } from '../host/node-process';
 import type { Clock, ProcessRunner, Timers } from '../host/ports';
 import type { OpenProject, ProjectService } from '../project/service';
-import type { LlmBackend, LlmProgress, LlmRunCtx } from './backend';
+import type { LlmBackend, LlmBackendId, LlmProgress, LlmRunCtx } from './backend';
 import { skillsJson, type ResolvedSkill } from '../skills/resolve';
 import { RunLog, runPidRelPath } from './run-log';
 import { BRAIN_TOKEN_CAP, WARM_MODE_ON, contextModeFor } from './brain/warm-gate';
@@ -119,8 +119,8 @@ export interface StepRunner {
 }
 
 export interface StepRunnerDeps {
-  /** The selected backend (`settings.llm.default`); may throw `llm_not_installed`. */
-  backend(): LlmBackend;
+  /** The backend with this id, or the default (`settings.llm.default`) when `id` is undefined; may throw `llm_not_installed`. */
+  backend(id?: LlmBackendId): LlmBackend;
   steps: StepRegistry;
   clock: Clock;
   timers: Timers;
@@ -332,7 +332,7 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
 
     let backend: LlmBackend;
     try {
-      backend = deps.backend();
+      backend = deps.backend(step.scope === 'film' ? readBrain(project.db.sqlite).backend : undefined);
     } catch (e) {
       const error = e instanceof KineErrorException ? e.kine : kineError('internal', String(e), { scope: 'llm', at: deps.clock.now() }).kine;
       // Q-1-98 (08 §1): nodes using an unavailable backend pause until the backend is back.

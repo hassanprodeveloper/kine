@@ -125,8 +125,8 @@ If the pause between steps exceeds the cache lifetime, a warm turn re-reads the 
 | Item | Rule |
 |---|---|
 | Declared capabilities | Every backend declares `LlmCapabilities` (08), now including `contextMode`. Registration **fails** (test and startup check) when a declared capability has no implementation: `sessions: true` without `continue`, `contextMode: 'session'` without a resume path, `vision: true` without an image path. |
-| Per-film resolution | The runner resolves the film's backend from `brain_json.backend` through the registry, not from `llm.default`. `llm.default` remains the choice for `studio` and `app` scope and for new films. |
-| Unavailable backend | The film's steps pause with `llm_not_installed` (08 "Rules"), the Brain row shows why, nothing is lost. |
+| Per-film resolution | The runner resolves the film's backend from `brain_json.backend` through the registry, not from `llm.default`. `llm.default` remains the choice for `studio` and `app` scope and for new films. Built (FB3-T02a). |
+| Unavailable backend | The film's steps pause with `llm_not_installed` (08 "Rules"), the Brain row shows why, nothing is lost. Built (FB3-T02a): the brain is not rewritten. |
 | Capability gating | A step that `requires` a capability the film's backend lacks is unavailable in that film with `llm_capability_missing` (08 "Capability matching"). |
 | `replay` backends | Receive the pack plus, on a provider change or rebuild, a bounded transcript from the journal (most recent turns first, ≤ the backend's `maxInputTokens`, a divider turn `brain.switch` recorded). A film's provider does not change mid-run. |
 | Conformance | The backend conformance suite (`core/llm/backends/__conformance__`) gains cases for both context modes. A new backend ships with its folder, a registry entry, a settings schema and fixtures; no change to steps, schema, canvas or the DB (08 "Rules"). |
