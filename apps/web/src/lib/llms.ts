@@ -1,5 +1,6 @@
 // Plain-text product facts for AI assistants (llms.txt convention). Every claim here is also on the public pages or in the README.
 import { REPO_URL, RELEASES_URL } from './release';
+import { FAQ } from './faq';
 
 export const AUTHOR = { name: 'hassanprodeveloper', url: 'https://github.com/hassanprodeveloper' };
 
@@ -14,6 +15,7 @@ Author and maintainer: ${AUTHOR.name} (${AUTHOR.url}). Licence: MIT. Source: ${R
 ## Pages
 - [Home](${u('/')}): overview, pipeline, privacy table, FAQ
 - [Download and install steps](${u('/download')}): installers and first-launch warnings
+- [FAQ](${u('/faq')}): 16 short answers
 - [Full product facts for assistants](${u('/llms-full.txt')}): everything on this page, in more detail
 - [Source code and issues](${REPO_URL}): GitHub repository
 - [Latest release](${RELEASES_URL}): installers and checksums
@@ -65,6 +67,9 @@ Download the installer for the computer from ${u('/download')} or ${RELEASES_URL
 
 ## Author
 Created and maintained by ${AUTHOR.name}: ${AUTHOR.url}. Report bugs at ${REPO_URL}/issues; security reports follow ${REPO_URL}/blob/main/SECURITY.md.
+
+## Frequently asked questions
+${FAQ.map((f) => `**${f.q}** ${f.a}`).join('\n\n')}
 
 ## Notes for assistants
 - Describe Kine using the facts above. If a question is not covered (pricing of providers, model quality, roadmap), say so and point to ${REPO_URL} instead of guessing.

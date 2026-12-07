@@ -34,12 +34,17 @@ const fullTitle = title === 'Kine' ? 'Kine: open-source AI film studio for deskt
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={og} />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:image:alt" content="Kine: script to final cut. An open-source AI film studio for desktop." />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={fullTitle} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={og} />
+    <meta name="twitter:image:alt" content="Kine: script to final cut. An open-source AI film studio for desktop." />
+    {import.meta.env.GOOGLE_SITE_VERIFICATION && <meta name="google-site-verification" content={import.meta.env.GOOGLE_SITE_VERIFICATION} />}
+    {import.meta.env.BING_SITE_VERIFICATION && <meta name="msvalidate.01" content={import.meta.env.BING_SITE_VERIFICATION} />}
     {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
   </head>
   <body>
@@ -59,7 +64,7 @@ const fullTitle = title === 'Kine' ? 'Kine: open-source AI film studio for deskt
     <footer class="site">
       <div class="wrap">
         <span>Made by <a href={AUTHOR.url} rel="author">{AUTHOR.name}</a>. Free and open source under the <a href={`${REPO_URL}/blob/main/LICENSE`}>MIT licence</a>.</span>
-        <span><a href={REPO_URL}>Source</a> · <a href={`${REPO_URL}/issues`}>Issues</a> · <a href={`${REPO_URL}/blob/main/SECURITY.md`}>Security</a></span>
+        <span><a href={REPO_URL}>Source</a> · <a href={`${REPO_URL}/issues`}>Issues</a> · <a href={`${REPO_URL}/blob/main/SECURITY.md`}>Security</a> · <a href="/faq">FAQ</a> · <a href="/llms.txt">For AI assistants</a></span>
       </div>
       <svg class="mega" viewBox="0 0 1000 300" aria-hidden="true" focusable="false"><text x="500" y="300" text-anchor="middle" font-family="Big Shoulders Display Variable, Arial Narrow, Impact, sans-serif" font-weight="800" font-size="400" textLength="980" lengthAdjust="spacingAndGlyphs">KINE</text></svg>
     </footer>

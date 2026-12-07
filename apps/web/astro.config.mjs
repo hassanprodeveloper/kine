@@ -8,6 +8,6 @@ export default defineConfig({
   output: 'static',
   trailingSlash: 'never',
   build: { format: 'file' },
-  integrations: [sitemap({ filter: (page) => !page.endsWith('/404') })],
+  integrations: [sitemap({ filter: (page) => !page.endsWith('/404'), lastmod: new Date(), changefreq: 'weekly', priority: 0.7 })],
   compressHTML: true,
 });
