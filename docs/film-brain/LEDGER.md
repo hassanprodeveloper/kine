@@ -7,7 +7,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-brain`
 | Phase | Status | Output |
 |---|---|---|
 | FB0 Facts and spikes | cut: 3 cards (T01, then T02 ∥ T03) | `RF/` written 2026-12-07 (researcher run); T02/T03 owner-run |
-| FB1 Film brain | planned: 3 rows, not cut | |
+| FB1 Film brain | cut: 4 cards (T01a, then T01b ∥ T02, then T03) | row T01 split into T01a/T01b (A-FB1-1) |
 | FB2 Film session | planned: 6 rows, not cut | warm mode off until FB0-T02 recorded |
 | FB3 Provider seam | planned: 4 rows, not cut | |
 | FB4 Skills import | planned: 5 rows, not cut | |
@@ -19,3 +19,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-brain`
 | FB0-T01 | done | kine-builder | kine-reviewer | dca91c25 | 1 |
 | FB0-T02 | done | kine-builder | kine-reviewer | d25d2d6e | 1 |
 | FB0-T03 | done | kine-builder | kine-reviewer | dbddd923 | 1 |
+| FB1-T01a | todo | kine-builder | kine-reviewer | - | 0 |
+| FB1-T01b | todo | kine-builder | kine-reviewer | - | 0 |
+| FB1-T02 | todo | kine-builder | kine-reviewer | - | 0 |
+| FB1-T03 | todo | kine-builder | kine-reviewer | - | 0 |
