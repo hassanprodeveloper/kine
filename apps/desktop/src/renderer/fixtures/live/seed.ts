@@ -50,6 +50,8 @@ export interface LiveSeed {
   skillSelection?: string[];
   /** The `catalog.models` answer (S5-T11b): the composer's models, option specs and which providers have a key. */
   catalog?: CatalogModelsResult;
+  /** The `brain.state` brain (FB1-T03); the stub answers the default and applies `film.setBrain` to it. */
+  brain?: QueryMap['brain.state']['result']['brain'];
   /** The `film.guide` answer (S18-T06): a template guide on a briefed film; the stub answers all-null when absent. */
   guide?: QueryMap['film.guide']['result'];
   /** The `take.detail` answers by take id (S20-T07): the overlay reads them. */
@@ -1112,4 +1114,26 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'scene-approve-confirm': pipelineSeed({ kind: 'scene', id: ulid(50 + REVIEW_INDEX) }, { index: REVIEW_INDEX, data: SCENE_REVIEW }, { approveSceneId: ulid(50 + REVIEW_INDEX) }),
   // S04 approved and selected (W19, R4): the lock note and an enabled Generate videos in the panel.
   'scene-approved': pipelineSeed({ kind: 'scene', id: ulid(50 + APPROVED_INDEX) }, { index: APPROVED_INDEX, data: SCENE_APPROVED }),
+};
+
+/** FB1-T03: the one provider the claude-cli manifest lists (labels from `claude-cli/models.ts`, five effort levels). */
+export const SEED_BRAIN_OPTIONS: QueryMap['brain.options']['result'] = {
+  providers: [
+    {
+      id: 'claude-cli',
+      displayName: 'Claude Code',
+      models: [
+        { id: 'opus', label: 'Opus' },
+        { id: 'sonnet', label: 'Sonnet' },
+        { id: 'haiku', label: 'Haiku' },
+        { id: 'fable', label: 'Fable' },
+        { id: 'claude-opus-5-5', label: 'Opus 5.5' },
+        { id: 'claude-haiku-5-5', label: 'Haiku 5.5' },
+        { id: 'claude-fable-5-2', label: 'Fable 5.2' },
+        { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5' },
+      ],
+      effortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
+    },
+  ],
+  default: { backend: 'claude-cli', model: 'opus', effort: 'medium' },
 };

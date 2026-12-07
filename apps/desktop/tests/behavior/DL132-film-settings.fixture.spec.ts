@@ -6,15 +6,15 @@ type Sent = { type: string; payload: unknown }[];
 const sent = (page: Page) => page.evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands);
 const DIALOGS: [string, string][] = [
   ['Edit brief', 'Edit brief'], ['Preferences', 'Preferences'], ['Style', 'Style'], ['Credits', 'Credits and rights'],
-  ['Director review', 'Director review'], ['Guide', 'Film guide'], ['Film context', 'Film context'], ['Lessons', 'Lessons'],
+  ['Director review', 'Director review'], ['Guide', 'Film guide'], ['Film context', 'Film context'], ['Lessons', 'Lessons'], ['Brain', 'Brain'],
 ];
 
-test('DL132 the node shows the title and eight buttons', async ({ page }) => {
+test('DL132 the node shows the title and nine buttons', async ({ page }) => {
   await page.goto(URL);
   const node = page.getByTestId('film-settings-node');
   await expect(node).toBeVisible();
   await expect(node).toContainText('Film settings');
-  await expect(node.getByRole('button')).toHaveCount(8);
+  await expect(node.getByRole('button')).toHaveCount(9);
   for (const [b] of DIALOGS) await expect(node.getByRole('button', { name: b, exact: true })).toBeVisible();
 });
 
@@ -65,7 +65,7 @@ test('DL132 the Film node on the full pipeline keeps every element in its box an
       .map(({ el, b }) => `${el.tagName}.${String(el.getAttribute('class'))} ${Math.round(b.left)},${Math.round(b.top)},${Math.round(b.right)},${Math.round(b.bottom)}`);
   });
   expect(outside).toEqual([]);
-  for (const name of ['Edit brief', 'Preferences', 'Style', 'Credits', 'Director review', 'Guide', 'Film context', 'Lessons']) {
+  for (const name of ['Edit brief', 'Preferences', 'Style', 'Credits', 'Director review', 'Guide', 'Film context', 'Lessons', 'Brain']) {
     await expect(film.getByRole('button', { name: new RegExp(`^${name}`) })).toHaveCount(0);
   }
   await expect(film.getByRole('button', { name: 'Export clips' })).toBeVisible();

@@ -1,7 +1,7 @@
 // New film dialog (DL-97 (3), A-99): kit Modal, Dialog, Form and ToggleButtonGroup tiles. Labels are a renderer copy of the
 // ids in `packages/core/src/film/presets.ts` (core is not imported into the renderer).
 import { useState, type ReactNode } from 'react';
-import { filmLengthFor, type FilmBrief, type VideoType } from '@kine/schema';
+import { filmLengthFor, type BrainSettings, type FilmBrief, type VideoType } from '@kine/schema';
 import {
   Button,
   Dialog,
@@ -21,6 +21,7 @@ import {
   ToggleButtonGroup,
 } from '../ui/kit';
 import { customFields, fieldsFor, fieldValue, PreferenceFields, touchedFields, type CustomRow } from './PreferenceFields';
+import { BrainRow } from '../nodes/BrainDialog';
 import styles from './NewFilmDialog.module.css';
 
 type FilmType = FilmBrief['type'];
@@ -72,6 +73,8 @@ export interface NewFilmValues {
   brief: FilmBrief;
   defaultVideoModel?: string;
   videoType: VideoType;
+  /** DL-134: only when the user changed the Brain; unchanged films keep the default. */
+  brain?: BrainSettings;
   /** Touched common and profile fields only (plus `aspectRatio` when touched); the rest are stored as defaults. */
   preferences: Record<string, unknown>;
   /** The user's added fields, saved with `project.setPreferences` after create. */
@@ -174,6 +177,8 @@ export function NewFilmDialog({ videoModels, profiles = [], onCreate, onClose, e
     });
   const [tone, setTone] = useState<Tone[] | null>(init === null ? null : [...init.tone]);
   const [model, setModel] = useState('');
+  // DL-134: `null` = the default; `brain` is sent only when the user changed it.
+  const [brain, setBrain] = useState<BrainSettings | null>(null);
 
   const tones: readonly Tone[] = tone ?? TYPE_OPTIONS.find((t) => t.id === type)?.tones ?? [];
   const ready =
@@ -189,7 +194,7 @@ export function NewFilmDialog({ videoModels, profiles = [], onCreate, onClose, e
   };
 
   // DUX2 (A-U3-T05-1): dirty = any value differs from the opening state (Edit brief: the stored brief).
-  const snapshot = JSON.stringify([name, description, type, typeOther, style, styleCustom, tones, shownRatio, model, videoType, touched, custom]);
+  const snapshot = JSON.stringify([name, description, type, typeOther, style, styleCustom, tones, shownRatio, model, videoType, touched, custom, brain]);
   const [opening] = useState(snapshot);
   const dirty = snapshot !== opening;
 
@@ -217,6 +222,7 @@ export function NewFilmDialog({ videoModels, profiles = [], onCreate, onClose, e
       brief,
       ...(model !== '' ? { defaultVideoModel: model } : {}),
       videoType,
+      ...(brain !== null ? { brain } : {}),
       preferences,
       custom: customFields(custom, [...inputs.map((i) => i.key), 'aspectRatio']),
     });
@@ -330,6 +336,7 @@ export function NewFilmDialog({ videoModels, profiles = [], onCreate, onClose, e
                       ))}
                     </Select>
                   ) : null}
+                  {edit === undefined ? <BrainRow brain={brain} onChange={setBrain} /> : null}
                 </div>
               </DisclosurePanel>
             </Disclosure>

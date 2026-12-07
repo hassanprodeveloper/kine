@@ -1,0 +1,28 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+
+.note {
+  margin: 0;
+  color: var(--text-color);
+}
+
+.error {
+  display: block;
+  font: var(--kit-font-size-sm) var(--font-sans);
+  color: var(--invalid-color);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+}
+
+/* The kit Modal's default width wraps the Effort note; `react-aria-Modal` stays on the element so the kit class applies. */
+.modal.modal {
+  width: 400px;
+}
