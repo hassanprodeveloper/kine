@@ -26,3 +26,4 @@
   - Per-turn usage: Draft only (`RF/` §B "Usage reporting, per turn"); the token meter shows "not reported" when an agent gives none.
   - `session/list` and `fork`: UNVERIFIED, shapes undocumented; `fork` is not in the fetched pages (`RF/` §B "`session/list`, `session/fork` request docs"). Kine does not depend on either (FB-R2: the journal is Kine-owned).
   - Why defer, not adopt: the two UNVERIFIED points decide whether an ACP backend can meet the step contract and the meter, and `RF/` has no evidence for them. Why not reject: transport, resume, config and registry are VERIFIED, so the design target holds.
+- 2026-12-08 Parent: FB0-T02 and FB0-T03 owner-run results not yet pasted: owner has not run them. Warm mode stays off (replay, FB2-T06 kept replay) and the skills source ships as built; UV-FB-1 and UV-FB-5 stay UNVERIFIED until the owner pastes a results block here.
