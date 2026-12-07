@@ -2,6 +2,8 @@
 
 Kine is an open-source desktop AI film studio: script → shots → export. It runs on your computer, uses your own provider keys and your own Claude Code account, and keeps your films in a folder you can see.
 
+[![Watch the Kine intro (40 s, narrated)](docs/media/kine-intro-poster.jpg)](docs/media/kine-intro.mp4)
+
 ## What leaves your machine
 
 Kine has no server. Nothing is sent to the people who make Kine: no telemetry, no crash uploads. Your prompts and media do go to the services you pick, as in this table:
