@@ -20,6 +20,11 @@
 | A-FB-2 | The per-node queue in `runner.ts` on `feature/ui-redesign-using-react-aria` is merged into this branch before FB2-T04. | FB2-T04 |
 | A-FB-3 | `~/.claude` skills are readable without a macOS consent prompt. UNVERIFIED (UV-FB-5). If wrong, the source stays off and FB4 closes with the note. | FB0-T03 |
 | A-FB-4 | The Film settings node (DL-132) is on this branch and gets a Brain row without new node types. | FB1-T03 |
+| A-FB0-T01-1 | The facts check needs no web fetch: `RF/` was fetched on 2026-12-07, the date the slice was cut, so no page can have changed since; builders have no web access (only `kine-researcher` does). If FB0-T01 runs after 2026-12-07, the parent sends `kine-researcher` to re-read the CLI, HL, MC, PC, ACP and Codex pages first and the card applies its diff. | FB0-T01 |
+| A-FB0-T02-1 | The owner-run results are not a build acceptance: FB0-T02 and FB0-T03 close on script, `--dry-run`/stub test and spike doc. At slice close the parent pastes the owner's results into `FB/DECISIONS.md`, or appends "FB0-T02: owner has not run it: warm mode stays off" (and for T03 "FB0-T03: owner has not run it: Claude Code skills source stays off until recorded"). | FB0-T02, FB0-T03 |
+| A-FB0-T02-2 | The warm spike sends prompts straight to `claude -p` with five standalone turn files modeled on five `film` steps (treatment write, scene plan, scene bible, shot prompts, sound plan) instead of running Kine's step runner, so it needs no app build and no project. Model `opus`, effort `medium` (DL-134 default); 15 live calls. | FB0-T02 |
+| A-FB0-T03-1 | `installed_plugins.json` literal shape is UNVERIFIED (`RF/` A6). The fixture uses a defensive guess: `{"plugins": {"<name>@<marketplace>": [{"scope", "installPath", "version"}]}}` (the three fields `RF/` A6 names), and the script reads any shape (object map or array, record or list). FB4 replaces the fixture shape with the owner's recorded shape. | FB0-T03 |
+| A-FB0-T03-2 | Whether the CLI itself loads nested `skills/<cat>/<name>/SKILL.md` stays UNVERIFIED: the spike is file-only and does not run `claude` (a run without `--safe-mode` would load the user's hooks, `docs/spikes/S6-skills.md`). Kine lists nested skills to depth 5 per spec 18 §6 regardless. | FB0-T03 |
 
 ## 3. New-UI assumptions (`A-<TaskID>-<n>`)
 
