@@ -52,6 +52,8 @@ export interface LiveSeed {
   catalog?: CatalogModelsResult;
   /** The `brain.state` brain (FB1-T03); the stub answers the default and applies `film.setBrain` to it. */
   brain?: QueryMap['brain.state']['result']['brain'];
+  /** The `brain.state` session, totals and last cache hit (FB2-T05); the stub answers them and `brain.reset` zeroes them. Fixture values, not measurements. */
+  brainSession?: Omit<QueryMap['brain.state']['result'], 'brain'>;
   /** The `film.guide` answer (S18-T06): a template guide on a briefed film; the stub answers all-null when absent. */
   guide?: QueryMap['film.guide']['result'];
   /** The `take.detail` answers by take id (S20-T07): the overlay reads them. */
@@ -1105,7 +1107,15 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'script-panel': withScriptPanel(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   'script-panel-draft': withScriptPanelDraft(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   // A-U12-5: the same seed; its view pans to the Film settings node left of Idea.
-  'canvas-film-settings': dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))),
+  // FB2-T05: a warm brain session (fixture values, labelled as such; never shown as measurements in docs).
+  'canvas-film-settings': {
+    ...dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))),
+    brainSession: {
+      session: { state: 'warm', turns: 3, estTokens: 41200, lastTurnAt: null, rebuildReason: 'guide changed' },
+      totals: { input: 52000, output: 6400, cacheRead: 118000, cacheWrite: 21000 },
+      lastHitRatio: 0.82,
+    },
+  },
   // The reference selects a shot in S02, so the inspector frame is open (its content comes in S4).
   'canvas-app-view': dialogSeed(pipelineSeed({ kind: 'node', id: ulid(41) })),
   // The reference has the S05 panel open: a `scene` selection opens the right slot's scene panel (R1).

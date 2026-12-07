@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { kineStore } from '../store';
-import { BrainDialog, brainSummary, type BrainOptions } from './BrainDialog';
+import { BrainDialog, brainRowText, brainSummary, type BrainOptions, type BrainState } from './BrainDialog';
 
 const options: BrainOptions = {
   providers: [
@@ -39,5 +39,44 @@ describe('BrainDialog (FB1-T03)', () => {
   it("a 'free-text' provider shows a Model text field", () => {
     render(<BrainDialog mode="draft" brain={{ backend: 'other', model: 'x-1', effort: 'low' }} options={options} onSaved={noop} onClose={noop} />);
     expect((screen.getByRole('textbox', { name: 'Model' }) as HTMLInputElement).value).toBe('x-1');
+  });
+
+  const st = (session: Partial<BrainState['session']>, lastHitRatio: number | null = 0.82): BrainState => ({
+    brain: options.default,
+    session: { state: 'warm', turns: 3, estTokens: 41200, lastTurnAt: null, ...session },
+    totals: { input: 1000, output: 20, cacheRead: 3000, cacheWrite: 40 },
+    lastHitRatio,
+  });
+  const film = (state: BrainState) => render(<BrainDialog mode="film" brain={options.default} options={options} state={state} onSaved={noop} onClose={noop} />);
+  it('state wording in the row', () => {
+    const t = (s: Partial<BrainState['session']>) => brainRowText(options.default, options, st(s).session);
+    expect(t({ state: 'none' })).toBe('Claude Code · Opus · medium · Not started');
+    expect(t({})).toBe('Claude Code · Opus · medium · Warm · 3 turns');
+    expect(t({ rebuildReason: 'guide changed' })).toBe('Claude Code · Opus · medium · Rebuilt: guide changed');
+    expect(t({ state: 'stale', rebuildReason: 'model changed' })).toBe('Claude Code · Opus · medium · Stale: model changed');
+    expect(t({ state: 'reset' })).toBe('Claude Code · Opus · medium · Reset');
+  });
+  it('lastHitRatio null shows "not reported"; a ratio shows a whole percent', () => {
+    film(st({}, null));
+    expect(screen.getByText('not reported')).toBeTruthy();
+    cleanup();
+    film(st({}));
+    expect(screen.getByText('82%')).toBeTruthy();
+    expect(screen.getByText('41,200')).toBeTruthy();
+  });
+  it('Reset context is disabled for none and reset, and while a run is running', () => {
+    film(st({ state: 'none' }));
+    expect(screen.getByRole('button', { name: 'Reset context' }).hasAttribute('disabled')).toBe(true);
+    cleanup();
+    film(st({ state: 'reset' }));
+    expect(screen.getByRole('button', { name: 'Reset context' }).hasAttribute('disabled')).toBe(true);
+    cleanup();
+    setRuns({ r1: { status: 'running' } });
+    film(st({}));
+    expect(screen.getByRole('button', { name: 'Reset context' }).hasAttribute('disabled')).toBe(true);
+    cleanup();
+    setRuns({});
+    film(st({}));
+    expect(screen.getByRole('button', { name: 'Reset context' }).hasAttribute('disabled')).toBe(false);
   });
 });

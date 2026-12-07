@@ -2,6 +2,7 @@
 // textarea, Save sends `film.updateGuide` and a refusal shows under the field. Everything is disabled while Claude writes.
 import { useState } from 'react';
 import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, TextArea } from '../ui/kit';
+import { useBrainWarm, WarmNote } from './BrainDialog';
 import styles from './GuideDialog.module.css';
 
 export interface GuideDialogBodyProps {
@@ -16,6 +17,8 @@ export interface GuideDialogBodyProps {
   onCancel(): void;
   onSave(): void;
   onClose(): void;
+  /** The film's brain session is warm: one static note (FB2-T05, 18 §4.4). */
+  warm?: boolean;
 }
 
 /** The dialog content as a pure view (testable without the portal): a scrolling body and a fixed footer (DUX5). */
@@ -45,6 +48,7 @@ export function GuideDialogBody(p: GuideDialogBodyProps) {
             {p.markdown}
           </pre>
         )}
+        {p.warm === true ? <WarmNote>Saving this starts a new brain session at the next step.</WarmNote> : null}
       </DialogBody>
       <DialogFooter>
         {p.editing ? (
@@ -87,6 +91,7 @@ export function GuideDialog({ markdown, writing, onSave, onClose }: GuideDialogP
   const [draft, setDraft] = useState(markdown);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const warm = useBrainWarm();
   const save = (): void => {
     setSaving(true);
     setError(null);
@@ -106,6 +111,7 @@ export function GuideDialog({ markdown, writing, onSave, onClose }: GuideDialogP
       <Dialog>
         <Heading slot="title">Film guide</Heading>
         <GuideDialogBody
+        warm={warm}
         markdown={markdown}
         writing={writing}
         editing={editing}

@@ -20,7 +20,7 @@ export interface FilmSettingsViewProps extends NodeViewProps {
   /** "Context: rev 2". */
   context: string;
   lessons: { total: number; proposed: number };
-  /** "Claude Code · Opus · medium" (DL-134); null until the brain is fetched. */
+  /** "Claude Code · Opus · medium · Warm · 3 turns" (DL-134, DL-135); null until the brain is fetched. */
   brain?: string | null;
   onEditBrief?(): void;
   onPreferences?(): void;

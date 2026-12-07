@@ -1,10 +1,10 @@
 // The Brain dialog (FB1-T03, DL-134 (2), spec 18 §2 "UI"): Provider, Model and Effort as kit Selects over `brain.options`.
 // `film` mode sends `film.setBrain` with the changed fields; `draft` mode hands the value back (New film).
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState, type RefObject } from 'react';
 import type { BrainSettings, QueryMap } from '@kine/schema';
 import { getKine } from '../kine';
 import { useKine } from '../store';
-import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, Select, SelectItem, TextField } from '../ui/kit';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, Select, SelectItem, Separator, TextField } from '../ui/kit';
 import styles from './BrainDialog.module.css';
 
 export type BrainOptions = QueryMap['brain.options']['result'];
@@ -15,6 +15,44 @@ export function brainSummary(brain: BrainSettings, options: BrainOptions): strin
   const p = options.providers.find((x) => x.id === brain.backend);
   const model = p === undefined || p.models === 'free-text' ? brain.model : (p.models.find((m) => m.id === brain.model)?.label ?? brain.model);
   return `${p?.displayName ?? brain.backend} · ${model} · ${brain.effort}`;
+}
+
+export type BrainState = QueryMap['brain.state']['result'];
+
+/** The context state wording shared by the Brain row and dialog (spec 18 §4.6). */
+export function brainStateText(session: BrainState['session']): string {
+  if (session.state === 'none') return 'Not started';
+  if (session.state === 'reset') return 'Reset';
+  if (session.state === 'stale') return `Stale: ${session.rebuildReason ?? ''}`.trimEnd();
+  return session.rebuildReason !== undefined ? `Rebuilt: ${session.rebuildReason}` : `Warm · ${session.turns} turns`;
+}
+
+/** The summary plus ` · ` and the context state (the Film settings Brain row). */
+export function brainRowText(brain: BrainSettings, options: BrainOptions, session: BrainState['session']): string {
+  return `${brainSummary(brain, options)} · ${brainStateText(session)}`;
+}
+
+/** The film's brain session is warm: the store entry, else `brain.state` fetched once on open (A-FB2-T05-1). */
+export function useBrainWarm(): boolean {
+  const projectId = useKine((s) => s.ui.projectId) ?? '';
+  const stored = useKine((s) => (s.entities['brain']?.[projectId] as { state?: string } | undefined)?.state);
+  const [fetched, setFetched] = useState<string | null>(null);
+  useEffect(() => {
+    if (stored !== undefined) return;
+    try {
+      getKine()
+        .query('brain.state', {}, `project:${projectId}`)
+        .then((r) => setFetched(r.session.state), () => undefined);
+    } catch {
+      /* no client: no note */
+    }
+  }, [stored, projectId]);
+  return (stored ?? fetched) === 'warm';
+}
+
+/** One static line under the editor of a dialog whose save rebuilds a warm session. */
+export function WarmNote({ children }: { children: string }) {
+  return <p className={styles.note}>{children}</p>;
 }
 
 /** The provider rows: the listed ones plus the film's current backend when it is not listed. */
@@ -35,17 +73,46 @@ export interface BrainDialogProps {
   /** film mode: after `film.setBrain` resolved; draft mode: the chosen value. */
   onSaved(brain: BrainSettings): void;
   onClose(): void;
+  /** film mode: the fetched `brain.state` (Context section); absent hides it. */
+  state?: BrainState;
+  /** film mode: after `brain.reset` resolved. */
+  onReset?(): void;
 }
 
-export function BrainDialog({ mode, brain, options, onSaved, onClose }: BrainDialogProps) {
+export function BrainDialog({ mode, brain, options, onSaved, onClose, state, onReset }: BrainDialogProps) {
   const [draft, setDraft] = useState<BrainSettings>(brain);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // A-FB1-T03-1: a step of this film is running when any `llmRuns` entity of the store is running.
   const running = useKine((s) => Object.values(s.entities['llmRuns'] ?? {}).some((r) => (r as Record<string, unknown>)['status'] === 'running'));
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [resetting, setResetting] = useState(false);
   const providers = providersFor(options, brain);
   const provider = providers.find((p) => p.id === draft.backend) ?? providers[0]!;
   const off = running || saving;
+  const warm = mode === 'film' && state?.session.state === 'warm';
+  const providerChanged = draft.backend !== brain.backend || draft.model !== brain.model;
+  const reset = (): void => {
+    setResetting(true);
+    setResetError(null);
+    getKine()
+      .command('brain.reset', {})
+      .then(
+        () => {
+          setResetting(false);
+          setConfirming(false);
+          // The pressed Reset context button is disabled now; focus the dialog's first control so Escape still closes it.
+          requestAnimationFrame(() => bodyRef.current?.closest('[role=dialog]')?.querySelector('button')?.focus());
+          onReset?.();
+        },
+        (err: unknown) => {
+          setResetting(false);
+          setResetError(err instanceof Error && err.message !== '' ? err.message : 'The context could not be reset');
+        },
+      );
+  };
   const save = (): void => {
     if (mode === 'draft') {
       onSaved(draft);
@@ -68,6 +135,7 @@ export function BrainDialog({ mode, brain, options, onSaved, onClose }: BrainDia
       );
   };
   return (
+    <>
     <Modal isOpen className={`react-aria-Modal ${styles.modal}`} onOpenChange={(open) => { if (!open) onClose(); }}>
       <Dialog>
         <Heading slot="title">Brain</Heading>
@@ -112,6 +180,8 @@ export function BrainDialog({ mode, brain, options, onSaved, onClose }: BrainDia
               </SelectItem>
             ))}
           </Select>
+          {warm && providerChanged ? <p className={styles.note}>Changing the provider or model starts a new session at the next step.</p> : null}
+          {mode === 'film' && state !== undefined ? <ContextSection anchor={bodyRef} state={state} disabled={running || state.session.state === 'none' || state.session.state === 'reset'} onReset={() => { setResetError(null); setConfirming(true); }} /> : null}
           {error === null ? null : (
             <span className={styles.error} role="alert">
               {error}
@@ -128,6 +198,66 @@ export function BrainDialog({ mode, brain, options, onSaved, onClose }: BrainDia
         </DialogFooter>
       </Dialog>
     </Modal>
+      {confirming ? (
+        <Modal isOpen className={`react-aria-Modal ${styles.modal}`} onOpenChange={(open) => { if (!open) setConfirming(false); }}>
+          <Dialog role="alertdialog">
+            <Heading slot="title">Reset context?</Heading>
+            <DialogBody className={styles.body}>
+              <p className={styles.note}>The next step starts a new session with the film's context and a short summary of earlier steps. Nothing in the film is deleted.</p>
+              {resetError === null ? null : (
+                <span className={styles.error} role="alert">
+                  {resetError}
+                </span>
+              )}
+            </DialogBody>
+            <DialogFooter>
+              <Button variant="secondary" onPress={() => setConfirming(false)}>
+                Cancel
+              </Button>
+              <Button variant="primary" isDisabled={resetting} onPress={reset}>
+                Reset
+              </Button>
+            </DialogFooter>
+          </Dialog>
+        </Modal>
+      ) : null}
+    </>
+  );
+}
+
+/** The Context section (spec 18 §4.6): state, turns, estimated tokens, totals and the last cache hit, then Reset context. */
+function ContextSection({ state, disabled, onReset, anchor }: { state: BrainState; disabled: boolean; onReset(): void; anchor: RefObject<HTMLDivElement | null> }) {
+  const n = (v: number): string => v.toLocaleString();
+  const rows: [string, string][] = [
+    ['State', brainStateText(state.session)],
+    ['Turns', n(state.session.turns)],
+    ['Estimated tokens', n(state.session.estTokens)],
+    ['Input', n(state.totals.input)],
+    ['Output', n(state.totals.output)],
+    ['Cache read', n(state.totals.cacheRead)],
+    ['Cache write', n(state.totals.cacheWrite)],
+    ['Last cache hit', state.lastHitRatio === null ? 'not reported' : `${Math.round(state.lastHitRatio * 100)}%`],
+  ];
+  return (
+    <>
+      <Separator className={`react-aria-Separator ${styles.sep}`} />
+      <Heading level={3} className={styles.heading}>
+        Context
+      </Heading>
+      <dl className={styles.rows}>
+        {rows.map(([label, value]) => (
+          <div key={label} className={styles.stat}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div ref={anchor}>
+        <Button size="sm" isDisabled={disabled} onPress={onReset}>
+          Reset context
+        </Button>
+      </div>
+    </>
   );
 }
 
