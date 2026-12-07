@@ -92,7 +92,7 @@ flowchart LR
 | Item | Decision |
 |---|---|
 | App | MIT |
-| Third-party notices | Generated at build (`license-checker`-style script over production deps) into `licenses/THIRD_PARTY_NOTICES.txt`; shown in About. Bundled fonts (DL-48: Inter + JetBrains Mono replace Geist): Geist (`@fontsource-variable/geist`, SIL OFL 1.1) — its license text ships as `licenses/fonts/Geist-OFL.txt` (DL-38 typography amendment) |
+| Third-party notices | Generated at build (`license-checker`-style script over production deps) into `licenses/THIRD_PARTY_NOTICES.txt`; shown in About. Bundled fonts (DL-48: Inter + JetBrains Mono replace Geist): Inter and JetBrains Mono (SIL OFL 1.1) — their license texts ship as `licenses/fonts/Inter-OFL.txt` and `licenses/fonts/JetBrainsMono-OFL.txt` (DL-38 typography amendment, DL-48) |
 | Disallowed | GPL/AGPL deps in the shipped app (CI license check fails); Remotion not used (PRD) |
 
 ## Open items
