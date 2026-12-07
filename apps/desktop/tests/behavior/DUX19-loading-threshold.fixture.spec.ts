@@ -19,8 +19,8 @@ test('DUX19: Style and Credits open without any Loading text and show their cont
       }
     }).observe(document, { subtree: true, childList: true, characterData: true });
   });
-  await page.goto('/?fixture=canvas-full-pipeline&source=live');
-  const film = page.getByTestId('film-node');
+  await page.goto('/?fixture=canvas-film-settings&source=live');
+  const film = page.getByTestId('film-settings-node');
   await film.getByRole('button', { name: /^Style/ }).first().click();
   const style = page.getByRole('dialog', { name: 'Style' });
   await expect(style).toBeVisible();

@@ -8,9 +8,10 @@ const sent = (page: import('@playwright/test').Page): Promise<Sent> => page.eval
 
 test('DL100 the Film node Lessons dialog approves a suggestion and switches an approved lesson off', async ({ page }) => {
   await page.goto('/?fixture=report-issue&source=live');
-  const film = page.getByTestId('film-node');
+  const film = page.getByTestId('film-settings-node');
   await expect(film.getByRole('button', { name: 'Lessons (1)' })).toBeVisible({ timeout: 15_000 });
-  await film.getByRole('button', { name: 'Lessons (1)' }).click();
+  await film.getByRole('button', { name: 'Lessons (1)' }).focus();
+  await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Lessons' });
   await expect(dialog.getByTestId('suggested-lesson')).toHaveCount(1);
   await expect(dialog.getByTestId('lesson-row')).toHaveCount(1);

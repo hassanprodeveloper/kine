@@ -32,8 +32,9 @@ test('DUX2 Treatment: a backdrop click leaves the edit form open, Escape closes 
 });
 
 test('DUX2 Director review: a backdrop click closes it', async ({ page }) => {
-  await page.goto('/?fixture=canvas-full-pipeline&source=live');
-  await page.getByTestId('film-node').getByRole('button', { name: 'Director review' }).click({ timeout: 15_000 });
+  await page.goto('/?fixture=canvas-film-settings&source=live');
+  await page.getByTestId('film-settings-node').getByRole('button', { name: 'Director review' }).focus();
+  await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Director review' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByTestId('review-fix').first()).toBeVisible();

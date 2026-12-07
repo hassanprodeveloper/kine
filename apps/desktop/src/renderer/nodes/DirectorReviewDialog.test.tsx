@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { createKineStore } from '../store';
-import { FilmNodeView, type FilmNodeViewProps } from '../canvas/design/FilmNodeView';
+import { FilmSettingsNodeView, type FilmSettingsViewProps } from '../canvas/design/FilmSettingsNodeView';
 import { DirectorReviewView, groupFixes, initialState, openReviewTarget, loadLast, reduce, runReview, type Action, type DirectorClient, type DirectorState, type Review } from './DirectorReviewDialog';
 
 const review = (): Review => ({
@@ -94,14 +94,12 @@ describe('Director review dialog', () => {
   });
 });
 
-describe('FilmNodeView Director review button', () => {
-  const base: FilmNodeViewProps = { sub: 's', badge: { tone: 'brand', icon: 'loader', label: 'In progress' }, rows: [], onEditBrief: () => undefined, style: { label: 'Style: Not locked', onOpen: () => undefined }, onCredits: () => undefined };
-  it('is absent without onDirectorReview, present with it', () => {
-    const without = html(<FilmNodeView {...base} />);
-    expect(without).not.toContain('Director review');
-    const withIt = html(<FilmNodeView {...base} onDirectorReview={() => undefined} />);
-    expect(withIt).toContain('Director review');
-    expect(withIt.indexOf('Credits')).toBeLessThan(withIt.indexOf('Director review'));
+describe('FilmSettingsNodeView Director review button', () => {
+  const props: FilmSettingsViewProps = { brief: 'Brief: Set', preferences: null, style: 'Style: Not locked', credits: 'Credits: None', review: 'Review: Not run', guide: { label: 'Guide: Basic', writing: false }, context: 'Context: None', lessons: { total: 0, proposed: 0 }, id: 'f', selected: false, lod: false };
+  it('draws the button after Credits', () => {
+    const h = html(<FilmSettingsNodeView {...props} onDirectorReview={() => undefined} />);
+    expect(h).toContain('>Director review<');
+    expect(h.indexOf('>Credits<')).toBeLessThan(h.indexOf('>Director review<'));
   });
 });
 

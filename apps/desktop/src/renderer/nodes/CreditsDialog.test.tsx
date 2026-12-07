@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { CreditEntryInputSchema } from '@kine/schema';
-import { FilmNodeView, type FilmNodeViewProps } from '../canvas/design/FilmNodeView';
+import { FilmSettingsNodeView, type FilmSettingsViewProps } from '../canvas/design/FilmSettingsNodeView';
 import { creditsDirty, deleteEntry, emptyForm, entryOf, formOf, initialState, loadLedger, reduce, saveEntry, writeManifest, CreditsView, type Action, type CreditsClient, type CreditsState, type Ledger } from './CreditsDialog';
 
 const ledger = (): Ledger => ({
@@ -114,12 +114,10 @@ describe('Credits dialog DUX2', () => {
   });
 });
 
-describe('FilmNodeView Credits button', () => {
-  const props: FilmNodeViewProps = { id: "f", sub: '', badge: { tone: 'neutral', icon: null, label: '' }, rows: [], selected: false, lod: false, onEditBrief: () => undefined, style: { label: 'Style: Not locked', onOpen: () => undefined } };
-  it('shows only with onCredits', () => {
-    const base = html(<FilmNodeView {...props} />);
-    expect(base).not.toContain('Credits');
-    expect(html(<FilmNodeView {...props} onCredits={() => undefined} />)).toContain('Credits');
+describe('FilmSettingsNodeView Credits button', () => {
+  const props: FilmSettingsViewProps = { id: 'f', brief: 'Brief: Set', preferences: null, style: 'Style: Not locked', credits: 'Credits: None', review: 'Review: Not run', guide: { label: 'Guide: Basic', writing: false }, context: 'Context: None', lessons: { total: 0, proposed: 0 }, selected: false, lod: false };
+  it('draws a Credits button that fires onCredits', () => {
+    expect(html(<FilmSettingsNodeView {...props} onCredits={() => undefined} />)).toContain('>Credits<');
   });
 });
 

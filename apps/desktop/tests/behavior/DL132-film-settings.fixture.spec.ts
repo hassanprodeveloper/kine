@@ -50,3 +50,24 @@ test('DL132 no handles or edges, left of Script, and a drag sends no node comman
   await page.waitForTimeout(500);
   expect((await sent(page)).filter((c) => c.type === 'node.place' || c.type === 'node.update')).toEqual([]);
 });
+
+test('DL132 the Film node on the full pipeline keeps every element in its box and has only the exports', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/?fixture=canvas-full-pipeline&source=live');
+  const film = page.getByTestId('film-node');
+  await expect(film).toBeVisible();
+  const outside = await film.evaluate((root) => {
+    const r = root.getBoundingClientRect();
+    return Array.from(root.querySelectorAll('*'))
+      .map((el) => ({ el, b: el.getBoundingClientRect() }))
+      .filter(({ el, b }) => (b.width > 0 || b.height > 0) && !el.classList.contains('k-handle')) // ports straddle the border by design
+      .filter(({ b }) => b.left < r.left - 1 || b.top < r.top - 1 || b.right > r.right + 1 || b.bottom > r.bottom + 1)
+      .map(({ el, b }) => `${el.tagName}.${String(el.getAttribute('class'))} ${Math.round(b.left)},${Math.round(b.top)},${Math.round(b.right)},${Math.round(b.bottom)}`);
+  });
+  expect(outside).toEqual([]);
+  for (const name of ['Edit brief', 'Preferences', 'Style', 'Credits', 'Director review', 'Guide', 'Film context', 'Lessons']) {
+    await expect(film.getByRole('button', { name: new RegExp(`^${name}`) })).toHaveCount(0);
+  }
+  await expect(film.getByRole('button', { name: 'Export clips' })).toBeVisible();
+  await expect(film.getByRole('button', { name: 'Export timeline' })).toBeVisible();
+});

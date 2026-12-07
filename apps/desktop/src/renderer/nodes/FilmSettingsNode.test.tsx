@@ -1,5 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import type { Event } from '@kine/schema';
+import { applyFrame } from '../store/apply-frame';
+import { createKineStore } from '../store';
+import { lessonItems, lessonsKeyOf } from './FilmSettingsNode';
 import { FilmSettingsNodeView, type FilmSettingsViewProps } from '../canvas/design/FilmSettingsNodeView';
 
 const base: FilmSettingsViewProps = {
@@ -41,5 +45,37 @@ describe('FilmSettingsNodeView', () => {
     const h = renderToStaticMarkup(<FilmSettingsNodeView {...base} lod />);
     expect(h).toContain('Film settings');
     expect(h).not.toContain('<button');
+  });
+});
+
+describe('Film settings node lessons (V13-T04)', () => {
+  const ev = (seq: number, id: string, data: unknown): Event => ({ seq, ts: 1, type: 'lesson.upserted', entityId: id, data });
+  const P = 'project:01JZZZZZZZZZZZZZZZZZZZZZZZ' as const;
+  const row = { take_id: null, text: 'Keep it red.', status: 'proposed', category: 'composition', scope_kind: 'film', scope_id: null, model_id: null, card_kind: null, evidence_count: 1, applied_count: 0, regress_count: 0, created_at: 1, updated_at: 1, last_applied_at: null };
+  const proposed = (store: ReturnType<typeof createKineStore>) => lessonItems(lessonsKeyOf(store.getState())).filter((l) => l.status === 'proposed').length;
+
+  it('the proposed count follows lesson.upserted frames without a remount', () => {
+    const store = createKineStore();
+    expect(proposed(store)).toBe(0);
+    applyFrame(store, { stream: P, fromSeq: 1, toSeq: 1, events: [ev(1, 'L1', row)] });
+    expect(proposed(store)).toBe(1);
+    applyFrame(store, { stream: P, fromSeq: 2, toSeq: 2, events: [ev(2, 'L1', { status: 'approved', updated_at: 2 })] });
+    expect(proposed(store)).toBe(0);
+    expect(lessonItems(lessonsKeyOf(store.getState()))[0]).toMatchObject({ id: 'L1', status: 'approved', scopeKind: 'film', evidenceCount: 1 });
+    applyFrame(store, { stream: P, fromSeq: 3, toSeq: 3, events: [ev(3, 'L1', { status: 'retired' })] });
+    expect(lessonItems(lessonsKeyOf(store.getState()))[0]!.status).toBe('retired');
+  });
+});
+
+describe('Film settings node buttons', () => {
+  it('Preferences sits after Edit brief, Film context after Guide', () => {
+    const h = renderToStaticMarkup(<FilmSettingsNodeView {...base} />);
+    expect(h).toMatch(/Edit brief<\/button>.*?<button[^>]*>Preferences<\/button>/);
+    expect(h).toMatch(/>Guide<\/button>.*?<button[^>]*>Film context<\/button>/);
+  });
+  it('draws the style state and a Style button', () => {
+    const h = renderToStaticMarkup(<FilmSettingsNodeView {...base} />);
+    expect(h).toContain('Style: Locked v2');
+    expect(h).toContain('>Style<');
   });
 });

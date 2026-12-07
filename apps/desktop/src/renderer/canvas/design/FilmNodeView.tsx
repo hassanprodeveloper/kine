@@ -34,20 +34,6 @@ export interface FilmNodeViewProps extends NodeViewProps {
   more?: string;
   onExportClips?(): void;
   onExportTimeline?(): void;
-  /** S17-T05 (A-100): the live Film node's "Edit brief"; absent in the static fixtures, which draw the reference footer only. */
-  onEditBrief?(): void;
-  /** V3-T11: opens the Preferences dialog; shown next to Edit brief. */
-  onPreferences?(): void;
-  /** V12-T11: opens the Credits dialog; a Credits button after Style. Absent: no button. */
-  onCredits?(): void;
-  /** V12-T12: opens the Director review dialog; a button after Credits. Absent: no button. */
-  onDirectorReview?(): void;
-  /** V3-T12: the style lock state line ("Style: Locked v2" / "Style: Not locked") and its Style button. */
-  style?: { label: string; onOpen(): void };
-  /** S18-T06 (A-103): the live Film node's guide state line ("Guide: Basic" / "Writing…" / "Ready") and its Guide button; absent in the static fixtures. */
-  guide?: { label: string; writing: boolean; onOpen(): void; onOpenContext?(): void };
-  /** S21-T07 (A-114): the live Film node's "Lessons" button with the proposed count; absent in the static fixtures. */
-  lessons?: { proposed: number; onOpen(): void };
 }
 
 function Thumb({ t }: { t: FilmThumb }) {
@@ -71,7 +57,7 @@ function Thumb({ t }: { t: FilmThumb }) {
   }
 }
 
-export function FilmNodeView({ sub, badge, rows, more, onExportClips, onExportTimeline, onEditBrief, onPreferences, onCredits, onDirectorReview, style, guide, lessons, ...view }: FilmNodeViewProps) {
+export function FilmNodeView({ sub, badge, rows, more, onExportClips, onExportTimeline, ...view }: FilmNodeViewProps) {
   return (
     <NodeFrame {...view} kind="film" ports={{ in: true, out: true }} icon={null} title="Film" sub={sub} badge={badge}>
       <div>
@@ -102,59 +88,6 @@ export function FilmNodeView({ sub, badge, rows, more, onExportClips, onExportTi
           <Icon name="info" size={12} /> Order: scene, then shot. Selected takes only.
         </span>
       </div>
-      {onEditBrief === undefined ? null : (
-        <div className="k-node__foot" data-part="foot">
-          <Button size="sm" onPress={onEditBrief}>
-            Edit brief
-          </Button>
-          {onPreferences === undefined ? null : (
-            <Button size="sm" onPress={onPreferences}>
-              Preferences
-            </Button>
-          )}
-          {style === undefined ? null : (
-            <>
-              <span className="k-node__sub" data-testid="film-style-state">
-                {style.label}
-              </span>
-              <Button size="sm" onPress={style.onOpen}>
-                Style
-              </Button>
-              {onCredits === undefined ? null : (
-                <Button size="sm" onPress={onCredits}>
-                  Credits
-                </Button>
-              )}
-              {onDirectorReview === undefined ? null : (
-                <Button size="sm" onPress={onDirectorReview}>
-                  Director review
-                </Button>
-              )}
-            </>
-          )}
-          {guide === undefined ? null : (
-            <>
-              <span className="k-node__sub" data-testid="film-guide-state">
-                {guide.writing ? <Icon name="loader" size={12} className="k-spin" /> : null} {guide.label}
-              </span>
-              <span className="k-spacer" />
-              <Button size="sm" onPress={guide.onOpen}>
-                Guide
-              </Button>
-              {guide.onOpenContext === undefined ? null : (
-                <Button size="sm" onPress={guide.onOpenContext}>
-                  Film context
-                </Button>
-              )}
-            </>
-          )}
-          {lessons === undefined ? null : (
-            <Button size="sm" onPress={lessons.onOpen}>
-              {lessons.proposed > 0 ? `Lessons (${lessons.proposed})` : 'Lessons'}
-            </Button>
-          )}
-        </div>
-      )}
       <div className="k-node__foot" data-part="foot">
         <Button size="sm" onPress={onExportClips}>
           <Icon name="download" size={15} />

@@ -3,11 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { FilmNodeView } from '../canvas/design/FilmNodeView';
-import type { Event } from '@kine/schema';
-import { applyFrame } from '../store/apply-frame';
-import { createKineStore } from '../store';
-import { styleLabel } from './StyleDialog';
-import FilmNode, { filmKey, filmView, lessonItems, lessonsKeyOf } from './FilmNode';
+import FilmNode, { filmKey, filmView } from './FilmNode';
 import { ExportDialog } from '../export/ExportDialog';
 
 // No DOM: while `h.on`, `useState` is shimmed, effects do nothing and the store/bridge are stubbed, so the real FilmNode runs as a function.
@@ -71,43 +67,6 @@ describe('Film node derivation', () => {
   });
 });
 
-describe('Film node lessons (V13-T04)', () => {
-  const ev = (seq: number, id: string, data: unknown): Event => ({ seq, ts: 1, type: 'lesson.upserted', entityId: id, data });
-  const P = 'project:01JZZZZZZZZZZZZZZZZZZZZZZZ' as const;
-  const row = { take_id: null, text: 'Keep it red.', status: 'proposed', category: 'composition', scope_kind: 'film', scope_id: null, model_id: null, card_kind: null, evidence_count: 1, applied_count: 0, regress_count: 0, created_at: 1, updated_at: 1, last_applied_at: null };
-  const proposed = (store: ReturnType<typeof createKineStore>) => lessonItems(lessonsKeyOf(store.getState())).filter((l) => l.status === 'proposed').length;
-
-  it('the proposed count follows lesson.upserted frames without a remount', () => {
-    const store = createKineStore();
-    expect(proposed(store)).toBe(0);
-    applyFrame(store, { stream: P, fromSeq: 1, toSeq: 1, events: [ev(1, 'L1', row)] });
-    expect(proposed(store)).toBe(1);
-    applyFrame(store, { stream: P, fromSeq: 2, toSeq: 2, events: [ev(2, 'L1', { status: 'approved', updated_at: 2 })] });
-    expect(proposed(store)).toBe(0);
-    expect(lessonItems(lessonsKeyOf(store.getState()))[0]).toMatchObject({ id: 'L1', status: 'approved', scopeKind: 'film', evidenceCount: 1 });
-    applyFrame(store, { stream: P, fromSeq: 3, toSeq: 3, events: [ev(3, 'L1', { status: 'retired' })] });
-    expect(lessonItems(lessonsKeyOf(store.getState()))[0]!.status).toBe('retired');
-  });
-});
-
-describe('Film node Preferences button (V3-T11)', () => {
-  const view = (extra: object) => renderToStaticMarkup(createElement(FilmNodeView, { sub: '', badge: { tone: 'brand', icon: 'loader', label: 'In progress' }, rows: [], onEditBrief: () => undefined, ...extra }));
-  it('sits after Edit brief when onPreferences is given, and is absent otherwise', () => {
-    const h = view({ onPreferences: () => undefined });
-    expect(h).toMatch(/Edit brief<\/button><button[^>]*>Preferences<\/button>/);
-    expect(view({})).not.toContain('Preferences');
-  });
-});
-
-describe('Film node style state (V3-T12)', () => {
-  it('draws the label and a Style button', () => {
-    const v = filmView(data(base()), 'p');
-    const h = renderToStaticMarkup(createElement(FilmNodeView, { ...v, onEditBrief: () => undefined, style: { label: styleLabel({ version: 2 }), onOpen: () => undefined } }));
-    expect(h).toContain('Style: Locked v2');
-    expect(h).toContain('>Style<');
-  });
-});
-
 describe('Film node footer (V16-T03)', () => {
   type El = { type: unknown; props: Record<string, unknown> };
   const render = (): El => {
@@ -141,10 +100,11 @@ describe('Film node footer (V16-T03)', () => {
   });
 });
 
-describe('Film node Film context button (V17-T20)', () => {
-  const view = (extra: object) => renderToStaticMarkup(createElement(FilmNodeView, { sub: '', badge: { tone: 'brand', icon: 'loader', label: 'In progress' }, rows: [], onEditBrief: () => undefined, ...extra }));
-  it('sits after Guide when onOpenContext is given, and is absent otherwise', () => {
-    expect(view({ guide: { label: 'Guide: Basic', writing: false, onOpen: () => undefined, onOpenContext: () => undefined } })).toMatch(/>Guide<\/button><button[^>]*>Film context<\/button>/);
-    expect(view({ guide: { label: 'Guide: Basic', writing: false, onOpen: () => undefined } })).not.toContain('Film context');
+describe('Film node markup (DL-132 (5))', () => {
+  it('has none of the eight setting buttons, only the two exports', () => {
+    const html = renderToStaticMarkup(createElement(FilmNodeView, { ...filmView(data(base()), 'p'), id: 'f', selected: false, lod: false, onExportClips: () => undefined, onExportTimeline: () => undefined }));
+    for (const name of ['Edit brief', 'Preferences', 'Style', 'Credits', 'Director review', 'Guide', 'Film context', 'Lessons']) expect(html).not.toContain(`>${name}<`);
+    expect(html).toContain('Export clips');
+    expect(html).toContain('Export timeline');
   });
 });

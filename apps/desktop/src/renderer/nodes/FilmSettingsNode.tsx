@@ -17,7 +17,25 @@ import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal } from '../ui/
 import { useKine } from '../store';
 import { useLowDetail } from '../canvas/live/lod';
 import { FilmSettingsNodeView } from '../canvas/design/FilmSettingsNodeView';
-import { lessonItems, lessonsKeyOf } from './FilmNode';
+import type { LessonItem } from '../lessons/SuggestedLessons';
+import type { KineState } from '../store';
+
+/** Lesson rows of the store as one string, so the node re-renders only when a lesson changes. */
+export function lessonsKeyOf(s: Pick<KineState, 'entities'>): string {
+  return JSON.stringify(Object.entries(s.entities['lessons'] ?? {}).map(([id, r]) => ({ ...(r as object), id })));
+}
+
+/** The lessons panel items (newest first) from {@link lessonsKeyOf}. */
+export function lessonItems(key: string): LessonItem[] {
+  const rows = JSON.parse(key) as Record<string, unknown>[];
+  return rows
+    .map((r) => ({
+      id: r['id'], text: r['text'], status: r['status'], category: r['category'], scopeKind: r['scope_kind'], scopeId: r['scope_id'] ?? null,
+      modelId: r['model_id'] ?? null, cardKind: r['card_kind'] ?? null, evidenceCount: r['evidence_count'], appliedCount: r['applied_count'],
+      regressCount: r['regress_count'], createdAt: r['created_at'], updatedAt: r['updated_at'], lastAppliedAt: r['last_applied_at'] ?? null,
+    }) as LessonItem)
+    .sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1));
+}
 
 type FilmSettingsFlowNode = Node<{ id: string }>;
 type Entity = Record<string, unknown>;

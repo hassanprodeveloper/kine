@@ -6,8 +6,8 @@ type Sent = { type: string; payload: unknown }[];
 const sent = (page: import('@playwright/test').Page) => page.evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands);
 
 test('DL97 Edit brief shows the stored values and confirms a style change', async ({ page }) => {
-  await page.goto('/?fixture=canvas-full-pipeline&source=live');
-  await page.getByRole('button', { name: 'Edit brief' }).click();
+  await page.goto('/?fixture=canvas-film-settings&source=live');
+  await page.getByTestId('film-settings-node').getByRole('button', { name: 'Edit brief' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit brief' });
   await expect(dialog.getByLabel('Description (optional)')).toHaveValue('Two strangers on the last ferry.');
   await expect(dialog.locator('[data-type="drama"]')).toHaveAttribute('data-selected', 'true');
@@ -22,8 +22,8 @@ test('DL97 Edit brief shows the stored values and confirms a style change', asyn
 });
 
 test('DL97 Edit brief with only a description change sends no confirm', async ({ page }) => {
-  await page.goto('/?fixture=canvas-full-pipeline&source=live');
-  await page.getByRole('button', { name: 'Edit brief' }).click();
+  await page.goto('/?fixture=canvas-film-settings&source=live');
+  await page.getByTestId('film-settings-node').getByRole('button', { name: 'Edit brief' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit brief' });
   await dialog.getByLabel('Description (optional)').fill('Changed.');
   await dialog.getByRole('button', { name: 'Save brief' }).click();
@@ -33,8 +33,8 @@ test('DL97 Edit brief with only a description change sends no confirm', async ({
 });
 
 test('DL97 Escape closes the style confirm without sending and focus returns to Edit brief (G1)', async ({ page }) => {
-  await page.goto('/?fixture=canvas-full-pipeline&source=live');
-  await page.getByRole('button', { name: 'Edit brief' }).click();
+  await page.goto('/?fixture=canvas-film-settings&source=live');
+  await page.getByTestId('film-settings-node').getByRole('button', { name: 'Edit brief' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit brief' });
   await dialog.locator('[data-style="noir"]').click();
   await dialog.getByRole('button', { name: 'Save brief' }).click();
@@ -42,6 +42,6 @@ test('DL97 Escape closes the style confirm without sending and focus returns to 
   await expect(confirm).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(confirm).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Edit brief' })).toBeFocused();
+  await expect(page.getByTestId('film-settings-node').getByRole('button', { name: 'Edit brief' })).toBeFocused();
   expect((await sent(page)).find((c) => c.type === 'film.updateBrief')).toBeUndefined();
 });

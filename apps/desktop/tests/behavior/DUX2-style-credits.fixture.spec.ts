@@ -2,9 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 
 // DUX2 + DUX3 (A-U6-4, A-U6-T06-1): Style is dirty once an axis is typed; Credits is clean until an entry form opens.
 const backdrop = (page: Page) => page.locator('.react-aria-ModalOverlay');
-const film = (page: Page) => page.getByTestId('film-node');
+const film = (page: Page) => page.getByTestId('film-settings-node');
 const open = async (page: Page, button: string, dialogName: string) => {
-  await page.goto('/?fixture=canvas-full-pipeline&source=live');
+  await page.goto('/?fixture=canvas-film-settings&source=live');
   await film(page).getByRole('button', { name: new RegExp(`^${button}`) }).first().click();
   const dialog = page.getByRole('dialog', { name: dialogName });
   await expect(dialog).toBeVisible();

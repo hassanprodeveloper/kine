@@ -20,8 +20,8 @@ test('DUX20: the shortcut leaves a film for Settings', async ({ page }) => {
 });
 
 test('DUX20: an open dialog keeps the key from leaving', async ({ page }) => {
-  await page.goto('/?fixture=canvas-full-pipeline&source=live');
-  await page.getByTestId('film-node').getByRole('button', { name: /^Style/ }).first().click();
+  await page.goto('/?fixture=canvas-film-settings&source=live');
+  await page.getByTestId('film-settings-node').getByRole('button', { name: /^Style/ }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Style' });
   await expect(dialog).toBeVisible();
   await page.keyboard.press('ControlOrMeta+Comma');
