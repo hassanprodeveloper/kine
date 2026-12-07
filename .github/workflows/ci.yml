@@ -47,7 +47,7 @@ jobs:
             if ! bash .githooks/commit-msg "$RUNNER_TEMP/msg"; then echo "  bad commit: $sha"; fail=1; fi
           done
           exit $fail
-      - name: Licence check (spec 15 §8: no GPL/AGPL production dependency)
+      - name: 'Licence check (spec 15 §8, no GPL/AGPL production dependency)'
         run: |
           node --test tooling/licenses/notices.test.mjs
           node tooling/licenses/notices.mjs --check
