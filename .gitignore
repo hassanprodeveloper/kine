@@ -23,3 +23,14 @@ apps/desktop/resources/ffmpeg/*/
 out-gate*.log
 release/
 .astro/
+# secrets and local credentials must never be committed
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.key
+*.keystore
+*.provisionprofile
+.npmrc
