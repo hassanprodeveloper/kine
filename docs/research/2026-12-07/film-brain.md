@@ -169,3 +169,23 @@ Sources: https://learn.chatgpt.com/docs/non-interactive-mode (redirect target of
 3. Claude: subfolder scanning inside `~/.claude/skills`; `installed_plugins.json` literal shape; keychain login with a redirected `CLAUDE_CONFIG_DIR`.
 4. ACP: any official structured-output field; `session/list` and fork request shapes; whether adapters still offer a legacy `models` / `session/set_model`; per-turn `usage` is Draft.
 5. Codex: JSON key names under `turn.completed.usage`; `-m` and `--output-schema` on `exec resume`.
+
+---
+
+## D. Spec 18 §8 index
+
+One row per fact id in `docs/spec/18-film-brain.md` §8. Status is as in spec 18 §8, cross-checked against the cited sections on 2026-12-07 (no page re-fetched). URLs are the full source keys from the top of this file.
+
+| Id | Status (as in spec 18 §8) | RF/ section(s) | Source URL(s) |
+|---|---|---|---|
+| UV-FB-1 | UNVERIFIED (model switch loses cache: VERIFIED) | A1 | https://code.claude.com/docs/en/cli-reference ; https://code.claude.com/docs/en/headless ; https://code.claude.com/docs/en/prompt-caching |
+| UV-FB-2 | VERIFIED | A2 | https://code.claude.com/docs/en/prompt-caching |
+| UV-FB-3 | VERIFIED (names, cumulative resumed cost); UNVERIFIED (usage per run or cumulative, full envelope) | A3 | https://code.claude.com/docs/en/headless ; https://code.claude.com/docs/en/agent-sdk/cost-tracking ; https://code.claude.com/docs/en/prompt-caching |
+| UV-FB-4 | VERIFIED (no list command: UNVERIFIED in A4, as the spec says "no list command") | A4 | https://code.claude.com/docs/en/cli-reference ; https://code.claude.com/docs/en/model-config |
+| UV-FB-5 | VERIFIED (`CLAUDE_CONFIG_DIR`, `enabledPlugins`); UNVERIFIED (`installed_plugins.json` shape, `skills/` subfolders, macOS consent) | A6 | https://code.claude.com/docs/en/skills ; https://code.claude.com/docs/en/claude-directory ; https://code.claude.com/docs/en/plugins/loading ; https://code.claude.com/docs/en/plugins-reference ; https://code.claude.com/docs/en/env-vars |
+| UV-FB-6 | VERIFIED (transport, resume, config options, usage_update, registry); UNVERIFIED (structured output, per-turn usage, fork and list shapes) | B, B.1 | https://agentclientprotocol.com ; https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json ; https://raw.githubusercontent.com/agentclientprotocol/registry/main/<id>/agent.json |
+| UV-FB-7 | VERIFIED (killed turns); UNVERIFIED (other failure kinds) | A1 "Interrupted turn on resume" | https://code.claude.com/docs/en/headless |
+| UV-FB-8 | UNVERIFIED | A5 | https://code.claude.com/docs/en/model-config ; https://code.claude.com/docs/en/headless |
+| UV-FB-9 | UNVERIFIED (VERIFIED: `exec`, `resume`, `--output-schema`, `--json`) | C | https://learn.chatgpt.com/docs/non-interactive-mode ; https://learn.chatgpt.com/docs/cli/reference ; https://learn.chatgpt.com/docs/build-skills.md ; https://learn.chatgpt.com/docs/config-file/config-reference |
+
+Cross-check result: no §8 status is contradicted by this file. Two notes, neither changes behavior: the macOS consent part of UV-FB-5 is not covered by any section here (this file's A6 spike item is the keychain login with a redirected `CLAUDE_CONFIG_DIR`), so it stays UNVERIFIED for FB0-T03; UV-FB-7's "other failure kinds" has no RF/ row and stays UNVERIFIED.

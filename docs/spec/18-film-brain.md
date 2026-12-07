@@ -155,6 +155,8 @@ Amends DL-68 (1) and (3) and 11 §3–§4. Kine may now **read** (never write) t
 
 ## 8. Fact status (from `RF/`, checked 2026-12-07)
 
+Source URLs per id: `RF/` §D.
+
 | Id | Fact | Status | Row |
 |---|---|---|---|
 | UV-FB-1 | A later resumed turn with a different `--json-schema` or `--model` | **UNVERIFIED** (docs silent; a model switch loses the cache, VERIFIED) | FB0-T02 |
