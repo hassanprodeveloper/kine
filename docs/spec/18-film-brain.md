@@ -92,11 +92,13 @@ A new session (`--session-id`, fresh UUID) is started, from the pack plus a **jo
 | the film's working directory path changed | the prompt cache is scoped to one machine and directory, and the session opens with the working directory (`RF/` A2) |
 | the user pressed **Reset context** | explicit |
 
+The reason is one of these fixed English strings, checked in this order (the first that holds wins): `first step` (no live session; shown as no rebuild), the stored reason of a `stale` session (`stopped`, `timed out`, `failed`, `session not found`, `CLI updated`, `context reset`), `provider changed`, `model changed`, `<part> changed` with part one of `standing rules`, `guide`, `preferences`, `benchmark`, `film.md`, `style`, `director profile`, `film folder moved`, `token limit reached`, `idle past cache lifetime` (idle longer than the last turn's reported cache lifetime, 5 minutes when none was reported, and `est_tokens` above the session's first-turn tokens). The pack part hashes and the working directory are kept in the `brain.rebuild` journal turn.
+
 A rebuild is shown in the Brain row ("Context rebuilt: guide changed") and recorded in the journal as a turn with `step = 'brain.rebuild'`. Editing the guide or style is not blocked; the dialog says once that the next step starts a new session.
 
 ### 4.5 Concurrency and failure
 
-- Turns of the film session run **one at a time** (a per-film lock in the runner; the existing per-node queue still orders work on one node). `fresh` steps and chunks keep running in parallel under the existing limiter (08 §3, `llm.concurrency`).
+- Turns of the film session run **one at a time** (a per-film lock in the runner; the existing per-node queue still orders work on one node). The film lock is taken **before** the limiter slot (a waiting turn holds no slot), and released after the run row closes. `fresh` steps and chunks keep running in parallel under the existing limiter (08 §3, `llm.concurrency`).
 - A failed or cancelled turn is journaled with its error and **does not advance** the session. A killed or cancelled turn is left unfinished in the CLI's session (`RF/` A1, VERIFIED: a SIGTERM leaves the turn unfinished; resuming it needs an env var Kine never sets), so Kine marks the session `stale` and the next step rebuilds. A turn that failed validation is not a failure of the session (it is the invalid-output retry).
 - Invalid-output retry still resumes the same session (08 §5), now inside the film session.
 - Orphan handling (Q-1-103) is unchanged: the runner records the pid.
