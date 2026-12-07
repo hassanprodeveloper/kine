@@ -73,7 +73,7 @@ Event = { seq: number, ts: number, type: EventType, entityId: string, data: unkn
 | `notification.raised` | kind (`drafts_ready`, `export_done`, `paused`), title, body, target `{projectId, nodeId?, sceneId?}`; engine forwards it to main over host RPC `notify` | ✓ |
 | `download.progress` | assetId, bytesDone, bytesTotal | volatile |
 | `llm.progress` | runId, phase | volatile |
-| `brain.updated` | projectId, state (`none`\|`warm`\|`stale`\|`reset`), rebuildReason?, estTokens, turns (FB1 always `none`, 0, 0) | ✓ |
+| `brain.updated` | projectId, state (`none`\|`warm`\|`stale`\|`reset`), rebuildReason?, estTokens, turns (emitted by the film session: `warm`, `stale` or `reset`; `none` only in `brain.state` when the film has no session; `rebuildReason` on a rebuild or stale mark) | ✓ |
 | `skill.index.updated` (app) | `{scanning: boolean, counts: {relevant, hidden, pending}}` (effective values, override applied); sent before and after a scan that really runs (none for a cached result) and after `skill.setRelevance` (`scanning: false`) | ✓ |
 | `llm.usageLimits` (app) | `LlmUsageLimits` (DL-81) | ✓ |
 | `export.progress` | exportId, pct | volatile |

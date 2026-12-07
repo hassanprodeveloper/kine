@@ -475,6 +475,7 @@ Cross-slice hot spots to check in `group-B.md`: generation form (4.02 import, 5.
 ## Open items
 
 - Film brain follow-ups (DL-134 to DL-137, `docs/spec/18-film-brain.md`): more than one session per film; a chat or agent layer reading the turn journal; live model discovery from a CLI; skill sources and backends for Codex CLI and ACP agents (Gemini CLI, Droid, OpenCode, Antigravity); an LLM-written journal summary on rebuild (V1 builds it in code).
+- FB2 drift (not built, `docs/spec/18-film-brain.md`): first-user-message fallback for a pack too large for `--append-system-prompt-file` (§3); compaction detection (UV-FB-8) and a set `BRAIN_TOKEN_CAP` (§4.4, waits for FB0-T02); the `replay`-backend journal transcript and `brain.switch` divider turn (§5, FB3).
 - Native multi-cut input per manifest (Q-V7-1, DL-113): no manifest declares one, so every model gets the cuts in one prompt; a native form needs a `kine-researcher` file first.
 - Auto-attaching locked look sheets to shot requests (Q-V7-9, DL-113): `card.generate` sends only start/end keyframes and the chain frame (05 §7).
 - More prompt-lint languages (Q7, DL-113): word lists are English only, in `packages/core/src/lint/data/prompt.en.json`; another language is a new data file.
