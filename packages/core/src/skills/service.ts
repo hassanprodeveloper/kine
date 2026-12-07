@@ -8,7 +8,7 @@ export const skillRoots = (ctx: HandlerCtx): SkillRoots => ({ userData: ctx.engi
 
 export function skillState(ctx: HandlerCtx): SkillState {
   const s = ctx.engine.get('settings');
-  return { added: s.get('skills.added'), disabled: s.get('skills.disabled') };
+  return { added: s.get('skills.added'), disabled: s.get('skills.disabled'), imported: s.get('skills.imported') };
 }
 
 export function saveSkillState(ctx: HandlerCtx, next: SkillState): void {
@@ -27,6 +27,10 @@ export function saveSkillState(ctx: HandlerCtx, next: SkillState): void {
       if (JSON.stringify(cur.disabled) !== JSON.stringify(next.disabled)) {
         settings.set('skills.disabled', [...next.disabled]);
         changes['skills.disabled'] = [...next.disabled];
+      }
+      if (JSON.stringify(cur.imported) !== JSON.stringify(next.imported ?? cur.imported)) {
+        settings.set('skills.imported', { ...next.imported });
+        changes['skills.imported'] = { ...next.imported };
       }
       if (Object.keys(changes).length > 0)
         events.emit(

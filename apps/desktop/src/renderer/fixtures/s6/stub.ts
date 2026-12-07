@@ -32,6 +32,10 @@ export function answerS6Command(seed: S6Seed, type: string, payload?: unknown): 
   if (type === 'skill.import') return { name: (payload as { path?: string } | undefined)?.path?.split('/').pop() ?? 'imported' };
   if (type === 'skill.delete') return { name };
   if (type === 'skill.scan') return { counts: { relevant: 0, hidden: 0, pending: 0 }, sources: seed.skillSources?.sources ?? [] };
+  if (type === 'skill.addFromClaude') {
+    const ids = (payload as { ids?: string[] } | undefined)?.ids ?? [];
+    return { added: ids.map((id) => ({ id, name: id.split(':').pop() ?? id })), refused: [] };
+  }
   if (type === 'skill.setRelevance') return { id: (payload as { id?: string } | undefined)?.id ?? '' };
   return type === 'llm.detect' ? seed.llmDetect : undefined;
 }

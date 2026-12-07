@@ -71,7 +71,7 @@ const ex = (reason: string, ...types: string[]): { type: string; reason: string 
 
 export const EXCLUDED: { type: string; reason: string }[] = [
   ...ex(SPEND, 'card.generate', 'sheet.generate', 'shots.generateDrafts', 'scene.runFixRound', 'studio.generate', 'studio.retry', 'take.revise', 'attempt.retry', 'take.finalize', 'shots.finalizeApproved', 'look.registerIdentity', 'provider.resume'),
-  ...ex(OS, 'app.pickDirectory', 'app.revealDataFolder', 'media.reveal', 'export.reveal', 'export.chooseDestination', 'shell.openUrl', 'llm.openLogin', 'llm.detect', 'llm.setPath', 'project.locate', 'project.import', 'project.exportFolder', 'sheet.upload', 'skill.import', 'skill.scan', 'skill.setRelevance'),
+  ...ex(OS, 'app.pickDirectory', 'app.revealDataFolder', 'media.reveal', 'export.reveal', 'export.chooseDestination', 'shell.openUrl', 'llm.openLogin', 'llm.detect', 'llm.setPath', 'project.locate', 'project.import', 'project.exportFolder', 'sheet.upload', 'skill.import', 'skill.scan', 'skill.setRelevance', 'skill.addFromClaude'),
   ...ex(PROVIDER, 'provider.saveKey', 'provider.testAndSave', 'provider.testKey', 'llm.test', 'provider.removeKey', 'provider.updateSettings', 'attempt.confirmUnknown'),
   ...ex(DESTROY, 'project.trash', 'skill.delete'),
   ...ex(EXTERNAL, 'look.setVoiceRef'),

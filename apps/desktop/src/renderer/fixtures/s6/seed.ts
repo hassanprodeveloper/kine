@@ -93,6 +93,7 @@ const settings = (completed: boolean): AppSnapshot['settings'] => ({
   'models.disabled': [],
   'skills.disabled': [],
   'skills.added': {},
+  'skills.imported': {},
   'skills.selection.studio.refinePrompt': [],
   'tracker.latencyEwma': {},
   'provider.byteplus.assetProjectName': 'default',
@@ -237,7 +238,7 @@ export const S6_SEEDS: Record<string, S6Seed> = {
       sources: [{ id: 'claude-code', displayName: 'Claude Code', status: 'ok' }],
       skills: [
         claudeSkill('storyboard-helper', 'Plans a storyboard from a scene list.', null, 'relevant'),
-        claudeSkill('shot-lens-notes', 'Lens and framing notes per shot.', 'fake-plugin', 'relevant'),
+        { ...claudeSkill('shot-lens-notes', 'Lens and framing notes per shot.', 'fake-plugin', 'relevant'), added: true, updateAvailable: true },
         claudeSkill('tax-filing', 'Prepares yearly tax forms.', null, 'hidden', 'Accounting, not film work'),
         claudeSkill('git-helper', 'Helps with git history.', null, 'hidden', null, 'hide'),
         claudeSkill('mood-board', 'Collects mood references.', null, 'pending'),

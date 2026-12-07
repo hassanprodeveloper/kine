@@ -41,6 +41,8 @@ export const AppSettingsSchemas = {
   "skills.disabled": z.array(z.string()).default([]),
   /** When each skill was created or duplicated (ISO time); orders the Skills list (11 §3). */
   "skills.added": z.record(z.string(), z.string()).default({}),
+  /** FB4-T05 (DL-137 (5)): where each skill added from Claude Code came from and the hash of its SKILL.md then; drives "Update available" (11 §3). */
+  "skills.imported": z.record(z.string(), z.strictObject({ from: z.string(), sha256: z.string() })).default({}),
   /** Home's Refine picker selection: skill names, newest first (11 §3, §5). */
   "skills.selection.studio.refinePrompt": z.array(z.string()).default([]),
   /** DL-82: the project screen's Outline aside and right slot are collapsed. */

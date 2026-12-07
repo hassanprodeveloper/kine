@@ -26,8 +26,6 @@ export default function SkillsScreen() {
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
 
-  const claude = useClaudeSkills(setError);
-
   const load = useCallback(async (): Promise<void> => {
     try {
       setRows(await getKine().query('skill.list', {}));
@@ -39,6 +37,7 @@ export default function SkillsScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+  const claude = useClaudeSkills(setError, () => void load());
 
   // SK3: one command, the row flips at once and goes back when the engine refuses.
   const toggle = useCallback(async (name: string, enabled: boolean): Promise<void> => {
@@ -169,7 +168,7 @@ export default function SkillsScreen() {
       ) : (
         <SkillList rows={shown} selectedName={selected} onSelect={(n) => choose(n)} onToggle={(n, on) => void toggle(n, on)} />
       )}
-      {filter === 'all' ? <FromClaudeGroup data={claude.data} scanning={claude.scanning} onRefresh={claude.refresh} onSetRelevance={claude.setRelevance} /> : null}
+      {filter === 'all' ? <FromClaudeGroup data={claude.data} scanning={claude.scanning} onRefresh={claude.refresh} onSetRelevance={claude.setRelevance} onAdd={claude.add} refused={claude.refused} /> : null}
       {confirmDelete && selected !== null ? <DeleteSkillDialog name={selected} busy={busy} onCancel={() => setConfirmDelete(false)} onConfirm={() => { setConfirmDelete(false); remove(); }} /> : null}
     </DestinationShell>
   );

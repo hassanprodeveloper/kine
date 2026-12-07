@@ -46,6 +46,7 @@ No Kine-only field is written into `SKILL.md`. Kine's own state lives in app set
 |---|---|---|---|
 | `skills.disabled` | `string[]` | `[]` | Disabled skill names. A disabled skill disappears from every picker and is dropped from saved selections at run time (SK3) |
 | `skills.added` | `Record<name, ISO time>` | `{}` | When each skill was created, duplicated or imported. Orders the list; a name with no entry sorts by folder mtime |
+| `skills.imported` | `Record<name, {from, sha256}>` | `{}` | Provenance of skills added from Claude Code: the source folder path and the hash of the copied `SKILL.md`. Drives the Added badge and **Update available** (the index row's hash differs); delete drops the entry, rename moves it |
 | `skills.selection.studio.refinePrompt` | `string[]` | `[]` | Home's Refine picker (§5) |
 
 ## 4. Skill manager (Skills page, DL-61)

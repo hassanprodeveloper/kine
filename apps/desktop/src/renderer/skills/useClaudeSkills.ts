@@ -8,10 +8,13 @@ import { messageOf } from '../home/ProjectList';
 export type ClaudeSkills = (typeof SkillSourcesResultSchema)['_output'];
 export type ClaudeSkillRow = ClaudeSkills['skills'][number];
 
-export function useClaudeSkills(onError: (message: string | null) => void) {
+export function useClaudeSkills(onError: (message: string | null) => void, onAdded?: () => void) {
   const [data, setData] = useState<ClaudeSkills | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [refused, setRefused] = useState<Record<string, string>>({});
   const scanned = useRef(false);
+  const added = useRef(onAdded);
+  added.current = onAdded;
   const fail = useRef(onError);
   fail.current = onError;
 
@@ -59,5 +62,21 @@ export function useClaudeSkills(onError: (message: string | null) => void) {
     [reload],
   );
 
-  return { data, scanning, refresh, setRelevance };
+  /** One `skill.addFromClaude`; then the Yours list and the group reload (the refused codes stay under their rows). */
+  const add = useCallback(
+    (ids: string[]): void => {
+      fail.current(null);
+      getKine()
+        .command('skill.addFromClaude', { ids })
+        .then((r) => setRefused((cur) => ({ ...Object.fromEntries(Object.entries(cur).filter(([id]) => !ids.includes(id))), ...Object.fromEntries(r.refused.map((x) => [x.id, x.code])) })))
+        .catch((e: unknown) => fail.current(messageOf(e)))
+        .then(() => {
+          added.current?.();
+          return reload();
+        });
+    },
+    [reload],
+  );
+
+  return { data, scanning, refresh, setRelevance, add, refused };
 }
