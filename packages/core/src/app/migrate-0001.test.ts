@@ -37,7 +37,7 @@ it('migration 0001 from a seeded v1 app.db keeps every project with kind = proje
       { id: 'p1', name: 'One', abs_path: '/a/one', missing: 0, kind: 'project' },
       { id: 'p2', name: 'Two', abs_path: '/a/two', missing: 1, kind: 'project' },
     ]);
-    expect(app.sqlite.prepare('SELECT * FROM __drizzle_migrations').all()).toHaveLength(4);
+    expect(app.sqlite.prepare('SELECT * FROM __drizzle_migrations').all()).toHaveLength(5);
     expect(() => app.sqlite.prepare("INSERT INTO projects (id,name,abs_path,kind) VALUES ('s','Studio','/s','studio')").run()).not.toThrow();
   } finally {
     app.close();
