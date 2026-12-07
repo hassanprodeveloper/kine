@@ -13,3 +13,4 @@
 ## Results recorded by owner-run rows
 
 (FB0-T02 and FB0-T03 outputs are pasted here with date, CLI version and command.)
+- 2026-12-08 Owner (A-FB-2 ruled): the per-node queue was never committed or pushed (origin/feature/ui-redesign-using-react-aria is in main and has no queue; no stash or tree holds it). Build the FB2-T04a per-film lock on the existing FIFO limiter in `packages/core/src/llm/runner.ts`. If the queue turns up later it merges as its own change.
