@@ -1,14 +1,17 @@
 // Take detail overlay (13 §6, thin-path subset): the player (proxy ⇄ original), the final prompt, model, provider, settings, timing,
 // provider job id, the file's display path + Reveal, and the attempts history with errors. One data source: `take.detail`.
 // It is lazy-loaded (13 §8). No path, URL or key ever reaches here: media is `app-media://` by asset id (03 §7), Reveal is a command.
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { FolderOpen, Loader, TriangleAlert, X } from 'lucide-react';
-import type { Pin } from '@kine/schema';
+import { ContentRewriteOutputSchema, type ContentRewriteOutput, type Pin } from '@kine/schema';
 import type { TakeDetailResult } from '@kine/schema';
 import { getKine } from '../kine';
 import { useKine } from '../store';
-import { Badge, Button, EmptyState, IconButton, SectionHeader, type BadgeTone } from '../ui';
+import { Badge, EmptyState, SectionHeader, type BadgeTone } from '../ui';
+import { Button, Dialog, Heading, IconButton, Modal, PlayerBar, TextField, ToggleButton, ToggleButtonGroup } from '../ui/kit';
 import { REPORT_ON_OPEN_KEY } from './report-key';
+import TakeReview from './TakeReview';
+import TakeEndState from './TakeEndState';
 import ReportIssue, { pinFromClick, pinFromTime } from './ReportIssue';
 import TakeCompare from './TakeCompare';
 import TakeStrip, { type StripTake } from './TakeStrip';
@@ -46,26 +49,91 @@ export function timingOf(d: Pick<TakeDetailResult, 'take' | 'attempts'>): { subm
 export const toneForState = (state: string): BadgeTone =>
   state === 'ready' ? 'success' : state === 'failed' || state === 'lost' ? 'danger' : state === 'paused' || state === 'unknown' ? 'warning' : state === 'cancelled' || state === 'waiting' ? 'neutral' : 'accent';
 
-const FOCUSABLE = 'button:not(:disabled), video[controls], [href], input:not(:disabled), [tabindex]:not([tabindex="-1"])';
+/** V14-T10: true when the take's latest failed attempt was a provider content rejection; only then is Rewrite offered. */
+export function isContentRejected(attempts: TakeDetailResult['attempts']): boolean {
+  const failed = [...attempts].reverse().find((a) => a.state === 'failed');
+  return failed?.error?.code === 'content_rejected';
+}
 
-/** `aria-modal` focus trap: Tab and Shift+Tab cycle inside the dialog and never reach the canvas behind it. */
-export function trapTab(e: KeyboardEvent<HTMLElement>): void {
-  if (e.key !== 'Tab') return;
-  const items = [...e.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)];
-  const first = items[0];
-  const last = items[items.length - 1];
-  if (first === undefined || last === undefined) {
-    e.preventDefault();
-    return;
+export interface RewriteProposalViewProps {
+  proposal: ContentRewriteOutput;
+  editing: boolean;
+  /** The prompt text as the user edits it. */
+  draft: string;
+  busy: boolean;
+  error: string | null;
+  saved: boolean;
+  onAccept(): void;
+  onEdit(): void;
+  onDraft(v: string): void;
+  onDismiss(): void;
+}
+
+/** The proposed rewrite: the change note, the new prompt, and Accept / Edit / Dismiss. Generate is never part of it (DL-50). */
+export function RewriteProposalView({ proposal, editing, draft, busy, error, saved, onAccept, onEdit, onDraft, onDismiss }: RewriteProposalViewProps) {
+  return (
+    <div className={styles['section']} data-testid="rewrite-proposal">
+      <SectionHeader>Proposed rewrite</SectionHeader>
+      <p data-testid="rewrite-note">{proposal.changeNote}</p>
+      {editing ? <TextField aria-label="Rewritten prompt" value={draft} onChange={onDraft} /> : <p data-testid="rewrite-prompt">{draft}</p>}
+      {saved ? <span className={`${styles['attemptMeta']} caption`}>Saved to the shot. Press Generate when you are ready.</span> : null}
+      {error !== null ? <span className={`${styles['error']} caption`} role="alert">{error}</span> : null}
+      <div className={styles['location']}>
+        <Button variant="primary" isDisabled={busy || saved || draft.trim() === ''} onPress={onAccept}>Accept</Button>
+        <Button isDisabled={busy || saved || editing} onPress={onEdit}>Edit</Button>
+        <Button variant="quiet" isDisabled={busy} onPress={onDismiss}>Dismiss</Button>
+      </div>
+    </div>
+  );
+}
+
+/** Runs `take.contentRewrite`, reads the proposal with `llm.runResult`, and writes an accepted one with `shot.update`. */
+export function RewritePanel({ projectId, takeId, shotId, onClose }: { projectId: string; takeId: string; shotId: string; onClose(): void }) {
+  const stream = `project:${projectId}` as const;
+  const [proposal, setProposal] = useState<ContentRewriteOutput | null>(null);
+  const [draft, setDraft] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(true);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    const fail = (err: unknown): void => void (live && (setError(err instanceof Error ? err.message : String(err)), setBusy(false)));
+    getKine()
+      .command('take.contentRewrite', { takeId }, stream)
+      .then((res) => getKine().query('llm.runResult', { runId: (res as { runId: string }).runId }, stream))
+      .then((raw) => {
+        const parsed = ContentRewriteOutputSchema.safeParse(raw);
+        if (!live) return;
+        if (!parsed.success) throw new Error('No rewrite came back');
+        setProposal(parsed.data);
+        setDraft(parsed.data.prompt);
+        setBusy(false);
+      })
+      .catch(fail);
+    return () => {
+      live = false;
+    };
+  }, [takeId, stream]);
+  const accept = (): void => {
+    if (proposal === null) return;
+    setBusy(true);
+    setError(null);
+    getKine()
+      .command('shot.update', { shotId, spec: proposal.spec, prompt: draft.trim() }, stream)
+      .then(() => setSaved(true))
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setBusy(false));
+  };
+  if (proposal === null) {
+    return (
+      <div className={styles['section']} data-testid="rewrite-pending">
+        {error === null ? <span className={`${styles['attemptMeta']} caption`}>Claude is rewriting the prompt…</span> : <span className={`${styles['error']} caption`} role="alert">{error}</span>}
+        {error !== null ? <Button variant="quiet" onPress={onClose}>Dismiss</Button> : null}
+      </div>
+    );
   }
-  const at = document.activeElement;
-  if (e.shiftKey && (at === first || at === e.currentTarget)) {
-    e.preventDefault();
-    last.focus();
-  } else if (!e.shiftKey && at === last) {
-    e.preventDefault();
-    first.focus();
-  }
+  return <RewriteProposalView proposal={proposal} editing={editing} draft={draft} busy={busy} error={error} saved={saved} onAccept={accept} onEdit={() => setEditing(true)} onDraft={setDraft} onDismiss={onClose} />;
 }
 
 export interface OverlayViewProps {
@@ -89,6 +157,13 @@ export interface OverlayViewProps {
   onCompare?(otherId: string): void;
   /** A revised take that is ready can be compared with the take it was made from. */
   onComparePrevious?(): void;
+  /** V14-T08, 04 §6: Finalize a native draft; disabled once `detail.expiresAt` has passed. `now` is a test seam. */
+  onFinalize?(): void;
+  finalizeError?: string | null;
+  /** `take.approve` from the overlay: a ready take is approved here, then Finalize unlocks (04 §6). */
+  onApprove?(): void;
+  approveError?: string | null;
+  now?: number;
   /** A failed Restore or Accept. */
   selectError?: string | null;
   /** When set, the body shows the two takes side by side instead of the player and details. */
@@ -97,44 +172,53 @@ export interface OverlayViewProps {
   onReport?(): void;
   reportPanel?: ReactNode;
   onImageClick?(e: MouseEvent<HTMLImageElement>): void;
+  /** V14-T10: Rewrite after a content rejection, and the open proposal. */
+  onRewrite?(): void;
+  rewritePanel?: ReactNode;
+  /** V9-T09: the Review section (a ready shot video take), below Report issue. */
+  reviewPanel?: ReactNode;
 }
 
 
-export function OverlayView({ projectId, detail, variant, onVariant, onClose, onReveal, revealBusy, revealError, videoRef, onLoaded, takes = [], onSelectTake, currentTakeId, onRestore, onCompare, onComparePrevious, selectError, compare, onReport, reportPanel, onImageClick }: OverlayViewProps) {
+export function OverlayView({ projectId, detail, variant, onVariant, onClose, onReveal, revealBusy, revealError, videoRef, onLoaded, takes = [], onSelectTake, currentTakeId, onRestore, onCompare, onComparePrevious, selectError, compare, onReport, reportPanel, onImageClick, onRewrite, rewritePanel, reviewPanel, onFinalize, finalizeError, onApprove, approveError, now = Date.now() }: OverlayViewProps) {
   const { take, request, media, attempts } = detail;
+  const expired = detail.expiresAt != null && detail.expiresAt <= now;
   const time = timingOf(detail);
   const settings = Object.entries(request.settings);
   return (
-    <div className={styles['backdrop']} role="dialog" aria-modal="true" aria-label={`Take ${take.number} detail`} data-testid="take-overlay" tabIndex={-1} onKeyDown={trapTab}>
+      <Dialog aria-label={`Take ${take.number} detail`} data-testid="take-overlay" className={`react-aria-Dialog ${styles['dialog']}`}>
       <header className={styles['header']}>
-        <h2 className={styles['heading']}>{`Take ${take.number}`}</h2>
+        <Heading slot="title" level={2} className={`${styles['heading']} body-strong`}>{`Take ${take.number}`}</Heading>
         <Badge tone={toneForState(take.status)}>{take.status}</Badge>
-        <span className={styles['hint']}>Esc to close</span>
-        {onComparePrevious !== undefined && media !== null && take.status === 'ready' ? <Button onClick={onComparePrevious}>Compare</Button> : null}
-        {onReport !== undefined && media !== null && take.status === 'ready' ? <Button onClick={onReport}>Report issue</Button> : null}
-        <IconButton icon={<X {...ICON} />} label="Close" onClick={onClose} />
+        {take.approvedAt !== null ? <Badge tone="success">Approved</Badge> : null}
+        {approveError != null ? <Badge tone="danger">{approveError}</Badge> : null}
+        <span className={`${styles['hint']} overline`}>Esc to close</span>
+        {onApprove !== undefined && take.status === 'ready' && take.approvedAt === null ? <Button variant={compare !== undefined && compare !== null ? 'secondary' : 'primary'} onPress={onApprove}>Approve</Button> : null}
+        {onComparePrevious !== undefined && media !== null && take.status === 'ready' ? <Button onPress={onComparePrevious}>Compare</Button> : null}
+        {onReport !== undefined && media !== null && take.status === 'ready' ? <Button onPress={onReport}>Report issue</Button> : null}
+        <IconButton icon={X} aria-label="Close" onPress={() => onClose()} />
       </header>
       {compare !== undefined && compare !== null ? compare : null}
       <div className={styles['body']} hidden={compare !== undefined && compare !== null}>
         <section className={styles['stage']} aria-label="Player">
-          <div className={styles['player']}>
-            {media === null ? (
-              <EmptyState icon={<TriangleAlert {...ICON} />} title="No video yet" subtitle={`This take is ${take.status}.`} />
-            ) : media.kind === 'image' ? (
-              <img className={styles['media']} key={variant} src={mediaUrl(projectId, media.assetId, variant)} alt={`Take ${take.number}`} onClick={onImageClick} />
-            ) : (
-              <video className={styles['media']} key={variant} ref={videoRef} src={mediaUrl(projectId, media.assetId, variant)} controls preload="metadata" onLoadedMetadata={onLoaded} data-variant={variant} aria-label={`Take ${take.number} player`} />
-            )}
-          </div>
+          {media !== null && media.kind === 'video' ? (
+            <OverlayVideo key={variant} videoRef={videoRef} src={mediaUrl(projectId, media.assetId, variant)} variant={variant} label={`Take ${take.number} player`} fps={typeof request.settings['fps'] === 'number' ? request.settings['fps'] : undefined} onLoaded={onLoaded} />
+          ) : (
+            <div className={styles['player']}>
+              {media === null ? (
+                <EmptyState icon={<TriangleAlert {...ICON} />} title="No video yet" subtitle={`This take is ${take.status}.`} />
+              ) : (
+                <img className={styles['media']} key={variant} src={mediaUrl(projectId, media.assetId, variant)} alt={`Take ${take.number}`} onClick={onImageClick} />
+              )}
+            </div>
+          )}
           {media !== null ? (
-            <div className={styles['variants']} role="group" aria-label="Playback source">
-              <Button aria-pressed={variant === 'proxy'} disabled={!media.hasProxy} onClick={() => onVariant('proxy')}>
-                Proxy
-              </Button>
-              <Button aria-pressed={variant === 'original'} onClick={() => onVariant('original')}>
-                Original
-              </Button>
-              <span className={styles['note']}>{media.hasProxy ? 'Proxy is the small preview copy; Original is the file as generated.' : 'No proxy for this take: Original plays.'}</span>
+            <div className={styles['variants']}>
+              <ToggleButtonGroup aria-label="Playback source" selectionMode="single" disallowEmptySelection selectedKeys={[variant]} onSelectionChange={(keys) => { const k = [...keys][0]; if (k === 'proxy' || k === 'original') onVariant(k); }}>
+                <ToggleButton id="proxy" isDisabled={!media.hasProxy}>Proxy</ToggleButton>
+                <ToggleButton id="original">Original</ToggleButton>
+              </ToggleButtonGroup>
+              <span className={`${styles['note']} caption`}>{media.hasProxy ? 'Proxy is the small preview copy; Original is the file as generated.' : 'No proxy for this take: Original plays.'}</span>
             </div>
           ) : null}
         </section>
@@ -143,12 +227,12 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
           {reportPanel}
           <div className={styles['section']}>
             <SectionHeader>Prompt</SectionHeader>
-            <pre className={styles['prompt']}>{request.prompt === '' ? 'No prompt' : request.prompt}</pre>
+            <pre className={`${styles['prompt']} caption`}>{request.prompt === '' ? 'No prompt' : request.prompt}</pre>
           </div>
 
           <div className={styles['section']}>
             <SectionHeader>Model</SectionHeader>
-            <dl className={styles['facts']}>
+            <dl className={`${styles['facts']} body-sm`}>
               <dt>Model</dt>
               <dd>{take.modelId ?? 'Unknown'}</dd>
               <dt>Provider</dt>
@@ -170,7 +254,7 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
           {detail.lessonsUsed.length === 0 ? null : (
             <div className={styles['section']} data-testid="lessons-used">
               <SectionHeader>Lessons used</SectionHeader>
-              <ul className={styles['prompt']}>
+              <ul className={`${styles['prompt']} caption`}>
                 {detail.lessonsUsed.map((l) => (
                   <li key={l.id}>{l.text}</li>
                 ))}
@@ -180,7 +264,7 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
 
           <div className={styles['section']}>
             <SectionHeader>Timing</SectionHeader>
-            <dl className={styles['facts']}>
+            <dl className={`${styles['facts']} body-sm`}>
               <dt>Submitted</dt>
               <dd>{time.submittedAt === null ? 'Not yet' : stamp(time.submittedAt)}</dd>
               <dt>Finished</dt>
@@ -188,26 +272,43 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
               <dt>Duration</dt>
               <dd>{time.durationMs === null ? 'Not yet' : formatDuration(time.durationMs)}</dd>
               <dt>Job ID</dt>
-              <dd className={styles['mono']} data-testid="provider-job-id">
+              <dd className={`${styles['mono']} caption`} data-testid="provider-job-id">
                 {time.providerJobId ?? 'Not assigned'}
               </dd>
-              {detail.usage !== null
-                ? Object.entries(detail.usage).map(([k, v]) => <Setting key={`usage-${k}`} name={`Usage ${k}`} value={v} />)
-                : null}
+              {detail.usage !== null ? (
+                Object.entries(detail.usage).map(([k, v]) => <Setting key={`usage-${k}`} name={`Usage ${k}`} value={v} />)
+              ) : (
+                <Setting name="Usage" value="No usage reported" />
+              )}
             </dl>
           </div>
 
           <div className={styles['section']}>
             <SectionHeader>File</SectionHeader>
             <div className={styles['location']}>
-              <span className={styles['mono']} data-testid="file-location">
+              <span className={`${styles['mono']} caption`} data-testid="file-location">
                 {detail.file?.displayPath ?? 'Not saved yet'}
               </span>
-              <Button disabled={media === null || revealBusy} onClick={onReveal}>
+              <Button isDisabled={media === null || revealBusy} onPress={onReveal}>
                 <FolderOpen {...ICON} />
-                Reveal
+                <span>Reveal</span>
               </Button>
             </div>
+            {take.kind === 'draft' && detail.expiresAt != null && onFinalize !== undefined ? (
+              <div className={styles['location']}>
+                {detail.expiryWarning === true ? (
+                  <Badge tone="warning">
+                    <span data-testid="expiry-warning">{expired ? 'This draft has expired and can no longer be finalized.' : `Finalize before ${new Date(detail.expiresAt).toLocaleDateString()}: the provider deletes drafts after 14 days.`}</span>
+                  </Badge>
+                ) : null}
+                {/* 04 §6: only an approved take finalizes (approved -> finalizing). */}
+                <Button isDisabled={expired || take.status !== 'ready' || take.approvedAt === null} onPress={onFinalize}>
+                  Finalize
+                </Button>
+                {take.approvedAt === null && !expired ? <span className={`${styles['note']} caption`}>Approve this take to finalize it.</span> : null}
+                {finalizeError != null ? <Badge tone="danger">{finalizeError}</Badge> : null}
+              </div>
+            ) : null}
             {revealError !== null ? (
               <div className={styles['alert']} role="alert">
                 <Badge tone="danger">{revealError}</Badge>
@@ -215,19 +316,26 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
             ) : null}
           </div>
 
+          {onRewrite !== undefined && isContentRejected(attempts) && rewritePanel == null ? (
+            <div className={styles['section']}>
+              <Button onPress={onRewrite}>Rewrite</Button>
+            </div>
+          ) : null}
+          {rewritePanel}
+          {reviewPanel}
           <div className={styles['section']}>
             <SectionHeader>{`Attempts (${attempts.length})`}</SectionHeader>
             <ol className={styles['attempts']} data-testid="attempts">
               {attempts.map((a) => (
-                <li key={a.id} className={styles['attempt']} data-testid="attempt">
+                <li key={a.id} className={`${styles['attempt']} body-sm`} data-testid="attempt">
                   <div className={styles['attemptHead']}>
                     <span>{`Attempt ${a.number}`}</span>
                     <Badge tone={toneForState(a.state)}>{a.state}</Badge>
-                    <span className={styles['attemptMeta']}>{a.trigger === 'user' ? 'by you' : a.trigger.replace('_', ' ')}</span>
+                    <span className={`${styles['attemptMeta']} caption`}>{a.trigger === 'user' ? 'by you' : a.trigger.replace('_', ' ')}</span>
                   </div>
-                  <span className={styles['attemptMeta']}>{`Started ${stamp(a.createdAt)}`}</span>
+                  <span className={`${styles['attemptMeta']} caption`}>{`Started ${stamp(a.createdAt)}`}</span>
                   {a.error !== null ? (
-                    <span className={styles['error']} data-testid="attempt-error">{`${a.error.code}: ${a.error.message} (${stamp(a.error.at)})`}</span>
+                    <span className={`${styles['error']} caption`} data-testid="attempt-error">{`${a.error.code}: ${a.error.message} (${stamp(a.error.at)})`}</span>
                   ) : null}
                 </li>
               ))}
@@ -245,7 +353,28 @@ export function OverlayView({ projectId, detail, variant, onVariant, onClose, on
           <TakeStrip takes={takes} selectedId={take.id} onSelect={onSelectTake} currentId={currentTakeId} onRestore={onRestore} onCompare={onCompare} />
         </footer>
       ) : null}
-    </div>
+      </Dialog>
+  );
+}
+
+/** The take's video with the kit PlayerBar under it. The bar reads the video through a ref object, so a callback `videoRef` from the parent is fed too. */
+function OverlayVideo({ videoRef, src, variant, label, fps, onLoaded }: { videoRef?: Ref<HTMLVideoElement>; src: string; variant: Variant; label: string; fps?: number; onLoaded?(): void }) {
+  const local = useRef<HTMLVideoElement | null>(null);
+  const setRef = useCallback(
+    (el: HTMLVideoElement | null) => {
+      local.current = el;
+      if (typeof videoRef === 'function') videoRef(el);
+      else if (videoRef != null) (videoRef as { current: HTMLVideoElement | null }).current = el;
+    },
+    [videoRef],
+  );
+  return (
+    <>
+      <div className={styles['player']}>
+        <video className={styles['media']} ref={setRef} src={src} tabIndex={-1} preload="metadata" onLoadedMetadata={onLoaded} data-variant={variant} aria-label={label} />
+      </div>
+      <PlayerBar videoRef={local} fps={fps} />
+    </>
   );
 }
 
@@ -264,6 +393,9 @@ export interface OverlayProps {
   onClose(): void;
 }
 
+/** V9-T09: the Review section belongs to a ready video take (a shot video take); an image take has none. */
+export const hasReviewSection = (d: TakeDetailResult): boolean => d.media?.kind === 'video' && d.take.status === 'ready';
+
 /** The overlay of one take: loads `take.detail` and reloads when the take's attempts change on the project stream. */
 export default function Overlay({ projectId, takeId: openedTakeId, onClose }: OverlayProps) {
   const [takeId, setTakeId] = useState(openedTakeId);
@@ -280,12 +412,18 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
   const [variant, setVariant] = useState<Variant>('proxy');
   const [revealBusy, setRevealBusy] = useState(false);
   const [revealError, setRevealError] = useState<string | null>(null);
+  const [finalizeError, setFinalizeError] = useState<string | null>(null);
+  const [approveError, setApproveError] = useState<string | null>(null);
   const [reporting, setReporting] = useState(() => (globalThis as Record<string, unknown>)[REPORT_ON_OPEN_KEY] === openedTakeId);
   const [pin, setPin] = useState<Pin | null>(null);
   const [compareWith, setCompareWith] = useState<{ next: TakeDetailResult; current: TakeDetailResult } | null>(null);
   const [selectBusy, setSelectBusy] = useState(false);
   const [selectError, setSelectError] = useState<string | null>(null);
-  const root = useRef<HTMLDivElement>(null);
+  const [rewriting, setRewriting] = useState(false);
+  const shotId = useKine((s) => {
+    const sid = (s.entities['cards']?.[detail?.take.cardId ?? ''] as Record<string, unknown> | undefined)?.['shot_id'];
+    return typeof sid === 'string' ? sid : '';
+  });
   const video = useRef<HTMLVideoElement | null>(null);
   const resume = useRef(0);
 
@@ -301,13 +439,6 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
 
   useEffect(() => {
     delete (globalThis as Record<string, unknown>)[REPORT_ON_OPEN_KEY];
-  }, []);
-
-  // Keyboard focus moves into the overlay and returns to where it was on close.
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    root.current?.querySelector<HTMLElement>('[data-testid="take-overlay"]')?.focus();
-    return () => before?.focus?.();
   }, []);
 
   const strip = useMemo<StripTake[]>(() => {
@@ -359,8 +490,23 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
       .finally(() => setRevealBusy(false));
   };
 
+  const finalize = (): void => {
+    setFinalizeError(null);
+    getKine()
+      .command('take.finalize', { takeId }, `project:${projectId}`)
+      .catch((err: unknown) => setFinalizeError(err instanceof Error ? err.message : String(err)));
+  };
+
+  const approve = (): void => {
+    setApproveError(null);
+    getKine()
+      .command('take.approve', { takeId }, `project:${projectId}`)
+      .then(() => setAttempt((n) => n + 1)) // approved_at is not in `live`: reload the detail
+      .catch((err: unknown) => setApproveError(err instanceof Error ? err.message : String(err)));
+  };
+
   return (
-    <div ref={root}>
+    <Modal isOpen onOpenChange={(open) => { if (!open) onClose(); }} isDismissable={false} className={`react-aria-Modal ${styles['modal']}`}>
       {detail !== null ? (
         <OverlayView
           projectId={projectId}
@@ -372,10 +518,24 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
           }}
           onClose={onClose}
           onReveal={reveal}
+          onFinalize={finalize}
+          finalizeError={finalizeError}
+          onApprove={approve}
+          approveError={approveError}
           revealBusy={revealBusy}
           revealError={revealError}
           videoRef={video}
           onReport={() => setReporting(true)}
+          onRewrite={shotId === '' ? undefined : () => setRewriting(true)}
+          reviewPanel={
+            hasReviewSection(detail) ? (
+              <>
+                <TakeReview key={takeId} projectId={projectId} takeId={takeId} onClose={onClose} />
+                <TakeEndState key={`end-${takeId}`} projectId={projectId} takeId={takeId} />
+              </>
+            ) : null
+          }
+          rewritePanel={rewriting && shotId !== '' ? <RewritePanel key={takeId} projectId={projectId} takeId={takeId} shotId={shotId} onClose={() => setRewriting(false)} /> : null}
           onImageClick={(e) => {
             if (reporting) setPin(pinFromClick(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY));
           }}
@@ -422,23 +582,23 @@ export default function Overlay({ projectId, takeId: openedTakeId, onClose }: Ov
           }}
         />
       ) : (
-        <div className={styles['backdrop']} role="dialog" aria-modal="true" aria-label="Take detail" data-testid="take-overlay" tabIndex={-1} onKeyDown={trapTab}>
+          <Dialog aria-label="Take detail" data-testid="take-overlay" className={`react-aria-Dialog ${styles['dialog']}`}>
           <header className={styles['header']}>
-            <h2 className={styles['heading']}>Take</h2>
-            <IconButton icon={<X {...ICON} />} label="Close" onClick={onClose} />
+            <Heading slot="title" level={2} className={`${styles['heading']} body-strong`}>Take</Heading>
+            <IconButton icon={X} aria-label="Close" onPress={() => onClose()} />
           </header>
           {loadError !== null ? (
             <div className={styles['problem']} role="alert">
               <EmptyState icon={<TriangleAlert {...ICON} />} title="Couldn't load the take" subtitle={loadError} />
-              <Button onClick={() => setAttempt((n) => n + 1)}>Retry</Button>
+              <Button onPress={() => setAttempt((n) => n + 1)}>Retry</Button>
             </div>
           ) : (
             <div className={styles['problem']}>
               <EmptyState icon={<Loader {...ICON} />} title="Loading the take" />
             </div>
           )}
-        </div>
+          </Dialog>
       )}
-    </div>
+    </Modal>
   );
 }

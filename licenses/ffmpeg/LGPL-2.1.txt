@@ -1,0 +1,12 @@
+GNU LESSER GENERAL PUBLIC LICENSE, Version 2.1, February 1999
+Copyright (C) 1991, 1999 Free Software Foundation, Inc.
+
+Kine ships an FFmpeg build licensed under the GNU Lesser General Public
+License, version 2.1 or later (configured without --enable-gpl and without
+--enable-nonfree; `tooling/ffmpeg/check-lgpl.sh` checks this).
+
+The full, unmodified licence text is the file COPYING.LGPLv2.1 in the FFmpeg
+source tarball listed in SOURCE-OFFER.md. The release workflow extracts that
+file over this one (after checking the tarball's SHA-256) before packaging, so
+the installer carries the complete text. The same text is published at
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt

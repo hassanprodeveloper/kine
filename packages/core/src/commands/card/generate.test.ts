@@ -15,6 +15,7 @@ import { defineModule } from '../../modules';
 import projectModule from '../../project/project.module';
 import type { OpenProject, ProjectService } from '../../project/service';
 import { discoverCommands } from '../registry';
+import { negativeSetting } from './generate';
 
 type Result = Extract<Envelope, { kind: 'result' }>;
 const migrations = resolve(__dirname, '../../../../../migrations');
@@ -31,6 +32,7 @@ interface Rig {
   open: OpenProject;
   call(type: string, payload: unknown): Promise<Result>;
   ok<T>(type: string, payload: unknown): Promise<T>;
+  query<T>(type: string, payload: unknown): Promise<T>;
   seed(over?: { modelId?: string | null; settings?: object; prompt?: string | null; duration?: number }): { cardId: string; shotId: string };
 }
 
@@ -54,7 +56,7 @@ async function boot(name = 'Gen'): Promise<Rig> {
   });
   engines.push(engine);
   const send = (m: unknown): void => listeners.forEach((cb) => cb(m));
-  const call = async (kind: 'command', type: string, payload: unknown, stream: string): Promise<Result> => {
+  const call = async (kind: 'command' | 'query', type: string, payload: unknown, stream: string): Promise<Result> => {
     const id = ulid();
     send({ kind, id, clientId: LOCAL_DESKTOP_CLIENT_ID, stream, type, payload, sentAt: 1 });
     for (let i = 0; i < 100; i++) {
@@ -72,6 +74,11 @@ async function boot(name = 'Gen'): Promise<Rig> {
     projectId: created.id,
     open,
     call: (type, payload) => call('command', type, payload, stream),
+    async query<T>(type: string, payload: unknown) {
+      const r = await call('query', type, payload, stream);
+      if (!r.ok) throw new Error(`${type} failed: ${r.error.code} ${r.error.message}`);
+      return r.data as T;
+    },
     async ok<T>(type: string, payload: unknown) {
       const r = await call('command', type, payload, stream);
       if (!r.ok) throw new Error(`${type} failed: ${r.error.code} ${r.error.message}`);
@@ -122,6 +129,13 @@ describe('card.generate', () => {
     expect(rows(r, 'SELECT * FROM card')[0]).toMatchObject({ current_take_id: takeIds[0], take_count: 1 });
   });
 
+  it('the shot stage is generating after card.generate (ST-05)', async () => {
+    const r = await boot();
+    const { cardId, shotId } = r.seed();
+    await r.ok('card.generate', { cardId });
+    expect(rows(r, "SELECT status FROM stage_record WHERE subject_id = ? AND stage = 'shot'", shotId)).toEqual([{ status: 'generating' }]);
+  });
+
   it('refuses a chained shot while the previous shot is not approved, then generates after approval (C11)', async () => {
     const r = await boot();
     const { cardId, shotId } = r.seed();
@@ -138,17 +152,64 @@ describe('card.generate', () => {
     expect(rows(r, 'SELECT * FROM take')).toEqual([]);
     expect(rows(r, 'SELECT * FROM attempt')).toEqual([]);
     expect(rows(r, 'SELECT * FROM job')).toEqual([]);
-    r.open.tx((tx) => void tx.sqlite.prepare("UPDATE shot SET status = 'approved' WHERE id = 'prev'").run());
+    r.open.tx((tx) => {
+      const q = (sql: string, ...a: unknown[]) => void tx.sqlite.prepare(sql).run(...a);
+      q("UPDATE shot SET status = 'approved' WHERE id = 'prev'");
+      // V8-T05: an approved previous shot also needs its ready last-frame asset.
+      q("INSERT INTO card (id,node_id,kind,shot_id) VALUES ('pc','n1','shot_video','prev')");
+      q("INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at) VALUES ('PV','video','take','scenes/S012_rooftop/SH02/takes/T01_std_480p_m.mp4','ready','generated',1)");
+      q("INSERT INTO asset (id,kind,role,rel_path,state,origin,parent_asset_id,created_at) VALUES ('PK','image','keyframe','scenes/S012_rooftop/SH02/keyframes/last_T01.png','ready','derived','PV',1)");
+      q("INSERT INTO take (id,card_id,number,kind,request_json,status,output_asset_id,approved_at,created_at) VALUES ('pt','pc',1,'standard','{}','ready','PV',1,1)");
+    });
     expect(rows(r, 'SELECT * FROM attempt')).toEqual([]); // approving creates nothing
     await r.ok('card.generate', { cardId });
     expect(rows(r, 'SELECT * FROM attempt')).toHaveLength(1);
+  });
+
+  it('a chained shot starts from the previous shot approved take last-frame asset (V14-T02)', async () => {
+    const r = await boot();
+    const { cardId, shotId } = r.seed();
+    r.open.tx((tx) => {
+      const q = (sql: string, ...a: unknown[]) => void tx.sqlite.prepare(sql).run(...a);
+      q("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,model_id,settings_json,spec_json,prompt_override,status) VALUES ('prev','s1','0','SH02',5,'seedance-2.5','{}','{}','p','approved')");
+      q('UPDATE shot SET chain_prev = 1 WHERE id = ?', shotId);
+      q("INSERT INTO card (id,node_id,kind,shot_id) VALUES ('pc','n1','shot_video','prev')");
+      q("INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at) VALUES ('PV','video','take','scenes/S012_rooftop/SH02/takes/T01_std_480p_m.mp4','ready','generated',1)");
+      q("INSERT INTO asset (id,kind,role,rel_path,state,origin,parent_asset_id,created_at) VALUES ('PK','image','keyframe','scenes/S012_rooftop/SH02/keyframes/last_T01.png','ready','derived','PV',1)");
+      q("INSERT INTO take (id,card_id,number,kind,request_json,status,output_asset_id,approved_at,created_at) VALUES ('pt','pc',1,'standard','{}','ready','PV',1,1)");
+    });
+    await r.ok('card.generate', { cardId });
+    const req = JSON.parse(rows(r, 'SELECT request_json FROM take WHERE card_id = ?', cardId)[0]!.request_json as string);
+    expect(req.references).toEqual([{ assetId: 'PK', role: 'first_frame' }]);
+    expect(JSON.stringify(req)).not.toContain('last_frame_url');
+  });
+
+  it('refuses a chained shot whose previous approved take has no ready last frame (V8-T05)', async () => {
+    const r = await boot();
+    const { cardId, shotId } = r.seed();
+    r.open.tx((tx) => {
+      const q = (sql: string, ...a: unknown[]) => void tx.sqlite.prepare(sql).run(...a);
+      q("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,model_id,settings_json,spec_json,prompt_override,status) VALUES ('prev','s1','0','SH02',5,'seedance-2.5','{}','{}','p','approved')");
+      q('UPDATE shot SET chain_prev = 1 WHERE id = ?', shotId);
+      q("INSERT INTO card (id,node_id,kind,shot_id) VALUES ('pc','n1','shot_video','prev')");
+      q("INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at) VALUES ('PV','video','take','scenes/S012_rooftop/SH02/takes/T01_std_480p_m.mp4','ready','generated',1)");
+      q("INSERT INTO take (id,card_id,number,kind,request_json,status,output_asset_id,approved_at,created_at) VALUES ('pt','pc',1,'standard','{}','ready','PV',1,1)");
+    });
+    const res = await r.call('card.generate', { cardId });
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error.code).toBe('dependency_blocked');
+      expect(res.error.message).toBe('The last frame of SH02 is not ready yet.');
+    }
+    expect(rows(r, 'SELECT * FROM take WHERE card_id = ?', cardId)).toHaveLength(0);
+    expect(rows(r, 'SELECT * FROM attempt')).toHaveLength(0);
   });
 
   it('numbers later takes T02… per card and uses the manifest draft resolution', async () => {
     const r = await boot();
     const { cardId } = r.seed();
     await r.ok('card.generate', { cardId });
-    const { takeIds } = await r.ok<{ takeIds: string[] }>('card.generate', { cardId });
+    const { takeIds } = await r.ok<{ takeIds: string[] }>('card.generate', { cardId, force: true });
     const t2 = rows(r, 'SELECT * FROM take WHERE id = ?', takeIds[0])[0]!;
     expect(t2.number).toBe(2);
     expect(JSON.parse(t2.request_json as string).relPath).toBe('scenes/S012_rooftop/SH03/takes/T02_draft_480p_seedance-2-5.mp4');
@@ -163,13 +224,51 @@ describe('card.generate', () => {
     expect(JSON.parse(rows(r, 'SELECT request_json FROM take')[0]!.request_json as string).relPath).toContain('T01_draft_480p_');
   });
 
-  it('emits take.upserted, attempt.updated and card.upserted in one transaction', async () => {
+  describe('draft first (V4-T08, AS-07)', () => {
+    const first = (r: Rig) => rows(r, 'SELECT kind, request_json FROM take')[0] as { kind: string; request_json: string };
+    const setDefault = (r: Rig, draftFirst: boolean) => r.ok('project.setDraftDefault', { draftFirst });
+
+    it('draftDefault false makes a standard take with no draft param at the manifest resolution', async () => {
+      const r = await boot();
+      const { cardId } = r.seed();
+      await setDefault(r, false);
+      await r.ok('card.generate', { cardId });
+      const t = first(r);
+      const req = JSON.parse(t.request_json) as { settings: Record<string, unknown>; relPath: string };
+      expect(t.kind).toBe('standard');
+      expect(req.settings.draft).toBe(false);
+      expect(req.settings.resolution).not.toBe('480p');
+      expect(req.relPath).toContain('_std_720p_');
+    });
+
+    it('card.generate {draft: true} overrides a false default, and {draft: false} a true one', async () => {
+      const r = await boot();
+      const a = r.seed();
+      await setDefault(r, false);
+      await r.ok('card.generate', { cardId: a.cardId, draft: true });
+      expect(first(r)).toMatchObject({ kind: 'draft' });
+      const r2 = await boot();
+      const b = r2.seed();
+      await setDefault(r2, true);
+      await r2.ok('card.generate', { cardId: b.cardId, draft: false });
+      expect(first(r2).kind).toBe('standard');
+    });
+
+    it('a model without native draft makes a standard take either way', async () => {
+      const r = await boot();
+      const { cardId } = r.seed({ modelId: 'seedance-2.0' });
+      await r.ok('card.generate', { cardId, draft: true });
+      expect(first(r).kind).toBe('standard');
+    });
+  });
+
+  it('emits take.upserted, attempt.updated, card.upserted and stage.updated in one transaction', async () => {
     const r = await boot();
     const { cardId } = r.seed();
     const before = r.open.events.store.lastSeq();
     const { takeIds } = await r.ok<{ takeIds: string[] }>('card.generate', { cardId });
     const evs = r.open.events.store.readAfter(before, 50);
-    expect(evs.map((e) => e.type)).toEqual(['take.upserted', 'attempt.updated', 'card.upserted']);
+    expect(evs.map((e) => e.type)).toEqual(['take.upserted', 'attempt.updated', 'card.upserted', 'stage.updated']);
     expect(evs[0]).toMatchObject({ entityId: takeIds[0], data: { card_id: cardId, number: 1, kind: 'draft', status: 'waiting', model_id: 'seedance-2.5', provider: 'byteplus' } });
     expect(evs[1]).toMatchObject({ data: { take_id: takeIds[0], number: 1, trigger: 'user', state: 'waiting' } });
     expect(evs[2]).toMatchObject({ entityId: cardId, data: { current_take_id: takeIds[0], take_count: 1 } });
@@ -228,5 +327,136 @@ describe('card.generate', () => {
     r.open.tx((tx) => void tx.sqlite.prepare("UPDATE project SET settings_json = json_set(settings_json, '$.defaultVideoModel', 'seedance-2.5')").run());
     await r.ok('card.generate', { cardId });
     expect(rows(r, 'SELECT model_id FROM take')[0]).toMatchObject({ model_id: 'seedance-2.5' });
+  });
+});
+
+describe('card.generate intent dedupe (ST-07)', () => {
+  it('returns the existing take for an identical call; a prompt edit or force creates a new one', async () => {
+    const r = await boot();
+    const { cardId, shotId } = r.seed();
+    const a = await r.ok<{ takeIds: string[]; deduped?: true }>('card.generate', { cardId });
+    expect(a.deduped).toBeUndefined();
+    const b = await r.ok<{ takeIds: string[]; deduped?: true }>('card.generate', { cardId });
+    expect(b).toEqual({ takeIds: a.takeIds, deduped: true });
+    expect(rows(r, 'SELECT * FROM take')).toHaveLength(1);
+    r.open.tx((tx) => void tx.sqlite.prepare("UPDATE shot SET prompt_override = 'A fox sleeps' WHERE id = ?").run(shotId));
+    const c = await r.ok<{ takeIds: string[]; deduped?: true }>('card.generate', { cardId });
+    expect(c.deduped).toBeUndefined();
+    expect(c.takeIds).not.toEqual(a.takeIds);
+    const d = await r.ok<{ takeIds: string[]; deduped?: true }>('card.generate', { cardId, force: true });
+    expect(d.deduped).toBeUndefined();
+    expect(rows(r, 'SELECT * FROM take')).toHaveLength(3);
+  });
+
+  it('does not dedupe against a failed take', async () => {
+    const r = await boot();
+    const { cardId } = r.seed();
+    await r.ok('card.generate', { cardId });
+    r.open.tx((tx) => void tx.sqlite.prepare("UPDATE take SET status = 'failed'").run());
+    const b = await r.ok<{ deduped?: true }>('card.generate', { cardId });
+    expect(b.deduped).toBeUndefined();
+    expect(rows(r, 'SELECT * FROM take')).toHaveLength(2);
+  });
+});
+
+describe('card.generate formatted prompt (V7-T12, SG-08)', () => {
+  const threeCuts = (r: Rig, shotId: string): void => {
+    r.open.tx((tx) => {
+      tx.sqlite.prepare("UPDATE shot SET prompt_override = NULL, spec_json = '{}' WHERE id = ?").run(shotId);
+      const ins = tx.sqlite.prepare('INSERT INTO shot_cut (id,shot_id,ord,start_sec,end_sec,framing,angle,move,action,dialogue,refs_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+      [[1, 0, 2, 'A fox wakes'], [2, 2, 4, 'The fox stretches'], [3, 4, 5, 'The fox leaves']].forEach(([o, a, b, t]) =>
+        ins.run(`${shotId}:${o}`, shotId, o, a, b, null, null, null, t, null, '[]'));
+    });
+  };
+  const sent = (r: Rig): string => (JSON.parse(rows(r, 'SELECT request_json FROM take')[0]!.request_json as string) as { prompt: string }).prompt;
+
+  it('sends the override byte for byte when set', async () => {
+    const r = await boot();
+    const { cardId } = r.seed({ prompt: '  A fox runs\n' });
+    await r.ok('card.generate', { cardId });
+    expect(sent(r)).toBe('  A fox runs\n');
+  });
+
+  it('a shot written by split (override NULL, text in spec) sends the formatter text with the constants block (V17-T09, A-V17-9)', async () => {
+    const r = await boot();
+    const { cardId, shotId } = r.seed();
+    r.open.tx((tx) => {
+      const bible = { place: 'Cellar', time: 'Night', weather: 'Rain', light: 'Warm lamp', present: [{ subjectId: null, name: 'Ana' }], carriesOver: [] };
+      tx.sqlite.prepare('UPDATE scene SET bible_json = ? WHERE id = ?').run(JSON.stringify(bible), 's1');
+      tx.sqlite.prepare("UPDATE shot SET prompt_override = NULL, spec_json = ? WHERE id = ?").run(JSON.stringify({ subjectAction: 'A fox runs', durationSec: 5 }), shotId);
+    });
+    await r.ok('card.generate', { cardId });
+    const text = sent(r);
+    expect(text).toContain('Scene constants:');
+    expect(text).toContain('Place: Cellar');
+    expect(text).toContain('A fox runs');
+  });
+
+  it('a split-written shot that references a character sends the ownership sentence (V17-T09)', async () => {
+    const r = await boot();
+    const { cardId, shotId } = r.seed();
+    r.open.tx((tx) => {
+      tx.sqlite.prepare("INSERT INTO subject (id,kind,name,slug,node_id) VALUES ('ana','character','Ana','ana','n1')").run();
+      const spec = { subjectAction: 'Ana runs', durationSec: 5, references: [{ role: 'character', subjectId: 'ana', lookId: null, assetId: 'asset-ana', purpose: null }] };
+      tx.sqlite.prepare('UPDATE shot SET prompt_override = NULL, spec_json = ? WHERE id = ?').run(JSON.stringify(spec), shotId);
+    });
+    await r.ok('card.generate', { cardId });
+    expect(sent(r)).toMatch(/The person in .+ is Ana\./);
+  });
+
+  it('sends the formatter text with timed blocks when the override is cleared', async () => {
+    const r = await boot();
+    const { cardId, shotId } = r.seed();
+    threeCuts(r, shotId);
+    await r.ok('card.generate', { cardId });
+    const text = sent(r);
+    expect(text).toContain('0–2s:');
+    expect(text).toContain('2–4s:');
+    expect(text).toContain('4–5s:');
+    const preview = await r.query<{ prompt: string }>('shot.promptPreview', { shotId });
+    expect(text).toBe(preview.prompt);
+  });
+
+  it('keyframe takes send the same formatted text', async () => {
+    const r = await boot();
+    const { shotId } = r.seed();
+    threeCuts(r, shotId);
+    const kf = ulid();
+    r.open.tx((tx) => {
+      tx.sqlite.prepare('UPDATE project SET settings_json = ?').run(JSON.stringify({ defaultImageModel: 'seedream-5.5' }));
+      tx.sqlite.prepare("INSERT INTO card (id,node_id,kind,shot_id) VALUES (?,'n1','keyframe_start',?)").run(kf, shotId);
+    });
+    const res = await r.call('card.generate', { cardId: kf });
+    expect(res.ok ? '' : res.error.message).toBe('');
+    expect(sent(r)).toContain('0–2s:');
+  });
+
+  it('refuses an empty override with no action text, creating nothing', async () => {
+    const r = await boot();
+    const { cardId, shotId } = r.seed({ prompt: '' });
+    r.open.tx((tx) => void tx.sqlite.prepare("UPDATE shot SET prompt_override = NULL WHERE id = ?").run(shotId));
+    const res = await r.call('card.generate', { cardId });
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.error.message).toBe('shot has no prompt');
+    expect(rows(r, 'SELECT * FROM take')).toEqual([]);
+  });
+
+  it('puts a field negative on the negative_prompt param only', () => {
+    const m = (negativePrompt: string, keys: string[]) => ({ capabilities: { negativePrompt }, params: keys.map((key) => ({ key })) });
+    expect(negativeSetting(m('field', ['negative_prompt']), 'blur')).toEqual({ negative_prompt: 'blur' });
+    expect(negativeSetting(m('inline', ['negative_prompt']), 'blur')).toEqual({});
+    expect(negativeSetting(m('field', []), 'blur')).toEqual({});
+  });
+
+  it('refuses a too-long formatted prompt with preflight_failed and creates nothing', async () => {
+    const r = await boot();
+    const { cardId, shotId } = r.seed();
+    threeCuts(r, shotId);
+    r.open.tx((tx) => void tx.sqlite.prepare('UPDATE shot_cut SET action = ?').run('x'.repeat(2000)));
+    const res = await r.call('card.generate', { cardId });
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.error.code).toBe('preflight_failed');
+    expect(rows(r, 'SELECT * FROM take')).toEqual([]);
+    expect(rows(r, 'SELECT * FROM job')).toEqual([]);
   });
 });

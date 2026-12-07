@@ -23,8 +23,9 @@ declare module '../modules' {
 
 const MIN_LAST4_KEY_LENGTH = 12;
 
-export function createSecretVault(deps: { repo: CredentialsRepo; rpc: HostRpcClient }): SecretVault {
+export function createSecretVault(deps: { repo: CredentialsRepo; rpc: HostRpcClient; onSecret?: (value: string) => void }): SecretVault {
   const { repo, rpc } = deps;
+  const onSecret = deps.onSecret ?? ((): void => {});
   const cache = new Map<string, string>();
   const k = (provider: string, kind: SecretKind): string => `${provider}\u0000${kind}`;
   return {
@@ -35,6 +36,7 @@ export function createSecretVault(deps: { repo: CredentialsRepo; rpc: HostRpcCli
       const last4 = value.length >= MIN_LAST4_KEY_LENGTH ? value.slice(-4) : null;
       repo.save(provider, kind, Buffer.from(ciphertextB64, 'base64'), last4 ?? '');
       cache.set(k(provider, kind), value);
+      onSecret(value);
       return { last4 };
     },
     remove(provider, kind) {
@@ -60,6 +62,7 @@ export function createSecretVault(deps: { repo: CredentialsRepo; rpc: HostRpcCli
           }
         }
         cache.set(k(provider, kind), plaintext);
+        onSecret(plaintext);
         return plaintext;
       },
     },
@@ -68,11 +71,11 @@ export function createSecretVault(deps: { repo: CredentialsRepo; rpc: HostRpcCli
 
 export const vaultModule = defineModule({
   id: 'vault',
-  dependsOn: ['app-db'],
+  dependsOn: ['app-db', 'diagnostics'],
   init(ctx) {
     const rpc = createHostRpcClient(ctx.host.hostChannel ?? unavailableHostChannel, { now: () => ctx.now() });
     const repo = createCredentialsRepo(ctx.get('appDb'));
-    const vault = createSecretVault({ repo, rpc });
+    const vault = createSecretVault({ repo, rpc, ...(ctx.has('diagnostics') ? { onSecret: (v: string) => ctx.get('diagnostics').registerSecret(v) } : {}) });
     ctx.provide('hostRpc', rpc);
     ctx.provide('credentials', repo);
     ctx.provide('secretVault', vault);

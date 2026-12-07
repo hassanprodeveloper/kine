@@ -13,7 +13,7 @@ import type { HostPorts, Timers, Transport } from '../../host/ports';
 import { defineModule } from '../../modules';
 import projectModule from '../../project/project.module';
 import type { OpenProject, ProjectService } from '../../project/service';
-import type { ModelAdapter, ProviderStatus } from '../../providers/types';
+import type { ModelAdapter, ProviderStatus, ReconcileCandidate } from '../../providers/types';
 import type { Tracker } from '../../tracker/tracker.module';
 import { discoverCommands } from '../registry';
 
@@ -27,14 +27,17 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-async function boot(statuses: Record<string, ProviderStatus | Error> = {}) {
+async function boot(statuses: Record<string, ProviderStatus | Error> = {}, list?: ReconcileCandidate[]) {
   const listeners = new Set<(m: unknown) => void>();
   const sent: Envelope[] = [];
   const transport: Transport = { onMessage: (cb) => (listeners.add(cb), () => listeners.delete(cb)), post: (m) => void sent.push(m as Envelope), onReset: () => () => undefined };
   const timers: Timers = { setTimeout: () => ({}), clearTimeout: () => undefined };
   const host = { process: { spawn: () => Promise.reject(new Error('no')) }, clock: { now: () => 7000 }, timers, transport } as unknown as HostPorts;
   const tracker = { release: vi.fn(), track: vi.fn(() => true), hold: vi.fn(() => true) } as unknown as Tracker & { release: ReturnType<typeof vi.fn>; track: ReturnType<typeof vi.fn>; hold: ReturnType<typeof vi.fn> };
+  const submit = vi.fn();
   const adapter = {
+    submit,
+    ...(list ? { listForReconcile: async () => list } : {}),
     getStatus: async (ids: string[]) => {
       const out = new Map<string, ProviderStatus>();
       for (const id of ids) {
@@ -49,7 +52,7 @@ async function boot(statuses: Record<string, ProviderStatus | Error> = {}) {
     id: 'stubs',
     init(c) {
       c.provide('tracker', tracker);
-      c.provide('byteplusAdapters', { for: (id) => (id === 'seedance-2.5' ? adapter : undefined) });
+      c.provide('adapters', { for: (id) => (id === 'seedance-2.5' ? adapter : undefined), register: () => undefined, pollSettings: () => undefined });
     },
   });
   let projects!: ProjectService;
@@ -99,6 +102,7 @@ async function boot(statuses: Record<string, ProviderStatus | Error> = {}) {
     open,
     seed,
     tracker,
+    submit,
     events,
     call: (type: string, payload: unknown) => call(type, payload, stream),
     rows: (sql: string, ...a: unknown[]) => open.db.sqlite.prepare(sql).all(...a) as Record<string, unknown>[],
@@ -243,6 +247,56 @@ describe('attempt.confirmUnknown', () => {
     expect(b.rows('SELECT status FROM take WHERE id = ?', takeId)[0]!.status).toBe('waiting');
     expect(b.tracker.release).toHaveBeenCalledWith(attemptId);
     expect(b.events.at(-1)?.data).toMatchObject({ state: 'waiting' });
+  });
+
+  it('check (V13-T09): one candidate in the window goes generating; none and two stay unknown; nothing is submitted', async () => {
+    const hit = { providerJobId: 'cgt-1', createdAt: 1000 };
+    const one = await boot({}, [hit, { providerJobId: 'cgt-far', createdAt: 999_999 }]);
+    const a = one.seed('unknown', { job: true });
+    const r = await one.call('attempt.confirmUnknown', { attemptId: a.attemptId, action: 'check' });
+    expect(r.ok && r.data).toEqual({ attemptId: a.attemptId, state: 'generating', result: 'matched' });
+    expect(one.rows('SELECT provider_job_id FROM job WHERE attempt_id = ?', a.attemptId)[0]).toEqual({ provider_job_id: 'cgt-1' });
+    expect(one.tracker.track).toHaveBeenCalledWith(one.open.id, a.attemptId);
+
+    const none = await boot({}, []);
+    const n = none.seed('unknown', { job: true });
+    const rn = await none.call('attempt.confirmUnknown', { attemptId: n.attemptId, action: 'check' });
+    expect(rn.ok && rn.data).toEqual({ attemptId: n.attemptId, state: 'unknown', result: 'none' });
+
+    const two = await boot({}, [hit, { providerJobId: 'cgt-2', createdAt: 2000 }]);
+    const t = two.seed('unknown', { job: true });
+    const rt = await two.call('attempt.confirmUnknown', { attemptId: t.attemptId, action: 'check' });
+    expect(rt.ok && rt.data).toMatchObject({ state: 'unknown', result: 'ambiguous', candidates: [{ providerJobId: 'cgt-1' }, { providerJobId: 'cgt-2' }] });
+    expect(two.rows('SELECT state FROM attempt WHERE id = ?', t.attemptId)[0]!.state).toBe('unknown');
+    for (const b of [one, none, two]) expect(b.submit).not.toHaveBeenCalled();
+  });
+
+  it('check: a candidate claimed by another job row is ignored; an adapter without a list answers none', async () => {
+    const b = await boot({}, [{ providerJobId: 'cgt-owned', createdAt: 1000 }]);
+    b.seed('generating', { job: true, jobId: 'cgt-owned' });
+    const { attemptId } = b.seed('unknown', { job: true });
+    const r = await b.call('attempt.confirmUnknown', { attemptId, action: 'check' });
+    expect(r.ok && r.data).toMatchObject({ state: 'unknown', result: 'none' });
+    const sync = await boot();
+    const s = sync.seed('unknown', { job: true });
+    const rs = await sync.call('attempt.confirmUnknown', { attemptId: s.attemptId, action: 'check' });
+    expect(rs.ok && rs.data).toMatchObject({ state: 'unknown', result: 'none' });
+  });
+
+  it.each([
+    ['resolution', { resolution: '480p' }],
+    ['ratio', { ratio: '1:1' }],
+    ['duration', { duration: 9 }],
+  ])('check (A-O2): the one candidate in the window with a different %s is not matched; the attempt stays unknown', async (_k, differ) => {
+    const cand = { providerJobId: 'cgt-diff', createdAt: 1000, resolution: '1080p', ratio: '16:9', duration: 5, ...differ } as ReconcileCandidate;
+    const b = await boot({}, [cand]);
+    const { attemptId, takeId } = b.seed('unknown', { job: true });
+    b.open.tx((tx) => tx.sqlite.prepare('UPDATE take SET request_json = ? WHERE id = ?').run(JSON.stringify({ settings: { resolution: '1080p', ratio: '16:9' }, durationSec: 5 }), takeId));
+    const r = await b.call('attempt.confirmUnknown', { attemptId, action: 'check' });
+    expect(r.ok && r.data).toEqual({ attemptId, state: 'unknown', result: 'none' });
+    expect(b.rows('SELECT state FROM attempt WHERE id = ?', attemptId)[0]!.state).toBe('unknown');
+    expect(b.rows('SELECT provider_job_id FROM job WHERE attempt_id = ?', attemptId)[0]).toEqual({ provider_job_id: null });
+    expect(b.tracker.track).not.toHaveBeenCalled();
   });
 
   it('abandon: failed with a note, job terminal, slot released', async () => {

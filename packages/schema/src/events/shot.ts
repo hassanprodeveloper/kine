@@ -27,9 +27,14 @@ export const ShotUpsertedSchema = z.strictObject({
   approved_at: z.number().nullable().optional(),
 });
 
+export const ShotRemovedSchema = z.strictObject({});
+export const ShotReorderedSchema = z.strictObject({ order_key: z.string() });
+
 declare module "./map" {
   interface EventMap {
     "shot.upserted": z.infer<typeof ShotUpsertedSchema>;
+    "shot.removed": z.infer<typeof ShotRemovedSchema>;
+    "shot.reordered": z.infer<typeof ShotReorderedSchema>;
   }
 }
-defineEventSchemas({ "shot.upserted": ShotUpsertedSchema });
+defineEventSchemas({ "shot.upserted": ShotUpsertedSchema, "shot.removed": ShotRemovedSchema, "shot.reordered": ShotReorderedSchema });

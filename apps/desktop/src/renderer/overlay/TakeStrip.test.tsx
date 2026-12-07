@@ -9,11 +9,14 @@ const takes = [
 ];
 
 describe('TakeStrip', () => {
-  it('renders k-takes with the selected k-take outlined, its number and Draft or Final', () => {
+  it('renders a kit GridList named Takes with the selected k-take outlined, its number and Draft or Final', () => {
     const out = renderToStaticMarkup(<TakeStrip takes={takes} selectedId="b" onSelect={() => undefined} />);
-    expect(out).toContain('class="k-takes"');
-    expect(out.match(/class="k-take k-take--selected"/g)).toHaveLength(1);
-    expect(out).toMatch(/k-take k-take--selected"[^>]*>.*?Take 2.*?Final/s);
+    expect(out).toContain('role="grid"');
+    expect(out).toContain('aria-label="Takes"');
+    expect(out).toContain('data-testid="take-strip"');
+    expect(out.match(/class="[^"]*\bk-take k-take--selected\b[^"]*"/g)).toHaveLength(1);
+    expect(out.match(/aria-selected="true"/g)).toHaveLength(1);
+    expect(out).toMatch(/k-take k-take--selected[^>]*>.*?Take 2.*?Final/s);
     expect(out).toContain('Take 1');
     expect(out).toContain('Draft');
   });

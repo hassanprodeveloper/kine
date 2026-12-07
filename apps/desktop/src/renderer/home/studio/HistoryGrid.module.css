@@ -1,0 +1,70 @@
+/* Flat GridList history cards (A-U3-T02-2): the kit GridList gives the grid, focus and arrow keys; the k-gen surface stays the card. Kit tokens only. */
+.grid {
+  grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)) !important;
+  gap: var(--spacing-4);
+  padding: 0;
+  max-height: none;
+  min-height: 0;
+  overflow: visible;
+  justify-content: stretch;
+  grid-auto-rows: 1fr;
+  align-items: stretch;
+}
+
+.grid .item {
+  max-width: none;
+  padding-bottom: 0;
+  gap: 0;
+  background: transparent;
+  --kit-shadow: none;
+  border-radius: var(--radius-lg);
+  overflow: visible;
+  transform: none;
+}
+
+.grid .item::after {
+  display: none;
+}
+
+.grid .item :global(.k-gen) {
+  width: auto;
+  height: 100%;
+}
+
+/* The Favorite toggle sits on the thumb where k-fav sat. */
+.fav {
+  position: absolute;
+  right: var(--spacing-2);
+  top: var(--spacing-2);
+}
+
+.fav :global(.react-aria-ToggleButton) {
+  --button-face: var(--scrim);
+  --button-face-hover: var(--scrim);
+  --button-edge: transparent;
+  --button-text: var(--on-brand);
+  border-radius: var(--radius-full);
+}
+
+/* H11 / reference k-fav--on: the on state changes only the star (warning, filled), never the chip, so the page keeps one selected fill. */
+.fav :global(.react-aria-ToggleButton)[data-selected] {
+  --button-face: var(--scrim);
+  --button-face-hover: var(--scrim);
+  --button-edge: transparent;
+  --button-text: var(--warning);
+}
+
+/* Card footer actions (Retry, Report issue): kit small Button at the card's text scale (12-13px body), icon at 16px (spacing-4). */
+.actions {
+  display: flex;
+  gap: var(--spacing-2);
+}
+
+.actions :global(.react-aria-Button) {
+  font-size: var(--kit-font-size-sm);
+}
+
+.actions :global(.react-aria-Button) > svg {
+  width: var(--spacing-4);
+  height: var(--spacing-4);
+}

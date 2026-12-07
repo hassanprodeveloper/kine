@@ -5,6 +5,7 @@ import { ScriptApprovePayloadSchema, ScriptApproveResultSchema } from '@kine/sch
 import { kineError } from '../../errors';
 import { ensureNode } from '../../domain/node';
 import { SCENES_NODE_POS } from '../../domain/layout';
+import { moveStage } from '../../stages/repo';
 import { defineCommand } from '../define';
 import { openUnlockedProject } from './paste';
 
@@ -32,6 +33,9 @@ export const command = defineCommand({
         tx.sqlite.prepare("UPDATE node SET approval = 'locked', updated_at = ? WHERE id = ?").run(ctx.now, script.id);
         open.events.emit([{ type: 'node.upserted', entityId: script.id, data: { approval: 'locked', updated_at: ctx.now } }], emitCtx);
       }
+      if (ctx.projectId !== undefined) {
+        moveStage(tx.orm, { projectId: ctx.projectId, now: ctx.now, emit: (i) => open.events.emit(i, emitCtx) }, { subjectType: 'project', subjectId: ctx.projectId, stage: 'script', status: 'confirmed', eventReason: 'user' });
+      }
       const { nodeId, existing } = ensureNode(
         tx,
         { now: ctx.now, emit: (inputs) => open.events.emit(inputs, emitCtx) },
@@ -44,3 +48,5 @@ export const command = defineCommand({
     });
   },
 });
+
+export const meta = { riskClass: 'lock', requiresApproval: true, reversible: false, spend: 'none' } as const;

@@ -27,7 +27,130 @@
 
 .cardMenu {
   position: fixed;
-  left: var(--menu-x);
-  top: var(--menu-y);
-  z-index: var(--z-popover);
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* DL-131: the warning glyph (the shot's issues), in the meta line under the poster. No reference draws it. */
+.overlay {
+  display: flex;
+}
+
+/* DL-131: the start and end frame slots in the details panel. */
+.frames {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: flex-start;
+}
+
+.slot .frame.frame.frame {
+  position: relative;
+  width: 96px;
+  height: 54px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--surface-inset);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.frame.frame[data-disabled] {
+  cursor: default;
+}
+
+.frame.frame[data-focus-visible] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.frameReady {
+  border-color: var(--brand);
+}
+
+.frameApproved {
+  border-color: var(--success);
+}
+
+.frameImg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.frameGlyph {
+  position: relative;
+}
+
+/* DL-131: the issues glyph, extra small, last on the poster's top-right; a click opens the inspector. No reference draws it. */
+.issues.issues[data-size] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  --kit-shadow: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.issues.issues[data-focus-visible] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.issuesDanger.issuesDanger {
+  color: var(--danger-text);
+}
+
+.issuesWarning.issuesWarning {
+  color: var(--warning-text);
+}
+
+.issueList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* SA2-T03: the replace-prompt confirm, the reopen-scene dialog's surface (scene-approve-confirm.html: 460 wide). */
+.confirm.confirm {
+  width: 460px;
+  max-width: min(460px, calc(100% - 2 * var(--space-6)));
+}
+
+.confirm.confirm :global(.k-dialog) {
+  width: auto;
+  background: var(--overlay-background);
+  border: 1px solid var(--overlay-background);
+  border-radius: var(--kit-radius-xl);
+  padding: calc(var(--spacing-10) - 1px); /* kine-allow: hairline, border compensation */
+}
+
+.proposal {
+  display: block;
+  margin-top: var(--spacing-4);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

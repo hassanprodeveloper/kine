@@ -87,6 +87,34 @@ describe('scene.detail', () => {
     expect(run('b').number).toBe(2);
   });
 
+  it('returns the bible, null when unset', () => {
+    scene();
+    expect(run('s1').bible).toBeNull();
+    const bible = { place: 'Kitchen', time: 'Night', weather: 'Rain', light: 'Lamp', present: [], carriesOver: [] };
+    db.prepare("UPDATE scene SET bible_json = ? WHERE id = 's1'").run(JSON.stringify(bible));
+    expect(run('s1').bible).toEqual(bible);
+  });
+
+  it('returns the plan and its stage, null when unset', () => {
+    scene();
+    expect(run('s1')).toMatchObject({ plan: null, planStage: null });
+    const plan = { intent: 'Ana waits.', coverage: [{ purpose: 'Establish', framing: 'wide', camera: { kind: 'static' }, reason: 'Where she is' }], signatureShot: null, moveVariety: '' };
+    db.prepare("UPDATE scene SET plan_json = ? WHERE id = 's1'").run(JSON.stringify(plan));
+    db.prepare("INSERT INTO stage_record (id, project_id, subject_type, subject_id, stage, status, updated_at) VALUES ('st1', (SELECT id FROM project LIMIT 1), 'scene', 's1', 'plan', 'awaiting_confirmation', 1)").run();
+    expect(run('s1')).toMatchObject({ plan, planStage: 'awaiting_confirmation' });
+  });
+
+  it('returns the sound plan, null when unset or stored invalid', () => {
+    scene();
+    expect(run('s1').soundPlan).toBeNull();
+    const plan = { ambience: 'Rain', foley: [], music: { state: 'none', note: '' }, entries: [], silences: [], transitions: [], isTurn: false };
+    db.prepare("UPDATE scene SET sound_json = ? WHERE id = 's1'").run(JSON.stringify(plan));
+    expect(run('s1').soundPlan).toEqual(plan);
+    db.prepare("UPDATE scene SET sound_json = '{\"bad\":1}' WHERE id = 's1'").run();
+    expect(run('s1').soundPlan).toBeNull();
+    expect(db.prepare("SELECT sound_json AS j FROM scene WHERE id = 's1'").get()).toEqual({ j: '{"bad":1}' });
+  });
+
   describe('look used', () => {
     beforeEach(() => {
       scene();
@@ -222,6 +250,22 @@ describe('scene.detail', () => {
       ins('card', { id: 'c1', node_id: 'n1', kind: 'shot_video', shot_id: 'h2' });
       ins('take', { id: 't1', card_id: 'c1', number: 1, variant_index: 0, kind: 'draft', request_json: '{}', status: 'generating', created_at: 1 });
       expect(run('s1').status).toBe('in_progress');
+    });
+    it('reopened while approved_at is null and the scene stage record was reopened; approving again clears it (A-V17-7)', () => {
+      const rec = (n: number): void => {
+        db.prepare("DELETE FROM stage_record WHERE subject_id = 's1'").run();
+        db.prepare("INSERT INTO stage_record (id, project_id, subject_type, subject_id, stage, status, updated_at, reopen_count) VALUES ('sr1', (SELECT id FROM project LIMIT 1), 'scene', 's1', 'scene', 'draft', 1, ?)").run(n);
+      };
+      db.prepare('UPDATE scene SET approved_at = 9').run();
+      expect(run('s1').status).toBe('approved');
+      db.prepare('UPDATE scene SET approved_at = NULL').run();
+      rec(1);
+      expect(run('s1').status).toBe('reopened');
+      db.prepare('UPDATE scene SET approved_at = 12').run();
+      expect(run('s1').status).toBe('approved');
+      db.prepare('UPDATE scene SET approved_at = NULL').run();
+      rec(0);
+      expect(run('s1').status).toBe('not_approved');
     });
     it('all_shots_approved when every shot is approved', () => {
       db.prepare('UPDATE scene SET approved_at = 9').run();

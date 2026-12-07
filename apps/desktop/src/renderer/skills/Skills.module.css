@@ -1,0 +1,91 @@
+/* Skill rows as kit GridList items (A-U1-T02-5, A-U4-T02-3, same flattening as Providers.module.css); kit tokens only. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  padding: 0;
+  max-height: none;
+  min-height: 0;
+  overflow: visible;
+  justify-content: flex-start;
+}
+
+.item {
+  max-width: none;
+  padding-bottom: 0;
+  gap: 0;
+  --kit-shadow: none;
+  overflow: visible;
+  transform: none;
+  background: var(--surface-card);
+  border-radius: var(--radius-lg);
+}
+
+.item::after {
+  display: none;
+}
+
+.item[data-selected] {
+  border-color: var(--brand-mark);
+  background: color-mix(in oklab, var(--brand-mark) 10%, var(--surface-card));
+}
+
+.item[data-hovered]:not([data-selected]) {
+  background: var(--highlight-hover);
+}
+
+.item[data-focus-visible] {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
+.badges {
+  display: flex;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-2);
+}
+
+.filter {
+  margin-bottom: var(--spacing-4);
+}
+
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-4);
+  border-top: 1px solid var(--border);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.error {
+  color: var(--danger);
+  margin-top: var(--spacing-1);
+}
+
+/* `react-aria-Modal` stays on the element: a className prop replaces the kit's default class. Doubled class beats the kit's max-width cap. */
+.dialog.dialog {
+  width: 440px;
+}
+
+/* "Manage skills" keeps the check column the skill items use, so both start at one text x (F4). */
+.manage.manage {
+  --check-width: var(--spacing-6);
+}
+
+.chips {
+  display: flex;
+  gap: var(--spacing-2);
+  align-items: center;
+}
+
+.headIcon {
+  color: var(--text-secondary);
+}
+
+
+

@@ -6,7 +6,9 @@ import { useState } from 'react';
 import { getKine } from '../kine';
 import { useKine } from '../store';
 import { CHARACTERS_FLAG, useDevFlag } from '../store/dev-flags';
-import { Badge, Button, ICON, Input, type BadgeTone } from '../ui';
+import { Badge, ICON, type BadgeTone } from '../ui';
+import { Button } from '../ui/kit/Button';
+import { TextField } from '../ui/kit/TextField';
 import styles from './BytePlusAssetLibrary.module.css';
 
 const BYTEPLUS = 'byteplus';
@@ -60,12 +62,12 @@ export function BytePlusAssetLibraryView(p: BytePlusAssetLibraryViewProps) {
   return (
     <div className={styles['section']} data-section="byteplus-asset-library">
       <div className={styles['header']}>
-        <span className={styles['title']}>Asset library (Advanced Creation Rights)</span>
+        <span className={`${styles['title']} body-strong`}>Asset library (Advanced Creation Rights)</span>
         <span data-testid="asset-key-status" data-status={p.status}>
           <Badge tone={TONE[p.status]}>{LABEL[p.status]}</Badge>
         </span>
       </div>
-      <p className={styles['help']}>
+      <p className={`${styles['help']} caption`}>
         Optional. An Access Key and Secret Key let Kine register a character’s locked look with BytePlus so Seedance keeps the same face. They are stored like your API key.
       </p>
       <KeyField
@@ -89,12 +91,12 @@ export function BytePlusAssetLibraryView(p: BytePlusAssetLibraryViewProps) {
       ) : null}
       <div className={styles['actions']}>
         {p.ak !== null || p.sk !== null ? (
-          <Button variant="ghost" data-action="remove-asset-keys" aria-label="Remove Access Key and Secret Key" onClick={p.onRemove} disabled={p.busy}>
+          <Button variant="quiet" data-action="remove-asset-keys" aria-label="Remove Access Key and Secret Key" onPress={p.onRemove} isDisabled={p.busy === true}>
             <Trash2 {...ICON} />
             Remove
           </Button>
         ) : null}
-        <Button variant="secondary" data-action="test-asset-keys" onClick={p.onTest} disabled={!canTest}>
+        <Button variant="secondary" data-action="test-asset-keys" onPress={p.onTest} isDisabled={!canTest}>
           <Check {...ICON} />
           Test
         </Button>
@@ -106,7 +108,7 @@ export function BytePlusAssetLibraryView(p: BytePlusAssetLibraryViewProps) {
 function KeyField(p: { label: string; saved: SavedPart | null; draft: string; busy: boolean; onDraft: ((v: string) => void) | undefined; testid: string }) {
   return (
     <div className={styles['field']}>
-      <span className={styles['label']}>{p.label}</span>
+      <span className={`${styles['label']} caption`}>{p.label}</span>
       <div className={styles['fieldRow']}>
         {p.saved !== null ? (
           <>
@@ -117,15 +119,15 @@ function KeyField(p: { label: string; saved: SavedPart | null; draft: string; bu
           </>
         ) : null}
         <div className={styles['grow']}>
-          <Input
+          <TextField
             type="password"
             autoComplete="off"
-            spellCheck={false}
+            spellCheck="false"
             aria-label={`BytePlus ${p.label}`}
             placeholder={p.saved !== null ? `Paste a new ${p.label} to replace it` : `Paste your ${p.label}`}
             value={p.draft}
-            disabled={p.busy}
-            onChange={(e) => p.onDraft?.(e.target.value)}
+            isDisabled={p.busy}
+            onChange={(v) => p.onDraft?.(v)}
           />
         </div>
       </div>

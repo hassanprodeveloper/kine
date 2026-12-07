@@ -1,5 +1,6 @@
 // Remove key confirmation (providers-skills-spec.html "Remove key dialog", PV3): nothing is sent until Remove key is pressed.
-import { Dialog } from '../sheets/Dialog';
+import { Button, Dialog, DialogFooter, Heading, Modal, Text } from '../ui/kit';
+import styles from './ProviderDialogs.module.css';
 
 /** "A", "A and B", "A, B and C". */
 export function joinNames(names: readonly string[]): string {
@@ -26,16 +27,19 @@ export interface RemoveKeyDialogProps {
 
 export function RemoveKeyDialog({ provider, models, busy = false, onCancel, onConfirm }: RemoveKeyDialogProps) {
   return (
-    <Dialog title={removeKeyTitle(provider)} onClose={onCancel} width={440}>
-      <div className="k-dialog__text">{removeKeyText(models)}</div>
-      <div className="k-dialog__actions">
-        <button type="button" className="k-btn k-btn--ghost k-btn--sm" onClick={onCancel}>
-          Cancel
-        </button>
-        <button type="button" className="k-btn k-btn--danger k-btn--sm" disabled={busy} onClick={onConfirm}>
-          Remove key
-        </button>
-      </div>
-    </Dialog>
+    <Modal isOpen onOpenChange={(o) => { if (!o) onCancel(); }} className={`react-aria-Modal ${styles['remove'] ?? ''}`}>
+      <Dialog role="alertdialog">
+        <Heading slot="title">{removeKeyTitle(provider)}</Heading>
+        <Text>{removeKeyText(models)}</Text>
+        <DialogFooter>
+          <Button variant="quiet" size="sm" onPress={onCancel}>
+            Cancel
+          </Button>
+          <Button variant="danger" size="sm" isDisabled={busy} onPress={onConfirm}>
+            Remove key
+          </Button>
+        </DialogFooter>
+      </Dialog>
+    </Modal>
   );
 }

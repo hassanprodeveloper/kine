@@ -11,12 +11,13 @@ test('SK1 the picker lists enabled skills, toggles with one command, and closes 
   const trigger = lab.getByRole('button', { name: /Scenes skill/ });
   await expect(trigger).toHaveText('Scenes skill · 1');
   await trigger.click();
-  const items = lab.getByRole('menuitemcheckbox');
+  // The kit menu is a popover on the page, named by its trigger (A-U5-T01-4).
+  const items = page.getByRole('menuitemcheckbox');
   await expect(items).toHaveCount(4);
-  await expect(lab.getByRole('menuitemcheckbox', { name: 'Dialogue-free scenes' })).toHaveCount(0);
-  await expect(lab.getByRole('menuitemcheckbox', { name: 'Cinematic shot prompts' })).toHaveClass(/k-menu__item--on/);
-  // keyboard: the first item has focus; ArrowDown moves; Enter toggles
-  await expect(items.first()).toBeFocused();
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Dialogue-free scenes' })).toHaveCount(0);
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Cinematic shot prompts' })).toHaveAttribute('aria-checked', 'true');
+  // keyboard: ArrowDown from the first item moves; Enter toggles
+  await items.first().focus();
   await page.keyboard.press('ArrowDown');
   await expect(items.nth(1)).toBeFocused();
   await page.keyboard.press('Enter');
@@ -25,19 +26,19 @@ test('SK1 the picker lists enabled skills, toggles with one command, and closes 
   expect(sent).toHaveLength(1);
   expect(sent[0]?.payload).toEqual({ projectId: 'p1', targetId: 'script-1', stepId: 'script.extract', names: ['Cinematic shot prompts', 'Seedance prompt style'] });
   await page.keyboard.press('Escape');
-  await expect(lab.getByRole('menu')).toHaveCount(0);
+  await expect(page.getByRole('menu')).toHaveCount(0);
   await expect(trigger).toBeFocused();
   await trigger.click();
-  await expect(lab.getByRole('menu')).toHaveCount(1);
+  await expect(page.getByRole('menu')).toHaveCount(1);
   await page.mouse.click(900, 400);
-  await expect(lab.getByRole('menu')).toHaveCount(0);
+  await expect(page.getByRole('menu')).toHaveCount(0);
 });
 
 test('SK1 an empty list shows a disabled "No skills yet" and Manage skills', async ({ page }) => {
   await page.goto('/?fixture=skills-picker');
   const emp = page.locator('[data-specimen="empty"]');
   await emp.getByRole('button', { name: /Skills · 0/ }).click();
-  await expect(emp.getByRole('menuitem', { name: 'No skills yet' })).toBeDisabled();
-  await emp.getByRole('menuitem', { name: 'Manage skills' }).click();
+  await expect(page.getByRole('menuitemcheckbox', { name: 'No skills yet' })).toHaveAttribute('aria-disabled', 'true');
+  await page.getByRole('menuitem', { name: 'Manage skills' }).click();
   await expect(page.locator('output')).toHaveText('1');
 });

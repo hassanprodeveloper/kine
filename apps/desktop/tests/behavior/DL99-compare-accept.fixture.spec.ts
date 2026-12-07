@@ -7,7 +7,7 @@ test.use({ viewport: { width: 3528, height: 1560 } });
 
 async function openOverlay(page: import('@playwright/test').Page): Promise<void> {
   await page.goto('/?fixture=compare-takes&source=live');
-  const card = page.locator('[data-testid="generation-card"]:not(.k-vcard--waiting)').filter({ hasText: 'SH02' }).filter({ hasText: 'Ready' }).first();
+  const card = page.locator('[data-testid="generation-card"][data-state="ready"]').filter({ hasText: 'SH02' }).filter({ hasNot: page.getByTestId('card-badge') }).first();
   await expect(card).toBeVisible({ timeout: 15_000 });
   await card.click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Report issue' }).click();
@@ -33,6 +33,7 @@ test('DL99 compare shows both takes, the players stay in sync and Accept selects
     v.dispatchEvent(new Event('seeked'));
   });
   expect(await b.evaluate((v: HTMLVideoElement) => v.currentTime)).toBe(3);
+  await expect(compare.getByRole('slider', { name: 'Seek' })).toHaveCount(2);
   await compare.getByRole('button', { name: 'Accept' }).click();
   expect((await sent(page)).find((c) => c.type === 'take.select')?.payload).toEqual({ takeId: CHILD });
   await expect(compare).toBeHidden();
@@ -40,7 +41,9 @@ test('DL99 compare shows both takes, the players stay in sync and Accept selects
 
 test('DL99 Restore on the parent sends take.select with the parent', async ({ page }) => {
   await openOverlay(page);
-  await page.getByTestId('take-strip').getByRole('button', { name: /Take 1/ }).click();
+  const row = page.getByTestId('take-strip').getByRole('row', { name: /Take 1/ });
+  await row.click();
+  await expect(row).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('button', { name: 'Restore' }).click();
   const select = (await sent(page)).find((c) => c.type === 'take.select');
   expect(select?.payload).toEqual({ takeId: PARENT });

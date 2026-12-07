@@ -97,11 +97,13 @@ export const KineEdge = memo(function KineEdge(p: EdgeProps) {
   const targetRunning = useEntity<{ state?: string }, boolean>('nodes', p.target, running);
   const [path] = getBezierPath(p);
   const dashed = (p.data as KineEdgeData | undefined)?.dashed === true;
+  const active = isActiveEdge(sourceSelected, sourceRunning, targetRunning);
   return (
     <BaseEdge
       id={p.id}
       path={path}
-      className={edgeClass(isActiveEdge(sourceSelected, sourceRunning, targetRunning))}
+      className={edgeClass(active)}
+      data-active={active}
       {...(dashed ? { strokeDasharray: '5 5' } : {})}
     />
   );

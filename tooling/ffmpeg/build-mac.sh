@@ -76,6 +76,11 @@ if [ "$NO_ASM" = 0 ] && [ "$ARCH" = x86_64 ] && ! command -v nasm >/dev/null 2>&
   echo "nasm not found: using --disable-x86asm" >&2
   NO_ASM=1
 fi
+# libvpx's x86 configure needs nasm/yasm too; without one, build without VP9 (macOS proxies use VideoToolbox H.264, Q-1-104).
+if [ "$NO_VPX" = 0 ] && [ "$NO_ASM" = 1 ] && [ "$ARCH" = x86_64 ] && ! command -v yasm >/dev/null 2>&1 && ! command -v nasm >/dev/null 2>&1; then
+  echo "no nasm/yasm: libvpx cannot build for x86_64; building with --no-vpx" >&2
+  NO_VPX=1
+fi
 
 START=$(date +%s)
 CONF_EXTRA=()

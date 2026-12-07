@@ -1,0 +1,33 @@
+{
+  "recordedAt": null,
+  "synthetic": true,
+  "model": "gpt-image-2.6-flare",
+  "scenario": "submit-ok-b64",
+  "request": {
+    "method": "POST",
+    "path": "/images/generations"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "created": 1795000000,
+      "data": [
+        {
+          "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+        }
+      ],
+      "output_format": "png",
+      "size": "1024x1024",
+      "quality": "auto",
+      "usage": {
+        "input_tokens": 40,
+        "input_tokens_details": {
+          "text_tokens": 40,
+          "image_tokens": 0
+        },
+        "output_tokens": 1056,
+        "total_tokens": 1096
+      }
+    }
+  }
+}

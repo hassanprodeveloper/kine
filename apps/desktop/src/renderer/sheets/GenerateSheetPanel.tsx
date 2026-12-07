@@ -1,5 +1,5 @@
 // "Generate with AI" dialog (W12, DL-85; reference/canvas-node-spec.html "New look" panel, changed by DL-85): opens for one variant
-// (`lookId`), no name field. Step 1: a model `k-sel` of the usable image models, "Describe the look" (required), "Generate prompt"
+// (`lookId`), no name field. Step 1: a kit Model select of the usable image models, "Describe the look" (required), "Generate prompt"
 // (`sheet.writePrompt`, the prompt field shows "Claude is writing the prompt…" with an indeterminate bar). Step 2: edit the prompt,
 // "Generate sheet" (`sheet.generate`) and close. The draft lives in the store (`sheet-drafts.ts`), so closing keeps Claude writing.
 // Shown in the shared dialog shell so G1 holds: focus moves in, Tab stays inside, Esc closes, focus returns to the opener.
@@ -11,8 +11,11 @@ import { Icon } from '../shell/icons';
 import { SkillPicker } from '../skills/SkillPicker';
 import { useKine } from '../store';
 import { clearSheetDraft, lastSheetModelId, patchSheetDraft, rememberSheetModel, selectSheetDraft, writeSheetPrompt, type SheetDraft } from '../store/sheet-drafts';
-import { Badge, Progress, TextArea } from '../ui';
-import { Dialog } from './Dialog';
+import { Badge } from '../ui';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, ProgressBar, Select, SelectItem, TextArea } from '../ui/kit';
+import styles from './SheetPanels.module.css';
+import { DraftFirstCheck, draftOverride, draftQuoteLines, NO_DRAFT_SIZE_HINT, useDraftDefault } from '../canvas/GenerationForm';
+import { quoteLabel } from '@kine/schema';
 
 /** Output line per type (reference/canvas-node-spec.html). */
 export const OUTPUT: Record<string, string> = {
@@ -21,6 +24,7 @@ export const OUTPUT: Record<string, string> = {
   location: 'One wide establishing image, 16:9',
 };
 
+export const NO_IMAGE_MODEL = 'No image model chosen';
 export const NO_MODEL_HINT = 'Add an image provider key in Settings → Providers';
 export const WRITING_PLACEHOLDER = 'Claude is writing the prompt…';
 
@@ -52,6 +56,8 @@ export interface GenerateSheetPanelViewProps {
   onCancel(): void;
   onWritePrompt(): void;
   onGenerate(): void;
+  /** Draft first (DL-115): the box, whether the model has a `size` param (else the hint) and the quote lines. */
+  draftFirst?: { checked: boolean; hasSize: boolean; lines: string[]; onChange(v: boolean): void };
   /** `sheet.generate` failure, shown with the draft's own error. */
   sendError?: string | null;
 }
@@ -72,6 +78,9 @@ export function pickSheetModel(r: CatalogModelsResult) {
 export const defaultSheetModel = (models: SheetModelOption[], last: string | null, configured: string | null = null): string | null =>
   (models.find((m) => m.id === last) ?? models.find((m) => m.id === configured) ?? models[0])?.id ?? null;
 
+/** The `sheet.generate` / `sheet.quote` payload parts for the Draft first box (only when it differs from the project default). */
+export const sheetDraftPart = draftOverride;
+
 export function GenerateSheetPanelView(p: GenerateSheetPanelViewProps) {
   const d = p.draft;
   const writing = d.status === 'writing';
@@ -80,97 +89,105 @@ export function GenerateSheetPanelView(p: GenerateSheetPanelViewProps) {
   const error = p.sendError ?? d.error;
   return (
     <>
-      <div className="k-section">
-        <div className="k-field">
-          <label className="k-field__label" htmlFor="generate-sheet-model">
-            Model
-          </label>
-          <select id="generate-sheet-model" className="k-sel" value={p.modelId ?? ''} disabled={noModel || writing} onChange={(e) => p.onModel(e.target.value)}>
-            {p.models.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-          {noModel ? <span className="k-field__help">{NO_MODEL_HINT}</span> : null}
+      <DialogBody className={styles['body']}>
+        <div className={styles['section']}>
+          <Select
+            id="generate-sheet-model"
+            label="Model"
+            items={p.models}
+            selectedKey={p.modelId}
+            isDisabled={noModel || writing}
+            onSelectionChange={(k) => { if (k !== null) p.onModel(String(k)); }}
+          >
+            {(m) => <SelectItem id={m.id} textValue={m.name}>{m.name}</SelectItem>}
+          </Select>
+          {noModel ? <span id="generate-sheet-no-model" className="k-field__help">{NO_MODEL_HINT}</span> : null}
+          <TextArea
+            id="generate-sheet-description"
+            label={p.kind === 'character' ? 'Describe the look' : 'Describe the variant'}
+            isRequired
+            value={d.description}
+            isDisabled={writing}
+            onChange={p.onDescription}
+            description="Claude turns this into the sheet prompt. You can edit it before generating."
+          />
+          {showPrompt ? (
+            <>
+              <TextArea
+                id="generate-sheet-prompt"
+                label="Sheet prompt"
+                value={writing ? '' : (d.prompt ?? '')}
+                placeholder={writing ? WRITING_PLACEHOLDER : undefined}
+                isDisabled={writing}
+                onChange={p.onPrompt}
+              />
+              {writing ? <ProgressBar aria-label={WRITING_PLACEHOLDER} showValue={false} isIndeterminate /> : null}
+            </>
+          ) : null}
         </div>
-        <div className="k-field">
-          <label className="k-field__label" htmlFor="generate-sheet-description">
-            {p.kind === 'character' ? 'Describe the look' : 'Describe the variant'}
-          </label>
-          <TextArea id="generate-sheet-description" rows={4} required value={d.description} disabled={writing} onChange={(e) => p.onDescription(e.target.value)} />
-          <span className="k-field__help">Claude turns this into the sheet prompt. You can edit it before generating.</span>
+        <div className={styles['section']}>
+          <div className="k-overline">Reference images</div>
+          <div style={{ display: 'flex', gap: 'var(--spacing-2)', flexWrap: 'wrap' }}>
+            <Button variant="secondary" size="sm" isDisabled>
+              <Icon name="plus" size={16} />
+              <span>Add</span>
+            </Button>
+          </div>
+          <span className="k-field__help">
+            {p.lockedNames.length === 0
+              ? 'Add as many as you need.'
+              : `Add as many as you need. The locked ${p.lockedNames.join(', ')} ${p.lockedNames.length === 1 ? 'sheet is' : 'sheets are'} attached automatically.`}
+          </span>
         </div>
-        {showPrompt ? (
-          <div className="k-field">
-            <label className="k-field__label" htmlFor="generate-sheet-prompt">
-              Sheet prompt
-            </label>
-            <TextArea
-              id="generate-sheet-prompt"
-              rows={6}
-              value={writing ? '' : (d.prompt ?? '')}
-              placeholder={writing ? WRITING_PLACEHOLDER : undefined}
-              disabled={writing}
-              onChange={(e) => p.onPrompt(e.target.value)}
+        <div className={styles['section']}>
+          <div className="k-overline">Generation</div>
+          <div className="k-prop">
+            <span className="k-prop__label">Skills</span>
+            <span className="k-prop__value">
+              {p.skills ?? (
+                <span style={{ display: 'flex', gap: 'var(--spacing-2)' }}>
+                  <span className="k-mini k-mini--on">Sheet rules</span>
+                </span>
+              )}
+            </span>
+          </div>
+          {p.draftFirst === undefined ? null : (
+            <DraftFirstCheck
+              checked={p.draftFirst.hasSize && p.draftFirst.checked}
+              onChange={p.draftFirst.onChange}
+              lines={p.draftFirst.lines}
+              {...(p.draftFirst.hasSize ? {} : { hint: NO_DRAFT_SIZE_HINT })}
             />
-            {writing ? (
-              <Progress indeterminate label={WRITING_PLACEHOLDER} />
-            ) : null}
+          )}
+          <div className="k-prop">
+            <span className="k-prop__label">Output</span>
+            <span className="k-prop__value">{OUTPUT[p.kind] ?? OUTPUT['character']}</span>
+          </div>
+        </div>
+        {error !== null ? (
+          <div className={styles['section']} role="alert">
+            <Badge tone="danger">{error}</Badge>
           </div>
         ) : null}
-      </div>
-      <div className="k-section">
-        <div className="k-overline">Reference images</div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="k-btn k-btn--outline k-btn--sm" type="button" disabled>
-            <Icon name="plus" size={16} />
-            Add
-          </button>
-        </div>
-        <span className="k-field__help">
-          {p.lockedNames.length === 0
-            ? 'Add as many as you need.'
-            : `Add as many as you need. The locked ${p.lockedNames.join(', ')} ${p.lockedNames.length === 1 ? 'sheet is' : 'sheets are'} attached automatically.`}
-        </span>
-      </div>
-      <div className="k-section">
-        <div className="k-overline">Generation</div>
-        <div className="k-prop">
-          <span className="k-prop__label">Skills</span>
-          {p.skills ?? (
-            <span style={{ display: 'flex', gap: 6 }}>
-              <span className="k-mini k-mini--on">Sheet rules</span>
-            </span>
-          )}
-        </div>
-        <div className="k-prop">
-          <span className="k-prop__label">Output</span>
-          <span className="k-prop__value">{OUTPUT[p.kind] ?? OUTPUT['character']}</span>
-        </div>
-      </div>
-      {error !== null ? (
-        <div className="k-section" role="alert">
-          <Badge tone="danger">{error}</Badge>
-        </div>
-      ) : null}
-      <div className="k-dialog__actions">
-        <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={p.onCancel}>
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="secondary" onPress={p.onCancel}>
           Cancel
-        </button>
-        <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={noModel || writing || d.description.trim() === ''} onClick={p.onWritePrompt}>
+        </Button>
+        <Button variant="secondary" isDisabled={noModel || writing || d.description.trim() === ''} onPress={p.onWritePrompt}>
           Generate prompt
-        </button>
-        <button
-          className="k-btn k-btn--primary k-btn--sm"
-          type="button"
-          disabled={noModel || writing || d.prompt === null || d.prompt.trim() === ''}
-          onClick={p.onGenerate}
+        </Button>
+        <Button
+          variant="primary"
+          aria-describedby={noModel ? 'generate-sheet-no-model' : undefined}
+          title={noModel ? NO_IMAGE_MODEL : undefined}
+          isDisabled={noModel || writing || d.prompt === null || d.prompt.trim() === ''}
+          onPress={p.onGenerate}
         >
           <Icon name="sparkle" size={15} />
-          Generate sheet
-        </button>
-      </div>
+          <span>Generate sheet</span>
+        </Button>
+      </DialogFooter>
     </>
   );
 }
@@ -206,12 +223,30 @@ export function GenerateSheetPanel({ projectId, subjectId, subjectName, kind, lo
     };
   }, []);
 
+  const projectDefault = useDraftDefault();
+  const [draftPick, setDraftPick] = useState<boolean | null>(null);
+  const [hasSize, setHasSize] = useState(true);
+  const [lines, setLines] = useState<string[]>([]);
+  const draftOn = hasSize && (draftPick ?? projectDefault);
   const modelId = draft.modelId !== null && models.some((m) => m.id === draft.modelId) ? draft.modelId : defaultSheetModel(models, lastSheetModelId(), configured);
+  useEffect(() => {
+    if (modelId === null) return;
+    let live = true;
+    const k = getKine();
+    void k.query('catalog.models', {}, 'app').then((r) => live && setHasSize(r.models.find((m) => m.id === modelId)?.params.some((x) => x.key === 'size') ?? true), () => undefined);
+    k.query('sheet.quote', { lookId, modelId, ...draftOverride(draftOn, projectDefault) }, `project:${projectId}`).then(
+      (q) => live && setLines(draftQuoteLines(q, draftOn).length > 0 ? draftQuoteLines(q, draftOn) : [quoteLabel(q)]),
+      () => live && setLines([]),
+    );
+    return () => {
+      live = false;
+    };
+  }, [lookId, modelId, draftOn, projectDefault, projectId]);
   const send = (): void => {
     if (modelId === null || draft.prompt === null) return;
     setSendError(null);
     getKine()
-      .command('sheet.generate', { lookId, modelId, description: draft.description.trim(), prompt: draft.prompt.trim() }, `project:${projectId}`)
+      .command('sheet.generate', { lookId, modelId, description: draft.description.trim(), prompt: draft.prompt.trim(), ...draftOverride(draftOn, projectDefault) }, `project:${projectId}`)
       .then(() => {
         rememberSheetModel(modelId);
         clearSheetDraft(lookId);
@@ -220,8 +255,10 @@ export function GenerateSheetPanel({ projectId, subjectId, subjectName, kind, lo
       .catch((err: unknown) => setSendError(err instanceof Error ? err.message : String(err)));
   };
   return (
-    <Dialog title={panelCopy(kind, subjectName, variantName).title} onClose={onClose}>
-      <GenerateSheetPanelView
+    <Modal isOpen isDirty={false} className={`react-aria-Modal ${styles['modal']}`} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <Dialog>
+        <Heading slot="title">{panelCopy(kind, subjectName, variantName).title}</Heading>
+        <GenerateSheetPanelView
         kind={kind}
         draft={draft}
         models={models}
@@ -237,7 +274,9 @@ export function GenerateSheetPanel({ projectId, subjectId, subjectName, kind, lo
           if (modelId !== null) void writeSheetPrompt(projectId, lookId, modelId);
         }}
         onGenerate={send}
+        draftFirst={{ checked: draftOn, hasSize, lines, onChange: setDraftPick }}
       />
-    </Dialog>
+      </Dialog>
+    </Modal>
   );
 }

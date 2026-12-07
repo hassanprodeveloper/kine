@@ -17,8 +17,29 @@ export const StorageFreeSpaceResultSchema = z.strictObject({
   writable: z.boolean(),
 });
 
+/** `storage.usage` (10 §11): bytes on disk by category and per scene folder. */
+export const StorageUsagePayloadSchema = z.strictObject({ projectId: z.string().min(1) });
+const Bytes = z.number().int().nonnegative();
+export const StorageUsageResultSchema = z.strictObject({
+  categories: z.strictObject({
+    originals: Bytes,
+    imports: Bytes,
+    proxies: Bytes,
+    posters: Bytes,
+    exports: Bytes,
+    tmp: Bytes,
+    backups: Bytes,
+  }),
+  totalBytes: Bytes,
+  scenes: z.array(z.strictObject({ folderName: z.string(), bytes: Bytes })),
+});
+
 declare module "./map" {
   interface QueryMap {
+    "storage.usage": {
+      payload: z.input<typeof StorageUsagePayloadSchema>;
+      result: z.output<typeof StorageUsageResultSchema>;
+    };
     "storage.freeSpace": {
       payload: z.input<typeof StorageFreeSpacePayloadSchema>;
       result: z.output<typeof StorageFreeSpaceResultSchema>;
@@ -27,5 +48,7 @@ declare module "./map" {
 }
 
 defineQuerySchemas({
+  "storage.usage": { payload: StorageUsagePayloadSchema, result: StorageUsageResultSchema },
   "storage.freeSpace": { payload: StorageFreeSpacePayloadSchema, result: StorageFreeSpaceResultSchema },
 });
+export type StorageUsageResult = z.output<typeof StorageUsageResultSchema>;

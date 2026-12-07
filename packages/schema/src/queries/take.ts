@@ -1,7 +1,9 @@
+import { TakeEndStateSchema } from "../end-state";
 import * as z from "zod";
 import { KineErrorSchema } from "../errors";
 import { ATTEMPT_STATES } from "../events/attempt";
 import { UlidSchema } from "../ids";
+import { ReviewRecordSchema } from "../review";
 import { defineQuerySchemas } from "./map";
 
 // `take.detail {takeId}` (03 §4, 13 §6): everything the detail overlay shows, from project.db only. The renderer never
@@ -57,8 +59,16 @@ export const TakeDetailResultSchema = z.strictObject({
   /** `<project name>/<project-relative path>`: for display only. */
   file: z.strictObject({ displayPath: z.string() }).nullable(),
   attempts: z.array(TakeDetailAttemptSchema),
+  /** V14-T08, 04 §6: a native draft's `job.provider_expires_at` (14 days); null for other takes. Finalize is refused from here on. */
+  expiresAt: z.number().nullable().optional(),
+  /** True from day 12 after the draft was created (and after it has expired). */
+  expiryWarning: z.boolean().optional(),
   /** DL-100: the lessons the run that wrote this take's prompt was given (from `llm_run.lessons_json`); empty when none. */
   lessonsUsed: z.array(z.strictObject({ id: z.string(), text: z.string(), scope: z.string() })),
+  /** V9-T02: the stored review record (review, QC, fix round); null when all three parts are null. */
+  review: ReviewRecordSchema.nullable().optional(),
+  /** DL-119: the take's end state; null when unset. */
+  endState: TakeEndStateSchema.nullable().optional(),
 });
 export type TakeDetailResult = z.output<typeof TakeDetailResultSchema>;
 export type TakeDetailAttempt = z.output<typeof TakeDetailAttemptSchema>;

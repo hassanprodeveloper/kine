@@ -11,20 +11,23 @@ const TEXT =
 const TITLE = 'Approve S05 · EXT. OPEN WATER - NIGHT?';
 
 type Sent = { type: string; payload: { sceneId?: string } }[];
-const sent = (page: Page): Promise<Sent> => page.evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands);
+const sent = (page: Page): Promise<Sent> => page
+    .evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands)
+    // Read-only shot.preflight calls (V17-T16) are not commands the dialog sends.
+    .then((all) => all.filter((c) => c.type !== 'shot.preflight'));
 const approveSceneId = (page: Page): Promise<string | null> =>
   page.evaluate(() => (window as unknown as { __kineStore: { getState(): { ui: { approveSceneId: string | null } } } }).__kineStore.getState().ui.approveSceneId);
 
 test('R3 live-seeded: Approve scene opens the confirmation and sends nothing; Cancel closes it and sends nothing', async ({ page }) => {
   await page.goto('/?fixture=scene-review&source=live');
   const panel = page.getByRole('complementary', { name: 'Scene details' });
-  const dialog = page.getByRole('dialog', { name: TITLE });
+  const dialog = page.getByRole('alertdialog', { name: TITLE });
   await expect(panel).toBeVisible();
   await expect(dialog).toHaveCount(0);
 
   await panel.getByRole('button', { name: 'Approve scene' }).click();
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator('.k-dialog__text')).toHaveText(TEXT);
+  await expect(dialog.getByText(TEXT, { exact: true })).toBeVisible();
   await expect(dialog).toContainText('Next: Generate videos opens the Shots node for this scene.');
   await expect(dialog.getByRole('button')).toHaveText(['Cancel', 'Approve scene']);
   expect(await approveSceneId(page)).not.toBeNull();
@@ -34,12 +37,12 @@ test('R3 live-seeded: Approve scene opens the confirmation and sends nothing; Ca
   await expect(dialog).toHaveCount(0);
   expect(await approveSceneId(page)).toBeNull();
   expect(await sent(page)).toEqual([]);
-  await expect(panel.locator('.k-inspector__head .k-badge')).toHaveText('Not approved');
+  await expect(panel.locator('[data-panel="approval"]')).toHaveText('Not approved');
 });
 
 test('R3 live-seeded: Confirm sends one scene.approve for the selected scene and closes the confirmation', async ({ page }) => {
   await page.goto('/?fixture=scene-approve-confirm&source=live');
-  const dialog = page.getByRole('dialog', { name: TITLE });
+  const dialog = page.getByRole('alertdialog', { name: TITLE });
   await expect(dialog).toBeVisible();
   const id = await approveSceneId(page);
   expect(id).not.toBeNull();

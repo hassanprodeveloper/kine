@@ -7,6 +7,8 @@ import * as z from "zod";
 export const ScriptExtractInputSchema = z.strictObject({
   /** The approved script text. */
   text: z.string(),
+  /** V5-T04: a short treatment summary (logline, structure, arc, beats) that guides sequence planning. */
+  treatment: z.string().optional(),
 });
 export type ScriptExtractInput = z.infer<typeof ScriptExtractInputSchema>;
 
@@ -49,7 +51,17 @@ export const ExtractedSubjectSchema = z.strictObject({
 });
 export type ExtractedSubject = z.infer<typeof ExtractedSubjectSchema>;
 
+/** V5-T04 (DL-106 (5)): a proposed run of scenes. Optional on the output so recordings that predate it still validate. */
+export const ExtractedSequenceSchema = z.strictObject({
+  title: z.string(),
+  actLabel: nullableString,
+  summary: nullableString,
+  sceneNumbers: z.array(z.number().int()),
+});
+export type ExtractedSequence = z.infer<typeof ExtractedSequenceSchema>;
+
 export const ScriptExtractOutputSchema = z.strictObject({
+  sequences: z.array(ExtractedSequenceSchema).optional(),
   scenes: z.array(ExtractedSceneSchema),
   subjects: z.array(ExtractedSubjectSchema),
 });

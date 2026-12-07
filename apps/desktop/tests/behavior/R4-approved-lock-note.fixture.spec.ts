@@ -10,14 +10,14 @@ const FOOT = "Opens this scene's Shots node. Nothing is generated until you pres
 test('R4 live-seeded: the approved scene shows the lock note and an enabled primary Generate videos', async ({ page }) => {
   await page.goto('/?fixture=scene-approved&source=live');
   const panel = page.getByRole('complementary', { name: 'Scene details' });
-  await expect(panel.locator('.k-inspector__title')).toContainText('S04 ·');
-  await expect(panel.locator('.k-inspector__head .k-badge')).toHaveText('Approved');
+  await expect(panel.locator('[data-panel="title"]')).toContainText('S04 ·');
+  await expect(panel.locator('[data-panel="approval"]')).toHaveText('Approved');
   await expect(panel.locator('[data-scene="lock-note"]')).toHaveText(`Edit with Claude${NOTE}`);
   await expect(panel.getByRole('textbox')).toHaveCount(0);
   await expect(panel.getByRole('button', { name: 'Approve scene' })).toHaveCount(0);
   const generate = panel.getByRole('button', { name: 'Generate videos' });
   await expect(generate).toBeEnabled();
-  await expect(generate).toHaveClass('k-btn k-btn--primary');
+  await expect(generate).toHaveAttribute('data-variant', 'primary');
   await expect(panel).toContainText(FOOT);
   await expect(panel).not.toContainText('Generate videos unlocks after you approve this scene.');
 });

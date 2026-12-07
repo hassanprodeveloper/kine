@@ -1,19 +1,23 @@
 // Recovery on project open (04 §3 "Recovery on project open", 07 §11, Q-1-105) and the poll-time auto-retry (07 §7).
 //   waiting / paused / generating  -> the tracker (1.27) resumes them when it attaches the project
 //   submitting                     -> unknown (`submit_unconfirmed`; tx1 ran, tx2 never did, Q-1-100)
-//   unknown                        -> its limiter slot is re-held (07 §5); resolved only by the user (3.12 adds auto-match)
+//   unknown                        -> its limiter slot is re-held (07 §5); reconciled against the provider list (V13-T09); a single unclaimed match is tracked, else the user decides
 //   downloading                    -> fresh URL from a status call, then the downloader resumes the `.part` (Range)
 //   ready / failed / cancelled / lost -> never touched
 import { KineErrorSchema, type KineError } from '@kine/schema';
 import * as z from 'zod';
 import { ulid } from 'ulid';
 import { transitionAttempt, type AttemptEvent, type AttemptState } from '../domain/attempt';
+import type { Diagnostics } from '../diagnostics/diagnostics.module';
+import { scrubError } from '../diagnostics/redact';
 import { kineError } from '../errors';
 import type { OpenProject } from '../project/service';
 import type { ModelAdapter } from '../providers/types';
 import type { Downloader } from '../storage/download';
 import { backoffDelayMs, MAX_TRANSIENT_RETRIES } from './backoff';
 import type { Tracker } from './tracker.module';
+import { applyMatch, reconcileAttempt } from './reconcile';
+import { syncShotStageEngine } from '../stages/shot-stage';
 
 export type RecoveryAction = 'tracker' | 'mark_unknown' | 'hold_slot' | 'resume_download' | 'none';
 
@@ -47,15 +51,12 @@ export interface RecoverContext {
   now(): number;
   random(): number;
   adapterFor(modelId: string): ModelAdapter | undefined;
-  tracker: Pick<Tracker, 'hold'>;
+  tracker: Pick<Tracker, 'hold'> & Partial<Pick<Tracker, 'track'>>;
   downloader: Pick<Downloader, 'download'>;
   /** Test seam: HTTP dispatcher for result downloads. */
   downloadDispatcher?: import('undici').Dispatcher;
   onError?(where: string, e: unknown): void;
 }
-
-/** Strips URLs: diagnostics never carry result or API URLs (07 §9 "URLs kept in memory only"). */
-const scrub = (e: unknown): string => (e instanceof Error ? e.message : String(e)).replace(/https?:\/\/\S+/gi, '<url>').slice(0, 300);
 
 export interface RecoverStats {
   /** Reports seen (scrubbed, no URLs): count and the last `where: message`. */
@@ -64,12 +65,13 @@ export interface RecoverStats {
 }
 
 /** A counter + last scrubbed message, mirroring the tracker's `stats().errors/lastError` (PL-23). */
-export function createRecoverDiagnostics(forward?: (where: string, e: unknown) => void): { onError(where: string, e: unknown): void; stats(): RecoverStats } {
+export function createRecoverDiagnostics(forward?: (where: string, e: unknown) => void, diagnostics?: Pick<Diagnostics, 'count'>): { onError(where: string, e: unknown): void; stats(): RecoverStats } {
   const diag: RecoverStats = { errors: 0, lastError: undefined };
   return {
     onError(where, e) {
       diag.errors++;
-      diag.lastError = `${where}: ${scrub(e)}`;
+      diagnostics?.count('recover', 'error');
+      diag.lastError = `${where}: ${scrubError(e)}`;
       try {
         forward?.(where, e);
       } catch {
@@ -123,6 +125,7 @@ export async function recoverProject(ctx: RecoverContext): Promise<void> {
     return;
   }
   const downloads: Row[] = [];
+  const unknowns: Row[] = [];
   for (const r of rows) {
     try {
       switch (recoveryAction(r.state)) {
@@ -132,6 +135,7 @@ export async function recoverProject(ctx: RecoverContext): Promise<void> {
           break;
         case 'hold_slot':
           ctx.tracker.hold(ctx.project.id, r.id);
+          unknowns.push(r);
           break;
         case 'resume_download':
           downloads.push(r);
@@ -144,7 +148,18 @@ export async function recoverProject(ctx: RecoverContext): Promise<void> {
       report(ctx, 'recover.attempt', e);
     }
   }
+  // 07 recovery table: an `unknown` attempt is reconciled again, one at a time (the provider list is QPS 1).
+  for (const r of unknowns) await reconcileUnknown(ctx, r).catch((e: unknown) => report(ctx, 'recover.reconcile', e));
   await Promise.all(downloads.map((r) => resumeDownload(ctx, r).catch((e: unknown) => report(ctx, 'recover.download', e))));
+}
+
+/** One unknown attempt: a single unclaimed match is tracked; none / ambiguous stay `unknown` for the user. */
+async function reconcileUnknown(ctx: RecoverContext, r: Row): Promise<void> {
+  const model = ctx.project.db.sqlite.prepare('SELECT model_id FROM take WHERE id = ?').get(r.take_id) as { model_id: string | null } | undefined;
+  const out = await reconcileAttempt(ctx.project, model?.model_id ? ctx.adapterFor(model.model_id) : undefined, r.id);
+  if (out.result !== 'matched') return;
+  applyMatch(ctx.project, { attemptId: r.id, providerJobId: out.providerJobId, now: ctx.now() });
+  if (!ctx.tracker.track?.(ctx.project.id, r.id)) ctx.tracker.hold(ctx.project.id, r.id);
 }
 
 /** submitting -> unknown in one transaction (04 §3: no `provider_job_id` was ever saved, so the provider may or may not have the task). */
@@ -164,6 +179,7 @@ function markUnknown(ctx: RecoverContext, r: Row): void {
       { type: 'attempt.updated', entityId: r.id, data: { state, pause_reason: null, error } },
       { type: 'take.upserted', entityId: r.take_id, data: { status: state } },
     ]);
+    syncShotStageEngine(tx, ctx.project, now, r.take_id);
   });
 }
 
@@ -229,6 +245,7 @@ function markLost(ctx: RecoverContext, r: Row): void {
       { type: 'attempt.updated', entityId: r.id, data: { state, error, finished_at: now } },
       { type: 'take.upserted', entityId: r.take_id, data: { status: state, finished_at: now } },
     ]);
+    syncShotStageEngine(tx, ctx.project, now, r.take_id);
   });
 }
 
@@ -236,7 +253,7 @@ function markLost(ctx: RecoverContext, r: Row): void {
 
 /** Inserts attempt n+1 (`waiting`) on `takeId` and announces it; the tracker enqueues it from the committed event (Q-1-40). */
 export function insertAttempt(
-  project: Pick<OpenProject, 'events' | 'tx'>,
+  project: Pick<OpenProject, 'events' | 'tx' | 'id'>,
   o: { takeId: string; trigger: 'user' | 'auto_retry'; autoRetryCount: number; nextRetryAt: number | null; now: number; emit?: { commandId?: string; clientId: string } },
 ): { attemptId: string; number: number } {
   return project.tx((tx) => {
@@ -247,6 +264,7 @@ export function insertAttempt(
       .prepare('INSERT INTO attempt (id, take_id, number, trigger, state, auto_retry_count, next_retry_at, created_at) VALUES (?,?,?,?,?,?,?,?)')
       .run(attemptId, o.takeId, number, o.trigger, 'waiting', o.autoRetryCount, o.nextRetryAt, o.now);
     tx.sqlite.prepare("UPDATE take SET status = 'waiting', finished_at = NULL WHERE id = ?").run(o.takeId);
+    syncShotStageEngine(tx, project, o.now, o.takeId, o.trigger === 'user' ? 'start' : 'finish');
     project.events.emit(
       [
         { type: 'take.upserted', entityId: o.takeId, data: { status: 'waiting', finished_at: null } },

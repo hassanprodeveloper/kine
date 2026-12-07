@@ -1,0 +1,21 @@
+/* Widths from the references; the kit Modal caps at 500. `react-aria-Modal` stays on the element: a className prop replaces the kit's default class. */
+.add.add {
+  width: 520px;
+  max-width: min(520px, calc(100% - 2 * var(--space-6)));
+}
+
+.remove.remove {
+  width: 440px;
+  max-width: min(440px, calc(100% - 2 * var(--space-6)));
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* The picker spans the dialog body like the key field; the kit Select defaults to 200px. */
+.select.select {
+  width: 100%;
+}

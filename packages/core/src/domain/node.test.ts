@@ -13,6 +13,7 @@ describe('transitionNode (04 §1)', () => {
   const allowed: Record<string, NodeState> = {
     'preparing:work_started': 'working',
     'preparing:interrupted': 'interrupted',
+    'preparing:failed': 'failed',
     'working:done': 'ready',
     'working:failed': 'failed',
     'working:interrupted': 'interrupted',
@@ -34,10 +35,10 @@ describe('transitionNode (04 §1)', () => {
     }
   });
 
-  it('has exactly the 10 edges of the diagram', () => {
+  it('has exactly the 11 edges of the diagram', () => {
     let n = 0;
     for (const from of NODE_STATES) for (const ev of NODE_EVENTS) if (transitionNode(from, ev as NodeEvent).ok) n++;
-    expect(n).toBe(10);
+    expect(n).toBe(11);
   });
 });
 

@@ -17,6 +17,16 @@ export function groupByProvider(models: readonly StudioModel[], type: MediaType)
   return groups;
 }
 
+/** U11-T02: the model picker's search. A blank query keeps every group; otherwise a model stays when its name or its provider contains the query (case-insensitive), and a group with no model left is dropped. */
+export function filterModelGroups<G extends { provider: string; models: StudioModel[] }>(groups: readonly G[], query: string): readonly G[] {
+  const q = query.trim().toLowerCase();
+  if (q === '') return groups;
+  const providerHit = (g: G): boolean => g.provider.toLowerCase().includes(q);
+  return groups
+    .map((g) => (providerHit(g) ? g : { ...g, models: g.models.filter((m) => m.name.toLowerCase().includes(q)) }))
+    .filter((g) => g.models.length > 0);
+}
+
 /** H1: keep the selection when it is of the new type, else the first configured model of that type, else none. */
 export function modelForType(models: readonly StudioModel[], selectedId: string | null, type: MediaType): string | null {
   const current = models.find((m) => m.id === selectedId);
@@ -99,4 +109,51 @@ export function reconcileOptions(specs: readonly OptionSpec[], current: Readonly
 /** H4: a kind is full when the model's limit for it is reached (no limit listed = none accepted). */
 export function kindFull(refs: readonly StudioRef[], model: StudioModel | undefined, kind: RefKind): boolean {
   return refs.filter((r) => r.kind === kind).length >= (model?.limits[kind] ?? 0);
+}
+
+const ROLE_OF_TAG = { first: 'first_frame', last: 'last_frame', ref: 'reference' } as const;
+/** The composer refs as `studio.generate` references (V13-T01): the tag becomes the role the engine validates. */
+export function toPayloadRefs(refs: readonly StudioRef[]): Array<{ assetId: string; role: string }> {
+  return refs.map((r) => ({ assetId: r.id, role: ROLE_OF_TAG[r.tag] }));
+}
+
+export type SpecControl = 'tiles' | 'select' | 'slider' | 'text';
+
+/** U11-T03: the control a settings-panel section uses for an option spec. */
+export function controlFor(spec: OptionSpec): SpecControl {
+  if (spec.type === 'string') return 'text';
+  const n = spec.options?.length ?? 0;
+  if (n > 0) return n <= 7 ? 'tiles' : 'select';
+  if ((spec.type === 'int' || spec.type === 'number') && spec.min !== undefined && spec.max !== undefined) return 'slider';
+  return 'tiles';
+}
+
+/** U11-T03: the specs the settings panel draws. Switches stay on the composer bar. */
+export function panelSpecs(specs: readonly OptionSpec[]): OptionSpec[] {
+  return specs.filter((s) => s.type !== 'bool');
+}
+
+/** U11-T03: the summary chip text, "16:9 · 10 s · 720p": each panel option's label for its current value. */
+export function settingsSummary(specs: readonly OptionSpec[], values: Readonly<Record<string, unknown>>, sep = ' · '): string {
+  return panelSpecs(specs)
+    .map((s) => {
+      const v = values[s.key] ?? s.default;
+      return s.options?.find((o) => o.value === v)?.label ?? String(v);
+    })
+    .join(sep);
+}
+
+/** U11-T03: width and height of an aspect-ratio value like "16:9"; null for words such as "auto". */
+export function ratioGlyph(value: unknown): { w: number; h: number } | null {
+  const m = typeof value === 'string' ? /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(value) : null;
+  return m === null ? null : { w: Number(m[1]), h: Number(m[2]) };
+}
+
+/** U11: drag-to-reorder for the references strip. The moved tiles keep their relative order and land before or after the target. */
+export function moveRefs(refs: readonly StudioRef[], keys: readonly string[], target: string, position: 'before' | 'after'): readonly StudioRef[] {
+  if (keys.includes(target) || !refs.some((r) => r.id === target)) return refs;
+  const moved = refs.filter((r) => keys.includes(r.id));
+  const rest = refs.filter((r) => !keys.includes(r.id));
+  const at = rest.findIndex((r) => r.id === target) + (position === 'after' ? 1 : 0);
+  return [...rest.slice(0, at), ...moved, ...rest.slice(at)];
 }

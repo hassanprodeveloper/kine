@@ -1,0 +1,60 @@
+/* Width: a doubled class beats the kit's .react-aria-Modal max-width (DUX5 keeps the margin). */
+.modal.modal {
+  width: 620px;
+  max-width: min(620px, calc(100% - 2 * var(--space-6)));
+}
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-1);
+  margin: calc(-1 * var(--space-1));
+}
+.text {
+  margin: 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+.rowMain {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.rowText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.flags:empty {
+  display: none;
+}
+.rowActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+.sub {
+  color: var(--text-secondary);
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.footer {
+  align-items: center;
+}

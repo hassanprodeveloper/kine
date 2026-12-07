@@ -1,6 +1,7 @@
 // First-run setup (13 §2, wizard per the handoff, C-1): Welcome, Claude Code, Providers, Ready, in a full window with no tabs.
 // Entered values are held here so Back keeps them (O7); step changes are instant (no transition class, M rules).
-import { useCallback, useState } from 'react';
+import { setInteractionModality } from 'react-aria-components';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { closeProject, openProject, skipSetup } from '../store';
 import { CliStep } from './CliStep';
 import { DoneStep } from './DoneStep';
@@ -13,6 +14,27 @@ export interface OnboardingScreenProps {
   initialStep?: SetupStepId;
   /** Values the setup opens with, keyed by field (`byteplus` = the BytePlus key draft). */
   initialValues?: Record<string, string>;
+}
+
+/** F4 / A-U2-T04-1: the step's primary action, else what unblocks it. Null while nothing qualifies yet (e.g. the first detect is running). */
+function focusTarget(root: HTMLElement): HTMLElement | null {
+  const step = root.querySelector<HTMLElement>('[data-step]')?.getAttribute('data-step');
+  const q = (sel: string) => root.querySelector<HTMLElement>(`[data-step] ${sel}`);
+  const on = (sel: string) => q(`${sel}:not(:disabled)`);
+  switch (step) {
+    case 'welcome':
+      return on('[data-action="get-started"]');
+    case 'cli':
+      return on('[data-action="continue"]') ?? on('[data-action="check-again"]');
+    case 'providers':
+      return on('[data-action="continue"]') ?? q('[data-key-field] input:not([readonly])');
+    case 'done':
+      // Wait for the provider list and drive: Open Kine is disabled until they load (D1).
+      if (!root.querySelector('[data-step="done"][data-settled]')) return null;
+      return on('[data-action="open-kine"]') ?? on('[data-action="add-provider"]');
+    default:
+      return null;
+  }
 }
 
 export default function OnboardingScreen({ initialStep = 'welcome', initialValues }: OnboardingScreenProps = {}) {
@@ -31,8 +53,51 @@ export default function OnboardingScreen({ initialStep = 'welcome', initialValue
     if (projectId === null) closeProject();
     else openProject(projectId);
   }, []);
+  // Initial focus, once per step open; waits (MutationObserver, no timer) for the step to settle and stops for good once the user presses a key or the pointer.
+  const root = useRef<HTMLDivElement>(null);
+  // Set once the user has pressed a key or the pointer; a step reached before that is a cold open (D2).
+  const touched = useRef(false);
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return undefined;
+    const touch = () => {
+      touched.current = true;
+    };
+    el.addEventListener('keydown', touch, true);
+    el.addEventListener('pointerdown', touch, true);
+    return () => {
+      el.removeEventListener('keydown', touch, true);
+      el.removeEventListener('pointerdown', touch, true);
+    };
+  }, []);
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return undefined;
+    let done = false;
+    const stop = () => {
+      done = true;
+      mo.disconnect();
+      el.removeEventListener('keydown', stop, true);
+      el.removeEventListener('pointerdown', stop, true);
+    };
+    const place = () => {
+      if (done) return;
+      const t = focusTarget(el);
+      if (!t) return;
+      // Cold open: mark the focus as pointer-like so the default button shows its fill, not the ring. After a key the ring stays.
+      if (!touched.current) setInteractionModality('pointer');
+      t.focus();
+      stop();
+    };
+    const mo = new MutationObserver(place);
+    mo.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'data-action', 'readonly', 'data-settled'] });
+    el.addEventListener('keydown', stop, true);
+    el.addEventListener('pointerdown', stop, true);
+    place();
+    return stop;
+  }, [step]);
   return (
-    <div data-screen="onboarding" style={{ height: '100%' }}>
+    <div ref={root} data-screen="onboarding" style={{ height: '100%' }}>
       <SetupFrame step={step} onOpenStep={setStep}>
         {step === 'welcome' ? <WelcomeStep onContinue={() => setStep('cli')} onSkip={() => skipSetup()} /> : null}
         {step === 'cli' ? <CliStep onBack={() => setStep('welcome')} onDone={onCliDone} /> : null}

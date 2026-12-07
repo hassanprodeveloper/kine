@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { LessonsPanelBody, lastUsedLabel, scopeLabel } from './LessonsPanel';
+import { LessonsPanelBody, canPromote, lastUsedLabel, scopeLabel } from './LessonsPanel';
 import type { LessonItem } from './SuggestedLessons';
 
 const lesson = (over: Partial<LessonItem>): LessonItem => ({
@@ -22,8 +22,22 @@ describe('LessonsPanel', () => {
     expect(html).toContain('Approved one.');
     expect(html).toContain('Retired one.');
     expect(html.match(/role="switch"/g)).toHaveLength(2);
-    expect(html).toContain('aria-checked="true"');
-    expect(html).toContain('aria-checked="false"');
+    expect(html.match(/ checked=""/g)).toHaveLength(1);
     expect(html).toContain('Retired');
+  });
+  it('shows Promote only on approved model-scoped lessons', () => {
+    expect(canPromote(lesson({ scopeKind: 'model', modelId: 'm1' }))).toBe(true);
+    expect(canPromote(lesson({ scopeKind: 'model', modelId: 'm1', status: 'proposed' }))).toBe(false);
+    expect(canPromote(lesson({ scopeKind: 'model', modelId: 'm1', status: 'retired' }))).toBe(false);
+    expect(canPromote(lesson({ scopeKind: 'film' }))).toBe(false);
+    const html = renderToStaticMarkup(
+      <LessonsPanelBody lessons={[lesson({ id: 'm', text: 'Model one.', scopeKind: 'model', modelId: 'm1' }), lesson({ id: 'f', text: 'Film one.' })]} onChanged={() => undefined} onClose={() => undefined} />,
+    );
+    expect(html.match(/Promote/g)).toHaveLength(1);
+  });
+  it('shows the per-film opt-in switch', () => {
+    const html = renderToStaticMarkup(<LessonsPanelBody lessons={[]} useAppLessons onUseAppLessons={() => undefined} onChanged={() => undefined} onClose={() => undefined} />);
+    expect(html).toContain('Use lessons from other films');
+    expect(html).toContain('checked=""');
   });
 });

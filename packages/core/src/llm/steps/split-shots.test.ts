@@ -24,6 +24,7 @@ import type { LlmBackend } from '../backend';
 import { createStepRunner } from '../runner';
 import { outputJsonSchema } from './define';
 import { discoverSteps } from './registry';
+import { sceneConstantsBlock } from '../../scene/bible';
 import { shotDurationLimit, step } from './split-shots';
 
 type Result = Extract<Envelope, { kind: 'result' }>;
@@ -169,6 +170,16 @@ describe('scene.splitShots step', () => {
     expect(ctx.user).toContain('12 seconds');
   });
 
+  it('the context holds sceneConstantsBlock(bible) verbatim when a bible exists, and is unchanged without one (V6-T11)', async () => {
+    const base = { sceneId: 's', nodeId: 'n', slugline: 'INT. A', summary: 'Sum.', text: 'Body.', maxDurationSec: 12 };
+    const bible = { place: 'Kitchen', time: 'Night', weather: 'Rain', light: 'Lamp', present: [{ subjectId: null, name: 'Ana' }], carriesOver: ['Coat'] };
+    const without = await step.buildContext(base, { projectRoot: '/x' });
+    expect((await step.buildContext({ ...base, constants: null }, { projectRoot: '/x' })).user).toBe(without.user);
+    const withBible = await step.buildContext({ ...base, constants: sceneConstantsBlock(bible) }, { projectRoot: '/x' });
+    expect(withBible.user).toContain(sceneConstantsBlock(bible));
+    expect(without.user).not.toContain('Scene constants:');
+  });
+
   it('a shot longer than the limit is a validation issue; a shot within it is not', () => {
     const input = { sceneId: 's', nodeId: 'n', slugline: null, summary: null, text: null, maxDurationSec: 6 };
     expect(step.postValidate?.(shotsOut(4, 6), input)).toEqual([]);
@@ -219,6 +230,25 @@ describe('scene.generateVideos -> split (FakeBackend)', () => {
     const { shotsNodeId } = await r.ok<{ shotsNodeId: string }>('scene.generateVideos', { sceneId: r.sceneId });
     expect(await settled(r, shotsNodeId)).toBe('ready');
     expect(q(r, 'SELECT chain_prev FROM shot ORDER BY order_key').map((x) => x['chain_prev'])).toEqual([0, 1, 0]);
+  });
+
+  it('each split shot gets one cut equal to its spec (V7-T13)', async () => {
+    const out = { shots: [{ order: 1, durationSec: 4, prompt: 'a', chainPrev: false }, { order: 2, durationSec: 5, prompt: 'b', chainPrev: false }] };
+    const r = await boot({ backend: () => createFakeBackend({ script: [{ kind: 'ok', output: out }] }) });
+    const { shotsNodeId } = await r.ok<{ shotsNodeId: string }>('scene.generateVideos', { sceneId: r.sceneId });
+    await settled(r, shotsNodeId);
+    expect(q(r, 'SELECT c.ord, c.start_sec, c.end_sec, c.action, c.framing FROM shot_cut c JOIN shot s ON s.id = c.shot_id ORDER BY s.order_key')).toEqual([
+      { ord: 1, start_sec: 0, end_sec: 4, action: 'a', framing: null }, { ord: 1, start_sec: 0, end_sec: 5, action: 'b', framing: null },
+    ]);
+  });
+
+  it('writes each split shot as a `draft` shot stage (V2-T12)', async () => {
+    const out = { shots: [{ order: 1, durationSec: 4, prompt: 'a', chainPrev: false }, { order: 2, durationSec: 4, prompt: 'b', chainPrev: false }] };
+    const r = await boot({ backend: () => createFakeBackend({ script: [{ kind: 'ok', output: out }] }) });
+    const { shotsNodeId } = await r.ok<{ shotsNodeId: string }>('scene.generateVideos', { sceneId: r.sceneId });
+    await settled(r, shotsNodeId);
+    expect(q(r, "SELECT s.id AS i, z.status AS st FROM shot s JOIN stage_record z ON z.subject_id = s.id AND z.stage = 'shot'")).toHaveLength(2);
+    expect(q(r, "SELECT DISTINCT status FROM stage_record WHERE subject_type = 'shot'")).toEqual([{ status: 'draft' }]);
   });
 
   it('each new shot gets the scene looks used as shot_look rows (S4-T07, W2)', async () => {
@@ -291,14 +321,14 @@ describe('scene.generateVideos -> split (claude-cli against fake claude)', () =>
     r.projects.close(r.projectId);
     r.projects.open(r.projectId);
     const snap = await r.query<{
-      shots: { prompt_override: string; duration_sec: number; scene_id: string }[];
+      shots: { prompt_override: string | null; spec: { subjectAction: string }; duration_sec: number; scene_id: string }[];
       cards: { node_id: string; kind: string; take_count: number; selected_take_id: string | null }[];
     }>('project.snapshot', {});
     expect(snap.shots).toHaveLength(1);
-    expect(snap.shots[0]).toMatchObject({ prompt_override: 'A paper crane lands on the table.', duration_sec: 4, scene_id: r.sceneId });
+    expect(snap.shots[0]).toMatchObject({ prompt_override: null, duration_sec: 4, scene_id: r.sceneId });
     expect(snap.cards.filter((c) => c.kind === 'shot_video')).toEqual([expect.objectContaining({ node_id: shotsNodeId, take_count: 0, selected_take_id: null })]);
-    const rows = r.projects.current(r.projectId)!.db.sqlite.prepare('SELECT prompt_override AS p, duration_sec AS d FROM shot').all();
-    expect(rows).toEqual([{ p: 'A paper crane lands on the table.', d: 4 }]);
+    const rows = r.projects.current(r.projectId)!.db.sqlite.prepare('SELECT prompt_override AS p, duration_sec AS d, spec_json AS s FROM shot').all() as { p: string | null; d: number; s: string }[];
+    expect(rows.map((x) => [x.p, x.d, (JSON.parse(x.s) as { subjectAction: string }).subjectAction])).toEqual([[null, 4, 'A paper crane lands on the table.']]);
   });
 
   it('invalid scenario: the node is `failed` with a message and no shot', async () => {

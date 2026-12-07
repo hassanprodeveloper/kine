@@ -18,7 +18,7 @@ export const gptImageParams = (o: { quality: string[] }): ParamSpec[] => [
   },
   { key: "quality", type: "enum", label: "Quality", default: "auto", options: opts(o.quality), providerField: "quality", group: "basic" },
   { key: "complexity", type: "enum", label: "Complexity", default: "high", options: opts(["low", "medium", "high"]), providerField: "complexity", group: "advanced" },
-  { key: "n", type: "int", label: "Images", default: 1, min: 1, max: 10, step: 1, providerField: "n", group: "basic" },
+  { key: "n", type: "int", label: "Images", default: 1, min: 1, max: 1, step: 1, providerField: "n", hidden: true, group: "basic" },
   { key: "output_format", type: "enum", label: "Output format", default: "png", options: opts(["png", "jpeg", "webp"]), providerField: "output_format", group: "advanced" },
   { key: "output_compression", type: "int", label: "Compression", help: "jpeg and webp only.", default: 100, min: 0, max: 100, step: 1, providerField: "output_compression", group: "advanced" },
   { key: "safety_identifier", type: "string", label: "Safety identifier", default: "", providerField: "safety_identifier", hidden: true },

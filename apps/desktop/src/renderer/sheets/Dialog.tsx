@@ -1,77 +1,41 @@
-// Modal shell for the sheet dialogs: `k-scrim` + `k-dialog` (Dialog.md, reference/scene-approve-confirm.html).
-// Rendered in a portal: a flow node is transformed, so `position: fixed` inside it would be relative to the node.
-// G1: Tab and Shift+Tab stay inside the dialog, Esc closes it, and focus returns to the opener. No open animation (M8).
-import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+// Shell for the sheet dialogs: the kit Modal + Dialog (DUX8, G1, M8). The kit gives the overlay, focus trap, Escape and
+// focus return; this wrapper keeps the old props so its users stay as they are.
+import type { ReactNode } from 'react';
+import { Dialog as KitDialog, Heading, Modal } from '../ui/kit';
+import styles from './Dialog.module.css';
 
 export interface DialogProps {
   title: string;
   onClose(): void;
-  /** Width from the reference when it differs from `.k-dialog`'s (scene-approve-confirm.html: 460). */
+  /** Width from the reference when it differs from the default 440 (scene-approve-confirm.html: 460). */
   width?: number | string;
-  /** The scrim covers only the area between the title bar and the status bar (providers-add-dialog.html). */
+  /** Accepted and ignored: the kit overlay already starts below the title bar (A-U0-T07-1). */
   belowTitleBar?: boolean;
+  /** Unsaved input: a click on the backdrop then leaves the dialog open (Cancel and Esc still close it). */
+  dirty?: boolean;
+  role?: 'dialog' | 'alertdialog';
   children: ReactNode;
 }
 
-const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
+const CONTROLS = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
-/** The enabled, rendered focusable elements inside `root`, in DOM order. */
-function focusables(root: HTMLElement): HTMLElement[] {
-  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-    (el) => !el.matches(':disabled') && el.getClientRects().length > 0,
-  );
+/** G1: focus starts on the first enabled control (Cancel first), set before the kit's own focus-the-dialog fallback. */
+function focusFirst(body: HTMLElement | null): void {
+  if (body === null) return;
+  const first = Array.from(body.querySelectorAll<HTMLElement>(CONTROLS)).find((el) => !el.matches(':disabled'));
+  first?.focus();
 }
 
-export function Dialog({ title, onClose, width, belowTitleBar = false, children }: DialogProps) {
-  const titleId = useId();
-  const ref = useRef<HTMLDivElement>(null);
-  const close = useRef(onClose);
-  close.current = onClose;
-
-  useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const dialog = ref.current;
-    if (dialog !== null && !dialog.contains(document.activeElement)) (focusables(dialog)[0] ?? dialog).focus();
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') {
-        close.current();
-        return;
-      }
-      if (e.key !== 'Tab' || dialog === null) return;
-      const items = focusables(dialog);
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (first === undefined || last === undefined) {
-        e.preventDefault();
-        dialog.focus();
-        return;
-      }
-      const active = document.activeElement;
-      if (e.shiftKey && (active === first || !dialog.contains(active))) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && (active === last || !dialog.contains(active))) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      if (opener !== null && opener.isConnected) opener.focus();
-    };
-  }, []);
-
-  return createPortal(
-    <div className="k-scrim" style={{ position: 'fixed', inset: belowTitleBar ? 'var(--layout-titlebar) 0 var(--layout-statusbar)' : 0, zIndex: 'var(--z-modal)' }}>
-      <div ref={ref} className="k-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} style={width === undefined ? undefined : { width }}>
-        <h2 className="k-dialog__title" id={titleId}>
+export function Dialog({ title, onClose, width, dirty = false, role = 'dialog', children }: DialogProps) {
+  const size = width === undefined ? undefined : { width, maxWidth: width === 'fit-content' ? undefined : width };
+  return (
+    <Modal isOpen onOpenChange={(open) => { if (!open) onClose(); }} isDirty={dirty} className={`react-aria-Modal ${styles['modal']}`} style={size}>
+      <KitDialog role={role} className={styles['dialog']}>
+        <Heading slot="title" className="k-dialog__title">
           {title}
-        </h2>
-        {children}
-      </div>
-    </div>,
-    document.body,
+        </Heading>
+        <div className={styles['body']} ref={focusFirst}>{children}</div>
+      </KitDialog>
+    </Modal>
   );
 }

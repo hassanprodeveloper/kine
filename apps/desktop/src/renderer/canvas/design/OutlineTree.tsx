@@ -1,13 +1,19 @@
 // The canvas outline, k-tree (OutlineTree.md; markup from reference/canvas-app-view.html).
 // Pipeline stages, then scenes, then shots, indented 16px per level, a state dot at the right.
-// Clicking a row selects it and asks the canvas to pan to that node (C8).
-import type { KeyboardEvent } from 'react';
+// Kit Tree (single selection, type-ahead). Selecting a row asks the canvas to pan to that node (C8).
+import { useMemo, useState } from 'react';
+import type { Key, Selection } from 'react-aria-components';
+import { Tree, TreeItem, TreeItemContent } from '../../ui/kit';
 import { Icon, type IconKey } from '../../shell/icons';
+import styles from './OutlineTree.module.css';
 
 /** Dot colour per state, as the reference draws it: ready `success`, running `brand-mark`. No dot when absent. */
 export type OutlineState = 'ok' | 'run';
 
 const DOT: Record<OutlineState, string> = { ok: 'var(--success)', run: 'var(--brand-mark)' };
+
+/** The rows' own disclosure glyphs: the kit Tree draws the one chevron on rows that have children; a row without children draws its own icon in that same column (no chevron: it cannot expand). */
+const DISCLOSURE: ReadonlySet<IconKey> = new Set<IconKey>(['chevr', 'chevd']);
 
 export interface OutlineRow {
   /** The canvas node this row stands for; passed to `onSelect`. */
@@ -27,36 +33,76 @@ export interface OutlineTreeProps {
   onSelect(id: string): void;
 }
 
+interface OutlineNode {
+  row: OutlineRow;
+  children: OutlineNode[];
+}
+
+/** Nest the flat rows by depth (stage → scenes → shots), keeping their order. */
+function nest(rows: readonly OutlineRow[]): OutlineNode[] {
+  const roots: OutlineNode[] = [];
+  const stack: OutlineNode[] = [];
+  for (const row of rows) {
+    const node: OutlineNode = { row, children: [] };
+    stack.length = Math.min(stack.length, row.depth);
+    const parent = stack[stack.length - 1];
+    if (parent === undefined) roots.push(node);
+    else parent.children.push(node);
+    stack.push(node);
+  }
+  return roots;
+}
+
+function parentIds(nodes: readonly OutlineNode[], out: string[] = []): string[] {
+  for (const n of nodes) {
+    if (n.children.length > 0) out.push(n.row.id);
+    parentIds(n.children, out);
+  }
+  return out;
+}
+
+function renderNode(n: OutlineNode) {
+  const r = n.row;
+  return (
+    <TreeItem key={r.id} id={r.id} textValue={r.label} hasChildItems={n.children.length > 0} data-outline={r.id}>
+      <TreeItemContent>
+        {n.children.length === 0 && r.icon !== null && !DISCLOSURE.has(r.icon) && (
+          <span className={styles['slot']} aria-hidden="true">
+            <Icon name={r.icon} size={15} />
+          </span>
+        )}
+        <span className="k-tree__label">{r.label}</span>
+        {r.state !== undefined && <span className="k-dot" style={{ color: DOT[r.state] }} />}
+      </TreeItemContent>
+      {n.children.length > 0 ? n.children.map(renderNode) : null}
+    </TreeItem>
+  );
+}
+
 export function OutlineTree({ rows, selectedId, onSelect }: OutlineTreeProps) {
-  const key = (e: KeyboardEvent, id: string): void => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      onSelect(id);
-    }
+  const nodes = useMemo(() => nest(rows), [rows]);
+  // Every parent starts expanded, including parents that appear later; only the user's collapses are remembered.
+  const [collapsed, setCollapsed] = useState<ReadonlySet<Key>>(new Set());
+  const expanded = useMemo(() => new Set(parentIds(nodes).filter((id) => !collapsed.has(id))), [nodes, collapsed]);
+  const onSelection = (keys: Selection): void => {
+    if (keys === 'all') return;
+    const id = [...keys][0];
+    if (id !== undefined && String(id) !== selectedId) onSelect(String(id));
   };
   return (
-    <div className="k-tree" role="tree" aria-label="Outline">
-      {rows.map((r) => {
-        const selected = r.id === selectedId;
-        return (
-          <div
-            key={r.id}
-            className={selected ? 'k-tree__row k-tree__row--selected' : 'k-tree__row'}
-            style={{ paddingLeft: 8 + 16 * r.depth }}
-            role="treeitem"
-            aria-selected={selected}
-            aria-level={r.depth + 1}
-            tabIndex={0}
-            data-outline={r.id}
-            onClick={() => onSelect(r.id)}
-            onKeyDown={(e) => key(e, r.id)}
-          >
-            {r.icon !== null && <Icon name={r.icon} size={15} />}
-            <span className="k-tree__label">{r.label}</span>
-            {r.state !== undefined && <span className="k-dot" style={{ color: DOT[r.state] }} />}
-          </div>
-        );
-      })}
-    </div>
+    <Tree
+      aria-label="Outline"
+      className={styles['outline']}
+      style={{ width: '100%', maxHeight: 'none', border: 0, background: 'transparent', padding: 0 }} // the aside is the panel surface and sets the width (240 px, F9); the kit card frame (250 px, 300 px, border, fill) is not drawn
+      selectionMode="single"
+      selectionBehavior="replace"
+      selectedKeys={selectedId === null ? [] : [selectedId]}
+      onSelectionChange={onSelection}
+      onAction={(id) => onSelect(String(id))}
+      expandedKeys={expanded}
+      onExpandedChange={(keys) => setCollapsed(new Set(parentIds(nodes).filter((id) => !keys.has(id))))}
+    >
+      {nodes.map(renderNode)}
+    </Tree>
   );
 }

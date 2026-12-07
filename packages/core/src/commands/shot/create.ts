@@ -1,17 +1,19 @@
 // shot.create (03 §3, 04 §2): one transaction writes the shot and its `shot_video` card on the scene's Shots node (cards
 // before jobs; W22: no `shot` node and no `scene:<id>` canvas). Thin path (Q-1-19): the manual prompt is
 // `shot.prompt_override`; `spec_json` holds a minimal valid ShotSpec.
-import { ShotCreatePayloadSchema, ShotCreateResultSchema, type ModelManifest } from '@kine/schema';
+import { ShotCreatePayloadSchema, ShotCreateResultSchema, type ModelManifest, type ShotCut, type ShotSpec } from '@kine/schema';
 import { ulid } from 'ulid';
 import { orderKeyBetween } from '../../domain/order-key';
 import { resolveVideoModelFor } from '../../domain/video-model';
 import { kineError } from '../../errors';
 import { defaultRequest, evaluateRules } from '../../providers/rules';
+import { writeCuts } from '../../domain/shot-cuts';
+import { moveStage } from '../../stages/repo';
 import { defineCommand, type HandlerCtx } from '../define';
 import { openUnlockedProject } from '../script/paste';
 
 /** All 05 §5 fields; the nullable ones stay null until a later slice (3.01) fills them. */
-export function minimalShotSpec(prompt: string, durationSec: number): Record<string, unknown> {
+export function minimalShotSpec(prompt: string, durationSec: number): ShotSpec {
   return {
     subjectAction: prompt,
     shotSize: null,
@@ -28,6 +30,11 @@ export function minimalShotSpec(prompt: string, durationSec: number): Record<str
     continuityNotes: null,
     negative: null,
   };
+}
+
+/** Cut 1 of a new shot: the whole duration, the spec's fields (DL-105 (3)). */
+export function firstCut(spec: ShotSpec): ShotCut {
+  return { ord: 1, startSec: 0, endSec: spec.durationSec, framing: spec.shotSize, angle: spec.cameraAngle, move: spec.cameraMovement, action: spec.subjectAction, dialogue: null, refs: spec.references };
 }
 
 /**
@@ -89,6 +96,7 @@ export const command = defineCommand({
         .prepare('INSERT INTO shot (id, scene_id, order_key, folder_name, duration_sec, model_id, settings_json, spec_json, prompt_override, status) VALUES (?,?,?,?,?,NULL,?,?,?,?)')
         .run(shotId, sceneId, orderKey, folder, durationSec, '{}', JSON.stringify(spec), prompt, 'ready_to_generate');
       const shotsNodeId = scene.s;
+      writeCuts(tx, shotId, [firstCut(spec)]);
       tx.sqlite.prepare("INSERT INTO card (id, node_id, kind, shot_id) VALUES (?,?,'shot_video',?)").run(cardId, shotsNodeId, shotId);
       open.events.emit(
         [
@@ -104,7 +112,12 @@ export const command = defineCommand({
         ],
         emitCtx,
       );
+      if (ctx.projectId !== undefined) {
+        moveStage(tx.orm, { projectId: ctx.projectId, now: ctx.now, emit: (i) => open.events.emit(i, emitCtx) }, { subjectType: 'shot', subjectId: shotId, stage: 'shot', status: 'draft', eventReason: 'user' });
+      }
       return { shotId, nodeId: shotsNodeId, cardId };
     });
   },
 });
+
+export const meta = { riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' } as const;

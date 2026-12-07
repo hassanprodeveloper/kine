@@ -1,11 +1,17 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+vi.hoisted(() => void Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true }));
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NodeProps } from '@xyflow/react';
 import { createElement } from 'react';
 import { kineStore } from '../store';
 import { buildNodeTypes, FallbackNode, nodeTypeForFile, nodeTypes, toneForState } from './nodeTypes';
 import { leaveProject } from './ProjectScreen';
-import { createPositionCommitter, POSITION_DEBOUNCE_MS, RootCanvas, TOOLBAR_ITEMS, toFlowNodes } from './RootCanvas';
+import { CANVAS_DELETE_KEY_CODE, createGrowthTracker, createPositionCommitter, isMenuKey, PaneMenu, PaneMenuView, POSITION_DEBOUNCE_MS, pressHistory, RootCanvas, sendHistory, TOOLBAR_ITEMS, toolbarItems, toFlowNodes } from './RootCanvas';
+
+// shortcutCaps reads navigator.platform; jsdom reports none, the specs expect macOS caps.
+afterEach(cleanup);
 
 const row = (id: string, x: number, y: number, canvas = 'root', type = 'script') => ({ id, type, canvas, x, y });
 
@@ -149,16 +155,16 @@ describe('leaveProject', () => {
 
 describe('canvas toolbar (S2-T19)', () => {
   it('lists the reference tools in order and draws the DL-79 glyphs', () => {
-    expect(TOOLBAR_ITEMS.map((t) => (t === 'sep' ? 'sep' : t.label))).toEqual(['Fit to screen', 'Tidy up']);
+    expect(TOOLBAR_ITEMS.map((t) => (t === 'sep' ? 'sep' : t.label))).toEqual(['Fit to screen', 'Tidy up', 'Undo', 'Redo']);
     const tool = (label: string) => TOOLBAR_ITEMS.find((t) => t !== 'sep' && t.label === label);
     expect(tool('Fit to screen')).toMatchObject({ icon: 'fit' });
     expect(tool('Tidy up')).toMatchObject({ icon: 'tidy' });
     expect(tool('Tidy up')).toMatchObject({ keys: ['⇧', 'T'] });
   });
 
-  it('has no Select or Hand (DL-72); no Redo (DL-90); no Add node (DL-77)', () => {
+  it('has no Select or Hand (DL-72); Undo and Redo follow Tidy up (DL-90 amended); no Add node (DL-77)', () => {
     const ids = TOOLBAR_ITEMS.filter((t) => t !== 'sep').map((t) => (t as { id: string }).id);
-    expect(ids).toEqual(['fit', 'tidy']);
+    expect(ids).toEqual(['fit', 'tidy', 'undo', 'redo']);
   });
 });
 
@@ -178,5 +184,84 @@ describe('drag stop (DL-74)', () => {
     c.cancel('a');
     c.flush();
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe('canvas context menu (PL-42)', () => {
+  it('offers Tidy up, which runs the same action as the toolbar and closes the menu', () => {
+    const onTidy = vi.fn();
+    const onClose = vi.fn();
+    render(<PaneMenuView x={5} y={6} onTidy={onTidy} onClose={onClose} />);
+    expect(screen.getByRole('menu', { name: 'Canvas menu' })).toBeTruthy();
+    const item = screen.getByRole('menuitem', { name: /Tidy up/ });
+    expect(item.textContent).toContain('⇧T');
+    fireEvent.click(item);
+    expect(onTidy).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('focuses the first item on open', async () => {
+    render(<PaneMenu x={5} y={6} onTidy={vi.fn()} onClose={vi.fn()} />);
+    const menu = screen.getByRole('menu', { name: 'Canvas menu' });
+    await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true));
+  });
+});
+
+describe('PaneMenu dismissal (V13-T12)', () => {
+  it('closes on Escape, through the kit Popover', () => {
+    const onClose = vi.fn();
+    render(<PaneMenu x={1} y={2} onTidy={vi.fn()} onClose={onClose} />);
+    expect(screen.getByTestId('pane-menu')).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('menu', { name: 'Canvas menu' }), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('canvas menu keys (C2)', () => {
+  it('Shift+F10 and the ContextMenu key open it; plain F10 and Ctrl chords do not', () => {
+    const k = (o: object) => ({ key: '', shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...o });
+    expect(isMenuKey(k({ key: 'F10', shiftKey: true }))).toBe(true);
+    expect(isMenuKey(k({ key: 'ContextMenu' }))).toBe(true);
+    expect(isMenuKey(k({ key: 'F10' }))).toBe(false);
+    expect(isMenuKey(k({ key: 'F10', shiftKey: true, ctrlKey: true }))).toBe(false);
+  });
+});
+
+describe('growth overlap (DL-74 (3), PL-45)', () => {
+  const nd = (id: string, y: number, h: number) => ({ id, position: { x: 0, y }, data: {}, measured: { width: 100, height: h } });
+  it('names the lower node once when a grown node overlaps it, none otherwise', () => {
+    const t = createGrowthTracker();
+    expect(t.observe([nd('a', 0, 50), nd('b', 60, 50)])).toEqual([]);
+    expect(t.observe([nd('a', 0, 55), nd('b', 60, 50)])).toEqual([]);
+    expect(t.observe([nd('a', 0, 90), nd('b', 60, 50)])).toEqual(['b']);
+    expect(t.observe([nd('a', 0, 90), nd('b', 60, 50)])).toEqual([]);
+  });
+});
+
+describe('delete keys (PL-38)', () => {
+  it('Backspace and Delete are not bound to node removal', () => {
+    expect(CANVAS_DELETE_KEY_CODE).toBeNull();
+  });
+});
+
+describe('undo / redo keys', () => {
+  it('send the history commands on the project stream', async () => {
+    const send = vi.fn().mockResolvedValue({});
+    await sendHistory(send, 'p1', 'undo');
+    await sendHistory(send, 'p1', 'redo');
+    expect(send).toHaveBeenNthCalledWith(1, 'undo', { projectId: 'p1' }, 'project:p1');
+    expect(send).toHaveBeenNthCalledWith(2, 'redo', { projectId: 'p1' }, 'project:p1');
+  });
+
+  it('toolbar Undo and Redo are disabled when the flags are false and send once when enabled', async () => {
+    const dis = (f: { canUndo: boolean; canRedo: boolean }) => toolbarItems(f).filter((t) => t !== 'sep').map((t) => [(t as { id: string }).id, (t as { disabled?: boolean }).disabled === true]).filter(([id]) => id === 'undo' || id === 'redo');
+    expect(dis({ canUndo: false, canRedo: false })).toEqual([['undo', true], ['redo', true]]);
+    expect(dis({ canUndo: true, canRedo: false })).toEqual([['undo', false], ['redo', true]]);
+    const send = vi.fn().mockResolvedValue({ applied: 'node.update', canUndo: false, canRedo: true });
+    const onFlags = vi.fn();
+    await pressHistory(send, 'p1', 'undo', onFlags);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith('undo', { projectId: 'p1' }, 'project:p1');
+    expect(onFlags).toHaveBeenCalledWith({ canUndo: false, canRedo: true });
   });
 });

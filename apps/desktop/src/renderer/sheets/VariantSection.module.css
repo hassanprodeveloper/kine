@@ -51,3 +51,98 @@ button.preview {
   object-fit: cover;
   border-radius: var(--radius-sm);
 }
+
+/* Kit controls (U7-T04): the version strip keeps the k-take look on kit toggle buttons; the kit button chrome is reset
+   with tokens only. The Element tabs, Scenes rows and the remove dialog follow A-U5-T05-2 / A-U7-3 / A-U7-4. */
+.takes.takes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: flex-end;
+}
+.takes.takes > button {
+  display: block;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.takes.takes > button,
+.takes.takes > button[data-selected],
+.takes.takes > button[data-hovered],
+.takes.takes > button[data-pressed] {
+  --button-face: transparent;
+  --button-face-hover: transparent;
+  --button-edge: transparent;
+  --button-text: var(--text-muted);
+}
+.takes.takes > button[data-selected] {
+  --button-text: var(--text);
+}
+.takes.takes > button > span {
+  display: block;
+}
+.take {
+  align-items: stretch;
+  text-align: left;
+}
+.kind.kind {
+  width: 100%;
+}
+.dialog.dialog {
+  width: 440px;
+}
+.tabs.tabs {
+  gap: 0;
+  flex-direction: column;
+}
+.tabList.tabList {
+  padding: 0 0 var(--space-3) 0;
+}
+.tabPanel.tabPanel {
+  padding: var(--space-3) 0 0;
+  border-radius: 0;
+}
+.rows.rows.rows[data-layout] {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+  border-radius: 0;
+}
+.srow.srow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  max-width: none;
+  width: 100%;
+  overflow: visible;
+  transform: none;
+  --kit-shadow: none;
+  background: transparent;
+  color: var(--text);
+  border-radius: 0;
+}
+.srow.srow[data-hovered] {
+  background: var(--surface-hover);
+}
+.srow.srow[data-focus-visible] {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: -2px;
+}
+.field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+}

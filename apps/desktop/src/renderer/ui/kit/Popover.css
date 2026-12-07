@@ -1,0 +1,86 @@
+@import './theme.css';
+
+.react-aria-Popover {
+  --background-color: var(--overlay-background);
+
+  outline: 1px solid var(--overlay-border);
+  box-sizing: border-box;
+  filter: drop-shadow(var(--popover-shadow));
+  border-radius: var(--kit-radius-lg);
+  background: var(--background-color);
+  color: var(--text-color);
+  font: var(--font-size) var(--font-sans);
+  padding: 8px;
+  overflow: auto;
+  /* A-U0-T07-1: above a modal, so a popover opened inside a dialog shows. */
+  z-index: calc(var(--z-modal) + 1);
+
+  &[data-trigger='MenuTrigger'],
+  &[data-trigger='SubmenuTrigger'] {
+    padding: 0;
+  }
+
+  .react-aria-OverlayArrow svg {
+    display: block;
+    fill: var(--background-color);
+    stroke: var(--overlay-border);
+    paint-order: stroke;
+    stroke-width: 2px;
+  }
+
+  /* M3: menus, selects and combo boxes fade in 120 ms; they leave without animation. Other popovers are instant. */
+  &[data-trigger='MenuTrigger'],
+  &[data-trigger='SubmenuTrigger'],
+  &[data-trigger='Select'],
+  &[data-trigger='ComboBox'] {
+    transition: opacity 120ms ease-out;
+
+    &[data-entering] {
+      opacity: 0;
+    }
+
+    &[data-exiting] {
+      transition: none;
+    }
+  }
+
+  &[data-placement='top'] {
+
+    &:has(.react-aria-OverlayArrow) {
+      margin-bottom: 6px;
+    }
+  }
+
+  &[data-placement='bottom'] {
+
+    &:has(.react-aria-OverlayArrow) {
+      margin-top: 6px;
+    }
+
+    .react-aria-OverlayArrow svg {
+      transform: rotate(180deg);
+    }
+  }
+
+  &[data-placement='right'] {
+
+    &:has(.react-aria-OverlayArrow) {
+      margin-left: 6px;
+    }
+
+    .react-aria-OverlayArrow svg {
+      transform: rotate(90deg);
+    }
+  }
+
+  &[data-placement='left'] {
+
+    &:has(.react-aria-OverlayArrow) {
+      margin-right: 6px;
+    }
+
+    .react-aria-OverlayArrow svg {
+      transform: rotate(-90deg);
+    }
+  }
+}

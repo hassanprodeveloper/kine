@@ -8,7 +8,7 @@ const cmds = (page: Page, type: string) => page.evaluate((t) => ((window as unkn
 test('PV3 Remove key opens the dialog and sends nothing before the user confirms', async ({ page }) => {
   await page.goto('/?fixture=providers-list&source=live');
   await page.getByRole('button', { name: 'Remove key' }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('alertdialog');
   await expect(dialog).toContainText('Remove BytePlus key?');
   await expect(dialog).toContainText('Seedance 2.5 and Seedream 4.0 will disappear from the model menus. History stays. You can add the key again any time.');
   expect(await cmds(page, 'provider.removeKey')).toHaveLength(0);
@@ -16,7 +16,7 @@ test('PV3 Remove key opens the dialog and sends nothing before the user confirms
   await expect(dialog).toHaveCount(0);
   expect(await cmds(page, 'provider.removeKey')).toHaveLength(0);
   await page.getByRole('button', { name: 'Remove key' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Remove key' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove key' }).click();
   const sent = await cmds(page, 'provider.removeKey');
   expect(sent).toHaveLength(1);
   expect(sent[0]?.payload).toEqual({ provider: 'byteplus', kind: 'api_key' });

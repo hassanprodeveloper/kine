@@ -12,3 +12,5 @@ export const command = defineCommand({
     return { last4, status: 'untested' as const };
   },
 });
+
+export const meta = { riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' } as const;

@@ -2,11 +2,14 @@
 //   match     the user supplies a provider job id; one status GET verifies it, then the job is tracked (-> generating)
 //   resubmit  same attempt goes back to `waiting` (old job row deleted), the normal enqueue submits it again - may be charged twice
 //   abandon   -> failed
+//   check     reconcile by 07's list rule (V13-T09): one unclaimed candidate -> tracked like match; none / ambiguous -> stays unknown
 // Every path frees the slot the unknown attempt kept (07 §5, Q-1-107).
 import { AttemptConfirmUnknownPayloadSchema, AttemptConfirmUnknownResultSchema, type KineError } from '@kine/schema';
 import { KineErrorException, kineError } from '../../errors';
 import { transitionAttempt, type AttemptEvent, type AttemptState } from '../../domain/attempt';
 import { defineCommand, type HandlerCtx } from '../define';
+import { syncShotStageForTake } from '../../stages/shot-stage';
+import { applyMatch, reconcileAttempt } from '../../tracker/reconcile';
 
 interface Row {
   take_id: string;
@@ -43,44 +46,50 @@ export const command = defineCommand({
     const first = load();
     const tracker = engine.get('tracker');
 
-    if (payload.action === 'match') {
-      const jobId = payload.providerJobId;
+    let jobId = payload.providerJobId;
+    let checked: 'matched' | undefined;
+    if (payload.action === 'check') {
+      // V13-T09 / Q-V13-8: reconcile against the provider's list before anyone resubmits; nothing is submitted here.
+      const adapter = first.model_id === null ? undefined : engine.get('adapters').for(first.model_id);
+      let out;
+      try {
+        out = await reconcileAttempt(project, adapter, payload.attemptId);
+      } catch (e) {
+        const msg = e instanceof KineErrorException ? e.kine.message : 'the list call failed';
+        throw bad(`The provider could not be checked: ${msg}`);
+      }
+      if (out.result !== 'matched') {
+        return { attemptId: payload.attemptId, state: 'unknown' as const, result: out.result, ...(out.result === 'ambiguous' ? { candidates: out.candidates.map((c) => ({ providerJobId: c.providerJobId, ...(c.createdAt !== undefined ? { createdAt: c.createdAt } : {}) })) } : {}) };
+      }
+      jobId = out.providerJobId;
+      checked = 'matched';
+    }
+
+    if (payload.action === 'match' || checked) {
       if (jobId === undefined) throw bad('Match needs the provider job id');
-      const adapter = first.model_id === null ? undefined : engine.get('byteplusAdapters').for(first.model_id);
-      if (adapter === undefined) throw kineError('model_unavailable', `No adapter is available for ${first.model_id ?? 'this take'}`, { at: ctx.now });
       const claimed = project.db.sqlite.prepare('SELECT 1 AS x FROM job WHERE provider_job_id = ? AND attempt_id <> ?').get(jobId, payload.attemptId);
       if (claimed !== undefined) throw bad('That provider job already belongs to another card');
-      // One status GET proves the provider has this task (07 "Unknown submits": Match).
-      let found: boolean;
-      try {
-        found = (await adapter.getStatus([jobId])).has(jobId);
-      } catch (e) {
-        const msg = e instanceof KineErrorException ? e.kine.message : 'the status call failed';
-        throw bad(`The provider could not confirm that job: ${msg}`);
+      if (!checked) {
+        const adapter = first.model_id === null ? undefined : engine.get('adapters').for(first.model_id);
+        if (adapter === undefined) throw kineError('model_unavailable', `No adapter is available for ${first.model_id ?? 'this take'}`, { at: ctx.now });
+        // One status GET proves the provider has this task (07 "Unknown submits": Match).
+        let found: boolean;
+        try {
+          found = (await adapter.getStatus([jobId])).has(jobId);
+        } catch (e) {
+          const msg = e instanceof KineErrorException ? e.kine.message : 'the status call failed';
+          throw bad(`The provider could not confirm that job: ${msg}`);
+        }
+        if (!found) throw bad('The provider returned no task for that id');
       }
-      if (!found) throw bad('The provider returned no task for that id');
-      project.tx((tx) => {
-        const row = load();
-        const state = step(row.state, { type: 'reconciled' });
-        const submittedAt = row.submit_started_at ?? ctx.now;
-        const jobRows = tx.sqlite.prepare('UPDATE job SET provider_job_id = ?, provider_expires_at = NULL, terminal = 0 WHERE attempt_id = ?').run(jobId, payload.attemptId).changes;
-        if (jobRows === 0) throw bad('This attempt has no submit record to match against'); // rolls the transaction back
-        tx.sqlite.prepare("UPDATE attempt SET state = ?, pause_reason = NULL, error_json = NULL, submitted_at = ?, finished_at = NULL WHERE id = ?").run(state, submittedAt, payload.attemptId);
-        tx.sqlite.prepare('UPDATE take SET status = ?, finished_at = NULL WHERE id = ?').run(state, row.take_id);
-        project.events.emit(
-          [
-            { type: 'attempt.updated', entityId: payload.attemptId, data: { state, pause_reason: null, error: null, submitted_at: submittedAt, finished_at: null } },
-            { type: 'take.upserted', entityId: row.take_id, data: { status: state, finished_at: null } },
-          ],
-          emitCtx,
-        );
-      });
+      load();
+      applyMatch(project, { attemptId: payload.attemptId, providerJobId: jobId, now: ctx.now, emit: emitCtx });
       // Holds (or keeps) its slot and puts the job on the wheel, due now. If the tracker cannot start it, keep at least the slot
       // and tell the user: the job is polled again the next time the project opens.
       if (!tracker.track(project.id, payload.attemptId)) {
         if (!tracker.hold(project.id, payload.attemptId)) throw bad('The job was matched but could not be tracked; reopen the film to resume it');
       }
-      return { attemptId: payload.attemptId, state: 'generating' as const };
+      return { attemptId: payload.attemptId, state: 'generating' as const, ...(checked ? { result: 'matched' as const } : {}) };
     }
 
     if (payload.action === 'resubmit') {
@@ -97,6 +106,7 @@ export const command = defineCommand({
           ],
           emitCtx,
         );
+        syncShotStageForTake(tx, { projectId: project.id, now: ctx.now, emit: (i) => project.events.emit(i, emitCtx) }, row.take_id, 'start');
       });
       // The committed `waiting` event only schedules a pump (microtask): the old slot is freed first, then re-acquired.
       tracker.release(payload.attemptId);
@@ -117,8 +127,11 @@ export const command = defineCommand({
         ],
         emitCtx,
       );
+      syncShotStageForTake(tx, { projectId: project.id, now: ctx.now, emit: (i) => project.events.emit(i, emitCtx) }, row.take_id, 'finish');
     });
     tracker.release(payload.attemptId);
     return { attemptId: payload.attemptId, state: 'failed' as const };
   },
 });
+
+export const meta = { riskClass: 'safe', requiresApproval: false, reversible: false, spend: 'none' } as const;

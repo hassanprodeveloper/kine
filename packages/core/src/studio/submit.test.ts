@@ -83,6 +83,26 @@ describe('submitStudio', () => {
     expect(count('attempt')).toBe(2);
   });
 
+  it('a throwing hand-off fails the submission, its attempts and takes, and leaves nothing waiting (B-L7)', async () => {
+    const { events } = rig();
+    let n = 0;
+    const open = {
+      db,
+      events: { emit: (e: Array<{ type: string; data: Record<string, unknown> }>) => { if (e.some((x) => x.type === 'attempt.updated') && n++ === 0) throw new Error('release blew up'); events.push(...e); } },
+      tx: <T>(fn: (tx: { sqlite: ProjectDb['sqlite']; orm: unknown }) => T): T => db.sqlite.transaction(() => fn({ sqlite: db.sqlite, orm: db.orm }))() as T,
+    } as never;
+    const runRefine: RunRefine = async () => ({ ok: true, runId: 'r1', output: { prompt: 'x', charCount: 1 }, attempts: 1 });
+    const sub = submitStudio({ open, manifest, payload: { ...base, refine: true }, now: 10, emitCtx: {}, runRefine });
+    await sub.done;
+    expect(db.sqlite.prepare('SELECT refine_state, refine_note FROM studio_submission').get()).toEqual({ refine_state: 'failed', refine_note: 'release blew up' });
+    expect(db.sqlite.prepare('SELECT status FROM take').all()).toEqual([{ status: 'failed' }]);
+    const a = db.sqlite.prepare('SELECT state, error_json FROM attempt').get() as { state: string; error_json: string };
+    expect(a.state).toBe('failed');
+    expect(JSON.parse(a.error_json)).toMatchObject({ code: 'internal', message: 'release blew up' });
+    expect(db.sqlite.prepare("SELECT COUNT(*) AS c FROM attempt WHERE state IN ('waiting','queued')").get()).toEqual({ c: 0 });
+    expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(['studio.updated', 'attempt.updated', 'take.upserted']));
+  });
+
   it('creates one take per output, capped by the model, and refuses a bad reference set', () => {
     const { open } = rig();
     const sub = submitStudio({ open, manifest, payload: { ...base, options: { count: 9 } }, now: 10, emitCtx: {} });

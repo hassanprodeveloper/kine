@@ -11,10 +11,11 @@ const node = (id: string, x: number) => ({
 });
 const project = {
   id: PID, name: 'P', slug: 'p', schema_version: 1, script_locked_version_id: null, brief: null, paused_reason: null, created_at: 1, updated_at: 1,
+  video_type: 'custom', preferences: { fields: {}, custom: [], profileOverrides: {} }, benchmark: null, style_policy: { inAssetImages: true, inVideoPrompts: true }, style_lock: null,
   settings: ProjectSnapshotProjectSchema.shape.settings.parse({}),
   style: ProjectSnapshotProjectSchema.shape.style.parse({}),
 };
-const snap = (lastSeq: number, nodes = [node('n1', 5)]) => ({ project, lastSeq, nodes, scenes: [], subjects: [], looks: [], identities: [], cards: [], takes: [], attempts: [], shots: [], shotsCards: {}, shotLooks: [], sceneSubjects: [] });
+const snap = (lastSeq: number, nodes = [node('n1', 5)]) => ({ project, lastSeq, nodes, scenes: [], subjects: [], looks: [], identities: [], ideas: [], lessons: [], cards: [], takes: [], attempts: [], shots: [], shotsCards: {}, shotLooks: [], sceneSubjects: [] });
 
 function fakeClient(snaps: unknown[]) {
   const subs: { afterSeq: number | null; onFrame: (f: Frame) => void; onReset?: () => void; off: ReturnType<typeof vi.fn> }[] = [];

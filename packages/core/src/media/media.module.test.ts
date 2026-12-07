@@ -1,6 +1,6 @@
 // media.enqueueProbe (Task 2.07): fills dims of an imported image with ffprobe only (no poster, no proxy).
 // The ffmpeg binaries are empty marker files and the process runner is a fake, so this runs on every OS.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -37,6 +37,7 @@ async function boot(withBinaries: boolean) {
   const process_: ProcessRunner = {
     spawn: async (file, args) => {
       spawned.push({ file, args });
+      if (args.includes('-sseof')) writeFileSync(args[args.length - 1]!, 'png'); // fake the extracted frame
       return { code: 0, signal: null, stdout: PNG_PROBE, stderr: '' } satisfies SpawnResult;
     },
   };
@@ -99,5 +100,33 @@ describe('media.enqueueProbe', () => {
     await media.idle();
     expect(spawned).toEqual([]);
     expect(media.status().available).toBe(false);
+  });
+});
+
+describe('last-frame capture on take ready (V14-T02)', () => {
+  const addTake = (p: OpenProject, id: string): void =>
+    void p.tx((tx) =>
+      tx.sqlite
+        .prepare("INSERT INTO asset (id, kind, role, rel_path, state, origin, mime, created_at) VALUES (?, 'video', 'take', ?, 'pending', 'generated', 'video/mp4', 1)")
+        .run(id, `scenes/S001_a/SH01/takes/T02_std_480p_m.mp4`),
+    );
+  const ready = (p: OpenProject, id: string): void =>
+    void p.tx((tx) => {
+      tx.sqlite.prepare("UPDATE asset SET state = 'ready' WHERE id = ?").run(id);
+      p.events.emit([{ type: 'asset.updated', entityId: id, data: { state: 'ready' } }]);
+    });
+
+  it('writes keyframes/last_T02.png once, as a keyframe asset child; a second ready event adds nothing', async () => {
+    const { project, media } = await boot(true);
+    addTake(project, 'V1');
+    ready(project, 'V1');
+    await media.idle();
+    const q = () => project.tx((tx) => tx.sqlite.prepare("SELECT rel_path, state, parent_asset_id, origin FROM asset WHERE role = 'keyframe'").all());
+    expect(q()).toEqual([{ rel_path: 'scenes/S001_a/SH01/keyframes/last_T02.png', state: 'ready', parent_asset_id: 'V1', origin: 'derived' }]);
+    expect(existsSync(join(project.root, 'scenes/S001_a/SH01/keyframes/last_T02.png'))).toBe(true);
+    expect(existsSync(join(project.root, 'scenes/S001_a/SH01/keyframes/last_T02.tmp.png'))).toBe(false);
+    ready(project, 'V1');
+    await media.idle();
+    expect(q()).toHaveLength(1);
   });
 });

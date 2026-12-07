@@ -11,10 +11,18 @@ import {
   HOVER_DELAY_MS,
   imageUrl,
   mediaUrl,
+  checkThenConfirm,
   sendCardCommand,
+  importTake,
+  importReference,
+  ImportMenuItems,
   setMediaResolver,
   badgeFor,
   formatElapsed,
+  FrameSlots,
+  slotAction,
+  type FrameSlot,
+  type FrameSlotsProps,
   latestAttemptId,
   posterAssetId,
   selectCardView,
@@ -25,24 +33,61 @@ import {
   type CardView,
   type VideoCardCtx,
 } from './GenerationCard';
+import { warningActions } from './ShotModel';
+import { CheckView, ModelHealthRow, applyReplacement, blockingMessage, createPreflightRunner, PREFLIGHT_DEBOUNCE_MS } from './GenerationCard';
 
-const sent = vi.hoisted(() => ({ commands: [] as Array<{ type: string; payload: unknown }> }));
+const sent = vi.hoisted(() => ({ commands: [] as Array<{ type: string; payload: unknown }>, reply: null as unknown }));
 vi.mock('../kine', () => ({
   getKine: () => ({
     command: (type: string, payload: unknown) => {
       sent.commands.push({ type, payload });
-      return Promise.resolve(null);
+      return Promise.resolve(sent.reply);
     },
   }),
 }));
 
 const view = (over: Partial<CardView> = {}): CardView => ({
   projectId: 'p1', kind: 'shot_video', lookId: '', takeId: 't1', state: '', attemptId: 'a1', pauseReason: '', errorMessage: '', submittedAt: null,
-  assetId: '', posterId: '', takeCount: 1, selected: false, approved: false, pct: null, takeKind: '', preparing: false, prevShot: '', waitingOn: '', avatars: '', shotKey: '', shotModelId: null, ...over,
+  assetId: '', posterId: '', takeCount: 1, selected: false, approved: false, pct: null, takeKind: '', preparing: false, prevShot: '', waitingOn: '', avatars: '', shotKey: '', shotModelId: null, modelHealth: 'ok', replacementModelId: '', ...over,
 });
 
 beforeEach(() => {
   sent.commands.length = 0;
+});
+
+describe('importTake (V14-T06)', () => {
+  it('sends media.import for the card as a video take', () => {
+    void importTake(view(), 'c1');
+    void importReference(view(), 's1');
+    expect(sent.commands).toEqual([{ type: 'media.import', payload: { kind: 'video', role: 'take', target: { cardId: 'c1' } } },
+      { type: 'media.import', payload: { kind: 'image', role: 'reference', target: { shotId: 's1' } } },
+    ]);
+  });
+});
+
+describe('ImportMenuItems (V14-T06)', () => {
+  const items = (kind: string) => {
+    const runs: Array<() => Promise<unknown>> = [];
+    const el = ImportMenuItems({ v: { projectId: 'p1', kind }, cardId: 'c1', shotId: 's1', autoFocus: true, close: () => undefined, run: (w) => void runs.push(w) }) as ReactElement | null;
+    return { el, runs };
+  };
+  const buttonsOf = (el: ReactElement | null): ReactElement<{ onAction: () => void; children: string }>[] =>
+    (el === null ? [] : (el.props as { children: unknown[] }).children.flat()).filter(isValidElement) as never;
+
+  it('clicking each entry sends media.import with the chosen target', async () => {
+    const { el, runs } = items('shot_video');
+    const b = buttonsOf(el);
+    expect(b.map((x) => x.props.children)).toEqual(['Import video as take', 'Import reference image']);
+    b.forEach((x) => x.props.onAction());
+    await Promise.all(runs.map((r) => r()));
+    expect(sent.commands.map((c) => c.payload)).toEqual([
+      { kind: 'video', role: 'take', target: { cardId: 'c1' } },
+      { kind: 'image', role: 'reference', target: { shotId: 's1' } },
+    ]);
+  });
+  it('shows nothing on a sheet card', () => {
+    expect(items('sheet').el).toBeNull();
+  });
 });
 
 describe('badgeFor (13 §4 table)', () => {
@@ -259,8 +304,8 @@ const liveView = (events: unknown[], extra: unknown[] = []): CardView => {
 
 const noop = (): void => undefined;
 const ctxFor = (over: Partial<VideoCardCtx> = {}): VideoCardCtx => ({
-  canvasSelected: false, lod: false, playing: false, brokenPoster: null, confirming: false, busy: false, error: null, modelUnavailable: false,
-  act: noop, generate: noop, resolve: noop, openConfirm: noop, cancelConfirm: noop, onPosterBroken: noop, ...over,
+  canvasSelected: false, lod: false, playing: false, brokenPoster: null, confirming: false, busy: false, error: null,
+  act: noop, resolve: noop, openConfirm: noop, cancelConfirm: noop, onPosterBroken: noop, ...over,
 });
 
 describe('the live card renders VideoCard with the design props of its state (S2-T15, W24)', () => {
@@ -362,7 +407,7 @@ describe('the unknown card has one control (H14, Q18)', () => {
       if (Array.isArray(n)) n.forEach(walk);
       else if (isValidElement(n)) {
         const el = n as ReactElement<{ children?: ReactNode; 'aria-label'?: string }>;
-        if (el.type === 'button' || (typeof el.type === 'function' && (el.type as { name?: string }).name === 'Button')) found.push(el);
+        if (el.type === 'button' || (typeof el.type === 'function' && ['Button', 'IconButton'].includes((el.type as { name?: string }).name ?? ''))) found.push(el);
         else if (typeof el.type === 'function') {
           // a Fragment-like wrapper is not used; function components other than Button are not expanded
         }
@@ -384,7 +429,6 @@ describe('the unknown card has one control (H14, Q18)', () => {
         confirming,
         shotId: 'SH05',
         act: () => void sendCardCommand(v, 'c1', 'retry'),
-        generate: () => void sendCardCommand(v, 'c1', 'generate'),
         resolve: (a) => void sendCardCommand(v, 'c1', a),
         openConfirm: () => void calls.push('open'),
         cancelConfirm: () => void calls.push('cancel'),
@@ -405,7 +449,7 @@ describe('the unknown card has one control (H14, Q18)', () => {
   it('pressing the glyph sends no command and opens the confirm, which hides the glyph', () => {
     const { v, ctx, calls } = harness();
     const closed = videoCardProps(v, ctx(false))!;
-    (buttons(closed.retryControl)[0]!.props as { onClick(): void }).onClick();
+    (buttons(closed.retryControl)[0]!.props as { onPress(): void }).onPress();
     expect(calls).toEqual(['open']);
     expect(sent.commands).toEqual([]);
     const open = videoCardProps(v, ctx(true))!;
@@ -415,29 +459,41 @@ describe('the unknown card has one control (H14, Q18)', () => {
     expect(renderToStaticMarkup(<>{open.footer}</>)).toContain('This may charge twice');
   });
 
+  it('V13-T09: Resubmit runs `check` first; only a non-match opens the unchanged confirm', async () => {
+    const { v } = harness();
+    const open = vi.fn();
+    sent.commands.length = 0;
+    sent.reply = { result: 'none' };
+    await checkThenConfirm(v, 'c1', open);
+    expect(sent.commands).toEqual([{ type: 'attempt.confirmUnknown', payload: { attemptId: 'a1', action: 'check' } }]);
+    expect(open).toHaveBeenCalledTimes(1);
+    sent.reply = { result: 'matched' };
+    await checkThenConfirm(v, 'c1', open);
+    expect(open).toHaveBeenCalledTimes(1); // matched: the card goes generating, no confirm
+    sent.reply = null;
+  });
+
   it('Cancel sends nothing; Confirm sends exactly one resubmit; Abandon sends abandon; no other control submits', () => {
     const { v, ctx, calls } = harness();
-    const [confirm, abandon, cancel] = buttons(videoCardProps(v, ctx(true))!.footer) as Array<ReactElement<{ onClick(): void }>>;
-    cancel!.props.onClick();
+    const [confirm, abandon, cancel] = buttons(videoCardProps(v, ctx(true))!.footer) as Array<ReactElement<{ onPress(): void }>>;
+    cancel!.props.onPress();
     expect(calls).toEqual(['cancel']);
     expect(sent.commands).toEqual([]);
-    confirm!.props.onClick();
+    confirm!.props.onPress();
     expect(sent.commands).toEqual([{ type: 'attempt.confirmUnknown', payload: { attemptId: 'a1', action: 'resubmit' } }]);
-    abandon!.props.onClick();
+    abandon!.props.onPress();
     expect(sent.commands.at(-1)).toEqual({ type: 'attempt.confirmUnknown', payload: { attemptId: 'a1', action: 'abandon' } });
     expect(sent.commands.map((c) => c.type)).toEqual(['attempt.confirmUnknown', 'attempt.confirmUnknown']);
   });
 
-  it('the glyph never sends retry, match or resubmit; a failed card\'s glyph is still the Retry button', () => {
+  it('the glyph never sends retry, match or resubmit; a failed card has no Retry control (DL-131: it is in the details panel)', () => {
     const { v, ctx } = harness();
-    (buttons(videoCardProps(v, ctx(false))!.retryControl)[0]!.props as { onClick(): void }).onClick();
+    (buttons(videoCardProps(v, ctx(false))!.retryControl)[0]!.props as { onPress(): void }).onPress();
     expect(sent.commands).toEqual([]);
     const failed = liveView(rowsFor('failed', { error: 'boom' }));
-    const p = videoCardProps(failed, ctxFor({ act: () => void sendCardCommand(failed, 'c1', 'retry') }))!;
-    const [retry] = buttons(p.retryControl);
-    expect(nameOf(retry!)).toBe('Retry');
-    (retry!.props as { onClick(): void }).onClick();
-    expect(sent.commands).toEqual([{ type: 'attempt.retry', payload: { attemptId: 'a1', asIs: true } }]);
+    const p = videoCardProps(failed, ctxFor())!;
+    expect(p.retryControl).toBeUndefined();
+    expect(p.message).toBe('boom');
   });
 });
 
@@ -492,12 +548,129 @@ describe('H10: the hover proxy cap', () => {
 
 describe('chained card waits (W23, C11)', () => {
   const ctx = ctxFor({ shotId: 'SH04' });
-  it('shows Waiting with a disabled Generate while the previous shot is not approved, Not generated after', () => {
+  it('shows Waiting while the previous shot is not approved, Not generated after', () => {
     const waiting = videoCardProps(view({ state: '', takeCount: 0, waitingOn: 'SH03' }), ctx)!;
     expect(waiting.state).toBe('waiting');
     expect(waiting.waitingFor).toBe('After SH03 is approved');
-    expect(waiting.showGenerate).toBe(true);
     const after = videoCardProps(view({ state: '', takeCount: 0, waitingOn: '' }), ctx)!;
     expect(after.state).toBe('empty');
+  });
+});
+
+describe('model warning actions (DL-93 (3), PL-54)', () => {
+  it('modelUnavailable with usable models: only Choose model', () => {
+    expect(warningActions(2)).toEqual({ chooseModel: true, openProviders: false });
+  });
+  it('no video model usable: only Open Providers', () => {
+    expect(warningActions(0)).toEqual({ chooseModel: false, openProviders: true });
+  });
+});
+
+describe('keyframe slots and stale chain (V14-T01)', () => {
+  const none: FrameSlot = { cardId: '', takeId: '', state: '', approved: false };
+  const chips = (over: Partial<FrameSlotsProps> = {}): string =>
+    renderToStaticMarkup(<FrameSlots projectId="p1" supportsFirst supportsLast start={none} end={none} busy={false} onSlot={() => undefined} {...over} />);
+
+  it('draws the frame slots in the details panel only when the model supports frames (DL-131)', () => {
+    expect(chips()).toContain('data-testid="frame-slots"');
+    expect(chips()).toContain('data-testid="frame-start"');
+    expect(chips()).toContain('data-testid="frame-end"');
+    expect(chips({ supportsLast: false })).not.toContain('frame-end');
+    expect(chips({ supportsFirst: false, supportsLast: false })).toBe('');
+  });
+
+  it('a chip shows the frame image once it has one, and names its action', () => {
+    const ready: FrameSlot = { cardId: 'c', takeId: 't', state: 'ready', approved: false, assetId: 'img1' };
+    const html = chips({ start: ready });
+    expect(html).toContain('src="app-media://p/p1/img1"');
+    expect(html).toContain('aria-label="Approve start frame"');
+    expect(html).toContain('aria-label="Generate end frame"');
+    expect(chips({ end: { ...ready, approved: true } })).toContain('aria-label="End frame approved"');
+    expect(chips({ start: { cardId: 'c', takeId: 't', state: 'generating', approved: false } })).toMatch(/aria-label="Start frame generating"[^>]*disabled=""|disabled=""[^>]*aria-label="Start frame generating"/);
+  });
+
+  it('the card itself draws no frame chip, model row or Generate (DL-131)', () => {
+    const p = videoCardProps(view({ state: '', takeCount: 0, shotKey: 'sh' }), ctxFor({ shotId: 'SH01' }))!;
+    const html = renderToStaticMarkup(<>{p.posterOverlay}{p.retryControl}{p.footer}</>);
+    expect(html).not.toMatch(/frame-|model-row|generate|Generate/);
+  });
+
+  it('picks the slot action from the keyframe card state', () => {
+    const s = (state: string, approved = false): FrameSlot => ({ cardId: 'c', takeId: 't', state, approved });
+    expect([slotAction(none), slotAction(s('')), slotAction(s('ready')), slotAction(s('ready', true)), slotAction(s('generating')), slotAction(s('failed'))]).toEqual(['add', 'generate', 'approve', 'none', 'none', 'generate']);
+  });
+
+  it('selectCardView reads the keyframe card ids and the stale marker of the shot', () => {
+    const store = createKineStore();
+    store.setState({
+      entities: {
+        cards: { v1: { kind: 'shot_video', shot_id: 'h1' }, k1: { kind: 'keyframe_start', shot_id: 'h1' }, k2: { kind: 'keyframe_end', shot_id: 'other' } },
+        shots: { h1: { stale_chain_at: 7 } },
+      },
+    } as never);
+    expect(selectCardView(store.getState(), 'v1')).toMatchObject({ startCard: 'k1', endCard: '', staleChain: true });
+  });
+});
+
+describe('CheckView (V14-T10)', () => {
+  const none = { busy: false, result: null, error: null, onCheck: () => undefined };
+  it('shows Check and no result before it is pressed', () => {
+    const out = renderToStaticMarkup(<CheckView {...none} />);
+    expect(out).toContain('>Check<');
+    expect(out).not.toContain('check-issues');
+  });
+  it('leaves the findings to the Issues list (DL-124), or says nothing was found', () => {
+    const out = renderToStaticMarkup(<CheckView {...none} result={{ ok: false, issues: [{ type: 'content_risk', severity: 'high', note: 'May be filtered', field: 'subjectAction' }] }} />);
+    expect(out).not.toContain('May be filtered');
+    expect(renderToStaticMarkup(<CheckView {...none} result={{ ok: true, issues: [] }} />)).toContain('No problems found');
+  });
+  it('is disabled while checking', () => {
+    expect(renderToStaticMarkup(<CheckView {...none} busy />)).toMatch(/disabled=""[^>]*>Checking…/);
+  });
+});
+
+describe('model health flag (V14-T11)', () => {
+  it('shows the flag text and a Use action that sends shot.update {modelId}', () => {
+    const v = view({ shotKey: 'h1', modelHealth: 'deprecated', replacementModelId: 'seedance-2.5' });
+    const html = renderToStaticMarkup(<ModelHealthRow v={v} disabled={false} />);
+    expect(html).toContain('Model deprecated');
+    expect(html).toContain('Use seedance-2.5');
+    void applyReplacement(v);
+    expect(sent.commands).toEqual([{ type: 'shot.update', payload: { shotId: 'h1', modelId: 'seedance-2.5' } }]);
+  });
+  it('removed without a replacement shows the flag and no action', () => {
+    const html = renderToStaticMarkup(<ModelHealthRow v={view({ shotKey: 'h1', modelHealth: 'removed' })} disabled={false} />);
+    expect(html).toContain('Model removed');
+    expect(html).not.toContain('Use ');
+  });
+});
+
+describe('shot pre-flight (V17-T16, C-06)', () => {
+  const issue = (severity: 'block' | 'warn', message: string) => ({ ruleId: 'r', severity, message });
+  it('the card draws no Generate for a block or a warn; the message lives in the panel (DL-131)', () => {
+    const v = view({ state: '', shotKey: 'sh' });
+    const p = videoCardProps(v, ctxFor({ shotId: 'SH01' }))!;
+    expect(renderToStaticMarkup(<>{p.footer}</>)).not.toContain('Generate');
+    expect(blockingMessage([issue('warn', 'x'), issue('block', 'first'), issue('block', 'second')])).toBe('first');
+  });
+  it('runs once on start and once per debounced change; a failure shows nothing', async () => {
+    vi.useFakeTimers();
+    const run = vi.fn().mockResolvedValue([]);
+    const show = vi.fn();
+    const r = createPreflightRunner(run, show);
+    r.start();
+    expect(run).toHaveBeenCalledTimes(1);
+    r.change();
+    vi.advanceTimersByTime(PREFLIGHT_DEBOUNCE_MS - 1);
+    r.change();
+    vi.advanceTimersByTime(PREFLIGHT_DEBOUNCE_MS - 1);
+    expect(run).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    expect(run).toHaveBeenCalledTimes(2);
+    run.mockRejectedValueOnce(new Error('x'));
+    r.start();
+    await vi.runAllTimersAsync();
+    expect(show).toHaveBeenLastCalledWith([]);
+    vi.useRealTimers();
   });
 });

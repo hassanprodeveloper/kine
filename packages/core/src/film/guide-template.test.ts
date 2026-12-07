@@ -1,6 +1,7 @@
-import type { FilmBrief } from '@kine/schema';
+import { GUIDE_HEADINGS, GUIDE_MAX_WORDS, type FilmBrief } from '@kine/schema';
 import { describe, expect, it } from 'vitest';
-import { GUIDE_HEADINGS, templateGuide, wordCount } from './guide-template';
+import { wordCount } from '../llm/steps/film-write-guide';
+import { templateGuide } from './guide-template';
 
 const brief: FilmBrief = { description: 'A lighthouse keeper finds a letter.', type: 'drama', style: 'anime', aspectRatio: '16:9', tone: ['warm', 'hopeful'], length: 'short' };
 
@@ -12,7 +13,7 @@ describe('templateGuide (DL-97)', () => {
   });
   it('is deterministic and under 800 words', () => {
     expect(templateGuide('Lamp', brief)).toBe(templateGuide('Lamp', brief));
-    expect(wordCount(templateGuide('Lamp', { ...brief, description: 'x '.repeat(240) }))).toBeLessThanOrEqual(800);
+    expect(wordCount(templateGuide('Lamp', { ...brief, description: 'x '.repeat(240) }))).toBeLessThanOrEqual(GUIDE_MAX_WORDS);
   });
   it('uses the style fragment and the brief text', () => {
     const md = templateGuide('Lamp', brief);

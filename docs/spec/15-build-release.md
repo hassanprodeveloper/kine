@@ -44,6 +44,7 @@ No Apple Developer ID, no Windows code-signing certificate, no app stores. Insta
 | Mechanism | **Notify + download link**, both platforms: at start and every 6 h the app reads the public GitHub Releases API of the Kine repo; a newer SemVer shows "Update available" with a link to the `.dmg`/`.zip`/`.exe`. **No silent install** (an unsigned/ad-hoc app is not a supported target for silent macOS updates). | DL-30 |
 | Channels | `latest` (stable) and `beta` (pre-releases, opt-in in Settings → About; the setting lives in app settings and reaches main over host RPC) | — |
 | Release repo | The Kine GitHub repo is made **public** before the first release; no token ships in the app. | DL-30 |
+| Implementation | `packages/core/src/app/update-check.ts` `startUpdateCheck` (started by `app-stream.module.ts`); app settings `updates.check` (boolean, default on) and `updates.channel` (`latest`\|`beta`); event `app.updateAvailable`. | V15-T02 |
 | Facts to check at slice 9 (GATE-R) | GitHub Releases API fields and rate limits for unauthenticated clients; pre-release flag semantics | — |
 
 ## 5. ffmpeg (LGPL)

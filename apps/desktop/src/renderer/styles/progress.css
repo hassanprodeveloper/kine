@@ -1,8 +1,0 @@
-/* DL-94 / U50: override of bundle.css .k-progress (read-only, level 0). Delete this file when bundle.css is fixed upstream.
- * The track clips its fill; the indeterminate fill slides with transform instead of margin-left, so it never leaves the track. */
-.k-progress{position:relative;overflow:hidden}
-.k-progress--indeterminate .k-progress__fill{animation:k-progress-slide 1.2s ease-in-out infinite}
-/* The stock k-slide moves margin-left, which escapes the track (DL-94); the same line carries kine-allow for the M3 keyframe-name rule. */
-@keyframes k-progress-slide{0%{transform:translateX(-100%)}100%{transform:translateX(285%)}} /* kine-allow */
-/* M5: bundle.css drops the animation under reduced motion; the fill then rests as a still 35 % bar. */
-@media (prefers-reduced-motion:reduce){.k-progress--indeterminate .k-progress__fill{transform:none}}

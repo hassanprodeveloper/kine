@@ -6,6 +6,9 @@ import { kineError } from '../errors';
 import { defineQuery } from './define';
 import { sceneFilmLook } from './scene-detail/film-look';
 import { lookUsed, previewAsset } from '../domain/look-used';
+import { readBible } from '../scene/bible';
+import { readSoundPlan } from '../scene/sound-plan';
+import { readPlan, readPlanStage } from '../scene/plan';
 import { sceneStatus } from '../domain/scene-status';
 
 interface SceneRow {
@@ -91,6 +94,10 @@ export const query = defineQuery({
       filmLook: sceneFilmLook(project?.style_json ?? null, scene.style_override_json),
       approved: scene.approved_at !== null,
       shotsNodeId: scene.shots_node_id,
+      bible: readBible(db, scene.id),
+      plan: readPlan(db, scene.id),
+      planStage: readPlanStage(db, scene.id),
+      soundPlan: readSoundPlan(db, scene.id),
     };
   },
 });

@@ -1,5 +1,6 @@
 // Video editor node (canvas-nodes.md): planned for v1.1, dashed, no fill, disabled button. In port only.
 // The header glyph (scissors) has no SCREEN-MAP key, so none is drawn.
+import { Button } from '../../ui/kit';
 import { NodeFrame, type NodeViewProps } from './NodeFrame';
 
 export function EditorNodeView(view: NodeViewProps) {
@@ -21,11 +22,11 @@ export function EditorNodeView(view: NodeViewProps) {
         </div>
         <div>Multi-track editor. Opens with the film already assembled from the Film node.</div>
       </div>
-      <div className="k-node__foot">
+      <div className="k-node__foot" data-part="foot">
         <span className="k-spacer" />
-        <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled>
+        <Button variant="secondary" size="sm" isDisabled>
           Open editor
-        </button>
+        </Button>
       </div>
     </NodeFrame>
   );

@@ -1,0 +1,1 @@
+{ "_note": "Synthetic; HTTP status and error.type for a running task are undocumented (A-V18-T06-3).", "response": { "status": 400, "body": { "type": "error", "error": { "type": "bad_request_error", "message": "Can't cancel while processing (2013)", "http_code": "400" }, "request_id": "r1" } } }

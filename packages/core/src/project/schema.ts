@@ -1,7 +1,7 @@
 // project.db tables created by migration 0000 (02 §3 + §5, Q-1-17). This file is the only project.db
 // schema owner (R-P1): `drizzle-kit generate --config drizzle.project.config.ts` turns it into migrations/project.
 // Migration 0001 (slice 2, R-P1, R-P1a): subject, look, identity, scene_subject, shot_look, dialogue_line.
-// Not created yet: idea (8.01), export_job, skill_use, project_skill_version (B.00).
+// Not created yet: skill_use, project_skill_version (B.00).
 import { sql, type SQL } from 'drizzle-orm';
 import {
   check,
@@ -23,6 +23,8 @@ import {
   ATTEMPT_STATES,
   ATTEMPT_TRIGGERS,
   CARD_KINDS,
+  EXPORT_KINDS,
+  EXPORT_STATES,
   FILM_CONTEXT_SOURCES,
   GUIDE_SOURCES,
   IDENTITY_KINDS,
@@ -41,17 +43,26 @@ import {
   PAUSE_REASONS,
   SCRIPT_SOURCES,
   SHOT_STATES,
+  STAGE_REASONS,
+  STAGE_STATUSES,
+  STAGE_SUBJECT_TYPES,
   SUBJECT_KINDS,
   STUDIO_MODALITIES,
   STUDIO_REFINE_STATES,
   TAKE_KINDS,
+  VARIANT_KINDS,
+  VIDEO_TYPES,
+  CREDIT_KINDS,
+  CREDIT_OWNERSHIP,
 } from '@kine/schema';
 
 /** `CHECK (<col> IN (...))` for an enum column; NULL passes (nullable columns). */
 const oneOf = (name: string, col: AnySQLiteColumn, values: readonly string[]): ReturnType<typeof check> =>
   check(name, sql`${col} IN (${sql.raw(values.map((v) => `'${v}'`).join(', '))})` as SQL);
 
-export const project = sqliteTable('project', {
+export const project = sqliteTable(
+  'project',
+  {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   slug: text('slug').notNull(),
@@ -66,7 +77,19 @@ export const project = sqliteTable('project', {
   pausedReason: text('paused_reason'),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
-});
+  /** DL-111: one of `VIDEO_TYPES`. */
+  videoType: text('video_type').notNull().default('custom'),
+  /** DL-111 (3): `ProjectPreferencesSchema`. */
+  preferencesJson: text('preferences_json').notNull().default('{}'),
+  /** DL-111 (6): `BenchmarkSchema`; null when unset. */
+  benchmarkJson: text('benchmark_json'),
+  /** DL-104: `StylePolicySchema`. */
+  stylePolicyJson: text('style_policy_json').notNull().default('{"inAssetImages":true,"inVideoPrompts":true}'),
+  /** DL-104: `StyleLockSchema`; null when no lock. */
+  styleLockJson: text('style_lock_json'),
+  },
+  (t) => [oneOf('project_video_type_check', t.videoType, VIDEO_TYPES)],
+);
 
 export const node = sqliteTable(
   'node',
@@ -110,11 +133,27 @@ export const scriptVersion = sqliteTable(
   ],
 );
 
+/** DL-106: a run of scenes; `implicit_sequence` holds every scene of a film that has no sequences (migration 0023). */
+export const sequence = sqliteTable(
+  'sequence',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id').notNull(),
+    ord: integer('ord').notNull(),
+    title: text('title').notNull(),
+    actLabel: text('act_label'),
+    summary: text('summary').notNull().default(''),
+    status: text('status').notNull().default('draft'),
+  },
+  (t) => [oneOf('sequence_status_check', t.status, ['draft', 'approved'])],
+);
+
 export const scene = sqliteTable(
   'scene',
   {
     id: text('id').primaryKey(),
     orderKey: text('order_key').notNull(),
+    sequenceId: text('sequence_id').notNull().default('implicit_sequence').references(() => sequence.id),
     folderName: text('folder_name').notNull().unique(),
     slugline: text('slugline'),
     summary: text('summary'),
@@ -128,8 +167,14 @@ export const scene = sqliteTable(
     scriptVersionId: text('script_version_id').references(() => scriptVersion.id),
     /** The scene's script text (written from S2-T07). */
     text: text('text'),
+    /** `SceneBible` JSON (V6-T01); null until set or written. */
+    bibleJson: text('bible_json'),
+    /** `ScenePlan` JSON (V6-T02); null until set or written. */
+    planJson: text('plan_json'),
+    /** `SoundPlan` JSON (V12-T01); null until set or written. */
+    soundJson: text('sound_json'),
   },
-  (t) => [index('scene_order_idx').on(t.orderKey)],
+  (t) => [index('scene_order_idx').on(t.orderKey), index('scene_sequence_idx').on(t.sequenceId)],
 );
 
 export const shot = sqliteTable(
@@ -156,6 +201,27 @@ export const shot = sqliteTable(
     uniqueIndex('shot_scene_folder_uq').on(t.sceneId, t.folderName),
     index('shot_scene_order_idx').on(t.sceneId, t.orderKey),
   ],
+);
+
+/** One viewing unit inside a shot (DL-105, V7-T01). Cuts tile the shot; one cut equals today's shot. */
+export const shotCut = sqliteTable(
+  'shot_cut',
+  {
+    id: text('id').primaryKey(),
+    shotId: text('shot_id')
+      .notNull()
+      .references(() => shot.id),
+    ord: integer('ord').notNull(),
+    startSec: real('start_sec').notNull(),
+    endSec: real('end_sec').notNull(),
+    framing: text('framing'),
+    angle: text('angle'),
+    move: text('move'),
+    action: text('action').notNull(),
+    dialogue: text('dialogue'),
+    refsJson: text('refs_json').notNull(),
+  },
+  (t) => [uniqueIndex('shot_cut_shot_ord_uq').on(t.shotId, t.ord)],
 );
 
 export const card = sqliteTable(
@@ -202,6 +268,8 @@ export const take = sqliteTable(
     status: text('status').notNull(),
     outputAssetId: text('output_asset_id'),
     reviewJson: text('review_json'),
+    /** V8-T03: DL-119 end state (TakeEndState JSON); NULL = none. */
+    endStateJson: text('end_state_json'),
     rejectReason: text('reject_reason'),
     approvedAt: integer('approved_at'),
     usageJson: text('usage_json'),
@@ -506,7 +574,13 @@ export const look = sqliteTable('look', {
   voiceRefAssetId: text('voice_ref_asset_id'),
   derivedFromLookId: text('derived_from_look_id'),
   panelCropsJson: text('panel_crops_json'),
-});
+  /** V14-T18: JSON array of `import` asset ids attached as references of this look's generations. */
+  referencesJson: text('references_json'),
+  /** DL-115: what this variant varies; NULL = unlabelled. */
+  variantKind: text('variant_kind'),
+},
+(t) => [oneOf('look_variant_kind_check', t.variantKind, VARIANT_KINDS)],
+);
 
 export const identity = sqliteTable(
   'identity',
@@ -577,3 +651,97 @@ export const dialogueLine = sqliteTable('dialogue_line', {
   text: text('text').notNull(),
   parenthetical: text('parenthetical'),
 });
+
+/** The stage ledger (DL-109, 02 §stage_record): one row per stage and scope. Project-scope rows use the project id as subject_id. */
+export const stageRecord = sqliteTable(
+  'stage_record',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => project.id),
+    subjectType: text('subject_type').notNull(),
+    subjectId: text('subject_id').notNull(),
+    stage: text('stage').notNull(),
+    status: text('status').notNull(),
+    reason: text('reason'),
+    updatedAt: integer('updated_at').notNull(),
+    reopenedAt: text('reopened_at'),
+    reopenCount: integer('reopen_count').notNull().default(0),
+  },
+  (t) => [
+    uniqueIndex('stage_record_subject_stage_uq').on(t.projectId, t.subjectType, t.subjectId, t.stage),
+    oneOf('stage_record_status_check', t.status, STAGE_STATUSES),
+    oneOf('stage_record_subject_type_check', t.subjectType, STAGE_SUBJECT_TYPES),
+    oneOf('stage_record_reason_check', t.reason, STAGE_REASONS),
+  ],
+);
+
+/** DL-101 (3): one export run. `out_dir` is the delivery destination; `tmp_rel_path` the render folder under the film root. */
+export const exportJob = sqliteTable(
+  'export_job',
+  {
+    id: text('id').primaryKey(),
+    kind: text('kind').notNull(),
+    paramsJson: text('params_json').notNull(),
+    state: text('state').notNull(),
+    progress: integer('progress').notNull().default(0),
+    outDir: text('out_dir'),
+    tmpRelPath: text('tmp_rel_path').notNull(),
+    outRelPath: text('out_rel_path'),
+    errorJson: text('error_json'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    finishedAt: integer('finished_at'),
+  },
+  (t) => [
+    oneOf('export_job_kind_check', t.kind, EXPORT_KINDS),
+    oneOf('export_job_state_check', t.state, EXPORT_STATES),
+    check('export_job_progress_check', sql`${t.progress} BETWEEN 0 AND 100`),
+  ],
+);
+
+/** V14-T05 (02 §3 idea): the premise and its expansion. One row per Idea node; `acts_json` is `[{name, summary}]`. */
+export const idea = sqliteTable(
+  'idea',
+  {
+    id: text('id').primaryKey(),
+    nodeId: text('node_id')
+      .notNull()
+      .unique()
+      .references(() => node.id),
+    premise: text('premise').notNull().default(''),
+    genre: text('genre'),
+    tone: text('tone'),
+    targetLengthMin: integer('target_length_min'),
+    audience: text('audience'),
+    logline: text('logline'),
+    synopsis: text('synopsis'),
+    actsJson: text('acts_json'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+);
+
+/** V12-T06 (02 `credit_entry`): the rights and credits ledger, one row per stored entry. */
+export const creditEntry = sqliteTable(
+  'credit_entry',
+  {
+    id: text('id').primaryKey(),
+    kind: text('kind').notNull(),
+    name: text('name').notNull(),
+    source: text('source'),
+    licence: text('licence'),
+    ownership: text('ownership').notNull(),
+    assetId: text('asset_id').references(() => asset.id, { onDelete: 'set null' }),
+    modelId: text('model_id'),
+    cleared: integer('cleared').notNull().default(0),
+    note: text('note'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    oneOf('credit_entry_kind_check', t.kind, CREDIT_KINDS),
+    oneOf('credit_entry_ownership_check', t.ownership, CREDIT_OWNERSHIP),
+    check('credit_entry_cleared_check', sql`${t.cleared} IN (0, 1)`),
+  ],
+);

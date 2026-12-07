@@ -2,13 +2,16 @@
 // A row schema describes one database row as better-sqlite3 returns it (column names as in 02);
 // every `*_json` column is validated on read: the output holds the parsed value.
 import * as z from "zod";
+import { CREDIT_KINDS, CREDIT_OWNERSHIP } from "./credits";
 import { KineErrorSchema } from "./errors";
 import { FilmBriefSchema } from "./film-brief";
+import { VideoTypeSchema } from "./preferences";
 import { ATTEMPT_STATES, PAUSE_REASONS } from "./events/attempt";
 import { ASSET_STATES } from "./events/asset";
 import { NODE_APPROVALS, NODE_STATES, NODE_TYPES } from "./events/node";
 import { SHOT_STATES } from "./events/shot";
 import { SUBJECT_KINDS } from "./llm/script-extract";
+import { StageRecordRowSchema } from "./stage";
 import { IssueCategorySchema, IssueSeveritySchema, IssueSourceSchema, LikelyCauseSchema } from "./issue";
 import { PanelCropsSchema } from "./panel-crops";
 
@@ -91,10 +94,14 @@ export const ProjectSettingsSchema = z.looseObject({
   resolution: z.string().nullable().optional(),
   duration: z.number().nullable().optional(),
   draftDefault: z.boolean().optional(),
+  /** DL-119: carry the previous shot's end state into the next shot's prompt (absent = on). */
+  carryContinuity: z.boolean().optional(),
   providerConcurrency: z.record(z.string(), z.number().int().positive()).optional(),
   timelineFps: z.union([z.literal(24), z.literal(25), z.literal(30)]).optional(),
   dialogueLanguage: z.string().optional(),
   autoDraftReview: z.boolean().optional(),
+  /** PL-51: `lessons.useAppLessons` — app-wide model lessons join retrieval for this film (default off). */
+  lessons: z.looseObject({ useAppLessons: z.boolean().optional() }).optional(),
 });
 export type ProjectSettings = z.output<typeof ProjectSettingsSchema>;
 
@@ -148,6 +155,11 @@ export const ProjectRowSchema = z.strictObject({
   updated_at: ms,
   script_current_version_id: z.string().nullable(),
   brief_json: jsonColumn(FilmBriefSchema).nullable(),
+  video_type: VideoTypeSchema,
+  preferences_json: z.string(),
+  benchmark_json: z.string().nullable(),
+  style_policy_json: z.string(),
+  style_lock_json: z.string().nullable(),
 });
 export type ProjectRow = z.output<typeof ProjectRowSchema>;
 
@@ -179,9 +191,22 @@ export const ScriptVersionRowSchema = z.strictObject({
 });
 export type ScriptVersionRow = z.output<typeof ScriptVersionRowSchema>;
 
+/** DL-106 `sequence` (02): a run of scenes; `implicit_sequence` holds every scene of a film without sequences. */
+export const SequenceRowSchema = z.strictObject({
+  id,
+  project_id: z.string(),
+  ord: z.number().int(),
+  title: z.string(),
+  act_label: z.string().nullable(),
+  summary: z.string(),
+  status: z.enum(["draft", "approved"]),
+});
+export type SequenceRow = z.output<typeof SequenceRowSchema>;
+
 export const SceneRowSchema = z.strictObject({
   id,
   order_key: z.string(),
+  sequence_id: z.string(),
   folder_name: z.string(),
   slugline: z.string().nullable(),
   summary: z.string().nullable(),
@@ -193,6 +218,11 @@ export const SceneRowSchema = z.strictObject({
   autopilot_json: jsonColumn(AutopilotSchema).nullable(),
   script_version_id: z.string().nullable(),
   text: z.string().nullable(),
+  /** V6-T01: `SceneBible` / `ScenePlan` JSON, kept as stored text (parsed by `readBible`). */
+  bible_json: z.string().nullable(),
+  plan_json: z.string().nullable(),
+  /** V12-T01: `SoundPlan` JSON, kept as stored text (parsed by `readSoundPlan`). */
+  sound_json: z.string().nullable(),
 });
 export type SceneRow = z.output<typeof SceneRowSchema>;
 
@@ -248,6 +278,8 @@ export const TakeRowSchema = z.strictObject({
   deleted_at: ms.nullable(),
   /** 0 | 1; used by Studio (16 §4), harmless in projects. */
   favorite: z.number().int().min(0).max(1),
+  /** V8-T03: TakeEndState JSON (DL-119); NULL = none. */
+  end_state_json: z.string().nullable(),
 });
 export type TakeRow = z.output<typeof TakeRowSchema>;
 
@@ -404,6 +436,11 @@ export const SubjectRowSchema = z.strictObject({
 });
 export type SubjectRow = z.output<typeof SubjectRowSchema>;
 
+/** DL-115: what a variant of an asset varies. */
+export const VARIANT_KINDS = ["outfit", "age", "condition"] as const;
+export const VariantKindSchema = z.enum(VARIANT_KINDS);
+export type VariantKind = z.output<typeof VariantKindSchema>;
+
 export const LookRowSchema = z.strictObject({
   id,
   subject_id: id,
@@ -415,6 +452,9 @@ export const LookRowSchema = z.strictObject({
   voice_ref_asset_id: z.string().nullable(),
   derived_from_look_id: z.string().nullable(),
   panel_crops_json: jsonColumn(PanelCropsSchema).nullable(),
+  /** V14-T18: asset ids of imported images attached as references of this look's generations. */
+  references_json: jsonColumn(z.array(z.string())).nullable(),
+  variant_kind: VariantKindSchema.nullable(),
 });
 export type LookRow = z.output<typeof LookRowSchema>;
 
@@ -493,10 +533,65 @@ export const IssueRowSchema = z.strictObject({
 });
 export type IssueRow = z.output<typeof IssueRowSchema>;
 
+/** DL-101 (3): export job row. `out_dir` is the picked destination (NULL until delivery), `tmp_rel_path` the render folder under the film root. */
+export const EXPORT_KINDS = ["clips", "edl", "fcpxml"] as const;
+export const ExportKindSchema = z.enum(EXPORT_KINDS);
+export const EXPORT_STATES = ["queued", "running", "done", "failed", "cancelled"] as const;
+export const ExportStateSchema = z.enum(EXPORT_STATES);
+export const ExportJobRowSchema = z.strictObject({
+  id,
+  kind: ExportKindSchema,
+  params_json: z.string(),
+  state: ExportStateSchema,
+  progress: z.number().int().min(0).max(100),
+  out_dir: z.string().nullable(),
+  tmp_rel_path: z.string(),
+  out_rel_path: z.string().nullable(),
+  error_json: jsonColumn(KineErrorSchema).nullable(),
+  created_at: ms,
+  updated_at: ms,
+  finished_at: ms.nullable(),
+});
+export type ExportJobRow = z.output<typeof ExportJobRowSchema>;
+
+/** V14-T05 (02 §3 idea): one row per Idea node; `acts_json` is `[{name, summary}]` (null before the first expansion). */
+export const IdeaRowSchema = z.strictObject({
+  id,
+  node_id: id,
+  premise: z.string(),
+  genre: z.string().nullable(),
+  tone: z.string().nullable(),
+  target_length_min: z.number().int().nullable(),
+  audience: z.string().nullable(),
+  logline: z.string().nullable(),
+  synopsis: z.string().nullable(),
+  acts_json: z.string().nullable(),
+  updated_at: ms,
+});
+export type IdeaRow = z.output<typeof IdeaRowSchema>;
+
+/** V12-T06 (02 `credit_entry`): one row per stored ledger entry. */
+export const CreditEntryRowSchema = z.strictObject({
+  id,
+  kind: z.enum(CREDIT_KINDS),
+  name: z.string(),
+  source: z.string().nullable(),
+  licence: z.string().nullable(),
+  ownership: z.enum(CREDIT_OWNERSHIP),
+  asset_id: z.string().nullable(),
+  model_id: z.string().nullable(),
+  cleared: z.number().int().min(0).max(1),
+  note: z.string().nullable(),
+  created_at: ms,
+  updated_at: ms,
+});
+export type CreditEntryRow = z.output<typeof CreditEntryRowSchema>;
+
 export const PROJECT_ROW_SCHEMAS = {
   project: ProjectRowSchema,
   node: NodeRowSchema,
   script_version: ScriptVersionRowSchema,
+  sequence: SequenceRowSchema,
   scene: SceneRowSchema,
   shot: ShotRowSchema,
   card: CardRowSchema,
@@ -521,4 +616,12 @@ export const PROJECT_ROW_SCHEMAS = {
   guide_rev: GuideRevRowSchema,
   // Slice 20 (migration 0009, DL-99)
   issue: IssueRowSchema,
+  // V2-T02 (migration 0011, DL-109)
+  stage_record: StageRecordRowSchema,
+  // V16-T07 (migration 0016, DL-101)
+  export_job: ExportJobRowSchema,
+  // V14-T05 (migration 0017)
+  idea: IdeaRowSchema,
+  // V12-T06 (migration 0021)
+  credit_entry: CreditEntryRowSchema,
 } as const;

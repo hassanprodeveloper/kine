@@ -1,6 +1,6 @@
 // The project style block (DL-15, PRD :157-160) and its single prompt-injection function (Q-2-15, Q-2-23).
 // Sheet prompts (2.06) and shot prompts (3.01) both call `styleBlockText`; nothing else formats the block.
-import { ProjectStyleSchema } from '@kine/schema';
+import { ProjectStyleSchema, type StyleLock } from '@kine/schema';
 
 /** The five fields of `project.style_json` / `scene.style_override_json` (02 §3). */
 export interface StyleBlock {
@@ -46,4 +46,13 @@ export function styleBlockText(project: StyleBlock | null, sceneOverride: StyleB
   const free = block['freeText'];
   if (fields.length === 0) return free === undefined ? null : `Style: ${free}`;
   return free === undefined ? `Style: ${fields.join('; ')}.` : `Style: ${fields.join('; ')}. ${free}`;
+}
+
+const AXIS_LABELS = [['lens', 'lens'], ['light', 'light'], ['palette', 'palette'], ['filmLook', 'film look'], ['texture', 'texture'], ['pace', 'pace']] as const;
+
+/** `Style lock: <label> <words>; ….` over the non-blank axes, or null (no lock or all axes blank). */
+export function styleLockText(lock: StyleLock | null): string | null {
+  if (lock === null) return null;
+  const axes = AXIS_LABELS.filter(([k]) => lock.axes[k].trim() !== '').map(([k, label]) => `${label} ${lock.axes[k].trim()}`);
+  return axes.length === 0 ? null : `Style lock: ${axes.join('; ')}.`;
 }

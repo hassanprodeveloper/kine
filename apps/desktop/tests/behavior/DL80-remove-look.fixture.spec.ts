@@ -22,7 +22,7 @@ test('DL80 Remove confirms and removes the section', async ({ page }) => {
   await openDaniel(page);
   await section(page, 'Look 2').getByRole('button', { name: 'Remove' }).click();
   await expect(page.getByText('Remove Look 2? Its sheet images stay in the film folder.')).toBeVisible();
-  await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(section(page, 'Look 2')).toHaveCount(0);
   await expect(panel(page).getByTestId('variant-section')).toHaveCount(2);
 });
@@ -30,7 +30,7 @@ test('DL80 Remove confirms and removes the section', async ({ page }) => {
 test('DL80 a look a shot uses is refused with its message inline', async ({ page }) => {
   await openDaniel(page);
   await section(page, 'Look 3').getByRole('button', { name: 'Remove' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(section(page, 'Look 3').getByRole('alert')).toContainText('Used by 1 shot');
   await expect(section(page, 'Look 3')).toHaveCount(1);
 });

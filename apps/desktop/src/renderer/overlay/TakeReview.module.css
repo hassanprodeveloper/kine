@@ -1,0 +1,63 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  border: 1px solid var(--border-strong);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.score {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.note {
+  color: var(--text-secondary);
+}
+
+.sheet {
+  display: block;
+  max-width: 100%;
+  border-radius: var(--radius-md);
+}
+
+.strips {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* Width of the Reopen plan confirm (460, as scene-approve-confirm.html); `react-aria-Modal` stays on the element. */
+.confirm.confirm {
+  width: 460px;
+  max-width: min(460px, calc(100% - 2 * var(--space-6)));
+}
+
+.error {
+  color: var(--danger-text);
+}

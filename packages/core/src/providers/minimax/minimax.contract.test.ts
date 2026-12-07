@@ -94,6 +94,19 @@ describe('minimax error mapping (05 §2 MiniMax rows)', () => {
   });
 });
 
+describe('minimax error bodies as documented (wire §4, 2026-12-05)', () => {
+  it('reads the internal code from the trailing (NNNN) of the message and ignores the string http_code', () => {
+    const e = { type: 'error', error: { type: 'authorized_error', message: 'login fail: Please carry the API secret key (2049)', http_code: '401' }, request_id: 'r' };
+    expect(mapMinimaxError(401, e, 'after_send', 0)).toMatchObject({ code: 'auth_invalid', providerCode: '2049' });
+    const c = { error: { type: 'rate_limit_error', message: 'rate limit exceeded(task concurrency) (1045)', http_code: '429' } };
+    expect(mapMinimaxError(429, c, 'after_send', 0)).toMatchObject({ code: 'rate_limited', providerCode: '1045', retryable: true });
+  });
+  it('a task error in a 200 response falls back to its http_code and base_resp', () => {
+    expect(mapMinimaxError(200, { error: { message: 'x', http_code: '422' } }, 'after_send', 0).code).toBe('content_rejected');
+    expect(mapMinimaxError(200, { base_resp: { status_code: 1008 }, error: { message: 'x' } }, 'after_send', 0).code).toBe('quota_exhausted');
+  });
+});
+
 describe('minimax client tasks', () => {
   it('status uses GET /v2/query/video_generation/{task_id}', async () => {
     const { pool, client } = setup();

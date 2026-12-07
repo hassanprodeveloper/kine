@@ -11,6 +11,10 @@ export const SheetGenerateExistingSchema = z.strictObject({
   /** The look description typed in the Generate sheet dialog (DL-85); used for the default prompt when `prompt` is omitted. */
   description: z.string().trim().optional(),
   modelId: z.string().min(1).optional(),
+  /** V4-T10 (DL-115): make a cheap draft first; unset follows the project default. */
+  draft: z.boolean().optional(),
+  /** V2-T07: spend again even when a live take of the same intent exists. */
+  force: z.boolean().optional(),
 });
 export const SheetGeneratePayloadSchema = SheetGenerateExistingSchema;
 
@@ -27,7 +31,7 @@ export const SheetWritePromptPayloadSchema = z.strictObject({
   fromTakeId: UlidSchema.optional(),
 });
 export const SheetWritePromptResultSchema = z.strictObject({ prompt: z.string().min(1) });
-export const SheetGenerateResultSchema = z.strictObject({ cardId: UlidSchema, takeIds: z.array(UlidSchema) });
+export const SheetGenerateResultSchema = z.strictObject({ cardId: UlidSchema, takeIds: z.array(UlidSchema), deduped: z.literal(true).optional() });
 
 /** `sheet.upload` (S4-T02, A-31; DL-84): one picked PNG/JPG becomes a take of an existing variant's sheet; the file path comes from `sheet.probeUpload`. */
 export const SheetUploadPayloadSchema = z.strictObject({
@@ -39,7 +43,8 @@ export const SheetUploadResultSchema = z.strictObject({ lookId: UlidSchema, card
 /** DL-98: revise or extend a sheet take; a new take is created. */
 export const SheetRevisePayloadSchema = z.strictObject({
   lookId: UlidSchema,
-  fromTakeId: UlidSchema,
+  /** Omitted = edit by prompt (V4-T04): the take whose image is the look's locked sheet. */
+  fromTakeId: UlidSchema.optional(),
   instruction: z.string().trim().min(1),
   issueIds: z.array(UlidSchema).optional(),
   mode: z.enum(["revise", "extend"]),

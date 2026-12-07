@@ -1,0 +1,47 @@
+@import './theme.css';
+
+.react-aria-ModalOverlay {
+  /* A-U0-T07-1: starts below the title bar so the window stays draggable and the traffic lights usable.
+     A-U0-T07-3: fixed to the window (React Aria's --page-height is the whole scrolling page, not the window). */
+  position: fixed;
+  inset: var(--layout-titlebar) 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in oklab, var(--kit-ink) 50%, transparent);
+  overflow: clip;
+  z-index: var(--z-modal);
+  font-family:var(--font-sans);
+  font-size: var(--font-size);
+
+  &[data-entering] {
+  }
+
+  &[data-exiting] {
+  }
+}
+
+.react-aria-Modal {
+  /* DUX5: never larger than the overlay area minus a --space-6 margin on every side. */
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 2 * var(--space-6));
+  max-width: min(500px, calc(100% - 2 * var(--space-6)));
+  --kit-shadow: 0 8px 32px color-mix(in oklab, var(--kit-ink) 20%, transparent);
+  box-shadow:var(--kit-shadow);
+  border-radius: var(--kit-radius-xl);
+  background: var(--overlay-background);
+  color: var(--text-color);
+  outline: 1px solid var(--overlay-border);
+  width: max-content;
+
+  &[data-entering] {
+  }
+
+  .react-aria-TextField {
+    margin-bottom: 8px;
+  }
+}
+
+

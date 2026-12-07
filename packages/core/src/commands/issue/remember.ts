@@ -22,3 +22,5 @@ export const command = defineCommand({
     return { lessonId };
   },
 });
+
+export const meta = { riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' } as const;

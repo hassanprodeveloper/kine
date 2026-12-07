@@ -32,6 +32,10 @@ Baseline: Electron security checklist https://www.electronjs.org/docs/latest/tut
 | Re-encrypt | `decryptStringAsync` returns `shouldReEncrypt` → re-encrypt and store | same |
 | Never written to | project folders, sidecars, events, logs, crash reports, `context/runs/` | — |
 
+### Demo mode (DL-108)
+
+In `app.mode = 'demo'` the engine never calls `secrets.get` and never opens the vault; the `demo` provider and backend need no credentials, and no key is created for them. A network guard asserts zero outbound provider requests ([14](14-testing.md#demo-mode-dl-108)). Demo data lives in `<userData>/demo/`, apart from live projects and keys.
+
 ## 3. Renderer isolation
 
 | Setting | Value |
@@ -42,7 +46,7 @@ Baseline: Electron security checklist https://www.electronjs.org/docs/latest/tut
 | `webSecurity` | true |
 | `allowRunningInsecureContent` | false |
 | Remote content | none; renderer loads only bundled files from the custom **`app://`** scheme (DL-25): `protocol.registerSchemesAsPrivileged` (before `ready`, once; `standard`, `secure`, `supportFetchAPI`) + `protocol.handle('app', …)` serving files from the app bundle with path-escape rejection; the app origin is `app://<host>` (host fixed by task 1.05). Never `loadFile`/`file:`. Dev server only in dev builds (`ELECTRON_RENDERER_URL`). Sources: https://www.electronjs.org/docs/latest/api/protocol · https://www.electronjs.org/docs/latest/tutorial/security (avoid `file://`, use custom protocols) |
-| Preload surface | `window.kine.post / onMessage / onPortReset` only ([03](03-api-contract.md#6-typed-ipc-bridge-desktop-transport)) |
+| Preload surface | `window.kine.post / onMessage / onPortReset / onEngineFatal / relaunch / getPathForFile` only (main accepts `relaunch` only after the engine went fatal) ([03](03-api-contract.md#6-typed-ipc-bridge-desktop-transport)) |
 | New windows | `setWindowOpenHandler(() => ({action:'deny'}))`; links go through `shell.openExternal(url)` (returns `Promise<void>`) with an allowlist: `https:` only and **exact hosts** that the UI actually links to (provider consoles/docs, Claude Code docs, GitHub), one constant list in main; anything else is dropped and logged (ruling 2026-11-28, PLAN PL-6). https://www.electronjs.org/docs/latest/api/shell |
 | Navigation | `will-navigate` / `will-redirect` → `preventDefault` unless same app origin |
 | Permissions | Deny all, except microphone for voice recording (slice 5): `session.setPermissionRequestHandler((webContents, permission, callback, details) => …)` allows only `permission === 'media'` with `details.mediaTypes` exactly `['audio']`, `details.securityOrigin` = the `app://kine` origin and `details.isMainFrame`; `session.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => …)` allows only `'media'` with `details.mediaType === 'audio'` from that origin (whether getUserMedia needs the check handler is UNVERIFIED, so both are installed). macOS: `systemPreferences.getMediaAccessStatus('microphone')` (`not-determined`\|`granted`\|`denied`\|`restricted`\|`unknown`) and `systemPreferences.askForMediaAccess('microphone')` → `Promise<boolean>` (no prompt once denied); `NSMicrophoneUsageDescription` via electron-builder `mac.extendInfo`. The `com.apple.security.device.audio-input` entitlement applies to hardened-runtime apps; V1 builds have hardened runtime off (DL-30), so it is not required. Windows: only the global "Let desktop apps access your microphone" setting; prompt behaviour UNVERIFIED. Sources (docs 2026-11-28, `docs/research/2026-11-28/Q-5-1.md`): https://www.electronjs.org/docs/latest/api/session · https://www.electronjs.org/docs/latest/api/structures/media-access-permission-request · https://www.electronjs.org/docs/latest/api/system-preferences · https://www.electron.build/docs/mac/ · https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.device.audio-input |
@@ -75,16 +79,19 @@ Flipped at package time by electron-builder v26 `electronFuses` (before signing;
 | `GrantFileProtocolExtraPrivileges` | off | app uses `app-media://`, not `file:` |
 | `LoadBrowserProcessSpecificV8Snapshot` | off (default) | |
 
+Fuses do not cover `--remote-debugging-*`. A packaged build whose argv holds a `--remote-debugging-*` or `--inspect*` switch logs it and exits 1 before `app.whenReady` (DL-116); dev and test builds are unchanged.
+
 CI asserts fuses with `npx @electron/fuses read --app <path>`.
 
 ## 5. Logs and crash reports
 
 | Rule | Decision |
 |---|---|
-| Logger | `pino` in engine and main; files in `<userData>/logs/`, rotated 10 × 10 MB |
+| Logger | `pino` in main; the engine writes through the `diagnostics` service (below); files in `<userData>/logs/`, rotated 10 × 10 MB |
 | Redaction paths | `*.authorization`, `*.Authorization`, `*.apiKey`, `*.api_key`, `*.key`, `*.secret`, `*.token`, `*.accessKey`, `*.secretKey`, `headers.*`, `*.b64_json`, `*.image_url.url` |
 | Value scrubber | every decrypted secret registered in a scrubber set; any log string containing it is replaced with `***<last4>` |
 | Payloads | data URIs and base64 truncated to 64 chars; prompts logged at `debug` only, never with images; provider raw responses logged only with redaction and size cap 8 KB |
+| Implementation | `packages/core/src/diagnostics/redact.ts` `redact` (plus `capSerialized`, `scrubError`) and the `diagnostics` service (`log`, `count`, `counters`, `registerSecret`) in `diagnostics.module.ts`; the sink is injected (stderr at `warn` in the engine, no-op in tests); the file sink (V17, Q-V17-5) writes JSON lines to `<userData>/logs/engine.log`, rotated at 10 MB with 10 files kept (`engine.log.1` … `engine.log.9`), in `packages/core/src/diagnostics/` using `node:fs` (no pino in the engine) |
 | Crash reports | `crashReporter.start({ uploadToServer: false })` — minidumps local only; "Open crash folder" in Settings; nothing reaches us |
 | Telemetry | none |
 

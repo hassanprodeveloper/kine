@@ -16,6 +16,7 @@ const row = {
   waitingJobs: 0,
   running: 1,
   spend: null,
+  settings: [{ family: "seedance", concurrency: null, accountTier: null, enabled: true, concurrencyDefault: 3, concurrencyMax: 10 }],
 };
 
 describe("provider.list schema", () => {

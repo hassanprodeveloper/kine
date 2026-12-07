@@ -1,0 +1,45 @@
+/* The generation form on kit controls (U6-T01); the kit's Disclosure and NumberField fixes landed in U10-T06. */
+.form.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  width: 100%;
+}
+
+/* The kit Disclosure (U10-T06) is full width; the header takes the Prop label size. */
+.form.form :global(.disclosure-button) {
+  font-size: calc(1em * 13 / 16); /* the 13px of the Prop labels; the kit header inherits a 16px 1em */
+  padding-inline: 0;
+}
+
+.form.form :global(.react-aria-DisclosurePanel) div {
+  padding: 0;
+}
+
+.form.form :global(.react-aria-DisclosurePanel) > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+/* Selects in a Prop row (Model, Resolution, Looks) take the control column; the Model select is drawn by InspectorLive, hence the global scope. */
+:global(.k-prop__value):global(.k-prop__value) :global(.react-aria-Select) {
+  width: 100%;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+}
+
+/* The Model select takes the whole row (label above): "Default · Seedance 2.5" no longer truncates in the control column (DESIGN-CHECKS 3). */
+.modelRow.modelRow :global(.k-prop) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--spacing-1);
+}
+
+.modelRow.modelRow :global(.k-prop__label) {
+  width: auto;
+}

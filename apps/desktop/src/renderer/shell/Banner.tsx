@@ -1,4 +1,5 @@
 // App-wide banner slot (app-shell.md, Banner.md, G4): directly under the title bar, one at a time, the most severe wins.
+import { Button } from '../ui/kit';
 import { Icon, type IconKey } from './icons';
 
 export interface BannerSpec {
@@ -26,9 +27,9 @@ export function BannerSlot({ banners }: { banners: readonly (BannerSpec | null |
       <Icon name={b.icon} size={16} />
       <span className="k-banner__text">{b.text}</span>
       {b.action !== undefined ? (
-        <button type="button" onClick={b.action.onClick}>
+        <Button variant="secondary" size="sm" onPress={b.action.onClick}>
           {b.action.label}
-        </button>
+        </Button>
       ) : null}
     </div>
   );

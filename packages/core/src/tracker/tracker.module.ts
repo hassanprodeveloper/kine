@@ -8,7 +8,10 @@ import type { SettingsRepo } from '../app/settings';
 import type { Catalog } from '../catalog';
 import { transitionAttempt, type AttemptState } from '../domain/attempt';
 import { kineError } from '../errors';
-import type { Timers } from '../host/ports';
+import { createDraftBatcher, draftsReady, forwardNotifications, type DraftBatcher } from '../events/notify';
+import type { Notifier, Timers } from '../host/ports';
+import type { Diagnostics } from '../diagnostics/diagnostics.module';
+import { scrubError } from '../diagnostics/redact';
 import { defineModule } from '../modules';
 import type { OpenProject, ProjectService } from '../project/service';
 import { createProviderPauses, pausingCode, type ProviderPauses } from '../providers/pause';
@@ -18,10 +21,13 @@ import { saveB64ToAsset } from '../storage/save-b64';
 import { backoffDelayMs } from './backoff';
 import { createDirtyFlusher, type DirtyFlusher } from './flusher';
 import { durationBucket, expectedSec, jitter, latencyKey, nextPollDelayMs, seedLatencySec, updateEwma } from './interval';
-import { createLimiter, manifestLimits, type ProviderLimits } from './limiter';
+import { createLimiter, manifestLimits, settingsLimits, type ProviderLimits } from './limiter';
+import { createProviderSettingsRepo } from '../app/provider-settings';
+import type { PollSettings } from '../providers/adapters';
 import { createPoller, type PollEntry } from './poller';
 import { clearResultUrls, rememberResultUrl } from './result-urls';
 import { submitAttempt } from './submitter';
+import { syncShotStageEngine } from '../stages/shot-stage';
 
 declare module '../modules' {
   interface EngineServices {
@@ -47,10 +53,18 @@ export interface TrackerDeps {
   now(): number;
   random(): number;
   timers: Timers;
+  /** V14-T08: committed `notification.raised` events go here (desktop: host RPC `notify`). */
+  notifier?: Notifier;
+  /** V15-T05: called with the number of running attempts (held slots) each time it changes (desktop: host RPC `jobs.inFlight`). */
+  onInFlight?(count: number): void;
+  /** Draft batch window, default 60 s (09 §3). */
+  draftWindowMs?: number;
   projects: Pick<ProjectService, 'onOpened' | 'onClosed'>;
   catalog: Pick<Catalog, 'get'>;
-  /** From `ctx.get('byteplusAdapters').for` (Q-1-100). */
+  /** From `ctx.get('adapters').for` (Q-1-100). */
   adapterFor(modelId: string): ModelAdapter | undefined;
+  /** From `ctx.get('adapters').pollSettings`; absent = every provider polls with the default settings. */
+  pollSettingsFor?(provider: string): PollSettings | undefined;
   settings: Pick<SettingsRepo, 'get' | 'set'>;
   downloader: Pick<Downloader, 'download'> & Partial<Pick<Downloader, 'probe'>>;
   limits?: ProviderLimits;
@@ -60,6 +74,8 @@ export interface TrackerDeps {
   downloadDispatcher?: Dispatcher;
   /** Diagnostics hook (the engine's `diagnose` pattern); receives the raw error, the tracker also keeps a scrubbed copy. */
   onError?(where: string, e: unknown): void;
+  /** Engine diagnostics port (V15-T08): error counter per module; absent in unit rigs. */
+  diagnostics?: Pick<Diagnostics, 'count'>;
 }
 
 export interface TrackerStats {
@@ -70,7 +86,7 @@ export interface TrackerStats {
   polling: number;
   slotsInUse(slotKey: string): number;
   /** Why the tracker is paused (`offline`, H15), null while running. */
-  pauseReason: 'offline' | null;
+  pauseReason: 'offline' | 'disk_full' | null;
 }
 
 export interface Tracker {
@@ -92,7 +108,7 @@ export interface Tracker {
   /** Puts a `generating` attempt (e.g. one just matched by `attempt.confirmUnknown`) on the wheel, due now, holding its slot. */
   track(projectId: string, attemptId: string): boolean;
   /** Offline / provider paused (07 §3): the wheel and the queue make no calls. */
-  pause(reason?: 'offline'): void;
+  pause(reason?: 'offline' | 'disk_full'): void;
   resume(): void;
   /** `provider.resume` (PV4): releases that provider's `provider_paused` attempts to the scheduler in script order; returns how many. */
   releaseProvider(provider: string): number;
@@ -174,9 +190,6 @@ function requestFacts(json: string): RequestFacts | undefined {
   return { resolution: r.data.settings.resolution ?? '', durationSec: r.data.durationSec ?? 0, relPath: r.data.relPath, role: role as AssetRole };
 }
 
-/** Strips URLs: diagnostics never carry result or API URLs (07 §9 "URLs kept in memory only"). */
-const scrub = (e: unknown): string => (e instanceof Error ? e.message : String(e)).replace(/https?:\/\/\S+/gi, '<url>').slice(0, 300);
-
 export function createTracker(deps: TrackerDeps): Tracker {
   const limits = deps.limits ?? manifestLimits;
   const limiter = createLimiter({ now: deps.now });
@@ -187,22 +200,34 @@ export function createTracker(deps: TrackerDeps): Tracker {
   const diag: { errors: number; last: string | undefined } = { errors: 0, last: undefined };
   const report = (where: string, e: unknown) => {
     diag.errors++;
-    diag.last = `${where}: ${scrub(e)}`;
+    diag.last = `${where}: ${scrubError(e)}`;
+    deps.diagnostics?.count('tracker', 'error');
     try {
       deps.onError?.(where, e);
     } catch {
       // a diagnostics hook must never break the tracker
     }
   };
+  let lastInFlight = 0;
+  const emitInFlight = () => {
+    if (holds.size === lastInFlight) return;
+    lastInFlight = holds.size;
+    try {
+      deps.onInFlight?.(lastInFlight);
+    } catch {
+      // a host hook must never break the tracker
+    }
+  };
   const releaseHold = (attemptId: string) => {
     const h = holds.get(attemptId);
     if (h === undefined) return;
     holds.delete(attemptId);
+    emitInFlight();
     limiter.release(h.slotKey);
     schedulePump();
   };
   let paused = false;
-  let pauseReason: 'offline' | null = null;
+  let pauseReason: 'offline' | 'disk_full' | null = null;
   let pumpQueued = false;
   let pumpTimer: unknown;
   let pumpTimerArmed = false;
@@ -250,6 +275,7 @@ export function createTracker(deps: TrackerDeps): Tracker {
             { type: 'attempt.updated', entityId: attemptId, data: { state: next.state, pause_reason: null, error: p.error ?? null, finished_at: finished } },
             { type: 'take.upserted', entityId: row.take_id, data: { status: next.state, finished_at: finished, ...(p.usage ? { usage: p.usage } : {}) } },
           ]);
+          syncShotStageEngine(tx, project, deps.now(), row.take_id);
         }
       }
     });
@@ -293,6 +319,7 @@ export function createTracker(deps: TrackerDeps): Tracker {
             continue;
           }
           holds.set(q.attemptId, { pt, slotKey: spec.slotKey });
+          emitInFlight();
         }
         pt.queue.splice(pt.queue.indexOf(q), 1);
         void run(pt, q);
@@ -313,8 +340,15 @@ export function createTracker(deps: TrackerDeps): Tracker {
     pt.known.delete(q.attemptId);
     try {
       pt.project.tx((tx) => {
+        // One OS notification per pause (09 §3): only the first held attempt raises it (shortcut: per film, not per provider).
+        const first = tx.sqlite.prepare("SELECT 1 FROM attempt WHERE pause_reason = 'provider_paused' LIMIT 1").get() === undefined;
         tx.sqlite.prepare("UPDATE attempt SET pause_reason = 'provider_paused' WHERE id = ? AND state = 'waiting'").run(q.attemptId);
-        pt.project.events.emit([{ type: 'attempt.updated', entityId: q.attemptId, data: { state: 'waiting', pause_reason: 'provider_paused' } }]);
+        pt.project.events.emit([
+          { type: 'attempt.updated', entityId: q.attemptId, data: { state: 'waiting', pause_reason: 'provider_paused' } },
+          ...(first
+            ? [{ type: 'notification.raised' as const, entityId: q.attemptId, data: { kind: 'paused' as const, title: 'Generation paused', body: 'A provider is paused. Waiting shots resume when you resume it.', target: { projectId: pt.project.id } } }]
+            : []),
+        ]);
       });
     } catch (e) {
       report('hold-paused', e);
@@ -460,6 +494,7 @@ export function createTracker(deps: TrackerDeps): Tracker {
     random: deps.random,
     timers: deps.timers,
     adapterFor: deps.adapterFor,
+    ...(deps.pollSettingsFor !== undefined ? { pollSettingsFor: deps.pollSettingsFor } : {}),
     onError: (e) => {
       report('poller', e);
       // A poll answered with quota / auth pauses the provider's new submits; running jobs keep polling (09 §3).
@@ -626,6 +661,7 @@ export function createTracker(deps: TrackerDeps): Tracker {
     if (spec === undefined) return false;
     limiter.hold(spec.slotKey);
     holds.set(attemptId, { pt, slotKey: spec.slotKey });
+    emitInFlight();
     return true;
   }
 
@@ -639,6 +675,28 @@ export function createTracker(deps: TrackerDeps): Tracker {
     return false;
   }
 
+  // ------------------------------------------------------------------------------------------------ notifications (V14-T08)
+  function noteReady(project: OpenProject, batcher: DraftBatcher, takeId: string): void {
+    try {
+      const r = project.db.sqlite
+        .prepare("SELECT s.scene_id AS scene_id FROM take t JOIN card c ON c.id = t.card_id JOIN shot s ON s.id = c.shot_id WHERE t.id = ? AND t.kind = 'draft'")
+        .get(takeId) as { scene_id: string } | undefined;
+      if (r !== undefined) batcher.add(r.scene_id);
+    } catch (e) {
+      report('notify.ready', e);
+    }
+  }
+
+  function raiseDraftsReady(project: OpenProject, sceneId: string, count: number): void {
+    try {
+      const sc = project.db.sqlite.prepare('SELECT folder_name FROM scene WHERE id = ?').get(sceneId) as { folder_name: string } | undefined;
+      const data = draftsReady(project.id, sceneId, sc?.folder_name ?? '', count);
+      project.tx(() => project.events.emit([{ type: 'notification.raised', entityId: sceneId, data }]));
+    } catch (e) {
+      report('notify.raise', e);
+    }
+  }
+
   // ------------------------------------------------------------------------------------------------ projects
   function attach(project: OpenProject): void {
     if (projects.has(project.id) || project.readOnly) return;
@@ -649,11 +707,26 @@ export function createTracker(deps: TrackerDeps): Tracker {
       queue: [],
       known: new Set(),
       waits: new Map(),
-      off: project.events.on('attempt.updated', (e) => {
-        if (e.data.state === 'waiting') enqueue(pt, e.entityId);
-      }),
+      off: () => undefined,
       closed: false,
     };
+    // V14-T08: a draft turning ready is counted per scene; one `drafts_ready` per batch window. Notifications reach the host notifier.
+    const batcher: DraftBatcher = createDraftBatcher({
+      timers: deps.timers,
+      ...(deps.draftWindowMs !== undefined ? { windowMs: deps.draftWindowMs } : {}),
+      flush: (sceneId, count) => raiseDraftsReady(project, sceneId, count),
+    });
+    const offs = [
+      project.events.on('attempt.updated', (e) => {
+        if (e.data.state === 'waiting') enqueue(pt, e.entityId);
+      }),
+      project.events.on('take.upserted', (e) => {
+        if (e.data.status === 'ready') noteReady(project, batcher, e.entityId);
+      }),
+      forwardNotifications(project.events, deps.notifier),
+      () => batcher.stop(),
+    ];
+    pt.off = () => offs.forEach((f) => f());
     projects.set(project.id, pt);
 
     // Resume (07 §11): waiting attempts are scheduled; generating jobs go back on the wheel, due now.
@@ -684,6 +757,7 @@ export function createTracker(deps: TrackerDeps): Tracker {
         if (spec !== undefined) {
           limiter.hold(spec.slotKey);
           holds.set(r.id, { pt, slotKey: spec.slotKey });
+          emitInFlight();
         }
         pt.known.add(r.id);
         if (!trackJob(pt, r.id, true)) {
@@ -729,7 +803,7 @@ export function createTracker(deps: TrackerDeps): Tracker {
       const pt = projects.get(projectId);
       return pt !== undefined && track(pt, attemptId);
     },
-    pause(reason = 'offline') {
+    pause(reason: 'offline' | 'disk_full' = 'offline') {
       paused = true;
       pauseReason = reason;
       poller.pause();
@@ -762,9 +836,9 @@ export function createTracker(deps: TrackerDeps): Tracker {
 
 export const trackerModule = defineModule({
   id: 'tracker',
-  dependsOn: ['project', 'app-db', 'catalog', 'byteplus', 'downloader'],
+  dependsOn: ['project', 'app-db', 'catalog', 'adapters', 'downloader', 'diagnostics'],
   init(ctx) {
-    const adapters = ctx.get('byteplusAdapters');
+    const adapters = ctx.get('adapters');
     const createPauses = () =>
       createProviderPauses({
         credentials: ctx.get('credentials'),
@@ -775,11 +849,16 @@ export const trackerModule = defineModule({
       now: () => ctx.now(),
       random: Math.random,
       timers: ctx.host.timers,
+      ...(ctx.host.notifier !== undefined ? { notifier: ctx.host.notifier } : {}),
+      ...(ctx.host.jobs !== undefined ? { onInFlight: (n: number) => ctx.host.jobs!.inFlight(n) } : {}),
       projects: ctx.get('projects'),
       catalog: ctx.get('catalog'),
       adapterFor: (id) => adapters.for(id),
+      pollSettingsFor: (p) => adapters.pollSettings(p),
       settings: ctx.get('settings'),
+      limits: settingsLimits((p, f) => createProviderSettingsRepo(ctx.get('appDb')).get(p, f)?.concurrency),
       downloader: ctx.get('downloader'),
+      ...(ctx.has('diagnostics') ? { diagnostics: ctx.get('diagnostics') } : {}),
       // Resolved at call time: the vault and app-stream modules are not tracker dependencies, and unit rigs omit them.
       pauses: {
         isPaused: (p) => ctx.has('credentials') && createPauses().isPaused(p),

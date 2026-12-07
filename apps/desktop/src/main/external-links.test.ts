@@ -7,6 +7,8 @@ describe('external links allow-list', () => {
     'https://claude.ai/install.sh',
     'https://docs.byteplus.com/en/docs/x',
     'https://github.com/owner/repo',
+    'https://github.com/owner/repo/releases/tag/v1.2.0',
+    'https://github.com/owner/repo/releases',
   ])('allows %s', (u) => expect(isAllowedExternalUrl(u)).toBe(true));
 
   it.each([

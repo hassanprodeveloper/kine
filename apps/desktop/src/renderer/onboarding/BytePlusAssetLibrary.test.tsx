@@ -7,6 +7,9 @@ import { BytePlusAssetLibrary, BytePlusAssetLibraryView, runAssetKeyRemove, runA
 const AK_VALUE = 'AK-placeholder-0001';
 const SK_VALUE = 'SK-placeholder-0002';
 
+const tagOf = (html: string, action: string): string => /<button\b[^>]*>/g[Symbol.match](html)?.find((t) => t.includes(`data-action="${action}"`)) ?? '';
+const disabled = (html: string, action: string): boolean => /\bdisabled\b/.test(tagOf(html, action));
+
 const view = (o: Partial<Parameters<typeof BytePlusAssetLibraryView>[0]> = {}) =>
   renderToStaticMarkup(<BytePlusAssetLibraryView ak={null} sk={null} status="untested" akDraft="" skDraft="" {...o} />);
 
@@ -17,10 +20,11 @@ describe('BytePlusAssetLibraryView', () => {
     expect(html).toContain('aria-label="BytePlus Access Key"');
     expect(html).toContain('aria-label="BytePlus Secret Key"');
     expect(html.match(/type="password"/g)).toHaveLength(2);
-    expect(html).toMatch(/data-action="test-asset-keys"[^>]*disabled/);
-    expect(view({ akDraft: 'a', skDraft: 'b' })).not.toMatch(/data-action="test-asset-keys"[^>]*disabled/);
-    expect(view({ ak: { last4: 'abcd' }, sk: { last4: 'wxyz' } })).not.toMatch(/data-action="test-asset-keys"[^>]*disabled/);
-    expect(view({ ak: { last4: 'abcd' } })).toMatch(/data-action="test-asset-keys"[^>]*disabled/);
+    expect(disabled(html, 'test-asset-keys')).toBe(true);
+    expect(disabled(view({ akDraft: 'a', skDraft: 'b' }), 'test-asset-keys')).toBe(false);
+    expect(disabled(view({ ak: { last4: 'abcd' }, sk: { last4: 'wxyz' } }), 'test-asset-keys')).toBe(false);
+    expect(disabled(view({ ak: { last4: 'abcd' } }), 'test-asset-keys')).toBe(true);
+    expect(html.match(/spellCheck="false"/g)).toHaveLength(2);
   });
   it('shows a saved key only as ••••last4 and never a value attribute', () => {
     const html = view({ ak: { last4: 'abcd' }, sk: { last4: 'wxyz' } });

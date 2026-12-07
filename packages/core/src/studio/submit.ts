@@ -174,12 +174,38 @@ async function refineAndRelease(i: StudioSubmitInput, c: Created): Promise<void>
   });
 }
 
+/** B-L7: the hand-off threw; nothing may stay `queued`/`waiting`. One tx fails the submission, its attempts and takes. */
+function failHandOff(i: StudioSubmitInput, c: Created, cause: unknown): void {
+  const message = cause instanceof Error ? cause.message : String(cause);
+  const { open, emitCtx, now } = i;
+  const error = kineError('internal', message, { at: now }).kine;
+  try {
+    open.tx((tx) => {
+      tx.sqlite.prepare("UPDATE studio_submission SET refine_state = 'failed', refine_note = ? WHERE id = ?").run(message, c.submissionId);
+      const events: Array<{ type: 'attempt.updated' | 'take.upserted'; entityId: string; data: Record<string, unknown> }> = [];
+      for (const takeId of c.takeIds) {
+        const a = tx.sqlite.prepare("SELECT id FROM attempt WHERE take_id = ? AND state IN ('waiting','queued')").all(takeId) as Array<{ id: string }>;
+        for (const { id } of a) {
+          tx.sqlite.prepare("UPDATE attempt SET state = 'failed', error_json = ?, finished_at = ? WHERE id = ?").run(JSON.stringify(error), now, id);
+          events.push({ type: 'attempt.updated', entityId: id, data: { state: 'failed', pause_reason: null, error, finished_at: now } });
+        }
+        tx.sqlite.prepare("UPDATE take SET status = 'failed', finished_at = ? WHERE id = ?").run(now, takeId);
+        events.push({ type: 'take.upserted', entityId: takeId, data: { status: 'failed', finished_at: now } });
+      }
+      open.events.emit([{ type: 'studio.updated', entityId: c.submissionId, data: { refineState: 'failed', refineNote: message } }], emitCtx);
+      open.events.emit(events, emitCtx);
+    });
+  } catch {
+    /* the failure record itself failed (project closed); `done` never rejects */
+  }
+}
+
 /** Phase 1 commits before any work; the returned `done` covers refinement and the hand-off. */
 export function submitStudio(i: StudioSubmitInput): StudioSubmission {
   const hold = i.payload.refine;
   const c = create(i, hold);
   const done = hold
-    ? refineAndRelease(i, c).catch(() => undefined)
+    ? refineAndRelease(i, c).catch((e: unknown) => failHandOff(i, c, e))
     : Promise.resolve();
   return { submissionId: c.submissionId, cardId: c.cardId, takeIds: c.takeIds, done };
 }

@@ -1,16 +1,28 @@
 // The live inspector (W24, W25, W27, C3): `R/canvas/design/Inspector.tsx` fed by the selected video card. Header "Sxx · SHyy" and its
-// state; Takes (T1, T2, display only; Re-roll and Compare render as drawn and do nothing, U5); Prompt, References (the frozen looks),
+// state; Takes (T1, T2, display only; the Takes section, Re-roll and Compare are hidden, see PLAN Open items); Prompt, References (the frozen looks),
 // Generation from `take.detail`; Approve take sends `take.approve` and Finalize sends `take.finalize` on the card's current take.
 import { useEffect, useMemo, useState } from 'react';
-import type { CatalogModelsResult, OptionSpec, TakeDetailResult } from '@kine/schema';
+import type { CatalogModelsResult, ModelManifest, TakeDetailResult } from '@kine/schema';
 import { getKine } from '../kine';
 import { badgeFor, selectCardView } from '../cards/GenerationCard';
 import { Icon } from '../shell/icons';
+import { Button, Select, SelectItem } from '../ui/kit';
+import formStyles from './GenerationForm.module.css';
 import { useKine, type KineState } from '../store';
 import { sortedScenes } from '../nodes/ScenesNode';
 import { resolveDefaultModel, useDefaultVideoModels, usableVideoModels, type VideoModelOption } from '../cards/ShotModel';
 import type { BadgeSpec } from './design/Badge';
-import { Inspector, InspectorProp, InspectorPrompt, InspectorSection, InspectorTakes, type TakeThumb } from './design/Inspector';
+import { GenerationForm } from './GenerationForm';
+import { ShotCutsLive } from './ShotCutsLive';
+import { ShotLookPicker } from './ShotLookPicker';
+import { PromptEmptyLive, ShotPromptLive } from './ShotPromptLive';
+import { ShotIssuesLive } from './ShotIssuesLive';
+import { ShotGenerateLive, ShotVideoLive } from './ShotVideoLive';
+import { Inspector, InspectorProp, InspectorPrompt, InspectorSection } from './design/Inspector';
+
+/** Icon buttons wrap their label in a span: the kit Button treats a lone svg child as icon-only (K/Button.css `:has(> svg:only-child)`), fixing its width.
+ * Button labels stay on one line, as the handoff button (bundle.css:9). */
+const NOWRAP = { whiteSpace: 'nowrap' } as const;
 
 type Entity = Record<string, unknown>;
 const pad2 = (n: number): string => String(n).padStart(2, '0');
@@ -96,12 +108,10 @@ export function qualityLabel(kind: string, settings: Record<string, string | num
   return [kindWord, settings['resolution'], settings['ratio']].filter((x) => x !== '' && x !== undefined).join(' · ');
 }
 
-const TAKE_POSTER = 'var(--surface-inset)';
-
-/** The manifest params the inspector edits as selects: resolution and the aspect ratio (DL-93, A-94). */
-const PARAM_KEYS = ['resolution', 'ratio', 'aspect_ratio'];
-export function selectParams(specs: readonly OptionSpec[] | undefined): OptionSpec[] {
-  return (specs ?? []).filter((p) => PARAM_KEYS.includes(p.key) && p.type === 'enum' && (p.options?.length ?? 0) > 0);
+/** The manifest of the resolved default video model, for a shot with no model of its own. */
+function resolveDefaultModelManifest(catalog: CatalogModelsResult, defaults?: { film: string | null; app: string | null }): ModelManifest | undefined {
+  const def = resolveDefaultModel(usableVideoModels(catalog), defaults?.film ?? null, defaults?.app ?? null);
+  return def === undefined ? undefined : catalog.models.find((m) => m.id === def.id);
 }
 
 export interface InspectorCardViewProps {
@@ -111,7 +121,7 @@ export interface InspectorCardViewProps {
   /** DL-93 (1): the film and app default video model ids (null = none set); the Default option names the resolved one. */
   defaults?: { film: string | null; app: string | null };
   onModel?: (modelId: string) => void;
-  onSetting?: (key: string, value: string | number) => void;
+  onSetting?: (key: string, value: string | number | boolean) => void;
   detail: TakeDetailResult | null;
   busy: boolean;
   error: string | null;
@@ -126,16 +136,15 @@ export function defaultOptionLabel(models: readonly VideoModelOption[], defaults
 }
 
 export function InspectorCardView({ data, catalog = null, defaults, onModel, onSetting, detail, busy, error, onApprove, onFinalize }: InspectorCardViewProps) {
-  const thumbs: TakeThumb[] = data.takes.map((t) => ({ id: t.id, label: `T${t.number}`, poster: TAKE_POSTER, selected: t.selected }));
   const settings = detail?.request.settings ?? {};
   const duration = detail?.request.durationSec ?? data.duration;
   const seed = settings['seed'];
   const ready = data.state === 'ready';
   const modelId = data.modelId ?? detail?.take.modelId ?? '';
   const models: VideoModelOption[] = catalog === null ? [] : usableVideoModels(catalog);
-  const params = catalog === null ? [] : selectParams(catalog.optionSpecs[modelId]);
+  const manifest = catalog === null ? undefined : catalog.models.find((m) => m.id === modelId && m.modality === 'video') ?? resolveDefaultModelManifest(catalog, defaults);
   const options = models.some((m) => m.id === modelId) || modelId === '' ? models : [{ id: modelId, name: modelId }, ...models];
-  const current = (key: string, def: unknown): string => String(data.shotSettings[key] ?? settings[key] ?? def ?? '');
+  const formSettings = { ...settings, ...data.shotSettings };
   return (
     <Inspector
       icon="play"
@@ -143,32 +152,23 @@ export function InspectorCardView({ data, catalog = null, defaults, onModel, onS
       badge={inspectorBadge(data)}
       actions={
         <>
-          <button type="button" className="k-btn k-btn--primary k-btn--sm" disabled={busy || !ready || data.approved} onClick={onApprove}>
+          {data.shotId === '' ? null : <ShotGenerateLive cardId={data.cardId} />}
+          <Button variant="primary" size="sm" style={NOWRAP} isDisabled={busy || !ready || data.approved} onPress={onApprove}>
             <Icon name="check" size={15} />
-            Approve take
-          </button>
-          <button type="button" className="k-btn k-btn--secondary k-btn--sm" disabled={busy || !ready || !data.approved || data.takeKind !== 'draft'} onClick={onFinalize}>
+            <span>Approve take</span>
+          </Button>
+          <Button variant="secondary" size="sm" style={NOWRAP} isDisabled={busy || !ready || !data.approved || data.takeKind !== 'draft'} onPress={onFinalize}>
             Finalize
-          </button>
+          </Button>
         </>
       }
     >
-      <InspectorSection title="Takes">
-        <InspectorTakes takes={thumbs} />
-        <div style={{ display: 'flex', gap: 8 }}>
-          {/* Re-roll and Compare have no specified behavior (U5): drawn, do nothing. */}
-          <button type="button" className="k-btn k-btn--secondary k-btn--sm">
-            <Icon name="refresh" size={15} />
-            Re-roll
-          </button>
-          <button type="button" className="k-btn k-btn--secondary k-btn--sm">
-            Compare
-          </button>
-        </div>
-      </InspectorSection>
+      {data.shotId === '' ? null : <ShotIssuesLive cardId={data.cardId} />}
+      {data.shotId === '' ? null : <ShotVideoLive cardId={data.cardId} />}
       <InspectorSection title="Prompt">
-        <InspectorPrompt>{detail?.request.prompt ?? ''}</InspectorPrompt>
+        <InspectorPrompt empty={data.shotId === '' ? undefined : <PromptEmptyLive shotId={data.shotId} />}>{detail?.request.prompt ?? ''}</InspectorPrompt>
       </InspectorSection>
+      {data.shotId === '' ? null : <ShotPromptLive shotId={data.shotId} />}
       <InspectorSection title="References">
         {data.references.map((r, i) => (
           <InspectorProp key={`${i}:${r}`} label={`Image${i + 1}`}>
@@ -180,32 +180,26 @@ export function InspectorCardView({ data, catalog = null, defaults, onModel, onS
         {catalog === null ? (
           <InspectorProp label="Model">{modelId}</InspectorProp>
         ) : (
-          <InspectorProp label="Model">
-            <select aria-label="Model" className="k-sel" value={modelId} onChange={(e) => onModel?.(e.target.value)}>
-              {modelId === '' ? <option value="">{defaultOptionLabel(models, defaults)}</option> : null}
-              {options.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          </InspectorProp>
+          <div className={formStyles['modelRow']}>
+            <InspectorProp label="Model">
+              <Select aria-label="Model" style={{ width: '100%' }} selectedKey={modelId} onSelectionChange={(k) => onModel?.(String(k))}>
+                {modelId === '' ? <SelectItem id="">{defaultOptionLabel(models, defaults)}</SelectItem> : null}
+                {options.map((m) => (
+                  <SelectItem key={m.id} id={m.id}>
+                    {m.name}
+                  </SelectItem>
+                ))}
+              </Select>
+            </InspectorProp>
+          </div>
         )}
-        {params.map((p) => (
-          <InspectorProp key={p.key} label={p.label}>
-            <select aria-label={p.label} className="k-sel" value={current(p.key, p.default)} onChange={(e) => onSetting?.(p.key, p.options?.find((o) => String(o.value) === e.target.value)?.value ?? e.target.value)}>
-              {(p.options ?? []).map((o) => (
-                <option key={String(o.value)} value={String(o.value)}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </InspectorProp>
-        ))}
+        {manifest === undefined ? null : <GenerationForm manifest={manifest} settings={formSettings} onChange={(k, v) => onSetting?.(k, v)} />}
         <InspectorProp label="Quality">{qualityLabel(data.takeKind, settings)}</InspectorProp>
         <InspectorProp label="Duration">{duration === null ? '' : `${duration} s`}</InspectorProp>
         <InspectorProp label="Seed">{seed === undefined ? '' : <span className="k-code">{String(seed)}</span>}</InspectorProp>
       </InspectorSection>
+      {data.shotId === '' ? null : <ShotLookPicker shotId={data.shotId} />}
+      {data.shotId === '' ? null : <ShotCutsLive shotId={data.shotId} />}
       {error !== null && (
         <div role="alert" className="k-section">
           {error}
@@ -254,6 +248,14 @@ function useCatalog(): CatalogModelsResult | null {
 
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
+/** The model every shot of the scene uses: `'mixed'` when they differ, `''` when the scene has no shots. */
+export function sharedShotModel(shots: Record<string, unknown> | undefined, sceneId: string): string {
+  const ids = new Set<string>();
+  for (const h of Object.values(shots ?? {}) as { scene_id?: string; model_id?: string | null }[]) if (h.scene_id === sceneId) ids.add(h.model_id ?? '');
+  if (ids.size === 0) return '';
+  return ids.size === 1 ? [...ids][0]! : 'mixed';
+}
+
 /** The inspector of a selected Shots node (DL-93): one "Model for all shots" select → `shot.updateMany`. */
 export function InspectorShotsNode({ nodeId }: { nodeId: string }) {
   const projectId = useKine((s) => s.ui.projectId);
@@ -263,12 +265,15 @@ export function InspectorShotsNode({ nodeId }: { nodeId: string }) {
     const i = sortedScenes(s.entities['scenes']).findIndex((x) => x.id === sceneId);
     return i < 0 ? 'Shots' : `S${pad2(i + 1)} · Shots`;
   });
+  const current = useKine((s) => (sceneId === null ? '' : sharedShotModel(s.entities['shots'], sceneId)));
   const catalog = useCatalog();
   const [error, setError] = useState<string | null>(null);
   if (!isShots || sceneId === null) return <aside className="k-inspector" style={{ flex: 'none' }} aria-label="Inspector" />;
   const models = catalog === null ? [] : usableVideoModels(catalog);
+  // The scene's current model stays visible even when it is no longer usable (e.g. its key was removed).
+  const listed = current === '' || current === 'mixed' || models.some((m) => m.id === current) ? models : [{ id: current, name: current }, ...models];
   const pick = (modelId: string): void => {
-    if (projectId === null || modelId === '') return;
+    if (projectId === null || modelId === '' || modelId === 'mixed') return;
     setError(null);
     getKine()
       .command('shot.updateMany', { sceneId, modelId }, `project:${projectId}`)
@@ -278,14 +283,15 @@ export function InspectorShotsNode({ nodeId }: { nodeId: string }) {
     <Inspector icon="play" title={title} badge={{ tone: 'neutral', icon: null, label: 'Shots' }}>
       <InspectorSection title="Generation">
         <InspectorProp label="Model for all shots">
-          <select aria-label="Model for all shots" className="k-sel" value="" disabled={models.length === 0} onChange={(e) => pick(e.target.value)}>
-            <option value="">Choose a model</option>
-            {models.map((m) => (
-              <option key={m.id} value={m.id}>
+          <Select aria-label="Model for all shots" style={{ width: '100%' }} selectedKey={current} isDisabled={models.length === 0} onSelectionChange={(k) => pick(String(k))}>
+            {current === '' && <SelectItem id="">Choose a model</SelectItem>}
+            {current === 'mixed' && <SelectItem id="mixed">Mixed models</SelectItem>}
+            {listed.map((m) => (
+              <SelectItem key={m.id} id={m.id}>
                 {m.name}
-              </option>
+              </SelectItem>
             ))}
-          </select>
+          </Select>
         </InspectorProp>
       </InspectorSection>
       {error !== null && (

@@ -1,0 +1,24 @@
+/* Director review (DUX5): 620 px wide, never larger than the overlay area (the kit Modal caps the height). */
+.modal.modal {
+  width: 620px;
+  max-width: min(620px, calc(100% - 2 * var(--space-6)));
+}
+
+/* One left edge: sections sit flush with the heading (the bundle's 16 px section padding is for panels). */
+.modal :global(.k-section) {
+  padding-inline: 0;
+}
+
+/* A fix: its text wraps and takes the width; Open and Dismiss stay on one line at the right. */
+.fix.fix {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding-inline: 0;
+}
+
+.fix > span:first-child {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: normal;
+}

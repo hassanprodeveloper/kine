@@ -1,9 +1,11 @@
 // The setup's full window (setup-a1-welcome.html, setup-a2-claude-code.html): title bar without tabs, then Welcome centered or the left panel
 // with the stepper beside the step. A view: everything arrives as props (S6 rule 5).
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import mark from '../assets/brand/kine-icon.svg';
 import { PlainTitleBar } from '../shell/TitleBar';
 import { Icon } from '../shell/icons';
+import { Button } from '../ui/kit';
+import styles from './SetupFrame.module.css';
 
 export type SetupStepId = 'welcome' | 'cli' | 'providers' | 'done';
 export type StepperStepId = Exclude<SetupStepId, 'welcome'>;
@@ -21,13 +23,6 @@ export interface SetupStepsProps {
   onOpen?(id: StepperStepId): void;
 }
 
-const activate = (e: KeyboardEvent, fn: () => void): void => {
-  if (e.key === 'Enter' || e.key === ' ') {
-    e.preventDefault();
-    fn();
-  }
-};
-
 /** `k-steps`: done (check on a success disc), current (filled), upcoming (outline). */
 export function SetupSteps({ current, onOpen }: SetupStepsProps) {
   const at = STEPPER_STEPS.findIndex((s) => s.id === current);
@@ -36,7 +31,6 @@ export function SetupSteps({ current, onOpen }: SetupStepsProps) {
       {STEPPER_STEPS.map((s, i) => {
         const state = i < at ? 'done' : i === at ? 'current' : 'upcoming';
         const cls = state === 'done' ? 'k-step k-step--done' : state === 'current' ? 'k-step k-step--current' : 'k-step';
-        const open = state === 'done' && onOpen !== undefined ? () => onOpen(s.id) : undefined;
         return (
           <div
             key={s.id}
@@ -46,12 +40,15 @@ export function SetupSteps({ current, onOpen }: SetupStepsProps) {
             data-step-state={state}
             aria-current={state === 'current' ? 'step' : undefined}
             aria-disabled={state === 'upcoming' ? true : undefined}
-            {...(open !== undefined
-              ? { tabIndex: 0, onClick: open, onKeyDown: (e: KeyboardEvent) => activate(e, open) }
-              : {})}
           >
             <span className="k-step__n">{state === 'done' ? <Icon name="check" size={13} strokeWidth={2.25} /> : i + 1}</span>
-            {s.label}
+            {state === 'done' && onOpen !== undefined ? (
+              <Button variant="quiet" size="sm" className={styles.stepButton} onPress={() => onOpen(s.id)}>
+                {s.label}
+              </Button>
+            ) : (
+              s.label
+            )}
           </div>
         );
       })}
@@ -76,9 +73,9 @@ export function SetupFrame({ step, onOpenStep, children }: SetupFrameProps) {
           ) : (
             <>
               <aside
-                style={{ width: 320, flex: 'none', background: 'var(--surface-sidebar)', borderRight: '1px solid var(--border)', padding: '32px 24px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 24 }}
+                style={{ width: 320, flex: 'none', background: 'var(--surface-sidebar)', borderRight: '1px solid var(--border)', padding: 'var(--spacing-8) var(--spacing-6)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-6)' }}
               >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-3)' }}>
                   <img src={mark} alt="" width={40} height={40} style={{ flex: 'none' }} />
                   <div className="title">Set up Kine</div>
                   <div className="body" style={{ color: 'var(--text-muted)' }}>
@@ -91,7 +88,7 @@ export function SetupFrame({ step, onOpenStep, children }: SetupFrameProps) {
                   You can leave and finish later in Settings, under Setup checklist.
                 </div>
               </aside>
-              <main data-setup-main="" style={{ flex: 1, minWidth: 0, padding: '64px 80px', boxSizing: 'border-box', overflow: 'auto' }}>
+              <main data-setup-main="" style={{ flex: 1, minWidth: 0, padding: 'calc(16 * var(--spacing)) calc(20 * var(--spacing))', boxSizing: 'border-box', overflow: 'auto' }}>
                 <div style={{ maxWidth: 640 }}>{children}</div>
               </main>
             </>

@@ -14,10 +14,10 @@ test('DL91 Scenes footer reads "<n> scenes · <a> of <n> approved"; approving ra
   expect(await list.evaluate((el) => getComputedStyle(el).overflowX)).toBe('hidden');
   await expect(node.getByTestId('scene-row').last()).toContainText('EXT. THE LONG HARBOUR');
   // The long title truncates inside its row instead of widening it.
-  const fits = await node.getByTestId('scene-row').last().evaluate((row) => {
-    const title = row.querySelector('.k-srow__title') as HTMLElement;
+  const lastRow = node.getByTestId('scene-row').last();
+  const fits = await lastRow.getByText('EXT. THE LONG HARBOUR').first().evaluate((title, row) => {
     return title.getBoundingClientRect().right <= row.getBoundingClientRect().right && title.scrollWidth > title.clientWidth;
-  });
+  }, await lastRow.elementHandle());
   expect(fits).toBe(true);
 
   // Approve S05 (seed id 54) through the stub port: its `scene.upserted` event sets `approved_at`.

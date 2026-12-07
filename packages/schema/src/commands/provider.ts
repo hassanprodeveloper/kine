@@ -52,6 +52,16 @@ export const ProviderResumeResultSchema = z.union([
 export const ProviderRemoveKeyPayloadSchema = z.strictObject({ provider: z.string().min(1), kind: SecretKindSchema });
 export const ProviderRemoveKeyResultSchema = z.strictObject({});
 
+/** V14-T09 (PL-22, DL-08): per-family concurrency and account tier. Above a non-null manifest maximum → `invalid_request`. */
+export const ProviderUpdateSettingsPayloadSchema = z.strictObject({
+  provider: z.string().min(1),
+  family: z.string().min(1),
+  concurrency: z.number().int().positive().optional(),
+  accountTier: z.string().min(1).nullable().optional(),
+  enabled: z.boolean().optional(),
+});
+export const ProviderUpdateSettingsResultSchema = z.strictObject({});
+
 declare module "./map" {
   interface CommandMap {
     "provider.saveKey": {
@@ -70,6 +80,10 @@ declare module "./map" {
       payload: z.input<typeof ProviderResumePayloadSchema>;
       result: z.output<typeof ProviderResumeResultSchema>;
     };
+    "provider.updateSettings": {
+      payload: z.input<typeof ProviderUpdateSettingsPayloadSchema>;
+      result: z.output<typeof ProviderUpdateSettingsResultSchema>;
+    };
     "provider.removeKey": {
       payload: z.input<typeof ProviderRemoveKeyPayloadSchema>;
       result: z.output<typeof ProviderRemoveKeyResultSchema>;
@@ -82,5 +96,6 @@ defineCommandSchemas({
   "provider.testKey": { payload: ProviderTestKeyPayloadSchema, result: ProviderTestKeyResultSchema },
   "provider.testAndSave": { payload: ProviderTestAndSavePayloadSchema, result: ProviderTestAndSaveResultSchema },
   "provider.resume": { payload: ProviderResumePayloadSchema, result: ProviderResumeResultSchema },
+  "provider.updateSettings": { payload: ProviderUpdateSettingsPayloadSchema, result: ProviderUpdateSettingsResultSchema },
   "provider.removeKey": { payload: ProviderRemoveKeyPayloadSchema, result: ProviderRemoveKeyResultSchema },
 });

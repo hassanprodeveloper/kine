@@ -1,0 +1,11 @@
+The person in Image 1 is Ana.
+Ana lights a lantern.
+Shot: MS, low angle, 35mm.
+Movement: slow push.
+Environment: a dim cellar.
+Lighting: warm lantern glow.
+Mood: hushed.
+Image 1 depicts Ana and Ana uses the voice timbre from Audio 1.
+Softly, Ana says in English: {Hello.}
+Sound: dripping water.
+Continuity: lantern stays lit.

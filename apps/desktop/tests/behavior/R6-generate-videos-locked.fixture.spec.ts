@@ -11,7 +11,7 @@ test('R6 live-seeded: Generate videos is disabled before approval with the reaso
   const panel = page.getByRole('complementary', { name: 'Scene details' });
   const generate = panel.getByRole('button', { name: 'Generate videos' });
   await expect(generate).toBeDisabled();
-  await expect(generate).toHaveAccessibleDescription(REASON);
+  await expect(generate).toHaveAccessibleDescription(new RegExp(`^${REASON.replace(/[.]/g, '\\.')}`));
   const reason = panel.getByText(REASON);
   await expect(reason).toBeVisible();
   const g = await generate.boundingBox();

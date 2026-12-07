@@ -159,6 +159,17 @@ describe('project lifecycle over the engine', () => {
     expect(snap.project).toMatchObject({ brief: null, style: {}, settings: {} });
   });
 
+  it('snapshot carries the V3 fields at their defaults (V3-T02)', async () => {
+    const r = await boot();
+    const p = await r.ok<{ id: string }>('command', 'project.create', { name: 'V3' });
+    await r.ok('command', 'project.open', { id: p.id });
+    const snap = await r.ok<{ project: Record<string, unknown> }>('query', 'project.snapshot', {}, `project:${p.id}`);
+    expect(snap.project).toMatchObject({
+      video_type: 'custom', preferences: { fields: {}, custom: [], profileOverrides: {} }, benchmark: null,
+      style_policy: { inAssetImages: true, inVideoPrompts: true }, style_lock: null,
+    });
+  });
+
   it('snapshot lists root nodes and scenes; interrupted nodes after reopen', async () => {
     const r = await boot();
     const p = await r.ok<{ id: string }>('command', 'project.create', { name: 'Snap' });
@@ -231,5 +242,259 @@ describe('project lifecycle over the engine', () => {
     r.send({ kind: 'subscribe', id, stream: `project:${p.id}`, afterSeq: null });
     await new Promise((res) => setTimeout(res, 10));
     expect(r.sent.find((m) => m.kind === 'result' && m.id === id)).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
+  });
+});
+
+describe('preferences (V3-T01, SL-02)', () => {
+  const brief = { type: 'drama', style: 'anime', aspectRatio: '16:9', tone: ['warm'], length: 'short' };
+  const row = (r: Rig, id: string) => {
+    const sqlite = r.projects.current(id)!.db.sqlite;
+    const p = sqlite.prepare('SELECT preferences_json AS p, settings_json AS s, brief_json AS b FROM project').get() as { p: string; s: string; b: string | null };
+    return { prefs: JSON.parse(p.p) as { fields: Record<string, { value: unknown; source: string }>; custom: { key: string }[] }, settings: JSON.parse(p.s) as Record<string, unknown>, brief: p.b === null ? null : (JSON.parse(p.b) as Record<string, unknown>), sqlite };
+  };
+  async function open(payload: Record<string, unknown>) {
+    const r = await boot();
+    const c = await r.ok<{ id: string }>('command', 'project.create', { name: 'Pref', ...payload });
+    await r.ok('command', 'project.open', { id: c.id });
+    return { r, id: c.id, stream: `project:${c.id}` };
+  }
+
+  it('registers the command and query on the project stream', () => {
+    expect(discoverCommands().get('project.setPreferences')?.stream).toBe('project');
+    expect(commandSchemas['project.setPreferences']).toBeDefined();
+    expect(discoverQueries().get('project.preferences')?.stream).toBe('project');
+    expect(querySchemas['project.preferences']).toBeDefined();
+  });
+
+  it('create without preferences stores every common field as default', async () => {
+    const { r, id } = await open({});
+    const f = row(r, id).prefs.fields;
+    expect(Object.keys(f)).toHaveLength(7);
+    expect(Object.values(f).every((v) => v.source === 'default')).toBe(true);
+    expect(f['language']).toEqual({ value: 'English', source: 'default' });
+  });
+
+  it('create with {lengthSec: 90} marks only that field user', async () => {
+    const { r, id } = await open({ preferences: { lengthSec: 90 } });
+    const f = row(r, id).prefs.fields;
+    expect(f['lengthSec']).toEqual({ value: 90, source: 'user' });
+    expect(Object.entries(f).filter(([, v]) => v.source === 'user')).toHaveLength(1);
+  });
+
+  it('create refuses a bad preference before writing anything', async () => {
+    const r = await boot();
+    const res = await r.call('command', 'project.create', { name: 'Bad', preferences: { lengthSec: 'x' } });
+    expect(res.ok).toBe(false);
+    expect(existsSync(join(dir, 'projects', 'bad'))).toBe(false);
+  });
+
+  it('setPreferences changes only the named fields and writes aspect and language through', async () => {
+    const { r, id, stream } = await open({ brief });
+    await r.ok('command', 'project.setPreferences', { fields: { aspectRatio: '9:16', language: 'French' } }, stream);
+    const s = row(r, id);
+    expect(s.prefs.fields['aspectRatio']).toEqual({ value: '9:16', source: 'user' });
+    expect(s.prefs.fields['language']).toEqual({ value: 'French', source: 'user' });
+    expect(s.prefs.fields['subtitles']?.source).toBe('default');
+    expect(s.brief?.['aspectRatio']).toBe('9:16');
+    expect(s.settings['dialogueLanguage']).toBe('French');
+    const ev = s.sqlite.prepare("SELECT type FROM event WHERE type NOT IN ('project.created') ORDER BY seq").all() as { type: string }[];
+    expect(ev.filter((e) => e.type === 'project.updated').length).toBeGreaterThan(0);
+    for (const t of ['job', 'attempt', 'llm_run']) expect((s.sqlite.prepare(`SELECT count(*) AS n FROM ${t}`).get() as { n: number }).n).toBe(0);
+  });
+
+  it('refuses an unknown key, a wrong type and bad custom keys with nothing written', async () => {
+    const { r, id, stream } = await open({});
+    const before = JSON.stringify(row(r, id).prefs);
+    for (const payload of [{ fields: { nope: 1 } }, { fields: { subtitles: 'yes' } }, { fields: { aspectRatio: '4:3' } }, { custom: [{ key: 'a', label: 'A', value: 1 }, { key: 'a', label: 'B', value: 2 }] }, { custom: [{ key: 'voice', label: 'V', value: 1 }] }]) {
+      const res = await r.call('command', 'project.setPreferences', payload, stream);
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.error.code).toBe('invalid_request');
+    }
+    expect(JSON.stringify(row(r, id).prefs)).toBe(before);
+    const named = await r.call('command', 'project.setPreferences', { fields: { nope: 1 } }, stream);
+    expect(!named.ok && named.error.message).toContain('nope');
+  });
+
+  it('project.preferences lists all seven fields with sources and the custom list', async () => {
+    const { r, stream } = await open({ brief });
+    await r.ok('command', 'project.setPreferences', { fields: { voice: 'warm' }, custom: [{ key: 'mood', label: 'Mood', value: 'calm' }] }, stream);
+    const q = await r.ok<{ videoType: string; profile: unknown; fields: { key: string; source: string; value: unknown }[]; custom: { key: string }[] }>('query', 'project.preferences', {}, stream);
+    expect(q.fields).toHaveLength(7);
+    expect(q.fields.find((f) => f.key === 'voice')).toMatchObject({ value: 'warm', source: 'user' });
+    expect(q.fields.find((f) => f.key === 'aspectRatio')).toMatchObject({ value: '16:9', source: 'default' });
+    expect(q.custom.map((c) => c.key)).toEqual(['mood']);
+    expect(q.profile).toMatchObject({ id: 'custom' });
+  });
+});
+
+describe('video type (V3-T08, SL-03)', () => {
+  const brief = { type: 'drama', style: 'anime', aspectRatio: '16:9', tone: ['warm'], length: 'short' };
+  const stored = (r: Rig, id: string) => {
+    const sqlite = r.projects.current(id)!.db.sqlite;
+    const p = sqlite.prepare('SELECT video_type AS v, preferences_json AS p FROM project').get() as { v: string; p: string };
+    return { type: p.v, prefs: JSON.parse(p.p) as { fields: Record<string, { value: unknown; source: string }>; profileOverrides: Record<string, unknown> }, sqlite };
+  };
+  async function open(payload: Record<string, unknown>) {
+    const r = await boot();
+    const c = await r.ok<{ id: string }>('command', 'project.create', { name: 'Type', ...payload });
+    await r.ok('command', 'project.open', { id: c.id });
+    return { r, id: c.id, stream: `project:${c.id}` };
+  }
+
+  it('registers setVideoType and director.profiles', () => {
+    expect(discoverCommands().get('project.setVideoType')?.stream).toBe('project');
+    expect(discoverQueries().get('director.profiles')?.stream).toBe('app');
+  });
+
+  it('create with music_video stores the type and profile defaults', async () => {
+    const { r, id } = await open({ videoType: 'music_video' });
+    const s = stored(r, id);
+    expect(s.type).toBe('music_video');
+    expect(s.prefs.fields['lengthSec']).toEqual({ value: 210, source: 'default' });
+    expect(s.prefs.fields['trackLengthSec']).toEqual({ value: null, source: 'default' });
+  });
+
+  it('create defaults to custom', async () => {
+    const { r, id } = await open({});
+    expect(stored(r, id).type).toBe('custom');
+  });
+
+  it('setVideoType keeps user fields, re-defaults the rest, redoes nothing', async () => {
+    const { r, id, stream } = await open({ videoType: 'short_video', brief: { ...brief, aspectRatio: '9:16' } });
+    await r.ok('command', 'project.setPreferences', { fields: { lengthSec: 45, platform: 'TikTok' }, profileOverrides: { defaultLengthSec: 30 } }, stream);
+    const res = await r.ok<{ invalidatedCount: number }>('command', 'project.setVideoType', { videoType: 'drama_episode' }, stream);
+    expect(res.invalidatedCount).toBe(0);
+    const s = stored(r, id);
+    expect(s.type).toBe('drama_episode');
+    expect(s.prefs.fields['lengthSec']).toEqual({ value: 45, source: 'user' });
+    expect(s.prefs.fields['aspectRatio']).toEqual({ value: '16:9', source: 'default' });
+    expect(s.prefs.fields['platform']).toEqual({ value: 'TikTok', source: 'user' });
+    expect(s.prefs.fields['seriesTitle']).toEqual({ value: null, source: 'default' });
+    expect(s.prefs.profileOverrides).toEqual({ defaultLengthSec: 30 });
+    for (const t of ['job', 'attempt', 'llm_run']) expect((s.sqlite.prepare(`SELECT count(*) AS n FROM ${t}`).get() as { n: number }).n).toBe(0);
+    const q = await r.ok<{ videoType: string; fields: { key: string }[] }>('query', 'project.preferences', {}, stream);
+    expect(q.videoType).toBe('drama_episode');
+    expect(q.fields.map((f) => f.key)).toContain('platform');
+  });
+
+  it('setVideoType marks a confirmed scene plan needs_review and writes no job', async () => {
+    const { r, id, stream } = await open({ videoType: 'short_film' });
+    const sql = stored(r, id).sqlite;
+    const pid = (sql.prepare('SELECT id FROM project').get() as { id: string }).id;
+    sql.prepare('INSERT INTO scene (id,order_key,folder_name) VALUES (?,?,?)').run('s1', 'a', 's1');
+    sql.prepare("INSERT INTO stage_record (id,project_id,subject_type,subject_id,stage,status,updated_at) VALUES ('sr1',?,'scene','s1','plan','confirmed',1)").run(pid);
+    const res = await r.ok<{ invalidatedCount: number }>('command', 'project.setVideoType', { videoType: 'drama_episode' }, stream);
+    expect(res.invalidatedCount).toBe(1);
+    expect(sql.prepare("SELECT status FROM stage_record WHERE id = 'sr1'").get()).toEqual({ status: 'needs_review' });
+    expect((sql.prepare('SELECT count(*) AS n FROM job').get() as { n: number }).n).toBe(0);
+  });
+
+  it('the same type writes nothing', async () => {
+    const { r, id, stream } = await open({ videoType: 'short_film' });
+    const before = stored(r, id).sqlite.prepare('SELECT count(*) AS n FROM event').get();
+    const res = await r.ok<{ invalidatedCount: number }>('command', 'project.setVideoType', { videoType: 'short_film' }, stream);
+    expect(res.invalidatedCount).toBe(0);
+    expect(stored(r, id).sqlite.prepare('SELECT count(*) AS n FROM event').get()).toEqual(before);
+  });
+
+  it('setPreferences applies a profile override and refuses a bad key or value', async () => {
+    const { r, stream } = await open({ videoType: 'short_film' });
+    await r.ok('command', 'project.setPreferences', { profileOverrides: { defaultLengthSec: 90 } }, stream);
+    const q = await r.ok<{ profile: { defaultLengthSec: number } }>('query', 'project.preferences', {}, stream);
+    expect(q.profile.defaultLengthSec).toBe(90);
+    for (const bad of [{ nope: 1 }, { defaultLengthSec: 'x' }]) {
+      const res = await r.call('command', 'project.setPreferences', { profileOverrides: bad }, stream);
+      expect(res.ok).toBe(false);
+    }
+  });
+
+  it('director.profiles lists the seven profiles on the app stream', async () => {
+    const r = await boot();
+    const q = await r.ok<{ profiles: { id: string }[] }>('query', 'director.profiles', {});
+    expect(q.profiles).toHaveLength(7);
+  });
+});
+
+describe('benchmark (V3-T06, SL-05)', () => {
+  async function open() {
+    const r = await boot();
+    const c = await r.ok<{ id: string }>('command', 'project.create', { name: 'Bench' });
+    await r.ok('command', 'project.open', { id: c.id });
+    return { r, id: c.id, stream: `project:${c.id}` };
+  }
+  const col = (r: Rig, id: string) => (r.projects.current(id)!.db.sqlite.prepare('SELECT benchmark_json AS b FROM project').get() as { b: string | null }).b;
+
+  it('registers on the project stream', () => {
+    expect(discoverCommands().get('project.setBenchmark')?.stream).toBe('project');
+    expect(commandSchemas['project.setBenchmark']).toBeDefined();
+  });
+
+  it('stores a trimmed note, returns it from project.preferences and emits project.updated', async () => {
+    const { r, id, stream } = await open();
+    await r.ok('command', 'project.setBenchmark', { learn: '  pacing  ', avoid: 'logos' }, stream);
+    expect(JSON.parse(col(r, id)!)).toEqual({ learn: 'pacing', avoid: 'logos' });
+    const q = await r.ok<{ benchmark: unknown }>('query', 'project.preferences', {}, stream);
+    expect(q.benchmark).toEqual({ learn: 'pacing', avoid: 'logos' });
+    const sqlite = r.projects.current(id)!.db.sqlite;
+    const ev = sqlite.prepare("SELECT payload_json AS d FROM event WHERE type = 'project.updated'").all() as { d: string }[];
+    expect(ev.some((e) => e.d.includes('benchmark'))).toBe(true);
+    for (const t of ['job', 'attempt', 'llm_run']) expect((sqlite.prepare(`SELECT count(*) AS n FROM ${t}`).get() as { n: number }).n).toBe(0);
+  });
+
+  it('clears the note when both parts are empty', async () => {
+    const { r, id, stream } = await open();
+    await r.ok('command', 'project.setBenchmark', { learn: 'a', avoid: 'b' }, stream);
+    await r.ok('command', 'project.setBenchmark', { learn: ' ', avoid: '' }, stream);
+    expect(col(r, id)).toBeNull();
+    const q = await r.ok<{ benchmark: unknown }>('query', 'project.preferences', {}, stream);
+    expect(q.benchmark).toBeNull();
+  });
+
+  it('refuses over-length text with nothing written', async () => {
+    const { r, id, stream } = await open();
+    await r.ok('command', 'project.setBenchmark', { learn: 'keep', avoid: '' }, stream);
+    const res = await r.call('command', 'project.setBenchmark', { learn: 'x'.repeat(2001), avoid: '' }, stream);
+    expect(res.ok).toBe(false);
+    expect(JSON.parse(col(r, id)!)).toEqual({ learn: 'keep', avoid: '' });
+  });
+});
+
+describe('draft default (V4-T08, AS-07)', () => {
+  it('registers, writes settings_json.draftDefault keeping other keys, and emits project.updated', async () => {
+    expect(discoverCommands().get('project.setDraftDefault')?.stream).toBe('project');
+    expect(commandSchemas['project.setDraftDefault']).toBeDefined();
+    const r = await boot();
+    const c = await r.ok<{ id: string }>('command', 'project.create', { name: 'Draft' });
+    await r.ok('command', 'project.open', { id: c.id });
+    const stream = `project:${c.id}`;
+    const sqlite = r.projects.current(c.id)!.db.sqlite;
+    sqlite.prepare("UPDATE project SET settings_json = '{\"timelineFps\":24}'").run();
+    await r.ok('command', 'project.setDraftDefault', { draftFirst: false }, stream);
+    const s = () => JSON.parse((sqlite.prepare('SELECT settings_json AS s FROM project').get() as { s: string }).s) as Record<string, unknown>;
+    expect(s()).toEqual({ timelineFps: 24, draftDefault: false });
+    await r.ok('command', 'project.setDraftDefault', { draftFirst: true }, stream);
+    expect(s().draftDefault).toBe(true);
+    const ev = sqlite.prepare("SELECT payload_json AS d FROM event WHERE type = 'project.updated'").all() as { d: string }[];
+    expect(ev.some((e) => e.d.includes('draftDefault'))).toBe(true);
+    expect((await r.call('command', 'project.setDraftDefault', { draftFirst: 'no' }, stream)).ok).toBe(false);
+  });
+});
+
+describe('carry continuity switch (V8-T04, CT-07)', () => {
+  it('registers, writes settings_json.carryContinuity keeping other keys', async () => {
+    expect(discoverCommands().get('project.setCarryContinuity')?.stream).toBe('project');
+    expect(commandSchemas['project.setCarryContinuity']).toBeDefined();
+    const r = await boot();
+    const c = await r.ok<{ id: string }>('command', 'project.create', { name: 'Carry' });
+    await r.ok('command', 'project.open', { id: c.id });
+    const stream = `project:${c.id}`;
+    const sqlite = r.projects.current(c.id)!.db.sqlite;
+    sqlite.prepare("UPDATE project SET settings_json = '{\"timelineFps\":24}'").run();
+    await r.ok('command', 'project.setCarryContinuity', { on: false }, stream);
+    const s = () => JSON.parse((sqlite.prepare('SELECT settings_json AS s FROM project').get() as { s: string }).s) as Record<string, unknown>;
+    expect(s()).toEqual({ timelineFps: 24, carryContinuity: false });
+    await r.ok('command', 'project.setCarryContinuity', { on: true }, stream);
+    expect(s().carryContinuity).toBe(true);
+    expect((await r.call('command', 'project.setCarryContinuity', { on: 'no' }, stream)).ok).toBe(false);
   });
 });

@@ -37,7 +37,6 @@ const live = new Set<net.Socket>();
 let app: ElectronApplication | undefined;
 let page: Page;
 let dataDir: string;
-let projectsRoot: string;
 
 function listen(server: net.Server, port: number): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -180,7 +179,6 @@ test.beforeEach(async () => {
   const base = path.resolve('.kine-test-data');
   fs.mkdirSync(base, { recursive: true });
   dataDir = fs.mkdtempSync(path.join(base, 'thin-'));
-  projectsRoot = path.join(dataDir, 'projects');
   fs.mkdirSync(path.resolve('test-results/ui'), { recursive: true });
   down = false;
   refused = 0;
@@ -193,7 +191,6 @@ test.beforeEach(async () => {
       KINE_USER_DATA: dataDir,
       KINE_FAKE_CLAUDE_SCENARIO: 'extract-5',
       KINE_TEST_BYTEPLUS_BASE_URL: `http://127.0.0.1:${proxyPort}/api/v3`,
-      KINE_TEST_PROJECTS_ROOT: projectsRoot,
       NODE_EXTRA_CA_CERTS: caFile,
     },
   });

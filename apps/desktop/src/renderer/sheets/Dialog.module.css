@@ -1,0 +1,51 @@
+/* Scrolling shell for every modal: the kit modal is at most 80% of the window high, the title and the actions row stay
+   put and only the body scrolls. The kit modal draws the surface; the handoff `.k-dialog` rules on the dialog element
+   keep their type and spacing, but its own surface, size and padding are dropped. */
+.modal.modal {
+  width: 440px;
+  max-height: 80vh;
+}
+
+.dialog.dialog {
+  width: auto;
+  max-height: inherit;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  box-shadow:none;
+  background: transparent;
+  overflow: hidden;
+}
+
+.dialog.dialog > :global(.k-dialog__title) {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: var(--space-5) var(--space-5) var(--space-2);
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--space-5);
+}
+
+/* The actions row sticks to the bottom of the scrolling body and reaches the dialog edges. */
+.body :global(.k-dialog__actions) {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0 calc(-1 * var(--space-5));
+  padding: var(--space-3) var(--space-5) var(--space-5);
+  background: var(--overlay-background);
+}
+
+/* Bottom padding for dialogs with no actions row (viewers, bare content). */
+.body::after {
+  content: '';
+  display: block;
+  height: var(--space-5);
+}
+.body:has(:global(.k-dialog__actions))::after {
+  display: none;
+}

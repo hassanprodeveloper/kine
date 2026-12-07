@@ -27,3 +27,5 @@ export const command = defineCommand({
     return engine.get('llmStatus').refresh();
   },
 });
+
+export const meta = { riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' } as const;

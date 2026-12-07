@@ -44,6 +44,7 @@
 | Redaction | Keys, `Authorization`, signatures, result URLs → `<URL>`, base64 payloads → `<B64:sha256>`, task IDs stable-hashed; recorder fails if any known secret pattern survives |
 | Scenarios (each model where applicable) | submit ok · status transitions (queued→running→succeeded) · success result + usage · each mapped error code ([09](09-offline-errors.md)) · 429 with `Retry-After` · content rejection · auth invalid · quota · expired/lost URL · list/reconcile · cancel queued · draft → final (Seedance 2.5) |
 | Request goldens | For each model manifest + representative params, the built request body must equal a golden JSON (catches param mix-ups between models, DL-07) |
+| Live run | `KINE_LIVE_PROVIDERS=1` with `KINE_LIVE_<PROVIDER>_KEY`, `C/providers/<p>/live.test.ts`, owner-run, never in CI; writes redacted `live-*` fixtures |
 | Freshness | Fixtures carry `recordedAt`; CI warns when > 90 days old |
 
 ## 5. LLM layer tests
@@ -100,8 +101,31 @@ Fake `claude` executable (`tooling/fake-claude`, Node script; `.cmd` shim on Win
 | Strict chaining gate + last-frame chaining | 6 |
 | Skills: rewrite vs append raw; versions recorded on take | 7 |
 | Idea → synopsis → script | 8 |
-| Each additional provider thin path | 9 |
+| Each additional provider thin path (`apps/desktop/e2e/providers.spec.ts`: key save, key test and model pick for every listed provider; generation to a thumbnail only for BytePlus Seedance, the only `ModelAdapter`, Q-V15-3) | 9 |
 | Window close → tray keeps job running → completes | 1 |
+
+## Demo mode (DL-108)
+
+Demo mode runs the whole workflow with zero credits and zero network use. It is for development, tests, tutorials and trying Kine before connecting providers.
+
+| Item | Decision |
+|---|---|
+| Switch | Setting `app.mode: 'live' \| 'demo'` (default `live`); changing it restarts the engine |
+| Workspace | `<userData>/demo/` holds its own `app.db`, films root and media; live data is never touched |
+| LLM | Backend id `demo`: deterministic text from the step input, validated against each step's output schema |
+| Provider | Provider id `demo`; models `demo-image`, `demo-video`, `demo-video-draft` (`demo: true`) |
+| Media | A synthesizer writes placeholder images and clips with a visible **DEMO** mark; exports keep the mark |
+| Jobs | Stateless: the job id encodes creation time and a latency seed; status is computed from the id, so a restarted engine resumes the same job |
+| Faults | Scenarios (timeout, content filter, quota, unknown submit) set by a setting or a prompt directive such as `[demo:fault=quota]` |
+| Keys | The vault is never read and no key is needed |
+
+**Walkthrough (V11).** While V1 (the demo engine) is paused, one headless core test (`packages/core/src/walkthrough/walkthrough.test.ts`) runs every stage through engine commands with the in-process fake LLM backend (`createFakeBackend`), a fake vault and `media.import` of the fixture clip `tooling/fake-provider/media/clip.mp4` in place of generation. A network guard on `fetch`, `http(s).request/get` and `net.connect` asserts zero outbound requests. The manifest `packages/core/src/walkthrough/manifest.ts` lists every stage with the commands and queries it walks (`WALKTHROUGH`, `walkedTypes`, `walkedQueries`; the run's recorded queries must equal that set) and every other command, excluded with a reason (`EXCLUDED`: spend, provider, OS dialog, data destroyed or moved outside the run, and external process, a handler that calls `host.process.spawn`, which the rig has none of), checked against `discoverCommands()` and `STAGE_ORDER`. Behavior IDs DM-11 (walkthrough) and DM-12 (manifest) are unit tests, no behavior spec files. The demo-engine run replaces the imports when V1 lands.
+
+**What it cannot prove:** image or video quality, prompt adherence, real provider latency, real limits or error text. Those stay with recorded contract fixtures ([§4](#4-contract-tests-per-adapter)) and the owner's pre-release live checks.
+
+**Kept out of release paths:** demo uses in-process adapters, so it needs **no base-URL override**; the `KINE_TEST_MODE` override of §7 stays test-build only and is not compiled into a release build. The `demo` ids are registered only when `app.mode` is `demo`; a live-mode registry contains none.
+
+**Zero-outbound-request assertion:** a test that starts the demo engine installs a network guard on the engine and main processes and asserts it saw zero outbound provider or Anthropic requests; any request fails the test.
 
 ## 8. Seeded 2-hour perf project
 
@@ -124,7 +148,7 @@ Fake `claude` executable (`tooling/fake-claude`, Node script; `.cmd` shim on Win
 | Input latency | Typing in form while 100 jobs update | < 50 ms |
 | Open project | Launch → root canvas interactive | < 1.5 s |
 | Overlay open | Timing | < 150 ms |
-| Soak (nightly) | Renderer + engine memory after 8 h of simulated jobs | renderer < 1.5 GB, no monotonic growth in engine timers/listeners |
+| Soak (nightly) | Renderer + engine memory after 8 h of simulated jobs | renderer < 1.5 GB, no monotonic growth in engine timers/listeners; run by `.github/workflows/soak.yml`, numbers in `apps/desktop/e2e/perf/budgets.ts` |
 
 ## 9. CI gating & policy
 
@@ -135,10 +159,24 @@ Fake `claude` executable (`tooling/fake-claude`, Node script; `.cmd` shim on Win
 | Flakes | A test that fails then passes on retry is tagged and tracked; > 2 flakes/week → quarantined with an issue; quarantine max 14 days |
 | Coverage | `core/src/domain` ≥ 85% lines; `core` overall ≥ 75%; adapters: every manifest has request golden + every mapped error |
 | Determinism | Fake clock in core tests; no real timers or network |
+| Windows | The `@kine/core` unit suite runs on Windows CI (job `core-windows`); POSIX signal asserts are platform-aware |
 
 ## 10. Studio (Phase 3)
 
 Unit, contract, e2e and perf coverage for the Studio is listed in [16 §11](16-studio.md#11-tests-14); the e2e scenarios run headless as core tests (`studio/scenarios.test.ts`: send, refine on/off and fallback, references and roles, filters and favorites, restart mid-generation), and the history budget is a core query benchmark (`queries/studio-history.bench.test.ts`) on 10,000 items seeded by `tooling/seed/studio.ts`. A `--studio 10000` option on the seeded perf generator (§8) is not built.
+
+## 11. Evaluation harness (V10)
+
+DL-120; source `docs/film-workflow/OPEN.md` Q-V10-1 … Q-V10-8. It measures the prompt alternatives the spec leaves as hypotheses. It never calls a provider and never reads a key (DL-50, the key rule in AGENTS); the real run is the owner's, in the app.
+
+- **Cell.** One case × one setting = one project folder `<outDir>/<caseId>__<settingId>/`, built in-process by the engine's own commands. `prepareRun` (`packages/core/src/eval/harness.ts`) writes the cells and `<outDir>/plan.md` (cells, the steps the owner presses, the quote). `collectRun` reads each cell's `project.db` (`readReviewRecord` per `shot_video` take) into `<outDir>/results.md`.
+- **Entry.** `packages/core/src/eval/cli.eval.ts`, run through `packages/core/vitest.eval.config.ts` by `tooling/eval/run.sh <prepare|collect|ci> <config.json>` (core needs Vite globs; plain Node cannot run it). `ci` = prepare + formatter previews (`formatShotPrompt`) + collect on a temp dir, run in `pnpm verify` by `packages/core/src/eval/harness.test.ts`. Other files: `config.ts`, `table.ts`, `cases/*.json` (3 cases, written fresh; `takesPerCell` default 2).
+- **Real run.** The owner imports each cell (`project.import`) and presses Generate, Review (`take.review`) and Run checks (`take.runQc`); then runs `collect`. The harness never generates.
+- **Budget.** The run config holds `cap {amount, unit}` and `prices {<modelId>: {amount, unit, source}}` (https source). Quote = (video takes per cell + look-sheet takes for cells with style in asset images) × price. `checkBudget` (`eval/budget.ts`) makes `prepare` refuse, before writing anything, on a missing price, differing units, a quote over the cap, or a `--confirm <amount>` that is not the quote. Prices are owner-supplied facts and are never added to `PRICE_FACTS` (`packages/core/src/quotes/quote.ts`, `quoteFor`).
+- **Settings.** `EVAL_SETTINGS` (`eval/settings.ts`): `baseline` (all on), `style_assets_only`, `style_video_only`, `style_none`, `ownership_off`, `constants_off`; each differs from `baseline` in one switch group (`stylePolicy` or `promptSwitches`).
+- **Hypotheses.** H1 style placement (DL-104 (4)); H2 ownership sentences; H3 constants block. H2 is reported "not measurable" while Generate sends no character refs (Q-V10-5, Q-V7-9), and its decision defaults to `defer`.
+- **What a fake cannot prove.** As in Demo mode (DL-108): `ci` shows that cells build and previews differ by setting, not that a model follows the prompt; only the owner's real run measures that.
+- **Report.** `docs/eval/README.md` (procedure) and `docs/eval/REPORT-TEMPLATE.md`; one decision line per hypothesis (keep / change default / defer); filled copies `docs/eval/<YYYY-MM-DD>-report.md`. A changed default needs a new DL row. Behavior ID namespace `EV`: unit tests only, no behavior spec files.
 
 ## Open items
 

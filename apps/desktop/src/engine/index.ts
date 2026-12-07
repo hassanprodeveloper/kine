@@ -2,14 +2,14 @@
 // and runs @kine/core. No electron imports at runtime (core stays headless; this is the host adapter).
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createEngine, NodeProcessRunner, type HostRpcChannel } from '@kine/core';
+import { createEngine, createHostRpcClient, NodeProcessRunner, type HostRpcChannel } from '@kine/core';
 import { createPortTransport, type EnginePort } from './transport';
 
 interface InitMessage {
   type: 'init';
   packaged: boolean;
   appVersion?: string;
-  paths: { userData: string; projectsRoot: string; legacyUserData?: string; resources: string; temp: string; migrations: string };
+  paths: { userData: string; projectsRoot: string; legacyUserData?: string; videos?: string; resources: string; temp: string; migrations: string };
 }
 
 interface ParentMessage {
@@ -31,6 +31,8 @@ const hostChannel: HostRpcChannel = {
   },
 };
 
+// Call-only: the vault's client serves main's requests (`media.resolve`); this one must not answer them first.
+const notifyRpc = createHostRpcClient(hostChannel, { serve: false });
 let started = false;
 
 /** Q-1-2: unpackaged builds load the Electron-ABI binding built by scripts/build-native.mjs; packaged builds pass none. */
@@ -56,6 +58,8 @@ function start(init: InitMessage): void {
       },
       transport,
       hostChannel,
+      jobs: { inFlight: (count) => void notifyRpc.call('jobs.inFlight', { count }).catch(() => undefined) },
+      notifier: { notify: (e) => void notifyRpc.call('notify', e).catch(() => undefined) },
     },
     boot: { devFlags: [], testMode: __KINE_TEST_MODE__, ...(init.appVersion !== undefined ? { appVersion: init.appVersion } : {}), ...(binding !== undefined ? { nativeBinding: binding } : {}) },
   }).catch((e: unknown) => {

@@ -1,0 +1,147 @@
+@import './theme.css';
+@import './utilities.css';
+
+.react-aria-Button {
+  --button-face: var(--button-background);
+  --button-face-hover: var(--button-background-pressed);
+  --button-text: var(--text);
+  --button-edge: var(--button-border-color);
+
+  border: none;
+  border-radius: var(--radius);
+  appearance: none;
+  font: var(--font-size) var(--font-sans);
+  font-weight: 500;
+  margin: 0;
+  height: var(--spacing-8);
+  padding: 0 var(--spacing-3);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-1);
+  flex-shrink: 0;
+  background: var(--button-face);
+  color: var(--button-text);
+  --kit-shadow: inset 0 0 0 1px var(--button-edge);
+  box-shadow:var(--kit-shadow);
+  outline: none;
+  transition: background-color 120ms, color 120ms;
+  forced-color-adjust: none;
+  -webkit-tap-highlight-color: transparent;
+
+  &[data-size='sm'] {
+    height: var(--spacing-6);
+    padding: 0 var(--spacing-2);
+  }
+
+  > svg {
+    width: calc(var(--spacing) * 4.5);
+    height: calc(var(--spacing) * 4.5);
+  }
+
+  &:has(> svg:only-child),
+  &[data-icon-only] {
+    width: var(--spacing-8);
+    padding: 0;
+
+    &[data-size='sm'] {
+      width: var(--spacing-6);
+    }
+  }
+
+
+  &[data-focus-visible] {
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: 2px;
+  }
+
+  /* Primary: solid brand fill */
+  &[data-variant='primary'] {
+    --button-face: var(--brand);
+    --button-face-hover: var(--brand-hover);
+    --button-text: var(--on-brand);
+    --button-edge: var(--brand);
+  }
+
+  /* Secondary: field surface, control border (the base look) */
+
+  /* Quiet: no border, no fill until hover */
+  &[data-variant='quiet'] {
+    --button-face: transparent;
+    --button-face-hover: var(--highlight-hover);
+    --button-edge: transparent;
+    &[data-pressed] {
+      --button-face: var(--highlight-pressed);
+    }
+  }
+
+  /* Danger: solid danger fill */
+  &[data-variant='danger'] {
+    --button-face: var(--danger);
+    --button-face-hover: color-mix(in oklab, var(--danger) 85%, var(--kit-ink));
+    --button-text: var(--on-brand);
+    --button-edge: var(--danger);
+
+    /* D1: dark uses the handoff pair (--danger-subtle fill, --danger-text) */
+    :root[data-theme='dark'] &:not([data-disabled]) {
+      --button-face: var(--danger-subtle);
+      --button-face-hover: color-mix(in oklab, var(--danger-subtle) 85%, var(--danger-text));
+      --button-text: var(--danger-text);
+      --button-edge: var(--danger-subtle);
+    }
+  }
+
+  /* After the variants so a variant's rest face does not win over its hover face. */
+  &[data-hovered],
+  &[data-pressed] {
+    --button-face: var(--button-face-hover);
+  }
+
+  /* Disabled: dimmed text, no hover or press response, same in every variant */
+  &[data-disabled] {
+    --button-face: transparent;
+    --button-face-hover: transparent;
+    --button-text: var(--text-disabled);
+    --button-edge: var(--border);
+    scale: 1;
+
+    &[data-variant='quiet'] {
+      --button-edge: transparent;
+    }
+  }
+
+  /* U10-T06: a disabled primary keeps a muted brand fill, distinct from a disabled secondary. */
+  &[data-disabled][data-variant='primary'] {
+    --button-face: color-mix(in oklab, var(--brand) 40%, transparent);
+    --button-face-hover: var(--button-face);
+    --button-text: color-mix(in oklab, var(--on-brand) 70%, transparent);
+    --button-edge: transparent;
+  }
+
+  @media (forced-colors: active) {
+    --button-face: ButtonFace;
+    --button-text: ButtonText;
+    --button-edge: ButtonBorder;
+
+    &[data-disabled] {
+      --button-text: GrayText;
+      --button-edge: GrayText;
+    }
+  }
+
+  .react-aria-ProgressBar {
+    :root[data-theme="dark"] & {
+      --highlight-background: var(--gray-1600);
+    }
+  }
+
+  kbd {
+    font: var(--kit-font-size-sm) var(--font-sans);
+    background: var(--highlight-hover);
+    border: 0.5px solid var(--tint-500);
+    padding: 0 var(--spacing-1);
+    border-radius: var(--kit-radius-sm);
+    margin-inline-start: var(--spacing-3);
+  }
+}

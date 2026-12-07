@@ -1,0 +1,51 @@
+{
+  "id": "drama_episode",
+  "label": "Drama episode",
+  "inputs": [
+    {
+      "key": "seriesTitle",
+      "label": "Series title",
+      "type": "text",
+      "default": null,
+      "why": "keep the series consistent"
+    },
+    {
+      "key": "episodeNumber",
+      "label": "Episode number",
+      "type": "number",
+      "default": null,
+      "why": "place the episode in the series"
+    }
+  ],
+  "defaultLengthSec": 1500,
+  "defaultAspectRatio": "16:9",
+  "structureOptions": [
+    "cold open, three acts, tag",
+    "A and B plots joined at the turn",
+    "setup, escalation, open ending"
+  ],
+  "shotRules": [],
+  "soundRules": [
+    "Dialogue scenes keep the ambience bed running under the lines.",
+    "Reuse the series theme and motifs so the episodes sound alike.",
+    "Plan the quiet moments before a key line on purpose."
+  ],
+  "pacing": {
+    "minDistinctMoves": 4,
+    "silencesBeforeTurn": 2,
+    "minSubtitleHoldSec": 1,
+    "minTitleHoldSec": 2,
+    "hookWithinSec": 60
+  },
+  "checks": [
+    "camera_variety",
+    "hero_per_sequence",
+    "sound_coverage",
+    "planned_silences",
+    "story_hook",
+    "story_turn",
+    "story_ending",
+    "story_focus"
+  ],
+  "skills": []
+}

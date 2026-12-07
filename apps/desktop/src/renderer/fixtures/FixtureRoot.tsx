@@ -2,6 +2,10 @@ import { lazy, Suspense, useMemo } from 'react';
 import { FIXTURES, fixtureName } from './index';
 import { isS6Name } from './s6';
 
+// Start the two web fonts at once: `font-display: swap` otherwise lets a screenshot of a lazily loaded fixture catch the narrower fallback (flaky scene-review rows).
+void document.fonts.load('400 14px Inter');
+void document.fonts.load('400 13px "JetBrains Mono"');
+
 // `&source=live`: the live screen on a seeded store (fixtures/live), loaded only when asked for.
 const LiveFixture = lazy(() => import('./live/LiveFixture'));
 // S6 screens (setup, providers, skills) have their own live root (S6 rule 5).

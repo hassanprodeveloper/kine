@@ -4,11 +4,13 @@ import { createHash } from 'node:crypto';
 import { ScriptPastePayloadSchema, ScriptSaveResultSchema } from '@kine/schema';
 import { ulid } from 'ulid';
 import { kineError } from '../../errors';
+import { invalidateForScript } from '../../stages/invalidate';
+import { moveStage } from '../../stages/repo';
 import type { OpenProject } from '../../project/service';
 import { writeTextAtomic } from '../../storage/atomic';
 import { defineCommand, type HandlerCtx } from '../define';
 
-export type ScriptSource = 'pasted' | 'edited';
+export type ScriptSource = 'pasted' | 'edited' | 'generated';
 
 /** The open, writable, not-yet-approved project, or the error the 04 §7 table prescribes. */
 export function openUnlockedProject(ctx: HandlerCtx): OpenProject {
@@ -37,6 +39,11 @@ export function saveScriptVersion(ctx: HandlerCtx, text: string, source: ScriptS
       ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
       clientId: ctx.client.id,
     });
+    if (ctx.projectId !== undefined) {
+      const env = { projectId: ctx.projectId, now: ctx.now, emit: (i: Parameters<typeof open.events.emit>[0]) => open.events.emit(i, { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id }) };
+      invalidateForScript(tx.orm, env);
+      moveStage(tx.orm, env, { subjectType: 'project', subjectId: ctx.projectId, stage: 'script', status: 'draft', eventReason: 'user' });
+    }
     return { versionId: id, version };
   });
 }
@@ -48,3 +55,5 @@ export const command = defineCommand({
   stream: 'project',
   handle: (ctx, { text }) => saveScriptVersion(ctx, text, 'pasted'),
 });
+
+export const meta = { riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' } as const;

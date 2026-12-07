@@ -19,6 +19,8 @@ export const ERROR_CODES = [
   "result_expired",
   "download_failed",
   "disk_full",
+  "export_destination_missing",
+  "export_destination_unwritable",
   "llm_not_installed",
   "llm_signed_out",
   "llm_limit",

@@ -78,7 +78,7 @@ Validation errors (shown inline, block save or import):
 
 ### Pickers (Q21)
 
-Every step that calls Claude Code has a skill picker beside the button that starts it. The picker is a dropdown composed from drawn controls (DL-68): a `k-sel` trigger labelled for its step with the count ("Scenes skill · 2", "Skills · 0"), opening a `k-menu` with one `k-menu__item` per **enabled** skill, newest first, checked items `k-menu__item--on` with the check icon. Choosing an item toggles it; the selection saves at once.
+Every step that calls Claude Code has a skill picker beside the button that starts it. The picker is a kit `MenuTrigger` + `Menu` (React Aria, DL-68, DL-126; `SkillPickerView` in `renderer/skills/SkillPicker.tsx`): a secondary `Button` trigger labelled for its step with the count ("Scenes skill · 2", "Skills · 0"), opening a menu with one `MenuItem` per **enabled** skill, newest first, multiple selection (checked items are `menuitemcheckbox` with `aria-checked`), then a separator and "Manage skills". Choosing an item toggles it; the selection saves at once.
 
 | Surface | Step | Picker label | Selection stored at |
 |---|---|---|---|

@@ -12,7 +12,7 @@ export interface BadgeSpec {
 
 export function Badge({ tone, icon, label }: BadgeSpec) {
   return (
-    <span className={tone === 'neutral' ? 'k-badge' : `k-badge k-badge--${tone}`}>
+    <span className={tone === 'neutral' ? 'k-badge' : `k-badge k-badge--${tone}`} data-part="badge" data-tone={tone}>
       {icon !== null && <Icon name={icon} size={12} />}
       {label}
     </span>

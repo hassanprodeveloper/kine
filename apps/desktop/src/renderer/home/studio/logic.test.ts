@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OptionSpec } from '@kine/schema';
-import { groupByProvider, modelMenu, reconcileOptions, matchesFilter, modelForType, refsCounter, kindFull, setTag, tagChoices } from './logic';
+import { controlFor, moveRefs, filterModelGroups, groupByProvider, panelSpecs, ratioGlyph, settingsSummary, modelMenu, reconcileOptions, matchesFilter, modelForType, refsCounter, kindFull, setTag, tagChoices, toPayloadRefs } from './logic';
 import type { GenItem, StudioModel, StudioRef } from './types';
 
 const m = (id: string, provider: string, type: 'image' | 'video', first = false, last = false): StudioModel => ({
@@ -76,5 +76,94 @@ describe('kindFull (H4)', () => {
     expect(kindFull([ref('a', 'image'), ref('b', 'image')], model, 'image')).toBe(true);
     expect(kindFull([], model, 'audio')).toBe(true);
     expect(kindFull([], undefined, 'image')).toBe(true);
+  });
+});
+
+describe('toPayloadRefs (V13-T01)', () => {
+  it('sends the composer refs with the role the tag means, in order', () => {
+    const refs: StudioRef[] = [
+      { id: 'a1', kind: 'image', tag: 'first' },
+      { id: 'a2', kind: 'image', tag: 'ref' },
+      { id: 'a3', kind: 'image', tag: 'last' },
+    ];
+    expect(toPayloadRefs(refs)).toEqual([
+      { assetId: 'a1', role: 'first_frame' },
+      { assetId: 'a2', role: 'reference' },
+      { assetId: 'a3', role: 'last_frame' },
+    ]);
+  });
+});
+
+describe('filterModelGroups (U11-T02)', () => {
+  const m = (id: string, name: string, provider: string): StudioModel => ({ id, name, provider, type: 'video', sub: '', frames: { first: false, last: false }, limits: {}, options: [] });
+  const groups = [
+    { provider: 'BytePlus', models: [m('a', 'Seedance 2.5', 'BytePlus'), m('b', 'Seedance 2.0 Fast', 'BytePlus')] },
+    { provider: 'Kling', models: [m('c', 'Kling 3.0', 'Kling')] },
+  ];
+  it('returns the groups untouched for an empty or blank query', () => {
+    expect(filterModelGroups(groups, '')).toBe(groups);
+    expect(filterModelGroups(groups, '  ')).toBe(groups);
+  });
+  it('matches the model name, case-insensitively, and drops empty groups', () => {
+    expect(filterModelGroups(groups, 'KLING').map((g) => g.provider)).toEqual(['Kling']);
+    expect(filterModelGroups(groups, 'fast')[0]?.models.map((x) => x.id)).toEqual(['b']);
+  });
+  it('matches the provider name and keeps all of its models', () => {
+    expect(filterModelGroups(groups, 'byteplus')[0]?.models).toHaveLength(2);
+  });
+  it('returns no groups when nothing matches', () => {
+    expect(filterModelGroups(groups, 'zzz')).toEqual([]);
+  });
+});
+
+describe('settings panel rules (U11-T03)', () => {
+  const opts = (n: number) => Array.from({ length: n }, (_, i) => ({ value: `v${i}`, label: `V${i}` }));
+  const enumSpec = (key: string, n: number): OptionSpec => ({ key, type: 'enum', label: key, default: 'v0', options: opts(n) });
+  it('draws a short list as tiles and a long list as a select', () => {
+    expect(controlFor(enumSpec('aspect', 7))).toBe('tiles');
+    expect(controlFor(enumSpec('size', 8))).toBe('select');
+  });
+  it('draws a numeric range without a list as a slider, with a list as tiles', () => {
+    expect(controlFor({ key: 'fps', type: 'int', label: 'FPS', default: 24, min: 12, max: 60 })).toBe('slider');
+    expect(controlFor({ key: 'duration', type: 'int', label: 'Duration', default: 5, options: [{ value: 5, label: '5 s' }] })).toBe('tiles');
+  });
+  it('draws a string as text', () => {
+    expect(controlFor({ key: 'negative', type: 'string', label: 'Negative', default: '' })).toBe('text');
+  });
+  it('keeps switches out of the panel (they stay on the bar)', () => {
+    const specs: OptionSpec[] = [enumSpec('a', 2), { key: 'audio', type: 'bool', label: 'Audio', default: true }];
+    expect(panelSpecs(specs).map((s) => s.key)).toEqual(['a']);
+  });
+  it('summarises the current values by option label, in spec order', () => {
+    const specs: OptionSpec[] = [
+      { key: 'aspect', type: 'enum', label: 'Aspect', default: '16:9', options: [{ value: '16:9', label: '16:9' }] },
+      { key: 'duration', type: 'int', label: 'Duration', default: 10, options: [{ value: 10, label: '10 s' }] },
+      { key: 'audio', type: 'bool', label: 'Audio', default: true },
+    ];
+    expect(settingsSummary(specs, { aspect: '16:9', duration: 10, audio: true })).toBe('16:9 · 10 s');
+    expect(settingsSummary([], {})).toBe('');
+  });
+  it('reads a ratio glyph from "w:h" and nothing from other values', () => {
+    expect(ratioGlyph('16:9')).toEqual({ w: 16, h: 9 });
+    expect(ratioGlyph('9:16')).toEqual({ w: 9, h: 16 });
+    expect(ratioGlyph('auto')).toBeNull();
+    expect(ratioGlyph('adaptive')).toBeNull();
+  });
+});
+
+describe('moveRefs (U11 reorder)', () => {
+  const r = (id: string): StudioRef => ({ id, kind: 'image', tag: 'ref' });
+  const ids = (x: readonly StudioRef[]) => x.map((i) => i.id);
+  const list = [r('a'), r('b'), r('c'), r('d')];
+  it('moves a tile before or after a target', () => {
+    expect(ids(moveRefs(list, ['d'], 'a', 'before'))).toEqual(['d', 'a', 'b', 'c']);
+    expect(ids(moveRefs(list, ['a'], 'c', 'after'))).toEqual(['b', 'c', 'a', 'd']);
+  });
+  it('moves several tiles together keeping their order', () => {
+    expect(ids(moveRefs(list, ['d', 'b'], 'a', 'before'))).toEqual(['b', 'd', 'a', 'c']);
+  });
+  it('leaves the list alone when the target is one of the moved tiles or unknown', () => {
+    expect(moveRefs(list, ['b'], 'b', 'before')).toBe(list);
+    expect(moveRefs(list, ['b'], 'zz', 'after')).toBe(list);
   });
 });

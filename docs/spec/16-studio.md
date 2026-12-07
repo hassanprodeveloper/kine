@@ -51,7 +51,7 @@ flowchart LR
 |---|---|
 | Home | First nav row; opens the Studio. Selected by default at launch |
 | Projects section | Header "Projects" with **Import project** and **New project** icon buttons (`aria-label`s as in `home-a-history.html`). One row per project (`app.db.projects`, `kind = 'project'` only), sorted by `last_opened_at`; shows name, paused badge, missing badge |
-| Project row actions | Click: open (focus its window if already open). Context menu: Rename, Export folder, Move to trash, Locate… (missing). Same commands as the old Home (`project.*`, 13 §3); no Duplicate (DL-11) |
+| Project row actions | Click: open (focus its window if already open). Context menu: Rename, Export film folder…, Move to trash, Locate… (missing film only); Import film in the Films header (`project.import`, `project.locate`, V16-T10, DL-96). Same commands as the old Home (`project.*`, 13 §3); no Duplicate (DL-11) |
 | Progress | Film icon, project name and its progress as a percentage, or "Done" when complete (`home-a-history.html`; value from `progress_json`) |
 | Settings | Last nav row |
 
@@ -224,15 +224,16 @@ Backend-agnostic step (08 §7) run by the default LLM backend (V1 `claude-cli`).
 | Kind | Name | Payload / result |
 |---|---|---|
 | command | `studio.generate` | `{modality, modelId, prompt, options, references[{assetId, role}], refine}` → `{submissionId, takeIds[]}` (output count from the image-count option) |
-| command | `studio.preflight` | same input → `{issues[]}` (no side effects; used live by the box) |
+| command | `studio.preflight` (not built, PLAN Open item, A-V17-1) | same input → `{issues[]}` (no side effects; used live by the box) |
 | command | `studio.attach` | `{source: 'file', path?}` → `{assetId, kind: 'image'\|'video'\|'audio', width?, height?, durationMs?}` or `null` (copies into `_studio/inputs/`; no `path`: the engine opens the host file dialog, `null` when cancelled, A-56); `source: 'take'` (Use as input): Unspecified (owner): §8.1 Home row |
 | command | `studio.favorite` | `{takeId, favorite: boolean}` |
 | command | `studio.retry` | `{takeId}`: Retry on Failed / Unknown cards (Unknown checks status first, H14) |
 | command | `studio.rerun` · `studio.delete` · `studio.download` | Unspecified (owner): Q9 (card menu); not added until decided |
-| existing | `take.finalize`, `attempt.retry`, `attempt.confirmUnknown`, `media.reveal`, `card.cancel` | reused unchanged for studio items |
+| existing | `take.finalize`, `attempt.retry`, `attempt.confirmUnknown`, `media.reveal` (`card.cancel` is not built, PLAN Open item, A-V17-2) | reused unchanged for studio items |
 | query | `studio.history` | `{type: 'all' \| 'image' \| 'video', favorites: boolean, cursor?, limit≤60}` → `{items[{takeId, submissionId, modality, modelId, status, providerStatus, favorite, posterAssetId, outputAssetId, promptHead, createdAt}], nextCursor, total}` (`total` = filtered count, H12) |
 | query | `studio.item` | Overlay detail, held: Unspecified (owner): Q9. `{takeId}` → full detail (user/refined prompt, options, references, status timeline, usage, job id, file path for display) |
-| query | `studio.models` | `{modality}` → usable models (DL-44; saved-key providers only, grouped by provider) with their chip specs and defaults resolved from the manifest |
+| query | `studio.library` | `{}` → `{projectId}` (app stream): the library's project id; the engine opens `_studio` at start (idempotent). Home sends every `studio.*` call and the studio take's Report issue on `project:<projectId>` (PL-73) |
+| query | ~~`studio.models`~~ (struck, A-V17-1: Home uses `catalog.models`) | `{modality}` → usable models (DL-44; saved-key providers only, grouped by provider) with their chip specs and defaults resolved from the manifest |
 | event | `studio.updated` | submission fields: `refineState`, `refineNote`, `refinedPrompt` (on done), `deletedAt` |
 | event | `take.upserted` | adds `favorite` |
 | event | `attempt.updated` | adds `providerStatus` |

@@ -16,6 +16,7 @@ import { buildStepRegistry, discoverSteps } from '../steps/registry';
 import type { AnyStep } from '../steps/define';
 import { ensureNode } from '../../domain/node';
 import * as z from 'zod';
+import { COMMON_INPUTS } from '../../project/preferences';
 import { filmPreamble, FILM_GUIDE_INSTRUCTION } from './film-context';
 
 const migrations = resolve(__dirname, '../../../../../migrations');
@@ -50,8 +51,35 @@ afterEach(() => {
 });
 
 describe('filmPreamble', () => {
-  it('is empty for a film without guide, film.md and style', () => {
-    expect(filmPreamble(make(false))).toBe('');
+  it('is empty for a film without guide, film.md, style and stored preferences', () => {
+    const p = make(false);
+    expect(filmPreamble(p)).toContain('# Film preferences'); // a new film stores its common fields (V3-T01)
+    p.db.sqlite.prepare("UPDATE project SET preferences_json = '{}'").run();
+    expect(filmPreamble(p)).toBe('');
+  });
+
+  it('carries the film preferences block after the guide with every field label (V3-T01, SL-02)', () => {
+    const p = make(true);
+    writeGuide(p, 'GUIDE-MARK', 'llm');
+    const text = filmPreamble(p);
+    expect(text.indexOf('GUIDE-MARK')).toBeLessThan(text.indexOf('# Film preferences'));
+    for (const i of COMMON_INPUTS) expect(text).toContain(i.label);
+    expect(text).toContain('Length (seconds): not set');
+  });
+
+  it('adds the benchmark block after the preferences only when set (V3-T06, SL-05)', () => {
+    const p = make(true);
+    expect(filmPreamble(p)).not.toContain('# Benchmark');
+    p.db.sqlite.prepare('UPDATE project SET benchmark_json = ?').run(JSON.stringify({ learn: 'slow pans', avoid: '' }));
+    const text = filmPreamble(p);
+    expect(text.indexOf('# Film preferences')).toBeLessThan(text.indexOf('# Benchmark'));
+    expect(text).toContain('Learn: slow pans');
+    expect(text).not.toContain('Do not take:');
+    expect(text).toContain('References teach film grammar only; never copy their story, characters or images.');
+    p.db.sqlite.prepare('UPDATE project SET benchmark_json = ?').run(JSON.stringify({ learn: '', avoid: 'logos' }));
+    expect(filmPreamble(p)).toContain('Do not take: logos');
+    p.db.sqlite.prepare('UPDATE project SET benchmark_json = NULL').run();
+    expect(filmPreamble(p)).not.toContain('# Benchmark');
   });
 
   it('adds the lessons block after the guide only when lessons are given', () => {
@@ -98,7 +126,7 @@ describe('step scopes', () => {
     const steps = discoverSteps().list();
     for (const s of steps) expect(['film', 'studio', 'app']).toContain(s.scope);
     expect(steps.find((s) => s.id === 'studio.refinePrompt')?.scope).toBe('studio');
-    expect(steps.filter((s) => s.scope === 'film').map((s) => s.id).sort()).toEqual(['film.writeGuide', 'script.extract', 'scene.splitShots', 'sheet.writePrompt', 'scene.edit', 'sheet.inspect', 'take.analyzeIssue', 'take.revise', 'lesson.propose'].sort());
+    expect(steps.filter((s) => s.scope === 'film').map((s) => s.id).sort()).toEqual(['film.writeGuide', 'filmContext.update', 'script.extract', 'scene.splitShots', 'sheet.writePrompt', 'scene.edit', 'sheet.inspect', 'take.analyzeIssue', 'take.review', 'sound.plan', 'director.review', 'take.revise', 'lesson.propose', 'look.derive', 'shot.writePrompts', 'shot.fixIssues', 'scene.bible', 'scene.plan', 'idea.expand', 'script.write', 'preflight.check', 'content.rewrite', 'take.endState', 'script.review', 'treatment.write'].sort());
   });
 
   it('the runner-assembled prompt of each film step holds the guide; other scopes get none', async () => {
@@ -119,6 +147,7 @@ describe('step scopes', () => {
       const user = backend.calls[backend.calls.length - 1]?.req?.user ?? '';
       if (s.scope === 'film') {
         expect(user, s.id).toContain('## Visual style');
+        expect(user, s.id).toContain('# Film preferences');
         expect(user, s.id).toContain(FILM_GUIDE_INSTRUCTION);
         expect(user.endsWith('STEP-CONTEXT'), s.id).toBe(true);
       } else {
@@ -126,5 +155,6 @@ describe('step scopes', () => {
       }
     }
     expect(backend.calls.length).toBe(probes.length);
-  });
+    // V13-T16: ~350 ms per runStep x 10 steps plus project setup; 4-7 s under gate load, so 15 s (not the 5 s default).
+  }, 15000);
 });

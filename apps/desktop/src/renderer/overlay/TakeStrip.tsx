@@ -1,7 +1,6 @@
-// Take strip of the detail overlay (TakeStrip.md): `k-takes` with `k-take` items; the selected one is outlined in brand-mark.
-// Arrow keys move between takes (Left/Right, Home/End); Esc is handled by the screen that owns the overlay.
-import { useRef, type KeyboardEvent } from 'react';
-import { Button } from '../ui';
+// Take strip of the detail overlay (TakeStrip.md): a kit GridList of `k-take` items; the selected one is outlined in brand-mark.
+// The kit list moves between takes with the arrow keys, Home and End and selects on focus move; Esc is handled by the overlay's Modal.
+import { Button, GridList, GridListItem } from '../ui/kit';
 import styles from './Overlay.module.css';
 
 export interface StripTake {
@@ -35,47 +34,42 @@ export interface TakeStripProps {
 }
 
 export default function TakeStrip({ takes, selectedId, onSelect, currentId, onRestore, onCompare }: TakeStripProps) {
-  const root = useRef<HTMLDivElement>(null);
-  const at = Math.max(
-    takes.findIndex((t) => t.id === selectedId),
-    0,
-  );
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
-    const to = nextIndex(e.key, at, takes.length);
-    const target = to === null ? undefined : takes[to];
-    if (target === undefined) return;
-    e.preventDefault();
-    onSelect(target.id);
-    root.current?.querySelectorAll<HTMLElement>('.k-take')[to ?? 0]?.focus();
-  };
   const canRestore = onRestore !== undefined && currentId !== undefined && currentId !== selectedId;
   const others = onCompare === undefined ? [] : takes.filter((t) => t.id !== selectedId);
   return (
     <>
-    <div ref={root} className="k-takes" role="group" aria-label="Takes" data-testid="take-strip" onKeyDown={onKeyDown}>
-      {takes.map((t, i) => (
-        <button
-          key={t.id}
-          type="button"
-          className={t.id === selectedId ? 'k-take k-take--selected' : 'k-take'}
-          aria-pressed={t.id === selectedId}
-          tabIndex={i === at ? 0 : -1}
-          onClick={() => onSelect(t.id)}
-        >
-          <span className="k-take__thumb" aria-hidden="true" />
-          <span>{`Take ${t.number}`}</span>
-          <span>{kindLabel(t.kind)}</span>
-        </button>
-      ))}
-    </div>
-    {canRestore || others.length > 0 ? (
-      <div className={styles['stripActions']}>
-        {canRestore ? <Button onClick={() => onRestore(selectedId)}>Restore</Button> : null}
-        {others.map((t) => (
-          <Button key={t.id} onClick={() => onCompare?.(t.id)}>{`Compare with Take ${t.number}`}</Button>
+      <GridList
+        className={`react-aria-GridList ${styles['takes']}`}
+        aria-label="Takes"
+        data-testid="take-strip"
+        layout="grid"
+        orientation="horizontal"
+        selectionMode="single"
+        selectionBehavior="replace"
+        disallowEmptySelection
+        escapeKeyBehavior="none"
+        selectedKeys={[selectedId]}
+        onSelectionChange={(keys) => {
+          const id = keys === 'all' ? undefined : [...keys][0];
+          if (typeof id === 'string') onSelect(id);
+        }}
+      >
+        {takes.map((t) => (
+          <GridListItem key={t.id} id={t.id} textValue={`Take ${t.number}`} className={`react-aria-GridListItem ${t.id === selectedId ? 'k-take k-take--selected' : 'k-take'} ${styles['take']}`}>
+            <span className="k-take__thumb" aria-hidden="true" />
+            <span>{`Take ${t.number}`}</span>
+            <span>{kindLabel(t.kind)}</span>
+          </GridListItem>
         ))}
-      </div>
-    ) : null}
+      </GridList>
+      {canRestore || others.length > 0 ? (
+        <div className={styles['stripActions']}>
+          {canRestore ? <Button onPress={() => onRestore(selectedId)}>Restore</Button> : null}
+          {others.map((t) => (
+            <Button key={t.id} onPress={() => onCompare?.(t.id)}>{`Compare with Take ${t.number}`}</Button>
+          ))}
+        </div>
+      ) : null}
     </>
   );
 }

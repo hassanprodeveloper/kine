@@ -6,7 +6,7 @@ import { _electron as electron, type ElectronApplication, type Page } from 'play
 import { testUlid, type ResultEnvelope } from '../../e2e/helpers/kine-page';
 
 // H10: hovering a ready video card plays a muted proxy, with a cap on simultaneous players; leaving stops it.
-// Live shot cards (k-vcard) on the scene canvas. Launches the BUILT app with KINE_TEST_MODE=1 (`__kineStore`) and the fake
+// Live shot cards (shot cards) on the scene canvas. Launches the BUILT app with KINE_TEST_MODE=1 (`__kineStore`) and the fake
 // `claude` for scene extraction; the ready takes are written to the store the way event patches land.
 const FAKE_CLAUDE = path.resolve('../../tooling/fake-claude/claude.mjs');
 const SCRIPT = 'INT. READING ROOM - MORNING\nEsme and Bex find a paper crane on the table.\n';
@@ -67,7 +67,7 @@ test('H10 hovering five ready cards plays at most four muted proxies; leaving st
   }, projectId);
   const row = page.getByTestId('scene-row').first();
   await expect(row).toBeVisible({ timeout: 30_000 });
-  await row.getByRole('button', { name: 'Create videos' }).click();
+  await row.getByRole('button', { name: 'Generate videos' }).click();
   await expect(page.getByTestId('shots-node')).toHaveCount(1);
   const sceneId = await page.evaluate(() => {
     type Store = { getState(): { entities: Record<string, Record<string, unknown>> } };
@@ -93,7 +93,7 @@ test('H10 hovering five ready cards plays at most four muted proxies; leaving st
     });
   }, sceneId);
 
-  const card = (i: number) => page.locator(`.k-vcard[data-card-id="h-c${i}"]`);
+  const card = (i: number) => page.locator(`[data-card-id="h-c${i}"]`);
   await expect(card(4)).toHaveAttribute('data-state', 'ready');
   await page.mouse.move(1, 1);
   await expect(page.locator('video')).toHaveCount(0);

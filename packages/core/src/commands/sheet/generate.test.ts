@@ -12,6 +12,7 @@ import type { HostPorts, Timers, Transport } from '../../host/ports';
 import { defineModule } from '../../modules';
 import projectModule from '../../project/project.module';
 import type { OpenProject, ProjectService } from '../../project/service';
+import { finalizeTake } from '../../domain/finalize';
 import { discoverCommands } from '../registry';
 
 type Result = Extract<Envelope, { kind: 'result' }>;
@@ -97,6 +98,21 @@ const createSubject = (r: Rig, kind: 'character' | 'prop' | 'location', name: st
 const setProject = (r: Rig, set: string, v: unknown): void => void r.open.db.sqlite.prepare(`UPDATE project SET ${set} = ?`).run(JSON.stringify(v));
 const takes = (r: Rig) => rows(r, 'SELECT * FROM take ORDER BY number');
 
+describe('sheet.generate intent dedupe (ST-07)', () => {
+  it('returns the existing take for an identical call; force spends again', async () => {
+    const r = await boot();
+    setProject(r, 'settings_json', { defaultImageModel: 'seedream-5.5' });
+    const c = await createSubject(r, 'prop', 'Key');
+    const a = await r.ok<{ takeIds: string[]; deduped?: true }>('sheet.generate', { lookId: c.lookId });
+    const b = await r.ok<{ takeIds: string[]; deduped?: true }>('sheet.generate', { lookId: c.lookId });
+    expect(b).toMatchObject({ takeIds: a.takeIds, deduped: true });
+    expect(takes(r)).toHaveLength(1);
+    const d = await r.ok<{ deduped?: true }>('sheet.generate', { lookId: c.lookId, force: true });
+    expect(d.deduped).toBeUndefined();
+    expect(takes(r)).toHaveLength(2);
+  });
+});
+
 describe('sheet.generate', () => {
   it('is registered on the project stream', () => {
     expect(discoverCommands().get('sheet.generate')?.stream).toBe('project');
@@ -108,7 +124,7 @@ describe('sheet.generate', () => {
     setProject(r, 'settings_json', { defaultImageModel: 'seedream-5.5' });
     setProject(r, 'style_json', { lens: '35mm' });
     const c = await createSubject(r, 'character', 'Ali', { role: 'courier' });
-    const { cardId, takeIds } = await r.ok<{ cardId: string; takeIds: string[] }>('sheet.generate', { lookId: c.lookId });
+    const { cardId, takeIds } = await r.ok<{ cardId: string; takeIds: string[] }>('sheet.generate', { lookId: c.lookId, draft: false });
     expect(cardId).toBe(c.cardId);
     expect(takeIds).toHaveLength(1);
     expect(takes(r)[0]).toMatchObject({ id: takeIds[0], card_id: cardId, number: 1, variant_index: 0, kind: 'standard', model_id: 'seedream-5.5', provider: 'byteplus', status: 'waiting', created_at: 5000 });
@@ -120,6 +136,7 @@ describe('sheet.generate', () => {
       settings: { size: '2560x1440', output_format: 'png', watermark: false, response_format: 'url', background: 'opaque' },
       relPath: 'sheets/characters/ali/variant-1/sheet_v01.png',
       assetRole: 'sheet',
+      intentKey: expect.any(String),
     });
     expect(req.prompt).toContain('role courier');
     expect(req.prompt.endsWith('Style: lens 35mm.')).toBe(true);
@@ -213,5 +230,72 @@ describe('sheet.generate', () => {
     r.open.db.sqlite.prepare("INSERT INTO asset (id,kind,role,rel_path,state,origin,mime,created_at) VALUES ('a1','image','sheet','sheets/characters/ali/default/sheet_v01.png','ready','generated','image/png',1)").run();
     r.open.db.sqlite.prepare("UPDATE look SET locked_sheet_asset_id = 'a1', locked_at = 1 WHERE id = ?").run(c.lookId);
     expect(code(await r.call('sheet.generate', { lookId: c.lookId }))).toBe('locked');
+  });
+});
+
+describe('sheet draft first (V4-T10, DL-115)', () => {
+  const req = (r: Rig, i: number) => JSON.parse(takes(r)[i]!['request_json'] as string);
+  async function draftSheet(r: Rig) {
+    setProject(r, 'settings_json', { defaultImageModel: 'seedream-5.5' });
+    const c = await createSubject(r, 'prop', 'Key');
+    const { takeIds } = await r.ok<{ takeIds: string[] }>('sheet.generate', { lookId: c.lookId });
+    return { c, draftId: takeIds[0]! };
+  }
+  const makeReady = (r: Rig, takeId: string): void => {
+    const sql = r.open.db.sqlite;
+    sql.prepare("INSERT INTO asset (id,kind,role,rel_path,state,origin,mime,created_at) VALUES ('d1','image','sheet','sheets/props/key/variant-1/sheet_v01.png','ready','generated','image/png',1)").run();
+    sql.prepare("UPDATE take SET status = 'ready', output_asset_id = 'd1' WHERE id = ?").run(takeId);
+  };
+
+  it('defaults to a draft at 1280x720; draft:false is a standard 2560x1440 take', async () => {
+    const r = await boot();
+    const { c } = await draftSheet(r);
+    expect(takes(r)[0]).toMatchObject({ kind: 'draft' });
+    expect(req(r, 0).settings.size).toBe('1280x720');
+    await r.ok('sheet.generate', { lookId: c.lookId, draft: false });
+    expect(takes(r)[1]).toMatchObject({ kind: 'standard' });
+    expect(req(r, 1).settings.size).toBe('2560x1440');
+  });
+
+  it('finalizes a ready draft into a full-size final with the draft as primary reference; a repeat is already_finalizing', async () => {
+    const r = await boot();
+    const { draftId } = await draftSheet(r);
+    makeReady(r, draftId);
+    const res = await r.ok<{ takeId: string; outcome: string }>('take.finalize', { takeId: draftId });
+    expect(res.outcome).toBe('submitted');
+    const t = takes(r).find((x) => x['id'] === res.takeId)!;
+    expect(t).toMatchObject({ kind: 'final', parent_take_id: draftId });
+    const f = JSON.parse(t['request_json'] as string);
+    expect(f.settings.size).toBe('2560x1440');
+    expect(f.prompt).toBe(req(r, 0).prompt);
+    expect(f.references[0]).toMatchObject({ relPath: 'sheets/props/key/variant-1/sheet_v01.png' });
+    expect(await r.ok('take.finalize', { takeId: draftId })).toMatchObject({ takeId: res.takeId, outcome: 'already_finalizing' });
+  });
+
+  it('a model with no size param makes a standard take and a one-line quote regardless of draft', async () => {
+    const r = await boot();
+    const c = await createSubject(r, 'prop', 'Key');
+    await r.ok('sheet.generate', { lookId: c.lookId, modelId: 'gemini-3-pro-image', draft: true });
+    expect(takes(r)[0]).toMatchObject({ kind: 'standard', model_id: 'gemini-3-pro-image' });
+    expect((await r.query<{ items: unknown[] }>('sheet.quote', { lookId: c.lookId, modelId: 'gemini-3-pro-image', draft: true })).items).toHaveLength(1);
+  });
+
+  it('refuses to finalize a draft whose model takes no reference image', async () => {
+    const r = await boot();
+    const { draftId } = await draftSheet(r);
+    makeReady(r, draftId);
+    const noRefs = { id: 'seedream-5.5', displayName: 'NoRef', modality: 'image', capabilities: { refs: { images: 0 } } };
+    expect(() =>
+      r.open.tx((tx) => finalizeTake(tx, r.open, { clientId: LOCAL_DESKTOP_CLIENT_ID }, 5000, { get: () => noRefs as never }, { takeId: draftId }, {} as never)),
+    ).toThrow(/NoRef cannot use a reference image/);
+    expect(takes(r)).toHaveLength(1);
+  });
+
+  it('quotes two lines for a draft and one without', async () => {
+    const r = await boot();
+    const { c } = await draftSheet(r);
+    const lines = async (draft: boolean) => (await r.query<{ items: unknown[] }>('sheet.quote', { lookId: c.lookId, draft })).items.length;
+    expect(await lines(true)).toBe(2);
+    expect(await lines(false)).toBe(1);
   });
 });

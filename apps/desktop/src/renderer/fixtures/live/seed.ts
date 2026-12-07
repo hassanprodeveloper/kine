@@ -1,7 +1,7 @@
 // Live-seeded fixtures (`?fixture=<name>&source=live`): the fixture data as a `project.snapshot` result, so the live
 // ProjectScreen renders it through the real store. Dev and test builds only (FixtureRoot is gated in App.tsx).
 // Ids are fixed ULIDs; times are fixed so every shot is the same.
-import type { CatalogModelsResult, LlmUsageLimits, ProjectSnapshot, QueryMap, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
+import type { CatalogModelsResult, LlmUsageLimits, PreflightIssueDto, ProjectSnapshot, QueryMap, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
 import { EMPTY_SHEETS, IDEA, POS, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
 import { HOME_A_HISTORY, HOME_A_MODELS, HOME_A_TOTAL, POSTER_SHADE } from '../home-a-data';
 import { SCENE_APPROVED, SCENE_REVIEW, type SceneAssetData, type SceneData } from '../scene-data';
@@ -22,6 +22,8 @@ export interface LiveSeed {
   providers: QueryMap['provider.list']['result']['providers'];
   /** The `script.versions` answer. */
   scriptVersions: ScriptVersionEntry[];
+  /** The `script.lastReview` answer (A-U13-6); null when absent. */
+  scriptLastReview?: QueryMap['script.lastReview']['result'];
   /** The project screen's selection at start (it opens the matching right slot). */
   selection?: Selection;
   /** The `scene.detail` answers by scene id (S2-T11a): the Scenes rows and the scene panel read them. */
@@ -29,7 +31,7 @@ export interface LiveSeed {
   /** Placeholder media by asset id (PLAN §3 rule 8): the live fixture serves these instead of `app-media://`. */
   media?: SeedMedia;
   /** UI state set after `selection` and `rightPanel` (S2-T11b), never overwriting them: the open approve confirmation (R3). */
-  ui?: { approveSceneId?: string | null; sceneEditDraft?: { sceneId: string; text: string } | null };
+  ui?: { approveSceneId?: string | null; sceneEditDraft?: { sceneId: string; text: string } | null; scriptPanel?: { nodeId: string; versionId: string | null; mode: 'view' | 'paste' | 'edit' } | null };
   /** The `scene.edits` answers by scene id (S4-T06): the Edit with Claude exchanges as `scene.editWithClaude` stores them. */
   sceneEdits?: Record<string, SceneEditsResult>;
   /** A fixed clock (ms) the ticker reads instead of `Date.now()`, so a generating card shows the reference's "0:42" (S4-T09). */
@@ -58,6 +60,34 @@ export interface LiveSeed {
   lessons?: QueryMap['lessons.list']['result']['lessons'];
   /** The `take.reviseEstimate` answer (S20-T07). */
   reviseEstimate?: QueryMap['take.reviseEstimate']['result'];
+  /** The `shot.promptPreview` answers by shot id (U6-T05): the inspector's Next prompt section. */
+  promptPreviews?: Record<string, QueryMap['shot.promptPreview']['result']>;
+  /** The `shot.cuts` answers by shot id (U8-T05): the inspector's Cuts section; the stub answers only where this is set. */
+  shotCuts?: Record<string, QueryMap['shot.cuts']['result']>;
+  /** The `shot.preflight` issues by shot id (SA2-T02): the stub answers them and `shot.fixIssues` removes the named ones. */
+  shotIssues?: Record<string, PreflightIssueDto[]>;
+  /** SA2-T03 (DL-131 (4)): `shot.fixIssues` answers this `overrideProposal` and changes nothing else; `shot.update {prompt}` applies it. */
+  shotOverrideProposal?: string;
+  /** SA2-T03: `shot.update {prompt}` is refused with this message (a `multi_cut:` shot). */
+  shotUpdateRefuses?: string;
+  /** `shot.fixIssues` is refused (SA2-T02): the Issues section shows the alert. */
+  shotFixFails?: boolean;
+  /** The `film.context` answer (U6-T05): the Film context dialog's markdown. */
+  filmContext?: QueryMap['film.context']['result'];
+  /** The `project.preferences` answer (U6-T05): the Preferences and Style dialogs and the Film node's style chip. */
+  preferences?: QueryMap['project.preferences']['result'];
+  /** The `style.candidates` answer (U6-T05): the Style dialog's test images. */
+  styleCandidates?: QueryMap['style.candidates']['result'];
+  /** The `credits.ledger` answer (U6-T05): the Credits dialog's entries and red-line flags. */
+  creditsLedger?: QueryMap['credits.ledger']['result'];
+  /** The `director.lastReview` answer (U6-T05): the Director review dialog's last review. */
+  directorLastReview?: QueryMap['director.lastReview']['result'];
+  /** The `treatment.get` answer (U6-T05): the Treatment dialog's stored treatment. */
+  treatment?: QueryMap['treatment.get']['result'];
+  /** The `director.story` answer (U6-T05): the Treatment dialog's story findings. */
+  directorStory?: QueryMap['director.story']['result'];
+  /** The `treatment.differ` answer (U6-T05): the Treatment dialog's comparison findings. */
+  treatmentDiffer?: QueryMap['treatment.differ']['result'];
 }
 
 const T = 1_700_000_000_000;
@@ -101,8 +131,8 @@ const STATUS_BAR: Pick<LiveSeed, 'freeBytes' | 'running' | 'providers' | 'usage'
   freeBytes: 412 * 10 ** 9,
   running: 1,
   providers: [
-    { id: 'byteplus', name: 'BytePlus', modelSummary: 'Seedance 2.5, Seedream 4.0', state: 'connected', reason: null, last4: 'a91f', testedAt: T, waitingJobs: 0, running: 1, spend: null },
-    { id: 'kling', name: 'Kling', modelSummary: 'Kling 2.1', state: 'not_connected', reason: null, last4: null, testedAt: null, waitingJobs: 0, running: 0, spend: null },
+    { id: 'byteplus', name: 'BytePlus', modelSummary: 'Seedance 2.5, Seedream 4.0', state: 'connected', reason: null, last4: 'a91f', testedAt: T, waitingJobs: 0, running: 1, spend: null, settings: [] },
+    { id: 'kling', name: 'Kling', modelSummary: 'Kling 2.1', state: 'not_connected', reason: null, last4: null, testedAt: null, waitingJobs: 0, running: 0, spend: null, settings: [] },
   ],
 };
 export const IDEA_NODE_ID = ulid(72);
@@ -120,6 +150,11 @@ const project = (name: string): ProjectSnapshot['project'] => ({
   style: {},
   script_locked_version_id: SCRIPT_VERSION_ID,
   brief: null,
+  video_type: 'custom',
+  preferences: { fields: {}, custom: [], profileOverrides: {} },
+  benchmark: null,
+  style_policy: { inAssetImages: true, inVideoPrompts: true },
+  style_lock: null,
   paused_reason: null,
   created_at: T,
   updated_at: T,
@@ -184,7 +219,7 @@ function sheetRows(
       locked_at: null,
       voice_ref_asset_id: null,
       derived_from_look_id: null,
-      panel_crops: null,
+      panel_crops: null, variant_kind: null,
     })),
   );
   return { subjects, looks };
@@ -241,7 +276,7 @@ function pipelineSnapshot(name: string, sceneOverride?: { index: number; sluglin
     SHOT_KEYS.map((_, i) => ({ sceneId: sceneId(i), nodeId: shotsNode(i) })),
     sheets.map((_, i) => ({ subjectId: subjectId(i), lookId: lookId(i, 0) })),
   );
-  return { snapshot: { project: project(name), lastSeq: 0, nodes, scenes, subjects, looks, identities: [], sceneSubjects: [], ...rows.sections }, media: rows.media };
+  return { snapshot: { project: project(name), lastSeq: 0, nodes, scenes, subjects, looks, identities: [], ideas: [], lessons: [], sceneSubjects: [], ...rows.sections }, media: rows.media };
 }
 
 /** "12 s" -> 12, "3 takes" -> 3. */
@@ -474,6 +509,139 @@ function briefSeed(base: LiveSeed): LiveSeed {
   return { ...base, guide: { markdown: SEED_GUIDE_MARKDOWN, rev: 1, source: 'template', state: 'basic' }, snapshot: { ...base.snapshot, project: { ...base.snapshot.project, brief: SEED_BRIEF } } };
 }
 
+/** U6-T05: answers for the node dialogs and the shot inspector's Next prompt, so a live-seeded canvas shows content instead of "fixture stub: no seed for …" (A-U6-1). Fixture copy only. */
+/** The Script panel open on the Script node (`ulid(10)`), view mode. */
+function withScriptPanel(base: LiveSeed): LiveSeed {
+  return { ...base, ui: { ...base.ui, scriptPanel: { nodeId: ulid(10), versionId: null, mode: 'view' } } };
+}
+
+/** A-U13-6: the Script panel on an unapproved v2 (v1 approved, v2 edited), with one review that has problems in two areas. */
+function withScriptPanelDraft(base: LiveSeed): LiveSeed {
+  const v1 = base.scriptVersions[0]!;
+  const lines = v1.text!.split('\n');
+  lines[lines.length - 1] = `${lines[lines.length - 1]!} A gull cries once.`;
+  const v2: ScriptVersionEntry = { id: ulid(3), version: 2, source: 'edited', sha256: '1'.repeat(64), createdAt: T, approvedAt: null, text: lines.join('\n') };
+  const longProblem = 'The crossing stalls in the middle: three scenes in a row restate that the ferry is late and nobody acts on it, so the audience learns the same fact again and again while the stakes stay flat and the lead character never makes a choice that costs anything.';
+  return {
+    ...withScriptPanel(base),
+    scriptVersions: [v1, v2],
+    snapshot: { ...base.snapshot, nodes: base.snapshot.nodes.map((n) => (n.id === ulid(10) ? { ...n, approval: 'none' } : n)) },
+    scriptLastReview: {
+      runId: ulid(9731),
+      finishedAt: T,
+      review: {
+        summary: 'The story holds together; the middle drags and one character is thin.',
+        problems: [
+          { area: 'pacing', sceneNumber: null, problem: longProblem, suggestion: 'Cut one of the repeated delay scenes and give the lead a costly choice.', severity: 'major' },
+          { area: 'character', sceneNumber: 1, problem: 'Mara is only described by her coat.', suggestion: 'Give her one want in the opening scene.', severity: 'minor' },
+          { area: 'pacing', sceneNumber: 2, problem: 'The dock scene repeats the first.', suggestion: 'Merge the two dock scenes.', severity: 'minor' },
+        ],
+      },
+    },
+  };
+}
+
+function dialogSeed(base: LiveSeed): LiveSeed {
+  const shotId = base.snapshot.cards.find((c) => c.id === selectedShotCardId())?.shot_id;
+  if (shotId == null) throw new Error('live seed: the selected card has no shot');
+  const styleAssets = [ulid(9701), ulid(9702)];
+  const media: SeedMedia = { ...base.media, [styleAssets[0]!]: { kind: 'sheet', image: SCENE_REVIEW.characters[0]!.image }, [styleAssets[1]!]: { kind: 'sheet', image: SCENE_REVIEW.locationAndProps[0]!.image } };
+  const structures = [
+    { name: 'Three acts', outline: 'Boarding, the crossing, the landing.', reason: 'Fits a single crossing.' },
+    { name: 'Single take', outline: 'One unbroken ride.', reason: 'Strong but hard to cover.' },
+    { name: 'Reverse', outline: 'Start at the landing and look back.', reason: 'Gives away the ending.' },
+  ];
+  const treatment: NonNullable<QueryMap['treatment.get']['result']> = {
+    source: 'llm',
+    updatedAt: T,
+    treatment: {
+      structures,
+      chosenIndex: 0,
+      chosenReason: 'Three acts keep the crossing readable for a short film.',
+      logline: 'Two strangers share the last ferry and one honest conversation.',
+      subject: 'Ali and Nadia',
+      goal: 'Reach the far shore before the last light.',
+      openingQuestion: 'Will they speak before the ferry lands?',
+      arc: { setup: 'Ali boards with a ticket that is not his.', turn: 'Nadia notices and says nothing.', ending: 'They part with the truth between them.' },
+      endingAnswer: 'They speak, once, at the rail.',
+      benchmark: { learn: 'The patience of a single held two-shot.', avoid: 'Explaining the ticket in dialogue.' },
+      shotList: [
+        { shot: 'Wide of the ferry deck at dusk', reason: 'Sets the place.', beatIndex: 0 },
+        { shot: 'Close on the ticket in Ali\'s hand', reason: 'Plants the secret.', beatIndex: 1 },
+      ],
+      beats: [
+        { kind: 'hook', atSec: 0, text: 'The ferry horn sounds over an empty deck.' },
+        { kind: 'turn', atSec: 40, text: 'Nadia sees the name on the ticket.' },
+        { kind: 'ending', atSec: 90, text: 'The ramp lowers and they walk apart.' },
+      ],
+    },
+  };
+  return {
+    ...base,
+    media,
+    promptPreviews: {
+      [shotId]: {
+        source: 'override',
+        prompt: 'Medium shot of Ali at the ferry rail, wind in his coat, a slow push-in as the horn sounds.',
+        formatted: 'Medium shot. Ali at the ferry rail, wind in his coat. Slow push-in. Dusk light, cinematic realism.',
+        negative: null,
+        truncatedFields: [],
+        chars: 91,
+        maxChars: 2000,
+        modelId: 'seedance-2.5',
+        lint: [{ code: 'vague_word', severity: 'warn', message: '"cinematic" is vague; name the light or lens instead.', match: 'cinematic' }],
+      },
+    },
+    filmContext: { markdown: ['# The Last Ferry', '', 'Two strangers share the last ferry of the night.', '', '## Look', 'Dusk light, cold blues against warm deck lamps.', '', '## Rules', '- Keep Ali in the navy coat.', '- No dialogue before the crossing.', ''].join('\n'), rev: 1, source: 'llm' },
+    preferences: {
+      videoType: 'short_film',
+      profile: {
+        id: 'short_film',
+        label: 'Short film',
+        inputs: [],
+        defaultLengthSec: 180,
+        defaultAspectRatio: '16:9',
+        structureOptions: ['Three acts', 'Single take'],
+        shotRules: ['Cover every scene with a wide and a close.'],
+        soundRules: ['Keep ambience under dialogue.'],
+        pacing: { avgShotSec: 4 },
+        checks: ['coverage'],
+        skills: [],
+      },
+      fields: [
+        { key: 'lengthSec', label: 'Length (seconds)', type: 'number', why: 'The film length the beats are checked against.', value: 180, source: 'default' },
+        { key: 'aspectRatio', label: 'Aspect ratio', type: 'choice', why: 'The frame every shot is made in.', value: '16:9', source: 'default' },
+      ],
+      custom: [],
+      benchmark: null,
+      stylePolicy: { inAssetImages: true, inVideoPrompts: true },
+      styleLock: null,
+    },
+    styleCandidates: { assets: styleAssets.map((id, i) => ({ id, createdAt: T + i * 60_000, width: 1920, height: 1080 })) },
+    creditsLedger: {
+      entries: [
+        { key: 'model:seedance-2.5', stored: true, id: ulid(9711), kind: 'model', name: 'Seedance 2.5', source: 'BytePlus', licence: 'Commercial use allowed', ownership: 'generated', assetId: null, modelId: 'seedance-2.5', cleared: true, note: null },
+        { key: 'music:harbour-theme', stored: true, id: ulid(9712), kind: 'music', name: 'Harbour theme', source: 'Stock library', licence: null, ownership: 'third_party', assetId: null, modelId: null, cleared: false, note: 'Licence to be confirmed' },
+      ],
+      flags: [{ code: 'licence_missing', key: 'music:harbour-theme', message: 'Harbour theme has no licence recorded.' }],
+    },
+    directorLastReview: {
+      runId: ulid(9721),
+      finishedAt: T,
+      review: {
+        summary: 'The film reads clearly; two areas need a fix before export.',
+        fixes: [
+          { area: 'shots', target: { kind: 'film', id: null }, problem: 'The crossing has no wide establishing shot.', fix: 'Add a wide of the ferry deck before the first close.', severity: 'major' },
+          { area: 'sound', target: { kind: 'film', id: null }, problem: 'Ambience drops out between scenes.', fix: 'Carry the engine hum across the cuts.', severity: 'minor' },
+        ],
+      },
+    },
+    treatment,
+    directorStory: { findings: [{ code: 'no_hook', message: 'The first ten seconds do not raise a question.' }] },
+    treatmentDiffer: { compared: 1, findings: [{ code: 'similar_logline', against: { kind: 'example' }, score: 0.42, message: 'The logline resembles the example treatment.' }] },
+  };
+}
+
 /** The `canvas-full-pipeline` seed with the video catalog (Seedance and Kling usable, Hailuo not) and the waiting SH04 set to the unusable Hailuo (DL-93, A-93). */
 function videoModelSeed(base: LiveSeed): LiveSeed {
   const catalog = homeCatalog();
@@ -558,6 +726,14 @@ function reportIssueSeed(withRevised = false): LiveSeed {
   const lesson = (id: string, status: 'proposed' | 'approved', text: string, evidenceCount: number, lastAppliedAt: number | null): QueryMap['lessons.list']['result']['lessons'][number] => ({
     id, text, status, category: 'character_inconsistency', scopeKind: 'film', scopeId: null, modelId: null, cardKind: null, evidenceCount, appliedCount: lastAppliedAt === null ? 0 : 1, regressCount: 0, createdAt: T, updatedAt: T, lastAppliedAt,
   });
+  // A-U4-T05-1: the Film node counts lessons from the snapshot, so the same two lessons are snapshot rows too.
+  const lessonRows = [
+    { id: SEED_LESSON_IDS.proposed, status: 'proposed' as const, text: 'Keep the ferry railing steady between frames.', ev: 2, last: null },
+    { id: SEED_LESSON_IDS.approved, status: 'approved' as const, text: "Keep Ali's jacket the same color in every shot.", ev: 3, last: T },
+  ].map((l) => ({
+    id: l.id, take_id: null, text: l.text, status: l.status, category: 'character_inconsistency' as const, scope_kind: 'film' as const, scope_id: null, model_id: null, card_kind: null,
+    evidence_count: l.ev, applied_count: l.last === null ? 0 : 1, regress_count: 0, created_at: T, updated_at: T, last_applied_at: l.last,
+  }));
   const revisedDetail = detail(REVISED_VIDEO_TAKE_ID, videoTake.card_id, videoTake.output_asset_id, 'video');
   const withChild = (snapshot: LiveSeed['snapshot']): LiveSeed['snapshot'] =>
     withRevised
@@ -565,7 +741,7 @@ function reportIssueSeed(withRevised = false): LiveSeed {
       : snapshot;
   return {
     ...base,
-    snapshot: withChild(base.snapshot),
+    snapshot: { ...withChild(base.snapshot), lessons: lessonRows },
     takeDetails: {
       ...(withRevised ? { [REVISED_VIDEO_TAKE_ID]: { ...revisedDetail, take: { ...revisedDetail.take, number: 2 } } } : {}),
       [videoTakeId]: detail(videoTakeId, videoTake.card_id, videoTake.output_asset_id, 'video'),
@@ -594,7 +770,7 @@ const nodeSpecSeed = (): LiveSeed => {
   const nodes = [node(elementsNode(), 'elements', { x: 48, y: 725 }, { idem_key: 'elements:root' })];
   const rows = sheetRows(NODE_SPEC_SHEETS, subjectId, lookId, elementsNode);
   return {
-    snapshot: { project: project('The Last Ferry'), lastSeq: 0, nodes, scenes: [], identities: [], shots: [], cards: [], takes: [], attempts: [], shotsCards: {}, shotLooks: [], sceneSubjects: [], ...rows },
+    snapshot: { project: project('The Last Ferry'), lastSeq: 0, nodes, scenes: [], identities: [], ideas: [], lessons: [], shots: [], cards: [], takes: [], attempts: [], shotsCards: {}, shotLooks: [], sceneSubjects: [], ...rows },
     ...STATUS_BAR,
     scriptVersions,
   };
@@ -638,7 +814,17 @@ function homeCatalog(): CatalogModelsResult {
       resolutions: RES[m.id]!,
       refs: { images: m.limits.image ?? 0, videos: m.limits.video ?? 0, audios: m.limits.audio ?? 0 },
       frames: m.frames,
+      nativeAudio: 'none',
+      draft: { kind: 'none' },
     },
+    params: [
+      { key: 'resolution', type: 'enum', label: 'Resolution', default: '720p', providerField: 'resolution', options: ['480p', '720p', '1080p'].map((v) => ({ value: v, label: v })) },
+      { key: 'fps', type: 'int', label: 'Frame rate', default: 24, min: 12, max: 60, providerField: 'fps' },
+      { key: 'audio', type: 'bool', label: 'Audio', default: true, providerField: 'audio' },
+      { key: 'negative', type: 'string', label: 'Negative prompt', default: '', providerField: 'negative_prompt' },
+      { key: 'guidance', type: 'number', label: 'Guidance', default: 1.5, min: 0, max: 10, step: 0.5, group: 'advanced', providerField: 'guidance' },
+    ],
+    rules: [],
   }));
   const seedance: CatalogModelsResult['optionSpecs'][string] = [
     { key: 'aspect', type: 'enum', label: 'Aspect', default: '16:9', options: [{ value: '16:9', label: '16:9' }, { value: '9:16', label: '9:16' }, { value: '1:1', label: '1:1' }] },
@@ -728,7 +914,7 @@ function danielSeed(): LiveSeed {
   const base = pipelineSeed();
   const subjectId = ulid(90);
   const look = (n: number, name: string, slug: string): ProjectSnapshot['looks'][number] => ({
-    id: ulid(91 + n), subject_id: subjectId, name, slug, description: '', locked_sheet_asset_id: null, locked_at: null, voice_ref_asset_id: null, derived_from_look_id: null, panel_crops: null,
+    id: ulid(91 + n), subject_id: subjectId, name, slug, description: '', locked_sheet_asset_id: null, locked_at: null, voice_ref_asset_id: null, derived_from_look_id: null, panel_crops: null, variant_kind: null,
   });
   const elements = base.snapshot.nodes.find((n) => n.type === 'elements')!;
   const shot = base.snapshot.shots[0]!;
@@ -751,7 +937,7 @@ function sarahSeed(): LiveSeed {
   const base = pipelineSeed();
   const subjectId = ulid(95);
   const look = (n: number): ProjectSnapshot['looks'][number] => ({
-    id: ulid(96 + n), subject_id: subjectId, name: `Variant ${n + 1}`, slug: `variant-${n + 1}`, description: '', locked_sheet_asset_id: null, locked_at: null, voice_ref_asset_id: null, derived_from_look_id: null, panel_crops: null,
+    id: ulid(96 + n), subject_id: subjectId, name: `Variant ${n + 1}`, slug: `variant-${n + 1}`, description: '', locked_sheet_asset_id: null, locked_at: null, voice_ref_asset_id: null, derived_from_look_id: null, panel_crops: null, variant_kind: null,
   });
   const elements = base.snapshot.nodes.find((n) => n.type === 'elements')!;
   const [cardId, takeId, attemptId, assetId] = [ulid(980), ulid(981), ulid(982), ulid(983)];
@@ -802,7 +988,7 @@ function tessSeed(): LiveSeed {
     snapshot: {
       ...base.snapshot,
       subjects: [...base.snapshot.subjects, { id: subjectId, kind: 'character', name: 'Tess', slug: 'tess', fields: {}, node_id: elements.id }],
-      looks: [...base.snapshot.looks, { id: lookId, subject_id: subjectId, name: 'Variant 1', slug: 'variant-1', description: '', locked_sheet_asset_id: asset1, locked_at: T, voice_ref_asset_id: null, derived_from_look_id: null, panel_crops: null }],
+      looks: [...base.snapshot.looks, { id: lookId, subject_id: subjectId, name: 'Variant 1', slug: 'variant-1', description: '', locked_sheet_asset_id: asset1, locked_at: T, voice_ref_asset_id: null, derived_from_look_id: null, panel_crops: null, variant_kind: null }],
       cards: [...base.snapshot.cards, { id: cardId, node_id: elements.id, kind: 'sheet', look_id: lookId, shot_id: null, selected_take_id: take1, current_take_id: take2, take_count: 2 }],
       takes: [...base.snapshot.takes, take(take1, 1, asset1), take(take2, 2, asset2)],
       attempts: [...base.snapshot.attempts, attempt(att1, take1), attempt(att2, take2)],
@@ -836,7 +1022,68 @@ function mayaSeed(): LiveSeed {
 }
 
 /** Seeds by fixture name; the scene seed puts the scene-review scene (S05) into the Scenes node and selects it. */
+/** U8-T05 (A-U8-T05-1): the pipeline plus two cuts on the selected shot, so the inspector's Cuts section shows on a fixture. */
+function shotCutsSeed(): LiveSeed {
+  const base = pipelineSeed({ kind: 'card', id: selectedShotCardId() });
+  const shotId = base.snapshot.cards.find((c) => c.id === selectedShotCardId())?.shot_id;
+  if (shotId == null) throw new Error('live seed: the selected card has no shot');
+  const cut = (ord: number, startSec: number, endSec: number, framing: 'MS' | 'CU', action: string) => ({ ord, startSec, endSec, framing, angle: null, move: null, action, dialogue: null, refs: [] });
+  return { ...base, shotCuts: { [shotId]: { cuts: [cut(1, 0, 2, 'MS', 'Ali walks to the rail.'), cut(2, 2, 5, 'CU', 'He looks back at the dock.')] } } };
+}
+
+/** SA2-T02 (DL-131 (3)): SH03 of S02 carries two lint issues and a stale chain; `fails` makes `shot.fixIssues` answer an error. */
+function fixIssuesSeed(fails: boolean, override?: { proposal: string; refuses?: string }): LiveSeed {
+  const shot = pipelineSeed().snapshot.shots.filter((s) => s.folder_name === 'SH03')[1];
+  if (shot === undefined) throw new Error('live seed: no S02 SH03');
+  const base = pipelineSeed({ kind: 'card', id: pipelineSeed().snapshot.cards.find((c) => c.shot_id === shot.id)!.id });
+  const lint = (word: string, code: string) => ({ ruleId: `lint.${code}`, severity: 'warn' as const, message: `"${word}" is vague; say what is seen.` });
+  const issues = [lint('cool', 'vague_word'), lint('nice', 'vague_word')];
+  const lintItem = (i: PreflightIssueDto) => ({ code: 'vague_word' as const, severity: 'warn' as const, message: i.message, match: i.message.split('"')[1] ?? '' });
+  const promptPreviews: NonNullable<LiveSeed['promptPreviews']> = {
+    [shot.id]: { source: 'override' as const, prompt: 'A cool, nice crossing.', formatted: 'A cool, nice crossing.', negative: null, truncatedFields: [], chars: 22, maxChars: 2000, modelId: 'seedance-2.5', lint: issues.map(lintItem) },
+  };
+  return {
+    ...base,
+    snapshot: { ...base.snapshot, shots: base.snapshot.shots.map((s) => (s.id === shot.id ? { ...s, stale_chain_at: T } : s)) },
+    shotIssues: { [shot.id]: issues },
+    promptPreviews,
+    shotFixFails: fails,
+    ...(override === undefined ? {} : { shotOverrideProposal: override.proposal, ...(override.refuses === undefined ? {} : { shotUpdateRefuses: override.refuses }) }),
+  };
+}
+
+/** The card id of the card `shotRows` numbers for `SHOTS[node].cards[index]`. */
+function cardIdAt(node: number, index: number): string {
+  const before = SHOTS.slice(0, node).reduce((sum, nd) => sum + nd.cards.length, 0) + index;
+  return ulid(1000 + before * 10 + 2);
+}
+
+/**
+ * SA1-T02 (A-SA1-T02-1): the not-generated card of S02 (no take) selected, so the inspector's Prompt is empty. `withSpec` gives its shot a
+ * spec, so the Prompt says "No take yet…" and offers no button; without one the Prompt and the Next prompt offer "Write prompt".
+ * The stub's `shot.writePrompts` fills the spec and the preview (a `?fail=writePrompts` query makes it fail).
+ */
+function writePromptSeed(withSpec: boolean): LiveSeed {
+  const base = pipelineSeed({ kind: 'card', id: cardIdAt(1, 4) });
+  const shotId = base.snapshot.cards.find((c) => c.id === cardIdAt(1, 4))?.shot_id;
+  if (shotId == null) throw new Error('live seed: the not-generated card has no shot');
+  const shots = base.snapshot.shots.map((r) => (r.id === shotId ? { ...r, spec: withSpec ? { subjectAction: 'Ali walks to the rail.' } : {} } : r));
+  const prompt = withSpec ? 'Medium shot. Ali walks to the rail.' : '';
+  return {
+    ...base,
+    snapshot: { ...base.snapshot, shots },
+    promptPreviews: { [shotId]: { source: 'formatted', prompt, formatted: prompt, negative: null, truncatedFields: [], chars: prompt.length, maxChars: 2000, modelId: 'seedance-2.5', lint: [] } },
+  };
+}
+
 export const LIVE_SEEDS: Record<string, LiveSeed> = {
+  'shot-fix-issues': fixIssuesSeed(false),
+  'shot-fix-issues-fails': fixIssuesSeed(true),
+  'shot-fix-override': fixIssuesSeed(false, { proposal: 'A cool, nice crossing at dusk.' }),
+  'shot-fix-override-refused': fixIssuesSeed(false, { proposal: 'A cool, nice crossing at dusk.', refuses: 'multi_cut: this shot has cuts; edit the cuts instead' }),
+  'shot-write-prompt': writePromptSeed(false),
+  'shot-write-prompt-spec': writePromptSeed(true),
+  'shot-cuts': shotCutsSeed(),
   'node-retry': retrySeed(),
   'report-issue': reportIssueSeed(),
   'compare-takes': reportIssueSeed(true),
@@ -851,9 +1098,14 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'canvas-node-spec': { ...nodeSpecSeed(), catalog: homeCatalog() },
   // The reference selects SH02 of S02 (a ready card, `selected: true` in canvas-data.ts): its card id as `shotRows` numbers it.
   // DL-93: the video model chip. Hailuo 02 has no usable key; SH04 (waiting) was set to it, SH05 (not generated) has no model.
-  'canvas-full-pipeline': briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))),
+  'canvas-full-pipeline': dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))),
+  // A-U13-6: the same screen with the Script panel open on the Script node (DL-133 (2)).
+  'script-panel': withScriptPanel(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
+  'script-panel-draft': withScriptPanelDraft(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
+  // A-U12-5: the same seed; its view pans to the Film settings node left of Idea.
+  'canvas-film-settings': dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))),
   // The reference selects a shot in S02, so the inspector frame is open (its content comes in S4).
-  'canvas-app-view': pipelineSeed({ kind: 'node', id: ulid(41) }),
+  'canvas-app-view': dialogSeed(pipelineSeed({ kind: 'node', id: ulid(41) })),
   // The reference has the S05 panel open: a `scene` selection opens the right slot's scene panel (R1).
   'scene-review': pipelineSeed({ kind: 'scene', id: ulid(50 + REVIEW_INDEX) }, { index: REVIEW_INDEX, data: SCENE_REVIEW }),
   // The same screen with the approve confirmation open over it (R3): S05 selected, `ui.approveSceneId` = S05.

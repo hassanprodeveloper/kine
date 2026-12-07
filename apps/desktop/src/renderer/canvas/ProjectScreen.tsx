@@ -5,17 +5,21 @@ import styles from './ProjectLayout.module.css';
 import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { KineClient } from '@kine/schema/client';
 import { getKine } from '../kine';
-import { closeOverlay, closeProject, select, setPanelCollapsed, useKine, type RightPanel } from '../store';
+import { closeOverlay, closeProject, select, setPanelCollapsed, setView, useKine, type RightPanel } from '../store';
 import { useProjectStream } from '../store/project-stream';
 import { AppShell } from '../shell/AppShell';
 import { Icon } from '../shell/icons';
 import { useAppBanners, useStatusBar } from '../shell/live-status';
-import { Badge, Button, EmptyState } from '../ui';
+import { Badge, EmptyState } from '../ui';
+import { Button, ToggleButton, ToggleButtonGroup } from '../ui/kit';
 import { ScenePanelLive } from '../scenes/ScenePanelLive';
 import { ElementPanelLive } from '../sheets/ElementPanelLive';
+import { closeScriptPanelFocusOpen, ScriptPanelLive } from '../nodes/script/ScriptPanel';
 import { InspectorLive, InspectorShotsNode } from './InspectorLive';
 import { OutlineLive } from './OutlineLive';
 import { RootCanvas } from './RootCanvas';
+import { ProjectList } from '../list/ProjectList';
+import { dialogOrMenuOpen } from '../app/overlayOpen';
 
 // The detail overlay is lazy-loaded (13 §8); a shot's video card opens it through the store (Q-1-119).
 const Overlay = lazy(() => import('../overlay/Overlay'));
@@ -39,10 +43,10 @@ export function OutlineAside({ tree = false }: { tree?: boolean }) {
       className={styles.aside}
       style={{
         width: 240, flex: 'none', background: 'var(--surface-sidebar)', borderRight: '1px solid var(--border)', display: 'flex',
-        flexDirection: 'column', padding: 12, gap: 10, boxSizing: 'border-box',
+        flexDirection: 'column', padding: 'var(--spacing-3)', gap: 'var(--spacing-3)', boxSizing: 'border-box',
       }}
     >
-      <div className="k-overline" style={{ padding: '4px 8px 0' }}>
+      <div className="k-overline" style={{ padding: 'var(--spacing-1) var(--spacing-2) 0' }}>
         Pipeline
       </div>
       {tree ? <OutlineLive /> : null}
@@ -59,6 +63,7 @@ export function RightSlot({ panel }: { panel: RightPanel }) {
   }
   if (panel === 'scene') return <ScenePanelLive />;
   if (panel === 'element') return <ElementPanelLive />;
+  if (panel === 'script') return <ScriptPanelLive />;
   return null;
 }
 
@@ -78,10 +83,30 @@ export function ProjectLayout({ panel, rightCollapsed = false, children }: { pan
   );
 }
 
+/** V14-T16 (PL-43): the Canvas/List switch, a kit ToggleButtonGroup floating at the canvas top-left (A-V14-T16-1). */
+export function ViewSwitch({ view, onChange }: { view: 'canvas' | 'list'; onChange(v: 'canvas' | 'list'): void }) {
+  return (
+    <ToggleButtonGroup
+      aria-label="View"
+      selectionMode="single"
+      disallowEmptySelection
+      selectedKeys={[view]}
+      onSelectionChange={(keys) => {
+        const k = [...keys][0];
+        if ((k === 'canvas' || k === 'list') && k !== view) onChange(k);
+      }}
+    >
+      <ToggleButton id="canvas" variant="secondary">Canvas</ToggleButton>
+      <ToggleButton id="list" variant="secondary">List</ToggleButton>
+    </ToggleButtonGroup>
+  );
+}
+
 /** What Esc closes: the detail overlay first, else the Element panel (DL-71) unless a dialog or menu is open and handles its own Esc. */
-export function escapeTarget(overlayTakeId: string | null, panel: RightPanel, dialogOpen: boolean): 'overlay' | 'element' | null {
+export function escapeTarget(overlayTakeId: string | null, panel: RightPanel, dialogOpen: boolean): 'overlay' | 'element' | 'script' | null {
   if (overlayTakeId !== null) return 'overlay';
-  return panel === 'element' && !dialogOpen ? 'element' : null;
+  if (dialogOpen) return null;
+  return panel === 'element' ? 'element' : panel === 'script' ? 'script' : null;
 }
 
 /** DL-82: the panel a key press toggles (⌘B / Ctrl+B outline, ⌥⌘B / Ctrl+Alt+B right), null for any other key. */
@@ -101,6 +126,7 @@ export default function ProjectScreen() {
   const rightPanel = useKine((s) => s.ui.rightPanel);
   const outlineCollapsed = useKine((s) => s.ui.outlineCollapsed);
   const rightCollapsed = useKine((s) => s.ui.rightPanelCollapsed);
+  const view = useKine((s) => s.ui.view);
   const hasSelection = useKine((s) => s.ui.selection !== null);
   const status = useStatusBar();
 
@@ -126,14 +152,39 @@ export default function ProjectScreen() {
   }, [projectId]);
   const banners = useAppBanners();
 
+  const overlayOpen = useRef(false);
+  overlayOpen.current = overlayTakeId !== null;
+  // DUX15: opening a film focuses its first node once. Nodes render after the stream loads and may re-mount while it settles, so a lost focus (back on body) is retried for a short window; a dialog, overlay or focus elsewhere ends it.
+  useEffect(() => {
+    if (projectId === null) return;
+    let raf = 0;
+    let frames = 0;
+    let focused = false;
+    const tryFocus = (): void => {
+      const active = document.activeElement;
+      const lost = active === null || active === document.body;
+      if (!lost && !(focused && active.classList.contains('react-flow__node'))) return;
+      if (dialogOrMenuOpen() || overlayOpen.current) return;
+      const node = document.querySelector<HTMLElement>('[data-testid="root-canvas"] .react-flow__node');
+      if (node && lost) {
+        node.focus({ preventScroll: true });
+        focused = true;
+      }
+      if (++frames < 90) raf = requestAnimationFrame(tryFocus);
+    };
+    tryFocus();
+    return () => cancelAnimationFrame(raf);
+  }, [projectId]);
+
   // Esc closes the overlay first (13 §6), else the Element panel (DL-71). A dialog or field handling its own Esc is left alone.
   useEffect(() => {
-    if (overlayTakeId === null && rightPanel !== 'element') return;
+    if (overlayTakeId === null && rightPanel !== 'element' && rightPanel !== 'script') return;
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
-      const target = escapeTarget(overlayTakeId, rightPanel, document.querySelector('[role="dialog"], [role="menu"]') !== null);
+      const target = escapeTarget(overlayTakeId, rightPanel, dialogOrMenuOpen());
       if (target === 'overlay') closeOverlay();
       else if (target === 'element') select(null);
+      else if (target === 'script') closeScriptPanelFocusOpen();
     };
     // Capture phase: a dialog or menu that closes on this same Esc is still in the DOM when this runs.
     document.addEventListener('keydown', onKey, true);
@@ -152,14 +203,27 @@ export default function ProjectScreen() {
     body = (
       <div
         role="alert"
-        style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--space-3)', padding: 'var(--space-5)' }}
+        style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--spacing-3)', padding: 'var(--spacing-5)' }}
       >
         <EmptyState icon={<Icon name="alert" size={16} />} title="Couldn't load the film" subtitle={error.message} />
-        <Button onClick={retry}>Retry</Button>
+        <Button onPress={retry}>Retry</Button>
       </div>
     );
   } else {
-    body = <RootCanvas projectId={projectId} />;
+    body = (
+      <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+        {/* The Canvas/List switch floats over the top-left of the canvas (owner 2026-12-06, amends A-U5-T06-3). */}
+        <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
+          {view === 'list' ? <ProjectList /> : <RootCanvas projectId={projectId} />}
+          <div
+            data-testid="view-switch"
+            style={{ position: 'absolute', top: 'var(--spacing-3)', left: 'var(--spacing-3)', zIndex: 10, padding: 'var(--spacing-1)', background: 'var(--surface-card)', border: '1px solid var(--border)', /* kine-allow: hairline */ borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-node)' }}
+          >
+            <ViewSwitch view={view} onChange={setView} />
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -194,7 +258,7 @@ export default function ProjectScreen() {
         {/* The content area is a column: an alert row when present, then the canvas and right slot filling the rest. */}
         <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
           {closeError !== null ? (
-            <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', padding: 'var(--space-2) var(--space-4)' }}>
+            <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-2)', padding: 'var(--space-2) var(--space-4)' }}>
               <Badge tone="danger">{`Couldn't close the film: ${closeError}`}</Badge>
             </div>
           ) : null}
@@ -205,7 +269,7 @@ export default function ProjectScreen() {
       </AppShell>
       {projectId !== null && overlayTakeId !== null ? (
         <Suspense fallback={null}>
-          <Overlay key={overlayTakeId} projectId={projectId} takeId={overlayTakeId} onClose={closeOverlay} />
+          <Overlay key={overlayTakeId} projectId={projectId} takeId={overlayTakeId} onClose={() => closeOverlay()} />
         </Suspense>
       ) : null}
     </>

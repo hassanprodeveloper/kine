@@ -49,6 +49,12 @@ export function createProviderPauses(deps: ProviderPausesDeps): ProviderPauses {
 
 /** O6 / PV6: true while the tracker is paused for being offline. Engines without a tracker (unit rigs) are online. */
 export function isOffline(engine: EngineContext): boolean {
-  const tracker = engine.get('tracker') as { stats(): { pauseReason: 'offline' | null } } | undefined;
+  const tracker = engine.get('tracker') as { stats(): { pauseReason: 'offline' | 'disk_full' | null } } | undefined;
   return tracker?.stats().pauseReason === 'offline';
+}
+
+/** True while the tracker is paused for low disk space (`disk_full`, 10 §11): downloads and submits wait for recovery. */
+export function isDiskFull(engine: EngineContext): boolean {
+  const tracker = engine.get('tracker') as { stats(): { pauseReason: 'offline' | 'disk_full' | null } } | undefined;
+  return tracker?.stats().pauseReason === 'disk_full';
 }

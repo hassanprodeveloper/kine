@@ -10,7 +10,11 @@ import { checkManifestConsistency } from '../../catalog';
 import type { SecretStore } from '../../host/ports';
 import type { EngineContext } from '../../modules';
 import { discoverAfterSaves, discoverKeyTests } from '../key-tests';
+import type { GenerationRequest } from '../types';
+import { createKlingAdapter } from './adapter';
 import { createKlingClient, KLING_BASE_URL } from './client';
+import { createKlingTasks } from './tasks';
+import { createElement, elementName, registerElement } from './elements';
 import { mapKlingError } from './errors';
 import { keyTest } from './key-test';
 import { manifest as k40 } from './models/kling-4-0';
@@ -166,5 +170,87 @@ describe('kling manifests (06 §1 rows 17-22, §3.2)', () => {
     const p = (k: string) => k30o.params.find((x) => x.key === k)!;
     expect(p('watermark')).toMatchObject({ fixed: true, default: false, providerField: 'options.watermark_info.enabled' });
     expect(p('external_task_id')).toMatchObject({ hidden: true, providerField: 'options.external_task_id' });
+  });
+});
+
+describe('kling elements (05 §8; response shape UNVERIFIED, A-V14-T03-2)', () => {
+  it('shortens a long element_name deterministically to 20 characters', () => {
+    expect(elementName('  The   Detective of Harbour Street ')).toBe('The Detective of Har');
+    expect(elementName('The Detective of Harbour Street')).toBe(elementName('The Detective of Harbour Street'));
+    expect(elementName('x'.repeat(30))).toHaveLength(20);
+  });
+
+  it('sends frontal_image and 1-3 refer_images, polls to succeed and returns the element id', async () => {
+    const { pool, client } = setup();
+    let body: Record<string, unknown> = {};
+    pool.intercept({ path: '/v1/general/advanced-custom-elements', method: 'POST' }).reply((o) => {
+      body = JSON.parse(String(o.body)) as Record<string, unknown>;
+      return { statusCode: 200, data: JSON.stringify({ code: 0, data: { task_id: 'E1' } }), responseOptions: json };
+    });
+    const get = (data: object) => ({ statusCode: 200, data: JSON.stringify({ code: 0, data }), responseOptions: json });
+    pool.intercept({ path: '/v1/general/advanced-custom-elements/E1', method: 'GET' }).reply(() => get({ task_status: 'processing' }));
+    pool
+      .intercept({ path: '/v1/general/advanced-custom-elements/E1', method: 'GET' })
+      .reply(() => get({ task_status: 'succeed', task_result: { elements: [{ element_id: 'EL-9' }] } }));
+    const r = await registerElement(client, {
+      name: 'A very long character name indeed',
+      images: { frontal: 'HEAD', refer: ['FRONT', 'BACK'] },
+      sleep: async () => undefined,
+    });
+    expect(r).toEqual({ taskId: 'E1', status: 'active', elementId: 'EL-9' });
+    expect(body).toMatchObject({ reference_type: 'image_refer', frontal_image: 'HEAD', element_name: 'A very long characte' });
+    expect((body['refer_images'] as unknown[]).length).toBe(2);
+  });
+
+  it('refuses 0 or more than 3 refer images before any request', async () => {
+    const { client } = setup();
+    await expect(createElement(client, { name: 'a', images: { frontal: 'h', refer: [] } })).rejects.toMatchObject({ kine: { code: 'invalid_request' } });
+    await expect(createElement(client, { name: 'a', images: { frontal: 'h', refer: ['1', '2', '3', '4'] } })).rejects.toMatchObject({ kine: { code: 'invalid_request' } });
+  });
+});
+
+describe('kling adapter scenarios (V18-T05; synthetic, task shape UNVERIFIED A-V18-T04-1)', () => {
+  const rigAdapter = () => {
+    const { pool, client } = setup();
+    return { pool, adapter: createKlingAdapter(k30, createKlingTasks(client, { now: () => NOW }), () => NOW) };
+  };
+  const task = (status: string, extra: object = {}) => ({ code: 0, message: '', request_id: 'r', data: [{ id: 'kt-1', status, ...extra }] });
+  const sig = new AbortController().signal;
+
+  it('submit ok answers the task id; the key is sent as Bearer', async () => {
+    const { pool, adapter } = rigAdapter();
+    let auth: unknown;
+    pool.intercept({ path: '/text-to-video/kling-3.0', method: 'POST' }).reply((o) => {
+      auth = (o.headers as Record<string, string>)['authorization'];
+      return { statusCode: 200, data: JSON.stringify({ code: 0, data: { id: 'kt-1', status: 'submitted' } }), responseOptions: json };
+    });
+    const p = adapter.buildPayload({ modelId: k30.id, modes: [], params: { resolution: '720p', aspect_ratio: '16:9', duration: 5, audio: 'off' }, refs: { images: 0, videos: 0, audios: 0 }, prompt: 'p' } as GenerationRequest, []);
+    expect(await adapter.submit(p, { idemKey: 'i', signal: sig })).toEqual({ kind: 'accepted', providerJobId: 'kt-1' });
+    expect(auth).toBe(`Bearer ${KEY}`);
+  });
+
+  it('queued → running → succeeded, and the success carries the video url', async () => {
+    const { pool, adapter } = rigAdapter();
+    const q = { path: '/tasks?task_ids=kt-1', method: 'GET' as const };
+    pool.intercept(q).reply(200, task('submitted'), json);
+    pool.intercept(q).reply(200, task('processing'), json);
+    pool.intercept(q).reply(200, task('succeeded', { outputs: [{ type: 'video', url: 'https://cdn.example.test/v.mp4' }] }), json);
+    const states: string[] = [];
+    let last!: Awaited<ReturnType<typeof adapter.getStatus>>;
+    for (let i = 0; i < 3; i++) {
+      last = await adapter.getStatus(['kt-1']);
+      states.push(last.get('kt-1')!.state);
+    }
+    expect(states).toEqual(['queued', 'running', 'succeeded']);
+    expect(adapter.extractResult(last.get('kt-1')!).outputs).toEqual([{ url: 'https://cdn.example.test/v.mp4', mime: 'video/mp4' }]);
+  });
+
+  it('1303 on submit is rate_limited and retryable', async () => {
+    const { pool, adapter } = rigAdapter();
+    pool.intercept({ path: '/text-to-video/kling-3.0', method: 'POST' }).reply(429, { code: 1303, message: 'parallel task over resource pack limit', request_id: 'r' }, json);
+    const p = { path: '/text-to-video/kling-3.0', body: { prompt: 'p' } };
+    const e = (await adapter.submit(p, { idemKey: 'i', signal: sig }).catch((x: unknown) => x)) as { kine: { code: string; retryable?: boolean } };
+    expect(e.kine.code).toBe('rate_limited');
+    expect(e.kine.retryable).toBe(true);
   });
 });

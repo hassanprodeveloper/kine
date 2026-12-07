@@ -72,6 +72,8 @@ const settings = (completed: boolean): AppSnapshot['settings'] => ({
   'onboarding.completedAt': completed ? T : null,
   'dev.flags': {},
   'ui.outlineCollapsed': false,
+  'ui.openTabs': [],
+  lastExportDir: null,
   'ui.rightPanelCollapsed': false,
   'models.disabled': [],
   'skills.disabled': [],
@@ -80,6 +82,9 @@ const settings = (completed: boolean): AppSnapshot['settings'] => ({
   'tracker.latencyEwma': {},
   'provider.byteplus.assetProjectName': 'default',
   'provider.byteplus.assetTier': 'entry',
+  'llm.concurrency': 2,
+  'updates.check': true,
+  'updates.channel': 'latest',
 });
 
 type KeyRow = AppSnapshot['providers'][number];

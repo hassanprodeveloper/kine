@@ -32,9 +32,12 @@ export const command = defineCommand({
       for (const c of cards) {
         const self = chain.find((r) => r.id === c.shot_id);
         if (self !== undefined && waitingOn(self, chain) !== null) continue;
-        submitted.push({ cardId: c.id, takeIds: generateCard(tx, project, ctx, { cardId: c.id }).takeIds });
+        const g = generateCard(tx, project, ctx, { cardId: c.id });
+        submitted.push({ cardId: c.id, takeIds: g.takeIds, ...(g.deduped === true ? { deduped: true as const } : {}) });
       }
       return { submitted };
     });
   },
 });
+
+export const meta = { riskClass: 'spend', requiresApproval: true, reversible: false, spend: 'quote' } as const;

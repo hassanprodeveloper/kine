@@ -5,6 +5,8 @@ import { EventLog } from '../events/log';
 import { SqliteCommandJournal, type CommandJournal } from '../events/command-journal';
 import { SqliteEventStore } from '../events/sqlite-store';
 import { defineModule } from '../modules';
+import { Agent } from 'undici';
+import { startUpdateCheck, type UpdateCheck } from './update-check';
 import type { StreamJournal, StreamSink } from '../streams';
 
 export interface CommandJournals {
@@ -30,6 +32,11 @@ function toHubSink(sink: StreamSink): HubSink {
   };
 }
 
+/** `owner/repo` of the public Kine repo (V15-T02). Root package.json has no `repository` yet (GATE-PUBLIC), so the update check stays off. */
+export const RELEASE_REPO: string | null = null;
+
+let updateCheck: UpdateCheck | undefined;
+
 export const appStreamModule = defineModule({
   id: 'app-stream',
   dependsOn: ['app-db'],
@@ -46,6 +53,24 @@ export const appStreamModule = defineModule({
         ? { subscribe: (afterSeq, sink) => hub.subscribe('app', afterSeq, toHubSink(sink)) }
         : undefined,
     );
+  },
+  start(ctx) {
+    const events = ctx.get('appEvents');
+    const { sqlite } = ctx.get('appDb');
+    const settings = ctx.get('settings');
+    updateCheck = startUpdateCheck({
+      appVersion: ctx.boot.appVersion ?? '0.0.0',
+      repo: RELEASE_REPO,
+      getSettings: () => ({ 'updates.check': settings.get('updates.check'), 'updates.channel': settings.get('updates.channel') }),
+      clock: ctx.host.clock,
+      timers: ctx.host.timers,
+      http: new Agent(),
+      onUpdate: (data) => events.transaction((fn) => sqlite.transaction(fn)(), () => events.emit([{ type: 'app.updateAvailable', entityId: 'app', data }])),
+    });
+  },
+  stop() {
+    updateCheck?.stop();
+    updateCheck = undefined;
   },
 });
 

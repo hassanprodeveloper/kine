@@ -1,5 +1,6 @@
 import * as z from "zod";
-import { IDENTITY_STATUSES, SUBJECT_FIELD_KEYS } from "../entities";
+import { ALL_DESIGN_KEYS, type DesignKey } from "../design-card";
+import { IDENTITY_STATUSES, SUBJECT_FIELD_KEYS, VariantKindSchema } from "../entities";
 import { UlidSchema } from "../ids";
 import { SUBJECT_KINDS } from "../llm/script-extract";
 import { PanelCropsSchema } from "../panel-crops";
@@ -11,8 +12,8 @@ const NameSchema = z.string().trim().min(1);
 
 /** Field edits by key: a string sets the value, `null` (or blank text) clears it. Only the keys present change. */
 export const SubjectFieldInputSchema = z.strictObject(
-  Object.fromEntries(SUBJECT_FIELD_KEYS.map((k) => [k, z.string().nullable().optional()])) as Record<
-    (typeof SUBJECT_FIELD_KEYS)[number],
+  Object.fromEntries([...SUBJECT_FIELD_KEYS, ...ALL_DESIGN_KEYS].map((k) => [k, z.string().nullable().optional()])) as Record<
+    (typeof SUBJECT_FIELD_KEYS)[number] | DesignKey,
     z.ZodOptional<z.ZodNullable<z.ZodString>>
   >,
 );
@@ -39,6 +40,7 @@ export const LookCreatePayloadSchema = z.strictObject({
   subjectId: UlidSchema,
   name: NameSchema,
   description: z.string().optional(),
+  variantKind: VariantKindSchema.nullable().optional(),
 });
 export const LookCreateResultSchema = z.strictObject({ lookId: UlidSchema, cardId: UlidSchema });
 
@@ -48,6 +50,8 @@ export const LookUpdatePayloadSchema = z.strictObject({
   name: NameSchema.optional(),
   description: z.string().optional(),
   panelCrops: PanelCropsSchema.optional(),
+  /** `null` clears the label. */
+  variantKind: VariantKindSchema.nullable().optional(),
 });
 export const LookUpdateResultSchema = z.strictObject({ lookId: UlidSchema, derived: z.boolean() });
 
@@ -62,16 +66,26 @@ export const LookLockPayloadSchema = z.discriminatedUnion("action", [
 ]);
 export const LookLockResultSchema = z.strictObject({ lookId: UlidSchema, locked: z.boolean(), affectedShotIds: z.array(UlidSchema).optional() });
 
+/** V14-T03: set the panel crops of a locked look's sheet; boxes are fractions of the sheet, so they stay inside the image. */
+export const LookSetCropsPayloadSchema = z.strictObject({ lookId: UlidSchema, crops: PanelCropsSchema });
+export const LookSetCropsResultSchema = z.strictObject({ lookId: UlidSchema });
+
+/**
+ * V14-T04 (PLAN 5.01, Q-V14-3): a character look's voice reference, from a file path or from recorded or picked bytes (base64, any
+ * container ffmpeg reads). The engine converts it to WAV and refuses clips outside 2-15 s.
+ */
+export const LookSetVoiceRefPayloadSchema = z.union([
+  z.strictObject({ lookId: UlidSchema, path: z.string().min(1) }),
+  z.strictObject({ lookId: UlidSchema, recordingBase64: z.string().min(1).max(40_000_000) }),
+]);
+export const LookSetVoiceRefResultSchema = z.strictObject({ lookId: UlidSchema, assetId: UlidSchema, durationSec: z.number() });
+
 export const LookRegisterIdentityPayloadSchema = z.strictObject({ lookId: UlidSchema });
 export const LookRegisterIdentityResultSchema = z.strictObject({
   lookId: UlidSchema,
   identityId: UlidSchema,
   status: z.enum(IDENTITY_STATUSES),
 });
-
-/** Q-2-64 (03 §3): derived look with a fresh Seedream sheet. */
-export const LookRerenderPayloadSchema = z.strictObject({ lookId: UlidSchema });
-export const LookRerenderResultSchema = z.strictObject({ lookId: UlidSchema, cardId: UlidSchema, takeIds: z.array(UlidSchema) });
 
 declare module "./map" {
   interface CommandMap {
@@ -82,11 +96,12 @@ declare module "./map" {
     "look.update": { payload: z.input<typeof LookUpdatePayloadSchema>; result: z.output<typeof LookUpdateResultSchema> };
     "look.delete": { payload: z.input<typeof LookDeletePayloadSchema>; result: z.output<typeof LookDeleteResultSchema> };
     "look.lock": { payload: z.input<typeof LookLockPayloadSchema>; result: z.output<typeof LookLockResultSchema> };
+    "look.setCrops": { payload: z.input<typeof LookSetCropsPayloadSchema>; result: z.output<typeof LookSetCropsResultSchema> };
+    "look.setVoiceRef": { payload: z.input<typeof LookSetVoiceRefPayloadSchema>; result: z.output<typeof LookSetVoiceRefResultSchema> };
     "look.registerIdentity": {
       payload: z.input<typeof LookRegisterIdentityPayloadSchema>;
       result: z.output<typeof LookRegisterIdentityResultSchema>;
     };
-    "look.rerender": { payload: z.input<typeof LookRerenderPayloadSchema>; result: z.output<typeof LookRerenderResultSchema> };
   }
 }
 
@@ -98,6 +113,7 @@ defineCommandSchemas({
   "look.update": { payload: LookUpdatePayloadSchema, result: LookUpdateResultSchema },
   "look.delete": { payload: LookDeletePayloadSchema, result: LookDeleteResultSchema },
   "look.lock": { payload: LookLockPayloadSchema, result: LookLockResultSchema },
+  "look.setCrops": { payload: LookSetCropsPayloadSchema, result: LookSetCropsResultSchema },
+  "look.setVoiceRef": { payload: LookSetVoiceRefPayloadSchema, result: LookSetVoiceRefResultSchema },
   "look.registerIdentity": { payload: LookRegisterIdentityPayloadSchema, result: LookRegisterIdentityResultSchema },
-  "look.rerender": { payload: LookRerenderPayloadSchema, result: LookRerenderResultSchema },
 });

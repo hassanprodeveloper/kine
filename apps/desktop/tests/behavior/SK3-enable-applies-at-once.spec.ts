@@ -9,14 +9,14 @@ const cmds = (page: import('@playwright/test').Page) => cmdsOf(page, 'skill.setE
 test('SK3 the switch sends one command per press and flips the row at once', async ({ page }) => {
   await page.goto('/?fixture=skills-list-editor&source=live');
   const sw = page.getByRole('switch', { name: 'Use Dialogue-free scenes' });
-  await expect(sw).toHaveAttribute('aria-checked', 'false');
-  await sw.click();
-  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await expect(sw).not.toBeChecked();
+  await sw.click({ force: true }); // the kit's visual track covers the hidden input
+  await expect(sw).toBeChecked();
   let sent = await cmds(page);
   expect(sent).toHaveLength(1);
   expect(sent[0]?.payload).toEqual({ name: 'Dialogue-free scenes', enabled: true });
-  await page.getByRole('switch', { name: 'Use Cinematic shot prompts' }).click();
-  await expect(page.getByRole('switch', { name: 'Use Cinematic shot prompts' })).toHaveAttribute('aria-checked', 'false');
+  await page.getByRole('switch', { name: 'Use Cinematic shot prompts' }).click({ force: true });
+  await expect(page.getByRole('switch', { name: 'Use Cinematic shot prompts' })).not.toBeChecked();
   sent = await cmds(page);
   expect(sent).toHaveLength(2);
   expect(sent[1]?.payload).toEqual({ name: 'Cinematic shot prompts', enabled: false });

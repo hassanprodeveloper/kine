@@ -13,6 +13,7 @@ import { createFakeBackend } from '../../llm/backends/fake';
 import { createStepRunner } from '../../llm/runner';
 import { discoverSteps } from '../../llm/steps/registry';
 import recorded from '../../llm/steps/__fixtures__/sheet-write-prompt-revise.json';
+import { listStages, upsertStage } from '../../stages/repo';
 import { defineModule } from '../../modules';
 import projectModule from '../../project/project.module';
 import type { OpenProject, ProjectService } from '../../project/service';
@@ -75,7 +76,7 @@ async function boot() {
     .prepare("INSERT INTO take (id, card_id, number, variant_index, kind, model_id, provider, request_json, status, output_asset_id, created_at) VALUES ('01JZZZZZZZZZZZZZZZZZZZZZZ1',?,1,0,'standard','seedream-5.5','byteplus',?, 'ready','a1',1)")
     .run(subj.cardId, JSON.stringify({ relPath: 'sheets/characters/ali/variant-1/sheet_v01.png' }));
   sql.prepare("UPDATE card SET current_take_id = '01JZZZZZZZZZZZZZZZZZZZZZZ1', take_count = 1 WHERE id = ?").run(subj.cardId);
-  return { call: (t: string, p: unknown) => call(t, p, stream), sent, subjectId: (subj as unknown as { subjectId: string }).subjectId, sql, backend, catalog, lookId: subj.lookId, cardId: subj.cardId };
+  return { call: (t: string, p: unknown) => call(t, p, stream), open, sent, subjectId: (subj as unknown as { subjectId: string }).subjectId, sql, backend, catalog, lookId: subj.lookId, cardId: subj.cardId };
 }
 
 describe('sheet.revise', () => {
@@ -155,5 +156,50 @@ describe('sheet.revise', () => {
     expect(del.ok).toBe(true);
     expect(r.sql.prepare('SELECT deleted_at FROM card WHERE id = ?').get(comp.id)).not.toEqual({ deleted_at: null });
     expect(ev(comp.id).length).toBeGreaterThan(had);
+  });
+
+  it('edit by prompt (V4-T04): no fromTakeId revises from the locked take, keeps the lock, and an unlocked look says not_locked:', async () => {
+    const r = await boot();
+    const none = await r.call('sheet.revise', { lookId: r.lookId, instruction: 'shorter hair', mode: 'revise' });
+    expect(!none.ok && none.error.code).toBe('invalid_request');
+    expect(!none.ok && none.error.message).toMatch(/^not_locked:/);
+    expect(r.backend.calls).toHaveLength(0);
+    r.sql.prepare("UPDATE look SET locked_sheet_asset_id = 'a1', locked_at = 1 WHERE id = ?").run(r.lookId);
+    const res = await r.call('sheet.revise', { lookId: r.lookId, instruction: 'shorter hair', mode: 'revise' });
+    expect(res.ok).toBe(true);
+    const req = r.backend.calls[0]!.req!;
+    expect(req.attachments[0]).toMatchObject({ relPath: 'sheets/characters/ali/variant-1/sheet_v01.png' });
+    expect(req.user).toContain('Instruction: shorter hair');
+    expect(req.user).toContain('Ali');
+    const takes = r.sql.prepare('SELECT * FROM take WHERE card_id = ? ORDER BY number').all(r.cardId) as Record<string, unknown>[];
+    expect(takes).toHaveLength(2);
+    expect(takes[1]).toMatchObject({ number: 2, parent_take_id: T1 });
+    expect(r.sql.prepare('SELECT locked_sheet_asset_id AS a FROM look WHERE id = ?').get(r.lookId)).toEqual({ a: 'a1' });
+  });
+
+  it('edit by prompt leaves stages alone; relocking to the new take (confirm) marks the using shots needs_review', async () => {
+    const r = await boot();
+    const SH = ulid();
+    const pid = r.open.id;
+    const sql = r.sql;
+    sql.exec("INSERT INTO scene (id,order_key,folder_name) VALUES ('sc','a0','S001_x')");
+    sql.prepare("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES (?,'sc','a0','SH01',5,'{}')").run(SH);
+    const subjectId = (sql.prepare('SELECT subject_id AS s FROM look WHERE id = ?').get(r.lookId) as { s: string }).s;
+    sql.prepare('INSERT INTO shot_look (shot_id,subject_id,look_id) VALUES (?,?,?)').run(SH, subjectId, r.lookId);
+    upsertStage(r.open.db.orm, { projectId: pid, subjectType: 'shot', subjectId: SH, stage: 'shot', status: 'confirmed', now: 1 });
+    sql.prepare("UPDATE look SET locked_sheet_asset_id = 'a1', locked_at = 1 WHERE id = ?").run(r.lookId);
+    const stages = () => JSON.stringify(listStages(r.open.db.orm, pid));
+    const before = stages();
+    const res = await r.call('sheet.revise', { lookId: r.lookId, instruction: 'add a scar', mode: 'revise' });
+    expect(res.ok).toBe(true);
+    expect(stages()).toBe(before);
+    const newTake = (res as Extract<Result, { ok: true }>).data as { takeId: string };
+    sql.prepare("INSERT INTO asset (id,kind,role,rel_path,state,origin,mime,created_at) VALUES ('a2','image','sheet','sheets/characters/ali/variant-1/sheet_v02.png','ready','generated','image/png',1)").run();
+    sql.prepare("UPDATE take SET status = 'ready', output_asset_id = 'a2' WHERE id = ?").run(newTake.takeId);
+    const refused = await r.call('look.lock', { action: 'lock', lookId: r.lookId, takeId: newTake.takeId });
+    expect(!refused.ok && refused.error.code).toBe('locked');
+    const ok = await r.call('look.lock', { action: 'lock', lookId: r.lookId, takeId: newTake.takeId, confirm: true });
+    expect(ok.ok).toBe(true);
+    expect(listStages(r.open.db.orm, pid).find((x) => x.subjectId === SH)?.status).toBe('needs_review');
   });
 });

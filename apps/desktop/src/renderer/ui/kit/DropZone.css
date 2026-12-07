@@ -1,0 +1,39 @@
+@import './theme.css';
+
+.react-aria-DropZone {
+  color: var(--text-color);
+  background: var(--overlay-background);
+  border: 1px solid var(--border-color);
+  forced-color-adjust: none;
+  border-radius: var(--radius);
+  appearance: none;
+  vertical-align: middle;
+  font-size: var(--font-size);
+  line-height: inherit;
+  text-align: center;
+  margin: 0;
+  outline: none;
+  padding: 24px 12px;
+  width: 30%;
+  min-height: 96px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+  text-wrap: balance;
+
+  &[data-focus-visible] {
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: 2px;
+  }
+
+  &[data-drop-target] {
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: 2px;
+  }
+
+  &[data-drop-target] {
+    background: var(--highlight-overlay);
+  }
+}

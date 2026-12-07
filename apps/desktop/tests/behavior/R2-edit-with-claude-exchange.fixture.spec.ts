@@ -6,16 +6,16 @@ import { expect, test, type Page } from '@playwright/test';
 test.use({ viewport: { width: 1440, height: 1640 } });
 
 type Sent = { type: string; payload: Record<string, string> }[];
-const sent = (page: Page): Promise<Sent> => page.evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands);
+const sent = (page: Page): Promise<Sent> => page.evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands).then((c) => c.filter((x) => x.type !== 'shot.preflight')); // read-only preflight each shot card runs on mount (V17-T16)
 
 test('R2 live-seeded: the exchange, its chips, Undo and the draft are shown', async ({ page }) => {
   await page.goto('/?fixture=scene-review&source=live');
   const edit = page.getByRole('complementary', { name: 'Scene details' }).locator('[data-scene="edit"]');
-  await expect(edit.locator('.k-overline')).toHaveText('Edit with Claude');
+  await expect(edit.getByText('Edit with Claude', { exact: true })).toBeVisible();
   await expect(edit.locator('[data-scene="request"]')).toHaveText('Move the engine failure to the start and make it rain.');
   const reply = edit.locator('[data-scene="reply"]');
   await expect(reply).toContainText('Updated the scene. The engine fails in the first line and the weather is rain.');
-  await expect(reply.locator('.k-mini')).toHaveText(['Scene text', 'Weather: rain']);
+  await expect(reply.locator('[data-scene="chip"]')).toHaveText(['Scene text', 'Weather: rain']);
   await expect(reply.getByRole('button', { name: 'Undo' })).toBeEnabled();
   await expect(edit.getByRole('textbox')).toHaveValue('Give Mara a line about the radio.');
   await expect(edit).toContainText('Claude can edit the text, characters, looks and location of this scene only.');

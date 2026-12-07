@@ -1,0 +1,1 @@
+ALTER TABLE `look` ADD `references_json` text;

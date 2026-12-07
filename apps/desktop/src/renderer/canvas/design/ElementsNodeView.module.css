@@ -1,0 +1,56 @@
+/* Element cards as flat node rows on the kit GridList (A-U5-T05-2): the kit's card look (shadow, column layout,
+   250px cap, selection ring) is overridden with Kine tokens only. */
+.list.list {
+  gap: var(--space-2);
+  padding: 0;
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+  border-radius: 0;
+}
+
+.card.card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: none;
+  width: 100%;
+  padding: var(--space-1);
+  overflow: visible;
+  transform: none;
+  --kit-shadow: none;
+  background: var(--surface-card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.card.card[data-hovered] {
+  background: var(--surface-hover);
+}
+
+.card.card[data-pressed='true'] {
+  border-color: var(--brand-mark);
+}
+
+.card.card[data-focus-visible] {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  -webkit-line-clamp: unset;
+}
+
+.action {
+  display: inline-flex;
+  flex: none;
+}

@@ -19,7 +19,8 @@ describe('sheet versions (DL-98, S19-T06)', () => {
     const html = renderToStaticMarkup(<VersionStrip label="Versions" versions={[v1, v2]} lockedAssetId="a1" src={(a) => a} onPick={noop} />);
     expect(html.match(/k-take--selected/g)).toHaveLength(1);
     expect(html).toContain('data-version="v01"');
-    expect(html).toContain('title="v01 · seedream-4.0"');
+    expect(html).toContain('aria-label="v01 · seedream-4.0"');
+    expect(html).toContain('aria-checked="true"');
     expect(renderToStaticMarkup(<VersionStrip label="Versions" versions={[]} lockedAssetId="" src={(a) => a} onPick={noop} />)).toBe('');
   });
 

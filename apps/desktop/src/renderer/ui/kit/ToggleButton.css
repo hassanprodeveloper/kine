@@ -1,0 +1,39 @@
+@import './theme.css';
+@import './utilities.css';
+
+.react-aria-ToggleButton {
+  border: none;
+  forced-color-adjust: none;
+  border-radius: var(--radius);
+  appearance: none;
+  vertical-align: middle;
+  font: var(--font-size) var(--font-sans);
+  font-weight: 500;
+  color: var(--button-text);
+  text-align: center;
+  margin: 0;
+  height: var(--spacing-8);
+  padding: 0 var(--spacing-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 120ms, color 120ms;
+  -webkit-tap-highlight-color: transparent;
+
+  > span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  > span > svg {
+    width: var(--spacing-4);
+    height: var(--spacing-4);
+  }
+
+  &:has(> span > svg:only-child) {
+    width: var(--spacing-8);
+    padding: 0;
+    border-radius: var(--radius-full);
+  }
+}

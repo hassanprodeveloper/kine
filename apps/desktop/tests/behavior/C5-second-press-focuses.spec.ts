@@ -11,12 +11,16 @@ test('C5 live-seeded: a second press focuses the existing Shots node and sends n
   const rows = page.getByTestId('scenes-node').getByTestId('scene-row');
   await expect(rows.first()).toBeVisible();
   const opening = await transform(page);
+  const commands = () => page.evaluate(() => (window as unknown as { __kineFixtureCommands: { type: string }[] }).__kineFixtureCommands.filter((c) => c.type !== 'shot.preflight').length);
   // S01 has its Shots node: its row opens the panel, whose Generate videos is the second press.
   await rows.first().click();
   const panel = page.getByRole('complementary', { name: 'Scene details' });
+  await expect(panel).toBeVisible();
+  const before = await commands();
   await panel.getByRole('button', { name: 'Generate videos' }).click();
   await expect.poll(() => transform(page)).not.toBe(opening);
   await expect(page.locator('.react-flow__node.selected')).toHaveCount(1);
   await expect(page.locator('.react-flow__node.selected').getByTestId('shots-node')).toHaveCount(1);
-  expect(await page.evaluate(() => (window as unknown as { __kineFixtureCommands: unknown[] }).__kineFixtureCommands)).toEqual([]);
+  // Read-only shot.preflight calls (V17-T16) are not commands; the press sends none of its own.
+  expect(await commands()).toBe(before);
 });

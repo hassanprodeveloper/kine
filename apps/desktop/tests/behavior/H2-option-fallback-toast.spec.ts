@@ -13,6 +13,6 @@ test('H2 the model menu raises a toast built by fallbackToast and sends only a t
 test('H2 switching to a model with no changed option raises no toast', async ({ page }) => {
   await page.goto('/?fixture=home-a-history&source=live');
   await page.getByTestId('model-chip').click();
-  await page.getByRole('menuitem', { name: /Kling 3.0/ }).click();
-  await expect(page.locator('.k-toast')).toHaveCount(0);
+  await page.getByRole('option', { name: /Kling 3.0/ }).click();
+  await expect(page.locator('[data-shell="toasts"]').getByRole('status')).toHaveCount(0);
 });

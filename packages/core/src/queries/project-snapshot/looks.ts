@@ -21,6 +21,7 @@ export const contributor: SnapshotContributor = {
           voice_ref_asset_id: r.voice_ref_asset_id,
           derived_from_look_id: r.derived_from_look_id,
           panel_crops: r.panel_crops_json,
+          variant_kind: r.variant_kind,
         };
       });
   },

@@ -1,9 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { TakeDetailResult } from '@kine/schema';
 import type { KineState } from '../store';
 import type { CatalogModelsResult } from '@kine/schema';
-import { defaultOptionLabel, InspectorCardView, inspectorBadge, qualityLabel, selectInspectorCard, selectParams } from './InspectorLive';
+import { defaultOptionLabel, InspectorCardView, inspectorBadge, qualityLabel, selectInspectorCard, sharedShotModel } from './InspectorLive';
+
+vi.mock('./ShotCutsLive', () => ({ ShotCutsLive: () => <i data-mock="cuts" /> }));
+vi.mock('./ShotLookPicker', () => ({ ShotLookPicker: () => <i data-mock="looks" /> }));
 
 const state = (entities: KineState['entities']): KineState => ({ entities, ui: { projectId: 'p' } }) as unknown as KineState;
 const entities = {
@@ -39,14 +42,17 @@ describe('InspectorLive', () => {
   it('renders the sections and gates the actions', () => {
     const d = selectInspectorCard(state(entities), 'c1')!;
     const html = renderToStaticMarkup(<InspectorCardView data={d} detail={detail} busy={false} error={null} onApprove={() => undefined} onFinalize={() => undefined} />);
-    for (const w of ['S02 · SH02', 'T1', 'T2', 'Re-roll', 'Compare', 'Close on Mara', 'Image1', 'Ali · Jacket', 'Draft · 480p · 16:9', '10 s', '48213907', 'Approve take', 'Finalize']) expect(html).toContain(w);
+    for (const w of ['S02 · SH02',  'Close on Mara', 'Image1', 'Ali · Jacket', 'Draft · 480p · 16:9', '10 s', '48213907', 'Approve take', 'Finalize']) expect(html).toContain(w);
     expect(html).toMatch(/Finalize/);
+    expect(html).not.toContain('Takes'); // the Takes section is hidden for now, see PLAN Open items
+    expect(html).not.toContain('Re-roll'); // Re-roll and Compare are hidden for now, see PLAN Open items
+    expect(html).not.toContain('Compare');
     expect(html.match(/disabled=""/g)).toHaveLength(1); // approved=false: Finalize disabled, Approve enabled
   });
   it('draws the Model and param selects from the catalog, only for usable models and enum resolution/ratio', () => {
     const catalog = {
       models: [
-        { id: 'seedance-2.5', displayName: 'Seedance 2.5', modality: 'video' },
+        { id: 'seedance-2.5', displayName: 'Seedance 2.5', modality: 'video', rules: [], params: [{ key: 'resolution', type: 'enum', label: 'Resolution', default: '720p', providerField: 'r', options: [{ value: '480p', label: '480p' }, { value: '720p', label: '720p' }] }, { key: 'audio', type: 'bool', label: 'Audio', default: true, providerField: 'a' }] },
         { id: 'kling-3.0', displayName: 'Kling 3.0', modality: 'video' },
         { id: 'hailuo-02', displayName: 'Hailuo 02', modality: 'video' },
       ],
@@ -62,21 +68,49 @@ describe('InspectorLive', () => {
         ],
       },
     } as unknown as CatalogModelsResult;
-    expect(selectParams(catalog.optionSpecs['seedance-2.5']).map((p) => p.key)).toEqual(['resolution']);
     const d = selectInspectorCard(state(entities), 'c1')!;
     const html = renderToStaticMarkup(<InspectorCardView data={d} catalog={catalog} detail={detail} busy={false} error={null} onApprove={() => undefined} onFinalize={() => undefined} />);
     expect(html).toContain('Seedance 2.5');
     expect(html).toContain('Kling 3.0');
     expect(html).not.toContain('Hailuo 02');
     expect(html).toContain('aria-label="Resolution"');
-    expect(html).not.toContain('Audio');
-    expect(html.match(/class="k-sel"/g)).toHaveLength(2);
+    expect(html).toContain('aria-label="Audio"'); // every user-facing param, not only resolution and ratio (V13-T08)
+    expect(html.match(/aria-label="Model"/g)?.length).toBeGreaterThan(0); // the kit Select
+    expect(html).not.toContain('<select aria-label="Model"');
+    expect(html).not.toContain('class="k-sel"'); // Resolution is a kit Select too (U6-T01)
+    expect(html).toMatch(/aria-label="Resolution"/);
+  });
+  it('mounts the Cuts section after Generation (renders nothing until shot.cuts loads)', () => {
+    const d = selectInspectorCard(state(entities), 'c1')!;
+    const html = renderToStaticMarkup(<InspectorCardView data={d} detail={detail} busy={false} error={null} onApprove={() => undefined} onFinalize={() => undefined} />);
+    expect(html).toContain('Generation');
+    expect(html).not.toContain('Total');
+  });
+  it('mounts the shot sections only for a real shot id (A-O22)', () => {
+    const d = { ...selectInspectorCard(state(entities), 'c1')!, shotId: '' };
+    const html = renderToStaticMarkup(<InspectorCardView data={d} detail={detail} busy={false} error={null} onApprove={() => undefined} onFinalize={() => undefined} />);
+    expect(html).toContain('Generation');
+    expect(html).not.toContain('data-mock="cuts"');
+    expect(html).not.toContain('data-mock="looks"');
+    const real = renderToStaticMarkup(<InspectorCardView data={{ ...d, shotId: 'sh' }} detail={detail} busy={false} error={null} onApprove={() => undefined} onFinalize={() => undefined} />);
+    expect(real).toContain('data-mock="cuts"');
+    expect(real).toContain('data-mock="looks"');
   });
   it('shows a refusal in the alert section', () => {
     const d = selectInspectorCard(state(entities), 'c1')!;
     const html = renderToStaticMarkup(<InspectorCardView data={d} detail={detail} busy={false} error="not a usable model" onApprove={() => undefined} onFinalize={() => undefined} />);
     expect(html).toContain('role="alert"');
     expect(html).toContain('not a usable model');
+  });
+});
+
+describe('sharedShotModel (DL-93)', () => {
+  it('is the model every shot of the scene uses, mixed when they differ, empty with no shots', () => {
+    const shots = { a: { scene_id: 's1', model_id: 'kling-3.0' }, b: { scene_id: 's1', model_id: 'kling-3.0' }, c: { scene_id: 's2', model_id: 'seedance-2.5' } };
+    expect(sharedShotModel(shots, 's1')).toBe('kling-3.0');
+    expect(sharedShotModel({ ...shots, d: { scene_id: 's1', model_id: 'seedance-2.5' } }, 's1')).toBe('mixed');
+    expect(sharedShotModel(shots, 's3')).toBe('');
+    expect(sharedShotModel(undefined, 's1')).toBe('');
   });
 });
 

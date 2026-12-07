@@ -2,9 +2,10 @@
 // One class per provider family, parameterized by manifest. Pure apart from submit/getStatus.
 // Create/get paths and the task-id field (`id ?? task_id`) are production-observed (Q-1-52); `return_last_frame`,
 // `execution_expires_after`, `content.last_frame_url`, `usage` and the list endpoint are docs-only, UNVERIFIED.
-import type { KineError, ModelManifest, ParamSpec } from '@kine/schema';
+import type { KineError, ModelManifest, ParamSpec, ShotCut, ShotSpec } from '@kine/schema';
 import { KineErrorException, kineError } from '../../errors';
 import type { SecretStore } from '../../host/ports';
+import { formatShotPrompt, type ShotFormatContext } from '../../prompt/format';
 import { tagMeta } from '../http';
 import { evaluateRules } from '../rules';
 import type {
@@ -15,6 +16,7 @@ import type {
   ProviderPayload,
   ProviderResult,
   ProviderStatus,
+  ReconcileCandidate,
   ResolvedRef,
 } from '../types';
 import type { BytePlusClient } from './client';
@@ -200,12 +202,18 @@ export class SeedanceAdapter implements ModelAdapter {
     return issuesOut;
   }
 
-  formatPrompt(): FormattedPrompt {
-    // The formatter is slice 2 (05 §6); the thin path passes `shot.prompt_override` as `prompt` (Q-1-19).
-    throw kineError('internal', 'Seedance formatPrompt is not implemented in slice 1', { at: this.now() });
+  formatPrompt(spec: ShotSpec, cuts: readonly ShotCut[], ctx: ShotFormatContext): FormattedPrompt {
+    // The one formatter (05 §6); the shot's `prompt_override` travels in `ctx.promptOverride`.
+    return formatShotPrompt(spec, cuts, ctx);
   }
 
-  buildPayload(req: SeedanceRequest, refs: ResolvedRef[]): ProviderPayload {
+  buildPayload(req0: SeedanceRequest, refs0: ResolvedRef[]): ProviderPayload {
+    // DL-34: frame mode (a first and/or last frame) drops the look/reference refs and sends `ratio=adaptive` (SE-1, SE-2).
+    const frameMode = refs0.some((r) => r.kind === 'first_frame' || r.kind === 'last_frame');
+    const refs = frameMode ? refs0.filter((r) => r.kind === 'first_frame' || r.kind === 'last_frame') : refs0;
+    const req: SeedanceRequest = frameMode
+      ? { ...req0, params: { ...req0.params, ratio: 'adaptive' }, refs: { images: 0, videos: 0, audios: 0 }, refFiles: refs }
+      : req0;
     const block = this.validate({ ...req, refFiles: req.refFiles ?? refs }).find((i) => i.severity === 'block');
     if (block !== undefined) throw invalid(block.message, this.now());
     const fin = this.finalizeOf(req);
@@ -286,6 +294,24 @@ export class SeedanceAdapter implements ModelAdapter {
       if (body === undefined) continue;
       const id = requested ?? str(body.id) ?? str(body.task_id);
       if (id !== undefined) out.set(id, this.toStatus(body, redact));
+    }
+    return out;
+  }
+
+  /** 07 reconcile: `GET …/tasks?filter.model=<model>&page_size=100` (QPS 1), kept to the submit window. shortcut: first page only, upgrade when a window can exceed 100 tasks. */
+  async listForReconcile(q: { model: string; since: number; until: number; idemKey: string }): Promise<ReconcileCandidate[]> {
+    const res = await this.client.request('GET', `${this.manifest.endpoint}?filter.model=${encodeURIComponent(this.manifest.providerModelId)}&page_size=100`);
+    const items = asObject(res.json)?.['items'];
+    const out: ReconcileCandidate[] = [];
+    if (!Array.isArray(items)) return out;
+    for (const it of items) {
+      const b = asObject(it);
+      const id = str(b?.['id']) ?? str(b?.['task_id']);
+      const created = b?.['created_at'];
+      if (b === undefined || id === undefined || typeof created !== 'number') continue;
+      const createdAt = created * 1000; // unix seconds
+      if (createdAt < q.since || createdAt > q.until) continue;
+      out.push({ providerJobId: id, createdAt, resolution: b['resolution'], ratio: b['ratio'], duration: b['duration'], draft: b['draft'] });
     }
     return out;
   }

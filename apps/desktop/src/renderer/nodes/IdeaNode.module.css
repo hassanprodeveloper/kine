@@ -1,0 +1,38 @@
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* A kit field fills the node width in every state and theme (the field is a flex column, so it needs an explicit basis). */
+.field {
+  flex: 1 1 100%;
+  width: 100%;
+  min-width: 0;
+}
+
+/* A footer row stays inside the node: controls wrap onto a new line instead of running past the border. */
+.foot {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+/* The node wrapper is the Idea card only (300 px, k-node--idea), so React Flow's out handle sits at the card's vertical middle
+   (W8, DL-87), on the drawn out-port. The controls hang below it, out of flow, at the same width. */
+.root {
+  position: relative;
+  width: 300px;
+}
+
+.below {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  margin-top: var(--space-2);
+}
+
+.controls {
+  width: 100%;
+  box-sizing: border-box;
+}

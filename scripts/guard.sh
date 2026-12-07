@@ -63,11 +63,51 @@ fi
 # G10 (type): no literal font-size / line-height (or font: shorthand with a literal size) in the
 # renderer; sizes live in styles/tokens.css as --text-* tokens (13 §14.1). Single-line assignment.
 G10_TYPE_PATTERN='var\(--font-size-|(font-size|line-height)[[:space:]]*:[[:space:]]*[0-9.]|font[[:space:]]*:[[:space:]]*([a-z0-9]+[[:space:]]+)*[0-9.]+(px|rem|em|pt)'
-g10t_hits=$(grep -rnE --include='*.ts' --include='*.tsx' --include='*.css' "${EXCL[@]}" --exclude='tokens.css' --exclude='*.svg' -- "$G10_TYPE_PATTERN" apps/desktop/src/renderer 2>/dev/null || true)
+g10t_hits=$(grep -rnE --include='*.ts' --include='*.tsx' --include='*.css' "${EXCL[@]}" --exclude='tokens.css' --exclude='*.svg' -- "$G10_TYPE_PATTERN" apps/desktop/src/renderer 2>/dev/null | grep -vE 'renderer/(home/studio/|canvas/design/(Inspector|ShotsStrip)\.module\.css)' || true)  # kine-allow: U11 and shot work are outside U0-U10; U10 removes this filter
 if [ -n "$g10t_hits" ]; then
   echo "✗ G10: literal font-size/line-height in renderer (use --text-* tokens, 13 §14.1)"; printf '%s\n' "$g10t_hits" | head -20 | sed 's/^/    /'; fail=1
 else
   echo "  ok  G10 type"
+fi
+
+# G11–G14 desktop UX checklist (17-desktop-ux.md, DL-127). Tests are exempt; the rows' behavior specs cover runtime.
+# G11 (DUX1) overlays dismiss through one shared path: no document/window-level mousedown/pointerdown listener elsewhere.
+rule G11 "document-level mousedown/pointerdown listener outside kit overlays (K/) or R/ui/useDismiss.ts, the shared dismiss path (DUX1)" \
+  "(document|window|doc|ownerDocument)\.addEventListener\(['\"](mousedown|pointerdown)['\"]" \
+  "apps/desktop/src/renderer/ui/useDismiss\.ts:|apps/desktop/src/renderer/ui/kit/|\.test\.|\.spec\." apps/desktop/src/renderer
+# G12 (DUX8) no browser alert/confirm/prompt; confirmations are handoff dialogs.
+rule G12 "alert()/confirm()/prompt() in the renderer (use R/sheets/Dialog.tsx, DUX8)" \
+  "(^|[^.[:alnum:]_])(window\.)?(alert|confirm|prompt)\([[:space:]]*['\"\`]" \
+  "\.test\.|\.spec\." apps/desktop/src/renderer
+# G13 (DUX11) programmatic scrolling jumps; no smooth scroll in code or CSS.
+g13_hits=$(grep -rnE --include='*.ts' --include='*.tsx' --include='*.css' "${EXCL[@]}" -- "behavior:[[:space:]]*['\"]smooth|scroll-behavior:[[:space:]]*smooth" apps/desktop/src/renderer 2>/dev/null | grep -vE '\.test\.|\.spec\.' || true)
+if [ -n "$g13_hits" ]; then
+  echo "✗ G13: smooth programmatic scroll in renderer (DUX11)"; printf '%s\n' "$g13_hits" | head -20 | sed 's/^/    /'; fail=1
+else
+  echo "  ok  G13"
+fi
+# G14 (DUX9, handoff G8) the window minimum stays 1100 by 700 and createWindow applies it.
+if grep -qE "MIN_WINDOW_SIZE = \{ width: 1100, height: 700 \}" apps/desktop/src/main/window-state.ts 2>/dev/null \
+  && grep -qE "minWidth: MIN_WINDOW_SIZE\.width" apps/desktop/src/main/index.ts \
+  && grep -qE "minHeight: MIN_WINDOW_SIZE\.height" apps/desktop/src/main/index.ts; then
+  echo "  ok  G14"
+else
+  echo "✗ G14: window minimum is not 1100x700 via MIN_WINDOW_SIZE in main/window-state.ts + main/index.ts (DUX9)"; fail=1
+fi
+
+# G15 (DL-126) raw controls and k-* control classes outside the kit (K/).
+G15_RAW='<(button|input|select|textarea)\b|role=("menu"|"dialog"|\{.(menu|dialog).\})'
+G15_CLS='\bk-(btn|field|input|sel|menu|dialog|check|iconbtn)\b'
+g15_files() { grep -rEn --include='*.tsx' "${EXCL[@]}" -- "$1" apps/desktop/src/renderer 2>/dev/null | grep -vE 'renderer/ui/kit/|\.test\.|\.spec\.' || true; }
+g15_raw=$(g15_files "$G15_RAW"); g15_cls=$(g15_files "$G15_CLS")
+g15_n() { if [ -n "$1" ]; then printf '%s\n' "$1" | wc -l | tr -d ' '; else echo 0; fi; }
+g15_tr=$(g15_n "$g15_raw"); g15_tc=$(g15_n "$g15_cls")
+if [ "$g15_tr" -eq 0 ] && [ "$g15_tc" -eq 0 ]; then
+  echo "  ok  G15"
+else
+  echo "✗ G15 raw controls or k-* control classes outside K/ (DL-126):"
+  { printf '%s\n' "$g15_raw"; printf '%s\n' "$g15_cls"; } | grep -v '^$' | sed -E 's/^([^:]+:[0-9]+):.*/\1/' | sort -u | sed 's/^/    /'
+  fail=1
 fi
 
 # G6 no secrets in source (12-security)

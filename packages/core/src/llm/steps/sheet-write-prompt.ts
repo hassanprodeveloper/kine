@@ -9,7 +9,7 @@ export const SHEET_WRITE_PROMPT_STEP_ID = 'sheet.writePrompt';
 const INSTRUCTIONS = `You write the image-generation prompt for one reference sheet of a film production tool.
 
 Read the request the user sends and return one JSON object that matches the schema:
-- prompt: the full prompt text for the image model. It follows the output layout the user states, describes the subject from the name and the description, and keeps the look of the reference images and of the locked variants (attached images) the user lists. Use the listed skills as guidance. Describe an original fictional subject; never name a real person. Plain text only.
+- prompt: the full prompt text for the image model. It follows the output layout the user states, describes the subject from the name and the description, and keeps the look of the reference images and of the locked variants (attached images) the user lists. Use the listed skills as guidance. Describe an original fictional subject; never name a real person. Plain text only. When the request has a Style line, include its words verbatim in the prompt.
 
 When the request says "Mode: revise", the first attached image is the current sheet (the primary reference). Write a delta prompt: keep identity, layout and outfit; change only the listed points (the instruction and the listed issues). Name nothing else to change.`;
 
@@ -34,6 +34,8 @@ export const step = defineStep<SheetWritePromptInput, SheetWritePromptOutput>({
       `Subject: ${input.subjectName} (${input.kind})`,
       `Variant name: ${input.name}`,
       input.description.trim() === '' ? null : `Description: ${input.description.trim()}`,
+      input.designCard.trim() === '' ? null : `Design card: ${input.designCard.trim()}`,
+      input.style === null ? null : `Style (use these words verbatim): ${input.style}`,
       `Output layout: ${input.outputSpec}`,
       input.aspectRatio === null ? null : `Aspect ratio: ${input.aspectRatio}`,
       input.references.length === 0 ? null : `Reference images: ${input.references.map((r) => r.relPath).join(', ')}`,

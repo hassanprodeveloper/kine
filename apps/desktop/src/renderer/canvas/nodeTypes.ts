@@ -46,7 +46,7 @@ export function toneForState(state: string | undefined): BadgeTone {
   }
 }
 
-const TITLE_STYLE = { fontSize: 'var(--text-sm)', lineHeight: 'var(--text-sm-lh)', fontWeight: 'var(--weight-medium)' } as const;
+const TITLE_STYLE = { fontWeight: 500 } as const;
 
 /** React Flow renders this for a node whose type has no component yet; data stays `{ id }` (13 §8). */
 export const FallbackNode = memo(function FallbackNode({ data }: NodeProps) {
@@ -56,7 +56,7 @@ export const FallbackNode = memo(function FallbackNode({ data }: NodeProps) {
   return createElement(
     Panel,
     null,
-    createElement('div', { style: TITLE_STYLE }, type ?? 'node'),
+    createElement('div', { className: 'body-strong', style: TITLE_STYLE }, type ?? 'node'),
     createElement(Badge, { tone: toneForState(state), children: state ?? '' }),
   );
 });

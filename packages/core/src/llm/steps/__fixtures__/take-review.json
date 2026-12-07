@@ -1,0 +1,8 @@
+{
+  "scores": { "identity": 2, "action": 4, "camera": 5, "look": 4, "technical": 3 },
+  "issues": [
+    { "axis": "identity", "category": "character_inconsistency", "severity": "high", "description": "The woman's hair is short, the sheet shows long hair.", "fixInstruction": "Say her hair is long and dark in every frame.", "likelyCause": "prompt", "frame": 3 },
+    { "axis": "technical", "category": "visual_artifact", "severity": "low", "description": "A faint flicker on the wall at the start.", "fixInstruction": "Ask for a steady, clean background.", "likelyCause": "random" }
+  ],
+  "summary": "Identity drifts from the sheet; the rest holds."
+}

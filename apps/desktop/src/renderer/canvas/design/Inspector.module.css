@@ -1,0 +1,71 @@
+/* The empty Prompt: a quiet line, not a bare bar. */
+.empty {
+  color: var(--text-muted);
+  padding: var(--spacing-2) var(--spacing-3);
+}
+
+/* U5-T12 (F6): a take thumbnail and its label chip. The chip carries its own opaque
+   surface and text colour, so the label reads on any poster in both themes
+   (text on surface-card: 14.4:1 dark, 17.9:1 light). */
+.take {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: 36px;
+  border-radius: var(--radius-xs);
+}
+.takeSelected {
+  outline: 2px solid var(--brand-mark);
+  outline-offset: 1px;
+}
+.takeLabel {
+  position: absolute;
+  left: 4px;
+  top: 2px;
+  padding: 0 var(--spacing-1);
+  border-radius: var(--radius-xs);
+  background: var(--surface-card);
+  color: var(--text);
+  /* ref canvas-app-view.html draws 500 10px/14px mono; tokens.css has no size variable, so the size is a
+     ratio of the inherited 14px body (as in K/theme.css, A-P0-6) and the line is the 14px box. */
+  font-family:var(--font-mono);
+  font-weight: 500;
+  font-size: calc(1em * 10 / 14);
+  line-height:calc(1em * 14 / 10);
+}
+
+/* A prompt: a small box with its own vertical scroll; the preview button sits in its top-right corner. */
+.prompt {
+  position: relative;
+}
+.promptBox {
+  max-height: 96px;
+  overflow-y: auto;
+  line-height: 20px; /* kine-allow: owner lane (A-U10-5), value of the retired --text-sm-lh */
+  padding: var(--spacing-2) var(--spacing-8) var(--spacing-2) var(--spacing-3);
+  white-space: normal;
+  overscroll-behavior: contain;
+}
+.promptPreview {
+  position: absolute;
+  top: var(--spacing-1);
+  right: var(--spacing-1);
+}
+/* Extra small: an 18 px target with a 12 px glyph (the kit's small icon button is 24 px). */
+.prompt .promptPreview.promptPreview.promptPreview {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  padding: 0;
+}
+.prompt .promptPreview.promptPreview > svg {
+  width: 12px;
+  height: 12px;
+}
+.promptFull {
+  max-height: 60vh;
+  overflow-y: auto;
+  line-height: 20px; /* kine-allow: shot work (A-U10-5), value of the retired --text-body-lh */
+  padding: var(--spacing-3);
+  white-space: pre-wrap;
+}

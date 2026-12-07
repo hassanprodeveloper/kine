@@ -1,0 +1,149 @@
+/* U3-T07: the bar keeps each control's natural width and wraps when space runs out; the prompt gets a Kine-token inset
+   (bundle.css `.k-composer textarea` sets padding 0 4px at lower specificity than this module's doubled class). */
+.bar.bar {
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+}
+.bar.bar > * {
+  flex: none;
+  white-space: nowrap;
+}
+.prompt.prompt textarea {
+  padding: var(--space-2) var(--space-3);
+  box-sizing: border-box;
+}
+/* The kit treats a button whose only element child is an svg as icon-only (Button.css `:has(> svg:only-child)`, width
+   --spacing-6), which also catches a text chip with a chevron, and a toggle with an icon. Labelled text buttons keep
+   their natural width and padding; the aria-label buttons (More options, Refine, Generate) stay icon-only (A-U3-T07-1). */
+.bar.bar button:not([aria-label]),
+.bar.bar button:not([aria-label]):has(> svg:only-child),
+.bar.bar button:not([aria-label]):has(> span > svg:only-child) {
+  width: auto;
+  padding: 0 var(--space-3);
+  gap: var(--space-1);
+}
+.bar.bar button[data-size='sm']:not([aria-label]) {
+  padding: 0 var(--space-2);
+}
+/* U3-T10: Skills, Refine and Generate are one trailing group that never splits; it sits at the trailing end of the bar
+   and, when space runs out, wraps as a unit while the leading chips wrap first. */
+.bar.bar > .trail {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+/* The Skills picker trigger matches the bar's sm control height and radius (bundle `.k-sel` is control-lg). */
+.bar.bar .trail button[aria-haspopup='menu'] {
+  height: var(--spacing-6);
+  padding: 0 var(--space-2);
+  gap: var(--space-1);
+  border-radius: var(--kit-radius-sm);
+  font: var(--kit-font-size-sm) var(--font-sans);
+  font-weight: 500;
+}
+
+/* U11-T01 (DL-130): compact composer. The type switch sits above the box; the box is one tight card with the reference
+   tile beside a 2-row prompt (stacked above it once references exist) and one toolbar row. The handoff `.k-composer`
+   padding and textarea height are overridden here at higher specificity. */
+.wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+.card.card {
+  width: 100%;
+  box-sizing: border-box;
+  position: relative; /* anchors the references counter at the top right */
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+.top {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.top[data-stacked] {
+  flex-direction: column;
+  align-items: stretch;
+}
+.top > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+.prompt.prompt textarea {
+  height: 52px;
+  font: 400 14px / 20px var(--font-sans); /* kine-allow: owner lane (A-U10-5), value of the retired --text-sm */
+}
+.card.card .bar {
+  margin-top: 0; /* the card's gap spaces its rows (CONVENTIONS Spacing 2) */
+}
+/* The kit reads a button with an icon and text as icon-only (see the note above); the type switch keeps natural width. */
+.type.type button,
+.type.type button:has(> svg:only-child),
+.type.type button:has(> span > svg:only-child) {
+  width: auto;
+  padding: 0 var(--space-3);
+  gap: var(--space-1);
+}
+.top[data-stacked] {
+  gap: var(--space-2);
+}
+
+/* Image and Video are two pills with a gap between them. */
+.type.type {
+  gap: var(--space-2);
+}
+/* Minimal borders: the prompt has no frame of its own (the card carries focus), and bar chips sit on a fill instead of an outline. */
+.prompt.prompt textarea {
+  border: 0;
+  box-shadow: none;
+  outline: none;
+  background: transparent;
+}
+
+/* No outline, ring or shadow on the prompt box (owner, 2026-12-06); focus shows only as the card's border colour. */
+.card.card {
+  border-color: transparent;
+}
+.card.card,
+.card.card:has(textarea:focus-visible),
+.card.card:focus-within {
+  outline: none;
+  box-shadow: none;
+  border-color: transparent; /* no border at rest or on focus: the card is a fill only */
+}
+/* Image and Video: a gap between the two pills (the kit joins them with a -1px margin and square inner corners). */
+.type.type.type[data-orientation='horizontal'] {
+  /* `className` replaces the kit's own class, so the flex row is restated here. */
+  display: flex;
+  flex-direction: row;
+  gap: var(--space-2);
+}
+.type.type.type[data-orientation='horizontal'] > button,
+.type.type.type[data-orientation='horizontal'] > button:first-child,
+.type.type.type[data-orientation='horizontal'] > button:last-child {
+  margin-inline-start: 0;
+  border-radius: var(--kit-radius-lg);
+}
+/* The options row reads as plain text separated by hairlines: no chip border, fill, chevron or dot. */
+.bar.bar {
+  gap: var(--space-3);
+}
+.bar.bar > button {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+}
+.bar.bar > button:hover {
+  background: var(--surface-inset);
+}
+.bar.bar > button + button {
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+  padding-left: var(--space-3);
+}

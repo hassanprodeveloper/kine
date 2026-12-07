@@ -13,6 +13,7 @@ import { buildContributors, query as projectSnapshot } from '../project-snapshot
 import { contributor as attempts } from './attempts';
 import { contributor as cards } from './cards';
 import { contributor as identities } from './identities';
+import { contributor as lessons } from './lessons';
 import { contributor as looks } from './looks';
 import { contributor as sceneSubjects } from './scene-subjects';
 import { contributor as nodes } from './nodes';
@@ -43,6 +44,13 @@ describe('slice-2 snapshot contributors', () => {
     expect(all.map((c) => c.key)).toEqual(['subjects', 'looks', 'identities', 'cards', 'takes', 'attempts']);
     for (const c of all) expect(snapshotSectionSchemas[c.key], c.key).toBeDefined();
     expect(() => buildContributors({ a: { contributor: subjects }, b: { contributor: subjects } })).toThrow(/duplicate/);
+  });
+
+  it('sequences: a new project lists the implicit sequence, validated by its section schema', async () => {
+    const { contributor } = await import('./sequences');
+    const rows = contributor.read(db) as unknown[];
+    expect(rows).toEqual([{ id: 'implicit_sequence', project_id: '', ord: 0, title: '', act_label: null, summary: '', status: 'draft' }]);
+    expect(snapshotSectionSchemas['sequences']!.safeParse(rows).success).toBe(true);
   });
 
   it('are empty on a new project', () => {
@@ -187,5 +195,12 @@ describe('shot rows in the project snapshot (S2-T04d, W22)', () => {
     expect(snap['takes']!.map((r) => r.id)).toEqual(['st', 'tg', 't1', 't2', 'tx']);
     expect(snap['attempts']!.map((r) => r.id)).toEqual(['sa', 'ag', 'a1', 'ax']);
     expect(JSON.stringify(snap['takes'])).not.toContain('secret');
+  });
+
+  it('lessons lists every lesson of the film, any status, validated by the section schema', () => {
+    expect(lessons.read(db)).toEqual([]);
+    sqlite.exec(`INSERT INTO lesson (id,text,status,category,scope_kind,created_at,updated_at) VALUES ('L1','Keep it red.','approved','composition','film',2,2), ('L2','Keep it blue.','retired','composition','film',1,3)`);
+    const rows = snapshotSectionSchemas['lessons']!.parse(lessons.read(db)) as { id: string; status: string }[];
+    expect(rows.map((r) => [r.id, r.status])).toEqual([['L2', 'retired'], ['L1', 'approved']]);
   });
 });

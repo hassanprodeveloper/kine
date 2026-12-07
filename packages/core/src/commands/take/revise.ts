@@ -176,3 +176,5 @@ export const command = defineCommand({
   stream: 'project',
   handle: (ctx, payload) => reviseTake(ctx, payload),
 });
+
+export const meta = { riskClass: 'spend', requiresApproval: true, reversible: false, spend: 'none' } as const;

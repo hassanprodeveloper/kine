@@ -7,6 +7,7 @@ body,
 #root {
   height: 100%;
   margin: 0;
+  background: var(--bg);
 }
 
 h1,
@@ -59,4 +60,42 @@ select {
 [data-drag-region] button,
 [data-drag-region] input {
   -webkit-app-region: no-drag;
+}
+
+/* No spinner arrows on any number input; values are typed. */
+input[type='number'] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+}
+
+/* F2 / DUX16 (app part): chrome text is not selectable; content stays selectable. */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+label,
+legend,
+[role='toolbar'],
+[role='tablist'],
+nav,
+[data-shell='titlebar'],
+[data-shell='statusbar'],
+[data-shell='sidebar'],
+.k-node__title {
+  user-select: none;
+}
+
+input,
+textarea,
+[contenteditable='true'],
+.react-flow__node .nodrag {
+  user-select: text;
 }

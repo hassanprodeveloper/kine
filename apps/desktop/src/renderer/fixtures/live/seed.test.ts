@@ -1,4 +1,4 @@
-import { LessonsListResultSchema, TakeDetailResultSchema, TakeIssuesResultSchema, TakeReviseEstimateResultSchema, CatalogModelsResultSchema, ProjectsListResultSchema, StudioHistoryResultSchema, ProjectSnapshotResultSchema, ProviderListResultSchema, StorageFreeSpaceResultSchema, TrackerActivityResultSchema, TrackerRunningResultSchema, SceneDetailResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
+import { ShotPromptPreviewResultSchema, FilmContextResultSchema, ProjectPreferencesResultSchema, StyleCandidatesResultSchema, CreditsLedgerSchema, DirectorLastReviewResultSchema, TreatmentGetResultSchema, DirectorStoryResultSchema, TreatmentDifferResultSchema, LessonsListResultSchema, TakeDetailResultSchema, TakeIssuesResultSchema, TakeReviseEstimateResultSchema, CatalogModelsResultSchema, ProjectsListResultSchema, StudioHistoryResultSchema, ProjectSnapshotResultSchema, ProviderListResultSchema, StorageFreeSpaceResultSchema, TrackerActivityResultSchema, TrackerRunningResultSchema, SceneDetailResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
 import { createKineClient } from '@kine/schema/client';
 import { ReactFlowProvider } from '@xyflow/react';
 import { createElement } from 'react';
@@ -17,7 +17,7 @@ import { answerQuery, createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
   it('covers the six seeded screens, the C6 retry seed and the Home seed', () => {
-    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review']);
+    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-film-settings', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review', 'script-panel', 'script-panel-draft', 'shot-cuts', 'shot-fix-issues', 'shot-fix-issues-fails', 'shot-fix-override', 'shot-fix-override-refused', 'shot-write-prompt', 'shot-write-prompt-spec']);
   });
 
   for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
@@ -654,5 +654,58 @@ describe('report-issue seed (DL-99, S20-T07)', () => {
     await Promise.resolve();
     expect(got).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'r1', ok: true }), expect.objectContaining({ id: 'r2', ok: true })]));
     expect(port.commands.map((c) => c.type)).toEqual(['take.reportIssue', 'take.revise']);
+  });
+});
+
+describe('live catalog manifests feed the generation form (U0-T08)', () => {
+  it.each(['canvas-full-pipeline', 'home-a-history'])('%s: every catalog model has params, rules and a draft capability', (name) => {
+    const r = answerQuery(LIVE_SEEDS[name]!, 'catalog.models') as { models: { params?: unknown; rules?: unknown; capabilities: { draft?: { kind?: string } } }[] };
+    expect(r.models.length).toBeGreaterThan(0);
+    for (const m of r.models) {
+      expect(Array.isArray(m.params)).toBe(true);
+      expect(Array.isArray(m.rules)).toBe(true);
+      expect(['native', 'none']).toContain(m.capabilities.draft?.kind);
+    }
+  });
+});
+
+describe('node dialog answers (U6-T05, A-U6-1)', () => {
+  const full = ['canvas-full-pipeline', 'canvas-app-view'];
+  it.each(full)('%s: every new answer parses with its schema result', (name) => {
+    const seed = LIVE_SEEDS[name]!;
+    const shotId = Object.keys(seed.promptPreviews ?? {})[0]!;
+    const preview = ShotPromptPreviewResultSchema.parse(answerQuery(seed, 'shot.promptPreview', { shotId }));
+    expect(preview).toMatchObject({ source: 'override' });
+    expect(preview.chars).toBeLessThan(preview.maxChars);
+    expect(preview.lint.filter((l) => l.severity === 'warn')).toHaveLength(1);
+    const ctx = FilmContextResultSchema.parse(answerQuery(seed, 'film.context'));
+    expect(ctx!.markdown.split(/\s+/).length).toBeLessThan(2500);
+    expect(ProjectPreferencesResultSchema.parse(answerQuery(seed, 'project.preferences'))).toMatchObject({ styleLock: null });
+    const cands = StyleCandidatesResultSchema.parse(answerQuery(seed, 'style.candidates'));
+    expect(cands.assets).toHaveLength(2);
+    for (const a of cands.assets) expect(seed.media?.[a.id]).toBeDefined();
+    const ledger = CreditsLedgerSchema.parse(answerQuery(seed, 'credits.ledger'));
+    expect(ledger.entries.map((e) => e.cleared)).toEqual([true, false]);
+    expect(ledger.flags.map((f) => f.code)).toEqual(['licence_missing']);
+    expect(DirectorLastReviewResultSchema.parse(answerQuery(seed, 'director.lastReview'))!.review.fixes.map((f) => f.area)).toEqual(['shots', 'sound']);
+    const t = TreatmentGetResultSchema.parse(answerQuery(seed, 'treatment.get'))!.treatment;
+    expect([t.structures.length, t.benchmark !== null, t.shotList.length, t.beats.length]).toEqual([3, true, 2, 3]);
+    expect(DirectorStoryResultSchema.parse(answerQuery(seed, 'director.story')).findings).toHaveLength(1);
+    expect(TreatmentDifferResultSchema.parse(answerQuery(seed, 'treatment.differ')).findings).toHaveLength(1);
+  });
+  it('a seed without the fields still answers undefined', () => {
+    const seed = LIVE_SEEDS['scene-review']!;
+    for (const q of ['shot.promptPreview', 'film.context', 'project.preferences', 'style.candidates', 'credits.ledger', 'director.lastReview', 'treatment.get', 'director.story', 'treatment.differ']) expect(answerQuery(seed, q, { shotId: 'x' })).toBeUndefined();
+  });
+});
+
+describe('shot-cuts seed (A-U8-T05-1)', () => {
+  const seed = LIVE_SEEDS['shot-cuts']!;
+  it('carries two tiling cuts for the selected shot, answered only by this seed', () => {
+    const shotId = Object.keys(seed.shotCuts ?? {})[0]!;
+    expect(seed.snapshot.cards.find((c) => c.shot_id === shotId)?.id).toBe(seed.selection?.id);
+    const r = answerQuery(seed, 'shot.cuts', { shotId }) as { cuts: { startSec: number; endSec: number }[] };
+    expect(r.cuts.map((c) => [c.startSec, c.endSec])).toEqual([[0, 2], [2, 5]]);
+    expect(answerQuery(LIVE_SEEDS['canvas-full-pipeline']!, 'shot.cuts', { shotId })).toBeUndefined();
   });
 });

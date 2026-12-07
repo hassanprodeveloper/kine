@@ -1,8 +1,11 @@
 // One card of the Elements node (DL-70): thumbnail = the first locked look's sheet image, else the newest ready sheet of any look (DL-84 (5)),
 // else the placeholder; name with the kind glyph; badge Generating > Locked > Ready > No sheet. Reads primitives from
 // the store by subject id (the memo pattern of SheetNode), so editing one subject re-renders only its card.
-import { memo, useEffect } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { IconButton } from '../ui/kit';
+import { ICONS } from '../shell/icons';
+import { DeleteElementDialog } from './AddElementDialog';
 import { ElementCardView } from '../canvas/design/ElementsNodeView';
 import type { BadgeSpec } from '../canvas/design/Badge';
 import { imageUrl, selectCardView } from '../cards/GenerationCard';
@@ -57,10 +60,21 @@ export function selectElementCard(s: KineState, subjectId: string): ElementCardD
   };
 }
 
+/** The Delete button and, while `confirming`, its confirm dialog (a pure shell so the wiring is testable without a DOM). */
+export function ElementDeleteControl({ subjectId, name, confirming, onAsk, onClose }: { subjectId: string; name: string; confirming: boolean; onAsk(): void; onClose(): void }) {
+  return (
+    <>
+      <IconButton className="nodrag" aria-label={`Delete ${name}`} icon={ICONS.trash} data-testid="element-delete" onPress={onAsk} />
+      {confirming && <DeleteElementDialog subjectId={subjectId} name={name} onClose={onClose} />}
+    </>
+  );
+}
+
 export const ElementCard = memo(function ElementCard({ subjectId }: { subjectId: string }) {
   const d = useKine(useShallow((s: KineState) => selectElementCard(s, subjectId)));
   const projectId = useKine((s) => s.ui.projectId);
   const pressed = useKine((s) => s.ui.selection?.kind === 'element' && s.ui.selection.id === subjectId);
+  const [confirming, setConfirming] = useState(false);
   useEffect(() => {
     // Render counter for the re-render budget (13 §10); compiled out of release builds.
     if (typeof __KINE_TEST_MODE__ !== 'undefined' && __KINE_TEST_MODE__) {
@@ -77,6 +91,7 @@ export const ElementCard = memo(function ElementCard({ subjectId }: { subjectId:
       thumbSrc={d.assetId === '' || projectId === null ? '' : imageUrl(projectId, d.assetId)}
       pressed={pressed}
       onPress={() => select({ kind: 'element', id: subjectId })}
+      action={<ElementDeleteControl subjectId={subjectId} name={d.name} confirming={confirming} onAsk={() => setConfirming(true)} onClose={() => setConfirming(false)} />}
     />
   );
 });

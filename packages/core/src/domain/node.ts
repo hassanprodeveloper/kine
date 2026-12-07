@@ -23,7 +23,7 @@ export type NodeEvent = (typeof NODE_EVENTS)[number];
 export type NodeTransition = { ok: true; state: NodeState } | { ok: false; from: NodeState; event: NodeEvent };
 
 const TABLE: { [S in NodeState]: Partial<Record<NodeEvent, NodeState>> } = {
-  preparing: { work_started: 'working', interrupted: 'interrupted' },
+  preparing: { work_started: 'working', interrupted: 'interrupted', failed: 'failed' },
   working: { done: 'ready', failed: 'failed', interrupted: 'interrupted', paused: 'paused' },
   paused: { resumed: 'working' },
   failed: { retry: 'working' },

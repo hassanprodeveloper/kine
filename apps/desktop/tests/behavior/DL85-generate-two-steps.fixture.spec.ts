@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pickOption } from './helpers/kit';
 
 // DL-85 (headless, live-seeded `elements-sarah`): "Generate with AI" on Sarah's Variant 1 opens "Generate sheet · Sarah · Variant 1" with a
 // model select and a required description. "Generate prompt" shows the loader (the stub engine answers after a delay), then the prompt;
@@ -6,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 test.use({ viewport: { width: 1480, height: 1700 } });
 
 type Sent = { type: string; payload: Record<string, unknown> }[];
-const sent = (page: Page): Promise<Sent> => page.evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands);
+const sent = (page: Page): Promise<Sent> => page.evaluate(() => (window as unknown as { __kineFixtureCommands: Sent }).__kineFixtureCommands).then((c) => c.filter((x) => x.type !== 'shot.preflight'));
 const TITLE = 'Generate sheet · Sarah · Variant 1';
 
 async function openDialog(page: Page, fresh: boolean) {
@@ -38,10 +39,10 @@ test('DL85 Generate prompt shows the loader, then the prompt', async ({ page }) 
   await dialog.getByLabel('Describe the look').fill('Torn jacket');
   await dialog.getByRole('button', { name: 'Generate prompt' }).click();
   await expect(dialog.getByPlaceholder('Claude is writing the prompt…')).toBeVisible();
-  await expect(dialog.locator('.k-progress--indeterminate')).toBeVisible();
+  await expect(dialog.locator('[role=progressbar][data-indeterminate]')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Generate prompt' })).toBeDisabled();
   await expect(dialog.getByLabel('Sheet prompt')).toHaveValue('Fixture sheet prompt written by Claude.');
-  await expect(dialog.locator('.k-progress--indeterminate')).toHaveCount(0);
+  await expect(dialog.locator('[role=progressbar][data-indeterminate]')).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Generate sheet' })).toBeEnabled();
   expect((await sent(page)).map((c) => c.type)).toEqual(['sheet.writePrompt']);
 });
@@ -50,7 +51,7 @@ test('DL85 closing and reopening while Claude writes keeps the loader, then show
   const dialog = await openDialog(page, true);
   await dialog.getByLabel('Describe the look').fill('Torn jacket');
   await dialog.getByRole('button', { name: 'Generate prompt' }).click();
-  await expect(dialog.locator('.k-progress--indeterminate')).toBeVisible();
+  await expect(dialog.locator('[role=progressbar][data-indeterminate]')).toBeVisible();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toHaveCount(0);
   const again = await openDialog(page, false);
@@ -62,7 +63,8 @@ test('DL85 closing and reopening while Claude writes keeps the loader, then show
 
 test('DL85 Generate sheet sends the chosen model and the prompt, then closes', async ({ page }) => {
   const dialog = await openDialog(page, true);
-  await dialog.getByLabel('Model').selectOption({ label: 'Nano Banana' });
+  await dialog.getByRole('button', { name: /Model/ }).click();
+  await pickOption(page.getByRole('listbox', { name: 'Model' }), 'Nano Banana');
   await dialog.getByLabel('Describe the look').fill('Torn jacket');
   await dialog.getByRole('button', { name: 'Generate prompt' }).click();
   await expect(dialog.getByLabel('Sheet prompt')).toHaveValue('Fixture sheet prompt written by Claude.');

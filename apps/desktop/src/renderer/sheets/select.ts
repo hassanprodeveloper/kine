@@ -1,5 +1,6 @@
 // Field-level selectors for the sheet node (13 §4, Q-1-106): every view is primitives only, so `useShallow` keeps the old
 // object while none of them changed and one `look.upserted` re-renders exactly that look's row.
+import type { PanelCrops } from '@kine/schema';
 import { selectCardView } from '../cards/GenerationCard';
 import type { KineState } from '../store/types';
 
@@ -65,6 +66,7 @@ export interface LookView {
   currentTakeId: string;
   identityStatus: string;
   identityError: string;
+  panelCrops: PanelCrops | null;
 }
 
 export function selectLookView(s: KineState, lookId: string): LookView {
@@ -84,6 +86,7 @@ export function selectLookView(s: KineState, lookId: string): LookView {
     currentTakeId: typeof card?.['current_take_id'] === 'string' ? card['current_take_id'] : '',
     identityStatus: typeof identity?.['status'] === 'string' ? identity['status'] : '',
     identityError: err?.message ?? '',
+    panelCrops: (look?.['panel_crops'] as PanelCrops | null | undefined) ?? null,
   };
 }
 

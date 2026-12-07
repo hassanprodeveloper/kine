@@ -70,3 +70,5 @@ export const command = defineCommand({
     return result.output as ReturnType<typeof SheetInspectResultSchema.parse>;
   },
 });
+
+export const meta = { riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' } as const;

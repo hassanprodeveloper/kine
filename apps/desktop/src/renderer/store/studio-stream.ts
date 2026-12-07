@@ -1,25 +1,7 @@
-// Studio stream to the renderer (H9): the hub coalesces `studio.updated` to one event per submission per ~250 ms frame,
-// `applyFrame` commits the frame once, and a card reads only its own submission, so only the affected card re-renders.
-import { useStore } from 'zustand';
-import type { StoreApi } from 'zustand/vanilla';
-import { kineStore } from './index';
+// Studio stream to the renderer (H9): the hub coalesces events to one frame per ~250 ms, `applyFrame` commits it once.
+// Home reads the live `take.upserted` patches (keyed by take id) and overlays them on the history cards (`mergeTakePatches`).
 import type { KineState } from './types';
 
-export const selectStudioCard = (id: string) => (s: KineState): unknown => s.entities['studio']?.[id];
-
-/** The submission's live fields; re-renders only when this submission changes. */
-export function useStudioCard(id: string): unknown {
-  return useStore(kineStore, selectStudioCard(id));
-}
-
-/** Calls `onChange` only when submission `id` changes; returns the unsubscribe. */
-export function watchStudioCard(store: StoreApi<KineState>, id: string, onChange: (card: unknown) => void): () => void {
-  const select = selectStudioCard(id);
-  let prev = select(store.getState());
-  return store.subscribe((s) => {
-    const next = select(s);
-    if (next === prev) return;
-    prev = next;
-    onChange(next);
-  });
-}
+/** The library stream's take patches, keyed by take id; the reference changes only when a take event lands. */
+export const selectStudioTakes = (s: KineState): Record<string, unknown> => s.entities['takes'] ?? EMPTY;
+const EMPTY: Record<string, unknown> = {};

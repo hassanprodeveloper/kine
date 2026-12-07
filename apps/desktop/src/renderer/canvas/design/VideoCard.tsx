@@ -3,8 +3,10 @@
 // reference carries; only --selected, --failed, --paused, --unknown and --empty have rules in bundle.css.
 import type { HTMLAttributes, ReactNode } from 'react';
 import { Icon } from '../../shell/icons';
-import { Progress } from '../../ui';
+import { clampPercent } from '../../app/clampPercent';
+import { ProgressBar } from '../../ui/kit';
 import { Badge, type BadgeSpec } from './Badge';
+import styles from './VideoCard.module.css';
 
 export type VideoCardState =
   | 'preparing'
@@ -45,9 +47,6 @@ export interface VideoCardProps {
   waitingFor?: string;
   /** Paused / unknown warning, or failed error text. */
   message?: string;
-  /** Empty card: show the Generate button instead of the model quality. */
-  showGenerate?: boolean;
-  onGenerate?(): void;
   /** Live card (S2-T15): the resolved poster image, drawn inside `.k-poster` on the states that draw a poster. */
   posterSrc?: string;
   onPosterError?(): void;
@@ -55,10 +54,12 @@ export interface VideoCardProps {
   posterKey?: string;
   /** Live card: the muted hover proxy, drawn over the poster in place of the play glyph. */
   proxySrc?: string;
-  /** Live card: replaces the refresh glyph of the failed and unknown cards (the Retry / Resubmit `k-iconbtn`). */
+  /** Live card: the unknown card's Resubmit control (DL-131: Retry and Generate live in the details panel). */
   retryControl?: ReactNode;
   /** Live card: rows under the bottom row (the resubmit confirm, an error line). */
   footer?: ReactNode;
+  /** Live shot card (DL-131): the issues glyph, drawn at the right of the meta line under the poster (not at low zoom). */
+  posterOverlay?: ReactNode;
   /** C7: below 40% zoom the poster well holds only the badge (no image, glyph, pills or centre text). */
   lod?: boolean;
   /** Live card: test hooks, focus and pointer handlers of the root. */
@@ -90,7 +91,7 @@ function Poster(p: VideoCardProps) {
   const lod = p.lod === true;
   const proxy = !lod && p.proxySrc !== undefined;
   return (
-    <div className="k-poster">
+    <div className="k-poster" data-part="poster">
       {!lod && WITH_POSTER.has(state) && p.posterSrc !== undefined && (
         <img key={p.posterKey} style={MEDIA} src={p.posterSrc} alt="" draggable={false} onError={p.onPosterError} />
       )}
@@ -101,10 +102,18 @@ function Poster(p: VideoCardProps) {
           <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '34%', background: p.poster.shade }} />
         </>
       )}
-      <span className="k-poster__tl" data-testid="card-badge">
-        <Badge {...BADGES[state]} />
-      </span>
+      {/* DL-131: the badge sits under the shot name, and only for an approved card; below 40% zoom the poster keeps the state badge. */}
+      {lod ? (
+        <span className="k-poster__tl" data-testid="card-badge">
+          <Badge {...BADGES[state]} />
+        </span>
+      ) : null}
       {lod ? null : <PosterBody {...p} playing={proxy} />}
+      {WITH_PROGRESS.has(state) && (
+        <div className={styles.progress}>
+          <ProgressBar aria-label="Generating" showValue={false} isIndeterminate={p.progress === undefined} value={clampPercent(p.progress ?? 0)} />
+        </div>
+      )}
     </div>
   );
 }
@@ -114,7 +123,7 @@ function PosterBody(p: VideoCardProps & { playing: boolean }) {
   return (
     <>
       {state === 'preparing' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '70%' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-2)', width: '70%' }}>
           <div className="k-skel" />
           <div className="k-skel" style={{ width: '60%' }} />
         </div>
@@ -141,7 +150,6 @@ function PosterBody(p: VideoCardProps & { playing: boolean }) {
       {WITH_PILLS.has(state) && (
         <>
           {p.duration !== undefined && <span className="k-pill k-pill--l">{p.duration}</span>}
-          {p.takes !== undefined && <span className="k-pill k-pill--r">{p.takes}</span>}
         </>
       )}
     </>
@@ -167,54 +175,48 @@ export function VideoCard(p: VideoCardProps) {
   const cls = `k-vcard${modifier}${selected ? ' k-vcard--selected' : ''}`;
   if (state === 'preparing') {
     return (
-      <div className={cls} data-shot={shotId} {...rootProps}>
+      <div className={cls} data-shot={shotId} data-card-state={state} data-selected={selected} {...rootProps}>
         <Poster {...p} />
         <div className="k-vcard__row">
           <span className="k-vcard__id">{shotId}</span>
         </div>
-        <div className="k-skel" style={{ marginTop: 4 }} />
+        <div className="k-skel" style={{ marginTop: 'var(--spacing-1)' }} />
         <div className="k-skel" style={{ width: '80%' }} />
         <div className="k-skel" style={{ width: '50%' }} />
       </div>
     );
   }
-  const retry = state === 'failed' || state === 'unknown';
-  const generate = (state === 'empty' || state === 'waiting') && p.showGenerate === true;
+  // DL-131: only the unknown card keeps a control (Resubmit); Retry and Generate live in the details panel.
+  const retry = state === 'unknown';
   return (
-    <div className={cls} data-shot={shotId} {...rootProps}>
+    <div className={cls} data-shot={shotId} data-card-state={state} data-selected={selected} {...rootProps}>
       <Poster {...p} />
-      {WITH_PROGRESS.has(state) && (
-        <Progress indeterminate={p.progress === undefined} value={p.progress ?? 0} label="Generating" />
-      )}
       <div className="k-vcard__row">
         <span className="k-vcard__id">{shotId}</span>
+        <span style={{ marginLeft: 'auto' }}>
+          <Avatars letters={p.avatars ?? []} />
+        </span>
       </div>
       {state === 'failed' ? (
-        <div className="k-vcard__err" data-testid="card-note">{p.message}</div>
+        <div className="k-vcard__err" data-part="error" data-testid="card-note">{p.message}</div>
       ) : state === 'paused' || state === 'unknown' ? (
-        <div className="k-vcard__warn" data-testid="card-note">{p.message}</div>
-      ) : (
+        <div className="k-vcard__warn" data-part="warning" data-testid="card-note">{p.message}</div>
+      ) : (p.prompt ?? '') !== '' ? (
         <div className="k-vcard__prompt">{p.prompt}</div>
-      )}
-      <div className={retry || generate ? 'k-vcard__row nodrag' : 'k-vcard__row'}>
-        <Avatars letters={p.avatars ?? []} />
-        {retry ? (
-          <span style={{ marginLeft: 'auto', color: 'var(--text-secondary)' }}>{p.retryControl === undefined ? <Icon name="refresh" size={15} /> : p.retryControl}</span>
-        ) : generate ? (
-          <span style={{ marginLeft: 'auto' }}>
-            <button className="k-btn k-btn--secondary k-btn--sm" type="button" disabled={state === 'waiting'} onClick={p.onGenerate}>
-              <Icon name="sparkle" size={15} />
-              Generate
-            </button>
-          </span>
-        ) : (
-          <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, color: 'var(--text-muted)' }}>
-            <Icon name="mic" size={12} />
-            <span className="k-vcard__q" style={{ margin: 0 }}>
-              {p.quality}
+      ) : null}
+      <div className={retry ? 'k-vcard__row nodrag' : 'k-vcard__row'}>
+        <span className="k-vcard__q" style={{ margin: 0 }} data-testid="card-meta">
+          {[p.quality, p.takes].filter((x) => x !== undefined && x !== '').join(' · ')}
+        </span>
+        <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 'var(--spacing-2)' }}>
+          {state === 'approved' && p.lod !== true ? (
+            <span data-testid="card-badge">
+              <Badge {...BADGES[state]} />
             </span>
-          </span>
-        )}
+          ) : null}
+          {p.lod === true ? null : p.posterOverlay}
+          {retry ? <span style={{ color: 'var(--text-secondary)' }}>{p.retryControl === undefined ? <Icon name="refresh" size={15} /> : p.retryControl}</span> : null}
+        </span>
       </div>
       {p.footer}
     </div>

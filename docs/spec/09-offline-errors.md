@@ -66,7 +66,7 @@ A Claude run interrupted by connection loss, quit or crash → node `interrupted
 | Provider paused (quota/key) | "<Provider> is paused: <reason>. <n> jobs are waiting." with **Resume** only, e.g. "Kling is paused: out of credits. 3 jobs are waiting." (`providers-list.html`; DL-62). Resume re-tests the key and releases the jobs the user already submitted. A rejected key reads the same way with its provider-named reason. Resume is the only action | OS notification once per pause |
 | CLI signed out / limit | "Claude Code: signed out — LLM steps paused. [Fix]" / "Claude limit reached · resets 15:45" | once |
 | Disk low | "Disk almost full — downloads paused. [Open cleanup]" | once |
-| Drafts ready | — | "Scene 12: 8 drafts ready for review" (batch, PRD) |
+| Drafts ready | — | "Scene 12: 8 drafts ready for review" (batch, PRD): the first ready draft of a scene opens a 60 s window (`DRAFT_BATCH_WINDOW_MS`, Q-V14-6); drafts of that scene inside it only add to the count; one OS notification when it closes |
 
 No error popups for network loss. Home screen shows each project's `paused_reason`.
 
@@ -93,6 +93,8 @@ No error popups for network loss. Home screen shows each project's `paused_reaso
 | `result_expired` | lost | no | 0 | — | `lost` | "Result link expired" | Regenerate |
 | `download_failed` | transient | yes | 5 | — | `downloading` | "Download failed — retrying" | Retry |
 | `disk_full` | resource | resumes | ∞ | app (downloads+submits) | `paused` (`disk_full`) | "Disk full" | free space / cleanup |
+| `export_destination_missing` | resource | no | 0 | — | export delivery fails (rendered files stay in `tmp/`) | "Export folder not found" | choose another folder |
+| `export_destination_unwritable` | resource | no | 0 | — | export delivery fails (rendered files stay in `tmp/`) | "Can't write to the export folder" | choose another folder |
 | `llm_not_installed` | llm | no | 0 | LLM | node `paused` (08 §1 rule: nodes using an unavailable backend pause; Q-1-98) | "Claude Code not found" | install → Recheck |
 | `llm_signed_out` | llm | no | 0 | LLM | node `paused` | "Claude Code signed out" | sign in → Recheck |
 | `llm_limit` | llm | at reset time | — | LLM | node `paused` | "Claude usage limit · resets <time>" | wait / Resume |

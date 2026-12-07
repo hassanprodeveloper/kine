@@ -42,13 +42,22 @@ erDiagram
 | id | TEXT PK | also in `app.db.projects` |
 | name, slug | TEXT | slug fixed at creation (folder name) |
 | schema_version | INTEGER | mirrors drizzle migration count |
-| settings_json | TEXT | `ProjectSettings`: default image/video model, aspect, resolution, duration, draft default, per-provider concurrency override, `timelineFps` (24\|25\|30, default 24; EDL/FCPXML), `dialogueLanguage` (default `English`; Seedance dialogue language clause), autoDraftReview (DL-10) |
+| settings_json | TEXT | `ProjectSettings`: default image/video model, aspect, resolution, duration, prompt switches (`promptSwitches {ownershipSentences, constantsBlock}`, DL-120: both booleans, a missing key or corrupt value reads `true`; reader `promptSwitchesOf` in `packages/core/src/domain/prompt-switches.ts`, schema `PromptSwitchesSchema` in `packages/schema/src/preferences.ts`), draft default (`draftDefault`, DL-115: absent = `true`; true makes shot and sheet generations draft first, false makes them standard takes; `card.generate`/`sheet.generate {draft?}` override it per call), per-provider concurrency override, `timelineFps` (24\|25\|30, default 24; EDL/FCPXML), `dialogueLanguage` (default `English`; Seedance dialogue language clause), autoDraftReview (DL-10) |
 | style_json | TEXT | style block: lens, lighting, palette, filmLook, freeText (seeded from the brief's visual style on create, DL-97) |
+| video_type | TEXT NOT NULL DEFAULT 'custom' | video type (DL-111): `short_video`, `short_film`, `drama_episode`, `long_form_film`, `music_video`, `explainer_documentary` or `custom`; separate from the brief's genre `type` |
+| preferences_json | TEXT NOT NULL DEFAULT '{}' | DL-111: `{fields: Record<key, {value, source: 'user'\|'default'\|'inferred'}>, custom: [{key, label, value}], profileOverrides: Record<setting, value>}` |
+| benchmark_json | TEXT NULL | DL-111: `{learn: string, avoid: string}`; references teach grammar only |
+| style_policy_json | TEXT NOT NULL DEFAULT '{"inAssetImages":true,"inVideoPrompts":true}' | `style_policy {inAssetImages: boolean, inVideoPrompts: boolean}`, default both `true` (DL-104): whether the formatter inserts the style text into asset-image prompts and into video prompts (05 §6) |
+| style_lock_json | TEXT NULL | `style_lock` (DL-104): `{version: int ≥ 1, imageAssetId, axes: {lens, light, palette, filmLook, texture, pace} (each 1–120 chars), lockedAt}`: the approved test image plus the style axes as short text; the words are reused verbatim by the formatter; null until the user approves a lock |
 | brief_json | TEXT NULL | film brief `FilmBriefSchema` (DL-97): description, type, typeOther, style, styleCustom, aspectRatio, tone[], length; null for films created without one |
 | script_locked_version_id | TEXT NULL | set on script approval; cleared by `script.duplicate` (DL-69) |
 | script_current_version_id | TEXT NULL | the version the Script node shows and edits; the newest (migration 0004, DL-69) |
 | paused_reason | TEXT NULL | for home screen |
 | created_at, updated_at | INTEGER | |
+
+### Video-type profiles (DL-111)
+
+A profile is data, never enforced. One file per type: `packages/core/src/director/profiles/<id>.json`, validated by `packages/schema/src/director-profile.ts`. Fields: `inputs[] = {key, label, type: 'text'|'number'|'boolean'|'choice'|'list', default, why, options?}`; default length and aspect; treatment structure options; shot rules; sound rules; pacing thresholds; applicable director checks; `skills[] = {id, step}` (`id` names a SKILL.md package, `step` the LLM step id it would apply to; ships empty and is unused in Layer 1; not overridable). Values owned by later slices (structure V5 (filled, below), shot rules V6, sound, pacing and checks V12) ship empty or null. `custom` has no structure, rules or thresholds and applies only universal checks. The project's `profileOverrides` are applied over the file to give the effective profile; the file is never changed. **V6 keys (DL-112):** `pacing.minDistinctMoves` (number or null) and the checks `camera_variety` and `hero_per_sequence` (read by `director.coverage`, 03); the shot rules stay owned by V6 and are not enforced (DL-111 (2)). **V5 keys (DL-121):** `structureOptions` (exactly 3 fresh strings per non-custom type; shown to `treatment.write` and `script.review`); `pacing.hookWithinSec` (short_video 3, short_film 20, drama_episode 60, long_form_film 300, music_video 10, explainer_documentary 15); the checks `story_hook`, `story_turn`, `story_ending`, `story_focus` for every non-custom type, read by `storyLint` (`packages/core/src/lint/story.ts`, 03 `director.story`); `custom` has none. Structure options: short_video "hook, build, payoff" / "problem, attempt, reveal" / "loop: the last frame returns to the first"; short_film "three acts: setup, confrontation, resolution" / "circular: the ending mirrors the opening" / "one situation in real time"; drama_episode "cold open, three acts, tag" / "A and B plots joined at the turn" / "setup, escalation, open ending"; long_form_film "three acts with a midpoint reversal" / "call, ordeal, return" / "parallel stories that meet at the climax"; music_video "performance intercut with one story" / "one continuous journey across the track" / "motifs that repeat and grow with each chorus"; explainer_documentary "question, evidence, answer" / "problem, cause, solution" / "before, change, after". Profile files filled by V5-T12. **V12 keys (DL-118):** `soundRules` (2–3 fresh sentences per non-custom type, read by `sound.plan`); `pacing.silencesBeforeTurn` (number or null: short_film 2, drama_episode 2, long_form_film 3, others null), `pacing.minSubtitleHoldSec` (1.0) and `pacing.minTitleHoldSec` (2.0) for every non-custom type; the profile checks `sound_coverage` (all non-custom types) and `planned_silences` (where `silencesBeforeTurn` is a number). The universal checks `cue_off_cut`, `cue_orphan`, `transition_invalid`, `subtitle_hold`, `reading_time` and `title_hold` run for every type, `custom` included, and are never listed in `checks`; when `minSubtitleHoldSec` or `minTitleHoldSec` is null or absent they fall back to 1.0 and 2.0 (`PACING_FALLBACKS` in `packages/core/src/lint/pacing.ts`). Rules in `soundLint` (`packages/core/src/lint/sound.ts`) and `pacingLint`; profile files filled by V12-T10.
 
 ### idea
 | id | node_id | premise | genre | tone | target_length_min | audience | logline | synopsis | acts_json | updated_at |
@@ -71,7 +80,7 @@ erDiagram
 | id | TEXT PK | |
 | kind | TEXT | `character` \| `prop` \| `location` |
 | name, slug | TEXT | slug fixed (folder) |
-| fields_json | TEXT | `{role, ageRange, look, personality, voiceDescription, …}`; each field `{value: string\|null, source: 'script'\|'inferred'\|'user', missing: bool}` (`inferred`: filled by extraction without a statement in the script, DL-86) |
+| fields_json | TEXT | `{role, ageRange, look, personality, voiceDescription, …}`; each field `{value: string\|null, source: 'script'\|'inferred'\|'user', missing: bool}` (`inferred`: filled by extraction without a statement in the script, DL-86). **Design card (DL-115):** beside those keys, the design keys of `DESIGN_FIELDS` in `packages/schema/src/design-card.ts`: character `face, hair, build, costume, palette, marks`; prop `shape, material, palette, marks`; location `layout, era, palette, marks`. Same `{value, source, missing}` shape, source `user`; extraction does not fill them; no migration. `designCardText(kind, name, fields, look)` in `packages/core/src/assets/design-card.ts` is the one writer of the asset description used by `sheetPrompt`, `sheet.writePrompt` and `sheet.revise` |
 | node_id | TEXT | the project's Elements node (DL-70); older files may point at a legacy `sheet` node |
 | deleted_at | INTEGER NULL | soft delete (blocked if used by a shot) |
 
@@ -85,8 +94,12 @@ erDiagram
 | locked_sheet_asset_id | TEXT NULL FK asset | non-null = locked |
 | locked_at | INTEGER NULL | |
 | voice_ref_asset_id | TEXT NULL | characters only (slice 5) |
+| variant_kind | TEXT NULL | DL-115: `outfit` \| `age` \| `condition`; NULL = base look. A variant is a `look`; shots keep referencing it by `look.id` (`shot_look`, `shot.setLook`); `look.upserted` carries it |
 | derived_from_look_id | TEXT NULL | "changing a locked look creates a new look" |
-| panel_crops_json | TEXT NULL | front/back/headshot crop boxes on the sheet (for Kling elements, Gemini refs) |
+| panel_crops_json | TEXT NULL | front/back/headshot crop boxes on the sheet, each `{x, y, w, h}` as fractions of the image (`PanelCropsSchema`; set by `look.setCrops`; for Kling elements, Gemini refs) |
+| references_json | TEXT NULL | JSON array of `import` asset ids attached to the look as reference images (V14-T18); `sheet.generate` sends them after any revise references, refused before submit over the model's reference limit |
+
+**Reference ownership (DL-115).** Derived, no table: a sheet image belongs to the look whose sheet or companion card holds the take; a voice asset belongs to the look whose `voice_ref_asset_id` names it. Reader `imageOwner(sqlite, assetId)` in `packages/core/src/assets/ownership.ts` returns `{subjectId, lookId, kind, name, slot: 'sheet'|'sheet_companion'|'voice'} | null` (null for shot assets, unknown ids and assets of a soft-deleted subject); `lookReferenceSlots(sqlite, lookId)` returns the look's sheet, sheetCompanion and voice asset ids. Not wired into `card.generate` or the formatter (PLAN Open items).
 
 A look has no `source` column: whether the variant was generated or uploaded is derived from `asset.origin` of its locked sheet asset (W12 Upload / Generate with AI).
 
@@ -105,11 +118,43 @@ A look has no `source` column: whether the variant was generated or uploaded is 
 | created_at, updated_at | INTEGER | |
 UNIQUE(look_id, provider, kind)
 
+### sequence (DL-106)
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | |
+| project_id | TEXT | |
+| ord | INTEGER | position in the film |
+| title | TEXT | |
+| act_label | TEXT NULL | an act is this label, not a table; equal labels group under one act heading |
+| summary | TEXT | |
+| status | TEXT | `draft` \| `approved` |
+
+A project with no sequences gets one implicit sequence on migration; every scene points to exactly one sequence.
+
+**Mechanics (V5, DL-121).** The migration creates `sequence` and one row with the fixed id `implicit_sequence` (`ord` 0, `title` = `project.name` or '', no `act_label`, `summary` '', `status` derived). A sequence is a contiguous run of scenes in `scene.order_key` order. `ord` is recomputed in each writing transaction from the sequence's first scene (empty sequences last) by `renumberSequences` (`packages/core/src/domain/sequences.ts`). `status` is written by `recomputeSequenceStatus` (same file) in the transaction of every scene approve, reopen, create, delete, reorder and sequence change: `approved` iff the sequence has at least one scene and all are approved (A-5; 04 §6). Event schema `SequenceUpsertedSchema` in `packages/schema/src/events/sequence.ts`. Commands: 03 `sequence`.
+
+### stage_record (DL-109, DL-107)
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | |
+| project_id | TEXT FK | |
+| subject_type | TEXT | `project` \| `sequence` \| `scene` \| `shot` |
+| stage | TEXT | stage name (script, scenes, looks, shots, …) |
+| subject_id | TEXT | scope id: the sequence, scene or shot id; the project id for a project-scope stage |
+| status | TEXT | `draft` \| `awaiting_confirmation` \| `confirmed` \| `generating` \| `failed` \| `needs_review` \| `skipped` ([04](04-state-machines.md) §"Stage ledger") |
+| reason | TEXT NULL | set with `needs_review`: `invalidated` \| `reopened`; else NULL |
+| updated_at | INTEGER | |
+| reopened_at | TEXT NULL | ISO time of the last `scene.reopen`; NULL until reopened |
+| reopen_count | INTEGER | default 0; incremented by each `scene.reopen` |
+
+UNIQUE(project_id, subject_type, subject_id, stage): one row per stage and scope. Written in the transaction of the change that moves it, with its `stage.updated` event.
+
 ### scene
 | Column | Type | Notes |
 |---|---|---|
 | id | TEXT PK | |
 | order_key | TEXT | fractional index |
+| sequence_id | TEXT NOT NULL DEFAULT 'implicit_sequence' FK sequence | DL-106; exactly one sequence per scene; migration (a `scene` table rebuild, data copied, FK check) points existing scenes at `implicit_sequence`; code that inserts a scene always sets it, the default exists for rows written before V5 (DL-121) |
 | folder_name | TEXT UNIQUE | `S012_<slug>`, fixed at creation |
 | slugline, summary | TEXT NULL | null = missing, shown for user to fill |
 | location_subject_id | TEXT NULL | |
@@ -120,8 +165,18 @@ UNIQUE(look_id, provider, kind)
 | autopilot_json | TEXT NULL | `{stage: split\|prompts\|drafts\|done, status, updatedAt}`; no code writes it since migration 0002; kept (forward-only); `project.snapshot` still reads it (`queries/project-snapshot/scenes.ts:22`) |
 | script_version_id | TEXT NULL FK script_version | script version the scene was cut from (0002); set by `scene.create` and extraction to the locked version, else the approved one, else NULL |
 | text | TEXT NULL | the scene's script text (0002; written from S2-T07) |
+| bible_json | TEXT NULL | V6 (migration V6-T01): `SceneBible` JSON, null until set or written (`SceneBibleSchema`, `packages/schema/src/scene-bible.ts`) |
+| plan_json | TEXT NULL | V6 (same migration): `ScenePlan` JSON, null until set or written (`ScenePlanSchema`, `packages/schema/src/scene-plan.ts`) |
+| sound_json | TEXT NULL | V12 (migration V12-T01): `SoundPlan` JSON, null until set or written (`SoundPlanSchema`, `packages/schema/src/sound-plan.ts`) |
 
 `scene_subject(scene_id, subject_id, look_id NULL FK look, PK scene_id+subject_id)`. `look_id` (0002) is the look frozen when the scene is approved; NULL until then.
+
+**Scene bible and plan (V6, DL-112).** `SceneBible` (V6-T01): `{place, time, weather, light}` strings of 1–200 characters, `present: [{subjectId: string|null, name 1–80}]` (at most 20), `carriesOver: string(1–200)[]` (at most 10). `sceneConstantsBlock(bible)` (`packages/core/src/scene/bible.ts`) returns the lines `Scene constants:`, `Place: …`, `Time: …`, `Weather: …`, `Light: …`, `Present: <names joined ", ">` (omitted when empty), `Carries over: <items joined "; ">` (omitted when empty). `CameraLock` (V6-T03, `packages/schema/src/camera.ts`): `{kind: 'static'} | {kind: 'move', move: CameraMove}`; `CAMERA_MOVES` = `pan_left, pan_right, tilt_up, tilt_down, dolly_in, dolly_out, truck_left, truck_right, pedestal_up, pedestal_down, crane_up, crane_down, zoom_in, zoom_out, orbit, tracking, handheld`; one lock per planned shot (spec 05 `cameraMovement` stays free text). `ScenePlan` (V6-T02): `{intent 1–400, coverage: [{purpose 1–200, framing 1–40, camera: CameraLock, reason 1–200}] (1–30 items), signatureShot: {index, reason 1–200} | null, moveVariety string up to 200, may be empty}`; `signatureShot.index` must name a coverage item. `scene.delete` deletes both columns with the row.
+
+
+**Treatment (V5, DL-121).** A file artifact, not a table: `context/treatment.json` in the film folder, `{version: 1, source: 'llm'|'user', updatedAt, treatment}`, read by `readTreatment` and written atomically only by `writeTreatment` (`packages/core/src/treatment/store.ts`). `Treatment` (`TreatmentSchema` in `packages/schema/src/treatment.ts`): `structures` exactly 3 `{name 1–80, outline 1–400, reason 1–300}`; `chosenIndex` 0–2; `chosenReason` 1–300; `logline` 1–300; `subject` 1–120 (who the film follows); `goal` 1–200; `openingQuestion` 1–200; `arc {setup, turn, ending}` each 1–400; `endingAnswer` 1–200; `benchmark {learn ≤ 400, avoid ≤ 400} | null`; `shotList` at most 60 `{shot 1–200, reason 1–200, beatIndex int | null}`; `beats` 1–40 `{kind: 'hook'|'setup'|'turn'|'climax'|'ending'|'other', atSec ≥ 0, text 1–300}`. Stage `project:treatment` (04 §3). Commands and queries: 03 `treatment`.
+
+**Sound plan (V12, DL-118).** "Section" means scene (no `sequence` plan yet, DL-106). `SoundPlan` (`SoundPlanSchema` in `packages/schema/src/sound-plan.ts`): `ambience` string 1–200; `foley` string(1–120)[] (at most 8); `music {state: 'none'|'enter'|'hold'|'swell'|'exit', note ≤ 200}`; `entries: [{shotId, cutOrd (int ≥ 1), sound 1–200}]` (at most 200); `silences: [{shotId, cutOrd, durationSec 0.2–10, reason ≤ 200}]` (at most 20); `transitions: [{kind: 'j_cut'|'l_cut', fromShotId, toShotId, leadSec 0.1–5}]` (at most 50); `isTurn: boolean`. Read and write in `readSoundPlan` / `writeSoundPlan` (`packages/core/src/scene/sound-plan.ts`). No stage row, no gate, no invalidation: an entry whose shot or cut is gone is a lint finding (`cue_orphan`).
 
 ### shot
 | Column | Type | Notes |
@@ -139,6 +194,9 @@ UNIQUE(look_id, provider, kind)
 | stale_chain_at | INTEGER NULL | set when the previous shot's selected take changes after this shot generated; cleared on regenerate or `shot.dismissStaleChain` ([04](04-state-machines.md) §8). Added by B.00 |
 | status | TEXT | see [04](04-state-machines.md#5-shot) |
 | approved_at | INTEGER NULL | set when a final take is approved |
+
+`shot_cut(id TEXT PK, shot_id TEXT FK, ord INTEGER, start_sec REAL, end_sec REAL, framing TEXT NULL, angle TEXT NULL, move TEXT NULL, action TEXT, dialogue TEXT NULL, refs_json TEXT, UNIQUE(shot_id, ord))` (DL-105) — one viewing unit inside a shot. `startSec`/`endSec` are absolute seconds from the shot start; cuts tile the shot with no gap (first `start_sec` 0, each `start_sec` = previous `end_sec`) and `shot.duration_sec` = the last `end_sec`. `dialogue` is optional text (speaker and line) for that cut; `refs_json` is the list of references the cut uses (same item shape as `ShotSpec.references`). A shot with one cut equals today's shot. Cuts have no status. Added by migration in V7. **(DL-113)** `ord` counts from 1. The cut `id` is internal (migrated rows `<shotId>:1`, new rows a ULID) and never crosses IPC. The V7 migration (V7-T01) builds one cut per shot: `ord` 1, `start_sec` 0, `end_sec` = `duration_sec`, `framing` = spec `shotSize`, `angle` = `cameraAngle`, `move` = `cameraMovement`, `action` = spec `subjectAction`, else `prompt_override`, else `''`; `dialogue` NULL; `refs_json` = spec `references`, else `[]`.
+**Packing (DL-119).** Packing merges consecutive shots of one scene into fewer generation shots. `packShots` (`packages/core/src/pack/pack.ts`, pure) takes the scene's shots by `order_key` and groups them left to right (greedy, which gives the fewest groups for contiguous groups): a shot joins the open group while the sum of durations ≤ the effective model's `capabilities.durations.max` (no limit when `durations` is null) and the total cut count ≤ `PACK_MAX_CUTS` (4, `packages/core/src/pack/limits.ts`). A shot with any take on any card is fixed: never merged, its own group. A model change between neighbours is a group boundary. Flags per group: `too_long` (one shot alone over max), `too_short` (below `durations.min`), `duration_not_allowed` (`durations.allowed` set and the sum not in it), `fixed`. `scene.pack` (03) merges a group into its first shot: the first keeps its id and receives every member's cuts in order (start times shifted, tiling kept), `duration_sec` = the sum, `spec_json` keeps the first shot's value, and every member's cuts move in order with their own `dialogue` and `refs` (`applyPack` in `packages/core/src/pack/apply.ts`, `readCuts`/`writeCuts`), `prompt_override` NULL, `shot_look` rows and `dialogue_line.shot_id` move to it; the other members' cuts, `stage_record` rows and shot rows are deleted and their never-generated cards soft-deleted (`deleted_at`).
 
 `shot_look(shot_id, subject_id, look_id, PK(shot_id, subject_id))` — which look each character/prop/location uses. Written when a scene is split (`persistShots` → `writeShotLooks`, S4-T07): one row per subject the scene uses (`scene_subject` and the scene's location), with the look the scene uses (the frozen `scene_subject.look_id`, else the subject's first locked look; none → no row). The snapshot carries the rows as `shotLooks` (`id` = `shot_id:subject_id`; rows of soft-deleted subjects left out) and the video card draws the subjects' initials as its reference avatars.
 `dialogue_line(id, scene_id, shot_id NULL, speaker_subject_id → subject, order_key, text, parenthetical)` — created with `subject` (slice 2); every speaker is a character subject. Records what extraction produced; after a scene is split, `ShotSpec.dialogue` is the source of truth (DL-33).
@@ -162,7 +220,7 @@ UNIQUE(look_id, provider, kind)
 |---|---|---|
 | id | TEXT PK | |
 | node_id | TEXT FK | |
-| kind | TEXT | `sheet` \| `sheet_companion` (an extension version of a look, file `sheet_extend_vNN.png`; never the look's main sheet, DL-98 (3)) \| `shot_video` \| `studio` as the design shows (W24: no keyframe cards); whether `keyframe_start` \| `keyframe_end` stay is Unspecified (Q1) (Studio library, 16 §4; look_id/shot_id null) |
+| kind | TEXT | `sheet` \| `sheet_companion` (an extension version of a look, file `sheet_extend_vNN.png`; never the look's main sheet, DL-98 (3)) \| `shot_video` \| `studio` as the design shows (W24); `keyframe_start` \| `keyframe_end` stay: a shot's optional start/end image cards, made with the image model and approved like a take, sent as the first/last frame of the video request (V14-T01, Q1 answered) (Studio library, 16 §4; look_id/shot_id null) |
 | look_id / shot_id | TEXT NULL | exactly one set by kind |
 | selected_take_id | TEXT NULL | |
 | current_take_id | TEXT NULL | latest take (drives badge) |
@@ -183,7 +241,8 @@ UNIQUE(kind, shot_id), UNIQUE(kind, look_id) where not deleted.
 | request_json | TEXT | full `GenerationRequest` snapshot: formatted prompt, prompt before rewrite, ShotSpec, refs (with roles & asset IDs/identity IDs), settings, skills (name@version+sha), seed if supported |
 | status | TEXT | mirrors current attempt state ([04](04-state-machines.md)) |
 | output_asset_id | TEXT NULL | |
-| review_json | TEXT NULL | Claude draft review result |
+| end_state_json | TEXT NULL | DL-119: `TakeEndState {pose 1–200, position 1–200, light 1–200, props string(1–120)[] ≤ 10, source 'user'\|'claude'}` (`TakeEndStateSchema` in `packages/schema/src/end-state.ts`); only a `shot_video` take with a ready video has one; written by `take.setEndState` / `take.writeEndState`; NULL = none; one forward migration adds the column |
+| review_json | TEXT NULL | DL-117: `ReviewRecord {review: TakeReview\|null, qc: QcReport\|null, fixRound: {roundId, recheck: 'pending'\|'done'}\|null}` (`ReviewRecordSchema` in `packages/schema/src/review.ts`; read and written by `readReviewRecord` / `writeReviewRecord` in `packages/core/src/review/record.ts`). `TakeReview {scores: Record<axis, 1–5>, pass, issues, summary}`; axes `identity, action, camera, look, technical`; pass when every score ≥ `RUBRIC_PASS_LINE` (3); the rubric is universal (the same for every video type, so `custom` gets it). `QcReport {findings[{check, severity, atSec?, detail}], sheetAssetId, stripAssetIds}`. NULL until a review or QC runs; no migration (nothing wrote the column before) |
 | reject_reason | TEXT NULL | `face` \| `action` \| `camera` \| `lighting` \| `voice` \| `other` + note |
 | approved_at | INTEGER NULL | |
 | usage_json | TEXT NULL | provider-reported only (DL-17) |
@@ -241,6 +300,24 @@ UNIQUE(kind, shot_id), UNIQUE(kind, look_id) where not deleted.
 | bytes_done | INTEGER NULL | download progress |
 | created_at | INTEGER | |
 
+### credit_entry (V12, DL-118)
+Rights and credits ledger, one row per entry the user stored (migration V12-T06).
+
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | |
+| kind | TEXT | `model`\|`asset`\|`music`\|`voice`\|`font`\|`other` |
+| name | TEXT | 1–200 |
+| source, licence | TEXT NULL | each ≤ 300; no licence text or URL is invented, a model's licence stays null until the user writes it |
+| ownership | TEXT | `user_owned`\|`third_party`\|`generated` |
+| asset_id | TEXT NULL FK asset | |
+| model_id | TEXT NULL | |
+| cleared | INTEGER | 0/1; 1 = the user confirms the entry crosses none of the rights red lines (no copied characters, no logos, no copied melodies; fixed text in `packages/core/src/credits/red-lines.ts`) |
+| note | TEXT NULL | ≤ 500 |
+| created_at, updated_at | INTEGER | |
+
+`credits.ledger` (03) adds derived rows that are not stored: one per distinct `take.model_id` + provider (kind `model`, ownership `generated`) and one per `asset` with origin `imported` (kind `asset`, ownership `user_owned`). A derived row becomes stored on its first `credits.upsert`. Code: `readCreditsLedger` in `packages/core/src/credits/ledger.ts`; schema `packages/schema/src/credits.ts`.
+
 ### studio_submission (Studio library only, DL-41)
 One row per Studio submit: prompt, enhancement state, options, attachments. Columns and indexes: [16 §4](16-studio.md#4-data-studio-library-dl-41). Lives in the Studio library's `project.db`; projects never write it (the table exists in every project.db because the schema is shared).
 
@@ -251,12 +328,12 @@ One row per Studio submit: prompt, enhancement state, options, attachments. Colu
 | `film_context_rev` | id, rel_path (`context/history/NNN.md`), source (`llm`\|`user`), created_at | film.md history |
 | `guide_rev` | id, rel_path (`context/guide-history/NNN.md`), source (`template`\|`llm`\|`user`), created_at | film guide history (DL-97) |
 | `lesson` | id, take_id, text (one imperative sentence ≤ 25 words), status (`proposed`\|`approved`\|`dismissed`\|`retired`), category, scope_kind (`film`\|`subject`\|`look`\|`model`\|`card_kind`), scope_id, model_id, card_kind, evidence_count, applied_count, regress_count, created_at, updated_at, last_applied_at (DL-100) | Retrieved per run by scope, at most 5 / ~150 words; never written to film.md (DL-100) |
-| `issue` | id, take_id, card_kind, model_id, subject_ids_json, category, severity, description, fix_instruction, likely_cause (`prompt`\|`reference`\|`model_limit`\|`random`), source (`user`\|`inspect`\|`review`), note, pin_json, resolved_by_take_id, lesson_id, created_at (DL-99) | One reported or found problem on a take |
+| `issue` | id, take_id, card_kind, model_id, subject_ids_json, category, severity, description, fix_instruction, likely_cause (`prompt`\|`reference`\|`model_limit`\|`random`), source (`user`\|`inspect`\|`review`; `review` is written by `take.review`, DL-117), note, pin_json, resolved_by_take_id, lesson_id, created_at (DL-99) | One reported or found problem on a take |
 | `skill_use` | id, owner_type (`take`\|`llm_run`), owner_id, skill_name, scope, version, sha256, mode (`rewrite`\|`append`\|`system`) | Provenance |
 | `project_skill_version` | name, version, sha256, rel_path, created_at, renamed_from NULL; PK(name, version) | Project-scope skill history ([11](11-skills.md)); `renamed_from` set on the first version under a new name |
 | `event` | seq INTEGER PK AUTOINCREMENT, ts, type, entity_id, payload_json, command_id NULL | Resumable stream ([03](03-api-contract.md)) |
 | `command_log` | command_id PK, client_id, type, received_at, result_json | Idempotent command replay (kept 7 days) |
-| `export_job` | id, kind (`clips`\|`edl`\|`fcpxml`), params_json, state (`queued`\|`running`\|`done`\|`failed`\|`cancelled`), progress (0–100), out_rel_path (always inside `exports/`, DL-35), error_json NULL, created_at, updated_at, finished_at NULL | Export progress (persisted `export.updated`) |
+| `export_job` | id, kind (`clips`\|`edl`\|`fcpxml`), params_json, state (`queued`\|`running`\|`done`\|`failed`\|`cancelled`), progress (0–100), out_dir NULL (the picked destination, DL-101), tmp_rel_path (render folder `tmp/export-<id>`), out_rel_path NULL (the absolute delivered folder, A-V16-T09-1), error_json NULL, created_at, updated_at, finished_at NULL | Export progress (persisted `export.updated`) |
 | `kv` | key PK, value_json | small project flags |
 
 ## 4. `app.db` tables
@@ -267,6 +344,7 @@ One row per Studio submit: prompt, enhancement state, options, attachments. Colu
 | `credentials` | provider, kind (`api_key` \| `access_key` \| `secret_key`), ciphertext BLOB, last4, status (`untested`\|`valid`\|`invalid`\|`quota`), tested_at, PK(provider, kind) | `safeStorage` ciphertext only ([12](12-security.md)) |
 | `settings` | key PK, value_json | app defaults, projects root, storage limits, CLI path override |
 | `provider_settings` | provider, family (e.g. `seedance`, `seedream`), concurrency, account_tier, enabled; PK(provider, family) | DL-08 (one documented maximum per family) |
+| `model_lesson` | id, model_id, text, source_project_id, source_lesson_id, enabled, created_at, updated_at | PL-51, DL-100 (5): an app-wide lesson promoted by hand from an approved model-scoped film lesson; joins retrieval for that model only in films with `settings.lessons.useAppLessons` on, under the same cap of 5 / ~150 words; never written to film.md |
 | `skill_version` | name, version, sha256, rel_path, created_at, renamed_from NULL; PK(name, version) | App-scope skill history |
 | `event` / `command_log` | as project | app stream (keys, CLI status, connectivity, registry) |
 

@@ -1,17 +1,11 @@
 // Film node (W26, W27, canvas-nodes.md "Film"): one row per scene that has a Shots node, with a 52 × 30 thumbnail of each
 // shot's selected take (`card.selected_take_id`) in scene, then shot order. There is no film table: the rows are derived from
 // the store and are serialized to one string, so a node re-renders only when a selected take (or a shot's duration, a scene's
-// name or order) changes. Export clips / Export timeline render as drawn and do nothing (export engine, U15, §8).
+// name or order) changes. Export clips / Export timeline open the Export dialog (V16-T03).
 // `data = { id }` only (13 §8). C7: below 40% zoom the node renders its header only.
-import { memo, useEffect, useMemo, useState } from 'react';
-import type { FilmBrief, QueryMap } from '@kine/schema';
+import { memo, useMemo, useState } from 'react';
 import type { Node, NodeProps } from '@xyflow/react';
-import { getKine } from '../kine';
-import { GuideDialog } from './GuideDialog';
-import { LessonsPanel } from '../lessons/LessonsPanel';
-import type { LessonItem } from '../lessons/SuggestedLessons';
-import { NewFilmDialog } from '../home/NewFilmDialog';
-import { Dialog } from '../sheets/Dialog';
+import { ExportDialog, type ExportMode } from '../export/ExportDialog';
 import { useKine, type KineState } from '../store';
 import { useLowDetail } from '../canvas/live/lod';
 import { mediaUrl } from '../cards/GenerationCard';
@@ -118,79 +112,15 @@ export default memo(function FilmNode({ data, selected }: NodeProps<FilmFlowNode
   const projectId = useKine((s) => s.ui.projectId);
   const lod = useLowDetail();
   const view = useMemo(() => filmView(JSON.parse(key) as FilmData, projectId ?? ''), [key, projectId]);
-  const brief = useKine((s) => {
-    const p = Object.values(s.entities['project'] ?? {})[0] as { brief?: FilmBrief | null } | undefined;
-    return p?.brief ?? null;
-  });
-  const [editing, setEditing] = useState(false);
-  // The guide (S18-T06, A-102): refetched on mount, when film.updateGuide resolves and when a film.writeGuide run changes.
-  const [guide, setGuide] = useState<QueryMap['film.guide']['result'] | null>(null);
-  const [guideOpen, setGuideOpen] = useState(false);
-  const writeRuns = useKine((s) =>
-    Object.values(s.entities['llmRuns'] ?? {})
-      .filter((r) => (r as Entity)['step'] === 'film.writeGuide')
-      .map((r) => `${String((r as Entity)['status'])}:${String((r as Entity)['finished_at'])}`)
-      .join(','),
-  );
-  const refetchGuide = (): Promise<void> =>
-    getKine()
-      .query('film.guide', {}, `project:${projectId ?? ''}`)
-      .then(setGuide, () => undefined);
-  useEffect(() => {
-    void refetchGuide();
-  }, [projectId, writeRuns]);
-  const writing = guide?.state === 'writing';
-  const guideLabel = guide?.state === 'ready' ? 'Guide: Ready' : writing ? 'Guide: Writing…' : 'Guide: Basic';
-  const saveGuide = async (markdown: string): Promise<void> => {
-    await getKine().command('film.updateGuide', { markdown });
-    await refetchGuide();
-  };
-  // Lessons (S21-T07, DL-100): refetched on mount, after a lesson command and when a lesson.propose run changes.
-  const [lessons, setLessons] = useState<LessonItem[]>([]);
-  const [lessonsOpen, setLessonsOpen] = useState(false);
-  const proposeRuns = useKine((s) =>
-    Object.values(s.entities['llmRuns'] ?? {})
-      .filter((r) => String((r as Entity)['step']).startsWith('lesson.'))
-      .map((r) => `${String((r as Entity)['status'])}:${String((r as Entity)['finished_at'])}`)
-      .join(','),
-  );
-  const refetchLessons = (): void => {
-    void getKine()
-      .query('lessons.list', {}, `project:${projectId ?? ''}`)
-      .then((r) => setLessons(r.lessons), () => undefined);
-  };
-  useEffect(refetchLessons, [projectId, proposeRuns]);
-  const proposedCount = lessons.filter((l) => l.status === 'proposed').length;
-  const [pending, setPending] = useState<FilmBrief | null>(null);
-  const send = (next: FilmBrief, applyStyle: boolean): void => {
-    setPending(null);
-    void getKine().command('film.updateBrief', { brief: next, applyStyle });
-  };
-  const save = (next: FilmBrief): void => {
-    setEditing(false);
-    // The confirm shows only when the style changed (DL-97 (3)); a film with no brief has no style to compare.
-    if (brief !== null && (next.style !== brief.style || (next.styleCustom ?? '') !== (brief.styleCustom ?? ''))) setPending(next);
-    else send(next, false);
-  };
+  // Export dialog (V16-T03): the footer buttons only open it; nothing runs until Export is pressed.
+  const [exportMode, setExportMode] = useState<ExportMode | null>(null);
+  const lastExportDir = useKine((s) => s.app.settings?.lastExportDir ?? null);
+  const selectedCardId = useKine((s) => (s.ui.selection?.kind === 'card' ? s.ui.selection.id : null));
+  const exportScenes = useMemo(() => (JSON.parse(key) as FilmData).rows.map((r) => ({ id: r.id, no: r.no, title: r.title })), [key]);
   return (
     <div data-testid="film-node" data-node-id={data.id}>
-      <FilmNodeView {...view} selected={selected === true} lod={lod} onEditBrief={() => setEditing(true)} guide={{ label: guideLabel, writing, onOpen: () => setGuideOpen(true) }} lessons={{ proposed: proposedCount, onOpen: () => setLessonsOpen(true) }} />
-      {lessonsOpen ? <LessonsPanel lessons={lessons} stream={`project:${projectId ?? ''}`} onChanged={refetchLessons} onClose={() => setLessonsOpen(false)} /> : null}
-      {guideOpen ? <GuideDialog markdown={guide?.markdown ?? ''} writing={writing} onSave={saveGuide} onClose={() => setGuideOpen(false)} /> : null}
-      {editing ? <NewFilmDialog videoModels={[]} edit={{ brief }} onSave={save} onClose={() => setEditing(false)} /> : null}
-      {pending !== null ? (
-        <Dialog title="Apply the new style to the film's look?" onClose={() => setPending(null)} width={460}>
-          <p className="k-dialog__text">The style changed. Apply it to the film's look, or keep the look you have.</p>
-          <div className="k-dialog__actions">
-            <button type="button" className="k-btn k-btn--ghost" onClick={() => send(pending, false)}>
-              Keep look
-            </button>
-            <button type="button" className="k-btn k-btn--primary" onClick={() => send(pending, true)}>
-              Apply
-            </button>
-          </div>
-        </Dialog>
-      ) : null}
+      <FilmNodeView {...view} onExportClips={() => setExportMode('clips')} onExportTimeline={() => setExportMode('timeline')} selected={selected === true} lod={lod} />
+      {exportMode !== null && projectId !== null ? <ExportDialog mode={exportMode} projectId={projectId} scenes={exportScenes} selectedCardId={selectedCardId} destination={lastExportDir} onClose={() => setExportMode(null)} /> : null}
     </div>
   );
 });

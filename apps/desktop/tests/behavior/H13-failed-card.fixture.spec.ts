@@ -7,8 +7,8 @@ test('H13 live-seeded failed card has a danger border and Retry', async ({ page 
   await openHomeLive(page);
   const failed = card(page, 'failed');
   await expect(failed).toHaveCount(1);
-  await expect(failed).toHaveClass(/k-gen--failed/);
+  await expect(failed).toHaveAttribute('data-state', 'failed');
   await expect(failed).toHaveCSS('border-top-color', await tokenColor(page, '--danger'));
-  await expect(failed.locator('.k-badge--danger')).toHaveText('Failed');
+  await expect(failed.getByTestId('gen-badge')).toHaveText('Failed');
   await expect(failed.getByRole('button', { name: 'Retry' })).toBeVisible();
 });

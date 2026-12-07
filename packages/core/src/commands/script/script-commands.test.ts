@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { ulid } from 'ulid';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { commandSchemas, querySchemas, LOCAL_DESKTOP_CLIENT_ID, type Envelope } from '@kine/schema';
@@ -14,6 +14,10 @@ import { defineModule } from '../../modules';
 import projectModule from '../../project/project.module';
 import type { OpenProject, ProjectService } from '../../project/service';
 import { discoverCommands } from '../registry';
+import { SCRIPT_REVIEW_MAX_CHARS, type ScriptReviewOutput, type Treatment } from '@kine/schema';
+import { step as reviewStep } from '../../llm/steps/script-review';
+import { bootLlm, useTempDir as useLlmTempDir, type Result as LlmResult } from '../llm-boot.testlib';
+import { buildScriptReviewInput } from './review';
 
 type Result = Extract<Envelope, { kind: 'result' }>;
 const migrations = resolve(__dirname, '../../../../../migrations');
@@ -120,6 +124,7 @@ describe('script commands', () => {
     expect(e.version).toBe(3);
     expect(rows(r, 'SELECT source, rel_path FROM script_version WHERE version = 3')).toEqual([{ source: 'edited', rel_path: 'script/v003.md' }]);
     expect(file(r, 'v003.md')).toBe('three');
+    expect(rows(r, "SELECT status FROM stage_record WHERE stage = 'script'")).toEqual([{ status: 'draft' }]);
   });
 
   it('rejects empty and over-4MB text', async () => {
@@ -242,4 +247,85 @@ describe('script commands', () => {
     expect(code(await r.call('script.duplicate', { versionId: ulid() }))).toBe('invalid_request');
   });
 
+});
+
+// script.review / script.lastReview (V5-T05, Q-V5-7): context, refusal, nothing changes but the llm_run.
+describe('script.review', () => {
+  useLlmTempDir('kine-scrreview-');
+  const review: ScriptReviewOutput = { summary: 'Uneven.', problems: [{ area: 'pacing', sceneNumber: null, problem: 'Slow middle', suggestion: 'Trim the dinner', severity: 'major' }] };
+  const st = { name: 'Circular', outline: 'o', reason: 'r' };
+  const treatment: Treatment = {
+    structures: [st, st, st], chosenIndex: 0, chosenReason: 'c', logline: 'A climber faces fear.', subject: 's', goal: 'g', openingQuestion: 'q',
+    arc: { setup: 'a', turn: 'b', ending: 'c' }, endingAnswer: 'e', benchmark: null, shotList: [], beats: [{ kind: 'hook', atSec: 0, text: 'Wind howls' }],
+  };
+  async function rig() {
+    const r = await bootLlm([{ kind: 'ok', output: review }], null);
+    return r;
+  }
+  const rows = (r: Awaited<ReturnType<typeof rig>>) => ({ v: r.sql.prepare('SELECT * FROM script_version').all(), p: r.sql.prepare('SELECT script_current_version_id, script_locked_version_id FROM project').all(), st: r.sql.prepare('SELECT * FROM stage_record').all() });
+
+  it('registers on the project stream with safe meta', async () => {
+    expect(discoverCommands().get('script.review')?.stream).toBe('project');
+    const mod = await import('./review');
+    expect(mod.meta).toEqual({ riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' });
+  });
+
+  it('refuses no_script: before any run', async () => {
+    const r = await rig();
+    const res = await r.call('script.review', {});
+    expect(res.ok).toBe(false);
+    expect(JSON.stringify(res)).toContain('no_script:');
+    expect(r.sql.prepare('SELECT COUNT(*) n FROM llm_run').get()).toEqual({ n: 0 });
+  });
+
+  const scriptNode = (r: Awaited<ReturnType<typeof rig>>) => (r.sql.prepare("SELECT id FROM node WHERE idem_key = 'script'").get() as { id: string }).id;
+  const rootOf = (r: Awaited<ReturnType<typeof rig>>) => dirname((r.sql.prepare('PRAGMA database_list').all() as { file: string }[])[0]!.file);
+  const userOf = (r: Awaited<ReturnType<typeof rig>>) => (reviewStep.buildContext(buildScriptReviewInput(r.sql, rootOf(r), scriptNode(r))!, { projectRoot: rootOf(r) }) as { user: string }).user;
+
+  it('context holds the script, and the treatment only when present', async () => {
+    const r = await rig();
+    await r.call('script.paste', { text: 'INT. ROOF - DAY\nAna climbs.' });
+    expect(userOf(r)).toContain('Ana climbs.');
+    expect(userOf(r)).not.toContain('Treatment:');
+    await r.call('treatment.update', { treatment });
+    const u = userOf(r);
+    for (const x of ['Treatment:', 'A climber faces fear.', 'Circular', 'Wind howls']) expect(u).toContain(x);
+  });
+
+  it('cuts a script over the cap and says so; uses the newest version', async () => {
+    const r = await rig();
+    await r.call('script.paste', { text: 'OLD VERSION' });
+    await r.call('script.edit', { text: 'x'.repeat(SCRIPT_REVIEW_MAX_CHARS + 10) });
+    const input = buildScriptReviewInput(r.sql, rootOf(r), scriptNode(r))!;
+    expect(input.script).toHaveLength(SCRIPT_REVIEW_MAX_CHARS);
+    expect(input.scriptCut).toBe(true);
+    expect(input.script).not.toContain('OLD');
+  });
+
+  it('returns the review, writes one llm_run and leaves script versions untouched', async () => {
+    const r = await rig();
+    await r.call('script.paste', { text: 'INT. ROOF - DAY\nAna climbs.' });
+    const before = rows(r);
+    const file = join(rootOf(r), 'script/v001.md');
+    const bytes = readFileSync(file);
+    const res = (await r.call('script.review', {})) as Extract<LlmResult, { ok: true }>;
+    expect(res.ok).toBe(true);
+    expect((res.data as { review: ScriptReviewOutput }).review).toEqual(review);
+    expect(r.sql.prepare("SELECT COUNT(*) n FROM llm_run WHERE step = 'script.review'").get()).toEqual({ n: 1 });
+    expect(rows(r)).toEqual(before);
+    expect(readFileSync(file).equals(bytes)).toBe(true);
+    expect(readdirSync(join(rootOf(r), 'script'))).toEqual(['v001.md']);
+  });
+
+  it('script.lastReview: null before, the review after; a failed or unreadable run is skipped', async () => {
+    const r = await rig();
+    const last = async () => ((await r.query('script.lastReview', {})) as Extract<LlmResult, { ok: true }>).data as { runId: string; review: ScriptReviewOutput; finishedAt: number } | null;
+    expect(await last()).toBeNull();
+    await r.call('script.paste', { text: 'INT. ROOF - DAY\nAna climbs.' });
+    const runId = ((await r.call('script.review', {})) as Extract<LlmResult, { ok: true }>).data as { runId: string };
+    expect((await last())?.runId).toBe(runId.runId);
+    expect((await last())?.review).toEqual(review);
+    r.sql.exec("INSERT INTO llm_run (id,step,backend,status,started_at,finished_at,result_rel_path) VALUES ('f1','script.review','b','failed',1,999999,'nope.json'),('f2','script.review','b','succeeded',1,999998,'bad.json')");
+    expect((await last())?.runId).toBe(runId.runId);
+  });
 });

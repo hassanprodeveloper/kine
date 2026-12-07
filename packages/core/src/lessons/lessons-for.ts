@@ -38,10 +38,15 @@ function matches(r: Row, k: LessonsForKey): boolean {
   }
 }
 
-export function lessonsFor(sqlite: OpenProject['db']['sqlite'], key: LessonsForKey): AppliedLesson[] {
-  const rows = (sqlite.prepare("SELECT id, text, scope_kind, scope_id, model_id, card_kind, evidence_count, updated_at FROM lesson WHERE status = 'approved'").all() as Row[])
+/** PL-51: an app-wide model lesson ranks after this film's model lessons and before whole-film ones; it shares the cap. */
+const APP_RANK = 2.5;
+
+export function lessonsFor(sqlite: OpenProject['db']['sqlite'], key: LessonsForKey, appLessons: readonly AppliedLesson[] = []): AppliedLesson[] {
+  const film = (sqlite.prepare("SELECT id, text, scope_kind, scope_id, model_id, card_kind, evidence_count, updated_at FROM lesson WHERE status = 'approved'").all() as Row[])
     .filter((r) => matches(r, key))
-    .sort((a, b) => (RANK[a.scope_kind] ?? 9) - (RANK[b.scope_kind] ?? 9) || b.evidence_count - a.evidence_count || b.updated_at - a.updated_at || a.id.localeCompare(b.id));
+    .map((r) => ({ id: r.id, text: r.text, rank: RANK[r.scope_kind] ?? 9, evidence: r.evidence_count, updated: r.updated_at }));
+  const rows = [...film, ...appLessons.map((a, i) => ({ id: a.id, text: a.text, rank: APP_RANK, evidence: 0, updated: -i }))]
+    .sort((a, b) => a.rank - b.rank || b.evidence - a.evidence || b.updated - a.updated || a.id.localeCompare(b.id));
   const out: AppliedLesson[] = [];
   let total = 0;
   for (const r of rows) {

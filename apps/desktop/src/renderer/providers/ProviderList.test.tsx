@@ -1,10 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ProviderRow, ProvidersEmpty, STATE_WORD, type ProviderRowData } from './ProviderList';
+import { ProviderList, ProvidersEmpty, STATE_WORD, type ProviderRowData } from './ProviderList';
 import { pausedBanner } from './ProvidersScreen';
 
 const base: ProviderRowData = { id: 'p', name: 'Prov', modelSummary: 'M1, M2', state: 'not_connected', reason: null, last4: null, waitingJobs: 0, running: 0, spend: null };
-const html = (over: Partial<ProviderRowData>, offline = false, selected = false): string => renderToStaticMarkup(<ProviderRow row={{ ...base, ...over }} offline={offline} selected={selected} />);
+const html = (over: Partial<ProviderRowData>, offline = false, selected = false): string =>
+  renderToStaticMarkup(<ProviderList rows={[{ ...base, ...over }]} selectedId={selected ? 'p' : null} offline={offline} />);
 
 describe('PV1 provider row states: a word and an icon each', () => {
   it('Connected: Key works, check icon, models and the key end', () => {
@@ -45,8 +46,12 @@ describe('PV1 provider row states: a word and an icon each', () => {
     expect(h).toContain('Paused');
     expect(h).not.toContain('k-setup--bad');
   });
-  it('the selected row carries k-setup--sel; the four words are PV1s', () => {
-    expect(html({ state: 'connected', last4: 'a91f' }, false, true)).toContain('k-setup k-setup--sel');
+  it('the selected row is the kit selected item; the list is named Providers; the four words are PV1s', () => {
+    const h = html({ state: 'connected', last4: 'a91f' }, false, true);
+    expect(h).toContain('aria-selected="true"');
+    expect(h).toContain('aria-label="Providers"');
+    expect(h).not.toContain('k-setup--sel');
+    expect(html({ state: 'connected', last4: 'a91f' })).toContain('aria-selected="false"');
     expect(Object.values(STATE_WORD)).toEqual(['Connected', 'Paused', 'Rejected', 'Not connected']);
   });
 });

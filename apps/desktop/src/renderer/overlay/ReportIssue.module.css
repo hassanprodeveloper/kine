@@ -35,7 +35,10 @@
 }
 
 .note {
-  font-size: var(--text-xs);
-  line-height: var(--text-xs-lh);
   color: var(--text-secondary);
+}
+
+/* A quiet button first in a row: its text lines up with the field edge above it (DESIGN-CHECKS 5). */
+.row > :global(.react-aria-Button):first-child {
+  margin-inline-start: calc(-1 * var(--spacing-2));
 }

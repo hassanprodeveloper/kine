@@ -1,11 +1,12 @@
 // Root canvas (13 §3, §8): renders the root nodes the store holds; nothing here knows which types exist (Q-1-48).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react';
 import { ReactFlow, useNodesState, useReactFlow, useViewportStore, type Edge, type Node, type NodeChangeset } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
 import { getKine } from '../kine';
 import { kineStore, select, useKine } from '../store';
 import { Badge, EmptyState } from '../ui';
+import { Keyboard, Menu, MenuItem, Popover, Text } from '../ui/kit';
 import { deriveEdges, edgeTypes } from './live/edges';
 import { CANVAS_FLOW_PROPS, FIT_VIEW_OPTIONS, MAX_ZOOM, RESET_ZOOM, openingViewProps } from './live/flow';
 import { registerNodeFocuser } from './live/focus';
@@ -18,6 +19,10 @@ import { nodeTypes } from './nodeTypes';
 import { CanvasToolbar, type CanvasToolbarItem } from './design/CanvasToolbar';
 import { ZoomControl } from './design/ZoomControl';
 import { MinimapLive } from './MinimapLive';
+import { isFilmSettingsNode, withFilmSettings } from './live/film-settings';
+
+/** PL-38 / Q-V13-5: Backspace and Delete remove nothing; no node delete command exists and C10's confirmation is not drawn. */
+export const CANVAS_DELETE_KEY_CODE = null;
 
 const FILL = { position: 'relative', width: '100%', height: '100%' } as const;
 const ALERT = {
@@ -116,24 +121,107 @@ export function clearOnSuccess<A, R>(send: (a: A) => Promise<R>, onOk: () => voi
     });
 }
 
+/** ⌘/Ctrl+Z and ⇧⌘/Ctrl+Shift+Z (04 §9): the engine owns the stacks; an empty stack answers `applied: null`, so the key is a no-op then. */
+export function sendHistory(send: (type: 'undo' | 'redo', payload: { projectId: string }, stream: `project:${string}`) => Promise<unknown>, projectId: string, action: 'undo' | 'redo'): Promise<unknown> {
+  return send(action, { projectId }, `project:${projectId}`);
+}
+
 /**
- * canvas-app-view.html toolbar, in order (DL-72: no Select or Hand); Fit fits the view. No Redo (DL-90, U23: no engine undo; DL-77: no Add node).
+ * canvas-app-view.html toolbar, in order (DL-72: no Select or Hand); Fit fits the view. Undo and Redo follow Tidy up (DL-90 amended, A-V17-5; the keys work too, 04 §9); DL-77: no Add node.
  * The glyph of DL-79: Fit draws `fit`, Tidy up `tidy`.
- * DL-74: Tidy up sits between Fit and Redo, with a ⇧T tooltip.
+ * DL-74: Tidy up sits after Fit, with a ⇧T tooltip; Undo and Redo are disabled from `history.state` flags.
  */
 export const TOOLBAR_ITEMS: readonly CanvasToolbarItem[] = [
   { id: 'fit', label: 'Fit to screen', icon: 'fit', keys: shortcutCaps('fit') },
   { id: 'tidy', label: 'Tidy up', icon: 'tidy', keys: shortcutCaps('tidy') },
+  { id: 'undo', label: 'Undo', icon: 'undo', keys: shortcutCaps('undo') },
+  { id: 'redo', label: 'Redo', icon: 'redo', keys: shortcutCaps('redo') },
 ];
 
+export interface HistoryFlags {
+  canUndo: boolean;
+  canRedo: boolean;
+}
+
+/** The toolbar items with Undo and Redo disabled from the stack flags. */
+export const toolbarItems = (flags: HistoryFlags): readonly CanvasToolbarItem[] =>
+  TOOLBAR_ITEMS.map((t) => (t === 'sep' ? t : t.id === 'undo' ? { ...t, disabled: !flags.canUndo } : t.id === 'redo' ? { ...t, disabled: !flags.canRedo } : t));
+
+/** A toolbar press of Undo or Redo: one `undo`/`redo` command; its result carries the new flags. */
+export async function pressHistory(send: Parameters<typeof sendHistory>[0], projectId: string, action: 'undo' | 'redo', onFlags: (f: HistoryFlags) => void): Promise<void> {
+  const r = (await sendHistory(send, projectId, action)) as Partial<HistoryFlags> | undefined;
+  if (r !== undefined && typeof r.canUndo === 'boolean' && typeof r.canRedo === 'boolean') onFlags({ canUndo: r.canUndo, canRedo: r.canRedo });
+}
+
+/** A node's rect from its position and measured size, or null while it is not measured. */
+function rectOf(n: Pick<Node, 'id' | 'position' | 'measured' | 'width' | 'height'>) {
+  const s = sizeOf(n);
+  return s === null ? null : { id: n.id, x: n.position.x, y: n.position.y, w: s.w, h: s.h };
+}
+
+/**
+ * DL-74 (3), PL-45: a node that grew (a later measure larger than the one before) and now overlaps a neighbour.
+ * Returns the overlapped neighbours' ids; the caller sends `node.place` for each, and core moves it to the nearest free spot.
+ * A first measure is never growth (the place tracker handles new nodes).
+ */
+export function createGrowthTracker() {
+  const sizes = new Map<string, { w: number; h: number }>();
+  return {
+    observe(nodes: readonly Node[]): string[] {
+      const rects = nodes.flatMap((n) => rectOf(n) ?? []);
+      const out = new Set<string>();
+      for (const r of rects) {
+        const prev = sizes.get(r.id);
+        sizes.set(r.id, { w: r.w, h: r.h });
+        if (prev === undefined || (r.w <= prev.w && r.h <= prev.h)) continue;
+        for (const o of rects) {
+          if (o.id === r.id) continue;
+          if (r.x < o.x + o.w && o.x < r.x + r.w && r.y < o.y + o.h && o.y < r.y + r.h) out.add(o.id);
+        }
+      }
+      return [...out];
+    },
+  };
+}
+
+/** The canvas context menu (PL-42): one entry, the same action as the toolbar button and ⇧T. A kit Menu in a kit Popover anchored at the pointer (no drawn reference, A-10). */
+export function PaneMenuView({ x, y, onTidy, onClose }: { x: number; y: number; onTidy(): void; onClose(): void }) {
+  const anchor = useRef<HTMLDivElement>(null);
+  return (
+    <>
+      <div ref={anchor} aria-hidden="true" style={{ position: 'fixed', left: x, top: y, width: 0, height: 0, pointerEvents: 'none' }} />
+      <Popover triggerRef={anchor} placement="bottom start" isOpen hideArrow onOpenChange={(open) => (open ? undefined : onClose())}>
+        <Menu aria-label="Canvas menu" data-testid="pane-menu" autoFocus="first" onAction={() => { onClose(); onTidy(); }}>
+          <MenuItem id="tidy" textValue="Tidy up">
+            <Text slot="label">Tidy up</Text>
+            <Keyboard>{shortcutCaps('tidy').join('')}</Keyboard>
+          </MenuItem>
+        </Menu>
+      </Popover>
+    </>
+  );
+}
+
+/** Closes on Escape and an outside press through the kit Popover (V13-T12), not on mouse-leave or blur. */
+export const PaneMenu = PaneMenuView;
+
+/** Shift+F10 or the ContextMenu key (C2): where the menu opens for a key press, the focused node's top-left else the pane's centre. */
+export function isMenuKey(e: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ctrlKey' | 'metaKey' | 'altKey'>): boolean {
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  return e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10');
+}
+
 /** The toolbar and the zoom pill, floating over the pane (they need the React Flow instance, so they sit inside it). */
-function CanvasControls({ projectId, setArranging }: { projectId: string; setArranging(on: boolean): void }) {
+function CanvasControls({ projectId, setArranging, menu, closeMenu }: { projectId: string; setArranging(on: boolean): void; menu: { x: number; y: number } | null; closeMenu(): void }) {
   const flow = useReactFlow();
   // DL-74: Tidy up. One `canvas.arrange` with every measured node and the edges; the engine moves the nodes.
   const tidy = useCallback(() => {
-    const before = new Map(flow.getNodes().map((n) => [n.id, sizeOf(n)]));
+    const real = (): Node[] => flow.getNodes().filter((n) => !isFilmSettingsNode(n.id));
+    const before = new Map(real().map((n) => [n.id, sizeOf(n)]));
+    // A-U5-T06-2: a node picked on the canvas is selected in React Flow, not in the store; it wins over the store's selection.
+    const picked = flow.getNodes().find((n) => n.selected === true)?.id;
     void runArrange({
-      nodes: flow.getNodes(),
+      nodes: real(),
       edges: flow.getEdges(),
       send: (payload) => getKine().command('canvas.arrange', payload, `project:${projectId}`),
       setArranging,
@@ -142,11 +230,11 @@ function CanvasControls({ projectId, setArranging }: { projectId: string; setArr
         requestAnimationFrame(() => {
           const st = kineStore.getState();
           const stored = (st.entities['nodes'] ?? {}) as Record<string, { type: string; x: number; y: number; canvas?: string }>;
-          const sizes = new Map(flow.getNodes().map((n) => [n.id, sizeOf(n)]));
+          const sizes = new Map(real().map((n) => [n.id, sizeOf(n)]));
           const nodes = tidyNodes(stored, sizes, before);
           const cards = (st.entities['cards'] ?? {}) as Record<string, { node_id?: string | null }>;
           const t = tidyViewport({
-            selection: st.ui.selection,
+            selection: picked === undefined ? st.ui.selection : { kind: 'node', id: picked },
             nodes,
             zoom: flow.getZoom(),
             maxZoom: MAX_ZOOM,
@@ -158,6 +246,17 @@ function CanvasControls({ projectId, setArranging }: { projectId: string; setArr
         }),
     }).catch(() => undefined);
   }, [flow, setArranging, projectId]);
+  // A-V17-5: the flags come from `history.state` on mount, after every undo/redo result and after each project frame (the stream seq moves once per frame).
+  const [flags, setFlags] = useState<HistoryFlags>({ canUndo: false, canRedo: false });
+  const seq = useKine((st) => st.streams[`project:${projectId}`]);
+  useEffect(() => {
+    let live = true;
+    void (getKine().query('history.state', { projectId }, `project:${projectId}`) as Promise<HistoryFlags>).then((f) => live && setFlags({ canUndo: f.canUndo, canRedo: f.canRedo }), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [projectId, seq]);
+  const send = useCallback((t: 'undo' | 'redo', p: { projectId: string }, st: `project:${string}`) => getKine().command(t, p, st), []);
   const zoom = useViewportStore((s) => s.transform[2]);
   // W3, C5: a second press of Generate videos pans to the existing node (no animation, C1) and selects it.
   useEffect(
@@ -181,20 +280,23 @@ function CanvasControls({ projectId, setArranging }: { projectId: string; setArr
       e.preventDefault();
       if (a === 'fit') void flow.fitView(FIT_VIEW_OPTIONS);
       if (a === 'tidy') tidy();
+      if (a === 'undo' || a === 'redo') void pressHistory(send, projectId, a, setFlags).catch(() => undefined);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [flow, tidy]);
+  }, [flow, tidy, projectId, send]);
   return (
     <>
       <MinimapLive />
       <CanvasToolbar
-        items={TOOLBAR_ITEMS}
+        items={toolbarItems(flags)}
         onPress={(id) => {
           if (id === 'fit') void flow.fitView(FIT_VIEW_OPTIONS);
           if (id === 'tidy') tidy();
+          if (id === 'undo' || id === 'redo') void pressHistory(send, projectId, id, setFlags).catch(() => undefined);
         }}
       />
+      {menu !== null ? <PaneMenu x={menu.x} y={menu.y} onTidy={tidy} onClose={closeMenu} /> : null}
       <ZoomControl
         level={zoom}
         onZoomOut={() => void flow.zoomOut({ duration: 0 })}
@@ -207,13 +309,19 @@ function CanvasControls({ projectId, setArranging }: { projectId: string; setArr
 
 export function RootCanvas({ projectId }: { projectId: string }) {
   const stored = useKine((s) => s.entities['nodes']);
-  const [nodes, setNodes, onNodesChange] = useNodesState<Node>(toFlowNodes(stored ?? {}));
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node>(withFilmSettings(toFlowNodes(stored ?? {})));
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const onPaneContextMenu = useCallback((e: ReactMouseEvent | MouseEvent) => {
+    e.preventDefault();
+    setMenu({ x: e.clientX, y: e.clientY });
+  }, []);
   const moving = useMovingFlag<HTMLDivElement>();
   // DL-74: the class sits on the wrapper; the CSS reaches the nodes below it.
   const setArranging = useCallback((on: boolean) => moving.ref.current?.classList.toggle(ARRANGING_CLASS, on), [moving.ref]);
   useEffect(() => {
-    setNodes((prev) => toFlowNodes(stored ?? {}, prev));
+    setNodes((prev) => withFilmSettings(toFlowNodes(stored ?? {}, prev), prev));
   }, [stored, setNodes]);
   // Pipeline edges (canvas-nodes.md); the same array while the edge set is unchanged.
   const edgesRef = useRef<Edge[]>([]);
@@ -229,7 +337,7 @@ export function RootCanvas({ projectId }: { projectId: string }) {
         POSITION_DEBOUNCE_MS,
         (err) => {
           // The engine kept the old position: show it again and say so.
-          setNodes((prev) => toFlowNodes(kineStore.getState().entities['nodes'] ?? {}, prev));
+          setNodes((prev) => withFilmSettings(toFlowNodes(kineStore.getState().entities['nodes'] ?? {}, prev), prev));
           setSaveError(err instanceof Error ? err.message : String(err));
         },
       ),
@@ -245,6 +353,7 @@ export function RootCanvas({ projectId }: { projectId: string }) {
     (changes: NodeChangeset<Node>) => {
       onNodesChange(changes);
       for (const c of changes.getByType('position')) {
+        if (isFilmSettingsNode(c.id)) continue;
         if (c.dragging === true && c.position) committer.schedule(c.id, c.position.x, c.position.y);
         //         // DL-74: `onNodeDragStop` sends `node.place` for it, so nothing is scheduled here.
       }
@@ -256,21 +365,30 @@ export function RootCanvas({ projectId }: { projectId: string }) {
   // arrived after the snapshot is placed when it first measures. Nothing is sent on open.
   const sendPlace = useCallback(
     (id: string, x: number, y: number) => {
+      if (isFilmSettingsNode(id)) return;
       committer.cancel(id);
       void getKine()
-        .command('node.place', { id, x, y, nodes: sizedNodes(latest.current) }, `project:${projectId}`)
+        .command('node.place', { id, x, y, nodes: sizedNodes(latest.current.filter((n) => !isFilmSettingsNode(n.id))) }, `project:${projectId}`)
         .then(() => setSaveError(null))
         .catch((err: unknown) => {
-          setNodes((prev) => toFlowNodes(kineStore.getState().entities['nodes'] ?? {}, prev));
+          setNodes((prev) => withFilmSettings(toFlowNodes(kineStore.getState().entities['nodes'] ?? {}, prev), prev));
           setSaveError(err instanceof Error ? err.message : String(err));
         });
     },
     [committer, projectId, setNodes],
   );
-  const onNodeDragStop = useCallback((_e: unknown, node: Node) => sendPlace(node.id, node.position.x, node.position.y), [sendPlace]);
+  const onNodeDragStop = useCallback((_e: unknown, node: Node) => (isFilmSettingsNode(node.id) ? undefined : sendPlace(node.id, node.position.x, node.position.y)), [sendPlace]);
   const tracker = useRef(createPlaceTracker());
   useEffect(() => {
-    for (const id of tracker.current.observe(nodes)) {
+    for (const id of tracker.current.observe(nodes.filter((n) => !isFilmSettingsNode(n.id)))) {
+      const n = nodes.find((x) => x.id === id);
+      if (n) sendPlace(id, n.position.x, n.position.y);
+    }
+  }, [nodes, sendPlace]);
+  // DL-74 (3): a node that grew onto a neighbour pushes the neighbour to the nearest free spot (the same `node.place` rule).
+  const growth = useRef(createGrowthTracker());
+  useEffect(() => {
+    for (const id of growth.current.observe(nodes.filter((n) => !isFilmSettingsNode(n.id)))) {
       const n = nodes.find((x) => x.id === id);
       if (n) sendPlace(id, n.position.x, n.position.y);
     }
@@ -281,6 +399,14 @@ export function RootCanvas({ projectId }: { projectId: string }) {
   const onNodeKeys = useCallback(
     (e: ReactKeyboardEvent<HTMLDivElement>) => {
       const el = e.target as HTMLElement;
+      if (isMenuKey(e.nativeEvent) && !isTypingTarget(e.target)) {
+        // C2: the same menu from the keyboard, at the focused node's top-left, else the pane's centre.
+        const node = el.closest?.('.react-flow__node') ?? null;
+        const r = (node ?? e.currentTarget).getBoundingClientRect();
+        e.preventDefault();
+        setMenu(node === null ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: r.left, y: r.top });
+        return;
+      }
       if (!el.classList?.contains('react-flow__node')) return;
       if (e.key === 'Enter') {
         if (openFocusedNode(el)) e.preventDefault();
@@ -289,7 +415,7 @@ export function RootCanvas({ projectId }: { projectId: string }) {
       if (!isArrowKey(e.key) || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
       e.preventDefault();
       e.stopPropagation();
-      const list = latest.current.map((n) => ({ id: n.id, x: n.position.x, y: n.position.y }));
+      const list = latest.current.filter((n) => !isFilmSettingsNode(n.id)).map((n) => ({ id: n.id, x: n.position.x, y: n.position.y }));
       const to = neighborNode(edgesRef.current, list, el.dataset['id'] ?? '', e.key);
       if (to === null) return;
       select({ kind: 'node', id: to });
@@ -319,15 +445,18 @@ export function RootCanvas({ projectId }: { projectId: string }) {
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        deleteKeyCode={CANVAS_DELETE_KEY_CODE}
         edgeTypes={edgeTypes}
         onNodesChange={handleChanges}
         onNodeDragStop={onNodeDragStop}
+        onPaneContextMenu={onPaneContextMenu}
+        onPaneClick={closeMenu}
         onMoveStart={moving.onMoveStart}
         onMoveEnd={moving.onMoveEnd}
         {...CANVAS_FLOW_PROPS}
         {...openingViewProps()}
       >
-        <CanvasControls projectId={projectId} setArranging={setArranging} />
+        <CanvasControls projectId={projectId} setArranging={setArranging} menu={menu} closeMenu={closeMenu} />
       </ReactFlow>
     </div>
   );

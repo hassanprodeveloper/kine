@@ -38,6 +38,7 @@
   "globalPassThroughEnv": [
     "KINE_USER_DATA",
     "KINE_FFMPEG_DIR",
-    "KINE_FAKE_CLAUDE_SCENARIO"
+    "KINE_FAKE_CLAUDE_SCENARIO",
+    "VITEST_MAX_WORKERS"
   ]
 }

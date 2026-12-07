@@ -8,7 +8,8 @@ import { GenerationCard } from '../cards/GenerationCard';
 import { ShotsNodeView } from '../canvas/design/ShotsNodeView';
 import { kineStore } from '../store';
 import { connectProjectStream, parseSnapshot, seedFromSnapshot } from '../store/project-stream';
-import ShotsNode, { formatDuration, selectShotsSummary, shotsCardKey } from './ShotsNode';
+import ShotsNode, { ShotActions, shotMenuItems, canDeleteShot, createShotEditing, shotAfter, createShotsFooter, draftableCount, finalizableCount, formatDuration, selectShotsSummary, shotsCardKey } from './ShotsNode';
+import { blockedReason } from '../scenes/blocked';
 
 const query = vi.hoisted(() => vi.fn());
 vi.mock('../kine', () => ({ getKine: () => ({ query, command: vi.fn(), subscribe: vi.fn() }) }));
@@ -67,7 +68,7 @@ describe('Shots node strip (W22)', () => {
       />,
     );
     expect(html).toMatch(/^<div class="k-node k-node--shots"/);
-    const strip = /<div class="k-vstrip" data-testid="shots-strip">(.*)<\/div><\/div><div class="k-node__foot">/s.exec(html)?.[1] ?? '';
+    const strip = /<div class="k-vstrip [^"]* nodrag" data-testid="shots-strip">(.*)<\/div><\/div><div class="k-node__foot" data-part="foot">/s.exec(html)?.[1] ?? '';
     expect([...strip.matchAll(/data-card-id="([^"]+)"/g)].map((m) => m[1])).toEqual(['c0', 'c1']);
     expect(strip).toMatch(/<span class="k-vlink"><svg/);
     expect(html).toContain('<span class="k-node__sub">1 of 2 approved</span>');
@@ -105,12 +106,13 @@ describe('Shots node on a project-snapshot store (S2-T04d)', () => {
   const snapshot = (lastSeq: number) => ({
     project: {
       id: PID, name: 'P', slug: 'p', schema_version: 1, script_locked_version_id: null, brief: null, paused_reason: null, created_at: 1, updated_at: 1,
+      video_type: 'custom', preferences: { fields: {}, custom: [], profileOverrides: {} }, benchmark: null, style_policy: { inAssetImages: true, inVideoPrompts: true }, style_lock: null,
       settings: ProjectSnapshotProjectSchema.shape.settings.parse({}), style: ProjectSnapshotProjectSchema.shape.style.parse({}),
     },
     lastSeq,
     nodes: [{ id: NODE, type: 'shots', canvas: 'root', ref_id: 'sc1', idem_key: 'shots:sc1', state: 'ready', state_reason: null, approval: 'none', x: 0, y: 0, created_at: 1, updated_at: 1 }],
     scenes: [{ id: 'sc1', order_key: 'a', folder_name: 'S01', slugline: 'INT. ROOM', summary: null, location_subject_id: null, est_duration_sec: null, style_override: null, approved_at: null, shots_node_id: NODE, autopilot: null }],
-    subjects: [], looks: [], identities: [],
+    subjects: [], looks: [], identities: [], ideas: [], lessons: [],
     shots: [shot('h0', 'a', 'SH01', 'first prompt', 10), shot('h1', 'b', 'SH02', 'second prompt', 5)],
     cards: [card('c0', 'h0', 't0'), card('c1', 'h1', null)],
     takes: [{ id: 't0', card_id: 'c0', number: 1, variant_index: 0, kind: 'draft', parent_take_id: null, model_id: null, provider: null, status: 'ready', output_asset_id: null, approved_at: null, created_at: 1, finished_at: 2 }],
@@ -181,5 +183,119 @@ describe('ShotsNodeView Retry (C6, W4)', () => {
   });
   it('shows no Retry on a ready node', () => {
     expect(renderToStaticMarkup(<ShotsNodeView {...props} onRetry={vi.fn()} />)).not.toContain('Retry');
+  });
+});
+
+// V17-T13: footer flow with a stub client (no DOM; the press handlers call these functions).
+describe('Shots node footer (V17-T13)', () => {
+  const stream = 'project:p1' as const;
+  const make = (counts = { drafts: 3, finalize: 2 }) => {
+    const q = vi.fn().mockResolvedValue({ amount: 4, unit: 'credits', confidence: 'exact' });
+    const cmd = vi.fn().mockResolvedValue({});
+    const dialogs: unknown[] = [];
+    const f = createShotsFooter({ query: q, command: cmd } as never, stream, NODE, 'sc1', () => counts, (p) => dialogs.push(p));
+    return { f, q, cmd, dialogs };
+  };
+  it('Generate drafts quotes, confirms, then sends once; Cancel sends nothing', async () => {
+    const a = make();
+    await a.f.askDrafts();
+    expect(a.q).toHaveBeenCalledWith('shots.quote', { shotsNodeId: NODE }, stream);
+    expect(a.dialogs[0]).toEqual({ dialog: { kind: 'drafts', text: 'This drafts 3 shots and spends 4 credits.' } });
+    a.f.cancel();
+    await a.f.confirm();
+    expect(a.cmd).not.toHaveBeenCalled();
+    await a.f.askDrafts();
+    await a.f.confirm();
+    await a.f.confirm();
+    expect(a.cmd.mock.calls).toEqual([['shots.generateDrafts', { shotsNodeId: NODE }, stream]]);
+  });
+  it('Finalize approved confirms with fixed copy then sends once', async () => {
+    const a = make();
+    a.f.askFinalize();
+    expect(a.dialogs[0]).toEqual({ dialog: { kind: 'finalize', text: 'Finalize 2 approved shots? This uses provider credits.' } });
+    await a.f.confirm();
+    expect(a.cmd.mock.calls).toEqual([['shots.finalizeApproved', { shotsNodeId: NODE }, stream]]);
+  });
+  it('Write prompts sends shot.writePrompts once and is busy meanwhile', async () => {
+    const a = make();
+    await a.f.writePrompts();
+    expect(a.cmd.mock.calls).toEqual([['shot.writePrompts', { sceneId: 'sc1' }, stream]]);
+    expect(a.dialogs).toEqual([{ promptsBusy: true }, { promptsBusy: false }]);
+  });
+  it('counts finalizable and draftable shots from the store', () => {
+    kineStore.setState((s) => ({
+      entities: {
+        ...s.entities,
+        ...base(),
+        takes: { t1: { kind: 'draft', status: 'ready' } },
+        cards: { c1: { id: 'c1', kind: 'shot_video', shot_id: 'h1', selected_take_id: 't1', take_count: 1 }, c0: { id: 'c0', kind: 'shot_video', shot_id: 'h0', take_count: 0 } },
+        shotsCards: {},
+      },
+    }));
+    expect(finalizableCount(kineStore.getState(), 'c0,c1')).toBe(1);
+    expect(draftableCount(kineStore.getState(), 'c0,c1')).toBe(1);
+    expect(finalizableCount(kineStore.getState(), 'c0')).toBe(0);
+  });
+  it('a blocked scene disables Generate drafts with the reason; the view shows the badge and Write prompts', () => {
+    const next = [{ command: 'shots.generateDrafts', scope: { type: 'scene' as const, id: 'sc1' }, blockedBy: { stage: 'plan', reason: 'Confirm this scene\'s plan first.' } }];
+    expect(blockedReason(next, 'shots.generateDrafts', 'sc1')).toBe('Confirm this scene\'s plan first.');
+    const html = renderToStaticMarkup(
+      <ShotsNodeView
+        title="t" sub="s" badge={{ tone: 'warning', icon: null, label: 'Needs review' }} cards={[]} items={[]} summary="x"
+        actions={{ draftsDisabled: true, finalizeDisabled: true, finalizeVariant: 'secondary' }}
+        draftsTitle="Confirm this scene's plan first." onWritePrompts={() => undefined} onGenerateDrafts={() => undefined}
+      />,
+    );
+    expect(html).toContain('Needs review');
+    expect(html).toMatch(/data-variant="quiet"[^>]*data-size="sm"|data-size="sm"[^>]*data-variant="quiet"/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*title="Confirm this scene&#x27;s plan first\."[^>]*>Generate drafts/);
+  });
+});
+
+describe('manual shots (C-09, A-V17-T18-2)', () => {
+  const stream = 'project:p1' as const;
+  const ids = ['a', 'b', 'c'];
+
+  it('Move left / right send shot.reorder with the right after; nothing at the ends', async () => {
+    expect(shotAfter(ids, 'a', 'left')).toBeUndefined();
+    expect(shotAfter(ids, 'b', 'left')).toBeNull();
+    expect(shotAfter(ids, 'c', 'left')).toBe('a');
+    expect(shotAfter(ids, 'a', 'right')).toBe('b');
+    expect(shotAfter(ids, 'c', 'right')).toBeUndefined();
+    const command = vi.fn(() => Promise.resolve({}));
+    const ed = createShotEditing({ command } as never, stream, 'sc1', () => ids);
+    await ed.move('b', 'left');
+    expect(command).toHaveBeenCalledWith('shot.reorder', { id: 'b', after: null }, stream);
+    await ed.move('b', 'right');
+    expect(command).toHaveBeenLastCalledWith('shot.reorder', { id: 'b', after: 'c' }, stream);
+    await ed.move('c', 'right');
+    expect(command).toHaveBeenCalledTimes(2);
+  });
+
+  it('Add sends shot.create once; a refusal rejects with its message; Delete sends shot.delete', async () => {
+    const command = vi.fn(() => Promise.resolve({}));
+    const ed = createShotEditing({ command } as never, stream, 'sc1', () => ids);
+    await ed.add('Wide of the dock', 6);
+    expect(command).toHaveBeenCalledTimes(1);
+    expect(command).toHaveBeenCalledWith('shot.create', { sceneId: 'sc1', prompt: 'Wide of the dock', durationSec: 6 }, stream);
+    await ed.remove('b');
+    expect(command).toHaveBeenLastCalledWith('shot.delete', { id: 'b' }, stream);
+    const refuse = createShotEditing({ command: () => Promise.reject(new Error('preflight_failed: 7 seconds is not allowed')) } as never, stream, 'sc1', () => ids);
+    await expect(refuse.add('x', 7)).rejects.toThrow('not allowed');
+  });
+
+  it('Delete is offered only for an unapproved shot without a take', () => {
+    expect(canDeleteShot({ approved_at: null }, { take_count: 0 })).toBe(true);
+    expect(canDeleteShot({ approved_at: 5 }, { take_count: 0 })).toBe(false);
+    expect(canDeleteShot({ approved_at: null }, { take_count: 1 })).toBe(false);
+    const labels = (deletable: boolean, first = false, last = false) => shotMenuItems({ first, last, deletable }).map((i) => i.label);
+    expect(labels(true)).toEqual(['Move left', 'Move right', 'Delete shot…']);
+    expect(labels(false)).toEqual(['Move left', 'Move right']);
+    expect(labels(true, true, true)).toEqual(['Delete shot…']);
+    expect(labels(false, true, true)).toEqual([]);
+    const html = renderToStaticMarkup(<ShotActions first={false} last={false} deletable onMove={vi.fn()} onDelete={vi.fn()} />);
+    expect(html).toContain('data-testid="shot-actions"');
+    for (const l of ['Move left', 'Move right', 'Delete shot…']) expect(html).toContain(l);
+    expect(renderToStaticMarkup(<ShotActions first last deletable={false} onMove={vi.fn()} onDelete={vi.fn()} />)).toBe('');
   });
 });

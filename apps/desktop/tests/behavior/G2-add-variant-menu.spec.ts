@@ -12,7 +12,7 @@ const openElement = async (page: Page, name: string) => {
   await page.goto('/?fixture=canvas-node-spec&source=live');
   await page.getByTestId('element-card').filter({ hasText: name }).click();
   const panel = page.getByRole('complementary', { name: 'Element details' });
-  await expect(panel.locator('.k-inspector__title')).toHaveText(name);
+  await expect(panel.locator('[data-panel="title"]')).toHaveText(name);
   return panel;
 };
 
@@ -32,7 +32,7 @@ test('G2 add variant: one section per look, the button after the last; Enter add
 test('G2 add variant: a section Upload opens its dialog for that variant; Esc closes it and focus returns to Upload; Add sends sheet.upload', async ({ page }) => {
   const panel = await openElement(page, 'Ferry ticket');
   const section = panel.getByTestId('variant-section').nth(1);
-  const upload = section.getByRole('button', { name: 'Upload' });
+  const upload = section.getByRole('button', { name: 'Upload', exact: true });
   await upload.click();
   const dialog = page.getByRole('dialog', { name: 'Upload sheet' });
   await expect(dialog).toBeVisible();

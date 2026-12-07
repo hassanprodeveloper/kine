@@ -3,18 +3,18 @@ import { expect, test, type Page } from '@playwright/test';
 // C7 on the live-seeded canvas (port of the app-launching C7-live-lod-script-scenes.spec.ts): at 100% the Script and
 // Scenes nodes render their body; below 40% zoom they render their header only (icon, title, badge).
 
-/** Children of each `.k-node` inside the test id, other than its handles and header. */
+/** Children of each node frame inside the test id, other than its handles and header. */
 const census = (page: Page, testId: string) =>
   page.getByTestId(testId).evaluate((root) => {
-    const node = root.querySelector<HTMLElement>('.k-node')!;
+    const node = root.querySelector<HTMLElement>('[data-kind]')!;
     return {
       lod: node.hasAttribute('data-lod'),
       extra: Array.from(node.children)
-        .filter((c) => !c.matches('.k-handle, .k-node__head'))
+        .filter((c) => !c.matches('[data-handle], [data-part="head"]'))
         .map((c) => c.className),
-      title: node.querySelector('.k-node__head .k-node__title')?.textContent ?? null,
-      badge: node.querySelector('.k-node__head .k-badge') !== null,
-      icon: node.querySelector('.k-node__head .k-icon') !== null,
+      title: node.querySelector('[data-part="head"] [data-part="title"]')?.textContent ?? null,
+      badge: node.querySelector('[data-part="head"] [data-part="badge"]') !== null,
+      icon: node.querySelector('[data-part="head"] svg') !== null,
     };
   });
 

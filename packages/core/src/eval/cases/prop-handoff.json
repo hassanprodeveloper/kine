@@ -1,0 +1,33 @@
+{
+  "id": "prop-handoff",
+  "title": "A key changes hands",
+  "film": { "name": "The Last Key", "videoType": "short_film" },
+  "style": { "text": "Warm tungsten practicals, deep shadows, shallow depth of field, 50mm lens, subtle halation." },
+  "subjects": [
+    { "key": "ines", "kind": "character", "name": "Ines", "description": "A tall woman in her fifties with silver hair tied back, a charcoal apron and ink-stained fingers." },
+    { "key": "tomas", "kind": "character", "name": "Tomas", "description": "A lanky young man in his twenties with curly black hair, round glasses and a green corduroy jacket." },
+    { "key": "key", "kind": "prop", "name": "Brass key", "description": "A heavy antique brass key with a clover-shaped bow, tarnished green at the teeth, on a red string." }
+  ],
+  "scene": {
+    "heading": "INT. BOOKBINDER'S WORKSHOP - NIGHT",
+    "bible": {
+      "place": "A cramped bookbinding workshop lined with shelves and presses",
+      "time": "Late night",
+      "weather": "Rain against the window",
+      "light": "A single warm desk lamp, the rest in shadow",
+      "present": [
+        { "subjectId": "ines", "name": "Ines" },
+        { "subjectId": "tomas", "name": "Tomas" }
+      ],
+      "carriesOver": ["Ines holds the brass key on its red string", "Tomas keeps his green corduroy jacket on"]
+    }
+  },
+  "shot": {
+    "subjectAction": "Ines lifts the brass key from her palm and presses it into Tomas's open hand. His fingers close around it.",
+    "shotSize": "CU",
+    "cameraAngle": "eye level",
+    "cameraMovement": "static",
+    "durationSec": 6,
+    "dialogue": [{ "speaker": "ines", "line": "Now it is yours to keep.", "delivery": "soft" }]
+  }
+}

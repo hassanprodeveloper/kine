@@ -1,58 +1,51 @@
-// Script node (13 §4, 04 §7): paste, version picker, inline editor, Approve. After approval it renders the design
-// ScriptNodeView (canvas-nodes.md, reference/canvas-full-pipeline.html): mono preview, counts, read-only note, Open.
+// Script node (13 §4, 04 §7): the compact canvas face (DL-133). It draws the design ScriptNodeView in every state: header and
+// status, the mono preview, counts, the read-only note when approved, and a footer with Open (and Duplicate as new version
+// once approved). Review, skill picker, Approve, Edit, Paste and Treatment live in the Script panel (R/nodes/script/ScriptPanel.tsx).
 // "Duplicate as new version" (W6, DL-69) copies the approved text into a new editable version. Header only below 40% zoom (C7).
-// The pre-approval paste, picker and edit states have no design (Unspecified): today's controls, k-* only.
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { type Node, type NodeProps } from '@xyflow/react';
 import { useLowDetail } from '../canvas/live/lod';
 import type { ScriptVersionEntry } from '@kine/schema';
 import type { KineClient } from '@kine/schema/client';
 import { getKine } from '../kine';
-import { kineStore, useEntity, useKine } from '../store';
-import { Button, TextArea } from '../ui';
-import { SkillPickerView } from '../skills/SkillPicker';
+import { kineStore, openScriptPanel, useEntity, useKine, type KineState } from '../store';
+import type { StoreApi } from 'zustand/vanilla';
+import { Button } from '../ui/kit';
 import { compactLabel, selectedNames, useSkillSelection, type SkillScope } from '../skills/useSkillSelection';
-import { openDestination } from '../store';
-import { Badge } from '../canvas/design/Badge';
 import { NodeFrame } from '../canvas/design/NodeFrame';
 import { ScriptNodeView as ScriptNodeDesign } from '../canvas/design/ScriptNodeView';
 import { previewRuns, scriptCounts } from './script/preview';
 import { APPROVED_BADGE, stateBadge, stateFrame } from './script/stateBadge';
 import styles from './ScriptNode.module.css';
 
-/** 13 §8: the editor is a heavy panel, loaded on first use. */
-const ScriptEditor = lazy(() => import('./script/ScriptEditor'));
-
 export type ScriptMode = 'view' | 'paste' | 'edit';
+
+/** `idea.skip` (W5) asks the Script node to open in paste mode; `detail` is the Script node id. */
+export const SCRIPT_PASTE_EVENT = 'kine:script-paste';
 
 export interface ScriptNodeViewProps {
   state: string | undefined;
   approval: string | undefined;
   versions: readonly ScriptVersionEntry[];
   selectedId: string | null;
-  mode: ScriptMode;
-  draft: string;
-  busy: boolean;
+  /** A load or action error: one alert line on the node; the badge detail lives in the panel. */
   error: string | null;
   /** Approved node: "N scenes", "N characters", "N locations" from the project snapshot. */
   counts?: readonly string[];
-  /** Before approval: the Scenes skill picker beside Approve (11 §5, Q21). */
-  skillPicker?: ReactNode;
   /** Approved node: how many skills were selected; shown as "N skills" when above 0, never names (11 §5). */
   skillCount?: number;
   /** React Flow selection: `k-node--selected`. */
   selected?: boolean;
   /** Below 40% zoom: the header only (C7). */
   lod?: boolean;
-  onSelect(id: string): void;
-  onMode(mode: ScriptMode): void;
-  onDraft(text: string): void;
-  onSave(): void;
-  onApprove(): void;
   /** Approved: `script.duplicate` (W6). */
   onDuplicate?(): void;
   /** failed / interrupted: Retry in the footer (`node.retry`); the versions stay. */
   onRetry?(): void;
+  /** The node id: `data-node-id` on the root, so closing the Script panel can focus its Open button. */
+  nodeId?: string;
+  /** Open: shows the Script panel (DL-133). */
+  onOpen?(): void;
 }
 
 /** The version shown: the newest once it is approved (it is the current one, DL-69), else the picked one, else the newest. */
@@ -72,121 +65,68 @@ export function isScriptLocked(approval: string | undefined, versions: readonly 
 }
 
 /** Presentation only; the container below owns the commands and the query. */
+/** DL-133 (3): `script.duplicate`, then the Script panel opens on the new draft in edit mode; a failure throws and opens nothing. */
+export async function duplicateAndOpen(send: (payload: { versionId: string }) => Promise<{ versionId: string }>, nodeId: string, versionId: string, store: StoreApi<KineState> = kineStore): Promise<void> {
+  const out = await send({ versionId });
+  openScriptPanel(nodeId, { versionId: out.versionId, mode: 'edit' }, store);
+}
+
 export function ScriptNodeView(p: ScriptNodeViewProps) {
   const locked = isScriptLocked(p.approval, p.versions);
   const shown = shownVersion(p.versions, p.selectedId);
-  // Q-1-93: `ready` with no version is the empty "Paste" state, with no approval controls.
-  const writing = shown === undefined || p.mode !== 'view';
-  const editing = p.mode === 'edit';
   const frame = stateFrame(p.state);
-  if (locked) {
-    // Read-only (W6): no picker, editor or approval controls; Open is drawn and inert (its target is Unspecified).
-    const text = shown?.text;
+  const nodeAttr = p.nodeId !== undefined ? { 'data-node-id': p.nodeId } : {};
+  const openButton = <Button size="sm" onPress={p.onOpen}>Open</Button>;
+  const errorLine = p.error !== null ? <div className="k-node__line" role="alert">{p.error}</div> : null;
+  if (shown === undefined) {
+    // A-U13-5: no version yet; Paste lives in the panel.
     return (
-      <div data-testid="script-node">
-        <ScriptNodeDesign
-          badge={APPROVED_BADGE}
-          preview={text === undefined ? [{ text: 'Loading…' }] : previewRuns(text)}
-          counts={[...(p.counts ?? []), ...(p.skillCount !== undefined && p.skillCount > 0 ? [compactLabel(p.skillCount)] : [])]}
-          locked
-          {...(p.onDuplicate !== undefined ? { onDuplicate: p.onDuplicate } : { duplicate: false })}
-          previewClass={`${styles['preview']} nodrag nowheel`}
-          selected={p.selected ?? false}
-          lod={p.lod ?? false}
-        />
+      <div data-testid="script-node" {...nodeAttr}>
+        <NodeFrame kind="script" ports={{ in: true, out: true }} icon="script" title="Script" badge={stateBadge(p.state)} {...(frame !== undefined ? { frame } : {})} selected={p.selected ?? false} lod={p.lod ?? false}>
+          <div className="k-node__body">
+            <div className="k-node__line">No script yet</div>
+            {errorLine}
+          </div>
+          <div className="k-node__foot" data-part="foot">
+            <span className="k-spacer" />
+            {p.onRetry !== undefined && frame !== undefined ? <Button variant="primary" size="sm" onPress={p.onRetry}>Retry</Button> : null}
+            {openButton}
+          </div>
+        </NodeFrame>
       </div>
     );
   }
+  const retry = frame !== undefined && p.onRetry !== undefined;
+  const duplicate = locked && p.onDuplicate !== undefined;
+  // The default footer fits the plain case; Retry or an error line needs its own.
+  const foot =
+    retry || errorLine !== null ? (
+      <>
+        {errorLine}
+        <div className="k-node__foot" data-part="foot">
+          <span className="k-spacer" />
+          {retry ? <Button variant="primary" size="sm" onPress={p.onRetry}>Retry</Button> : null}
+          {duplicate ? <Button size="sm" onPress={p.onDuplicate}>Duplicate as new version</Button> : null}
+          {openButton}
+        </div>
+      </>
+    ) : undefined;
   return (
-    <div data-testid="script-node">
-      <NodeFrame
-        kind="script"
-        ports={{ in: true, out: true }}
-        icon="script"
-        title="Script"
-        {...(shown !== undefined ? { sub: `v${shown.version}` } : {})}
-        badge={stateBadge(p.state)}
+    <div data-testid="script-node" {...nodeAttr}>
+      <ScriptNodeDesign
+        badge={locked ? APPROVED_BADGE : stateBadge(p.state)}
         {...(frame !== undefined ? { frame } : {})}
+        sub={`v${shown.version}`}
+        preview={shown.text === undefined ? [] : previewRuns(shown.text)}
+        counts={[...(p.counts ?? []), ...(p.skillCount !== undefined && p.skillCount > 0 ? [compactLabel(p.skillCount)] : [])]}
+        locked={locked}
+        {...(duplicate ? { onDuplicate: p.onDuplicate } : { duplicate: false })}
+        {...(p.onOpen !== undefined ? { onOpen: p.onOpen } : {})}
+        {...(foot !== undefined ? { foot } : {})}
+        previewClass={`${styles['preview']} nodrag nowheel`}
         selected={p.selected ?? false}
         lod={p.lod ?? false}
-      >
-        <div className="k-node__body">
-          {p.versions.length > 1 ? (
-            <div className="k-seg" role="group" aria-label="Versions">
-              {p.versions.map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  className={v.id === shown?.id ? 'k-seg__item k-seg__item--on' : 'k-seg__item'}
-                  aria-pressed={v.id === shown?.id}
-                  onClick={() => p.onSelect(v.id)}
-                >{`v${v.version}`}</button>
-              ))}
-            </div>
-          ) : null}
-
-          {writing && !editing ? (
-            <div className="nodrag nowheel">
-              <TextArea aria-label="Paste script" placeholder="Paste your script here" value={p.draft} disabled={p.busy} onChange={(e) => p.onDraft(e.target.value)} />
-            </div>
-          ) : writing ? (
-            <div className="nodrag nowheel">
-              <Suspense fallback={<div className="k-node__line">Loading editor…</div>}>
-                <ScriptEditor value={p.draft} disabled={p.busy} onChange={p.onDraft} />
-              </Suspense>
-            </div>
-          ) : shown !== undefined ? (
-            // Never HTML (12 §1): React text plus <b> runs for sluglines and cues (A-18). Whole text, bounded and scrolling.
-            <div className={`${styles['preview']} nodrag nowheel`}>
-              <div className="k-doc" data-testid="script-preview">
-                {shown.text === undefined ? 'Loading…' : previewRuns(shown.text).map((r, i) => (r.strong === true ? <b key={i}>{r.text}</b> : r.text))}
-              </div>
-            </div>
-          ) : null}
-
-          {p.error !== null ? (
-            <div role="alert">
-              <Badge tone="danger" icon="alert" label={p.error} />
-            </div>
-          ) : null}
-
-        </div>
-
-        {frame !== undefined && p.onRetry !== undefined ? (
-          <div className="k-node__foot">
-            <span className="k-spacer" />
-            <Button variant="primary" className="k-btn--sm" disabled={p.busy} onClick={p.onRetry}>
-              Retry
-            </Button>
-          </div>
-        ) : writing ? (
-          <div className="k-node__foot">
-            <span className="k-spacer" />
-            <Button variant="primary" className="k-btn--sm" disabled={p.busy || p.draft.trim() === ''} onClick={p.onSave}>
-              {editing ? 'Save as new version' : 'Save script'}
-            </Button>
-            {shown !== undefined ? (
-              <Button className="k-btn--sm" disabled={p.busy} onClick={() => p.onMode('view')}>
-                Cancel
-              </Button>
-            ) : null}
-          </div>
-        ) : (
-          <div className="k-node__foot">
-            <span className="k-spacer" />
-            {p.skillPicker}
-            <Button variant="primary" className="k-btn--sm" disabled={p.busy} onClick={p.onApprove}>
-              Approve
-            </Button>
-            <Button className="k-btn--sm" disabled={p.busy || shown?.text === undefined} onClick={() => p.onMode('edit')}>
-              Edit
-            </Button>
-            <Button className="k-btn--sm" disabled={p.busy} onClick={() => p.onMode('paste')}>
-              Paste new
-            </Button>
-          </div>
-        )}
-      </NodeFrame>
+      />
     </div>
   );
 }
@@ -254,10 +194,6 @@ export default function ScriptNode({ data, selected }: NodeProps<ScriptFlowNode>
   const approval = useEntity<{ approval?: string }, string | undefined>('nodes', id, (n) => n?.approval);
   const [versions, setVersions] = useState<ScriptVersionEntry[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [mode, setMode] = useState<ScriptMode>('view');
-  const [draft, setDraft] = useState('');
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Counts from the project snapshot (scene and subject rows); no new query.
   const sceneCount = useKine((s) => Object.keys(s.entities['scenes'] ?? {}).length);
@@ -286,66 +222,41 @@ export default function ScriptNode({ data, selected }: NodeProps<ScriptFlowNode>
   const stream = `project:${projectId ?? ''}` as const;
   const run = async (work: () => Promise<void>): Promise<void> => {
     if (projectId === null || session === null) return;
-    setBusy(true);
     setError(null);
     try {
       await work();
       await session.reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
     }
   };
-  const shown = shownVersion(versions, selectedId);
-  const changeMode = (m: ScriptMode): void => {
-    setMode(m);
-    setError(null);
-    setDraft(m === 'edit' ? (shown?.text ?? '') : '');
-  };
-  const select = (versionId: string): void => {
-    setSelectedId(versionId);
-    void session?.loadText(versionId);
-  };
+  const shown = shownVersion(versions, null);
+  useEffect(() => {
+    const onPaste = (e: Event): void => {
+      if ((e as CustomEvent<string>).detail === id) openScriptPanel(id, { mode: 'paste' });
+    };
+    window.addEventListener(SCRIPT_PASTE_EVENT, onPaste);
+    return () => window.removeEventListener(SCRIPT_PASTE_EVENT, onPaste);
+  }, [id]);
 
   return (
     <ScriptNodeView
+      nodeId={id}
+      onOpen={() => openScriptPanel(id)}
       state={state}
       approval={approval}
       versions={versions}
-      selectedId={selectedId}
-      mode={mode}
-      draft={draft}
-      busy={busy}
+      selectedId={null}
       error={error ?? loadError}
       counts={counts}
       skillCount={skillCount}
-      skillPicker={<SkillPickerView label="Scenes skill" rows={skills.rows} names={skills.names} onToggle={skills.toggle} onManage={() => openDestination('skills')} />}
       selected={selected}
       lod={lod}
-      onSelect={select}
-      onMode={changeMode}
-      onDraft={setDraft}
-      onSave={() =>
-        void run(async () => {
-          const out = await getKine().command(mode === 'edit' ? 'script.edit' : 'script.paste', { text: draft }, stream);
-          setSelectedId(out.versionId);
-          setDraft('');
-          setMode('view');
-        })
-      }
       onRetry={() => void run(async () => void (await getKine().command('node.retry', { id }, stream)))}
       onDuplicate={() =>
         void run(async () => {
           if (shown === undefined) return;
-          const out = await getKine().command('script.duplicate', { versionId: shown.id }, stream);
-          setSelectedId(out.versionId);
-          setMode('view');
-        })
-      }
-      onApprove={() =>
-        void run(async () => {
-          if (shown !== undefined) await getKine().command('script.approve', { versionId: shown.id }, stream);
+          await duplicateAndOpen((p) => getKine().command('script.duplicate', p, stream), id, shown.id);
         })
       }
     />

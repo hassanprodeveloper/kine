@@ -15,6 +15,7 @@ export function answerS6Query(seed: S6Seed, type: string): unknown {
   if (type === 'catalog.models') return { models: seed.models ?? [], availability: [], optionSpecs: {} };
   if (type === 'skill.list') return seed.skills;
   if (type === 'storage.freeSpace') return seed.freeSpace;
+  if (type === 'projects.list') return { projects: [] };
   if (type === 'tracker.activity') return { running: seed.running ?? 0 };
   return undefined;
 }

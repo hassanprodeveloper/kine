@@ -1,0 +1,9 @@
+/* Settings sections share the page heading's left edge (F2): no inset, no section rule; the k-setup card draws the only boundary. */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  margin-bottom: var(--space-6);
+}

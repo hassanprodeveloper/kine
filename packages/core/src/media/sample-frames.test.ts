@@ -51,8 +51,23 @@ describe('sampleFrames (fake runner)', () => {
   });
 });
 
-// Real ffmpeg on the repo fixture clip; skipped where no ffmpeg is on PATH.
-const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
+// Real ffmpeg on the repo fixture clip. Binary: <KINE_FFMPEG_DIR>/bin first, then PATH.
+// Skipped locally when none is found; in CI with KINE_FFMPEG_DIR set (provisioned bundle) it fails instead (PL-72).
+const exe = process.platform === 'win32' ? '.exe' : '';
+const bundleDir = process.env.KINE_FFMPEG_DIR ? join(process.env.KINE_FFMPEG_DIR, 'bin') : '';
+const works = (p: string) => spawnSync(p, ['-version']).status === 0;
+const bundled = bundleDir && works(join(bundleDir, `ffmpeg${exe}`)) ? join(bundleDir, `ffmpeg${exe}`) : '';
+const ffmpegPath = bundled || (works('ffmpeg') ? 'ffmpeg' : '');
+const ffprobePath = bundled ? join(bundleDir, `ffprobe${exe}`) : 'ffprobe';
+const hasFfmpeg = ffmpegPath !== '';
+const mustHaveFfmpeg = Boolean(process.env.CI) && Boolean(process.env.KINE_FFMPEG_DIR);
+
+describe('ffmpeg readiness (CI)', () => {
+  it.skipIf(!mustHaveFfmpeg)('the provisioned ffmpeg is found', () => {
+    expect(hasFfmpeg, `no ffmpeg in KINE_FFMPEG_DIR=${process.env.KINE_FFMPEG_DIR} or on PATH`).toBe(true);
+  });
+});
+
 describe.skipIf(!hasFfmpeg)('sampleFrames (real ffmpeg, tooling/fake-provider/media/clip.mp4)', () => {
   it('6 files at ascending times incl. the pinned one; second call does no work', async () => {
     const { FfmpegRunner } = await import('./ffmpeg');
@@ -63,7 +78,7 @@ describe.skipIf(!hasFfmpeg)('sampleFrames (real ffmpeg, tooling/fake-provider/me
         return { code: r.status, signal: null, stdout: r.stdout, stderr: r.stderr };
       },
     };
-    const runner = new FfmpegRunner({ process: process as never, ffmpegPath: 'ffmpeg', ffprobePath: 'ffprobe', platform: 'linux' });
+    const runner = new FfmpegRunner({ process: process as never, ffmpegPath, ffprobePath, platform: 'linux' });
     const probe = await runner.probe(clip);
     const dir = join(mkdtempSync(join(tmpdir(), 'kine-frames-')), 'frames');
     const pin = Math.floor((probe.durationMs ?? 1000) / 3);

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { HostRpcCallError, HostRpcServer, type HostRpcChannel, type HostRpcDeps } from './host-rpc';
+import { createExportFolderChooser, exportDialogDefault, videosFolder, HostRpcCallError, HostRpcServer, type HostRpcChannel, type HostRpcDeps } from './host-rpc';
 import { SecretVaultError } from './secret-vault';
 
 function setup(over: Partial<HostRpcDeps> = {}) {
@@ -18,6 +18,9 @@ function setup(over: Partial<HostRpcDeps> = {}) {
     shell: { trashItem: vi.fn(async () => undefined), showItemInFolder: vi.fn(), openExternal: vi.fn(async () => undefined) },
     openDirectory: vi.fn(async () => '/chosen'),
     openFile: vi.fn(async () => '/chosen/a.png'),
+    chooseExportFolder: vi.fn(async () => '/chosen/out'),
+    notify: vi.fn(),
+    jobsInFlight: vi.fn(),
     warn: vi.fn(),
     now: () => 7,
     ...over,
@@ -38,6 +41,15 @@ describe('HostRpcServer (engine -> main)', () => {
     expect(t.sent[0]).toEqual({ kind: 'rpc.result', id: 'a', ok: true, data: { ciphertextB64: 'aw==' } });
     await t.send({ kind: 'rpc', id: 'b', method: 'secrets.decrypt', params: { ciphertextB64: 'aw==' } });
     expect(t.sent[1]).toEqual({ kind: 'rpc.result', id: 'b', ok: true, data: { plaintext: 'k', shouldReEncrypt: false } });
+  });
+
+  it('jobs.inFlight hands the count to main; a negative count is invalid', async () => {
+    const t = setup();
+    await t.send({ kind: 'rpc', id: 'j', method: 'jobs.inFlight', params: { count: 3 } });
+    expect(t.deps.jobsInFlight).toHaveBeenCalledWith(3);
+    expect(t.sent[0]).toEqual({ kind: 'rpc.result', id: 'j', ok: true, data: null });
+    await t.send({ kind: 'rpc', id: 'k', method: 'jobs.inFlight', params: { count: -1 } });
+    expect(t.deps.jobsInFlight).toHaveBeenCalledTimes(1);
   });
 
   it('rejects zod-invalid messages (no reply) and invalid params (invalid_request, no echo)', async () => {
@@ -162,5 +174,54 @@ describe('HostRpcServer (main -> engine)', () => {
     const err = await caught;
     expect(err).toBeInstanceOf(HostRpcCallError);
     expect(err).toMatchObject({ name: 'HostRpcCallError', code: 'permission_denied' });
+  });
+});
+
+describe('dialog.chooseExportFolder (DL-101)', () => {
+  it('passes defaultPath to the dep and returns the path or null', async () => {
+    const t = setup();
+    await t.send({ kind: 'rpc', id: 'a', method: 'dialog.chooseExportFolder', params: { defaultPath: '/last' } });
+    expect(t.deps.chooseExportFolder).toHaveBeenCalledWith('/last');
+    expect(t.sent[0]).toMatchObject({ ok: true, data: { path: '/chosen/out' } });
+    const c = setup({ chooseExportFolder: async () => null });
+    await c.send({ kind: 'rpc', id: 'b', method: 'dialog.chooseExportFolder', params: { defaultPath: null } });
+    expect(c.sent[0]).toMatchObject({ ok: true, data: { path: null } });
+  });
+  it('rejects params without defaultPath', async () => {
+    const t = setup();
+    await t.send({ kind: 'rpc', id: 'a', method: 'dialog.chooseExportFolder', params: {} });
+    expect(t.sent[0]).toMatchObject({ ok: false });
+  });
+});
+
+describe('export folder chooser (DL-101 (1)(2))', () => {
+  const films = '/films';
+  it('default: remembered folder, else videos, else the films root when getPath throws', () => {
+    const ok = { getPath: () => '/Users/me/Movies' };
+    const bad = { getPath: () => { throw new Error('unknown path'); } };
+    expect(exportDialogDefault('/last', ok, films)).toBe('/last');
+    expect(exportDialogDefault(null, ok, films)).toBe('/Users/me/Movies');
+    expect(exportDialogDefault(null, bad, films)).toBe(films);
+    expect(exportDialogDefault('relative', bad, films)).toBe(films);
+  });
+  it('opens a directory dialog with createDirectory; cancel is null', async () => {
+    const show = vi.fn(async () => ({ canceled: false, filePaths: ['/pick'] }));
+    const choose = createExportFolderChooser({ dialog: { showOpenDialog: show }, app: { getPath: () => '/v' }, filmsRoot: films, getWindow: () => null });
+    expect(await choose(null)).toBe('/pick');
+    expect(show).toHaveBeenCalledWith(null, { defaultPath: '/v', properties: ['openDirectory', 'createDirectory'] });
+    const cancel = createExportFolderChooser({ dialog: { showOpenDialog: async () => ({ canceled: true, filePaths: [] }) }, app: { getPath: () => '/v' }, filmsRoot: films, getWindow: () => null });
+    expect(await cancel('/last')).toBeNull();
+  });
+  it('a non-absolute pick is dropped', async () => {
+    const choose = createExportFolderChooser({ dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: ['rel'] }) }, app: { getPath: () => '/v' }, filmsRoot: films, getWindow: () => null });
+    expect(await choose(null)).toBeNull();
+  });
+});
+
+describe('videosFolder (DL-101 (1))', () => {
+  it('is the absolute Videos path, else null', () => {
+    expect(videosFolder({ getPath: () => '/Users/me/Movies' })).toBe('/Users/me/Movies');
+    expect(videosFolder({ getPath: () => 'rel' })).toBeNull();
+    expect(videosFolder({ getPath: () => { throw new Error('no'); } })).toBeNull();
   });
 });

@@ -30,12 +30,12 @@ test('M8 live: the Outline aside and the right slot open instantly', async () =>
     const { page } = live;
     await openNewProject(page, 'M8 Film');
     await expect(page.getByRole('complementary', { name: 'Outline' })).toBeVisible();
-    const inspector = await stillAfter(page, { selection: { kind: 'node', id: 'n1' }, rightPanel: 'inspector' }, ['aside[aria-label="Outline"]', '.k-inspector']);
+    const inspector = await stillAfter(page, { selection: { kind: 'node', id: 'n1' }, rightPanel: 'inspector' }, ['aside[aria-label="Outline"]', 'aside[aria-label="Inspector"]']);
     for (const m of inspector) expect(m).toEqual({ s: m.s, present: true, still: true, opacity: '1' });
-    const scene = await stillAfter(page, { selection: { kind: 'scene', id: 's1' }, rightPanel: 'scene' }, ['.k-detail']);
+    const scene = await stillAfter(page, { selection: { kind: 'scene', id: 's1' }, rightPanel: 'scene' }, ['aside[aria-label="Scene details"]']);
     for (const m of scene) expect(m).toEqual({ s: m.s, present: true, still: true, opacity: '1' });
     await stillAfter(page, { selection: null, rightPanel: null }, []);
-    await expect(page.locator('.k-inspector, .k-detail')).toHaveCount(0);
+    await expect(page.locator('aside[aria-label="Inspector"], aside[aria-label="Scene details"]')).toHaveCount(0);
   } finally {
     await live.close();
   }

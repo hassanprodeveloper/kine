@@ -2,10 +2,8 @@
 // Project hooks run inside the open transaction (`project/hooks.ts`) and cannot own timers, so this listens to `onOpened`/`onClosed`.
 import { kineError } from '../errors';
 import { defineModule } from '../modules';
+import { scrubError } from '../diagnostics/redact';
 import { createIdentityRegistration } from './registration';
-
-/** Strips URLs and bounds length: diagnostics never carry result or API URLs or raw provider text (07 §9). */
-const scrub = (e: unknown): string => (e instanceof Error ? e.message : String(e)).replace(/https?:\/\/\S+/gi, '<url>').slice(0, 300);
 
 export interface IdentityRegistrationService {
   /** Registers a locked character look (used by `look.lock` and `look.registerIdentity`). */
@@ -33,7 +31,7 @@ export const identityModule = defineModule({
     const registration = createIdentityRegistration({
       onError(where, e) {
         diag.errors++;
-        diag.last = `${where}: ${scrub(e)}`;
+        diag.last = `${where}: ${scrubError(e)}`;
       },
       now: () => ctx.now(),
       timers: ctx.host.timers,
@@ -49,7 +47,7 @@ export const identityModule = defineModule({
       },
       noteError(where, e) {
         diag.errors++;
-        diag.last = `${where}: ${scrub(e)}`;
+        diag.last = `${where}: ${scrubError(e)}`;
       },
       stats: () => ({ errors: diag.errors, lastError: diag.last }),
       stop() {

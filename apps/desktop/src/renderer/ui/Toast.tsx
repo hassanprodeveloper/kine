@@ -2,6 +2,8 @@
 // G3: toasts confirm results only. The spec has no tone, variant or error field on purpose; an error that needs a
 // decision goes to the card's error state or a Banner instead.
 
+import { Button } from './kit';
+
 /** Toast.md: auto-dismiss after 6 seconds unless the toast has an action (owner question Q13, default 6 s). */
 export const TOAST_DURATION_MS = 6000;
 
@@ -89,16 +91,16 @@ export function Toast({ title, text, action, onDismiss }: ToastProps) {
         {text !== undefined ? <div className="k-toast__text">{text}</div> : null}
       </div>
       {action !== undefined ? (
-        <button
-          type="button"
-          className="k-btn"
-          onClick={() => {
+        <Button
+          variant="secondary"
+          size="sm"
+          onPress={() => {
             action.onAction();
             onDismiss?.();
           }}
         >
           {action.label}
-        </button>
+        </Button>
       ) : null}
     </div>
   );

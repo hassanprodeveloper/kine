@@ -20,6 +20,7 @@ import type { SkillRow } from '../../skills/store';
 import { defineModule } from '../../modules';
 import projectModule from '../../project/project.module';
 import type { OpenProject, ProjectService } from '../../project/service';
+import { upsertStage } from '../../stages/repo';
 
 type Result = Extract<Envelope, { kind: 'result' }>;
 const migrations = resolve(__dirname, '../../../../../migrations');
@@ -170,5 +171,18 @@ describe('scene.editWithClaude / scene.undoEdit', () => {
     const u = await rig.call('scene.undoEdit', { sceneId: rig.scene.id, editId });
     expect(u.ok === false && u.error.code).toBe('locked');
     expect((rig.sql.prepare('SELECT slugline FROM scene WHERE id = ?').get(rig.scene.id) as { slugline: string }).slugline).toBe('EXT. DOCK');
+  });
+
+  it('marks the scene\'s shots with results needs_review on edit and on undo (B-M4)', async () => {
+    const rig = await boot(() => ({ reply: 'ok', summary: 'Ali waits alone.' }));
+    rig.sql.prepare('INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES (?,?,?,?,4,?)').run('h1', rig.scene.id, 'a', 'h1', '{}');
+    const stage = (): unknown => rig.sql.prepare("SELECT status FROM stage_record WHERE subject_id = 'h1'").get();
+    const confirm = (): void => void upsertStage(rig.open.db.orm, { projectId: rig.open.id, subjectType: 'shot', subjectId: 'h1', stage: 'shot', status: 'confirmed', now: 1 });
+    confirm();
+    const edit = (await rig.call('scene.editWithClaude', { sceneId: rig.scene.id, request: 'shorter' })) as Extract<Result, { ok: true }>;
+    expect(stage()).toEqual({ status: 'needs_review' });
+    confirm();
+    await rig.call('scene.undoEdit', { sceneId: rig.scene.id, editId: (edit.data as { editId: string }).editId });
+    expect(stage()).toEqual({ status: 'needs_review' });
   });
 });

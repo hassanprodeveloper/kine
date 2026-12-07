@@ -1,0 +1,43 @@
+{
+  "id": "explainer_documentary",
+  "label": "Explainer / documentary",
+  "inputs": [
+    {
+      "key": "audience",
+      "label": "Audience",
+      "type": "text",
+      "default": null,
+      "why": "pitch the explanation to the viewer"
+    }
+  ],
+  "defaultLengthSec": 300,
+  "defaultAspectRatio": "16:9",
+  "structureOptions": [
+    "question, evidence, answer",
+    "problem, cause, solution",
+    "before, change, after"
+  ],
+  "shotRules": [],
+  "soundRules": [
+    "The narration leads; music and ambience sit under it at a low level.",
+    "Add a light sound cue where a new point or figure appears.",
+    "Keep the room tone steady between narrated lines."
+  ],
+  "pacing": {
+    "minDistinctMoves": 2,
+    "silencesBeforeTurn": null,
+    "minSubtitleHoldSec": 1,
+    "minTitleHoldSec": 2,
+    "hookWithinSec": 15
+  },
+  "checks": [
+    "camera_variety",
+    "hero_per_sequence",
+    "sound_coverage",
+    "story_hook",
+    "story_turn",
+    "story_ending",
+    "story_focus"
+  ],
+  "skills": []
+}

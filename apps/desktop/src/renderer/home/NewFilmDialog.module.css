@@ -1,23 +1,78 @@
+/* Width 640 from the reference; the kit Modal caps at 500. */
+/* `react-aria-Modal` stays on the element: a className prop replaces the kit's default class. */
+.modal.modal {
+  width: 640px;
+  max-width: min(640px, calc(100% - 2 * var(--space-6)));
+}
+
 .form {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-4);
+  padding: var(--space-1);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.label {
+  font-weight: 600;
+}
+
+.disclosure.disclosure {
+  width: 100%;
+}
+
+/* The kit pads every div inside a DisclosurePanel; the panel content aligns with the dialog body instead. */
+.disclosure :global(.react-aria-DisclosurePanel) div {
+  padding: 0;
+}
+
+.disclosure :global(.react-aria-DisclosurePanel) > div {
+  padding-top: var(--space-3);
+}
+
+/* Tiles are separate buttons in a grid, not a joined segmented strip. */
+.tiles,
+.row {
+  gap: var(--space-2);
 }
 
 .tiles {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.tile {
-  justify-content: flex-start;
-  min-width: 0;
 }
 
 .row {
   display: flex;
   flex-wrap: wrap;
+}
+
+.group.group.group[data-orientation] > button {
+  margin: 0;
+  border-radius: var(--radius-md);
+}
+
+.group.group.group[data-orientation] > button {
+  min-width: 0;
+  height: auto;
+  min-height: var(--spacing-8);
+  padding-block: var(--space-1);
+}
+
+.tiles > button > span {
+  justify-content: flex-start;
+  text-align: start;
   gap: var(--space-2);
 }
 
@@ -46,4 +101,14 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+
+.customRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.required {
+  color: var(--danger-text);
 }

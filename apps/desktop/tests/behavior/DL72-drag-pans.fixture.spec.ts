@@ -38,8 +38,8 @@ test('DL72 Shift+drag draws no selection rectangle', async ({ page }) => {
 test('DL72 Shift+click on two nodes selects both', async ({ page }) => {
   await ready(page);
   // Fit and zoom out so the nodes sit inside the pane, then click the top padding of two of them.
-  await page.locator('.k-ctoolbar').getByRole('button', { name: 'Fit to screen' }).click();
-  await page.locator('.k-zoom').getByRole('button', { name: 'Zoom out' }).click();
+  await page.getByRole('toolbar', { name: 'Canvas tools' }).getByRole('button', { name: 'Fit to screen' }).click();
+  await page.getByRole('toolbar', { name: 'Zoom' }).getByRole('button', { name: 'Zoom out' }).click();
   let prev = '';
   await expect.poll(async () => { const now = await viewport(page); const still = now === prev; prev = now; return still; }, { intervals: [300] }).toBe(true);
   const nodes = page.locator('.react-flow__node');
@@ -63,7 +63,7 @@ test('DL72 V and H do nothing', async ({ page }) => {
   await page.keyboard.press('v');
   await page.keyboard.press('h');
   expect(await viewport(page)).toBe(before);
-  await expect(page.locator('.k-ctoolbar [aria-pressed]')).toHaveCount(0);
+  await expect(page.getByRole('toolbar', { name: 'Canvas tools' }).locator('[aria-pressed]')).toHaveCount(0);
 });
 
 test('DL72 a plain wheel pans; ⌘/Ctrl+wheel zooms', async ({ page }) => {

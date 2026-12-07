@@ -1,12 +1,12 @@
-// Claude Code usage menu (DL-81): `k-menu k-menu--wide` above the status bar item (13 §3 Status bar, M3, M8).
+// Claude Code usage popover (DL-81): kit DialogTrigger + Popover + Dialog above the status bar item (13 §3 Status bar, M3, M8; A-U1-T03-1).
+import { useDelayedFlag } from '../app/useDelayedFlag';
 import type { LlmUsageLimits } from '@kine/schema';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { getKine } from '../kine';
 import { useKine } from '../store';
 import { tickerNow } from '../store/ticker';
-import { Icon } from './icons';
-import { useFadeIn } from './menu-fade';
-import { Progress } from '../ui';
+import { clampPercent } from '../app/clampPercent';
+import { Button, Dialog, DialogTrigger, Popover, ProgressBar } from '../ui/kit';
 import { resetsInLabel, updatedAgoLabel, usagePercent } from './live-status';
 import css from './UsageMenu.module.css';
 
@@ -23,10 +23,11 @@ export interface UsageMenuProps {
 }
 
 export function UsageMenu({ usage, now, refreshing, onRefresh }: UsageMenuProps) {
+  const pending = useDelayedFlag(refreshing);
   const windows = usage?.windows ?? [];
   return (
-    <div className="k-menu k-menu--wide" role="menu" aria-label="Claude Code usage" data-testid="usage-menu">
-      <div className="k-menu__head">Claude Code usage</div>
+    <div className={css['panel']} data-testid="usage-menu">
+      <div className={css['head']}>Claude Code usage</div>
       {usage === null || windows.length === 0 ? (
         <div className={css['empty']}>No usage yet. It appears after Claude Code&apos;s next run.</div>
       ) : (
@@ -45,46 +46,28 @@ export function UsageMenu({ usage, now, refreshing, onRefresh }: UsageMenuProps)
                   </span>
                   <span>{pct}%</span>
                 </div>
-                <Progress value={pct} label={r.title} fillTestId="usage-fill" fillColor={w.status === 'rejected' ? 'var(--danger)' : undefined} />
+                <ProgressBar aria-label={r.title} showValue={false} value={clampPercent(pct)} fillTestId="usage-fill" fillColor={w.status === 'rejected' ? 'var(--danger)' : undefined} />
               </div>
             );
           })}
         </>
       )}
       <div className={css['foot']}>
-        <button type="button" className="k-btn k-btn--secondary" onClick={onRefresh} disabled={refreshing}>
-          {refreshing ? <Icon name="loader" size={14} className="k-spin" /> : null}
+        <Button variant="secondary" size="sm" onPress={onRefresh} isPending={pending}>
           Refresh
-        </button>
+        </Button>
       </div>
     </div>
   );
 }
 
-/** The status bar's Claude Code item: a button that toggles the menu; Esc or an outside click closes it. */
+/** The status bar's Claude Code item: a quiet button that opens the usage popover; Esc or an outside click closes it (kit). */
 export function UsageItem({ label, tone }: { label: string; tone: 'success' | 'warning' | 'danger' }) {
   const usage = useKine((s) => s.app.usage);
-  const [open, setOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    const onDown = (e: MouseEvent): void => {
-      if (ref.current !== null && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('mousedown', onDown);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('mousedown', onDown);
-    };
-  }, [open]);
 
   const refresh = (): void => {
+    if (refreshing) return;
     setRefreshing(true);
     // The new reading arrives as the `llm.usageLimits` event; the loader stays until the test returns.
     getKine()
@@ -94,22 +77,18 @@ export function UsageItem({ label, tone }: { label: string; tone: 'success' | 'w
   };
 
   return (
-    <div ref={ref} className={`k-statusbar__item ${css['anchor']}`}>
-      <button type="button" className={css['trigger']} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <span className="k-dot" style={{ color: `var(--${tone})` }} />
-        {label}
-      </button>
-      {open ? (
-        <UsagePop>
-          <UsageMenu usage={usage} now={tickerNow()} refreshing={refreshing} onRefresh={refresh} />
-        </UsagePop>
-      ) : null}
+    <div className="k-statusbar__item">
+      <DialogTrigger>
+        <Button variant="quiet" size="sm">
+          <span className="k-dot" style={{ color: `var(--${tone})` }} />
+          {label}
+        </Button>
+        <Popover placement="top start" hideArrow>
+          <Dialog aria-label="Claude Code usage" className={css['dialog']}>
+            <UsageMenu usage={usage} now={tickerNow()} refreshing={refreshing} onRefresh={refresh} />
+          </Dialog>
+        </Popover>
+      </DialogTrigger>
     </div>
   );
-}
-
-/** The popover wrapper above a status bar item; it fades in (M3). */
-export function UsagePop({ children }: { children: ReactNode }) {
-  const on = useFadeIn();
-  return <div className={`${css['pop']} ${on ? css['popOn'] : ''}`}>{children}</div>;
 }

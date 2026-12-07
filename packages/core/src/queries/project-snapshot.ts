@@ -1,6 +1,6 @@
 // `project.snapshot` (03 §4, Q-1-50): base `project` + `lastSeq`, then one top-level key per contributor
 // file in `project-snapshot/<entity>.ts` (each exports `contributor`). Later slices add files only.
-import { ProjectRowSchema, ProjectSnapshotPayloadSchema, ProjectSnapshotResultSchema } from '@kine/schema';
+import { parseBenchmarkJson, parsePreferencesJson, parseStyleLockJson, parseStylePolicyJson, ProjectRowSchema, ProjectSnapshotPayloadSchema, ProjectSnapshotResultSchema } from '@kine/schema';
 import { kineError } from '../errors';
 import type { ProjectDb } from '../project/db';
 import { defineQuery } from './define';
@@ -51,6 +51,11 @@ export const query = defineQuery({
           settings: row.settings_json,
           style: row.style_json,
           brief: row.brief_json,
+          video_type: row.video_type,
+          preferences: parsePreferencesJson(row.preferences_json),
+          benchmark: parseBenchmarkJson(row.benchmark_json),
+          style_policy: parseStylePolicyJson(row.style_policy_json),
+          style_lock: parseStyleLockJson(row.style_lock_json),
           script_locked_version_id: row.script_locked_version_id,
           paused_reason: row.paused_reason,
           created_at: row.created_at,

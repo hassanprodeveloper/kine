@@ -1,4 +1,4 @@
-import type { AppSettings, AppSnapshot, Event, LlmStatusEvent, LlmUsageLimits, Stream } from '@kine/schema';
+import type { AppSettings, AppSnapshot, AppUpdateAvailableEvent, Event, LlmStatusEvent, LlmUsageLimits, Stream } from '@kine/schema';
 
 export type Screen = 'onboarding' | 'home' | 'project' | 'providers' | 'skills' | 'settings';
 
@@ -9,7 +9,7 @@ export interface Selection {
 }
 
 /** The project screen's right slot (canvas-app-view.html): the inspector, the 420 px scene or Element panel (DL-71), or nothing. */
-export type RightPanel = 'inspector' | 'scene' | 'element' | null;
+export type RightPanel = 'inspector' | 'scene' | 'element' | 'script' | null;
 export type EntityMap = Record<string, Record<string, unknown>>;
 
 export interface AppSlice {
@@ -20,6 +20,8 @@ export interface AppSlice {
   /** DL-81: the latest Claude Code usage reading; null until the first one. */
   usage: LlmUsageLimits | null;
   connectivity: null;
+  /** V15-T02: the newest release `app.updateAvailable` reported; absent until one arrives. */
+  updateAvailable?: AppUpdateAvailableEvent;
   providerStates: Record<string, { state: 'ok' | 'paused'; reason: string | null }>;
 }
 
@@ -45,9 +47,15 @@ export interface KineState {
     /** The subject the Element panel shows (DL-71); set with an `element` selection, null otherwise. */
     elementSubjectId: string | null;
     approveSceneId: string | null;
+    /** DL-133 (2): the Script panel in the right slot: the script node it opened from, the version it shows (null = the node's shown version) and its mode; null = closed. */
+    scriptPanel: { nodeId: string; versionId: string | null; mode: 'view' | 'paste' | 'edit' } | null;
     /** DL-82: the Outline aside / right slot are collapsed; read from app settings on start, written by `setPanelCollapsed`. */
     outlineCollapsed: boolean;
     rightPanelCollapsed: boolean;
+    /** V14-T16: the project screen's view, Canvas or List; session-only, never stored. */
+    view: 'canvas' | 'list';
+    /** V14-T14: project ids open as tabs, in order; persisted in app settings `ui.openTabs`. */
+    openTabs: string[];
     /** The Edit with Claude draft of the open scene panel (R2, A-34); null = none. Cleared when a project opens or closes. */
     sceneEditDraft: { sceneId: string; text: string } | null;
     /** Skip for now (O3): the setup was skipped in this session; `screenFor` then keeps Home. Session-only, never stored (Q26). */

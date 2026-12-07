@@ -129,6 +129,17 @@ describe('take.detail', () => {
     expect(r.attempts).toHaveLength(1);
   });
 
+  it('a draft reports expiresAt and warns from day 12 after creation (04 §6)', () => {
+    const DAY = 86_400_000;
+    seedTake();
+    db.prepare("UPDATE take SET kind = 'draft', created_at = 0").run();
+    db.prepare("INSERT INTO attempt (id,take_id,number,trigger,state,created_at) VALUES ('at1',?,1,'user','ready',1)").run(TAKE);
+    db.prepare("INSERT INTO job (id,attempt_id,provider,model_id,idem_key,provider_job_id,provider_expires_at,mode,submit_started_at) VALUES ('j1','at1','byteplus','seedance-2.5','ik','cgt-1',?,'async',1)").run(14 * DAY);
+    const at = (now: number) => run({ ...ctx(), now }, { takeId: TAKE });
+    expect(at(12 * DAY - 1)).toMatchObject({ expiresAt: 14 * DAY, expiryWarning: false });
+    expect(at(12 * DAY)).toMatchObject({ expiresAt: 14 * DAY, expiryWarning: true });
+  });
+
   it('hasProxy is false without a ready proxy child', () => {
     seedTake();
     asset('a1', 'take', REL);
@@ -157,5 +168,29 @@ describe('take.detail', () => {
       { id: 'L2', text: 'Hold the horizon level.', scope: 'look:noir' },
       { id: 'L1', text: 'Keep the jacket red.', scope: 'film' },
     ]);
+  });
+  it('review: null until a record part exists, then the stored record (V9-T02)', () => {
+    seedTake();
+    expect(run(ctx(), { takeId: TAKE }).review).toBeNull();
+    const rec = {
+      review: { scores: { identity: 4, action: 4, camera: 4, look: 4, technical: 4 }, pass: true, summary: 'ok', issueIds: [], runId: 'r1', reviewedAt: 5 },
+      qc: null,
+      fixRound: null,
+    };
+    db.prepare('UPDATE take SET review_json = ? WHERE id = ?').run(JSON.stringify(rec), TAKE);
+    const r = run(ctx(), { takeId: TAKE });
+    expect(TakeDetailResultSchema.parse(r)).toEqual(r);
+    expect(r.review).toEqual(rec);
+  });
+
+  it('returns endState: null when unset and the stored end state when set (V8-T03)', () => {
+    db.exec('ALTER TABLE take ADD end_state_json TEXT');
+    seedTake();
+    expect(run(ctx(), { takeId: TAKE }).endState).toBeNull();
+    const es = { pose: 'standing', position: 'by the door', light: 'warm', props: ['cup'], source: 'user' };
+    db.prepare('UPDATE take SET end_state_json = ? WHERE id = ?').run(JSON.stringify(es), TAKE);
+    const r = run(ctx(), { takeId: TAKE });
+    expect(r.endState).toEqual(es);
+    expect(TakeDetailResultSchema.parse(r)).toEqual(r);
   });
 });

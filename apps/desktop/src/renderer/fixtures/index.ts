@@ -10,12 +10,14 @@ export const FIXTURES: Record<string, () => Promise<{ default: ComponentType }>>
   'scene-approved': () => import('./ScenePanelFixture').then((m) => ({ default: m.SceneApproved })),
   'ui-dialog': () => import('../ui/fixtures/DialogFixture'),
   'ui-toast': () => import('../ui/fixtures/ToastFixture'),
+  'ui-kit-spike': () => import('../ui/kit/fixtures/UiKitSpike'),
   'progress-specimen': () => import('./ProgressSpecimen'),
   'home-a-history': () => import('./HomeAHistory'),
   'home-a-empty': () => import('./HomeAEmpty'),
   'canvas-full-pipeline': () => import('./CanvasFullPipeline'),
   'canvas-node-spec': () => import('./CanvasNodeSpec'),
   'canvas-app-view': () => import('./CanvasAppView'),
+  'export-dialog': () => import('./ExportDialogFixture'),
   ...S6_FIXTURES,
 };
 

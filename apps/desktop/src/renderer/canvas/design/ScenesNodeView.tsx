@@ -1,8 +1,8 @@
 // Scenes node (canvas-nodes.md): one k-srow per scene with its status, a port on rows that own a Shots node;
 // an approved scene without a Shots node shows Generate videos. Footer: Add scene.
-import type { ReactNode } from 'react';
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { Icon } from '../../shell/icons';
-import { pressKey } from '../../ui/pressKey';
+import { Button } from '../../ui/kit';
 import { Badge, type BadgeSpec } from './Badge';
 import { NodeFrame, type NodeViewProps } from './NodeFrame';
 
@@ -21,6 +21,8 @@ export interface SceneRowSpec {
   selected?: boolean;
   /** The row's source handle (live: a React Flow handle with the scene id as its id), drawn with the port. */
   handle?: ReactNode;
+  /** The live row's sequence menu (V5-T07); absent in the drawn specimens. */
+  action?: ReactNode;
 }
 
 export interface ScenesNodeViewProps extends NodeViewProps {
@@ -46,37 +48,44 @@ interface SceneRowProps {
   onGenerateVideos?(id: string): void;
 }
 
-/** One `k-srow` of the Scenes node. */
+/** Shift+F10 / ContextMenu on the row opens its Scene actions menu (A-U1-T02-3): the trigger is a sibling of the row button. */
+function openRowMenu(e: KeyboardEvent<HTMLElement>): void {
+  if (!((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu')) return;
+  const trigger = e.currentTarget.querySelector<HTMLElement>('button[aria-label="Scene actions"]');
+  if (trigger === null) return;
+  e.preventDefault();
+  trigger.click();
+}
+
+const NO_WRAP: CSSProperties = { whiteSpace: 'nowrap' };
+
+const MAIN_BUTTON: CSSProperties = { flex: 1, minWidth: 0, height: '100%', justifyContent: 'flex-start', gap: 'var(--space-3)', padding: 0, textAlign: 'left', borderRadius: 'var(--radius-xs)' };
+
+/** One `k-srow` of the Scenes node: the number, title and meta are one kit button (R1); the status, menus and port are its siblings. */
 export function SceneRow({ row: r, generateLabel = 'Generate videos', onRow, onGenerateVideos }: SceneRowProps) {
   return (
-    <div
-      className={r.selected === true ? 'k-srow k-srow--selected' : 'k-srow'}
-      data-scene={r.id}
-      role="button"
-      tabIndex={0}
-      onClick={() => onRow?.(r.id)}
-      onKeyDown={(e) => pressKey(e, () => onRow?.(r.id))}
-    >
-      <span className="k-srow__no">{r.no}</span>
-      <div className="k-srow__main">
-        <div className="k-srow__title">{r.title}</div>
-        <div className="k-srow__meta">{r.meta}</div>
-      </div>
+    <div className={r.selected === true ? 'k-srow k-srow--selected' : 'k-srow'} data-scene={r.id} onKeyDown={openRowMenu} onContextMenu={(e) => {
+      const trigger = e.currentTarget.querySelector<HTMLElement>('button[aria-label="Scene actions"]');
+      if (trigger !== null) {
+        e.preventDefault();
+        trigger.click();
+      }
+    }}>
+      <Button variant="quiet" aria-label={r.title} aria-current={r.selected === true ? 'true' : undefined} style={MAIN_BUTTON} onPress={() => onRow?.(r.id)}>
+        <span className="k-srow__no">{r.no}</span>
+        <span className="k-srow__main">
+          <span className="k-srow__title" style={{ display: 'block' }}>{r.title}</span>
+          <span className="k-srow__meta" style={{ display: 'block' }}>{r.meta}</span>
+        </span>
+      </Button>
       {r.status === 'generate' ? (
-        <button
-          className="k-btn k-btn--secondary k-btn--sm"
-          type="button"
-          onClick={(e) => {
-            // The button belongs to the row, but pressing it must not also open the row's panel (R1).
-            e.stopPropagation();
-            onGenerateVideos?.(r.id);
-          }}
-        >
+        <Button variant="secondary" size="sm" style={NO_WRAP} onPress={() => onGenerateVideos?.(r.id)}>
           {generateLabel}
-        </button>
+        </Button>
       ) : (
         <Badge {...r.status} />
       )}
+      {r.action}
       {r.port && <span className="k-port" />}
       {r.port && r.handle}
     </div>
@@ -98,13 +107,13 @@ export function ScenesNodeView({ badge, rows, more, summary, generateLabel, rend
           </div>
         )}
       </div>
-      <div className="k-node__foot">
+      <div className="k-node__foot" data-part="foot">
         <span className="k-node__sub">{summary}</span>
         <span className="k-spacer" />
-        <button className="k-btn k-btn--secondary k-btn--sm" type="button" onClick={onAddScene}>
+        <Button variant="secondary" size="sm" style={NO_WRAP} onPress={onAddScene}>
           <Icon name="plus" size={15} />
-          Add scene
-        </button>
+          <span>Add scene</span>
+        </Button>
       </div>
     </NodeFrame>
   );

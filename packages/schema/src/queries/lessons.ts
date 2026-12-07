@@ -20,8 +20,10 @@ export const LessonItemSchema = z.strictObject({
   createdAt: z.number().int(),
   updatedAt: z.number().int(),
   lastAppliedAt: z.number().int().nullable(),
+  /** Distinct takes whose issues taught this lesson, oldest first (V9-T07). Optional so existing renderer fixtures stay valid; the query always sets it. */
+  evidenceTakeIds: z.array(z.string()).optional(),
 });
-export const LessonsListResultSchema = z.strictObject({ lessons: z.array(LessonItemSchema) });
+export const LessonsListResultSchema = z.strictObject({ lessons: z.array(LessonItemSchema), useAppLessons: z.boolean().default(false) });
 
 declare module "./map" {
   interface QueryMap {

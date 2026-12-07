@@ -38,12 +38,12 @@ describe('GenerationCard on a sheet card (Q-2-57)', () => {
     expect(html).not.toContain('src="app-media://p/p1/as8"');
   });
 
-  it('a shot card is the design video card: badge in the poster, pills, shot id and prompt', () => {
+  it('a shot card is the design video card: no badge unless approved (DL-131), duration pill, shot id and prompt', () => {
     const html = render(<GenerationCard cardId="vc1" shotId="SH01" prompt="A paper crane lands." durationSec={4} />);
-    expect(html).toMatch(/<div class="k-vcard k-vcard--ready" data-shot="SH01" data-testid="generation-card"/);
-    expect(html).toMatch(/<div class="k-poster">.*<span class="k-poster__tl" data-testid="card-badge"><span class="k-badge"><svg[^>]*class="[^"]*k-icon/);
+    expect(html).toMatch(/<div class="k-vcard k-vcard--ready" data-shot="SH01" data-card-state="ready" data-selected="false" data-testid="generation-card"/);
+    expect(html).not.toContain('card-badge'); // a ready (not approved) card shows no state badge
     expect(html).toContain('<span class="k-pill k-pill--l">4 s</span>');
-    expect(html).toContain('<span class="k-pill k-pill--r">1 take</span>');
+    expect(html).toContain('data-testid="card-meta">1 take</span>'); // DL-131: the take count is in the meta line, not a pill
     expect(html).toContain('<span class="k-vcard__id">SH01</span>');
     expect(html).toContain('<div class="k-vcard__prompt">A paper crane lands.</div>');
   });
@@ -54,5 +54,21 @@ describe('GenerationCard on a sheet card (Q-2-57)', () => {
     expect(html).not.toContain('k-play');
     expect(html).not.toContain('k-pill');
     expect(html).toContain('data-testid="card-badge"');
+  });
+
+  it('Regenerate is disabled while the sheet look is locked (PL-34)', () => {
+    const mk = (locked: boolean) => {
+      const st = createKineStore();
+      st.setState((x) => ({ ui: { ...x.ui, projectId: 'p1' } }));
+      applyFrame(st, events([
+        { type: 'card.upserted', entityId: 'sc1', data: { node_id: 'n1', kind: 'sheet', look_id: 'l1', current_take_id: 'st1', take_count: 1 } },
+        { type: 'take.upserted', entityId: 'st1', data: { card_id: 'sc1', status: 'cancelled' } },
+        { type: 'look.upserted', entityId: 'l1', data: locked ? { locked_at: 5 } : {} },
+      ]));
+      seeded.store = st;
+      return render(<GenerationCard cardId="sc1" />);
+    };
+    expect(mk(true)).toMatch(/<button[^>]*disabled[^>]*>Regenerate/);
+    expect(mk(false)).not.toMatch(/<button[^>]*disabled[^>]*>Regenerate/);
   });
 });

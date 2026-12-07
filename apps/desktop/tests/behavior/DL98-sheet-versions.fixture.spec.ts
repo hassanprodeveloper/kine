@@ -12,15 +12,15 @@ async function openTess(page: Page): Promise<void> {
   await page.goto('/?fixture=elements-tess&source=live');
   await expect(page.getByTestId('elements-node')).toBeAttached({ timeout: 15_000 });
   await page.getByTestId('elements-node').getByTestId('element-card').filter({ hasText: 'Tess' }).click();
-  await expect(panel(page).locator('.k-inspector__title')).toHaveText('Tess');
+  await expect(panel(page).locator('[data-panel="title"]')).toHaveText('Tess');
 }
 
 test('DL98 the strip shows v01 locked and v02; Compare opens both', async ({ page }) => {
   await openTess(page);
   const strip = panel(page).getByTestId('version-strip').first();
-  await expect(strip.locator('.k-take')).toHaveCount(2);
-  await expect(strip.locator('[data-version="v01"]')).toHaveClass(/k-take--selected/);
-  await expect(strip.locator('[data-version="v02"]')).not.toHaveClass(/k-take--selected/);
+  await expect(strip.locator('[data-version]')).toHaveCount(2);
+  await expect(strip.locator('[data-version="v01"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(strip.locator('[data-version="v02"]')).toHaveAttribute('aria-checked', 'false');
   await strip.locator('[data-version="v02"]').click();
   const dialog = page.getByRole('dialog', { name: 'Compare v02' });
   await expect(dialog.getByTestId('compare-side')).toHaveCount(2);
@@ -33,7 +33,7 @@ test('DL98 Use this version on the in-use look lists the shot; Replace re-sends 
   await openTess(page);
   await panel(page).getByTestId('version-strip').first().locator('[data-version="v02"]').click();
   await page.getByRole('dialog', { name: 'Compare v02' }).getByRole('button', { name: 'Use this version' }).click();
-  const confirm = page.getByRole('dialog', { name: 'Replace sheet' });
+  const confirm = page.getByRole('alertdialog', { name: 'Replace sheet' });
   await expect(confirm).toContainText('Replace sheet? These shots keep their finished takes; new generations use the new sheet.');
   await expect(confirm.getByTestId('affected-shots').locator('li')).toHaveCount(1);
   await confirm.getByRole('button', { name: 'Replace' }).click();

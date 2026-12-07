@@ -1,8 +1,7 @@
 // The film guide dialog (S18-T06, DL-97 (4), A-103): the markdown as preformatted text in a scroll box; Edit swaps it for a
 // textarea, Save sends `film.updateGuide` and a refusal shows under the field. Everything is disabled while Claude writes.
 import { useState } from 'react';
-import { Button, TextArea } from '../ui';
-import { Dialog } from '../sheets/Dialog';
+import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, TextArea } from '../ui/kit';
 import styles from './GuideDialog.module.css';
 
 export interface GuideDialogBodyProps {
@@ -19,48 +18,55 @@ export interface GuideDialogBodyProps {
   onClose(): void;
 }
 
-/** The dialog content as a pure view (testable without the portal). */
+/** The dialog content as a pure view (testable without the portal): a scrolling body and a fixed footer (DUX5). */
 export function GuideDialogBody(p: GuideDialogBodyProps) {
   return (
     <>
-      {p.editing ? (
-        <div className={p.error === null ? 'k-field' : 'k-field k-field--error'}>
-          <label className="k-field__label" htmlFor="film-guide-text">
-            Film guide
-          </label>
-          <TextArea id="film-guide-text" rows={16} value={p.draft} disabled={p.writing || p.saving} onChange={(e) => p.onDraft(e.target.value)} />
-          {p.error === null ? null : (
-            <span className="k-field__help" role="alert">
-              {p.error}
-            </span>
-          )}
-        </div>
-      ) : (
-        <pre className={`k-dialog__text ${styles.text}`} data-testid="guide-text">
-          {p.markdown}
-        </pre>
-      )}
-      <div className="k-dialog__actions">
+      <DialogBody>
         {p.editing ? (
           <>
-            <button type="button" className="k-btn k-btn--ghost" onClick={p.onCancel}>
+            <TextArea
+              autoFocus
+              className={styles.field}
+              label="Film guide"
+              value={p.draft}
+              isDisabled={p.writing || p.saving}
+              isInvalid={p.error !== null}
+              onChange={p.onDraft}
+            />
+            {p.error === null ? null : (
+              <span className={styles.error} role="alert">
+                {p.error}
+              </span>
+            )}
+          </>
+        ) : (
+          <pre className={styles.text} data-testid="guide-text">
+            {p.markdown}
+          </pre>
+        )}
+      </DialogBody>
+      <DialogFooter>
+        {p.editing ? (
+          <>
+            <Button variant="secondary" onPress={p.onCancel}>
               Cancel
-            </button>
-            <Button variant="primary" disabled={p.writing || p.saving} onClick={p.onSave}>
+            </Button>
+            <Button variant="primary" isDisabled={p.writing || p.saving} onPress={p.onSave}>
               Save
             </Button>
           </>
         ) : (
           <>
-            <button type="button" className="k-btn k-btn--ghost" onClick={p.onClose}>
+            <Button variant="secondary" autoFocus onPress={p.onClose}>
               Close
-            </button>
-            <Button variant="secondary" disabled={p.writing} onClick={p.onEdit}>
+            </Button>
+            <Button variant="secondary" isDisabled={p.writing} onPress={p.onEdit}>
               Edit
             </Button>
           </>
         )}
-      </div>
+      </DialogFooter>
     </>
   );
 }
@@ -72,6 +78,9 @@ export interface GuideDialogProps {
   onSave(markdown: string): Promise<void>;
   onClose(): void;
 }
+
+/** DUX2 (A-U6-4): editing with a draft that differs from the stored guide. */
+export const guideDirty = (editing: boolean, draft: string, markdown: string): boolean => editing && draft !== markdown;
 
 export function GuideDialog({ markdown, writing, onSave, onClose }: GuideDialogProps) {
   const [editing, setEditing] = useState(false);
@@ -93,8 +102,10 @@ export function GuideDialog({ markdown, writing, onSave, onClose }: GuideDialogP
     );
   };
   return (
-    <Dialog title="Film guide" onClose={onClose} width={640}>
-      <GuideDialogBody
+    <Modal isOpen isDirty={guideDirty(editing, draft, markdown)} className={`react-aria-Modal ${styles.modal}`} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <Dialog>
+        <Heading slot="title">Film guide</Heading>
+        <GuideDialogBody
         markdown={markdown}
         writing={writing}
         editing={editing}
@@ -110,7 +121,8 @@ export function GuideDialog({ markdown, writing, onSave, onClose }: GuideDialogP
         onCancel={() => setEditing(false)}
         onSave={save}
         onClose={onClose}
-      />
-    </Dialog>
+        />
+      </Dialog>
+    </Modal>
   );
 }

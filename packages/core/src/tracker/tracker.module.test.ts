@@ -122,6 +122,22 @@ describe('Tracker.hold', () => {
   });
 });
 
+describe('in-flight count (V15-T05)', () => {
+  it('reports the held-slot count to the host on every change, never twice in a row', async () => {
+    const counts: number[] = [];
+    const r = await rig({ onInFlight: (n) => void counts.push(n) });
+    const a = r.seed('unknown', { jobId: null });
+    const b = r.seed('unknown', { jobId: null });
+    r.tracker.hold(r.open.id, a);
+    r.tracker.hold(r.open.id, a);
+    r.tracker.hold(r.open.id, b);
+    r.tracker.release(a);
+    r.tracker.release(a);
+    r.tracker.release(b);
+    expect(counts).toEqual([1, 2, 1, 0]);
+  });
+});
+
 describe('Tracker.pause (H15)', () => {
   it('reports the offline reason while paused and clears it on resume', async () => {
     const r = await rig();
@@ -526,5 +542,30 @@ describe('Tracker provider pause', () => {
     expect(r.submitted).toEqual(['fake-a', 'fake-a']);
     expect(r.open.db.sqlite.prepare('SELECT COUNT(*) AS n FROM attempt').get()).toEqual(before);
     expect(r.tracker.releaseProvider('pa')).toBe(0);
+  });
+});
+
+describe('notification.raised (V14-T08)', () => {
+  it('eight drafts of one scene ready in one window raise one drafts_ready; a later one raises a second; the notifier gets both', async () => {
+    const cbs: (() => void)[] = [];
+    const timers: Timers = { setTimeout: (cb) => (cbs.push(cb), cbs.length), clearTimeout: () => undefined };
+    const notified: unknown[] = [];
+    const r = await rig({ timers, notifier: { notify: (e) => void notified.push(e) } });
+    const ready = (n: number) => {
+      const id = ulid();
+      r.open.tx((tx) => {
+        tx.sqlite.prepare("INSERT INTO take (id,card_id,number,variant_index,kind,model_id,provider,request_json,status,created_at) VALUES (?,'c1',?,0,'draft','seedance-2.5','byteplus','{}','ready',1)").run(id, 100 + n);
+        r.open.events.emit([{ type: 'take.upserted', entityId: id, data: { status: 'ready' } }]);
+      });
+    };
+    const raised = () => (r.open.db.sqlite.prepare("SELECT payload_json AS data_json FROM event WHERE type = 'notification.raised'").all() as { data_json: string }[]).map((x) => JSON.parse(x.data_json));
+    for (let i = 0; i < 8; i++) ready(i);
+    expect(raised()).toEqual([]);
+    cbs.shift()!();
+    expect(raised()).toEqual([expect.objectContaining({ kind: 'drafts_ready', body: 'Scene 12: 8 drafts ready for review', target: { projectId: r.open.id, sceneId: 's1' } })]);
+    ready(9);
+    cbs.shift()!();
+    expect(raised()).toHaveLength(2);
+    expect(notified).toHaveLength(2);
   });
 });

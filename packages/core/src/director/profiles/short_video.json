@@ -1,0 +1,42 @@
+{
+  "id": "short_video",
+  "label": "Short video",
+  "inputs": [
+    {
+      "key": "platform",
+      "label": "Platform",
+      "type": "text",
+      "default": null,
+      "why": "frame and pace for where it is watched"
+    }
+  ],
+  "defaultLengthSec": 60,
+  "defaultAspectRatio": "9:16",
+  "structureOptions": [
+    "hook, build, payoff",
+    "problem, attempt, reveal",
+    "loop: the last frame returns to the first"
+  ],
+  "shotRules": [],
+  "soundRules": [
+    "Open on sound, not silence: a hook sound or a music hit lands in the first second.",
+    "Keep one music bed under the whole piece and duck it under any line."
+  ],
+  "pacing": {
+    "minDistinctMoves": 2,
+    "silencesBeforeTurn": null,
+    "minSubtitleHoldSec": 1,
+    "minTitleHoldSec": 2,
+    "hookWithinSec": 3
+  },
+  "checks": [
+    "camera_variety",
+    "hero_per_sequence",
+    "sound_coverage",
+    "story_hook",
+    "story_turn",
+    "story_ending",
+    "story_focus"
+  ],
+  "skills": []
+}

@@ -13,7 +13,7 @@ test.afterEach(async () => {
 
 const edgePath = (page: Page) => page.locator('.react-flow__edge path.react-flow__edge-path');
 const edgeLook = (page: Page) =>
-  edgePath(page).evaluate((el) => ({ cls: el.getAttribute('class'), stroke: getComputedStyle(el).stroke, width: getComputedStyle(el).strokeWidth }));
+  edgePath(page).evaluate((el) => ({ active: el.getAttribute('data-active'), stroke: getComputedStyle(el).stroke, width: getComputedStyle(el).strokeWidth }));
 
 /** Selects a node by clicking its top padding (its middle holds `nodrag` fields). */
 async function select(page: Page, id: string): Promise<void> {
@@ -30,24 +30,24 @@ test('C3 the edge leaving the selected node turns brand-mark; other edges stay 1
   const strong = await tokenColor(page, '--border-strong');
 
   await expect(edgePath(page)).toHaveCount(1);
-  expect(await edgeLook(page)).toEqual({ cls: 'react-flow__edge-path k-edge', stroke: strong, width: '1.5px' });
-  // Both ends carry k-handle ports.
-  await expect(page.locator(`.react-flow__node[data-id="${script}"] .k-handle.k-handle--out`)).toHaveCount(1);
-  await expect(page.locator(`.react-flow__node[data-id="${sheet}"] .k-handle.k-handle--in`)).toHaveCount(1);
+  expect(await edgeLook(page)).toEqual({ active: 'false', stroke: strong, width: '1.5px' });
+  // Both ends carry ports.
+  await expect(page.locator(`.react-flow__node[data-id="${script}"] [data-handle="out"]`)).toHaveCount(1);
+  await expect(page.locator(`.react-flow__node[data-id="${sheet}"] [data-handle="in"]`)).toHaveCount(1);
 
   await select(page, script);
-  await expect.poll(() => edgeLook(page)).toEqual({ cls: 'react-flow__edge-path k-edge k-edge--active', stroke: brand, width: '1.5px' });
+  await expect.poll(() => edgeLook(page)).toEqual({ active: 'true', stroke: brand, width: '1.5px' });
 
   // The edge goes into the sheet, it does not leave it: selecting the sheet leaves it border-strong.
   await select(page, sheet);
-  await expect.poll(() => edgeLook(page)).toEqual({ cls: 'react-flow__edge-path k-edge', stroke: strong, width: '1.5px' });
+  await expect.poll(() => edgeLook(page)).toEqual({ active: 'false', stroke: strong, width: '1.5px' });
 });
 
 test('C3 the selected node has a 2px brand-mark outline and keeps its fill', async () => {
   live = await launchApp();
   const { page } = live;
   const { script } = await scriptAndSheet(page);
-  const frame = page.locator(`.react-flow__node[data-id="${script}"] .k-node`).first();
+  const frame = page.locator(`.react-flow__node[data-id="${script}"] [data-kind]`).first();
   const look = () => frame.evaluate((el) => ({ style: getComputedStyle(el).outlineStyle, width: getComputedStyle(el).outlineWidth, color: getComputedStyle(el).outlineColor, fill: getComputedStyle(el).backgroundColor }));
   const before = await look();
   await select(page, script);

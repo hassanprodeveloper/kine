@@ -69,7 +69,7 @@ LlmResult = { output: unknown /* validated by runner */, text?: string, session?
 | Capability | Runner behaviour |
 |---|---|
 | `structuredOutput` | `native-schema` → schema passed to backend; `json-mode` / `prompt-only` → runner appends the schema to the system text. **zod validation is always done by the runner.** |
-| `vision = false` | Steps with `requires.vision` (`draft.review`, image-aware `shot.writePrompts`, `preflight.check` with frames) are unavailable; UI shows "Not supported by <backend>"; code `llm_capability_missing`. |
+| `vision = false` | Steps with `requires.vision` (`take.review`, image-aware `shot.writePrompts`, `preflight.check` with frames) are unavailable; UI shows "Not supported by <backend>"; code `llm_capability_missing`. |
 | `fileAccess = 'inline-only'` | Backend inlines attachments (images base64, text) itself; steps always pass project-relative paths. |
 | `sessions = false` | Invalid-output retry = fresh run with issues appended instead of `continue`. |
 | `streaming = false` | No `llm.progress`; node shows indeterminate progress. |
@@ -78,13 +78,17 @@ LlmResult = { output: unknown /* validated by runner */, text?: string, session?
 
 | Item | Decision |
 |---|---|
-| Default backend | `app.db.settings.llm.default` = `claude-cli` (only registered backend in V1). |
+| Default backend | `app.db.settings.llm.default` = `claude-cli` (only registered backend in V1). `llm.setDefault` and `llm.updateSettings` are not built (PLAN Open item, A-V17-1). |
 | Per-step override | Field `llm.stepOverrides` reserved in schema; hidden in V1 UI. |
 | Settings | Per backend namespace `llm.<id>.*`, form rendered from `settingsSchema`. claude-cli: path, model, effort, inheritUserConfig, configDir (§3–§4). No `inheritAuthEnv` (DL-28). |
 | Credentials | API-key backends (future) store keys in the SecretVault as `credentials(provider='llm:<id>')`, same rules as media provider keys ([12](12-security.md)). claude-cli stores none. |
 | Onboarding | Step 2 is "AI writing assistant": a card per registered backend. V1 shows one card, **Claude Code CLI — uses your Claude subscription (recommended)**. |
 | Status event | `llm.status` carries `backend` ([03](03-api-contract.md)). |
 | Errors | Generic codes `llm_not_installed`, `llm_signed_out`, `llm_limit`, `llm_credit`, `llm_invalid_output`, `llm_failed`, `llm_timeout`, `llm_incompatible`, `llm_capability_missing`, each with `backend` ([09](09-offline-errors.md#error-taxonomy)). |
+
+### Demo backend (`demo`, DL-108)
+
+Backend id `demo` is registered only when `app.mode = 'demo'`. It needs no CLI, no sign-in and no credentials, makes no network request, and returns deterministic output derived from the step input (same input, same output), validated against the step's output schema. It does not appear in the onboarding backend cards of live mode ([14](14-testing.md#demo-mode-dl-108)).
 
 ### Backend roadmap
 
@@ -269,10 +273,12 @@ Exit codes, measured 2026-11-27 on 2.1.330 (S2.2, S2.3; `fixtures/auth-status-si
 |---|---|
 | Concurrency | 2 concurrent `claude` processes (setting 1–4); FIFO per project, script order |
 | Timeouts | text steps 180 s; `script.write` **900 s** (DL-27); extract **per chunk** and split 300 s; image review 240 s |
-| Long scripts (DL-27) | `script.extract` pre-splits the script deterministically on scene headings (`INT.`/`EXT.`) into chunks of at most **25 scenes**; scripts up to ~30 scenes stay one call. Chunks run through the queue above in script order. Merge in code: scenes concatenated and renumbered by order; subjects de-duplicated by case-insensitive name, `firstSceneNumber` = minimum; `missing[]` **recomputed in code** from null fields, never taken from the model. Basis: S2.4 (~7 s per scene, 754 s p50 for 120 scenes). Cross-chunk merging: verified by unit tests, no live chunked run yet. |
+| Long scripts (DL-27) | `script.extract` pre-splits the script deterministically on scene headings (`INT.`/`EXT.`) into chunks of at most **25 scenes**; scripts up to ~30 scenes stay one call. Chunks run through the queue above in script order. Merge in code: scenes concatenated and renumbered by order; subjects de-duplicated by case-insensitive name, `firstSceneNumber` = minimum; `missing[]` **recomputed in code** from null fields, never taken from the model. Basis: S2.4 (~7 s per scene, 754 s p50 for 120 scenes). Cross-chunk merging: verified by unit tests, no live chunked run yet. **Sequences (V5, DL-121):** each chunk returns its own `sequences[]`; the merge keeps them in chunk order, joins a sequence whose first title and `actLabel` equal the previous chunk's last into one, and recomputes `sceneNumbers` from the renumbered scenes. A scene listed in no sequence joins the sequence of the scene before it (the first when none). |
 | `script.write` length (DL-27) | One call, no target-length cap; the instruction asks for about one page per minute of target length. |
 | Cancel / quit | SIGTERM, 5 s grace, SIGKILL; Windows `taskkill /pid <pid> /T /F` (tree) |
 | Orphans | PIDs recorded on `llm_run`; on engine start, kill any recorded live PIDs, mark runs `interrupted` |
+
+**Concurrency setting (V14-T09, PL-22).** App setting `llm.concurrency`, integer 1–4, default 2 (DL-27 unchanged at the default); the runner reads it on every grant, and Settings offers it as "Script steps at once". Higher values wait for a documented Claude CLI bound (Q-V14-7).
 
 ## 7. Steps (backend-agnostic)
 
@@ -285,27 +291,43 @@ Every step starts a **fresh session** (`--session-id`); only the invalid-output 
 | Step | Trigger | Tools | Max turns | Effort | Output (summary) |
 |---|---|---|---|---|---|
 | `idea.expand` | Idea node | none | 3 | medium | `{logline, synopsis, acts[{name, summary}]}` |
-| `script.write` | Idea → Script | none | 3 | high | `{title, markdown}` |
-| `script.extract` | `script.approve` | none | 3 | high | `{scenes[], subjects[]}` (below) |
-| `scene.splitShots` | "Generate videos" (`scene.generateVideos`, Shots node created) | none | 3 | high | `{shots[{order, durationSec, prompt}]}` (S2-T13; the example below is the fuller target schema); the input carries `maxDurationSec` from the manifests (A-15) and a longer shot fails validation |
+| `script.write` | Idea → Script (command `script.generate`, V14-T05; each run adds a `generated` script version) | none | 3 | high | `{title, markdown}` |
+| `script.extract` | `script.approve` | none | 3 | high | `{sequences[], scenes[], subjects[]}` (below; sequences DL-106) |
+| `scene.splitShots` | "Generate videos" (`scene.generateVideos`, Shots node created) | none | 3 | high | `{shots[{order, durationSec, prompt}]}` (S2-T13; the example below is the fuller target schema); the input carries `maxDurationSec` from the manifests (A-15) and a longer shot fails validation; when the scene has a bible the input also carries `constants` = `sceneConstantsBlock(bible)` and the context repeats it verbatim (V6-T11); the shot text goes into `spec_json` only, never `prompt_override` (A-V17-9) |
 | `sheet.writePrompt` | `sheet.writePrompt` command (S4-T03, W12): Claude writes the sheet prompt of a new variant | none (images attached; vision) | 3 | medium | `{prompt}`; the input carries the subject's locked variants (auto-attached), picked references, skills and the per-type output wording (location asks 16:9 when the manifest has a `size` param) |
 | `studio.refinePrompt` | Studio submit with Refine with Claude on (S5-T05, H8, 16 §7) | none | 3 | medium | `{prompt, negativePrompt?, charCount, notes?}`; 60 s timeout; the input carries the model capability card, options and reference kinds/roles; `postValidate` rejects a prompt over `promptMaxChars`; on timeout, invalid output, failure or an unavailable backend the raw prompt is sent and the card shows the note |
 | `scene.edit` | `scene.editWithClaude` command (S4-T05, W18/R2): Claude edits one unapproved scene at the user's request | none | 3 | medium | `{reply, slugline?, summary?, locationSubjectId?, characters?}` (absent = keep; ids only from the input's subject and look list, checked by `postValidate`); the run is recorded on the scenes node; the command applies it and stores the replaced values for Undo |
-| `shot.writePrompts` | per scene, batch | Read,Glob,Grep | 6 | high | `{shots[{shotId, spec: ShotSpec}]}` |
-| `prompt.rewriteWithSkills` | DL-14, skill mode rewrite | none | 3 | medium | `{prompt, negativePrompt?, charCount}` |
+| `shot.writePrompts` | per scene, batch; DL-131: optionally only the listed `shotIds` (the scene's other shots are sent read-only as `context`) | Read,Glob,Grep | 6 | high | `{shots[{shotId, spec: ShotSpec}]}` |
+| `shot.fixIssues` | DL-131: Fix / Fix all in the shot inspector's Issues section, on press only | none | 3 | medium | `{spec: partial ShotSpec (only the changed fields), overrideProposal?: string, unresolved[{message, reason}]}`; `postValidate` rejects `durationSec`, `references`, an unknown dialogue speaker, a prompt over the manifest's `promptMaxChars`, and any field no issue names |
+| ~~`prompt.rewriteWithSkills`~~ (not built, PLAN Open item, A-V17-1; DL-14's Claude rewrite path has no step) | DL-14, skill mode rewrite | none | 3 | medium | `{prompt, negativePrompt?, charCount}` |
 | `preflight.check` | DL-10 (Check button) | Read,Glob,Grep | 4 | medium | `{ok, issues[{type: context_conflict\|content_risk\|continuity, severity, note, field?}]}` |
-| `draft.review` | DL-10 | Read,Glob,Grep | 8 | medium | `{verdict: pass\|warn\|fail, issues[{type: face\|outfit\|action\|camera\|lighting\|other, severity: low\|med\|high, note, frame?}]}` |
+| `take.review` (DL-117, replaces the unbuilt `draft.review`, DL-10) | `take.review` command, on press only (DL-50) | Read,Glob,Grep | 8 | medium | `{scores: {identity, action, camera, look, technical: 1–5}, issues[{axis, category, severity, description, fixInstruction, likelyCause, frame?}], summary}` (`TakeReviewOutputSchema` in `packages/schema/src/review.ts`; `category`, `severity`, `likelyCause` are the DL-100 values) |
 | `take.revise` (DL-99, replaces `take.reviseAfterReject`, all card kinds) | Regenerate from issues | Read,Glob,Grep | 4 | medium | `{prompt or spec, changeNote}` (only the parts the issues name change) |
 | `take.analyzeIssue` (DL-99) | Report issue | Read,Glob,Grep | 4 | medium | `{issues[{category, severity, description, fixInstruction, likelyCause}], summary}` |
 | `sheet.inspect` (DL-98) | Inspect sheet | Read,Glob,Grep | 4 | medium | `{issues[{category, severity, note, region?}], suggestions[]}` |
 | `content.rewrite` | after `content_rejected` | none | 3 | medium | `{spec: ShotSpec, prompt, changeNote}` |
-| `filmContext.update` | after script / sheets / scenes approval | none | 3 | low | `{markdown, changeSummary}` |
+| `filmContext.update` | on press (Film context dialog; A-V17-3) | none | 3 | low | `{markdown, changeSummary}` |
 | `lesson.propose` | grouped issues reach the DL-100 rule, or "Remember this" | none | 2 | low | `{lessonId?: string, lesson: string \| null}` (returns the existing id when it already covers the issues) |
+| `look.derive` (DL-111) | `style.derive` command (V3-T05): Claude proposes the six style-axis texts; nothing is stored, the user edits and locks them | none | 3 | low | `{axes: {lens, light, palette, filmLook, texture, pace}}`, each 1–120 chars; input `{description?: string ≤ 2000 chars, imageAssetId?}` (at least one; the image is attached, vision, as `sheet.writePrompt`); instructions inline in `packages/core/src/llm/steps/look-derive.ts`; the run is logged on the root film node |
+
+**Planned steps (film workflow v2; none built).** Each row is a contract fixed before code. Every step starts a fresh session and gets its context by the §9 assembly; the context budget is that assembly's per-step cap, set in the owning slice's card and not here. "Demo output" means the step has a sibling `<name>.demo.ts` exporting a deterministic `demoOutput(input)` validated against the output schema in the step's test (film-workflow CONVENTIONS; suspended while V1 is paused, due when V1 resumes). Skill files are built-in skills under `apps/desktop/resources/skills/<skill>/SKILL.md`, written fresh by the owning card.
+
+| Step | Slice row | Input | Output zod schema (built in its slice) | Skill file | Context budget | Demo output |
+|---|---|---|---|---|---|---|
+| `treatment.write` | built (V5-T11; `treatment.write`, `packages/core/src/commands/treatment/write.ts`) | the idea (when one exists), the current script, the film brief, video type and effective profile, style axes | `TreatmentWriteOutputSchema` (the `Treatment` of 02: three candidate structures with the reason for the chosen one, logline, subject, goal, opening question, arc, ending answer, benchmark, shot list with reason per shot, beat sheet) | none (inline; instructions in `packages/core/src/llm/steps/treatment-write.ts`; DL-121) | §9 assembly (§9 row `treatment.write`); effort `high`, max turns 3, tools none, step timeout (no other cap); the step stores the file and the `draft` stage row in the run's transaction, a failed run stores nothing; `postValidate`: every `beats.atSec` ≤ the film length, every `beatIndex` in range | required |
+| `script.review` | V5-T05 (built; `script.review`, `packages/core/src/commands/script/review.ts`) | the current script, the treatment when present, brief, video type | `ScriptReviewOutputSchema` (`ScriptReviewOutput`, 03 `script`: summary and at most 30 problems; no rewrite) | none (inline; instructions in `packages/core/src/llm/steps/script-review.ts`; DL-121) | §9 assembly (§9 row `script.review`); effort `high`, max turns 3, tools none; `postValidate` refuses a `sceneNumber` above the scene count when scenes exist; refused `invalid_request` prefix `no_script:` before any run when the film has no script version | required |
+| `scene.plan` | built (V6-T02) | scene, scene bible, treatment, profile | `ScenePlanOutputSchema` (intent, coverage list, camera moves, signature shot candidate, move variety) | none (inline; instructions in `packages/core/src/llm/steps/scene-plan.ts`) | §9 assembly; this scene's slugline, summary, text, its bible, the effective profile's `shotRules`, the `CAMERA_MOVES` list; no other scene; effort `high`, max turns 3, tools none | required |
+| `scene.bible` | built (V6-T11) | scene, script context, subjects | `SceneBibleOutputSchema` (place, time, weather, light, who is present, what carries over) | none (inline; instructions in `packages/core/src/llm/steps/scene-bible.ts`) | §9 assembly; this scene's slugline, summary, text, its subjects (name, kind, description), the previous scene's bible by `order_key` when one exists; no other scene text; effort `medium`, max turns 3, tools none | required |
+| `take.review` | DL-117 (`packages/core/src/commands/take/review.ts`) | take frames, shot spec, cuts, sent prompt, locked sheets, rubric | `TakeReviewOutputSchema` (rubric scores per axis, issues) | none (inline; instructions in `packages/core/src/llm/steps/take-review.ts`) | §9 assembly; 6 sampled frames, the shot's ShotSpec and cuts, the prompt Generate sends (`shot.promptPreview` reader), the locked sheets of its subjects, the rubric text; vision, scope film, effort `medium`, max turns 8 (C-5), tools Read,Glob,Grep | required |
+| `take.endState` | V8-T11 | the take's last-frame `keyframe` asset, shot `subjectAction`, last cut `action`, `shot_look` subject names | `TakeEndStateOutputSchema` (pose, position, light 1–200, props) | inline instructions in `packages/core/src/llm/steps/take-end-state.ts`, no SKILL.md (DL-119) | vision step (DL-117 pattern); scope film; tools Read/Glob/Grep; max turns 4; effort low; §9 | not applicable |
+| `sound.plan` | V12-T09 (built; `scene.writeSoundPlan`) | scene, scene bible, its cuts, profile | `SoundPlanOutputSchema` (`{plan: SoundPlan}`; ambience, foley, music state, an entry per cut, silences, J/L transitions, `isTurn`) | none (inline; instructions in `packages/core/src/llm/steps/sound-plan.ts`) | §9 assembly; this scene's slugline, summary, bible, its shots in `order_key` order with each cut's `ord`, `startSec`, `endSec`, `action`, `dialogue`, the effective profile's `soundRules`, the previous scene's `music.state` when it has a plan; no other scene's text; effort `medium`, max turns 3, tools none; `postValidate`: every cut has at least one entry, no unknown shot or cut | required |
+| `director.review` | V12-T05 (built; `director.review`, `packages/core/src/commands/director/review.ts`) | film brief, video type and profile, per-scene summaries, sound plan summary, lint findings, failed-review counts | `DirectorReviewOutputSchema` (one batched fix list, at most 30) | none (inline; instructions in `packages/core/src/llm/steps/director-review.ts`) | §9 assembly; effort `high`, max turns 3, tools none, no cap on the run beyond the step timeout; `postValidate` refuses an unknown scene or shot id and a `film` target with an id; V5 adds the treatment summary (DL-121) | required |
 
 `script.extract` fields:
 
 | Object | Fields | Missing rule |
 |---|---|---|
+| sequence (DL-106) | `title, actLabel, summary, sceneNumbers[]` (every scene in exactly one sequence; one implicit sequence when the script gives no structure) | unknown → `null` |
 | scene | `number, slugline, summary, characters[], location, estDurationSec, dialogue[{speaker, text, parenthetical}]` | unknown → `null`; `missing: string[]` lists null fields, computed by Kine in code (DL-27) |
 | subject | `kind, name, role, ageRange, look, personality, voiceDescription, firstSceneNumber` | same plus `inferred: string[]`; instruction (DL-86): characters' fields are stated or inferred from the script, never invented names, scenes or locations; locations and props fill `look` only, other fields null |
 
@@ -356,32 +378,44 @@ The film **guide** (`context/guide.md`, DL-97) is separate: user-owned, written 
 | Rule | Decision |
 |---|---|
 | Size | target < 2,000 words; `filmContext.update` instructed to stay under; engine warns > 2,500 |
-| Updates | after script approval, sheet lock, scenes approval → `filmContext.update`; diff shown, applied on user accept |
+| Updates | no automatic run after script, sheet or scenes approval (PLAN Open item); the Film settings node's "Film context" dialog (DL-132) runs `filmContext.update {mode: 'propose'}` on press, shows the proposal and its change summary, and writes only on Accept (`mode: 'write'`, source `llm`); a size warning above 2,500 words is shown in the dialog (A-V17-3) |
 | History | each revision saved to `context/history/NNN.md`, row in `film_context_rev` |
 | User edits | allowed any time (`filmContext.update` command, source `user`) |
 | Lessons | `lesson.propose` → `lesson(status=proposed)`; `lesson.approve` makes it retrievable by scope (DL-100); nothing is appended to film.md |
 
 ## 9. Per-call context assembly
 
+**Treatment summary (V5, DL-121).** `treatmentSummary(treatment)` adds the treatment's logline, chosen structure name, arc and beats, at most 2,000 characters, to the contexts of `scene.plan`, `director.review` and `script.extract` when `context/treatment.json` exists; without a treatment those contexts are unchanged.
+
 **Film preamble (DL-97):** every step declares `scope` (`film`, `studio`, `app`) in `defineStep`; the runner prepends `filmPreamble` (guide.md + film.md when it exists + the style block + the "Follow the Film guide" instruction) to every `film` step, so rows below that list film.md get it from the preamble, and steps never assemble it themselves. `studio.refinePrompt` is `studio` scope. `film.md` is included **in the prompt text** (saves a tool turn). Images are passed as project-relative paths for `Read`.
+
+**Film preferences and benchmark (DL-111):** after the guide the preamble adds a "# Film preferences" block (`preferencesBlock` in `project/preferences.ts`; only for a film that stored preferences; a `Video type: <label>` line, then each field as `label: value`, custom fields last) and, when a benchmark is set, a "# Benchmark" block ("Learn: …", "Do not take: …", an empty part omitted, then "References teach film grammar only; never copy their story, characters or images.").
 
 | Step | Gets | Excludes |
 |---|---|---|
 | idea.expand | idea fields | — |
 | script.write | idea + synopsis + acts, skills | — |
-| script.extract | script text; the guide (preamble, DL-97) | film.md (not yet) |
-| scene.splitShots | built (S2-T13, `split-shots.ts` `buildContext`): slugline, summary, scene text, `maxDurationSec`. Target (not built): film.md, scene dialogue, target model capability card | other scenes, full script |
+| script.extract | script text; the guide (preamble, DL-97); V5: the treatment summary | film.md (not yet) |
+| scene.splitShots | built (S2-T13, `split-shots.ts` `buildContext`): slugline, summary, scene text, `maxDurationSec`, the scene's `sceneConstantsBlock(bible)` when a bible exists (V6-T11). Target (not built): film.md, scene dialogue, target model capability card | other scenes, full script |
 | shot.writePrompts | film.md, scene summary, approved specs of previous/next shot, referenced looks (descriptions + sheet paths), skills, capability card | other scenes |
+| shot.fixIssues | film.md, the shot's ShotSpec and `prompt_override`, the chosen issues, capability card | other shots, other scenes |
 | prompt.rewriteWithSkills | formatted prompt, ShotSpec, skills (ordered), capability card | — |
 | preflight.check | film.md, ShotSpec, ref list | — |
-| draft.review | ShotSpec, frame paths, locked sheet paths per character | film.md except continuity rules |
+| take.review (DL-117) | 6 sampled frames, ShotSpec, its cuts, the prompt Generate sends, locked sheet paths of its subjects, the rubric text | film.md except continuity rules |
+| take.endState (V8, DL-119) | the take's last-frame `keyframe` image path (`media/last-frame.ts` layout), the shot's `subjectAction`, its last cut's `action`, the names of its `shot_look` subjects | the rest of the film, other shots, film.md beyond the preamble |
 | take.revise | source prompt/ShotSpec, the selected issues, capability card, matched lessons (preamble, unless "without lessons") | the raw user note |
 | take.analyzeIssue | output image or ~6 sampled frames, `request_json`, locked sheets of its subjects, guide Visual style, the note | full video |
+| sound.plan (V12) | this scene's slugline, summary and bible; its shots in `order_key` order with each cut's `ord`, `startSec`, `endSec`, `action`, `dialogue`; the effective profile's `soundRules`; the previous scene's `music.state` when it has a plan | every other scene's text |
+| treatment.write (V5) | the idea (premise, logline, synopsis, acts) when an Idea exists; the current script version text (first 120,000 characters, says so when cut) when one exists; the film brief; the video type label; the effective profile's `structureOptions` and `defaultLengthSec`; the preferences `lengthSec`, `aspectRatio`, `mustHaveShots`; the benchmark note; the style lock axes. Refused `invalid_request` prefix `no_source:` before any run when there is neither a premise nor a script | other film files, media |
+| script.review (V5) | the current script text (120,000-character cap as above); the treatment when present; the film brief; the video type label and `structureOptions` | scene bibles, plans, media |
+| director.review (V12) | the treatment summary (V5); the film brief (DL-97); the video type label and effective profile; per scene (by `order_key`, at most 80; a longer film sends the first 80 and says so) slugline, summary cut to 300 chars, plan intent, sound plan ambience, music state and silence count; the findings of `director.coverage`, `director.sound`, `director.pacing`; per scene the count of takes whose `ReviewRecord.review.pass` is false (DL-117) | script text, frames, take media |
+| scene.bible (V6) | this scene's slugline, summary, text; its subjects (name, kind, description); the previous scene's bible by `order_key` when one exists (for "carries over") | every other scene's text |
+| scene.plan (V6) | this scene's slugline, summary, text and bible; the effective profile's `shotRules`; the `CAMERA_MOVES` list; V5: the treatment summary | every other scene's text |
 | content.rewrite | ShotSpec, provider rejection message | — |
 
 **Capability card** (generated from the manifest, [05](05-provider-layer.md)): `promptMaxChars`, reference syntax (e.g. `[Image1]`, `@name`, "Image 1"), duration range, aspect ratios, first/last frame support, native audio, negative-prompt mode, camera vocabulary.
 
-## 10. Draft review flow
+## 10. Take review flow
 
 ```mermaid
 sequenceDiagram
@@ -391,14 +425,16 @@ sequenceDiagram
   T->>M: draft take ready
   M->>M: ffmpeg frames at 10/35/65/90% → assets role=frame_sample
   alt user pressed Review (DL-10)
-    M->>L: draft.review(frames, sheets, ShotSpec)
+    M->>L: take.review(frames, sheets, ShotSpec, cuts, prompt, rubric)
     L->>L: claude -p (Read frames + sheets)
-    L-->>T: verdict → take.review_json
-    T-->>T: event take.upserted → card flag (warn/fail)
+    L-->>T: scores + issues → take.review_json, issue rows (source review)
+    T-->>T: event take.upserted → card flag (a pass or fail)
   else manual
-    Note over M,L: user presses "Review draft" → take.review
+    Note over M,L: user presses Review → take.review
   end
 ```
+
+Review runs only when the user presses Review (DL-50); no ready take is reviewed on its own. Pass means every rubric axis ≥ `RUBRIC_PASS_LINE` (3). Media checks (`take.runQc`) are free ffmpeg work and do not use this flow ([10-storage-media §5](10-storage-media.md#5-proxies-posters-frames)).
 
 ## 11. Logging
 

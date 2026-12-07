@@ -1,4 +1,8 @@
 import * as z from "zod";
+import { SceneBibleSchema } from "../scene-bible";
+import { SoundPlanSchema } from "../sound-plan";
+import { ScenePlanSchema } from "../scene-plan";
+import { StageStatusSchema } from "../stage";
 import { UlidSchema } from "../ids";
 import { defineQuerySchemas } from "./map";
 import { SHOT_STATES } from "../events/shot";
@@ -32,6 +36,9 @@ export const CardSnapshotSchema = z.strictObject({
   take_count: z.number().int(),
   /** W23: folder name of the previous shot a chained card waits for ("SH02"), else null. */
   waitingOn: z.string().nullable().optional(),
+  /** V14-T11: the shot's model against the catalogue; `replacementModelId` is the same provider's newest `ga` model of the kind. */
+  modelHealth: z.enum(["ok", "deprecated", "removed"]).optional(),
+  replacementModelId: z.string().optional(),
 });
 export const TakeSnapshotSchema = z.strictObject({
   id: z.string(),
@@ -66,7 +73,7 @@ export const AttemptSnapshotSchema = z.strictObject({
 // asset id (`app-media://`); nothing here is a URL, a path or a key.
 export const SceneDetailPayloadSchema = z.strictObject({ sceneId: UlidSchema });
 
-export const SCENE_ROW_STATUSES = ["not_approved", "approved", "in_progress", "all_shots_approved"] as const;
+export const SCENE_ROW_STATUSES = ["not_approved", "reopened", "approved", "in_progress", "all_shots_approved"] as const;
 
 /** The look a scene uses for a subject: `scene_subject.look_id` once frozen, else the first locked look (A-6), else null. */
 export const SceneLookUsedSchema = z.strictObject({
@@ -113,6 +120,13 @@ export const SceneDetailResultSchema = z.strictObject({
   }),
   approved: z.boolean(),
   shotsNodeId: z.string().nullable(),
+  /** V6-T01: the scene bible; null until set or written. Optional in the type so renderer fixtures that predate V6 still type-check; the engine always sends it. */
+  bible: SceneBibleSchema.nullable().optional(),
+  /** V6-T02: the director plan and the status of its `scene:plan` row; null without one. Optional for the same reason as `bible`. */
+  plan: ScenePlanSchema.nullable().optional(),
+  planStage: StageStatusSchema.nullable().optional(),
+  /** V12-T01: the sound plan; null when unset or stored invalid. Optional for the same reason as `bible`. */
+  soundPlan: SoundPlanSchema.nullable().optional(),
 });
 export type SceneDetailResult = z.output<typeof SceneDetailResultSchema>;
 export type SceneSubjectUse = z.output<typeof SceneSubjectUseSchema>;

@@ -8,14 +8,14 @@ test('PV5 This month shows the reported spend, and is absent when spend is null'
   await expect(detail).toContainText('Running now');
   await expect(detail).toContainText('This month');
   await expect(detail).toContainText('$42.10');
-  await page.locator('[data-provider-row="minimax"]').click().catch(() => undefined);
+  await page.getByRole('row', { name: /^MiniMax/ }).click({ trial: true }).catch(() => undefined);
   await expect(detail.getByText('Spend is shown only when the provider reports it.')).toBeVisible();
 });
 
 test('PV5 a provider with no reported spend shows no This month line', async ({ page }) => {
   await page.goto('/?fixture=providers-list&source=live');
   // Kling is paused with a key and no reported spend: select it.
-  await page.locator('[data-provider-row="kling"]').click();
+  await page.getByRole('row', { name: 'Kling: Paused' }).click();
   const detail = page.locator('[data-provider-detail="kling"]');
   await expect(detail).toBeVisible();
   await expect(detail).not.toContainText('This month');

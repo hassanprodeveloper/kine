@@ -13,14 +13,14 @@ const openElement = async (page: Page, name: string) => {
   await page.goto('/?fixture=canvas-node-spec&source=live');
   await page.getByTestId('element-card').filter({ hasText: name }).click();
   const panel = page.getByRole('complementary', { name: 'Element details' });
-  await expect(panel.locator('.k-inspector__title')).toHaveText(name);
+  await expect(panel.locator('[data-panel="title"]')).toHaveText(name);
   return panel;
 };
 
 const open = async (page: Page) => {
   const node = await openElement(page, 'Nadia');
   await node.getByRole('button', { name: 'Add variant' }).click();
-  await node.getByRole('button', { name: 'Upload' }).click();
+  await node.getByRole('button', { name: 'Upload', exact: true }).click();
   return page.getByRole('dialog', { name: 'Upload sheet' });
 };
 
@@ -57,7 +57,7 @@ test('R7 upload (G1): focus moves into the panel, Tab stays inside, Esc closes a
   }
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
-  await expect(page.getByRole('complementary', { name: 'Element details' }).getByRole('button', { name: 'Upload' })).toBeFocused();
+  await expect(page.getByRole('complementary', { name: 'Element details' }).getByRole('button', { name: 'Upload', exact: true })).toBeFocused();
 });
 
 test('R7 upload: Cancel closes without sending anything', async ({ page }) => {

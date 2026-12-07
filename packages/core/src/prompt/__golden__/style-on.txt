@@ -1,0 +1,11 @@
+Ana lights a lantern.
+Shot: MS, low angle, 35mm.
+Movement: slow push.
+Environment: a dim cellar.
+Lighting: warm lantern glow.
+Mood: hushed.
+Style: film look pastel.
+Lock: grain
+Sound: dripping water.
+Continuity: lantern stays lit.
+Avoid: blur

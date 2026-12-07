@@ -45,3 +45,5 @@ export const command = defineCommand({
     return { id: payload.id, name };
   },
 });
+
+export const meta = { riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' } as const;

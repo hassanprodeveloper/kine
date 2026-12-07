@@ -2,7 +2,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SceneDetailResult } from '@kine/schema';
 import { kineStore } from '../store';
-import { approveFlow, changeChips, clock, editFlow, toExchanges, generateVideosFlow, filmLookText, ScenePanelBody, sceneDetailKey, sceneFacts, sceneHeading } from './ScenePanelLive';
+import { ScenePanel } from './design/ScenePanel';
+import { refusalMessage, approveFlow, changeChips, clock, editFlow, toExchanges, generateVideosFlow, filmLookText, ScenePanelBody, sceneDetailKey, sceneFacts, sceneHeading } from './ScenePanelLive';
 
 const detail = (over: Partial<SceneDetailResult> = {}): SceneDetailResult => ({
   id: 's5',
@@ -253,5 +254,53 @@ describe('Edit with Claude (S4-T06, W18, R2, A-34)', () => {
     kineStore.getInitialState().ui = { ...kineStore.getInitialState().ui, projectId: 'p1', sceneEditDraft: { sceneId: 's5', text: 'Give Mara a line.' } };
     expect(html(detail())).toContain('Give Mara a line.');
     expect(html(detail({ approved: true }))).not.toContain('Ask Claude to change this scene');
+  });
+});
+
+describe('scene panel tabs (V6-T05)', () => {
+  it('the live panel draws Scene, Bible, Plan and Sound with the Scene tab on', () => {
+    const out = html(detail());
+    expect(out).toContain('aria-label="Scene tabs"');
+    for (const t of ['Scene', 'Bible', 'Plan', 'Sound']) expect(out).toMatch(new RegExp(`role="tab"[^>]*>${t}<`));
+    expect(out).toContain('Scene text');
+    expect(out).toContain('Approve scene');
+  });
+});
+
+describe('refusal and tab switch (V17-T17, C-08, A-O7, A-O30)', () => {
+  it('a rejected Generate gives the message the panel shows on its alert line', async () => {
+    const press = generateVideosFlow('s5', () => Promise.reject(new Error('plan_not_confirmed: confirm the plan first')), () => null, vi.fn());
+    const msg = await press().then(() => null, (e: unknown) => refusalMessage(e));
+    expect(msg).toBe('plan_not_confirmed: confirm the plan first');
+    expect(refusalMessage('boom')).toBe('boom');
+  });
+
+  it('the Scene tab draft lives in the store, so a tab switch keeps it; Approve sends scene.approve once', async () => {
+    kineStore.setState((s) => ({ ui: { ...s.ui, sceneEditDraft: { sceneId: 's5', text: 'Make it rain.' } } }));
+    // A tab switch only changes the panel's local tab state; nothing clears the store draft.
+    expect(kineStore.getState().ui.sceneEditDraft).toEqual({ sceneId: 's5', text: 'Make it rain.' });
+    const send = vi.fn(() => Promise.resolve(null));
+    const flow = approveFlow('s5', send);
+    flow.open();
+    const first = flow.confirm();
+    void flow.confirm();
+    await first;
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith('s5');
+    expect(kineStore.getState().ui.sceneEditDraft?.text).toBe('Make it rain.');
+  });
+});
+
+describe('generate refusal line renders (V17-T17, C-08)', () => {
+  const noop = () => undefined;
+  const panel = (generateError?: string) =>
+    renderToStaticMarkup(
+      <ScenePanel heading="S05" approved slugline="" facts={[]} summary="" sceneText={[]} characters={[]} locationAndProps={[]} filmLook="" exchanges={[]} draft="" onDraftChange={noop} onSend={noop} onUndo={noop} onApprove={noop} onGenerateVideos={noop} onClose={noop} {...(generateError === undefined ? {} : { generateError })} />,
+    );
+  it('the message shows on the alert line under Generate videos, and not otherwise', () => {
+    const out = panel('plan_not_confirmed: confirm the plan first');
+    expect(out).toContain('role="alert"');
+    expect(out).toContain('plan_not_confirmed: confirm the plan first');
+    expect(panel()).not.toContain('role="alert"');
   });
 });

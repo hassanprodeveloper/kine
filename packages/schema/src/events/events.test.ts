@@ -5,17 +5,28 @@ const samples: Record<string, unknown> = {
   "project.updated": { name: "A", paused_reason: null, settings: { timelineFps: 24 } },
   "node.upserted": { type: "script", state: "ready", approval: "none", x: 1, y: 2.5, state_reason: null },
   "node.removed": {},
+  "app.updateAvailable": { version: "1.2.0", url: "https://github.com/o/r/releases/tag/v1.2.0", prerelease: false, publishedAt: null },
   "script.version.added": { id: "s1", version: 1, approved_at: null },
   "script.approved": { id: "s1", version: 1, approved_at: 10 },
   "subject.upserted": { kind: "character", name: "Ali", slug: "ali", node_id: "n1" },
   "subject.removed": {},
+  "idea.upserted": { node_id: "n1", logline: "L" },
+  "lesson.upserted": { status: "retired", regress_count: 2 },
   "look.upserted": { subject_id: "s1", name: "default", locked_sheet_asset_id: null },
   "look.removed": { id: "l1", subjectId: "s1" },
+  "stage.updated": { projectId: "p1", stage: "shot", subjectId: "h1", status: "needs_review", previousStatus: null, reason: "invalidated" },
+  "notification.raised": { kind: "drafts_ready", title: "Drafts ready", body: "Scene 12: 8 drafts ready for review", target: { projectId: "p1", sceneId: "s1" } },
+  "stage.invalidated": { subject: { type: "shot", id: "h1" }, stage: "shot", because: "asset:a1" },
   "identity.updated": { look_id: "l1", status: "pending", external_id: null },
   "scene.upserted": { order_key: "a0", slugline: "INT. ROOM", summary: null },
   "scene.removed": {},
+  "sequence.upserted": { ord: 1, status: "approved", act_label: null },
+  "sequence.removed": {},
   "scene.reordered": { order_key: "a1" },
+  "scene.reopened": { projectId: "p1", sceneId: "s1", invalidatedCount: 2 },
   "shot.upserted": { scene_id: "x", duration_sec: 5, chain_prev: false, status: "draft_spec" },
+  "shot.removed": {},
+  "shot.reordered": { order_key: "a0" },
   "card.upserted": { kind: "shot_video", take_count: 2, selected_take_id: null },
   "take.upserted": { kind: "draft", status: "downloading", usage: { tokens: 3 }, approved_at: null },
   "attempt.updated": {
@@ -33,6 +44,7 @@ const samples: Record<string, unknown> = {
   "download.progress": { assetId: "a", bytesDone: 1, bytesTotal: 10 },
   "llm.progress": { runId: "r", phase: "thinking" },
   "export.progress": { exportId: "e", pct: 50 },
+  "export.updated": { exportId: "e", state: "done", progress: 100, out_rel_path: "film_all_20261204", error: null },
   "studio.updated": { refineState: "done", refineNote: null, refinedPrompt: "p", deletedAt: null },
 };
 
@@ -47,7 +59,7 @@ describe("event catalogue", () => {
   });
 
   it.each(Object.keys(samples))("%s rejects unknown fields (no passthrough, no raw provider data)", (type) => {
-    expect(eventSchemas[type]!.safeParse({ ...(samples[type] as object), url: "https://x" }).success).toBe(false);
+    expect(eventSchemas[type]!.safeParse({ ...(samples[type] as object), providerUrl: "https://x" }).success).toBe(false);
   });
 
   it("rejects values outside the status enums", () => {

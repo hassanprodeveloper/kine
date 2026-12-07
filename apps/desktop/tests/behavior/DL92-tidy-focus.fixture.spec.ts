@@ -31,7 +31,7 @@ async function tidied(page: Page): Promise<void> {
 }
 
 async function zoomOutTo40(page: Page): Promise<void> {
-  const out = page.locator('.k-zoom').getByRole('button', { name: 'Zoom out' });
+  const out = page.getByRole('toolbar', { name: 'Zoom' }).getByRole('button', { name: 'Zoom out' });
   for (let i = 0; i < 30 && (await scale(page)) > 0.42; i++) await out.click();
   await settle(page);
   expect(await scale(page)).toBeLessThan(0.7);
@@ -49,7 +49,7 @@ test('DL92 Tidy up with the Scenes node selected zooms to >= 70 % and centres it
   const scenes = page.getByTestId('scenes-node');
   await scenes.click({ force: true });
   await expect(page.locator('.react-flow__node').filter({ has: scenes })).toHaveClass(/selected/);
-  await page.locator('.k-ctoolbar').getByRole('button', { name: 'Tidy up' }).click();
+  await page.getByRole('toolbar', { name: 'Canvas tools' }).getByRole('button', { name: 'Tidy up' }).click();
   await tidied(page);
   const { dx, dy } = await centreOffset(page, page.locator('.react-flow__node').filter({ has: scenes }));
   expect(Math.abs(dx)).toBeLessThanOrEqual(4);
@@ -63,13 +63,13 @@ test('DL92 with nothing selected Tidy up centres the first pipeline node; Fit to
     const st = (window as unknown as { __kineStore: { setState(f: (s: { ui: object }) => object): void } }).__kineStore;
     st.setState((s) => ({ ui: { ...s.ui, selection: null, rightPanel: null } }));
   });
-  await page.locator('.k-ctoolbar').getByRole('button', { name: 'Tidy up' }).click();
+  await page.getByRole('toolbar', { name: 'Canvas tools' }).getByRole('button', { name: 'Tidy up' }).click();
   await tidied(page);
   const first = page.locator('.react-flow__node').filter({ has: page.getByTestId('idea-node') });
   const { dx, dy } = await centreOffset(page, first);
   expect(Math.abs(dx)).toBeLessThanOrEqual(4);
   expect(Math.abs(dy)).toBeLessThanOrEqual(4);
-  await page.locator('.k-ctoolbar').getByRole('button', { name: 'Fit to screen' }).click();
+  await page.getByRole('toolbar', { name: 'Canvas tools' }).getByRole('button', { name: 'Fit to screen' }).click();
   await settle(page);
   const pane = (await page.locator('.react-flow').boundingBox())!;
   const nodes = page.locator('.react-flow__node');

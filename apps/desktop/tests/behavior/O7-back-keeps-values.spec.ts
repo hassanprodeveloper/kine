@@ -7,7 +7,7 @@ test('O7 a key draft typed on Providers survives leaving and coming back', async
   const key = page.getByLabel('Kling key', { exact: true });
   await key.fill('draft-key-1234');
   const steps = page.getByRole('list', { name: 'Setup steps' });
-  await steps.getByRole('listitem').filter({ hasText: 'Claude Code' }).click();
+  await steps.getByRole('button', { name: 'Claude Code' }).click();
   await expect(page.locator('[data-step="providers"]')).toHaveCount(0);
   // The Claude Code check passes in the seed; nothing auto-advances (A-21), so Continue moves on to Providers.
   await page.getByRole('button', { name: 'Continue' }).click();

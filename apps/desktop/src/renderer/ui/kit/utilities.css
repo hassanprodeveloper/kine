@@ -1,0 +1,188 @@
+@layer utilities {
+  /* utility that creates a button-like element, which can be optionally selected (U0-T03: Kine tokens, one accent) */
+  .button-base {
+    --button-face: var(--button-background);
+    --button-face-hover: var(--button-background-pressed);
+    --button-text: var(--text);
+    --button-edge: var(--button-border-color);
+
+    background: var(--button-face);
+    color: var(--button-text);
+    --kit-shadow: inset 0 0 0 1px var(--button-edge);
+    box-shadow:var(--kit-shadow);
+    outline: none;
+    transition: background-color 120ms, color 120ms;
+    forced-color-adjust: none;
+    -webkit-tap-highlight-color: transparent;
+
+    &:where([data-hovered]) {
+      --button-face: var(--button-face-hover);
+    }
+
+    &:where([data-pressed]) {
+      --button-face: var(--button-face-hover);
+    }
+
+    &:where([data-focus-visible]) {
+      outline: 2px solid var(--focus-ring-color);
+      outline-offset: 2px;
+    }
+
+    &:where([data-selected]) {
+      --button-face: var(--highlight-background);
+      --button-face-hover: var(--highlight-background-pressed);
+      --button-edge: var(--highlight-background);
+      --button-text: var(--highlight-foreground);
+
+      &:where([data-hovered], [data-pressed]) {
+        --button-face: var(--highlight-background-pressed);
+      }
+    }
+
+    &:where([data-disabled]) {
+      --button-face: var(--button-background);
+      --button-face-hover: var(--button-background);
+      --button-edge: var(--border-color-disabled);
+      --button-text: var(--text-color-disabled);
+      scale: 1;
+    }
+
+    @media (forced-colors: active) {
+      --button-face: ButtonFace;
+      --button-text: ButtonText;
+      --button-edge: ButtonBorder;
+
+      &:where([data-selected]) {
+        --button-face: Highlight;
+        --button-text: HighlightText;
+        --button-edge: Highlight;
+      }
+
+      &:where([data-disabled]) {
+        --button-text: GrayText;
+        --button-edge: GrayText;
+      }
+    }
+  }
+
+  /* utility that creates a small indicator, such as a checkbox, radio, switch, or slider thumb */
+  .indicator {
+    --indicator-color: var(--gray);
+    --indicator-background: oklch(
+      from var(--indicator-color) var(--lightness-100) var(--chroma-100) h
+    );
+    --indicator-border: oklch(from var(--indicator-color) var(--lightness-800) var(--chroma-800) h);
+    --indicator-drop-shadow: 0 0;
+
+    background: var(--indicator-background);
+    --kit-shadow: inset 0 0 0 1px var(--indicator-border),
+      /* border */ inset 0 2px 0 white,
+      /* top specular highlight */ inset 0 -4px 2px
+        oklch(from var(--indicator-color) 30% c h / 0.08),
+      /* inner gradient */ var(--indicator-drop-shadow);
+    box-shadow:var(--kit-shadow); /* optional drop shadow */
+    :root[data-theme="dark"] & {
+      --kit-shadow: inset 0 1px 0 color-mix(in oklab, var(--kit-white) 40%, transparent),
+        /* top specular highlight */ inset 0 4px 2px color-mix(in oklab, var(--kit-white) 10%, transparent),
+        /* inner shadow */ inset 0 0 0 1px var(--indicator-border),
+        /* border */ var(--indicator-drop-shadow);
+      box-shadow:var(--kit-shadow); /* optional drop shadow */
+    }
+
+    @media (forced-colors: active) {
+      --indicator-background: ButtonFace;
+      --indicator-border: ButtonBorder;
+      --kit-shadow: inset 0 0 0 1px var(--indicator-border);
+      box-shadow:var(--kit-shadow);
+    }
+
+    [data-selected] > &,
+    [data-indeterminate] > & {
+      --indicator-color: var(--highlight-background);
+      --indicator-background: var(--indicator-color);
+      --indicator-highlight: color-mix(in oklab, var(--kit-white) 30%, transparent);
+      --indicator-shadow: oklch(from var(--indicator-color) 45% c h);
+      --indicator-border: var(--indicator-background);
+      --kit-shadow: inset 0 -1px 0 var(--indicator-shadow),
+        /* bottom shadow */ inset 0 0 0 1px var(--indicator-border),
+        /* border */ inset 0 2px 0 var(--indicator-highlight),
+        /* top specular highlight */ var(--indicator-drop-shadow);
+      box-shadow:var(--kit-shadow); /* optional drop shadow */
+
+      :root[data-theme="dark"] & {
+        --indicator-highlight: color-mix(in oklab, var(--kit-white) 50%, transparent);
+        --indicator-gradient: color-mix(in oklab, var(--kit-white) 12%, transparent);
+        --kit-shadow: inset 0 1px 0 var(--indicator-highlight),
+          /* top specular highlight */ inset 0 4px 2px var(--indicator-gradient),
+          /* inner gradient */ inset 0 0 0 1px var(--indicator-border),
+          /* border */ var(--indicator-drop-shadow);
+        box-shadow:var(--kit-shadow); /* optional drop shadow */
+      }
+
+      @media (forced-colors: active) {
+        box-shadow:none;
+      }
+    }
+
+    &[data-invalid],
+    [data-invalid] > & {
+      --indicator-color: var(--invalid-color);
+
+      @media (forced-colors: active) {
+        --indicator-border: var(--invalid-color);
+      }
+    }
+
+    &[data-focus-visible],
+    [data-focus-visible] > & {
+      outline: 2px solid var(--focus-ring-color);
+      outline-offset: 2px;
+    }
+
+    &[data-disabled],
+    [data-disabled] > & {
+      background: var(--field-background);
+      --kit-shadow: inset 0 0 0 1px var(--border-color-disabled);
+      box-shadow:var(--kit-shadow);
+    }
+  }
+
+  /* utility for form fields and slider/progress tracks: field surface with a 1px control border (P0-5: flat, no inner shadow, no heavier grey fill) */
+  .inset {
+    --inset-background: var(--field-background);
+    --inset-border: var(--field-border-color);
+    --inset-border-size: 1px;
+
+    background: var(--inset-background);
+    --kit-shadow: inset 0 0 0 var(--inset-border-size) var(--inset-border);
+    box-shadow:var(--kit-shadow);
+    forced-color-adjust: none;
+
+    &:where([data-hovered], [data-pressed]) {
+      --inset-border: var(--border-color-hover);
+    }
+
+    @media (forced-colors: active) {
+      --inset-border: ButtonBorder;
+      --kit-shadow: inset 0 0 0 var(--inset-border-size) var(--inset-border);
+      box-shadow:var(--kit-shadow);
+    }
+
+    &:where([data-invalid]) {
+      --inset-border: var(--invalid-color);
+    }
+
+    &:where([data-disabled]) {
+      --kit-shadow: inset 0 0 0 1px var(--border-color-disabled);
+      box-shadow:var(--kit-shadow);
+    }
+
+    &.track {
+      @media (forced-colors: active) {
+        --inset-background: Field;
+        --inset-border: ButtonBorder;
+        --inset-border-size: 1px;
+      }
+    }
+  }
+}

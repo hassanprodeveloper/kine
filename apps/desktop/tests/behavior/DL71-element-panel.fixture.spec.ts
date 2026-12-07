@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 // the scene panel; Esc closes the panel.
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Element details' });
 const card = (page: Page, name: string) => page.getByTestId('elements-node').getByTestId('element-card').filter({ hasText: name });
-const tab = (page: Page, name: string) => panel(page).getByRole('group', { name: 'Element tabs' }).getByRole('button', { name, exact: true });
+const tab = (page: Page, name: string) => panel(page).getByRole('tablist', { name: 'Element tabs' }).getByRole('tab', { name, exact: true });
 
 async function open(page: Page): Promise<void> {
   await page.goto('/?fixture=canvas-full-pipeline&source=live');
@@ -18,7 +18,7 @@ test('DL71 pressing a card opens the panel on Looks and marks the card pressed',
   await card(page, 'Ali').click();
   await expect(panel(page)).toBeVisible();
   await expect(panel(page)).toContainText('Ali');
-  await expect(tab(page, 'Character sheets')).toHaveAttribute('aria-pressed', 'true');
+  await expect(tab(page, 'Character sheets')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('element-looks')).toBeVisible();
   await expect(card(page, 'Ali')).toHaveAttribute('data-pressed', 'true');
 });
@@ -27,19 +27,19 @@ test('DL71 the tabs switch between Looks, Details and Scenes', async ({ page }) 
   await open(page);
   await card(page, 'Ferry deck').click();
   await tab(page, 'Details').click();
-  await expect(tab(page, 'Details')).toHaveAttribute('aria-pressed', 'true');
-  await expect(tab(page, 'Sheets')).toHaveAttribute('aria-pressed', 'false');
+  await expect(tab(page, 'Details')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab(page, 'Sheets')).toHaveAttribute('aria-selected', 'false');
   await expect(page.getByTestId('element-looks')).toHaveCount(0);
   await tab(page, 'Scenes').click();
-  await expect(tab(page, 'Scenes')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('element-scenes').locator('.k-srow')).toHaveCount(3);
+  await expect(tab(page, 'Scenes')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('grid', { name: 'Scenes' }).getByRole('row')).toHaveCount(3);
 });
 
 test('DL71 a Scenes row opens the scene panel in place of the element panel', async ({ page }) => {
   await open(page);
   await card(page, 'Ferry deck').click();
   await tab(page, 'Scenes').click();
-  await page.getByTestId('element-scenes').locator('.k-srow').first().click();
+  await page.getByRole('grid', { name: 'Scenes' }).getByRole('row').first().click();
   await expect(panel(page)).toHaveCount(0);
   await expect(page.getByRole('complementary', { name: 'Scene details' })).toBeVisible();
 });

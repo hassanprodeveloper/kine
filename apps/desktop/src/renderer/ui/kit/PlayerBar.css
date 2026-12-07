@@ -1,0 +1,25 @@
+@import './theme.css';
+
+.kine-player-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-width: 0;
+}
+
+.kine-player-bar .kine-player-bar__seek {
+  flex: 1;
+  max-width: none;
+  min-width: 0;
+}
+
+.kine-player-bar .react-aria-SliderOutput {
+  display: none;
+}
+
+.kine-player-bar__time {
+  font-family:var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}

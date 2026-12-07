@@ -13,7 +13,17 @@ import { previewRuns } from '../nodes/script/preview';
 import { SkillPicker } from '../skills/SkillPicker';
 import type { SkillScope } from '../skills/useSkillSelection';
 import { ApproveSceneDialog } from './design/ApproveSceneDialog';
-import { ScenePanel, type SceneAsset, type SceneEditExchange, type SceneTextRun } from './design/ScenePanel';
+import { ReopenSceneDialog } from './design/ReopenSceneDialog';
+import { StageStrip, useProjectStages } from './StageStrip';
+import { SpendLine, useSceneSpend } from './SpendLine';
+import { FixRoundSection } from './FixRound';
+import { PackSection } from './PackPreview';
+import { blockedReason, planBlockReason, useProjectNext, useShotsQuoteLabel } from './blocked';
+import { BibleTab } from './BibleTab';
+import { PlanTab } from './PlanTab';
+import { SoundTab } from './SoundTab';
+import { SceneEditForm, durationText } from './SceneEditForm';
+import { ScenePanel, type ScenePanelTab, type SceneAsset, type SceneEditExchange, type SceneTextRun } from './design/ScenePanel';
 
 /** Where a scene's skill selections live (11 §5, Q21): target = the scene id, step `scene.splitShots` or `scene.edit`. */
 export const sceneSkillScope = (projectId: string, sceneId: string, stepId: 'scene.splitShots' | 'scene.edit'): SkillScope => ({ projectId, targetId: sceneId, stepId });
@@ -40,7 +50,7 @@ export function sceneDetailKey(entities: Record<string, Record<string, unknown> 
 }
 
 /** `scene.detail` of one scene, refetched when its key changes; null while loading or when the query fails. */
-export function useSceneDetail(sceneId: string): SceneDetailResult | null {
+export function useSceneDetail(sceneId: string, version = 0): SceneDetailResult | null {
   const projectId = useKine((s) => s.ui.projectId);
   const key = useKine((s) => sceneDetailKey(s.entities, sceneId));
   const [detail, setDetail] = useState<{ sceneId: string; value: SceneDetailResult } | null>(null);
@@ -56,7 +66,7 @@ export function useSceneDetail(sceneId: string): SceneDetailResult | null {
     return () => {
       cancelled = true;
     };
-  }, [projectId, sceneId, key]);
+  }, [projectId, sceneId, key, version]);
   return detail?.sceneId === sceneId ? detail.value : null;
 }
 
@@ -219,6 +229,23 @@ export function approveFlow(sceneId: string, send: (sceneId: string) => Promise<
   };
 }
 
+/** Reopen (ST-09): Confirm sends one `scene.reopen`; a refusal changes nothing; `done` runs after it settles OK so stages are read again. */
+export function reopenFlow(sceneId: string, send: (sceneId: string) => Promise<unknown>, done: () => void): () => Promise<void> {
+  let pending = false;
+  return async () => {
+    if (pending) return;
+    pending = true;
+    try {
+      await send(sceneId);
+      done();
+    } catch {
+      // not shown: no source draws a refusal line (A-11)
+    } finally {
+      pending = false;
+    }
+  };
+}
+
 /**
  * Generate videos of one scene (W20, C5, R5). With no Shots node it sends one `scene.generateVideos` (the node appears in
  * Preparing, nothing is generated); with one it sends nothing and focuses that node. `shotsNodeId` is read at press time, so a
@@ -244,11 +271,17 @@ export function generateVideosFlow(
   };
 }
 
+/** The text of a refused command (G9): the engine's message, else the error's text. */
+export const refusalMessage = (e: unknown): string => (e instanceof Error && e.message !== '' ? e.message : String(e));
+
 /** The scene's Shots node id from the store's scene row (`scene.upserted` patches set it). */
 export const storedShotsNodeId = (sceneId: string): string | null =>
   (kineStore.getState().entities['scenes']?.[sceneId] as { shots_node_id?: string | null } | undefined)?.shots_node_id ?? null;
 
-export function ScenePanelBody({ detail, projectId }: { detail: SceneDetailResult; projectId: string }) {
+export function ScenePanelBody({ detail, projectId, onBibleChanged }: { detail: SceneDetailResult; projectId: string; onBibleChanged?: () => void }) {
+  const [tab, setTab] = useState<ScenePanelTab>('Scene');
+  const [generateError, setGenerateError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const draft = useKine((s) => (s.ui.sceneEditDraft?.sceneId === detail.id ? s.ui.sceneEditDraft.text : ''));
   const [editsVersion, setEditsVersion] = useState(0);
   const edits = useSceneEdits(detail.id, editsVersion);
@@ -278,6 +311,23 @@ export function ScenePanelBody({ detail, projectId }: { detail: SceneDetailResul
       ),
     [detail.id, projectId],
   );
+  const [reopening, setReopening] = useState(false);
+  const [stagesVersion, setStagesVersion] = useState(0);
+  const stages = useProjectStages(stagesVersion);
+  const spend = useSceneSpend(detail.id);
+  const reopen = useMemo(
+    () =>
+      reopenFlow(
+        detail.id,
+        (id) => getKine().command('scene.reopen', { sceneId: id }, `project:${projectId}`),
+        () => setStagesVersion((v) => v + 1),
+      ),
+    [detail.id, projectId],
+  );
+  const next = useProjectNext((detail.approved ? 1 : 0) + (detail.plan ? 2 : 0) + (detail.planStage === 'confirmed' ? 4 : 0));
+  const shotsNodeId = useKine((s) => (s.entities['scenes']?.[detail.id] as { shots_node_id?: string | null } | undefined)?.shots_node_id ?? null);
+  const generateQuote = useShotsQuoteLabel(detail.approved ? shotsNodeId : null);
+  const planReason = planBlockReason(next, detail.id);
   const heading = sceneHeading(detail);
   // A-18 extended to the scene panel: upper-case lines (slugline, cues) are bold runs, as the reference `k-doc` draws them.
   const sceneText = useMemo<SceneTextRun[]>(() => previewRuns(detail.text ?? '').map((r) => ({ text: r.text, ...(r.strong === true ? { bold: true } : {}) })), [detail.text]);
@@ -302,12 +352,64 @@ export function ScenePanelBody({ detail, projectId }: { detail: SceneDetailResul
         onSend={() => void edit.send()}
         onUndo={(editId) => void edit.undo(editId)}
         onApprove={flow.open}
-        // A refusal is not shown here: the button is enabled only after approval, and no source draws an error line (Unspecified).
-        onGenerateVideos={() => void generate().catch(() => undefined)}
+        onReopen={() => setReopening(true)}
+        stageStrip={
+          <>
+            <StageStrip stages={stages} />
+            <SpendLine spend={spend} />
+            <FixRoundSection sceneId={detail.id} />
+            <PackSection sceneId={detail.id} />
+          </>
+        }
+        generateBlockedReason={blockedReason(next, 'shots.generateDrafts', detail.id)}
+        {...(planReason !== null ? { generateQuote: planReason } : generateQuote === null ? {} : { generateQuote })}
+        onGenerateVideos={() => {
+          setGenerateError(null);
+          void generate().catch((e: unknown) => setGenerateError(refusalMessage(e)));
+        }}
+        {...(generateError === null ? {} : { generateError })}
+        sceneEdit={{
+          editing,
+          onEdit: () => setEditing(true),
+          form: (
+            <SceneEditForm
+              initial={{ slugline: detail.slugline ?? '', summary: detail.summary ?? '', duration: durationText(detail.estDurationSec) }}
+              onSave={(changes) => getKine().command('scene.update', { id: detail.id, ...changes }, `project:${projectId}`)}
+              onCancel={() => setEditing(false)}
+            />
+          ),
+        }}
         onClose={() => select(null)}
+        tabs={{
+          active: tab,
+          onChange: (t) => {
+            setGenerateError(null);
+            setTab(t);
+          },
+          body:
+            tab === 'Bible' ? (
+              <BibleTab sceneId={detail.id} projectId={projectId} bible={detail.bible ?? null} characters={detail.characters.map((c) => ({ subjectId: c.subjectId, name: c.name }))} onChanged={onBibleChanged ?? (() => undefined)} />
+            ) : tab === 'Plan' ? (
+              <PlanTab sceneId={detail.id} projectId={projectId} plan={detail.plan ?? null} planStage={detail.planStage ?? null} hasBible={(detail.bible ?? null) !== null} onChanged={onBibleChanged ?? (() => undefined)} />
+            ) : tab === 'Sound' ? (
+              <SoundTab sceneId={detail.id} projectId={projectId} soundPlan={detail.soundPlan ?? null} onChanged={onBibleChanged ?? (() => undefined)} />
+            ) : (
+              <></>
+            ),
+        }}
         shotsSkill={<SkillPicker label="Shots skill" scope={sceneSkillScope(projectId, detail.id, 'scene.splitShots')} />}
         editSkill={<SkillPicker label="Skills" scope={sceneSkillScope(projectId, detail.id, 'scene.edit')} />}
       />
+      {reopening ? (
+        <ReopenSceneDialog
+          heading={heading}
+          onCancel={() => setReopening(false)}
+          onConfirm={() => {
+            setReopening(false);
+            void reopen();
+          }}
+        />
+      ) : null}
       {confirming ? <ApproveSceneDialog heading={heading} onCancel={flow.cancel} onConfirm={() => void flow.confirm()} /> : null}
     </>
   );
@@ -317,7 +419,8 @@ export function ScenePanelBody({ detail, projectId }: { detail: SceneDetailResul
 export function ScenePanelLive() {
   const projectId = useKine((s) => s.ui.projectId);
   const sceneId = useKine((s) => (s.ui.selection?.kind === 'scene' ? s.ui.selection.id : null));
-  const detail = useSceneDetail(sceneId ?? '');
+  const [version, setVersion] = useState(0);
+  const detail = useSceneDetail(sceneId ?? '', version);
   if (projectId === null || sceneId === null || detail === null) return <aside className="k-detail" aria-label="Scene details" />;
-  return <ScenePanelBody detail={detail} projectId={projectId} />;
+  return <ScenePanelBody detail={detail} projectId={projectId} onBibleChanged={() => setVersion((v) => v + 1)} />;
 }

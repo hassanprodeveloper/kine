@@ -1,0 +1,36 @@
+{
+  "id": "short_film",
+  "label": "Short film",
+  "inputs": [],
+  "defaultLengthSec": 600,
+  "defaultAspectRatio": "16:9",
+  "structureOptions": [
+    "three acts: setup, confrontation, resolution",
+    "circular: the ending mirrors the opening",
+    "one situation in real time"
+  ],
+  "shotRules": [],
+  "soundRules": [
+    "Dialogue scenes keep the ambience bed running under the lines.",
+    "Let music enter on a story beat, not at the start of every scene.",
+    "Plan the quiet moments on purpose, so they read as choices."
+  ],
+  "pacing": {
+    "minDistinctMoves": 4,
+    "silencesBeforeTurn": 2,
+    "minSubtitleHoldSec": 1,
+    "minTitleHoldSec": 2,
+    "hookWithinSec": 20
+  },
+  "checks": [
+    "camera_variety",
+    "hero_per_sequence",
+    "sound_coverage",
+    "planned_silences",
+    "story_hook",
+    "story_turn",
+    "story_ending",
+    "story_focus"
+  ],
+  "skills": []
+}

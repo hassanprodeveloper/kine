@@ -23,13 +23,14 @@ const columns = (t: string): string[] => (db.pragma(`table_info(${t})`) as { nam
 
 // 02 §3, in column order.
 const expected: Record<string, string[]> = {
-  project: ['id', 'name', 'slug', 'schema_version', 'settings_json', 'style_json', 'script_locked_version_id', 'paused_reason', 'created_at', 'updated_at', 'script_current_version_id', 'brief_json'],
+  project: ['id', 'name', 'slug', 'schema_version', 'settings_json', 'style_json', 'script_locked_version_id', 'paused_reason', 'created_at', 'updated_at', 'script_current_version_id', 'brief_json', 'video_type', 'preferences_json', 'benchmark_json', 'style_policy_json', 'style_lock_json'],
   node: ['id', 'type', 'canvas', 'ref_id', 'idem_key', 'state', 'state_reason_json', 'approval', 'x', 'y', 'created_at', 'updated_at'],
   script_version: ['id', 'version', 'source', 'rel_path', 'sha256', 'llm_run_id', 'created_at', 'approved_at'],
-  scene: ['id', 'order_key', 'folder_name', 'slugline', 'summary', 'location_subject_id', 'est_duration_sec', 'style_override_json', 'approved_at', 'shots_node_id', 'autopilot_json', 'script_version_id', 'text'],
+  sequence: ['id', 'project_id', 'ord', 'title', 'act_label', 'summary', 'status'],
+  scene: ['id', 'order_key', 'sequence_id', 'folder_name', 'slugline', 'summary', 'location_subject_id', 'est_duration_sec', 'style_override_json', 'approved_at', 'shots_node_id', 'autopilot_json', 'script_version_id', 'text', 'bible_json', 'plan_json', 'sound_json'],
   shot: ['id', 'scene_id', 'order_key', 'folder_name', 'duration_sec', 'model_id', 'settings_json', 'spec_json', 'prompt_override', 'chain_prev', 'stale_chain_at', 'status', 'approved_at'],
   card: ['id', 'node_id', 'kind', 'look_id', 'shot_id', 'selected_take_id', 'current_take_id', 'take_count', 'deleted_at'],
-  take: ['id', 'card_id', 'number', 'variant_index', 'kind', 'parent_take_id', 'model_id', 'provider', 'request_json', 'status', 'output_asset_id', 'review_json', 'reject_reason', 'approved_at', 'usage_json', 'created_at', 'finished_at', 'deleted_at', 'favorite'],
+  take: ['id', 'card_id', 'number', 'variant_index', 'kind', 'parent_take_id', 'model_id', 'provider', 'request_json', 'status', 'output_asset_id', 'review_json', 'reject_reason', 'approved_at', 'usage_json', 'created_at', 'finished_at', 'deleted_at', 'favorite', 'end_state_json'],
   studio_submission: ['id', 'card_id', 'modality', 'model_id', 'user_prompt', 'refine', 'refine_state', 'refine_note', 'refined_prompt', 'llm_run_id', 'options_json', 'attachments_json', 'created_at', 'deleted_at'],
   attempt: ['id', 'take_id', 'number', 'trigger', 'state', 'pause_reason', 'request_json', 'error_json', 'auto_retry_count', 'next_retry_at', 'created_at', 'submitted_at', 'finished_at'],
   job: ['id', 'attempt_id', 'provider', 'model_id', 'idem_key', 'provider_job_id', 'mode', 'provider_status', 'submit_started_at', 'expected_done_at', 'next_poll_at', 'result_url_expires_at', 'provider_expires_at', 'poll_count', 'terminal'],
@@ -39,17 +40,26 @@ const expected: Record<string, string[]> = {
   command_log: ['command_id', 'client_id', 'type', 'received_at', 'result_json'],
   film_context_rev: ['id', 'rel_path', 'source', 'created_at'],
   lesson: ['id', 'take_id', 'text', 'status', 'category', 'scope_kind', 'scope_id', 'model_id', 'card_kind', 'evidence_count', 'applied_count', 'regress_count', 'created_at', 'updated_at', 'last_applied_at'],
+  idea: ['id', 'node_id', 'premise', 'genre', 'tone', 'target_length_min', 'audience', 'logline', 'synopsis', 'acts_json', 'updated_at'],
+  credit_entry: ['id', 'kind', 'name', 'source', 'licence', 'ownership', 'asset_id', 'model_id', 'cleared', 'note', 'created_at', 'updated_at'],
+  export_job: ['id', 'kind', 'params_json', 'state', 'progress', 'out_dir', 'tmp_rel_path', 'out_rel_path', 'error_json', 'created_at', 'updated_at', 'finished_at'],
   issue: ['id', 'take_id', 'card_kind', 'model_id', 'subject_ids_json', 'category', 'severity', 'description', 'fix_instruction', 'likely_cause', 'source', 'note', 'pin_json', 'resolved_by_take_id', 'lesson_id', 'created_at'],
   kv: ['key', 'value_json'],
+  stage_record: ['id', 'project_id', 'subject_type', 'subject_id', 'stage', 'status', 'reason', 'updated_at', 'reopened_at', 'reopen_count'],
   // Migration 0001 (slice 2, R-P1, R-P1a), 02 §3.
   subject: ['id', 'kind', 'name', 'slug', 'fields_json', 'node_id', 'deleted_at'],
-  look: ['id', 'subject_id', 'name', 'slug', 'description', 'locked_sheet_asset_id', 'locked_at', 'voice_ref_asset_id', 'derived_from_look_id', 'panel_crops_json'],
+  look: ['id', 'subject_id', 'name', 'slug', 'description', 'locked_sheet_asset_id', 'locked_at', 'voice_ref_asset_id', 'derived_from_look_id', 'panel_crops_json', 'references_json', 'variant_kind'],
   identity: ['id', 'look_id', 'provider', 'kind', 'external_id', 'external_group_id', 'status', 'source_asset_id', 'error_json', 'created_at', 'updated_at'],
   scene_subject: ['scene_id', 'subject_id', 'look_id'],
   shot_look: ['shot_id', 'subject_id', 'look_id'],
   guide_rev: ['id', 'rel_path', 'source', 'created_at'],
   dialogue_line: ['id', 'scene_id', 'shot_id', 'speaker_subject_id', 'order_key', 'text', 'parenthetical'],
+  // Migration 0015 (V7-T01, DL-105).
+  shot_cut: ['id', 'shot_id', 'ord', 'start_sec', 'end_sec', 'framing', 'angle', 'move', 'action', 'dialogue', 'refs_json'],
 };
+
+// Tables whose row schema is not in @kine/schema yet (shot_cut: V7-T02).
+const NO_ROW_SCHEMA = new Set(['shot_cut']);
 
 describe('project migrations 0000 + 0001 (Q-1-17, R-P1)', () => {
   it('creates every table with every column, and nothing else', () => {
@@ -59,14 +69,14 @@ describe('project migrations 0000 + 0001 (Q-1-17, R-P1)', () => {
   });
 
   it('has a row schema per table', () => {
-    expect(Object.keys(PROJECT_ROW_SCHEMAS).sort()).toEqual(Object.keys(expected).sort());
+    expect(Object.keys(PROJECT_ROW_SCHEMAS).sort()).toEqual(Object.keys(expected).filter((t) => !NO_ROW_SCHEMA.has(t)).sort());
     for (const [t, schema] of Object.entries(PROJECT_ROW_SCHEMAS)) {
       expect(Object.keys(schema.shape), t).toEqual(expected[t]);
     }
   });
 
   it('does not create the later-slice tables (Q-1-17, Q-1-17a)', () => {
-    for (const t of ['idea', 'export_job', 'skill_use', 'project_skill_version']) {
+    for (const t of ['skill_use', 'project_skill_version']) {
       expect(db.prepare('SELECT 1 FROM sqlite_master WHERE name = ?').get(t), t).toBeUndefined();
     }
   });

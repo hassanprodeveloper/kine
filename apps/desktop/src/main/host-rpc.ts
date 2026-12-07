@@ -10,6 +10,7 @@ import {
   type ErrorCode,
   type KineError,
   type MainRpcMethods,
+  type NotificationRaised,
 } from '@kine/schema';
 
 interface SchemaLike {
@@ -32,8 +33,14 @@ export interface HostRpcDeps {
     openExternal(url: string): Promise<void>;
   };
   openDirectory(): Promise<string | null>;
+  /** DL-101 (2): export folder picker starting at `defaultPath` (null = the OS videos folder); null when cancelled. */
+  chooseExportFolder(defaultPath: string | null): Promise<string | null>;
   /** Native file picker (Q-2-65); null when the user cancels. */
   openFile(filters: { name: string; extensions: string[] }[]): Promise<string | null>;
+  /** V14-T08: show an OS notification (background-only is decided inside). */
+  notify(e: NotificationRaised): void;
+  /** V15-T05: running-attempt count from the engine (tray keep-alive). */
+  jobsInFlight(count: number): void;
   warn?(message: string): void;
   now?(): number;
   /** Timeout for main -> engine calls (default 30 s). */
@@ -71,6 +78,44 @@ function requireAbsolute(p: string): void {
   if (p.split(/[\\/]+/).includes('..')) throw new RpcFailure('invalid_request', 'path must not contain ..');
 }
 
+/** DL-101 (1): the dialog's start folder: the remembered one, else `app.getPath('videos')`, else the films root when that throws. */
+export function exportDialogDefault(remembered: string | null, app: { getPath(name: 'videos'): string }, filmsRoot: string): string {
+  if (remembered !== null && path.isAbsolute(remembered)) return remembered;
+  try {
+    return app.getPath('videos');
+  } catch {
+    return filmsRoot;
+  }
+}
+
+/** DL-101 (1): the OS Videos folder passed to the engine in the init paths; null when it is unknown or not absolute. */
+export function videosFolder(app: { getPath(name: 'videos'): string }): string | null {
+  try {
+    const v = app.getPath('videos');
+    return path.isAbsolute(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** DL-101 (2): builds the dep behind `dialog.chooseExportFolder` with injected Electron parts; cancel or no pick is null. */
+export function createExportFolderChooser(opts: {
+  dialog: { showOpenDialog(win: unknown, o: Record<string, unknown>): Promise<{ canceled: boolean; filePaths: string[] }> };
+  app: { getPath(name: 'videos'): string };
+  filmsRoot: string;
+  getWindow(): unknown;
+}): (defaultPath: string | null) => Promise<string | null> {
+  return async (defaultPath) => {
+    const o = {
+      defaultPath: exportDialogDefault(defaultPath, opts.app, opts.filmsRoot),
+      properties: ['openDirectory', 'createDirectory'],
+    };
+    const r = await opts.dialog.showOpenDialog(opts.getWindow(), o);
+    const picked = r.canceled ? null : (r.filePaths[0] ?? null);
+    return picked !== null && path.isAbsolute(picked) ? picked : null;
+  };
+}
+
 export function createMainHandlers(deps: HostRpcDeps): MainHandlers {
   return {
     'secrets.encrypt': ({ plaintext }) => deps.vault.encrypt(plaintext),
@@ -98,7 +143,16 @@ export function createMainHandlers(deps: HostRpcDeps): MainHandlers {
       if (!opened) throw new RpcFailure('permission_denied', 'url is not on the external link allow-list');
       return null;
     },
+    notify: async (e) => {
+      deps.notify(e);
+      return null;
+    },
+    'jobs.inFlight': async ({ count }) => {
+      deps.jobsInFlight(count);
+      return null;
+    },
     'dialog.openDirectory': async () => ({ path: await deps.openDirectory() }),
+    'dialog.chooseExportFolder': async ({ defaultPath }) => ({ path: await deps.chooseExportFolder(defaultPath) }),
     'dialog.openFile': async ({ filters }) => ({ path: await deps.openFile(filters) }),
   };
 }

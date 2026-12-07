@@ -15,7 +15,7 @@ test('stepper marks exactly one current step (SetupFrame.tsx:48)', async ({ page
 test('every k-setup row reads its state as a word (PV1)', async ({ page }) => {
   await open(page, 'providers-list');
   const rows = page.locator('[data-provider-row]');
-  expect(await rows.count()).toBeGreaterThan(0);
+  await expect(rows.first()).toBeVisible();
   for (let i = 0; i < (await rows.count()); i++) {
     const label = (await rows.nth(i).getAttribute('aria-label')) ?? '';
     expect(label, `row ${i}`).toMatch(/: (Connected|Paused|Rejected|Not connected)$/);
@@ -28,7 +28,7 @@ test('key field and model switches have labels', async ({ page }) => {
     const name = await input.evaluate((el) => (el as HTMLInputElement).labels?.[0]?.textContent ?? el.getAttribute('aria-label') ?? '');
     expect(name.trim()).not.toBe('');
   }
-  const sw = page.locator('[role="switch"]');
+  const sw = page.getByRole('switch');
   for (let i = 0; i < (await sw.count()); i++) expect(((await sw.nth(i).getAttribute('aria-label')) ?? '').trim()).not.toBe('');
 });
 
@@ -48,7 +48,8 @@ const dialogFocus = async (page: Page, openerName: string, dialogName: string) =
   const opener = page.getByRole('button', { name: openerName, exact: true }).first();
   await opener.focus();
   await opener.click();
-  const dialog = page.getByRole('dialog');
+  // A confirm may be a dialog or an alertdialog (U4-T03, U4-T04).
+  const dialog = page.getByRole('dialog').or(page.getByRole('alertdialog'));
   await expect(dialog).toBeVisible();
   expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
   for (let i = 0; i < 8; i++) {

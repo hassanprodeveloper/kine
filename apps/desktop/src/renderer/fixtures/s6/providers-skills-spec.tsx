@@ -1,6 +1,9 @@
 // Static view of reference/providers-skills-spec.html (1480x1780): the rules of the Providers and Skills pages and the specimens.
 // Provider row states: S6-T13 (this file); the Remove key dialog text is S6-T14's RemoveKeyDialog and the skill rows S6-T15's, drawn here as specimens. Copy exactly as drawn.
 import type { CSSProperties } from 'react';
+import { Button, GridList } from '../../ui/kit';
+import styles from '../../providers/Providers.module.css';
+import skillStyles from '../../skills/Skills.module.css';
 import { ProviderRow, type ProviderRowData } from '../../providers/ProviderList';
 import { removeKeyText, removeKeyTitle } from '../../providers/RemoveKeyDialog';
 import { SkillRow, type SkillRowData } from '../../skills/SkillList';
@@ -42,6 +45,15 @@ const SPECIMENS: ReadonlyArray<{ name: string; note: string; row: ProviderRowDat
 
 const SKILL: SkillRowData = { name: '', description: '', instructions: '', builtIn: false, enabled: true, addedAt: '' };
 
+/** One skill row in its own one-item kit GridList (a GridList item needs a parent); `selected` shows the selected treatment. */
+function Specimen({ row, selected = false }: { row: SkillRowData; selected?: boolean }) {
+  return (
+    <GridList aria-label={row.name} selectionMode="single" layout="stack" selectedKeys={selected ? [row.name] : []} className={skillStyles.list}>
+      <SkillRow row={row} />
+    </GridList>
+  );
+}
+
 const Caption = ({ name, note }: { name: string; note: string }) => (
   <>
     <div style={{ marginTop: 6, font: '600 12px/16px var(--font-sans)' }}>{name}</div>
@@ -72,7 +84,9 @@ export default function ProvidersSkillsSpec() {
           <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'flex-start' }}>
             {SPECIMENS.map((s) => (
               <div key={s.name} style={{ width: 460 }}>
-                <ProviderRow row={s.row} offline={s.offline} />
+                <GridList aria-label={s.name} selectionMode="none" layout="stack" className={styles.list}>
+                  <ProviderRow row={s.row} offline={s.offline} />
+                </GridList>
                 <Caption name={s.name} note={s.note} />
               </div>
             ))}
@@ -83,15 +97,15 @@ export default function ProvidersSkillsSpec() {
           <div style={intro} />
           <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'flex-start' }}>
             <div style={{ width: 460 }}>
-              <SkillRow row={{ ...SKILL, name: 'Cinematic shot prompts', description: 'Turns a shot idea into camera, light and lens language.', builtIn: true }} />
+              <Specimen row={{ ...SKILL, name: 'Cinematic shot prompts', description: 'Turns a shot idea into camera, light and lens language.', builtIn: true }} />
               <Caption name="Built-in, on" note="Lock badge. Read-only." />
             </div>
             <div style={{ width: 460 }}>
-              <SkillRow row={{ ...SKILL, name: 'Dialogue-free scenes', description: 'Keeps shots silent and describes action only.', enabled: false }} />
+              <Specimen row={{ ...SKILL, name: 'Dialogue-free scenes', description: 'Keeps shots silent and describes action only.', enabled: false }} />
               <Caption name="Yours, off" note="Disabled skills leave the pickers." />
             </div>
             <div style={{ width: 460 }}>
-              <SkillRow selected row={{ ...SKILL, name: 'Seedance prompt style', description: 'One paragraph, one beat per shot.' }} />
+              <Specimen selected row={{ ...SKILL, name: 'Seedance prompt style', description: 'One paragraph, one beat per shot.' }} />
               <Caption name="Selected" note="Brand border. Opens the editor." />
             </div>
             <div style={{ width: 440 }}>
@@ -100,7 +114,7 @@ export default function ProvidersSkillsSpec() {
                 <div className="k-dialog__text">{removeKeyText(['Seedance 2.5', 'Seedream 4.0'])}</div>
                 <div className="k-dialog__actions">
                   <button className="k-btn k-btn--ghost k-btn--sm">Cancel</button>
-                  <button className="k-btn k-btn--danger k-btn--sm">Remove key</button>
+                  <Button variant="danger" size="sm">Remove key</Button>
                 </div>
               </div>
               <Caption name="Remove key dialog" note="Danger action, confirmed in a dialog." />

@@ -2,13 +2,15 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { ModelManifest } from '@kine/schema';
+import { DEFAULT_PROMPT_SWITCHES, type ModelManifest } from '@kine/schema';
 import { MockAgent } from 'undici';
 import { describe, expect, it } from 'vitest';
 import { KineErrorException } from '../../errors';
 import type { SecretStore } from '../../host/ports';
 import { metaOf } from '../http';
+import { evaluateRules } from '../rules';
 import type { GenerationRequest, ProviderStatus } from '../types';
+import { formatShotPrompt, type ShotFormatContext } from '../../prompt/format';
 import { createBytePlusClient } from './client';
 import { manifest } from './models/seedance-2-5';
 import { createSeedanceAdapter, type SeedanceRef, type SeedanceRequest } from './seedance';
@@ -115,6 +117,17 @@ describe('SeedanceAdapter.buildPayload', () => {
     expect(p).not.toHaveProperty('omni_reference_task_type');
   });
 
+  it('frame mode drops look refs and sends ratio=adaptive (DL-34)', () => {
+    const refs: SeedanceRef[] = [
+      { kind: 'image', token: 'i', url: 'asset://look1' },
+      { kind: 'first_frame', token: 'f', url: 'https://example.invalid/f.png' },
+    ];
+    const p = setup().adapter.buildPayload(reqOf({ ratio: '16:9' }), refs) as { ratio: string; content: Array<{ role?: string }> };
+    expect(p.content.map((c) => c.role)).toEqual([undefined, 'first_frame']);
+    expect(p.ratio).toBe('adaptive');
+    expect(p).not.toHaveProperty('omni_reference_task_type');
+  });
+
   it('rejects invalid settings with invalid_request', () => {
     const { adapter } = setup();
     for (const bad of [{ resolution: '999p' }, { resolution: undefined }, { duration: 3 }, { duration: 2.5 }, { ratio: '5:4' }, { generate_audio: 'yes' }]) {
@@ -164,6 +177,22 @@ describe('SeedanceAdapter.validate', () => {
     expect(blocks(withFiles([video(10, 200_000_001)]))).toHaveLength(1);
     expect(blocks(withFiles([video(10, 200_000_000)]))).toEqual([]);
     expect(blocks(withFiles([{ kind: 'video', token: 'V', url: 'asset://v' }]))).toHaveLength(2); // numbers missing
+  });
+
+  it('two speakers: both voice refs go out as reference_audio items in token order (V14-T04)', () => {
+    const refs = [audio(5, { token: 'Audio 1', url: 'asset://v1', format: 'wav' }), audio(6, { token: 'Audio 2', url: 'asset://v2', format: 'wav' })];
+    const { adapter } = setup();
+    const req = withFiles(refs);
+    expect(blocks(req)).toEqual([]);
+    const p = adapter.buildPayload(req, refs) as { content: Array<{ audio_url?: { url: string } }> };
+    expect(p.content.filter((c) => c.audio_url).map((c) => c.audio_url!.url)).toEqual(['asset://v1', 'asset://v2']);
+  });
+  it('voice refs over the manifest count or total seconds block before any HTTP call (V14-T04)', () => {
+    const wav = (n: number) => audio(n, { format: 'wav' });
+    expect(blocks(withFiles([wav(10), wav(10), wav(10), wav(2)])).length).toBeGreaterThan(0); // 32 s total
+    expect(blocks(withFiles([wav(15), wav(15), wav(15)]))).toHaveLength(1); // 45 s total
+    const eleven = withFiles(Array.from({ length: 11 }, () => wav(2))); // the manifest's count rule SE-6 (at most 3)
+    expect(evaluateRules(manifest, eleven).filter((i) => i.severity === 'block').map((i) => i.ruleId)).toContain('SE-6');
   });
 
   it('audio refs: wav|mp3, each 2-30 s, total <=30 s, <=15 MB', () => {
@@ -338,14 +367,21 @@ describe('SeedanceAdapter.getStatus / extractResult', () => {
 
 describe('byteplus module adapter registry', () => {
   it('serves a SeedanceAdapter for seedance manifests only', async () => {
-    const { createByteplusAdapters } = await import('./byteplus.module');
-    const client = createBytePlusClient({ secrets: { get: async () => KEY } });
+    const { createAdapterRegistry } = await import('../adapters');
+    const { default: bytePlusModule } = await import('./byteplus.module');
     const catalog = { get: (id: string) => (id === manifest.id ? manifest : undefined), models: () => [manifest], availability: () => [] };
-    const reg = createByteplusAdapters(() => catalog, client, { get: async () => KEY });
+    const reg = createAdapterRegistry(() => catalog);
+    const services = { adapters: reg, secretStore: { get: async () => KEY } } as Record<string, unknown>;
+    bytePlusModule.init({
+      boot: { testMode: false },
+      get: (k: string) => services[k],
+      provide: (k: string, v: unknown) => void (services[k] = v),
+    } as never);
     const a = reg.for('seedance-2.5');
     expect(a?.manifest.id).toBe('seedance-2.5');
     expect(reg.for('seedance-2.5')).toBe(a);
     expect(reg.for('nope')).toBeUndefined();
+    expect(reg.pollSettings('byteplus')).toEqual({ qps: 10, idsPerCall: 1, list: { threshold: 8, maxIds: 500, qps: 1 } });
   });
 });
 
@@ -365,5 +401,33 @@ describe('SeedanceAdapter finalize (06 §3.1, SE-3)', () => {
     const { adapter } = setup();
     expect(adapter.validate(fin('720p')).some((i) => i.severity === 'block' && i.ruleId === 'SE-3')).toBe(true);
     expect(adapter.validate(fin('4k'))).toEqual([]);
+  });
+});
+
+describe('SeedanceAdapter.listForReconcile (07, V13-T09)', () => {
+  it('lists with filter.model + page_size=100 and keeps only the submit window', async () => {
+    const { pool, adapter } = setup();
+    pool
+      .intercept({ path: `/api/v3/contents/generations/tasks?filter.model=${encodeURIComponent(manifest.providerModelId)}&page_size=100`, method: 'GET' })
+      .reply(200, {
+        items: [
+          { id: 'in', created_at: 1000, resolution: '720p', ratio: '16:9', duration: 5, draft: false },
+          { id: 'late', created_at: 5000 },
+          { task_id: 'also-in', created_at: 1100 },
+        ],
+      });
+    const got = await adapter.listForReconcile({ model: 'm', since: 995_000, until: 1_120_000, idemKey: 'k' });
+    expect(got).toEqual([
+      { providerJobId: 'in', createdAt: 1_000_000, resolution: '720p', ratio: '16:9', duration: 5, draft: false },
+      { providerJobId: 'also-in', createdAt: 1_100_000, resolution: undefined, ratio: undefined, duration: undefined, draft: undefined },
+    ]);
+  });
+});
+
+describe('SeedanceAdapter.formatPrompt (V7-T04)', () => {
+  it('equals formatShotPrompt for the same input', () => {
+    const spec = { subjectAction: 'A fox runs.', shotSize: 'MS', cameraAngle: null, cameraMovement: null, lens: null, lighting: null, mood: null, environment: null, dialogue: [], sound: null, durationSec: 5, references: [], continuityNotes: null, negative: 'blur' } as never;
+    const ctx: ShotFormatContext = { manifest, constants: null, continuity: null, refs: [], subjects: [], switches: DEFAULT_PROMPT_SWITCHES, style: { inVideoPrompts: false, text: null, lockAxes: null }, cameraLock: null, dialogueLanguage: 'English', promptOverride: null };
+    expect(setup().adapter.formatPrompt(spec, [], ctx)).toEqual(formatShotPrompt(spec, [], ctx));
   });
 });

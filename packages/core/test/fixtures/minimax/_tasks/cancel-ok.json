@@ -1,0 +1,1 @@
+{ "_note": "Synthetic (wire §3).", "response": { "status": 200, "body": { "task_id": "mm-task-1", "action": "cancelled", "status": "cancelled" } } }

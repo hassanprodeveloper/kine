@@ -33,8 +33,12 @@ export const SettingsPatchSchema = z.strictObject({
   /** DL-82: collapsed state of the project screen's Outline aside and right slot. */
   "ui.outlineCollapsed": z.boolean().optional(),
   "ui.rightPanelCollapsed": z.boolean().optional(),
+  "ui.openTabs": z.array(z.string()).optional(),
   /** Model ids switched off in Providers (PV2); the array replaces the stored one whole. */
   "models.disabled": z.array(z.string()).optional(),
+  "llm.concurrency": z.number().int().min(1).max(4).optional(),
+  "updates.check": z.boolean().optional(),
+  "updates.channel": z.enum(["latest", "beta"]).optional(),
 });
 export type SettingsPatch = z.output<typeof SettingsPatchSchema>;
 

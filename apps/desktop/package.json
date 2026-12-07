@@ -8,20 +8,21 @@
   "scripts": {
     "lint": "eslint . && cd ../.. && depcruise apps/desktop/src --config .dependency-cruiser.cjs && cd apps/desktop && pnpm design:lint",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "test": "vitest run --passWithNoTests src test/",
+    "test": "vitest run --passWithNoTests src test/ e2e/perf/budgets.test.ts e2e/perf/soak-sampler.test.ts",
     "build": "electron-vite build && node scripts/build-native.mjs",
     "build:package": "electron-vite build",
     "predev": "node scripts/dev-app-name.mjs",
+    "predev": "node scripts/ensure-native.mjs",
     "dev": "electron-vite dev",
     "e2e": "playwright test",
     "e2e:perf": "playwright test -c playwright.perf.config.ts",
     "package:mac": "CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg zip --${KINE_MAC_ARCH:-x64} --publish never",
     "package:win": "electron-builder --win nsis --x64 --publish never",
     "e2e:packaged": "playwright test e2e/packaged.spec.ts",
-    "fixtures": "vite --config vite.fixtures.config.ts",
+    "fixtures": "vite --config vite.fixtures.config.ts --bypass-lock",
     "visual": "bash tests/visual/all.sh",
     "behavior": "playwright test -c playwright.behavior.config.ts",
-    "design:lint": "node ../../docs/kine-system-design-handoff/scripts/lint-tokens.mjs src/renderer && node ../../docs/kine-system-design-handoff/scripts/lint-motion.mjs src/renderer"
+    "design:lint": "bash ../../scripts/design-lint.sh"
   },
   "dependencies": {
     "@kine/core": "workspace:*",
@@ -29,8 +30,10 @@
     "@tanstack/react-virtual": "3.14.26",
     "@xyflow/react": "13.0.0",
     "better-sqlite3": "13.1.1",
+    "clsx": "2.1.1",
     "lucide-react": "1.73.0",
     "react": "19.3.1",
+    "react-aria-components": "1.23.0",
     "react-dom": "19.3.1",
     "zustand": "5.1.0"
   },
@@ -39,12 +42,16 @@
     "@electron/rebuild": "4.2.1",
     "@kine/eslint-config": "workspace:*",
     "@playwright/test": "1.65.1",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.14",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
     "electron": "45.5.0",
     "electron-builder": "26.18.1",
     "electron-vite": "6.0.0",
+    "jsdom": "31.0.1",
     "playwright": "1.65.1",
     "vite": "8.4.0"
   }

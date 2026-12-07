@@ -56,6 +56,20 @@ export const manifestLimits: ProviderLimits = (m, resolution) => {
   return { slotKey: base, slots: m.limits.concurrencyDefault, rpmKey: base, rpm: m.limits.rpm };
 };
 
+/**
+ * V14-T09 (PL-22, DL-08): the user's stored concurrency for the model's family replaces `concurrencyDefault` and the
+ * family shares one slot pool. No stored value (or a 4K `byResolution` pool) = the manifest's own limits.
+ */
+export function settingsLimits(stored: (provider: string, family: string) => number | null | undefined): ProviderLimits {
+  return (m, resolution) => {
+    const base = manifestLimits(m, resolution);
+    const n = stored(m.provider, m.family);
+    if (n === null || n === undefined || m.limits.byResolution?.[resolution] !== undefined) return base;
+    const key = `${m.provider}|family:${m.family}`;
+    return { ...base, slotKey: key, slots: n };
+  };
+}
+
 export type Acquire = { ok: true } | { ok: false; reason: 'slots' } | { ok: false; reason: 'rpm'; retryInMs: number };
 
 export interface Limiter {

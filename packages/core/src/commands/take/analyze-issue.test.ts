@@ -149,6 +149,8 @@ describe('take.analyzeIssue', () => {
     expect(st()).toEqual([{ id: 'La', status: 'approved', n: 1 }, { id: 'Lb', status: 'approved', n: 0 }]);
     await r.call('take.analyzeIssue', { issueId: I2 });
     expect(st()).toEqual([{ id: 'La', status: 'retired', n: 2 }, { id: 'Lb', status: 'approved', n: 0 }]);
+    const ev = (r.sql.prepare("SELECT entity_id AS id, payload_json AS p FROM event WHERE type = 'lesson.upserted' ORDER BY seq").all() as { id: string; p: string }[]).map((e) => [e.id, JSON.parse(e.p)]);
+    expect(ev).toEqual([['La', { regress_count: 1, updated_at: expect.any(Number) }], ['La', { status: 'retired', regress_count: 2, updated_at: expect.any(Number) }]]);
   });
 
   it('a video take attaches 6 frames (with the pinned time) and lists the locked sheet of its subject', async () => {

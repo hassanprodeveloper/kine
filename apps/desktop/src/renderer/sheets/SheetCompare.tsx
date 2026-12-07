@@ -1,7 +1,7 @@
-// Compare two sheet versions and switch (DL-98 (1), (4), (5)): a `k-dialog` showing the chosen version beside the locked one, with
+// Compare two sheet versions and switch (DL-98 (1), (4), (5)): a kit dialog showing the chosen version beside the locked one, with
 // "Use this version" and "Keep current"; and the confirm a replace needs when shots use the look ("Replace sheet?"). Both sit on the
 // shared `Dialog` (reference/scene-approve-confirm.html pattern, A-85).
-import { Button } from '../ui';
+import { Button } from '../ui/kit';
 import { Dialog } from './Dialog';
 import css from './VariantSection.module.css';
 
@@ -54,11 +54,11 @@ export function SheetCompareView(p: SheetCompareViewProps) {
         </p>
       ) : null}
       <div className="k-dialog__actions">
-        <Button variant="secondary" onClick={p.onKeep}>
+        <Button variant="secondary" onPress={p.onKeep}>
           Keep current
         </Button>
         {p.canUse === false ? null : (
-          <Button variant="primary" disabled={p.busy} onClick={p.onUse}>
+          <Button variant="primary" isDisabled={p.busy} onPress={p.onUse}>
             Use this version
           </Button>
         )}
@@ -93,10 +93,10 @@ export function ReplaceSheetView(p: ReplaceSheetViewProps) {
         ))}
       </ul>
       <div className="k-dialog__actions">
-        <Button variant="secondary" onClick={p.onCancel}>
+        <Button variant="secondary" onPress={p.onCancel}>
           Cancel
         </Button>
-        <Button variant="primary" disabled={p.busy} onClick={p.onReplace}>
+        <Button variant="primary" isDisabled={p.busy} onPress={p.onReplace}>
           Replace
         </Button>
       </div>
@@ -106,7 +106,7 @@ export function ReplaceSheetView(p: ReplaceSheetViewProps) {
 
 export function ReplaceSheetDialog(p: ReplaceSheetViewProps) {
   return (
-    <Dialog title="Replace sheet" onClose={p.onCancel}>
+    <Dialog title="Replace sheet" onClose={p.onCancel} role="alertdialog">
       <ReplaceSheetView {...p} />
     </Dialog>
   );

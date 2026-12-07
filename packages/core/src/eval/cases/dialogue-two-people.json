@@ -1,0 +1,36 @@
+{
+  "id": "dialogue-two-people",
+  "title": "Two people talk",
+  "film": { "name": "Harbour Letter", "videoType": "short_film" },
+  "style": { "text": "Soft overcast daylight, muted blue-grey palette, 35mm lens, light film grain." },
+  "subjects": [
+    { "key": "mara", "kind": "character", "name": "Mara", "description": "A woman in her thirties with short dark hair, a yellow raincoat and tired eyes." },
+    { "key": "oskar", "kind": "character", "name": "Oskar", "description": "An older fisherman with a grey beard, a wool cap and a weathered navy jacket." },
+    { "key": "harbour", "kind": "location", "name": "Harbour pier", "description": "A wet wooden pier with moored fishing boats and coiled rope." }
+  ],
+  "scene": {
+    "heading": "EXT. HARBOUR PIER - MORNING",
+    "bible": {
+      "place": "A wooden fishing pier in a small harbour",
+      "time": "Early morning",
+      "weather": "Overcast, light drizzle",
+      "light": "Flat grey daylight, no hard shadows",
+      "present": [
+        { "subjectId": "mara", "name": "Mara" },
+        { "subjectId": "oskar", "name": "Oskar" }
+      ],
+      "carriesOver": ["Mara holds a sealed envelope", "Oskar wears his wool cap"]
+    }
+  },
+  "shot": {
+    "subjectAction": "Mara hands the sealed envelope to Oskar. He looks at it, then at her, and answers quietly.",
+    "shotSize": "MS",
+    "cameraAngle": "eye level",
+    "cameraMovement": "slow push in",
+    "durationSec": 8,
+    "dialogue": [
+      { "speaker": "mara", "line": "He asked me to bring this to you.", "delivery": "quiet" },
+      { "speaker": "oskar", "line": "Then he finally remembered the way.", "delivery": "dry, low" }
+    ]
+  }
+}

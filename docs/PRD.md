@@ -1,5 +1,7 @@
 # PRD — Kine
 
+> **Product direction update (owner, 2026-12-03):** the canvas is a raw, expert video-making tool for any kind of video, short or long form; built-in skills per video type and an agent that drives the same workflow (Layer 2) come later. The user picks a video type at project creation and sets every input the director uses. Plan: [`docs/film-workflow/`](film-workflow/README.md).
+
 Nov 27, 2026 · @Muhammad Hassan · Status: Draft v0.1
 
 **Kine: script to final cut, with characters that stay the same in every shot.**
@@ -170,7 +172,7 @@ Each node produces assets, and the user approves them before the next node unloc
 ### 6. Scenes
 
 - One list node with every scene Claude extracted: number, slugline, summary, characters present, location, estimated duration. Fields Claude couldn't fill are left empty for the user.
-- Each scene is reviewed in the scene panel and approved on its own, with an irreversible confirmation.
+- Each scene is reviewed in the scene panel and approved on its own, with a confirmation; an approved scene can be reopened later (DL-107).
 - After a scene is approved, its card shows a **Generate videos** button that creates the scene's Shots node (Preparing, then Claude splits the scene). A second press focuses it.
 - Per-scene status: not approved / approved / in progress / all shots approved.
 

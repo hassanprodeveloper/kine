@@ -7,10 +7,10 @@ test('DL95 setup Ready: storage row and Reveal data folder', async ({ page }) =>
   await expect(row).toContainText('/Users/hassan/Kine');
   await expect(row).toContainText('GB free on this drive');
   await expect(page.getByText('Change folder')).toHaveCount(0);
-  const btn = row.locator('[data-action="reveal-data-folder"]');
+  const btn = row.getByRole('button', { name: 'Reveal data folder' });
   await expect(btn).toHaveText('Reveal data folder');
-  await expect(btn).toHaveClass(/k-btn--secondary/);
-  await expect(btn).toHaveClass(/k-btn--sm/);
+  await expect(btn).toHaveAttribute('data-variant', 'secondary');
+  await expect(btn).toHaveAttribute('data-size', 'sm');
 });
 
 test('DL95 Reveal data folder press sends app.revealDataFolder', async ({ page }) => {

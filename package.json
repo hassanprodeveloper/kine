@@ -1,6 +1,14 @@
 {
   "name": "kine",
   "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hassanprodeveloper/kine.git"
+  },
+  "bugs": {
+    "url": "https://github.com/hassanprodeveloper/kine/issues"
+  },
   "packageManager": "pnpm@12.11.2",
   "scripts": {
     "verify": "turbo run lint typecheck test build && bash scripts/guard.sh",

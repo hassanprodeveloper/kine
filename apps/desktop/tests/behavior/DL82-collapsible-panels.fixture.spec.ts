@@ -26,7 +26,7 @@ test('the outline collapses by button and by key and the canvas widens', async (
 
 test('the right panel collapses, stays closed on a new selection and returns on toggle', async ({ page }) => {
   await ready(page);
-  const panel = page.locator('.k-inspector');
+  const panel = page.getByRole('complementary', { name: 'Inspector' });
   await expect(panel).toBeVisible();
   const w0 = await canvasWidth(page);
   await page.getByRole('button', { name: 'Hide panel' }).click();

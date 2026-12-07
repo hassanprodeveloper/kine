@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { UlidSchema } from "../ids";
+import { ScriptReviewOutputSchema } from "../script-review";
 import { defineCommandSchemas } from "./map";
 
 // Script commands (03 §3 `script`; 04 §7 lock). `script.generate` belongs to slice 8 (Q-1-47).
@@ -20,6 +21,9 @@ export const ScriptApproveResultSchema = z.strictObject({ scenesNodeId: UlidSche
 export const ScriptDuplicatePayloadSchema = z.strictObject({ versionId: UlidSchema });
 /** DL-69: the new, unapproved version n+1. */
 export const ScriptDuplicateResultSchema = z.strictObject({ versionId: UlidSchema });
+/** `script.review {}` (V5-T05, DL-121): one Claude pass over the script; returns the problem list, changes nothing. */
+export const ScriptReviewPayloadSchema = z.strictObject({});
+export const ScriptReviewResultSchema = z.strictObject({ runId: z.string(), review: ScriptReviewOutputSchema });
 
 declare module "./map" {
   interface CommandMap {
@@ -27,6 +31,7 @@ declare module "./map" {
     "script.edit": { payload: z.input<typeof ScriptEditPayloadSchema>; result: z.output<typeof ScriptSaveResultSchema> };
     "script.approve": { payload: z.input<typeof ScriptApprovePayloadSchema>; result: z.output<typeof ScriptApproveResultSchema> };
     "script.duplicate": { payload: z.input<typeof ScriptDuplicatePayloadSchema>; result: z.output<typeof ScriptDuplicateResultSchema> };
+    "script.review": { payload: z.input<typeof ScriptReviewPayloadSchema>; result: z.output<typeof ScriptReviewResultSchema> };
   }
 }
 
@@ -35,4 +40,5 @@ defineCommandSchemas({
   "script.edit": { payload: ScriptEditPayloadSchema, result: ScriptSaveResultSchema },
   "script.approve": { payload: ScriptApprovePayloadSchema, result: ScriptApproveResultSchema },
   "script.duplicate": { payload: ScriptDuplicatePayloadSchema, result: ScriptDuplicateResultSchema },
+  "script.review": { payload: ScriptReviewPayloadSchema, result: ScriptReviewResultSchema },
 });

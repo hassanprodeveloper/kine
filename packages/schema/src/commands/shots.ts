@@ -5,7 +5,7 @@ import { defineCommandSchemas } from "./map";
 /** `shots.generateDrafts` (W21/W22/W25): draft takes for the not-generated, not-waiting cards of a Shots node, in script order. */
 export const ShotsGenerateDraftsPayloadSchema = z.strictObject({ shotsNodeId: UlidSchema });
 export const ShotsGenerateDraftsResultSchema = z.strictObject({
-  submitted: z.array(z.strictObject({ cardId: UlidSchema, takeIds: z.array(UlidSchema) })),
+  submitted: z.array(z.strictObject({ cardId: UlidSchema, takeIds: z.array(UlidSchema), deduped: z.literal(true).optional() })),
 });
 
 declare module "./map" {

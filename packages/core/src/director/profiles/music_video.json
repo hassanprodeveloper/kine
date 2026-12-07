@@ -1,0 +1,42 @@
+{
+  "id": "music_video",
+  "label": "Music video",
+  "inputs": [
+    {
+      "key": "trackLengthSec",
+      "label": "Track length (seconds)",
+      "type": "number",
+      "default": null,
+      "why": "cut to the song's length"
+    }
+  ],
+  "defaultLengthSec": 210,
+  "defaultAspectRatio": "16:9",
+  "structureOptions": [
+    "performance intercut with one story",
+    "one continuous journey across the track",
+    "motifs that repeat and grow with each chorus"
+  ],
+  "shotRules": [],
+  "soundRules": [
+    "The track carries the rhythm: cut and move on its beats and phrases.",
+    "Sound effects stay sparse and never fight the track."
+  ],
+  "pacing": {
+    "minDistinctMoves": 5,
+    "silencesBeforeTurn": null,
+    "minSubtitleHoldSec": 1,
+    "minTitleHoldSec": 2,
+    "hookWithinSec": 10
+  },
+  "checks": [
+    "camera_variety",
+    "hero_per_sequence",
+    "sound_coverage",
+    "story_hook",
+    "story_turn",
+    "story_ending",
+    "story_focus"
+  ],
+  "skills": []
+}

@@ -386,6 +386,20 @@ describe('unexpected throws and early aborts', () => {
 });
 
 describe('concurrency (08 §6)', () => {
+  it('runs at most llm.concurrency steps at once (V14-T09), read on every grant', async () => {
+    let n = 3;
+    const gates = [0, 1, 2, 3, 4].map(() => deferred());
+    const r = rig({ concurrency: () => n, backend: { script: gates.map((g) => ({ kind: 'ok' as const, output: good, wait: g.promise })) } });
+    const ps = gates.map((_, i) => r.runner.runStep({ project }, { stepId: 'test.echo', nodeId: node(), input: { text: `n${i}` } }));
+    await flush();
+    expect(r.backend.active).toBe(3);
+    n = 1;
+    gates[0]!.resolve();
+    await flush();
+    expect(r.backend.active).toBe(2);
+    gates.forEach((g) => g.resolve());
+    await Promise.all(ps);
+  });
   it('runs at most 2 at once and starts the rest FIFO', async () => {
     const gates = [0, 1, 2, 3].map(() => deferred());
     const r = rig({ backend: { script: gates.map((g) => ({ kind: 'ok' as const, output: good, wait: g.promise })) } });
@@ -628,7 +642,9 @@ describe('orphan pids (Q-1-103)', () => {
     const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
     const exited = new Promise<string | null>((res) => child.on('exit', (_c, sig) => res(sig)));
     killOrphanPid(child.pid!);
-    await expect(exited).resolves.toBe('SIGKILL');
+    // Windows reports no signal name for a forced kill (https://nodejs.org/api/process.html#signal-events).
+    if (process.platform === 'win32') await exited;
+    else await expect(exited).resolves.toBe('SIGKILL');
     expect(() => killOrphanPid(child.pid!)).not.toThrow(); // already gone
     expect(() => killOrphanPid(-5)).not.toThrow();
     expect(() => killOrphanPid(1)).not.toThrow();

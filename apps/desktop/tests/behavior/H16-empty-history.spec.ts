@@ -6,7 +6,7 @@ test('H16 empty history shows how it works and New film instead of the grid', as
   await page.goto('/?fixture=home-a-empty');
   const empty = page.getByTestId('how-it-works');
   await expect(empty).toBeVisible();
-  await expect(empty.locator('.k-empty__title')).toHaveText('Nothing generated yet');
+  await expect(empty.getByTestId('how-title')).toHaveText('Nothing generated yet');
   await expect(empty.getByRole('button', { name: 'New film' })).toBeVisible();
   await expect(page.getByTestId('history-grid')).toHaveCount(0);
   await expect(page.getByTestId('history-count')).toHaveCount(0);

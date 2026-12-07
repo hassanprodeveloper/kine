@@ -38,10 +38,10 @@ Client rules:
 |---|---|---|---|---|---|
 | BytePlus video | `POST /contents/generations/tasks` | `GET /contents/generations/tasks/{id}` (20 QPS) | `GET /contents/generations/tasks?filter.task_ids=…&filter.model=…&page_size≤500` (**1 QPS**, no time filter, no client ref) | `DELETE …/{id}` (queued → `cancelled`; running = no-op; succeeded/failed/cancelled/expired records are **deleted**; cancelled records auto-delete after 24 h; docs 2026-11-27, not exercised, https://docs.byteplus.com/docs/en/modelark/cancel-or-delete-video-generation-tasks-api.md · `docs/research/2026-11-27/Q-S-4.md` §3) | `content.video_url` (24 h, 2.5: ≤100 downloads), `content.last_frame_url` |
 | BytePlus image | `POST /images/generations` (sync) | — | — | — | `data[].url` (24 h) or `b64_json` |
-| Kling | `POST /text-to-video/{model}`, `/image-to-video/{model}`, `/omni-video/{model}` | `GET /tasks?task_ids=a,b` or `?external_task_ids=` (batch) | `POST /tasks` (body `start_time`/`end_time` in ms, default last 30 days; `cursor` set → times ignored; `limit` default 100, max 500; `filters[]` `status` or `product_type`) | none documented (**UNVERIFIED**; contract test: `POST /tasks/{id}/cancel` and `DELETE /tasks/{id}`, expect 404 / 1202) | `outputs[].url` (kept 30 days, hotlink-protected) |
+| Kling | `POST /text-to-video/{model}`, `/image-to-video/{model}`, `/omni-video/{model}` (T2V: top-level `prompt`; I2V and omni: `contents[]` items `{type, text|url|element_id, id?}`, where `first_frame`, `middle_frame`, `last_frame` are item types, not body fields; the create answer is `data.id`) | `GET /tasks?task_ids=a,b` or `?external_task_ids=` (batch) | `POST /tasks` (body `start_time`/`end_time` in ms, default last 30 days; `cursor` set → times ignored; `limit` default 100, max 500; `filters[]` `status` or `product_type`) | none documented (**UNVERIFIED**; contract test: `POST /tasks/{id}/cancel` and `DELETE /tasks/{id}`, expect 404 / 1202) | `outputs[].url` (kept 30 days, hotlink-protected) |
 | MiniMax | `POST /v2/video_generation` | `GET /v2/query/video_generation/{task_id}` | `GET /v2/query/video_generation?filter.task_ids=…` (7 days; `page_num`, `page_size` max **UNVERIFIED**; contract test: `page_size` 1, 100, 1000) | `DELETE /v2/video_generation/{task_id}` (queued → `cancelled`, no charge; succeeded/failed → record deleted; running and cancelled → error, HTTP code **UNVERIFIED**; contract test: DELETE a running task, record HTTP and `error.type`) | `task.content.url` (TTL UNVERIFIED; re-query for a fresh URL) |
 | OpenAI | `POST /images/generations` (JSON) or `/images/edits` (JSON `images[]` of `{image_url\|file_id}`, or multipart `image[]`) (sync) | — | — | — | `data[].b64_json` (+ `usage`) |
-| Gemini | `POST /models/{model}:generateContent` (sync; Interactions equivalent `POST /v1beta/interactions`, not built) | — | — | — | `inlineData` parts (`{mimeType, data}` base64) |
+| Gemini | `POST /models/{model}:generateContent` (sync; Interactions equivalent `POST /v1beta/interactions`, not built) | — | — | — | `inlineData` parts (`{mimeType, data}` base64; official REST examples spell them `inline_data`/`mime_type`, proto3 JSON accepts both, Kine sends camelCase and reads either) |
 
 Fact (docs 2026-11-27, not exercised; `docs/research/2026-11-27/Q-S-4.md` §3): the 20 QPS (GET) and 1 QPS (list) figures are **not** on the GET/list task pages (UNVERIFIED there; 07 cites the tutorial page); `page_size` ≤500 is confirmed. The list takes `page_num` [1,500], `page_size` [1,500] default 20, `filter.status`, `filter.task_ids` (repeated), `filter.model` (exact, one value), `filter.service_tier`.
 
@@ -59,7 +59,7 @@ Rows S5-T17..T20 build `key-test.ts` from this table. Discovery: core globs `pac
 | OpenAI | `GET https://api.openai.com/v1/models`, Bearer, no params | 200 `{object:"list", data:[{id, created, object:"model", owned_by, shutdown_date?}]}`; `shutdown_date` is an optional date string or null (example "2026-10-23") | 401 "Incorrect API key provided" / "Invalid Authentication" (`error.code` not documented); 403 "Country, region, or territory not supported"; 429 "Rate limit reached for requests" (honor `Retry-After`). **UNVERIFIED**: free of charge (page silent; contract test: spike with a zero-balance key, expect 200) and no quota error on `/models` (contract test: zero-credit key) | https://developers.openai.com/api/reference/resources/models/methods/list · https://developers.openai.com/api/docs/guides/error-codes |
 | Gemini | `GET https://generativelanguage.googleapis.com/v1beta/models`, header `x-goog-api-key` | Body lists models (`name` = `models/{model}`, `supportedGenerationMethods[]`); HTTP status not stated on the page (**UNVERIFIED**; the fixture records it) | 429 `rate_limit_exceeded`; 403 `permission_denied`. Invalid key: status **UNVERIFIED** (the api-key page gives none; contract test: `GET /models` with a bad key, expect 400 or 403, record both). **UNVERIFIED**: free of charge (no cost statement; check billing after calls) and pagination (`pageSize` default/max, `nextPageToken`; contract test: `?pageSize=1`) | https://aistudio.google.com/api-reference/models · https://aistudio.google.com/docs/api-errors · https://aistudio.google.com/docs/api-key |
 | Kling | `GET https://api-singapore.klingai.com/account/costs?start_time=<ms>&end_time=<ms>`, Bearer. Free ("This API is free to call"); QPS ≤1; both times required, `resource_pack_name` optional; max window **UNVERIFIED** (contract test: 1-day window) | `{code, message, request_id, data:{code, msg, resource_pack_subscribe_infos:[{resource_pack_name, resource_pack_id, resource_pack_type, resource_pack_tier, resource_pack_applicable_models, total_quantity, remaining_quantity (12 h delay), purchase_time, effective_time, invalid_time, status (toBeOnline/online/expired/runOut)}]}}`. HTTP status **UNVERIFIED** (the page lists none; the error-codes table gives 200 / code 0; contract test: live call with a valid key). Treat HTTP 200 and `code === 0` as valid | 401 / 1000–1004 (key invalid; malformed bearer giving 1002 vs 1000 **UNVERIFIED**, test: `Bearer x`); 403 / 1305 (IP not in the key's allowlist: key valid, fix the allowlist). Over QPS: code **UNVERIFIED** (presumably 429 / 1302; test: 3 calls in 100 ms). Empty or unpaid account: **UNVERIFIED** (429 / 1100–1102 or 200 with empty/`runOut` packs; test: key on an account with no packs) | https://kling.ai/document-api/api/assets/account-usage.md · https://kling.ai/document-api/api/get-started/error-codes.md |
-| MiniMax | `GET https://api.minimax.io/v2/query/video_generation?page_size=1`, Bearer (owner decision 2026-12-01: this is the key test). Documented read-only list call; **UNVERIFIED** as free (the list and pricing pages say nothing on billing; no other free validation endpoint is documented) | 200 `{items:[…], total:N}` (`items` empty when no task in 7 days) | 401 `authorized_error` (internal 1004 or 2049, which one is **UNVERIFIED**); 429 `rate_limit_error`; 500 `server_error`. Validates the key but **cannot detect a zero balance**: 402 `insufficient_balance_error` is documented only on create. Contract test: a recorded fixture of the 200 for a valid key and the 401 for an invalid key (also record the zero-balance 200 vs 402 and confirm the call is not billed) | https://platform.minimax.io/docs/api-reference/video-generation-v2-list.md · https://platform.minimax.io/docs/api-reference/errorcode |
+| MiniMax | `GET https://api.minimax.io/v2/query/video_generation?page_size=1`, Bearer (owner decision 2026-12-01: this is the key test). Documented read-only list call; **UNVERIFIED** as free (the list and pricing pages say nothing on billing; no other free validation endpoint is documented) | 200 `{items:[…], total:N}` (`items` empty when no task in 7 days) | 401 `authorized_error` (internal 1004 in the documented example; whether 2049 also arrives as 401 is **UNVERIFIED**). The body is `{type:'error', error:{type, message, http_code}, request_id}`: `http_code` is a string and the internal code appears only as a trailing `(NNNN)` in `error.message` (there is no `error.code`; the client reads it from the message); 429 `rate_limit_error`; 500 `server_error`. Validates the key but **cannot detect a zero balance**: 402 `insufficient_balance_error` is documented only on create. Contract test: a recorded fixture of the 200 for a valid key and the 401 for an invalid key (also record the zero-balance 200 vs 402 and confirm the call is not billed) | https://platform.minimax.io/docs/api-reference/video-generation-v2-list.md · https://platform.minimax.io/docs/api-reference/errorcode |
 
 ## 2. Error mapping
 
@@ -126,16 +126,17 @@ Rows S5-T17..T20 build `key-test.ts` from this table. Discovery: core globs `pac
 | MiniMax | 2064 server high load, 2066 timed out (retryable) | `provider_overloaded` / `timeout` | same |
 | MiniMax | 529 `overloaded_error` (HTTP only on create; not in the internal code table, **UNVERIFIED** as an internal code), 500 `server_error` | `provider_overloaded` / `provider_error` | v2-create |
 | OpenAI | 401 "Invalid Authentication", "Incorrect API key provided", "You must be a member of an organization to use the API", "IP not authorized" | `auth_invalid` | https://developers.openai.com/api/docs/guides/error-codes (2026-12-01) |
-| OpenAI | 429 `credit_balance_exhausted`, `organization_spend_limit_exceeded`, `project_spend_limit_exceeded`, `organization_usage_limit_exceeded`, type `insufficient_quota` ("Retrying won't restore access") | `quota_exhausted` | same |
-| OpenAI | 429 "Rate limit reached for requests", type `rate_limit_error` code `slow_down`; honor `Retry-After` | `rate_limited` | same |
+| OpenAI | 429 `credit_balance_exhausted`, `organization_spend_limit_exceeded`, `project_spend_limit_exceeded`, `api_key_spend_limit_exceeded`, `organization_usage_limit_exceeded` (the last one is not in the 2026-12-05 error-codes page; kept as a tolerated code), type `insufficient_quota` ("Retrying won't restore access") | `quota_exhausted` | same |
+| OpenAI | 429 "Rate limit reached for requests", matched by HTTP status 429 (type `rate_limit_error` and code `slow_down` are **UNVERIFIED**, no code is listed in the docs); honor `Retry-After` | `rate_limited` | same |
 | OpenAI | 503 "Model temporarily overloaded" (type `service_unavailable_error`, code `server_is_overloaded`); 500 "The server had an error while processing your request" | `provider_overloaded` / `provider_error` | same |
 | OpenAI | `moderation_blocked` (type `image_generation_user_error`; user-correctable, no auto-retry; optional `moderation_details` `{moderation_stage, categories[]}`). HTTP status **UNVERIFIED** (assume 400; contract test: record a fixture with a policy-violating prompt) | `content_rejected` | https://developers.openai.com/api/docs/guides/image-generation (2026-12-01) |
 | OpenAI | 403 "Country, region, or territory not supported" | `permission_denied` | https://developers.openai.com/api/docs/guides/error-codes (2026-12-01) |
 | OpenAI | 403 org not verified ("API Organization Verification is needed before using GPT Image models" is documented; the exact 403 message/code is **UNVERIFIED**; match status 403 + message regex `/verif/i`; contract test: mock 403, or record a fixture from a real unverified org) | `permission_denied` (message: verify the organization) | https://developers.openai.com/api/docs/guides/image-generation (2026-12-01) |
-| Gemini | 429 `rate_limit_exceeded` (per-minute) / `too_many_requests` (legacy uppercase `RESOURCE_EXHAUSTED`, **UNVERIFIED** which form the service returns, P-6) | `rate_limited` | https://aistudio.google.com/docs/api-errors |
+| Gemini | 429 `rate_limit_exceeded` (per-minute) / `too_many_requests` (legacy `{code:429, status:'RESOURCE_EXHAUSTED'}`; the errors page shows only string snake_case codes, the troubleshooting page still cites `RESOURCE_EXHAUSTED`, **UNVERIFIED** which form the service returns, P-6; the mapper accepts both) | `rate_limited` | https://aistudio.google.com/docs/api-errors |
 | Gemini | 429 `quota_exceeded` (daily) | `quota_exhausted` | same |
 | Gemini | 400 `failed_precondition` (billing) | `quota_exhausted` | same |
 | Gemini | 400 `invalid_request` / `INVALID_ARGUMENT` | `invalid_request` | same |
+| Gemini | 401 `authentication` (missing, invalid or expired key) | `auth_invalid` | same (2026-12-05) |
 | Gemini | 403 `permission_denied` | `permission_denied` | same |
 | Gemini | 404 `not_found`, `model_not_found` | `model_not_enabled` | same (2026-12-01) |
 | Gemini | 500 `api_error` | `provider_error` | same |
@@ -183,11 +184,15 @@ type ProviderResult = { outputs: Array<{ url?: string; b64?: string; mime: strin
 | `async` | Seedance, Kling, MiniMax | Submit returns a job ID, the tracker polls, then the result is downloaded. |
 | `sync` | Seedream, OpenAI, Gemini | Submit blocks until the image arrives. The limiter still counts it as a running job. A crash mid-request → `unknown` with no reconcile; the user confirms resubmit ([07](07-generation-tracker.md#unknown-submits)). |
 
+Adapters are reached through the `adapters` registry (`core/src/providers/adapters.ts`); each provider module registers its family factories and its status-poll settings (`PollSettings`); `for(modelId)` returns `undefined` for an unregistered family and the submit fails `model_unavailable`.
+
 Adapters are pure apart from `submit/getStatus/list/cancel`, which go through the provider client. One adapter class per **provider family** (e.g. `SeedanceAdapter`) is parameterized by manifest. Model-specific quirks are manifest rules (§4.3), not `if (model === …)`.
 
 ## 4. Model manifest
 
 ### 4.1 Schema (`@kine/schema/manifest.ts`)
+
+**Native multi-cut (DL-113, Q-V7-1):** no manifest declares native multi-cut input and the schema has no field for it; a native form needs a `kine-researcher` file and a spec change first.
 
 ```ts
 // Visibility (DL-36): a manifest whose required facts are not confirmed by official docs (or a recorded fixture) is not shipped/visible; unconfirmed optional capabilities ship off.
@@ -301,25 +306,65 @@ ShotSpec = z.object({
 });
 ```
 
+**ShotSpec v2 (DL-105).** One shot (one generation) holds one or more cuts, stored as `shot_cut` rows ([02](02-domain-model.md) `shot_cut`) and passed to the formatter beside the spec:
+
+```ts
+ShotCut = z.object({
+  ord: z.number().int().min(1), startSec: z.number().min(0), endSec: z.number(),   // absolute seconds from shot start; endSec > startSec
+  framing: z.enum(['ECU','CU','MCU','MS','MLS','LS','ELS','OTS','POV','INSERT']).nullable(),
+  angle: z.string().nullable(), move: z.string().nullable(),
+  action: z.string().min(1).max(2000),
+  dialogue: z.string().max(2000).nullable(),
+  refs: z.array(/* same item as ShotSpec.references */),
+}).strict();   // `ShotCutSchema` in packages/schema/src/shotspec.ts; the tiling rule is `cutsTilingProblem` there
+```
+
+Rules: cuts tile `0 … durationSec` with no gap or overlap; `durationSec` = the last `endSec`. In v2 the per-cut fields (`subjectAction`, `shotSize`, `cameraAngle`, `cameraMovement`) live on the cut; the shot-level fields (lens, lighting, mood, environment, sound, references, continuityNotes, negative, `durationSec`) stay on the spec. A one-cut shot is identical to today's shot, so V7 migrates old specs by building one cut from them (rule: 02 `shot_cut`).
+
+**One-cut sync (DL-113).** On a one-cut shot every writer of the per-cut spec fields (`shot.create`, `shot.update`, `persistShots`, `shot.writePrompts`) writes the same values to cut 1. On a multi-cut shot the cuts are the source and `shot.writePrompts` writes the spec only.
+
 ## 6. Prompt formatter
 
 Deterministic: the same spec, manifest and context always give the same prompt. It is unit-tested with snapshot tests per model.
 
 ```ts
-formatPrompt(spec, { manifest, style, sceneStyleOverride, refsOrdered, subjects }) →
+formatPrompt(spec, cuts, { manifest, style, sceneStyleOverride, refsOrdered, subjects }) →
   { prompt: string; negative?: string; refsOrdered: ResolvedRef[]; truncatedFields: string[]; chars: number }
 ```
 
 | Step | Rule |
 |---|---|
+| 0. Scene constants (DL-113, DL-112) | When the shot's scene has a bible, `sceneConstantsBlock(bible)` (`packages/core/src/scene/bible.ts`) comes first in the prompt, verbatim; the budget never trims it. Emitted only when `promptSwitchesOf(sqlite).constantsBlock` is on (DL-120; absent = on); off omits the step. |
+| 0b. Continuity (DL-119) | After the constants block: when the project setting `carryContinuity` is on (absent = on) and the previous shot of the same scene by `order_key` has an approved `shot_video` take with an end state, the lines `Continuity from the previous shot:`, `Pose: …`, `Position: …`, `Light: …`, `Props: <joined ", ">` (omitted when empty), built by `continuityBlock` (`packages/core/src/prompt/continuity.ts`). The budget never trims it. The first shot of a scene gets none. |
 | 1. Order refs | Order: keyframes and chain frame, then characters (in order of appearance), props, location, voice. Each ref gets its token index. |
+| 1a. Ownership (DL-113) | After the ref tokens are assigned, one sentence per character, prop or location ref, in token order: `The person in <Token> is <Name>.`, `The object in <Token> is <Name>.`, `The place in <Token> is <Name>.` No sentence when `refSyntax` is `none`. The budget never trims these sentences. Emitted only when `promptSwitchesOf(sqlite).ownershipSentences` is on (DL-120; absent = on); off omits the step. The step-6 override check is unchanged. |
 | 2. Tokens | `image_n_text`: "Image 1", "Video 1", "Audio 1". Seedance's portrait guide says to name assets as "Image 1", not by ID (https://docs.byteplus.com/en/docs/modelark/seedance-portrait-asset-guide). `bracket_image_n`: `[Image1]` (display in overlay). `at_name`: `@<element name>` for Kling elements (https://kling.ai/document-api/api/video/3-0-omni/video-omni). `none`: describe refs in words (OpenAI, Gemini). Audio refs (docs 2026-11-28, `docs/research/2026-11-28/Q-5-4.md`): `Audio n` (also `@Audio n`), numbered by audio upload order like images; asset IDs must not replace tokens (https://docs.byteplus.com/docs/en/modelark/seedance-2-5-prompt-guide.md, https://docs.byteplus.com/docs/en/modelark/seedance-2-0-prompt-guide.md). |
 | 3. Sections | Order: subject+action (with ref tokens) → shot size, angle, movement, lens → environment → lighting, mood → style block (scene override replaces the project style) → dialogue (native-audio models only; Seedance form per its prompt guide, docs 2026-11-28: one binding sentence per speaker with a voice ref, `[Image k depicts <Name> and] <Name> uses the voice timbre from Audio n.`, then each line `<delivery clause> <Name> says in <dialogueLanguage>: {<text>}` — lines in `{}`, language named for non-Chinese lines; exact template fixed by the formatter golden test) → sound (native-audio only) → continuity. |
+| 3a. Cuts (DL-105) | One cut: sections as in step 3, unchanged. Several cuts: the prompt lists the cuts in order, each prefixed with its time range (`0–3s:`), each carrying its own framing, angle, movement, action and dialogue; shot-level sections (environment, lighting, mood, style, sound, continuity) are written once. Cuts are always written into one prompt, never split into several generations. No manifest declares native multi-cut input (DL-113, Q-V7-1); every model gets the cuts written into one prompt. Budget (step 5) never drops a cut's action. |
+| 3b. Camera lock (DL-113, DL-112) | When the scene's plan is `confirmed` and has a coverage item at the shot's 0-based position among its scene's shots (by `order_key`), every cut's movement is replaced by `Camera: static, no movement.` or `Camera: <label> only, no other movement.` (label = the `CameraLock` move with `_` as a space). Otherwise the cut's `move` text is used as before. |
 | 4. Negative | `field` → separate param. `inline` → appended as "Avoid: …". `none` → dropped (listed in `truncatedFields`). |
-| 5. Budget | When `chars > prompt.maxChars` (or `recommendedChars` if set), drop or trim fields in order: sound → mood → continuity → lighting detail → environment detail → style free text. Never drop subjectAction, ref tokens or dialogue. If it is still too long, the prompt is blocked with `preflight_failed` and the user is told to shorten it. |
-| 6. Override | `shot.prompt_override` (user-edited) replaces the output of steps 1–5. The formatter then only validates length and token presence. |
+| 5. Budget | When `chars > prompt.maxChars` (or `recommendedChars` if set), drop or trim fields in order: sound → mood → continuity → lighting detail → environment detail → style free text. Never drop subjectAction, ref tokens or dialogue, nor (DL-113) the constants block (step 0), nor (DL-119) the continuity block (step 0b) or ownership sentences (step 1a). If it is still too long, the prompt is blocked with `preflight_failed` and the user is told to shorten it. |
+| 6. Override | A non-empty `shot.prompt_override` (user-edited) is sent verbatim and replaces the output of steps 0–5; the formatter then only validates length and token presence. When it is empty or NULL, Generate sends the formatter output (DL-113, Q-V7-2). |
+
+**Code (DL-113).** `formatShotPrompt` in `packages/core/src/prompt/format.ts`; the context (shot, cuts, scene bible and plan, refs, subjects, style) is built by `shotFormatContext` in `packages/core/src/prompt/context.ts`. The formatter's refs are exactly what Generate sends (Q-V7-9); auto-attaching look sheets is an open item.
+
+**Style text per target (DL-104).** The formatter reads `project.style_policy` through `stylePolicyOf` (core `domain/style-policy`; missing or corrupt JSON reads as both on) and the project's `style_lock` (02 `project`) and inserts the axis words verbatim, never reworded:
+
+| Target | Where the style text goes | Included when |
+|---|---|---|
+| Asset image (subject, look, location) | After the subject or place description, as the last sentence block, before any negative | `style_policy.inAssetImages` |
+
+**Sheet prompt (DL-115).** The asset description is the design card text from `designCardText` (`packages/core/src/assets/design-card.ts`; 02 `subject`). When `style_policy.inAssetImages` is true the sheet prompt ends with the `styleBlockText` result and the line `Style lock: <label> <words>; …` (one helper, `styleLockText` in `packages/core/src/domain/style.ts`, the same text the shot formatter writes); false → neither.
+| Video prompt | In step 3's style block position (after lighting and mood, before dialogue); a scene style override replaces it | `style_policy.inVideoPrompts` |
+| Keyframe image | Same as the video prompt | `style_policy.inVideoPrompts` |
+
+The approved style-lock test image is also attached as a style reference where the model's manifest accepts a `style` ref. When a switch is off, the style block is omitted for that target and listed in `truncatedFields`. Step 5 trims style free text first; the lock's axis words are trimmed only after it.
 
 Claude rewrite runs only when a skill applies in mode `rewrite` (DL-14, [11](11-skills.md)). The rewritten prompt goes through steps 5–6. The take stores both prompts in `take.request_json.promptBeforeRewrite` and `.prompt`.
+
+### 6a. Prompt lint (DL-113)
+
+Pure `lintPrompt(formatted, ctx)` in `packages/core/src/lint/prompt.ts` returns `[{code: 'too_long'|'contradiction'|'unowned_ref'|'vague_word', severity: 'warn'|'error', message, match: string|null}]`. `too_long`: `error` above `prompt.maxChars`, `warn` above `recommendedChars`. `contradiction` (word pairs) and `vague_word` (word list) read the data file `packages/core/src/lint/data/prompt.en.json` (English, written fresh). `unowned_ref`: a token in the text with no ref (`error`), or a character, prop or location ref with no ownership sentence (`warn`). `contradiction` and `vague_word` are `warn`. Advisory: never blocks Generate (PF-PROMPT and the budget stay the only prompt blocks); free, no LLM. Surfaced by `shot.promptPreview` ([03](03-api-contract.md)).
 
 ## 7. Reference assembly
 
@@ -372,7 +417,7 @@ sequenceDiagram
 | Content rule | The portrait must not resemble a real person. The UI states this at registration. | private-virtual-avatar-library-guide-preview |
 | Scope | Assets are scoped to a ModelArk project, and the endpoint and asset must be in the same project. `ProjectName` is a provider setting (default `default`, UNVERIFIED). | same (FAQ) |
 | Sheet panels | The registered image is the full three-view sheet. Registering the headshot crop instead is UNVERIFIED; S1 tests which gives better identity. | — |
-| Kling elements | `POST /v1/general/advanced-custom-elements`, `reference_type: image_refer`, `frontal_image` = headshot crop, `refer_images` = 1–3 crops (front body, back), `element_name` ≤20 chars. Async: poll get until `succeed`. Referenced in prompt as `@name`. | https://kling.ai/document-api/api/video/3-0-omni/elements.md |
+| Kling elements | `POST /v1/general/advanced-custom-elements`, `reference_type: image_refer`, `element_name` ≤20 chars (`elementName` in `kling/elements.ts` trims and cuts it). `element_description` ≤100 chars (required by the doc) is **not built**: `createElement` does not send it. `createElement` sends `frontal_image` (headshot crop) and `refer_images: [{image_url}]` (1–3 crops: front body, back) flat in the body, not nested under `element_image_list` (nesting **UNVERIFIED**). Async: poll get until `succeed`; `getElement` reads `task_result.elements[0].element_id` and accepts a string only (a numeric id is **UNVERIFIED**, A-V18-T05-1). Referenced in prompt as `@name`. | https://kling.ai/document-api/api/video/3-0-omni/elements.md |
 | No identity | A Seedance shot that includes a character with no active `byteplus_asset` identity **omits** that character's reference (DL-05: never the sheet image) and gets the pre-flight warning `PF-ID-1`: "no Seedance identity — sheet not sent; register the look or pick another provider". | DL-05 |
 
 Identity rows are listed in [02](02-domain-model.md) `identity`. A new locked look (DL rule "change creates new look") gets a new identity, and old identities stay valid for the shots that use them.
@@ -404,6 +449,10 @@ Claude checks (DL-10) run only when the user presses **Check** (`shot.check`; au
 ## 10. Draft → final
 
 Only manifests with `draft.kind = 'native'` (Seedance 2.5) support it (DL-04). `finalizeFromDraft` builds `{model, content:[{type:'draft_task', draft_task:{id}}], resolution}`, with resolution `1080p` or `4k`. Resending prompt, refs, seed, duration, ratio, `generate_audio` or `omni_reference_task_type` errors, so the adapter **omits** them (https://docs.byteplus.com/en/docs/modelark/seedance-2-5; `omni_reference_task_type` added, docs 2026-11-27, not exercised, `docs/research/2026-11-27/Q-S-4.md` §2). The docs give no specific error code for a resend ("an error occurs even if their values match"); the `InvalidParameter.*` mapping in §2 is not documented for this case (S1 NOT RUN 2026-11-27 (DL-26, PL-4): run `node spikes/byteplus/seedance.ts draft-final`). A draft task ID is valid 14 days only when created on or after 2026-10-28 10:00 (UTC+8), 7 days before that; other task IDs 7 days (docs 2026-11-27, not exercised, same source); omitted settings (`return_last_frame`, `output_format`, `watermark`) fall back to model defaults, not the draft's. The draft is submitted with `draft:true, resolution:'480p'`. Other models offer only standard takes. Owner's production integration (observed 2026-11-28): the draft sends `draft:true` with `resolution:"480p"`; the final body is only `content:[{type:"draft_task", draft_task:{id}}]` + `resolution` + `watermark:false`; drafts are used on 2.5 with **1080p** finals only there; 4k finalize is documented by the official page ("supports only 1080p or 4k") and offered per DL-36, not exercised live (pre-release S1.2 4k probe); draft ids expire after 14 days (7 days for ids created before 2026-10-28).
+
+### Demo provider (`demo`, DL-108)
+
+Provider id `demo` is registered only when `app.mode = 'demo'`, with manifests `demo-image`, `demo-video` and `demo-video-draft`, each marked `demo: true`. They implement the adapter interface (§3) in-process with stateless job ids (creation time and latency seed) and optional fault scenarios; no real model ID, endpoint or key is involved. `demo-video-draft` supports draft → final like a native draft model. Outputs carry a visible DEMO mark ([14](14-testing.md#demo-mode-dl-108)).
 
 ## 11. Adding a model
 

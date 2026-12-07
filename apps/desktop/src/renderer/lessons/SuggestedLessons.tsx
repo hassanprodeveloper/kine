@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import type { QueryMap } from '@kine/schema';
 import { getKine } from '../kine';
-import { Input, SectionHeader } from '../ui';
+import { SectionHeader } from '../ui';
+import { Button, TextField } from '../ui/kit';
 import styles from './Lessons.module.css';
 
 export type LessonItem = QueryMap['lessons.list']['result']['lessons'][number];
@@ -32,32 +33,32 @@ export function SuggestedLessons({ lessons, stream, onChanged }: SuggestedLesson
         {lessons.map((l) => (
           <li key={l.id} className={styles['item']} data-testid="suggested-lesson">
             {editing?.id === l.id ? (
-              <Input aria-label="Lesson text" value={editing.text} onChange={(e) => setEditing({ id: l.id, text: e.target.value })} />
+              <TextField aria-label="Lesson text" autoFocus value={editing.text} onChange={(text) => setEditing({ id: l.id, text })} />
             ) : (
               <span>{l.text}</span>
             )}
             <div className={styles['row']}>
-              <span className={`${styles['note']} ${styles['grow']}`}>{`Seen in ${l.evidenceCount} ${l.evidenceCount === 1 ? 'take' : 'takes'}`}</span>
+              <span className={`${styles['note']} caption ${styles['grow']}`}>{`Seen in ${l.evidenceCount} ${l.evidenceCount === 1 ? 'take' : 'takes'}`}</span>
               {editing?.id === l.id ? (
                 <>
-                  <button type="button" className="k-btn k-btn--ghost k-btn--sm" onClick={() => setEditing(null)}>
+                  <Button variant="quiet" size="sm" onPress={() => setEditing(null)}>
                     Cancel
-                  </button>
-                  <button type="button" className="k-btn k-btn--primary k-btn--sm" onClick={() => run(getKine().command('lesson.update', { lessonId: l.id, text: editing.text.trim() }, stream))}>
+                  </Button>
+                  <Button variant="primary" size="sm" onPress={() => run(getKine().command('lesson.update', { lessonId: l.id, text: editing.text.trim() }, stream))}>
                     Save
-                  </button>
+                  </Button>
                 </>
               ) : (
                 <>
-                  <button type="button" className="k-btn k-btn--ghost k-btn--sm" onClick={() => run(getKine().command('lesson.dismiss', { lessonId: l.id }, stream))}>
+                  <Button variant="quiet" size="sm" onPress={() => run(getKine().command('lesson.dismiss', { lessonId: l.id }, stream))}>
                     Dismiss
-                  </button>
-                  <button type="button" className="k-btn k-btn--outline k-btn--sm" onClick={() => setEditing({ id: l.id, text: l.text })}>
+                  </Button>
+                  <Button variant="secondary" size="sm" onPress={() => setEditing({ id: l.id, text: l.text })}>
                     Edit
-                  </button>
-                  <button type="button" className="k-btn k-btn--primary k-btn--sm" onClick={() => run(getKine().command('lesson.approve', { lessonId: l.id }, stream))}>
+                  </Button>
+                  <Button variant="primary" size="sm" onPress={() => run(getKine().command('lesson.approve', { lessonId: l.id }, stream))}>
                     Approve
-                  </button>
+                  </Button>
                 </>
               )}
             </div>

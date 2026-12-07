@@ -1,6 +1,6 @@
 // Chunked `script.extract` (DL-27, Q-1-K1, Q-1-114): pre-split deterministically on scene headings, merge in code.
 // Pure functions; `script-extract.ts` orchestrates them with the runner's `runChunks`.
-import type { ExtractedSubject, ScriptExtractOutput } from '@kine/schema';
+import type { ExtractedSequence, ExtractedSubject, ScriptExtractOutput } from '@kine/schema';
 
 /** Largest scene count per chunk (DL-27). */
 export const MAX_SCENES_PER_CHUNK = 25;
@@ -51,6 +51,8 @@ const key = (name: string): string => name.trim().toLowerCase();
 export function mergeExtractResults(parts: ScriptExtractOutput[]): ScriptExtractOutput {
   const scenes: ScriptExtractOutput['scenes'] = [];
   const byName = new Map<string, ExtractedSubject>();
+  const sequences: ExtractedSequence[] = [];
+  let anySequences = false;
   for (const part of parts) {
     const sorted = part.scenes.map((s, i) => ({ s, i })).sort((a, b) => a.s.number - b.s.number || a.i - b.i).map((x) => x.s);
     const offset = scenes.length;
@@ -61,6 +63,22 @@ export function mergeExtractResults(parts: ScriptExtractOutput[]): ScriptExtract
     sorted.forEach((s, i) => {
       scenes.push(omitMissing(s, offset + i + 1));
     });
+    if (part.sequences !== undefined) anySequences = true;
+    const listed = new Set<number>();
+    for (const q of part.sequences ?? []) {
+      const nums = q.sceneNumbers.map(globalOf);
+      q.sceneNumbers.forEach((n) => listed.add(n));
+      sequences.push({ ...q, sceneNumbers: nums }); // a sequence never spans two chunks (V5-T04)
+    }
+    // A scene listed in no sequence joins the sequence of the scene before it (the first when none).
+    if (part.sequences !== undefined) {
+      sorted.forEach((s, i) => {
+        if (listed.has(s.number)) return;
+        const g = offset + i + 1;
+        const home = sequences.find((q) => q.sceneNumbers.includes(g - 1)) ?? sequences[0];
+        if (home !== undefined) home.sceneNumbers.push(g);
+      });
+    }
     for (const subj of part.subjects) {
       const rest = omitMissing(subj);
       const first = globalOf(subj.firstSceneNumber);
@@ -85,5 +103,6 @@ export function mergeExtractResults(parts: ScriptExtractOutput[]): ScriptExtract
       });
     }
   }
-  return { scenes, subjects: [...byName.values()] };
+  for (const q of sequences) q.sceneNumbers.sort((a, b) => a - b);
+  return { ...(anySequences ? { sequences } : {}), scenes, subjects: [...byName.values()] };
 }

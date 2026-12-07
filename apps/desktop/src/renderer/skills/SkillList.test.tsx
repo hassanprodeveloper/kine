@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { GridList } from '../ui/kit';
 import { SkillRow, visibleSkills, type SkillRowData } from './SkillList';
 
 const row = (name: string, builtIn: boolean, addedAt: string, enabled = true): SkillRowData => ({ name, description: `${name} text`, instructions: '', builtIn, enabled, addedAt });
@@ -16,7 +17,12 @@ describe('SK2 skill list filters', () => {
 });
 
 describe('SK2 skill row', () => {
-  const html = (r: SkillRowData, selected = false): string => renderToStaticMarkup(<SkillRow row={r} selected={selected} />);
+  const html = (r: SkillRowData, selected = false): string =>
+    renderToStaticMarkup(
+      <GridList aria-label="Skills" selectionMode="single" selectedKeys={selected ? [r.name] : []}>
+        <SkillRow row={r} />
+      </GridList>,
+    );
   it('built-in: lock badge, no Used for badge', () => {
     const h = html(ROWS[0]!);
     expect(h).toContain('Built-in');
@@ -24,11 +30,12 @@ describe('SK2 skill row', () => {
     expect(h).not.toContain('Prompt rewrite');
     expect(h).not.toContain('Sheet prompts');
   });
-  it('yours: brand badge; selected row has k-setup--sel; switch reflects enabled', () => {
+  it('yours: brand badge; selected row is aria-selected; switch reflects enabled', () => {
     const h = html(row('mine', false, 'x', false), true);
     expect(h).toContain('k-badge--brand');
-    expect(h).toContain('k-setup k-setup--sel');
-    expect(h).toContain('aria-checked="false"');
+    expect(h).toContain('aria-selected="true"');
+    expect(h).toContain('data-skill-row="mine"');
     expect(h).toContain('aria-label="Use mine"');
+    expect(h).not.toMatch(/<input[^>]*checked/);
   });
 });

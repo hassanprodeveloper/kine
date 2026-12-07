@@ -46,7 +46,17 @@ export const AppSettingsSchemas = {
   /** DL-82: the project screen's Outline aside and right slot are collapsed. */
   "ui.outlineCollapsed": z.boolean().default(false),
   "ui.rightPanelCollapsed": z.boolean().default(false),
+  /** V14-T14: project ids open as title-bar tabs, in tab order (Q19). */
+  "ui.openTabs": z.array(z.string()).default([]),
+  /** DL-101 (1): the folder the user last delivered an export to; null until the first pick. */
+  lastExportDir: z.string().nullable().default(null),
   "tracker.latencyEwma": LatencyEwmaSchema.default({}),
+  /** V14-T09 (PL-22, Q-V14-7): LLM runner concurrency, integer 1–4; 2 is DL-27's queue. */
+  "llm.concurrency": z.number().int().min(1).max(4).default(2),
+  /** V15-T02 (DL-30, Q-V15-1): check GitHub Releases at start and every 6 h; on by default. */
+  "updates.check": z.boolean().default(true),
+  /** V15-T02: `latest` = stable releases only; `beta` also offers prereleases (spec 15 §4). */
+  "updates.channel": z.enum(["latest", "beta"]).default("latest"),
   /** ModelArk project the asset library lives in; same on create and get (05 §8 "Scope"). Default UNVERIFIED (Q-2-67). */
   "provider.byteplus.assetProjectName": z.string().min(1).default("default"),
   /** `CreateAsset` rate tier: 3 / 120 / 300 per minute (R-P4, production-observed 2026-11-28; Q-2-67). */

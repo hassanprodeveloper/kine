@@ -35,6 +35,23 @@ const catalog = createCatalog(catalogModules);
 const models = catalog.models();
 const fake = async () => 'valid' as const;
 
+describe('buildProviderList settings (V14-T09)', () => {
+  const keyTests = buildKeyTests({ './byteplus/key-test.ts': { keyTest: fake } });
+  const counts = () => ({ waitingJobs: 0, running: 0 });
+  it('lists each family with manifest limits and no stored values by default', () => {
+    const row = buildProviderList({ keyTests, models, credentials: [], counts }).providers[0]!;
+    expect(row.settings.length).toBeGreaterThan(0);
+    const seedance = row.settings.find((x) => x.family === 'seedance')!;
+    expect(seedance).toMatchObject({ concurrency: null, accountTier: null, enabled: true, concurrencyDefault: 3, concurrencyMax: 10 });
+  });
+  it('carries the stored row', () => {
+    const stored = [{ provider: 'byteplus', family: 'seedance', concurrency: 2, accountTier: 'pro', enabled: false }];
+    const row = buildProviderList({ keyTests, models, credentials: [], counts, stored }).providers[0]!;
+    expect(row.settings.find((x) => x.family === 'seedance')).toMatchObject({ concurrency: 2, accountTier: 'pro', enabled: false });
+    expect(ProviderListResultSchema.safeParse({ providers: [row] }).success).toBe(true);
+  });
+});
+
 describe('buildProviderList', () => {
   it('lists only providers that have a key test (a provider folder without key-test.ts is not listed)', () => {
     const keyTests = buildKeyTests({
@@ -60,7 +77,7 @@ describe('buildProviderList', () => {
     const openaiNames = models.filter((m: ModelManifest) => m.provider === 'openai').map((m) => m.displayName);
     expect(openaiNames.length).toBe(4);
     const base = { state: 'not_connected', reason: null, last4: null, testedAt: null, waitingJobs: 0, running: 0, spend: null };
-    expect(out.providers).toEqual([
+    expect(out.providers).toMatchObject([
       { id: 'byteplus', name: 'BytePlus', modelSummary: names.join(', '), ...base },
       { id: 'google', name: 'Google', modelSummary: googleNames.join(', '), ...base },
       { id: 'kling', name: 'Kling', modelSummary: klingNames.join(', '), ...base },

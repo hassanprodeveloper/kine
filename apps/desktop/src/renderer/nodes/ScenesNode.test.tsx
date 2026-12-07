@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { ReactFlowProvider } from '@xyflow/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { SceneDetailResult } from '@kine/schema';
-import { countApproved, openScene, rowMeta, rowStatus, ScenesNodeView, sortedScenes, type SceneRowData, type ScenesNodeViewProps } from './ScenesNode';
+import { canDeleteScene, countApproved, openScene, reorderAfter, rowHandlers, RowMenu, rowMenuItems, rowMeta, rowStatus, ScenesNodeView, sortedScenes, type SceneRowData, type ScenesNodeViewProps } from './ScenesNode';
 import { SceneRow } from '../canvas/design/ScenesNodeView';
 import { nodeTypeForFile } from '../canvas/nodeTypes';
 import { kineStore } from '../store';
@@ -79,6 +79,7 @@ describe('ScenesNode helpers', () => {
     expect(rowStatus('not_approved', s, null)).toMatchObject({ label: 'Not approved' });
     expect(rowStatus('in_progress', s, 'n1')).toMatchObject({ label: 'In progress' });
     expect(rowStatus('all_shots_approved', s, 'n1')).toMatchObject({ label: 'All approved' });
+    expect(rowStatus('reopened', s, 'n1')).toMatchObject({ label: 'Reopened', tone: 'warning' });
     expect(rowStatus('approved', s, 'n1')).toMatchObject({ label: 'Approved' });
     // An approved scene without a Shots node shows the row button, not a badge.
     expect(rowStatus('approved', s, null)).toBe('generate');
@@ -113,6 +114,7 @@ describe('ScenesNode view', () => {
     expect(out).toContain('Not approved');
     expect(out).toContain('Approved');
     expect(out.match(/class="k-srow"/g)).toHaveLength(2);
+    expect(out.match(/aria-label="INT\. ROOM \d"/g)).toHaveLength(2);
     expect(out.match(/class="k-port"/g)).toHaveLength(1);
     expect(out).toContain('2 scenes · 1 of 2 approved');
     expect(out).toContain('Add scene');
@@ -205,20 +207,18 @@ describe('ScenesNode view', () => {
 });
 
 describe('R1: a row press opens the scene panel', () => {
-  it('pressing the row calls onRow with the scene id; the Generate videos button does not press the row', () => {
+  it('pressing the row button calls onRow with the scene id; the Generate videos button is a sibling and does not press the row', () => {
     const onRow = vi.fn();
     const onGenerate = vi.fn();
     const spec = { id: 's0003', no: 'S03', title: 't', meta: 'm', status: 'generate' as const, port: false };
-    const root = SceneRow({ row: spec, onRow, onGenerateVideos: onGenerate }) as ReactElement<{
-      onClick(): void;
-      children: unknown[];
-    }>;
-    root.props.onClick();
+    const root = SceneRow({ row: spec, onRow, onGenerateVideos: onGenerate }) as ReactElement<{ children: unknown[] }>;
+    const buttons = (root.props.children as unknown[]).filter((c): c is ReactElement<{ onPress(): void; 'aria-label'?: string; children?: unknown }> => isValidElement(c) && typeof c.type === 'function' && (c.props as { onPress?: unknown }).onPress !== undefined);
+    expect(buttons).toHaveLength(2);
+    const [rowButton, generate] = buttons as [(typeof buttons)[number], (typeof buttons)[number]];
+    expect(rowButton.props['aria-label']).toBe('t');
+    rowButton.props.onPress();
     expect(onRow).toHaveBeenCalledWith('s0003');
-    const button = (root.props.children as unknown[]).find((c): c is ReactElement<{ onClick(e: { stopPropagation(): void }): void }> => isValidElement(c) && c.type === 'button')!;
-    const stop = vi.fn();
-    button.props.onClick({ stopPropagation: stop });
-    expect(stop).toHaveBeenCalled();
+    generate.props.onPress();
     expect(onGenerate).toHaveBeenCalledWith('s0003');
     expect(onRow).toHaveBeenCalledTimes(1);
   });
@@ -228,5 +228,64 @@ describe('R1: a row press opens the scene panel', () => {
     openScene('s0005');
     expect(kineStore.getState().ui.selection).toEqual({ kind: 'scene', id: 's0005' });
     expect(kineStore.getState().ui.rightPanel).toBe('scene');
+  });
+});
+
+describe('row menu (V17-T17, A-V17-T17-2)', () => {
+  const rows = [scene(1), scene(2), scene(3), scene(4)];
+  it('Move up / Move down name the scene.reorder neighbour; the first row up and the last row down do nothing', () => {
+    expect(reorderAfter(rows, 's0004', 'up')).toBe('s0002');
+    expect(reorderAfter(rows, 's0002', 'up')).toBeNull();
+    expect(reorderAfter(rows, 's0001', 'up')).toBeUndefined();
+    expect(reorderAfter(rows, 's0002', 'down')).toBe('s0003');
+    expect(reorderAfter(rows, 's0004', 'down')).toBeUndefined();
+  });
+
+  it('Delete is offered only for a scene the engine would delete', () => {
+    expect(canDeleteScene(scene(1))).toBe(true);
+    expect(canDeleteScene(scene(1, { approved_at: 5 }))).toBe(false);
+    expect(canDeleteScene(scene(1, { shots_node_id: 'n' }))).toBe(false);
+  });
+
+  const items = (s: SceneRowData, first = false, last = false) => rowMenuItems(s, first, last);
+  const trigger = (s: SceneRowData, first = false, last = false) =>
+    renderToStaticMarkup(<RowMenu scene={s} first={first} last={last} onMove={() => undefined} onDelete={() => undefined} />);
+
+  it('offers Move up, Move down and Delete scene; an approved scene has no Delete; the ends lose one move', () => {
+    expect(items(scene(2))).toEqual(['Move up', 'Move down', 'Delete scene']);
+    expect(items(scene(2, { approved_at: 5 }))).toEqual([]);
+    expect(items(scene(1), true)).toEqual(['Move down', 'Delete scene']);
+    expect(items(scene(4), false, true)).toEqual(['Move up', 'Delete scene']);
+  });
+
+  it('the trigger is the kit icon button "Scene actions" with a menu popup; nothing renders for a row with no actions', () => {
+    const out = trigger(scene(2));
+    expect(out).toContain('aria-label="Scene actions"');
+    expect(out).toContain('aria-haspopup="true"');
+    expect(out).not.toContain('Delete this scene?');
+    expect(trigger(scene(2, { approved_at: 5 }))).toBe('');
+  });
+});
+
+describe('row handlers reach the command sender (V17-T17)', () => {
+  const rows = [scene(1), scene(2), scene(3)];
+  it('Move sends scene.reorder {id, after}; Delete sends scene.delete {id}; an end move sends nothing', () => {
+    const send = vi.fn();
+    const h = rowHandlers(rows, send);
+    h.onMove('s0003', 'up');
+    expect(send).toHaveBeenLastCalledWith('scene.reorder', { id: 's0003', after: 's0001' });
+    h.onMove('s0001', 'down');
+    expect(send).toHaveBeenLastCalledWith('scene.reorder', { id: 's0001', after: 's0002' });
+    h.onMove('s0001', 'up');
+    expect(send).toHaveBeenCalledTimes(2);
+    h.onDelete('s0002');
+    expect(send).toHaveBeenLastCalledWith('scene.delete', { id: 's0002' });
+  });
+
+  it('the menu has one "Delete scene" item; the confirm dialog (a portal) is not drawn until it is pressed', () => {
+    expect(rowMenuItems(rows[1]!, false, false).filter((l) => l === 'Delete scene')).toHaveLength(1);
+    const noop = () => undefined;
+    const closed = renderToStaticMarkup(<RowMenu scene={rows[1]!} first={false} last={false} onMove={noop} onDelete={noop} />);
+    expect(closed).not.toContain('alertdialog');
   });
 });

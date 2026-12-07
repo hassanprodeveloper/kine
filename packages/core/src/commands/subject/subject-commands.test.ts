@@ -168,6 +168,19 @@ describe('subject and look commands', () => {
     expect(existsSync(join(root(r), 'sheets/characters/ali/variant-1'))).toBe(true);
   });
 
+  it('design keys: stored as user fields; a key outside the kind is refused design_key: (V4-T01)', async () => {
+    const r = await boot();
+    const c = await createSubject(r, 'character', 'Ali');
+    await r.ok('subject.update', { subjectId: c.subjectId, fields: { hair: 'red' } });
+    expect(SubjectRowSchema.parse(rows(r, 'SELECT * FROM subject')[0]).fields_json['hair']).toEqual({ value: 'red', source: 'user', missing: false });
+    const p = await createSubject(r, 'prop', 'Key');
+    const bad = await r.call('subject.update', { subjectId: p.subjectId, fields: { hair: 'red' } });
+    expect(code(bad)).toBe('invalid_request');
+    expect(message(bad)).toMatch(/^design_key:/);
+    const bad2 = await r.call('subject.create', { kind: 'prop', name: 'Lamp', fields: { hair: 'x' } });
+    expect(message(bad2)).toMatch(/^design_key:/);
+  });
+
   it('subject.update / delete on an unknown subject: invalid_request naming the entity (Q-1-90)', async () => {
     const r = await boot();
     const id = ulid();
@@ -198,6 +211,23 @@ describe('subject and look commands', () => {
     // the slug is not reused: the folder is still there
     const again = await createSubject(r, 'prop', 'Lamp');
     expect(rows(r, 'SELECT slug FROM subject WHERE id = ?', again.subjectId)[0]!['slug']).toBe('lamp-2');
+  });
+
+  it('subject.delete: marks only the scenes that listed the subject needs_review and spends nothing (V13-T07)', async () => {
+    const r = await boot();
+    const c = await createSubject(r, 'prop', 'Lamp');
+    const a = await r.ok<{ id: string }>('scene.create', { slugline: 'INT. A - DAY' });
+    const b = await r.ok<{ id: string }>('scene.create', { slugline: 'INT. B - DAY' });
+    r.open.db.sqlite.prepare('INSERT INTO scene_subject (scene_id, subject_id) VALUES (?, ?)').run(a.id, c.subjectId);
+    const spend = ['take', 'attempt', 'job', 'llm_run'].map((t) => rows(r, `SELECT COUNT(*) AS n FROM ${t}`)[0]!['n']);
+    const seq = (rows(r, 'SELECT MAX(seq) AS m FROM event')[0]!['m'] as number) ?? 0;
+    await r.ok('subject.delete', { subjectId: c.subjectId });
+    const status = (id: string) => rows(r, "SELECT status, reason FROM stage_record WHERE subject_id = ? AND stage = 'scene'", id)[0];
+    expect(status(a.id)).toEqual({ status: 'needs_review', reason: 'invalidated' });
+    expect(status(b.id)).toMatchObject({ status: 'draft' });
+    const ev = rows(r, 'SELECT type, entity_id FROM event WHERE seq > ? ORDER BY seq', seq).map((e) => e['type']);
+    expect(ev.filter((t) => t === 'stage.updated')).toHaveLength(1);
+    expect(['take', 'attempt', 'job', 'llm_run'].map((t) => rows(r, `SELECT COUNT(*) AS n FROM ${t}`)[0]!['n'])).toEqual(spend);
   });
 
   it('subject.delete: blocked with `locked` ("Used by N shots") while a shot_look references the subject', async () => {
@@ -262,6 +292,72 @@ describe('subject and look commands', () => {
     expect(rows(r, 'SELECT name FROM look')[0]!['name']).toBe('Renamed');
     // the same value is not an edit
     expect(await r.ok('look.update', { lookId: c.lookId, description: 'free edit' })).toEqual({ lookId: c.lookId, derived: false });
+  });
+
+  it('variantKind (V4-T03): create stores and emits it, an unknown kind is refused, update sets/clears it even on a locked, used look, snapshot carries it with the shot look', async () => {
+    const r = await boot();
+    const c = await createSubject(r, 'character', 'Ali');
+    expect(rows(r, 'SELECT variant_kind FROM look')[0]!['variant_kind']).toBeNull();
+    const v = await r.ok<{ lookId: string }>('look.create', { subjectId: c.subjectId, name: 'Winter coat', variantKind: 'outfit' });
+    expect(rows(r, 'SELECT variant_kind FROM look WHERE id = ?', v.lookId)[0]!['variant_kind']).toBe('outfit');
+    const ev = rows(r, "SELECT payload_json FROM event WHERE type = 'look.upserted' AND entity_id = ?", v.lookId).map((x) => JSON.parse(x["payload_json"] as string));
+    expect(ev[0]).toMatchObject({ variant_kind: 'outfit' });
+    expect(code(await r.call('look.create', { subjectId: c.subjectId, name: 'Bad', variantKind: 'mood' }))).not.toBe('ok');
+    expect(code(await r.call('look.update', { lookId: v.lookId, variantKind: 'mood' }))).not.toBe('ok');
+    // locked and used: a label is still editable
+    const sql = r.open.db.sqlite;
+    sql.exec("INSERT INTO asset (id,kind,role,rel_path,state,origin,created_at) VALUES ('as','image','sheet','sheets/characters/ali/v/sheet_v01.png','ready','generated',1)");
+    sql.prepare("UPDATE look SET locked_sheet_asset_id = 'as', locked_at = 1 WHERE id = ?").run(v.lookId);
+    useLook(r, { ...c, lookId: v.lookId });
+    await r.ok('look.update', { lookId: v.lookId, variantKind: 'age' });
+    expect(rows(r, 'SELECT variant_kind FROM look WHERE id = ?', v.lookId)[0]!['variant_kind']).toBe('age');
+    const snap = await r.query<{ looks: { id: string; variant_kind: string | null }[]; shotLooks: { look_id: string }[] }>('project.snapshot', {});
+    expect(snap.looks.find((l) => l.id === v.lookId)?.variant_kind).toBe('age');
+    expect(snap.shotLooks.map((x) => x.look_id)).toContain(v.lookId);
+    await r.ok('look.update', { lookId: v.lookId, variantKind: null });
+    expect(rows(r, 'SELECT variant_kind FROM look WHERE id = ?', v.lookId)[0]!['variant_kind']).toBeNull();
+  });
+
+  it('asset edits mark dependent shots needs_review (V4-T06, DL-109)', async () => {
+    const r = await boot();
+    const c = await createSubject(r, 'character', 'Ali');
+    const other = await createSubject(r, 'prop', 'Lamp');
+    useLook(r, c);
+    const sql = r.open.db.sqlite;
+    const otherShot = ulid();
+    sql.prepare("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES (?, 'sc', 'a2', 'SH03', 5, '{}')").run(otherShot);
+    sql.prepare('INSERT INTO shot_look (shot_id,subject_id,look_id) VALUES (?,?,?)').run(otherShot, other.subjectId, other.lookId);
+    const shots = rows(r, 'SELECT shot_id, subject_id FROM shot_look');
+    const mine = shots.find((x) => x['subject_id'] === c.subjectId)!['shot_id'] as string;
+    const theirs = shots.find((x) => x['subject_id'] === other.subjectId)!['shot_id'] as string;
+    const draftShot = ulid();
+    sql.prepare("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES (?, 'sc', 'a1', 'SH02', 5, '{}')").run(draftShot);
+    sql.prepare('INSERT INTO shot_look (shot_id,subject_id,look_id) VALUES (?,?,?)').run(draftShot, c.subjectId, c.lookId);
+    const stage = (id: string, status: string) =>
+      sql.prepare("INSERT INTO stage_record (id,project_id,subject_type,subject_id,stage,status,updated_at) VALUES (?,?,'shot',?,'shot',?,1)").run(ulid(), r.projectId, id, status);
+    stage(mine, 'confirmed');
+    stage(theirs, 'confirmed');
+    const st = (id: string) => rows(r, "SELECT status, reason FROM stage_record WHERE subject_id = ? AND stage = 'shot'", id)[0];
+    const count = () => rows(r, "SELECT 1 FROM event WHERE type = 'stage.updated'").length;
+    const reset = () => sql.prepare("UPDATE stage_record SET status = 'confirmed', reason = NULL WHERE subject_id = ?").run(mine);
+
+    await r.ok('subject.update', { subjectId: c.subjectId, fields: { hair: 'short' } });
+    expect(st(mine)).toEqual({ status: 'needs_review', reason: 'invalidated' });
+    expect(st(theirs)).toMatchObject({ status: 'confirmed' });
+    expect(count()).toBe(1);
+    expect(rows(r, 'SELECT 1 FROM stage_record WHERE subject_id = ?', draftShot)).toHaveLength(0);
+
+    reset();
+    await r.ok('subject.update', { subjectId: c.subjectId, fields: { hair: 'short' } }); // identical value
+    await r.ok('subject.update', { subjectId: c.subjectId, name: 'Ali B' });
+    await r.ok('look.update', { lookId: c.lookId, name: 'Renamed' });
+    expect(st(mine)).toMatchObject({ status: 'confirmed' });
+
+    await r.ok('look.update', { lookId: c.lookId, variantKind: 'outfit' });
+    expect(st(mine)).toEqual({ status: 'needs_review', reason: 'invalidated' });
+    reset();
+    await r.ok('look.update', { lookId: c.lookId, description: 'New coat' });
+    expect(st(mine)).toMatchObject({ status: 'needs_review' });
   });
 
   describe('look.delete (DL-80)', () => {

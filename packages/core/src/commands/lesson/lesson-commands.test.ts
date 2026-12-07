@@ -14,6 +14,7 @@ import { command as update } from './update';
 const DIR = resolve(__dirname, '../../../../../migrations/project');
 let db: InstanceType<typeof Database>;
 beforeEach(() => {
+  emitted.length = 0;
   db = new Database(':memory:');
   for (const f of readdirSync(DIR).filter((n) => n.endsWith('.sql')).sort()) db.exec(readFileSync(resolve(DIR, f), 'utf8').replaceAll('--> statement-breakpoint', ''));
   db.prepare("INSERT INTO project (id,name,slug,schema_version,created_at,updated_at) VALUES ('p','F','f',1,1,1)").run();
@@ -21,8 +22,9 @@ beforeEach(() => {
 });
 afterEach(() => db.close());
 
+const emitted: { type: string; entityId: string; data: unknown }[] = [];
 const ctx = () => {
-  const open = { root: '/x', readOnly: false, db: { sqlite: db }, tx: <T>(fn: (t: { sqlite: typeof db }) => T) => db.transaction(() => fn({ sqlite: db }))() };
+  const open = { events: { emit: (e: typeof emitted) => void emitted.push(...e) }, root: '/x', readOnly: false, db: { sqlite: db }, tx: <T>(fn: (t: { sqlite: typeof db }) => T) => db.transaction(() => fn({ sqlite: db }))() };
   const projects = { current: (id: string) => (id === 'p' ? open : undefined) };
   return { client: { id: 'c', permissions: [] }, now: 9, projectId: 'p', engine: { get: () => projects } as unknown as EngineContext } as never;
 };
@@ -65,5 +67,19 @@ describe('lesson commands', () => {
     expect(db.prepare('SELECT id, text, status FROM lesson').get()).toEqual({ id: 'L1', text: 'Keep the coat red.', status: 'approved' });
     const long = Array.from({ length: 26 }, () => 'w').join(' ');
     expect(LessonUpdatePayloadSchema.safeParse({ lessonId: '01ARZ3NDEKTSV4RRFFQ69G5FAV', text: long }).success).toBe(false);
+  });
+
+  it('every writer emits one lesson.upserted with the new status', async () => {
+    await approve.handle(ctx(), { lessonId: 'L1' });
+    await setEnabled.handle(ctx(), { lessonId: 'L1', enabled: false });
+    await setEnabled.handle(ctx(), { lessonId: 'L1', enabled: true });
+    await update.handle(ctx(), { lessonId: 'L1', text: 'Keep the coat red.' });
+    db.prepare("INSERT INTO lesson (id,text,status) VALUES ('L2','Keep it blue.','proposed')").run();
+    await dismiss.handle(ctx(), { lessonId: 'L2' });
+    expect(emitted.map((e) => [e.type, e.entityId, (e.data as { status?: string }).status])).toEqual([
+      ['lesson.upserted', 'L1', 'approved'], ['lesson.upserted', 'L1', 'retired'], ['lesson.upserted', 'L1', 'approved'],
+      ['lesson.upserted', 'L1', undefined], ['lesson.upserted', 'L2', 'dismissed'],
+    ]);
+    expect(emitted[3]!.data).toEqual({ text: 'Keep the coat red.', updated_at: 9 });
   });
 });

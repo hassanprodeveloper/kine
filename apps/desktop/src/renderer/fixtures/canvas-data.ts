@@ -16,7 +16,7 @@ const ALL_APPROVED: BadgeSpec = { tone: 'success', icon: 'check', label: 'All ap
 const IN_PROGRESS: BadgeSpec = { tone: 'brand', icon: 'loader', label: 'In progress' };
 const NOT_APPROVED: BadgeSpec = { tone: 'neutral', icon: 'clock', label: 'Not approved' };
 
-export const WIDTHS: Record<NodeKind, number> = { idea: 300, script: 340, sheet: 280, scenes: 360, shots: 828, film: 440, editor: 300 };
+export const WIDTHS: Record<NodeKind, number> = { idea: 300, script: 340, sheet: 280, scenes: 360, shots: 828, film: 440, 'film-settings': 300, editor: 300 };
 
 export const POS = {
   idea: { x: 0, y: 0 },
@@ -194,7 +194,7 @@ export const SHOTS: readonly Shots[] = [
         state: 'waiting', shotId: 'SH04', chained: true, prompt: PROMPTS.wide, waitingFor: 'After SH03 is approved',
         avatars: AVATARS, quality: 'Draft 480p',
       },
-      { state: 'empty', shotId: 'SH05', chained: true, prompt: PROMPTS.close, avatars: AVATARS, showGenerate: true },
+      { state: 'empty', shotId: 'SH05', chained: true, prompt: PROMPTS.close, avatars: AVATARS },
     ],
     summary: '1 of 6 approved',
     actions: { draftsDisabled: false, finalizeDisabled: false, finalizeVariant: 'outline' },

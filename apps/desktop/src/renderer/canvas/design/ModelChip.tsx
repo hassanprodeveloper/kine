@@ -1,7 +1,7 @@
-// Model chip (DL-93, A-93): a `k-chip` button that opens a `k-menu` of the usable video models, on the live video card.
-import { useEffect, useRef, type ReactNode } from 'react';
+// Model chip (DL-93, A-93): a kit Button that opens a kit Menu of the usable video models, on the live video card (U5-T01).
+import { Button } from '../../ui/kit/Button';
+import { Menu, MenuItem, MenuTrigger } from '../../ui/kit/Menu';
 import { Icon } from '../../shell/icons';
-import { useFadeIn } from '../../shell/menu-fade';
 import css from './ModelChip.module.css';
 
 export interface ModelChipItem {
@@ -22,47 +22,23 @@ export interface ModelChipProps {
   disabled?: boolean;
 }
 
-function Pop({ children }: { children: ReactNode }) {
-  const on = useFadeIn();
-  return <div className={`${css['pop']} ${on ? css['popOn'] : ''}`}>{children}</div>;
-}
-
 export function ModelChip({ label, items, open, onOpenChange, onPick, disabled = false }: ModelChipProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onOpenChange(false);
-    };
-    const onDown = (e: MouseEvent): void => {
-      if (ref.current !== null && !ref.current.contains(e.target as Node)) onOpenChange(false);
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('mousedown', onDown);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('mousedown', onDown);
-    };
-  }, [open, onOpenChange]);
+  const selected = items.filter((m) => m.selected).map((m) => m.id);
   return (
-    <div ref={ref} className={`nodrag ${css['anchor']}`}>
-      <button type="button" className="k-chip" data-testid="model-chip" aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => onOpenChange(!open)}>
+    <MenuTrigger isOpen={open} onOpenChange={onOpenChange}>
+      <Button size="sm" className="nodrag" data-testid="model-chip" isDisabled={disabled}>
         {label}
         <Icon name="chevd" size={14} />
-      </button>
-      {open ? (
-        <Pop>
-          <div className="k-menu" role="menu" aria-label="Video model" data-testid="model-menu">
-            {items.length === 0 ? <div className="k-menu__head">No video model is available</div> : null}
-            {items.map((m) => (
-              <button key={m.id} type="button" role="menuitem" className={`k-menu__item${m.selected ? ' k-menu__item--on' : ''}`} onClick={() => onPick(m.id)}>
-                <span>{m.name}</span>
-                {m.isDefault ? <span className={css['tag']}>Default</span> : null}
-              </button>
-            ))}
-          </div>
-        </Pop>
-      ) : null}
-    </div>
+      </Button>
+      <Menu aria-label="Video model" data-testid="model-menu" selectionMode="single" selectedKeys={selected} onAction={(key) => { onPick(String(key)); onOpenChange(false); }}>
+        {items.length === 0 ? <MenuItem id="none" isDisabled textValue="No video model is available">No video model is available</MenuItem> : null}
+        {items.map((m) => (
+          <MenuItem key={m.id} id={m.id} textValue={m.name}>
+            <span>{m.name}</span>
+            {m.isDefault ? <span className={css['tag']}>Default</span> : null}
+          </MenuItem>
+        ))}
+      </Menu>
+    </MenuTrigger>
   );
 }

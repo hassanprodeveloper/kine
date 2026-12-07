@@ -1,8 +1,10 @@
+// @vitest-environment jsdom
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { ScriptVersionEntry } from '@kine/schema';
 import { clearOnSuccess, createPositionCommitter, toFlowNodes } from '../canvas/RootCanvas';
-import { createScriptSession, isScriptLocked, scriptSkillScope, ScriptNodeView, shownVersion, type ScriptNodeViewProps } from './ScriptNode';
+import { createKineStore } from '../store';
+import { createScriptSession, duplicateAndOpen, isScriptLocked, scriptSkillScope, ScriptNodeView, shownVersion, type ScriptNodeViewProps } from './ScriptNode';
 
 const v = (version: number, text: string, approvedAt: number | null = null): ScriptVersionEntry => ({
   id: `0000000000000000000000000${version}`,
@@ -19,22 +21,14 @@ const base: ScriptNodeViewProps = {
   approval: 'none',
   versions: [],
   selectedId: null,
-  mode: 'view',
-  draft: '',
-  busy: false,
   error: null,
-  onSelect: () => undefined,
-  onMode: () => undefined,
-  onDraft: () => undefined,
-  onSave: () => undefined,
-  onApprove: () => undefined,
 };
 const html = (over: Partial<ScriptNodeViewProps>) => renderToStaticMarkup(<ScriptNodeView {...base} {...over} />);
 
 describe('ScriptNode view Retry (C6, W4)', () => {
   const view = (state: string, onRetry?: () => void): string =>
     renderToStaticMarkup(
-      <ScriptNodeView state={state} approval={undefined} versions={[]} selectedId={null} mode="view" draft="" busy={false} error={null} onSelect={vi.fn()} onMode={vi.fn()} onDraft={vi.fn()} onSave={vi.fn()} onApprove={vi.fn()} {...(onRetry === undefined ? {} : { onRetry })} />,
+      <ScriptNodeView state={state} approval={undefined} versions={[]} selectedId={null} error={null} {...(onRetry === undefined ? {} : { onRetry })} />,
     );
   it('failed and interrupted show the frame and Retry in the footer; ready shows none', () => {
     for (const frame of ['failed', 'interrupted']) {
@@ -47,29 +41,29 @@ describe('ScriptNode view Retry (C6, W4)', () => {
 });
 
 describe('ScriptNode view', () => {
-  it('empty (ready, no version): paste field, no approval controls (Q-1-93)', () => {
-    const out = html({});
-    expect(out).toContain('Paste script');
-    expect(out).toContain('Save script');
-    expect(out).not.toContain('Approve');
+  it('empty (ready, no version): "No script yet" and Open only (A-U13-5)', () => {
+    const out = html({ onOpen: () => undefined });
+    expect(out).toContain('No script yet');
+    expect(out).toContain('>Open</button>');
+    expect(out).not.toContain('Save script');
+    expect(out).not.toContain('<textarea');
     expect(out).not.toContain('script-lock');
     expect(out).toContain('Ready');
     expect(out).toContain('k-node k-node--script');
   });
 
-  it('with a version: plain-text preview, Approve and Edit', () => {
+  it('with a version: plain-text preview, version label, Open only', () => {
     const out = html({ versions: [v(1, 'INT. ROOM')] });
     expect(out).toContain('INT. ROOM');
-    expect(out).toContain('Approve');
-    expect(out).toContain('Edit');
     expect(out).toContain('v1');
     expect(out).not.toContain('script-lock');
   });
 
-  it('shows a version picker when there are several versions', () => {
-    const out = html({ versions: [v(1, 'a'), v(2, 'b')], selectedId: v(1, '').id });
-    expect(out).toContain('aria-label="Versions"');
-    expect(out).toContain('>a<');
+  it('shows the newest version, never a picker', () => {
+    const out = html({ versions: [v(1, 'aaa'), v(2, 'bbb')] });
+    expect(out).toContain('bbb');
+    expect(out).toContain('v2');
+    expect(out).not.toContain('aria-label="Versions"');
   });
 
   it('never renders script text as HTML (12 §1)', () => {
@@ -78,17 +72,27 @@ describe('ScriptNode view', () => {
     expect(out).toContain('&lt;img');
   });
 
-  it('edit mode loads the editor lazily (Suspense fallback first) with a new-version save', async () => {
-    const props = { versions: [v(1, 'a')], mode: 'edit' as const, draft: 'a' };
-    expect(html(props)).toContain('Save as new version');
-    await vi.waitFor(() => expect(html(props)).toContain('aria-label="Edit script"'));
+  it('a load error is one alert line on the node', () => {
+    const out = html({ versions: [v(1, 'a')], error: 'boom' });
+    expect(out).toMatch(/class="k-node__line" role="alert">boom</);
   });
 
-  it('an older version without text shows a loading hint and cannot be edited yet', () => {
-    const old = bare(1);
-    const out = html({ versions: [old], selectedId: old.id });
-    expect(out).toContain('Loading…');
-    expect(out).toMatch(/<button[^>]*disabled[^>]*>Edit<\/button>/);
+  it('in every state the node has none of the panel buttons (DL-133)', () => {
+    const states: Partial<ScriptNodeViewProps>[] = [
+      {},
+      { versions: [v(1, 'a')] },
+      { versions: [v(1, 'a'), v(2, 'b')] },
+      { approval: 'locked', versions: [v(1, 'a', 10)], onDuplicate: () => undefined, onOpen: () => undefined },
+      { state: 'failed', versions: [v(1, 'a')], onRetry: () => undefined, onOpen: () => undefined },
+      { state: 'interrupted', onRetry: () => undefined },
+      { versions: [v(1, 'a')], error: 'x' },
+    ];
+    for (const over of states) {
+      const out = html(over);
+      const buttons = [...out.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[1]);
+      for (const label of ['Approve', 'Edit', 'Paste new', 'Treatment', 'Review script', 'Scenes skill']) expect(buttons).not.toContain(label);
+      expect(out).not.toContain('Scenes skill');
+    }
   });
 
   it('below 40% zoom only the header renders (C7)', () => {
@@ -106,26 +110,24 @@ describe('ScriptNode view', () => {
   });
 
   it('approved: lock icon, read-only text, no controls, no editor', () => {
-    const out = html({ approval: 'locked', versions: [v(1, 'old'), v(2, 'final', 10)], mode: 'edit' });
+    const out = html({ approval: 'locked', versions: [v(1, 'old'), v(2, 'final', 10)] });
     expect(out).toContain('script-lock');
     expect(out).toContain('final');
     expect(out).not.toContain('old');
     expect(out).not.toContain('<textarea');
-    expect(out).not.toContain('Approve</button>');
-    expect(out).not.toContain('Edit</button>');
   });
 
   it('approved: the design view with counts, the read-only note and Open only (no Duplicate button without a handler)', () => {
     const out = html({ approval: 'locked', versions: [v(1, 'INT. DECK - DAWN\nAli waits.', 10)], counts: ['2 scenes', '1 character', '1 location'] });
     expect(out).toContain('k-node k-node--script');
     expect(out).toContain('<div class="k-doc" data-testid="script-preview"><b>INT. DECK - DAWN</b>\nAli waits.</div>');
-    for (const c of ['2 scenes', '1 character', '1 location']) expect(out).toContain(`<span class="k-mini">${c}</span>`);
+    for (const c of ['2 scenes', '1 character', '1 location']) expect(out).toContain(`<span class="k-mini" data-part="mini">${c}</span>`);
     expect(out).toContain('Read-only after approval. Duplicate to change the story.');
     expect(out).toContain('Approved');
     expect(out).toContain('>Open</button>');
     expect(out).not.toContain('Duplicate as new version');
     expect(out).not.toContain('k-seg');
-    expect(out).not.toContain('k-node__sub');
+    expect(out).toContain('<span class="k-node__sub">v1</span>');
     expect((out.match(/<button/g) ?? []).length).toBe(1);
   });
 
@@ -140,11 +142,12 @@ describe('ScriptNode view', () => {
     expect(onDuplicate).toHaveBeenCalledTimes(1);
   });
 
-  it('after a duplicate the newest version is unapproved: editable again, the old approved version does not lock', () => {
-    const out = html({ approval: 'none', versions: [v(1, 'old', 10), v(2, 'old')] });
+  it('after a duplicate the newest version is unapproved: shown, with no lock and no Duplicate', () => {
+    const out = html({ approval: 'none', versions: [v(1, 'old', 10), v(2, 'newer')] });
     expect(out).not.toContain('script-lock');
-    expect(out).toContain('Approve</button>');
-    expect(out).toContain('Edit</button>');
+    expect(out).toContain('newer');
+    expect(out).toContain('v2');
+    expect(out).not.toContain('Duplicate as new version');
   });
 
   const long = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join('\n');
@@ -165,20 +168,18 @@ describe('ScriptNode view', () => {
     expect(out).toContain('line 30');
   });
 
-  it('approved: Open is drawn but inert (no handler, no aria-expanded)', () => {
-    const onApprove = vi.fn();
-    const onSave = vi.fn();
-    const el = ScriptNodeView({ ...base, approval: 'locked', versions: [v(1, 'a', 10)], onApprove, onSave });
+  it('approved: Open calls its handler (no aria-expanded)', () => {
+    const onOpen = vi.fn();
+    const el = ScriptNodeView({ ...base, approval: 'locked', versions: [v(1, 'a', 10)], onOpen });
     const design = (el.props as { children: { props: Record<string, unknown> } }).children;
     expect(design.props['duplicate']).toBe(false);
     expect(design.props['locked']).toBe(true);
-    expect(design.props['onOpen']).toBeUndefined();
+    (design.props['onOpen'] as () => void)();
+    expect(onOpen).toHaveBeenCalledTimes(1);
     expect(design.props['onDuplicate']).toBeUndefined();
     const out = html({ approval: 'locked', versions: [v(1, 'a', 10)] });
     expect(out).toContain('>Open</button>');
     expect(out).not.toContain('aria-expanded');
-    expect(onApprove).not.toHaveBeenCalled();
-    expect(onSave).not.toHaveBeenCalled();
   });
 
   it('approved below 40% zoom: header only (C7)', () => {
@@ -313,17 +314,31 @@ describe('toFlowNodes render stability (Q-1-106)', () => {
 });
 
 describe('ScriptNode skills (SK1, W3, Q21)', () => {
-  it('the picker sits beside Approve before approval; target is the node, step script.extract', () => {
-    const out = html({ versions: [v(1, 'INT. A')], skillPicker: <span data-testid="picker">Scenes skill · 1</span> });
-    expect(out).toMatch(/data-testid="picker"[\s\S]*>Approve</);
+  it('the skill scope is the node, step script.extract', () => {
     expect(scriptSkillScope('p1', 'n1')).toEqual({ projectId: 'p1', targetId: 'n1', stepId: 'script.extract' });
   });
   it('the approved node shows "N skills" only when N > 0, and no picker', () => {
-    const locked = { approval: 'locked', versions: [v(1, 'INT. A', 5)], skillPicker: <span data-testid="picker" /> };
+    const locked = { approval: 'locked', versions: [v(1, 'INT. A', 5)] };
     const two = html({ ...locked, skillCount: 2 });
     expect(two).toContain('2 skills');
-    expect(two).not.toContain('picker');
+    expect(two).not.toContain('Scenes skill');
     expect(html({ ...locked, skillCount: 0 })).not.toMatch(/\d skills?</);
     expect(html({ ...locked })).not.toMatch(/\d skills?</);
+  });
+});
+
+describe('Duplicate as new version (DL-133 (3))', () => {
+  it('opens the Script panel on the new draft in edit mode after success', async () => {
+    const store = createKineStore();
+    const send = vi.fn().mockResolvedValue({ versionId: 'NEW' });
+    await duplicateAndOpen(send, 'n1', 'V1', store);
+    expect(send).toHaveBeenCalledWith({ versionId: 'V1' });
+    expect(store.getState().ui.scriptPanel).toEqual({ nodeId: 'n1', versionId: 'NEW', mode: 'edit' });
+    expect(store.getState().ui.rightPanel).toBe('script');
+  });
+  it('opens nothing when the command fails', async () => {
+    const store = createKineStore();
+    await expect(duplicateAndOpen(() => Promise.reject(new Error('no')), 'n1', 'V1', store)).rejects.toThrow('no');
+    expect(store.getState().ui.scriptPanel).toBeNull();
   });
 });

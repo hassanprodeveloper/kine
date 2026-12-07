@@ -1,0 +1,75 @@
+/* Widths: a doubled class beats the kit's .react-aria-Modal max-width (DUX5 keeps the margin). */
+.modal.modal {
+  width: 560px;
+  max-width: min(560px, calc(100% - 2 * var(--space-6)));
+}
+.confirm.confirm {
+  width: 460px;
+  max-width: min(460px, calc(100% - 2 * var(--space-6)));
+}
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  /* room for the focus rings of the first and last controls */
+  padding: var(--space-1);
+  margin: calc(-1 * var(--space-1));
+}
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.label {
+  font-weight: 500;
+  color: var(--text);
+}
+.footer {
+  align-items: center;
+}
+
+/* A-U6-T06-1: the kit GridList item is a card; here it is a flat 96 px thumb (as A-U5-T05-2). */
+.grid.grid.grid.grid[data-layout='grid'][data-layout='grid']:not([data-empty]):not([data-orientation='horizontal']) {
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: var(--space-2);
+  justify-content: stretch;
+}
+.grid.grid {
+  max-height: 220px;
+  min-height: 0;
+  /* the padding holds the focus ring; the negative margin keeps the thumbs on the label's left edge */
+  padding: var(--space-1);
+  margin: calc(-1 * var(--space-1));
+  width: calc(100% + 2 * var(--space-1));
+}
+.item.item {
+  padding: 0;
+  gap: 0;
+  max-width: none;
+  --kit-shadow: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: none;
+  cursor: pointer;
+}
+/* One selected treatment (brand border, inset); the focus ring sits outside it. */
+.item.item::after {
+  border: 2px solid var(--brand);
+  outline: none;
+}
+.item.item[data-focus-visible] {
+  outline-offset: 2px;
+}
+.item.item img.img {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+.mark {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-1);
+}

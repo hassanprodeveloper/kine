@@ -7,6 +7,8 @@ import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
 import { BytePlusAssetLibrary } from './BytePlusAssetLibrary';
 import { detectPlatform, type CliPlatform } from './CliStep';
+import { Button } from '../ui/kit/Button';
+import { TextField } from '../ui/kit/TextField';
 import { SetupRow, type SetupRowState } from './SetupRow';
 
 export const BYTEPLUS = 'byteplus';
@@ -58,42 +60,46 @@ export interface KeyFieldProps {
   onReplace?(): void;
 }
 
-/** `k-field` with the password input and its button (setup-spec.html "Provider key field"). */
+/** Kit `TextField` (password) with its button (setup-spec.html "Provider key field"); the help line is the field's description, or its error when `bad` (A-U2-T03-2). */
 export function KeyField(p: KeyFieldProps) {
+  const act = p.replace ? p.onReplace : p.onTest;
   return (
-    <div className={p.bad ? 'k-field k-field--error' : 'k-field'}>
-      <label className="k-field__label" htmlFor={`key-input-${p.id}`}>{`${p.name} key`}</label>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <div className="k-input" style={{ flex: 1 }}>
-          <input
-            type="password"
-            autoComplete="off"
-            spellCheck={false}
-            id={`key-input-${p.id}`}
-            data-testid={`key-${p.id}`}
-            placeholder={p.masked !== null ? '' : `Paste your ${p.name} key`}
-            value={p.masked ?? p.draft}
-            readOnly={p.masked !== null}
-            style={{ fontFamily: 'var(--font-mono)' }}
-            onChange={(e) => p.onDraft?.(e.target.value)}
-          />
-        </div>
-        <button
-          type="button"
-          className="k-btn k-btn--outline k-btn--sm"
+    <div data-key-field={p.id} style={{ display: 'flex', gap: 'var(--spacing-2)', alignItems: 'flex-start' }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <TextField
+          label={`${p.name} key`}
+          type="password"
+          autoComplete="off"
+          spellCheck="false"
+          placeholder={p.masked !== null ? '' : `Paste your ${p.name} key`}
+          value={p.masked ?? p.draft}
+          isReadOnly={p.masked !== null}
+          isInvalid={p.bad === true}
+          {...(p.bad && p.help ? { errorMessage: p.help } : {})}
+          {...(!p.bad && p.help ? { description: p.help } : {})}
+          onChange={(v) => p.onDraft?.(v)}
+          onKeyDown={(e) => {
+            // DUX13: Enter runs the button, never during IME composition; nothing while Replace shows (A-U2-T04-1).
+            if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+            if (p.replace || p.testing) return;
+            p.onTest?.();
+          }}
+        />
+      </div>
+      {/* Aligned with the input row: the label's line plus its margin (kit Label). */}
+      <div style={{ flexShrink: 0, marginTop: 'calc(var(--space-5) + var(--space-2))' }}>
+        <Button
+          variant="secondary"
+          size="sm"
           data-action={p.replace ? 'replace-key' : 'test-key'}
-          disabled={p.testing === true}
-          onClick={p.replace ? p.onReplace : p.onTest}
+          isDisabled={p.testing === true}
+          onPress={act}
         >
           {p.testing ? <Icon name="loader" size={15} /> : null}
-          {p.button}
-        </button>
+          {/* A span, so the kit's icon-only rule (svg:only-child) does not shrink the Testing button. */}
+          <span>{p.button}</span>
+        </Button>
       </div>
-      {p.help ? (
-        <div className="k-field__help" data-testid={`key-help-${p.id}`}>
-          {p.help}
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -193,10 +199,10 @@ export function ProvidersStepView(p: ProvidersStepViewProps) {
   return (
     <div data-step="providers" data-llm={p.llmEnabled === false ? 'off' : 'on'}>
       <div className="title-lg">Add provider keys</div>
-      <div className="body-lg" style={{ color: 'var(--text-muted)', margin: '6px 0 24px' }}>
+      <div className="body-lg" style={{ color: 'var(--text-muted)', margin: '6px 0 var(--spacing-6)' }} /* kine-allow: reference lead offset 6px (region diff) */>
         Bring your own keys. Kine lists only the models from providers you connect.
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-3)' }}>
         {p.rows.map((r) => (
           <div key={r.id}>
             <ProviderRowView
@@ -214,25 +220,26 @@ export function ProvidersStepView(p: ProvidersStepViewProps) {
           </div>
         ))}
       </div>
-      <div className="k-node__sub" style={{ marginTop: 12, whiteSpace: 'normal', font: '400 13px/18px var(--font-sans)' }}>
+      <div className="k-node__sub" style={{ marginTop: 'var(--spacing-3)', whiteSpace: 'normal',
+        font: '400 13px/18px var(--font-sans)' }}>
         {ADD_PROVIDER_LINE}
       </div>
       {p.platform === 'win' ? (
-        <div className="k-node__sub" style={{ marginTop: 8, whiteSpace: 'normal' }} data-testid="dpapi-notice">
+        <div className="k-node__sub" style={{ marginTop: 'var(--spacing-2)', whiteSpace: 'normal' }} data-testid="dpapi-notice">
           On Windows, saved keys are {DPAPI_NOTICE}.
         </div>
       ) : null}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 32 }}>
-        <button type="button" className="k-btn k-btn--ghost k-btn--lg" data-action="back" onClick={p.onBack}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-3)', marginTop: 'var(--spacing-8)' }}>
+        <Button variant="quiet" data-action="back" onPress={p.onBack}>
           Back
-        </button>
+        </Button>
         <span style={{ flex: 1 }} />
         <span className="k-node__sub" style={{ font: '400 13px/16px var(--font-sans)' }} data-testid="connected-count">
           {`${connected} of ${p.rows.length} connected`}
         </span>
-        <button type="button" className="k-btn k-btn--primary k-btn--lg" data-action="continue" disabled={!ready} onClick={p.onContinue}>
+        <Button variant="primary" data-action="continue" isDisabled={!ready} onPress={p.onContinue}>
           Continue
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -1,8 +1,12 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { closeProject, createKineStore, setPanelCollapsed, openProject, rightPanelFor, select } from '../store';
 import CanvasAppView from '../fixtures/CanvasAppView';
-import { OutlineAside, ProjectLayout, RightSlot, panelKey } from './ProjectScreen';
+import { OutlineAside, ProjectLayout, RightSlot, ViewSwitch, panelKey } from './ProjectScreen';
+
+afterEach(cleanup);
 
 // Project screen layout host (PLAN.final S2-T10; reference/canvas-app-view.html regions).
 describe('ProjectScreen layout', () => {
@@ -11,10 +15,26 @@ describe('ProjectScreen layout', () => {
     expect(html).toMatch(/^<aside aria-label="Outline" class="[^"]*" style="width:240px;/);
     expect(html).not.toContain('k-seg');
     expect(html).not.toContain('Assets');
-    expect(html).toContain('<div class="k-overline" style="padding:4px 8px 0">Pipeline</div>');
+    expect(html).toContain('<div class="k-overline" style="padding:var(--spacing-1) var(--spacing-2) 0">Pipeline</div>');
   });
 
-  it('draws no Canvas/List switch over the canvas or in the fixture (DL-73)', () => {
+  it('draws the Canvas/List switch as a View group with the current view checked (PL-43)', () => {
+    render(<ViewSwitch view="list" onChange={() => undefined} />);
+    expect(screen.getByRole('radiogroup', { name: 'View' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Canvas' }).getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByRole('radio', { name: 'List' }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('pressing the other view reports it; the current view cannot be emptied', () => {
+    const onChange = vi.fn();
+    render(<ViewSwitch view="canvas" onChange={onChange} />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Canvas' }));
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('radio', { name: 'List' }));
+    expect(onChange).toHaveBeenCalledWith('list');
+  });
+
+  it('the bare layout and the static fixture carry no switch (the switch belongs to ProjectScreen)', () => {
     vi.stubGlobal('window', { innerWidth: 1440, addEventListener: () => undefined, removeEventListener: () => undefined });
     const htmls = [renderToStaticMarkup(<ProjectLayout panel={null} />), renderToStaticMarkup(<CanvasAppView />)];
     vi.unstubAllGlobals();
@@ -98,5 +118,13 @@ describe('DL-82 collapsible panels', () => {
     expect(store.getState().ui.outlineCollapsed).toBe(true);
     setPanelCollapsed('right', false, store);
     expect(store.getState().ui.rightPanelCollapsed).toBe(false);
+  });
+});
+
+describe('escapeTarget script (DL-133)', () => {
+  it('closes the Script panel unless a dialog is open', async () => {
+    const { escapeTarget } = await import('./ProjectScreen');
+    expect(escapeTarget(null, 'script', false)).toBe('script');
+    expect(escapeTarget(null, 'script', true)).toBeNull();
   });
 });

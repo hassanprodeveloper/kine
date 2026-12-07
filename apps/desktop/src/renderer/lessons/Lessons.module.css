@@ -28,8 +28,6 @@
 }
 
 .note {
-  font-size: var(--text-xs);
-  line-height: var(--text-xs-lh);
   color: var(--text-secondary);
 }
 
@@ -39,4 +37,10 @@
   gap: var(--space-3);
   max-height: 60vh;
   overflow-y: auto;
+}
+
+/* Width 560; the kit Modal caps at 500. `react-aria-Modal` stays on the element: a className prop replaces the kit's default class. */
+.modal.modal {
+  width: 560px;
+  max-width: min(560px, calc(100% - 2 * var(--space-6)));
 }

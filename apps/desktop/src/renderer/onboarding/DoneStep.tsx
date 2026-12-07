@@ -3,6 +3,7 @@ import type { KineClient } from '@kine/schema/client';
 import { useEffect, useRef, useState } from 'react';
 import { getKine } from '../kine';
 import { Icon } from '../shell/icons';
+import { Button } from '../ui/kit';
 import { useKine } from '../store';
 import { NOT_INSTALLED_TITLE, UNSUPPORTED_TITLE } from './CliStep';
 import { connectedCount, NO_PROVIDER_REASON, type SetupProvider } from './ProvidersStep';
@@ -50,6 +51,8 @@ export interface DoneStepViewProps {
   providers: readonly SetupProvider[];
   drive: DriveInfo | null;
   busy?: boolean;
+  /** False while the provider list and drive are still loading; initial focus waits for it. */
+  settled?: boolean;
   error?: string | null;
   onBack?(): void;
   onAddProvider?(): void;
@@ -65,12 +68,12 @@ export function DoneStepView(p: DoneStepViewProps) {
   const total = p.providers.length;
   const unwritable = p.drive !== null && !p.drive.writable;
   return (
-    <div data-step="done">
+    <div data-step="done" data-settled={p.settled === false ? undefined : ''}>
       <div className="title-lg">Kine is ready</div>
-      <div className="body-lg" style={{ color: 'var(--text-muted)', margin: '6px 0 24px' }} data-testid="ready-lead">
+      <div className="body-lg" style={{ color: 'var(--text-muted)', margin: '6px 0 var(--spacing-6)' }} data-testid="ready-lead" /* kine-allow: reference lead offset 6px (region diff) */>
         {readyLead(p.providers)}
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-3)' }}>
         <SetupRow
           id="claude"
           state={p.claude === 'ready' ? 'pass' : 'fail'}
@@ -94,9 +97,9 @@ export function DoneStepView(p: DoneStepViewProps) {
           statusIcon={unwritable ? 'alert' : 'folder'}
           title="Storage"
           more={
-            <button type="button" className="k-btn k-btn--secondary k-btn--sm" data-action="reveal-data-folder" onClick={p.onRevealDataFolder}>
+            <Button variant="secondary" size="sm" data-action="reveal-data-folder" onPress={p.onRevealDataFolder} style={{ alignSelf: 'flex-start' }}>
               Reveal data folder
-            </button>
+            </Button>
           }
           sub={
             <>
@@ -112,27 +115,27 @@ export function DoneStepView(p: DoneStepViewProps) {
         />
       </div>
       {p.error ? (
-        <div className="k-node__sub" role="alert" style={{ marginTop: 12, whiteSpace: 'normal' }}>
+        <div className="k-node__sub" role="alert" style={{ marginTop: 'var(--spacing-3)', whiteSpace: 'normal' }}>
           {p.error}
         </div>
       ) : null}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 32 }}>
-        <button type="button" className="k-btn k-btn--ghost k-btn--lg" data-action="back" onClick={p.onBack}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-3)', marginTop: 'var(--spacing-8)' }}>
+        <Button variant="quiet" data-action="back" onPress={p.onBack}>
           Back
-        </button>
+        </Button>
         <span style={{ flex: 1 }} />
         {blocker ? (
           <span className="k-node__sub" style={{ font: '400 13px/16px var(--font-sans)' }} data-testid="open-reason">
             {blocker}
           </span>
         ) : null}
-        <button type="button" className="k-btn k-btn--outline k-btn--lg" data-action="add-provider" onClick={p.onAddProvider}>
+        <Button variant="secondary" data-action="add-provider" onPress={p.onAddProvider}>
           Add a provider
-        </button>
-        <button type="button" className="k-btn k-btn--primary k-btn--lg" data-action="open-kine" disabled={blocker !== null || p.busy} onClick={p.onOpen}>
+        </Button>
+        <Button variant="primary" data-action="open-kine" isDisabled={blocker !== null || p.busy} onPress={p.onOpen}>
           <Icon name="chevr" size={16} />
-          Open Kine
-        </button>
+          <span>Open Kine</span>
+        </Button>
       </div>
     </div>
   );
@@ -160,6 +163,7 @@ export function DoneStep({ client, onBack, onAddProvider, onFinished }: DoneStep
   const llm = useKine((s) => s.app.llm);
   const [providers, setProviders] = useState<SetupProvider[]>([]);
   const [drive, setDrive] = useState<DriveInfo | null>(null);
+  const [loaded, setLoaded] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const completed = useRef(false);
@@ -167,8 +171,9 @@ export function DoneStep({ client, onBack, onAddProvider, onFinished }: DoneStep
   // Read once when the step opens (O4); nothing here polls.
   useEffect(() => {
     let alive = true;
-    void c.query('provider.list', {}).then((r) => alive && setProviders(r.providers)).catch((e: unknown) => alive && setError(messageOf(e)));
-    void c.query('storage.freeSpace', {}).then((r) => alive && setDrive(r)).catch((e: unknown) => alive && setError(messageOf(e)));
+    const tick = () => alive && setLoaded((n) => n + 1);
+    void c.query('provider.list', {}).then((r) => alive && setProviders(r.providers)).catch((e: unknown) => alive && setError(messageOf(e))).finally(tick);
+    void c.query('storage.freeSpace', {}).then((r) => alive && setDrive(r)).catch((e: unknown) => alive && setError(messageOf(e))).finally(tick);
     return () => {
       alive = false;
     };
@@ -201,6 +206,7 @@ export function DoneStep({ client, onBack, onAddProvider, onFinished }: DoneStep
       providers={providers}
       drive={drive}
       busy={busy}
+      settled={loaded >= 2}
       error={error}
       {...(onBack ? { onBack } : {})}
       {...(onAddProvider ? { onAddProvider } : {})}

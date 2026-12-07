@@ -5,9 +5,9 @@ import { card, openHomeA } from './home-a';
 test('H15 paused card reads as a pause, not an error', async ({ page }) => {
   await openHomeA(page);
   const paused = card(page, 'paused');
-  await expect(paused.locator('.k-badge--warning')).toHaveText('Paused');
-  await expect(paused.locator('.k-gen__prompt')).toHaveText('Offline. Resumes when you reconnect.');
-  await expect(paused).not.toHaveClass(/k-gen--failed/);
-  await expect(paused.locator('.k-gen__error')).toHaveCount(0);
+  await expect(paused.getByTestId('gen-badge')).toHaveText('Paused');
+  await expect(paused.getByTestId('gen-prompt')).toHaveText('Offline. Resumes when you reconnect.');
+  await expect(paused).not.toHaveAttribute('data-state', 'failed');
+  await expect(paused.getByTestId('gen-error')).toHaveCount(0);
   await expect(paused.getByRole('button', { name: 'Retry' })).toHaveCount(0);
 });

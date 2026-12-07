@@ -1,10 +1,7 @@
 // Template film guide (DL-97 (4), plan §6.5): pure and deterministic, built from the brief and the preset fragments.
-// No Claude. Six fixed `##` sections in order; at most 800 words.
+// No Claude. Six fixed `##` sections in order (GUIDE_HEADINGS); at most GUIDE_MAX_WORDS words.
 import type { FilmBrief } from '@kine/schema';
 import { FILM_TYPE_PRESETS, VISUAL_STYLE_PRESETS } from './presets';
-
-export const GUIDE_HEADINGS = ['Film', 'Visual style', 'Writing scripts', 'Prompting characters', 'Prompting scenes and shots', 'Do not'] as const;
-export const GUIDE_MAX_WORDS = 800;
 
 export function templateGuide(name: string, brief: FilmBrief): string {
   const type = FILM_TYPE_PRESETS[brief.type];
@@ -57,4 +54,6 @@ export function templateGuide(name: string, brief: FilmBrief): string {
   return lines.join('\n');
 }
 
-export const wordCount = (s: string): number => s.split(/\s+/).filter((w) => w !== '').length;
+// Re-exports so existing importers keep working; the definitions live in @kine/schema and the guide step.
+export { GUIDE_HEADINGS, GUIDE_MAX_WORDS } from '@kine/schema';
+export { wordCount } from '../llm/steps/film-write-guide';

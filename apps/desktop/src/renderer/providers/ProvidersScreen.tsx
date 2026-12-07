@@ -7,11 +7,13 @@ import { getKine } from '../kine';
 import { messageOf } from '../home/ProjectList';
 import { testProviderKey } from '../onboarding/ProvidersStep';
 import { Icon } from '../shell/icons';
+import { Button } from '../ui/kit';
 import { providerPausedBanner } from '../shell/live-status';
 import { useKine } from '../store';
 import { AddProviderDialog } from './AddProviderDialog';
 import { DestinationShell, PageHead } from './DestinationShell';
 import { ProviderDetail, type DetailModel } from './ProviderDetail';
+import type { ProviderSettingsPatch } from './ProviderSettingsSection';
 import { ProviderList, ProvidersEmpty, type ProviderRowData } from './ProviderList';
 import { RemoveKeyDialog } from './RemoveKeyDialog';
 
@@ -131,6 +133,16 @@ export default function ProvidersScreen() {
     await load();
   };
 
+  const updateSettings = async (provider: string, family: string, patch: ProviderSettingsPatch): Promise<void> => {
+    setError(null);
+    try {
+      await getKine().command('provider.updateSettings', { provider, family, ...patch });
+    } catch (e) {
+      setError(messageOf(e));
+    }
+    await load();
+  };
+
   return (
     <DestinationShell
       destination="providers"
@@ -148,6 +160,7 @@ export default function ProvidersScreen() {
             onReplace={(v) => void replace(row, v)}
             onRemove={() => setRemoving(true)}
             onToggleModel={(id, on) => void toggle(id, on)}
+            onUpdateSettings={(family, patch) => void updateSettings(row.id, family, patch)}
           />
         )
       }
@@ -157,10 +170,10 @@ export default function ProvidersScreen() {
         text={PROVIDERS_HELP}
         action={
           empty ? undefined : (
-            <button type="button" className="k-btn k-btn--primary k-btn--sm" onClick={() => setAdding('')}>
+            <Button variant="primary" size="sm" onPress={() => setAdding('')}>
               <Icon name="plus" size={16} />
-              Add provider
-            </button>
+              <span>Add provider</span>
+            </Button>
           )
         }
       />

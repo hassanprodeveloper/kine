@@ -1,0 +1,48 @@
+@import './theme.css';
+@import './TextField.css';
+
+.react-aria-ComboBox {
+  display: flex;
+  flex-direction: column;
+  color: var(--text-color);
+  width: calc(var(--spacing) * 50);
+
+  .combobox-field {
+    display: flex;
+    align-items: center;
+    height: var(--spacing-8);
+    width: 100%;
+  }
+
+  .react-aria-Input {
+    width: 100%;
+    padding: 0 calc(var(--spacing-3) + var(--spacing-6)) 0 var(--spacing-3);
+  }
+
+  /* P0-3: quiet chevron trigger in the field, not the starter's filled tint square */
+  .field-Button {
+    background: transparent;
+    color: var(--text-color-placeholder);
+
+    &:where([data-hovered], [data-pressed]) {
+      background: var(--highlight-hover);
+      color: var(--text-color);
+    }
+
+    &[data-focus-visible] {
+      outline: 2px solid var(--focus-ring-color);
+      outline-offset: 2px;
+    }
+  }
+
+  .react-aria-ComboBoxValue {
+    margin-top: var(--spacing-1);
+    font: var(--kit-font-size-sm) var(--font-sans);
+    color: var(--text-color);
+  }
+}
+
+.combobox-popover[data-trigger='ComboBox'] {
+  width: var(--trigger-width);
+  padding: 0;
+}

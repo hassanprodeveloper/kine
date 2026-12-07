@@ -10,6 +10,8 @@ export interface StudioModel {
   type: MediaType;
   /** Menu sub-line, e.g. "Video · 15 s · 1080p" (home-spec.html model menu). */
   sub: string;
+  /** Picker facts from the manifest capabilities (U11-T02): top resolution and duration range, when the model has them. */
+  facts?: { resolution?: string; duration?: string };
   /** Frame tags the model accepts (H5). */
   frames: { first: boolean; last: boolean };
   /** Reference limits per kind; a kind without a limit is left out of the counter. */

@@ -1,0 +1,103 @@
+/* W22: the Shots strip scrolls sideways (bundle.css .k-vstrip clips it). The fade stays until the last card is in view. */
+.scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+.scroll[data-at-end='true'] {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+/* DL-131: the minimal shot card, drawn like a video list item: a large 16:9 poster on the strip, then the shot id and a meta line
+   below it, no box around it until the pointer is over it (then a soft tint). The reference card is a boxed 160 px card. */
+.scroll :global(.k-vcard) {
+  width: 288px;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+}
+
+.scroll :global(.k-vcard:hover) {
+  background: var(--surface-field);
+}
+
+.scroll :global(.k-vcard--failed) {
+  border-color: var(--danger);
+}
+
+.scroll :global(.k-vcard--paused),
+.scroll :global(.k-vcard--unknown) {
+  border-color: var(--warning);
+}
+
+/* An empty card keeps its dashed outline, on the poster. */
+.scroll :global(.k-vcard--empty) {
+  background: transparent;
+  border-style: solid;
+  border-color: transparent;
+}
+
+.scroll :global(.k-vcard--empty .k-poster) {
+  border: 1px dashed var(--border-strong);
+}
+
+.scroll :global(.k-poster) {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-md);
+}
+
+.scroll :global(.k-vcard .k-progress) {
+  top: auto;
+  bottom: 1px;
+}
+
+/* The duration sits bottom-right of the poster, as on a video list. */
+.scroll :global(.k-pill--l) {
+  left: auto;
+  right: 6px;
+}
+
+.scroll :global(.k-vcard__prompt) {
+  height: auto;
+}
+
+.scroll :global(.k-vcard__err),
+.scroll :global(.k-vcard__warn) {
+  height: auto;
+  max-height: 32px;
+}
+
+.scroll :global(.k-vcard__q) {
+  color: var(--text-secondary);
+}
+
+.scroll :global(.k-vcard__row .k-badge) {
+  height: 16px;
+  gap: 3px;
+  padding: 0 5px;
+  font-size: 11px; /* kine-allow: shot work (A-U10-5), value of the retired --text-2xs */
+  font-weight: 500;
+  line-height: 16px; /* kine-allow: shot work (A-U10-5) */
+}
+
+.scroll :global(.k-vcard__row .k-badge svg) {
+  width: 9px;
+  height: 9px;
+}
+
+.scroll :global(.k-play) {
+  width: 20px;
+  height: 20px;
+}
+
+.scroll :global(.k-play svg) {
+  width: 10px;
+  height: 10px;
+}

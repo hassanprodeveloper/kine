@@ -1,0 +1,36 @@
+{
+  "id": "long_form_film",
+  "label": "Long-form film",
+  "inputs": [],
+  "defaultLengthSec": 5400,
+  "defaultAspectRatio": "16:9",
+  "structureOptions": [
+    "three acts with a midpoint reversal",
+    "call, ordeal, return",
+    "parallel stories that meet at the climax"
+  ],
+  "shotRules": [],
+  "soundRules": [
+    "Each location keeps its own ambience bed, so a cut to a new place is heard.",
+    "Let music rise and fall across acts instead of running wall to wall.",
+    "Plan the silences before the big turns on purpose."
+  ],
+  "pacing": {
+    "minDistinctMoves": 5,
+    "silencesBeforeTurn": 3,
+    "minSubtitleHoldSec": 1,
+    "minTitleHoldSec": 2,
+    "hookWithinSec": 300
+  },
+  "checks": [
+    "camera_variety",
+    "hero_per_sequence",
+    "sound_coverage",
+    "planned_silences",
+    "story_hook",
+    "story_turn",
+    "story_ending",
+    "story_focus"
+  ],
+  "skills": []
+}

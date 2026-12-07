@@ -1,0 +1,27 @@
+/* The outline is a source list: no row hairlines (the kit Tree draws one under every row). */
+.outline > * {
+  --border-color: transparent;
+}
+
+.outline [role='row']::after {
+  display: none;
+}
+
+/* One disclosure-and-icon column per row: a row with children shows the kit chevron there; a row without
+   children is left with the (hidden) chevron's space and shows its icon over it, so every label starts at the same x. */
+.slot {
+  position: absolute;
+  inset-inline-start: calc(var(--spacing-2) + (var(--tree-item-level) - 1) * var(--padding));
+  top: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--spacing-4);
+  height: var(--spacing-4);
+  transform: translateY(-50%);
+}
+
+/* Rows are 13 px as the reference draws them (the kit row inherits 14 px), so full scene names fit at 240 px. */
+.outline [role='row'] {
+  --font-size: var(--kit-font-size-sm);
+}

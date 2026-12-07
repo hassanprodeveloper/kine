@@ -21,3 +21,16 @@
 
 /* DL-87 (1): the visible node port sits at the vertical middle; bundle.css still has top:22px (A-xx). */
 .k-node .k-handle { top: 50%; }
+
+/* U5-T01 (A-U5-T01-2): node spacing on the kit scale; surface rules stay in bundle.css. */
+.k-node { border-radius: var(--kit-radius-xl); }
+.k-node__head { padding: var(--spacing-3) var(--spacing-4); gap: var(--spacing-2); }
+.k-node__body { padding: var(--spacing-4); gap: var(--spacing-3); }
+.k-node__foot { padding: var(--spacing-3) var(--spacing-4); gap: var(--spacing-2); }
+
+/* U5-T01 (A-U5-T01-3, G5, DUX12): keyboard focus on a node is the kit ring, separate from the brand-mark selection outline. */
+.react-flow__node:focus { outline: none; }
+.react-flow__node:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+/* U5-T02 (DECISIONS U5-T02 (f)): the canvas toolbar, zoom pill and minimap frame share one radius; surface, border and shadow stay in bundle.css. */
+.k-ctoolbar, .k-zoom, .k-minimap { border-radius: var(--kit-radius-lg); }

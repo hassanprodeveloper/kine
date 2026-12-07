@@ -1,22 +1,28 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, MessageChannelMain, protocol, safeStorage, screen, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Tray, MessageChannelMain, nativeTheme, Notification, protocol, safeStorage, screen, shell, utilityProcess } from 'electron';
 import {
   APP_HOST,
   APP_SCHEME,
   applySecurityHandlers,
+  forbiddenDebugSwitch,
   serveAppRequest,
 } from './security';
 import enginePath from '../engine/index?modulePath';
 import icon from '../../resources/icon.png?asset';
-import { brokerPort, EngineSupervisor, PORT_LOST_CHANNEL } from './engine-supervisor';
-import { HostRpcServer } from './host-rpc';
+import trayTemplate1x from '../../resources/trayTemplate.png?asset';
+import trayTemplate2x from '../../resources/trayTemplate@2x.png?asset';
+import { showNotification } from './notifier';
+import { createTrayController, trayIconKind } from './tray';
+import { brokerPort, broadcastEngineFatal, EngineSupervisor, createRelaunchGate, PORT_LOST_CHANNEL, RELAUNCH_CHANNEL } from './engine-supervisor';
+import { createExportFolderChooser, HostRpcServer, videosFolder } from './host-rpc';
 import { handleMediaRequest, MEDIA_SCHEME } from './media-protocol';
 import { SecretVault } from './secret-vault';
 import { installTestHooks } from './test-hooks';
 import { shouldHideWindow } from './test-window';
 import { LEGACY_USER_DATA_NAME, migrateLegacyUserData, resolveProjectsRoot, resolveUserDataDir, resolveUserDataPath } from './user-data';
 import { loadWindowState, MIN_WINDOW_SIZE, type WindowStateFs, WindowStateSaver, windowStateFile } from './window-state';
+import { createWindowWithBackground } from './window-background';
 
 // DL-76: resolve userData first and always pin it, so productName "Kine" never moves it; then name the app.
 // DL-95 (2): move the legacy folder first (only without a KINE_USER_DATA override).
@@ -29,6 +35,11 @@ app.setName('Kine');
 
 // PL-6 / Q-1-3: the lock is scoped to the userData directory (set above), so parallel runs with
 // different KINE_USER_DATA do not block each other.
+const debugSwitch = forbiddenDebugSwitch(process.argv, app.isPackaged);
+if (debugSwitch !== null) {
+  console.error(`[security] refusing to start with ${debugSwitch} in a packaged build`);
+  app.exit(1);
+}
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit(); // all further setup below is gated on gotLock
 
@@ -64,6 +75,7 @@ const supervisor = new EngineSupervisor({
       projectsRoot: resolveProjectsRoot({ env: process.env, platform: process.platform, userData: app.getPath('userData') }),
       legacyUserData: path.join(appDataDir, LEGACY_USER_DATA_NAME),
       resources: app.isPackaged ? process.resourcesPath : path.resolve(import.meta.dirname, '../../resources'),
+      ...(videosFolder(app) === null ? {} : { videos: videosFolder(app) as string }),
       temp: app.getPath('temp'),
       // Q-1-56 / Q-1-39: repo `migrations/` in dev and test, `<resources>/migrations` packaged.
       migrations: app.isPackaged
@@ -77,6 +89,39 @@ const supervisor = new EngineSupervisor({
 if (__KINE_TEST_MODE__) installTestHooks(supervisor);
 
 // Host RPC (Q-1-29): the engine reaches safeStorage, shell and dialogs only through this server.
+// V15-T05: tray keep-alive while generations run; Quit with jobs in flight asks first.
+let quitApproved = false;
+// DUX21 / A-U9-5: macOS template image (1x + 2x representations); other platforms keep the colour icon.
+function trayImage(): Electron.NativeImage {
+  if (trayIconKind(process.platform) === 'colour') return nativeImage.createFromPath(icon).resize({ width: 16, height: 16 });
+  const img = nativeImage.createEmpty();
+  img.addRepresentation({ scaleFactor: 1, width: 16, height: 16, buffer: fs.readFileSync(trayTemplate1x) });
+  img.addRepresentation({ scaleFactor: 2, width: 32, height: 32, buffer: fs.readFileSync(trayTemplate2x) });
+  img.setTemplateImage(true);
+  return img;
+}
+const trayCtl = createTrayController({
+  createTray: () => new Tray(trayImage()),
+  buildMenu: (t) => Menu.buildFromTemplate(t as Electron.MenuItemConstructorOptions[]),
+  confirmQuit: async (n) => {
+    const r = await dialog.showMessageBox({
+      type: 'question',
+      message: n === 1 ? '1 job is still running' : `${n} jobs are still running`,
+      detail: 'Quitting Kine stops waiting for them.',
+      buttons: ['Quit', 'Keep running'],
+      defaultId: 1,
+      cancelId: 1,
+    });
+    return r.response === 0;
+  },
+  windowCount: () => BrowserWindow.getAllWindows().length,
+  openWindow: () => createWindow(),
+  quit: () => {
+    quitApproved = true;
+    app.quit();
+  },
+});
+
 const hostRpc = new HostRpcServer(
   { post: (m) => supervisor.post(m), onMessage: (cb) => supervisor.onMessage(cb) },
   {
@@ -92,6 +137,15 @@ const hostRpc = new HostRpcServer(
       const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
       return r.canceled ? null : (r.filePaths[0] ?? null);
     },
+    // DL-101 (2): the export folder picker; the engine only ever receives a path this dialog returned.
+    chooseExportFolder: createExportFolderChooser({
+      dialog: {
+        showOpenDialog: (win, o) => (win ? dialog.showOpenDialog(win as BrowserWindow, o as never) : dialog.showOpenDialog(o as never)),
+      },
+      app,
+      filmsRoot: resolveProjectsRoot({ env: process.env, platform: process.platform, userData: app.getPath('userData') }),
+      getWindow: () => BrowserWindow.getFocusedWindow(),
+    }),
     // Q-2-65: `{canceled, filePaths}`; a cancel or an empty list is "no file". Extensions carry no dots.
     openFile: async (filters) => {
       const win = BrowserWindow.getFocusedWindow();
@@ -99,6 +153,13 @@ const hostRpc = new HostRpcServer(
       const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
       return r.canceled ? null : (r.filePaths[0] ?? null);
     },
+    // V14-T08: shown only while the window is in the background; a click focuses it and tells the renderer to open the target.
+    notify: (e) =>
+      void showNotification(
+        { Notification, window: () => BrowserWindow.getAllWindows()[0], route: (t) => BrowserWindow.getAllWindows()[0]?.webContents.send('kine:open-target', t) },
+        e,
+      ),
+    jobsInFlight: (n) => trayCtl.setCount(n),
     warn: (m) => console.warn(m),
   },
 );
@@ -117,7 +178,7 @@ function createWindow(): void {
   // G8: minimum 1100 by 700; size and position are remembered in userData (KINE_USER_DATA honoured above).
   const stateFile = windowStateFile(app.getPath('userData'));
   const bounds = loadWindowState(windowStateFs, stateFile, screen.getAllDisplays().map((d) => d.bounds));
-  const win = new BrowserWindow({
+  const win = createWindowWithBackground(BrowserWindow, {
     ...bounds,
     // Hidden test window still paints (paintWhenInitiallyHidden defaults to true); nothing calls show()/focus().
     ...(hideWindow ? { show: false } : {}),
@@ -135,7 +196,7 @@ function createWindow(): void {
       webSecurity: true,
       allowRunningInsecureContent: false,
     },
-  });
+  }, nativeTheme.shouldUseDarkColors ? 'dark' : 'light'); // saved theme is renderer-local (no IPC to main): OS theme stands in
   const saver = new WindowStateSaver(windowStateFs, stateFile, () => win.getNormalBounds());
   win.on('resize', () => saver.schedule());
   win.on('move', () => saver.schedule());
@@ -176,16 +237,34 @@ void app.whenReady().then(() => {
   supervisor.onRestart(() => {
     for (const w of BrowserWindow.getAllWindows()) brokerPort(w.webContents, supervisor, devUrl);
   });
+  const relaunchGate = createRelaunchGate();
   supervisor.onFatal(() => {
-    dialog.showErrorBox('Kine engine stopped', 'The Kine engine crashed repeatedly and was not restarted. Please restart Kine.');
+    relaunchGate.markFatal();
+    broadcastEngineFatal(BrowserWindow.getAllWindows());
+  });
+  // app.exit skips before-quit (Electron docs, V15-T05 research): the engine is already down, so no jobs are lost here.
+  ipcMain.on(RELAUNCH_CHANNEL, (e) => {
+    if (!relaunchGate.allow() || BrowserWindow.fromWebContents(e.sender) === null) return;
+    app.relaunch();
+    app.exit(0);
   });
   createWindow();
 });
 
-app.on('before-quit', () => {
+app.on('before-quit', (e) => {
+  if (!quitApproved && trayCtl.count() > 0) {
+    e.preventDefault();
+    void trayCtl.confirmQuitIfBusy().then((ok) => {
+      if (ok) {
+        quitApproved = true;
+        app.quit();
+      }
+    });
+    return;
+  }
   supervisor.stop();
 });
 
 app.on('window-all-closed', () => {
-  app.quit();
+  trayCtl.onAllWindowsClosed();
 });

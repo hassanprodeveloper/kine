@@ -18,7 +18,7 @@ const edgeLooks = (page: Page) =>
   page.locator('.react-flow__edge').evaluateAll((els) =>
     els.map((el) => {
       const path = el.querySelector('path.react-flow__edge-path')!;
-      return { id: el.getAttribute('data-id') ?? '', cls: path.getAttribute('class'), stroke: getComputedStyle(path).stroke, width: getComputedStyle(path).strokeWidth };
+      return { id: el.getAttribute('data-id') ?? '', active: path.getAttribute('data-active'), stroke: getComputedStyle(path).stroke, width: getComputedStyle(path).strokeWidth };
     }),
   );
 
@@ -31,17 +31,17 @@ test('C3 selecting a node turns the edge leaving it brand-mark; edges touching n
   const script = (await page.locator('.react-flow__node-script').getAttribute('data-id'))!;
   const leaving = (e: { id: string }) => e.id.startsWith(`${script}->`);
 
-  // Before: the Script edge is border-strong, 1.5px; k-edge only.
+  // Before: the Script edge is border-strong, 1.5px, not active.
   const before = (await edgeLooks(page)).filter(leaving);
   expect(before.length).toBeGreaterThan(0);
-  expect(before.every((e) => e.cls === 'react-flow__edge-path k-edge' && e.stroke === strong && e.width === '1.5px')).toBe(true);
+  expect(before.every((e) => e.active === 'false' && e.stroke === strong && e.width === '1.5px')).toBe(true);
 
   const node = page.locator('.react-flow__node-script');
   const box = (await node.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + 6);
   await expect(node).toHaveClass(/\bselected\b/);
-  await expect.poll(async () => (await edgeLooks(page)).filter(leaving).every((e) => e.stroke === brand && /k-edge--active/.test(e.cls ?? ''))).toBe(true);
+  await expect.poll(async () => (await edgeLooks(page)).filter(leaving).every((e) => e.stroke === brand && e.active === 'true')).toBe(true);
   // An edge that neither leaves Script nor touches a running node stays border-strong.
-  const idle = (await edgeLooks(page)).filter((e) => !leaving(e) && !/k-edge--active/.test(e.cls ?? ''));
+  const idle = (await edgeLooks(page)).filter((e) => !leaving(e) && e.active !== 'true');
   expect(idle.every((e) => e.stroke === strong && e.width === '1.5px')).toBe(true);
 });

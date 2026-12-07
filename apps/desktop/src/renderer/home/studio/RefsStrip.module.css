@@ -1,0 +1,214 @@
+/* References strip on the kit GridList and DropZone (A-U3-T06-1): the kit's card look (shadow, column layout, 250px cap,
+   selection ring, dashed-free zone box) is flattened with Kine tokens only, to the handoff k-ref tile. */
+.zone.zone {
+  display: block;
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.zone.zone[data-drop-target] {
+  background: transparent;
+  outline: 2px solid var(--brand-mark);
+  outline-offset: 2px;
+}
+
+.strip.strip {
+  /* the handoff `.k-refs` fades the strip's right 40px with a mask; no fade (owner, 2026-12-06) */
+  -webkit-mask-image: none;
+  mask-image: none;
+  padding: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.list.list.list.list {
+  display: flex;
+  flex-direction: row;
+  gap: var(--space-2);
+  padding: 0;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  max-height: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none; /* no scroll indicator */
+  border-radius: 0;
+  mask-image: none;
+  background-image: none;
+}
+
+.tile.tile {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  max-width: none;
+  padding: 0;
+  gap: 0;
+  position: relative;
+  overflow: hidden;
+  transform: none;
+  --kit-shadow: none;
+  border-radius: var(--radius-md);
+  background: var(--surface-inset);
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.tile.tile::after {
+  display: none;
+}
+
+.tile.tile[data-focus-visible] {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
+.add.add {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  flex-direction: column;
+  gap: var(--space-1);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.tag.tag.tag {
+  font-size: calc(1em * 10 / 14); /* the handoff k-ref__tag type, a ratio of the body size (A-P0-6) */
+  line-height: normal;
+  --kit-shadow: none;
+  gap: 0;
+  position: absolute;
+  left: var(--space-1);
+  bottom: var(--space-1);
+  height: 18px;
+  min-height: 0;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-xs);
+  background: color-mix(in oklab, var(--scrim), black 55%); /* stays dark on a light tile */
+  color: var(--on-brand);
+  white-space: nowrap;
+}
+
+.tagFrame.tagFrame.tagFrame {
+  background: var(--brand);
+}
+
+.x.x.x {
+  --kit-shadow: none;
+  position: absolute;
+  right: var(--space-1);
+  top: var(--space-1);
+  width: 18px;
+  height: 18px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: var(--radius-full);
+  background: color-mix(in oklab, var(--scrim), black 55%); /* stays dark on a light tile */
+  color: var(--on-brand);
+  /* U11: the remove cross appears only while the tile is hovered or holds focus. */
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.tile.tile:hover .x.x.x,
+.tile.tile:focus-within .x.x.x,
+.tile.tile[data-focus-visible] .x.x.x {
+  opacity: 1;
+}
+
+.poster {
+  position: absolute;
+  inset: 0;
+}
+
+.glyph {
+  position: relative;
+  color: var(--on-brand);
+}
+
+.danger {
+  color: var(--danger-text);
+}
+
+/* U11-T01: compact strip; the counter sits after the tiles, or is visually hidden while empty. */
+.root {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.counter {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-4);
+  font-size: var(--kit-font-size-sm);
+  white-space: nowrap;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.list.list.list.list::-webkit-scrollbar {
+  display: none;
+}
+/* A plain Reference tag appears only on hover or focus. */
+.tagQuiet.tagQuiet.tagQuiet {
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.tile.tile:hover .tagQuiet.tagQuiet.tagQuiet,
+.tile.tile:focus-within .tagQuiet.tagQuiet.tagQuiet {
+  opacity: 1;
+}
+/* The remove cross is extra small. */
+.x.x.x {
+  width: var(--space-4);
+  height: var(--space-4);
+}
+.x.x.x svg {
+  width: 10px;
+  height: 10px;
+}
+/* The tile is the drag handle: the kit's drag button stretches over it, invisible. The tag and cross stay above it. */
+.tile.tile button[slot='drag'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: grab;
+  z-index: 1;
+}
+.tile.tile .tag,
+.tile.tile .x {
+  z-index: 2;
+}
+.poster {
+  background-size: cover;
+  background-position: center;
+}
+.tag.tag.tag {
+  max-width: calc(100% - var(--space-2));
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

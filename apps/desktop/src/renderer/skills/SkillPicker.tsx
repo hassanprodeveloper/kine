@@ -1,11 +1,12 @@
-// Skill picker (11 §5, DL-68, Q21; not drawn, composed from drawn controls): a `k-sel` trigger "Scenes skill · 2" opening a `k-menu` with one
-// `k-menu__item` per enabled skill, newest first, checked = `k-menu__item--on` + check. Choosing toggles and saves at once. Esc and an outside
-// click close it. `compact` shows only the count ("2 skills") for the script node.
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+// Skill picker (11 §5, DL-68, Q21; not drawn, composed from kit controls, A-U4-T04-1): a kit MenuTrigger + Menu (multiple selection) with one
+// item per enabled skill, newest first, checked = selected. Choosing toggles and saves at once. Esc and an outside click close it and focus
+// returns to the trigger. `compact` shows only the count ("2 skills") for the script node.
 import { openDestination } from '../store';
 import { Icon } from '../shell/icons';
+import { Button, Menu, MenuItem, MenuSection, MenuTrigger, Separator } from '../ui/kit';
 import type { SkillRowData } from './SkillList';
-import { compactLabel, enabledSkills, nextIndex, pickerLabel, selectedNames, useSkillSelection, type SkillScope } from './useSkillSelection';
+import styles from './Skills.module.css';
+import { compactLabel, enabledSkills, pickerLabel, selectedNames, useSkillSelection, type SkillScope } from './useSkillSelection';
 
 export interface SkillPickerViewProps {
   label: string;
@@ -21,84 +22,50 @@ export interface SkillPickerViewProps {
 }
 
 export function SkillPickerView({ label, rows, names, compact = false, variant = 'sel', initialOpen = false, onToggle, onManage }: SkillPickerViewProps) {
-  const [open, setOpen] = useState(initialOpen);
-  const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
   const list = enabledSkills(rows);
   const picked = selectedNames(rows, names);
   const text = compact ? compactLabel(picked.length) : pickerLabel(label, picked.length);
-
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent): void => {
-      if (root.current !== null && !root.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', away);
-    return () => document.removeEventListener('mousedown', away);
-  }, [open]);
-
-  const items = (): HTMLButtonElement[] => Array.from(root.current?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]:not(:disabled)') ?? []);
-  const close = (): void => {
-    setOpen(false);
-    trigger.current?.focus();
-  };
-  const onKey = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape' && open) {
-      e.preventDefault();
-      close();
-    } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && open) {
-      e.preventDefault();
-      const all = items();
-      const i = nextIndex(e.key, all.indexOf(document.activeElement as HTMLButtonElement), all.length);
-      all[i]?.focus();
-    }
-  };
-  const openMenu = (): void => {
-    setOpen(true);
-    queueMicrotask(() => items()[0]?.focus());
-  };
-
   return (
-    <div ref={root} onKeyDown={onKey} style={{ position: 'relative', display: 'inline-block' }}>
+    <MenuTrigger defaultOpen={initialOpen}>
       {variant === 'chips' ? (
-        <button ref={trigger} type="button" aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => (open ? close() : openMenu())} style={{ display: 'flex', gap: 6, background: 'none', border: 0, padding: 0, cursor: 'pointer', alignItems: 'center' }}>
-          {picked.map((n) => (
-            <span key={n} className="k-mini k-mini--on">
-              {n}
-            </span>
-          ))}
-          {picked.length === 0 ? <Icon name="chevd" size={16} /> : null}
-        </button>
+        <Button variant="quiet" aria-label={label}>
+          <span className={styles.chips}>
+            {picked.map((n) => (
+              <span key={n} className="k-mini k-mini--on" data-testid="skill-chip">
+                {n}
+              </span>
+            ))}
+            {picked.length === 0 ? <Icon name="chevd" size={16} /> : null}
+          </span>
+        </Button>
       ) : (
-        <button ref={trigger} type="button" className="k-sel" aria-haspopup="menu" aria-expanded={open} aria-label={compact ? label : undefined} onClick={() => (open ? close() : openMenu())}>
-          {text === '' ? null : <span className="k-sel__main">{text}</span>}
+        <Button variant="secondary" size="sm" {...(compact ? { 'aria-label': label } : {})}>
+          {text === '' ? null : <span>{text}</span>}
           <Icon name="chevd" size={16} />
-        </button>
+        </Button>
       )}
-      {open ? (
-        <div className="k-menu" role="menu" aria-label={label} style={{ position: 'absolute', top: '100%', left: 0, zIndex: 10 }}>
+      <Menu>
+        <MenuSection selectionMode="multiple" selectedKeys={picked}>
           {list.length === 0 ? (
-            <button type="button" className="k-menu__item" role="menuitem" disabled>
-              <span>No skills yet</span>
-            </button>
+            <MenuItem id="__none" isDisabled>
+              No skills yet
+            </MenuItem>
           ) : (
-            list.map((s) => {
-              const on = picked.includes(s.name);
-              return (
-                <button key={s.name} type="button" className={on ? 'k-menu__item k-menu__item--on' : 'k-menu__item'} role="menuitemcheckbox" aria-checked={on} onClick={() => onToggle(s.name)}>
-                  <span>{s.name}</span>
-                  {on ? <Icon name="check" size={16} /> : null}
-                </button>
-              );
-            })
+            list.map((s) => (
+              <MenuItem key={s.name} id={s.name} textValue={s.name} onAction={() => onToggle(s.name)}>
+                {s.name}
+              </MenuItem>
+            ))
           )}
-          <div className="k-menu__sep" role="separator" />
-          <button type="button" className="k-menu__item" role="menuitem" onClick={() => { setOpen(false); onManage(); }}>
-            <span>Manage skills</span>
-          </button>
-        </div>
-      ) : null}
-    </div>
+        </MenuSection>
+        <Separator />
+        <MenuSection selectionMode="none" className={`react-aria-MenuSection ${styles.manage}`}>
+          <MenuItem id="__manage" onAction={onManage}>
+            Manage skills
+          </MenuItem>
+        </MenuSection>
+      </Menu>
+    </MenuTrigger>
   );
 }
 

@@ -105,6 +105,15 @@ const codeOf = async (p: Promise<unknown>): Promise<string> => {
 };
 
 describe('downloadAsset', () => {
+  it('moves the shot stage to awaiting_confirmation in the commit that marks the take ready (ST-05)', async () => {
+    project.db.sqlite.prepare("INSERT INTO card (id,node_id,kind,shot_id) VALUES ('C1','N1','shot_video','SH1')").run();
+    project.db.sqlite.prepare("INSERT INTO shot (id,scene_id,order_key,folder_name,duration_sec,spec_json) VALUES ('SH1','S1','a','Sh001',4,'{}')").run();
+    seedAttempt();
+    agent.get(HOST).intercept({ path: /^\/v\.mp4/ }).reply(200, Buffer.from('x'.repeat(50)), { headers: { 'content-length': '50' } });
+    await downloadAsset(ctxOf(), input());
+    expect(project.db.sqlite.prepare("SELECT status FROM stage_record WHERE subject_id='SH1' AND stage='shot'").get()).toEqual({ status: 'awaiting_confirmation' });
+  });
+
   it('streams to .part, verifies, renames, hashes incrementally and marks the asset and attempt ready', async () => {
     seedAttempt();
     const body = Buffer.from('x'.repeat(5000));

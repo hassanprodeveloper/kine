@@ -31,31 +31,18 @@ export const StudioHistoryResultSchema = z.strictObject({
   total: z.number().int().min(0),
 });
 
-/** `studio.models {modality}` (DL-44): usable models (saved-key providers only) with chip specs and defaults from the manifest. */
-export const StudioModelsPayloadSchema = z.strictObject({ modality: StudioModalitySchema });
-export const StudioModelOptionSpecSchema = z.strictObject({
-  key: z.string(),
-  label: z.string(),
-  values: z.array(z.union([z.string(), z.number(), z.boolean()])),
-  default: z.union([z.string(), z.number(), z.boolean()]).nullable(),
-});
-export const StudioModelsItemSchema = z.strictObject({
-  id: z.string(),
-  label: z.string(),
-  provider: z.string(),
-  modality: StudioModalitySchema,
-  specs: z.array(StudioModelOptionSpecSchema),
-});
-export const StudioModelsResultSchema = z.strictObject({ models: z.array(StudioModelsItemSchema) });
+/** `studio.library {}` (spec 16 §8, app stream): the library's project id; Home runs every `studio.*` call on `project:<projectId>`. */
+export const StudioLibraryPayloadSchema = z.strictObject({});
+export const StudioLibraryResultSchema = z.strictObject({ projectId: UlidSchema });
 
 declare module "./map" {
   interface QueryMap {
     "studio.history": { payload: z.input<typeof StudioHistoryPayloadSchema>; result: z.output<typeof StudioHistoryResultSchema> };
-    "studio.models": { payload: z.input<typeof StudioModelsPayloadSchema>; result: z.output<typeof StudioModelsResultSchema> };
+    "studio.library": { payload: z.input<typeof StudioLibraryPayloadSchema>; result: z.output<typeof StudioLibraryResultSchema> };
   }
 }
 
 defineQuerySchemas({
   "studio.history": { payload: StudioHistoryPayloadSchema, result: StudioHistoryResultSchema },
-  "studio.models": { payload: StudioModelsPayloadSchema, result: StudioModelsResultSchema },
+  "studio.library": { payload: StudioLibraryPayloadSchema, result: StudioLibraryResultSchema },
 });

@@ -28,8 +28,12 @@ export function seedFromSnapshot(snap: Snapshot): KineState['entities'] {
   if (Array.isArray(snap['sceneSubjects'])) {
     entities['sceneSubjects'] = Object.fromEntries((snap['sceneSubjects'] as { sceneId: string; subjectId: string }[]).map((r) => [`${r.sceneId}:${r.subjectId}`, r]));
   }
+  // `ideas` rows are keyed by their Idea node id (V14-T05).
+  if (Array.isArray(snap['ideas'])) {
+    entities['ideas'] = Object.fromEntries((snap['ideas'] as { node_id: string }[]).map((r) => [r.node_id, r]));
+  }
   for (const [key, value] of Object.entries(snap)) {
-    if (key === 'project' || key === 'lastSeq' || !Array.isArray(value) || !(key in entities) || key === 'sceneSubjects') continue;
+    if (key === 'project' || key === 'ideas' || key === 'lastSeq' || !Array.isArray(value) || !(key in entities) || key === 'sceneSubjects') continue;
     entities[key] = Object.fromEntries(value.filter(isRecordWithId).map((row) => [row.id, row]));
   }
   return entities;
@@ -48,9 +52,10 @@ export function connectProjectStream(
     const snap = parseSnapshot(await client.query('project.snapshot', {}, stream));
     if (disposed) return;
     const s = store.getState();
-    // `ideas` (S4-T14, U20) has no table, so a snapshot never carries it: keep what is already in the store.
     const entities = seedFromSnapshot(snap);
-    if (s.entities['ideas'] !== undefined) entities['ideas'] = s.entities['ideas'];
+    // Fixture-shaped idea content (S4-T14: `{logline, structure, chips}`, no `node_id`) already in the store is kept next to the rows.
+    const kept = Object.entries(s.entities['ideas'] ?? {}).filter(([, v]) => (v as { node_id?: unknown }).node_id === undefined);
+    if (kept.length > 0) entities['ideas'] = { ...Object.fromEntries(kept), ...entities['ideas'] };
     store.setState({ entities, streams: { ...s.streams, [stream]: snap.lastSeq } });
     unsub = client.subscribe(
       stream,

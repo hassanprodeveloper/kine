@@ -25,9 +25,11 @@
   scenes/S012_<slug>/
     SH03/keyframes/               start_v01.png, end_v01.png, frames/ (review samples)
     SH03/takes/                   T02_draft_480p_seedance-2-5.mp4 (+ .json sidecar)
+    SH03/review/<takeId>/         contact.jpg, strip_01.jpg … strip_04.jpg (take.runQc, DL-117)
   audio/
     voices/<character>/
     dialogue/S012/
+  deliverable/                    manifest.json, CREDITS.md (credits.writeManifest, §7)
   imports/                        imported originals not tied to a card yet
   proxies/                        regenerable (safe to delete)
     <assetId>.mp4, <assetId>.jpg
@@ -67,7 +69,7 @@
 | Proxy / poster | `proxies/{assetId}.mp4` / `.jpg` | |
 | Export clip | `S{scene}_SH{shot}_T{take}.{mp4\|mov}` (current order numbers, zero-padded 3/2/2) | `S012_SH03_T02.mov` |
 
-`model-short` = manifest `shortName` (e.g. `seedance-2-5`, `kling-3-0-omni`). Numbers in folder names are fixed at creation; export numbers use current order.
+`model-short` = manifest `shortName` (e.g. `seedance-2-5`, `kling-3-0-omni`). Numbers in folder names are fixed at creation; export numbers use current order. Scene folder numbers are never reused (`kv` `scene.folderHighWater`, also checked against `scenes/` on disk).
 
 ## 4. Atomic writes & downloads
 
@@ -92,6 +94,17 @@ Bundled ffmpeg is an **LGPL** build ([§8](#8-ffmpeg-build--licensing)) — no l
 | Review frame samples | 4 JPEGs at 10/35/65/90 % of duration, 1024 px long edge | `mjpeg` |
 | Last frame (chaining fallback) | PNG of last decodable frame (`-sseof -0.1 -update 1`) | `png` |
 
+**Media checks (DL-117).** `take.runQc` (free, ffmpeg only, `shot_video` takes, on demand) writes into `scenes/S…/SH…/review/<takeId>/`: `contact.jpg` (12 frames in a 4 × 3 grid, 320 px cells, JPEG; `packages/core/src/qc/sheet.ts`) and up to 4 action strips `strip_NN.jpg` (5 frames 0.2 s apart centred on each key moment: cut boundaries from `shot_cut` first, then the starts of timed findings; none → the middle). Each file is an `asset` row with role `frame_sample`, origin `derived` and `parent_asset_id` = the take's output asset, so the renderer shows it by `app-media://<id>`. Checks (`packages/core/src/qc/checks.ts`), thresholds universal data in `packages/core/src/qc/thresholds.ts`, no per-type override in V9:
+
+| Check | Severity | Fails when |
+|---|---|---|
+| `black_frames` | error | black ≥ 0.5 s at pixel threshold 0.10 |
+| `duration_mismatch` | error | \|probed duration − `shot.duration_sec`\| > 0.5 s |
+| `loudness_off` | warn | integrated loudness outside −16 LUFS ± 3 LU (only with an audio stream) |
+| `silence_gap` | warn | ≥ 1.0 s below −50 dB inside the take (only with an audio stream) |
+
+Findings are stored in `take.review_json.qc` ([02](02-domain-model.md)); they are not `issue` rows. The ffmpeg filters (`blackdetect`, `silencedetect`, `ebur128`) and their log formats are pinned against a real binary by `packages/core/src/qc/checks.ffmpeg.test.ts` (skipped when ffmpeg or ffprobe is absent).
+
 Measured 2026-11-27 (macOS 26.7.1 Intel x86_64, FFmpeg 9.1 LGPL build, `h264_videotoolbox`, 1 min ProRes 422 HQ 1080p24 source, 3 runs): 8.2 to 9.5 s wall, 6.3 to 7.4x realtime, output 1280x720 H.264+AAC, 3144 kbps, `moov` before `mdat` (faststart OK). The build used `--disable-x86asm`, so ProRes decode and scaling were software and may be slower than a normal build. Windows `h264_mf`: NOT RUN (no Windows machine). Source: [S3.2](../spikes/S3.md#s32-prores-mov-to-h264-proxy-hardware-encoder).
 
 Spawn rules: `spawn(ffmpegPath, argsArray, {shell:false})` only; inputs/outputs validated to be inside the project root; `-nostdin -hide_banner -loglevel error -progress pipe:1` for progress; kill on project close.
@@ -115,12 +128,15 @@ Spawn rules: `spawn(ffmpegPath, argsArray, {shell:false})` only; inputs/outputs 
 | MOV ProRes 422 | `prores_ks -profile:v 2`, PCM s16le 48 kHz | `prores_ks` |
 | MOV ProRes 422 HQ | `prores_ks -profile:v 3`, PCM | `prores_ks` |
 | Passthrough | if selected take already matches target codec/container → stream copy |
+| Availability | H.264/H.265 are "not available on this computer" where the OS encoder is missing (`checkEncoders` test-encodes 1 frame; no GPL software fallback, PL-18) |
 
 | Item | Decision |
 |---|---|
 | Scope | selected takes of: project, scene(s), or explicit selection |
 | Names | `S{scene}_SH{shot}_T{take}` ([§3](#3-naming)) |
-| Timeline | **EDL** (CMX3600, one video track, NDF at `ProjectSettings.timelineFps` 24\|25\|30; header `TITLE:` + `FCM: NON-DROP FRAME`; reel = 8-char compact `S`+scene(3)+shot(2)+take(2), e.g. `S0120302`, because "The CMX EDL format limits the length of the tape name to eight characters" (Autodesk, https://download.autodesk.com/us/systemdocs/help/2011/smoke/files/WS1a9193826455f5ff1dbc2985116285e2cb47541.htm); each event followed by `* FROM CLIP NAME: <clip file>`; scenes as `* LOC: <tc> YELLOW <scene>`; record start `01:00:00:00`; split into several files above 999 events; event-line layout per the OpenTimelineIO CMX3600 writer (third-party reference); `docs/research/2026-11-28/Q-4-5.md`) and **FCPXML 1.10** (the only version with a published DTD, https://developer.apple.com/documentation/professional-video-applications/document-type-definition; FCP 13.0 writes 1.15, https://support.apple.com/102825; Resolve's supported versions UNVERIFIED) with relative `media-rep src="./<clip>"` (relative URLs documented for FCP), `frameDuration` `1/<fps>s`, scene markers inside each scene's first `asset-clip` (`docs/research/2026-11-28/Q-4-6.md`). Resolve/Premiere/FCP import is a manual checklist at slice-4 verification. |
+| Timeline | **EDL** (CMX3600, one video track, NDF at `ProjectSettings.timelineFps` 24\|25\|30; header `TITLE:` + `FCM: NON-DROP FRAME`; reel = 8-char compact `S`+scene(3)+shot(2)+take(2), e.g. `S0120302`, because "The CMX EDL format limits the length of the tape name to eight characters" (Autodesk, https://download.autodesk.com/us/systemdocs/help/2011/smoke/files/WS1a9193826455f5ff1dbc2985116285e2cb47541.htm); each event followed by `* FROM CLIP NAME: <clip file>`; scenes as `* LOC: <tc> YELLOW <scene>`; record start `01:00:00:00`; split into several files above 999 events; event-line layout per the OpenTimelineIO CMX3600 writer (third-party reference); `docs/research/2026-11-28/Q-4-5.md`) and **FCPXML 1.10** (the only version with a published DTD, https://developer.apple.com/documentation/professional-video-applications/document-type-definition; FCP 13.0 writes 1.15, https://support.apple.com/102825; Resolve's supported versions UNVERIFIED) with relative `media-rep src="./<clip>"` (relative URLs documented for FCP), `frameDuration` `1/<fps>s`, scene markers inside each scene's first `asset-clip` (`docs/research/2026-11-28/Q-4-6.md`). Resolve/Premiere/FCP import is a manual checklist at slice-4 verification. Timeline jobs copy each take with an `.mp4` name whatever its container (A-V16-T08-1; `TIMELINE_CLIP_FORMAT` in `packages/core/src/media/export-runner.ts`). |
+| Sidecars | A clips export also writes `<film>.srt` (only when a cut has dialogue), `<film>_cues.csv` (cuts, subtitles, sound cues, silences on the V12-T03 timeline clock) and `<film>_credits.txt` (V12-T06 ledger: name, source, licence) beside the video; `params_json.sidecars: false` turns them off; EDL/FCPXML jobs write none. Code: `export/subtitles.ts`, `export/cue-list.ts`, `export/credits-text.ts`. |
+| Deliverable manifest | `credits.writeManifest` (03) writes `deliverable/manifest.json` (`{version 1, film, writtenAt, entries[{kind, name, source, licence, ownership, cleared, note, usedBy}], flags}` from `readCreditsLedger`; `usedBy` = take labels for models) and `deliverable/CREDITS.md` in the project folder; refreshed after every delivered clips export (`refreshManifest` in `createExportRunner`; a failed refresh never fails the export); a null source or licence prints "not recorded". Both files are written atomically. No table, no UI yet. Code: `buildDeliverableManifest`, `writeCreditsMarkdown`, `writeDeliverableManifest` in `packages/core/src/export/credits.ts`. |
 | Progress | `export_job` rows + volatile `export.progress`; background, cancellable; renders scene by scene |
 | Location | A folder the user picks (DL-101): render into `tmp/export-<jobId>/`, deliver to `<destination>/<film-slug>_<scope>_<timestamp>/` (`.part`, rename or EXDEV copy, `-2` on collision, free space checked first); the dialog remembers the last folder (default the OS Videos folder) and offers **Reveal** after the job. Replaces DL-35. |
 
@@ -161,8 +177,8 @@ Binaries live in `resources/ffmpeg/<platform>-<arch>/` (ffmpeg, ffprobe, shared 
 |---|---|
 | Registry path missing (moved, drive disconnected) | Home card shows "Missing", actions: **Locate…** (folder picker → validate `project.db` id matches → update `abs_path`) or **Remove from list** |
 | Drive disconnects while open | file ops fail → project enters read-only "disconnected" mode, tracker pauses downloads (`disk_full` path not used; banner "Project drive unavailable") |
-| Import project folder | `project.import`: pick folder → validate `project.db` (schema version ≤ app, zod-validate JSON columns sample, every `rel_path` relative and inside root) → migrate (with backup) → register |
-| Export project folder | `project.exportFolder`: copy whole folder (optionally excluding `proxies/` and `tmp/`), lock excluded |
+| Import project folder (built, V16-T10) | `project.import`: pick folder → validate `project.db` (schema version ≤ app, zod-validate JSON columns sample, every `rel_path` relative and inside root) → migrate (with backup) → register; a film whose id is already listed is refused with `invalid_request` "This film is already in your list" (pointing to Locate… when that film is missing), nothing registered (`importFilm` in `packages/core/src/project/service.ts`, Q-V16-4) |
+| Export project folder | `project.exportFolder {projectId, destination?}` → `{path}` (DL-101 (4); `path` null when the picker is cancelled): copies the whole film folder without `tmp/` and the lock file (`.kine/lock`) into `destination` (from `export.chooseDestination`) as `<destination>/<film-slug>_film_<timestamp>/` through `deliverExport` (`-2` on a collision, destination errors as export). `project.db` is copied with SQLite's backup API, so an open film is consistent (no WAL or SHM files). Proxies are copied (excluding them is optional, OPEN Q-V16-3) |
 
 ## 11. Cleanup & storage tools
 

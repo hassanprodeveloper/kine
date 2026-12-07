@@ -20,6 +20,14 @@ describe('canvas keys (C2)', () => {
     expect(actionForKey(ev({ key: 'T', code: 'KeyT', shiftKey: true, metaKey: true }))).toBeNull();
     expect(shortcutCaps('tidy', true)).toEqual(['⇧', 'T']);
   });
+  it('binds ⌘/Ctrl+Z to undo and ⇧⌘/Ctrl+Shift+Z to redo', () => {
+    expect(actionForKey(ev({ key: 'z', code: 'KeyZ', metaKey: true }))).toBe('undo');
+    expect(actionForKey(ev({ key: 'z', code: 'KeyZ', ctrlKey: true }))).toBe('undo');
+    expect(actionForKey(ev({ key: 'Z', code: 'KeyZ', ctrlKey: true, shiftKey: true }))).toBe('redo');
+    expect(actionForKey(ev({ key: 'Z', code: 'KeyZ', metaKey: true, shiftKey: true }))).toBe('redo');
+    expect(actionForKey(ev({ key: 'z', code: 'KeyZ' }))).toBeNull();
+    expect(actionForKey(ev({ key: 'z', code: 'KeyZ', metaKey: true, altKey: true }))).toBeNull();
+  });
   it('shows symbols on macOS and words on Windows', () => {
     expect(shortcutCaps('fit', true)).toEqual(['⇧', '1']);
     expect(shortcutCaps('fit', false)).toEqual(['Shift', '1']);

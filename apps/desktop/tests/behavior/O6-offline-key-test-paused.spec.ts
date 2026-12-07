@@ -9,7 +9,7 @@ test('O6 an offline key test in setup shows Paused and no failure', async ({ pag
   await field.fill('sentinel-key-123456');
   await page.getByRole('button', { name: 'Test key' }).first().click();
   await expect(page.getByText("You're offline. Test it when you're back online.")).toBeVisible();
-  const kling = page.locator('[data-setup-main] .k-setup', { hasText: 'Kling' });
+  const kling = page.locator('[data-provider="kling"]');
   await expect(kling).toContainText('Paused');
   await expect(kling.getByText(/rejected|failed/i)).toHaveCount(0);
 });

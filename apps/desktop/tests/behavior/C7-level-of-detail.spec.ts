@@ -9,11 +9,11 @@ const census = (page: Page) =>
       nodes: nodes.length,
       lod: nodes.filter((n) => n.hasAttribute('data-lod')).length,
       // Children other than the handles and the header.
-      extra: nodes.flatMap((n) => Array.from(n.children).filter((c) => !c.matches('.k-handle, .k-node__head')).map((c) => c.className)),
-      vcards: document.querySelectorAll('.k-vcard').length,
-      thumbs: document.querySelectorAll('.k-thumb').length,
-      images: document.querySelectorAll('[data-node] svg:not(.k-icon), [data-node] img, .k-well, .k-poster').length,
-      headsWithTitleAndBadge: nodes.filter((n) => n.querySelector('.k-node__head .k-node__title') && n.querySelector('.k-node__head .k-badge')).length,
+      extra: nodes.flatMap((n) => Array.from(n.children).filter((c) => !c.matches('[data-handle], [data-part="head"]')).map((c) => c.className)),
+      vcards: document.querySelectorAll('[data-card-state]').length,
+      thumbs: document.querySelectorAll('[data-part="thumb"]').length,
+      images: document.querySelectorAll('[data-node] svg:not([aria-hidden="true"]), [data-node] img, [data-part="poster"]').length,
+      headsWithTitleAndBadge: nodes.filter((n) => n.querySelector('[data-part="head"] [data-part="title"]') && n.querySelector('[data-part="head"] [data-part="badge"]')).length,
     };
   });
 

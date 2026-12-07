@@ -53,6 +53,11 @@ export const mainRpcMethods = {
     params: z.strictObject({}),
     result: z.strictObject({ path: z.string().min(1).nullable() }),
   },
+  // DL-101 (2): the export destination picker. `defaultPath` is the remembered folder; null lets main pick the OS videos folder.
+  "dialog.chooseExportFolder": {
+    params: z.strictObject({ defaultPath: z.string().min(1).nullable() }),
+    result: z.strictObject({ path: z.string().min(1).nullable() }),
+  },
   // Q-2-52 / Q-2-65: the engine names the file types; the picked path is the only thing that comes back.
   "dialog.openFile": {
     params: z.strictObject({
@@ -66,6 +71,21 @@ export const mainRpcMethods = {
         .min(1),
     }),
     result: z.strictObject({ path: z.string().min(1).nullable() }),
+  },
+  // V14-T08: show an OS notification (main only shows it while the window is in the background).
+  "notify": {
+    params: z.strictObject({
+      kind: z.enum(["drafts_ready", "export_done", "paused"]),
+      title: z.string(),
+      body: z.string(),
+      target: z.strictObject({ projectId: z.string(), nodeId: z.string().optional(), sceneId: z.string().optional() }),
+    }),
+    result: z.null(),
+  },
+  // V15-T05: the engine tells main how many attempts are running (tray keep-alive).
+  "jobs.inFlight": {
+    params: z.strictObject({ count: z.number().int().min(0) }),
+    result: z.null(),
   },
 } as const;
 export type MainRpcMethods = typeof mainRpcMethods;

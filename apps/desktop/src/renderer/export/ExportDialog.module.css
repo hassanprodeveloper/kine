@@ -1,0 +1,35 @@
+/* Layout only: one column, one gap, every control on the dialog's left and right edges (kit controls carry their own look). */
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.view > :global(.k-dialog__text) {
+  margin: 0;
+}
+
+.view > .field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.view :global(.react-aria-Select),
+.view :global(.react-aria-RadioGroup),
+.view :global(.react-aria-ProgressBar) {
+  width: 100%;
+}
+
+.view :global(.react-aria-Select) > :global(.react-aria-Button) {
+  width: 100%;
+}
+
+.view > .field > :global(.react-aria-Button) {
+  align-self: flex-start;
+}
+
+.view > :global(.k-dialog__actions) {
+  margin-top: 0;
+}

@@ -3,9 +3,10 @@
 // is refused `invalid_request`. Starts nothing.
 import { SceneUndoEditPayloadSchema, SceneUndoEditResultSchema } from '@kine/schema';
 import { kineError } from '../../errors';
+import { invalidateForScene } from '../../stages/invalidate';
 import { defineCommand } from '../define';
 import { openUnlockedProject } from '../script/paste';
-import { assertEditable, changedFields, readSnapshot, sceneEditKey, writeSnapshot, type SceneEditRecord } from './edit-with-claude';
+import { assertEditable, changedFields, SHOT_AFFECTING, readSnapshot, sceneEditKey, writeSnapshot, type SceneEditRecord } from './edit-with-claude';
 
 export const command = defineCommand({
   type: 'scene.undoEdit',
@@ -24,6 +25,9 @@ export const command = defineCommand({
       const restored = changedFields(readSnapshot(tx.sqlite, sceneId), record.before);
       writeSnapshot(tx.sqlite, sceneId, record.before);
       tx.sqlite.prepare('UPDATE kv SET value_json = ? WHERE key = ?').run(JSON.stringify({ ...record, undoneAt: ctx.now }), key);
+      if (restored.some((f) => SHOT_AFFECTING.has(f)) && ctx.projectId !== undefined) {
+        invalidateForScene(tx.orm, { projectId: ctx.projectId, now: ctx.now, emit: (i) => open.events.emit(i, { ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}), clientId: ctx.client.id }) }, sceneId);
+      }
       open.events.emit([{ type: 'scene.upserted', entityId: sceneId, data: { slugline: record.before.slugline, summary: record.before.summary, location_subject_id: record.before.locationSubjectId } }], {
         ...(ctx.commandId !== undefined ? { commandId: ctx.commandId } : {}),
         clientId: ctx.client.id,
@@ -32,3 +36,5 @@ export const command = defineCommand({
     });
   },
 });
+
+export const meta = { riskClass: 'safe', requiresApproval: false, reversible: true, spend: 'none' } as const;

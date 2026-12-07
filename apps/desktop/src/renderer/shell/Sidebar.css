@@ -1,0 +1,61 @@
+/* U1-T02 (A-U1-T02-5): the sidebar lists share one flat row look, taken from the kit ListBox item tokens. */
+[data-shell='sidebar'] {
+  .react-aria-ListBox {
+    border: 0;
+    background: transparent;
+    border-radius: 0;
+  }
+
+  .react-aria-ListBoxItem {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: var(--spacing-8);
+
+    &::after {
+      display: none;
+    }
+
+    /* Focus and selection are separate states: the kit's inset ring, also on the selected item. */
+    &[data-focus-visible] {
+      outline: 2px solid var(--focus-ring-color);
+      outline-offset: -2px;
+    }
+  }
+
+  .react-aria-GridList {
+    padding: 0;
+    gap: 0;
+    max-height: none;
+    min-height: 0;
+    justify-content: stretch;
+  }
+
+  .react-aria-GridListItem {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    padding: var(--spacing-1) var(--spacing-3);
+    min-height: var(--spacing-8);
+    max-width: none;
+    background: transparent;
+    --kit-shadow: 0 0 transparent;
+    border-radius: var(--radius);
+    overflow: visible;
+    transform: none;
+
+    &::after {
+      display: none;
+    }
+
+    &[data-hovered],
+    &[data-pressed] {
+      background: var(--highlight-hover);
+    }
+
+    &[data-focus-visible] {
+      outline: 2px solid var(--focus-ring-color);
+      outline-offset: -2px;
+    }
+  }
+}

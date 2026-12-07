@@ -6,7 +6,7 @@ import { IdentityBadge } from './IdentityBadge';
 import { LookLockPayloadSchema, type CatalogModelsResult } from '@kine/schema';
 import { LockDialogView, lockPayload, REAL_PERSON_NOTICE, showRegisterToggle } from './LockDialog';
 import { nextVariantName, previewKind, SheetPreview, unlockPayload } from './VariantSection';
-import { defaultSheetModel, GenerateSheetPanelView, panelCopy, pickSheetModel } from './GenerateSheetPanel';
+import { defaultSheetModel, GenerateSheetPanelView, panelCopy, pickSheetModel, sheetDraftPart } from './GenerateSheetPanel';
 import { diffSubject, missingKeys, SubjectFieldsForm, toFieldsDraft, type StoredFields } from './SubjectFieldsForm';
 import { lookIdsKey, readyTakes, scenesUsingSubject, registrationAvailable, selectLookView, sheetCardId, sheetCardState, sheetStatus, subjectIdForNode } from './select';
 
@@ -28,7 +28,8 @@ describe('SubjectFieldsForm', () => {
   it('every field is an input, null ones too; an inferred field shows its hint until edited (DL-86)', () => {
     const inferred: StoredFields = { ...fields, look: { value: 'red jacket', source: 'inferred', missing: false } };
     const html = renderToStaticMarkup(<SubjectFieldsForm kind="character" name="Esme" fields={inferred} busy={false} error={null} onSave={() => Promise.resolve(true)} />);
-    expect(html.match(/<input|<textarea/g)).toHaveLength(6);
+    // 6 extraction inputs + 6 design-card inputs (V4-T07)
+    expect(html.match(/<input|<textarea/g)).toHaveLength(12);
     expect(html.match(/Inferred from the script/g)).toHaveLength(1);
     expect(html).toContain('data-testid="inferred-look"');
     expect(renderToStaticMarkup(<SubjectFieldsForm kind="character" name="Esme" fields={fields} busy={false} error={null} onSave={() => Promise.resolve(true)} />)).not.toContain('Inferred from the script');
@@ -68,7 +69,7 @@ describe('lock dialog visibility rules', () => {
   });
 
   it('preselects the given take and disables Lock without one', () => {
-    expect(renderToStaticMarkup(<LockDialogView {...base} />)).toMatch(/<option value="t2" selected="">Take 2<\/option>/);
+    expect(renderToStaticMarkup(<LockDialogView {...base} />)).toMatch(/<button[^>]*aria-label="Take"/);
     const none = renderToStaticMarkup(<LockDialogView {...base} takes={[]} takeId="" />);
     expect(none).toContain('No ready sheet to lock yet');
     expect(none).toMatch(/<button[^>]*disabled[^>]*>Lock<\/button>/);
@@ -99,25 +100,27 @@ describe('other views', () => {
     const p = { kind: 'character', draft, models, modelId: 'nano-banana', lockedNames: ['Jacket'], onDescription: noop, onModel: noop, onPrompt: noop, onCancel: noop, onWritePrompt: noop, onGenerate: noop };
     const html = renderToStaticMarkup(<GenerateSheetPanelView {...p} />);
     expect(html).not.toContain('Look name');
-    expect(html).toContain('k-sel');
+    expect(html).toContain('react-aria-Select');
     expect(html).toContain('Nano Banana');
     expect(html).toContain('Describe the look');
     expect(html).toContain('The locked Jacket sheet is attached automatically.');
     expect(html).toContain('One image: front (no head), back, face');
     expect(html).not.toContain('Sheet prompt');
-    expect(html).toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>).)*Generate sheet<\/button>/);
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>).)*Generate sheet(?:<\/span>)?<\/button>/);
     expect(html).not.toMatch(/<button[^>]*disabled[^>]*>Generate prompt<\/button>/);
     expect(renderToStaticMarkup(<GenerateSheetPanelView {...p} draft={{ ...draft, description: ' ' }} />)).toMatch(/<button[^>]*disabled[^>]*>Generate prompt<\/button>/);
     const writing = renderToStaticMarkup(<GenerateSheetPanelView {...p} draft={{ ...draft, status: 'writing' }} />);
     expect(writing).toContain('Claude is writing the prompt…');
-    expect(writing).toContain('k-progress--indeterminate');
+    expect(writing).toContain('role="progressbar"');
+    expect(writing).toContain('data-indeterminate="true"');
     const ready = renderToStaticMarkup(<GenerateSheetPanelView {...p} draft={{ ...draft, status: 'ready', prompt: 'A sheet of Ali' }} />);
     expect(ready).toContain('A sheet of Ali');
-    expect(ready).not.toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>).)*Generate sheet<\/button>/);
+    expect(ready).not.toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>).)*Generate sheet(?:<\/span>)?<\/button>/);
     const none = renderToStaticMarkup(<GenerateSheetPanelView {...p} models={[]} modelId={null} />);
     expect(none).toContain('Providers');
     expect(none).toMatch(/<button[^>]*disabled[^>]*>Generate prompt<\/button>/);
-    expect(none).toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>).)*Generate sheet<\/button>/);
+    expect(none).toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>).)*Generate sheet(?:<\/span>)?<\/button>/);
+    expect(none).toContain('No image model chosen');
     expect(renderToStaticMarkup(<GenerateSheetPanelView {...p} kind="prop" />)).toContain('Describe the variant');
     expect(panelCopy('character', 'Ali', 'Variant 2').title).toBe('Generate sheet · Ali · Variant 2');
   });
@@ -136,7 +139,8 @@ describe('other views', () => {
     const p = { src: 'x.png', name: 'Variant 2', onOpen: noop, onRetry: noop };
     expect(renderToStaticMarkup(<SheetPreview {...p} kind="empty" />)).toContain('No sheet yet');
     const gen = renderToStaticMarkup(<SheetPreview {...p} kind="generating" />);
-    expect(gen).toContain('k-progress--indeterminate');
+    expect(gen).toContain('role="progressbar"');
+    expect(gen).toContain('data-indeterminate="true"');
     expect(gen).toContain('Generating');
     expect(renderToStaticMarkup(<SheetPreview {...p} kind="failed" errorMessage="Provider error" />)).toMatch(/Provider error[\s\S]*Retry/);
     const img = renderToStaticMarkup(<SheetPreview {...p} kind="image" />);
@@ -253,5 +257,25 @@ describe('sheet panel model pick (PV2)', () => {
     expect(defaultSheetModel(ms, null, 'b')).toBe('b');
     expect(defaultSheetModel(ms, 'a', 'b')).toBe('a');
     expect(defaultSheetModel(ms, null, 'gone')).toBe('a');
+  });
+});
+
+describe('generate panel Draft first (V4-T11)', () => {
+  const draft = { description: 'x', modelId: null, prompt: 'p', status: 'ready' as const, error: null };
+  const base = { kind: 'character', draft, models: [{ id: 'm', name: 'M' }], modelId: 'm', lockedNames: [], onDescription: noop, onModel: noop, onPrompt: noop, onCancel: noop, onWritePrompt: noop, onGenerate: noop };
+  it('shows the box with the quote lines', () => {
+    const html = renderToStaticMarkup(<GenerateSheetPanelView {...base} draftFirst={{ checked: true, hasSize: true, lines: ['Draft: ~1 credits', 'Final: ~2 credits'], onChange: noop }} />);
+    expect(html).toContain('Draft first');
+    expect(html).toContain('Final: ~2 credits');
+    expect(html).not.toContain('This model has no draft size');
+  });
+  it('a model without a size param shows the hint and an unchecked box', () => {
+    const html = renderToStaticMarkup(<GenerateSheetPanelView {...base} draftFirst={{ checked: true, hasSize: false, lines: [], onChange: noop }} />);
+    expect(html).toContain('This model has no draft size');
+    expect(html).not.toMatch(/<input[^>]*checked/);
+  });
+  it('sheet payload carries draft only when it differs from the default', () => {
+    expect(sheetDraftPart(false, true)).toEqual({ draft: false });
+    expect(sheetDraftPart(true, true)).toEqual({});
   });
 });

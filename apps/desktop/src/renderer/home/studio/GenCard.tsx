@@ -1,7 +1,8 @@
 // History card, k-gen (GenerationCard.md; markup from reference/home-a-history.html and home-spec.html card states).
 // H11 star on ready cards, H13 failed, H14 unknown, H15 paused. Card click is Unspecified (behavior-and-motion.md §6).
 import { Icon, type IconKey } from '../../shell/icons';
-import { Progress } from '../../ui';
+import { Button, ProgressBar, ToggleButton } from '../../ui/kit';
+import styles from './HistoryGrid.module.css';
 import { useHoverPlayer } from './useHoverPlayer';
 import type { GenItem, GenState } from './types';
 
@@ -40,11 +41,13 @@ export interface GenCardProps {
   item: GenItem;
   onToggleFavorite?(id: string): void;
   onRetry?(id: string): void;
+  /** A retry is in flight: the button is disabled. */
+  busy?: boolean;
   /** DL-99: Report issue on a ready take (A-xx: no reference draws it; nearest pattern is the card's Retry button). */
   onReport?(id: string): void;
 }
 
-export function GenCard({ item, onToggleFavorite, onRetry, onReport }: GenCardProps) {
+export function GenCard({ item, onToggleFavorite, onRetry, busy, onReport }: GenCardProps) {
   const badge = BADGE[item.state];
   const typeIcon: IconKey = item.type === 'video' ? 'film' : 'image';
   const caption = CAPTION[item.state];
@@ -52,18 +55,18 @@ export function GenCard({ item, onToggleFavorite, onRetry, onReport }: GenCardPr
   const fav = item.favorite === true;
   const player = useHoverPlayer(item.id, item.state === 'ready' && item.type === 'video' && item.proxySrc !== undefined);
   const retry = (
-    <div style={{ display: 'flex', gap: 6 }}>
-      <button className="k-btn k-btn--outline k-btn--sm" onClick={() => onRetry?.(item.id)}>
-        <Icon name="refresh" size={15} />
-        Retry
-      </button>
+    <div className={styles.actions}>
+      <Button size="sm" isDisabled={busy === true} aria-busy={busy === true} onPress={() => onRetry?.(item.id)}>
+        <Icon name="refresh" size={14} />
+        <span>Retry</span>
+      </Button>
     </div>
   );
   return (
-    <div className={item.state === 'failed' ? 'k-gen k-gen--failed' : 'k-gen'} data-state={item.state}>
-      <div className="k-gen__thumb" onMouseEnter={player.onEnter} onMouseMove={player.onEnter} onMouseLeave={player.onLeave}>
+    <div className={item.state === 'failed' ? 'k-gen k-gen--failed' : 'k-gen'} data-state={item.state} data-testid="gen-card">
+      <div className="k-gen__thumb" data-testid="gen-thumb" onMouseEnter={player.onEnter} onMouseMove={player.onEnter} onMouseLeave={player.onLeave}>
         <span className="k-gen__badge">
-          <span className={`k-badge${badge.tone}`}>
+          <span className={`k-badge${badge.tone}`} data-testid="gen-badge">
             <Icon name={badge.icon} size={12} />
             {badge.label}
           </span>
@@ -91,56 +94,59 @@ export function GenCard({ item, onToggleFavorite, onRetry, onReport }: GenCardPr
             ) : null}
             {item.type === 'video' ? (
               <>
-                <span className="k-play" style={{ position: 'relative' }}>
+                <span className="k-play" data-testid="gen-play" style={{ position: 'relative' }}>
                   <Icon name="play" size={14} />
                 </span>
-                <span className="k-pill k-pill--l">{item.duration}</span>
+                {item.duration !== undefined && item.duration !== '' ? <span className="k-pill k-pill--l">{item.duration}</span> : null}
               </>
             ) : (
               <span className="k-pill k-pill--l" style={{ fontFamily: 'var(--font-sans)' }}>
                 Image
               </span>
             )}
-            <button
-              className={fav ? 'k-fav k-fav--on' : 'k-fav'}
-              aria-label="Favorite"
-              aria-pressed={fav}
-              onClick={() => onToggleFavorite?.(item.id)}
-            >
-              <Icon name="star" size={15} fill={fav ? 'currentColor' : 'none'} />
-            </button>
+            <span className={styles.fav}>
+              <ToggleButton variant="quiet" aria-label="Favorite" isSelected={fav} onChange={() => onToggleFavorite?.(item.id)}>
+                <Icon name="star" size={15} fill={fav ? 'currentColor' : 'none'} />
+              </ToggleButton>
+            </span>
           </>
         ) : null}
       </div>
       <div className="k-gen__body">
         {item.state === 'failed' ? (
           <>
-            <div className="k-gen__error">
+            <div className="k-gen__error" data-testid="gen-error">
               <Icon name="alert" size={13} />
-              <span>{item.reason}</span>
+              <span>{item.reason !== undefined && item.reason.trim() !== '' ? item.reason : 'Generation failed. Try again.'}</span>
             </div>
             {retry}
           </>
         ) : note !== undefined ? (
-          <div className="k-gen__prompt" style={{ color: 'var(--warning-text)' }}>
+          <div className="k-gen__prompt" data-testid="gen-prompt" style={{ color: 'var(--warning-text)' }}>
             {note}
           </div>
         ) : (
-          <div className="k-gen__prompt">{item.prompt}</div>
+          <div className="k-gen__prompt" data-testid="gen-prompt">{item.prompt}</div>
         )}
+        {item.state === 'unknown' && item.reason !== undefined ? (
+          <div className="k-gen__error" role="alert" data-testid="gen-error">
+            <Icon name="alert" size={13} />
+            <span>{item.reason}</span>
+          </div>
+        ) : null}
         {item.state === 'unknown' ? retry : null}
         {item.state === 'ready' && onReport !== undefined ? (
-          <div style={{ display: 'flex', gap: 6 }}>
-            <button className="k-btn k-btn--outline k-btn--sm" onClick={() => onReport(item.id)}>
+          <div className={styles.actions}>
+            <Button size="sm" onPress={() => onReport(item.id)}>
               Report issue
-            </button>
+            </Button>
           </div>
         ) : null}
         {item.state === 'refining' ? (
-          <Progress indeterminate label="Refining" />
+          <ProgressBar aria-label="Refining" showValue={false} isIndeterminate />
         ) : null}
         {item.state === 'submitting' || item.state === 'generating' || item.state === 'downloading' ? (
-          <Progress value={item.progress ?? 0} label="Generating" />
+          <ProgressBar aria-label="Generating" showValue={false} value={Math.min(100, Math.max(0, item.progress ?? 0))} />
         ) : null}
         <div className="k-gen__row">
           <Icon name={typeIcon} size={12} />
