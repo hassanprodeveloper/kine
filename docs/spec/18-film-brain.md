@@ -109,6 +109,8 @@ Per `llm_run` and per film: input, output, cache-read and cache-write tokens, an
 
 ### 4.7 Warm mode gate (token guard)
 
+Status: warm mode off (FB2-T06, 2026-12-08). FB0-T02 is not recorded in `docs/film-brain/DECISIONS.md`.
+
 `session` mode is off for a backend until all of these are recorded in `docs/film-brain/DECISIONS.md` by card FB0-T02:
 
 1. `--resume` across turns with a different `--json-schema` per turn works on the supported CLI version (UNVERIFIED today; 08 C-6 verified only the retry after a schema run);
