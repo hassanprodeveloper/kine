@@ -1,5 +1,5 @@
 // filmPreamble (S18-T05, DL-97 (5)) and the rule that every film step gets it from the runner.
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { FilmBrief } from '@kine/schema';
@@ -118,6 +118,19 @@ describe('filmPreamble', () => {
     const p = make(false);
     writeGuide(p, '## Visual style\n\nx', 'user');
     expect(filmPreamble(p)).toContain('## Visual style');
+  });
+});
+
+describe('filmPreamble golden (FB2-T01)', () => {
+  it('returns exactly the committed text for a fully seeded film', () => {
+    const p = make(true);
+    writeGuide(p, 'GUIDE-GOLDEN', 'llm');
+    writeFilmContext(p, 'NOTES-GOLDEN', 'llm');
+    p.db.sqlite.prepare('UPDATE project SET benchmark_json = ?').run(JSON.stringify({ learn: 'slow pans', avoid: 'logos' }));
+    p.db.sqlite.prepare("INSERT INTO scene (id, order_key, folder_name, slugline, style_override_json) VALUES ('sc1','a','S001','x','{\"palette\":\"OVERRIDE-PALETTE\"}')").run();
+    const text = filmPreamble(p, { sceneId: 'sc1', lessons: ['a', 'b'] });
+    const golden = join(__dirname, '__fixtures__/preamble-golden.txt');
+    expect(text).toBe(readFileSync(golden, 'utf8'));
   });
 });
 

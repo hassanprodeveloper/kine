@@ -1,0 +1,34 @@
+# Film guide
+
+GUIDE-GOLDEN
+
+# Film preferences
+
+- Video type: Custom
+- Length (seconds): not set
+- Format: 16:9
+- Language: English
+- Voice: not set
+- Subtitles: no
+- Must-have shots: none
+- Brand rules: none
+
+# Benchmark
+
+Learn: slow pans
+Do not take: logos
+
+References teach film grammar only; never copy their story, characters or images.
+
+# Lessons for this generation
+
+- a
+- b
+
+# Film context
+
+NOTES-GOLDEN
+
+Style: palette OVERRIDE-PALETTE.
+
+Follow the Film guide. Every prompt you write must state the film's visual style in the guide's words; never switch style.

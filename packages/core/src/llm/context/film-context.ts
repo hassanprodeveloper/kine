@@ -43,8 +43,18 @@ function benchmarkBlock(raw: string | null | undefined): string | null {
 
 export const LESSONS_HEADING = '# Lessons for this generation';
 
-/** guide.md + the preferences block (DL-111) + the lessons block (DL-100 (4)) + film.md when present + the style block (the scene override when `sceneId` names a scene) + the instruction. */
-export function filmPreamble(project: OpenProject, opts: { sceneId?: string; lessons?: readonly string[] } = {}): string {
+export interface FilmContextParts {
+  guide: string | null;
+  preferences: string | null;
+  benchmark: string | null;
+  filmMd: string | null;
+  style: string | null;
+  /** FB2-T01 (spec 18 §3 item 2): `Video type: <label>` and, when the profile has any, `Structures: a, b`. Not used by `filmPreamble`. */
+  profileSummary: string;
+}
+
+/** The part builders `filmPreamble` joins (guide, preferences, benchmark, film.md, style; the scene override when `sceneId` names a scene), plus the profile summary. */
+export function filmContextParts(project: OpenProject, opts: { sceneId?: string } = {}): FilmContextParts {
   const sqlite = project.db.sqlite;
   const guide = readGuide(project)?.trim() ?? '';
   const filmMd = readFilmMd(project)?.trim() ?? '';
@@ -57,13 +67,26 @@ export function filmPreamble(project: OpenProject, opts: { sceneId?: string; les
   const scene =
     opts.sceneId === undefined ? undefined : (sqlite.prepare('SELECT style_override_json FROM scene WHERE id = ?').get(opts.sceneId) as { style_override_json: string | null } | undefined);
   const style = styleBlockText(parseStyleBlock(parseJson(proj?.style_json)), parseStyleBlock(parseJson(scene?.style_override_json)));
+  return {
+    guide: guide === '' ? null : `# Film guide\n\n${guide}`,
+    preferences: hasPrefs ? preferencesBlock(resolvePreferences(prefs, inputsFor(profile)), prefs.custom, profile.label) : null,
+    benchmark: benchmarkBlock(proj?.benchmark_json),
+    filmMd: filmMd === '' ? null : `# Film context\n\n${filmMd}`,
+    style: style === null ? null : style,
+    profileSummary: [`Video type: ${profile.label}`, ...(profile.structureOptions.length === 0 ? [] : [`Structures: ${profile.structureOptions.join(', ')}`])].join('\n'),
+  };
+}
+
+/** guide.md + the preferences block (DL-111) + the lessons block (DL-100 (4)) + film.md when present + the style block (the scene override when `sceneId` names a scene) + the instruction. */
+export function filmPreamble(project: OpenProject, opts: { sceneId?: string; lessons?: readonly string[] } = {}): string {
+  const c = filmContextParts(project, opts.sceneId === undefined ? {} : { sceneId: opts.sceneId });
   const parts = [
-    guide === '' ? null : `# Film guide\n\n${guide}`,
-    hasPrefs ? preferencesBlock(resolvePreferences(prefs, inputsFor(profile)), prefs.custom, profile.label) : null,
-    benchmarkBlock(proj?.benchmark_json),
+    c.guide,
+    c.preferences,
+    c.benchmark,
     opts.lessons === undefined || opts.lessons.length === 0 ? null : `${LESSONS_HEADING}\n\n${opts.lessons.map((t) => `- ${t}`).join('\n')}`,
-    filmMd === '' ? null : `# Film context\n\n${filmMd}`,
-    style === null ? null : style,
+    c.filmMd,
+    c.style,
   ].filter((p): p is string => p !== null);
   if (parts.length === 0) return '';
   return [...parts, FILM_GUIDE_INSTRUCTION].join('\n\n');
