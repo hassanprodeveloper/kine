@@ -1,0 +1,14 @@
+# FB2 advisory findings (DL-128: none fail the slice, none become fix rows)
+
+Design rules come from `docs/ui-kit/DESIGN-CHECKS.md`. This plan has no `docs/film-brain/DESIGN-CHECKS.md`, and CONVENTIONS says the kit rules apply to UI rows. No `probe.txt` exists for FB2-T05, so the numbers below come from reading the committed shots in `docs/film-brain/verification/FB2-T05-shots/` at 1440×900.
+
+1. **Rule 3 / rule 6, brain-row-{dark,light}.png**: the Brain row text "Claude Code · Opus · medium · Rebuilt: guide changed" runs to x ≈ 627. The row's **Brain** button sits at x ≈ 636–684, outside the Film settings card, whose right edge is at x ≈ 599. In brain-context-*.png the row is cut to "… medium · Reb". Fix: wrap or shorten the summary inside the card.
+2. **Rule 10, brain-context-{dark,light}.png**: the Separator above "Context" (y ≈ 473, x 560–880) looks heavier than a 1 px hairline in the shot. This was not measured in the DOM.
+3. **Rule 11, brain-context-*.png** (carried over from FB1 advisory 1): the selects are about 200 px wide in a 400 px dialog. The note "Steps with their own effort keep it" wraps and leaves "it" alone on the next line (y ≈ 433/449). The Context rows use the full width (x 560–880), so the dialog has two content widths.
+4. **FB2-T01 acceptance, pack.test.ts:96–118**: for a `video_type` edit, the test accepts a change to both `profile` and `preferences`. The card asks for "exactly the matching part hash". The preferences block carries the profile label (`film-context.ts`, `preferencesBlock(..., profile.label)`), so a byte-identical preamble makes this unavoidable. This is a conflict inside the card, not a build fault.
+5. **FB2-T01 commit order**: the golden file and the refactor are in one commit (99b45831), not "golden first". I read the diff: `filmPreamble` joins the same expressions in the same order through `filmContextParts`, so the output is byte-identical.
+6. **Spec 18 §4.4, line 97** quotes the Brain row as "Context rebuilt: guide changed". Spec 13 line 98, the card and the build say "Rebuilt: guide changed". This is a wording mismatch inside the spec; 13 is the UI line that applies. Fix at the next doc sync.
+7. **Spec 03 line 122** still says "in FB1 a backend or model change does nothing else". It is scoped to FB1, and 18 §2 states the FB2 rebuild. A future doc sync can drop it.
+8. **File names that differ from the cards**: the `brain.state` tests are in `queries/brain-state.test.ts` (the card says `queries/brain.test.ts`). The T05 shots are in `verification/FB2-T05-shots/` (the card says `out/gate/FB2-T05/`, which is untracked). The content matches the cards.
+9. **Slice gate behavior skip**: `docs/film-brain/tasks/FB2.md` has no `- IDs:` line, so `task-gate.sh FB2` skips behavior. I ran the FB2-T05 card's IDs separately (17 passed).
+10. **No live screens**: no FB2 card names a `--live` screen, so `out/gate/FB2/*.live.png` does not exist.
