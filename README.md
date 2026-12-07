@@ -4,6 +4,16 @@ Kine is an open-source desktop AI film studio: script → shots → export. It r
 
 [![Watch the Kine intro (40 s, narrated)](docs/media/kine-intro-poster.jpg)](docs/media/kine-intro.mp4)
 
+**Download:** [macOS (Apple Silicon and Intel) and Windows installers](https://github.com/hassanprodeveloper/kine/releases/latest) · MIT licensed
+
+## What Kine does
+
+- Turns a script into scenes, shots and a finished film, from 20 minutes to 2 hours.
+- Keeps characters the same in every shot with reusable character sheets.
+- Works with BytePlus (Seedance, Seedream), Kling, MiniMax, Google Gemini and OpenAI image models, using your own keys.
+- Writes with the Claude Code CLI you already have.
+- Exports clips with an EDL / FCPXML timeline, and imports, previews and exports MOV including ProRes.
+
 ## What leaves your machine
 
 Kine has no server. Nothing is sent to the people who make Kine: no telemetry, no crash uploads. Your prompts and media do go to the services you pick, as in this table:
