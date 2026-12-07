@@ -172,14 +172,16 @@ describe('ScriptNode view', () => {
     expect(out).toContain('line 30');
   });
 
-  it('approved: Open is drawn but inert (no handler, no aria-expanded)', () => {
+  it('approved: Open calls its handler (no aria-expanded)', () => {
     const onApprove = vi.fn();
     const onSave = vi.fn();
-    const el = ScriptNodeView({ ...base, approval: 'locked', versions: [v(1, 'a', 10)], onApprove, onSave });
+    const onOpen = vi.fn();
+    const el = ScriptNodeView({ ...base, approval: 'locked', versions: [v(1, 'a', 10)], onApprove, onSave, onOpen });
     const design = (el.props as { children: { props: Record<string, unknown> } }).children;
     expect(design.props['duplicate']).toBe(false);
     expect(design.props['locked']).toBe(true);
-    expect(design.props['onOpen']).toBeUndefined();
+    (design.props['onOpen'] as () => void)();
+    expect(onOpen).toHaveBeenCalledTimes(1);
     expect(design.props['onDuplicate']).toBeUndefined();
     const out = html({ approval: 'locked', versions: [v(1, 'a', 10)] });
     expect(out).toContain('>Open</button>');

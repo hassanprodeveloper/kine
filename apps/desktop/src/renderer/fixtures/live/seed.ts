@@ -29,7 +29,7 @@ export interface LiveSeed {
   /** Placeholder media by asset id (PLAN §3 rule 8): the live fixture serves these instead of `app-media://`. */
   media?: SeedMedia;
   /** UI state set after `selection` and `rightPanel` (S2-T11b), never overwriting them: the open approve confirmation (R3). */
-  ui?: { approveSceneId?: string | null; sceneEditDraft?: { sceneId: string; text: string } | null };
+  ui?: { approveSceneId?: string | null; sceneEditDraft?: { sceneId: string; text: string } | null; scriptPanel?: { nodeId: string; versionId: string | null; mode: 'view' | 'paste' | 'edit' } | null };
   /** The `scene.edits` answers by scene id (S4-T06): the Edit with Claude exchanges as `scene.editWithClaude` stores them. */
   sceneEdits?: Record<string, SceneEditsResult>;
   /** A fixed clock (ms) the ticker reads instead of `Date.now()`, so a generating card shows the reference's "0:42" (S4-T09). */
@@ -508,6 +508,11 @@ function briefSeed(base: LiveSeed): LiveSeed {
 }
 
 /** U6-T05: answers for the node dialogs and the shot inspector's Next prompt, so a live-seeded canvas shows content instead of "fixture stub: no seed for …" (A-U6-1). Fixture copy only. */
+/** The Script panel open on the Script node (`ulid(10)`), view mode. */
+function withScriptPanel(base: LiveSeed): LiveSeed {
+  return { ...base, ui: { ...base.ui, scriptPanel: { nodeId: ulid(10), versionId: null, mode: 'view' } } };
+}
+
 function dialogSeed(base: LiveSeed): LiveSeed {
   const shotId = base.snapshot.cards.find((c) => c.id === selectedShotCardId())?.shot_id;
   if (shotId == null) throw new Error('live seed: the selected card has no shot');
@@ -1066,6 +1071,8 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   // The reference selects SH02 of S02 (a ready card, `selected: true` in canvas-data.ts): its card id as `shotRows` numbers it.
   // DL-93: the video model chip. Hailuo 02 has no usable key; SH04 (waiting) was set to it, SH05 (not generated) has no model.
   'canvas-full-pipeline': dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))),
+  // A-U13-6: the same screen with the Script panel open on the Script node (DL-133 (2)).
+  'script-panel': withScriptPanel(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   // A-U12-5: the same seed; its view pans to the Film settings node left of Idea.
   'canvas-film-settings': dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))),
   // The reference selects a shot in S02, so the inspector frame is open (its content comes in S4).

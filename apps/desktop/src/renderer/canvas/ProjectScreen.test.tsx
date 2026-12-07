@@ -120,3 +120,11 @@ describe('DL-82 collapsible panels', () => {
     expect(store.getState().ui.rightPanelCollapsed).toBe(false);
   });
 });
+
+describe('escapeTarget script (DL-133)', () => {
+  it('closes the Script panel unless a dialog is open', async () => {
+    const { escapeTarget } = await import('./ProjectScreen');
+    expect(escapeTarget(null, 'script', false)).toBe('script');
+    expect(escapeTarget(null, 'script', true)).toBeNull();
+  });
+});

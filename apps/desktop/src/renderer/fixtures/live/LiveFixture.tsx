@@ -25,7 +25,8 @@ function install(name: string): boolean {
   w.__kineFixtureCommands = port.commands;
   // A fixed clock for the generating card's elapsed time (S4-T09); without one the ticker reads Date.now().
   setTickerClock(seed.clock ?? null);
-  const selection = seed.selection ?? null;
+  const scriptPanel = seed.ui?.scriptPanel ?? null;
+  const selection = scriptPanel !== null ? { kind: 'node' as const, id: scriptPanel.nodeId } : (seed.selection ?? null);
   // The seed's `ui` partial (the open approve confirmation) is applied after `selection` and `rightPanel` and cannot overwrite them.
   // A behavior spec may set `window.__kineLiveSettings` (before load) to seed the app settings, e.g. the Settings defaults (DL-102).
   // Claude Code is healthy in every reference status bar (S5-T09b); the stub has no `app.snapshot`, so the slice is seeded here.
@@ -38,9 +39,10 @@ function install(name: string): boolean {
       projectId: seed.projects === undefined ? LIVE_PROJECT_ID : null,
       overlayTakeId: null,
       selection,
-      rightPanel: rightPanelFor(selection),
+      rightPanel: scriptPanel !== null ? 'script' : rightPanelFor(selection),
       elementSubjectId: selection?.kind === 'element' ? selection.id : null,
       approveSceneId: seed.ui?.approveSceneId ?? null,
+      scriptPanel,
       sceneEditDraft: seed.ui?.sceneEditDraft ?? null,
     },
   }));

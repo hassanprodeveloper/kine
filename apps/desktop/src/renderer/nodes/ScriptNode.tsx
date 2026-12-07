@@ -9,7 +9,7 @@ import { useLowDetail } from '../canvas/live/lod';
 import type { ScriptVersionEntry } from '@kine/schema';
 import type { KineClient } from '@kine/schema/client';
 import { getKine } from '../kine';
-import { kineStore, useEntity, useKine } from '../store';
+import { kineStore, openScriptPanel, useEntity, useKine } from '../store';
 import { Button, TextArea, ToggleButton, ToggleButtonGroup } from '../ui/kit';
 import { SkillPickerView } from '../skills/SkillPicker';
 import { compactLabel, selectedNames, useSkillSelection, type SkillScope } from '../skills/useSkillSelection';
@@ -59,6 +59,10 @@ export interface ScriptNodeViewProps {
   onDuplicate?(): void;
   /** failed / interrupted: Retry in the footer (`node.retry`); the versions stay. */
   onRetry?(): void;
+  /** The node id: `data-node-id` on the root, so closing the Script panel can focus its Open button. */
+  nodeId?: string;
+  /** Open: shows the Script panel (DL-133). */
+  onOpen?(): void;
   /** Opens the Treatment dialog (V5-T13). */
   onTreatment?(): void;
   /** Mounts the script review section (V5-T14); off in static markup tests. */
@@ -89,9 +93,11 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
   const writing = shown === undefined || p.mode !== 'view';
   const editing = p.mode === 'edit';
   const frame = stateFrame(p.state);
+  const openButton = p.onOpen !== undefined ? <Button size="sm" onPress={p.onOpen}>Open</Button> : null;
   if (locked) {
     // Read-only (W6): no picker, editor or approval controls; Open is drawn and inert (its target is Unspecified).
     const text = shown?.text;
+    const nodeAttr = p.nodeId !== undefined ? { 'data-node-id': p.nodeId } : {};
     const design = (
       <ScriptNodeDesign
         badge={APPROVED_BADGE}
@@ -99,15 +105,16 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
         counts={[...(p.counts ?? []), ...(p.skillCount !== undefined && p.skillCount > 0 ? [compactLabel(p.skillCount)] : [])]}
         locked
         {...(p.onDuplicate !== undefined ? { onDuplicate: p.onDuplicate } : { duplicate: false })}
+        {...(p.onOpen !== undefined ? { onOpen: p.onOpen } : {})}
         previewClass={`${styles['preview']} nodrag nowheel`}
         selected={p.selected ?? false}
         lod={p.lod ?? false}
       />
     );
     // The Treatment action sits under the approved node (V5-T13); without a handler the markup is the design alone.
-    if (p.onTreatment === undefined || (p.lod ?? false)) return <div data-testid="script-node">{design}</div>;
+    if (p.onTreatment === undefined || (p.lod ?? false)) return <div data-testid="script-node" {...nodeAttr}>{design}</div>;
     return (
-      <div data-testid="script-node">
+      <div data-testid="script-node" {...nodeAttr}>
         {design}
         <div className="nodrag" style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <Button size="sm" onPress={p.onTreatment}>Treatment</Button>
@@ -115,8 +122,9 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
       </div>
     );
   }
+  const nodeAttr = p.nodeId !== undefined ? { 'data-node-id': p.nodeId } : {};
   return (
-    <div data-testid="script-node">
+    <div data-testid="script-node" {...nodeAttr}>
       <NodeFrame
         kind="script"
         ports={{ in: true, out: true }}
@@ -192,6 +200,7 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
                 Cancel
               </Button>
             ) : null}
+            {openButton}
           </div>
         ) : (
           <div className="k-node__foot">
@@ -211,6 +220,7 @@ export function ScriptNodeView(p: ScriptNodeViewProps) {
                 Treatment
               </Button>
             ) : null}
+            {openButton}
           </div>
         )}
       </NodeFrame>
@@ -346,6 +356,8 @@ export default function ScriptNode({ data, selected }: NodeProps<ScriptFlowNode>
   return (
     <>
     <ScriptNodeView
+      nodeId={id}
+      onOpen={() => openScriptPanel(id)}
       state={state}
       onTreatment={() => setTreatmentOpen(true)}
       reviewSection

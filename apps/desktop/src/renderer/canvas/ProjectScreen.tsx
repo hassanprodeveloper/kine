@@ -14,6 +14,7 @@ import { Badge, EmptyState } from '../ui';
 import { Button, ToggleButton, ToggleButtonGroup } from '../ui/kit';
 import { ScenePanelLive } from '../scenes/ScenePanelLive';
 import { ElementPanelLive } from '../sheets/ElementPanelLive';
+import { closeScriptPanelFocusOpen, ScriptPanelLive } from '../nodes/script/ScriptPanel';
 import { InspectorLive, InspectorShotsNode } from './InspectorLive';
 import { OutlineLive } from './OutlineLive';
 import { RootCanvas } from './RootCanvas';
@@ -62,6 +63,7 @@ export function RightSlot({ panel }: { panel: RightPanel }) {
   }
   if (panel === 'scene') return <ScenePanelLive />;
   if (panel === 'element') return <ElementPanelLive />;
+  if (panel === 'script') return <ScriptPanelLive />;
   return null;
 }
 
@@ -101,9 +103,10 @@ export function ViewSwitch({ view, onChange }: { view: 'canvas' | 'list'; onChan
 }
 
 /** What Esc closes: the detail overlay first, else the Element panel (DL-71) unless a dialog or menu is open and handles its own Esc. */
-export function escapeTarget(overlayTakeId: string | null, panel: RightPanel, dialogOpen: boolean): 'overlay' | 'element' | null {
+export function escapeTarget(overlayTakeId: string | null, panel: RightPanel, dialogOpen: boolean): 'overlay' | 'element' | 'script' | null {
   if (overlayTakeId !== null) return 'overlay';
-  return panel === 'element' && !dialogOpen ? 'element' : null;
+  if (dialogOpen) return null;
+  return panel === 'element' ? 'element' : panel === 'script' ? 'script' : null;
 }
 
 /** DL-82: the panel a key press toggles (⌘B / Ctrl+B outline, ⌥⌘B / Ctrl+Alt+B right), null for any other key. */
@@ -175,12 +178,13 @@ export default function ProjectScreen() {
 
   // Esc closes the overlay first (13 §6), else the Element panel (DL-71). A dialog or field handling its own Esc is left alone.
   useEffect(() => {
-    if (overlayTakeId === null && rightPanel !== 'element') return;
+    if (overlayTakeId === null && rightPanel !== 'element' && rightPanel !== 'script') return;
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       const target = escapeTarget(overlayTakeId, rightPanel, dialogOrMenuOpen());
       if (target === 'overlay') closeOverlay();
       else if (target === 'element') select(null);
+      else if (target === 'script') closeScriptPanelFocusOpen();
     };
     // Capture phase: a dialog or menu that closes on this same Esc is still in the DOM when this runs.
     document.addEventListener('keydown', onKey, true);

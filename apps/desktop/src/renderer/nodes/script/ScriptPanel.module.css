@@ -1,0 +1,32 @@
+/* Script panel (DL-133): the docked right slot beside the canvas. Layout only; every control is a kit component. */
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--spacing-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+.sub {
+  color: var(--text-muted);
+}
+.tabs.tabs {
+  gap: var(--spacing-3);
+  flex-direction: column;
+  min-height: 0;
+}
+.tabList.tabList {
+  padding: 0;
+}
+.tabPanel.tabPanel {
+  padding: 0;
+  border-radius: 0;
+  min-width: 0;
+}
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: hidden;
+  min-width: 0;
+}

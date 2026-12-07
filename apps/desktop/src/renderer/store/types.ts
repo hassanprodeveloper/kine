@@ -9,7 +9,7 @@ export interface Selection {
 }
 
 /** The project screen's right slot (canvas-app-view.html): the inspector, the 420 px scene or Element panel (DL-71), or nothing. */
-export type RightPanel = 'inspector' | 'scene' | 'element' | null;
+export type RightPanel = 'inspector' | 'scene' | 'element' | 'script' | null;
 export type EntityMap = Record<string, Record<string, unknown>>;
 
 export interface AppSlice {
@@ -47,6 +47,8 @@ export interface KineState {
     /** The subject the Element panel shows (DL-71); set with an `element` selection, null otherwise. */
     elementSubjectId: string | null;
     approveSceneId: string | null;
+    /** DL-133 (2): the Script panel in the right slot: the script node it opened from, the version it shows (null = the node's shown version) and its mode; null = closed. */
+    scriptPanel: { nodeId: string; versionId: string | null; mode: 'view' | 'paste' | 'edit' } | null;
     /** DL-82: the Outline aside / right slot are collapsed; read from app settings on start, written by `setPanelCollapsed`. */
     outlineCollapsed: boolean;
     rightPanelCollapsed: boolean;

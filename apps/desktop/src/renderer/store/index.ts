@@ -12,7 +12,7 @@ export function createKineStore(): StoreApi<KineState> {
     entities: initialEntities(),
     streams: {},
     loaded: { scenes: [] },
-    ui: { screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, sceneEditDraft: null, outlineCollapsed: false, rightPanelCollapsed: false, openTabs: [], view: 'canvas', setupSkipped: false },
+    ui: { screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, scriptPanel: null, sceneEditDraft: null, outlineCollapsed: false, rightPanelCollapsed: false, openTabs: [], view: 'canvas', setupSkipped: false },
     app: initialApp(),
     progress: {},
     sheetDrafts: {},
@@ -36,21 +36,21 @@ export function useKine<R>(selector: (s: KineState) => R): R {
 
 /** Open-project navigation (Q-1-89, parent stub). The project stream itself is loaded by the canvas (1.19). */
 export function openProject(projectId: string, store: StoreApi<KineState> = kineStore): void {
-  store.setState((s) => ({ ui: { ...s.ui, screen: 'project', projectId, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, sceneEditDraft: null, openTabs: s.ui.openTabs.includes(projectId) ? s.ui.openTabs : [...s.ui.openTabs, projectId] } }));
+  store.setState((s) => ({ ui: { ...s.ui, screen: 'project', projectId, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, scriptPanel: null, sceneEditDraft: null, openTabs: s.ui.openTabs.includes(projectId) ? s.ui.openTabs : [...s.ui.openTabs, projectId] } }));
 }
 
 export function closeProject(store: StoreApi<KineState> = kineStore): void {
-  store.setState((s) => ({ ui: { ...s.ui, screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, sceneEditDraft: null } }));
+  store.setState((s) => ({ ui: { ...s.ui, screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, scriptPanel: null, sceneEditDraft: null } }));
 }
 
 /** Sidebar destinations (G6): Home, Providers and Skills replace the current screen; an open project stays registered, its tab is not kept (DL-65, A-62). */
 export function openDestination(destination: 'home' | 'providers' | 'skills' | 'settings', store: StoreApi<KineState> = kineStore): void {
-  store.setState((s) => ({ ui: { ...s.ui, screen: destination, projectId: null, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, sceneEditDraft: null } }));
+  store.setState((s) => ({ ui: { ...s.ui, screen: destination, projectId: null, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, scriptPanel: null, sceneEditDraft: null } }));
 }
 
 /** Skip for now (O3): opens Home without completing setup (`onboarding.completedAt` stays null); the flag lasts for the session. */
 export function skipSetup(store: StoreApi<KineState> = kineStore): void {
-  store.setState((s) => ({ ui: { ...s.ui, setupSkipped: true, screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, sceneEditDraft: null } }));
+  store.setState((s) => ({ ui: { ...s.ui, setupSkipped: true, screen: 'home', projectId: null, overlayTakeId: null, selection: null, rightPanel: null, elementSubjectId: null, approveSceneId: null, scriptPanel: null, sceneEditDraft: null } }));
 }
 
 /** Clears the skip flag and shows the setup again (the "Finish setup" banner link, S6-T14). */
@@ -76,7 +76,7 @@ export function rightPanelFor(selection: Selection | null): RightPanel {
 
 /** Selects a node, scene or card on the project screen (null clears) and sets the right slot to match. */
 export function select(selection: Selection | null, store: StoreApi<KineState> = kineStore): void {
-  store.setState((s) => ({ ui: { ...s.ui, selection, rightPanel: rightPanelFor(selection), elementSubjectId: selection?.kind === 'element' ? selection.id : null } }));
+  store.setState((s) => ({ ui: { ...s.ui, selection, rightPanel: rightPanelFor(selection), elementSubjectId: selection?.kind === 'element' ? selection.id : null, scriptPanel: null } }));
 }
 
 /** V14-T16: switches the project screen between the canvas and the list; a view change sends no command. */
@@ -97,4 +97,21 @@ export function setApproveScene(sceneId: string | null, store: StoreApi<KineStat
 /** Sets the Edit with Claude draft of a scene panel (R2, A-34); null clears it. */
 export function setSceneEditDraft(draft: { sceneId: string; text: string } | null, store: StoreApi<KineState> = kineStore): void {
   store.setState((s) => ({ ui: { ...s.ui, sceneEditDraft: draft } }));
+}
+
+/** DL-133 (2): opens the Script panel in the right slot for a script node (selects it, no Element subject). */
+export function openScriptPanel(nodeId: string, opts?: { versionId?: string | null; mode?: 'view' | 'paste' | 'edit' }, store: StoreApi<KineState> = kineStore): void {
+  store.setState((s) => ({
+    ui: { ...s.ui, selection: { kind: 'node', id: nodeId }, rightPanel: 'script', elementSubjectId: null, scriptPanel: { nodeId, versionId: opts?.versionId ?? null, mode: opts?.mode ?? 'view' } },
+  }));
+}
+
+/** Closes the Script panel and clears the selection with it. */
+export function closeScriptPanel(store: StoreApi<KineState> = kineStore): void {
+  store.setState((s) => ({ ui: { ...s.ui, selection: null, rightPanel: null, scriptPanel: null } }));
+}
+
+/** Picks the version the open Script panel shows. */
+export function setScriptPanelVersion(versionId: string, store: StoreApi<KineState> = kineStore): void {
+  store.setState((s) => (s.ui.scriptPanel === null ? s : { ui: { ...s.ui, scriptPanel: { ...s.ui.scriptPanel, versionId } } }));
 }
