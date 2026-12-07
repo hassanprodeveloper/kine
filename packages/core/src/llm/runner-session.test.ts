@@ -13,6 +13,7 @@ import { createProjectService, type OpenProject, type ProjectService } from '../
 import { createFakeBackend, fakeError, type FakeBackend, type FakeStep } from './backends/fake';
 import { LESSONS_HEADING } from './context/film-context';
 import { writeBrain } from './brain/film-brain';
+import { resetSession } from './brain/session';
 import { createStepRunner, type StepRunner } from './runner';
 import type { AnyStep } from './steps/define';
 import { buildStepRegistry, discoverSteps } from './steps/registry';
@@ -141,6 +142,16 @@ describe('film session in the runner (FB2-T04a)', () => {
     expect(r.backend.calls[1]!.req!.resume).toBeUndefined();
     expect(rebuilds(r.p)).toEqual(['first step', 'guide changed']);
     expect(events(r.p).filter((e) => e.rebuildReason !== undefined)).toEqual([expect.objectContaining({ state: 'warm', rebuildReason: 'guide changed' })]);
+  });
+
+  it('after Reset context the next step rebuilds with "context reset" (row and event)', async () => {
+    const r = rig({ script: [ok(), ok()] });
+    await r.run('test.film');
+    r.p.tx((tx) => resetSession(tx, r.p, now));
+    await r.run('test.other');
+    expect(rebuilds(r.p)).toEqual(['first step', 'context reset']);
+    expect(sessions(r.p).map((s) => s.state)).toEqual(['reset', 'warm']);
+    expect(events(r.p).filter((e) => e.rebuildReason !== undefined)).toEqual([expect.objectContaining({ state: 'warm', rebuildReason: 'context reset' })]);
   });
 
   it('a model change rebuilds with "model changed"', async () => {

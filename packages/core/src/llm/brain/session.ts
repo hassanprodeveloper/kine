@@ -175,13 +175,16 @@ export function createFilmSessions(deps: { clock: Clock; newSessionId: () => str
   }
 
   function prepareTurn(project: OpenProject, input: PrepareInput): PreparedTurn {
-    const live = project.db.sqlite.prepare("SELECT * FROM brain_session WHERE state IN ('warm','stale') ORDER BY created_at DESC, rowid DESC LIMIT 1").get() as SessionRow | undefined;
-    const reason = live === undefined ? undefined : reasonFor(project, live, input);
+    // The most recent session of the film: a `reset` one (Reset context) means the next step rebuilds as "context reset".
+    const latest = project.db.sqlite.prepare('SELECT * FROM brain_session ORDER BY created_at DESC, rowid DESC LIMIT 1').get() as SessionRow | undefined;
+    const reset = latest?.state === 'reset';
+    const live = reset ? undefined : latest;
+    const reason = reset ? 'context reset' : live === undefined ? undefined : reasonFor(project, live, input);
     if (live !== undefined && reason === undefined) return { id: live.id, native: live.native_id, resume: true, summary: '' };
     const now = deps.clock.now();
     const id = ulid();
     const native = deps.newSessionId();
-    const why = live === undefined ? 'first step' : reason!;
+    const why = latest === undefined ? 'first step' : reason!;
     const summary = summaryOf(project);
     project.tx((tx) => {
       if (live !== undefined) tx.sqlite.prepare("UPDATE brain_session SET state = 'reset' WHERE id = ?").run(live.id);
@@ -196,7 +199,7 @@ export function createFilmSessions(deps: { clock: Clock; newSessionId: () => str
         content: { reason: why, summary, packParts: input.pack.parts, workingDir: input.workingDir },
         now,
       });
-      emitState(project, 'warm', 0, 0, live === undefined ? undefined : why);
+      emitState(project, 'warm', 0, 0, latest === undefined ? undefined : why);
     });
     return { id, native, resume: false, reason: why, summary };
   }
