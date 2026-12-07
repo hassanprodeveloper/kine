@@ -12,7 +12,8 @@
   "packageManager": "pnpm@12.11.2",
   "scripts": {
     "verify": "turbo run lint typecheck test build && bash scripts/guard.sh",
-    "prepare": "git config core.hooksPath .githooks"
+    "prepare": "git config core.hooksPath .githooks",
+    "release": "bash scripts/release.sh"
   },
   "devDependencies": {
     "@types/node": "24.19.4",
