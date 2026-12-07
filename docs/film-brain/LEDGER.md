@@ -17,5 +17,5 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-brain`
 | Row | Status | Commit | Notes |
 |---|---|---|---|
 | FB0-T01 | done | kine-builder | kine-reviewer | dca91c25 | 1 |
-| FB0-T02 | todo | | warm-session spike script, owner-run; parallel with FB0-T03 |
+| FB0-T02 | done | kine-builder | kine-reviewer | d25d2d6e | 1 |
 | FB0-T03 | done | kine-builder | kine-reviewer | dbddd923 | 1 |
