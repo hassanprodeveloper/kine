@@ -193,3 +193,15 @@ footer.site a { color: var(--cream); }
   .os-row { grid-template-columns: 1fr; }
   .tc { font-size: 11px; right: 8px; bottom: 8px; }
 }
+
+/* Trailer (prologue): click-to-play, no autoplay, no loop */
+.trailer { margin: clamp(28px, 4vw, 48px) 0 0; }
+.trailer video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: var(--ink); border: 3px solid var(--ink); border-radius: 6px; }
+.trailer figcaption { margin-top: 14px; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg2); }
+.tx { margin-top: 20px; max-width: 70ch; }
+.tx summary { cursor: pointer; font-weight: 700; color: var(--fg); }
+.tx p { margin: 12px 0 0; color: var(--fg2); line-height: 1.6; }
+.trailer-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.btn.on-cream { background: var(--ink); border-color: var(--ink); color: var(--cream); }
+.btn.ghost.on-cream { background: transparent; color: var(--ink); }
+.btn.ghost.on-cream:hover { background: var(--ink); color: var(--cream); }
