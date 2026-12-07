@@ -1,0 +1,126 @@
+---
+import { Image } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import Downloads from '../components/Downloads.astro';
+import canvas from '../assets/canvas.png';
+import { REPO_URL } from '../lib/release';
+
+const description =
+  'Kine is a free, open-source desktop AI film studio for macOS and Windows. Go from script to final cut with characters that stay the same in every shot, using your own provider keys.';
+
+const faq = [
+  { q: 'Is Kine free?', a: 'Yes. Kine is free and open source under the MIT licence. You pay only the image and video providers you choose to use, with your own keys.' },
+  { q: 'Which computers does Kine run on?', a: 'Macs with Apple Silicon, Intel Macs, and 64-bit Windows PCs (Intel or AMD). Kine runs on your computer and has no web version.' },
+  { q: 'Do my films leave my computer?', a: 'Kine has no server and no telemetry. Prompts and media go only to the services you pick: your chosen image and video providers, and Anthropic through your own Claude Code account.' },
+  { q: 'Why does my computer warn me when I open Kine?', a: 'The installers are not signed with a paid Apple or Microsoft certificate, so macOS Gatekeeper and Windows SmartScreen show a first-launch warning. The steps to open Kine anyway are on the download page.' },
+  { q: 'Which providers does Kine support?', a: 'BytePlus (Seedance, Seedream), Kling, MiniMax, Google Gemini and OpenAI image models, through per-model adapters.' },
+];
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'Kine',
+    description,
+    applicationCategory: 'MultimediaApplication',
+    operatingSystem: 'macOS, Windows',
+    license: 'https://opensource.org/licenses/MIT',
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    url: Astro.site?.href,
+    codeRepository: REPO_URL,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  },
+];
+---
+<Base title="Kine" description={description} jsonLd={jsonLd}>
+  <section class="hero">
+    <div class="wrap">
+      <h1>Script to final cut, with characters that stay the same.</h1>
+      <p class="lead">
+        Kine is an open-source AI film studio that runs on your computer. Plan a story, build your cast, generate every shot and
+        export a finished film, for long-form work from 20 minutes to 2 hours.
+      </p>
+      <div class="cta">
+        <a class="btn" href="/download">Download for macOS or Windows</a>
+        <a class="btn secondary" href={REPO_URL}>View on GitHub</a>
+      </div>
+      <p class="fine">Free · MIT licensed · Apple Silicon, Intel Mac and Windows</p>
+      <div class="shot">
+        <Image
+          src={canvas}
+          alt="The Kine canvas: a film's pipeline in the sidebar, scenes laid out as rows of shot cards with approval and generation status, and a shot inspector on the right."
+          widths={[640, 1024, 1440]}
+          sizes="(min-width: 1080px) 1040px, 100vw"
+          loading="eager"
+          fetchpriority="high"
+          format="webp"
+        />
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>Made for films, not clips</h2>
+      <p class="sub">One hour of film is hundreds of shots. Kine keeps all of them organised on a canvas, in order, and consistent.</p>
+      <div class="grid">
+        <div class="card"><h3>Characters that stay the same</h3><p>Build character sheets once and reuse them in every shot, so your cast looks like your cast from the first scene to the last.</p></div>
+        <div class="card"><h3>A pipeline you can see</h3><p>Idea, script, elements, scenes, shots, film. Every step is a node on the canvas, saved before its work begins.</p></div>
+        <div class="card"><h3>You approve each step</h3><p>You approve the script, the sheets and each scene. A video generates only when you press Generate.</p></div>
+        <div class="card"><h3>Built for scale</h3><p>Many generations run in parallel without slowing the canvas, with per-provider limits and retries handled for you.</p></div>
+        <div class="card"><h3>Claude Code as your writing room</h3><p>Kine uses the Claude Code CLI you already have, with your own sign-in. Nothing to configure on a server, because there is no server.</p></div>
+        <div class="card"><h3>Export to your editor</h3><p>Export clips with an EDL / FCPXML timeline. Import, preview and export MOV, including ProRes.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>How it works</h2>
+      <p class="sub">From a first idea to a finished film in four moves.</p>
+      <ol class="steps">
+        <li><strong>Write</strong><span>Start from an idea or paste a screenplay. Kine breaks it into scenes and shots.</span></li>
+        <li><strong>Cast</strong><span>Create characters, locations and props as reusable elements.</span></li>
+        <li><strong>Generate</strong><span>Draft shots cheaply, review, then generate finals for the ones you approve.</span></li>
+        <li><strong>Export</strong><span>Take your clips and timeline into the editor you prefer.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="privacy">
+    <div class="wrap">
+      <h2>Your films stay yours</h2>
+      <p class="sub">Kine has no server. Nothing is sent to the people who make Kine: no telemetry, no crash uploads. Your prompts and media go only to the services you choose.</p>
+      <table class="priv">
+        <thead><tr><th>Destination</th><th>What is sent</th><th>When</th></tr></thead>
+        <tbody>
+          <tr><td>Image and video providers (BytePlus, Kling, MiniMax, OpenAI, Google)</td><td>Prompts, reference media, settings</td><td>Each generation</td></tr>
+          <tr><td>Anthropic, through your own Claude Code account</td><td>Script text, film context, shot specs</td><td>Each writing step</td></tr>
+          <tr><td>Kine authors</td><td><strong>Nothing</strong></td><td>Never</td></tr>
+        </tbody>
+      </table>
+      <p class="fine">Provider keys live in your operating system's protected storage (macOS Keychain, Windows DPAPI), never in project folders or logs.</p>
+    </div>
+  </section>
+
+  <section id="get">
+    <div class="wrap">
+      <h2>Download Kine</h2>
+      <p class="sub">Free for macOS and Windows. Pick the build for your computer.</p>
+      <Downloads />
+      <p class="fine"><a href="/download">Install steps and first-launch warnings</a></p>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Questions</h2>
+      {faq.map((f) => (<details><summary>{f.q}</summary><p>{f.a}</p></details>))}
+    </div>
+  </section>
+</Base>

@@ -1,0 +1,28 @@
+---
+import Base from '../layouts/Base.astro';
+import Downloads from '../components/Downloads.astro';
+const description = 'Download Kine for macOS (Apple Silicon and Intel) and Windows. Install steps, first-launch warnings and checksums.';
+---
+<Base title="Download" description={description}>
+  <section>
+    <div class="wrap prose">
+      <h1>Download Kine</h1>
+      <p>Kine is free. Choose the installer that matches your computer.</p>
+      <Downloads />
+      <h2>Installing on macOS</h2>
+      <ol>
+        <li>Open the <code>.dmg</code> and drag Kine to Applications.</li>
+        <li>Kine is ad-hoc signed and not notarized, so macOS shows a warning the first time. Open Kine once, then go to System Settings → Privacy &amp; Security and choose <strong>Open Anyway</strong>.</li>
+      </ol>
+      <h2>Installing on Windows</h2>
+      <ol>
+        <li>Run the <code>.exe</code> installer. You can choose where to install it.</li>
+        <li>Kine is unsigned, so SmartScreen shows a warning the first time. Choose <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+      </ol>
+      <h2>Updates</h2>
+      <p>Kine tells you inside the app when a new version is available and links to the download. It never installs an update silently.</p>
+      <h2>Verify your download</h2>
+      <p>Each release lists SHA-256 checksums. Compare them with <code>shasum -a 256 &lt;file&gt;</code> on macOS or <code>Get-FileHash &lt;file&gt;</code> in PowerShell on Windows.</p>
+    </div>
+  </section>
+</Base>

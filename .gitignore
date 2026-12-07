@@ -22,3 +22,4 @@ apps/desktop/resources/ffmpeg/*/
 # builder gate logs left in a worktree root must not block a merge
 out-gate*.log
 release/
+.astro/
