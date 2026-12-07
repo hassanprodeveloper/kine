@@ -12,6 +12,7 @@
     "build": "electron-vite build && node scripts/build-native.mjs",
     "build:package": "electron-vite build",
     "predev": "node scripts/dev-app-name.mjs",
+    "predev": "node scripts/ensure-native.mjs",
     "dev": "electron-vite dev",
     "e2e": "playwright test",
     "e2e:perf": "playwright test -c playwright.perf.config.ts",
