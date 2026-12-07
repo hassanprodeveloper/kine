@@ -8,7 +8,8 @@ import { useLowDetail } from '../canvas/live/lod';
 import type { ScriptVersionEntry } from '@kine/schema';
 import type { KineClient } from '@kine/schema/client';
 import { getKine } from '../kine';
-import { kineStore, openScriptPanel, useEntity, useKine } from '../store';
+import { kineStore, openScriptPanel, useEntity, useKine, type KineState } from '../store';
+import type { StoreApi } from 'zustand/vanilla';
 import { Button } from '../ui/kit';
 import { compactLabel, selectedNames, useSkillSelection, type SkillScope } from '../skills/useSkillSelection';
 import { NodeFrame } from '../canvas/design/NodeFrame';
@@ -64,6 +65,12 @@ export function isScriptLocked(approval: string | undefined, versions: readonly 
 }
 
 /** Presentation only; the container below owns the commands and the query. */
+/** DL-133 (3): `script.duplicate`, then the Script panel opens on the new draft in edit mode; a failure throws and opens nothing. */
+export async function duplicateAndOpen(send: (payload: { versionId: string }) => Promise<{ versionId: string }>, nodeId: string, versionId: string, store: StoreApi<KineState> = kineStore): Promise<void> {
+  const out = await send({ versionId });
+  openScriptPanel(nodeId, { versionId: out.versionId, mode: 'edit' }, store);
+}
+
 export function ScriptNodeView(p: ScriptNodeViewProps) {
   const locked = isScriptLocked(p.approval, p.versions);
   const shown = shownVersion(p.versions, p.selectedId);
@@ -249,7 +256,7 @@ export default function ScriptNode({ data, selected }: NodeProps<ScriptFlowNode>
       onDuplicate={() =>
         void run(async () => {
           if (shown === undefined) return;
-          await getKine().command('script.duplicate', { versionId: shown.id }, stream);
+          await duplicateAndOpen((p) => getKine().command('script.duplicate', p, stream), id, shown.id);
         })
       }
     />

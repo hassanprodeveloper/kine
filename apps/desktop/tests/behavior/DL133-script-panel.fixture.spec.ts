@@ -121,3 +121,15 @@ test('U13-T02 second Escape closes the panel after the Treatment dialog', async 
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
 });
+
+test('U13-T03 Cancel in the duplicated draft returns to view mode on v2', async ({ page }) => {
+  await page.goto('/?fixture=canvas-full-pipeline&source=live');
+  const node = page.getByTestId('script-node');
+  await node.getByRole('button', { name: 'Duplicate as new version' }).click();
+  const panel = page.getByRole('complementary', { name: 'Script panel' });
+  await expect(panel.getByRole('button', { name: 'Save as new version' })).toBeVisible({ timeout: 15_000 });
+  await panel.getByRole('button', { name: 'Cancel' }).click();
+  await expect(panel.getByRole('tab', { name: 'v2' })).toHaveAttribute('aria-selected', 'true');
+  await expect(panel.getByRole('textbox')).toHaveCount(0);
+  for (const name of ['Approve', 'Edit', 'Paste new']) await expect(panel.getByRole('button', { name })).toBeVisible();
+});

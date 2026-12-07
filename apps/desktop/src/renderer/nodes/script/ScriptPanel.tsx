@@ -1,7 +1,7 @@
 // Script panel (DL-133 (2)): the docked right-slot panel opened by Open on the Script node. Version tabs and the whole
 // script text, the review and approval controls (DL-133 (2), U13-T02); read-only once approved. ScriptPanelView is pure props;
 // ScriptPanelLive owns its own script session (A-U13-2) and the commands the Script node used to send.
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ScriptVersionEntry } from '@kine/schema';
 import { Delayed } from '../../app/useDelayedFlag';
 import { Badge } from '../../canvas/design/Badge';
@@ -54,7 +54,10 @@ export function ScriptPanelView({ nodeId, state, approval, versions, versionId, 
   // Q-1-93: no version is the empty "Paste" state; a locked node never writes.
   const writing = !readOnly && (shown === undefined || mode !== 'view');
   const editing = mode === 'edit' && shown !== undefined;
-  const editor = editing ? (
+  const waiting = mode === 'edit' && versionId !== null && picked === undefined;
+  const editor = waiting ? (
+    <Delayed><div className="k-node__line">Loading editor…</div></Delayed>
+  ) : editing ? (
     <Suspense fallback={<Delayed><div className="k-node__line">Loading editor…</div></Delayed>}>
       <ScriptEditor value={draft} disabled={busy} onChange={onDraft ?? (() => undefined)} />
     </Suspense>
@@ -177,6 +180,26 @@ export function ScriptPanelLive() {
     void session.reload();
     return () => session.dispose();
   }, [session]);
+  // A version the panel has not loaded yet (a Duplicate from the node, DL-133 (3)): reload once, then the editor seeds from it.
+  const wantId = panel?.versionId ?? null;
+  const wantMode = panel?.mode ?? 'view';
+  const wantText = wantId === null ? undefined : versions.find((v) => v.id === wantId)?.text;
+  const reloaded = useRef<string | null>(null);
+  useEffect(() => {
+    if (session === null || wantId === null || reloaded.current === wantId || versions.some((v) => v.id === wantId)) return;
+    reloaded.current = wantId;
+    void session.reload();
+  }, [session, wantId, versions]);
+  const seeded = useRef<string | null>(null);
+  useEffect(() => {
+    if (wantMode !== 'edit') {
+      seeded.current = null;
+      return;
+    }
+    if (wantId === null || wantText === undefined || seeded.current === wantId) return;
+    seeded.current = wantId;
+    setDraft(wantText);
+  }, [wantMode, wantId, wantText]);
   if (panel === null) return null;
   const stream = `project:${projectId ?? ''}` as const;
   const mode = panel.mode;

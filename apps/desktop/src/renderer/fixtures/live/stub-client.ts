@@ -9,6 +9,7 @@ import type { LiveSeed } from './seed';
 const WRITE_PROMPT_DELAY_MS = 1200;
 
 const REPORTED_ISSUE_ID = '01JFX00000000000000000REPT';
+const DUPLICATED_VERSION_ID = '01JFX00000000000000000DUPV';
 const REVISED_TAKE_ID = '01JFX00000000000000000REVT';
 
 export interface RecordedCommand {
@@ -182,6 +183,18 @@ export function createStubPort(seed: LiveSeed): StubPort {
         const hook = layoutHook();
         if (hook !== undefined && (m.type === 'canvas.arrange' || m.type === 'node.place')) {
           layout(m, hook);
+          return;
+        }
+        // `script.duplicate` (A-U13-6): appends the next draft version with the duplicated text; no frame, the callers reload `script.versions`.
+        if (m.type === 'script.duplicate') {
+          const from = seed.scriptVersions.find((v) => v.id === (m.payload as { versionId?: string } | undefined)?.versionId);
+          if (from === undefined) {
+            reply({ kind: 'result', id: m.id, ok: false, error: { code: 'invalid_request', message: 'Unknown version', retryable: false, at: 0 } });
+            return;
+          }
+          const next = { id: DUPLICATED_VERSION_ID, version: Math.max(...seed.scriptVersions.map((v) => v.version)) + 1, source: 'edited' as const, sha256: 'fixture-duplicate', createdAt: from.createdAt + 1, approvedAt: null, ...(from.text !== undefined ? { text: from.text } : {}) };
+          seed.scriptVersions = [...seed.scriptVersions, next];
+          reply({ kind: 'result', id: m.id, ok: true, data: { versionId: next.id } });
           return;
         }
         // Export film folder… (DL-101 (4), V16-T05): the picker answers a folder and the copy answers its delivered folder.

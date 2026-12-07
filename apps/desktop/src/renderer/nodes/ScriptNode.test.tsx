@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { ScriptVersionEntry } from '@kine/schema';
 import { clearOnSuccess, createPositionCommitter, toFlowNodes } from '../canvas/RootCanvas';
-import { createScriptSession, isScriptLocked, scriptSkillScope, ScriptNodeView, shownVersion, type ScriptNodeViewProps } from './ScriptNode';
+import { createKineStore } from '../store';
+import { createScriptSession, duplicateAndOpen, isScriptLocked, scriptSkillScope, ScriptNodeView, shownVersion, type ScriptNodeViewProps } from './ScriptNode';
 
 const v = (version: number, text: string, approvedAt: number | null = null): ScriptVersionEntry => ({
   id: `0000000000000000000000000${version}`,
@@ -323,5 +324,21 @@ describe('ScriptNode skills (SK1, W3, Q21)', () => {
     expect(two).not.toContain('Scenes skill');
     expect(html({ ...locked, skillCount: 0 })).not.toMatch(/\d skills?</);
     expect(html({ ...locked })).not.toMatch(/\d skills?</);
+  });
+});
+
+describe('Duplicate as new version (DL-133 (3))', () => {
+  it('opens the Script panel on the new draft in edit mode after success', async () => {
+    const store = createKineStore();
+    const send = vi.fn().mockResolvedValue({ versionId: 'NEW' });
+    await duplicateAndOpen(send, 'n1', 'V1', store);
+    expect(send).toHaveBeenCalledWith({ versionId: 'V1' });
+    expect(store.getState().ui.scriptPanel).toEqual({ nodeId: 'n1', versionId: 'NEW', mode: 'edit' });
+    expect(store.getState().ui.rightPanel).toBe('script');
+  });
+  it('opens nothing when the command fails', async () => {
+    const store = createKineStore();
+    await expect(duplicateAndOpen(() => Promise.reject(new Error('no')), 'n1', 'V1', store)).rejects.toThrow('no');
+    expect(store.getState().ui.scriptPanel).toBeNull();
   });
 });
