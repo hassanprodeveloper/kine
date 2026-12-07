@@ -164,6 +164,33 @@ describe('claude-cli run against fake claude', () => {
     expect(JSON.parse(c2!.stdin).message.content[0].text).toBe(msg);
   });
 
+  it('req.resume: argv has --resume and no --session-id, this turn\'s own schema, the same system text', async () => {
+    const seen: string[] = [];
+    const runner: ProcessRunner = {
+      spawn(file, args, opts) {
+        const i = args.indexOf('--append-system-prompt-file');
+        if (i >= 0 && args.includes('--resume')) seen.push(readFileSync(args[i + 1]!, 'utf8'));
+        return new NodeProcessRunner().spawn(file, args, opts);
+      },
+    };
+    const b = backendOf({ runner });
+    const first = await b.run(req(), ctx());
+    const other = { ...SCHEMA, description: 'turn two' };
+    const r = await b.run(req({ resume: first.session, sessionId: 'ignored', system: 'SYS TEXT', outputSchema: other }), ctx());
+    expect(r.session).toBe(first.session);
+    const [, c2] = streamCalls();
+    expect(arg(c2!.argv, '--resume')).toBe(first.session);
+    expect(c2!.argv).not.toContain('--session-id');
+    expect(arg(c2!.argv, '--json-schema')).toBe(JSON.stringify(other));
+    expect(seen).toEqual(['SYS TEXT']);
+  });
+
+  it('req.resume of an unknown session is llm_failed session_missing', async () => {
+    const b = backendOf();
+    const e = await failure(b, b.run(req({ resume: '00000000-0000-4000-8000-000000000000' }), ctx()));
+    expect(e).toMatchObject({ code: 'llm_failed', providerCode: 'session_missing', retryable: true });
+  });
+
   it('unknown session on resume falls back to a fresh run with the issues appended (08 §5, C-6)', async () => {
     env.KINE_FAKE_CLAUDE_SCENARIO = 'session-missing';
     const b = backendOf();

@@ -15,6 +15,8 @@ export const LlmCapabilitiesSchema = z.object({
   modelLabels: z.record(z.string(), z.string()).optional(),
   maxInputTokens: z.number().optional(),
   usage: z.enum(["tokens", "cost-estimate", "none"]),
+  /** How a film's turns share context: one backend session (`session`) or a replay of the journal (`replay`); spec 18 §4. */
+  contextMode: z.enum(["session", "replay"]),
 });
 export type LlmCapabilities = z.infer<typeof LlmCapabilitiesSchema>;
 
@@ -22,6 +24,8 @@ export const LlmRequestSchema = z.object({
   stepId: z.string(),
   runId: z.string(),
   sessionId: z.string(),
+  /** Follow-up turn of the film session: the backend continues session `resume` instead of starting `sessionId`. */
+  resume: z.string().optional(),
   system: z.string(),
   user: z.string(),
   attachments: z.array(z.object({ relPath: z.string(), mime: z.string(), purpose: z.string() })),

@@ -37,6 +37,7 @@ For each listed skill, judge only whether it helps the studio described by the p
 export const step = defineStep<SkillsTriageInput, SkillsTriageOutput>({
   id: 'skills.triage',
   scope: 'app',
+  session: 'fresh',
   input: SkillsTriageInputSchema,
   output: SkillsTriageOutputSchema,
   instructions: INSTRUCTIONS,

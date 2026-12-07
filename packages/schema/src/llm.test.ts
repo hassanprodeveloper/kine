@@ -44,6 +44,7 @@ describe("llm schemas", () => {
         effortLevels: ["low"],
         models: "free-text",
         usage: "cost-estimate",
+        contextMode: "session",
       }).success,
     ).toBe(true);
   });

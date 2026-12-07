@@ -33,6 +33,7 @@ export const CLAUDE_CLI_CAPABILITIES: LlmCapabilities = {
   models: CLAUDE_MODELS.map((m) => m.id),
   modelLabels: Object.fromEntries(CLAUDE_MODELS.map((m) => [m.id, m.label])),
   usage: 'cost-estimate',
+  contextMode: 'session',
 };
 
 export interface ClaudeCliDeps {
@@ -168,6 +169,18 @@ export function createClaudeCliBackend(deps: ClaudeCliDeps): LlmBackend {
       );
     },
     async run(req: LlmRequest, ctx: LlmRunCtx) {
+      if (req.resume !== undefined) {
+        // A follow-up turn of the film session (spec 18 §4): continue `resume`, with this turn's own schema, model and effort.
+        const session = req.resume;
+        remember({ ...req, sessionId: session });
+        return runClaude(run, req, ctx, { resume: session, prompt: composePrompt(req) }).catch((e: unknown) => {
+          sessions.delete(session);
+          if (e instanceof SessionMissing) {
+            throw kineError('llm_failed', 'The film session was not found', { scope: 'llm', at: deps.now(), providerCode: 'session_missing', retryable: true });
+          }
+          return forgetOnMissing(e);
+        });
+      }
       remember(req);
       // Kept after success for the one `continue` the runner may send; a failed run has no session worth resuming.
       return runClaude(run, req, ctx).catch((e: unknown) => {

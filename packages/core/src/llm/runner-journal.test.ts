@@ -56,13 +56,14 @@ function withTokens(script: Parameters<ReturnType<typeof createFakeBackend>['pus
   return b;
 }
 
-async function go(scope: 'film' | 'studio', script: Parameters<ReturnType<typeof createFakeBackend>['push']>[0][], tokens: typeof TOKENS | undefined) {
+async function go(scope: 'film' | 'studio', script: Parameters<ReturnType<typeof createFakeBackend>['push']>[0][], tokens: typeof TOKENS | undefined, session?: 'film' | 'fresh') {
   const p = open();
   const backend = withTokens(script, tokens);
   const step = {
     ...discoverSteps().list().find((s) => s.id === 'take.revise')!,
     id: 'test.journal',
     scope,
+    ...(session !== undefined ? { session } : {}),
     input: z.any(),
     output: OutSchema,
     buildContext: () => ({ user: 'STEP TEXT' }),
@@ -94,6 +95,16 @@ describe('film step journal (FB2-T02)', () => {
     expect(read(turns[1]!.content_rel_path)).toEqual({ output: { n: 1 } });
     expect(turns[1]).toMatchObject({ input_tokens: 11, output_tokens: 22, cache_read_tokens: 33, cache_write_tokens: 44 });
     expect(turns[0]).toMatchObject({ input_tokens: null });
+  });
+
+  it('a film step declaring session fresh (a check like take.review) writes fresh', async () => {
+    const { runs } = await go('film', [{ kind: 'ok', output: { n: 1 } }], TOKENS, 'fresh');
+    expect(runs[0]).toMatchObject({ context_mode: 'fresh' });
+  });
+
+  it('a film step that joins the film session (scene.plan) stays replay while warm mode is off', async () => {
+    const { runs } = await go('film', [{ kind: 'ok', output: { n: 1 } }], TOKENS, 'film');
+    expect(runs[0]).toMatchObject({ context_mode: 'replay' });
   });
 
   it('a studio step writes fresh and no turn', async () => {

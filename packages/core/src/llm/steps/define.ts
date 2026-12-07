@@ -39,11 +39,16 @@ export interface StepSuccessEnv<I> {
 
 export type StepScope = 'film' | 'studio' | 'app';
 
+/** Whether a step joins the film session (spec 18 §4.3). */
+export type StepSession = 'film' | 'fresh';
+
 export interface StepDef<I, O> {
   /** e.g. `script.extract`; becomes the output JSON Schema `title` (Q-1-49). */
   id: string;
   /** Who the step works for (DL-97 (5)): `film` steps get the film preamble from the runner; `studio` and `app` do not. */
   scope: StepScope;
+  /** Joins the film session (`film`, default for `film` steps) or runs in a fresh process (`fresh`, default otherwise). */
+  session?: StepSession;
   input: z.ZodType<I>;
   output: z.ZodType<O>;
   /** System text of the step (no backend or vendor specifics). */
@@ -68,13 +73,16 @@ export interface StepDef<I, O> {
 export interface Step<I, O> extends StepDef<I, O> {
   requires: StepRequirements;
   timeoutMs: number;
+  session: StepSession;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- registry holds steps of every input/output type
 export type AnyStep = Step<any, any>;
 
 export function defineStep<I, O>(def: StepDef<I, O>): Step<I, O> {
-  return { ...def, requires: def.requires ?? {}, timeoutMs: def.timeoutMs ?? TIMEOUT_TEXT_MS };
+  if (def.session === 'film' && def.scope !== 'film') throw new Error(`step ${def.id}: session 'film' needs scope 'film'`);
+  const session: StepSession = def.session ?? (def.scope === 'film' ? 'film' : 'fresh');
+  return { ...def, session, requires: def.requires ?? {}, timeoutMs: def.timeoutMs ?? TIMEOUT_TEXT_MS };
 }
 
 const schemas = new WeakMap<AnyStep, Record<string, unknown>>();

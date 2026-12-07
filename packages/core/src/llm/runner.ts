@@ -39,6 +39,7 @@ import type { OpenProject, ProjectService } from '../project/service';
 import type { LlmBackend, LlmProgress, LlmRunCtx } from './backend';
 import { skillsJson, type ResolvedSkill } from '../skills/resolve';
 import { RunLog, runPidRelPath } from './run-log';
+import { WARM_MODE_ON, contextModeFor } from './brain/warm-gate';
 import { outputJsonSchema, type AnyStep } from './steps/define';
 import type { StepRegistry } from './steps/registry';
 
@@ -489,8 +490,8 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
     let user = context.user;
     let continueWith: { session: string; message: string } | undefined;
     let sessionId = newSessionId();
-    // FB2-T02 (spec 18 §4.2): every `film` step is still `replay` until FB0-T02 opens warm mode (FB-R4).
-    const contextMode = step.scope === 'film' ? 'replay' : 'fresh';
+    // FB2-T03 (spec 18 §4.3): `replay` until FB0-T02 opens warm mode (FB-R4); checks, chunks, studio and app steps are `fresh`.
+    const contextMode = contextModeFor(step, caps, { chunk: chunk !== undefined, warm: WARM_MODE_ON });
     const journaled = step.scope === 'film' && chunk === undefined;
     // The step's own text for the journal: never the preamble.
     let turnMessage = built.user;

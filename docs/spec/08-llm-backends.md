@@ -50,13 +50,13 @@ LlmCapabilities = {
   vision: boolean                            // can look at images (draft review, sheets)
   fileAccess: 'tool-read' | 'inline-only'    // reads project files itself, or needs attachments inlined
   sessions: boolean, streaming: boolean
-  contextMode: 'session' | 'replay'          // DL-135: one warm session per film, or the pack replayed per step (18 §4)
+  contextMode: 'session' | 'replay'          // DL-135: one warm session per film, or the pack replayed per step (18 §4); built (FB2-T03)
   effortLevels?: string[], models: string[] | 'free-text', modelLabels?: Record<string,string>  // display name per model id (from the manifest)
   maxInputTokens?: number
   usage: 'tokens' | 'cost-estimate' | 'none'
 }
 
-LlmRequest = { stepId, runId, sessionId, system: string /* step instructions */, user: string,
+LlmRequest = { stepId, runId, sessionId, resume? /* follow-up turn of the film session: continue session `resume` instead of starting `sessionId`; built, FB2-T03 */, system: string /* step instructions */, user: string,
                skills?: { name, body }[] /* ordered, resolved by core/skills (11 §5; enabled and existing only); the backend decides how the CLI gets them; the runner records name + sha256 of the body in llm_run.skills_json */,
                attachments: { relPath, mime, purpose }[], outputSchema: JSONSchema, effort?, model?, fromFilm? /* model and effort are the film brain's (18 §2); backend settings do not override them */,
                workingDir /* project root, read-only */, timeoutMs, maxTurns? }
@@ -212,7 +212,7 @@ env = §3
 | `--input-format stream-json` | Prompt sent as a JSON user message on stdin (print mode only) | https://code.claude.com/docs/en/cli-reference.md · local help 2.1.330 |
 | `--output-format stream-json` + `--verbose` | NDJSON events on stdout: init (session, model, tools), assistant/tool events, final `result` message (same fields as `json` mode). Gives live progress (`llm.progress`, volatile), early auth/limit detection, and partial logs if the run is killed. `--verbose` is used with stream-json in the docs examples. | https://code.claude.com/docs/en/headless.md |
 | `--session-id <uuid>` | Kine generates the session UUID before spawn (must be a valid UUID, not a ULID), stores it on `llm_run.session_id` → known even if the process dies | local help 2.1.330 · https://code.claude.com/docs/en/cli-reference.md (documented) |
-| `--resume <session-id>` | Follow-up turn in the same session — used only for the **invalid-output retry** (§5), so the retry sends just the validation errors instead of re-sending context | https://code.claude.com/docs/en/headless.md |
+| `--resume <session-id>` | Follow-up turn in the same session — used for the **invalid-output retry** (§5), so the retry sends just the validation errors instead of re-sending context, and for film session turns (18 §4) when warm mode is on: `LlmRequest.resume` (built, FB2-T03) continues that session with the turn's own `--json-schema`, `--model`, `--effort` and the same system file; an unknown id maps to `llm_failed`, `providerCode: 'session_missing'`, retryable | https://code.claude.com/docs/en/headless.md |
 | `--json-schema` | Validated object in `structured_output` of the `result` message; `format` not enforced. With `--output-format stream-json` it works: `structured_output` arrives in the `result` event, VERIFIED 2026-11-27 on 2.1.330 (S2.3 read-schema, 1 run, `fixtures/read-schema-events.json`; S2.4, 13 runs). Schema dialect: draft-07 (DL-67). Not verified: invalid-output behaviour, `error_max_structured_output_retries`, schema + stream-json in a resumed turn. The `json` fallback (C-6) is not needed. | https://code.claude.com/docs/en/cli-reference.md |
 | `--tools "Read,Glob,Grep"` / `--tools ""` | Restrict built-ins; Glob/Grep listed explicitly (not in macOS default set) | same |
 | `--disallowedTools` | Belt and braces: removes write/exec/web/agent tools and all MCP tools even if a default changes | same |

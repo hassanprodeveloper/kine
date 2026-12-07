@@ -36,6 +36,9 @@ export const CONFORMANCE_STEP = 'conformance';
 export const conformanceSchema = z.object({ firstLine: z.string() }).meta({ title: CONFORMANCE_STEP });
 export const CONFORMANCE_VALID_OUTPUT = { firstLine: 'kine-spike-notes-first-line-7f3a' };
 
+/** A second step's schema with the same title, so one fixture serves both turns of a resumed session. */
+const otherSchema = { ...(z.toJSONSchema(conformanceSchema, { target: 'draft-7' }) as Record<string, unknown>), description: 'turn two' };
+
 const requestOf = (workingDir: string, over: Partial<LlmRequest> = {}): LlmRequest => ({
   stepId: CONFORMANCE_STEP,
   runId: 'run-conformance',
@@ -170,6 +173,25 @@ export function runBackendConformance(name: string, make: () => ConformanceHarne
         ac.abort();
         const e = await rejection(h, h.backend.run(requestOf(h.workingDir), ctxOf(ac.signal)));
         expect(['internal', 'llm_timeout']).toContain(e.code);
+      });
+    });
+
+    it('declares a context mode; a session backend continues a session with another schema, and rejects an unknown one', async () => {
+      await withHarness(async (h) => {
+        const caps = await h.backend.capabilities();
+        expect(['session', 'replay']).toContain(caps.contextMode);
+        if (caps.contextMode !== 'session') return;
+        await h.arm('ok');
+        const sessionId = randomUUID();
+        const first = await h.backend.run(requestOf(h.workingDir, { sessionId }), ctxOf());
+        expect(first.session).toBe(sessionId);
+        await h.arm('ok');
+        const second = await h.backend.run(requestOf(h.workingDir, { resume: sessionId, outputSchema: otherSchema, user: 'Again.' }), ctxOf());
+        expect(valid(second)).toBe(true);
+        expect(second.session).toBe(sessionId);
+        await h.arm('ok');
+        const e = await rejection(h, h.backend.run(requestOf(h.workingDir, { resume: randomUUID() }), ctxOf()));
+        expect(e).toMatchObject({ code: 'llm_failed', providerCode: 'session_missing' });
       });
     });
 

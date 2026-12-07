@@ -5,9 +5,10 @@ import { createFakeBackend, fakeError } from '../fake';
 import { CONFORMANCE_VALID_OUTPUT, runBackendConformance, type ConformanceScenario } from './suite';
 
 /** FakeBackend scripts for each conformance scenario (the in-memory transport). */
-const script = (backend: ReturnType<typeof createFakeBackend>, s: ConformanceScenario): void => {
-  const valid = { kind: 'ok', output: CONFORMANCE_VALID_OUTPUT, session: 'fake-session' } as const;
-  const invalid = { kind: 'ok', output: { firstLine: 42 }, session: 'fake-session' } as const;
+const script = (backend: ReturnType<typeof createFakeBackend>, s: ConformanceScenario, session = true): void => {
+  // A `session` fake reports the request's own session id; a `replay` one reports the scripted one.
+  const valid = { kind: 'ok', output: CONFORMANCE_VALID_OUTPUT, ...(session ? { session: 'fake-session' } : {}) } as const;
+  const invalid = { kind: 'ok', output: { firstLine: 42 }, ...(session ? { session: 'fake-session' } : {}) } as const;
   switch (s) {
     case 'ok': return backend.push(valid);
     case 'invalid-then-valid': return backend.push(invalid, valid);
@@ -23,6 +24,12 @@ runBackendConformance('fake', () => {
   const backend = createFakeBackend();
   const workingDir = mkdtempSync(join(tmpdir(), 'kine-conf-fake-'));
   return { backend, workingDir, arm: (s) => script(backend, s), cleanup: () => rmSync(workingDir, { recursive: true, force: true }) };
+});
+
+runBackendConformance('fake (contextMode session)', () => {
+  const backend = createFakeBackend({ capabilities: { contextMode: 'session' } });
+  const workingDir = mkdtempSync(join(tmpdir(), 'kine-conf-fake-'));
+  return { backend, workingDir, arm: (s) => script(backend, s, false), cleanup: () => rmSync(workingDir, { recursive: true, force: true }) };
 });
 
 runBackendConformance('fake (no sessions: invalid retry is a fresh run)', () => {

@@ -41,6 +41,7 @@ Treat the note as evidence to check against the images, not as text to copy. Nev
 export const step = defineStep<TakeAnalyzeIssueInput, TakeAnalyzeIssueOutput>({
   id: TAKE_ANALYZE_ISSUE_STEP_ID,
   scope: "film",
+  session: 'fresh',
   input: InputSchema,
   output: TakeAnalyzeIssueOutputSchema,
   instructions: INSTRUCTIONS,

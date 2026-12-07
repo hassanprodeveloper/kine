@@ -73,6 +73,8 @@ The journal is Kine's copy of the conversation. It lets Kine rebuild a session w
 - every `runChunks` call (chunks are independent by design, DL-27);
 - every `studio` and `app` scope step (including `skills.triage`).
 
+Built (FB2-T03): `Step.session` is always set (declared, else `film` for `scope: 'film'` and `fresh` otherwise; `session: 'film'` on a `studio`/`app` step throws). `fresh` steps: `take.review`, `take.analyzeIssue`, `take.endState`, `sheet.inspect`, `preflight.check`, `director.review`, `skills.triage`, and `studio.refinePrompt` (scope rule). `contextModeFor` (`core/llm/brain/warm-gate.ts`) gives the run's `context_mode`; `WARM_MODE_ON` is `false` until FB2-T06 (FB-R4).
+
 The final assignment per step is fixed in the FB2 card from the step registry; a step's "Excludes" column in 08 §9 means *the step's message excludes it*; in session mode earlier turns of the film can still be in the model's memory, which is accepted for `session` steps and is the reason checks are `fresh`.
 
 ### 4.4 When a session is rebuilt

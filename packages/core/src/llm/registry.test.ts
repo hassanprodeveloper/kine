@@ -73,6 +73,7 @@ describe('claude-cli backend object', () => {
       sessions: true,
       streaming: true,
       usage: 'cost-estimate',
+      contextMode: 'session',
     });
     expect(c.effortLevels?.[0]).toBe('low');
     expect(c.effortLevels?.at(-1)).toBe('max');

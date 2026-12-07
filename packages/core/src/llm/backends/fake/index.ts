@@ -17,6 +17,7 @@ export const FAKE_CAPABILITIES: LlmCapabilities = {
   effortLevels: ['low', 'medium', 'high'],
   models: 'free-text',
   usage: 'none',
+  contextMode: 'replay',
 };
 
 /** One scripted outcome of `run` / `continue` (consumed in call order). */
@@ -78,6 +79,8 @@ export function createFakeBackend(opts: FakeBackendOptions = {}): FakeBackend {
   const caps: LlmCapabilities = { ...FAKE_CAPABILITIES, ...opts.capabilities };
   const script: FakeStep[] = [...(opts.script ?? [])];
   const calls: FakeCall[] = [];
+  /** Sessions this backend started (a `resume` of any other id rejects, like the real CLI). */
+  const started = new Set<string>();
   let active = 0;
   let maxActive = 0;
 
@@ -128,9 +131,16 @@ export function createFakeBackend(opts: FakeBackendOptions = {}): FakeBackend {
     checkAuth: () => Promise.resolve(status()),
     test: () => Promise.resolve(status()),
     openLogin: () => Promise.resolve(),
-    run(req, ctx) {
+    async run(req, ctx) {
       calls.push({ method: 'run', req });
-      return play(ctx);
+      if (req.resume !== undefined && !started.has(req.resume)) {
+        throw new KineErrorException(fakeError('llm_failed', 'The film session was not found', { providerCode: 'session_missing', retryable: true }));
+      }
+      const r = await play(ctx);
+      // A `session` backend reports the session it ran in; a `replay` one only what the script says (as before).
+      const session = req.resume ?? (caps.contextMode === 'session' ? req.sessionId : r.session);
+      if (session !== undefined) started.add(session);
+      return session === undefined ? r : { ...r, session };
     },
     mapError(err) {
       if (err instanceof KineErrorException) return err.kine;
