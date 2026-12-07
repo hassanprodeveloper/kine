@@ -1,6 +1,6 @@
 # Film brain plan: per-film provider, persistent context, skills import (DL-134 to DL-137)
 
-Owner request 2026-12-07. Branch `feature/film-brain` (cut from `feature/ui-redesign-using-react-aria` at `4e30b995`; worktree `/Users/hassanprodeveloper/orca/workspaces/kine/film-brain`). Runner `scripts/plan-run.sh` (reads `docs/process/active-plan`). Same plan layout and workflow as `docs/film-workflow/` and `docs/ui-kit/` (DL-65, DL-66). Spec: [`docs/spec/18-film-brain.md`](../spec/18-film-brain.md).
+Owner request 2026-12-07. Branch `feature/film-brain` (cut from `main` at `eddd3635`, which contains the merged ui-kit plan; worktree `/Users/hassanprodeveloper/orca/workspaces/kine/Film-Brain-2`). Runner `scripts/plan-run.sh` (reads `docs/process/active-plan`). Same plan layout and workflow as `docs/film-workflow/` and `docs/ui-kit/` (DL-65, DL-66). Spec: [`docs/spec/18-film-brain.md`](../spec/18-film-brain.md).
 
 Abbreviations: `C/` = `packages/core/src/`, `S/` = `packages/schema/src/`, `R/` = `apps/desktop/src/renderer/`, `FB/` = this directory, `RF/` = `docs/research/2026-12-07/film-brain.md`.
 
