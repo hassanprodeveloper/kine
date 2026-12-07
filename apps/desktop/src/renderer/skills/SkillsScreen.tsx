@@ -7,6 +7,8 @@ import { messageOf } from '../home/ProjectList';
 import { DestinationShell, PageHead } from '../providers/DestinationShell';
 import { Icon } from '../shell/icons';
 import { Button } from '../ui/kit';
+import { FromClaudeGroup } from './FromClaudeGroup';
+import { useClaudeSkills } from './useClaudeSkills';
 import { DeleteSkillDialog } from './DeleteSkillDialog';
 import { SkillEditor, fieldError, type FieldError, type SkillDraft } from './SkillEditor';
 import { SKILLS_HELP, SkillFilterBar, SkillList, visibleSkills, type SkillFilter, type SkillRowData } from './SkillList';
@@ -23,6 +25,8 @@ export default function SkillsScreen() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
+
+  const claude = useClaudeSkills(setError);
 
   const load = useCallback(async (): Promise<void> => {
     try {
@@ -165,6 +169,7 @@ export default function SkillsScreen() {
       ) : (
         <SkillList rows={shown} selectedName={selected} onSelect={(n) => choose(n)} onToggle={(n, on) => void toggle(n, on)} />
       )}
+      {filter === 'all' ? <FromClaudeGroup data={claude.data} scanning={claude.scanning} onRefresh={claude.refresh} onSetRelevance={claude.setRelevance} /> : null}
       {confirmDelete && selected !== null ? <DeleteSkillDialog name={selected} busy={busy} onCancel={() => setConfirmDelete(false)} onConfirm={() => { setConfirmDelete(false); remove(); }} /> : null}
     </DestinationShell>
   );

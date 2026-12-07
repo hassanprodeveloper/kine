@@ -30,6 +30,19 @@ export interface SeedSkillRow {
   addedAt: string;
 }
 
+/** One `skill.sources` row (03 §4). */
+export interface SeedClaudeSkill {
+  id: string;
+  name: string;
+  description: string;
+  plugin: string | null;
+  relevance: 'pending' | 'relevant' | 'hidden';
+  reason: string | null;
+  override: 'show' | 'hide' | null;
+  added: boolean;
+  updateAvailable: boolean;
+}
+
 export type SetupStepName = 'welcome' | 'cli' | 'providers' | 'done';
 
 export interface S6Seed {
@@ -51,6 +64,8 @@ export interface S6Seed {
   running?: number;
   /** The setup step the screen opens at (S6LiveFixture); absent for the Providers and Skills pages. */
   setupStep?: SetupStepName;
+  /** The `skill.sources` answer (FB4-T04); absent = no sources. */
+  skillSources?: { skills: SeedClaudeSkill[]; sources: { id: string; displayName: string; status: 'ok' | 'not_available' }[] };
   /** The skill the Skills page opens with selected (its editor panel shows). */
   selectedSkill?: string;
   /** The screen is a static specimen sheet: the live run renders it on the seeded store. */
@@ -163,6 +178,17 @@ const SKILLS: SeedSkillRow[] = [
   skill(3, 'Prop sheet angles', 'One image of the prop from several angles.', true),
   skill(4, 'Dialogue-free scenes', 'Keeps shots silent and describes action only.', false, '', false),
 ];
+const claudeSkill = (name: string, description: string, plugin: string | null, relevance: SeedClaudeSkill['relevance'], reason: string | null = null, override: SeedClaudeSkill['override'] = null): SeedClaudeSkill => ({
+  id: `claude-code:${name}`,
+  name,
+  description,
+  plugin,
+  relevance,
+  reason,
+  override,
+  added: false,
+  updateAvailable: false,
+});
 // skills-list-editor.html status bar: BytePlus works, Kling paused (no MiniMax item).
 const SKILLS_ROWS: SeedProviderRow[] = LIST_ROWS.slice(0, 2);
 
@@ -204,6 +230,24 @@ export const S6_SEEDS: Record<string, S6Seed> = {
   'providers-add-dialog': page(EMPTY_ROWS, [], []),
   // The skills page opens with the Yours skill "Seedance prompt style" selected (S6LiveFixture clicks its row), so the editor panel is drawn.
   'skills-list-editor': { ...page(SKILLS_ROWS, SKILLS, [BYTEPLUS_KEY]), selectedSkill: 'Seedance prompt style' },
+  // FB4-T04: the Skills page with the From Claude Code group, no skill selected.
+  'skills-from-claude': {
+    ...page(SKILLS_ROWS, SKILLS, [BYTEPLUS_KEY]),
+    skillSources: {
+      sources: [{ id: 'claude-code', displayName: 'Claude Code', status: 'ok' }],
+      skills: [
+        claudeSkill('storyboard-helper', 'Plans a storyboard from a scene list.', null, 'relevant'),
+        claudeSkill('shot-lens-notes', 'Lens and framing notes per shot.', 'fake-plugin', 'relevant'),
+        claudeSkill('tax-filing', 'Prepares yearly tax forms.', null, 'hidden', 'Accounting, not film work'),
+        claudeSkill('git-helper', 'Helps with git history.', null, 'hidden', null, 'hide'),
+        claudeSkill('mood-board', 'Collects mood references.', null, 'pending'),
+      ],
+    },
+  },
+  'skills-from-claude-unavailable': {
+    ...page(SKILLS_ROWS, SKILLS, [BYTEPLUS_KEY]),
+    skillSources: { sources: [{ id: 'claude-code', displayName: 'Claude Code', status: 'not_available' }], skills: [] },
+  },
   // The two spec sheets are static specimens (rules, row states, key fields); their live runs render the same specimens on a seeded store.
   'setup-spec': { ...setup('welcome', true), specimen: true },
   'providers-skills-spec': { ...page(LIST_ROWS, SKILLS, [BYTEPLUS_KEY]), specimen: true },

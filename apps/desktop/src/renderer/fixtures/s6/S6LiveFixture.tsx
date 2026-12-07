@@ -95,7 +95,7 @@ export default function S6LiveFixture({ name }: { name: string }) {
       </Suspense>
     );
   }
-  if (name === 'skills-list-editor') {
+  if (name === 'skills-list-editor' || name === 'skills-from-claude' || name === 'skills-from-claude-unavailable') {
     const selectedSkill = S6_SEEDS[name]?.selectedSkill;
     return (
       <Suspense fallback={null}>

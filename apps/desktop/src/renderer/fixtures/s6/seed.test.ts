@@ -18,6 +18,8 @@ describe('S6 live seeds', () => {
       'setup-a3-providers',
       'setup-a5-ready',
       'setup-spec',
+      'skills-from-claude',
+      'skills-from-claude-unavailable',
       'skills-list-editor',
     ]);
   });
