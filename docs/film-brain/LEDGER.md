@@ -10,7 +10,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-brain`
 | FB1 Film brain | cut: 4 cards (T01a, then T01b ∥ T02, then T03) | row T01 split into T01a/T01b (A-FB1-1) |
 | FB2 Film session | planned: 6 rows, not cut | warm mode off until FB0-T02 recorded |
 | FB3 Provider seam | planned: 4 rows, not cut | |
-| FB4 Skills import | planned: 5 rows, not cut | |
+| FB4 Skills import | cut: 5 cards (T01 → T02 → T03 → T04 → T05, sequential) | lane B; assumptions A-FB4-* in OPEN |
 
 ## Rows
 
@@ -23,3 +23,8 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-brain`
 | FB1-T01b | todo | kine-builder | kine-reviewer | - | 0 |
 | FB1-T02 | todo | kine-builder | kine-reviewer | - | 0 |
 | FB1-T03 | todo | kine-builder | kine-reviewer | - | 0 |
+| FB4-T01 | todo | kine-builder | kine-reviewer | - | 0 |
+| FB4-T02 | todo | kine-builder | kine-reviewer | - | 0 |
+| FB4-T03 | todo | kine-builder | kine-reviewer | - | 0 |
+| FB4-T04 | todo | kine-builder | kine-reviewer | - | 0 |
+| FB4-T05 | todo | kine-builder | kine-reviewer | - | 0 |

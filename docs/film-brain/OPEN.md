@@ -37,7 +37,28 @@
 | A-FB1-T02-3 | 02 adds no `llm_run.effort` column, so effort is not stored per run in FB1 (the request carries it; `llm_run.model` falls back to the request's model). Owner may add the column through `kine-spec-change`. | FB1-T02 |
 | A-FB1-T02-4 | Every step declares an effort hint today (`effort: string` is required in `C/llm/steps/define.ts`), so under 18 §2 "the step's hint when it has one" the film's effort applies only when the backend does not list the step's hint. FB1 does not change step hints; the dialog note "Steps with their own effort keep it" says so. If the owner wants the film's effort to apply widely, a later card makes hints optional and drops them from chosen steps. | FB1-T02 |
 | A-FB1-T03-1 | The Brain dialog is disabled while any `llmRuns` entity of the film is `running` (the renderer does not know step scopes); core's `film_busy:` refusal is the exact rule. | FB1-T03 |
+| A-FB4-T01-1 | "Unreadable folder yields `not_available`" (FB4 slice note) applies to the source root: an unreadable or missing `<configDir>/skills` makes the whole source `not_available`; an unreadable folder *inside* it is skipped (`denied`) and the other skills are listed. | FB4-T01 |
+| A-FB4-T01-2 | The config dir itself is resolved once with `realpath` (a user may keep `~/.claude` as a link to a dotfiles folder); "no symlinks" applies to every entry below it. | FB4-T01 |
+| A-FB4-T01-3 | Hashing `SKILL.md` (02 `sha256`) reads the whole file; "frontmatter-only" means only `name` and `description` are kept and no body leaves the scanner. A `SKILL.md` over 1 MB is skipped (`too_large`). Skills with invalid frontmatter (11 §1) are skipped, not indexed. | FB4-T01 |
+| A-FB4-T01-4 | Only install records with `scope` absent or `user` are read (project and local plugin installs are project-level, which DL-137 (1) excludes). Plugins with a root `SKILL.md` and no `skills/` folder are not listed in V1. `CLAUDE_CODE_PLUGIN_CACHE_DIR` is not read: `installPath` from the record locates the plugin. | FB4-T01 |
+| A-FB4-T01-5 | The triage model alias (`haiku`, spec 18 §6) is a vendor value, so it lives on the Claude `SkillSource` (`triageModel`, imported from `claude-cli/models.ts`, added in FB4-T03 so FB4-T01 does not wait for FB1-T01a), not in the vendor-neutral step file. | FB4-T01, FB4-T03 |
+| A-FB4-T02-1 | Spec 18 §6 names a scan TTL but no number: `SKILL_SCAN_TTL_MS = 60_000`. | FB4-T02 |
+| A-FB4-T02-2 | `skill.scan` returns `{counts, sources}`; `skill.index.updated` carries `{scanning, counts}` (03 line 77 lists both without types); `skill.sources` returns `sources: []` before the first scan of the session (the query never scans). | FB4-T02 |
+| A-FB4-T02-3 | An index row whose skill is no longer found by an `ok` scan is deleted (with its override); a `not_available` scan deletes nothing. The index is a cache of the user's folders, not Kine data. | FB4-T02 |
+| A-FB4-T02-4 | `skill.sources` returns the effective `relevance` (override applied) next to the raw `override`; `counts` use effective values. | FB4-T02 |
+| A-FB4-T03-1 | No app-scope step exists and the runner needs a project (`llm_run` lives in `project.db`), so app-scope steps run through a new `C/llm/app-step.ts` (`runAppStep`), not `runner.ts` (also keeps lane B off lane A's runner file). | FB4-T03 |
+| A-FB4-T03-2 | An invalid triage output gets one more fresh call with `retryMessage(issues)` appended (no `--resume`, the step is `fresh`); a second invalid output fails the batch and its skills stay `pending`. | FB4-T03 |
+| A-FB4-T03-3 | App-scope runs write no `llm_run` row (02 has no app-scope run table); the outcome lives in `skill_index.triaged_at`. Owner may add an app run log through `kine-spec-change`. | FB4-T03 |
+| A-FB4-T03-4 | If FB2-T03 (step `session` field) has not landed when FB4-T03 runs, `skills.triage` declares no `session`; FB2-T03's registry-wide pass sets it to `fresh` (spec 18 §6). | FB4-T03 |
+| A-FB4-T03-5 | The demo triage is a fixed keyword match (film, video, image, shot, scene, script, story, storyboard, camera, sound, music, edit, color, prompt); it is wired to a `demo` backend only when that backend exists (08 §Demo backend, not built). | FB4-T03 |
+| A-FB4-T05-1 | `skill.addFromClaude` result is `{added: {id, name}[], refused: {id, name, code}[]}`; one refusal does not stop the other ids. | FB4-T05 |
+| A-FB4-T05-2 | `skill.delete` drops the skill's `skills.imported` entry (the row then shows Add to Kine again); a rename moves the entry. | FB4-T05 |
+| A-FB4-T05-3 | "Update available" is a badge with a tooltip only; updating = delete the Kine copy and add again. No overwrite command (spec 18 §6: manual, never automatic). | FB4-T05 |
 
 ## 3. New-UI assumptions (`A-<TaskID>-<n>`)
 
-None yet.
+| ID | Assumption | Row |
+|---|---|---|
+| A-FB4-T04-1 | The handoff has no "From Claude Code" design; the group reuses the Skills page's `k-setup` rows and `k-badge`s with kit `GridList`, `Disclosure` and `Button`; owner signs off the shots. | FB4-T04 |
+| A-FB4-T04-2 | The group shows under the **All** filter only, below the Kine list; Built-in and Yours filters hide it. | FB4-T04 |
+| A-FB4-T04-3 | A skill hidden by the user's own override shows "Hidden by you" in the hidden list and its Show clears the override (`null`); a model-hidden one shows its reason and Show sets `show`. | FB4-T04 |
