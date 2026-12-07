@@ -130,8 +130,25 @@ If the pause between steps exceeds the cache lifetime, a warm turn re-reads the 
 | Capability gating | A step that `requires` a capability the film's backend lacks is unavailable in that film with `llm_capability_missing` (08 "Capability matching"). |
 | `replay` backends | Receive the pack (in the film preamble). On a provider switch (the film's newest journaled `film` turn ran on another backend and no `brain.switch` to this backend is newer), the first `film` turn also records a journal turn `brain.switch {from, to}` and gets a bounded transcript after the pack: the journal's successful assistant outputs, newest first, whole turns only, under the heading `# Earlier turns in this film (another provider)`. The budget is `maxInputTokens` minus the UTF-8 byte length of this request's system and user text, floored at 0 (bytes bound tokens from above); with no `maxInputTokens` the 2,000-character journal summary is sent instead; a budget that fits no turn sends none. Later turns on that backend get the pack only. A film's provider does not change mid-run. |
 | Conformance | The backend conformance suite (`core/llm/backends/__conformance__`) gains cases for both context modes. A new backend ships with its folder, a registry entry, a settings schema and fixtures; no change to steps, schema, canvas or the DB (08 "Rules"). |
-| ACP | **Design target for other CLI agents (Gemini CLI, Droid, OpenCode, Antigravity and similar):** one generic `acp` backend plus a small launch spec per agent, instead of one bespoke backend each. VERIFIED (`RF/` §B): newline-delimited JSON-RPC over stdio; `loadSession` and `sessionCapabilities.resume`; model and mode through `configOptions` and `session/set_config_option`; a stable session-level `usage_update`; an official registry of agents and adapters. **No official structured-output field exists**, so an ACP backend declares `structuredOutput: 'prompt-only'` (08 "Capability matching": the runner appends the schema to the system text and validates with zod; an invalid reply is the existing retry), and per-turn usage is Draft in the protocol, so such a backend may report `usage: 'none'` and the token meter shows "not reported". No second vendor is built in this plan. FB3-T04 records the adopt, defer or reject decision. |
+| ACP | **Design target for other CLI agents (Gemini CLI, Droid, OpenCode, Antigravity and similar):** one generic `acp` backend plus a small launch spec per agent, instead of one bespoke backend each. VERIFIED (`RF/` §B): newline-delimited JSON-RPC over stdio; `loadSession` and `sessionCapabilities.resume`; model and mode through `configOptions` and `session/set_config_option`; a stable session-level `usage_update`; an official registry of agents and adapters. **No official structured-output field exists**, so an ACP backend declares `structuredOutput: 'prompt-only'` (08 "Capability matching": the runner appends the schema to the system text and validates with zod; an invalid reply is the existing retry), and per-turn usage is Draft in the protocol, so such a backend may report `usage: 'none'` and the token meter shows "not reported". No second vendor is built in this plan. Decision (2026-12-08): **defer**, see `docs/film-brain/DECISIONS.md` "FB3-T04: ACP defer". |
 | Roadmap order | Claude (this plan) → provider seam proven by the `fake` backend in `replay` mode → later: Codex CLI, then ACP agents, each its own plan. |
+
+### 5.1 How to add a backend
+
+A later plan adds a backend from this list alone. Each item names where the rule comes from.
+
+1. Folder `packages/core/src/llm/backends/<id>/` with a `models.ts` manifest, one source URL per entry (model IDs live only there; `FB/CONVENTIONS.md` "Grounding"; pattern: `backends/claude-cli/models.ts`).
+2. Declare `LlmCapabilities` (08 Interface), including `contextMode`, and the `paths` markers (`resume`, `images`) so `checkCapabilities` passes (FB3-T01; `core/llm/registry.ts`).
+3. Implement `continue` when `sessions: true` (FB3-T01 check; 08 Interface).
+4. `mapError` maps every failure to the generic codes (09 error taxonomy; pattern: `backends/claude-cli/map-error.ts`).
+5. `settingsSchema` for the `llm.<id>.*` keys (08 Interface).
+6. Add a registry entry in `core/llm/llm.module.ts`; `init` awaits `registry.verify()` (FB3-T01).
+7. Add the conformance harness and fixtures in `core/llm/backends/__conformance__/`: both context-mode cases and the registration check must pass (FB3-T01; `fake.test.ts` and `claude-cli.test.ts` are the patterns).
+8. First implementation is `contextMode: 'replay'` (§4.1). A `replay` backend receives the pack in the film preamble and, after a provider switch, the bounded transcript (§5 "`replay` backends", FB3-T03).
+9. Nothing to build for per-film resolution or the unavailable pause: the runner resolves `brain_json.backend` through the registry and pauses with `llm_not_installed` (FB3-T02a).
+10. `brain.options` lists the backend with its detect status (FB3-T02b; `core/queries/brain-options.ts`).
+11. No change to steps, schema, canvas or DB (08 "Rules that keep it pluggable").
+12. Every external fact (flags, endpoints, models, limits) comes through `kine-external-facts`; an UNVERIFIED fact gets a spike or contract test before code depends on it (§8).
 
 ## 6. Skills import and relevance (DL-137)
 

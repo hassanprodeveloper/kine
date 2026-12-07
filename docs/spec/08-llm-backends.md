@@ -103,7 +103,7 @@ Backend id `demo` is registered only when `app.mode = 'demo'`. It needs no CLI, 
 | `codex-cli` | User's own Codex CLI login | Same subscription-through-CLI model, other vendor | Post-V1; flags UNVERIFIED |
 | `openai-compatible` | API key + base URL | OpenAI, Gemini, OpenRouter, self-hosted gateways | Post-V1 |
 | `local` | none | Models on the user's own hardware (Ollama, LM Studio, llama.cpp); private/offline | Post-V1; vision and structured output depend on the model |
-| `acp` | the agent's own login | One generic backend for CLI agents that speak the Agent Client Protocol (Gemini CLI, Droid, OpenCode, Antigravity and similar), with a small launch spec per agent (DL-136) | Post-V1; transport and resume VERIFIED, no structured-output field so `prompt-only`, per-turn usage Draft ([18](18-film-brain.md) §5) |
+| `acp` | the agent's own login | One generic backend for CLI agents that speak the Agent Client Protocol (Gemini CLI, Droid, OpenCode, Antigravity and similar), with a small launch spec per agent (DL-136) | Post-V1; transport and resume VERIFIED, no structured-output field so `prompt-only`, per-turn usage Draft ([18](18-film-brain.md) §5; decision: deferred, `docs/film-brain/DECISIONS.md` FB3-T04) |
 
 ### Rules that keep it pluggable (enforced)
 

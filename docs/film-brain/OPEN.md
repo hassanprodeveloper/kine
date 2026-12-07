@@ -7,7 +7,7 @@
 | Q-FB-1 | Which `film` steps are `fresh` (spec 18 §4.3)? | Independent checks (`take.review`, `take.analyzeIssue`, `take.endState`, `sheet.inspect`, `preflight.check`, `director.review`), every `runChunks`, all `studio`/`app` steps. FB2-T03 fixes the final list from the step registry. |
 | Q-FB-2 | Token cap (`est_tokens`) that forces a rebuild. | No number until FB0-T02 measures it, and always well below the CLI's auto-compaction point (about 367K tokens); warm mode stays off until then. Still open (FB2-T06, 2026-12-08): FB0-T02 not recorded, kept replay. The idle rule uses the cache lifetime the last write reported (1 h or 5 min). |
 | Q-FB-3 | Model list source. | Manifest-first (`models.ts` with sources). Live discovery from the CLI is a later addition (PLAN Open item). |
-| Q-FB-4 | Adopt ACP as the generic adapter for other CLI agents? | Decided by FB3-T04 from `RF/`; no ACP code in this plan. |
+| Q-FB-4 | Adopt ACP as the generic adapter for other CLI agents? | Decided by FB3-T04 from `RF/`; no ACP code in this plan. Decided: see `DECISIONS.md` FB3-T04. |
 | Q-FB-5 | Should the app-wide `llm.claude-cli.model` / `effort` settings stay? | Yes, for `studio` and `app` scope; films use their brain. |
 | Q-FB-6 | Should a changed guide rebuild the session immediately or on the next step? | On the next step, with a one-time note in the dialog (spec 18 §4.4). |
 | Q-FB-7 | Triage purpose line wording. | "Kine: an AI film studio. Script to shots to video and image generation to editing." FB4-T03 may refine it; the text is data in code, not a model-chosen string. |
