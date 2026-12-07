@@ -87,6 +87,8 @@ export const project = sqliteTable(
   stylePolicyJson: text('style_policy_json').notNull().default('{"inAssetImages":true,"inVideoPrompts":true}'),
   /** DL-104: `StyleLockSchema`; null when no lock. */
   styleLockJson: text('style_lock_json'),
+  /** DL-134: `BrainSettingsSchema`; '{}' = the default brain. */
+  brainJson: text('brain_json').notNull().default('{}'),
   },
   (t) => [oneOf('project_video_type_check', t.videoType, VIDEO_TYPES)],
 );

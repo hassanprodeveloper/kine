@@ -160,6 +160,7 @@ export const ProjectRowSchema = z.strictObject({
   benchmark_json: z.string().nullable(),
   style_policy_json: z.string(),
   style_lock_json: z.string().nullable(),
+  brain_json: z.string(),
 });
 export type ProjectRow = z.output<typeof ProjectRowSchema>;
 

@@ -51,7 +51,7 @@ LlmCapabilities = {
   fileAccess: 'tool-read' | 'inline-only'    // reads project files itself, or needs attachments inlined
   sessions: boolean, streaming: boolean
   contextMode: 'session' | 'replay'          // DL-135: one warm session per film, or the pack replayed per step (18 §4)
-  effortLevels?: string[], models: string[] | 'free-text'
+  effortLevels?: string[], models: string[] | 'free-text', modelLabels?: Record<string,string>  // display name per model id (from the manifest)
   maxInputTokens?: number
   usage: 'tokens' | 'cost-estimate' | 'none'
 }

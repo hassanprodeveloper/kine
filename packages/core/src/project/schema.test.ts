@@ -23,7 +23,7 @@ const columns = (t: string): string[] => (db.pragma(`table_info(${t})`) as { nam
 
 // 02 §3, in column order.
 const expected: Record<string, string[]> = {
-  project: ['id', 'name', 'slug', 'schema_version', 'settings_json', 'style_json', 'script_locked_version_id', 'paused_reason', 'created_at', 'updated_at', 'script_current_version_id', 'brief_json', 'video_type', 'preferences_json', 'benchmark_json', 'style_policy_json', 'style_lock_json'],
+  project: ['id', 'name', 'slug', 'schema_version', 'settings_json', 'style_json', 'script_locked_version_id', 'paused_reason', 'created_at', 'updated_at', 'script_current_version_id', 'brief_json', 'video_type', 'preferences_json', 'benchmark_json', 'style_policy_json', 'style_lock_json', 'brain_json'],
   node: ['id', 'type', 'canvas', 'ref_id', 'idem_key', 'state', 'state_reason_json', 'approval', 'x', 'y', 'created_at', 'updated_at'],
   script_version: ['id', 'version', 'source', 'rel_path', 'sha256', 'llm_run_id', 'created_at', 'approved_at'],
   sequence: ['id', 'project_id', 'ord', 'title', 'act_label', 'summary', 'status'],

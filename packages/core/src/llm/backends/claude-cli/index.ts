@@ -18,6 +18,7 @@ import type { LlmBackend, LlmRunCtx } from '../../backend';
 import { checkClaudeAuth, testClaude, type ClaudeRunDeps } from './auth';
 import { BACKEND_ID, detectClaudeCli, type DetectDeps } from './detect';
 import { childEnv } from './env';
+import { CLAUDE_EFFORT_LEVELS, CLAUDE_MODELS } from './models';
 import { openClaudeLogin } from './login';
 import { SessionMissing, mapClaudeError } from './map-error';
 import { NPM_SHIM_HINT, composePrompt, isBatchShim, runClaude, type ClaudeBinary, type RunDeps } from './run';
@@ -28,8 +29,9 @@ export const CLAUDE_CLI_CAPABILITIES: LlmCapabilities = {
   fileAccess: 'tool-read',
   sessions: true,
   streaming: true,
-  effortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
-  models: 'free-text',
+  effortLevels: CLAUDE_EFFORT_LEVELS,
+  models: CLAUDE_MODELS.map((m) => m.id),
+  modelLabels: Object.fromEntries(CLAUDE_MODELS.map((m) => [m.id, m.label])),
   usage: 'cost-estimate',
 };
 

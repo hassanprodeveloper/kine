@@ -1,4 +1,6 @@
+import type { BrainSettings } from '@kine/schema';
 import { kineError } from '../errors';
+import { CLAUDE_DEFAULT_EFFORT, CLAUDE_DEFAULT_MODEL } from './backends/claude-cli/models';
 import type { LlmBackend, LlmBackendId } from './backend';
 
 export interface LlmRegistry {
@@ -10,6 +12,9 @@ export interface LlmRegistry {
 }
 
 export const DEFAULT_BACKEND_ID: LlmBackendId = 'claude-cli';
+
+/** The brain a film gets until the user picks one (DL-134 (1)). */
+export const DEFAULT_BRAIN: BrainSettings = { backend: DEFAULT_BACKEND_ID, model: CLAUDE_DEFAULT_MODEL, effort: CLAUDE_DEFAULT_EFFORT };
 
 export function createLlmRegistry(defaultId: LlmBackendId = DEFAULT_BACKEND_ID): LlmRegistry {
   const backends = new Map<LlmBackendId, LlmBackend>();

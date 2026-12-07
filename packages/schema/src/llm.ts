@@ -11,6 +11,8 @@ export const LlmCapabilitiesSchema = z.object({
   streaming: z.boolean(),
   effortLevels: z.array(z.string()).optional(),
   models: z.union([z.array(z.string()), z.literal("free-text")]),
+  /** Display name per model id, from the backend's manifest (A-FB1-T01a-1). */
+  modelLabels: z.record(z.string(), z.string()).optional(),
   maxInputTokens: z.number().optional(),
   usage: z.enum(["tokens", "cost-estimate", "none"]),
 });

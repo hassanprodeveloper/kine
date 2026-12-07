@@ -169,6 +169,13 @@
       "when": 1796363708321,
       "tag": "0023_sequence",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1796664824875,
+      "tag": "0024_workable_zaran",
+      "breakpoints": true
     }
   ]
 }
