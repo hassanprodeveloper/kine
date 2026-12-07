@@ -18,6 +18,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U8 | rows (cut after P0 go) | owner-approved shots |
 | U9 | cut: 6 cards; order T01 → {T02 ∥ T03 ∥ T04 ∥ T05 ∥ T06}, at most two at once (A-U9-1…A-U9-7) | verifier PASS (DL-125) |
 | U11 | rows (cut after U9 closes; DL-130) | verifier PASS (DL-125) |
+| U12 | cut: 3 cards; order T01 → T02 → T03, no parallel group (A-U12-1…A-U12-7; A-U12-1 renderer-only node, owner to confirm) | verifier PASS (DL-125) |
 | U10 | cut: 12 cards; order {T06 ∥ T01} → {T08 ∥ T09} → T07 → T02 → {T05 ∥ T11} → {T03 ∥ T12 ∥ T10, at most two} → T04 (A-U10-1…A-U10-9) | owner-approved shots |
 
 ## Tasks
@@ -113,6 +114,9 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/ui-redesign-using-react-aria
 | U10-T11 | done | kine-builder | kine-reviewer | 2e473415 | 1 |
 | U10-T12 | done | kine-builder | kine-reviewer | ceaad577 | 1 |
 | U10-T13 | done | kine-builder | kine-reviewer | c103445e | 1 |
+| U12-T01 | todo | | | | 0 |
+| U12-T02 | todo | | | | 0 |
+| U12-T03 | todo | | | | 0 |
 
 ## Token use per slice (owner fills from `out/run/usage.tsv` at slice close)
 

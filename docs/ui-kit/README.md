@@ -38,6 +38,7 @@ Out of scope: workflow, engine, schema and IPC changes; new features; a new layo
 | [U11](tasks/U11.md) Studio composer v2 | compact composer, searchable model picker, per-model settings panel, seed field (DL-130) | 4 | runs after U9, before U10 |
 | [U10](tasks/U10.md) Cleanup and lock | remove old `ui/` and `k-*` control use, G15 to error, all specs on roles, final baselines | 4 | |
 | [U12](tasks/U12.md) Film settings node | new `film-settings` canvas node (no ports, no edges) holding the Film node's eight setting controls; Film node trimmed to clips and export (DL-132) | 3 | after U10 and U11 |
+| [U13](tasks/U13.md) Script panel | Script node compact; Open opens a docked Script panel with version tabs, full script, review, skill picker, Approve / Edit / Paste new and Treatment; Duplicate opens it on the new draft (DL-133) | 3 | after U12 |
 
 61 rows. A cut may split a row, so expect 65–80 cards.
 
