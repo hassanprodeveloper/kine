@@ -8,7 +8,7 @@ import { Button, Dialog, DialogBody, DialogFooter, Heading, Modal, Select, Selec
 import styles from './BrainDialog.module.css';
 
 export type BrainOptions = QueryMap['brain.options']['result'];
-type Provider = BrainOptions['providers'][number];
+type Provider = Omit<BrainOptions['providers'][number], 'status'> & { status: BrainOptions['providers'][number]['status'] | 'unavailable' };
 
 /** "<provider displayName> · <model label> · <effort>" (spec 18 §2); an unlisted id shows as itself. */
 export function brainSummary(brain: BrainSettings, options: BrainOptions): string {
@@ -27,9 +27,21 @@ export function brainStateText(session: BrainState['session']): string {
   return session.rebuildReason !== undefined ? `Rebuilt: ${session.rebuildReason}` : `Warm · ${session.turns} turns`;
 }
 
-/** The summary plus ` · ` and the context state (the Film settings Brain row). */
+/** The film's backend is listed by `brain.options` (spec 18 §5 "Unavailable backend"). */
+export function brainAvailable(brain: BrainSettings, options: BrainOptions): boolean {
+  return options.providers.some((p) => p.id === brain.backend);
+}
+
+/** The summary plus ` · ` and the context state, and why steps are paused when the backend is not available (the Film settings Brain row). */
 export function brainRowText(brain: BrainSettings, options: BrainOptions, session: BrainState['session']): string {
-  return `${brainSummary(brain, options)} · ${brainStateText(session)}`;
+  const text = `${brainSummary(brain, options)} · ${brainStateText(session)}`;
+  return brainAvailable(brain, options) ? text : `${text} · Not available: film steps are paused`;
+}
+
+/** The Provider select item text (A-FB3-T02b-2). */
+function providerLabel(p: Provider): string {
+  if (p.status === 'unavailable') return `${p.id} (not available)`;
+  return p.status === 'outdated' ? `${p.displayName} (update needed)` : p.displayName;
 }
 
 /** The film's brain session is warm: the store entry, else `brain.state` fetched once on open (A-FB2-T05-1). */
@@ -58,7 +70,7 @@ export function WarmNote({ children }: { children: string }) {
 /** The provider rows: the listed ones plus the film's current backend when it is not listed. */
 function providersFor(options: BrainOptions, current: BrainSettings): Provider[] {
   const listed = options.providers;
-  return listed.some((p) => p.id === current.backend) ? listed : [...listed, { id: current.backend, displayName: current.backend, models: 'free-text', effortLevels: [current.effort] }];
+  return listed.some((p) => p.id === current.backend) ? listed : [...listed, { id: current.backend, displayName: current.backend, status: 'unavailable', models: 'free-text', effortLevels: [current.effort] }];
 }
 
 /** Provider change: the first listed model and `medium` when listed, else the first level. */
@@ -152,7 +164,7 @@ export function BrainDialog({ mode, brain, options, onSaved, onClose, state, onR
           >
             {providers.map((p) => (
               <SelectItem key={p.id} id={p.id}>
-                {p.displayName}
+                {providerLabel(p)}
               </SelectItem>
             ))}
           </Select>

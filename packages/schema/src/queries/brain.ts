@@ -29,6 +29,7 @@ export const BrainOptionsResultSchema = z.strictObject({
     z.strictObject({
       id: z.string(),
       displayName: z.string(),
+      status: z.enum(["installed", "outdated"]),
       models: z.union([z.array(z.strictObject({ id: z.string(), label: z.string() })), z.literal("free-text")]),
       effortLevels: z.array(z.string()),
     }),

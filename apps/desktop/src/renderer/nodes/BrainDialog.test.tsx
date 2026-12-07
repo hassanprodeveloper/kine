@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { kineStore } from '../store';
-import { BrainDialog, brainRowText, brainSummary, type BrainOptions, type BrainState } from './BrainDialog';
+import { BrainDialog, brainAvailable, brainRowText, brainSummary, type BrainOptions, type BrainState } from './BrainDialog';
 
 const options: BrainOptions = {
   providers: [
-    { id: 'claude-cli', displayName: 'Claude Code', models: [{ id: 'opus', label: 'Opus' }, { id: 'sonnet', label: 'Sonnet' }], effortLevels: ['low', 'medium', 'high', 'xhigh', 'max'] },
-    { id: 'other', displayName: 'Other', models: 'free-text', effortLevels: ['low', 'high'] },
+    { id: 'claude-cli', displayName: 'Claude Code', status: 'installed', models: [{ id: 'opus', label: 'Opus' }, { id: 'sonnet', label: 'Sonnet' }], effortLevels: ['low', 'medium', 'high', 'xhigh', 'max'] },
+    { id: 'other', displayName: 'Other', status: 'outdated', models: 'free-text', effortLevels: ['low', 'high'] },
   ],
   default: { backend: 'claude-cli', model: 'opus', effort: 'medium' },
 };
@@ -39,6 +39,24 @@ describe('BrainDialog (FB1-T03)', () => {
   it("a 'free-text' provider shows a Model text field", () => {
     render(<BrainDialog mode="draft" brain={{ backend: 'other', model: 'x-1', effort: 'low' }} options={options} onSaved={noop} onClose={noop} />);
     expect((screen.getByRole('textbox', { name: 'Model' }) as HTMLInputElement).value).toBe('x-1');
+  });
+
+  it('shows update needed for an outdated provider and not available for an unlisted film backend', () => {
+    render(<BrainDialog mode="draft" brain={options.default} options={options} onSaved={noop} onClose={noop} />);
+    fireEvent.click(screen.getByRole('button', { name: /Provider/ }));
+    expect(screen.getByRole('option', { name: 'Claude Code' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Other (update needed)' })).toBeTruthy();
+    cleanup();
+    render(<BrainDialog mode="draft" brain={{ backend: 'gone', model: 'm', effort: 'low' }} options={options} onSaved={noop} onClose={noop} />);
+    expect(screen.getByRole('button', { name: /Provider/ }).textContent).toContain('gone (not available)');
+  });
+  it('the row text says why a film backend is not available', () => {
+    const none = { state: 'none', estTokens: 0, turns: 0, lastTurnAt: null } as const;
+    const gone = { backend: 'gone', model: 'm', effort: 'low' };
+    expect(brainAvailable(gone, options)).toBe(false);
+    expect(brainAvailable(options.default, options)).toBe(true);
+    expect(brainRowText(gone, options, none).endsWith(' · Not available: film steps are paused')).toBe(true);
+    expect(brainRowText(options.default, options, none)).not.toContain('Not available');
   });
 
   const st = (session: Partial<BrainState['session']>, lastHitRatio: number | null = 0.82): BrainState => ({

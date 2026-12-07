@@ -23,9 +23,9 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const status = (backend: string, s: 'installed' | 'not_installed') => BackendStatusSchema.parse({ backend, status: s, version: null, path: null, source: null, elapsedMs: 0 });
+const status = (backend: string, s: 'installed' | 'outdated' | 'not_installed') => BackendStatusSchema.parse({ backend, status: s, version: null, path: null, source: null, elapsedMs: 0 });
 
-async function options(claude: 'installed' | 'not_installed', fakeStatus?: 'not_installed') {
+async function options(claude: 'installed' | 'outdated' | 'not_installed', fakeStatus?: 'not_installed') {
   const listeners = new Set<(m: unknown) => void>();
   const sent: Envelope[] = [];
   const transport: Transport = { onMessage: (cb) => (listeners.add(cb), () => listeners.delete(cb)), post: (m) => void sent.push(m as Envelope), onReset: () => () => undefined };
@@ -73,6 +73,7 @@ describe('brain.options', () => {
     expect(claude.models).toContainEqual({ id: 'sonnet', label: 'Sonnet' });
     expect(claude.models).toContainEqual({ id: 'claude-opus-5-5', label: 'Opus 5.5' });
     expect(data.providers.find((p) => p.id === 'fake')?.models).toBe('free-text');
+    expect(data.providers.map((p) => [p.id, (p as { status?: string }).status])).toEqual([['claude-cli', 'installed'], ['fake', 'installed']]);
     expect(data.default).toEqual({ backend: 'claude-cli', model: 'opus', effort: 'medium' });
   });
 
@@ -80,5 +81,12 @@ describe('brain.options', () => {
     const r = await options('not_installed');
     if (!r.ok) throw new Error(JSON.stringify(r.error));
     expect((r.data as { providers: { id: string }[] }).providers.map((p) => p.id)).toEqual(['fake']);
+  });
+
+  it('lists an outdated backend with status outdated', async () => {
+    const r = await options('outdated');
+    if (!r.ok) throw new Error(JSON.stringify(r.error));
+    const ps = (r.data as { providers: { id: string; status: string }[] }).providers;
+    expect(ps.find((p) => p.id === 'claude-cli')?.status).toBe('outdated');
   });
 });

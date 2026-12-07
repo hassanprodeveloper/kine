@@ -13,10 +13,12 @@ export const query = defineQuery({
   async handle(ctx): Promise<z.output<typeof BrainOptionsResultSchema>> {
     const providers: z.output<typeof BrainOptionsResultSchema>['providers'] = [];
     for (const b of ctx.engine.get('llmRegistry').list()) {
-      if ((await b.detect()).status === 'not_installed') continue;
+      const { status } = await b.detect();
+      if (status === 'not_installed') continue;
       const caps = await b.capabilities();
       providers.push({
         id: b.id,
+        status,
         displayName: b.displayName,
         models: caps.models === 'free-text' ? 'free-text' : caps.models.map((id) => ({ id, label: caps.modelLabels?.[id] ?? id })),
         effortLevels: caps.effortLevels ?? [],

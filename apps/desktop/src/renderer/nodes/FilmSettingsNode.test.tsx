@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Event } from '@kine/schema';
 import { applyFrame } from '../store/apply-frame';
 import { createKineStore } from '../store';
+import { brainRowText } from './BrainDialog';
 import { lessonItems, lessonsKeyOf } from './FilmSettingsNode';
 import { FilmSettingsNodeView, type FilmSettingsViewProps } from '../canvas/design/FilmSettingsNodeView';
 
@@ -47,6 +48,13 @@ describe('FilmSettingsNodeView', () => {
     const h = renderToStaticMarkup(<FilmSettingsNodeView {...base} lod />);
     expect(h).toContain('Film settings');
     expect(h).not.toContain('<button');
+  });
+});
+
+describe('Film settings Brain row (FB3-T02b)', () => {
+  it('says why when brain.options does not list the film backend', () => {
+    const text = brainRowText({ backend: 'gone', model: 'm', effort: 'low' }, { providers: [], default: { backend: 'claude-cli', model: 'opus', effort: 'medium' } }, { state: 'none', estTokens: 0, turns: 0, lastTurnAt: null });
+    expect(renderToStaticMarkup(<FilmSettingsNodeView {...base} brain={text} />)).toContain('Not available: film steps are paused');
   });
 });
 

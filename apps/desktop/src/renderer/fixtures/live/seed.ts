@@ -1132,6 +1132,7 @@ export const SEED_BRAIN_OPTIONS: QueryMap['brain.options']['result'] = {
     {
       id: 'claude-cli',
       displayName: 'Claude Code',
+      status: 'installed',
       models: [
         { id: 'opus', label: 'Opus' },
         { id: 'sonnet', label: 'Sonnet' },
