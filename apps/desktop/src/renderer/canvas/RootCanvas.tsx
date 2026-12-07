@@ -19,6 +19,7 @@ import { nodeTypes } from './nodeTypes';
 import { CanvasToolbar, type CanvasToolbarItem } from './design/CanvasToolbar';
 import { ZoomControl } from './design/ZoomControl';
 import { MinimapLive } from './MinimapLive';
+import { isFilmSettingsNode, withFilmSettings } from './live/film-settings';
 
 /** PL-38 / Q-V13-5: Backspace and Delete remove nothing; no node delete command exists and C10's confirmation is not drawn. */
 export const CANVAS_DELETE_KEY_CODE = null;
@@ -215,11 +216,12 @@ function CanvasControls({ projectId, setArranging, menu, closeMenu }: { projectI
   const flow = useReactFlow();
   // DL-74: Tidy up. One `canvas.arrange` with every measured node and the edges; the engine moves the nodes.
   const tidy = useCallback(() => {
-    const before = new Map(flow.getNodes().map((n) => [n.id, sizeOf(n)]));
+    const real = (): Node[] => flow.getNodes().filter((n) => !isFilmSettingsNode(n.id));
+    const before = new Map(real().map((n) => [n.id, sizeOf(n)]));
     // A-U5-T06-2: a node picked on the canvas is selected in React Flow, not in the store; it wins over the store's selection.
     const picked = flow.getNodes().find((n) => n.selected === true)?.id;
     void runArrange({
-      nodes: flow.getNodes(),
+      nodes: real(),
       edges: flow.getEdges(),
       send: (payload) => getKine().command('canvas.arrange', payload, `project:${projectId}`),
       setArranging,
@@ -228,7 +230,7 @@ function CanvasControls({ projectId, setArranging, menu, closeMenu }: { projectI
         requestAnimationFrame(() => {
           const st = kineStore.getState();
           const stored = (st.entities['nodes'] ?? {}) as Record<string, { type: string; x: number; y: number; canvas?: string }>;
-          const sizes = new Map(flow.getNodes().map((n) => [n.id, sizeOf(n)]));
+          const sizes = new Map(real().map((n) => [n.id, sizeOf(n)]));
           const nodes = tidyNodes(stored, sizes, before);
           const cards = (st.entities['cards'] ?? {}) as Record<string, { node_id?: string | null }>;
           const t = tidyViewport({
@@ -307,7 +309,7 @@ function CanvasControls({ projectId, setArranging, menu, closeMenu }: { projectI
 
 export function RootCanvas({ projectId }: { projectId: string }) {
   const stored = useKine((s) => s.entities['nodes']);
-  const [nodes, setNodes, onNodesChange] = useNodesState<Node>(toFlowNodes(stored ?? {}));
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node>(withFilmSettings(toFlowNodes(stored ?? {})));
   const [saveError, setSaveError] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
@@ -319,7 +321,7 @@ export function RootCanvas({ projectId }: { projectId: string }) {
   // DL-74: the class sits on the wrapper; the CSS reaches the nodes below it.
   const setArranging = useCallback((on: boolean) => moving.ref.current?.classList.toggle(ARRANGING_CLASS, on), [moving.ref]);
   useEffect(() => {
-    setNodes((prev) => toFlowNodes(stored ?? {}, prev));
+    setNodes((prev) => withFilmSettings(toFlowNodes(stored ?? {}, prev), prev));
   }, [stored, setNodes]);
   // Pipeline edges (canvas-nodes.md); the same array while the edge set is unchanged.
   const edgesRef = useRef<Edge[]>([]);
@@ -335,7 +337,7 @@ export function RootCanvas({ projectId }: { projectId: string }) {
         POSITION_DEBOUNCE_MS,
         (err) => {
           // The engine kept the old position: show it again and say so.
-          setNodes((prev) => toFlowNodes(kineStore.getState().entities['nodes'] ?? {}, prev));
+          setNodes((prev) => withFilmSettings(toFlowNodes(kineStore.getState().entities['nodes'] ?? {}, prev), prev));
           setSaveError(err instanceof Error ? err.message : String(err));
         },
       ),
@@ -351,6 +353,7 @@ export function RootCanvas({ projectId }: { projectId: string }) {
     (changes: NodeChangeset<Node>) => {
       onNodesChange(changes);
       for (const c of changes.getByType('position')) {
+        if (isFilmSettingsNode(c.id)) continue;
         if (c.dragging === true && c.position) committer.schedule(c.id, c.position.x, c.position.y);
         //         // DL-74: `onNodeDragStop` sends `node.place` for it, so nothing is scheduled here.
       }
@@ -362,21 +365,22 @@ export function RootCanvas({ projectId }: { projectId: string }) {
   // arrived after the snapshot is placed when it first measures. Nothing is sent on open.
   const sendPlace = useCallback(
     (id: string, x: number, y: number) => {
+      if (isFilmSettingsNode(id)) return;
       committer.cancel(id);
       void getKine()
-        .command('node.place', { id, x, y, nodes: sizedNodes(latest.current) }, `project:${projectId}`)
+        .command('node.place', { id, x, y, nodes: sizedNodes(latest.current.filter((n) => !isFilmSettingsNode(n.id))) }, `project:${projectId}`)
         .then(() => setSaveError(null))
         .catch((err: unknown) => {
-          setNodes((prev) => toFlowNodes(kineStore.getState().entities['nodes'] ?? {}, prev));
+          setNodes((prev) => withFilmSettings(toFlowNodes(kineStore.getState().entities['nodes'] ?? {}, prev), prev));
           setSaveError(err instanceof Error ? err.message : String(err));
         });
     },
     [committer, projectId, setNodes],
   );
-  const onNodeDragStop = useCallback((_e: unknown, node: Node) => sendPlace(node.id, node.position.x, node.position.y), [sendPlace]);
+  const onNodeDragStop = useCallback((_e: unknown, node: Node) => (isFilmSettingsNode(node.id) ? undefined : sendPlace(node.id, node.position.x, node.position.y)), [sendPlace]);
   const tracker = useRef(createPlaceTracker());
   useEffect(() => {
-    for (const id of tracker.current.observe(nodes)) {
+    for (const id of tracker.current.observe(nodes.filter((n) => !isFilmSettingsNode(n.id)))) {
       const n = nodes.find((x) => x.id === id);
       if (n) sendPlace(id, n.position.x, n.position.y);
     }
@@ -384,7 +388,7 @@ export function RootCanvas({ projectId }: { projectId: string }) {
   // DL-74 (3): a node that grew onto a neighbour pushes the neighbour to the nearest free spot (the same `node.place` rule).
   const growth = useRef(createGrowthTracker());
   useEffect(() => {
-    for (const id of growth.current.observe(nodes)) {
+    for (const id of growth.current.observe(nodes.filter((n) => !isFilmSettingsNode(n.id)))) {
       const n = nodes.find((x) => x.id === id);
       if (n) sendPlace(id, n.position.x, n.position.y);
     }
@@ -411,7 +415,7 @@ export function RootCanvas({ projectId }: { projectId: string }) {
       if (!isArrowKey(e.key) || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
       e.preventDefault();
       e.stopPropagation();
-      const list = latest.current.map((n) => ({ id: n.id, x: n.position.x, y: n.position.y }));
+      const list = latest.current.filter((n) => !isFilmSettingsNode(n.id)).map((n) => ({ id: n.id, x: n.position.x, y: n.position.y }));
       const to = neighborNode(edgesRef.current, list, el.dataset['id'] ?? '', e.key);
       if (to === null) return;
       select({ kind: 'node', id: to });

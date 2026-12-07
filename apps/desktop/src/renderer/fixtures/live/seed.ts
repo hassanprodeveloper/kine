@@ -1066,6 +1066,8 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   // The reference selects SH02 of S02 (a ready card, `selected: true` in canvas-data.ts): its card id as `shotRows` numbers it.
   // DL-93: the video model chip. Hailuo 02 has no usable key; SH04 (waiting) was set to it, SH05 (not generated) has no model.
   'canvas-full-pipeline': dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))),
+  // A-U12-5: the same seed; its view pans to the Film settings node left of Idea.
+  'canvas-film-settings': dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))),
   // The reference selects a shot in S02, so the inspector frame is open (its content comes in S4).
   'canvas-app-view': dialogSeed(pipelineSeed({ kind: 'node', id: ulid(41) })),
   // The reference has the S05 panel open: a `scene` selection opens the right slot's scene panel (R1).

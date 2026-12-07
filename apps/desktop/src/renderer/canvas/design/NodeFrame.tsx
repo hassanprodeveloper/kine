@@ -5,7 +5,7 @@ import { Icon, type IconKey } from '../../shell/icons';
 import { Badge, type BadgeSpec } from './Badge';
 import { Handle } from './Handle';
 
-export type NodeKind = 'idea' | 'script' | 'sheet' | 'scenes' | 'shots' | 'film' | 'editor';
+export type NodeKind = 'idea' | 'script' | 'sheet' | 'scenes' | 'shots' | 'film' | 'film-settings' | 'editor';
 
 /** Canvas position at 100% zoom; `height` is the fixed height some reference nodes carry. */
 export interface NodePosition {
@@ -30,7 +30,8 @@ export interface NodeFrameProps extends NodeViewProps {
   icon: IconKey | null;
   title: string;
   sub?: string;
-  badge: BadgeSpec;
+  /** Absent: the header draws no badge (Film settings). */
+  badge?: BadgeSpec;
   frame?: 'failed' | 'interrupted' | 'planned';
   children?: ReactNode;
 }
@@ -59,7 +60,7 @@ export function NodeFrame(props: NodeFrameProps) {
         )}
         <span className="k-node__title" data-part="title">{title}</span>
         {sub !== undefined && !lod && <span className="k-node__sub">{sub}</span>}
-        <Badge {...badge} />
+        {badge !== undefined && <Badge {...badge} />}
       </div>
       {!lod && children}
     </div>
