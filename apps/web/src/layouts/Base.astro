@@ -4,6 +4,7 @@ import '@fontsource-variable/hanken-grotesk';
 import '../styles/global.css';
 import '../styles/motion.css';
 import { REPO_URL } from '../lib/release';
+import { AUTHOR } from '../lib/llms';
 
 interface Props { title: string; description: string; noindex?: boolean; jsonLd?: object; timecode?: boolean }
 const { title, description, noindex = false, jsonLd, timecode = false } = Astro.props;
@@ -21,6 +22,9 @@ const fullTitle = title === 'Kine' ? 'Kine: open-source AI film studio for deskt
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     {noindex && <meta name="robots" content="noindex" />}
+    <meta name="author" content={AUTHOR.name} />
+    <link rel="author" href={AUTHOR.url} />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="Kine for AI assistants" />
     <meta name="theme-color" content="#5c2dfb" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script is:inline>if(!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("reveal-ready")</script>
@@ -54,7 +58,7 @@ const fullTitle = title === 'Kine' ? 'Kine: open-source AI film studio for deskt
     <main id="main"><slot /></main>
     <footer class="site">
       <div class="wrap">
-        <span>Free and open source under the <a href={`${REPO_URL}/blob/main/LICENSE`}>MIT licence</a>.</span>
+        <span>Made by <a href={AUTHOR.url} rel="author">{AUTHOR.name}</a>. Free and open source under the <a href={`${REPO_URL}/blob/main/LICENSE`}>MIT licence</a>.</span>
         <span><a href={REPO_URL}>Source</a> · <a href={`${REPO_URL}/issues`}>Issues</a> · <a href={`${REPO_URL}/blob/main/SECURITY.md`}>Security</a></span>
       </div>
       <svg class="mega" viewBox="0 0 1000 300" aria-hidden="true" focusable="false"><text x="500" y="300" text-anchor="middle" font-family="Big Shoulders Display Variable, Arial Narrow, Impact, sans-serif" font-weight="800" font-size="400" textLength="980" lengthAdjust="spacingAndGlyphs">KINE</text></svg>

@@ -4,6 +4,7 @@ import Base from '../layouts/Base.astro';
 import Downloads from '../components/Downloads.astro';
 import canvas from '../assets/canvas.png';
 import { REPO_URL } from '../lib/release';
+import { AUTHOR } from '../lib/llms';
 
 const description =
   'Kine is a free, open-source desktop AI film studio for macOS and Windows. Go from script to final cut with characters that stay the same in every shot, using your own provider keys.';
@@ -29,6 +30,7 @@ const jsonLd = [
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     url: Astro.site?.href,
     codeRepository: REPO_URL,
+    author: { '@type': 'Person', name: AUTHOR.name, url: AUTHOR.url, sameAs: [AUTHOR.url] },
   },
   {
     '@context': 'https://schema.org',
