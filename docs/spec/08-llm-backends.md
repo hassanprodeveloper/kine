@@ -58,7 +58,7 @@ LlmCapabilities = {
 
 LlmRequest = { stepId, runId, sessionId, system: string /* step instructions */, user: string,
                skills?: { name, body }[] /* ordered, resolved by core/skills (11 §5; enabled and existing only); the backend decides how the CLI gets them; the runner records name + sha256 of the body in llm_run.skills_json */,
-               attachments: { relPath, mime, purpose }[], outputSchema: JSONSchema, effort?, model?,
+               attachments: { relPath, mime, purpose }[], outputSchema: JSONSchema, effort?, model?, fromFilm? /* model and effort are the film brain's (18 §2); backend settings do not override them */,
                workingDir /* project root, read-only */, timeoutMs, maxTurns? }
 
 LlmResult = { output: unknown /* validated by runner */, text?: string, session?: string,
@@ -220,8 +220,8 @@ env = §3
 | `--max-turns` | Bound agent loop. Accepted by 2.1.330 although absent from `--help` (S2.1–S2.3, VERIFIED 2026-11-27) | same |
 | `--append-system-prompt-file` | Step instructions appended to the default system prompt (plus, for a run with skills, the skill bodies, 11 §5) | same |
 | `--add-dir <tmp>/run-<runId>` + `Skill` in `--tools` | **Not used in V1.** VERIFIED FAIL 2026-12-02 (S6-T23, CLI 2.1.333): skills in the folder's `.claude/skills/` do not load under `--safe-mode`. Runs with skills use the fallback of 11 §5 (skill bodies appended to `--append-system-prompt-file`). Without `--safe-mode` the route works and `Skill` must be in `--tools` (`docs/spikes/S6-skills.md`) | https://code.claude.com/docs/en/skills |
-| `--model` | Optional user setting (alias or full name) | local help |
-| `--effort` | `low`\|`medium`\|`high`\|`xhigh`\|`max`; per-step default (§7), user override in Settings. Documented, and the docs add `ultracode` (2.1.203+); available levels depend on the model. `low` (S2.3) and `high` (S2.4) accepted live on 2.1.330; `medium` and the others NOT RUN (S2.5 dry-run only) | local help 2.1.330 · https://code.claude.com/docs/en/cli-reference.md |
+| `--model` | Film steps: the film brain (18 §2); other steps: the setting, else the step default (alias or full name) | local help |
+| `--effort` | `low`\|`medium`\|`high`\|`xhigh`\|`max`; film steps: the film brain (18 §2); other steps: the setting, else the step default (§7). Documented, and the docs add `ultracode` (2.1.203+); available levels depend on the model. `low` (S2.3) and `high` (S2.4) accepted live on 2.1.330; `medium` and the others NOT RUN (S2.5 dry-run only) | local help 2.1.330 · https://code.claude.com/docs/en/cli-reference.md |
 
 **User config (opt-in):** Settings → Claude CLI → Advanced "Use my Claude Code config (CLAUDE.md, skills, hooks, MCP servers)" (`claude.inheritUserConfig`, default **off**). When on, `--safe-mode` and `--strict-mcp-config` are dropped; `--tools`, `--disallowedTools` and `dontAsk` stay, so Kine runs remain read-only.
 

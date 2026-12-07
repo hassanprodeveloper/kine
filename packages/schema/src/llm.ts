@@ -28,6 +28,8 @@ export const LlmRequestSchema = z.object({
   outputSchema: z.record(z.string(), z.unknown()),
   effort: z.string().optional(),
   model: z.string().optional(),
+  /** Model and effort are the film brain's; the backend's app-wide settings do not override them (18 §2). */
+  fromFilm: z.boolean().optional(),
   workingDir: z.string(),
   timeoutMs: z.number(),
   maxTurns: z.number().optional(),

@@ -23,6 +23,7 @@
 //    attachments itself (08 "Capability matching"); steps always pass project-relative paths.
 import { filmPreamble } from './context/film-context';
 import { lessonsFor, type LessonsForKey } from '../lessons/lessons-for';
+import { readBrain } from './brain/film-brain';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -462,6 +463,12 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
     const inputHash = hashInput(input);
     const skills = deps.skills?.(project, req.skillsTargetId ?? req.nodeId, step.id) ?? [];
     const skillsRecord = skillsJson(skills);
+    // FB1-T02 (spec 18 §2): a `film` step runs with the film brain when the brain names this backend.
+    const brain = step.scope === 'film' ? readBrain(project.db.sqlite) : undefined;
+    const fromBrain = brain !== undefined && brain.backend === backend.id ? brain : undefined;
+    const effort = fromBrain === undefined
+      ? (caps.effortLevels?.includes(step.effort) ? step.effort : undefined)
+      : [step.effort, fromBrain.effort].find((e) => caps.effortLevels?.includes(e));
     const base = {
       stepId: step.id,
       system,
@@ -471,7 +478,8 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
       timeoutMs: step.timeoutMs,
       maxTurns: step.maxTurns,
       ...(skills.length > 0 ? { skills: skills.map(({ name, body }) => ({ name, body })) } : {}),
-      ...(caps.effortLevels?.includes(step.effort) ? { effort: step.effort } : {}),
+      ...(effort !== undefined ? { effort } : {}),
+      ...(fromBrain !== undefined ? { model: fromBrain.model, fromFilm: true } : {}),
     } satisfies Omit<LlmRequest, 'runId' | 'sessionId' | 'user'>;
 
     const live = (): boolean => !flight.closed;
@@ -552,7 +560,7 @@ export function createStepRunner(deps: StepRunnerDeps): StepRunner {
             .run(
               status,
               fields.result?.backendVersion ?? null,
-              fields.result?.model ?? null,
+              fields.result?.model ?? base.model ?? null,
               fields.result?.session ?? null,
               fields.relPath ?? null,
               fields.error === undefined ? null : JSON.stringify(fields.error),

@@ -67,6 +67,9 @@ describe('buildArgs (08 §4)', () => {
     const a = buildArgs({ req: { ...req, effort: 'low', model: 'm1' }, settings: { ...settings, effort: 'high', model: 'm2' }, systemFile: SYS });
     expect(a.slice(a.indexOf('--model'), a.indexOf('--model') + 2)).toEqual(['--model', 'm2']);
     expect(a.slice(a.indexOf('--effort'), a.indexOf('--effort') + 2)).toEqual(['--effort', 'high']);
+    const f = buildArgs({ req: { ...req, fromFilm: true, model: 'opus', effort: 'medium' }, settings: { ...settings, model: 's', effort: 'max' }, systemFile: SYS });
+    expect(f.slice(f.indexOf('--model'), f.indexOf('--model') + 2)).toEqual(['--model', 'opus']);
+    expect(f.slice(f.indexOf('--effort'), f.indexOf('--effort') + 2)).toEqual(['--effort', 'medium']);
     const b = buildArgs({ req: { ...req, effort: 'low' }, settings, systemFile: SYS });
     expect(b[b.indexOf('--effort') + 1]).toBe('low');
   });
