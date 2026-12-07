@@ -28,7 +28,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/film-brain`
 | FB4-T03 | done | kine-builder | kine-reviewer | 483b1c14 | 1 |
 | FB4-T04 | done | kine-builder | kine-reviewer | 7007c26a | 1 |
 | FB4-T05 | done | kine-builder | kine-reviewer | 3b0b6db6 | 1 |
-| FB2-T01 | todo | kine-builder | kine-reviewer | - | 0 |
+| FB2-T01 | done | kine-builder | kine-reviewer | e22dfde3 | 1 |
 | FB2-T02 | todo | kine-builder | kine-reviewer | - | 0 |
 | FB2-T03 | todo | kine-builder | kine-reviewer | - | 0 |
 | FB2-T04a | todo | kine-builder | kine-reviewer | - | 0 |
