@@ -60,4 +60,25 @@ describe('llm module wiring (Q-1-103)', () => {
       await engine.stop();
     }
   });
+
+  it('the module registry passes verify()', async () => {
+    let registry!: import('./registry').LlmRegistry;
+    const probe = defineModule({ id: 'probe', dependsOn: ['llm'], init: (c) => void (registry = c.get('llmRegistry')) });
+    const engine = await createEngine({
+      paths: { userData: join(dir, 'ud'), projectsRoot: join(dir, 'p'), resources: dir, temp: dir, migrations },
+      host: {
+        process: new NodeProcessRunner({ killGraceMs: 100 }),
+        clock: { now: () => Date.now() },
+        timers: { setTimeout: (cb, ms) => setTimeout(cb, ms), clearTimeout: (h) => clearTimeout(h as NodeJS.Timeout) },
+        transport: { onMessage: () => () => undefined, post: () => undefined, onReset: () => () => undefined },
+      },
+      boot: { devFlags: [], testMode: true },
+      modules: [appDbModule, llmModule, probe],
+    });
+    try {
+      await expect(registry.verify()).resolves.toBeUndefined();
+    } finally {
+      await engine.stop();
+    }
+  });
 });

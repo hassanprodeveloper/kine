@@ -42,6 +42,7 @@ interface LlmBackend {
   test(): Promise<BackendStatus>             // minimal real call, only on user action
   run(req: LlmRequest, ctx: { signal: AbortSignal, onProgress(p: LlmProgress): void, onUsageLimits?(u: LlmUsageLimits): void }): Promise<LlmResult>   // DL-81
   continue?(session: string, message: string, ctx): Promise<LlmResult>   // only if capabilities.sessions
+  paths?: { resume?: boolean; images?: boolean }   // implementation markers: run() honours LlmRequest.resume / delivers image attachments (18 §5); required by contextMode 'session' / vision
   mapError(err: unknown): KineError          // → generic llm_* codes, with `backend`
 }
 
@@ -112,6 +113,7 @@ Backend id `demo` is registered only when `app.mode = 'demo'`. It needs no CLI, 
 | Steps, runner, schema, renderer contain no vendor flags or vendor names (except backend `displayName`/messages) | lint rule (restricted strings) + review |
 | Every backend passes the same **backend conformance suite** (fake transport; success, invalid→valid, auth missing, limit, timeout, cancel, capability missing) | [14](14-testing.md) |
 | Adding a backend = new folder + registry entry + settings schema + conformance fixtures; no change to steps, events, canvas or DB schema | review checklist |
+| A declared capability without its implementation fails registration (`checkCapabilities`: sessions needs `continue`, contextMode `session` needs `paths.resume`, vision needs `paths.images`); runs at engine start | unit test + conformance case |
 | Removing/disabling a backend leaves steps intact; nodes using an unavailable backend pause with `llm_not_installed` | unit test |
 
 §7–§11 (steps, film context, context assembly, draft review, logging) are **backend-agnostic**. §1–§6 describe the `claude-cli` backend.

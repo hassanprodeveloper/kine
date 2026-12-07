@@ -1,4 +1,4 @@
-import type { BrainSettings } from '@kine/schema';
+import { LlmCapabilitiesSchema, type BrainSettings } from '@kine/schema';
 import { kineError } from '../errors';
 import { CLAUDE_DEFAULT_EFFORT, CLAUDE_DEFAULT_MODEL } from './backends/claude-cli/models';
 import type { LlmBackend, LlmBackendId } from './backend';
@@ -9,6 +9,19 @@ export interface LlmRegistry {
   /** The selected default backend (08 "Selection": `claude-cli` in V1). */
   default(): LlmBackend;
   list(): LlmBackend[];
+  /** `checkCapabilities` over every registered backend (engine start, 18 §5). */
+  verify(): Promise<void>;
+}
+
+/** A backend that declares a capability it does not implement cannot be registered (DL-136 (2), 18 §5). */
+export async function checkCapabilities(backend: LlmBackend): Promise<void> {
+  const caps = LlmCapabilitiesSchema.parse(await backend.capabilities());
+  const fail = (what: string): never => {
+    throw kineError('internal', `LLM backend "${backend.id}" ${what}`, { scope: 'app' });
+  };
+  if (caps.sessions && backend.continue === undefined) fail('declares sessions but has no continue()');
+  if (caps.contextMode === 'session' && backend.paths?.resume !== true) fail('declares contextMode "session" but has no resume path');
+  if (caps.vision && backend.paths?.images !== true) fail('declares vision but has no image path');
 }
 
 export const DEFAULT_BACKEND_ID: LlmBackendId = 'claude-cli';
@@ -31,5 +44,8 @@ export function createLlmRegistry(defaultId: LlmBackendId = DEFAULT_BACKEND_ID):
     get,
     default: () => get(defaultId),
     list: () => [...backends.values()],
+    async verify() {
+      for (const b of backends.values()) await checkCapabilities(b);
+    },
   };
 }

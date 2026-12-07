@@ -5,6 +5,7 @@ import * as z from 'zod';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { LlmCapabilitiesSchema, type LlmRequest, type LlmResult } from '@kine/schema';
+import { checkCapabilities } from '../../registry';
 import type { LlmBackend, LlmProgress, LlmRunCtx } from '../../backend';
 
 /** What the fake transport does on the next `run`/`continue` calls. */
@@ -84,6 +85,23 @@ export function runBackendConformance(name: string, make: () => ConformanceHarne
         expect(LlmCapabilitiesSchema.safeParse(await backend.capabilities()).success).toBe(true);
         expect(backend.id.length).toBeGreaterThan(0);
         expect(backend.settingsSchema).toBeDefined();
+      });
+    });
+
+    it('passes the registration check', async () => {
+      await withHarness(async ({ backend }) => {
+        await expect(checkCapabilities(backend)).resolves.toBeUndefined();
+      });
+    });
+
+    it('replay: each run stands alone (every backend serves the mode warm mode falls back to)', async () => {
+      await withHarness(async (h) => {
+        await h.arm('ok');
+        const first = await h.backend.run(requestOf(h.workingDir, { sessionId: randomUUID() }), ctxOf());
+        expect(valid(first)).toBe(true);
+        await h.arm('ok');
+        const second = await h.backend.run(requestOf(h.workingDir, { sessionId: randomUUID(), outputSchema: otherSchema }), ctxOf());
+        expect(valid(second)).toBe(true);
       });
     });
 

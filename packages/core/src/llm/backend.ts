@@ -39,6 +39,11 @@ export interface LlmBackend {
   /** Start the vendor's own sign-in flow for the user (08 §2 "Signed out"). */
   openLogin(): Promise<void>;
   run(req: LlmRequest, ctx: LlmRunCtx): Promise<LlmResult>;
+  /**
+   * Implementation markers checked at registration (spec 18 §5 "Declared capabilities"): `resume` = `run()` honours
+   * `LlmRequest.resume`; `images` = `run()` delivers image `attachments` to the model. `continue` marks `sessions`.
+   */
+  paths?: { resume?: boolean; images?: boolean };
   continue?(session: string, message: string, ctx: LlmRunCtx): Promise<LlmResult>;
   mapError(err: unknown): KineError;
 }

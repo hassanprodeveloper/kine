@@ -14,7 +14,7 @@ declare module '../modules' {
 export const llmModule = defineModule({
   id: 'llm',
   dependsOn: ['app-db'],
-  init(ctx) {
+  async init(ctx) {
     const registry = createLlmRegistry();
     registry.register(
       createClaudeCliBackend({
@@ -30,6 +30,7 @@ export const llmModule = defineModule({
         ...(ctx.boot.testMode ? { scriptHost: process.execPath } : {}),
       }),
     );
+    await registry.verify(); // a declared capability without its implementation fails engine start (18 §5)
     ctx.provide('llmRegistry', registry);
     ctx.provide(
       'llmStatus',

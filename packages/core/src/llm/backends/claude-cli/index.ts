@@ -141,6 +141,7 @@ export function createClaudeCliBackend(deps: ClaudeCliDeps): LlmBackend {
     auth: 'cli-login',
     settingsSchema: ClaudeCliSettingsSchema,
     capabilities: () => Promise.resolve(CLAUDE_CLI_CAPABILITIES),
+    paths: { resume: true, images: true },
     detect,
     async checkAuth() {
       const base = await detect();

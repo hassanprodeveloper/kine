@@ -127,6 +127,7 @@ export function createFakeBackend(opts: FakeBackendOptions = {}): FakeBackend {
     auth: 'none',
     settingsSchema: z.object({}),
     capabilities: () => Promise.resolve(caps),
+    paths: { resume: true, images: true },
     detect: () => Promise.resolve(status()),
     checkAuth: () => Promise.resolve(status()),
     test: () => Promise.resolve(status()),
