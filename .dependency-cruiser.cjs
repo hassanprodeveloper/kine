@@ -36,6 +36,8 @@ module.exports = {
         pathNot: ['^packages/core/src/llm/backends/', '^packages/core/src/llm/registry\\.ts$', '\\.module\\.ts$',
           // Unit tests may build a concrete backend.
           '\\.test\\.ts$',
+          // The Claude skill source names its cheap triage model from the manifest (18 §6, A-FB4-T03-6).
+          '^packages/core/src/skills/sources/claude/index\\.ts$',
         ],
       },
       to: { path: '^packages/core/src/llm/backends/(?!(fake|__conformance__)/)[^/]+/' },

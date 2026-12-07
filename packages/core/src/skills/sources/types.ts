@@ -27,6 +27,8 @@ export type SourceScan =
 export interface SkillSource {
   id: string;
   owner: LlmBackendId;
+  /** The cheap model the owner backend runs `skills.triage` with (spec 18 §6 "Relevance (triage)"). */
+  triageModel: string;
   displayName: string;
   scan(): Promise<SourceScan>;
 }

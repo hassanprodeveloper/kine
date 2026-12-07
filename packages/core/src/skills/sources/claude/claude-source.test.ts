@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeClaudeLayout, type ClaudeLayout } from './__fixtures__/layout.js';
 import { resolveConfigDir } from './config-dir.js';
+import { CLAUDE_MODELS } from '../../../llm/backends/claude-cli/models.js';
 import { createClaudeSkillSource } from './index.js';
 
 let layout: ClaudeLayout;
@@ -158,5 +159,11 @@ describe('resolveConfigDir', () => {
     expect(resolveConfigDir({ ...base, setting: '/s', env: { CLAUDE_CONFIG_DIR: '/e' } })).toBe('/s');
     expect(resolveConfigDir({ ...base, setting: '', env: { CLAUDE_CONFIG_DIR: '/e' } })).toBe('/e');
     expect(resolveConfigDir({ ...base, setting: '', env: {} })).toBe(join('/home/u', '.claude'));
+  });
+});
+
+describe('triage model', () => {
+  it('is the haiku entry of the model manifest', () => {
+    expect(createClaudeSkillSource({ configDir: () => layout.dir }).triageModel).toBe(CLAUDE_MODELS.find((m) => m.id === 'haiku')!.id);
   });
 });

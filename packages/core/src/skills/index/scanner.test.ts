@@ -14,7 +14,7 @@ function rig() {
   let release: (() => void) | null = null;
   const gate: { wait: Promise<void> | null } = { wait: null };
   const source: SkillSource = {
-    id: 's', owner: 'claude-cli', displayName: 'S',
+    id: 's', owner: 'claude-cli', displayName: 'S', triageModel: 'haiku',
     async scan(): Promise<SourceScan> {
       calls += 1;
       if (gate.wait) await gate.wait;

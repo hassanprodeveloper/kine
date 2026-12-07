@@ -6,7 +6,9 @@ import appDbModule from '../../app/app-db.module';
 import appStreamModule from '../../app/app-stream.module';
 import { createEngine } from '../../engine';
 import { NodeProcessRunner } from '../../host/node-process';
-import llmModule from '../../llm/llm.module';
+import { KineErrorException } from '../../errors';
+import { createFakeBackend, fakeError } from '../../llm/backends/fake';
+import { createLlmRegistry } from '../../llm/registry';
 import { defineModule, type EngineContext } from '../../modules';
 import skillIndexModule from '../../skills/index/skill-index.module';
 import { makeClaudeLayout, type ClaudeLayout } from '../../skills/sources/claude/__fixtures__/layout.js';
@@ -20,12 +22,31 @@ const migrations = resolve(__dirname, '../../../../../migrations');
 let dir: string;
 let layout: ClaudeLayout;
 beforeEach(() => {
+  triageOn = false;
   dir = mkdtempSync(join(tmpdir(), 'kine-skidxcmd-'));
   layout = makeClaudeLayout();
 });
 afterEach(() => {
   layout.cleanup();
   rmSync(dir, { recursive: true, force: true });
+});
+
+// `llm` module stand-in: the fake backend plays `claude-cli`; it marks every listed skill relevant, or refuses (signed out) when `triageOn` is false so the other tests keep rows `pending`.
+let triageOn = false;
+const fakeLlm = defineModule({
+  id: 'llm',
+  dependsOn: ['app-db'],
+  init(c) {
+    const registry = createLlmRegistry();
+    const fake = createFakeBackend({ id: 'claude-cli' });
+    fake.run = async (req) => {
+      if (!triageOn) throw new KineErrorException(fakeError('llm_signed_out'));
+      const { skills } = JSON.parse(/<skills_data>\n([\s\S]*)\n<\/skills_data>/.exec(req.user)![1]!) as { skills: { id: string }[] };
+      return { output: { results: skills.map((s) => ({ id: s.id, relevant: true, reason: 'fine' })) }, backendVersion: 'fake' };
+    };
+    registry.register(fake);
+    c.provide('llmRegistry', registry);
+  },
 });
 
 async function boot() {
@@ -40,7 +61,7 @@ async function boot() {
       transport: { onMessage: () => () => undefined, post: () => undefined, onReset: () => () => undefined },
     },
     boot: { devFlags: [], testMode: true },
-    modules: [appDbModule, appStreamModule, llmModule, skillIndexModule, probe],
+    modules: [appDbModule, appStreamModule, fakeLlm, skillIndexModule, probe],
   });
   const settings = ec.get('settings');
   settings.set('llm.claude-cli', { ...settings.get('llm.claude-cli'), configDir: layout.dir });
@@ -89,6 +110,21 @@ describe('skill index commands', () => {
       }
     } finally {
       await engine.stop().catch(() => undefined);
+    }
+  });
+
+  it('scan starts triage in the background and every row ends triaged', async () => {
+    triageOn = true;
+    const { engine, ec, ctx, seen } = await boot();
+    try {
+      const r = await scan.handle(ctx, {});
+      expect(r.counts.pending).toBe(3); // the result is the scan's, unchanged
+      await ec.get('skillTriage').whenIdle();
+      const skills = (await sources.handle(ctx, {})).skills;
+      expect(skills.map((s) => s.relevance)).toEqual(['relevant', 'relevant', 'relevant']);
+      expect(seen.filter((s) => s.scanning === false).length).toBeGreaterThanOrEqual(2);
+    } finally {
+      await engine.stop();
     }
   });
 

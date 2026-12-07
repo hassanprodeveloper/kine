@@ -2,16 +2,20 @@
 import { createHash } from 'node:crypto';
 import fsp from 'node:fs/promises';
 import { join } from 'node:path';
+import { CLAUDE_MODELS } from '../../../llm/backends/claude-cli/models.js';
 import type { FoundSkill, SkillSource, SkippedEntry, SourceScan } from '../types.js';
 import { findSkillDirs, readSkill, relTo } from '../walk.js';
 import { readEnabledPlugins, readInstallPaths } from './plugins.js';
 
 export { resolveConfigDir } from './config-dir.js';
 
+const HAIKU = CLAUDE_MODELS.find((m) => m.id === 'haiku')!.id;
+
 export function createClaudeSkillSource(opts: { configDir: () => string }): SkillSource {
   return {
     id: 'claude-code',
     owner: 'claude-cli',
+    triageModel: HAIKU,
     displayName: 'Claude Code',
     async scan(): Promise<SourceScan> {
       let root: string;
