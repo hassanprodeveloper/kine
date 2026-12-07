@@ -53,6 +53,7 @@ export function answerQuery(seed: LiveSeed, type: string, payload?: unknown): un
   if (type === 'project.preferences') return seed.preferences;
   if (type === 'style.candidates') return seed.styleCandidates;
   if (type === 'credits.ledger') return seed.creditsLedger;
+  if (type === 'script.lastReview') return seed.scriptLastReview ?? null;
   if (type === 'director.lastReview') return seed.directorLastReview;
   if (type === 'treatment.get') return seed.treatment;
   if (type === 'director.story') return seed.directorStory;

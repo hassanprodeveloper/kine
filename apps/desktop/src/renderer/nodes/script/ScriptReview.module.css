@@ -1,0 +1,22 @@
+/* Script review inside the Script panel (DL-133 (2)): grouped by area, text wraps inside the panel. */
+.review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  min-width: 0;
+}
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  min-width: 0;
+}
+.wrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+/* One problem: no card padding or rule, so every group and problem starts at the panel's left edge (DESIGN-CHECKS 5). */
+.problem {
+  min-width: 0;
+}

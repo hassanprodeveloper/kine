@@ -6,6 +6,7 @@ import { Button, FormMessage } from '../../ui/kit';
 import { getKine } from '../../kine';
 import { select, useKine } from '../../store';
 import { sortedScenes } from '../ScenesNode';
+import styles from './ScriptReview.module.css';
 
 export type ScriptReviewResult = CommandMap['script.review']['result']['review'];
 export type ScriptProblem = ScriptReviewResult['problems'][number];
@@ -81,35 +82,45 @@ export function sortProblems(problems: readonly ScriptProblem[]): ScriptProblem[
 }
 
 export function ScriptReviewView({ s, sceneIds, onRun, onOpenScene }: { s: ReviewState; sceneIds: readonly string[]; onRun(): void; onOpenScene(id: string): void }) {
-  const problems = s.review === null ? [] : sortProblems(s.review.problems);
+  const problems = s.review === null ? [] : s.review.problems;
   return (
-    <div className="k-section nodrag nowheel" data-testid="script-review">
+    <div className={styles['review']} data-testid="script-review">
       {s.review === null ? null : (
         <>
-          <p className="k-node__sub" data-section="review-summary">{s.review.summary}</p>
+          <p className={`k-node__sub ${styles['wrap']}`} data-section="review-summary">{s.review.summary}</p>
           {problems.length === 0 ? <p className="k-node__sub">No problems found.</p> : null}
-          {problems.map((p, i) => {
-            const sceneId = p.sceneNumber === null ? undefined : sceneIds[p.sceneNumber - 1];
+          {SCRIPT_REVIEW_AREAS.map((area) => {
+            const group = sortProblems(problems.filter((p) => p.area === area));
+            if (group.length === 0) return null;
             return (
-              <div className="k-frow" key={i} data-testid="script-problem" data-severity={p.severity}>
-                <span className="k-node__sub">
-                  {p.severity === 'major' ? 'Major · ' : ''}
-                  {AREA_LABEL[p.area]}
-                  {p.sceneNumber === null ? null : ' · '}
-                  {p.sceneNumber === null ? null : sceneId !== undefined ? (
-                    <Button variant="quiet" size="sm" onPress={() => onOpenScene(sceneId)}>{`Scene ${p.sceneNumber}`}</Button>
-                  ) : (
-                    `Scene ${p.sceneNumber}`
-                  )}
-                  {` — ${p.problem} Suggestion: ${p.suggestion}`}
-                </span>
+              <div className={styles['group']} key={area} data-testid="script-review-group">
+                <div className="k-overline">{AREA_LABEL[area]}</div>
+                {group.map((p, i) => {
+                  const sceneId = p.sceneNumber === null ? undefined : sceneIds[p.sceneNumber - 1];
+                  return (
+                    <div className={styles['problem']} key={i} data-testid="script-problem" data-severity={p.severity}>
+                      <span className={`k-node__sub ${styles['wrap']}`}>
+                        {p.severity === 'major' ? 'Major · ' : ''}
+                        {p.sceneNumber === null ? null : sceneId !== undefined ? (
+                          <Button variant="quiet" size="sm" onPress={() => onOpenScene(sceneId)}>{`Scene ${p.sceneNumber}`}</Button>
+                        ) : (
+                          `Scene ${p.sceneNumber}`
+                        )}
+                        {p.sceneNumber === null ? null : ' · '}
+                        {`${p.problem} Suggestion: ${p.suggestion}`}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             );
           })}
         </>
       )}
       {s.error === null ? null : <FormMessage>{s.error}</FormMessage>}
-      <Button size="sm" aria-busy={s.running} isDisabled={s.running} onPress={onRun}>{s.running ? 'Reviewing…' : s.review === null ? 'Review script' : 'Review again'}</Button>
+      <div>
+        <Button size="sm" aria-busy={s.running} isDisabled={s.running} onPress={onRun}>{s.running ? 'Reviewing…' : s.review === null ? 'Review script' : 'Review again'}</Button>
+      </div>
     </div>
   );
 }

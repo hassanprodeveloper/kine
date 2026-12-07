@@ -22,6 +22,8 @@ export interface LiveSeed {
   providers: QueryMap['provider.list']['result']['providers'];
   /** The `script.versions` answer. */
   scriptVersions: ScriptVersionEntry[];
+  /** The `script.lastReview` answer (A-U13-6); null when absent. */
+  scriptLastReview?: QueryMap['script.lastReview']['result'];
   /** The project screen's selection at start (it opens the matching right slot). */
   selection?: Selection;
   /** The `scene.detail` answers by scene id (S2-T11a): the Scenes rows and the scene panel read them. */
@@ -511,6 +513,32 @@ function briefSeed(base: LiveSeed): LiveSeed {
 /** The Script panel open on the Script node (`ulid(10)`), view mode. */
 function withScriptPanel(base: LiveSeed): LiveSeed {
   return { ...base, ui: { ...base.ui, scriptPanel: { nodeId: ulid(10), versionId: null, mode: 'view' } } };
+}
+
+/** A-U13-6: the Script panel on an unapproved v2 (v1 approved, v2 edited), with one review that has problems in two areas. */
+function withScriptPanelDraft(base: LiveSeed): LiveSeed {
+  const v1 = base.scriptVersions[0]!;
+  const lines = v1.text!.split('\n');
+  lines[lines.length - 1] = `${lines[lines.length - 1]!} A gull cries once.`;
+  const v2: ScriptVersionEntry = { id: ulid(3), version: 2, source: 'edited', sha256: '1'.repeat(64), createdAt: T, approvedAt: null, text: lines.join('\n') };
+  const longProblem = 'The crossing stalls in the middle: three scenes in a row restate that the ferry is late and nobody acts on it, so the audience learns the same fact again and again while the stakes stay flat and the lead character never makes a choice that costs anything.';
+  return {
+    ...withScriptPanel(base),
+    scriptVersions: [v1, v2],
+    snapshot: { ...base.snapshot, nodes: base.snapshot.nodes.map((n) => (n.id === ulid(10) ? { ...n, approval: 'none' } : n)) },
+    scriptLastReview: {
+      runId: ulid(9731),
+      finishedAt: T,
+      review: {
+        summary: 'The story holds together; the middle drags and one character is thin.',
+        problems: [
+          { area: 'pacing', sceneNumber: null, problem: longProblem, suggestion: 'Cut one of the repeated delay scenes and give the lead a costly choice.', severity: 'major' },
+          { area: 'character', sceneNumber: 1, problem: 'Mara is only described by her coat.', suggestion: 'Give her one want in the opening scene.', severity: 'minor' },
+          { area: 'pacing', sceneNumber: 2, problem: 'The dock scene repeats the first.', suggestion: 'Merge the two dock scenes.', severity: 'minor' },
+        ],
+      },
+    },
+  };
 }
 
 function dialogSeed(base: LiveSeed): LiveSeed {
@@ -1073,6 +1101,7 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'canvas-full-pipeline': dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))),
   // A-U13-6: the same screen with the Script panel open on the Script node (DL-133 (2)).
   'script-panel': withScriptPanel(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
+  'script-panel-draft': withScriptPanelDraft(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   // A-U12-5: the same seed; its view pans to the Film settings node left of Idea.
   'canvas-film-settings': dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))),
   // The reference selects a shot in S02, so the inspector frame is open (its content comes in S4).

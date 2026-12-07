@@ -45,6 +45,25 @@ describe('Script review section', () => {
     expect(sortProblems(review().problems)[0]?.severity).toBe('major');
   });
 
+  it('groups problems by area in SCRIPT_REVIEW_AREAS order, major first inside a group, with wrapping text', () => {
+    const r: ScriptReviewResult = {
+      summary: 's',
+      problems: [
+        { area: 'pacing', sceneNumber: null, problem: 'P minor', suggestion: 'x', severity: 'minor' },
+        { area: 'structure', sceneNumber: 1, problem: 'S one', suggestion: 'x', severity: 'minor' },
+        { area: 'pacing', sceneNumber: 2, problem: 'P major', suggestion: 'x', severity: 'major' },
+      ],
+    };
+    const h = view({ review: r, running: false, error: null });
+    expect((h.match(/data-testid="script-review-group"/g) ?? []).length).toBe(2);
+    expect(h.indexOf('Structure')).toBeLessThan(h.indexOf('Pacing'));
+    expect(h).not.toContain('Character');
+    expect(h.indexOf('P major')).toBeLessThan(h.indexOf('P minor'));
+    expect(h).toContain('Major · ');
+    expect(h).not.toContain('nodrag');
+    expect(h).not.toContain('nowrap');
+  });
+
   it('links a scene number only when that scene row exists', () => {
     const s: ReviewState = { review: review(), running: false, error: null };
     const h = view(s, ['sc1']);

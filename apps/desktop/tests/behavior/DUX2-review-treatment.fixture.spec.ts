@@ -18,7 +18,8 @@ const fits = async (page: import('@playwright/test').Page, name: string, footerB
 test('DUX2 Treatment: a backdrop click leaves the edit form open, Escape closes it', async ({ page }) => {
   await page.goto('/?fixture=canvas-full-pipeline&source=live');
   const script = page.getByTestId('script-node');
-  await script.getByRole('button', { name: 'Treatment' }).click({ timeout: 15_000 });
+  await script.getByRole('button', { name: 'Open' }).click({ timeout: 15_000 });
+  await page.getByRole('complementary', { name: 'Script panel' }).getByRole('button', { name: 'Treatment' }).click();
   const dialog = page.getByRole('dialog', { name: 'Treatment' });
   await expect(dialog).toBeVisible();
   await fits(page, 'Treatment', 'Edit');
@@ -27,6 +28,8 @@ test('DUX2 Treatment: a backdrop click leaves the edit form open, Escape closes 
   await fits(page, 'Treatment', 'Save');
   await page.mouse.click(5, 650);
   await expect(dialog).toBeVisible();
+  // The backdrop press moves focus; let two frames pass so Escape is not sent mid-move (the panel beside the canvas makes that visible).
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 });
