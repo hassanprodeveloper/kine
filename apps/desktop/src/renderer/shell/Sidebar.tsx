@@ -26,6 +26,7 @@ export interface SidebarProps {
   onDestination?(d: Destination): void;
   onOpenProject(id: string): void;
   onNewProject?(): void;
+  /** Not shown for now (import is hidden from the UI, the command and handler stay); render an Import button again to restore it. */
   onImportProject?(): void;
   /** Row menu actions (A-98, PL-58): an action without a handler is not shown. Rename is inline; trash asks first. */
   onRenameProject?(id: string, name: string): void;
@@ -94,6 +95,7 @@ export function TrashConfirm({ name, onConfirm, onCancel }: { name: string; onCo
     <Modal isOpen onOpenChange={(open) => { if (!open) onCancel(); }}>
       <Dialog role="alertdialog">
         <Heading slot="title">{`Move “${name}” to the trash?`}</Heading>
+        <p className="body">The film folder goes to your system trash, so you can restore it from there.</p>
         <DialogFooter>
           <Button variant="secondary" onPress={onCancel}>
             Cancel
@@ -123,7 +125,7 @@ export function projectMeta(progress: { approved: number; total: number } | null
 
 const rowOf = (target: EventTarget | null): HTMLElement | null => (target instanceof Element ? target.closest<HTMLElement>('[data-film-id]') : null);
 
-export function Sidebar({ active, projects, onDestination, onOpenProject, onNewProject, onImportProject, onRenameProject, onTrashProject, onExportFolder, onLocateProject, onResumeProject }: SidebarProps) {
+export function Sidebar({ active, projects, onDestination, onOpenProject, onNewProject, onRenameProject, onTrashProject, onExportFolder, onLocateProject, onResumeProject }: SidebarProps) {
   const [menu, setMenu] = useState<string | null>(null);
   const [mode, setMode] = useState<{ id: string; kind: 'rename' | 'trash' } | null>(null);
   const anchor = useRef<HTMLElement | null>(null);
@@ -155,6 +157,7 @@ export function Sidebar({ active, projects, onDestination, onOpenProject, onNewP
       if (openMenu(rowOf(e.target))) e.preventDefault();
     }
   };
+  const hasRowActions = onRenameProject !== undefined || onTrashProject !== undefined || onExportFolder !== undefined;
   const menuFilm = projects.find((p) => p.id === menu);
   return (
     <aside className="k-sidebar" style={{ flex: 'none' }} data-shell="sidebar">
@@ -186,7 +189,6 @@ export function Sidebar({ active, projects, onDestination, onOpenProject, onNewP
         <span className="body-strong" style={{ flex: 1 }}>
           Films
         </span>
-        <IconButton icon={ICONS.folderplus} aria-label="Import film" onPress={onImportProject} isDisabled={onImportProject === undefined} />
         <IconButton icon={ICONS.plus} aria-label="New film" onPress={onNewProject} isDisabled={onNewProject === undefined} />
       </div>
       <div ref={listRef} onContextMenu={onContextMenu} onKeyDown={onKeyDown}>
@@ -210,6 +212,13 @@ export function Sidebar({ active, projects, onDestination, onOpenProject, onNewP
                     <span style={{ color: 'var(--text-secondary)' }} data-missing="true">Missing</span>
                   ) : p.meta !== null ? (
                     <span style={{ color: 'var(--text-secondary)' }}>{p.meta}</span>
+                  ) : null}
+                  {hasRowActions ? (
+                    <IconButton
+                      icon={ICONS.more}
+                      aria-label={`Actions for ${p.name}`}
+                      onPress={(e) => { openMenu(rowOf(e.target)); }}
+                    />
                   ) : null}
                 </div>
               )}

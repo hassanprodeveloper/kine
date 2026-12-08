@@ -1,7 +1,7 @@
 // Icons (DL-48, DL-79): lucide-react with strokeWidth 1.75, mapped only through the SCREEN-MAP.md table.
 // DL-79 adds fit, tidy, minus, mappin, package; A-V17-5 adds undo, redo. Any other reference glyph without a key stays Unspecified (Q16): no lookalike.
 import {
-  AlertTriangle, ArrowUp, AudioLines, BookOpen, Check, ChevronDown, ChevronRight, Clock, Copy, Download, FileText, Film,
+  AlertTriangle, ArrowUp, AudioLines, BookOpen, Check, ChevronDown, ChevronRight, Clock, Copy, Download, Ellipsis, FileText, Film,
   Folder, FolderPlus, Home, Image, Info, KeyRound, Link, Loader2, Lock, MapPin, Maximize, Mic, Minus, Package, PanelLeft, PanelRight, Pause, Play, Plus, RefreshCw, Search, Settings,
   Redo2, SlidersHorizontal, Sparkles, Star, Trash2, Undo2, Upload, User, WifiOff, Workflow, X,
   type LucideIcon, type LucideProps,
@@ -13,7 +13,7 @@ export const ICONS = {
   alert: AlertTriangle, info: Info, star: Star, download: Download, upload: Upload, refresh: RefreshCw, trash: Trash2,
   settings: Settings, folder: Folder, folderplus: FolderPlus, sliders: SlidersHorizontal, mic: Mic, wave: AudioLines,
   arrowup: ArrowUp, lock: Lock, link: Link, copy: Copy, wifioff: WifiOff, script: FileText, user: User,
-  fit: Maximize, tidy: Workflow, minus: Minus, mappin: MapPin, package: Package, panelleft: PanelLeft, panelright: PanelRight, undo: Undo2, redo: Redo2,
+  fit: Maximize, tidy: Workflow, minus: Minus, mappin: MapPin, package: Package, panelleft: PanelLeft, panelright: PanelRight, more: Ellipsis, undo: Undo2, redo: Redo2,
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconKey = keyof typeof ICONS;
