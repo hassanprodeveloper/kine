@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: BSD; src: url("FONT_DISPLAY"); font-weight: 100 900; }
+  @font-face { font-family: HG; src: url("FONT_TEXT"); font-weight: 100 900; }
+  :root { --violet: #5c2dfb; --cream: #fff8f0; --ink: #0e0f13; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 660px; height: 400px; overflow: hidden; background: var(--cream); font-family: HG, system-ui, sans-serif; }
+  .top { position: absolute; inset: 0 0 auto 0; height: 120px; background: var(--violet); color: var(--cream); padding: 22px 36px; }
+  .top h1 { font: 800 40px/0.98 BSD, Impact, sans-serif; letter-spacing: 0.01em; text-transform: uppercase; }
+  .top p { margin-top: 10px; font: 600 12px/1 ui-monospace, Menlo, monospace; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.85; }
+  /* slate stripes, top right */
+  .stripes { position: absolute; right: 0; top: 0; width: 150px; height: 120px; overflow: hidden; }
+  .stripes i { position: absolute; top: -20px; width: 26px; height: 160px; background: var(--ink); transform: skewX(-24deg); }
+  .arrow { position: absolute; left: 258px; top: 176px; width: 144px; height: 48px; }
+  .foot { position: absolute; inset: auto 0 0 0; height: 52px; background: var(--ink); color: #cfcde0; padding: 0 36px; display: flex; align-items: center; font-size: 12.5px; line-height: 1.35; }
+  .foot b { color: var(--cream); }
+</style>
+<div class="top">
+  <h1>Drag Kine to<br>Applications</h1>
+</div>
+<div class="stripes"><i style="right:96px"></i><i style="right:52px"></i><i style="right:8px"></i></div>
+<svg class="arrow" viewBox="0 0 144 48" fill="none" stroke="#5c2dfb" stroke-width="7" stroke-linecap="square"><path d="M6 24H128"/><path d="M110 6L132 24L110 42"/></svg>
+<div class="foot"><span><b>First launch shows a warning?</b> Open System Settings › Privacy &amp; Security › Open Anyway.</span></div>

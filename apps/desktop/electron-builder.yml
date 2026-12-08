@@ -56,6 +56,16 @@ mac:
         - '**/*'
         - '!lib/pkgconfig/**'
   artifactName: Kine-${version}-mac-${arch}.${ext}
+dmg:
+  # Installer window: 660x400 pt, background from build/dmg (scripts/dmg-background.mjs renders it; @2x is joined for Retina).
+  background: dmg/background.png
+  window:
+    width: 660
+    height: 400
+  iconSize: 96
+  contents:
+    - { x: 180, y: 200, type: file }
+    - { x: 480, y: 200, type: link, path: /Applications }
 win:
   target:
     - target: nsis
