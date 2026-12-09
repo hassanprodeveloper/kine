@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EditorProjectSchema, type EditorElement, type EditorProject } from '@kine/schema';
-import type { AssemblyEntry } from './assemble';
+import type { AssemblyEntry, AssemblySkip } from './assemble';
 import { buildAssembledProject } from './build';
 import { reconcile, rebuildDiff } from './reconcile';
 
@@ -10,6 +10,8 @@ const entry = (shotId: string, o: Partial<AssemblyEntry> = {}): AssemblyEntry =>
   takeNo: 1, assetId: `a-${shotId}`, durationMs: 1000, ...o, shotId,
 });
 const plan = (...e: AssemblyEntry[]) => ({ entries: e });
+const skip = (shotId: string, o: Partial<AssemblySkip> = {}): AssemblySkip => ({ sceneId: 'sc1', sceneNo: 1, sceneTitle: 'INT. ROOM', shotNo: 1, durationMs: 1000, ...o, shotId });
+const planS = (entries: AssemblyEntry[], ...skipped: AssemblySkip[]) => ({ entries, skipped });
 const main = (p: EditorProject) => p.tracks.main.elements;
 const byId = (p: EditorProject, id: string) => main(p).find((e) => e.id === id)!;
 const starts = (p: EditorProject) => main(p).map((e) => [e.id, e.startTime]);
@@ -18,7 +20,7 @@ const edit = (p: EditorProject, id: string, patch: Record<string, unknown>): Edi
   ...p, tracks: { ...p.tracks, main: { ...p.tracks.main, elements: main(p).map((e) => (e.id === id ? ({ ...e, ...patch } as EditorElement) : e)) } },
 });
 const userClip = (p: EditorProject, id: string, patch: Record<string, unknown> = {}) => edit(p, id, { origin: 'user', trimStart: 6000, duration: D - 6000, startTime: D + 30000, ...patch });
-const run = (project: EditorProject, pl: ReturnType<typeof plan>, accept: string[] = []) => reconcile({ project, plan: pl, fps: 24, accept });
+const run = (project: EditorProject, pl: { entries: AssemblyEntry[]; skipped?: AssemblySkip[] }, accept: string[] = []) => reconcile({ project, plan: pl, fps: 24, accept });
 
 describe('reconcile (auto clips)', () => {
   it('no difference gives no changes', () => {
@@ -199,5 +201,75 @@ describe('rebuildDiff', () => {
   });
   it('lists inserts', () => {
     expect(rebuildDiff(base(), plan(entry('x'), entry('y'), entry('z'), entry('n')), 24).changes).toEqual([{ kind: 'insert', elementId: 'clip-n', name: 'S001_SH01_T01' }]);
+  });
+});
+
+describe('reconcile (placeholders)', () => {
+  const e = (id: string, n: number, o: Partial<AssemblyEntry> = {}) => entry(id, { shotNo: n, ...o });
+  const withSlot = () => buildAssembledProject(planS([e('x', 1), e('z', 3)], skip('y', { shotNo: 2 })), 24);
+  const dur = (p: EditorProject) => main(p).reduce((m, el) => Math.max(m, el.startTime + el.duration), 0);
+  it('no difference gives no changes', () => {
+    const r = run(withSlot(), planS([e('x', 1), e('z', 3)], skip('y', { shotNo: 2 })));
+    expect(r.changes).toEqual([]);
+    expect(r.project).toEqual(withSlot());
+  });
+  it('inserts a slot for a skip with no linked element', () => {
+    const r = run(buildAssembledProject(planS([e('x', 1), e('z', 3)]), 24), planS([e('x', 1), e('z', 3)], skip('y', { shotNo: 2 })));
+    expect(r.changes[0]).toEqual({ kind: 'insert', elementId: 'clip-y', name: 'S001_SH02' });
+    expect(starts(r.project)).toEqual([['clip-x', 0], ['clip-y', D], ['clip-z', 2 * D]]);
+    expect(r.project.markers).toHaveLength(1);
+    expect(EditorProjectSchema.safeParse(r.project).success).toBe(true);
+  });
+  it('a slot becomes a clip in place: same id and start, later auto elements ripple by the difference', () => {
+    const r = run(withSlot(), planS([e('x', 1), e('y', 2, { durationMs: 3000 }), e('z', 3)]));
+    expect(r.changes.filter((c) => c.kind !== 'move')).toEqual([{ kind: 'replace', elementId: 'clip-y', name: 'S001_SH02_T01' }]);
+    expect(byId(r.project, 'clip-y')).toMatchObject({ type: 'video', startTime: D, duration: 3 * D, origin: 'auto', assetId: 'a-y' });
+    expect(byId(r.project, 'clip-z').startTime).toBe(4 * D);
+    expect(EditorProjectSchema.safeParse(r.project).success).toBe(true);
+  });
+  it('length stays stable as each skip becomes an entry (asset duration = shot duration)', () => {
+    const sk = (id: string, n: number) => skip(id, { shotNo: n, durationMs: 1000 });
+    let project = buildAssembledProject(planS([], sk('x', 1), sk('y', 2), sk('z', 3)), 24);
+    const total = dur(project);
+    expect(total).toBe(3 * D);
+    const done: AssemblyEntry[] = [];
+    for (const [id, n] of [['y', 2], ['z', 3], ['x', 1]] as const) {
+      done.push(e(id, n, { durationMs: 1000 }));
+      done.sort((a, b) => a.shotNo - b.shotNo);
+      const rest = ['x', 'y', 'z'].filter((s) => !done.some((d) => d.shotId === s)).map((s) => sk(s, 'xyz'.indexOf(s) + 1));
+      const r = run(project, planS([...done], ...rest));
+      project = r.project;
+      expect(dur(project)).toBe(total);
+      expect(r.changes.filter((c) => c.kind !== 'replace')).toEqual([]);
+    }
+    expect(main(project).every((el) => el.type === 'video')).toBe(true);
+  });
+  it('an auto clip whose entry became a skip is replaced in place by a slot', () => {
+    const r = run(base(), planS([e('x', 1), e('z', 3)], skip('y', { shotNo: 2 })));
+    expect(r.changes).toEqual([{ kind: 'replace', elementId: 'clip-y', name: 'S001_SH02' }]);
+    expect(byId(r.project, 'clip-y')).toMatchObject({ type: 'placeholder', startTime: D, shotId: 'y' });
+    expect(starts(r.project)).toEqual([['clip-x', 0], ['clip-y', D], ['clip-z', 2 * D]]);
+  });
+  it('a slot whose shot is gone is removed and later clips close the gap', () => {
+    const r = run(withSlot(), planS([e('x', 1), e('z', 3)]));
+    expect(r.changes.map((c) => [c.kind, c.elementId])).toEqual([['remove', 'clip-y'], ['move', 'clip-z']]);
+    expect(starts(r.project)).toEqual([['clip-x', 0], ['clip-z', D]]);
+  });
+  it('a user clip linked to a skipped shot gets no slot and is untouched', () => {
+    const p = userClip(base(), 'clip-y');
+    const r = run(p, planS([e('x', 1), e('z', 3)], skip('y', { shotNo: 2 })));
+    expect(byId(r.project, 'clip-y')).toEqual(byId(p, 'clip-y'));
+    expect(main(r.project).filter((el) => el.type === 'placeholder')).toEqual([]);
+    expect(r.offers.map((o) => o.kind)).toEqual(['remove']);
+  });
+  it('a user clip next to a slot is untouched', () => {
+    const p = edit(withSlot(), 'clip-z', { origin: 'user', startTime: 5 * D });
+    const r = run(p, planS([e('x', 1), e('z', 3)], skip('y', { shotNo: 2 })));
+    expect(byId(r.project, 'clip-z')).toEqual(byId(p, 'clip-z'));
+    expect(byId(r.project, 'clip-y')).toEqual(byId(p, 'clip-y'));
+  });
+  it('rebuildDiff reports a slot as an insert', () => {
+    const r = rebuildDiff(buildAssembledProject(planS([e('x', 1)]), 24), planS([e('x', 1)], skip('y', { shotNo: 2 })), 24);
+    expect(r.changes).toEqual([{ kind: 'insert', elementId: 'clip-y', name: 'S001_SH02' }]);
   });
 });

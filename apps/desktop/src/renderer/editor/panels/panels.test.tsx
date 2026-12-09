@@ -74,4 +74,19 @@ describe('Media and Properties panels (DL-134)', () => {
     expect(screen.getByText('Select a clip to see its properties')).toBeTruthy();
     expect(shotTake('intro')).toBe('—');
   });
+
+  it('Properties shows Name, Start, Duration and Status for a placeholder', () => {
+    const { store, ui } = setup();
+    const project = film();
+    project.tracks.main.elements.push({ type: 'placeholder', id: 'ph', name: 'S002_SH02', startTime: 3 * 48 * F, duration: 24 * F, trimStart: 0, trimEnd: 0, hidden: false, origin: 'auto', shotId: 'shX', sceneId: 's2' });
+    store.setState({ project });
+    store.getState().select('ph');
+    render(ui);
+    const v = (label: string) => screen.getByText(label).closest('div')!.querySelector('dd')!.textContent;
+    expect(screen.getByRole('heading', { name: 'S002_SH02' })).toBeTruthy();
+    expect(v('Start')).toBe('00:00:06:00');
+    expect(v('Duration')).toBe('00:00:01:00');
+    expect(v('Status')).toBe('No ready take');
+    expect(screen.queryByText('Source in')).toBeNull();
+  });
 });

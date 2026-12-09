@@ -39,8 +39,20 @@ describe("editor project", () => {
     expect(EditorProjectSchema.safeParse({ ...emptyEditorProject(), extra: 1 }).success).toBe(false);
     expect(EditorProjectSchema.safeParse(withMain(clip({ extra: 1 }))).success).toBe(false);
   });
-  it("rejects version 2", () => {
-    expect(EditorProjectSchema.safeParse({ ...emptyEditorProject(), version: 2 }).success).toBe(false);
+  it("rejects version 3", () => {
+    expect(EditorProjectSchema.safeParse({ ...emptyEditorProject(), version: 3 }).success).toBe(false);
+  });
+  it("parses a placeholder on main; rejects it on overlay, with origin user, and with a duplicate id", () => {
+    const ph = (over: Record<string, unknown> = {}) => ({
+      id: "clip-s1", name: "S001_SH01", type: "placeholder", startTime: 0, duration: 120000, trimStart: 0, trimEnd: 0,
+      hidden: false, origin: "auto", shotId: "s1", sceneId: "sc1", ...over,
+    });
+    expect(EditorProjectSchema.safeParse(withMain(ph())).success).toBe(true);
+    expect(EditorProjectSchema.safeParse(withOverlay(ph())).success).toBe(false);
+    expect(EditorProjectSchema.safeParse(withMain(ph({ origin: "user" }))).success).toBe(false);
+    const dup = emptyEditorProject();
+    dup.tracks.main.elements = [ph(), ph({ startTime: 120000 })] as never;
+    expect(EditorProjectSchema.safeParse(dup).success).toBe(false);
   });
   it("editor.save payload defaults origin to user", () => {
     const r = EditorSaveCommandPayloadSchema.parse({ project: emptyEditorProject(), baseRev: 0 });

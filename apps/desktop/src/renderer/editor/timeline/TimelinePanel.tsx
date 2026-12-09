@@ -8,6 +8,7 @@ import { IconButton, Slider, Text } from '../../ui/kit';
 import { useEditor } from '../store/context';
 import { clipCount, projectDuration, sceneOf } from '../store/selectors';
 import styles from './Timeline.module.css';
+import { Placeholder } from './Placeholder';
 import { TimelineClip } from './TimelineClip';
 import { TimelinePlayhead } from './TimelinePlayhead';
 import { TimelineRuler } from './TimelineRuler';
@@ -165,9 +166,13 @@ export default function TimelinePanel() {
                 <Text>{t === project.tracks.main ? 'Main' : t.name}</Text>
               </div>
               <div className={`${styles.lane} ${styles.track}`} style={{ width: laneWidth }}>
-                {t.elements.map((el) => (
+                {t.elements.map((el) =>
+                  el.type === 'placeholder' ? (
+                    <Placeholder key={el.id} element={el} left={timeToX(el.startTime, zoom)} width={Math.max(1, timeToX(el.duration, zoom))} scene={sceneLabel(el.id)} selected={selectedId === el.id} onSelect={select} />
+                  ) : (
                   <TimelineClip key={el.id} element={el} projectId={projectId} left={timeToX(el.startTime, zoom)} width={Math.max(1, timeToX(el.duration, zoom))} scene={sceneLabel(el.id)} selected={selectedId === el.id} onSelect={select} />
-                ))}
+                  )
+                )}
               </div>
             </div>
           ))}

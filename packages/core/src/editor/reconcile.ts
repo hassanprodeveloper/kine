@@ -2,8 +2,8 @@
 // assembly plan. Pure; never moves, replaces or deletes an `origin:'user'` clip (it returns an offer instead).
 import type { EditorElement, EditorProject, EditorSyncChange, EditorSyncOffer } from '@kine/schema';
 import { ticksPerFrame } from '@kine/schema';
-import type { AssemblyEntry } from './assemble';
-import { buildAssembledProject, clipName, entryDuration, makeClip, sceneMarkerLabel, type EditorVideoClip } from './build';
+import type { AssemblyEntry, AssemblySkip } from './assemble';
+import { buildAssembledProject, clipName, entryDuration, filmOrder, makeClip, makePlaceholder, sceneMarkerLabel, type AssemblyPlan, type EditorVideoClip } from './build';
 
 type Fps = 24 | 25 | 30;
 const keyOf = (s: { shotId: string; cardId: string }) => `${s.shotId}\u0000${s.cardId}`;
@@ -27,27 +27,43 @@ function withMedia(el: EditorVideoClip, e: AssemblyEntry, fps: Fps, keepTrims: b
   };
 }
 
-export function reconcile(args: { project: EditorProject; plan: { entries: AssemblyEntry[] }; fps: Fps; accept?: readonly string[] }): {
+export function reconcile(args: { project: EditorProject; plan: AssemblyPlan; fps: Fps; accept?: readonly string[] }): {
   project: EditorProject;
   changes: EditorSyncChange[];
   offers: EditorSyncOffer[];
 } {
   const { project, plan, fps } = args;
   const acc = new Set(args.accept ?? []);
-  const entries = plan.entries;
+  const film = filmOrder(plan);
+  const entries = film.map((s) => s.entry);
+  const skipAt = new Map<string, number>(); // shotId -> film index of its skip
   const changes: EditorSyncChange[] = [];
   const offers: EditorSyncOffer[] = [];
   const change = (kind: EditorSyncChange['kind'], el: EditorElement) => changes.push({ kind, elementId: el.id, name: el.name });
 
   const entryIdx = new Map<string, number>();
-  entries.forEach((e, i) => entryIdx.set(keyOf(e), i));
+  film.forEach((s, i) => (s.entry ? entryIdx.set(keyOf(s.entry), i) : skipAt.set(s.skip.shotId, i)));
+  const skipOf = (i: number): AssemblySkip => film[i]!.skip!;
+  // a shot with any stored linked element (clip or slot, any origin, any track) gets no new slot
+  const linkedShots = new Set<string>();
+  for (const t of [project.tracks.main, ...project.tracks.overlay, ...project.tracks.audio])
+    for (const el of t.elements) {
+      if (el.type === 'video' && el.source) linkedShots.add(el.source.shotId);
+      if (el.type === 'placeholder') linkedShots.add(el.shotId);
+    }
+  const skipClaimed = new Set<number>();
 
   // 1. classify the stored main elements
   const items: Item[] = [];
   const claimed = new Set<number>();
   const replaced = new Set<string>();
+  const slots: EditorElement[] = [];
   for (const el of project.tracks.main.elements) {
     const src = el.type === 'video' ? el.source : null;
+    if (el.type === 'placeholder') {
+      slots.push(el);
+      continue;
+    }
     if (el.type !== 'video' || !src) {
       items.push({ el, idx: null, auto: false });
       continue;
@@ -55,7 +71,14 @@ export function reconcile(args: { project: EditorProject; plan: { entries: Assem
     const idx = entryIdx.get(keyOf(src));
     if (idx === undefined) {
       // linked, but its entry is gone
-      if (el.origin === 'auto' || acc.has(`remove:${el.id}`)) change('remove', el);
+      const si = skipAt.get(src.shotId);
+      if (el.origin === 'auto' && si !== undefined && !skipClaimed.has(si)) {
+        skipClaimed.add(si);
+        const ph = makePlaceholder(skipOf(si), fps, el.id, el.startTime);
+        replaced.add(el.id);
+        change('replace', ph);
+        items.push({ el: ph, idx: si, auto: true });
+      } else if (el.origin === 'auto' || acc.has(`remove:${el.id}`)) change('remove', el);
       else {
         offers.push({ id: `remove:${el.id}`, kind: 'remove', elementId: el.id, name: el.name, newName: null });
         items.push({ el, idx: null, auto: false });
@@ -91,13 +114,42 @@ export function reconcile(args: { project: EditorProject; plan: { entries: Assem
       }
     }
   }
+  // stored slots: kept (refreshed), replaced by a clip when the shot got an entry, or removed
+  for (const el of slots as Extract<EditorElement, { type: 'placeholder' }>[]) {
+    const ei = film.findIndex((s, i) => s.entry !== undefined && s.entry.shotId === el.shotId && !claimed.has(i));
+    if (ei >= 0) {
+      claimed.add(ei);
+      const clip = makeClip(film[ei]!.entry!, fps, el.id, el.startTime);
+      replaced.add(el.id);
+      change('replace', clip);
+      items.push({ el: clip, idx: ei, auto: true });
+      continue;
+    }
+    const si = skipAt.get(el.shotId);
+    if (si !== undefined && !skipClaimed.has(si)) {
+      skipClaimed.add(si);
+      const fresh = makePlaceholder(skipOf(si), fps, el.id, el.startTime);
+      items.push({ el: fresh, idx: si, auto: true });
+    } else change('remove', el);
+  }
   const used = new Set<string>();
   const collect = (els: readonly EditorElement[]) => els.forEach((x) => used.add(x.id));
   collect(project.tracks.main.elements);
   project.tracks.overlay.forEach((t) => collect(t.elements));
   project.tracks.audio.forEach((t) => collect(t.elements));
   const inserted = new Set<string>();
-  entries.forEach((e, idx) => {
+  film.forEach((slot, idx) => {
+    if (slot.skip) {
+      if (skipClaimed.has(idx) || linkedShots.has(slot.skip.shotId)) return;
+      const id = ['', `-${idx}`].map((x) => `clip-${slot.skip!.shotId}${x}`).find((c) => !used.has(c)) ?? `clip-${slot.skip.shotId}-slot-${idx}`;
+      used.add(id);
+      const ph = makePlaceholder(slot.skip, fps, id, 0);
+      inserted.add(id);
+      change('insert', ph);
+      items.push({ el: ph, idx, auto: true });
+      return;
+    }
+    const e = slot.entry;
     if (claimed.has(idx)) return;
     let id = `clip-${e.shotId}`;
     if (used.has(id)) id = `clip-${e.shotId}-${e.cardId}`;
@@ -119,7 +171,7 @@ export function reconcile(args: { project: EditorProject; plan: { entries: Assem
     for (const it of items) if (it.idx !== null) byIdx.set(it.idx, it);
     for (const it of fixed) pos.set(it, it.el.startTime);
     let cursor = 0;
-    for (let i = 0; i < entries.length; i++) {
+    for (let i = 0; i < film.length; i++) {
       const it = byIdx.get(i);
       if (!it) continue;
       if (!isAuto(it)) {
@@ -173,12 +225,17 @@ export function reconcile(args: { project: EditorProject; plan: { entries: Assem
   const sorted = result.map((el, i) => ({ el, i })).sort((a, b) => a.el.startTime - b.el.startTime || a.i - b.i).map((x) => x.el);
 
   // 4. scene markers (A-E2-4)
-  const firstOfScene = new Map<string, { time: number; entry: AssemblyEntry }>();
+  const firstOfScene = new Map<string, { time: number; entry: { sceneNo: number; sceneTitle: string } }>();
   for (const el of sorted) {
-    if (el.type !== 'video' || !el.source) continue;
-    const idx = entryIdx.get(keyOf(el.source));
-    if (idx === undefined) continue;
-    const e = entries[idx]!;
+    let e: { sceneId: string; sceneNo: number; sceneTitle: string } | undefined;
+    if (el.type === 'video' && el.source) {
+      const idx = entryIdx.get(keyOf(el.source));
+      e = idx === undefined ? undefined : entries[idx];
+    } else if (el.type === 'placeholder') {
+      const si = skipAt.get(el.shotId);
+      e = si === undefined ? undefined : skipOf(si);
+    }
+    if (!e) continue;
     if (!firstOfScene.has(e.sceneId)) firstOfScene.set(e.sceneId, { time: el.startTime, entry: e });
   }
   const placed = new Set<string>();
@@ -206,7 +263,7 @@ export function reconcile(args: { project: EditorProject; plan: { entries: Assem
 }
 
 // "Rebuild from canvas": the freshly built assembled project, plus the change list against the stored one.
-export function rebuildDiff(project: EditorProject, plan: { entries: AssemblyEntry[] }, fps: Fps): { project: EditorProject; changes: EditorSyncChange[] } {
+export function rebuildDiff(project: EditorProject, plan: AssemblyPlan, fps: Fps): { project: EditorProject; changes: EditorSyncChange[] } {
   const built = buildAssembledProject(plan, fps);
   const next: EditorProject = { ...built, tracks: { ...built.tracks, overlay: project.tracks.overlay, audio: project.tracks.audio } };
   const oldById = new Map(project.tracks.main.elements.map((e) => [e.id, e]));
@@ -216,7 +273,7 @@ export function rebuildDiff(project: EditorProject, plan: { entries: AssemblyEnt
   for (const n of next.tracks.main.elements) {
     const o = oldById.get(n.id);
     if (!o) changes.push({ kind: 'insert', elementId: n.id, name: n.name });
-    else if ('assetId' in o && 'assetId' in n && o.assetId !== n.assetId) changes.push({ kind: 'replace', elementId: n.id, name: n.name });
+    else if (o.type !== n.type || ('assetId' in o && 'assetId' in n && o.assetId !== n.assetId)) changes.push({ kind: 'replace', elementId: n.id, name: n.name });
     else if (o.startTime !== n.startTime || o.duration !== n.duration) changes.push({ kind: 'move', elementId: n.id, name: n.name });
   }
   return { project: next, changes };

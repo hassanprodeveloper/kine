@@ -26,7 +26,7 @@ describe('planAssembly', () => {
     sql("UPDATE shot SET order_key = '0' WHERE id = 'z'");
     sql("UPDATE shot SET order_key = 'a3' WHERE id = 'x'");
     const r = plan();
-    expect(r.skipped).toEqual([{ sceneId: 'B', sceneNo: 1, shotId: 'z', shotNo: 1 }]);
+    expect(r.skipped).toEqual([{ sceneId: 'B', sceneNo: 1, sceneTitle: 'Untitled scene', shotId: 'z', shotNo: 1, durationMs: 4000 }]);
     expect(r.entries.map((e) => [e.shotId, e.shotNo])).toEqual([['y', 2], ['x', 3], ['a1', 1]]);
   });
   it('skips a deleted card', () => {

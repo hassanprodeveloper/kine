@@ -523,7 +523,7 @@ function withEditorView(base: LiveSeed): LiveSeed {
 }
 
 /** E1-T02b: what `buildAssembledProject` would store (A-E1-4): a 2.000 s clip per shot with a selected take and poster, scene then shot order, one marker per scene. */
-function assembledEditorProject(base: LiveSeed): EditorProject {
+function assembledEditorProject(base: LiveSeed, opts: { placeholders: boolean } = { placeholders: false }): EditorProject {
   const project = emptyEditorProject();
   const frame = TICKS_PER_SECOND / 24;
   const clipTicks = 2 * TICKS_PER_SECOND;
@@ -538,8 +538,16 @@ function assembledEditorProject(base: LiveSeed): EditorProject {
         const card = snap.cards.find((c) => c.shot_id === shot.id && c.kind === 'shot_video' && c.selected_take_id !== null);
         const take = card === undefined ? undefined : snap.takes.find((x) => x.id === card.selected_take_id);
         const assetId = take?.output_asset_id ?? null;
-        if (card === undefined || take === undefined || assetId === null || base.media?.[assetId]?.kind !== 'poster') return;
+        const ready = card !== undefined && take !== undefined && assetId !== null && base.media?.[assetId]?.kind === 'poster';
+        if (!ready && !opts.placeholders) return;
         if (!project.markers.some((m) => m.sceneId === scene.id)) project.markers.push({ id: `scene-${scene.id}`, time: t, label: `S${pad(si + 1, 2)} · ${scene.slugline ?? 'Untitled scene'}`, sceneId: scene.id });
+        if (!ready) {
+          // E2-T02: a "generating" slot of the shot's duration (A-E2-1) for a shot without a ready take.
+          const slotTicks = shot.duration_sec > 0 ? Math.max(frame, Math.round((shot.duration_sec * TICKS_PER_SECOND) / frame) * frame) : clipTicks; // a seeded shot may carry no duration: use the clip length
+          project.tracks.main.elements.push({ type: 'placeholder', id: `clip-${shot.id}`, name: `S${pad(si + 1, 3)}_SH${pad(shotIndex + 1, 2)}`, startTime: t, duration: slotTicks, trimStart: 0, trimEnd: 0, hidden: false, origin: 'auto', shotId: shot.id, sceneId: scene.id });
+          t += slotTicks;
+          return;
+        }
         project.tracks.main.elements.push({ type: 'video', id: `clip-${shot.id}`, name: `S${pad(si + 1, 3)}_SH${pad(shotIndex + 1, 2)}_T${pad(take.number, 2)}`, startTime: t, duration: clipTicks, trimStart: 0, trimEnd: 0, hidden: false, muted: false, origin: 'auto', assetId, source: { shotId: shot.id, cardId: card.id, takeId: take.id, assetId } });
         t += Math.max(frame, clipTicks);
       });
@@ -550,6 +558,23 @@ function assembledEditorProject(base: LiveSeed): EditorProject {
 /** E1-T02b: the Editor view over the full pipeline; the first `editor.assemble` stores `editorAssembled`. */
 function editorFilmSeed(base: LiveSeed): LiveSeed {
   return { ...withEditorView(base), editorAssembled: assembledEditorProject(base) };
+}
+
+/**
+ * E2-T02: `editor-film` with "generating" slots. The second shot's card loses its selected take and has one `generating` take, so one
+ * "Generating…" slot sits between two clips; a shot that never had a selected take is a "No ready take" slot.
+ */
+function editorGeneratingSeed(base: LiveSeed): LiveSeed {
+  const snap = base.snapshot;
+  const sceneOrder = [...snap.scenes].sort((a, b) => (a.order_key < b.order_key ? -1 : 1));
+  const ordered = sceneOrder.flatMap((sc) => snap.shots.filter((sh) => sh.scene_id === sc.id).sort((a, b) => (a.order_key < b.order_key ? -1 : 1)));
+  const second = ordered[1];
+  const card = second === undefined ? undefined : snap.cards.find((c) => c.shot_id === second.id && c.kind === 'shot_video');
+  if (card === undefined) throw new Error('live seed: editor-generating needs a second shot with a video card');
+  const takes = snap.takes.map((t) => (t.id === card.selected_take_id ? { ...t, status: 'generating' as const, output_asset_id: null, finished_at: null } : t));
+  const cards = snap.cards.map((c) => (c.id === card.id ? { ...c, selected_take_id: null } : c));
+  const next: LiveSeed = { ...base, snapshot: { ...snap, cards, takes } };
+  return { ...withEditorView(next), editorAssembled: assembledEditorProject(next, { placeholders: true }) };
 }
 
 /** The Script panel open on the Script node (`ulid(10)`), view mode. */
@@ -1145,6 +1170,7 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'editor-empty': withEditorView(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   // E1-T02b: the Editor view over the full pipeline: the first open assembles the approved shots.
   'editor-film': editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
+  'editor-generating': editorGeneratingSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   // A-U13-6: the same screen with the Script panel open on the Script node (DL-133 (2)).
   'script-panel': withScriptPanel(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   'script-panel-draft': withScriptPanelDraft(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),

@@ -35,8 +35,10 @@ export interface AssemblyEntry {
 export interface AssemblySkip {
   sceneId: string;
   sceneNo: number;
+  sceneTitle: string;
   shotId: string;
   shotNo: number;
+  durationMs: number;
 }
 
 interface Sql {
@@ -125,7 +127,7 @@ export function planAssembly(rows: readonly AssemblyRow[]): { entries: AssemblyE
         )
         .sort((a, b) => cmp(a.cardId!, b.cardId!));
       if (usable.length === 0) {
-        skipped.push({ sceneId, sceneNo, shotId, shotNo });
+        skipped.push({ sceneId, sceneNo, sceneTitle, shotId, shotNo, durationMs: Math.round(sh.durationSec * 1000) });
         return;
       }
       for (const r of usable) {

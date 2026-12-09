@@ -17,7 +17,7 @@ import { answerQuery, createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
   it('covers the six seeded screens, the C6 retry seed and the Home seed', () => {
-    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-film-settings', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'editor-empty', 'editor-film', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review', 'script-panel', 'script-panel-draft', 'shot-cuts', 'shot-fix-issues', 'shot-fix-issues-fails', 'shot-fix-override', 'shot-fix-override-refused', 'shot-write-prompt', 'shot-write-prompt-spec']);
+    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-film-settings', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'editor-empty', 'editor-film', 'editor-generating', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review', 'script-panel', 'script-panel-draft', 'shot-cuts', 'shot-fix-issues', 'shot-fix-issues-fails', 'shot-fix-override', 'shot-fix-override-refused', 'shot-write-prompt', 'shot-write-prompt-spec']);
   });
 
   for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
@@ -722,5 +722,27 @@ describe('editor-film seed (E1-T02b)', () => {
       expect(c.duration).toBe(240_000);
     }
     expect(seed.ui?.view).toBe('editor');
+  });
+});
+
+describe('editor-generating seed (E2-T02)', () => {
+  const seed = LIVE_SEEDS['editor-generating']!;
+  const project = EditorProjectSchema.parse(seed.editorAssembled);
+  const els = project.tracks.main.elements;
+  it('editor-film stays without slots', () => {
+    expect(EditorProjectSchema.parse(LIVE_SEEDS['editor-film']!.editorAssembled).tracks.main.elements.every((e) => e.type === 'video')).toBe(true);
+  });
+  it('has a generating slot between two clips, named S001_SH02, over a card with a generating take', () => {
+    const i = els.findIndex((e) => e.type === 'placeholder');
+    expect(i).toBe(1);
+    expect(els[0]!.type).toBe('video');
+    expect(els[2]!.type).toBe('video');
+    const slot = els[i]!;
+    expect(slot.name).toBe('S001_SH02');
+    const card = seed.snapshot.cards.find((c) => c.shot_id === (slot.type === 'placeholder' ? slot.shotId : ''))!;
+    expect(card.selected_take_id).toBeNull();
+    expect(seed.snapshot.takes.filter((t) => t.card_id === card.id).map((t) => t.status)).toContain('generating');
+    expect(slot.startTime).toBe(els[0]!.startTime + els[0]!.duration);
+    expect(els[2]!.startTime).toBe(slot.startTime + slot.duration);
   });
 });
