@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EditorProjectSchema, emptyEditorProject, EditorSaveCommandPayloadSchema } from "./index";
+import { EditorProjectSchema, emptyEditorProject, EditorSaveCommandPayloadSchema, EditorSyncChangeSchema, EditorSyncOfferSchema } from "./index";
 
 const clip = (over: Record<string, unknown> = {}) => ({
   id: "e1", name: "c", type: "video", startTime: 0, duration: 120000, trimStart: 0, trimEnd: 0,
@@ -45,5 +45,15 @@ describe("editor project", () => {
   it("editor.save payload defaults origin to user", () => {
     const r = EditorSaveCommandPayloadSchema.parse({ project: emptyEditorProject(), baseRev: 0 });
     expect(r.origin).toBe("user");
+  });
+  it("parses a sync change and rejects an unknown kind", () => {
+    expect(EditorSyncChangeSchema.safeParse({ kind: "insert", elementId: "e", name: "n" }).success).toBe(true);
+    expect(EditorSyncChangeSchema.safeParse({ kind: "swap", elementId: "e", name: "n" }).success).toBe(false);
+  });
+  it("parses a sync offer with a null or string newName and rejects an unknown kind", () => {
+    const o = { id: "remove:e", kind: "remove", elementId: "e", name: "n", newName: null };
+    expect(EditorSyncOfferSchema.safeParse(o).success).toBe(true);
+    expect(EditorSyncOfferSchema.safeParse({ ...o, kind: "swap", newName: "m" }).success).toBe(true);
+    expect(EditorSyncOfferSchema.safeParse({ ...o, kind: "insert" }).success).toBe(false);
   });
 });

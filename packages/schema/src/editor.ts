@@ -80,6 +80,23 @@ export const EditorProjectSchema = z
   });
 export type EditorProject = z.infer<typeof EditorProjectSchema>;
 
+// Sync results (E2-T01): what the reconciler changed, and what it only offers for user-edited clips.
+export const EditorSyncChangeSchema = z.strictObject({
+  kind: z.enum(["insert", "replace", "move", "remove"]),
+  elementId: z.string().min(1),
+  name: z.string(),
+});
+export type EditorSyncChange = z.infer<typeof EditorSyncChangeSchema>;
+
+export const EditorSyncOfferSchema = z.strictObject({
+  id: z.string().min(1),
+  kind: z.enum(["swap", "move", "remove"]),
+  elementId: z.string().min(1),
+  name: z.string(),
+  newName: z.string().nullable(),
+});
+export type EditorSyncOffer = z.infer<typeof EditorSyncOfferSchema>;
+
 export function emptyEditorProject(): EditorProject {
   return {
     version: EDITOR_PROJECT_VERSION,
