@@ -1,0 +1,77 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { emptyEditorProject, type EditorProject } from '@kine/schema';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { EditorStoreProvider } from '../store/context';
+import { createEditorStore } from '../store/editor-store';
+import MediaPanel from './MediaPanel';
+import PropertiesPanel, { shotTake } from './PropertiesPanel';
+
+afterEach(cleanup);
+
+const F = 5000; // one frame at 24 fps
+function film(): EditorProject {
+  const p = emptyEditorProject();
+  const clip = (i: number, name: string) => ({ type: 'video' as const, id: `c${i}`, name, startTime: i * 48 * F, duration: 48 * F, trimStart: 2 * F, trimEnd: 0, hidden: false, muted: false, origin: 'auto' as const, assetId: `a${i}`, source: null });
+  p.tracks.main.elements = [clip(0, 'S001_SH01_T01'), clip(1, 'S001_SH02_T03'), clip(2, 'S002_SH01_T01')];
+  p.markers = [
+    { id: 'm1', time: 0, label: 'S01 · Intro', sceneId: 's1' },
+    { id: 'm2', time: 2 * 48 * F, label: 'S02 · Chase', sceneId: 's2' },
+  ];
+  return p;
+}
+
+function setup() {
+  const store = createEditorStore({ query: vi.fn(), command: vi.fn() } as never, 'p1');
+  store.setState({ status: 'ready', project: film(), rev: 1 });
+  const ui = (
+    <EditorStoreProvider store={store}>
+      <MediaPanel />
+      <PropertiesPanel />
+    </EditorStoreProvider>
+  );
+  return { store, ui };
+}
+
+describe('Media and Properties panels (DL-134)', () => {
+  it('lists one row per clip under its scene header', () => {
+    render(setup().ui);
+    const list = screen.getByRole('grid', { name: 'Film clips' });
+    const rows = within(list).getAllByRole('row').filter((r) => /_SH\d+_T\d+/.test(r.getAttribute('aria-label') ?? ''));
+    expect(rows).toHaveLength(3);
+    expect(within(list).getByText('S01 · Intro')).toBeTruthy();
+    expect(within(list).getByText('S02 · Chase')).toBeTruthy();
+    expect(within(list).getByRole('row', { name: 'S001_SH02_T03, 00:00:02:00' })).toBeTruthy();
+  });
+
+  it('selecting a row sets selectedId and seeks to the clip start', () => {
+    const { store, ui } = setup();
+    render(ui);
+    fireEvent.click(screen.getByRole('row', { name: /S002_SH01_T01/ }));
+    expect(store.getState().selectedId).toBe('c2');
+    expect(store.getState().currentTime).toBe(2 * 48 * F);
+  });
+
+  it('Properties shows each label with the element values', () => {
+    const { store, ui } = setup();
+    store.getState().select('c1');
+    render(ui);
+    const v = (label: string) => screen.getByText(label).closest('div')!.querySelector('dd')!.textContent;
+    expect(screen.getByRole('heading', { name: 'S001_SH02_T03' })).toBeTruthy();
+    expect(v('Scene')).toBe('S01 · Intro');
+    expect(v('Shot / Take')).toBe('SH02 · T03');
+    expect(v('Start')).toBe('00:00:02:00');
+    expect(v('Duration')).toBe('00:00:02:00');
+    expect(v('End')).toBe('00:00:04:00');
+    expect(v('Source in')).toBe('00:00:00:02');
+    expect(v('Source out')).toBe('00:00:02:02');
+    expect(v('Origin')).toBe('Auto-assembled');
+    expect(v('Frame rate')).toBe('24 fps');
+  });
+
+  it('no selection shows the quiet line; the shot/take parser has a fallback', () => {
+    render(setup().ui);
+    expect(screen.getByText('Select a clip to see its properties')).toBeTruthy();
+    expect(shotTake('intro')).toBe('—');
+  });
+});

@@ -15,6 +15,14 @@ Rule: copied files keep their MIT header; each card appends its copied files to 
 | `timeline/controllers/zoom-controller.ts` | `apps/desktop/src/renderer/editor/timeline/zoom-controller.ts` | E1-T03 | class reduced to pure `scrollAfterZoom` and `wheelZoomFactor`; DOM and view-state saving dropped |
 | `timeline/controllers/seek-controller.ts, playhead-controller.ts` | `apps/desktop/src/renderer/editor/timeline/seek-controller.ts, timeline/playhead-controller.ts` | E1-T03 | scrub session over a content-x callback (down, move, up) and the keep-playhead-visible scroll; snapping and the playhead-handle drag left for E3 |
 | `timeline/scale.ts, zoom-utils.ts, ruler-utils.ts, pixel-utils.ts` | `apps/desktop/src/renderer/editor/timeline/geometry.ts` | E1-T03 | constants and formulas (50 px/s, zoom 0.1–100, ×1.7, label 120 px, tick 18 px, exponential slider) rewritten over integer ticks and `EditorFps`; listed here because `geometry.ts` carries them (not in the card's file list, read for the constants only) |
+| `core/managers/playback-manager.ts` | `playback/playback-manager.ts` | E1-T04 | the wall-clock timer is replaced by the audio clock (`clock.ts`, new); drives the Kine store (`tick`/`seek`/`setPlaying`); EditorCore, volume, scrubbing dropped |
+| `core/managers/audio-manager.ts` | `playback/audio-manager.ts` | E1-T04 | reduced to one lazily created AudioContext and scheduling of mediabunny buffers of main-track clips; no gain, mixing or other tracks |
+| `core/managers/renderer-manager.ts` | `merged into playback/playback-manager.ts` | E1-T04 | draw only on a new frame index, latest request wins |
+| `services/renderer/canvas-renderer.ts` | `preview/canvas-renderer.ts` | E1-T04 | 2D canvas, contained draw; wasm compositor, frame descriptor, perf spans dropped |
+| `services/renderer/scene-builder.ts` | `preview/scene-builder.ts` | E1-T04 | main-track video and image clips only |
+| `services/renderer/resolve.ts` | `preview/resolve.ts` | E1-T04 | picks the active node and its source time; effects, masks, animations dropped |
+| `services/renderer/nodes/{base,root,visual,video,image}-node.ts` | `preview/nodes/*.ts` | E1-T04 | visual params cut to startTime/duration/trimStart; video node holds the Kine `assetId` (no File/url); image node is the type only |
+| `media/{mediabunny,audio,types}.ts` | `playback/decoder.ts` | E1-T04 | not copied: the decoder is new code on mediabunny 1.66.5 (`UrlSource`, `VideoSampleSink`, `AudioBufferSink`); `media/types.ts` unused |
 
 ## Paths per slice
 

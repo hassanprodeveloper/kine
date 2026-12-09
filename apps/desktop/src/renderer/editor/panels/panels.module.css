@@ -1,0 +1,118 @@
+/* E1-T05: Media and Properties panels. Every gap is a spacing token; rows start at the panel heading's x (panel padding only). */
+.quiet {
+  color: var(--text-secondary);
+}
+
+.list.list {
+  justify-content: stretch;
+  align-items: start;
+  align-content: start;
+  padding: 0;
+  min-height: 0;
+  max-height: none;
+  flex: 1 1 auto;
+  gap: var(--spacing-3);
+}
+
+.list.list > .section.section {
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  margin: 0;
+  gap: var(--spacing-1);
+}
+
+.list.list .header.header {
+  position: static;
+  margin: 0;
+  padding: var(--spacing-1) 0;
+  font-size: inherit;
+  font-weight: 600;
+  background: none;
+  border: 0;
+  --kit-shadow: none;
+  color: var(--text-secondary);
+}
+
+.row.row {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-1);
+  max-width: none;
+  --kit-shadow: none;
+  background: transparent;
+}
+
+.row .thumb {
+  width: 64px;
+  height: 36px;
+  padding: 0;
+  flex: none;
+  border-radius: var(--radius-xs);
+  object-fit: cover;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.row .name,
+.row .duration {
+  padding: 0;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row .duration {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.props {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  min-width: 0;
+  overflow: auto;
+}
+
+.clipName {
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.dl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  margin: 0;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: var(--spacing-2);
+}
+
+.pair dt,
+.pair dd {
+  margin: 0;
+}
+
+.label {
+  color: var(--text-secondary);
+}
+
+.value {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}

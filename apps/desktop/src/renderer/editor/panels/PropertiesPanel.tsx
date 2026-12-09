@@ -1,7 +1,48 @@
-// Properties slot (E1-T02b); E1-T05 fills it.
-import { Text } from '../../ui/kit';
-import styles from '../EditorScreen.module.css';
+// Properties panel (E1-T05): the selected clip, read-only. No inputs in E1; editing comes in E3.
+import { formatTimecode, type EditorElement } from '@kine/schema';
+import { Heading, Text } from '../../ui/kit';
+import { elementById, sceneOf } from '../store/selectors';
+import { useEditor } from '../store/context';
+import styles from './panels.module.css';
+
+/** `SH02 · T03` from a name like `S001_SH02_T03`; a dash when the name carries no numbers. */
+export function shotTake(name: string): string {
+  const m = /SH(\d+)\D+T(\d+)/i.exec(name);
+  return m === null ? '—' : `SH${m[1]} · T${m[2]}`;
+}
 
 export default function PropertiesPanel() {
-  return <Text className={styles.quiet}>Select a clip to see its properties</Text>;
+  const project = useEditor((s) => s.project);
+  const fps = useEditor((s) => s.fps);
+  const selectedId = useEditor((s) => s.selectedId);
+  const el: EditorElement | undefined = selectedId === null ? undefined : elementById(project, selectedId);
+  if (el === undefined) return <Text className={styles.quiet}>Select a clip to see its properties</Text>;
+
+  const scene = sceneOf(project, el.id);
+  const sceneLabel = project.markers.find((m) => m.sceneId === scene && scene !== null)?.label ?? '—';
+  const tc = (t: number) => formatTimecode(t, fps);
+  const rows: [string, string][] = [
+    ['Scene', sceneLabel],
+    ['Shot / Take', shotTake(el.name)],
+    ['Start', tc(el.startTime)],
+    ['Duration', tc(el.duration)],
+    ['End', tc(el.startTime + el.duration)],
+    ['Source in', tc(el.trimStart)],
+    ['Source out', tc(el.duration + el.trimStart)],
+    ['Origin', el.origin === 'auto' ? 'Auto-assembled' : 'Edited'],
+    ['Frame rate', `${fps} fps`],
+  ];
+  return (
+    <div className={styles.props}>
+      <Heading level={3} className={styles.clipName}>{el.name}</Heading>
+      <dl className={styles.dl}>
+        {rows.map(([label, value]) => (
+          <div key={label} className={styles.pair}>
+            <dt><Text className={styles.label}>{label}</Text></dt>
+            <dd><Text className={styles.value}>{value}</Text></dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
 }

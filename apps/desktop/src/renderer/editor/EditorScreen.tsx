@@ -20,6 +20,8 @@ export interface EditorScreenViewProps {
   state: EditorScreenState;
   toolbarStart?: ReactNode;
   onRetry(): void;
+  /** Escape with focus in the editor clears the selection (E1-T05). */
+  onEscape?(): void;
 }
 
 function Panel({ label, className, children }: { label: string; className: string; children?: ReactNode }) {
@@ -31,10 +33,10 @@ function Panel({ label, className, children }: { label: string; className: strin
   );
 }
 
-export function EditorScreenView({ state, toolbarStart, onRetry }: EditorScreenViewProps) {
+export function EditorScreenView({ state, toolbarStart, onRetry, onEscape }: EditorScreenViewProps) {
   const ready = state.kind === 'ready';
   return (
-    <div role="region" aria-label="Video editor" data-testid="editor-screen" className={styles.root}>
+    <div role="region" aria-label="Video editor" data-testid="editor-screen" className={styles.root} onKeyDownCapture={(e) => e.key === 'Escape' && onEscape?.()}>
       <Toolbar aria-label="Editor" className={styles.toolbar}>{toolbarStart}</Toolbar>
       <div className={styles.middle}>
         <Panel label="Media" className={styles.media}>{ready ? <MediaPanel /> : <Text className={styles.quiet}>No media yet</Text>}</Panel>
@@ -66,7 +68,7 @@ export default function EditorScreen({ projectId, toolbarStart }: { projectId: s
   const state: EditorScreenState = status === 'error' ? { kind: 'error', message: error ?? 'Could not load the editor' } : { kind: status };
   return (
     <EditorStoreProvider store={store}>
-      <EditorScreenView state={state} {...(toolbarStart === undefined ? {} : { toolbarStart })} onRetry={() => void store.getState().load()} />
+      <EditorScreenView state={state} {...(toolbarStart === undefined ? {} : { toolbarStart })} onRetry={() => void store.getState().load()} onEscape={() => store.getState().select(null)} />
     </EditorStoreProvider>
   );
 }
