@@ -107,7 +107,7 @@ Settings shows a setup checklist (CLI, each key, default models) with a pass/fai
 
 ## Canvas flow
 
-Pipeline: **Idea** (optional) → **Script** → **Elements** + **Scenes** → one **Shots** node per scene → **Film** → **Video editor** (planned). The canonical workflow is [`workflow-requirements.md`](kine-system-design-handoff/design/docs/workflow-requirements.md); this document links to it and does not repeat it.
+Pipeline: **Idea** (optional) → **Script** → **Elements** + **Scenes** → one **Shots** node per scene → **Film** → **Video editor** (DL-134). The canonical workflow is [`workflow-requirements.md`](kine-system-design-handoff/design/docs/workflow-requirements.md); this document links to it and does not repeat it.
 
 The approved script creates two kinds of node at the same time: the scene list, and one Elements node with a card for every character, prop and location (DL-70). Locked sheet variants and voices are attached automatically to every shot, so the creator never copies a reference by hand.
 
