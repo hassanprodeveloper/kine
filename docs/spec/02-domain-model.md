@@ -318,6 +318,17 @@ Rights and credits ledger, one row per entry the user stored (migration V12-T06)
 
 `credits.ledger` (03) adds derived rows that are not stored: one per distinct `take.model_id` + provider (kind `model`, ownership `generated`) and one per `asset` with origin `imported` (kind `asset`, ownership `user_owned`). A derived row becomes stored on its first `credits.upsert`. Code: `readCreditsLedger` in `packages/core/src/credits/ledger.ts`; schema `packages/schema/src/credits.ts`.
 
+### editor_project (E0, DL-134)
+The film's editor project, one row per film database (a film is one project DB; migration 0024, `id` CHECK = `'editor'`). The document is an `EditorProjectSchema` (`packages/schema/src/editor.ts`); `version` selects the migration step in `migrateEditorDoc` (`packages/core/src/editor/store.ts`). No row reads as the empty project at rev 0.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | always `editor` |
+| version | INTEGER | document version, `EDITOR_PROJECT_VERSION` on write |
+| doc_json | TEXT | the `EditorProjectSchema` document |
+| rev | INTEGER | optimistic revision; `editor.save` needs `baseRev` = stored rev and writes `baseRev + 1` |
+| updated_at | INTEGER | |
+
 ### studio_submission (Studio library only, DL-41)
 One row per Studio submit: prompt, enhancement state, options, attachments. Columns and indexes: [16 §4](16-studio.md#4-data-studio-library-dl-41). Lives in the Studio library's `project.db`; projects never write it (the table exists in every project.db because the schema is shared).
 

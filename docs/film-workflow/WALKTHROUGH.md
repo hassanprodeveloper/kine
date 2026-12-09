@@ -194,6 +194,7 @@ Commands:
 
 Commands:
 
+- `editor.save`
 - `idea.skip`
 - `node.update`
 - `node.place`
@@ -234,6 +235,7 @@ Commands:
 Queries:
 
 - `film.context`
+- `editor.get`
 
 ## exports
 

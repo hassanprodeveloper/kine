@@ -42,6 +42,7 @@ const expected: Record<string, string[]> = {
   lesson: ['id', 'take_id', 'text', 'status', 'category', 'scope_kind', 'scope_id', 'model_id', 'card_kind', 'evidence_count', 'applied_count', 'regress_count', 'created_at', 'updated_at', 'last_applied_at'],
   idea: ['id', 'node_id', 'premise', 'genre', 'tone', 'target_length_min', 'audience', 'logline', 'synopsis', 'acts_json', 'updated_at'],
   credit_entry: ['id', 'kind', 'name', 'source', 'licence', 'ownership', 'asset_id', 'model_id', 'cleared', 'note', 'created_at', 'updated_at'],
+  editor_project: ['id', 'version', 'doc_json', 'rev', 'updated_at'],
   export_job: ['id', 'kind', 'params_json', 'state', 'progress', 'out_dir', 'tmp_rel_path', 'out_rel_path', 'error_json', 'created_at', 'updated_at', 'finished_at'],
   issue: ['id', 'take_id', 'card_kind', 'model_id', 'subject_ids_json', 'category', 'severity', 'description', 'fix_instruction', 'likely_cause', 'source', 'note', 'pin_json', 'resolved_by_take_id', 'lesson_id', 'created_at'],
   kv: ['key', 'value_json'],
@@ -58,8 +59,8 @@ const expected: Record<string, string[]> = {
   shot_cut: ['id', 'shot_id', 'ord', 'start_sec', 'end_sec', 'framing', 'angle', 'move', 'action', 'dialogue', 'refs_json'],
 };
 
-// Tables whose row schema is not in @kine/schema yet (shot_cut: V7-T02).
-const NO_ROW_SCHEMA = new Set(['shot_cut']);
+// Tables whose row schema is not in @kine/schema yet (shot_cut: V7-T02; editor_project: E0-T04, its doc_json is EditorProjectSchema).
+const NO_ROW_SCHEMA = new Set(['shot_cut', 'editor_project']);
 
 describe('project migrations 0000 + 0001 (Q-1-17, R-P1)', () => {
   it('creates every table with every column, and nothing else', () => {

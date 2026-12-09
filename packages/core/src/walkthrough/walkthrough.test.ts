@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { ulid } from 'ulid';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { GUIDE_HEADINGS, type Treatment } from '@kine/schema';
+import { GUIDE_HEADINGS, emptyEditorProject, type Treatment } from '@kine/schema';
 import { STAGE_ORDER } from '../queries/projectStages';
 import { lastFrameRelPath } from '../media/last-frame';
 import { writeReviewRecord } from '../review/record';
@@ -417,6 +417,12 @@ describe('walkthrough (DM-11)', () => {
     rig.script({ kind: 'ok', output: { lesson: 'Describe fixed objects as static.' } });
     const remembered = await rig.ok<{ lessonId: string }>('issue.remember', { issueId: reported.issueId });
     expect(rows('SELECT id FROM lesson WHERE id = ?', remembered.lessonId)).toHaveLength(1);
+  });
+
+  it('edits: editor.save stores the editor project and editor.get serves it', async () => {
+    expect(await rig.ok('editor.save', { project: emptyEditorProject(), baseRev: 0 })).toEqual({ rev: 1 });
+    expect(rows('SELECT rev FROM editor_project')).toEqual([{ rev: 1 }]);
+    expect(await rig.query('editor.get')).toMatchObject({ rev: 1, fps: 24 });
   });
 
   it('edits: canvas, film, style, lesson, sound plan, script and scene commands that run no LLM step change their rows', async () => {

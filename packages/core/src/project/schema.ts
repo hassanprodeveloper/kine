@@ -745,3 +745,16 @@ export const creditEntry = sqliteTable(
     check('credit_entry_cleared_check', sql`${t.cleared} IN (0, 1)`),
   ],
 );
+
+/** E0-T04 (02 `editor_project`, DL-134): the film's editor project, one row; `doc_json` is an `EditorProjectSchema` document. */
+export const editorProject = sqliteTable(
+  'editor_project',
+  {
+    id: text('id').primaryKey(),
+    version: integer('version').notNull(),
+    docJson: text('doc_json').notNull(),
+    rev: integer('rev').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [check('editor_project_id_check', sql`${t.id} = 'editor'`)],
+);
