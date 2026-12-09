@@ -1,0 +1,52 @@
+/* DL-134 Preview: a stage well, the stage at the project aspect, and a transport row. Every gap is a spacing token. */
+.root {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  min-height: 0;
+  min-width: 0;
+}
+
+/* A darker well than the panel in both themes: `--canvas-bg` with a strong hairline. */
+.well {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  min-width: 0;
+  container-type: size;
+  background: var(--canvas-bg);
+  border: 1px solid var(--border-strong); /* kine-allow: hairline */
+  border-radius: var(--radius-md);
+}
+
+.stage {
+  width: min(100cqw, calc(100cqh * var(--aspect)));
+  aspect-ratio: var(--aspect);
+  outline: 1px solid var(--border); /* kine-allow: hairline */
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.transport {
+  justify-content: center;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.timecode {
+  min-width: 0;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.quiet {
+  color: var(--text-secondary);
+}
