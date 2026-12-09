@@ -1,0 +1,92 @@
+import { emptyEditorProject, type EditorProject } from '@kine/schema';
+import { describe, expect, it, vi } from 'vitest';
+import { createEditorStore, parseAspect } from './editor-store';
+import { clipCount, projectDuration, sceneOf } from './selectors';
+
+const clip = (id: string, startTime: number, duration = 50000): EditorProject['tracks']['main']['elements'][number] => ({ type: 'video', id, name: id, startTime, duration, trimStart: 0, trimEnd: 0, hidden: false, muted: false, origin: 'auto', assetId: `a-${id}`, source: null });
+function film(): EditorProject {
+  const p = emptyEditorProject();
+  p.tracks.main.elements = [clip('c1', 0), clip('c2', 50000), clip('c3', 100000)];
+  p.markers = [{ id: 'm1', time: 0, label: 'S01', sceneId: 's1' }, { id: 'm2', time: 100000, label: 'S02', sceneId: 's2' }];
+  return p;
+}
+function fake(rev: number, assembled: boolean) {
+  let stored = rev;
+  const query = vi.fn(async () => ({ project: stored === 0 ? emptyEditorProject() : film(), rev: stored, fps: 24 as const }));
+  const command = vi.fn(async () => {
+    if (assembled) stored = 1;
+    return { rev: stored, assembled };
+  });
+  return { query, command, client: { query, command } as never };
+}
+
+describe('editor store (E1-T02b)', () => {
+  it('rev 0 + assembled: assembles once, refetches, ready with the clips', async () => {
+    const f = fake(0, true);
+    const s = createEditorStore(f.client, 'p1');
+    await s.getState().load();
+    expect(f.command).toHaveBeenCalledTimes(1);
+    expect(f.command).toHaveBeenCalledWith('editor.assemble', {}, 'project:p1');
+    expect(f.query).toHaveBeenCalledTimes(2);
+    expect(s.getState().status).toBe('ready');
+    expect(clipCount(s.getState().project)).toBe(3);
+    expect(s.getState().rev).toBe(1);
+  });
+  it('rev 1: no assemble call', async () => {
+    const f = fake(1, false);
+    const s = createEditorStore(f.client, 'p1');
+    await s.getState().load();
+    expect(f.command).not.toHaveBeenCalled();
+    expect(s.getState().status).toBe('ready');
+    expect(clipCount(s.getState().project)).toBe(3);
+  });
+  it('rev 0 + not assembled: ready and empty', async () => {
+    const f = fake(0, false);
+    const s = createEditorStore(f.client, 'p1');
+    await s.getState().load();
+    expect(f.query).toHaveBeenCalledTimes(1);
+    expect(s.getState().status).toBe('ready');
+    expect(clipCount(s.getState().project)).toBe(0);
+  });
+  it('a rejection sets error', async () => {
+    const s = createEditorStore({ query: vi.fn(async () => Promise.reject(new Error('boom'))), command: vi.fn() } as never, 'p1');
+    await s.getState().load();
+    expect(s.getState().status).toBe('error');
+    expect(s.getState().error).toBe('boom');
+  });
+  it('seek clamps and snaps; setPlaying; select; tick', async () => {
+    const f = fake(1, false);
+    const s = createEditorStore(f.client, 'p1');
+    await s.getState().load();
+    s.getState().seek(-5);
+    expect(s.getState().currentTime).toBe(0);
+    s.getState().seek(999999);
+    expect(s.getState().currentTime).toBe(150000);
+    s.getState().seek(52400); // a frame is 5000 ticks at 24 fps
+    expect(s.getState().currentTime).toBe(50000);
+    s.getState().seek(7000);
+    expect(s.getState().currentTime).toBe(5000);
+    s.getState().setPlaying(true);
+    expect(s.getState().playing).toBe(true);
+    s.getState().setPlaying(false);
+    expect(s.getState().playing).toBe(false);
+    s.getState().tick(1234);
+    expect(s.getState().currentTime).toBe(1234);
+    s.getState().select('c2');
+    expect(s.getState().selectedId).toBe('c2');
+  });
+  it('selectors: duration and sceneOf', () => {
+    const p = film();
+    expect(projectDuration(p)).toBe(150000);
+    expect(projectDuration(emptyEditorProject())).toBe(0);
+    expect(sceneOf(p, 'c1')).toBe('s1');
+    expect(sceneOf(p, 'c2')).toBe('s1');
+    expect(sceneOf(p, 'c3')).toBe('s2');
+    expect(sceneOf(p, 'nope')).toBeNull();
+  });
+  it('parseAspect', () => {
+    expect(parseAspect('9:16')).toBeCloseTo(9 / 16);
+    expect(parseAspect(undefined)).toBeCloseTo(16 / 9);
+    expect(parseAspect('x')).toBeCloseTo(16 / 9);
+  });
+});

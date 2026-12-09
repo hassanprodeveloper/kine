@@ -1,7 +1,8 @@
 // Live-seeded fixtures (`?fixture=<name>&source=live`): the fixture data as a `project.snapshot` result, so the live
 // ProjectScreen renders it through the real store. Dev and test builds only (FixtureRoot is gated in App.tsx).
 // Ids are fixed ULIDs; times are fixed so every shot is the same.
-import type { CatalogModelsResult, LlmUsageLimits, PreflightIssueDto, ProjectSnapshot, QueryMap, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
+import { emptyEditorProject, TICKS_PER_SECOND } from '@kine/schema';
+import type { CatalogModelsResult, EditorProject, LlmUsageLimits, PreflightIssueDto, ProjectSnapshot, QueryMap, SceneDetailResult, SceneEditsResult, ScriptVersionEntry } from '@kine/schema';
 import { EMPTY_SHEETS, IDEA, POS, SCENES, SCRIPT, SHEETS, SHOTS } from '../canvas-data';
 import { HOME_A_HISTORY, HOME_A_MODELS, HOME_A_TOTAL, POSTER_SHADE } from '../home-a-data';
 import { SCENE_APPROVED, SCENE_REVIEW, type SceneAssetData, type SceneData } from '../scene-data';
@@ -33,6 +34,8 @@ export interface LiveSeed {
   /** UI state set after `selection` and `rightPanel` (S2-T11b), never overwriting them: the open approve confirmation (R3). */
   /** The `editor.get` answer (DL-134); the stub answers an empty project at 24 fps when absent. */
   editor?: QueryMap['editor.get']['result'];
+  /** The project `editor.assemble` stores at rev 1 on the first open (E1-T02b); the stub answers `assembled:false` when absent. */
+  editorAssembled?: EditorProject;
   ui?: { view?: 'canvas' | 'list' | 'editor'; approveSceneId?: string | null; sceneEditDraft?: { sceneId: string; text: string } | null; scriptPanel?: { nodeId: string; versionId: string | null; mode: 'view' | 'paste' | 'edit' } | null };
   /** The `scene.edits` answers by scene id (S4-T06): the Edit with Claude exchanges as `scene.editWithClaude` stores them. */
   sceneEdits?: Record<string, SceneEditsResult>;
@@ -517,6 +520,36 @@ function withEditorView(base: LiveSeed): LiveSeed {
   const rest = { ...base };
   delete rest.selection;
   return { ...rest, ui: { ...base.ui, view: 'editor' } };
+}
+
+/** E1-T02b: what `buildAssembledProject` would store (A-E1-4): a 2.000 s clip per shot with a selected take and poster, scene then shot order, one marker per scene. */
+function assembledEditorProject(base: LiveSeed): EditorProject {
+  const project = emptyEditorProject();
+  const frame = TICKS_PER_SECOND / 24;
+  const clipTicks = 2 * TICKS_PER_SECOND;
+  const pad = (n: number, w: number): string => String(n).padStart(w, '0');
+  const snap = base.snapshot;
+  let t = 0;
+  [...snap.scenes]
+    .sort((a, b) => (a.order_key < b.order_key ? -1 : a.order_key > b.order_key ? 1 : 0))
+    .forEach((scene, si) => {
+      const shots = snap.shots.filter((sh) => sh.scene_id === scene.id).sort((a, b) => (a.order_key < b.order_key ? -1 : 1));
+      shots.forEach((shot, shotIndex) => {
+        const card = snap.cards.find((c) => c.shot_id === shot.id && c.kind === 'shot_video' && c.selected_take_id !== null);
+        const take = card === undefined ? undefined : snap.takes.find((x) => x.id === card.selected_take_id);
+        const assetId = take?.output_asset_id ?? null;
+        if (card === undefined || take === undefined || assetId === null || base.media?.[assetId]?.kind !== 'poster') return;
+        if (!project.markers.some((m) => m.sceneId === scene.id)) project.markers.push({ id: `scene-${scene.id}`, time: t, label: `S${pad(si + 1, 2)} · ${scene.slugline ?? 'Untitled scene'}`, sceneId: scene.id });
+        project.tracks.main.elements.push({ type: 'video', id: `clip-${shot.id}`, name: `S${pad(si + 1, 3)}_SH${pad(shotIndex + 1, 2)}_T${pad(take.number, 2)}`, startTime: t, duration: clipTicks, trimStart: 0, trimEnd: 0, hidden: false, muted: false, origin: 'auto', assetId, source: { shotId: shot.id, cardId: card.id, takeId: take.id, assetId } });
+        t += Math.max(frame, clipTicks);
+      });
+    });
+  return project;
+}
+
+/** E1-T02b: the Editor view over the full pipeline; the first `editor.assemble` stores `editorAssembled`. */
+function editorFilmSeed(base: LiveSeed): LiveSeed {
+  return { ...withEditorView(base), editorAssembled: assembledEditorProject(base) };
 }
 
 /** The Script panel open on the Script node (`ulid(10)`), view mode. */
@@ -1110,6 +1143,8 @@ export const LIVE_SEEDS: Record<string, LiveSeed> = {
   'canvas-full-pipeline': dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() }))))),
   // DL-134: the Editor view, empty (the stub answers an empty editor project); no selection.
   'editor-empty': withEditorView(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
+  // E1-T02b: the Editor view over the full pipeline: the first open assembles the approved shots.
+  'editor-film': editorFilmSeed(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   // A-U13-6: the same screen with the Script panel open on the Script node (DL-133 (2)).
   'script-panel': withScriptPanel(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),
   'script-panel-draft': withScriptPanelDraft(dialogSeed(briefSeed(longTitleSeed(videoModelSeed(pipelineSeed({ kind: 'card', id: selectedShotCardId() })))))),

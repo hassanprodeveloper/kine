@@ -3,6 +3,8 @@ import { lazy, Suspense, useLayoutEffect, useState } from 'react';
 import { kineStore, rightPanelFor } from '../../store';
 import { setTickerClock } from '../../store/ticker';
 import { setOpeningViewport } from '../../canvas/live/flow';
+import clipUrl from '../../../../../../tooling/fake-provider/media/clip.mp4?url';
+import { setEditorMediaResolver } from '../../editor/media/url';
 import { installMedia, watchTheme } from './media';
 import { LIVE_PROJECT_ID, LIVE_SEEDS } from './seed';
 import { createStubPort, type StubPort } from './stub-client';
@@ -73,6 +75,11 @@ export default function LiveFixture({ name }: { name: string }) {
       stop();
     };
   }, [name]);
+  // E1-T02b (A-E1-6): every editor video asset plays clip.mp4.
+  useLayoutEffect(() => {
+    setEditorMediaResolver(() => clipUrl);
+    return () => setEditorMediaResolver(null);
+  }, []);
   if (ok === null) return null;
   if (!ok) {
     return (

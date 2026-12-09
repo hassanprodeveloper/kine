@@ -1,4 +1,4 @@
-import { ShotPromptPreviewResultSchema, FilmContextResultSchema, ProjectPreferencesResultSchema, StyleCandidatesResultSchema, CreditsLedgerSchema, DirectorLastReviewResultSchema, TreatmentGetResultSchema, DirectorStoryResultSchema, TreatmentDifferResultSchema, LessonsListResultSchema, TakeDetailResultSchema, TakeIssuesResultSchema, TakeReviseEstimateResultSchema, CatalogModelsResultSchema, ProjectsListResultSchema, StudioHistoryResultSchema, ProjectSnapshotResultSchema, ProviderListResultSchema, StorageFreeSpaceResultSchema, TrackerActivityResultSchema, TrackerRunningResultSchema, SceneDetailResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
+import { EditorProjectSchema, ShotPromptPreviewResultSchema, FilmContextResultSchema, ProjectPreferencesResultSchema, StyleCandidatesResultSchema, CreditsLedgerSchema, DirectorLastReviewResultSchema, TreatmentGetResultSchema, DirectorStoryResultSchema, TreatmentDifferResultSchema, LessonsListResultSchema, TakeDetailResultSchema, TakeIssuesResultSchema, TakeReviseEstimateResultSchema, CatalogModelsResultSchema, ProjectsListResultSchema, StudioHistoryResultSchema, ProjectSnapshotResultSchema, ProviderListResultSchema, StorageFreeSpaceResultSchema, TrackerActivityResultSchema, TrackerRunningResultSchema, SceneDetailResultSchema, ScriptVersionsResultSchema } from '@kine/schema';
 import { createKineClient } from '@kine/schema/client';
 import { ReactFlowProvider } from '@xyflow/react';
 import { createElement } from 'react';
@@ -17,7 +17,7 @@ import { answerQuery, createStubPort } from './stub-client';
 
 describe('live fixture seeds', () => {
   it('covers the six seeded screens, the C6 retry seed and the Home seed', () => {
-    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-film-settings', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'editor-empty', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review', 'script-panel', 'script-panel-draft', 'shot-cuts', 'shot-fix-issues', 'shot-fix-issues-fails', 'shot-fix-override', 'shot-fix-override-refused', 'shot-write-prompt', 'shot-write-prompt-spec']);
+    expect(Object.keys(LIVE_SEEDS).sort()).toEqual(['canvas-app-view', 'canvas-film-settings', 'canvas-full-pipeline', 'canvas-node-spec', 'compare-takes', 'editor-empty', 'editor-film', 'elements-daniel', 'elements-maya', 'elements-no-props', 'elements-sarah', 'elements-tess', 'home-a-empty', 'home-a-history', 'node-retry', 'report-issue', 'scene-approve-confirm', 'scene-approved', 'scene-review', 'script-panel', 'script-panel-draft', 'shot-cuts', 'shot-fix-issues', 'shot-fix-issues-fails', 'shot-fix-override', 'shot-fix-override-refused', 'shot-write-prompt', 'shot-write-prompt-spec']);
   });
 
   for (const [name, seed] of Object.entries(LIVE_SEEDS)) {
@@ -707,5 +707,20 @@ describe('shot-cuts seed (A-U8-T05-1)', () => {
     const r = answerQuery(seed, 'shot.cuts', { shotId }) as { cuts: { startSec: number; endSec: number }[] };
     expect(r.cuts.map((c) => [c.startSec, c.endSec])).toEqual([[0, 2], [2, 5]]);
     expect(answerQuery(LIVE_SEEDS['canvas-full-pipeline']!, 'shot.cuts', { shotId })).toBeUndefined();
+  });
+});
+
+describe('editor-film seed (E1-T02b)', () => {
+  const seed = LIVE_SEEDS['editor-film']!;
+  it('assembles clips over at least two scenes from seeded poster assets, as an EditorProject', () => {
+    const project = EditorProjectSchema.parse(seed.editorAssembled);
+    const clips = project.tracks.main.elements;
+    expect(clips.length).toBeGreaterThanOrEqual(2);
+    expect(project.markers.length).toBeGreaterThanOrEqual(2);
+    for (const c of clips) {
+      expect(c.type === 'video' && seed.media?.[c.assetId]?.kind).toBe('poster');
+      expect(c.duration).toBe(240_000);
+    }
+    expect(seed.ui?.view).toBe('editor');
   });
 });

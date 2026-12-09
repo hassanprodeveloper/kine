@@ -297,6 +297,26 @@ export function createStubPort(seed: LiveSeed): StubPort {
           deleteLook(m);
           return;
         }
+        // E1-T02b: `editor.assemble` stores the seed's assembled project once (rev 0 → 1); `editor.save` is the engine's compare-and-set.
+        if (m.type === 'editor.assemble') {
+          const cur = seed.editor;
+          if ((cur === undefined || cur.rev === 0) && seed.editorAssembled !== undefined) {
+            seed.editor = { project: seed.editorAssembled, rev: 1, fps: 24 };
+            reply({ kind: 'result', id: m.id, ok: true, data: { rev: 1, assembled: true } });
+          } else reply({ kind: 'result', id: m.id, ok: true, data: { rev: cur?.rev ?? 0, assembled: false } });
+          return;
+        }
+        if (m.type === 'editor.save') {
+          const p = m.payload as { project: NonNullable<LiveSeed['editor']>['project']; baseRev: number };
+          const cur = seed.editor ?? { project: emptyEditorProject(), rev: 0, fps: 24 as const };
+          if (p.baseRev !== cur.rev) {
+            reply({ kind: 'result', id: m.id, ok: false, error: { code: 'invalid_request', message: `stale_rev: stored ${cur.rev}, got ${p.baseRev}`, retryable: false, at: 0 } });
+            return;
+          }
+          seed.editor = { ...cur, project: p.project, rev: cur.rev + 1 };
+          reply({ kind: 'result', id: m.id, ok: true, data: { rev: cur.rev + 1 } });
+          return;
+        }
         // Claude "writes" the sheet prompt here (S4-T04), after a delay so the loader shows (S12-T04); every other command is acknowledged with null.
         if (m.type === 'sheet.writePrompt') {
           setTimeout(() => reply({ kind: 'result', id: m.id, ok: true, data: { prompt: 'Fixture sheet prompt written by Claude.' } }), WRITE_PROMPT_DELAY_MS);
