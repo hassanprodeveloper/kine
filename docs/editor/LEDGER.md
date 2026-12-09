@@ -6,7 +6,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/video-editor`
 |---|---|---|
 | Spec change DL-134 | done, `d98bc69f` | `docs/spec/README.md` |
 | E0 | cut: 5 cards; order T01 → {T02 ∥ (T03 → T04)} → T05 (A-E0-2…A-E0-11) | verifier PASS |
-| E1 | rows listed, not cut | |
+| E1 | cut: 6 cards (T02 split into T02a engine / T02b renderer); order T01 → T02a → T02b → {T03 ∥ T04} → T05 (A-E1-2…A-E1-9) | |
 | E2 | rows listed, not cut | |
 | E3 | rows listed, not cut | |
 | E4 | rows listed, not cut | |
@@ -26,3 +26,9 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/video-editor`
 | E0-T05 | done | kine-builder | kine-reviewer | a1b6e79c | 2 |
 | E0-F02 | done | kine-builder | kine-reviewer | 1afd72a0 | 2 |
 | E0-F03 | done | kine-builder | kine-reviewer | 6f6181a1 | 1 |
+| E1-T01 | todo | kine-builder | kine-reviewer | | 0 |
+| E1-T02a | todo | kine-builder | kine-reviewer | | 0 |
+| E1-T02b | todo | kine-builder | kine-reviewer | | 0 |
+| E1-T03 | todo | kine-builder | kine-reviewer | | 0 |
+| E1-T04 | todo | kine-builder | kine-reviewer | | 0 |
+| E1-T05 | todo | kine-builder | kine-reviewer | | 0 |
