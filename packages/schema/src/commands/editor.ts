@@ -10,12 +10,18 @@ export const EditorSaveCommandPayloadSchema = z.strictObject({
 });
 export const EditorSaveCommandResultSchema = z.strictObject({ rev: z.number().int().min(1) });
 
+// editor.assemble (E1-T02a, A-E1-3): builds the stored editor project from the assembly plan when none exists yet (rev 0).
+export const EditorAssembleCommandPayloadSchema = z.strictObject({});
+export const EditorAssembleCommandResultSchema = z.strictObject({ rev: z.number().int().nonnegative(), assembled: z.boolean() });
+
 declare module "./map" {
   interface CommandMap {
     "editor.save": { payload: z.input<typeof EditorSaveCommandPayloadSchema>; result: z.output<typeof EditorSaveCommandResultSchema> };
+    "editor.assemble": { payload: z.input<typeof EditorAssembleCommandPayloadSchema>; result: z.output<typeof EditorAssembleCommandResultSchema> };
   }
 }
 
 defineCommandSchemas({
   "editor.save": { payload: EditorSaveCommandPayloadSchema, result: EditorSaveCommandResultSchema },
+  "editor.assemble": { payload: EditorAssembleCommandPayloadSchema, result: EditorAssembleCommandResultSchema },
 });

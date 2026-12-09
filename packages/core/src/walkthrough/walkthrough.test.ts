@@ -425,6 +425,12 @@ describe('walkthrough (DM-11)', () => {
     expect(await rig.query('editor.get')).toMatchObject({ rev: 1, fps: 24 });
   });
 
+  it('edits: editor.assemble reports the stored rev and assembles nothing over a saved project', async () => {
+    const stored = rows<{ rev: number }>('SELECT rev FROM editor_project');
+    const res = await rig.ok<{ rev: number; assembled: boolean }>('editor.assemble', {});
+    expect(res).toEqual({ rev: stored[0]?.rev ?? 0, assembled: false });
+  });
+
   it('edits: canvas, film, style, lesson, sound plan, script and scene commands that run no LLM step change their rows', async () => {
     const one = <T = Record<string, unknown>>(sql: string, ...a: unknown[]) => rows<T>(sql, ...a)[0]!;
     const proj = () => one<{ brief_json: string | null; style_json: string | null; style_policy_json: string | null; video_type: string; settings_json: string }>('SELECT brief_json, style_json, style_policy_json, video_type, settings_json FROM project');

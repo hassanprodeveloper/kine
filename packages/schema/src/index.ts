@@ -42,6 +42,7 @@ export * from "./idea";
 export * from "./review";
 export * from "./credits";
 export * from "./editor";
+export * from "./editor-time";
 export * from "./pack";
 export * from "./director-review";
 export * from "./script-review";

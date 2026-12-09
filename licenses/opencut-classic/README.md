@@ -8,6 +8,7 @@ Rule: copied files keep their MIT header; each card appends its copied files to 
 
 | Upstream path | Kine path | Card | Changes |
 |---|---|---|---|
+| `wasm/media-time.ts` | `packages/schema/src/editor-time.ts` | E1-T02a | rewritten in TS (no wasm): tick rounding, frame snap, floor and timecode; reduced to the integer helpers Kine needs; fps rate objects replaced by `24\|25\|30`. `fps/utils.ts` was read, nothing copied |
 
 ## Paths per slice
 
