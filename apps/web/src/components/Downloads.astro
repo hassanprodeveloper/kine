@@ -1,0 +1,57 @@
+---
+import { latestRelease, REPO } from '../lib/release';
+interface Props { level?: 'h2' | 'h3' }
+const { level = 'h3' } = Astro.props;
+const H = level;
+const rel = await latestRelease();
+const items = [
+  { id: 'mac-arm64', os: 'mac', title: 'macOS · Apple Silicon', note: 'M1 and newer. .dmg installer.' },
+  { id: 'mac-x64', os: 'mac', title: 'macOS · Intel', note: 'Intel-based Macs. .dmg installer.' },
+  { id: 'win-x64', os: 'win', title: 'Windows · 64-bit', note: 'Windows 10 or later, Intel or AMD. .exe installer.' },
+] as const;
+---
+<div class="os-list" data-downloads>
+  {items.map((i) => (
+    <a class="os-row" data-os={i.os} data-target={i.id} href={rel.url[i.id]} rel="noopener">
+      <div><H>{i.title}</H><p>{i.note}</p></div>
+      <span class="go">Download<span data-ver>{rel.version ? ` v${rel.version}` : ''}</span> <span aria-hidden="true">↓</span></span>
+    </a>
+  ))}
+</div>
+<p class="fine">
+  <span data-latest>{rel.version ? `Latest release: v${rel.version}. ` : ''}</span>
+  {rel.checksums && <><a href={rel.checksums}>SHA-256 checksums</a>. </>}
+  Not sure which Mac you have? Apple menu → About This Mac: “Chip: Apple M…” is Apple Silicon, “Processor: Intel” is Intel.
+</p>
+<script is:inline define:vars={{ repo: REPO }}>
+  // The page is built once, so a release published later would show an old version. Ask GitHub for the latest
+  // public release on load and update the links and version; any failure leaves the built values as they are.
+  (function () {
+    var names = { 'mac-arm64': /-mac-arm64\.dmg$/, 'mac-x64': /-mac-x64\.dmg$/, 'win-x64': /-win-x64\.exe$/ };
+    fetch('https://api.github.com/repos/' + repo + '/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (rel) {
+        if (!rel || !rel.tag_name || !rel.assets) return;
+        var v = String(rel.tag_name).replace(/^v/, '');
+        document.querySelectorAll('[data-downloads] [data-target]').forEach(function (a) {
+          var re = names[a.getAttribute('data-target')];
+          var asset = rel.assets.filter(function (x) { return re && re.test(x.name); })[0];
+          if (asset) a.setAttribute('href', asset.browser_download_url);
+          var ver = a.querySelector('[data-ver]');
+          if (ver) ver.textContent = ' v' + v;
+        });
+        var latest = document.querySelector('[data-latest]');
+        if (latest) latest.textContent = 'Latest release: v' + v + '. ';
+      })
+      .catch(function () {});
+  })();
+  // Highlight the row for the visitor's OS. The Mac chip cannot be read from a browser, so both Mac rows stay.
+  (function () {
+    var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+    var os = /win/i.test(p) ? 'win' : /mac/i.test(p) ? 'mac' : '';
+    if (!os) return;
+    document.querySelectorAll('[data-downloads] [data-os]').forEach(function (el) {
+      if (el.getAttribute('data-os') === os) el.classList.add('rec');
+    });
+  })();
+</script>

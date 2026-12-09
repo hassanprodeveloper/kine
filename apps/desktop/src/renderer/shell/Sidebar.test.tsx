@@ -58,12 +58,21 @@ describe('rename and trash confirm', () => {
   });
 });
 
+describe('row actions button', () => {
+  it('a visible actions button opens the menu with Move film to trash', async () => {
+    const user = userEvent.setup();
+    render(<Sidebar active="home" projects={[{ id: 'a', name: 'Night', meta: null }]} onOpenProject={noop} onTrashProject={noop} />);
+    await user.click(screen.getByRole('button', { name: 'Actions for Night' }));
+    expect(screen.getByRole('menuitem', { name: 'Move film to trash' })).toBeTruthy();
+  });
+});
+
 describe('import, locate and +', () => {
-  it('Import film is enabled with a handler; a missing film shows its badge instead of its meta', () => {
+  it('Import film is not shown; a missing film shows its badge instead of its meta', () => {
     render(
       <Sidebar active="home" projects={[{ id: 'a', name: 'Gone', meta: '10%', missing: true }, { id: 'b', name: 'Here', meta: '20%' }]} onOpenProject={noop} onImportProject={noop} />,
     );
-    expect((screen.getByRole('button', { name: 'Import film' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Import film' })).toBeNull();
     expect((screen.getByRole('button', { name: 'New film' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText('Missing')).toBeTruthy();
     expect(screen.queryByText('10%')).toBeNull();

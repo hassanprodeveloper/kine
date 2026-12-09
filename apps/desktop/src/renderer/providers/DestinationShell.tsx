@@ -27,16 +27,35 @@ export function DestinationShell({ destination, banners, aside, children }: { de
       .then((c) => setVideoModels(usableModels(c, 'video')))
       .catch(() => setVideoModels([]));
   }, [creating]);
-  useEffect(() => {
-    let alive = true;
-    getKine()
-      .query('projects.list', {})
-      .then((r) => alive && setProjects(r.projects))
-      .catch((err) => alive && setError(messageOf(err)));
-    return () => {
-      alive = false;
-    };
+  const refresh = useCallback(async (): Promise<void> => {
+    try {
+      setProjects((await getKine().query('projects.list', {})).projects);
+    } catch (err) {
+      setError(messageOf(err));
+    }
   }, []);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  // Same row actions as Home: rename and move to trash, then reload the list.
+  const rename = async (id: string, name: string): Promise<void> => {
+    setError(null);
+    try {
+      await getKine().command('project.rename', { id, name });
+      await refresh();
+    } catch (err) {
+      setError(messageOf(err));
+    }
+  };
+  const trash = async (id: string): Promise<void> => {
+    setError(null);
+    try {
+      await getKine().command('project.trash', { id });
+      await refresh();
+    } catch (err) {
+      setError(messageOf(err));
+    }
+  };
   const open = useCallback(async (id: string): Promise<void> => {
     try {
       await getKine().command('project.open', { id });
@@ -66,6 +85,8 @@ export function DestinationShell({ destination, banners, aside, children }: { de
           onDestination={(d) => openDestination(d)}
           onOpenProject={(id) => void open(id)}
           onNewProject={() => setCreating(true)}
+          onRenameProject={(id, name) => void rename(id, name)}
+          onTrashProject={(id) => void trash(id)}
         />
       }
       status={status}

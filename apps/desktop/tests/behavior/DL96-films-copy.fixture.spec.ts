@@ -8,7 +8,7 @@ test('DL96 live: sidebar heading, New film button, row menu and Home copy say fi
   await expect(side.getByRole('button', { name: 'New film' })).toBeVisible();
   await side.getByRole('row').first().click({ button: 'right' });
   await expect(page.getByRole('menuitem', { name: 'Rename film' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Export film folder' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Export film folder' })).toHaveCount(0);
   await expect(page.getByRole('menuitem', { name: 'Move film to trash' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-screen="home"]')).not.toContainText(/\bprojects?\b/i);

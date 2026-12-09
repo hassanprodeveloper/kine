@@ -59,3 +59,12 @@ Builders ask questions before code and never spawn agents (`docs/process/questio
 - LLM work goes through the pluggable `LlmBackend`; vendor code lives only in `packages/core/src/llm/backends/<id>/`. V1 backend: `claude-cli` (the user's own subscription).
 - Provider keys stay in the OS-protected vault in the main process, out of the renderer, logs, project files and events.
 - Node-first: create and persist the node or card before starting its work.
+
+## Public repo rules (the repo is open source)
+
+- Never commit secrets, provider keys, tokens, certificates, `.env` files or real user data; the vault is the only place keys live. CI runs gitleaks, CodeQL and dependency review on every PR.
+- Nothing private in docs, commits or fixtures: no personal paths, emails, internal URLs or unreleased customer names.
+- Dependencies must be permissively licensed (MIT/Apache/BSD/ISC); no GPL/AGPL in production (`tooling/licenses`).
+- Pin every GitHub Action to a version tag; workflows default to `permissions: contents: read`.
+- Security findings go through private vulnerability reporting (`SECURITY.md`), never a public issue or PR.
+- Outside contributions land by pull request only: CODEOWNERS review, green CI, no direct pushes to `main`.

@@ -21,3 +21,16 @@ playwright-report/
 apps/desktop/resources/ffmpeg/*/
 # builder gate logs left in a worktree root must not block a merge
 out-gate*.log
+release/
+.astro/
+# secrets and local credentials must never be committed
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.key
+*.keystore
+*.provisionprofile
+.npmrc

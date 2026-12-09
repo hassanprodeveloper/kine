@@ -1,0 +1,10 @@
+# Every change needs a review from the maintainer; the paths below are the ones
+# where a mistake leaks keys, runs code or breaks the release.
+*                         @hassanprodeveloper
+/.github/                 @hassanprodeveloper
+/.githooks/               @hassanprodeveloper
+/scripts/guard.sh         @hassanprodeveloper
+/SECURITY.md              @hassanprodeveloper
+/LICENSE                  @hassanprodeveloper
+/apps/desktop/src/main/   @hassanprodeveloper
+/packages/core/src/llm/   @hassanprodeveloper

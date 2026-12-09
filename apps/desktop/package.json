@@ -2,7 +2,7 @@
   "name": "@kine/desktop",
   "private": true,
   "productName": "Kine",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "type": "module",
   "main": "./out/main/index.js",
   "scripts": {
@@ -11,7 +11,6 @@
     "test": "vitest run --passWithNoTests src test/ e2e/perf/budgets.test.ts e2e/perf/soak-sampler.test.ts",
     "build": "electron-vite build && node scripts/build-native.mjs",
     "build:package": "electron-vite build",
-    "predev": "node scripts/dev-app-name.mjs",
     "predev": "node scripts/ensure-native.mjs",
     "dev": "electron-vite dev",
     "e2e": "playwright test",

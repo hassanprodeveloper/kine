@@ -1,0 +1,11 @@
+title = "Kine gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fake credentials used by tests and e2e specs"
+regexes = [
+  '''test-valid-abcd1234''',
+  '''placeholder-key-123''',
+]

@@ -1,0 +1,27 @@
+/* Motion (Open Design craft rules + Impeccable `animate`): transform/opacity only, one easing, short, one-shot or
+   user-driven, nothing loops past the demo's two plays, all stripped under prefers-reduced-motion, content visible without JS. */
+@keyframes line-up { from { transform: translateY(105%); } to { transform: none; } }
+@keyframes fade-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes monitor-up { from { opacity: 0; transform: translateY(60px); } to { opacity: 1; transform: none; } }
+.hero h1 .line > span { display: block; animation: line-up 850ms var(--ease) both; animation-delay: calc(var(--i, 0) * 110ms); }
+[data-in] { animation: fade-up 600ms var(--ease) both; animation-delay: calc(var(--i, 0) * 90ms + 300ms); }
+.monitor { animation: monitor-up 900ms var(--ease) 500ms both; }
+
+.reveal-ready [data-reveal]:not([data-revealed]) { opacity: 0; transform: translateY(24px); }
+.reveal-ready [data-reveal] { transition: opacity 600ms var(--ease) var(--d, 0ms), transform 600ms var(--ease) var(--d, 0ms); animation: failsafe 0s 3s forwards; }
+@keyframes failsafe { to { opacity: 1; transform: none; } }
+.sheet li[data-reveal]:nth-child(2) { --d: 60ms; } .sheet li[data-reveal]:nth-child(3) { --d: 120ms; }
+.sheet li[data-reveal]:nth-child(4) { --d: 60ms; } .sheet li[data-reveal]:nth-child(5) { --d: 120ms; }
+.reveal-ready .reel[data-reveal]:not([data-revealed])::before { transform: scaleX(0); }
+.reveal-ready .reel:not([data-revealed]) li::before { opacity: 0; transform: scale(0.4); }
+.reel li::before { transition: opacity 240ms ease, transform 320ms var(--ease); }
+.reel[data-revealed] li:nth-child(1)::before { transition-delay: 100ms; } .reel[data-revealed] li:nth-child(2)::before { transition-delay: 330ms; }
+.reel[data-revealed] li:nth-child(3)::before { transition-delay: 560ms; } .reel[data-revealed] li:nth-child(4)::before { transition-delay: 790ms; }
+.reel[data-revealed] li:nth-child(5)::before { transition-delay: 1020ms; } .reel[data-revealed] li:nth-child(6)::before { transition-delay: 1250ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero h1 .line > span, [data-in], .monitor { animation: none !important; }
+  .reveal-ready [data-reveal]:not([data-revealed]) { opacity: 1; transform: none; }
+  .btn:hover, .sheet li:hover h3 { transform: none; }
+  .sc[data-state='generating'] .frame::after { animation: none; }
+}
