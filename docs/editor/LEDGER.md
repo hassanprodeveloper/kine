@@ -27,7 +27,7 @@ Plan: [`README.md`](README.md) · BRANCH = `feature/video-editor`
 | E0-F02 | done | kine-builder | kine-reviewer | 1afd72a0 | 2 |
 | E0-F03 | done | kine-builder | kine-reviewer | 6f6181a1 | 1 |
 | E1-T01 | done | kine-builder | kine-reviewer | 711e665d | 1 |
-| E1-T02a | todo | kine-builder | kine-reviewer | | 0 |
+| E1-T02a | done | kine-builder | kine-reviewer | a173cac0 | 1 |
 | E1-T02b | todo | kine-builder | kine-reviewer | | 0 |
 | E1-T03 | todo | kine-builder | kine-reviewer | | 0 |
 | E1-T04 | todo | kine-builder | kine-reviewer | | 0 |
